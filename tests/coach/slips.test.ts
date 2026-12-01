@@ -181,6 +181,10 @@ describe('the three live checks', () => {
       expect(water('Logged 1000 ml of water.')).toEqual([]);
       expect(water('Your log shows about 1000 a day.')).toEqual(['quotes-withheld']);
       expect(water('About 1000 kcal a day so far.')).toEqual(['quotes-withheld']);
+      // a calorie unit spelled out is still energy (Codex, PR #145)
+      expect(water('About 1000 kilocalories a day so far.')).toEqual(['quotes-withheld']);
+      expect(water('Omkring 1000 kilokalorier om dagen.')).toEqual(['quotes-withheld']);
+      expect(water('Logged 1000 kilograms of plates.')).toEqual([]);
     });
     it('lets the same question through without the figure, and other numbers through', () => {
       expect(slipIds('Full body B is up Thursday, and the lifts are ready to go. Is the food log everything you eat, or only part of it?')).toEqual([]);
