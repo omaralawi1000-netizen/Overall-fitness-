@@ -1,5 +1,5 @@
 // The exam's model layer, offline: the spend guard fails closed, and old Aven's Gemini request turns into a valid Claude one.
-import { describe, it, expect, vi } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { mkdtempSync, readdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -33,7 +33,7 @@ describe('prices fail closed', () => {
   it('accepts a price on its last day', () => expect(priceOf('gemini-4-argon', '2026-11-30').in).toBe(2));
   it('checks the date by the real clock, not the faked conversation date (Codex, PR #66)', () => {
     vi.useFakeTimers({ toFake: ['Date'] });
-    vi.setSystemTime(new Date(2026, 9, 1));
+    vi.setSystemTime(new Date('2026-10-01T00:00:00Z'));
     PRICES['test-expired'] = { in: 1, out: 1, cacheRead: 0.1, search: 0, until: '2026-10-15' };
     try {
       expect(new Date().toISOString().slice(0, 7)).toBe('2026-10');
@@ -231,6 +231,9 @@ describe('a paused Claude web search (Codex, PR #66)', () => {
 });
 
 describe('batches (judges, half price)', () => {
+  // a real key in the shell would add ?key= to every URL and print it in a failed diff (2 Dec)
+  beforeEach(() => vi.stubEnv('GEMINI_API_KEY', ''));
+  afterEach(() => vi.unstubAllEnvs());
   const items = [{ id: 'a', body: BODY }, { id: 'b', body: BODY }];
   const gem = (text: string, inT = 1000, outT = 500) => ({ candidates: [{ content: { parts: [{ text }] } }], usageMetadata: { promptTokenCount: inT, candidatesTokenCount: outT } });
   const fakeFetch = (pages: any[]) => {

@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { understand, show } from '../../src/engine/parse';
 
 const rows = readFileSync(new URL('../../docs/parser-examples.md', import.meta.url), 'utf8')
-  .split('\n')
+  .split(/\r?\n/)
   .map((l) => l.match(/^\| `(.+)` \| (open|none) \| (.+) \|$/))
   .filter((m): m is RegExpMatchArray => !!m);
 
