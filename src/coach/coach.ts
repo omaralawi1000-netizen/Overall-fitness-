@@ -260,6 +260,8 @@ export function unbackedClaims(say: string, did: Proposal['name'][]): string[] {
 
 /** a reply that only accepts what was offered: "ja, gør det", "yes, do it", "ok please" */
 const ACCEPT = /^\s*(?:(?:ja|jo|yes|yeah|yep|ok|okay|sure|klart|gerne|fint|do it|gør det|go ahead|kør|apply|please|tak|det)\b[\s,.!]*)+$/iu;
+/** the person's whole message is a yes to the last Apply button ("yes", "ok do it", "ja tak") */
+export const accepts = (text: string): boolean => ACCEPT.test(text);
 
 /** a "do" that did not happen, by action, with the reason kept for the exam log (never shown as it is) */
 export interface Failed { name: string; reason: string }

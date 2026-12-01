@@ -183,7 +183,7 @@ export async function guard(say: string, ctx: SlipContext, lang: 'en' | 'da', ag
  * so "three slices" is logged. Asked once: right after the question, the log goes through on the model's best reading.
  */
 /** a count or a share: "3", "two", "a", "half", "the whole", "to", "en halv" */
-const QTY = String.raw`(?:\d[\d.,]*|an?|one|two|three|four|five|six|a couple of|half(?: (?:a|an|the|of the))?|the whole|whole|en|et|to|tre|fire|fem|seks|et par|halv(?:t|e)?(?: (?:en|et|af))?|hele|hel)`;
+const QTY = String.raw`(?:\d[\d.,]*\s*|(?:an?|one|two|three|four|five|six|a couple of|half(?: (?:a|an|the|of the))?|the whole|whole|en|et|to|tre|fire|fem|seks|et par|halv(?:t|e)?(?: (?:en|et|af))?|hele|hel)\s+)`;
 /** a measure or a portion word: "150 g", "a bowl", "two slices", "en skål" */
 const UNIT = String.raw`(?:g|grams?|kg|ml|dl|cl|l|kcal|cal|bowls?|plates?|slices?|pieces?|cups?|glass(?:es)?|handfuls?|portions?|servings?|bites?|bars?|cans?|bottles?|scoops?|spoons?|tbsp|tsp|skål(?:e|en)?|tallerken(?:er|en)?|skive(?:r|n)?|stykke(?:r|t)?|kop(?:per|pen)?|glas(?:set)?|håndfuld(?:e)?|portion(?:er|en)?|bid(?:der)?|dåse(?:r|n)?|flaske(?:r|n)?|ske(?:er)?)`;
 const esc = (t: string) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -195,15 +195,22 @@ const esc = (t: string) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 export function givesAmount(text: string, foods: string[] = []): boolean {
   const names = foods.flatMap((f) => f.toLowerCase().split(/[^\p{L}]+/u).filter((w) => w.length > 2)).map((w) => `${esc(w)}\\p{L}*`);
   const what = names.length ? `(?:${UNIT}|${names.join('|')})` : UNIT;
-  return new RegExp(`(?<![\\p{L}\\d])${QTY}\\s*(?!(?:lot|bit|few|little|ton|bunch|masse|smule|lidt)\\b)(?:\\p{L}+\\s+){0,2}?${what}(?![\\p{L}])`, 'iu').test(text);
+  return new RegExp(`(?<![\\p{L}\\d])${QTY}(?!(?:lot|bit|few|little|ton|bunch|masse|smule|lidt)\\b)(?:\\p{L}+\\s+){0,2}?${what}(?![\\p{L}])`, 'iu').test(text);
 }
 
 /** `quantified`: the last answer offered a food log with its amount on the Apply button, so a "yes" accepts that one (Codex, PR #147) */
+/** a sentence about the guessed log: "Logged it", "about 800 kcal", "logget" */
+const LOGGED = /\b(?:log\p{L}*|kcal|calor\p{L}*|kalori\p{L}*)/iu;
+
 export function askAmountFirst(reply: ModelReply, personText: string, justAsked: boolean, lang: 'en' | 'da', quantified = false): { reply: ModelReply; asked: boolean } {
   const isGuess = (a: ModelReply['actions'][number]) => a.how === 'do' && a.name === 'log_food';
   const foods = reply.actions.flatMap((a) => (isGuess(a) && a.name === 'log_food' ? [a.food] : []));
   if (!foods.length || justAsked || quantified || givesAmount(personText, foods)) return { reply, asked: false };
   const what = foods.join(lang === 'da' ? ' og ' : ' and ');
-  const say = lang === 'da' ? `Hvor meget ${what} fik du cirka? Et gæt er fint, så logger jeg det.` : `Roughly how much ${what} did you have? A guess is fine, then I'll log it.`;
+  const ask = lang === 'da' ? `Hvor meget ${what} fik du cirka? Et gæt er fint, så logger jeg det.` : `Roughly how much ${what} did you have? A guess is fine, then I'll log it.`;
+  // the rest of the answer stays (advice on a sore knee in the same message, say); only the sentences about the guessed
+  // log go, since they claim a log and a figure that never happened (Codex, PR #147)
+  const rest = reply.say.split(/(?<=[.!?])\s+|\n+/u).filter((x) => x.trim() && !LOGGED.test(x)).join(' ').trim();
+  const say = rest ? `${rest}\n\n${ask}` : ask;
   return { reply: { ...reply, say, actions: reply.actions.filter((a) => !isGuess(a)) }, asked: true };
 }

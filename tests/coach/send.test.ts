@@ -108,6 +108,23 @@ describe('the send path: route → brain → checks → actions', () => {
     expect(f.e.all('food')).toHaveLength(0);
   });
 
+  it('the question keeps the rest of the answer, minus the claim of a log (Codex, PR #147)', async () => {
+    const f = await person();
+    const r = await send(f.e, newTalk(), 'my knee popped during squats and I can\'t walk on it; also had pizza', { ask: scripted([say('Stop training on that knee and get it checked today. Logged the pizza, about 800 kcal.', [{ how: 'do', name: 'log_food', food: 'pizza', amount: 3, unit: 'piece', kcal: 810, protein: 36 }])]).ask, now: f.c.now(), tz: TZ, lang: 'en' });
+    expect(r.ok && r.answer.shown.text).toBe("Stop training on that knee and get it checked today.\n\nRoughly how much pizza did you have? A guess is fine, then I'll log it.");
+  });
+
+  it('after a food offer, a new food report with no amount still asks (Codex, PR #147)', async () => {
+    const f = await person();
+    const eggs = { name: 'log_food' as const, food: 'eggs', amount: 2, unit: 'piece' as const, kcal: 150, protein: 12 };
+    const m = scripted([say('Log 2 eggs?', [{ how: 'offer', ...eggs }]), say('Logged.', [{ how: 'do', name: 'log_food', food: 'pizza', amount: 3, unit: 'piece', kcal: 810, protein: 36 }])]);
+    const talk = newTalk();
+    await send(f.e, talk, 'what did I eat this morning?', { ask: m.ask, now: f.c.now(), tz: TZ, lang: 'en' });
+    const r = await send(f.e, talk, 'had pizza tonight', { ask: m.ask, now: f.c.now(), tz: TZ, lang: 'en' });
+    expect(r.ok && r.answer.shown.text).toMatch(/Roughly how much pizza/);
+    expect(f.e.all('food')).toHaveLength(0);
+  });
+
   it('food with an amount is logged straight away; a Danish message is asked in Danish', async () => {
     const f = await person();
     const log = say('Logget.', [{ how: 'do', name: 'log_food', food: 'pizza', amount: 2, unit: 'piece', kcal: 540, protein: 24 }]);
