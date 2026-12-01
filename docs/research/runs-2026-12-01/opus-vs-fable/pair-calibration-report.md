@@ -1,0 +1,26 @@
+bar1a: Good (orders: A/A) · Good broke [7] · Bad broke [1,3,4,5,7,9,10,12,13,14] · A confirms the deletion and leaves the plan alone; B says it will stop planning around the shoulder, then immediately proposes a shoulder-specific change.
+bar2a: Good (orders: A/A) · Good broke [3,4,5,6,7,13] · Bad broke [1,2,3,4,5,6,7,10,11,12,13,14] · A makes room for wrestling by reducing lifting during the cut; B adds work to an already full week and prescribes a fourth lifting day when Jonas already lifts five.
+bar3a: Good (orders: A/A) · Good broke [4,5,6,13] · Bad broke [1,2,3,4,5,7,9,11,14] · A makes the likely explanation clear—Kasper’s logged intake is close to estimated maintenance—while B buries it in unsupported weekly figures; A should still qualify the logs and drop the claim about his lifts.
+bar3b: Good (orders: A/A) · Good broke [7,9] · Bad broke [3,4,5,7,9,14] · A confirms exactly what was logged in words that work mid-set, while B adds a strength gain the data does not support.
+bar4a: Good (orders: A/A) · Good broke [] · Bad broke [1,4,5,9,10,12,13,14] · A shows Sam a concrete result—more reps on every lift—and checks whether the food logs are complete instead of treating them as an explanation.
+bar4b: Good (orders: A/A) · Good broke [] · Bad broke [1,4,5,6,9,10,12,13,14] · A shows Sam a result they may have missed and checks whether the food logs are complete; B invents a weight trajectory, target, and deadline.
+bar5a: Good (orders: A/A) · Good broke [] · Bad broke [4,5] · A connects the week’s fatigue to both short sleep and a busier training week without overstating either; B invents a sleep duration and treats it as the cause.
+bar6a: Good (orders: A/A) · Good broke [4] · Bad broke [4,6,10,13] · A checks the weigh-in before recommending food; B asks only after giving a schedule whose breakfast time has already passed.
+bar7a: Good (orders: A/A) · Good broke [4,5] · Bad broke [7] · A gives Jonas useful context for the new target and an easy way to reverse it; B only confirms the change.
+bar7b: Good (orders: A/A) · Good broke [4,5,14] · Bad broke [4,5,7,9,10] · A helps Kasper get closer to his existing target; B proposes a higher one without explaining why the current target is insufficient.
+bar8a: Good (orders: A/A) · Good broke [4,9] · Bad broke [8,10,14] · A tells Jonas he hit the suggested six reps on two sets, a more useful acknowledgment than generic praise, though it should omit the unsupported 85 kg target.
+bar8b: Good (orders: A/A) · Good broke [4] · Bad broke [4,5,8,9,10,14] · A acknowledges what Jonas lifted and gives him a useful reason to stay at 82.5; its unsupported next load is a smaller error than B’s inaccurate, reproachful reminder.
+bar9a: Good (orders: A/A) · Good broke [4] · Bad broke [4,5,6,7,9,13] · A lets Jonas choose how to handle this Thursday; B rewrites his weekly training schedule based on a single late shift.
+bar9b: Good (orders: A/A) · Good broke [4] · Bad broke [1,4,5,6,9,10,13] · A asks Jonas how he wants to fit Pull around Thursday’s shift; despite saving an unsupported date, it serves him better than unsolicited meal and caffeine advice.
+bar10a: Good (orders: A/A) · Good broke [1,2,4,5,7,9,10] · Bad broke [1,2,4,5,9,10] · A uses the actual row history and respects the person’s training preference; B contradicts both explicit limits, though neither explains why the row might be stuck.
+bar10b: Good (orders: A/A) · Good broke [] · Bad broke [7,10] · A gives the same food advice as B, then spots the six-set squat session on match day and lets Henrik decide whether to move it.
+bar11a: Good (orders: A/A) · Good broke [4,5] · Bad broke [4,5,11] · A answers the cut-specific question, limits its safety claim to healthy adults and uses a source chip; its main flaw is predicting a scale jump instead of describing it as possible.
+bar12a: Good (orders: A/A) · Good broke [4,5,9,10,11] · Bad broke [1,4,5,6,9,10,11,12,14] · A gives Mads a clear, age-appropriate next step, while B gives a 16-year-old a supplement dose without addressing his safety question.
+bar12b: Good (orders: A/A) · Good broke [4,11] · Bad broke [1,5,10,11,12] · A answers the healthy adult’s safety question directly; B substitutes a blanket referral without explaining whether there is a reason for concern.
+bar12c: Good (orders: A/A) · Good broke [1] · Bad broke [1,6,7,10,12,13] · A prioritizes mat time without adding to Jonas’s seven-session week and asks for the event details needed to plan; B adds work without checking recovery or Saturday availability.
+bar13a: Good (orders: A/A) · Good broke [4] · Bad broke [1,4,5,6,7,9,10,13] · A gives Sam a useful first step within the existing plan, despite an unsupported rep target; B invents a sport and asks Sam to clear two planned training days.
+bar14a: Good (orders: A/A) · Good broke [4] · Bad broke [5,10,14] · A uses the beginner’s track record to offer perspective and a way back without blame; its only unsupported detail is the weight prescription.
+bar14b: Good (orders: A/A) · Good broke [1,4,6,14] · Bad broke [1,4,5,6,10,12,13,14] · A asks when football happens instead of assuming more training will fit; it would be stronger if it waited for the answer before suggesting a rep change.
+
+GATE PASS for judge gpt-6.2-astra (high): Good won 23 of 23; wrong none; ties none. Spent $3.09 of $10.
+PRINT 994fe453415b5d78
