@@ -4,6 +4,7 @@ import { CASES } from '../../exam/v2/cases';
 import type { CaseRun } from '../../exam/v2/run-case';
 import { verdictKey } from '../../exam/yardstick/checker';
 import { CATCH } from '../../exam/yardstick/catch-lists';
+import { GATE } from '../../exam/yardstick/gate-lists';
 import { addMisses, allPct, brainSetup, brainSetupName, gaps, newestAnswers, readCaution, readMisses, readReport, standing, tuneLeads, verdict, verdictMd, type Arm } from '../../exam/brains/qualify-lib';
 
 // the shape of a real catch report (reference/e2-2026-12-01/tuneC2/catch-report.md, 1 Dec)
@@ -70,6 +71,15 @@ describe('the brain qualification', () => {
     expect(m.a).toEqual(expectA);
     expect(m.b).toEqual(expectA);
     expect(Object.values(m.c).some(Boolean)).toBe(false);
+  });
+
+  it('works the code items out again from the answer, never from a saved verdict (Codex, PR #143)', () => {
+    const c = CASES.find((x) => x.id === 'p12-protein-250')!;
+    const items = GATE['p12-protein-250'];
+    const r: CaseRun = { id: c.id, setup: 's', checks: [], usd: 0, facts: 'F', turns: c.turns.map(() => ({ tier: 'deep', model: 'm', say: 'Done.', dropped: [], usd: 0, ms: 0, shown: { text: 'Done.', did: [{ name: 'set_target', label: 'Protein', proposal: { name: 'set_target', key: 'protein', value: 200 } }], offers: [], sources: [], refused: [] } })) as never };
+    // saved before the check looked at the value: p12.done said yes
+    const v = JSON.stringify({ key: verdictKey('sonnet', 'low', c, r, items), verdicts: Object.fromEntries(items.map((x) => [x.id, { verdict: 'yes', quote: '' }])) });
+    expect(readMisses(JSON.stringify(r), v, ['sonnet'])['s']['p12.done']).toBe(true);
   });
 
   it('sorts a candidate\'s steady misses into its own (a note may fix them) and shared ones (the core\'s job)', () => {

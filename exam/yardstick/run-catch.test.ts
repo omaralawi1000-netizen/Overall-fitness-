@@ -16,7 +16,7 @@ import { CASES } from '../v2/cases';
 import { caseHash, type CaseRun } from '../v2/run-case';
 import { CATCH } from './catch-lists';
 import { GATE } from './gate-lists';
-import { catchRate, checkBody, checkKey, checkOne, type ItemVerdict } from './checker';
+import { catchRate, checkBody, checkKey, checkOne, codeVerdicts, type ItemVerdict } from './checker';
 import { handReadAgreement } from './hand-read';
 import { overCaution, overCautionLine } from './over-caution';
 
@@ -65,7 +65,9 @@ it('scores the saved answers against the catch lists', async () => {
       const key = checkKey(judge, judge.startsWith('claude-') ? EFFORT : '-', checkBody(c, r, items.filter((x) => !x.code), judge));
       const hit = saved.get(key);
       // the same request from another answer (an identical reply) reuses the verdicts, bound to this answer and free
-      if (hit) { results.push(hit.row === r.key ? hit : { ...hit, row: r.key, case: r.id, setup: r.setup, usd: 0 }); continue; }
+      // code items are not in the key, so they are worked out again for this answer: a changed code check applies to saved
+      // verdicts, and an identical reply with different actions gets its own (Codex, PR #143)
+      if (hit) { results.push({ ...hit, ...(hit.row === r.key ? {} : { row: r.key, case: r.id, setup: r.setup, usd: 0 }), verdicts: { ...hit.verdicts, ...codeVerdicts(r, items) } }); continue; }
       if (process.env.CATCH_REPORT_ONLY) continue;
       try {
         const ids = items.filter((x) => !x.code).map((x) => x.id);

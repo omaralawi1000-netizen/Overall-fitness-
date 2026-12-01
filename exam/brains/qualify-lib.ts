@@ -3,7 +3,7 @@
 import { BRAINS, brainRules, pickRulebook, type Brain, type Effort, type Rulebook } from '../../src/coach/brains';
 import { CASES } from '../v2/cases';
 import type { CaseRun, Setup } from '../v2/run-case';
-import { verdictKey } from '../yardstick/checker';
+import { codeVerdicts, verdictKey } from '../yardstick/checker';
 import { CATCH } from '../yardstick/catch-lists';
 import { GATE } from '../yardstick/gate-lists';
 
@@ -84,7 +84,9 @@ export function readMisses(answersJsonl: string, verdictsJsonl: string, judges: 
     const c = byId.get(r.id);
     const items = CATCH[r.id] ?? GATE[r.id];
     if (!c || !items) continue;
-    const said = judges.map((j) => saved.get(verdictKey(j, effort, c, r, items))).filter((v) => v !== undefined);
+    // code items are worked out again for this answer, as run-catch does (they are not part of the saved key)
+    const code = codeVerdicts(r, items);
+    const said = judges.map((j) => saved.get(verdictKey(j, effort, c, r, items))).filter((v) => v !== undefined).map((v) => ({ ...v, ...code }));
     for (const x of items) {
       const vs = said.map((v) => v[x.id]?.verdict).filter((v) => v !== undefined);
       if (vs.length) (out[r.setup] ??= {})[x.id] = vs.every((v) => v === 'no');
