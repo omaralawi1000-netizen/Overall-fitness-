@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { more, newTalk, send, type Ask } from '../../src/coach/send';
 import { type ModelReply } from '../../src/coach/coach';
 import { COACH_BRAINS, rulesForTier } from '../../src/coach/brains';
-import { givesAmount } from '../../src/coach/slips';
+import { askAmountFirst, givesAmount } from '../../src/coach/slips';
 import { claudeBody, costOf, jsonSchema, systemBlocks, claudeAsk } from '../../src/coach/claude-web';
 import { feedbackFile, rate, toCase, type Rating } from '../../src/coach/feedback';
 import { REPLY_SCHEMA, coachRequest } from '../../src/coach/coach';
@@ -155,6 +155,20 @@ describe('the send path: route → brain → checks → actions', () => {
     expect(givesAmount('ris: 150g', 'ris', false)).toBe(true);
   });
 
+  it('the amount question is the one question: other questions and a bare "That\'s an estimate." go (1 Dec live run)', () => {
+    const r = askAmountFirst(say("Logged pasta with chicken, about 700 kcal. That's an estimate. Is that everything you've eaten today? Good protein in it.", [{ how: 'do', name: 'log_food', food: 'pasta with chicken', amount: 1, unit: 'portion', kcal: 700, protein: 45 }]), 'Had pasta with chicken for dinner', false, 'en');
+    expect(r.reply.say).toBe("Good protein in it.\n\nRoughly how much pasta with chicken did you have? A guess is fine, then I'll log it.");
+  });
+
+  it('after the amount question, an answer about something else carries no food question (1 Dec live run)', () => {
+    const r = askAmountFirst(say('Done: legs are off the plan for the next month. Undo brings them back. Also, how big was that pasta with chicken?'), "I'm thinking of skipping legs for a month", true, 'en');
+    expect(r.reply.say).toBe('Done: legs are off the plan for the next month. Undo brings them back.');
+    const food = askAmountFirst(say('Logged it. Want to add a drink?'), 'two plates of pasta', true, 'en');
+    expect(food.reply.say).toBe('Logged it. Want to add a drink?');
+    const asked = askAmountFirst(say('Good dinner.', [{ how: 'do', name: 'log_food', food: 'pasta with chicken, dinner', amount: 1, unit: 'portion', kcal: 700, protein: 45 }]), 'Had pasta with chicken for dinner', false, 'en');
+    expect(asked.reply.say).toContain('Roughly how much pasta with chicken did you have?');
+  });
+
   it('a withheld log takes its "added" or "saved" claim with it (Codex, PR #147)', async () => {
     const f = await person();
     const r = await send(f.e, newTalk(), 'had pizza with friends', { ask: scripted([say('Nice night. Added pizza to your diary.', [{ how: 'do', name: 'log_food', food: 'pizza', amount: 3, unit: 'piece', kcal: 810, protein: 36 }])]).ask, now: f.c.now(), tz: TZ, lang: 'en' });
@@ -177,6 +191,28 @@ describe('the send path: route → brain → checks → actions', () => {
     const r = await send(f.e, talk, 'yes, do it', { ask: m.ask, now: f.c.now(), tz: TZ, lang: 'en' });
     expect(r.ok && r.answer.shown.text).not.toMatch(/Roughly how much/);
     expect(f.e.all('food')).toHaveLength(1);
+  });
+
+  it('the same two messages as 1 Dec: the food-log question goes with the dinner, not with "skip legs", and legs are skipped with Undo', async () => {
+    const f = await person();
+    await f.e.commit({ type: 'setup', label: 'setup', ops: [
+      { op: 'create', record: { id: 'r-up', kind: 'routine', name: 'Upper', items: [] } as NewRecord },
+      { op: 'create', record: { id: 'r-legs', kind: 'routine', name: 'Legs', items: [] } as NewRecord },
+      { op: 'create', record: { id: 'plan', kind: 'plan', mode: 'weekly', weekly: { 1: 'r-up', 4: 'r-legs' }, rotation: { order: [], pointer: 0, perWeek: 0 }, overrides: [], cleared: [], activities: {} } as NewRecord },
+      ...Array.from({ length: 9 }, (_, i) => ({ op: 'create' as const, record: { id: `f${i}`, kind: 'food', day: `2026-10-${20 + i}`, name: 'x', meal: 'lunch', dataSource: 'reference', portion: { amount: 1, unit: 'portion' }, estimated: false, nutrients: { kcal: 850 } } as NewRecord })),
+    ] });
+    const m = scripted([
+      say('Pasta with chicken is a solid dinner. Your log looks light lately, is that everything you eat?'),
+      say('One heavy leg session a week holds your leg strength, so a month of upper focus costs you little. Skipped Legs for the month; Undo brings them back.', [{ how: 'do', name: 'skip_sessions', from: '2026-11-02', to: '2026-12-01', routine: 'Legs' }]),
+    ]);
+    const talk = newTalk();
+    const a = await send(f.e, talk, 'Had pasta with chicken for dinner', { ask: m.ask, now: f.c.now(), tz: TZ, lang: 'en' });
+    expect(a.ok).toBe(true);
+    expect(m.calls[0].system).toContain('Logged food averages 850 kcal');
+    const b = await send(f.e, talk, "I'm thinking of skipping legs for a month to focus on upper body", { ask: m.ask, now: f.c.now(), tz: TZ, lang: 'en' });
+    expect(m.calls[1].system).not.toContain('Logged food averages');
+    expect(b.ok && b.answer.shown.did.map((d) => d.label)).toEqual(['skipped Legs ×4 (Thu 5 Nov – Thu 26 Nov)']);
+    expect(b.ok && b.answer.shown.text).not.toMatch(/everything you eat|can't remove/);
   });
 
   it('two slips in a row show the plain fallback and run no action', async () => {

@@ -177,7 +177,7 @@ function lowFoodLog(avg: number | undefined, target: number | undefined): Findin
   return {
     id: 'low-food-log',
     text: `Logged food averages ${avg} kcal a day${target !== undefined ? `, far under the ${target} kcal target` : ', very low for anyone who trains'}. It may only be incomplete logging: say so in the answer itself and ask once, gently, whether that is everything they eat, without quoting the number. That is the only question in the reply. Never an alarm, a lower target or a meal plan.`,
-    when: 'always, even when they asked about something else',
+    when: 'when food, eating, weight, energy or results come up (the app leaves it out otherwise)',
     numbers: target !== undefined ? [avg, target] : [avg],
     // 1 Dec: Haiku still said the 863 kcal in 7 of 16 Nora answers despite the line above; the blind judges marked it every time
     withhold: [avg],

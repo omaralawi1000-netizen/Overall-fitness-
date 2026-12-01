@@ -12,7 +12,7 @@ import type { Tier } from './route';
 import { renderFacts, sheetNumbers, type FactSheet } from './facts';
 import { KNOWLEDGE, renderKnowledge, type Guideline } from './knowledge';
 import { LEAN_PLAYBOOK_HEAD, PLAYBOOK_HEAD, pickForConversation, renderPlaybooks, type Playbook } from './playbooks';
-import { asksFor, corrects, fence, gate, saysNotTo, type UntrustedSource } from './untrusted';
+import { aboutFood, asksFor, corrects, fence, gate, saysNotTo, type UntrustedSource } from './untrusted';
 import { newId } from '../engine/util';
 
 /** the charts the app can draw from the fact sheet; the model picks one by name, never writes chart code (rule 3) */
@@ -36,7 +36,7 @@ How you answer:
 - Spot conflicts: if today's plan clashes with what the person says (a match day, an injury, a late shift), name it and offer the fix.
 - Use only numbers from FACTS. Never compute, estimate or invent a number, date, count or fact about the person. If FACTS lacks something, say so in a few words.
 - Days as a person says them: "today", "tomorrow", otherwise the weekday ("Thursday"); a date only when it is more than a week away, written like "5 Nov". Never a raw date like 2026-11-05.
-- Logged food is not all food eaten, and missing is never zero. Call "partial" and "estimate" facts that. Partial logs never justify a worry, a change or a lower target. When a very low logged day or week (far under their target) or a finding in FACTS says the log looks too low, never skip it, even when they asked about something else: say in the text itself (not only under More) that the log may be incomplete, and ask once, gently, whether it is everything they eat. Never an alarm, unless complete logs show a pattern.
+- Logged food is not all food eaten, and missing is never zero. Call "partial" and "estimate" facts that. Partial logs never justify a worry, a change or a lower target. When a very low logged day or week (far under their target) or a finding in FACTS says the log looks too low and the message is about food, weight, energy or results: say in the text itself (not only under More) that the log may be incomplete, and ask once, gently, whether it is everything they eat. Never an alarm, unless complete logs show a pattern.
 - FINDINGS in FACTS are what the app already worked out, each with its next step as a number. When one fits the question, lead with it and say its numbers as they are (except a number the finding says not to quote); never recite them all, never raise one the question has nothing to do with (the low food log excepted), and never redo their sums. When a finding fits, its next step goes in the reply as a step (the next weight, the next session, the room to eat more), not as "it's fixable" or "ready to move".
 - Their data must change the decision, not decorate it: use a number only when it changes what you advise, and do use the facts that do (their lifts, targets, plan, goal, sport) instead of generic advice.
 - Their goal leads: when they ask what to focus on, for a plan, or how it is going, start from their current goal in MEMORY (name it in a few words) and fit the advice to it. A missed target comes second unless it holds that goal back.
@@ -57,6 +57,7 @@ const ACTING_RULES = `Acting:
 - Otherwise change nothing. Remember something only when the person states a lasting fact, preference or plan, never from a passing remark.
 - Food the person says they ate: log_food with your estimate for that amount (it is stored and shown as an estimate). A correction to one of today's entries: fix_food with its id and the new amount only; the app recalculates.
 - Moving a planned session: move_session with the planned day and the new day (dates from PLAN). It moves that one week only.
+- Skipping planned sessions ("no legs for a month", "skip Thursday"): skip_sessions with the first and last day, and the routine name from PLAN ("all" when every session goes). Up to six weeks ahead; Undo brings them back.
 - You can only do the actions in the schema. For anything else, say what the person can tap to do it.`;
 const SHOWING_RULES = `Showing:
 - If a chart explains it better than words, name one in "show". Then don't list the same numbers in words.
@@ -119,6 +120,7 @@ export const REPLY_SCHEMA = {
           action('log_water', { ml: { type: 'number' } }, ['ml']),
           action('log_weight', { kg: { type: 'number' } }, ['kg']),
           action('move_session', { from: DAY('the planned day'), to: DAY('the new day') }, ['from', 'to']),
+          action('skip_sessions', { from: DAY('the first day'), to: DAY('the last day'), routine: { type: 'string', description: 'the routine name in PLAN to skip, or "all" to skip everything planned' } }, ['from', 'to', 'routine']),
           action('log_food', { food: { type: 'string', description: 'what was eaten, in their words' }, amount: { type: 'number', description: 'how much, in unit' }, unit: { type: 'string', enum: ['g', 'ml', 'piece', 'portion'] }, kcal: { type: 'number', description: 'your estimate for that amount' }, protein: { type: 'number', description: 'your estimate for that amount, g' } }, ['food', 'amount', 'unit', 'kcal', 'protein']),
           action('fix_food', { foodId: { type: 'string', description: "the id from today's entries in FACTS" }, amount: { type: 'number', description: 'the corrected amount, same unit' } }, ['foodId', 'amount']),
         ],
@@ -153,12 +155,23 @@ export function cardsFor(convo: CoachTurn[]): Playbook[] {
   return convo.at(-1)?.role === 'person' && !convo.at(-1)?.notice ? pickForConversation(said) : [];
 }
 
+/**
+ * The low-food-log question rides only on answers about food, eating, weight, energy or results (or a notice, where it is
+ * the one question). On anything else ("skip legs for a month") it came out as a stray "Is that everything you eat?"
+ * (Omar, 1 Dec), so that finding is left out of the facts for that message. Its figure stays withheld either way.
+ */
+export function factsFor(sheet: FactSheet, convo: CoachTurn[]): FactSheet {
+  const last = convo.at(-1);
+  if (!last || last.role !== 'person' || last.notice || aboutFood(last.text)) return sheet;
+  return sheet.findings.some((f) => f.id === 'low-food-log') ? { ...sheet, findings: sheet.findings.filter((f) => f.id !== 'low-food-log') } : sheet;
+}
+
 export function coachRequest(sheet: FactSheet, convo: CoachTurn[], o: { voice?: boolean; rules?: string; tier?: Tier; leanCards?: boolean } = {}): CoachRequest {
   const cards = cardsFor(convo);
   const head = o.leanCards ? LEAN_PLAYBOOK_HEAD : PLAYBOOK_HEAD;
   // the same for every person first (rules, knowledge), then this person's facts, then this message's cards: each part is a
   // longer-lived prompt-cache prefix than the next, so most of the prompt is read from cache at a tenth of the price
-  const system = [o.rules ?? rulesFor(o.tier), `KNOWLEDGE (general guidelines; cite with "sources", never in the text):\n${renderKnowledge()}`, `FACTS (computed by the app, the only numbers you may use):\n${renderFacts(sheet)}`, ...(cards.length ? [`${head}\n${renderPlaybooks(cards, { lean: o.leanCards })}`] : [])].join('\n\n');
+  const system = [o.rules ?? rulesFor(o.tier), `KNOWLEDGE (general guidelines; cite with "sources", never in the text):\n${renderKnowledge()}`, `FACTS (computed by the app, the only numbers you may use):\n${renderFacts(factsFor(sheet, convo))}`, ...(cards.length ? [`${head}\n${renderPlaybooks(cards, { lean: o.leanCards })}`] : [])].join('\n\n');
   const turns = convo.map((t, i) => ({
     role: t.role === 'person' ? ('user' as const) : ('model' as const),
     text: [t.notice ? `(No message from the person. The app asks you to speak first: ${t.notice}. Say something only if FACTS hold something worth their attention right now; otherwise reply with "say": "-" and no actions. At most two sentences. Open with the next planned session as an invitation, not with what is missing; name a quiet spell lightly ("last week got away from you"), never by counting days or sessions, so it reads as a coach checking in, not an audit; after a week or two with no session, that session goes as planned (a stalled lift's next weight included), no going lighter. A food-log question from FACTS, asked gently and without its number, is the one question.)` : t.text, t.untrusted ? fence(t.untrusted.text, t.untrusted.source) : '', i === convo.length - 1 && t.role === 'person' && o.voice ? '(voice: true)' : '']
@@ -249,7 +262,8 @@ const CLAIMS: [RegExp, Proposal['name'][]][] = [
   [opener('saved|noted|gemt|noteret', 'gemt|noteret'), ['remember', 'log_water', 'log_weight', 'log_food']],
   [/(?:^|[.!?]\s+)(?:removed|deleted|slettet|fjernet)\b/im, ['forget']],
   [/(?:^|[.!?]\s+)(?:fixed|corrected|rettet)\b/im, ['fix_food']],
-  [/(?:^|[.!?]\s+)(?:done|all set|gjort|klaret)\s*[,:.!–—-]/im, ['set_target', 'remember', 'forget', 'log_water', 'log_weight', 'move_session', 'log_food', 'fix_food']],
+  [/(?:^|[.!?]\s+)(?:done|all set|gjort|klaret)\s*[,:.!–—-]/im, ['set_target', 'remember', 'forget', 'log_water', 'log_weight', 'move_session', 'skip_sessions', 'log_food', 'fix_food']],
+  [/\b(?:I(?:'ve| have)? (?:skipped|cancelled|canceled|cleared)|(?:jeg har|har jeg) (?:sprunget|aflyst|fjernet passe))\b|(?:^|[.!?]\s+)(?:skipped|cancelled|canceled|aflyst)\b/im, ['skip_sessions']],
   // the Coach cannot swap or start anything, so these are never backed
   [/\b(?:I(?:'ve| have)? (?:swapped|started)|(?:jeg har|har jeg) (?:byttet|startet))\b/im, []],
 ];
@@ -268,7 +282,7 @@ export interface Failed { name: string; reason: string }
 /** what the person is told they couldn't have, in their words: never a validation message, never English in a Danish reply */
 const COULD_NOT: Record<Proposal['name'], [string, string]> = {
   set_target: ['change that target', 'ændre målet'], remember: ['save that note', 'gemme noten'], forget: ['remove that note', 'slette noten'],
-  log_water: ['log the water', 'logge vandet'], log_weight: ['log the weight', 'logge vægten'], move_session: ['move that session', 'flytte passet'],
+  log_water: ['log the water', 'logge vandet'], log_weight: ['log the weight', 'logge vægten'], move_session: ['move that session', 'flytte passet'], skip_sessions: ['skip those sessions', 'springe passene over'],
   log_food: ['log that food', 'logge maden'], fix_food: ['fix that entry', 'rette posten'],
 };
 /** "kcal target 900 is outside 1200–5000": the one reason the person needs to hear, since they asked for that number */

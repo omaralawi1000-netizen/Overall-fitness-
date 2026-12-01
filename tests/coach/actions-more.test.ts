@@ -61,6 +61,44 @@ describe('move_session', () => {
   });
 });
 
+describe('skip_sessions (1 Dec: "I can\'t remove sessions from here" read as broken)', () => {
+  it('"no legs for a month": skips only Legs, keeps Pull, and Undo brings every one back', async () => {
+    const f = await withPlan();
+    const r = await run(f, { name: 'skip_sessions', from: '2026-11-02', to: '2026-12-01', routine: 'legs' }, 's1');
+    expect(r).toEqual({ did: { actionId: 's1', label: 'skipped Legs ×4 (Thu 5 Nov – Thu 26 Nov)', undo: true } });
+    for (const d of ['2026-11-05', '2026-11-12', '2026-11-19', '2026-11-26']) expect(routineOn(plan(f), d)).toBeNull();
+    expect(routineOn(plan(f), '2026-11-03')).toBe('r-pull');
+    expect(routineOn(plan(f), '2026-12-03')).toBe('r-legs'); // after the month, Legs is back
+    expect((await f.e.undo('s1')).status).toBe('saved');
+    expect(routineOn(plan(f), '2026-11-05')).toBe('r-legs');
+  });
+
+  it('"all" skips everything planned; a moved session on a skipped day goes too', async () => {
+    const f = await withPlan();
+    await run(f, { name: 'move_session', from: '2026-11-03', to: '2026-11-04' }, 'a1');
+    expect(readProposal({ name: 'skip_sessions', from: '2026-11-02', to: '2026-11-08', routine: 'all' })).toEqual({ name: 'skip_sessions', from: '2026-11-02', to: '2026-11-08' });
+    const r = await run(f, { name: 'skip_sessions', from: '2026-11-02', to: '2026-11-08' }, 's1');
+    expect(r).toMatchObject({ did: { label: 'skipped Pull, Legs ×2 (Wed 4 Nov – Thu 5 Nov)' } });
+    expect(routineOn(plan(f), '2026-11-04')).toBeNull();
+    expect(routineOn(plan(f), '2026-11-05')).toBeNull();
+  });
+
+  it('refuses past days, more than six weeks ahead and a routine that is not planned', () => {
+    return withPlan().then((f) => {
+      expect(check({ name: 'skip_sessions', from: '2026-11-01', to: '2026-11-08' }, 'command', ctx(f))).toMatchObject({ ok: false });
+      expect(check({ name: 'skip_sessions', from: '2026-11-02', to: '2027-01-30' }, 'command', ctx(f))).toMatchObject({ ok: false, reason: 'only the next six weeks can be skipped' });
+      expect(check({ name: 'skip_sessions', from: '2026-11-02', to: '2026-11-30', routine: 'Push' }, 'command', ctx(f))).toMatchObject({ ok: false, reason: 'no Push planned in that time' });
+    });
+  });
+
+  it('"skip legs for a month" asks for it, and a claim to have skipped needs the action', () => {
+    expect(asksFor('skip_sessions', 'skip legs for the next month')).toBe(true);
+    expect(asksFor('skip_sessions', 'drop legs til jul')).toBe(true);
+    expect(unbackedClaims('I\'ve skipped your leg days for the month.', [])).toEqual(["I've skipped"]);
+    expect(unbackedClaims('I\'ve skipped your leg days for the month.', ['skip_sessions'])).toEqual([]);
+  });
+});
+
 describe('log_food and fix_food', () => {
   it('logs an estimate as an estimate, and refuses impossible ones', async () => {
     const f = await withPlan();
