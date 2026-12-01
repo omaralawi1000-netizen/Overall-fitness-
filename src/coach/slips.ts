@@ -197,7 +197,10 @@ const NEXT = String.raw`(?!(?:and|or|with|plus|og|eller|med)\b)`;
  * count nothing that was eaten (Codex, PR #147).
  */
 export function givesAmount(text: string, food = '', alone = true): boolean {
-  const names = food.toLowerCase().split(/[^\p{L}]+/u).filter((w) => w.length > 2).map((w) => `${esc(w)}\\p{L}*`);
+  // short words ("of", "a") are skipped, unless the name is only short words ("æg") (Codex, PR #147)
+  const words = food.toLowerCase().split(/[^\p{L}]+/u).filter(Boolean);
+  const long = words.filter((w) => w.length > 2);
+  const names = (long.length ? long : words).map((w) => `${esc(w)}\\p{L}*`);
   const start = `(?<![\\p{L}\\d])${QTY}${VAGUE}`;
   const end = '(?![\\p{L}])';
   const tests = [...(alone ? [`${start}${UNIT}${end}`] : [])];

@@ -144,7 +144,7 @@ describe('the send path: route → brain → checks → actions', () => {
   });
 
   it('an amount means an amount of that food, not a friend or a time (Codex, PR #147)', () => {
-    for (const [t, f] of [['two slices of pizza', 'pizza'], ['had 150 g pasta', 'pasta'], ['a bowl of oats', 'oats'], ['half the pizza', 'pizza'], ['3 eggs', 'eggs'], ['a burger', 'burger'], ['to skiver pizza', 'pizza'], ['en skål havregrød', 'havregrød'], ['had a bowl', 'oats']])
+    for (const [t, f] of [['two slices of pizza', 'pizza'], ['had 150 g pasta', 'pasta'], ['a bowl of oats', 'oats'], ['half the pizza', 'pizza'], ['3 eggs', 'eggs'], ['a burger', 'burger'], ['to skiver pizza', 'pizza'], ['en skål havregrød', 'havregrød'], ['had a bowl', 'oats'], ['spiste 2 æg', 'æg'], ['spiste to æg', 'æg']])
       expect(givesAmount(t, f), t).toBe(true);
     for (const t of ['had pizza with a friend', 'had pizza at 8 pm', 'pizza with 3 friends', 'jeg spiste pizza med to venner', 'a lot of pizza', 'also had pizza'])
       expect(givesAmount(t, 'pizza'), t).toBe(false);
