@@ -3,7 +3,8 @@
     "src/debug/*.ts",
     "src/app/stage.js",
     "tests/**/*.test.ts",
-    "exam/**/*.test.ts"
+    "exam/**/*.test.ts",
+    "exam/live/*.ts"
   ],
   "project": [
     "src/**/*.ts",

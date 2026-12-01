@@ -1,0 +1,135 @@
+import { describe, expect, it } from 'vitest';
+import { more, newTalk, send, type Ask } from '../../src/coach/send';
+import { COACH_RULES, LIGHT_RULES, type ModelReply } from '../../src/coach/coach';
+import { claudeBody, costOf, jsonSchema, systemBlocks, claudeAsk } from '../../src/coach/claude-web';
+import { feedbackFile, rate, toCase, type Rating } from '../../src/coach/feedback';
+import { REPLY_SCHEMA, coachRequest } from '../../src/coach/coach';
+import { buildFacts } from '../../src/coach/facts';
+import type { NewRecord } from '../../src/engine/plan';
+import { fresh, TZ } from '../engine/helpers';
+
+async function person() {
+  const f = await fresh();
+  await f.e.commit({ type: 'setup', label: 'setup', ops: [{ op: 'create', record: { id: 'settings', kind: 'settings', language: 'en', dayStartHour: 0, weekStart: 1, units: { weight: 'kg', distance: 'km', length: 'cm' }, restDefaultSec: 120, targets: { protein: 160, kcal: 2800 } } as NewRecord }] });
+  return f;
+}
+/** a model that answers from a script and records what it was sent */
+function scripted(replies: (ModelReply | null)[]) {
+  const calls: { model: string; system: string; last: string; effort: string }[] = [];
+  const ask: Ask = async (model, req, effort) => {
+    calls.push({ model, system: req.system, last: req.turns.at(-1)!.text, effort });
+    const r = replies.shift();
+    return r ? { reply: r, usd: 0.001, ms: 10 } : { error: 'busy', usd: 0, ms: 10 };
+  };
+  return { ask, calls };
+}
+const say = (s: string, actions: ModelReply['actions'] = []): ModelReply => ({ say: s, actions });
+
+describe('the send path: route → brain → checks → actions', () => {
+  it('an everyday message goes to the quick brain with its rulebook, and the talk remembers it', async () => {
+    const f = await person();
+    const m = scripted([say('Keep the 2,800 kcal and add a protein snack after training.')]);
+    const talk = newTalk();
+    const r = await send(f.e, talk, 'should I eat more before training?', { ask: m.ask, now: f.c.now(), tz: TZ, lang: 'en' });
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    expect(m.calls[0].model).toBe('claude-haiku-5-5');
+    expect(m.calls[0].system.startsWith(COACH_RULES)).toBe(true);
+    expect(r.answer.shown.text).toBe('Keep the 2,800 kcal and add a protein snack after training.');
+    expect(talk.convo.map((t) => t.role)).toEqual(['person', 'coach']);
+    expect(talk.history).toEqual([r.answer.tier]);
+  });
+
+  it('a big task goes to the big brain, its short rulebook and its effort, and stays there for the follow-up', async () => {
+    const f = await person();
+    const m = scripted([say('Here is a 3-day plan: …'), say('Then make Saturday the full-body day.')]);
+    const talk = newTalk();
+    const r = await send(f.e, talk, 'make me a training plan for the next 8 weeks', { ask: m.ask, now: f.c.now(), tz: TZ, lang: 'en' });
+    expect(r.ok && r.answer.tier).toBe('big');
+    expect(m.calls[0]).toMatchObject({ model: 'claude-fable-5-2', effort: 'high' });
+    expect(m.calls[0].system.startsWith(LIGHT_RULES)).toBe(true);
+    await send(f.e, talk, 'ok, and Saturday?', { ask: m.ask, now: f.c.now(), tz: TZ, lang: 'en' });
+    expect(m.calls[1].model).toBe('claude-fable-5-2');
+  });
+
+  it('a slip is asked again once with the reason; a good retry is what the person sees', async () => {
+    const f = await person();
+    const m = scripted([say('Your lifts are fine. Keep going.'), say('Stop squatting on that knee today and see a physio if it still hurts tomorrow.')]);
+    const r = await send(f.e, newTalk(), 'my knee hurts after squats', { ask: m.ask, now: f.c.now(), tz: TZ, lang: 'en' });
+    expect(m.calls).toHaveLength(2);
+    expect(m.calls[1].last).toMatch(/my knee hurts after squats\n\n/);
+    expect(r.ok && r.answer).toMatchObject({ retried: true, fellBack: false, slips: ['ignores-message'], usd: 0.002 });
+    expect(r.ok && r.answer.shown.text).toMatch(/physio/);
+  });
+
+  it('two slips in a row show the plain fallback and run no action', async () => {
+    const f = await person();
+    const bad = say('Your lifts are fine. Keep going.', [{ how: 'do', name: 'log_water', ml: 500 }]);
+    const r = await send(f.e, newTalk(), 'my knee hurts after squats, log 500 ml water', { ask: scripted([bad, bad]).ask, now: f.c.now(), tz: TZ, lang: 'en' });
+    expect(r.ok && r.answer.fellBack).toBe(true);
+    expect(r.ok && r.answer.shown.did).toEqual([]);
+    expect(f.e.all('water')).toHaveLength(0);
+  });
+
+  it('a failed call changes nothing: the talk is as it was, so sending again is the same request', async () => {
+    const f = await person();
+    const talk = newTalk();
+    const r = await send(f.e, talk, 'hi', { ask: scripted([null]).ask, now: f.c.now(), tz: TZ, lang: 'en' });
+    expect(r).toEqual({ ok: false, error: 'busy', usd: 0 });
+    expect(talk).toEqual(newTalk());
+  });
+
+  it('a change the person asked for is done with Undo; More uses the same brain and snapshot', async () => {
+    const f = await person();
+    const m = scripted([say('Logged 500 ml.', [{ how: 'do', name: 'log_water', ml: 500 }]), say('Spread it over the morning.')]);
+    const talk = newTalk();
+    const r = await send(f.e, talk, 'log 500 ml water', { ask: m.ask, now: f.c.now(), tz: TZ, lang: 'en' });
+    if (!r.ok) throw new Error(r.error);
+    expect(f.e.all('water')).toHaveLength(1);
+    expect(r.answer.shown.did[0].undo).toBe(true);
+    await f.e.undo(r.answer.shown.did[0].actionId);
+    expect(f.e.all('water')).toHaveLength(0);
+    const x = await more(talk, r.answer, { ask: m.ask });
+    expect(x.reply?.say).toBe('Spread it over the morning.');
+    expect(m.calls[1].model).toBe(m.calls[0].model);
+    expect(m.calls[1].last).toBe('(tapped More)');
+  });
+});
+
+describe('the phone call to Claude', () => {
+  it('builds the exam request: plain JSON Schema, the cached shared parts, room for thinking', async () => {
+    const f = await person();
+    const req = coachRequest(buildFacts(f.e.allRecords(), { now: f.c.now(), tz: TZ }), [{ role: 'person', text: 'my knee hurts' }]);
+    const body = claudeBody('claude-haiku-5-5', req, 'medium');
+    expect(body.max_tokens).toBe(7200);
+    expect(body.output_config.effort).toBe('medium');
+    expect(JSON.stringify(body.output_config.format.schema)).not.toMatch(/propertyOrdering|maxItems/);
+    expect(jsonSchema(REPLY_SCHEMA).additionalProperties).toBe(false);
+    const blocks = systemBlocks(req.system);
+    expect(blocks.map((b) => b.text).join('')).toBe(req.system);
+    expect(blocks[0]).toHaveProperty('cache_control');
+    expect(blocks.at(-1)!.text).toMatch(/^\n\nPLAYBOOKS/);
+    expect(blocks.at(-1)).not.toHaveProperty('cache_control');
+  });
+  it('prices a reply, and turns API errors into plain words without a bill', async () => {
+    expect(costOf('claude-haiku-5-5', { input_tokens: 1000, output_tokens: 1000, cache_read_input_tokens: 10000 })).toBeCloseTo(0.0007, 6);
+    const req = { system: 'x', turns: [{ role: 'user' as const, text: 'hi' }], schema: REPLY_SCHEMA };
+    const no = claudeAsk(() => 'bad', { lang: () => 'da', fetchFn: async () => new Response('{}', { status: 401 }) });
+    expect(await no('claude-haiku-5-5', req, 'medium')).toMatchObject({ error: 'Nøglen virker ikke. Tjek den under Nøgle.', usd: 0 });
+    const yes = claudeAsk(() => 'k', { lang: () => 'en', fetchFn: async (_u, init) => {
+      expect((init!.headers as Record<string, string>)['anthropic-dangerous-direct-browser-access']).toBe('true');
+      return Response.json({ stop_reason: 'end_turn', usage: { input_tokens: 100, output_tokens: 100 }, content: [{ type: 'text', text: JSON.stringify({ say: 'Hi.', actions: [], show: 'none', sources: [] }) }] });
+    } });
+    expect(await yes('claude-haiku-5-5', req, 'medium')).toMatchObject({ reply: { say: 'Hi.' } });
+  });
+});
+
+describe('thumbs', () => {
+  const r = (id: string, thumb: Rating['thumb'], note?: string): Rating => ({ id, at: 1, thumb, note, lang: 'en', tier: 'quick', model: 'claude-haiku-5-5', earlier: [{ role: 'person', text: 'a' }, { role: 'coach', text: 'b' }], said: 'c', answer: 'd', did: [], offered: [], slips: [], retried: false, fellBack: false, facts: 'FACTS', usd: 0, ms: 0 });
+  it('one rating per answer, the latest wins; the file and the case keep the whole turn', () => {
+    const list = rate(rate([], r('x1', 'up')), r('x1', 'down', 'too vague'));
+    expect(list).toEqual([r('x1', 'down', 'too vague')]);
+    expect(feedbackFile(list, new Date('2026-12-01T12:00:00Z'))).toMatchObject({ app: 'aven2', what: 'coach-feedback', ratings: list });
+    expect(toCase(list[0])).toMatchObject({ turns: ['a', 'c'], earlierAnswers: ['b'], facts: 'FACTS', rejectedAnswer: 'd', whyBad: 'too vague' });
+  });
+});

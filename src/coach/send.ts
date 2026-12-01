@@ -1,0 +1,106 @@
+/**
+ * The app's send path (docs/COACH.md §8 step 6): one message from the person in, one checked answer out. The same steps as
+ * the exam runner's guarded setup (exam/v2/run-case.ts), so what the exam measured is what the person gets:
+ *   facts → route to a tier → that tier's brain (brains.ts) → the request with the brain's rules → the model →
+ *   the live checks with one retry (slips.ts) → actions run, checked and undoable (finishTurn).
+ * The model call is passed in (`Ask`), so the same path runs on any provider, in the browser and in tests.
+ */
+import type { Engine } from '../engine/engine';
+import type { Proposal } from './actions';
+import { brainFor, brainRules, COACH_BRAINS, BRAINS, type Brain, type Effort } from './brains';
+import { cardsFor, coachRequest, finishTurn, moreRequest, type CoachRequest, type CoachTurn, type ModelReply, type Offer, type Shown } from './coach';
+import { buildFacts, sheetNumbers, withheldNumbers, type FactSheet } from './facts';
+import { MINOR, route, type Tier } from './route';
+import { guard, type SlipId } from './slips';
+
+/** One model call. `usd` and `ms` are what it cost and took; no `reply` means it failed and `error` says why. */
+export interface Asked { reply?: ModelReply; error?: string; usd: number; ms: number }
+export type Ask = (model: string, req: CoachRequest, effort: Effort) => Promise<Asked>;
+
+/** Everything a conversation carries between messages. Start one with `newTalk()`. */
+export interface Talk {
+  convo: CoachTurn[];
+  history: Tier[];
+  /** Apply buttons from the last answer: "yes" in words applies exactly these */
+  pending: Offer[];
+  lastDid: Proposal['name'][];
+  /** once a pasted page or label is in the talk, the untrusted-input gate stays on */
+  untrusted: boolean;
+}
+export const newTalk = (): Talk => ({ convo: [], history: [], pending: [], lastDid: [], untrusted: false });
+
+export interface Answer {
+  shown: Shown;
+  tier: Tier;
+  model: string;
+  /** the snapshot the answer was built from: More and a thumbs-down case use exactly this one */
+  sheet: FactSheet;
+  /** what the first answer slipped on, if the live checks asked again, and whether the plain fallback was shown */
+  slips: SlipId[];
+  retried: boolean;
+  fellBack: boolean;
+  usd: number;
+  ms: number;
+}
+export type Sent = { ok: true; answer: Answer } | { ok: false; error: string; usd: number };
+
+export interface SendOptions {
+  ask: Ask;
+  now: number;
+  tz: string;
+  lang: 'en' | 'da';
+  voice?: boolean;
+  /** which model per tier and the qualified list: brains.ts by default; tests pass their own */
+  brains?: Record<Tier, string>;
+  list?: Brain[];
+}
+
+/**
+ * Send one message. On success the talk is updated (the person's turn and the Coach's reply are added); on a failed call
+ * the person's turn is taken back out, so sending again is the same request.
+ */
+export async function send(e: Engine, talk: Talk, text: string, o: SendOptions): Promise<Sent> {
+  const sheet = buildFacts(e.allRecords(), { now: o.now, tz: o.tz });
+  const tier = route(text, { sheet, history: talk.history, untrusted: talk.untrusted });
+  const brain = brainFor(tier, o.brains ?? COACH_BRAINS, o.list ?? BRAINS);
+  const effort = brain.effort ?? 'medium';
+  const convo: CoachTurn[] = [...talk.convo, { role: 'person', text }];
+  const req = coachRequest(sheet, convo, { voice: o.voice, rules: brainRules(brain) });
+  let usd = 0, ms = 0;
+  const first = await o.ask(brain.model, req, effort);
+  usd += first.usd; ms += first.ms;
+  if (!first.reply) return { ok: false, error: first.error ?? 'no reply', usd };
+
+  let reply = first.reply;
+  let retryFailed: string | undefined;
+  const ctx = {
+    personText: text, sheetNumbers: sheetNumbers(sheet), minor: sheet.memory.some((m) => MINOR.test(m.text)),
+    earlier: talk.convo.filter((x) => x.role === 'person').map((x) => x.text).join('\n'),
+    examples: cardsFor(convo).map((p) => p.example), withheld: withheldNumbers(sheet),
+  };
+  let retryReply: ModelReply | undefined;
+  // the retry is the same request with the reason on its last turn, so the playbook cards stay (as in the exam)
+  const g = await guard(reply.say, ctx, o.lang, async (note) => {
+    const again = await o.ask(brain.model, { ...req, turns: req.turns.map((x, i) => (i === req.turns.length - 1 ? { ...x, text: `${x.text}\n\n${note}` } : x)) }, effort);
+    usd += again.usd; ms += again.ms;
+    if (again.reply) retryReply = again.reply;
+    else retryFailed = again.error ?? 'no reply';
+    return again.reply?.say ?? reply.say;
+  });
+  if (retryFailed) return { ok: false, error: `retry: ${retryFailed}`, usd };
+  if (g.retried) reply = g.fellBack ? { ...reply, say: g.say, actions: [], ...(reply.brokenDo ? { brokenDo: [] } : {}) } : retryReply ?? reply;
+
+  const shown = await finishTurn(e, reply, { personText: text, untrusted: talk.untrusted, sheet, now: o.now, tz: o.tz, lang: o.lang, pending: talk.pending, lastDid: talk.lastDid });
+  talk.convo = [...convo, { role: 'coach', text: shown.offers.length ? `${shown.text}\n\n(Apply button shown: ${shown.offers.map((x) => x.label).join('; ')})` : shown.text }];
+  talk.history = [...talk.history, tier];
+  talk.pending = shown.offers;
+  talk.lastDid = shown.did.map((d) => d.name);
+  return { ok: true, answer: { shown, tier, model: brain.model, sheet, slips: g.slips.map((s) => s.id), retried: g.retried, fellBack: g.fellBack, usd, ms } };
+}
+
+/** "More" under the last answer: the same brain, the same snapshot, what that answer did listed after it. */
+export async function more(talk: Talk, last: Answer, o: Pick<SendOptions, 'ask' | 'voice' | 'brains' | 'list'>): Promise<Asked> {
+  const brain = brainFor(last.tier, o.brains ?? COACH_BRAINS, o.list ?? BRAINS);
+  const req = moreRequest(last.sheet, talk.convo.slice(0, -1), last.shown.text, { voice: o.voice, rules: brainRules(brain), did: last.shown.did.map((d) => d.label) });
+  return o.ask(brain.model, req, brain.effort ?? 'medium');
+}

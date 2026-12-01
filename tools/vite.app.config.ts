@@ -6,5 +6,7 @@ import { resolve } from 'node:path';
 export default defineConfig({
   root: resolve(import.meta.dirname, '../src/app'),
   base: './',
-  build: { outDir: resolve(import.meta.dirname, '../dist/app'), emptyOutDir: true, target: 'chrome120' },
+  build: { outDir: resolve(import.meta.dirname, '../dist/app'), emptyOutDir: true, target: 'chrome120',
+    // two pages: the app itself and the Coach (docs/coach/IN-APP.md)
+    rollupOptions: { input: { main: resolve(import.meta.dirname, '../src/app/index.html'), coach: resolve(import.meta.dirname, '../src/app/coach.html') } } },
 });

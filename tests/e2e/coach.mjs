@@ -1,0 +1,146 @@
+// End-to-end checks of the Coach page (src/app/coach.html) in a real Chromium, with made-up data only and Claude mocked
+// (no key, no cost). Run: npm run build, then  node tests/e2e/coach.mjs [--shots <dir>]
+import http from 'node:http';
+import { readFile, mkdir } from 'node:fs/promises';
+import { extname, join } from 'node:path';
+import { oldData } from '../engine/fixtures/oldBackup.ts';
+
+const pw = await import('playwright').catch(() => import('/opt/node22/lib/node_modules/playwright/index.mjs'));
+const root = join(import.meta.dirname, '../../dist/app');
+const shots = process.argv.includes('--shots') ? process.argv[process.argv.indexOf('--shots') + 1] : null;
+if (shots) await mkdir(shots, { recursive: true });
+const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.jpg': 'image/jpeg', '.png': 'image/png', '.woff2': 'font/woff2', '.svg': 'image/svg+xml', '.webmanifest': 'application/manifest+json' };
+const srv = http.createServer(async (q, r) => {
+  let f = join(root, decodeURIComponent(q.url.split('?')[0])); if (f.endsWith('/')) f += 'index.html';
+  try { const d = await readFile(f); r.writeHead(200, { 'content-type': types[extname(f)] || 'application/octet-stream' }); r.end(d); } catch { r.writeHead(404); r.end(); }
+}).listen(0);
+const base = `http://localhost:${srv.address().port}/coach.html`;
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+const browser = await pw.chromium.launch();
+const ctx = await browser.newContext({ viewport: { width: 384, height: 832 }, deviceScaleFactor: shots ? 2 : 1, hasTouch: true, isMobile: true, locale: 'en-GB' });
+const p = await ctx.newPage();
+const errs = [];
+p.on('pageerror', (e) => errs.push(e.message));
+const out = [];
+const check = (name, ok, info) => out.push(`${ok ? 'PASS' : 'FAIL'} ${name}${info ? ' · ' + JSON.stringify(info) : ''}`);
+const shot = async (name) => { if (shots) await p.screenshot({ path: join(shots, `${name}.png`) }); };
+
+// Claude, mocked: answers by what the person said; records every request
+const sent = [];
+const reply = (say, actions = []) => ({ stop_reason: 'end_turn', usage: { input_tokens: 2000, output_tokens: 120, cache_read_input_tokens: 9000 }, content: [{ type: 'text', text: JSON.stringify({ say, actions, show: 'none', sources: [] }) }] });
+await p.route('https://api.anthropic.com/**', async (route) => {
+  const body = route.request().postDataJSON();
+  const headers = route.request().headers();
+  sent.push({ body, key: headers['x-api-key'] });
+  const last = body.messages.at(-1).content;
+  let r;
+  if (/tapped More/.test(last)) r = reply('Spread it over the morning, a glass with each meal.');
+  else if (/water/.test(last)) r = reply('Logged 500 ml of water. Keep sipping through the day.', [{ how: 'do', name: 'log_water', ml: 500 }]);
+  else if (/protein/.test(last)) r = reply('You are under your protein target most days. Raise it a little?', [{ how: 'offer', name: 'set_target', key: 'protein', value: 185 }]);
+  else r = reply('Your training is steady. Keep the same plan this week and add 2.5 kg to bench when all sets hit 6.');
+  await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(r) });
+});
+
+// 1. first run: the key card
+await p.goto(base);
+// old Aven's data is in Danish; the person picked English on this page (the data's language is checked at the end)
+await p.evaluate((d) => { localStorage.setItem('aven.v1', d); localStorage.setItem('a2:lang', 'en'); }, JSON.stringify(oldData()));
+await p.reload();
+await p.waitForSelector('.setup input[type=password]');
+await sleep(500);
+await shot('1-key');
+check('first run asks for the key', await p.isVisible('text=Add your Claude key'));
+await p.fill('.setup input', 'nope');
+await p.click('.setup .solid');
+check('a wrong key is refused in words', await p.isVisible('text=doesn\'t look like a Claude key'));
+await p.fill('.setup input', 'sk-ant-test-0123456789abcdefghijkl');
+await p.click('.setup .solid');
+
+// 2. the Aven copy
+await p.waitForSelector('[data-aven]');
+await sleep(400);
+await shot('2-aven');
+const before = await p.evaluate(() => localStorage.getItem('aven.v1'));
+await p.click('[data-aven]');
+await p.waitForSelector('[data-start]');
+await sleep(500);
+check('old Aven is unchanged', (await p.evaluate(() => localStorage.getItem('aven.v1'))) === before);
+const line = await p.textContent('#data');
+check('the header counts the copied data', /\d+ workouts?/.test(line), line);
+await shot('3-welcome');
+
+// 3. a question, through the real send path
+await p.click('[data-start]');
+await p.waitForSelector('.msg.co .card:not(.note)', { state: 'attached' });
+await p.waitForFunction(() => document.querySelectorAll('.msg.co [data-thumb=up]').length === 1);
+const req = sent.at(-1);
+check('the request carries the pasted key, the brain and its rulebook, cached', req.key === 'sk-ant-test-0123456789abcdefghijkl' && req.body.model === 'claude-haiku-5-5' && req.body.system[0].cache_control && /FACTS \(computed/.test(JSON.stringify(req.body.system)), req.body.model);
+check('the facts hold the copied log', /bench|Bench|session/i.test(JSON.stringify(req.body.system)));
+
+// 4. a change it was asked for: done, with Undo
+const water = () => p.evaluate(() => new Promise((res) => { const r = indexedDB.open('a2.data'); r.onsuccess = () => { const q = r.result.transaction('records').objectStore('records').getAll(); q.onsuccess = () => res(q.result.filter((x) => x.kind === 'water' && !x.deleted).length); }; }));
+const w0 = await water();
+await p.fill('#say', 'log 500 ml water');
+await p.click('#go');
+await p.waitForSelector('[data-undo]');
+await sleep(600);
+await shot('4-did');
+check('the change shows as done with Undo', await p.isVisible('.did >> text=500'));
+check('the water is in the data', (await water()) === w0 + 1);
+await p.click('[data-undo]');
+await sleep(400);
+check('Undo takes it back', (await water()) === w0 && (await p.isVisible('.did.undone')));
+
+// 5. More under the newest answer
+await p.click('[data-more]');
+await p.waitForSelector('.card .more');
+check('More unfolds under the answer', (await p.textContent('.card .more')).includes('Spread it'));
+
+// 6. an offer: nothing changes until Apply
+await p.fill('#say', 'how is my protein?');
+await p.click('#go');
+await p.waitForSelector('[data-apply]');
+await sleep(500);
+await shot('5-offer');
+await p.click('[data-apply]');
+await p.waitForSelector('text=Applied');
+check('Apply runs the offered change', await p.isVisible('.did >> text=185'));
+
+// 7. thumbs-down keeps the whole turn
+await p.locator('[data-thumb=down]').last().click();
+await p.waitForSelector('.why input');
+await p.fill('.why input', 'too vague');
+await shot('6-why');
+await p.click('.why .solid');
+const fb = await p.evaluate(() => JSON.parse(localStorage.getItem('a2:coach.feedback')));
+check('the thumbs-down is saved with its note, message and facts', fb.length === 1 && fb[0].thumb === 'down' && fb[0].note === 'too vague' && fb[0].said === 'how is my protein?' && /FACTS|Targets|target/i.test(fb[0].facts) && fb[0].earlier.length === 4, { n: fb.length });
+
+// 8. settings, export, and the talk survives a reload
+await p.click('#menuB');
+await sleep(600);
+await shot('7-settings');
+check('settings count the rating', /1 rating · 1 thumbs-down/.test(await p.textContent('#fbS')));
+const dl = p.waitForEvent('download');
+await p.click('#fbB');
+const file = await dl;
+check('one tap exports the ratings as a file', /^aven2-coach-feedback-\d{4}-\d\d-\d\d\.json$/.test(file.suggestedFilename()), file.suggestedFilename());
+await p.click('#scrim', { position: { x: 20, y: 20 } });
+await p.reload();
+await p.waitForSelector('.msg.co [data-thumb]');
+check('the talk is still there after a reload', (await p.locator('.msg.me').count()) === 3);
+check('the key never reaches the page text', !(await p.content()).includes('sk-ant-test'));
+
+// 9. Danish
+await p.click('#menuB'); await sleep(500);
+await p.click('[data-l=da]'); await sleep(300);
+check('Danish words', (await p.textContent('#sheetH')) === 'Indstillinger' && (await p.getAttribute('#say', 'placeholder')) === 'Spørg din Coach…');
+await p.click('#scrim', { position: { x: 20, y: 20 } });
+
+await p.evaluate(() => localStorage.removeItem('a2:lang'));
+await p.reload(); await p.waitForSelector('.msg.co [data-thumb]');
+check('with no pick, the page follows the language in the data', (await p.getAttribute('#say', 'placeholder')) === 'Spørg din Coach…');
+check('no page errors', errs.length === 0, errs);
+console.log(out.join('\n'));
+await browser.close(); srv.close();
+process.exit(out.some((l) => l.startsWith('FAIL')) ? 1 : 0);
