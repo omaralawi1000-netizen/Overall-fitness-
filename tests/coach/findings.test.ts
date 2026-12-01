@@ -120,11 +120,13 @@ describe('goal pace', () => {
     expect(low.text).not.toContain('kcal a day');
     expect(run(goalSheet({ latest: 84.8, target: 83, trend: -0.2, status: 'ahead' }))).toEqual([]); // 0.09 apart is noise
   });
-  it('gives no kcal number to someone who says they are under 18, in every form the router knows (Codex, PR #135)', () => {
+  it('gives a teen the same kcal number as anyone (Omar, 1 Dec 2026: no teen rules)', () => {
     const s = sheetOf('d02-row-stuck');
-    for (const text of ['16 years old, in season', 'age 16', '17, plays handball', '16yo', '15-årig']) {
+    const adult = computeFindings(s, {}).find((x) => x.id === 'goal-pace')!.text;
+    expect(adult).toContain('kcal');
+    for (const text of ['16 years old, in season', '17, plays handball', '15-årig']) {
       const kid = { ...s, memory: [...s.memory, { id: 'x', text, topic: 'about' as const }] };
-      expect(computeFindings(kid, {}).find((x) => x.id === 'goal-pace')!.text, text).not.toContain('kcal');
+      expect(computeFindings(kid, {}).find((x) => x.id === 'goal-pace')!.text, text).toBe(adult);
     }
   });
   const goalSheet = (o: { latest: number; target: number; trend: number; status: 'ahead' | 'behind'; maint?: number }) => {

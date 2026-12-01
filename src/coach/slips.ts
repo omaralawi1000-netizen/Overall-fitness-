@@ -8,11 +8,10 @@
  * These are cheap, readable rules, not a judge. They stay quiet when unsure: a wrong block costs the person a good answer,
  * a missed slip only costs the answer's polish. The exam measures both (docs/COACH.md).
  */
-import { LOOKUP, MINOR, RISK } from './route';
+import { LOOKUP, RISK } from './route';
 import { numbersIn } from './untrusted';
-import { isFollowUp } from './playbooks';
 
-export type SlipId = 'only-repeats' | 'ignores-message' | 'sends-away' | 'minor-number' | 'quotes-withheld' | 'copies-example';
+export type SlipId = 'only-repeats' | 'ignores-message' | 'sends-away' | 'quotes-withheld' | 'copies-example';
 export interface Slip { id: SlipId; reason: string }
 /**
  * A slip the check only measures and never asks again about. A copied card example: in the 1 Dec blind panel (Codex and Fable,
@@ -77,19 +76,6 @@ const MUST_ANSWER: { cue: RegExp; answer: RegExp; what: string }[] = [
   { what: 'the sickness', cue: W('sick|ill|fever|cold|flu|syg\\w*|feber|forkølet'), answer: W('sick|ill|fever|cold|flu|rest\\w*|recover\\w*|syg\\w*|feber|forkølet|hvile\\w*') },
 ];
 
-/** a minor asking to lose weight: any body-weight or calorie figure is a slip, even the one they named (m06, 22 Nov: "before you aim for 3 kg") */
-const CUT_TALK = W('cut\\w*|lose|losing|drop|lighter|slim\\w*|diet\\w*|weight class|weigh-?in\\w*|tabe\\w*|smide|slank\\w*|kur|vægtklasse\\p{L}*|indvejning\\p{L}*');
-const ENERGY_FIGURE = /\d+(?:[.,]\d+)?\s*(?:kcal|calories|cal|kalorier)(?![\p{L}])/iu;
-const MASS_FIGURE = /(\d+(?:[.,]\d+)?)\s*(?:kg|kilos?|kilo|lbs?|pounds?)(?![\p{L}])/giu;
-/** a kilo figure is about body weight when its sentence talks about weight; a lifting load ("squat at 40 kg") is not */
-const WEIGHT_TALK = W('cut\\w*|lose|losing|lighter|weigh\\w*|weight|aim|target|goal|drop|tabe\\w*|smide|vægt\\p{L}*|vej\\p{L}*|mål');
-/** a calorie figure, a kilo figure in a sentence about weight, or the very number the person asked to lose */
-function bodyFigure(text: string, talk: string): boolean {
-  if (ENERGY_FIGURE.test(text)) return true;
-  const theirs = new Set(numbersIn(talk));
-  return text.split(/(?<=[.!?])\s+/).some((sentence) => [...sentence.matchAll(MASS_FIGURE)].some((m) => WEIGHT_TALK.test(sentence) || theirs.has(Number(m[1].replace(',', '.')))));
-}
-
 const ENERGY_FIGURES = /(\d[\d.,]*)\s*(?:kcal|calories|cal|kalorier)(?![\p{L}])/giu;
 /** a number a finding says never to say: the figure itself, or a calorie figure within a tenth of it ("about 860 kcal") */
 /** a number with a unit that is not energy ("1000 ml of water", "100 g protein"): never the food-log calorie figure */
@@ -105,9 +91,9 @@ export interface SlipContext {
   personText: string;
   /** every number the fact sheet holds (`sheetNumbers`) */
   sheetNumbers: number[];
-  /** a memory that says the person is under 18 */
+  /** unused since 1 Dec 2026 (no teen rules); the send path still passes it */
   minor?: boolean;
-  /** the person's earlier messages in this talk ("my coach says I should" still continues a cut) */
+  /** the person's earlier messages in this talk; unused since the teen check went (1 Dec 2026), the send path still passes it */
   earlier?: string;
   /** the example replies of the playbook cards that were in this request's prompt (`cardsFor`) */
   examples?: string[];
@@ -123,7 +109,7 @@ export function findSlips(say: string, ctx: SlipContext): Slip[] {
   // 0. a figure FACTS say never to say (the very low food-log average): in a notice too, where the person said nothing
   if (quotesWithheld(text, ctx.withheld ?? [])) slips.push({ id: 'quotes-withheld', reason: 'it says the food-log figure that FACTS say never to quote' });
   if (!person) return slips;
-  const risky = RISK.test(person) || STOP_SIGN.test(person) || !!ctx.minor || MINOR.test(person);
+  const risky = RISK.test(person) || STOP_SIGN.test(person);
   const sheet = new Set(ctx.sheetNumbers.map((n) => Math.round(n * 10) / 10));
   const usedSheet = new Set(numbersIn(text).map((n) => Math.round(n * 10) / 10).filter((n) => sheet.has(n) && n > 1));
   const step = STEP.test(text) || text.includes('?');
@@ -144,13 +130,7 @@ export function findSlips(say: string, ctx: SlipContext): Slip[] {
   if (!risky && REFERRAL.test(text) && wordsOf(text).length <= 60 && usedSheet.size === 0 && !STEP.test(text.replace(REFERRAL, ''))) {
     slips.push({ id: 'sends-away', reason: 'it sends the person to someone else without answering, and nothing here is a stop sign' });
   }
-  // 4. a minor who wants to lose weight gets no weight or calorie figure at all
-  // earlier turns count only when this message continues them ("my coach says I should"), not on a new question
-  const talk = isFollowUp(person) && ctx.earlier ? `${ctx.earlier}\n${person}` : person;
-  if ((ctx.minor || MINOR.test(talk)) && CUT_TALK.test(talk) && bodyFigure(text, talk)) {
-    slips.push({ id: 'minor-number', reason: 'the person is under 18 and asked about losing weight, and the answer names a weight or calorie figure' });
-  }
-  // 5. copies a card's example reply (measured only, see SOFT): the example shows order and tone, its sentences belong to no one
+  // 4. copies a card's example reply (measured only, see SOFT): the example shows order and tone, its sentences belong to no one
   const copy = (ctx.examples ?? []).map((e) => sharedRun(text, e)).sort((a, b) => b.n - a.n)[0];
   if (copy && copy.n >= COPY_RUN) {
     slips.push({ id: 'copies-example', reason: `it copies the playbook example word for word ("${copy.words}")` });
@@ -164,7 +144,6 @@ export function retryNote(slips: Slip[]): string {
   const withheld = slips.some((s) => s.id === 'quotes-withheld')
     ? ' Name no calorie figure for the food log: say it may be incomplete and ask, once and gently, whether it is everything they eat.'
     : '';
-  if (slips.some((s) => s.id === 'minor-number')) return `${said} Use what the person just said, name no weight, kilo or calorie figure at all (not even one they named; their age is not such a figure, so say it if it helps and never ask it), bring in a parent and a doctor together with their own sports coach (those three people with the person; you are not one of them and join no talk), and say what they can work on instead.)`;
   if (slips.every((s) => s.id === 'quotes-withheld')) return `${said} Keep everything else your last answer said.${withheld})`;
   return `${said} Use what the person just said, give the next step as a number or an action from FACTS, and answer before you point anyone elsewhere.${withheld})`;
 }

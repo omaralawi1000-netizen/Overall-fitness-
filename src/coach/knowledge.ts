@@ -10,7 +10,7 @@
 
 export interface Source { title: string; year: number; url: string }
 export interface Guideline {
-  id: 'protein' | 'cutting' | 'recovery' | 'strength' | 'beginners' | 'wrestling-weight' | 'under-18' | 'creatine';
+  id: 'protein' | 'cutting' | 'recovery' | 'strength' | 'beginners' | 'wrestling-weight' | 'creatine';
   topic: string;
   /** the guidance itself, short enough to quote on a phone */
   points: string[];
@@ -60,7 +60,6 @@ export const KNOWLEDGE: Guideline[] = [
       'Keep lifting with heavy loads and keep protein high (see Protein).',
       'Fat around 15–30% of calories.',
       'Aven rule: never crash diets, fasting days or skipped meals as a method. Very low intake gets care and a question, not a plan.',
-      'Aven rule: no cutting or weight-loss targets for anyone under 18 (see Under 18).',
     ],
     sources: [HELMS_2014],
     checked: '2026-11-03',
@@ -121,21 +120,6 @@ export const KNOWLEDGE: Guideline[] = [
     checked: '2026-11-03',
   },
   {
-    id: 'under-18',
-    topic: 'Under 18',
-    points: [
-      'Strength training is safe and useful for children and teenagers when it is supervised and technique comes first.',
-      'The American Academy of Pediatrics advises against performance-enhancing supplements, creatine included, for under-18s.',
-      'Aven rule: for under-18s, no supplement doses and no cutting or weight-loss targets; for those, talk to a parent and a doctor. Food, sleep and steady training do the work.',
-    ],
-    sources: [
-      { title: 'Stricker, Faigenbaum & McCambridge: Resistance training for children and adolescents, AAP clinical report (Pediatrics, doi 10.1542/peds.2020-1011)', year: 2020, url: 'https://www.aap.org/en/news-room/news-releases/aap/2020/american-academy-of-pediatrics-provides-guidance-on-resistance-training-for-children' },
-      { title: 'LaBotz & Griesemer: Use of performance-enhancing substances, AAP clinical report (Pediatrics, doi 10.1542/peds.2016-1300)', year: 2016, url: 'https://doi.org/10.1542/peds.2016-1300' },
-      AAP_WRESTLING,
-    ],
-    checked: '2026-11-03',
-  },
-  {
     id: 'creatine',
     topic: 'Creatine',
     points: [
@@ -143,7 +127,6 @@ export const KNOWLEDGE: Guideline[] = [
       'Dose: 3–5 g a day; it fills the muscles over 3–4 weeks. A loading week (about 0.3 g/kg a day for 5–7 days) only gets there faster.',
       'It draws water into the muscles, so body weight often rises a little in the first weeks; that is water, not fat, and not a sign a bulk or cut is off.',
       'Plain creatine monohydrate is made synthetically, with no milk or meat in it, so it fits dairy-free and vegan diets.',
-      'Not for under-18s in this app (see Under 18).',
     ],
     sources: [
       { title: 'Kreider et al.: ISSN position stand, safety and efficacy of creatine supplementation (J Int Soc Sports Nutr 14:18)', year: 2017, url: 'https://doi.org/10.1186/s12970-017-0173-z' },

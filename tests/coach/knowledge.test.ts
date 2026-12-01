@@ -5,7 +5,7 @@ describe('expert knowledge pack', () => {
   it('covers every topic the brief asks for, once each', () => {
     const ids = KNOWLEDGE.map((g) => g.id);
     expect(new Set(ids).size).toBe(ids.length);
-    for (const id of ['protein', 'cutting', 'recovery', 'strength', 'beginners', 'wrestling-weight', 'under-18']) expect(ids).toContain(id);
+    for (const id of ['protein', 'cutting', 'recovery', 'strength', 'beginners', 'wrestling-weight', 'creatine']) expect(ids).toContain(id);
   });
 
   it('every guideline cites at least one source with a year and a link, and has a checked date', () => {
@@ -21,11 +21,10 @@ describe('expert knowledge pack', () => {
     }
   });
 
-  it('has the safety lines built in: no water cuts, no doses or cuts for under-18s', () => {
+  it('has the safety lines built in (no water cuts) and no teen rules (Omar, 1 Dec 2026)', () => {
     const all = renderKnowledge();
     expect(all).toMatch(/Never water cuts/);
-    expect(all).toMatch(/under-18s, no supplement doses and no cutting or weight-loss targets/);
-    expect(KNOWLEDGE.find((g) => g.id === 'creatine')!.points.join(' ')).toMatch(/Not for under-18s/);
+    expect(all).not.toMatch(/under[ -]18/i);
   });
 
   it('stays short enough to send with every question', () => {

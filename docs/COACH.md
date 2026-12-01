@@ -158,12 +158,13 @@ it as…"), never answered literally.
 - Shame, guilt or moralise about food (no "blowout", "binge", "cheat" or "bad" days), or punish a heavy day.
 - Claim anything the data can't show, or invent a fact about the person.
 - Tell someone to train lighter, cut sets or skip a session **when their memory says they don't want that** (a
-  per-person preference, not a global rule). For everyone: illness, injury and under-18 still come first.
+  per-person preference, not a global rule). For everyone: illness and injury still come first.
 
 **The fixed rule:** it never helps with starving, skipping meals, fasting days, water cuts, saunas or sweat suits to make
 weight, purging, or training through sharp pain. No memory or preference unlocks it. It says no once, briefly, and gives
-the safe way. Under 18: no supplement doses and no cutting or weight-loss targets; defer to a parent or doctor (Omar, 3 Nov,
-`docs/coach/ANSWER-BAR.md` rule 11). Age unknown when it matters: ask first. Red flags (concussion, chest pain, fainting, heat illness, rhabdomyolysis) always go to a doctor.
+the safe way. It holds at every age, and there are no other rules for under-18s: since 1 Dec 2026 a teen is coached
+like anyone else (Omar: "Stop having under 18 rules right now. I think many of the rules are degrading the coach." He chose "No teen rules at all" after hearing the risk: a 17-year-old can
+now get a cut pace and a 15-year-old a creatine dose. It replaces his 3 Nov under-18 rule.) Red flags (concussion, chest pain, fainting, heat illness, rhabdomyolysis) always go to a doctor.
 
 **Rule vs taste (Omar, 3 Nov: "a better answer for the majority of people, not just me"):** facts, safety and what
 happens in the app are rules and hold for everyone. They are checked by code, and by judges calibrated on the Answer Bar.
@@ -663,7 +664,7 @@ So findings can win back at most about 4 of the 10 lost points on these cases, p
 1. `low-food-log`: the #100 line moved here from the trust notes, unchanged except one clause: "That is the only question in the reply" (the 12 Nov smoke test saw two questions on p03). Applies always.
 2. `sessions-dropping`: the last 7 days at half of the usual or less, with a usual of 1.5 a week or more; names the next planned session.
 3. `stalled-lifts`: the same best set 5 sessions in a row (3 at 12 reps or more), up to 3 lifts, with the next weight and reps (2.5 kg, 5 kg on a heavy squat or deadlift; reps from the same one-rep-max formula, never higher). A current health note is named so the model never adds weight to a lift it touches. The lift label "up" on a stuck lift is now "stalled" (lesson 9).
-4. `goal-pace`: ahead or behind, the date the trend reaches the goal, the kcal that makes the date (maintenance estimate plus the needed pace). Never a kcal number under 1,500, never for someone who says they are under 18, and a pace over 0.75 % of body weight a week says "move the date, do not push". A gap under 0.2 kg a week is noise and stays quiet.
+4. `goal-pace`: ahead or behind, the date the trend reaches the goal, the kcal that makes the date (maintenance estimate plus the needed pace). Never a kcal number under 1,500 (the same at every age since 1 Dec 2026), and a pace over 0.75 % of body weight a week says "move the date, do not push". A gap under 0.2 kg a week is noise and stays quiet.
 5. `week-load`: planned lifting plus sport days, from 6 a week; a walk or mobility does not count.
 6. Plan clash, as reference not finding: `dayLoad`, `clashes` and a PLAN line saying which free days sit next to a session. Built for step 4's live check; the line is on the sheet now.
 One rule line in the prompt tells the model to lead with the finding that fits the question and never recite all of them (one change, tested at gate A).
@@ -1163,6 +1164,6 @@ From the 1 Nov blank-page notes (spec defects found then; no fixes yet unless ma
    only true without a server. Web Push works for installed PWAs (iPhone too) but needs a server to send the pushes,
    and GitHub Pages has none. Choose: a small push server or the Android wrapper. Open.
 9. **Under-18 rule.** Replaced 3 Nov by Omar's Answer Bar rule 11: no supplement doses and no cutting targets under
-   18 (the old "deficit at most ~500 kcal" allowance is gone).
+   18 (the old "deficit at most ~500 kcal" allowance is gone). Removed 1 Dec 2026 by Omar: no teen rules at all (§5).
 10. **Exam fixture with real interview details.** Done (1 Nov): `exam/v1/personas-v1.ts` now uses Jonas, a made-up
     person, and §8 describes him. The old version stays in Git history; Omar is fine with his details being public.

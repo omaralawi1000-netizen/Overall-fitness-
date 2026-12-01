@@ -198,7 +198,7 @@ product**, so many buttons and settings become "just tell the Coach".
 | Router (quick vs main model) | | keep | Saves friends' AI money |
 | Spend tracking + monthly limit | | keep | Friends pay for their own key |
 | Trouble log ("How the Coach is doing") | | keep, in About | |
-| Safety rules (no starving, skipping meals, water cuts, purging; minors) | | keep, word for word | Firm rule |
+| Safety rules (no starving, skipping meals, water cuts, purging; no age rules since 1 Dec 2026) | | keep, word for word | Firm rule |
 | "Never tell them to train lighter" (global) | | merge → a per-person preference | It was Omar's rule; for anyone else it's learned |
 | Wrestling built into the Coach | | merge → "your sports", learned in onboarding | Works for any sport |
 | Background coaching (living-coach steps 3–6) | | later (Android phase) | Needs the Android wrapper; the PWA alone can't wake itself |

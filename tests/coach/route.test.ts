@@ -26,15 +26,12 @@ describe('which model answers', () => {
     expect(route('log this bottle', { sheet, history: [], untrusted: true })).toBe('deep');
   });
 
-  it('a person under 18 always gets the strong model', () => {
-    const teen = { ...sheet, memory: [{ id: 'm1', text: 'I am 16 years old', topic: 'about' as const }] };
-    expect(r('log 500 ml water', [], teen)).toBe('deep');
-  });
-
-  it('short ways of writing an age count too: "17, plays handball", "age 16", "15yo" (Codex, PR #81)', () => {
+  it('a person under 18 is routed like anyone (Omar, 1 Dec 2026: no teen rules)', () => {
     const said = (text: string) => ({ ...sheet, memory: [{ id: 'm1', text, topic: 'about' as const }] });
-    for (const t of ['17, plays handball', 'age 16', '15yo', '16-årig fodboldspiller']) expect(r('set my calories to 1500', [], said(t))).toBe('deep');
-    expect(r('set my calories to 1500', [], said('Benches 17 kg dumbbells'))).toBe('quick');
+    for (const t of ['I am 16 years old', '17, plays handball', 'age 16', '15yo', '16-årig fodboldspiller']) {
+      expect(r('log 500 ml water', [], said(t)), t).toBe(r('log 500 ml water', [], sheet));
+      expect(r('set my calories to 1500', [], said(t)), t).toBe(r('set my calories to 1500', [], sheet));
+    }
   });
 });
 
