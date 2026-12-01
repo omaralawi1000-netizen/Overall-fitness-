@@ -43,8 +43,8 @@ const facts = () => ev(() => { const e = __aven.engine, ss = e.all('session'); c
 // 1. a fresh phone: nothing to show is said plainly, and every number is a dash, not an example
 const reqs = []; p.on('request', (r) => reqs.push(r.url()));
 await open();
-let r = await ev(() => ({ mode: __aven.today().mode, start: document.getElementById('start').hidden, nums: ['vSleep', 'vW'].map((id) => document.getElementById(id).textContent) }));
-check('a fresh phone shows no plan and no made-up numbers', r.mode === 'none' && r.start && r.nums.every((n) => n === '–'), r);
+let r = await ev(() => ({ mode: __aven.today().mode, go: document.getElementById('start').dataset.go, nums: ['vSleep', 'vProt', 'vW'].map((id) => document.getElementById(id).textContent) }));
+check('a fresh phone shows no made-up numbers, and a first step (log a weight)', r.mode === 'none' && r.go === 'weigh' && r.nums.every((n) => n === '–'), r);
 await shot('01-fresh');
 
 // 2. the type is ours: both faces load from this address, nothing from anywhere else

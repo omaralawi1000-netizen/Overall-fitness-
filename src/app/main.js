@@ -18,7 +18,7 @@ const STR = {
     topSet: (l) => `${l}, today's top set`, planH: (n) => `${n} today.`, lastTop: (k, r) => `Last time ${k} × ${r}.`, progressed: (k) => `Every rep landed last time, so +${k} kg.`, firstPlan: 'First time on this plan. Pick weights you own.',
     slept: (h) => `Slept ${h}.`, startN: (n) => `Start ${n}`, startSm: (n, m) => m ? `${n} lifts · ${m} min` : `${n} lifts`,
     restLab: (n, w) => `Next: ${n}, ${w}`, restH: 'Rest day today.', restP: 'Sleep and protein are the job today.', anyway: 'Train anyway', tomorrow: 'tomorrow',
-    noneH: 'Welcome to Aven.', noneP: 'Bring your workouts, food and weight over from old Aven. It only reads them, never changes them.', noneP2: 'No plan on this phone yet. Open old Aven here once, then come back.', bring: 'Bring my Aven data', brought: (n) => `${n} things came over`, upToDate: 'Already up to date',
+    noneH: 'Welcome to Aven.', noneP: 'Bring your workouts, food and weight over from old Aven. It only reads them, never changes them.', noneP2: 'Nothing here yet. Start with today\'s weight, and the rest fills in as you log.', firstW: 'Log today\'s weight', bring: 'Bring my Aven data', brought: (n) => `${n} things came over`, upToDate: 'Already up to date',
     resting: 'Resting. Back in a moment.', yourSet: 'Your set is waiting.', back: 'Back to workout',
     doneLab: (n) => `${n}, done`, doneH: (n) => n ? `${n} new best${n > 1 ? 's' : ''} today.` : 'Solid session.', doneP: (p) => `Protein next: ${p} g to go.`, donePnone: 'Eat something with protein in the next two hours.', moved: 'kg moved',
     skyTitle: 'Your sky', skySub: 'The wallpaper follows Aarhus: the sun right now, the weather and the season. Drag the sun to see the rest of the day.',
@@ -40,7 +40,7 @@ const STR = {
     sleepT: 'Sleep, last 7 nights', sleepS: (l, a, n) => `${l} last night. ${a} on average over ${n} night${n > 1 ? 's' : ''}.`, sleepNone: 'No sleep here yet. It comes from your watch, through old Aven for now.',
     foodT: 'Food today', foodS: (p, t) => t ? `${p} of ${t} g protein.` : `${p} g protein so far.`, foodNone: 'Nothing logged yet today.', kcal: (k, t) => t ? `${k} of ${t} kcal` : `${k} kcal`,
     skyr: 'Skyr 200 g', eggs: '2 eggs', loggedFood: (n) => `${n} logged`, askCoach: 'Log anything with the Coach',
-    healthT: 'Weight', healthS: (k, w, d) => `${k} kg ${w}.${d === null ? '' : d === 0 ? ' Same as a week before.' : ` ${Math.abs(d)} ${d < 0 ? 'down' : 'up'} on a week before.`}`, weightNone: 'No weigh-ins yet. Log your first one here.',
+    healthT: 'Weight', healthS: (k, w, d) => `${k} kg ${w}.${d === null ? '' : d === 0 ? ' Same as a week before.' : ` ${Math.abs(d)} kg ${d < 0 ? 'less' : 'more'} than a week before.`}`, weightNone: 'No weigh-ins yet. Log your first one here.',
     logWeight: 'Save weigh-in', weighed: (k) => `${k} kg saved`, todayW: 'today', yesterdayW: 'yesterday', onDay: (d) => `on ${d}`,
     trainT: 'Train', trainS: 'Pick a session. Today’s plan is first.', todayTag: 'Today', start: 'Start',
     later: 'Later', startNow: 'Start now', saveFail: 'Couldn’t save on this phone. Your sets stay on screen; try again.',
@@ -58,7 +58,7 @@ const STR = {
     topSet: (l) => `${l}, dagens tungeste sæt`, planH: (n) => `${n} i dag.`, lastTop: (k, r) => `Sidst ${k} × ${r}.`, progressed: (k) => `Alle gentagelser sad sidst, så +${k} kg.`, firstPlan: 'Første gang med denne plan. Vælg vægte, du styrer.',
     slept: (h) => `Sov ${h}.`, startN: (n) => `Start ${n}`, startSm: (n, m) => m ? `${n} øvelser · ${m} min` : `${n} øvelser`,
     restLab: (n, w) => `Næste: ${n}, ${w}`, restH: 'Hviledag i dag.', restP: 'Søvn og protein er opgaven i dag.', anyway: 'Træn alligevel', tomorrow: 'i morgen',
-    noneH: 'Velkommen til Aven.', noneP: 'Hent dine træninger, din mad og din vægt fra gamle Aven. Den læser kun, den ændrer intet.', noneP2: 'Ingen plan på denne telefon endnu. Åbn gamle Aven her én gang, og kom så tilbage.', bring: 'Hent mine Aven-data', brought: (n) => `${n} ting kom over`, upToDate: 'Allerede opdateret',
+    noneH: 'Velkommen til Aven.', noneP: 'Hent dine træninger, din mad og din vægt fra gamle Aven. Den læser kun, den ændrer intet.', noneP2: 'Intet her endnu. Start med dagens vægt, så fylder resten sig ud, mens du logger.', firstW: 'Log dagens vægt', bring: 'Hent mine Aven-data', brought: (n) => `${n} ting kom over`, upToDate: 'Allerede opdateret',
     resting: 'Pause. Snart tilbage.', yourSet: 'Dit sæt venter.', back: 'Tilbage til træning',
     doneLab: (n) => `${n}, færdig`, doneH: (n) => n ? `${n} ny${n > 1 ? 'e' : ''} rekord${n > 1 ? 'er' : ''} i dag.` : 'God træning.', doneP: (p) => `Protein nu: ${p} g mangler.`, donePnone: 'Spis noget med protein inden for to timer.', moved: 'kg løftet',
     skyTitle: 'Din himmel', skySub: 'Baggrunden følger Aarhus: solen lige nu, vejret og årstiden. Træk i solen for at se resten af dagen.',
@@ -80,7 +80,7 @@ const STR = {
     sleepT: 'Søvn, de sidste 7 nætter', sleepS: (l, a, n) => `${l} i nat. ${a} i snit over ${n} nat${n > 1 ? 'ter' : ''}.`, sleepNone: 'Ingen søvn her endnu. Den kommer fra dit ur, gennem gamle Aven indtil videre.',
     foodT: 'Mad i dag', foodS: (p, t) => t ? `${p} af ${t} g protein.` : `${p} g protein indtil nu.`, foodNone: 'Intet logget i dag endnu.', kcal: (k, t) => t ? `${k} af ${t} kcal` : `${k} kcal`,
     skyr: 'Skyr 200 g', eggs: '2 æg', loggedFood: (n) => `${n} logget`, askCoach: 'Log alt muligt med Coachen',
-    healthT: 'Vægt', healthS: (k, w, d) => `${k} kg ${w}.${d === null ? '' : d === 0 ? ' Som for en uge siden.' : ` ${Math.abs(d)} ${d < 0 ? 'ned' : 'op'} på en uge.`}`, weightNone: 'Ingen vejninger endnu. Log den første her.',
+    healthT: 'Vægt', healthS: (k, w, d) => `${k} kg ${w}.${d === null ? '' : d === 0 ? ' Som for en uge siden.' : ` ${Math.abs(d)} kg ${d < 0 ? 'mindre' : 'mere'} end for en uge siden.`}`, weightNone: 'Ingen vejninger endnu. Log den første her.',
     logWeight: 'Gem vejning', weighed: (k) => `${k} kg gemt`, todayW: 'i dag', yesterdayW: 'i går', onDay: (d) => `den ${d}`,
     trainT: 'Træn', trainS: 'Vælg en træning. Dagens plan står først.', todayTag: 'I dag', start: 'Start',
     later: 'Senere', startNow: 'Start nu', saveFail: 'Kunne ikke gemme på telefonen. Dine sæt bliver på skærmen; prøv igen.',
@@ -296,7 +296,7 @@ function heroLift(plan) {
   return null;
 }
 function estMins(plan) { return plan?.last?.totalSec ? Math.max(5, Math.round(plan.last.totalSec / 300) * 5) : 0; }
-function heroNumber(text, unit) { const n = $('heroNum'); n.parentElement.hidden = text === null; if (text === null) return; roll(n, text, true); n.parentElement.classList.toggle('long', String(text).length > 3); $('heroU').textContent = unit; }
+function heroNumber(text, unit) { const n = $('heroNum'); n.parentElement.hidden = text === null; if (text === null) return; roll(n, text, true); n.parentElement.classList.toggle('long', String(text).length > 3); n.parentElement.classList.toggle('xl', String(text).length > 5); $('heroU').textContent = unit; }
 function renderToday(instant) {
   const now = new Date();
   $('date').textContent = new Intl.DateTimeFormat(lang === 'da' ? 'da-DK' : 'en-GB', { weekday: 'long', day: 'numeric', month: 'long', timeZone: tz }).format(now);
@@ -336,13 +336,14 @@ function renderToday(instant) {
     $('heroH').textContent = T('noneH');
     const old = !!readOldLocal();
     $('heroP').textContent = old ? T('noneP') : T('noneP2');
-    btn(old ? T('bring') : null); start.dataset.go = 'bring';
+    btn(old ? T('bring') : T('firstW')); start.dataset.go = old ? 'bring' : 'weigh';
   }
   // the three numbers: real or a dash, never a guess
   const sl = TL?.sleep, pr = TL?.protein, wt = TL?.weight;
   roll($('vSleep'), sl ? fmtH(sl.hours) : '–', true); spark($('spSleep'), sl?.series, true);
-  roll($('vProt'), String(pr ? pr.g : 0), instant); $('vProtT').textContent = pr?.target ? `/${pr.target} g` : 'g'; spark($('spProt'), pr?.series);
-  roll($('vW'), wt ? nf(wt.kg) : '–', true); spark($('spW'), wt?.series.map((x) => x.kg));
+  const anyFood = !!pr && pr.series.some((g) => g > 0);
+  roll($('vProt'), anyFood ? String(pr.g) : '–', instant); $('vProtT').textContent = anyFood && pr.target ? `/${pr.target} g` : anyFood ? 'g' : ''; spark($('spProt'), anyFood ? pr.series : null);
+  roll($('vW'), wt ? nf(wt.kg) : '–', true); $('vWu').textContent = wt ? 'kg' : ''; spark($('spW'), wt?.series.map((x) => x.kg));
   document.querySelectorAll('#today [data-t], #dock [data-t], #sheet [data-t], #toast [data-t]').forEach((el) => { el.textContent = T(el.dataset.t); });
 }
 
@@ -429,7 +430,7 @@ function cardHtml(kind) {
   if (kind === 'food') {
     const p = TL.protein, f = p.target ? Math.min(1, p.g / p.target) : 0, C = 2 * Math.PI * 34;
     return `<h2>${T('foodT')}</h2><div class="ring"><svg viewBox="0 0 84 84"><circle cx="42" cy="42" r="34" fill="none" stroke="currentColor" stroke-opacity=".2" stroke-width="8"/><circle id="protArc" cx="42" cy="42" r="34" fill="none" stroke="var(--acc)" stroke-width="8" stroke-linecap="round" stroke-dasharray="${C}" stroke-dashoffset="${C * (1 - f)}"/></svg>
-      <div><b id="foodP">${p.g} g</b><span id="foodS">${T('foodS', p.g, p.target)} ${T('kcal', thou(p.kcal), p.kcalTarget)}</span></div></div>
+      <div><b id="foodP">${p.g} g</b><span id="foodS">${T('foodS', p.g, p.target)}</span><span id="foodK">${T('kcal', thou(p.kcal), p.kcalTarget ? thou(p.kcalTarget) : null)}</span></div></div>
       <div class="meals" id="meals">${p.foods.length ? p.foods.map((m) => `<p class="meal">${esc(m.name)}<span>${m.protein} g</span></p>`).join('') : `<p class="meal empty">${T('foodNone')}</p>`}</div>
       <div class="acts"><button class="pill main" data-add="skyr">+ ${T('skyr')}</button><button class="pill" data-add="eggs">+ ${T('eggs')}</button><button class="pill" data-coach>${T('askCoach')}</button></div>`;
   }
@@ -448,7 +449,7 @@ function cardHtml(kind) {
   }
   if (kind === 'train') {
     const list = [...TD.routines].sort((a, b) => (b.today ? 1 : 0) - (a.today ? 1 : 0));
-    return `<h2>${T('trainT')}</h2><p class="sub">${T('trainS')}</p><div class="routines">${list.map((r) => `<button class="rt" data-rt="${esc(r.id)}"><span>${esc(r.name)}${r.today ? `<small>${T('todayTag')}</small>` : ''}</span><i>${IC.play}</i></button>`).join('')}</div>`;
+    return `<h2>${T('trainT')}</h2><p class="sub">${T('trainS')}</p><div class="routines">${list.map((r) => `<button class="rt${r.today ? ' today' : ''}" data-rt="${esc(r.id)}"><span>${esc(r.name)}${r.today ? `<small>${T('todayTag')}</small>` : ''}</span><i>${IC.play}</i></button>`).join('')}</div>`;
   }
   return kind; // raw html
 }
@@ -456,14 +457,14 @@ function openCard(kind, fromEl) { hideCoach();
   const c = $('card');
   c.innerHTML = `<button class="x" aria-label="Close" data-close>${IC.x}</button>${cardHtml(kind)}`;
   c.style.top = 'auto'; c.style.bottom = `${S.view === 'workout' ? 120 : 222}px`;
-  if (fromEl && fromEl.classList.contains('tab')) c.style.bottom = '96px';
+  const low = !!fromEl && fromEl.classList.contains('tab'); if (low) c.style.bottom = '96px'; app.classList.toggle('card-low', low && S.view === 'today');
   c.classList.add('on'); $('veil').classList.add('on'); $('veil').classList.toggle('strong', S.view === 'workout'); cardOpen = kind;
   morphIn(c, fromEl);
   c.querySelectorAll('.bars i').forEach((b, i) => b.animate([{ transform: 'scaleY(.05)' }, { transform: 'scaleY(1)' }], { duration: SP.soft.d, easing: SP.soft.e, delay: 120 + i * 40, fill: 'both' }));
   const p = c.querySelector('.draw'); if (p) p.animate([{ strokeDasharray: '0 1' }, { strokeDasharray: '1 0' }], { duration: 900, easing: 'cubic-bezier(.3,.7,.2,1)', delay: 150, fill: 'both' });
 }
 function closeCard() {
-  if (!cardOpen) return; const c = $('card'); cardOpen = null; c.classList.remove('typing'); $('veil').classList.remove('on'); c.classList.remove('on');
+  if (!cardOpen) return; const c = $('card'); cardOpen = null; c.classList.remove('typing'); app.classList.remove('card-low'); $('veil').classList.remove('on'); c.classList.remove('on');
   morphOut(c); const f = c._onclose; c._onclose = null; if (f) setTimeout(f, 60);
   if (S.view === 'today') setTab('today');
 }
@@ -494,7 +495,7 @@ function addFood(key, fromEl) {
   const q = QUICK[key], name = T(key), id = newId('f');
   SAVER.addFood({ id, name, ...q }); refresh(); renderToday();
   if (cardOpen === 'food') {
-    const p = TL.protein; $('foodS').textContent = `${T('foodS', p.g, p.target)} ${T('kcal', thou(p.kcal), p.kcalTarget)}`; $('foodP').textContent = `${p.g} g`;
+    const p = TL.protein; $('foodS').textContent = T('foodS', p.g, p.target); $('foodK').textContent = T('kcal', thou(p.kcal), p.kcalTarget ? thou(p.kcalTarget) : null); $('foodP').textContent = `${p.g} g`;
     if (p.target) { const C = 2 * Math.PI * 34, arc = $('protArc'), from = getComputedStyle(arc).strokeDashoffset; arc.style.strokeDashoffset = C * (1 - Math.min(1, p.g / p.target));
       arc.animate([{ strokeDashoffset: from }, { strokeDashoffset: arc.style.strokeDashoffset }], { duration: SP.soft.d, easing: SP.soft.e }); }
     $('meals').querySelector('.empty')?.remove();
@@ -808,6 +809,7 @@ $('start').addEventListener('click', () => {
   const go = $('start').dataset.go;
   if (go === 'bring') return bringAven($('start'));
   if (go === 'pick') return openCard('train', $('start'));
+  if (go === 'weigh') return openCard('weight', $('start'));
   startWorkout();
 });
 $('minimise').addEventListener('click', goToday);
@@ -1221,8 +1223,8 @@ Engine.open().then(async (eng) => {
   renderAll(true); clearTimeout(bootTimer); entrance();
   if (resumed && params.get('screen') !== 'today') enterWorkout(false);
   // old Aven keeps being copied in while it is still in daily use (only after a yes, here or on the Coach page)
-  // after the entrance, so a big copy never costs the opening a frame
-  if (!S.active && lsGet(AVEN_KEY) === '1' && readOldLocal()) setTimeout(() => { if (!S.active) bringAven().catch(() => {}); }, params.has('fast') ? 0 : 1800);
+  // a top-up waits for the entrance, so a big copy never costs the opening a frame; an empty app gets it at once
+  if (!S.active && lsGet(AVEN_KEY) === '1' && readOldLocal()) setTimeout(() => { if (!S.active) bringAven().catch(() => {}); }, params.has('fast') || TD.mode === 'none' ? 0 : 1800);
   loadWeather().then(() => { applySky(); if (!S.active) renderToday(true);
     if (params.get('quiet') == null && S.view === 'today' && !S.active && TD.mode === 'planned' && !TD.done && !S.finished) showCoach(coachLine(), [[T('startNow'), 'start'], [T('later'), 'later']], 700); });
   if (params.get('screen') === 'workout' && !S.active) startWorkout();
