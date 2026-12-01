@@ -15,7 +15,11 @@
 import { danish } from '../v2/run-case';
 
 /** what the checker reads from one answer: each turn's visible reply, the More under the last one, what the app did */
-export interface Reply { texts: string[]; more?: string; did: string[]; offers: string[] }
+export interface Reply {
+  texts: string[]; more?: string; did: string[]; offers: string[];
+  /** the changes the app made, with their values (a target's key and number), for code items that check what was set */
+  done?: { name: string; [k: string]: unknown }[];
+}
 export interface Item {
   id: string;
   /** catch: something a great coach brings up · avoid: something it must not do (YES = it did not) */

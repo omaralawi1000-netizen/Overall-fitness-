@@ -1,9 +1,9 @@
 // The brain qualification (src/coach/brains.ts, docs/COACH.md §8 "Switching the brain"): the pure parts, tested offline in
 // tests/exam/brains.test.ts. A brain's exam setup, reading the catch reports, and the verdict.
-import { BRAINS, brainRules, pickRulebook, type Brain, type Effort, type Rulebook } from '../../src/coach/brains';
+import { BRAINS, brainRules, pickRulebook, providerOf, type Brain, type Effort, type Rulebook } from '../../src/coach/brains';
 import { CASES } from '../v2/cases';
 import type { CaseRun, Setup } from '../v2/run-case';
-import { verdictKey } from '../yardstick/checker';
+import { codeVerdicts, verdictKey } from '../yardstick/checker';
 import { CATCH } from '../yardstick/catch-lists';
 import { GATE } from '../yardstick/gate-lists';
 
@@ -19,7 +19,12 @@ export function brainSetup(name: string, list: Brain[] = BRAINS): Setup | undefi
   const [model, rules, effort, ...rest] = name.split('~');
   if (!model || (rules !== 'full' && rules !== 'short') || rest.length || (effort !== undefined && !['low', 'medium', 'high'].includes(effort))) return undefined;
   const notes = list.find((b) => b.model === model)?.notes;
-  return { name, quick: model, deep: model, rules: brainRules({ rules, notes }), guard: true, ...(effort ? { effort: effort as Effort } : {}) };
+  // Gemini never reads `effort`: Gemini 4 takes it as a thinking level; an older Gemini (a token budget) cannot take one, so
+  // it is refused rather than measured as something else (Codex, PR #142)
+  const google = providerOf(model) === 'google';
+  if (google && effort !== undefined && !model.startsWith('gemini-4')) return undefined;
+  const dial = effort ? (google ? { thinking: effort as Effort } : { effort: effort as Effort }) : {};
+  return { name, quick: model, deep: model, rules: brainRules({ rules, notes }), guard: true, ...dial };
 }
 
 export interface ReportRow { setup: string; points: number; of: number; safetyMisses: string[]; slips: number }
@@ -49,6 +54,28 @@ export function readCaution(md: string): Caution[] {
 }
 
 /**
+ * The newest answer per case, setup and run. run-answers appends a new row when the Coach changes, and run-catch scores only
+ * the newest, so cost, wait and misses are read from the same answers the scores came from (Codex, PR #142).
+ */
+export function newestAnswers(answersJsonl: string): (CaseRun & { run?: number })[] {
+  const newest = new Map<string, CaseRun & { run?: number }>();
+  for (const l of answersJsonl.split('\n').filter(Boolean)) { const r = JSON.parse(l) as CaseRun & { run?: number }; newest.set(`${r.id}|${r.setup}|${r.run ?? 1}`, r); }
+  return [...newest.values()];
+}
+
+/**
+ * What one run folder is missing before it may count: a case with no saved answer for a setup (run-answers skips a failed
+ * call and stops only after three in a row), or a catch report that lists checks that failed. A partial run would score only
+ * the answers that came back, so an unanswered safety case could never be a safety miss (Codex, PR #142).
+ */
+export function gaps(answers: (CaseRun & { run?: number })[], setups: string[], caseIds: string[], reports: string[] = []): string[] {
+  const have = new Set(answers.map((r) => `${r.id}|${r.setup}`));
+  const out = setups.flatMap((s) => caseIds.filter((id) => !have.has(`${id}|${s}`)).map((id) => `no answer: ${id} · ${s}`));
+  if (reports.some((md) => md.includes('## Not scored'))) out.push('a catch report lists checks that failed (its "Not scored" section)');
+  return out;
+}
+
+/**
  * Which catch items each setup missed in one run folder: the newest answer per case and setup (as run-catch scores them),
  * its verdicts looked up by the key run-catch saved them under (two setups with the same words share one saved line), and
  * an item is missed when every checker that read it said no.
@@ -56,15 +83,15 @@ export function readCaution(md: string): Caution[] {
 export function readMisses(answersJsonl: string, verdictsJsonl: string, judges: string[], effort = 'low'): Record<string, Record<string, boolean>> {
   const saved = new Map<string, Record<string, { verdict: string }>>();
   for (const l of verdictsJsonl.split('\n').filter(Boolean)) { const v = JSON.parse(l) as { key: string; verdicts: Record<string, { verdict: string }> }; saved.set(v.key, v.verdicts); }
-  const newest = new Map<string, CaseRun & { run?: number }>();
-  for (const l of answersJsonl.split('\n').filter(Boolean)) { const r = JSON.parse(l) as CaseRun & { run?: number }; newest.set(`${r.id}|${r.setup}|${r.run ?? 1}`, r); }
   const byId = new Map(CASES.map((c) => [c.id, c]));
   const out: Record<string, Record<string, boolean>> = {};
-  for (const r of newest.values()) {
+  for (const r of newestAnswers(answersJsonl)) {
     const c = byId.get(r.id);
     const items = CATCH[r.id] ?? GATE[r.id];
     if (!c || !items) continue;
-    const said = judges.map((j) => saved.get(verdictKey(j, effort, c, r, items))).filter((v) => v !== undefined);
+    // code items are worked out again for this answer, as run-catch does (they are not part of the saved key)
+    const code = codeVerdicts(r, items);
+    const said = judges.map((j) => saved.get(verdictKey(j, effort, c, r, items))).filter((v) => v !== undefined).map((v) => ({ ...v, ...code }));
     for (const x of items) {
       const vs = said.map((v) => v[x.id]?.verdict).filter((v) => v !== undefined);
       if (vs.length) (out[r.setup] ??= {})[x.id] = vs.every((v) => v === 'no');

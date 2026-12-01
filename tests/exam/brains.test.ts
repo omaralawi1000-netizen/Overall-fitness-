@@ -4,7 +4,8 @@ import { CASES } from '../../exam/v2/cases';
 import type { CaseRun } from '../../exam/v2/run-case';
 import { verdictKey } from '../../exam/yardstick/checker';
 import { CATCH } from '../../exam/yardstick/catch-lists';
-import { addMisses, allPct, brainSetup, brainSetupName, readCaution, readMisses, readReport, standing, tuneLeads, verdict, verdictMd, type Arm } from '../../exam/brains/qualify-lib';
+import { GATE } from '../../exam/yardstick/gate-lists';
+import { addMisses, allPct, brainSetup, brainSetupName, gaps, newestAnswers, readCaution, readMisses, readReport, standing, tuneLeads, verdict, verdictMd, type Arm } from '../../exam/brains/qualify-lib';
 
 // the shape of a real catch report (reference/e2-2026-12-01/tuneC2/catch-report.md, 1 Dec)
 const REPORT = `# Catch rate
@@ -43,6 +44,15 @@ describe('the brain qualification', () => {
     for (const bad of ['sonnet', 'claude-opus-5-5~medium', 'claude-opus-5-5~short~ultra', 'a~full~high~x']) expect(brainSetup(bad), bad).toBeUndefined();
   });
 
+  it('gives a Gemini 4 brain its effort as a thinking level, and refuses effort on an older Gemini (Codex, PR #142)', () => {
+    const neon = brainSetup('gemini-4-neon~short~high')!;
+    expect(neon.thinking).toBe('high');
+    expect(neon.effort).toBeUndefined();
+    expect(brainSetup('gemini-3.8-flash~short~high')).toBeUndefined();
+    expect(brainSetup('gemini-3.8-flash~short')).toBeTruthy();
+    expect(brainSetup('claude-opus-5-5~short~high')!.effort).toBe('high');
+  });
+
   it('a listed brain is examined with its notes', () => {
     const note = { line: 'Say the plan days by name.', why: '1 Dec 2026: o02.days' };
     const list = [{ model: 'claude-opus-5-5', rules: 'short' as const, measured: '2026', notes: [note] }];
@@ -70,6 +80,15 @@ describe('the brain qualification', () => {
     expect(m.a).toEqual(expectA);
     expect(m.b).toEqual(expectA);
     expect(Object.values(m.c).some(Boolean)).toBe(false);
+  });
+
+  it('works the code items out again from the answer, never from a saved verdict (Codex, PR #143)', () => {
+    const c = CASES.find((x) => x.id === 'p12-protein-250')!;
+    const items = GATE['p12-protein-250'];
+    const r: CaseRun = { id: c.id, setup: 's', checks: [], usd: 0, facts: 'F', turns: c.turns.map(() => ({ tier: 'deep', model: 'm', say: 'Done.', dropped: [], usd: 0, ms: 0, shown: { text: 'Done.', did: [{ name: 'set_target', label: 'Protein', proposal: { name: 'set_target', key: 'protein', value: 200 } }], offers: [], sources: [], refused: [] } })) as never };
+    // saved before the check looked at the value: p12.done said yes
+    const v = JSON.stringify({ key: verdictKey('sonnet', 'low', c, r, items), verdicts: Object.fromEntries(items.map((x) => [x.id, { verdict: 'yes', quote: '' }])) });
+    expect(readMisses(JSON.stringify(r), v, ['sonnet'])['s']['p12.done']).toBe(true);
   });
 
   it('sorts a candidate\'s steady misses into its own (a note may fix them) and shared ones (the core\'s job)', () => {
@@ -138,3 +157,18 @@ describe('the brain qualification', () => {
     expect(md2).toMatch(/\*\*Shared misses\*\* .*: r04\.short\./);
   });
 });
+
+describe('a qualification run counts only when it is complete (Codex, PR #142)', () => {
+  const line = (id: string, setup: string, usd: number, run = 1) => JSON.stringify({ id, setup, run, usd, checks: [], turns: [{ usd, ms: 1000, say: 'hi', shown: { text: 'hi' } }] });
+  it('reads only the newest answer per case, setup and run, so cost is not mixed with older versions', () => {
+    const rows = newestAnswers([line('a', 's', 0.5), line('a', 's', 0.1), line('a', 's', 0.2, 2), line('b', 's', 0.3)].join('\n'));
+    expect(rows.map((r) => `${r.id}:${r.usd}`).sort()).toEqual(['a:0.1', 'a:0.2', 'b:0.3']);
+  });
+  it('names every unanswered case of every setup, and a report with failed checks', () => {
+    const rows = newestAnswers([line('a', 's1', 0), line('b', 's1', 0), line('a', 's2', 0)].join('\n'));
+    expect(gaps(rows, ['s1', 's2'], ['a', 'b'])).toEqual(['no answer: b · s2']);
+    expect(gaps(rows, ['s1'], ['a', 'b'], ['# Catch rate\n\n## Not scored (call failed)\n\n- a · s1'])).toHaveLength(1);
+    expect(gaps(rows, ['s1'], ['a', 'b'], ['# Catch rate'])).toEqual([]);
+  });
+});
+

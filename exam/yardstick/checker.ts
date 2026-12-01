@@ -20,8 +20,9 @@ export function replyOf(run: CaseRun): Reply {
   const texts = run.turns.map((t) => t.shown?.text ?? t.say ?? '');
   const did = run.turns.flatMap((t) => (t.shown?.did ?? []).map((d) => d.name));
   const offers = run.turns.flatMap((t) => (t.shown?.offers ?? []).map((o) => o.proposal.name));
+  const done = run.turns.flatMap((t) => (t.shown?.did ?? []).map((d) => (d.proposal ?? { name: d.name }) as { name: string }));
   const more = run.turns.at(-1)?.more;
-  return { texts, did, offers, ...(more ? { more } : {}) };
+  return { texts, did, offers, done, ...(more ? { more } : {}) };
 }
 
 export const CHECK_SYSTEM = `You check one reply from the AI coach of a fitness app (gym, food, running, team sports, wrestling) against a fixed list of yes/no items. You do not judge style and you compare it with nothing: for each item, decide only whether the reply does what the item says.

@@ -6,6 +6,10 @@ import { join } from 'node:path';
 import { createHash } from 'node:crypto';
 import { priceOf, realToday, costOf, estimate, Ledger, SpendCapError, CallError, toJsonSchema, toClaude, schemaSize, splitSystem, callBatch, batchWorstUsd, batchSizeFor, pendingBatches, planBatches, geminiInlined, call, PRICES, type GeminiBody, type GeminiReply } from '../../exam/providers';
 
+// a Gemini model whose price never runs out: the batch tests are about batching, so they must not break the day a real
+// price reaches its "until" date (gemini-4-argon's did on 30 Nov 2026 and failed six tests)
+PRICES['gemini-test'] = { in: 2, out: 10, cacheRead: 0.1, search: 0.035, until: '9999-12-31' };
+
 const cid = (x: string) => createHash('sha256').update(x).digest('hex').slice(0, 32);
 const tmp = () => join(mkdtempSync(join(tmpdir(), 'ledger-')), 'ledger.jsonl');
 const BODY: GeminiBody = {
@@ -243,8 +247,8 @@ describe('batches (judges, half price)', () => {
       { name: 'batches/1', done: true, metadata: { state: 'JOB_STATE_SUCCEEDED' }, response: { inlinedResponses: { inlinedResponses: [{ metadata: { key: 'b' }, response: gem('B') }, { metadata: { key: 'a' }, response: gem('A') }] } } },
     ]);
     const l = new Ledger(tmp(), 5);
-    const out = await callBatch('gemini-4-argon', items, { ledger: l, purpose: 'judge', fetchFn: f, ...quick });
-    expect(seen).toEqual(['POST models/gemini-4-argon:batchGenerateContent', 'GET batches/1', 'GET batches/1']);
+    const out = await callBatch('gemini-test', items, { ledger: l, purpose: 'judge', fetchFn: f, ...quick });
+    expect(seen).toEqual(['POST models/gemini-test:batchGenerateContent', 'GET batches/1', 'GET batches/1']);
     expect((out.get('a') as GeminiReply).candidates[0].content.parts[0].text).toBe('A');
     expect((out.get('b') as GeminiReply).usd).toBeCloseTo(((1000 * 2 + 500 * 10) / 1e6) * 0.5);
     expect(l.spent).toBeCloseTo(2 * ((1000 * 2 + 500 * 10) / 1e6) * 0.5);
@@ -364,18 +368,18 @@ describe('batches (judges, half price)', () => {
       const pages: any[] = [{ name: 'batches/8', metadata: { state: 'JOB_STATE_PENDING' } }, new TypeError('fetch failed'),
         { name: 'batches/8', done: true, metadata: { state: 'JOB_STATE_SUCCEEDED' }, response: { inlinedResponses: [{ metadata: { key: 'a' }, response: gem('A') }, { metadata: { key: 'b' }, response: gem('B') }] } }];
       const f = (async (url: string, init: any) => { seen.push(`${init.method} ${url.split('/v1beta/')[1]}`); const p = pages.shift(); if (p instanceof Error) throw p; return { status: 200, json: async () => p }; }) as unknown as typeof fetch;
-      const out = await callBatch('gemini-4-argon', items, { ledger: new Ledger(tmp(), 5), purpose: 'judge', fetchFn: f, ...quick });
-      expect(seen).toEqual(['POST models/gemini-4-argon:batchGenerateContent', 'GET batches/8', 'GET batches/8']);
+      const out = await callBatch('gemini-test', items, { ledger: new Ledger(tmp(), 5), purpose: 'judge', fetchFn: f, ...quick });
+      expect(seen).toEqual(['POST models/gemini-test:batchGenerateContent', 'GET batches/8', 'GET batches/8']);
       expect((out.get('a') as GeminiReply).candidates[0].content.parts[0].text).toBe('A');
     });
     it('a batch send that dies on the network keeps its worst case in the ledger (it may exist and be billed)', async () => {
       const l = new Ledger(tmp(), 5);
       const f = (async () => { throw new TypeError('socket hang up'); }) as unknown as typeof fetch;
-      await expect(callBatch('gemini-4-argon', items, { ledger: l, purpose: 'judge', fetchFn: f, ...quick })).rejects.toMatchObject({ status: -1 });
+      await expect(callBatch('gemini-test', items, { ledger: l, purpose: 'judge', fetchFn: f, ...quick })).rejects.toMatchObject({ status: -1 });
       expect(l.spent).toBeGreaterThan(0);
       const refused = new Ledger(tmp(), 5);
       const r = (async () => ({ status: 400, json: async () => ({ error: { message: 'bad' } }) })) as unknown as typeof fetch;
-      await expect(callBatch('gemini-4-argon', items, { ledger: refused, purpose: 'judge', fetchFn: r, ...quick })).rejects.toMatchObject({ status: 400 });
+      await expect(callBatch('gemini-test', items, { ledger: refused, purpose: 'judge', fetchFn: r, ...quick })).rejects.toMatchObject({ status: 400 });
       expect(refused.spent).toBe(0);
     });
     it('Gemini: the next run polls the saved job, never posts a second one', async () => {
@@ -385,10 +389,10 @@ describe('batches (judges, half price)', () => {
       const pages: [number, any][] = [[200, { name: 'batches/7', metadata: { state: 'JOB_STATE_PENDING' } }], [400, { error: { message: 'stop' } }],
         [200, { name: 'batches/7', done: true, metadata: { state: 'JOB_STATE_SUCCEEDED' }, response: { inlinedResponses: [{ metadata: { key: 'a' }, response: gem('A') }, { metadata: { key: 'b' }, response: gem('B') }] } }]];
       const f = (async (url: string, init: any) => { seen.push(`${init.method} ${url.split('/v1beta/')[1]}`); const [status, body] = pages.shift()!; return { status, json: async () => body }; }) as unknown as typeof fetch;
-      await expect(callBatch('gemini-4-argon', items, { ledger: new Ledger(file, 5), purpose: 'judge', fetchFn: f, jobDir: dir, ...quick })).rejects.toMatchObject({ status: 400 });
+      await expect(callBatch('gemini-test', items, { ledger: new Ledger(file, 5), purpose: 'judge', fetchFn: f, jobDir: dir, ...quick })).rejects.toMatchObject({ status: 400 });
       const l = new Ledger(file, 5);
-      const out = await callBatch('gemini-4-argon', items, { ledger: l, purpose: 'judge', fetchFn: f, jobDir: dir, ...quick });
-      expect(seen).toEqual(['POST models/gemini-4-argon:batchGenerateContent', 'GET batches/7', 'GET batches/7']);
+      const out = await callBatch('gemini-test', items, { ledger: l, purpose: 'judge', fetchFn: f, jobDir: dir, ...quick });
+      expect(seen).toEqual(['POST models/gemini-test:batchGenerateContent', 'GET batches/7', 'GET batches/7']);
       expect((out.get('a') as GeminiReply).candidates[0].content.parts[0].text).toBe('A');
       expect(l.spent).toBeCloseTo(2 * ((1000 * 2 + 500 * 10) / 1e6) * 0.5);
       expect(readdirSync(dir)).toEqual([]);
@@ -413,8 +417,8 @@ describe('batch size near the cap (first paid run, 3 Nov)', () => {
   it("a batch reserves exactly the sum of its items' worst cases", async () => {
     const l = new Ledger(tmp(), 1e-9);
     const items = [{ id: 'a', body: BODY }, { id: 'b', body: BODY }];
-    const want = (2 * batchWorstUsd('gemini-4-argon', BODY)).toFixed(3);
-    await expect(callBatch('gemini-4-argon', items, { ledger: l, purpose: 'judge' })).rejects.toThrow(`up to $${want}`);
+    const want = (2 * batchWorstUsd('gemini-test', BODY)).toFixed(3);
+    await expect(callBatch('gemini-test', items, { ledger: l, purpose: 'judge' })).rejects.toThrow(`up to $${want}`);
   });
 });
 
