@@ -268,8 +268,14 @@ export function pickPlaybooks(text: string, max = MAX_PLAYBOOKS): Playbook[] {
 
 export const PLAYBOOK_HEAD = 'PLAYBOOKS (how a great coach handles this; follow the cover list and the stop signs, and copy the example\'s order and tone, never its words; every number you say still comes from FACTS; a reply holds at most one question in all, and when a finding in FACTS asks one, that is the one; the findings in FACTS still go in the reply even where the example has none):';
 
-export function renderPlaybooks(cards: Playbook[]): string {
-  return cards.map((c) => [`## ${c.name}`, 'Cover:', ...c.cover.map((x) => `- ${x}`), 'Stop signs:', ...c.stop.map((x) => `- ${x}`), `Example reply: ${c.example}`].join('\n')).join('\n\n');
+/**
+ * The lean cards (an exam arm, 1 Dec 2026; Omar: "I think many of the rules are degrading the coach"): only the stop signs
+ * and the example, without the cover lists and the head's extra rules, to measure what the cover lists add.
+ */
+export const LEAN_PLAYBOOK_HEAD = 'PLAYBOOKS (how a great coach handles this; keep to the stop signs, and copy the example\'s order and tone, never its words; every number you say still comes from FACTS):';
+
+export function renderPlaybooks(cards: Playbook[], o: { lean?: boolean } = {}): string {
+  return cards.map((c) => [`## ${c.name}`, ...(o.lean ? [] : ['Cover:', ...c.cover.map((x) => `- ${x}`)]), 'Stop signs:', ...c.stop.map((x) => `- ${x}`), `Example reply: ${c.example}`].join('\n')).join('\n\n');
 }
 
 /** a short reply that continues the talk ("my coach says I should"), never a new request: logging, a look-up or an app change starts its own topic */

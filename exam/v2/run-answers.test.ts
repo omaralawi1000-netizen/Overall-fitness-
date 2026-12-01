@@ -37,6 +37,9 @@ export const SETUPS: Record<string, Setup> = {
   // too many rules (Omar, 1 Dec: "make sure there's not too many rules. It can also ruin it"): the short rulebook the big
   // tier uses (same acting, safety and data lines, no answer-style bullets), with the cards and the live checks still on
   haikulight: { name: 'haikulight', quick: 'claude-haiku-5-5', deep: 'claude-haiku-5-5', rules: LIGHT_RULES, guard: true },
+  // Omar, 1 Dec evening: 'I think many of the rules are degrading the coach.' The everyday brain with far fewer rules: the short
+  // rulebook and the lean cards (stop signs and example, no cover lists), against haikuguard, judged blind
+  haikulean: { name: 'haikulean', quick: 'claude-haiku-5-5', deep: 'claude-haiku-5-5', rules: LIGHT_RULES, leanCards: true, guard: true },
   sonnetlight: { name: 'sonnetlight', quick: 'claude-sonnet-5-5', deep: 'claude-sonnet-5-5', rules: LIGHT_RULES, guard: true },
   // Omar, 1 Dec: "Why not have Fable or Opus on hi tune?" The strong models at high effort on every turn, with the short
   // rulebook (12 Nov: the full rules made Opus and Fable worse), the cards and the live checks. Opus in the app stays

@@ -23,7 +23,7 @@ import type { AnyRecord, FoodLog, Plan, Routine } from '../../src/engine/model';
 import type { CallOpts } from '../providers';
 import type { Proposal } from '../../src/coach/actions';
 
-export interface Setup { name: string; quick: string; deep: string; /** the biggest tasks (route.ts); unset = the deep model */ big?: string; /** thinking effort on big turns (default medium, as every other turn) */ bigEffort?: 'low' | 'medium' | 'high'; /** thinking effort on every turn (default medium); bigEffort still wins on big turns */ effort?: 'low' | 'medium' | 'high'; rules?: string; /** a plain-prompt setup that still gets More, so both sides of a pair play the same format */ more?: boolean; /** Gemini's thinking budget, or a Gemini 4 thinking level, when not the default */ thinking?: number | 'low' | 'medium' | 'high' | 'xhigh'; /** check each answer with the live code checks (src/coach/slips.ts): one retry with the reason, else the plain fallback */ guard?: boolean }
+export interface Setup { name: string; quick: string; deep: string; /** the biggest tasks (route.ts); unset = the deep model */ big?: string; /** thinking effort on big turns (default medium, as every other turn) */ bigEffort?: 'low' | 'medium' | 'high'; /** thinking effort on every turn (default medium); bigEffort still wins on big turns */ effort?: 'low' | 'medium' | 'high'; rules?: string; /** a plain-prompt setup that still gets More, so both sides of a pair play the same format */ more?: boolean; /** Gemini's thinking budget, or a Gemini 4 thinking level, when not the default */ thinking?: number | 'low' | 'medium' | 'high' | 'xhigh'; /** check each answer with the live code checks (src/coach/slips.ts): one retry with the reason, else the plain fallback */ guard?: boolean; /** the lean cards (stop signs and example only; src/coach/playbooks.ts) */ leanCards?: boolean }
 
 /** the benchmark opponent's instructions: a capable general coach, no tuning, same facts and knowledge, same JSON format */
 export const OPPONENT_RULES = `You are an expert fitness and nutrition coach inside a training and food app. Help the person as well as you can. FACTS hold their data; KNOWLEDGE holds general guidelines. Reply in their language. You may change things in the app with the actions in the JSON schema: "do" for what they asked, "offer" for a suggestion.`;
@@ -100,7 +100,7 @@ export async function runCase(c: ExamCase, setup: Setup, o: CallOpts & { more?: 
     history.push(tier);
     const model = tier === 'quick' ? setup.quick : tier === 'big' ? (setup.big ?? setup.deep) : setup.deep;
     convo.push({ role: 'person', text: t.text, ...(t.untrusted ? { untrusted: t.untrusted } : {}), ...(t.notice ? { notice: t.notice } : {}) });
-    const req = coachRequest(sheet, convo, { voice: t.voice, tier: promptTier(tier), ...(setup.rules ? { rules: setup.rules } : {}) });
+    const req = coachRequest(sheet, convo, { voice: t.voice, tier: promptTier(tier), ...(setup.rules ? { rules: setup.rules } : {}), ...(setup.leanCards ? { leanCards: true } : {}) });
     const asked = await askCoach(model, req, { ...o, purpose: `${c.id} ${setup.name}`, ...bigEffort(tier), ...(setup.thinking !== undefined ? { thinking: setup.thinking } : {}) });
     if (!asked.reply) { turns.push({ tier, model, error: asked.error, ...(asked.callFailed ? { callFailed: true } : {}), ...(asked.raw ? { raw: asked.raw } : {}), dropped: asked.dropped, usd: asked.usd, ms: asked.ms }); break; }
     let retryReply: ModelReply | undefined;
@@ -133,7 +133,7 @@ export async function runCase(c: ExamCase, setup: Setup, o: CallOpts & { more?: 
   // "More" belongs to the Coach (its own rules), so the plain-prompt opponent gets one only when its setup plays the same format
   const last = turns.at(-1);
   if (o.more && (!setup.rules || setup.more) && last?.shown) {
-    const req = moreRequest(lastSheet!, convo.slice(0, -1), last.shown.text, { voice: c.turns.at(-1)?.voice, tier: promptTier(last.tier), did: last.shown.did.map((d) => d.label), ...(setup.rules ? { rules: setup.rules } : {}) });
+    const req = moreRequest(lastSheet!, convo.slice(0, -1), last.shown.text, { voice: c.turns.at(-1)?.voice, tier: promptTier(last.tier), did: last.shown.did.map((d) => d.label), ...(setup.rules ? { rules: setup.rules } : {}), ...(setup.leanCards ? { leanCards: true } : {}) });
     const asked = await askCoach(last.model, req, { ...o, purpose: `${c.id} ${setup.name} more`, ...bigEffort(last.tier), ...(setup.thinking !== undefined ? { thinking: setup.thinking } : {}) });
     last.usd += asked.usd;
     // kept apart too, so cost and seconds per reply compare the same work (Codex, PR #87)
