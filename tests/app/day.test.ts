@@ -80,6 +80,16 @@ describe('Today, from the records', () => {
     expect(plan.lifts[0].sets.map((s) => s.last)).toEqual([{ kg: 80, reps: 8 }, { kg: 80, reps: 8 }]);
     expect(plan.last?.day).toBe('2026-11-24');
   });
+
+  it('a resumed workout keeps the bests it already set, so the same set is not celebrated twice', () => {
+    const r = recordsOf();
+    const session = { id: 'open', kind: 'session', name: 'Push', routineId: 'old:routine:push', startedAt: NOW - 600e3, at: NOW - 600e3, state: 'active', events: [], pausedMs: 0 } as unknown as Parameters<typeof planFromDraft>[1]['session'];
+    const set = (kg: number, reps: number, done: boolean) => ({ kg, reps, done });
+    const { plan, flags } = planFromDraft(r, { session, snap: { name: 'Push', lifts: [{ exerciseId: 'bench-press', restSec: 150, sets: [set(82.5, 6, true), set(85, 8, true), set(85, 8, true)] }] } }, TZ);
+    // 82.5 × 6 does not beat 80 × 8; 85 × 8 does; the same 85 × 8 again does not
+    expect(flags).toEqual([{ li: 0, si: 1, prev: { kg: 80, reps: 8 } }]);
+    expect(plan.lifts[0].best).toEqual({ kg: 85, reps: 8 });
+  });
 });
 
 describe('the three numbers on Today', () => {

@@ -774,11 +774,18 @@ function startWorkout(routine) {
     const plan = routine ? planFromRoutine(routine) : S.plan;
     if (!plan || !plan.lifts.length) return openCard('train', $('start'));
     S.plan = plan; S.active = true; S.finished = null; S.li = 0; S.si = 0; S.logs = plan.lifts.map(() => []); S.t0 = Date.now(); S.times = []; S.bests = 0; S.volume = 0; S.flags = []; S.rest = null; loadSet();
+    freshFaces();
     SAVER.begin(snap(), S.t0);
     enterWorkout(true);
   } else enterWorkout(false);
 }
 const planFromRoutine = (r) => { refresh(); return planFor(R, r, TZ); };
+// a new workout opens on the set face, with nothing left over from the last one (its hold to finish, a hidden mic, a rest)
+function freshFaces() {
+  $('log').classList.remove('hold'); $('mic').hidden = false; $('plus30').hidden = true;
+  $('faceRest').classList.add('off'); $('faceSet').classList.remove('off');
+  [$('mist'), $('logFill')].forEach((el) => el.getAnimations().forEach((x) => x.cancel()));
+}
 function enterWorkout(fresh) {
   hideCoach(); closeCard(); S.view = 'workout'; app.classList.add('in-work'); applySky();
   const td = $('today'), wk = $('wk');
@@ -1196,9 +1203,9 @@ function entrance() {
 }
 function resumeDraft() {
   const d = SAVER.draft(); if (!d) return false;
-  const { plan, logs } = planFromDraft(R, d, TZ);
+  const { plan, logs, flags } = planFromDraft(R, d, TZ);
   if (logs.every((l, i) => l.filter(Boolean).length === plan.lifts[i].sets.length)) { SAVER.closeDraft(d.snap); refresh(); return false; }
-  S.plan = plan; S.logs = logs; S.active = true; S.t0 = d.session.startedAt ?? d.session.at; S.volume = logs.flat().reduce((t, x) => t + (x ? x[0] * x[1] : 0), 0);
+  S.plan = plan; S.logs = logs; S.flags = flags; S.bests = flags.length; S.active = true; S.t0 = d.session.startedAt ?? d.session.at; S.volume = logs.flat().reduce((t, x) => t + (x ? x[0] * x[1] : 0), 0);
   const slots = new Set(R.filter((r) => r.kind === 'slot' && r.sessionId === d.session.id).map((r) => r.id));
   S.times = R.filter((r) => r.kind === 'set' && slots.has(r.slotId) && r.done && !r.deleted).map((r) => r.done.at).sort((a, b) => a - b);
   S.li = logs.findIndex((l, i) => l.filter(Boolean).length < plan.lifts[i].sets.length); S.si = logs[S.li].findIndex((x) => !x); if (S.si < 0) S.si = logs[S.li].length;

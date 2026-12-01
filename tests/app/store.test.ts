@@ -5,6 +5,7 @@ import { Saver, openDraft, type Snap } from '../../src/app/store';
 import { trainingFacts } from '../../src/coach/training-facts';
 import { dayKeyAt } from '../../src/engine/time';
 import { fresh, TZ } from '../engine/helpers';
+import type { NewRecord } from '../../src/engine/plan';
 
 const open: Engine[] = [];
 afterEach(() => { open.splice(0).forEach((e) => e.close()); });
@@ -137,5 +138,16 @@ describe('saving the workout', () => {
     saver.removeFood('fdB'); await settle(e);
     expect(saver.foods(c.now()).map((x) => x.id)).toEqual(['fdA']);
     expect(saver.foods(c.now() + 36 * 3600e3)).toEqual([]); // another day shows nothing
+  });
+
+  it('a weigh-in or a food before the day starts belongs to the day before, the same day Today shows', async () => {
+    const { e, saver } = await setup();
+    await e.commit({ type: 'setup', label: 'setup', ops: [{ op: 'create', record: { id: 'settings', kind: 'settings', language: 'en', dayStartHour: 4, weekStart: 1, units: { weight: 'kg', distance: 'km', length: 'cm' }, restDefaultSec: 120, targets: {} } as NewRecord }] });
+    const late = new Date(2026, 10, 3, 1, 30).getTime(); // 01:30 on the phone's own clock; this person's day starts at 04:00
+    saver.addWeight('wLate', 81.4, late);
+    saver.addFood({ id: 'fLate', name: 'Skyr 200 g', p: 20, k: 130, c: 8, f: 0 }, late); await settle(e);
+    expect(e.allRecords().find((r) => r.id === 'wLate')).toMatchObject({ day: '2026-11-02' });
+    expect(e.allRecords().find((r) => r.id === 'fLate')).toMatchObject({ day: '2026-11-02' });
+    expect(saver.foods(late).map((x) => x.id)).toEqual(['fLate']);
   });
 });

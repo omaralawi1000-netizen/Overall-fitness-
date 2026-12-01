@@ -137,7 +137,10 @@ export function planFor(records: AnyRecord[], routine: Routine, tz: string): Day
 }
 
 /** A workout left open (the app was closed): the screen's own sets on top of each lift's history. */
-export function planFromDraft(records: AnyRecord[], d: { session: Session; snap: { name: string; lifts: { exerciseId: string; restSec: number; sets: { kg: number; reps: number; done: boolean }[] }[] } }, tz: string): { plan: DayPlan; logs: ([number, number] | undefined)[][] } {
+export interface Flag { li: number; si: number; prev: { kg: number; reps: number } }
+/** A workout left open, rebuilt: the plan, what was logged, and the bests already set in it (replayed in order against the
+ * bests before it, the same rule as logging a set), so a resumed workout neither forgets a best nor celebrates it twice. */
+export function planFromDraft(records: AnyRecord[], d: { session: Session; snap: { name: string; lifts: { exerciseId: string; restSec: number; sets: { kg: number; reps: number; done: boolean }[] }[] } }, tz: string): { plan: DayPlan; logs: ([number, number] | undefined)[][]; flags: Flag[] } {
   const lifts = d.snap.lifts.map((l) => {
     const base = buildLift(records, l.exerciseId, { workingSets: l.sets.length, repMin: 0, repMax: 99, restSec: l.restSec });
     base.sets = l.sets.map((s, j) => ({ kg: s.kg, reps: s.reps, last: base.sets[j]?.last ?? null }));
@@ -145,7 +148,12 @@ export function planFromDraft(records: AnyRecord[], d: { session: Session; snap:
     return base;
   });
   const logs = d.snap.lifts.map((l) => l.sets.map((s) => (s.done ? [s.kg, s.reps] as [number, number] : undefined)));
-  return { plan: { routineId: d.session.routineId ?? null, name: d.snap.name, lifts, last: lastTime(records, { id: d.session.routineId, name: d.snap.name }, tz, d.session.startedAt ?? d.session.at) }, logs };
+  const flags: Flag[] = [];
+  lifts.forEach((l, li) => logs[li].forEach((lg, si) => {
+    if (!lg || !l.best || lg[0] <= 0 || e1(lg[0], lg[1]) <= e1(l.best.kg, l.best.reps) + 0.01) return;
+    flags.push({ li, si, prev: l.best }); l.best = { kg: lg[0], reps: lg[1] };
+  }));
+  return { plan: { routineId: d.session.routineId ?? null, name: d.snap.name, lifts, last: lastTime(records, { id: d.session.routineId, name: d.snap.name }, tz, d.session.startedAt ?? d.session.at) }, logs, flags };
 }
 
 /** which routine a day has: the weekly plan (with its moves and cleared days), a one-off, or the next in a rotation */

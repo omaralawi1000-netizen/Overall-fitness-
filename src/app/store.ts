@@ -9,7 +9,8 @@
 import { Engine } from '../engine/engine';
 import type { Action } from '../engine/model';
 import type { Op } from '../engine/plan';
-import { dayKeyAt, deviceTz } from '../engine/time';
+import { deviceTz } from '../engine/time';
+import { todayKey } from './day';
 import { openDrafts, setsOf, startSession, finishSession, abandonSession } from '../engine/workout';
 import type { AnyRecord, FoodLog, Plan, Session } from '../engine/model';
 
@@ -127,7 +128,7 @@ export class Saver {
     return d;
   }
   begin(snap: Snap, now = Date.now()) {
-    const { id, ops } = beginOps(snap, now, dayKeyAt(now, deviceTz()));
+    const { id, ops } = beginOps(snap, now, this.day(now));
     this.id = id;
     this.see(id, snap);
     this.run('session.start', `Started ${snap.name}`, ops);
@@ -145,12 +146,14 @@ export class Saver {
   }
   /** A fully logged workout whose finish never came: close it in the engine and let go of it. */
   closeDraft(snap: Snap, now = Date.now()) { this.finish(snap, now); this.id = null; }
-  addFood(t: FoodTap, now = Date.now()) { this.run('food.add', `Logged ${t.name}`, foodOps(t, now, dayKeyAt(now, deviceTz())), undefined); }
+  addFood(t: FoodTap, now = Date.now()) { this.run('food.add', `Logged ${t.name}`, foodOps(t, now, this.day(now)), undefined); }
   removeFood(id: string) { this.run('food.remove', 'Removed food', [{ op: 'delete', id, ifExists: true }]); }
   /** one weigh-in; a second one the same day is kept too (the screens show the latest of each day) */
-  addWeight(id: string, kg: number, now = Date.now()) { this.run('weight.add', `Weighed ${kg} kg`, weightOps(id, kg, now, dayKeyAt(now, deviceTz()))); }
+  addWeight(id: string, kg: number, now = Date.now()) { this.run('weight.add', `Weighed ${kg} kg`, weightOps(id, kg, now, this.day(now))); }
   removeWeight(id: string) { this.run('weight.remove', 'Removed weigh-in', [{ op: 'delete', id, ifExists: true }]); }
-  foods(now = Date.now()) { return foodsOfDay(this.engine.allRecords(), dayKeyAt(now, deviceTz())); }
+  foods(now = Date.now()) { return foodsOfDay(this.engine.allRecords(), this.day(now)); }
+  /** the person's day, with their day boundary (a 01:00 weigh-in with the day starting at 04:00 belongs to yesterday, as on Today) */
+  day(now: number) { return todayKey(this.engine.allRecords(), now, deviceTz()); }
   /** newest actions of the open workout, for tests and the debug page */
   actions(): Action[] { return this.engine.actions(); }
 }

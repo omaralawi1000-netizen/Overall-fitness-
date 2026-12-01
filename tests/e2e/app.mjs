@@ -157,6 +157,12 @@ let offline = true; try { await p.reload(); await ready(); r = await ev(() => __
 await ctx.setOffline(false);
 check('a saved app opens with no network', sw && offline, { sw, offline, r });
 
+// 11. a second workout in the same open app starts clean: a finished one leaves its Hold to finish and a hidden mic behind
+await ev(() => { document.getElementById('mic').hidden = true; document.getElementById('log').classList.add('hold'); });
+await p.click('#dock [data-tab="train"]'); await sleep(600); await p.click('#card .rt'); await sleep(1600);
+r = await ev(() => ({ view: __aven.S.view, mic: !document.getElementById('mic').hidden, hold: document.getElementById('log').classList.contains('hold'), rest: document.getElementById('faceRest').classList.contains('off') }));
+check('a new workout opens on the set face, with the mic and no Hold to finish', r.view === 'workout' && r.mic && !r.hold && r.rest, r);
+
 check('no errors on the page', errs.length === 0, errs);
 console.log(out.join('\n'));
 await browser.close(); srv?.close();
