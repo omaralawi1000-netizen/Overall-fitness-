@@ -98,6 +98,16 @@ describe('the send path: route → brain → checks → actions', () => {
     expect(f.e.all('food')).toHaveLength(1);
   });
 
+  it("after the question, \"don't log it\" logs nothing (Codex, PR #147)", async () => {
+    const f = await person();
+    const pizza = say('Logged 3 slices.', [{ how: 'do', name: 'log_food', food: 'pizza', amount: 3, unit: 'piece', kcal: 810, protein: 36 }]);
+    const talk = newTalk();
+    const m = scripted([pizza, pizza]);
+    await send(f.e, talk, 'had pizza with friends', { ask: m.ask, now: f.c.now(), tz: TZ, lang: 'en' });
+    await send(f.e, talk, "3 slices, but don't log it", { ask: m.ask, now: f.c.now(), tz: TZ, lang: 'en' });
+    expect(f.e.all('food')).toHaveLength(0);
+  });
+
   it('food with an amount is logged straight away; a Danish message is asked in Danish', async () => {
     const f = await person();
     const log = say('Logget.', [{ how: 'do', name: 'log_food', food: 'pizza', amount: 2, unit: 'piece', kcal: 540, protein: 24 }]);
