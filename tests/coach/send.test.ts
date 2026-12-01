@@ -150,6 +150,15 @@ describe('the send path: route → brain → checks → actions', () => {
       expect(givesAmount(t, 'pizza'), t).toBe(false);
     expect(givesAmount('had 2 eggs and pizza', 'pizza', false)).toBe(false);
     expect(givesAmount('had 2 eggs and pizza', 'eggs', false)).toBe(true);
+    expect(givesAmount('log rice 150 g and chicken 200 g', 'rice', false)).toBe(true);
+    expect(givesAmount('log rice 150 g and chicken 200 g', 'chicken', false)).toBe(true);
+    expect(givesAmount('ris: 150g', 'ris', false)).toBe(true);
+  });
+
+  it('a withheld log takes its "added" or "saved" claim with it (Codex, PR #147)', async () => {
+    const f = await person();
+    const r = await send(f.e, newTalk(), 'had pizza with friends', { ask: scripted([say('Nice night. Added pizza to your diary.', [{ how: 'do', name: 'log_food', food: 'pizza', amount: 3, unit: 'piece', kcal: 810, protein: 36 }])]).ask, now: f.c.now(), tz: TZ, lang: 'en' });
+    expect(r.ok && r.answer.shown.text).toBe("Nice night.\n\nRoughly how much pizza did you have? A guess is fine, then I'll log it.");
   });
 
   it('two foods, one with an amount: that one is logged and the other is asked about (Codex, PR #147)', async () => {

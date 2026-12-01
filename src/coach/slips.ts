@@ -206,14 +206,14 @@ export function givesAmount(text: string, food = '', alone = true): boolean {
   const tests = [...(alone ? [`${start}${UNIT}${end}`] : [])];
   if (names.length) {
     const name = `(?:${names.join('|')})`;
-    tests.push(`${start}(?:${NEXT}\\p{L}+\\s+){0,2}?${name}${end}`, `${start}${UNIT}\\s+(?:(?:of|af)\\s+)?(?:${NEXT}\\p{L}+\\s+){0,1}?${name}${end}`);
+    tests.push(`(?<![\\p{L}])${name}\\s*[:,-]?\\s*\\d[\\d.,]*\\s*${UNIT}${end}`, `${start}(?:${NEXT}\\p{L}+\\s+){0,2}?${name}${end}`, `${start}${UNIT}\\s+(?:(?:of|af)\\s+)?(?:${NEXT}\\p{L}+\\s+){0,1}?${name}${end}`);
   }
   return tests.some((t) => new RegExp(t, 'iu').test(text));
 }
 
 /** `quantified`: the last answer offered a food log with its amount on the Apply button, so a "yes" accepts that one (Codex, PR #147) */
-/** a sentence about the guessed log: "Logged it", "about 800 kcal", "logget" */
-const LOGGED = /\b(?:log\p{L}*|kcal|calor\p{L}*|kalori\p{L}*)/iu;
+/** a sentence about the guessed log: "Logged it", "Added pizza to your diary", "about 800 kcal", "logget", "gemt" */
+const LOGGED = /\b(?:log\p{L}*|kcal|calor\p{L}*|kalori\p{L}*|added|saved|recorded|tracked|noted|in your (?:diary|log)|tilføje\p{L}*|gemt|gemte|registrere\p{L}*|noteret|skrevet ind)/iu;
 
 export function askAmountFirst(reply: ModelReply, personText: string, justAsked: boolean, lang: 'en' | 'da', quantified = false): { reply: ModelReply; asked: boolean } {
   const isGuess = (a: ModelReply['actions'][number]) => a.how === 'do' && a.name === 'log_food';
