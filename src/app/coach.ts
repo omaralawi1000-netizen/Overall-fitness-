@@ -28,7 +28,7 @@ const K = { key: 'a2:coach.key', talk: 'a2:coach.talk', msgs: 'a2:coach.msgs', s
 // ── words ──
 const T = {
   en: {
-    title: 'Coach', settings: 'Settings', keyH: 'Your Claude key', change: 'Change', dataH: 'Your Aven data', refresh: 'Refresh', fileH: 'From a backup file',
+    title: 'Coach', morning: 'Good morning', afternoon: 'Good afternoon', evening: 'Good evening', night: 'Late one', bigWait: 'A bigger question. Thinking it through, about half a minute.', stillWait: 'Still on it. Plans take the longest.', settings: 'Settings', keyH: 'Your Claude key', change: 'Change', dataH: 'Your Aven data', refresh: 'Refresh', fileH: 'From a backup file',
     fileS: "Old Aven's backup file, if this phone can't see old Aven.", choose: 'Choose', fbH: 'Your ratings', send2: 'Send', spendH: 'Spent this month', langH: 'Language',
     newChat: 'New conversation', ph: 'Ask your Coach…', keyT: 'Add your Claude key', keyP: 'The Coach answers with Claude. Paste your API key once; it stays on this phone and is never sent anywhere but to Claude.',
     keyIn: 'sk-ant-…', save: 'Save', keyBad: "That doesn't look like a Claude key (it starts with sk-ant-).", keySet: 'Saved on this phone', keyNone: 'Not added yet',
@@ -43,7 +43,7 @@ const T = {
     send: 'Send', cleared: 'New conversation started.', failedApply: "That change couldn't be made.", imported: 'Your Aven data is in.', fileBad: "That file isn't an old Aven backup. Nothing changed.",
   },
   da: {
-    title: 'Coach', settings: 'Indstillinger', keyH: 'Din Claude-nøgle', change: 'Skift', dataH: 'Dine Aven-data', refresh: 'Opdatér', fileH: 'Fra en backupfil',
+    title: 'Coach', morning: 'Godmorgen', afternoon: 'God eftermiddag', evening: 'God aften', night: 'Sent oppe', bigWait: 'Et større spørgsmål. Jeg tænker det igennem, cirka et halvt minut.', stillWait: 'Stadig i gang. Planer tager længst.', settings: 'Indstillinger', keyH: 'Din Claude-nøgle', change: 'Skift', dataH: 'Dine Aven-data', refresh: 'Opdatér', fileH: 'Fra en backupfil',
     fileS: 'Gamle Avens backupfil, hvis telefonen ikke kan se gamle Aven.', choose: 'Vælg', fbH: 'Dine vurderinger', send2: 'Send', spendH: 'Brugt denne måned', langH: 'Sprog',
     newChat: 'Ny samtale', ph: 'Spørg din Coach…', keyT: 'Tilføj din Claude-nøgle', keyP: 'Coachen svarer med Claude. Indsæt din API-nøgle én gang; den bliver på telefonen og sendes kun til Claude.',
     keyIn: 'sk-ant-…', save: 'Gem', keyBad: 'Det ligner ikke en Claude-nøgle (den starter med sk-ant-).', keySet: 'Gemt på telefonen', keyNone: 'Ikke tilføjet endnu',
@@ -78,13 +78,13 @@ function toast(s: string) {
   el.textContent = s; el.classList.add('on');
   clearTimeout(toastT); toastT = window.setTimeout(() => el!.classList.remove('on'), 2400);
 }
-const toBottom = (smooth = true) => requestAnimationFrame(() => window.scrollTo({ top: document.documentElement.scrollHeight, behavior: smooth ? 'smooth' : 'auto' }));
+const toBottom = (smooth = true) => requestAnimationFrame(() => log.scrollTo({ top: log.scrollHeight, behavior: smooth ? 'smooth' : 'auto' }));
 function rise(el: HTMLElement) { requestAnimationFrame(() => requestAnimationFrame(() => el.classList.add('in'))); }
 
 // ── what is kept between opens ──
 interface Shown2 {
   tier: Answer['tier']; model: string; said: string; earlier: CoachTurn[]; facts: string;
-  did: { actionId: string; label: string; undone?: boolean }[];
+  did: { actionId: string; label: string; undone?: boolean; fresh?: boolean }[];
   offer?: Offer & { applied?: boolean };
   sources?: string[]; more?: string; slips: Answer['slips']; retried: boolean; fellBack: boolean; usd: number; ms: number;
   thumb?: 'up' | 'down';
@@ -101,6 +101,13 @@ const now = () => Date.now();
 const tz = () => deviceTz();
 const ask = claudeAsk(() => get<string>(K.key, ''), { lang: () => LANG });
 
+// ── the greeting: the time of day and their name, if the data has one ──
+function hello() {
+  const h = new Date().getHours();
+  const part = h < 5 ? t('night') : h < 12 ? t('morning') : h < 18 ? t('afternoon') : t('evening');
+  const name = e?.get<'settings'>('settings')?.name?.split(' ')[0];
+  $('#hi').textContent = name ? `${part}, ${name}` : part;
+}
 // ── data ──
 /** no language picked on this page yet: the one saved in the person's data, so the page and the Coach's own labels agree */
 function followDataLang() {
@@ -112,6 +119,7 @@ function dataLine(at?: number) {
   const s = w || f ? t('dataLine', { w: w === 1 ? t('w1') : t('wN', { n: w }), f: f === 1 ? t('f1') : t('fN', { n: f }) }) : t('dataNone');
   const when = at ? ` · ${t('updated', { t: new Date(at).toLocaleTimeString(LANG === 'da' ? 'da-DK' : 'en-GB', { hour: '2-digit', minute: '2-digit' }) })}` : '';
   $('#data').textContent = s + when;
+  hello();
   $('#dataS').textContent = s;
 }
 /** copy old Aven in (one way). Returns what came over, or null when this phone has no old Aven data. */
@@ -134,13 +142,20 @@ function drawMe(m: Msg, anim = true) {
   log.append(el); anim ? rise(el) : el.classList.add('in');
   return el;
 }
+/** the answer's words, each in its own span with its place, so it can arrive word by word (whitespace kept as it is) */
+function words2(text: string) {
+  let i = 0;
+  return text.split(/(\s+)/).map((p) => (/^\s*$/.test(p) ? esc(p) : `<span class="w" style="--i:${Math.min(i++, 50)}">${esc(p)}</span>`)).join('');
+}
+const fresh = new Set<string>();
 function drawCo(m: Msg, anim = true) {
   const a = m.a!;
   const el = document.createElement('div');
   el.className = 'msg co'; el.dataset.id = m.id;
-  const did = a.did.map((d) => `<div class="did${d.undone ? ' undone' : ''}"><i>${ICON.check}</i><span>${esc(d.label)}</span></div>`).join('');
+  fresh.delete(m.id);
+  const did = a.did.map((d) => `<div class="did${d.undone ? ' undone' : ''}${d.fresh ? ' new' : ''}"><i>${ICON.check}</i><span>${esc(d.label)}</span></div>`).join('');
   const src = (a.sources ?? []).map((s) => `<span class="src">${esc(s)}</span>`).join('');
-  el.innerHTML = `<div class="card"><div class="txt">${esc(stripDid(m.text, a.did.length))}</div>${did}${src}${a.more ? `<div class="more">${esc(a.more)}</div>` : ''}</div>
+  el.innerHTML = `<div class="card"><div class="txt">${fresh.has(m.id) ? words2(stripDid(m.text, a.did.length)) : esc(stripDid(m.text, a.did.length))}</div>${did}${src}${a.more ? `<div class="more">${esc(a.more)}</div>` : ''}</div>
     <div class="tools">
       ${a.did.filter((d) => !d.undone).map((d) => `<button class="tbtn" data-undo="${esc(d.actionId)}">${t('undo')}</button>`).join('')}
       ${a.offer ? (a.offer.applied ? `<span class="tbtn done">${t('applied')}</span>` : `<button class="tbtn solid" data-apply>${t('apply')}: ${esc(a.offer.label)}</button>`) : ''}
@@ -150,6 +165,7 @@ function drawCo(m: Msg, anim = true) {
       <button class="thumb dn" data-thumb="down" aria-label="${t('bad')}" aria-pressed="${a.thumb === 'down'}">${ICON.thumb}</button>
     </div>`;
   const old = log.querySelector<HTMLElement>(`[data-id="${m.id}"]`);
+  a.did.forEach((d) => delete d.fresh);
   if (old) { el.classList.add('in'); old.replaceWith(el); } else { log.append(el); anim ? rise(el) : el.classList.add('in'); }
   return el;
 }
@@ -198,11 +214,20 @@ async function talkTo(text: string, again?: HTMLElement) {
   if (!msgs.length) log.innerHTML = '';
   if (again) again.remove();
   else { const me: Msg = { id: newId('m'), role: 'me', text, at: now() }; msgs.push(me); keep(); drawMe(me); }
-  const wait = drawNote('<span class="dots"><i></i><i></i><i></i></span>');
+  const wait = drawNote('<div class="wait"><span class="dots"><i></i><i></i><i></i></span><small hidden></small></div>');
   toBottom();
   const earlier = talk.convo.slice();
+  let still = 0;
+  // a big question goes to the strong model and can take half a minute: say so, so the wait reads as work, not a hang
+  const onTier = (tier: string) => {
+    if (tier !== 'big') return;
+    const sm = wait.querySelector<HTMLElement>('small')!;
+    sm.textContent = t('bigWait'); sm.hidden = false; toBottom();
+    still = window.setTimeout(() => { sm.style.opacity = '0'; setTimeout(() => { sm.textContent = t('stillWait'); sm.style.opacity = '1'; }, 300); }, 15000);
+  };
   let r: Awaited<ReturnType<typeof send>>;
-  try { r = await send(e, talk, text, { ask, now: now(), tz: tz(), lang: LANG }); } catch { r = { ok: false, error: LANG === 'da' ? 'Noget gik galt. Prøv igen.' : 'Something went wrong. Try again.', usd: 0 }; }
+  try { r = await send(e, talk, text, { ask, now: now(), tz: tz(), lang: LANG, onTier }); } catch { r = { ok: false, error: LANG === 'da' ? 'Noget gik galt. Prøv igen.' : 'Something went wrong. Try again.', usd: 0 }; }
+  clearTimeout(still);
   wait.remove();
   busy = false; go.disabled = false;
   if (!r.ok) {
@@ -223,6 +248,7 @@ async function talkTo(text: string, again?: HTMLElement) {
   const prev = last?.id;
   last = { id: m.id, answer: a };
   msgs.push(m); keep();
+  fresh.add(m.id);
   if (prev) redraw(prev); // its More button goes
   drawCo(m); toBottom();
   if (a.shown.did.length) dataLine();
@@ -253,7 +279,7 @@ log.addEventListener('click', async (ev) => {
     const c = check(a.offer.proposal, 'command', { records: e.allRecords(), now: now(), tz: tz() });
     const r = c.ok ? await apply(e, c, a.offer.id, { now: now(), tz: tz() }) : { failed: c.reason };
     if ('did' in r) {
-      a.offer.applied = true; a.did.push({ actionId: r.did.actionId, label: r.did.label });
+      a.offer.applied = true; a.did.push({ actionId: r.did.actionId, label: r.did.label, fresh: true });
       // matched by the offer itself, not by `last` (which a reload clears): a later "yes" must never apply it twice (Codex, PR #144)
       if (talk.pending.some((o) => o.id === a.offer!.id)) {
         talk.pending = []; talk.lastDid = [a.offer.proposal.name];
@@ -273,6 +299,7 @@ log.addEventListener('click', async (ev) => {
   if (b.dataset.thumb) {
     const thumb = b.dataset.thumb as 'up' | 'down';
     a.thumb = thumb; keep(); redraw(m.id);
+    log.querySelector(`[data-id="${m.id}"] [data-thumb=${thumb}]`)?.classList.add('pop');
     saveRating(m, thumb);
     if (thumb === 'down') askWhy(m); else toast(t('thanksUp'));
   }
@@ -296,7 +323,7 @@ function askWhy(m: Msg) {
 }
 
 // ── the message bar ──
-const fit = () => { say.style.height = 'auto'; say.style.height = Math.min(say.scrollHeight, 160) + 'px'; };
+const fit = () => { say.style.height = 'auto'; say.style.height = Math.min(say.scrollHeight, 160) + 'px'; go.toggleAttribute('data-empty', !say.value.trim()); };
 say.addEventListener('input', fit);
 say.addEventListener('keydown', (ev) => { if (ev.key === 'Enter' && !ev.shiftKey && !matchMedia('(pointer: coarse)').matches) { ev.preventDefault(); $<HTMLFormElement>('#bar').requestSubmit(); } });
 $('#bar').addEventListener('submit', (ev) => { ev.preventDefault(); const v = say.value.trim(); if (!v || busy) return; /* busy: the draft stays (Codex, PR #144) */ say.value = ''; fit(); void talkTo(v); });
@@ -316,6 +343,7 @@ function paintSheet() {
 function words() {
   document.documentElement.lang = LANG;
   document.querySelectorAll<HTMLElement>('[data-t]').forEach((el) => { el.textContent = t(el.dataset.t as Key); });
+  hello();
   document.querySelectorAll<HTMLElement>('[data-label]').forEach((el) => el.setAttribute('aria-label', t(el.dataset.label as Key)));
   say.placeholder = t('ph');
 }
@@ -363,6 +391,7 @@ $('#newB').addEventListener('click', () => { if (busy) { toast(LANG === 'da' ? '
 
 // ── start ──
 words();
+fit();
 Engine.open().then(async (eng) => {
   e = eng;
   followDataLang();

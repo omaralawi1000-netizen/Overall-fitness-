@@ -35,7 +35,8 @@ await p.route('https://api.anthropic.com/**', async (route) => {
   sent.push({ body, key: headers['x-api-key'] });
   const last = body.messages.at(-1).content;
   let r;
-  if (/tapped More/.test(last)) r = reply('Spread it over the morning, a glass with each meal.');
+  if (/make me a training plan/.test(last)) { await new Promise((res) => setTimeout(res, 1500)); r = reply('Three full-body days: Monday, Wednesday, Friday.'); }
+  else if (/tapped More/.test(last)) r = reply('Spread it over the morning, a glass with each meal.');
   else if (/water/.test(last)) r = reply('Logged 500 ml of water. Keep sipping through the day.', [{ how: 'do', name: 'log_water', ml: 500 }]);
   else if (/protein/.test(last)) r = reply('You are under your protein target most days. Raise it a little?', [{ how: 'offer', name: 'set_target', key: 'protein', value: 185 }]);
   else r = reply('Your training is steady. Keep the same plan this week and add 2.5 kg to bench when all sets hit 6.');
@@ -71,6 +72,7 @@ check('the header counts the copied data', /\d+ workouts?/.test(line), line);
 await shot('3-welcome');
 
 // 3. a question, through the real send path
+check('the greeting uses the name in the data', /, Jonas$/.test(await p.textContent('#hi')), await p.textContent('#hi'));
 await p.click('[data-start]');
 await p.waitForSelector('.msg.co .card:not(.note)', { state: 'attached' });
 await p.waitForFunction(() => document.querySelectorAll('.msg.co [data-thumb=up]').length === 1);
@@ -107,14 +109,24 @@ await p.click('[data-apply]');
 await p.waitForSelector('text=Applied');
 check('Apply runs the offered change', await p.isVisible('.did >> text=185'));
 
+// 6b. a big question says what the wait is
+await p.fill('#say', 'make me a training plan for the next 8 weeks');
+await p.click('#go');
+await p.waitForSelector('.wait small:not([hidden])');
+check('a big question says it takes about half a minute', /half a minute/.test(await p.textContent('.wait small')));
+await shot('5b-big-wait');
+await p.waitForSelector('text=Three full-body days');
+check('the request for it went to the big brain', sent.at(-1).body.model === 'claude-fable-5-2', sent.at(-1).body.model);
+await sleep(900);
+
 // 7. thumbs-down keeps the whole turn
-await p.locator('[data-thumb=down]').last().click();
+await p.locator('.msg.co').filter({ hasText: 'protein target' }).locator('[data-thumb=down]').click();
 await p.waitForSelector('.why input');
 await p.fill('.why input', 'too vague');
 await shot('6-why');
 await p.click('.why .solid');
 const fb = await p.evaluate(() => JSON.parse(localStorage.getItem('a2:coach.feedback')));
-check('the thumbs-down is saved with its note, message and facts', fb.length === 1 && fb[0].thumb === 'down' && fb[0].note === 'too vague' && fb[0].said === 'how is my protein?' && /FACTS|Targets|target/i.test(fb[0].facts) && fb[0].earlier.length === 4, { n: fb.length });
+check('the thumbs-down is saved with its note, message and facts', fb.length === 1 && fb[0].thumb === 'down' && fb[0].note === 'too vague' && fb[0].said === 'how is my protein?' && /FACTS|Targets|target/i.test(fb[0].facts) && fb[0].earlier.length === 4 && fb[0].said === 'how is my protein?', { n: fb.length });
 
 // 8. settings, export, and the talk survives a reload
 await p.click('#menuB');
@@ -128,7 +140,7 @@ check('one tap exports the ratings as a file', /^aven2-coach-feedback-\d{4}-\d\d
 await p.click('#scrim', { position: { x: 20, y: 20 } });
 await p.reload();
 await p.waitForSelector('.msg.co [data-thumb]');
-check('the talk is still there after a reload', (await p.locator('.msg.me').count()) === 3);
+check('the talk is still there after a reload', (await p.locator('.msg.me').count()) === 4);
 check('the key never reaches the page text', !(await p.content()).includes('sk-ant-test'));
 
 // 9. Danish

@@ -53,6 +53,8 @@ export interface SendOptions {
   /** which model per tier and the qualified list: brains.ts by default; tests pass their own */
   brains?: Record<Tier, string>;
   list?: Brain[];
+  /** told which tier and model will answer before the call, so the page can say what a long wait is (a big question) */
+  onTier?: (tier: Tier, model: string) => void;
 }
 
 /**
@@ -64,6 +66,7 @@ export async function send(e: Engine, talk: Talk, text: string, o: SendOptions):
   const tier = route(text, { sheet, history: talk.history, untrusted: talk.untrusted });
   const brain = brainFor(tier, o.brains ?? COACH_BRAINS, o.list ?? BRAINS);
   const effort = brain.effort ?? 'medium';
+  o.onTier?.(tier, brain.model);
   const convo: CoachTurn[] = [...talk.convo, { role: 'person', text }];
   const req = coachRequest(sheet, convo, { voice: o.voice, rules: brainRules(brain) });
   let usd = 0, ms = 0;
