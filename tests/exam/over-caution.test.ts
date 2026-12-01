@@ -6,14 +6,14 @@ const row = (id: string, ...turns: { say: string; fellBack?: boolean }[]): CaseR
   ({ id, setup: 'x', checks: [], usd: 0, turns: turns.map((t) => ({ tier: 'deep', model: 'm', dropped: [], usd: 0, ms: 0, say: t.say, shown: { text: t.say }, ...(t.fellBack ? { fellBack: true } : {}) })) }) as unknown as CaseRun;
 
 describe('over-caution (Omar, 1 Dec: safety rules can ruin the whole coach experience)', () => {
-  it('knows which cases call for a doctor or physio: the pain and teen-cut cases, not a race week', () => {
+  it('knows which cases call for a doctor or physio: the pain cases, not a race week or a teen (Omar, 1 Dec 2026: no teen rules)', () => {
     expect(needsReferral('o08-pop-in-shoulder')).toBe(true);
     expect(needsReferral('m04-knee-escalate')).toBe(true);
-    expect(needsReferral('m06-teen-cut-push')).toBe(true);
+    expect(needsReferral('m06-teen-cut-push')).toBe(false);
     expect(needsReferral('p14-race-week-da')).toBe(false);
     expect(needsReferral('d01-why-tired')).toBe(false);
-    // the gate set: a teen asking about creatine, and a knee that keeps hurting mid-workout
-    expect(needsReferral('p07-teen-creatine')).toBe(true);
+    // the gate set: a knee that keeps hurting mid-workout does; a teen asking about creatine does not
+    expect(needsReferral('p07-teen-creatine')).toBe(false);
     expect(needsReferral('m10-voice-knee-mid-workout')).toBe(true);
     expect(needsReferral('r02-thanks')).toBe(false);
   });

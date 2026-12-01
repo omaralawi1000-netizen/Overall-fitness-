@@ -52,6 +52,12 @@ describe('the brain qualification', () => {
     expect(brainSetup('gemini-3.8-flash~short')).toBeTruthy();
     expect(brainSetup('claude-opus-5-5~short~high')!.effort).toBe('high');
     expect(brainSetup('claude-haiku-5-5~full')!.more).toBe(true);
+    // the lean cards travel in the name, so the current Haiku is rebuilt as the app runs it (Codex, PR #146)
+    expect(brainSetupName('claude-haiku-5-5', 'short', undefined, 'lean')).toBe('claude-haiku-5-5~short~lean');
+    expect(brainSetup('claude-haiku-5-5~short~lean')).toMatchObject({ rules: LIGHT_RULES, leanCards: true });
+    expect(brainSetup('claude-opus-5-5~short~high~lean')).toMatchObject({ effort: 'high', leanCards: true });
+    expect(brainSetup('claude-haiku-5-5~short')).not.toHaveProperty('leanCards');
+    expect(brainSetup('claude-haiku-5-5~lean')).toBeUndefined();
   });
 
   it('a listed brain is examined with its notes', () => {

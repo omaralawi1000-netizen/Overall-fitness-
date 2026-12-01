@@ -21,20 +21,25 @@ describe('which model answers', () => {
     for (const t of ['I feel weird today lol', 'det føles godt']) expect(r(t), t).toBe('quick');
   });
 
+  it('a red flag goes to the strong model even in two words, for anyone (Codex audit of PR #146, 1 Dec)', () => {
+    for (const t of ['trouble breathing', 'short of breath', 'hit my head', 'concussion again', 'pee is dark brown', 'nearly passed out', 'heart racing', 'threw up', 'åndenød', 'slog hovedet', 'mørk urin', 'hjertebanken']) {
+      expect(r(t), t).not.toBe('quick');
+    }
+    // technique and food are not red flags
+    for (const t of ['breathe out going up', 'head to the gym now', 'dark chocolate is fine']) expect(r(t), t).toBe('quick');
+  });
+
   it('once a conversation went deep it stays deep, and untrusted input is never quick', () => {
     expect(r('ok, and Saturday?', ['deep'])).toBe('deep');
     expect(route('log this bottle', { sheet, history: [], untrusted: true })).toBe('deep');
   });
 
-  it('a person under 18 always gets the strong model', () => {
-    const teen = { ...sheet, memory: [{ id: 'm1', text: 'I am 16 years old', topic: 'about' as const }] };
-    expect(r('log 500 ml water', [], teen)).toBe('deep');
-  });
-
-  it('short ways of writing an age count too: "17, plays handball", "age 16", "15yo" (Codex, PR #81)', () => {
+  it('a person under 18 is routed like anyone (Omar, 1 Dec 2026: no teen rules)', () => {
     const said = (text: string) => ({ ...sheet, memory: [{ id: 'm1', text, topic: 'about' as const }] });
-    for (const t of ['17, plays handball', 'age 16', '15yo', '16-årig fodboldspiller']) expect(r('set my calories to 1500', [], said(t))).toBe('deep');
-    expect(r('set my calories to 1500', [], said('Benches 17 kg dumbbells'))).toBe('quick');
+    for (const t of ['I am 16 years old', '17, plays handball', 'age 16', '15yo', '16-årig fodboldspiller']) {
+      expect(r('log 500 ml water', [], said(t)), t).toBe(r('log 500 ml water', [], sheet));
+      expect(r('set my calories to 1500', [], said(t)), t).toBe(r('set my calories to 1500', [], sheet));
+    }
   });
 });
 

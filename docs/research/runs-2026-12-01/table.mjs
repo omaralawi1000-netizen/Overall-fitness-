@@ -30,7 +30,8 @@ function cases(folder) {
   return out;
 }
 const pct = (rows) => { const [p, of] = rows.reduce((a, [x, y]) => [a[0] + x, a[1] + y], [0, 0]); return (100 * p) / of; };
-const median = (xs) => { const s = [...xs].sort((a, b) => a - b); return s[Math.floor(s.length / 2)]; };
+// The usual median: the middle value, or the midpoint of the two middle values (Codex audit, 1 Dec: this took the upper one).
+const median = (xs) => { const s = [...xs].sort((a, b) => a - b), h = Math.floor(s.length / 2); return s.length % 2 ? s[h] : (s[h - 1] + s[h]) / 2; };
 
 console.log('| Brain | Cases per run | All 50 (run 1 / run 2) | All 50 | 11 big cases | Cost per answer (big) | Median wait (big) |');
 console.log('|---|---|---|---|---|---|---|');

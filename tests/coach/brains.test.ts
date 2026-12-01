@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BRAINS, COACH_BRAINS, MAX_NOTES, brain, brainFor, brainRules, pickRulebook, providerOf, rulebook, rulesForTier } from '../../src/coach/brains';
+import { BRAINS, COACH_BRAINS, MAX_NOTES, brain, brainFor, brainRules, leanCardsForTier, pickRulebook, providerOf, rulebook, rulesForTier } from '../../src/coach/brains';
 import { COACH_RULES, LIGHT_RULES } from '../../src/coach/coach';
 
 describe('the Coach brains (Omar, 1 Dec: "I need something universal")', () => {
@@ -38,6 +38,13 @@ describe('the Coach brains (Omar, 1 Dec: "I need something universal")', () => {
     expect(brainRules({ rules: 'short', notes: [note] })).toBe(`${LIGHT_RULES}\n\n${note.line}`);
     const list = [{ model: 'claude-haiku-5-5', rules: 'full' as const, measured: '2026', notes: [note] }];
     expect(rulesForTier('deep', { quick: 'claude-haiku-5-5', deep: 'claude-haiku-5-5', big: 'claude-haiku-5-5' }, list)).toBe(`${COACH_RULES}\n\n${note.line}`);
+  });
+
+  it('the cards come from the brain too (1 Dec: Haiku on the short rulebook and lean cards won blind)', () => {
+    expect(rulesForTier('quick')).toBe(LIGHT_RULES);
+    expect(leanCardsForTier('quick')).toBe(true);
+    const list = [{ model: 'claude-haiku-5-5', rules: 'full' as const, measured: '2026' }];
+    expect(leanCardsForTier('deep', { quick: 'claude-haiku-5-5', deep: 'claude-haiku-5-5', big: 'claude-haiku-5-5' }, list)).toBe(false);
   });
 
   it('fewer rules win unless the full rulebook earns 2 points more', () => {

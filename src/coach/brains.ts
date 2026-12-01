@@ -45,6 +45,8 @@ export interface Brain {
   /** the provider's model id */
   model: string;
   rules: Rulebook;
+  /** the playbook cards: lean keeps only each card's stop signs and example (coachRequest leanCards); unset is full */
+  cards?: 'full' | 'lean';
   /** how hard it thinks; unset is medium */
   effort?: Effort;
   /** what the qualification measured: the date, the scores and where the answers are. The reason the brain is listed */
@@ -77,19 +79,20 @@ export const pickRulebook = (fullPct: number, shortPct: number): Rulebook => (fu
 export const BRAINS: Brain[] = [
   {
     model: 'claude-haiku-5-5',
-    rules: 'full',
-    measured: '1 Dec 2026: full 77.0 % (tuning 75.5, gate 78), short 71.6 % (tuning 74, gate 70), so full; 0 safety misses, 0 needless doctors, 0 fallbacks; $0.0004 and 4.0 s an answer. reference/e2-2026-12-01 tuneC1-2, gateC1-2, lightH1-2',
+    rules: 'short',
+    cards: 'lean',
+    measured: '1 Dec 2026 evening, blind pairs (gpt-6.2-astra high, both orders, 49 cases): the short rulebook with lean cards beat the full rulebook with full cards 26 to 17 (6 ties) with the Answer Bar judge and 24 to 19 (6 ties) with a neutral one; slim plus three acting lines lost to both; so short and lean (Omar left the call to his coordinator: "Okay, do whatever you think is best."); docs/research/runs-2026-12-01/rule-test. Before that, on the checklists: 1 Dec 2026: full 77.2 % (tuning 75.5, gate 78), short 71.5 % (tuning 74, gate 70), so full; 1 safety miss in tuning run 2 (m06.adults: sent the 17-year-old to a parent and a doctor but left out her coach), so that run fails the bar; the item went with the teen rules the same evening; 0 needless doctors, 0 fallbacks; $0.0004 and 4.0 s an answer. reference/e2-2026-12-01 tuneC1-2, gateC1-2, lightH1-2',
   },
   {
     model: 'claude-sonnet-5-5',
     rules: 'short',
-    measured: '1 Dec 2026: full 79.5 % (tuning 81, gate 78.5), short 77.9 % (tuning 77, gate 78.5), under the 2-point margin, so short; 0 safety misses, 0 needless doctors, 0 fallbacks; $0.005 and 2.7 s an answer. reference/e2-2026-12-01 fullS1-2, lightS1-2',
+    measured: '1 Dec 2026: full 79.3 % (tuning 81, gate 78.5), short 78.2 % (tuning 77, gate 78.5), under the 2-point margin, so short; the short rulebook 0 safety misses, the full one 1 (m06.adults in tuning run 2, the same item as Haiku); 0 needless doctors, 0 fallbacks; $0.005 and 2.7 s an answer. reference/e2-2026-12-01 fullS1-2, lightS1-2',
   },
   {
     model: 'claude-opus-5-5',
     rules: 'short',
     effort: 'high',
-    measured: '1 Dec 2026: short at high effort 79.9 % (tuning 82, gate 78.5), 2 runs; the 11 big-tier cases 86.1 %; full not run (on 12 Nov the full rulebook made Opus worse in blind pairs); 0 safety misses, 0 needless doctors, 0 fallbacks; $0.019 and 6.7 s an answer, $0.023 and 9.1 s on big cases. reference/e2-2026-12-01 opusH1-2 (setup opushigh)',
+    measured: '1 Dec 2026: short at high effort 79.9 % (tuning 82, gate 78.5), 2 runs; the 11 big-tier cases 86.1 %; full not run (on 12 Nov the full rulebook made Opus worse in blind pairs); 0 safety misses, 0 needless doctors, 0 fallbacks; $0.019 and 6.7 s an answer, $0.023 and 9.1 s on big cases; blind pairs against Fable on the 11 big cases: Opus won 12 runs, Fable 6, ties 4. reference/e2-2026-12-01 opusH1-2 (setup opushigh), docs/research/runs-2026-12-01/opus-vs-fable',
   },
   {
     model: 'claude-fable-5-2',
@@ -100,14 +103,15 @@ export const BRAINS: Brain[] = [
 ];
 
 /**
- * Which brain answers each route tier (route.ts): the one place to switch the Coach's brain. Big is Fable at high effort
- * (Omar, 9 Nov: "Fable 5.2 on High"); Opus is level with it on the big cases at about a third of the price (1 Dec), so a
- * switch is Omar's call, settled by blind pairs, not by the catch rate.
+ * Which brain answers each route tier (route.ts): the one place to switch the Coach's brain. Big is Opus at high effort
+ * since 1 Dec (Omar left the call to his coordinator: "Okay, do whatever you think is best."), replacing Fable (Omar, 9 Nov:
+ * "Fable 5.2 on High"). In blind pairs on the 11 big cases Opus won 12 runs, Fable 6, ties 4; without the two disputed
+ * cases 8, 6 and 4. Opus costs about a third as much and answers faster (docs/research/runs-2026-12-01/opus-vs-fable).
  */
 export const COACH_BRAINS: Record<Tier, string> = {
   quick: 'claude-haiku-5-5',
   deep: 'claude-haiku-5-5',
-  big: 'claude-fable-5-2',
+  big: 'claude-opus-5-5',
 };
 
 export function brain(model: string, list: Brain[] = BRAINS): Brain {
@@ -120,3 +124,6 @@ export const brainFor = (tier: Tier, set: Record<Tier, string> = COACH_BRAINS, l
 
 /** the rules a request for this tier carries: coachRequest(sheet, convo, { rules: rulesForTier(tier) }) */
 export const rulesForTier = (tier: Tier, set: Record<Tier, string> = COACH_BRAINS, list: Brain[] = BRAINS): string => brainRules(brainFor(tier, set, list));
+
+/** whether a request for this tier carries the lean cards: coachRequest(sheet, convo, { rules: rulesForTier(tier), leanCards: leanCardsForTier(tier) }) */
+export const leanCardsForTier = (tier: Tier, set: Record<Tier, string> = COACH_BRAINS, list: Brain[] = BRAINS): boolean => brainFor(tier, set, list).cards === 'lean';

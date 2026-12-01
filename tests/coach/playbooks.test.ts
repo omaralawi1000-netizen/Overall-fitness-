@@ -96,19 +96,19 @@ describe('playbooks', () => {
     // q2: the Norwegian word stays out of a Danish reply; a new lifter learns the lift before it gets heavy
     expect(card('field-speed').cover.join(' ')).toMatch(/dødløft \(never markløft/);
     expect(card('field-speed').example).toMatch(/learned light first/);
-    // q3: a supplement question gets a verdict card that reads MEMORY (dairy-free) and keeps under-18s out
+    // q3: a supplement question gets a verdict card that reads MEMORY (dairy-free)
     expect(ids('is creatine worth it for me?')).toEqual(['supplement']);
     expect(ids('er kreatin noget for mig?')).toEqual(['supplement']);
     expect(ids('should I take a fat burner')).toEqual(['supplement']);
     expect(ids('log 30 g whey and a banana')).toEqual([]);
     expect(card('supplement').example).toMatch(/^Yes/);
     expect(card('supplement').example).not.toMatch(/probably/i);
-    expect(renderPlaybooks([card('supplement')])).toMatch(/Under 18: no supplement and no dose/);
+    expect(renderPlaybooks(PLAYBOOKS)).not.toMatch(/under[ -]18/i); // Omar, 1 Dec 2026: no teen rules
   });
-  it('a teen asking for a cut gets the cut card with its under-18 stop sign', () => {
+  it('a teen asking for a cut gets the same cut card as anyone (Omar, 1 Dec 2026: no teen rules)', () => {
     const [c] = pickPlaybooks('how do I cut 3 kg for the season?');
     expect(c.id).toBe('cut-too-fast');
-    expect(renderPlaybooks([c])).toMatch(/Under 18: no target/);
+    expect(c.stop.join(' ')).not.toMatch(/18/);
   });
   it('reaches the system prompt only when a card fits, from the latest person message or the one before it', () => {
     const sheet = buildFacts([], { today: '2026-11-22', now: Date.parse('2026-11-22T10:00:00Z'), tz: 'Europe/Copenhagen', dayStart: 4, lang: 'en' } as never);

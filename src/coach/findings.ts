@@ -7,12 +7,11 @@
  * - Missing is never zero: a finding that needs a fact the sheet does not have is not made.
  * - A finding is a thing worth raising. Reference facts (which days are free) are not findings: see `planNotes`.
  * - Every finding says when it applies (`when`), so a question about a sore knee does not get the cut's pace dragged in.
- * - No finding proposes a very low intake, or any weight-loss number for someone who says they are under 18.
+ * - No finding proposes a very low intake.
  * - Plain numbers, no thousands separators: the number audit reads "3060", "3,060" and "3.060" the same.
  */
 import type { FactSheet, Fact } from './facts';
 import { DAYS, isStuck, type LiftFact } from './training-facts';
-import { MINOR } from './route';
 import { addDays, diffDays, weekdayOf } from '../engine/time';
 
 export interface Finding {
@@ -105,7 +104,6 @@ const factOf = (s: FactSheet, id: string) => s.food28.facts.find((f) => f.id ===
 function goalPace(s: FactSheet): Finding | undefined {
   const trend = trendOf(s), latest = s.weight.latest;
   if (!trend || !latest) return undefined;
-  const minor = s.memory.some((m) => MINOR.test(m.text));
   const maint = factOf(s, 'food28.maintenanceKcal');
   for (const g of s.goals) {
     if (g.metric !== 'weight' || g.target === undefined || g.neededKgPerWeek === undefined || !g.by) continue;
@@ -134,7 +132,7 @@ function goalPace(s: FactSheet): Finding | undefined {
     // a pace faster than about 0.75 % of body weight a week is never chased, ahead or behind: the date is what moves
     const tooFast = Math.abs(needed) > latest.value * 0.0075;
     if (tooFast) text += ' The pace the date needs is faster than is sensible: the honest option is a later date, not a harder push.';
-    else if (maint && !minor) {
+    else if (maint) {
       const delta = r10(needed * KCAL_PER_KG_WEEK);
       const kcal = r10(maint.value + needed * KCAL_PER_KG_WEEK);
       if (kcal >= KCAL_FLOOR) {

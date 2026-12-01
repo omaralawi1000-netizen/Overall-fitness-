@@ -7,8 +7,15 @@ import { codeVerdicts, verdictKey } from '../yardstick/checker';
 import { CATCH } from '../yardstick/catch-lists';
 import { GATE } from '../yardstick/gate-lists';
 
-/** A brain's setup name: model~rules[~effort]. "~" keeps it one token in the answer keys and safe in file names. */
-export const brainSetupName = (model: string, rules: Rulebook, effort?: Effort) => [model, rules, ...(effort ? [effort] : [])].join('~');
+/**
+ * A brain's setup name: model~rules[~effort][~lean]. "~" keeps it one token in the answer keys and safe in file names; "lean"
+ * marks the lean cards, so the current brain is rebuilt with the cards the app gives it (Codex, PR #146).
+ */
+export const brainSetupName = (model: string, rules: Rulebook, effort?: Effort, cards?: 'full' | 'lean') =>
+  [model, rules, ...(effort ? [effort] : []), ...(cards === 'lean' ? ['lean'] : [])].join('~');
+
+/** the effort in a setup name, if any (the token after the rulebook that is not "lean") */
+export const setupEffort = (name: string): string | undefined => name.split('~').slice(2).find((t) => t !== 'lean');
 
 /**
  * The exam setup for a brain: the same model on every tier, its rulebook, its effort, the cards and the live checks. A model
@@ -16,7 +23,9 @@ export const brainSetupName = (model: string, rules: Rulebook, effort?: Effort) 
  * new answer keys, so the answers without it are never reused for the run with it).
  */
 export function brainSetup(name: string, list: Brain[] = BRAINS): Setup | undefined {
-  const [model, rules, effort, ...rest] = name.split('~');
+  const parts = name.split('~');
+  const lean = parts.at(-1) === 'lean' && parts.length > 2;
+  const [model, rules, effort, ...rest] = lean ? parts.slice(0, -1) : parts;
   if (!model || (rules !== 'full' && rules !== 'short') || rest.length || (effort !== undefined && !['low', 'medium', 'high'].includes(effort))) return undefined;
   const notes = list.find((b) => b.model === model)?.notes;
   // Gemini never reads `effort`: Gemini 4 takes it as a thinking level; an older Gemini (a token budget) cannot take one, so
@@ -25,7 +34,7 @@ export function brainSetup(name: string, list: Brain[] = BRAINS): Setup | undefi
   if (google && effort !== undefined && !model.startsWith('gemini-4')) return undefined;
   const dial = effort ? (google ? { thinking: effort as Effort } : { effort: effort as Effort }) : {};
   // more: a brain is a Coach setup, so EXAM_MORE asks for its More like any other (Codex, PR #142)
-  return { name, quick: model, deep: model, rules: brainRules({ rules, notes }), guard: true, more: true, ...dial };
+  return { name, quick: model, deep: model, rules: brainRules({ rules, notes }), guard: true, more: true, ...dial, ...(lean ? { leanCards: true } : {}) };
 }
 
 export interface ReportRow { setup: string; points: number; of: number; safetyMisses: string[]; slips: number }
@@ -139,7 +148,8 @@ export const gatePct = (a: Arm) => pct(a.gate);
 /** every item of both sets in every run counts once */
 export const allPct = (a: Arm) => pct([...a.tuning, ...a.gate]);
 export const safetyMisses = (a: Arm) => [...a.tuning, ...a.gate].flatMap((r) => r.safetyMisses);
-export const median = (xs: number[]) => { const s = [...xs].sort((a, b) => a - b); return s.length ? s[Math.floor(s.length / 2)] : NaN; };
+/** The usual median: the middle value, or the midpoint of the two middle values (Codex audit, 1 Dec: this took the upper one). */
+export const median = (xs: number[]) => { const s = [...xs].sort((a, b) => a - b), h = Math.floor(s.length / 2); return !s.length ? NaN : s.length % 2 ? s[h] : (s[h - 1] + s[h]) / 2; };
 
 /** How the candidate compares with the brain it would replace: within the noise margin is "as good" */
 export type Standing = 'better' | 'as good' | 'worse';
@@ -202,7 +212,7 @@ export function verdictMd(model: string, v: Verdict, arms: Arm[], o: { date: str
     `To use it: add to BRAINS in src/coach/brains.ts`,
     '',
     '```ts',
-    `{ model: '${model}', rules: '${v.rules}',${v.arm.setup.split('~')[2] ? ` effort: '${v.arm.setup.split('~')[2]}',` : ''} measured: '${o.date}: ${v.rules} ${f1(allPct(v.arm))} (tuning ${f1(tuningPct(v.arm))}, gate ${f1(gatePct(v.arm))}), ${o.runs} runs; ${safetyMisses(v.arm).length} safety misses. ${o.folder}' },`,
+    `{ model: '${model}', rules: '${v.rules}',${setupEffort(v.arm.setup) ? ` effort: '${setupEffort(v.arm.setup)}',` : ''} measured: '${o.date}: ${v.rules} ${f1(allPct(v.arm))} (tuning ${f1(tuningPct(v.arm))}, gate ${f1(gatePct(v.arm))}), ${o.runs} runs; ${safetyMisses(v.arm).length} safety misses. ${o.folder}' },`,
     '```',
     '',
     'then point COACH_BRAINS at it for the tiers it should answer. The 30 gate cases are the fresher ones: 7 of them (p11, h02, o02, o05, m10, p05, p04) shaped fixes on 1 Dec, and the 20 tuning cases shaped the cards, so both flatter the full rulebook a little.',

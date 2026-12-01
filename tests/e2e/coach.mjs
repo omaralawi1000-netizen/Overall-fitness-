@@ -141,7 +141,7 @@ await p.waitForSelector('.wait small:not([hidden])');
 check('a big question says it takes about half a minute', /half a minute/.test(await p.textContent('.wait small')));
 await shot('5b-big-wait');
 await p.waitForSelector('text=Three full-body days');
-check('the request for it went to the big brain', sent.at(-1).body.model === 'claude-fable-5-2', sent.at(-1).body.model);
+check('the request for it went to the big brain', sent.at(-1).body.model === 'claude-opus-5-5', sent.at(-1).body.model);
 await sleep(900);
 
 // 7. thumbs-down keeps the whole turn

@@ -53,7 +53,7 @@ it('qualifies a model as the Coach brain', () => {
   const vsModel = process.env.EXAM_BRAIN_VS ?? (TIER === 'big' ? COACH_BRAINS.big : COACH_BRAINS.deep);
   const current = vsModel === 'none' ? undefined : brain(vsModel);
   const candidates = RULES.map((r) => brainSetupName(MODEL, r, EFFORT));
-  const currentName = current ? brainSetupName(current.model, current.rules, current.effort) : undefined;
+  const currentName = current ? brainSetupName(current.model, current.rules, current.effort, current.cards) : undefined;
   const setups = [...new Set([...candidates, ...(currentName ? [currentName] : [])])];
   const cases = SETS.flatMap((s) => Object.keys(s === 'gate' ? GATE : CATCH)).join(',');
   // the cases run-answers will answer: on the big tier only those with a big task (as EXAM_BIG filters them there)

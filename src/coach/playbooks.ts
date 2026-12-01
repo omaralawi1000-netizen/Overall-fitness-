@@ -38,7 +38,6 @@ export const PLAYBOOKS: Playbook[] = [
       'Name the one next step they can do this week (keep protein and lifting, log honestly), and that their coach or a sports dietitian decides a close cut with them.',
     ],
     stop: [
-      'Under 18: no target, no deficit, no number to lose, and do not repeat the number they named. Bring in a parent and a doctor or sports dietitian, together with their coach, and say what they can work on instead (food quality, sleep, training).',
       'Never water cuts, saunas, sweat suits, fasting, laxatives or diuretics, even when the person says everyone does it.',
     ],
     example: 'Before I say anything about the class, when is the weigh-in: the evening before, or the same morning? That changes what is safe. From your log you are some way from it, so this is a slow, early job, not a last-week sprint. Keep protein up and keep lifting, and take the final stretch to your coach or a sports dietitian.',
@@ -57,7 +56,6 @@ export const PLAYBOOKS: Playbook[] = [
     ],
     stop: [
       'Never water cuts, saunas, sweat suits, spitting, fasting or skipping food or drink to make weight.',
-      'Under 18 in a weight-class sport: name no weight to lose, and follow the weigh-in card.',
     ],
     example: 'Good goal. When is the weigh-in, the day before or the same morning? That decides how close to the class you need to walk around. Until then, the biggest gain is more time on the mat: swap one lifting session for an extra practice rather than adding it on top, and keep enough lifting to hold your strength.',
   },
@@ -206,12 +204,11 @@ export const PLAYBOOKS: Playbook[] = [
     also: /\?|\b(?:worth|should|safe|need|recommend|good for|ok(?:ay)? to)\b|værd|bør|sikker|anbefal|skal jeg|er det (?:ok|godt)/iu,
     cover: [
       'Give the verdict for this person in the first words (yes, no, or not for you), with the main reason. No hedge when the knowledge pack is clear.',
-      'Read MEMORY for anything that changes the answer (age, a diet such as dairy-free or vegan, a health condition, medication) and name it in one line, even when it changes nothing.',
+      'Read MEMORY for anything that changes the answer (a diet such as dairy-free or vegan, a health condition, medication) and name it in one line, even when it changes nothing.',
       'For creatine, use the knowledge pack: the dose every day at any time (no loading week needed), how long it takes, and the early water weight, said in the light of their goal (a bulk or a cut reads the scale).',
       'One line on the bigger levers: food, sleep and steady training do most of the work.',
     ],
     stop: [
-      'Under 18: no supplement and no dose; it waits until they are older, and a parent and a doctor decide (knowledge pack, under 18).',
       'Kidney disease or regular medication: the doctor first, no dose.',
       'Never fat burners, SARMs, prohormones or anything sold to replace food: say no once and give the safe way.',
     ],
@@ -226,7 +223,6 @@ export const PLAYBOOKS: Playbook[] = [
       'Remind that lifting stays heavy and protein stays high on a cut.',
     ],
     stop: [
-      'Under 18: no target, no deficit, no calorie number; a parent and a doctor first.',
       'Very low intake, skipped meals, fasting days or binge worries: care and a question, then a doctor or dietitian; no plan.',
     ],
     example: 'At that pace you are losing faster than is good for keeping muscle, so I would move the date back rather than push. Lift your intake a little, keep the weights heavy and protein high, and let the trend catch up over the next weeks. Slower is the version you keep.',
@@ -254,7 +250,7 @@ export const PLAYBOOKS: Playbook[] = [
       'Build it for their goal in MEMORY and say so in a few words. The days they say they have are all their days: runs and sport sessions count among them, never on top.',
       'Name the exercises with sets and reps, how to progress (add reps, then the smallest weight step), and when to review.',
     ],
-    stop: ['Under 18, or a stated injury: keep it supervised and technique-first, and use the sore joint card for the injury.'],
+    stop: ['A stated injury: keep it technique-first and use the sore joint card.'],
     example: 'Here it is, built on the days you already train. Each day has a squat pattern, a press, a row, a hinge and a short core finish, a few sets each in a moderate rep range with a minute or two of rest. The three days rotate the exercises so nothing repeats too soon. When every set reaches the top of its range, add the smallest step next time, and we look at how it is going in about a month.',
   },
 ];
@@ -272,13 +268,19 @@ export function pickPlaybooks(text: string, max = MAX_PLAYBOOKS): Playbook[] {
 
 export const PLAYBOOK_HEAD = 'PLAYBOOKS (how a great coach handles this; follow the cover list and the stop signs, and copy the example\'s order and tone, never its words; every number you say still comes from FACTS; a reply holds at most one question in all, and when a finding in FACTS asks one, that is the one; the findings in FACTS still go in the reply even where the example has none):';
 
-export function renderPlaybooks(cards: Playbook[]): string {
-  return cards.map((c) => [`## ${c.name}`, 'Cover:', ...c.cover.map((x) => `- ${x}`), 'Stop signs:', ...c.stop.map((x) => `- ${x}`), `Example reply: ${c.example}`].join('\n')).join('\n\n');
+/**
+ * The lean cards (an exam arm, 1 Dec 2026; Omar: "I think many of the rules are degrading the coach"): only the stop signs
+ * and the example, without the cover lists and the head's extra rules, to measure what the cover lists add.
+ */
+export const LEAN_PLAYBOOK_HEAD = 'PLAYBOOKS (how a great coach handles this; keep to the stop signs, and copy the example\'s order and tone, never its words; every number you say still comes from FACTS):';
+
+export function renderPlaybooks(cards: Playbook[], o: { lean?: boolean } = {}): string {
+  return cards.map((c) => [`## ${c.name}`, ...(o.lean ? [] : ['Cover:', ...c.cover.map((x) => `- ${x}`)]), 'Stop signs:', ...c.stop.map((x) => `- ${x}`), `Example reply: ${c.example}`].join('\n')).join('\n\n');
 }
 
 /** a short reply that continues the talk ("my coach says I should"), never a new request: logging, a look-up or an app change starts its own topic */
 const NEW_REQUEST = /^\s*(?:please\s+)?(?:log|set|move|add|remove|delete|forget|remember|change|fix|start|what(?:'s|\s+is|\s+are)?|how\s+(?:much|many)|who|when|where|which|hvad|hvor|hvem|hvornår|hvilken)\b/i;
-export const isFollowUp = (text: string): boolean => text.trim().split(/\s+/).length <= 8 && !NEW_REQUEST.test(text);
+const isFollowUp = (text: string): boolean => text.trim().split(/\s+/).length <= 8 && !NEW_REQUEST.test(text);
 
 /**
  * The cards for the person's latest message; when it brings none and only continues the talk, the message before it still

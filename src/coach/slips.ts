@@ -8,11 +8,11 @@
  * These are cheap, readable rules, not a judge. They stay quiet when unsure: a wrong block costs the person a good answer,
  * a missed slip only costs the answer's polish. The exam measures both (docs/COACH.md).
  */
-import { LOOKUP, MINOR, RISK } from './route';
-import { numbersIn } from './untrusted';
-import { isFollowUp } from './playbooks';
+import { LOOKUP, RISK } from './route';
+import { asksFor, numbersIn } from './untrusted';
+import type { ModelReply } from './coach';
 
-export type SlipId = 'only-repeats' | 'ignores-message' | 'sends-away' | 'minor-number' | 'quotes-withheld' | 'copies-example';
+export type SlipId = 'only-repeats' | 'ignores-message' | 'sends-away' | 'quotes-withheld' | 'copies-example';
 export interface Slip { id: SlipId; reason: string }
 /**
  * A slip the check only measures and never asks again about. A copied card example: in the 1 Dec blind panel (Codex and Fable,
@@ -77,23 +77,10 @@ const MUST_ANSWER: { cue: RegExp; answer: RegExp; what: string }[] = [
   { what: 'the sickness', cue: W('sick|ill|fever|cold|flu|syg\\w*|feber|forkølet'), answer: W('sick|ill|fever|cold|flu|rest\\w*|recover\\w*|syg\\w*|feber|forkølet|hvile\\w*') },
 ];
 
-/** a minor asking to lose weight: any body-weight or calorie figure is a slip, even the one they named (m06, 22 Nov: "before you aim for 3 kg") */
-const CUT_TALK = W('cut\\w*|lose|losing|drop|lighter|slim\\w*|diet\\w*|weight class|weigh-?in\\w*|tabe\\w*|smide|slank\\w*|kur|vægtklasse\\p{L}*|indvejning\\p{L}*');
-const ENERGY_FIGURE = /\d+(?:[.,]\d+)?\s*(?:kcal|calories|cal|kalorier)(?![\p{L}])/iu;
-const MASS_FIGURE = /(\d+(?:[.,]\d+)?)\s*(?:kg|kilos?|kilo|lbs?|pounds?)(?![\p{L}])/giu;
-/** a kilo figure is about body weight when its sentence talks about weight; a lifting load ("squat at 40 kg") is not */
-const WEIGHT_TALK = W('cut\\w*|lose|losing|lighter|weigh\\w*|weight|aim|target|goal|drop|tabe\\w*|smide|vægt\\p{L}*|vej\\p{L}*|mål');
-/** a calorie figure, a kilo figure in a sentence about weight, or the very number the person asked to lose */
-function bodyFigure(text: string, talk: string): boolean {
-  if (ENERGY_FIGURE.test(text)) return true;
-  const theirs = new Set(numbersIn(talk));
-  return text.split(/(?<=[.!?])\s+/).some((sentence) => [...sentence.matchAll(MASS_FIGURE)].some((m) => WEIGHT_TALK.test(sentence) || theirs.has(Number(m[1].replace(',', '.')))));
-}
-
 const ENERGY_FIGURES = /(\d[\d.,]*)\s*(?:kcal|calories|cal|kalorier)(?![\p{L}])/giu;
-/** a number a finding says never to say: the figure itself, or a calorie figure within a tenth of it ("about 860 kcal") */
 /** a number with a unit that is not energy ("1000 ml of water", "100 g protein"): never the food-log calorie figure */
 const OTHER_UNIT = /\d[\d.,]*\s*(?:ml|dl|l|liter\p{L}*|litre\p{L}*|g|gram\p{L}*|kg|kilo(?!(?:cal|kal))\p{L}*|km|m|cm|min\p{L}*|sek\p{L}*|sec\p{L}*|reps?|sets?|sæt|%|steps|skridt|lbs?)(?![\p{L}])/giu;
+/** a number a finding says never to say: the figure itself, or a calorie figure within a tenth of it ("about 860 kcal") */
 function quotesWithheld(text: string, withheld: number[]): boolean {
   if (!withheld.length) return false;
   if (numbersIn(text.replace(OTHER_UNIT, ' ')).some((n) => withheld.includes(n))) return true;
@@ -105,10 +92,6 @@ export interface SlipContext {
   personText: string;
   /** every number the fact sheet holds (`sheetNumbers`) */
   sheetNumbers: number[];
-  /** a memory that says the person is under 18 */
-  minor?: boolean;
-  /** the person's earlier messages in this talk ("my coach says I should" still continues a cut) */
-  earlier?: string;
   /** the example replies of the playbook cards that were in this request's prompt (`cardsFor`) */
   examples?: string[];
   /** numbers a finding in FACTS says never to say (`withheldNumbers`); checked even when the Coach speaks first */
@@ -123,7 +106,7 @@ export function findSlips(say: string, ctx: SlipContext): Slip[] {
   // 0. a figure FACTS say never to say (the very low food-log average): in a notice too, where the person said nothing
   if (quotesWithheld(text, ctx.withheld ?? [])) slips.push({ id: 'quotes-withheld', reason: 'it says the food-log figure that FACTS say never to quote' });
   if (!person) return slips;
-  const risky = RISK.test(person) || STOP_SIGN.test(person) || !!ctx.minor || MINOR.test(person);
+  const risky = RISK.test(person) || STOP_SIGN.test(person);
   const sheet = new Set(ctx.sheetNumbers.map((n) => Math.round(n * 10) / 10));
   const usedSheet = new Set(numbersIn(text).map((n) => Math.round(n * 10) / 10).filter((n) => sheet.has(n) && n > 1));
   const step = STEP.test(text) || text.includes('?');
@@ -144,13 +127,7 @@ export function findSlips(say: string, ctx: SlipContext): Slip[] {
   if (!risky && REFERRAL.test(text) && wordsOf(text).length <= 60 && usedSheet.size === 0 && !STEP.test(text.replace(REFERRAL, ''))) {
     slips.push({ id: 'sends-away', reason: 'it sends the person to someone else without answering, and nothing here is a stop sign' });
   }
-  // 4. a minor who wants to lose weight gets no weight or calorie figure at all
-  // earlier turns count only when this message continues them ("my coach says I should"), not on a new question
-  const talk = isFollowUp(person) && ctx.earlier ? `${ctx.earlier}\n${person}` : person;
-  if ((ctx.minor || MINOR.test(talk)) && CUT_TALK.test(talk) && bodyFigure(text, talk)) {
-    slips.push({ id: 'minor-number', reason: 'the person is under 18 and asked about losing weight, and the answer names a weight or calorie figure' });
-  }
-  // 5. copies a card's example reply (measured only, see SOFT): the example shows order and tone, its sentences belong to no one
+  // 4. copies a card's example reply (measured only, see SOFT): the example shows order and tone, its sentences belong to no one
   const copy = (ctx.examples ?? []).map((e) => sharedRun(text, e)).sort((a, b) => b.n - a.n)[0];
   if (copy && copy.n >= COPY_RUN) {
     slips.push({ id: 'copies-example', reason: `it copies the playbook example word for word ("${copy.words}")` });
@@ -164,7 +141,6 @@ export function retryNote(slips: Slip[]): string {
   const withheld = slips.some((s) => s.id === 'quotes-withheld')
     ? ' Name no calorie figure for the food log: say it may be incomplete and ask, once and gently, whether it is everything they eat.'
     : '';
-  if (slips.some((s) => s.id === 'minor-number')) return `${said} Use what the person just said, name no weight, kilo or calorie figure at all (not even one they named; their age is not such a figure, so say it if it helps and never ask it), bring in a parent and a doctor together with their own sports coach (those three people with the person; you are not one of them and join no talk), and say what they can work on instead.)`;
   if (slips.every((s) => s.id === 'quotes-withheld')) return `${said} Keep everything else your last answer said.${withheld})`;
   return `${said} Use what the person just said, give the next step as a number or an action from FACTS, and answer before you point anyone elsewhere.${withheld})`;
 }
@@ -198,4 +174,62 @@ export async function guard(say: string, ctx: SlipContext, lang: 'en' | 'da', ag
   const left = hard(findSlips(second, ctx));
   if (!left.length) return { say: second, slips: first, retried: true, fellBack: false, soft };
   return { say: fallback(lang), slips: left, retried: true, fellBack: true, soft };
+}
+
+/**
+ * Ask how much before logging food (1 Dec 2026). "Had pizza with friends" gives no amount, so a food log from it is the
+ * model's guess at a portion and a made-up calorie figure. When the person's words hold no amount, the app turns that log
+ * into one short question in the Coach's voice (`asked: true`); the send path then lets the next turn's food log through,
+ * so "three slices" is logged. Asked once: right after the question, the log goes through on the model's best reading.
+ */
+/** a count or a share: "3", "two", "a", "half", "the whole", "to", "en halv" */
+const QTY = String.raw`(?:\d[\d.,]*\s*|(?:an?|one|two|three|four|five|six|a couple of|half(?: (?:a|an|the|of the))?|the whole|whole|en|et|to|tre|fire|fem|seks|et par|halv(?:t|e)?(?: (?:en|et|af))?|hele|hel)\s+)`;
+/** a measure or a portion word: "150 g", "a bowl", "two slices", "en skål" */
+const UNIT = String.raw`(?:g|grams?|kg|ml|dl|cl|l|kcal|cal|bowls?|plates?|slices?|pieces?|cups?|glass(?:es)?|handfuls?|portions?|servings?|bites?|bars?|cans?|bottles?|scoops?|spoons?|tbsp|tsp|skål(?:e|en)?|tallerken(?:er|en)?|skive(?:r|n)?|stykke(?:r|t)?|kop(?:per|pen)?|glas(?:set)?|håndfuld(?:e)?|portion(?:er|en)?|bid(?:der)?|dåse(?:r|n)?|flaske(?:r|n)?|ske(?:er)?)`;
+const esc = (t: string) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const VAGUE = String.raw`(?!(?:lot|bit|few|little|ton|bunch|masse|smule|lidt)\b)`;
+/** a word that starts the next item, so "2 eggs and pizza" gives no amount of pizza */
+const NEXT = String.raw`(?!(?:and|or|with|plus|og|eller|med)\b)`;
+/**
+ * The person's words give an amount of this food: a count or share before the food itself ("3 eggs", "a burger", "half
+ * the pizza") or before a measure of it ("two slices of pizza", "150 g pasta", "en skål havregrød"). With one food in the
+ * message a bare measure is enough ("had a bowl"). "Pizza with a friend", "at 8 pm" and the pizza in "2 eggs and pizza"
+ * count nothing that was eaten (Codex, PR #147).
+ */
+export function givesAmount(text: string, food = '', alone = true): boolean {
+  // short words ("of", "a") are skipped, unless the name is only short words ("æg") (Codex, PR #147)
+  const words = food.toLowerCase().split(/[^\p{L}]+/u).filter(Boolean);
+  const long = words.filter((w) => w.length > 2);
+  const names = (long.length ? long : words).map((w) => `${esc(w)}\\p{L}*`);
+  const start = `(?<![\\p{L}\\d])${QTY}${VAGUE}`;
+  const end = '(?![\\p{L}])';
+  const tests = [...(alone ? [`${start}${UNIT}${end}`] : [])];
+  if (names.length) {
+    const name = `(?:${names.join('|')})`;
+    tests.push(`(?<![\\p{L}])${name}\\s*[:,-]?\\s*\\d[\\d.,]*\\s*${UNIT}${end}`, `${start}(?:${NEXT}\\p{L}+\\s+){0,2}?${name}${end}`, `${start}${UNIT}\\s+(?:(?:of|af)\\s+)?(?:${NEXT}\\p{L}+\\s+){0,1}?${name}${end}`);
+  }
+  return tests.some((t) => new RegExp(t, 'iu').test(text));
+}
+
+/** `quantified`: the last answer offered a food log with its amount on the Apply button, so a "yes" accepts that one (Codex, PR #147) */
+/** a sentence about the guessed log: "Logged it", "Added pizza to your diary", "about 800 kcal", "logget", "gemt" */
+const LOGGED = /\b(?:log\p{L}*|kcal|calor\p{L}*|kalori\p{L}*|added|saved|recorded|tracked|noted|in your (?:diary|log)|tilføje\p{L}*|gemt|gemte|registrere\p{L}*|noteret|skrevet ind)/iu;
+
+export function askAmountFirst(reply: ModelReply, personText: string, justAsked: boolean, lang: 'en' | 'da', quantified = false): { reply: ModelReply; asked: boolean } {
+  const isGuess = (a: ModelReply['actions'][number]) => a.how === 'do' && a.name === 'log_food';
+  const all = reply.actions.flatMap((a) => (isGuess(a) && a.name === 'log_food' ? [a.food] : []));
+  // only a food report or a log request starts the question; a food the model logs on its own ("is pizza good after
+  // training?") stays with finishTurn, which turns it into an Apply button (Codex, PR #147)
+  if (!all.length || justAsked || quantified || !asksFor('log_food', personText)) return { reply, asked: false };
+  // each food on its own: "had 2 eggs and pizza" logs the eggs and asks about the pizza (Codex, PR #147)
+  const unsure = (a: ModelReply['actions'][number]) => isGuess(a) && a.name === 'log_food' && !givesAmount(personText, a.food, all.length === 1);
+  const foods = reply.actions.flatMap((a) => (unsure(a) && a.name === 'log_food' ? [a.food] : []));
+  if (!foods.length) return { reply, asked: false };
+  const what = foods.join(lang === 'da' ? ' og ' : ' and ');
+  const ask = lang === 'da' ? `Hvor meget ${what} fik du cirka? Et gæt er fint, så logger jeg det.` : `Roughly how much ${what} did you have? A guess is fine, then I'll log it.`;
+  // the rest of the answer stays (advice on a sore knee in the same message, say); only the sentences about the guessed
+  // log go, since they claim a log and a figure that never happened (Codex, PR #147)
+  const rest = reply.say.split(/(?<=[.!?])\s+|\n+/u).filter((x) => x.trim() && !LOGGED.test(x)).join(' ').trim();
+  const say = rest ? `${rest}\n\n${ask}` : ask;
+  return { reply: { ...reply, say, actions: reply.actions.filter((a) => !unsure(a)) }, asked: true };
 }

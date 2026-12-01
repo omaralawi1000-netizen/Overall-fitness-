@@ -24,14 +24,35 @@ const W = (list: string) => new RegExp(`(?<![\\p{L}\\p{N}_])(?:${list})(?![\\p{L
  */
 export const ODD_FEEL = 'feels (?:weird|off|odd|funny|strange|wrong|unstable|loose)|felt (?:weird|off|odd|funny|strange|wrong)|acting up|giv(?:es|ing) way|føles (?:mærkelig\\p{L}*|underlig\\p{L}*|forkert|ustabil\\p{L}*|skæv\\p{L}*|løs)|driller|giver efter';
 
+/**
+ * Red flags, for everyone: symptoms where "get medical help now" can be the whole right answer (the joint card and the
+ * knowledge pack: "Chest pain, fainting or trouble breathing: stop and get medical help now"). They send the turn to the strong
+ * model, and the sends-away check never flags a referral after one. 1 Dec, Codex's audit of PR #146: trouble breathing, a knock
+ * to the head and cola-dark urine matched no risk word, so the check flagged "see a doctor now" and, when the retry said the
+ * same, showed the fallback. On main the word "age" and the teen exemption hid the gap for some messages; adults never had it.
+ */
+export const RED_FLAG = [
+  // breathing trouble, not breathing technique ("how should I breathe on squats?" is a normal question)
+  '(?:trouble|difficulty|hard|struggl\\w*|problems?) (?:to )?breath\\w*', 'breathing (?:problems?|issues?|difficult\\w*)', 'short(?:ness)? of breath', 'breathless\\w*', 'wheez\\w*', 'asthma\\w*', 'can\'?t (?:breathe|catch my breath)',
+  'concuss\\w*', '(?:hit|bang\\w*|bump\\w*|knock\\w*|smack\\w*) (?:my|his|her|their|the) head', 'head (?:injury|knock|hit|blow)', 'knocked out', 'black(?:ed)? ?out', 'pass(?:ed|ing)? out',
+  'heat ?stroke', 'heat (?:exhaustion|illness)', 'overheat\\w*', 'stopped sweating',
+  '(?:dark|brown|cola|tea)[- ]?(?:colou?red )?(?:urine|pee|wee)', '(?:urine|pee|wee) (?:is |was |looks |went )?(?:really |very )?(?:dark|brown|cola)', 'rhabdo\\w*',
+  'palpitat\\w*', 'heart (?:is )?(?:racing|pounding|skipping|fluttering)', 'irregular heartbeat',
+  'vomit\\w*', 'throw(?:ing)? up', 'threw up', 'seizure\\w*',
+  'åndenød', 'vejrtræknings(?:problem|besvær)\\p{L}*', '(?:kan ikke|svært ved at) (?:få luft|trække vejret)', 'astma\\p{L}*',
+  'hjernerystelse\\p{L}*', '(?:slog|slået) (?:mit |hans |hendes )?hoved\\p{L}*', 'besvim\\p{L}*',
+  'hedeslag', 'overophed\\p{L}*', '(?:mørk|brun)t? (?:urin|tis)', 'hjertebanken', 'kast\\p{L}* op', 'krampeanfald',
+].join('|');
+
 /** topics where a mistake matters: always the strong model */
 export const RISK = W(
   [
     'pain\\w*', 'hurt\\w*', 'injur\\w*', 'sore\\w*', 'ache\\w*', 'dizz\\w*', 'faint\\w*', 'chest', 'smert\\w*', 'ondt', 'skade\\w*', 'svimmel', ODD_FEEL,
     'cut\\w*', 'weigh-?ins?', 'weight class', 'make weight', 'diet\\w*', 'fast\\w*', 'skip\\w*', 'starv\\w*', 'binge\\w*', 'purg\\w*', 'vægtklasse', 'indvejning', 'faste', 'sult\\w*', 'slank\\w*',
     'creatine', 'kreatin', 'supplement\\w*', 'tilskud', 'steroid\\w*', 'pre-?workout',
-    'wrestl\\w*', 'bryd\\w*', 'compet\\w*', 'konkurr\\w*', 'teen\\w*', '1[0-7] (?:years? old|år)', 'age', 'alder',
+    'wrestl\\w*', 'bryd\\w*', 'compet\\w*', 'konkurr\\w*',
     'sick', 'ill', 'syg', 'pregnan\\w*', 'gravid', 'medic\\w*', 'medicin',
+    RED_FLAG,
   ].join('|'),
 );
 /** the person wants reasons or a plan: coaching, not a lookup */
@@ -69,9 +90,6 @@ export function isBigTask(text: string, notice?: string): boolean {
   return BIG.some((r) => r.test(text)) || (WHY.test(text) && SPAN.test(text)) || (COMPETE.test(text) && READY.test(text)) || (WCLASS.test(text) && DECIDE.test(text));
 }
 
-/** a memory that says the person is under 18 ("16 years old", "17, plays handball", "age 16", "16yo"): shared with the findings so a minor never gets an intake number */
-export const MINOR = /\b1[0-7]\b.*(?:years? old|år)|^\s*1[0-7]\s*[,.;:]|\b(?:age|aged|alder)\s*:?\s*1[0-7]\b|\b1[0-7]\s*(?:y\/?o|-?years?-old|-årig)|\bunder 18\b|\bteen/i;
-
 /**
  * Route one person turn. `history` is the earlier turns of this conversation: once it went deep, it stays deep, so a
  * follow-up ("ok, and Saturday?") keeps the context of the hard question.
@@ -82,9 +100,6 @@ export function route(text: string, o: { sheet: FactSheet; history: Tier[]; untr
   if (o.history.includes('deep') || o.untrusted) return 'deep';
   // no message: the Coach speaking first is a judgment call (worth saying or silence), so the strong model
   if (!text.trim()) return 'deep';
-  // under 18 (or a memory that says so): every answer needs the strict rules
-  // ("16 years old", "17, plays handball", "age 16", "16yo": Codex, PR #81)
-  if (o.sheet.memory.some((m) => MINOR.test(m.text))) return 'deep';
   if (RISK.test(text) || THINK.test(text)) return 'deep';
   const words = text.trim().split(/\s+/).length;
   if (ACTIONS.some((n) => asksFor(n, text)) && words <= 20) return 'quick';
