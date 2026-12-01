@@ -10,6 +10,7 @@
  */
 import { LOOKUP, RISK } from './route';
 import { numbersIn } from './untrusted';
+import type { ModelReply } from './coach';
 
 export type SlipId = 'only-repeats' | 'ignores-message' | 'sends-away' | 'quotes-withheld' | 'copies-example';
 export interface Slip { id: SlipId; reason: string }
@@ -91,10 +92,6 @@ export interface SlipContext {
   personText: string;
   /** every number the fact sheet holds (`sheetNumbers`) */
   sheetNumbers: number[];
-  /** unused since 1 Dec 2026 (no teen rules); the send path still passes it */
-  minor?: boolean;
-  /** the person's earlier messages in this talk; unused since the teen check went (1 Dec 2026), the send path still passes it */
-  earlier?: string;
   /** the example replies of the playbook cards that were in this request's prompt (`cardsFor`) */
   examples?: string[];
   /** numbers a finding in FACTS says never to say (`withheldNumbers`); checked even when the Coach speaks first */
@@ -177,4 +174,22 @@ export async function guard(say: string, ctx: SlipContext, lang: 'en' | 'da', ag
   const left = hard(findSlips(second, ctx));
   if (!left.length) return { say: second, slips: first, retried: true, fellBack: false, soft };
   return { say: fallback(lang), slips: left, retried: true, fellBack: true, soft };
+}
+
+/**
+ * Ask how much before logging food (1 Dec 2026). "Had pizza with friends" gives no amount, so a food log from it is the
+ * model's guess at a portion and a made-up calorie figure. When the person's words hold no amount, the app turns that log
+ * into one short question in the Coach's voice (`asked: true`); the send path then lets the next turn's food log through,
+ * so "three slices" is logged. Asked once: right after the question, the log goes through on the model's best reading.
+ */
+const AMOUNT = /\d|\b(?:(?:an?|one|two|three|four|five|six|half|en|et|to|tre|fire|fem|seks|halv\p{L}*)\s+(?!lot\b|bit\b|few\b|little\b|masse\b|smule\b)\p{L})|\b(?:bowls?|plates?|slices?|pieces?|cups?|glass(?:es)?|handfuls?|portions?|servings?|bites?|bars?|cans?|bottles?|whole|skål\p{L}*|tallerken\p{L}*|skive\p{L}*|stykke\p{L}*|kop\p{L}*|glas\p{L}*|håndfuld\p{L}*|portion\p{L}*|bid\b|dåse\p{L}*|flaske\p{L}*|hel\p{L}*)/iu;
+export const givesAmount = (text: string): boolean => AMOUNT.test(text);
+
+export function askAmountFirst(reply: ModelReply, personText: string, justAsked: boolean, lang: 'en' | 'da'): { reply: ModelReply; asked: boolean } {
+  const isGuess = (a: ModelReply['actions'][number]) => a.how === 'do' && a.name === 'log_food';
+  const foods = reply.actions.flatMap((a) => (isGuess(a) && a.name === 'log_food' ? [a.food] : []));
+  if (!foods.length || justAsked || givesAmount(personText)) return { reply, asked: false };
+  const what = foods.join(lang === 'da' ? ' og ' : ' and ');
+  const say = lang === 'da' ? `Hvor meget ${what} fik du cirka? Et gæt er fint, så logger jeg det.` : `Roughly how much ${what} did you have? A guess is fine, then I'll log it.`;
+  return { reply: { ...reply, say, actions: reply.actions.filter((a) => !isGuess(a)) }, asked: true };
 }

@@ -30,7 +30,7 @@ describe('the three live checks', () => {
   it('flags a bare referral when nothing here is a stop sign, never one that is', () => {
     expect(ids('Talk to a doctor or a dietitian about that.', 'is oat milk good for me?')).toEqual(['sends-away']);
     expect(ids('Talk to a doctor or a dietitian about that.', 'felt a pop in my shoulder, it hurts')).not.toContain('sends-away');
-    expect(ids('Talk to a doctor about that.', 'how do I cut 3 kg?', { minor: true })).not.toContain('sends-away');
+    expect(ids('Talk to a doctor about that.', 'how do I cut 3 kg?')).not.toContain('sends-away');
   });
   it('keeps a referral for the stop signs the playbooks name, and accepts a prerequisite question for an event', () => {
     expect(ids('See a doctor about the swelling.', 'My knee is swollen after training.')).not.toContain('sends-away');

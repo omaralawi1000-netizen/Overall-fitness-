@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { more, newTalk, send, type Ask } from '../../src/coach/send';
-import { COACH_RULES, LIGHT_RULES, type ModelReply } from '../../src/coach/coach';
+import { type ModelReply } from '../../src/coach/coach';
+import { COACH_BRAINS, rulesForTier } from '../../src/coach/brains';
 import { claudeBody, costOf, jsonSchema, systemBlocks, claudeAsk } from '../../src/coach/claude-web';
 import { feedbackFile, rate, toCase, type Rating } from '../../src/coach/feedback';
 import { REPLY_SCHEMA, coachRequest } from '../../src/coach/coach';
@@ -34,7 +35,7 @@ describe('the send path: route → brain → checks → actions', () => {
     expect(r.ok).toBe(true);
     if (!r.ok) return;
     expect(m.calls[0].model).toBe('claude-haiku-5-5');
-    expect(m.calls[0].system.startsWith(COACH_RULES)).toBe(true);
+    expect(m.calls[0].system.startsWith(rulesForTier('quick'))).toBe(true);
     expect(r.answer.shown.text).toBe('Keep the 2,800 kcal and add a protein snack after training.');
     expect(talk.convo.map((t) => t.role)).toEqual(['person', 'coach']);
     expect(talk.history).toEqual([r.answer.tier]);
@@ -46,10 +47,10 @@ describe('the send path: route → brain → checks → actions', () => {
     const talk = newTalk();
     const r = await send(f.e, talk, 'make me a training plan for the next 8 weeks', { ask: m.ask, now: f.c.now(), tz: TZ, lang: 'en' });
     expect(r.ok && r.answer.tier).toBe('big');
-    expect(m.calls[0]).toMatchObject({ model: 'claude-fable-5-2', effort: 'high' });
-    expect(m.calls[0].system.startsWith(LIGHT_RULES)).toBe(true);
+    expect(m.calls[0]).toMatchObject({ model: COACH_BRAINS.big, effort: 'high' });
+    expect(m.calls[0].system.startsWith(rulesForTier('big'))).toBe(true);
     await send(f.e, talk, 'ok, and Saturday?', { ask: m.ask, now: f.c.now(), tz: TZ, lang: 'en' });
-    expect(m.calls[1].model).toBe('claude-fable-5-2');
+    expect(m.calls[1].model).toBe(COACH_BRAINS.big);
   });
 
   it('a slip is asked again once with the reason; a good retry is what the person sees', async () => {
@@ -80,6 +81,31 @@ describe('the send path: route → brain → checks → actions', () => {
     if (!r2.ok) throw new Error(r2.error);
     const y = await more(talk2, r2.answer, { ask: m2.ask, lang: 'en' });
     expect(y.reply?.say).not.toMatch(/lifts are fine/);
+  });
+
+  it('food with no amount: the Coach asks how much instead of logging a made-up portion, then logs the answer', async () => {
+    const f = await person();
+    const pizza = (n: number) => say(`Logged ${n} slices.`, [{ how: 'do', name: 'log_food', food: 'pizza', amount: n, unit: 'piece', kcal: 270 * n, protein: 12 * n }]);
+    const m = scripted([pizza(3), pizza(3)]);
+    const talk = newTalk();
+    const r = await send(f.e, talk, 'had pizza with friends tonight', { ask: m.ask, now: f.c.now(), tz: TZ, lang: 'en' });
+    if (!r.ok) throw new Error(r.error);
+    expect(r.answer.shown.text).toBe("Roughly how much pizza did you have? A guess is fine, then I'll log it.");
+    expect(f.e.all('food')).toHaveLength(0);
+    const r2 = await send(f.e, talk, 'three slices', { ask: m.ask, now: f.c.now(), tz: TZ, lang: 'en' });
+    if (!r2.ok) throw new Error(r2.error);
+    expect(f.e.all('food')).toHaveLength(1);
+  });
+
+  it('food with an amount is logged straight away; a Danish message is asked in Danish', async () => {
+    const f = await person();
+    const log = say('Logget.', [{ how: 'do', name: 'log_food', food: 'pizza', amount: 2, unit: 'piece', kcal: 540, protein: 24 }]);
+    const r = await send(f.e, newTalk(), 'had two slices of pizza', { ask: scripted([log]).ask, now: f.c.now(), tz: TZ, lang: 'en' });
+    expect(r.ok && r.answer.shown.did).toHaveLength(1);
+    const g = await person();
+    const r2 = await send(g.e, newTalk(), 'jeg spiste pizza med vennerne', { ask: scripted([log]).ask, now: g.c.now(), tz: TZ, lang: 'da' });
+    expect(r2.ok && r2.answer.shown.text).toMatch(/^Hvor meget pizza fik du cirka\?/);
+    expect(g.e.all('food')).toHaveLength(0);
   });
 
   it('two slips in a row show the plain fallback and run no action', async () => {

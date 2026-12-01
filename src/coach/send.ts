@@ -10,8 +10,8 @@ import type { Proposal } from './actions';
 import { brainFor, brainRules, COACH_BRAINS, BRAINS, type Brain, type Effort } from './brains';
 import { cardsFor, coachRequest, finishTurn, moreRequest, type CoachRequest, type CoachTurn, type ModelReply, type Offer, type Shown } from './coach';
 import { buildFacts, sheetNumbers, withheldNumbers, type FactSheet } from './facts';
-import { MINOR, route, type Tier } from './route';
-import { guard, type SlipId } from './slips';
+import { route, type Tier } from './route';
+import { askAmountFirst, guard, type SlipId } from './slips';
 
 /** One model call. `usd` and `ms` are what it cost and took; no `reply` means it failed and `error` says why. */
 export interface Asked { reply?: ModelReply; error?: string; usd: number; ms: number }
@@ -26,6 +26,8 @@ export interface Talk {
   lastDid: Proposal['name'][];
   /** once a pasted page or label is in the talk, the untrusted-input gate stays on */
   untrusted: boolean;
+  /** the last answer asked how much food it was: the next food log is what the person asked for (askAmountFirst) */
+  askedAmount?: boolean;
 }
 export const newTalk = (): Talk => ({ convo: [], history: [], pending: [], lastDid: [], untrusted: false });
 
@@ -57,10 +59,9 @@ export interface SendOptions {
   onTier?: (tier: Tier, model: string) => void;
 }
 
-/** what the live checks need about one turn: the person's words, the snapshot's numbers, whether they are a minor */
+/** what the live checks need about one turn: the person's words, the snapshot's numbers, the cards in the prompt */
 const checkContext = (text: string, before: CoachTurn[], sheet: FactSheet) => ({
-  personText: text, sheetNumbers: sheetNumbers(sheet), minor: sheet.memory.some((m) => MINOR.test(m.text)),
-  earlier: before.filter((x) => x.role === 'person').map((x) => x.text).join('\n'),
+  personText: text, sheetNumbers: sheetNumbers(sheet),
   examples: cardsFor([...before, { role: 'person', text }]).map((p) => p.example), withheld: withheldNumbers(sheet),
 });
 
@@ -75,7 +76,7 @@ export async function send(e: Engine, talk: Talk, text: string, o: SendOptions):
   const effort = brain.effort ?? 'medium';
   o.onTier?.(tier, brain.model);
   const convo: CoachTurn[] = [...talk.convo, { role: 'person', text }];
-  const req = coachRequest(sheet, convo, { voice: o.voice, rules: brainRules(brain) });
+  const req = coachRequest(sheet, convo, { voice: o.voice, rules: brainRules(brain), leanCards: brain.cards === 'lean' });
   let usd = 0, ms = 0;
   const first = await o.ask(brain.model, req, effort);
   usd += first.usd; ms += first.ms;
@@ -96,7 +97,10 @@ export async function send(e: Engine, talk: Talk, text: string, o: SendOptions):
   if (retryFailed) return { ok: false, error: `retry: ${retryFailed}`, usd };
   if (g.retried) reply = g.fellBack ? { ...reply, say: g.say, actions: [], ...(reply.brokenDo ? { brokenDo: [] } : {}) } : retryReply ?? reply;
 
-  const shown = await finishTurn(e, reply, { personText: text, untrusted: talk.untrusted, sheet, now: o.now, tz: o.tz, lang: o.lang, pending: talk.pending, lastDid: talk.lastDid });
+  const amount = askAmountFirst(reply, text, !!talk.askedAmount, o.lang);
+  reply = amount.reply;
+  const shown = await finishTurn(e, reply, { personText: text, untrusted: talk.untrusted, sheet, now: o.now, tz: o.tz, lang: o.lang, pending: talk.pending, lastDid: talk.lastDid, ...(talk.askedAmount ? { askedFor: ['log_food' as const] } : {}) });
+  talk.askedAmount = amount.asked;
   talk.convo = [...convo, { role: 'coach', text: shown.offers.length ? `${shown.text}\n\n(Apply button shown: ${shown.offers.map((x) => x.label).join('; ')})` : shown.text }];
   talk.history = [...talk.history, tier];
   talk.pending = shown.offers;
@@ -107,13 +111,13 @@ export async function send(e: Engine, talk: Talk, text: string, o: SendOptions):
 /**
  * "More" under the last answer: the same brain, the same snapshot, what that answer did listed after it. It passes the same
  * live checks as the answer, with one retry and the plain fallback, so More can never say what the answer wasn't allowed
- * to (a number to a minor, a withheld food-log figure) (Codex, PR #144).
+ * to (a withheld food-log figure) (Codex, PR #144).
  */
 export async function more(talk: Talk, last: Answer, o: Pick<SendOptions, 'ask' | 'voice' | 'brains' | 'list' | 'lang'>): Promise<Asked> {
   const brain = brainFor(last.tier, o.brains ?? COACH_BRAINS, o.list ?? BRAINS);
   const effort = brain.effort ?? 'medium';
   const before = talk.convo.slice(0, -1);
-  const req = moreRequest(last.sheet, before, last.shown.text, { voice: o.voice, rules: brainRules(brain), did: last.shown.did.map((d) => d.label) });
+  const req = moreRequest(last.sheet, before, last.shown.text, { voice: o.voice, rules: brainRules(brain), leanCards: brain.cards === 'lean', did: last.shown.did.map((d) => d.label) });
   const first = await o.ask(brain.model, req, effort);
   if (!first.reply) return first;
   const asked = before.at(-1)?.role === 'person' ? before.at(-1)!.text : '';

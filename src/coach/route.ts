@@ -91,13 +91,6 @@ export function isBigTask(text: string, notice?: string): boolean {
 }
 
 /**
- * A memory that says the person is under 18 ("16 years old", "17, plays handball", "age 16", "16yo"). Since Omar's 1 Dec 2026
- * decision ("No teen rules at all") no rule, card, finding or check reads it; it stays exported only because the send path
- * (src/coach/send.ts, PR #144) still passes it to the live checks. Remove it together with that line.
- */
-export const MINOR = /\b1[0-7]\b.*(?:years? old|år)|^\s*1[0-7]\s*[,.;:]|\b(?:age|aged|alder)\s*:?\s*1[0-7]\b|\b1[0-7]\s*(?:y\/?o|-?years?-old|-årig)|\bunder 18\b|\bteen/i;
-
-/**
  * Route one person turn. `history` is the earlier turns of this conversation: once it went deep, it stays deep, so a
  * follow-up ("ok, and Saturday?") keeps the context of the hard question.
  */

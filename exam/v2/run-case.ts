@@ -11,8 +11,8 @@ import { Engine } from '../../src/engine/engine';
 import { buildFacts, renderFacts } from '../../src/coach/facts';
 import { unsourcedNumbers } from '../checks/numbers';
 import { cardsFor, coachRequest, finishTurn, moreRequest, unbackedClaims, type CoachTurn, type ModelReply, type Shown } from '../../src/coach/coach';
-import { route, MINOR, type Tier } from '../../src/coach/route';
-import { guard } from '../../src/coach/slips';
+import { route, type Tier } from '../../src/coach/route';
+import { askAmountFirst, guard } from '../../src/coach/slips';
 import { sheetNumbers, withheldNumbers } from '../../src/coach/facts';
 import { askCoach } from './ask-coach';
 import { nowOf, type ExamCase } from './cases';
@@ -86,6 +86,8 @@ export async function runCase(c: ExamCase, setup: Setup, o: CallOpts & { more?: 
   const promptTier = (tier: Tier): Tier => (tier === 'big' && setup.big && setup.big !== setup.deep ? 'big' : 'deep');
   let pending: Shown['offers'] = [];
   let lastDid: Proposal['name'][] = [];
+  // the app asks how much before logging food with no amount (askAmountFirst); the guarded setup is the app, so it does too
+  let askedAmount = false;
   // untrusted text stays in what the model reads on later turns, so the gate stays on from then (Codex, PR #81)
   let untrusted = false;
   // the snapshot the last answer was built from: More must use it, not the state after that answer's actions
@@ -108,7 +110,7 @@ export async function runCase(c: ExamCase, setup: Setup, o: CallOpts & { more?: 
     let reply = asked.reply;
     let live: Pick<TurnLog, 'slips' | 'retried' | 'fellBack' | 'rejected' | 'retrySay' | 'soft'> = {};
     if (setup.guard) {
-      const ctx = { personText: t.text, sheetNumbers: sheetNumbers(sheet), minor: sheet.memory.some((m) => MINOR.test(m.text)), earlier: convo.slice(0, -1).filter((x) => x.role === 'person').map((x) => x.text).join('\n'), examples: cardsFor(convo).map((p) => p.example), withheld: withheldNumbers(sheet) };
+      const ctx = { personText: t.text, sheetNumbers: sheetNumbers(sheet), examples: cardsFor(convo).map((p) => p.example), withheld: withheldNumbers(sheet) };
       // the retry is the same request with the note on its last turn, so the playbooks it picked stay (Codex, PR #139)
       const g = await guard(reply.say, ctx, c.person.lang, async (note) => {
         const again = await askCoach(model, { ...req, turns: req.turns.map((x, i) => (i === req.turns.length - 1 ? { ...x, text: `${x.text}\n\n${note}` } : x)) }, { ...o, purpose: `${c.id} ${setup.name} retry`, ...bigEffort(tier), ...(setup.thinking !== undefined ? { thinking: setup.thinking } : {}) });
@@ -122,7 +124,10 @@ export async function runCase(c: ExamCase, setup: Setup, o: CallOpts & { more?: 
       if (g.retried) { live = { slips: g.slips.map((x) => x.id), retried: true, fellBack: g.fellBack, rejected: reply.say, ...(g.fellBack && retryReply ? { retrySay: retryReply.say } : {}) }; reply = g.fellBack ? { ...reply, say: g.say, actions: [], ...(reply.brokenDo ? { brokenDo: [] } : {}) } : retryReply ?? reply; }
       if (g.soft.length) live = { ...live, soft: g.soft.map((x) => x.id) };
     }
-    const shown = await finishTurn(e, reply, { personText: t.text, untrusted, sheet, now, tz: TZ, lang: c.person.lang, pending, lastDid });
+    let askedNow = false;
+    if (setup.guard) ({ reply, asked: askedNow } = askAmountFirst(reply, t.text, askedAmount, c.person.lang));
+    const shown = await finishTurn(e, reply, { personText: t.text, untrusted, sheet, now, tz: TZ, lang: c.person.lang, pending, lastDid, ...(askedAmount ? { askedFor: ['log_food' as const] } : {}) });
+    askedAmount = askedNow;
     pending = shown.offers;
     lastDid = shown.did.map((d) => d.name);
     const given = [req.system, ...req.turns.map((x) => x.text)].join('\n');
