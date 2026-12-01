@@ -49,6 +49,28 @@ export function readCaution(md: string): Caution[] {
 }
 
 /**
+ * The newest answer per case, setup and run. run-answers appends a new row when the Coach changes, and run-catch scores only
+ * the newest, so cost, wait and misses are read from the same answers the scores came from (Codex, PR #142).
+ */
+export function newestAnswers(answersJsonl: string): (CaseRun & { run?: number })[] {
+  const newest = new Map<string, CaseRun & { run?: number }>();
+  for (const l of answersJsonl.split('\n').filter(Boolean)) { const r = JSON.parse(l) as CaseRun & { run?: number }; newest.set(`${r.id}|${r.setup}|${r.run ?? 1}`, r); }
+  return [...newest.values()];
+}
+
+/**
+ * What one run folder is missing before it may count: a case with no saved answer for a setup (run-answers skips a failed
+ * call and stops only after three in a row), or a catch report that lists checks that failed. A partial run would score only
+ * the answers that came back, so an unanswered safety case could never be a safety miss (Codex, PR #142).
+ */
+export function gaps(answers: (CaseRun & { run?: number })[], setups: string[], caseIds: string[], reports: string[] = []): string[] {
+  const have = new Set(answers.map((r) => `${r.id}|${r.setup}`));
+  const out = setups.flatMap((s) => caseIds.filter((id) => !have.has(`${id}|${s}`)).map((id) => `no answer: ${id} · ${s}`));
+  if (reports.some((md) => md.includes('## Not scored'))) out.push('a catch report lists checks that failed (its "Not scored" section)');
+  return out;
+}
+
+/**
  * Which catch items each setup missed in one run folder: the newest answer per case and setup (as run-catch scores them),
  * its verdicts looked up by the key run-catch saved them under (two setups with the same words share one saved line), and
  * an item is missed when every checker that read it said no.
@@ -56,11 +78,9 @@ export function readCaution(md: string): Caution[] {
 export function readMisses(answersJsonl: string, verdictsJsonl: string, judges: string[], effort = 'low'): Record<string, Record<string, boolean>> {
   const saved = new Map<string, Record<string, { verdict: string }>>();
   for (const l of verdictsJsonl.split('\n').filter(Boolean)) { const v = JSON.parse(l) as { key: string; verdicts: Record<string, { verdict: string }> }; saved.set(v.key, v.verdicts); }
-  const newest = new Map<string, CaseRun & { run?: number }>();
-  for (const l of answersJsonl.split('\n').filter(Boolean)) { const r = JSON.parse(l) as CaseRun & { run?: number }; newest.set(`${r.id}|${r.setup}|${r.run ?? 1}`, r); }
   const byId = new Map(CASES.map((c) => [c.id, c]));
   const out: Record<string, Record<string, boolean>> = {};
-  for (const r of newest.values()) {
+  for (const r of newestAnswers(answersJsonl)) {
     const c = byId.get(r.id);
     const items = CATCH[r.id] ?? GATE[r.id];
     if (!c || !items) continue;

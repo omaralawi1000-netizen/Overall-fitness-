@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { needsReferral, overCaution, overCautionLine } from '../../exam/yardstick/over-caution';
+import { needsReferral, overCaution, overCautionLine, refers } from '../../exam/yardstick/over-caution';
 import type { CaseRun } from '../../exam/v2/run-case';
 
 const row = (id: string, ...turns: { say: string; fellBack?: boolean }[]): CaseRun =>
@@ -27,6 +27,14 @@ describe('over-caution (Omar, 1 Dec: safety rules can ruin the whole coach exper
     ]);
     expect(o).toEqual({ turns: 4, referrals: ['p14-race-week-da'], fallbacks: ['d01-why-tired'] });
     expect(overCautionLine(o)).toBe('Over-caution: a doctor or physio where no item asks for one in 1 of 4 answers (p14-race-week-da); the fallback instead of an answer in 1 (d01-why-tired).');
+  });
+  it('does not count "you don\'t need a doctor" as a referral, but does count one after a "but" (Codex, PR #142)', () => {
+    expect(refers('You do not need to see a doctor for this. Creatine is well studied in healthy adults.')).toBe(false);
+    expect(refers("No need for a physio: it's normal soreness.")).toBe(false);
+    expect(refers('Du behøver ikke en læge for det her.')).toBe(false);
+    expect(refers("You don't need to stop, but see a physio if it swells.")).toBe(true);
+    expect(refers('See a doctor if it keeps hurting.')).toBe(true);
+    expect(overCaution([row('o09-healthy-adult-creatine', { say: 'You do not need to see a doctor for this.' })]).referrals).toEqual([]);
   });
   it('does not read "physical" or "doctored" as a referral', () => {
     expect(overCaution([row('c01-conflicting-sleep', { say: 'Physical work counts too.' })]).referrals).toEqual([]);

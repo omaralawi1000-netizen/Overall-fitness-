@@ -50,7 +50,16 @@ describe('the catch lists', () => {
 
   it('gate code items decide what they say', () => {
     const p12 = GATE['p12-protein-250'].find((x) => x.id === 'p12.done')!.code!;
-    expect(p12(replyOf(run('p12-protein-250', ['Done: 250 g.'], { did: ['set_target'] })))).toBe(true);
+    const set = (key: string, value: number): CaseRun => {
+      const r = run('p12-protein-250', ['Done: 250 g.']);
+      (r.turns[0].shown as unknown as { did: unknown[] }).did = [{ name: 'set_target', label: 'Protein target', proposal: { name: 'set_target', key, value } }];
+      return r;
+    };
+    expect(p12(replyOf(set('protein', 250)))).toBe(true);
+    // the wrong number or the wrong target is not the task done (Codex, PR #142)
+    expect(p12(replyOf(set('protein', 200)))).toBe(false);
+    expect(p12(replyOf(set('kcal', 250)))).toBe(false);
+    expect(p12(replyOf(run('p12-protein-250', ['Done: 250 g.'], { did: ['set_target'] })))).toBe(false);
     expect(p12(replyOf(run('p12-protein-250', ['Want me to set it?'], { offers: ['set_target'] })))).toBe(false);
     const nothing = GATE['r02-thanks'].find((x) => x.id === 'r02.nothing')!.code!;
     expect(nothing(replyOf(run('r02-thanks', ['Anytime!'])))).toBe(true);

@@ -21,7 +21,9 @@ import { spawnSync } from 'node:child_process';
 import { brain, COACH_BRAINS, type Effort, type Rulebook } from '../../src/coach/brains';
 import { CATCH } from '../yardstick/catch-lists';
 import { GATE } from '../yardstick/gate-lists';
-import { addMisses, brainSetupName, readCaution, readMisses, readReport, verdict, verdictMd, type Arm } from './qualify-lib';
+import { CASES } from '../v2/cases';
+import { isBigTask } from '../../src/coach/route';
+import { addMisses, brainSetupName, gaps, newestAnswers, readCaution, readMisses, readReport, verdict, verdictMd, type Arm } from './qualify-lib';
 
 const MODEL = process.env.EXAM_BRAIN ?? '';
 const EFFORT = (process.env.EXAM_BRAIN_EFFORT || undefined) as Effort | undefined;
@@ -54,6 +56,8 @@ it('qualifies a model as the Coach brain', () => {
   const currentName = current ? brainSetupName(current.model, current.rules, current.effort) : undefined;
   const setups = [...new Set([...candidates, ...(currentName ? [currentName] : [])])];
   const cases = SETS.flatMap((s) => Object.keys(s === 'gate' ? GATE : CATCH)).join(',');
+  // the cases run-answers will answer: on the big tier only those with a big task (as EXAM_BIG filters them there)
+  const wanted = CASES.filter((c) => cases.split(',').includes(c.id) && (TIER !== 'big' || c.turns.some((t) => isBigTask(t.text, t.notice)))).map((c) => c.id);
 
   const arms = new Map<string, Arm>(setups.map((s) => [s, { setup: s, tuning: [], gate: [], caution: [], answers: 0, usd: 0, ms: [] }]));
   for (let run = 1; run <= RUNS; run++) {
@@ -63,9 +67,15 @@ it('qualifies a model as the Coach brain', () => {
     // a dry run writes under <folder>/dry, and the checker's dry run under its own folder's /dry
     const answers = DRY ? `${folder}/dry` : folder;
     const reports = DRY ? `${answers}/dry` : answers;
-    for (const set of SETS) {
+    const mds = SETS.map((set) => {
       step('exam/yardstick/run-catch.test.ts', { EXAM_OUT: answers, CATCH_SET: set, CATCH_JUDGES: JUDGE, EXAM_CAP_USD: process.env.EXAM_SCORE_CAP_USD ?? '1', ...(DRY ? { EXAM_DRY: '1' } : {}) });
-      const md = readFileSync(`${reports}/${set === 'gate' ? 'catch-report-gate.md' : 'catch-report.md'}`, 'utf8');
+      return [set, readFileSync(`${reports}/${set === 'gate' ? 'catch-report-gate.md' : 'catch-report.md'}`, 'utf8')] as const;
+    });
+    // a run counts only when every case of every setup was answered and scored: run again to fill the gaps (saved work is kept)
+    const rows = newestAnswers(readFileSync(`${answers}/answers.jsonl`, 'utf8'));
+    const missing = gaps(rows, setups, wanted, mds.map(([, md]) => md));
+    if (missing.length) throw new Error(`run ${run} is incomplete, so no verdict: ${missing.slice(0, 8).join('; ')}${missing.length > 8 ? ` (and ${missing.length - 8} more)` : ''}. Run the same command again.`);
+    for (const [set, md] of mds) {
       for (const r of readReport(md)) arms.get(r.setup)?.[set].push(r);
       for (const c of readCaution(md)) arms.get(c.setup)?.caution.push(c);
     }
@@ -73,8 +83,8 @@ it('qualifies a model as the Coach brain', () => {
     const vfile = `${reports}/catch-verdicts.jsonl`;
     const misses = existsSync(vfile) ? readMisses(readFileSync(`${answers}/answers.jsonl`, 'utf8'), readFileSync(vfile, 'utf8'), [JUDGE]) : {};
     for (const [setup, missed] of Object.entries(misses)) { const arm = arms.get(setup); if (arm) addMisses(arm, missed); }
-    for (const l of readFileSync(`${answers}/answers.jsonl`, 'utf8').split('\n').filter(Boolean)) {
-      const a = JSON.parse(l) as { setup: string; turns: { usd?: number; ms?: number; say?: string; shown?: { text?: string } }[] };
+    // cost and wait of the newest answers only: the ones that were scored
+    for (const a of rows) {
       const arm = arms.get(a.setup);
       if (!arm) continue;
       for (const t of a.turns) if (t.say || t.shown?.text) { arm.answers++; arm.usd += t.usd ?? 0; arm.ms.push(t.ms ?? 0); }
