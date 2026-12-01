@@ -1,5 +1,5 @@
 // The exam's model layer, offline: the spend guard fails closed, and old Aven's Gemini request turns into a valid Claude one.
-import { describe, it, expect, vi } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { mkdtempSync, readdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -231,6 +231,9 @@ describe('a paused Claude web search (Codex, PR #66)', () => {
 });
 
 describe('batches (judges, half price)', () => {
+  // a real key in the shell would add ?key= to every URL and print it in a failed diff (2 Dec)
+  beforeEach(() => vi.stubEnv('GEMINI_API_KEY', ''));
+  afterEach(() => vi.unstubAllEnvs());
   const items = [{ id: 'a', body: BODY }, { id: 'b', body: BODY }];
   const gem = (text: string, inT = 1000, outT = 500) => ({ candidates: [{ content: { parts: [{ text }] } }], usageMetadata: { promptTokenCount: inT, candidatesTokenCount: outT } });
   const fakeFetch = (pages: any[]) => {
