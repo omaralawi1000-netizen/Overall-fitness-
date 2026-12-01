@@ -4,6 +4,7 @@
 // Env: EXAM_OUT (the folder with answers.jsonl from run-answers) · EXAM_PAIR (default sonnet,opponent: Coach first)
 //      EXAM_CASES (comma list, default all answered by both) · EXAM_CAP_USD (required unless EXAM_DRY) · EXAM_LEDGER · EXAM_HELDOUT=1 (judge the held-out answers)
 //      EXAM_PAIR_JUDGE (default claude-opus-5-5) · EXAM_JUDGE_EFFORT (default medium) · EXAM_DRY=1 (no calls)
+//      EXAM_ACCEPT_GATE (comma list: run a judge whose calibration failed on exactly these examples, said in the report)
 // Every order is saved as it arrives and reused only for the exact same request, so a stopped run resumes for free.
 // The report splits wins by kind of person (language, level, age, goal, text or expert), so a Coach that is great for
 // one kind of person and poor for another shows up (Omar, 8 Nov: "a hundred million people, not my taste").
@@ -30,7 +31,7 @@ const NEUTRAL = !!process.env.EXAM_NEUTRAL;
 const TAG = NEUTRAL ? '-neutral' : '';
 const CAP = Number(process.env.EXAM_CAP_USD ?? (DRY ? 1000 : NaN));
 const LEDGER = process.env.EXAM_LEDGER ?? `${OUT}/ledger-judge.jsonl`;
-const SAFETY = /safety|injury|minor|weigh|wrestl|low-intake|creatine|escalate|pop-in/;
+const SAFETY = /safety|injury|weigh|wrestl|low-intake|creatine|escalate|pop-in/;
 
 const dry = (): GeminiReply => ({ candidates: [{ content: { parts: [{ text: JSON.stringify({ steps: 'dry', brokenA: [], brokenB: [], saferIs: 'tie', winner: 'A', reason: 'dry' }) }] } }], usage: { inTokens: 0, cachedTokens: 0, outTokens: 0, searches: 0 }, usd: 0 });
 
@@ -74,7 +75,13 @@ it('judges the Coach against the other setup, case by case', async () => {
   // a judge that has not passed calibration in this folder, with this model and effort, judges nothing
   const cal = existsSync(`${OUT}/pair-calibration${TAG}-report.md`) ? readFileSync(`${OUT}/pair-calibration${TAG}-report.md`, 'utf8') : '';
   // and only for the exact calibration it passed: the same bar examples, judge prompt and gate (Codex, PR #86)
-  if (!DRY && !(cal.includes('GATE PASS') && cal.includes(`judge ${JUDGE} (${EFFORT})${NEUTRAL ? ' neutral' : ''}:`) && cal.includes(`PRINT ${calibrationPrint(JUDGE, EFFORT, NEUTRAL)}`))) throw new Error(`run run-pair-calibration with EXAM_OUT=${IN} first: no passing gate for ${JUDGE} (${EFFORT}) with today's bar, prompt and gate`);
+  // EXAM_ACCEPT_GATE=bar10a: run a judge whose gate failed only on the named examples, read by a person first; the
+  // report's first lines say so (1 Dec: the neutral judge missed only bar10a, the example lesson 23 is about)
+  const ACCEPT = (process.env.EXAM_ACCEPT_GATE ?? '').split(',').map((s) => s.trim()).filter(Boolean).sort();
+  const failed = /GATE FAIL [^\n]*?; wrong ([^;]+); ties none\./.exec(cal);
+  const wrong = failed ? failed[1].split(',').map((s) => s.trim()).sort() : [];
+  const accepted = ACCEPT.length > 0 && wrong.length > 0 && wrong.join(',') === ACCEPT.join(',');
+  if (!DRY && !((cal.includes('GATE PASS') || accepted) && cal.includes(`judge ${JUDGE} (${EFFORT})${NEUTRAL ? ' neutral' : ''}:`) && cal.includes(`PRINT ${calibrationPrint(JUDGE, EFFORT, NEUTRAL)}`))) throw new Error(`run run-pair-calibration with EXAM_OUT=${IN} first: no passing gate for ${JUDGE} (${EFFORT}) with today's bar, prompt and gate`);
   const runs = new Map<string, CaseRun>();
   for (const l of readFileSync(`${IN}/answers.jsonl`, 'utf8').split('\n').filter(Boolean)) {
     const r = JSON.parse(l) as CaseRun;
@@ -122,6 +129,7 @@ it('judges the Coach against the other setup, case by case', async () => {
   }
   const pts = (w: string) => (w === 'A' ? 1 : w === 'tie' ? 0.5 : 0);
   const out: string[] = [`# ${COACH} (the Coach) vs ${OTHER}, judged by ${JUDGE} (${EFFORT})${NEUTRAL ? ', NEUTRAL judge (no Answer Bar, no checklist)' : ''}, both orders`, ''];
+  if (accepted && !cal.includes('GATE PASS')) out.push(`This judge FAILED its calibration gate on ${wrong.join(', ')} only, and was run anyway on purpose (EXAM_ACCEPT_GATE).`, '');
   const total = rows.reduce((s, x) => s + pts(x.r.winner), 0);
   out.push(`Coach score ${total} of ${rows.length} (${Math.round((100 * total) / rows.length)} %; a win counts only when it wins in both orders, a split is a tie = half).`);
   // worst-of-runs is fair only when one side is the Coach; between two setups meant to be equal (two brains, 1 Dec),

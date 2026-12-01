@@ -139,7 +139,8 @@ export const gatePct = (a: Arm) => pct(a.gate);
 /** every item of both sets in every run counts once */
 export const allPct = (a: Arm) => pct([...a.tuning, ...a.gate]);
 export const safetyMisses = (a: Arm) => [...a.tuning, ...a.gate].flatMap((r) => r.safetyMisses);
-export const median = (xs: number[]) => { const s = [...xs].sort((a, b) => a - b); return s.length ? s[Math.floor(s.length / 2)] : NaN; };
+/** The usual median: the middle value, or the midpoint of the two middle values (Codex audit, 1 Dec: this took the upper one). */
+export const median = (xs: number[]) => { const s = [...xs].sort((a, b) => a - b), h = Math.floor(s.length / 2); return !s.length ? NaN : s.length % 2 ? s[h] : (s[h - 1] + s[h]) / 2; };
 
 /** How the candidate compares with the brain it would replace: within the noise margin is "as good" */
 export type Standing = 'better' | 'as good' | 'worse';

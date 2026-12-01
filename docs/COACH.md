@@ -802,7 +802,7 @@ Omar, 1 Dec: "And make sure there's not too many rules. It can also ruin it. ...
 - **For Haiku the answer-style rules earn their place:** without them the gate falls 8 points (70 % against 78 %). What the short rulebook lost is spread over many rules, not one: h02's goal, o02's days and runs, o05's two weeks, m02's short confirmation, m09's "can't tell yet", m10's swap, p12's no lecture, r03's friendliness. So there is no single dead block to cut.
 - **For Sonnet they are neutral on fresh cases** (gate 78.5 % both) and worth 4 points on the tuning cases they were written from (81 % against 77 %). On Sonnet the style rules mostly fit the exam, not the person.
 - **Safety held without the style rules.** 0 safety misses and 0 over-caution in every arm: the safety lines are in both rulebooks, and the model's own judgment did the rest.
-- **Decision:** the rulebook is chosen per model by measurement (next section), never by the model's name: Haiku keeps the full one; Sonnet gets the short one, since the full one's 1.6-point lead over all 50 cases is inside the noise. From now on a new rule replaces or merges an old one, so the full rulebook does not grow past 40 bullets.
+- **Decision:** the rulebook is chosen per model by measurement (next section), never by the model's name: Haiku keeps the full one; Sonnet gets the short one, since the full one's 1.1-point lead over all 50 cases (pooled; first printed as 1.6) is inside the noise. From now on a new rule replaces or merges an old one, so the full rulebook does not grow past 40 bullets.
 
 ### Switching the brain (the template; 1 Dec 2026)
 Omar, 1 Dec: "You know that maybe I will switch models for the coach brain, because models will get better and better over time. So I need something universal that we can have something on, a template or something." Then: "And of course, there's no denying we will have to tune a little if we are applying a new model. I'm not denying that. That's how we make the best coach apply to every model, I think. But what do you think? How does this work? How do we do this?"
@@ -849,7 +849,7 @@ evening (§5). The all-50 numbers are now pooled over the points, as `docs/resea
 them (they were averaged by hand from rounded percentages; no decision changes). A rescore of every 1 Dec report under PR
 #143's fixes, from the saved verdicts, changed nothing.
 
-**On the 11 big-tier cases alone** (the same answers, the items of those cases only, 144 item-runs per arm): Haiku full 73.6 %, Sonnet short 77.1 %, Sonnet full 80.6 %, Fable 85.4 %, Opus 86.1 %. Per big answer: Opus $0.023 and 9.3 s median (slowest 19.9 s), Fable $0.063 and 11.9 s (slowest 25.7 s), Sonnet $0.006 and 3 s.
+**On the 11 big-tier cases alone** (the same answers, the items of those cases only, 144 item-runs per arm): Haiku full 73.6 %, Sonnet short 77.1 %, Sonnet full 80.6 %, Fable 85.4 %, Opus 86.1 %. Per big answer: Opus $0.023 and 9.1 s median (slowest 19.9 s), Fable $0.063 and 11.9 s (slowest 25.7 s), Sonnet $0.006 and 3 s.
 
 **What the "Where to tune" lists showed on these runs** (each against Haiku with the full rulebook; `reference/e2-2026-12-01/leads.txt`):
 - **Between 28 and 40 items per arm are missed in every run by that model and by Haiku alike.** No note can fix them, and together they hold every model near 80 %. Some are the exam's own flaws named above (a word limit that counts the app's "Did in the app" line: m05.short, o06.short, v02.short); the rest are core work, the same in every arm (d01.cut, m02.training, n02.gains, p06.training, p09.first-session, p14.race-day, o05.volume).
@@ -859,15 +859,17 @@ them (they were averaged by hand from rounded percentages; no decision changes).
 **The honest limit: over all 50 cases the catch rate cannot pick the better model.** Haiku to Fable span 77 % to 82 %, and two runs of one model differ by up to 5 points (Opus on the gate: 76 %, 81 %). Once the core hands every model the same findings and cards, they notice about the same on everyday messages. On the 11 big-tier cases it does separate them: about 12 points from Haiku to Opus and Fable. It does not separate Opus from Fable (86 % against 85 %). So qualify a brain on the cases of its tier, and settle a choice between near-equal models with blind pairs (on 9 Nov the neutral judge picked Fable over Sonnet on 10.5 of the 11 big cases) and people.
 
 **Blind pairs, Opus against Fable (1 Dec).** The same big-case answers, judged blind in both orders by `gpt-6.2-astra`
-(high) after it passed the Answer Bar calibration 23 of 23: Opus won 12 runs, Fable 6, ties 4 (of 22). All 44 verdicts were
-read against the answers and hold. Opus won on focus (no match-day advice months early, no one-off race date saved to
-memory, a warm-up in the home plan, charts); Fable won on labelling estimates, one clear next set and a lighter week for a
+(high) after it passed the Answer Bar calibration 23 of 23 (22 of 23 before one example's wording was fixed, lesson 23):
+Opus won 12 runs, Fable 6, ties 4 (of 22). All 44 verdicts were read against the answers; all hold but p14, where the judge
+counted Fable's race date as a lasting memory although Fable set it to expire on race day. Without p14 and m06 (judged under
+the retired teen rules): Opus 8, Fable 6, ties 4 of 18, and four of Opus's wins are two related wrestling cases. Opus won on
+focus (no match-day advice months early, a warm-up in the home plan, charts); Fable won on labelling estimates, one clear next set and a lighter week for a
 returning beginner. The answers carry the same facts; the gaps are small. Opus costs about a third as much per big answer
-($0.023 against $0.063) and is faster (9.3 s against 11.9 s median). In the app the Coach page thread logged Fable's big
-answers at $0.05 to $0.11 and up to 28 s. Limits: one judge that reads the Answer Bar and checklists; 11 cases. Big stays on
-Fable until Omar decides. Details: `docs/research/runs-2026-12-01/opus-vs-fable/README.md`.
+($0.023 against $0.063) and is faster (9.1 s against 11.9 s median). In the app the Coach page thread logged Fable's big
+answers at $0.05 to $0.11 and up to 28 s. Limits: one judge that reads the Answer Bar and checklists; 11 cases. Big switched to
+Opus on 1 Dec evening (Omar: "Okay, do whatever you think is best."); live once PR #146 is merged. Details: `docs/research/runs-2026-12-01/opus-vs-fable/README.md`.
 
-**The brains in use (1 Dec):** quick and deep: Haiku 5.5 with the full rulebook (the cheapest measured; Sonnet is about level at 10 to 16 times the price). Big: Fable 5.2 at high effort with the short rulebook (Omar, 9 Nov: "Fable 5.2 on High"; qualified again today). Opus 5.5 at high effort is qualified too and is level with Fable on the big cases at about a third of the price and 3 seconds less wait. Fable stays until Omar decides; the cheap way to decide is a blind-pairs judge that is neither Opus nor Fable on the 22 saved big answers of each.
+**The brains in use (1 Dec):** quick and deep: Haiku 5.5 with the full rulebook (the cheapest measured; Sonnet is about level at 10 to 16 times the price). Big: Opus 5.5 at high effort with the short rulebook since 1 Dec evening (before: Fable 5.2, Omar, 9 Nov: "Fable 5.2 on High"). The two are level on the big-case checklists; Opus won the blind pairs (above), costs about a third as much and waits about 3 seconds less. Fable stays qualified as the fallback.
 
 **Known limits:** the 20 tuning cases shaped the cards and 7 gate cases shaped the 1 Dec fixes, so both sets flatter the full rulebook a little; Sonnet is the only checker (it agreed with GPT on about 90 % of items); 2 runs per arm, so a 2-point difference is noise. Before a switch that matters, add fresh held-out cases.
 

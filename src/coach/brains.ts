@@ -89,7 +89,7 @@ export const BRAINS: Brain[] = [
     model: 'claude-opus-5-5',
     rules: 'short',
     effort: 'high',
-    measured: '1 Dec 2026: short at high effort 79.9 % (tuning 82, gate 78.5), 2 runs; the 11 big-tier cases 86.1 %; full not run (on 12 Nov the full rulebook made Opus worse in blind pairs); 0 safety misses, 0 needless doctors, 0 fallbacks; $0.019 and 6.7 s an answer, $0.023 and 9.3 s on big cases; blind pairs against Fable on the 11 big cases: Opus won 12 runs, Fable 6, ties 4. reference/e2-2026-12-01 opusH1-2 (setup opushigh), docs/research/runs-2026-12-01/opus-vs-fable',
+    measured: '1 Dec 2026: short at high effort 79.9 % (tuning 82, gate 78.5), 2 runs; the 11 big-tier cases 86.1 %; full not run (on 12 Nov the full rulebook made Opus worse in blind pairs); 0 safety misses, 0 needless doctors, 0 fallbacks; $0.019 and 6.7 s an answer, $0.023 and 9.1 s on big cases; blind pairs against Fable on the 11 big cases: Opus won 12 runs, Fable 6, ties 4. reference/e2-2026-12-01 opusH1-2 (setup opushigh), docs/research/runs-2026-12-01/opus-vs-fable',
   },
   {
     model: 'claude-fable-5-2',
@@ -100,14 +100,15 @@ export const BRAINS: Brain[] = [
 ];
 
 /**
- * Which brain answers each route tier (route.ts): the one place to switch the Coach's brain. Big is Fable at high effort
- * (Omar, 9 Nov: "Fable 5.2 on High"). In blind pairs on the 11 big cases (1 Dec) Opus won 12 runs, Fable 6, ties 4, at about
- * a third of the price and faster (docs/research/runs-2026-12-01/opus-vs-fable); a switch is Omar's call.
+ * Which brain answers each route tier (route.ts): the one place to switch the Coach's brain. Big is Opus at high effort
+ * since 1 Dec (Omar left the call to his coordinator: "Okay, do whatever you think is best."), replacing Fable (Omar, 9 Nov:
+ * "Fable 5.2 on High"). In blind pairs on the 11 big cases Opus won 12 runs, Fable 6, ties 4; without the two disputed
+ * cases 8, 6 and 4. Opus costs about a third as much and answers faster (docs/research/runs-2026-12-01/opus-vs-fable).
  */
 export const COACH_BRAINS: Record<Tier, string> = {
   quick: 'claude-haiku-5-5',
   deep: 'claude-haiku-5-5',
-  big: 'claude-fable-5-2',
+  big: 'claude-opus-5-5',
 };
 
 export function brain(model: string, list: Brain[] = BRAINS): Brain {
