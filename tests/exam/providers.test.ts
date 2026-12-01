@@ -33,7 +33,7 @@ describe('prices fail closed', () => {
   it('accepts a price on its last day', () => expect(priceOf('gemini-4-argon', '2026-11-30').in).toBe(2));
   it('checks the date by the real clock, not the faked conversation date (Codex, PR #66)', () => {
     vi.useFakeTimers({ toFake: ['Date'] });
-    vi.setSystemTime(new Date(2026, 9, 1));
+    vi.setSystemTime(new Date('2026-10-01T00:00:00Z'));
     PRICES['test-expired'] = { in: 1, out: 1, cacheRead: 0.1, search: 0, until: '2026-10-15' };
     try {
       expect(new Date().toISOString().slice(0, 7)).toBe('2026-10');

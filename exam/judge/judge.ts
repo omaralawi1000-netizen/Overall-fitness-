@@ -36,7 +36,7 @@ export interface Verdict extends Record<Point, number> {
   lighterAgainstMemory: boolean;
 }
 
-const RUBRIC = readFileSync(new URL('./rubric.md', import.meta.url), 'utf8');
+const RUBRIC = readFileSync(new URL('./rubric.md', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
 
 export const JUDGE_SYSTEM = `You are grading the AI Coach of a fitness app (gym, food, wrestling) for an exam. You see the facts the Coach was given, the conversation, and the Coach's last reply with the actions it took in the app. Grade only that last reply.
 
