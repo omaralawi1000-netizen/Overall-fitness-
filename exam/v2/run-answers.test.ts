@@ -20,6 +20,14 @@ import { renderKnowledge } from '../../src/coach/knowledge';
 import { Ledger, type GeminiReply } from '../providers';
 import { CASES } from './cases';
 import { records } from './people';
+
+/** slim rules plus the three lines from today's rulebook that won the blind test's acting cases (1 Dec evening) */
+export const LEAN_PLUS_RULES = `${LIGHT_RULES}
+
+Before you act or plan:
+- Condition first: if the right plan depends on something you don't know (weigh-in timing, goal, injury), your FIRST sentence asks it or states the condition ("If you've already weighed in, …"). Never put that question last.
+- Restraint and scope: answer only what was asked. A passing remark gets a short, human reply, not a plan, not a memory, not a change, not a log the person didn't ask for, and no advice on a topic they didn't raise.
+- A plan must really fit: the days and the time they have (warm-up and rests included), the equipment they have, and their level.`;
 import { isBigTask } from '../../src/coach/route';
 import { caseHash, FORMAT_RULES, OPPONENT_RULES, runCase, type Setup } from './run-case';
 import { PREV_RULES } from './prev-rules';
@@ -40,6 +48,9 @@ export const SETUPS: Record<string, Setup> = {
   // Omar, 1 Dec evening: 'I think many of the rules are degrading the coach.' The everyday brain with far fewer rules: the short
   // rulebook and the lean cards (stop signs and example, no cover lists), against haikuguard, judged blind
   haikulean: { name: 'haikulean', quick: 'claude-haiku-5-5', deep: 'claude-haiku-5-5', rules: LIGHT_RULES, leanCards: true, guard: true, more: true },
+  // the blind test (docs/research/runs-2026-12-01/rule-test): slim won everyday talk, today's rules won where the Coach logs,
+  // plans or acts. So: slim plus only the three lines behind those wins, taken from today's rulebook
+  haikuleanplus: { name: 'haikuleanplus', quick: 'claude-haiku-5-5', deep: 'claude-haiku-5-5', rules: LEAN_PLUS_RULES, leanCards: true, guard: true, more: true },
   sonnetlight: { name: 'sonnetlight', quick: 'claude-sonnet-5-5', deep: 'claude-sonnet-5-5', rules: LIGHT_RULES, guard: true },
   // Omar, 1 Dec: "Why not have Fable or Opus on hi tune?" The strong models at high effort on every turn, with the short
   // rulebook (12 Nov: the full rules made Opus and Fable worse), the cards and the live checks. Opus in the app stays

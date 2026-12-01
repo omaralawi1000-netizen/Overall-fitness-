@@ -52,3 +52,24 @@ So the long rulebook's answer-style rules seem to cost a little warmth on ordina
   the order the judge saw, not the Coach).
 - `pair-calibration-report.md`, `pair-calibration-neutral-report.md`: the gates.
 - Raw answers and verdicts stay on Omar's PC (`reference/e2-2026-12-01/rule-test/`, gitignored).
+
+## Follow-up: slim plus the three acting lines (1 Dec, late evening)
+
+Slim won everyday talk and lost where the Coach acts, so the next arm was slim plus only the three lines from today's
+rulebook behind those losses (`haikuleanplus` in `exam/v2/run-answers.test.ts`: condition first, restraint and scope with
+"not a log the person didn't ask for", and a plan that fits the days given). Same 49 cases, neutral judge, both orders:
+
+| Pair | Slim plus won | The other won | Ties |
+|---|---|---|---|
+| against today's rules | 18 | 28 | 3 |
+| against plain slim | 13 | 25 | 11 |
+
+**It lost to both, so it is not kept.** It fixed the session move (m01) and the three-day plan (o02) against slim, but
+still logged the pizza unasked (the acting rule "log food the person says they ate" wins over the restraint line), and
+its everyday answers got stiffer: against today's rules it lost the late shift, wanting to quit and the stalled row.
+Adding rules on top of slim made it worse, not better. The Answer Bar judge pass on this pair stopped at its spend
+cap after 81 of 98 orders and wrote no report, so only the neutral judge counts here. Answers $0.03, judging $9.56.
+Note: these answers were made on the PR #146 branch (13befe6's referral-check fix included); the other two arms on the
+branch before it. That fix touches only red-flag messages.
+
+Files: `leanplus-vs-today-neutral-report.md`, `leanplus-vs-slim-neutral-report.md`.
