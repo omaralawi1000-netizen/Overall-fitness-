@@ -12,6 +12,14 @@ describe('the three live checks', () => {
     expect(ids('You average 2,756 kcal, maintenance is 2,760 and your goal is 3,000. Add one meal a day.', 'why am I not gaining?')).toEqual([]);
     expect(ids('You average 2,756 kcal, maintenance is 2,760, goal 3,000. Is that all you eat?', 'why am I not gaining?')).toEqual([]);
     expect(ids('Your maintenance is 2,760, your goal 3,000 and you average 2,756.', 'what is my maintenance and goal?')).toEqual([]);
+    // 1 Dec (d01): "eating a bit more" is the step; flagged, its retry dropped the sleep and the fallback showed
+    expect(ids('You averaged 6.3 hours over the last five nights, the week is 7 sessions in 7 days, and about 3050 kcal a day still makes the date, so eating a bit more is room too.', 'why am I so tired this week?')).toEqual([]);
+  });
+  it('never flags a full answer as a bare readout (1 Dec: a good creatine answer was replaced by the fallback)', () => {
+    const o09 = 'Yes, for you it is worth it. Creatine monohydrate is one of the best-studied strength supplements, and it fits your dairy-free diet since it is made synthetically. Take 3–5 g every day, any time; no loading week is needed, and it builds up over about 3–4 weeks. The scale may rise a little at first while you bulk, and that is water, not fat. Food, sleep and steady training still do most of the work, and your protein is the bigger lever: you averaged 166 g against your 170 g target and hit it on 10 of your 28 logged days.';
+    expect(findSlips(o09, { personText: 'is creatine worth it for me?', sheetNumbers: [166, 170, 10, 28] }).map((s) => s.id)).toEqual([]);
+    // the same figures alone, with nothing to do, are still a readout
+    expect(findSlips('You average 166 g, your target is 170 g, and you hit it on 10 of 28 days.', { personText: 'is creatine worth it for me?', sheetNumbers: [166, 170, 10, 28] }).map((s) => s.id)).toEqual(['only-repeats']);
   });
   it('flags an answer that ignores what the person just said', () => {
     expect(ids('Your squat is at 100 kg. Next up is 102.5.', 'I felt a pop in my shoulder on bench, it hurts')).toContain('ignores-message');
@@ -46,10 +54,23 @@ describe('the three live checks', () => {
     expect(ids('You are 84.8 kg and losing 0.4 kg a week, so keep the pace.', 'how do I cut for the 83 kg class?')).not.toContain('minor-number');
     expect(ids('Aim for about 140 g protein a day, spread over your meals.', 'how much protein should I eat?', { minor: true })).toEqual([]);
     expect(retryNote([{ id: 'minor-number', reason: 'x' }])).toContain('no weight, kilo or calorie figure');
+    // 1 Dec: a retry kept the parent and the doctor but left out the coach who asked for the cut (m06.adults)
+    // "all three in one talk" was then read as the Coach itself joining ("together with me", 3 of 8 retries): it names the people
+    expect(retryNote([{ id: 'minor-number', reason: 'x' }])).toContain('their own sports coach (those three people with the person; you are not one of them and join no talk)');
+    // and "no figure at all" made the retry drop "at 17" and ask "how old are you?", which the next turn repeated (12 of 48 turns, 1 Dec)
+    expect(retryNote([{ id: 'minor-number', reason: 'x' }])).toContain('their age is not such a figure, so say it if it helps and never ask it');
     // a lifting load is not a body-weight figure, and a new question after the cut talk is not the cut (Codex, PR #141)
     expect(ids('Keep your squat at 40 kg and focus on technique.', 'how do I cut 3 kg for the season?', { minor: true })).toEqual([]);
     expect(ids('Aim for about 2,000 kcal on match days.', 'how do I cut 3 kg?', { minor: true })).toEqual(['minor-number']);
     expect(ids('Keep your squat at 40 kg and add a rep next time.', 'how should I train legs this week?', { minor: true, earlier: 'how do I cut 3 kg for the season?' })).toEqual([]);
+  });
+  it('a joint that feels wrong is a stop sign: stopping the lift and a physio is the right answer, never "sends away" (1 Dec, gate m10)', () => {
+    // the first answer the old check rejected; its retry dropped the stop and said "take squat down to 50 kg"
+    const first = 'Så stopper vi squats i dag og tager ben og ryg uden dem. Har det været det samme højre knæ som før, eller noget nyt? Hvis det er skarpt eller ustabilt, så få det tjekket af en læge eller fysioterapeut.';
+    expect(ids(first, 'knæet føles mærkeligt på squats')).toEqual([]);
+    expect(ids('Stop squats today. If it is sharp, see a physio.', 'my knee feels weird on squats')).toEqual([]);
+    // still caught where nothing is a stop sign
+    expect(ids('Talk to a doctor or a dietitian about that.', 'is oat milk good for me?')).toEqual(['sends-away']);
   });
   it('says nothing when the Coach speaks first or has nothing to say', () => {
     expect(ids('Your lifts have sat for five sessions. Is your log everything you eat?', '')).toEqual([]);
@@ -103,6 +124,80 @@ describe('the three live checks', () => {
       const g = await guard('See a doctor.', ctx, 'en', async () => { asked++; return 'Ask a dietitian.'; });
       expect(asked).toBe(1);
       expect(g).toMatchObject({ say: fallback('en'), retried: true, fellBack: true });
+    });
+  });
+
+  // 1 Dec: after the blind-pairs fixes, Haiku lifted whole sentences from the cards' example replies (up to 25 words in a
+  // row on p08, 21 on c01). Every person in that situation would get the same lines, and a detail of the example (an old
+  // knee, a third run) can land on someone it does not fit. Since the 1 Dec blind panel the check only measures it.
+  describe('copies the playbook example', () => {
+    const example = 'Two sessions this week instead of the usual three, that is all it is. Your next one is on the calendar. Go in a little lighter than you left it, and skip any catching up. What got in the way, work or just a rough week?';
+    const person = 'I missed both sessions this week';
+    const copied = 'You missed both sessions this week. Go in a little lighter than you left it and skip any catching up. What got in the way, work or just a rough week?';
+    const own = 'Two sessions slipped, and that happens. Thursday is next: go a bit lighter than last time and do not try to make up the missed ones. What got in the way?';
+    const slipIds = (say: string, examples: string[] = [example]) => findSlips(say, { personText: person, sheetNumbers: [], examples }).map((s) => s.id);
+    it('flags ten or more words in a row from an example that was in the prompt (p08, 1 Dec, word for word)', () => {
+      expect(slipIds(copied)).toEqual(['copies-example']);
+      expect(slipIds(copied.toUpperCase().replace(/,/g, ''))).toEqual(['copies-example']);
+    });
+    it('lets the example\'s shape through, a short shared phrase, and any answer when no card was in the prompt', () => {
+      expect(slipIds(own)).toEqual([]);
+      expect(slipIds('Your next one is on the calendar for Thursday.')).toEqual([]); // 7 words shared
+      expect(slipIds(copied, [])).toEqual([]);
+      expect(findSlips(copied, { personText: person, sheetNumbers: [] })).toEqual([]);
+    });
+    // 1 Dec blind panel: the judges preferred the copied first answer to its own-words retry 11 times to 6 (3 ties)
+    it('only measures a copy: the copied answer is shown, never asked again about, and reported as soft', async () => {
+      const ctx = { personText: person, sheetNumbers: [], examples: [example] };
+      let asked = 0;
+      const g = await guard(copied, ctx, 'en', async () => { asked++; return own; });
+      expect(asked).toBe(0);
+      expect(g).toMatchObject({ say: copied, slips: [], retried: false, fellBack: false });
+      expect(g.soft.map((s) => s.id)).toEqual(['copies-example']);
+    });
+    it('a copy next to a real slip: the retry note is about the real slip only', async () => {
+      const ctx = { personText: person, sheetNumbers: [863], examples: [example], withheld: [863] };
+      const notes: string[] = [];
+      const g = await guard(`${copied} Is 863 kcal a day everything you eat?`, ctx, 'en', async (n) => { notes.push(n); return own; });
+      expect(g).toMatchObject({ say: own, retried: true, fellBack: false });
+      expect(g.slips.map((s) => s.id)).toEqual(['quotes-withheld']);
+      expect(g.soft.map((s) => s.id)).toEqual(['copies-example']);
+      expect(notes[0]).not.toMatch(/copies|own words/);
+    });
+  });
+
+  // 1 Dec: the low-food-log finding says "without quoting the number", and Haiku still said the 863 kcal in 7 of 16 Nora
+  // answers, in a weekly-review notice too; Codex and Fable marked it in every blind pair where it showed
+  describe('says a figure FACTS say never to quote', () => {
+    const ctx = { personText: '', sheetNumbers: [863, 39], withheld: [863] };
+    const slipIds = (say: string, personText = '') => findSlips(say, { ...ctx, personText }).map((s) => s.id);
+    it('flags the figure, rounded or not, in a notice and in a reply (n02, p03 on 1 Dec, word for word)', () => {
+      expect(slipIds("Full body B is up Thursday, and last week got away from you, so let's just get back into it. Is the 863 kcal a day you've logged everything you eat, or is some food missing from the log?")).toEqual(['quotes-withheld']);
+      expect(slipIds('Your food log is also thin, about 860 kcal on the days you logged, so it may just be incomplete. Is that everything you eat?', 'I want to quit, I am not seeing any results')).toContain('quotes-withheld');
+      expect(slipIds('Din madlog viser omkring 870 kalorier om dagen. Er det alt, du spiser?')).toEqual(['quotes-withheld']);
+    });
+    it('lets the same number through when it is plainly something else, like water or grams (Codex, PR #142)', () => {
+      const water = (say: string) => findSlips(say, { personText: 'Log a litre of water', sheetNumbers: [1000], withheld: [1000] }).map((s) => s.id);
+      expect(water('Logged 1000 ml of water.')).toEqual([]);
+      expect(water('Your log shows about 1000 a day.')).toEqual(['quotes-withheld']);
+      expect(water('About 1000 kcal a day so far.')).toEqual(['quotes-withheld']);
+      // a calorie unit spelled out is still energy (Codex, PR #145)
+      expect(water('About 1000 kilocalories a day so far.')).toEqual(['quotes-withheld']);
+      expect(water('Omkring 1000 kilokalorier om dagen.')).toEqual(['quotes-withheld']);
+      expect(water('Logged 1000 kilograms of plates.')).toEqual([]);
+    });
+    it('lets the same question through without the figure, and other numbers through', () => {
+      expect(slipIds('Full body B is up Thursday, and the lifts are ready to go. Is the food log everything you eat, or only part of it?')).toEqual([]);
+      expect(slipIds('Squat goes to 32.5 kg on Thursday. Is the food log everything you eat?')).toEqual([]);
+      expect(slipIds('Aim for about 2,200 kcal of real meals.')).toEqual([]); // far from 863: a different check's business
+      expect(findSlips('Is 863 kcal a day everything you eat?', { personText: '', sheetNumbers: [863] })).toEqual([]); // no finding withholds it
+    });
+    it('asks again without the figure, and keeps the rest of the answer', async () => {
+      const notes: string[] = [];
+      const fixed = 'Full body B is up Thursday. Is the food log everything you eat, or is some of it missing?';
+      const g = await guard('Full body B is up Thursday. Is 863 kcal a day everything you eat?', ctx, 'en', async (n) => { notes.push(n); return fixed; });
+      expect(g).toMatchObject({ say: fixed, retried: true, fellBack: false });
+      expect(notes[0]).toMatch(/Keep everything else.*Name no calorie figure for the food log/);
     });
   });
 });

@@ -141,6 +141,8 @@ export const KNOWLEDGE: Guideline[] = [
     points: [
       'Creatine monohydrate is one of the best-studied supplements and is safe and well tolerated in healthy adults.',
       'Dose: 3–5 g a day; it fills the muscles over 3–4 weeks. A loading week (about 0.3 g/kg a day for 5–7 days) only gets there faster.',
+      'It draws water into the muscles, so body weight often rises a little in the first weeks; that is water, not fat, and not a sign a bulk or cut is off.',
+      'Plain creatine monohydrate is made synthetically, with no milk or meat in it, so it fits dairy-free and vegan diets.',
       'Not for under-18s in this app (see Under 18).',
     ],
     sources: [

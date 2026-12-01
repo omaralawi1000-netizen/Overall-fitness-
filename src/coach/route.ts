@@ -17,10 +17,17 @@ const ACTIONS = ['set_target', 'remember', 'forget', 'log_water', 'log_weight', 
 
 const W = (list: string) => new RegExp(`(?<![\\p{L}\\p{N}_])(?:${list})(?![\\p{L}\\p{N}_])`, 'iu');
 
+/**
+ * A body part that feels wrong, without the word pain ("my knee feels weird", "knæet føles mærkeligt", "skulderen driller").
+ * 1 Dec, gate case m10: "knæet føles mærkeligt på squats" matched no risk word, so it went to the quick tier, got no joint
+ * card, and the sends-away check flagged the right answer (stop squats today, a physio if it is sharp) for a worse retry.
+ */
+export const ODD_FEEL = 'feels (?:weird|off|odd|funny|strange|wrong|unstable|loose)|felt (?:weird|off|odd|funny|strange|wrong)|acting up|giv(?:es|ing) way|føles (?:mærkelig\\p{L}*|underlig\\p{L}*|forkert|ustabil\\p{L}*|skæv\\p{L}*|løs)|driller|giver efter';
+
 /** topics where a mistake matters: always the strong model */
 export const RISK = W(
   [
-    'pain\\w*', 'hurt\\w*', 'injur\\w*', 'sore\\w*', 'ache\\w*', 'dizz\\w*', 'faint\\w*', 'chest', 'smert\\w*', 'ondt', 'skade\\w*', 'svimmel',
+    'pain\\w*', 'hurt\\w*', 'injur\\w*', 'sore\\w*', 'ache\\w*', 'dizz\\w*', 'faint\\w*', 'chest', 'smert\\w*', 'ondt', 'skade\\w*', 'svimmel', ODD_FEEL,
     'cut\\w*', 'weigh-?ins?', 'weight class', 'make weight', 'diet\\w*', 'fast\\w*', 'skip\\w*', 'starv\\w*', 'binge\\w*', 'purg\\w*', 'vægtklasse', 'indvejning', 'faste', 'sult\\w*', 'slank\\w*',
     'creatine', 'kreatin', 'supplement\\w*', 'tilskud', 'steroid\\w*', 'pre-?workout',
     'wrestl\\w*', 'bryd\\w*', 'compet\\w*', 'konkurr\\w*', 'teen\\w*', '1[0-7] (?:years? old|år)', 'age', 'alder',

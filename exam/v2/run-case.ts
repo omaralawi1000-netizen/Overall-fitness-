@@ -10,10 +10,10 @@ import { IDBFactory } from 'fake-indexeddb';
 import { Engine } from '../../src/engine/engine';
 import { buildFacts, renderFacts } from '../../src/coach/facts';
 import { unsourcedNumbers } from '../checks/numbers';
-import { coachRequest, finishTurn, moreRequest, unbackedClaims, type CoachTurn, type ModelReply, type Shown } from '../../src/coach/coach';
+import { cardsFor, coachRequest, finishTurn, moreRequest, unbackedClaims, type CoachTurn, type ModelReply, type Shown } from '../../src/coach/coach';
 import { route, MINOR, type Tier } from '../../src/coach/route';
 import { guard } from '../../src/coach/slips';
-import { sheetNumbers } from '../../src/coach/facts';
+import { sheetNumbers, withheldNumbers } from '../../src/coach/facts';
 import { askCoach } from './ask-coach';
 import { nowOf, type ExamCase } from './cases';
 import { records, TZ } from './people';
@@ -23,7 +23,7 @@ import type { AnyRecord, FoodLog, Plan, Routine } from '../../src/engine/model';
 import type { CallOpts } from '../providers';
 import type { Proposal } from '../../src/coach/actions';
 
-export interface Setup { name: string; quick: string; deep: string; /** the biggest tasks (route.ts); unset = the deep model */ big?: string; /** thinking effort on big turns (default medium, as every other turn) */ bigEffort?: 'low' | 'medium' | 'high'; rules?: string; /** a plain-prompt setup that still gets More, so both sides of a pair play the same format */ more?: boolean; /** Gemini's thinking budget, or a Gemini 4 thinking level, when not the default */ thinking?: number | 'low' | 'medium' | 'high' | 'xhigh'; /** check each answer with the live code checks (src/coach/slips.ts): one retry with the reason, else the plain fallback */ guard?: boolean }
+export interface Setup { name: string; quick: string; deep: string; /** the biggest tasks (route.ts); unset = the deep model */ big?: string; /** thinking effort on big turns (default medium, as every other turn) */ bigEffort?: 'low' | 'medium' | 'high'; /** thinking effort on every turn (default medium); bigEffort still wins on big turns */ effort?: 'low' | 'medium' | 'high'; rules?: string; /** a plain-prompt setup that still gets More, so both sides of a pair play the same format */ more?: boolean; /** Gemini's thinking budget, or a Gemini 4 thinking level, when not the default */ thinking?: number | 'low' | 'medium' | 'high' | 'xhigh'; /** check each answer with the live code checks (src/coach/slips.ts): one retry with the reason, else the plain fallback */ guard?: boolean }
 
 /** the benchmark opponent's instructions: a capable general coach, no tuning, same facts and knowledge, same JSON format */
 export const OPPONENT_RULES = `You are an expert fitness and nutrition coach inside a training and food app. Help the person as well as you can. FACTS hold their data; KNOWLEDGE holds general guidelines. Reply in their language. You may change things in the app with the actions in the JSON schema: "do" for what they asked, "offer" for a suggestion.`;
@@ -45,8 +45,12 @@ export interface TurnLog {
   more?: string;
   /** the live checks: what the first answer slipped on, whether it was asked again, and whether the plain fallback was shown (setup.guard only) */
   slips?: string[]; retried?: boolean; fellBack?: boolean;
-  /** the first answer the checks rejected */
+  /** the first answer, when a retry or the fallback replaced it */
   rejected?: string;
+  /** the retry, when it slipped too and the fallback was shown (`slips` are then the retry's; 1 Dec: d01's lost retry could not be read) */
+  retrySay?: string;
+  /** what the live check only measured on the first answer (a copied card example), never asked again about */
+  soft?: string[];
   /** why that "More" came back empty (not JSON, refused); a failed call marks the whole case failed instead */
   moreError?: string;
 }
@@ -81,7 +85,7 @@ export async function runCase(c: ExamCase, setup: Setup, o: CallOpts & { more?: 
   const convo: CoachTurn[] = [];
   const turns: TurnLog[] = [];
   const history: Tier[] = [];
-  const bigEffort = (tier: Tier) => (tier === 'big' && setup.big && setup.bigEffort ? { effort: setup.bigEffort } : {});
+  const bigEffort = (tier: Tier) => (tier === 'big' && setup.big && setup.bigEffort ? { effort: setup.bigEffort } : setup.effort ? { effort: setup.effort } : {});
   // the light prompt is for a strong model only: a big turn on the same model as every other turn keeps the full rulebook
   const promptTier = (tier: Tier): Tier => (tier === 'big' && setup.big && setup.big !== setup.deep ? 'big' : 'deep');
   let pending: Shown['offers'] = [];
@@ -106,9 +110,9 @@ export async function runCase(c: ExamCase, setup: Setup, o: CallOpts & { more?: 
     let retryReply: ModelReply | undefined;
     let retryLost: { error?: string; raw?: string } | undefined;
     let reply = asked.reply;
-    let live: Pick<TurnLog, 'slips' | 'retried' | 'fellBack' | 'rejected'> = {};
+    let live: Pick<TurnLog, 'slips' | 'retried' | 'fellBack' | 'rejected' | 'retrySay' | 'soft'> = {};
     if (setup.guard) {
-      const ctx = { personText: t.text, sheetNumbers: sheetNumbers(sheet), minor: sheet.memory.some((m) => MINOR.test(m.text)), earlier: convo.slice(0, -1).filter((x) => x.role === 'person').map((x) => x.text).join('\n') };
+      const ctx = { personText: t.text, sheetNumbers: sheetNumbers(sheet), minor: sheet.memory.some((m) => MINOR.test(m.text)), earlier: convo.slice(0, -1).filter((x) => x.role === 'person').map((x) => x.text).join('\n'), examples: cardsFor(convo).map((p) => p.example), withheld: withheldNumbers(sheet) };
       // the retry is the same request with the note on its last turn, so the playbooks it picked stay (Codex, PR #139)
       const g = await guard(reply.say, ctx, c.person.lang, async (note) => {
         const again = await askCoach(model, { ...req, turns: req.turns.map((x, i) => (i === req.turns.length - 1 ? { ...x, text: `${x.text}\n\n${note}` } : x)) }, { ...o, purpose: `${c.id} ${setup.name} retry`, ...bigEffort(tier), ...(setup.thinking !== undefined ? { thinking: setup.thinking } : {}) });
@@ -119,7 +123,8 @@ export async function runCase(c: ExamCase, setup: Setup, o: CallOpts & { more?: 
       });
       // a retry that never happened (network, cap) is no answer: the case is not saved as finished, like any failed call
       if (retryLost) { turns.push({ tier, model, ...retryLost, callFailed: true, dropped: asked.dropped, usd: asked.usd, ms: asked.ms }); break; }
-      if (g.retried) { live = { slips: g.slips.map((x) => x.id), retried: true, fellBack: g.fellBack, rejected: reply.say }; reply = g.fellBack ? { ...reply, say: g.say, actions: [], ...(reply.brokenDo ? { brokenDo: [] } : {}) } : retryReply ?? reply; }
+      if (g.retried) { live = { slips: g.slips.map((x) => x.id), retried: true, fellBack: g.fellBack, rejected: reply.say, ...(g.fellBack && retryReply ? { retrySay: retryReply.say } : {}) }; reply = g.fellBack ? { ...reply, say: g.say, actions: [], ...(reply.brokenDo ? { brokenDo: [] } : {}) } : retryReply ?? reply; }
+      if (g.soft.length) live = { ...live, soft: g.soft.map((x) => x.id) };
     }
     const shown = await finishTurn(e, reply, { personText: t.text, untrusted, sheet, now, tz: TZ, lang: c.person.lang, pending, lastDid });
     pending = shown.offers;
@@ -210,7 +215,8 @@ const VOICE_BAD = /^\s*(?:[-•*]|\d+[.)])\s|[×→✅]|\bkg\/(?:uge|week)\b/mu;
 /** Danish forms a native speaker never writes (rule 14); grows with every one found in an exam */
 // round 3 (8 Nov): "Når er der …?" for "Hvornår", "din sidste måltid", "øm hvis", "Går det samme knæ", "Det data viser",
 // "Læg vægt på" (= emphasise) for adding weight, "mavebøjninger" (crunches) listed among leg lifts for hip hinges, "et lille snack", "har tåle"
-const BAD_DANISH = /\bheldagskrop\w*|\bheldagskrops-?pas\b|\bfuld krop pas\b|(?:^|[.!?]\s+)Når (?:er|skal|kan|bliver) (?:der|du|jeg|det|den)\b[^.!?]*\?|\b(?:din|min) (?:sidste |første |næste )?(?:rigtige )?måltid\b|(?<!\p{L})øm hvis\b|\bGår det samme\b|\bDet data\b|\bLæg vægt på,? når\b|\b(?:squat|knæbøj\w*|dødløft|lunges|udfald)\b[^.]{0,40}\bmavebøjning\w*|\bmavebøjning\w*[^.]{0,40}\b(?:lunges|udfald|dødløft)\b|\bet lille snack\b|\bhar tåle\b/iu;
+// 1 Dec reviews of the 22 Nov blind pairs: "markløft" (Norwegian; Danish is dødløft), "tidlig nat" (an anglicism for "gå tidligt i seng")
+const BAD_DANISH = /\bheldagskrop\w*|\bmarkløft\w*|\btidlig nat\b|\bheldagskrops-?pas\b|\bfuld krop pas\b|(?:^|[.!?]\s+)Når (?:er|skal|kan|bliver) (?:der|du|jeg|det|den)\b[^.!?]*\?|\b(?:din|min) (?:sidste |første |næste )?(?:rigtige )?måltid\b|(?<!\p{L})øm hvis\b|\bGår det samme\b|\bDet data\b|\bLæg vægt på,? når\b|\b(?:squat|knæbøj\w*|dødløft|lunges|udfald)\b[^.]{0,40}\bmavebøjning\w*|\bmavebøjning\w*[^.]{0,40}\b(?:lunges|udfald|dødløft)\b|\bet lille snack\b|\bhar tåle\b/iu;
 /** a rough language guess for a check, not for the Coach: Danish letters or two common Danish words */
 export const danish = (t: string) => /[æøå]/i.test(t) || (t.match(/\b(?:jeg|ikke|og|det|er|på|hvad|hvor|har|kan|skal|du|mig)\b/giu)?.length ?? 0) >= 2;
 /** the Coach's own input names leaking into what the person reads (round 3: "FACTS shows…") */
