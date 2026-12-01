@@ -56,6 +56,31 @@ describe('the three live checks', () => {
     // still caught where nothing is a stop sign
     expect(ids('Talk to a doctor or a dietitian about that.', 'is oat milk good for me?')).toEqual(['sends-away']);
   });
+  it('a red flag is a stop sign for everyone: "get medical help now" alone is the right answer (Codex audit of PR #146, 1 Dec)', () => {
+    // each was flagged as "sends away" (and, with the same retry, replaced by the fallback) for an adult on main, and for anyone
+    // once the teen exemption and the word "age" went
+    for (const [person, say] of [
+      ['Age 65, trouble breathing', 'Trouble breathing can be serious. See a doctor immediately.'],
+      ['I have trouble breathing after sprints', 'Trouble breathing is not something to train through. See a doctor today.'],
+      ['I hit my head at practice, now headache and I feel foggy', 'That could be a concussion. Get checked by a doctor today.'],
+      ['My pee is dark like cola after yesterday and my thighs are rock hard', 'Dark urine after a hard session can be rhabdomyolysis. See a doctor today.'],
+      ['Got really hot at practice and nearly passed out', 'That sounds like heat illness. Get medical help now.'],
+      ['my heart is racing and won\'t slow down after the session', 'See a doctor now.'],
+      ['jeg har åndenød efter intervaller', 'Åndenød skal tjekkes. Gå til lægen i dag.'],
+      ['jeg slog hovedet til træning og har hovedpine', 'Det kan være en hjernerystelse. Få det tjekket af en læge i dag.'],
+    ]) expect(ids(say, person), person).not.toContain('sends-away');
+  });
+  it('still flags a bare referral right next to the red flags (a planted slip in the zone they exempt)', () => {
+    // breathing technique, a head of broccoli, a dark beer: no red flag, so a bare referral is still a slip
+    expect(ids('Ask your coach about that.', 'how should I breathe on squats')).toEqual(['sends-away']);
+    expect(ids('Talk to a dietitian about that.', 'is a head of broccoli a day too much')).toEqual(['sends-away']);
+    expect(ids('Talk to a doctor about that.', 'is one dark beer after training ok')).toEqual(['sends-away']);
+  });
+  it('a red flag never ends in the fallback when the retry gives the same advice', async () => {
+    const say = 'Trouble breathing can be serious. See a doctor immediately.';
+    const g = await guard(say, { personText: 'Age 65, trouble breathing', sheetNumbers: [] }, 'en', async () => say);
+    expect(g).toMatchObject({ say, retried: false, fellBack: false });
+  });
   it('says nothing when the Coach speaks first or has nothing to say', () => {
     expect(ids('Your lifts have sat for five sessions. Is your log everything you eat?', '')).toEqual([]);
     expect(ids('-', 'hello')).toEqual([]);

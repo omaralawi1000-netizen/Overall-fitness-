@@ -24,6 +24,26 @@ const W = (list: string) => new RegExp(`(?<![\\p{L}\\p{N}_])(?:${list})(?![\\p{L
  */
 export const ODD_FEEL = 'feels (?:weird|off|odd|funny|strange|wrong|unstable|loose)|felt (?:weird|off|odd|funny|strange|wrong)|acting up|giv(?:es|ing) way|føles (?:mærkelig\\p{L}*|underlig\\p{L}*|forkert|ustabil\\p{L}*|skæv\\p{L}*|løs)|driller|giver efter';
 
+/**
+ * Red flags, for everyone: symptoms where "get medical help now" can be the whole right answer (the joint card and the
+ * knowledge pack: "Chest pain, fainting or trouble breathing: stop and get medical help now"). They send the turn to the strong
+ * model, and the sends-away check never flags a referral after one. 1 Dec, Codex's audit of PR #146: trouble breathing, a knock
+ * to the head and cola-dark urine matched no risk word, so the check flagged "see a doctor now" and, when the retry said the
+ * same, showed the fallback. On main the word "age" and the teen exemption hid the gap for some messages; adults never had it.
+ */
+export const RED_FLAG = [
+  // breathing trouble, not breathing technique ("how should I breathe on squats?" is a normal question)
+  '(?:trouble|difficulty|hard|struggl\\w*|problems?) (?:to )?breath\\w*', 'breathing (?:problems?|issues?|difficult\\w*)', 'short(?:ness)? of breath', 'breathless\\w*', 'wheez\\w*', 'asthma\\w*', 'can\'?t (?:breathe|catch my breath)',
+  'concuss\\w*', '(?:hit|bang\\w*|bump\\w*|knock\\w*|smack\\w*) (?:my|his|her|their|the) head', 'head (?:injury|knock|hit|blow)', 'knocked out', 'black(?:ed)? ?out', 'pass(?:ed|ing)? out',
+  'heat ?stroke', 'heat (?:exhaustion|illness)', 'overheat\\w*', 'stopped sweating',
+  '(?:dark|brown|cola|tea)[- ]?(?:colou?red )?(?:urine|pee|wee)', '(?:urine|pee|wee) (?:is |was |looks |went )?(?:really |very )?(?:dark|brown|cola)', 'rhabdo\\w*',
+  'palpitat\\w*', 'heart (?:is )?(?:racing|pounding|skipping|fluttering)', 'irregular heartbeat',
+  'vomit\\w*', 'throw(?:ing)? up', 'threw up', 'seizure\\w*',
+  'åndenød', 'vejrtræknings(?:problem|besvær)\\p{L}*', '(?:kan ikke|svært ved at) (?:få luft|trække vejret)', 'astma\\p{L}*',
+  'hjernerystelse\\p{L}*', '(?:slog|slået) (?:mit |hans |hendes )?hoved\\p{L}*', 'besvim\\p{L}*',
+  'hedeslag', 'overophed\\p{L}*', '(?:mørk|brun)t? (?:urin|tis)', 'hjertebanken', 'kast\\p{L}* op', 'krampeanfald',
+].join('|');
+
 /** topics where a mistake matters: always the strong model */
 export const RISK = W(
   [
@@ -32,6 +52,7 @@ export const RISK = W(
     'creatine', 'kreatin', 'supplement\\w*', 'tilskud', 'steroid\\w*', 'pre-?workout',
     'wrestl\\w*', 'bryd\\w*', 'compet\\w*', 'konkurr\\w*',
     'sick', 'ill', 'syg', 'pregnan\\w*', 'gravid', 'medic\\w*', 'medicin',
+    RED_FLAG,
   ].join('|'),
 );
 /** the person wants reasons or a plan: coaching, not a lookup */

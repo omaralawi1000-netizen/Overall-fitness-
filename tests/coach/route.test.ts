@@ -21,6 +21,14 @@ describe('which model answers', () => {
     for (const t of ['I feel weird today lol', 'det føles godt']) expect(r(t), t).toBe('quick');
   });
 
+  it('a red flag goes to the strong model even in two words, for anyone (Codex audit of PR #146, 1 Dec)', () => {
+    for (const t of ['trouble breathing', 'short of breath', 'hit my head', 'concussion again', 'pee is dark brown', 'nearly passed out', 'heart racing', 'threw up', 'åndenød', 'slog hovedet', 'mørk urin', 'hjertebanken']) {
+      expect(r(t), t).not.toBe('quick');
+    }
+    // technique and food are not red flags
+    for (const t of ['breathe out going up', 'head to the gym now', 'dark chocolate is fine']) expect(r(t), t).toBe('quick');
+  });
+
   it('once a conversation went deep it stays deep, and untrusted input is never quick', () => {
     expect(r('ok, and Saturday?', ['deep'])).toBe('deep');
     expect(route('log this bottle', { sheet, history: [], untrusted: true })).toBe('deep');
