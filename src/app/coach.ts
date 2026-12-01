@@ -94,6 +94,11 @@ let talk: Talk = get<Talk>(K.talk, newTalk());
 let msgs: Msg[] = get<Msg[]>(K.msgs, []);
 /** the newest answer as built, with its fact sheet: More needs it, so More is offered only under the newest answer this session */
 let last: { id: string; answer: Answer } | null = null;
+/** the same change, field by field (key order ignored): a different change of the same kind must not retire an offer (Codex, PR #144) */
+const same = (x: unknown, y: unknown): boolean => {
+  const norm = (v: unknown): unknown => (v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => a.localeCompare(b)).map(([k, w]) => [k, norm(w)])) : Array.isArray(v) ? v.map(norm) : v);
+  return JSON.stringify(norm(x)) === JSON.stringify(norm(y));
+};
 // pruned cards leave the page too, so no button on screen points at a message that is no longer kept (Codex, PR #144)
 const keep = () => {
   const cut = msgs.length - 80;
@@ -257,7 +262,7 @@ async function talkTo(text: string, again?: HTMLElement) {
   if (prev) redraw(prev); // its More button goes
   // an offer the person accepted in words is done: retire its Apply button so a tap can't apply it twice (Codex, PR #144)
   for (const o of offered) {
-    if (!a.shown.did.some((d) => d.name === o.proposal.name)) continue;
+    if (!a.shown.did.some((d) => same(d.proposal, o.proposal))) continue;
     const held = msgs.find((x) => x.a?.offer?.id === o.id);
     if (held?.a?.offer && !held.a.offer.applied) { held.a.offer.applied = true; keep(); redraw(held.id); }
   }
