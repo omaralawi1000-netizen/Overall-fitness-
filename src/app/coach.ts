@@ -201,7 +201,8 @@ async function talkTo(text: string, again?: HTMLElement) {
   const wait = drawNote('<span class="dots"><i></i><i></i><i></i></span>');
   toBottom();
   const earlier = talk.convo.slice();
-  const r = await send(e, talk, text, { ask, now: now(), tz: tz(), lang: LANG });
+  let r: Awaited<ReturnType<typeof send>>;
+  try { r = await send(e, talk, text, { ask, now: now(), tz: tz(), lang: LANG }); } catch { r = { ok: false, error: LANG === 'da' ? 'Noget gik galt. Prøv igen.' : 'Something went wrong. Try again.', usd: 0 }; }
   wait.remove();
   busy = false; go.disabled = false;
   if (!r.ok) {
@@ -253,7 +254,11 @@ log.addEventListener('click', async (ev) => {
     const r = c.ok ? await apply(e, c, a.offer.id, { now: now(), tz: tz() }) : { failed: c.reason };
     if ('did' in r) {
       a.offer.applied = true; a.did.push({ actionId: r.did.actionId, label: r.did.label });
-      if (last?.id === m.id) { talk.pending = []; talk.lastDid = [a.offer.proposal.name]; const lt = talk.convo.at(-1); if (lt?.role === 'coach') lt.text += LANG === 'da' ? '\n\n(Personen trykkede Anvend.)' : '\n\n(The person tapped Apply.)'; }
+      // matched by the offer itself, not by `last` (which a reload clears): a later "yes" must never apply it twice (Codex, PR #144)
+      if (talk.pending.some((o) => o.id === a.offer!.id)) {
+        talk.pending = []; talk.lastDid = [a.offer.proposal.name];
+        const lt = talk.convo.at(-1); if (lt?.role === 'coach') lt.text += LANG === 'da' ? '\n\n(Personen trykkede Anvend.)' : '\n\n(The person tapped Apply.)';
+      }
       keep(); redraw(m.id); dataLine();
     } else toast(t('failedApply'));
     return;
@@ -294,7 +299,7 @@ function askWhy(m: Msg) {
 const fit = () => { say.style.height = 'auto'; say.style.height = Math.min(say.scrollHeight, 160) + 'px'; };
 say.addEventListener('input', fit);
 say.addEventListener('keydown', (ev) => { if (ev.key === 'Enter' && !ev.shiftKey && !matchMedia('(pointer: coarse)').matches) { ev.preventDefault(); $<HTMLFormElement>('#bar').requestSubmit(); } });
-$('#bar').addEventListener('submit', (ev) => { ev.preventDefault(); const v = say.value.trim(); if (!v) return; say.value = ''; fit(); void talkTo(v); });
+$('#bar').addEventListener('submit', (ev) => { ev.preventDefault(); const v = say.value.trim(); if (!v || busy) return; /* busy: the draft stays (Codex, PR #144) */ say.value = ''; fit(); void talkTo(v); });
 
 // ── settings ──
 function paintSheet() {
@@ -353,7 +358,8 @@ $('#langSeg').addEventListener('click', (ev) => {
   LANG = l; try { localStorage.setItem('a2:lang', l); } catch { /* blocked: this session only */ } words(); paintSheet(); dataLine();
   log.innerHTML = ''; if (msgs.length) msgs.forEach((m) => (m.role === 'me' ? drawMe(m, false) : drawCo(m, false))); else welcome();
 });
-$('#newB').addEventListener('click', () => { talk = newTalk(); msgs = []; last = null; keep(); closeSheet(); welcome(); toast(t('cleared')); });
+// never while an answer is on its way: it would land, and could act, in the new talk (Codex, PR #144)
+$('#newB').addEventListener('click', () => { if (busy) { toast(LANG === 'da' ? 'Vent på svaret først.' : 'Wait for the answer first.'); return; } talk = newTalk(); msgs = []; last = null; keep(); closeSheet(); welcome(); toast(t('cleared')); });
 
 // ── start ──
 words();

@@ -121,6 +121,9 @@ describe('the phone call to Claude', () => {
       return Response.json({ stop_reason: 'end_turn', usage: { input_tokens: 100, output_tokens: 100 }, content: [{ type: 'text', text: JSON.stringify({ say: 'Hi.', actions: [], show: 'none', sources: [] }) }] });
     } });
     expect(await yes('claude-haiku-5-5', req, 'medium')).toMatchObject({ reply: { say: 'Hi.' } });
+    // a body that breaks after the headers is an error to retry, never a hang (Codex, PR #144)
+    const cut = claudeAsk(() => 'k', { lang: () => 'en', fetchFn: async () => new Response('{"stop_rea', { status: 200 }) });
+    expect(await cut('claude-haiku-5-5', req, 'medium')).toMatchObject({ error: 'No connection. Try again.' });
   });
 });
 

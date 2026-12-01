@@ -83,7 +83,9 @@ export function claudeAsk(key: () => string, o: { lang: () => 'en' | 'da'; fetch
     } catch { return { error: why(-1, o.lang()), usd: 0, ms: ms() }; }
     if (!res.ok) return { error: why(res.status, o.lang()), usd: 0, ms: ms() };
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const msg: any = await res.json();
+    let msg: any;
+    // the body can still fail after the headers came (a dropped connection): an error to retry, never a hang (Codex, PR #144)
+    try { msg = await res.json(); } catch { return { error: why(-1, o.lang()), usd: 0, ms: ms() }; }
     const usd = msg.usage ? costOf(model, msg.usage) : 0;
     if (msg.stop_reason === 'refusal' || msg.stop_reason === 'max_tokens') return { error: why(0, o.lang()), usd, ms: ms() };
     const text = (msg.content ?? []).filter((b: { type: string }) => b.type === 'text').map((b: { text: string }) => b.text).join('');
