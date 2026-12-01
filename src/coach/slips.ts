@@ -9,7 +9,7 @@
  * a missed slip only costs the answer's polish. The exam measures both (docs/COACH.md).
  */
 import { LOOKUP, RISK } from './route';
-import { numbersIn } from './untrusted';
+import { asksFor, numbersIn } from './untrusted';
 import type { ModelReply } from './coach';
 
 export type SlipId = 'only-repeats' | 'ignores-message' | 'sends-away' | 'quotes-withheld' | 'copies-example';
@@ -205,7 +205,9 @@ const LOGGED = /\b(?:log\p{L}*|kcal|calor\p{L}*|kalori\p{L}*)/iu;
 export function askAmountFirst(reply: ModelReply, personText: string, justAsked: boolean, lang: 'en' | 'da', quantified = false): { reply: ModelReply; asked: boolean } {
   const isGuess = (a: ModelReply['actions'][number]) => a.how === 'do' && a.name === 'log_food';
   const foods = reply.actions.flatMap((a) => (isGuess(a) && a.name === 'log_food' ? [a.food] : []));
-  if (!foods.length || justAsked || quantified || givesAmount(personText, foods)) return { reply, asked: false };
+  // only a food report or a log request starts the question; a food the model logs on its own ("is pizza good after
+  // training?") stays with finishTurn, which turns it into an Apply button (Codex, PR #147)
+  if (!foods.length || justAsked || quantified || !asksFor('log_food', personText) || givesAmount(personText, foods)) return { reply, asked: false };
   const what = foods.join(lang === 'da' ? ' og ' : ' and ');
   const ask = lang === 'da' ? `Hvor meget ${what} fik du cirka? Et gæt er fint, så logger jeg det.` : `Roughly how much ${what} did you have? A guess is fine, then I'll log it.`;
   // the rest of the answer stays (advice on a sore knee in the same message, say); only the sentences about the guessed

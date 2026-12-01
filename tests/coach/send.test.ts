@@ -125,6 +125,13 @@ describe('the send path: route → brain → checks → actions', () => {
     expect(f.e.all('food')).toHaveLength(0);
   });
 
+  it('an advice question about a food never starts the amount question (Codex, PR #147)', async () => {
+    const f = await person();
+    const r = await send(f.e, newTalk(), 'is pizza good after training?', { ask: scripted([say('Fine now and then.', [{ how: 'do', name: 'log_food', food: 'pizza', amount: 3, unit: 'piece', kcal: 810, protein: 36 }])]).ask, now: f.c.now(), tz: TZ, lang: 'en' });
+    expect(r.ok && r.answer.shown.text).not.toMatch(/Roughly how much/);
+    expect(f.e.all('food')).toHaveLength(0);
+  });
+
   it('food with an amount is logged straight away; a Danish message is asked in Danish', async () => {
     const f = await person();
     const log = say('Logget.', [{ how: 'do', name: 'log_food', food: 'pizza', amount: 2, unit: 'piece', kcal: 540, protein: 24 }]);
