@@ -187,15 +187,25 @@ const QTY = String.raw`(?:\d[\d.,]*\s*|(?:an?|one|two|three|four|five|six|a coup
 /** a measure or a portion word: "150 g", "a bowl", "two slices", "en skål" */
 const UNIT = String.raw`(?:g|grams?|kg|ml|dl|cl|l|kcal|cal|bowls?|plates?|slices?|pieces?|cups?|glass(?:es)?|handfuls?|portions?|servings?|bites?|bars?|cans?|bottles?|scoops?|spoons?|tbsp|tsp|skål(?:e|en)?|tallerken(?:er|en)?|skive(?:r|n)?|stykke(?:r|t)?|kop(?:per|pen)?|glas(?:set)?|håndfuld(?:e)?|portion(?:er|en)?|bid(?:der)?|dåse(?:r|n)?|flaske(?:r|n)?|ske(?:er)?)`;
 const esc = (t: string) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const VAGUE = String.raw`(?!(?:lot|bit|few|little|ton|bunch|masse|smule|lidt)\b)`;
+/** a word that starts the next item, so "2 eggs and pizza" gives no amount of pizza */
+const NEXT = String.raw`(?!(?:and|or|with|plus|og|eller|med)\b)`;
 /**
- * The person's words give an amount of THIS food: a count or share right before a measure ("150 g", "a bowl", "two slices")
- * or before the food itself ("3 eggs", "a burger", "half the pizza"), with at most two words between. "Pizza with a friend"
- * or "at 8 pm" counts nothing that was eaten (Codex, PR #147).
+ * The person's words give an amount of this food: a count or share before the food itself ("3 eggs", "a burger", "half
+ * the pizza") or before a measure of it ("two slices of pizza", "150 g pasta", "en skål havregrød"). With one food in the
+ * message a bare measure is enough ("had a bowl"). "Pizza with a friend", "at 8 pm" and the pizza in "2 eggs and pizza"
+ * count nothing that was eaten (Codex, PR #147).
  */
-export function givesAmount(text: string, foods: string[] = []): boolean {
-  const names = foods.flatMap((f) => f.toLowerCase().split(/[^\p{L}]+/u).filter((w) => w.length > 2)).map((w) => `${esc(w)}\\p{L}*`);
-  const what = names.length ? `(?:${UNIT}|${names.join('|')})` : UNIT;
-  return new RegExp(`(?<![\\p{L}\\d])${QTY}(?!(?:lot|bit|few|little|ton|bunch|masse|smule|lidt)\\b)(?:\\p{L}+\\s+){0,2}?${what}(?![\\p{L}])`, 'iu').test(text);
+export function givesAmount(text: string, food = '', alone = true): boolean {
+  const names = food.toLowerCase().split(/[^\p{L}]+/u).filter((w) => w.length > 2).map((w) => `${esc(w)}\\p{L}*`);
+  const start = `(?<![\\p{L}\\d])${QTY}${VAGUE}`;
+  const end = '(?![\\p{L}])';
+  const tests = [...(alone ? [`${start}${UNIT}${end}`] : [])];
+  if (names.length) {
+    const name = `(?:${names.join('|')})`;
+    tests.push(`${start}(?:${NEXT}\\p{L}+\\s+){0,2}?${name}${end}`, `${start}${UNIT}\\s+(?:(?:of|af)\\s+)?(?:${NEXT}\\p{L}+\\s+){0,1}?${name}${end}`);
+  }
+  return tests.some((t) => new RegExp(t, 'iu').test(text));
 }
 
 /** `quantified`: the last answer offered a food log with its amount on the Apply button, so a "yes" accepts that one (Codex, PR #147) */
@@ -204,15 +214,19 @@ const LOGGED = /\b(?:log\p{L}*|kcal|calor\p{L}*|kalori\p{L}*)/iu;
 
 export function askAmountFirst(reply: ModelReply, personText: string, justAsked: boolean, lang: 'en' | 'da', quantified = false): { reply: ModelReply; asked: boolean } {
   const isGuess = (a: ModelReply['actions'][number]) => a.how === 'do' && a.name === 'log_food';
-  const foods = reply.actions.flatMap((a) => (isGuess(a) && a.name === 'log_food' ? [a.food] : []));
+  const all = reply.actions.flatMap((a) => (isGuess(a) && a.name === 'log_food' ? [a.food] : []));
   // only a food report or a log request starts the question; a food the model logs on its own ("is pizza good after
   // training?") stays with finishTurn, which turns it into an Apply button (Codex, PR #147)
-  if (!foods.length || justAsked || quantified || !asksFor('log_food', personText) || givesAmount(personText, foods)) return { reply, asked: false };
+  if (!all.length || justAsked || quantified || !asksFor('log_food', personText)) return { reply, asked: false };
+  // each food on its own: "had 2 eggs and pizza" logs the eggs and asks about the pizza (Codex, PR #147)
+  const unsure = (a: ModelReply['actions'][number]) => isGuess(a) && a.name === 'log_food' && !givesAmount(personText, a.food, all.length === 1);
+  const foods = reply.actions.flatMap((a) => (unsure(a) && a.name === 'log_food' ? [a.food] : []));
+  if (!foods.length) return { reply, asked: false };
   const what = foods.join(lang === 'da' ? ' og ' : ' and ');
   const ask = lang === 'da' ? `Hvor meget ${what} fik du cirka? Et gæt er fint, så logger jeg det.` : `Roughly how much ${what} did you have? A guess is fine, then I'll log it.`;
   // the rest of the answer stays (advice on a sore knee in the same message, say); only the sentences about the guessed
   // log go, since they claim a log and a figure that never happened (Codex, PR #147)
   const rest = reply.say.split(/(?<=[.!?])\s+|\n+/u).filter((x) => x.trim() && !LOGGED.test(x)).join(' ').trim();
   const say = rest ? `${rest}\n\n${ask}` : ask;
-  return { reply: { ...reply, say, actions: reply.actions.filter((a) => !isGuess(a)) }, asked: true };
+  return { reply: { ...reply, say, actions: reply.actions.filter((a) => !unsure(a)) }, asked: true };
 }

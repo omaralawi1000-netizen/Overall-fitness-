@@ -144,10 +144,19 @@ describe('the send path: route → brain → checks → actions', () => {
   });
 
   it('an amount means an amount of that food, not a friend or a time (Codex, PR #147)', () => {
-    for (const t of ['two slices of pizza', 'had 150 g pasta', 'a bowl of oats', 'half the pizza', '3 eggs', 'a burger', 'to skiver pizza', 'en skål havregrød'])
-      expect(givesAmount(t, ['pizza', 'pasta', 'oats', 'eggs', 'burger', 'havregrød']), t).toBe(true);
-    for (const t of ['had pizza with a friend', 'had pizza at 8 pm', 'pizza with 3 friends', 'jeg spiste pizza med to venner', 'a lot of pizza'])
-      expect(givesAmount(t, ['pizza']), t).toBe(false);
+    for (const [t, f] of [['two slices of pizza', 'pizza'], ['had 150 g pasta', 'pasta'], ['a bowl of oats', 'oats'], ['half the pizza', 'pizza'], ['3 eggs', 'eggs'], ['a burger', 'burger'], ['to skiver pizza', 'pizza'], ['en skål havregrød', 'havregrød'], ['had a bowl', 'oats']])
+      expect(givesAmount(t, f), t).toBe(true);
+    for (const t of ['had pizza with a friend', 'had pizza at 8 pm', 'pizza with 3 friends', 'jeg spiste pizza med to venner', 'a lot of pizza', 'also had pizza'])
+      expect(givesAmount(t, 'pizza'), t).toBe(false);
+    expect(givesAmount('had 2 eggs and pizza', 'pizza', false)).toBe(false);
+    expect(givesAmount('had 2 eggs and pizza', 'eggs', false)).toBe(true);
+  });
+
+  it('two foods, one with an amount: that one is logged and the other is asked about (Codex, PR #147)', async () => {
+    const f = await person();
+    const r = await send(f.e, newTalk(), 'had 2 eggs and pizza', { ask: scripted([say('Logged both.', [{ how: 'do', name: 'log_food', food: 'eggs', amount: 2, unit: 'piece', kcal: 150, protein: 12 }, { how: 'do', name: 'log_food', food: 'pizza', amount: 3, unit: 'piece', kcal: 810, protein: 36 }])]).ask, now: f.c.now(), tz: TZ, lang: 'en' });
+    expect(f.e.all('food').map((x) => (x as unknown as { name: string }).name)).toEqual(['eggs']);
+    expect(r.ok && r.answer.shown.text).toMatch(/Roughly how much pizza/);
   });
 
   it('a yes to an Apply button that already showed the amount logs it, no question (Codex, PR #147)', async () => {
