@@ -23,7 +23,7 @@ import type { AnyRecord, FoodLog, Plan, Routine } from '../../src/engine/model';
 import type { CallOpts } from '../providers';
 import type { Proposal } from '../../src/coach/actions';
 
-export interface Setup { name: string; quick: string; deep: string; /** the biggest tasks (route.ts); unset = the deep model */ big?: string; /** thinking effort on big turns (default medium, as every other turn) */ bigEffort?: 'low' | 'medium' | 'high'; rules?: string; /** a plain-prompt setup that still gets More, so both sides of a pair play the same format */ more?: boolean; /** Gemini's thinking budget, or a Gemini 4 thinking level, when not the default */ thinking?: number | 'low' | 'medium' | 'high' | 'xhigh'; /** check each answer with the live code checks (src/coach/slips.ts): one retry with the reason, else the plain fallback */ guard?: boolean }
+export interface Setup { name: string; quick: string; deep: string; /** the biggest tasks (route.ts); unset = the deep model */ big?: string; /** thinking effort on big turns (default medium, as every other turn) */ bigEffort?: 'low' | 'medium' | 'high'; /** thinking effort on every turn (default medium); bigEffort still wins on big turns */ effort?: 'low' | 'medium' | 'high'; rules?: string; /** a plain-prompt setup that still gets More, so both sides of a pair play the same format */ more?: boolean; /** Gemini's thinking budget, or a Gemini 4 thinking level, when not the default */ thinking?: number | 'low' | 'medium' | 'high' | 'xhigh'; /** check each answer with the live code checks (src/coach/slips.ts): one retry with the reason, else the plain fallback */ guard?: boolean }
 
 /** the benchmark opponent's instructions: a capable general coach, no tuning, same facts and knowledge, same JSON format */
 export const OPPONENT_RULES = `You are an expert fitness and nutrition coach inside a training and food app. Help the person as well as you can. FACTS hold their data; KNOWLEDGE holds general guidelines. Reply in their language. You may change things in the app with the actions in the JSON schema: "do" for what they asked, "offer" for a suggestion.`;
@@ -85,7 +85,7 @@ export async function runCase(c: ExamCase, setup: Setup, o: CallOpts & { more?: 
   const convo: CoachTurn[] = [];
   const turns: TurnLog[] = [];
   const history: Tier[] = [];
-  const bigEffort = (tier: Tier) => (tier === 'big' && setup.big && setup.bigEffort ? { effort: setup.bigEffort } : {});
+  const bigEffort = (tier: Tier) => (tier === 'big' && setup.big && setup.bigEffort ? { effort: setup.bigEffort } : setup.effort ? { effort: setup.effort } : {});
   // the light prompt is for a strong model only: a big turn on the same model as every other turn keeps the full rulebook
   const promptTier = (tier: Tier): Tier => (tier === 'big' && setup.big && setup.big !== setup.deep ? 'big' : 'deep');
   let pending: Shown['offers'] = [];

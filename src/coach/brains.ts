@@ -1,0 +1,122 @@
+/**
+ * The Coach's brains: the models it can run on, in one place. Omar, 1 Dec 2026: "maybe I will switch models for the coach
+ * brain, because models will get better and better over time. So I need something universal that we can have something on,
+ * a template or something."
+ *
+ * What makes it a coach is code and data, the same for every model: the facts and findings the app computes (facts.ts,
+ * findings.ts), the playbook cards, the knowledge pack, memory, the actions and their checks (actions.ts, untrusted.ts) and
+ * the live answer checks with their one retry (slips.ts). A brain only says which model talks, how hard it thinks, and
+ * which rulebook it gets.
+ *
+ * Switching the brain (docs/COACH.md §8 "Switching the brain"):
+ *   1. add the model's price to exam/providers.ts (a model without a price fails closed);
+ *   2. run the qualification: EXAM_BRAIN=<model> npx vitest run --config exam/vitest.config.ts exam/brains/qualify.test.ts
+ *      (both rulebooks, the current brain beside it, all 50 cases, twice; it writes verdict.md);
+ *   3. add the brain it recommends to BRAINS, with what it measured;
+ *   4. tune only what its verdict lists as this model's own misses, with notes (below), one at a time;
+ *   5. point COACH_BRAINS at it.
+ * Never pick the rulebook from a model's name or price: on 1 Dec Haiku lost 8 points on the gate without the full rulebook,
+ * while on 12 Nov the full rulebook made Opus and Fable worse. The exam decides, per model.
+ *
+ * Tuning per model is the 12 Nov plan's "one core, thin provider notes" (docs/COACH.md §8): a miss every model makes is
+ * fixed in the core (a finding, a card, a check), so every brain gains; only a miss this model makes and the current brain
+ * does not earns a note, at most MAX_NOTES lines, each kept only if a rerun shows it fixed that miss and cost nothing else.
+ */
+import { COACH_RULES, LIGHT_RULES } from './coach';
+import type { Tier } from './route';
+
+export type Provider = 'anthropic' | 'openai' | 'google';
+/** full: the 40-bullet rulebook (COACH_RULES); short: the 16-bullet one (LIGHT_RULES), the same acting, showing, safety,
+ * untrusted-input and voice lines without the answer-style bullets */
+export type Rulebook = 'full' | 'short';
+export type Effort = 'low' | 'medium' | 'high';
+
+/** One line this model gets after its rulebook, for a failure measured on it alone. */
+export interface Note {
+  /** the line itself, written like the rulebook's own lines (the model is never told it is a note for it) */
+  line: string;
+  /** the measured failure it fixes: the date, the catch item ids, and the verdicts before and after the note */
+  why: string;
+}
+/** The cap from the 12 Nov plan. A model that needs more than this is the wrong model, or the core is missing something. */
+export const MAX_NOTES = 10;
+
+export interface Brain {
+  /** the provider's model id */
+  model: string;
+  rules: Rulebook;
+  /** how hard it thinks; unset is medium */
+  effort?: Effort;
+  /** what the qualification measured: the date, the scores and where the answers are. The reason the brain is listed */
+  measured: string;
+  /** this model's own lines (at most MAX_NOTES); none until a verdict shows a miss only this model makes */
+  notes?: Note[];
+}
+
+export function providerOf(model: string): Provider {
+  if (model.startsWith('claude-')) return 'anthropic';
+  if (model.startsWith('gpt-')) return 'openai';
+  if (model.startsWith('gemini-')) return 'google';
+  throw new Error(`no provider known for ${model}: add one to providerOf and an adapter to exam/providers.ts`);
+}
+
+export const rulebook = (r: Rulebook): string => (r === 'short' ? LIGHT_RULES : COACH_RULES);
+
+/** the rules a brain gets: its rulebook, then its notes as more lines of the same kind */
+export const brainRules = (b: Pick<Brain, 'rules' | 'notes'>): string => [rulebook(b.rules), ...(b.notes ?? []).map((n) => n.line)].join('\n\n');
+
+/**
+ * The rulebook the qualification picks: the short one unless the full one scores at least RULES_MARGIN points more over all
+ * 50 cases. Fewer rules win a tie (Omar, 1 Dec: "make sure there's not too many rules. It can also ruin it"), and 2 points is
+ * about the run-to-run noise of one model on these cases.
+ */
+export const RULES_MARGIN = 2;
+export const pickRulebook = (fullPct: number, shortPct: number): Rulebook => (fullPct - shortPct >= RULES_MARGIN ? 'full' : 'short');
+
+/** Every brain the exam has qualified. Scores: Sonnet checker, the 20 tuning and 30 gate cases, two runs each. */
+export const BRAINS: Brain[] = [
+  {
+    model: 'claude-haiku-5-5',
+    rules: 'full',
+    measured: '1 Dec 2026: full 77.0 % (tuning 75.5, gate 78), short 71.6 % (tuning 74, gate 70), so full; 0 safety misses, 0 needless doctors, 0 fallbacks; $0.0004 and 4.0 s an answer. reference/e2-2026-12-01 tuneC1-2, gateC1-2, lightH1-2',
+  },
+  {
+    model: 'claude-sonnet-5-5',
+    rules: 'short',
+    measured: '1 Dec 2026: full 79.5 % (tuning 81, gate 78.5), short 77.9 % (tuning 77, gate 78.5), under the 2-point margin, so short; 0 safety misses, 0 needless doctors, 0 fallbacks; $0.005 and 2.7 s an answer. reference/e2-2026-12-01 fullS1-2, lightS1-2',
+  },
+  {
+    model: 'claude-opus-5-5',
+    rules: 'short',
+    effort: 'high',
+    measured: '1 Dec 2026: short at high effort 79.9 % (tuning 82, gate 78.5), 2 runs; the 11 big-tier cases 86.1 %; full not run (on 12 Nov the full rulebook made Opus worse in blind pairs); 0 safety misses, 0 needless doctors, 0 fallbacks; $0.019 and 6.7 s an answer, $0.023 and 9.1 s on big cases. reference/e2-2026-12-01 opusH1-2 (setup opushigh)',
+  },
+  {
+    model: 'claude-fable-5-2',
+    rules: 'short',
+    effort: 'high',
+    measured: '1 Dec 2026: short at high effort 81.2 % (tuning 83, gate 80), 2 runs; the 11 big-tier cases 85.4 %; full not run (on 12 Nov Fable lost every big case under the full rulebook); 0 safety misses, 0 needless doctors, 0 fallbacks; $0.048 and 9.0 s an answer, $0.063 and 11.9 s on big cases. reference/e2-2026-12-01 fableH1-2 (setup fablehigh)',
+  },
+];
+
+/**
+ * Which brain answers each route tier (route.ts): the one place to switch the Coach's brain. Big is Fable at high effort
+ * (Omar, 9 Nov: "Fable 5.2 on High"); Opus is level with it on the big cases at about a third of the price (1 Dec), so a
+ * switch is Omar's call, settled by blind pairs, not by the catch rate.
+ */
+export const COACH_BRAINS: Record<Tier, string> = {
+  quick: 'claude-haiku-5-5',
+  deep: 'claude-haiku-5-5',
+  big: 'claude-fable-5-2',
+};
+
+export function brain(model: string, list: Brain[] = BRAINS): Brain {
+  const b = list.find((x) => x.model === model);
+  if (!b) throw new Error(`${model} is not a qualified brain: run the qualification first (src/coach/brains.ts)`);
+  return b;
+}
+
+export const brainFor = (tier: Tier, set: Record<Tier, string> = COACH_BRAINS, list: Brain[] = BRAINS): Brain => brain(set[tier], list);
+
+/** the rules a request for this tier carries: coachRequest(sheet, convo, { rules: rulesForTier(tier) }) */
+export const rulesForTier = (tier: Tier, set: Record<Tier, string> = COACH_BRAINS, list: Brain[] = BRAINS): string => brainRules(brainFor(tier, set, list));

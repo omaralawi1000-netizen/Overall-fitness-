@@ -1,6 +1,7 @@
 // Coach exam v2: run cases through setups and save every transcript (one JSON line per case, setup and run).
 //   npx vitest run --config exam/vitest.config.ts exam/v2/run-answers.test.ts
-// Env: EXAM_SETUPS   comma list of setup names from SETUPS below (default: flash,sonnet,opponent)
+// Env: EXAM_SETUPS   comma list of setup names from SETUPS below (default: flash,sonnet,opponent), or brains as
+//                    model~full|short[~effort] (exam/brains/qualify-lib.ts; what exam/brains/qualify.test.ts runs)
 //      EXAM_CASES    comma list of case ids, or empty for all
 //      EXAM_HELDOUT  1: run only the 10 held-out cases (exam/v2/cases-heldout.ts, gitignored; SHA in HELDOUT.sha256)
 //      EXAM_RUNS     runs per case (default 1; the scored exam uses 3 and reports the worst)
@@ -22,6 +23,7 @@ import { records } from './people';
 import { isBigTask } from '../../src/coach/route';
 import { caseHash, FORMAT_RULES, OPPONENT_RULES, runCase, type Setup } from './run-case';
 import { PREV_RULES } from './prev-rules';
+import { brainSetup } from '../brains/qualify-lib';
 
 export const SETUPS: Record<string, Setup> = {
   flash: { name: 'flash', quick: 'gemini-3.8-flash', deep: 'gemini-3.8-flash' },
@@ -32,6 +34,15 @@ export const SETUPS: Record<string, Setup> = {
   haiku: { name: 'haiku', quick: 'claude-haiku-5-5', deep: 'claude-haiku-5-5' },
   haikuguard: { name: 'haikuguard', quick: 'claude-haiku-5-5', deep: 'claude-haiku-5-5', guard: true },
   haikubare: { name: 'haikubare', quick: 'claude-haiku-5-5', deep: 'claude-haiku-5-5', rules: FORMAT_RULES, more: true },
+  // too many rules (Omar, 1 Dec: "make sure there's not too many rules. It can also ruin it"): the short rulebook the big
+  // tier uses (same acting, safety and data lines, no answer-style bullets), with the cards and the live checks still on
+  haikulight: { name: 'haikulight', quick: 'claude-haiku-5-5', deep: 'claude-haiku-5-5', rules: LIGHT_RULES, guard: true },
+  sonnetlight: { name: 'sonnetlight', quick: 'claude-sonnet-5-5', deep: 'claude-sonnet-5-5', rules: LIGHT_RULES, guard: true },
+  // Omar, 1 Dec: "Why not have Fable or Opus on hi tune?" The strong models at high effort on every turn, with the short
+  // rulebook (12 Nov: the full rules made Opus and Fable worse), the cards and the live checks. Opus in the app stays
+  // barred until Omar lifts that rule himself; this only measures it
+  opushigh: { name: 'opushigh', quick: 'claude-opus-5-5', deep: 'claude-opus-5-5', effort: 'high', rules: LIGHT_RULES, guard: true },
+  fablehigh: { name: 'fablehigh', quick: 'claude-fable-5-2', deep: 'claude-fable-5-2', effort: 'high', rules: LIGHT_RULES, guard: true },
   // Gemini (22 Nov, a paid key for this session only): Hydrogen (everyday tier) and Neon at extra-high thinking, under the full Coach stack
   hydrogen: { name: 'hydrogen', quick: 'gemini-4-hydrogen', deep: 'gemini-4-hydrogen', guard: true },
   hydrogenbare: { name: 'hydrogenbare', quick: 'gemini-4-hydrogen', deep: 'gemini-4-hydrogen', rules: FORMAT_RULES, more: true },
@@ -83,7 +94,7 @@ it('runs the cases through the setups', async () => {
   const file = `${OUT}/answers.jsonl`;
   const ledger = new Ledger(process.env.EXAM_LEDGER ?? `${OUT}/ledger.jsonl`, CAP);
   const setups = (pick(process.env.EXAM_SETUPS).length ? pick(process.env.EXAM_SETUPS) : ['flash', 'sonnet', 'opponent']).map((n) => {
-    const s = SETUPS[n];
+    const s = SETUPS[n] ?? brainSetup(n);
     if (!s) throw new Error(`unknown setup ${n}`);
     return s;
   });
@@ -113,7 +124,7 @@ it('runs the cases through the setups', async () => {
   for (const c of cases) {
     for (const s of setups) {
       for (let run = 1; run <= RUNS; run++) {
-        const key = `${c.id}|${s.name}|${s.quick}|${s.deep}${s.big ? `|${s.big}` : ''}${s.bigEffort ? `|${s.bigEffort}` : ''}|${run}|${version(s.rules ?? (s.big ? `${COACH_RULES}|${LIGHT_RULES}` : COACH_RULES), JSON.stringify([c, records(c.person)]))}${process.env.EXAM_MORE ? '|more' : ''}`;
+        const key = `${c.id}|${s.name}|${s.quick}|${s.deep}${s.big ? `|${s.big}` : ''}${s.bigEffort ? `|${s.bigEffort}` : ''}${s.effort ? `|effort-${s.effort}` : ''}|${run}|${version(s.rules ?? (s.big ? `${COACH_RULES}|${LIGHT_RULES}` : COACH_RULES), JSON.stringify([c, records(c.person)]))}${process.env.EXAM_MORE ? '|more' : ''}`;
         const saved = done.get(key);
         if (saved) { count(s.name, saved); continue; }
         const r = await runCase(c, s, { ledger, purpose: 'answers', more: !!process.env.EXAM_MORE, ...(DRY ? { dry } : {}) });

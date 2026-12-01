@@ -104,6 +104,13 @@ export function codeVerdicts(run: CaseRun, items: Item[]): Record<string, ItemVe
 /** a request is paid for once: the same checker, effort and body are reused from the saved verdicts */
 export const checkKey = (model: string, effort: string, body: GeminiBody) => createHash('sha256').update(`${model}|${effort}|${JSON.stringify(body)}`).digest('hex').slice(0, 16);
 
+/**
+ * The key run-catch saves one checker's verdicts on one answer under. Two answers with the same words share it, and the
+ * verdicts are saved only once, so read them back by this key, never by the setup named in the saved line.
+ */
+export const verdictKey = (judge: string, effort: string, c: ExamCase, run: CaseRun, items: Item[]) =>
+  checkKey(judge, judge.startsWith('claude-') ? effort : '-', checkBody(c, run, items.filter((x) => !x.code), judge));
+
 export async function checkOne(model: string, c: ExamCase, run: CaseRun, items: Item[], o: CallOpts): Promise<{ verdicts: Record<string, ItemVerdict>; usd: number }> {
   const asked = items.filter((x) => !x.code);
   const body = checkBody(c, run, asked, model);
