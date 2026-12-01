@@ -2,7 +2,9 @@ import { afterEach, describe, expect, it } from 'vitest';
 import type { Engine } from '../../src/engine/engine';
 import { setsOf } from '../../src/engine/workout';
 import { Saver, openDraft, type Snap } from '../../src/app/store';
-import { fresh } from '../engine/helpers';
+import { trainingFacts } from '../../src/coach/training-facts';
+import { dayKeyAt } from '../../src/engine/time';
+import { fresh, TZ } from '../engine/helpers';
 
 const open: Engine[] = [];
 afterEach(() => { open.splice(0).forEach((e) => e.close()); });
@@ -109,6 +111,21 @@ describe('saving the workout', () => {
     seen.snap.lifts[0].sets[0].done = true; // B logs its first set from its stale picture
     b.sync(seen.snap, 'B logs one', c.now()); await settle(e);
     expect(sets(e, saver.id!)[0].sets.filter((x) => x.done).length).toBe(2);
+  });
+
+  it('the Coach sees a finished workout: the session counts for the week and the lift is compared with last time', async () => {
+    const { e, saver, snap, c } = await setup();
+    for (const s of snap.lifts[0].sets) s.done = true; snap.lifts[0].sets[0].reps = 8;
+    c.tick(40 * 60e3); saver.finish(snap, c.now()); await settle(e);
+    // two days later, the same lift a little heavier
+    c.tick(2 * 864e5); const two: Snap = { name: 'Push', lifts: [{ exerciseId: 'bench-press', restSec: 120, sets: [{ kg: 85, reps: 8, done: true }, { kg: 85, reps: 7, done: true }] }] };
+    saver.begin(two, c.now()); c.tick(30 * 60e3); saver.finish(two, c.now()); await settle(e);
+    const today = dayKeyAt(c.now(), TZ);
+    const f = trainingFacts(e.allRecords(), { today, dayStart: 0, now: c.now(), tz: TZ });
+    expect(f.weeks.at(-1)).toBe(2);
+    const bench = f.lifts.find((l) => l.exercise === 'Barbell Bench Press')!;
+    expect(bench.best.map((b) => [b.kg, b.reps])).toEqual([[82.5, 8], [85, 8]]);
+    expect(bench.status).toBe('up');
   });
 
   it('a tapped food is saved, comes back after a reload, and Undo removes exactly it', async () => {

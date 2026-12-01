@@ -19,8 +19,8 @@ Read this first to find anything. Then open only the file for the topic you're w
 - Browser check: `tests/e2e/engine-page.mjs` (39 checks in real Chromium; see `docs/engine/PROGRESS.md`).
 
 ## The app
-- `docs/PORTING.md`: Window as the app: where each file is, what changed from the artifact, and the rules the build must keep.
-- Code `src/app/` (page, styles, `main.js`, `stage.js`, `public/`; the Coach page `coach.html`, `coach.ts`, `coach.css`), built to `dist/app/` and live at `/app/`. Coach page check: `node tests/e2e/coach.mjs`. Config `tools/vite.app.config.ts`. Browser check: `npm run build && npm run test:app` (`tests/e2e/app.mjs`).
+- `docs/PORTING.md`: the app (Aven One on real data, since 1 Dec): where each file is, where every number comes from, the rules the build keeps, and what is not in yet. `docs/one-app-2026-11-15.md`: the design plan behind it (what each 15 Nov design gave).
+- Code `src/app/` (page, styles, `main.js` the screen, `day.ts` what it shows worked out from the records, `store.ts` what it saves, `public/` with the sky photos in `img/`; the Coach page `coach.html`, `coach.ts`, `coach.css`), built to `dist/app/` and live at `/app/`. Coach page check: `node tests/e2e/coach.mjs`. Config `tools/vite.app.config.ts`. Browser check: `npm run build && npm run test:app` (`tests/e2e/app.mjs`, on the made-up persona `tests/engine/fixtures/jonas.ts`).
 
 ## Design
 - `docs/inspiration/notes.md`: what Omar likes. `docs/inspiration/web-references.md`: his web links. The numbered images are screenshots.

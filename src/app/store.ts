@@ -11,18 +11,18 @@ import type { Action } from '../engine/model';
 import type { Op } from '../engine/plan';
 import { dayKeyAt, deviceTz } from '../engine/time';
 import { openDrafts, setsOf, startSession, finishSession, abandonSession } from '../engine/workout';
-import type { AnyRecord, FoodLog, Session } from '../engine/model';
+import type { AnyRecord, FoodLog, Plan, Session } from '../engine/model';
 
 export interface SnapSet { kg: number; reps: number; done: boolean }
 export interface SnapLift { exerciseId: string; restSec: number; sets: SnapSet[] }
 /** What the screen holds right now. */
-export interface Snap { name: string; lifts: SnapLift[] }
+export interface Snap { name: string; routineId?: string | null; lifts: SnapLift[] }
 
 const sid = (id: string, i: number, j?: number) => (j === undefined ? `${id}.x${i}` : `${id}.x${i}.s${j}`);
 
 /** A workout that has just started: the session, its lifts and every planned set, in one action. */
 export function beginOps(snap: Snap, now: number, day: string, id?: string) {
-  return startSession({ now, day, name: snap.name, id, slots: snap.lifts.map((l) => ({ exerciseId: l.exerciseId, restSec: l.restSec, sets: l.sets.map((s) => ({ planned: { kg: s.kg, reps: s.reps } })) })) });
+  return startSession({ now, day, name: snap.name, id, ...(snap.routineId ? { routineId: snap.routineId } : {}), slots: snap.lifts.map((l) => ({ exerciseId: l.exerciseId, restSec: l.restSec, sets: l.sets.map((s) => ({ planned: { kg: s.kg, reps: s.reps } })) })) });
 }
 
 /** The difference between the screen and the engine. Nothing to do → an empty list. */
@@ -67,6 +67,14 @@ export function finishOps(records: AnyRecord[], id: string, now: number): Op[] {
   return [...ops, ...finishSession(s, now)];
 }
 
+/** A rotation plan moves on to its next routine when the one it pointed at is finished. */
+export function rotateOps(records: AnyRecord[], routineId?: string | null): Op[] {
+  const p = records.find((r): r is Plan => r.kind === 'plan' && !r.deleted);
+  if (!p || p.mode !== 'rotation' || !routineId || !p.rotation.order.length) return [];
+  const i = p.rotation.pointer % p.rotation.order.length;
+  return p.rotation.order[i] === routineId ? [{ op: 'update', id: p.id, set: { rotation: { ...p.rotation, pointer: (i + 1) % p.rotation.order.length } } }] : [];
+}
+
 /** A workout the engine still holds as open (started and never finished), for resuming after the app was closed. */
 export function openDraft(records: AnyRecord[]): { session: Session; snap: Snap } | null {
   const s = openDrafts(records).sort((a, b) => (b.startedAt ?? 0) - (a.startedAt ?? 0))[0];
@@ -75,13 +83,17 @@ export function openDraft(records: AnyRecord[]): { session: Session; snap: Snap 
     exerciseId: slot.exerciseId, restSec: slot.restSec ?? 90,
     sets: sets.map((x) => ({ kg: x.done?.kg ?? x.planned?.kg ?? 0, reps: x.done?.reps ?? x.planned?.reps ?? 0, done: !!x.done })),
   }));
-  return { session: s, snap: { name: s.name, lifts } };
+  return { session: s, snap: { name: s.name, routineId: s.routineId ?? null, lifts } };
 }
 
 /** One tapped food, as a record (the screen knows grams of protein, carbs, fat and kcal; the engine stores them as nutrients). */
 export interface FoodTap { id: string; name: string; p: number; k: number; c: number; f: number }
 export function foodOps(t: FoodTap, now: number, day: string): Op[] {
   return [{ op: 'create', record: { id: t.id, kind: 'food', day, at: now, name: t.name, meal: 'other', dataSource: 'quick', portion: { amount: 1, unit: 'portion' }, estimated: false, nutrients: { protein: t.p, kcal: t.k, carbs: t.c, fat: t.f } } as never }];
+}
+/** One weigh-in, as a record the Coach reads like any other. */
+export function weightOps(id: string, kg: number, now: number, day: string): Op[] {
+  return [{ op: 'create', record: { id, kind: 'bodyweight', day, at: now, kg } as never }];
 }
 /** Today's foods (oldest first) as the screen shows them. */
 export function foodsOfDay(records: AnyRecord[], day: string): (FoodTap & { at: number })[] {
@@ -128,13 +140,16 @@ export class Saver {
   finish(snap: Snap, now = Date.now()) {
     if (!this.id) return;
     this.sync(snap, 'Sets saved', now);
-    this.run('session.finish', `Finished ${snap.name}`, finishOps(this.engine.allRecords(), this.id, now));
+    this.run('session.finish', `Finished ${snap.name}`, [...finishOps(this.engine.allRecords(), this.id, now), ...rotateOps(this.engine.allRecords(), snap.routineId)]);
     this.id = null;
   }
   /** A fully logged workout whose finish never came: close it in the engine and let go of it. */
   closeDraft(snap: Snap, now = Date.now()) { this.finish(snap, now); this.id = null; }
   addFood(t: FoodTap, now = Date.now()) { this.run('food.add', `Logged ${t.name}`, foodOps(t, now, dayKeyAt(now, deviceTz())), undefined); }
   removeFood(id: string) { this.run('food.remove', 'Removed food', [{ op: 'delete', id, ifExists: true }]); }
+  /** one weigh-in; a second one the same day is kept too (the screens show the latest of each day) */
+  addWeight(id: string, kg: number, now = Date.now()) { this.run('weight.add', `Weighed ${kg} kg`, weightOps(id, kg, now, dayKeyAt(now, deviceTz()))); }
+  removeWeight(id: string) { this.run('weight.remove', 'Removed weigh-in', [{ op: 'delete', id, ifExists: true }]); }
   foods(now = Date.now()) { return foodsOfDay(this.engine.allRecords(), dayKeyAt(now, deviceTz())); }
   /** newest actions of the open workout, for tests and the debug page */
   actions(): Action[] { return this.engine.actions(); }

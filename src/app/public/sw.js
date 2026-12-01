@@ -2,18 +2,17 @@
    address is shared with another app that cleans up anything called `aven…`.
    - the page itself: the network first (a new version shows on the next open), the saved copy when there is no network;
    - hashed files (assets/…): saved once, never asked for again (their names change when they change);
-   - the photo, fonts and icons: the saved copy at once, refreshed in the background.
+   - the sky pictures, the Coach photo, fonts and icons: the saved copy at once, refreshed in the background.
    It never reloads a page. The first worker takes over at once; an update waits until every Aven tab is closed. */
-const CACHE = 'a2-app-1';
-// the first visit saves the whole app (the page, its scripts and styles, the photo, the type), so one online open is enough for offline
+const CACHE = 'a2-app-2';
+// the first visit saves the whole app (the page, its scripts and styles, every sky, the type, the Coach page), so one online open is enough for offline
 self.addEventListener('install', (e) => e.waitUntil((async () => {
   const cache = await caches.open(CACHE), page = await fetch('./', { cache: 'reload' }), html = await page.clone().text();
   await cache.put('./', page);
-  const urls = new Set(['./manifest.webmanifest', './icon-192.png', './mask.png', './photo.jpg']);
-  for (const m of html.matchAll(/(?:href|src)="(\.\/[^"]+)"/g)) urls.add(m[1]);
-  // the lazily loaded 3D file is named inside the main script
-  const main = [...urls].find((u) => /assets\/index-.*\.js$/.test(u));
-  if (main) { const js = await (await fetch(main)).text(); for (const m of js.matchAll(/assets\/[\w.-]+\.js/g)) urls.add('./' + m[0]); }
+  const urls = new Set(['./manifest.webmanifest', './icon-192.png', './photo.jpg', './coach.html', './fonts/hanken-latin.woff2', './fonts/bricolage-latin.woff2', './fonts/geist-latin.woff2',
+    ...['dawn', 'dusk', 'fog', 'night', 'rain', 'snow', 'summer', 'sun', 'sunlit'].map((s) => `./img/${s}.jpg`), './img/fog-veil.png', './img/snow.png']);
+  const coach = await fetch('./coach.html').then((r) => r.text()).catch(() => '');
+  for (const m of (html + coach).matchAll(/(?:href|src)="(\.\/[^"]+)"/g)) urls.add(m[1]);
   await Promise.all([...urls].map((u) => cache.add(u).catch(() => {})));
   if (!self.registration.active) self.skipWaiting(); // only the very first worker takes over at once; an update waits for the tabs to close
 })()));

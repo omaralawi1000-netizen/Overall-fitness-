@@ -1,54 +1,37 @@
-# Porting Window into the app
+# The app: Aven One on real data
 
-Window is the spine (Omar, 3 Nov 2026). It was designed as a single-file artifact (v17, https://claude.ai/artifact/2mGPer97P43dNo4Y5Ugjhp; source zip `aven-window-v17-src.zip` in the shared folder) and now lives in the repo as the app. This file says where everything went and keeps the rules the build must hold.
+Since 1 Dec 2026 the app at `/app/` is Aven One (the design plan: `docs/one-app-2026-11-15.md`; the prototype was PR #134): Today is the live Aarhus sky, the workout is its own dusk world with the ridge. It replaced Window (3 Nov), whose files were deleted in the same change. Omar's words for it (1 Dec): "a beautiful home screen... relaxing... it just feels alive... when I'm in the workout screen, it's a workout screen."
 
 ## Where things are
-- `src/app/index.html`: the markup of every screen. `src/app/app.css`: all styles, with the self-hosted `@font-face` rules on top.
-- `src/app/main.js`: the app (one ES module: sky, Today, Train, Fuel, Health, Coach, Settings, the workout, the warm-up). It runs on example numbers for the plan, sleep and weight; workouts and foods are saved through the engine (`store.ts`).
-- `src/app/store.ts`: the screen's workout and food, mirrored into engine records (tests: `tests/app/store.test.ts`).
-- `src/app/stage.js`: the 3D equipment behind the workout (three.js). A dynamic `import()`, so three.js is its own file, fetched and built only after Today has settled.
-- `src/app/public/`: files served as they are: `photo.jpg` + `mask.png` (the picture), `hero/` (Train explainer stills; the Blender clay clips take their place when Omar's zips arrive), `thumbs/` (Train list pictures), `fonts/` (Geist and Instrument Serif, Latin only, SIL OFL), `manifest.webmanifest`, icons, `sw.js`.
-- Build: `npm run build` makes the engine page (`dist/engine/`) and the app (`dist/app/`). Dev: `npm run dev:app`. Config: `tools/vite.app.config.ts` (relative base, so it works at `/app/` on Pages and at the root in dev).
-- Checks: `npm run build && npm run test:app` (`tests/e2e/app.mjs`, real Chromium on made-up data; the picture is compared with `tests/e2e/fixtures/app-sky-ref.json`).
-- The artifact build's other tools (frame timing `perf.mjs`, screenshot driver, photo cutter `process.mjs`) stay in the zip; port one when needed.
-- Live: https://omaralawi1000-netizen.github.io/Overall-fitness-/app/ (installable; Chrome offers "Install app").
+- `src/app/index.html`: the markup (Today, the workout, the record and finish screens, the pop-ups). `src/app/app.css`: all styles, the self-hosted `@font-face` rules on top.
+- `src/app/main.js`: the screen. It only draws; every number comes from `day.ts`, every change goes through `store.ts`.
+- `src/app/day.ts`: what the screen shows, worked out from the records and the clock (tests: `tests/app/day.test.ts`). Today's plan with each set's weight, last time, each lift's best, the race, today's done session with its bests, and the three numbers (sleep, protein, weight).
+- `src/app/store.ts`: the screen's workout, foods and weigh-ins, written as engine records (tests: `tests/app/store.test.ts`, including "the Coach sees a finished workout").
+- `src/app/public/`: `img/` (the sky photographs, one per light and weather, loaded only when the sky needs them), `fonts/` (Hanken Grotesk and Bricolage Grotesque for the app, Geist for the Coach page; Latin only, SIL OFL), `photo.jpg` (the Coach page), manifest, icons, `sw.js`.
+- The Coach page (`coach.html`, `coach.ts`, `coach.css`) belongs to the Coach work; the app's Coach button and "Log anything with the Coach" open it.
+- Build: `npm run build`. Dev: `npm run dev:app`. Config: `tools/vite.app.config.ts`.
+- Checks: `npm run build && npm run test:app` (`tests/e2e/app.mjs`: 25 checks in real Chromium on Jonas, a made-up six-week history in old Aven's format, `tests/engine/fixtures/jonas.ts`). `SHOTS=dir` also saves a screenshot of each screen.
+- Live: https://omaralawi1000-netizen.github.io/Overall-fitness-/app/ (installable).
 
-## What changed from the artifact
-- Type is self-hosted and preloaded (no Google Fonts), `font-display: block`, so there is no fallback flash.
-- Cold start: the still copy of Today's first screen (the numbers) is painted as soon as Today is built; the other four screens, the photo, the GL and the warm-up come after, under it. `window.__numbersAt` and `window.__ready` mark the two moments.
-- three.js comes from npm (`three@0.170.0`) instead of a 770 KB prebuilt script.
-- A small service worker (`public/sw.js`, cache `a2-app-*`) saves the app so it opens offline. It never reloads a page.
-- No person is built in. The greeting uses the name in `a2:name` (set by onboarding) or none. Health, sleep and food numbers are still examples.
-- Photo credit stays in Settings. Aven's own image is still to do (Omar's point 6).
+## Where the data comes from
+- Everything is in the engine (IndexedDB `a2.data`), the same records the Coach reads. Old Aven is copied in with one tap (or on the Coach page) and after that topped up quietly on each open, after the entrance. Old Aven itself is only read.
+- Today's plan: the weekly plan (with its moves and cleared days), a one-off routine, or the next routine in a rotation (which moves on when that routine is finished). No plan today: the next one within two weeks. No routines at all: Today says so and offers to bring old Aven.
+- Each set's weight: the same set last time; when every set reached the top of the rep range, one step more and back to the bottom of the range. The step is the smallest jump this person has used on the lift (2.5 kg when unknown). A lift never done starts at the empty bar (barbell) or nothing.
+- A best: a set that beats the best so far by estimated one-rep max. A first time is not a best. Today counts them from the data, so a reload shows the same.
+- The race: last time's set times, both clocks starting at the first working set (the warm-up never counts). A session typed in afterwards has no real set times and gets no race.
+- No number is ever made up: with nothing logged a tile shows a dash and a card says what to log.
+- Keys on the phone (all `a2:`): `app.lang` (the language picked here), `app.rest` (a running rest, so it survives the app being killed), `app.wx` (the last weather), `coach.aven` (old Aven was brought in), `weights.moved` (Window's weigh-ins were moved into the engine once; `a2:weights` is only read for that).
 
-## Rules this build keeps (keep them in the port)
-- **One spring for all motion.** It is k 380 and c 32, compiled to CSS `linear()` and stored in `--se` and `--sd`. Every interrupted animation is replaced, never committed.
-- **Glass is frosted from the first frame.** Nothing fades, clips, filters or masks an ancestor of a `backdrop-filter`. Sheets grow by clipping their own `::before`, and content fades separately.
-- **Warm-up under the veil.** Every screen, sheet and in-between state is drawn once, and every kind of motion is played once. The GPU compiles a shader the first time it meets a new kind of layer, and that compile is what made first taps stutter.
-- **Haptics only where there is a motor** (`pointer: coarse`), and they can be switched off in Settings.
-- **Rain is drawn once** into two small tiles. The tiles fall on the compositor, behind the glass, only on Today while it rains, and stop during the workout.
-- **Screen cards rise in by CSS transitions** (`.scr.in`, delay `--d`), not by script animations that are cancelled at the end. Cancelled fades left whole cards blank on the compositor in Chrome, even though the page reported them at opacity 1. A group that holds glass only moves and never fades.
-- **A screen is pre-drawn while the finger is down** (`prewarm`, at opacity .004), and the new screen starts one frame after the tap, so the tap's own frame stays light.
-- **The dial only counts time.** Food and readiness are said in words beside it. Readiness is a lockup: the score, then the word.
-- **Storage keys use the `a2:` prefix.** There is no API key in the code. Health, sleep and food numbers are examples.
+## Rules this build keeps
+- **Motion is springs and transforms.** Springs are sampled into CSS `linear()` and played with the Web Animations API, on transform and opacity only. Every pop-up grows out of what was tapped. Nothing animates layout: the weigh-in card measures its new place and glides there by transform.
+- **Glass is recipe A**: plain live `backdrop-filter` blur, tinted by the picture, with a top edge highlight. Never animated blur.
+- **Every change has an Undo** in the toast (food, weigh-in), and a set has its own Undo on the rest face.
+- **Sets save as they are tapped**, offline. A workout left open comes back where it was, with its rest still running from its real end time.
+- **The first frame waits for the entrance** (`.booting`), and a slow database never holds the sky back (900 ms).
+- **Strings in two languages**: every string has its Danish twin in `STR` in `main.js`.
+- **No API key in the code.** The weather is Open-Meteo (free, no key), the only outside call.
 
-## Fixed on 3 Nov (Codex review of the repo port)
-1. Two taps on Log inside the 300 ms hand-off logged the set twice and skipped one. There is now a synchronous `W.busy` guard.
-2. "Use 85 kg" after the 30-minute plan trimmed the workout to 3 sets read a 4th set and threw an error. It now changes only the sets that exist, and Undo restores them.
-3. A rest that ended while the workout was minimised forced the view back to the workout. Now the rest ends quietly and a toast says so. A rest that ends under the record medal hands over to the next set when the medal lands.
-4. Rebuilding Fuel or Coach after a language change added a second click handler, so one quick add logged twice. The handlers are now registered once, outside the builders.
-
-## Fixed on 3 Nov (Codex review of v6), each with a check in `tests/e2e/app.mjs`
-5. The 30-minute plan accepted during a workout now trims the live workout too (`trimLive`). It keeps every logged set and its place on the strip. If the workout is already past the cut, it says so and stays whole.
-6. After the last set, Log becomes "Finish Push" and opens the whole-workout sheet. It can never log the set again, and a finished lift can't be re-entered from the sheet.
-7. Food is counted the moment you tap and gets an id. Only the picture waits for the flying amount, so Undo removes exactly that entry (quick add, keypad, Coach proposal).
-8. Steppers close on minimise, and their buttons do nothing outside the set view.
-
-## Picture checks (also in `tests/e2e/app.mjs`)
-An inline `//` comment twice swallowed code on the same line: once the playhead, once six shader uniforms, which meant no fog, rain, cloud, night or moon. The checks now:
-- `__aven.uniformsUnset()` lists any declared uniform that a frame leaves unset. It must be empty.
-- `__aven.sky(minute, weather)` returns a 43×93 grid of the picture plus a count of bright pixels in the top of the sky. The checks require fog, rain and cloud to change the noon picture, and a clear night to be dark with stars.
-- Each state is diffed against `tests/e2e/fixtures/app-sky-ref.json`, a known-good reference. To refresh it on purpose, set `NEWREF=1`.
-
-## The day dial
-Today's dial is a low, wide ellipse: the sun's path (`SX`/`SY` in `pt()`), not a ring. "Now" is a playhead across the path, because the real sun is in the photo. The photo's sun dims where it would sit on words (`sunNearText`).
+## Not in yet (next stages, in this order)
+1. Food: search and the food database, meals, portions, the full day (Today has two quick adds and the Coach for now).
+2. Progress and history: past workouts, each lift over time, weight over time.
+3. The rest of old Aven: routines editor, warm-ups, settings, health beyond weight and sleep.
