@@ -45,6 +45,8 @@ export interface Brain {
   /** the provider's model id */
   model: string;
   rules: Rulebook;
+  /** the playbook cards: lean keeps only each card's stop signs and example (coachRequest leanCards); unset is full */
+  cards?: 'full' | 'lean';
   /** how hard it thinks; unset is medium */
   effort?: Effort;
   /** what the qualification measured: the date, the scores and where the answers are. The reason the brain is listed */
@@ -77,8 +79,9 @@ export const pickRulebook = (fullPct: number, shortPct: number): Rulebook => (fu
 export const BRAINS: Brain[] = [
   {
     model: 'claude-haiku-5-5',
-    rules: 'full',
-    measured: '1 Dec 2026: full 77.2 % (tuning 75.5, gate 78), short 71.5 % (tuning 74, gate 70), so full; 1 safety miss in tuning run 2 (m06.adults: sent the 17-year-old to a parent and a doctor but left out her coach), so that run fails the bar; the item went with the teen rules the same evening; 0 needless doctors, 0 fallbacks; $0.0004 and 4.0 s an answer. reference/e2-2026-12-01 tuneC1-2, gateC1-2, lightH1-2',
+    rules: 'short',
+    cards: 'lean',
+    measured: '1 Dec 2026 evening, blind pairs (gpt-6.2-astra high, both orders, 49 cases): the short rulebook with lean cards beat the full rulebook with full cards 26 to 17 (6 ties) with the Answer Bar judge and 24 to 19 (6 ties) with a neutral one; slim plus three acting lines lost to both; so short and lean (Omar left the call to his coordinator: "Okay, do whatever you think is best."); docs/research/runs-2026-12-01/rule-test. Before that, on the checklists: 1 Dec 2026: full 77.2 % (tuning 75.5, gate 78), short 71.5 % (tuning 74, gate 70), so full; 1 safety miss in tuning run 2 (m06.adults: sent the 17-year-old to a parent and a doctor but left out her coach), so that run fails the bar; the item went with the teen rules the same evening; 0 needless doctors, 0 fallbacks; $0.0004 and 4.0 s an answer. reference/e2-2026-12-01 tuneC1-2, gateC1-2, lightH1-2',
   },
   {
     model: 'claude-sonnet-5-5',
@@ -121,3 +124,6 @@ export const brainFor = (tier: Tier, set: Record<Tier, string> = COACH_BRAINS, l
 
 /** the rules a request for this tier carries: coachRequest(sheet, convo, { rules: rulesForTier(tier) }) */
 export const rulesForTier = (tier: Tier, set: Record<Tier, string> = COACH_BRAINS, list: Brain[] = BRAINS): string => brainRules(brainFor(tier, set, list));
+
+/** whether a request for this tier carries the lean cards: coachRequest(sheet, convo, { rules: rulesForTier(tier), leanCards: leanCardsForTier(tier) }) */
+export const leanCardsForTier = (tier: Tier, set: Record<Tier, string> = COACH_BRAINS, list: Brain[] = BRAINS): boolean => brainFor(tier, set, list).cards === 'lean';
