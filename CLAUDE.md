@@ -28,6 +28,12 @@ Run them before Omar sees anything visual or any Coach change. Spawn fresh ones 
 ## Standing rule (Omar, 3 Nov)
 If anything on a screen looks off, fix it. If something is below the bar (9/10, aiming at 10), improve it without waiting to be asked. Applies to every thread and build.
 
+## Shipping Coach fixes (Omar, 1 Dec)
+Merging to main publishes the live site (pages.yml), so app-facing merges need Omar's yes. One exception, his card tap on
+PR #148 ("Yes, and auto-ship fixes"): a **small Coach fix** goes live without asking once `npm run verify` is green and Codex
+is clean on the last commit. Small fix = repairs how the Coach answers or acts (a wrong fact, a stray question, a broken
+action). New features, new screens and look changes still need his yes. Tell him after, in a line, what changed for him.
+
 ## Never
 - Change `The-new-Claude-gym-app` (the old app). Read-only reference, cloned into `reference/` (gitignored).
 - Commit real data or API keys. The Gemini key is injected as a header by the environment (no variable); never put it in code, commits or logs.

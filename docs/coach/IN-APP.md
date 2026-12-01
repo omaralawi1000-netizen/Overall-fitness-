@@ -99,6 +99,10 @@ For the exam owner (no rule added): in the same answer the Coach said two sessio
 wouldn't write. A live run after the fix said "fine if you keep one heavy session a week" and then offered to skip every
 leg session. Worth a fresh exam case on "skip a muscle group for a month".
 
+## Shipping fixes (1 Dec)
+Small Coach fixes go live without asking Omar once verify is green and Codex is clean (his choice on PR #148). Features and
+look changes still need his yes. Rule in `CLAUDE.md`, "Shipping Coach fixes".
+
 ## Not in it yet
 Voice, charts (the model's `show` is not drawn yet), the "Think deeper" button, the Coach speaking first, Gemini or OpenAI
 brains in the browser, and syncing what the Coach changes back to old Aven. Known small gap: a change's label ("protein target
