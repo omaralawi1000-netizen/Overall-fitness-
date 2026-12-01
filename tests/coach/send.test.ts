@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { more, newTalk, send, type Ask } from '../../src/coach/send';
 import { type ModelReply } from '../../src/coach/coach';
 import { COACH_BRAINS, rulesForTier } from '../../src/coach/brains';
-import { askAmountFirst, givesAmount } from '../../src/coach/slips';
+import { askAmountFirst, askedFoodsIn, givesAmount } from '../../src/coach/slips';
 import { claudeBody, costOf, jsonSchema, systemBlocks, claudeAsk } from '../../src/coach/claude-web';
 import { feedbackFile, rate, toCase, type Rating } from '../../src/coach/feedback';
 import { REPLY_SCHEMA, coachRequest } from '../../src/coach/coach';
@@ -161,7 +161,10 @@ describe('the send path: route → brain → checks → actions', () => {
   });
 
   it('after the amount question, an answer about something else carries no food question (1 Dec live run)', () => {
-    const r = askAmountFirst(say('Done: legs are off the plan for the next month. Undo brings them back. Also, how big was that pasta with chicken?'), "I'm thinking of skipping legs for a month", true, 'en');
+    expect(askedFoodsIn("Good.\n\nRoughly how much pasta with chicken did you have? A guess is fine, then I'll log it.")).toEqual(['pasta with chicken']);
+    const r = askAmountFirst(say('Done: legs are off the plan for the next month. Undo brings them back. Also, how big was that pasta with chicken?'), "I'm thinking of skipping legs for a month", true, 'en', false, ['pasta with chicken']);
+    // a question about the new topic stays (Codex, PR #148)
+    expect(askAmountFirst(say('Keep the session light for now. How much pain do you feel during squats?'), 'My knee hurts during squats', true, 'en', false, ['pasta with chicken']).reply.say).toBe('Keep the session light for now. How much pain do you feel during squats?');
     expect(r.reply.say).toBe('Done: legs are off the plan for the next month. Undo brings them back.');
     const food = askAmountFirst(say('Logged it. Want to add a drink?'), 'two plates of pasta', true, 'en');
     expect(food.reply.say).toBe('Logged it. Want to add a drink?');

@@ -215,7 +215,11 @@ export function givesAmount(text: string, food = '', alone = true): boolean {
 /** a sentence about the guessed log: "Logged it", "Added pizza to your diary", "about 800 kcal", "logget", "gemt" */
 const LOGGED = /\b(?:log\p{L}*|kcal|calor\p{L}*|kalori\p{L}*|added|saved|recorded|tracked|noted|in your (?:diary|log)|tilføje\p{L}*|gemt|gemte|registrere\p{L}*|noteret|skrevet ind)/iu;
 
-export function askAmountFirst(reply: ModelReply, personText: string, justAsked: boolean, lang: 'en' | 'da', quantified = false): { reply: ModelReply; asked: boolean } {
+/** the foods the last answer's amount question asked about ("Roughly how much pasta did you have?") */
+export const askedFoodsIn = (coachText = ''): string[] =>
+  [...coachText.matchAll(/(?:Roughly how much (.+?) did you have\?|Hvor meget (.+?) fik du cirka\?)/gu)].flatMap((m) => (m[1] ?? m[2]).split(/\s+(?:and|og)\s+/u));
+
+export function askAmountFirst(reply: ModelReply, personText: string, justAsked: boolean, lang: 'en' | 'da', quantified = false, askedFoods: string[] = []): { reply: ModelReply; asked: boolean } {
   const isGuess = (a: ModelReply['actions'][number]) => a.how === 'do' && a.name === 'log_food';
   const all = reply.actions.flatMap((a) => (isGuess(a) && a.name === 'log_food' ? [a.food] : []));
   // only a food report or a log request starts the question; a food the model logs on its own ("is pizza good after
@@ -223,7 +227,10 @@ export function askAmountFirst(reply: ModelReply, personText: string, justAsked:
   // after the amount question, a message about something else ("skip legs for a month") gets its own answer: no "Also, how
   // big was that pasta?" riding on it (1 Dec live run)
   if (justAsked && !aboutFood(personText) && !givesAmount(personText)) {
-    const kept = reply.say.split(/(?<=[.!?])\s+|\n+/u).filter((x) => x.trim() && !(/\?\s*$/u.test(x) && (aboutFood(x) || /\b(how (big|much)|hvor (meget|stor))\b/iu.test(x)))).join(' ').trim();
+    // only a question about the food that was asked about goes; "How much pain during squats?" stays (Codex, PR #148)
+    const names = askedFoods.flatMap((f) => f.toLowerCase().split(/[^\p{L}]+/u)).filter((w) => w.length >= 3 && !/^(with|med|and|og|the|for)$/u.test(w));
+    const namesFood = (x: string) => names.some((w) => x.toLowerCase().includes(w));
+    const kept = reply.say.split(/(?<=[.!?])\s+|\n+/u).filter((x) => x.trim() && !(/\?\s*$/u.test(x) && (aboutFood(x) || namesFood(x)))).join(' ').trim();
     if (kept && kept !== reply.say) reply = { ...reply, say: kept };
   }
   if (!all.length || justAsked || quantified || !asksFor('log_food', personText)) return { reply, asked: false };

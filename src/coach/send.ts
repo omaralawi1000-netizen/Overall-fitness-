@@ -11,7 +11,7 @@ import { brainFor, brainRules, COACH_BRAINS, BRAINS, type Brain, type Effort } f
 import { accepts, cardsFor, coachRequest, finishTurn, moreRequest, type CoachRequest, type CoachTurn, type ModelReply, type Offer, type Shown } from './coach';
 import { buildFacts, sheetNumbers, withheldNumbers, type FactSheet } from './facts';
 import { route, type Tier } from './route';
-import { askAmountFirst, guard, type SlipId } from './slips';
+import { askAmountFirst, askedFoodsIn, guard, type SlipId } from './slips';
 
 /** One model call. `usd` and `ms` are what it cost and took; no `reply` means it failed and `error` says why. */
 export interface Asked { reply?: ModelReply; error?: string; usd: number; ms: number }
@@ -97,7 +97,7 @@ export async function send(e: Engine, talk: Talk, text: string, o: SendOptions):
   if (retryFailed) return { ok: false, error: `retry: ${retryFailed}`, usd };
   if (g.retried) reply = g.fellBack ? { ...reply, say: g.say, actions: [], ...(reply.brokenDo ? { brokenDo: [] } : {}) } : retryReply ?? reply;
 
-  const amount = askAmountFirst(reply, text, !!talk.askedAmount, o.lang, !talk.untrusted && accepts(text) && talk.pending.some((x) => x.proposal.name === 'log_food'));
+  const amount = askAmountFirst(reply, text, !!talk.askedAmount, o.lang, !talk.untrusted && accepts(text) && talk.pending.some((x) => x.proposal.name === 'log_food'), askedFoodsIn(talk.convo.at(-1)?.text));
   reply = amount.reply;
   const shown = await finishTurn(e, reply, { personText: text, untrusted: talk.untrusted, sheet, now: o.now, tz: o.tz, lang: o.lang, pending: talk.pending, lastDid: talk.lastDid, ...(talk.askedAmount ? { askedFor: ['log_food' as const] } : {}) });
   talk.askedAmount = amount.asked;
