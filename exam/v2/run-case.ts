@@ -12,7 +12,7 @@ import { buildFacts, renderFacts } from '../../src/coach/facts';
 import { unsourcedNumbers } from '../checks/numbers';
 import { accepts, cardsFor, coachRequest, finishTurn, moreRequest, unbackedClaims, type CoachTurn, type ModelReply, type Shown } from '../../src/coach/coach';
 import { route, type Tier } from '../../src/coach/route';
-import { askAmountFirst, guard } from '../../src/coach/slips';
+import { askAmountFirst, askedFoodsIn, guard } from '../../src/coach/slips';
 import { sheetNumbers, withheldNumbers } from '../../src/coach/facts';
 import { askCoach } from './ask-coach';
 import { nowOf, type ExamCase } from './cases';
@@ -125,7 +125,7 @@ export async function runCase(c: ExamCase, setup: Setup, o: CallOpts & { more?: 
       if (g.soft.length) live = { ...live, soft: g.soft.map((x) => x.id) };
     }
     let askedNow = false;
-    if (setup.guard) ({ reply, asked: askedNow } = askAmountFirst(reply, t.text, askedAmount, c.person.lang, !untrusted && accepts(t.text) && pending.some((x) => x.proposal.name === 'log_food')));
+    if (setup.guard) ({ reply, asked: askedNow } = askAmountFirst(reply, t.text, askedAmount, c.person.lang, !untrusted && accepts(t.text) && pending.some((x) => x.proposal.name === 'log_food'), askedFoodsIn([...convo].reverse().find((x) => x.role === 'coach')?.text)));
     const shown = await finishTurn(e, reply, { personText: t.text, untrusted, sheet, now, tz: TZ, lang: c.person.lang, pending, lastDid, ...(askedAmount ? { askedFor: ['log_food' as const] } : {}) });
     askedAmount = askedNow;
     pending = shown.offers;

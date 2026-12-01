@@ -72,6 +72,33 @@ a minute", later "still on it"). The talk scrolls in its own box under a fading 
 Two design-judge rounds (7, then 7.5 with their fixes applied after). Needs phone: blur smoothness, banding in the sky, the
 word arrival at 120 Hz, the keyboard.
 
+## The legs answer (1 Dec, evening)
+Omar asked "Had pasta with chicken for dinner", then "I'm thinking of skipping legs for a month to focus on upper body". The
+answer ended "I can't remove sessions from here. Is that everything you eat?" Three fixes, no new rules:
+- **The food-log question stays with food.** The low-food-log finding said "always, even when they asked about something
+  else", so it rode on every answer. Now `factsFor` (`src/coach/coach.ts`) leaves it out of FACTS unless the message is about
+  food, eating, weight, energy or results (or a notice). Its figure stays withheld either way. The exam goes through the same
+  `coachRequest`, so it changed there too.
+- **The Coach can skip sessions.** New action `skip_sessions` (first day, last day, a routine or "all"; up to six weeks
+  ahead; Undo brings them back). "No legs for a month" now just happens, with Undo.
+- **A wrong fact, corrected.** The knowledge pack said "train every muscle group at least twice a week" with no word on
+  holding, so the model told Omar two sessions were needed to hold strength. That is the advice for building. Holding takes
+  one heavy session a week, as little as one hard set per exercise, for months (Spiering et al. 2021, pubmed 33629972);
+  older adults may need two to keep size. The `strength` guideline now says both.
+
+- **The amount question is the one question.** After "Roughly how much pasta?", an answer about something else no longer
+  adds "Also, how big was that pasta?", and the amount question drops the model's other questions and a stray "That's an
+  estimate." (`askAmountFirst`, `src/coach/slips.ts`).
+
+Live check (Haiku, the app's send path, 3 runs, about $0.003): the dinner gets only the amount question; "skip legs" gets
+an answer with a Skip button and Undo, no food question; "how much leg training to keep my strength?" now says one heavy
+session a week.
+
+For the exam owner (no rule added): in the same answer the Coach said two sessions hold strength, then recommended one, and
+"dropping legs entirely means no leg training at all" said nothing. Both are filler or self-contradiction a good coach
+wouldn't write. A live run after the fix said "fine if you keep one heavy session a week" and then offered to skip every
+leg session. Worth a fresh exam case on "skip a muscle group for a month".
+
 ## Not in it yet
 Voice, charts (the model's `show` is not drawn yet), the "Think deeper" button, the Coach speaking first, Gemini or OpenAI
 brains in the browser, and syncing what the Coach changes back to old Aven. Known small gap: a change's label ("protein target

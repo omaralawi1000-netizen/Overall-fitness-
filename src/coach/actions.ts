@@ -14,7 +14,7 @@ import type { Engine } from '../engine/engine';
 import type { AnyRecord, FoodLog, MemoryCard, MemoryTopic, Plan, Portion, Routine, Settings } from '../engine/model';
 import { routineOn } from './training-facts';
 import type { NewRecord, Op } from '../engine/plan';
-import { dayKeyAt, diffDays, isDayKey } from '../engine/time';
+import { addDays, dayKeyAt, diffDays, isDayKey } from '../engine/time';
 import { deepEqual, newId } from '../engine/util';
 
 export type TargetKey = 'kcal' | 'protein' | 'carbs' | 'fat' | 'fibre' | 'waterMl';
@@ -31,6 +31,8 @@ export type Proposal =
   | { name: 'log_weight'; kg: number }
   /** move the session planned on one day to another (one week only; the weekly plan stays) */
   | { name: 'move_session'; from: string; to: string }
+  /** skip the planned sessions from one day to another, all of them or only one routine's ("no legs for a month") */
+  | { name: 'skip_sessions'; from: string; to: string; routine?: string }
   /** a food the person said they ate, with the AI's estimate, stored and shown as an estimate */
   | { name: 'log_food'; food: string; amount: number; unit: FoodUnit; kcal: number; protein: number; meal?: Meal }
   /** a correction to one of today's entries ("no, 2 eggs"): code scales its nutrients, the AI gives only the new amount */
@@ -80,6 +82,11 @@ export function readProposal(raw: unknown): Proposal | { error: string } {
       return isNum(o.kg) ? { name: 'log_weight', kg: Math.round(o.kg * 10) / 10 } : { error: 'kg is not a number' };
     case 'move_session':
       return isDayKey(o.from) && isDayKey(o.to) ? { name: 'move_session', from: o.from, to: o.to } : { error: 'from and to must be YYYY-MM-DD' };
+    case 'skip_sessions': {
+      if (!isDayKey(o.from) || !isDayKey(o.to)) return { error: 'from and to must be YYYY-MM-DD' };
+      const routine = typeof o.routine === 'string' && !/^(all|alle|alt|everything)?$/i.test(o.routine.trim()) ? o.routine.trim().slice(0, 60) : undefined;
+      return { name: 'skip_sessions', from: o.from, to: o.to, ...(routine ? { routine } : {}) };
+    }
     case 'log_food': {
       const food = str(o.food, 80);
       if (!food) return { error: 'food name must be 2–80 characters' };
@@ -160,6 +167,32 @@ export function check(p: Proposal, mode: Mode, o: { records: AnyRecord[]; now: n
       const label = `${da ? 'flyttede' : 'moved'} ${name} ${dayName(p.from, da)} → ${dayName(p.to, da)}${replaced && replaced !== moving ? ` (${da ? 'i stedet for' : 'instead of'} ${routines.get(replaced) ?? replaced})` : ''}`;
       return ok(mode === 'proposal', label, [{ op: 'update', id: plan.id, set: { overrides, cleared } }]);
     }
+    case 'skip_sessions': {
+      const plan = o.records.find((r): r is Plan => r.kind === 'plan' && !r.deleted);
+      if (!plan || plan.mode !== 'weekly') return { ok: false, reason: 'no weekly plan to skip sessions in' };
+      if (p.from < day || p.to < p.from) return { ok: false, reason: 'only today and later can be skipped' };
+      if (diffDays(p.to, day) > 42) return { ok: false, reason: 'only the next six weeks can be skipped' };
+      const routines = new Map(o.records.filter((r): r is Routine => r.kind === 'routine' && !r.deleted).map((r) => [r.id, r.name]));
+      // an exact name or id first; a part of a name only when it points at one routine ("Pull" never also takes "Pull
+      // accessories") (Codex, PR #148)
+      const want = p.routine?.toLowerCase();
+      const exact = want ? [...routines].filter(([id, name]) => id.toLowerCase() === want || name.toLowerCase() === want).map(([id]) => id) : [];
+      const part = want && !exact.length ? [...routines].filter(([, name]) => name.toLowerCase().includes(want)).map(([id]) => id) : [];
+      if (part.length > 1) return { ok: false, reason: `${p.routine} could mean ${part.map((id) => routines.get(id)).join(' or ')}` };
+      const only = new Set(exact.length ? exact : part);
+      const days: string[] = [];
+      for (let d = p.from; d <= p.to; d = addDays(d, 1)) {
+        const r = routineOn(plan, d);
+        if (r && (!want || only.has(r))) days.push(d);
+      }
+      if (!days.length) return { ok: false, reason: p.routine ? `no ${p.routine} planned in that time` : 'nothing is planned in that time' };
+      const overrides = plan.overrides.filter((x) => !days.includes(x.date));
+      const cleared = [...new Set([...plan.cleared, ...days])];
+      const names = [...new Set(days.map((d) => routines.get(routineOn(plan, d)!) ?? routineOn(plan, d)!))].join(', ');
+      const when = days.length === 1 ? dayName(days[0], da) : `${dayName(days[0], da)} – ${dayName(days.at(-1)!, da)}`;
+      const label = `${da ? 'sprang over' : 'skipped'} ${names} ×${days.length} (${when})`;
+      return ok(mode === 'proposal', label, [{ op: 'update', id: plan.id, set: { overrides, cleared } }]);
+    }
     case 'log_food': {
       if (p.amount <= 0 || p.amount > (p.unit === 'g' || p.unit === 'ml' ? 3000 : 20)) return { ok: false, reason: `${p.amount} ${p.unit} is not a plausible amount` };
       if (p.kcal < 0 || p.kcal > 4000 || p.protein < 0 || p.protein > 250) return { ok: false, reason: 'the estimate is out of range' };
@@ -209,6 +242,7 @@ function verify(c: Extract<Checked, { ok: true }>, e: Engine): boolean {
     case 'log_water': return !!r && !r.deleted && r.ml === p.ml;
     case 'log_weight': return !!r && !r.deleted && r.kg === p.kg;
     case 'move_session': { const plan = r as unknown as Plan | undefined; return !!plan && !plan.deleted && routineOn(plan, p.to) === (op.op === 'update' ? (op.set as Partial<Plan>).overrides?.find((x) => x.date === p.to)?.routineId : undefined) && routineOn(plan, p.from) !== routineOn(plan, p.to); }
+    case 'skip_sessions': { const plan = r as unknown as Plan | undefined; const set = op.op === 'update' ? (op.set as Partial<Plan>).cleared ?? [] : []; return !!plan && !plan.deleted && set.every((d) => !routineOn(plan, d)); }
     case 'log_food': return !!r && !r.deleted && (r as unknown as FoodLog).nutrients.kcal === p.kcal;
     case 'fix_food': return !!r && !r.deleted && (r as unknown as FoodLog).portion.amount === p.amount;
   }

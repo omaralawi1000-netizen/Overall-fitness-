@@ -81,16 +81,17 @@ export const KNOWLEDGE: Guideline[] = [
   },
   {
     id: 'strength',
-    topic: 'Getting stronger and building muscle',
+    topic: 'Getting stronger, building and keeping muscle',
     points: [
-      'Train every major muscle group at least twice a week.',
+      'To build: train every major muscle group at least twice a week.',
+      'To hold what you have (a busy stretch, a sport season, a muscle group put on the back burner): one heavy session a week with as little as one hard set per exercise keeps strength and size for months in younger adults, as long as the load stays heavy. Older adults may need two sessions and 2–3 sets to keep size.',
       'Strength: heavy loads (around 80% of your one-rep max) for 2–3 sets per exercise.',
       'Muscle size: roughly 10 hard sets per muscle group a week.',
       'Training to failure, machines versus free weights and complex periodisation make little difference for most healthy adults; pick what you enjoy and will keep doing.',
       'Aven rule: progress with double progression. When every set reaches the top of the rep range, add the smallest step (usually 2.5 kg) next time.',
     ],
-    sources: [ACSM_2026],
-    checked: '2026-11-03',
+    sources: [ACSM_2026, { title: 'Spiering et al.: Maintaining physical performance, the minimal dose of exercise needed to preserve endurance and strength over time (J Strength Cond Res 35:1449)', year: 2021, url: 'https://pubmed.ncbi.nlm.nih.gov/33629972/' }],
+    checked: '2026-12-01',
   },
   {
     id: 'beginners',

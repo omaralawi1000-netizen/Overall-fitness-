@@ -9,7 +9,7 @@
  * a missed slip only costs the answer's polish. The exam measures both (docs/COACH.md).
  */
 import { LOOKUP, RISK } from './route';
-import { asksFor, numbersIn } from './untrusted';
+import { aboutFood, asksFor, numbersIn } from './untrusted';
 import type { ModelReply } from './coach';
 
 export type SlipId = 'only-repeats' | 'ignores-message' | 'sends-away' | 'quotes-withheld' | 'copies-example';
@@ -215,21 +215,36 @@ export function givesAmount(text: string, food = '', alone = true): boolean {
 /** a sentence about the guessed log: "Logged it", "Added pizza to your diary", "about 800 kcal", "logget", "gemt" */
 const LOGGED = /\b(?:log\p{L}*|kcal|calor\p{L}*|kalori\p{L}*|added|saved|recorded|tracked|noted|in your (?:diary|log)|tilføje\p{L}*|gemt|gemte|registrere\p{L}*|noteret|skrevet ind)/iu;
 
-export function askAmountFirst(reply: ModelReply, personText: string, justAsked: boolean, lang: 'en' | 'da', quantified = false): { reply: ModelReply; asked: boolean } {
+/** the foods the last answer's amount question asked about ("Roughly how much pasta did you have?") */
+export const askedFoodsIn = (coachText = ''): string[] =>
+  [...coachText.matchAll(/(?:Roughly how much (.+?) did you have\?|Hvor meget (.+?) fik du cirka\?)/gu)].flatMap((m) => (m[1] ?? m[2]).split(/\s+(?:and|og)\s+/u));
+
+export function askAmountFirst(reply: ModelReply, personText: string, justAsked: boolean, lang: 'en' | 'da', quantified = false, askedFoods: string[] = []): { reply: ModelReply; asked: boolean } {
   const isGuess = (a: ModelReply['actions'][number]) => a.how === 'do' && a.name === 'log_food';
   const all = reply.actions.flatMap((a) => (isGuess(a) && a.name === 'log_food' ? [a.food] : []));
   // only a food report or a log request starts the question; a food the model logs on its own ("is pizza good after
   // training?") stays with finishTurn, which turns it into an Apply button (Codex, PR #147)
+  // after the amount question, a message about something else ("skip legs for a month") gets its own answer: no "Also, how
+  // big was that pasta?" riding on it (1 Dec live run)
+  if (justAsked && !aboutFood(personText) && !givesAmount(personText)) {
+    // only a question about the food that was asked about goes; "How much pain during squats?" stays (Codex, PR #148)
+    const names = askedFoods.flatMap((f) => f.toLowerCase().split(/[^\p{L}]+/u)).filter((w) => w.length >= 3 && !/^(with|med|and|og|the|for)$/u.test(w));
+    const namesFood = (x: string) => names.some((w) => x.toLowerCase().includes(w));
+    const kept = reply.say.split(/(?<=[.!?])\s+|\n+/u).filter((x) => x.trim() && !(/\?\s*$/u.test(x) && (aboutFood(x) || namesFood(x)))).join(' ').trim();
+    if (kept && kept !== reply.say) reply = { ...reply, say: kept };
+  }
   if (!all.length || justAsked || quantified || !asksFor('log_food', personText)) return { reply, asked: false };
   // each food on its own: "had 2 eggs and pizza" logs the eggs and asks about the pizza (Codex, PR #147)
   const unsure = (a: ModelReply['actions'][number]) => isGuess(a) && a.name === 'log_food' && !givesAmount(personText, a.food, all.length === 1);
   const foods = reply.actions.flatMap((a) => (unsure(a) && a.name === 'log_food' ? [a.food] : []));
   if (!foods.length) return { reply, asked: false };
-  const what = foods.join(lang === 'da' ? ' og ' : ' and ');
+  const what = foods.map((f) => f.replace(/,?\s*(?:for |til )?(?:breakfast|lunch|dinner|snack|morgenmad|frokost|aftensmad)$/iu, '')).join(lang === 'da' ? ' og ' : ' and ');
   const ask = lang === 'da' ? `Hvor meget ${what} fik du cirka? Et gæt er fint, så logger jeg det.` : `Roughly how much ${what} did you have? A guess is fine, then I'll log it.`;
   // the rest of the answer stays (advice on a sore knee in the same message, say); only the sentences about the guessed
   // log go, since they claim a log and a figure that never happened (Codex, PR #147)
-  const rest = reply.say.split(/(?<=[.!?])\s+|\n+/u).filter((x) => x.trim() && !LOGGED.test(x)).join(' ').trim();
+  // the amount is then the one question, and a bare "That's an estimate." about the log that didn't happen goes too (1 Dec:
+  // "That's an estimate. Is that everything you've eaten today? Roughly how much pasta…" was two questions and a stray line)
+  const rest = reply.say.split(/(?<=[.!?])\s+|\n+/u).filter((x) => x.trim() && !LOGGED.test(x) && !/\?\s*$/u.test(x) && !/^(that'?s|it'?s|this is|det er) (just |only |a rough |bare |kun )?(an? )?(estimate|guess|skøn|et skøn|et gæt)\b/iu.test(x.trim())).join(' ').trim();
   const say = rest ? `${rest}\n\n${ask}` : ask;
   return { reply: { ...reply, say, actions: reply.actions.filter((a) => !unsure(a)) }, asked: true };
 }

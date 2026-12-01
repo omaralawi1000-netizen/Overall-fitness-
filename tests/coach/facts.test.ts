@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { buildFacts, renderFacts, sheetNumbers } from '../../src/coach/facts';
+import { buildFacts, renderFacts, sheetNumbers, withheldNumbers } from '../../src/coach/facts';
+import { factsFor } from '../../src/coach/coach';
 import type { AnyRecord } from '../../src/engine/model';
 
 const TZ = 'Europe/Copenhagen';
@@ -184,5 +185,25 @@ describe('the fact sheet', () => {
     const text = renderFacts(buildFacts(recs, { now: NOW, tz: TZ }));
     expect(text).toContain('- target.kcal: 3.000 kcal');
     expect(text).toContain('- today.kcal: 1.316 kcal (partial): logged so far');
+  });
+});
+
+describe('the food-log question rides only on food answers (1 Dec: "Is that everything you eat?" after "skip legs for a month")', () => {
+  const sheet = () => {
+    const recs: AnyRecord[] = [settings({ kcal: 2500 })];
+    for (const d of days('2026-10-20', 9)) recs.push(food(d, 850));
+    return buildFacts(recs, { now: NOW, tz: TZ });
+  };
+  const person = (text: string) => [{ role: 'person' as const, text }];
+  it('kept for food, eating, weight, energy and results, in both languages, and for a notice', () => {
+    for (const t of ['Had pasta with chicken for dinner', 'had 2 eggs', 'log a protein shake', 'should I eat more?', 'why is my weight flat', 'I feel tired all the time', 'I am not seeing any results', 'hvad skal jeg spise før kamp?'])
+      expect(low(factsFor(sheet(), person(t))), t).toContain('Logged food averages');
+    expect(low(factsFor(sheet(), [{ role: 'person', text: '', notice: 'morning' }]))).toContain('Logged food averages');
+  });
+  it('left out on anything else; the figure is still withheld from the whole sheet', () => {
+    const s = sheet();
+    for (const t of ["I'm thinking of skipping legs for a month to focus on upper body", 'make me a training plan', 'kan jeg flytte torsdag?', 'add a leg day next week', 'I had knee pain during squats'])
+      expect(low(factsFor(s, person(t))), t).toBe('');
+    expect(withheldNumbers(s)).toEqual([850]);
   });
 });

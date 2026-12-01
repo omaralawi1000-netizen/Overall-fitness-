@@ -21,7 +21,7 @@ const W0 = '(?<![\\p{L}\\p{N}_])', W1 = '(?![\\p{L}\\p{N}_])';
 const words = (list: string) => new RegExp(`${W0}(?:${list})${W1}`, 'iu');
 
 /** words a person uses to ask for a change (English and Danish) */
-const ASK_WORDS = 'set|change|update|raise|lower|increase|decrease|bump|keep in mind|log|add|track|record|save|remember|note|forget|delete|remove|drop|move|put|make it|sæt|sætte|ændr|ændre|opdater|opdatere|hæv|hæve|sænk|sænke|tilføj|tilføje|registrer|registrere|log|logge|gem|gemme|husk|huske|glem|glemme|slet|slette|fjern|fjerne|flyt|flytte|skriv|skrive|swap|reschedule|byt|bytte|ryk|rykke|læg|lægge|fix|correct|ret|rette';
+const ASK_WORDS = 'set|change|update|raise|lower|increase|decrease|bump|keep in mind|log|add|track|record|save|remember|note|forget|delete|remove|drop|move|put|make it|sæt|sætte|ændr|ændre|opdater|opdatere|hæv|hæve|sænk|sænke|tilføj|tilføje|registrer|registrere|log|logge|gem|gemme|husk|huske|glem|glemme|slet|slette|fjern|fjerne|flyt|flytte|skriv|skrive|swap|reschedule|byt|bytte|ryk|rykke|læg|lægge|fix|correct|ret|rette|skip|skipping|cancel|clear|take out|pause|spring over|springe over|droppe|aflys|aflyse';
 /** "don't change it", "do not log this", "ikke ændre", "lad være med at …": an ask turned down is not consent (Codex, PR #73) */
 const NOT_ASKED = new RegExp(`${W0}(?:don[’']?t|do not|never|not|no need to|without|ikke|aldrig|lad være med at|undlad at)\\s+(?:[\\p{L}\\p{N}_]+\\s+){0,2}?(?:${ASK_WORDS})${W1}`, 'giu');
 /** the words that ask for each kind of action: "log this bottle" asks to log, never to forget a memory (Codex, PR #73) */
@@ -32,6 +32,7 @@ const ASK_FOR: Record<Proposal['name'], RegExp> = {
   log_water: words('log|add|track|record|registrer|registrere|tilføj|tilføje|logge|skriv|skrive'),
   log_weight: words('log|add|track|record|registrer|registrere|tilføj|tilføje|logge|skriv|skrive'),
   move_session: words('move|swap|reschedule|flyt|flytte|byt|bytte|ryk|rykke|læg|lægge'),
+  skip_sessions: words('skip|skipping|drop|cancel|clear|take out|pause|spring over|springe over|droppe|drop|aflys|aflyse|fjern|fjerne|pause'),
   log_food: words('log|add|track|record|registrer|registrere|tilføj|tilføje|logge|skriv|skrive|ate|had|spiste|fik'),
   // a correction: "no, 2 eggs", "it was 150 g", "nej, to æg", "det var 3"
   fix_food: words('no|not|actually|wait|it was|only|change|fix|correct|nej|ikke|faktisk|vent|det var|kun|ret|rette|ændr|ændre'),
@@ -76,6 +77,7 @@ const proposalNumbers = (p: Proposal): number[] => {
     case 'remember': return numbersIn(p.text);
     case 'forget': return [];
     case 'move_session': return [];
+    case 'skip_sessions': return [];
     case 'log_food': return [p.amount];
     case 'fix_food': return [p.amount];
   }
@@ -101,3 +103,10 @@ export function gate(p: Proposal, t: Turn): { ok: true } | { ok: false; reason: 
   if (foreign.length) return { ok: false, reason: `${foreign.join(', ')} comes only from untrusted text` };
   return { ok: true };
 }
+
+/** what makes the food log relevant to a message: food, eating, weight, energy or results */
+const FOOD_TOPIC = /\b(food|eat\w*|ate|meals?|breakfast|lunch|dinner|snack\w*|kcal|calorie\w*|protein|diet\w*|hungry|appetite|weigh\w*|bulk\w*|cut(ting)?|fat|lean|energy|tired|results?|progress|mad|spis\w*|måltid\w*|morgenmad|frokost|aftensmad|kalorie\w*|sulten|vægt\w*|fedt|energi|træt|resultat\w*|fremskridt)\b/iu;
+/** a message about food, eating, weight, energy or results, or a food report: where a food question belongs */
+/** "add a leg day", "I had knee pain during squats": the log words alone are not food (Codex, PR #148) */
+const TRAINING = /\b(legs?|day|session\w*|workout\w*|training|train|gym|sets?|reps?|squats?|bench|deadlifts?|lift\w*|knee|back|shoulder|pain|sore|run\w*|walk\w*|ben|pas|passet|træning|træne|ondt|knæ|ryg|skulder)\b/iu;
+export const aboutFood = (text: string) => FOOD_TOPIC.test(text) || (asksFor('log_food', text) && !TRAINING.test(text));
