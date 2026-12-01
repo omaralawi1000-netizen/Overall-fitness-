@@ -38,6 +38,8 @@ await p.route('https://api.anthropic.com/**', async (route) => {
   if (/make me a training plan/.test(last)) { await new Promise((res) => setTimeout(res, 1500)); r = reply('Three full-body days: Monday, Wednesday, Friday.'); }
   else if (/tapped More/.test(last)) r = reply('Spread it over the morning, a glass with each meal.');
   else if (/water/.test(last)) r = reply('Logged 500 ml of water. Keep sipping through the day.', [{ how: 'do', name: 'log_water', ml: 500 }]);
+  else if (/yes please/.test(last)) r = reply('Done: it is now 190 g.', [{ how: 'do', name: 'set_target', key: 'protein', value: 190 }]);
+  else if (/push protein/.test(last)) r = reply('You hit 185 all week. Go to 190?', [{ how: 'offer', name: 'set_target', key: 'protein', value: 190 }]);
   else if (/protein/.test(last)) r = reply('You are under your protein target most days. Raise it a little?', [{ how: 'offer', name: 'set_target', key: 'protein', value: 185 }]);
   else r = reply('Your training is steady. Keep the same plan this week and add 2.5 kg to bench when all sets hit 6.');
   await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(r) });
@@ -109,6 +111,17 @@ await p.click('[data-apply]');
 await p.waitForSelector('[data-apply]', { state: 'detached' });
 check('Apply runs the offered change', await p.isVisible('.did >> text=185'));
 
+// 6a. an offer accepted in words retires its Apply button, so it can't be applied twice (Codex, PR #144)
+await p.fill('#say', 'push protein higher?');
+await p.click('#go');
+await p.waitForSelector('[data-apply]');
+await sleep(900);
+await p.fill('#say', 'yes please');
+await p.click('#go');
+await p.waitForSelector('text=it is now 190 g');
+await sleep(300);
+check('a yes in words retires the Apply button', (await p.locator('[data-apply]').count()) === 0);
+
 // 6b. a big question says what the wait is
 await p.fill('#say', 'make me a training plan for the next 8 weeks');
 await p.click('#go');
@@ -140,7 +153,7 @@ check('one tap exports the ratings as a file', /^aven2-coach-feedback-\d{4}-\d\d
 await p.click('#scrim', { position: { x: 20, y: 20 } });
 await p.reload();
 await p.waitForSelector('.msg.co [data-thumb]');
-check('the talk is still there after a reload', (await p.locator('.msg.me').count()) === 4);
+check('the talk is still there after a reload', (await p.locator('.msg.me').count()) === 6);
 check('the key never reaches the page text', !(await p.content()).includes('sk-ant-test'));
 
 // 9. Danish

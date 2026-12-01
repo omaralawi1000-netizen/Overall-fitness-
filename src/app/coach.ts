@@ -94,7 +94,12 @@ let talk: Talk = get<Talk>(K.talk, newTalk());
 let msgs: Msg[] = get<Msg[]>(K.msgs, []);
 /** the newest answer as built, with its fact sheet: More needs it, so More is offered only under the newest answer this session */
 let last: { id: string; answer: Answer } | null = null;
-const keep = () => { msgs = msgs.slice(-80); put(K.talk, talk); put(K.msgs, msgs); };
+// pruned cards leave the page too, so no button on screen points at a message that is no longer kept (Codex, PR #144)
+const keep = () => {
+  const cut = msgs.length - 80;
+  if (cut > 0) { msgs.slice(0, cut).forEach((m) => log.querySelector(`[data-id="${m.id}"]`)?.remove()); msgs = msgs.slice(cut); }
+  put(K.talk, talk); put(K.msgs, msgs);
+};
 
 let e: Engine;
 const now = () => Date.now();
@@ -216,6 +221,7 @@ async function talkTo(text: string, again?: HTMLElement) {
   const wait = drawNote('<div class="wait"><span class="dots"><i></i><i></i><i></i></span><small hidden></small></div>');
   toBottom();
   const earlier = talk.convo.slice();
+  const offered = talk.pending.slice();
   let still = 0;
   // a big question goes to the strong model and can take half a minute: say so, so the wait reads as work, not a hang
   const onTier = (tier: string) => {
@@ -249,6 +255,12 @@ async function talkTo(text: string, again?: HTMLElement) {
   msgs.push(m); keep();
   fresh.add(m.id);
   if (prev) redraw(prev); // its More button goes
+  // an offer the person accepted in words is done: retire its Apply button so a tap can't apply it twice (Codex, PR #144)
+  for (const o of offered) {
+    if (!a.shown.did.some((d) => d.name === o.proposal.name)) continue;
+    const held = msgs.find((x) => x.a?.offer?.id === o.id);
+    if (held?.a?.offer && !held.a.offer.applied) { held.a.offer.applied = true; keep(); redraw(held.id); }
+  }
   drawCo(m); toBottom();
   if (a.shown.did.length) dataLine();
 }

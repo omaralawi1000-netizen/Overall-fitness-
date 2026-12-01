@@ -74,10 +74,12 @@ word arrival at 120 Hz, the keyboard.
 
 ## Not in it yet
 Voice, charts (the model's `show` is not drawn yet), the "Think deeper" button, the Coach speaking first, Gemini or OpenAI
-brains in the browser, and syncing what the Coach changes back to old Aven.
+brains in the browser, and syncing what the Coach changes back to old Aven. Known small gap: a change's label ("protein target
+185 → 190 g") follows the data's language, so it is Danish on an English page when the two differ (fix lives in the shared
+check code, `src/coach/actions.ts`).
 
 ## Checks
 `tests/coach/send.test.ts` (offline: routing to the brain, the retry and the fallback, a failed call, Undo, More, the Claude
 request, thumbs). `tests/e2e/coach.mjs` (real Chromium, Claude mocked: first run, the Aven copy leaves old Aven untouched,
-the request carries the key and the cached rules, a change with Undo, More, Apply, a thumbs-down with its note and facts, the
+the request carries the key and the cached rules, a change with Undo, More, Apply, a yes in words retiring the Apply button, a thumbs-down with its note and facts, the
 export, a reload, Danish).
