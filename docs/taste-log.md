@@ -11,7 +11,8 @@ Every test, prototype and rejection, newest first: what Omar picked, what he rej
 Asked whether design threads should keep using it, Omar said: "No, delete that." The look (near-black room, one soft glow, clear glass, italic serif names, thin numbers, one orange thing to tap, the orb) is **not his taste anymore and not a rule**. Never feed it to a design thread, a judge or a prototype brief. Everything below that praises it is history only. Italic serif titles, which he picked in the taste test, are not part of this retirement; they stand or fall on his latest words.
 
 ## What it suggests now (2 Dec 2026, after the "alive" round was rejected)
-- **A real photo behind frosted glass is used up.** Summit (12 Nov) and the alive moment (1 Dec) are the same screen, and the second was rejected on sight. "A beautiful real place" was the AI's recommended option; his tap on it was not a wish for that look. Reading: don't offer it again unless he names it.
+- **A real photo behind frosted glass is used up, and he confirmed it.** Summit (12 Nov) and the alive moment (1 Dec) are the same screen. Asked what was wrong, he picked all four: photo + boxes again, too dark and murky, nothing to look at, cheap type. Don't offer the photo look again unless he names it.
+- **Next: dark, built around one living object** (his picks, 2 Dec). Dark plus an orb sits next to the retired old-Aven look (near-black, one soft glow, the orb), so the object is a solid thing rendered with real light, the room a deep colour rather than near-black, no orange. The type has to be chosen with care this time.
 - **Motion can't rescue a plain still.** He judged both builds from a screenshot. Reading: the first frame has to be unlike anything on its own; the hero is one rich object, not cards laid on a picture.
 - **What his liked screens share that ours lacked** (`01-liked` in the App-UI-Library): one rich object (Opal's gem, WHOOP's living orb, Sleep Cycle's ring), one big thin number and very little else. The rejected screens were boxes and bold numbers. Reading only; the retired old-Aven look stays out.
 - **Ask before the next build, with pictures.** Find out in his words what is wrong and show real references for him to point at, instead of building another whole look blind.
@@ -67,6 +68,15 @@ Asked whether design threads should keep using it, Omar said: "No, delete that."
 - **After the Pick list (2 Nov):** he picks mechanics he can picture using (trays, rolling digits, card to page, records as objects) and leaves atmosphere (skies, light floods) at "maybe". Prove atmosphere inside a real moment before building on it.
 
 ## Entries
+
+### 2 Dec 2026: what was wrong, and the next direction (question pop-up)
+Picked in a question pop-up after both "alive" builds were deleted (option wording the AI's, the choice his):
+- What was wrong with the set → rest screen: all four options, "Photo + boxes again", "Too dark and murky", "Nothing to look at", "Cheap type".
+- What the workout screen is built around: "A living object" (offered as one 3D thing like Opal's gem or WHOOP's orb that reacts as you lift). Not picked: his real equipment, light and layers like his services site, the photo done right.
+- Light or dark for the next stills: "Dark".
+- Merge this round's docs and the Gemini test fix: "Yes, open and merge".
+No option was marked recommended, so these are his choices, not a tap on the AI's pick.
+Reading: the next round is stills only, no motion, until he points at one. Dark and an object together risk the retired old-Aven look, so the stills keep clear of near-black with one glow.
 
 ### 1–2 Dec 2026: the "alive" round, tick a set → rest (/_prototypes/alive/) and the liquid lab (/_prototypes/alive-lab/), both rejected and deleted
 Asked (Omar): "I want to design a fitness app. I want it to look like I don't want to say unlike anything else because there's many things to copy from, but I want it to genuinely feel exceptional, like alive, beautiful, like with blur, maybe liquid glass, and like exceptional animations that truly feels alive. And like genuinely mind fucking blowing. I want you to ask me questions, grill me, use all the skills you need. And also search if you want."
