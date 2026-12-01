@@ -64,3 +64,9 @@ are degrading the coach."), so it cannot come back.
 `opus-vs-fable/`: the 22 big-case answer pairs, judged blind in both orders by `gpt-6.2-astra` (neither model) after it
 passed the Answer Bar calibration. Opus won 12 runs, Fable 6, ties 4; its `README.md` has the result, every case and the
 limits, and `answers-and-verdicts.md` every answer and verdict.
+
+## Today's rules against slim rules, blind
+
+`rule-test/`: Haiku with today's rulebook and cards against Haiku with the short rulebook and lean cards, 49 cases,
+judged blind in both orders by `gpt-6.2-astra` with the Answer Bar (slim 26, today's 17, ties 6) and as a neutral judge
+(slim 24, today's 19, ties 6); its `README.md` has where each wins and the limits.
