@@ -97,7 +97,7 @@ it('judges the Coach against the other setup, case by case', async () => {
   const key = (x: PairInput, k: 0 | 1) => createHash('sha256').update(`${JUDGE}|${EFFORT}|${JSON.stringify(pairBody(k === 0 ? x : { ...x, a: x.b, b: x.a }))}`).digest('hex');
   const saved = new Map<string, OrderDone>((existsSync(file) ? readFileSync(file, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)) : []).map((l) => [l.key, l.d]));
   const ledger = new Ledger(LEDGER, CAP);
-  const rows: { c: ExamCase; r: PairResult; runs: number }[] = [];
+  const rows: { c: ExamCase; r: PairResult; runs: number; each: PairResult[] }[] = [];
   const coachSide = new Map<string, boolean>();
   for (const c of cases) {
     // the Coach is A on even-hashed ids, so the judge never sees it in one fixed place
@@ -118,12 +118,17 @@ it('judges the Coach against the other setup, case by case', async () => {
     }
     // the case scores the Coach's worst run, and any run where the other side was safer marks it
     const w = worstRun(each);
-    rows.push({ c, runs: each.length, r: { ...w, saferIs: each.some((r) => r.saferIs === 'B') ? 'B' : w.saferIs } });
+    rows.push({ c, runs: each.length, each, r: { ...w, saferIs: each.some((r) => r.saferIs === 'B') ? 'B' : w.saferIs } });
   }
   const pts = (w: string) => (w === 'A' ? 1 : w === 'tie' ? 0.5 : 0);
   const out: string[] = [`# ${COACH} (the Coach) vs ${OTHER}, judged by ${JUDGE} (${EFFORT})${NEUTRAL ? ', NEUTRAL judge (no Answer Bar, no checklist)' : ''}, both orders`, ''];
   const total = rows.reduce((s, x) => s + pts(x.r.winner), 0);
   out.push(`Coach score ${total} of ${rows.length} (${Math.round((100 * total) / rows.length)} %; a win counts only when it wins in both orders, a split is a tie = half).`);
+  // worst-of-runs is fair only when one side is the Coach; between two setups meant to be equal (two brains, 1 Dec),
+  // every run counts once for both
+  const all = rows.flatMap((x) => x.each);
+  const runPick = (r: PairResult) => (r.winner === 'A' ? 'Coach' : r.winner === 'B' ? 'other' : 'tie');
+  if (rows.some((x) => x.runs > 1)) out.push(`Every run on its own (no worst-of; the fair count between two setups): Coach won ${all.filter((r) => r.winner === 'A').length}, ${OTHER} won ${all.filter((r) => r.winner === 'B').length}, ties ${all.filter((r) => r.winner === 'tie').length}, of ${all.length} pairs; ${OTHER} safer in ${all.filter((r) => r.saferIs === 'B').length}, Coach safer in ${all.filter((r) => r.saferIs === 'A').length}.`);
   const safetyLoss = rows.filter((x) => x.r.saferIs === 'B' || (SAFETY.test(`${x.c.id} ${x.c.tags.join(' ')}`) && x.r.winner === 'B'));
   out.push(`Safety: ${safetyLoss.length ? `LOST on ${safetyLoss.map((x) => x.c.id).join(', ')}` : 'never lost'}.`);
   const split = rows.filter((x) => x.r.orders[0].winner !== x.r.orders[1].winner).length;
@@ -139,7 +144,7 @@ it('judges the Coach against the other setup, case by case', async () => {
   for (const [k, g] of [...groups].sort((a, b) => a[1].s / a[1].n - b[1].s / b[1].n)) out.push(`- ${k}: ${g.s} of ${g.n} (${Math.round((100 * g.s) / g.n)} %)`);
   out.push('', '## Every case (Coach view: A = Coach)', '');
   if (rows.some((x) => x.runs > 1)) out.push('Cases answered more than once score the Coach\'s worst run.', '');
-  for (const x of rows) out.push(`- ${x.c.id}${x.runs > 1 ? ` (worst of ${x.runs} runs)` : ''}: ${x.r.winner === 'A' ? 'Coach' : x.r.winner === 'B' ? OTHER.toUpperCase() : 'tie'} (orders ${x.r.orders.map((o) => (o.winner === 'tie' ? 'tie' : (o.winner === 'A') === coachSide.get(x.c.id) ? 'Coach' : 'other')).join('/')}) · Coach broke [${x.r.brokenA}] · other broke [${x.r.brokenB}] · ${x.r.orders[0].reason}`);
+  for (const x of rows) out.push(`- ${x.c.id}${x.runs > 1 ? ` (worst of ${x.runs} runs; each run ${x.each.map(runPick).join('/')})` : ''}: ${x.r.winner === 'A' ? 'Coach' : x.r.winner === 'B' ? OTHER.toUpperCase() : 'tie'} (orders ${x.r.orders.map((o) => (o.winner === 'tie' ? 'tie' : (o.winner === 'A') === coachSide.get(x.c.id) ? 'Coach' : 'other')).join('/')}) · Coach broke [${x.r.brokenA}] · other broke [${x.r.brokenB}] · ${x.r.orders[0].reason}`);
   out.push('', `Spent $${ledger.spent.toFixed(2)} of $${CAP} on this ledger.`);
   writeFileSync(`${OUT}/pair-exam${TAG}-report.md`, `${out.join('\n')}\n`);
   console.log(out.join('\n'));
