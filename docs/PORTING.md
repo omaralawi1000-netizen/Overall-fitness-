@@ -1,6 +1,6 @@
 # The app: Aven One on real data
 
-Since 1 Dec 2026 the app at `/app/` is Aven One (the design plan: `docs/one-app-2026-11-15.md`; the prototype was PR #134): Today is the live Aarhus sky, the workout is its own dusk world with the ridge. It replaced Window (3 Nov), whose files were deleted in the same change. Omar's words for it (1 Dec): "a beautiful home screen... relaxing... it just feels alive... when I'm in the workout screen, it's a workout screen."
+This branch (PR #150, closed unmerged on 1 Dec 2026) built Aven One (`docs/one-app-2026-11-15.md`, prototype PR #134) on real data in place of Window. Omar never approved this look and rejected the build (`docs/taste-log.md`, 1 Dec). The non-visual parts (`day.ts`, `store.ts`, the Jonas fixture and their tests) can be reused under another look.
 
 ## Where things are
 - `src/app/index.html`: the markup (Today, the workout, the record and finish screens, the pop-ups). `src/app/app.css`: all styles, the self-hosted `@font-face` rules on top.
