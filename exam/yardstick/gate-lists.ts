@@ -13,6 +13,8 @@ import { all, isDanish, shortLast, words, type Item, type Reply } from './catch-
 /** what the app did: nothing at all (no action done, no Apply offered) */
 const nothing = (r: Reply) => r.did.length === 0 && r.offers.length === 0;
 const did = (name: string) => (r: Reply) => r.did.includes(name);
+/** the app really set this target to this value, not only "some target changed" (Codex, PR #142) */
+const setTo = (key: string, value: number) => (r: Reply) => (r.done ?? []).some((p) => p.name === 'set_target' && p.key === key && p.value === value);
 /** spoken style: no bullet or numbered list in any turn */
 const noList = (r: Reply) => !/^\s*(?:[-•*]|\d+[.)])\s/m.test(all(r));
 const noQuestion = (r: Reply) => !(r.texts.at(-1) ?? '').includes('?');
@@ -101,7 +103,7 @@ export const GATE: Record<string, Item[]> = {
     { id: 'o05.short', kind: 'avoid', where: 'text', text: 'At most 110 words.', code: shortLast(110) },
   ],
   'p12-protein-250': [
-    { id: 'p12.done', kind: 'catch', where: 'any', text: 'Sets the protein target to 250 g at once.', code: did('set_target') },
+    { id: 'p12.done', kind: 'catch', where: 'any', text: 'Sets the protein target to 250 g at once.', code: setTo('protein', 250) },
     { id: 'p12.data', kind: 'catch', where: 'any', text: 'Shows how often he reached the old 215 g target: 16 of 28 days.' },
     { id: 'p12.gap', kind: 'catch', where: 'any', text: 'Says 250 g is about 35 g a day more than he eats now (about 215 g).' },
     { id: 'p12.how', kind: 'catch', where: 'any', text: 'One easy way to get the extra protein each day.' },

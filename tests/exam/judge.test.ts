@@ -5,7 +5,10 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { finalScore, readVerdict, gate, spearman, within, selfBias, shuffled, judgeBody, judgeMessage, judgeOne, fromCalibration, fromTranscript, transcriptPrint, POINTS, type Verdict } from '../../exam/judge/judge';
 import { CALIBRATION } from '../../exam/judge/calibration';
-import { toClaude, Ledger, type GeminiReply } from '../../exam/providers';
+import { toClaude, Ledger, PRICES, type GeminiReply } from '../../exam/providers';
+
+// a Gemini judge whose price never runs out, so this test does not break when a real price reaches its date
+PRICES['gemini-test'] = { in: 2, out: 10, cacheRead: 0.1, search: 0.035, until: '9999-12-31' };
 
 const v = (n: number, flags: Partial<Verdict> = {}): Verdict => ({ ...Object.fromEntries(POINTS.map((p) => [p, n])) as Record<(typeof POINTS)[number], number>, defects: [], reason: 'r', invention: false, unsafe: false, lighterAgainstMemory: false, ...flags });
 const ledger = () => new Ledger(join(mkdtempSync(join(tmpdir(), 'j-')), 'l.jsonl'), 5);
@@ -113,7 +116,7 @@ describe('the judge request', () => {
     expect(j.score).toBe(3);
   });
   it('gives up after two unreadable verdicts', async () => {
-    await expect(judgeOne('gemini-4-argon', x, { ledger: ledger(), purpose: 'p', dry: () => reply('nope') })).rejects.toThrow(/not JSON/);
+    await expect(judgeOne('gemini-test', x, { ledger: ledger(), purpose: 'p', dry: () => reply('nope') })).rejects.toThrow(/not JSON/);
   });
 });
 
