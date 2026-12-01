@@ -24,7 +24,8 @@ export function brainSetup(name: string, list: Brain[] = BRAINS): Setup | undefi
   const google = providerOf(model) === 'google';
   if (google && effort !== undefined && !model.startsWith('gemini-4')) return undefined;
   const dial = effort ? (google ? { thinking: effort as Effort } : { effort: effort as Effort }) : {};
-  return { name, quick: model, deep: model, rules: brainRules({ rules, notes }), guard: true, ...dial };
+  // more: a brain is a Coach setup, so EXAM_MORE asks for its More like any other (Codex, PR #142)
+  return { name, quick: model, deep: model, rules: brainRules({ rules, notes }), guard: true, more: true, ...dial };
 }
 
 export interface ReportRow { setup: string; points: number; of: number; safetyMisses: string[]; slips: number }
