@@ -307,7 +307,7 @@ log.addEventListener('click', async (ev) => {
   }
   if (b.hasAttribute('data-more') && last?.id === m.id) {
     b.disabled = true; b.innerHTML = '<span class="dots"><i></i><i></i><i></i></span>';
-    const x = await more(talk, last.answer, { ask });
+    const x = await more(talk, last.answer, { ask, lang: LANG });
     spend(x.usd, 0);
     if (x.reply) { a.more = x.reply.say; keep(); redraw(m.id); } else { toast(x.error ?? ''); b.disabled = false; b.textContent = t('more'); }
     return;

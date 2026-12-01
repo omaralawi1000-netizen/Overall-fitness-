@@ -62,6 +62,26 @@ describe('the send path: route → brain → checks → actions', () => {
     expect(r.ok && r.answer.shown.text).toMatch(/physio/);
   });
 
+  it('More passes the same live checks against the original question: retried once, then the plain fallback', async () => {
+    const f = await person();
+    const good = say('Stop squatting on that knee today and see a physio if it still hurts tomorrow.');
+    const bad = say('Your lifts are fine. Keep going.');
+    const m = scripted([good, bad, good]);
+    const talk = newTalk();
+    const r = await send(f.e, talk, 'my knee hurts after squats', { ask: m.ask, now: f.c.now(), tz: TZ, lang: 'en' });
+    if (!r.ok) throw new Error(r.error);
+    const x = await more(talk, r.answer, { ask: m.ask, lang: 'en' });
+    expect(m.calls).toHaveLength(3);
+    expect(x.reply?.say).toMatch(/physio/);
+    expect(x.usd).toBe(0.002);
+    const m2 = scripted([good, bad, bad]);
+    const talk2 = newTalk();
+    const r2 = await send(f.e, talk2, 'my knee hurts after squats', { ask: m2.ask, now: f.c.now(), tz: TZ, lang: 'en' });
+    if (!r2.ok) throw new Error(r2.error);
+    const y = await more(talk2, r2.answer, { ask: m2.ask, lang: 'en' });
+    expect(y.reply?.say).not.toMatch(/lifts are fine/);
+  });
+
   it('two slips in a row show the plain fallback and run no action', async () => {
     const f = await person();
     const bad = say('Your lifts are fine. Keep going.', [{ how: 'do', name: 'log_water', ml: 500 }]);
@@ -89,7 +109,7 @@ describe('the send path: route → brain → checks → actions', () => {
     expect(r.answer.shown.did[0].undo).toBe(true);
     await f.e.undo(r.answer.shown.did[0].actionId);
     expect(f.e.all('water')).toHaveLength(0);
-    const x = await more(talk, r.answer, { ask: m.ask });
+    const x = await more(talk, r.answer, { ask: m.ask, lang: 'en' });
     expect(x.reply?.say).toBe('Spread it over the morning.');
     expect(m.calls[1].model).toBe(m.calls[0].model);
     expect(m.calls[1].last).toBe('(tapped More)');

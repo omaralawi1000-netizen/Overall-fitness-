@@ -57,6 +57,13 @@ export interface SendOptions {
   onTier?: (tier: Tier, model: string) => void;
 }
 
+/** what the live checks need about one turn: the person's words, the snapshot's numbers, whether they are a minor */
+const checkContext = (text: string, before: CoachTurn[], sheet: FactSheet) => ({
+  personText: text, sheetNumbers: sheetNumbers(sheet), minor: sheet.memory.some((m) => MINOR.test(m.text)),
+  earlier: before.filter((x) => x.role === 'person').map((x) => x.text).join('\n'),
+  examples: cardsFor([...before, { role: 'person', text }]).map((p) => p.example), withheld: withheldNumbers(sheet),
+});
+
 /**
  * Send one message. On success the talk is updated (the person's turn and the Coach's reply are added); on a failed call
  * the person's turn is taken back out, so sending again is the same request.
@@ -76,11 +83,7 @@ export async function send(e: Engine, talk: Talk, text: string, o: SendOptions):
 
   let reply = first.reply;
   let retryFailed: string | undefined;
-  const ctx = {
-    personText: text, sheetNumbers: sheetNumbers(sheet), minor: sheet.memory.some((m) => MINOR.test(m.text)),
-    earlier: talk.convo.filter((x) => x.role === 'person').map((x) => x.text).join('\n'),
-    examples: cardsFor(convo).map((p) => p.example), withheld: withheldNumbers(sheet),
-  };
+  const ctx = checkContext(text, talk.convo, sheet);
   let retryReply: ModelReply | undefined;
   // the retry is the same request with the reason on its last turn, so the playbook cards stay (as in the exam)
   const g = await guard(reply.say, ctx, o.lang, async (note) => {
@@ -101,9 +104,27 @@ export async function send(e: Engine, talk: Talk, text: string, o: SendOptions):
   return { ok: true, answer: { shown, tier, model: brain.model, sheet, slips: g.slips.map((s) => s.id), retried: g.retried, fellBack: g.fellBack, usd, ms } };
 }
 
-/** "More" under the last answer: the same brain, the same snapshot, what that answer did listed after it. */
-export async function more(talk: Talk, last: Answer, o: Pick<SendOptions, 'ask' | 'voice' | 'brains' | 'list'>): Promise<Asked> {
+/**
+ * "More" under the last answer: the same brain, the same snapshot, what that answer did listed after it. It passes the same
+ * live checks as the answer, with one retry and the plain fallback, so More can never say what the answer wasn't allowed
+ * to (a number to a minor, a withheld food-log figure) (Codex, PR #144).
+ */
+export async function more(talk: Talk, last: Answer, o: Pick<SendOptions, 'ask' | 'voice' | 'brains' | 'list' | 'lang'>): Promise<Asked> {
   const brain = brainFor(last.tier, o.brains ?? COACH_BRAINS, o.list ?? BRAINS);
-  const req = moreRequest(last.sheet, talk.convo.slice(0, -1), last.shown.text, { voice: o.voice, rules: brainRules(brain), did: last.shown.did.map((d) => d.label) });
-  return o.ask(brain.model, req, brain.effort ?? 'medium');
+  const effort = brain.effort ?? 'medium';
+  const before = talk.convo.slice(0, -1);
+  const req = moreRequest(last.sheet, before, last.shown.text, { voice: o.voice, rules: brainRules(brain), did: last.shown.did.map((d) => d.label) });
+  const first = await o.ask(brain.model, req, effort);
+  if (!first.reply) return first;
+  const asked = before.at(-1)?.role === 'person' ? before.at(-1)!.text : '';
+  let usd = first.usd, ms = first.ms;
+  let retryFailed: string | undefined;
+  const g = await guard(first.reply.say, checkContext(asked, before.slice(0, -1), last.sheet), o.lang, async (note) => {
+    const again = await o.ask(brain.model, { ...req, turns: req.turns.map((x, i) => (i === req.turns.length - 1 ? { ...x, text: `${x.text}\n\n${note}` } : x)) }, effort);
+    usd += again.usd; ms += again.ms;
+    if (!again.reply) retryFailed = again.error ?? 'no reply';
+    return again.reply?.say ?? first.reply!.say;
+  });
+  if (retryFailed) return { error: `retry: ${retryFailed}`, usd, ms };
+  return { reply: { ...first.reply, say: g.say }, usd, ms };
 }
