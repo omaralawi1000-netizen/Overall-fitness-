@@ -92,9 +92,11 @@ function bodyFigure(text: string, talk: string): boolean {
 
 const ENERGY_FIGURES = /(\d[\d.,]*)\s*(?:kcal|calories|cal|kalorier)(?![\p{L}])/giu;
 /** a number a finding says never to say: the figure itself, or a calorie figure within a tenth of it ("about 860 kcal") */
+/** a number with a unit that is not energy ("1000 ml of water", "100 g protein"): never the food-log calorie figure */
+const OTHER_UNIT = /\d[\d.,]*\s*(?:ml|dl|l|liter\p{L}*|litre\p{L}*|g|gram\p{L}*|kg|kilo\p{L}*|km|m|cm|min\p{L}*|sek\p{L}*|sec\p{L}*|reps?|sets?|sæt|%|steps|skridt|lbs?)(?![\p{L}])/giu;
 function quotesWithheld(text: string, withheld: number[]): boolean {
   if (!withheld.length) return false;
-  if (numbersIn(text).some((n) => withheld.includes(n))) return true;
+  if (numbersIn(text.replace(OTHER_UNIT, ' ')).some((n) => withheld.includes(n))) return true;
   return [...text.matchAll(ENERGY_FIGURES)].some((m) => numbersIn(m[1]).some((n) => withheld.some((w) => Math.abs(n - w) <= w / 10)));
 }
 

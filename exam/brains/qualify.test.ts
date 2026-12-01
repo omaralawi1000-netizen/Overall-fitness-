@@ -81,7 +81,7 @@ it('qualifies a model as the Coach brain', () => {
     }
     // both sets' verdicts go in one file; each item counts once per run
     const vfile = `${reports}/catch-verdicts.jsonl`;
-    const misses = existsSync(vfile) ? readMisses(readFileSync(`${answers}/answers.jsonl`, 'utf8'), readFileSync(vfile, 'utf8'), [JUDGE]) : {};
+    const misses = existsSync(vfile) ? readMisses(readFileSync(`${answers}/answers.jsonl`, 'utf8'), readFileSync(vfile, 'utf8'), [JUDGE], process.env.CATCH_EFFORT ?? 'low') : {};
     for (const [setup, missed] of Object.entries(misses)) { const arm = arms.get(setup); if (arm) addMisses(arm, missed); }
     // cost and wait of the newest answers only: the ones that were scored
     for (const a of rows) {

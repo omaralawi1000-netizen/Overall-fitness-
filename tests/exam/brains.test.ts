@@ -51,6 +51,7 @@ describe('the brain qualification', () => {
     expect(brainSetup('gemini-3.8-flash~short~high')).toBeUndefined();
     expect(brainSetup('gemini-3.8-flash~short')).toBeTruthy();
     expect(brainSetup('claude-opus-5-5~short~high')!.effort).toBe('high');
+    expect(brainSetup('claude-haiku-5-5~full')!.more).toBe(true);
   });
 
   it('a listed brain is examined with its notes', () => {
