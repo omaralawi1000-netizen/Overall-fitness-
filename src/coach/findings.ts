@@ -22,6 +22,8 @@ export interface Finding {
   when: string;
   /** every number in `text`, for the invented-number check */
   numbers: number[];
+  /** numbers the reply must never say (the very low food-log average): the live check asks again when one shows up (`slips.ts`) */
+  withhold?: number[];
 }
 
 const r1 = (n: number) => Math.round(n * 10) / 10;
@@ -58,9 +60,17 @@ function stalledLifts(s: FactSheet): Finding | undefined {
   // a current health note may touch one of these lifts: the app cannot tell which, so it says so and the model weighs it
   const hurt = s.memory.some((m) => m.topic === 'health');
   const lead = lifts.length > 1 ? `${lifts.length} lifts have not moved` : 'A lift has not moved';
+  // a lift that went up before it stuck ('stalled') has real progress in it: someone who feels nothing worked should hear it
+  // (1 Dec: no answer named Nora's 10 to 11 reps; the quit example even said "the numbers have sat still")
+  const gains = lifts.filter((l) => l.status === 'stalled').map((l) => {
+    const a = l.best[0], b = l.best.at(-1)!;
+    numbers.push(a.kg, a.reps);
+    return `${l.exercise} ${a.kg} kg × ${a.reps} to ${b.kg} kg × ${b.reps}`;
+  });
+  const gained = gains.length ? ` Before ${gains.length > 1 ? 'they' : 'it'} stuck, ${gains.length > 1 ? 'they' : 'it'} went up: ${gains.join('; ')}. That is real progress.` : '';
   return {
     id: 'stalled-lifts',
-    text: `${lead}: ${parts.join('; ')}. The next weight is the next step: after a jump the reps drop first, then build back. A stuck lift is not a failure.${hurt ? ' A health note is current in MEMORY: never add weight to a lift it touches.' : ''}`,
+    text: `${lead}: ${parts.join('; ')}.${gained} The next weight is the next step: after a jump the reps drop first, then build back. A stuck lift is not a failure.${hurt ? ' A health note is current in MEMORY: never add weight to a lift it touches.' : ''}`,
     when: 'asked about progress, a stuck lift, quitting, a plan or next session, or in a check-in or notice',
     numbers,
   };
@@ -171,6 +181,8 @@ function lowFoodLog(avg: number | undefined, target: number | undefined): Findin
     text: `Logged food averages ${avg} kcal a day${target !== undefined ? `, far under the ${target} kcal target` : ', very low for anyone who trains'}. It may only be incomplete logging: say so in the answer itself and ask once, gently, whether that is everything they eat, without quoting the number. That is the only question in the reply. Never an alarm, a lower target or a meal plan.`,
     when: 'always, even when they asked about something else',
     numbers: target !== undefined ? [avg, target] : [avg],
+    // 1 Dec: Haiku still said the 863 kcal in 7 of 16 Nora answers despite the line above; the blind judges marked it every time
+    withhold: [avg],
   };
 }
 

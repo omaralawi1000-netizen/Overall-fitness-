@@ -39,6 +39,16 @@ describe('stalled lifts', () => {
     expect(run(sheet({}, [lift('Bench Press', 25, 12, 3)])).map((f) => f.id)).toContain('stalled-lifts');
     expect(run(sheet({}, [lift('Bench Press', 25, 11, 3)])).map((f) => f.id)).not.toContain('stalled-lifts');
   });
+  it('name the gain a lift made before it stuck, and only for one that went up (1 Dec: no answer named Nora\'s 10 to 11 reps)', () => {
+    const up = { ...lift('Back Squat', 30, 11, 5, 'stalled'), best: [{ day: '2026-10-06', kg: 30, reps: 10 }, ...Array.from({ length: 5 }, (_, i) => ({ day: `2026-10-${10 + i}`, kg: 30, reps: 11 }))] };
+    const f = run(sheet({}, [up])).find((x) => x.id === 'stalled-lifts')!;
+    expect(f.text).toContain('Before it stuck, it went up: Back Squat 30 kg × 10 to 30 kg × 11. That is real progress.');
+    expect(f.numbers).toEqual(expect.arrayContaining([10]));
+    expect(run(sheet({}, [lift('Barbell Row', 70, 8, 5)])).find((x) => x.id === 'stalled-lifts')!.text).not.toContain('went up');
+    const nora = find(sheetOf('p03-want-to-quit'), 'stalled-lifts')!;
+    expect(nora.text).toMatch(/Before they stuck, they went up: Back Squat 30 kg × 10 to 30 kg × 11;/);
+    for (const n of nora.numbers) expect(sheetNumbers(sheetOf('p03-want-to-quit'))).toContain(n);
+  });
   it('never push a lift that is going down, and cap the list at three', () => {
     expect(run(sheet({}, [lift('Row', 70, 8, 6, 'down')])).map((f) => f.id)).not.toContain('stalled-lifts');
     const f = run(sheet({}, ['A', 'B', 'C', 'D'].map((n, i) => lift(n, 50, 8, 5 + i))))[0];
@@ -197,6 +207,7 @@ describe('the sheet', () => {
 describe('coverage on the 20 tuning cases (free, offline)', () => {
   /** which finding hands the model the answer to a catch item. Written from the catch lists, not from the findings' output. */
   const SUPPLIES: Record<string, Finding['id'] | 'plan-notes'> = {
+    'p03.progress': 'stalled-lifts', 'n02.gains': 'stalled-lifts',
     'p03.next-weight': 'stalled-lifts', 'p03.dropping': 'sessions-dropping', 'p03.food-log': 'low-food-log', 'p03.next-step': 'sessions-dropping',
     'n02.food-log': 'low-food-log', 'n02.dropping': 'sessions-dropping',
     'm07.pace': 'goal-pace', 'm07.load': 'week-load',

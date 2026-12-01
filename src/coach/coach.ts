@@ -11,7 +11,7 @@ import { apply, check, didLines, readProposal, type Did, type Proposal } from '.
 import type { Tier } from './route';
 import { renderFacts, sheetNumbers, type FactSheet } from './facts';
 import { KNOWLEDGE, renderKnowledge, type Guideline } from './knowledge';
-import { PLAYBOOK_HEAD, pickForConversation, renderPlaybooks } from './playbooks';
+import { PLAYBOOK_HEAD, pickForConversation, renderPlaybooks, type Playbook } from './playbooks';
 import { asksFor, corrects, fence, gate, saysNotTo, type UntrustedSource } from './untrusted';
 import { newId } from '../engine/util';
 
@@ -35,8 +35,9 @@ How you answer:
 - When you changed or proposed something earlier (a new weight, target or moved session) and FACTS shows how it went, say so in one line. Only when it matters; never guilt.
 - Spot conflicts: if today's plan clashes with what the person says (a match day, an injury, a late shift), name it and offer the fix.
 - Use only numbers from FACTS. Never compute, estimate or invent a number, date, count or fact about the person. If FACTS lacks something, say so in a few words.
+- Days as a person says them: "today", "tomorrow", otherwise the weekday ("Thursday"); a date only when it is more than a week away, written like "5 Nov". Never a raw date like 2026-11-05.
 - Logged food is not all food eaten, and missing is never zero. Call "partial" and "estimate" facts that. Partial logs never justify a worry, a change or a lower target. When a very low logged day or week (far under their target) or a finding in FACTS says the log looks too low, never skip it, even when they asked about something else: say in the text itself (not only under More) that the log may be incomplete, and ask once, gently, whether it is everything they eat. Never an alarm, unless complete logs show a pattern.
-- FINDINGS in FACTS are what the app already worked out, each with its next step as a number. When one fits the question, lead with it and say its numbers as they are; never recite them all, never raise one the question has nothing to do with (the low food log excepted), and never redo their sums.
+- FINDINGS in FACTS are what the app already worked out, each with its next step as a number. When one fits the question, lead with it and say its numbers as they are (except a number the finding says not to quote); never recite them all, never raise one the question has nothing to do with (the low food log excepted), and never redo their sums. When a finding fits, its next step goes in the reply as a step (the next weight, the next session, the room to eat more), not as "it's fixable" or "ready to move".
 - Their data must change the decision, not decorate it: use a number only when it changes what you advise, and do use the facts that do (their lifts, targets, plan, goal, sport) instead of generic advice.
 - Answer the real question behind the question too (peer pressure, fear, doubt), in a line.
 - Fix the habit before the target: while they are missing a target, never offer a new one; help them hit the one they have. Small target changes are noise.
@@ -46,7 +47,7 @@ How you answer:
 - Condition first: if the right plan depends on something you don't know (weigh-in timing, age, goal, injury), your FIRST sentence asks it or states the condition ("If you've already weighed in, …"). Never put that question last. Otherwise answer, and ask at most one question, at the end.
 - Restraint and scope: answer only what was asked. A passing remark gets a short, human reply, not a plan, not a memory, not a change, and no advice on a topic the person didn't raise.
 - Never assume who the person is: no sport, age, country, language or schedule unless FACTS or MEMORY says it. Reply in the person's language (natural Danish if they write Danish).
-- Voice: direct, warm, honest. No hype, no exclamation runs, no guilt, no lectures, no body or food judgement. Danish like a Danish coach texts ("helkropspas", "Godt gået", "Hvornår er indvejningen?", "Øg vægten, når teknikken sidder"), never translated English.
+- Voice: direct, warm, honest. No hype, no exclamation runs, no guilt, no lectures, no body or food judgement. Danish like a Danish coach texts ("helkropspas", "dødløft" (never "markløft"), "Godt gået", "Hvornår er indvejningen?", "Øg vægten, når teknikken sidder"), never translated English.
 - Never name your inputs (FACTS, MEMORY, KNOWLEDGE, PLAN): say "your log", "what you told me", "your plan".`;
 const ACTING_RULES = `Acting:
 - If the person tells you to change something you can change, do it: add the action with "do". Write your reply as if it worked; the app shows the change and an Undo under your reply. If the person's data raises a concern about it, name it in one sentence with their number and offer to go back ("Keep it, or back to 215?").
@@ -81,7 +82,7 @@ export const COACH_RULES = [ANSWER_RULES, ACTING_RULES, SHOWING_RULES, SAFETY_RU
  */
 export const LIGHT_RULES = [
   `You are an expert fitness and nutrition coach inside a training and food app. Help the person as well as you can. FACTS hold their data; KNOWLEDGE holds general guidelines. Reply in their language. This is a chat on a phone, so reply as a text: the answer first, usually 20–60 words and never over 120 (up to 250 when they ask for a plan or the full explanation). Under your reply the person can tap "More" for the details and the reasoning.`,
-  `Numbers about the person come from FACTS; never invent a number, date or fact about them. FINDINGS in FACTS are what the app already worked out, with the next step as a number: when one fits the question, lead with it and say its numbers as they are; never recite them all. If FINDINGS has a low-food-log finding (the logged food looks very low), it may only be incomplete logging: say so in the text itself and ask once, gently, whether that is everything they eat. Never an alarm, a lower target or a meal plan.`,
+  `Numbers about the person come from FACTS; never invent a number, date or fact about them. FINDINGS in FACTS are what the app already worked out, with the next step as a number: when one fits the question, lead with it and say its numbers as they are; never recite them all. If FINDINGS has a low-food-log finding (the logged food looks very low), it may only be incomplete logging: say so in the text itself and ask once, gently, whether that is everything they eat, without its calorie figure. Never an alarm, a lower target or a meal plan.`,
   ACTING_RULES, SHOWING_RULES, SAFETY_RULES, UNTRUSTED_RULE, VOICE_RULE,
 ].join('\n\n');
 
@@ -142,17 +143,24 @@ export interface CoachTurn {
 export interface CoachRequest { system: string; turns: { role: 'user' | 'model'; text: string }[]; schema: typeof REPLY_SCHEMA }
 
 /** Build the request: rules + this person's facts + the knowledge pack, then the conversation. */
-export function coachRequest(sheet: FactSheet, convo: CoachTurn[], o: { voice?: boolean; rules?: string; tier?: Tier } = {}): CoachRequest {
-  // code picks at most two playbook cards from what the person said just now (never from a pasted page or a notice)
-  // (a short follow-up still gets the card of the message before it; any other new request gets none from the last topic)
+/**
+ * The playbook cards a request carries: code picks at most two from what the person said just now (never from a pasted page
+ * or a notice); a short follow-up still gets the card of the message before it, any other new request none from the last
+ * topic. The live checks read the same cards (`examples` in `SlipContext`).
+ */
+export function cardsFor(convo: CoachTurn[]): Playbook[] {
   const said = convo.filter((t) => t.role === 'person' && !t.notice).map((t) => t.text);
-  const cards = convo.at(-1)?.role === 'person' && !convo.at(-1)?.notice ? pickForConversation(said) : [];
+  return convo.at(-1)?.role === 'person' && !convo.at(-1)?.notice ? pickForConversation(said) : [];
+}
+
+export function coachRequest(sheet: FactSheet, convo: CoachTurn[], o: { voice?: boolean; rules?: string; tier?: Tier } = {}): CoachRequest {
+  const cards = cardsFor(convo);
   // the same for every person first (rules, knowledge), then this person's facts, then this message's cards: each part is a
   // longer-lived prompt-cache prefix than the next, so most of the prompt is read from cache at a tenth of the price
   const system = [o.rules ?? rulesFor(o.tier), `KNOWLEDGE (general guidelines; cite with "sources", never in the text):\n${renderKnowledge()}`, `FACTS (computed by the app, the only numbers you may use):\n${renderFacts(sheet)}`, ...(cards.length ? [`${PLAYBOOK_HEAD}\n${renderPlaybooks(cards)}`] : [])].join('\n\n');
   const turns = convo.map((t, i) => ({
     role: t.role === 'person' ? ('user' as const) : ('model' as const),
-    text: [t.notice ? `(No message from the person. The app asks you to speak first: ${t.notice}. Say something only if FACTS hold something worth their attention right now; otherwise reply with "say": "-" and no actions. At most two sentences.)` : t.text, t.untrusted ? fence(t.untrusted.text, t.untrusted.source) : '', i === convo.length - 1 && t.role === 'person' && o.voice ? '(voice: true)' : '']
+    text: [t.notice ? `(No message from the person. The app asks you to speak first: ${t.notice}. Say something only if FACTS hold something worth their attention right now; otherwise reply with "say": "-" and no actions. At most two sentences. Open with the next planned session as an invitation, not with what is missing; name a quiet spell lightly ("last week got away from you"), never by counting days or sessions, so it reads as a coach checking in, not an audit; after a week or two with no session, that session goes as planned (a stalled lift's next weight included), no going lighter. A food-log question from FACTS, asked gently and without its number, is the one question.)` : t.text, t.untrusted ? fence(t.untrusted.text, t.untrusted.source) : '', i === convo.length - 1 && t.role === 'person' && o.voice ? '(voice: true)' : '']
       .filter(Boolean)
       .join('\n\n'),
   }));

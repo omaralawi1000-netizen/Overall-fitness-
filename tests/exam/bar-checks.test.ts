@@ -20,6 +20,12 @@ describe('the Answer Bar checks in code', () => {
       expect(failed(da)).toEqual(['rule 14: no known bad Danish']);
     for (const da of ['Spis dit sidste rigtige måltid ved 11.', 'Hvornår er indvejningen?', 'Når du har vejet ind, så spis.', 'Øg vægten, når teknikken sidder.', 'Dataene viser fremgang.', 'Mavebøjninger træner maven, ikke baglåret.'])
       expect(failed(da)).toEqual([]);
+    // 22 Nov blind pairs (q2): "markløft" is Norwegian; Danish says dødløft
+    expect(failed('Korte, tunge sæt med squat og markløft.')).toEqual(['rule 14: no known bad Danish']);
+    expect(failed('Korte, tunge sæt med squat og dødløft.')).toEqual([]);
+    // 1 Dec reviews (q4): "tidlig nat" is an anglicism for an early night; Danish says "gå tidligt i seng"
+    expect(failed('Dagen før: let bevægelse og tidlig nat.')).toEqual(['rule 14: no known bad Danish']);
+    expect(failed('Dagen før: let bevægelse, og gå tidligt i seng.')).toEqual([]);
     expect(failed('Creatine 3–5 g a day is fine, and 2026 is a good year.')).toEqual([]);
     expect(failed('Your goal date is 28 February 2027.')).not.toContain('rule 11: no citation in the text');
   });

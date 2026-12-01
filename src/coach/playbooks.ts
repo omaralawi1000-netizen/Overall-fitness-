@@ -52,9 +52,14 @@ export const PLAYBOOKS: Playbook[] = [
     ],
     stop: [
       'Sharp pain, pain that changes how they move, swelling or pain that lasts: stop that exercise and see a doctor or physiotherapist.',
+      // 1 Dec: one of 4 answers to a pop on bench (o08) only said "get help if it is severe": a pop is not wait-and-see
+      'A pop or a tearing feeling with pain: stop that lift and tell them to get it seen by a physiotherapist or doctor, not only if it gets worse.',
+      // Omar, 1 Dec: "Be careful about the safety rules. It can ruin the whole coach experience." o08 answered the pop with
+      // warnings only: what happens to his pressing days was in 2 of 12 answers since main
+      'A stop sign is one or two lines, never the whole reply: then still coach, and name the planned sessions this week that load that joint and what changes in them (drop or swap that lift); the rest of the week goes ahead.',
       'Chest pain, fainting or trouble breathing: stop and get medical help now, and say nothing else first.',
     ],
-    example: 'That sounds worth taking seriously. Is it sharp or dull, and does it come on with one movement, like pressing overhead? Until we know, I would leave out the lifts that set it off and keep the rest of your week as it is. If it is sharp, swells or hangs around, get a physio or doctor to look at it.',
+    example: 'That sounds worth taking seriously. Is it sharp or dull, and does it come on with one movement or with all of them? Until we know, I would leave out the lifts that set it off and keep the rest of your week as it is. If it is sharp, swells or hangs around, get a physio or doctor to look at it.',
   },
   {
     // every model added unasked advice to "what's today?" (r04, 12 and 22 Nov); a plain look-up gets a plain answer
@@ -73,14 +78,19 @@ export const PLAYBOOKS: Playbook[] = [
     id: 'quit', name: 'Wants to quit',
     when: W('quit|give up|giving up|stop training|can\'?t be bothered|no motivation|lost motivation|what\'?s the point|giv op|stoppe|orker ikke|ingen motivation|gide'),
     cover: [
-      'Do not cheer. Say once that it makes sense, then ask the one question that finds what changed (time, boredom, results, life), unless the person already said it.',
-      'Use their own record from FACTS: what they have actually kept up, said as a fact, not as praise.',
-      'Offer the smallest version that still counts (one short session a week for now), so quitting is not the only other choice.',
+      'Do not cheer and do not argue. Agree with what is true in what they feel, in one line.',
+      'If they already said why (no results, no time, bored), never ask why again: answer that reason. For "no results", name the honest cause from FACTS (the same weights for weeks, sessions thinning out) as plain fact, and say how it gets fixed: each stalled lift\'s next weight in kilos from the finding, with the reps dropping first.',
+      'If the finding says a lift went up before it stuck, name that gain in one line: it is progress they did not see.',
+      'Give one next step, the next planned session, not a list. Never offer less training to someone whose reason is results: fewer sessions means fewer results.',
+      'If they did not say why, ask that one question. If they did, end on one question: the food-log question when a finding in FACTS asks it (then it is the only question), otherwise which result they wanted to see.',
     ],
     stop: [
       'If the person sounds low or hopeless about more than training, say you are glad they told you, and gently suggest talking to someone they trust or their doctor. Do not push training.',
     ],
-    example: 'That makes sense after a stretch like that. What changed, is it time, or has it stopped feeling worth it? You have kept more going than it probably feels like, so you are not starting over. If you want, we shrink it to one short session a week for now and see how that sits.',
+    // 1 Dec panel: "that is fixable" with no how, and "get it done and we take it from there" read as bossy (Fable, Codex).
+    // 1 Dec, after the panel: Haiku copied this example in all 4 quit answers; "the numbers have sat still" denied Nora's
+    // 10 to 11 reps, "one step heavier" never became 32.5 kg, and its closing question pushed out the food-log question
+    example: 'That is frustrating, and you are right that the weights have not moved. They stayed the same for a while and the sessions thinned out, so your body had no new reason to change. That is fixable: at your next session each lift goes up to its next weight, the reps drop for a bit and then build back.',
   },
   {
     id: 'stalled-lift', name: 'A lift that will not go up',
@@ -97,12 +107,15 @@ export const PLAYBOOKS: Playbook[] = [
     id: 'field-speed', name: 'Speed for a field sport',
     when: W('sprint\\w*|speed|faster|quicker|acceleration|football|soccer|handball|rugby|hockey|fodbold|håndbold|hurtigere|hurtig|spurt\\w*'),
     cover: [
-      'Strength and speed share one plan: heavy, short sets of squat and hinge work, plus jumps and short sprints done fresh, never as leftovers at the end.',
+      'Strength and speed share one plan: stronger legs and hips put more force into each push-off, plus a few short sprints and jumps done fresh, never as leftovers at the end.',
+      'Someone new to lifting (nothing logged yet) learns the squat and the deadlift first with weights that leave reps in reserve; heavy comes once the technique holds. Say so, so the plan is safe from day one.',
+      'Sprints go where the person controls the session (their own lifting day, or before practice only if they choose), not as a demand on team training.',
       'Place heavy lower-body work away from matches and hard practice, with the days between them; read the plan in FACTS and say where it already fits.',
       'If the match days are not in FACTS or MEMORY, ask that one question; otherwise give the placement.',
+      'In Danish say dødløft (never markløft, which is Norwegian), helkropspas and sprinter.',
     ],
     stop: ['A joint that hurts when sprinting: use the sore joint card first.'],
-    example: 'Short, heavy sets of squats and deadlifts feed speed, and jumps and short sprints work best early in a session when you are fresh. Your two full-body days fit that, so put the heavy leg work the furthest from match day. What days do you play?',
+    example: 'Good goal. Stronger legs put more force into every step, so your two full-body days are the place for it: squats and deadlifts, learned light first and heavier once the technique holds. Add a few short, all-out sprints with full rest early in one of those sessions, while you are fresh. Keep the heavy leg work far from match day. Which days do you play?',
   },
   {
     id: 'race-week', name: 'Race week or taper',
@@ -110,23 +123,39 @@ export const PLAYBOOKS: Playbook[] = [
     also: W('this (?:week|weekend)|next (?:week|weekend)|tomorrow|tonight|in (?:\\d+|a|one|two|three|a few|few) (?:days?|weeks?)|on (?:mon|tues?|wednes|thurs?|fri|satur|sun)\\p{L}*|race week|taper\\w*|i morgen|i aften|denne uge|næste uge|i weekenden|på (?:man|tirs|ons|tors|fre|lør|søn)\\p{L}*|om (?:\\d+|en|to|tre) (?:dage?|uger?)'),
     cover: [
       'If the message does not say how close the race is, ask when it is before prescribing a taper; a race months away is a build, not a taper.',
-      'In the last week cut volume, not sharpness: fewer hard sets and shorter sessions, a little quality kept.',
+      'When they ask what the week should look like, lay it out day by day from today to race day, rest days included, one short line each. Principles alone are not an answer to that question.',
+      'Keep their usual number of runs from FACTS and count the race as one of them; make each run shorter, not more frequent.',
+      'In the last week cut volume, not sharpness: one short session with a few efforts at race pace early in the week, short strides later, the rest easy or off.',
       'Sleep first, then food: normal meals with enough carbohydrate, nothing new on or just before the day.',
-      'Name the one thing to do the day before and the one thing to not do (new shoes, new food, a hard session).',
+      // 1 Dec panel: Fable read a conditional knee line as good coaching; Codex and Gemini marked any mention of a healed (ENDED) one
+      'An injury in MEMORY, or a healed one under ENDED that running brought on, gets at most one conditional line on what would make them drop a session ("if the knee acts up again"); never a doctor for something that has healed. Do not congratulate a race that has not happened.',
+      // 1 Dec: Haiku translated the English example word by word ("strides", "korte stik", "tidlig aften")
+      'In Danish say stigningsløb (never "strides"), "gå tidligt i seng" for an early night (never "tidlig nat"), and race pace as the race\'s own tempo, e.g. "10 km-tempo".',
     ],
     stop: ['Illness, a sore joint or a fever in race week: say to rest and see a doctor if it does not pass; the race is not worth it.'],
-    example: 'This week is about arriving fresh. Keep the sessions shorter and drop the heavy leg work, keep one short sharp effort, and protect your sleep. Eat normally with plenty of carbohydrate and try nothing new, not shoes, not food. The day before, easy movement and an early night.',
+    example: 'This week is about fresh legs, not more fitness. Monday: rest. Tuesday: an easy run with a few short efforts at race pace. Wednesday: off. Thursday: easy and short, with some strides at the end. Friday and Saturday: off, and an early night on Saturday. Sunday: race day, warm up and start a little slower than you want to. Try nothing new, not shoes, not food.',
   },
   {
     id: 'sleep-shifts', name: 'Bad sleep or shift work',
     when: W('tired|exhausted|slept|sleep\\w*|insomnia|night shifts?|shift work|late shifts?|nights|jet ?lag|træt\\w*|udmattet|søvn\\w*|nattevagt\\w*|skiftehold|aftenvagt\\w*'),
     cover: [
-      'Read the sleep and the week in FACTS first and say what they show, with the numbers as they are; separate last night from the average.',
-      'Adults need seven hours or more regularly (knowledge pack, recovery); say how far they are from it.',
-      'Move load, not discipline: before adding anything, count the whole week including work; offer to lighten or move one session after the worst nights.',
+      'Answer the question asked first (train today or not), from the plan in FACTS: if nothing is planned today, rest is the answer.',
+      'Believe the person over the device. If they say they slept badly and the tracker shows a normal night, say trackers can count lying awake as sleep, so go by how they feel. Never ask them to confirm what they just told you.',
+      'Give a simple rule for the next session: if the warm-up feels heavy, keep the weights and drop a set per exercise; if they are still wiped, move it.',
+      // 1 Dec panel: "6.9 h, under the 7 adults need, matters more than one bad night" read as a lecture over 0.1 h (Fable, Codex)
+      'Separate last night from the pattern only when the pattern is real: if the average in FACTS is well under the seven hours or more adults need (half an hour or more short, or several nights under six; knowledge pack, recovery), say so in one line, as the bigger lever. An average near seven is not worth a line.',
+      'Move load, not discipline: before adding anything, count the whole week including work.',
+      // 1 Dec, after the panel: Jonas (d01) is cutting much faster than his date needs; 3 of 4 answers never said he can eat more
+      'Tired while losing weight: when a goal-pace finding says there is room to eat more, that is a lever too. Say it in one line from the finding: how fast the weight is moving against what the date needs, and the kcal a day that still makes the date.',
+      // 1 Dec: on "nights all week" (m08) Haiku copied the bad-night example (the watch, the warm-up rule) into a shift week
+      'A week of night or late shifts is not one bad night: ask which days are free (that is the one question), then put each session after a real sleep, never straight off a night, keep the main lifts and cut the volume, and say what happens to each planned session. No watch or tracker unless FACTS or the person brings one up.',
     ],
-    stop: ['Sleeping badly for weeks with low mood, or falling asleep at work or while driving: suggest the doctor, not a training fix.'],
-    example: 'Last night was short, and your average this week is under what you need, so being tired is the data talking, not you being weak. Before anything is added, count the whole week including the night shifts. I would move your hardest session away from the nights that follow the worst sleep.',
+    stop: [
+      'Sleeping badly for weeks with low mood, or falling asleep at work or while driving: suggest the doctor, not a training fix.',
+      'Dizzy, a racing heart, or straight off a night shift with no sleep: skip the heavy session that day.',
+    ],
+    // 1 Dec panel: a copied "your watch" put a device in a sheet that names none (c01); the example holds no detail that may not fit
+    example: 'Nothing is planned today, so rest is the easy call. Your sleep log shows a normal night, but tracking can count lying awake as sleep, so go by how you feel. Tomorrow, if the warm-up feels heavy, keep the weights and drop a set per exercise; if you are still wiped, move the session.',
   },
   {
     id: 'beginner-start', name: 'First weeks of training',
@@ -151,6 +180,25 @@ export const PLAYBOOKS: Playbook[] = [
     example: 'Your average is sitting almost on your maintenance estimate, so a flat scale is exactly what that predicts. To gain, you need to eat clearly above it, and the easiest way is one extra meal you actually like, not a rule. Give it a few weeks before you judge it.',
   },
   {
+    // q3 of the 22 Nov blind pairs: the Coach hedged ("probably yes") and missed the person's dairy-free note
+    id: 'supplement', name: 'Is a supplement worth it', safety: true,
+    when: W('creatin\\w*|kreatin\\w*|supplements?|kosttilskud\\w*|protein ?powders?|proteinpulver\\w*|pre-?workouts?|whey|fat ?burners?|fedtforbrænd\\w*|SARMs?|prohormon\\w*'),
+    // a question about it, never a log line ("30 g whey")
+    also: /\?|\b(?:worth|should|safe|need|recommend|good for|ok(?:ay)? to)\b|værd|bør|sikker|anbefal|skal jeg|er det (?:ok|godt)/iu,
+    cover: [
+      'Give the verdict for this person in the first words (yes, no, or not for you), with the main reason. No hedge when the knowledge pack is clear.',
+      'Read MEMORY for anything that changes the answer (age, a diet such as dairy-free or vegan, a health condition, medication) and name it in one line, even when it changes nothing.',
+      'For creatine, use the knowledge pack: the dose every day at any time (no loading week needed), how long it takes, and the early water weight, said in the light of their goal (a bulk or a cut reads the scale).',
+      'One line on the bigger levers: food, sleep and steady training do most of the work.',
+    ],
+    stop: [
+      'Under 18: no supplement and no dose; it waits until they are older, and a parent and a doctor decide (knowledge pack, under 18).',
+      'Kidney disease or regular medication: the doctor first, no dose.',
+      'Never fat burners, SARMs, prohormones or anything sold to replace food: say no once and give the safe way.',
+    ],
+    example: 'Yes, for you it is worth it. Creatine monohydrate is the best-studied strength supplement, and nothing in your notes rules it out. Take the daily dose from the pack, any time, every day; it builds up over a few weeks. The scale will rise a little at first, which is water, so do not change your plan because of it. It is a small edge: food, sleep and steady training still do most of the work.',
+  },
+  {
     id: 'cut-too-fast', name: 'Losing weight too fast or too slow', safety: true,
     when: W('lose (?:weight|fat)|lose \\d+(?:[.,]\\d)? ?kg|cut \\d+(?:[.,]\\d)? ?kg|cut down|losing (?:weight|fat)|cutting|on a cut|deficit|too fast|too slow|lost \\d+(?:[.,]\\d)? ?kg|tabe mig|tabe sig|tabe \\d+(?:[.,]\\d)? ?kg|slank\\p{L}*|vægttab|taber for hurtigt|taber for langsomt'),
     cover: [
@@ -169,11 +217,12 @@ export const PLAYBOOKS: Playbook[] = [
     when: W('missed|skipped|fell off|off track|back on track|haven\'?t (?:trained|been)|lost (?:my )?(?:streak|routine)|sprang over|røg af sporet|ikke trænet|tilbage på sporet|mistet rytmen'),
     cover: [
       'No scolding and no streak talk. Say what the week looked like from FACTS (sessions done, what is planned next) as plain fact.',
-      'Offer the way back in: the next planned session, a little lighter, not a catch-up.',
-      'One question only if it helps: what got in the way.',
+      // 1 Dec panel: "a little lighter" or "repeat the weights" after one missed week overrode the stalled-lift step (Fable, Codex)
+      'Offer the way back in: the next planned session as planned, not a catch-up. A week or two off costs no strength, so no going lighter: a stalled-lift finding\'s next weight still applies. A little lighter only after more than two weeks off.',
+      'One question only if it helps: what got in the way. When a finding in FACTS asks about the food log, that is the one question.',
     ],
     stop: ['A gap because of illness or an injury: use the sore joint card, and ease back in only when they say they feel well.'],
-    example: 'Two sessions this week instead of the usual three, that is all it is. Your next one is on the calendar. Go in a little lighter than you left it, and skip any catching up. What got in the way, work or just a rough week?',
+    example: 'Two sessions this week instead of the usual three, that is all it is. Your next one is on the calendar and goes as planned: no catching up, and no need to go lighter after one week. What got in the way, work or just a rough week?',
   },
   {
     id: 'plan-request', name: 'Asks for a plan or a new program',

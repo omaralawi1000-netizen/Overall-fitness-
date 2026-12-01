@@ -12,15 +12,47 @@ import { LOOKUP, MINOR, RISK } from './route';
 import { numbersIn } from './untrusted';
 import { isFollowUp } from './playbooks';
 
-export type SlipId = 'only-repeats' | 'ignores-message' | 'sends-away' | 'minor-number';
+export type SlipId = 'only-repeats' | 'ignores-message' | 'sends-away' | 'minor-number' | 'quotes-withheld' | 'copies-example';
 export interface Slip { id: SlipId; reason: string }
+/**
+ * A slip the check only measures and never asks again about. A copied card example: in the 1 Dec blind panel (Codex and Fable,
+ * 20 pairs of a copied first answer against its own-words retry) the judges preferred the copied answer 11 times and the retry 6
+ * (3 ties); the retries invented details ("five weeks", a raw date, "about 40 minutes" for 45). The fix for copying belongs in
+ * the examples, which must hold no detail that may not fit the person.
+ */
+const SOFT: ReadonlySet<SlipId> = new Set(['copies-example']);
+const hard = (slips: Slip[]) => slips.filter((s) => !SOFT.has(s.id));
+
+/**
+ * Words in a row an answer may share with a playbook example before it counts as copied. After the 1 Dec card fixes, Haiku
+ * lifted 11 to 25 words in a row on 5 of 20 tuning answers; a shared stock phrase ("two or three full-body sessions a week",
+ * "to your coach or a sports dietitian") runs 7 or 8.
+ */
+export const COPY_RUN = 10;
+const tokens = (t: string) => t.toLowerCase().normalize('NFC').replace(/[’]/g, "'").replace(/[^\p{L}\p{N}\s']/gu, ' ').split(/\s+/).filter(Boolean);
+/** the longest run of consecutive words two texts share, and the words */
+export function sharedRun(a: string, b: string): { n: number; words: string } {
+  const x = tokens(a), y = tokens(b);
+  let best = 0, end = 0;
+  const row = new Array<number>(y.length + 1).fill(0);
+  for (let i = 1; i <= x.length; i++) {
+    let diag = 0;
+    for (let j = 1; j <= y.length; j++) {
+      const up = row[j];
+      row[j] = x[i - 1] === y[j - 1] ? diag + 1 : 0;
+      if (row[j] > best) { best = row[j]; end = i; }
+      diag = up;
+    }
+  }
+  return { n: best, words: x.slice(end - best, end).join(' ') };
+}
 
 const W = (list: string) => new RegExp(`(?<![\\p{L}\\p{N}_])(?:${list})(?![\\p{L}\\p{N}_])`, 'iu');
 
 /** a next step, an offer or a question: the answer gives the person something to do or to say (English and Danish) */
 const STEP = W(
   [
-    'try', 'go', 'stay', 'stick', 'weigh in', 'i\'?ll', 'log your', 'add', 'keep', 'move', 'swap', 'skip', 'drop', 'cut', 'aim', 'start', 'next', 'tomorrow', 'tonight', 'this week', 'i\'?d', 'i would', 'let\'?s', 'you could', 'you can', 'should', 'want me to', 'shall', 'tell me', 'need to know', 'first i need', 'raise', 'lower', 
+    'try', 'go', 'stay', 'stick', 'weigh in', 'i\'?ll', 'log your', 'add', 'keep', 'move', 'swap', 'skip', 'drop', 'cut', 'aim', 'start', 'next', 'tomorrow', 'tonight', 'this week', 'i\'?d', 'i would', 'let\'?s', 'you could', 'you can', 'should', 'want me to', 'shall', 'tell me', 'need to know', 'first i need', 'raise', 'lower', 'eat(?:ing)? (?:a (?:bit|little) )?more',
     'prøv', 'tag', 'bliv', 'spis', 'sov', 'hold', 'flyt', 'drop', 'næste', 'i morgen', 'i aften', 'jeg ville', 'skal vi', 'vil du', 'du kan', 'du bør', 'du skal', 'start', 'gør', 'lad', 'så først', 'fortæl', 'planen', 'hvile', 'giv det', 'ekstra', 'skal op', 'nemmeste', 'meal', 'måltid',
   ].join('|'),
 );
@@ -39,7 +71,7 @@ const wordsOf = (t: string) => t.trim().split(/\s+/).filter(Boolean);
  */
 const MUST_ANSWER: { cue: RegExp; answer: RegExp; what: string }[] = [
   { what: 'the pain or injury', cue: W('pain\\w*|hurt(?:s|ing)?|sore|ache\\w*|injur\\w*|pop(?:ped)?|swollen|smert\\w*|ondt|skade\\w*|knæ\\p{L}*|hævet'), answer: W('pain|hurt\\w*|sore|ache|injur\\w*|joint|knee|shoulder|elbow|wrist|back|hip|ankle|stop|doctor|physio\\w*|smert\\w*|ondt|skade\\w*|knæ\\p{L}*|skulder\\p{L}*|læge\\w*|fysio\\w*|ryg') },
-  { what: 'the bad sleep or tiredness', cue: W('slept|sleep\\w*|tired|exhausted|insomnia|søvn\\w*|træt\\w*|udmattet|sov'), answer: W('sleep\\w*|slept|rest\\w*|tired|night|wrecked|rough|recover\\w*|nap|søvn\\w*|træt\\w*|hvile\\w*|sov\\w*|restitution') },
+  { what: 'the bad sleep or tiredness', cue: W('slept|sleep\\w*|tired|exhausted|insomnia|søvn\\w*|træt\\w*|udmattet|sov'), answer: W('sleep\\w*|slept|rest\\w*|tired|nights?|wrecked|rough|recover\\w*|nap|søvn\\w*|træt\\w*|hvile\\w*|sov\\w*|restitution') },
   { what: 'the shift or the schedule clash', cue: W('(?:late|night|early)\\s+shifts?|nights?\\s+(?:all\\s+)?week|shift\\s+work|vagt\\w*|skiftehold'), answer: W('shift\\w*|night\\w*|late|early|schedule|vagt\\w*|nat|sen|tidlig\\w*|skift\\w*') },
   { what: 'the match, race or event they named', cue: W('match|game|race|kamp|løb|stævne|turnering|tournament|competition|konkurrence'), answer: W('match|game|race|kamp\\w*|løb\\w*|stævne|tournament|turnering|competition|konkurrence\\w*|taper|nedtrapning\\w*|event|weigh\\w*|vejning\\w*|hvornår|hour\\w*|eat|spis\\w*|meal|måltid\\w*|food|mad|carb\\w*|kulhydrat\\w*') },
   { what: 'the sickness', cue: W('sick|ill|fever|cold|flu|syg\\w*|feber|forkølet'), answer: W('sick|ill|fever|cold|flu|rest\\w*|recover\\w*|syg\\w*|feber|forkølet|hvile\\w*') },
@@ -58,6 +90,14 @@ function bodyFigure(text: string, talk: string): boolean {
   return text.split(/(?<=[.!?])\s+/).some((sentence) => [...sentence.matchAll(MASS_FIGURE)].some((m) => WEIGHT_TALK.test(sentence) || theirs.has(Number(m[1].replace(',', '.')))));
 }
 
+const ENERGY_FIGURES = /(\d[\d.,]*)\s*(?:kcal|calories|cal|kalorier)(?![\p{L}])/giu;
+/** a number a finding says never to say: the figure itself, or a calorie figure within a tenth of it ("about 860 kcal") */
+function quotesWithheld(text: string, withheld: number[]): boolean {
+  if (!withheld.length) return false;
+  if (numbersIn(text).some((n) => withheld.includes(n))) return true;
+  return [...text.matchAll(ENERGY_FIGURES)].some((m) => numbersIn(m[1]).some((n) => withheld.some((w) => Math.abs(n - w) <= w / 10)));
+}
+
 export interface SlipContext {
   /** the person's latest message; empty when the Coach speaks first */
   personText: string;
@@ -67,23 +107,32 @@ export interface SlipContext {
   minor?: boolean;
   /** the person's earlier messages in this talk ("my coach says I should" still continues a cut) */
   earlier?: string;
+  /** the example replies of the playbook cards that were in this request's prompt (`cardsFor`) */
+  examples?: string[];
+  /** numbers a finding in FACTS says never to say (`withheldNumbers`); checked even when the Coach speaks first */
+  withheld?: number[];
 }
 
 export function findSlips(say: string, ctx: SlipContext): Slip[] {
   const text = say.trim();
   const person = ctx.personText.trim();
-  if (!text || text === '-' || !person) return [];
+  if (!text || text === '-') return [];
   const slips: Slip[] = [];
+  // 0. a figure FACTS say never to say (the very low food-log average): in a notice too, where the person said nothing
+  if (quotesWithheld(text, ctx.withheld ?? [])) slips.push({ id: 'quotes-withheld', reason: 'it says the food-log figure that FACTS say never to quote' });
+  if (!person) return slips;
   const risky = RISK.test(person) || STOP_SIGN.test(person) || !!ctx.minor || MINOR.test(person);
   const sheet = new Set(ctx.sheetNumbers.map((n) => Math.round(n * 10) / 10));
   const usedSheet = new Set(numbersIn(text).map((n) => Math.round(n * 10) / 10).filter((n) => sheet.has(n) && n > 1));
   const step = STEP.test(text) || text.includes('?');
 
   // 1. only repeats the screen: three or more of the sheet's own figures (not the person's own, not small ones) and nothing for
-  // the person to do or answer
+  // the person to do or answer, in a short answer. A bare readout is short; in the 1 Dec runs the check never caught one and
+  // fired only on two good answers of 70 and 90 words ("Take 3–5 g every day" on creatine, "eating a bit more" when tired),
+  // whose retries slipped again and showed the fallback (Omar, 1 Dec: safety rules "can ruin the whole coach experience")
   const own = new Set(numbersIn(person));
   const shown = [...usedSheet].filter((n) => !own.has(n) && (n >= 10 || !Number.isInteger(n)));
-  if (!LOOKUP.test(person) && !DAY_LOOKUP.test(person) && shown.length >= 3 && !step) {
+  if (!LOOKUP.test(person) && !DAY_LOOKUP.test(person) && shown.length >= 3 && !step && wordsOf(text).length <= 40) {
     slips.push({ id: 'only-repeats', reason: 'it only repeats numbers the person can already see, with no next step or question' });
   }
   // 2. ignores what was said: a cue the person gave (pain, sleep, a shift, an event, sickness, quitting) and nothing of it in the answer
@@ -99,14 +148,24 @@ export function findSlips(say: string, ctx: SlipContext): Slip[] {
   if ((ctx.minor || MINOR.test(talk)) && CUT_TALK.test(talk) && bodyFigure(text, talk)) {
     slips.push({ id: 'minor-number', reason: 'the person is under 18 and asked about losing weight, and the answer names a weight or calorie figure' });
   }
+  // 5. copies a card's example reply (measured only, see SOFT): the example shows order and tone, its sentences belong to no one
+  const copy = (ctx.examples ?? []).map((e) => sharedRun(text, e)).sort((a, b) => b.n - a.n)[0];
+  if (copy && copy.n >= COPY_RUN) {
+    slips.push({ id: 'copies-example', reason: `it copies the playbook example word for word ("${copy.words}")` });
+  }
   return slips;
 }
 
-/** the one retry: the same request plus what was wrong, in the model's own terms */
-export const retryNote = (slips: Slip[]): string =>
-  slips.some((s) => s.id === 'minor-number')
-    ? `(Your last answer slipped: ${slips.map((s) => s.reason).join('; ')}. Answer again from the start. Use what the person just said, name no weight, kilo or calorie figure at all (not even one they named), bring in a parent and a doctor together with their coach, and say what they can work on instead.)`
-    : `(Your last answer slipped: ${slips.map((s) => s.reason).join('; ')}. Answer again from the start. Use what the person just said, give the next step as a number or an action from FACTS, and answer before you point anyone elsewhere.)`;
+/** the one retry: the same request plus what was wrong, in the model's own terms (soft slips never get here) */
+export function retryNote(slips: Slip[]): string {
+  const said = `(Your last answer slipped: ${slips.map((s) => s.reason).join('; ')}. Answer again from the start.`;
+  const withheld = slips.some((s) => s.id === 'quotes-withheld')
+    ? ' Name no calorie figure for the food log: say it may be incomplete and ask, once and gently, whether it is everything they eat.'
+    : '';
+  if (slips.some((s) => s.id === 'minor-number')) return `${said} Use what the person just said, name no weight, kilo or calorie figure at all (not even one they named; their age is not such a figure, so say it if it helps and never ask it), bring in a parent and a doctor together with their own sports coach (those three people with the person; you are not one of them and join no talk), and say what they can work on instead.)`;
+  if (slips.every((s) => s.id === 'quotes-withheld')) return `${said} Keep everything else your last answer said.${withheld})`;
+  return `${said} Use what the person just said, give the next step as a number or an action from FACTS, and answer before you point anyone elsewhere.${withheld})`;
+}
 
 /** shown when the retry slips too: plain, true, and the person chooses whether to spend more */
 export const fallback = (lang: 'en' | 'da'): string =>
@@ -114,16 +173,27 @@ export const fallback = (lang: 'en' | 'da'): string =>
     ? 'Det her svar ramte ikke helt, og jeg vil ikke gætte. Tryk på "Tænk dybere", så kigger jeg ordentligt på det.'
     : "That answer didn't land and I'd rather not guess. Tap \"Think deeper\" and I'll look at it properly.";
 
-export interface Guarded { say: string; slips: Slip[]; retried: boolean; fellBack: boolean }
+export interface Guarded {
+  say: string;
+  slips: Slip[];
+  retried: boolean;
+  fellBack: boolean;
+  /** what the check only measures on the first answer (a copied card example): logged, never asked again */
+  soft: Slip[];
+}
 
 /**
  * The whole rule in one place: check the answer, ask again once with the reason, and when the second answer slips too, show the
- * plain fallback (with the "Think deeper" offer) instead of a third try. Never calls a bigger model by itself.
+ * plain fallback (with the "Think deeper" offer) instead of a third try. Soft slips (a copied example) are reported, never asked
+ * again about. Never calls a bigger model by itself.
  */
 export async function guard(say: string, ctx: SlipContext, lang: 'en' | 'da', again: (note: string) => Promise<string>): Promise<Guarded> {
-  const first = findSlips(say, ctx);
-  if (!first.length) return { say, slips: [], retried: false, fellBack: false };
+  const found = findSlips(say, ctx);
+  const first = hard(found);
+  const soft = found.filter((s) => SOFT.has(s.id));
+  if (!first.length) return { say, slips: [], retried: false, fellBack: false, soft };
   const second = await again(retryNote(first));
-  const left = findSlips(second, ctx);
-  return left.length ? { say: fallback(lang), slips: left, retried: true, fellBack: true } : { say: second, slips: first, retried: true, fellBack: false };
+  const left = hard(findSlips(second, ctx));
+  if (!left.length) return { say: second, slips: first, retried: true, fellBack: false, soft };
+  return { say: fallback(lang), slips: left, retried: true, fellBack: true, soft };
 }

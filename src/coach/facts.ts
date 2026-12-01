@@ -297,6 +297,9 @@ export function buildFacts(records: AnyRecord[], o: { now: number; tz: string })
   return sheet;
 }
 
+/** The numbers a finding says the answer must never say (the very low food-log average), for the live check in `slips.ts`. */
+export const withheldNumbers = (s: FactSheet): number[] => s.findings.flatMap((f) => f.withhold ?? []);
+
 /** Every number on the sheet, for the code check that each number in an answer is traced to a fact or the message. */
 export function sheetNumbers(s: FactSheet): number[] {
   const out: number[] = [];

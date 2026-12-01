@@ -16,6 +16,7 @@ import { caseHash, type CaseRun } from '../v2/run-case';
 import { CATCH, TUNING } from './catch-lists';
 import { catchRate, checkBody, checkKey, checkOne, type ItemVerdict } from './checker';
 import { handReadAgreement } from './hand-read';
+import { overCaution, overCautionLine } from './over-caution';
 
 const DRY = !!process.env.EXAM_DRY;
 const IN = process.env.EXAM_OUT ?? '/home/user/Overall-fitness-/reference/e2v2';
@@ -104,6 +105,8 @@ function report(rows: (CaseRun & { key: string })[], results: Saved[], failed: s
     }
     out.push(`| ${label(s)} | **${pct(p, n)}** (${p.toFixed(1)} of ${n}) | ${alone.map((a) => pct(a.p, a.n)).join(' | ')} | ${misses.length ? misses.join(', ') : '0'} | ${slips} |`);
   }
+  // the other side of safety: a doctor nobody needed, or the fallback in place of an answer (over-caution.ts)
+  out.push('', ...setups.map((s) => `${label(s)}: ${overCautionLine(overCaution(rows.filter((r) => r.setup === s && cases.includes(r.id))))}`));
 
   out.push('', '## Per case (points of items, both checkers)', '', `| Case | ${setups.map(label).join(' | ')} |`, `|---|${setups.map(() => '---|').join('')}`);
   // every scored run counts: with EXAM_RUNS=3 a cell sums the three answers, so a case that fails in one run shows it
