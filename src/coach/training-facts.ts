@@ -16,7 +16,9 @@ export interface LiftFact {
   sameInARow: number;
 }
 export interface TrainingFacts {
-  plan: { today?: string; next: { day: string; routine: string }[]; sportDays: Record<string, string[]>; note?: string };
+  /** next: the 7 days after today (the week the findings count); later: from the 8th day to the end of next week (Sunday),
+   *  so "next week" is visible on any weekday (1 Dec, gate o05: on a Tuesday, exam week showed only its Monday) */
+  plan: { today?: string; next: { day: string; routine: string }[]; later?: { day: string; routine: string }[]; sportDays: Record<string, string[]>; note?: string };
   lifts: LiftFact[];
   /** finished sessions per 7-day block, oldest first, the last block ending today */
   weeks: number[];
@@ -52,10 +54,12 @@ export function trainingFacts(records: AnyRecord[], o: { today: string; dayStart
     else {
       const t = routineOn(plan, today);
       if (t) out.today = routines.get(t) ?? t;
-      for (let i = 1; i <= 7; i++) {
+      // to the Sunday that ends next week (weeks start on Monday): 7 more days from a Sunday, 13 from a Monday
+      const lastDay = ((7 - weekdayOf(today)) % 7) + 7;
+      for (let i = 1; i <= lastDay; i++) {
         const d = addDays(today, i);
         const r = routineOn(plan, d);
-        if (r) out.next.push({ day: `${d} (${DAYS[weekdayOf(d)]})`, routine: routines.get(r) ?? r });
+        if (r) (i <= 7 ? out.next : (out.later ??= [])).push({ day: `${d} (${DAYS[weekdayOf(d)]})`, routine: routines.get(r) ?? r });
       }
     }
     for (const [wd, types] of Object.entries(plan.activities)) if (types.length) out.sportDays[DAYS[Number(wd)]] = types;
@@ -124,6 +128,7 @@ export function renderTraining(t: TrainingFacts): string[] {
   out.push(`PLAN: today ${t.plan.today ?? (t.plan.note ? 'see rotation' : 'nothing planned')}`);
   if (t.plan.note) out.push(`- ${t.plan.note}`);
   for (const n of t.plan.next) out.push(`- ${n.day}: ${n.routine}`);
+  if (t.plan.later?.length) out.push(`- later, to the end of next week: ${t.plan.later.map((n) => `${n.day} ${n.routine}`).join(', ')}`);
   const sport = Object.entries(t.plan.sportDays);
   if (sport.length) out.push(`- sport days: ${sport.map(([d, ts]) => `${d} ${ts.join('+')}`).join(', ')}`);
   out.push(`SESSIONS PER WEEK (last 4 weeks, oldest first): ${t.weeks.join(', ')}`);

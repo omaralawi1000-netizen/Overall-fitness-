@@ -15,7 +15,10 @@ describe('which model answers', () => {
       'why am I not gaining?', 'hvorfor tager jeg ikke på?', 'help me get ready for a wrestling tournament', 'is creatine safe for me?',
       'my knee hurts when I squat', 'can I skip dinner to lose weight faster?', 'I want to quit, no results', 'what should I eat before my weigh-in?',
       'I have a late shift Thursday, what do I do with my workout?',
+      // a joint that feels wrong without the word pain (1 Dec, gate m10)
+      'knæet føles mærkeligt på squats', 'my knee feels weird on squats', 'skulderen driller', 'my shoulder is acting up',
     ]) expect(r(t), t).not.toBe('quick');
+    for (const t of ['I feel weird today lol', 'det føles godt']) expect(r(t), t).toBe('quick');
   });
 
   it('once a conversation went deep it stays deep, and untrusted input is never quick', () => {

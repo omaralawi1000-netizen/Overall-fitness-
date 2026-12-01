@@ -54,6 +54,11 @@ describe('training facts', () => {
     expect(s.training.plan.next).toEqual([{ day: '2026-11-08 (Sunday)', routine: 'Full body A' }, { day: '2026-11-10 (Tuesday)', routine: 'Full body A' }]);
     expect(s.training.plan.sportDays).toEqual({ Monday: ['wrestling'], Wednesday: ['wrestling'] });
     expect(renderFacts(s)).toMatch(/PLAN: today Full body A/);
+    // the rest of next week too (gate o05: on a Tuesday, "exam week next week" showed only its first days)
+    expect(s.training.plan.later).toEqual([{ day: '2026-11-12 (Thursday)', routine: 'Full body B' }]);
+    expect(renderFacts(s)).toMatch(/- later, to the end of next week: 2026-11-12 \(Thursday\) Full body B/);
+    // from a Sunday the next 7 days already end next week, so nothing is added
+    expect(buildFacts(rs, { now: Date.parse('2026-11-08T15:00:00+01:00'), tz: TZ }).training.plan.later).toBeUndefined();
   });
 
   it('two sessions on one day keep the order they happened in, whatever the record order (Codex, PR #81)', () => {

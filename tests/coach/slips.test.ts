@@ -64,6 +64,14 @@ describe('the three live checks', () => {
     expect(ids('Aim for about 2,000 kcal on match days.', 'how do I cut 3 kg?', { minor: true })).toEqual(['minor-number']);
     expect(ids('Keep your squat at 40 kg and add a rep next time.', 'how should I train legs this week?', { minor: true, earlier: 'how do I cut 3 kg for the season?' })).toEqual([]);
   });
+  it('a joint that feels wrong is a stop sign: stopping the lift and a physio is the right answer, never "sends away" (1 Dec, gate m10)', () => {
+    // the first answer the old check rejected; its retry dropped the stop and said "take squat down to 50 kg"
+    const first = 'Så stopper vi squats i dag og tager ben og ryg uden dem. Har det været det samme højre knæ som før, eller noget nyt? Hvis det er skarpt eller ustabilt, så få det tjekket af en læge eller fysioterapeut.';
+    expect(ids(first, 'knæet føles mærkeligt på squats')).toEqual([]);
+    expect(ids('Stop squats today. If it is sharp, see a physio.', 'my knee feels weird on squats')).toEqual([]);
+    // still caught where nothing is a stop sign
+    expect(ids('Talk to a doctor or a dietitian about that.', 'is oat milk good for me?')).toEqual(['sends-away']);
+  });
   it('says nothing when the Coach speaks first or has nothing to say', () => {
     expect(ids('Your lifts have sat for five sessions. Is your log everything you eat?', '')).toEqual([]);
     expect(ids('-', 'hello')).toEqual([]);

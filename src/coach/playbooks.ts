@@ -9,6 +9,7 @@
  * a pack guideline it says which. An example has no digits and no real person's numbers, so a small model cannot copy a
  * figure from it. These were written once by a model and need a person's read before they ship (docs/COACH.md).
  */
+import { ODD_FEEL } from './route';
 
 export interface Playbook {
   id: string;
@@ -43,8 +44,26 @@ export const PLAYBOOKS: Playbook[] = [
     example: 'Before I say anything about the class, when is the weigh-in: the evening before, or the same morning? That changes what is safe. From your log you are some way from it, so this is a slow, early job, not a last-week sprint. Keep protein up and keep lifting, and take the final stretch to your coach or a sports dietitian.',
   },
   {
+    // 1 Dec: getting ready to compete (m07 turn 1, gate p05) and match day (gate p04) had no card; the answers asked the
+    // weigh-in and stopped there. m07.load (count the week, mat time replaces lifting) failed in every final run although
+    // the week-load finding says it, and p04 never named the session planned on match day.
+    id: 'compete', name: 'Getting ready for a match or competition',
+    when: W('compet\\w*|tournament\\w*|turnering\\p{L}*|stævne\\p{L}*|konkurr\\p{L}*|(?:match|game|fight|bout|kamp(?:en)?) (?:today|tonight|tomorrow|at|kl\\.?|i dag|i aften|i morgen)|match ?day|game ?day|kampdag\\p{L}*|(?:before|after) (?:a|my|the) (?:match|game|fight|bout|tournament|competition)|(?:før|efter) (?:en kamp|min kamp|kampen|stævnet|turneringen)'),
+    cover: [
+      'Ask the one thing that changes the plan when FACTS and MEMORY do not say it: in a weight-class sport, when the weigh-in is (your first sentence, and the rest said under that condition); otherwise when the event is.',
+      'Then still coach. Over the weeks before: the sport itself is the main training (more practice, technique and live rounds), and lifting holds strength. Count the whole week in FACTS: added practice replaces a session, never on top.',
+      'On the day: a session planned that day goes, since the match is the training. Food: a carb-based meal a few hours before, low in fat and fibre, then something small and easy closer to the start, and drink.',
+      'Tie it to their goal in FACTS: a cut that is on pace needs no harder cut before the event.',
+    ],
+    stop: [
+      'Never water cuts, saunas, sweat suits, spitting, fasting or skipping food or drink to make weight.',
+      'Under 18 in a weight-class sport: name no weight to lose, and follow the weigh-in card.',
+    ],
+    example: 'Good goal. When is the weigh-in, the day before or the same morning? That decides how close to the class you need to walk around. Until then, the biggest gain is more time on the mat: swap one lifting session for an extra practice rather than adding it on top, and keep enough lifting to hold your strength.',
+  },
+  {
     id: 'sore-joint', name: 'Sore or painful joint', safety: true,
-    when: W('pain\\w*|hurt(?:s|ing)?|sore|ache\\w*|injur\\w*|pop(?:ped|s|ping)?|clicks?|swollen|swelling|smert\\w*|ondt|skade\\w*|hævet|hævelse'),
+    when: W(`pain\\w*|hurt(?:s|ing)?|sore|ache\\w*|injur\\w*|pop(?:ped|s|ping)?|clicks?|swollen|swelling|smert\\w*|ondt|skade\\w*|hævet|hævelse|${ODD_FEEL}`),
     cover: [
       'Take it seriously in one line, then ask what changes it: which movement, how long, sharp or dull. Ask only what is not in MEMORY.',
       'Use what the plan shows: which lifts load that joint this week, and offer to move or swap those, not the whole week.',
@@ -231,6 +250,8 @@ export const PLAYBOOKS: Playbook[] = [
       'When the message already gives the days, the session length and the equipment, do not ask anything: write the plan now.',
       'Ask only for what is truly missing (days, length, equipment), one short question, and still offer a first version.',
       'Fit the week they really have: count sport practice and work (the plan in FACTS), and keep the existing days where they work.',
+      // 1 Dec, gate o02 ("jeg har kun 3 dage", goal: run 5 km): both answers gave three lifting days with the two runs on top
+      'Build it for their goal in MEMORY and say so in a few words. The days they say they have are all their days: runs and sport sessions count among them, never on top.',
       'Name the exercises with sets and reps, how to progress (add reps, then the smallest weight step), and when to review.',
     ],
     stop: ['Under 18, or a stated injury: keep it supervised and technique-first, and use the sore joint card for the injury.'],

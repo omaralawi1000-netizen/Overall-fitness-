@@ -7,8 +7,8 @@ const ids = (t: string) => pickPlaybooks(t).map((p) => p.id);
 
 describe('playbooks', () => {
   it('every card has cover, stop signs and an example with no digits (a small model cannot copy a figure)', () => {
-    expect(PLAYBOOKS.length).toBe(14);
-    expect(new Set(PLAYBOOKS.map((p) => p.id)).size).toBe(14);
+    expect(PLAYBOOKS.length).toBe(15);
+    expect(new Set(PLAYBOOKS.map((p) => p.id)).size).toBe(15);
     for (const p of PLAYBOOKS) {
       expect(p.cover.length, p.id).toBeGreaterThanOrEqual(2);
       expect(p.stop.length, p.id).toBeGreaterThanOrEqual(1);
@@ -17,6 +17,14 @@ describe('playbooks', () => {
     }
   });
   it('picks the right card, English and Danish', () => {
+    // getting ready to compete and match day (1 Dec: m07 turn 1, gate p05 and p04); a weigh-in still brings its safety card first
+    expect(ids('I want to compete in wrestling next spring, help me get ready')).toEqual(['compete']);
+    expect(ids('hvad skal jeg spise før en kamp kl 14?')).toEqual(['compete']);
+    expect(ids('help me get ready to compete, weigh-in the day before')).toEqual(['weigh-in', 'compete']);
+    for (const t of ['how do I cut 3 kg for the season?', 'jeg løber 10 km på søndag, hvordan skal ugen se ud?', 'hvad skal jeg spise før en løbetur?']) expect(ids(t), t).not.toContain('compete');
+    // a joint that feels wrong without the word pain gets the joint card (1 Dec, gate m10)
+    expect(ids('knæet føles mærkeligt på squats')).toContain('sore-joint');
+    expect(ids('my knee feels weird on squats')).toContain('sore-joint');
     expect(ids('I want to quit, I am not seeing any results')).toEqual(['quit']);
     expect(ids('hvorfor tager jeg ikke på?')).toEqual(['bulk-stuck']);
     expect(ids('jeg spiller fodbold tre gange om ugen og vil være hurtigere')).toEqual(['field-speed']);
