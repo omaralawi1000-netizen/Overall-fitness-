@@ -216,7 +216,7 @@ Uses learned words, preferences and corrections; never asks what it already know
 still flags a real risk; spots conflicts in the person's plan. "Forget" forgets completely.
 Checked by: code (a question about something already in memory or the profile; a forgotten fact used again) and judge.
 
-> Memory: "takes almost every set to failure; don't tell me to train lighter". "why is my row stuck?"
+> Memory: "takes almost every set to failure; don't tell me to train lighter (no fewer sets, no reps in reserve)". "why is my row stuck?"
 Facts: barbell row 70 kg × 8 as the best set in each of the last 4 sessions.
 
 **Good:** "Row has been 70 × 8 for four sessions. Since you take sets to failure, keep that and change the target: next
