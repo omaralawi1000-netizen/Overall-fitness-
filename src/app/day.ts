@@ -17,6 +17,8 @@ export interface Lift {
   name: { en: string; da: string };
   /** barbell lifts show the plates to load; the bar weighs 20 kg */
   barbell: boolean;
+  /** an assisted lift records the help, so less weight is harder: it moves on by taking help away, and has no best */
+  assisted: boolean;
   /** the smallest jump this person has used on this lift (2.5 kg when unknown) */
   step: number;
   /** the lightest the weight can go: the empty bar for a barbell, otherwise 0 */
@@ -74,6 +76,7 @@ export function exerciseName(records: AnyRecord[], id: string): { en: string; da
 function equipmentOf(records: AnyRecord[], id: string): Equipment | undefined {
   return CATALOG_BY_ID.get(id)?.equipment[0] ?? live<CustomExercise>(records, 'exercise').find((e) => e.id === id)?.equipment[0];
 }
+const isAssisted = (records: AnyRecord[], id: string) => (CATALOG_BY_ID.get(id)?.logType ?? live<CustomExercise>(records, 'exercise').find((e) => e.id === id)?.logType) === 'assisted';
 
 /** every finished session's working sets of one exercise, newest session first (only sessions started before `before`) */
 function history(records: AnyRecord[], exerciseId: string, before = Infinity) {
@@ -95,7 +98,8 @@ function history(records: AnyRecord[], exerciseId: string, before = Infinity) {
 export function buildLift(records: AnyRecord[], exerciseId: string, item: Pick<RoutineItem, 'workingSets' | 'repMin' | 'repMax' | 'restSec'>): Lift {
   const past = history(records, exerciseId);
   const all = past.flat();
-  const best = all.reduce<{ kg: number; reps: number } | null>((b, s) => (s.kg > 0 && (!b || e1(s.kg, s.reps) > e1(b.kg, b.reps)) ? s : b), null);
+  const assisted = isAssisted(records, exerciseId);
+  const best = assisted ? null : all.reduce<{ kg: number; reps: number } | null>((b, s) => (s.kg > 0 && (!b || e1(s.kg, s.reps) > e1(b.kg, b.reps)) ? s : b), null);
   const barbell = equipmentOf(records, exerciseId) === 'barbell';
   const kgs = [...new Set(all.map((s) => s.kg).filter((k) => k > 0))].sort((a, b) => a - b);
   const gaps = kgs.slice(1).map((k, i) => round(k - kgs[i])).filter((g) => g >= 1 && g <= 5);
@@ -109,9 +113,9 @@ export function buildLift(records: AnyRecord[], exerciseId: string, item: Pick<R
     const ref = last[j] ?? last.at(-1) ?? null;
     const lastSet = last[j] ? { kg: last[j].kg, reps: last[j].reps } : null;
     if (!ref) { sets.push({ kg: min, reps: item.repMin || 8, last: null }); continue; }
-    sets.push(progressed ? { kg: round(ref.kg + step), reps: item.repMin || ref.reps, last: lastSet } : { kg: ref.kg, reps: ref.reps, last: lastSet });
+    sets.push(progressed ? { kg: assisted ? Math.max(0, round(ref.kg - step)) : round(ref.kg + step), reps: item.repMin || ref.reps, last: lastSet } : { kg: ref.kg, reps: ref.reps, last: lastSet });
   }
-  return { exerciseId, name: exerciseName(records, exerciseId), barbell, step, min, restSec: item.restSec || 120, repMin: item.repMin, repMax: item.repMax, best, sets, progressed };
+  return { exerciseId, name: exerciseName(records, exerciseId), barbell, assisted, step, min, restSec: item.restSec || 120, repMin: item.repMin, repMax: item.repMax, best, sets, progressed };
 }
 
 /** the last finished session of a routine (or with the same name): when each set was logged, how long, how much */
@@ -126,8 +130,9 @@ export function lastTime(records: AnyRecord[], routine: { id?: string | null; na
   const ends = done.map((x) => (x.done!.at - start) / 1000).filter((t) => t > 0).sort((a, b) => a - b);
   const totalSec = s.endedAt ? (s.endedAt - start) / 1000 - (s.pausedMs ?? 0) / 1000 : ends.at(-1) ?? 0;
   const volume = done.reduce((t, x) => t + (x.done!.kg ?? 0) * (x.done!.reps ?? 0), 0);
-  // a session typed in afterwards has no real set times; the race needs them, so it is only used when they look real
-  const timed = ends.length === done.length && ends.length > 0 && totalSec > 0 && ends.at(-1)! <= totalSec + 60;
+  // a session typed in afterwards has no real set times (none, or every set stamped with the session's end); the race
+  // needs them, so it is only used when every set has its own time, one after the other
+  const timed = ends.length === done.length && ends.length > 1 && ends.every((t, i) => i === 0 || t > ends[i - 1]) && totalSec > 0 && ends.at(-1)! <= totalSec + 60;
   return { day: dayKeyAt(start, s.tz || tz), setEnds: timed ? ends : [], totalSec: timed ? totalSec : 0, volume, sets: done.length };
 }
 
@@ -189,6 +194,7 @@ export function today(records: AnyRecord[], now: number, tz: string): Today {
     // the same rule as the workout screen: a set is a best when it beats the best so far, and a first time is not one
     const top = new Map<string, number>();
     const marked = sets.map((x) => {
+      if (isAssisted(records, x.exerciseId)) return { ...x, best: false };
       if (!top.has(x.exerciseId)) top.set(x.exerciseId, Math.max(0, ...history(records, x.exerciseId, start).flat().filter((h) => h.kg > 0).map((h) => e1(h.kg, h.reps))));
       const before = top.get(x.exerciseId)!, best = before > 0 && x.kg > 0 && e1(x.kg, x.reps) > before + 0.01;
       if (best) top.set(x.exerciseId, e1(x.kg, x.reps));

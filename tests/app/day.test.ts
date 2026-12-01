@@ -41,6 +41,11 @@ describe('Today, from the records', () => {
     // the same session with every set stamped at the end (how a typed-in session looks): no race
     const typed = r.map((x) => (x.kind === 'set' && x.done ? { ...x, done: { ...x.done, at: 0 } } : x)) as AnyRecord[];
     expect(lastTime(typed, { id: 'old:routine:push', name: 'Push' }, TZ)?.setEnds).toEqual([]);
+    // an import with no set times stamps every set with the session's end: no race either
+    const ses = new Map(r.filter((x) => x.kind === 'session').map((x) => [x.id, x as unknown as { endedAt: number }]));
+    const slot = new Map(r.filter((x) => x.kind === 'slot').map((x) => [x.id, x as unknown as { sessionId: string }]));
+    const stamped = r.map((x) => (x.kind === 'set' && x.done ? { ...x, done: { ...x.done, at: ses.get(slot.get(x.slotId)!.sessionId)!.endedAt } } : x)) as AnyRecord[];
+    expect(lastTime(stamped, { id: 'old:routine:push', name: 'Push' }, TZ)).toMatchObject({ setEnds: [], totalSec: 0, sets: 15 });
   });
 
   it('a rest day points at the next session; no routines at all is its own state', () => {
@@ -64,6 +69,24 @@ describe('Today, from the records', () => {
     // 82.5 × 8 beats 80 × 8; 82.5 × 6 does not beat 82.5 × 8; 85 × 7 beats it again
     expect(t.done!.sets.map((s) => s.best)).toEqual([true, false, true]);
     expect(t.done!.bests).toBe(2);
+  });
+
+  it('an assisted lift moves on by taking help away, and never counts as a best', () => {
+    const r = recordsOf('push', (d) => {
+      const set = (id: string, kg: number, reps: number, at: number) => ({ id, type: 'working', weightKg: kg, reps, done: true, completedAt: at });
+      const add = (id: string, date: string, kg: number) => {
+        const start = Date.parse(`${date}T17:00:00+01:00`);
+        (d.sessions as unknown[]).push({ id, name: 'Pull-ups', date, startedAt: start, endedAt: start + 20 * 60e3, pausedMs: 0, status: 'done',
+          exercises: [{ id: `${id}-x`, exerciseId: 'assisted-pull-up', sets: [set(`${id}1`, kg, 10, start + 3 * 60e3), set(`${id}2`, kg, 10, start + 6 * 60e3), set(`${id}3`, kg, 10, start + 9 * 60e3)] }] });
+      };
+      add('ap-1', '2026-11-20', 42.5); add('ap-2', '2026-11-27', 40);
+      add('ap-today', '2026-12-01', 45); // more help today: heavier on the stack, but easier
+    });
+    const l = buildLift(r.filter((x) => !(x.kind === 'session' && x.id.includes('ap-today'))), 'assisted-pull-up', { workingSets: 3, repMin: 6, repMax: 10, restSec: 90 });
+    // 40 kg of help, every set at the top of 6-10: today 37.5 kg of help, back at the bottom of the range
+    expect(l).toMatchObject({ assisted: true, best: null, progressed: true });
+    expect(l.sets.map((s) => [s.kg, s.reps])).toEqual([[37.5, 6], [37.5, 6], [37.5, 6]]);
+    expect(today(r, NOW, TZ).done).toMatchObject({ name: 'Pull-ups', bests: 0 });
   });
 
   it('a lift never done starts at the empty bar (barbell) or nothing, at the bottom of the range', () => {

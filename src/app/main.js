@@ -29,7 +29,7 @@ const STR = {
     lastSet: (k, r) => `Last time ${k} × ${r}`, best: (k, r) => `best ${k} × ${r}`, firstSet: 'First time logging this set',
     load: (s) => s ? `${s} each side` : 'Empty bar', loadNext: (k, s) => `Load ${k}: ${s || 'empty bar'}${s ? ' each side' : ''}`,
     restN: (n) => `Rest · set ${n} next`, undo: 'Undo', skipRest: 'Skip rest', breatheIn: 'Breathe in', breatheOut: 'Breathe out',
-    go: (n) => `Set ${n}. Go.`, tenS: '10 seconds. Chalk up.', up: (k) => `+${k} kg on last time`, same: 'Same as last time', down: (k) => `${k} kg under last time`, fewer: (r) => `${r} rep${r > 1 ? 's' : ''} under last time`, moreReps: (r) => `+${r} rep${r > 1 ? 's' : ''} on last time`, logged: 'Logged',
+    go: (n) => `Set ${n}. Go.`, tenS: '10 seconds. Chalk up.', up: (k) => `+${k} kg on last time`, lessHelp: (k) => `${k} kg less help than last time`, moreHelp: (k) => `${k} kg more help than last time`, same: 'Same as last time', down: (k) => `${k} kg under last time`, fewer: (r) => `${r} rep${r > 1 ? 's' : ''} under last time`, moreReps: (r) => `+${r} rep${r > 1 ? 's' : ''} on last time`, logged: 'Logged',
     newBest: 'New best', bestTx: (l, k, r, o) => `${l}, ${k} kg × ${r}. Up from ${o}.`, keepGoing: 'Keep going', estMax: (k) => `Est. max ${k} kg`,
     liftDone: (l) => `${l}, done`, liftDoneTx: (s, v) => `${s} sets, ${v} kg moved.`, nextLift: (l) => `Next: ${l}`, holdFinish: 'Hold to finish',
     finTitle: (n) => `${n}, done`, finSub: (v) => `${v} kg more than last time. Today's ridge is on the sky.`, finSubLess: "Today's ridge is on the sky.",
@@ -69,7 +69,7 @@ const STR = {
     lastSet: (k, r) => `Sidst ${k} × ${r}`, best: (k, r) => `rekord ${k} × ${r}`, firstSet: 'Første gang du logger dette sæt',
     load: (s) => s ? `${s} på hver side` : 'Tom stang', loadNext: (k, s) => `Læg på til ${k}: ${s ? `${s} på hver side` : 'tom stang'}`,
     restN: (n) => `Pause · sæt ${n} er næste`, undo: 'Fortryd', skipRest: 'Spring pausen over', breatheIn: 'Træk vejret ind', breatheOut: 'Pust ud',
-    go: (n) => `Sæt ${n}. Kør.`, tenS: '10 sekunder. Kridt på.', up: (k) => `+${k} kg mere end sidst`, same: 'Som sidst', down: (k) => `${k} kg under sidst`, fewer: (r) => `${r} gentagelse${r > 1 ? 'r' : ''} færre end sidst`, moreReps: (r) => `+${r} gentagelse${r > 1 ? 'r' : ''} mere end sidst`, logged: 'Logget',
+    go: (n) => `Sæt ${n}. Kør.`, tenS: '10 sekunder. Kridt på.', up: (k) => `+${k} kg mere end sidst`, lessHelp: (k) => `${k} kg mindre hjælp end sidst`, moreHelp: (k) => `${k} kg mere hjælp end sidst`, same: 'Som sidst', down: (k) => `${k} kg under sidst`, fewer: (r) => `${r} gentagelse${r > 1 ? 'r' : ''} færre end sidst`, moreReps: (r) => `+${r} gentagelse${r > 1 ? 'r' : ''} mere end sidst`, logged: 'Logget',
     newBest: 'Ny rekord', bestTx: (l, k, r, o) => `${l}, ${k} kg × ${r}. Op fra ${o}.`, keepGoing: 'Fortsæt', estMax: (k) => `Anslået max ${k} kg`,
     liftDone: (l) => `${l}, færdig`, liftDoneTx: (s, v) => `${s} sæt, ${v} kg løftet.`, nextLift: (l) => `Næste: ${l}`, holdFinish: 'Hold for at afslutte',
     finTitle: (n) => `${n}, færdig`, finSub: (v) => `${v} kg mere end sidst. Dagens bjergkæde står på himlen.`, finSubLess: 'Dagens bjergkæde står på himlen.',
@@ -292,7 +292,7 @@ function spark(svg, pts, hi) {
 }
 /** the lift the hero shows: the first lift with weight on it, and its heaviest set today */
 function heroLift(plan) {
-  for (const l of plan?.lifts || []) { const top = l.sets.reduce((b, s) => (s.kg > (b?.kg ?? 0) ? s : b), null); if (top && top.kg > 0) return { l, top }; }
+  for (const l of plan?.lifts || []) { if (l.assisted) continue; const top = l.sets.reduce((b, s) => (s.kg > (b?.kg ?? 0) ? s : b), null); if (top && top.kg > 0) return { l, top }; }
   return null;
 }
 function estMins(plan) { return plan?.last?.totalSec ? Math.max(5, Math.round(plan.last.totalSec / 300) * 5) : 0; }
@@ -868,7 +868,7 @@ function logSet(kg, reps, note) {
     anim(pk, [{ transform: 'scaleY(0)' }, { transform: 'scaleY(1)' }], { s: 'rise' });
     renderRace(); const segs = $('seg').children; segs[S.li].style.setProperty('--p', (S.logs[S.li].filter(Boolean).length / l.sets.length).toFixed(3));
     const ref = set.last, diff = ref ? Math.round((kg - ref.kg) * 100) / 100 : 0;
-    const chip = isBest ? `${IC.up}${T('newBest')}` : !ref ? T('logged') : diff > 0 ? `${IC.up}${T('up', nf(diff))}` : diff < 0 ? T('down', nf(-diff)) : reps > ref.reps ? `${IC.up}${T('moreReps', reps - ref.reps)}` : reps < ref.reps ? T('fewer', ref.reps - reps) : T('same');
+    const chip = isBest ? `${IC.up}${T('newBest')}` : !ref ? T('logged') : l.assisted && diff ? (diff < 0 ? `${IC.up}${T('lessHelp', nf(-diff))}` : T('moreHelp', nf(diff))) : diff > 0 ? `${IC.up}${T('up', nf(diff))}` : diff < 0 ? T('down', nf(-diff)) : reps > ref.reps ? `${IC.up}${T('moreReps', reps - ref.reps)}` : reps < ref.reps ? T('fewer', ref.reps - reps) : T('same');
     const anchor = document.createElement('i'); anchor.style.cssText = `position:absolute;left:${cx - 10}px;bottom:${h}px;width:20px;height:20px`; $('peaks').appendChild(anchor);
     floatChip(chip, anchor, { cls: `wchip${isBest ? ' gold' : ''}`, dy: -4 }); setTimeout(() => anchor.remove(), 100);
     if (note) wpop(note, $('mic'));
