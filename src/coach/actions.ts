@@ -173,11 +173,17 @@ export function check(p: Proposal, mode: Mode, o: { records: AnyRecord[]; now: n
       if (p.from < day || p.to < p.from) return { ok: false, reason: 'only today and later can be skipped' };
       if (diffDays(p.to, day) > 42) return { ok: false, reason: 'only the next six weeks can be skipped' };
       const routines = new Map(o.records.filter((r): r is Routine => r.kind === 'routine' && !r.deleted).map((r) => [r.id, r.name]));
+      // an exact name or id first; a part of a name only when it points at one routine ("Pull" never also takes "Pull
+      // accessories") (Codex, PR #148)
       const want = p.routine?.toLowerCase();
+      const exact = want ? [...routines].filter(([id, name]) => id.toLowerCase() === want || name.toLowerCase() === want).map(([id]) => id) : [];
+      const part = want && !exact.length ? [...routines].filter(([, name]) => name.toLowerCase().includes(want)).map(([id]) => id) : [];
+      if (part.length > 1) return { ok: false, reason: `${p.routine} could mean ${part.map((id) => routines.get(id)).join(' or ')}` };
+      const only = new Set(exact.length ? exact : part);
       const days: string[] = [];
       for (let d = p.from; d <= p.to; d = addDays(d, 1)) {
         const r = routineOn(plan, d);
-        if (r && (!want || r.toLowerCase() === want || (routines.get(r) ?? '').toLowerCase().includes(want))) days.push(d);
+        if (r && (!want || only.has(r))) days.push(d);
       }
       if (!days.length) return { ok: false, reason: p.routine ? `no ${p.routine} planned in that time` : 'nothing is planned in that time' };
       const overrides = plan.overrides.filter((x) => !days.includes(x.date));

@@ -196,13 +196,13 @@ describe('the food-log question rides only on food answers (1 Dec: "Is that ever
   };
   const person = (text: string) => [{ role: 'person' as const, text }];
   it('kept for food, eating, weight, energy and results, in both languages, and for a notice', () => {
-    for (const t of ['Had pasta with chicken for dinner', 'should I eat more?', 'why is my weight flat', 'I feel tired all the time', 'I am not seeing any results', 'hvad skal jeg spise før kamp?'])
+    for (const t of ['Had pasta with chicken for dinner', 'had 2 eggs', 'log a protein shake', 'should I eat more?', 'why is my weight flat', 'I feel tired all the time', 'I am not seeing any results', 'hvad skal jeg spise før kamp?'])
       expect(low(factsFor(sheet(), person(t))), t).toContain('Logged food averages');
     expect(low(factsFor(sheet(), [{ role: 'person', text: '', notice: 'morning' }]))).toContain('Logged food averages');
   });
   it('left out on anything else; the figure is still withheld from the whole sheet', () => {
     const s = sheet();
-    for (const t of ["I'm thinking of skipping legs for a month to focus on upper body", 'make me a training plan', 'kan jeg flytte torsdag?'])
+    for (const t of ["I'm thinking of skipping legs for a month to focus on upper body", 'make me a training plan', 'kan jeg flytte torsdag?', 'add a leg day next week', 'I had knee pain during squats'])
       expect(low(factsFor(s, person(t))), t).toBe('');
     expect(withheldNumbers(s)).toEqual([850]);
   });

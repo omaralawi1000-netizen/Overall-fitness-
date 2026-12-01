@@ -91,6 +91,22 @@ describe('skip_sessions (1 Dec: "I can\'t remove sessions from here" read as bro
     });
   });
 
+  it('"Pull" skips only Pull, never also "Pull accessories"; an unclear part of a name is refused (Codex, PR #148)', async () => {
+    const f = await withPlan();
+    await f.e.commit({ type: 'add', label: 'add', ops: [
+      { op: 'create', record: { id: 'r-pa', kind: 'routine', name: 'Pull accessories', items: [] } as NewRecord },
+      { op: 'update', id: 'plan', set: { weekly: { 2: 'r-pull', 4: 'r-legs', 5: 'r-pa' } } },
+    ] });
+    const r = await run(f, { name: 'skip_sessions', from: '2026-11-02', to: '2026-11-08', routine: 'Pull' }, 's1');
+    expect(r).toMatchObject({ did: { label: 'skipped Pull ×1 (Tue 3 Nov)' } });
+    expect(routineOn(plan(f), '2026-11-06')).toBe('r-pa');
+    expect(check({ name: 'skip_sessions', from: '2026-11-09', to: '2026-11-15', routine: 'pul' }, 'command', ctx(f))).toMatchObject({ ok: false, reason: 'pul could mean Pull or Pull accessories' });
+  });
+
+  it('"don\'t skip legs" is no ask (Codex, PR #148)', () => {
+    for (const t of ["Don't skip legs", 'Do not cancel any sessions', 'Never pause my training', 'lad være med at aflyse noget']) expect(asksFor('skip_sessions', t), t).toBe(false);
+  });
+
   it('"skip legs for a month" asks for it, and a claim to have skipped needs the action', () => {
     expect(asksFor('skip_sessions', 'skip legs for the next month')).toBe(true);
     expect(asksFor('skip_sessions', 'drop legs til jul')).toBe(true);
