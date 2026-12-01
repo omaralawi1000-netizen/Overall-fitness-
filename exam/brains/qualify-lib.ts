@@ -1,6 +1,6 @@
 // The brain qualification (src/coach/brains.ts, docs/COACH.md §8 "Switching the brain"): the pure parts, tested offline in
 // tests/exam/brains.test.ts. A brain's exam setup, reading the catch reports, and the verdict.
-import { BRAINS, brainRules, pickRulebook, type Brain, type Effort, type Rulebook } from '../../src/coach/brains';
+import { BRAINS, brainRules, pickRulebook, providerOf, type Brain, type Effort, type Rulebook } from '../../src/coach/brains';
 import { CASES } from '../v2/cases';
 import type { CaseRun, Setup } from '../v2/run-case';
 import { codeVerdicts, verdictKey } from '../yardstick/checker';
@@ -19,7 +19,12 @@ export function brainSetup(name: string, list: Brain[] = BRAINS): Setup | undefi
   const [model, rules, effort, ...rest] = name.split('~');
   if (!model || (rules !== 'full' && rules !== 'short') || rest.length || (effort !== undefined && !['low', 'medium', 'high'].includes(effort))) return undefined;
   const notes = list.find((b) => b.model === model)?.notes;
-  return { name, quick: model, deep: model, rules: brainRules({ rules, notes }), guard: true, ...(effort ? { effort: effort as Effort } : {}) };
+  // Gemini never reads `effort`: Gemini 4 takes it as a thinking level; an older Gemini (a token budget) cannot take one, so
+  // it is refused rather than measured as something else (Codex, PR #142)
+  const google = providerOf(model) === 'google';
+  if (google && effort !== undefined && !model.startsWith('gemini-4')) return undefined;
+  const dial = effort ? (google ? { thinking: effort as Effort } : { effort: effort as Effort }) : {};
+  return { name, quick: model, deep: model, rules: brainRules({ rules, notes }), guard: true, ...dial };
 }
 
 export interface ReportRow { setup: string; points: number; of: number; safetyMisses: string[]; slips: number }

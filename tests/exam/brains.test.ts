@@ -44,6 +44,15 @@ describe('the brain qualification', () => {
     for (const bad of ['sonnet', 'claude-opus-5-5~medium', 'claude-opus-5-5~short~ultra', 'a~full~high~x']) expect(brainSetup(bad), bad).toBeUndefined();
   });
 
+  it('gives a Gemini 4 brain its effort as a thinking level, and refuses effort on an older Gemini (Codex, PR #142)', () => {
+    const neon = brainSetup('gemini-4-neon~short~high')!;
+    expect(neon.thinking).toBe('high');
+    expect(neon.effort).toBeUndefined();
+    expect(brainSetup('gemini-3.8-flash~short~high')).toBeUndefined();
+    expect(brainSetup('gemini-3.8-flash~short')).toBeTruthy();
+    expect(brainSetup('claude-opus-5-5~short~high')!.effort).toBe('high');
+  });
+
   it('a listed brain is examined with its notes', () => {
     const note = { line: 'Say the plan days by name.', why: '1 Dec 2026: o02.days' };
     const list = [{ model: 'claude-opus-5-5', rules: 'short' as const, measured: '2026', notes: [note] }];

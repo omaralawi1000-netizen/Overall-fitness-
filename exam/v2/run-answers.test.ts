@@ -95,7 +95,7 @@ it('runs the cases through the setups', async () => {
   const ledger = new Ledger(process.env.EXAM_LEDGER ?? `${OUT}/ledger.jsonl`, CAP);
   const setups = (pick(process.env.EXAM_SETUPS).length ? pick(process.env.EXAM_SETUPS) : ['flash', 'sonnet', 'opponent']).map((n) => {
     const s = SETUPS[n] ?? brainSetup(n);
-    if (!s) throw new Error(`unknown setup ${n}`);
+    if (!s) throw new Error(`unknown setup ${n} (a brain is model~full|short[~low|medium|high]; effort only on Claude, GPT and Gemini 4)`);
     return s;
   });
   const only = new Set(pick(process.env.EXAM_CASES));
