@@ -97,7 +97,7 @@ export async function send(e: Engine, talk: Talk, text: string, o: SendOptions):
   if (retryFailed) return { ok: false, error: `retry: ${retryFailed}`, usd };
   if (g.retried) reply = g.fellBack ? { ...reply, say: g.say, actions: [], ...(reply.brokenDo ? { brokenDo: [] } : {}) } : retryReply ?? reply;
 
-  const amount = askAmountFirst(reply, text, !!talk.askedAmount, o.lang);
+  const amount = askAmountFirst(reply, text, !!talk.askedAmount, o.lang, talk.pending.some((x) => x.proposal.name === 'log_food'));
   reply = amount.reply;
   const shown = await finishTurn(e, reply, { personText: text, untrusted: talk.untrusted, sheet, now: o.now, tz: o.tz, lang: o.lang, pending: talk.pending, lastDid: talk.lastDid, ...(talk.askedAmount ? { askedFor: ['log_food' as const] } : {}) });
   talk.askedAmount = amount.asked;

@@ -125,7 +125,7 @@ export async function runCase(c: ExamCase, setup: Setup, o: CallOpts & { more?: 
       if (g.soft.length) live = { ...live, soft: g.soft.map((x) => x.id) };
     }
     let askedNow = false;
-    if (setup.guard) ({ reply, asked: askedNow } = askAmountFirst(reply, t.text, askedAmount, c.person.lang));
+    if (setup.guard) ({ reply, asked: askedNow } = askAmountFirst(reply, t.text, askedAmount, c.person.lang, pending.some((x) => x.proposal.name === 'log_food')));
     const shown = await finishTurn(e, reply, { personText: t.text, untrusted, sheet, now, tz: TZ, lang: c.person.lang, pending, lastDid, ...(askedAmount ? { askedFor: ['log_food' as const] } : {}) });
     askedAmount = askedNow;
     pending = shown.offers;

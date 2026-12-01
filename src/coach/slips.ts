@@ -182,13 +182,27 @@ export async function guard(say: string, ctx: SlipContext, lang: 'en' | 'da', ag
  * into one short question in the Coach's voice (`asked: true`); the send path then lets the next turn's food log through,
  * so "three slices" is logged. Asked once: right after the question, the log goes through on the model's best reading.
  */
-const AMOUNT = /\d|\b(?:(?:an?|one|two|three|four|five|six|half|en|et|to|tre|fire|fem|seks|halv\p{L}*)\s+(?!lot\b|bit\b|few\b|little\b|masse\b|smule\b)\p{L})|\b(?:bowls?|plates?|slices?|pieces?|cups?|glass(?:es)?|handfuls?|portions?|servings?|bites?|bars?|cans?|bottles?|whole|skål\p{L}*|tallerken\p{L}*|skive\p{L}*|stykke\p{L}*|kop\p{L}*|glas\p{L}*|håndfuld\p{L}*|portion\p{L}*|bid\b|dåse\p{L}*|flaske\p{L}*|hel\p{L}*)/iu;
-export const givesAmount = (text: string): boolean => AMOUNT.test(text);
+/** a count or a share: "3", "two", "a", "half", "the whole", "to", "en halv" */
+const QTY = String.raw`(?:\d[\d.,]*|an?|one|two|three|four|five|six|a couple of|half(?: (?:a|an|the|of the))?|the whole|whole|en|et|to|tre|fire|fem|seks|et par|halv(?:t|e)?(?: (?:en|et|af))?|hele|hel)`;
+/** a measure or a portion word: "150 g", "a bowl", "two slices", "en skål" */
+const UNIT = String.raw`(?:g|grams?|kg|ml|dl|cl|l|kcal|cal|bowls?|plates?|slices?|pieces?|cups?|glass(?:es)?|handfuls?|portions?|servings?|bites?|bars?|cans?|bottles?|scoops?|spoons?|tbsp|tsp|skål(?:e|en)?|tallerken(?:er|en)?|skive(?:r|n)?|stykke(?:r|t)?|kop(?:per|pen)?|glas(?:set)?|håndfuld(?:e)?|portion(?:er|en)?|bid(?:der)?|dåse(?:r|n)?|flaske(?:r|n)?|ske(?:er)?)`;
+const esc = (t: string) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+/**
+ * The person's words give an amount of THIS food: a count or share right before a measure ("150 g", "a bowl", "two slices")
+ * or before the food itself ("3 eggs", "a burger", "half the pizza"), with at most two words between. "Pizza with a friend"
+ * or "at 8 pm" counts nothing that was eaten (Codex, PR #147).
+ */
+export function givesAmount(text: string, foods: string[] = []): boolean {
+  const names = foods.flatMap((f) => f.toLowerCase().split(/[^\p{L}]+/u).filter((w) => w.length > 2)).map((w) => `${esc(w)}\\p{L}*`);
+  const what = names.length ? `(?:${UNIT}|${names.join('|')})` : UNIT;
+  return new RegExp(`(?<![\\p{L}\\d])${QTY}\\s*(?!(?:lot|bit|few|little|ton|bunch|masse|smule|lidt)\\b)(?:\\p{L}+\\s+){0,2}?${what}(?![\\p{L}])`, 'iu').test(text);
+}
 
-export function askAmountFirst(reply: ModelReply, personText: string, justAsked: boolean, lang: 'en' | 'da'): { reply: ModelReply; asked: boolean } {
+/** `quantified`: the last answer offered a food log with its amount on the Apply button, so a "yes" accepts that one (Codex, PR #147) */
+export function askAmountFirst(reply: ModelReply, personText: string, justAsked: boolean, lang: 'en' | 'da', quantified = false): { reply: ModelReply; asked: boolean } {
   const isGuess = (a: ModelReply['actions'][number]) => a.how === 'do' && a.name === 'log_food';
   const foods = reply.actions.flatMap((a) => (isGuess(a) && a.name === 'log_food' ? [a.food] : []));
-  if (!foods.length || justAsked || givesAmount(personText)) return { reply, asked: false };
+  if (!foods.length || justAsked || quantified || givesAmount(personText, foods)) return { reply, asked: false };
   const what = foods.join(lang === 'da' ? ' og ' : ' and ');
   const say = lang === 'da' ? `Hvor meget ${what} fik du cirka? Et gæt er fint, så logger jeg det.` : `Roughly how much ${what} did you have? A guess is fine, then I'll log it.`;
   return { reply: { ...reply, say, actions: reply.actions.filter((a) => !isGuess(a)) }, asked: true };

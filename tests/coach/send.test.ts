@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { more, newTalk, send, type Ask } from '../../src/coach/send';
 import { type ModelReply } from '../../src/coach/coach';
 import { COACH_BRAINS, rulesForTier } from '../../src/coach/brains';
+import { givesAmount } from '../../src/coach/slips';
 import { claudeBody, costOf, jsonSchema, systemBlocks, claudeAsk } from '../../src/coach/claude-web';
 import { feedbackFile, rate, toCase, type Rating } from '../../src/coach/feedback';
 import { REPLY_SCHEMA, coachRequest } from '../../src/coach/coach';
@@ -106,6 +107,24 @@ describe('the send path: route → brain → checks → actions', () => {
     const r2 = await send(g.e, newTalk(), 'jeg spiste pizza med vennerne', { ask: scripted([log]).ask, now: g.c.now(), tz: TZ, lang: 'da' });
     expect(r2.ok && r2.answer.shown.text).toMatch(/^Hvor meget pizza fik du cirka\?/);
     expect(g.e.all('food')).toHaveLength(0);
+  });
+
+  it('an amount means an amount of that food, not a friend or a time (Codex, PR #147)', () => {
+    for (const t of ['two slices of pizza', 'had 150 g pasta', 'a bowl of oats', 'half the pizza', '3 eggs', 'a burger', 'to skiver pizza', 'en skål havregrød'])
+      expect(givesAmount(t, ['pizza', 'pasta', 'oats', 'eggs', 'burger', 'havregrød']), t).toBe(true);
+    for (const t of ['had pizza with a friend', 'had pizza at 8 pm', 'pizza with 3 friends', 'jeg spiste pizza med to venner', 'a lot of pizza'])
+      expect(givesAmount(t, ['pizza']), t).toBe(false);
+  });
+
+  it('a yes to an Apply button that already showed the amount logs it, no question (Codex, PR #147)', async () => {
+    const f = await person();
+    const food = { name: 'log_food' as const, food: 'pizza', amount: 3, unit: 'piece' as const, kcal: 810, protein: 36 };
+    const m = scripted([say('Want me to log 3 slices?', [{ how: 'offer', ...food }]), say('Logged.', [{ how: 'do', ...food }])]);
+    const talk = newTalk();
+    await send(f.e, talk, 'how much did I eat today?', { ask: m.ask, now: f.c.now(), tz: TZ, lang: 'en' });
+    const r = await send(f.e, talk, 'yes, do it', { ask: m.ask, now: f.c.now(), tz: TZ, lang: 'en' });
+    expect(r.ok && r.answer.shown.text).not.toMatch(/Roughly how much/);
+    expect(f.e.all('food')).toHaveLength(1);
   });
 
   it('two slips in a row show the plain fallback and run no action', async () => {
