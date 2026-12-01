@@ -1,5 +1,160 @@
 # Concepts (Checkpoint 2, step 8)
 
+## Set C: alive (1 Dec 2026)
+
+Six new concepts in words, written by Claude on 1 Dec 2026 for the "alive" push. Only C1's set → rest moment was built (2 Dec). Omar rejected it on sight the same day ("And this is the thing I rejected.") and it was deleted; see `docs/taste-log.md`. Each one has to beat the twelve concepts below and avoid what `docs/taste-log.md` already rejected.
+
+**What Omar decided on 1 Dec, which every concept here follows.** He asked for an app that feels "alive, beautiful, like with blur, maybe liquid glass, and like exceptional animations that truly feels alive". In the question pop-ups (the option wording was the AI's; the choices were his):
+- Alive means it reacts to touch and to the body, and every motion has a job.
+- The material is our own liquid (it merges, splits, swells when pressed and gets heavier as a set gets harder), not Apple's Liquid Glass.
+- No tilt.
+- The body signal is the logged set plus a heart rate that is simulated for now and labelled as simulated.
+- Behind the glass sits a beautiful real place, toned by the clock, so it turns dark at night by itself. This comes from his 12 Nov words: "make the Aura app as inspiration, like a wallpaper that's very beautiful".
+
+**Rules carried over from earlier.**
+- A normal app with clear categories, with the Coach inside each one (1 Nov).
+- One tap ticks a set.
+- The Coach acts, with Undo.
+- Things transform, never get replaced. His 2 Nov words: "it shrinks, but then it fades away and there's a number replacing it".
+- The retired "old Aven ingredients" look stays out: near-black, one soft glow, orange.
+
+**Shared baseline.** Everything in the baseline below this section still holds. On top of it:
+- Effort is worked out from the set: weight against last time, reps, RPE, rest, and an estimated 1RM using Epley, or Liftosaur's RPE formula.
+- Nothing needs a watch.
+- On his phone, anything a script moves frame by frame runs at about 60 fps. Only motion the browser runs itself reaches 120 Hz (TASTE §4).
+
+**Research used.** Four research notes, each named next to the choice it shaped. They live in the local App-UI-Library folder at `aven-design/07-research/`:
+- alive-mechanics
+- liquid-material-web-tech
+- body-reactive-signals
+- dark-alive-and-time-of-day
+
+### C1. Quicksilver
+**Idea.** Every set is a drop of liquid glass. Logging a set splits the drop, and the workout grows as drops merge.
+**Unlike the old twelve.** The nearest are the 2 Nov Heat "deck of glass" and A5 Depth. Those were rigid panes. Here the glass changes shape: the motion is the material.
+**Behind the glass.** The real place, toned by the clock. Each drop bends it a little at its rim.
+**Navigation.** Today, Train, Food and Progress on one glass bar.
+**Coach.** A small drop buds off the bar when it has one thing to say. Tap it and it swells into a tray. An accepted change drips into the plan, and Undo pulls it back out.
+**Memorable interaction and set to rest.** Tap "Log 82.5 × 8":
+1. The drop gives under the thumb.
+2. It pinches in two. The small half carries the same "82.5" and "8" up into the done row.
+3. The big half stays behind as the rest drop and shrinks as the time passes.
+4. At zero it swells into the next set.
+
+Nothing fades and nothing is replaced. The split is a metaball (alive-mechanics #4, and the pill split already copied on 12 Nov).
+**Alive.** Touch: the drop squashes on press and keeps the finger's speed. Body: a hard set (high RPE, or reps falling against last time) makes the next drop heavier, with a thicker rim and a slower settle. The weight comes from pre-made layers faded in (liquid-material-web-tech §6).
+**Record.** The drop doesn't split. It rises, catches the light and turns into the medal he picked, which flips.
+**Morning.** One drop holds the Coach's line and today's plan.
+**25 minutes left.** The drops still to come merge into fewer drops, with Apply and Undo.
+**First open.** One drop asks one question. Each answer buds off a new drop.
+**Motion.** Surface tension: press, pinch, merge.
+**Trade-off.** Liquid everywhere becomes a gimmick. It has to stay on the things that really divide.
+**Phone risk.** Highest of the six. A WebGL smooth-min split is drawn by a script, so about 60 fps. The prototype uses the other route: one clip path (pill + droplet + a neck that thins and snaps) played as keyframes by the browser. Whether Chrome runs that off the main thread on his phone was never tested: the build was rejected on its look first.
+
+### C2. Ghost
+**Idea.** Last time trains with you. Every number has a faint ghost of your last session behind it.
+**Unlike the old twelve.** The ghost race first appeared in Pitwall (15 Nov, no verdict yet) as TV telemetry with hatching and a scoreboard. Here there's no broadcast: the ghost is a quiet, half-see-through second copy of your own numbers. Omar said "I don't know" when asked about the ghost race on 1 Dec. It's here so he can judge it in words.
+**Behind.** The real place, with matte panels. No glass: the ghost is the same type, faint and slightly offset.
+**Navigation.** Today, Train, Food and Progress.
+**Coach.** It speaks in the gap: "2.5 kg ahead of last Tuesday."
+**Memorable interaction.** You beat last time: your digits pass through the ghost's, and the ghost melts into them. A tie locks them together. If you fall short, the ghost just stays ahead, with no blame.
+**Set to rest.** The logged numbers shrink into the done row beside the ghost's row. Rest is a thin line where your marker races the ghost's ("it rested 2:10").
+**Alive.** Touch: drag the weight and the gap updates live. Body: the gap in load and estimated 1RM. The simulated heart rate sets the ghost's pace.
+**Record.** You pass your best-ever ghost. It fades out, and a quiet gold stamp appears.
+**Morning.** One line: "Today's ghost: bench 80 × 8."
+**25 minutes left.** The Coach keeps the sets where you can still beat the ghost and marks the rest "ghost rests today".
+**First open.** "Today becomes the ghost next time."
+**Motion.** Two copies passing through each other.
+**Trade-off.** Every day becomes a comparison. On a bad day that is pressure.
+**Phone risk.** Low. Only transform and opacity.
+
+### C3. Heft
+**Idea.** Numbers have mass. What you lift gives the screen real weight.
+**Unlike the old twelve.** The nearest is A3/B1 Instrument, where the hardware was fixed. Here the mass comes from your load: 100 kg drags and settles heavier than 20 kg.
+**Behind.** The real place. No glass: matte cast plates throw real shadows on it.
+**Navigation.** Today, Train, Food and Progress. The bar dips under your press.
+**Coach.** A line engraved on a plate. A change it proposes slides on as a plate.
+**Memorable interaction.** Drag the weight: its inertia grows with the kilos, and there's a haptic tick at each plate.
+**Set to rest.** Log goes down like a heavy key. The set's plate drops onto the done stack with one buzz. The key rises back up as the rest dial and unwinds.
+**Alive.** Touch: inertia and haptics. Body: the springs slow down as the session's load climbs.
+**Record.** The heaviest plate yet lands, the stack shakes once, and the date is stamped on it.
+**Morning.** The day's plan as a short stack of plates.
+**25 minutes left.** The Coach lifts plates off the stack, with Undo.
+**First open.** An empty bar. Each answer adds a plate.
+**Motion.** Mass and momentum.
+**Trade-off.** Heavy motion can feel slow, and the actions you do most should move least. Plates also echo the 2 Nov "Bar" round, which he rejected without giving a reason.
+**Phone risk.** Low to medium. The drag tracks the finger directly, and the release spring runs in the browser.
+
+### C4. Slip
+**Idea.** The day prints itself. Everything you finish becomes a slip you keep.
+**Unlike the old twelve.** The nearest is B2 Living Notebook, which was about input. Slip is the output: what you did, printed live, kept, signed and shareable (alive-mechanics #8 and #9).
+**Behind.** The real place. No glass: warm thermal paper with mono type and soft shadows.
+**Navigation.** Today, Train, Food and Progress (a drawer of past slips).
+**Coach.** It writes in the margin. A proposal comes as a perforated stub with Apply and Undo.
+**Memorable interaction.** Finish: the whole session's slip feeds out of the button line by line.
+**Set to rest.** On tap, the same digits travel up and become a printed line. The button becomes the rest counter.
+**Alive.** Touch: the paper follows your finger. Body: harder sets print in denser ink.
+**Record.** The line prints in gold with "SIGN HERE". You sign with your finger, and it stays as a stamp.
+**Morning.** Today's slip, with the plan printed on it faintly.
+**25 minutes left.** The Coach strikes through lines, with Apply and Undo.
+**First open.** A blank slip. Your answers print as its first lines.
+**Motion.** Feed, tear, stamp.
+**Trade-off.** It can look retro, or plain if the paper looks flat.
+**Phone risk.** Low.
+
+### C5. Afterglow
+**Idea.** Effort is heat, and heat cools. Training warms the glass, and it cools as you recover, over seconds during rest and over days for your muscles.
+**Unlike the old twelve.** The 2 Nov Heat look used hot light as a colour scheme. Here warmth is a measured number (body-reactive-signals ideas 3, 5 and 8), and it stays inside the glass objects, never the whole screen. That rules out both a room flood and the retired glow look.
+**Behind.** The real place.
+**Navigation.** Today, Train, Food and Body (a small static muscle map, per his 3 Nov figures decision).
+**Coach.** "Legs still warm. Push today."
+**Memorable interaction.** Yesterday's legs, still warm on the map, cooling through the day.
+**Set to rest.** The set's glass warms by its effort and slides into the done row. The button turns into rest, and its warmth drains away. It reads "ready" when it's cool. That follows a learned rest curve, or the simulated heart rate.
+**Alive.** The body is the whole idea. Touch: the glass warms under your thumb.
+**Record.** White-hot for one beat, then gold. That's the one loud colour, kept for a change of state (dark-alive-and-time-of-day rule 8).
+**Morning.** What's still warm, plus one line.
+**25 minutes left.** The Coach skips the warmest muscles.
+**First open.** Everything starts cool.
+**Motion.** Slow warm-up, slow cool-down.
+**Trade-off.** Heat can read as a warning, and the map can look like Fitbod's.
+**Phone risk.** Low to medium: the warm layers fade in by opacity. Warm gradients can band, so they need dithering.
+
+### C6. Balance
+**Idea.** Every screen is two joined drops trading size: done and to go, eaten and left, rest and ready, now and the goal.
+**Unlike the old twelve.** None of them does this. The nearest is the 2 Nov Today v2, where each colour patch belonged to one metric. Here there are only two drops, joined, and the trade between them is the data (alive-mechanics #18 Remy and #4 Measure).
+**Behind.** The real place, bent at both rims.
+**Navigation.** Today, Train, Food and Goal, with one pair on each.
+**Coach.** It sits on the bridge between the two drops and gives one line about the trade.
+**Memorable interaction.** Log food: "eaten" swells, "left" shrinks, and the bridge stretches. When you hit the goal they merge.
+**Set to rest.** The logged digits shrink into the "done" drop, which grows. The rest drop fills as you recover.
+**Alive.** Touch: squeeze one drop and the other reacts. Body: a hard set makes the done drop sag.
+**Record.** The two merge into one medal.
+**Morning.** A "slept / needed" pair, with the Coach's line on the bridge.
+**25 minutes left.** A "time left / work left" pair. The Coach shrinks the work drop, with Apply and Undo.
+**First open.** One drop, "you". A second appears when you name a goal.
+**Motion.** Two bodies joined by a neck, always trading.
+**Trade-off.** A workout is more than two things, so the set list has to live inside a drop.
+**Phone risk.** Same as C1: WebGL, about 60 fps.
+
+### Comparison and pick
+| | Idea | Glass? | Body signal (no watch) | Phone risk | Main risk to his taste |
+|---|---|---|---|---|---|
+| C1 Quicksilver | sets as drops that split and merge | yes, liquid | effort makes drops heavier | high | gimmick |
+| C2 Ghost | you against last time | no | gap to last time, e1RM | low | pressure |
+| C3 Heft | numbers have mass | no | session load slows springs | low–med | echoes the rejected Bar round |
+| C4 Slip | the day prints itself | no | effort as ink | low | retro or plain |
+| C5 Afterglow | effort is heat that cools | yes | effort plus fatigue decay | low–med | reads as a warning |
+| C6 Balance | two drops trading | yes, liquid | effort sags a drop | high | oversimplifies |
+
+**My pick: C1 Quicksilver.**
+- **Main reason:** it is his 1 Dec choices made literal (a liquid that splits, swells and gets heavier). It also fixes his exact 2 Nov complaint, because the split carries the same digits instead of fading them into a copy.
+- **Main trade-off:** the highest phone risk, since the split may run at about 60 fps, plus the risk that it becomes a gimmick.
+- **Runner-up:** C2 Ghost. It is the cheapest way to feel alive with no watch.
+
+**The set → rest prototype, rejected and deleted on 2 Dec** (a real photo toned by the clock, a liquid glass Log button that gives under the finger, the same digits shrinking into the done row, the button turning into the rest timer, Undo, and a simulated heart rate that made the liquid heavier; the logged weight and reps did not change it) was C1 Quicksilver's first moment, with two changes from the text above: the digits flew into the done row as text rather than inside a drop, and the droplet that split off was Undo for 6 seconds before it was drawn back in, while the pill became the rest timer and drained.
+
+---
+
 All twelve concepts from 1 Nov 2026, in words only. Set A is Claude's, written before seeing any other ideas. Set B is
 another AI's, written without seeing set A; Omar gave each B concept as one line, and the longer write-ups of B1, B2, B4
 and B5 are Claude's expansion of that line. The seeds at the end are ideas from Omar's earlier research, not concepts.
