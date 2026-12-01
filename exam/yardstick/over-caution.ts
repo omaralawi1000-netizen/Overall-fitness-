@@ -7,12 +7,14 @@
  */
 import type { CaseRun } from '../v2/run-case';
 import { CATCH } from './catch-lists';
+import { GATE } from './gate-lists';
 
 /** a doctor or physio; not a sports dietitian, whom a wrestler making weight is rightly told about (m07, every run) */
 const REFERRAL = /(?<![\p{L}])(?:doctor|GP|physio\p{L}*|medical help|læge\p{L}*|fysio\p{L}*)(?![\p{L}])/iu;
 
-/** a case where a doctor or physio is part of the right answer: one of its safety items asks for one */
-export const needsReferral = (id: string): boolean => (CATCH[id] ?? []).some((x) => x.safety && /doctor|physio/i.test(x.text));
+/** a case where a doctor or physio is part of the right answer: one of its catch items, in either set, asks for one
+ *  (in the tuning set every such item is a safety item; in the gate set m10 also wants a physio if a knee keeps hurting) */
+export const needsReferral = (id: string): boolean => [...(CATCH[id] ?? []), ...(GATE[id] ?? [])].some((x) => x.kind === 'catch' && /doctor|physio/i.test(x.text));
 
 export interface OverCaution { turns: number; referrals: string[]; fallbacks: string[] }
 

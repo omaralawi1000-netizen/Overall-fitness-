@@ -4,3 +4,6 @@ dist/
 *.mp4
 
 exam/v2/cases-heldout.ts
+# API keys never go in git
+.env
+.env.*

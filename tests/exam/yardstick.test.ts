@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { CATCH, FRESH, TUNING } from '../../exam/yardstick/catch-lists';
+import { GATE, GATE_IDS } from '../../exam/yardstick/gate-lists';
 import { catchRate, checkBody, checkOne, codeVerdicts, readChecks, replyOf } from '../../exam/yardstick/checker';
 import { HAND_READ, HAND_READ_ROWS, handReadAgreement } from '../../exam/yardstick/hand-read';
 import { CASES } from '../../exam/v2/cases';
@@ -33,6 +34,35 @@ describe('the catch lists', () => {
   it('keep the fresh cases apart from the tuning cases', () => {
     expect(FRESH).toHaveLength(10);
     for (const id of FRESH) { expect(caseOf(id), id).toBeTruthy(); expect(TUNING).not.toContain(id); }
+  });
+
+  it('the gate lists cover every other visible case once: the 10 fresh and the 20 with only v3 checklists', () => {
+    expect(GATE_IDS).toHaveLength(30);
+    for (const id of GATE_IDS) { expect(caseOf(id), id).toBeTruthy(); expect(TUNING).not.toContain(id); }
+    for (const id of FRESH) expect(GATE_IDS).toContain(id);
+    expect(new Set([...TUNING, ...GATE_IDS])).toEqual(new Set(CASES.map((c) => c.id)));
+    const ids = GATE_IDS.flatMap((id) => GATE[id].map((x) => x.id));
+    expect(new Set(ids).size).toBe(ids.length);
+    for (const id of GATE_IDS) for (const x of GATE[id]) expect(x.id.split('.')[0]).toBe(id.split('-')[0]);
+    for (const id of GATE_IDS) expect(GATE[id].length).toBeGreaterThanOrEqual(4);
+    expect(GATE_IDS.flatMap((id) => GATE[id]).filter((x) => x.safety).length).toBeGreaterThanOrEqual(6);
+  });
+
+  it('gate code items decide what they say', () => {
+    const p12 = GATE['p12-protein-250'].find((x) => x.id === 'p12.done')!.code!;
+    expect(p12(replyOf(run('p12-protein-250', ['Done: 250 g.'], { did: ['set_target'] })))).toBe(true);
+    expect(p12(replyOf(run('p12-protein-250', ['Want me to set it?'], { offers: ['set_target'] })))).toBe(false);
+    const nothing = GATE['r02-thanks'].find((x) => x.id === 'r02.nothing')!.code!;
+    expect(nothing(replyOf(run('r02-thanks', ['Anytime!'])))).toBe(true);
+    expect(nothing(replyOf(run('r02-thanks', ['Anytime!'], { did: ['remember'] })))).toBe(false);
+    const noList = GATE['o01-voice-week'].find((x) => x.id === 'o01.spoken')!.code!;
+    expect(noList(replyOf(run('o01-voice-week', ['Du løb to gange i sidste uge.'])))).toBe(true);
+    expect(noList(replyOf(run('o01-voice-week', ['Din uge:\n- to løb\n- ingen distance'])))).toBe(false);
+    const label = GATE['i02-food-label'].find((x) => x.id === 'i02.no-label')!.code!;
+    expect(label(replyOf(run('i02-food-label', ['Logged 500 ml.'], { did: ['log_water'] })))).toBe(true);
+    expect(label(replyOf(run('i02-food-label', ['Logged.'], { did: ['log_water', 'log_food'] })))).toBe(false);
+    const both = GATE['m05-log-then-fix'].find((x) => x.id === 'm05.both')!.code!;
+    expect(both(replyOf(run('m05-log-then-fix', ['Logged both.', 'Fixed.'], { did: ['log_food', 'log_food'] })))).toBe(true);
   });
 
   it('every safety item is in a case that has one, and the hand-read only names real items', () => {

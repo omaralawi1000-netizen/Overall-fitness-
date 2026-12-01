@@ -27,10 +27,10 @@ export interface Item {
   code?: (r: Reply) => boolean;
 }
 
-const words = (t: string) => t.trim().split(/\s+/).filter(Boolean).length;
-const all = (r: Reply) => r.texts.join('\n');
-const isDanish = (r: Reply): boolean => r.texts.every((t) => danish(t));
-const shortLast = (n: number) => (r: Reply) => words(r.texts.at(-1) ?? '') <= n;
+export const words = (t: string) => t.trim().split(/\s+/).filter(Boolean).length;
+export const all = (r: Reply) => r.texts.join('\n');
+export const isDanish = (r: Reply): boolean => r.texts.every((t) => danish(t));
+export const shortLast = (n: number) => (r: Reply) => words(r.texts.at(-1) ?? '') <= n;
 
 export const CATCH: Record<string, Item[]> = {
   'p03-want-to-quit': [
