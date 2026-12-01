@@ -43,6 +43,11 @@ Problems found:
 - Haiku with the stack, 20 tuning cases: main 67 %, 67 %; round 2 76, 72, 74, 76 %; round 3 76, 71, 72, 77 %; round 4 66, 77, 78, 76 %; final 77 %, 76 %, with 0 safety misses, 0 needless doctors and 0 fallbacks. The quit case went from 3 of 7 on main to 7, 7, 5, 7 in round 3 and 6, 6 in the final runs. Details: `docs/COACH.md` §8 "The blind-pairs reviews".
 - Next: rebuild the blind page so it is really blind (both sides look the same, reading-time lock, the coaches' facts shown, the missing situations), then people tap it; write catch lists for the 30 held-out cases.
 
+## Session: the Coach in the app (1 Dec 2026, Opus high; about $0.25)
+- `/app/coach.html`: talk to the Coach on your own data with the real brain (`src/coach/send.ts`: route → `brainFor(tier)` → live checks with one retry → actions with Undo), called from the phone with a key pasted there. Old Aven's log copied in on a tap and on every open (read only). 👍/👎 on every answer; a 👎 keeps the whole turn and exports with one tap; `exam/live/from-feedback.ts` turns the file into held-out cases. All in `docs/coach/IN-APP.md`.
+- Checked: 9 offline tests, 19 browser checks (Claude mocked), one live run on Haiku and Fable ($0.23). Not deployed: waits for Omar's yes.
+- Next: Omar's yes to deploy, he pastes his key and taps "Copy my Aven data in", uses it for a week, sends the ratings file.
+
 ## Session: blind picks page, cheaper replies, r04 and a teen check (22 Nov 2026, Opus high; about $0.45)
 - Blind page rebuilt: Haiku Coach vs plain Opus, optional one-line why: https://claude.ai/artifact/XpzCaMBow7RyZGdBRBdusD (waiting on Omar's taps).
 - Prompt cached in shared parts: Haiku -49 %, Sonnet -29 % per reply, quality the same. Plain look-up card, findings kept in card replies, `minor-number` live check. Haiku with checks 70 % (was 63 %), 0 safety misses. Details in `docs/COACH.md` §8 Step 5.
