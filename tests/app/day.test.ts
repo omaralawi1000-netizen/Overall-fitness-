@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import type { AnyRecord } from '../../src/engine/model';
+import type { AnyRecord, Routine } from '../../src/engine/model';
 import { mapOld } from '../../src/engine/importOld';
-import { buildLift, lastTime, planFromDraft, tiles, today } from '../../src/app/day';
+import { buildLift, lastTime, planFor, planFromDraft, tiles, today } from '../../src/app/day';
 import { rotateOps, weightOps } from '../../src/app/store';
 import { jonas } from '../engine/fixtures/jonas';
 
@@ -87,6 +87,12 @@ describe('Today, from the records', () => {
     expect(l).toMatchObject({ assisted: true, best: null, progressed: true });
     expect(l.sets.map((s) => [s.kg, s.reps])).toEqual([[37.5, 6], [37.5, 6], [37.5, 6]]);
     expect(today(r, NOW, TZ).done).toMatchObject({ name: 'Pull-ups', bests: 0 });
+  });
+
+  it('a timed exercise (a plank with no target) stays out of the lifting workout rather than become 0 kg × 8', () => {
+    const item = (id: string, exerciseId: string) => ({ id, exerciseId, warmupSets: 0, workingSets: 3, repMin: 6, repMax: 8, restSec: 90 });
+    const routine = { id: 'r', kind: 'routine', name: 'Core', items: [item('a', 'bench-press'), item('b', 'plank')] } as unknown as Routine;
+    expect(planFor(recordsOf(), routine, TZ).lifts.map((l) => l.exerciseId)).toEqual(['bench-press']);
   });
 
   it('a lift never done starts at the empty bar (barbell) or nothing, at the bottom of the range', () => {

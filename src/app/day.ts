@@ -76,7 +76,10 @@ export function exerciseName(records: AnyRecord[], id: string): { en: string; da
 function equipmentOf(records: AnyRecord[], id: string): Equipment | undefined {
   return CATALOG_BY_ID.get(id)?.equipment[0] ?? live<CustomExercise>(records, 'exercise').find((e) => e.id === id)?.equipment[0];
 }
-const isAssisted = (records: AnyRecord[], id: string) => (CATALOG_BY_ID.get(id)?.logType ?? live<CustomExercise>(records, 'exercise').find((e) => e.id === id)?.logType) === 'assisted';
+const logTypeOf = (records: AnyRecord[], id: string) => CATALOG_BY_ID.get(id)?.logType ?? live<CustomExercise>(records, 'exercise').find((e) => e.id === id)?.logType;
+const isAssisted = (records: AnyRecord[], id: string) => logTypeOf(records, id) === 'assisted';
+/** the workout logs weight and reps; a timed or distance exercise (a plank, a row for metres) waits until it can be logged as one */
+const isTimedOrDistance = (records: AnyRecord[], i: RoutineItem) => !!i.targetDurationSec || !!i.targetDistanceM || ['duration', 'distance'].includes(logTypeOf(records, i.exerciseId) ?? '');
 
 /** every finished session's working sets of one exercise, newest session first (only sessions started before `before`) */
 function history(records: AnyRecord[], exerciseId: string, before = Infinity) {
@@ -137,7 +140,7 @@ export function lastTime(records: AnyRecord[], routine: { id?: string | null; na
 }
 
 export function planFor(records: AnyRecord[], routine: Routine, tz: string): DayPlan {
-  const lifts = routine.items.filter((i) => !i.targetDurationSec && !i.targetDistanceM).map((i) => buildLift(records, i.exerciseId, i));
+  const lifts = routine.items.filter((i) => !isTimedOrDistance(records, i)).map((i) => buildLift(records, i.exerciseId, i));
   return { routineId: routine.id, name: routine.name, lifts, last: lastTime(records, routine, tz) };
 }
 

@@ -16,6 +16,7 @@ Since 1 Dec 2026 the app at `/app/` is Aven One (the design plan: `docs/one-app-
 ## Where the data comes from
 - Everything is in the engine (IndexedDB `a2.data`), the same records the Coach reads. Old Aven is copied in with one tap (or on the Coach page) and after that topped up quietly on each open, after the entrance. Old Aven itself is only read.
 - Today's plan: the weekly plan (with its moves and cleared days), a one-off routine, or the next routine in a rotation (which moves on when that routine is finished). No plan today: the next one within two weeks. No routines at all: Today says so and offers to bring old Aven.
+- Assisted lifts (the weight is the help) move on by taking one step of help away, and never count as a best.
 - Each set's weight: the same set last time; when every set reached the top of the rep range, one step more and back to the bottom of the range. The step is the smallest jump this person has used on the lift (2.5 kg when unknown). A lift never done starts at the empty bar (barbell) or nothing.
 - A best: a set that beats the best so far by estimated one-rep max. A first time is not a best. Today counts them from the data, so a reload shows the same.
 - The race: last time's set times, both clocks starting at the first working set (the warm-up never counts). A session typed in afterwards has no real set times and gets no race.
@@ -34,4 +35,4 @@ Since 1 Dec 2026 the app at `/app/` is Aven One (the design plan: `docs/one-app-
 ## Not in yet (next stages, in this order)
 1. Food: search and the food database, meals, portions, the full day (Today has two quick adds and the Coach for now).
 2. Progress and history: past workouts, each lift over time, weight over time.
-3. The rest of old Aven: routines editor, warm-ups, settings, health beyond weight and sleep.
+3. The rest of old Aven: routines editor, warm-ups, timed and distance exercises (a plank, a row for metres: left out of the workout until they can be logged as time or distance), settings, health beyond weight and sleep.
