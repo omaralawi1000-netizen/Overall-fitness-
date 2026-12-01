@@ -37,7 +37,7 @@ const T = {
     brought: 'Your Aven log is in.', upToDate: 'Up to date.', dataLine: '{w} · {f}', w1: '1 workout', wN: '{n} workouts', f1: '1 food logged', fN: '{n} foods logged', dataNone: 'No training or food data yet', updated: 'updated {t}',
     hello: 'Ask anything about your training, food, weight or recovery. I read your log and can change things for you, always with Undo.',
     s1: 'How is my training going?', s2: 'Why am I so tired this week?', s3: "What should I eat today?",
-    did: 'Done', undo: 'Undo', undone: 'Undone', apply: 'Apply', applied: 'Applied', more: 'More', good: 'Good answer', bad: 'Bad answer',
+    did: 'Done', undo: 'Undo', undone: 'Undone', apply: 'Apply', more: 'More', good: 'Good answer', bad: 'Bad answer',
     whyP: 'What was wrong? (optional)', thanks: 'Saved. It becomes a test case.', thanksUp: 'Thanks.', retry: 'Try again', noKey: 'Add your Claude key first.',
     fbS: '{n} · {d} thumbs-down · {x} not sent yet', r1: '1 rating', rN: '{n} ratings', fbNone: 'No ratings yet', spendS: '${u} · {n} answers', exported: 'Saved {n} ratings to a file.', menu: 'Settings',
     send: 'Send', cleared: 'New conversation started.', failedApply: "That change couldn't be made.", imported: 'Your Aven data is in.', fileBad: "That file isn't an old Aven backup. Nothing changed.",
@@ -52,7 +52,7 @@ const T = {
     brought: 'Din Aven-log er hentet.', upToDate: 'Allerede opdateret.', dataLine: '{w} · {f}', w1: '1 træning', wN: '{n} træninger', f1: '1 madpost', fN: '{n} madposter', dataNone: 'Ingen trænings- eller maddata endnu', updated: 'opdateret {t}',
     hello: 'Spørg om din træning, mad, vægt eller restitution. Jeg læser din log og kan ændre ting for dig, altid med Fortryd.',
     s1: 'Hvordan går min træning?', s2: 'Hvorfor er jeg så træt i denne uge?', s3: 'Hvad skal jeg spise i dag?',
-    did: 'Gjort', undo: 'Fortryd', undone: 'Fortrudt', apply: 'Anvend', applied: 'Anvendt', more: 'Mere', good: 'Godt svar', bad: 'Dårligt svar',
+    did: 'Gjort', undo: 'Fortryd', undone: 'Fortrudt', apply: 'Anvend', more: 'Mere', good: 'Godt svar', bad: 'Dårligt svar',
     whyP: 'Hvad var galt? (valgfrit)', thanks: 'Gemt. Det bliver en testcase.', thanksUp: 'Tak.', retry: 'Prøv igen', noKey: 'Tilføj din Claude-nøgle først.',
     fbS: '{n} · {d} tommel ned · {x} ikke sendt endnu', r1: '1 vurdering', rN: '{n} vurderinger', fbNone: 'Ingen vurderinger endnu', spendS: '${u} · {n} svar', exported: '{n} vurderinger gemt i en fil.', menu: 'Indstillinger',
     send: 'Send', cleared: 'Ny samtale startet.', failedApply: 'Den ændring kunne ikke laves.', imported: 'Dine Aven-data er hentet.', fileBad: 'Filen er ikke en backup fra gamle Aven. Intet er ændret.',
@@ -158,11 +158,10 @@ function drawCo(m: Msg, anim = true) {
   el.innerHTML = `<div class="card"><div class="txt">${fresh.has(m.id) ? words2(stripDid(m.text, a.did.length)) : esc(stripDid(m.text, a.did.length))}</div>${did}${src}${a.more ? `<div class="more">${esc(a.more)}</div>` : ''}</div>
     <div class="tools">
       ${a.did.filter((d) => !d.undone).map((d) => `<button class="tbtn" data-undo="${esc(d.actionId)}">${t('undo')}</button>`).join('')}
-      ${a.offer ? (a.offer.applied ? `<span class="tbtn done">${t('applied')}</span>` : `<button class="tbtn solid" data-apply>${t('apply')}: ${esc(a.offer.label)}</button>`) : ''}
+      ${a.offer && !a.offer.applied ? `<button class="tbtn solid" data-apply>${t('apply')}: ${esc(a.offer.label)}</button>` : ''}
       ${!a.more && last?.id === m.id ? `<button class="tbtn" data-more>${t('more')}</button>` : ''}
-      <span class="sp"></span>
-      <button class="thumb" data-thumb="up" aria-label="${t('good')}" aria-pressed="${a.thumb === 'up'}">${ICON.thumb}</button>
-      <button class="thumb dn" data-thumb="down" aria-label="${t('bad')}" aria-pressed="${a.thumb === 'down'}">${ICON.thumb}</button>
+      <span class="th"><button class="thumb" data-thumb="up" aria-label="${t('good')}" aria-pressed="${a.thumb === 'up'}">${ICON.thumb}</button>
+      <button class="thumb dn" data-thumb="down" aria-label="${t('bad')}" aria-pressed="${a.thumb === 'down'}">${ICON.thumb}</button></span>
     </div>`;
   const old = log.querySelector<HTMLElement>(`[data-id="${m.id}"]`);
   a.did.forEach((d) => delete d.fresh);

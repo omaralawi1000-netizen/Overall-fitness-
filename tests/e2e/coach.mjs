@@ -106,7 +106,7 @@ await p.waitForSelector('[data-apply]');
 await sleep(500);
 await shot('5-offer');
 await p.click('[data-apply]');
-await p.waitForSelector('text=Applied');
+await p.waitForSelector('[data-apply]', { state: 'detached' });
 check('Apply runs the offered change', await p.isVisible('.did >> text=185'));
 
 // 6b. a big question says what the wait is

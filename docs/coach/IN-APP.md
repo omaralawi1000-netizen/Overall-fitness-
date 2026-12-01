@@ -65,6 +65,13 @@ can go:
 - **Memory:** what the person tells the Coach (`memory` cards), visible and editable on a screen.
 - **Undo everywhere:** the Coach's changes are ordinary engine actions, so the app's history and Undo cover them.
 
+## How it looks and moves (1 Dec)
+A greeting with the time of day and the name in the data, answers that arrive word by word (opacity and a small lift, 14 ms
+apart, capped), thumbs that pop, a send button that wakes when there is text, and a note during a big question ("about half
+a minute", later "still on it"). The talk scrolls in its own box under a fading header, so nothing moves with the keyboard.
+Two design-judge rounds (7, then 7.5 with their fixes applied after). Needs phone: blur smoothness, banding in the sky, the
+word arrival at 120 Hz, the keyboard.
+
 ## Not in it yet
 Voice, charts (the model's `show` is not drawn yet), the "Think deeper" button, the Coach speaking first, Gemini or OpenAI
 brains in the browser, and syncing what the Coach changes back to old Aven.
