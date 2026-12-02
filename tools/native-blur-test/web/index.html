@@ -1,0 +1,231 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>Blur test (web)</title>
+<!--
+  The web twin of app/src/main/java/dev/aven2/blurtest/MainActivity.kt: same layout (css px = dp), colours,
+  springs and blur strength. Only the technology differs. A tech test, not a design proposal.
+-->
+<style>
+  :root { --bg:#E9EBEF; --ink:#15171C; --accent:#2D6BFF; --blur:24px;
+          --top:calc(env(safe-area-inset-top) + 8px); --bottom:env(safe-area-inset-bottom); }
+  * { box-sizing:border-box; margin:0; -webkit-tap-highlight-color:transparent; }
+  html, body { height:100%; overflow:hidden; background:var(--bg); font-family:system-ui,Roboto,sans-serif; color:var(--ink);
+               user-select:none; -webkit-user-select:none; overscroll-behavior:none; }
+  .blob { position:fixed; left:0; top:0; width:440px; height:440px; margin:-220px 0 0 -220px; border-radius:50%;
+          will-change:transform; pointer-events:none; }
+  #scroller { position:fixed; inset:0; overflow-y:scroll; scrollbar-width:none; }
+  #scroller::-webkit-scrollbar { display:none; }
+  #list { padding:calc(var(--top) + 68px) 16px 320px; display:flex; flex-direction:column; gap:12px; }
+  .card { height:96px; border-radius:24px; padding:14px 20px; position:relative; flex:none; }
+  .card .t { font-size:14px; font-weight:500; opacity:.8; }
+  .card .n { position:absolute; left:20px; bottom:14px; font-size:28px; font-weight:600; line-height:1.2; }
+  .card .s { position:absolute; right:20px; bottom:16px; font-size:12px; opacity:.8; }
+  .glass { position:fixed; left:12px; right:12px; border-radius:32px;
+           -webkit-backdrop-filter:blur(var(--blur)); backdrop-filter:blur(var(--blur));
+           background:rgba(255,255,255,.45); border:1px solid rgba(255,255,255,.6);
+           box-shadow:0 16px 40px rgba(0,0,0,.18); }
+  .noblur .glass { -webkit-backdrop-filter:none; backdrop-filter:none; }
+  #pill { top:var(--top); height:56px; display:flex; align-items:center; padding:0 20px; }
+  #pill b { font-size:15px; font-weight:700; }
+  #meter { margin-left:auto; font-size:14px; font-weight:500; font-variant-numeric:tabular-nums; }
+  #sheet { top:0; height:calc(100% - var(--top) - 68px - 12px - var(--bottom)); will-change:transform;
+           padding:0 20px; touch-action:none; }
+  .handle { width:40px; height:5px; border-radius:3px; background:rgba(21,23,28,.25); margin:10px auto 14px; }
+  .row { display:flex; align-items:center; }
+  #ring { width:128px; height:128px; position:relative; flex:none; }
+  #ring svg { position:absolute; inset:0; overflow:visible; }
+  #num { position:absolute; left:24px; top:40px; width:80px; height:48px; overflow:hidden; }
+  #num span { position:absolute; inset:0; text-align:center; font-size:40px; font-weight:700; line-height:48px; will-change:transform; }
+  .label { font-size:14px; color:rgba(21,23,28,.7); }
+  #btnwrap { position:relative; width:150px; height:64px; margin-top:8px; }
+  #tick { width:150px; height:64px; border-radius:32px; background:var(--accent); color:#fff; border:0;
+          font:600 18px system-ui,Roboto,sans-serif; will-change:transform; }
+  .dot { position:absolute; left:75px; top:32px; width:10px; height:10px; margin:-5px 0 0 -5px; border-radius:50%;
+         background:var(--accent); opacity:0; pointer-events:none; will-change:transform,opacity; }
+  .chips { margin-top:10px; }
+  .chips .label { width:64px; }
+  .chip { height:36px; padding:0 14px; margin-right:8px; border-radius:18px; border:0; background:rgba(255,255,255,.6);
+          color:var(--ink); font:500 14px system-ui,Roboto,sans-serif; }
+  .chip.on { background:var(--ink); color:#fff; }
+  .hint { margin-top:14px; font-size:13px; color:rgba(21,23,28,.6); }
+</style>
+</head>
+<body>
+<div class="blob" id="b0"></div><div class="blob" id="b1"></div><div class="blob" id="b2"></div>
+<div id="scroller"><div id="list"></div></div>
+<div class="glass" id="pill"><b>WEB · Chrome</b><span id="meter">…</span></div>
+<div class="glass" id="sheet">
+  <div class="handle"></div>
+  <div class="row">
+    <div id="ring">
+      <svg viewBox="0 0 128 128"><circle cx="64" cy="64" r="54" fill="none" stroke="rgba(21,23,28,.10)" stroke-width="12"/>
+        <circle id="arc" cx="64" cy="64" r="54" fill="none" stroke="#2D6BFF" stroke-width="12" stroke-linecap="round"
+                transform="rotate(-90 64 64)" stroke-dasharray="0 999"/></svg>
+      <div id="num"><span id="old">0</span><span id="new">0</span></div>
+    </div>
+    <div style="margin-left:16px">
+      <div class="label">Sets done</div>
+      <div id="btnwrap"><button id="tick">Tick set</button></div>
+    </div>
+  </div>
+  <div class="row chips" style="margin-top:18px"><span class="label">Blur</span><span id="blurChips"></span></div>
+  <div class="row chips"><span class="label">Moving</span><span id="moveChips"></span></div>
+  <div class="hint">Drag this panel. Tap Tick set. Scroll the cards.</div>
+</div>
+<script>
+'use strict';
+// Shared with MainActivity.kt. Change both together.
+const CARD = ['#3D7BFF','#20B07A','#FFFFFF','#FF5C8A','#FFC233','#FFFFFF','#8B5CF6','#14B8D4'];
+const SETS = 5, SCROLL_PX_PER_S = 60, BLUR_STEPS = [0, 12, 24, 40];
+const $ = (id) => document.getElementById(id);
+
+// Spring with the same parameters as Compose's spring(dampingRatio, stiffness), mass 1.
+function spring(value, ratio, stiffness) {
+  return { value, v: 0, target: value, ratio, k: stiffness, running: false,
+    to(target, v) { this.target = target; if (v !== undefined) this.v = v; this.running = true; },
+    snap(x) { this.value = x; this.target = x; this.v = 0; this.running = false; },
+    step(dt) {
+      if (!this.running) return;
+      const c = 2 * this.ratio * Math.sqrt(this.k), n = Math.max(1, Math.ceil(dt / 0.002)), h = dt / n;
+      for (let i = 0; i < n; i++) { this.v += (-this.k * (this.value - this.target) - c * this.v) * h; this.value += this.v * h; }
+      if (Math.abs(this.v) < 0.5 && Math.abs(this.value - this.target) < 0.01) this.snap(this.target);
+    } };
+}
+
+// Cards: two identical halves so the auto-scroll can wrap without a jump.
+const list = $('list');
+for (let r = 0; r < 2; r++) for (let i = 0; i < 30; i++) {
+  const c = CARD[i % CARD.length], light = c === '#FFFFFF', el = document.createElement('div');
+  el.className = 'card'; el.style.background = c; el.style.color = light ? '#15171C' : '#fff';
+  el.innerHTML = `<div class="t">Card ${i + 1}</div><div class="n">${60 + (i * 7) % 60} kg × ${5 + i % 6}</div><div class="s">Sharp text under glass</div>`;
+  list.appendChild(el);
+}
+[['#5B8CFF','b0'],['#FF6FA0','b1'],['#3CD3A0','b2']].forEach(([c, id]) => {
+  $(id).style.background = `radial-gradient(circle closest-side, ${c}d9, ${c}00)`;
+});
+
+// Chips.
+let blur = 24, moving = true;
+function chips(host, labels, pick, isOn) {
+  host.innerHTML = '';
+  labels.forEach((l, i) => { const b = document.createElement('button'); b.className = 'chip' + (isOn(i) ? ' on' : '');
+    b.textContent = l; b.onclick = () => { pick(i); renderChips(); }; host.appendChild(b); });
+}
+function renderChips() {
+  chips($('blurChips'), BLUR_STEPS.map((b) => b ? String(b) : 'Off'), (i) => { blur = BLUR_STEPS[i]; }, (i) => BLUR_STEPS[i] === blur);
+  chips($('moveChips'), ['On', 'Off'], (i) => { moving = i === 0; }, (i) => (i === 0) === moving);
+  document.documentElement.style.setProperty('--blur', blur + 'px');
+  document.body.classList.toggle('noblur', blur === 0);
+}
+renderChips();
+
+// Sheet geometry, same as native.
+const sheet = $('sheet'), pill = $('pill');
+let expandedY = 0, collapsedY = 0;
+function geometry() {
+  const top = pill.getBoundingClientRect().top;
+  const bottomInset = window.innerHeight - document.documentElement.clientHeight; // 0 in Chrome; safe area below
+  expandedY = top + 56 + 12;
+  collapsedY = window.innerHeight - 12 - 300 - parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--bottom') || 0) - bottomInset;
+}
+geometry();
+const sheetY = spring(collapsedY, 0.85, 380);
+addEventListener('resize', () => { geometry(); sheetY.snap(collapsedY); });
+
+// Drag: a touch catches the sheet mid-flight; release settles with the finger's speed.
+let drag = null;
+sheet.addEventListener('pointerdown', (e) => {
+  const wasMoving = sheetY.running; sheetY.running = false; sheetY.v = 0;
+  drag = { id: e.pointerId, y0: e.clientY, last: e.clientY, total: 0, dragging: false, wasMoving, samples: [[e.timeStamp, 0]] };
+});
+addEventListener('pointermove', (e) => {
+  if (!drag || e.pointerId !== drag.id) return;
+  const dy = e.clientY - drag.last; drag.last = e.clientY; drag.total += dy;
+  if (!drag.dragging && Math.abs(drag.total) > 8) { drag.dragging = true; sheet.setPointerCapture(e.pointerId); }
+  if (drag.dragging) sheetY.snap(Math.min(collapsedY + 60, Math.max(expandedY - 24, sheetY.value + dy)));
+  drag.samples.push([e.timeStamp, drag.total]); if (drag.samples.length > 8) drag.samples.shift();
+});
+function release(e) {
+  if (!drag || e.pointerId !== drag.id) return;
+  let v = 0;
+  if (drag.dragging) { const s = drag.samples, a = s[0], b = s[s.length - 1]; const dt = (b[0] - a[0]) / 1000; v = dt > 0 ? (b[1] - a[1]) / dt : 0; }
+  if (drag.dragging || drag.wasMoving) {
+    const projected = sheetY.value + v * 0.12;
+    sheetY.to(Math.abs(projected - expandedY) < Math.abs(projected - collapsedY) ? expandedY : collapsedY, v);
+  }
+  drag = null;
+}
+addEventListener('pointerup', release); addEventListener('pointercancel', release);
+
+// Tick: number roll, ring fill, stroke pulse, button press and a burst of dots.
+let sets = 0, prev = 0;
+const roll = spring(1, 0.8, 400), progress = spring(0, 0.6, 300), stroke = spring(12, 0.5, 300), press = spring(1, 1, 1500);
+let burstStart = -1;
+const dots = [];
+for (let k = 0; k < 14; k++) { const d = document.createElement('div'); d.className = 'dot'; $('btnwrap').appendChild(d); dots.push(d); }
+const tick = $('tick');
+tick.addEventListener('pointerdown', () => { press.ratio = 1; press.k = 1500; press.to(0.92); });
+tick.addEventListener('pointerup', () => {
+  press.ratio = 0.45; press.k = 600; press.to(1);
+  if (drag && drag.dragging) return;
+  prev = sets; sets = sets % SETS + 1;
+  $('old').textContent = prev; $('new').textContent = sets;
+  roll.snap(0); roll.to(1); progress.to(sets / SETS); stroke.snap(20); stroke.to(12);
+  burstStart = performance.now();
+});
+tick.addEventListener('pointercancel', () => { press.ratio = 0.45; press.k = 600; press.to(1); });
+
+// One frame loop: moving content, auto-scroll, springs and the frame meter.
+const scroller = $('scroller'), arc = $('arc'), CIRC = 2 * Math.PI * 54;
+let touching = false, resumeAt = 0, t = 0, last = 0, sinceShown = 0, frames = [], sum = 0, scrollAcc = 0;
+scroller.addEventListener('touchstart', () => { touching = true; }, { passive: true });
+scroller.addEventListener('touchend', () => { touching = false; resumeAt = t + 1.5; }, { passive: true });
+const budget = 1000 / 120; // the phone's 120 Hz
+function frame(now) {
+  if (last) {
+    const dtMs = now - last, dt = dtMs / 1000;
+    frames.push(dtMs); sum += dtMs; sinceShown += dtMs;
+    while (sum > 5000) sum -= frames.shift();
+    if (moving) t += dt;
+    if (moving && !touching && t > resumeAt) {
+      scrollAcc += SCROLL_PX_PER_S * dt;
+      const whole = Math.floor(scrollAcc * devicePixelRatio) / devicePixelRatio; // move in whole device pixels
+      if (whole > 0) { scrollAcc -= whole; scroller.scrollTop += whole; }
+      const half = list.scrollHeight / 2 - 160;
+      if (scroller.scrollTop > half + 300) scroller.scrollTop -= half;
+    }
+    // Blobs: same paths as native.
+    const W = innerWidth, H = innerHeight, S = Math.sin, C = Math.cos;
+    $('b0').style.transform = `translate(${W * (0.30 + 0.25 * S(t * 0.50))}px,${H * (0.30 + 0.15 * C(t * 0.40))}px)`;
+    $('b1').style.transform = `translate(${W * (0.70 + 0.20 * C(t * 0.35))}px,${H * (0.55 + 0.20 * S(t * 0.45))}px)`;
+    $('b2').style.transform = `translate(${W * (0.45 + 0.30 * S(t * 0.27 + 2))}px,${H * (0.80 + 0.12 * C(t * 0.52))}px)`;
+    for (const s of [sheetY, roll, progress, stroke, press]) s.step(Math.min(dt, 0.05));
+    sheet.style.transform = `translateY(${Math.round(sheetY.value * devicePixelRatio) / devicePixelRatio}px)`;
+    $('old').style.transform = `translateY(${-roll.value * 48}px)`; $('old').style.opacity = Math.min(1, Math.max(0, 1 - roll.value));
+    $('new').style.transform = `translateY(${(1 - roll.value) * 48}px)`; $('new').style.opacity = Math.min(1, Math.max(0, roll.value));
+    arc.setAttribute('stroke-dasharray', `${Math.max(0, progress.value) * CIRC} 999`);
+    arc.style.opacity = progress.value > 0.001 ? 1 : 0; // a zero-length round cap would draw a dot; native draws nothing
+    arc.setAttribute('stroke-width', stroke.value);
+    tick.style.transform = `scale(${press.value})`;
+    if (burstStart >= 0) {
+      const p = Math.min(1, (now - burstStart) / 700), ease = 1 - Math.pow(1 - p, 3);
+      dots.forEach((d, k) => { const a = k * 2 * Math.PI / 14 + 0.3, dist = 24 + 90 * ease;
+        d.style.transform = `translate(${Math.cos(a) * dist}px,${Math.sin(a) * dist}px) scale(${1 - p * 0.5})`; d.style.opacity = 1 - p; });
+      if (p >= 1) burstStart = -1;
+    }
+    if (sinceShown > 500) {
+      sinceShown = 0;
+      $('meter').textContent = `${Math.round(frames.length * 1000 / sum)} fps · ${frames.filter((f) => f > budget * 1.5).length} slow / 5 s`;
+    }
+  }
+  last = now;
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
