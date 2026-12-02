@@ -41,7 +41,7 @@ What this means:
 Fairness notes:
 - The web twin drives its motion from script, which Chrome caps near 60 even with a finger down. The pure CSS probe settles the hands-off case: browser-driven animation is held at 60 too. The twin was not rebuilt with CSS, so during a drag it shows web slightly worse than web's best.
 - The installed PWA (Aven runs as one) renders through Chrome, so it very likely gets the same cap. Not tested.
-- I could not find whether the 60 Hz cap on Chrome is a setting Omar can turn off. Not checked.
+- Not checked: whether the 60 Hz cap on Chrome is a phone setting Omar could turn off.
 - A native bug was fixed before these numbers: the native blur showed faint sharp text through the glass near the screen edges, because off-screen parts were empty when blurred. They are now filled with the page colour.
 
 ## Omar's verdict
