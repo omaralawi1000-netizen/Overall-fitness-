@@ -1,5 +1,5 @@
 @echo off
-rem Double-click me. Builds the native blur test, puts it on the phone plugged in by USB,
+rem Double-click me. Builds the native blur test, puts it on the phone (USB or paired Wi-Fi debugging),
 rem and opens the matching web version in the phone's Chrome. Close the windows when done.
 setlocal
 cd /d "%~dp0"
@@ -10,11 +10,13 @@ if not exist local.properties (
   call echo sdk.dir=%%SDKF%%> local.properties
 )
 
-"%ADB%" -d get-state >nul 2>&1
-if errorlevel 1 (
+rem The phone is the first connected device that is not the PC's emulator.
+set "PHONE="
+for /f "skip=1 tokens=1,2" %%a in ('"%ADB%" devices') do if "%%b"=="device" (echo %%a| findstr /b "emulator-" >nul || set "PHONE=%%a")
+if not defined PHONE (
   echo.
-  echo  No phone found. Plug it in by USB, turn on USB debugging,
-  echo  tap Allow on the phone, then double-click this file again.
+  echo  No phone found. Plug it in by USB with USB debugging on, or turn on
+  echo  Wireless debugging (paired once with this PC), then double-click this file again.
   echo.
   pause
   exit /b 1
@@ -25,14 +27,14 @@ call gradlew.bat --console=plain -q :app:assembleRelease
 if errorlevel 1 ( echo Build failed. & pause & exit /b 1 )
 
 echo Installing on the phone...
-"%ADB%" -d install -r app\build\outputs\apk\release\app-release.apk
+"%ADB%" -s %PHONE% install -r app\build\outputs\apk\release\app-release.apk
 if errorlevel 1 ( echo Install failed. & pause & exit /b 1 )
 
 echo Starting the web version...
 start "Blur test web server" node serve.mjs
-"%ADB%" -d reverse tcp:8765 tcp:8765 >nul
-"%ADB%" -d shell am start -a android.intent.action.VIEW -d http://localhost:8765/ com.android.chrome >nul
-"%ADB%" -d shell am start -n dev.aven2.blurtest/.MainActivity >nul
+"%ADB%" -s %PHONE% reverse tcp:8765 tcp:8765 >nul
+"%ADB%" -s %PHONE% shell am start -a android.intent.action.VIEW -d http://localhost:8765/ com.android.chrome >nul
+"%ADB%" -s %PHONE% shell am start -n dev.aven2.blurtest/.MainActivity >nul
 
 echo.
 echo  Done. On the phone: the native test is open, and Chrome has the web test.
