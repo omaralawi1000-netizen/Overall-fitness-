@@ -50,3 +50,29 @@ Fairness notes:
 This verdict rests on the measured frame rates, not on a hands-on comparison: he did not try the two side by side. The numbers settle smoothness. They don't show how the blur looks to him (banding, softness, tint); that still needs his eyes once a real native screen exists.
 
 It is evidence for the stack decision, not the decision itself. Which native route to take (for example Kotlin and Compose for Android only, or a cross-platform one, given the Coach is TypeScript and friends may use iPhones) is still open, and goes in `docs/BRIEF.md` when Omar decides.
+
+## Third version: React Native (Expo), 3 Dec
+After the verdict Omar asked which native route is easiest, since some friends may have iPhones. React Native with Expo runs on both phones and keeps the app in TypeScript, so the same screen was built a third time to see whether it keeps up with Compose.
+- **Where:** `tools/native-blur-test/rn/` (`App.tsx` is the whole screen). Double-click `rn/run-rn.bat`. The heavy build files live in `D:\aven2-build\` because C: is nearly full (Omar's idea); only the source is in the repo.
+- **Libraries (current versions, 3 Dec):** Expo SDK 58 with React Native 0.88. Blur: `expo-blur` 58 (`BlurTargetView` + `BlurView`, which uses Android's own `RenderEffect` blur through the Dimezis BlurView library). Springs and the frame loop: Reanimated 4.7, on the UI thread. Sheet drag: Gesture Handler 3.3. Blobs, ring and burst: Skia 2.14, drawn on the UI thread. Same numbers, springs and blur strength as the other two (the code converts expo-blur's "intensity" into the same blur).
+- **Small differences, not fixable without patching the library:** the white tint is 0.44 instead of 0.45, and the library adds a faint grain texture to the glass.
+- **Building on Windows needed two setup steps:** Windows long file paths turned on (Omar ran `turn-on-long-paths.bat`, 2 Dec) and CMake 3.31.6 in the Android SDK. Without them the build stops on a file path over 260 characters. Every React Native project on this PC needs both.
+- **Size:** the app is 41 MB (Compose: a few MB). The first build downloaded about 2 GB and took about 10 minutes.
+
+| What (S26 Ultra, same method as above) | Frames on screen | Slow frames |
+|---|---|---|
+| React Native, blur 24, hands-off | 121 fps (8.3 ms) | 0 over 5 samples; gfxinfo 0 janky of 930 frames, 0 missed vsync |
+| React Native, blur 40, hands-off | 121 fps | 0; 0 janky of 933 |
+| React Native, blur 40, finger scrolling the cards | 120 to 121 fps | 1 gap over 12.5 ms in 5 s; 6 janky of 936 (0.6%) |
+| React Native, blur 40, tapping Tick set repeatedly | 120 to 121 fps | 1 gap in 5 s; 5 janky of 911 (0.5%) |
+| React Native, dragging the glass sheet | 124 fps over the one short sample | 0 (only 0.24 s measured, see below) |
+
+What this means:
+- **React Native keeps up with Compose on smoothness here.** It gets 120 Hz all the time (the display lists a 120 Hz rate for it, like Compose, not the 60 Hz cap Chrome gets), and live blur at full strength costs nothing visible. GPU time per frame was 17 ms (99th percentile) at blur 24 and 7 ms at blur 40, about the same as Compose.
+- **It is a touch less clean under load:** about 1 slow frame in 5 seconds while scrolling or tapping, against 0 for Compose. Tapping causes a few slow frames on the JavaScript side ("slow UI thread": 4) because the button press goes through JavaScript before the springs start. Nobody would notice 1 frame in 600, but it is the difference that shows up first when a screen gets heavier.
+- **Blur quality:** real live blur, smooth and banding-free in the phone screenshot. Compared with the Compose screenshot, the React Native top bar shows a grey shade near its left and right edges that Compose does not have. Not explained yet; it may be the shadow or the library's edge handling.
+
+Not checked:
+- The sheet drag got only one short sample. During the measurement Omar started using his phone, so the test taps went into his apps and I stopped.
+- The grey edge on the top bar, and a side-by-side of the two blurs at the same scroll position.
+- iPhone: not tested (needs a Mac or Expo's cloud build).
