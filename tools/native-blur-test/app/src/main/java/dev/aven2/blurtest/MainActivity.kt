@@ -329,6 +329,9 @@ private fun Glass(
                 val radius = max(0f, (sigma - 0.5f) / 0.57735f)
                 blurred.renderEffect = if (radius > 0f) BlurEffect(radius, radius, TileMode.Clamp) else null
                 blurred.record(IntSize(size.width.toInt() + 2 * pad, size.height.toInt() + 2 * pad)) {
+                    // Off-screen parts of this area are empty. Paint them with the page colour first, or the blur
+                    // mixes in see-through pixels and the sharp content underneath shows through the glass.
+                    drawRect(Bg)
                     translate(-x() + pad, -y() + pad) { drawLayer(backdrop) }
                 }
                 val corner = 32.dp.toPx()

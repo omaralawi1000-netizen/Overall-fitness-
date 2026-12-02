@@ -11,12 +11,38 @@ One rough screen, built twice from the same numbers, so only the technology diff
 - **Same motion:** the native springs are Compose springs; the web page runs the same spring maths (same damping and stiffness) every frame.
 
 ## How to run it
-Double-click `tools/native-blur-test/run.bat` with the phone plugged in by USB (USB debugging on). It builds the app, installs it, and opens the web version in the phone's Chrome through the cable (`adb reverse`, nothing is published).
+Double-click `tools/native-blur-test/run.bat` with the phone connected by USB debugging or paired Wi-Fi debugging. It builds the app, installs it, and opens the web version in the phone's Chrome through the cable (`adb reverse`, nothing is published).
 
 ## What is verified (2 Dec, on the PC)
 - The native app builds (Gradle, offline from the PC's cache except two small libraries) and runs on the PC's Android emulator: live blur, drag, tick animation and burst all work. Screenshots checked.
 - The web page runs in Chromium: same screen, drag, tick and burst work, no errors.
 - **Not verified:** smoothness, banding and blur quality. The emulator has no real graphics chip (it showed about 27 fps) and the PC's browser pane is a background preview, so neither number means anything. Only Omar's S26 Ultra can judge this ("needs phone").
 
-## On the phone
-_Waiting for the phone to be plugged in._ To fill in: frame meter on both sides at each blur strength, the system's own frame report for the native app (`adb shell dumpsys gfxinfo dev.aven2.blurtest`), and Omar's verdict in his words.
+## On the phone (2 Dec, S26 Ultra, Android 17, paired over Wi-Fi)
+Measured with the phone's own frame records (`dumpsys SurfaceFlinger --latency`: when each frame actually reached the screen) and, for native, `dumpsys gfxinfo`. Nothing touching the screen unless it says so.
+
+| What | Frames on screen | Slow frames |
+|---|---|---|
+| Native, blur 24 | 120 fps (8.3 ms per frame) | 0 (gfxinfo: 0 janky, 0 missed deadlines over 1,326 frames) |
+| Native, blur 40 | 120 fps | 0 |
+| Native, blur 40, scrolling | 120 fps | 0 |
+| Web twin in Chrome, blur 24 | 60 fps (16.7 ms per frame) | every frame misses 120 |
+| Web twin, blur off | 60 fps | same: the blur is not the cause |
+| Web twin, finger scrolling | about 65 fps (page meter) | |
+| Pure CSS animation in Chrome, nothing else on the page | 60 fps | |
+| Pure CSS animation in Chrome, finger moving | 120 fps | 0 |
+
+What this means:
+- **Android holds Chrome at 60 Hz whenever no finger is on the screen.** The phone's display service lists a frame-rate cap of 60 Hz on Chrome's app id (`frameRateOverride uid=10292 frameRateHz=60`) and lifts it only while a finger moves. The native app gets 120 Hz all the time. So everything that moves by itself in the web app runs at 60 on Omar's phone, however it is built: a tick animation after the finger lifts, a sheet settling, the rest timer, the Coach's reply arriving, the morning opening.
+- While a finger moves, Chrome can reach 120, but only for browser-driven animation (CSS, transforms, scrolling). Script-driven frames stay near 60 (`docs/LESSONS.md` lesson 6, confirmed here: about 65).
+- Live blur costs the native app nothing measurable at 120 Hz, even at the strongest setting. GPU time per frame was 13 to 17 ms at the 99th percentile, which the phone hides by working on two frames at once (0 missed deadlines). Blur is not free, though: a screen with many glass layers would need measuring.
+- Native can drive any property at 120 (the ring's stroke, numbers, layout). On the web only transforms and opacity reach 120, and only while touched.
+
+Fairness notes:
+- The web twin drives its motion from script, which Chrome caps near 60 even with a finger down. The pure CSS probe settles the hands-off case: browser-driven animation is held at 60 too. The twin was not rebuilt with CSS, so during a drag it shows web slightly worse than web's best.
+- The installed PWA (Aven runs as one) renders through Chrome, so it very likely gets the same cap. Not tested.
+- I could not find whether the 60 Hz cap on Chrome is a setting Omar can turn off. Not checked.
+- A native bug was fixed before these numbers: the native blur showed faint sharp text through the glass near the screen edges, because off-screen parts were empty when blurred. They are now filled with the page colour.
+
+## Omar's verdict
+_Waiting: he compares both side by side on his phone, with Developer options → "Show refresh rate" on._

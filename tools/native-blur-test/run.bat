@@ -32,8 +32,8 @@ if errorlevel 1 ( echo Install failed. & pause & exit /b 1 )
 
 echo Starting the web version...
 start "Blur test web server" node serve.mjs
-"%ADB%" -s %PHONE% reverse tcp:8765 tcp:8765 >nul
-"%ADB%" -s %PHONE% shell am start -a android.intent.action.VIEW -d http://localhost:8765/ com.android.chrome >nul
+"%ADB%" -s %PHONE% reverse tcp:8791 tcp:8791 >nul
+"%ADB%" -s %PHONE% shell am start -a android.intent.action.VIEW -d http://localhost:8791/ com.android.chrome >nul
 "%ADB%" -s %PHONE% shell am start -n dev.aven2.blurtest/.MainActivity >nul
 
 echo.
