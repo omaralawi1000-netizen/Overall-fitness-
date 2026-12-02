@@ -49,6 +49,17 @@ Build notes: port `MemoryNote`/`GoalPlan` (types.ts), `ledger.ts`, `person.ts`, 
 your goals and your memory. The app does the maths. The AI only puts the app's numbers into words, so the numbers in a
 reply are always the real ones.
 
+**A gap in the log is not the truth (Omar, 2 Dec 2026):** "if I hadn't logged anything or if I only ate 300 calories in
+one day, don't automatically assume that this is all what I ate. You know what I mean? Be smart about it or just ask me.
+That's what a real coach says. A real coach, think of all the things a real coach would actually do. Like a human. They
+would ask, not just think that I ate. And that happens with everything else also. If I hadn't logged a workout or, you know,
+different scenarios." So: the app only knows what was logged. A blank day, a thin day or a planned session with nothing
+logged is most likely a gap in the log; the Coach is smart about it or asks, like a human coach, and never praises, worries
+or changes a plan or target on a gap. A way of thinking, not a list of rules. Omar: "There's also much more."
+
+**Later, not now: calories that adjust (Omar, 2 Dec 2026):** "Or if I overeat one day, it can adjust my calories like
+MacroFactor or something." Omar: "We should not have it now or plan it now. It's for later."
+
 **One fact sheet** for every surface (chat, voice, morning line, workout line, Sunday review), so they never disagree:
 - **Now**: time and part of the day, where in the app you are, what's on screen, a running workout and the set you're
   on.
