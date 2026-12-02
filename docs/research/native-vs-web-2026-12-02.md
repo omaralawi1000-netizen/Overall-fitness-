@@ -45,4 +45,8 @@ Fairness notes:
 - A native bug was fixed before these numbers: the native blur showed faint sharp text through the glass near the screen edges, because off-screen parts were empty when blurred. They are now filled with the page colour.
 
 ## Omar's verdict
-_Waiting: he compares both side by side on his phone, with Developer options → "Show refresh rate" on._
+2 Dec 2026, after reading the measurements: "Native is clearly better, I don't think I need to test it."
+
+This verdict rests on the measured frame rates, not on a hands-on comparison: he did not try the two side by side. The numbers settle smoothness. They don't show how the blur looks to him (banding, softness, tint); that still needs his eyes once a real native screen exists.
+
+It is evidence for the stack decision, not the decision itself. Which native route to take (for example Kotlin and Compose for Android only, or a cross-platform one, given the Coach is TypeScript and friends may use iPhones) is still open, and goes in `docs/BRIEF.md` when Omar decides.
