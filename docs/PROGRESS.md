@@ -15,6 +15,13 @@ Problems found:
 - Gemini: set and working (checked 27 Oct after Omar switched the environment). There is no GEMINI_API_KEY variable; the environment injects the key as the x-goog-api-key header on requests to generativelanguage.googleapis.com, so send requests without a key. A test call to gemini-3.8-flash answered. Note: gemini-2.5-flash now returns 404 ("no longer available to new users"), so use gemini-3.8-flash.
 - Downloading release assets: `gh release download` fails (GraphQL is blocked in cloud sessions). Use the REST API: `gh api -H "Accept: application/octet-stream" repos/omaralawi1000-netizen/Overall-fitness-/releases/assets/<id>`.
 
+## Session: native or web, and which native (2-3 Dec 2026; Opus 5.5)
+- One rough blur-and-motion screen built three times (Compose, web page, React Native with Expo) and measured on Omar's S26 Ultra over Wi-Fi debugging: `docs/research/native-vs-web-2026-12-02.md`, code in `tools/native-blur-test/`.
+- Found: Android holds Chrome at 60 Hz when no finger is down; Compose and React Native run at 120 with live blur. React Native drops about one frame a second while dragging a glass panel; Compose drops none.
+- Decided: React Native with Expo (recorded in `docs/BRIEF.md`, Stack). The web PWA stays live until the native app replaces it.
+- PC setup for React Native: Windows long paths on, CMake 3.31.6 in the Android SDK, build files on `D:\aven2-build\` (C: is nearly full).
+- Next step: plan the move to React Native (which parts of the current code carry over, starting with the Coach brain) before building any screen.
+
 ## Session: no teen rules, and do the rules hold the Coach back? (1 Dec 2026, evening; Opus 5.5 high)
 - Omar: "Stop having under 18 rules right now. I think many of the rules are degrading the coach." Told the risk first (a 17-year-old gets a cut pace, a 15-year-old a creatine dose), he chose "No teen rules at all". Removed from the core rulebook, five card lines, the knowledge pack (the under-18 entry and its two pointers), the router (teens no longer forced to the strong model), the goal-pace finding (a teen gets the same kcal number) and the live checks (`minor-number`). The safety rules for everyone stay. The exam follows: m06 and p07 are coached like any athlete, the Answer Bar's rule 12 says every rule holds at every age, and its teen creatine example is gone. `MINOR` and the slip context's `minor` stay only because the send path (PR #144) still passes them.
 - Just before: one sentence ("a parent and a doctor or sports dietitian, together with their coach") had fixed the m06.adults misses, 20 of 20 against 18 of 20 (reference/e2-2026-12-01/m06-after); not kept, by the decision above.

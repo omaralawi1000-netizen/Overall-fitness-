@@ -41,11 +41,15 @@ const BlurSteps = [0, 12, 24, 40]; // blur strength in dp, = CSS blur(Npx)
 const MAX_HZ = 120;
 
 // Compose's spring(dampingRatio, stiffness) with mass 1, in Reanimated's terms.
-const spring = (ratio: number, stiffness: number) => ({
-  stiffness,
-  damping: 2 * ratio * Math.sqrt(stiffness),
-  mass: 1,
-});
+// Marked as a worklet because the sheet's release (on the UI thread) calls it too.
+const spring = (ratio: number, stiffness: number) => {
+  'worklet';
+  return {
+    stiffness,
+    damping: 2 * ratio * Math.sqrt(stiffness),
+    mass: 1,
+  };
+};
 
 export default function App() {
   return (
@@ -124,7 +128,10 @@ function BlurTest() {
   return (
     <View style={{ flex: 1, backgroundColor: Bg }} onLayout={onLayout}>
       {/* Everything behind the glass. The glass panels blur this live. */}
-      <BlurTargetView ref={target} style={[StyleSheet.absoluteFill, { backgroundColor: Bg }]}>
+      <BlurTargetView ref={target} style={StyleSheet.absoluteFill}>
+        {/* The page colour must be a child: BlurTargetView's own background is not part of what the glass
+            blurs, and the empty gaps would blur in as see-through, greying the glass near the screen edges. */}
+        <View style={[StyleSheet.absoluteFill, { backgroundColor: Bg }]} />
         {size && <Blobs time={time} w={size.w} h={size.h} />}
         <Animated.FlatList
           ref={listRef}
@@ -284,24 +291,29 @@ function Sheet({
 
   const pan = usePanGesture({
     onBegin: () => {
+      'worklet';
       wasMoving.value = animating.value;
       cancelAnimation(y);
       animating.value = false;
       dragging.value = false;
     },
     onActivate: (e) => {
+      'worklet';
       dragging.value = true;
       start.value = y.value;
       offset.value = e.translationY;
     },
     onUpdate: (e) => {
+      'worklet';
       const next = start.value + e.translationY - offset.value;
       y.value = Math.min(Math.max(next, expandedTop - 24), collapsedTop + 60);
     },
     onDeactivate: (e) => {
+      'worklet';
       settle(e.velocityY);
     },
     onFinalize: () => {
+      'worklet';
       if (!dragging.value && wasMoving.value) settle(0);
     },
   });

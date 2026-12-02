@@ -57,22 +57,24 @@ After the verdict Omar asked which native route is easiest, since some friends m
 - **Libraries (current versions, 3 Dec):** Expo SDK 58 with React Native 0.88. Blur: `expo-blur` 58 (`BlurTargetView` + `BlurView`, which uses Android's own `RenderEffect` blur through the Dimezis BlurView library). Springs and the frame loop: Reanimated 4.7, on the UI thread. Sheet drag: Gesture Handler 3.3. Blobs, ring and burst: Skia 2.14, drawn on the UI thread. Same numbers, springs and blur strength as the other two (the code converts expo-blur's "intensity" into the same blur).
 - **Small differences, not fixable without patching the library:** the white tint is 0.44 instead of 0.45, and the library adds a faint grain texture to the glass.
 - **Building on Windows needed two setup steps:** Windows long file paths turned on (Omar ran `turn-on-long-paths.bat`, 2 Dec) and CMake 3.31.6 in the Android SDK. Without them the build stops on a file path over 260 characters. Every React Native project on this PC needs both.
-- **Size:** the app is 41 MB (Compose: a few MB). The first build downloaded about 2 GB and took about 10 minutes.
+- **Size:** the app is 41 MB (Compose: a few MB). The first build downloaded about 2 GB and took about 10 minutes; later builds take about a minute.
 
-| What (S26 Ultra, same method as above) | Frames on screen | Slow frames |
+Two mistakes of mine, found and fixed on the phone:
+- **Crash on dragging the panel.** "Blur test (RN) keeps stopping" (Omar saw it). The log: `[Worklets] Tried to synchronously call a Remote Function`. The panel's release code runs on the UI thread, and it called a small helper (`spring()`) that was an ordinary JavaScript function, which React Native does not allow from that thread. Marking the helper as a UI-thread function (`'worklet'`) fixed it: 0 crashes since, over dozens of drags, taps and scrolls. It is a rule of how Reanimated works, not a stability problem in React Native, but it is the kind of mistake React Native allows and Compose does not. Earlier measurements were cut short by this crash, not by Omar using his phone as I first thought: after the crash my test swipes went into the app behind it.
+- **Grey shade at the ends of the top glass bar.** `BlurTargetView`'s own background is not part of what the glass blurs, so the gaps around the cards blurred in as see-through. Fixed by putting the page colour inside it as a child (the same kind of edge fix the Compose version needed).
+
+| What (S26 Ultra, after both fixes unless marked) | Frames on screen | Slow frames |
 |---|---|---|
-| React Native, blur 24, hands-off | 121 fps (8.3 ms) | 0 over 5 samples; gfxinfo 0 janky of 930 frames, 0 missed vsync |
-| React Native, blur 40, hands-off | 121 fps | 0; 0 janky of 933 |
-| React Native, blur 40, finger scrolling the cards | 120 to 121 fps | 1 gap over 12.5 ms in 5 s; 6 janky of 936 (0.6%) |
-| React Native, blur 40, tapping Tick set repeatedly | 120 to 121 fps | 1 gap in 5 s; 5 janky of 911 (0.5%) |
-| React Native, dragging the glass sheet | 124 fps over the one short sample | 0 (only 0.24 s measured, see below) |
+| React Native, blur 24, hands-off | 121 fps (8.3 ms) | 0 over 5 samples; gfxinfo 0 janky of 894 frames, 0 missed vsync |
+| React Native, blur 40, hands-off (before the fixes) | 121 fps | 0; 0 janky of 933 |
+| React Native, blur 24, finger scrolling the cards | 121 fps | 0 over 5 samples; 0 janky of 894 |
+| React Native, blur 24, tapping Tick set repeatedly | 121 fps | 0 gaps; 12 janky of 864 (1.4 %) |
+| **React Native, dragging the glass panel up and down** | 107 to 121 fps | about 1 slow frame a second, one second with 16; 36 janky of 1,754 (2.1 %) |
+| **Compose, the same drags, same moment** | 118 to 121 fps | 1 slow frame in 8 seconds; 1 janky of 1,770 (0.06 %) |
 
 What this means:
-- **React Native keeps up with Compose on smoothness here.** It gets 120 Hz all the time (the display lists a 120 Hz rate for it, like Compose, not the 60 Hz cap Chrome gets), and live blur at full strength costs nothing visible. GPU time per frame was 17 ms (99th percentile) at blur 24 and 7 ms at blur 40, about the same as Compose.
-- **It is a touch less clean under load:** about 1 slow frame in 5 seconds while scrolling or tapping, against 0 for Compose. Tapping causes a few slow frames on the JavaScript side ("slow UI thread": 4) because the button press goes through JavaScript before the springs start. Nobody would notice 1 frame in 600, but it is the difference that shows up first when a screen gets heavier.
-- **Blur quality:** real live blur, smooth and banding-free in the phone screenshot. Compared with the Compose screenshot, the React Native top bar shows a grey shade near its left and right edges that Compose does not have. Not explained yet; it may be the shadow or the library's edge handling.
+- **React Native keeps up with Compose on everything that moves by itself, on scrolling and on tapping:** 120 Hz all the time (the display lists 120 Hz for it, not Chrome's 60 Hz cap), and live blur costs nothing visible.
+- **Dragging the glass panel is where it falls behind.** Compose stays clean; React Native drops about one frame a second, with the occasional short burst. Still close to 120 and far smoother than the web's 60, but it is a real, measured gap, and the first one to watch on a screen with more glass. A likely cause: each React Native glass panel re-blurs the whole screen every frame (that is how the blur library works), so a moving panel costs more than in Compose, where each panel blurs only its own area. Not tested further.
+- **Blur quality:** after the fix, the glass looks like the Compose one in phone screenshots: real, live, smooth, no banding seen. Judged from screenshots, not by Omar's eye.
 
-Not checked:
-- The sheet drag got only one short sample. During the measurement Omar started using his phone, so the test taps went into his apps and I stopped.
-- The grey edge on the top bar, and a side-by-side of the two blurs at the same scroll position.
-- iPhone: not tested (needs a Mac or Expo's cloud build).
+Not checked: iPhone (needs a Mac or Expo's cloud build); a side-by-side of the two blurs at exactly the same scroll position.
