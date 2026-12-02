@@ -13,16 +13,16 @@ const ev = (s: Session, type: Session['events'][number]['type'], at: number) => 
 
 /** A new workout (started now unless `planned`). Slots and sets from a plan are created in the same action. */
 export function startSession(o: { now: number; day: string; name: string; routineId?: string; id?: string; planned?: boolean;
-  slots?: { exerciseId: string; sets: { type?: 'warmup' | 'working'; planned?: SetPlan }[]; restSec?: number }[] }): { id: string; ops: Op[] } {
+  slots?: { id?: string; exerciseId: string; sets: { id?: string; type?: 'warmup' | 'working'; planned?: SetPlan }[]; restSec?: number }[] }): { id: string; ops: Op[] } {
   const id = o.id ?? newId('s');
   const state: SessionState = o.planned ? 'planned' : 'active';
   const session = { id, kind: 'session', day: o.day, name: o.name, state, events: [{ type: o.planned ? 'plan' : 'start', at: o.now }],
     pausedMs: 0, ...(o.planned ? { plannedDay: o.day } : { startedAt: o.now }), ...(o.routineId ? { routineId: o.routineId } : {}) } as NewRecord;
   const ops: Op[] = [{ op: 'create', record: session }];
   (o.slots ?? []).forEach((sl, i) => {
-    const slotId = `${id}.x${i}`;
+    const slotId = sl.id ?? `${id}.x${i}`;
     ops.push({ op: 'create', record: { id: slotId, kind: 'slot', day: o.day, sessionId: id, exerciseId: sl.exerciseId, order: i, ...(sl.restSec ? { restSec: sl.restSec } : {}) } as NewRecord });
-    sl.sets.forEach((st, j) => ops.push({ op: 'create', record: { id: `${slotId}.s${j}`, kind: 'set', day: o.day, sessionId: id, slotId, order: j, type: st.type ?? 'working', ...(st.planned ? { planned: st.planned } : {}) } as NewRecord }));
+    sl.sets.forEach((st, j) => ops.push({ op: 'create', record: { id: st.id ?? `${slotId}.s${j}`, kind: 'set', day: o.day, sessionId: id, slotId, order: j, type: st.type ?? 'working', ...(st.planned ? { planned: st.planned } : {}) } as NewRecord }));
   });
   return { id, ops };
 }
@@ -127,9 +127,43 @@ export function updateAllowed(o: { records: AnyRecord[]; savesPending: boolean }
   return !o.savesPending && openDrafts(o.records).length === 0;
 }
 
-/** Sets of a session in order (slot order, then set order), deleted ones left out. */
+/** The visible workout in order. A shorter plan hides pending targets, while completed sets always survive. */
 export function setsOf(records: AnyRecord[], sessionId: string): { slot: Slot; sets: WorkSet[] }[] {
   const slots = records.filter((r): r is Slot => r.kind === 'slot' && r.sessionId === sessionId && !r.deleted).sort((a, b) => a.order - b.order);
   const sets = records.filter((r): r is WorkSet => r.kind === 'set' && r.sessionId === sessionId && !r.deleted);
-  return slots.map((slot) => ({ slot, sets: sets.filter((s) => s.slotId === slot.id).sort((a, b) => a.order - b.order) }));
+  return slots.flatMap((slot) => {
+    const all = sets.filter((set) => set.slotId === slot.id);
+    const visible = all.filter((set) => !set.trimmed || set.done).sort((a, b) => a.order - b.order);
+    return all.length && !visible.length ? [] : [{ slot, sets: visible }];
+  });
+}
+
+/** A short finish keeps pending work in workout order. Time is an estimate: a minute for an untimed
+ * set, the planned rests between sets, and a minute to switch equipment. No rest after the final set. */
+export function shortFinish(records: AnyRecord[], sessionId: string, minutes: number, now: number, restEndsAt?: number) {
+  const session = openDrafts(records).find(s => s.id === sessionId);
+  if (!session || !Number.isSafeInteger(minutes) || minutes < 1) return null;
+  const restMs = restEndsAt === undefined ? restLeftMs(session.rest, now) ?? 0 : restEndsAt - now;
+  let spent = Math.max(0, restMs / 1000);
+  let previous: Slot | undefined;
+  const keep: { id: string; exerciseId: string }[] = [];
+  const trimIds: string[] = [];
+  const ops: Op[] = [];
+  for (const { slot, sets } of setsOf(records, sessionId)) {
+    for (const set of sets) {
+      if (set.done || set.skipped) continue;
+      const duration = Math.max(1, set.planned?.durationSec ?? 60);
+      const rest = previous ? Math.max(0, previous.restSec ?? 90) : 0;
+      const setup = previous && slot.id !== previous.id ? 60 : 0;
+      spent += rest + setup + duration;
+      if (spent <= minutes * 60) keep.push({ id: set.id, exerciseId: slot.exerciseId });
+      else {
+        trimIds.push(set.id);
+        ops.push({ op: 'update', id: set.id, set: { trimmed: true }, ifUnset: 'done' });
+      }
+      previous = slot;
+    }
+  }
+  // Finishing the session is a separate choice. Never turn an open workout into an empty plan.
+  return keep.length ? { keep, trimIds, ops } : { keep, trimIds: [], ops: [] };
 }

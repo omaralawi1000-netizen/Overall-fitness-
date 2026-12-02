@@ -119,6 +119,8 @@ export class Engine {
   failures() { return [...this.failed.entries()].map(([id, f]) => ({ id, label: f.input.label, error: f.error })); }
   /** A save is waiting or failed (waiting for Retry): never say "saved", never apply an app update or reload. */
   busy(): boolean { return [...this.states.values()].some((s) => s === 'pending') || this.failed.size > 0; }
+  /** Wait for queued workout and food writes before navigating away from their screen. */
+  async readyToLeave(): Promise<boolean> { await this.queue; return !this.busy(); }
   subscribe(fn: () => void): () => void { this.listeners.add(fn); return () => { this.listeners.delete(fn); }; }
   private emit() { for (const l of this.listeners) { try { l(); } catch { /* a listener's own problem */ } } }
 
@@ -346,6 +348,14 @@ export class Engine {
 
   /** Every record as the database has it (only saved changes: for backups). */
   async storedRecords(): Promise<AnyRecord[]> { return (await req(this.db.transaction('records').objectStore('records').getAll())) as AnyRecord[]; }
+  /** Read an action and the current versions of the records it touched from one committed snapshot. */
+  async storedChange(id: string): Promise<{ action: Action; records: (AnyRecord | undefined)[] } | undefined> {
+    const tx = this.db.transaction(['actions', 'records'], 'readonly');
+    const action = await req(tx.objectStore('actions').get(id)) as Action | undefined;
+    if (!action) return;
+    const records = await Promise.all(action.changes.map((change) => req(tx.objectStore('records').get(change.id))));
+    return { action, records };
+  }
   /** Every action ever written, oldest first (for backups). */
   async allActions(): Promise<Action[]> { return (await req(this.db.transaction('actions').objectStore('actions').index('at').getAll())) as Action[]; }
 

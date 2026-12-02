@@ -90,14 +90,20 @@ export function isBigTask(text: string, notice?: string): boolean {
   return BIG.some((r) => r.test(text)) || (WHY.test(text) && SPAN.test(text)) || (COMPETE.test(text) && READY.test(text)) || (WCLASS.test(text) && DECIDE.test(text));
 }
 
+const SINGLE_LOG = /^\s*(?:(?:please|can you|vil du|kan du)\s+)?(?:log(?:ge)?|record|registrer|tilføj|track)\s+/iu;
+const MEASURE = W('protein|water|vand|kcal|calories|kalorier');
+const NEW_TOPIC = /^\s*(?:new topic|different question|unrelated|by the way|forresten|andet spørgsmål|nyt emne)\b/iu;
+const SIGN_OFF = /^\s*(?:thanks(?: a lot)?|thank you|cheers|tak|mange tak)[.!]*\s*$/iu;
 /**
- * Route one person turn. `history` is the earlier turns of this conversation: once it went deep, it stays deep, so a
- * follow-up ("ok, and Saturday?") keeps the context of the hard question.
+ * A self-contained log starts a new task. A continuation ("ok, and Saturday?") keeps the previous task's model.
  */
 export function route(text: string, o: { sheet: FactSheet; history: Tier[]; untrusted: boolean; notice?: string }): Tier {
   // a big task keeps its model for the follow-ups ("make it 3 days instead"), so the plan is finished by the one that began it
-  if (o.history.includes('big') || isBigTask(text, o.notice)) return 'big';
-  if (o.history.includes('deep') || o.untrusted) return 'deep';
+  if (isBigTask(text, o.notice)) return 'big';
+  const previous = o.history.at(-1);
+  const standalone = SINGLE_LOG.test(text) || NEW_TOPIC.test(text) || SIGN_OFF.test(text) || (LOOKUP.test(text) && MEASURE.test(text));
+  if (!o.notice && !standalone && previous === 'big') return 'big';
+  if (o.untrusted || (!standalone && previous === 'deep')) return 'deep';
   // no message: the Coach speaking first is a judgment call (worth saying or silence), so the strong model
   if (!text.trim()) return 'deep';
   if (RISK.test(text) || THINK.test(text)) return 'deep';

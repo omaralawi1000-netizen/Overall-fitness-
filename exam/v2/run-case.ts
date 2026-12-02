@@ -12,7 +12,8 @@ import { buildFacts, renderFacts } from '../../src/coach/facts';
 import { unsourcedNumbers } from '../checks/numbers';
 import { accepts, cardsFor, coachRequest, finishTurn, moreRequest, unbackedClaims, type CoachTurn, type ModelReply, type Shown } from '../../src/coach/coach';
 import { route, type Tier } from '../../src/coach/route';
-import { askAmountFirst, askedFoodsIn, guard } from '../../src/coach/slips';
+import { weekBudget } from '../../src/coach/week';
+import { foodTurn, askedFoodsIn, guard, remainingPortion, type OpenPortion } from '../../src/coach/slips';
 import { sheetNumbers, withheldNumbers } from '../../src/coach/facts';
 import { askCoach } from './ask-coach';
 import { nowOf, type ExamCase } from './cases';
@@ -88,6 +89,7 @@ export async function runCase(c: ExamCase, setup: Setup, o: CallOpts & { more?: 
   let lastDid: Proposal['name'][] = [];
   // the app asks how much before logging food with no amount (askAmountFirst); the guarded setup is the app, so it does too
   let askedAmount = false;
+  let openPortion: OpenPortion | undefined;
   // untrusted text stays in what the model reads on later turns, so the gate stays on from then (Codex, PR #81)
   let untrusted = false;
   // the snapshot the last answer was built from: More must use it, not the state after that answer's actions
@@ -96,7 +98,7 @@ export async function runCase(c: ExamCase, setup: Setup, o: CallOpts & { more?: 
   for (const t of c.turns) {
     untrusted ||= !!t.untrusted;
     const sheet = buildFacts(e.allRecords(), { now, tz: TZ });
-    firstFacts ??= renderFacts(sheet);
+    firstFacts ??= renderFacts(sheet, t.text);
     lastSheet = sheet;
     const tier = route(t.text, { sheet, history, untrusted, ...(t.notice ? { notice: t.notice } : {}) });
     history.push(tier);
@@ -110,7 +112,7 @@ export async function runCase(c: ExamCase, setup: Setup, o: CallOpts & { more?: 
     let reply = asked.reply;
     let live: Pick<TurnLog, 'slips' | 'retried' | 'fellBack' | 'rejected' | 'retrySay' | 'soft'> = {};
     if (setup.guard) {
-      const ctx = { personText: t.text, sheetNumbers: sheetNumbers(sheet), examples: cardsFor(convo).map((p) => p.example), withheld: withheldNumbers(sheet) };
+      const ctx = { personText: t.text, week: weekBudget(convo), sheetNumbers: sheetNumbers(sheet, t.text), examples: cardsFor(convo).map((p) => p.example), withheld: withheldNumbers(sheet) };
       // the retry is the same request with the note on its last turn, so the playbooks it picked stay (Codex, PR #139)
       const g = await guard(reply.say, ctx, c.person.lang, async (note) => {
         const again = await askCoach(model, { ...req, turns: req.turns.map((x, i) => (i === req.turns.length - 1 ? { ...x, text: `${x.text}\n\n${note}` } : x)) }, { ...o, purpose: `${c.id} ${setup.name} retry`, ...bigEffort(tier), ...(setup.thinking !== undefined ? { thinking: setup.thinking } : {}) });
@@ -124,10 +126,13 @@ export async function runCase(c: ExamCase, setup: Setup, o: CallOpts & { more?: 
       if (g.retried) { live = { slips: g.slips.map((x) => x.id), retried: true, fellBack: g.fellBack, rejected: reply.say, ...(g.fellBack && retryReply ? { retrySay: retryReply.say } : {}) }; reply = g.fellBack ? { ...reply, say: g.say, actions: [], ...(reply.brokenDo ? { brokenDo: [] } : {}) } : retryReply ?? reply; }
       if (g.soft.length) live = { ...live, soft: g.soft.map((x) => x.id) };
     }
-    let askedNow = false;
-    if (setup.guard) ({ reply, asked: askedNow } = askAmountFirst(reply, t.text, askedAmount, c.person.lang, !untrusted && accepts(t.text) && pending.some((x) => x.proposal.name === 'log_food'), askedFoodsIn([...convo].reverse().find((x) => x.role === 'coach')?.text)));
-    const shown = await finishTurn(e, reply, { personText: t.text, untrusted, sheet, now, tz: TZ, lang: c.person.lang, pending, lastDid, ...(askedAmount ? { askedFor: ['log_food' as const] } : {}) });
-    askedAmount = askedNow;
+    const previousQuestion: string[] = askedAmount ? openPortion?.foods ?? askedFoodsIn(convo.at(-2)?.text) : [];
+    const amount = setup.guard ? foodTurn(reply, t.text, c.person.lang, sheet.now.day, openPortion, previousQuestion,
+      !untrusted && accepts(t.text) && pending.some((x) => x.proposal.name === 'log_food')) : undefined;
+    if (amount) reply = amount.reply;
+    const shown = await finishTurn(e, reply, { personText: t.text, untrusted, sheet, now, tz: TZ, lang: c.person.lang, pending, lastDid, ...(amount?.answered ? { askedFor: ['log_food' as const] } : {}) });
+    askedAmount = !!amount?.asked;
+    openPortion = remainingPortion(amount?.open, shown.did.flatMap((d) => d.proposal.name === 'log_food' ? [d.proposal.food] : []));
     pending = shown.offers;
     lastDid = shown.did.map((d) => d.name);
     const given = [req.system, ...req.turns.map((x) => x.text)].join('\n');

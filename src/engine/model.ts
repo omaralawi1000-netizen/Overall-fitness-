@@ -81,6 +81,8 @@ export interface WorkSet extends Envelope {
   type: 'warmup' | 'working';
   planned?: SetPlan;
   done?: SetDone;
+  /** Removed from the remaining plan. A performed set stays visible even if a stale plan was shortened. */
+  trimmed?: boolean;
   skipped?: boolean;
 }
 
@@ -187,7 +189,16 @@ export interface MemoryCard extends Envelope {
   was?: { text: string; at: number }[];
 }
 export type LadderStage = 'observation' | 'recommendation' | 'proposal' | 'accepted' | 'undone' | 'dismissed' | 'expired';
-export interface CoachItem extends Envelope { kind: 'coachItem'; stage: LadderStage; text: string; expiresAt?: number; actionId?: string }
+export type QuietCheckInTopic = 'consistency' | 'food' | 'sleep' | 'weight';
+export type CheckInEvent = 'workout' | 'wrestling';
+export interface CoachItem extends Envelope {
+  kind: 'coachItem'; stage: LadderStage; text: string; expiresAt?: number; actionId?: string;
+  /** A question the person explicitly requested after a completed event, optionally on a specific date. */
+  checkIn?: { after: CheckInEvent; eventDay?: string; askedAfterId?: string; claimUntil?: number; quietPermission?: string };
+  /** A request to stop initiating a topic. It carries a category, never the reason the person gave. */
+  quietTopic?: QuietCheckInTopic;
+  quietVersion?: number;
+}
 
 // ── Settings ──────────────────────────────────────────────
 

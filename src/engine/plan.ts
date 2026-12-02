@@ -12,10 +12,10 @@ export type NewRecord = Fresh<AnyRecord>;
 
 export type Op =
   | { op: 'create'; record: NewRecord }
-  /** set fields; `null` removes a field */
-  | { op: 'update'; id: string; set: Record<string, unknown> }
+  /** Set fields. null removes a field. ifUnset skips this update when a later write filled the named field. */
+  | { op: 'update'; id: string; set: Record<string, unknown>; ifRev?: number; ifUnset?: string }
   /** soft delete; `ifExists`: a record that isn't there is fine (restore's "replace") */
-  | { op: 'delete'; id: string; ifExists?: boolean }
+  | { op: 'delete'; id: string; ifExists?: boolean; ifRev?: number }
   /**
    * restore and import only: write a whole record as given (checked), keeping its own times; the revision goes up.
    * Decided against the database inside the transaction: `absent` writes only a record that isn't there (import);
@@ -27,7 +27,7 @@ export interface Ctx { actionId: string; now: number; tz: string; source: Source
 type Rec = Record<string, unknown> & { id: string; kind: Kind; rev: number };
 
 export class EngineError extends Error {
-  constructor(public code: 'exists' | 'missing' | 'deleted' | 'invalid' | 'engineField' | 'readOnly' | 'full' | 'storage' | 'notFound' | 'alreadyUndone', message: string) { super(message); }
+  constructor(public code: 'exists' | 'missing' | 'deleted' | 'invalid' | 'engineField' | 'readOnly' | 'full' | 'storage' | 'notFound' | 'alreadyUndone' | 'stale', message: string) { super(message); }
 }
 
 /** Fields that are bookkeeping, never part of what a change "is" (and never restored by Undo). */
@@ -118,6 +118,9 @@ export function planOps(ops: Op[], current: Map<string, Rec | undefined>, ctx: C
     const cur = get(op.id);
     if (!cur && op.op === 'delete' && op.ifExists) continue;
     if (!cur) throw new EngineError('missing', `${op.id} doesn't exist`);
+    if (op.op === 'update' && op.ifUnset !== undefined && cur[op.ifUnset] !== undefined) continue;
+    // Checked against the stored revision inside the write transaction, including edits from another tab.
+    if (op.ifRev !== undefined && cur.rev !== op.ifRev) throw new EngineError('stale', `${op.id} has changed since this edit was prepared`);
     let set: Record<string, unknown>;
     if (op.op === 'delete') {
       if (cur.deleted) continue; // already deleted: nothing to do

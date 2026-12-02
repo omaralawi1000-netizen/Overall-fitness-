@@ -20,6 +20,16 @@ Aven 2's own store (`a2.data`). Old Aven's log comes in one way with **"Copy my 
 only reads old Aven (same site, `aven.v1`), never writes to it, and importing again never duplicates. After the first yes it
 runs on every open, so new workouts and food come in. A backup file works too (Settings).
 
+## Between sets and between visits
+
+The Coach distinguishes recorded work, the athlete’s own account and gaps in coverage. It can read a named lift’s performed sets in order, and it keeps a separate nap distinct from overnight sleep. A blank day alone cannot start a check-in.
+
+Open the workout and tell Coach “I have 15 minutes left” to see which pending sets fit, including estimated rests and equipment changes. Apply and Undo use the saved set IDs. An out-of-order set and its recorded reps and effort stay in the workout. If the remaining workout changes while the proposal is open, ask for a fresh preview.
+
+After an online visit completes installation, both pages reopen offline. An exact water or bodyweight logging request and a short-workout preview work on-device. Open questions use Claude. If a reply is interrupted, reopening Coach checks the original saved action before offering Retry or Undo.
+
+An invited check-in can appear when Coach is open after the next recorded gym session or wrestling practice. Invitations expire after two weeks. Dated notes and corrections change what goes into the next conversation, and the athlete can withdraw an invitation.
+
 **Honest limit (the plan's weakest point, 7/10):** it reads a *copy*. What the Coach changes (a logged food, a moved session,
 a target) lands in Aven 2, not in old Aven, where Omar still logs every day. Edits made in old Aven to records already copied
 are not picked up (only new records come in). So the week tests advice on real data well, and acting much less.

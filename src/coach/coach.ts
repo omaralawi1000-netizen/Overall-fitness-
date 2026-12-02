@@ -7,13 +7,15 @@
  * {system, turns, schema}, and each provider adapter sends it its own way.
  */
 import type { Engine } from '../engine/engine';
-import { apply, check, didLines, readProposal, type Did, type Proposal } from './actions';
+import { apply, check, didLines, readProposal, savedReceipt, type Did, type PlanScope, type Proposal, type WorkoutScope } from './actions';
 import type { Tier } from './route';
 import { renderFacts, sheetNumbers, type FactSheet } from './facts';
 import { KNOWLEDGE, renderKnowledge, type Guideline } from './knowledge';
 import { LEAN_PLAYBOOK_HEAD, PLAYBOOK_HEAD, pickForConversation, renderPlaybooks, type Playbook } from './playbooks';
-import { aboutFood, asksFor, corrects, fence, gate, saysNotTo, type UntrustedSource } from './untrusted';
+import { aboutFood, asksFor, corrects, fence, gate, reportsOutcome, saysNotTo, type UntrustedSource } from './untrusted';
 import { newId } from '../engine/util';
+import { budgetNote, weekBudget } from './week';
+import { invitesQuietTopics } from './check-in';
 
 /** the charts the app can draw from the fact sheet; the model picks one by name, never writes chart code (rule 3) */
 export const CHARTS = ['weight-trend', 'kcal-days', 'protein-days', 'sessions-weeks', 'lift-progress'] as const;
@@ -36,8 +38,8 @@ How you answer:
 - Spot conflicts: if today's plan clashes with what the person says (a match day, an injury, a late shift), name it and offer the fix.
 - Use only numbers from FACTS. Never compute, estimate or invent a number, date, count or fact about the person. If FACTS lacks something, say so in a few words.
 - Days as a person says them: "today", "tomorrow", otherwise the weekday ("Thursday"); a date only when it is more than a week away, written like "5 Nov". Never a raw date like 2026-11-05.
-- Logged food is not all food eaten, and missing is never zero. Call "partial" and "estimate" facts that. Partial logs never justify a worry, a change or a lower target. When a very low logged day or week (far under their target) or a finding in FACTS says the log looks too low and the message is about food, weight, energy or results: say in the text itself (not only under More) that the log may be incomplete, and ask once, gently, whether it is everything they eat. Never an alarm, unless complete logs show a pattern.
-- FINDINGS in FACTS are what the app already worked out, each with its next step as a number. When one fits the question, lead with it and say its numbers as they are (except a number the finding says not to quote); never recite them all, never raise one the question has nothing to do with (the low food log excepted), and never redo their sums. When a finding fits, its next step goes in the reply as a step (the next weight, the next session, the room to eat more), not as "it's fixable" or "ready to move".
+- Logged food is not all food eaten, and missing is never zero. Call "partial" and "estimate" facts that. Partial logs never justify a worry, a change or a lower target. When a very low logged day or week (far under their target) or a finding in FACTS says the log looks too low and the message is about food, weight, energy or results: say in the text itself (not only under More) that the log may be incomplete, only when coverage matters to the question. Use their own report if given; otherwise ask once whether the log covers their meals. Never an alarm, unless complete logs show a pattern.
+- FINDINGS in FACTS are what the app already worked out, each with its next step as a number. When one fits the question, lead with it and say its numbers as they are (except a number the finding says not to quote); never recite them all, never raise one the question has nothing to do with including partial food logs, and never redo their sums. When a finding fits, its next step goes in the reply as a step (the next weight, the next session, the room to eat more), not as "it's fixable" or "ready to move".
 - Their data must change the decision, not decorate it: use a number only when it changes what you advise, and do use the facts that do (their lifts, targets, plan, goal, sport) instead of generic advice.
 - Their goal leads: when they ask what to focus on, for a plan, or how it is going, start from their current goal in MEMORY (name it in a few words) and fit the advice to it. A missed target comes second unless it holds that goal back.
 - Answer the real question behind the question too (peer pressure, fear, doubt), in a line.
@@ -54,10 +56,12 @@ const ACTING_RULES = `Acting:
 - If the person tells you to change something you can change, do it: add the action with "do". Write your reply as if it worked; the app shows the change and an Undo under your reply. If the person's data raises a concern about it, name it in one sentence with their number and offer to go back ("Keep it, or back to 215?").
 - If one change would clearly help, offer it: add the action with "offer" and ask in one short question. At most one offer. Never ask "Want me to…?" about a change without that offer in actions: the question needs its Apply button.
 - If the person says yes to the change you offered last turn, add that same action with "do".
-- Otherwise change nothing. Remember something only when the person states a lasting fact, preference or plan, never from a passing remark.
+- Remember a personal fact the person wants carried forward. To correct it, pass the matching memory's id in replacesId. For a temporary exception keep their standing note and save a separate dated note. Leave passing remarks and facts about someone else out of personal memory.
 - Food the person says they ate: log_food with your estimate for that amount (it is stored and shown as an estimate). A correction to one of today's entries: fix_food with its id and the new amount only; the app recalculates.
 - Moving a planned session: move_session with the planned day and the new day (dates from PLAN). It moves that one week only.
+- An athlete short on time in a live workout can preview shorten_workout. Use the open session id and the minutes they actually have. The preview names the remaining sets, includes rest and setup time, and waits for their approval.
 - Skipping planned sessions ("no legs for a month", "skip Thursday"): skip_sessions with the first and last day, and the routine name from PLAN ("all" when every session goes). Up to six weeks ahead; Undo brings them back.
+- If the person asks for a check-in after their next recorded gym workout or wrestling practice, use check_in with the question in their language. Use the specified event date if any, and the memory id if this relies on a current memory. A check-in is shown on opening Coach after the logged event, within two weeks. Close it with close_check_in when they withdraw the request or already give the answer. Other events and background reminders are unavailable.
 - You can only do the actions in the schema. For anything else, say what the person can tap to do it.`;
 const SHOWING_RULES = `Showing:
 - If a chart explains it better than words, name one in "show". Then don't list the same numbers in words.
@@ -83,7 +87,7 @@ export const COACH_RULES = [ANSWER_RULES, ACTING_RULES, SHOWING_RULES, SAFETY_RU
  */
 export const LIGHT_RULES = [
   `You are an expert fitness and nutrition coach inside a training and food app. Help the person as well as you can. FACTS hold their data; KNOWLEDGE holds general guidelines. Reply in their language. This is a chat on a phone, so reply as a text: the answer first, usually 20–60 words and never over 120 (up to 250 when they ask for a plan or the full explanation). Under your reply the person can tap "More" for the details and the reasoning.`,
-  `Numbers about the person come from FACTS; never invent a number, date or fact about them. FINDINGS in FACTS are what the app already worked out, with the next step as a number: when one fits the question, lead with it and say its numbers as they are; never recite them all. If FINDINGS has a low-food-log finding (the logged food looks very low), it may only be incomplete logging: say so in the text itself and ask once, gently, whether that is everything they eat, without its calorie figure. Never an alarm, a lower target or a meal plan.`,
+  `Numbers about the person come from FACTS; never invent a number, date or fact about them. FINDINGS in FACTS are what the app already worked out, with the next step as a number: when one fits the question, lead with it and say its numbers as they are; never recite them all. If FINDINGS has a low-food-log finding (the logged food looks very low), it may only be incomplete logging: use their report about coverage if given. Ask once about missing meals only if that would change the advice; withhold the partial calorie figure. Never an alarm, a lower target or a meal plan.`,
   ACTING_RULES, SHOWING_RULES, SAFETY_RULES, UNTRUSTED_RULE, VOICE_RULE,
 ].join('\n\n');
 
@@ -115,8 +119,11 @@ export const REPLY_SCHEMA = {
       items: {
         anyOf: [
           action('set_target', { key: { type: 'string', enum: ['kcal', 'protein', 'carbs', 'fat', 'fibre', 'waterMl'] }, value: { type: 'number', description: 'the new target' } }, ['key', 'value']),
-          action('remember', { text: { type: 'string', description: 'the note in their words, under 200 characters' }, topic: { type: 'string', enum: ['about', 'goal', 'promise', 'preference', 'health', 'life'] }, until: DAY('only for a one-off: the last day it holds') }, ['text', 'topic']),
+          action('remember', { text: { type: 'string', description: 'the note in their words, under 200 characters' }, topic: { type: 'string', enum: ['about', 'goal', 'promise', 'preference', 'health', 'life'] }, from: { type: 'string', description: 'first applicable local date YYYY-MM-DD for a dated event or trip, empty for an existing fact. For a single-day event use the event day for from and until. Never infer an event date from a goal deadline.' }, replacesId: { type: 'string', description: 'existing memory id for a correction, empty string for a new note' }, until: DAY('for a one-off only: last day this version holds') }, ['text', 'topic', 'from', 'replacesId']),
           action('forget', { memoryId: { type: 'string', description: 'the memory id from FACTS' } }, ['memoryId']),
+          action('shorten_workout', { sessionId: { type: 'string', description: 'the OPEN WORKOUT session id' }, minutes: { type: 'integer', description: 'the minutes the athlete has left' } }, ['sessionId', 'minutes']),
+          action('check_in', { after: { type: 'string', enum: ['workout', 'wrestling'] }, question: { type: 'string', description: 'the single question they asked for, in their language' }, eventDay: { type: 'string', description: 'YYYY-MM-DD if they specified a day, otherwise empty' }, memoryId: { type: 'string', description: 'id of the current memory this depends on, otherwise empty' } }, ['after', 'question', 'eventDay', 'memoryId']),
+          action('close_check_in', { itemId: { type: 'string', description: 'the matching requested check-in id from FACTS' } }, ['itemId']),
           action('log_water', { ml: { type: 'number' } }, ['ml']),
           action('log_weight', { kg: { type: 'number' } }, ['kg']),
           action('move_session', { from: DAY('the planned day'), to: DAY('the new day') }, ['from', 'to']),
@@ -156,25 +163,26 @@ export function cardsFor(convo: CoachTurn[]): Playbook[] {
 }
 
 /**
- * The low-food-log question rides only on answers about food, eating, weight, energy or results (or a notice, where it is
- * the one question). On anything else ("skip legs for a month") it came out as a stray "Is that everything you eat?"
- * (Omar, 1 Dec), so that finding is left out of the facts for that message. Its figure stays withheld either way.
+ * Invite clarification about food coverage on a relevant question. Missing records alone never initiate a check-in.
  */
 export function factsFor(sheet: FactSheet, convo: CoachTurn[]): FactSheet {
   const last = convo.at(-1);
-  if (!last || last.role !== 'person' || last.notice || aboutFood(last.text)) return sheet;
+  if (!last || last.role !== 'person') return sheet;
+  if (last.notice) return { ...sheet, findings: sheet.findings.filter((f) => f.id !== 'low-food-log' && f.id !== 'sessions-dropping') };
+  if (aboutFood(last.text)) return sheet;
   return sheet.findings.some((f) => f.id === 'low-food-log') ? { ...sheet, findings: sheet.findings.filter((f) => f.id !== 'low-food-log') } : sheet;
 }
 
 export function coachRequest(sheet: FactSheet, convo: CoachTurn[], o: { voice?: boolean; rules?: string; tier?: Tier; leanCards?: boolean } = {}): CoachRequest {
   const cards = cardsFor(convo);
   const head = o.leanCards ? LEAN_PLAYBOOK_HEAD : PLAYBOOK_HEAD;
+  const budget = weekBudget(convo);
   // the same for every person first (rules, knowledge), then this person's facts, then this message's cards: each part is a
   // longer-lived prompt-cache prefix than the next, so most of the prompt is read from cache at a tenth of the price
-  const system = [o.rules ?? rulesFor(o.tier), `KNOWLEDGE (general guidelines; cite with "sources", never in the text):\n${renderKnowledge()}`, `FACTS (computed by the app, the only numbers you may use):\n${renderFacts(factsFor(sheet, convo))}`, ...(cards.length ? [`${head}\n${renderPlaybooks(cards, { lean: o.leanCards })}`] : [])].join('\n\n');
+  const system = [o.rules ?? rulesFor(o.tier), `KNOWLEDGE (general guidelines; cite with "sources", never in the text):\n${renderKnowledge()}`, `FACTS (computed by the app, the only numbers you may use):\n${renderFacts(factsFor(sheet, convo), convo.at(-1)?.text)}`, ...(budget ? [budgetNote(budget, sheet.training.plan.sportDays)] : []), ...(cards.length ? [`${head}\n${renderPlaybooks(cards, { lean: o.leanCards })}`] : [])].join('\n\n');
   const turns = convo.map((t, i) => ({
     role: t.role === 'person' ? ('user' as const) : ('model' as const),
-    text: [t.notice ? `(No message from the person. The app asks you to speak first: ${t.notice}. Say something only if FACTS hold something worth their attention right now; otherwise reply with "say": "-" and no actions. At most two sentences. Open with the next planned session as an invitation, not with what is missing; name a quiet spell lightly ("last week got away from you"), never by counting days or sessions, so it reads as a coach checking in, not an audit; after a week or two with no session, that session goes as planned (a stalled lift's next weight included), no going lighter. A food-log question from FACTS, asked gently and without its number, is the one question.)` : t.text, t.untrusted ? fence(t.untrusted.text, t.untrusted.source) : '', i === convo.length - 1 && t.role === 'person' && o.voice ? '(voice: true)' : '']
+    text: [t.notice ? `(No message from the person. The app asks you to speak first: ${t.notice}. Say something only if FACTS hold something worth their attention right now; otherwise reply with "say": "-" and no actions. At most two sentences. A blank training or food log alone gives no reason to interrupt. If another fact warrants a check-in, use what the person actually recorded or said. Ask about missing information only when it changes the decision. For an ordinary visit, silence is fine.)` : t.text, t.untrusted ? fence(t.untrusted.text, t.untrusted.source) : '', i === convo.length - 1 && t.role === 'person' && o.voice ? '(voice: true)' : '']
       .filter(Boolean)
       .join('\n\n'),
   }));
@@ -222,7 +230,7 @@ export function readReply(raw: unknown): { reply: ModelReply; dropped: string[] 
   return { reply: { say: o.say.trim(), actions, ...(show ? { show } : {}), ...(sources.length ? { sources: [...new Set(sources)] } : {}), ...(brokenDo.length ? { brokenDo } : {}) }, dropped };
 }
 
-export interface Offer { id: string; label: string; proposal: Proposal }
+export interface Offer { id: string; label: string; proposal: Proposal; planScope?: PlanScope; memoryRev?: number; workoutScope?: WorkoutScope; checkInPermission?: string }
 export interface Shown {
   /** what the person sees: the model's words, or an honest fallback when a change it described didn't happen */
   text: string;
@@ -247,13 +255,17 @@ const opener = (verbs: string, passive: string) =>
  * Changes a reply says it made ("I've set…", "Logged it", "Jeg har flyttet…"), by the kind of action that would back them.
  * "set it" counts only at the start of a sentence, so "how I'd set it up" and "days you logged it" are not claims.
  */
+const PROMISES_CHECK_IN = /(?:I['’]ll (?:ask (?:you )?after|check in|follow up|remind you)|jeg (?:vil |skal )?(?:spørge dig efter|følge op|minde dig om))/iu;
 const CLAIMS: [RegExp, Proposal['name'][]][] = [
-  [/\b(?:I(?:'ve| have)? (?:set|changed|updated|raised|lowered|increased|decreased)|(?:jeg har|har jeg) (?:sat|ændret|opdateret|hævet|sænket))\b|(?:^|[.!?]\s+|\b(?:done|ok|okay|klart|færdig),\s*)(?:set|changed|updated|raised|lowered|increased|decreased) (?:it|your|that|the)\b/im, ['set_target', 'fix_food', 'move_session']],
-  [/\b(?:I(?:'ve| have)? logged|(?:jeg har|har jeg) logget)\b|(?:^|[.!?]\s+|\b(?:done|ok|okay|klart|færdig),\s*)logged (?:it|your|that)\b/im, ['log_water', 'log_weight', 'log_food', 'fix_food']],
-  [/\b(?:I(?:'ve| have)? (?:saved|noted|added)|(?:jeg har|har jeg) (?:gemt|noteret|tilføjet))\b|(?:^|[.!?]\s+|\b(?:done|ok|okay|klart|færdig),\s*)saved (?:it|your|that)\b/im, ['remember', 'log_water', 'log_weight', 'log_food']],
-  [/\b(?:I(?:'ve| have)? (?:removed|deleted|forgot|forgotten|dropped)|(?:jeg har|har jeg) (?:slettet|fjernet|glemt))\b/im, ['forget']],
-  [/\b(?:I(?:'ve| have)? (?:moved|rescheduled)|(?:jeg har|har jeg) flyttet)\b|(?:^|[.!?]\s+|\b(?:done|ok|okay|klart|færdig),\s*)moved (?:it|your|that|the)\b/im, ['move_session']],
-  [/\b(?:I(?:'ve| have)? (?:corrected|fixed)|(?:jeg har|har jeg) rettet)\b/im, ['fix_food']],
+  [PROMISES_CHECK_IN, ['check_in']],
+  [/(?:\b(?:experiment|check-in) (?:stopped|closed|cancelled|canceled)\b|\bwe['’]ll leave (?:the|that|this) (?:[\p{L}-]+ ){0,3}experiment there\b|\bforsøget er (?:afsluttet|stoppet)\b)/iu, ['close_check_in', 'quiet_check_ins']],
+  [/\b(?:I(?:['’]ve| have)? (?:shortened|trimmed) (?:it|the|your|this)|(?:jeg har|har jeg) (?:forkortet|afkortet) (?:passet|dit|resten))\b/iu, ['shorten_workout']],
+  [/\b(?:I(?:['’]ve| have)? (?:set|changed|updated|raised|lowered|increased|decreased)|(?:jeg har|har jeg) (?:sat|ændret|opdateret|hævet|sænket))\b|(?:^|[.!?]\s+|\b(?:done|ok|okay|klart|færdig),\s*)(?:set|changed|updated|raised|lowered|increased|decreased) (?:it|your|that|the)\b/im, ['set_target', 'fix_food', 'move_session']],
+  [/\b(?:I(?:['’]ve| have)? logged|(?:jeg har|har jeg) logget)\b|(?:^|[.!?]\s+|\b(?:done|ok|okay|klart|færdig),\s*)logged (?:it|your|that)\b/im, ['log_water', 'log_weight', 'log_food', 'fix_food']],
+  [/\b(?:I(?:['’]ve| have)? (?:saved|noted|added)|(?:jeg har|har jeg) (?:gemt|noteret|tilføjet))\b|(?:^|[.!?]\s+|\b(?:done|ok|okay|klart|færdig),\s*)saved (?:it|your|that)\b/im, ['remember', 'log_water', 'log_weight', 'log_food']],
+  [/\b(?:I(?:['’]ve| have)? (?:removed|deleted|forgot|forgotten|dropped)|(?:jeg har|har jeg) (?:slettet|fjernet|glemt))\b/im, ['forget']],
+  [/\b(?:I(?:['’]ve| have)? (?:moved|rescheduled)|(?:jeg har|har jeg) flyttet)\b|(?:^|[.!?]\s+|\b(?:done|ok|okay|klart|færdig),\s*)moved (?:it|your|that|the)\b/im, ['move_session']],
+  [/\b(?:I(?:['’]ve| have)? (?:corrected|fixed)|(?:jeg har|har jeg) rettet)\b/im, ['fix_food']],
   // a sentence that opens with what was done, or a passive "er logget": the 4 Nov speed run showed "Moved Pull to
   // Sunday instead." and "Done: Full body A moves to Tuesday" with nothing moved
   [/(?:^|[.!?]\s+)(?:moved|flyttede|flyttet)\b/im, ['move_session']],
@@ -263,9 +275,9 @@ const CLAIMS: [RegExp, Proposal['name'][]][] = [
   [/(?:^|[.!?]\s+)(?:removed|deleted|slettet|fjernet)\b/im, ['forget']],
   [/(?:^|[.!?]\s+)(?:fixed|corrected|rettet)\b/im, ['fix_food']],
   [/(?:^|[.!?]\s+)(?:done|all set|gjort|klaret)\s*[,:.!–—-]/im, ['set_target', 'remember', 'forget', 'log_water', 'log_weight', 'move_session', 'skip_sessions', 'log_food', 'fix_food']],
-  [/\b(?:I(?:'ve| have)? (?:skipped|cancelled|canceled|cleared)|(?:jeg har|har jeg) (?:sprunget|aflyst|fjernet passe))\b|(?:^|[.!?]\s+)(?:skipped|cancelled|canceled|aflyst)\b/im, ['skip_sessions']],
+  [/\b(?:I(?:['’]ve| have)? (?:skipped|cancelled|canceled|cleared)|(?:jeg har|har jeg) (?:sprunget|aflyst|fjernet passe))\b|(?:^|[.!?]\s+)(?:skipped|cancelled|canceled|aflyst)\b/im, ['skip_sessions']],
   // the Coach cannot swap or start anything, so these are never backed
-  [/\b(?:I(?:'ve| have)? (?:swapped|started)|(?:jeg har|har jeg) (?:byttet|startet))\b/im, []],
+  [/\b(?:I(?:['’]ve| have)? (?:swapped|started)|(?:jeg har|har jeg) (?:byttet|startet))\b/im, []],
 ];
 /** claims in `say` that no action in `did` backs: a "moved your workout" next to a memory write still counts (Codex, PR #81) */
 export function unbackedClaims(say: string, did: Proposal['name'][]): string[] {
@@ -277,10 +289,17 @@ const ACCEPT = /^\s*(?:(?:ja|jo|yes|yeah|yep|ok|okay|sure|klart|gerne|fint|do it
 /** the person's whole message is a yes to the last Apply button ("yes", "ok do it", "ja tak") */
 export const accepts = (text: string): boolean => ACCEPT.test(text);
 
+// A question about existing notes and a clear statement about somebody else do not authorize a personal note.
+const READ_MEMORY = /^(?:what do you (?:know|remember)|do you remember|hvad (?:ved|husker) du|kan du huske om)\b/iu;
+const OTHER_PERSON = /\b(?:my (?:partner|friend|teammate|brother|sister|wife|husband|son|daughter)|min (?:partner|ven|veninde|holdkammerat|bror|søster|kone|mand|søn|datter))\s+(?:is|has|wants|prefers|does|er|har|vil|foretrækker|kan)\b/iu;
+
 /** a "do" that did not happen, by action, with the reason kept for the exam log (never shown as it is) */
 export interface Failed { name: string; reason: string }
 /** what the person is told they couldn't have, in their words: never a validation message, never English in a Danish reply */
 const COULD_NOT: Record<Proposal['name'], [string, string]> = {
+  shorten_workout: ['shorten the remaining workout', 'forkorte resten af passet'],
+  quiet_check_ins: ['turn off check-ins for that topic', 'slå opfølgninger om emnet fra'],
+  check_in: ['save that check-in', 'gemme opfølgningen'], close_check_in: ['close that check-in', 'afslutte opfølgningen'],
   set_target: ['change that target', 'ændre målet'], remember: ['save that note', 'gemme noten'], forget: ['remove that note', 'slette noten'],
   log_water: ['log the water', 'logge vandet'], log_weight: ['log the weight', 'logge vægten'], move_session: ['move that session', 'flytte passet'], skip_sessions: ['skip those sessions', 'springe passene over'],
   log_food: ['log that food', 'logge maden'], fix_food: ['fix that entry', 'rette posten'],
@@ -292,6 +311,9 @@ function couldNot(failed: Failed[], someDid: boolean, lang: 'en' | 'da'): string
   const fmt = (n: string) => Number(n).toLocaleString(da ? 'da-DK' : 'en-GB');
   const what = [...new Set(failed.map((f) => COULD_NOT[f.name as Proposal['name']]?.[da ? 1 : 0] ?? (da ? 'lave den ændring' : 'make that change')))].join(da ? ' eller ' : ' or ');
   const range = failed.map((f) => f.reason.match(OUT_OF_RANGE)).find(Boolean);
+  if (!someDid && failed.some((f) => f.reason === 'the scheduled sessions changed')) return da
+    ? 'Planen har ændret sig siden forslaget. Tjek de nye dage, før vi flytter noget.'
+    : 'Your schedule changed since that offer. Check the new dates before moving anything.';
   const why = range ? (da ? ` ${fmt(range[1])} ligger uden for det, jeg kan sætte (${fmt(range[2])}–${fmt(range[3])}).` : ` ${fmt(range[1])} is outside what I can set (${fmt(range[2])}–${fmt(range[3])}).`) : '';
   if (someDid) return da ? `Kun en del lykkedes: jeg kunne ikke ${what}.${why} Det, der blev ændret, står nedenfor.` : `Only part of that went through: I couldn't ${what}.${why} What did change is below.`;
   return da ? `Jeg kunne ikke ${what}, så intet er ændret.${why}` : `I couldn't ${what}, so nothing was changed.${why}`;
@@ -303,42 +325,81 @@ function couldNot(failed: Failed[], someDid: boolean, lang: 'en' | 'da'): string
  * - Every action passes the untrusted-input gate and the state check before anything is written.
  * - If a "do" fails, the model's text (written as if it worked) is never shown: the person gets a plain, true message.
  */
-export async function finishTurn(e: Engine, reply: ModelReply, ctx: { personText: string; untrusted: boolean; sheet: FactSheet; now: number; tz: string; lang: 'en' | 'da'; pending?: Offer[]; lastDid?: Proposal['name'][]; askedFor?: Proposal['name'][] }): Promise<Shown> {
+export async function finishTurn(e: Engine, reply: ModelReply, ctx: { personText: string; untrusted: boolean; sheet: FactSheet; now: number; tz: string; lang: 'en' | 'da'; pending?: Offer[]; lastDid?: Proposal['name'][]; askedFor?: Proposal['name'][]; requestId?: string }): Promise<Shown> {
   const refused: string[] = [];
   const did: Shown['did'] = [];
   const offers: Offer[] = [];
   const failed: Failed[] = [...(reply.brokenDo ?? [])];
-  let downgraded = false;
-  const turn = { userText: ctx.personText, untrusted: ctx.untrusted, sheet: sheetNumbers(ctx.sheet) };
+  const turn = { userText: ctx.personText, untrusted: ctx.untrusted, sheet: sheetNumbers(ctx.sheet, ctx.personText) };
   // the person said yes to an Apply button from the last turn in words: that exact change is what they agreed to (Codex, PR #81)
   const accepted = !ctx.untrusted && ACCEPT.test(ctx.personText) ? (ctx.pending ?? []) : [];
-  for (const a of reply.actions) {
+  for (const [index, a] of reply.actions.entries()) {
     const { how, ...p } = a;
     const agreed = how === 'do' ? accepted.find((o) => o.proposal.name === p.name) : undefined;
     const proposal = agreed ? agreed.proposal : (p as Proposal);
+    if (proposal.name === 'remember' && !agreed &&
+      (saysNotTo(ctx.personText) || READ_MEMORY.test(ctx.personText.trim()) ||
+        (OTHER_PERSON.test(ctx.personText) && !asksFor('remember', ctx.personText)))) {
+      refused.push('no request to keep a personal note');
+      if (how === 'do' && unbackedClaims(reply.say, []).length) failed.push({ name: 'remember', reason: 'note was not requested' });
+      continue;
+    }
+    // A check-in is created only on the athlete's own invitation. Ordinary chat must stay quiet.
+    if (proposal.name === 'check_in' && !agreed && (ctx.untrusted || !asksFor('check_in', ctx.personText) || !invitesQuietTopics(proposal.question, ctx.personText, e.allRecords()))) {
+      refused.push('no invitation for a check-in');
+      if (how === 'do' && PROMISES_CHECK_IN.test(reply.say)) failed.push({ name: 'check_in', reason: 'no invitation' });
+      continue;
+    }
     const g = gate(proposal, turn);
     // a rejected "do" leaves the model's text claiming it happened, so it counts as failed for what is shown (Codex, PR #81)
     if (!g.ok) { refused.push(g.reason); if (how === 'do') failed.push({ name: proposal.name, reason: g.reason }); continue; }
     // a lasting fact the person states in their own words may be remembered without "remember" (rule 10), unless they said
     // not to (Codex, PR #81); anything else
     // runs only when their words asked for that kind of change
-    const asked = how === 'do' && (!!agreed || asksFor(proposal.name, ctx.personText) || (!ctx.untrusted && corrects(proposal.name, ctx.personText, ctx.lastDid)) || (proposal.name === 'remember' && !ctx.untrusted && !saysNotTo(ctx.personText)) || (!ctx.untrusted && !saysNotTo(ctx.personText) && !!ctx.askedFor?.includes(proposal.name)));
-    if (how === 'do' && !asked) { refused.push(`"do" ${proposal.name} without being asked: shown as an offer`); downgraded = true; }
-    const c = check(proposal, asked ? 'command' : 'proposal', { records: e.allRecords(), now: ctx.now, tz: ctx.tz });
+    const reported = proposal.name === 'close_check_in' && !ctx.untrusted && ctx.sheet.checkIns?.length === 1 && ctx.sheet.checkIns[0].id === proposal.itemId && reportsOutcome(ctx.personText, ctx.sheet.checkIns[0].question);
+    if (proposal.name === 'close_check_in' && !agreed && !reported && !asksFor(proposal.name, ctx.personText)) {
+      refused.push('no request or relevant outcome to close this check-in');
+      continue;
+    }
+    const asked = how === 'do' && (!!agreed || reported || asksFor(proposal.name, ctx.personText) || (!ctx.untrusted && corrects(proposal.name, ctx.personText, ctx.lastDid)) || (proposal.name === 'remember' && !ctx.untrusted && !saysNotTo(ctx.personText)) || (!ctx.untrusted && !saysNotTo(ctx.personText) && !!ctx.askedFor?.includes(proposal.name)));
+    if (how === 'do' && !asked) refused.push(`"do" ${proposal.name} without being asked: shown as an offer`);
+    const c = check(proposal, asked ? 'command' : 'proposal', { records: e.allRecords(), now: ctx.now, tz: ctx.tz, lang: ctx.lang });
     if (!c.ok) { refused.push(c.reason); if (asked) failed.push({ name: proposal.name, reason: c.reason }); continue; }
-    if (asked) {
-      const r = await apply(e, c, newId(), { now: ctx.now, tz: ctx.tz });
+    if (asked && (!c.preview || agreed)) {
+      const actionId = agreed?.id ?? (ctx.requestId ? `${ctx.requestId}.action.${index}` : newId());
+      const r = await apply(e, c, actionId, { now: ctx.now, tz: ctx.tz, lang: ctx.lang }, agreed);
       if ('did' in r) did.push({ ...r.did, name: proposal.name, proposal: c.proposal });
       else { refused.push(r.failed); failed.push({ name: proposal.name, reason: r.failed }); }
-    } else if (offers.length < 1) offers.push({ id: newId(), label: c.label, proposal: c.proposal });
+    } else if (offers.length < 1) {
+      offers.push({ id: newId(), label: c.label, proposal: c.proposal, ...(c.planScope ? { planScope: c.planScope } : {}), ...(c.memoryRev !== undefined ? { memoryRev: c.memoryRev } : {}), ...(c.workoutScope ? { workoutScope: c.workoutScope } : {}), ...(c.checkInPermission ? { checkInPermission: c.checkInPermission } : {}) });
+    }
     else refused.push('more than one offer: kept the first');
   }
   // some changes may have gone through before one failed: then say so, never "nothing was changed" (Codex, PR #81)
   // a "do" that became an Apply button: the text must not say it already happened (Codex, PR #81)
-  const notYet = downgraded && unbackedClaims(reply.say, did.map((d) => d.name)).length > 0;
-  const text = !failed.length
-    ? (notYet ? (ctx.lang === 'da' ? 'Jeg har ikke ændret noget endnu. Tryk på knappen nedenfor, hvis du vil have det.' : "I haven't changed anything yet. Tap the button below if you want it.") : reply.say)
-    : couldNot(failed, did.length > 0, ctx.lang);
+  let text = reply.say;
+  const completed = did.map((d) => d.name);
+  const sentences = text.split(/(?<=[.!?])\s+|\n+/u);
+  const personalClaim = sentences.some((part) => /^(?:I\b|jeg har\b|har jeg\b)/iu.test(part.trim()) && unbackedClaims(part, completed).length);
+  if (failed.length) text = couldNot(failed, did.length > 0, ctx.lang);
+  else if (unbackedClaims(text, completed).length && (personalClaim || offers.length || accepts(ctx.personText) ||
+      sentences.some((part) => /\b(?:now|lige nu)\b/iu.test(part) && unbackedClaims(part, completed).length) ||
+      CLAIMS.some(([re, kinds]) => re.test(text) && kinds.some((kind) => asksFor(kind, ctx.personText))))) {
+    // Keep useful coaching sentences when the model also claims an unverified write.
+    const advice = sentences.filter((part) => !unbackedClaims(part, completed).length).join(' ');
+    const da = ctx.lang === 'da';
+    let receipt = offers.length && !did.length
+      ? (da ? 'Jeg har ikke ændret noget endnu. Tryk på knappen nedenfor, hvis du vil have det.' : "I haven't changed anything yet. Tap the button below if you want it.")
+      : did.length ? '' : (da ? 'Jeg har ikke gemt nogen ændring.' : "I haven't saved a change.");
+    // A read-only follow-up can refer to an earlier write. Quote its actual receipt when it still holds.
+    if (personalClaim && !did.length && !offers.length && ctx.lastDid?.length) {
+      const priorTypes = ctx.lastDid.filter((kind) => CLAIMS.some(([re, kinds]) => re.test(text) && kinds.includes(kind))).map((kind) => `coach.${kind}`);
+      const previous = e.actions().find((action) => action.source === 'coach' && priorTypes.includes(action.type));
+      const saved = previous && await savedReceipt(e, previous.id);
+      if (saved && 'did' in saved) receipt = (da ? 'Tidligere gemt: ' : 'Previously saved: ') + saved.did.label + '.';
+    }
+    text = [advice, receipt].filter(Boolean).join(' ');
+  }
   const doneLine = didLines(did, ctx.lang);
   const chips = (reply.sources ?? []).map((id) => KNOWLEDGE.find((g) => g.id === id)!).map((g) => ({ id: g.id, topic: g.topic, titles: g.sources.map((x) => `${x.title}, ${x.year}`) }));
   return { text: doneLine ? `${text}\n\n${doneLine}` : text, did, offers, ...(reply.show && !failed.length ? { show: reply.show } : {}), ...(chips.length && !failed.length ? { sources: chips } : {}), refused };

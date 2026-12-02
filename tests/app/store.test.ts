@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import type { Engine } from '../../src/engine/engine';
 import { setsOf } from '../../src/engine/workout';
-import { Saver, openDraft, type Snap } from '../../src/app/store';
+import { Saver, openDraft, syncOps, finishOps, type Snap } from '../../src/app/store';
 import { fresh } from '../engine/helpers';
 
 const open: Engine[] = [];
@@ -56,6 +56,73 @@ describe('saving the workout', () => {
     const s = sets(e, saver.id!);
     expect(s.map((x) => x.sets.length)).toEqual([2]);
     expect(s[0].sets[0].done).toBeDefined();
+  });
+
+  it.each(['log first', 'trim first'])('a second tab logs an omitted set while the workout shortens (%s)', async (order) => {
+    const { e, idb, name, c, saver } = await setup();
+    const other = await fresh({ idb, name, c }); open.push(other.e);
+    const id = saver.id!;
+    const original = openDraft(e.allRecords())!.snap;
+    const shorter = { ...original, lifts: [{ ...original.lifts[0], sets: original.lifts[0].sets.slice(0, 1) }] };
+    const trim = syncOps(e.allRecords(), id, shorter, c.now(), original);
+    const logged = structuredClone(original);
+    const performed = logged.lifts[1].sets[1];
+    performed.done = true;
+    performed.reps = 6;
+    const log = syncOps(other.e.allRecords(), id, logged, c.now(), original);
+    const trimIt = () => e.commit({ id: 'trim', type: 'session.sync', label: 'Shorten', ops: trim });
+    const logIt = () => other.e.commit({ type: 'session.sync', label: 'Log', ops: log });
+    for (const write of order === 'log first' ? [logIt, trimIt] : [trimIt, logIt]) {
+      expect((await write()).status).toBe('saved');
+    }
+    await e.reload();
+    const kept = openDraft(e.allRecords())!.snap;
+    expect(kept.lifts[1].sets).toEqual([{ id: performed.id, done: true, kg: 47.5, reps: 6 }]);
+    expect(kept.lifts[1].id).toBe(original.lifts[1].id);
+    const finished = e.get<'set'>(performed.id!)!.done;
+
+    const restarted = new Saver(e);
+    const resumed = restarted.draft(c.now())!.snap;
+    resumed.lifts[0].sets[0].done = true;
+    restarted.sync(resumed, 'Another set');
+    await settle(e);
+    expect((await e.undo('trim')).status).toBe('saved');
+    expect(e.get<'set'>(performed.id!)!.done).toEqual(finished);
+    expect(e.get<'set'>(resumed.lifts[0].sets[0].id!)!.done).toBeDefined();
+    expect(sets(e, id).map(group => group.sets.length)).toEqual([3, 2]);
+  });
+
+  it('trimming an already performed last set preserves its original id, time and effort after reopening', async () => {
+    const { e, c, saver } = await setup();
+    const original = openDraft(e.allRecords())!.snap;
+    const setId = original.lifts[1].sets[1].id!;
+    const actual = { kg: 45, reps: 7, rir: 2, at: c.now() };
+    await e.commit({ type: 'set.tick', label: 'Out of order', ops: [{ op: 'update', id: setId, set: { done: actual } }] });
+    saver.sync({ name: 'Push', lifts: [original.lifts[0]] }, 'Trim');
+    await settle(e);
+    expect(openDraft(e.allRecords())!.snap.lifts[1].sets.map(s => s.id)).toEqual([setId]);
+    expect(e.get<'set'>(setId)!.done).toEqual(actual);
+  });
+
+  it.each(['finish first', 'log first'])('a finish racing a logged set leaves it performed and unskipped (%s)', async order => {
+    const { e, idb, name, c, saver } = await setup();
+    const other = await fresh({ idb, name, c }); open.push(other.e);
+    const id = saver.id!;
+    const original = openDraft(e.allRecords())!.snap;
+    const logged = structuredClone(original);
+    const target = logged.lifts[0].sets[1];
+    target.done = true;
+    const log = syncOps(other.e.allRecords(), id, logged, c.now(), original);
+    const finish = finishOps(e.allRecords(), id, c.now());
+    const finishIt = () => e.commit({ type: 'session.finish', label: 'Finish', ops: finish });
+    const logIt = () => other.e.commit({ type: 'session.sync', label: 'Log', ops: log });
+    for (const write of order === 'finish first' ? [finishIt, logIt] : [logIt, finishIt]) {
+      expect((await write()).status).toBe('saved');
+    }
+    await e.reload();
+    expect(e.get<'set'>(target.id!)?.done).toMatchObject({ kg: target.kg, reps: target.reps });
+    expect(e.get<'set'>(target.id!)?.skipped).toBeUndefined();
+    expect(e.get<'session'>(id)?.state).toBe('finished');
   });
 
   it('finishing marks what was not done as skipped and ends the session', async () => {

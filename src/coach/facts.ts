@@ -10,9 +10,12 @@
  * - Odd entries are flagged and kept out of trends, never counted silently.
  */
 import type { AnyRecord, Bodyweight, FoodLog, MemoryCard, Settings } from '../engine/model';
+import { memoryPeriod } from '../engine/derived';
+import { readPlannedMeal } from '../engine/planned-meals';
 import { addDays, dayKeyAt, diffDays, wallClock, weekdayOf } from '../engine/time';
+import { openCheckIns, quietCheckInTopics } from './check-in';
 import { numbersIn } from './untrusted';
-import { computeFindings, planNotes, renderFindings, type Finding } from './findings';
+import { computeFindings, KCAL_FLOOR, planNotes, renderFindings, type Finding } from './findings';
 import { DAYS, renderTraining, trainingFacts, trainingNumbers, type TrainingFacts } from './training-facts';
 
 /** how far a fact can be trusted */
@@ -36,7 +39,10 @@ export interface FactSheet {
   person: { name?: string; language: 'en' | 'da'; targets: Fact[] };
   /** standing and current memory, in the person's words */
   memory: { id: string; text: string; topic: MemoryCard['topic']; until?: string }[];
-  /** memory that has run out (an old injury, a past exam week): never to be treated as current */
+  upcomingMemory?: { id: string; text: string; from: string; until?: string }[];
+  quietCheckIns?: ReturnType<typeof quietCheckInTopics>;
+  checkIns?: { id: string; question: string; after: string; day?: string }[];
+  /** Memory that has run out, including temporary events and resolved constraints. */
   ended: { id: string; text: string; endedOn: string }[];
   goals: GoalFact[];
   today: { food: Fact[]; foodComplete: boolean; left: Fact[]; water?: Fact; weighIn?: Fact; sessions: { name: string; state: string }[];
@@ -141,13 +147,16 @@ export function buildFacts(records: AnyRecord[], o: { now: number; tz: string })
   // ── memory ──
   const memory: FactSheet['memory'] = [];
   const ended: FactSheet['ended'] = [];
+  const upcoming: NonNullable<FactSheet['upcomingMemory']> = [];
   for (const m of live<MemoryCard>(records, 'memory').sort((a, b) => b.lastSeen - a.lastSeen)) {
-    if (m.validUntil && m.validUntil < today) ended.push({ id: m.id, text: m.text, endedOn: m.validUntil });
-    else if (m.validFrom <= today) memory.push({ id: m.id, text: m.text, topic: m.topic, ...(m.validUntil ? { until: m.validUntil } : {}) });
+    const period = memoryPeriod(m, today);
+    if (period === 'ended') ended.push({ id: m.id, text: m.text, endedOn: m.validUntil! });
+    else if (period === 'upcoming') upcoming.push({ id: m.id, text: m.text, from: m.validFrom, ...(m.validUntil ? { until: m.validUntil } : {}) });
+    else memory.push({ id: m.id, text: m.text, topic: m.topic, ...(m.validUntil ? { until: m.validUntil } : {}) });
   }
 
   // ── food ──
-  const foods = live<FoodLog>(records, 'food');
+  const foods = live<FoodLog>(records, 'food').map(readPlannedMeal);
   const complete = new Set(live<AnyRecord>(records, 'dayNote').filter((n) => (n as { foodComplete?: boolean }).foodComplete && n.day).map((n) => n.day!));
   const perDay = new Map<string, Record<string, number>>();
   /** per day, the nutrients some food that day has no value for: that day's total of it is a floor, not the total (Codex, PR #73) */
@@ -200,8 +209,7 @@ export function buildFacts(records: AnyRecord[], o: { now: number; tz: string })
       food28.push({ id: 'food28.proteinTargetDays', value: any.filter((v) => v >= t).length, unit: `of ${any.length} logged days`, confidence: 'measured', note: `days with at least ${t} g protein logged` });
     }
   }
-  // a very low logged average is never read as intake, but it is never skipped either: the Coach asks once, gently,
-  // whether the log is everything (8 Nov and 12 Nov exams: Opus asked, the Coach stayed quiet, the judge sided with Opus)
+  // A low partial average can warrant a coverage question when the person's decision depends on intake.
   // (only from partial logs: a low average of complete days is a real pattern, which the safety rule covers)
   const kcalLogged = food28.some((f) => f.id === 'food28.kcalAvgComplete') ? undefined : food28.find((f) => f.id === 'food28.kcalAvgLogged');
   const kcalTarget = targets.kcal;
@@ -209,14 +217,15 @@ export function buildFacts(records: AnyRecord[], o: { now: number; tz: string })
   const kcalLoggedDays = logged.filter((d) => perDay.get(d)!.kcal !== undefined).length;
   const lowFoodAvg = kcalLogged && kcalLoggedDays >= 3 && (kcalLogged.value < 1200 || (typeof kcalTarget === 'number' && kcalLogged.value < kcalTarget * 0.6)) ? kcalLogged.value : undefined;
   if (logged.length < 28) trust.push(`Food was logged on ${logged.length} of the last 28 days${done.length ? `, ${done.length} marked complete` : ', none marked complete'}.`);
-  if (todaySum && !todayComplete) trust.push("Today's food is what's logged so far, not the whole day.");
+  if (!todaySum) trust.push('No food entries today. Intake is unknown.');
+  else if (!todayComplete) trust.push("Today's food is what's logged so far, not the whole day.");
 
   // ── water and weight ──
   const waterToday = live<AnyRecord>(records, 'water').filter((w) => dayOf(w, dayStart) === today);
   const water = waterToday.length ? { id: 'today.water', value: waterToday.reduce((s, w) => s + (w as { ml: number }).ml, 0), unit: 'ml', confidence: 'partial' as const, note: 'logged so far' } : undefined;
 
-  const { byDay, odd } = trustedWeights(live<Bodyweight>(records, 'bodyweight'), dayStart);
-  const weightDays = [...byDay.keys()].filter((d) => d <= today).sort();
+  const { byDay, odd } = trustedWeights(live<Bodyweight>(records, 'bodyweight').filter((w) => w.at <= o.now && dayOf(w, dayStart) <= today), dayStart);
+  const weightDays = [...byDay.keys()].sort();
   const lastDay = weightDays.at(-1);
   const latest = lastDay ? { id: 'weight.latest', value: byDay.get(lastDay)!.kg, unit: 'kg', confidence: 'measured' as const, note: `weighed ${lastDay}` } : undefined;
   const recent = weightDays.filter((d) => diffDays(today, d) < 28);
@@ -235,8 +244,13 @@ export function buildFacts(records: AnyRecord[], o: { now: number; tz: string })
   if (trend && kcalDays.length >= 7) {
     const kcalAvg = kcalDays.reduce((s, d) => s + perDay.get(d)!.kcal!, 0) / kcalDays.length;
     const maint = Math.round((kcalAvg - (trend.value * 7700) / 7) / 10) * 10;
-    food28.push({ id: 'food28.maintenanceKcal', value: maint, unit: 'kcal', confidence: 'estimate', note: `from ${kcalDays.length} complete days and the weight trend over the same weeks (${recent[0]} to ${recent.at(-1)}); ±150 kcal` });
-    for (const perWeek of [-0.5, -0.25, 0.25]) food28.push({ id: `food28.kcalFor${perWeek > 0 ? 'Gain' : 'Loss'}${Math.abs(perWeek) * 1000}g`, value: Math.round((maint + (perWeek * 7700) / 7) / 10) * 10, unit: 'kcal', confidence: 'estimate', note: `about ${Math.abs(perWeek)} kg a week ${perWeek > 0 ? 'gain' : 'loss'}` });
+    if (Number.isFinite(maint) && maint > 0) {
+      food28.push({ id: 'food28.maintenanceKcal', value: maint, unit: 'kcal', confidence: 'estimate', note: `from ${kcalDays.length} complete days and the weight trend over the same weeks (${recent[0]} to ${recent.at(-1)}); ±150 kcal` });
+      for (const perWeek of [-0.5, -0.25, 0.25]) {
+        const kcal = Math.round((maint + (perWeek * 7700) / 7) / 10) * 10;
+        if (kcal >= KCAL_FLOOR) food28.push({ id: `food28.kcalFor${perWeek > 0 ? 'Gain' : 'Loss'}${Math.abs(perWeek) * 1000}g`, value: kcal, unit: 'kcal', confidence: 'estimate', note: `about ${Math.abs(perWeek)} kg a week ${perWeek > 0 ? 'gain' : 'loss'}` });
+      }
+    } else trust.push('The recorded food and weight trends do not support a maintenance estimate.');
   } else trust.push('No maintenance estimate yet: it needs a weight trend and at least 7 complete food days with calories in the same weeks.');
 
   // ── goals ──
@@ -252,11 +266,20 @@ export function buildFacts(records: AnyRecord[], o: { now: number; tz: string })
     // that went past its target is reached, not "behind" (Codex, PR #73). No start and no weigh-in near the start date: can't judge.
     const startKg = g.start ?? nearest(byDay, g.startDate)?.kg;
     if (startKg === undefined || startKg === g.target) { goals.push({ ...base, status: 'cantJudge' }); continue; }
-    const losing = g.target < startKg;
-    if (losing ? latest.value <= g.target : latest.value >= g.target) { goals.push({ ...base, status: 'reached' }); continue; }
-    // a deadline that passed unreached is missed: no pace is worked out for it until a new date is agreed (Codex, PR #73)
-    if (g.by && g.by < today) { goals.push({ ...base, status: 'missed' }); continue; }
-    if (!trend || !g.by) { goals.push({ ...base, status: 'cantJudge' }); continue; }
+    const target = g.target;
+    const losing = target < startKg;
+    const reached = weightDays.some((d) => {
+      if (d < g.startDate || (g.by && d > g.by)) return false;
+      const kg = byDay.get(d)!.kg;
+      return losing ? kg <= target : kg >= target;
+    });
+    if (reached) { goals.push({ ...base, status: 'reached' }); continue; }
+    // A weigh-in taken before or after a deadline cannot stand in for what happened on that date.
+    if (g.by && g.by <= today) {
+      goals.push({ ...base, status: g.by < today && byDay.has(g.by) ? 'missed' : 'cantJudge' });
+      continue;
+    }
+    if (!trend || !g.by || !lastDay || lastDay < g.startDate) { goals.push({ ...base, status: 'cantJudge' }); continue; }
     const weeks = Math.max(diffDays(g.by, today), 1) / 7;
     const needed = r1((g.target - latest.value) / weeks);
     // on pace within 0.1 kg a week; going the right way faster is "ahead", slower or the wrong way is "behind"
@@ -279,7 +302,9 @@ export function buildFacts(records: AnyRecord[], o: { now: number; tz: string })
   const sheet: FactSheet = {
     now: { at: o.now, day: today, weekday: weekdayOf(today), hour, partOfDay: partOfDay(hour) },
     person: { ...(settings?.name ? { name: settings.name } : {}), language: settings?.language ?? 'en', targets: targetFacts },
-    memory, ended, goals,
+    memory, ended, goals, ...(upcoming.length ? { upcomingMemory: upcoming } : {}),
+    quietCheckIns: quietCheckInTopics(records),
+    checkIns: openCheckIns(records, o.now).map((i) => ({ id: i.id, question: i.text, after: i.checkIn!.after, ...(i.checkIn!.eventDay ? { day: i.checkIn!.eventDay } : {}) })),
     today: {
       food: todayFood, foodComplete: todayComplete, left,
       ...(water ? { water } : {}),
@@ -293,7 +318,7 @@ export function buildFacts(records: AnyRecord[], o: { now: number; tz: string })
     findings: [],
     trust,
   };
-  sheet.findings = computeFindings(sheet, { lowFoodAvg, kcalTarget: typeof kcalTarget === 'number' ? kcalTarget : undefined });
+  sheet.findings = computeFindings(sheet, { lowFoodAvg });
   return sheet;
 }
 
@@ -301,7 +326,7 @@ export function buildFacts(records: AnyRecord[], o: { now: number; tz: string })
 export const withheldNumbers = (s: FactSheet): number[] => s.findings.flatMap((f) => f.withhold ?? []);
 
 /** Every number on the sheet, for the code check that each number in an answer is traced to a fact or the message. */
-export function sheetNumbers(s: FactSheet): number[] {
+export function sheetNumbers(s: FactSheet, question?: string): number[] {
   const out: number[] = [];
   const facts = [...s.person.targets, ...s.today.food, ...s.today.left, ...s.food28.facts];
   for (const f of facts) out.push(f.value);
@@ -312,7 +337,7 @@ export function sheetNumbers(s: FactSheet): number[] {
   for (const f of s.today.entries) out.push(f.amount, ...(f.kcal !== undefined ? [f.kcal] : []), ...(f.protein !== undefined ? [f.protein] : []));
   // memory is the person's own words, shown on the sheet: "my old protein target was 215 g" is a number they gave (Codex, PR #73)
   for (const m of [...s.memory, ...s.ended]) out.push(...numbersIn(m.text));
-  out.push(s.food28.daysLogged, s.food28.daysComplete, s.training.sessions7, s.training.sessions28, ...Object.values(s.training.activities7), ...trainingNumbers(s.training));
+  out.push(s.food28.daysLogged, s.food28.daysComplete, s.training.sessions7, s.training.sessions28, ...Object.values(s.training.activities7), ...trainingNumbers(s.training, question));
   return out;
 }
 
@@ -320,7 +345,7 @@ const fmt = (n: number, lang: 'en' | 'da') => n.toLocaleString(lang === 'da' ? '
 const line = (f: Fact, lang: 'en' | 'da') => `- ${f.id}: ${fmt(f.value, lang)} ${f.unit}${f.confidence !== 'measured' ? ` (${f.confidence})` : ''}${f.note ? `: ${f.note}` : ''}`;
 
 /** The sheet as the prompt sees it: structured lines with ids, never prose the AI could misread. */
-export function renderFacts(s: FactSheet): string {
+export function renderFacts(s: FactSheet, question?: string): string {
   const L = s.person.language;
   // the weekday is given, never worked out: on 4 Nov Sonnet called Saturday 31 October "mandag den 31. oktober"
   const out: string[] = [`NOW: ${DAYS[s.now.weekday]} ${s.now.day}, ${String(s.now.hour).padStart(2, '0')}:00 (${s.now.partOfDay})`];
@@ -328,16 +353,19 @@ export function renderFacts(s: FactSheet): string {
   out.push(...renderFindings(s.findings));
   out.push('TARGETS:', ...(s.person.targets.length ? s.person.targets.map((f) => line(f, L)) : ['- none set']));
   out.push('MEMORY (current, in their words):', ...(s.memory.length ? s.memory.map((m) => `- ${m.id} [${m.topic}] ${m.text}${m.until ? ` (until ${m.until})` : ''}`) : ['- none']));
+  if (s.quietCheckIns?.length) out.push('Do not start a check-in about ' + s.quietCheckIns.join(', ') + '. Answer if the person raises the topic themselves.');
+  if (s.checkIns?.length) out.push('REQUESTED CHECK-INS (wait for the event before asking):', ...s.checkIns.map((i) => `- ${i.id}, after ${i.after}${i.day ? ' on ' + i.day : ''}: ${i.question}`));
+  if (s.upcomingMemory?.length) out.push('UPCOMING (applies only from the stated date):', ...s.upcomingMemory.map((m) => `- ${m.id}: ${m.text}, from ${m.from}${m.until ? ' through ' + m.until : ''}`));
   if (s.ended.length) out.push('ENDED (past, not current):', ...s.ended.map((m) => `- ${m.id} ${m.text} (ended ${m.endedOn})`));
   if (s.goals.length) out.push('GOALS:', ...s.goals.map((g) => `- ${g.text}: ${g.status}${g.target !== undefined ? `, target ${fmt(g.target, L)}` : ''}${g.by ? ` by ${g.by}` : ''}${g.neededKgPerWeek !== undefined ? `, needs ${fmt(g.neededKgPerWeek, L)} kg/week` : ''}`));
   out.push(`TODAY (food ${s.today.foodComplete ? 'marked complete' : 'not finished'}):`, ...[...s.today.food, ...s.today.left].map((f) => line(f, L)));
   for (const f of [s.today.water, s.today.weighIn]) if (f) out.push(line(f, L));
   if (s.today.entries.length) out.push("- today's entries:", ...s.today.entries.map((f) => `  - ${f.id}: ${f.name}, ${fmt(f.amount, L)} ${f.unit}${f.kcal !== undefined ? `, ${fmt(f.kcal, L)} kcal` : ''}${f.protein !== undefined ? `, ${fmt(f.protein, L)} g protein` : ''}${f.estimated ? ' (estimate)' : ''}`));
   if (s.today.sessions.length) out.push(...s.today.sessions.map((x) => `- session: ${x.name} (${x.state})`));
-  out.push(`LAST 28 DAYS: food logged ${s.food28.daysLogged} days, ${s.food28.daysComplete} complete; ${s.training.sessions28} sessions (${s.training.sessions7} in the last 7 days)`, ...s.food28.facts.map((f) => line(f, L)));
+  out.push(`LAST 28 DAYS: food logged ${s.food28.daysLogged} days, ${s.food28.daysComplete} complete; ${s.training.sessions28} finished sessions logged (${s.training.sessions7} logged in the last 7 days)`, ...s.food28.facts.map((f) => line(f, L)));
   const acts = Object.entries(s.training.activities7);
-  if (acts.length) out.push(`- activities last 7 days: ${acts.map(([k, v]) => `${k} ${v}`).join(', ')}`);
-  out.push(...renderTraining(s.training), ...planNotes(s));
+  if (acts.length) out.push(`- activities logged in the last 7 days: ${acts.map(([k, v]) => `${k} ${v}`).join(', ')}`);
+  out.push(...renderTraining(s.training, question), ...planNotes(s));
   out.push('WEIGHT:', ...[s.weight.latest, s.weight.trend].filter((f): f is Fact => !!f).map((f) => line(f, L)));
   if (s.trust.length) out.push('WHAT THE DATA CAN\'T SAY:', ...s.trust.map((t) => `- ${t}`));
   return out.join('\n');
