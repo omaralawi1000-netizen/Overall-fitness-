@@ -1,10 +1,10 @@
 // The wallpaper and the brief written on it. Both live inside the screen's blur target, so every glass pane that
 // slides over them blurs them for real.
 //
-// As the widgets come up, the wallpaper sinks back: it shrinks into a card with round corners, drifts up a little,
-// darkens a touch and blurs part way, over a darker, blurred copy of itself. Omar, 3 Dec: "scroll up and that wallpaper
-// blurs and moves back a little". Everything moving is transform and opacity (the blur is a fade to a pre-blurred
-// copy), so it costs nothing per frame and holds 120 Hz.
+// As the widgets come up, the wallpaper moves back: it rests a little zoomed in and zooms out to fill the screen,
+// darkening a touch and blurring part way. Omar, 3 Dec: "scroll up and that wallpaper blurs and moves back a little",
+// then in the evening: "the wallpaper should always be a little zoomed in so when I scroll up it zooms a little out".
+// Everything moving is transform and opacity (the blur is a fade to a pre-blurred copy), so it costs little per frame.
 //
 // With his live Places wallpaper, the picture here is a recent still of it (`snap`), and the live page itself is drawn
 // above, outside the blur target (LiveWallpaper below): on his S26 a WebView drawn into a blur or a faded layer crashes
@@ -43,12 +43,11 @@ export function Wallpaper({ sky, y, calmEnd, intro, snap, frosted = false, child
 
   const card = useAnimatedStyle(() => {
     const p = interpolate(y.value, [0, calmEnd], [0, 1], Extrapolation.CLAMP);
-    // Live, the card holds still until the page has handed over, then makes the whole move in what is left.
+    // Live, the picture holds still until the page has handed over, then makes the whole move in what is left.
     const q = live ? interpolate(p, [HANDOFF, 1], [0, 1], Extrapolation.CLAMP) : p;
-    // On open the picture settles from slightly close up; scrolling then pushes it back.
-    const s = (1 + (PUSH.scale - 1) * q) * (1 + 0.07 * (1 - intro.value));
-    // The corners round off as it leaves the screen's edges (borderRadius is on Reanimated's fast path, like transform).
-    return { opacity: intro.value, borderRadius: PUSH.radius * Math.min(1, q * 2.5), transform: [{ translateY: PUSH.lift * q }, { scale: s }] };
+    // It rests a little zoomed in and zooms out as you scroll up; on open it settles from slightly closer still.
+    const s = (PUSH.zoom + (1 - PUSH.zoom) * q) * (1 + 0.04 * (1 - intro.value));
+    return { opacity: intro.value, transform: [{ scale: s }] };
   });
   const blur = useAnimatedStyle(() => ({
     opacity: live
@@ -56,19 +55,10 @@ export function Wallpaper({ sky, y, calmEnd, intro, snap, frosted = false, child
       : interpolate(y.value, [0, calmEnd * 0.75], [0, PUSH.blur], Extrapolation.CLAMP),
   }));
   const dim = useAnimatedStyle(() => ({ opacity: interpolate(y.value, [0, calmEnd], [0, PUSH.dim], Extrapolation.CLAMP) }));
-  const room = useAnimatedStyle(() => ({ opacity: interpolate(y.value, [0, calmEnd], [0, PUSH.room], Extrapolation.CLAMP) }));
 
   return (
     <>
-      {/* The room behind the card: the blurred picture, larger, darkening as the card sinks into it. */}
-      <Animated.View style={[box, { transform: [{ scale: 1.25 }] }]}>
-        {SKIES.map((k) => <SkyLayer key={k} on={!live && k === sky} source={WALLPAPERS[k].blur} box={box} />)}
-        {live && <SnapLayer uri={snap} blur={SNAP_BLUR} box={box} />}
-      </Animated.View>
-      <Animated.View pointerEvents="none" style={[box, { backgroundColor: live ? LIVE_ROOM : WALLPAPERS[sky].base }, room]} />
-
-      {/* The card the picture becomes as it sinks back. */}
-      <Animated.View style={[box, { overflow: 'hidden' }, card]}>
+      <Animated.View style={[box, card]}>
         {frosted ? (
           <>
             {SKIES.map((k) => <SkyLayer key={k} on={!live && k === sky} source={WALLPAPERS[k].blur} box={box} />)}
@@ -82,11 +72,12 @@ export function Wallpaper({ sky, y, calmEnd, intro, snap, frosted = false, child
               {SKIES.map((k) => <SkyLayer key={k} on={!live && k === sky} source={WALLPAPERS[k].blur} box={box} />)}
               {live && <SnapLayer uri={snap} blur={SNAP_BLUR} box={box} />}
             </Animated.View>
-            {children}
           </>
         )}
         <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: live ? LIVE_ROOM : WALLPAPERS[sky].base }, dim]} />
       </Animated.View>
+      {/* The brief and its shade stay put: only the picture zooms. */}
+      {!frosted && children}
     </>
   );
 }
@@ -102,6 +93,7 @@ export function LiveWallpaper({ y, calmEnd, shown, snap, page, children }: {
 }) {
   const { width, height } = useWindowDimensions();
   const box = { position: 'absolute' as const, left: 0, top: 0, width, height };
+  // The page itself rests zoomed in like the picture under it (Places.tsx scales its stage by PUSH.zoom).
   const on = useSharedValue(shown ? 1 : 0);
   useEffect(() => { on.value = shown ? 1 : 0; }, [shown, on]);
   const out = useAnimatedStyle(() => ({
@@ -112,7 +104,7 @@ export function LiveWallpaper({ y, calmEnd, shown, snap, page, children }: {
     <Animated.View pointerEvents="none" style={[box, out]}>
       {page}
       {snap != null && (
-        <Animated.View style={[box, blurIn]}><SnapLayer uri={snap} blur={SNAP_BLUR} box={box} /></Animated.View>
+        <Animated.View style={[box, blurIn, { transform: [{ scale: PUSH.zoom }] }]}><SnapLayer uri={snap} blur={SNAP_BLUR} box={box} /></Animated.View>
       )}
       {children}
     </Animated.View>

@@ -10,7 +10,7 @@ import { forwardRef, useImperativeHandle, useRef, type ComponentType, type Ref }
 import { StyleSheet } from 'react-native';
 import { WebView, type WebViewMessageEvent } from 'react-native-webview';
 import type { AndroidWebViewProps } from 'react-native-webview/lib/WebViewTypes';
-import type { Tone } from './look';
+import { PUSH, type Tone } from './look';
 
 // WebView's own props type joins the iOS, Android and Windows props, and under React Native 0.88's types that join
 // collapses to `never` (14.0.1). This app is Android only, so it is typed with the Android props alone.
@@ -51,7 +51,7 @@ const HIDE_UI = `(function () {
     (document.head || document.documentElement).appendChild(m);
     var s = document.createElement('style');
     s.textContent = '#ui { visibility: hidden !important; }'
-      + ' #stage { inset: 0 !important; left: 0 !important; top: 0 !important; width: auto !important; height: auto !important; transform: none !important; border-radius: 0 !important; }';
+      + ' #stage { inset: 0 !important; left: 0 !important; top: 0 !important; width: auto !important; height: auto !important; transform: scale(${PUSH.zoom}) !important; border-radius: 0 !important; }';
     document.documentElement.appendChild(s);
   };
   // Runs before the page; if the document isn't there yet, as soon as it is.

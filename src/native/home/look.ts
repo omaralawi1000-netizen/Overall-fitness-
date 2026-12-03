@@ -63,10 +63,13 @@ export const DATA = { protein: '#F08A5D', water: '#4D9BF0', next: '#5CC8A0' } as
 /**
  * How far the wallpaper sinks back once the widgets are up ("blurs and moves back a little"). It stays a picture you
  * can read (blur at most half way, little dimming): on his phone a fully blurred, dimmed card left only a flat grey
- * behind the glass, and frost only shows when something shaped sits behind it (3 Dec). `room` darkens what's around it.
+ * behind the glass, and frost only shows when something shaped sits behind it (3 Dec).
+ *
+ * zoom: the picture rests this much zoomed in and zooms out to fill the screen exactly as you scroll up. Omar, 3 Dec
+ * evening: "the wallpaper should always be a little zoomed in so when I scroll up it zooms a little out". It replaced
+ * a push-back that shrank the picture into a round-cornered card over a darker room.
  */
-// scale: the card ends flush with the widgets' 16 px side margins (at 0.9 the glass overhung it by a few pixels).
-export const PUSH = { scale: 0.9167, radius: 44, lift: -18, dim: 0.12, blur: 0.5, room: 0.55 } as const;
+export const PUSH = { zoom: 1.08, dim: 0.12, blur: 0.5 } as const;
 
-/** The room around the sunk card for his live Places wallpaper: a deep navy, so the field's tan doesn't turn to murk. */
+/** What his live Places wallpaper dims towards, and the fade under the top pill with it: a deep navy, never murk. */
 export const LIVE_ROOM = '#0F1E44';
