@@ -58,7 +58,7 @@ if not defined PHONE (
 
 echo Installing on the phone...
 "%ADB%" -s %PHONE% install -r android\app\build\outputs\apk\release\app-release.apk
-if errorlevel 1 ( echo Install failed. & pause & exit /b 1 )
+if errorlevel 1 ( echo Install failed. Do NOT uninstall Aven 2 to get past this: that deletes your data. Ask Claude. & pause & exit /b 1 )
 "%ADB%" -s %PHONE% shell am start -n dev.aven2.app/.MainActivity >nul
 
 echo.

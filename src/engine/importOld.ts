@@ -314,15 +314,26 @@ export async function dryRun(e: Engine, mapped: Mapped, o: { revive?: boolean } 
   const { records, actions } = await e.stored();
   const here = new Map(records.map((r) => [r.id, r]));
   const undos = new Set(actions.filter((a) => a.type === 'undo').map((a) => a.id));
+  // The same watch activity can carry a new old-Aven id in a later backup: old Aven's Health Connect sync gives it a fresh
+  // one after a reset (Omar's 2 Nov and 3 Dec files: 107 of the same activities, all with new ids). It is still the
+  // same activity when it starts at the same moment and is the same type, so it takes the id already here and is never
+  // brought in twice.
+  const sameAct = (r: { type?: unknown; at?: unknown }) => `${String(r.type)}|${String(r.at)}`;
+  const acts = new Map(records.filter((r) => r.kind === 'activity' && r.id.startsWith('old:activity:')).map((r) => [sameAct(r), r.id]));
+  const incoming = mapped.records.map((r) => {
+    if (r.kind !== 'activity' || here.has(r.id)) return r;
+    const id = acts.get(sameAct(r));
+    return id ? { ...r, id } : r;
+  });
   let toAdd = 0, already = 0, deletedHere = 0;
-  for (const r of mapped.records) {
+  for (const r of incoming) {
     const cur = here.get(r.id);
     if (!cur || (revive && cur.deleted && undos.has(cur.deleted.by))) toAdd++;
     else if (cur.deleted) deletedHere++;
     else already++;
   }
-  const found = countKinds(mapped.records);
-  return { found, summary: summarise(found), toAdd, already, deletedHere, skipped: mapped.skipped, records: mapped.records, revive };
+  const found = countKinds(incoming);
+  return { found, summary: summarise(found), toAdd, already, deletedHere, skipped: mapped.skipped, records: incoming, revive };
 }
 
 /** Write the import as one action (one Undo), after a last-known-good copy. Records that appeared meanwhile are left alone. */

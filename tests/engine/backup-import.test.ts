@@ -293,6 +293,27 @@ describe('import from old Aven', () => {
     expect(e.allRecords().filter((x) => !x.deleted)).toHaveLength(0);
   });
 
+  it('a later backup that gives the same watch activities new ids never doubles them (Omar\'s 2 Nov and 3 Dec files, 3 Dec)', async () => {
+    const { e } = await eng();
+    await runImport(e, await dryRun(e, mapOld(oldData(), { now, tz: TZ })));
+    const later = oldData();
+    // old Aven re-synced the watch after a reset: the same two activities, new ids; plus one that is really new
+    later.activities = [...later.activities.map((a) => ({ ...a, id: `${a.id}-resynced` })),
+      { id: 'a3', date: '2026-10-30', kind: 'walk', durationSec: 1800, at: Date.parse('2026-10-30T08:00:00+01:00'), source: 'watch' }];
+    const report = await dryRun(e, mapOld(later, { now, tz: TZ }), { revive: true });
+    expect(report.toAdd).toBe(1);
+    expect(report.found.activity).toBe(3);
+    expect((await runImport(e, report)).status).toBe('saved');
+    expect(e.all('activity').map((a) => a.id).sort()).toEqual(['old:activity:a1', 'old:activity:a2', 'old:activity:a3']);
+
+    // one the person deleted stays deleted, whatever id the next file gives it
+    await e.commit({ type: 'x', label: 'x', ops: [{ op: 'delete', id: 'old:activity:a1' }] });
+    later.activities[0].id = 'a1-again';
+    const third = await dryRun(e, mapOld(later, { now, tz: TZ }), { revive: true });
+    expect(third).toMatchObject({ toAdd: 0, deletedHere: 1 });
+    expect(e.all('activity')).toHaveLength(2);
+  });
+
   it('importing again after Undo brings it all back; what the person deleted stays deleted (found by Codex, 3 Dec)', async () => {
     const { e } = await eng();
     const m = mapOld(oldData(), { now, tz: TZ });
