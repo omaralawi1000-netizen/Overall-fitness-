@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import type { AnyRecord } from '../../src/engine/model';
 import { foodById } from '../../src/food/library';
-import { fromOff, lookupBarcode, plausible, searchOnline, type Fetch } from '../../src/food/online';
+import { fromOff, lookupBarcode, offAlcohol, plausible, searchOnline, type Fetch } from '../../src/food/online';
 import { foodRecord } from '../../src/food/log';
 import { boostFromLog, logOnlyFoods, usualFoods } from '../../src/food/recent';
 import { searchFoods } from '../../src/food/search';
@@ -25,6 +25,11 @@ describe('Open Food Facts', () => {
   it('leaves out products whose numbers do not add up', () => {
     expect(plausible(fromOff(nutella)!)).toBe(true);
     expect(plausible(fromOff({ ...nutella, nutriments: { ...nutella.nutriments, 'energy-kcal_100g': 53.9 } })!)).toBe(false);
+    // alcohol has calories but no macros: a whisky is not a typo
+    const whisky = { code: '5010000000001', product_name: 'Whisky', quantity: '70 cl', nutriments: { 'energy-kcal_100g': 220, proteins_100g: 0, carbohydrates_100g: 0, fat_100g: 0, alcohol_100g: 40 } };
+    expect(plausible(fromOff(whisky)!, offAlcohol(whisky))).toBe(true);
+    expect(plausible(fromOff(whisky)!)).toBe(true); // no alcohol given: a drink with no macros up to 400 kcal is a spirit
+    expect(plausible(fromOff({ ...whisky, nutriments: { ...whisky.nutriments, 'energy-kcal_100g': 660 } })!)).toBe(false);
   });
 
   it('asks the offline pack first, and only then the internet', async () => {

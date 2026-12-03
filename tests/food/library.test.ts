@@ -15,6 +15,10 @@ describe('the library', () => {
     expect(n('approx')).toBeGreaterThan(300);
     expect(new Set(foods.map((f) => f.id)).size).toBe(foods.length);
   });
+  it('leaves out packed products whose numbers contradict themselves, but keeps spirits', () => {
+    expect(foodByBarcode('20089504')).toBeUndefined(); // a yoghurt "437 kcal" with 3.7 g protein, 14.6 g carbs, 3 g fat
+    expect(foodByBarcode('5010106113127')).toBeDefined(); // whisky: 220 kcal, all from alcohol
+  });
   it('keeps old foods that are another preparation of an everyday food (baked salmon, cooked brown rice)', () => {
     expect(foodById('ref:salmon-cooked')).toBeDefined();
     expect(foodById('ref:rice-brown')).toBeDefined();

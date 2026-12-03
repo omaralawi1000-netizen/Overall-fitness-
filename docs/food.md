@@ -106,6 +106,8 @@ portion; a scanned product whose numbers don't add up says so (`badData`) instea
 complete with nothing logged counts as 0 in averages (an unmarked empty day still counts as unknown).
 Third pass (2, fixed): a food rebuilt from your log keeps its "estimate" mark, and correcting a typical portion to a
 weighed amount clears it.
+Fourth pass (2, fixed): the offline pack now drops the 29 products whose calories contradict their own macros (same
+check as online; 3,631 kept), and that check counts alcohol (7 kcal a gram), so whisky and gin are no longer called typos.
 
 ### Harsh score before starting (3 Dec, Claude): 7 of 10
 Strong: official measured Danish data instead of numbers typed from memory, everything offline, built on the engine

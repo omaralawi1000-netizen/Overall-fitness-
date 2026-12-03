@@ -66,6 +66,7 @@ function officialFoods(): Food[] {
   });
 }
 
+/** The Danish products, without the few whose numbers contradict themselves (crowd-data typos: asked online, never offered). */
 function productFoods(): Food[] {
   return (PRODUCTS.rows as ProductRow[]).map(([code, name, brand, liquid, ...rest]) => {
     const [servingAmount, servingLabel] = [rest[8], rest[9]];
@@ -77,7 +78,23 @@ function productFoods(): Food[] {
       f.portions.push({ id: 'serving', label, labelDa: label.replace('1 serving', '1 portion'), amount: servingAmount, verified: true });
     }
     return f;
-  });
+  }).filter((f) => plausible(f));
+}
+
+/**
+ * Do a food's numbers hold together? Calories in range and roughly what the macros make (catches typos in crowd data:
+ * "437 kcal" on a yoghurt with 3.7 g protein, 14.6 g carbs and 3 g fat). Alcohol gives 7 kcal a gram without any macro:
+ * pass it when known; without it, a drink with no macros and up to 400 kcal is taken as a spirit, not a typo.
+ */
+export function plausible(f: Food, alcoholG?: number): boolean {
+  const { kcal, protein, carbs, fat } = f.per100;
+  if (kcal === undefined || kcal > 900) return false;
+  if (protein === undefined && carbs === undefined && fat === undefined) return true; // nothing to check against
+  const p = protein ?? 0, c = carbs ?? 0, fa = fat ?? 0;
+  if (p + c + fa > 105) return false;
+  const fromMacros = p * 4 + c * 4 + fa * 9 + (alcoholG ?? 0) * 7;
+  if (Math.abs(fromMacros - kcal) <= kcal * 0.5 + 60) return true;
+  return alcoholG === undefined && fromMacros <= 10 && kcal <= 400;
 }
 
 let all: Food[] | undefined;

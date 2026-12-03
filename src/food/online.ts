@@ -6,7 +6,9 @@
  * crowd-sourced, so a product whose numbers don't add up (calories against its own macros) is left out.
  * Ported from old Aven's foodApi.ts and server/normalize.mjs (fromOff), with the fetch passed in so it can be tested.
  */
-import { foodByBarcode } from './library';
+import { foodByBarcode, plausible } from './library';
+
+export { plausible };
 import type { Food } from './types';
 
 export type Fetch = (url: string, init?: { headers?: Record<string, string>; signal?: AbortSignal }) => Promise<{ status: number; json(): Promise<unknown> }>;
@@ -48,11 +50,10 @@ export function fromOff(p: Record<string, unknown>): Food | null {
   return f;
 }
 
-/** Do the numbers hold together? Calories in range and roughly what the macros make (catches typos in crowd data). */
-export function plausible(f: Food): boolean {
-  const { kcal, protein = 0, carbs = 0, fat = 0 } = f.per100;
-  if (kcal === undefined || kcal > 900 || protein + carbs + fat > 105) return false;
-  return Math.abs(protein * 4 + carbs * 4 + fat * 9 - kcal) <= kcal * 0.5 + 60;
+/** Alcohol in an Open Food Facts product, in grams per 100 (OFF gives % vol; ethanol weighs 0.789 g per ml). */
+export function offAlcohol(p: Record<string, unknown>): number | undefined {
+  const v = num(((p.nutriments ?? {}) as Record<string, unknown>).alcohol_100g);
+  return v !== undefined && v > 0 && v <= 100 ? Math.round(v * 0.789 * 10) / 10 : undefined;
 }
 
 async function get(fetcher: Fetch, url: string, signal?: AbortSignal): Promise<{ status: number; body?: Record<string, unknown> }> {
@@ -77,7 +78,7 @@ export async function lookupBarcode(code: string, o: { fetch?: Fetch; signal?: A
     const p = r.body?.product as Record<string, unknown> | undefined;
     const food = p ? fromOff({ ...p, code: p.code ?? clean }) : null;
     if (!food) return { status: 'notFound' };
-    if (!plausible(food)) return { status: 'badData' };
+    if (!plausible(food, offAlcohol(p!))) return { status: 'badData' };
     return { food, status: 'ok', from: 'online' };
   } catch (e) {
     return { status: (e as Error)?.name === 'AbortError' ? 'failed' : 'offline' };
@@ -102,7 +103,7 @@ export async function searchOnline(query: string, o: { fetch?: Fetch; signal?: A
       if (r.status === 429 || r.status === 503) return { foods: [], status: 'busy' };
       const list = Array.isArray(r.body?.products) ? (r.body!.products as Record<string, unknown>[]) : [];
       const seen = new Set<string>();
-      const foods = list.map(fromOff).filter((f): f is Food => !!f && plausible(f) && !seen.has(f.id) && !!seen.add(f.id));
+      const foods = list.map((p) => [fromOff(p), offAlcohol(p)] as const).filter(([f, alc]) => !!f && plausible(f, alc) && !seen.has(f.id) && !!seen.add(f.id)).map(([f]) => f!);
       if (foods.length) return { foods, status: 'ok' };
     } catch (e) {
       return { foods: [], status: (e as Error)?.name === 'AbortError' ? 'failed' : 'offline' };
