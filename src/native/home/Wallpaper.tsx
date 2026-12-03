@@ -22,9 +22,12 @@ const SKIES = Object.keys(WALLPAPERS) as Sky[];
 export const HANDOFF = 0.3;
 /** The blur given to a still of the live page (it is about 540 px wide). */
 const SNAP_BLUR = 12;
+/** How much of that blur the live picture takes on behind the widgets: part way, so the field and sky keep their shape
+ * (fully blurred it became one flat navy-grey on his phone, 3 Dec, and the glass read as grey boxes). */
+const LIVE_BLUR = 0.5;
 
-/** The blur of a still of the live page behind the glass: Android's image blur stops at 25. */
-const FROST_SNAP_BLUR = 25;
+/** The blur of a still of the live page behind the glass (25 turned it into a flat grey slab on his phone, 3 Dec). */
+const FROST_SNAP_BLUR = 16;
 
 export function Wallpaper({ sky, y, calmEnd, intro, snap, frosted = false, children }: {
   sky: Sky; y: SharedValue<number>; calmEnd: number; intro: SharedValue<number>;
@@ -51,7 +54,7 @@ export function Wallpaper({ sky, y, calmEnd, intro, snap, frosted = false, child
   });
   const blur = useAnimatedStyle(() => ({
     opacity: live
-      ? interpolate(y.value, [0, calmEnd * HANDOFF], [0, 1], Extrapolation.CLAMP)
+      ? interpolate(y.value, [0, calmEnd * HANDOFF], [0, LIVE_BLUR], Extrapolation.CLAMP)
       : interpolate(y.value, [0, calmEnd * 0.75], [0, PUSH.blur], Extrapolation.CLAMP),
   }));
   const dim = useAnimatedStyle(() => ({ opacity: interpolate(y.value, [0, calmEnd], [0, PUSH.dim], Extrapolation.CLAMP) }));
@@ -99,7 +102,7 @@ export function LiveWallpaper({ y, calmEnd, shown, snap, page, children }: {
   const out = useAnimatedStyle(() => ({
     transform: [{ translateX: on.value === 1 && y.value < calmEnd * HANDOFF ? 0 : width * 2 }],
   }));
-  const blurIn = useAnimatedStyle(() => ({ opacity: interpolate(y.value, [0, calmEnd * HANDOFF], [0, 1], Extrapolation.CLAMP) }));
+  const blurIn = useAnimatedStyle(() => ({ opacity: interpolate(y.value, [0, calmEnd * HANDOFF], [0, LIVE_BLUR], Extrapolation.CLAMP) }));
   return (
     <Animated.View pointerEvents="none" style={[box, out]}>
       {page}

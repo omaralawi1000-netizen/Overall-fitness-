@@ -48,7 +48,7 @@ export const INK: Record<Tone, Ink> = {
   dark: {
     sky: '#FFFFFF', skySoft: 'rgba(255,255,255,0.74)',
     scrim: 'linear-gradient(180deg, rgba(12,10,34,0.38) 0%, rgba(12,10,34,0.16) 55%, rgba(12,10,34,0) 100%)',
-    tint: 'rgba(24,16,56,0.36)',
+    tint: 'rgba(24,16,56,0.28)',
     sheen: 'linear-gradient(180deg, rgba(255,255,255,0.14) 0%, rgba(255,255,255,0.03) 45%, rgba(255,255,255,0) 100%)',
     edge: 'inset 0px 1px 0px rgba(255,255,255,0.42), inset 0px 0px 0px 1px rgba(255,255,255,0.10)',
     shadow: '0px 22px 44px -10px rgba(4,2,16,0.55), 0px 2px 8px rgba(4,2,16,0.18)',

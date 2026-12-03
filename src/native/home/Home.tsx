@@ -6,7 +6,7 @@
 // their switches at the bottom: the brief hands over to a line at the top, and the scroll settles on the calm view or
 // the widgets. Not an approved design; the wallpaper is a stand-in. Everything moving is transform and opacity on the
 // UI thread, so it holds 120 Hz. Notes: docs/native-app.md.
-import { useEffect, useMemo, useRef, useState, type ComponentRef, type ReactNode } from 'react';
+import { useContext, createContext, useEffect, useMemo, useRef, useState, type ComponentRef, type ReactNode } from 'react';
 import { StyleSheet, Text, View, useWindowDimensions, type StyleProp, type ViewStyle } from 'react-native';
 import Animated, {
   useAnimatedReaction, useAnimatedRef, useDerivedValue,
@@ -137,7 +137,7 @@ function Page({ m, d, said, shrink, snap, places, onPlaces, onNext, onAction, on
           )}
           <Animated.ScrollView ref={scroller} onScroll={onScroll} scrollEventThrottle={1} showsVerticalScrollIndicator={false}
             snapToOffsets={snap ? [0, calmEnd] : undefined} snapToEnd={false} decelerationRate={snap ? 'fast' : 'normal'}
-            contentContainerStyle={{ paddingBottom: insets.bottom + 48 }}>
+            contentContainerStyle={{ paddingBottom: insets.bottom + 48, minHeight: height + calmEnd }}>
             <Frost.Provider value={scrolled}>
             <View ref={content} onLayout={() => setStamp((x) => x + 1)} style={{ paddingHorizontal: 16 }}>
             {/* The first view. The brief is drawn on the wallpaper; this keeps its space and its tap. */}
@@ -148,7 +148,7 @@ function Page({ m, d, said, shrink, snap, places, onPlaces, onNext, onAction, on
               </Press>
             </View>
             <View style={{ gap: 14 }}>
-              <Rise y={y} at={firstView} intro={intro}>
+              <Rise y={y} at={firstView} intro={intro} order={0}>
                 <FadeSwap k={m.next.title + m.next.detail}>
                   <Pane ink={ink} radius={34} pad={22} inner={{ flexDirection: 'row', alignItems: 'center', gap: 16 }}>
                     <View style={{ flex: 1, gap: 3 }}>
@@ -166,7 +166,7 @@ function Page({ m, d, said, shrink, snap, places, onPlaces, onNext, onAction, on
                 </FadeSwap>
               </Rise>
 
-              <Rise y={y} at={firstView} style={{ marginTop: 22 }}>
+              <Rise y={y} at={firstView} intro={intro} order={1}>
                 <Pane ink={ink}>
                   <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' }}>
                     <Text style={[st.label, { color: ink.soft }]}>Food</Text>
@@ -181,8 +181,8 @@ function Page({ m, d, said, shrink, snap, places, onPlaces, onNext, onAction, on
                 </Pane>
               </Rise>
 
-              <Rise y={y} at={firstView} style={{ flexDirection: 'row', gap: 14 }}>
-                <Pane ink={ink} style={{ flex: 1 }} inner={{ justifyContent: 'space-between', minHeight: 150 }}>
+              <Rise y={y} at={firstView} intro={intro} order={2} style={{ flexDirection: 'row', gap: 14 }}>
+                <Pane ink={ink} style={{ flex: 1 }} inner={{ justifyContent: 'space-between', minHeight: 112 }}>
                   <View>
                     <Text style={[st.label, { color: ink.soft }]}>{d.workout ? 'Workout' : d.sport ? 'Sport' : 'Training'}</Text>
                     <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ color: ink.ink, fontSize: 28, fontFamily: F.medium, letterSpacing: -0.6, marginTop: 6 }}>{d.workout?.name ?? d.sport ?? 'Rest'}</Text>
@@ -200,7 +200,7 @@ function Page({ m, d, said, shrink, snap, places, onPlaces, onNext, onAction, on
                     )}
                   </View>
                 </Pane>
-                <Pane ink={ink} style={{ flex: 1 }} inner={{ justifyContent: 'space-between', minHeight: 150 }}>
+                <Pane ink={ink} style={{ flex: 1 }} inner={{ justifyContent: 'space-between', minHeight: 112 }}>
                   {d.weightKg != null ? (
                     <>
                       <Text style={[st.label, { color: ink.soft }]}>Body</Text>
@@ -313,16 +313,21 @@ function TopFade({ y, calmEnd, fade }: { y: SharedValue<number>; calmEnd: number
   return <Animated.View pointerEvents="none" style={[{ position: 'absolute', top: 0, left: 0, right: 0, height: insets.top + 28, backgroundImage: `linear-gradient(to bottom, ${fade} 40%, ${fade}00)` }, shade]} />;
 }
 
+/** How far the widget around it has risen into place, 0 to 1 (Rise), so what is inside can draw in with it. */
+const Arrived = createContext<SharedValue<number> | null>(null);
+
 /**
  * Each widget rises into place as it scrolls into view: from a little lower, smaller and fainter to where it rests,
  * tied to the scroll itself (not a timed animation), so it moves exactly with the finger. `at` is where the stack
  * starts on the page. With `intro`, it also rises in when the app opens.
  */
-function Rise({ y, at, intro, style, children }: { y: SharedValue<number>; at: number; intro?: SharedValue<number>; style?: StyleProp<ViewStyle>; children: ReactNode }) {
+function Rise({ y, at, intro, order = 0, style, children }: { y: SharedValue<number>; at: number; intro?: SharedValue<number>; order?: number; style?: StyleProp<ViewStyle>; children: ReactNode }) {
   const { height } = useWindowDimensions();
   const top = useSharedValue(1e5);
   const p = useDerivedValue(() => interpolate(y.value + height - top.value, [0, 140], [0, 1], Extrapolation.CLAMP));
-  const o = useDerivedValue(() => (intro ? interpolate(intro.value, [0.15, 1], [0, 1], Extrapolation.CLAMP) : 1));
+  // On open they come in one after another (his Control Center clip), each a little after the one above.
+  const o = useDerivedValue(() => (intro ? interpolate(intro.value, [0.1 + order * 0.15, 0.7 + order * 0.15], [0, 1], Extrapolation.CLAMP) : 1));
+  const arrived = useDerivedValue(() => p.value * o.value);
   const shift = useDerivedValue(() => (1 - p.value) * 24 + (1 - o.value) * 32);
   const anim = useAnimatedStyle(() => ({
     opacity: p.value * o.value,
@@ -330,7 +335,7 @@ function Rise({ y, at, intro, style, children }: { y: SharedValue<number>; at: n
   }));
   return (
     <Animated.View style={[style, anim]} onLayout={(ev) => { top.value = at + ev.nativeEvent.layout.y; }}>
-      <RiseShift.Provider value={shift}>{children}</RiseShift.Provider>
+      <RiseShift.Provider value={shift}><Arrived.Provider value={arrived}>{children}</Arrived.Provider></RiseShift.Provider>
     </Animated.View>
   );
 }
@@ -367,6 +372,12 @@ function Toggle({ ink, on, label, onPress }: { ink: Ink; on: boolean; label: str
 
 function Bar({ ink, color, label, value, goal, unit, digits = 0 }: { ink: Ink; color: string; label: string; value: number; goal: number; unit: string; digits?: number }) {
   const share = goal > 0 ? Math.min(1, value / goal) : 0;
+  // The fill draws in as the widget arrives (his "stats draw in" clip: data arriving calmly), tied to the scroll.
+  const arrived = useContext(Arrived);
+  const fill = useAnimatedStyle(() => {
+    const a = arrived ? interpolate(arrived.value, [0.4, 1], [0, 1], Extrapolation.CLAMP) : 1;
+    return { transform: [{ scaleX: 1 - (1 - a) * (1 - a) }] };
+  });
   const f = (v: number) => v.toLocaleString('en-GB', { maximumFractionDigits: digits });
   return (
     <View style={{ marginTop: 16, gap: 8 }}>
@@ -378,7 +389,7 @@ function Bar({ ink, color, label, value, goal, unit, digits = 0 }: { ink: Ink; c
         <Text style={{ color: ink.soft, fontSize: 15, fontFamily: F.regular, fontVariant: ['tabular-nums'] }}>{f(value)} / {f(goal)} {unit}</Text>
       </View>
       <View style={{ height: 6, borderRadius: 3, backgroundColor: `${color}33`, overflow: 'hidden' }}>
-        <View style={{ width: `${share * 100}%`, height: 6, borderRadius: 3, backgroundColor: color }} />
+        <Animated.View style={[{ width: `${share * 100}%`, height: 6, borderRadius: 3, backgroundColor: color, transformOrigin: 'left center' }, fill]} />
       </View>
     </View>
   );
