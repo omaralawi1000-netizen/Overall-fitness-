@@ -65,6 +65,14 @@ engine: saved, back after closing and reopening, Undo restores the old numbers. 
 - Not yet: "toast with butter" in one row is asked about, not split into two foods; a product with no serving size
   ("1 arla skyr") needs grams.
 
+### Stage 3 done (3 Dec): totals
+`src/food/totals.ts`, tests `tests/food/totals.test.ts`. For a day: the sums, per meal too, and a status: `empty`
+(nothing logged: unknown, never 0 kcal), `partial` (logged so far) or `complete` (marked complete). Per nutrient:
+`whole`, `atLeast` (the day is open, or a food had no value for it) or `unknown`. Averages use complete days when there
+are 3 or more, otherwise they say they're only what was logged. "Left of a target" is an "at most" while the day is
+open. The Coach's fact sheet (`src/coach/facts.ts`) now gets its per-day food totals from here, so the app and the
+Coach can't add up differently; its tests and outputs are unchanged.
+
 ### Harsh score before starting (3 Dec, Claude): 7 of 10
 Strong: official measured Danish data instead of numbers typed from memory, everything offline, built on the engine
 that already saves on the phone. **Biggest weakness: portions and store products.** DTU gives grams, not "one egg" or
