@@ -81,6 +81,11 @@ Rejected, all four (13:35): "All of them looks unpolished, and like they looked 
 Reading: the ideas never got a fair look because the drawing was the problem. Objects hand-drawn in the browser (flat gradients, simple shapes) read as toys, whatever the idea. The next round needs real rendering (real materials and light), and the gym itself as the source of ideas.
 Next round, how (13:42, asked whether to use AI-rendered stills or free 3D): "Yes, you can do whatever you want, but make sure. It's actually beautiful, not just, it doesn't have to be realistic. And I want movement. So I think AI generated images is a bad idea. I want it to feel alive and everything like that."
 Reading: beautiful beats realistic; it has to move and feel alive, so live 3D scenes, no AI images.
+Round 2 (shown 3 Dec, private artifact https://claude.ai/artifact/CSw5AsD2gtuW2zBjVSwxDX): three live scenes drawn in real time (ray-marched 3D and particles), each with a set, a tick, a rest and touch, deadlift 140 kg × 5. All are Claude's guesses. Scores after one judge round and a fix pass (Claude / judge before fixes):
+- **Chalk** (7 / 7): the number is made of chalk grains; the finger blows them away; Done bursts it into a cloud that re-forms as the rest clock, digits flow instead of swapping. Claude's pick. Weakness: least solid, can feel like a screensaver.
+- **Plate** (7 / 6.5): a lathe-turned metal plate on a glossy floor, colour follows the weight against his best; drag tilts it and moves the light; Done flips it with a ripple; rest is light round the rim. Weakness: close to the gem he called trash.
+- **Bar** (6.5 / 6): the loaded bar with the exact plates on a glossy platform; − and + slide plates; Done lifts it with whip and drops it; rest is light along the bar. Weakness: reads as a game asset.
+His reaction: not yet.
 
 ### 2 Dec 2026: what was wrong, and the next direction (question pop-up)
 Picked in a question pop-up after both "alive" builds were deleted (option wording the AI's, the choice his):
