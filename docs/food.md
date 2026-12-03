@@ -108,6 +108,8 @@ Third pass (2, fixed): a food rebuilt from your log keeps its "estimate" mark, a
 weighed amount clears it.
 Fourth pass (2, fixed): the offline pack now drops the 29 products whose calories contradict their own macros (same
 check as online; 3,631 kept), and that check counts alcohol (7 kcal a gram), so whisky and gin are no longer called typos.
+Fifth pass (2, fixed): grapes, strawberries, blueberries, peanuts and walnuts got a single-item portion before the
+handful ("3 grapes" is 15 g, not 240 g), and a product serving of several pieces keeps its count ("2 slices (114 g)").
 
 ### Harsh score before starting (3 Dec, Claude): 7 of 10
 Strong: official measured Danish data instead of numbers typed from memory, everything offline, built on the engine

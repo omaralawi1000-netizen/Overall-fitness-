@@ -2,6 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import type { AnyRecord } from '../../src/engine/model';
 import { foodById } from '../../src/food/library';
+import { servingLabels } from '../../src/food/library';
 import { fromOff, lookupBarcode, offAlcohol, plausible, searchOnline, type Fetch } from '../../src/food/online';
 import { foodRecord } from '../../src/food/log';
 import { boostFromLog, logOnlyFoods, usualFoods } from '../../src/food/recent';
@@ -25,6 +26,9 @@ describe('Open Food Facts', () => {
   it('leaves out products whose numbers do not add up', () => {
     expect(plausible(fromOff(nutella)!)).toBe(true);
     expect(plausible(fromOff({ ...nutella, nutriments: { ...nutella.nutriments, 'energy-kcal_100g': 53.9 } })!)).toBe(false);
+    expect(servingLabels('2 SLICES (114 g)', 114, 'g').label).toBe('2 SLICES (114 g)');
+    expect(servingLabels('30 g', 30, 'g').label).toBe('1 serving (30 g)');
+    expect(servingLabels(undefined, 250, 'ml').labelDa).toBe('1 portion (250 ml)');
     // alcohol has calories but no macros: a whisky is not a typo
     const whisky = { code: '5010000000001', product_name: 'Whisky', quantity: '70 cl', nutriments: { 'energy-kcal_100g': 220, proteins_100g: 0, carbohydrates_100g: 0, fat_100g: 0, alcohol_100g: 40 } };
     expect(plausible(fromOff(whisky)!, offAlcohol(whisky))).toBe(true);

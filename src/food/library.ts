@@ -67,6 +67,15 @@ function officialFoods(): Food[] {
 }
 
 /** The Danish products, without the few whose numbers contradict themselves (crowd-data typos: asked online, never offered). */
+/** A product's serving as a portion label. A serving of several pieces keeps its count in front ("2 slices (114 g)"),
+ * so "2 slices" is one serving, not two; any other serving reads "1 serving (…)". */
+export function servingLabels(label: string | undefined, amount: number, unit: 'g' | 'ml'): { label: string; labelDa: string } {
+  const text = label?.trim() || `${amount} ${unit}`;
+  const m = text.match(/^(\d+(?:[.,]\d+)?)\s+([a-zæøå]+)/i);
+  if (m && Number(m[1].replace(',', '.')) > 1 && !/^(g|gr|gram|grams|kg|ml|cl|dl|l|oz|fl)$/i.test(m[2])) return { label: text, labelDa: text };
+  return { label: `1 serving (${text})`, labelDa: `1 portion (${text})` };
+}
+
 function productFoods(): Food[] {
   return (PRODUCTS.rows as ProductRow[]).map(([code, name, brand, liquid, ...rest]) => {
     const [servingAmount, servingLabel] = [rest[8], rest[9]];
@@ -74,8 +83,7 @@ function productFoods(): Food[] {
     const f: Food = { id: `off:${code}`, name, source: 'product', barcode: code, basis: unit, per100: nutrients(rest.slice(0, 8)), portions: [] };
     if (brand) f.brand = brand;
     if (typeof servingAmount === 'number' && servingAmount > 0) {
-      const label = `1 serving (${typeof servingLabel === 'string' && servingLabel ? servingLabel : `${servingAmount} ${unit}`})`;
-      f.portions.push({ id: 'serving', label, labelDa: label.replace('1 serving', '1 portion'), amount: servingAmount, verified: true });
+      f.portions.push({ id: 'serving', ...servingLabels(typeof servingLabel === 'string' ? servingLabel : undefined, servingAmount, unit), amount: servingAmount, verified: true });
     }
     return f;
   }).filter((f) => plausible(f));

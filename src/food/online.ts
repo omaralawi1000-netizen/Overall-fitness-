@@ -6,7 +6,7 @@
  * crowd-sourced, so a product whose numbers don't add up (calories against its own macros) is left out.
  * Ported from old Aven's foodApi.ts and server/normalize.mjs (fromOff), with the fetch passed in so it can be tested.
  */
-import { foodByBarcode, plausible } from './library';
+import { foodByBarcode, plausible, servingLabels } from './library';
 
 export { plausible };
 import type { Food } from './types';
@@ -44,8 +44,7 @@ export function fromOff(p: Record<string, unknown>): Food | null {
   if (brand) f.brand = brand;
   const sq = num(p.serving_quantity);
   if (sq && sq > 0 && text(p.serving_size)) {
-    const label = `1 serving (${text(p.serving_size)})`;
-    f.portions.push({ id: 'serving', label, labelDa: label.replace('1 serving', '1 portion'), amount: sq, verified: true });
+    f.portions.push({ id: 'serving', ...servingLabels(text(p.serving_size), sq, f.basis), amount: sq, verified: true });
   }
   return f;
 }

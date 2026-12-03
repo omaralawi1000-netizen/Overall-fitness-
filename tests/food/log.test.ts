@@ -148,9 +148,18 @@ describe('Danish word forms and millilitres', () => {
 
 // Codex's outside check on PR #154 (3 Dec): each of these once logged the wrong thing without asking
 describe('never a confident wrong log', () => {
-  it('counts almonds one by one, not by the handful', () => {
-    const p = readFood('3 mandler').picks[0];
-    expect(measure(p.food!, p.qty!)?.grams).toBeCloseTo(3.6, 1);
+  it('counts small things one by one, not by the handful', () => {
+    const grams = (t: string) => { const p = readFood(t).picks[0]; return measure(p.food!, p.qty!)?.grams; };
+    expect(grams('3 mandler')).toBeCloseTo(3.6, 1);
+    expect(grams('3 grapes')).toBe(15);
+    expect(grams('3 jordbær')).toBe(36);
+    expect(grams('3 walnuts')).toBe(12);
+    expect(grams('en håndfuld vindruer')).toBe(80); // a handful said is still a handful
+  });
+  it('keeps the count of a product serving of several pieces ("2 slices" is one serving)', () => {
+    const grams = (t: string) => { const p = readFood(t).picks[0]; return measure(p.food!, p.qty!)?.grams; };
+    expect(grams('2 slices Del Monte Piña en su jugo')).toBe(114);
+    expect(grams('1 slice Del Monte Piña en su jugo')).toBe(57);
   });
   it('keeps the fat percentage said, and asks when no food has it', () => {
     expect(readFood('200 g hakket oksekød 15-20%').picks[0].food?.name).toMatch(/15-20 ?%/);
