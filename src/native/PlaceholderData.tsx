@@ -1,6 +1,6 @@
 // PLACEHOLDER, NOT A DESIGN. Plain buttons to bring Omar's data in and save a backup out, until the real screens exist.
 // Everything real is in the engine (src/engine/backupFile.ts) and src/native/data/; this file is only the buttons.
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import type { Engine } from '../engine/engine';
 import { bringIn, readBackupFile, type BackupPlan } from '../engine/backupFile';
@@ -20,6 +20,14 @@ export function PlaceholderData() {
   const [plan, setPlan] = useState<Extract<BackupPlan, { ok: true }> | null>(null);
   const [lines, setLines] = useState<string[]>([]);
   const [undoId, setUndoId] = useState<string | null>(null);
+  // a new choice drops the old preview at once, and only the latest choice may show one (Codex, 3 Dec: a slow second
+  // choice left the first one's "Bring it in" on screen, and it brought in the first file)
+  const choice = useRef(0);
+  const choose = (load: () => Promise<BackupPlan | null>) => {
+    const n = ++choice.current;
+    setPlan(null); setLines([]); setUndoId(null);
+    load().then((p) => { if (n !== choice.current || !p) return; setLines(p.lines); setPlan(p.ok && p.writes > 0 ? p : null); }, (err) => { if (n === choice.current) fail(err); });
+  };
 
   useEffect(() => {
     let off = () => {};
@@ -31,7 +39,7 @@ export function PlaceholderData() {
   }, []);
 
   const fail = (err: unknown) => setLines([`Something went wrong: ${(err as Error)?.message ?? String(err)}. Nothing was changed.`]);
-  const pick = () => { if (e) pickBackup(e).then((p) => { setUndoId(null); if (!p) return; setLines(p.lines); setPlan(p.ok && p.writes > 0 ? p : null); }, fail); };
+  const pick = () => { if (e) choose(() => pickBackup(e)); };
   const go = () => {
     if (!e || !plan) return;
     setPlan(null);
@@ -42,9 +50,7 @@ export function PlaceholderData() {
   };
   const undo = () => { if (e && undoId) e.undo(undoId).then((r) => { setUndoId(null); setLines([r.status === 'saved' ? 'Taken back. Your data is as it was before.' : `Couldn't take it back (${r.status}).`]); }, fail); };
   // a saved automatic copy goes through the same steps as a file picked by hand: what would change first, then "Bring it in"
-  const fromCopy = (c: Copy) => {
-    if (e) readCopy(c).then((text) => readBackupFile(e, text, { now: Date.now(), tz: deviceTz() })).then((p) => { setUndoId(null); setLines(p.lines); setPlan(p.ok && p.writes > 0 ? p : null); }, fail);
-  };
+  const fromCopy = (c: Copy) => { if (e) choose(async () => readBackupFile(e, await readCopy(c), { now: Date.now(), tz: deviceTz() })); };
   const save = () => { if (e) shareBackup(e).then((n) => setLines([`Backup made with ${n} records. Pick where to keep it (Drive or Files is best).`]), fail); };
 
   return (
