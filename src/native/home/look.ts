@@ -38,7 +38,7 @@ export const INK: Record<Tone, Ink> = {
   light: {
     sky: '#141C33', skySoft: 'rgba(20,28,51,0.74)',
     scrim: 'linear-gradient(180deg, rgba(255,255,255,0.34) 0%, rgba(255,255,255,0.16) 55%, rgba(255,255,255,0) 100%)',
-    tint: 'rgba(226,238,255,0.46)',
+    tint: 'rgba(232,240,255,0.28)',
     sheen: 'linear-gradient(180deg, rgba(255,255,255,0.32) 0%, rgba(255,255,255,0.06) 45%, rgba(255,255,255,0) 100%)',
     edge: 'inset 0px 1px 0px rgba(255,255,255,0.85), inset 0px 0px 0px 1px rgba(255,255,255,0.28)',
     shadow: '0px 22px 44px -10px rgba(18,26,56,0.30), 0px 2px 8px rgba(18,26,56,0.08)',
@@ -48,7 +48,7 @@ export const INK: Record<Tone, Ink> = {
   dark: {
     sky: '#FFFFFF', skySoft: 'rgba(255,255,255,0.74)',
     scrim: 'linear-gradient(180deg, rgba(12,10,34,0.38) 0%, rgba(12,10,34,0.16) 55%, rgba(12,10,34,0) 100%)',
-    tint: 'rgba(28,18,64,0.50)',
+    tint: 'rgba(24,16,56,0.36)',
     sheen: 'linear-gradient(180deg, rgba(255,255,255,0.14) 0%, rgba(255,255,255,0.03) 45%, rgba(255,255,255,0) 100%)',
     edge: 'inset 0px 1px 0px rgba(255,255,255,0.42), inset 0px 0px 0px 1px rgba(255,255,255,0.10)',
     shadow: '0px 22px 44px -10px rgba(4,2,16,0.55), 0px 2px 8px rgba(4,2,16,0.18)',
@@ -60,5 +60,9 @@ export const INK: Record<Tone, Ink> = {
 /** Data colours (protein warm, water cool) and the next-thing card's dot. The same on both tones. */
 export const DATA = { protein: '#F08A5D', water: '#4D9BF0', next: '#5CC8A0' } as const;
 
-/** How far the wallpaper sinks back once the widgets are up ("blurs and moves back a little"). */
-export const PUSH = { scale: 0.9, radius: 44, lift: -18, dim: 0.22 } as const;
+/**
+ * How far the wallpaper sinks back once the widgets are up ("blurs and moves back a little"). It stays a picture you
+ * can read (blur at most half way, little dimming): on his phone a fully blurred, dimmed card left only a flat grey
+ * behind the glass, and frost only shows when something shaped sits behind it (3 Dec). `room` darkens what's around it.
+ */
+export const PUSH = { scale: 0.9, radius: 44, lift: -18, dim: 0.12, blur: 0.5, room: 0.55 } as const;

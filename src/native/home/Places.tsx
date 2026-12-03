@@ -27,20 +27,28 @@ const HIDE_UI = `(function () {
   document.documentElement.appendChild(s);
 })(); true;`;
 
-// Tell the app when the picture is lit, and whenever the page's ink flips between dark and light.
+// Tell the app when the picture is lit, whenever the page's ink flips between dark and light, and every two seconds a
+// small still of the picture (540 px wide): the app's glass blurs that still, since it can't blur the page itself.
 const WATCH = `(function () {
   var post = function (m) { window.ReactNativeWebView.postMessage(JSON.stringify(m)); };
-  var ready = false, ink = null;
+  var ready = false, ink = null, snapAt = 0, sc = document.createElement('canvas');
   setInterval(function () {
     var c = document.getElementById('c');
     if (!ready && c && c.classList.contains('lit')) { ready = true; post({ ready: true }); }
     var i = window.__ink;
     if (i && i.dark !== ink) { ink = i.dark; post({ ink: i.dark ? 'light' : 'dark' }); }
+    var now = Date.now();
+    if (ready && c.width > 0 && now - snapAt > 2000) {
+      snapAt = now;
+      sc.width = 540; sc.height = Math.round(540 * c.height / c.width);
+      sc.getContext('2d').drawImage(c, 0, 0, sc.width, sc.height);
+      post({ snap: sc.toDataURL('image/jpeg', 0.82) });
+    }
   }, 300);
 })(); true;`;
 
-export const Places = forwardRef<PlacesHandle, { onReady: () => void; onTone: (t: Tone) => void; onFail: () => void }>(
-  function Places({ onReady, onTone, onFail }, ref) {
+export const Places = forwardRef<PlacesHandle, { onReady: () => void; onTone: (t: Tone) => void; onSnap: (uri: string) => void; onFail: () => void }>(
+  function Places({ onReady, onTone, onSnap, onFail }, ref) {
     const web = useRef<WebView>(null);
     useImperativeHandle(ref, () => ({
       finishWorkout: () => web.current?.injectJavaScript(`document.getElementById('fin').click(); true;`),
@@ -58,9 +66,10 @@ export const Places = forwardRef<PlacesHandle, { onReady: () => void; onTone: (t
         injectedJavaScript={WATCH}
         onMessage={(e: WebViewMessageEvent) => {
           try {
-            const m = JSON.parse(e.nativeEvent.data) as { ready?: boolean; ink?: Tone };
+            const m = JSON.parse(e.nativeEvent.data) as { ready?: boolean; ink?: Tone; snap?: string };
             if (m.ready) onReady();
             if (m.ink) onTone(m.ink);
+            if (m.snap) onSnap(m.snap);
           } catch { /* not ours */ }
         }}
         onError={onFail}

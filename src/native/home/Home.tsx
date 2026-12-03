@@ -17,17 +17,14 @@ import { StatusBar } from 'expo-status-bar';
 import type { Engine } from '../../engine/engine';
 import { springs } from '../../motion/tokens';
 import { appEngine } from '../data/db';
-import { Glass, GlassBackdrop } from '../ui/Glass';
+import { GlassBackdrop } from '../ui/Glass';
 import { Press } from '../ui/Press';
 import { exampleMoments, moment, type Moment } from './brief';
 import { DATA, F, INK, WALLPAPERS, type Ink, type Tone } from './look';
 import { homeNumbers, type HomeNumbers } from './numbers';
 import { Pane } from './Pane';
 import { Places, type PlacesHandle } from './Places';
-
-/** False until Places draws outside every blur and faded layer (see the note in Home). */
-const PLACES_SAFE = false;
-import { Wallpaper } from './Wallpaper';
+import { LiveWallpaper, Wallpaper } from './Wallpaper';
 
 export function Home({ lab }: { lab: ReactNode }) {
   const [e, setE] = useState<Engine | null>(null);
@@ -36,9 +33,8 @@ export function Home({ lab }: { lab: ReactNode }) {
   const [said, setSaid] = useState('');
   const [shrink, setShrink] = useState(true);
   const [snap, setSnap] = useState(true);
-  // Places is off until it runs without a live blur over it: on Omar's S26 (Vulkan) a WebView drawn inside a blur
-  // target or a faded layer crashes the app's render thread on open (3 Dec, 13:19, three crashes). The emulator draws
-  // with OpenGL and didn't show it.
+  // Places, his live wallpaper. Off by default until it has been seen running on his phone: the first try crashed the
+  // app on open there (3 Dec, 13:19; a WebView inside the blur), which the emulator didn't show.
   const [places, setPlaces] = useState(false);
   useEffect(() => {
     let off = () => {};
@@ -56,7 +52,9 @@ export function Home({ lab }: { lab: ReactNode }) {
     () => (d.real ? [moment({ d, hour, when: `Now · ${d.dateLine}` }), ...exampleMoments(d)] : exampleMoments(d)),
     [d.real, d.kcalLeft, d.protein, d.waterMl, d.workout?.name, d.trainedToday, d.weighedToday, hour], // eslint-disable-line react-hooks/exhaustive-deps
   );
-  const [i, setI] = useState(() => (hour < 11 ? 0 : hour < 17 ? 1 : 2)); // without his data, the example nearest now
+  // With his data it opens on now; without it, on the example nearest now.
+  const [i, setI] = useState(() => (d.real ? 0 : hour < 11 ? 0 : hour < 17 ? 1 : 2));
+  useEffect(() => { if (d.real) setI(0); }, [d.real]);
   const m = moments[i % moments.length];
 
   if (showLab) {
@@ -91,8 +89,13 @@ function Page({ m, d, said, shrink, snap, places, onPlaces, onNext, onAction, on
   const [placesUp, setPlacesUp] = useState(false);
   const [placesFailed, setPlacesFailed] = useState(false);
   const [placesTone, setPlacesTone] = useState<Tone>('light');
+  const [placesSnap, setPlacesSnap] = useState<string | null>(null);
+  const [tryOpen, setTryOpen] = useState(false);
   const live = places && !placesFailed;
-  const tone = live && placesUp ? placesTone : WALLPAPERS[m.sky].tone;
+  // It shows once its picture is lit and a first still of it has come in for the glass to blur.
+  const liveShown = live && placesUp && placesSnap != null;
+  useEffect(() => { if (!live) { setPlacesUp(false); setPlacesSnap(null); } }, [live]);
+  const tone = liveShown ? placesTone : WALLPAPERS[m.sky].tone;
   const ink = INK[tone];
   const firstView = height - insets.bottom - 196; // the next-thing card sits just below this
   // Where the widgets have fully arrived: the card has scrolled up to just under the line at the top.
@@ -104,6 +107,13 @@ function Page({ m, d, said, shrink, snap, places, onPlaces, onNext, onAction, on
       <StatusBar style={tone === 'light' ? 'dark' : 'light'} />
       <GlassBackdrop background={WALLPAPERS[m.sky].base} glass={
         <>
+          {live && (
+            <LiveWallpaper y={y} calmEnd={calmEnd} shown={liveShown} snap={placesSnap}
+              page={<Places ref={placesRef} onReady={() => setPlacesUp(true)} onTone={setPlacesTone} onSnap={setPlacesSnap} onFail={() => setPlacesFailed(true)} />}>
+              <View pointerEvents="none" style={{ position: 'absolute', top: 0, left: 0, right: 0, height: briefTop + height * 0.42, backgroundImage: ink.scrim }} />
+              <Brief m={m} ink={ink} y={y} calmEnd={calmEnd} top={briefTop} shrink={shrink} />
+            </LiveWallpaper>
+          )}
           <Animated.ScrollView onScroll={onScroll} scrollEventThrottle={1} showsVerticalScrollIndicator={false}
             snapToOffsets={snap ? [0, calmEnd] : undefined} snapToEnd={false} decelerationRate={snap ? 'fast' : 'normal'}
             contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: insets.bottom + 48 }}>
@@ -133,7 +143,7 @@ function Page({ m, d, said, shrink, snap, places, onPlaces, onNext, onAction, on
                 </FadeSwap>
               </Rise>
 
-              <Rise y={y} at={firstView}>
+              <Rise y={y} at={firstView} style={{ marginTop: 56 }}>
                 <Pane ink={ink}>
                   <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' }}>
                     <Text style={[st.label, { color: ink.soft }]}>Food</Text>
@@ -155,7 +165,11 @@ function Page({ m, d, said, shrink, snap, places, onPlaces, onNext, onAction, on
                     <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ color: ink.ink, fontSize: 28, fontFamily: F.medium, letterSpacing: -0.6, marginTop: 6 }}>{d.workout?.name ?? d.sport ?? 'Rest'}</Text>
                   </View>
                   <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
-                    <Text style={[st.small, { color: ink.soft, flex: 1 }]}>{d.trainedToday ? 'Done today' : d.workout?.detail.replace(' · ', '\n') ??(d.sport ? 'No gym today' : 'Recovery')}</Text>
+                    <View style={{ flex: 1 }}>
+                      {(d.trainedToday ? ['Done today'] : d.workout ? d.workout.detail.split(' · ') : [d.sport ? 'No gym today' : 'Recovery']).map((t) => (
+                        <Text key={t} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={[st.small, { color: ink.soft }]}>{t}</Text>
+                      ))}
+                    </View>
                     {!!d.workout && !d.trainedToday && (
                       <Press label="Start the workout" onPress={() => onAction('Start')} style={[st.play, { backgroundColor: ink.button }]}>
                         <View style={[st.triangle, { borderLeftColor: ink.buttonInk }]} />
@@ -166,23 +180,33 @@ function Page({ m, d, said, shrink, snap, places, onPlaces, onNext, onAction, on
                 <Pane ink={ink} style={{ flex: 1 }} inner={{ justifyContent: 'space-between', minHeight: 150 }}>
                   <Text style={[st.label, { color: ink.soft }]}>Body</Text>
                   <View>
-                    <Text style={{ color: ink.ink }}>
-                      <Text style={[st.num, { fontSize: 40, letterSpacing: -1.4 }]}>{d.weightKg != null ? d.weightKg.toLocaleString('en-GB') : '–'}</Text>
-                      {d.weightKg != null && <Text style={{ fontSize: 16, fontFamily: F.regular, color: ink.soft }}> kg</Text>}
-                    </Text>
-                    <Text style={[st.small, { color: ink.soft }]}>{d.weighedToday ? 'Weighed in today' : 'Last weigh-in'}</Text>
+                    {d.weightKg != null ? (
+                      <Text style={{ color: ink.ink }}>
+                        <Text style={[st.num, { fontSize: 40, letterSpacing: -1.4 }]}>{d.weightKg.toLocaleString('en-GB')}</Text>
+                        <Text style={{ fontSize: 16, fontFamily: F.regular, color: ink.soft }}> kg</Text>
+                      </Text>
+                    ) : (
+                      <Text style={{ color: ink.ink, fontSize: 24, lineHeight: 28, fontFamily: F.light, letterSpacing: -0.6 }}>No weigh-in yet</Text>
+                    )}
+                    <Text style={[st.small, { color: ink.soft }]}>{d.weightKg == null ? 'Your weight shows here' : d.weighedToday ? 'Weighed in today' : 'Last weigh-in'}</Text>
                   </View>
                 </Pane>
               </Rise>
 
-              {/* Switches for trying the guess, not part of it. */}
+              {/* Switches for trying the guess, not part of it: folded away behind one quiet line. */}
               <Rise y={y} at={firstView} style={{ marginTop: 28 }}>
+                <Press label={tryOpen ? 'Hide the switches' : 'Show switches to try'} onPress={() => setTryOpen((x) => !x)} style={{ alignSelf: 'center', paddingHorizontal: 18, height: 44, justifyContent: 'center' }}>
+                  <Text style={{ color: ink.skySoft, fontSize: 14, fontFamily: F.medium }}>{tryOpen ? 'Hide switches' : 'Switches to try  ›'}</Text>
+                </Press>
+              </Rise>
+              {tryOpen && (
+              <FadeSwap k="try">
                 <Pane ink={ink} inner={{ gap: 16 }}>
                   <Text style={[st.caps, { color: ink.soft }]}>Try it with and without</Text>
                   <Toggle ink={ink} on={shrink} label="The brief hands over to a line at the top" onPress={onShrink} />
                   <Toggle ink={ink} on={snap} label="The scroll settles on the calm view or the widgets" onPress={onSnap} />
-                  {PLACES_SAFE && !placesFailed && <Toggle ink={ink} on={places} label="Your Places wallpaper (live) instead of the stand-in" onPress={onPlaces} />}
-                  {live && placesUp && (
+                  {!placesFailed && <Toggle ink={ink} on={places} label="Your Places wallpaper (live) instead of the stand-in" onPress={onPlaces} />}
+                  {liveShown && (
                     <Press label="Finish a workout: fly to the next place" onPress={() => placesRef.current?.finishWorkout()} style={[st.pill, { alignSelf: 'flex-start', backgroundColor: ink.track }]}>
                       <Text style={{ color: ink.ink, fontSize: 15, fontFamily: F.medium }}>Finish a workout · next place</Text>
                     </Press>
@@ -191,18 +215,18 @@ function Page({ m, d, said, shrink, snap, places, onPlaces, onNext, onAction, on
                     <Text style={{ color: ink.ink, fontSize: 15, fontFamily: F.medium }}>Lab · sheet, data check, backups</Text>
                   </Press>
                   <Text style={[st.small, { color: ink.soft }]}>
-                    {live && placesUp ? 'Places wallpaper, live.' : 'Stand-in wallpaper.'} {d.real ? 'Your numbers from this phone.' : 'Example numbers until you bring in a backup (Lab).'} Tap the brief for another moment of the day.
+                    {liveShown ? 'Places wallpaper, live.' : 'Stand-in wallpaper.'} {d.real ? 'Your numbers from this phone.' : 'Example numbers until you bring in a backup (Lab).'} Tap the brief for another moment of the day.
                   </Text>
                 </Pane>
-              </Rise>
+              </FadeSwap>
+              )}
             </View>
           </Animated.ScrollView>
           <TopLine m={m} ink={ink} y={y} calmEnd={calmEnd} on={shrink} />
           <Toast text={said} ink={ink} bottom={insets.bottom + 18} />
         </>
       }>
-        <Wallpaper sky={m.sky} y={y} calmEnd={calmEnd} intro={intro} liveShown={live && placesUp}
-          live={live ? <Places ref={placesRef} onReady={() => setPlacesUp(true)} onTone={setPlacesTone} onFail={() => setPlacesFailed(true)} /> : undefined}>
+        <Wallpaper sky={m.sky} y={y} calmEnd={calmEnd} intro={intro} snap={liveShown ? placesSnap : null}>
           <View pointerEvents="none" style={{ position: 'absolute', top: 0, left: 0, right: 0, height: briefTop + height * 0.42, backgroundImage: ink.scrim }} />
           <Brief m={m} ink={ink} y={y} calmEnd={calmEnd} top={briefTop} shrink={shrink} />
         </Wallpaper>
@@ -248,10 +272,12 @@ function TopLine({ m, ink, y, calmEnd, on }: { m: Moment; ink: Ink; y: SharedVal
     return { opacity: p, transform: [{ translateY: (1 - p) * -8 }] };
   });
   return (
-    <Animated.View pointerEvents="none" style={[{ position: 'absolute', top: 0, left: 0, right: 0 }, style]}>
-      <Glass blur={30} radius={0} tint={ink.tint} style={{ paddingTop: insets.top + 8, paddingBottom: 14, paddingHorizontal: 26, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: ink.track }}>
-        <Text numberOfLines={1} style={{ color: ink.ink, fontSize: 16, fontFamily: F.medium, letterSpacing: -0.2 }}>{m.short}</Text>
-      </Glass>
+    // A floating pill, not a band across the screen: the widgets pass under it instead of being cut by a hard edge
+    // (seen on his phone, 3 Dec).
+    <Animated.View pointerEvents="none" style={[{ position: 'absolute', top: insets.top + 6, left: 0, right: 0, alignItems: 'center' }, style]}>
+      <Pane ink={ink} radius={22} pad={0} inner={{ paddingHorizontal: 18, paddingVertical: 11 }}>
+        <Text numberOfLines={1} style={{ color: ink.ink, fontSize: 15, fontFamily: F.medium, letterSpacing: -0.2 }}>{m.short}</Text>
+      </Pane>
     </Animated.View>
   );
 }
@@ -311,7 +337,7 @@ function Toggle({ ink, on, label, onPress }: { ink: Ink; on: boolean; label: str
 
 function Bar({ ink, color, label, value, goal, unit, digits = 0 }: { ink: Ink; color: string; label: string; value: number; goal: number; unit: string; digits?: number }) {
   const share = goal > 0 ? Math.min(1, value / goal) : 0;
-  const f = (v: number) => v.toLocaleString('en-GB', { minimumFractionDigits: digits, maximumFractionDigits: digits });
+  const f = (v: number) => v.toLocaleString('en-GB', { maximumFractionDigits: digits });
   return (
     <View style={{ marginTop: 16, gap: 8 }}>
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>

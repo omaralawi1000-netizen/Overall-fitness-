@@ -6,7 +6,7 @@ import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import { Glass } from '../ui/Glass';
 import type { Ink } from './look';
 
-export function Pane({ ink, radius = 30, blur = 28, pad = 20, style, inner, children }: {
+export function Pane({ ink, radius = 30, blur = 34, pad = 20, style, inner, children }: {
   ink: Ink; radius?: number; blur?: number; pad?: number;
   /** Outside the pane: size and place it. */
   style?: StyleProp<ViewStyle>;
