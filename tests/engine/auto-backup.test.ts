@@ -1,12 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import { AUTO_KEEP, autoName, autoPrune, folderLabel } from '../../src/engine/autoBackup';
 
-const day = (n: number) => `2026-12-${String(n).padStart(2, '0')}`;
-const copies = (sizes: number[]) => sizes.map((size, i) => ({ day: day(i + 1), size, uri: `u${i + 1}` }));
+const DAY = 86_400_000;
+/** one copy a day, each with this many records */
+const copies = (live: number[]) => live.map((n, i) => ({ at: i * DAY, live: n, id: i + 1 }));
+const ids = (x: { id: number }[]) => x.map((c) => c.id).sort((a, b) => a - b);
 
 describe('the automatic backup keeps a handful of copies, never the wrong ones', () => {
-  it('names a copy by its day', () => {
-    expect(autoName('2026-12-03')).toBe('aven2-auto-2026-12-03.json');
+  it('gives every copy a name of its own, by day and time, so none is ever written over', () => {
+    expect(autoName('2026-12-03', new Date(2026, 11, 3, 14, 5, 2))).toBe('aven2-auto-2026-12-03-140502.json');
+    expect(autoName('2026-12-03', new Date(2026, 11, 3, 14, 5, 3))).not.toBe(autoName('2026-12-03', new Date(2026, 11, 3, 14, 5, 2)));
   });
 
   it('keeps every copy until there are more than a week of them', () => {
@@ -16,18 +19,22 @@ describe('the automatic backup keeps a handful of copies, never the wrong ones',
 
   it('deletes the oldest beyond the newest seven, in any order it is given', () => {
     const c = copies([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
-    // the biggest (day 10) is among the newest anyway, so the three oldest go
-    expect(autoPrune([...c].reverse()).map((x) => x.day).sort()).toEqual([day(1), day(2), day(3)]);
-    expect(autoPrune(c).map((x) => x.day).sort()).toEqual([day(1), day(2), day(3)]);
+    // the fullest (the last) is among the newest anyway, so the three oldest go
+    expect(ids(autoPrune([...c].reverse()))).toEqual([1, 2, 3]);
+    expect(ids(autoPrune(c))).toEqual([1, 2, 3]);
   });
 
-  it('always keeps the biggest copy, so a week with the data gone never pushes out the last full one', () => {
-    // a full copy on day 1, then nine days of an almost empty phone
-    const c = copies([900, 3, 3, 3, 3, 3, 3, 3, 3, 3]);
-    const drop = autoPrune(c).map((x) => x.day);
-    expect(drop).not.toContain(day(1));
-    expect(drop.sort()).toEqual([day(2), day(3)]);
+  it('always keeps the copy with the most records, so a week after a mass delete never pushes out the last full one', () => {
+    // a full phone on day 1, then nine days with almost everything deleted (such a backup can be bigger: the deletes are in it)
+    const c = copies([2126, 1, 1, 1, 1, 1, 1, 1, 1, 1]);
+    const drop = ids(autoPrune(c));
+    expect(drop).toEqual([2, 3]);
     expect(c.length - drop.length).toBe(AUTO_KEEP + 1);
+  });
+
+  it('keeps the newest of equally full copies', () => {
+    const c = copies([9, 9, 9, 9, 9, 9, 9, 9, 9]);
+    expect(ids(autoPrune(c))).toEqual([1, 2]);
   });
 
   it('reads the folder Omar picked the way the Files app shows it', () => {

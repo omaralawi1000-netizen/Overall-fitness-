@@ -1,90 +1,134 @@
 /**
  * The automatic backup (on by default, the coordinator's call for Omar, 3 Dec). Once a day, a few seconds after the app
  * opens or comes back to the front, a full backup goes to the folder picked once in the Lab's "Your data" card, or
- * inside the app until one is picked (that copy goes if the app is removed, which the card says). What is kept is in
- * src/engine/autoBackup.ts. It remembers each copy it made, so it only ever deletes its own files, whatever the folder.
+ * inside the app until one is picked (that copy goes if the app is removed, which the card says, and the card can bring
+ * any copy back). What is kept is in src/engine/autoBackup.ts.
+ *
+ * Made safe after Codex's look (3 Dec): a copy is a new file every time, read back whole before it counts; only then do
+ * old copies go, and only in the same place, so a copy inside the app never pushes out one in the folder. It deletes only
+ * files it made and remembers, and only while they are still the size it wrote. The settings live in SQLite (a write is
+ * all or nothing). A folder that fails gets one copy inside the app that day and is tried again at the next opening.
  * It never gets in the way: it waits for the screen, runs one at a time, only reads the data, and a failure is only
- * written down for the card to show; the next opening tries again.
+ * written down for the card to show. Known cost: the backup is made on the JS thread, tens of milliseconds for his
+ * 2,126 records (Codex measured 33 ms on a PC), once a day, three seconds after the screen is up.
  */
 import { useEffect, useSyncExternalStore } from 'react';
 import { AppState } from 'react-native';
 import { Directory, File, Paths } from 'expo-file-system';
+import { SQLiteStorage } from 'expo-sqlite/kv-store';
 import { exportBackup } from '../../engine/backup';
 import { autoName, autoPrune, folderLabel } from '../../engine/autoBackup';
 import { dayKeyAt, deviceTz } from '../../engine/time';
 import { appEngine } from './db';
 
-type Copy = { day: string; uri: string; size: number };
-/** `day` is the last day a copy was made, `to` where it went, `problem` what went wrong last, if anything. */
-export type AutoBackup = { on: boolean; folder?: string; day?: string; at?: number; to?: string; problem?: string; copies?: Copy[] };
+/** One copy it made: where (the folder's link, or 'app'), its file, when, its size on disk and how many records it holds. */
+export type Copy = { place: string; uri: string; at: number; bytes: number; live: number };
+/**
+ * `day`: the last day a copy reached the chosen place; `insideDay`: the last day a folder failed and a copy went inside
+ * the app instead; `to` where the last copy went; `problem` what went wrong last, cleared by the next good copy.
+ */
+export type AutoBackup = { on: boolean; folder?: string; day?: string; insideDay?: string; at?: number; to?: string; problem?: string; copies: Copy[] };
 
-const prefsFile = () => new File(Paths.document, 'auto-backup.json');
-const insideApp = () => new Directory(Paths.document, 'backups');
+const KEY = 'a2:autoBackup';
+const db = new SQLiteStorage('aven2-settings.db');
 const why = (err: unknown) => (err as Error)?.message ?? String(err);
-const remove = (uri: string) => { try { const f = new File(uri); if (f.exists) f.delete(); } catch { /* moved or deleted by hand */ } };
 
 let state: AutoBackup | null = null;
 const listeners = new Set<() => void>();
 function get(): AutoBackup {
   if (!state) {
-    state = { on: true };
-    try { const f = prefsFile(); if (f.exists) state = { on: true, ...(JSON.parse(f.textSync()) as Partial<AutoBackup>) }; } catch { /* unreadable: start over, on */ }
+    state = { on: true, copies: [] };
+    try { const v = db.getItemSync(KEY); if (v) state = { ...state, ...(JSON.parse(v) as Partial<AutoBackup>) }; } catch { /* unreadable: start over, on */ }
   }
   return state;
 }
 function set(next: AutoBackup) {
   state = next;
-  try { prefsFile().writeSync(JSON.stringify(next)); } catch { /* kept for this run at least */ }
+  try { db.setItemSync(KEY, JSON.stringify(next)); } catch (err) { state = { ...next, problem: `The backup settings couldn't be saved on this phone (${why(err)}).` }; }
   listeners.forEach((l) => l());
 }
 
-/** Writes the day's copy into a folder, in place of the same day's, then deletes the copies no longer kept. */
-async function writeCopy(dir: Directory, day: string, text: string) {
-  const before = get().copies ?? [];
-  for (const c of before) if (c.day === day) remove(c.uri);
-  const f = dir.createFile(autoName(day), 'application/json');
-  await f.write(text);
-  const copies = [...before.filter((c) => c.day !== day), { day, uri: f.uri, size: text.length }];
-  const drop = new Set(autoPrune(copies));
-  for (const c of drop) remove(c.uri);
-  set({ ...get(), copies: copies.filter((c) => !drop.has(c)) });
+/** A new file in the folder, written and read back whole, or nothing left behind. */
+async function writeCopy(dir: Directory, place: string, text: string, live: number, now: Date): Promise<Copy> {
+  let name = autoName(dayKeyAt(now.getTime(), deviceTz()), now);
+  // two copies in the same second (a folder picked while one was being made): inside the app a file of the same name
+  // would be opened and written over, so the second gets its own name (a picked folder renames it by itself)
+  if (place === 'app' && dir.list().some((x) => x.uri.endsWith(`/${name}`))) name = name.replace(/\.json$/, '-2.json');
+  const f = dir.createFile(name, 'application/json');
+  try {
+    await f.write(text);
+    if ((await f.text()) !== text) throw new Error('the saved copy read back different');
+  } catch (err) {
+    try { f.delete(); } catch { /* it was never a whole copy */ }
+    throw err;
+  }
+  return { place, uri: f.uri, at: now.getTime(), bytes: f.size, live };
 }
 
-let busy = false;
-/** Makes today's copy if none is made yet (or now, with `force`). Never throws. */
-export async function backUpNow(force = false): Promise<void> {
-  const p = get();
-  const day = dayKeyAt(Date.now(), deviceTz());
-  if (busy || (!force && (!p.on || p.day === day))) return;
-  busy = true;
-  try {
-    const b = await exportBackup(await appEngine());
-    // nothing kept yet: an empty copy must never push a real one out
-    if (!b.records.some((r) => !r.deleted)) return;
-    const text = JSON.stringify(b);
-    let to = 'inside the app', problem: string | undefined;
-    if (p.folder) {
-      try { await writeCopy(new Directory(p.folder), day, text); to = `in ${folderLabel(p.folder)}`; }
-      catch (err) { problem = `Couldn't save in ${folderLabel(p.folder)} (${why(err)}), so today's copy is inside the app. Pick the folder again.`; }
-    }
-    if (!p.folder || problem) {
-      const d = insideApp();
-      d.create({ intermediates: true, idempotent: true });
-      await writeCopy(d, day, text);
-    }
-    set({ ...get(), day, at: Date.now(), to, problem });
-  } catch (err) {
-    set({ ...get(), problem: `Today's copy couldn't be made (${why(err)}). It tries again the next time the app opens.` });
-  } finally {
-    busy = false;
+/** Still the copy it wrote: there, and the same size. Anything else is left alone. */
+const intact = (c: Copy) => { try { const f = new File(c.uri); return f.exists && f.size === c.bytes; } catch { return false; } };
+
+/** After a whole new copy in `place`: forgets that place's copies that are gone or changed, deletes the ones no longer kept. */
+function prune(place: string) {
+  const here = get().copies.filter((c) => c.place === place);
+  const forget = new Set(here.filter((c) => !intact(c)));
+  for (const c of autoPrune(here.filter((x) => !forget.has(x)))) {
+    try { new File(c.uri).delete(); forget.add(c); } catch { /* not now: still on the list, tried again next time */ }
   }
+  set({ ...get(), copies: get().copies.filter((c) => !forget.has(c)) });
+}
+
+async function run(force: boolean) {
+  const now = new Date();
+  const day = dayKeyAt(now.getTime(), deviceTz());
+  if (!force && (!get().on || get().day === day)) return;
+  try {
+    const e = await appEngine();
+    const live = e.allRecords().filter((r) => !r.deleted).length;
+    // nothing kept yet, or data from a newer app version this one can't fully read: no copy, and nothing deleted
+    if (!live || e.readOnly) return;
+    const text = JSON.stringify(await exportBackup(e, now));
+    const { on, folder, insideDay } = get();
+    if (!force && !on) return;
+    let problem: string | undefined;
+    if (folder) {
+      try {
+        const c = await writeCopy(new Directory(folder), folder, text, live, now);
+        set({ ...get(), copies: [...get().copies, c], day, at: c.at, to: `in ${folderLabel(folder)}`, problem: undefined });
+        prune(folder);
+        return;
+      } catch (err) {
+        problem = `Couldn't save in ${folderLabel(folder)} (${why(err)}). It tries again the next time the app opens; pick the folder again if it keeps failing.`;
+        if (insideDay === day) { set({ ...get(), problem }); return; }
+      }
+    }
+    const dir = new Directory(Paths.document, 'backups');
+    dir.create({ intermediates: true, idempotent: true });
+    const c = await writeCopy(dir, 'app', text, live, now);
+    set({ ...get(), copies: [...get().copies, c], ...(folder ? { insideDay: day } : { day }), at: c.at, to: 'inside the app', problem });
+    prune('app');
+  } catch (err) {
+    set({ ...get(), problem: `A copy couldn't be made (${why(err)}). It tries again the next time the app opens.` });
+  }
+}
+
+let busy = false, again = false;
+/** Makes today's copy if none is made yet, or now with `force`. One at a time; a forced one asked for meanwhile follows. Never throws. */
+export async function backUpNow(force = false): Promise<void> {
+  if (busy) { again ||= force; return; }
+  busy = true;
+  try { await run(force); } finally { busy = false; }
+  if (again) { again = false; await backUpNow(true); }
 }
 
 /** Asks for the folder once; Android keeps the permission. Then saves a copy there straight away. */
 export async function pickBackupFolder(): Promise<void> {
   let dir: Directory;
-  try { dir = await Directory.pickDirectoryAsync(); } catch { return; /* closed without picking */ }
-  set({ ...get(), on: true, folder: dir.uri, problem: undefined });
+  try { dir = await Directory.pickDirectoryAsync(); } catch (err) {
+    if (!/cancel/i.test(why(err))) set({ ...get(), problem: `The folder picker didn't open (${why(err)}).` });
+    return;
+  }
+  set({ ...get(), on: true, folder: dir.uri });
   await backUpNow(true);
 }
 
@@ -93,6 +137,9 @@ export function setAutoBackup(on: boolean) {
   if (on) void backUpNow();
 }
 
+/** A copy's text, for bringing it back through the same steps as any backup file. */
+export const readCopy = (c: Copy) => new File(c.uri).text();
+
 export const useAutoBackupState = () => useSyncExternalStore((l) => { listeners.add(l); return () => { listeners.delete(l); }; }, get);
 
 /** At the app's root, once: a copy a few seconds after the app opens and whenever it comes back to the front. */
@@ -100,9 +147,8 @@ export function useAutoBackup() {
   useEffect(() => {
     let wait = setTimeout(() => void backUpNow(), 3000);
     const sub = AppState.addEventListener('change', (s) => {
-      if (s !== 'active') return;
       clearTimeout(wait);
-      wait = setTimeout(() => void backUpNow(), 3000);
+      if (s === 'active') wait = setTimeout(() => void backUpNow(), 3000);
     });
     return () => { clearTimeout(wait); sub.remove(); };
   }, []);
