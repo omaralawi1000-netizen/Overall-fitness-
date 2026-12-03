@@ -69,6 +69,11 @@ Asked whether design threads should keep using it, Omar said: "No, delete that."
 
 ## Entries
 
+### 3 Dec 2026: what the home should be instead (his answers to three questions)
+Asked: how empty the first view is (only wallpaper and the brief, or the brief plus one thing); whether the brief is the Coach writing about today; whether a stand-in wallpaper is fine until his is ready.
+His words: "Yes, and something at the bottom, like I don't know, like a card or something. You know what I mean? And the brief is is dynamic, you know, based on what's going on. Yes, you can use a wallpaper. Give me the questions in popups"
+So: wallpaper, a dynamic brief that follows what's going on, one card at the bottom; everything else on scroll. Stand-in wallpaper allowed. Questions to him as pop-ups.
+
 ### 3 Dec 2026: home layout guesses A, B and C (grey boxes, in the phone app)
 Rejected: all three (A one big number, B the next thing first, C thumb deck).
 Why: "All of them doesn't look good. They have to be, you know, beautiful at sight, not too much. And you have to scroll to, you know, get your information or a part of it. Of course they it can be text and give me a summary brief or something, what's going on and like that. You know what I mean? Do I need to elaborate? And you can also ask me questions if you want."
