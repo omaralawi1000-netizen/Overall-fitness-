@@ -19,7 +19,7 @@ import type { Msg } from '../../coach/chat';
 import { looksLikeClaudeKey } from '../../coach/claude-web';
 import { feedbackFile, feedbackName } from '../../coach/feedback';
 import { dataCounts, greeting } from '../../coach/words';
-import { GlassBackdrop } from '../ui/Glass';
+import { Glass, GlassBackdrop } from '../ui/Glass';
 import { Press } from '../ui/Press';
 import { Pane } from '../home/Pane';
 import { DATA, F, INK, WALLPAPERS, type Ink } from '../home/look';
@@ -154,14 +154,15 @@ function Talk({ s, sky }: { s: Session; sky: keyof typeof WALLPAPERS }) {
   const msgs = chat.msgs;
   const empty = !msgs.length;
   const noData = !s.demo && !engine.all('session').length && !engine.all('food').length && kept.get<string>(SKIPPED_DATA, '') !== 'no';
-  const barH = 64;
+  // the glass header runs under the status bar like the home's, so the talk never shows sharp behind the clock
+  const headH = insets.top + 8 + 44 + 12;
 
   return (
     <Backdrop
       sky={sky}
       glass={
         <>
-          <Pane ink={ink} radius={32} pad={0} style={{ position: 'absolute', top: insets.top + 8, left: 12, right: 12, height: barH }} inner={st.bar}>
+          <Glass blur={30} radius={0} tint={ink.tint} style={[st.head, { height: headH, paddingTop: insets.top + 8, borderBottomColor: ink.track }]}>
             <Press label={t('close')} onPress={closeCoach} style={[st.round, { backgroundColor: ink.track }]}>
               <Icon name="close" color={ink.ink} />
             </Press>
@@ -172,10 +173,12 @@ function Talk({ s, sky }: { s: Session; sky: keyof typeof WALLPAPERS }) {
             <Press label={t('settings')} onPress={() => setSettings(true)} style={[st.round, { backgroundColor: ink.track }]}>
               <Icon name="dots" color={ink.ink} />
             </Press>
-          </Pane>
+          </Glass>
 
           <KeyboardStickyView offset={{ closed: 0, opened: insets.bottom }} style={{ position: 'absolute', left: 0, right: 0, bottom: 0 }}>
             <View onLayout={(e) => setComposerH(e.nativeEvent.layout.height)} style={{ paddingHorizontal: 12, paddingTop: 8, paddingBottom: insets.bottom + 10 }}>
+              {/* above the message field, riding the keyboard with it: clear of the talk and of the header */}
+              {toast && <Toast key={toast.n} text={toast.text} ink={ink} onDone={() => setToast(null)} />}
               <Pane ink={ink} radius={28} pad={0} inner={st.composer}>
                 <TextInput
                   value={draft} onChangeText={setDraft} multiline placeholder={t('ph')} placeholderTextColor={ink.soft}
@@ -188,7 +191,6 @@ function Talk({ s, sky }: { s: Session; sky: keyof typeof WALLPAPERS }) {
             </View>
           </KeyboardStickyView>
 
-          {toast && <Toast key={toast.n} text={toast.text} ink={ink} top={insets.top + 8 + barH + 10} onDone={() => setToast(null)} />}
           {settings && <Settings s={s} ink={ink} onClose={() => { setSettings(false); bump(); }} say={say}
             onKey={() => { setSettings(false); setNeedKey({}); toEnd(); }}
             onLang={() => { setCounts(dataCounts(engine, s.lang())); bump(); }}
@@ -203,7 +205,7 @@ function Talk({ s, sky }: { s: Session; sky: keyof typeof WALLPAPERS }) {
         keyboardShouldPersistTaps="handled"
         onEndVisible={(v) => { atEnd.current = v; }}
         onContentSizeChange={() => { if (atEnd.current) list.current?.scrollToEnd({ animated: born.current.size > 0 }); }}
-        contentContainerStyle={{ paddingTop: insets.top + 8 + barH + 18, paddingBottom: composerH + 18, paddingHorizontal: 14, gap: 12 }}
+        contentContainerStyle={{ paddingTop: headH + 14, paddingBottom: composerH + 18, paddingHorizontal: 14, gap: 12 }}
       >
         {msgs.map((m) => m.role === 'me'
           ? <Mine key={m.id} m={m} ink={ink} rise={born.current.has(m.id)} />
@@ -283,13 +285,15 @@ function Answer({ m, ink, fill, t, rise, canMore, moreOn, why, on }: {
         {(canMore || moreOn) && (moreOn
           ? <View style={[st.pill, { backgroundColor: ink.track }]}><Dots color={ink.soft} /></View>
           : <Pill label={t('more')} ink={ink} onPress={() => on.more(m)} />)}
-        <View style={{ flex: 1 }} />
-        {/* the chosen thumb sits in a filled circle and the other fades back: it reads at a glance, not by colour alone */}
-        {(['up', 'down'] as const).map((th) => (
-          <Press key={th} label={t(th === 'up' ? 'good' : 'bad')} onPress={() => on.thumb(m, th)} style={[st.thumb, a.thumb === th && { backgroundColor: ink.track }]}>
-            <Icon name="thumb" color={a.thumb && a.thumb !== th ? ink.soft : ink.ink} size={20} flip={th === 'down'} />
-          </Press>
-        ))}
+        {/* the chosen thumb sits in a filled circle and the other fades back: it reads at a glance, not by colour alone.
+            Pushed right as a pair, also when the buttons before them wrap onto a second line */}
+        <View style={{ flexDirection: 'row', marginLeft: 'auto' }}>
+          {(['up', 'down'] as const).map((th) => (
+            <Press key={th} label={t(th === 'up' ? 'good' : 'bad')} onPress={() => on.thumb(m, th)} style={[st.thumb, a.thumb === th && { backgroundColor: ink.track }]}>
+              <Icon name="thumb" color={a.thumb && a.thumb !== th ? ink.soft : ink.ink} size={20} flip={th === 'down'} />
+            </Press>
+          ))}
+        </View>
       </Rise>
       {why && <Why ink={ink} t={t} onSave={(note) => on.why(m, note)} />}
     </View>
@@ -419,7 +423,7 @@ function Settings({ s, ink, onClose, onKey, onLang, onNew, say }: {
             <Text style={[st.h, { color: ink.ink, flex: 1 }]}>{t('settings')}</Text>
             <Press label={t('close')} onPress={close} style={[st.round, { backgroundColor: ink.track }]}><Icon name="close" color={ink.ink} /></Press>
           </View>
-          <Row ink={ink} h={t('keyH')} v={s.hasKey() ? t('keySet') : t('keyNone')}><Pill label={t('change')} ink={ink} onPress={onKey} /></Row>
+          <Row ink={ink} h={t('keyH')} v={s.hasKey() ? t('keySet') : t('keyNone')}><Pill label={t(s.hasKey() ? 'change' : 'add')} ink={ink} onPress={onKey} /></Row>
           <Row ink={ink} h={t('langH')}>
             <View style={[st.seg, { backgroundColor: ink.track }]}>
               {(['en', 'da'] as const).map((l) => (
@@ -464,23 +468,23 @@ function Pill({ label, ink, onPress, solid, wide }: { label: string; ink: Ink; o
 }
 
 /** A short line near the top that fades in and out by itself. */
-function Toast({ text, ink, top, onDone }: { text: string; ink: Ink; top: number; onDone: () => void }) {
+function Toast({ text, ink, onDone }: { text: string; ink: Ink; onDone: () => void }) {
   const o = useSharedValue(0);
   useEffect(() => {
     o.value = withSpring(1, springs.quick);
     const id = setTimeout(() => { o.value = withTiming(0, { duration: 200 }, (done) => { 'worklet'; if (done) scheduleOnRN(onDone); }); }, 2400);
     return () => clearTimeout(id);
   }, [o, onDone]);
-  const anim = useAnimatedStyle(() => ({ opacity: o.value, transform: [{ translateY: (1 - o.value) * -8 }] }));
+  const anim = useAnimatedStyle(() => ({ opacity: o.value, transform: [{ translateY: (1 - o.value) * 8 }] }));
   return (
-    <Animated.View pointerEvents="none" style={[{ position: 'absolute', top, left: 0, right: 0, alignItems: 'center' }, anim]}>
+    <Animated.View pointerEvents="none" style={[{ position: 'absolute', bottom: '100%', left: 0, right: 0, alignItems: 'center' }, anim]}>
       <View style={[st.toast, { backgroundColor: ink.button }]}><Text style={[st.label, { color: ink.buttonInk }]}>{text}</Text></View>
     </Animated.View>
   );
 }
 
 const st = StyleSheet.create({
-  bar: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 10 },
+  head: { position: 'absolute', top: 0, left: 0, right: 0, flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 14, borderBottomWidth: StyleSheet.hairlineWidth },
   round: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
   title: { fontFamily: F.semibold, fontSize: 17, letterSpacing: -0.2 },
   meta: { fontFamily: F.regular, fontSize: 12.5, marginTop: 1 },

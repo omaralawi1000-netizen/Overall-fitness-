@@ -52,7 +52,7 @@ export function demoAsk(wait = 1200): Ask {
         ? { say: 'You hit 150 g on most days this week. For your cut, 170 g would protect more muscle.\n\nWant me to raise the target?', actions: [{ how: 'offer' as const, name: 'set_target' as const, key: 'protein' as const, value: 170 }] }
         : /fail|fejl/i.test(said)
           ? null
-          : { say: 'Training is going well: three sessions this week, and your pull-ups went up by one rep.\n\nKeep Thursday\'s Pull as planned, and eat a protein snack within two hours after it.', actions: [], sources: ['protein' as const] };
+          : { say: 'Training is going well: three sessions this week, and your pull-ups went up by one rep.\n\nKeep Thursday\'s Pull as planned, and eat a protein snack within two hours after it.', actions: [], sources: ['strength' as const, 'protein' as const] };
     return reply ? { reply, usd: 0, ms: wait } : { error: 'Claude is busy right now. Try again in a moment.', usd: 0, ms: wait };
   };
 }
