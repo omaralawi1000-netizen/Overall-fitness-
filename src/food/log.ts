@@ -77,7 +77,7 @@ export function foodRecord(item: LogItem, w: When): { record: NewRecord } | { er
   if (!m) return { error: `can't work out ${item.qty.amount} ${item.qty.unit} of ${item.food.name}` };
   const f = item.food;
   // millilitres said exactly and turned into grams by a known density are not a guess; a typical portion is
-  const estimated = !!item.estimated || f.source === 'approx'
+  const estimated = !!item.estimated || !!f.estimated || f.source === 'approx'
     || (item.qty.unit === 'portion' && !f.portions.find((p) => p.id === (item.qty as { portionId: string }).portionId)?.verified);
   const record = {
     id: newId('f'), kind: 'food', at: w.at, tz: w.tz, day: dayKeyAt(w.at, w.tz, w.dayStartHour ?? 0),
@@ -110,13 +110,15 @@ export function logFoods(items: LogItem[], w: When): { action: ActionInput } | {
 }
 
 /** Change a logged food: its amount, its meal or its day, or swap it for another food. Numbers are worked out again
- * from the food when it's still in the library; otherwise the logged numbers are scaled by the new amount. */
-export function changeFood(rec: FoodLog, ch: { qty?: Quantity; food?: Food; meal?: string; day?: string; estimated?: boolean }): { action: ActionInput } | { error: string } {
+ * from the food when it's still in the library (or in `foods`: your own foods and recipes, items.ts `itemFoods`); otherwise
+ * the logged numbers are scaled by the new amount, which is only safe for the same unit, never a different portion. */
+export function changeFood(rec: FoodLog, ch: { qty?: Quantity; food?: Food; meal?: string; day?: string; estimated?: boolean },
+  o: { foods?: Food[] } = {}): { action: ActionInput } | { error: string } {
   if (ch.qty && !(ch.qty.amount > 0)) return { error: 'an amount must be more than 0' };
   const set: Record<string, unknown> = {};
   if (ch.meal && ch.meal !== rec.meal) set.meal = ch.meal;
   if (ch.day && ch.day !== rec.day) set.day = ch.day;
-  const food = ch.food ?? (rec.foodRef ? foodById(rec.foodRef) : undefined);
+  const food = ch.food ?? (rec.foodRef ? o.foods?.find((f) => f.id === rec.foodRef) ?? foodById(rec.foodRef) : undefined);
   if (ch.qty || ch.food) {
     const qty = ch.qty ?? (rec.portion.unit === 'g' || rec.portion.unit === 'ml' ? { amount: rec.portion.amount, unit: rec.portion.unit } : undefined);
     if (food && qty) {
@@ -125,7 +127,7 @@ export function changeFood(rec: FoodLog, ch: { qty?: Quantity; food?: Food; meal
       const n = r.record as FoodLog;
       Object.assign(set, { name: n.name, foodRef: n.foodRef, dataSource: n.dataSource, portion: n.portion, grams: n.grams ?? null, ml: n.ml ?? null,
         state: n.state ?? null, estimated: n.estimated, nutrients: n.nutrients, brand: n.brand ?? null });
-    } else if (ch.qty && !ch.food && ch.qty.unit === rec.portion.unit && rec.portion.amount > 0) {
+    } else if (ch.qty && !ch.food && ch.qty.unit !== 'portion' && ch.qty.unit === rec.portion.unit && rec.portion.amount > 0) {
       // not in the library any more (an imported or estimated food): scale what was logged
       const k = ch.qty.amount / rec.portion.amount;
       const nutrients = Object.fromEntries(Object.entries(rec.nutrients).map(([n, v]) => [n, Math.round((v as number) * k * 10) / 10]));

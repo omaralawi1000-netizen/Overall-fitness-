@@ -100,6 +100,11 @@ baked salmon and cooked brown rice were dropped as "duplicates". Now: counts use
 the food with that %, two different foods (calories more than 15 % apart) scoring the same are asked about, amounts
 must be above 0, and only an old food with exactly an everyday food's name is dropped. Tests: `tests/food/log.test.ts`.
 
+Second Codex pass (4 more, all fixed): a recipe with a typical-size ingredient now logs as an estimate (in grams too);
+changing a logged own food to another of its portions works it out from your food, or asks, never scales the old
+portion; a scanned product whose numbers don't add up says so (`badData`) instead of being offered; a day marked
+complete with nothing logged counts as 0 in averages (an unmarked empty day still counts as unknown).
+
 ### Harsh score before starting (3 Dec, Claude): 7 of 10
 Strong: official measured Danish data instead of numbers typed from memory, everything offline, built on the engine
 that already saves on the phone. **Biggest weakness: portions and store products.** DTU gives grams, not "one egg" or

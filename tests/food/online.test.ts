@@ -38,6 +38,9 @@ describe('Open Food Facts', () => {
   it('says plainly when a barcode is unknown, the site is busy, or there is no internet', async () => {
     expect((await lookupBarcode('5701234567890', { fetch: fake(200, { status: 0 }).f })).status).toBe('notFound');
     expect((await lookupBarcode('5701234567890', { fetch: fake(429, {}).f })).status).toBe('busy');
+    // a typo in crowd data (5,390 kcal per 100 g) is never offered for logging, by barcode as by name
+    const typo = { status: 1, product: { code: '5701234567890', product_name: 'Zyxo bar', nutriments: { 'energy-kcal_100g': 5390, proteins_100g: 20 } } };
+    expect(await lookupBarcode('5701234567890', { fetch: fake(200, typo).f })).toEqual({ status: 'badData' });
     expect((await lookupBarcode('5701234567890', { fetch: async () => { throw new TypeError('Network request failed'); } })).status).toBe('offline');
   });
 

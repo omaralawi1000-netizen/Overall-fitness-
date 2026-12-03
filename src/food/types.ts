@@ -38,6 +38,8 @@ export interface Food {
   /** grams per millilitre, only when known or typical for the kind of food */
   density?: number;
   state?: 'raw' | 'cooked' | 'dry';
+  /** its numbers are partly a guess (a recipe with a typical-size ingredient): every log of it is an estimate */
+  estimated?: boolean;
   /** everyday words people use for it, in either language ("æg", "eggs") */
   words?: string[];
 }

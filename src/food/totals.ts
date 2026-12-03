@@ -107,7 +107,8 @@ export function average(days: DayFood[], k: NutrientKey, minDays = 3): Average |
     value: Math.round((ds.reduce((s, d) => s + (d.sum[k] ?? 0), 0) / ds.length) * 10) / 10,
     days: ds.length, estimatedDays: ds.filter((d) => d.estimated).length, basis,
   });
-  const whole = days.filter((d) => d.entries && nutrientState(d, k) === 'whole');
+  // a day marked complete with nothing logged is a day you ate nothing: it counts as 0 (an unmarked empty day is unknown)
+  const whole = days.filter((d) => nutrientState(d, k) === 'whole');
   if (whole.length >= minDays) return avg(whole, 'complete');
   const logged = days.filter((d) => d.sum[k] !== undefined);
   return logged.length ? avg(logged, 'logged') : undefined;

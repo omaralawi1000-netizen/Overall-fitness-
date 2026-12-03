@@ -56,7 +56,7 @@ export function itemFood(it: FoodItem): Food | null {
     ...(servings > 1 ? [{ id: 'serving', label: `1 serving (${Math.round(n.grams / servings)} g)`, labelDa: `1 portion (${Math.round(n.grams / servings)} g)`, amount: Math.round((n.grams / servings) * 10) / 10, verified: true }] : []),
     { id: 'whole', label: 'The whole dish', labelDa: 'Hele retten', amount: n.grams, verified: true },
   ];
-  return { ...base, source: 'recipe', basis: 'g', per100: n.per100, portions, state: 'cooked' };
+  return { ...base, source: 'recipe', basis: 'g', per100: n.per100, portions, state: 'cooked', ...(it.parts?.some((p) => p.estimated) ? { estimated: true } : {}) };
 }
 
 /** Every own food and recipe as library foods: pass them to search (`extra`) and the barcode lookup (`own`). */

@@ -5,7 +5,7 @@ import type { FoodItem, FoodLog } from '../../src/engine/model';
 import { Engine } from '../../src/engine/engine';
 import { foodById } from '../../src/food/library';
 import { addOwnFood, addRecipe, changeItem, itemFood, itemFoods, logMeal, recipeNumbers, removeItem, saveMeal, savedItems } from '../../src/food/items';
-import { logFoods } from '../../src/food/log';
+import { changeFood, logFoods } from '../../src/food/log';
 import { lookupBarcode } from '../../src/food/online';
 import { searchFoods } from '../../src/food/search';
 import { foodByDay } from '../../src/food/totals';
@@ -64,6 +64,21 @@ describe('own foods', () => {
   });
 });
 
+describe('changing a logged own food', () => {
+  it('works the new portion out from your food, and never scales the old portion for a different one', async () => {
+    const { e } = await fresh();
+    const made = ok(addOwnFood({ name: 'Müsli', per100: { kcal: 400 }, portions: [{ label: 'small bowl', amount: 30 }, { label: 'large bowl', amount: 90 }] })) as { action: Parameters<Engine['run']>[0]; id: string };
+    await e.run(made.action).result;
+    const f = itemFood(item(e, made.id))!;
+    await e.run((ok(logFoods([{ food: f, qty: { amount: 1, unit: 'portion', portionId: 'p0' } }], when)) as { action: Parameters<Engine['run']>[0] }).action).result;
+    const rec = foods(e)[0];
+    expect(changeFood(rec, { qty: { amount: 1, unit: 'portion', portionId: 'p1' } })).toHaveProperty('error'); // unknown food: asked, not scaled
+    const ch = ok(changeFood(rec, { qty: { amount: 1, unit: 'portion', portionId: 'p1' } }, { foods: itemFoods(e.allRecords()) })) as { action: Parameters<Engine['run']>[0] };
+    await e.run(ch.action).result;
+    expect(foods(e)[0]).toMatchObject({ grams: 90, nutrients: { kcal: 360 } });
+  });
+});
+
 describe('recipes', () => {
   it('adds up the ingredients, splits them into servings and logs a serving', async () => {
     const { e } = await fresh();
@@ -79,7 +94,9 @@ describe('recipes', () => {
     expect(f).toMatchObject({ id: made.id, source: 'recipe', basis: 'g', portions: [{ id: 'serving', amount: 205, verified: true }, { id: 'whole', amount: 410 }] });
     expect(searchFoods('skyrbowl', { extra: [f] })[0].food.id).toBe(made.id);
     await e.run((ok(logFoods([{ food: f, qty: { amount: 1, unit: 'portion', portionId: 'serving' } }], when)) as { action: Parameters<Engine['run']>[0] }).action).result;
-    expect(foods(e)[0]).toMatchObject({ dataSource: 'recipe', grams: 205, estimated: false });
+    expect(foods(e)[0]).toMatchObject({ dataSource: 'recipe', grams: 205, estimated: true }); // the eggs were a typical size: so is a serving's number
+    await e.run((ok(logFoods([{ food: f, qty: { amount: 100, unit: 'g' } }], when)) as { action: Parameters<Engine['run']>[0] }).action).result;
+    expect(foods(e).find((x) => x.grams === 100)?.estimated).toBe(true); // in grams too
     expect(Math.abs(foods(e)[0].nutrients.kcal! - n.perServing.kcal!)).toBeLessThanOrEqual(1);
   });
 

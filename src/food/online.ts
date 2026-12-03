@@ -10,7 +10,8 @@ import { foodByBarcode } from './library';
 import type { Food } from './types';
 
 export type Fetch = (url: string, init?: { headers?: Record<string, string>; signal?: AbortSignal }) => Promise<{ status: number; json(): Promise<unknown> }>;
-export type LookupStatus = 'ok' | 'notFound' | 'offline' | 'busy' | 'failed';
+/** badData: found, but its numbers don't add up (crowd data with a typo): not offered for logging */
+export type LookupStatus = 'ok' | 'notFound' | 'offline' | 'busy' | 'failed' | 'badData';
 
 const BASE = 'https://world.openfoodfacts.org';
 const FIELDS = 'code,product_name,product_name_da,product_name_en,generic_name,brands,quantity,serving_size,serving_quantity,nutriments';
@@ -76,6 +77,7 @@ export async function lookupBarcode(code: string, o: { fetch?: Fetch; signal?: A
     const p = r.body?.product as Record<string, unknown> | undefined;
     const food = p ? fromOff({ ...p, code: p.code ?? clean }) : null;
     if (!food) return { status: 'notFound' };
+    if (!plausible(food)) return { status: 'badData' };
     return { food, status: 'ok', from: 'online' };
   } catch (e) {
     return { status: (e as Error)?.name === 'AbortError' ? 'failed' : 'offline' };

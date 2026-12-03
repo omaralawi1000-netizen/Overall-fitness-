@@ -58,6 +58,10 @@ describe('averages', () => {
     recs.push(food('2026-11-30', { kcal: 400 })); // an incomplete day: left out
     expect(average(days(recs), 'kcal')).toEqual({ value: 2300, days: 3, estimatedDays: 0, basis: 'complete' });
   });
+  it('counts a day marked complete with nothing logged as 0, but never an unmarked empty day', () => {
+    const recs = [food('2026-12-01', { kcal: 2400 }), complete('2026-12-01'), complete('2026-12-02'), complete('2026-12-03')];
+    expect(average(days(recs), 'kcal')).toEqual({ value: 800, days: 3, estimatedDays: 0, basis: 'complete' });
+  });
   it('otherwise say it is only what was logged', () => {
     const recs = [food('2026-12-01', { kcal: 300 }), food('2026-12-02', { kcal: 500 })];
     expect(average(days(recs), 'kcal')).toEqual({ value: 400, days: 2, estimatedDays: 0, basis: 'logged' });
