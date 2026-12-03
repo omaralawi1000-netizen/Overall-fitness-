@@ -32,7 +32,7 @@ function Placeholder() {
   const [taps, setTaps] = useState(0);
   const barTop = insets.top + 8;
   const listTop = barTop + 56 + 12;
-  const sheetStops = [listTop, height - insets.bottom - 260, height - insets.bottom - 96];
+  const sheetStops = [listTop, height - insets.bottom - 380, height - insets.bottom - 200];
 
   return (
     <View style={{ flex: 1 }}>

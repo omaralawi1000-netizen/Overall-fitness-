@@ -64,14 +64,13 @@ export function appleSteps(s: Spring, from: number, to: number, velocity = 0, ma
   return out;
 }
 
-/** iOS scroll deceleration: share of speed kept per millisecond. */
-export const DECELERATION = { normal: 0.998, fast: 0.99 } as const;
-
 /**
  * Where a flick lands: a finger leaving at `velocity` (points or px per second) coasts this far.
- * 1000 pt/s → 499 pt (normal), 99 pt (fast). Use it to snap a sheet or card to where the finger meant it to go.
+ * iOS deceleration `rate` is the share of speed kept per millisecond: 0.998 normal, 0.99 fast.
+ * 1000 pt/s → 499 pt (normal), 99 pt (fast). The default is written as a literal on purpose: a worklet can't see a
+ * module constant through a default parameter (that crashed the sheet on 3 Dec). Use it to snap a sheet or card to where the finger meant it to go.
  */
-export function projection(velocity: number, rate: number = DECELERATION.normal): number {
+export function projection(velocity: number, rate = 0.998): number {
   'worklet';
   return ((velocity / 1000) * rate) / (1 - rate);
 }
@@ -97,7 +96,7 @@ export function rubberClamp(value: number, min: number, max: number, size: numbe
 }
 
 /** Of several resting points, the one closest to where a flick from `at` at `velocity` would land. */
-export function nearestSnap(at: number, velocity: number, points: readonly number[], rate: number = DECELERATION.normal): number {
+export function nearestSnap(at: number, velocity: number, points: readonly number[], rate = 0.998): number {
   'worklet';
   const land = at + projection(velocity, rate);
   let best = points[0];
