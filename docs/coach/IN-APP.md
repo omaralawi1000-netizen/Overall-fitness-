@@ -103,6 +103,26 @@ leg session. Worth a fresh exam case on "skip a muscle group for a month".
 Small Coach fixes go live without asking Omar once verify is green and Codex is clean (his choice on PR #148). Features and
 look changes still need his yes. Rule in `CLAUDE.md`, "Shipping Coach fixes".
 
+## On the phone (3 Dec)
+The Coach moved into the React Native app (`src/native/coach/`) as a move, not a rewrite: the phone runs the same
+conversation code as the page (`src/coach/chat.ts`, moved out of `src/app/coach.ts` so both share it), so the brain, the
+rulebook, the live checks, actions with Undo, Apply, More and thumbs are the exam's, unchanged. Only the drawing is new.
+- **Where it opens:** `openCoach()` (`src/native/coach/open.ts`) from any screen; today the Lab's "Talk to the Coach". It
+  slides up over the app and closes with the cross or the back gesture. The home will call the same function when its Coach
+  entry exists.
+- **What it keeps:** the talk, ratings and spend in its own small database on the phone (`aven2-coach.db`), the key in the
+  phone's secure storage (`expo-secure-store`, `a2.coach.key`), never in the data, a backup or a log. It reads and changes
+  the same data as the rest of the app (`aven2.db`).
+- **The look:** the home's (`src/native/home/look.ts`): the wallpaper of the hour, blurred, behind the talk; glass only on
+  the top bar and the message field; answers as soft frosted cards that come in paragraph by paragraph; Geist. A first
+  finish for Omar to feel, not an approved design. The message field rides the keyboard
+  (`react-native-keyboard-controller`).
+- **The preview:** the Lab's "Coach preview · made-up answers" opens the same screen on a throwaway database with scripted
+  answers (`demoAsk`, `src/coach/selfCheck.ts`): no key, no network, nothing kept. "water" logs 500 ml, "protein" offers a
+  new target, "fail" shows the error card, anything else a plain answer. For judging the look, never for judging the brain.
+- **What differs from the page:** bringing old Aven in is the backup file only (the page could also copy from old Aven in the
+  same browser, which an app can't reach). Language: picked in the Coach's settings, else the data's, else the phone's.
+
 ## Not in it yet
 Voice, charts (the model's `show` is not drawn yet), the "Think deeper" button, the Coach speaking first, Gemini or OpenAI
 brains in the browser, and syncing what the Coach changes back to old Aven. Known small gap: a change's label ("protein target
