@@ -19,12 +19,25 @@ const AndroidWebView = WebView as unknown as ComponentType<AndroidWebViewProps &
 export interface PlacesHandle {
   /** Fly to the next place, as finishing a workout will (the page's own demo button for now). */
   finishWorkout: () => void;
+  /** Stop or restart the page's drawing (stopped while the widgets cover it). */
+  pause: (paused: boolean) => void;
 }
 
 // The page has no viewport tag (the artifact host adds one), so a WebView lays it out 980 px wide and the page shows its
 // desktop phone frame, a small rounded card on navy (seen on his phone, 3 Dec). Give it the phone's width, and keep the
 // stage full-screen whatever the width.
+//
+// It can also be paused: the page draws the whole screen at full resolution 60 times a second, and kept doing so while
+// hidden behind the widgets, which halved the home's scroll smoothness on his phone (about 30 fps, 3 Dec evening). While
+// paused, its animation frames wait in a queue and run again when it resumes; the last picture stays on its canvas.
 const HIDE_UI = `(function () {
+  var raf = window.requestAnimationFrame.bind(window), held = [];
+  window.__avenPaused = false;
+  window.requestAnimationFrame = function (cb) { if (window.__avenPaused) { held.push(cb); return 0; } return raf(cb); };
+  window.__avenPause = function (p) {
+    window.__avenPaused = p;
+    if (!p) { var w = held; held = []; w.forEach(function (cb) { raf(cb); }); }
+  };
   var apply = function () {
     var m = document.createElement('meta');
     m.name = 'viewport'; m.content = 'width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no';
@@ -68,7 +81,7 @@ const WATCH = `(function () {
   setInterval(function () {
     var c = document.getElementById('c');
     if (!ready && c && c.classList.contains('lit')) { ready = true; post({ ready: true }); }
-    if (!ready || busy || !(c.width > 0)) return;
+    if (!ready || busy || window.__avenPaused || !(c.width > 0)) return;
     var due = Date.now() - snapAt > 2000;
     var i = window.__ink;
     if (i && i.dark !== ink) { ink = i.dark; post({ ink: i.dark ? 'light' : 'dark' }); due = true; }
@@ -88,6 +101,7 @@ export const Places = forwardRef<PlacesHandle, { onReady: () => void; onTone: (t
     const web = useRef<WebView>(null);
     useImperativeHandle(ref, () => ({
       finishWorkout: () => web.current?.injectJavaScript(`document.getElementById('fin').click(); true;`),
+      pause: (p) => web.current?.injectJavaScript(`window.__avenPause && window.__avenPause(${p}); true;`),
     }));
     return (
       <AndroidWebView

@@ -22,11 +22,11 @@ import { appEngine } from '../data/db';
 import { GlassBackdrop } from '../ui/Glass';
 import { Press } from '../ui/Press';
 import { exampleMoments, moment, type Moment } from './brief';
-import { DATA, F, INK, WALLPAPERS, type Ink, type Tone } from './look';
+import { DATA, F, INK, LIVE_ROOM, WALLPAPERS, type Ink, type Tone } from './look';
 import { homeNumbers, type HomeNumbers } from './numbers';
 import { Pane } from './Pane';
 import { Places, type PlacesHandle } from './Places';
-import { LiveWallpaper, Wallpaper } from './Wallpaper';
+import { HANDOFF, LiveWallpaper, Wallpaper } from './Wallpaper';
 
 export function Home({ lab }: { lab: ReactNode }) {
   const [e, setE] = useState<Engine | null>(null);
@@ -104,6 +104,11 @@ function Page({ m, d, said, shrink, snap, places, onPlaces, onNext, onAction, on
   // Where the widgets have fully arrived: the card has scrolled up to just under the line at the top.
   const calmEnd = firstView - (insets.top + 62);
   const briefTop = insets.top + height * 0.13;
+  // The live page stops drawing while the widgets cover it (it is hidden past the hand-over) and starts again on the
+  // way back.
+  const [covered, setCovered] = useState(false);
+  useAnimatedReaction(() => y.value >= calmEnd * HANDOFF, (now, before) => { if (now !== before) scheduleOnRN(setCovered, now); }, [calmEnd]);
+  useEffect(() => { placesRef.current?.pause(covered); }, [covered, placesUp]);
   // Once the card has sunk into the darker room, the status bar's icons turn light.
   const [sunk, setSunk] = useState(false);
   useAnimatedReaction(() => y.value > calmEnd * 0.5, (now, before) => { if (now !== before) scheduleOnRN(setSunk, now); }, [calmEnd]);
@@ -204,7 +209,7 @@ function Page({ m, d, said, shrink, snap, places, onPlaces, onNext, onAction, on
                         <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ color: ink.ink, fontSize: 28, fontFamily: F.medium, letterSpacing: -0.6, marginTop: 6 }}>Weigh in</Text>
                       </View>
                       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
-                        <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={[st.small, { color: ink.soft, flex: 1 }]}>Nothing logged yet</Text>
+                        <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={[st.small, { color: ink.soft, flex: 1 }]}>None yet</Text>
                         <Press label="Weigh in" onPress={() => onAction('Weigh in')} style={[st.play, { backgroundColor: ink.button }]}>
                           <Text style={{ color: ink.buttonInk, fontSize: 24, lineHeight: 26, fontFamily: F.light }}>+</Text>
                         </Press>
@@ -243,7 +248,7 @@ function Page({ m, d, said, shrink, snap, places, onPlaces, onNext, onAction, on
               )}
             </View>
           </Animated.ScrollView>
-          <TopLine m={m} ink={ink} y={y} calmEnd={calmEnd} on={shrink} />
+          <TopLine m={m} ink={ink} y={y} calmEnd={calmEnd} on={shrink} fade={liveShown ? LIVE_ROOM : WALLPAPERS[m.sky].base} />
           <Toast text={said} ink={ink} bottom={insets.bottom + 18} />
         </>
       }>
@@ -286,13 +291,17 @@ function Brief({ m, ink, y, calmEnd, top, shrink }: { m: Moment; ink: Ink; y: Sh
 }
 
 /** The brief's one-line version, on a strip of glass at the top once the widgets are up. */
-function TopLine({ m, ink, y, calmEnd, on }: { m: Moment; ink: Ink; y: SharedValue<number>; calmEnd: number; on: boolean }) {
+function TopLine({ m, ink, y, calmEnd, on, fade }: { m: Moment; ink: Ink; y: SharedValue<number>; calmEnd: number; on: boolean; fade: string }) {
   const insets = useSafeAreaInsets();
   const style = useAnimatedStyle(() => {
     const p = on ? interpolate(y.value, [calmEnd * 0.5, calmEnd * 0.85], [0, 1], Extrapolation.CLAMP) : 0;
     return { opacity: p, transform: [{ translateY: (1 - p) * -8 }] };
   });
+  // Widgets going up under the status bar and the pill fade into the room instead of showing sharp half-cut text.
+  const shade = useAnimatedStyle(() => ({ opacity: interpolate(y.value, [calmEnd * 0.5, calmEnd * 0.85], [0, 1], Extrapolation.CLAMP) }));
   return (
+    <>
+    <Animated.View pointerEvents="none" style={[{ position: 'absolute', top: 0, left: 0, right: 0, height: insets.top + 76, backgroundImage: `linear-gradient(to bottom, ${fade} 45%, ${fade}00)` }, shade]} />
     // A floating pill, not a band across the screen: the widgets pass under it instead of being cut by a hard edge
     // (seen on his phone, 3 Dec).
     <Animated.View pointerEvents="none" style={[{ position: 'absolute', top: insets.top + 6, left: 0, right: 0, alignItems: 'center' }, style]}>
@@ -300,6 +309,7 @@ function TopLine({ m, ink, y, calmEnd, on }: { m: Moment; ink: Ink; y: SharedVal
         <Text numberOfLines={1} style={{ color: ink.ink, fontSize: 15, fontFamily: F.medium, letterSpacing: -0.2 }}>{m.short}</Text>
       </Pane>
     </Animated.View>
+    </>
   );
 }
 

@@ -12,6 +12,7 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { StyleSheet, useWindowDimensions } from 'react-native';
 import Animated, { Extrapolation, interpolate, useAnimatedStyle, useSharedValue, withTiming, type SharedValue } from 'react-native-reanimated';
+import { scheduleOnRN } from 'react-native-worklets';
 import type { Sky } from './brief';
 import { LIVE_ROOM, PUSH, WALLPAPERS } from './look';
 
@@ -105,11 +106,17 @@ export function LiveWallpaper({ y, calmEnd, shown, snap, page, children }: {
 }
 
 /** One picture, cross-fading when the moment of the day changes. */
+// A picture that has faded out is taken off the screen, so the blur target only ever draws the one in use (each
+// full-screen picture is drawn again by every pane's blur, every frame).
 function SkyLayer({ source, on, box }: { source: number; on: boolean; box: object }) {
+  const [mounted, setMounted] = useState(on);
   const o = useSharedValue(on ? 1 : 0);
-  useEffect(() => { o.value = withTiming(on ? 1 : 0, { duration: 700 }); }, [on, o]);
+  useEffect(() => {
+    if (on) setMounted(true);
+    o.value = withTiming(on ? 1 : 0, { duration: 700 }, (done) => { 'worklet'; if (done && !on) scheduleOnRN(setMounted, false); });
+  }, [on, o]);
   const style = useAnimatedStyle(() => ({ opacity: o.value }));
-  return <Animated.Image source={source} resizeMode="cover" style={[box, style]} />;
+  return mounted ? <Animated.Image source={source} resizeMode="cover" style={[box, style]} /> : null;
 }
 
 /** A still of the live page; each new one fades in over the last, so a refresh is never seen as a jump. */
