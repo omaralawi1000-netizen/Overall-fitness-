@@ -558,6 +558,26 @@ describe('import from old Aven', () => {
     }
   });
 
+  it('an activity brought back by a copy without its Health Connect id keeps the id, so it never comes in twice (Codex, 3 Dec, fifth round)', async () => {
+    const run = { date: '2026-10-29', kind: 'run', durationSec: 1800, at: Date.parse('2026-10-29T12:00:00+01:00') };
+    const file = (...acts: Record<string, unknown>[]) => mapOld({ activities: acts }, { now, tz: TZ });
+    const imp = async (e: Engine, revive: boolean, ...acts: Record<string, unknown>[]) => {
+      const pre = await dryRun(e, file(...acts), { revive });
+      const w = await runImport(e, pre);
+      return { pre: pre.toAdd, wrote: w.action?.changes.filter((c) => c.kind === 'activity').length ?? 0 };
+    };
+    for (const deleteIt of [false, true]) {
+      const { e } = await eng();
+      const first = await runImport(e, await dryRun(e, file({ ...run, id: 'a', hcId: 'H' }), { revive: true }));
+      await e.undo(first.action!.id, { skipConflicts: true });
+      expect(await imp(e, true, { ...run, id: 'b' })).toEqual({ pre: 1, wrote: 1 });
+      expect(e.all('activity').map((x) => [x.id, x.hcId])).toEqual([['old:activity:a', 'H']]);
+      if (deleteIt) await e.commit({ type: 'x', label: 'x', ops: [{ op: 'delete', id: 'old:activity:a' }] });
+      expect(await imp(e, !deleteIt, { ...run, id: 'b' })).toEqual({ pre: 0, wrote: 0 });
+      expect(e.all('activity')).toHaveLength(deleteIt ? 0 : 1);
+    }
+  });
+
   it('a replace-restore writes the backup’s records as they are, creation time included (Codex, 3 Dec)', async () => {
     const a = await eng();
     await a.e.commit({ type: 'x', label: 'x', ops: [water('w', 250)] });

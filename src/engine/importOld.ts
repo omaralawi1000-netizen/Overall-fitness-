@@ -314,7 +314,7 @@ export function mapOld(data: Any, o: { now: number; tz: string; photos?: number;
 /**
  * The same watch activity can come back under a new old-Aven id: old Aven re-syncs Health Connect after a reset and gives
  * every activity a fresh id (Omar's 2 Nov and 3 Dec files: the same 107 activities, all with new ids). This decides which
- * incoming activity is one already here, and gives it that id so the write leaves it alone (Codex, 3 Dec, four rounds).
+ * incoming activity is one already here, and gives it that id so the write leaves it alone (Codex, 3 Dec, five rounds).
  * - What an activity is: one with a Health Connect id is that id (its copies in a file come in once); one without is its
  *   own old-Aven id (old Aven makes ids unique, so two such records are two activities, however alike).
  * - Sure matches: a copy's own old-Aven id here, or a record here with its Health Connect id. All the records these name
@@ -326,8 +326,14 @@ export function mapOld(data: Any, o: { now: number; tz: string; photos?: number;
  * - Of several records that are one activity: one still here wins, then one the person deleted (it stays deleted),
  *   then one an Undo removed (a started import brings it back), then the smallest id. One record per id is returned.
  * Pure and order-free (everything is sorted), so the preview and the write (inside the write's transaction) agree.
- * Known limit: a record from before 3 Dec has no Health Connect id here, and a key match is not remembered, so a later
- * file holding a different activity at exactly its type, name, start and length can pair with it instead.
+ * A record here keeps its Health Connect id when a copy without one brings it back.
+ * Known limits (Codex, fifth round; the owner's four files hold none of these inputs, checked in all 24 orders):
+ * - A record from before 3 Dec has no Health Connect id here, and a key match is not remembered, so a later file holding a
+ *   different activity at exactly its type, name, start and length can pair with it instead; across several files one
+ *   record can so stand for a watch activity and hand-logged ones alike in every way, and the count depends on the order.
+ * - A file giving an old-Aven id here a different Health Connect id (old Aven never reuses ids) keeps one of the two.
+ * - The pairing is a largest one, not the one that brings back the fewest Undo-removed records.
+ * - The pairing recurses: thousands of exact look-alikes would be slow and could run out of stack (real files have none).
  */
 function sameActivities(stored: AnyRecord[], undos: ReadonlySet<string>, incoming: AnyRecord[]): AnyRecord[] {
   const key = (a: Activity) => [a.type, a.name ?? '', a.at, a.startAt ?? '', a.durationSec].join('|');
@@ -374,7 +380,9 @@ function sameActivities(stored: AnyRecord[], undos: ReadonlySet<string>, incomin
   const out = new Map<string, AnyRecord>();
   for (const c of acts) {
     const t = to.get(c), a = [...c].sort((x, y) => cmp(x.id, y.id))[0];
-    const r = t && t !== a.id ? { ...a, id: t } : a;
+    // a record here keeps its Health Connect id when a copy without one brings it back (Codex, 3 Dec, fifth round)
+    const hc = !a.hcId && t ? (all.get(t) as Activity | undefined)?.hcId : undefined;
+    const r = (t && t !== a.id) || hc ? { ...a, id: t ?? a.id, ...(hc ? { hcId: hc } : {}) } : a;
     if (!out.has(r.id)) out.set(r.id, r);
   }
   return [...incoming.filter((r) => r.kind !== 'activity'), ...out.values()];
