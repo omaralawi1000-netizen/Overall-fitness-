@@ -24,6 +24,9 @@ import { DATA, F, INK, WALLPAPERS, type Ink, type Tone } from './look';
 import { homeNumbers, type HomeNumbers } from './numbers';
 import { Pane } from './Pane';
 import { Places, type PlacesHandle } from './Places';
+
+/** False until Places draws outside every blur and faded layer (see the note in Home). */
+const PLACES_SAFE = false;
 import { Wallpaper } from './Wallpaper';
 
 export function Home({ lab }: { lab: ReactNode }) {
@@ -33,7 +36,10 @@ export function Home({ lab }: { lab: ReactNode }) {
   const [said, setSaid] = useState('');
   const [shrink, setShrink] = useState(true);
   const [snap, setSnap] = useState(true);
-  const [places, setPlaces] = useState(true);
+  // Places is off until it runs without a live blur over it: on Omar's S26 (Vulkan) a WebView drawn inside a blur
+  // target or a faded layer crashes the app's render thread on open (3 Dec, 13:19, three crashes). The emulator draws
+  // with OpenGL and didn't show it.
+  const [places, setPlaces] = useState(false);
   useEffect(() => {
     let off = () => {};
     void appEngine().then((eng) => { setE(eng); off = eng.subscribe(() => bump((x) => x + 1)); });
@@ -175,7 +181,7 @@ function Page({ m, d, said, shrink, snap, places, onPlaces, onNext, onAction, on
                   <Text style={[st.caps, { color: ink.soft }]}>Try it with and without</Text>
                   <Toggle ink={ink} on={shrink} label="The brief hands over to a line at the top" onPress={onShrink} />
                   <Toggle ink={ink} on={snap} label="The scroll settles on the calm view or the widgets" onPress={onSnap} />
-                  {!placesFailed && <Toggle ink={ink} on={places} label="Your Places wallpaper (live) instead of the stand-in" onPress={onPlaces} />}
+                  {PLACES_SAFE && !placesFailed && <Toggle ink={ink} on={places} label="Your Places wallpaper (live) instead of the stand-in" onPress={onPlaces} />}
                   {live && placesUp && (
                     <Press label="Finish a workout: fly to the next place" onPress={() => placesRef.current?.finishWorkout()} style={[st.pill, { alignSelf: 'flex-start', backgroundColor: ink.track }]}>
                       <Text style={{ color: ink.ink, fontSize: 15, fontFamily: F.medium }}>Finish a workout · next place</Text>
