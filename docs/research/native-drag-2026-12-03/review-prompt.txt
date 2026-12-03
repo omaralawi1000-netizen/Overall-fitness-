@@ -1,0 +1,152 @@
+You are an independent reviewer. Below is a write-up of a phone performance test (React Native vs Jetpack Compose, Galaxy S26 Ultra, 120 Hz), the raw measurement log, and the test script. Check: do the conclusions follow from the log? Any number wrong against the log? Anything overstated, especially causal claims and 'matches Compose'? Any method flaw that could produce the result? Anything missing that should change the decision (React Native stays the app's route, with Reanimated's ANDROID_SYNCHRONOUSLY_UPDATE_UI_PROPS flag on)? Reply in plain English: a verdict (sound / sound with fixes / unsound), then numbered concrete issues, most serious first. Be brief and specific; do not repeat what is fine.
+
+=== WRITE-UP ===
+## The drag frame drops: cause and fix (3 Dec, morning)
+Omar: "Okay, let's just go with it." (the go-ahead for this check, smoothness being very important to him). Measured with `tools/native-blur-test/measure/measure.py` (new: same SurfaceFlinger method, plus where each slow frame spent its time), run by `measure/drag-matrix.sh`: 8 one-second samples per row, swipes alternating up and down, nobody touching the phone (the swipes are sent by the PC), each app restarted fresh before each row.
+
+| Drag test, same moment | Late frames (over 12.5 ms) | gfxinfo janky |
+|---|---|---|
+| React Native as before, blur 24 | 9 of 1,008 (0.9 %), 1 or 2 in every sample | 8 of 1,335 |
+| React Native as before, **blur off** | 9 of 1,008 (0.9 %) | 9 of 1,365 |
+| Compose, blur 24 | 0 of 1,008 | 0 of 1,349 |
+| **React Native with the fix**, blur 24 | **0 of 1,008** | 1 of 1,356 |
+| React Native with the fix, repeated | **0 of 1,000** | 1 of 1,364 |
+
+- **One drop per swipe:** each sample holds exactly one swipe, and before the fix the blur 24 run had 1 or 2 late frames in every sample (the blur-off run in 7 of 8). So the drop comes with each drag, not at random.
+- **Not the blur:** with blur off the drag dropped exactly as many frames. The doc's earlier guess (each glass panel re-blurring the whole screen) was wrong for this.
+- **What removes it:** one Reanimated setting, `ANDROID_SYNCHRONOUSLY_UPDATE_UI_PROPS` (Reanimated is React Native's animation library). One line in `rn/package.json` (`reanimated.staticFeatureFlags`), a rebuild, nothing else changed. Why it works, from Reanimated's docs and source, not measured here: by default each new panel position goes through React Native's shared layout tree, which recalculates layout; the setting writes it straight to the view instead. The docs mention up to 4 times more frames in an artificial test.
+- **Fix confirmed** in two runs (16 swipes): 0 late frames on screen, matching Compose on that count. Not identical to Compose: gfxinfo still counts 1 janky frame per run (Compose 0), and the slowest 1 % of frames took 15 and 18 ms to draw (Compose 13). The old build was not re-run after the fixed one, so a drift over the session is not fully ruled out, though 0 against 9 late frames is a clear gap.
+- **Hands-off with the fix** (the list scrolling under the glass by itself): 121 fps, 0 late frames in 3 samples. One thing to watch: in that run each frame took about 19 ms from start to finish, mostly graphics-chip time (16 ms), yet still came out every 8.3 ms because Android overlaps frames. The drag runs took about 10 to 11 ms a frame, and the repeat drag run was also slower at the worst end than the first (15 ms graphics chip against 12), so the phone may have been warming up through the session. I have not found the cause. It held, but it may mean little room to spare, so measure real heavy screens the same way.
+- **The setting's catch: taps.** Reanimated's docs (feature flags page, read 3 Dec) say moves made this way are not seen by React Native's touch system, so React Native's own `Pressable` on a moved view can start a press and then silently drop the tap. The fix they recommend: buttons from `react-native-gesture-handler` (`Pressable`, `Touchable`, `GestureDetector`), which ask the real Android view. The test screen's buttons sit on the moving panel, so they now use gesture-handler's `Pressable`. Also from the docs: values written this way can be a frame out of step with layout changes, and later layout animations can start from stale values (another flag, `TRACK_SYNCHRONOUS_PROPS_IN_LAYOUT_ANIMATIONS`, exists for that).
+- **What it does not cover:** only some properties take the fast path (Reanimated's list, checked in its source): transform (position, scale, rotation), opacity, elevation, background, border and shadow colours, corner rounding, outline. Text colour, sizes and anything that changes layout still go the slow way, so screens should move things with transforms. iPhone has its own matching setting (`IOS_SYNCHRONOUSLY_UPDATE_UI_PROPS`), not tested here. The fixed build's compile log shows the setting on (and off in the old one).
+- **Limits of this test:** one phone, one build each, one 15-minute session, phone temperature not recorded. The swipes were 300 ms straight lines sent by the PC: no real finger, no fling. Only about a third of each one-second sample is dragging, so 0.9 % understates how often frames dropped during a drag. The longer 2 Dec drag test (36 janky of 1,754) was not re-run with the fix.
+- A row with "Moving: off" is not in the table: with nothing moving, Android sends no frames between swipes, so its numbers (about 70 fps) measure idle time, not smoothness.
+- **For the real app:** turn this setting on from the start, use gesture-handler's buttons everywhere, and re-run `drag-matrix.sh`-style checks on each heavy screen. Still to do on the phone: a real-finger drag, and a tap on the panel's button right after dragging it.
+- **Second opinion:** the planned Codex look could not run (Codex usage limit until 9 Dec 2026). A Fable review of this section stood in (verdict FIX). It changed: "same as Compose" is now limited to late frames, one wrong per-frame number, cause marked as from the docs not measured, the tap catch (confirmed in Reanimated's docs) and the test's limits. Fable is a Claude model, so it does not meet the rule of an outside (non-Claude) check, and no OpenAI key is reachable on this PC (checked 3 Dec). **Owed: a Codex review of this section after 9 Dec 2026.**
+
+=== MEASUREMENT METHOD ===
+"""Frame measurements for the blur test apps on Omar's phone, over adb (USB or Wi-Fi).
+
+  python measure.py PKG LABEL [--action "input swipe ..."]... [--samples N]
+
+PKG is dev.aven2.blurtest (Compose) or dev.aven2.blurtest.rn (React Native). Each sample: clear the
+window's frame record in SurfaceFlinger, run the next action (cycling through --action), wait 1 s,
+read when each frame actually reached the screen. Then gfxinfo totals and a per-phase breakdown of
+the slow frames (framestats). Actions are sent only while PKG is the app in front, so a crash never
+sends taps into another app. Set PHONE=ip:port if more than one device is connected.
+"""
+import argparse, os, statistics, subprocess, sys, threading, time
+
+ADB = os.path.expandvars(r"%LOCALAPPDATA%\Android\Sdk\platform-tools\adb.exe")
+PHONE = os.environ.get("PHONE", "192.168.0.188:34323")
+BUDGET_MS = 1000 / 120
+
+
+def sh(cmd: str) -> str:
+    return subprocess.run([ADB, "-s", PHONE, "shell", cmd], capture_output=True, text=True).stdout
+
+
+=== LOG ===
+Success
+== RN baseline, blur 24, moving on  (dev.aven2.blurtest.rn)
+  127 frames over 1.06s = 120 fps; median 8.3 ms; late (>12.5 ms) 1; >21 ms 0
+  127 frames over 1.06s = 120 fps; median 8.3 ms; late (>12.5 ms) 1; >21 ms 0
+  127 frames over 1.06s = 120 fps; median 8.3 ms; late (>12.5 ms) 1; >21 ms 0
+  127 frames over 1.06s = 120 fps; median 8.3 ms; late (>12.5 ms) 1; >21 ms 0
+  127 frames over 1.07s = 119 fps; median 8.3 ms; late (>12.5 ms) 2; >21 ms 0
+  127 frames over 1.06s = 120 fps; median 8.3 ms; late (>12.5 ms) 1; >21 ms 0
+  127 frames over 1.06s = 120 fps; median 8.3 ms; late (>12.5 ms) 1; >21 ms 0
+  127 frames over 1.06s = 120 fps; median 8.3 ms; late (>12.5 ms) 1; >21 ms 0
+  total: 1008 frame gaps, 9 late (0.9 %)
+  gfxinfo: Total frames rendered: 1335; Janky frames: 8 (0.60%); 99th percentile: 12ms; 99th gpu percentile: 8ms; Total frames rendered: 1335; Janky frames: 8 (0.60%); 99th percentile: 12ms; 99th gpu percentile: 8ms
+  phases, all 120 frames (ms avg): wait+input 1.0, animation 1.8, layout+record 0.3, sync 0.1, gpu-issue+swap 6.8, total 10.1
+== RN baseline, blur OFF, moving on  (dev.aven2.blurtest.rn)
+  127 frames over 1.05s = 121 fps; median 8.3 ms; late (>12.5 ms) 0; >21 ms 0
+  127 frames over 1.07s = 119 fps; median 8.3 ms; late (>12.5 ms) 2; >21 ms 0
+  127 frames over 1.06s = 120 fps; median 8.3 ms; late (>12.5 ms) 1; >21 ms 0
+  127 frames over 1.06s = 120 fps; median 8.3 ms; late (>12.5 ms) 1; >21 ms 0
+  127 frames over 1.06s = 120 fps; median 8.3 ms; late (>12.5 ms) 1; >21 ms 0
+  127 frames over 1.06s = 120 fps; median 8.3 ms; late (>12.5 ms) 1; >21 ms 0
+  127 frames over 1.07s = 119 fps; median 8.3 ms; late (>12.5 ms) 2; >21 ms 0
+  127 frames over 1.06s = 120 fps; median 8.3 ms; late (>12.5 ms) 1; >21 ms 0
+  total: 1008 frame gaps, 9 late (0.9 %)
+  gfxinfo: Total frames rendered: 1365; Janky frames: 9 (0.66%); 99th percentile: 11ms; 99th gpu percentile: 7ms; Total frames rendered: 1365; Janky frames: 9 (0.66%); 99th percentile: 11ms; 99th gpu percentile: 7ms
+  phases, all 120 frames (ms avg): wait+input 1.0, animation 1.9, layout+record 0.3, sync 0.1, gpu-issue+swap 5.0, total 8.3
+== RN baseline, blur 24, moving OFF  (dev.aven2.blurtest.rn)
+  98 frames over 3.31s = 30 fps; median 8.3 ms; late (>12.5 ms) 4; >21 ms 2
+  96 frames over 1.37s = 70 fps; median 8.3 ms; late (>12.5 ms) 1; >21 ms 1
+  100 frames over 1.38s = 72 fps; median 8.3 ms; late (>12.5 ms) 2; >21 ms 2
+  96 frames over 1.30s = 74 fps; median 8.3 ms; late (>12.5 ms) 1; >21 ms 1
+  99 frames over 1.42s = 70 fps; median 8.3 ms; late (>12.5 ms) 1; >21 ms 1
+  97 frames over 1.30s = 75 fps; median 8.3 ms; late (>12.5 ms) 1; >21 ms 1
+  99 frames over 1.45s = 68 fps; median 8.3 ms; late (>12.5 ms) 1; >21 ms 1
+  97 frames over 1.40s = 69 fps; median 8.3 ms; late (>12.5 ms) 1; >21 ms 1
+  total: 774 frame gaps, 12 late (1.6 %)
+  gfxinfo: Total frames rendered: 782; Janky frames: 11 (1.41%); 99th percentile: 21ms; 99th gpu percentile: 16ms; Total frames rendered: 782; Janky frames: 11 (1.41%); 99th percentile: 21ms; 99th gpu percentile: 16ms
+  phases, all 120 frames (ms avg): wait+input 0.9, animation 0.8, layout+record 0.2, sync 0.2, gpu-issue+swap 9.6, total 11.7
+  phases, 6 frames over 16.7 ms (ms avg): wait+input 1.7, animation 0.4, layout+record 1.8, sync 0.2, gpu-issue+swap 15.6, total 19.6
+== Compose, blur 24, moving on  (dev.aven2.blurtest)
+  127 frames over 1.05s = 121 fps; median 8.3 ms; late (>12.5 ms) 0; >21 ms 0
+  127 frames over 1.05s = 121 fps; median 8.3 ms; late (>12.5 ms) 0; >21 ms 0
+  127 frames over 1.05s = 121 fps; median 8.3 ms; late (>12.5 ms) 0; >21 ms 0
+  127 frames over 1.05s = 121 fps; median 8.3 ms; late (>12.5 ms) 0; >21 ms 0
+  127 frames over 1.05s = 121 fps; median 8.3 ms; late (>12.5 ms) 0; >21 ms 0
+  127 frames over 1.05s = 121 fps; median 8.3 ms; late (>12.5 ms) 0; >21 ms 0
+  127 frames over 1.05s = 121 fps; median 8.3 ms; late (>12.5 ms) 0; >21 ms 0
+  127 frames over 1.05s = 121 fps; median 8.3 ms; late (>12.5 ms) 0; >21 ms 0
+  total: 1008 frame gaps, 0 late (0.0 %)
+  gfxinfo: Total frames rendered: 1349; Janky frames: 0 (0.00%); 99th percentile: 13ms; 99th gpu percentile: 9ms; Total frames rendered: 1349; Janky frames: 0 (0.00%); 99th percentile: 13ms; 99th gpu percentile: 9ms
+  phases, all 120 frames (ms avg): wait+input 0.9, animation 0.9, layout+record 0.9, sync 0.1, gpu-issue+swap 7.8, total 10.5
+Success
+== RN sync-props flag, blur 24, moving on  (dev.aven2.blurtest.rn)
+  127 frames over 1.05s = 121 fps; median 8.3 ms; late (>12.5 ms) 0; >21 ms 0
+  127 frames over 1.05s = 121 fps; median 8.3 ms; late (>12.5 ms) 0; >21 ms 0
+  127 frames over 1.05s = 121 fps; median 8.3 ms; late (>12.5 ms) 0; >21 ms 0
+  127 frames over 1.05s = 121 fps; median 8.3 ms; late (>12.5 ms) 0; >21 ms 0
+  127 frames over 1.05s = 121 fps; median 8.3 ms; late (>12.5 ms) 0; >21 ms 0
+  127 frames over 1.05s = 121 fps; median 8.3 ms; late (>12.5 ms) 0; >21 ms 0
+  127 frames over 1.05s = 121 fps; median 8.3 ms; late (>12.5 ms) 0; >21 ms 0
+  127 frames over 1.05s = 121 fps; median 8.3 ms; late (>12.5 ms) 0; >21 ms 0
+  total: 1008 frame gaps, 0 late (0.0 %)
+  gfxinfo: Total frames rendered: 1356; Janky frames: 1 (0.07%); 99th percentile: 15ms; 99th gpu percentile: 12ms; Total frames rendered: 1356; Janky frames: 1 (0.07%); 99th percentile: 15ms; 99th gpu percentile: 12ms
+  phases, all 120 frames (ms avg): wait+input 1.0, animation 1.9, layout+record 0.3, sync 0.2, gpu-issue+swap 6.9, total 10.2
+== RN sync-props flag, hands-off  (dev.aven2.blurtest.rn)
+  126 frames over 1.04s = 121 fps; median 8.3 ms; late (>12.5 ms) 0; >21 ms 0
+  126 frames over 1.04s = 121 fps; median 8.3 ms; late (>12.5 ms) 0; >21 ms 0
+  126 frames over 1.04s = 121 fps; median 8.3 ms; late (>12.5 ms) 0; >21 ms 0
+  total: 375 frame gaps, 0 late (0.0 %)
+  gfxinfo: Total frames rendered: 506; Janky frames: 0 (0.00%); 99th percentile: 20ms; 99th gpu percentile: 17ms; Total frames rendered: 506; Janky frames: 0 (0.00%); 99th percentile: 20ms; 99th gpu percentile: 17ms
+  phases, all 120 frames (ms avg): wait+input 0.4, animation 1.7, layout+record 1.2, sync 0.1, gpu-issue+swap 16.0, total 19.2
+  phases, 118 frames over 16.7 ms (ms avg): wait+input 0.4, animation 1.7, layout+record 1.2, sync 0.1, gpu-issue+swap 16.2, total 19.6
+== RN sync-props flag, blur 24, moving on (repeat)  (dev.aven2.blurtest.rn)
+  126 frames over 1.04s = 121 fps; median 8.3 ms; late (>12.5 ms) 0; >21 ms 0
+  126 frames over 1.04s = 121 fps; median 8.3 ms; late (>12.5 ms) 0; >21 ms 0
+  126 frames over 1.04s = 121 fps; median 8.3 ms; late (>12.5 ms) 0; >21 ms 0
+  126 frames over 1.04s = 121 fps; median 8.3 ms; late (>12.5 ms) 0; >21 ms 0
+  126 frames over 1.04s = 121 fps; median 8.3 ms; late (>12.5 ms) 0; >21 ms 0
+  126 frames over 1.04s = 121 fps; median 8.3 ms; late (>12.5 ms) 0; >21 ms 0
+  126 frames over 1.04s = 121 fps; median 8.3 ms; late (>12.5 ms) 0; >21 ms 0
+  126 frames over 1.04s = 121 fps; median 8.3 ms; late (>12.5 ms) 0; >21 ms 0
+  total: 1000 frame gaps, 0 late (0.0 %)
+  gfxinfo: Total frames rendered: 1364; Janky frames: 1 (0.07%); 99th percentile: 18ms; 99th gpu percentile: 15ms; Total frames rendered: 1364; Janky frames: 1 (0.07%); 99th percentile: 18ms; 99th gpu percentile: 15ms
+  phases, all 120 frames (ms avg): wait+input 0.5, animation 2.0, layout+record 0.4, sync 0.2, gpu-issue+swap 8.1, total 11.1
+
+=== SCRIPT ===
+# The 3 Dec drag test: React Native without and with the sync-props flag, against Compose.
+# BASELINE_APK and FIXED_APK: the two React Native builds (before and after the package.json flag).
+ADB="/c/Users/Omara/AppData/Local/Android/Sdk/platform-tools/adb.exe"; P=192.168.0.188:34323
+M="python $(dirname "$0")/measure.py"
+UP="input swipe 720 2000 720 900 300"; DOWN="input swipe 720 470 720 1700 300"
+fresh() { "$ADB" -s $P shell am force-stop $1; "$ADB" -s $P shell monkey -p $1 -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1; sleep 5; }
+tap() { "$ADB" -s $P shell dumpsys activity activities | grep -m1 topResumedActivity | grep -q " $1/" && "$ADB" -s $P shell input tap $2 $3; sleep 1.5; }
+drag() { $M $1 "$2" --samples 8 --action "$UP" --action "$DOWN"; }
+RN=dev.aven2.blurtest.rn; C=dev.aven2.blurtest
+"$ADB" -s $P install -r "$BASELINE_APK" | tail -1
+fresh $RN; drag $RN "RN baseline, blur 24, moving on"
+fresh $RN; tap $RN 453 2671; drag $RN "RN baseline, blur OFF, moving on"
+fresh $RN; tap $RN 658 2847; drag $RN "RN baseline, blur 24, moving OFF"
+fresh $C; drag $C "Compose, blur 24, moving on"
+"$ADB" -s $P install -r "$FIXED_APK" | tail -1
+fresh $RN; drag $RN "RN sync-props flag, blur 24, moving on"
+fresh $RN; $M $RN "RN sync-props flag, hands-off" --samples 3
+fresh $RN; drag $RN "RN sync-props flag, blur 24, moving on (repeat)"
