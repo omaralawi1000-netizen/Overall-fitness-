@@ -12,7 +12,7 @@
  */
 import { asEngineError, type Engine, type Result } from './engine';
 import { SCHEMA, type Activity, type ActivityType, type AnyRecord, type Bodyweight, type CustomExercise, type FoodDataSource, type FoodItem, type FoodLog, type FoodPart, type HealthDay, type MemoryCard,
-  type MemoryTopic, type Measurement, type Nutrients, type Plan, type Routine, type Session, type Settings, type Slot, type Water, type WorkSet, type Equipment, type LogType } from './model';
+  type MemoryTopic, type Measurement, type Nutrients, type Plan, type Routine, type Session, type Settings, type Slot, type Water, type WorkSet, type Equipment, type LogType, type Action } from './model';
 import type { Op } from './plan';
 import { checkRecord } from './plan';
 import { dayKeyAt, isDayKey, wallClock } from './time';
@@ -314,59 +314,74 @@ export function mapOld(data: Any, o: { now: number; tz: string; photos?: number;
 /**
  * The same watch activity can come back under a new old-Aven id: old Aven re-syncs Health Connect after a reset and gives
  * every activity a fresh id (Omar's 2 Nov and 3 Dec files: the same 107 activities, all with new ids). This decides which
- * incoming activity is one already here, and gives it that id so the write leaves it alone (Codex, 3 Dec, three rounds).
- * - What an activity is: Health Connect's id when it has one, else its exact type, name, start and length. Copies of one
- *   activity in a file come in once; two different Health Connect ids are never one activity, however alike.
- * - Sure matches first, from every copy: a copy's own old-Aven id, then Health Connect's id. All the records here they
- *   name are this activity (two merged databases can hold it twice), so none of them is left for another one to take.
- * - Then, for an activity brought in before Health Connect's id was kept (it has none here), the exact key of any copy.
- *   Each such record pairs with one activity in the file, so the count stays right: twins in the file and one record here
- *   leave two activities, not three.
- * - A record deleted here stays deleted: a match to it, sure or by key, keeps the activity out (Undo aside, see dryRun).
- * Pure and order-free (everything is sorted), so the preview and the write (run inside the write's transaction) agree.
- * Known limit: an activity brought in before 3 Dec has no Health Connect id here, so if old Aven later moves its start
- * and also holds a different activity at exactly its old type, name, start and length, the two can swap.
+ * incoming activity is one already here, and gives it that id so the write leaves it alone (Codex, 3 Dec, four rounds).
+ * - What an activity is: one with a Health Connect id is that id (its copies in a file come in once); one without is its
+ *   own old-Aven id (old Aven makes ids unique, so two such records are two activities, however alike).
+ * - Sure matches: a copy's own old-Aven id here, or a record here with its Health Connect id. All the records these name
+ *   are this activity (two merged databases can hold it twice).
+ * - Then, by exact type, name, start and length, an activity with a Health Connect id and a record without one (or the
+ *   other way round): that is how a record brought in before 3 Dec, which kept no Health Connect id, is recognised, in
+ *   either file order. Two with Health Connect ids never match this way, nor two without. Each record pairs with one
+ *   activity, and as many pair as can (a maximum matching), so twins never come in three times and deletes hold.
+ * - Of several records that are one activity: one still here wins, then one the person deleted (it stays deleted),
+ *   then one an Undo removed (a started import brings it back), then the smallest id. One record per id is returned.
+ * Pure and order-free (everything is sorted), so the preview and the write (inside the write's transaction) agree.
+ * Known limit: a record from before 3 Dec has no Health Connect id here, and a key match is not remembered, so a later
+ * file holding a different activity at exactly its type, name, start and length can pair with it instead.
  */
-function sameActivities(stored: AnyRecord[], incoming: AnyRecord[]): AnyRecord[] {
+function sameActivities(stored: AnyRecord[], undos: ReadonlySet<string>, incoming: AnyRecord[]): AnyRecord[] {
   const key = (a: Activity) => [a.type, a.name ?? '', a.at, a.startAt ?? '', a.durationSec].join('|');
-  const who = (a: Activity) => (a.hcId ? `hc:${a.hcId}` : `key:${key(a)}`);
   const cmp = (x: string, y: string) => (x < y ? -1 : x > y ? 1 : 0);
   const all = new Map(stored.map((r) => [r.id, r]));
-  // best first: a record still here (not deleted), then the smallest id
-  const rank = (ids: string[]) => [...new Set(ids)].sort((x, y) => Number(!!all.get(x)?.deleted) - Number(!!all.get(y)?.deleted) || cmp(x, y));
+  const state = (id: string) => { const d = all.get(id)?.deleted; return !d ? 0 : undos.has(d.by) ? 2 : 1; };
+  const rank = (ids: string[]) => [...new Set(ids)].sort((x, y) => state(x) - state(y) || cmp(x, y));
 
   // each activity in the file with all its copies, in a fixed order
   const groups = new Map<string, Activity[]>();
-  for (const r of incoming) if (r.kind === 'activity') groups.set(who(r), [...(groups.get(who(r)) ?? []), r]);
+  for (const r of incoming) if (r.kind === 'activity') { const g = r.hcId ? `hc:${r.hcId}` : `id:${r.id}`; groups.set(g, [...(groups.get(g) ?? []), r]); }
   const acts = [...groups.keys()].sort(cmp).map((k) => groups.get(k)!);
+  const hasHc = (c: Activity[]) => !!c[0].hcId;
 
-  // activities brought in from old Aven: by Health Connect id, and those without one by key
   const byHc = new Map<string, string[]>(), byKey = new Map<string, string[]>();
   const add = (m: Map<string, string[]>, k: string, id: string) => m.set(k, [...(m.get(k) ?? []), id]);
-  for (const r of stored) {
-    if (r.kind !== 'activity' || !r.id.startsWith('old:activity:')) continue;
-    if (r.hcId) add(byHc, r.hcId, r.id); else add(byKey, key(r), r.id);
-  }
+  for (const r of stored) if (r.kind === 'activity' && r.hcId) add(byHc, r.hcId, r.id);
 
   const to = new Map<Activity[], string>(), claimed = new Set<string>();
   for (const c of acts) {
-    const sure = rank([...c.map((a) => a.id).filter((id) => all.has(id)), ...(c[0].hcId ? byHc.get(c[0].hcId) ?? [] : [])]).filter((id) => !claimed.has(id));
+    const sure = rank([...c.map((a) => a.id).filter((id) => all.has(id)), ...(hasHc(c) ? byHc.get(c[0].hcId!) ?? [] : [])]);
     for (const id of sure) claimed.add(id);
     if (sure.length) to.set(c, sure[0]);
   }
-  for (const c of acts) {
-    if (to.has(c)) continue;
-    const fits = rank(c.flatMap((a) => byKey.get(key(a)) ?? [])).filter((id) => !claimed.has(id));
-    if (fits.length) { to.set(c, fits[0]); claimed.add(fits[0]); }
-  }
+
+  // by key, between imported records nothing claimed and the activities still open: augmenting paths (Kuhn's algorithm)
+  for (const r of stored) if (r.kind === 'activity' && r.id.startsWith('old:activity:') && !claimed.has(r.id)) add(byKey, key(r), r.id);
+  const open = acts.filter((c) => !to.has(c));
+  const fits = new Map(open.map((c) => [c, rank(c.flatMap((a) => byKey.get(key(a)) ?? [])).filter((id) => !!(all.get(id) as Activity).hcId !== hasHc(c))]));
+  const holder = new Map<string, Activity[]>();
+  const pair = (c: Activity[], seen: Set<string>): boolean => {
+    for (const id of fits.get(c)!) {
+      if (seen.has(id)) continue;
+      seen.add(id);
+      const h = holder.get(id);
+      if (!h || pair(h, seen)) { holder.set(id, c); return true; }
+    }
+    return false;
+  };
+  for (const c of open) pair(c, new Set());
+  for (const [id, c] of holder) to.set(c, id);
 
   // the copy with the smallest id is written (only a new or revived record is), under the matched id when there is one
-  const write = (c: Activity[]) => {
+  const out = new Map<string, AnyRecord>();
+  for (const c of acts) {
     const t = to.get(c), a = [...c].sort((x, y) => cmp(x.id, y.id))[0];
-    return t && t !== a.id ? { ...a, id: t } : a;
-  };
-  return [...incoming.filter((r) => r.kind !== 'activity'), ...acts.map(write)];
+    const r = t && t !== a.id ? { ...a, id: t } : a;
+    if (!out.has(r.id)) out.set(r.id, r);
+  }
+  return [...incoming.filter((r) => r.kind !== 'activity'), ...out.values()];
 }
+
+/** The ids of every Undo, for telling a record an Undo removed from one the person deleted. */
+const undoIds = (actions: Action[]) => new Set(actions.filter((a) => a.type === 'undo').map((a) => a.id));
 
 /**
  * The dry run: what would come over, compared with what the database holds (not the screen's copy, which can show a
@@ -378,8 +393,8 @@ export async function dryRun(e: Engine, mapped: Mapped, o: { revive?: boolean } 
   const revive = !!o.revive;
   const { records, actions } = await e.stored();
   const here = new Map(records.map((r) => [r.id, r]));
-  const undos = new Set(actions.filter((a) => a.type === 'undo').map((a) => a.id));
-  const incoming = sameActivities(records, mapped.records);
+  const undos = undoIds(actions);
+  const incoming = sameActivities(records, undos, mapped.records);
   let toAdd = 0, already = 0, deletedHere = 0;
   for (const r of incoming) {
     const cur = here.get(r.id);
@@ -401,6 +416,6 @@ export async function runImport(e: Engine, report: Report, actionId = newId('i')
   } catch (err) { return { status: 'failed', error: asEngineError(err) }; }
   // which activities are already here is decided inside the write, from the database as it is then: an import that landed
   // after this preview, or one running at the same time, is seen, so nothing comes in twice (Codex, 3 Dec)
-  const opsFrom = (stored: AnyRecord[]): Op[] => sameActivities(stored, report.records).map((record) => ({ op: 'put', record, when: 'absent', revive: report.revive }));
+  const opsFrom = (stored: AnyRecord[], actions: Action[]): Op[] => sameActivities(stored, undoIds(actions), report.records).map((record) => ({ op: 'put', record, when: 'absent', revive: report.revive }));
   return e.commit({ id: actionId, type: 'import.oldAven', label: `Imported from old Aven: ${report.summary}`, source: 'import', ops: [], opsFrom });
 }

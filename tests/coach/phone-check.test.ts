@@ -39,7 +39,7 @@ describe('the phone Coach preview (made-up answers)', () => {
     const chat = coachChat({ engine: () => f.e, kept: { get: (k, d) => (map.has(k) ? JSON.parse(map.get(k)!) : d), put: (k, v) => { map.set(k, JSON.stringify(v)); } }, ask: demoAsk(0), lang: () => 'en', tz: () => 'Europe/Copenhagen' });
     const ask = async (x: string) => { chat.mine(x); return chat.answer(x); };
     const plain = await ask('How is my training going?');
-    expect(plain.ok && plain.msg.a?.sources).toEqual(['Protein']);
+    expect(plain.ok && plain.msg.a?.sources).toEqual(['Getting stronger, building and keeping muscle', 'Protein']);
     const water = await ask('log water please');
     expect(water.ok && water.msg.a?.did).toHaveLength(1);
     expect(f.e.all('water').map((w) => w.ml)).toEqual([500]);

@@ -30,10 +30,11 @@ export interface ActionInput {
   /** restore's "replace": also soft-delete every live record the ops don't name, decided inside the write's transaction */
   deleteOthers?: boolean;
   /**
-   * The ops worked out from every stored record (deleted ones too) inside the write's transaction, in place of `ops`: a
-   * decision that must see the database as it is at the write, not as it was at a preview (import's activity matching).
+   * The ops worked out from every stored record (deleted ones too) and action inside the write's transaction, in place of
+   * `ops`: a decision that must see the database as it is at the write, not as it was at a preview (import's activity
+   * matching, which also tells a record an Undo removed from one the person deleted).
    */
-  opsFrom?: (stored: AnyRecord[]) => Op[];
+  opsFrom?: (stored: AnyRecord[], actions: Action[]) => Op[];
 }
 export type SaveState = 'pending' | 'saved' | 'failed';
 export interface Result {
@@ -203,7 +204,7 @@ export class Engine {
         await this.newerCheck(t);
         if (await t.get('actions', id)) return { r: { status: 'duplicate' } };
         const ctx = this.ctx(id, source);
-        let ops = input.opsFrom ? input.opsFrom((await t.getAll('records')) as AnyRecord[]) : input.ops;
+        let ops = input.opsFrom ? input.opsFrom((await t.getAll('records')) as AnyRecord[], (await t.getAll('actions')) as Action[]) : input.ops;
         const ids = ops.map((op) => (op.op === 'create' || op.op === 'put' ? (op.record as { id: string }).id : op.id));
         const cur = new Map<string, Rec | undefined>();
         for (const k of new Set(ids)) cur.set(k, (await t.get('records', k)) as Rec | undefined);

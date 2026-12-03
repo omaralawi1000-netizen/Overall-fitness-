@@ -297,9 +297,11 @@ describe('import from old Aven', () => {
     const { e } = await eng();
     await runImport(e, await dryRun(e, mapOld(oldData(), { now, tz: TZ })));
     const later = oldData();
-    // old Aven re-synced the watch after a reset: the same two activities, new ids; plus one that is really new
-    later.activities = [...later.activities.map((a) => ({ ...a, id: `${a.id}-resynced` })),
-      { id: 'a3', date: '2026-10-30', kind: 'walk', durationSec: 1800, at: Date.parse('2026-10-30T08:00:00+01:00'), source: 'watch' }];
+    // old Aven re-synced the watch after a reset: the watch's activity under a new id, now with its Health Connect id (the
+    // first file had none, like the records brought in before 3 Dec); the hand-logged one keeps its id, as in Omar's files;
+    // plus one that is really new
+    later.activities = [...later.activities.map((a) => (a.source === 'watch' ? { ...a, id: `${a.id}-resynced`, hcId: `hc-${a.id}` } : a)),
+      { id: 'a3', date: '2026-10-30', kind: 'walk', durationSec: 1800, at: Date.parse('2026-10-30T08:00:00+01:00'), source: 'watch', hcId: 'hc-a3' }] as typeof later.activities;
     const report = await dryRun(e, mapOld(later, { now, tz: TZ }), { revive: true });
     expect(report.toAdd).toBe(1);
     expect(report.found.activity).toBe(3);
@@ -307,15 +309,15 @@ describe('import from old Aven', () => {
     expect(e.all('activity').map((a) => a.id).sort()).toEqual(['old:activity:a1', 'old:activity:a2', 'old:activity:a3']);
 
     // one the person deleted stays deleted, whatever id the next file gives it; the write itself brings in only what is new
-    await e.commit({ type: 'x', label: 'x', ops: [{ op: 'delete', id: 'old:activity:a1' }] });
-    later.activities[0].id = 'a1-again';
-    later.activities.push({ id: 'a5', date: '2026-10-31', kind: 'run', durationSec: 1200, at: Date.parse('2026-10-31T07:00:00+01:00'), source: 'watch' });
+    await e.commit({ type: 'x', label: 'x', ops: [{ op: 'delete', id: 'old:activity:a2' }] });
+    later.activities[1].id = 'a2-again';
+    later.activities.push({ id: 'a5', date: '2026-10-31', kind: 'run', durationSec: 1200, at: Date.parse('2026-10-31T07:00:00+01:00'), source: 'watch', hcId: 'hc-a5' } as (typeof later.activities)[number]);
     const third = await dryRun(e, mapOld(later, { now, tz: TZ }), { revive: true });
     expect(third).toMatchObject({ toAdd: 1, deletedHere: 1 });
     const r3 = await runImport(e, third);
     expect(r3.action!.changes.map((c) => c.id)).toEqual(['old:activity:a5']);
-    expect(e.get<'activity'>('old:activity:a1')?.deleted).toBeTruthy();
-    expect(e.all('activity').map((a) => a.id).sort()).toEqual(['old:activity:a2', 'old:activity:a3', 'old:activity:a5']);
+    expect(e.get<'activity'>('old:activity:a2')?.deleted).toBeTruthy();
+    expect(e.all('activity').map((a) => a.id).sort()).toEqual(['old:activity:a1', 'old:activity:a3', 'old:activity:a5']);
   });
 
   it('matching a re-synced activity never merges two different ones, never doubles one, and holds across previews (Codex, 3 Dec)', async () => {
@@ -486,6 +488,73 @@ describe('import from old Aven', () => {
       expect(pre.skipped).toContainEqual(expect.objectContaining({ what: 'repeated activities', count: 1 }));
       const w = await runImport(e, pre);
       expect(w.action!.changes.filter((c) => c.kind === 'activity')).toHaveLength(1);
+    }
+  });
+
+  it('hand-logged activities alike in every way are two, file order never decides, and every id is written once (Codex, 3 Dec, fourth round)', async () => {
+    const at = Date.parse('2026-10-29T12:00:00+01:00');
+    const run = { date: '2026-10-29', kind: 'run', durationSec: 1800, at };
+    const file = (...acts: Record<string, unknown>[]) => ({ activities: acts });
+    const as = (...acts: Record<string, unknown>[]) => mapOld(file(...acts), { now, tz: TZ }).records.filter((r) => r.kind === 'activity');
+    const put = (e: Engine, ...acts: Record<string, unknown>[]) => e.commit({ type: 'x', label: 'x', ops: as(...acts).map((record) => ({ op: 'put', record, when: 'absent' })) });
+    const del = (e: Engine, ...ids: string[]) => e.commit({ type: 'x', label: 'x', ops: ids.map((id) => ({ op: 'delete', id: `old:activity:${id}` })) });
+    const live = (e: Engine) => e.all('activity').map((a) => `${a.id.slice('old:activity:'.length)}${a.hcId ? `/${a.hcId}` : ''}`).sort();
+    const imp = async (e: Engine, revive: boolean, ...acts: Record<string, unknown>[]) => {
+      const pre = await dryRun(e, mapOld(file(...acts), { now, tz: TZ }), { revive });
+      const w = await runImport(e, pre);
+      return { pre, wrote: w.action?.changes.filter((c) => c.kind === 'activity').length ?? 0 };
+    };
+
+    // two runs logged by hand with the same start and length are two runs, on a fresh install and again after
+    const one = (await eng()).e;
+    const hand = [{ ...run, id: 'm1', distanceM: 2000, note: 'easy' }, { ...run, id: 'm2', distanceM: 3000, note: 'hard' }];
+    expect(await imp(one, true, ...hand)).toMatchObject({ pre: { toAdd: 2 }, wrote: 2 });
+    expect(await imp(one, true, ...hand)).toMatchObject({ pre: { toAdd: 0 }, wrote: 0 });
+    expect(live(one)).toEqual(['m1', 'm2']);
+
+    // the watch's activity with and without its Health Connect id: one activity in either file order, and deleted stays deleted
+    for (const [first, second] of [[{ ...run, id: 'a', hcId: 'H' }, { ...run, id: 'b' }], [{ ...run, id: 'b' }, { ...run, id: 'a', hcId: 'H' }]]) {
+      const e = (await eng()).e;
+      await imp(e, true, first);
+      await imp(e, true, second);
+      expect(e.all('activity')).toHaveLength(1);
+      const d = (await eng()).e;
+      await imp(d, true, first);
+      await del(d, first.id as string);
+      expect((await imp(d, false, second)).wrote).toBe(0);
+      expect(d.all('activity')).toHaveLength(0);
+    }
+
+    // two deleted records from before 3 Dec, at 12:00 and 12:01: A has copies at both, B only at 12:00; both stay out
+    const three = (await eng()).e;
+    await put(three, { ...run, id: 'l0' }, { ...run, id: 'l1', at: at + 60_000 });
+    await del(three, 'l0', 'l1');
+    for (const order of [[{ ...run, id: 'a0', hcId: 'A' }, { ...run, id: 'a1', hcId: 'A', at: at + 60_000 }, { ...run, id: 'b0', hcId: 'B' }],
+      [{ ...run, id: 'b0', hcId: 'B' }, { ...run, id: 'a1', hcId: 'A', at: at + 60_000 }, { ...run, id: 'a0', hcId: 'A' }]]) {
+      expect(await imp(three, false, ...order)).toMatchObject({ pre: { toAdd: 0 }, wrote: 0 });
+    }
+    expect(live(three)).toEqual([]);
+
+    // two activities in a file pointing at one record here: the preview says what the write does, and again adds nothing
+    const four = (await eng()).e;
+    const first = await runImport(four, await dryRun(four, mapOld(file({ ...run, id: 'x', hcId: 'H' }), { now, tz: TZ })));
+    await four.undo(first.action!.id, { skipConflicts: true });
+    const mixed = [{ ...run, id: 'y', hcId: 'H' }, { ...run, id: 'x', at: at + 60_000 }];
+    const r1 = await imp(four, true, ...mixed);
+    expect(r1.pre.toAdd).toBe(r1.wrote);
+    expect((await imp(four, true, ...mixed)).wrote).toBe(0);
+    expect(four.all('activity')).toHaveLength(1);
+
+    // one activity held twice after a merge, removed once by Undo and once by the person: the person's delete wins
+    for (const personal of ['a', 'z']) {
+      const e = (await eng()).e;
+      const undone = personal === 'a' ? 'z' : 'a';
+      const r = await runImport(e, await dryRun(e, mapOld(file({ ...run, id: undone, hcId: 'H' }), { now, tz: TZ })));
+      await e.undo(r.action!.id, { skipConflicts: true });
+      await put(e, { ...run, id: personal, hcId: 'H', at: at + 60_000 });
+      await del(e, personal);
+      expect(await imp(e, true, { ...run, id: 'fresh', hcId: 'H', at: at + 120_000 })).toMatchObject({ pre: { toAdd: 0 }, wrote: 0 });
+      expect(e.all('activity')).toHaveLength(0);
     }
   });
 
