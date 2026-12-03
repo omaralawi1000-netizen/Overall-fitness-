@@ -69,6 +69,11 @@ Asked whether design threads should keep using it, Omar said: "No, delete that."
 
 ## Entries
 
+### 3 Dec 2026: first feel of the real React Native app (placeholder screen, glass sheet with Apple's physics)
+Felt on his phone: the grey placeholder (not a design), a live-glass sheet he could drag, flick and pull past its ends; 119-121 fps measured.
+His words: "I would say it's very, very smooth, but we haven't tested complex animations or anything like that now. So there's still things to set up"
+Reading: the motion foundation (Reanimated springs on Apple's numbers, live blur) passes his feel test; complex, signature animations are still unproven and are the next bar.
+
 ### 2 Dec 2026: what was wrong, and the next direction (question pop-up)
 Picked in a question pop-up after both "alive" builds were deleted (option wording the AI's, the choice his):
 - What was wrong with the set → rest screen: all four options, "Photo + boxes again", "Too dark and murky", "Nothing to look at", "Cheap type".
