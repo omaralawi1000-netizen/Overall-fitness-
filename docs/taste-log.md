@@ -85,7 +85,8 @@ Round 2 (shown 3 Dec, private artifact https://claude.ai/artifact/CSw5AsD2gtuW2z
 - **Chalk** (7 / 7): the number is made of chalk grains; the finger blows them away; Done bursts it into a cloud that re-forms as the rest clock, digits flow instead of swapping. Claude's pick. Weakness: least solid, can feel like a screensaver.
 - **Plate** (7 / 6.5): a lathe-turned metal plate on a glossy floor, colour follows the weight against his best; drag tilts it and moves the light; Done flips it with a ripple; rest is light round the rim. Weakness: close to the gem he called trash.
 - **Bar** (6.5 / 6): the loaded bar with the exact plates on a glossy platform; − and + slide plates; Done lifts it with whip and drops it; rest is light along the bar. Weakness: reads as a game asset.
-His reaction: not yet.
+His reaction (14:10): "Chalk is very beautiful and the animations are very beautiful, but I feel like it's not, how do I say it? It's not. I want something that resembles fitness, like the plates, but something better. Do you have a suggestion? That would be an 8 out of 10 in mind."
+Reading: the motion and the beauty landed (first round to get "very beautiful"), but the object has to read as gym at a glance. Chalk's grains are abstract; plates say fitness. Keep Chalk's feel, put it on a real gym object. He asked for a suggestion, not a build: wait for his yes on one before sketching round 3.
 
 ### 2 Dec 2026: what was wrong, and the next direction (question pop-up)
 Picked in a question pop-up after both "alive" builds were deleted (option wording the AI's, the choice his):
