@@ -49,6 +49,22 @@ the Coach agree.
 3. Totals for a day, a meal and a week, for the app and the Coach.
 4. Barcode (offline pack first, then online), own foods, recipes, saved meals, refreshing the product pack.
 
+### Stage 2 done (3 Dec): logging
+`src/food/log.ts`, tests `tests/food/log.test.ts`. Each function returns one engine action for `engine.run()`: log one or
+several foods as one Undo, change the amount, meal, day or the food itself, remove with one Undo. Tested on the real
+engine: saved, back after closing and reopening, Undo restores the old numbers. Decisions:
+- A logged food copies its numbers and keeps `foodRef` (which food it came from), so a later library update never
+  rewrites your history, and a change of amount is worked out from the food again.
+- Marked as an estimate: a typical portion ("2 æg", "en banan"), any old typed-in food. Not an estimate: grams said,
+  a pack's own serving, and millilitres of a drink turned into grams by its density (milk 1.03 g/ml).
+- From words: `readFood()` reads "200 g skyr og to æg" with the engine's parser, finds each food, and works out the
+  amount. Only parts that are sure are ready to log; the rest come back as "not found", "unsure which" (with choices)
+  or "needs grams" (200 ml of leverpostej). Nothing is guessed. Danish plurals and definite forms count ("to bajere").
+- A food with no meal goes where the hour puts it, with the Coach's hours (before 10 breakfast, before 14 lunch,
+  17 to 22 dinner, else snack).
+- Not yet: "toast with butter" in one row is asked about, not split into two foods; a product with no serving size
+  ("1 arla skyr") needs grams.
+
 ### Harsh score before starting (3 Dec, Claude): 7 of 10
 Strong: official measured Danish data instead of numbers typed from memory, everything offline, built on the engine
 that already saves on the phone. **Biggest weakness: portions and store products.** DTU gives grams, not "one egg" or

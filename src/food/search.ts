@@ -57,12 +57,20 @@ function near(a: string, b: string): boolean {
   return edits + (a.length - i) + (b.length - j) <= 1;
 }
 
+/** The same word, or its Danish plural or definite form: "bajer"/"bajere", "banan"/"bananer", "æble"/"æbler". */
+const DA_ENDINGS = ['e', 'r', 'er', 'en', 'et', 'ne', 'erne'];
+function same(x: string, t: string): boolean {
+  if (x === t) return true;
+  const [a, b] = x.length < t.length ? [x, t] : [t, x];
+  return a.length >= 3 && b.startsWith(a) && DA_ENDINGS.includes(b.slice(a.length));
+}
+
 function fieldScore(f: { fold: string; toks: string[] }, qToks: string[], qFold: string): number {
   if (!f.fold) return 0;
   if (f.fold === qFold) return 1;
-  if (qToks.every((t) => f.toks.includes(t))) {
+  if (qToks.every((t) => f.toks.some((x) => same(x, t)))) {
     // DTU names lead with the food: "Kylling, bryst, rå" is about chicken, "Kråse, kylling, rå" is not
-    const lead = f.toks[0] === qToks[0] ? 0.04 : 0;
+    const lead = same(f.toks[0], qToks[0]) ? 0.04 : 0;
     return 0.86 + lead - Math.min(0.3, (f.toks.length - qToks.length) * 0.04);
   }
   if (f.fold.startsWith(qFold)) return 0.8;
