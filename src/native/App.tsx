@@ -6,13 +6,17 @@ import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { KeyboardProvider } from 'react-native-keyboard-controller';
 import { Glass, GlassBackdrop } from './ui/Glass';
 import { Press } from './ui/Press';
 import { Sheet } from './ui/Sheet';
 import { FrameMeter } from './ui/FrameMeter';
-import { dataSelfTest } from './data/selfTest';
+import { dataSelfTest, throwaway } from './data/selfTest';
+import { coachCheck } from '../coach/selfCheck';
 import { PlaceholderData } from './PlaceholderData';
 import { Home } from './home/Home';
+import { CoachLayer } from './coach/CoachScreen';
+import { openCoach } from './coach/open';
 
 const Page = '#E6E6E6';
 const Ink = '#1A1A1A';
@@ -22,8 +26,13 @@ export default function App() {
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
       <SafeAreaProvider>
-        <StatusBar style="dark" />
-        <Home lab={<Placeholder />} />
+        {/* the app draws under the status and navigation bars (edge to edge); the keyboard follows that */}
+        <KeyboardProvider statusBarTranslucent navigationBarTranslucent preserveEdgeToEdge>
+          <StatusBar style="dark" />
+          <Home lab={<Placeholder />} />
+          {/* the Coach slides up over everything, from any screen that calls openCoach() */}
+          <CoachLayer />
+        </KeyboardProvider>
       </SafeAreaProvider>
     </GestureHandlerRootView>
   );
@@ -35,7 +44,14 @@ function Placeholder() {
   const [height, setHeight] = useState(0);
   const [taps, setTaps] = useState(0);
   const [data, setData] = useState('Data check: running…');
-  useEffect(() => { void dataSelfTest().then((r) => setData([`Data check: ${r.ok ? 'passed' : 'FAILED'}`, ...r.lines].join('\n'))); }, []);
+  useEffect(() => {
+    void (async () => {
+      const d = await dataSelfTest();
+      // the Coach on its own throwaway file too, with a scripted answer: no key, no network (src/coach/selfCheck.ts)
+      const c = await coachCheck(() => throwaway('a2-coachcheck.db', 'a2.coachcheck'));
+      setData([`Data check: ${d.ok && c.ok ? 'passed' : 'FAILED'}`, ...d.lines, ...c.lines].join('\n'));
+    })();
+  }, []);
   const barTop = 8;
   const listTop = barTop + 56 + 12;
   const sheetStops = [listTop, height - insets.bottom - 380, height - insets.bottom - 200];
@@ -66,6 +82,12 @@ function Placeholder() {
       >
         <ScrollView contentContainerStyle={{ paddingTop: listTop, paddingBottom: 320, paddingHorizontal: 16, gap: 12 }}>
           {/* first thing on the page: inside the sheet it sat below the fold and Omar couldn't find it (3 Dec) */}
+          <Press label="Talk to the Coach" onPress={openCoach} style={styles.coach}>
+            <Text style={styles.buttonText}>Talk to the Coach</Text>
+          </Press>
+          <Press label="Coach preview with made-up answers" onPress={() => openCoach(true)} style={[styles.coach, { backgroundColor: '#FFFFFF' }]}>
+            <Text style={[styles.buttonText, { color: Ink }]}>Coach preview · made-up answers</Text>
+          </Press>
           <View style={styles.dataCard}><PlaceholderData /></View>
           {Array.from({ length: 40 }, (_, i) => (
             <View key={i} style={[styles.card, { backgroundColor: i % 3 === 0 ? '#BDBDBD' : i % 3 === 1 ? '#FFFFFF' : '#8C8C8C' }]}>
@@ -89,4 +111,5 @@ const styles = StyleSheet.create({
   grip: { alignSelf: 'center', width: 40, height: 5, borderRadius: 3, backgroundColor: 'rgba(0,0,0,0.25)', marginBottom: 16 },
   button: { marginTop: 20, height: 64, borderRadius: 32, backgroundColor: Ink, alignItems: 'center', justifyContent: 'center' },
   buttonText: { color: '#FFFFFF', fontSize: 18, fontWeight: '600' },
+  coach: { height: 64, borderRadius: 32, backgroundColor: Ink, alignItems: 'center', justifyContent: 'center' },
 });

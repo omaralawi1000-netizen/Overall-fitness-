@@ -94,7 +94,14 @@ export function mapOld(data: Any, o: { now: number; tz: string; photos?: number;
     }
     return t;
   };
-  const push = (r: AnyRecord, what: string) => { if (checkRecord(r)) bad(what); else out.push(r); };
+  // an id twice in one file (only a hand-edited or damaged file: old Aven makes every id unique) keeps the first and says
+  // so, so the preview and the write count the same (Codex, 3 Dec)
+  const ids = new Set<string>(), twice = new Map<string, number>();
+  const push = (r: AnyRecord, what: string) => {
+    if (checkRecord(r)) bad(what);
+    else if (ids.has(r.id)) twice.set(what, (twice.get(what) ?? 0) + 1);
+    else { ids.add(r.id); out.push(r); }
+  };
 
   // custom exercises: their ids change (old:exercise:…), so routines and workouts are pointed at the new ids
   const customIds = new Map<string, string>();
@@ -223,7 +230,7 @@ export function mapOld(data: Any, o: { now: number; tz: string; photos?: number;
     push({ ...env(`old:activity:${a.id}`, a.at, a.date), kind: 'activity', type, durationSec: a.durationSec,
       ...(num(a.startAt) ? { startAt: a.startAt } : {}), ...(num(a.distanceM) ? { distanceM: a.distanceM } : {}), ...(num(a.rounds) ? { rounds: a.rounds } : {}),
       ...([1, 2, 3].includes(a.intensity) ? { intensity: a.intensity } : {}), ...(num(a.kcal) ? { kcal: a.kcal } : {}), ...(num(a.avgHr) ? { avgHr: a.avgHr } : {}), ...(num(a.maxHr) ? { maxHr: a.maxHr } : {}),
-      ...(str(a.note) ? { note: a.note } : {}), ...(str(a.name) ? { name: a.name } : type === 'other' && str(a.kind) ? { name: a.kind } : {}) } as Activity, 'activities');
+      ...(str(a.hcId) ? { hcId: a.hcId } : {}), ...(str(a.note) ? { note: a.note } : {}), ...(str(a.name) ? { name: a.name } : type === 'other' && str(a.kind) ? { name: a.kind } : {}) } as Activity, 'activities');
   }
 
   // the watch: steps and the rest of each day, one health day per date
@@ -300,7 +307,65 @@ export function mapOld(data: Any, o: { now: number; tz: string; photos?: number;
   if (data.demo) skipped.push({ what: 'demo data', count: 1, why: 'Old Aven still had its demo data switched on: some workouts or foods may be made up.' });
   if (noTime) skipped.push({ what: 'measurement times', count: noTime, why: 'Old Aven kept only the day: they are set to noon (nothing skipped).' });
   for (const [what, count] of damaged) skip(`damaged ${what}`, count, 'Missing or broken fields in old Aven\'s data; left out rather than guessed.');
+  for (const [what, count] of twice) skip(`repeated ${what}`, count, 'Two items in the file share one id; the first was kept.');
   return { records: out, skipped };
+}
+
+/**
+ * The same watch activity can come back under a new old-Aven id: old Aven re-syncs Health Connect after a reset and gives
+ * every activity a fresh id (Omar's 2 Nov and 3 Dec files: the same 107 activities, all with new ids). This decides which
+ * incoming activity is one already here, and gives it that id so the write leaves it alone (Codex, 3 Dec, three rounds).
+ * - What an activity is: Health Connect's id when it has one, else its exact type, name, start and length. Copies of one
+ *   activity in a file come in once; two different Health Connect ids are never one activity, however alike.
+ * - Sure matches first, from every copy: a copy's own old-Aven id, then Health Connect's id. All the records here they
+ *   name are this activity (two merged databases can hold it twice), so none of them is left for another one to take.
+ * - Then, for an activity brought in before Health Connect's id was kept (it has none here), the exact key of any copy.
+ *   Each such record pairs with one activity in the file, so the count stays right: twins in the file and one record here
+ *   leave two activities, not three.
+ * - A record deleted here stays deleted: a match to it, sure or by key, keeps the activity out (Undo aside, see dryRun).
+ * Pure and order-free (everything is sorted), so the preview and the write (run inside the write's transaction) agree.
+ * Known limit: an activity brought in before 3 Dec has no Health Connect id here, so if old Aven later moves its start
+ * and also holds a different activity at exactly its old type, name, start and length, the two can swap.
+ */
+function sameActivities(stored: AnyRecord[], incoming: AnyRecord[]): AnyRecord[] {
+  const key = (a: Activity) => [a.type, a.name ?? '', a.at, a.startAt ?? '', a.durationSec].join('|');
+  const who = (a: Activity) => (a.hcId ? `hc:${a.hcId}` : `key:${key(a)}`);
+  const cmp = (x: string, y: string) => (x < y ? -1 : x > y ? 1 : 0);
+  const all = new Map(stored.map((r) => [r.id, r]));
+  // best first: a record still here (not deleted), then the smallest id
+  const rank = (ids: string[]) => [...new Set(ids)].sort((x, y) => Number(!!all.get(x)?.deleted) - Number(!!all.get(y)?.deleted) || cmp(x, y));
+
+  // each activity in the file with all its copies, in a fixed order
+  const groups = new Map<string, Activity[]>();
+  for (const r of incoming) if (r.kind === 'activity') groups.set(who(r), [...(groups.get(who(r)) ?? []), r]);
+  const acts = [...groups.keys()].sort(cmp).map((k) => groups.get(k)!);
+
+  // activities brought in from old Aven: by Health Connect id, and those without one by key
+  const byHc = new Map<string, string[]>(), byKey = new Map<string, string[]>();
+  const add = (m: Map<string, string[]>, k: string, id: string) => m.set(k, [...(m.get(k) ?? []), id]);
+  for (const r of stored) {
+    if (r.kind !== 'activity' || !r.id.startsWith('old:activity:')) continue;
+    if (r.hcId) add(byHc, r.hcId, r.id); else add(byKey, key(r), r.id);
+  }
+
+  const to = new Map<Activity[], string>(), claimed = new Set<string>();
+  for (const c of acts) {
+    const sure = rank([...c.map((a) => a.id).filter((id) => all.has(id)), ...(c[0].hcId ? byHc.get(c[0].hcId) ?? [] : [])]).filter((id) => !claimed.has(id));
+    for (const id of sure) claimed.add(id);
+    if (sure.length) to.set(c, sure[0]);
+  }
+  for (const c of acts) {
+    if (to.has(c)) continue;
+    const fits = rank(c.flatMap((a) => byKey.get(key(a)) ?? [])).filter((id) => !claimed.has(id));
+    if (fits.length) { to.set(c, fits[0]); claimed.add(fits[0]); }
+  }
+
+  // the copy with the smallest id is written (only a new or revived record is), under the matched id when there is one
+  const write = (c: Activity[]) => {
+    const t = to.get(c), a = [...c].sort((x, y) => cmp(x.id, y.id))[0];
+    return t && t !== a.id ? { ...a, id: t } : a;
+  };
+  return [...incoming.filter((r) => r.kind !== 'activity'), ...acts.map(write)];
 }
 
 /**
@@ -314,17 +379,7 @@ export async function dryRun(e: Engine, mapped: Mapped, o: { revive?: boolean } 
   const { records, actions } = await e.stored();
   const here = new Map(records.map((r) => [r.id, r]));
   const undos = new Set(actions.filter((a) => a.type === 'undo').map((a) => a.id));
-  // The same watch activity can carry a new old-Aven id in a later backup: old Aven's Health Connect sync gives it a fresh
-  // one after a reset (Omar's 2 Nov and 3 Dec files: 107 of the same activities, all with new ids). It is still the
-  // same activity when it starts at the same moment and is the same type, so it takes the id already here and is never
-  // brought in twice.
-  const sameAct = (r: { type?: unknown; at?: unknown }) => `${String(r.type)}|${String(r.at)}`;
-  const acts = new Map(records.filter((r) => r.kind === 'activity' && r.id.startsWith('old:activity:')).map((r) => [sameAct(r), r.id]));
-  const incoming = mapped.records.map((r) => {
-    if (r.kind !== 'activity' || here.has(r.id)) return r;
-    const id = acts.get(sameAct(r));
-    return id ? { ...r, id } : r;
-  });
+  const incoming = sameActivities(records, mapped.records);
   let toAdd = 0, already = 0, deletedHere = 0;
   for (const r of incoming) {
     const cur = here.get(r.id);
@@ -333,16 +388,19 @@ export async function dryRun(e: Engine, mapped: Mapped, o: { revive?: boolean } 
     else already++;
   }
   const found = countKinds(incoming);
-  return { found, summary: summarise(found), toAdd, already, deletedHere, skipped: mapped.skipped, records: incoming, revive };
+  return { found, summary: summarise(found), toAdd, already, deletedHere, skipped: mapped.skipped, records: mapped.records, revive };
 }
 
 /** Write the import as one action (one Undo), after a last-known-good copy. Records that appeared meanwhile are left alone. */
 export async function runImport(e: Engine, report: Report, actionId = newId('i')): Promise<Result> {
-  // decided again inside the write against the database: anything that appeared meanwhile is left alone
-  // nothing to add by the preview: no write, and above all no last-known-good copy pushing out the older ones (the Coach
-  // page brings old Aven in on every open)
-  if (!report.toAdd) return { status: 'noop' };
-  const ops: Op[] = report.records.map((record) => ({ op: 'put', record, when: 'absent', revive: report.revive }));
-  try { await e.snapshot('before importing from old Aven'); } catch (err) { return { status: 'failed', error: asEngineError(err) }; }
-  return e.commit({ id: actionId, type: 'import.oldAven', label: `Imported from old Aven: ${report.summary}`, source: 'import', ops });
+  // nothing to add, asked of the database now rather than taken from the preview (which can be stale: Codex, 3 Dec): no
+  // write, and above all no last-known-good copy pushing out the older ones (the Coach page brings old Aven in on every open)
+  try {
+    if (!(await dryRun(e, report, { revive: report.revive })).toAdd) return { status: 'noop' };
+    await e.snapshot('before importing from old Aven');
+  } catch (err) { return { status: 'failed', error: asEngineError(err) }; }
+  // which activities are already here is decided inside the write, from the database as it is then: an import that landed
+  // after this preview, or one running at the same time, is seen, so nothing comes in twice (Codex, 3 Dec)
+  const opsFrom = (stored: AnyRecord[]): Op[] => sameActivities(stored, report.records).map((record) => ({ op: 'put', record, when: 'absent', revive: report.revive }));
+  return e.commit({ id: actionId, type: 'import.oldAven', label: `Imported from old Aven: ${report.summary}`, source: 'import', ops: [], opsFrom });
 }

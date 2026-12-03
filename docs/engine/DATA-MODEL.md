@@ -76,7 +76,8 @@ bench are three exercises in one family. Records, plateaus and progress compare 
 **`activity`**: anything that isn't a lifting workout, including **sport sessions**. `type`: `wrestling`, `run`, `walk`,
 `cycle`, `swim`, `row`, `hike`, `mobility`, `other`. Wrestling is the first sport, not a special case. `durationSec`,
 `startAt?`, `distanceM?`, `rounds?`, `intensity?` (1 easy, 2 hard, 3 max), `kcal?` (watch, shown only, never added to
-food), `avgHr?`, `maxHr?`, `note?`, `name?`.
+food), `avgHr?`, `maxHr?`, `note?`, `name?`, `hcId?` (Health Connect's own id for a watch activity; it stays put when old Aven
+re-syncs and hands out new ids, so a later backup can be matched to what is already here).
 
 **`routine`** and **`plan`**: the plan. A routine is `{ name, items: [{ id, exerciseId, warmupSets, workingSets, repMin,
 repMax, restSec, supersetGroup?, note? }] }`. The plan is one record (`id: plan`) with the weekly days, rotation, one-off

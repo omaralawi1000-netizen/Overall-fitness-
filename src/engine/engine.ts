@@ -29,6 +29,11 @@ export interface ActionInput {
   id?: string; type: string; label: string; source?: Source; ops: Op[];
   /** restore's "replace": also soft-delete every live record the ops don't name, decided inside the write's transaction */
   deleteOthers?: boolean;
+  /**
+   * The ops worked out from every stored record (deleted ones too) inside the write's transaction, in place of `ops`: a
+   * decision that must see the database as it is at the write, not as it was at a preview (import's activity matching).
+   */
+  opsFrom?: (stored: AnyRecord[]) => Op[];
 }
 export type SaveState = 'pending' | 'saved' | 'failed';
 export interface Result {
@@ -198,7 +203,7 @@ export class Engine {
         await this.newerCheck(t);
         if (await t.get('actions', id)) return { r: { status: 'duplicate' } };
         const ctx = this.ctx(id, source);
-        let ops = input.ops;
+        let ops = input.opsFrom ? input.opsFrom((await t.getAll('records')) as AnyRecord[]) : input.ops;
         const ids = ops.map((op) => (op.op === 'create' || op.op === 'put' ? (op.record as { id: string }).id : op.id));
         const cur = new Map<string, Rec | undefined>();
         for (const k of new Set(ids)) cur.set(k, (await t.get('records', k)) as Rec | undefined);

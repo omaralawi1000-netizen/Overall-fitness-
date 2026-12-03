@@ -1,0 +1,506 @@
+// The Coach on the phone (docs/coach/IN-APP.md): the same conversation as the web page (src/coach/chat.ts: the same
+// brain, live checks, actions with Undo, Apply, More, thumbs), drawn natively. It slides up over the app like a sheet
+// and closes with the chevron or the back gesture.
+//
+// The look follows the home (home/look.ts) so it belongs to the same app: the wallpaper of the hour, blurred, behind
+// the talk; glass only on the bar and the message field (two live blurs, the budget the phone holds at 120 Hz); answer
+// cards as soft frosted fills; Geist. A first finish for Omar to feel, not an approved design.
+import { useEffect, useReducer, useRef, useState, type ReactNode } from 'react';
+import { BackHandler, Image, Pressable, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
+import Animated, { Easing, useAnimatedStyle, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
+import { scheduleOnRN } from 'react-native-worklets';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { KeyboardChatScrollView, KeyboardStickyView } from 'react-native-keyboard-controller';
+import { File, Paths } from 'expo-file-system';
+import * as Sharing from 'expo-sharing';
+import { springs } from '../../motion/tokens';
+import { bringIn, type BackupPlan } from '../../engine/backupFile';
+import type { Msg } from '../../coach/chat';
+import { looksLikeClaudeKey } from '../../coach/claude-web';
+import { feedbackFile, feedbackName } from '../../coach/feedback';
+import { dataCounts, greeting } from '../../coach/words';
+import { GlassBackdrop } from '../ui/Glass';
+import { Press } from '../ui/Press';
+import { Pane } from '../home/Pane';
+import { DATA, F, INK, WALLPAPERS, type Ink } from '../home/look';
+import { skyAt } from '../home/brief';
+import { pickBackup } from '../data/backups';
+import { closeCoach, useCoachOpen } from './open';
+import { coachSession, type Session } from './session';
+import { kept, saveKey } from './kept';
+import { Dots, Icon, Rise } from './parts';
+
+/** The answer's own "Did in the app: …" line, shown as rows under the answer instead */
+const stripDid = (text: string, did: number) => (did ? text.replace(/\n\n(?:Did in the app|Gjort i appen): [^\n]*$/, '') : text);
+const SKIPPED_DATA = 'a2:coach.aven';
+
+/** Drawn over the whole app while the Coach is open; slides up like a sheet and back down. */
+export function CoachLayer() {
+  const open = useCoachOpen();
+  const { height } = useWindowDimensions();
+  const [shown, setShown] = useState(open);
+  const y = useSharedValue(height);
+  useEffect(() => {
+    if (open) {
+      setShown(open);
+      y.value = withSpring(0, springs.sheet);
+    } else {
+      y.value = withTiming(height, { duration: 280, easing: Easing.in(Easing.cubic) }, (done) => {
+        'worklet';
+        if (done) scheduleOnRN(setShown, false);
+      });
+    }
+  }, [open, height, y]);
+  useEffect(() => {
+    if (!open) return;
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => { closeCoach(); return true; });
+    return () => sub.remove();
+  }, [open]);
+  const move = useAnimatedStyle(() => ({ transform: [{ translateY: y.value }] }));
+  if (!shown) return null;
+  return <Animated.View style={[StyleSheet.absoluteFill, move]}><CoachScreen key={String(shown)} demo={shown === 'demo'} /></Animated.View>;
+}
+
+function CoachScreen({ demo }: { demo: boolean }) {
+  const [s, setS] = useState<Session | null>(null);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => { coachSession(demo).then(setS, () => setFailed(true)); }, [demo]);
+  const sky = skyAt(new Date().getHours());
+  const ink = INK[WALLPAPERS[sky].tone];
+  if (!s) {
+    return (
+      <Backdrop sky={sky}>
+        <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: 32 }}>
+          {failed ? <Text style={[st.body, { color: ink.ink, textAlign: 'center' }]}>Your data couldn't be opened. Close the app and open it again.</Text> : <Dots color={ink.soft} />}
+        </View>
+      </Backdrop>
+    );
+  }
+  return <Talk s={s} sky={sky} />;
+}
+
+/** The blurred wallpaper of the hour, with a soft wash so text reads over any part of it. */
+function Backdrop({ sky, children, glass }: { sky: keyof typeof WALLPAPERS; children: ReactNode; glass?: ReactNode }) {
+  const { width, height } = useWindowDimensions();
+  const w = WALLPAPERS[sky];
+  return (
+    <GlassBackdrop background={w.base} glass={glass}>
+      <Image source={w.blur} resizeMode="cover" style={{ position: 'absolute', left: 0, top: 0, width, height }} />
+      <View style={[StyleSheet.absoluteFill, { backgroundColor: w.tone === 'light' ? 'rgba(255,255,255,0.20)' : 'rgba(8,6,28,0.30)' }]} />
+      {children}
+    </GlassBackdrop>
+  );
+}
+
+function Talk({ s, sky }: { s: Session; sky: keyof typeof WALLPAPERS }) {
+  const { chat, engine, t } = s;
+  const ink = INK[WALLPAPERS[sky].tone];
+  const fill = WALLPAPERS[sky].tone === 'light' ? { backgroundColor: 'rgba(255,255,255,0.66)', borderColor: 'rgba(255,255,255,0.8)' } : { backgroundColor: 'rgba(34,26,78,0.58)', borderColor: 'rgba(255,255,255,0.12)' };
+  const insets = useSafeAreaInsets();
+  const [, bump] = useReducer((x: number) => x + 1, 0);
+  const [counts, setCounts] = useState(() => dataCounts(engine, s.lang()));
+  const [draft, setDraft] = useState('');
+  const [wait, setWait] = useState<null | 'quick' | 'big' | 'still'>(null);
+  const [err, setErr] = useState<{ text: string; again: string } | null>(null);
+  const [needKey, setNeedKey] = useState<{ then?: string } | null>(null);
+  const [why, setWhy] = useState<string | null>(null);
+  const [moreOn, setMoreOn] = useState<string | null>(null);
+  const [settings, setSettings] = useState(false);
+  const [toast, setToast] = useState<{ text: string; n: number } | null>(null);
+  const [composerH, setComposerH] = useState(72);
+  /** messages that arrived while this screen was open: they rise in; the rest are simply there */
+  const born = useRef(new Set<string>());
+  const list = useRef<React.ComponentRef<typeof KeyboardChatScrollView>>(null);
+  const atEnd = useRef(true);
+
+  useEffect(() => engine.subscribe(() => setCounts(dataCounts(engine, s.lang()))), [engine, s]);
+  const say = (text: string) => setToast((x) => ({ text, n: (x?.n ?? 0) + 1 }));
+  const toEnd = () => requestAnimationFrame(() => list.current?.scrollToEnd({ animated: true }));
+
+  async function talkTo(text: string, again = false) {
+    if (chat.busy) return;
+    if (!s.hasKey()) { setNeedKey({ then: text }); toEnd(); return; }
+    setErr(null);
+    if (!again) born.current.add(chat.mine(text).id);
+    setWait('quick'); bump(); toEnd();
+    let still: ReturnType<typeof setTimeout> | undefined;
+    // a big question goes to the strong model and can take half a minute: say so, so the wait reads as work, not a hang
+    const r = await chat.answer(text, (tier) => { if (tier === 'big') { setWait('big'); still = setTimeout(() => setWait('still'), 15_000); } });
+    clearTimeout(still);
+    setWait(null);
+    if (!r.ok) { setErr({ text: r.error, again: text }); toEnd(); return; }
+    born.current.add(r.msg.id);
+    bump(); toEnd();
+  }
+  const send = () => { const v = draft.trim(); if (!v || chat.busy) return; /* busy: the draft stays */ setDraft(''); void talkTo(v); };
+
+  const on = {
+    undo: async (m: Msg, actionId: string) => { if (await chat.undo(m.id, actionId)) say(t('undone')); bump(); },
+    apply: async (m: Msg) => { if (!(await chat.apply(m.id))) say(t('failedApply')); bump(); },
+    more: async (m: Msg) => {
+      setMoreOn(m.id);
+      const x = await chat.more(m.id);
+      setMoreOn(null);
+      if (!x.ok && x.error) say(x.error);
+      bump(); toEnd();
+    },
+    thumb: (m: Msg, thumb: 'up' | 'down') => {
+      chat.rate(m.id, thumb); bump();
+      if (thumb === 'down') { setWhy(m.id); toEnd(); } else { setWhy(null); say(t('thanksUp')); }
+    },
+    why: (m: Msg, note: string) => { chat.rate(m.id, 'down', note.trim() || undefined); setWhy(null); say(t('thanks')); },
+  };
+
+  const msgs = chat.msgs;
+  const empty = !msgs.length;
+  const noData = !s.demo && !engine.all('session').length && !engine.all('food').length && kept.get<string>(SKIPPED_DATA, '') !== 'no';
+  const barH = 64;
+
+  return (
+    <Backdrop
+      sky={sky}
+      glass={
+        <>
+          <Pane ink={ink} radius={32} pad={0} style={{ position: 'absolute', top: insets.top + 8, left: 12, right: 12, height: barH }} inner={st.bar}>
+            <Press label={t('close')} onPress={closeCoach} style={[st.round, { backgroundColor: ink.track }]}>
+              <Icon name="close" color={ink.ink} />
+            </Press>
+            <View style={{ flex: 1 }}>
+              <Text style={[st.title, { color: ink.ink }]}>{t('title')}</Text>
+              <Text numberOfLines={1} style={[st.meta, { color: ink.soft }]}>{s.demo ? t('demo') : counts}</Text>
+            </View>
+            <Press label={t('settings')} onPress={() => setSettings(true)} style={[st.round, { backgroundColor: ink.track }]}>
+              <Icon name="dots" color={ink.ink} />
+            </Press>
+          </Pane>
+
+          <KeyboardStickyView offset={{ closed: 0, opened: insets.bottom }} style={{ position: 'absolute', left: 0, right: 0, bottom: 0 }}>
+            <View onLayout={(e) => setComposerH(e.nativeEvent.layout.height)} style={{ paddingHorizontal: 12, paddingTop: 8, paddingBottom: insets.bottom + 10 }}>
+              <Pane ink={ink} radius={28} pad={0} inner={st.composer}>
+                <TextInput
+                  value={draft} onChangeText={setDraft} multiline placeholder={t('ph')} placeholderTextColor={ink.soft}
+                  style={[st.input, { color: ink.ink }]} accessibilityLabel={t('ph')}
+                />
+                <Press label={t('send')} onPress={send} style={[st.sendB, { backgroundColor: ink.button, opacity: draft.trim() && !wait ? 1 : 0.35 }]}>
+                  <Icon name="send" color={ink.buttonInk} size={20} />
+                </Press>
+              </Pane>
+            </View>
+          </KeyboardStickyView>
+
+          {toast && <Toast key={toast.n} text={toast.text} ink={ink} top={insets.top + 8 + barH + 10} onDone={() => setToast(null)} />}
+          {settings && <Settings s={s} ink={ink} onClose={() => { setSettings(false); bump(); }} say={say}
+            onKey={() => { setSettings(false); setNeedKey({}); toEnd(); }}
+            onLang={() => { setCounts(dataCounts(engine, s.lang())); bump(); }}
+            onNew={() => { setErr(null); setWhy(null); setNeedKey(null); born.current.clear(); bump(); }} />}
+        </>
+      }
+    >
+      <KeyboardChatScrollView
+        ref={list}
+        offset={insets.bottom}
+        keyboardLiftBehavior="always"
+        keyboardShouldPersistTaps="handled"
+        onEndVisible={(v) => { atEnd.current = v; }}
+        onContentSizeChange={() => { if (atEnd.current) list.current?.scrollToEnd({ animated: born.current.size > 0 }); }}
+        contentContainerStyle={{ paddingTop: insets.top + 8 + barH + 18, paddingBottom: composerH + 18, paddingHorizontal: 14, gap: 12 }}
+      >
+        {msgs.map((m) => m.role === 'me'
+          ? <Mine key={m.id} m={m} ink={ink} rise={born.current.has(m.id)} />
+          : <Answer key={m.id} m={m} ink={ink} fill={fill} t={t} rise={born.current.has(m.id)} canMore={chat.canMore(m.id)} moreOn={moreOn === m.id}
+              why={why === m.id} on={on} />)}
+
+        {empty && !needKey && (!s.hasKey()
+          ? <KeyCard s={s} ink={ink} fill={fill} onSaved={(then) => { say(t('keySet')); bump(); if (then) void talkTo(then); }} />
+          : noData
+            ? <DataCard s={s} ink={ink} fill={fill} say={say} onDone={bump} />
+            : <Hello s={s} ink={ink} fill={fill} onStart={(x) => void talkTo(x)} />)}
+        {needKey && <KeyCard s={s} ink={ink} fill={fill} then={needKey.then} onSaved={(then) => { setNeedKey(null); say(t('keySet')); if (then) void talkTo(then); }} />}
+        {wait && (
+          <Rise style={[st.card, fill, { flexDirection: 'row', alignItems: 'center', gap: 12 }]}>
+            <Dots color={ink.soft} />
+            {wait !== 'quick' && <Text style={[st.small, { color: ink.soft, flex: 1 }]}>{t(wait === 'big' ? 'bigWait' : 'stillWait')}</Text>}
+          </Rise>
+        )}
+        {err && (
+          <Rise style={[st.card, fill, { gap: 12 }]}>
+            <Text style={[st.body, { color: ink.ink }]}>{err.text}</Text>
+            <Pill label={t('retry')} ink={ink} onPress={() => void talkTo(err.again, true)} />
+          </Rise>
+        )}
+      </KeyboardChatScrollView>
+    </Backdrop>
+  );
+}
+
+type T = Session['t'];
+type Fill = { backgroundColor: string; borderColor: string };
+type On = {
+  undo: (m: Msg, actionId: string) => void; apply: (m: Msg) => void; more: (m: Msg) => void;
+  thumb: (m: Msg, thumb: 'up' | 'down') => void; why: (m: Msg, note: string) => void;
+};
+
+function Mine({ m, ink, rise }: { m: Msg; ink: Ink; rise: boolean }) {
+  return (
+    <Rise on={rise} style={[st.mine, { backgroundColor: ink.button }]}>
+      <Text selectable style={[st.body, { color: ink.buttonInk }]}>{m.text}</Text>
+    </Rise>
+  );
+}
+
+function Answer({ m, ink, fill, t, rise, canMore, moreOn, why, on }: {
+  m: Msg; ink: Ink; fill: Fill; t: T; rise: boolean; canMore: boolean; moreOn: boolean; why: boolean; on: On;
+}) {
+  const a = m.a!;
+  // a new answer arrives paragraph by paragraph; the rows and buttons come in after its last line
+  const parts = stripDid(m.text, a.did.length).split(/\n{2,}/);
+  const step = (i: number) => Math.min(i, 10) * 90;
+  const after = step(parts.length);
+  return (
+    <View style={[st.card, fill, { gap: 10 }]}>
+      {parts.map((p, i) => (
+        <Rise key={i} on={rise} delay={step(i)}><Text selectable style={[st.body, { color: ink.ink }]}>{p}</Text></Rise>
+      ))}
+      {(a.did.length > 0 || !!a.sources?.length || !!a.more) && (
+        <Rise on={rise} delay={after} style={{ gap: 8 }}>
+          {a.did.map((d) => (
+            <View key={d.actionId} style={st.did}>
+              <View style={[st.tick, { backgroundColor: d.undone ? ink.track : DATA.next }]}><Icon name="check" color={d.undone ? ink.soft : '#FFFFFF'} size={14} /></View>
+              <Text style={[st.label, { color: d.undone ? ink.soft : ink.ink, flex: 1, textDecorationLine: d.undone ? 'line-through' : 'none' }]}>{d.label}</Text>
+            </View>
+          ))}
+          {!!a.sources?.length && (
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+              {a.sources.map((x) => <Text key={x} style={[st.chip, { color: ink.soft, backgroundColor: ink.track }]}>{x}</Text>)}
+            </View>
+          )}
+          {!!a.more && <Text selectable style={[st.body, { color: ink.ink, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: ink.track, paddingTop: 10 }]}>{a.more}</Text>}
+        </Rise>
+      )}
+      <Rise on={rise} delay={after + 60} style={st.tools}>
+        {a.did.filter((d) => !d.undone).map((d) => <Pill key={d.actionId} label={t('undo')} ink={ink} onPress={() => on.undo(m, d.actionId)} />)}
+        {a.offer && !a.offer.applied && <Pill solid label={`${t('apply')}: ${a.offer.label}`} ink={ink} onPress={() => on.apply(m)} />}
+        {(canMore || moreOn) && (moreOn
+          ? <View style={[st.pill, { backgroundColor: ink.track }]}><Dots color={ink.soft} /></View>
+          : <Pill label={t('more')} ink={ink} onPress={() => on.more(m)} />)}
+        <View style={{ flex: 1 }} />
+        {/* the chosen thumb sits in a filled circle and the other fades back: it reads at a glance, not by colour alone */}
+        {(['up', 'down'] as const).map((th) => (
+          <Press key={th} label={t(th === 'up' ? 'good' : 'bad')} onPress={() => on.thumb(m, th)} style={[st.thumb, a.thumb === th && { backgroundColor: ink.track }]}>
+            <Icon name="thumb" color={a.thumb && a.thumb !== th ? ink.soft : ink.ink} size={20} flip={th === 'down'} />
+          </Press>
+        ))}
+      </Rise>
+      {why && <Why ink={ink} t={t} onSave={(note) => on.why(m, note)} />}
+    </View>
+  );
+}
+
+function Why({ ink, t, onSave }: { ink: Ink; t: T; onSave: (note: string) => void }) {
+  const [note, setNote] = useState('');
+  return (
+    <Rise style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
+      <TextInput value={note} onChangeText={setNote} maxLength={400} autoFocus placeholder={t('whyP')} placeholderTextColor={ink.soft}
+        style={[st.field, { flex: 1, color: ink.ink, backgroundColor: ink.track }]} onSubmitEditing={() => onSave(note)} returnKeyType="done" />
+      <Pill solid label={t('save')} ink={ink} onPress={() => onSave(note)} />
+    </Rise>
+  );
+}
+
+function Hello({ s, ink, fill, onStart }: { s: Session; ink: Ink; fill: Fill; onStart: (x: string) => void }) {
+  const { t } = s;
+  return (
+    <Rise style={[st.card, fill, { gap: 14 }]}>
+      <Text style={[st.h, { color: ink.ink }]}>{greeting(s.lang(), new Date().getHours(), s.engine.get<'settings'>('settings')?.name)}</Text>
+      <Text style={[st.body, { color: ink.ink }]}>{t('hello')}</Text>
+      <View style={{ gap: 8 }}>
+        {(['s1', 's2', 's3'] as const).map((k) => <Pill key={k} label={t(k)} ink={ink} onPress={() => onStart(t(k))} wide />)}
+      </View>
+    </Rise>
+  );
+}
+
+function KeyCard({ s, ink, fill, then, onSaved }: { s: Session; ink: Ink; fill: Fill; then?: string; onSaved: (then?: string) => void }) {
+  const { t } = s;
+  const [k, setK] = useState('');
+  const [bad, setBad] = useState('');
+  const save = async () => {
+    const v = k.trim();
+    if (!looksLikeClaudeKey(v)) { setBad(t('keyBad')); return; }
+    try { await saveKey(v); } catch { setBad(t('keyFail')); return; }
+    setK(''); onSaved(then);
+  };
+  return (
+    <Rise style={[st.card, fill, { gap: 12 }]}>
+      <Text style={[st.h, { color: ink.ink }]}>{t('keyT')}</Text>
+      <Text style={[st.body, { color: ink.ink }]}>{t('keyP')}</Text>
+      <TextInput value={k} onChangeText={(x) => { setK(x); setBad(''); }} secureTextEntry autoCapitalize="none" autoCorrect={false} spellCheck={false}
+        placeholder={t('keyIn')} placeholderTextColor={ink.soft} accessibilityLabel={t('keyH')} onSubmitEditing={() => void save()}
+        style={[st.field, { color: ink.ink, backgroundColor: ink.track }]} />
+      {!!bad && <Text style={[st.small, { color: ink.ink }]}>{bad}</Text>}
+      <Pill solid label={t('save')} ink={ink} onPress={() => void save()} />
+    </Rise>
+  );
+}
+
+/** No training or food yet: bring old Aven's backup file in, the same steps as the Lab's "Bring in a backup". */
+function DataCard({ s, ink, fill, say, onDone }: { s: Session; ink: Ink; fill: Fill; say: (x: string) => void; onDone: () => void }) {
+  const { t, engine } = s;
+  const [plan, setPlan] = useState<Extract<BackupPlan, { ok: true }> | null>(null);
+  const [lines, setLines] = useState<string[]>([]);
+  const pick = async () => {
+    try {
+      const p = await pickBackup(engine);
+      if (!p) return;
+      setLines(p.lines);
+      if (p.ok && p.writes > 0) setPlan(p); else if (p.ok) say(t('nothingNew'));
+    } catch { say(t('importFailed')); }
+  };
+  const go = async () => {
+    if (!plan) return;
+    setPlan(null);
+    try {
+      const r = await bringIn(engine, plan);
+      say(r.status === 'saved' ? t('brought') : r.status === 'noop' ? t('nothingNew') : t('importFailed'));
+    } catch { say(t('importFailed')); }
+    setLines([]); onDone();
+  };
+  return (
+    <Rise style={[st.card, fill, { gap: 12 }]}>
+      <Text style={[st.h, { color: ink.ink }]}>{t('dataT')}</Text>
+      <Text style={[st.body, { color: ink.ink }]}>{t('dataP')}</Text>
+      {plan
+        ? <View style={st.tools}><Pill solid label={t('bringIt')} ink={ink} onPress={() => void go()} /><Pill label={t('cancel')} ink={ink} onPress={() => { setPlan(null); setLines([]); }} /></View>
+        : <View style={st.tools}><Pill solid label={t('choose')} ink={ink} onPress={() => void pick()} /><Pill label={t('skip')} ink={ink} onPress={() => { kept.put(SKIPPED_DATA, 'no'); onDone(); }} /></View>}
+      {lines.map((l, i) => <Text key={i} style={[st.small, { color: ink.soft }]}>{l}</Text>)}
+    </Rise>
+  );
+}
+
+function Settings({ s, ink, onClose, onKey, onLang, onNew, say }: {
+  s: Session; ink: Ink; onClose: () => void; onKey: () => void; onLang: () => void; onNew: () => void; say: (x: string) => void;
+}) {
+  const { chat, t } = s;
+  const insets = useSafeAreaInsets();
+  const [, bump] = useReducer((x: number) => x + 1, 0);
+  const y = useSharedValue(1);
+  const close = () => { y.value = withTiming(1, { duration: 220, easing: Easing.in(Easing.cubic) }, (done) => { 'worklet'; if (done) scheduleOnRN(onClose); }); };
+  useEffect(() => { y.value = withSpring(0, springs.sheet); }, [y]);
+  useEffect(() => {
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => { close(); return true; });
+    return () => sub.remove();
+  });
+  const panel = useAnimatedStyle(() => ({ transform: [{ translateY: y.value * 520 }] }));
+  const scrim = useAnimatedStyle(() => ({ opacity: 1 - y.value }));
+  const sum = chat.summary();
+  const n = sum.ratings.length;
+  const share = async () => {
+    if (!n) return;
+    const name = feedbackName();
+    try {
+      const f = new File(Paths.cache, name);
+      if (f.exists) f.delete();
+      f.create();
+      await f.write(JSON.stringify(feedbackFile(sum.ratings), null, 1));
+      await Sharing.shareAsync(f.uri, { mimeType: 'application/json', dialogTitle: name });
+      chat.markSent(sum.ratings);
+      say(t('exported', { n })); bump();
+    } catch { /* the share sheet was closed or couldn't open: nothing was sent */ }
+  };
+  const lang = (l: 'en' | 'da') => { s.setLang(l); onLang(); bump(); };
+  return (
+    <View style={StyleSheet.absoluteFill}>
+      <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(6,8,20,0.32)' }, scrim]}>
+        <Pressable style={StyleSheet.absoluteFill} onPress={close} accessibilityLabel={t('close')} />
+      </Animated.View>
+      <Animated.View style={[{ position: 'absolute', left: 10, right: 10, bottom: insets.bottom + 10 }, panel]}>
+        <Pane ink={ink} radius={32} pad={22} inner={{ gap: 18 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+            <Text style={[st.h, { color: ink.ink, flex: 1 }]}>{t('settings')}</Text>
+            <Press label={t('close')} onPress={close} style={[st.round, { backgroundColor: ink.track }]}><Icon name="close" color={ink.ink} /></Press>
+          </View>
+          <Row ink={ink} h={t('keyH')} v={s.hasKey() ? t('keySet') : t('keyNone')}><Pill label={t('change')} ink={ink} onPress={onKey} /></Row>
+          <Row ink={ink} h={t('langH')}>
+            <View style={[st.seg, { backgroundColor: ink.track }]}>
+              {(['en', 'da'] as const).map((l) => (
+                <Press key={l} label={l === 'en' ? 'English' : 'Dansk'} onPress={() => lang(l)} style={[st.segB, s.lang() === l && { backgroundColor: ink.button }]}>
+                  <Text style={[st.label, { color: s.lang() === l ? ink.buttonInk : ink.ink }]}>{l === 'en' ? 'English' : 'Dansk'}</Text>
+                </Press>
+              ))}
+            </View>
+          </Row>
+          <Row ink={ink} h={t('fbH')} v={n ? t('fbS', { n: n === 1 ? t('r1') : t('rN', { n }), d: sum.down, x: sum.unsent }) : t('fbNone')}>
+            {n > 0 && <Pill label={t('send2')} ink={ink} onPress={() => void share()} />}
+          </Row>
+          <Row ink={ink} h={t('spendH')} v={t('spendS', { u: sum.usd.toFixed(2), n: sum.answers })} />
+          <Pill wide label={t('newChat')} ink={ink} onPress={() => {
+            if (!chat.reset()) { say(t('waitFirst')); return; }
+            onNew(); say(t('cleared')); close();
+          }} />
+        </Pane>
+      </Animated.View>
+    </View>
+  );
+}
+
+function Row({ ink, h, v, children }: { ink: Ink; h: string; v?: string; children?: ReactNode }) {
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+      <View style={{ flex: 1 }}>
+        <Text style={[st.label, { color: ink.ink }]}>{h}</Text>
+        {!!v && <Text style={[st.small, { color: ink.soft }]}>{v}</Text>}
+      </View>
+      {children}
+    </View>
+  );
+}
+
+function Pill({ label, ink, onPress, solid, wide }: { label: string; ink: Ink; onPress: () => void; solid?: boolean; wide?: boolean }) {
+  return (
+    <Press label={label} onPress={onPress} style={[st.pill, { backgroundColor: solid ? ink.button : ink.track }, wide && { alignSelf: 'stretch' }]}>
+      <Text numberOfLines={2} style={[st.label, { color: solid ? ink.buttonInk : ink.ink, textAlign: 'center' }]}>{label}</Text>
+    </Press>
+  );
+}
+
+/** A short line near the top that fades in and out by itself. */
+function Toast({ text, ink, top, onDone }: { text: string; ink: Ink; top: number; onDone: () => void }) {
+  const o = useSharedValue(0);
+  useEffect(() => {
+    o.value = withSpring(1, springs.quick);
+    const id = setTimeout(() => { o.value = withTiming(0, { duration: 200 }, (done) => { 'worklet'; if (done) scheduleOnRN(onDone); }); }, 2400);
+    return () => clearTimeout(id);
+  }, [o, onDone]);
+  const anim = useAnimatedStyle(() => ({ opacity: o.value, transform: [{ translateY: (1 - o.value) * -8 }] }));
+  return (
+    <Animated.View pointerEvents="none" style={[{ position: 'absolute', top, left: 0, right: 0, alignItems: 'center' }, anim]}>
+      <View style={[st.toast, { backgroundColor: ink.button }]}><Text style={[st.label, { color: ink.buttonInk }]}>{text}</Text></View>
+    </Animated.View>
+  );
+}
+
+const st = StyleSheet.create({
+  bar: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 10 },
+  round: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
+  title: { fontFamily: F.semibold, fontSize: 17, letterSpacing: -0.2 },
+  meta: { fontFamily: F.regular, fontSize: 12.5, marginTop: 1 },
+  composer: { flexDirection: 'row', alignItems: 'flex-end', gap: 8, paddingLeft: 18, paddingRight: 8, paddingVertical: 8 },
+  input: { flex: 1, minHeight: 40, maxHeight: 140, fontFamily: F.regular, fontSize: 16, lineHeight: 22, paddingTop: 9, paddingBottom: 9 },
+  sendB: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
+  card: { borderRadius: 26, borderWidth: StyleSheet.hairlineWidth, padding: 18 },
+  mine: { alignSelf: 'flex-end', maxWidth: '84%', borderRadius: 22, borderBottomRightRadius: 8, paddingHorizontal: 16, paddingVertical: 11 },
+  body: { fontFamily: F.regular, fontSize: 16, lineHeight: 23 },
+  h: { fontFamily: F.semibold, fontSize: 19, letterSpacing: -0.3 },
+  label: { fontFamily: F.medium, fontSize: 14.5 },
+  small: { fontFamily: F.regular, fontSize: 13.5, lineHeight: 19 },
+  did: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  tick: { width: 22, height: 22, borderRadius: 11, alignItems: 'center', justifyContent: 'center' },
+  chip: { fontFamily: F.medium, fontSize: 12, paddingHorizontal: 10, paddingVertical: 4, borderRadius: 10, overflow: 'hidden' },
+  tools: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 },
+  pill: { minHeight: 40, paddingHorizontal: 16, paddingVertical: 8, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
+  thumb: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
+  field: { minHeight: 46, borderRadius: 16, paddingHorizontal: 14, fontFamily: F.regular, fontSize: 16 },
+  seg: { flexDirection: 'row', borderRadius: 20, padding: 3 },
+  segB: { paddingHorizontal: 14, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
+  toast: { paddingHorizontal: 18, paddingVertical: 10, borderRadius: 20 },
+});

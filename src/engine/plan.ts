@@ -85,7 +85,9 @@ export function planOps(ops: Op[], current: Map<string, Rec | undefined>, ctx: C
       if (cur && op.when === 'absent') continue;
       if (cur && op.when === 'newer' && (cur.deleted || !((r.updatedAt as number) > (cur.updatedAt as number)))) continue;
       // a copy keeps the stamp of the state it copies (derived.ts); a record without one gets this write's
-      const rec = { ...r, rev: (cur?.rev ?? 0) + 1, stamp: typeof r.stamp === 'string' && r.stamp ? r.stamp : ctx.actionId } as Rec;
+      // an import reviving a record an Undo took back keeps the time it was first created, since Undo never puts
+      // bookkeeping back; a restore writes the backup's record as it is (Codex, 3 Dec)
+      const rec = { ...r, ...(cur && op.revive ? { createdAt: cur.createdAt } : {}), rev: (cur?.rev ?? 0) + 1, stamp: typeof r.stamp === 'string' && r.stamp ? r.stamp : ctx.actionId } as Rec;
       const bad = checkRecord(rec);
       if (bad) throw new EngineError('invalid', `${r.id}: ${bad}`);
       if (cur && cur.kind !== rec.kind) throw new EngineError('invalid', `${r.id}: kind changes`);

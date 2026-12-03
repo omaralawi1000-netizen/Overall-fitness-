@@ -115,6 +115,8 @@ export interface Activity extends Envelope {
   maxHr?: number;
   note?: string;
   name?: string;
+  /** Health Connect's own id for a watch activity: it stays the same when old Aven re-syncs and gives the activity a new id. */
+  hcId?: string;
 }
 
 export interface RoutineItem { id: string; exerciseId: string; warmupSets: number; workingSets: number; repMin: number; repMax: number; restSec: number; supersetGroup?: string; note?: string; targetDurationSec?: number; targetDistanceM?: number }

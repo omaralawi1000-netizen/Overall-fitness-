@@ -14,17 +14,21 @@ import { openSql } from './expoSql';
 const FILE = 'a2-selftest.db';
 const NAME = 'a2.selftest';
 
+/** A fresh engine on its own throwaway file, emptied first: never the real data. */
+export async function throwaway(file: string, name: string, tz = 'Europe/Copenhagen'): Promise<Engine> {
+  await SQLite.deleteDatabaseAsync(file).catch(() => undefined);
+  return Engine.open({ name, store: await sqliteStore(await openSql(file), name), tz: () => tz });
+}
+
 export async function dataSelfTest(): Promise<{ ok: boolean; lines: string[] }> {
   const lines: string[] = [];
   const check = (label: string, ok: boolean) => { lines.push(`${ok ? '✓' : '✗'} ${label}`); return ok; };
   try {
-    await SQLite.deleteDatabaseAsync(FILE).catch(() => undefined);
     const tz = 'Europe/Copenhagen';
     const day = dayKeyAt(Date.now(), tz);
     let ok = check(`time zones (${day})`, /^\d{4}-\d{2}-\d{2}$/.test(day));
 
-    const sql = await openSql(FILE);
-    const e = await Engine.open({ name: NAME, store: await sqliteStore(sql, NAME), tz: () => tz });
+    const e = await throwaway(FILE, NAME, tz);
     const t0 = Date.now();
     const r = await e.commit({ type: 'x', label: 'Water 250 ml', ops: [{ op: 'create', record: { id: 'w1', kind: 'water', ml: 250, day } as NewRecord }] });
     const ms = Date.now() - t0;
