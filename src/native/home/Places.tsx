@@ -21,9 +21,16 @@ export interface PlacesHandle {
   finishWorkout: () => void;
 }
 
+// The page has no viewport tag (the artifact host adds one), so a WebView lays it out 980 px wide and the page shows its
+// desktop phone frame, a small rounded card on navy (seen on his phone, 3 Dec). Give it the phone's width, and keep the
+// stage full-screen whatever the width.
 const HIDE_UI = `(function () {
+  var m = document.createElement('meta');
+  m.name = 'viewport'; m.content = 'width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no';
+  (document.head || document.documentElement).appendChild(m);
   var s = document.createElement('style');
-  s.textContent = '#ui { visibility: hidden !important; }';
+  s.textContent = '#ui { visibility: hidden !important; }'
+    + ' #stage { inset: 0 !important; left: 0 !important; top: 0 !important; width: auto !important; height: auto !important; transform: none !important; border-radius: 0 !important; }';
   document.documentElement.appendChild(s);
 })(); true;`;
 

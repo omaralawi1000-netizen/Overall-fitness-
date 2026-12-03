@@ -143,7 +143,7 @@ function Page({ m, d, said, shrink, snap, places, onPlaces, onNext, onAction, on
                 </FadeSwap>
               </Rise>
 
-              <Rise y={y} at={firstView} style={{ marginTop: 56 }}>
+              <Rise y={y} at={firstView} style={{ marginTop: 36 }}>
                 <Pane ink={ink}>
                   <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' }}>
                     <Text style={[st.label, { color: ink.soft }]}>Food</Text>
@@ -186,7 +186,7 @@ function Page({ m, d, said, shrink, snap, places, onPlaces, onNext, onAction, on
                         <Text style={{ fontSize: 16, fontFamily: F.regular, color: ink.soft }}> kg</Text>
                       </Text>
                     ) : (
-                      <Text style={{ color: ink.ink, fontSize: 24, lineHeight: 28, fontFamily: F.light, letterSpacing: -0.6 }}>No weigh-in yet</Text>
+                      <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={{ color: ink.ink, fontSize: 22, fontFamily: F.light, letterSpacing: -0.5 }}>No weigh-in yet</Text>
                     )}
                     <Text style={[st.small, { color: ink.soft }]}>{d.weightKg == null ? 'Your weight shows here' : d.weighedToday ? 'Weighed in today' : 'Last weigh-in'}</Text>
                   </View>

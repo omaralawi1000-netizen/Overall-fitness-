@@ -69,6 +69,11 @@ Asked whether design threads should keep using it, Omar said: "No, delete that."
 
 ## Entries
 
+### 3 Dec 2026, afternoon: the second pass, scrolled up, and Places crashing it
+His words: "I can't open. Where is it?" (the first in-app Places build crashed on open on his phone). Then: "I want you to also take control of my phone and take a look at everything wrong. It's pretty easy to see when you swipe up. Like it looks very bad and everything, but we can just figure out that later."
+Seen on his phone (Claude, screenshots): scrolled up, the whole screen went one flat lavender-grey, pale glass boxes on a pale fully-blurred, dimmed picture, so the glass read as tinted cards (the old lesson: frost only shows when something shaped sits behind it). Also a grey band across the top that sliced the widgets, a settings panel at the bottom of the page, an example moment shown instead of his day, wrapped lines and a bare dash.
+Reading: the scrolled view must keep the picture: blur it only part way, dim it little, clearer glass. With his Places photo behind the glass the scrolled view already looked far richer than with the pastel stand-in.
+
 ### 3 Dec 2026: the rough scrolling home on his phone
 No verdict yet: "I can't really give a verdict yet. It doesn't look great at all. But that's because it must it's not finished."
 His words on what is missing: "the widgets needs lure behind them" (blur; dictated), "it has to look premium and be creative", "the seamless animations and the wallpaper doesn't push back".
