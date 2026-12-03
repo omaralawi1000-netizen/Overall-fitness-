@@ -104,6 +104,8 @@ Second Codex pass (4 more, all fixed): a recipe with a typical-size ingredient n
 changing a logged own food to another of its portions works it out from your food, or asks, never scales the old
 portion; a scanned product whose numbers don't add up says so (`badData`) instead of being offered; a day marked
 complete with nothing logged counts as 0 in averages (an unmarked empty day still counts as unknown).
+Third pass (2, fixed): a food rebuilt from your log keeps its "estimate" mark, and correcting a typical portion to a
+weighed amount clears it.
 
 ### Harsh score before starting (3 Dec, Claude): 7 of 10
 Strong: official measured Danish data instead of numbers typed from memory, everything offline, built on the engine

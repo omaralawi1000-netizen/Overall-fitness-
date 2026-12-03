@@ -122,7 +122,8 @@ export function changeFood(rec: FoodLog, ch: { qty?: Quantity; food?: Food; meal
   if (ch.qty || ch.food) {
     const qty = ch.qty ?? (rec.portion.unit === 'g' || rec.portion.unit === 'ml' ? { amount: rec.portion.amount, unit: rec.portion.unit } : undefined);
     if (food && qty) {
-      const r = foodRecord({ food, qty, meal: rec.meal, estimated: ch.estimated ?? (ch.food ? undefined : rec.estimated) }, { at: rec.at, tz: rec.tz });
+      // a new amount says how sure it is ("2 eggs" corrected to "100 g" is weighed now); only an AI's numbers stay a guess
+      const r = foodRecord({ food, qty, meal: rec.meal, estimated: ch.estimated ?? (rec.dataSource === 'estimate' || undefined) }, { at: rec.at, tz: rec.tz });
       if ('error' in r) return r;
       const n = r.record as FoodLog;
       Object.assign(set, { name: n.name, foodRef: n.foodRef, dataSource: n.dataSource, portion: n.portion, grams: n.grams ?? null, ml: n.ml ?? null,

@@ -164,6 +164,15 @@ describe('never a confident wrong log', () => {
     expect(p.alternatives.length).toBeGreaterThan(1);
     expect(readFood('200 g hakket oksekød 8-12%').picks[0].problem).toBeUndefined(); // two packs of the same mince are not a toss-up
   });
+  it('a typical portion corrected to a weighed amount is no longer an estimate', async () => {
+    const { e } = await fresh();
+    await e.run(action(logFoods([{ food: egg, qty: { amount: 2, unit: 'portion', portionId: 'p0' } }], when))).result;
+    expect(foods(e)[0].estimated).toBe(true);
+    const ch = changeFood(foods(e)[0], { qty: { amount: 100, unit: 'g' } });
+    if ('error' in ch) throw new Error(ch.error);
+    await e.run(ch.action).result;
+    expect(foods(e)[0]).toMatchObject({ grams: 100, estimated: false });
+  });
   it('refuses a zero or negative amount when changing a food the library no longer has', () => {
     const rec = { id: 'x', kind: 'food', name: 'Imported', meal: 'lunch', dataSource: 'custom', portion: { amount: 100, unit: 'g' }, grams: 100, estimated: false, nutrients: { kcal: 200 } } as unknown as FoodLog;
     expect(changeFood(rec, { qty: { amount: -100, unit: 'g' } })).toEqual({ error: 'an amount must be more than 0' });

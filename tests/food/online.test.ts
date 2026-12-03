@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import type { AnyRecord } from '../../src/engine/model';
 import { foodById } from '../../src/food/library';
 import { fromOff, lookupBarcode, plausible, searchOnline, type Fetch } from '../../src/food/online';
+import { foodRecord } from '../../src/food/log';
 import { boostFromLog, logOnlyFoods, usualFoods } from '../../src/food/recent';
 import { searchFoods } from '../../src/food/search';
 
@@ -77,5 +78,12 @@ describe('your usual foods', () => {
     const u = usualFoods(recs, day);
     expect(searchFoods('zyxo', { extra: logOnlyFoods(u) })[0].food.id).toBe('off:5700000000017');
     expect(boostFromLog(u)(foodById('dtu:1693')!)).toBeCloseTo(0.15);
+  });
+  it('keeps an estimate an estimate when a food is rebuilt from the log', () => {
+    const stew = log('e', day, { name: 'Gryderet', foodRef: 'old:stew', grams: 100, estimated: true, nutrients: { kcal: 140 } });
+    const f = logOnlyFoods(usualFoods([stew], day))[0];
+    expect(f.estimated).toBe(true);
+    const r = foodRecord({ food: f, qty: { amount: 100, unit: 'g' } }, { at: day, tz: 'Europe/Copenhagen' });
+    expect('record' in r && (r.record as { estimated: boolean }).estimated).toBe(true);
   });
 });

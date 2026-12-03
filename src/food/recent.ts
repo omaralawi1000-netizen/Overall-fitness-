@@ -18,6 +18,8 @@ function asFood(r: FoodLog): Food | undefined {
   const per100 = Object.fromEntries(Object.entries(r.nutrients).map(([k, v]) => [k, Math.round(((v as number) * 100 / amount) * 10) / 10]));
   const f: Food = { id: r.foodRef ?? `log:${r.name}`, name: r.name, source: r.dataSource === 'off' ? 'product' : 'own', basis: r.grams !== undefined ? 'g' : 'ml', per100, portions: [] };
   if (r.brand) f.brand = r.brand;
+  // numbers worked out from an estimate stay an estimate when you log it again
+  if (r.estimated || r.dataSource === 'estimate') f.estimated = true;
   if (r.foodRef?.startsWith('off:')) f.barcode = r.foodRef.slice(4);
   return f;
 }
