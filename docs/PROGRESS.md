@@ -17,8 +17,8 @@ Problems found:
 
 ## Session: native or web, and which native (2-3 Dec 2026; Opus 5.5)
 - One rough blur-and-motion screen built three times (Compose, web page, React Native with Expo) and measured on Omar's S26 Ultra over Wi-Fi debugging: `docs/research/native-vs-web-2026-12-02.md`, code in `tools/native-blur-test/`.
-- Found: Android holds Chrome at 60 Hz when no finger is down; Compose and React Native run at 120 with live blur. React Native drops about one frame a second while dragging a glass panel; Compose drops none.
-- Decided: React Native with Expo (recorded in `docs/BRIEF.md`, Stack). The web PWA stays live until the native app replaces it.
+- Found: Android holds Chrome at 60 Hz when no finger is down; Compose and React Native run at 120 with live blur. React Native drops about one frame a second while dragging a glass panel; Compose drops none. Fixed 3 Dec: the cause was how Reanimated applies the panel position (blur off dropped the same frames); with its `ANDROID_SYNCHRONOUSLY_UPDATE_UI_PROPS` setting React Native dropped 0 of 1,008 in PC-sent test swipes, like Compose. Every React Native build keeps that setting on, with buttons from gesture-handler (React Native's own `Pressable` can drop taps on a moved view with it on). Checked by a Fable review instead of Codex (out of usage until 9 Dec). Measuring tools: `tools/native-blur-test/measure/`.
+- Decided: React Native with Expo (Omar, 3 Dec: "Okay, let's just go with it.") (recorded in `docs/BRIEF.md`, Stack). The web PWA stays live until the native app replaces it.
 - PC setup for React Native: Windows long paths on, CMake 3.31.6 in the Android SDK, build files on `D:\aven2-build\` (C: is nearly full).
 - Next step: plan the move to React Native (which parts of the current code carry over, starting with the Coach brain) before building any screen.
 

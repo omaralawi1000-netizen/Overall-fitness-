@@ -7,7 +7,7 @@
 // Skia (the drifting blobs, the ring and the burst, drawn on the UI thread).
 
 import { useEffect, useRef, useState } from 'react';
-import { PixelRatio, Pressable, StyleSheet, Text, View, type LayoutChangeEvent } from 'react-native';
+import { PixelRatio, StyleSheet, Text, View, type LayoutChangeEvent } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { BlurTargetView, BlurView } from 'expo-blur';
 import Animated, {
@@ -25,7 +25,8 @@ import Animated, {
   type SharedValue,
 } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
-import { GestureDetector, GestureHandlerRootView, usePanGesture } from 'react-native-gesture-handler';
+// Pressable from gesture-handler, not react-native: with Reanimated's fast prop path on, react-native's Pressable can drop taps on a moved view.
+import { GestureDetector, GestureHandlerRootView, Pressable, usePanGesture } from 'react-native-gesture-handler';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Canvas, Circle, Group, Path, RadialGradient, Skia, vec } from '@shopify/react-native-skia';
 
