@@ -11,7 +11,7 @@
  * Old Aven's data is read defensively, like its own `normaliseData`: a damaged item is skipped and counted, never guessed.
  */
 import type { Engine, Result } from './engine';
-import { SCHEMA, type Activity, type ActivityType, type AnyRecord, type Bodyweight, type CustomExercise, type FoodDataSource, type FoodLog, type HealthDay, type MemoryCard,
+import { SCHEMA, type Activity, type ActivityType, type AnyRecord, type Bodyweight, type CustomExercise, type FoodDataSource, type FoodItem, type FoodLog, type FoodPart, type HealthDay, type MemoryCard,
   type MemoryTopic, type Measurement, type Nutrients, type Plan, type Routine, type Session, type Settings, type Slot, type Water, type WorkSet, type Equipment, type LogType } from './model';
 import type { Op } from './plan';
 import { checkRecord } from './plan';
@@ -136,6 +136,51 @@ export function mapOld(data: Any, o: { now: number; tz: string; photos?: number;
   }
   skip('workout still running in old Aven', running, 'Finish or discard it in old Aven first, then import again (it will be added then, nothing else doubles).');
 
+  // your own foods, recipes and saved meals: one 'foodItem' each; logged foods that came from one point at it
+  const itemIds = new Map<string, string>();
+  const per100Of = (x: Any): Nutrients => { const n: Nutrients = {}; for (const k of NUTRIENTS) if (num(x?.[k])) n[k] = x[k]; return n; };
+  /** a saved meal item or a recipe ingredient (old snap + qty) → a part, with its numbers for that amount */
+  const part = (snap: Any, qty: Any, base: unknown, given: unknown): FoodPart | null => {
+    if (!snap || !str(snap.name) || !qty || !num(qty.amount) || qty.amount <= 0) return null;
+    const p = qty.unit === 'portion' ? arr(snap.portions).find((x: Any) => x?.id === qty.portionId) : undefined;
+    const amount = num(base) ? base : qty.unit === snap.basis ? qty.amount : p && num(p.amount) ? qty.amount * p.amount : undefined;
+    const per = per100Of(snap.per100);
+    const nutrients: Nutrients = given && typeof given === 'object' ? per100Of(given) : {};
+    if (!(given && typeof given === 'object') && amount !== undefined) for (const k of NUTRIENTS) if (per[k] !== undefined) nutrients[k] = Math.round(per[k]! * amount / 100 * 10) / 10;
+    if (!Object.keys(nutrients).length) return null;
+    const portion = qty.unit === 'g' || qty.unit === 'ml' ? { amount: qty.amount, unit: qty.unit } : { amount: qty.amount, unit: 'portion' as const, ...(str(p?.label) ? { label: p.label } : {}) };
+    const sizeKey = snap.basis === 'ml' ? 'ml' : 'grams';
+    return { name: snap.name, ...(str(snap.foodId) ? { foodRef: itemIds.get(snap.foodId) ?? `old:${snap.foodId}` } : {}), dataSource: SRC[snap.source] ?? 'custom',
+      ...(str(snap.brand) ? { brand: snap.brand } : {}), portion, ...(amount !== undefined ? { [sizeKey]: amount } : {}),
+      ...(p && p.verified === false ? { estimated: true } : {}), nutrients };
+  };
+  const ownFoods = arr(data.foods).filter((x: Any) => x?.source !== 'recipe'); // a recipe's food comes from the recipe itself
+  for (const x of ownFoods) if (str(x?.id)) itemIds.set(x.id, `old:foodItem:${x.id}`);
+  for (const r of arr(data.recipes)) if (str(r?.id)) itemIds.set(`recipe:${r.id}`, `old:foodItem:recipe:${r.id}`);
+  for (const x of ownFoods) {
+    const per100 = per100Of(x?.per100);
+    if (!str(x?.id) || !str(x.name) || per100.kcal === undefined) { bad('own foods'); continue; }
+    const at = num(x.createdAt) ? x.createdAt : o.now;
+    const words = [...(str(x.nameDa) ? [x.name] : []), ...arr(x.aliases).filter(str)];
+    const portions = arr(x.portions).filter((p: Any) => str(p?.label) && num(p.amount) && p.amount > 0).map((p: Any) => ({ label: p.label, amount: p.amount }));
+    push({ ...env(itemIds.get(x.id)!, at, undefined), updatedAt: num(x.updatedAt) ? x.updatedAt : at, kind: 'foodItem', type: 'own', name: str(x.nameDa) ? x.nameDa : x.name,
+      basis: x.basis === 'ml' ? 'ml' : 'g', per100, ...(num(x.density) && x.density > 0 ? { density: x.density } : {}), ...(portions.length ? { portions } : {}),
+      ...(str(x.brand) ? { brand: x.brand } : {}), ...(str(x.barcode) ? { barcode: x.barcode } : {}), ...(words.length ? { words } : {}), ...(str(x.note) ? { note: x.note } : {}) } as FoodItem, 'own foods');
+  }
+  for (const r of arr(data.recipes)) {
+    const parts = arr(r?.ingredients).map((i: Any) => part(i?.snap, i?.qty, i?.base, undefined));
+    if (!str(r?.id) || !str(r.name) || !parts.length || parts.some((p) => !p)) { bad('recipes'); continue; }
+    const at = num(r.createdAt) ? r.createdAt : o.now;
+    push({ ...env(itemIds.get(`recipe:${r.id}`)!, at, undefined), updatedAt: num(r.updatedAt) ? r.updatedAt : at, kind: 'foodItem', type: 'recipe', name: r.name, parts: parts as FoodPart[],
+      servings: num(r.servings) && r.servings > 0 ? r.servings : 1, ...(num(r.totalWeightG) && r.totalWeightG > 0 ? { cookedGrams: r.totalWeightG } : {}) } as FoodItem, 'recipes');
+  }
+  for (const m of arr(data.savedMeals)) {
+    const parts = arr(m?.items).map((i: Any) => part(i?.snap, i?.qty, undefined, i?.nutrients));
+    if (!str(m?.id) || !str(m.name) || !parts.length || parts.some((p) => !p)) { bad('saved meals'); continue; }
+    const at = num(m.createdAt) ? m.createdAt : o.now;
+    push({ ...env(`old:foodItem:meal:${m.id}`, at, undefined), kind: 'foodItem', type: 'meal', name: m.name, parts: parts as FoodPart[] } as FoodItem, 'saved meals');
+  }
+
   // food
   for (const f of arr(data.entries)) {
     const snap = f?.snap, qty = f?.qty;
@@ -145,7 +190,7 @@ export function mapOld(data: Any, o: { now: number; tz: string; photos?: number;
     const portion = qty.unit === 'g' || qty.unit === 'ml' ? { amount: qty.amount, unit: qty.unit }
       : { amount: qty.amount, unit: 'portion' as const, ...(str(arr(snap.portions).find((p: Any) => p?.id === qty.portionId)?.label) ? { label: arr(snap.portions).find((p: Any) => p?.id === qty.portionId).label } : {}) };
     const basisAmount = num(f.base) ? (snap.basis === 'ml' ? { ml: f.base } : { grams: f.base }) : {};
-    push({ ...env(`old:food:${f.id}`, f.at, f.date), kind: 'food', name: snap.name, meal: str(f.mealId) ? f.mealId : 'snacks', ...(str(snap.foodId) ? { foodRef: `old:${snap.foodId}` } : {}),
+    push({ ...env(`old:food:${f.id}`, f.at, f.date), kind: 'food', name: snap.name, meal: str(f.mealId) ? f.mealId : 'snacks', ...(str(snap.foodId) ? { foodRef: itemIds.get(snap.foodId) ?? `old:${snap.foodId}` } : {}),
       dataSource: f.quick ? 'quick' : SRC[snap.source] ?? 'custom', portion, ...basisAmount, ...(['raw', 'cooked', 'dry'].includes(snap.state) ? { state: snap.state } : {}),
       estimated: !!f.estimated, nutrients, ...(str(snap.brand) ? { brand: snap.brand } : {}), ...(str(f.note) ? { note: f.note } : {}) } as FoodLog, 'food');
   }
@@ -236,9 +281,6 @@ export function mapOld(data: Any, o: { now: number; tz: string; photos?: number;
   const n = (k: string) => arr(data[k]).length;
   const keys = (k: string) => (data[k] && typeof data[k] === 'object' && !Array.isArray(data[k]) ? Object.keys(data[k]).length : 0);
   const LATER = 'Comes with the Food phase. Importing again then adds it, without doubling anything.';
-  skip('custom foods', n('foods'), LATER);
-  skip('saved meals', n('savedMeals'), LATER);
-  skip('recipes', n('recipes'), LATER);
   skip('remembered dictation choices', keys('choices'), LATER);
   skip('per-exercise weight jumps', keys('increments'), 'Comes with the Workout phase. Importing again then adds them.');
   skip('heavy-day catch-ups', n('catchUps'), 'The Coach phase decides these again from your food log.');

@@ -9,11 +9,12 @@
  * - A trend needs enough data (weight: 6 weigh-ins over at least 14 days). Below that it is left out, with a note.
  * - Odd entries are flagged and kept out of trends, never counted silently.
  */
-import type { AnyRecord, Bodyweight, FoodLog, MemoryCard, Settings } from '../engine/model';
+import type { AnyRecord, Bodyweight, MemoryCard, Settings } from '../engine/model';
 import { addDays, dayKeyAt, diffDays, wallClock, weekdayOf } from '../engine/time';
 import { numbersIn } from './untrusted';
 import { computeFindings, planNotes, renderFindings, type Finding } from './findings';
 import { DAYS, renderTraining, trainingFacts, trainingNumbers, type TrainingFacts } from './training-facts';
+import { foodByDay } from '../food/totals';
 
 /** how far a fact can be trusted */
 export type Confidence = 'measured' | 'partial' | 'estimate';
@@ -147,23 +148,20 @@ export function buildFacts(records: AnyRecord[], o: { now: number; tz: string })
   }
 
   // ── food ──
-  const foods = live<FoodLog>(records, 'food');
-  const complete = new Set(live<AnyRecord>(records, 'dayNote').filter((n) => (n as { foodComplete?: boolean }).foodComplete && n.day).map((n) => n.day!));
+  // per-day totals come from the food module, so the app and the Coach add up the same way (src/food/totals.ts)
+  const foodDays = foodByDay(records, dayStart);
+  const foods = [...foodDays.values()].flatMap((d) => d.foods);
+  const complete = new Set([...foodDays.values()].filter((d) => d.complete).map((d) => d.day));
   const perDay = new Map<string, Record<string, number>>();
   /** per day, the nutrients some food that day has no value for: that day's total of it is a floor, not the total (Codex, PR #73) */
   const gaps = new Map<string, Set<string>>();
   /** days with an estimated food: their totals are estimates, never measurements (Codex, PR #73) */
   const guessed = new Set<string>();
-  for (const f of foods) {
-    const d = dayOf(f, dayStart);
-    if (f.estimated) guessed.add(d);
-    const sum = perDay.get(d) ?? {};
-    for (const [k] of NUTRIENTS) {
-      const v = f.nutrients[k];
-      if (typeof v === 'number') sum[k] = (sum[k] ?? 0) + v;
-      else gaps.set(d, (gaps.get(d) ?? new Set()).add(k));
-    }
-    perDay.set(d, sum);
+  for (const d of foodDays.values()) {
+    if (!d.entries) continue;
+    perDay.set(d.day, d.sum as Record<string, number>);
+    if (d.missing.length) gaps.set(d.day, new Set(d.missing));
+    if (d.estimated) guessed.add(d.day);
   }
   const whole = (d: string, k: string) => complete.has(d) && !gaps.get(d)?.has(k);
   /** a whole total is measured unless an estimated food went into it */

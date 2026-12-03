@@ -1,0 +1,200 @@
+/**
+ * Logging food: turns "this food, this much" into the engine's `food` record and back out. Nothing here writes: each
+ * function returns one engine action (`ActionInput`) for `engine.run()`, so a log saves offline like a set does and has
+ * Undo through the engine. A logged food copies its numbers in, so a later change to the library never rewrites history.
+ *
+ * Words ("200 g skyr og to æg") go through the engine's parser (src/engine/parse), then to the best food for each part.
+ * Anything not sure is handed back to be picked, never guessed: a wrong log is worse than a question.
+ */
+import type { ActionInput } from '../engine/engine';
+import type { FoodLog, Nutrients, NutrientKey, Portion, Source } from '../engine/model';
+import type { NewRecord, Op } from '../engine/plan';
+import { understand, type Meal } from '../engine/parse';
+import { rowQuantity, type FoodRow, type Quantity } from '../engine/parse/food';
+import { dayKeyAt, wallClock } from '../engine/time';
+import { newId } from '../engine/util';
+import { foodById } from './library';
+import { fatFits, saidFat, searchFoods, type SearchOptions } from './search';
+import type { Food } from './types';
+
+export type { Quantity };
+
+/** How much of a food, in its own basis (g or ml), and what to store as what was said. Null when it can't be worked out
+ * (millilitres of a food weighed in grams with no known density, or a portion it doesn't have). */
+export function measure(food: Food, qty: Quantity): { basisAmount: number; portion: Portion; grams?: number; ml?: number; convertedByDensity: boolean } | null {
+  if (!(qty.amount > 0)) return null;
+  let basisAmount: number;
+  let portion: Portion;
+  let convertedByDensity = false;
+  if (qty.unit === 'portion') {
+    const p = food.portions.find((x) => x.id === qty.portionId);
+    if (!p) return null;
+    basisAmount = qty.amount * p.amount;
+    portion = { amount: qty.amount, unit: 'portion', label: p.labelDa ?? p.label };
+  } else {
+    portion = { amount: qty.amount, unit: qty.unit };
+    if (qty.unit === food.basis) basisAmount = qty.amount;
+    else if (food.density) { basisAmount = qty.unit === 'ml' ? qty.amount * food.density : qty.amount / food.density; convertedByDensity = true; }
+    else return null;
+  }
+  const round = (v: number) => Math.round(v * 10) / 10;
+  const out: { basisAmount: number; portion: Portion; grams?: number; ml?: number; convertedByDensity: boolean } = { basisAmount: round(basisAmount), portion, convertedByDensity };
+  if (food.basis === 'g') out.grams = out.basisAmount;
+  else { out.ml = out.basisAmount; if (food.density) out.grams = round(basisAmount * food.density); }
+  return out;
+}
+
+const DECIMALS: Record<NutrientKey, number> = { kcal: 0, protein: 1, carbs: 1, fat: 1, fibre: 1, sugar: 1, satFat: 1, sodium: 0 };
+/** Per-100 numbers for an amount of the food's basis. Unknown stays unknown. */
+export function scale(per100: Nutrients, basisAmount: number): Nutrients {
+  const out: Nutrients = {};
+  for (const [k, v] of Object.entries(per100) as [NutrientKey, number][]) {
+    const f = 10 ** DECIMALS[k];
+    out[k] = Math.round((v * basisAmount / 100) * f) / f;
+  }
+  return out;
+}
+
+/** The meal a food goes in when none is said, by the hour where you are (the Coach uses the same hours). */
+export function defaultMeal(at: number, tz: string): Meal {
+  const h = wallClock(at, tz).h;
+  return h < 10 ? 'breakfast' : h < 14 ? 'lunch' : h >= 17 && h < 22 ? 'dinner' : 'snack';
+}
+
+export interface LogItem {
+  food: Food;
+  qty: Quantity;
+  meal?: string;
+  /** true when the amount is a guess (a typical portion, "one banana" said) */
+  estimated?: boolean;
+  note?: string;
+}
+export interface When { at: number; tz: string; dayStartHour?: number; source?: Source }
+
+/** The record for one item, or a reason it can't be logged. */
+export function foodRecord(item: LogItem, w: When): { record: NewRecord } | { error: string } {
+  const m = measure(item.food, item.qty);
+  if (!m) return { error: `can't work out ${item.qty.amount} ${item.qty.unit} of ${item.food.name}` };
+  const f = item.food;
+  // millilitres said exactly and turned into grams by a known density are not a guess; a typical portion is
+  const estimated = !!item.estimated || !!f.estimated || f.source === 'approx'
+    || (item.qty.unit === 'portion' && !f.portions.find((p) => p.id === (item.qty as { portionId: string }).portionId)?.verified);
+  const record = {
+    id: newId('f'), kind: 'food', at: w.at, tz: w.tz, day: dayKeyAt(w.at, w.tz, w.dayStartHour ?? 0),
+    name: f.name, meal: item.meal ?? defaultMeal(w.at, w.tz), foodRef: f.id,
+    dataSource: f.source === 'product' ? 'off' : f.source === 'own' ? 'custom' : f.source === 'recipe' ? 'recipe' : 'reference',
+    portion: m.portion, ...(m.grams !== undefined ? { grams: m.grams } : {}), ...(m.ml !== undefined ? { ml: m.ml } : {}),
+    ...(f.state ? { state: f.state } : {}), estimated, nutrients: scale(f.per100, m.basisAmount),
+    ...(f.brand ? { brand: f.brand } : {}), ...(item.note ? { note: item.note } : {}),
+    ...(w.source ? { source: w.source } : {}),
+  } as NewRecord;
+  return { record };
+}
+
+const fmt = (n: number) => String(Math.round(n * 10) / 10);
+const amountText = (p: Portion) => (p.unit === 'portion' ? `${fmt(p.amount)} × ${p.label ?? 'portion'}` : `${fmt(p.amount)} ${p.unit}`);
+const listText = (parts: string[]) => (parts.length < 2 ? parts.join('') : `${parts.slice(0, -1).join(', ')} and ${parts.at(-1)}`);
+
+/** One action that logs one or more foods together ("200 g skyr og to æg" is one Undo). */
+export function logFoods(items: LogItem[], w: When): { action: ActionInput } | { error: string } {
+  if (!items.length) return { error: 'nothing to log' };
+  const ops: Op[] = [];
+  const parts: string[] = [];
+  for (const it of items) {
+    const r = foodRecord(it, w);
+    if ('error' in r) return r;
+    ops.push({ op: 'create', record: r.record });
+    parts.push(`${amountText((r.record as FoodLog).portion)} ${it.food.name}`);
+  }
+  return { action: { type: 'food.log', label: `Logged ${listText(parts)}`, ...(w.source ? { source: w.source } : {}), ops } };
+}
+
+/** Change a logged food: its amount, its meal or its day, or swap it for another food. Numbers are worked out again
+ * from the food when it's still in the library (or in `foods`: your own foods and recipes, items.ts `itemFoods`); otherwise
+ * the logged numbers are scaled by the new amount, which is only safe for the same unit, never a different portion. */
+export function changeFood(rec: FoodLog, ch: { qty?: Quantity; food?: Food; meal?: string; day?: string; estimated?: boolean },
+  o: { foods?: Food[] } = {}): { action: ActionInput } | { error: string } {
+  if (ch.qty && !(ch.qty.amount > 0)) return { error: 'an amount must be more than 0' };
+  const set: Record<string, unknown> = {};
+  if (ch.meal && ch.meal !== rec.meal) set.meal = ch.meal;
+  if (ch.day && ch.day !== rec.day) set.day = ch.day;
+  const food = ch.food ?? (rec.foodRef ? o.foods?.find((f) => f.id === rec.foodRef) ?? foodById(rec.foodRef) : undefined);
+  if (ch.qty || ch.food) {
+    const qty = ch.qty ?? (rec.portion.unit === 'g' || rec.portion.unit === 'ml' ? { amount: rec.portion.amount, unit: rec.portion.unit } : undefined);
+    if (food && qty) {
+      // a new amount says how sure it is ("2 eggs" corrected to "100 g" is weighed now); only an AI's numbers stay a guess
+      const r = foodRecord({ food, qty, meal: rec.meal, estimated: ch.estimated ?? (rec.dataSource === 'estimate' || undefined) }, { at: rec.at, tz: rec.tz });
+      if ('error' in r) return r;
+      const n = r.record as FoodLog;
+      Object.assign(set, { name: n.name, foodRef: n.foodRef, dataSource: n.dataSource, portion: n.portion, grams: n.grams ?? null, ml: n.ml ?? null,
+        state: n.state ?? null, estimated: n.estimated, nutrients: n.nutrients, brand: n.brand ?? null });
+    } else if (ch.qty && !ch.food && ch.qty.unit !== 'portion' && ch.qty.unit === rec.portion.unit && rec.portion.amount > 0) {
+      // not in the library any more (an imported or estimated food): scale what was logged
+      const k = ch.qty.amount / rec.portion.amount;
+      const nutrients = Object.fromEntries(Object.entries(rec.nutrients).map(([n, v]) => [n, Math.round((v as number) * k * 10) / 10]));
+      Object.assign(set, { portion: { ...rec.portion, amount: ch.qty.amount }, nutrients,
+        ...(rec.grams !== undefined ? { grams: Math.round(rec.grams * k * 10) / 10 } : {}), ...(rec.ml !== undefined ? { ml: Math.round(rec.ml * k * 10) / 10 } : {}) });
+    } else return { error: `can't change ${rec.name} to that amount` };
+  }
+  if (!Object.keys(set).length) return { error: 'nothing to change' };
+  const what = ch.food ? `${rec.name} → ${ch.food.name}` : ch.qty ? `${rec.name}: ${amountText(rec.portion)} → ${amountText(set.portion as Portion)}` : rec.name;
+  return { action: { type: 'food.change', label: `Changed ${what}`, ops: [{ op: 'update', id: rec.id, set }] } };
+}
+
+/** Remove logged foods (one Undo brings them all back). */
+export function removeFoods(recs: FoodLog[]): ActionInput {
+  return { type: 'food.remove', label: `Removed ${listText(recs.map((r) => r.name))}`, ops: recs.map((r) => ({ op: 'delete', id: r.id }) as Op) };
+}
+
+// ── From words ──────────────────────────────────────────────
+
+/** Below this a search hit is a guess: the part is shown with choices instead of being logged. */
+const SURE = 0.75;
+/** Two different foods this close are a toss-up: asked, not picked. */
+const TIE = 0.02;
+/** Different enough to matter: calories per 100 more than 15 % apart (or unknown). Two packs of 8-12 % mince are not. */
+const differs = (a: Food, b: Food) => {
+  const x = a.per100.kcal, y = b.per100.kcal;
+  return x === undefined || y === undefined || Math.abs(x - y) > 0.15 * Math.max(x, y);
+};
+
+export interface FoodPick {
+  row: FoodRow;
+  /** the food it will log, when sure */
+  food?: Food;
+  qty?: Quantity;
+  estimated: boolean;
+  /** the next best foods, to switch to with one tap (or the choices when nothing is sure) */
+  alternatives: Food[];
+  /** why it can't be logged as it is: no food found, unsure which food, or the amount needs grams */
+  problem?: 'notFound' | 'unsure' | 'needsGrams';
+}
+export interface Reading { picks: FoodPick[]; unread: string[]; meal?: Meal }
+
+/** What was said or typed, read into foods and amounts. Nothing is logged here. */
+export function readFood(text: string, o: Pick<SearchOptions, 'boost' | 'foods' | 'extra'> = {}): Reading {
+  const u = understand(text);
+  const food = u.kind === 'food' ? u : u.kind === 'ask' && u.why === 'partial' ? u.options?.find((x) => x.kind === 'food') : undefined;
+  if (!food || food.kind !== 'food') return { picks: [], unread: text.trim() ? [text.trim()] : [] };
+  const picks = food.rows.map((row): FoodPick => {
+    const hits = searchFoods(row.query, { ...o, limit: 5 });
+    if (!hits.length) return { row, estimated: false, alternatives: [], problem: 'notFound' };
+    const best = hits[0];
+    const alternatives = hits.slice(1).map((h) => h.food);
+    // not sure: a weak match, another food matching just as well ("raw chicken": heart or gizzard?), or the wrong fat %
+    const fat = saidFat(row.query);
+    const tie = hits.slice(1).some((h) => h.score >= best.score - TIE && differs(h.food, best.food));
+    if (best.score < SURE || tie || (fat !== undefined && fatFits(best.food.name, fat) === false)) return { row, estimated: false, alternatives: hits.map((h) => h.food), problem: 'unsure' };
+    const q = rowQuantity(row, best.food);
+    if (!q.qty) return { row, food: best.food, estimated: false, alternatives, problem: 'needsGrams' };
+    // millilitres of a drink with a known density: keep them as said, not as "1.5 glasses"
+    if (row.dim === 'ml' && best.food.density && best.food.basis === 'g') return { row, food: best.food, qty: { amount: row.amount, unit: 'ml' }, estimated: false, alternatives };
+    return { row, food: best.food, qty: q.qty, estimated: q.estimated, alternatives };
+  });
+  return { picks, unread: u.kind === 'ask' ? (u.unread ?? []) : [], ...(food.meal ? { meal: food.meal } : {}) };
+}
+
+/** The parts of a reading that are ready to log, as items (the rest need a pick or a gram amount first). */
+export function readyItems(r: Reading): LogItem[] {
+  return r.picks.filter((p) => p.food && p.qty && !p.problem).map((p) => ({ food: p.food!, qty: p.qty!, estimated: p.estimated, ...(r.meal ? { meal: r.meal } : {}) }));
+}
