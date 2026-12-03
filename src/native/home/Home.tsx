@@ -94,6 +94,7 @@ function Page({ m, d, said, shrink, snap, places, onPlaces, onNext, onAction, on
   const [placesTone, setPlacesTone] = useState<Tone>('light');
   const [placesSnap, setPlacesSnap] = useState<string | null>(null);
   const [tryOpen, setTryOpen] = useState(false);
+  const [noBlur, setNoBlur] = useState(false);
   const live = places && !placesFailed;
   // It shows once its picture is lit and a first still of it has come in for the glass to blur.
   const liveShown = live && placesUp && placesSnap != null;
@@ -118,7 +119,7 @@ function Page({ m, d, said, shrink, snap, places, onPlaces, onNext, onAction, on
   return (
     <View style={{ flex: 1, backgroundColor: WALLPAPERS[m.sky].base }}>
       <StatusBar style={sunk || tone === 'dark' ? 'light' : 'dark'} />
-      <GlassBackdrop background={WALLPAPERS[m.sky].base} glass={
+      <GlassBackdrop background={WALLPAPERS[m.sky].base} noBlur={noBlur} glass={
         <>
           {live && (
             <LiveWallpaper y={y} calmEnd={calmEnd} shown={liveShown} snap={placesSnap}
@@ -232,6 +233,7 @@ function Page({ m, d, said, shrink, snap, places, onPlaces, onNext, onAction, on
                   <Toggle ink={ink} on={shrink} label="The brief hands over to a line at the top" onPress={onShrink} />
                   <Toggle ink={ink} on={snap} label="The scroll settles on the calm view or the widgets" onPress={onSnap} />
                   {!placesFailed && <Toggle ink={ink} on={places} label="Your Places wallpaper (live) instead of the stand-in" onPress={onPlaces} />}
+                  <Toggle ink={ink} on={noBlur} label="Glass without blur (to compare smoothness)" onPress={() => setNoBlur((x) => !x)} />
                   {liveShown && (
                     <Press label="Finish a workout: fly to the next place" onPress={() => placesRef.current?.finishWorkout()} style={[st.pill, { alignSelf: 'flex-start', backgroundColor: ink.track }]}>
                       <Text style={{ color: ink.ink, fontSize: 15, fontFamily: F.medium }}>Finish a workout · next place</Text>

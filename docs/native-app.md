@@ -67,6 +67,12 @@ What they are grounded in: the today-screen research (`aven2/design-bar-2026-11-
 
 My pick before he feels them: B's idea with A's calm, so the hero changes through the day (the workout before training, kcal left after). His phone decides.
 
+**Smoothness on his phone (3 Dec evening, adb gfxinfo, the same six scroll swipes each run):**
+- Places off: median frame 17-18 ms, about 12-21% late frames (120 Hz needs 8.3 ms).
+- Places on, page at its own scale (3): 31-34 ms median, about half the frames late. The WebView's drawing happens inside the app's own frames, so the page's full-screen WebGL at 60 fps is paid by the home's scroll.
+- Fixes: the page is paused while the widgets cover it (its animation frames wait in a queue; with the widgets up it draws nothing), and it draws at 2.5 pixels per point at most (19 ms median, the same as Places off). Watch for "soft".
+- Still open: the 17 ms without Places. A "Glass without blur" switch (hold the brief) measures what the blur costs.
+
 ## Stages
 1. **Foundation (done 3 Dec, this branch).** The Expo app, the motion module with tests, `Press`, `Glass`, `Sheet`, `FrameMeter`, the placeholder screen, the double-click build.
 2. **Data and offline saving (in progress, 3 Dec).** Done so far:

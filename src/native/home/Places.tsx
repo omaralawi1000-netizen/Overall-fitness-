@@ -30,7 +30,14 @@ export interface PlacesHandle {
 // It can also be paused: the page draws the whole screen at full resolution 60 times a second, and kept doing so while
 // hidden behind the widgets, which halved the home's scroll smoothness on his phone (about 30 fps, 3 Dec evening). While
 // paused, its animation frames wait in a queue and run again when it resumes; the last picture stays on its canvas.
+//
+// And it draws at 2.5 pixels per point at most, not the S26 Ultra's 3.75: drawn into the app (the WebView's drawing is
+// part of the app's own frames), full sharpness made the home's scroll choppy; at 2.5 it scrolled as smoothly as without
+// Places (measured on his phone, 3 Dec evening: 31 ms frames at the page's 3, 19 ms at 2.5, 17 ms with Places off).
+// Watch for "soft": he called a cap of 2 "low quality" in the browser.
 const HIDE_UI = `(function () {
+  var dpr = window.devicePixelRatio || 1;
+  try { Object.defineProperty(window, 'devicePixelRatio', { get: function () { return Math.min(dpr, 2.5); } }); } catch (e) {}
   var raf = window.requestAnimationFrame.bind(window), held = [];
   window.__avenPaused = false;
   window.requestAnimationFrame = function (cb) { if (window.__avenPaused) { held.push(cb); return 0; } return raf(cb); };
