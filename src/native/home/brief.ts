@@ -15,8 +15,6 @@ export interface Moment {
   /** The brief: a short headline, then one or two plain sentences under it. */
   title: string;
   body: string;
-  /** The brief in one short line, for the top of the page once the widgets are up. */
-  short: string;
   next: { label: string; title: string; detail: string; action: string };
   /** The numbers this moment is about, so the widgets under it tell the same story. */
   d: HomeNumbers;
@@ -42,7 +40,6 @@ export function moment({ d, hour, when }: MomentInput): Moment {
         when, sky, d,
         title: `${w.name} today.`,
         body: `Good morning. You've got ${n(d.kcalLeft)} kcal and ${n(proteinLeft)} g of protein to fit in, so start with a proper breakfast.`,
-        short: `${w.name} today · ${n(d.kcalLeft)} kcal to go`,
         next: d.weighedToday
           ? { label: 'Next', title: 'Breakfast', detail: 'About 600 kcal and 40 g of protein', action: 'Log food' }
           : { label: 'Next', title: 'Weigh in', detail: d.weightKg != null ? `Before breakfast · last ${d.weightKg.toLocaleString('en-GB')} kg` : 'Before breakfast', action: 'Weigh in' },
@@ -55,7 +52,6 @@ export function moment({ d, hour, when }: MomentInput): Moment {
       body: behind
         ? `You have ${n(d.kcalLeft)} kcal to eat and you're only ${n(d.protein)} g into your protein, so eat something before you train.`
         : `You've eaten well, so you're ready for it. ${w.detail}.`,
-      short: behind ? `${w.name} ahead · eat first` : `${w.name} ahead · well fed`,
       next: behind
         ? { label: 'Next', title: `A snack before ${w.name}`, detail: 'Yoghurt and a banana, about 300 kcal', action: 'Log food' }
         : { label: 'Next', title: `Start ${w.name}`, detail: w.detail, action: 'Start' },
@@ -67,7 +63,6 @@ export function moment({ d, hour, when }: MomentInput): Moment {
       when, sky, d,
       title: `${w?.name ?? 'Training'} done.`,
       body: `${n(Math.max(0, d.kcalLeft))} kcal and ${n(proteinLeft)} g of protein left: a proper dinner closes the day.`,
-      short: `${w?.name ?? 'Training'} done · ${n(Math.max(0, d.kcalLeft))} kcal left`,
       next: { label: 'Next', title: 'Dinner', detail: `About ${n(Math.max(0, d.kcalLeft))} kcal`, action: 'Log food' },
     };
   }
@@ -82,7 +77,6 @@ export function moment({ d, hour, when }: MomentInput): Moment {
       body: hour < 17
         ? 'Nothing logged yet today. Eat well, drink plenty and let your body recover.'
         : 'Nothing logged today. If you ate, add it now while you remember; then rest well.',
-      short: `${d.sport ?? 'Rest day'} · nothing logged yet`,
       next: { label: 'Next', title: hour < 11 ? 'Breakfast' : hour < 17 ? 'Your next meal' : "Today's meals", detail: `${n(d.kcalGoal)} kcal and ${n(d.proteinGoal)} g of protein to aim for`, action: 'Log food' },
     };
   }
@@ -92,7 +86,6 @@ export function moment({ d, hour, when }: MomentInput): Moment {
     body: waterBehind
       ? `Water is behind, ${litres(d.waterMl)} of ${litres(d.waterGoalMl)} litres, so drink up, eat well and let your legs recover.`
       : `Eat well, walk a little and let your body recover. ${n(d.kcalLeft)} kcal left today.`,
-    short: waterBehind ? `${d.sport ?? 'Rest day'} · water behind, ${litres(d.waterMl)} of ${litres(d.waterGoalMl)} L` : `${d.sport ?? 'Rest day'} · ${n(d.kcalLeft)} kcal left`,
     next: waterBehind
       ? { label: 'Next', title: 'A glass of water', detail: `${litres(Math.max(0, d.waterGoalMl - d.waterMl))} litres to go today`, action: 'Add water' }
       : { label: 'Next', title: 'Your next meal', detail: `${n(d.kcalLeft)} kcal left`, action: 'Log food' },

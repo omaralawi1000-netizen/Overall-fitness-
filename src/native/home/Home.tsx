@@ -85,7 +85,7 @@ function Page({ m, d, said, shrink, snap, places, onPlaces, onNext, onAction, on
   const { height } = useWindowDimensions();
   const y = useSharedValue(0);
   const intro = useSharedValue(0);
-  useEffect(() => { intro.value = withTiming(1, { duration: 1100, easing: Easing.out(Easing.cubic) }); }, [intro]);
+  useEffect(() => { intro.value = withTiming(1, { duration: 650, easing: Easing.out(Easing.cubic) }); }, [intro]);
   const onScroll = useAnimatedScrollHandler((ev) => { y.value = ev.contentOffset.y; });
   const scroller = useAnimatedRef<Animated.ScrollView>();
   // Places, the live wallpaper: shown once its picture is lit; its ink decides the text colour while it shows.
@@ -239,7 +239,7 @@ function Page({ m, d, said, shrink, snap, places, onPlaces, onNext, onAction, on
                       <Text style={{ color: ink.ink, fontSize: 14, fontFamily: F.medium }}>Hide</Text>
                     </Press>
                   </View>
-                  <Toggle ink={ink} on={shrink} label="The brief hands over to a line at the top" onPress={onShrink} />
+                  <Toggle ink={ink} on={shrink} label="The brief fades back as you scroll (off: it scrolls away)" onPress={onShrink} />
                   <Toggle ink={ink} on={snap} label="The scroll settles on the calm view or the widgets" onPress={onSnap} />
                   {!placesFailed && <Toggle ink={ink} on={places} label="Your Places wallpaper (live) instead of the stand-in" onPress={onPlaces} />}
                   <Toggle ink={ink} on={liveGlass} label="Live blur behind the glass (the old, slower glass), to compare" onPress={() => setLiveGlass((x) => !x)} />
@@ -262,7 +262,7 @@ function Page({ m, d, said, shrink, snap, places, onPlaces, onNext, onAction, on
             </Frost.Provider>
           </Animated.ScrollView>
           <Frost.Provider value={fixed}>
-            <TopLine m={m} ink={ink} y={y} calmEnd={calmEnd} on={shrink} fade={liveShown ? LIVE_ROOM : WALLPAPERS[m.sky].base} />
+            <TopFade y={y} calmEnd={calmEnd} fade={liveShown ? LIVE_ROOM : WALLPAPERS[m.sky].base} />
             <Toast text={said} ink={ink} bottom={insets.bottom + 18} />
           </Frost.Provider>
         </>
@@ -277,8 +277,9 @@ function Page({ m, d, said, shrink, snap, places, onPlaces, onNext, onAction, on
 }
 
 /**
- * The brief, written on the wallpaper. With "hands over" on, it recedes and dissolves as you scroll while its one-line
- * version arrives at the top; with it off it scrolls away like the rest of the page.
+ * The brief, written on the wallpaper. With "fades back" on, it recedes and dissolves as you scroll; with it off it
+ * scrolls away like the rest of the page. Nothing repeats it at the top once the widgets are up ("the brief is already
+ * there", Omar, 3 Dec).
  */
 function Brief({ m, ink, y, calmEnd, top, shrink }: { m: Moment; ink: Ink; y: SharedValue<number>; calmEnd: number; top: number; shrink: boolean }) {
   const style = useAnimatedStyle(() => {
@@ -292,40 +293,24 @@ function Brief({ m, ink, y, calmEnd, top, shrink }: { m: Moment; ink: Ink; y: Sh
   const k = m.when + m.title + m.body;
   return (
     <Animated.View pointerEvents="none" style={[{ position: 'absolute', top, left: 38, right: 38, transformOrigin: 'left top' }, style]}>
-      <FadeSwap k={k} delay={120}>
+      <FadeSwap k={k} delay={40}>
         <Text style={[st.kicker, { color: ink.skySoft, marginBottom: 14 }]}>{m.when}</Text>
       </FadeSwap>
-      <FadeSwap k={k} delay={220}>
+      <FadeSwap k={k} delay={100}>
         <Text style={{ color: ink.sky, fontSize: 48, lineHeight: 52, fontFamily: F.light, letterSpacing: -1.8 }}>{m.title}</Text>
       </FadeSwap>
-      <FadeSwap k={k} delay={320}>
+      <FadeSwap k={k} delay={160}>
         <Text style={{ color: ink.skySoft, fontSize: 18, lineHeight: 26, fontFamily: F.regular, letterSpacing: -0.15, marginTop: 14 }}>{m.body}</Text>
       </FadeSwap>
     </Animated.View>
   );
 }
 
-/** The brief's one-line version, on a strip of glass at the top once the widgets are up. */
-function TopLine({ m, ink, y, calmEnd, on, fade }: { m: Moment; ink: Ink; y: SharedValue<number>; calmEnd: number; on: boolean; fade: string }) {
+/** Widgets going up under the status bar fade into the room there instead of showing sharp half-cut text. */
+function TopFade({ y, calmEnd, fade }: { y: SharedValue<number>; calmEnd: number; fade: string }) {
   const insets = useSafeAreaInsets();
-  const style = useAnimatedStyle(() => {
-    const p = on ? interpolate(y.value, [calmEnd * 0.5, calmEnd * 0.85], [0, 1], Extrapolation.CLAMP) : 0;
-    return { opacity: p, transform: [{ translateY: (1 - p) * -8 }] };
-  });
-  // Widgets going up under the status bar and the pill fade into the room instead of showing sharp half-cut text.
   const shade = useAnimatedStyle(() => ({ opacity: interpolate(y.value, [calmEnd * 0.5, calmEnd * 0.85], [0, 1], Extrapolation.CLAMP) }));
-  return (
-    <>
-    <Animated.View pointerEvents="none" style={[{ position: 'absolute', top: 0, left: 0, right: 0, height: insets.top + 76, backgroundImage: `linear-gradient(to bottom, ${fade} 45%, ${fade}00)` }, shade]} />
-    {/* A floating pill, not a band across the screen: the widgets pass under it instead of being cut by a hard edge
-        (seen on his phone, 3 Dec). */}
-    <Animated.View pointerEvents="none" style={[{ position: 'absolute', top: insets.top + 6, left: 0, right: 0, alignItems: 'center' }, style]}>
-      <Pane ink={ink} radius={22} pad={0} inner={{ paddingHorizontal: 18, paddingVertical: 11 }}>
-        <Text numberOfLines={1} style={{ color: ink.ink, fontSize: 15, fontFamily: F.medium, letterSpacing: -0.2 }}>{m.short}</Text>
-      </Pane>
-    </Animated.View>
-    </>
-  );
+  return <Animated.View pointerEvents="none" style={[{ position: 'absolute', top: 0, left: 0, right: 0, height: insets.top + 28, backgroundImage: `linear-gradient(to bottom, ${fade} 40%, ${fade}00)` }, shade]} />;
 }
 
 /**
@@ -336,12 +321,12 @@ function TopLine({ m, ink, y, calmEnd, on, fade }: { m: Moment; ink: Ink; y: Sha
 function Rise({ y, at, intro, style, children }: { y: SharedValue<number>; at: number; intro?: SharedValue<number>; style?: StyleProp<ViewStyle>; children: ReactNode }) {
   const { height } = useWindowDimensions();
   const top = useSharedValue(1e5);
-  const p = useDerivedValue(() => interpolate(y.value + height - top.value, [0, 200], [0, 1], Extrapolation.CLAMP));
-  const o = useDerivedValue(() => (intro ? interpolate(intro.value, [0.25, 1], [0, 1], Extrapolation.CLAMP) : 1));
-  const shift = useDerivedValue(() => (1 - p.value) * 44 + (1 - o.value) * 60);
+  const p = useDerivedValue(() => interpolate(y.value + height - top.value, [0, 140], [0, 1], Extrapolation.CLAMP));
+  const o = useDerivedValue(() => (intro ? interpolate(intro.value, [0.15, 1], [0, 1], Extrapolation.CLAMP) : 1));
+  const shift = useDerivedValue(() => (1 - p.value) * 24 + (1 - o.value) * 32);
   const anim = useAnimatedStyle(() => ({
     opacity: p.value * o.value,
-    transform: [{ translateY: shift.value }, { scale: 0.96 + 0.04 * p.value }],
+    transform: [{ translateY: shift.value }, { scale: 0.985 + 0.015 * p.value }],
   }));
   return (
     <Animated.View style={[style, anim]} onLayout={(ev) => { top.value = at + ev.nativeEvent.layout.y; }}>
@@ -399,14 +384,14 @@ function Bar({ ink, color, label, value, goal, unit, digits = 0 }: { ink: Ink; c
   );
 }
 
-/** New content fades and rises into place on the calm spring when its key changes, after `delay` ms. */
+/** New content fades and rises into place on the quick spring when its key changes, after `delay` ms. */
 function FadeSwap({ k, delay = 0, children }: { k: string; delay?: number; children: ReactNode }) {
   return <FadeIn key={k} delay={delay}>{children}</FadeIn>;
 }
 function FadeIn({ delay, children }: { delay: number; children: ReactNode }) {
   const p = useSharedValue(0);
-  useEffect(() => { p.value = withDelay(delay, withSpring(1, springs.calm)); }, [p, delay]);
-  const style = useAnimatedStyle(() => ({ opacity: p.value, transform: [{ translateY: (1 - p.value) * 12 }] }));
+  useEffect(() => { p.value = withDelay(delay, withSpring(1, springs.quick)); }, [p, delay]);
+  const style = useAnimatedStyle(() => ({ opacity: p.value, transform: [{ translateY: (1 - p.value) * 8 }] }));
   return <Animated.View style={style}>{children}</Animated.View>;
 }
 

@@ -74,6 +74,8 @@ His words: "I mean there's a lot of things like the place does not look. I mean 
 Context: Places v11 running live in the app at 2.5 pixels per point; the push-back shrank the picture into a rounded card over a darker room.
 Reading ("wallpill" = wallpaper, "low reds" = low res): Places' sharpness stays as it is (more sharpening looks low-res to him). The push-back changes: the wallpaper rests a little zoomed in and zooms out a little as you scroll up, instead of shrinking into a card. Scrolled up, too many things sit on top of each other.
 Then: "We're gna polish everything at the end, but yeah, there's a lot of things wrong." (Fine polish waits for one round at the end; smoothness and the scroll's motion are being finished now.)
+Then: "but there's a lot of things like with the design animations are not snappy not very good there's text when I scroll up it doesn't need to the brief is already there like there's so many things"
+Reading: the one-line version of the brief at the top (the coordinator's earlier suggestion) is cut, since the brief already says it. Motion must be snappier: shorter, smaller moves, no long drifts.
 
 ### 3 Dec 2026, afternoon: the second pass, scrolled up, and Places crashing it
 His words: "I can't open. Where is it?" (the first in-app Places build crashed on open on his phone). Then: "I want you to also take control of my phone and take a look at everything wrong. It's pretty easy to see when you swipe up. Like it looks very bad and everything, but we can just figure out that later."
