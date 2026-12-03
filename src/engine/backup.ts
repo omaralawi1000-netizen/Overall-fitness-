@@ -126,7 +126,9 @@ export function restoreOps(b: BackupFile, mode: 'merge' | 'replace'): Op[] {
 /** Restore as one action, after a last-known-good copy. Returns the engine's result (one Undo takes it all back). */
 export async function restore(e: Engine, b: BackupFile, mode: 'merge' | 'replace', actionId = newId('r')): Promise<Result> {
   const ops = restoreOps(b, mode);
-  try { await e.snapshot(`before restoring a backup from ${b.exportedAt} (${mode})`); } catch (err) { return { status: 'failed', error: asEngineError(err) }; }
-  return e.commit({ id: actionId, type: `restore.${mode}`, label: `Restored a backup from ${b.exportedAt.slice(0, 10)} (${mode === 'merge' ? 'merged' : 'replaced'}): ${summarise(countKinds(b.records))}`, source: 'import', ops, deleteOthers: mode === 'replace' });
+  // the date is only a label: a file without one still restores (Codex, 3 Dec: it threw here, after the snapshot)
+  const day = typeof b.exportedAt === 'string' ? b.exportedAt.slice(0, 10) : 'an unknown day';
+  try { await e.snapshot(`before restoring a backup from ${day} (${mode})`); } catch (err) { return { status: 'failed', error: asEngineError(err) }; }
+  return e.commit({ id: actionId, type: `restore.${mode}`, label: `Restored a backup from ${day} (${mode === 'merge' ? 'merged' : 'replaced'}): ${summarise(countKinds(b.records))}`, source: 'import', ops, deleteOthers: mode === 'replace' });
 }
 

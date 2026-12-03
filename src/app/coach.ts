@@ -262,7 +262,7 @@ function paintSheet() {
   const n = s.ratings.length;
   $('#fbS').textContent = n ? t('fbS', { n: n === 1 ? t('r1') : t('rN', { n }), d: s.down, x: s.unsent }) : t('fbNone');
   $<HTMLButtonElement>('#fbB').disabled = !n;
-  $('#spendS').textContent = t('spendS', { u: s.usd.toFixed(2), n: s.answers });
+  $('#spendS').textContent = t(s.answers === 1 ? 'spend1' : 'spendS', { u: s.usd.toFixed(2), n: s.answers });
   document.querySelectorAll<HTMLButtonElement>('#langSeg button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.l === LANG)));
 }
 function words() {

@@ -7,6 +7,16 @@
 import type { Engine, Result } from './engine';
 import { parseBackup, previewRestore, restore, type BackupFile } from './backup';
 import { dryRun, mapOld, readOldBackup, runImport, type Report } from './importOld';
+import { wallClock } from './time';
+
+const two = (n: number) => String(n).padStart(2, '0');
+/** When a backup was made, on this phone's clock (the file keeps UTC), so it matches the times shown beside it. */
+function madeAt(iso: unknown, tz: string): string {
+  const ms = typeof iso === 'string' ? Date.parse(iso) : NaN;
+  if (!Number.isFinite(ms)) return 'an unknown time';
+  const w = wallClock(ms, tz);
+  return `${w.y}-${two(w.m)}-${two(w.d)} ${two(w.h)}:${two(w.min)}`;
+}
 
 export type BackupPlan =
   | { ok: true; kind: 'oldAven'; lines: string[]; writes: number; report: Report }
@@ -32,7 +42,7 @@ export async function readBackupFile(e: Engine, text: string, o: { now: number; 
   return {
     ok: true, kind: 'aven2', writes, backup: p.backup,
     lines: [
-      `An Aven 2 backup from ${v.exportedAt.slice(0, 16).replace('T', ' ')} with ${v.summary}.`,
+      `An Aven 2 backup from ${madeAt(v.exportedAt, o.tz)} with ${v.summary}.`,
       `Will add ${v.newHere} and update ${v.newerInFile} that are newer in the file. The same: ${v.same}. Newer on this phone, kept: ${v.newerOnPhone}. Deleted on this phone, stays deleted: ${v.deletedOnPhone}.`,
     ],
   };
