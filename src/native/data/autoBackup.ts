@@ -20,11 +20,15 @@ export type { Copy };
 
 const KEY = 'a2:autoBackup';
 const db = new SQLiteStorage('aven2-settings.db');
-/** The copies inside the app, made the first time one is needed. */
+let inApp: Directory | null = null;
+/** The copies inside the app: the folder is made once, the first time one is needed (Codex, 3 Dec). */
 function appDir() {
-  const dir = new Directory(Paths.document, 'backups');
-  dir.create({ intermediates: true, idempotent: true });
-  return dir;
+  if (!inApp) {
+    const dir = new Directory(Paths.document, 'backups');
+    dir.create({ intermediates: true, idempotent: true });
+    inApp = dir;
+  }
+  return inApp;
 }
 
 const ab = autoBackup({

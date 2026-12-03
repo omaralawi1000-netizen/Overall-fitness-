@@ -6,7 +6,8 @@ import { fresh, water, TZ } from './helpers';
 
 // The whole daily run of the automatic backup, against a stand-in phone: its files, its settings and its clock, with
 // the faults Codex found by hand in four looks (3 Dec). The phone app hands the same run Android's real parts
-// (src/native/data/autoBackup.ts).
+// (src/native/data/autoBackup.ts). Not covered here (the phone's own side): the folder picker, the timer after opening,
+// the Lab's previews, and a folder changed while a copy is being made.
 
 const DAY = 86_400_000, HOUR = 3_600_000, MIN = 60_000;
 const FOLDER = 'content://com.android.externalstorage.documents/tree/primary%3ADocuments%2FAven';
@@ -17,23 +18,26 @@ afterEach(() => { open.splice(0).forEach((e) => e.close()); });
 function phone() {
   const files = new Map<string, string>();
   const p = {
-    files,
     settings: null as string | null,
     settingsReadFails: false,
     settingsSaveFails: false,
     /** reading these files throws, though they are there */
     readFails: new Set<string>(),
+    /** these files say they aren't there, though they read fine */
+    existsLies: new Set<string>(),
     deleteFails: false,
     appFails: false,
     folderFails: false,
-    /** runs after a write, to cut it short or swap the file */
+    /** runs when a file is made in the picked folder, before it fails or not */
+    onFolderFile: null as (() => void) | null,
+    /** runs after a write, to cut it short, swap the file or fail it */
     onWrite: null as ((uri: string, text: string) => void) | null,
     /** runs before a read */
     onRead: null as ((uri: string) => void) | null,
   };
   const handle = (uri: string): BackupFileHandle => ({
     uri,
-    get exists() { return files.has(uri); },
+    get exists() { return files.has(uri) && !p.existsLies.has(uri); },
     async text() {
       p.onRead?.(uri);
       if (p.readFails.has(uri) || !files.has(uri)) throw new Error('could not read');
@@ -49,10 +53,11 @@ function phone() {
     readSettings: () => { if (p.settingsReadFails) throw new Error('disk error'); return p.settings; },
     writeSettings: (text) => { if (p.settingsSaveFails) throw new Error('disk full'); p.settings = text; },
     createFile(place, name) {
+      if (place !== 'app') p.onFolderFile?.();
       if (place === 'app' ? p.appFails : p.folderFails) throw new Error(place === 'app' ? 'disk full' : 'no permission');
-      // a picked folder gives a taken name its own, the way Android's Files does
       let uri = `${place}/${name}`;
-      for (let i = 1; files.has(uri); i++) uri = `${place}/${name} (${i})`;
+      // inside the app a taken name opens the file already there, the way Android can; a picked folder gives it its own
+      if (place !== 'app') for (let i = 1; files.has(uri); i++) uri = `${place}/${name} (${i})`;
       files.set(uri, '');
       return handle(uri);
     },
@@ -62,6 +67,7 @@ function phone() {
   return { p, files, deps };
 }
 
+type Stored = Awaited<ReturnType<Engine['stored']>>;
 /** A real engine with `records` water entries, the stand-in phone, and a clock moved by hand. */
 async function start(records = 3) {
   const { e } = await fresh();
@@ -72,8 +78,14 @@ async function start(records = 3) {
   const s = {
     e, p: ph.p,
     files: ph.files,
-    exports: 0,
+    /** backups made, how many at once at most */
+    exports: 0, atOnce: 0, mostAtOnce: 0,
+    /** the next backups hand out a record that won't pass the restore check */
     broken: false,
+    /** runs as a backup is made */
+    onExport: null as (() => void) | null,
+    /** changes what a backup holds against what the run saw just before (a change saved in between) */
+    snapshot: null as ((st: Stored) => Stored) | null,
     tick(ms: number) { t += ms; },
     /** a new start of the app: what is in memory is gone, the files and settings stay */
     restart() { s.ab = make(); return s.ab; },
@@ -84,14 +96,20 @@ async function start(records = 3) {
     folder: () => [...ph.files.keys()].filter((k) => k.startsWith(FOLDER)),
     listed: () => s.ab.state().copies.map((c) => c.uri),
   };
-  // the engine as the run sees it: it counts backups made, and can hand out a record that won't pass the restore check
+  // the engine as the run sees it
   const eng = {
     get readOnly() { return e.readOnly; },
     allRecords: () => e.allRecords(),
     async stored() {
       s.exports++;
-      const st = await e.stored();
-      return s.broken ? { ...st, records: st.records.map((r, i) => (i ? r : { ...r, tz: undefined })) } : st;
+      s.mostAtOnce = Math.max(s.mostAtOnce, ++s.atOnce);
+      try {
+        s.onExport?.();
+        let st = await e.stored();
+        await new Promise((r) => setTimeout(r, 0));
+        if (s.broken) st = { ...st, records: st.records.map((r, i) => (i ? r : { ...r, tz: undefined as unknown as string })) };
+        return s.snapshot ? s.snapshot(st) : st;
+      } finally { s.atOnce--; }
     },
   } as unknown as Engine;
   const make = () => autoBackup({ ...ph.deps, engine: async () => eng, now: () => t, tz: () => TZ });
@@ -99,7 +117,10 @@ async function start(records = 3) {
   return s;
 }
 const del = (e: Engine, ids: string[]) => e.commit({ type: 'x', label: 'x', ops: ids.map((id) => ({ op: 'delete' as const, id })) });
-const live = (text: string) => (JSON.parse(text) as { records: { deleted?: boolean }[] }).records.filter((r) => !r.deleted).length;
+const ws = (n: number) => Array.from({ length: n }, (_, i) => `w${i}`);
+const live = (text: string) => (JSON.parse(text) as { records: { deleted?: unknown }[] }).records.filter((r) => !r.deleted).length;
+/** the same file, one digit changed: the same length, other bytes */
+const edit = (text: string) => text.replace('"ml":100', '"ml":900');
 
 describe('the automatic backup, run day by day on a stand-in phone', () => {
   it('makes one copy a day inside the app, readable as a backup, and none twice on the same day', async () => {
@@ -141,11 +162,24 @@ describe('the automatic backup, run day by day on a stand-in phone', () => {
     expect(t.exports).toBe(0);
   });
 
+  it('counts the records in the copy itself, and makes none when a change in between left it empty', async () => {
+    // Codex: an Undo between the check and the copy; the count came from the phone, not from the copy
+    const s = await start(3);
+    const gone = (st: Stored, n: number) => ({ ...st, records: st.records.map((r, i) => (i < n ? { ...r, deleted: { at: 1, by: 'undo' } } : r)) });
+    s.snapshot = (st) => gone(st, 1);
+    await s.ab.backUpNow();
+    expect(s.ab.state().copies[0].live).toBe(2);
+    expect(live(s.files.get(s.app()[0])!)).toBe(2);
+    s.snapshot = (st) => gone(st, 3);
+    await s.ab.backUpNow(true);
+    expect(s.app()).toHaveLength(1);
+  });
+
   it('keeps the newest seven and the fullest, so a week after a mass delete still holds everything from before it', async () => {
     const s = await start(20);
     await s.ab.backUpNow();
     const full = s.app()[0];
-    await del(s.e, Array.from({ length: 19 }, (_, i) => `w${i}`));
+    await del(s.e, ws(19));
     await s.day(11);
     expect(s.app()).toHaveLength(AUTO_KEEP + 1);
     expect(s.files.has(full)).toBe(true);
@@ -159,7 +193,7 @@ describe('the automatic backup, run day by day on a stand-in phone', () => {
     const s = await start(12);
     await s.ab.backUpNow();
     const full = s.app()[0];
-    await del(s.e, Array.from({ length: 10 }, (_, i) => `w${i}`));
+    await del(s.e, ws(10));
     await s.day(7);
     let reads = 0;
     s.p.readFails.add(full);
@@ -173,6 +207,20 @@ describe('the automatic backup, run day by day on a stand-in phone', () => {
     await s.day(10);
     expect(s.files.has(full)).toBe(true);
     expect(s.app()).toHaveLength(AUTO_KEEP + 1);
+  });
+
+  it('deletes nothing more when the fullest copy changes while the others are being checked', async () => {
+    // Codex: the fullest was checked, then changed during the scan, and the last other full-enough copy went
+    const s = await start(12);
+    await s.ab.backUpNow();
+    const full = s.app()[0];
+    await del(s.e, ws(10));
+    await s.day(7);
+    const before = new Set(s.app());
+    let seen = false;
+    s.p.onRead = (u) => { if (u === full) seen = true; else if (seen) s.files.set(full, edit(s.files.get(full)!)); };
+    await s.day();
+    for (const u of before) expect(s.files.has(u)).toBe(true);
   });
 
   it('does not let files moved away use up the seven places, and forgets them two weeks after they went', async () => {
@@ -194,19 +242,27 @@ describe('the automatic backup, run day by day on a stand-in phone', () => {
     await s.day();
     expect(s.ab.state().copies.find((c) => c.uri === moved[0])?.goneSince).toBeUndefined();
 
-    // two weeks later the rest are dropped from the list; nothing that came back or stayed was deleted
-    s.tick(15 * DAY);
+    // still on the list after twelve days missing; dropped after two weeks; nothing that came back or stayed was deleted
+    s.tick(11 * DAY);
+    await s.ab.backUpNow();
+    expect(s.listed()).toContain(moved[1]);
+    s.tick(3 * DAY);
     await s.ab.backUpNow();
     expect(s.listed()).not.toContain(moved[1]);
     expect(s.listed()).toContain(moved[0]);
     expect(s.files.has(first) && s.files.has(moved[0])).toBe(true);
   });
 
-  it('keeps a copy it cannot read just now on the list, never calling it gone', async () => {
+  it('keeps a copy it cannot read just now on the list, and reads before it believes a file is gone', async () => {
     // Codex: a phone can say a file isn't there when it only can't be asked; that copy vanished from the card
     const s = await start(3);
     await s.ab.backUpNow();
-    const [first] = s.app();
+    await s.day();
+    const [first, second] = s.app();
+    s.p.existsLies.add(second);
+    await s.day();
+    expect(s.ab.state().copies.find((x) => x.uri === second)?.goneSince).toBeUndefined();
+    s.p.existsLies.clear();
     s.p.readFails.add(first);
     await s.day(16);
     expect(s.files.has(first)).toBe(true);
@@ -215,55 +271,68 @@ describe('the automatic backup, run day by day on a stand-in phone', () => {
     expect(c?.goneSince).toBeUndefined();
   });
 
-  it('deletes nothing more when the fullest copy changes while the others are being checked', async () => {
-    // Codex: the fullest was checked, then changed during the scan, and the last other full-enough copy went
-    const s = await start(12);
-    await s.ab.backUpNow();
-    const full = s.app()[0];
-    await del(s.e, Array.from({ length: 10 }, (_, i) => `w${i}`));
-    await s.day(7);
-    const before = new Set(s.app());
-    let seen = false;
-    s.p.onRead = (u) => { if (u === full) seen = true; else if (seen) s.files.set(full, 'changed during the check'); };
-    await s.day();
-    for (const u of before) expect(s.files.has(u)).toBe(true);
-  });
-
   it('forgets a copy that was changed (it is not its own any more), and never deletes it', async () => {
     const s = await start(3);
     await s.ab.backUpNow();
     await s.day(6);
     const [first, second] = s.app();
-    s.files.set(first, 'edited by hand');
+    const edited = edit(s.files.get(first)!);
+    expect(edited.length).toBe(s.files.get(first)!.length);
+    s.files.set(first, edited);
     await s.day();
     expect(s.listed()).not.toContain(first);
     expect(s.listed()).toHaveLength(AUTO_KEEP);
     // a day later the oldest of its own copies goes, so seven stay; the edited file is still there as it was
     await s.day();
     expect(s.files.has(second)).toBe(false);
-    expect(s.files.get(first)).toBe('edited by hand');
+    expect(s.files.get(first)).toBe(edited);
     expect(s.listed()).toHaveLength(AUTO_KEEP);
+  });
+
+  it('leaves a copy that changed between its check and its delete', async () => {
+    const s = await start(3);
+    await s.ab.backUpNow();
+    await s.day(6);
+    const [oldest] = s.app();
+    let reads = 0;
+    // read once to sort the copies out, then again right before it would go: changed at that moment
+    s.p.onRead = (u) => { if (u === oldest && ++reads === 2) s.files.set(u, edit(s.files.get(u)!)); };
+    await s.day();
+    expect(reads).toBe(2);
+    expect(s.files.has(oldest)).toBe(true);
   });
 
   it('takes a new copy back when its list cannot be saved, and writes nothing more until the app opens again', async () => {
     // Codex: twenty failed saves of the list left twenty copies nobody knew about
     const s = await start(3);
     await s.ab.backUpNow();
+    await s.day(6);
+    const before = s.app();
     s.p.settingsSaveFails = true;
     await s.day();
-    expect(s.app()).toHaveLength(1);
+    // taken back, and nothing old deleted on its account
+    expect(s.app()).toEqual(before);
     expect(s.ab.state().problem).toMatch(/couldn't be saved/);
     for (let i = 0; i < 5; i++) await s.ab.backUpNow(true);
     s.p.settingsSaveFails = false;
     await s.ab.backUpNow(true);
-    expect(s.app()).toHaveLength(1);
-    expect(s.exports).toBe(2);
+    expect(s.app()).toEqual(before);
+    expect(s.exports).toBe(8);
     await s.restart().backUpNow();
-    expect(s.app()).toHaveLength(2);
-    expect(s.listed()).toHaveLength(2);
+    expect(s.app()).toHaveLength(AUTO_KEEP);
+    expect(s.listed()).toHaveLength(AUTO_KEEP);
+
+    // a file that is no longer what it wrote is not taken back
+    const t = await start(3);
+    let made = '', reads = 0;
+    t.p.onWrite = (u) => { made = u; reads = 0; };
+    t.p.onRead = (u) => { if (u === made && ++reads === 2) t.files.set(u, 'someone else\'s file'); };
+    t.p.settingsSaveFails = true;
+    await t.ab.backUpNow();
+    expect(t.files.get(made)).toBe('someone else\'s file');
   });
 
-  it('deletes nothing once it is turned off, even halfway through', async () => {
+  it('makes and deletes no old copy once it is turned off, even halfway through', async () => {
     // Codex: Turn off while a copy was being checked, and that copy was deleted anyway
     const s = await start(3);
     await s.ab.backUpNow();
@@ -281,6 +350,20 @@ describe('the automatic backup, run day by day on a stand-in phone', () => {
     const n = s.files.size;
     await s.day();
     expect(s.files.size).toBe(n);
+
+    // off while the backup is being made: no copy
+    const t = await start(3);
+    t.onExport = () => t.ab.setOn(false);
+    await t.ab.backUpNow(true);
+    expect(t.files.size).toBe(0);
+
+    // off while the picked folder fails: no copy inside the app instead
+    const u = await start(3);
+    await u.ab.useFolder(FOLDER);
+    u.p.folderFails = true;
+    u.p.onFolderFile = () => u.ab.setOn(false);
+    await u.day();
+    expect(u.app()).toHaveLength(0);
   });
 
   it('on a phone too full to save anything, tries once an hour, not at every opening', async () => {
@@ -308,6 +391,18 @@ describe('the automatic backup, run day by day on a stand-in phone', () => {
     s.tick(HOUR);
     await s.ab.backUpNow();
     expect(s.app()).toHaveLength(1);
+  });
+
+  it('counts the hour from when a slow try failed, not from when it began', async () => {
+    // Codex: a folder that took 70 minutes to fail was tried again at once
+    const s = await start(3);
+    await s.ab.useFolder(FOLDER);
+    s.p.onWrite = (u) => { if (u.startsWith(FOLDER)) { s.tick(70 * MIN); throw new Error('gave up'); } };
+    await s.day();
+    const n = s.exports;
+    s.tick(10 * MIN);
+    await s.ab.backUpNow();
+    expect(s.exports).toBe(n);
   });
 
   it('after a failure, waits an hour, but a clock set back never holds it off', async () => {
@@ -403,39 +498,60 @@ describe('the automatic backup, run day by day on a stand-in phone', () => {
     expect(s.ab.state().problem).toBeUndefined();
   });
 
-  it('saves to the picked folder; when the folder fails, one copy a day goes inside the app and the folder is tried again an hour later', async () => {
+  it('saves to the picked folder; when it fails, one copy a day goes inside the app, and each place keeps its own', async () => {
     const s = await start(3);
     await s.ab.useFolder(FOLDER);
-    expect(s.folder()).toHaveLength(1);
     expect(s.ab.state()).toMatchObject({ folder: FOLDER, to: 'in Documents/Aven' });
+    await s.day(7);
+    expect(s.folder()).toHaveLength(AUTO_KEEP);
 
     s.p.folderFails = true;
     await s.day();
     expect(s.app()).toHaveLength(1);
+    // the copy inside the app never tidies the folder's copies away
+    expect(s.folder()).toHaveLength(AUTO_KEEP);
     expect(s.ab.state().problem).toMatch(/Couldn't save in Documents\/Aven \(no permission\)/);
+    const n = s.exports;
     s.tick(10 * MIN);
     await s.ab.backUpNow();
-    expect(s.exports).toBe(2);
+    expect(s.exports).toBe(n);
     s.tick(HOUR);
     await s.ab.backUpNow();
-    expect(s.exports).toBe(3);
+    expect(s.exports).toBe(n + 1);
     expect(s.app()).toHaveLength(1);
+    // still failing the next day: another copy inside the app
+    await s.day();
+    expect(s.app()).toHaveLength(2);
 
     s.p.folderFails = false;
     s.tick(HOUR);
     await s.ab.backUpNow();
-    expect(s.folder()).toHaveLength(2);
+    expect(s.folder()).toHaveLength(AUTO_KEEP);
     expect(s.ab.state().problem).toBeUndefined();
-    // the copy inside the app is never deleted by the folder's tidying
     await s.day(10);
     expect(s.folder()).toHaveLength(AUTO_KEEP);
-    expect(s.app()).toHaveLength(1);
+    expect(s.app()).toHaveLength(2);
   });
 
-  it('makes one copy at a time; a forced one asked for meanwhile follows', async () => {
+  it('gives a newly picked folder its copy the same day, even after one inside the app', async () => {
+    const s = await start(3);
+    await s.ab.backUpNow();
+    s.p.folderFails = true;
+    await s.ab.useFolder(FOLDER);
+    expect(s.folder()).toHaveLength(0);
+    s.p.folderFails = false;
+    s.tick(HOUR);
+    await s.ab.backUpNow();
+    expect(s.folder()).toHaveLength(1);
+  });
+
+  it('makes one copy at a time; a forced one asked for meanwhile follows, under a name of its own', async () => {
     const s = await start(3);
     await Promise.all([s.ab.backUpNow(), s.ab.backUpNow(), s.ab.backUpNow(true)]);
     expect(s.exports).toBe(2);
+    expect(s.mostAtOnce).toBe(1);
+    // both in the same second: the second gets the next free name, and the first stays whole
     expect(s.app()).toHaveLength(2);
+    for (const u of s.app()) expect((await parseBackup(s.files.get(u)!)).ok).toBe(true);
   });
 });
