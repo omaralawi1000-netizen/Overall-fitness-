@@ -53,6 +53,11 @@ export interface OpenOptions {
 
 const NEWER = 'This data was saved by a newer Aven 2. Update the app first.';
 
+/** Oldest first: by time, then by the order they were saved in (`seq`), then by id. */
+function inOrder(acts: Action[]): Action[] {
+  return acts.sort((a, b) => a.at - b.at || (a.seq ?? -1) - (b.seq ?? -1) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+}
+
 export function asEngineError(e: unknown): EngineError {
   if (e instanceof EngineError) return e;
   const name = (e as { name?: string })?.name;
@@ -114,7 +119,7 @@ export class Engine {
   async reload() {
     const [recs, acts] = await this.db.tx(['records', 'actions'], 'readonly', (t) => Promise.all([t.getAll('records'), t.getAll('actions')]));
     this.records = new Map((recs as Rec[]).map((r) => [r.id, r]));
-    this.history = (acts as Action[]).reverse().slice(0, this.historySize);
+    this.history = inOrder(acts as Action[]).reverse().slice(0, this.historySize);
     // changes still being saved stay on screen (they were shown at the tap)
     for (const input of this.pendingInputs.values()) this.overlay(input);
   }
@@ -203,11 +208,21 @@ export class Engine {
           for (const r of others) cur.set(r.id, r);
           ops = [...ops, ...others.map((r): Op => ({ op: 'delete', id: r.id, ifExists: true }))];
         }
+        // a record an Undo removed counts as absent for a reviving put (import after an Undo); one the person deleted doesn't
+        const revived: Op[] = [];
+        for (const op of ops) {
+          const was = op.op === 'put' && op.revive ? cur.get(op.record.id) : undefined;
+          const by = (was?.deleted as { by?: string } | undefined)?.by;
+          const undone = by ? ((await t.get('actions', by)) as Action | undefined)?.type === 'undo' : false;
+          revived.push(undone && op.op === 'put' ? { ...op, when: 'always' } : op);
+        }
+        ops = revived;
         const planned = planOps(ops, cur as Map<string, never>, ctx);
         if (!planned.changes.length) return { r: { status: 'noop' } };
-        const action: Action = { id, at: ctx.now, tz: ctx.tz, source, type: input.type, label: input.label, changes: planned.changes };
+        const seq = await this.nextSeq(t);
+        const action: Action = { id, at: ctx.now, tz: ctx.tz, source, type: input.type, label: input.label, changes: planned.changes, seq };
         const written = [...planned.next.values()] as unknown as Rec[];
-        await Promise.all([...written.map((r) => t.put('records', r)), t.put('actions', action)]);
+        await Promise.all([...written.map((r) => t.put('records', r)), t.put('actions', action), t.put('meta', seq, 'actionSeq')]);
         return { r: { status: 'saved', action }, written };
       });
     } catch (e) { return { status: 'failed', error: asEngineError(e) }; }
@@ -251,8 +266,9 @@ export class Engine {
         const planned = planUndo(action, cur as Map<string, never>, ctx, skip);
         if (planned.conflicts.length && !skip) return { status: 'conflict', conflicts: planned.conflicts };
         if (!planned.changes.length) return { status: 'noop', conflicts: planned.conflicts };
-        const undoAction: Action = { id, at: ctx.now, tz: ctx.tz, source, type: 'undo', label: `Undo: ${action.label}`, undoes: target, changes: planned.changes };
-        await Promise.all([...[...planned.next.values()].map((r) => t.put('records', r)), t.put('actions', undoAction), t.put('actions', { ...action, undoneBy: id })]);
+        const seq = await this.nextSeq(t);
+        const undoAction: Action = { id, at: ctx.now, tz: ctx.tz, source, type: 'undo', label: `Undo: ${action.label}`, undoes: target, changes: planned.changes, seq };
+        await Promise.all([...[...planned.next.values()].map((r) => t.put('records', r)), t.put('actions', undoAction), t.put('actions', { ...action, undoneBy: id }), t.put('meta', seq, 'actionSeq')]);
         // undoing an Undo is a redo: the original change is live again, so it can be undone from its own entry
         if (action.undoes) {
           const orig = (await t.get('actions', action.undoes)) as Action | undefined;
@@ -287,15 +303,23 @@ export class Engine {
     return all.sort((a, b) => b.seq - a.seq);
   }
 
-  /** Run any migrations the stored data needs, after a last-known-good copy. Newer data than this code: read-only. */
+  /**
+   * Run any migrations the stored data needs, after a last-known-good copy. Newer data than this code: read-only.
+   * The version is read again inside the transaction that writes it, so another tab that migrated meanwhile (to a newer
+   * version, or to this one) is never written over (Codex, 3 Dec).
+   */
   private async migrate() {
     const stored = (await this.meta<number>('schema'));
-    if (stored === undefined) { await this.setMeta('schema', SCHEMA); return; }
-    if (stored > SCHEMA) { this.readOnly = true; return; }
     if (stored === SCHEMA) return;
-    await this.snapshot(`before migrating from schema ${stored} to ${SCHEMA}`);
+    if (stored !== undefined && stored > SCHEMA) { this.readOnly = true; return; }
+    if (stored !== undefined) {
+      try { await this.snapshot(`before migrating from schema ${stored} to ${SCHEMA}`); } catch (e) { if (this.readOnly) return; throw e; }
+    }
     await this.db.tx(['records', 'meta'], 'readwrite', async (t) => {
-      for (const r of (await t.getAll('records')) as Rec[]) await t.put('records', migrateRecord(r, stored, MIGRATIONS));
+      const now = await t.get('meta', 'schema');
+      if (typeof now === 'number' && now > SCHEMA) { this.readOnly = true; return; }
+      if (now === SCHEMA) return;
+      if (typeof now === 'number') for (const r of (await t.getAll('records')) as Rec[]) await t.put('records', migrateRecord(r, now, MIGRATIONS));
       await t.put('meta', SCHEMA, 'schema');
     });
   }
@@ -306,10 +330,10 @@ export class Engine {
    */
   async stored(): Promise<{ records: AnyRecord[]; actions: Action[] }> {
     const [records, actions] = await this.db.tx(['records', 'actions'], 'readonly', (t) => Promise.all([t.getAll('records'), t.getAll('actions')]));
-    return { records: records as AnyRecord[], actions: actions as Action[] };
+    return { records: records as AnyRecord[], actions: inOrder(actions as Action[]) };
   }
   /** Every action ever written, oldest first (for backups). */
-  async allActions(): Promise<Action[]> { return (await this.db.tx(['actions'], 'readonly', (t) => t.getAll('actions'))) as Action[]; }
+  async allActions(): Promise<Action[]> { return inOrder((await this.db.tx(['actions'], 'readonly', (t) => t.getAll('actions'))) as Action[]); }
 
   async meta<T>(key: string): Promise<T | undefined> { return (await this.db.tx(['meta'], 'readonly', (t) => t.get('meta', key))) as T | undefined; }
   async setMeta(key: string, value: unknown) {
@@ -321,6 +345,12 @@ export class Engine {
    * Inside every write: has a newer Aven 2 taken this data over since it was opened (another tab, after an update)?
    * Then this copy of the app must stop writing at once, before it writes anything in its older format (Codex, 3 Dec).
    */
+  /** The next action's place in the saving order (see Action.seq), read and written in the action's own transaction. */
+  private async nextSeq(t: Tx): Promise<number> {
+    const last = await t.get('meta', 'actionSeq');
+    return (typeof last === 'number' ? last : 0) + 1;
+  }
+
   private async newerCheck(t: Tx) {
     const stored = await t.get('meta', 'schema');
     if (typeof stored === 'number' && stored > SCHEMA) { this.readOnly = true; throw new EngineError('readOnly', NEWER); }

@@ -261,6 +261,11 @@ export interface Action {
   undoes?: string;
   /** that action undid this one */
   undoneBy?: string;
+  /**
+   * Counts up with every action this database saves, so two saved in the same millisecond keep their order (history,
+   * "undo the last one"). Actions saved before 3 Dec 2026 have none and sort first within their millisecond.
+   */
+  seq?: number;
 }
 
 /** Fields of the envelope the engine owns: callers never set them in a patch. */

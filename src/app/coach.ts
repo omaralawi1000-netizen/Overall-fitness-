@@ -2,20 +2,19 @@
  * Aven Coach, the page (docs/coach/IN-APP.md): talk to the Coach on the person's own data, with the real brain.
  * - The data: Aven 2's engine (a2.data). Old Aven's log is copied in, one way, on the person's tap and then on every open
  *   (importOld.ts: it only reads old Aven, and importing again never duplicates).
- * - The brain: send.ts (route → brains.ts → live checks with one retry → checked actions with Undo), calling Claude from
- *   the phone with the key the person pasted (claude-web.ts). The key is stored on this phone only.
+ * - The brain: the conversation in chat.ts, shared with the phone app (send.ts: route → brains.ts → live checks with one
+ *   retry → checked actions with Undo), calling Claude from the phone with the key the person pasted (claude-web.ts). The
+ *   key is stored on this phone only. This file only draws it.
  * - Thumbs: every answer can be rated; a thumbs-down keeps the whole turn and is exported as a file for the exam.
  */
 import { Engine } from '../engine/engine';
 import { deviceTz } from '../engine/time';
 import { dryRun, mapOld, readOldBackup, readOldLocal, runImport } from '../engine/importOld';
 import { keepWhenUseful } from '../engine/storage';
-import { apply, check } from '../coach/actions';
-import type { CoachTurn, Offer } from '../coach/coach';
-import { renderFacts } from '../coach/facts';
-import { claudeAsk } from '../coach/claude-web';
-import { feedbackFile, feedbackName, FEEDBACK_KEY, rate, type Rating } from '../coach/feedback';
-import { more, newTalk, send, type Answer, type Talk } from '../coach/send';
+import { coachChat, type Msg } from '../coach/chat';
+import { claudeAsk, looksLikeClaudeKey } from '../coach/claude-web';
+import { feedbackFile, feedbackName } from '../coach/feedback';
+import { CHAT_WORDS, dataCounts, fill, greeting } from '../coach/words';
 import { newId } from '../engine/util';
 
 // ── storage (a2: only, every read and write guarded) ──
@@ -23,45 +22,31 @@ const get = <T>(k: string, d: T): T => { try { const v = localStorage.getItem(k)
 const put = (k: string, v: unknown) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* full or blocked: the talk still works this session */ } };
 /** the language is shared with the app's own page, which keeps it as plain text ('da' / 'en'), not JSON */
 const langPick = (): string => { try { return localStorage.getItem('a2:lang') ?? ''; } catch { return ''; } };
-const K = { key: 'a2:coach.key', talk: 'a2:coach.talk', msgs: 'a2:coach.msgs', spend: 'a2:coach.spend', aven: 'a2:coach.aven', sent: 'a2:coach.exported' };
+const K = { key: 'a2:coach.key', aven: 'a2:coach.aven' };
 
 // ── words ──
 const T = {
   en: {
-    title: 'Coach', morning: 'Good morning', afternoon: 'Good afternoon', evening: 'Good evening', night: 'Late one', bigWait: 'A bigger question. Thinking it through, about half a minute.', stillWait: 'Still on it. Plans take the longest.', settings: 'Settings', keyH: 'Your Claude key', change: 'Change', dataH: 'Your Aven data', refresh: 'Refresh', fileH: 'From a backup file',
-    fileS: "Old Aven's backup file, if this phone can't see old Aven.", choose: 'Choose', fbH: 'Your ratings', send2: 'Send', spendH: 'Spent this month', langH: 'Language',
-    newChat: 'New conversation', ph: 'Ask your Coach…', keyT: 'Add your Claude key', keyP: 'The Coach answers with Claude. Paste your API key once; it stays on this phone and is never sent anywhere but to Claude.',
-    keyIn: 'sk-ant-…', save: 'Save', keyBad: "That doesn't look like a Claude key (it starts with sk-ant-).", keySet: 'Saved on this phone', keyNone: 'Not added yet',
+    ...CHAT_WORDS.en, dataH: 'Your Aven data', refresh: 'Refresh', fileH: 'From a backup file',
+    fileS: "Old Aven's backup file, if this phone can't see old Aven.", choose: 'Choose',
     avenT: 'Bring in your Aven log', avenP: 'The Coach reads your workouts, food, weight and notes. This copies them in from old Aven on this phone. Old Aven is only read, never changed.',
     avenGo: 'Copy my Aven data in', avenNone: "No old Aven data on this phone. Use a backup file in Settings, or just start talking.", skip: 'Not now',
-    brought: 'Your Aven log is in.', upToDate: 'Up to date.', dataLine: '{w} · {f}', w1: '1 workout', wN: '{n} workouts', f1: '1 food logged', fN: '{n} foods logged', dataNone: 'No training or food data yet', updated: 'updated {t}',
-    hello: 'Ask anything about your training, food, weight or recovery. I read your log and can change things for you, always with Undo.',
-    s1: 'How is my training going?', s2: 'Why am I so tired this week?', s3: "What should I eat today?",
-    did: 'Done', undo: 'Undo', undone: 'Undone', apply: 'Apply', more: 'More', good: 'Good answer', bad: 'Bad answer',
-    whyP: 'What was wrong? (optional)', thanks: 'Saved. It becomes a test case.', thanksUp: 'Thanks.', retry: 'Try again', noKey: 'Add your Claude key first.',
-    fbS: '{n} · {d} thumbs-down · {x} not sent yet', r1: '1 rating', rN: '{n} ratings', fbNone: 'No ratings yet', spendS: '${u} · {n} answers', exported: 'Saved {n} ratings to a file.', menu: 'Settings',
-    send: 'Send', cleared: 'New conversation started.', failedApply: "That change couldn't be made.", imported: 'Your Aven data is in.', fileBad: "That file isn't an old Aven backup. Nothing changed.",
+    brought: 'Your Aven log is in.', upToDate: 'Up to date.', updated: 'updated {t}', menu: 'Settings',
+    imported: 'Your Aven data is in.', importFailed: "Your Aven data couldn't be brought in. Nothing changed.", fileBad: "That file isn't an old Aven backup. Nothing changed.",
   },
   da: {
-    title: 'Coach', morning: 'Godmorgen', afternoon: 'God eftermiddag', evening: 'God aften', night: 'Sent oppe', bigWait: 'Et større spørgsmål. Jeg tænker det igennem, cirka et halvt minut.', stillWait: 'Stadig i gang. Planer tager længst.', settings: 'Indstillinger', keyH: 'Din Claude-nøgle', change: 'Skift', dataH: 'Dine Aven-data', refresh: 'Opdatér', fileH: 'Fra en backupfil',
-    fileS: 'Gamle Avens backupfil, hvis telefonen ikke kan se gamle Aven.', choose: 'Vælg', fbH: 'Dine vurderinger', send2: 'Send', spendH: 'Brugt denne måned', langH: 'Sprog',
-    newChat: 'Ny samtale', ph: 'Spørg din Coach…', keyT: 'Tilføj din Claude-nøgle', keyP: 'Coachen svarer med Claude. Indsæt din API-nøgle én gang; den bliver på telefonen og sendes kun til Claude.',
-    keyIn: 'sk-ant-…', save: 'Gem', keyBad: 'Det ligner ikke en Claude-nøgle (den starter med sk-ant-).', keySet: 'Gemt på telefonen', keyNone: 'Ikke tilføjet endnu',
+    ...CHAT_WORDS.da, dataH: 'Dine Aven-data', refresh: 'Opdatér', fileH: 'Fra en backupfil',
+    fileS: 'Gamle Avens backupfil, hvis telefonen ikke kan se gamle Aven.', choose: 'Vælg',
     avenT: 'Hent din Aven-log', avenP: 'Coachen læser dine træninger, mad, vægt og noter. Det her kopierer dem ind fra gamle Aven på telefonen. Gamle Aven bliver kun læst, aldrig ændret.',
     avenGo: 'Kopiér mine Aven-data ind', avenNone: 'Ingen data fra gamle Aven på telefonen. Brug en backupfil under Indstillinger, eller begynd bare at skrive.', skip: 'Ikke nu',
-    brought: 'Din Aven-log er hentet.', upToDate: 'Allerede opdateret.', dataLine: '{w} · {f}', w1: '1 træning', wN: '{n} træninger', f1: '1 madpost', fN: '{n} madposter', dataNone: 'Ingen trænings- eller maddata endnu', updated: 'opdateret {t}',
-    hello: 'Spørg om din træning, mad, vægt eller restitution. Jeg læser din log og kan ændre ting for dig, altid med Fortryd.',
-    s1: 'Hvordan går min træning?', s2: 'Hvorfor er jeg så træt i denne uge?', s3: 'Hvad skal jeg spise i dag?',
-    did: 'Gjort', undo: 'Fortryd', undone: 'Fortrudt', apply: 'Anvend', more: 'Mere', good: 'Godt svar', bad: 'Dårligt svar',
-    whyP: 'Hvad var galt? (valgfrit)', thanks: 'Gemt. Det bliver en testcase.', thanksUp: 'Tak.', retry: 'Prøv igen', noKey: 'Tilføj din Claude-nøgle først.',
-    fbS: '{n} · {d} tommel ned · {x} ikke sendt endnu', r1: '1 vurdering', rN: '{n} vurderinger', fbNone: 'Ingen vurderinger endnu', spendS: '${u} · {n} svar', exported: '{n} vurderinger gemt i en fil.', menu: 'Indstillinger',
-    send: 'Send', cleared: 'Ny samtale startet.', failedApply: 'Den ændring kunne ikke laves.', imported: 'Dine Aven-data er hentet.', fileBad: 'Filen er ikke en backup fra gamle Aven. Intet er ændret.',
+    brought: 'Din Aven-log er hentet.', upToDate: 'Allerede opdateret.', updated: 'opdateret {t}', menu: 'Indstillinger',
+    imported: 'Dine Aven-data er hentet.', importFailed: 'Dine Aven-data kunne ikke hentes ind. Intet er ændret.', fileBad: 'Filen er ikke en backup fra gamle Aven. Intet er ændret.',
   },
 };
 type Key = keyof typeof T.en;
 const navDa = () => { try { return navigator.language.toLowerCase().startsWith('da'); } catch { return false; } };
 let LANG: 'en' | 'da' = langPick() === 'da' || (!langPick() && navDa()) ? 'da' : 'en';
-const t = (k: Key, v: Record<string, string | number> = {}) => T[LANG][k].replace(/\{(\w+)\}/g, (_, n) => String(v[n] ?? ''));
+const t = (k: Key, v: Record<string, string | number> = {}) => fill(T[LANG][k], v);
 
 // ── page ──
 const $ = <E extends HTMLElement = HTMLElement>(s: string) => document.querySelector(s) as E;
@@ -81,42 +66,17 @@ function toast(s: string) {
 const toBottom = (smooth = true) => requestAnimationFrame(() => log.scrollTo({ top: log.scrollHeight, behavior: smooth ? 'smooth' : 'auto' }));
 function rise(el: HTMLElement) { requestAnimationFrame(() => requestAnimationFrame(() => el.classList.add('in'))); }
 
-// ── what is kept between opens ──
-interface Shown2 {
-  tier: Answer['tier']; model: string; said: string; earlier: CoachTurn[]; facts: string;
-  did: { actionId: string; label: string; undone?: boolean; fresh?: boolean }[];
-  offer?: Offer & { applied?: boolean };
-  sources?: string[]; more?: string; slips: Answer['slips']; retried: boolean; fellBack: boolean; usd: number; ms: number;
-  thumb?: 'up' | 'down';
-}
-interface Msg { id: string; role: 'me' | 'co'; text: string; at: number; a?: Shown2 }
-let talk: Talk = get<Talk>(K.talk, newTalk());
-let msgs: Msg[] = get<Msg[]>(K.msgs, []);
-/** the newest answer as built, with its fact sheet: More needs it, so More is offered only under the newest answer this session */
-let last: { id: string; answer: Answer } | null = null;
-/** the same change, field by field (key order ignored): a different change of the same kind must not retire an offer (Codex, PR #144) */
-const same = (x: unknown, y: unknown): boolean => {
-  const norm = (v: unknown): unknown => (v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => a.localeCompare(b)).map(([k, w]) => [k, norm(w)])) : Array.isArray(v) ? v.map(norm) : v);
-  return JSON.stringify(norm(x)) === JSON.stringify(norm(y));
-};
-// pruned cards leave the page too, so no button on screen points at a message that is no longer kept (Codex, PR #144)
-const keep = () => {
-  const cut = msgs.length - 80;
-  if (cut > 0) { msgs.slice(0, cut).forEach((m) => log.querySelector(`[data-id="${m.id}"]`)?.remove()); msgs = msgs.slice(cut); }
-  put(K.talk, talk); put(K.msgs, msgs);
-};
-
+// ── the conversation (src/coach/chat.ts: the same steps the phone app runs) ──
 let e: Engine;
 const now = () => Date.now();
 const tz = () => deviceTz();
 const ask = claudeAsk(() => get<string>(K.key, ''), { lang: () => LANG });
+// pruned cards leave the page too, so no button on screen points at a message that is no longer kept (Codex, PR #144)
+const chat = coachChat({ engine: () => e, kept: { get, put }, ask, lang: () => LANG, tz, onPrune: (ids) => ids.forEach((id) => log.querySelector(`[data-id="${id}"]`)?.remove()) });
 
 // ── the greeting: the time of day and their name, if the data has one ──
 function hello() {
-  const h = new Date().getHours();
-  const part = h < 5 ? t('night') : h < 12 ? t('morning') : h < 18 ? t('afternoon') : t('evening');
-  const name = e?.get<'settings'>('settings')?.name?.split(' ')[0];
-  $('#hi').textContent = name ? `${part}, ${name}` : part;
+  $('#hi').textContent = greeting(LANG, new Date().getHours(), e?.get<'settings'>('settings')?.name);
 }
 // ── data ──
 /** no language picked on this page yet: the one saved in the person's data, so the page and the Coach's own labels agree */
@@ -125,18 +85,18 @@ function followDataLang() {
   if (!langPick() && (saved === 'da' || saved === 'en') && saved !== LANG) { LANG = saved; words(); paintSheet(); }
 }
 function dataLine(at?: number) {
-  const w = e.all('session').length, f = e.all('food').length;
-  const s = w || f ? t('dataLine', { w: w === 1 ? t('w1') : t('wN', { n: w }), f: f === 1 ? t('f1') : t('fN', { n: f }) }) : t('dataNone');
+  const s = dataCounts(e, LANG);
   const when = at ? ` · ${t('updated', { t: new Date(at).toLocaleTimeString(LANG === 'da' ? 'da-DK' : 'en-GB', { hour: '2-digit', minute: '2-digit' }) })}` : '';
   $('#data').textContent = s + when;
   hello();
   $('#dataS').textContent = s;
 }
 /** copy old Aven in (one way). Returns what came over, or null when this phone has no old Aven data. */
-async function bringAven(data: unknown = readOldLocal()): Promise<string | null> {
+async function bringAven(data: unknown = readOldLocal(), o: { auto?: boolean } = {}): Promise<string | null> {
   if (!data) return null;
-  const r = dryRun(e, mapOld(data, { now: now(), tz: tz() }));
-  if (r.toAdd) await runImport(e, r);
+  // asked for by the person: what an Undo took back comes in again; the automatic one on open leaves an Undo alone
+  const r = await dryRun(e, mapOld(data, { now: now(), tz: tz() }), { revive: !o.auto });
+  if (r.toAdd && (await runImport(e, r)).status === 'failed') return t('importFailed');
   put(K.aven, '1');
   followDataLang();
   void keepWhenUseful(e);
@@ -169,7 +129,7 @@ function drawCo(m: Msg, anim = true) {
     <div class="tools">
       ${a.did.filter((d) => !d.undone).map((d) => `<button class="tbtn" data-undo="${esc(d.actionId)}">${t('undo')}</button>`).join('')}
       ${a.offer && !a.offer.applied ? `<button class="tbtn solid" data-apply>${t('apply')}: ${esc(a.offer.label)}</button>` : ''}
-      ${!a.more && last?.id === m.id ? `<button class="tbtn" data-more>${t('more')}</button>` : ''}
+      ${chat.canMore(m.id) ? `<button class="tbtn" data-more>${t('more')}</button>` : ''}
       <span class="th"><button class="thumb" data-thumb="up" aria-label="${t('good')}" aria-pressed="${a.thumb === 'up'}">${ICON.thumb}</button>
       <button class="thumb dn" data-thumb="down" aria-label="${t('bad')}" aria-pressed="${a.thumb === 'down'}">${ICON.thumb}</button></span>
     </div>`;
@@ -185,7 +145,7 @@ function drawNote(html: string, id = newId('n')) {
   log.append(el); rise(el);
   return el;
 }
-const redraw = (id: string) => { const m = msgs.find((x) => x.id === id); if (m?.a) drawCo(m); };
+const redraw = (id: string) => { const m = chat.msgs.find((x) => x.id === id); if (m?.a) drawCo(m); };
 
 // ── first run ──
 function welcome() {
@@ -202,7 +162,7 @@ function keyCard(after?: () => void) {
   f.addEventListener('submit', (ev) => {
     ev.preventDefault();
     const k = inp.value.trim();
-    if (!/^sk-ant-[\w-]{20,}$/.test(k)) { err.textContent = t('keyBad'); err.hidden = false; return; }
+    if (!looksLikeClaudeKey(k)) { err.textContent = t('keyBad'); err.hidden = false; return; }
     put(K.key, k); inp.value = ''; paintSheet();
     if (after) { el.remove(); after(); } else welcome();
   });
@@ -215,18 +175,15 @@ function avenCard() {
 }
 
 // ── talking ──
-let busy = false;
 async function talkTo(text: string, again?: HTMLElement) {
-  if (busy) return;
+  if (chat.busy) return;
   if (!get<string>(K.key, '')) { keyCard(() => talkTo(text)); toBottom(); return; }
-  busy = true; go.disabled = true;
-  if (!msgs.length) log.innerHTML = '';
+  go.disabled = true;
+  if (!chat.msgs.length) log.innerHTML = '';
   if (again) again.remove();
-  else { const me: Msg = { id: newId('m'), role: 'me', text, at: now() }; msgs.push(me); keep(); drawMe(me); }
+  else drawMe(chat.mine(text));
   const wait = drawNote('<div class="wait"><span class="dots"><i></i><i></i><i></i></span><small hidden></small></div>');
   toBottom();
-  const earlier = talk.convo.slice();
-  const offered = talk.pending.slice();
   let still = 0;
   // a big question goes to the strong model and can take half a minute: say so, so the wait reads as work, not a hang
   const onTier = (tier: string) => {
@@ -235,45 +192,20 @@ async function talkTo(text: string, again?: HTMLElement) {
     sm.textContent = t('bigWait'); sm.hidden = false; toBottom();
     still = window.setTimeout(() => { sm.style.opacity = '0'; setTimeout(() => { sm.textContent = t('stillWait'); sm.style.opacity = '1'; }, 300); }, 15000);
   };
-  let r: Awaited<ReturnType<typeof send>>;
-  try { r = await send(e, talk, text, { ask, now: now(), tz: tz(), lang: LANG, onTier }); } catch { r = { ok: false, error: LANG === 'da' ? 'Noget gik galt. Prøv igen.' : 'Something went wrong. Try again.', usd: 0 }; }
+  const r = await chat.answer(text, onTier);
   clearTimeout(still);
   wait.remove();
-  busy = false; go.disabled = false;
+  go.disabled = false;
   if (!r.ok) {
-    spend(r.usd, 0);
     const n = drawNote(`<span class="err">${esc(r.error)}</span> <button class="tbtn" data-retry>${t('retry')}</button>`);
     n.querySelector('[data-retry]')!.addEventListener('click', () => talkTo(text, n));
     toBottom();
     return;
   }
-  const a = r.answer;
-  spend(a.usd, 1);
-  const m: Msg = { id: newId('c'), role: 'co', text: a.shown.text, at: now(), a: {
-    tier: a.tier, model: a.model, said: text, earlier, facts: renderFacts(a.sheet),
-    did: a.shown.did.map((d) => ({ actionId: d.actionId, label: d.label })), ...(a.shown.offers[0] ? { offer: a.shown.offers[0] } : {}),
-    ...(a.shown.sources?.length ? { sources: a.shown.sources.map((s) => s.topic) } : {}),
-    slips: a.slips, retried: a.retried, fellBack: a.fellBack, usd: a.usd, ms: a.ms,
-  } };
-  const prev = last?.id;
-  last = { id: m.id, answer: a };
-  msgs.push(m); keep();
-  fresh.add(m.id);
-  if (prev) redraw(prev); // its More button goes
-  // an offer the person accepted in words is done: retire its Apply button so a tap can't apply it twice (Codex, PR #144)
-  for (const o of offered) {
-    if (!a.shown.did.some((d) => same(d.proposal, o.proposal))) continue;
-    const held = msgs.find((x) => x.a?.offer?.id === o.id);
-    if (held?.a?.offer && !held.a.offer.applied) { held.a.offer.applied = true; keep(); redraw(held.id); }
-  }
-  drawCo(m); toBottom();
-  if (a.shown.did.length) dataLine();
-}
-function spend(usd: number, n: number) {
-  const month = new Date().toISOString().slice(0, 7);
-  const s = get<{ m: string; usd: number; n: number }>(K.spend, { m: month, usd: 0, n: 0 });
-  const cur = s.m === month ? s : { m: month, usd: 0, n: 0 };
-  put(K.spend, { m: month, usd: cur.usd + usd, n: cur.n + n });
+  fresh.add(r.msg.id);
+  r.redraw.forEach(redraw); // the last answer's More button goes; an Apply accepted in words retires
+  drawCo(r.msg); toBottom();
+  if (r.msg.a!.did.length) dataLine();
 }
 
 // ── under an answer ──
@@ -282,51 +214,30 @@ log.addEventListener('click', async (ev) => {
   if (!b) return;
   if (b.hasAttribute('data-start')) { void talkTo(b.textContent!.trim()); return; }
   const id = b.closest<HTMLElement>('.msg')?.dataset.id;
-  const m = msgs.find((x) => x.id === id);
+  const m = chat.msgs.find((x) => x.id === id);
   if (!m?.a) return;
   const a = m.a;
   if (b.dataset.undo) {
-    const d = a.did.find((x) => x.actionId === b.dataset.undo)!;
-    const r = await e.undo(d.actionId, { source: 'coach' });
-    if (r.status === 'saved') { d.undone = true; toast(t('undone')); keep(); redraw(m.id); dataLine(); }
+    if (await chat.undo(m.id, b.dataset.undo)) { toast(t('undone')); redraw(m.id); dataLine(); }
     return;
   }
   if (b.hasAttribute('data-apply') && a.offer && !a.offer.applied) {
-    const c = check(a.offer.proposal, 'command', { records: e.allRecords(), now: now(), tz: tz() });
-    const r = c.ok ? await apply(e, c, a.offer.id, { now: now(), tz: tz() }) : { failed: c.reason };
-    if ('did' in r) {
-      a.offer.applied = true; a.did.push({ actionId: r.did.actionId, label: r.did.label, fresh: true });
-      // matched by the offer itself, not by `last` (which a reload clears): a later "yes" must never apply it twice (Codex, PR #144)
-      if (talk.pending.some((o) => o.id === a.offer!.id)) {
-        talk.pending = []; talk.lastDid = [a.offer.proposal.name];
-        const lt = talk.convo.at(-1); if (lt?.role === 'coach') lt.text += LANG === 'da' ? '\n\n(Personen trykkede Anvend.)' : '\n\n(The person tapped Apply.)';
-      }
-      keep(); redraw(m.id); dataLine();
-    } else toast(t('failedApply'));
+    if (await chat.apply(m.id)) { redraw(m.id); dataLine(); } else toast(t('failedApply'));
     return;
   }
-  if (b.hasAttribute('data-more') && last?.id === m.id) {
+  if (b.hasAttribute('data-more') && chat.canMore(m.id)) {
     b.disabled = true; b.innerHTML = '<span class="dots"><i></i><i></i><i></i></span>';
-    const x = await more(talk, last.answer, { ask, lang: LANG });
-    spend(x.usd, 0);
-    if (x.reply) { a.more = x.reply.say; keep(); redraw(m.id); } else { toast(x.error ?? ''); b.disabled = false; b.textContent = t('more'); }
+    const x = await chat.more(m.id);
+    if (x.ok) redraw(m.id); else { toast(x.error); b.disabled = false; b.textContent = t('more'); }
     return;
   }
   if (b.dataset.thumb) {
     const thumb = b.dataset.thumb as 'up' | 'down';
-    a.thumb = thumb; keep(); redraw(m.id);
+    chat.rate(m.id, thumb); paintSheet(); redraw(m.id);
     log.querySelector(`[data-id="${m.id}"] [data-thumb=${thumb}]`)?.classList.add('pop');
-    saveRating(m, thumb);
     if (thumb === 'down') askWhy(m); else toast(t('thanksUp'));
   }
 });
-function saveRating(m: Msg, thumb: 'up' | 'down', note?: string) {
-  const a = m.a!;
-  const r: Rating = { id: m.id, at: m.at, thumb, ...(note ? { note } : {}), lang: LANG, tier: a.tier, model: a.model, earlier: a.earlier, said: a.said, answer: m.text,
-    did: a.did.map((d) => d.label), offered: a.offer ? [a.offer.label] : [], ...(a.more ? { more: a.more } : {}), slips: a.slips, retried: a.retried, fellBack: a.fellBack, facts: a.facts, usd: a.usd, ms: a.ms };
-  put(FEEDBACK_KEY, rate(get<Rating[]>(FEEDBACK_KEY, []), r));
-  paintSheet();
-}
 function askWhy(m: Msg) {
   const el = log.querySelector<HTMLElement>(`[data-id="${m.id}"]`)!;
   const f = document.createElement('form');
@@ -335,25 +246,23 @@ function askWhy(m: Msg) {
   el.append(f);
   f.querySelector('input')!.focus({ preventScroll: true });
   toBottom();
-  f.addEventListener('submit', (ev) => { ev.preventDefault(); const v = f.querySelector('input')!.value.trim(); saveRating(m, 'down', v || undefined); f.remove(); toast(t('thanks')); });
+  f.addEventListener('submit', (ev) => { ev.preventDefault(); const v = f.querySelector('input')!.value.trim(); chat.rate(m.id, 'down', v || undefined); paintSheet(); f.remove(); toast(t('thanks')); });
 }
 
 // ── the message bar ──
 const fit = () => { say.style.height = 'auto'; say.style.height = Math.min(say.scrollHeight, 160) + 'px'; go.toggleAttribute('data-empty', !say.value.trim()); };
 say.addEventListener('input', fit);
 say.addEventListener('keydown', (ev) => { if (ev.key === 'Enter' && !ev.shiftKey && !matchMedia('(pointer: coarse)').matches) { ev.preventDefault(); $<HTMLFormElement>('#bar').requestSubmit(); } });
-$('#bar').addEventListener('submit', (ev) => { ev.preventDefault(); const v = say.value.trim(); if (!v || busy) return; /* busy: the draft stays (Codex, PR #144) */ say.value = ''; fit(); void talkTo(v); });
+$('#bar').addEventListener('submit', (ev) => { ev.preventDefault(); const v = say.value.trim(); if (!v || chat.busy) return; /* busy: the draft stays (Codex, PR #144) */ say.value = ''; fit(); void talkTo(v); });
 
 // ── settings ──
 function paintSheet() {
   $('#keyS').textContent = get<string>(K.key, '') ? t('keySet') : t('keyNone');
-  const list = get<Rating[]>(FEEDBACK_KEY, []);
-  const sent = get<number>(K.sent, 0);
-  $('#fbS').textContent = list.length ? t('fbS', { n: list.length === 1 ? t('r1') : t('rN', { n: list.length }), d: list.filter((r) => r.thumb === 'down').length, x: list.filter((r) => r.at > sent).length }) : t('fbNone');
-  $<HTMLButtonElement>('#fbB').disabled = !list.length;
-  const month = new Date().toISOString().slice(0, 7);
-  const s = get<{ m: string; usd: number; n: number }>(K.spend, { m: month, usd: 0, n: 0 });
-  $('#spendS').textContent = s.m === month ? t('spendS', { u: s.usd.toFixed(2), n: s.n }) : t('spendS', { u: '0.00', n: 0 });
+  const s = chat.summary();
+  const n = s.ratings.length;
+  $('#fbS').textContent = n ? t('fbS', { n: n === 1 ? t('r1') : t('rN', { n }), d: s.down, x: s.unsent }) : t('fbNone');
+  $<HTMLButtonElement>('#fbB').disabled = !n;
+  $('#spendS').textContent = t('spendS', { u: s.usd.toFixed(2), n: s.answers });
   document.querySelectorAll<HTMLButtonElement>('#langSeg button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.l === LANG)));
 }
 function words() {
@@ -385,14 +294,14 @@ $<HTMLInputElement>('#fileI').addEventListener('change', async (ev) => {
   toast((await bringAven(r.data)) ?? t('fileBad'));
 });
 $('#fbB').addEventListener('click', async () => {
-  const list = get<Rating[]>(FEEDBACK_KEY, []);
+  const list = chat.summary().ratings;
   if (!list.length) return;
   const name = feedbackName();
   const file = new File([JSON.stringify(feedbackFile(list), null, 1)], name, { type: 'application/json' });
   try {
     if (navigator.canShare?.({ files: [file] })) await navigator.share({ files: [file], title: name });
     else { const a = document.createElement('a'); a.href = URL.createObjectURL(file); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); }
-    put(K.sent, Math.max(...list.map((r) => r.at)));
+    chat.markSent(list);
     toast(t('exported', { n: list.length })); paintSheet();
   } catch { /* the share sheet was closed: nothing was sent */ }
 });
@@ -400,10 +309,10 @@ $('#langSeg').addEventListener('click', (ev) => {
   const l = (ev.target as HTMLElement).closest<HTMLButtonElement>('button')?.dataset.l;
   if (l !== 'en' && l !== 'da') return;
   LANG = l; try { localStorage.setItem('a2:lang', l); } catch { /* blocked: this session only */ } words(); paintSheet(); dataLine();
-  log.innerHTML = ''; if (msgs.length) msgs.forEach((m) => (m.role === 'me' ? drawMe(m, false) : drawCo(m, false))); else welcome();
+  log.innerHTML = ''; if (chat.msgs.length) chat.msgs.forEach((m) => (m.role === 'me' ? drawMe(m, false) : drawCo(m, false))); else welcome();
 });
 // never while an answer is on its way: it would land, and could act, in the new talk (Codex, PR #144)
-$('#newB').addEventListener('click', () => { if (busy) { toast(LANG === 'da' ? 'Vent på svaret først.' : 'Wait for the answer first.'); return; } talk = newTalk(); msgs = []; last = null; keep(); closeSheet(); welcome(); toast(t('cleared')); });
+$('#newB').addEventListener('click', () => { if (!chat.reset()) { toast(t('waitFirst')); return; } closeSheet(); welcome(); toast(t('cleared')); });
 
 // ── start ──
 words();
@@ -412,8 +321,8 @@ Engine.open().then(async (eng) => {
   e = eng;
   followDataLang();
   dataLine();
-  if (msgs.length) { msgs.forEach((m) => (m.role === 'me' ? drawMe(m, false) : drawCo(m, false))); toBottom(false); } else welcome();
+  if (chat.msgs.length) { chat.msgs.forEach((m) => (m.role === 'me' ? drawMe(m, false) : drawCo(m, false))); toBottom(false); } else welcome();
   // new workouts and food from old Aven come in on every open, once the person said yes
-  if (get<string>(K.aven, '') === '1') void bringAven().then(() => dataLine(now()));
+  if (get<string>(K.aven, '') === '1') void bringAven(undefined, { auto: true }).then(() => dataLine(now()));
   if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('./sw.js').catch(() => {});
-}).catch(() => { drawNote(`<span class="err">${LANG === 'da' ? 'Dataene kunne ikke åbnes. Luk appen og åbn den igen.' : "Your data couldn't be opened. Close the app and open it again."}</span>`); });
+}).catch(() => { drawNote(`<span class="err">${t('openFailed')}</span>`); });

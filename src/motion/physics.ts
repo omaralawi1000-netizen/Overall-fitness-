@@ -47,14 +47,21 @@ export function exactOvershoot(s: Spring): number {
  */
 export function appleSteps(s: Spring, from: number, to: number, velocity = 0, maxSteps = 600): number[] {
   'worklet';
-  const dt = 1 / 60;
+  // Fixed 1/60 s steps blow up on a very short, stiff spring (Codex found it, 3 Dec). Then each frame is split into
+  // equal smaller steps, still one position per frame. Springs of about 0.21 s and longer, every one the app uses and
+  // Apple's documented ones among them, still run in single steps exactly as Apple does.
+  // capped, so a zero-length spring (infinitely stiff) can't loop forever
+  const n = Math.min(1000, Math.max(1, Math.ceil((Math.sqrt(s.stiffness / s.mass) + s.damping / (2 * s.mass)) / 60)));
+  const dt = 1 / 60 / n;
   let x = from;
   let v = velocity;
   const out: number[] = [];
   for (let i = 0; i < maxSteps; i++) {
-    const a = (-s.stiffness * (x - to) - s.damping * v) / s.mass;
-    v += a * dt;
-    x += v * dt;
+    for (let k = 0; k < n; k++) {
+      const a = (-s.stiffness * (x - to) - s.damping * v) / s.mass;
+      v += a * dt;
+      x += v * dt;
+    }
     if (Math.abs(x - to) < 0.001 && Math.abs(v) < 0.001) {
       out.push(to);
       return out;
@@ -87,12 +94,30 @@ export function rubberBand(distance: number, size: number, c = 0.55): number {
   return distance < 0 ? -shown : shown;
 }
 
+/**
+ * How far the rubber band moves for each unit the finger moves, `distance` past the end (its slope): 0.55 at the edge,
+ * less the further out. A finger's speed times this is the view's own speed.
+ */
+export function rubberBandSlope(distance: number, size: number, c = 0.55): number {
+  'worklet';
+  const k = (Math.abs(distance) * c) / size + 1;
+  return c / (k * k);
+}
+
 /** Keep `value` within [min, max], rubber-banding the part outside. */
 export function rubberClamp(value: number, min: number, max: number, size: number): number {
   'worklet';
   if (value < min) return min + rubberBand(value - min, size);
   if (value > max) return max + rubberBand(value - max, size);
   return value;
+}
+
+/** rubberClamp's slope: 1 inside, the rubber band's slope outside. */
+export function rubberClampSlope(value: number, min: number, max: number, size: number): number {
+  'worklet';
+  if (value < min) return rubberBandSlope(value - min, size);
+  if (value > max) return rubberBandSlope(value - max, size);
+  return 1;
 }
 
 /** Of several resting points, the one closest to where a flick from `at` at `velocity` would land. */

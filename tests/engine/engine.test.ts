@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import fc from 'fast-check';
 import { IDBFactory } from 'fake-indexeddb';
-import { idbStore } from '../../src/engine/store';
+import { idbStore, type Store } from '../../src/engine/store';
 import { Engine } from '../../src/engine/engine';
 import type { NewRecord, Op } from '../../src/engine/plan';
 import { buildOn, isStale } from '../../src/engine/derived';
@@ -298,6 +298,20 @@ describe('saving states', () => {
   });
 });
 
+describe('history order', () => {
+  it('actions saved in the same millisecond keep the order they were saved in, also after a reload (found by Codex, 3 Dec)', async () => {
+    const { e } = await eng();
+    for (const id of ['tap-c', 'tap-b', 'tap-a']) await e.commit({ id, type: 'x', label: id, ops: [water(`w-${id}`, 1)] });
+    const u = await e.undo('tap-a');
+    const newestFirst = [u.action!.id, 'tap-a', 'tap-b', 'tap-c'];
+    expect(e.actions().map((a) => a.id)).toEqual(newestFirst);
+    await e.reload();
+    expect(e.actions().map((a) => a.id)).toEqual(newestFirst);
+    expect((await e.allActions()).map((a) => a.id)).toEqual([...newestFirst].reverse());
+    expect((await e.stored()).actions.map((a) => a.seq)).toEqual([1, 2, 3, 4]);
+  });
+});
+
 describe('the store underneath', () => {
   it('a transaction only touches the stores it named, and a read-only one changes nothing (both backends)', async () => {
     const db = await idbStore(new IDBFactory(), 'a2.scope');
@@ -305,6 +319,15 @@ describe('the store underneath', () => {
     await expect(db.tx(['records'], 'readonly', async (t) => { await t.put('records', { id: 'r' }); })).rejects.toThrow();
     await expect(db.tx(['records'], 'readonly', async (t) => { await t.delete('records', 'r'); })).rejects.toThrow();
     expect(await db.tx(['records', 'actions'], 'readonly', (t) => Promise.all([t.getAll('records'), t.getAll('actions')]))).toEqual([[], []]);
+  });
+
+  it('a transaction that gives up with writes still queued keeps none of them (both backends; Codex, 3 Dec)', async () => {
+    const db = await idbStore(new IDBFactory(), 'a2.giveup');
+    await expect(db.tx(['records'], 'readwrite', async (t) => {
+      for (const id of ['a', 'b', 'c']) void t.put('records', { id }).catch(() => undefined);
+      throw new Error('gave up');
+    })).rejects.toThrow('gave up');
+    expect(await db.tx(['records'], 'readonly', (t) => t.getAll('records'))).toEqual([]);
   });
 });
 
@@ -343,6 +366,23 @@ describe('schema and snapshots', () => {
     await (await eng({ idb, name, c })).e.setMeta('schema', 99);
     expect((await e.undo(a.action!.id)).error!.code).toBe('readOnly');
     expect((await e.stored()).records).toHaveLength(1);
+  });
+
+  it('a newer Aven 2 migrating at the moment this one opens is never written over (found by Codex, 3 Dec)', async () => {
+    const real = await idbStore(new IDBFactory(), 'a2.race');
+    let raced = false;
+    const store: Store = {
+      ...real,
+      // the other tab wins the race: it writes its newer version just before this one's first write
+      tx: async (stores, mode, fn) => {
+        if (!raced && mode === 'readwrite' && stores.includes('meta')) { raced = true; await real.tx(['meta'], 'readwrite', (t) => t.put('meta', 99, 'schema')); }
+        return real.tx(stores, mode, fn);
+      },
+    };
+    const e = await Engine.open({ store, now: clock().now, tz: () => TZ });
+    open.push(e);
+    expect(e.readOnly).toBe(true);
+    expect(await real.tx(['meta'], 'readonly', (t) => t.get('meta', 'schema'))).toBe(99);
   });
 
   it('keeps the last three last-known-good copies', async () => {

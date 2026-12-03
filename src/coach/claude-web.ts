@@ -16,6 +16,9 @@ export const WEB_PRICES: Record<string, { in: number; out: number; cacheRead: nu
   'claude-fable-5-2': { in: 8, out: 40, cacheRead: 0.2, cacheWrite: 10 },
 };
 
+/** What a pasted Claude API key looks like, checked before it is saved. */
+export const looksLikeClaudeKey = (k: string) => /^sk-ant-[\w-]{20,}$/.test(k);
+
 /** Gemini-style schema words (OBJECT, propertyOrdering, maxItems) as the plain JSON Schema Claude takes (= `toJsonSchema`). */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export function jsonSchema(s: any): any {

@@ -20,8 +20,10 @@ export type Op =
    * restore and import only: write a whole record as given (checked), keeping its own times; the revision goes up.
    * Decided against the database inside the transaction: `absent` writes only a record that isn't there (import);
    * `newer` also replaces a live one that is older (merge; something deleted here stays deleted); `always` (replace).
+   * `revive` (import): a record that an Undo removed counts as absent, so importing again after an Undo brings it back;
+   * one the person deleted stays deleted. The engine decides it inside the transaction, from the deleting action.
    */
-  | { op: 'put'; record: AnyRecord; when: 'absent' | 'newer' | 'always' };
+  | { op: 'put'; record: AnyRecord; when: 'absent' | 'newer' | 'always'; revive?: boolean };
 
 export interface Ctx { actionId: string; now: number; tz: string; source: Source }
 type Rec = Record<string, unknown> & { id: string; kind: Kind; rev: number };

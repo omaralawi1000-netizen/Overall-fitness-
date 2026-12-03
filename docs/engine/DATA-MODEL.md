@@ -142,7 +142,9 @@ Monday), display units (`kg`/`lb`, `km`/`mi`, `cm`/`in`), `restDefaultSec`, food
 
 ## 4. Every change goes through one action log
 - An **action** is one thing the person (or the Coach, or an import) did: `{ id, at, tz, source, type, label, changes,
-  undoes?, undoneBy?, group? }`. `label` is plain words ("Ticked set 2 of Bench press: 8 × 80 kg").
+  undoes?, undoneBy?, group?, seq? }`. `label` is plain words ("Ticked set 2 of Bench press: 8 × 80 kg").
+- **Order**: by time, then `seq` (a counter saved with each action in its own transaction), then id. So two actions in
+  the same millisecond keep the order they were saved in, and "undo the last one" is always the last one.
 - `changes` lists every record it touched, with only the fields that changed: `before` and `after`. A new record has no
   `before`; a deleted one gets `deleted` in `after`.
 - **The records and the action are written in the same database transaction.** Either both land or neither does, so the
@@ -196,7 +198,8 @@ Monday), display units (`kg`/`lb`, `km`/`mi`, `cm`/`in`), `restDefaultSec`, food
   import) a **last-known-good copy** of everything is saved in `snapshots`.
 - A database written by a newer version opens **read-only** in an older version: it never writes over data it doesn't
   understand. Every write checks the stored version inside its own transaction, so an older copy that was already open
-  (another tab, while the newer one migrated) stops before its next write, snapshots, restores and imports included.
+  (another tab, while the newer one migrated) stops before its next write, snapshots, restores, imports and its own
+  migration included.
 - **Backup file** (`a2-backup`): `{ app: 'a2-backup', format: 1, schema, exportedAt, counts, records, actions, checksum }`.
   The checksum is SHA-256 over the content, so a damaged or cut-off file is caught before anything is touched. Records
   and actions are read in one transaction, so a save landing meanwhile is either wholly in the file or not at all.
@@ -208,7 +211,8 @@ Monday), display units (`kg`/`lb`, `km`/`mi`, `cm`/`in`), `restDefaultSec`, food
 ## 8. Import from old Aven
 - **Sources**: old Aven's backup file, or the one-tap copy, which reads old Aven's saved data (`aven.v1`) on the same site.
   Both only read; nothing is ever written to an `aven…` key or database.
-- **Dry run first**: a report of what would come over, what is skipped and why, before anything is written.
+- **Dry run first**: a report of what would come over, what is skipped and why, before anything is written. It compares
+  with what is saved, not with the screen (which can show a change that then fails to save); the write decides again.
 - **What comes over**: workouts (sessions → session, slot and set records; ticked sets become `done`, the routine's targets
   become `planned`), custom exercises, routines and the plan, logged food (with its frozen numbers, estimate flag, quick
   entries), own foods, recipes and saved meals (→ `foodItem`; logged foods that came from one point at it), water, bodyweight, measurements, activities (wrestling and the rest), steps and health days, memory notes
@@ -217,7 +221,10 @@ Monday), display units (`kg`/`lb`, `km`/`mi`, `cm`/`in`), `restDefaultSec`, food
   remembered dictation choices and weight jumps (they come with the Food and Workout phases;
   importing again then adds them without duplicates), heavy-day catch-ups and target history (Coach phase), weekly
   reviews, daily notes, progress photos and the Coach chat archive (Progress and Coach phases), and demo data.
-- **Never duplicates**: ids come from the old ids. A record already here is left alone; one deleted here stays deleted.
+- **Never duplicates**: ids come from the old ids. A record already here is left alone; one the person deleted here stays
+  deleted; one an Undo took back (Undo of the import itself) comes back when the person imports again. The automatic
+  import on every open (Coach page) leaves an Undo alone. Old Aven makes every id unique; if a hand-edited file repeats
+  a set id within a workout, the repeat gets its exercise in the id and the first keeps the plain id.
 - **One action**: the whole import is one action, so one Undo takes it all back (records edited since are listed and
   left alone unless the person says otherwise).
 - Old records keep their own day; their time zone is the phone's at import time (old Aven didn't store one).

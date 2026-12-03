@@ -7,7 +7,7 @@ import { setsOf } from '../../src/engine/workout';
 import { MIGRATIONS, migrateRecord } from '../../src/engine/migrations';
 import { buildOn, isStale } from '../../src/engine/derived';
 import type { NewRecord } from '../../src/engine/plan';
-import { fresh, water, TZ } from './helpers';
+import { diskFull, fresh, water, TZ } from './helpers';
 import { oldBackupText, oldData } from './fixtures/oldBackup';
 
 const open: Engine[] = [];
@@ -272,7 +272,7 @@ describe('import from old Aven', () => {
   it('dry run first, then one action; importing again never duplicates; one Undo takes it all back', async () => {
     const { e } = await eng();
     const m = mapOld(oldData(), { now, tz: TZ });
-    const report = dryRun(e, m);
+    const report = await dryRun(e, m);
     expect(report.toAdd).toBe(m.records.length);
     expect(report.summary).toMatch(/^1 workout, 4 sets, 4 foods, 1 water/);
     expect(e.allRecords()).toHaveLength(0); // the dry run wrote nothing
@@ -281,16 +281,70 @@ describe('import from old Aven', () => {
     const s = e.get<'session'>('old:session:ses1')!;
     expect(setsOf(e.allRecords(), s.id).map((x) => x.sets.length)).toEqual([3, 1]);
 
-    const again = dryRun(e, mapOld(oldData(), { now: now + 1000, tz: TZ }));
+    const again = await dryRun(e, mapOld(oldData(), { now: now + 1000, tz: TZ }));
     expect(again).toMatchObject({ toAdd: 0, already: m.records.length });
     expect((await runImport(e, again)).status).toBe('noop');
 
     await e.commit({ type: 'x', label: 'x', ops: [{ op: 'delete', id: 'old:water:w1' }] });
-    expect(dryRun(e, mapOld(oldData(), { now, tz: TZ })).deletedHere).toBe(1); // deleted here stays deleted
+    expect((await dryRun(e, mapOld(oldData(), { now, tz: TZ }))).deletedHere).toBe(1); // deleted here stays deleted
 
     const u = await e.undo(r.action!.id, { skipConflicts: true });
     expect(u.status).toBe('saved');
     expect(e.allRecords().filter((x) => !x.deleted)).toHaveLength(0);
+  });
+
+  it('importing again after Undo brings it all back; what the person deleted stays deleted (found by Codex, 3 Dec)', async () => {
+    const { e } = await eng();
+    const m = mapOld(oldData(), { now, tz: TZ });
+    const first = await runImport(e, await dryRun(e, m));
+    await e.commit({ type: 'water.delete', label: 'x', ops: [{ op: 'delete', id: 'old:water:w1' }] });
+    expect((await e.undo(first.action!.id, { skipConflicts: true })).status).toBe('saved');
+    // the automatic import on every open leaves the Undo alone
+    const auto = await dryRun(e, m);
+    expect(auto).toMatchObject({ toAdd: 0, deletedHere: m.records.length });
+    expect((await runImport(e, auto)).status).toBe('noop');
+    // the person importing again brings it back
+    const again = await dryRun(e, m, { revive: true });
+    expect(again).toMatchObject({ toAdd: m.records.length - 1, deletedHere: 1, already: 0 });
+    const r = await runImport(e, again);
+    expect(r.status).toBe('saved');
+    expect(e.get('old:water:w1')!.deleted).toBeDefined();
+    expect(e.allRecords().filter((x) => !x.deleted)).toHaveLength(m.records.length - 1);
+    const s = e.get('old:session:ses1')!;
+    expect(s.rev).toBeGreaterThan(2); // the revision only ever goes up
+    expect((await e.undo(r.action!.id)).status).toBe('saved'); // and Undo takes the second import back too
+    expect(e.allRecords().filter((x) => !x.deleted)).toHaveLength(0);
+  });
+
+  it('the preview counts what is saved, not a change still being saved that then fails (found by Codex, 3 Dec)', async () => {
+    const { e } = await eng();
+    const m = mapOld(oldData(), { now, tz: TZ });
+    const id = m.records.find((r) => r.kind === 'water')!.id;
+    const restoreDisk = await diskFull();
+    const { result } = e.run({ type: 'x', label: 'x', ops: [{ op: 'put', record: m.records.find((r) => r.id === id)!, when: 'always' }] });
+    const report = await dryRun(e, m);
+    await result;
+    restoreDisk();
+    expect(report.toAdd).toBe(m.records.length);
+    await runImport(e, report);
+    expect(e.get(id)).toBeDefined();
+  });
+
+  it('two exercises whose sets share ids both come over whole; the first keeps its plain ids (found by Codex, 3 Dec)', async () => {
+    const d = oldData();
+    const [x1, x2] = d.sessions[0].exercises;
+    x2.sets = x1.sets.map((t) => ({ ...t, weightKg: 20 }));
+    x2.id = 'x1';
+    const m = mapOld(d, { now, tz: TZ });
+    const sets = m.records.filter((r) => r.kind === 'set');
+    expect(sets).toHaveLength(6);
+    expect(new Set(sets.map((r) => r.id)).size).toBe(6);
+    expect(sets.slice(0, 3).map((r) => r.id)).toEqual(['old:set:ses1:s1', 'old:set:ses1:s2', 'old:set:ses1:s3']);
+    const slots = m.records.filter((r) => r.kind === 'slot');
+    expect(new Set(slots.map((r) => r.id)).size).toBe(2);
+    const { e } = await eng();
+    await runImport(e, await dryRun(e, m));
+    expect(setsOf(e.allRecords(), 'old:session:ses1').map((x) => x.sets.length)).toEqual([3, 3]);
   });
 
   it('property: any half-broken or hand-edited old data never crashes the import, and every record it makes has an id and a kind', () => {
