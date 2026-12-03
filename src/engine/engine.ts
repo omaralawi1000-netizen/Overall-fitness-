@@ -303,15 +303,23 @@ export class Engine {
     return all.sort((a, b) => b.seq - a.seq);
   }
 
-  /** Run any migrations the stored data needs, after a last-known-good copy. Newer data than this code: read-only. */
+  /**
+   * Run any migrations the stored data needs, after a last-known-good copy. Newer data than this code: read-only.
+   * The version is read again inside the transaction that writes it, so another tab that migrated meanwhile (to a newer
+   * version, or to this one) is never written over (Codex, 3 Dec).
+   */
   private async migrate() {
     const stored = (await this.meta<number>('schema'));
-    if (stored === undefined) { await this.setMeta('schema', SCHEMA); return; }
-    if (stored > SCHEMA) { this.readOnly = true; return; }
     if (stored === SCHEMA) return;
-    await this.snapshot(`before migrating from schema ${stored} to ${SCHEMA}`);
+    if (stored !== undefined && stored > SCHEMA) { this.readOnly = true; return; }
+    if (stored !== undefined) {
+      try { await this.snapshot(`before migrating from schema ${stored} to ${SCHEMA}`); } catch (e) { if (this.readOnly) return; throw e; }
+    }
     await this.db.tx(['records', 'meta'], 'readwrite', async (t) => {
-      for (const r of (await t.getAll('records')) as Rec[]) await t.put('records', migrateRecord(r, stored, MIGRATIONS));
+      const now = await t.get('meta', 'schema');
+      if (typeof now === 'number' && now > SCHEMA) { this.readOnly = true; return; }
+      if (now === SCHEMA) return;
+      if (typeof now === 'number') for (const r of (await t.getAll('records')) as Rec[]) await t.put('records', migrateRecord(r, now, MIGRATIONS));
       await t.put('meta', SCHEMA, 'schema');
     });
   }

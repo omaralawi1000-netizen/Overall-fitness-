@@ -163,7 +163,7 @@ async function onRestore(mode: 'merge' | 'replace' | 'cancel') {
 let pendingImport: Report | null = null;
 async function showReport(data: unknown, photos = 0, chat = 0) {
   const m = mapOld(data, { now: Date.now(), tz: deviceTz(), photos, chat });
-  const r = await dryRun(e, m);
+  const r = await dryRun(e, m, { revive: true });
   pendingImport = r;
   $('import').innerHTML = `<p><b>Dry run (nothing written yet).</b> Old Aven holds ${esc(r.summary)}.</p>
     <p>Will add <b>${r.toAdd}</b>; already here ${r.already}; deleted here by you before (stays deleted) ${r.deletedHere}.</p>

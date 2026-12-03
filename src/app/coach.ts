@@ -40,7 +40,7 @@ const T = {
     did: 'Done', undo: 'Undo', undone: 'Undone', apply: 'Apply', more: 'More', good: 'Good answer', bad: 'Bad answer',
     whyP: 'What was wrong? (optional)', thanks: 'Saved. It becomes a test case.', thanksUp: 'Thanks.', retry: 'Try again', noKey: 'Add your Claude key first.',
     fbS: '{n} · {d} thumbs-down · {x} not sent yet', r1: '1 rating', rN: '{n} ratings', fbNone: 'No ratings yet', spendS: '${u} · {n} answers', exported: 'Saved {n} ratings to a file.', menu: 'Settings',
-    send: 'Send', cleared: 'New conversation started.', failedApply: "That change couldn't be made.", imported: 'Your Aven data is in.', fileBad: "That file isn't an old Aven backup. Nothing changed.",
+    send: 'Send', cleared: 'New conversation started.', failedApply: "That change couldn't be made.", imported: 'Your Aven data is in.', importFailed: "Your Aven data couldn't be brought in. Nothing changed.", fileBad: "That file isn't an old Aven backup. Nothing changed.",
   },
   da: {
     title: 'Coach', morning: 'Godmorgen', afternoon: 'God eftermiddag', evening: 'God aften', night: 'Sent oppe', bigWait: 'Et større spørgsmål. Jeg tænker det igennem, cirka et halvt minut.', stillWait: 'Stadig i gang. Planer tager længst.', settings: 'Indstillinger', keyH: 'Din Claude-nøgle', change: 'Skift', dataH: 'Dine Aven-data', refresh: 'Opdatér', fileH: 'Fra en backupfil',
@@ -55,7 +55,7 @@ const T = {
     did: 'Gjort', undo: 'Fortryd', undone: 'Fortrudt', apply: 'Anvend', more: 'Mere', good: 'Godt svar', bad: 'Dårligt svar',
     whyP: 'Hvad var galt? (valgfrit)', thanks: 'Gemt. Det bliver en testcase.', thanksUp: 'Tak.', retry: 'Prøv igen', noKey: 'Tilføj din Claude-nøgle først.',
     fbS: '{n} · {d} tommel ned · {x} ikke sendt endnu', r1: '1 vurdering', rN: '{n} vurderinger', fbNone: 'Ingen vurderinger endnu', spendS: '${u} · {n} svar', exported: '{n} vurderinger gemt i en fil.', menu: 'Indstillinger',
-    send: 'Send', cleared: 'Ny samtale startet.', failedApply: 'Den ændring kunne ikke laves.', imported: 'Dine Aven-data er hentet.', fileBad: 'Filen er ikke en backup fra gamle Aven. Intet er ændret.',
+    send: 'Send', cleared: 'Ny samtale startet.', failedApply: 'Den ændring kunne ikke laves.', imported: 'Dine Aven-data er hentet.', importFailed: 'Dine Aven-data kunne ikke hentes ind. Intet er ændret.', fileBad: 'Filen er ikke en backup fra gamle Aven. Intet er ændret.',
   },
 };
 type Key = keyof typeof T.en;
@@ -133,10 +133,11 @@ function dataLine(at?: number) {
   $('#dataS').textContent = s;
 }
 /** copy old Aven in (one way). Returns what came over, or null when this phone has no old Aven data. */
-async function bringAven(data: unknown = readOldLocal()): Promise<string | null> {
+async function bringAven(data: unknown = readOldLocal(), o: { auto?: boolean } = {}): Promise<string | null> {
   if (!data) return null;
-  const r = await dryRun(e, mapOld(data, { now: now(), tz: tz() }));
-  if (r.toAdd) await runImport(e, r);
+  // asked for by the person: what an Undo took back comes in again; the automatic one on open leaves an Undo alone
+  const r = await dryRun(e, mapOld(data, { now: now(), tz: tz() }), { revive: !o.auto });
+  if (r.toAdd && (await runImport(e, r)).status === 'failed') return t('importFailed');
   put(K.aven, '1');
   followDataLang();
   void keepWhenUseful(e);
@@ -414,6 +415,6 @@ Engine.open().then(async (eng) => {
   dataLine();
   if (msgs.length) { msgs.forEach((m) => (m.role === 'me' ? drawMe(m, false) : drawCo(m, false))); toBottom(false); } else welcome();
   // new workouts and food from old Aven come in on every open, once the person said yes
-  if (get<string>(K.aven, '') === '1') void bringAven().then(() => dataLine(now()));
+  if (get<string>(K.aven, '') === '1') void bringAven(undefined, { auto: true }).then(() => dataLine(now()));
   if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('./sw.js').catch(() => {});
 }).catch(() => { drawNote(`<span class="err">${LANG === 'da' ? 'Dataene kunne ikke åbnes. Luk appen og åbn den igen.' : "Your data couldn't be opened. Close the app and open it again."}</span>`); });

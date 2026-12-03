@@ -56,16 +56,19 @@ export async function sqliteStore(sql: Sql, name: string): Promise<Store> {
         // Statements run one after another, and the first failure stops the rest. SQLite may roll a transaction back
         // by itself on some errors (a full disk among them); a statement sent after that would run outside it and be
         // kept on its own (found by Codex, 3 Dec). So after a failure nothing more is sent, and the caller sees it.
-        let broken: unknown = null;
+        // `failed` is a flag of its own, so even an empty error (throw undefined) stops the rest
+        let failed = false;
+        let broken: unknown;
+        const fail = (e: unknown) => { if (!failed) { failed = true; broken = e; } };
         let chain: Promise<unknown> = Promise.resolve();
         const step = <R>(s: StoreName, write: boolean, f: () => Promise<R>): Promise<R> => {
           const p = chain.then(() => {
-            if (broken) throw broken;
+            if (failed) throw broken;
             // the same rules IndexedDB enforces by itself
             if (!stores.includes(s)) throw new Error(`${s} is not part of this transaction`);
             if (write && mode === 'readonly') throw new Error(`A read-only transaction can't change ${s}`);
             return f();
-          }).catch((e: unknown) => { broken ??= e; throw e; });
+          }).catch((e: unknown) => { fail(e); throw e; });
           chain = p.catch(() => undefined);
           return p;
         };
@@ -88,9 +91,16 @@ export async function sqliteStore(sql: Sql, name: string): Promise<Store> {
           }),
           delete: (s, k) => step(s, true, async () => { await q.run(`DELETE FROM ${s} WHERE ${TABLES[s].key} = ?`, [k]); }),
         };
-        const out = await fn(t);
+        let out: T;
+        try { out = await fn(t); } catch (e) {
+          // The caller gave up with statements still queued: none of them may run, and the one running must finish
+          // before the ROLLBACK, or it would land outside the transaction and be kept (Codex, 3 Dec).
+          fail(e);
+          await chain;
+          throw e;
+        }
         await chain;
-        if (broken) throw broken; // a failed statement the caller didn't wait for still fails the whole transaction
+        if (failed) throw broken; // a failed statement the caller didn't wait for still fails the whole transaction
         return out;
       });
       const p = queue.then(run, run);

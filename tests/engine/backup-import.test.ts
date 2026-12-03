@@ -299,7 +299,12 @@ describe('import from old Aven', () => {
     const first = await runImport(e, await dryRun(e, m));
     await e.commit({ type: 'water.delete', label: 'x', ops: [{ op: 'delete', id: 'old:water:w1' }] });
     expect((await e.undo(first.action!.id, { skipConflicts: true })).status).toBe('saved');
-    const again = await dryRun(e, m);
+    // the automatic import on every open leaves the Undo alone
+    const auto = await dryRun(e, m);
+    expect(auto).toMatchObject({ toAdd: 0, deletedHere: m.records.length });
+    expect((await runImport(e, auto)).status).toBe('noop');
+    // the person importing again brings it back
+    const again = await dryRun(e, m, { revive: true });
     expect(again).toMatchObject({ toAdd: m.records.length - 1, deletedHere: 1, already: 0 });
     const r = await runImport(e, again);
     expect(r.status).toBe('saved');

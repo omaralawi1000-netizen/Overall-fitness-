@@ -50,7 +50,8 @@ export function appleSteps(s: Spring, from: number, to: number, velocity = 0, ma
   // Fixed 1/60 s steps blow up on a very short, stiff spring (Codex found it, 3 Dec). Then each frame is split into
   // equal smaller steps, still one position per frame. Springs of about 0.21 s and longer, every one the app uses and
   // Apple's documented ones among them, still run in single steps exactly as Apple does.
-  const n = Math.max(1, Math.ceil((Math.sqrt(s.stiffness / s.mass) + s.damping / (2 * s.mass)) / 60));
+  // capped, so a zero-length spring (infinitely stiff) can't loop forever
+  const n = Math.min(1000, Math.max(1, Math.ceil((Math.sqrt(s.stiffness / s.mass) + s.damping / (2 * s.mass)) / 60)));
   const dt = 1 / 60 / n;
   let x = from;
   let v = velocity;

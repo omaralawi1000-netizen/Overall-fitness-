@@ -37,6 +37,8 @@ export interface Report {
   skipped: Skipped[];
   /** every record from old Aven: the caller passes the report back to `runImport`, whose write decides again */
   records: AnyRecord[];
+  /** the person asked for this import, so what an Undo took back comes in again (see dryRun) */
+  revive: boolean;
 }
 
 const num = (x: unknown): x is number => typeof x === 'number' && Number.isFinite(x);
@@ -117,9 +119,10 @@ export function mapOld(data: Any, o: { now: number; tz: string; photos?: number;
     push({ ...env(sid, s.startedAt, s.date), kind: 'session', name: str(s.name) ? s.name : 'Workout', state: 'finished',
       events: [{ type: 'start', at: s.startedAt }, { type: 'finish', at: ended }], startedAt: s.startedAt, endedAt: ended, pausedMs: num(s.pausedMs) ? s.pausedMs : 0,
       ...(str(s.routineId) ? { routineId: `old:routine:${s.routineId}` } : {}), ...(isDayKey(s.plannedDate) ? { plannedDay: s.plannedDate } : {}), ...(str(s.note) ? { note: s.note } : {}) } as Session, 'workouts');
-    // Old Aven's exercise and set ids are only unique within their exercise, so two exercises can share set ids. The
-    // first keeps the plain id (so an earlier import still matches and nothing doubles); a repeat gets its exercise in
-    // the id too, instead of overwriting the first (found by Codex, 3 Dec).
+    // Old Aven makes every id unique (uid: time, counter, random), so this only matters for a hand-edited file. If two
+    // exercises in it share set ids, the first keeps the plain id (so an earlier import still matches and nothing
+    // doubles) and a repeat gets its exercise in the id too, instead of overwriting the first (found by Codex, 3 Dec).
+    // Reordering such a file between two imports can still double those sets; not worth matching stored ids for.
     const seen = new Set<string>();
     const unique = (plain: string, longer: string) => { const id = seen.has(plain) ? longer : plain; seen.add(id); return id; };
     arr(s.exercises).forEach((x: Any, i: number) => {
@@ -303,27 +306,32 @@ export function mapOld(data: Any, o: { now: number; tz: string; photos?: number;
 /**
  * The dry run: what would come over, compared with what the database holds (not the screen's copy, which can show a
  * change that then fails to save). Writes nothing.
+ * `revive`: only when the person starts the import. Then a record an Undo took back comes in again; one they deleted
+ * stays deleted. The automatic import on every open leaves both alone, or it would quietly reverse an Undo (Codex, 3 Dec).
  */
-export async function dryRun(e: Engine, mapped: Mapped): Promise<Report> {
+export async function dryRun(e: Engine, mapped: Mapped, o: { revive?: boolean } = {}): Promise<Report> {
+  const revive = !!o.revive;
   const { records, actions } = await e.stored();
   const here = new Map(records.map((r) => [r.id, r]));
   const undos = new Set(actions.filter((a) => a.type === 'undo').map((a) => a.id));
   let toAdd = 0, already = 0, deletedHere = 0;
   for (const r of mapped.records) {
     const cur = here.get(r.id);
-    if (!cur || (cur.deleted && undos.has(cur.deleted.by))) toAdd++;
+    if (!cur || (revive && cur.deleted && undos.has(cur.deleted.by))) toAdd++;
     else if (cur.deleted) deletedHere++;
     else already++;
   }
   const found = countKinds(mapped.records);
-  return { found, summary: summarise(found), toAdd, already, deletedHere, skipped: mapped.skipped, records: mapped.records };
+  return { found, summary: summarise(found), toAdd, already, deletedHere, skipped: mapped.skipped, records: mapped.records, revive };
 }
 
 /** Write the import as one action (one Undo), after a last-known-good copy. Records that appeared meanwhile are left alone. */
 export async function runImport(e: Engine, report: Report, actionId = newId('i')): Promise<Result> {
   // decided again inside the write against the database: anything that appeared meanwhile is left alone
+  // nothing to add by the preview: no write, and above all no last-known-good copy pushing out the older ones (the Coach
+  // page brings old Aven in on every open)
   if (!report.toAdd) return { status: 'noop' };
-  const ops: Op[] = report.records.map((record) => ({ op: 'put', record, when: 'absent', revive: true }));
+  const ops: Op[] = report.records.map((record) => ({ op: 'put', record, when: 'absent', revive: report.revive }));
   try { await e.snapshot('before importing from old Aven'); } catch (err) { return { status: 'failed', error: asEngineError(err) }; }
   return e.commit({ id: actionId, type: 'import.oldAven', label: `Imported from old Aven: ${report.summary}`, source: 'import', ops });
 }

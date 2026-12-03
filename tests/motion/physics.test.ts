@@ -64,6 +64,10 @@ describe("Apple's fixed 1/60 s stepping", () => {
       expect(steps.every(Number.isFinite)).toBe(true);
     }
   });
+
+  it('a zero-length spring ends instead of looping forever', () => {
+    expect(appleSteps(appleSpring(0, 0), 0, 100).length).toBeLessThanOrEqual(600);
+  });
 });
 
 describe('flick projection (iOS deceleration)', () => {
