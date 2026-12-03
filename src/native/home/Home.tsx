@@ -161,7 +161,7 @@ function Page({ m, d, said, shrink, snap, places, onPlaces, onNext, onAction, on
                 <Pane ink={ink}>
                   <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' }}>
                     <Text style={[st.label, { color: ink.soft }]}>Food</Text>
-                    <Text style={[st.label, { color: ink.soft }]}>{d.kcalGoal.toLocaleString('en-GB')} kcal a day</Text>
+                    <Text style={[st.label, { color: ink.soft }]}>{d.kcalGoal - d.kcalLeft > 0 ? `${(d.kcalGoal - d.kcalLeft).toLocaleString('en-GB')} of ${d.kcalGoal.toLocaleString('en-GB')} eaten` : 'Nothing eaten yet'}</Text>
                   </View>
                   <Text style={{ color: ink.ink, marginTop: 6 }}>
                     <Text style={[st.num, { fontSize: 54, letterSpacing: -2 }]}>{d.kcalLeft.toLocaleString('en-GB')}</Text>

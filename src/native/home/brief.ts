@@ -72,7 +72,20 @@ export function moment({ d, hour, when }: MomentInput): Moment {
     };
   }
 
-  // Rest day (or a sport day without a gym routine).
+  // Rest day (or a sport day without a gym routine). With nothing logged yet today it says so plainly, instead of
+  // calling every number "behind" (it read as nagging at 20:00 on his phone, 3 Dec, when he simply hadn't logged).
+  const nothingLogged = d.kcalLeft >= d.kcalGoal && d.protein === 0 && d.waterMl === 0;
+  if (nothingLogged) {
+    return {
+      when, sky, d,
+      title: d.sport ? `${d.sport} today, no gym.` : 'Rest day.',
+      body: hour < 17
+        ? 'Nothing logged yet today. Eat well, drink plenty and let your body recover.'
+        : 'Nothing logged today. If you ate, add it now while you remember; then rest well.',
+      short: `${d.sport ?? 'Rest day'} · nothing logged yet`,
+      next: { label: 'Next', title: hour < 11 ? 'Breakfast' : hour < 17 ? 'Your next meal' : "Today's meals", detail: `${n(d.kcalGoal)} kcal and ${n(d.proteinGoal)} g of protein to aim for`, action: 'Log food' },
+    };
+  }
   return {
     when, sky, d,
     title: d.sport ? `${d.sport} today, no gym.` : 'Rest day.',
@@ -81,7 +94,7 @@ export function moment({ d, hour, when }: MomentInput): Moment {
       : `Eat well, walk a little and let your body recover. ${n(d.kcalLeft)} kcal left today.`,
     short: waterBehind ? `${d.sport ?? 'Rest day'} · water behind, ${litres(d.waterMl)} of ${litres(d.waterGoalMl)} L` : `${d.sport ?? 'Rest day'} · ${n(d.kcalLeft)} kcal left`,
     next: waterBehind
-      ? { label: 'Next', title: 'A glass of water', detail: `${litres(d.waterMl)} of ${litres(d.waterGoalMl)} litres so far`, action: 'Add water' }
+      ? { label: 'Next', title: 'A glass of water', detail: `${litres(Math.max(0, d.waterGoalMl - d.waterMl))} litres to go today`, action: 'Add water' }
       : { label: 'Next', title: 'Your next meal', detail: `${n(d.kcalLeft)} kcal left`, action: 'Log food' },
   };
 }
