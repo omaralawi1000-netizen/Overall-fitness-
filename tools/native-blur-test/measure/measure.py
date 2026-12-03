@@ -3,8 +3,9 @@
   python measure.py PKG LABEL [--action "input swipe ..."]... [--samples N]
 
 PKG is dev.aven2.blurtest (Compose) or dev.aven2.blurtest.rn (React Native). Each sample: clear the
-window's frame record in SurfaceFlinger, run the next action (cycling through --action), wait 1 s,
-read when each frame actually reached the screen. Then gfxinfo totals and a per-phase breakdown of
+window's frame record in SurfaceFlinger, run the next action (cycling through --action), wait --wait s (0.85 by default, so the whole
+window fits SurfaceFlinger's 128-frame history even with adb delay), read when each frame actually
+reached the screen, and say where in the window each late gap fell. Then gfxinfo totals and a per-phase breakdown of
 the slow frames (framestats). Actions are sent only while PKG is the app in front, so a crash never
 sends taps into another app. Set PHONE=ip:port if more than one device is connected.
 """
@@ -49,6 +50,7 @@ def main() -> None:
     ap.add_argument("pkg"); ap.add_argument("label")
     ap.add_argument("--action", action="append", default=[])
     ap.add_argument("--samples", type=int, default=5)
+    ap.add_argument("--wait", type=float, default=0.85)
     a = ap.parse_args()
     if not in_front(a.pkg):
         sys.exit(f"{a.pkg} is not the app in front; nothing sent")
@@ -63,7 +65,7 @@ def main() -> None:
         th = None
         if a.action:
             th = threading.Thread(target=sh, args=(a.action[i % len(a.action)],)); th.start()
-        time.sleep(1.05)
+        time.sleep(a.wait)
         t = present_times(sh(f"dumpsys SurfaceFlinger --latency '{L}'"))
         if th: th.join()
         if len(t) < 3:
@@ -71,8 +73,9 @@ def main() -> None:
         d = [(y - x) / 1e6 for x, y in zip(t, t[1:])]
         all_gaps += d
         span = (t[-1] - t[0]) / 1e9
-        print(f"  {len(t)} frames over {span:.2f}s = {len(t)/span:.0f} fps; median {statistics.median(d):.1f} ms; "
-              f"late (>{BUDGET_MS*1.5:.1f} ms) {sum(x > BUDGET_MS*1.5 for x in d)}; >21 ms {sum(x > 21 for x in d)}")
+        at = [round((t[k + 1] - t[0]) / 1e6) for k, x in enumerate(d) if x > BUDGET_MS * 1.5]
+        print(f"  {len(d)} gaps over {span:.2f}s = {len(d)/span:.0f} Hz; median {statistics.median(d):.1f} ms; "
+              f"late (>{BUDGET_MS*1.5:.1f} ms) {len(at)}" + (f" at {at} ms" if at else "") + f"; >21 ms {sum(x > 21 for x in d)}")
     if all_gaps:
         late = sum(x > BUDGET_MS * 1.5 for x in all_gaps)
         print(f"  total: {len(all_gaps)} frame gaps, {late} late ({100*late/len(all_gaps):.1f} %)")
