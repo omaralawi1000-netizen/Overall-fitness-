@@ -79,6 +79,8 @@ Built as rough canvas sketches, not builds, each playing mid-set, the tick and t
 Claude's recommendation: Drop, because it matches his 1 Dec picks for the material (swells when pressed, heavier as a set gets harder) and one tap on the object ticks the set. None reached his bar of 8.
 Rejected, all four (13:35): "All of them looks unpolished, and like they looked very, very like childish and very bad. I want something premium and actually like wow. Be creative, but still think fitness in mind, or gym."
 Reading: the ideas never got a fair look because the drawing was the problem. Objects hand-drawn in the browser (flat gradients, simple shapes) read as toys, whatever the idea. The next round needs real rendering (real materials and light), and the gym itself as the source of ideas.
+Next round, how (13:42, asked whether to use AI-rendered stills or free 3D): "Yes, you can do whatever you want, but make sure. It's actually beautiful, not just, it doesn't have to be realistic. And I want movement. So I think AI generated images is a bad idea. I want it to feel alive and everything like that."
+Reading: beautiful beats realistic; it has to move and feel alive, so live 3D scenes, no AI images.
 
 ### 2 Dec 2026: what was wrong, and the next direction (question pop-up)
 Picked in a question pop-up after both "alive" builds were deleted (option wording the AI's, the choice his):
