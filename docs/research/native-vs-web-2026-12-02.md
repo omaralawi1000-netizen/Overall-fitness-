@@ -79,7 +79,7 @@ What this means:
 
 Not checked: iPhone (needs a Mac or Expo's cloud build); a side-by-side of the two blurs at exactly the same scroll position.
 
-## The drag frame drops: a likely fix (3 Dec, morning)
+## The drag frame drops: cause and fix (3 Dec)
 Omar: "Okay, let's just go with it." (the go-ahead for this check, smoothness being very important to him). Measured with `tools/native-blur-test/measure/measure.py` (new: same SurfaceFlinger method, plus where each slow frame spent its time), run by `measure/drag-matrix.sh`: 8 one-second samples per row, swipes alternating up and down, nobody touching the phone (the swipes are sent by the PC), each app restarted fresh before each row.
 
 | Drag test, same moment | Late gaps between frames (over 12.5 ms) | gfxinfo janky |
@@ -102,3 +102,18 @@ Omar: "Okay, let's just go with it." (the go-ahead for this check, smoothness be
 - A row with "Moving: off" is not in the table: with nothing moving, Android sends no frames between swipes, so its numbers (about 70 fps) measure idle time, not smoothness.
 - **For the real app:** turn this setting on from the start, use gesture-handler's buttons everywhere, and re-run `drag-matrix.sh`-style checks on each heavy screen. Still to do on the phone: a real-finger drag, and a tap on the panel's button right after dragging it.
 - **Second opinions:** Fable (a Claude model) first, then one outside call to GPT (gpt-6.2-sol, about $0.014, from a cloud thread, verbatim in `native-drag-2026-12-03/gpt-review.md`). GPT's verdict: "sound with fixes": keep React Native, treat the setting as a promising default to confirm, not a proven fix. Its points are applied above. Its cheapest proof, an off, on, off test on builds where only the setting differs, plus taps after a drag, is ready as `measure/sitting.sh` and waits for the phone. The Codex check stays owed until Omar says to use it.
+
+### Proof run (3 Dec, 08:05; GPT's suggested test)
+Two builds that differ only in the setting (gesture-handler buttons in both), each checked on the phone by file hash, swapped back and forth, 8 swipes per row, the new 0.85 s window. Log: `native-drag-2026-12-03/sitting.log`.
+
+| Run | Late gaps (over 12.5 ms) | Samples with a late gap |
+|---|---|---|
+| Setting off, round 1 | 7 of 986 | 5 of 8 |
+| **Setting on, round 1** | **1 of 1,000** | 1 of 8 (the first swipe after opening) |
+| Setting off, round 2 | 7 of 908 | 6 of 8 |
+| **Setting on, round 2** | **1 of 897** | 1 of 8 (the first swipe after opening) |
+
+- **The drops follow the setting:** they go away when it is on and come back when it is off, twice, in alternating order. So the earlier result was not a change over the session. This is the evidence that the setting is the cause.
+- **Not quite zero:** with the setting on, the very first swipe after the app opens had one late gap, both times; every later swipe had none. Most likely first-use warm-up (a first-time cost, not checked). The earlier on-runs (0 of 1,008) used the longer window that may have missed it.
+- **Taps after a drag: 6 of 6 counted** in all three setups (setting on with gesture-handler buttons, setting on with React Native's own `Pressable`, setting off). The dropped-tap problem in Reanimated's docs did not show here, but these taps came 1.5 s after the panel stopped. The docs describe taps during or right after an animation, so gesture-handler buttons stay the rule.
+- Still not tested: a real finger, and flings.
