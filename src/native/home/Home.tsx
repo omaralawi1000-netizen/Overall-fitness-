@@ -6,7 +6,7 @@
 // their switches at the bottom: the brief hands over to a line at the top, and the scroll settles on the calm view or
 // the widgets. Not an approved design; the wallpaper is a stand-in. Everything moving is transform and opacity on the
 // UI thread, so it holds 120 Hz. Notes: docs/native-app.md.
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { StyleSheet, Text, View, useWindowDimensions, type StyleProp, type ViewStyle } from 'react-native';
 import Animated, {
   Easing, Extrapolation, interpolate, useAnimatedScrollHandler, useAnimatedStyle, useSharedValue, withDelay, withSpring, withTiming,
@@ -20,9 +20,10 @@ import { appEngine } from '../data/db';
 import { Glass, GlassBackdrop } from '../ui/Glass';
 import { Press } from '../ui/Press';
 import { exampleMoments, moment, type Moment } from './brief';
-import { DATA, F, INK, WALLPAPERS, type Ink } from './look';
+import { DATA, F, INK, WALLPAPERS, type Ink, type Tone } from './look';
 import { homeNumbers, type HomeNumbers } from './numbers';
 import { Pane } from './Pane';
+import { Places, type PlacesHandle } from './Places';
 import { Wallpaper } from './Wallpaper';
 
 export function Home({ lab }: { lab: ReactNode }) {
@@ -32,6 +33,7 @@ export function Home({ lab }: { lab: ReactNode }) {
   const [said, setSaid] = useState('');
   const [shrink, setShrink] = useState(true);
   const [snap, setSnap] = useState(true);
+  const [places, setPlaces] = useState(true);
   useEffect(() => {
     let off = () => {};
     void appEngine().then((eng) => { setE(eng); off = eng.subscribe(() => bump((x) => x + 1)); });
@@ -61,15 +63,15 @@ export function Home({ lab }: { lab: ReactNode }) {
     );
   }
   return (
-    <Page m={m} d={m.d} said={said} shrink={shrink} snap={snap}
+    <Page m={m} d={m.d} said={said} shrink={shrink} snap={snap} places={places} onPlaces={() => setPlaces((x) => !x)}
       onNext={() => { setI((x) => (x + 1) % moments.length); setSaid(''); }}
       onAction={(w) => setSaid(`"${w}" isn't built yet`)}
       onShrink={() => setShrink((x) => !x)} onSnap={() => setSnap((x) => !x)} onLab={() => setShowLab(true)} />
   );
 }
 
-function Page({ m, d, said, shrink, snap, onNext, onAction, onShrink, onSnap, onLab }: {
-  m: Moment; d: HomeNumbers; said: string; shrink: boolean; snap: boolean;
+function Page({ m, d, said, shrink, snap, places, onPlaces, onNext, onAction, onShrink, onSnap, onLab }: {
+  m: Moment; d: HomeNumbers; said: string; shrink: boolean; snap: boolean; places: boolean; onPlaces: () => void;
   onNext: () => void; onAction: (w: string) => void; onShrink: () => void; onSnap: () => void; onLab: () => void;
 }) {
   const insets = useSafeAreaInsets();
@@ -78,7 +80,13 @@ function Page({ m, d, said, shrink, snap, onNext, onAction, onShrink, onSnap, on
   const intro = useSharedValue(0);
   useEffect(() => { intro.value = withTiming(1, { duration: 1100, easing: Easing.out(Easing.cubic) }); }, [intro]);
   const onScroll = useAnimatedScrollHandler((ev) => { y.value = ev.contentOffset.y; });
-  const tone = WALLPAPERS[m.sky].tone;
+  // Places, the live wallpaper: shown once its picture is lit; its ink decides the text colour while it shows.
+  const placesRef = useRef<PlacesHandle>(null);
+  const [placesUp, setPlacesUp] = useState(false);
+  const [placesFailed, setPlacesFailed] = useState(false);
+  const [placesTone, setPlacesTone] = useState<Tone>('light');
+  const live = places && !placesFailed;
+  const tone = live && placesUp ? placesTone : WALLPAPERS[m.sky].tone;
   const ink = INK[tone];
   const firstView = height - insets.bottom - 196; // the next-thing card sits just below this
   // Where the widgets have fully arrived: the card has scrolled up to just under the line at the top.
@@ -167,11 +175,17 @@ function Page({ m, d, said, shrink, snap, onNext, onAction, onShrink, onSnap, on
                   <Text style={[st.caps, { color: ink.soft }]}>Try it with and without</Text>
                   <Toggle ink={ink} on={shrink} label="The brief hands over to a line at the top" onPress={onShrink} />
                   <Toggle ink={ink} on={snap} label="The scroll settles on the calm view or the widgets" onPress={onSnap} />
+                  {!placesFailed && <Toggle ink={ink} on={places} label="Your Places wallpaper (live) instead of the stand-in" onPress={onPlaces} />}
+                  {live && placesUp && (
+                    <Press label="Finish a workout: fly to the next place" onPress={() => placesRef.current?.finishWorkout()} style={[st.pill, { alignSelf: 'flex-start', backgroundColor: ink.track }]}>
+                      <Text style={{ color: ink.ink, fontSize: 15, fontFamily: F.medium }}>Finish a workout · next place</Text>
+                    </Press>
+                  )}
                   <Press label="Open the lab: sheet, data check, backups" onPress={onLab} style={[st.pill, { alignSelf: 'flex-start', backgroundColor: ink.track }]}>
                     <Text style={{ color: ink.ink, fontSize: 15, fontFamily: F.medium }}>Lab · sheet, data check, backups</Text>
                   </Press>
                   <Text style={[st.small, { color: ink.soft }]}>
-                    Stand-in wallpaper. {d.real ? 'Your numbers from this phone.' : 'Example numbers until you bring in a backup (Lab).'} Tap the brief for another moment of the day.
+                    {live && placesUp ? 'Places wallpaper, live.' : 'Stand-in wallpaper.'} {d.real ? 'Your numbers from this phone.' : 'Example numbers until you bring in a backup (Lab).'} Tap the brief for another moment of the day.
                   </Text>
                 </Pane>
               </Rise>
@@ -181,7 +195,8 @@ function Page({ m, d, said, shrink, snap, onNext, onAction, onShrink, onSnap, on
           <Toast text={said} ink={ink} bottom={insets.bottom + 18} />
         </>
       }>
-        <Wallpaper sky={m.sky} y={y} calmEnd={calmEnd} intro={intro}>
+        <Wallpaper sky={m.sky} y={y} calmEnd={calmEnd} intro={intro} liveShown={live && placesUp}
+          live={live ? <Places ref={placesRef} onReady={() => setPlacesUp(true)} onTone={setPlacesTone} onFail={() => setPlacesFailed(true)} /> : undefined}>
           <View pointerEvents="none" style={{ position: 'absolute', top: 0, left: 0, right: 0, height: briefTop + height * 0.42, backgroundImage: ink.scrim }} />
           <Brief m={m} ink={ink} y={y} calmEnd={calmEnd} top={briefTop} shrink={shrink} />
         </Wallpaper>

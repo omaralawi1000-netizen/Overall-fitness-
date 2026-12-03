@@ -8,13 +8,16 @@
 import { useEffect, type ReactNode } from 'react';
 import { StyleSheet, useWindowDimensions } from 'react-native';
 import Animated, { Extrapolation, interpolate, useAnimatedStyle, useSharedValue, withTiming, type SharedValue } from 'react-native-reanimated';
+import { Glass, GlassBackdrop } from '../ui/Glass';
 import type { Sky } from './brief';
 import { PUSH, WALLPAPERS } from './look';
 
 const SKIES = Object.keys(WALLPAPERS) as Sky[];
 
-export function Wallpaper({ sky, y, calmEnd, intro, children }: {
+export function Wallpaper({ sky, y, calmEnd, intro, live, liveShown, children }: {
   sky: Sky; y: SharedValue<number>; calmEnd: number; intro: SharedValue<number>;
+  /** A live wallpaper (Places) drawn over the stand-in once `liveShown`; it sinks back and blurs the same way. */
+  live?: ReactNode; liveShown?: boolean;
   /** Drawn on the picture (the brief), so it sinks back with it. */
   children?: ReactNode;
 }) {
@@ -32,6 +35,9 @@ export function Wallpaper({ sky, y, calmEnd, intro, children }: {
   });
   const blur = useAnimatedStyle(() => ({ opacity: interpolate(y.value, [0, calmEnd * 0.75], [0, 1], Extrapolation.CLAMP) }));
   const dim = useAnimatedStyle(() => ({ opacity: interpolate(y.value, [0, calmEnd], [0, PUSH.dim], Extrapolation.CLAMP) }));
+  const shown = useSharedValue(0);
+  useEffect(() => { shown.value = withTiming(liveShown ? 1 : 0, { duration: 900 }); }, [liveShown, shown]);
+  const liveIn = useAnimatedStyle(() => ({ opacity: shown.value }));
   const room = useAnimatedStyle(() => ({ opacity: interpolate(y.value, [0, calmEnd], [0, 0.4], Extrapolation.CLAMP) }));
 
   return (
@@ -48,6 +54,16 @@ export function Wallpaper({ sky, y, calmEnd, intro, children }: {
         <Animated.View style={[box, blur]}>
           {SKIES.map((k) => <SkyLayer key={k} on={k === sky} source={WALLPAPERS[k].blur} box={box} />)}
         </Animated.View>
+        {live != null && (
+          // A live picture has no blurred copy, so a full-size pane of glass over it fades in instead: one live blur.
+          <Animated.View pointerEvents="none" style={[box, liveIn]}>
+            <GlassBackdrop background={WALLPAPERS[sky].base} glass={
+              <Animated.View pointerEvents="none" style={[box, blur]}><Glass blur={22} radius={0} style={box} /></Animated.View>
+            }>
+              {live}
+            </GlassBackdrop>
+          </Animated.View>
+        )}
         {children}
         <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: WALLPAPERS[sky].base }, dim]} />
       </Animated.View>

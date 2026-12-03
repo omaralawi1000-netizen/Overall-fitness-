@@ -1,0 +1,76 @@
+// Omar's "Places" wallpaper (handed over 3 Dec, v10): 13 photo places with sky, weather, sun, moon and motion drawn
+// live in WebGL2. First step into the app: the page itself, running in a WebView behind the home, so it can be felt
+// and measured on his phone before deciding whether to rebuild its drawing natively. The page and its pictures are
+// copied into the app at build time by plugins/withPlaces.js; if they are missing the home keeps the stand-in sky.
+//
+// The page's own overlay (date, coach text, ask bar, tabs, demo panel) is hidden: the app draws its own. Two things
+// come back from the page: "ready" once the picture is on screen, and its ink (dark or light text), which the page
+// picks every frame from the real contrast under the text rows (window.__ink).
+import { forwardRef, useImperativeHandle, useRef, type ComponentType, type Ref } from 'react';
+import { StyleSheet } from 'react-native';
+import { WebView, type WebViewMessageEvent } from 'react-native-webview';
+import type { AndroidWebViewProps } from 'react-native-webview/lib/WebViewTypes';
+import type { Tone } from './look';
+
+// WebView's own props type joins the iOS, Android and Windows props, and under React Native 0.88's types that join
+// collapses to `never` (14.0.1). This app is Android only, so it is typed with the Android props alone.
+const AndroidWebView = WebView as unknown as ComponentType<AndroidWebViewProps & { ref?: Ref<WebView> }>;
+
+export interface PlacesHandle {
+  /** Fly to the next place, as finishing a workout will (the page's own demo button for now). */
+  finishWorkout: () => void;
+}
+
+const HIDE_UI = `(function () {
+  var s = document.createElement('style');
+  s.textContent = '#ui { visibility: hidden !important; }';
+  document.documentElement.appendChild(s);
+})(); true;`;
+
+// Tell the app when the picture is lit, and whenever the page's ink flips between dark and light.
+const WATCH = `(function () {
+  var post = function (m) { window.ReactNativeWebView.postMessage(JSON.stringify(m)); };
+  var ready = false, ink = null;
+  setInterval(function () {
+    var c = document.getElementById('c');
+    if (!ready && c && c.classList.contains('lit')) { ready = true; post({ ready: true }); }
+    var i = window.__ink;
+    if (i && i.dark !== ink) { ink = i.dark; post({ ink: i.dark ? 'light' : 'dark' }); }
+  }, 300);
+})(); true;`;
+
+export const Places = forwardRef<PlacesHandle, { onReady: () => void; onTone: (t: Tone) => void; onFail: () => void }>(
+  function Places({ onReady, onTone, onFail }, ref) {
+    const web = useRef<WebView>(null);
+    useImperativeHandle(ref, () => ({
+      finishWorkout: () => web.current?.injectJavaScript(`document.getElementById('fin').click(); true;`),
+    }));
+    return (
+      <AndroidWebView
+        ref={web}
+        source={{ uri: 'file:///android_asset/places/index.html' }}
+        originWhitelist={['*']}
+        allowFileAccess
+        allowFileAccessFromFileURLs
+        allowUniversalAccessFromFileURLs
+        domStorageEnabled
+        injectedJavaScriptBeforeContentLoaded={HIDE_UI}
+        injectedJavaScript={WATCH}
+        onMessage={(e: WebViewMessageEvent) => {
+          try {
+            const m = JSON.parse(e.nativeEvent.data) as { ready?: boolean; ink?: Tone };
+            if (m.ready) onReady();
+            if (m.ink) onTone(m.ink);
+          } catch { /* not ours */ }
+        }}
+        onError={onFail}
+        onHttpError={onFail}
+        overScrollMode="never"
+        showsVerticalScrollIndicator={false}
+        setSupportMultipleWindows={false}
+        webviewDebuggingEnabled
+        style={[StyleSheet.absoluteFill, { backgroundColor: 'transparent' }]}
+      />
+    );
+  },
+);

@@ -11,6 +11,7 @@
     },
     "plugins": [
       "./plugins/withPhoneSetup.js",
+      "./plugins/withPlaces.js",
       "expo-sqlite",
       "expo-sharing",
       "expo-secure-store",
