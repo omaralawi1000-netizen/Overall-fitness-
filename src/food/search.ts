@@ -159,8 +159,10 @@ export interface SearchOptions {
   limit?: number;
   /** extra points for a food, e.g. 0.1 for one you logged recently, 0.15 for a favourite */
   boost?: (food: Food) => number;
-  /** search these instead of the built-in library (your own foods are added this way) */
+  /** search these instead of the built-in library */
   foods?: Food[];
+  /** search these as well as the library (foods only your log knows: see recent.ts) */
+  extra?: Food[];
 }
 
 /** Foods matching what was typed or said, best first. Empty for an empty query. */
@@ -168,7 +170,8 @@ export function searchFoods(raw: string, o: SearchOptions = {}): Hit[] {
   const q = searchQuery(raw);
   const forms = [q, ...queryVariants(q)].map((s) => ({ toks: tokens(s), fold: sfold(s), join: glue(s) })).filter((f) => f.toks.length);
   if (!forms.length) return [];
-  const entries = o.foods ? o.foods.map(entry) : (index ??= allFoods().map(entry));
+  const base = o.foods ? o.foods.map(entry) : (index ??= allFoods().map(entry));
+  const entries = o.extra?.length ? [...base, ...o.extra.map(entry)] : base;
   // the quick filter: some word of the query starts a word of the food (or the glued query is inside a glued name)
   const starts = [...new Set(forms.flatMap((f) => f.toks.map((t) => ` ${t.slice(0, Math.min(3, t.length))}`)))];
   const out: Hit[] = [];

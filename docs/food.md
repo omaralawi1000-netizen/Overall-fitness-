@@ -47,7 +47,7 @@ the Coach agree.
 1. Food database + offline search (DTU + products + old portions and words), with tests.
 2. Logging: log, change, delete with Undo, from a picked food or from words.
 3. Totals for a day, a meal and a week, for the app and the Coach.
-4. Barcode (offline pack first, then online), own foods, recipes, saved meals, refreshing the product pack.
+4. Barcode (offline pack first, then online), usual foods from the log; then own foods, recipes, saved meals, refreshing the product pack.
 
 ### Stage 2 done (3 Dec): logging
 `src/food/log.ts`, tests `tests/food/log.test.ts`. Each function returns one engine action for `engine.run()`: log one or
@@ -72,6 +72,17 @@ engine: saved, back after closing and reopening, Undo restores the old numbers. 
 are 3 or more, otherwise they say they're only what was logged. "Left of a target" is an "at most" while the day is
 open. The Coach's fact sheet (`src/coach/facts.ts`) now gets its per-day food totals from here, so the app and the
 Coach can't add up differently; its tests and outputs are unchanged.
+
+### Stage 4, first half (3 Dec): barcode, online lookup, your usual foods
+- `src/food/online.ts`: a barcode is looked up in the offline pack first, then on Open Food Facts (free, no key).
+  Name search online only when the offline search has nothing: Danish products first, then anywhere, at most 8 a
+  minute (their limit is about 10). Crowd data whose calories don't match its own macros is left out. Results say
+  plainly: found, not found, busy, or no internet. The fetch is passed in, so tests never touch the network.
+- `src/food/recent.ts`: your usual foods come from your own log (no new storage): what you eat often and lately gets a
+  search boost, and a product looked up online once can be found again offline, because its numbers are in the log.
+- **Still to do, needs one engine change:** your own foods, recipes and saved meals need a new record kind in the
+  engine (with backup and restore). The engine belongs to the phone-app thread, so this waits until it's agreed there.
+  Also later: refreshing the product pack from the Open Food Facts dump.
 
 ### Harsh score before starting (3 Dec, Claude): 7 of 10
 Strong: official measured Danish data instead of numbers typed from memory, everything offline, built on the engine

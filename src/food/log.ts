@@ -161,7 +161,7 @@ export interface FoodPick {
 export interface Reading { picks: FoodPick[]; unread: string[]; meal?: Meal }
 
 /** What was said or typed, read into foods and amounts. Nothing is logged here. */
-export function readFood(text: string, o: Pick<SearchOptions, 'boost' | 'foods'> = {}): Reading {
+export function readFood(text: string, o: Pick<SearchOptions, 'boost' | 'foods' | 'extra'> = {}): Reading {
   const u = understand(text);
   const food = u.kind === 'food' ? u : u.kind === 'ask' && u.why === 'partial' ? u.options?.find((x) => x.kind === 'food') : undefined;
   if (!food || food.kind !== 'food') return { picks: [], unread: text.trim() ? [text.trim()] : [] };
