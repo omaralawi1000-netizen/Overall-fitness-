@@ -9,6 +9,9 @@
       "package": "dev.aven2.app",
       "predictiveBackGestureEnabled": false
     },
-    "plugins": ["./plugins/withPhoneSetup.js"]
+    "plugins": [
+      "./plugins/withPhoneSetup.js",
+      "expo-sqlite"
+    ]
   }
 }

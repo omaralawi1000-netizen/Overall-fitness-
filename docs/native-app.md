@@ -5,7 +5,7 @@ Omar, 3 Dec, on setting up the real React Native app: "Yes, set up everything pr
 The look is not decided. Omar is having the home-screen wallpapers made elsewhere and has not chosen icons or layout. Until he has seen a rough version on his phone and said yes, every screen in the app is a plain placeholder, labelled as one.
 
 ## Where things are
-- `src/native/`: the Expo app. `App.tsx` is the placeholder screen. `ui/` holds the building blocks every real screen will use: `Press` (every tap), `Glass` and `GlassBackdrop` (live blur), `Sheet` (drag, flick, catch, rubber band), `FrameMeter` (a building tool, not part of any design). `plugins/withPhoneSetup.js` builds for the phone's chip and asks for its fastest refresh rate (120 Hz).
+- `src/native/`: the Expo app. `App.tsx` is the placeholder screen. `data/` connects the shared engine to the phone's SQLite (stage 2). `ui/` holds the building blocks every real screen will use: `Press` (every tap), `Glass` and `GlassBackdrop` (live blur), `Sheet` (drag, flick, catch, rubber band), `FrameMeter` (a building tool, not part of any design). `plugins/withPhoneSetup.js` builds for the phone's chip and asks for its fastest refresh rate (120 Hz).
 - `src/motion/`: plain TypeScript shared by the app and the tests. `physics.ts` is Apple's motion physics; `tokens.ts` the starting springs and press values. Tests: `tests/motion/physics.test.ts`.
 - `tools/native-app/run.bat`: Omar double-clicks it with the phone connected. It copies the source to `D:\aven2-build\app` (C: is nearly full), installs the packages, checks the types, builds a release app and puts "Aven 2" on the phone. `run.bat build` only builds.
 
@@ -28,7 +28,12 @@ Omar thought it holds something that can copy animations exactly, from Apple or 
 
 ## Stages
 1. **Foundation (done 3 Dec, this branch).** The Expo app, the motion module with tests, `Press`, `Glass`, `Sheet`, `FrameMeter`, the placeholder screen, the double-click build.
-2. **Data and offline saving.** The engine keeps its records in IndexedDB, which React Native does not have. The plan: give the engine a small storage interface with two backends, today's IndexedDB one (unchanged behaviour on the web) and an SQLite one for the app (expo-sqlite), and run the whole engine test suite against both. Old Aven comes in through its backup file (the one-tap copy reads the web app's storage, which a phone app can't see). A backup file out through the phone's share sheet. This is the riskiest step (Omar's data), so it gets Opus and an outside check before it is called done.
+2. **Data and offline saving (in progress, 3 Dec).** Done so far:
+   - The engine talks to one small storage interface (`src/engine/store.ts`) with two backends: IndexedDB for the web (the old code, moved, same behaviour) and SQLite for the app (`src/engine/sqlite.ts`, same four stores, each value as JSON text, actions read back by time then id, like IndexedDB's index).
+   - The engine, workout, backup-import and app-store test suites run a second time on SQLite (`tests/engine/sqlite-backend.test.ts`, Node's built-in SQLite) and all pass. A full disk is now also recognised from SQLite's own error ("database or disk is full"), so the phone shows the same "out of space" message; the two full-disk tests fail the way each backend really fails (`diskFull` in `tests/engine/helpers.ts`).
+   - In the app: `src/native/data/expoSql.ts` (expo-sqlite, each engine transaction on its own exclusive connection, WAL with full sync so a crash never leaves a half-written file) and `src/native/data/polyfills.ts` (what Hermes may lack: secure random ids and SHA-256 via expo-crypto, `structuredClone` as a JSON copy, which is exact because the engine only keeps plain JSON data).
+   - The placeholder sheet runs a data check on every launch, on the phone, in a throwaway database (`src/native/data/selfTest.ts`): time zones, a save, the save still there after reopening, undo, a backup with its checksum.
+   Still to do: the real database and its start-up, old Aven in through its backup file (the one-tap copy reads the web app's storage, which a phone app can't see), a backup out through the share sheet, and an outside check before calling it done (Omar's data).
 3. **The Coach in the app.** The Coach code is plain TypeScript and calls Claude with `fetch`, which React Native has. The key goes in the phone's secure storage. The exam must score the same before and after.
 4. **Screens.** Only after Omar's wallpapers and his yes on a rough version on his phone.
 

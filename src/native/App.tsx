@@ -1,7 +1,7 @@
 // PLACEHOLDER, NOT A DESIGN. This screen only proves the foundation works on the phone: live glass over moving content,
 // a press that answers on the next frame, a sheet with Apple's physics, and a frame meter. Plain greys on purpose.
 // The real look waits for Omar's wallpapers and his yes on a rough version (docs/native-app.md).
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
@@ -10,6 +10,7 @@ import { Glass, GlassBackdrop } from './ui/Glass';
 import { Press } from './ui/Press';
 import { Sheet } from './ui/Sheet';
 import { FrameMeter } from './ui/FrameMeter';
+import { dataSelfTest } from './data/selfTest';
 
 const Page = '#E6E6E6';
 const Ink = '#1A1A1A';
@@ -30,6 +31,8 @@ function Placeholder() {
   const insets = useSafeAreaInsets();
   const { height } = useWindowDimensions();
   const [taps, setTaps] = useState(0);
+  const [data, setData] = useState('Data check: running…');
+  useEffect(() => { void dataSelfTest().then((r) => setData([`Data check: ${r.ok ? 'passed' : 'FAILED'}`, ...r.lines].join('\n'))); }, []);
   const barTop = insets.top + 8;
   const listTop = barTop + 56 + 12;
   const sheetStops = [listTop, height - insets.bottom - 380, height - insets.bottom - 200];
@@ -52,6 +55,7 @@ function Placeholder() {
                 <Press label="Count a tap" onPress={() => setTaps((t) => t + 1)} style={styles.button}>
                   <Text style={styles.buttonText}>Tap · {taps}</Text>
                 </Press>
+                <Text style={[styles.small, { marginTop: 20 }]} testID="data-check">{data}</Text>
               </Glass>
             </Sheet>
           </>
