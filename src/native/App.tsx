@@ -1,0 +1,82 @@
+// PLACEHOLDER, NOT A DESIGN. This screen only proves the foundation works on the phone: live glass over moving content,
+// a press that answers on the next frame, a sheet with Apple's physics, and a frame meter. Plain greys on purpose.
+// The real look waits for Omar's wallpapers and his yes on a rough version (docs/native-app.md).
+import { useState } from 'react';
+import { ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { StatusBar } from 'expo-status-bar';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
+import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Glass, GlassBackdrop } from './ui/Glass';
+import { Press } from './ui/Press';
+import { Sheet } from './ui/Sheet';
+import { FrameMeter } from './ui/FrameMeter';
+
+const Page = '#E6E6E6';
+const Ink = '#1A1A1A';
+const Soft = '#6B6B6B';
+
+export default function App() {
+  return (
+    <GestureHandlerRootView style={{ flex: 1 }}>
+      <SafeAreaProvider>
+        <StatusBar style="dark" />
+        <Placeholder />
+      </SafeAreaProvider>
+    </GestureHandlerRootView>
+  );
+}
+
+function Placeholder() {
+  const insets = useSafeAreaInsets();
+  const { height } = useWindowDimensions();
+  const [taps, setTaps] = useState(0);
+  const barTop = insets.top + 8;
+  const listTop = barTop + 56 + 12;
+  const sheetStops = [listTop, height - insets.bottom - 260, height - insets.bottom - 96];
+
+  return (
+    <View style={{ flex: 1 }}>
+      <GlassBackdrop
+        background={Page}
+        glass={
+          <>
+            <Glass tint="rgba(255,255,255,0.4)" style={[styles.bar, { top: barTop }]}>
+              <Text style={styles.barText}>Placeholder · not a design</Text>
+              <FrameMeter style={styles.small} />
+            </Glass>
+            <Sheet stops={sheetStops} style={{ height: height - listTop, marginHorizontal: 12 }}>
+              <Glass tint="rgba(255,255,255,0.4)" style={{ flex: 1, padding: 20 }}>
+                <View style={styles.grip} />
+                <Text style={styles.h}>A sheet with Apple's physics</Text>
+                <Text style={styles.small}>Drag it, flick it, catch it mid-flight, pull it past its ends.</Text>
+                <Press label="Count a tap" onPress={() => setTaps((t) => t + 1)} style={styles.button}>
+                  <Text style={styles.buttonText}>Tap · {taps}</Text>
+                </Press>
+              </Glass>
+            </Sheet>
+          </>
+        }
+      >
+        <ScrollView contentContainerStyle={{ paddingTop: listTop, paddingBottom: 320, paddingHorizontal: 16, gap: 12 }}>
+          {Array.from({ length: 40 }, (_, i) => (
+            <View key={i} style={[styles.card, { backgroundColor: i % 3 === 0 ? '#BDBDBD' : i % 3 === 1 ? '#FFFFFF' : '#8C8C8C' }]}>
+              <Text style={[styles.h, { color: i % 3 === 2 ? '#FFFFFF' : Ink }]}>Row {i + 1}</Text>
+              <Text style={[styles.small, { color: i % 3 === 2 ? '#F0F0F0' : Soft }]}>Text under the glass should blur, never show through sharp.</Text>
+            </View>
+          ))}
+        </ScrollView>
+      </GlassBackdrop>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  bar: { position: 'absolute', left: 12, right: 12, height: 56, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 20 },
+  barText: { color: Ink, fontSize: 15, fontWeight: '600' },
+  small: { color: Soft, fontSize: 13 },
+  h: { color: Ink, fontSize: 18, fontWeight: '600', marginBottom: 4 },
+  card: { height: 96, borderRadius: 20, padding: 18, justifyContent: 'flex-end' },
+  grip: { alignSelf: 'center', width: 40, height: 5, borderRadius: 3, backgroundColor: 'rgba(0,0,0,0.25)', marginBottom: 16 },
+  button: { marginTop: 20, height: 64, borderRadius: 32, backgroundColor: Ink, alignItems: 'center', justifyContent: 'center' },
+  buttonText: { color: '#FFFFFF', fontSize: 18, fontWeight: '600' },
+});
