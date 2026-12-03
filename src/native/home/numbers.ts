@@ -1,9 +1,9 @@
 /**
- * The numbers the home-layout guesses show: from Omar's data on this phone when it's there (after he brings in a
+ * The numbers the home shows: from Omar's data on this phone when it's there (after he brings in a
  * backup), otherwise example numbers in the shape of his old app's day, and the screen says which.
  */
 import type { Engine } from '../../engine/engine';
-import type { AnyRecord, FoodLog, Plan, Routine, Settings, Water, Bodyweight } from '../../engine/model';
+import type { AnyRecord, FoodLog, Plan, Routine, Session, Settings, Water, Bodyweight } from '../../engine/model';
 import { dayKeyAt, deviceTz, weekdayOf } from '../../engine/time';
 
 export interface HomeNumbers {
@@ -15,7 +15,9 @@ export interface HomeNumbers {
   workout: { name: string; detail: string } | null;
   sport: string | null;
   weightKg: number | null;
-  coachLine: string;
+  /** A workout was finished today. */
+  trainedToday: boolean;
+  weighedToday: boolean;
 }
 
 export const EXAMPLE: HomeNumbers = {
@@ -27,7 +29,8 @@ export const EXAMPLE: HomeNumbers = {
   workout: { name: 'Pull', detail: '5 exercises · about 25 min' },
   sport: null,
   weightKg: 78.4,
-  coachLine: 'Romanian deadlift has stalled for three weeks. Try 2.5 kg less and one more set today.',
+  trainedToday: false,
+  weighedToday: false,
 };
 
 const live = <T extends AnyRecord>(e: Engine, kind: T['kind']) => (e.all(kind as never) as unknown as T[]).filter((r) => !r.deleted);
@@ -56,7 +59,8 @@ export function homeNumbers(e: Engine | null, now = Date.now()): HomeNumbers {
     workout: routine ? { name: routine.name, detail: `${routine.items.length} exercises` } : null,
     sport: plan?.activities[wd]?.[0] ?? null,
     weightKg: weights[0]?.kg ?? null,
-    coachLine: 'The Coach line goes here (the Coach comes to the app in the next stage).',
+    weighedToday: weights.some((w) => w.day === today),
+    trainedToday: live<Session>(e, 'session').some((x) => x.state === 'finished' && x.endedAt != null && dayKeyAt(x.endedAt, tz) === today),
   };
 }
 

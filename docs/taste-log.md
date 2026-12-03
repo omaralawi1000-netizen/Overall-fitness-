@@ -69,6 +69,17 @@ Asked whether design threads should keep using it, Omar said: "No, delete that."
 
 ## Entries
 
+### 3 Dec 2026: his vision for the home (after seeing the sheet version)
+Rejected: the pull-up sheet reading of the home.
+His words: "My vision is not this like not a pop-up thing. It's like I scroll down and you know the pages or the you know widgets or whatever it is scroll up and that wallpaper blurs and moves you know back a little"
+Then: "What do you think of it? Do you have any better suggestions?" The coordinator suggested two extras to try, switchable: the brief shrinks into a line at the top as you scroll, and the scroll settles on either the calm view or the widgets.
+So: one normal scrolling page; widgets come up over the wallpaper; the wallpaper blurs and sinks back as they do.
+
+### 3 Dec 2026: the card at the bottom of the home (pop-up)
+Picked: "The next thing to do". The option read: "The card changes through the day: start today's workout, log a meal, weigh in. One tap does it."
+Then, seconds later: "Or maybe something else, you know, I can scroll down and get more information."
+Built as: the card is the top edge of one glass sheet; scrolling brings the day's details up with it.
+
 ### 3 Dec 2026: what the home should be instead (his answers to three questions)
 Asked: how empty the first view is (only wallpaper and the brief, or the brief plus one thing); whether the brief is the Coach writing about today; whether a stand-in wallpaper is fine until his is ready.
 His words: "Yes, and something at the bottom, like I don't know, like a card or something. You know what I mean? And the brief is is dynamic, you know, based on what's going on. Yes, you can use a wallpaper. Give me the questions in popups"

@@ -1,0 +1,91 @@
+/**
+ * The home's brief: a few plain sentences on what's going on right now, and the next thing to do (the card at the
+ * bottom; his pick on 3 Dec: "start today's workout, log a meal, weigh in. One tap does it"). Both follow the
+ * moment (time of day, training or rest, how far food and water are), as Omar asked on 3 Dec: "the brief is dynamic,
+ * you know, based on what's going on". Written by rules for now; the Coach writes it once it is in the app.
+ */
+import type { HomeNumbers } from './numbers';
+
+export type Sky = 'morning' | 'day' | 'evening';
+
+export interface Moment {
+  /** Shown small above the brief, e.g. "Wednesday, 08:10". */
+  when: string;
+  sky: Sky;
+  brief: string;
+  /** The brief in one short line, for the top of the page once the widgets are up. */
+  short: string;
+  next: { label: string; title: string; detail: string; action: string };
+}
+
+export interface MomentInput { d: HomeNumbers; hour: number; when: string }
+
+const n = (v: number) => Math.round(v).toLocaleString('en-GB');
+const litres = (ml: number) => (ml / 1000).toLocaleString('en-GB', { maximumFractionDigits: 2 });
+
+export const skyAt = (hour: number): Sky => (hour < 11 ? 'morning' : hour < 17 ? 'day' : 'evening');
+
+export function moment({ d, hour, when }: MomentInput): Moment {
+  const trainedToday = d.trainedToday;
+  const sky = skyAt(hour);
+  const proteinLeft = Math.max(0, d.proteinGoal - d.protein);
+  const waterBehind = d.waterMl < d.waterGoalMl * Math.min(1, Math.max(0, (hour - 7) / 13)) - 500;
+  const w = d.workout;
+
+  if (w && !trainedToday) {
+    if (hour < 11) {
+      return {
+        when, sky,
+        brief: `Good morning. ${w.name} today. You've got ${n(d.kcalLeft)} kcal and ${n(proteinLeft)} g of protein to fit in, so start with a proper breakfast.`,
+        short: `${w.name} today · ${n(d.kcalLeft)} kcal to go`,
+        next: d.weighedToday
+          ? { label: 'Next', title: 'Breakfast', detail: 'About 600 kcal and 40 g of protein', action: 'Log food' }
+          : { label: 'Next', title: 'Weigh in', detail: d.weightKg != null ? `Before breakfast · last ${d.weightKg.toLocaleString('en-GB')} kg` : 'Before breakfast', action: 'Weigh in' },
+      };
+    }
+    const behind = d.kcalLeft > d.kcalGoal * 0.6;
+    return {
+      when, sky,
+      brief: behind
+        ? `${w.name} is still ahead. You still have ${n(d.kcalLeft)} kcal to eat and you're only ${n(d.protein)} g into your protein, so eat something before you train.`
+        : `${w.name} is still ahead and you've eaten well. ${w.detail}.`,
+      short: behind ? `${w.name} ahead · eat first, ${n(d.kcalLeft)} kcal to go` : `${w.name} ahead · well fed`,
+      next: behind
+        ? { label: 'Next', title: `A snack before ${w.name}`, detail: 'Yoghurt and a banana, about 300 kcal', action: 'Log food' }
+        : { label: 'Next', title: `Start ${w.name}`, detail: w.detail, action: 'Start' },
+    };
+  }
+
+  if (trainedToday) {
+    return {
+      when, sky,
+      brief: `${w?.name ?? 'Training'} done. ${n(Math.max(0, d.kcalLeft))} kcal and ${n(proteinLeft)} g of protein left: a proper dinner closes the day.`,
+      short: `${w?.name ?? 'Training'} done · ${n(Math.max(0, d.kcalLeft))} kcal left`,
+      next: { label: 'Next', title: 'Dinner', detail: `About ${n(Math.max(0, d.kcalLeft))} kcal`, action: 'Log food' },
+    };
+  }
+
+  // Rest day (or a sport day without a gym routine).
+  const sport = d.sport ? `${d.sport} today, no gym.` : 'Rest day.';
+  return {
+    when, sky,
+    brief: waterBehind
+      ? `${sport} Water is behind, ${litres(d.waterMl)} of ${litres(d.waterGoalMl)} litres, so drink and eat well and let your legs recover.`
+      : `${sport} Eat well, walk a little and let your body recover. ${n(d.kcalLeft)} kcal left today.`,
+    short: waterBehind ? `${d.sport ?? 'Rest day'} · water behind, ${litres(d.waterMl)} of ${litres(d.waterGoalMl)} l` : `${d.sport ?? 'Rest day'} · ${n(d.kcalLeft)} kcal left`,
+    next: waterBehind
+      ? { label: 'Next', title: 'A glass of water', detail: `${litres(d.waterMl)} of ${litres(d.waterGoalMl)} litres so far`, action: 'Add water' }
+      : { label: 'Next', title: 'Your next meal', detail: `${n(d.kcalLeft)} kcal left`, action: 'Log food' },
+  };
+}
+
+/** Example moments Omar can tap through, so he can see the brief change through a day without waiting for it. */
+export function exampleMoments(d: HomeNumbers): Moment[] {
+  const pull = d.workout ?? { name: 'Pull', detail: '5 exercises · about 25 min' };
+  return [
+    moment({ d: { ...d, workout: pull, kcalLeft: d.kcalGoal, protein: 0, trainedToday: false, weighedToday: false }, hour: 8, when: 'Example · 08:10' }),
+    moment({ d: { ...d, workout: pull, trainedToday: false }, hour: 15, when: 'Example · 15:30' }),
+    moment({ d: { ...d, workout: pull, kcalLeft: 620, protein: 120, trainedToday: true }, hour: 20, when: 'Example · 20:15' }),
+    moment({ d: { ...d, workout: null, sport: null, waterMl: 750, trainedToday: false }, hour: 13, when: 'Example · rest day, 13:00' }),
+  ];
+}
