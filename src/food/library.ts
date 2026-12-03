@@ -1,0 +1,119 @@
+/**
+ * The food library: every food the app knows without internet, in one list.
+ *  1. DTU's Danish food database (official, measured or calculated), with the everyday words and typical portions from
+ *     `data/everyday.ts` on top;
+ *  2. Danish packaged products from Open Food Facts (brands and barcodes);
+ *  3. old Aven's typed-in foods (approximate), for dishes and words the other two don't have.
+ * Built once, on first use. Sources and licences: docs/food.md.
+ */
+import type { Nutrients } from '../engine/model';
+import type { Food } from './types';
+import { OFFICIAL } from './data/official-dk';
+import { PRODUCTS } from './data/off-dk';
+import { EVERYDAY } from './data/everyday';
+import { REFERENCE_FOODS } from './data/approx/foods';
+import { sfold } from '../engine/parse/words';
+
+type OfficialRow = [id: number, nameDa: string, nameEn: string, group: string, ...n: (number | null)[]];
+type ProductRow = [code: string, name: string, brand: string, liquid: 0 | 1, ...rest: (number | string | null)[]];
+
+const KEYS = ['kcal', 'protein', 'carbs', 'fat', 'fibre', 'sugar', 'satFat', 'sodium'] as const;
+function nutrients(vals: (number | string | null)[]): Nutrients {
+  const n: Nutrients = {};
+  KEYS.forEach((k, i) => { const v = vals[i]; if (typeof v === 'number' && Number.isFinite(v)) n[k] = v; });
+  return n;
+}
+
+/** Typical grams per ml for DTU's drinks, which DTU gives per 100 g. Powders, dried and concentrated foods get none. */
+function drinkDensity(name: string, group: string): number | undefined {
+  const n = name.toLowerCase();
+  if (/pulver|tørret|koncentreret|granulat|blade|bønne/.test(n)) return undefined;
+  if (/olie\b|olie,|^olie/.test(n) || group === 'Vegetabilske fedtstoffer' && /olie/.test(n)) return 0.92;
+  const byGroup: Record<string, number> = {
+    'Usyrnede mælkeprodukter': 1.03, 'Syrnede mælkeprodukter': 1.04, 'Frugtjuice, frugtsaft og smoothies': 1.04,
+    'Bærjuice og bærsaft': 1.04, 'Grøntsagsjuice': 1.03, 'Andre drikkevarer': 1.03, 'Vand og mineralvand': 1,
+    'Vine': 0.99, 'Hedvine': 1.02, 'Øl og andre maltdrikke': 1.01, 'Spiritus': 0.95, 'Likør': 1.05,
+    'Supper og suppeprodukter': 1,
+  };
+  if (group === 'Kaffe, te og kakao') return /drikkeklar/.test(n) ? 1 : undefined;
+  if (group === 'Plantebaserede alternativer til mælkeprodukter') return /drik/.test(n) ? 1.03 : undefined;
+  return byGroup[group];
+}
+
+/** Everyday words and typical portions, by food id ("dtu:1663", "ref:chicken-raw"). */
+function everydayById(): Map<string, { words: string[]; portions: Food['portions'] }> {
+  const extra = new Map<string, { words: string[]; portions: Food['portions'] }>();
+  for (const [id, words, portions] of EVERYDAY) {
+    const key = typeof id === 'number' ? `dtu:${id}` : id;
+    const e = extra.get(key) ?? { words: [], portions: [] };
+    e.words.push(...words);
+    portions.forEach(([label, labelDa, amount]) => e.portions.push({ id: `p${e.portions.length}`, label, labelDa, amount, verified: false }));
+    extra.set(key, e);
+  }
+  return extra;
+}
+
+function officialFoods(): Food[] {
+  return (OFFICIAL.rows as OfficialRow[]).map(([id, nameDa, nameEn, group, ...vals]) => {
+    const f: Food = { id: `dtu:${id}`, name: nameDa, source: 'official', basis: 'g', per100: nutrients(vals), portions: [] };
+    if (nameEn) f.nameEn = nameEn;
+    if (group) f.group = group;
+    const d = drinkDensity(nameDa, group);
+    if (d) f.density = d;
+    if (/\b(rå|råt)\b/.test(nameDa)) f.state = 'raw';
+    else if (/kogt|stegt|bagt|grillstegt|friturestegt|dampede|spiseklar/.test(nameDa)) f.state = 'cooked';
+    return f;
+  });
+}
+
+function productFoods(): Food[] {
+  return (PRODUCTS.rows as ProductRow[]).map(([code, name, brand, liquid, ...rest]) => {
+    const [servingAmount, servingLabel] = [rest[8], rest[9]];
+    const unit = liquid ? 'ml' : 'g';
+    const f: Food = { id: `off:${code}`, name, source: 'product', barcode: code, basis: unit, per100: nutrients(rest.slice(0, 8)), portions: [] };
+    if (brand) f.brand = brand;
+    if (typeof servingAmount === 'number' && servingAmount > 0) {
+      const label = `1 serving (${typeof servingLabel === 'string' && servingLabel ? servingLabel : `${servingAmount} ${unit}`})`;
+      f.portions.push({ id: 'serving', label, labelDa: label.replace('1 serving', '1 portion'), amount: servingAmount, verified: true });
+    }
+    return f;
+  });
+}
+
+let all: Food[] | undefined;
+let byId: Map<string, Food> | undefined;
+
+/** Every food in the app, official first. Built on first call (a few milliseconds), then kept. */
+export function allFoods(): Food[] {
+  if (all) return all;
+  const extra = everydayById();
+  const withEveryday = (f: Food): Food => {
+    const e = extra.get(f.id);
+    return e ? { ...f, words: [...(f.words ?? []), ...e.words], portions: e.portions.length ? e.portions : f.portions } : f;
+  };
+  const dtu = officialFoods().map(withEveryday);
+  // an old typed-in food named like one of DTU's everyday foods ("Skyr", "Æg") would only be a second, rougher copy
+  const taken = new Set(dtu.flatMap((f) => f.words ?? []).map(sfold));
+  const approx = REFERENCE_FOODS.filter((f) => extra.has(f.id) || ![f.name, f.nameEn].some((w) => w && taken.has(sfold(w.split(',')[0]))))
+    .map(withEveryday);
+  all = [...dtu, ...productFoods(), ...approx];
+  return all;
+}
+
+export function foodById(id: string): Food | undefined {
+  byId ??= new Map(allFoods().map((f) => [f.id, f]));
+  return byId.get(id);
+}
+
+/** A packaged product by its barcode, from the offline pack (leading zeros don't matter: EAN-13 and UPC-A). */
+export function foodByBarcode(code: string): Food | undefined {
+  const want = code.replace(/\D/g, '').replace(/^0+/, '');
+  if (!want) return undefined;
+  return allFoods().find((f) => f.barcode && f.barcode.replace(/^0+/, '') === want);
+}
+
+/** Where the numbers come from, for the About page (CC BY 4.0 and ODbL both ask for a credit). */
+export const FOOD_CREDITS = [
+  'DTU Food, The Danish Food Composition Database, version 6.1 (2026), CC BY 4.0, https://doi.org/10.11583/DTU.32312844',
+  'Open Food Facts contributors, Open Database License (ODbL), https://openfoodfacts.org',
+] as const;
