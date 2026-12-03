@@ -69,6 +69,16 @@ Asked whether design threads should keep using it, Omar said: "No, delete that."
 
 ## Entries
 
+### 3 Dec 2026: four living-object sketches for the workout screen (private artifact https://claude.ai/artifact/9E6jmZcgxYQjJJM3z7poAY)
+Asked (Omar, 13:16, after the home look): "Maybe make the skatchs" (the four rough workout sketches offered by "Check design notes against the build").
+Built as rough canvas sketches, not builds, each playing mid-set, the tick and the rest on a loop, in English and Danish. All are Claude's guesses; none picked by him. Scores after one judge round (Claude / judge):
+- **Drop** (7 / 7): the set is a drop of liquid and the drop is the button; hold dents it, release pinches off a bead into the set row; heavier and flatter each set; rest refills it. Weakness: the 1 Dec liquid read as thick plastic.
+- **Stack** (7 / 7): every set a glass disc as thick as kg × reps, the current set floats above the pile and drops on with a tick; rest is light round the top disc's rim. Weakness: reacts to progress, not touch or body; can read as a 3D chart.
+- **Forge** (6.5 / 6): a bar of metal whose heat is how close the set is to his best (gold above it), tick strikes it, rest cools it. Weakness: glowing bar in a dark red room sits near the retired look.
+- **Pulse** (5.5 / 5): a sphere of points beating with a faked heart rate; rest ends when the heart is back near 110 bpm. Weakness: WHOOP's orb with a new job, nearest the retired orb, needs a watch.
+Claude's recommendation: Drop, because it matches his 1 Dec picks for the material (swells when pressed, heavier as a set gets harder) and one tap on the object ticks the set. None reached his bar of 8.
+His reaction: not yet (logged here in his words when it comes).
+
 ### 2 Dec 2026: what was wrong, and the next direction (question pop-up)
 Picked in a question pop-up after both "alive" builds were deleted (option wording the AI's, the choice his):
 - What was wrong with the set → rest screen: all four options, "Photo + boxes again", "Too dark and murky", "Nothing to look at", "Cheap type".
