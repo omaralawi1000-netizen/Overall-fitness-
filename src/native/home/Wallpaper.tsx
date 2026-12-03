@@ -13,7 +13,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { StyleSheet, useWindowDimensions } from 'react-native';
 import Animated, { Extrapolation, interpolate, useAnimatedStyle, useSharedValue, withTiming, type SharedValue } from 'react-native-reanimated';
 import type { Sky } from './brief';
-import { PUSH, WALLPAPERS } from './look';
+import { LIVE_ROOM, PUSH, WALLPAPERS } from './look';
 
 const SKIES = Object.keys(WALLPAPERS) as Sky[];
 
@@ -59,7 +59,7 @@ export function Wallpaper({ sky, y, calmEnd, intro, snap, children }: {
         {SKIES.map((k) => <SkyLayer key={k} on={!live && k === sky} source={WALLPAPERS[k].blur} box={box} />)}
         {live && <SnapLayer uri={snap} blur={SNAP_BLUR} box={box} />}
       </Animated.View>
-      <Animated.View pointerEvents="none" style={[box, { backgroundColor: WALLPAPERS[sky].base }, room]} />
+      <Animated.View pointerEvents="none" style={[box, { backgroundColor: live ? LIVE_ROOM : WALLPAPERS[sky].base }, room]} />
 
       {/* The card the picture becomes as it sinks back. */}
       <Animated.View style={[box, { overflow: 'hidden' }, card]}>
@@ -70,7 +70,7 @@ export function Wallpaper({ sky, y, calmEnd, intro, snap, children }: {
           {live && <SnapLayer uri={snap} blur={SNAP_BLUR} box={box} />}
         </Animated.View>
         {children}
-        <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: WALLPAPERS[sky].base }, dim]} />
+        <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: live ? LIVE_ROOM : WALLPAPERS[sky].base }, dim]} />
       </Animated.View>
     </>
   );

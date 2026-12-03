@@ -9,11 +9,13 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { StyleSheet, Text, View, useWindowDimensions, type StyleProp, type ViewStyle } from 'react-native';
 import Animated, {
+  useAnimatedReaction, useAnimatedRef,
   Easing, Extrapolation, interpolate, useAnimatedScrollHandler, useAnimatedStyle, useSharedValue, withDelay, withSpring, withTiming,
   type SharedValue,
 } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
+import { scheduleOnRN } from 'react-native-worklets';
 import type { Engine } from '../../engine/engine';
 import { springs } from '../../motion/tokens';
 import { appEngine } from '../data/db';
@@ -84,6 +86,7 @@ function Page({ m, d, said, shrink, snap, places, onPlaces, onNext, onAction, on
   const intro = useSharedValue(0);
   useEffect(() => { intro.value = withTiming(1, { duration: 1100, easing: Easing.out(Easing.cubic) }); }, [intro]);
   const onScroll = useAnimatedScrollHandler((ev) => { y.value = ev.contentOffset.y; });
+  const scroller = useAnimatedRef<Animated.ScrollView>();
   // Places, the live wallpaper: shown once its picture is lit; its ink decides the text colour while it shows.
   const placesRef = useRef<PlacesHandle>(null);
   const [placesUp, setPlacesUp] = useState(false);
@@ -101,10 +104,15 @@ function Page({ m, d, said, shrink, snap, places, onPlaces, onNext, onAction, on
   // Where the widgets have fully arrived: the card has scrolled up to just under the line at the top.
   const calmEnd = firstView - (insets.top + 62);
   const briefTop = insets.top + height * 0.13;
+  // Once the card has sunk into the darker room, the status bar's icons turn light.
+  const [sunk, setSunk] = useState(false);
+  useAnimatedReaction(() => y.value > calmEnd * 0.5, (now, before) => { if (now !== before) scheduleOnRN(setSunk, now); }, [calmEnd]);
+  // The switches are for trying things, not part of the home: hold a finger on the brief to show them.
+  const openTry = () => { setTryOpen(true); setTimeout(() => scroller.current?.scrollToEnd({ animated: true }), 80); };
 
   return (
     <View style={{ flex: 1, backgroundColor: WALLPAPERS[m.sky].base }}>
-      <StatusBar style={tone === 'light' ? 'dark' : 'light'} />
+      <StatusBar style={sunk || tone === 'dark' ? 'light' : 'dark'} />
       <GlassBackdrop background={WALLPAPERS[m.sky].base} glass={
         <>
           {live && (
@@ -114,12 +122,12 @@ function Page({ m, d, said, shrink, snap, places, onPlaces, onNext, onAction, on
               <Brief m={m} ink={ink} y={y} calmEnd={calmEnd} top={briefTop} shrink={shrink} />
             </LiveWallpaper>
           )}
-          <Animated.ScrollView onScroll={onScroll} scrollEventThrottle={1} showsVerticalScrollIndicator={false}
+          <Animated.ScrollView ref={scroller} onScroll={onScroll} scrollEventThrottle={1} showsVerticalScrollIndicator={false}
             snapToOffsets={snap ? [0, calmEnd] : undefined} snapToEnd={false} decelerationRate={snap ? 'fast' : 'normal'}
             contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: insets.bottom + 48 }}>
             {/* The first view. The brief is drawn on the wallpaper; this keeps its space and its tap. */}
             <View style={{ height: firstView }}>
-              <Press label="Show another moment of the day" onPress={onNext}
+              <Press label="Show another moment of the day. Hold to show the switches." onPress={onNext} onLongPress={openTry}
                 style={{ position: 'absolute', top: briefTop - 24, left: 0, right: 0, height: height * 0.34 }}>
                 <View style={{ flex: 1 }} />
               </Press>
@@ -131,7 +139,7 @@ function Page({ m, d, said, shrink, snap, places, onPlaces, onNext, onAction, on
                     <View style={{ flex: 1, gap: 3 }}>
                       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 7, marginBottom: 3 }}>
                         <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: DATA.next }} />
-                        <Text style={[st.caps, { color: ink.soft }]}>{m.next.label}</Text>
+                        <Text style={[st.kicker, { color: ink.soft }]}>{m.next.label}</Text>
                       </View>
                       <Text style={{ color: ink.ink, fontSize: 23, fontFamily: F.medium, letterSpacing: -0.4 }}>{m.next.title}</Text>
                       <Text style={{ color: ink.soft, fontSize: 15, lineHeight: 20, fontFamily: F.regular }}>{m.next.detail}</Text>
@@ -143,7 +151,7 @@ function Page({ m, d, said, shrink, snap, places, onPlaces, onNext, onAction, on
                 </FadeSwap>
               </Rise>
 
-              <Rise y={y} at={firstView} style={{ marginTop: 36 }}>
+              <Rise y={y} at={firstView} style={{ marginTop: 22 }}>
                 <Pane ink={ink}>
                   <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' }}>
                     <Text style={[st.label, { color: ink.soft }]}>Food</Text>
@@ -178,31 +186,44 @@ function Page({ m, d, said, shrink, snap, places, onPlaces, onNext, onAction, on
                   </View>
                 </Pane>
                 <Pane ink={ink} style={{ flex: 1 }} inner={{ justifyContent: 'space-between', minHeight: 150 }}>
-                  <Text style={[st.label, { color: ink.soft }]}>Body</Text>
-                  <View>
-                    {d.weightKg != null ? (
-                      <Text style={{ color: ink.ink }}>
-                        <Text style={[st.num, { fontSize: 40, letterSpacing: -1.4 }]}>{d.weightKg.toLocaleString('en-GB')}</Text>
-                        <Text style={{ fontSize: 16, fontFamily: F.regular, color: ink.soft }}> kg</Text>
-                      </Text>
-                    ) : (
-                      <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={{ color: ink.ink, fontSize: 22, fontFamily: F.light, letterSpacing: -0.5 }}>No weigh-in yet</Text>
-                    )}
-                    <Text style={[st.small, { color: ink.soft }]}>{d.weightKg == null ? 'Your weight shows here' : d.weighedToday ? 'Weighed in today' : 'Last weigh-in'}</Text>
-                  </View>
+                  {d.weightKg != null ? (
+                    <>
+                      <Text style={[st.label, { color: ink.soft }]}>Body</Text>
+                      <View>
+                        <Text style={{ color: ink.ink }}>
+                          <Text style={[st.num, { fontSize: 40, letterSpacing: -1.4 }]}>{d.weightKg.toLocaleString('en-GB')}</Text>
+                          <Text style={{ fontSize: 16, fontFamily: F.regular, color: ink.soft }}> kg</Text>
+                        </Text>
+                        <Text style={[st.small, { color: ink.soft }]}>{d.weighedToday ? 'Weighed in today' : 'Last weigh-in'}</Text>
+                      </View>
+                    </>
+                  ) : (
+                    <>
+                      <View>
+                        <Text style={[st.label, { color: ink.soft }]}>Body</Text>
+                        <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ color: ink.ink, fontSize: 28, fontFamily: F.medium, letterSpacing: -0.6, marginTop: 6 }}>Weigh in</Text>
+                      </View>
+                      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+                        <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={[st.small, { color: ink.soft, flex: 1 }]}>Nothing logged yet</Text>
+                        <Press label="Weigh in" onPress={() => onAction('Weigh in')} style={[st.play, { backgroundColor: ink.button }]}>
+                          <Text style={{ color: ink.buttonInk, fontSize: 24, lineHeight: 26, fontFamily: F.light }}>+</Text>
+                        </Press>
+                      </View>
+                    </>
+                  )}
                 </Pane>
               </Rise>
 
-              {/* Switches for trying the guess, not part of it: folded away behind one quiet line. */}
-              <Rise y={y} at={firstView} style={{ marginTop: 28 }}>
-                <Press label={tryOpen ? 'Hide the switches' : 'Show switches to try'} onPress={() => setTryOpen((x) => !x)} style={{ alignSelf: 'center', paddingHorizontal: 18, height: 44, justifyContent: 'center' }}>
-                  <Text style={{ color: ink.skySoft, fontSize: 14, fontFamily: F.medium }}>{tryOpen ? 'Hide switches' : 'Switches to try  ›'}</Text>
-                </Press>
-              </Rise>
+              {/* Switches for trying the guess, not part of it: they show only after a held finger on the brief. */}
               {tryOpen && (
               <FadeSwap k="try">
-                <Pane ink={ink} inner={{ gap: 16 }}>
-                  <Text style={[st.caps, { color: ink.soft }]}>Try it with and without</Text>
+                <Pane ink={ink} inner={{ gap: 16 }} style={{ marginTop: 14 }}>
+                  <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+                    <Text style={[st.kicker, { color: ink.soft }]}>Try it with and without</Text>
+                    <Press label="Hide the switches" onPress={() => setTryOpen(false)} style={[st.pill, { height: 36, paddingHorizontal: 14, backgroundColor: ink.track }]}>
+                      <Text style={{ color: ink.ink, fontSize: 14, fontFamily: F.medium }}>Hide</Text>
+                    </Press>
+                  </View>
                   <Toggle ink={ink} on={shrink} label="The brief hands over to a line at the top" onPress={onShrink} />
                   <Toggle ink={ink} on={snap} label="The scroll settles on the calm view or the widgets" onPress={onSnap} />
                   {!placesFailed && <Toggle ink={ink} on={places} label="Your Places wallpaper (live) instead of the stand-in" onPress={onPlaces} />}
@@ -215,7 +236,7 @@ function Page({ m, d, said, shrink, snap, places, onPlaces, onNext, onAction, on
                     <Text style={{ color: ink.ink, fontSize: 15, fontFamily: F.medium }}>Lab · sheet, data check, backups</Text>
                   </Press>
                   <Text style={[st.small, { color: ink.soft }]}>
-                    {liveShown ? 'Places wallpaper, live.' : 'Stand-in wallpaper.'} {d.real ? 'Your numbers from this phone.' : 'Example numbers until you bring in a backup (Lab).'} Tap the brief for another moment of the day.
+                    {liveShown ? 'Places wallpaper, live.' : 'Stand-in wallpaper.'} {d.real ? 'Your numbers from this phone.' : 'Example numbers until you bring in a backup (Lab).'} Tap the brief for another moment of the day; hold it for these switches.
                   </Text>
                 </Pane>
               </FadeSwap>
@@ -250,12 +271,12 @@ function Brief({ m, ink, y, calmEnd, top, shrink }: { m: Moment; ink: Ink; y: Sh
   });
   const k = m.when + m.title + m.body;
   return (
-    <Animated.View pointerEvents="none" style={[{ position: 'absolute', top, left: 26, right: 30, transformOrigin: 'left top' }, style]}>
+    <Animated.View pointerEvents="none" style={[{ position: 'absolute', top, left: 38, right: 38, transformOrigin: 'left top' }, style]}>
       <FadeSwap k={k} delay={120}>
-        <Text style={[st.caps, { color: ink.skySoft, marginBottom: 16 }]}>{m.when}</Text>
+        <Text style={[st.kicker, { color: ink.skySoft, marginBottom: 14 }]}>{m.when}</Text>
       </FadeSwap>
       <FadeSwap k={k} delay={220}>
-        <Text style={{ color: ink.sky, fontSize: 38, lineHeight: 44, fontFamily: F.light, letterSpacing: -1.3 }}>{m.title}</Text>
+        <Text style={{ color: ink.sky, fontSize: 48, lineHeight: 52, fontFamily: F.light, letterSpacing: -1.8 }}>{m.title}</Text>
       </FadeSwap>
       <FadeSwap k={k} delay={320}>
         <Text style={{ color: ink.skySoft, fontSize: 18, lineHeight: 26, fontFamily: F.regular, letterSpacing: -0.15, marginTop: 14 }}>{m.body}</Text>
@@ -347,7 +368,7 @@ function Bar({ ink, color, label, value, goal, unit, digits = 0 }: { ink: Ink; c
         </View>
         <Text style={{ color: ink.soft, fontSize: 15, fontFamily: F.regular, fontVariant: ['tabular-nums'] }}>{f(value)} / {f(goal)} {unit}</Text>
       </View>
-      <View style={{ height: 6, borderRadius: 3, backgroundColor: ink.track, overflow: 'hidden' }}>
+      <View style={{ height: 6, borderRadius: 3, backgroundColor: `${color}33`, overflow: 'hidden' }}>
         <View style={{ width: `${share * 100}%`, height: 6, borderRadius: 3, backgroundColor: color }} />
       </View>
     </View>
@@ -378,7 +399,7 @@ function LabBar({ onBack }: { onBack: () => void }) {
 }
 
 const st = StyleSheet.create({
-  caps: { fontSize: 12, fontFamily: F.medium, letterSpacing: 1.1, textTransform: 'uppercase' },
+  kicker: { fontSize: 14, fontFamily: F.medium, letterSpacing: -0.1 },
   label: { fontSize: 14, fontFamily: F.medium, letterSpacing: -0.1 },
   num: { fontFamily: F.light, fontVariant: ['tabular-nums'] },
   small: { fontSize: 14, lineHeight: 19, fontFamily: F.regular, marginTop: 2 },

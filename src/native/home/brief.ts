@@ -79,7 +79,7 @@ export function moment({ d, hour, when }: MomentInput): Moment {
     body: waterBehind
       ? `Water is behind, ${litres(d.waterMl)} of ${litres(d.waterGoalMl)} litres, so drink up, eat well and let your legs recover.`
       : `Eat well, walk a little and let your body recover. ${n(d.kcalLeft)} kcal left today.`,
-    short: waterBehind ? `${d.sport ?? 'Rest day'} · water behind, ${litres(d.waterMl)} of ${litres(d.waterGoalMl)} l` : `${d.sport ?? 'Rest day'} · ${n(d.kcalLeft)} kcal left`,
+    short: waterBehind ? `${d.sport ?? 'Rest day'} · water behind, ${litres(d.waterMl)} of ${litres(d.waterGoalMl)} L` : `${d.sport ?? 'Rest day'} · ${n(d.kcalLeft)} kcal left`,
     next: waterBehind
       ? { label: 'Next', title: 'A glass of water', detail: `${litres(d.waterMl)} of ${litres(d.waterGoalMl)} litres so far`, action: 'Add water' }
       : { label: 'Next', title: 'Your next meal', detail: `${n(d.kcalLeft)} kcal left`, action: 'Log food' },

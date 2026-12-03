@@ -65,4 +65,8 @@ export const DATA = { protein: '#F08A5D', water: '#4D9BF0', next: '#5CC8A0' } as
  * can read (blur at most half way, little dimming): on his phone a fully blurred, dimmed card left only a flat grey
  * behind the glass, and frost only shows when something shaped sits behind it (3 Dec). `room` darkens what's around it.
  */
-export const PUSH = { scale: 0.9, radius: 44, lift: -18, dim: 0.12, blur: 0.5, room: 0.55 } as const;
+// scale: the card ends flush with the widgets' 16 px side margins (at 0.9 the glass overhung it by a few pixels).
+export const PUSH = { scale: 0.9167, radius: 44, lift: -18, dim: 0.12, blur: 0.5, room: 0.55 } as const;
+
+/** The room around the sunk card for his live Places wallpaper: a deep navy, so the field's tan doesn't turn to murk. */
+export const LIVE_ROOM = '#0F1E44';
