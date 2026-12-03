@@ -16,7 +16,7 @@ export type BackupPlan =
 export async function readBackupFile(e: Engine, text: string, o: { now: number; tz: string }): Promise<BackupPlan> {
   const old = readOldBackup(text);
   if (old.ok) {
-    const r = dryRun(e, mapOld(old.data, { now: o.now, tz: o.tz, photos: old.photos, chat: old.chat }));
+    const r = await dryRun(e, mapOld(old.data, { now: o.now, tz: o.tz, photos: old.photos, chat: old.chat }));
     const lines = [`An old Aven backup with ${r.summary}.`, `Will add ${r.toAdd}. Already here: ${r.already}. Deleted here before, stays deleted: ${r.deletedHere}.`];
     for (const s of r.skipped) lines.push(`Not brought over: ${s.count} × ${s.what}. ${s.why}`);
     return { ok: true, kind: 'oldAven', lines, writes: r.toAdd, report: r };

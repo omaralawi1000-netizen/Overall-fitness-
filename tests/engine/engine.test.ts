@@ -298,6 +298,20 @@ describe('saving states', () => {
   });
 });
 
+describe('history order', () => {
+  it('actions saved in the same millisecond keep the order they were saved in, also after a reload (found by Codex, 3 Dec)', async () => {
+    const { e } = await eng();
+    for (const id of ['tap-c', 'tap-b', 'tap-a']) await e.commit({ id, type: 'x', label: id, ops: [water(`w-${id}`, 1)] });
+    const u = await e.undo('tap-a');
+    const newestFirst = [u.action!.id, 'tap-a', 'tap-b', 'tap-c'];
+    expect(e.actions().map((a) => a.id)).toEqual(newestFirst);
+    await e.reload();
+    expect(e.actions().map((a) => a.id)).toEqual(newestFirst);
+    expect((await e.allActions()).map((a) => a.id)).toEqual([...newestFirst].reverse());
+    expect((await e.stored()).actions.map((a) => a.seq)).toEqual([1, 2, 3, 4]);
+  });
+});
+
 describe('the store underneath', () => {
   it('a transaction only touches the stores it named, and a read-only one changes nothing (both backends)', async () => {
     const db = await idbStore(new IDBFactory(), 'a2.scope');

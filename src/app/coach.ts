@@ -135,7 +135,7 @@ function dataLine(at?: number) {
 /** copy old Aven in (one way). Returns what came over, or null when this phone has no old Aven data. */
 async function bringAven(data: unknown = readOldLocal()): Promise<string | null> {
   if (!data) return null;
-  const r = dryRun(e, mapOld(data, { now: now(), tz: tz() }));
+  const r = await dryRun(e, mapOld(data, { now: now(), tz: tz() }));
   if (r.toAdd) await runImport(e, r);
   put(K.aven, '1');
   followDataLang();
