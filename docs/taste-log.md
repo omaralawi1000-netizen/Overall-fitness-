@@ -77,7 +77,8 @@ Built as rough canvas sketches, not builds, each playing mid-set, the tick and t
 - **Forge** (6.5 / 6): a bar of metal whose heat is how close the set is to his best (gold above it), tick strikes it, rest cools it. Weakness: glowing bar in a dark red room sits near the retired look.
 - **Pulse** (5.5 / 5): a sphere of points beating with a faked heart rate; rest ends when the heart is back near 110 bpm. Weakness: WHOOP's orb with a new job, nearest the retired orb, needs a watch.
 Claude's recommendation: Drop, because it matches his 1 Dec picks for the material (swells when pressed, heavier as a set gets harder) and one tap on the object ticks the set. None reached his bar of 8.
-His reaction: not yet (logged here in his words when it comes).
+Rejected, all four (13:35): "All of them looks unpolished, and like they looked very, very like childish and very bad. I want something premium and actually like wow. Be creative, but still think fitness in mind, or gym."
+Reading: the ideas never got a fair look because the drawing was the problem. Objects hand-drawn in the browser (flat gradients, simple shapes) read as toys, whatever the idea. The next round needs real rendering (real materials and light), and the gym itself as the source of ideas.
 
 ### 2 Dec 2026: what was wrong, and the next direction (question pop-up)
 Picked in a question pop-up after both "alive" builds were deleted (option wording the AI's, the choice his):
