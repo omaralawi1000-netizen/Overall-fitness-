@@ -1,5 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import fc from 'fast-check';
+import { IDBFactory } from 'fake-indexeddb';
+import { idbStore } from '../../src/engine/store';
 import { Engine } from '../../src/engine/engine';
 import type { NewRecord, Op } from '../../src/engine/plan';
 import { buildOn, isStale } from '../../src/engine/derived';
@@ -281,6 +283,29 @@ describe('saving states', () => {
       expect(e.failures()).toHaveLength(0);
       expect(e.all('water')).toHaveLength(2);
     } finally { restore(); }
+  });
+
+  it('a disk that fills up halfway through a change keeps none of it (found by Codex, 3 Dec)', async () => {
+    const { e } = await eng();
+    let puts = 0;
+    const restore = await diskFull((s) => s === 'records' && ++puts === 2);
+    try {
+      const r = await e.run({ type: 'x', label: 'x', ops: [water('w1', 1), water('w2', 2), water('w3', 3)] }).result;
+      expect(r.status).toBe('failed');
+      expect(r.error!.code).toBe('full');
+    } finally { restore(); }
+    expect(await e.storedRecords()).toEqual([]);
+    expect(await e.allActions()).toEqual([]);
+  });
+});
+
+describe('the store underneath', () => {
+  it('a transaction only touches the stores it named, and a read-only one changes nothing (both backends)', async () => {
+    const db = await idbStore(new IDBFactory(), 'a2.scope');
+    await expect(db.tx(['records'], 'readwrite', async (t) => { await t.put('actions', { id: 'a', at: 1 }); })).rejects.toThrow();
+    await expect(db.tx(['records'], 'readonly', async (t) => { await t.put('records', { id: 'r' }); })).rejects.toThrow();
+    await expect(db.tx(['records'], 'readonly', async (t) => { await t.delete('records', 'r'); })).rejects.toThrow();
+    expect(await db.tx(['records', 'actions'], 'readonly', (t) => Promise.all([t.getAll('records'), t.getAll('actions')]))).toEqual([[], []]);
   });
 });
 

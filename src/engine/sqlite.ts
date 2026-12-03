@@ -7,7 +7,10 @@
  */
 import type { Store, StoreName, Tx } from './store';
 
-/** One open SQLite database. `transaction` runs `fn` inside BEGIN … COMMIT, or ROLLBACK if it throws. */
+/**
+ * One open SQLite database. `transaction` runs `fn` inside BEGIN … COMMIT, or ROLLBACK if it throws, and rethrows the
+ * error `fn` threw (not a later "no transaction is active" from the ROLLBACK, when SQLite already rolled back).
+ */
 export interface Sql {
   exec(sql: string): Promise<void>;
   transaction<T>(fn: (q: SqlQuery) => Promise<T>): Promise<T>;
@@ -48,28 +51,47 @@ export async function sqliteStore(sql: Sql, name: string): Promise<Store> {
   // One transaction at a time: SQLite has one writer, and the engine's reads must not land inside another's write.
   let queue: Promise<unknown> = Promise.resolve();
   return {
-    tx<T>(_stores: StoreName[], _mode: 'readonly' | 'readwrite', fn: (t: Tx) => Promise<T>): Promise<T> {
+    tx<T>(stores: StoreName[], mode: 'readonly' | 'readwrite', fn: (t: Tx) => Promise<T>): Promise<T> {
       const run = () => sql.transaction(async (q) => {
+        // Statements run one after another, and the first failure stops the rest. SQLite may roll a transaction back
+        // by itself on some errors (a full disk among them); a statement sent after that would run outside it and be
+        // kept on its own (found by Codex, 3 Dec). So after a failure nothing more is sent, and the caller sees it.
+        let broken: unknown = null;
+        let chain: Promise<unknown> = Promise.resolve();
+        const step = <R>(s: StoreName, write: boolean, f: () => Promise<R>): Promise<R> => {
+          const p = chain.then(() => {
+            if (broken) throw broken;
+            // the same rules IndexedDB enforces by itself
+            if (!stores.includes(s)) throw new Error(`${s} is not part of this transaction`);
+            if (write && mode === 'readonly') throw new Error(`A read-only transaction can't change ${s}`);
+            return f();
+          }).catch((e: unknown) => { broken ??= e; throw e; });
+          chain = p.catch(() => undefined);
+          return p;
+        };
         const t: Tx = {
-          async get(s, k) {
+          get: (s, k) => step(s, false, async () => {
             const rows = await q.all(`SELECT v FROM ${s} WHERE ${TABLES[s].key} = ?`, [k]);
             return rows.length ? JSON.parse(rows[0].v as string) : undefined;
-          },
-          async getAll(s) {
+          }),
+          getAll: (s) => step(s, false, async () => {
             const rows = await q.all(`SELECT v FROM ${s} ORDER BY ${TABLES[s].order}`, []);
             return rows.map((r) => JSON.parse(r.v as string));
-          },
-          async put(s, v, k) {
+          }),
+          put: (s, v, k) => step(s, true, async () => {
             const table = TABLES[s];
             const key = k ?? (v as { id?: unknown } | null)?.id;
             if (typeof key !== 'string') throw new Error(`Saving to ${s} needs a text key`);
             const text = encode(v);
             if (table.extra) await q.run(`INSERT OR REPLACE INTO ${s} (${table.key}, at, v) VALUES (?, ?, ?)`, [key, table.extra(v as Record<string, unknown>), text]);
             else await q.run(`INSERT OR REPLACE INTO ${s} (${table.key}, v) VALUES (?, ?)`, [key, text]);
-          },
-          async delete(s, k) { await q.run(`DELETE FROM ${s} WHERE ${TABLES[s].key} = ?`, [k]); },
+          }),
+          delete: (s, k) => step(s, true, async () => { await q.run(`DELETE FROM ${s} WHERE ${TABLES[s].key} = ?`, [k]); }),
         };
-        return fn(t);
+        const out = await fn(t);
+        await chain;
+        if (broken) throw broken; // a failed statement the caller didn't wait for still fails the whole transaction
+        return out;
       });
       const p = queue.then(run, run);
       queue = p.catch(() => undefined);

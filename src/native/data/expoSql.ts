@@ -13,12 +13,21 @@ export async function openSql(file: string): Promise<Sql> {
     exec: (sql) => db.execAsync(sql),
     async transaction(fn) {
       let out: Awaited<ReturnType<typeof fn>> | undefined;
-      await db.withExclusiveTransactionAsync(async (txn) => {
-        out = await fn({
-          async run(sql, params) { await txn.runAsync(sql, params); },
-          all: (sql, params) => txn.getAllAsync<Record<string, unknown>>(sql, params),
+      let inner: unknown;
+      try {
+        await db.withExclusiveTransactionAsync(async (txn) => {
+          try {
+            out = await fn({
+              async run(sql, params) { await txn.runAsync(sql, params); },
+              all: (sql, params) => txn.getAllAsync<Record<string, unknown>>(sql, params),
+            });
+          } catch (e) { inner = e; throw e; }
         });
-      });
+      } catch (e) {
+        // After a full disk SQLite may already have rolled back, and the ROLLBACK then fails on its own: report the
+        // first error (the full disk), so the app says the right thing.
+        throw inner ?? e;
+      }
       return out as Awaited<ReturnType<typeof fn>>;
     },
   };

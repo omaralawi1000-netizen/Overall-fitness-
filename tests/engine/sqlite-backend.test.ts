@@ -9,34 +9,8 @@
  */
 import { vi } from 'vitest';
 import { DatabaseSync } from 'node:sqlite';
-import type { Sql, SqlQuery } from '../../src/engine/sqlite';
-import { diskFullFault } from './helpers';
-
-/** node:sqlite behind the same three calls the phone's expo-sqlite adapter gives. One transaction at a time. */
-function nodeSql(db: DatabaseSync): Sql {
-  let queue: Promise<unknown> = Promise.resolve();
-  const q: SqlQuery = {
-    async run(sql, params) {
-      // a test's "disk full": fail the way SQLite really does, before anything is written
-      const table = /^INSERT OR REPLACE INTO (\w+)/.exec(sql)?.[1];
-      if (table && diskFullFault.when?.(table)) throw new Error('database or disk is full');
-      db.prepare(sql).run(...params);
-    },
-    async all(sql, params) { return db.prepare(sql).all(...params) as Record<string, unknown>[]; },
-  };
-  return {
-    async exec(sql) { db.exec(sql); },
-    transaction(fn) {
-      const go = async () => {
-        db.exec('BEGIN IMMEDIATE');
-        try { const out = await fn(q); db.exec('COMMIT'); return out; } catch (e) { db.exec('ROLLBACK'); throw e; }
-      };
-      const p = queue.then(go, go);
-      queue = p.catch(() => undefined);
-      return p;
-    },
-  };
-}
+import type { Sql } from '../../src/engine/sqlite';
+import { nodeSql } from './node-sql';
 
 const dbs = new WeakMap<object, Map<string, Sql>>();
 
