@@ -59,13 +59,14 @@ function Placeholder() {
                   <Text style={styles.buttonText}>Tap · {taps}</Text>
                 </Press>
                 <Text style={[styles.small, { marginTop: 20 }]} testID="data-check">{data}</Text>
-                <PlaceholderData />
               </Glass>
             </Sheet>
           </>
         }
       >
         <ScrollView contentContainerStyle={{ paddingTop: listTop, paddingBottom: 320, paddingHorizontal: 16, gap: 12 }}>
+          {/* first thing on the page: inside the sheet it sat below the fold and Omar couldn't find it (3 Dec) */}
+          <View style={styles.dataCard}><PlaceholderData /></View>
           {Array.from({ length: 40 }, (_, i) => (
             <View key={i} style={[styles.card, { backgroundColor: i % 3 === 0 ? '#BDBDBD' : i % 3 === 1 ? '#FFFFFF' : '#8C8C8C' }]}>
               <Text style={[styles.h, { color: i % 3 === 2 ? '#FFFFFF' : Ink }]}>Row {i + 1}</Text>
@@ -84,6 +85,7 @@ const styles = StyleSheet.create({
   small: { color: Soft, fontSize: 13 },
   h: { color: Ink, fontSize: 18, fontWeight: '600', marginBottom: 4 },
   card: { height: 96, borderRadius: 20, padding: 18, justifyContent: 'flex-end' },
+  dataCard: { borderRadius: 20, padding: 18, paddingTop: 0, backgroundColor: '#FFFFFF' },
   grip: { alignSelf: 'center', width: 40, height: 5, borderRadius: 3, backgroundColor: 'rgba(0,0,0,0.25)', marginBottom: 16 },
   button: { marginTop: 20, height: 64, borderRadius: 32, backgroundColor: Ink, alignItems: 'center', justifyContent: 'center' },
   buttonText: { color: '#FFFFFF', fontSize: 18, fontWeight: '600' },
