@@ -8,13 +8,32 @@ export function oldData() {
     v: 1,
     settings: { name: 'Jonas', language: 'da', dayStartHour: 4, weekStart: 1, units: { weight: 'kg', distance: 'km', length: 'cm' }, restDefaultSec: 150,
       goals: { kcal: 2600, protein: 170, waterMl: 2500 }, meals: [{ id: 'breakfast', name: '' }], theme: 'dark', palette: 'ember' },
-    foods: [{ id: 'my-skyr', name: 'Skyr' }], favourites: [], savedMeals: [{ id: 'm1' }], recipes: [], choices: { skyr: 'my-skyr' }, increments: { 'bench-press': 2.5 },
+    foods: [
+      { id: 'my-skyr', name: 'Protein skyr', nameDa: 'Proteinskyr', brand: 'Arla', source: 'custom', barcode: '5701234567890', basis: 'g', per100: { kcal: 60, protein: 10.5, carbs: 4, fat: 0.2 },
+        portions: [{ id: 'p1', label: '1 cup', amount: 200, verified: true }], aliases: ['pro skyr'], createdAt: t('2026-09-03T10:00:00Z') },
+      { id: 'no-numbers', name: 'Mystery', source: 'custom', basis: 'g', per100: {}, portions: [] },
+      { id: 'recipe:rc1', name: 'Chili', source: 'recipe', basis: 'g', per100: { kcal: 120 }, portions: [] },
+    ],
+    favourites: [],
+    savedMeals: [
+      { id: 'm1', name: 'Morgenmad', createdAt: t('2026-09-05T08:00:00Z'), items: [
+        { snap: { foodId: 'my-skyr', name: 'Proteinskyr', source: 'custom', basis: 'g', per100: { kcal: 60, protein: 10.5 }, portions: [{ id: 'p1', label: '1 cup', amount: 200, verified: true }] }, qty: { amount: 1, unit: 'portion', portionId: 'p1' } },
+        { snap: { name: 'Quick add', source: 'quick', basis: 'g', per100: {}, portions: [] }, qty: { amount: 1, unit: 'g' }, nutrients: { kcal: 150 } },
+      ] },
+      { id: 'm2', name: 'Broken', items: [] },
+    ],
+    recipes: [{ id: 'rc1', name: 'Chili', servings: 4, totalWeightG: 1600, createdAt: t('2026-09-10T18:00:00Z'), updatedAt: t('2026-09-11T18:00:00Z'), ingredients: [
+      { id: 'g1', snap: { foodId: 'ref:beef', name: 'Oksekød, hakket', source: 'reference', basis: 'g', per100: { kcal: 200, protein: 20, fat: 13 }, portions: [] }, qty: { amount: 500, unit: 'g' }, base: 500 },
+      { id: 'g2', snap: { name: 'Hakkede tomater', source: 'off', basis: 'g', per100: { kcal: 22, protein: 1.1 }, portions: [] }, qty: { amount: 800, unit: 'g' }, base: 800 },
+    ] }], choices: { skyr: 'my-skyr' }, increments: { 'bench-press': 2.5 },
     entries: [
       { id: 'e1', date: '2026-10-30', mealId: 'breakfast', at: t('2026-10-30T07:40:00+01:00'), snap: { foodId: 'ref:skyr', name: 'Skyr natural', source: 'reference', basis: 'g', per100: { kcal: 63, protein: 11 }, portions: [] },
         qty: { amount: 200, unit: 'g' }, base: 200, nutrients: { kcal: 126, protein: 22 } },
       { id: 'e2', date: '2026-10-30', mealId: 'snacks', at: t('2026-10-31T01:30:00+01:00'), snap: { name: 'Banana', source: 'reference', basis: 'g', per100: { kcal: 89 }, portions: [{ id: 'p1', label: '1 medium', amount: 118, verified: false }] },
         qty: { amount: 1, unit: 'portion', portionId: 'p1' }, base: 118, nutrients: { kcal: 105 }, estimated: true },
       { id: 'e3', date: '2026-10-31', mealId: 'dinner', at: t('2026-10-31T19:00:00+01:00'), snap: { name: 'Quick add', source: 'quick', basis: 'g', per100: {}, portions: [] }, qty: { amount: 1, unit: 'g' }, base: 1, nutrients: { kcal: 700 }, quick: true },
+      { id: 'e4', date: '2026-10-31', mealId: 'lunch', at: t('2026-10-31T12:30:00+01:00'), snap: { foodId: 'recipe:rc1', name: 'Chili', source: 'recipe', basis: 'g', per100: { kcal: 80 }, portions: [] },
+        qty: { amount: 400, unit: 'g' }, base: 400, nutrients: { kcal: 320 } },
       { id: 'broken', date: 'yesterday' },
     ],
     water: [{ id: 'w1', date: '2026-10-30', ml: 500, at: t('2026-10-30T09:00:00+01:00') }],

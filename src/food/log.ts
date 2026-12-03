@@ -82,7 +82,7 @@ export function foodRecord(item: LogItem, w: When): { record: NewRecord } | { er
   const record = {
     id: newId('f'), kind: 'food', at: w.at, tz: w.tz, day: dayKeyAt(w.at, w.tz, w.dayStartHour ?? 0),
     name: f.name, meal: item.meal ?? defaultMeal(w.at, w.tz), foodRef: f.id,
-    dataSource: f.source === 'product' ? 'off' : f.source === 'own' ? 'custom' : 'reference',
+    dataSource: f.source === 'product' ? 'off' : f.source === 'own' ? 'custom' : f.source === 'recipe' ? 'recipe' : 'reference',
     portion: m.portion, ...(m.grams !== undefined ? { grams: m.grams } : {}), ...(m.ml !== undefined ? { ml: m.ml } : {}),
     ...(f.state ? { state: f.state } : {}), estimated, nutrients: scale(f.per100, m.basisAmount),
     ...(f.brand ? { brand: f.brand } : {}), ...(item.note ? { note: item.note } : {}),

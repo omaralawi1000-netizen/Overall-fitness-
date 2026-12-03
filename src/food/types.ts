@@ -6,8 +6,8 @@
 import type { Nutrients } from '../engine/model';
 
 /** official = DTU's Danish food database; product = a packaged product (Open Food Facts); approx = old Aven's typed-in
- * typical values; own = one you made (later stage). */
-export type FoodSource = 'official' | 'product' | 'approx' | 'own';
+ * typical values; own = one you added; recipe = a dish you cook (src/food/items.ts). */
+export type FoodSource = 'official' | 'product' | 'approx' | 'own' | 'recipe';
 
 export interface FoodPortion {
   id: string;

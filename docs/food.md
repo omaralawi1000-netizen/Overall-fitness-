@@ -17,7 +17,7 @@ Started 3 Dec 2026 (thread "Build the food database", step 6 of the plan started
 3. **Old Aven's 601 foods**: kept only for what DTU doesn't give: typical portions ("1 egg ~55 g", "1 slice rugbrød"),
    everyday words ("æg", "eggs", "maelk"), and dishes DTU lacks. Their numbers stay labelled approximate.
 4. **Online Open Food Facts** for a barcode or product not in the pack (free, needs internet). A later stage.
-5. **Your own foods, recipes and saved meals**: a later stage, as engine records like everything else you enter.
+5. **Your own foods, recipes and saved meals**: engine records (`foodItem`) like everything else you enter (stage 4b).
 USDA is dropped: it needs a server and a key, and old Aven never had it live.
 
 ### Search: instant and offline
@@ -80,9 +80,18 @@ Coach can't add up differently; its tests and outputs are unchanged.
   plainly: found, not found, busy, or no internet. The fetch is passed in, so tests never touch the network.
 - `src/food/recent.ts`: your usual foods come from your own log (no new storage): what you eat often and lately gets a
   search boost, and a product looked up online once can be found again offline, because its numbers are in the log.
-- **Still to do, needs one engine change:** your own foods, recipes and saved meals need a new record kind in the
-  engine (with backup and restore). The engine belongs to the phone-app thread, so this waits until it's agreed there.
-  Also later: refreshing the product pack from the Open Food Facts dump.
+- Later: refreshing the product pack from the Open Food Facts dump.
+
+### Stage 4, second half (3 Dec): your own foods, recipes and saved meals
+- One new engine record, `foodItem` (agreed with the phone-app thread, which merges it): `own`, `recipe` or `meal`.
+  No migration needed; backup, restore and Undo work as for every record. Shape: docs/engine/DATA-MODEL.md.
+- `src/food/items.ts`: add, change and remove them; log a saved meal in one go (one Undo); save a logged breakfast as a
+  meal. An own food or a recipe becomes a normal library food (`itemFoods`), so search, barcode and logging treat it
+  like any other, with a small lead in search. A recipe's numbers per 100 g come from its ingredients and its cooked
+  weight; a nutrient one ingredient lacks stays unknown for the dish.
+- Old Aven's custom foods, recipes and saved meals now come over on import (`old:foodItem:…` ids, so importing again
+  never doubles), and old logged foods that came from one point at the new record. A food with no calories is left
+  out and counted, not guessed.
 
 ### Harsh score before starting (3 Dec, Claude): 7 of 10
 Strong: official measured Danish data instead of numbers typed from memory, everything offline, built on the engine

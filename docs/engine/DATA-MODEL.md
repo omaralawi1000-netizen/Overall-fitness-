@@ -98,6 +98,15 @@ moves and sport days (old Aven's `Schedule`). A multi-step plan edit is one acti
 - `nutrients`: `{ kcal?, protein?, carbs?, fat?, fibre?, sugar?, satFat?, sodium? }` for this entry. Any key may be
   missing = unknown.
 
+**`foodItem`**: a food of your own, kept to search and log again. `type`:
+- `own`: a food you added. `name`, `basis` (g or ml), `per100`, `portions?` (`[{ label, amount }]`), `brand?`,
+  `barcode?`, `density?`.
+- `recipe`: a dish. `parts` (the ingredients), `servings`, `cookedGrams?` (weighed after cooking; otherwise the
+  ingredients' grams added up). Its numbers per 100 g are worked out from the parts, never stored twice.
+- `meal`: foods eaten together, logged in one go. `parts`.
+- A part is like a logged food: `{ name, foodRef?, dataSource, brand?, portion, grams?, ml?, estimated?, nutrients }`,
+  numbers for that amount copied in. Plus `words?` (other names) and `note?`. Code: `src/food/items.ts`.
+
 **`dayNote`** (`id: day:<day>`): what is known about a day as a whole. `foodComplete?: true` only when the person (or the
 Coach, with their yes) says the day's log is complete. **A day with food logged is not assumed to be a complete day**;
 averages skip days not marked complete, or say they're partial.
@@ -199,10 +208,10 @@ Monday), display units (`kg`/`lb`, `km`/`mi`, `cm`/`in`), `restDefaultSec`, food
 - **Dry run first**: a report of what would come over, what is skipped and why, before anything is written.
 - **What comes over**: workouts (sessions → session, slot and set records; ticked sets become `done`, the routine's targets
   become `planned`), custom exercises, routines and the plan, logged food (with its frozen numbers, estimate flag, quick
-  entries), water, bodyweight, measurements, activities (wrestling and the rest), steps and health days, memory notes
+  entries), own foods, recipes and saved meals (→ `foodItem`; logged foods that came from one point at it), water, bodyweight, measurements, activities (wrestling and the rest), steps and health days, memory notes
   (→ memory cards, goals kept), and settings (language, day start, week start, units, rest, targets).
-- **Skipped, with the reason in the report**: a workout still running in old Aven ("finish it there first"), custom foods,
-  saved meals and recipes, remembered dictation choices and weight jumps (they come with the Food and Workout phases;
+- **Skipped, with the reason in the report**: a workout still running in old Aven ("finish it there first"),
+  remembered dictation choices and weight jumps (they come with the Food and Workout phases;
   importing again then adds them without duplicates), heavy-day catch-ups and target history (Coach phase), weekly
   reviews, daily notes, progress photos and the Coach chat archive (Progress and Coach phases), and demo data.
 - **Never duplicates**: ids come from the old ids. A record already here is left alone; one deleted here stays deleted.

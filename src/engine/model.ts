@@ -152,6 +152,40 @@ export interface FoodLog extends Envelope {
   brand?: string;
   note?: string;
 }
+/** One food inside a recipe or a saved meal, like a logged food: its numbers for this amount are copied in. */
+export interface FoodPart {
+  name: string;
+  foodRef?: string;
+  dataSource: FoodDataSource;
+  brand?: string;
+  portion: Portion;
+  grams?: number;
+  ml?: number;
+  estimated?: boolean;
+  nutrients: Nutrients;
+}
+/**
+ * A food of your own: `own` is a food you added (numbers per 100 g or ml), `recipe` a dish made of ingredients (`parts`,
+ * cooked into `servings`, weighing `cookedGrams` when weighed), `meal` foods you often eat together, logged in one go.
+ */
+export interface FoodItem extends Envelope {
+  kind: 'foodItem';
+  type: 'own' | 'recipe' | 'meal';
+  name: string;
+  brand?: string;
+  barcode?: string;
+  basis?: 'g' | 'ml';
+  per100?: Nutrients;
+  /** grams per ml, only when known */
+  density?: number;
+  portions?: { label: string; amount: number }[];
+  parts?: FoodPart[];
+  servings?: number;
+  cookedGrams?: number;
+  /** other names it goes by */
+  words?: string[];
+  note?: string;
+}
 export interface DayNote extends Envelope { kind: 'dayNote'; foodComplete?: boolean; note?: string }
 export interface Water extends Envelope { kind: 'water'; ml: number }
 export interface Bodyweight extends Envelope { kind: 'bodyweight'; kg: number; entered?: Entered }
@@ -203,10 +237,10 @@ export interface Settings extends Envelope {
 }
 
 export type AnyRecord = Session | Slot | WorkSet | CustomExercise | Activity | Routine | Plan | FoodLog | DayNote | Water | Bodyweight
-  | Measurement | Sleep | HealthDay | MemoryCard | CoachItem | Settings;
+  | Measurement | Sleep | HealthDay | MemoryCard | CoachItem | Settings | FoodItem;
 export type Kind = AnyRecord['kind'];
 export const KINDS: readonly Kind[] = ['session', 'slot', 'set', 'exercise', 'activity', 'routine', 'plan', 'food', 'dayNote', 'water',
-  'bodyweight', 'measurement', 'sleep', 'healthDay', 'memory', 'coachItem', 'settings'];
+  'bodyweight', 'measurement', 'sleep', 'healthDay', 'memory', 'coachItem', 'settings', 'foodItem'];
 export type RecordOf<K extends Kind> = Extract<AnyRecord, { kind: K }>;
 
 // ── The action log ────────────────────────────────────────

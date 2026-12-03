@@ -26,7 +26,7 @@ interface Entry {
   hay: string;
 }
 
-const SOURCE_BONUS: Record<Food['source'], number> = { own: 0.04, official: 0.03, product: 0, approx: -0.04 };
+const SOURCE_BONUS: Record<Food['source'], number> = { own: 0.04, recipe: 0.04, official: 0.03, product: 0, approx: -0.04 };
 
 const glue = (s: string) => sfold(s).replace(/[\s.]+/g, '');
 const field = (s: string) => ({ fold: sfold(s), toks: tokens(s) });

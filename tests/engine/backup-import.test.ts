@@ -224,7 +224,27 @@ describe('import from old Aven', () => {
     expect(byId.get('plan')).toMatchObject({ weekly: { 1: 'old:routine:r1' }, activities: { 2: ['wrestling'] } });
     expect(byId.get('settings')).toMatchObject({ language: 'da', dayStartHour: 4, restDefaultSec: 150, targets: { kcal: 2600, protein: 170, waterMl: 2500 } });
     const why = Object.fromEntries(m.skipped.map((s) => [s.what, s.count]));
-    expect(why).toMatchObject({ 'workout still running in old Aven': 1, 'custom foods': 1, 'saved meals': 1, 'progress photos': 1, 'Coach chat messages': 1, 'damaged food': 1, 'remembered dictation choices': 1 });
+    expect(why).toMatchObject({ 'workout still running in old Aven': 1, 'progress photos': 1, 'Coach chat messages': 1, 'damaged food': 1, 'remembered dictation choices': 1,
+      'damaged own foods': 1, 'damaged saved meals': 1 });
+    expect(why['custom foods']).toBeUndefined();
+    expect(why.recipes).toBeUndefined();
+  });
+
+  it('brings over own foods, recipes and saved meals, and points logged foods at them', () => {
+    const m = mapOld(oldData(), { now, tz: TZ });
+    const byId = new Map(m.records.map((r) => [r.id, r]));
+    expect(byId.get('old:foodItem:my-skyr')).toMatchObject({ kind: 'foodItem', type: 'own', name: 'Proteinskyr', brand: 'Arla', barcode: '5701234567890', basis: 'g',
+      per100: { kcal: 60, protein: 10.5 }, portions: [{ label: '1 cup', amount: 200 }], words: ['Protein skyr', 'pro skyr'] });
+    expect(byId.has('old:foodItem:recipe:rc1')).toBe(true);
+    expect(byId.has('old:foodItem:no-numbers')).toBe(false); // no calories: left out, not guessed
+    expect(byId.get('old:foodItem:recipe:rc1')).toMatchObject({ type: 'recipe', name: 'Chili', servings: 4, cookedGrams: 1600,
+      parts: [{ name: 'Oksekød, hakket', grams: 500, dataSource: 'reference', nutrients: { kcal: 1000, protein: 100, fat: 65 } }, { name: 'Hakkede tomater', grams: 800, dataSource: 'off', nutrients: { kcal: 176 } }] });
+    const meal = byId.get('old:foodItem:meal:m1') as { parts: { foodRef?: string; nutrients: object; portion: object }[] };
+    expect(meal).toMatchObject({ type: 'meal', name: 'Morgenmad' });
+    expect(meal.parts[0]).toMatchObject({ foodRef: 'old:foodItem:my-skyr', portion: { amount: 1, unit: 'portion', label: '1 cup' }, grams: 200, nutrients: { kcal: 120, protein: 21 } });
+    expect(meal.parts[1]).toMatchObject({ dataSource: 'quick', nutrients: { kcal: 150 } });
+    expect(byId.get('old:food:e4')).toMatchObject({ foodRef: 'old:foodItem:recipe:rc1' });
+    expect(byId.get('old:food:e1')).toMatchObject({ foodRef: 'old:ref:skyr' });
   });
 
   it('dry run first, then one action; importing again never duplicates; one Undo takes it all back', async () => {
@@ -232,7 +252,7 @@ describe('import from old Aven', () => {
     const m = mapOld(oldData(), { now, tz: TZ });
     const report = dryRun(e, m);
     expect(report.toAdd).toBe(m.records.length);
-    expect(report.summary).toMatch(/^1 workout, 4 sets, 3 foods, 1 water/);
+    expect(report.summary).toMatch(/^1 workout, 4 sets, 4 foods, 1 water/);
     expect(e.allRecords()).toHaveLength(0); // the dry run wrote nothing
     const r = await runImport(e, report);
     expect(r.status).toBe('saved');

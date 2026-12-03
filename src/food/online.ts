@@ -61,11 +61,12 @@ async function get(fetcher: Fetch, url: string, signal?: AbortSignal): Promise<{
   return { status: r.status, body };
 }
 
-/** A barcode: the offline pack first, then Open Food Facts. */
-export async function lookupBarcode(code: string, o: { fetch?: Fetch; signal?: AbortSignal } = {}): Promise<{ food?: Food; status: LookupStatus; from?: 'offline' | 'online' }> {
+/** A barcode: your own foods first (`own`, from items.ts `itemFoods`), then the offline pack, then Open Food Facts. */
+export async function lookupBarcode(code: string, o: { fetch?: Fetch; signal?: AbortSignal; own?: Food[] } = {}): Promise<{ food?: Food; status: LookupStatus; from?: 'offline' | 'online' }> {
   const clean = code.replace(/\D/g, '');
   if (clean.length < 6) return { status: 'notFound' };
-  const local = foodByBarcode(clean);
+  const want = clean.replace(/^0+/, '');
+  const local = o.own?.find((f) => f.barcode && f.barcode.replace(/^0+/, '') === want) ?? foodByBarcode(clean);
   if (local) return { food: local, status: 'ok', from: 'offline' };
   const fetcher = o.fetch ?? (globalThis.fetch as unknown as Fetch);
   try {
