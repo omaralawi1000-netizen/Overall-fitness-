@@ -53,14 +53,16 @@ export async function askCoach(model: string, req: CoachRequest, o: CallOpts & {
   try {
     let r;
     // a failed attempt may still be billed: its ledger charge counts in the turn's cost too (Codex, PR #81)
-    const spentBefore = o.ledger.spent;
+    let failedUsd = 0;
     for (let n = 0; ; n++) {
       try { r = await call(model, toBody(req, 1200, model, o.thinking), o); break; } catch (e) {
-        if (!(e instanceof CallError) || !busy(e) || n >= RETRY_WAITS_MS.length) { if (e instanceof CallError) (e as CallError & { usd?: number }).usd = o.ledger.spent - spentBefore; throw e; }
+        if (!(e instanceof CallError)) throw e;
+        failedUsd += e.usd;
+        if (!busy(e) || n >= RETRY_WAITS_MS.length) { e.usd = failedUsd; throw e; }
         await wait(RETRY_WAITS_MS[n]);
       }
     }
-    const usd = Math.max(r.usd, o.ledger.spent - spentBefore);
+    const usd = r.usd + failedUsd;
     const ms = Math.round(performance.now() - t0);
     // a candidate blocked for safety has no content: that is an answer that failed, not a crash (Codex, PR #81)
     const text = r.candidates[0]?.content?.parts?.filter((p) => !p.thought).map((p) => p.text ?? '').join('') ?? '';
@@ -73,7 +75,7 @@ export async function askCoach(model: string, req: CoachRequest, o: CallOpts & {
   } catch (e) {
     // status 0 is a finished answer that failed (Claude cut off at max_tokens, a refusal): scored like a cut-off Gemini
     // reply, never thrown away as a call that did not happen (Codex, PR #81)
-    if (e instanceof CallError) return { model, dropped: [], error: `${e.status}: ${e.message}`, usd: (e as CallError & { usd?: number }).usd ?? 0, ms: Math.round(performance.now() - t0), ...(e.status === 0 ? {} : { callFailed: true }) };
+    if (e instanceof CallError) return { model, dropped: [], error: `${e.status}: ${e.message}`, usd: e.usd, ms: Math.round(performance.now() - t0), ...(e.status === 0 ? {} : { callFailed: true }) };
     throw e;
   }
 }

@@ -25,3 +25,18 @@ export function readPlannedMeal(food: FoodLog): FoodLog {
     ...food.nutrients, protein: scale(meal.p), kcal: scale(meal.kc), carbs: scale(meal.c), fat: scale(meal.f),
   } };
 }
+
+/** Both screens describe the same scheduled meal once per athlete day, including older duplicate taps. */
+export function dailyFoods(foods: FoodLog[], dayOf: (food: FoodLog) => string): FoodLog[] {
+  const ordinary: FoodLog[] = [], scheduled = new Map<string, FoodLog>();
+  for (const entry of foods) {
+    if (entry.deleted) continue;
+    const food = readPlannedMeal(entry);
+    if (!plannedMealOf(food.foodRef)) { ordinary.push(food); continue; }
+    const key = dayOf(food) + '/' + food.foodRef;
+    const held = scheduled.get(key);
+    if (!held || food.updatedAt > held.updatedAt || (food.updatedAt === held.updatedAt && food.id > held.id)) scheduled.set(key, food);
+  }
+  return [...ordinary, ...scheduled.values()].sort((a, b) => a.at - b.at || a.id.localeCompare(b.id));
+}
+export const plannedMealId = (day: string, key: string) => 'meal.' + day + '.' + key;

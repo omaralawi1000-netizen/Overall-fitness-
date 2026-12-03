@@ -7,7 +7,7 @@
  *   transaction, one Undo), after a last-known-good copy. A wrong, newer, damaged or half file changes nothing.
  */
 import type { Engine, Result } from './engine';
-import { SCHEMA, type Action, type AnyRecord, type Kind } from './model';
+import { KINDS, SCHEMA, SOURCES, type Action, type AnyRecord, type Kind } from './model';
 import { checkRecord, type Op } from './plan';
 import { canonicalJson, deepEqual, newId, sha256 } from './util';
 import { migrateRecord } from './migrations';
@@ -33,9 +33,8 @@ export function countKinds(records: AnyRecord[], liveOnly = true): Partial<Recor
 
 export async function exportBackup(e: Engine, now = new Date()): Promise<BackupFile> {
   // only what is saved: a change still being written (or that failed) is not in a backup
-  const records = await e.storedRecords();
-  const actions = await e.allActions();
-  return { app: 'a2-backup', format: 1, schema: SCHEMA, exportedAt: now.toISOString(), counts: countKinds(records), records, actions, checksum: await checksumOf({ schema: SCHEMA, records, actions }) };
+  const { schema, records, actions } = await e.storedBackup();
+  return { app: 'a2-backup', format: 1, schema, exportedAt: now.toISOString(), counts: countKinds(records), records, actions, checksum: await checksumOf({ schema, records, actions }) };
 }
 
 /** The file name a backup is saved under. */
@@ -62,10 +61,28 @@ export async function parseBackup(text: string): Promise<Parsed> {
     if (seen.has(r.id)) return { ok: false, problem: 'records', detail: `The record ${r.id} is in the file twice.` };
     seen.add(r.id);
   }
+  const actionIds = new Set<string>();
+  for (const action of o.actions) {
+    if (!validAction(action) || actionIds.has(action.id)) return { ok: false, problem: 'records', detail: 'The file contains a broken or duplicate action receipt.' };
+    actionIds.add(action.id);
+  }
+  if (typeof o.exportedAt !== 'string' || !Number.isFinite(Date.parse(o.exportedAt)) || !Number.isSafeInteger(o.schema) || o.schema < 0)
+    return { ok: false, problem: 'records', detail: 'The backup date or schema is invalid.' };
   const b = o as BackupFile;
   // an older backup: its records are brought up to this version, the same way the phone's own data is
   if (b.schema < SCHEMA) return { ok: true, backup: { ...b, schema: SCHEMA, records: b.records.map((r) => migrateRecord(r as unknown as Record<string, unknown>, b.schema)) as unknown as AnyRecord[] } };
   return { ok: true, backup: b };
+}
+
+const object = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
+function validAction(a: Action): boolean {
+  return !!a && typeof a.id === 'string' && !!a.id && Number.isFinite(a.at) && typeof a.tz === 'string' &&
+    typeof a.label === 'string' && typeof a.type === 'string' && SOURCES.includes(a.source) &&
+    (a.undoneBy === undefined || typeof a.undoneBy === 'string') && (a.undoes === undefined || typeof a.undoes === 'string') &&
+    (a.receiptStates === undefined || (Array.isArray(a.receiptStates) && a.receiptStates.every(s =>
+      s && typeof s.id === 'string' && !!s.id && [s.before, s.after].every(v => v === null || typeof v === 'string')))) &&
+    Array.isArray(a.changes) && a.changes.every((ch) => !!ch && typeof ch.id === 'string' && !!ch.id && KINDS.includes(ch.kind) &&
+      object(ch.after) && (ch.before === undefined || object(ch.before)));
 }
 
 export interface Preview {
@@ -126,7 +143,6 @@ export function restoreOps(b: BackupFile, mode: 'merge' | 'replace'): Op[] {
 /** Restore as one action, after a last-known-good copy. Returns the engine's result (one Undo takes it all back). */
 export async function restore(e: Engine, b: BackupFile, mode: 'merge' | 'replace', actionId = newId('r')): Promise<Result> {
   const ops = restoreOps(b, mode);
-  await e.snapshot(`before restoring a backup from ${b.exportedAt} (${mode})`);
-  return e.commit({ id: actionId, type: `restore.${mode}`, label: `Restored a backup from ${b.exportedAt.slice(0, 10)} (${mode === 'merge' ? 'merged' : 'replaced'}): ${summarise(countKinds(b.records))}`, source: 'import', ops, deleteOthers: mode === 'replace' });
+  return e.commit({ id: actionId, type: `restore.${mode}`, label: `Restored a backup from ${b.exportedAt.slice(0, 10)} (${mode === 'merge' ? 'merged' : 'replaced'}): ${summarise(countKinds(b.records))}`, source: 'import', ops, restoreActions: b.actions, snapshotBefore: `before restoring a backup from ${b.exportedAt} (${mode})`, deleteOthers: mode === 'replace' });
 }
 

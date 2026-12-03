@@ -31,6 +31,8 @@ const ASK_FOR: Record<Proposal['name'], RegExp> = {
   set_target: words('set|change|update|raise|lower|increase|decrease|bump|make it|sæt|sætte|ændr|ændre|opdater|opdatere|hæv|hæve|sænk|sænke'),
   remember: words('remember|note|save|keep in mind|husk|huske|gem|gemme|skriv|skrive'),
   forget: words('forget|delete|remove|drop|glem|glemme|slet|slette|fjern|fjerne'),
+  undo_set_log: /(?!)/u,
+  log_set: /(?!)/u, // enabled only by the local set reader
   shorten_workout: words('shorten|trim|forkort|kort ned'),
   check_in: /(?:^\s*|[,;.!?]\s*|\band\s+|\bog\s+)(?:(?:please|can you|will you|could you|vil du|kan du|gerne)\s+)*(?:ask me|remind me|(?:check in|follow up)(?: (?:with|on) me|(?: just)?(?: once)? after)|spørg(?:e)? mig|mind(?:e)? mig om|følg(?:e)? op)\b/iu,
   quiet_check_ins: words("don[’']?t ask me about|do not ask me about|stop asking me about|never ask me about|spørg mig ikke|spørg mig aldrig|lad være med at spørge mig"),
@@ -86,6 +88,22 @@ function requestsMeasurement(s: string, name: 'log_water' | 'log_weight'): boole
   });
 }
 
+/** Quantities from the person’s own measurement clauses, including a separate question or a second requested log. */
+export function requestedMeasurements(text: string): NonNullable<ReturnType<typeof exactMeasurement>>[] {
+  return requestClauses(text).flatMap((clause) => {
+    const command = LOG_COMMAND.exec(clause.trim());
+    if (!command || ADVICE.test(clause)) return [];
+    return clause.trim().slice(command[0].length).split(/,?\s+(?:and|og)\s+/iu).flatMap((part) => {
+      const own = part.replace(LOG_COMMAND, '').replace(/[,;]?\s+(?:please|tak)[,;.!?]?$/iu, '').trim();
+      const exact = exactMeasurement('log ' + own);
+      if (exact) return [exact];
+      const labelled = own.match(/^(?:this,?\s+I drank\s+)?(?:(?:one|a|the|this|en|den)\s+)?(?:bottle|flaske)\s*[(,]?\s*(\d+(?:[.,]\d+)?\s*(?:ml|cl|dl|l))\s*[).!]?$/iu);
+      const volume = labelled && exactMeasurement('log ' + labelled[1] + ' water');
+      return volume ? [volume] : [];
+    });
+  });
+}
+
 /** Does the person's own text ask for this kind of action? Turned-down asks are taken out first, and only a sentence that
  * isn't asking for advice counts: "Set protein to 250. Should I eat more?" asks; "Should I lower my calories?" doesn't. */
 export function asksFor(name: Proposal['name'], text: string): boolean {
@@ -108,6 +126,18 @@ export function reportsOutcome(text: string, question: string): boolean {
   const words = question.toLowerCase().match(/[\p{L}]{4,}/gu) ?? [];
   const related = words.some((word) => !['what', 'after', 'about', 'with', 'your', 'felt', 'feel', 'hvordan', 'efter', 'havde'].includes(word) && text.toLowerCase().includes(word));
   return related && /(?:I felt|it (?:worked|helped|didn['’]t help)|(?:practice|workout|session) felt|jeg (?:mærkede|følte)|det (?:virkede|hjalp)|(?:træningen|passet) føltes)/iu.test(text);
+}
+
+/** Short answers with no subject only belong to the question actually displayed immediately before them. */
+export function directCheckInOutcome(text: string): boolean {
+  return /^(?:(?:yes|no|ja|nej)[, ]+)?(?:(?:it|that) (?:helped|worked|did(?:n['’]t| not) help)|(?:I |it )?(?:felt |was )?(?:much |a little )?(?:better|worse|the same)|no (?:change|difference)|det (?:hjalp|virkede|hjalp ikke)|(?:meget |lidt )?(?:bedre|værre)|ingen forskel)[.! ]*$/iu.test(text.trim());
+}
+
+/** Keep the relevant report, leaving a separate question or an unrelated personal detail out of the outcome. */
+export function checkInReport(text: string, question: string, justAsked = false): string | undefined {
+  const sentences = text.trim().match(/[^.!?]+[.!?]?/gu) ?? [];
+  return sentences.map(line => line.trim()).find(line => line.length <= 280 &&
+    (reportsOutcome(line, question) || (justAsked && directCheckInOutcome(line))));
 }
 
 /** "no wait, Sunday", "nej, søndag", "actually make it 1,800": a correction of the change just made asks for the same kind
@@ -142,6 +172,8 @@ const proposalNumbers = (p: Proposal): number[] => {
     case 'log_weight': return [p.kg];
     case 'remember': return numbersIn(p.text);
     case 'forget': return [];
+    case 'undo_set_log': return [];
+    case 'log_set': return p.kg === undefined ? [p.reps] : [p.kg, p.reps];
     case 'shorten_workout': return [p.minutes];
     case 'move_session': return [];
     case 'skip_sessions': return [];

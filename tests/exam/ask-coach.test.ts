@@ -28,6 +28,33 @@ describe('one request for every model', () => {
     expect(bad.error).toBe('reply is not JSON');
   });
 
+  it('retries a broken Gemini HTTP body and counts the possible bill for the lost attempt', async () => {
+    const l = ledger();
+    let attempts = 0;
+    const fetchFn = (async () => {
+      attempts++;
+      return new Response(attempts === 1 ? '{"candidates":' : JSON.stringify({
+        candidates: [{ content: { parts: [{ text: '{"say":"Recovered.","actions":[]}' }] } }],
+        usageMetadata: { promptTokenCount: 100, candidatesTokenCount: 20 },
+      }), { status: 200 });
+    }) as typeof fetch;
+    const answer = await askCoach('gemini-3.8-flash', req, { ledger: l, purpose: 'truncated attempt', fetchFn, wait: async () => {} });
+    expect(attempts).toBe(2); expect(answer.reply?.say).toBe('Recovered.');
+    expect(answer.usd).toBeCloseTo(l.spent, 10);
+    expect(answer.usd).toBeGreaterThan((100 * 0.75 + 20 * 3.75) / 1e6);
+  });
+
+  it('attributes only its own costs when another job charges the same ledger during the model request', async () => {
+    const l = ledger(), anotherJob = new Ledger(l.file, 1);
+    const fetchFn = (async () => {
+      anotherJob.record({ at: '', model: 'other', purpose: 'another job', usd: 0.5, usage: { inTokens: 0, cachedTokens: 0, outTokens: 0, searches: 0 }, ok: true });
+      return Response.json({ candidates: [{ content: { parts: [{ text: '{"say":"OK","actions":[]}' }] } }], usageMetadata: { promptTokenCount: 100, candidatesTokenCount: 20 } });
+    }) as typeof fetch;
+    const answer = await askCoach('gemini-3.8-flash', req, { ledger: l, purpose: 'mine', fetchFn });
+    expect(answer.usd).toBeCloseTo((100 * 0.75 + 20 * 3.75) / 1e6, 10);
+    expect(l.spent).toBeCloseTo(0.5 + answer.usd, 10);
+  });
+
   it('asks again when the model is busy, and marks a refused call as no answer', async () => {
     const reply = { candidates: [{ content: { parts: [{ text: '{"say":"Hi.","actions":[]}' }] } }], usageMetadata: { promptTokenCount: 10, candidatesTokenCount: 5 } };
     const answers = [{ status: 503, body: { error: { message: 'busy' } } }, { status: 429, body: { error: { message: 'slow down' } } }, { status: 200, body: reply }];

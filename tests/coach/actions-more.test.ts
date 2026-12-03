@@ -203,7 +203,7 @@ describe('corrections, refusals and real dates (Codex, PR #82)', () => {
     const f = await withPlan();
     const base = { untrusted: false, now: f.c.now(), tz: TZ, lang: 'en' as const };
     const sheet = () => buildFacts(f.e.allRecords(), { now: f.c.now(), tz: TZ });
-    const first = await finishTurn(f.e, { say: 'Moved it.', actions: [{ how: 'do', name: 'move_session', from: '2026-11-03', to: '2026-11-04' }] }, { ...base, personText: "move today's pull to Wednesday", sheet: sheet() });
+    const first = await finishTurn(f.e, { say: 'Moved it.', actions: [{ how: 'do', name: 'move_session', from: '2026-11-03', to: '2026-11-04' }] }, { ...base, personText: "move Tuesday's pull to Wednesday", sheet: sheet() });
     expect(first.did.map((d) => d.name)).toEqual(['move_session']);
     const second = await finishTurn(f.e, { say: 'Sunday it is.', actions: [{ how: 'do', name: 'move_session', from: '2026-11-04', to: '2026-11-08' }] }, { ...base, personText: 'no wait, Sunday', sheet: sheet(), lastDid: ['move_session'] });
     expect(second.did.map((d) => d.name)).toEqual(['move_session']);

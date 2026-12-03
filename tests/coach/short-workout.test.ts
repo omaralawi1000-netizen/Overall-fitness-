@@ -48,6 +48,21 @@ describe('asking for a shorter live workout in chat', () => {
     f.e.close();
   });
 
+  it.each([5, 20])('rechecks the original deadline after %i minutes before shortening', async elapsed => {
+    const f = await setup();
+    await f.message('I have 15 minutes left');
+    const offer = f.talk.pending[0];
+    f.c.tick(elapsed * 60_000);
+    const checked = check(offer.proposal, 'command', { records: f.e.allRecords(), ...f.opts() });
+    if (!checked.ok) throw new Error(checked.reason);
+    expect(await apply(f.e, checked, offer.id, f.opts(), offer)).toHaveProperty('failed');
+    const yes = await f.message('yes');
+    expect(yes.ok && yes.answer.shown.did).toEqual([]);
+    if (elapsed >= 15) expect(yes.ok && yes.answer.shown.text).toContain('has passed');
+    expect(f.e.all('set').some(s => s.trimmed)).toBe(false);
+    f.e.close();
+  });
+
   it('rejects a stale preview after an independent set is done, then accepts a fresh one', async () => {
     const f = await setup();
     await f.message('15 minutes left');

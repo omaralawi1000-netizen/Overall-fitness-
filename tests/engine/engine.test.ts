@@ -382,3 +382,19 @@ describe('fixes from the code review (2 Nov)', () => {
     expect(heard).toBe(1);
   });
 });
+
+it('publishes the latest edit while earlier saves of the same field are being confirmed', async () => {
+  const { e } = await fresh();
+  try {
+    await e.commit({ type: 'water', label: 'Water', ops: [water('cup', 100)] });
+    const observed: number[] = [];
+    e.subscribe(() => { observed.push(e.get<'water'>('cup')!.ml); });
+    const revise = (ml: number) => e.run({ type: 'water.edit', label: 'Correct amount', ops: [{ op: 'update', id: 'cup', set: { ml } }] }).result;
+    const first = revise(200), second = revise(300);
+    expect(e.get<'water'>('cup')?.ml).toBe(300);
+    expect((await Promise.all([first, second])).map(write => write.status)).toEqual(['saved', 'saved']);
+    expect(observed).toContain(300);
+    expect(observed.slice(observed.indexOf(300))).not.toContain(200);
+    expect(e.get<'water'>('cup')?.ml).toBe(300);
+  } finally { e.close(); }
+});

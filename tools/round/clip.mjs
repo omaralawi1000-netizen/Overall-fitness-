@@ -1,7 +1,7 @@
 // Clips of the signature moments for the motion judge: tick into rest, rest ending into the next set (both by Skip
 // and by running out), a Coach proposal arriving, accepted, then undone.
 // usage: node tools/round/clip.mjs <v 1|2> <dark|light> [rate] [outdir]   rate 0.5 = half speed (animations only).
-import { chromium } from '/opt/node-tools/node_modules/playwright/index.mjs';
+import { chromium } from 'playwright';
 import { renameSync } from 'node:fs';
 const [v = '1', scheme = 'dark', rate = '1', out = '/tmp/claude-0/round/clips'] = process.argv.slice(2);
 const r = Number(rate);
@@ -12,7 +12,7 @@ const wait = (ms) => p.waitForTimeout(ms / r);
 const errs = [];
 p.on('pageerror', (e) => errs.push(String(e)));
 if (r !== 1) { const c = await ctx.newCDPSession(p); await c.send('Animation.enable'); await c.send('Animation.setPlaybackRate', { playbackRate: r }); }
-const tap = async (sel) => { const l = p.locator(sel).filter({ visible: true }).first(); if (await l.count()) await l.tap({ timeout: 3000 }).catch(() => console.log('could not tap', sel)); else console.log('not on screen:', sel); };
+const tap = (sel) => p.locator(sel).filter({ visible: true }).first().tap({ timeout: 3000 });
 await p.goto(`http://127.0.0.1:8765/round/?v=${v}`);
 await wait(1500);
 await tap(v === '1' ? '.start' : '.card .start'); await wait(1400);
@@ -29,10 +29,12 @@ await wait(1600);                                // accepted
 await tap('.ap-undo'); await wait(1600);         // undone
 await tap('[data-adj="-15"]'); await wait(300);
 await tap('[data-adj="-15"]'); await wait(300);
-await p.waitForFunction(() => document.querySelector('.wo')?.dataset.phase === 'work', null, { timeout: 30000 / Math.min(1, r) }).catch(() => console.log('rest did not end'));
+await p.waitForFunction(() => document.querySelector('.wo')?.dataset.phase === 'work', null, { timeout: 30000 / Math.min(1, r) });
 await wait(1600);                                // rest ran out into set 3
-const path = await p.video().path();
+const video = p.video();
 await ctx.close(); await b.close();
+if (errs.length) throw new Error(errs.join('\n'));
+const path = await video.path();
 const name = `${out}/v${v}-${scheme}-x${rate}.webm`;
 renameSync(path, name);
-console.log(name, errs.length ? 'ERRORS:\n' + errs.join('\n') : 'no errors');
+console.log(name);

@@ -2,6 +2,7 @@
 // from the Window build (Codex findings of 3 Nov); the rest are the port's own: self-hosted type, the cold start and storage.
 // Run: npm run build, then  node tests/e2e/app.mjs [url]   (default: serves dist/app itself; software GL, so no frame-rate claims)
 import http from 'node:http';
+import { windowSourceChecks, offlineWorkoutGraphics } from './window-sources.mjs';
 import { readFile } from 'node:fs/promises';
 import { extname, join } from 'node:path';
 
@@ -17,9 +18,10 @@ if (!base) {
   base = `http://localhost:${srv.address().port}/`;
 }
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-const browser = await pw.chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+// Interaction and persistence checks work on the 2D fallback. Only the pixel and shader checks need software GL.
+const browser = await pw.chromium.launch({ args: ['--disable-webgl'] });
 const ctx = await browser.newContext({ viewport: { width: 430, height: 932 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true });
-const p = await ctx.newPage();
+let p = await ctx.newPage();
 const errs = [];
 p.on('pageerror', (e) => errs.push(e.message));
 const open = async (q = '') => { // `nosave` keeps these checks off the saved database; the saving check below turns it on
@@ -27,7 +29,10 @@ const open = async (q = '') => { // `nosave` keeps these checks off the saved da
 };
 const ev = (s) => p.evaluate(s);
 const out = [];
-const check = (name, ok, info) => out.push(`${ok ? 'PASS' : 'FAIL'} ${name}${info ? ' · ' + JSON.stringify(info) : ''}`);
+const check = (name, ok, info) => {
+  const line = `${ok ? 'PASS' : 'FAIL'} ${name}${info ? ' · ' + JSON.stringify(info) : ''}`;
+  out.push(line); console.log(line);
+};
 
 // --- the port's own checks ---
 // P1. the type is ours: three font files from this address, none from Google, and the faces are really loaded
@@ -90,8 +95,8 @@ check('a partial workout names the unlogged lifts and offers no unsaved Thursday
   return section?.textContent.includes('Triceps pushdown') && !section.querySelector('button') && !!document.querySelector('#cmp #doneB');
 })()`));
 await p.goto(base + '?nosw'); await p.waitForFunction(() => window.__ready && window.__saver, null, { timeout: 90000 }); await sleep(400);
-r = await ev(`({ live: document.getElementById('live').classList.contains('on'), W: !!__aven.W })`);
-check('a finished workout does not come back as live', !r.live && !r.W, r);
+r = await ev(`({ live: document.getElementById('live').classList.contains('on'), W: !!__aven.W, finished: __aven.S.done })`);
+check('a finished workout stays finished after reload', !r.live && !r.W && r.finished, r);
 await ev(`indexedDB.deleteDatabase('a2.data')`);
 
 // P6. food that saves: a quick add survives a reload, and Undo removes it from the database too
@@ -165,11 +170,12 @@ await ev(`document.getElementById('pager').scrollLeft = document.getElementById(
 r = await ev(`({ num: document.querySelectorAll('#pager .hpan .num')[1].textContent, btn: !!document.getElementById('wLog') })`);
 check('with nothing logged the weight page is empty, not an example', r.num.trim() === '—' && r.btn, r);
 await ev(`document.getElementById('wLog').click()`); await sleep(700);
+check('a first weigh-in asks for a real number', await ev(`document.getElementById('wtV').value === ''`));
 await ev(`(() => { const i = document.getElementById('wtV'); i.value = '3'; document.getElementById('wtSave').click(); })()`); await sleep(300);
-r = await ev(`({ note: document.getElementById('wtN').textContent, saved: localStorage.getItem('a2:weights') })`);
-check('a number that is not a weight is refused and nothing is saved', r.note.length > 0 && r.saved === null, r);
+r = await ev(`({ note: document.getElementById('wtN').textContent, saved: __saver.engine.all('bodyweight').length })`);
+check('a number that is not a weight is refused and nothing is saved', r.note.length > 0 && r.saved === 0, r);
 await ev(`(() => { const i = document.getElementById('wtV'); i.value = '81,4'; document.getElementById('wtSave').click(); })()`); await sleep(1400);
-r = await ev(`({ saved: JSON.parse(localStorage.getItem('a2:weights')), num: document.querySelectorAll('#pager .hpan .num')[1].textContent })`);
+r = await ev(`({ saved: __saver.engine.all('bodyweight'), num: document.querySelectorAll('#pager .hpan .num')[1].textContent })`);
 check('a logged weight is kept on the phone and shown', r.saved.length === 1 && r.saved[0].kg === 81.4 && /81\.4/.test(r.num), r);
 await p.goto(base + '?nosw'); await p.waitForFunction(() => window.__ready, null, { timeout: 90000 }); await sleep(600);
 await ev(`__aven.show('health')`); await sleep(1000);
@@ -178,10 +184,10 @@ r = await ev(`({ num: document.querySelectorAll('#pager .hpan .num')[1].textCont
 check('the weight is still there after a reload', /81\.4/.test(r.num), r);
 await ev(`document.getElementById('wLog').click()`); await sleep(700);
 await ev(`document.querySelector('#wtIn [data-wd="0.1"]').click(); document.querySelector('#wtIn [data-wd="0.1"]').click(); document.getElementById('wtSave').click()`); await sleep(1400);
-r = await ev(`JSON.parse(localStorage.getItem('a2:weights'))`);
+r = await ev(`__saver.engine.all('bodyweight')`);
 check('logging again today replaces today, in 0.1 steps', r.length === 1 && r[0].kg === 81.6, r);
 await ev(`document.getElementById('toastU').click()`); await sleep(500);
-r = await ev(`JSON.parse(localStorage.getItem('a2:weights'))`);
+r = await ev(`__saver.engine.all('bodyweight')`);
 check('Undo puts the earlier weight back', r.length === 1 && r[0].kg === 81.4 && !errs.length, { r, errs: errs.slice() });
 await ev(`localStorage.removeItem('a2:weights')`);
 
@@ -251,7 +257,8 @@ await ev(`indexedDB.deleteDatabase('a2.data')`);
   await load();
   check('blank history shows no prior bench or invented personal notes', await page.locator('#cMem .mem').count() === 0 && !(await page.locator('#cPlan').innerText()).includes('vs last'));
   await page.evaluate(() => __aven.show('coach'));
-  check('an empty notebook is shown as empty in Coach', await page.locator('#memo').isDisabled() && (await page.locator('#memo').innerText()).includes('No current notes'));
+  const notebook = page.locator('#phone > #sCoach.on #memo'); await notebook.waitFor({ state: 'visible' });
+  check('an empty notebook is shown as empty in Coach', await notebook.isDisabled() && (await notebook.textContent()).includes('No current notes'));
   await page.locator('#leadGo').click();
   check('morning plan action opens Train', await page.evaluate(() => __aven.S.tab === 'train'));
   await page.evaluate(async () => {
@@ -367,6 +374,7 @@ await ev(`__aven.show('fuel')`); await sleep(900);
 await ev(`document.getElementById('setB0') && __aven.show('today')`); await sleep(700);
 await ev(`document.getElementById('setB0').click()`); await sleep(700);
 await ev(`document.querySelector('#setS [data-l="da"]').click()`); await sleep(300);
+check('Danish controls use a Danish document language', await ev(`document.documentElement.lang === 'da'`));
 await ev(`document.querySelector('#setS [data-l="en"]').click()`); await sleep(300);
 await ev(`document.querySelector('#setS [data-close]').click()`); await sleep(500);
 await ev(`__aven.show('fuel')`); await sleep(900);
@@ -439,6 +447,9 @@ check('trimming and Undo keep the performed accessory and a later logged bench s
 
 await (await import('./window-history.mjs')).windowHistoryChecks(browser, base, check);
 
+const graphics = await pw.chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+p = await graphics.newPage({ viewport: { width: 430, height: 932 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true });
+p.on('pageerror', err => errs.push(err.message));
 // --- the picture itself (3 Nov: an inline comment twice swallowed code that drew the playhead and the weather) ---
 // the sun's place changes by the day, so the reference picture is judged on the day it was taken (4 Nov 2026), whatever day the test runs
 await p.clock.setFixedTime(new Date('2026-11-04T12:00:00+01:00'));
@@ -460,13 +471,17 @@ const top = g => g.slice(0, 43 * 3 * 40); // the sky part of the grid
 check('fog, rain and cloud change the picture', diff(sky.fog.g, sky.noon.g) > 8 && diff(sky.rain.g, sky.noon.g) > 8 && diff(sky.overcast.g, sky.noon.g) > 6, { fog: +diff(sky.fog.g, sky.noon.g).toFixed(1), rain: +diff(sky.rain.g, sky.noon.g).toFixed(1), overcast: +diff(sky.overcast.g, sky.noon.g).toFixed(1) });
 check('a clear night is dark and has stars', mean(top(sky.night.g)) < 40 && mean(top(sky.noon.g)) > 120 && sky.night.stars > 40, { nightSky: +mean(top(sky.night.g)).toFixed(1), stars: sky.night.stars });
 const refFile = new URL('./fixtures/app-sky-ref.json', import.meta.url);
-const { existsSync, readFileSync, writeFileSync } = await import('node:fs');
-if (!existsSync(refFile) || process.env.NEWREF) { writeFileSync(refFile, JSON.stringify(Object.fromEntries(Object.entries(sky).map(([k, v]) => [k, v.g])))); out.push('NOTE sky reference saved (tests/e2e/fixtures/app-sky-ref.json)'); }
+const { readFileSync, writeFileSync } = await import('node:fs');
+if (process.env.NEWREF) { writeFileSync(refFile, JSON.stringify(Object.fromEntries(Object.entries(sky).map(([k, v]) => [k, v.g])))); out.push('NOTE sky reference saved (tests/e2e/fixtures/app-sky-ref.json)'); }
 else { const ref = JSON.parse(readFileSync(refFile, 'utf8')), d = Object.fromEntries(Object.keys(states).map(k => [k, +diff(sky[k].g, ref[k]).toFixed(1)]));
   check('each sky matches the known-good reference', Object.values(d).every(v => v < 6), d); }
 
 
 
-console.log(out.join('\n')); if (errs.length) console.log('errors:', errs);
+await graphics.close();
+await windowSourceChecks(browser, base, check);
+await offlineWorkoutGraphics(browser, base, check);
+
+if (errs.length) console.log('errors:', errs);
 await browser.close(); srv?.close();
 process.exit(out.some((l) => l.startsWith('FAIL')) || errs.length ? 1 : 0);

@@ -4,7 +4,7 @@
    - hashed files (assets/…): saved once, never asked for again (their names change when they change);
    - the photo, fonts and icons: the saved copy at once, refreshed in the background.
    It never reloads a page. The first worker takes over at once; an update waits until every Aven tab is closed. */
-const CACHE = 'a2-app-2';
+const CACHE = 'a2-app-development';
 const workoutPage = self.registration.scope;
 const coachPage = new URL('coach.html', workoutPage).href;
 // Either entry point can be the athlete's only online visit. Install both before taking control.
@@ -20,14 +20,11 @@ self.addEventListener('install', (e) => e.waitUntil((async () => {
     }
     await cache.put(url, page);
   }));
-  await Promise.all([...assets].map(async (url) => {
-    await cache.add(url);
-    if (!url.endsWith('.js')) return;
-    // The workout's 3D stage is a relative dynamic import in the built script.
-    const js = await (await cache.match(url)).text();
-    const imports = [...js.matchAll(/\bimport\(["'](\.\/[\w.-]+\.js)["']\)/g)];
-    await Promise.all(imports.map(([, path]) => cache.add(new URL(path, url).href)));
-  }));
+  // The build lists every JS chunk and local workout graphic, including equipment a first visit never opens.
+  const manifest = await fetch(new URL('offline-assets.json', workoutPage), { cache: 'reload' });
+  if (!manifest.ok) throw new Error('Could not cache offline workout assets');
+  for (const path of await manifest.json()) assets.add(new URL(path, workoutPage).href);
+  await cache.addAll([...assets]);
   await Promise.all([...extras].map((url) => cache.add(url).catch(() => {})));
   if (!self.registration.active) self.skipWaiting(); // only the very first worker takes over at once; an update waits for the tabs to close
 })()));

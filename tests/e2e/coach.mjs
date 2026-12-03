@@ -11,7 +11,8 @@ const shots = process.argv.includes('--shots') ? process.argv[process.argv.index
 if (shots) await mkdir(shots, { recursive: true });
 const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.jpg': 'image/jpeg', '.png': 'image/png', '.woff2': 'font/woff2', '.svg': 'image/svg+xml', '.webmanifest': 'application/manifest+json' };
 const srv = http.createServer(async (q, r) => {
-  let f = join(root, decodeURIComponent(q.url.split('?')[0]).replace(/^\/app\//, '/')); if (f.endsWith('/')) f += 'index.html';
+  const pathname = decodeURIComponent(q.url.split('?')[0]);
+  let f = pathname.startsWith('/engine/') ? join(root, '..', pathname) : join(root, pathname.replace(/^\/app\//, '/')); if (f.endsWith('/')) f += 'index.html';
   try { const d = await readFile(f); r.writeHead(200, { 'content-type': types[extname(f)] || 'application/octet-stream' }); r.end(d); } catch { r.writeHead(404); r.end(); }
 }).listen(0);
 const base = `http://localhost:${srv.address().port}/coach.html`;
@@ -37,7 +38,8 @@ await p.route('https://api.anthropic.com/**', async (route) => {
   let r;
   if (/make me a training plan/.test(last)) { await new Promise((res) => setTimeout(res, 1500)); r = reply('Three full-body days: Monday, Wednesday, Friday.'); }
   else if (/Ask me after wrestling practice/.test(last)) r = reply('Okay.', [{ how: 'do', name: 'check_in', after: 'wrestling', question: 'How did the earlier lunch feel at practice?', eventDay: '', memoryId: '' }]);
-  else if (/tapped More/.test(last)) r = reply('Spread it over the morning, a glass with each meal.');
+  else if (/tapped More/.test(last)) r = reply(String(body.messages.at(-2)?.content).includes('Undone:')
+    ? 'Keep a glass nearby and sip with meals.' : 'Spread it over the morning, a glass with each meal.');
   else if (/water/.test(last)) r = reply('Logged 500 ml of water. Keep sipping through the day.', [{ how: 'do', name: 'log_water', ml: 500 }]);
   else if (/yes please/.test(last)) r = reply('Done: it is now 190 g.', [{ how: 'do', name: 'set_target', key: 'protein', value: 190 }]);
   else if (/fat target to 70/.test(last)) r = reply('Fat target set to 70 g.', [{ how: 'do', name: 'set_target', key: 'fat', value: 70 }]);
@@ -94,14 +96,21 @@ await sleep(600);
 await shot('4-did');
 check('the change shows as done with Undo', await p.isVisible('.did >> text=500'));
 check('the water is in the data', (await water()) === w0 + 1);
+// More describes a write only while its receipt still holds.
+await p.click('[data-more]');
+await p.waitForSelector('.card .more');
+check('More unfolds under the current answer', (await p.textContent('.card .more')).includes('Spread it'));
 await p.click('[data-undo]');
 await sleep(400);
 check('Undo takes it back', (await water()) === w0 && (await p.isVisible('.did.undone')));
-
-// 5. More under the newest answer
-await p.click('[data-more]');
-await p.waitForSelector('.card .more');
-check('More unfolds under the answer', (await p.textContent('.card .more')).includes('Spread it'));
+check('Undo clears the previously displayed detail', await p.locator('.msg.co').last().locator('.card .more').count() === 0);
+await p.locator('.msg.co').last().locator('[data-more]').click();
+await p.locator('.card .more').filter({ hasText: 'Keep a glass nearby' }).waitFor();
+const refreshedMore = sent.at(-1).body;
+const priorAnswer = String(refreshedMore.messages.at(-2)?.content);
+check('More explains the advice after Undo using fresh facts and the remaining receipts',
+  priorAnswer.includes('Undone: logged 500 ml water') && !priorAnswer.includes('(Done in the app:') &&
+  !JSON.stringify(refreshedMore.system).includes('today.water: 500 ml') && !(await p.locator('.card .more').last().innerText()).includes('Spread it'));
 
 // 6. an offer: nothing changes until Apply
 await p.fill('#say', 'how is my protein?');
@@ -131,7 +140,8 @@ await p.waitForFunction(() => document.querySelectorAll('[data-apply]').length =
 await sleep(900);
 await p.fill('#say', 'yes please');
 await p.click('#go');
-await p.waitForSelector('text=it is now 190 g');
+await p.locator('.msg.co').last().locator('.did').filter({ hasText: /protein target 185 → 190 g/ }).waitFor();
+check('the accepted protein target has Undo', await p.locator('.msg.co').last().locator('[data-undo]').isVisible());
 await sleep(300);
 check('a yes in words retires that offer\'s Apply button', (await p.locator('[data-apply]').count()) === 1);
 
@@ -343,8 +353,18 @@ await measurePage.locator('.did').filter({ hasText: '78 kg' }).waitFor();
 check('the bodyweight receipt remains available after reopen', await measurePage.locator('.did').filter({ hasText: '78 kg' }).isVisible());
 await noKey.close();
 check('no page errors', errs.length === 0, errs);
+await (await import('./coach-import.mjs')).coachImportSources(browser, base);
+check('file consent, named device refresh and pausing keep the selected athlete’s data separate', true);
 await (await import('./coach-receipts.mjs')).coachReceiptRecovery(browser, base);
+await (await import('./coach-history.mjs')).coachHistory(browser, base);
+await (await import('./coach-conversation-transfer.mjs')).conversationTransfer(browser, base);
 check('interrupted Coach requests recover their original receipts and Undo after re-opening', true);
+await (await import('./coach-set.mjs')).windowSetLog(browser, base);
+check('Window set logging, Danish correction and Undo share the original workout row', true);
+await (await import('./coach-weight.mjs')).sharedWeightHistory(browser, base);
+check('Coach and Window share legacy weigh-ins, later measurements and action-specific Undo across open tabs', true);
+await (await import('./coach-research.mjs')).researchAndInterrupt(browser, base);
+check('a current urgent report interrupts a slow reply; verified research links survive reload', true);
 console.log(out.join('\n'));
 await browser.close(); srv.close();
 process.exit(out.some((l) => l.startsWith('FAIL')) ? 1 : 0);

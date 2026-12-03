@@ -1,5 +1,6 @@
 import type { Engine } from '../engine/engine';
 import type { ModelReply } from './coach';
+import { privateTurn } from './privacy';
 import type { AnyRecord, CoachItem, QuietCheckInTopic } from '../engine/model';
 import { isStale } from '../engine/derived';
 import type { Op } from '../engine/plan';
@@ -13,7 +14,7 @@ const subjects: Record<QuietCheckInTopic, RegExp> = {
   consistency: /consisten|konsistens|kontinuitet|regularity|regelmæssig|stabilitet|stabilt fremmøde|holde (?:fast|rutinen)|show(?:ing)? up|sticking to (?:the |your )?routine/iu,
   food: /snack|mellemmåltid|food|meal|lunch|mad(?:en|log)?\b|frokost|morgenmad|aftensmad/iu,
   sleep: /sleep|bedtime|søvn|sengetid/iu,
-  weight: /body ?weight|weigh[- ]?ins?|weight goal|kropsvægt|vejning|vægten/iu,
+  weight: /body ?weight|(?:my|your|weekly|current) weight|^weight$|weigh[- ]?ins?|weight goal|kropsvægt|vejning|vægt(?:en)?/iu,
 };
 function topicsOf(text: string): QuietCheckInTopic[] {
   return (Object.keys(subjects) as QuietCheckInTopic[]).filter((topic) => subjects[topic].test(text));
@@ -23,13 +24,18 @@ export function quietCheckInTopics(records: AnyRecord[]): QuietCheckInTopic[] {
 }
 export const quietId = (topic: QuietCheckInTopic) => 'checkin.quiet.' + topic;
 /** A model may phrase an invited question, but cannot reintroduce a muted subject the athlete didn't name. */
-export function invitesQuietTopics(question: string, personText: string, records: AnyRecord[]): boolean {
+function subjectOf(question: string, records: AnyRecord[], memoryId?: string): string {
+  const note = memoryId && records.find((r) => r.kind === 'memory' && r.id === memoryId && !r.deleted);
+  return note && note.kind === 'memory' ? question + ' ' + note.text : question;
+}
+
+export function invitesQuietTopics(question: string, personText: string, records: AnyRecord[], memoryId?: string): boolean {
   const muted = quietCheckInTopics(records);
   const named = topicsOf(personText);
-  return topicsOf(question).every((topic) => !muted.includes(topic) || named.includes(topic));
+  return topicsOf(subjectOf(question, records, memoryId)).every((topic) => !muted.includes(topic) || named.includes(topic));
 }
-export function quietPermission(question: string, records: AnyRecord[]): string | undefined {
-  const versions = topicsOf(question).flatMap((t) => {
+export function quietPermission(question: string, records: AnyRecord[], memoryId?: string): string | undefined {
+  const versions = topicsOf(subjectOf(question, records, memoryId)).flatMap((t) => {
     const rule = records.find((r) => r.id === quietId(t) && !r.deleted);
     return rule ? [rule.stamp ?? String(rule.rev)] : [];
   });
@@ -61,7 +67,8 @@ export const requestsCheckInWithdrawal = (text: string): boolean => !!parseWithd
 /** When the person explicitly withholds their words, keep only a receipt placeholder in chat and feedback history. */
 export function retainedWithdrawalText(text: string): string {
   const withdrawal = noStorage.test(text) && parseWithdrawal(text);
-  return withdrawal ? (withdrawal.da ? 'Privat anmodning om opfølgning' : 'Private check-in request') : text;
+  if (withdrawal) return withdrawal.da ? 'Privat anmodning om opfølgning' : 'Private check-in request';
+  return privateTurn(text) ? 'Private message' : text;
 }
 
 /** The person explicitly withdraws permission. Derive only the requested change from their words. */
@@ -71,10 +78,10 @@ export function withdrawalReply(records: AnyRecord[], text: string, now: number)
   const { subject, boundary, da, refusesStorage } = request;
   const topics = topicsOf(subject);
   // Only a named category can be silenced as a whole. A specific meal or bedtime experiment is a narrower request.
-  const category = /^(?:(?:my|the|our|min|mit|mine) )?(?:consistency|regularity|regelmæssighed(?:en)?|kontinuitet(?:en)?|konsistens(?:en)?|stabilitet(?:en)?|food|meals|mad(?:en)?|måltider|sleep|søvn(?:en)?|body ?weight|weigh[- ]?ins?|kropsvægt(?:en)?|vejning(?:er)?|vægten)$/iu;
+  const category = /^(?:(?:my|the|our|min|mit|mine) )?(?:consistency|regularity|regelmæssighed(?:en)?|kontinuitet(?:en)?|konsistens(?:en)?|stabilitet(?:en)?|food|meals|mad(?:en)?|måltider|sleep|søvn(?:en)?|weight|body ?weight|weigh[- ]?ins?|kropsvægt(?:en)?|vejning(?:er)?|vægten)$/iu;
   if (boundary && topics.length === 1 && !refusesStorage && category.test(subject)) {
     const topic = topics[0];
-    const activeOverride = dismissibleCheckIns(records, now).some((item) => topicsOf(item.text).includes(topic));
+    const activeOverride = dismissibleCheckIns(records, now).some((item) => topicsOf(subjectOf(item.text, records, Object.keys(item.builtFrom ?? {})[0])).includes(topic));
     return { say: da ? 'Det lader jeg ligge.' : 'I’ll leave that topic alone.', actions: quietCheckInTopics(records).includes(topic) && !activeOverride ? [] : [{ how: 'do', name: 'quiet_check_ins', topic }] };
   }
   const normalized = subject.toLocaleLowerCase();
@@ -82,7 +89,7 @@ export function withdrawalReply(records: AnyRecord[], text: string, now: number)
   const exact = pending.filter((item) => item.text.toLocaleLowerCase().includes(normalized));
   const matches = /^(that|this|the|det|den)$/iu.test(subject) ? pending
     : exact.length ? exact : pending.filter((item) =>
-      (category.test(subject) && topics.some((t) => subjects[t].test(item.text))) ||
+      (category.test(subject) && topics.some((t) => subjects[t].test(subjectOf(item.text, records, Object.keys(item.builtFrom ?? {})[0])))) ||
       Object.keys(item.builtFrom ?? {}).some((id) => {
         const note = records.find((r) => r.id === id);
         return note?.kind === 'memory' && note.text.toLocaleLowerCase().includes(normalized);
@@ -99,7 +106,7 @@ export function withdrawalReply(records: AnyRecord[], text: string, now: number)
 /** Used both for delivery and for historical check-in bubbles after a correction or a deletion. */
 export function hasCheckInPermission(item: CoachItem, records: AnyRecord[], now: number): boolean {
   if (!item.checkIn || item.deleted || item.stage !== 'accepted') return false;
-  const permission = quietPermission(item.text, records);
+  const permission = quietPermission(item.text, records, Object.keys(item.builtFrom ?? {})[0]);
   if (permission && item.checkIn.quietPermission !== permission) return false;
   const get = (id: string) => records.find((r) => r.id === id);
   if (isStale(item, get)) return false;
@@ -108,6 +115,15 @@ export function hasCheckInPermission(item: CoachItem, records: AnyRecord[], now:
     const m = get(id);
     return m?.kind !== 'memory' || !m.validUntil || m.validUntil >= day;
   });
+}
+
+export function recentCheckInOutcomes(records: AnyRecord[], now: number) {
+  return records.flatMap((r) => {
+    if (r.kind !== 'coachItem' || r.deleted || r.stage !== 'dismissed' || !r.checkIn?.outcome) return [];
+    const outcome = r.checkIn.outcome;
+    if (outcome.at > now || now - outcome.at > 28 * DAY_MS || !hasCheckInPermission({ ...r, stage: 'accepted' }, records, now)) return [];
+    return [{ question: r.text, text: outcome.text, day: dayKeyAt(outcome.at, r.tz), at: outcome.at }];
+  }).sort((a, b) => b.at - a.at).slice(0, 5).map(({ question, text, day }) => ({ question, text, day }));
 }
 
 /** A recent question can be dismissed before or after it first appears in the chat. */
@@ -125,15 +141,18 @@ export function openCheckIns(records: AnyRecord[], now: number): CoachItem[] {
 
 /** Read the first qualifying completion after the invitation. A schedule or an empty log cannot trigger a check-in. */
 function nextCompleted(records: AnyRecord[], item: CoachItem, now: number): { id: string; end: number } | undefined {
+  if (!item.checkIn) return;
   const events: { id: string; end: number }[] = [];
   for (const r of records) {
     if (r.deleted) continue;
     let end: number;
     let day: string;
     if (item.checkIn!.after === 'workout' && r.kind === 'session' && r.state === 'finished' && r.endedAt !== undefined) {
+      if (item.checkIn.excludeSessions?.includes(r.id) || (item.checkIn.nextStart && (r.startedAt ?? r.at) < item.at)) continue;
       end = r.endedAt;
       day = r.day ?? dayKeyAt(r.startedAt ?? end, r.tz);
     } else if (item.checkIn!.after === 'wrestling' && r.kind === 'activity' && r.type === 'wrestling' && r.durationSec > 0) {
+      if (item.checkIn.nextStart && (r.startAt ?? r.at - r.durationSec * 1000) < item.at) continue;
       end = r.startAt !== undefined ? r.startAt + r.durationSec * 1000 : r.at;
       day = r.day ?? dayKeyAt(r.startAt ?? end, r.tz);
       // A late import/log of an older practice is not the athlete's next practice.

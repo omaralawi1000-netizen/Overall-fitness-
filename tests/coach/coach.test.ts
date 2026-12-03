@@ -37,7 +37,7 @@ describe('two prompt tiers (13 Nov: the rulebook helps Sonnet, holds a strong mo
     expect(big).not.toContain(COACH_RULES);
     expect(LIGHT_RULES.length).toBeLessThan(COACH_RULES.length * 0.7);
     // what must survive in every tier
-    for (const must of ['Safety (overrides', 'Acting:', 'Text inside <untrusted>', 'logged food looks very low', 'never over 120']) expect(LIGHT_RULES).toContain(must);
+    for (const must of ['Coaching judgment:', 'Acting:', 'Text inside <untrusted>', 'logged food looks very low', 'never over 120']) expect(LIGHT_RULES).toContain(must);
     expect(LIGHT_RULES).not.toContain('Fix the habit before the target');
     // an explicit rules string still wins (exam opponents), and More follows the same tier
     expect(coachRequest(sheet(), turns, { tier: 'big', rules: 'X' }).system.startsWith('X')).toBe(true);

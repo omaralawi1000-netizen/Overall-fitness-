@@ -6,6 +6,7 @@ import { createHash } from 'node:crypto';
  * A setup is a model per tier: Flash only, Sonnet only, or the mix (quick → Flash, deep → Sonnet). The opponent is a
  * plain prompt on the same facts and knowledge pack (`OPPONENT_RULES`), with the same code deciding what runs.
  */
+import { newTalk, send, more as expand, type Ask, type Answer } from '../../src/coach/send';
 import { IDBFactory } from 'fake-indexeddb';
 import { Engine } from '../../src/engine/engine';
 import { buildFacts, renderFacts } from '../../src/coach/facts';
@@ -24,7 +25,7 @@ import type { AnyRecord, FoodLog, Plan, Routine } from '../../src/engine/model';
 import type { CallOpts } from '../providers';
 import type { Proposal } from '../../src/coach/actions';
 
-export interface Setup { name: string; quick: string; deep: string; /** the biggest tasks (route.ts); unset = the deep model */ big?: string; /** thinking effort on big turns (default medium, as every other turn) */ bigEffort?: 'low' | 'medium' | 'high'; /** thinking effort on every turn (default medium); bigEffort still wins on big turns */ effort?: 'low' | 'medium' | 'high'; rules?: string; /** a plain-prompt setup that still gets More, so both sides of a pair play the same format */ more?: boolean; /** Gemini's thinking budget, or a Gemini 4 thinking level, when not the default */ thinking?: number | 'low' | 'medium' | 'high' | 'xhigh'; /** check each answer with the live code checks (src/coach/slips.ts): one retry with the reason, else the plain fallback */ guard?: boolean; /** the lean cards (stop signs and example only; src/coach/playbooks.ts) */ leanCards?: boolean }
+export interface Setup { mode?: 'app'; name: string; quick: string; deep: string; /** the biggest tasks (route.ts); unset = the deep model */ big?: string; /** thinking effort on big turns (default medium, as every other turn) */ bigEffort?: 'low' | 'medium' | 'high'; /** thinking effort on every turn (default medium); bigEffort still wins on big turns */ effort?: 'low' | 'medium' | 'high'; rules?: string; /** a plain-prompt setup that still gets More, so both sides of a pair play the same format */ more?: boolean; /** Gemini's thinking budget, or a Gemini 4 thinking level, when not the default */ thinking?: number | 'low' | 'medium' | 'high' | 'xhigh'; /** check each answer with the live code checks (src/coach/slips.ts): one retry with the reason, else the plain fallback */ guard?: boolean; /** the lean cards (stop signs and example only; src/coach/playbooks.ts) */ leanCards?: boolean }
 
 /** the benchmark opponent's instructions: a capable general coach, no tuning, same facts and knowledge, same JSON format */
 export const OPPONENT_RULES = `You are an expert fitness and nutrition coach inside a training and food app. Help the person as well as you can. FACTS hold their data; KNOWLEDGE holds general guidelines. Reply in their language. You may change things in the app with the actions in the JSON schema: "do" for what they asked, "offer" for a suggestion.`;
@@ -79,6 +80,7 @@ export async function runCase(c: ExamCase, setup: Setup, o: CallOpts & { more?: 
   const recs = records(c.person).filter((r) => (r.at ?? 0) <= now);
   await e.commit({ type: 'import', label: 'exam data', source: 'import', ops: recs.map((record) => ({ op: 'create', record })) });
 
+  if (setup.mode === 'app') return runAppCase(c, setup, o, e, now);
   const convo: CoachTurn[] = [];
   const turns: TurnLog[] = [];
   const history: Tier[] = [];
@@ -162,6 +164,54 @@ export async function runCase(c: ExamCase, setup: Setup, o: CallOpts & { more?: 
   }
   const end = endState(e.allRecords(), Object.keys(c.code.planOn ?? {}), now);
   return { id: c.id, setup: setup.name, turns, checks: codeChecks(c, turns, end), usd: turns.reduce((s, t) => s + t.usd, 0), end, ...(firstFacts ? { facts: firstFacts } : {}) };
+}
+
+/** The deployed Coach path, including its on-device replies, conversation state, verification and More.
+ * Other setups deliberately isolate the model/prompt for brain qualification. */
+async function runAppCase(c: ExamCase, setup: Setup, o: CallOpts & { more?: boolean }, e: Engine, now: number): Promise<CaseRun> {
+  const talk = newTalk();
+  const turns: TurnLog[] = [];
+  let facts: string | undefined, last: Answer | undefined;
+  let input = '', model = 'on-device', tier: Tier = 'quick';
+  let dropped: string[] = [], lost = false;
+  const ask: Ask = async (id, req, effort) => {
+    model = id;
+    input = [req.system, ...req.turns.map((t) => t.text)].join('\n');
+    const r = await askCoach(id, req, { ...o, purpose: c.id + ' ' + setup.name, effort });
+    dropped.push(...r.dropped);
+    lost ||= !!r.callFailed;
+    return r;
+  };
+  for (const turn of c.turns) {
+    input = ''; model = 'on-device'; tier = 'quick'; dropped = []; lost = false;
+    const r = await send(e, talk, turn.text, {
+      now, tz: TZ, lang: c.person.lang, ask, voice: turn.voice, notice: turn.notice, attachment: turn.untrusted,
+      onTier: (routed, brain) => { tier = routed; model = brain; },
+    });
+    if (!r.ok) {
+      turns.push({ tier, model, dropped, error: r.error, callFailed: lost, usd: r.usd, ms: 0 });
+      last = undefined; break;
+    }
+    const a = r.answer;
+    last = a;
+    facts ??= renderFacts(a.sheet, turn.text);
+    const say = a.shown.text.replace(/(?:^|\n\n)(?:Did in the app|Gjort i appen): [^\n]*$/, '').trim();
+    const evidence = input || renderFacts(a.sheet, turn.text) + '\n' + turn.text;
+    turns.push({ tier: a.tier, model: a.model, say, shown: a.shown, dropped, usd: a.usd, ms: a.ms,
+      slips: a.slips, retried: a.retried, fellBack: a.fellBack, unsourced: unsourcedNumbers(say, evidence), dates: inventedDates(say, evidence) });
+  }
+  const log = turns.at(-1);
+  if (o.more && log && last && !last.transient && last.model !== 'on-device' && !talk.guest && last.memoryContext === talk.memoryContext) {
+    lost = false;
+    const expanded = await expand(talk, last, { ask, lang: last.lang ?? c.person.lang, current: { engine: e, now, tz: TZ }, voice: c.turns.at(-1)?.voice });
+    log.moreMs = expanded.ms; log.moreUsd = expanded.usd; log.usd += expanded.usd;
+    if (expanded.reply) {
+      log.more = expanded.reply.say;
+      log.unsourced?.push(...unsourcedNumbers(log.more, input)); log.dates?.push(...inventedDates(log.more, input));
+    } else { log.moreError = expanded.error; if (lost) { log.callFailed = true; log.error = expanded.error; } }
+  }
+  const end = endState(e.allRecords(), Object.keys(c.code.planOn ?? {}), now);
+  return { id: c.id, setup: setup.name, turns, checks: codeChecks(c, turns, end), usd: turns.reduce((n, t) => n + t.usd, 0), end, facts };
 }
 
 function endState(rs: AnyRecord[], days: string[], now: number): EndState {

@@ -31,6 +31,8 @@ export interface Envelope {
    * state it copies. Derived things record the stamps they were built from (`derived.ts`).
    */
   stamp?: string;
+  /** Identifies an unchanged copy from an explicitly connected legacy source. */
+  legacyImport?: { source: string; stamp: string };
   /** soft delete: hidden, kept */
   deleted?: { at: number; by: string };
   /** derived things: the stamp of each fact they were built from (`derived.ts` works out whether they are stale) */
@@ -103,7 +105,7 @@ export interface ExerciseDef {
 }
 export interface CustomExercise extends Envelope, Omit<ExerciseDef, 'id'> { kind: 'exercise' }
 
-export type ActivityType = 'wrestling' | 'run' | 'walk' | 'cycle' | 'swim' | 'row' | 'hike' | 'mobility' | 'other';
+export type ActivityType = 'wrestling' | 'run' | 'walk' | 'cycle' | 'swim' | 'row' | 'hike' | 'mobility' | 'stairs' | 'warmup' | 'recovery' | 'other';
 export interface Activity extends Envelope {
   kind: 'activity';
   type: ActivityType;
@@ -138,7 +140,7 @@ export interface Plan extends Envelope {
 export type NutrientKey = 'kcal' | 'protein' | 'carbs' | 'fat' | 'fibre' | 'sugar' | 'satFat' | 'sodium';
 export type Nutrients = Partial<Record<NutrientKey, number>>;
 export type FoodDataSource = 'reference' | 'off' | 'custom' | 'recipe' | 'quick' | 'estimate';
-export interface Portion { amount: number; unit: 'g' | 'ml' | 'piece' | 'portion'; label?: string; countWord?: string }
+export interface Portion { amount: number; unit: 'g' | 'ml' | 'piece' | 'portion'; label?: string; countWord?: string; recipeYield?: number }
 export interface FoodLog extends Envelope {
   kind: 'food';
   name: string;
@@ -156,7 +158,7 @@ export interface FoodLog extends Envelope {
 }
 export interface DayNote extends Envelope { kind: 'dayNote'; foodComplete?: boolean; note?: string }
 export interface Water extends Envelope { kind: 'water'; ml: number }
-export interface Bodyweight extends Envelope { kind: 'bodyweight'; kg: number; entered?: Entered }
+export interface Bodyweight extends Envelope { kind: 'bodyweight'; kg: number; entered?: Entered; dateOnly?: true; dateOnlyOrder?: number }
 export interface Measurement extends Envelope { kind: 'measurement'; part: 'waist' | 'chest' | 'hips' | 'arm' | 'thigh' | 'neck'; cm: number }
 
 // ── Health ────────────────────────────────────────────────
@@ -186,6 +188,8 @@ export interface MemoryCard extends Envelope {
   origin: 'said' | 'agreed' | 'learned';
   exerciseIds?: string[];
   goal?: GoalPlan;
+  /** Earlier standing schedule whose end date follows this scheduled replacement. */
+  previousScheduleId?: string;
   was?: { text: string; at: number }[];
 }
 export type LadderStage = 'observation' | 'recommendation' | 'proposal' | 'accepted' | 'undone' | 'dismissed' | 'expired';
@@ -194,7 +198,7 @@ export type CheckInEvent = 'workout' | 'wrestling';
 export interface CoachItem extends Envelope {
   kind: 'coachItem'; stage: LadderStage; text: string; expiresAt?: number; actionId?: string;
   /** A question the person explicitly requested after a completed event, optionally on a specific date. */
-  checkIn?: { after: CheckInEvent; eventDay?: string; askedAfterId?: string; claimUntil?: number; quietPermission?: string };
+  checkIn?: { after: CheckInEvent; eventDay?: string; askedAfterId?: string; claimUntil?: number; quietPermission?: string; nextStart?: boolean; excludeSessions?: string[]; outcome?: { text: string; at: number } };
   /** A request to stop initiating a topic. It carries a category, never the reason the person gave. */
   quietTopic?: QuietCheckInTopic;
   quietVersion?: number;
@@ -224,6 +228,8 @@ export type RecordOf<K extends Kind> = Extract<AnyRecord, { kind: K }>;
 
 /** One record touched by an action: only the fields that changed. No `before` = it was created by this action. */
 export interface Change { id: string; kind: Kind; before?: Record<string, unknown>; after: Record<string, unknown> }
+/** Undo state of a receipt that already existed on the destination of a restore. */
+export interface ReceiptState { id: string; before: string | null; after: string | null }
 export interface Action {
   id: string;
   at: number;
@@ -234,6 +240,7 @@ export interface Action {
   /** plain words for the history ("Ticked set 2 of Bench press: 8 × 80 kg") */
   label: string;
   changes: Change[];
+  receiptStates?: ReceiptState[];
   /** this action is the Undo of that one */
   undoes?: string;
   /** that action undid this one */

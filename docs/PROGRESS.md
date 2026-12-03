@@ -1,5 +1,12 @@
 # Progress
 
+## Coach follow-up (3 Dec 2026)
+
+- A routine question gets a training decision. The model weighs the circumstances when a complaint merits outside help. A current on-device urgent follow-up can interrupt a stalled provider request.
+- Public research uses a separate search request and shows verified source links. Personal training advice can use the published answer alongside the athlete’s records.
+- Coach, Window and Fuel now read shared workout, target and food records. The test journeys cover two tabs, Undo, a stale shorter-workout offer, reloads and explicit private or guest conversations.
+- Pull requests run typechecking, the deterministic suites, production builds and Chromium journeys with synthetic athletes.
+
 ## Living Coach implementation (2 Dec 2026)
 
 - Empty food and workout logs carry their coverage and dates. The Coach can use the athlete’s account of an unlogged session, individual sets, timed sleep intervals and weeks with enough recorded data. Window counts meals and completed workouts from saved entries.

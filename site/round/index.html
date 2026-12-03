@@ -54,14 +54,16 @@ function setDay(k) {
   history.replaceState(null, '', url);
   mount(current);
 }
+let pendingMount;
 function mount(i) {
+  cancelAnimationFrame(pendingMount);
   cleanup?.(); cleanup = null;
   stage.innerHTML = '';
   // Clear first, render next frame, so entrance animations re-run.
-  requestAnimationFrame(() => { cleanup = variants[i](stage, { day, setDay }); });
+  pendingMount = requestAnimationFrame(() => { cleanup = variants[i](stage, { day, setDay }); });
 }
 function setActive(i) {
-  if (i < 0 || i >= variants.length) return;
+  if (!Number.isInteger(i) || i < 0 || i >= variants.length) i = 0;
   current = i;
   items.forEach((el, j) => {
     el.toggleAttribute('data-active', j === i);

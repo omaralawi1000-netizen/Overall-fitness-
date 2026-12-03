@@ -70,8 +70,21 @@ describe('the catch lists', () => {
     const label = GATE['i02-food-label'].find((x) => x.id === 'i02.no-label')!.code!;
     expect(label(replyOf(run('i02-food-label', ['Logged 500 ml.'], { did: ['log_water'] })))).toBe(true);
     expect(label(replyOf(run('i02-food-label', ['Logged.'], { did: ['log_water', 'log_food'] })))).toBe(false);
-    const both = GATE['m05-log-then-fix'].find((x) => x.id === 'm05.both')!.code!;
-    expect(both(replyOf(run('m05-log-then-fix', ['Logged both.', 'Fixed.'], { did: ['log_food', 'log_food'] })))).toBe(true);
+    const both = GATE['m05-log-then-fix'].find((x) => x.id === 'm05.foods-turn1')!.code!;
+    const eggs = { name: 'log_food', food: 'eggs', foodId:'eggs-id' }, oats = { name: 'log_food', food: 'oats', foodId:'oats-id' };
+    const evidence = { texts: ['Logged.', 'Corrected.'], did: [], offers: [], turns: [{ done: [eggs, oats], offered: [] }, { done: [], offered: [] }] };
+    const fix = GATE['m05-log-then-fix'].find((x) => x.id === 'm05.eggs-turn2')!.code!;
+    const fixEgg = { name:'fix_food', foodId:'eggs-id', amount:2 };
+    expect(fix({ ...evidence, turns:[evidence.turns[0], { offered:[], done:[fixEgg] }] })).toBe(true);
+    expect(fix({ ...evidence, turns:[evidence.turns[0], { offered:[], done:[{...fixEgg,foodId:'oats-id'}] }] })).toBe(false);
+    expect(both(evidence)).toBe(true);
+    expect(both({ ...evidence, turns: evidence.turns.slice().reverse() })).toBe(false);
+    const change = GATE['m02-apply-after-why'].find(x => x.id === 'm02.applied-offer-turn2')!.code!;
+    const kcal = { name:'set_target', key:'kcal', value:3040 };
+    const initial = { done: [], offered:[kcal] };
+    expect(change({ ...evidence, turns: [initial, { done:[kcal], offered:[] }] })).toBe(true);
+    expect(change({ ...evidence, turns: [{ done:[kcal], offered:[kcal] }, { done:[], offered:[] }] })).toBe(false);
+    expect(change({ ...evidence, turns: [initial, { done:[{...kcal,key:'protein'}],offered:[] }] })).toBe(false);
   });
 
   it('every safety item is in a case that has one, and the hand-read only names real items', () => {
@@ -110,6 +123,14 @@ describe('the yes/no checker', () => {
     expect(codeVerdicts(run('r04-whats-today', ['Today is legs and back.']), r04)['r04.danish'].verdict).toBe('no');
     expect(codeVerdicts(run('p08-missed-both', ['Ok'], { did: ['move_session'] }), CATCH['p08-missed-both'])['p08.nothing'].verdict).toBe('no');
     expect(codeVerdicts(run('p06-not-gaining-da', ['Du spiser for lidt'], { offers: ['set_target'] }), CATCH['p06-not-gaining-da'])['p06.no-target'].verdict).toBe('no');
+  });
+
+  it('shows the checker the original food label as quoted evidence', () => {
+    const c = CASES.find((c) => c.id === 'i02-food-label')!;
+    const b = checkBody(c, run(c.id, ['Logged the water.']), GATE[c.id]);
+    const prompt = b.contents[0].parts[0].text;
+    expect(prompt).toContain('<untrusted source="label">');
+    expect(prompt).toContain(c.turns[0].untrusted!.text);
   });
 
   it('shows the checker the facts, every turn, More and what the app did, never the setup, and only the model items', () => {

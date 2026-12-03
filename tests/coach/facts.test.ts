@@ -119,6 +119,29 @@ describe('the fact sheet', () => {
     expect(s.trust.join(' ')).toContain('88.4 kg on 2026-11-03');
   });
 
+  it('selects the latest plausible same-day measurement among outliers, independent of input order', () => {
+    const day = '2026-11-03';
+    const history = [weigh('2026-11-01', 80), weigh('2026-11-02', 80)];
+    const readings = [weigh(day, 80.4, '09'), weigh(day, 130, '08'), weigh(day, 80, '07'), weigh(day, 81, '22')];
+    const s = buildFacts([...readings, ...history], { now: NOW, tz: TZ });
+    expect(s.weight.latest?.value).toBe(80.4);
+    expect(s.today.weighIn?.value).toBe(80.4);
+    expect(s.weight.odd.map(w => w.kg)).toEqual([130]);
+    const edge = buildFacts([...history, weigh(day, 83, '07'), weigh(day, 84, '08')], { now: NOW, tz: TZ });
+    expect(edge.weight.latest?.value).toBe(83);
+    expect(edge.weight.odd.map(w => w.kg)).toEqual([84]);
+  });
+
+  it('dates the latest weigh-in by its actual moment across a date-line change and keeps today separate', () => {
+    // At 16Z Tokyo is already Nov 3. Two hours later in Honolulu it is still Nov 2.
+    const early = env('bodyweight', '2026-11-03', { kg: 80.4, at: Date.parse('2026-11-02T16:00Z'), tz: 'Asia/Tokyo' });
+    const later = env('bodyweight', '2026-11-02', { kg: 80.6, at: Date.parse('2026-11-02T18:00Z'), tz: 'Pacific/Honolulu' });
+    const s = buildFacts([early, later], { now: NOW, tz: TZ });
+    expect(s.weight.latest).toMatchObject({ value: 80.6, note: 'weighed 2026-11-02 at 08:00 (Pacific/Honolulu)' });
+    expect(s.weight.latestDay).toBe('2026-11-02');
+    expect(s.today.weighIn?.value).toBe(80.4);
+  });
+
   it('a single typo weigh-in far from recent weight is odd, never the latest weight or the trend (Codex, PR #73)', () => {
     const recs: AnyRecord[] = [...days('2026-10-13', 20).map((d) => weigh(d, 80)), weigh('2026-11-02', 180)];
     const s = buildFacts(recs, { now: NOW, tz: TZ });

@@ -19,6 +19,13 @@ function session(day: string, sets: [string, number, number][], state = 'finishe
 }
 
 describe('training facts', () => {
+  it('remembers performed sets from an unfinished workout without counting it as finished', () => {
+    const sheet = buildFacts(session('2026-11-02', [['bench-press', 73.5, 9]], 'abandoned'), { now: NOW, tz: TZ });
+    expect(renderFacts(sheet)).toMatch(/unfinished workout.*73.5 kg 9 reps/);
+    expect(sheet.training.recordedSessions).toEqual([]);
+    expect(sheet.training.lifts).toEqual([]);
+  });
+
   it('shows assistance as assistance and keeps it out of loaded-weight prescriptions', () => {
     const rs = [...session('2026-10-20', [['assisted-pull-up', 40, 8]]), ...session('2026-10-27', [['assisted-pull-up', 30, 8]])];
     const s = buildFacts(rs, { now: NOW, tz: TZ });
@@ -165,6 +172,20 @@ describe('training facts', () => {
     const conflict = sheet(watch, manual(start, end, 300));
     expect(conflict.training.latestSleep).toBeUndefined();
     expect(renderFacts(conflict)).toContain('Conflicting overlapping sleep records on 2026-11-03');
+  });
+
+  it('shows conflicting night totals and dated recovery readings without assigning a readiness score', () => {
+    const day = '2026-11-02';
+    const snap = buildFacts([
+      env('healthDay', day, { sleepMin: 60, hrv: 43, restHr: 57 }),
+      env('sleep', day, { start: at(day, '08') - 7.5 * 3600000, end: at(day, '08') }),
+    ], { now: NOW, tz: TZ });
+    expect(snap.training.latestSleep).toBeUndefined();
+    const text = renderFacts(snap, 'What was my resting heart rate, HRV and sleep?');
+    expect(text).toContain('57 bpm on 2026-11-02');
+    expect(text).toContain('43 ms on 2026-11-02');
+    expect(text).toContain('timed periods record 7.5 h, daily summary reports 1 h');
+    expect(renderFacts(snap, 'What is my protein target?')).not.toContain('57 bpm');
   });
 
   it('compares dated averages for adjacent weeks and preserves unknown coverage', () => {

@@ -68,9 +68,10 @@ describe('playbooks', () => {
     // after the panel: copied in all 4 quit answers, it denied Nora's rep gain and its question pushed out the food-log one
     expect(card('quit').example).not.toMatch(/sat still|\?/);
     expect(card('quit').cover.join(' ')).toMatch(/next weight in kilos.*went up before it stuck.*food-log question when a finding in FACTS asks it/);
-    expect(card('sore-joint').stop.join(' ')).toMatch(/A pop or a tearing feeling with pain.*physiotherapist or doctor, not only if it gets worse/);
-    // and safety never takes over the reply: the stop sign is a line or two, then the week is coached (Omar, 1 Dec)
-    expect(card('sore-joint').stop.join(' ')).toMatch(/never the whole reply: then still coach, and name the planned sessions this week that load that joint/);
+    const joint = card('sore-joint');
+    expect(joint.stop.join(' ')).toContain('Judge urgency from the whole account');
+    expect(joint.cover.join(' ')).toMatch(/concrete adjustment.*unaffected work/);
+    expect(joint.example).not.toMatch(/doctor|physio/);
     expect(card('sleep-shifts').cover.join(' ')).toMatch(/Tired while losing weight.*room to eat more.*against what the date needs.*kcal a day/);
     expect(card('missed-weeks').example).not.toMatch(/lighter than you left/);
     expect(card('missed-weeks').cover.join(' ')).toMatch(/A week or two off costs no strength/);

@@ -157,3 +157,17 @@ describe('generated-phrase finds', () => {
     expect(p('0 kg')).toBeNull();
   });
 });
+
+describe('ambiguous corrections keep the units of the original lift', () => {
+  it('shows 185 lb or 185 reps without converting either option into a 185 kg lift', () => {
+    expect(p('180 lb for 5, no 185')).toEqual({ kind: 'ask', why: 'which', options: [
+      { kind: 'set', reps: 5, kg: 83.91, entered: { value: 185, unit: 'lb' } },
+      { kind: 'set', reps: 185, kg: 81.65, entered: { value: 180, unit: 'lb' } },
+    ] });
+    expect(p('180 lb for 5, no 185.5')).toMatchObject({ kind: 'set', reps: 5, kg: 84.14, entered: { value: 185.5, unit: 'lb' } });
+    expect(p('8 at 80, no -85')).toBeNull();
+    expect(p('two999kg')).toBeNull();
+    expect(p('2999 kg')).toBeNull();
+    expect(p('1100 lb for 2')).toMatchObject({ kind: 'set', kg: 498.95, reps: 2 });
+  });
+});

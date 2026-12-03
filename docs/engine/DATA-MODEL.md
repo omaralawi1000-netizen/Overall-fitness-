@@ -187,7 +187,7 @@ Monday), display units (`kg`/`lb`, `km`/`mi`, `cm`/`in`), `restDefaultSec`, food
 - A database written by a newer version opens **read-only** in an older version: it never writes over data it doesn't
   understand.
 - **Backup file** (`a2-backup`): `{ app: 'a2-backup', format: 1, schema, exportedAt, counts, records, actions, checksum }`.
-  The checksum is SHA-256 over the content, so a damaged or cut-off file is caught before anything is touched.
+  The checksum covers the schema, records and action history captured together. Restore preserves the original action IDs and their individual Undo buttons. Undoing the restore reverses its record and receipt-state changes and keeps the historical audit entries. Coach conversations, ratings and API keys stay in the browser.
 - **Restore** reads the file and shows a preview first ("found 214 workouts, 1,302 foods; 12 newer than on this phone"),
   then offers **merge** (same id: the newer `updatedAt` wins, listed; something deleted on the phone stays deleted) or
   **replace** (the phone becomes the backup). Either one is a single action with Undo, after a last-known-good copy. A
@@ -205,7 +205,7 @@ Monday), display units (`kg`/`lb`, `km`/`mi`, `cm`/`in`), `restDefaultSec`, food
   saved meals and recipes, remembered dictation choices and weight jumps (they come with the Food and Workout phases;
   importing again then adds them without duplicates), heavy-day catch-ups and target history (Coach phase), weekly
   reviews, daily notes, progress photos and the Coach chat archive (Progress and Coach phases), and demo data.
-- **Never duplicates**: ids come from the old ids. A record already here is left alone; one deleted here stays deleted.
+- **Never duplicates**: ids come from the old ids. An old Aven file adds missing records. The same connected device can refresh its unedited copies and withdraw notes absent from a complete memory list. A local correction or deletion survives the refresh.
 - **One action**: the whole import is one action, so one Undo takes it all back (records edited since are listed and
   left alone unless the person says otherwise).
 - Old records keep their own day; their time zone is the phone's at import time (old Aven didn't store one).

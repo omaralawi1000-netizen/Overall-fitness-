@@ -13,7 +13,7 @@ const ev = (s: Session, type: Session['events'][number]['type'], at: number) => 
 
 /** A new workout (started now unless `planned`). Slots and sets from a plan are created in the same action. */
 export function startSession(o: { now: number; day: string; name: string; routineId?: string; id?: string; planned?: boolean;
-  slots?: { id?: string; exerciseId: string; sets: { id?: string; type?: 'warmup' | 'working'; planned?: SetPlan }[]; restSec?: number }[] }): { id: string; ops: Op[] } {
+  slots?: { id?: string; exerciseId: string; note?: string; supersetGroup?: string; sets: { id?: string; type?: 'warmup' | 'working'; planned?: SetPlan }[]; restSec?: number }[] }): { id: string; ops: Op[] } {
   const id = o.id ?? newId('s');
   const state: SessionState = o.planned ? 'planned' : 'active';
   const session = { id, kind: 'session', day: o.day, name: o.name, state, events: [{ type: o.planned ? 'plan' : 'start', at: o.now }],
@@ -21,7 +21,7 @@ export function startSession(o: { now: number; day: string; name: string; routin
   const ops: Op[] = [{ op: 'create', record: session }];
   (o.slots ?? []).forEach((sl, i) => {
     const slotId = sl.id ?? `${id}.x${i}`;
-    ops.push({ op: 'create', record: { id: slotId, kind: 'slot', day: o.day, sessionId: id, exerciseId: sl.exerciseId, order: i, ...(sl.restSec ? { restSec: sl.restSec } : {}) } as NewRecord });
+    ops.push({ op: 'create', record: { id: slotId, kind: 'slot', day: o.day, sessionId: id, exerciseId: sl.exerciseId, order: i, ...(sl.note ? { note: sl.note } : {}), ...(sl.supersetGroup ? { supersetGroup: sl.supersetGroup } : {}), ...(sl.restSec != null ? { restSec: sl.restSec } : {}) } as NewRecord });
     sl.sets.forEach((st, j) => ops.push({ op: 'create', record: { id: st.id ?? `${slotId}.s${j}`, kind: 'set', day: o.day, sessionId: id, slotId, order: j, type: st.type ?? 'working', ...(st.planned ? { planned: st.planned } : {}) } as NewRecord }));
   });
   return { id, ops };

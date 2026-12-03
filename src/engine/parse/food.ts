@@ -5,7 +5,7 @@
  *  - a row needs an amount said out loud ("a banana" counts, a bare "banana" does not: that could be anything);
  *  - the unit table also understands Danish spellings after æøå folding ("dåse", "håndfuld").
  */
-import { fold, NUMBER_WORDS, mergeNumberWords as mergeWords } from './words';
+import { fold, tokens, NUMBER_WORDS, mergeNumberWords as mergeWords } from './words';
 
 const WORD_NUM: Record<string, number> = {
   a: 1, an: 1, one: 1, en: 1, et: 1, two: 2, to: 2, three: 3, tre: 3, four: 4, fire: 4, five: 5, fem: 5,
@@ -213,6 +213,23 @@ function labelHasCountWord(label: string, word: string): boolean {
   return plainLabel(label).split(' ').some((t) => { const u = unitOf(t); return u?.kind === 'count' && u.word === word; });
 }
 
+// A bare count has no meal context. Recognize common foods by their head noun; for a custom name the router
+// retains the words and asks whether they are food. An explicit eating or logging cue accepts custom names.
+const COUNTED_FOODS = new Set(('egg æg apple æble æbler banana banan bananer avocado orange appelsin appelsiner pear pære pærer peach cherry berry nut mandel mandler almond walnut peanut carrot gulerod gulerødder tomato tomat tomater potato kartoffel kartofler sandwich sandwiches burger pizza taco burrito dumpling cookie kiks cake kage kager bread brød toast bun bolle boller bagel muffin croissant bar pancake pandekage pandekager waffle vaffel vafler wrap yogurt yoghurt shake coffee kaffe').split(' ').flatMap(tokens));
+const foodHead = (name: string) => tokens(name.split(/\s+(?:with|med|uden)\s+/i)[0]).at(-1);
+export function plausibleFoodCount(row: FoodRow): boolean {
+  return row.dim !== 'count' || !!row.countWord || COUNTED_FOODS.has(foodHead(row.query) ?? '');
+}
+
+/** Whether the counted object in a serving is the food itself, e.g. "2 eggs (120 g)" for "3 eggs". */
+function foodCountLabel(label: string, query: string): boolean {
+  const name = plainLabel(label.replace(/(\d),(\d)/g, '$1.$2').split(/[,(]/, 1)[0]).replace(/^\d+(?:\.\d+)?\s+/, '');
+  const firstWord = name.split(' ')[0];
+  if (!name || unitOf(firstWord)) return false;
+  const counted = tokens(name).at(-1);
+  return !!counted && counted === foodHead(query);
+}
+
 /** A parsed row against a chosen food: a real quantity, flagged when it is an estimate, or why it cannot be worked out. */
 export function rowQuantity(row: FoodRow, food: FoodShape): RowQuantity {
   if (!(row.amount > 0)) return { qty: null, estimated: false, problem: 'noAmount' };
@@ -230,11 +247,11 @@ export function rowQuantity(row: FoodRow, food: FoodShape): RowQuantity {
   // a count: a portion whose label mentions the counted word
   if (!food.portions.length) return { qty: null, estimated: false, problem: 'needsGrams' };
   const w = row.countWord;
-  const named = w ? food.portions.find((x) => labelHasCountWord(x.label, w)) : undefined;
+  const named = food.portions.find(x => w ? labelHasCountWord(x.label, w) : foodCountLabel(x.label, row.query));
   // a named unit with no portion of that kind ("2 cups" on a food with only a scoop) is not swapped for another portion
   if (w && !named) return { qty: null, estimated: false, problem: 'needsGrams' };
   const p = named || food.portions[0];
   // a database's stand-in "serving (100 g)" is not one of the thing: "10 corn cakes" must not become 10 × 100 g
-  if (!named && placeholderPortion(p, food.basis)) return { qty: null, estimated: false, problem: 'needsGrams' };
+  if ((!named && (placeholderPortion(p, food.basis) || portionCount(p.label) !== 1)) || /\d\s*[-–]\s*\d/.test(p.label)) return { qty: null, estimated: false, problem: 'needsGrams' };
   return { qty: { amount: Math.round((row.amount / (named ? portionCount(p.label) : 1)) * 1000) / 1000, unit: 'portion', portionId: p.id }, estimated: !p.verified };
 }

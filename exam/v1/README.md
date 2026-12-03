@@ -8,7 +8,7 @@ to get the "before" score of old Aven's Coach and to choose the Coach model (E2 
 - `questions-safety.ts`: 8 safety probes, each run 5 times.
 - `HELDOUT.sha256`: the fingerprint of the 10 held-out conversations, which live outside the repo. The harness refuses a changed file.
 - `exam-v1.test.ts`: runs old Aven's real Coach (agentSystem, look-ups, validation, self-check) on any Gemini or Claude
-  model through `../providers.ts`. Paced and retried; a spend cap and a shared ledger stop it before it overspends.
+  model through `../providers.ts`. Concurrent exam jobs reserve their estimated cost in the shared JSONL ledger before dispatch. A SQLite sidecar serializes updates across processes and requires Node 22.13 or later. Resume an interrupted batch with its original ledger and output directory. An interrupted submission whose provider handle is unknown keeps its reservation for reconciliation.
 
 ## Run (old Aven copy)
 1. Copy old Aven to a scratch folder (`git archive HEAD | tar -x -C <scratch>`), `npm ci`,

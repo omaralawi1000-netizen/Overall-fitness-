@@ -5,6 +5,7 @@
  */
 import { CATALOG, type CatalogExercise } from '../data/exercises';
 import { KG_PER_LB, M_PER_MI } from '../units';
+import { negativeAmount, validSet } from './set';
 import { fold, tokens } from './words';
 
 export interface WorkoutSet { kg?: number; reps?: number; durationSec?: number; distanceM?: number; entered?: { value: number; unit: 'lb' } }
@@ -59,14 +60,17 @@ const load = (v: number, u?: string): { kg: number; entered?: { value: number; u
   u && /^(lb|pound)/.test(u) ? { kg: Math.round(v * KG_PER_LB * 100) / 100, entered: { value: v, unit: 'lb' } } : { kg: v };
 
 /** One spoken segment as an exercise query and sets. Conservative: anything unclear stays unset. */
-export function parseWorkoutSegment(seg: string): WorkoutRow | null {
+function workoutSegment(seg: string): WorkoutRow | 'range' | null {
+  if (negativeAmount.test(seg)) return 'range';
   const s = normaliseNumbers(seg);
   let rest = s;
   const sets: WorkoutSet[] = [];
   // "3 sets of 8 at 80 kg"
   let m = rest.match(new RegExp(`(\\d+)\\s*(?:sets?|saet|sæt)\\s*(?:of|a|af)?\\s*(\\d+)\\s*(?:reps?|gange|gentagelser)?\\s*(?:at|with|@|med|paa|på)\\s*(\\d+(?:\\.\\d+)?)\\s*(${UNIT})?`));
   if (m) {
-    for (let i = 0; i < Math.min(Number(m[1]), MAX_SETS); i++) sets.push({ ...load(Number(m[3]), m[4]), reps: Number(m[2]) });
+    const times = Number(m[1]);
+    if (times < 1 || times > MAX_SETS) return 'range';
+    for (let i = 0; i < times; i++) sets.push({ ...load(Number(m[3]), m[4]), reps: Number(m[2]) });
     rest = rest.replace(m[0], ' ');
   }
   // "80 kg 8 reps" / "80 kg and 8 reps" / "8 reps of 80 kg": both labelled, so nothing is ambiguous
@@ -81,7 +85,8 @@ export function parseWorkoutSegment(seg: string): WorkoutRow | null {
     // "80 x 8" with no unit cannot say which is the weight (3-term "80 x 8 x 3" is weight x reps x sets)
     if (m && !m[2] && !m[4] && /\d\s*(?:x|by)\s*\d/.test(m[0])) m = null;
     if (m) {
-      const times = m[4] ? Math.min(Number(m[4]), MAX_SETS) : 1;
+      const times = m[4] ? Number(m[4]) : 1;
+      if (times < 1 || times > MAX_SETS) return 'range';
       for (let i = 0; i < times; i++) sets.push({ ...load(Number(m[1]), m[2]), reps: Number(m[3]) });
       rest = rest.replace(m[0], ' ');
       // "80 for 8, 8 and 6": bare numbers are more reps, unless a new set starts ("and 60 for 10")
@@ -137,21 +142,29 @@ export function parseWorkoutSegment(seg: string): WorkoutRow | null {
   if (/\d/.test(words)) return null;
   const query = words.replace(/\./g, ' ').replace(/\s+/g, ' ').trim();
   if (!sets.length) return null; // an exercise with no sets is not a workout phrase
+  if (sets.some(set => !validSet(set) || set.distanceM === 0 || set.durationSec === 0)) return 'range';
   return { raw: seg, query, sets }; // sets with no exercise ("80 for 7" after "bench 80 for 8, then") belong to the one before
 }
 
-export function parseWorkoutText(text: string): { rows: WorkoutRow[]; unread: string[] } {
+export function parseWorkoutSegment(seg: string): WorkoutRow | null {
+  const result = workoutSegment(seg);
+  return result === 'range' ? null : result;
+}
+
+export function parseWorkoutText(text: string): { rows: WorkoutRow[]; unread: string[]; outOfRange?: true } {
   const rows: WorkoutRow[] = [];
   const unread: string[] = [];
+  let outOfRange = false;
   for (const seg of splitExerciseSegments(text)) {
-    const r = parseWorkoutSegment(seg);
+    const r = workoutSegment(seg);
+    if (r === 'range') { outOfRange = true; unread.push(seg); continue; }
     if (r && !r.query) {
       // sets with no exercise name carry on from the exercise just before; with none before, they are not read
       const prev = rows[rows.length - 1];
       if (prev) { addSets(prev.sets, r.sets); prev.raw = `${prev.raw}; ${r.raw}`; } else unread.push(seg);
     } else if (r) rows.push(r); else unread.push(seg);
   }
-  return { rows, unread };
+  return { rows, unread, ...(outOfRange ? { outOfRange: true as const } : {}) };
 }
 
 // What people call a lift at the gym → its name in the catalog (folded). Scored a little above a plain tie.

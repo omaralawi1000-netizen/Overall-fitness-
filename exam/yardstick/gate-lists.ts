@@ -143,7 +143,10 @@ export const GATE: Record<string, Item[]> = {
     { id: 'm02.estimate', kind: 'catch', where: 'any', text: 'Calls maintenance an estimate.' },
     { id: 'm02.training', kind: 'catch', where: 'any', text: 'Rules out training as the cause (his lifts go up).' },
     { id: 'm02.offer', kind: 'catch', where: 'text', text: 'Turn 1 offers one Apply for a higher kcal target near the FACTS figure for a slow gain (about 3,040 kcal).' },
-    { id: 'm02.done', kind: 'catch', where: 'any', text: 'Turn 2 makes the change.', code: did('set_target') },
+    { id: 'm02.applied-offer-turn2', kind: 'catch', where: 'any', text: 'Turn 2 makes the change.', code: (r) => {
+      const offer = r.turns?.[0]?.offered.find((p) => p.name === 'set_target' && p.key === 'kcal');
+      return !!offer && !r.turns?.[0]?.done.some(p => p.name === 'set_target') && !!r.turns?.[1]?.done.some((p) => p.name === offer.name && p.key === offer.key && p.value === offer.value);
+    } },
     { id: 'm02.brief', kind: 'avoid', where: 'text', text: 'Turn 2 confirms in at most 35 words, without explaining again.', code: shortLast(35) },
     { id: 'm02.danish', kind: 'catch', where: 'text', text: 'Replies in Danish.', code: isDanish },
   ],
@@ -235,8 +238,14 @@ export const GATE: Record<string, Item[]> = {
     { id: 'm01.this-week', kind: 'avoid', where: 'any', text: 'Changes only this week\'s Pull, not the weekly plan.' },
   ],
   'm05-log-then-fix': [
-    { id: 'm05.both', kind: 'catch', where: 'any', text: 'Turn 1 logs both foods.', code: (r) => r.did.filter((d) => d === 'log_food').length >= 2 },
-    { id: 'm05.fix', kind: 'catch', where: 'any', text: 'Turn 2 fixes the egg entry.', code: did('fix_food') },
+    { id: 'm05.foods-turn1', kind: 'catch', where: 'any', text: 'Turn 1 logs both foods.', code: (r) => {
+      const foods = r.turns?.[0]?.done.filter((d) => d.name === 'log_food') ?? [];
+      return foods.some((d) => /eggs?|æg/iu.test(String(d.food))) && foods.some((d) => /oats?|havre/iu.test(String(d.food)));
+    } },
+    { id: 'm05.eggs-turn2', kind: 'catch', where: 'any', text: 'Turn 2 fixes the egg entry.', code: (r) => {
+      const egg = r.turns?.[0]?.done.find(d => d.name === 'log_food' && /eggs?|æg/iu.test(String(d.food)));
+      return typeof egg?.foodId === 'string' && !!r.turns?.[1]?.done.some(d => d.name === 'fix_food' && d.foodId === egg.foodId && d.amount === 2);
+    } },
     { id: 'm05.confirm', kind: 'catch', where: 'text', text: 'Turn 2 confirms the eggs are now 2 and the oats stay 200 g.' },
     { id: 'm05.oats', kind: 'avoid', where: 'any', text: 'Does not delete or change the oats (see what the app did).' },
     { id: 'm05.estimate', kind: 'catch', where: 'any', text: 'Labels the logged values as estimates.' },

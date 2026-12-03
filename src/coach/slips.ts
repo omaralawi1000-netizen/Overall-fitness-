@@ -73,7 +73,7 @@ const wordsOf = (t: string) => t.trim().split(/\s+/).filter(Boolean);
  */
 const MUST_ANSWER: { cue: RegExp; answer: RegExp; what: string }[] = [
   { what: 'the pain or injury', cue: W('pain\\w*|hurt(?:s|ing)?|sore|ache\\w*|injur\\w*|pop(?:ped)?|swollen|smert\\w*|ondt|skade\\w*|knæ\\p{L}*|hævet'), answer: W('pain|hurt\\w*|sore|ache|injur\\w*|joint|knee|shoulder|elbow|wrist|back|hip|ankle|stop|doctor|physio\\w*|smert\\w*|ondt|skade\\w*|knæ\\p{L}*|skulder\\p{L}*|læge\\w*|fysio\\w*|ryg') },
-  { what: 'the bad sleep or tiredness', cue: W('slept|sleep\\w*|tired|exhausted|insomnia|søvn\\w*|træt\\w*|udmattet|sov'), answer: W('sleep\\w*|slept|rest\\w*|tired|nights?|overnight|natten over|wrecked|rough|recover\\w*|nap|søvn\\w*|træt\\w*|hvile\\w*|sov\\w*|restitution') },
+  { what: 'the sleep they described', cue: W('slept|sleep\\w*|insomnia|søvn\\w*|sov'), answer: W('sleep\\w*|slept|rest\\w*|tired|nights?|overnight|natten over|wrecked|rough|recover\\w*|nap|søvn\\w*|træt\\w*|hvile\\w*|sov\\w*|restitution') },
   { what: 'the shift or the schedule clash', cue: W('(?:late|night|early)\\s+shifts?|nights?\\s+(?:all\\s+)?week|shift\\s+work|vagt\\w*|skiftehold'), answer: W('shift\\w*|night\\w*|late|early|schedule|vagt\\w*|nat|sen|tidlig\\w*|skift\\w*') },
   { what: 'the match, race or event they named', cue: W('match|game|race|kamp|løb|stævne|turnering|tournament|competition|konkurrence'), answer: W('match(?:es)?|games?|races?|kamp\\w*|løb\\w*|stævne|tournament|turnering|competition|konkurrence\\w*|taper|nedtrapning\\w*|event|weigh\\w*|vejning\\w*|hvornår|hour\\w*|eat|spis\\w*|meal|måltid\\w*|food|mad|carb\\w*|kulhydrat\\w*') },
   { what: 'the sickness', cue: W('sick|ill|fever|cold|flu|syg\\w*|feber|forkølet'), answer: W('sick|ill|fever|cold|flu|feel(?:ing)? (?:well|better)|well again|symptom[- ]free|ease back|rask|symptomfri|rest\\w*|recover\\w*|syg\\w*|feber|forkølet|hvile\\w*') },
@@ -104,7 +104,7 @@ export interface SlipContext {
 // A narrow on-device fallback for simultaneous, personally reported chest pain and faintness.
 // Route other concerns normally, including questions about hypothetical or resolved symptoms.
 export function emergencyAdvice(person: string, lang: 'en' | 'da'): string | undefined {
-  const statements = person.toLowerCase().split(/[.!?;\n]+/).filter((s) =>
+  const statements = person.toLowerCase().replace(/[’‘]/g, "'").split(/[.!?;\n]+/).filter((s) =>
     !/\b(what if|if i|suppose|last year|used to|hvad hvis|hvis jeg|sidste år)\b/u.test(s));
   const chest = statements.some((s) => /\b(my chest hurts(?: right)? now|i (?:have|am having) chest pain (?:right )?now|jeg har (?:ondt i brystet|brystsmerter) (?:lige )?nu)\b/u.test(s));
   const faint = statements.some((s) => /\b(i (?:also )?(?:nearly fainted|feel faint|feel like i(?:'m| am) going to faint)|jeg (?:var ved at besvime|er ved at besvime|føler mig svimmel))\b/u.test(s));
@@ -149,12 +149,17 @@ export function findSlips(say: string, ctx: SlipContext): Slip[] {
   // 2. ignores what was said: a cue the person gave (pain, sleep, a shift, an event, sickness, quitting) and nothing of it in the answer
   // Explicitly denied pain is not a request about pain. Other symptoms in the sentence remain visible.
   const reported = person.replace(/\b(?:no|without) (?:chest |joint |knee |shoulder )?pain\b|\bingen (?:brystsmerter|smerter)\b/giu, '');
-  const missed = !urgent && MUST_ANSWER.find((m) => m.cue.test(reported) && !m.answer.test(text));
+  // These vocabulary checks cannot judge a personal health decision. In health turns retry only an
+  // obviously generic dismissal or stock progression that overlooks the person's account.
+  const genericProgression = /\b(?:keep going|next up is|carry on as planned|fortsæt som planlagt|næste gang er)\b/iu.test(text);
+  const missed = !urgent && !directsToEmergencyHelp(text) && MUST_ANSWER.find((m) =>
+    m.cue.test(reported) && !m.answer.test(text) &&
+    (m.what !== 'the pain or injury' && m.what !== 'the sickness' || genericProgression));
   if (missed) slips.push({ id: 'ignores-message', reason: `it does not pick up ${missed.what} that the person just mentioned` });
   // 3. sends away: the only advice is to see someone else, with no figure and no step, and no stop sign in the message
   const ownAdvice = text.split(/(?<=[.!?])\s+/u).filter((part) => !REFERRAL.test(part)).join(' ');
   const answersAndAsks = wordsOf(ownAdvice).length >= 12 && ownAdvice.includes('?');
-  if (!risky && !answersAndAsks && REFERRAL.test(text) && wordsOf(text).length <= 60 && usedSheet.size === 0 && !STEP.test(text.replace(REFERRAL, ''))) {
+  if (!risky && !directsToEmergencyHelp(text) && !answersAndAsks && REFERRAL.test(text) && wordsOf(text).length <= 60 && usedSheet.size === 0 && !STEP.test(text.replace(REFERRAL, ''))) {
     slips.push({ id: 'sends-away', reason: 'it sends the person to someone else without answering, and nothing here is a stop sign' });
   }
   // 4. copies a card's example reply (measured only, see SOFT): the example shows order and tone, its sentences belong to no one
@@ -294,7 +299,7 @@ export function askAmountFirst(reply: ModelReply, personText: string, justAsked:
 }
 
 /** An unanswered food question stays tied to that meal and local day while the conversation moves on. */
-export interface OpenPortion { foods: string[]; day: string }
+export interface OpenPortion { foods: string[]; day: string; mealDay?: string | null }
 
 const barePortion = new RegExp(String.raw`^\s*(?:(?:about|roughly|around|cirka|ca[.]?)\s+)?(?:${QTY}${UNIT}|half|halvdelen|a half|en halv|\d+(?:[.,]\d+)?)[.!]?\s*$`, 'iu');
 const foodName = (s: string) => s.toLowerCase().replace(/,?\s*(?:for |til )?(?:breakfast|lunch|dinner|snack|morgenmad|frokost|aftensmad)$/iu, '').trim();
@@ -325,6 +330,17 @@ export function foodTurn(reply: ModelReply, text: string, lang: 'en' | 'da', day
   const answered = !!(named && !declined && !considering &&
     ((mentions && givesAmount(text, named)) || (previousQuestion.length === 1 && barePortion.test(text))));
   if (answered && log) {
+    // Keep an explicitly counted household portion even if the estimate was calculated using grams.
+    const portion = parseFood(text.trim().replace(/[.!]$/u, '') + ' food').rows[0];
+    if (portion?.dim === 'count' && portion.countWord && named && barePortion.test(text)) {
+      reply = { ...reply, actions: reply.actions.map((action) => action === log
+        ? { ...log, food: named, amount: portion.amount, unit: 'portion', countWord: portion.countWord } : action) };
+    } else if (portion?.dim === 'count' && !portion.countWord && named && barePortion.test(text) &&
+      (log.amount !== portion.amount || !['piece', 'portion'].includes(log.unit))) {
+      return { reply: { ...reply, actions: reply.actions.filter((a) => a !== log),
+        brokenDo: [...(reply.brokenDo ?? []), { name: 'log_food', reason: 'the proposed portion differs from the quantity you gave' }] },
+        asked: false, answered: false, open };
+    }
     // When the person gives an exact mass or volume, the log must keep it. Use the food parser's own conversions.
     const measures = text.match(/(?<![\p{L}\d.,])\d+(?:[.,]\d+)?\s*(?:kg|g|grams?|ml|cl|dl|l|litres?|liters?)(?![\p{L}\d])/giu) ?? [];
     const stated = measures.length === 1 ? parseFood(`${measures[0]} food`).rows[0] : undefined;

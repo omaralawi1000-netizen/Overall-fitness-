@@ -152,3 +152,47 @@ describe('changing what the Coach remembers', () => {
     reopened.e.close();
   });
 });
+
+describe('already-ended memory periods', () => {
+  const suggested = { how: 'do', name: 'remember', topic: 'life', text: 'Travelling', until: '2026-11-01' } as const;
+
+  it('asks for a correct end date without creating a current note or trusting a provider’s historical flag', async () => {
+    const f = await fresh();
+    const result = await turn(f, newTalk(), 'Remember that I am travelling this week.', provider('I remembered that.', [{ ...suggested, historical: true }]).ask);
+    expect(result.ok && result.answer.shown.text).toContain('The end date 2026-11-01 has passed. What date');
+    expect(result.ok && result.answer.shown.did).toEqual([]);
+    expect(result.ok && result.answer.shown.offers).toEqual([]);
+    expect(f.e.all('memory')).toEqual([]);
+    f.e.close();
+  });
+
+  it('labels an expressly requested past period with its dates and keeps it out of current notes', async () => {
+    const f = await fresh(), words = 'Remember that I was travelling from October 30 until November 1 as a historical note.';
+    const reply = provider('Saved.', [{ ...suggested, from: '2026-10-30' }]);
+    const result = await turn(f, newTalk(), words, reply.ask);
+    expect(result.ok && result.answer.shown.did[0]?.label).toContain('historical note (2026-10-30–2026-11-01)');
+    const facts = buildFacts(f.e.allRecords(), context(f));
+    expect(facts.memory).toEqual([]);
+    expect(facts.ended.map(m => m.text)).toContain('Travelling');
+    await turn(f, newTalk(), words, reply.ask);
+    expect(f.e.all('memory')).toHaveLength(1);
+    f.e.close();
+  });
+
+  it('respects the athlete’s local day boundary and rechecks an ordinary earlier offer on Apply', async () => {
+    const f = await fresh();
+    await f.e.commit({ type: 'setup', label: 'Day starts at four', ops: [{ op: 'create', record: {
+      id: 'settings', kind: 'settings', language: 'en', dayStartHour: 4, weekStart: 1, units: { weight: 'kg', distance: 'km', length: 'cm' }, restDefaultSec: 90, targets: {},
+    } }] });
+    f.c.set(Date.parse('2026-11-02T03:59:59+01:00'));
+    const checked = check(suggested, 'proposal', context(f));
+    expect(checked.ok).toBe(true);
+    if (!checked.ok) throw Error(checked.reason);
+    f.c.tick(1000);
+    expect(await apply(f.e, checked, 'late-apply', context(f))).toHaveProperty('failed', 'expired memory: 2026-11-01');
+    expect(f.e.all('memory')).toEqual([]);
+    expect(check({ ...suggested, until: '2026-11-02' }, 'command', context(f)).ok).toBe(true);
+    expect(check({ ...suggested, from: '2026-11-03', until: '2026-11-05' }, 'command', context(f)).ok).toBe(true);
+    f.e.close();
+  });
+});

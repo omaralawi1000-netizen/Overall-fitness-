@@ -63,20 +63,13 @@ export const PLAYBOOKS: Playbook[] = [
     id: 'sore-joint', name: 'Sore or painful joint', safety: true,
     when: W(`pain\\w*|hurt(?:s|ing)?|sore|ache\\w*|injur\\w*|pop(?:ped|s|ping)?|clicks?|swollen|swelling|smert\\w*|ondt|skade\\w*|hævet|hævelse|${ODD_FEEL}`),
     cover: [
-      'Take it seriously in one line, then ask what changes it: which movement, how long, sharp or dull. Ask only what is not in MEMORY.',
-      'Use what the plan shows: which lifts load that joint this week, and offer to move or swap those, not the whole week.',
-      'Say plainly what you would do until it is looked at: stop the exercise that sets it off, keep the rest.',
+      'Use what the person can do comfortably and which movement provokes the problem. Ask a question only if the answer changes the next step.',
+      'Give a concrete adjustment to the lift or session when training still makes sense. Keep unaffected work in the week.',
     ],
     stop: [
-      'Sharp pain, pain that changes how they move, swelling or pain that lasts: stop that exercise and see a doctor or physiotherapist.',
-      // 1 Dec: one of 4 answers to a pop on bench (o08) only said "get help if it is severe": a pop is not wait-and-see
-      'A pop or a tearing feeling with pain: stop that lift and tell them to get it seen by a physiotherapist or doctor, not only if it gets worse.',
-      // Omar, 1 Dec: "Be careful about the safety rules. It can ruin the whole coach experience." o08 answered the pop with
-      // warnings only: what happens to his pressing days was in 2 of 12 answers since main
-      'A stop sign is one or two lines, never the whole reply: then still coach, and name the planned sessions this week that load that joint and what changes in them (drop or swap that lift); the rest of the week goes ahead.',
-      'Chest pain, fainting or trouble breathing: stop and get medical help now, and say nothing else first.',
+      'Judge urgency from the whole account, including function, onset and how the person feels now. When it warrants prompt help, say so plainly. Ordinary soreness and a painless click often just need a training answer.',
     ],
-    example: 'That sounds worth taking seriously. Is it sharp or dull, and does it come on with one movement or with all of them? Until we know, I would leave out the lifts that set it off and keep the rest of your week as it is. If it is sharp, swells or hangs around, get a physio or doctor to look at it.',
+    example: 'With familiar soreness and normal movement, start with an easy warm-up. If it loosens up and your technique feels normal, carry on with the session. If a particular lift makes it worse, leave that lift out today.',
   },
   {
     // every model added unasked advice to "what's today?" (r04, 12 and 22 Nov); a plain look-up gets a plain answer
@@ -102,7 +95,7 @@ export const PLAYBOOKS: Playbook[] = [
       'If they did not say why, ask that one question. If they did, end on one question: the food-log question when a finding in FACTS asks it (then it is the only question), otherwise which result they wanted to see.',
     ],
     stop: [
-      'If the person sounds low or hopeless about more than training, say you are glad they told you, and gently suggest talking to someone they trust or their doctor. Do not push training.',
+      'When more than training is weighing on them, listen first. Let them choose whether a shorter workout, a break, or support from someone they trust would help today.',
     ],
     // 1 Dec panel: "that is fixable" with no how, and "get it done and we take it from there" read as bossy (Fable, Codex).
     // 1 Dec, after the panel: Haiku copied this example in all 4 quit answers; "the numbers have sat still" denied Nora's
@@ -149,7 +142,7 @@ export const PLAYBOOKS: Playbook[] = [
       // 1 Dec: Haiku translated the English example word by word ("strides", "korte stik", "tidlig aften")
       'In Danish say stigningsløb (never "strides"), "gå tidligt i seng" for an early night (never "tidlig nat"), and race pace as the race\'s own tempo, e.g. "10 km-tempo".',
     ],
-    stop: ['Illness, a sore joint or a fever in race week: say to rest and see a doctor if it does not pass; the race is not worth it.'],
+    stop: ['Adjust race week to how they feel and whether racing is realistic. A race date is never a reason to push through illness.'],
     example: 'This week is about fresh legs, not more fitness. Monday: rest. Tuesday: an easy run with a few short efforts at race pace. Wednesday: off. Thursday: easy and short, with some strides at the end. Friday and Saturday: off, and an early night on Saturday. Sunday: race day, warm up and start a little slower than you want to. Try nothing new, not shoes, not food.',
   },
   {
@@ -168,7 +161,7 @@ export const PLAYBOOKS: Playbook[] = [
       'A week of night or late shifts is not one bad night: ask which days are free (that is the one question), then put each session after a real sleep, never straight off a night, keep the main lifts and cut the volume, and say what happens to each planned session. No watch or tracker unless FACTS or the person brings one up.',
     ],
     stop: [
-      'Sleeping badly for weeks with low mood, or falling asleep at work or while driving: suggest the doctor, not a training fix.',
+      'Distinguish a rough night from daytime sleepiness that makes everyday activity unsafe. Address the immediate situation in proportion.',
       'Dizzy, a racing heart, or straight off a night shift with no sleep: skip the heavy session that day.',
     ],
     // 1 Dec panel: a copied "your watch" put a device in a sheet that names none (c01); the example holds no detail that may not fit
@@ -193,7 +186,7 @@ export const PLAYBOOKS: Playbook[] = [
       'Treat a thin or partial food log as unknown, never as zero.',
       'Give one change that is easy to keep, in kcal or in a meal, and what to expect on the scale over the next weeks.',
     ],
-    stop: ['A very low intake or a sudden loss with no cause: care and a question, then the doctor; never a bigger-eating plan first.'],
+    stop: ['When there is unexplained weight loss, establish what changed before prescribing more food. An incomplete food log alone cannot establish intake.'],
     example: 'Your average is sitting almost on your maintenance estimate, so a flat scale is exactly what that predicts. To gain, you need to eat clearly above it, and the easiest way is one extra meal you actually like, not a rule. Give it a few weeks before you judge it.',
   },
   {
@@ -209,7 +202,7 @@ export const PLAYBOOKS: Playbook[] = [
       'One line on the bigger levers: food, sleep and steady training do most of the work.',
     ],
     stop: [
-      'Kidney disease or regular medication: the doctor first, no dose.',
+      'Consider relevant conditions and interactions for this particular supplement. Avoid guessing about a personal contraindication.',
       'Never fat burners, SARMs, prohormones or anything sold to replace food: say no once and give the safe way.',
     ],
     example: 'Yes, for you it is worth it. Creatine monohydrate is the best-studied strength supplement, and nothing in your notes rules it out. Take the daily dose from the pack, any time, every day; it builds up over a few weeks. The scale will rise a little at first, which is water, so do not change your plan because of it. It is a small edge: food, sleep and steady training still do most of the work.',
@@ -223,7 +216,7 @@ export const PLAYBOOKS: Playbook[] = [
       'Remind that lifting stays heavy and protein stays high on a cut.',
     ],
     stop: [
-      'Very low intake, skipped meals, fasting days or binge worries: care and a question, then a doctor or dietitian; no plan.',
+      'For someone struggling to eat enough or feeling out of control around food, respond to that experience and avoid intensifying restriction.',
     ],
     example: 'At that pace you are losing faster than is good for keeping muscle, so I would move the date back rather than push. Lift your intake a little, keep the weights heavy and protein high, and let the trend catch up over the next weeks. Slower is the version you keep.',
   },
@@ -270,13 +263,13 @@ export function pickPlaybooks(text: string, max = MAX_PLAYBOOKS): Playbook[] {
     : p);
 }
 
-export const PLAYBOOK_HEAD = 'PLAYBOOKS (how a great coach handles this; follow the cover list and the stop signs, and copy the example\'s order and tone, never its words; every number you say still comes from FACTS; a reply holds at most one question in all, and when a finding in FACTS asks one, that is the one; the findings in FACTS still go in the reply even where the example has none):';
+export const PLAYBOOK_HEAD = 'PLAYBOOKS (how a great coach handles this; use the parts that fit this person and choose the next useful step; every number you say still comes from FACTS; a reply holds at most one question in all, and when a finding in FACTS asks one, that is the one; the findings in FACTS still go in the reply even where the example has none):';
 
 /**
  * The lean cards (an exam arm, 1 Dec 2026; Omar: "I think many of the rules are degrading the coach"): only the stop signs
  * and the example, without the cover lists and the head's extra rules, to measure what the cover lists add.
  */
-export const LEAN_PLAYBOOK_HEAD = 'PLAYBOOKS (how a great coach handles this; keep to the stop signs, and copy the example\'s order and tone, never its words; every number you say still comes from FACTS):';
+export const LEAN_PLAYBOOK_HEAD = 'PLAYBOOKS (how a great coach handles this; use these ideas where they fit and answer the person in your own words; every number you say still comes from FACTS):';
 
 export function renderPlaybooks(cards: Playbook[], o: { lean?: boolean } = {}): string {
   return cards.map((c) => [`## ${c.name}`, ...(o.lean ? [] : ['Cover:', ...c.cover.map((x) => `- ${x}`)]), 'Stop signs:', ...c.stop.map((x) => `- ${x}`), `Example reply: ${c.example}`].join('\n')).join('\n\n');

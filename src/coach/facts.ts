@@ -10,10 +10,11 @@
  * - Odd entries are flagged and kept out of trends, never counted silently.
  */
 import type { AnyRecord, Bodyweight, FoodLog, MemoryCard, Settings } from '../engine/model';
+import { latestWeighIn, recordedWeighIns } from '../engine/bodyweight';
 import { memoryPeriod } from '../engine/derived';
-import { readPlannedMeal } from '../engine/planned-meals';
+import { dailyFoods } from '../engine/planned-meals';
 import { addDays, dayKeyAt, diffDays, wallClock, weekdayOf } from '../engine/time';
-import { openCheckIns, quietCheckInTopics } from './check-in';
+import { dismissibleCheckIns, recentCheckInOutcomes, quietCheckInTopics } from './check-in';
 import { numbersIn } from './untrusted';
 import { computeFindings, KCAL_FLOOR, planNotes, renderFindings, type Finding } from './findings';
 import { DAYS, renderTraining, trainingFacts, trainingNumbers, type TrainingFacts } from './training-facts';
@@ -41,7 +42,8 @@ export interface FactSheet {
   memory: { id: string; text: string; topic: MemoryCard['topic']; until?: string }[];
   upcomingMemory?: { id: string; text: string; from: string; until?: string }[];
   quietCheckIns?: ReturnType<typeof quietCheckInTopics>;
-  checkIns?: { id: string; question: string; after: string; day?: string }[];
+  checkIns?: { id: string; question: string; after: string; day?: string; asked?: boolean }[];
+  outcomes?: { question: string; text: string; day: string }[];
   /** Memory that has run out, including temporary events and resolved constraints. */
   ended: { id: string; text: string; endedOn: string }[];
   goals: GoalFact[];
@@ -81,40 +83,45 @@ function nearest(byDay: Map<string, Bodyweight>, day: string): Bodyweight | unde
 }
 
 /**
- * Pick the weigh-in to trust for each day. Several on one day that differ by more than 1.5 kg are odd: the one closest
- * to the person's recent weight (median of the 7 days before) is kept; with no history to compare, none of them is.
+ * Pick the latest plausible weigh-in per day. If same-day readings disagree by more than 1.5 kg, use recent
+ * history to identify a plausible group. Without history, that day is too ambiguous to trust.
  * A single weigh-in far from that recent weight (more than 3 kg or 4 %, whichever is more) is odd too: a typo like 180 for
  * 80 must never become the latest weight or bend the trend (Codex, PR #73).
  */
 /** further from recent weight than a body changes between weigh-ins: more than 3 kg or 4 %, whichever is more */
 const far = (kg: number, median: number) => Math.abs(kg - median) > Math.max(3, median * 0.04);
 
-function trustedWeights(ws: Bodyweight[], dayStart: number): { byDay: Map<string, Bodyweight>; odd: Bodyweight[] } {
+function trustedWeights(ws: (Bodyweight & { day: string })[]) {
   const days = new Map<string, Bodyweight[]>();
-  for (const w of [...ws].sort((a, b) => a.at - b.at)) {
-    const d = dayOf(w, dayStart);
-    days.set(d, [...(days.get(d) ?? []), w]);
+  for (const w of ws) {
+    const group = days.get(w.day);
+    if (group) group.push(w); else days.set(w.day, [w]);
   }
-  const byDay = new Map<string, Bodyweight>();
+  const byDay = new Map<string, Bodyweight>(), latestByDay = new Map<string, Bodyweight>();
   const odd: Bodyweight[] = [];
-  for (const d of [...days.keys()].sort()) {
-    const list = days.get(d)!;
-    const spread = Math.max(...list.map((w) => w.kg)) - Math.min(...list.map((w) => w.kg));
-    const before = [...byDay.entries()].filter(([k]) => diffDays(d, k) > 0 && diffDays(d, k) <= 7).map(([, w]) => w.kg).sort((a, b) => a - b);
-    const median = before.length ? before[Math.floor(before.length / 2)] : undefined;
-    if (spread <= 1.5) {
-      if (median !== undefined && before.length >= 2 && far(list[0].kg, median)) { odd.push(...list); continue; }
-      byDay.set(d, list[0]);
-      continue;
+  for (const [day, list] of days) {
+    let lo = Infinity, hi = -Infinity;
+    for (const w of list) { lo = Math.min(lo, w.kg); hi = Math.max(hi, w.kg); }
+    const before: number[] = [];
+    for (let i = 1; i <= 7; i++) {
+      const prior = byDay.get(addDays(day, -i));
+      if (prior) before.push(prior.kg);
     }
-    if (median === undefined) { odd.push(...list); continue; }
-    const keep = [...list].sort((a, b) => Math.abs(a.kg - median) - Math.abs(b.kg - median))[0];
-    // the closest one must itself be plausible: 180 and 182 after weeks at 80 are both typos (Codex, PR #73)
-    if (far(keep.kg, median)) { odd.push(...list); continue; }
-    byDay.set(d, keep);
-    odd.push(...list.filter((w) => Math.abs(w.kg - keep.kg) > 1.5));
+    before.sort((a, b) => a - b);
+    const median = before.length ? before[Math.floor(before.length / 2)] : undefined;
+    const disputed = hi - lo > 1.5;
+    if (disputed && median === undefined) { odd.push(...list); continue; }
+    const distance = (w: Bodyweight) => Math.abs(w.kg - (median ?? w.kg));
+    const anchor = disputed ? list.reduce((a, b) => distance(a) <= distance(b) ? a : b) : undefined;
+    // Keep a representative value for daily trends and the last plausible observation for "latest".
+    for (const w of list) {
+      if ((anchor && Math.abs(w.kg - anchor.kg) > 1.5) ||
+        (median !== undefined && (disputed || before.length >= 2) && far(w.kg, median))) { odd.push(w); continue; }
+      if (!byDay.has(day) || w === anchor) byDay.set(day, w);
+      latestByDay.set(day, w);
+    }
   }
-  return { byDay, odd };
+  return { byDay, latestByDay, last: latestWeighIn(latestByDay.values()), odd };
 }
 
 /** least-squares slope in kg a day */
@@ -156,7 +163,7 @@ export function buildFacts(records: AnyRecord[], o: { now: number; tz: string })
   }
 
   // ── food ──
-  const foods = live<FoodLog>(records, 'food').map(readPlannedMeal);
+  const foods = dailyFoods(live<FoodLog>(records, 'food'), (f) => dayOf(f, dayStart));
   const complete = new Set(live<AnyRecord>(records, 'dayNote').filter((n) => (n as { foodComplete?: boolean }).foodComplete && n.day).map((n) => n.day!));
   const perDay = new Map<string, Record<string, number>>();
   /** per day, the nutrients some food that day has no value for: that day's total of it is a floor, not the total (Codex, PR #73) */
@@ -224,10 +231,19 @@ export function buildFacts(records: AnyRecord[], o: { now: number; tz: string })
   const waterToday = live<AnyRecord>(records, 'water').filter((w) => dayOf(w, dayStart) === today);
   const water = waterToday.length ? { id: 'today.water', value: waterToday.reduce((s, w) => s + (w as { ml: number }).ml, 0), unit: 'ml', confidence: 'partial' as const, note: 'logged so far' } : undefined;
 
-  const { byDay, odd } = trustedWeights(live<Bodyweight>(records, 'bodyweight').filter((w) => w.at <= o.now && dayOf(w, dayStart) <= today), dayStart);
+  const { byDay, latestByDay, last, odd } = trustedWeights(recordedWeighIns(live<Bodyweight>(records, 'bodyweight'), o.now, today, dayStart));
   const weightDays = [...byDay.keys()].sort();
-  const lastDay = weightDays.at(-1);
-  const latest = lastDay ? { id: 'weight.latest', value: byDay.get(lastDay)!.kg, unit: 'kg', confidence: 'measured' as const, note: `weighed ${lastDay}` } : undefined;
+  const lastDay = last?.day, todayWeight = latestByDay.get(today);
+  const weightFact = (w: Bodyweight, id: string): Fact => {
+    let note = `weighed ${w.day}`;
+    if (!w.dateOnly) {
+      const wall = wallClock(w.at, w.tz);
+      const time = String(wall.h).padStart(2, '0') + ':' + String(wall.min).padStart(2, '0');
+      note = `weighed ${dayKeyAt(w.at, w.tz)} at ${time} (${w.tz})`;
+    }
+    return { id, value: w.kg, unit: 'kg', confidence: 'measured', note };
+  };
+  const latest = last ? weightFact(last, 'weight.latest') : undefined;
   const recent = weightDays.filter((d) => diffDays(today, d) < 28);
   let trend: Fact | undefined;
   if (recent.length >= 6 && diffDays(recent.at(-1)!, recent[0]) >= 14) {
@@ -304,11 +320,12 @@ export function buildFacts(records: AnyRecord[], o: { now: number; tz: string })
     person: { ...(settings?.name ? { name: settings.name } : {}), language: settings?.language ?? 'en', targets: targetFacts },
     memory, ended, goals, ...(upcoming.length ? { upcomingMemory: upcoming } : {}),
     quietCheckIns: quietCheckInTopics(records),
-    checkIns: openCheckIns(records, o.now).map((i) => ({ id: i.id, question: i.text, after: i.checkIn!.after, ...(i.checkIn!.eventDay ? { day: i.checkIn!.eventDay } : {}) })),
+    outcomes: recentCheckInOutcomes(records, o.now),
+    checkIns: dismissibleCheckIns(records, o.now).map((i) => ({ id: i.id, ...(i.checkIn!.askedAfterId ? { asked: true } : {}), question: i.text, after: i.checkIn!.after, ...(i.checkIn!.eventDay ? { day: i.checkIn!.eventDay } : {}) })),
     today: {
       food: todayFood, foodComplete: todayComplete, left,
       ...(water ? { water } : {}),
-      ...(lastDay === today && latest ? { weighIn: { ...latest, id: 'today.weighIn' } } : {}),
+      ...(todayWeight ? { weighIn: weightFact(todayWeight, 'today.weighIn') } : {}),
       sessions: sessions.filter((s) => sessionDay(s) === today).map((s) => ({ name: s.name, state: s.state })),
       entries: foods.filter((f) => dayOf(f, dayStart) === today).sort((a, b) => a.at - b.at).map((f) => ({ id: f.id, name: f.name, amount: f.portion.amount, unit: f.portion.unit, ...(f.nutrients.kcal !== undefined ? { kcal: Math.round(f.nutrients.kcal) } : {}), ...(f.nutrients.protein !== undefined ? { protein: Math.round(f.nutrients.protein) } : {}), estimated: f.estimated })),
     },
@@ -354,7 +371,8 @@ export function renderFacts(s: FactSheet, question?: string): string {
   out.push('TARGETS:', ...(s.person.targets.length ? s.person.targets.map((f) => line(f, L)) : ['- none set']));
   out.push('MEMORY (current, in their words):', ...(s.memory.length ? s.memory.map((m) => `- ${m.id} [${m.topic}] ${m.text}${m.until ? ` (until ${m.until})` : ''}`) : ['- none']));
   if (s.quietCheckIns?.length) out.push('Do not start a check-in about ' + s.quietCheckIns.join(', ') + '. Answer if the person raises the topic themselves.');
-  if (s.checkIns?.length) out.push('REQUESTED CHECK-INS (wait for the event before asking):', ...s.checkIns.map((i) => `- ${i.id}, after ${i.after}${i.day ? ' on ' + i.day : ''}: ${i.question}`));
+  if (s.checkIns?.length) out.push('REQUESTED CHECK-INS (wait for the event; an already asked question awaits the athlete’s answer):', ...s.checkIns.map((i) => `- ${i.id}, after ${i.after}${i.asked ? ' (already asked)' : ''}${i.day ? ' on ' + i.day : ''}: ${i.question}`));
+  if (s.outcomes?.length) out.push('RECENT EXPERIMENT OUTCOMES (athlete reports):', ...s.outcomes.map((item) => JSON.stringify(item)));
   if (s.upcomingMemory?.length) out.push('UPCOMING (applies only from the stated date):', ...s.upcomingMemory.map((m) => `- ${m.id}: ${m.text}, from ${m.from}${m.until ? ' through ' + m.until : ''}`));
   if (s.ended.length) out.push('ENDED (past, not current):', ...s.ended.map((m) => `- ${m.id} ${m.text} (ended ${m.endedOn})`));
   if (s.goals.length) out.push('GOALS:', ...s.goals.map((g) => `- ${g.text}: ${g.status}${g.target !== undefined ? `, target ${fmt(g.target, L)}` : ''}${g.by ? ` by ${g.by}` : ''}${g.neededKgPerWeek !== undefined ? `, needs ${fmt(g.neededKgPerWeek, L)} kg/week` : ''}`));

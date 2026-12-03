@@ -34,11 +34,13 @@ export interface TrainingFacts {
    *  so "next week" is visible on any weekday (1 Dec, gate o05: on a Tuesday, exam week showed only its Monday) */
   plan: { today?: string; next: { day: string; routine: string }[]; later?: { day: string; routine: string }[]; sportDays: Record<string, string[]>; note?: string };
   lifts: LiftFact[];
-  lastSets: { name: string; exerciseId: string; sessionId: string; day: string; start: number; sets: WorkSet[] }[];
+  lastSets: { name: string; exerciseId: string; sessionId: string; day: string; start: number; unfinished?: boolean; sets: WorkSet[] }[];
   assistedLifts: { exercise: string; sets: LiftFact['best'] }[];
   openWorkouts: OpenWorkout[];
   recordedSessions: { day: string; name: string }[];
   recordedActivities: { day: string; name: string; minutes: number; intensity?: Activity['intensity'] }[];
+  sleepDiscrepancies?: { day: string; dailyHours: number; intervalHours: number }[];
+  heart?: { restHr?: { day: string; value: number }; hrv?: { day: string; value: number } };
   latestSteps?: { day: string; steps: number };
   latestSleep?: { day: string; hours: number; source: string; episodes?: { time: string; hours: number }[] };
   sleepComparison?: { priorFrom: string; priorTo: string; currentFrom: string; currentTo: string; priorDays: number; priorAvgHours: number; changeHours: number };
@@ -97,7 +99,7 @@ function localClock(at: number, tz: string): string {
 }
 
 type TrainingWindow = { today: string; dayStart: number; now: number; tz: string };
-function recoveryFacts(records: AnyRecord[], o: TrainingWindow): Pick<TrainingFacts, 'latestSteps' | 'latestSleep' | 'sleepComparison' | 'conflictingSleepDays' | 'sleep'> {
+function recoveryFacts(records: AnyRecord[], o: TrainingWindow): Pick<TrainingFacts, 'latestSteps' | 'latestSleep' | 'sleepComparison' | 'conflictingSleepDays' | 'sleepDiscrepancies' | 'heart' | 'sleep'> {
   const { today, dayStart } = o;
   const dayOf = (r: AnyRecord) => r.day ?? dayKeyAt(r.at, r.tz, dayStart);
   const health = live<HealthDay>(records, 'healthDay').filter((h) => dayOf(h) <= today)
@@ -105,6 +107,13 @@ function recoveryFacts(records: AnyRecord[], o: TrainingWindow): Pick<TrainingFa
   const steps = health.filter((h) => h.steps !== undefined && h.steps >= 0).at(-1);
   const latestSteps = steps ? { day: dayOf(steps), steps: steps.steps! } : undefined;
 
+  const lastReading = (key: 'restHr' | 'hrv') => {
+    const row = health.filter((h) => h.at <= o.now && Number.isFinite(h[key]) && h[key]! > 0).at(-1);
+    return row && { day: dayOf(row), value: row[key]! };
+  };
+  const restHr = lastReading('restHr'), hrv = lastReading('hrv');
+  const heart = restHr || hrv ? { restHr, hrv } : undefined;
+  const sleepDiscrepancies: NonNullable<TrainingFacts['sleepDiscrepancies']> = [];
   const intervals = new Map<string, SleepInterval[]>();
   const totals = new Map<string, SleepDay>();
   const addInterval = (d: string, start: number, end: number, minutes: number | undefined, source: string, tz: string) => {
@@ -129,7 +138,14 @@ function recoveryFacts(records: AnyRecord[], o: TrainingWindow): Pick<TrainingFa
     const sleepDay = sleepHours(list);
     if (!sleepDay) { totals.delete(d); conflictingSleepDays.push(d); continue; }
     // A health-day total has no intervals. Separate logs for the same day may already be included in it.
-    if (!totals.has(d)) totals.set(d, sleepDay);
+    const summary = totals.get(d);
+    if (!summary) totals.set(d, sleepDay);
+    else if (summary.hours * 60 + 1 < sleepDay.hours * 60) {
+      // The measured periods cannot fit inside this total. Neither source can establish the daily total.
+      totals.delete(d);
+      sleepDiscrepancies.push({ day: d, dailyHours: oneDecimal(summary.hours), intervalHours: oneDecimal(sleepDay.hours) });
+    } else totals.set(d, { ...summary, episodes: sleepDay.episodes });
+
   }
   const currentFrom = addDays(today, -6);
   const recent = [...totals].filter(([d]) => d >= currentFrom);
@@ -149,7 +165,7 @@ function recoveryFacts(records: AnyRecord[], o: TrainingWindow): Pick<TrainingFa
     priorFrom: addDays(today, -13), priorTo: addDays(today, -7), currentFrom, currentTo: today, priorDays: prior.length,
     priorAvgHours: oneDecimal(meanHours(prior)), changeHours: oneDecimal(meanHours(nights) - meanHours(prior)),
   } : undefined;
-  return { conflictingSleepDays, ...(sleepComparison ? { sleepComparison } : {}), ...(latestSteps ? { latestSteps } : {}), ...(latestSleep ? { latestSleep } : {}), ...(sleep ? { sleep } : {}) };
+  return { conflictingSleepDays, ...(sleepDiscrepancies.length ? { sleepDiscrepancies } : {}), ...(heart ? { heart } : {}), ...(sleepComparison ? { sleepComparison } : {}), ...(latestSteps ? { latestSteps } : {}), ...(latestSleep ? { latestSleep } : {}), ...(sleep ? { sleep } : {}) };
 }
 
 interface WorkingSet { kg: number; reps: number; slotOrder: number; setOrder: number }
@@ -218,19 +234,19 @@ export function trainingFacts(records: AnyRecord[], o: TrainingWindow): Training
   const assisted = new Set([...CATALOG_BY_ID.values()].filter((x) => x.logType === 'assisted').map((x) => x.id)
     .concat(live<CustomExercise>(records, 'exercise').filter((e) => e.logType === 'assisted').map((e) => e.id)));
   const lastSets = new Map<string, TrainingFacts['lastSets'][number]>();
-  const finished = new Map(sessions.filter((s) => (s.endedAt ?? s.startedAt ?? s.at) <= o.now).map((s) => [s.id, s]));
+  const closed = new Map(live<Session>(records, 'session').filter((s) => (s.state === 'finished' || s.state === 'abandoned') && (s.endedAt ?? s.startedAt ?? s.at) <= o.now).map((s) => [s.id, s]));
   const perExercise = new Map<string, Map<string, { day: string; kg: number; reps: number; t: number; working: WorkingSet[] }>>();
   for (const set of live<WorkSet>(records, 'set')) {
-    if (!set.done || set.skipped) continue;
+    if (!set.done || set.skipped || set.done.at > o.now) continue;
     const slot = slots.get(set.slotId);
-    if (!slot) continue;
+    if (!slot || slot.sessionId !== set.sessionId) continue;
     const ex = slot.exerciseId;
-    const session = finished.get(set.sessionId);
+    const session = closed.get(set.sessionId);
     if (session) {
       const current = lastSets.get(ex);
       const start = session.startedAt ?? session.at;
       if (!current || start > current.start || (start === current.start && session.id > current.sessionId)) {
-        lastSets.set(ex, { name: custom.get(ex) ?? CATALOG_BY_ID.get(ex)?.name ?? ex, exerciseId: ex, sessionId: session.id, start, day: sessionDay(session), sets: [set] });
+        lastSets.set(ex, { name: custom.get(ex) ?? CATALOG_BY_ID.get(ex)?.name ?? ex, exerciseId: ex, sessionId: session.id, start, day: sessionDay(session), ...(session.state === 'abandoned' ? { unfinished: true } : {}), sets: [set] });
       } else if (session.id === current.sessionId) current.sets.push(set);
     }
     const day = recent.get(set.sessionId);
@@ -306,6 +322,8 @@ function requestedSetHistory(t: TrainingFacts, question?: string): TrainingFacts
 }
 
 /** the training block of the rendered fact sheet */
+const asksHeart = (question = '') => /heart|pulse|puls|hrv|rhr|bpm|recovery|readiness|restitution|hvilepuls|hjerte/iu.test(question);
+
 export function renderTraining(t: TrainingFacts, question?: string): string[] {
   const out: string[] = [];
   out.push(`PLAN: today ${t.plan.today ?? (t.plan.note ? 'see rotation' : 'no lifting session on file')}`);
@@ -346,7 +364,7 @@ export function renderTraining(t: TrainingFacts, question?: string): string[] {
       return `${set.type === 'warmup' ? 'warm-up ' : ''}${values.join(' ') || 'logged, details unknown'}`;
     });
     const kind = CATALOG_BY_ID.get(h.exerciseId)?.logType === 'assisted' ? ' (kg of assistance)' : '';
-    out.push(`LAST LOGGED SETS: ${h.name}${kind} on ${h.day}, ${h.sets.length} performed in workout order${h.sets.length > SETS_PER_LIFT ? ` (first ${SETS_PER_LIFT} shown)` : ''}: ${sets.join(' / ')}.`);
+    out.push(`LAST LOGGED SETS: ${h.name}${kind} on ${h.day}${h.unfinished ? ' (unfinished workout)' : ''}, ${h.sets.length} performed in workout order${h.sets.length > SETS_PER_LIFT ? ` (first ${SETS_PER_LIFT} shown)` : ''}: ${sets.join(' / ')}.`);
   }
   if (t.assistedLifts.length) {
     out.push('ASSISTED LIFTS (most reps per logged session, least assistance at equal reps; compare at the same reps):');
@@ -354,6 +372,11 @@ export function renderTraining(t: TrainingFacts, question?: string): string[] {
   }
   if (t.recordedActivities.length) out.push('- logged activities: ' + t.recordedActivities.map((a) => `${a.day} ${a.name} ${a.minutes} min${a.intensity ? `, recorded intensity ${['easy', 'hard', 'max'][a.intensity - 1]}` : ''}`).join('; '));
   if (t.latestSteps) out.push(`STEP RECORD: ${t.latestSteps.steps} as logged on ${t.latestSteps.day}; wear time unknown.`);
+  if (asksHeart(question)) {
+    if (t.heart?.restHr) out.push(`Last recorded resting heart rate: ${t.heart.restHr.value} bpm on ${t.heart.restHr.day}.`);
+    if (t.heart?.hrv) out.push(`Last recorded HRV: ${t.heart.hrv.value} ms on ${t.heart.hrv.day}. Measurement method and individual baseline unknown.`);
+  }
+  for (const conflict of t.sleepDiscrepancies ?? []) out.push(`Conflicting sleep data on ${conflict.day}: timed periods record ${conflict.intervalHours} h, daily summary reports ${conflict.dailyHours} h. Daily total unknown; excluded from averages.`);
   if (t.latestSleep) {
     const s = t.latestSleep;
     const intervals = s.episodes?.map((e) => `${e.time} (${e.hours} h)`).join(' + ');
@@ -395,6 +418,8 @@ export function trainingNumbers(t: TrainingFacts, question?: string): number[] {
   for (const lift of t.assistedLifts) for (const set of lift.sets) out.push(set.kg, set.reps);
   for (const a of t.recordedActivities) out.push(a.minutes);
   if (t.latestSteps) out.push(t.latestSteps.steps);
+  if (asksHeart(question)) for (const reading of [t.heart?.restHr, t.heart?.hrv]) { if (reading) out.push(reading.value); }
+  for (const conflict of t.sleepDiscrepancies ?? []) out.push(conflict.dailyHours, conflict.intervalHours);
   if (t.latestSleep) out.push(t.latestSleep.hours, ...(t.latestSleep.episodes ?? []).map((e) => e.hours));
   if (t.sleepComparison) out.push(t.sleepComparison.priorDays, t.sleepComparison.priorAvgHours, t.sleepComparison.changeHours);
   if (t.sleep) out.push(t.sleep.nights, t.sleep.avgHours, t.sleep.under6, t.sleep.under6Of, t.sleep.last.hours);
