@@ -1,0 +1,64 @@
+// The home's look in one place: the wallpapers, the type and the two glass tones. A first finish for Omar to feel on
+// his phone (3 Dec), not an approved design.
+//
+// Swapping the wallpaper: drop his pictures into ../assets, point `sharp` and `blur` at them here and set `tone`
+// ('light' when the top half of the picture is bright, so the brief is written in dark ink; 'dark' otherwise).
+// `blur` is the same picture blurred; `tools/native-app/stand-in-sky.py` shows how the stand-ins make theirs.
+import type { Sky } from './brief';
+
+export type Tone = 'light' | 'dark';
+
+export const WALLPAPERS: Record<Sky, { sharp: number; blur: number; tone: Tone; base: string }> = {
+  morning: { sharp: require('../assets/sky-morning.jpg'), blur: require('../assets/sky-morning-blur.jpg'), tone: 'light', base: '#3E3D66' },
+  day: { sharp: require('../assets/sky-day.jpg'), blur: require('../assets/sky-day-blur.jpg'), tone: 'light', base: '#2C4466' },
+  evening: { sharp: require('../assets/sky-evening.jpg'), blur: require('../assets/sky-evening-blur.jpg'), tone: 'dark', base: '#15122C' },
+};
+
+/** Geist, embedded in the app (app.json, expo-font). On Android the family is the file's name; never set fontWeight. */
+export const F = {
+  light: 'Geist_300Light',
+  regular: 'Geist_400Regular',
+  medium: 'Geist_500Medium',
+  semibold: 'Geist_600SemiBold',
+} as const;
+
+export interface Ink {
+  /** Text written straight on the wallpaper (the brief). */
+  sky: string; skySoft: string;
+  /** A soft wash behind the brief so it reads over any picture. */
+  scrim: string;
+  /** Glass. `sheen` runs from the top edge down, so the pane catches light like a real sheet. */
+  tint: string; sheen: string; edge: string; shadow: string;
+  /** Text and marks on the glass. */
+  ink: string; soft: string; track: string;
+  button: string; buttonInk: string;
+}
+
+export const INK: Record<Tone, Ink> = {
+  light: {
+    sky: '#141C33', skySoft: 'rgba(20,28,51,0.68)',
+    scrim: 'linear-gradient(180deg, rgba(255,255,255,0.34) 0%, rgba(255,255,255,0.16) 55%, rgba(255,255,255,0) 100%)',
+    tint: 'rgba(255,255,255,0.34)',
+    sheen: 'linear-gradient(180deg, rgba(255,255,255,0.32) 0%, rgba(255,255,255,0.06) 45%, rgba(255,255,255,0) 100%)',
+    edge: 'inset 0px 1px 0px rgba(255,255,255,0.85), inset 0px 0px 0px 1px rgba(255,255,255,0.28)',
+    shadow: '0px 22px 44px -10px rgba(18,26,56,0.30), 0px 2px 8px rgba(18,26,56,0.08)',
+    ink: '#121A2E', soft: 'rgba(18,26,46,0.58)', track: 'rgba(18,26,46,0.10)',
+    button: '#121A2E', buttonInk: '#FFFFFF',
+  },
+  dark: {
+    sky: '#FFFFFF', skySoft: 'rgba(255,255,255,0.74)',
+    scrim: 'linear-gradient(180deg, rgba(12,10,34,0.38) 0%, rgba(12,10,34,0.16) 55%, rgba(12,10,34,0) 100%)',
+    tint: 'rgba(20,14,46,0.42)',
+    sheen: 'linear-gradient(180deg, rgba(255,255,255,0.14) 0%, rgba(255,255,255,0.03) 45%, rgba(255,255,255,0) 100%)',
+    edge: 'inset 0px 1px 0px rgba(255,255,255,0.42), inset 0px 0px 0px 1px rgba(255,255,255,0.10)',
+    shadow: '0px 22px 44px -10px rgba(4,2,16,0.55), 0px 2px 8px rgba(4,2,16,0.18)',
+    ink: '#FFFFFF', soft: 'rgba(255,255,255,0.64)', track: 'rgba(255,255,255,0.14)',
+    button: '#FFFFFF', buttonInk: '#18153A',
+  },
+};
+
+/** The two colours data is drawn in: protein warm, water cool. The same on both tones. */
+export const DATA = { protein: '#F08A5D', water: '#4D9BF0' } as const;
+
+/** How far the wallpaper sinks back once the widgets are up ("blurs and moves back a little"). */
+export const PUSH = { scale: 0.9, radius: 44, lift: -18, dim: 0.22 } as const;
