@@ -36,29 +36,29 @@ export interface Ink {
 
 export const INK: Record<Tone, Ink> = {
   light: {
-    sky: '#141C33', skySoft: 'rgba(20,28,51,0.68)',
+    sky: '#141C33', skySoft: 'rgba(20,28,51,0.74)',
     scrim: 'linear-gradient(180deg, rgba(255,255,255,0.34) 0%, rgba(255,255,255,0.16) 55%, rgba(255,255,255,0) 100%)',
-    tint: 'rgba(255,255,255,0.34)',
+    tint: 'rgba(226,238,255,0.46)',
     sheen: 'linear-gradient(180deg, rgba(255,255,255,0.32) 0%, rgba(255,255,255,0.06) 45%, rgba(255,255,255,0) 100%)',
     edge: 'inset 0px 1px 0px rgba(255,255,255,0.85), inset 0px 0px 0px 1px rgba(255,255,255,0.28)',
     shadow: '0px 22px 44px -10px rgba(18,26,56,0.30), 0px 2px 8px rgba(18,26,56,0.08)',
-    ink: '#121A2E', soft: 'rgba(18,26,46,0.58)', track: 'rgba(18,26,46,0.10)',
+    ink: '#121A2E', soft: 'rgba(18,26,46,0.70)', track: 'rgba(18,26,46,0.10)',
     button: '#121A2E', buttonInk: '#FFFFFF',
   },
   dark: {
     sky: '#FFFFFF', skySoft: 'rgba(255,255,255,0.74)',
     scrim: 'linear-gradient(180deg, rgba(12,10,34,0.38) 0%, rgba(12,10,34,0.16) 55%, rgba(12,10,34,0) 100%)',
-    tint: 'rgba(20,14,46,0.42)',
+    tint: 'rgba(28,18,64,0.50)',
     sheen: 'linear-gradient(180deg, rgba(255,255,255,0.14) 0%, rgba(255,255,255,0.03) 45%, rgba(255,255,255,0) 100%)',
     edge: 'inset 0px 1px 0px rgba(255,255,255,0.42), inset 0px 0px 0px 1px rgba(255,255,255,0.10)',
     shadow: '0px 22px 44px -10px rgba(4,2,16,0.55), 0px 2px 8px rgba(4,2,16,0.18)',
-    ink: '#FFFFFF', soft: 'rgba(255,255,255,0.64)', track: 'rgba(255,255,255,0.14)',
+    ink: '#FFFFFF', soft: 'rgba(255,255,255,0.80)', track: 'rgba(255,255,255,0.14)',
     button: '#FFFFFF', buttonInk: '#18153A',
   },
 };
 
-/** The two colours data is drawn in: protein warm, water cool. The same on both tones. */
-export const DATA = { protein: '#F08A5D', water: '#4D9BF0' } as const;
+/** Data colours (protein warm, water cool) and the next-thing card's dot. The same on both tones. */
+export const DATA = { protein: '#F08A5D', water: '#4D9BF0', next: '#5CC8A0' } as const;
 
 /** How far the wallpaper sinks back once the widgets are up ("blurs and moves back a little"). */
 export const PUSH = { scale: 0.9, radius: 44, lift: -18, dim: 0.22 } as const;

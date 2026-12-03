@@ -32,7 +32,7 @@ export function Wallpaper({ sky, y, calmEnd, intro, children }: {
   });
   const blur = useAnimatedStyle(() => ({ opacity: interpolate(y.value, [0, calmEnd * 0.75], [0, 1], Extrapolation.CLAMP) }));
   const dim = useAnimatedStyle(() => ({ opacity: interpolate(y.value, [0, calmEnd], [0, PUSH.dim], Extrapolation.CLAMP) }));
-  const room = useAnimatedStyle(() => ({ opacity: interpolate(y.value, [0, calmEnd], [0, 0.5], Extrapolation.CLAMP) }));
+  const room = useAnimatedStyle(() => ({ opacity: interpolate(y.value, [0, calmEnd], [0, 0.4], Extrapolation.CLAMP) }));
 
   return (
     <>

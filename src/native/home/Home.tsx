@@ -106,7 +106,7 @@ function Page({ m, d, said, shrink, snap, onNext, onAction, onShrink, onSnap, on
                   <Pane ink={ink} radius={34} pad={22} inner={{ flexDirection: 'row', alignItems: 'center', gap: 16 }}>
                     <View style={{ flex: 1, gap: 3 }}>
                       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 7, marginBottom: 3 }}>
-                        <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: DATA.protein }} />
+                        <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: DATA.next }} />
                         <Text style={[st.caps, { color: ink.soft }]}>{m.next.label}</Text>
                       </View>
                       <Text style={{ color: ink.ink, fontSize: 23, fontFamily: F.medium, letterSpacing: -0.4 }}>{m.next.title}</Text>
@@ -130,7 +130,7 @@ function Page({ m, d, said, shrink, snap, onNext, onAction, onShrink, onSnap, on
                     <Text style={{ fontSize: 17, fontFamily: F.regular, color: ink.soft }}>  kcal left</Text>
                   </Text>
                   <Bar ink={ink} color={DATA.protein} label="Protein" value={d.protein} goal={d.proteinGoal} unit="g" />
-                  <Bar ink={ink} color={DATA.water} label="Water" value={d.waterMl / 1000} goal={d.waterGoalMl / 1000} unit="l" />
+                  <Bar ink={ink} color={DATA.water} label="Water" value={d.waterMl / 1000} goal={d.waterGoalMl / 1000} unit="L" digits={2} />
                 </Pane>
               </Rise>
 
@@ -138,10 +138,10 @@ function Page({ m, d, said, shrink, snap, onNext, onAction, onShrink, onSnap, on
                 <Pane ink={ink} style={{ flex: 1 }} inner={{ justifyContent: 'space-between', minHeight: 150 }}>
                   <View>
                     <Text style={[st.label, { color: ink.soft }]}>{d.workout ? 'Workout' : d.sport ? 'Sport' : 'Training'}</Text>
-                    <Text style={{ color: ink.ink, fontSize: 28, fontFamily: F.medium, letterSpacing: -0.6, marginTop: 6 }}>{d.workout?.name ?? d.sport ?? 'Rest'}</Text>
+                    <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ color: ink.ink, fontSize: 28, fontFamily: F.medium, letterSpacing: -0.6, marginTop: 6 }}>{d.workout?.name ?? d.sport ?? 'Rest'}</Text>
                   </View>
                   <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
-                    <Text style={[st.small, { color: ink.soft, flex: 1 }]}>{d.trainedToday ? 'Done today' : d.workout?.detail ?? (d.sport ? 'No gym today' : 'Recovery')}</Text>
+                    <Text style={[st.small, { color: ink.soft, flex: 1 }]}>{d.trainedToday ? 'Done today' : d.workout?.detail.replace(' · ', '\n') ??(d.sport ? 'No gym today' : 'Recovery')}</Text>
                     {!!d.workout && !d.trainedToday && (
                       <Press label="Start the workout" onPress={() => onAction('Start')} style={[st.play, { backgroundColor: ink.button }]}>
                         <View style={[st.triangle, { borderLeftColor: ink.buttonInk }]} />
@@ -247,8 +247,8 @@ function Rise({ y, at, intro, style, children }: { y: SharedValue<number>; at: n
     const p = interpolate(y.value + height - top.value, [0, 200], [0, 1], Extrapolation.CLAMP);
     const o = intro ? interpolate(intro.value, [0.25, 1], [0, 1], Extrapolation.CLAMP) : 1;
     return {
-      opacity: (0.35 + 0.65 * p) * o,
-      transform: [{ translateY: (1 - p) * 44 + (1 - o) * 60 }, { scale: 0.93 + 0.07 * p }],
+      opacity: p * o,
+      transform: [{ translateY: (1 - p) * 44 + (1 - o) * 60 }, { scale: 0.96 + 0.04 * p }],
     };
   });
   return (
@@ -288,9 +288,9 @@ function Toggle({ ink, on, label, onPress }: { ink: Ink; on: boolean; label: str
   );
 }
 
-function Bar({ ink, color, label, value, goal, unit }: { ink: Ink; color: string; label: string; value: number; goal: number; unit: string }) {
+function Bar({ ink, color, label, value, goal, unit, digits = 0 }: { ink: Ink; color: string; label: string; value: number; goal: number; unit: string; digits?: number }) {
   const share = goal > 0 ? Math.min(1, value / goal) : 0;
-  const f = (v: number) => v.toLocaleString('en-GB', { maximumFractionDigits: 2 });
+  const f = (v: number) => v.toLocaleString('en-GB', { minimumFractionDigits: digits, maximumFractionDigits: digits });
   return (
     <View style={{ marginTop: 16, gap: 8 }}>
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>

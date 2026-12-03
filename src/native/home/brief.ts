@@ -55,7 +55,7 @@ export function moment({ d, hour, when }: MomentInput): Moment {
       body: behind
         ? `You have ${n(d.kcalLeft)} kcal to eat and you're only ${n(d.protein)} g into your protein, so eat something before you train.`
         : `You've eaten well, so you're ready for it. ${w.detail}.`,
-      short: behind ? `${w.name} ahead · eat first, ${n(d.kcalLeft)} kcal to go` : `${w.name} ahead · well fed`,
+      short: behind ? `${w.name} ahead · eat first` : `${w.name} ahead · well fed`,
       next: behind
         ? { label: 'Next', title: `A snack before ${w.name}`, detail: 'Yoghurt and a banana, about 300 kcal', action: 'Log food' }
         : { label: 'Next', title: `Start ${w.name}`, detail: w.detail, action: 'Start' },
