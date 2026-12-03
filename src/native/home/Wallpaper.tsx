@@ -23,8 +23,13 @@ export const HANDOFF = 0.3;
 /** The blur given to a still of the live page (it is about 540 px wide). */
 const SNAP_BLUR = 12;
 
-export function Wallpaper({ sky, y, calmEnd, intro, snap, children }: {
+/** The blur of a still of the live page behind the glass: Android's image blur stops at 25. */
+const FROST_SNAP_BLUR = 25;
+
+export function Wallpaper({ sky, y, calmEnd, intro, snap, frosted = false, children }: {
   sky: Sky; y: SharedValue<number>; calmEnd: number; intro: SharedValue<number>;
+  /** The copy behind the glass (frost.tsx): the same picture and motion, blurred throughout. */
+  frosted?: boolean;
   /** A still of the live wallpaper (a data URI), used instead of the stand-in pictures while it shows. */
   snap?: string | null;
   /** Drawn on the picture (the brief), so it sinks back with it. */
@@ -64,13 +69,22 @@ export function Wallpaper({ sky, y, calmEnd, intro, snap, children }: {
 
       {/* The card the picture becomes as it sinks back. */}
       <Animated.View style={[box, { overflow: 'hidden' }, card]}>
-        {SKIES.map((k) => <SkyLayer key={k} on={!live && k === sky} source={WALLPAPERS[k].sharp} box={box} />)}
-        {live && <SnapLayer uri={snap} box={box} />}
-        <Animated.View style={[box, blur]}>
-          {SKIES.map((k) => <SkyLayer key={k} on={!live && k === sky} source={WALLPAPERS[k].blur} box={box} />)}
-          {live && <SnapLayer uri={snap} blur={SNAP_BLUR} box={box} />}
-        </Animated.View>
-        {children}
+        {frosted ? (
+          <>
+            {SKIES.map((k) => <SkyLayer key={k} on={!live && k === sky} source={WALLPAPERS[k].blur} box={box} />)}
+            {live && <SnapLayer uri={snap} blur={FROST_SNAP_BLUR} box={box} />}
+          </>
+        ) : (
+          <>
+            {SKIES.map((k) => <SkyLayer key={k} on={!live && k === sky} source={WALLPAPERS[k].sharp} box={box} />)}
+            {live && <SnapLayer uri={snap} box={box} />}
+            <Animated.View style={[box, blur]}>
+              {SKIES.map((k) => <SkyLayer key={k} on={!live && k === sky} source={WALLPAPERS[k].blur} box={box} />)}
+              {live && <SnapLayer uri={snap} blur={SNAP_BLUR} box={box} />}
+            </Animated.View>
+            {children}
+          </>
+        )}
         <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: live ? LIVE_ROOM : WALLPAPERS[sky].base }, dim]} />
       </Animated.View>
     </>

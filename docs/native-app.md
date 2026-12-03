@@ -71,7 +71,7 @@ My pick before he feels them: B's idea with A's calm, so the hero changes throug
 - Places off: median frame 17-18 ms, about 12-21% late frames (120 Hz needs 8.3 ms).
 - Places on, page at its own scale (3): 31-34 ms median, about half the frames late. The WebView's drawing happens inside the app's own frames, so the page's full-screen WebGL at 60 fps is paid by the home's scroll.
 - Fixes: the page is paused while the widgets cover it (its animation frames wait in a queue; with the widgets up it draws nothing), and it draws at 2.5 pixels per point at most (19 ms median, the same as Places off). Watch for "soft".
-- Still open: the 17 ms without Places. A "Glass without blur" switch (hold the brief) measures what the blur costs.
+- The glass's live blur was the rest: 18 ms median and 20% late frames with it, 12 ms and 3% with the blur switched off (20:43). So the home's panes now show painted frost (`src/native/home/frost.tsx`): a blurred copy of the wallpaper, placed where the real one is behind each pane and moving with it. A switch (hold the brief) brings the live blur back to compare.
 
 ## Stages
 1. **Foundation (done 3 Dec, this branch).** The Expo app, the motion module with tests, `Press`, `Glass`, `Sheet`, `FrameMeter`, the placeholder screen, the double-click build.

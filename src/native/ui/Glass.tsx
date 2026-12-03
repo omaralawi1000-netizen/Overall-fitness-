@@ -9,15 +9,13 @@ import { BlurTargetView, BlurView } from 'expo-blur';
 
 type Target = RefObject<React.ComponentRef<typeof View> | null>;
 const Backdrop = createContext<Target | null>(null);
-/** True turns every pane's live blur off (tint only), to measure what the blur costs on the phone. */
-const NoBlur = createContext(false);
 
 /**
  * Everything glass may blur lives inside this. `background` is drawn as a child on purpose: BlurTargetView's own
  * background is not part of what the glass blurs, so without it the screen edges blur in as see-through and grey the
  * glass (found in the blur test).
  */
-export function GlassBackdrop({ background, children, glass, noBlur = false }: { background: ColorValue; children: ReactNode; glass: ReactNode; noBlur?: boolean }) {
+export function GlassBackdrop({ background, children, glass }: { background: ColorValue; children: ReactNode; glass: ReactNode }) {
   const target = useRef<React.ComponentRef<typeof View>>(null);
   return (
     <Backdrop.Provider value={target}>
@@ -25,7 +23,7 @@ export function GlassBackdrop({ background, children, glass, noBlur = false }: {
         <View style={[StyleSheet.absoluteFill, { backgroundColor: background }]} />
         {children}
       </BlurTargetView>
-      <NoBlur.Provider value={noBlur}>{glass}</NoBlur.Provider>
+      {glass}
     </Backdrop.Provider>
   );
 }
@@ -39,9 +37,7 @@ export function GlassBackdrop({ background, children, glass, noBlur = false }: {
  */
 export function Glass({ blur = 24, radius = 28, tint, style, children }: { blur?: number; radius?: number; tint?: ColorValue; style?: StyleProp<ViewStyle>; children?: ReactNode }) {
   const target = useContext(Backdrop);
-  const noBlur = useContext(NoBlur);
   if (!target) throw new Error('Glass must be inside a GlassBackdrop');
-  if (noBlur) blur = 0;
   const sigma = blur * PixelRatio.get();
   const androidRadius = Math.max(0.01, (sigma - 0.5) / 0.57735);
   return (

@@ -6,10 +6,10 @@
 // their switches at the bottom: the brief hands over to a line at the top, and the scroll settles on the calm view or
 // the widgets. Not an approved design; the wallpaper is a stand-in. Everything moving is transform and opacity on the
 // UI thread, so it holds 120 Hz. Notes: docs/native-app.md.
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ComponentRef, type ReactNode } from 'react';
 import { StyleSheet, Text, View, useWindowDimensions, type StyleProp, type ViewStyle } from 'react-native';
 import Animated, {
-  useAnimatedReaction, useAnimatedRef,
+  useAnimatedReaction, useAnimatedRef, useDerivedValue,
   Easing, Extrapolation, interpolate, useAnimatedScrollHandler, useAnimatedStyle, useSharedValue, withDelay, withSpring, withTiming,
   type SharedValue,
 } from 'react-native-reanimated';
@@ -24,6 +24,7 @@ import { Press } from '../ui/Press';
 import { exampleMoments, moment, type Moment } from './brief';
 import { DATA, F, INK, LIVE_ROOM, WALLPAPERS, type Ink, type Tone } from './look';
 import { homeNumbers, type HomeNumbers } from './numbers';
+import { Frost, RiseShift, type FrostSource } from './frost';
 import { Pane } from './Pane';
 import { Places, type PlacesHandle } from './Places';
 import { HANDOFF, LiveWallpaper, Wallpaper } from './Wallpaper';
@@ -94,7 +95,9 @@ function Page({ m, d, said, shrink, snap, places, onPlaces, onNext, onAction, on
   const [placesTone, setPlacesTone] = useState<Tone>('light');
   const [placesSnap, setPlacesSnap] = useState<string | null>(null);
   const [tryOpen, setTryOpen] = useState(false);
-  const [noBlur, setNoBlur] = useState(false);
+  const [liveGlass, setLiveGlass] = useState(false);
+  const content = useRef<ComponentRef<typeof View>>(null);
+  const [stamp, setStamp] = useState(0);
   const live = places && !placesFailed;
   // It shows once its picture is lit and a first still of it has come in for the glass to blur.
   const liveShown = live && placesUp && placesSnap != null;
@@ -116,10 +119,14 @@ function Page({ m, d, said, shrink, snap, places, onPlaces, onNext, onAction, on
   // The switches are for trying things, not part of the home: hold a finger on the brief to show them.
   const openTry = () => { setTryOpen(true); setTimeout(() => scroller.current?.scrollToEnd({ animated: true }), 80); };
 
+  // The frost behind every pane: the same wallpaper, blurred, moving with the real one (frost.tsx).
+  const frostPicture = <Wallpaper sky={m.sky} y={y} calmEnd={calmEnd} intro={intro} snap={liveShown ? placesSnap : null} frosted />;
+  const scrolled: FrostSource | null = liveGlass ? null : { picture: frostPicture, base: WALLPAPERS[m.sky].base, y, content, stamp };
+  const fixed: FrostSource | null = liveGlass ? null : { picture: frostPicture, base: WALLPAPERS[m.sky].base, y, content: null, stamp };
   return (
     <View style={{ flex: 1, backgroundColor: WALLPAPERS[m.sky].base }}>
       <StatusBar style={sunk || tone === 'dark' ? 'light' : 'dark'} />
-      <GlassBackdrop background={WALLPAPERS[m.sky].base} noBlur={noBlur} glass={
+      <GlassBackdrop background={WALLPAPERS[m.sky].base} glass={
         <>
           {live && (
             <LiveWallpaper y={y} calmEnd={calmEnd} shown={liveShown} snap={placesSnap}
@@ -130,7 +137,9 @@ function Page({ m, d, said, shrink, snap, places, onPlaces, onNext, onAction, on
           )}
           <Animated.ScrollView ref={scroller} onScroll={onScroll} scrollEventThrottle={1} showsVerticalScrollIndicator={false}
             snapToOffsets={snap ? [0, calmEnd] : undefined} snapToEnd={false} decelerationRate={snap ? 'fast' : 'normal'}
-            contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: insets.bottom + 48 }}>
+            contentContainerStyle={{ paddingBottom: insets.bottom + 48 }}>
+            <Frost.Provider value={scrolled}>
+            <View ref={content} onLayout={() => setStamp((x) => x + 1)} style={{ paddingHorizontal: 16 }}>
             {/* The first view. The brief is drawn on the wallpaper; this keeps its space and its tap. */}
             <View style={{ height: firstView }}>
               <Press label="Show another moment of the day. Hold to show the switches." onPress={onNext} onLongPress={openTry}
@@ -233,7 +242,7 @@ function Page({ m, d, said, shrink, snap, places, onPlaces, onNext, onAction, on
                   <Toggle ink={ink} on={shrink} label="The brief hands over to a line at the top" onPress={onShrink} />
                   <Toggle ink={ink} on={snap} label="The scroll settles on the calm view or the widgets" onPress={onSnap} />
                   {!placesFailed && <Toggle ink={ink} on={places} label="Your Places wallpaper (live) instead of the stand-in" onPress={onPlaces} />}
-                  <Toggle ink={ink} on={noBlur} label="Glass without blur (to compare smoothness)" onPress={() => setNoBlur((x) => !x)} />
+                  <Toggle ink={ink} on={liveGlass} label="Live blur behind the glass (the old, slower glass), to compare" onPress={() => setLiveGlass((x) => !x)} />
                   {liveShown && (
                     <Press label="Finish a workout: fly to the next place" onPress={() => placesRef.current?.finishWorkout()} style={[st.pill, { alignSelf: 'flex-start', backgroundColor: ink.track }]}>
                       <Text style={{ color: ink.ink, fontSize: 15, fontFamily: F.medium }}>Finish a workout · next place</Text>
@@ -249,9 +258,13 @@ function Page({ m, d, said, shrink, snap, places, onPlaces, onNext, onAction, on
               </FadeSwap>
               )}
             </View>
+            </View>
+            </Frost.Provider>
           </Animated.ScrollView>
-          <TopLine m={m} ink={ink} y={y} calmEnd={calmEnd} on={shrink} fade={liveShown ? LIVE_ROOM : WALLPAPERS[m.sky].base} />
-          <Toast text={said} ink={ink} bottom={insets.bottom + 18} />
+          <Frost.Provider value={fixed}>
+            <TopLine m={m} ink={ink} y={y} calmEnd={calmEnd} on={shrink} fade={liveShown ? LIVE_ROOM : WALLPAPERS[m.sky].base} />
+            <Toast text={said} ink={ink} bottom={insets.bottom + 18} />
+          </Frost.Provider>
         </>
       }>
         <Wallpaper sky={m.sky} y={y} calmEnd={calmEnd} intro={intro} snap={liveShown ? placesSnap : null}>
@@ -304,8 +317,8 @@ function TopLine({ m, ink, y, calmEnd, on, fade }: { m: Moment; ink: Ink; y: Sha
   return (
     <>
     <Animated.View pointerEvents="none" style={[{ position: 'absolute', top: 0, left: 0, right: 0, height: insets.top + 76, backgroundImage: `linear-gradient(to bottom, ${fade} 45%, ${fade}00)` }, shade]} />
-    // A floating pill, not a band across the screen: the widgets pass under it instead of being cut by a hard edge
-    // (seen on his phone, 3 Dec).
+    {/* A floating pill, not a band across the screen: the widgets pass under it instead of being cut by a hard edge
+        (seen on his phone, 3 Dec). */}
     <Animated.View pointerEvents="none" style={[{ position: 'absolute', top: insets.top + 6, left: 0, right: 0, alignItems: 'center' }, style]}>
       <Pane ink={ink} radius={22} pad={0} inner={{ paddingHorizontal: 18, paddingVertical: 11 }}>
         <Text numberOfLines={1} style={{ color: ink.ink, fontSize: 15, fontFamily: F.medium, letterSpacing: -0.2 }}>{m.short}</Text>
@@ -323,17 +336,16 @@ function TopLine({ m, ink, y, calmEnd, on, fade }: { m: Moment; ink: Ink; y: Sha
 function Rise({ y, at, intro, style, children }: { y: SharedValue<number>; at: number; intro?: SharedValue<number>; style?: StyleProp<ViewStyle>; children: ReactNode }) {
   const { height } = useWindowDimensions();
   const top = useSharedValue(1e5);
-  const anim = useAnimatedStyle(() => {
-    const p = interpolate(y.value + height - top.value, [0, 200], [0, 1], Extrapolation.CLAMP);
-    const o = intro ? interpolate(intro.value, [0.25, 1], [0, 1], Extrapolation.CLAMP) : 1;
-    return {
-      opacity: p * o,
-      transform: [{ translateY: (1 - p) * 44 + (1 - o) * 60 }, { scale: 0.96 + 0.04 * p }],
-    };
-  });
+  const p = useDerivedValue(() => interpolate(y.value + height - top.value, [0, 200], [0, 1], Extrapolation.CLAMP));
+  const o = useDerivedValue(() => (intro ? interpolate(intro.value, [0.25, 1], [0, 1], Extrapolation.CLAMP) : 1));
+  const shift = useDerivedValue(() => (1 - p.value) * 44 + (1 - o.value) * 60);
+  const anim = useAnimatedStyle(() => ({
+    opacity: p.value * o.value,
+    transform: [{ translateY: shift.value }, { scale: 0.96 + 0.04 * p.value }],
+  }));
   return (
     <Animated.View style={[style, anim]} onLayout={(ev) => { top.value = at + ev.nativeEvent.layout.y; }}>
-      {children}
+      <RiseShift.Provider value={shift}>{children}</RiseShift.Provider>
     </Animated.View>
   );
 }
