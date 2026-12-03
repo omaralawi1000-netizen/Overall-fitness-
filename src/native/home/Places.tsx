@@ -25,13 +25,17 @@ export interface PlacesHandle {
 // desktop phone frame, a small rounded card on navy (seen on his phone, 3 Dec). Give it the phone's width, and keep the
 // stage full-screen whatever the width.
 const HIDE_UI = `(function () {
-  var m = document.createElement('meta');
-  m.name = 'viewport'; m.content = 'width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no';
-  (document.head || document.documentElement).appendChild(m);
-  var s = document.createElement('style');
-  s.textContent = '#ui { visibility: hidden !important; }'
-    + ' #stage { inset: 0 !important; left: 0 !important; top: 0 !important; width: auto !important; height: auto !important; transform: none !important; border-radius: 0 !important; }';
-  document.documentElement.appendChild(s);
+  var apply = function () {
+    var m = document.createElement('meta');
+    m.name = 'viewport'; m.content = 'width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no';
+    (document.head || document.documentElement).appendChild(m);
+    var s = document.createElement('style');
+    s.textContent = '#ui { visibility: hidden !important; }'
+      + ' #stage { inset: 0 !important; left: 0 !important; top: 0 !important; width: auto !important; height: auto !important; transform: none !important; border-radius: 0 !important; }';
+    document.documentElement.appendChild(s);
+  };
+  // Runs before the page; if the document isn't there yet, as soon as it is.
+  if (document.documentElement) apply(); else document.addEventListener('DOMContentLoaded', apply);
 })(); true;`;
 
 // Tell the app when the picture is lit, whenever the page's ink flips between dark and light, and every two seconds a
