@@ -92,9 +92,10 @@ export function allFoods(): Food[] {
     return e ? { ...f, words: [...(f.words ?? []), ...e.words], portions: e.portions.length ? e.portions : f.portions } : f;
   };
   const dtu = officialFoods().map(withEveryday);
-  // an old typed-in food named like one of DTU's everyday foods ("Skyr", "Æg") would only be a second, rougher copy
+  // an old typed-in food named just like one of DTU's everyday foods ("Skyr", "Æg") would only be a second, rougher copy;
+  // a variant ("Laks, bagt", "Brune ris, kogte") is kept, since DTU may not have that preparation
   const taken = new Set(dtu.flatMap((f) => f.words ?? []).map(sfold));
-  const approx = REFERENCE_FOODS.filter((f) => extra.has(f.id) || ![f.name, f.nameEn].some((w) => w && taken.has(sfold(w.split(',')[0]))))
+  const approx = REFERENCE_FOODS.filter((f) => extra.has(f.id) || ![f.name, f.nameEn].some((w) => w && taken.has(sfold(w))))
     .map(withEveryday);
   all = [...dtu, ...productFoods(), ...approx];
   return all;

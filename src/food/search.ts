@@ -109,6 +109,19 @@ export function searchQuery(q: string): string {
   return (out.join(' ') || q).trim();
 }
 
+/** The fat percentage said ("5%", "0,2 % fedt"), if any. */
+export function saidFat(q: string): number | undefined {
+  const m = q.replace(/(\d),(\d)/g, '$1.$2').match(/(\d+(?:\.\d+)?)\s*%/);
+  return m ? Number(m[1]) : undefined;
+}
+/** Whether a food's name fits a fat percentage: true when one of its "a-b %" or "a %" holds it, false when it names only
+ * others, undefined when it names none. */
+export function fatFits(name: string, p: number): boolean | undefined {
+  const said = [...name.replace(/(\d),(\d)/g, '$1.$2').matchAll(/(\d+(?:\.\d+)?)\s*(?:[-–]\s*(\d+(?:\.\d+)?))?\s*%/g)];
+  if (!said.length) return undefined;
+  return said.some((m) => { const lo = Number(m[1]), hi = m[2] ? Number(m[2]) : lo; return p >= lo - 0.5 && p <= hi + 0.5; });
+}
+
 // One food word in both languages (folded); a query is also tried with its words swapped for the other language.
 const FOOD_WORDS: string[][] = [
   ['potato', 'kartoffel', 'kartofler'], ['sweet potato', 'sod kartoffel', 'sode kartofler'], ['chicken', 'kylling'],
@@ -168,6 +181,7 @@ export interface SearchOptions {
 /** Foods matching what was typed or said, best first. Empty for an empty query. */
 export function searchFoods(raw: string, o: SearchOptions = {}): Hit[] {
   const q = searchQuery(raw);
+  const fat = saidFat(raw);
   const forms = [q, ...queryVariants(q)].map((s) => ({ toks: tokens(s), fold: sfold(s), join: glue(s) })).filter((f) => f.toks.length);
   if (!forms.length) return [];
   const base = o.foods ? o.foods.map(entry) : (index ??= allFoods().map(entry));
@@ -182,6 +196,9 @@ export function searchFoods(raw: string, o: SearchOptions = {}): Hit[] {
     if (s < 0.3) continue;
     // a brand nobody asked for counts against a product: a plain "skyr" means skyr, not one maker's
     if (e.brandToks.length && !e.brandToks.some((b) => forms[0].toks.some((t) => near(b, t)))) s -= 0.08;
+    // a fat percentage said picks between "5-10 %" and "15-20 %" mince
+    const fits = fat === undefined ? undefined : fatFits(e.food.name, fat);
+    if (fits !== undefined) s += fits ? 0.06 : -0.3;
     out.push({ food: e.food, score: s + SOURCE_BONUS[e.food.source] + (o.boost?.(e.food) ?? 0) });
   }
   out.sort((a, b) => b.score - a.score || a.food.name.length - b.food.name.length);

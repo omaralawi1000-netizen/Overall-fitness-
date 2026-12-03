@@ -91,7 +91,7 @@ export const EVERYDAY: Everyday[] = [
   [1483, ['rapsolie', 'rapeseed oil', 'olie', 'oil'], [['1 tbsp ~14 g', '1 spsk ~14 g', 14]]],
   [1162, ['peanutbutter', 'peanut butter', 'jordnøddesmør'], [['1 tbsp ~16 g', '1 spsk ~16 g', 16]]],
   [864, ['peanuts', 'jordnødder'], [['1 handful ~30 g', '1 håndfuld ~30 g', 30]]],
-  [35, ['mandler', 'almonds', 'mandel'], [['1 handful ~30 g', '1 håndfuld ~30 g', 30], ['1 almond ~1.2 g', '1 mandel ~1,2 g', 1.2]]],
+  [35, ['mandler', 'almonds', 'mandel'], [['1 almond ~1.2 g', '1 mandel ~1,2 g', 1.2], ['1 handful ~30 g', '1 håndfuld ~30 g', 30]]],
   [647, ['valnødder', 'walnuts'], [['1 handful ~30 g', '1 håndfuld ~30 g', 30]]],
   [1176, ['honning', 'honey'], [['1 tsp ~7 g', '1 tsk ~7 g', 7], ['1 tbsp ~21 g', '1 spsk ~21 g', 21]]],
   [77, ['sukker', 'sugar'], [['1 tsp ~4 g', '1 tsk ~4 g', 4]]],

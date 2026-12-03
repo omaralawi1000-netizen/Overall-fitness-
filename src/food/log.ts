@@ -14,7 +14,7 @@ import { rowQuantity, type FoodRow, type Quantity } from '../engine/parse/food';
 import { dayKeyAt, wallClock } from '../engine/time';
 import { newId } from '../engine/util';
 import { foodById } from './library';
-import { searchFoods, type SearchOptions } from './search';
+import { fatFits, saidFat, searchFoods, type SearchOptions } from './search';
 import type { Food } from './types';
 
 export type { Quantity };
@@ -112,6 +112,7 @@ export function logFoods(items: LogItem[], w: When): { action: ActionInput } | {
 /** Change a logged food: its amount, its meal or its day, or swap it for another food. Numbers are worked out again
  * from the food when it's still in the library; otherwise the logged numbers are scaled by the new amount. */
 export function changeFood(rec: FoodLog, ch: { qty?: Quantity; food?: Food; meal?: string; day?: string; estimated?: boolean }): { action: ActionInput } | { error: string } {
+  if (ch.qty && !(ch.qty.amount > 0)) return { error: 'an amount must be more than 0' };
   const set: Record<string, unknown> = {};
   if (ch.meal && ch.meal !== rec.meal) set.meal = ch.meal;
   if (ch.day && ch.day !== rec.day) set.day = ch.day;
@@ -146,6 +147,13 @@ export function removeFoods(recs: FoodLog[]): ActionInput {
 
 /** Below this a search hit is a guess: the part is shown with choices instead of being logged. */
 const SURE = 0.75;
+/** Two different foods this close are a toss-up: asked, not picked. */
+const TIE = 0.02;
+/** Different enough to matter: calories per 100 more than 15 % apart (or unknown). Two packs of 8-12 % mince are not. */
+const differs = (a: Food, b: Food) => {
+  const x = a.per100.kcal, y = b.per100.kcal;
+  return x === undefined || y === undefined || Math.abs(x - y) > 0.15 * Math.max(x, y);
+};
 
 export interface FoodPick {
   row: FoodRow;
@@ -170,7 +178,10 @@ export function readFood(text: string, o: Pick<SearchOptions, 'boost' | 'foods' 
     if (!hits.length) return { row, estimated: false, alternatives: [], problem: 'notFound' };
     const best = hits[0];
     const alternatives = hits.slice(1).map((h) => h.food);
-    if (best.score < SURE) return { row, estimated: false, alternatives: hits.map((h) => h.food), problem: 'unsure' };
+    // not sure: a weak match, another food matching just as well ("raw chicken": heart or gizzard?), or the wrong fat %
+    const fat = saidFat(row.query);
+    const tie = hits.slice(1).some((h) => h.score >= best.score - TIE && differs(h.food, best.food));
+    if (best.score < SURE || tie || (fat !== undefined && fatFits(best.food.name, fat) === false)) return { row, estimated: false, alternatives: hits.map((h) => h.food), problem: 'unsure' };
     const q = rowQuantity(row, best.food);
     if (!q.qty) return { row, food: best.food, estimated: false, alternatives, problem: 'needsGrams' };
     // millilitres of a drink with a known density: keep them as said, not as "1.5 glasses"

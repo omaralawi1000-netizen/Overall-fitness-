@@ -15,6 +15,10 @@ describe('the library', () => {
     expect(n('approx')).toBeGreaterThan(300);
     expect(new Set(foods.map((f) => f.id)).size).toBe(foods.length);
   });
+  it('keeps old foods that are another preparation of an everyday food (baked salmon, cooked brown rice)', () => {
+    expect(foodById('ref:salmon-cooked')).toBeDefined();
+    expect(foodById('ref:rice-brown')).toBeDefined();
+  });
 
   it('never turns an unknown nutrient into 0', () => {
     for (const f of foods) for (const v of Object.values(f.per100)) expect(Number.isFinite(v)).toBe(true);

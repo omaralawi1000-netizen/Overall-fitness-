@@ -93,6 +93,13 @@ Coach can't add up differently; its tests and outputs are unchanged.
   never doubles), and old logged foods that came from one point at the new record. A food with no calories is left
   out and counted, not guessed.
 
+### Outside check (Codex, 3 Dec): five findings, all fixed
+Each could log the wrong thing without asking: "3 mandler" became three handfuls; "hakket oksekød 5%" lost the 5 %;
+"raw chicken" picked gizzard over heart on a coin toss; a negative amount was accepted when changing an imported food;
+baked salmon and cooked brown rice were dropped as "duplicates". Now: counts use the single item, a fat % said picks
+the food with that %, two different foods (calories more than 15 % apart) scoring the same are asked about, amounts
+must be above 0, and only an old food with exactly an everyday food's name is dropped. Tests: `tests/food/log.test.ts`.
+
 ### Harsh score before starting (3 Dec, Claude): 7 of 10
 Strong: official measured Danish data instead of numbers typed from memory, everything offline, built on the engine
 that already saves on the phone. **Biggest weakness: portions and store products.** DTU gives grams, not "one egg" or

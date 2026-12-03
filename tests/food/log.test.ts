@@ -145,3 +145,28 @@ describe('Danish word forms and millilitres', () => {
     expect([m.food?.id, m.qty, m.estimated]).toEqual(['dtu:33', { amount: 300, unit: 'ml' }, false]);
   });
 });
+
+// Codex's outside check on PR #154 (3 Dec): each of these once logged the wrong thing without asking
+describe('never a confident wrong log', () => {
+  it('counts almonds one by one, not by the handful', () => {
+    const p = readFood('3 mandler').picks[0];
+    expect(measure(p.food!, p.qty!)?.grams).toBeCloseTo(3.6, 1);
+  });
+  it('keeps the fat percentage said, and asks when no food has it', () => {
+    expect(readFood('200 g hakket oksekød 15-20%').picks[0].food?.name).toMatch(/15-20 ?%/);
+    expect(readFood('200 g hakket oksekød 20%').picks[0].food?.name).toMatch(/15-20 ?%/);
+    expect(readFood('200 g hakket oksekød 5%').picks[0].food?.per100.fat).toBeLessThan(8);
+    expect(readFood('200 g skyr 0,2%').picks[0].food?.id).toBe('dtu:1693');
+  });
+  it('asks when two different foods match just as well', () => {
+    const p = readFood('200 g raw chicken').picks[0];
+    expect(p.problem).toBe('unsure');
+    expect(p.alternatives.length).toBeGreaterThan(1);
+    expect(readFood('200 g hakket oksekød 8-12%').picks[0].problem).toBeUndefined(); // two packs of the same mince are not a toss-up
+  });
+  it('refuses a zero or negative amount when changing a food the library no longer has', () => {
+    const rec = { id: 'x', kind: 'food', name: 'Imported', meal: 'lunch', dataSource: 'custom', portion: { amount: 100, unit: 'g' }, grams: 100, estimated: false, nutrients: { kcal: 200 } } as unknown as FoodLog;
+    expect(changeFood(rec, { qty: { amount: -100, unit: 'g' } })).toEqual({ error: 'an amount must be more than 0' });
+    expect(changeFood(rec, { qty: { amount: 0, unit: 'g' } })).toHaveProperty('error');
+  });
+});
