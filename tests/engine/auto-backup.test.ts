@@ -33,6 +33,8 @@ describe('the automatic backup keeps a handful of copies, and deletes only what 
   it('always keeps the copy with the most records, so a week after a mass delete never pushes out the fullest one', () => {
     // a full phone on day 1, then nine days with almost everything deleted (such a backup can be bigger: the deletes are in it)
     expect(run(copies([2126, 1, 1, 1, 1, 1, 1, 1, 1, 1])).remove).toEqual([2, 3]);
+    const c = copies([2126, 1, 1]);
+    expect(sortOut(c, c[2], () => 'same', NOW).fullest.id).toBe(1);
   });
 
   it('takes the newest of equally full copies as the one to keep', () => {

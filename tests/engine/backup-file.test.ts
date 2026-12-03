@@ -80,5 +80,12 @@ describe('bring in any backup file (the phone app\'s one button)', () => {
     const plan = await readBackupFile(await eng(), JSON.stringify(b), o);
     expect(plan.ok).toBe(true);
     expect(plan.lines[0]).toMatch(/^An Aven 2 backup from an unknown time with /);
+    if (!plan.ok) throw new Error('no plan');
+    // and it comes in, too (Codex: the preview worked but bringing it in threw)
+    const into = await eng();
+    const again = await readBackupFile(into, JSON.stringify(b), o);
+    if (!again.ok) throw new Error('no plan');
+    expect((await bringIn(into, again)).status).toBe('saved');
+    expect(into.all('water').map((w) => w.id)).toEqual(['w1']);
   });
 });

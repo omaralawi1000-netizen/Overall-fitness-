@@ -45,7 +45,7 @@ export function sortOut<T extends Kept>(copies: readonly T[], fresh: T, seen: (c
   }
   const fullest = fullestFirst(proven)[0];
   for (const c of [...proven].sort((a, b) => b.at - a.at).slice(keep)) if (c !== fresh && c !== fullest) remove.push(c);
-  return { remove, forget, missing, back };
+  return { remove, forget, missing, back, fullest };
 }
 
 /** A picked folder as people know it: content://…/tree/primary%3ADocuments%2FAven → "Documents/Aven". */

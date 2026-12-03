@@ -54,7 +54,7 @@ export function PlaceholderData() {
   const undo = () => { if (e && undoId) e.undo(undoId).then((r) => settle([r.status === 'saved' ? 'Taken back. Your data is as it was before.' : `Couldn't take it back (${r.status}).`]), (err) => { settle([]); fail(err); }); };
   // a saved automatic copy goes through the same steps as a file picked by hand: what would change first, then "Bring it in"
   const fromCopy = (c: Copy) => { if (e) choose(async () => readBackupFile(e, await readCopy(c), { now: Date.now(), tz: deviceTz() })); };
-  const save = () => { if (e) shareBackup(e).then((n) => setLines([`Backup made with ${n} records. Pick where to keep it (Drive or Files is best).`]), fail); };
+  const save = () => { if (e) shareBackup(e).then((n) => settle([`Backup made with ${n} records. Pick where to keep it (Drive or Files is best).`]), fail); };
 
   return (
     <View style={{ marginTop: 24, gap: 10 }}>
