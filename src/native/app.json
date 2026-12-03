@@ -13,6 +13,7 @@
       "./plugins/withPhoneSetup.js",
       "expo-sqlite",
       "expo-sharing",
+      "expo-secure-store",
       [
         "expo-font",
         {
