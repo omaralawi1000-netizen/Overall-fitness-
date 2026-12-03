@@ -1,5 +1,8 @@
 # Coach exam v3: the cases
 
+Run `EXAM_SETUPS=app` to exercise the deployed Coach through its on-device replies, language selection, privacy, action verification and More. Model-named setups exercise the selected provider and prompt for brain comparisons. Both modes use the same case fixtures and record the brain that actually answered each turn.
+
+
 **Exam v3 (Omar's brief, 4 Nov 2026).** 50 visible cases, coded in `exam/v2/cases.ts`, each with its own 4–8 item
 checklist (`exam/v2/checklists.ts`: MUST / NOT / MAY) and a task type (plan, data, qa). The 10 held-out cases are coded
 outside the repo (`/mnt/project-files/e2/heldout/cases-heldout-v3.ts`; only its SHA-256 is in `exam/v2/HELDOUT.sha256`)

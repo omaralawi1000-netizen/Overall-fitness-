@@ -23,21 +23,22 @@
   </div>
   <button id="menuB" class="round" aria-label="Settings" data-label="menu"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg></button>
 </header>
-<main id="log" aria-live="polite"></main>
+<main id="log"></main>
+<div id="coachStatus" role="status" aria-atomic="true"></div>
 <form id="bar" autocomplete="off">
   <textarea id="say" rows="1" enterkeyhint="send" aria-label="Message"></textarea>
   <button id="go" type="submit" aria-label="Send" data-label="send"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M5.5 11.5 12 5l6.5 6.5"/></svg></button>
 </form>
 <div id="scrim" hidden></div>
 <section id="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetH" hidden>
-  <h2 id="sheetH" data-t="settings">Settings</h2>
+  <div class="sheetHead"><h2 id="sheetH" data-t="settings">Settings</h2><button class="pill" id="sheetClose" data-t="close">Close</button></div>
   <div class="row">
     <div><b data-t="keyH">Your Claude key</b><p class="small" id="keyS"></p></div>
     <button class="pill" id="keyB" data-t="change">Change</button>
   </div>
   <div class="row">
-    <div><b data-t="dataH">Your Aven data</b><p class="small" id="dataS"></p></div>
-    <button class="pill" id="impB" data-t="refresh">Refresh</button>
+    <div><b data-t="dataH">Your Aven data</b><p class="small" id="dataS"></p><p class="small" id="importMode"></p><button class="tbtn" id="pauseImport" hidden></button></div>
+    <button class="pill" id="impB">Refresh</button>
   </div>
   <label class="row file"><div><b data-t="fileH">From a backup file</b><p class="small" data-t="fileS">Old Aven's backup file, if this phone can't see old Aven.</p></div><span class="pill" data-t="choose">Choose</span><input type="file" id="fileI" accept=".json,application/json"></label>
   <div class="row">
@@ -51,6 +52,10 @@
     <div><b data-t="langH">Language</b></div>
     <div class="seg" id="langSeg"><button data-l="en">English</button><button data-l="da">Dansk</button></div>
   </div>
+  <div class="row"><div><b id="chatFileHeading">Personal conversation file</b><p class="small" id="chatFileHint">Transfer a read-only copy of your conversation.</p>
+    <button class="tbtn" id="exportChat">Export conversation</button> <button class="tbtn" id="importChat">Import conversation</button>
+    <input id="chatFile" type="file" accept=".json,application/json" hidden></div></div>
+  <details id="chatArchive" hidden><summary id="archiveTitle">Imported conversation</summary><div id="archiveLines"></div></details>
   <button class="wide" id="newB" data-t="newChat">New conversation</button>
 </section>
 <script type="module" src="./coach.ts"></script>

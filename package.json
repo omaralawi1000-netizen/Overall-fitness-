@@ -11,7 +11,10 @@
     "verify": "tsc --noEmit && vitest run && knip --include files,dependencies && vite build",
     "knip": "knip --include files,dependencies",
     "dev:app": "vite --host -c tools/vite.app.config.ts",
-    "test:app": "node tests/e2e/app.mjs"
+    "test:app": "node tests/e2e/app.mjs",
+    "test:coach": "node tests/e2e/coach.mjs",
+    "test:browser": "npm run test:coach && npm run test:app && npm run test:engine-page",
+    "test:engine-page": "node tests/e2e/engine-page.mjs --local"
   },
   "devDependencies": {
     "@anthropic-ai/sdk": "0.137.0",
@@ -19,6 +22,7 @@
     "fake-indexeddb": "^6.2.7",
     "fast-check": "^4.10.2",
     "knip": "^6.44.2",
+    "playwright": "1.65.2",
     "three": "^0.170.0",
     "typescript": "~5.9.3",
     "vite": "^8.3.5",

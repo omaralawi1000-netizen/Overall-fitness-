@@ -5,7 +5,7 @@
  * the same site (`aven.v1`, `aven.v1.active`). Nothing is ever written to an `aven…` key or database.
  *
  * A dry run reports what would come over, what is skipped and why. Ids come from the old ids (`old:<kind>:<id>`), so
- * importing again never duplicates; a record already here is left alone and one deleted here stays deleted. The import is
+ * importing again never duplicates. A connected device refreshes its unchanged copies and preserves local changes. The import is
  * ONE action, so one Undo takes it all back.
  *
  * Old Aven's data is read defensively, like its own `normaliseData`: a damaged item is skipped and counted, never guessed.
@@ -16,20 +16,27 @@ import { SCHEMA, type Activity, type ActivityType, type AnyRecord, type Bodyweig
 import type { Op } from './plan';
 import { checkRecord } from './plan';
 import { dayKeyAt, isDayKey, wallClock } from './time';
-import { newId } from './util';
+import { deepEqual, newId } from './util';
 import { summarise, countKinds } from './backup';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 type Any = any;
 
 export interface Skipped { what: string; count: number; why: string }
-export interface Mapped { records: AnyRecord[]; skipped: Skipped[] }
+export interface Mapped {
+  records: AnyRecord[]; skipped: Skipped[];
+  device?: string; completeMemory?: boolean;
+}
 export interface Report {
   /** what old Aven's data held that comes over, by kind */
   found: Partial<Record<AnyRecord['kind'], number>>;
   summary: string;
   /** will be written (new to Aven 2) */
   toAdd: number;
+  refresh: { id: string; rev: number; set: Record<string, unknown> }[];
+  remove: { id: string; rev: number }[];
+  device?: string;
+  keptLocal: number;
   /** already here (an earlier import): left alone */
   already: number;
   /** imported before and deleted here since: stays deleted */
@@ -40,7 +47,8 @@ export interface Report {
 }
 
 const num = (x: unknown): x is number => typeof x === 'number' && Number.isFinite(x);
-const str = (x: unknown): x is string => typeof x === 'string' && x.length > 0;
+const moment = (x: unknown): x is number => num(x) && Number.isFinite(new Date(x).getTime());
+const str = (x: unknown): x is string => typeof x === 'string' && x.trim().length > 0;
 const arr = (x: unknown): Any[] => (Array.isArray(x) ? x : []);
 
 /** Old Aven's backup file text → its data, or why not. */
@@ -48,8 +56,8 @@ export function readOldBackup(text: string): { ok: true; data: Any; photos: numb
   let j: Any;
   try { j = JSON.parse(text); } catch { return { ok: false, detail: 'The file is damaged or cut off (it is not complete JSON).' }; }
   if (j?.app === 'a2-backup') return { ok: false, detail: 'This is an Aven 2 backup. Use "Restore" instead.' };
-  if (j?.app !== 'aven' || !j.data || typeof j.data !== 'object') return { ok: false, detail: 'This is not an old Aven backup.' };
-  if (typeof j.v !== 'number' || j.v > 1) return { ok: false, detail: `This old Aven backup has a format Aven 2 doesn't know yet (v${j.v}).` };
+  if (j?.app !== 'aven' || !j.data || typeof j.data !== 'object' || Array.isArray(j.data)) return { ok: false, detail: 'This is not an old Aven backup.' };
+  if (!Number.isSafeInteger(j.v) || j.v < 0 || j.v > 1) return { ok: false, detail: `This old Aven backup has a format Aven 2 doesn't know yet (v${j.v}).` };
   return { ok: true, data: j.data, photos: j.photos && typeof j.photos === 'object' ? Object.keys(j.photos).length : 0, chat: Array.isArray(j.chat) ? j.chat.length : 0 };
 }
 
@@ -67,7 +75,7 @@ export function readOldLocal(ls: Pick<Storage, 'getItem'> | undefined = globalTh
 }
 
 const TOPIC: Record<string, MemoryTopic> = { goal: 'goal', preference: 'preference', health: 'health', schedule: 'about', gear: 'about', food: 'preference', other: 'about' };
-const ACT: Record<string, ActivityType> = { wrestling: 'wrestling', run: 'run', walk: 'walk', cycle: 'cycle', swim: 'swim', row: 'row', hike: 'hike', mobility: 'mobility' };
+const ACT: Record<string, ActivityType> = { wrestling: 'wrestling', run: 'run', walk: 'walk', cycle: 'cycle', swim: 'swim', row: 'row', hike: 'hike', mobility: 'mobility', stairs: 'stairs', warmup: 'warmup', recovery: 'recovery', other: 'other' };
 const SRC: Record<string, FoodDataSource> = { reference: 'reference', off: 'off', usda: 'reference', custom: 'custom', recipe: 'recipe', quick: 'quick' };
 const NUTRIENTS = ['kcal', 'protein', 'carbs', 'fat', 'fibre', 'sugar', 'satFat', 'sodium'] as const;
 
@@ -75,8 +83,11 @@ const NUTRIENTS = ['kcal', 'protein', 'carbs', 'fat', 'fibre', 'sugar', 'satFat'
  * Old Aven's data → Aven 2 records, plus what was skipped and why. Pure: `now` and `tz` are given (the time zone is the
  * phone's at import time; old Aven didn't store one).
  */
-export function mapOld(data: Any, o: { now: number; tz: string; photos?: number; chat?: number }): Mapped {
+export function mapOld(data: Any, o: { now: number; tz: string; photos?: number; chat?: number; device?: string }): Mapped {
+  if (!data || typeof data !== 'object' || Array.isArray(data)) return { records: [], skipped: [{ what: 'damaged backup', count: 1, why: 'Missing legacy data.' }] };
+  if (data.demo) return { records: [], skipped: [{ what: 'demo data', count: 1, why: 'Demo mode mixes sample and personal data. Export your personal log with demo mode off.' }] };
   const out: AnyRecord[] = [];
+  const seen = new Set<string>();
   const skipped: Skipped[] = [];
   const skip = (what: string, count: number, why: string) => { if (count > 0) skipped.push({ what, count, why }); };
   const damaged = new Map<string, number>();
@@ -92,7 +103,7 @@ export function mapOld(data: Any, o: { now: number; tz: string; photos?: number;
     }
     return t;
   };
-  const push = (r: AnyRecord, what: string) => { if (checkRecord(r)) bad(what); else out.push(r); };
+  const push = (r: AnyRecord, what: string) => { if (checkRecord(r) || seen.has(r.id)) bad(what); else { seen.add(r.id); out.push(r); } };
 
   // custom exercises: their ids change (old:exercise:…), so routines and workouts are pointed at the new ids
   const customIds = new Map<string, string>();
@@ -110,10 +121,10 @@ export function mapOld(data: Any, o: { now: number; tz: string; photos?: number;
   let running = 0;
   if (data.active && typeof data.active === 'object') running++;
   for (const s of arr(data.sessions)) {
-    if (!str(s?.id) || !num(s.startedAt) || !isDayKey(s.date)) { bad('workouts'); continue; }
+    if (!str(s?.id) || !moment(s.startedAt) || !isDayKey(s.date)) { bad('workouts'); continue; }
     if (s.status !== 'done') { running++; continue; }
     const sid = `old:session:${s.id}`;
-    const ended = num(s.endedAt) ? s.endedAt : s.startedAt;
+    const ended = moment(s.endedAt) ? s.endedAt : s.startedAt;
     push({ ...env(sid, s.startedAt, s.date), kind: 'session', name: str(s.name) ? s.name : 'Workout', state: 'finished',
       events: [{ type: 'start', at: s.startedAt }, { type: 'finish', at: ended }], startedAt: s.startedAt, endedAt: ended, pausedMs: num(s.pausedMs) ? s.pausedMs : 0,
       ...(str(s.routineId) ? { routineId: `old:routine:${s.routineId}` } : {}), ...(isDayKey(s.plannedDate) ? { plannedDay: s.plannedDate } : {}), ...(str(s.note) ? { note: s.note } : {}) } as Session, 'workouts');
@@ -128,7 +139,7 @@ export function mapOld(data: Any, o: { now: number; tz: string; photos?: number;
         const target = t.target && typeof t.target === 'object' ? { ...(num(t.target.repMin) ? { repMin: t.target.repMin } : {}), ...(num(t.target.repMax) ? { repMax: t.target.repMax } : {}), ...(num(t.target.weightKg) ? { kg: t.target.weightKg } : {}) } : undefined;
         // a ticked set is what was done; an unticked one only ever held the plan's numbers (nothing is invented as done)
         const planned = target && Object.keys(target).length ? target : !t.done && Object.keys(vals).length ? vals : undefined;
-        const done = t.done ? { ...vals, ...(num(t.rpe) ? { rpe: t.rpe } : {}), ...(num(t.rir) ? { rir: t.rir } : {}), at: num(t.completedAt) ? t.completedAt : ended } : undefined;
+        const done = t.done ? { ...vals, ...(num(t.rpe) ? { rpe: t.rpe } : {}), ...(num(t.rir) ? { rir: t.rir } : {}), at: moment(t.completedAt) ? t.completedAt : ended } : undefined;
         push({ ...env(`old:set:${s.id}:${t.id}`, done?.at ?? s.startedAt, s.date), kind: 'set', sessionId: sid, slotId, order: j, type: t.type === 'warmup' ? 'warmup' : 'working',
           ...(planned ? { planned } : {}), ...(done ? { done } : {}) } as WorkSet, 'sets');
       });
@@ -139,7 +150,7 @@ export function mapOld(data: Any, o: { now: number; tz: string; photos?: number;
   // food
   for (const f of arr(data.entries)) {
     const snap = f?.snap, qty = f?.qty;
-    if (!str(f?.id) || !isDayKey(f.date) || !num(f.at) || !snap || !str(snap.name) || !qty || !num(qty.amount)) { bad('food'); continue; }
+    if (!str(f?.id) || !isDayKey(f.date) || !moment(f.at) || !snap || !str(snap.name) || !qty || !num(qty.amount)) { bad('food'); continue; }
     const nutrients: Nutrients = {};
     for (const k of NUTRIENTS) if (num(f.nutrients?.[k])) nutrients[k] = f.nutrients[k];
     const portion = qty.unit === 'g' || qty.unit === 'ml' ? { amount: qty.amount, unit: qty.unit }
@@ -151,11 +162,11 @@ export function mapOld(data: Any, o: { now: number; tz: string; photos?: number;
   }
 
   for (const w of arr(data.water)) {
-    if (!str(w?.id) || !isDayKey(w.date) || !num(w.ml) || !num(w.at)) { bad('water'); continue; }
+    if (!str(w?.id) || !isDayKey(w.date) || !num(w.ml) || !moment(w.at)) { bad('water'); continue; }
     push({ ...env(`old:water:${w.id}`, w.at, w.date), kind: 'water', ml: w.ml } as Water, 'water');
   }
   for (const w of arr(data.weights)) {
-    if (!str(w?.id) || !isDayKey(w.date) || !num(w.kg) || !num(w.at)) { bad('weigh-ins'); continue; }
+    if (!str(w?.id) || !isDayKey(w.date) || !num(w.kg) || !moment(w.at)) { bad('weigh-ins'); continue; }
     push({ ...env(`old:bodyweight:${w.id}`, w.at, w.date), kind: 'bodyweight', kg: w.kg } as Bodyweight, 'weigh-ins');
   }
   let noTime = 0;
@@ -165,10 +176,10 @@ export function mapOld(data: Any, o: { now: number; tz: string; photos?: number;
     push({ ...env(`old:measurement:${m.id}`, noon(m.date), m.date), kind: 'measurement', part: m.kind, cm: m.cm } as Measurement, 'measurements');
   }
   for (const a of arr(data.activities)) {
-    if (!str(a?.id) || !isDayKey(a.date) || !num(a.durationSec) || !num(a.at)) { bad('activities'); continue; }
+    if (!str(a?.id) || !isDayKey(a.date) || !num(a.durationSec) || !moment(a.at)) { bad('activities'); continue; }
     const type = ACT[a.kind] ?? 'other';
     push({ ...env(`old:activity:${a.id}`, a.at, a.date), kind: 'activity', type, durationSec: a.durationSec,
-      ...(num(a.startAt) ? { startAt: a.startAt } : {}), ...(num(a.distanceM) ? { distanceM: a.distanceM } : {}), ...(num(a.rounds) ? { rounds: a.rounds } : {}),
+      ...(moment(a.startAt) ? { startAt: a.startAt } : {}), ...(num(a.distanceM) ? { distanceM: a.distanceM } : {}), ...(num(a.rounds) ? { rounds: a.rounds } : {}),
       ...([1, 2, 3].includes(a.intensity) ? { intensity: a.intensity } : {}), ...(num(a.kcal) ? { kcal: a.kcal } : {}), ...(num(a.avgHr) ? { avgHr: a.avgHr } : {}), ...(num(a.maxHr) ? { maxHr: a.maxHr } : {}),
       ...(str(a.note) ? { note: a.note } : {}), ...(str(a.name) ? { name: a.name } : type === 'other' && str(a.kind) ? { name: a.kind } : {}) } as Activity, 'activities');
   }
@@ -187,25 +198,26 @@ export function mapOld(data: Any, o: { now: number; tz: string; photos?: number;
 
   // the Coach's memory
   for (const m of arr(data.memory)) {
-    if (!str(m?.id) || !str(m.text) || !num(m.at)) { bad('memory notes'); continue; }
+    if (!str(m?.id) || !str(m.text) || !moment(m.at)) { bad('memory notes'); continue; }
     const g = m.goal;
     const goal = g && typeof g === 'object' && ['weight', 'lift', 'other'].includes(g.metric) && isDayKey(g.startDate) ? {
       metric: g.metric, startDate: g.startDate, ...(num(g.target) ? { target: g.target } : {}), ...(num(g.reps) ? { reps: g.reps } : {}), ...(isDayKey(g.by) ? { by: g.by } : {}),
       ...(num(g.start) ? { start: g.start } : {}), ...(['done', 'dropped'].includes(g.status) ? { status: g.status } : {}), ...(isDayKey(g.endedOn) ? { endedOn: g.endedOn } : {}), ...(str(g.plan) ? { plan: g.plan } : {}) } : undefined;
     push({ ...env(`old:memory:${m.id}`, m.at, dayKeyAt(m.at, o.tz)), kind: 'memory', text: m.text.trim(), topic: TOPIC[m.kind] ?? 'about', scope: 'standing',
-      validFrom: dayKeyAt(m.at, o.tz), ...(isDayKey(m.until) ? { validUntil: m.until } : {}), lastSeen: num(m.updatedAt) ? m.updatedAt : m.at, origin: 'said',
+      validFrom: dayKeyAt(m.at, o.tz), ...(isDayKey(m.until) ? { validUntil: m.until } : {}), lastSeen: moment(m.updatedAt) ? m.updatedAt : m.at, origin: 'said',
       ...(Array.isArray(m.exerciseIds) && m.exerciseIds.length ? { exerciseIds: m.exerciseIds.filter(str).map(exId) } : {}), ...(goal ? { goal } : {}),
-      ...(Array.isArray(m.was) && m.was.length ? { was: m.was.filter((w: Any) => str(w?.text) && num(w.at)).map((w: Any) => ({ text: w.text, at: w.at })) } : {}) } as MemoryCard, 'memory notes');
+      ...(Array.isArray(m.was) && m.was.length ? { was: m.was.filter((w: Any) => str(w?.text) && moment(w.at)).map((w: Any) => ({ text: w.text, at: w.at })) } : {}) } as MemoryCard, 'memory notes');
   }
 
   // routines and the plan
   for (const r of arr(data.routines)) {
     if (!str(r?.id) || !str(r.name)) { bad('routines'); continue; }
+    for (const item of arr(r.items)) if (!str(item?.id) || !str(item.exerciseId)) bad('routine items');
     const items = arr(r.items).filter((i: Any) => str(i?.id) && str(i.exerciseId)).map((i: Any) => ({ id: i.id, exerciseId: exId(i.exerciseId), warmupSets: num(i.warmupSets) ? i.warmupSets : 0,
       workingSets: num(i.workingSets) ? i.workingSets : 3, repMin: num(i.repMin) ? i.repMin : 8, repMax: num(i.repMax) ? i.repMax : 12, restSec: num(i.restSec) ? i.restSec : 120,
       ...(str(i.supersetGroup) ? { supersetGroup: i.supersetGroup } : {}), ...(str(i.note) ? { note: i.note } : {}), ...(num(i.targetDurationSec) ? { targetDurationSec: i.targetDurationSec } : {}), ...(num(i.targetDistanceM) ? { targetDistanceM: i.targetDistanceM } : {}) }));
-    const at = num(r.createdAt) ? r.createdAt : o.now;
-    push({ ...env(`old:routine:${r.id}`, at, undefined), updatedAt: num(r.updatedAt) ? r.updatedAt : at, kind: 'routine', name: r.name, items, ...(str(r.note) ? { note: r.note } : {}), ...(isDayKey(r.oneOff) ? { oneOff: r.oneOff } : {}) } as Routine, 'routines');
+    const at = moment(r.createdAt) ? r.createdAt : o.now;
+    push({ ...env(`old:routine:${r.id}`, at, undefined), updatedAt: moment(r.updatedAt) ? r.updatedAt : at, kind: 'routine', name: r.name, items, ...(str(r.note) ? { note: r.note } : {}), ...(isDayKey(r.oneOff) ? { oneOff: r.oneOff } : {}) } as Routine, 'routines');
   }
   const sc = data.schedule;
   if (sc && typeof sc === 'object') {
@@ -213,7 +225,7 @@ export function mapOld(data: Any, o: { now: number; tz: string; photos?: number;
     const weekly: Record<number, string | null> = {};
     for (let d = 0; d < 7; d++) weekly[d] = rid(sc.weekly?.[d]);
     const activities: Record<number, ActivityType[]> = {};
-    for (let d = 0; d < 7; d++) { const l = arr(sc.activities?.[d]).map((k: string) => ACT[k]).filter(Boolean); if (l.length) activities[d] = l; }
+    for (let d = 0; d < 7; d++) { const l: ActivityType[] = []; for (const k of arr(sc.activities?.[d])) { if (typeof k === 'string' && Object.hasOwn(ACT, k)) l.push(ACT[k]); else bad('scheduled activities'); } if (l.length) activities[d] = l; }
     push({ ...env('plan', o.now, undefined), kind: 'plan', mode: sc.mode === 'rotation' ? 'rotation' : 'weekly', weekly,
       rotation: { order: arr(sc.rotation?.order).filter(str).map((x: string) => `old:routine:${x}`), pointer: num(sc.rotation?.pointer) ? sc.rotation.pointer : 0, perWeek: num(sc.rotation?.perWeek) ? sc.rotation.perWeek : 3 },
       overrides: arr(sc.overrides).filter((x: Any) => isDayKey(x?.date) && str(x.routineId)).map((x: Any) => ({ date: x.date, routineId: `old:routine:${x.routineId}`, ...(isDayKey(x.originDate) ? { originDate: x.originDate } : {}) })),
@@ -247,31 +259,62 @@ export function mapOld(data: Any, o: { now: number; tz: string; photos?: number;
   skip('daily notes', n('notes'), 'Comes with the Coach phase.');
   skip('progress photos', Math.max(n('photos'), o.photos ?? 0), 'Comes with the Progress phase. They stay safe in old Aven.');
   skip('Coach chat messages', o.chat ?? 0, 'Comes with the Coach phase. They stay safe in old Aven.');
-  if (data.demo) skipped.push({ what: 'demo data', count: 1, why: 'Old Aven still had its demo data switched on: some workouts or foods may be made up.' });
   if (noTime) skipped.push({ what: 'measurement times', count: noTime, why: 'Old Aven kept only the day: they are set to noon (nothing skipped).' });
   for (const [what, count] of damaged) skip(`damaged ${what}`, count, 'Missing or broken fields in old Aven\'s data; left out rather than guessed.');
-  return { records: out, skipped };
+  return { records: out, skipped, device: o.device === 'device:' ? undefined : o.device, completeMemory: Array.isArray(data.memory) && !damaged.has('memory notes') };
 }
 
 /** The dry run: what would come over, compared with what is already in Aven 2. Writes nothing. */
 export function dryRun(e: Engine, mapped: Mapped): Report {
   const add: AnyRecord[] = [];
-  let already = 0, deletedHere = 0;
+  const refresh: Report['refresh'] = [], remove: Report['remove'] = [];
+  let already = 0, deletedHere = 0, keptLocal = 0;
+  const sourceIds = new Set(mapped.records.map((r) => r.id));
+  const owned = (r: AnyRecord) => !!mapped.device && r.legacyImport?.source === mapped.device && r.legacyImport.stamp === r.stamp;
   for (const r of mapped.records) {
     const cur = e.get(r.id);
-    if (!cur) add.push(r);
-    else if (cur.deleted) deletedHere++;
+    if (!cur) { add.push(r); continue; }
+    if (cur.deleted) { deletedHere++; continue; }
+    if (!mapped.device) { already++; continue; }
+    // A previous app version marked source=import, but did not distinguish file from device.
+    // Only adopt those rows on an explicitly identified device matching the original athlete.
+    const original = e.get<'settings'>('settings');
+    const untracked = !cur.legacyImport || (cur.legacyImport.source === 'file' && cur.legacyImport.stamp === cur.stamp);
+    const adopt = untracked && cur.source === 'import' && cur.rev === 1 && mapped.device !== 'device:' &&
+      original?.source === 'import' && deviceSource(original.name) === mapped.device;
+    if (!owned(cur) && !adopt) { keptLocal++; continue; }
+    const ignored = new Set(['id', 'kind', 'v', 'createdAt', 'updatedAt', 'rev', 'stamp', 'legacyImport', 'tz']);
+    // Custom exercise, plan and settings have no original event timestamp.
+    if (!r.day || r.kind === 'healthDay' || r.kind === 'measurement') ignored.add('at');
+    const set: Record<string, unknown> = {};
+    const before = cur as unknown as Record<string, unknown>, after = r as unknown as Record<string, unknown>;
+    for (const key of new Set([...Object.keys(before), ...Object.keys(after)])) {
+      if (cur.kind === 'healthDay' && after[key] === undefined) continue; // a partial watch refresh keeps earlier readings
+      if (!ignored.has(key) && !deepEqual(before[key] ?? null, after[key] ?? null)) set[key] = after[key] ?? null;
+    }
+    if (Object.keys(set).length || adopt) refresh.push({ id: r.id, rev: cur.rev, set });
     else already++;
   }
+  if (mapped.completeMemory && mapped.device) {
+    for (const card of e.all('memory')) {
+      if (card.legacyImport?.source !== mapped.device || sourceIds.has(card.id)) continue;
+      if (owned(card)) remove.push({ id: card.id, rev: card.rev }); else keptLocal++;
+    }
+  }
   const found = countKinds(mapped.records);
-  return { found, summary: summarise(found), toAdd: add.length, already, deletedHere, skipped: mapped.skipped, add };
+  return { found, summary: summarise(found), toAdd: add.length, already, keptLocal, deletedHere, skipped: mapped.skipped, device: mapped.device, add, refresh, remove };
 }
 
-/** Write the import as one action (one Undo), after a last-known-good copy. Records that appeared meanwhile are left alone. */
+export function deviceSource(name: unknown): string {
+  return `device:${typeof name === 'string' ? name.trim().normalize('NFC').toLowerCase() : ''}`;
+}
+
+/** Updates and removals verify the revision inside the write so a concurrent local edit wins. */
 export async function runImport(e: Engine, report: Report, actionId = newId('i')): Promise<Result> {
-  // decided again inside the write against the database: anything that appeared meanwhile is left alone
-  const ops: Op[] = report.add.map((record) => ({ op: 'put', record, when: 'absent' }));
+  const marker = { source: report.device ?? 'file', stamp: actionId };
+  const ops: Op[] = report.add.map((r) => ({ op: 'put', record: { ...r, legacyImport: marker }, when: 'absent' }));
+  for (const r of report.refresh) ops.push({ op: 'update', id: r.id, ifRev: r.rev, set: { ...r.set, legacyImport: marker } });
+  for (const r of report.remove) ops.push({ op: 'delete', id: r.id, ifRev: r.rev });
   if (!ops.length) return { status: 'noop' };
-  await e.snapshot('before importing from old Aven');
-  return e.commit({ id: actionId, type: 'import.oldAven', label: `Imported from old Aven: ${report.summary}`, source: 'import', ops });
+  return e.commit({ id: actionId, type: 'import.oldAven', label: `Imported from old Aven: ${report.summary}`, source: 'import', snapshotBefore: 'before importing from old Aven', ops });
 }

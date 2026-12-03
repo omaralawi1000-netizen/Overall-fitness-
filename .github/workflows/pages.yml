@@ -28,7 +28,7 @@ jobs:
       - uses: actions/setup-node@v4
         if: hashFiles('package.json') != ''
         with:
-          node-version: 22
+          node-version: 24
           cache: npm
       - name: Check and build the app
         if: hashFiles('package.json') != ''
@@ -37,6 +37,8 @@ jobs:
           npx tsc --noEmit
           npx vitest run
           npm run build
+          npx playwright install --with-deps chromium
+          npm run test:browser
       - name: Check the test pages keep nothing on the phone
         # site/ shares an address with old Aven, so its pages must never touch browser storage.
         run: |

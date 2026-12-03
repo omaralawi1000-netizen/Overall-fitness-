@@ -220,3 +220,16 @@ describe('Codex review of #51, round 13', () => {
     expect(q.problem).toBe('needsGrams');
   });
 });
+
+describe('items counted by the food name', () => {
+  it('uses the count on the matching serving even when it is not the first serving', () => {
+    const eggs: FoodShape = { name: 'Eggs', basis: 'g', portions: [
+      { id: 'm', label: '100 g', amount: 100 }, { id: 'pair', label: '2 eggs (120 g)', amount: 120, verified: true },
+    ] };
+    expect(rowQuantity(parseFood('2 eggs').rows[0], eggs)).toEqual({ qty: { amount: 1, unit: 'portion', portionId: 'pair' }, estimated: false });
+    expect(rowQuantity(parseFood('3 eggs').rows[0], eggs).qty?.amount).toBe(1.5);
+    for (const label of ['2 packs (120 g)', '120 g eggs', '2–3 eggs']) {
+      expect(rowQuantity(parseFood('2 eggs').rows[0], { ...eggs, portions: [{ id: 'x', label, amount: 120 }] }).problem).toBe('needsGrams');
+    }
+  });
+});

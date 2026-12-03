@@ -137,3 +137,24 @@ describe('Codex retro-review findings', () => {
     }
   });
 });
+
+describe('a reading preserves quantities and the intention to log', () => {
+  it('recognizes signed values as invalid and keeps bounds on named sets', () => {
+    for (const text of ['-8 reps', '-500 ml water', '−8 reps', 'bench -8 reps', 'two999kg', '2999 kg', 'minus 5 reps']) {
+      expect(['ignored', 'ask']).toContain(understand(text, { workoutOpen: true }).kind);
+    }
+    for (const text of ['bench 13 sets of 5 at 80 kg', 'bench 3 sets of 0 at 80 kg', 'bench 8 reps at 1500 kg']) {
+      expect(understand(text, { workoutOpen: true })).toMatchObject({ kind: 'ask', why: 'range' });
+    }
+    expect(understand('−500 ml vand')).toMatchObject({ kind: 'ignored' });
+  });
+  it('asks before treating a bare unknown item as food and keeps known rows in a mixed meal', () => {
+    expect(understand('2 chairs')).toMatchObject({ kind: 'ask', why: 'food' });
+    expect(understand('2 bananas and an apple')).toMatchObject({ kind: 'food', rows: [{ amount: 2, query: 'bananas' }, { amount: 1, query: 'apple' }] });
+    expect(understand('2 bananas and a chair')).toMatchObject({ kind: 'ask', options: [{ kind: 'food', rows: [{ query: 'bananas' }] }], unread: ['a chair'] });
+    expect(understand('I ate 2 pierogi')).toMatchObject({ kind: 'food', rows: [{ amount: 2, query: 'pierogi' }] });
+    expect(understand('I got 500 ml water')).toMatchObject({ kind: 'ignored' });
+    expect(understand('jeg fik 500 ml vand')).toMatchObject({ kind: 'ignored' });
+    expect(understand('I drank 500 ml water')).toMatchObject({ kind: 'water', ml: 500 });
+  });
+});

@@ -13,6 +13,7 @@ import { it } from 'vitest';
 import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { Ledger, type GeminiReply } from '../providers';
 import { CASES } from '../v2/cases';
+import { requiredAnswers } from '../v2/expected-answers';
 import { caseHash, type CaseRun } from '../v2/run-case';
 import { CATCH } from './catch-lists';
 import { GATE } from './gate-lists';
@@ -43,22 +44,15 @@ it('scores the saved answers against the catch lists', async () => {
   const ledger = new Ledger(process.env.EXAM_LEDGER ?? `${OUT}/ledger-catch.jsonl`, CAP);
   const vfile = `${OUT}/catch-verdicts.jsonl`;
   const saved = new Map<string, Saved>((existsSync(vfile) ? readFileSync(vfile, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l) as Saved) : []).map((s) => [s.key, s]));
-  // run-answers appends a new row when the Coach changes: score only the newest answer per case, setup and run
-  const newest = new Map<string, CaseRun & { key: string; run: number }>();
-  for (const l of readFileSync(`${IN}/answers.jsonl`, 'utf8').split('\n').filter(Boolean)) {
-    const r = JSON.parse(l) as CaseRun & { key: string; run: number };
-    newest.set(`${r.id}|${r.setup}|${r.run ?? 1}`, r);
-  }
-  const rows = [...newest.values()];
   const only = (process.env.CATCH_SETUPS ?? '').split(',').map((s) => s.trim()).filter(Boolean);
   const byId = new Map(CASES.map((c) => [c.id, c]));
-  const todo = rows.filter((r) => IDS.includes(r.id) && (!only.length || only.includes(r.setup)));
-  const stale = todo.filter((r) => r.caseHash !== caseHash(byId.get(r.id)!));
+  const rows = requiredAnswers(IN, r => IDS.includes(r.id) && (!only.length || only.includes(r.setup)));
+  const stale = rows.filter((r) => r.caseHash !== caseHash(byId.get(r.id)!));
   if (stale.length) throw new Error(`stale answers (the case or its records changed since): ${stale.map((r) => `${r.id}·${r.setup}`).join(', ')}`);
 
   const results: Saved[] = [];
   const failed: string[] = [];
-  for (const r of todo) {
+  for (const r of rows) {
     const c = byId.get(r.id)!;
     const items = LISTS[r.id];
     for (const judge of JUDGES) {
@@ -83,11 +77,11 @@ it('scores the saved answers against the catch lists', async () => {
       }
     }
   }
-  writeFileSync(`${OUT}/${REPORT}`, report(todo, results, failed));
+  writeFileSync(`${OUT}/${REPORT}`, report(rows, results, failed));
   console.log(`spent $${ledger.spent.toFixed(3)} of $${CAP} · report: ${OUT}/${REPORT}`);
 });
 
-function report(rows: (CaseRun & { key: string })[], results: Saved[], failed: string[]): string {
+function report(rows: (CaseRun & { key: string; run?: number })[], results: Saved[], failed: string[]): string {
   const setups = [...new Set(rows.map((r) => r.setup))];
   const cases = IDS.filter((id) => rows.some((r) => r.id === id));
   const of = (r: CaseRun & { key: string }, judge?: string) => results.filter((s) => s.row === r.key && (!judge || s.judge === judge));

@@ -4,17 +4,28 @@
    - hashed files (assets/…): saved once, never asked for again (their names change when they change);
    - the photo, fonts and icons: the saved copy at once, refreshed in the background.
    It never reloads a page. The first worker takes over at once; an update waits until every Aven tab is closed. */
-const CACHE = 'a2-app-1';
-// the first visit saves the whole app (the page, its scripts and styles, the photo, the type), so one online open is enough for offline
+const CACHE = 'a2-app-development';
+const workoutPage = self.registration.scope;
+const coachPage = new URL('coach.html', workoutPage).href;
+// Either entry point can be the athlete's only online visit. Install both before taking control.
 self.addEventListener('install', (e) => e.waitUntil((async () => {
-  const cache = await caches.open(CACHE), page = await fetch('./', { cache: 'reload' }), html = await page.clone().text();
-  await cache.put('./', page);
-  const urls = new Set(['./manifest.webmanifest', './icon-192.png', './mask.png', './photo.jpg']);
-  for (const m of html.matchAll(/(?:href|src)="(\.\/[^"]+)"/g)) urls.add(m[1]);
-  // the lazily loaded 3D file is named inside the main script
-  const main = [...urls].find((u) => /assets\/index-.*\.js$/.test(u));
-  if (main) { const js = await (await fetch(main)).text(); for (const m of js.matchAll(/assets\/[\w.-]+\.js/g)) urls.add('./' + m[0]); }
-  await Promise.all([...urls].map((u) => cache.add(u).catch(() => {})));
+  const cache = await caches.open(CACHE);
+  const assets = new Set(), extras = new Set(['./mask.png']);
+  await Promise.all([workoutPage, coachPage].map(async (url) => {
+    const page = await fetch(url, { cache: 'reload' });
+    if (!page.ok) throw new Error('Could not cache ' + url);
+    const html = await page.clone().text();
+    for (const [, path] of html.matchAll(/(?:href|src)="(\.\/[^"]+)"/g)) {
+      (/\.(?:js|css)$/.test(path) ? assets : extras).add(new URL(path, url).href);
+    }
+    await cache.put(url, page);
+  }));
+  // The build lists every JS chunk and local workout graphic, including equipment a first visit never opens.
+  const manifest = await fetch(new URL('offline-assets.json', workoutPage), { cache: 'reload' });
+  if (!manifest.ok) throw new Error('Could not cache offline workout assets');
+  for (const path of await manifest.json()) assets.add(new URL(path, workoutPage).href);
+  await cache.addAll([...assets]);
+  await Promise.all([...extras].map((url) => cache.add(url).catch(() => {})));
   if (!self.registration.active) self.skipWaiting(); // only the very first worker takes over at once; an update waits for the tabs to close
 })()));
 self.addEventListener('activate', (e) => e.waitUntil(self.clients.claim().then(() => caches.keys()).then((ks) => Promise.all(ks.filter((k) => k.startsWith('a2-app-') && k !== CACHE).map((k) => caches.delete(k))))));
@@ -22,7 +33,14 @@ self.addEventListener('fetch', (e) => {
   const req = e.request, url = new URL(req.url);
   if (req.method !== 'GET' || url.origin !== location.origin) return;
   const put = (res) => { if (res.ok) { const copy = res.clone(); caches.open(CACHE).then((c) => c.put(req, copy)); } return res; };
-  if (req.mode === 'navigate') { e.respondWith(fetch(req).then(put).catch(() => caches.match(req, { ignoreSearch: true }).then((r) => r || caches.match('./')))); return; }
+  if (req.mode === 'navigate') {
+    const fallback = url.pathname === new URL(coachPage).pathname ? coachPage : workoutPage;
+    e.respondWith(fetch(req).then(put).catch(async () => {
+      const cache = await caches.open(CACHE);
+      return await cache.match(req, { ignoreSearch: true }) || cache.match(fallback);
+    }));
+    return;
+  }
   if (url.pathname.includes('/assets/')) { e.respondWith(caches.match(req).then((r) => r || fetch(req).then(put))); return; }
   e.respondWith(caches.match(req).then((r) => { const net = fetch(req).then(put).catch(() => r); return r || net; }));
 });

@@ -10,10 +10,10 @@
  *
  * Plain-words rules: docs/engine/DATA-MODEL.md §4–6.
  */
-import { SCHEMA, type Action, type AnyRecord, type Kind, type RecordOf, type Source } from './model';
+import { SCHEMA, type Action, type AnyRecord, type Kind, type RecordOf, type ReceiptState, type Source } from './model';
 import { EngineError, planOps, planUndo, type Conflict, type Ctx, type Op } from './plan';
 import { deviceTz } from './time';
-import { done, newId, req } from './util';
+import { deepEqual, done, newId, req } from './util';
 import { MIGRATIONS, migrateRecord } from './migrations';
 
 export const DB_NAME = 'a2.data';
@@ -28,6 +28,10 @@ export interface ActionInput {
   id?: string; type: string; label: string; source?: Source; ops: Op[];
   /** restore's "replace": also soft-delete every live record the ops don't name, decided inside the write's transaction */
   deleteOthers?: boolean;
+  /** Original receipts are imported atomically with the restored records. */
+  restoreActions?: Action[];
+  /** Keep the pre-change recovery copy only when the action itself commits. */
+  snapshotBefore?: string;
 }
 export type SaveState = 'pending' | 'saved' | 'failed';
 export interface Result {
@@ -91,7 +95,7 @@ export class Engine {
     const idb = o.idb ?? globalThis.indexedDB;
     const db = await openDb(idb, o.name ?? DB_NAME);
     const e = new Engine(db, o.now ?? Date.now, o.tz ?? deviceTz, o.historySize ?? 300);
-    db.onversionchange = () => db.close();
+    db.onversionchange = () => e.close();
     await e.migrate();
     await e.reload();
     if (typeof BroadcastChannel !== 'undefined') {
@@ -101,7 +105,7 @@ export class Engine {
     return e;
   }
 
-  close() { this.channel?.close(); this.db.close(); }
+  close() { this.channel?.close(); this.channel = null; this.db.close(); }
 
   // ── reading ─────────────────────────────────────────────
 
@@ -119,6 +123,8 @@ export class Engine {
   failures() { return [...this.failed.entries()].map(([id, f]) => ({ id, label: f.input.label, error: f.error })); }
   /** A save is waiting or failed (waiting for Retry): never say "saved", never apply an app update or reload. */
   busy(): boolean { return [...this.states.values()].some((s) => s === 'pending') || this.failed.size > 0; }
+  /** Wait for queued workout and food writes before navigating away from their screen. */
+  async readyToLeave(): Promise<boolean> { await this.queue; return !this.busy(); }
   subscribe(fn: () => void): () => void { this.listeners.add(fn); return () => { this.listeners.delete(fn); }; }
   private emit() { for (const l of this.listeners) { try { l(); } catch { /* a listener's own problem */ } } }
 
@@ -175,8 +181,10 @@ export class Engine {
     this.emit();
     const result = this.commit(full).then(async (r) => {
       this.pendingInputs.delete(id);
-      // already written before: the change shown at once may be older than the database, so show the database
-      if (r.status === 'duplicate') await this.reload();
+      // A guarded update can lose a race after it was optimistically displayed.
+      const guardedMiss = (r.status === 'saved' || r.status === 'noop') && full.ops.some(op =>
+        op.op === 'update' && (op.ifUnset || op.ifMatches) && !r.action?.changes.some(change => change.id === op.id));
+      if (r.status === 'duplicate' || guardedMiss) await this.reload();
       if (r.status === 'failed') {
         this.states.set(id, 'failed');
         this.failed.set(id, { input: full, error: r.error! });
@@ -201,10 +209,13 @@ export class Engine {
     if (this.readOnly) return { status: 'failed', error: new EngineError('readOnly', 'This data was saved by a newer Aven 2. Update the app first.') };
     const source = input.source ?? 'tap';
     let tx: IDBTransaction;
-    try { tx = this.db.transaction(['records', 'actions'], 'readwrite'); } catch (e) { return { status: 'failed', error: asEngineError(e) }; }
+    const stores = ['records', 'actions', 'meta'];
+    if (input.snapshotBefore) stores.push('snapshots');
+    try { tx = this.db.transaction(stores, 'readwrite'); } catch (e) { return { status: 'failed', error: asEngineError(e) }; }
     const finished = done(tx);
-    const outcome: { r?: Result; written?: Rec[] } = {};
+    const outcome: { r?: Result; written?: Rec[]; importedHistory?: boolean } = {};
     try {
+      await this.checkSchema(tx);
       const recs = tx.objectStore('records'), acts = tx.objectStore('actions');
       if (await req(acts.get(id))) { outcome.r = { status: 'duplicate' }; }
       else {
@@ -220,9 +231,35 @@ export class Engine {
           ops = [...ops, ...others.map((r): Op => ({ op: 'delete', id: r.id, ifExists: true }))];
         }
         const planned = planOps(ops, cur as Map<string, never>, ctx);
-        if (!planned.changes.length) outcome.r = { status: 'noop' };
+        const receiptStates: ReceiptState[] = [];
+        if (input.restoreActions?.length) {
+          const stamps = new Map(ops.flatMap(op => op.op === 'put' ? [[op.record.id, op.record.stamp] as const] : []));
+          for (const original of input.restoreActions) {
+            if (original.id === id) throw new EngineError('invalid', 'The restore ID conflicts with an original action.');
+            const previous = await req(acts.get(original.id)) as Action | undefined;
+            if (previous) {
+              if (!deepEqual({ ...previous, undoneBy: null }, { ...original, undoneBy: null }))
+                throw new EngineError('invalid', 'These backups contain different actions with the same ID.');
+              // Adopt an Undo/Redo only when this restore selected the same state of its records.
+              const copied = input.deleteOthers || (original.changes.length > 0 && original.changes.every(ch => {
+                const stamp = stamps.get(ch.id);
+                return !!stamp && (planned.next.get(ch.id) ?? cur.get(ch.id))?.stamp === stamp;
+              }));
+              if (copied && previous.undoneBy !== original.undoneBy) {
+                receiptStates.push({ id: original.id, before: previous.undoneBy ?? null, after: original.undoneBy ?? null });
+                acts.put(original);
+                outcome.importedHistory = true;
+              }
+            } else {
+              acts.add(original);
+              outcome.importedHistory = true;
+            }
+          }
+        }
+        if (!planned.changes.length && !outcome.importedHistory) outcome.r = { status: 'noop' };
         else {
-          const action: Action = { id, at: ctx.now, tz: ctx.tz, source, type: input.type, label: input.label, changes: planned.changes };
+          if (input.snapshotBefore) await this.storeSnapshot(tx, input.snapshotBefore);
+          const action: Action = { id, at: ctx.now, tz: ctx.tz, source, type: input.type, label: input.label, changes: planned.changes, ...(receiptStates.length ? { receiptStates } : {}) };
           const written = [...planned.next.values()] as unknown as Rec[];
           for (const r of written) recs.put(r);
           acts.put(action);
@@ -236,6 +273,7 @@ export class Engine {
       return { status: 'failed', error: asEngineError(e) };
     }
     try { await finished; } catch (e) { return { status: 'failed', error: asEngineError(e) }; }
+    if (outcome.importedHistory) await this.reload();
     if (outcome.r!.status === 'saved') this.afterWrite(outcome.r!.action!, outcome.written!);
     else if (outcome.r!.status === 'duplicate') await this.reload();
     return outcome.r!;
@@ -243,7 +281,9 @@ export class Engine {
 
   private afterWrite(action: Action, written: Rec[]) {
     for (const r of written) this.records.set(r.id, r);
-    this.history = [action, ...this.history].slice(0, this.historySize);
+    this.history = [action, ...this.history.filter((a) => a.id !== action.id)].slice(0, this.historySize);
+    // Reapply later optimistic edits to the newly confirmed values before notifying the page.
+    for (const input of this.pendingInputs.values()) if (input.id !== action.id) this.overlay(input);
     this.channel?.postMessage({ action: action.id });
     this.emit();
   }
@@ -264,10 +304,11 @@ export class Engine {
   private async writeUndo(id: string, target: string, source: Source, skip: boolean): Promise<Result> {
     if (this.readOnly) return { status: 'failed', error: new EngineError('readOnly', 'This data was saved by a newer Aven 2.') };
     let tx: IDBTransaction;
-    try { tx = this.db.transaction(['records', 'actions'], 'readwrite'); } catch (e) { return { status: 'failed', error: asEngineError(e) }; }
+    try { tx = this.db.transaction(['records', 'actions', 'meta'], 'readwrite'); } catch (e) { return { status: 'failed', error: asEngineError(e) }; }
     const finished = done(tx);
     let result: Result;
     try {
+      await this.checkSchema(tx);
       const recs = tx.objectStore('records'), acts = tx.objectStore('actions');
       if (await req(acts.get(id))) result = { status: 'duplicate' };
       else {
@@ -277,10 +318,22 @@ export class Engine {
         for (const ch of action.changes) cur.set(ch.id, (await req(recs.get(ch.id))) as Rec | undefined);
         const ctx = this.ctx(id, source);
         const planned = planUndo(action, cur as Map<string, never>, ctx, skip);
+        const receipts: Action[] = [], receiptStates: ReceiptState[] = [];
+        for (const state of action.receiptStates ?? []) {
+          const receipt = await req(acts.get(state.id)) as Action | undefined;
+          if (!receipt || (receipt.undoneBy ?? null) !== state.after) {
+            planned.conflicts.push({ id: state.id, field: 'undoneBy', expected: state.after, actual: receipt?.undoneBy ?? null });
+            continue;
+          }
+          if (state.before === null) delete receipt.undoneBy; else receipt.undoneBy = state.before;
+          receipts.push(receipt);
+          receiptStates.push({ id: state.id, before: state.after, after: state.before });
+        }
         if (planned.conflicts.length && !skip) result = { status: 'conflict', conflicts: planned.conflicts };
-        else if (!planned.changes.length) result = { status: 'noop', conflicts: planned.conflicts };
+        else if (!planned.changes.length && !receiptStates.length) result = { status: 'noop', conflicts: planned.conflicts };
         else {
-          const undoAction: Action = { id, at: ctx.now, tz: ctx.tz, source, type: 'undo', label: `Undo: ${action.label}`, undoes: target, changes: planned.changes };
+          const undoAction: Action = { id, at: ctx.now, tz: ctx.tz, source, type: 'undo', label: `Undo: ${action.label}`, undoes: target, changes: planned.changes, ...(receiptStates.length ? { receiptStates } : {}) };
+          for (const receipt of receipts) acts.put(receipt);
           for (const r of planned.next.values()) recs.put(r);
           acts.put(undoAction);
           acts.put({ ...action, undoneBy: id });
@@ -308,15 +361,22 @@ export class Engine {
 
   /** A last-known-good copy of everything, kept before anything risky (migration, restore, import). */
   async snapshot(reason: string): Promise<Snapshot> {
-    const tx = this.db.transaction(['records', 'snapshots'], 'readwrite');
+    this.requireWritable();
+    const tx = this.db.transaction(['records', 'snapshots', 'meta'], 'readwrite');
     const finished = done(tx);
+    await this.checkSchema(tx);
+    const snap = await this.storeSnapshot(tx, reason);
+    await finished;
+    return snap;
+  }
+
+  private async storeSnapshot(tx: IDBTransaction, reason: string): Promise<Snapshot> {
     const records = (await req(tx.objectStore('records').getAll())) as AnyRecord[];
     const store = tx.objectStore('snapshots');
     const old = ((await req(store.getAll())) as Snapshot[]).sort((a, b) => a.seq - b.seq);
     const snap: Snapshot = { id: newId('k'), seq: (old.at(-1)?.seq ?? 0) + 1, at: this.now(), reason, schema: SCHEMA, records };
     store.put(snap);
     for (const s of old.slice(0, Math.max(0, old.length + 1 - SNAPSHOTS_KEPT))) store.delete(s.id);
-    await finished;
     return snap;
   }
   async snapshots(): Promise<Snapshot[]> {
@@ -344,19 +404,46 @@ export class Engine {
     await finished;
   }
 
+  /** Schema, originals and receipts from the same committed point in time. */
+  async storedBackup(): Promise<{ schema: number; records: AnyRecord[]; actions: Action[] }> {
+    const tx = this.db.transaction(['meta', 'records', 'actions'], 'readonly');
+    const [schema, records, actions] = await Promise.all([
+      req(tx.objectStore('meta').get('schema')), req(tx.objectStore('records').getAll()), req(tx.objectStore('actions').index('at').getAll()),
+    ]);
+    return { schema, records, actions };
+  }
+
+  private async checkSchema(tx: IDBTransaction) {
+    const schema = await req(tx.objectStore('meta').get('schema'));
+    if (schema > SCHEMA) this.readOnly = true;
+    this.requireWritable();
+  }
+
+  private requireWritable() {
+    if (this.readOnly) throw new EngineError('readOnly', 'This data was saved by a newer Aven 2. Update the app first.');
+  }
+
   /** Every record as the database has it (only saved changes: for backups). */
   async storedRecords(): Promise<AnyRecord[]> { return (await req(this.db.transaction('records').objectStore('records').getAll())) as AnyRecord[]; }
+  /** Read an action and the current versions of the records it touched from one committed snapshot. */
+  async storedChange(id: string): Promise<{ action: Action; records: (AnyRecord | undefined)[] } | undefined> {
+    const tx = this.db.transaction(['actions', 'records'], 'readonly');
+    const action = await req(tx.objectStore('actions').get(id)) as Action | undefined;
+    if (!action) return;
+    const records = await Promise.all(action.changes.map((change) => req(tx.objectStore('records').get(change.id))));
+    return { action, records };
+  }
   /** Every action ever written, oldest first (for backups). */
   async allActions(): Promise<Action[]> { return (await req(this.db.transaction('actions').objectStore('actions').index('at').getAll())) as Action[]; }
 
   async meta<T>(key: string): Promise<T | undefined> { return (await req(this.db.transaction('meta').objectStore('meta').get(key))) as T | undefined; }
-  async setMeta(key: string, value: unknown) { const tx = this.db.transaction('meta', 'readwrite'); tx.objectStore('meta').put(value, key); await done(tx); }
+  async setMeta(key: string, value: unknown) { this.requireWritable(); const tx = this.db.transaction('meta', 'readwrite'); await this.checkSchema(tx); tx.objectStore('meta').put(value, key); await done(tx); }
 
 }
 
 /** Aven 2's "delete everything": only its own databases and `a2` keys. Never anything else on the site. */
-export async function deleteEverything(idb: IDBFactory = globalThis.indexedDB, ls: Storage | undefined = globalThis.localStorage, name = DB_NAME): Promise<void> {
+export async function deleteEverything(idb: IDBFactory = globalThis.indexedDB, ls: Storage | undefined = globalThis.localStorage, name = DB_NAME, onBlocked?: () => void): Promise<void> {
   if (!name.startsWith('a2')) throw new Error('Aven 2 only deletes a2 databases');
-  await new Promise<void>((res, rej) => { const r = idb.deleteDatabase(name); r.onsuccess = () => res(); r.onerror = () => rej(r.error); r.onblocked = () => res(); });
+  await new Promise<void>((res, rej) => { const r = idb.deleteDatabase(name); r.onsuccess = () => res(); r.onerror = () => rej(r.error); r.onblocked = () => onBlocked?.(); });
   if (ls) for (const k of Object.keys(ls)) if (k.startsWith('a2')) ls.removeItem(k);
 }

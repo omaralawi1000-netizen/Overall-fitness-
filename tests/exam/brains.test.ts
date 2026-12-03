@@ -37,6 +37,11 @@ const arm = (setup: string, tuning: [number, number][], gate: [number, number][]
 });
 
 describe('the brain qualification', () => {
+  it('requires completed answers and scored items before qualifying a model', () => {
+    expect(verdict({ short: arm('candidate', [], [], { answers: 0 }) }).passes).toBe(false);
+    expect(verdict({ short: arm('candidate', [[1,1]], [], { answers: 0 }) }).passes).toBe(false);
+    expect(verdict({ short: arm('candidate', [], []) }).passes).toBe(false);
+  });
   it('names and rebuilds a brain setup, and refuses a malformed one', () => {
     expect(brainSetupName('claude-opus-5-5', 'short', 'high')).toBe('claude-opus-5-5~short~high');
     expect(brainSetup('claude-opus-5-5~short~high')).toMatchObject({ quick: 'claude-opus-5-5', deep: 'claude-opus-5-5', effort: 'high', rules: LIGHT_RULES, guard: true });

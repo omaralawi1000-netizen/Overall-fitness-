@@ -222,6 +222,9 @@ Build notes: the old 6-step form (`Onboarding.tsx`) and `starter.ts` become the 
 
 ## 8. The exam
 
+**3 December 2026.** The app exam runs the same send and follow-up paths as the phone. For new yardstick runs, `m02.applied-offer-turn2` checks that the athlete actually got the calorie target offered on the previous turn. `m05.foods-turn1` and `m05.eggs-turn2` check the two original foods and the subsequent egg correction on their respective turns. Older reports used `m02.done`, `m05.both` and `m05.fix`, which could award credit for an unrelated write. Regenerate or rescore before comparing those items. A dry qualification writes its simulated verdict under `dry/`.
+
+
 The exam proves the Coach is good before Omar sees it, and that each change made it better, not just different.
 
 ### Cheap models first (Omar, 12 Nov 2026 10:48; replaces "Fable for everything" and reorders the reset plan below)

@@ -15,11 +15,11 @@ export function kappa(pairs: { omar: Outcome; judge: Outcome }[]): { kappa: numb
   const agree = pairs.filter((p) => p.omar === p.judge).length;
   const po = agree / n;
   const pe = cats.reduce((s, c) => s + (pairs.filter((p) => p.omar === c).length / n) * (pairs.filter((p) => p.judge === c).length / n), 0);
-  return { kappa: pe === 1 ? (po === 1 ? 1 : 0) : (po - pe) / (1 - pe), agree, n };
+  return { kappa: pe === 1 ? NaN : (po - pe) / (1 - pe), agree, n };
 }
 
 /** the brief's three bands */
-export const band = (k: number): 'decide' | 'triage' | 'fix the rubric' => (k >= 0.75 ? 'decide' : k >= 0.6 ? 'triage' : 'fix the rubric');
+export const band = (k: number): 'decide' | 'triage' | 'fix the rubric' | 'indeterminate' => (!Number.isFinite(k) ? 'indeterminate' : k >= 0.75 ? 'decide' : k >= 0.6 ? 'triage' : 'fix the rubric');
 
 /**
  * Length bias: among pairs where someone picked a side and the two answers differ in length by more than 20 %, how often

@@ -15,6 +15,7 @@
 //      EXAM_OUT           the folder (default reference/brains/<date>-<model>[-effort]; gitignored)
 // A stopped qualification resumes for free: saved answers and verdicts are never paid for twice. A model already in BRAINS
 // runs with its notes; verdict.md lists where to tune next (its own misses against shared ones).
+import { requiredAnswers } from '../v2/expected-answers';
 import { it } from 'vitest';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
@@ -23,7 +24,7 @@ import { CATCH } from '../yardstick/catch-lists';
 import { GATE } from '../yardstick/gate-lists';
 import { CASES } from '../v2/cases';
 import { isBigTask } from '../../src/coach/route';
-import { addMisses, brainSetupName, gaps, newestAnswers, readCaution, readMisses, readReport, verdict, verdictMd, type Arm } from './qualify-lib';
+import { addMisses, brainSetupName, gaps, readCaution, readMisses, readReport, verdict, verdictMd, type Arm } from './qualify-lib';
 
 const MODEL = process.env.EXAM_BRAIN ?? '';
 const EFFORT = (process.env.EXAM_BRAIN_EFFORT || undefined) as Effort | undefined;
@@ -45,6 +46,7 @@ function step(file: string, env: Record<string, string>) {
 }
 
 it('qualifies a model as the Coach brain', () => {
+  if (!Number.isSafeInteger(RUNS) || RUNS < 1) throw new Error('EXAM_RUNS must be a positive whole number');
   if (!MODEL) throw new Error('set EXAM_BRAIN to the model id');
   if (!RULES.length) throw new Error('EXAM_BRAIN_RULES must name full, short or both');
   if (!SETS.length) throw new Error('EXAM_BRAIN_SET must be tuning, gate or both');
@@ -72,7 +74,7 @@ it('qualifies a model as the Coach brain', () => {
       return [set, readFileSync(`${reports}/${set === 'gate' ? 'catch-report-gate.md' : 'catch-report.md'}`, 'utf8')] as const;
     });
     // a run counts only when every case of every setup was answered and scored: run again to fill the gaps (saved work is kept)
-    const rows = newestAnswers(readFileSync(`${answers}/answers.jsonl`, 'utf8'));
+    const rows = requiredAnswers(answers, r => setups.includes(r.setup) && wanted.includes(r.id));
     const missing = gaps(rows, setups, wanted, mds.map(([, md]) => md));
     if (missing.length) throw new Error(`run ${run} is incomplete, so no verdict: ${missing.slice(0, 8).join('; ')}${missing.length > 8 ? ` (and ${missing.length - 8} more)` : ''}. Run the same command again.`);
     for (const [set, md] of mds) {
@@ -81,7 +83,7 @@ it('qualifies a model as the Coach brain', () => {
     }
     // both sets' verdicts go in one file; each item counts once per run
     const vfile = `${reports}/catch-verdicts.jsonl`;
-    const misses = existsSync(vfile) ? readMisses(readFileSync(`${answers}/answers.jsonl`, 'utf8'), readFileSync(vfile, 'utf8'), [JUDGE], process.env.CATCH_EFFORT ?? 'low') : {};
+    const misses = existsSync(vfile) ? readMisses(rows.map(r => JSON.stringify(r)).join('\n'), readFileSync(vfile, 'utf8'), [JUDGE], process.env.CATCH_EFFORT ?? 'low') : {};
     for (const [setup, missed] of Object.entries(misses)) { const arm = arms.get(setup); if (arm) addMisses(arm, missed); }
     // cost and wait of the newest answers only: the ones that were scored
     for (const a of rows) {
@@ -93,6 +95,9 @@ it('qualifies a model as the Coach brain', () => {
   const byRules = Object.fromEntries(RULES.map((r) => [r, arms.get(brainSetupName(MODEL, r, EFFORT))!]));
   const v = verdict(byRules, currentName ? arms.get(currentName) : undefined);
   const md = verdictMd(MODEL, v, [...arms.values()], { date: DATE, runs: RUNS, folder: OUT, cases: `${TIER === 'big' ? 'the big-tier ' : ''}${SETS.join(' and ')}` });
-  writeFileSync(`${OUT}/verdict.md`, `${md}\n`);
-  console.log(`\n${md}\n\nverdict: ${OUT}/verdict.md${existsSync(`${OUT}/run1/ledger.jsonl`) ? '' : ' (dry)'}`);
+  const reportDir = DRY ? OUT + '/dry' : OUT;
+  mkdirSync(reportDir, { recursive: true });
+  const report = DRY ? md.replace(/^# /, '# Dry run (simulated answers) — ') : md;
+  writeFileSync(`${reportDir}/verdict.md`, `${report}\n`);
+  console.log(`\n${report}\n\nverdict: ${reportDir}/verdict.md`);
 });

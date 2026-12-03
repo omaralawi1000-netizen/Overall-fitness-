@@ -13,8 +13,10 @@
  * Claude: AVEN_ANTHROPIC_KEY (Omar's PC) or ANTHROPIC_API_KEY. Nothing here prints a key or a header.
  */
 import Anthropic from '@anthropic-ai/sdk';
-import { appendFileSync, existsSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { createHash } from 'node:crypto';
+import { appendFileSync, existsSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { createHash, randomUUID } from 'node:crypto';
+import { basename, dirname, join } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
 
 // ── prices ──
 export interface Price {
@@ -57,7 +59,7 @@ export const PRICES: Record<string, Price> = {
 
 export class SpendCapError extends Error {}
 /** status: the HTTP status; 0 = the model answered but refused or was cut off (usage then holds its bill); -1 = network; -2 = unreadable; -3 = missing. */
-export class CallError extends Error { constructor(public status: number, msg: string, public usage?: Usage) { super(msg); } }
+export class CallError extends Error { usd = 0; constructor(public status: number, msg: string, public usage?: Usage) { super(msg); } }
 
 /**
  * Today by the real clock. The exam fakes Date to each conversation's "now" (Oct/Nov 2026), so the price check must not
@@ -91,22 +93,69 @@ export function estimate(model: string, body: GeminiBody, maxOut: number): numbe
 // ── the ledger ──
 /** key: set on a batch answer (`<batch>|<id>`), so collecting the same batch twice never bills an answer twice */
 export interface LedgerEntry { at: string; model: string; purpose: string; usd: number; usage: Usage; ok: boolean; key?: string }
+type Balance = { spent: number; keys: Map<string, LedgerEntry> };
 export class Ledger {
-  spent = 0;
-  private keys = new Set<string>();
-  constructor(public file: string, public capUsd: number) {
-    if (!(capUsd > 0)) throw new SpendCapError('a spend cap is required');
-    if (existsSync(file)) for (const line of readFileSync(file, 'utf8').split('\n')) if (line.trim()) { const e = JSON.parse(line) as LedgerEntry; this.spent += e.usd; if (e.key) this.keys.add(e.key); }
+  readonly file: string;
+  constructor(file: string, public capUsd: number) {
+    if (!(capUsd > 0) || !Number.isFinite(capUsd)) throw new SpendCapError('a finite spend cap is required');
+    this.file = existsSync(file) ? realpathSync(file) : join(realpathSync(dirname(file)), basename(file));
   }
-  has(key: string): boolean { return this.keys.has(key); }
-  /** Throws before a call that could cross the cap. */
-  check(usd: number, what: string): void {
-    if (this.spent + usd > this.capUsd) throw new SpendCapError(`stopped before ${what}: $${this.spent.toFixed(2)} spent, this call could cost up to $${usd.toFixed(3)}, cap $${this.capUsd}`);
+  /** The OS releases SQLite's lock even if a process dies. JSONL remains the portable, authoritative ledger. */
+  private locked<T>(work: (balance: Balance) => T): T {
+    const lock = new DatabaseSync(this.file + '.lock.sqlite');
+    try {
+      lock.exec('PRAGMA busy_timeout=10000; BEGIN IMMEDIATE;');
+      const balance: Balance = { spent: 0, keys: new Map() };
+      const rows = existsSync(this.file) ? readFileSync(this.file, 'utf8') : '';
+      for (const line of rows.split('\n')) {
+        if (!line.trim()) continue;
+        const row = JSON.parse(line) as LedgerEntry;
+        if (!Number.isFinite(row.usd)) throw new SpendCapError('invalid spend entry in ledger');
+        balance.spent += row.usd;
+        if (row.key) balance.keys.set(row.key, row);
+      }
+      if (balance.spent < -1e-8) throw new SpendCapError('ledger has a negative balance; reconcile its reservations first');
+      balance.spent = Math.max(0, balance.spent);
+      const result = work(balance);
+      lock.exec('COMMIT;');
+      return result;
+    } finally { lock.close(); }
   }
+  private append(rows: LedgerEntry[]) {
+    for (const row of rows) if (!Number.isFinite(row.usd)) throw new SpendCapError('invalid ledger charge');
+    appendFileSync(this.file, rows.map(row => JSON.stringify(row) + '\n').join(''), { flush: true });
+  }
+  private requireFunds(spent: number, usd: number, what: string): void {
+    if (!Number.isFinite(usd) || usd < 0 || spent + usd > this.capUsd)
+      throw new SpendCapError(`stopped before ${what}: $${spent.toFixed(2)} spent, this call could cost up to $${usd.toFixed(3)}, cap $${this.capUsd}`);
+  }
+  get spent(): number { return this.locked(b => b.spent); }
+  has(key: string): boolean { return this.locked(b => b.keys.has(key)); }
+  check(usd: number, what: string): void { this.locked(b => this.requireFunds(b.spent, usd, what)); }
   record(e: LedgerEntry): void {
-    if (e.key) { if (this.keys.has(e.key)) return; this.keys.add(e.key); }
-    this.spent += e.usd;
-    appendFileSync(this.file, `${JSON.stringify(e)}\n`);
+    if (e.usd < 0) throw new SpendCapError('release the corresponding reservation to credit a ledger');
+    this.locked(b => { if (!e.key || !b.keys.has(e.key)) this.append([e]); });
+  }
+  reserve(e: LedgerEntry, key: string): void {
+    this.locked(b => {
+      if (b.keys.has(key)) throw new SpendCapError('this reservation already exists');
+      this.requireFunds(b.spent, e.usd, e.purpose);
+      this.append([{ ...e, key }]);
+    });
+  }
+  verifyReservation(key: string, usd: number): void {
+    this.locked(b => { if (b.keys.get(key)?.usd !== usd) throw new SpendCapError('this ledger does not hold the pending batch reservation'); });
+  }
+  /** Release only a reservation on this ledger. A real charge and its release are appended under one lock. */
+  settle(key: string, actual?: LedgerEntry): void {
+    if (actual && (!Number.isFinite(actual.usd) || actual.usd < 0)) throw new SpendCapError('invalid provider charge; worst-case reservation retained');
+    this.locked(b => {
+      const hold = b.keys.get(key), releaseKey = key.replace(/\|reserve$/, '|release');
+      if (!hold || key === releaseKey) throw new SpendCapError('missing ledger reservation');
+      if (b.keys.has(releaseKey)) return;
+      const release = { ...hold, at: new Date().toISOString(), purpose: hold.purpose + ' released', usd: -hold.usd, key: releaseKey };
+      this.append(actual ? [actual, release] : [release]);
+    });
   }
 }
 
@@ -233,10 +282,19 @@ export async function call(model: string, body: GeminiBody, o: CallOpts): Promis
   const maxOut = maxOutOf(model, body);
   const price = priceOf(model);
   let worst = estimate(model, body, maxOut);
-  o.ledger.check(worst, `${o.purpose} on ${model}`);
   // built before a dry run too, so a schema Claude would refuse shows up (free) in the dry run
   const req = model.startsWith('claude-') ? toClaude(model, body, o.effort ?? 'medium') : null;
-  if (o.dry) return o.dry(model, body);
+  if (o.dry) { o.ledger.check(worst, `${o.purpose} on ${model}`); return o.dry(model, body); }
+  let reservation: string | undefined;
+  const reserve = (why: string) => {
+    const key = `${randomUUID()}|reserve`;
+    o.ledger.reserve(entry(model, why, worst, NO_USAGE, true), key);
+    reservation = key;
+  };
+  const settle = (charge?: LedgerEntry) => {
+    if (reservation) { o.ledger.settle(reservation, charge); reservation = undefined; }
+  };
+  reserve(`${o.purpose} on ${model}`);
   let reply: GeminiReply;
   let paused = 0;
   try {
@@ -248,13 +306,13 @@ export async function call(model: string, body: GeminiBody, o: CallOpts): Promis
       for (let n = 0; msg.stop_reason === 'pause_turn'; n++) {
         const u = claudeUsage(msg);
         paused += costOf(price, u);
-        o.ledger.record(entry(model, `${o.purpose} (paused, page ${n + 1})`, costOf(price, u), u, true));
+        settle(entry(model, `${o.purpose} (paused, page ${n + 1})`, costOf(price, u), u, true));
         if (n >= 3) throw new CallError(0, 'the web search was still paused after 3 continuations');
         req.messages = [...req.messages, { role: 'assistant', content: msg.content as Anthropic.ContentBlockParam[] }];
         // (priced as the request that is really sent: the original plus every paused page and its search results)
         const grown: GeminiBody = { ...body, contents: [...body.contents, { role: 'model', parts: [{ text: JSON.stringify(req.messages.slice(-(n + 1))) }] }] };
         worst = estimate(model, grown, maxOut);
-        o.ledger.check(worst, `${o.purpose} on ${model} (continuing a paused search)`);
+        reserve(`${o.purpose} on ${model} (continuing a paused search)`);
         msg = await c.messages.create(req).catch(apiError);
       }
       reply = claudeReply(msg);
@@ -263,13 +321,15 @@ export async function call(model: string, body: GeminiBody, o: CallOpts): Promis
     } else reply = geminiReply(await geminiPost(`models/${encodeURIComponent(model)}:generateContent`, body, o));
   } catch (e) {
     // a refused or cut-off Claude answer is still billed: its real token counts ride on the error
-    if (e instanceof CallError && e.usage) o.ledger.record(entry(model, o.purpose, costOf(price, e.usage), e.usage, false));
+    if (e instanceof CallError && e.usage) settle(entry(model, o.purpose, costOf(price, e.usage), e.usage, false));
     // (an answer lost on the way back may still be billed: its worst case is counted, so retries can never pass the cap)
-    else if (maybeBilled(e)) o.ledger.record(entry(model, `${o.purpose}: no answer (${(e as Error).message.slice(0, 80)}), may still be billed: worst case counted`, worst, NO_USAGE, false));
+    else if (maybeBilled(e)) settle(entry(model, `${o.purpose}: no answer (${(e as Error).message.slice(0, 80)}), may still be billed: worst case counted`, worst, NO_USAGE, false));
+    else settle();
+    if (e instanceof CallError) e.usd = paused + (e.usage ? costOf(price, e.usage) : maybeBilled(e) ? worst : 0);
     throw e;
   }
   reply.usd = costOf(price, reply.usage);
-  o.ledger.record(entry(model, o.purpose, reply.usd, reply.usage, true));
+  settle(entry(model, o.purpose, reply.usd, reply.usage, true));
   reply.usd += paused;
   return reply;
 }
@@ -332,7 +392,9 @@ async function geminiPost(path: string, body: unknown, o: Pick<CallOpts, 'fetchF
   // (a dropped connection or a timeout is a CallError(-1) like any other network failure, so the callers' retries apply)
   const res: any = await f(`${API}/${path}${q}`, { method, headers, ...(method === 'POST' ? { body: JSON.stringify(body) } : {}), ...(o.dispatcher ? { dispatcher: o.dispatcher } : {}), signal: AbortSignal.timeout(120_000) } as RequestInit)
     .catch((e: unknown) => { throw new CallError(-1, scrubKey(`network: ${String((e as Error)?.message ?? e).slice(0, 200)}`)); });
-  const data: any = await res.json().catch(() => null);
+  const data = await res.json().catch(() => null);
+  if (res.status === 200 && (!data || typeof data !== 'object' || Array.isArray(data)))
+    throw new CallError(-1, 'network: Gemini returned an unreadable HTTP 200 response');
   if (res.status !== 200) throw new CallError(res.status, scrubKey(`${res.status} ${String(data?.error?.message ?? '').slice(0, 200)}`));
   return data;
 }
@@ -371,7 +433,7 @@ const transient = (e: unknown) => e instanceof CallError && (e.status === -1 || 
 export type BatchResult = Map<string, GeminiReply | CallError>;
 
 /** A sent batch whose answers are not in yet: its handle, its reservation and the exact items it holds. */
-export interface PendingBatch { model: string; handle: string; reservedUsd: number; fingerprint: string; ids: string[]; purpose: string; at: string }
+export interface PendingBatch { ledgerFile?: string; reservationKey?: string; model: string; handle: string; reservedUsd: number; fingerprint: string; ids: string[]; purpose: string; at: string }
 const batchFingerprint = (model: string, xs: { id: string; sent: unknown }[]) =>
   createHash('sha256').update(JSON.stringify([model, ...[...xs].sort((a, b) => (a.id < b.id ? -1 : 1)).map((x) => [x.id, x.sent])])).digest('hex');
 
@@ -405,7 +467,7 @@ export function pendingBatches(model: string, jobDir: string): PendingBatch[] {
 
 /**
  * Sends every request as one batch and waits for all answers. The whole batch's worst case is checked against the cap
- * first and written to the ledger as a reservation the moment the batch is sent; each answer's real (discounted) cost is
+ * and reserved in the shared ledger before dispatch; each answer's real (discounted) cost is
  * written as it is read, then the reservation is released. So a run that stops while a batch is out still counts that
  * batch against the cap. With `jobDir`, the handle is kept on disk and the same batch (same model, same ids) is collected
  * on the next run instead of sent again. A poll that fails on the network or a 429/5xx is tried again until the wait
@@ -427,27 +489,47 @@ export async function callBatch(model: string, items: { id: string; body: Gemini
   const jobFile = o.jobDir ? `${o.jobDir}/batch-${model}-${fp.slice(0, 16)}.json` : null;
   const saved: PendingBatch | null = !o.dry && jobFile && existsSync(jobFile) ? JSON.parse(readFileSync(jobFile, 'utf8')) : null;
   const pending = saved && saved.fingerprint === fp ? saved : null;
-  if (!pending) o.ledger.check(worst, `${o.purpose}: a batch of ${items.length} on ${model}`); // (a pending one is already reserved)
   const out: BatchResult = new Map();
-  if (o.dry) { for (const x of items) out.set(x.id, o.dry(model, x.body)); return out; }
+  if (o.dry) {
+    o.ledger.check(worst, `${o.purpose}: a batch of ${items.length} on ${model}`);
+    for (const x of items) out.set(x.id, o.dry(model, x.body));
+    return out;
+  }
+  if (!pending) o.ledger.check(worst, `${o.purpose}: a batch of ${items.length} on ${model}`);
+  const reservationKey = pending?.reservationKey ?? (pending ? `${pending.handle}|reserve` : `${randomUUID()}|reserve`);
+  if (saved && !pending) throw new SpendCapError('pending batch fingerprint differs; check the saved batch before resubmitting');
+  if (pending) {
+    if (pending.ledgerFile && pending.ledgerFile !== o.ledger.file) throw new SpendCapError('pending batch belongs to another ledger');
+    o.ledger.verifyReservation(reservationKey, pending.reservedUsd);
+    if (!pending.handle) throw new SpendCapError('batch submission is unconfirmed; reconcile the pending handle and reservation before resubmitting');
+  }
   const sleep = o.sleep ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)));
   const deadline = Date.now() + (o.maxWaitMs ?? 6 * 3600_000);
-  const reserve = (handle: string) => {
-    o.ledger.record({ ...entry(model, `${o.purpose}: reserved for batch ${handle}`, worst, NO_USAGE, true), key: `${handle}|reserve` });
-    if (jobFile) writeFileSync(jobFile, JSON.stringify({ model, handle, reservedUsd: worst, fingerprint: fp, ids: items.map((x) => x.id), purpose: o.purpose, at: new Date().toISOString() } satisfies PendingBatch));
+  const job = (handle: string): PendingBatch => ({ handle, model, reservedUsd: worst, fingerprint: fp,
+    ledgerFile: o.ledger.file, reservationKey, ids: items.map(x => x.id), purpose: o.purpose, at: new Date().toISOString() });
+  const saveHandle = (handle: string) => {
+    if (jobFile) {
+      const temp = `${jobFile}.${randomUUID()}.tmp`;
+      writeFileSync(temp, JSON.stringify(job(handle)), { flush: true });
+      renameSync(temp, jobFile);
+    }
     return handle;
   };
-  // (after the answers are in the ledger, or the job ended with none: the reservation is given back)
-  const release = (handle: string) => {
-    o.ledger.record({ ...entry(model, `${o.purpose}: reservation for batch ${handle} released`, -(pending?.reservedUsd ?? worst), NO_USAGE, true), key: `${handle}|release` });
-    if (jobFile) rmSync(jobFile, { force: true });
+  const release = () => {
+    o.ledger.settle(reservationKey);
+    if (jobFile && existsSync(jobFile)) {
+      const current = JSON.parse(readFileSync(jobFile, 'utf8')) as PendingBatch;
+      if ((current.reservationKey ?? `${current.handle}|reserve`) === reservationKey) rmSync(jobFile, { force: true });
+    }
   };
-  // (a send that failed on the network or a 5xx may still have made the batch, which would then be billed: its worst case
-  // is kept in the ledger, so the cap never forgets money that may be spent; a refusal (4xx, 429, 503, 529) made nothing)
   const send = async <T>(go: () => Promise<T>): Promise<T> => {
+    if (jobFile) writeFileSync(jobFile, JSON.stringify(job('')), { flag: 'wx', flush: true });
+    try { o.ledger.reserve(entry(model, `${o.purpose}: a batch of ${items.length} on ${model}`, worst, NO_USAGE, true), reservationKey); }
+    catch (e) { if (jobFile) rmSync(jobFile, { force: true }); throw e; }
     try { return await go(); }
     catch (e) {
-      if (maybeBilled(e)) o.ledger.record(entry(model, `${o.purpose}: a batch of ${items.length} may have been sent (${(e as Error).message.slice(0, 80)}); its worst case is kept`, worst, NO_USAGE, true));
+      // A failure after dispatch can be billed even when no handle reaches this process.
+      if (!maybeBilled(e)) release();
       throw e;
     }
   };
@@ -483,7 +565,7 @@ export async function callBatch(model: string, items: { id: string; body: Gemini
     // custom_id must match ^[a-zA-Z0-9_-]{1,64}$ ("cal:great-protein" would be refused): a hash of the id, mapped back below
     const cid = (x: string) => createHash('sha256').update(x).digest('hex').slice(0, 32);
     const byCid = new Map(items.map((x) => [cid(x.id), x.id]));
-    const id = pending?.handle ?? reserve((await send(() => c.messages.batches.create({ requests: reqs.map((x) => ({ custom_id: cid(x.id), params: x.req! })) }).catch(apiError))).id);
+    const id = pending?.handle ?? saveHandle((await send(() => c.messages.batches.create({ requests: reqs.map((x) => ({ custom_id: cid(x.id), params: x.req! })) }).catch(apiError))).id);
     if (pending) o.onPoll?.(`collecting batch ${id}, sent by an earlier run`);
     for (let b = await poll(() => c.messages.batches.retrieve(id).catch(apiError), id); b.processing_status !== 'ended'; b = await poll(() => c.messages.batches.retrieve(id).catch(apiError), id)) {
       if (Date.now() > deadline) throw new CallError(-1, `batch ${id} still running after the wait limit: it keeps running at Anthropic; ${later(id)}`);
@@ -496,7 +578,7 @@ export async function callBatch(model: string, items: { id: string; body: Gemini
       if (r.result.type === 'succeeded') { const msg = r.result.message; keep(id, itemId, () => claudeReply(msg)); }
       else out.set(itemId, new CallError(r.result.type === 'errored' ? -1 : -3, `batch item ${r.result.type}${r.result.type === 'errored' ? `: ${JSON.stringify(r.result.error).slice(0, 160)}` : ''}`));
     }
-    release(id);
+    release();
   } else {
     let job: any;
     if (pending) { o.onPoll?.(`collecting batch ${pending.handle}, sent by an earlier run`); job = await poll(() => geminiPost(pending.handle, null, o, 'GET'), pending.handle); }
@@ -505,7 +587,7 @@ export async function callBatch(model: string, items: { id: string; body: Gemini
         batch: { display_name: o.purpose.slice(0, 100), input_config: { requests: { requests: items.map((x) => ({ request: x.body, metadata: { key: x.id } })) } } },
       }, o));
       if (!job?.name) throw new CallError(-1, 'Gemini batch: no job name in the reply');
-      reserve(job.name);
+      saveHandle(job.name);
     }
     const name: string = pending?.handle ?? job.name;
     for (;;) {
@@ -517,7 +599,7 @@ export async function callBatch(model: string, items: { id: string; body: Gemini
       job = await poll(() => geminiPost(name, null, o, 'GET'), name);
     }
     const state = String(job?.metadata?.state ?? job?.state ?? '');
-    if (!/SUCCEEDED$/.test(state) && !job?.response) { release(name); throw new CallError(-1, `Gemini batch ${name} ended as ${state || 'unknown'}: ${JSON.stringify(job?.error ?? '').slice(0, 160)}`); }
+    if (!/SUCCEEDED$/.test(state) && !job?.response) { release(); throw new CallError(-1, `Gemini batch ${name} ended as ${state || 'unknown'}: ${JSON.stringify(job?.error ?? '').slice(0, 160)}`); }
     const list = geminiInlined(job);
     if (!list) throw new CallError(-1, `Gemini batch ${name}: no inline answers found (keys: ${Object.keys(job?.response ?? job ?? {}).join(', ')}): ${later(name)}`);
     list.forEach((r: any, i: number) => {
@@ -528,7 +610,7 @@ export async function callBatch(model: string, items: { id: string; body: Gemini
       if (r?.error || !r?.response) out.set(id, new CallError(Number(r?.error?.code) || -1, `batch item failed: ${JSON.stringify(r?.error ?? 'no response').slice(0, 160)}`));
       else keep(name, id, () => geminiReply(r.response));
     });
-    release(name);
+    release();
   }
   for (const x of items) if (!out.has(x.id)) out.set(x.id, new CallError(-3, 'no answer for this item in the batch results'));
   return out;

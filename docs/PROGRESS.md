@@ -1,5 +1,20 @@
 # Progress
 
+## Coach follow-up (3 Dec 2026)
+
+- A routine question gets a training decision. The model weighs the circumstances when a complaint merits outside help. A current on-device urgent follow-up can interrupt a stalled provider request.
+- Public research uses a separate search request and shows verified source links. Personal training advice can use the published answer alongside the athlete’s records.
+- Coach, Window and Fuel now read shared workout, target and food records. The test journeys cover two tabs, Undo, a stale shorter-workout offer, reloads and explicit private or guest conversations.
+- Pull requests run typechecking, the deterministic suites, production builds and Chromium journeys with synthetic athletes.
+
+## Living Coach implementation (2 Dec 2026)
+
+- Empty food and workout logs carry their coverage and dates. The Coach can use the athlete’s account of an unlogged session, individual sets, timed sleep intervals and weeks with enough recorded data. Window counts meals and completed workouts from saved entries.
+- A shorter workout preserves each performed set, including its reps and effort. The workout screen and Coach share the calculation for a 15-minute finish. Their preview, Apply and Undo paths have regressions for a second tab logging a set and reopening offline.
+- Moves recheck the routine and destination the athlete approved. An interrupted write has a persistent request ID. Exact water and bodyweight commands can run locally. Food clarifications retain separate advice and match the original meal before saving.
+- Future and temporary memories carry dates. Relevant foreground check-ins follow the agreed event, respect withdrawal, and expire. The week planner distinguishes total available days from lifting days alongside fixed sport.
+- The development scenario matrix has 100 A/B pairs. On 49 pairs, 132 state and routing checks passed, compared with 85 on the original revision. Independent AI review of the displayed answers found 66 pairs met the criteria, 23 partly met them, one missed and ten needed evidence beyond the replies. The browser exercised the missed water-retry case using its real saved request and Undo. The full repository suite passed 1,419 tests. Live-model quality, speech and physical phone usability remain separate checks. [Phone behavior and storage](coach/IN-APP.md)
+
 ## Session 1: repo setup (27 Oct 2026)
 Done:
 - docs/BRIEF.md saved word for word.

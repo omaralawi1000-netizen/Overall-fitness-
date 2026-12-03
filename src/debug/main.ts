@@ -3,13 +3,14 @@
  * backup, import from old Aven and read the report. Bare on purpose: no design, only a way to check the engine on a phone.
  * Uses only a2 storage.
  */
+import { migrateWindowWeights } from '../app/weights';
 import { Engine, deleteEverything, type Result } from '../engine/engine';
 import type { Session } from '../engine/model';
 import { CATALOG } from '../engine/data/exercises';
 import { dayKeyAt, deviceTz, fmtClock, fmtDurationLong } from '../engine/time';
 import { abandonSession, addSet, adjustRest, discardSession, elapsedMs, finishSession, openDrafts, pauseSession, restLeftMs, resumeSession, setsOf, skipRest, startSession, tickSet, untickSet, updateAllowed } from '../engine/workout';
 import { backupName, countKinds, exportBackup, parseBackup, previewRestore, restore, summarise, type BackupFile } from '../engine/backup';
-import { dryRun, mapOld, readOldBackup, readOldLocal, runImport, type Report } from '../engine/importOld';
+import { deviceSource, dryRun, mapOld, readOldBackup, readOldLocal, runImport, type Report } from '../engine/importOld';
 import { keepWhenUseful, usage } from '../engine/storage';
 import { understand, show } from '../engine/parse';
 
@@ -50,16 +51,16 @@ function renderWorkout(): string {
     const last = e.all('session').filter((x) => x.state !== 'discarded').sort((a, b) => (b.startedAt ?? 0) - (a.startedAt ?? 0))[0];
     return `<div class="row"><select id="ex">${COMMON.map((id) => `<option value="${id}">${esc(exName(id))}</option>`).join('')}</select>
       <button data-a="start">Start a workout</button></div>
-      ${last ? `<p class="muted">Last: ${esc(last.name)} on ${esc(last.day)} (${last.state}), ${fmtDurationLong(elapsedMs(last, Date.now()) / 1000)}</p>` : ''}`;
+      ${last ? `<p class="muted">Last: ${esc(last.name)} on ${esc(last.day)} (${esc(last.state)}), ${fmtDurationLong(elapsedMs(last, Date.now()) / 1000)}</p>` : ''}`;
   }
   const blocks = setsOf(e.allRecords(), s.id).map(({ slot, sets }) => `<p><b>${esc(exName(slot.exerciseId))}</b></p><ul>${sets.map((t, i) => {
-    const plan = t.planned ? `plan ${t.planned.reps ?? '?'} × ${t.planned.kg ?? '?'} kg` : 'no plan';
-    if (t.done) return `<li>Set ${i + 1}: <b>${t.done.reps ?? '–'} × ${t.done.kg ?? '–'} kg</b> <span class="muted">(${plan})</span> <button data-a="untick" data-id="${t.id}">Untick</button></li>`;
+    const plan = t.planned ? `plan ${esc(t.planned.reps ?? '?')} × ${esc(t.planned.kg ?? '?')} kg` : 'no plan';
+    if (t.done) return `<li>Set ${i + 1}: <b>${esc(t.done.reps ?? '–')} × ${esc(t.done.kg ?? '–')} kg</b> <span class="muted">(${plan})</span> <button data-a="untick" data-id="${esc(t.id)}">Untick</button></li>`;
     return `<li>Set ${i + 1}: <span class="muted">${plan}</span>
-      <span class="row"><input type="number" inputmode="decimal" step="0.5" id="kg-${t.id}" placeholder="kg" value="${t.planned?.kg ?? ''}">
-      <input type="number" inputmode="numeric" id="reps-${t.id}" placeholder="reps" value="${t.planned?.reps ?? ''}">
-      <button data-a="tick" data-id="${t.id}">✓ Tick</button></span></li>`;
-  }).join('')}</ul><button data-a="addset" data-id="${slot.id}">Add a set</button>`).join('');
+      <span class="row"><input type="number" inputmode="decimal" step="0.5" id="kg-${esc(t.id)}" placeholder="kg" value="${esc(t.planned?.kg ?? '')}">
+      <input type="number" inputmode="numeric" id="reps-${esc(t.id)}" placeholder="reps" value="${esc(t.planned?.reps ?? '')}">
+      <button data-a="tick" data-id="${esc(t.id)}">✓ Tick</button></span></li>`;
+  }).join('')}</ul><button data-a="addset" data-id="${esc(slot.id)}">Add a set</button>`).join('');
   const paused = s.state === 'paused';
   return `<p><b>${esc(s.name)}</b> · ${paused ? 'paused' : 'running'} · <span id="clock" class="muted"></span></p>
     <div id="rest"></div>
@@ -118,14 +119,14 @@ function renderHistory(): string {
   return `<ul>${list.map((x) => {
     const state = e.saveState(x.id);
     const tag = x.undoneBy ? ' <span class="muted">(undone)</span>' : '';
-    const btn = x.undoneBy ? '' : `<button data-u="${x.id}">Undo</button>`;
-    return `<li>${new Date(x.at).toLocaleTimeString()} · ${esc(x.label)}${tag} <span class="muted">${x.source}${state === 'pending' ? ' · saving…' : ''}</span> ${btn}</li>`;
+    const btn = x.undoneBy ? '' : `<button data-u="${esc(x.id)}">Undo</button>`;
+    return `<li>${new Date(x.at).toLocaleTimeString()} · ${esc(x.label)}${tag} <span class="muted">${esc(x.source)}${state === 'pending' ? ' · saving…' : ''}</span> ${btn}</li>`;
   }).join('')}</ul>`;
 }
 async function onUndo(id: string, skip = false) {
   const r = await e.undo(id, { skipConflicts: skip });
   message = explain(r, skip && r.conflicts?.length ? `Undone, except ${r.conflicts.length} newer change(s), left as they are.` : 'Undone.');
-  if (r.status === 'conflict') message += ` <button data-u2="${id}">Undo the rest</button>`;
+  if (r.status === 'conflict') message += ` <button data-u2="${esc(id)}">Undo the rest</button>`;
   render();
 }
 
@@ -133,6 +134,7 @@ async function onUndo(id: string, skip = false) {
 
 let pendingRestore: BackupFile | null = null;
 async function onExport() {
+  if (!e.readOnly) await migrateWindowWeights(e);
   const b = await exportBackup(e);
   const url = URL.createObjectURL(new Blob([JSON.stringify(b)], { type: 'application/json' }));
   const a = Object.assign(document.createElement('a'), { href: url, download: backupName() });
@@ -154,26 +156,33 @@ async function onRestore(mode: 'merge' | 'replace' | 'cancel') {
   pendingRestore = null;
   $('restore').innerHTML = '';
   if (!b || mode === 'cancel') return;
-  say(explain(await restore(e, b, mode), `Restored (${mode}). One Undo in the history takes it back.`));
+  const result = await restore(e, b, mode);
+  say(explain(result, result.action?.changes.length || result.action?.receiptStates?.length
+    ? `Restored (${mode}). One Undo in the history takes the changes back.` : 'Restored original action history. Your records already matched.'));
   void keepWhenUseful(e).then(() => status());
 }
 
 // ── import from old Aven ──────────────────────────────────
 
 let pendingImport: Report | null = null;
-function showReport(data: unknown, photos = 0, chat = 0) {
-  const m = mapOld(data, { now: Date.now(), tz: deviceTz(), photos, chat });
+function showReport(data: unknown, photos = 0, chat = 0, device?: string) {
+  const sourceName = deviceSource((data as { settings?: { name?: unknown } })?.settings?.name);
+  const localName = deviceSource(e.get<'settings'>('settings')?.name);
+  if (sourceName !== 'device:' && localName !== 'device:' && localName !== sourceName) {
+    pendingImport = null; $('import').textContent = 'The old Aven profile name differs from this profile. No data copied.'; return;
+  }
+  const m = mapOld(data, { now: Date.now(), tz: deviceTz(), photos, chat, device });
   const r = dryRun(e, m);
   pendingImport = r;
   $('import').innerHTML = `<p><b>Dry run (nothing written yet).</b> Old Aven holds ${esc(r.summary)}.</p>
-    <p>Will add <b>${r.toAdd}</b>; already here ${r.already}; deleted here before (stays deleted) ${r.deletedHere}.</p>
+    <p>Will add <b>${r.toAdd}</b>; refresh ${r.refresh.length}; remove ${r.remove.length} withdrawn notes; locally edited ${r.keptLocal}; already here ${r.already}; deleted here before (stays deleted) ${r.deletedHere}.</p>
     ${r.skipped.length ? `<p>Not brought over:</p><ul>${r.skipped.map((s) => `<li>${s.count} × ${esc(s.what)}: <span class="muted">${esc(s.why)}</span></li>`).join('')}</ul>` : ''}
-    <div class="row">${r.toAdd ? '<button data-i="go">Import now (one Undo takes it back)</button>' : ''}<button data-i="cancel">Close</button></div>`;
+    <div class="row">${r.toAdd || r.refresh.length || r.remove.length ? '<button data-i="go">Import now (one Undo takes it back)</button>' : ''}<button data-i="cancel">Close</button></div>`;
 }
 async function onImportLocal() {
   const data = readOldLocal();
   if (!data) { $('import').innerHTML = '<p class="bad">No old Aven data found on this phone in this browser.</p>'; return; }
-  showReport(data);
+  showReport(data, 0, 0, deviceSource(data?.settings?.name));
 }
 async function onImportFile(f: File) {
   const r = readOldBackup(await f.text());
@@ -214,7 +223,7 @@ function render() {
   $('workout').innerHTML = renderWorkout();
   $('history').innerHTML = renderHistory();
   const f = e.failures();
-  $('fail').innerHTML = (message ? `<p>${message}</p>` : '') + f.map((x) => `<p class="bad">Not saved: ${esc(x.label)} (${esc(x.error.message)}) <button data-retry="${x.id}">Retry</button></p>`).join('');
+  $('fail').innerHTML = (message ? `<p>${message}</p>` : '') + f.map((x) => `<p class="bad">Not saved: ${esc(x.label)} (${esc(x.error.message)}) <button data-retry="${esc(x.id)}">Retry</button></p>`).join('');
   void status();
 }
 
@@ -233,17 +242,19 @@ document.addEventListener('click', (ev) => {
 async function main() {
   e = await Engine.open();
   e.subscribe(render);
-  $('export').onclick = () => void onExport();
+  $('export').onclick = () => void onExport().catch((err) => say(`Export failed: ${esc(err.message)}`));
   $('restorePick').onclick = () => $('restoreFile').click();
   ($('restoreFile') as HTMLInputElement).onchange = (ev) => { const f = (ev.target as HTMLInputElement).files?.[0]; if (f) void onRestoreFile(f); (ev.target as HTMLInputElement).value = ''; };
   $('importLocal').onclick = () => void onImportLocal();
   $('importPick').onclick = () => $('importFile').click();
   ($('importFile') as HTMLInputElement).onchange = (ev) => { const f = (ev.target as HTMLInputElement).files?.[0]; if (f) void onImportFile(f); (ev.target as HTMLInputElement).value = ''; };
   $('wipe').onclick = async () => {
-    if (!confirm('Delete everything in Aven 2 on this phone? Old Aven is not touched. Export a backup first if you want one.')) return;
+    if (!confirm('Delete everything in Aven 2 on this phone? Old Aven is not touched. The backup covers saved logs, weigh-ins, notes and action history. Erasing also removes this browser’s Coach chats, ratings, preferences and API key.')) return;
     e.close();
-    await deleteEverything();
-    location.reload();
+    try {
+      await deleteEverything(undefined, undefined, undefined, () => { $('fail').textContent = 'Close other Aven tabs to finish erasing this device.'; });
+      location.reload();
+    } catch { $('fail').textContent = 'Erase did not finish. Reload to check your saved data.'; }
   };
   const drafts = openDrafts(e.allRecords());
   if (drafts.length) message = `Workout in progress: ${esc(drafts[0].name)}. Resume, finish or discard it below.`;

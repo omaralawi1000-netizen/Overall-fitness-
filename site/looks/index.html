@@ -156,15 +156,17 @@ function moveHighlight() {
   highlight.style.transform = `translateX(${el.offsetLeft}px)`;
 }
 
+let pendingMount;
 function mount(i) {
+  cancelAnimationFrame(pendingMount);
   cleanup?.(); cleanup = null;
   stage.innerHTML = '';
   // Clear first, render next frame, so entrance animations re-run.
-  requestAnimationFrame(() => { cleanup = variants[i](stage); });
+  pendingMount = requestAnimationFrame(() => { cleanup = variants[i](stage); });
 }
 
 function setActive(i) {
-  if (i < 0 || i >= variants.length) return;
+  if (!Number.isInteger(i) || i < 0 || i >= variants.length) i = 0;
   current = i;
   items.forEach((el, j) => {
     el.toggleAttribute('data-active', j === i);

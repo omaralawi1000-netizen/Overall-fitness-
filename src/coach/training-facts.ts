@@ -2,24 +2,49 @@
  * Training facts for the Coach's fact sheet: the plan for today and the next week, how each lift has moved, sessions per
  * week, and sleep. Code computes every number; the AI only explains them (Answer Bar rule 4).
  */
-import type { AnyRecord, CustomExercise, Plan, Routine, Session, Sleep, WorkSet, Slot } from '../engine/model';
+import type { Activity, AnyRecord, CustomExercise, HealthDay, Plan, Routine, Session, SetPlan, SetDone, Sleep, WorkSet, Slot } from '../engine/model';
+import { openDrafts, setsOf } from '../engine/workout';
 import { CATALOG_BY_ID } from '../engine/data/exercises';
-import { addDays, dayKeyAt, diffDays, weekdayOf } from '../engine/time';
+import { addDays, dayKeyAt, diffDays, wallClock, weekdayOf } from '../engine/time';
 
 export interface LiftFact {
   exercise: string;
   /** best working set of each recent session, oldest first (best = highest estimated one-rep max) */
   best: { day: string; kg: number; reps: number }[];
   /** compared over these sessions: up / flat / down by estimated one-rep max (more than 1 % either way); 'stalled' is up over the window but stuck on one best set (see isStuck): "up" would mislead (12 Nov: the Coach read it as progress) */
-  status: 'up' | 'flat' | 'down' | 'stalled';
+  status: 'baseline' | 'up' | 'flat' | 'down' | 'stalled';
   /** how many sessions in a row ended on exactly the same best set (kg × reps) */
   sameInARow: number;
+  /** A gain in another comparable working set while the best set was unchanged. */
+  otherSetGain?: { kg: number; fromReps: number; toReps: number };
+}
+interface OpenWorkout {
+  id: string;
+  name: string;
+  day: string;
+  state: Session['state'];
+  lifts: {
+    name: string;
+    restSec?: number;
+    sets: { ordinal: number; type: WorkSet['type']; state: 'logged' | 'skipped' | 'pending'; values?: SetPlan & Partial<Pick<SetDone, 'rir' | 'rpe'>> }[];
+  }[];
 }
 export interface TrainingFacts {
   /** next: the 7 days after today (the week the findings count); later: from the 8th day to the end of next week (Sunday),
    *  so "next week" is visible on any weekday (1 Dec, gate o05: on a Tuesday, exam week showed only its Monday) */
   plan: { today?: string; next: { day: string; routine: string }[]; later?: { day: string; routine: string }[]; sportDays: Record<string, string[]>; note?: string };
   lifts: LiftFact[];
+  lastSets: { name: string; exerciseId: string; sessionId: string; day: string; start: number; unfinished?: boolean; sets: WorkSet[] }[];
+  assistedLifts: { exercise: string; sets: LiftFact['best'] }[];
+  openWorkouts: OpenWorkout[];
+  recordedSessions: { day: string; name: string }[];
+  recordedActivities: { day: string; name: string; minutes: number; intensity?: Activity['intensity'] }[];
+  sleepDiscrepancies?: { day: string; dailyHours: number; intervalHours: number }[];
+  heart?: { restHr?: { day: string; value: number }; hrv?: { day: string; value: number } };
+  latestSteps?: { day: string; steps: number };
+  latestSleep?: { day: string; hours: number; source: string; episodes?: { time: string; hours: number }[] };
+  sleepComparison?: { priorFrom: string; priorTo: string; currentFrom: string; currentTo: string; priorDays: number; priorAvgHours: number; changeHours: number };
+  conflictingSleepDays: string[];
   /** finished sessions per 7-day block, oldest first, the last block ending today */
   weeks: number[];
   sleep?: { nights: number; avgHours: number; under6: number; under6Of: number; last: { day: string; hours: number } };
@@ -41,7 +66,121 @@ export function routineOn(plan: Plan, day: string): string | null | undefined {
   return plan.mode === 'weekly' ? plan.weekly[weekdayOf(day)] ?? null : undefined;
 }
 
-export function trainingFacts(records: AnyRecord[], o: { today: string; dayStart: number; now: number; tz: string }): TrainingFacts {
+interface SleepInterval { start: number; end: number; minutes: number; source: string; tz: string }
+interface SleepDay { hours: number; source: string; episodes?: SleepInterval[] }
+
+/** Separate naps add. Overlapping records are only combined if their durations can be reconciled. */
+function sleepHours(intervals: SleepInterval[]): SleepDay | undefined {
+  const ranges = [...intervals].sort((a, b) => a.start - b.start || b.end - a.end);
+  let group = { ...ranges[0] };
+  const episodes: SleepInterval[] = [];
+  for (const next of ranges.slice(1)) {
+    if (next.start >= group.end) {
+      episodes.push(group);
+      group = { ...next };
+      continue;
+    }
+    if (next.start === group.start && next.end === group.end && next.minutes === group.minutes) continue;
+    // When either device reports awake time within an overlapping interval, the overlap in time asleep is unknown.
+    if (group.minutes !== (group.end - group.start) / 60000 || next.minutes !== (next.end - next.start) / 60000) return undefined;
+    group.end = Math.max(group.end, next.end);
+    group.minutes = (group.end - group.start) / 60000;
+  }
+  episodes.push(group);
+  return { hours: episodes.reduce((sum, e) => sum + e.minutes, 0) / 60, source: [...new Set(ranges.map((r) => r.source))].join(' + '), episodes };
+}
+
+const oneDecimal = (n: number) => Math.round(n * 10) / 10;
+const meanHours = (hours: number[]) => hours.reduce((sum, h) => sum + h, 0) / hours.length;
+
+function localClock(at: number, tz: string): string {
+  const { h, min } = wallClock(at, tz);
+  return `${String(h).padStart(2, '0')}:${String(min).padStart(2, '0')}`;
+}
+
+type TrainingWindow = { today: string; dayStart: number; now: number; tz: string };
+function recoveryFacts(records: AnyRecord[], o: TrainingWindow): Pick<TrainingFacts, 'latestSteps' | 'latestSleep' | 'sleepComparison' | 'conflictingSleepDays' | 'sleepDiscrepancies' | 'heart' | 'sleep'> {
+  const { today, dayStart } = o;
+  const dayOf = (r: AnyRecord) => r.day ?? dayKeyAt(r.at, r.tz, dayStart);
+  const health = live<HealthDay>(records, 'healthDay').filter((h) => dayOf(h) <= today)
+    .sort((a, b) => dayOf(a).localeCompare(dayOf(b)) || a.updatedAt - b.updatedAt);
+  const steps = health.filter((h) => h.steps !== undefined && h.steps >= 0).at(-1);
+  const latestSteps = steps ? { day: dayOf(steps), steps: steps.steps! } : undefined;
+
+  const lastReading = (key: 'restHr' | 'hrv') => {
+    const row = health.filter((h) => h.at <= o.now && Number.isFinite(h[key]) && h[key]! > 0).at(-1);
+    return row && { day: dayOf(row), value: row[key]! };
+  };
+  const restHr = lastReading('restHr'), hrv = lastReading('hrv');
+  const heart = restHr || hrv ? { restHr, hrv } : undefined;
+  const sleepDiscrepancies: NonNullable<TrainingFacts['sleepDiscrepancies']> = [];
+  const intervals = new Map<string, SleepInterval[]>();
+  const totals = new Map<string, SleepDay>();
+  const addInterval = (d: string, start: number, end: number, minutes: number | undefined, source: string, tz: string) => {
+    const elapsed = (end - start) / 60000;
+    const asleep = minutes ?? elapsed;
+    if (end > o.now || elapsed <= 0 || asleep <= 0 || asleep > elapsed || diffDays(today, d) >= 14 || d > today) return;
+    const list = intervals.get(d) ?? [];
+    list.push({ start, end, minutes: asleep, source, tz });
+    intervals.set(d, list);
+  };
+  for (const s of live<Sleep>(records, 'sleep')) {
+    addInterval(dayKeyAt(s.end, s.tz ?? o.tz, dayStart), s.start, s.end, s.minutes, s.source, s.tz ?? o.tz);
+  }
+  for (const h of health) {
+    const d = dayOf(h);
+    if (diffDays(today, d) >= 14) continue;
+    if (h.sleepStart !== undefined && h.sleepEnd !== undefined) addInterval(d, h.sleepStart, h.sleepEnd, h.sleepMin, 'health log', h.tz ?? o.tz);
+    else if (h.sleepMin !== undefined && h.sleepMin > 0) totals.set(d, { hours: h.sleepMin / 60, source: 'health day total' });
+  }
+  const conflictingSleepDays: string[] = [];
+  for (const [d, list] of intervals) {
+    const sleepDay = sleepHours(list);
+    if (!sleepDay) { totals.delete(d); conflictingSleepDays.push(d); continue; }
+    // A health-day total has no intervals. Separate logs for the same day may already be included in it.
+    const summary = totals.get(d);
+    if (!summary) totals.set(d, sleepDay);
+    else if (summary.hours * 60 + 1 < sleepDay.hours * 60) {
+      // The measured periods cannot fit inside this total. Neither source can establish the daily total.
+      totals.delete(d);
+      sleepDiscrepancies.push({ day: d, dailyHours: oneDecimal(summary.hours), intervalHours: oneDecimal(sleepDay.hours) });
+    } else totals.set(d, { ...summary, episodes: sleepDay.episodes });
+
+  }
+  const currentFrom = addDays(today, -6);
+  const recent = [...totals].filter(([d]) => d >= currentFrom);
+  const nights = recent.map(([, s]) => s.hours);
+  const prior = [...totals].filter(([d]) => d < currentFrom).map(([, s]) => s.hours);
+  const lastDay = recent.map(([d]) => d).sort().at(-1);
+  const last = lastDay ? totals.get(lastDay) : undefined;
+  const episodes = last?.episodes?.map((e) => ({
+    time: `${localClock(e.start, e.tz)}–${localClock(e.end, e.tz)}`, hours: oneDecimal(e.minutes / 60),
+  }));
+  const latestSleep = lastDay && last ? { day: lastDay, hours: oneDecimal(last.hours), source: last.source, ...(episodes ? { episodes } : {}) } : undefined;
+  const sleep = nights.length >= 3 && latestSleep
+    ? { nights: nights.length, avgHours: oneDecimal(meanHours(nights)), under6: nights.filter((h) => h < 6).length, under6Of: nights.length, last: { day: latestSleep.day, hours: latestSleep.hours } }
+    : undefined;
+
+  const sleepComparison = sleep && prior.length >= 3 ? {
+    priorFrom: addDays(today, -13), priorTo: addDays(today, -7), currentFrom, currentTo: today, priorDays: prior.length,
+    priorAvgHours: oneDecimal(meanHours(prior)), changeHours: oneDecimal(meanHours(nights) - meanHours(prior)),
+  } : undefined;
+  return { conflictingSleepDays, ...(sleepDiscrepancies.length ? { sleepDiscrepancies } : {}), ...(heart ? { heart } : {}), ...(sleepComparison ? { sleepComparison } : {}), ...(latestSteps ? { latestSteps } : {}), ...(latestSleep ? { latestSleep } : {}), ...(sleep ? { sleep } : {}) };
+}
+
+interface WorkingSet { kg: number; reps: number; slotOrder: number; setOrder: number }
+
+/** A repeated best set warrants a closer look at the rest of the same exercise. Compare matching positions and loads. */
+function otherSetGain(earliest: WorkingSet[], latest: WorkingSet[]): LiftFact['otherSetGain'] {
+  if (latest.length < 2 || latest.length !== earliest.length) return undefined;
+  const byPosition = (a: WorkingSet, b: WorkingSet) => a.slotOrder - b.slotOrder || a.setOrder - b.setOrder;
+  const before = earliest.sort(byPosition), after = latest.sort(byPosition);
+  if (!after.every((w, i) => w.kg === before[i].kg && w.reps >= before[i].reps && w.setOrder === before[i].setOrder)) return undefined;
+  const i = after.findIndex((w, i) => w.reps > before[i].reps);
+  return i === -1 ? undefined : { kg: after[i].kg, fromReps: before[i].reps, toReps: after[i].reps };
+}
+
+export function trainingFacts(records: AnyRecord[], o: TrainingWindow): TrainingFacts {
   const { today, dayStart } = o;
   const dayOf = (r: AnyRecord) => r.day ?? dayKeyAt(r.at, r.tz, dayStart);
 
@@ -73,77 +212,216 @@ export function trainingFacts(records: AnyRecord[], o: { today: string; dayStart
   const startOf = new Map(sessions.map((s) => [s.id, s.startedAt ?? s.at]));
   const slots = new Map(live<Slot>(records, 'slot').map((s) => [s.id, s]));
   const custom = new Map(live<CustomExercise>(records, 'exercise').map((e) => [e.id, e.name]));
+  // The workout page may leave more than one draft open. Give each its date and state, without choosing one for the athlete.
+  const openWorkouts = openDrafts(records).filter((s) => (s.startedAt ?? s.at) <= o.now).map((s) => ({
+    id: s.id, name: s.name, day: sessionDay(s), state: s.state,
+    lifts: setsOf(records, s.id).map(({ slot, sets }) => ({
+      name: custom.get(slot.exerciseId) ?? CATALOG_BY_ID.get(slot.exerciseId)?.name ?? slot.exerciseId,
+      restSec: slot.restSec,
+      sets: sets.map((set) => ({
+        ordinal: set.order + 1, type: set.type,
+        state: set.done ? 'logged' as const : set.skipped ? 'skipped' as const : 'pending' as const,
+        values: set.done ?? (set.skipped ? undefined : set.planned),
+      })),
+    })),
+  }));
+  const recordedSessions = sessions.flatMap((s) => {
+    const day = recent.get(s.id);
+    return day && diffDays(today, day) < 7 ? [{ day, name: s.name }] : [];
+  }).sort((a, b) => a.day.localeCompare(b.day));
   // an assisted lift records the help, so less weight is harder: the loaded-lift formula would read progress as a drop.
-  // Left out until it has its own comparison (Codex, PR #81)
+  // Compare assistance only at the same reps. Its history stays separate from loaded-lift findings.
   const assisted = new Set([...CATALOG_BY_ID.values()].filter((x) => x.logType === 'assisted').map((x) => x.id)
     .concat(live<CustomExercise>(records, 'exercise').filter((e) => e.logType === 'assisted').map((e) => e.id)));
-  const perExercise = new Map<string, Map<string, { day: string; kg: number; reps: number; t: number }>>();
+  const lastSets = new Map<string, TrainingFacts['lastSets'][number]>();
+  const closed = new Map(live<Session>(records, 'session').filter((s) => (s.state === 'finished' || s.state === 'abandoned') && (s.endedAt ?? s.startedAt ?? s.at) <= o.now).map((s) => [s.id, s]));
+  const perExercise = new Map<string, Map<string, { day: string; kg: number; reps: number; t: number; working: WorkingSet[] }>>();
   for (const set of live<WorkSet>(records, 'set')) {
+    if (!set.done || set.skipped || set.done.at > o.now) continue;
+    const slot = slots.get(set.slotId);
+    if (!slot || slot.sessionId !== set.sessionId) continue;
+    const ex = slot.exerciseId;
+    const session = closed.get(set.sessionId);
+    if (session) {
+      const current = lastSets.get(ex);
+      const start = session.startedAt ?? session.at;
+      if (!current || start > current.start || (start === current.start && session.id > current.sessionId)) {
+        lastSets.set(ex, { name: custom.get(ex) ?? CATALOG_BY_ID.get(ex)?.name ?? ex, exerciseId: ex, sessionId: session.id, start, day: sessionDay(session), ...(session.state === 'abandoned' ? { unfinished: true } : {}), sets: [set] });
+      } else if (session.id === current.sessionId) current.sets.push(set);
+    }
     const day = recent.get(set.sessionId);
-    const kg = set.done?.kg, reps = set.done?.reps;
-    if (!day || set.type !== 'working' || set.skipped || !kg || !reps) continue;
-    const ex = slots.get(set.slotId)?.exerciseId;
-    if (!ex || assisted.has(ex)) continue;
+    const kg = set.done.kg, reps = set.done.reps;
+    if (!day || set.type !== 'working' || kg === undefined || !reps || (kg <= 0 && !assisted.has(ex))) continue;
     const bySession = perExercise.get(ex) ?? new Map();
-    const cur = bySession.get(set.sessionId);
-    if (!cur || e1rm(kg, reps) > e1rm(cur.kg, cur.reps)) bySession.set(set.sessionId, { day, kg, reps, t: startOf.get(set.sessionId) ?? 0 });
+    const cur = bySession.get(set.sessionId) ?? { day, kg, reps, t: startOf.get(set.sessionId) ?? 0, working: [] };
+    const better = assisted.has(ex)
+      ? reps > cur.reps || (reps === cur.reps && kg < cur.kg)
+      : e1rm(kg, reps) > e1rm(cur.kg, cur.reps);
+    if (better) { cur.kg = kg; cur.reps = reps; }
+    cur.working.push({ kg, reps, slotOrder: slot.order, setOrder: set.order });
+    bySession.set(set.sessionId, cur);
     perExercise.set(ex, bySession);
   }
   const lifts: LiftFact[] = [];
+  const assistedLifts: TrainingFacts['assistedLifts'] = [];
   for (const [ex, bySession] of perExercise) {
-    const best = [...bySession.values()].sort((a, b) => a.day.localeCompare(b.day) || a.t - b.t).slice(-6).map(({ day, kg, reps }) => ({ day, kg, reps }));
-    if (best.length < 2) continue;
+    const ordered = [...bySession.values()].sort((a, b) => a.day.localeCompare(b.day) || a.t - b.t).slice(-6);
+    const best = ordered.map(({ day, kg, reps }) => ({ day, kg, reps }));
+    const exercise = CATALOG_BY_ID.get(ex)?.name ?? custom.get(ex) ?? ex;
+    if (assisted.has(ex)) { assistedLifts.push({ exercise, sets: best }); continue; }
+    if (best.length === 1) { lifts.push({ exercise, best, status: 'baseline', sameInARow: 1 }); continue; }
     const first = e1rm(best[0].kg, best[0].reps), last = e1rm(best.at(-1)!.kg, best.at(-1)!.reps);
     let sameInARow = 1;
     for (let i = best.length - 2; i >= 0 && best[i].kg === best.at(-1)!.kg && best[i].reps === best.at(-1)!.reps; i--) sameInARow++;
-    const status: LiftFact['status'] = last > first * 1.01 ? (isStuck(best.at(-1)!.reps, sameInARow) ? 'stalled' : 'up') : last < first * 0.99 ? 'down' : 'flat';
-    lifts.push({ exercise: CATALOG_BY_ID.get(ex)?.name ?? custom.get(ex) ?? ex, best, status, sameInARow });
+    const gain = sameInARow >= 2 ? otherSetGain(ordered[ordered.length - sameInARow].working, ordered.at(-1)!.working) : undefined;
+    const status: LiftFact['status'] = gain ? 'up' : last > first * 1.01 ? (isStuck(best.at(-1)!.reps, sameInARow) ? 'stalled' : 'up') : last < first * 0.99 ? 'down' : 'flat';
+    lifts.push({ exercise, best, status, sameInARow, ...(gain ? { otherSetGain: gain } : {}) });
   }
+  assistedLifts.sort((a, b) => b.sets.at(-1)!.day.localeCompare(a.sets.at(-1)!.day) || a.exercise.localeCompare(b.exercise));
   lifts.sort((a, b) => b.best.length - a.best.length || a.exercise.localeCompare(b.exercise));
 
   // ── sessions per week ──
   const weeks = [0, 0, 0, 0];
   for (const d of recent.values()) { const back = Math.floor(diffDays(today, d) / 7); if (back < 4) weeks[3 - back]++; }
 
-  // ── sleep: the last 7 days that ended before now. A record is a night or a nap, so each day's sleep is added up first:
-  // a nap is extra sleep, never another short night (Codex, PR #81) ──
-  const perDay = new Map<string, number>();
-  for (const s of live<Sleep>(records, 'sleep').filter((x) => x.end <= o.now && o.now - x.end < 7 * 864e5)) {
-    const d = dayKeyAt(s.end, s.tz ?? o.tz, dayStart);
-    perDay.set(d, (perDay.get(d) ?? 0) + (s.minutes ?? (s.end - s.start) / 60000) / 60);
-  }
-  const nights = [...perDay.values()];
-  // the latest night on its own too: "I barely slept" is about last night, which an average can hide (Codex, PR #82)
-  const lastDay = [...perDay.keys()].sort().at(-1);
-  const sleep = nights.length >= 3 && lastDay
-    ? { nights: nights.length, avgHours: Math.round((nights.reduce((a, b) => a + b, 0) / nights.length) * 10) / 10, under6: nights.filter((h) => h < 6).length, under6Of: nights.length, last: { day: lastDay, hours: Math.round(perDay.get(lastDay)! * 10) / 10 } }
-    : undefined;
+  const recordedActivities = live<Activity>(records, 'activity').filter((a) => {
+    const d = dayOf(a);
+    return d <= today && diffDays(today, d) < 7 && (a.startAt ?? a.at) <= o.now;
+  }).map((a) => ({ day: dayOf(a), name: a.name ?? a.type, minutes: Math.round(a.durationSec / 6) / 10, intensity: a.intensity }))
+    .sort((a, b) => a.day.localeCompare(b.day));
 
-  return { plan: out, lifts: lifts.slice(0, 8), weeks, ...(sleep ? { sleep } : {}) };
+  const history = [...lastSets.values()].sort((a, b) => b.start - a.start || b.sessionId.localeCompare(a.sessionId));
+  for (const h of history) h.sets.sort((a, b) => (slots.get(a.slotId)!.order - slots.get(b.slotId)!.order) || a.order - b.order);
+  return { plan: out, lastSets: history, lifts: lifts.slice(0, 8), assistedLifts: assistedLifts.slice(0, 8), weeks, openWorkouts,
+    recordedSessions, recordedActivities, ...recoveryFacts(records, o) };
+
+}
+
+const SET_FIELDS = [
+  ['kg', 'kg'], ['reps', 'reps'], ['repMin', 'min reps'], ['repMax', 'max reps'],
+  ['durationSec', 's'], ['distanceM', 'm'], ['rir', 'RIR'], ['rpe', 'RPE'],
+] as const;
+
+// Keep pathological imported workouts bounded while preserving every performed set in ordinary sessions.
+const SETS_PER_LIFT = 64;
+const LIFTS_PER_REQUEST = 12;
+const historyWords = (s: string) => s.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [];
+
+/** Only one performed workout per exercise. Read named lifts on demand, or the latest completed workout for a general review. */
+function requestedSetHistory(t: TrainingFacts, question?: string): TrainingFacts['lastSets'] {
+  if (!t.lastSets.length) return [];
+  const words = new Set(historyWords(question ?? ''));
+  const named = t.lastSets.filter((h) => {
+    const exercise = CATALOG_BY_ID.get(h.exerciseId);
+    const terms = [h.name, exercise?.nameDa ?? '', ...(exercise?.aka ?? [])].flatMap(historyWords);
+    return terms.some((w) => w.length >= 3 && !['med', 'the', 'with', 'and', 'barbell', 'dumbbell', 'machine', 'cable'].includes(w) && words.has(w));
+  });
+  if (named.length) return named;
+  if (question && !/(?:last|next|review|seneste|sidste|næste|gik).*(?:session|workout|set|pas|sæt|træning)|(?:session|workout|set|pas|sæt|træning).*(?:go|went|sidst|gik)/iu.test(question)) return [];
+  return t.lastSets.filter((h) => h.sessionId === t.lastSets[0].sessionId);
 }
 
 /** the training block of the rendered fact sheet */
-export function renderTraining(t: TrainingFacts): string[] {
+const asksHeart = (question = '') => /heart|pulse|puls|hrv|rhr|bpm|recovery|readiness|restitution|hvilepuls|hjerte/iu.test(question);
+
+export function renderTraining(t: TrainingFacts, question?: string): string[] {
   const out: string[] = [];
-  out.push(`PLAN: today ${t.plan.today ?? (t.plan.note ? 'see rotation' : 'nothing planned')}`);
+  out.push(`PLAN: today ${t.plan.today ?? (t.plan.note ? 'see rotation' : 'no lifting session on file')}`);
   if (t.plan.note) out.push(`- ${t.plan.note}`);
   for (const n of t.plan.next) out.push(`- ${n.day}: ${n.routine}`);
   if (t.plan.later?.length) out.push(`- later, to the end of next week: ${t.plan.later.map((n) => `${n.day} ${n.routine}`).join(', ')}`);
   const sport = Object.entries(t.plan.sportDays);
   if (sport.length) out.push(`- sport days: ${sport.map(([d, ts]) => `${d} ${ts.join('+')}`).join(', ')}`);
-  out.push(`SESSIONS PER WEEK (last 4 weeks, oldest first): ${t.weeks.join(', ')}`);
+  out.push(`FINISHED SESSIONS LOGGED PER WEEK (oldest first): ${t.weeks.join(', ')}. A blank date means training is unknown. Use what the person reports; ask only when the answer changes the advice.`);
+  if (t.recordedSessions.length) out.push('- finished sessions logged in the last 7 days: ' + t.recordedSessions.map((s) => `${s.day} ${s.name}`).join(', '));
+  for (const w of t.openWorkouts) {
+    out.push(`OPEN WORKOUT: ${w.name}, started ${w.day}, recorded state ${w.state}, session id ${w.id}`);
+    for (const lift of w.lifts) {
+      const sets = lift.sets.map((set) => {
+        const detail = SET_FIELDS.flatMap(([field, unit]) => {
+          const value = set.values?.[field];
+          return value === undefined ? [] : [`${value} ${unit}`];
+        });
+        return `#${set.ordinal} ${set.type} ${set.state}${detail.length ? ' (' + detail.join(', ') + ')' : ''}`;
+      });
+      out.push(`- ${lift.name}${lift.restSec === undefined ? '' : `, planned rest ${lift.restSec} s`}: ${sets.join('; ') || 'no sets recorded'}`);
+    }
+  }
   if (t.lifts.length) {
     out.push('LIFTS (best working set per session, oldest first):');
-    for (const l of t.lifts) out.push(`- ${l.exercise}: ${l.best.map((b) => `${b.kg}×${b.reps} (${b.day})`).join(', ')}; ${l.status}${l.sameInARow >= 3 ? `; same best set ${l.sameInARow} sessions in a row` : ''}`);
+    for (const l of t.lifts) out.push(`- ${l.exercise}: ${l.best.map((b) => `${b.kg}×${b.reps} (${b.day})`).join(', ')}; ${l.status}${l.sameInARow >= 3 ? `; same best set ${l.sameInARow} sessions in a row` : ''}${l.otherSetGain ? `; another working set improved at ${l.otherSetGain.kg} kg from ${l.otherSetGain.fromReps} to ${l.otherSetGain.toReps} reps` : ''}`);
   }
-  if (t.sleep) out.push(`SLEEP (last ${t.sleep.nights} nights): average ${t.sleep.avgHours} h; under 6 h on ${t.sleep.under6} of ${t.sleep.under6Of}; latest night (ending ${t.sleep.last.day}) ${t.sleep.last.hours} h`);
+  const history = requestedSetHistory(t, question);
+  if (history.length > LIFTS_PER_REQUEST) out.push(`Last set details for the most recent ${LIFTS_PER_REQUEST} matching lifts are shown; other lifts are omitted.`);
+  for (const h of history.slice(0, LIFTS_PER_REQUEST)) {
+    const sets = h.sets.slice(0, SETS_PER_LIFT).map((set) => {
+      const d = set.done!;
+      const values = SET_FIELDS.flatMap(([field, unit]) => {
+        if (field === 'repMin' || field === 'repMax') return [];
+        const value = d[field];
+        return value === undefined ? [] : [`${value} ${unit}`];
+      });
+      return `${set.type === 'warmup' ? 'warm-up ' : ''}${values.join(' ') || 'logged, details unknown'}`;
+    });
+    const kind = CATALOG_BY_ID.get(h.exerciseId)?.logType === 'assisted' ? ' (kg of assistance)' : '';
+    out.push(`LAST LOGGED SETS: ${h.name}${kind} on ${h.day}${h.unfinished ? ' (unfinished workout)' : ''}, ${h.sets.length} performed in workout order${h.sets.length > SETS_PER_LIFT ? ` (first ${SETS_PER_LIFT} shown)` : ''}: ${sets.join(' / ')}.`);
+  }
+  if (t.assistedLifts.length) {
+    out.push('ASSISTED LIFTS (most reps per logged session, least assistance at equal reps; compare at the same reps):');
+    for (const l of t.assistedLifts) out.push(`- ${l.exercise}: ${l.sets.map((b) => `${b.day}, ${b.reps} reps with ${b.kg} kg assistance`).join('; ')}. Less assistance at the same reps is progress on this exercise.`);
+  }
+  if (t.recordedActivities.length) out.push('- logged activities: ' + t.recordedActivities.map((a) => `${a.day} ${a.name} ${a.minutes} min${a.intensity ? `, recorded intensity ${['easy', 'hard', 'max'][a.intensity - 1]}` : ''}`).join('; '));
+  if (t.latestSteps) out.push(`STEP RECORD: ${t.latestSteps.steps} as logged on ${t.latestSteps.day}; wear time unknown.`);
+  if (asksHeart(question)) {
+    if (t.heart?.restHr) out.push(`Last recorded resting heart rate: ${t.heart.restHr.value} bpm on ${t.heart.restHr.day}.`);
+    if (t.heart?.hrv) out.push(`Last recorded HRV: ${t.heart.hrv.value} ms on ${t.heart.hrv.day}. Measurement method and individual baseline unknown.`);
+  }
+  for (const conflict of t.sleepDiscrepancies ?? []) out.push(`Conflicting sleep data on ${conflict.day}: timed periods record ${conflict.intervalHours} h, daily summary reports ${conflict.dailyHours} h. Daily total unknown; excluded from averages.`);
+  if (t.latestSleep) {
+    const s = t.latestSleep;
+    const intervals = s.episodes?.map((e) => `${e.time} (${e.hours} h)`).join(' + ');
+    out.push(`LATEST LOGGED SLEEP DAY: ${s.day} total ${s.hours} h (${s.source}). ${intervals ? 'Separate sleep periods in local time: ' + intervals + '.' : 'Time of day is unknown.'}`);
+  }
+  if (t.conflictingSleepDays.length) out.push(`Conflicting overlapping sleep records on ${t.conflictingSleepDays.join(', ')}; hours unknown for those dates.`);
+  if (t.sleep) out.push(`SLEEP (last 7 days, including naps): ${t.sleep.avgHours} h per logged day on average, under 6 h on ${t.sleep.under6} of ${t.sleep.nights} logged days.`);
+  if (t.sleepComparison && t.sleep) {
+    const c = t.sleepComparison;
+    out.push(`SLEEP COMPARISON (duration, includes naps): ${c.priorFrom} to ${c.priorTo}, ${c.priorDays}/7 days logged, average ${c.priorAvgHours} h. ${c.currentFrom} to ${c.currentTo}, ${t.sleep.nights}/7 days logged, average ${t.sleep.avgHours} h. Change in logged average: ${c.changeHours} h. Unlogged dates are unknown; sleep quality is self-reported.`);
+  }
   return out;
 }
 
 /** every number in the training block, for the invented-number check */
-export function trainingNumbers(t: TrainingFacts): number[] {
+export function trainingNumbers(t: TrainingFacts, question?: string): number[] {
   const out = [...t.weeks];
-  for (const l of t.lifts) { out.push(l.sameInARow, l.best.length); for (const b of l.best) out.push(b.kg, b.reps); }
+  for (const w of t.openWorkouts) for (const lift of w.lifts) {
+    if (lift.restSec !== undefined) out.push(lift.restSec);
+    for (const set of lift.sets) {
+      out.push(set.ordinal);
+      for (const [field] of SET_FIELDS) {
+        const value = set.values?.[field];
+        if (value !== undefined) out.push(value);
+      }
+    }
+  }
+  for (const l of t.lifts) {
+    out.push(l.sameInARow, l.best.length);
+    for (const b of l.best) out.push(b.kg, b.reps);
+    if (l.otherSetGain) out.push(l.otherSetGain.kg, l.otherSetGain.fromReps, l.otherSetGain.toReps);
+  }
+  for (const h of requestedSetHistory(t, question).slice(0, LIFTS_PER_REQUEST)) {
+    out.push(h.sets.length);
+    for (const set of h.sets.slice(0, SETS_PER_LIFT)) for (const [field] of SET_FIELDS) {
+      if (field !== 'repMin' && field !== 'repMax' && set.done?.[field] !== undefined) out.push(set.done[field]);
+    }
+  }
+  for (const lift of t.assistedLifts) for (const set of lift.sets) out.push(set.kg, set.reps);
+  for (const a of t.recordedActivities) out.push(a.minutes);
+  if (t.latestSteps) out.push(t.latestSteps.steps);
+  if (asksHeart(question)) for (const reading of [t.heart?.restHr, t.heart?.hrv]) { if (reading) out.push(reading.value); }
+  for (const conflict of t.sleepDiscrepancies ?? []) out.push(conflict.dailyHours, conflict.intervalHours);
+  if (t.latestSleep) out.push(t.latestSleep.hours, ...(t.latestSleep.episodes ?? []).map((e) => e.hours));
+  if (t.sleepComparison) out.push(t.sleepComparison.priorDays, t.sleepComparison.priorAvgHours, t.sleepComparison.changeHours);
   if (t.sleep) out.push(t.sleep.nights, t.sleep.avgHours, t.sleep.under6, t.sleep.under6Of, t.sleep.last.hours);
   return out;
 }
