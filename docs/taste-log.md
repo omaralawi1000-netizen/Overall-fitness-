@@ -10,7 +10,12 @@ Every test, prototype and rejection, newest first: what Omar picked, what he rej
 ## RETIRED (9 Nov 2026, 21:58): the "old Aven ingredients" look
 Asked whether design threads should keep using it, Omar said: "No, delete that." The look (near-black room, one soft glow, clear glass, italic serif names, thin numbers, one orange thing to tap, the orb) is **not his taste anymore and not a rule**. Never feed it to a design thread, a judge or a prototype brief. Everything below that praises it is history only. Italic serif titles, which he picked in the taste test, are not part of this retirement; they stand or fall on his latest words.
 
-## What it suggests now (2 Dec 2026, after the "alive" round was rejected)
+## What it suggests now (3 Dec 2026, after checking the wallpaper summary; details in `docs/design-state-2026-12-03.md`)
+- **The home is a living picture, and glass is allowed over it.** His 3 Dec words ask for widgets with blur rising over his wallpaper while it sinks back. The 2 Dec "photo + boxes" no was about the workout screen with boxes on the first frame. Keep the first view to the picture, the brief and one card.
+- **Slow motion belongs to the picture, touch and body to the interface.** For the wallpaper he picked "Always slowly moving"; for "alive" he picked touch and body. He picked "No tilt" twice.
+- **The workout screen is the open wound.** Dark and one living object were his picks, and the first object got "That wallpaper looks like trash". Rough sketches before any build.
+
+## What it suggested before that (2 Dec 2026, after the "alive" round was rejected)
 - **A real photo behind frosted glass is used up, and he confirmed it.** Summit (12 Nov) and the alive moment (1 Dec) are the same screen. Asked what was wrong, he picked all four: photo + boxes again, too dark and murky, nothing to look at, cheap type. Don't offer the photo look again unless he names it.
 - **Next: dark, built around one living object** (his picks, 2 Dec). Dark plus an orb sits next to the retired old-Aven look (near-black, one soft glow, the orb), so the object is a solid thing rendered with real light, the room a deep colour rather than near-black, no orange. The type has to be chosen with care this time.
 - **Motion can't rescue a plain still.** He judged both builds from a screenshot. Reading: the first frame has to be unlike anything on its own; the hero is one rich object, not cards laid on a picture.
@@ -68,6 +73,23 @@ Asked whether design threads should keep using it, Omar said: "No, delete that."
 - **After the Pick list (2 Nov):** he picks mechanics he can picture using (trays, rolling digits, card to page, records as objects) and leaves atmosphere (skies, light floods) at "maybe". Prove atmosphere inside a real moment before building on it.
 
 ## Entries
+
+### 2-3 Dec 2026: the home wallpaper rounds, gem to Places v10 (built in another project; his words copied from the design library's taste log on his PC)
+The full entries are in `App-UI-Library/aven-design/05-design-rules/taste-log.md`. His words, oldest first:
+- The workout object stills (a gem, a chrome drop): "That wallpaper looks like trash. Find a much better one. Or you can use it, I don't know. You can, but compare it to better options. Try. I want this exceptional." Then: "Try to make something unique. It's a workout app, but the home screen is just, calm. Because it's much more than a workout app. You get what I mean? Be creative."
+- Tide Clock (a slit of sea through a stone room), rejected by pop-up picks: "No, another direction"; why: "Cold and empty", "A scene isn't right", "Just not it"; daytime: "Light by day, dark text"; next round: "Quick sketches first".
+- Sketch round: picked "Lit paper" and "Colour field". Then on the colour field: "I don't want just a color. What about things that can, you know, react on the time of day?"
+- Six time-of-day ideas: "Not creative enough". Then: "it doesn't have to be one thing throughout the day. It can switch." Water family: "That doesn't look that good." Method: "You decide what is the best".
+- Sixteen mixed paintings: "No, not just flowers." Verdict picked: "Not it"; why: "Looks like AI art", "Too still", "Wallpaper isn't the point" (option: the alive feeling should come from the screen itself, not only the picture). Then: "I want real beautiful seens".
+- What makes it alive (multi-pick): "Follows the time of day", "Reacts to my workouts", "Always slowly moving". Not picked: "Reacts to touch and tilt". On the idea: "Maybe it moves with you, and it has to be beautiful scenes. like be creative and think outside the box."
+- The code-drawn mountain journey: "It looks fine. The thing is it's you know the same scene." Felt most (pick): "Looks like a game".
+- One glacier lagoon: "It needs to be dynamic ... if it's raining, if it's sunny ... and if it's winter or something." Then: "It has to be different pictures, different things."
+- Ten places: "It's not bad." Thirteen places: "This looks a little boring. It needs to have a little more on top." On an old Journey night: "This is actually very beautiful", then "I did not say you should based base my taste only on this."
+- Nights: "It doesn't really look like night. It just looks like a blue blob." "forget the night that I liked. Drop it. Just make them look good." "No, drop the saturation cap." "Make it look like actual night ... really Mind blowing beautiful."
+- Depth and motion: "make sure that wallpapers have depth and actually amazing. Do some extra things." "the grass move here just a little bit, and individual".
+- Quality: "It looks uh a little low quality", "when there's too much sharpness, it looks low re[s]"; on 4K plates: "It's much much better", then "Make sure the another session doesn't have to do all the work again ... If that's it, we drop everything." (4K dropped.) "We should also uh uh building the whole app soon. Everything."
+Reading: Places v10 (13 photo places, live sky, weather, sun and moon; each finished workout flies to the next place) is his home wallpaper direction. Not yet seen by him on his phone. Its link, files and what the app must connect are in project memory and `docs/native-app.md`.
+Verdict: waiting on v10.
 
 ### 3 Dec 2026: the rough scrolling home on his phone
 No verdict yet: "I can't really give a verdict yet. It doesn't look great at all. But that's because it must it's not finished."

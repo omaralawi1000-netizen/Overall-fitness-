@@ -1,0 +1,29 @@
+# Design state, 3 Dec 2026: the wallpaper summary checked against the repo and the build
+
+On 3 Dec Omar forwarded a summary of his design decisions written by the session that made the "Places" home wallpaper (another project; it had not read this repo). This file checks every claim in it against `docs/taste-log.md`, the design library's taste log on his PC (`App-UI-Library/aven-design/05-design-rules/taste-log.md`, which holds the 2-3 Dec wallpaper rounds) and what the branches build today. His newest words win. Pop-up picks are marked as picks, because their wording was the AI's.
+
+## Confirmed (summary, repo and library agree)
+- **Glass is plain live blur** (1 Nov, `docs/TASTE.md` 4b). The phone app's `ui/Glass` is live blur.
+- **His standing rules:** smooth blur, no banding, big thumb targets, one tap ticks a set, a stranger understands any screen in 5 seconds, Danish and English (`docs/BRIEF.md`).
+- **Light by day with dark text, deeper with light text in the evening and at night** (2 Dec pop-up pick "Light by day, dark text"; the handoff quotes him: "deeper with light text in the evening and at night").
+- **"Alive" = reacts to touch and body; our own liquid material, not a copy of Apple's Liquid Glass** (1 Dec pop-up picks, taste log 1-2 Dec). The library adds "Not ambient breathing" as the AI's summary of those picks, not his words.
+- **The workout screen is open:** dark, one living object (2 Dec pop-up picks), and the first object stills (a gem, a chrome drop) got "That wallpaper looks like trash" (2 Dec, library). Nobody is building it now.
+- **Train, Food, You and the Coach have no approved look.** The tab names themselves are the wallpaper page's mock; the categories are still open (`docs/BRIEF.md`).
+
+## Where they disagree, and which wins
+1. **"Photo plus frosted boxes" is rejected, yet the home is glass widgets over his wallpaper.** The rejection was a 2 Dec pop-up pick ("Photo + boxes again", AI wording) about the *workout set → rest screen*: bold numbers in frosted panes sitting on a mountain photo from the first frame (Summit again). His newer words are about the *home* and ask for glass: "the widgets needs [b]lur behind them", "the wallpaper ... blurs and moves back a little" (3 Dec). Newer and more specific wins: glass over the wallpaper is allowed on the home. What keeps it from being the rejected screen: the first view has no boxes except the one next-thing card; the glass only arrives when he scrolls, while the picture sinks away; the picture is alive (Places), not a still stock photo; numbers live below, not on the first frame. Risk: the next-thing card is a frosted box on a photo in the first frame. It has to look like part of the picture, not a panel.
+2. **The summary's home (date, one coach line, ask bar, tabs) against today's home (brief, next-thing card, scrolling widgets).** His 3 Dec words win: a dynamic brief, a card at the bottom, the rest on scroll. Both hold if: the brief fits the calm top ~30% (today it is a 38 pt headline plus one or two sentences: keep it to two short lines); the card, plus any ask bar or tabs, fits the calm bottom 22%; text ink follows the page's contrast pick (the WebView test already passes the ink back). Open: the home has no ask bar and no tabs yet (navigation is undecided), and the brief is English only.
+3. **"Our own liquid glass" against Apple's spring numbers.** No conflict. The springs are how things move; "our own liquid glass" is about the material. He gave permission to copy motion (3 Dec). But the glass in the build is standard frosted glass (blur, sheen, bright edge, shadow), not "our own" material yet, and the liquid material was never approved as a look (the "alive" round was rejected).
+4. **"Quick sketches first, starting with the workout screen".** Half right. "Quick sketches first" was his 2 Dec pick for the next *home wallpaper* round (after Tide Clock), not for the workout screen. For the workout screen the repo's reading is "ask before the next build, with pictures" and "stills only ... until he points at one". So sketches first for the workout fits his rules; starting with it now is the summary's advice, not his decision.
+5. **Other gaps.**
+   - **Tilt.** He picked "No tilt" (1 Dec) and did not pick "Reacts to touch and tilt" for the wallpaper (2 Dec), yet Places v10 drifts with the phone's tilt (added for "depth"). Watch whether he notices; drop it if he does.
+   - **"Not ambient breathing" against the wallpaper.** For the wallpaper he picked "Always slowly moving" and "Follows the time of day" and "Reacts to my workouts" (2 Dec). So slow constant motion is right for the picture; touch and body are for the interface.
+   - **"Wallpaper isn't the point"** (his 2 Dec pick: the alive feeling should come from the screen itself too). The home's own motion and glass have to carry life, not only Places.
+   - **The handoff leaves out his last verdict on the 13 places:** "This looks a little boring. It needs to have a little more on top." Rebuilt since; v10 not seen by him.
+   - **Stale in this repo:** the taste log's "What it suggests now" (2 Dec) still said the photo look is used up. Updated the same day.
+
+## Building now against his decisions?
+Nothing breaks a decision. Two watch points: (a) the home's second pass picked type (Geist) and a glass recipe that he hasn't said yes to; fine as a rough, not as DESIGN.md; (b) the stand-in wallpaper is a mountain picture, the kind he rejected on 12 Nov and 2 Dec; it is a stand-in only and Places replaces it.
+
+## Next step (recommended)
+His two-minute look at the installed home with Places on the phone (13:01 build), then four rough workout-screen sketches. Score 7/10. Biggest weakness: the workout screen, the heart of the app, still has no direction, and the one object tried so far was called trash.
