@@ -3,7 +3,7 @@ import fc from 'fast-check';
 import { Engine } from '../../src/engine/engine';
 import type { NewRecord, Op } from '../../src/engine/plan';
 import { buildOn, isStale } from '../../src/engine/derived';
-import { clock, fresh, water, TZ } from './helpers';
+import { clock, diskFull, fresh, water, TZ } from './helpers';
 
 const open: Engine[] = [];
 afterEach(() => { open.splice(0).forEach((e) => e.close()); });
@@ -263,13 +263,8 @@ describe('saving states', () => {
 
   it('a full disk: nothing half-written, the change is taken back and waits as failed with Retry', async () => {
     const { e } = await eng();
-    const { IDBObjectStore } = await import('fake-indexeddb');
-    const put = IDBObjectStore.prototype.put;
     let full = true;
-    IDBObjectStore.prototype.put = function (this: IDBObjectStore, ...a: Parameters<typeof put>) {
-      if (full && this.name === 'actions') throw new DOMException('disk full', 'QuotaExceededError');
-      return put.apply(this, a);
-    };
+    const restore = await diskFull((s) => full && s === 'actions');
     try {
       const { id, result } = e.run({ type: 'x', label: 'Water 250 ml', ops: [water('w1', 250), water('w2', 1)] });
       const r = await result;
@@ -285,7 +280,7 @@ describe('saving states', () => {
       expect(again.status).toBe('saved');
       expect(e.failures()).toHaveLength(0);
       expect(e.all('water')).toHaveLength(2);
-    } finally { IDBObjectStore.prototype.put = put; }
+    } finally { restore(); }
   });
 });
 
@@ -354,10 +349,8 @@ describe('fixes from the code review (2 Nov)', () => {
 
   it('a failed save blocks app updates until it is retried', async () => {
     const { e } = await eng();
-    const { IDBObjectStore } = await import('fake-indexeddb');
-    const put = IDBObjectStore.prototype.put;
-    IDBObjectStore.prototype.put = function () { throw new DOMException('disk full', 'QuotaExceededError'); };
-    try { await e.run({ type: 'x', label: 'x', ops: [water('w1', 250)] }).result; } finally { IDBObjectStore.prototype.put = put; }
+    const restore = await diskFull();
+    try { await e.run({ type: 'x', label: 'x', ops: [water('w1', 250)] }).result; } finally { restore(); }
     expect(e.busy()).toBe(true);
     await e.retry(e.failures()[0].id)!.result;
     expect(e.busy()).toBe(false);
