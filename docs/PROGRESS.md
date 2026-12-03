@@ -29,7 +29,7 @@ Problems found:
 ## Session: the home's second pass (3 Dec 2026; Opus 5.5 high; branch claude/project-thread-9ui1hs)
 - Omar on the rough scrolling home: "It doesn't look great at all", the widgets need blur behind them, it must look premium, the animations seamless, and "the wallpaper doesn't push back".
 - Second pass on the same structure (details: `docs/native-app.md`, "Second pass"): the wallpaper sinks back into a card, live glass with sheen, top edge and soft shadow on every widget, Geist type, the brief as headline and body, widgets rising with the scroll, a richer stand-in wallpaper. Found: expo-blur on Android lays a 44 % white veil over every blur at intensity 100; `ui/Glass.tsx` now uses intensity 1 (same blur, no veil).
-- One design-judge round (7/10 before fixes; contrast, ghost card, tints, text slips fixed). Installed on his phone with his data kept, after merging the app thread's Lab change (3631824). Built in `D:ven2-build\home`.
+- One design-judge round (7/10 before fixes; contrast, ghost card, tints, text slips fixed). Installed on his phone with his data kept, after merging the app thread's Lab change (3631824). Built in `D:\aven2-build\home`.
 - Next: his reaction on the phone; then the page below the first view (he may find the widget stack plain).
 
 ## Session: native or web, and which native (2-3 Dec 2026; Opus 5.5)
