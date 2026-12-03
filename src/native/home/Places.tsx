@@ -38,24 +38,49 @@ const HIDE_UI = `(function () {
   if (document.documentElement) apply(); else document.addEventListener('DOMContentLoaded', apply);
 })(); true;`;
 
-// Tell the app when the picture is lit, whenever the page's ink flips between dark and light, and every two seconds a
-// small still of the picture (540 px wide): the app's glass blurs that still, since it can't blur the page itself.
+// Tell the app when the picture is lit, whenever the page's ink flips between dark and light, and a small still of the
+// picture (540 px wide) every two seconds and as soon as a flight to the next place ends or the ink flips: the app's
+// glass blurs that still, since it can't blur the page itself. The still is scaled and encoded off the main thread
+// where the WebView allows it (createImageBitmap + OffscreenCanvas), so the page's own frames don't hitch; how long
+// each still took is posted too, to read on the phone. (Advice from the wallpaper's own session, 3 Dec.)
 const WATCH = `(function () {
   var post = function (m) { window.ReactNativeWebView.postMessage(JSON.stringify(m)); };
-  var ready = false, ink = null, snapAt = 0, sc = document.createElement('canvas');
+  var ready = false, ink = null, snapAt = 0, busy = false, flying = false, at = -1;
+  var sc = document.createElement('canvas');
+  var send = function (blob, t0) {
+    var r = new FileReader();
+    r.onload = function () { busy = false; post({ snap: r.result, ms: Math.round(performance.now() - t0) }); };
+    r.readAsDataURL(blob);
+  };
+  var snap = function (c) {
+    busy = true; snapAt = Date.now();
+    var t0 = performance.now(), w = 540, h = Math.round(540 * c.height / c.width);
+    if (window.createImageBitmap && window.OffscreenCanvas) {
+      createImageBitmap(c, { resizeWidth: w, resizeHeight: h, resizeQuality: 'medium' }).then(function (b) {
+        var oc = new OffscreenCanvas(w, h); oc.getContext('2d').drawImage(b, 0, 0); b.close();
+        return oc.convertToBlob({ type: 'image/jpeg', quality: 0.8 });
+      }).then(function (blob) { send(blob, t0); }, function () { busy = false; });
+    } else {
+      sc.width = w; sc.height = h; sc.getContext('2d').drawImage(c, 0, 0, w, h);
+      busy = false; post({ snap: sc.toDataURL('image/jpeg', 0.8), ms: Math.round(performance.now() - t0) });
+    }
+  };
   setInterval(function () {
     var c = document.getElementById('c');
     if (!ready && c && c.classList.contains('lit')) { ready = true; post({ ready: true }); }
+    if (!ready || busy || !(c.width > 0)) return;
+    var due = Date.now() - snapAt > 2000;
     var i = window.__ink;
-    if (i && i.dark !== ink) { ink = i.dark; post({ ink: i.dark ? 'light' : 'dark' }); }
-    var now = Date.now();
-    if (ready && c.width > 0 && now - snapAt > 2000) {
-      snapAt = now;
-      sc.width = 540; sc.height = Math.round(540 * c.height / c.width);
-      sc.getContext('2d').drawImage(c, 0, 0, sc.width, sc.height);
-      post({ snap: sc.toDataURL('image/jpeg', 0.82) });
+    if (i && i.dark !== ink) { ink = i.dark; post({ ink: i.dark ? 'light' : 'dark' }); due = true; }
+    var st = typeof state !== 'undefined' ? state : null;
+    if (st) {
+      var f = !!st.fly;
+      if (flying && !f) due = true;
+      if (st.at !== at) { if (at !== -1 && !f) due = true; at = st.at; }
+      flying = f;
     }
-  }, 300);
+    if (due) snap(c);
+  }, 250);
 })(); true;`;
 
 export const Places = forwardRef<PlacesHandle, { onReady: () => void; onTone: (t: Tone) => void; onSnap: (uri: string) => void; onFail: () => void }>(
@@ -77,10 +102,10 @@ export const Places = forwardRef<PlacesHandle, { onReady: () => void; onTone: (t
         injectedJavaScript={WATCH}
         onMessage={(e: WebViewMessageEvent) => {
           try {
-            const m = JSON.parse(e.nativeEvent.data) as { ready?: boolean; ink?: Tone; snap?: string };
+            const m = JSON.parse(e.nativeEvent.data) as { ready?: boolean; ink?: Tone; snap?: string; ms?: number };
             if (m.ready) onReady();
             if (m.ink) onTone(m.ink);
-            if (m.snap) onSnap(m.snap);
+            if (m.snap) { onSnap(m.snap); console.log(`places still: ${m.ms} ms`); }
           } catch { /* not ours */ }
         }}
         onError={onFail}
