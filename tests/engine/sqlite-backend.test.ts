@@ -58,4 +58,5 @@ vi.mock('../../src/engine/store', async (orig) => {
 await import('./engine.test');
 await import('./workout.test');
 await import('./backup-import.test');
+await import('./backup-file.test');
 await import('../app/store.test');

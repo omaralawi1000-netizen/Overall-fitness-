@@ -5,7 +5,7 @@ Omar, 3 Dec, on setting up the real React Native app: "Yes, set up everything pr
 The look is not decided. Omar is having the home-screen wallpapers made elsewhere and has not chosen icons or layout. Until he has seen a rough version on his phone and said yes, every screen in the app is a plain placeholder, labelled as one.
 
 ## Where things are
-- `src/native/`: the Expo app. `App.tsx` is the placeholder screen. `data/` connects the shared engine to the phone's SQLite (stage 2). `ui/` holds the building blocks every real screen will use: `Press` (every tap), `Glass` and `GlassBackdrop` (live blur), `Sheet` (drag, flick, catch, rubber band), `FrameMeter` (a building tool, not part of any design). `plugins/withPhoneSetup.js` builds for the phone's chip and asks for its fastest refresh rate (120 Hz).
+- `src/native/`: the Expo app. It opens on the home layout guesses (`home/`); `App.tsx` holds the placeholder "Lab" screen. `data/` connects the shared engine to the phone's SQLite (stage 2). `ui/` holds the building blocks every real screen will use: `Press` (every tap), `Glass` and `GlassBackdrop` (live blur), `Sheet` (drag, flick, catch, rubber band), `FrameMeter` (a building tool, not part of any design). `plugins/withPhoneSetup.js` builds for the phone's chip and asks for its fastest refresh rate (120 Hz).
 - `src/motion/`: plain TypeScript shared by the app and the tests. `physics.ts` is Apple's motion physics; `tokens.ts` the starting springs and press values. Tests: `tests/motion/physics.test.ts`.
 - `tools/native-app/run.bat`: Omar double-clicks it with the phone connected. It copies the source to `D:\aven2-build\app` (C: is nearly full), installs the packages, checks the types, builds a release app and puts "Aven 2" on the phone. `run.bat build` only builds.
 
@@ -25,6 +25,17 @@ Omar thought it holds something that can copy animations exactly, from Apple or 
 - **It holds the references:** about 15 zips of watched clips (`aven-design/04-motion/motion-library.md`) and the motion tokens of 18 Nov.
 - **It can't be dropped into the app.** The two copies are web pages that use pictures lifted from the source videos (Apple's art can't ship, and the brief says never copy a screen). What carries over is the motion: everything those copies did (springs, a liquid shape with a neck that splits) can be done in the app with Reanimated and Skia at 120 Hz.
 - **So the plan for animations:** once the look is approved, each signature moment (ticking a set, the rest timer, a record, the Coach answering...) gets a reference clip from the library, its motion is measured and rebuilt on our own look, and the copy is checked frame by frame against the clip, then judged on the phone.
+
+## Home layout guesses (3 Dec, on his phone)
+Omar asked how to make the layout and organisation "fucking beautiful and like amazing" and handed the call over ("I don't know, what do you think?"), then said yes to trying arrangements: "Okay, it's better to start than never. Let's let's try it." So the app opens on three guesses he switches between with pills at the top (A, B, C, and Lab for the sheet, data check and backups). They decide arrangement only: what sits where, what is big, where the thumb lands. Grey boxes, no colour, type, icons or wallpaper; every screen says "not a design". Numbers are his own once a backup is brought in, otherwise example numbers shaped like his old app's day (and the screen says which). Code: `src/native/home/`.
+
+What they are grounded in: the today-screen research (`aven2/design-bar-2026-11-01/research/B-today-screens.md` in the shared folder: a fixed hero of one to three numbers, one written "today" line under it, a Coach reachable from everywhere, and the gap nobody fills, one "do this now" item), the keepers (a quiet Coach: a dot and an Ask bar; calm hero screens with one big number), his liked screens (Oura's one thin number with a written line, Opal and WHOOP's single object) and old Aven's Today (kcal left, macros, quick adds, today's workout with a play button).
+
+- **A, one big number (7/10).** Calm: kcal left as the hero, the Coach line under it, protein and water small, today's workout and the Ask bar down by the thumb. Closest to what he liked (Oura). Weakness: food is the hero on a training day, and the workout sits low.
+- **B, the next thing first (7/10).** What to do now is the hero (today's workout, with the Coach's note inside it and a big Start), and the numbers shrink to one strip. The idea no big app does yet. Weakness: on a rest day the hero has little to say, so it needs a good empty state.
+- **C, thumb deck (6/10).** A glance at the top, then the four things he does most (food, water, workout, weigh-in) as big tiles in the thumb's half. Fastest one-handed. Weakness: tiles read as a control panel, the opposite of the calm screens he liked.
+
+My pick before he feels them: B's idea with A's calm, so the hero changes through the day (the workout before training, kcal left after). His phone decides.
 
 ## Stages
 1. **Foundation (done 3 Dec, this branch).** The Expo app, the motion module with tests, `Press`, `Glass`, `Sheet`, `FrameMeter`, the placeholder screen, the double-click build.

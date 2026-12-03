@@ -1,0 +1,72 @@
+import { afterEach, describe, expect, it } from 'vitest';
+import { exportBackup } from '../../src/engine/backup';
+import type { Engine } from '../../src/engine/engine';
+import { bringIn, readBackupFile } from '../../src/engine/backupFile';
+import { fresh, water, TZ } from './helpers';
+import { oldBackupText } from './fixtures/oldBackup';
+
+const open: Engine[] = [];
+afterEach(() => { open.splice(0).forEach((e) => e.close()); });
+async function eng() { const f = await fresh(); open.push(f.e); return f.e; }
+const o = { now: Date.parse('2026-11-02T12:00:00+01:00'), tz: TZ };
+
+describe('bring in any backup file (the phone app\'s one button)', () => {
+  it('an old Aven backup: says what comes over, writes nothing until asked, then once, with one Undo', async () => {
+    const e = await eng();
+    const plan = await readBackupFile(e, oldBackupText(), o);
+    if (!plan.ok) throw new Error(plan.lines.join(' '));
+    expect(plan.kind).toBe('oldAven');
+    expect(plan.lines[0]).toMatch(/^An old Aven backup with .*workout/);
+    expect(plan.writes).toBeGreaterThan(0);
+    expect(e.allRecords()).toHaveLength(0); // the preview wrote nothing
+    const r = await bringIn(e, plan);
+    expect(r.status).toBe('saved');
+    expect(e.allRecords().length).toBe(plan.writes);
+    // the same file again: nothing new to add
+    const again = await readBackupFile(e, oldBackupText(), o);
+    expect(again.ok && again.writes).toBe(0);
+    // one Undo takes the whole import back
+    expect((await e.undo(r.action!.id)).status).toBe('saved');
+    expect(e.allRecords().filter((x) => !x.deleted)).toHaveLength(0);
+  });
+
+  it('an Aven 2 backup is merged into this phone, never replacing what is only here', async () => {
+    const from = await eng();
+    await from.commit({ type: 'x', label: 'x', ops: [water('w1', 250), water('w2', 500)] });
+    const text = JSON.stringify(await exportBackup(from));
+    const e = await eng();
+    await e.commit({ type: 'x', label: 'x', ops: [water('mine', 100)] });
+    const plan = await readBackupFile(e, text, o);
+    if (!plan.ok) throw new Error(plan.lines.join(' '));
+    expect(plan.kind).toBe('aven2');
+    expect(plan.writes).toBe(2);
+    expect((await bringIn(e, plan)).status).toBe('saved');
+    expect(e.all('water').map((w) => w.id).sort()).toEqual(['mine', 'w1', 'w2']);
+  });
+
+  it('refuses anything else in plain words, and changes nothing', async () => {
+    const e = await eng();
+    for (const [text, says] of [
+      ['not json', /damaged or cut off/],
+      ['{"hello":1}', /not an Aven 2 backup/],
+      [JSON.stringify({ app: 'aven', v: 7, data: {} }), /v7/],
+      [oldBackupText().slice(0, 300), /damaged or cut off/],
+    ] as const) {
+      const plan = await readBackupFile(e, text, o);
+      expect(plan.ok).toBe(false);
+      expect(plan.lines[0]).toMatch(says);
+      expect(plan.lines[0]).toMatch(/Nothing was changed\.$/);
+    }
+    expect(e.allRecords()).toHaveLength(0);
+  });
+
+  it('a damaged Aven 2 backup (checksum) is refused', async () => {
+    const from = await eng();
+    await from.commit({ type: 'x', label: 'x', ops: [water('w1', 250)] });
+    const b = await exportBackup(from);
+    (b.records[0] as { ml?: number }).ml = 9999;
+    const plan = await readBackupFile(await eng(), JSON.stringify(b), o);
+    expect(plan.ok).toBe(false);
+    expect(plan.lines[0]).toMatch(/checksum/);
+  });
+});

@@ -2,7 +2,7 @@
 // a press that answers on the next frame, a sheet with Apple's physics, and a frame meter. Plain greys on purpose.
 // The real look waits for Omar's wallpapers and his yes on a rough version (docs/native-app.md).
 import { useEffect, useState } from 'react';
-import { ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -11,6 +11,8 @@ import { Press } from './ui/Press';
 import { Sheet } from './ui/Sheet';
 import { FrameMeter } from './ui/FrameMeter';
 import { dataSelfTest } from './data/selfTest';
+import { PlaceholderData } from './PlaceholderData';
+import { Home } from './home/Home';
 
 const Page = '#E6E6E6';
 const Ink = '#1A1A1A';
@@ -21,7 +23,7 @@ export default function App() {
     <GestureHandlerRootView style={{ flex: 1 }}>
       <SafeAreaProvider>
         <StatusBar style="dark" />
-        <Placeholder />
+        <Home lab={<Placeholder />} />
       </SafeAreaProvider>
     </GestureHandlerRootView>
   );
@@ -29,17 +31,18 @@ export default function App() {
 
 function Placeholder() {
   const insets = useSafeAreaInsets();
-  const { height } = useWindowDimensions();
+  // its own height, not the window's: it sits under the layout switcher (home/Home.tsx). The sheet waits for it.
+  const [height, setHeight] = useState(0);
   const [taps, setTaps] = useState(0);
   const [data, setData] = useState('Data check: running…');
   useEffect(() => { void dataSelfTest().then((r) => setData([`Data check: ${r.ok ? 'passed' : 'FAILED'}`, ...r.lines].join('\n'))); }, []);
-  const barTop = insets.top + 8;
+  const barTop = 8;
   const listTop = barTop + 56 + 12;
   const sheetStops = [listTop, height - insets.bottom - 380, height - insets.bottom - 200];
 
   return (
-    <View style={{ flex: 1 }}>
-      <GlassBackdrop
+    <View style={{ flex: 1 }} onLayout={(ev) => setHeight(ev.nativeEvent.layout.height)}>
+      {height > 0 && <GlassBackdrop
         background={Page}
         glass={
           <>
@@ -56,6 +59,7 @@ function Placeholder() {
                   <Text style={styles.buttonText}>Tap · {taps}</Text>
                 </Press>
                 <Text style={[styles.small, { marginTop: 20 }]} testID="data-check">{data}</Text>
+                <PlaceholderData />
               </Glass>
             </Sheet>
           </>
@@ -69,7 +73,7 @@ function Placeholder() {
             </View>
           ))}
         </ScrollView>
-      </GlassBackdrop>
+      </GlassBackdrop>}
     </View>
   );
 }

@@ -21,7 +21,7 @@ Read this first to find anything. Then open only the file for the topic you're w
 ## The app
 - `docs/PORTING.md`: Window as the app: where each file is, what changed from the artifact, and the rules the build must keep.
 - Code `src/app/` (page, styles, `main.js`, `stage.js`, `public/`; the Coach page `coach.html`, `coach.ts`, `coach.css`), built to `dist/app/` and live at `/app/`. Coach page check: `node tests/e2e/coach.mjs`. Config `tools/vite.app.config.ts`. Browser check: `npm run build && npm run test:app` (`tests/e2e/app.mjs`).
-- **The real app in React Native (from 3 Dec):** `docs/native-app.md` (where things are, the library and motion decisions, what the App UI Library can and can't do, the stages). Code `src/native/` (placeholder screen only until the look is approved), shared motion physics `src/motion/` (tests `tests/motion/`). Omar double-clicks `tools/native-app/run.bat` to build it and put it on the phone (builds on D:).
+- **The real app in React Native (from 3 Dec):** `docs/native-app.md` (where things are, the library and motion decisions, what the App UI Library can and can't do, the stages, the home layout guesses of 3 Dec). Code `src/native/` (grey layout guesses and a placeholder Lab screen only, until the look is approved; data on the phone in `src/native/data/`), shared motion physics `src/motion/` (tests `tests/motion/`). Omar double-clicks `tools/native-app/run.bat` to build it and put it on the phone (builds on D:).
 
 ## Design
 - `docs/inspiration/notes.md`: what Omar likes. `docs/inspiration/web-references.md`: his web links. The numbered images are screenshots.
