@@ -69,6 +69,11 @@ Asked whether design threads should keep using it, Omar said: "No, delete that."
 
 ## Entries
 
+### 3 Dec 2026: the rough scrolling home on his phone
+No verdict yet: "I can't really give a verdict yet. It doesn't look great at all. But that's because it must it's not finished."
+His words on what is missing: "the widgets needs lure behind them" (blur; dictated), "it has to look premium and be creative", "the seamless animations and the wallpaper doesn't push back".
+Reading: the structure stands (one scrolling page, brief, next-thing card, widgets); the finish failed. The push-back was far too subtle (the picture shrank 6 %), the widgets were milky boxes without live blur or shadow, and the type was the phone's own. Second pass: the wallpaper sinks into a round-cornered card over a darker blurred copy of itself, every widget is live glass with a sheen, a bright top edge and a wide soft shadow, Geist type with a headline and a short body, a richer stand-in wallpaper, and widgets that rise into place with the scroll.
+
 ### 3 Dec 2026: his vision for the home (after seeing the sheet version)
 Rejected: the pull-up sheet reading of the home.
 His words: "My vision is not this like not a pop-up thing. It's like I scroll down and you know the pages or the you know widgets or whatever it is scroll up and that wallpaper blurs and moves you know back a little"

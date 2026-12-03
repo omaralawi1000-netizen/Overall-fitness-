@@ -12,7 +12,19 @@
     "plugins": [
       "./plugins/withPhoneSetup.js",
       "expo-sqlite",
-      "expo-sharing"
-    ]
+      "expo-sharing",
+      [
+        "expo-font",
+        {
+          "fonts": [
+            "./node_modules/@expo-google-fonts/geist/300Light/Geist_300Light.ttf",
+            "./node_modules/@expo-google-fonts/geist/400Regular/Geist_400Regular.ttf",
+            "./node_modules/@expo-google-fonts/geist/500Medium/Geist_500Medium.ttf",
+            "./node_modules/@expo-google-fonts/geist/600SemiBold/Geist_600SemiBold.ttf"
+          ]
+        }
+      ]
+    ],
+    "backgroundColor": "#1E2A44"
   }
 }

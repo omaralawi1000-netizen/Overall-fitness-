@@ -30,8 +30,10 @@ export function GlassBackdrop({ background, children, glass }: { background: Col
 
 /**
  * Blur strength in dp, the same scale as CSS blur(Npx). Android's blur takes a "radius" (sigma = 0.57735 × radius + 0.5);
- * expo-blur passes intensity / blurReductionFactor and multiplies by 4. Intensity stays 100 and the reduction factor
- * sets the strength, as in the blur test.
+ * expo-blur passes intensity / blurReductionFactor and multiplies by 4. The reduction factor sets the strength.
+ * Intensity is 1, not 100: on Android expo-blur also lays a white veil over the blur at 44 % × intensity / 100 (its
+ * "default" tint), which turned every pane milky grey (found 3 Dec on the home). At 1 the veil is gone and `tint` is
+ * the only colour on the glass; the blur itself is unchanged.
  */
 export function Glass({ blur = 24, radius = 28, tint, style, children }: { blur?: number; radius?: number; tint?: ColorValue; style?: StyleProp<ViewStyle>; children?: ReactNode }) {
   const target = useContext(Backdrop);
@@ -44,8 +46,8 @@ export function Glass({ blur = 24, radius = 28, tint, style, children }: { blur?
         <BlurView
           blurTarget={target}
           blurMethod="dimezisBlurViewSdk31Plus"
-          intensity={100}
-          blurReductionFactor={400 / androidRadius}
+          intensity={1}
+          blurReductionFactor={4 / androidRadius}
           tint="default"
           style={StyleSheet.absoluteFill}
         />

@@ -12,10 +12,14 @@ export interface Moment {
   /** Shown small above the brief, e.g. "Wednesday, 08:10". */
   when: string;
   sky: Sky;
-  brief: string;
+  /** The brief: a short headline, then one or two plain sentences under it. */
+  title: string;
+  body: string;
   /** The brief in one short line, for the top of the page once the widgets are up. */
   short: string;
   next: { label: string; title: string; detail: string; action: string };
+  /** The numbers this moment is about, so the widgets under it tell the same story. */
+  d: HomeNumbers;
 }
 
 export interface MomentInput { d: HomeNumbers; hour: number; when: string }
@@ -35,8 +39,9 @@ export function moment({ d, hour, when }: MomentInput): Moment {
   if (w && !trainedToday) {
     if (hour < 11) {
       return {
-        when, sky,
-        brief: `Good morning. ${w.name} today. You've got ${n(d.kcalLeft)} kcal and ${n(proteinLeft)} g of protein to fit in, so start with a proper breakfast.`,
+        when, sky, d,
+        title: `${w.name} today.`,
+        body: `Good morning. You've got ${n(d.kcalLeft)} kcal and ${n(proteinLeft)} g of protein to fit in, so start with a proper breakfast.`,
         short: `${w.name} today · ${n(d.kcalLeft)} kcal to go`,
         next: d.weighedToday
           ? { label: 'Next', title: 'Breakfast', detail: 'About 600 kcal and 40 g of protein', action: 'Log food' }
@@ -45,11 +50,12 @@ export function moment({ d, hour, when }: MomentInput): Moment {
     }
     const behind = d.kcalLeft > d.kcalGoal * 0.6;
     return {
-      when, sky,
-      brief: behind
-        ? `${w.name} is still ahead. You still have ${n(d.kcalLeft)} kcal to eat and you're only ${n(d.protein)} g into your protein, so eat something before you train.`
-        : `${w.name} is still ahead and you've eaten well. ${w.detail}.`,
-      short: behind ? `${w.name} ahead · eat first, ${n(d.kcalLeft)} kcal to go` : `${w.name} ahead · well fed`,
+      when, sky, d,
+      title: `${w.name} is still ahead.`,
+      body: behind
+        ? `You have ${n(d.kcalLeft)} kcal to eat and you're only ${n(d.protein)} g into your protein, so eat something before you train.`
+        : `You've eaten well, so you're ready for it. ${w.detail}.`,
+      short: behind ? `${w.name} ahead · eat first` : `${w.name} ahead · well fed`,
       next: behind
         ? { label: 'Next', title: `A snack before ${w.name}`, detail: 'Yoghurt and a banana, about 300 kcal', action: 'Log food' }
         : { label: 'Next', title: `Start ${w.name}`, detail: w.detail, action: 'Start' },
@@ -58,20 +64,21 @@ export function moment({ d, hour, when }: MomentInput): Moment {
 
   if (trainedToday) {
     return {
-      when, sky,
-      brief: `${w?.name ?? 'Training'} done. ${n(Math.max(0, d.kcalLeft))} kcal and ${n(proteinLeft)} g of protein left: a proper dinner closes the day.`,
+      when, sky, d,
+      title: `${w?.name ?? 'Training'} done.`,
+      body: `${n(Math.max(0, d.kcalLeft))} kcal and ${n(proteinLeft)} g of protein left: a proper dinner closes the day.`,
       short: `${w?.name ?? 'Training'} done · ${n(Math.max(0, d.kcalLeft))} kcal left`,
       next: { label: 'Next', title: 'Dinner', detail: `About ${n(Math.max(0, d.kcalLeft))} kcal`, action: 'Log food' },
     };
   }
 
   // Rest day (or a sport day without a gym routine).
-  const sport = d.sport ? `${d.sport} today, no gym.` : 'Rest day.';
   return {
-    when, sky,
-    brief: waterBehind
-      ? `${sport} Water is behind, ${litres(d.waterMl)} of ${litres(d.waterGoalMl)} litres, so drink and eat well and let your legs recover.`
-      : `${sport} Eat well, walk a little and let your body recover. ${n(d.kcalLeft)} kcal left today.`,
+    when, sky, d,
+    title: d.sport ? `${d.sport} today, no gym.` : 'Rest day.',
+    body: waterBehind
+      ? `Water is behind, ${litres(d.waterMl)} of ${litres(d.waterGoalMl)} litres, so drink up, eat well and let your legs recover.`
+      : `Eat well, walk a little and let your body recover. ${n(d.kcalLeft)} kcal left today.`,
     short: waterBehind ? `${d.sport ?? 'Rest day'} · water behind, ${litres(d.waterMl)} of ${litres(d.waterGoalMl)} l` : `${d.sport ?? 'Rest day'} · ${n(d.kcalLeft)} kcal left`,
     next: waterBehind
       ? { label: 'Next', title: 'A glass of water', detail: `${litres(d.waterMl)} of ${litres(d.waterGoalMl)} litres so far`, action: 'Add water' }
