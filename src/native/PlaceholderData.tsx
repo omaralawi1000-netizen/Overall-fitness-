@@ -40,15 +40,18 @@ export function PlaceholderData() {
 
   const fail = (err: unknown) => setLines([`Something went wrong: ${(err as Error)?.message ?? String(err)}. Nothing was changed.`]);
   const pick = () => { if (e) choose(() => pickBackup(e)); };
+  // a change that finishes shows its result, and any preview opened meanwhile goes (it was read before the change;
+  // Codex, 3 Dec: an import finishing under a newer preview left both on screen)
+  const settle = (l: string[], undoable: string | null = null) => { ++choice.current; setPlan(null); setLines(l); setUndoId(undoable); };
   const go = () => {
     if (!e || !plan) return;
     setPlan(null);
     bringIn(e, plan).then((r) => {
-      if (r.status === 'saved') { setLines([`Brought in: ${r.action?.label ?? ''}`]); setUndoId(r.action!.id); }
-      else setLines([r.status === 'noop' ? 'Nothing new to bring in.' : `Not saved (${r.error?.message ?? r.status}).`]);
-    }, fail);
+      if (r.status === 'saved') settle([`Brought in: ${r.action?.label ?? ''}`], r.action!.id);
+      else settle([r.status === 'noop' ? 'Nothing new to bring in.' : `Not saved (${r.error?.message ?? r.status}).`]);
+    }, (err) => { settle([]); fail(err); });
   };
-  const undo = () => { if (e && undoId) e.undo(undoId).then((r) => { setUndoId(null); setLines([r.status === 'saved' ? 'Taken back. Your data is as it was before.' : `Couldn't take it back (${r.status}).`]); }, fail); };
+  const undo = () => { if (e && undoId) e.undo(undoId).then((r) => settle([r.status === 'saved' ? 'Taken back. Your data is as it was before.' : `Couldn't take it back (${r.status}).`]), (err) => { settle([]); fail(err); }); };
   // a saved automatic copy goes through the same steps as a file picked by hand: what would change first, then "Bring it in"
   const fromCopy = (c: Copy) => { if (e) choose(async () => readBackupFile(e, await readCopy(c), { now: Date.now(), tz: deviceTz() })); };
   const save = () => { if (e) shareBackup(e).then((n) => setLines([`Backup made with ${n} records. Pick where to keep it (Drive or Files is best).`]), fail); };
@@ -99,8 +102,8 @@ function AutoBackupRow({ onBring }: { onBring: (c: Copy) => void }) {
       </View>
       {list.length > 0 && <Text style={[styles.small, { marginTop: 6 }]}>Saved copies. Tap one to see what it would bring back:</Text>}
       {list.map((c) => {
-        const what = `${when(c.at)} · ${c.live} records · ${c.place === 'app' ? 'in the app' : folderLabel(c.place)}`;
-        return <Press key={c.uri} label={`Bring back the copy from ${what}`} onPress={() => onBring(c)} style={styles.copy}><Text style={styles.copyText}>{what}</Text></Press>;
+        const what = `${when(c.at)} · ${c.live} records · ${c.place === 'app' ? 'in the app' : folderLabel(c.place)}${c.goneSince ? ' · not found' : ''}`;
+        return <Press key={`${c.uri}|${c.at}`} label={`Bring back the copy from ${what}`} onPress={() => onBring(c)} style={styles.copy}><Text style={styles.copyText}>{what}</Text></Press>;
       })}
     </View>
   );

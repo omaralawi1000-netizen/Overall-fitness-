@@ -33,13 +33,15 @@ describe('bring in any backup file (the phone app\'s one button)', () => {
   it('an Aven 2 backup is merged into this phone, never replacing what is only here', async () => {
     const from = await eng();
     await from.commit({ type: 'x', label: 'x', ops: [water('w1', 250), water('w2', 500)] });
-    const text = JSON.stringify(await exportBackup(from));
+    const text = JSON.stringify(await exportBackup(from, new Date('2026-11-02T11:00:00Z')));
     const e = await eng();
     await e.commit({ type: 'x', label: 'x', ops: [water('mine', 100)] });
     const plan = await readBackupFile(e, text, o);
     if (!plan.ok) throw new Error(plan.lines.join(' '));
     expect(plan.kind).toBe('aven2');
     expect(plan.writes).toBe(2);
+    // made at 11:00 UTC: shown on this phone's clock, as the automatic backup's list shows it
+    expect(plan.lines[0]).toMatch(/^An Aven 2 backup from 2026-11-02 12:00 with /);
     expect((await bringIn(e, plan)).status).toBe('saved');
     expect(e.all('water').map((w) => w.id).sort()).toEqual(['mine', 'w1', 'w2']);
   });
@@ -68,5 +70,15 @@ describe('bring in any backup file (the phone app\'s one button)', () => {
     const plan = await readBackupFile(await eng(), JSON.stringify(b), o);
     expect(plan.ok).toBe(false);
     expect(plan.lines[0]).toMatch(/checksum/);
+  });
+
+  it('a backup without its date still opens, saying the time is unknown (Codex: the preview threw)', async () => {
+    const from = await eng();
+    await from.commit({ type: 'x', label: 'x', ops: [water('w1', 250)] });
+    const b = await exportBackup(from) as Partial<Awaited<ReturnType<typeof exportBackup>>>;
+    delete b.exportedAt;
+    const plan = await readBackupFile(await eng(), JSON.stringify(b), o);
+    expect(plan.ok).toBe(true);
+    expect(plan.lines[0]).toMatch(/^An Aven 2 backup from an unknown time with /);
   });
 });

@@ -453,7 +453,7 @@ function Settings({ s, ink, onClose, onKey, onLang, onNew, say }: {
           <Row ink={ink} h={t('fbH')} v={n ? t('fbS', { n: n === 1 ? t('r1') : t('rN', { n }), d: sum.down, x: sum.unsent }) : t('fbNone')}>
             {n > 0 && <Pill label={t('send2')} ink={ink} onPress={() => void share()} />}
           </Row>
-          <Row ink={ink} h={t('spendH')} v={t('spendS', { u: sum.usd.toFixed(2), n: sum.answers })} />
+          <Row ink={ink} h={t('spendH')} v={t(sum.answers === 1 ? 'spend1' : 'spendS', { u: sum.usd.toFixed(2), n: sum.answers })} />
           {/* clearing the talk can't be undone, so it takes a second tap within a few seconds */}
           <Pill wide solid={sure} label={t(sure ? 'sure' : 'newChat')} ink={ink} onPress={() => {
             if (!sure) { setSure(true); return; }
