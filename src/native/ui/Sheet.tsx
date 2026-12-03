@@ -5,7 +5,7 @@ import type { ReactNode } from 'react';
 import type { StyleProp, ViewStyle } from 'react-native';
 import Animated, { cancelAnimation, useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
 import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
-import { nearestSnap, rubberClamp } from '../../motion/physics';
+import { nearestSnap, rubberClamp, rubberClampSlope } from '../../motion/physics';
 import { springs } from '../../motion/tokens';
 
 /** `stops` are the sheet's top edge in dp from the top of the screen, smallest (most open) first. */
@@ -41,7 +41,9 @@ export function Sheet({ stops, style, children }: { stops: readonly number[]; st
     },
     onDeactivate: (e) => {
       'worklet';
-      settle(e.velocityY);
+      // Past an end the sheet moves slower than the finger (the rubber band), so the spring starts at the sheet's own
+      // speed, not the finger's: otherwise it would jump on release (found by Codex, 3 Dec).
+      settle(e.velocityY * rubberClampSlope(start.value + e.translationY, top, bottom, bottom - top));
     },
     onFinalize: () => {
       'worklet';

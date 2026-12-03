@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { appleSpring, appleSteps, dampingRatio, exactOvershoot, nearestSnap, projection, rubberBand, rubberClamp } from '../../src/motion/physics';
+import { appleSpring, appleSteps, dampingRatio, exactOvershoot, nearestSnap, projection, rubberBand, rubberClamp, rubberClampSlope } from '../../src/motion/physics';
 
 // The documented results of the 12 Nov 2026 copy of apple.com's spring engine
 // (App UI Library: aven-design/04-motion/apple-physics-2026-11-12.md).
@@ -55,6 +55,15 @@ describe("Apple's fixed 1/60 s stepping", () => {
     expect(steps.at(-1)).toBe(100);
     expect(steps.length).toBeLessThan(600);
   });
+
+  it('a very short, stiff spring still settles instead of blowing up (found by Codex, 3 Dec)', () => {
+    for (const d of [0.02, 0.05, 0.1, 0.15]) {
+      const steps = appleSteps(appleSpring(d, 0), 0, 100);
+      expect(steps.at(-1)).toBe(100);
+      expect(Math.max(...steps)).toBeLessThanOrEqual(100.5);
+      expect(steps.every(Number.isFinite)).toBe(true);
+    }
+  });
 });
 
 describe('flick projection (iOS deceleration)', () => {
@@ -87,6 +96,15 @@ describe('rubber band', () => {
     expect(rubberClamp(50, 0, 100, 800)).toBe(50);
     expect(rubberClamp(150, 0, 100, 800)).toBeCloseTo(100 + rubberBand(50, 800), 9);
     expect(rubberClamp(-50, 0, 100, 800)).toBeCloseTo(-rubberBand(50, 800), 9);
+  });
+
+  it("its slope turns the finger's speed into the view's: 1 inside, 0.55 at the edge, less further out", () => {
+    const h = 1e-4;
+    for (const v of [-400, -50, -1, 50, 99, 101, 150, 900]) {
+      const numeric = (rubberClamp(v + h, 0, 100, 800) - rubberClamp(v - h, 0, 100, 800)) / (2 * h);
+      expect(rubberClampSlope(v, 0, 100, 800)).toBeCloseTo(numeric, 5);
+    }
+    expect(rubberClampSlope(100.0001, 0, 100, 800)).toBeCloseTo(0.55, 3);
   });
 });
 
