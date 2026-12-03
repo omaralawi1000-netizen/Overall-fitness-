@@ -10,7 +10,7 @@
  *
  * Old Aven's data is read defensively, like its own `normaliseData`: a damaged item is skipped and counted, never guessed.
  */
-import type { Engine, Result } from './engine';
+import { asEngineError, type Engine, type Result } from './engine';
 import { SCHEMA, type Activity, type ActivityType, type AnyRecord, type Bodyweight, type CustomExercise, type FoodDataSource, type FoodItem, type FoodLog, type FoodPart, type HealthDay, type MemoryCard,
   type MemoryTopic, type Measurement, type Nutrients, type Plan, type Routine, type Session, type Settings, type Slot, type Water, type WorkSet, type Equipment, type LogType } from './model';
 import type { Op } from './plan';
@@ -314,6 +314,6 @@ export async function runImport(e: Engine, report: Report, actionId = newId('i')
   // decided again inside the write against the database: anything that appeared meanwhile is left alone
   const ops: Op[] = report.add.map((record) => ({ op: 'put', record, when: 'absent' }));
   if (!ops.length) return { status: 'noop' };
-  await e.snapshot('before importing from old Aven');
+  try { await e.snapshot('before importing from old Aven'); } catch (err) { return { status: 'failed', error: asEngineError(err) }; }
   return e.commit({ id: actionId, type: 'import.oldAven', label: `Imported from old Aven: ${report.summary}`, source: 'import', ops });
 }

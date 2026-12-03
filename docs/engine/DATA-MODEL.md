@@ -181,7 +181,8 @@ Monday), display units (`kg`/`lb`, `km`/`mi`, `cm`/`in`), `restDefaultSec`, food
   (last-known-good copies).
 - **Persistent storage** is asked for once there is real data (Chrome grants installed apps without a prompt).
 - **Full disk**: a write that fails with a quota error leaves nothing half-written (the transaction is rolled back), the
-  action shows as failed with the reason, and the person is told to export a backup.
+  action shows as failed with the reason, and the person is told to export a backup. On the phone (SQLite) a full disk
+  can roll the transaction back by itself; nothing more is sent after the first failure, so nothing lands on its own.
 - **Crash-safe**: everything that must land together is one transaction.
 - **Isolation**: Aven 2 reads and writes only `a2…` names. Its "delete everything" removes only `a2` storage. Old Aven's
   "Delete everything" (keys starting with `aven`, its databases `aven-photos`, `aven-chat`, its watch store) and Aven
@@ -194,9 +195,11 @@ Monday), display units (`kg`/`lb`, `km`/`mi`, `cm`/`in`), `restDefaultSec`, food
   no clock, no randomness, so running them twice gives the same result. Before any migration (and before a restore or an
   import) a **last-known-good copy** of everything is saved in `snapshots`.
 - A database written by a newer version opens **read-only** in an older version: it never writes over data it doesn't
-  understand.
+  understand. Every write checks the stored version inside its own transaction, so an older copy that was already open
+  (another tab, while the newer one migrated) stops before its next write, snapshots, restores and imports included.
 - **Backup file** (`a2-backup`): `{ app: 'a2-backup', format: 1, schema, exportedAt, counts, records, actions, checksum }`.
-  The checksum is SHA-256 over the content, so a damaged or cut-off file is caught before anything is touched.
+  The checksum is SHA-256 over the content, so a damaged or cut-off file is caught before anything is touched. Records
+  and actions are read in one transaction, so a save landing meanwhile is either wholly in the file or not at all.
 - **Restore** reads the file and shows a preview first ("found 214 workouts, 1,302 foods; 12 newer than on this phone"),
   then offers **merge** (same id: the newer `updatedAt` wins, listed; something deleted on the phone stays deleted) or
   **replace** (the phone becomes the backup). Either one is a single action with Undo, after a last-known-good copy. A

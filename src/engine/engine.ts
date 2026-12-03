@@ -16,7 +16,7 @@ import { EngineError, planOps, planUndo, type Conflict, type Ctx, type Op } from
 import { deviceTz } from './time';
 import { newId } from './util';
 import { MIGRATIONS, migrateRecord } from './migrations';
-import { idbStore, type Store } from './store';
+import { idbStore, type Store, type Tx } from './store';
 
 export const DB_NAME = 'a2.data';
 const CHANNEL = 'a2.data';
@@ -51,7 +51,9 @@ export interface OpenOptions {
   historySize?: number;
 }
 
-function asEngineError(e: unknown): EngineError {
+const NEWER = 'This data was saved by a newer Aven 2. Update the app first.';
+
+export function asEngineError(e: unknown): EngineError {
   if (e instanceof EngineError) return e;
   const name = (e as { name?: string })?.name;
   // IndexedDB says QuotaExceededError; SQLite (the phone app) says "database or disk is full" (SQLITE_FULL, code 13)
@@ -86,7 +88,8 @@ export class Engine {
     return e;
   }
 
-  close() { this.channel?.close(); this.db.close(); }
+  /** A save still finishing after this tells no other tab (the channel is gone), and doesn't fail for it. */
+  close() { this.channel?.close(); this.channel = null; this.db.close(); }
 
   // ── reading ─────────────────────────────────────────────
 
@@ -182,11 +185,12 @@ export class Engine {
   }
 
   private async write(id: string, input: ActionInput): Promise<Result> {
-    if (this.readOnly) return { status: 'failed', error: new EngineError('readOnly', 'This data was saved by a newer Aven 2. Update the app first.') };
+    if (this.readOnly) return { status: 'failed', error: new EngineError('readOnly', NEWER) };
     const source = input.source ?? 'tap';
     let outcome: { r: Result; written?: Rec[] };
     try {
-      outcome = await this.db.tx(['records', 'actions'], 'readwrite', async (t) => {
+      outcome = await this.db.tx(['records', 'actions', 'meta'], 'readwrite', async (t) => {
+        await this.newerCheck(t);
         if (await t.get('actions', id)) return { r: { status: 'duplicate' } };
         const ctx = this.ctx(id, source);
         let ops = input.ops;
@@ -233,10 +237,11 @@ export class Engine {
   }
 
   private async writeUndo(id: string, target: string, source: Source, skip: boolean): Promise<Result> {
-    if (this.readOnly) return { status: 'failed', error: new EngineError('readOnly', 'This data was saved by a newer Aven 2.') };
+    if (this.readOnly) return { status: 'failed', error: new EngineError('readOnly', NEWER) };
     let result: Result;
     try {
-      result = await this.db.tx(['records', 'actions'], 'readwrite', async (t): Promise<Result> => {
+      result = await this.db.tx(['records', 'actions', 'meta'], 'readwrite', async (t): Promise<Result> => {
+        await this.newerCheck(t);
         if (await t.get('actions', id)) return { status: 'duplicate' };
         const action = (await t.get('actions', target)) as Action | undefined;
         if (!action) throw new EngineError('notFound', 'There is no such change to undo.');
@@ -266,7 +271,9 @@ export class Engine {
 
   /** A last-known-good copy of everything, kept before anything risky (migration, restore, import). */
   async snapshot(reason: string): Promise<Snapshot> {
-    return this.db.tx(['records', 'snapshots'], 'readwrite', async (t) => {
+    if (this.readOnly) throw new EngineError('readOnly', NEWER);
+    return this.db.tx(['records', 'snapshots', 'meta'], 'readwrite', async (t) => {
+      await this.newerCheck(t);
       const records = (await t.getAll('records')) as AnyRecord[];
       const old = ((await t.getAll('snapshots')) as Snapshot[]).sort((a, b) => a.seq - b.seq);
       const snap: Snapshot = { id: newId('k'), seq: (old.at(-1)?.seq ?? 0) + 1, at: this.now(), reason, schema: SCHEMA, records };
@@ -293,13 +300,31 @@ export class Engine {
     });
   }
 
-  /** Every record as the database has it (only saved changes: for backups). */
-  async storedRecords(): Promise<AnyRecord[]> { return (await this.db.tx(['records'], 'readonly', (t) => t.getAll('records'))) as AnyRecord[]; }
+  /**
+   * Every record and every action (oldest first) as the database has them, read in one transaction so they belong to
+   * the same moment: only saved changes, for backups.
+   */
+  async stored(): Promise<{ records: AnyRecord[]; actions: Action[] }> {
+    const [records, actions] = await this.db.tx(['records', 'actions'], 'readonly', (t) => Promise.all([t.getAll('records'), t.getAll('actions')]));
+    return { records: records as AnyRecord[], actions: actions as Action[] };
+  }
   /** Every action ever written, oldest first (for backups). */
   async allActions(): Promise<Action[]> { return (await this.db.tx(['actions'], 'readonly', (t) => t.getAll('actions'))) as Action[]; }
 
   async meta<T>(key: string): Promise<T | undefined> { return (await this.db.tx(['meta'], 'readonly', (t) => t.get('meta', key))) as T | undefined; }
-  async setMeta(key: string, value: unknown) { await this.db.tx(['meta'], 'readwrite', (t) => t.put('meta', value, key)); }
+  async setMeta(key: string, value: unknown) {
+    if (this.readOnly) throw new EngineError('readOnly', NEWER);
+    await this.db.tx(['meta'], 'readwrite', async (t) => { await this.newerCheck(t); await t.put('meta', value, key); });
+  }
+
+  /**
+   * Inside every write: has a newer Aven 2 taken this data over since it was opened (another tab, after an update)?
+   * Then this copy of the app must stop writing at once, before it writes anything in its older format (Codex, 3 Dec).
+   */
+  private async newerCheck(t: Tx) {
+    const stored = await t.get('meta', 'schema');
+    if (typeof stored === 'number' && stored > SCHEMA) { this.readOnly = true; throw new EngineError('readOnly', NEWER); }
+  }
 
 }
 

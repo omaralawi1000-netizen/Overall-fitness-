@@ -294,8 +294,7 @@ describe('saving states', () => {
       expect(r.status).toBe('failed');
       expect(r.error!.code).toBe('full');
     } finally { restore(); }
-    expect(await e.storedRecords()).toEqual([]);
-    expect(await e.allActions()).toEqual([]);
+    expect(await e.stored()).toEqual({ records: [], actions: [] });
   });
 });
 
@@ -321,6 +320,29 @@ describe('schema and snapshots', () => {
     const r = await again.commit({ type: 'x', label: 'x', ops: [water('w2', 1)] });
     expect(r.error!.code).toBe('readOnly');
     expect(again.all('water')).toHaveLength(1);
+  });
+
+  it('a newer Aven 2 taking the data over while this one is open: this one stops writing at once (found by Codex, 3 Dec)', async () => {
+    const { e, idb, name, c } = await eng();
+    await e.commit({ type: 'x', label: 'x', ops: [water('w1', 250)] });
+    await e.snapshot('s1');
+    const newer = (await eng({ idb, name, c })).e;
+    await newer.setMeta('schema', 99);
+    const r = await e.commit({ type: 'x', label: 'x', ops: [water('w2', 1)] });
+    expect(r.error!.code).toBe('readOnly');
+    expect(e.readOnly).toBe(true);
+    await expect(e.snapshot('s2')).rejects.toMatchObject({ code: 'readOnly' });
+    await expect(e.setMeta('persisted', true)).rejects.toMatchObject({ code: 'readOnly' });
+    expect((await e.stored()).records.map((x) => x.id)).toEqual(['w1']);
+    expect((await e.snapshots()).map((x) => x.reason)).toEqual(['s1']);
+  });
+
+  it('an undo on data a newer Aven 2 took over writes nothing', async () => {
+    const { e, idb, name, c } = await eng();
+    const a = await e.commit({ type: 'x', label: 'x', ops: [water('w1', 250)] });
+    await (await eng({ idb, name, c })).e.setMeta('schema', 99);
+    expect((await e.undo(a.action!.id)).error!.code).toBe('readOnly');
+    expect((await e.stored()).records).toHaveLength(1);
   });
 
   it('keeps the last three last-known-good copies', async () => {

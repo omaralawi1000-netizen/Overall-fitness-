@@ -6,7 +6,7 @@
  * - Restore: a preview first ("found 214 workouts, 1,302 foods"), then merge or replace. Either is ONE action (one
  *   transaction, one Undo), after a last-known-good copy. A wrong, newer, damaged or half file changes nothing.
  */
-import type { Engine, Result } from './engine';
+import { asEngineError, type Engine, type Result } from './engine';
 import { SCHEMA, type Action, type AnyRecord, type Kind } from './model';
 import { checkRecord, type Op } from './plan';
 import { canonicalJson, deepEqual, newId, sha256 } from './util';
@@ -33,8 +33,7 @@ export function countKinds(records: AnyRecord[], liveOnly = true): Partial<Recor
 
 export async function exportBackup(e: Engine, now = new Date()): Promise<BackupFile> {
   // only what is saved: a change still being written (or that failed) is not in a backup
-  const records = await e.storedRecords();
-  const actions = await e.allActions();
+  const { records, actions } = await e.stored();
   return { app: 'a2-backup', format: 1, schema: SCHEMA, exportedAt: now.toISOString(), counts: countKinds(records), records, actions, checksum: await checksumOf({ schema: SCHEMA, records, actions }) };
 }
 
@@ -127,7 +126,7 @@ export function restoreOps(b: BackupFile, mode: 'merge' | 'replace'): Op[] {
 /** Restore as one action, after a last-known-good copy. Returns the engine's result (one Undo takes it all back). */
 export async function restore(e: Engine, b: BackupFile, mode: 'merge' | 'replace', actionId = newId('r')): Promise<Result> {
   const ops = restoreOps(b, mode);
-  await e.snapshot(`before restoring a backup from ${b.exportedAt} (${mode})`);
+  try { await e.snapshot(`before restoring a backup from ${b.exportedAt} (${mode})`); } catch (err) { return { status: 'failed', error: asEngineError(err) }; }
   return e.commit({ id: actionId, type: `restore.${mode}`, label: `Restored a backup from ${b.exportedAt.slice(0, 10)} (${mode === 'merge' ? 'merged' : 'replaced'}): ${summarise(countKinds(b.records))}`, source: 'import', ops, deleteOthers: mode === 'replace' });
 }
 

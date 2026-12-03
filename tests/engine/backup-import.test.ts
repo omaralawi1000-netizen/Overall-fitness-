@@ -15,6 +15,28 @@ afterEach(() => { open.splice(0).forEach((e) => e.close()); });
 async function eng(o: Parameters<typeof fresh>[0] = {}) { const f = await fresh(o); open.push(f.e); return f; }
 
 describe('backup and restore', () => {
+  it('a backup is one moment: a save landing while it is made is either all in it or not at all (found by Codex, 3 Dec)', async () => {
+    const { e } = await eng();
+    await e.commit({ type: 'x', label: 'x', ops: [water('w1', 250)] });
+    const [b] = await Promise.all([exportBackup(e), e.commit({ type: 'x', label: 'x', ops: [water('w2', 500)] })]);
+    const touched = new Set(b.actions.flatMap((a) => a.changes.map((c) => c.id)));
+    expect(new Set(b.records.map((r) => r.id))).toEqual(touched);
+  });
+
+  it('restore and import on data from a newer Aven 2 write nothing, not even a last-known-good copy (found by Codex, 3 Dec)', async () => {
+    const { e, idb, name, c } = await eng();
+    await e.commit({ type: 'x', label: 'x', ops: [water('w1', 250)] });
+    const file = await exportBackup(e);
+    for (let i = 0; i < 3; i++) await e.snapshot(`s${i}`);
+    await e.setMeta('schema', 99);
+    const old = (await eng({ idb, name, c })).e;
+    expect(old.readOnly).toBe(true);
+    expect((await restore(old, file, 'replace')).error!.code).toBe('readOnly');
+    const report = await dryRun(old, mapOld(oldData(), { now: c.now(), tz: TZ }));
+    expect((await runImport(old, report)).error!.code).toBe('readOnly');
+    expect((await old.snapshots()).map((x) => x.reason)).toEqual(['s2', 's1', 's0']);
+  });
+
   it('exports a versioned file with a checksum, and reads it back', async () => {
     const { e } = await eng();
     await e.commit({ type: 'x', label: 'x', ops: [water('w1', 250), water('w2', 500)] });
@@ -326,9 +348,10 @@ describe('fixes from the code review (2 Nov)', () => {
 
   it('a backup only holds saved changes, never one still being written', async () => {
     const { e } = await eng();
-    e.run({ type: 'x', label: 'x', ops: [water('pending', 1)] });
+    const { result } = e.run({ type: 'x', label: 'x', ops: [water('pending', 1)] });
     const b = await exportBackup(e);
     expect(b.records.some((r) => r.id === 'pending')).toBe(false);
+    await result;
   });
 
   it('records with only a day get noon of that very day, even far east of UTC', () => {
