@@ -21,6 +21,7 @@ const PHONE = {
     choose: 'Choose the file', skip: 'Not now', bringIt: 'Bring it in', cancel: 'Cancel',
     brought: 'Your Aven data is in.', nothingNew: 'Nothing new to bring in.', importFailed: "Your Aven data couldn't be brought in. Nothing changed.",
     keyFail: "The key couldn't be saved on this phone. Try again.", add: 'Add',
+    sure: 'Tap again to clear this conversation', from: 'Based on',
     demo: 'Preview: made-up answers, nothing kept',
   },
   da: {
@@ -29,6 +30,7 @@ const PHONE = {
     choose: 'Vælg filen', skip: 'Ikke nu', bringIt: 'Hent det ind', cancel: 'Annullér',
     brought: 'Dine Aven-data er hentet.', nothingNew: 'Intet nyt at hente.', importFailed: 'Dine Aven-data kunne ikke hentes ind. Intet er ændret.',
     keyFail: 'Nøglen kunne ikke gemmes på telefonen. Prøv igen.', add: 'Tilføj',
+    sure: 'Tryk igen for at rydde samtalen', from: 'Bygger på',
     demo: 'Forhåndsvisning: opdigtede svar, intet gemmes',
   },
 };

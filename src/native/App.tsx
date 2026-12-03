@@ -17,12 +17,15 @@ import { PlaceholderData } from './PlaceholderData';
 import { Home } from './home/Home';
 import { CoachLayer } from './coach/CoachScreen';
 import { openCoach } from './coach/open';
+import { useAutoBackup } from './data/autoBackup';
 
 const Page = '#E6E6E6';
 const Ink = '#1A1A1A';
 const Soft = '#6B6B6B';
 
 export default function App() {
+  // a copy of the data once a day, a few seconds after the app opens (src/native/data/autoBackup.ts)
+  useAutoBackup();
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
       <SafeAreaProvider>

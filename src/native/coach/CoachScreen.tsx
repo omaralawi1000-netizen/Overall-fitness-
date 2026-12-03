@@ -22,7 +22,7 @@ import { dataCounts, greeting } from '../../coach/words';
 import { Glass, GlassBackdrop } from '../ui/Glass';
 import { Press } from '../ui/Press';
 import { Pane } from '../home/Pane';
-import { DATA, F, INK, WALLPAPERS, type Ink } from '../home/look';
+import { F, INK, WALLPAPERS, type Ink } from '../home/look';
 import { skyAt } from '../home/brief';
 import { pickBackup } from '../data/backups';
 import { closeCoach, useCoachOpen } from './open';
@@ -33,6 +33,9 @@ import { Dots, Icon, Rise } from './parts';
 /** The answer's own "Did in the app: …" line, shown as rows under the answer instead */
 const stripDid = (text: string, did: number) => (did ? text.replace(/\n\n(?:Did in the app|Gjort i appen): [^\n]*$/, '') : text);
 const SKIPPED_DATA = 'a2:coach.aven';
+/** a deeper green than the home's "next" so the white tick reads on it; a warm amber for a failed answer */
+const DONE = '#1F7A5C', WARN = '#E09A2D';
+const cap = (x: string) => x.charAt(0).toUpperCase() + x.slice(1);
 
 /** Drawn over the whole app while the Coach is open; slides up like a sheet and back down. */
 export function CoachLayer() {
@@ -95,7 +98,11 @@ function Backdrop({ sky, children, glass }: { sky: keyof typeof WALLPAPERS; chil
 function Talk({ s, sky }: { s: Session; sky: keyof typeof WALLPAPERS }) {
   const { chat, engine, t } = s;
   const ink = INK[WALLPAPERS[sky].tone];
-  const fill = WALLPAPERS[sky].tone === 'light' ? { backgroundColor: 'rgba(255,255,255,0.66)', borderColor: 'rgba(255,255,255,0.8)' } : { backgroundColor: 'rgba(34,26,78,0.58)', borderColor: 'rgba(255,255,255,0.12)' };
+  // filled enough that the darker foot of the wallpaper never turns the lower cards grey, with a brighter top edge
+  // catching the light (design judge, 3 Dec: "cards go milky lower down")
+  const fill = WALLPAPERS[sky].tone === 'light'
+    ? { backgroundColor: 'rgba(255,255,255,0.8)', borderColor: 'rgba(255,255,255,0.7)', borderTopColor: 'rgba(255,255,255,1)' }
+    : { backgroundColor: 'rgba(34,26,78,0.68)', borderColor: 'rgba(255,255,255,0.1)', borderTopColor: 'rgba(255,255,255,0.22)' };
   const insets = useSafeAreaInsets();
   const [, bump] = useReducer((x: number) => x + 1, 0);
   const [counts, setCounts] = useState(() => dataCounts(engine, s.lang()));
@@ -177,8 +184,6 @@ function Talk({ s, sky }: { s: Session; sky: keyof typeof WALLPAPERS }) {
 
           <KeyboardStickyView offset={{ closed: 0, opened: insets.bottom }} style={{ position: 'absolute', left: 0, right: 0, bottom: 0 }}>
             <View onLayout={(e) => setComposerH(e.nativeEvent.layout.height)} style={{ paddingHorizontal: 12, paddingTop: 8, paddingBottom: insets.bottom + 10 }}>
-              {/* above the message field, riding the keyboard with it: clear of the talk and of the header */}
-              {toast && <Toast key={toast.n} text={toast.text} ink={ink} onDone={() => setToast(null)} />}
               <Pane ink={ink} radius={28} pad={0} inner={st.composer}>
                 <TextInput
                   value={draft} onChangeText={setDraft} multiline placeholder={t('ph')} placeholderTextColor={ink.soft}
@@ -189,6 +194,9 @@ function Talk({ s, sky }: { s: Session; sky: keyof typeof WALLPAPERS }) {
                 </Press>
               </Pane>
             </View>
+            {/* just above the message field, riding the keyboard with it, drawn after it so nothing covers it. Placed by the
+                field's measured height: `bottom: '100%'` put it behind the field on Android (emulator, 3 Dec) */}
+            {toast && <Toast key={toast.n} text={toast.text} ink={ink} bottom={composerH} onDone={() => setToast(null)} />}
           </KeyboardStickyView>
 
           {settings && <Settings s={s} ink={ink} onClose={() => { setSettings(false); bump(); }} say={say}
@@ -205,7 +213,7 @@ function Talk({ s, sky }: { s: Session; sky: keyof typeof WALLPAPERS }) {
         keyboardShouldPersistTaps="handled"
         onEndVisible={(v) => { atEnd.current = v; }}
         onContentSizeChange={() => { if (atEnd.current) list.current?.scrollToEnd({ animated: born.current.size > 0 }); }}
-        contentContainerStyle={{ paddingTop: headH + 14, paddingBottom: composerH + 18, paddingHorizontal: 14, gap: 12 }}
+        contentContainerStyle={{ paddingTop: headH + 14, paddingBottom: composerH + 18, paddingHorizontal: 12, gap: 12 }}
       >
         {msgs.map((m) => m.role === 'me'
           ? <Mine key={m.id} m={m} ink={ink} rise={born.current.has(m.id)} />
@@ -225,9 +233,13 @@ function Talk({ s, sky }: { s: Session; sky: keyof typeof WALLPAPERS }) {
           </Rise>
         )}
         {err && (
-          <Rise style={[st.card, fill, { gap: 12 }]}>
-            <Text style={[st.body, { color: ink.ink }]}>{err.text}</Text>
-            <Pill label={t('retry')} ink={ink} onPress={() => void talkTo(err.again, true)} />
+          // marked as a problem, not an answer: a warm dot by the words and a solid button to try again
+          <Rise style={[st.card, fill, { gap: 14 }]}>
+            <View style={{ flexDirection: 'row', gap: 10 }}>
+              <View style={[st.dot, { backgroundColor: WARN }]} />
+              <Text style={[st.body, { color: ink.ink, flex: 1 }]}>{err.text}</Text>
+            </View>
+            <Pill solid label={t('retry')} ink={ink} onPress={() => void talkTo(err.again, true)} />
           </Rise>
         )}
       </KeyboardChatScrollView>
@@ -236,7 +248,7 @@ function Talk({ s, sky }: { s: Session; sky: keyof typeof WALLPAPERS }) {
 }
 
 type T = Session['t'];
-type Fill = { backgroundColor: string; borderColor: string };
+type Fill = { backgroundColor: string; borderColor: string; borderTopColor: string };
 type On = {
   undo: (m: Msg, actionId: string) => void; apply: (m: Msg) => void; more: (m: Msg) => void;
   thumb: (m: Msg, thumb: 'up' | 'down') => void; why: (m: Msg, note: string) => void;
@@ -267,13 +279,16 @@ function Answer({ m, ink, fill, t, rise, canMore, moreOn, why, on }: {
         <Rise on={rise} delay={after} style={{ gap: 8 }}>
           {a.did.map((d) => (
             <View key={d.actionId} style={st.did}>
-              <View style={[st.tick, { backgroundColor: d.undone ? ink.track : DATA.next }]}><Icon name="check" color={d.undone ? ink.soft : '#FFFFFF'} size={14} /></View>
-              <Text style={[st.label, { color: d.undone ? ink.soft : ink.ink, flex: 1, textDecorationLine: d.undone ? 'line-through' : 'none' }]}>{d.label}</Text>
+              <View style={[st.tick, { backgroundColor: d.undone ? ink.track : DONE }]}><Icon name="check" color={d.undone ? ink.soft : '#FFFFFF'} size={14} /></View>
+              <Text style={[st.label, { color: d.undone ? ink.soft : ink.ink, flex: 1, textDecorationLine: d.undone ? 'line-through' : 'none' }]}>{cap(d.label)}</Text>
+              {d.undone && <Text style={[st.small, { color: ink.soft }]}>{t('undone')}</Text>}
             </View>
           ))}
+          {/* where the answer's facts come from: quiet outlined tags after a caption, so they never read as buttons */}
           {!!a.sources?.length && (
-            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
-              {a.sources.map((x) => <Text key={x} style={[st.chip, { color: ink.soft, backgroundColor: ink.track }]}>{x}</Text>)}
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6 }}>
+              <Text style={[st.small, { color: ink.soft }]}>{t('from')}</Text>
+              {a.sources.map((x) => <Text key={x} style={[st.chip, { color: ink.soft, borderColor: ink.track }]}>{x}</Text>)}
             </View>
           )}
           {!!a.more && <Text selectable style={[st.body, { color: ink.ink, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: ink.track, paddingTop: 10 }]}>{a.more}</Text>}
@@ -387,6 +402,8 @@ function Settings({ s, ink, onClose, onKey, onLang, onNew, say }: {
   const { chat, t } = s;
   const insets = useSafeAreaInsets();
   const [, bump] = useReducer((x: number) => x + 1, 0);
+  const [sure, setSure] = useState(false);
+  useEffect(() => { if (!sure) return; const id = setTimeout(() => setSure(false), 4000); return () => clearTimeout(id); }, [sure]);
   const y = useSharedValue(1);
   const close = () => { y.value = withTiming(1, { duration: 220, easing: Easing.in(Easing.cubic) }, (done) => { 'worklet'; if (done) scheduleOnRN(onClose); }); };
   useEffect(() => { y.value = withSpring(0, springs.sheet); }, [y]);
@@ -417,7 +434,7 @@ function Settings({ s, ink, onClose, onKey, onLang, onNew, say }: {
       <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(6,8,20,0.32)' }, scrim]}>
         <Pressable style={StyleSheet.absoluteFill} onPress={close} accessibilityLabel={t('close')} />
       </Animated.View>
-      <Animated.View style={[{ position: 'absolute', left: 10, right: 10, bottom: insets.bottom + 10 }, panel]}>
+      <Animated.View style={[{ position: 'absolute', left: 12, right: 12, bottom: insets.bottom + 12 }, panel]}>
         <Pane ink={ink} radius={32} pad={22} inner={{ gap: 18 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center' }}>
             <Text style={[st.h, { color: ink.ink, flex: 1 }]}>{t('settings')}</Text>
@@ -437,7 +454,10 @@ function Settings({ s, ink, onClose, onKey, onLang, onNew, say }: {
             {n > 0 && <Pill label={t('send2')} ink={ink} onPress={() => void share()} />}
           </Row>
           <Row ink={ink} h={t('spendH')} v={t('spendS', { u: sum.usd.toFixed(2), n: sum.answers })} />
-          <Pill wide label={t('newChat')} ink={ink} onPress={() => {
+          {/* clearing the talk can't be undone, so it takes a second tap within a few seconds */}
+          <Pill wide solid={sure} label={t(sure ? 'sure' : 'newChat')} ink={ink} onPress={() => {
+            if (!sure) { setSure(true); return; }
+            setSure(false);
             if (!chat.reset()) { say(t('waitFirst')); return; }
             onNew(); say(t('cleared')); close();
           }} />
@@ -467,8 +487,8 @@ function Pill({ label, ink, onPress, solid, wide }: { label: string; ink: Ink; o
   );
 }
 
-/** A short line near the top that fades in and out by itself. */
-function Toast({ text, ink, onDone }: { text: string; ink: Ink; onDone: () => void }) {
+/** A short line just above the message field that fades in and out by itself. */
+function Toast({ text, ink, bottom, onDone }: { text: string; ink: Ink; bottom: number; onDone: () => void }) {
   const o = useSharedValue(0);
   useEffect(() => {
     o.value = withSpring(1, springs.quick);
@@ -477,20 +497,20 @@ function Toast({ text, ink, onDone }: { text: string; ink: Ink; onDone: () => vo
   }, [o, onDone]);
   const anim = useAnimatedStyle(() => ({ opacity: o.value, transform: [{ translateY: (1 - o.value) * 8 }] }));
   return (
-    <Animated.View pointerEvents="none" style={[{ position: 'absolute', bottom: '100%', left: 0, right: 0, alignItems: 'center' }, anim]}>
+    <Animated.View pointerEvents="none" style={[{ position: 'absolute', bottom, left: 24, right: 24, alignItems: 'center' }, anim]}>
       <View style={[st.toast, { backgroundColor: ink.button }]}><Text style={[st.label, { color: ink.buttonInk }]}>{text}</Text></View>
     </Animated.View>
   );
 }
 
 const st = StyleSheet.create({
-  head: { position: 'absolute', top: 0, left: 0, right: 0, flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 14, borderBottomWidth: StyleSheet.hairlineWidth },
+  head: { position: 'absolute', top: 0, left: 0, right: 0, flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 12, borderBottomWidth: StyleSheet.hairlineWidth },
   round: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
   title: { fontFamily: F.semibold, fontSize: 17, letterSpacing: -0.2 },
   meta: { fontFamily: F.regular, fontSize: 12.5, marginTop: 1 },
-  composer: { flexDirection: 'row', alignItems: 'flex-end', gap: 8, paddingLeft: 18, paddingRight: 8, paddingVertical: 8 },
-  input: { flex: 1, minHeight: 40, maxHeight: 140, fontFamily: F.regular, fontSize: 16, lineHeight: 22, paddingTop: 9, paddingBottom: 9 },
-  sendB: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
+  composer: { flexDirection: 'row', alignItems: 'flex-end', gap: 8, paddingLeft: 18, paddingRight: 6, paddingVertical: 6 },
+  input: { flex: 1, minHeight: 44, maxHeight: 140, fontFamily: F.regular, fontSize: 16, lineHeight: 22, paddingTop: 11, paddingBottom: 11 },
+  sendB: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
   card: { borderRadius: 26, borderWidth: StyleSheet.hairlineWidth, padding: 18 },
   mine: { alignSelf: 'flex-end', maxWidth: '84%', borderRadius: 22, borderBottomRightRadius: 8, paddingHorizontal: 16, paddingVertical: 11 },
   body: { fontFamily: F.regular, fontSize: 16, lineHeight: 23 },
@@ -499,12 +519,13 @@ const st = StyleSheet.create({
   small: { fontFamily: F.regular, fontSize: 13.5, lineHeight: 19 },
   did: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   tick: { width: 22, height: 22, borderRadius: 11, alignItems: 'center', justifyContent: 'center' },
-  chip: { fontFamily: F.medium, fontSize: 12, paddingHorizontal: 10, paddingVertical: 4, borderRadius: 10, overflow: 'hidden' },
+  chip: { fontFamily: F.medium, fontSize: 12, paddingHorizontal: 9, paddingVertical: 3, borderRadius: 10, borderWidth: StyleSheet.hairlineWidth, overflow: 'hidden' },
+  dot: { width: 8, height: 8, borderRadius: 4, marginTop: 8 },
   tools: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 },
-  pill: { minHeight: 40, paddingHorizontal: 16, paddingVertical: 8, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
-  thumb: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
+  pill: { minHeight: 44, paddingHorizontal: 16, paddingVertical: 8, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
+  thumb: { width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center' },
   field: { minHeight: 46, borderRadius: 16, paddingHorizontal: 14, fontFamily: F.regular, fontSize: 16 },
-  seg: { flexDirection: 'row', borderRadius: 20, padding: 3 },
-  segB: { paddingHorizontal: 14, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
+  seg: { flexDirection: 'row', borderRadius: 24, padding: 2 },
+  segB: { paddingHorizontal: 14, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
   toast: { paddingHorizontal: 18, paddingVertical: 10, borderRadius: 20 },
 });
