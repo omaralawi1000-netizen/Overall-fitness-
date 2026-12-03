@@ -19,7 +19,9 @@ Problems found:
 - Omar: "Yes, set up everything properly ... very, very polished ... exceptional with the best animations." Plan, decisions and stages: `docs/native-app.md`. Branch `claude/project-thread-4a38b8`, in its own worktree so the native test thread's checkout is untouched.
 - Built: the Expo app in `src/native/` (placeholder screen, labelled; no look), `Press`, `Glass`, `Sheet` and `FrameMeter` in `src/native/ui/`, Apple's motion physics rebuilt from the library's measured numbers in `src/motion/` (14 tests; the stepped playful spring overshoots 24.0 %, as measured on apple.com), and `tools/native-app/run.bat` (double-click; builds on D:).
 - App UI Library read: it holds a copying method, Apple's numbers and the clips, not code for React Native (`docs/native-app.md`).
-- Next: stage 2, the engine's storage on SQLite with the engine tests run against both backends; then the Coach.
+- Stage 2 done (3 Dec): the engine's storage sits behind one interface, IndexedDB on the web and SQLite on the phone; every engine, workout, import and backup test also runs on SQLite (`tests/engine/sqlite-backend.test.ts`). The phone app passes its data check on Omar's phone, brings in an old Aven or Aven 2 backup (preview, then bring in, with undo) and saves one through the share sheet. Omar on the sheet: "very, very smooth" (`docs/taste-log.md`).
+- Home layout guesses (3 Dec): three grey-box arrangements, A one big number, B the next thing first, C thumb deck, switchable with pills in the app; scores and my pick in `docs/native-app.md`. Installed on his phone for him to pick by feel.
+- Next: Codex review of the foundation (owed), then stage 3, the Coach in the app.
 
 ## Session: native or web, and which native (2-3 Dec 2026; Opus 5.5)
 - One rough blur-and-motion screen built three times (Compose, web page, React Native with Expo) and measured on Omar's S26 Ultra over Wi-Fi debugging: `docs/research/native-vs-web-2026-12-02.md`, code in `tools/native-blur-test/`.
