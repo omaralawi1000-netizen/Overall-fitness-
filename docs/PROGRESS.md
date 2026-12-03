@@ -30,7 +30,8 @@ Problems found:
 - Omar on the rough scrolling home: "It doesn't look great at all", the widgets need blur behind them, it must look premium, the animations seamless, and "the wallpaper doesn't push back".
 - Second pass on the same structure (details: `docs/native-app.md`, "Second pass"): the wallpaper sinks back into a card, live glass with sheen, top edge and soft shadow on every widget, Geist type, the brief as headline and body, widgets rising with the scroll, a richer stand-in wallpaper. Found: expo-blur on Android lays a 44 % white veil over every blur at intensity 100; `ui/Glass.tsx` now uses intensity 1 (same blur, no veil).
 - One design-judge round (7/10 before fixes; contrast, ghost card, tints, text slips fixed). Installed on his phone with his data kept, after merging the app thread's Lab change (3631824). Built in `D:\aven2-build\home`.
-- Next: his reaction on the phone; then the page below the first view (he may find the widget stack plain).
+- His Places wallpaper (v10, handed over by its own session) now runs live behind the home as a WebView test (`docs/native-app.md`, "His Places wallpaper in the home"). Seen working on the emulator (page lit, glass over it); installed on his phone 13:01 with data kept. Not yet seen or measured on the phone.
+- Next: his reaction on the phone (stand-in vs Places switch); measure frame rate with `dumpsys gfxinfo dev.aven2.app framestats` after he has used it; if the WebView isn't smooth or doesn't blur, port the page's drawing natively. Then the page below the first view.
 
 ## Session: native or web, and which native (2-3 Dec 2026; Opus 5.5)
 - One rough blur-and-motion screen built three times (Compose, web page, React Native with Expo) and measured on Omar's S26 Ultra over Wi-Fi debugging: `docs/research/native-vs-web-2026-12-02.md`, code in `tools/native-blur-test/`.
