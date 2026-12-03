@@ -69,6 +69,12 @@ Asked whether design threads should keep using it, Omar said: "No, delete that."
 
 ## Entries
 
+### 3 Dec 2026: home layout guesses A, B and C (grey boxes, in the phone app)
+Rejected: all three (A one big number, B the next thing first, C thumb deck).
+Why: "All of them doesn't look good. They have to be, you know, beautiful at sight, not too much. And you have to scroll to, you know, get your information or a part of it. Of course they it can be text and give me a summary brief or something, what's going on and like that. You know what I mean? Do I need to elaborate? And you can also ask me questions if you want."
+What he wants instead: beautiful at first sight; not too much on the first screen; the information further down, reached by scrolling; a short text brief of what's going on.
+Reading: all three crammed the day's numbers onto the first screen. The first view should be mostly calm, a picture and a few words, with the numbers below it.
+
 ### 3 Dec 2026: first feel of the real React Native app (placeholder screen, glass sheet with Apple's physics)
 Felt on his phone: the grey placeholder (not a design), a live-glass sheet he could drag, flick and pull past its ends; 119-121 fps measured.
 His words: "I would say it's very, very smooth, but we haven't tested complex animations or anything like that now. So there's still things to set up"
