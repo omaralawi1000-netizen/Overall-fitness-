@@ -1,17 +1,22 @@
 /**
  * One conversation with the Coach as a screen holds it (docs/coach/IN-APP.md): the messages on screen, the talk the model
- * sees, Undo, Apply, More, thumbs and the month's spend. Moved out of the web page (src/app/coach.ts) on 3 Dec so the phone
- * app (src/native/coach/) runs the very same steps; each screen only draws it. Storage, the engine, the model call and the
- * language are passed in, so it runs in the browser, on the phone and in tests.
+ * sees, Undo, Apply, More, Think deeper, due check-ins, receipt recovery, thumbs and the month's spend. Shared between the
+ * web page (src/app/coach.ts) and the phone app (src/native/coach/); each screen only draws it. Storage, the engine, the
+ * model call and the language are passed in, so it runs in the browser, on the phone and in tests.
  */
 import type { Engine } from '../engine/engine';
+import { dayKeyAt } from '../engine/time';
 import { newId } from '../engine/util';
-import { apply, check } from './actions';
-import type { CoachTurn, Offer } from './coach';
+import { apply, check, savedReceipt } from './actions';
+import { hasCheckInPermission, retainedWithdrawalText, takeDueCheckIn } from './check-in';
+import { accepts, type Chart, type CoachTurn, type Offer } from './coach';
 import { renderFacts } from './facts';
 import { FEEDBACK_KEY, rate, type Rating } from './feedback';
+import { turnLanguage } from './language';
+import { asGuest, privateTurn } from './privacy';
 import type { Tier } from './route';
-import { more, newTalk, send, type Answer, type Ask, type Talk } from './send';
+import { localCoachReply, more, newTalk, refreshMemoryContext, send, type Answer, type Ask, type Talk } from './send';
+import type { WebSource } from './web-research';
 
 /** Small saved values: the web page's localStorage, the phone's own key-value store. Reads never throw. */
 export interface Kept { get<T>(k: string, d: T): T; put(k: string, v: unknown): void }
@@ -23,10 +28,23 @@ export interface Card {
   tier: Answer['tier']; model: string; said: string; earlier: CoachTurn[]; facts: string;
   did: { actionId: string; label: string; undone?: boolean; fresh?: boolean }[];
   offer?: Offer & { applied?: boolean };
-  sources?: string[]; more?: string; slips: Answer['slips']; retried: boolean; fellBack: boolean; usd: number; ms: number;
+  show?: Chart;
+  sources?: string[];
+  webSources?: WebSource[];
+  more?: string; slips: Answer['slips']; retried: boolean; fellBack: boolean; usd: number; ms: number;
+  lang?: 'en' | 'da';
+  transient?: true;
   thumb?: 'up' | 'down';
 }
-export interface Msg { id: string; role: 'me' | 'co'; text: string; at: number; a?: Card }
+export interface Msg {
+  id: string;
+  role: 'me' | 'co' | 'checkIn';
+  text: string;
+  at: number;
+  a?: Card;
+  transient?: true;
+  waiting?: { offerId?: string; private?: true };
+}
 
 /** the same change, field by field (key order ignored): a different change of the same kind must not retire an offer (Codex, PR #144) */
 export function same(x: unknown, y: unknown): boolean {
@@ -49,6 +67,7 @@ export interface ChatOptions {
 }
 
 export type Answered = { ok: true; msg: Msg; redraw: string[] } | { ok: false; error: string };
+export type Applied = { ok: true } | { ok: false; reason: string };
 
 export function coachChat(o: ChatOptions) {
   const now = o.now ?? Date.now;
@@ -57,13 +76,16 @@ export function coachChat(o: ChatOptions) {
   /** the newest answer as built, with its fact sheet: More needs it, so More is offered only under the newest answer this session */
   let last: { id: string; answer: Answer } | null = null;
   let busy = false;
+  let activeAbort: AbortController | null = null;
   /** a message whose Undo, Apply or More is on its way: a second tap waits for the first (a double tap must never apply twice) */
   const working = new Set<string>();
 
+  const persistMsgs = () => msgs.filter((m) => !m.transient);
   const keep = () => {
     const cut = msgs.length - KEEP;
     if (cut > 0) { o.onPrune?.(msgs.slice(0, cut).map((m) => m.id)); msgs = msgs.slice(cut); }
-    o.kept.put(CHAT_KEYS.talk, talk); o.kept.put(CHAT_KEYS.msgs, msgs);
+    o.kept.put(CHAT_KEYS.talk, talk);
+    o.kept.put(CHAT_KEYS.msgs, persistMsgs());
   };
   const card = (id: string) => msgs.find((x) => x.id === id)?.a;
   const month = () => new Date(now()).toISOString().slice(0, 7);
@@ -79,15 +101,137 @@ export function coachChat(o: ChatOptions) {
     try { return await f(); } finally { working.delete(id); }
   };
 
+  const todayKey = () => {
+    const e = o.engine();
+    return dayKeyAt(now(), o.tz(), e.all('settings')[0]?.dayStartHour ?? 0);
+  };
+
+  const applyDetailed = (id: string): Promise<Applied> =>
+    once(`${id}:apply`, { ok: false as const, reason: '' }, async () => {
+      const a = card(id);
+      if (!a?.offer || a.offer.applied) return { ok: false as const, reason: '' };
+      const e = o.engine();
+      const lang = o.lang();
+      const c = check(a.offer.proposal, 'command', {
+        records: e.allRecords(), now: now(), tz: o.tz(), lang,
+        workoutDeadline: a.offer.workoutScope?.deadlineAt,
+      });
+      const r = c.ok
+        ? await apply(e, c, a.offer.id, { now: now(), tz: o.tz(), lang }, a.offer)
+        : { failed: c.reason };
+      if (!('did' in r)) return { ok: false as const, reason: r.failed };
+      a.offer.applied = true;
+      a.did.push({ actionId: r.did.actionId, label: r.did.label, fresh: true });
+      // matched by the offer itself, not by `last` (which a reload clears): a later "yes" must never apply it twice (Codex, PR #144)
+      if (talk.pending.some((x) => x.id === a.offer!.id)) {
+        talk.pending = [];
+        talk.lastDid = [a.offer.proposal.name];
+        const lt = talk.convo.at(-1);
+        if (lt?.role === 'coach') lt.text += lang === 'da' ? '\n\n(Personen trykkede Anvend.)' : '\n\n(The person tapped Apply.)';
+      }
+      refreshMemoryContext(talk, e, todayKey());
+      keep();
+      return { ok: true as const };
+    });
+
+  const runAnswer = async (
+    text: string,
+    onTier?: (tier: Tier, model: string) => void,
+    opts: { forceTier?: Tier; requestId?: string } = {},
+  ): Promise<Answered> => {
+    busy = true;
+    const controller = new AbortController();
+    activeAbort = controller;
+    const earlier = talk.convo.slice();
+    const offered = talk.pending.slice();
+    const lang = o.lang();
+    const pendingMe = opts.requestId
+      ? msgs.find((x) => x.id === opts.requestId && x.role === 'me')
+      : [...msgs].reverse().find((x) => x.role === 'me' && x.waiting);
+    const requestId = opts.requestId ?? pendingMe?.id ?? newId('req');
+    let r: Awaited<ReturnType<typeof send>>;
+    try {
+      r = await send(o.engine(), talk, text, {
+        ask: o.ask, now: now(), tz: o.tz(), lang, onTier,
+        requestId, signal: controller.signal,
+        ...(opts.forceTier ? { forceTier: opts.forceTier } : {}),
+      });
+    } catch {
+      r = { ok: false, error: lang === 'da' ? 'Noget gik galt. Prøv igen.' : 'Something went wrong. Try again.', usd: 0 };
+    } finally {
+      if (activeAbort === controller) activeAbort = null;
+      busy = false;
+    }
+    if (!r.ok) {
+      if (pendingMe?.waiting) { delete pendingMe.waiting; keep(); }
+      spend(r.usd, 0);
+      return { ok: false, error: r.error };
+    }
+    if (pendingMe?.waiting) delete pendingMe.waiting;
+    const a = r.answer;
+    spend(a.usd, 1);
+    const m: Msg = {
+      id: newId('c'), role: 'co', text: a.shown.text, at: now(),
+      ...(a.transient ? { transient: true as const } : {}),
+      a: {
+        tier: a.tier, model: a.model, said: a.transient ? retainedWithdrawalText(text) : text,
+        earlier: a.transient ? [] : earlier, facts: a.transient ? '' : renderFacts(a.sheet),
+        did: a.shown.did.map((d) => ({ actionId: d.actionId, label: d.label })),
+        ...(a.shown.offers[0] ? { offer: a.shown.offers[0] } : {}),
+        ...(a.shown.show ? { show: a.shown.show } : {}),
+        ...(a.shown.sources?.length ? { sources: a.shown.sources.map((s) => s.topic) } : {}),
+        ...(a.webSources?.length ? { webSources: a.webSources } : {}),
+        ...(a.lang ? { lang: a.lang } : {}),
+        ...(a.transient ? { transient: true as const } : {}),
+        slips: a.slips, retried: a.retried, fellBack: a.fellBack, usd: a.usd, ms: a.ms,
+      },
+    };
+    const redraw = new Set<string>();
+    if (last) redraw.add(last.id); // its More button goes
+    last = a.transient ? null : { id: m.id, answer: a };
+    if (a.transient && pendingMe) pendingMe.transient = true;
+    msgs.push(m);
+    keep();
+    // an offer the person accepted in words is done: retire its Apply button so a tap can't apply it twice (Codex, PR #144)
+    for (const off of offered) {
+      if (!a.shown.did.some((d) => same(d.proposal, off.proposal))) continue;
+      const held = msgs.find((x) => x.a?.offer?.id === off.id);
+      if (held?.a?.offer && !held.a.offer.applied) { held.a.offer.applied = true; keep(); redraw.add(held.id); }
+    }
+    return { ok: true, msg: m, redraw: [...redraw].filter((id) => id !== m.id) };
+  };
+
   return {
     get msgs(): readonly Msg[] { return msgs; },
     /** an answer is on its way: a new message waits, and the talk can't be cleared under it (Codex, PR #144) */
     get busy() { return busy; },
-    canMore: (id: string) => last?.id === id && !card(id)?.more,
+    get guest() { return !!talk.guest; },
+    canMore: (id: string) => last?.id === id && !card(id)?.more && !card(id)?.transient,
+    canThinkDeeper: (id: string) => {
+      const c = card(id);
+      return !!c && !!c.said && !c.transient && (c.fellBack || c.tier !== 'big');
+    },
+
+    /** Whether this message can be answered locally on-device with no API key (e.g. set log, short workout, water/weight, emergency advice). */
+    canAnswerLocally(text: string): boolean {
+      const e = o.engine();
+      const lang = turnLanguage(text, o.lang(), talk.convo);
+      return !!localCoachReply(e, talk, text, now(), lang, todayKey());
+    },
+
+    /** Cancel an in-flight model call. */
+    abort() { activeAbort?.abort(); },
 
     /** the person's message, kept before the answer comes */
     mine(text: string): Msg {
-      const me: Msg = { id: newId('m'), role: 'me', text, at: now() };
+      const isPrivate = privateTurn(text);
+      const isGuest = asGuest(text, talk.guest);
+      const acceptedOffer = talk.pending.length === 1 && accepts(text) ? talk.pending[0].id : undefined;
+      const me: Msg = {
+        id: newId('m'), role: 'me', text, at: now(),
+        ...(isPrivate || isGuest ? { transient: true as const } : {}),
+        waiting: { ...(acceptedOffer ? { offerId: acceptedOffer } : {}), ...(isPrivate ? { private: true as const } : {}) },
+      };
       msgs.push(me); keep();
       return me;
     },
@@ -96,35 +240,19 @@ export function coachChat(o: ChatOptions) {
      * The Coach's answer to `text` (send.ts: route → brain → checks → actions with Undo). `redraw` lists earlier answers
      * that changed: the one that loses its More button, and any whose Apply the person accepted in words.
      */
-    async answer(text: string, onTier?: (tier: Tier, model: string) => void): Promise<Answered> {
-      busy = true;
-      const earlier = talk.convo.slice();
-      const offered = talk.pending.slice();
-      const lang = o.lang();
-      let r: Awaited<ReturnType<typeof send>>;
-      try { r = await send(o.engine(), talk, text, { ask: o.ask, now: now(), tz: o.tz(), lang, onTier }); }
-      catch { r = { ok: false, error: lang === 'da' ? 'Noget gik galt. Prøv igen.' : 'Something went wrong. Try again.', usd: 0 }; }
-      finally { busy = false; }
-      if (!r.ok) { spend(r.usd, 0); return { ok: false, error: r.error }; }
-      const a = r.answer;
-      spend(a.usd, 1);
-      const m: Msg = { id: newId('c'), role: 'co', text: a.shown.text, at: now(), a: {
-        tier: a.tier, model: a.model, said: text, earlier, facts: renderFacts(a.sheet),
-        did: a.shown.did.map((d) => ({ actionId: d.actionId, label: d.label })), ...(a.shown.offers[0] ? { offer: a.shown.offers[0] } : {}),
-        ...(a.shown.sources?.length ? { sources: a.shown.sources.map((s) => s.topic) } : {}),
-        slips: a.slips, retried: a.retried, fellBack: a.fellBack, usd: a.usd, ms: a.ms,
-      } };
-      const redraw = new Set<string>();
-      if (last) redraw.add(last.id); // its More button goes
-      last = { id: m.id, answer: a };
-      msgs.push(m); keep();
-      // an offer the person accepted in words is done: retire its Apply button so a tap can't apply it twice (Codex, PR #144)
-      for (const off of offered) {
-        if (!a.shown.did.some((d) => same(d.proposal, off.proposal))) continue;
-        const held = msgs.find((x) => x.a?.offer?.id === off.id);
-        if (held?.a?.offer && !held.a.offer.applied) { held.a.offer.applied = true; keep(); redraw.add(held.id); }
-      }
-      return { ok: true, msg: m, redraw: [...redraw].filter((id) => id !== m.id) };
+    answer(text: string, onTier?: (tier: Tier, model: string) => void): Promise<Answered> {
+      return runAnswer(text, onTier);
+    },
+
+    /**
+     * Re-run the question behind an earlier answer on the `big` tier (Opus high effort). Only ever runs when the person
+     * explicitly taps "Think deeper", never automatically.
+     */
+    async thinkDeeper(id: string, onTier?: (tier: Tier, model: string) => void): Promise<Answered> {
+      if (busy) return { ok: false, error: o.lang() === 'da' ? 'Vent på svaret først.' : 'Wait for the answer first.' };
+      const c = card(id);
+      if (!c || !c.said || c.transient) return { ok: false, error: '' };
+      return runAnswer(c.said, onTier, { forceTier: 'big', requestId: newId('deep') });
     },
 
     /** Undo one change an answer made. True when it was taken back. */
@@ -134,38 +262,31 @@ export function coachChat(o: ChatOptions) {
         if (!d || d.undone) return false;
         const r = await o.engine().undo(actionId, { source: 'coach' });
         if (r.status !== 'saved') return false;
-        d.undone = true; keep();
+        d.undone = true;
+        refreshMemoryContext(talk, o.engine(), todayKey());
+        keep();
         return true;
       });
     },
 
     /** The answer's Apply button: checked again against the data as it is now, then made with Undo. True when it was made. */
-    apply(id: string): Promise<boolean> {
-      return once(`${id}:apply`, false, async () => {
-        const a = card(id);
-        if (!a?.offer || a.offer.applied) return false;
-        const e = o.engine();
-        const c = check(a.offer.proposal, 'command', { records: e.allRecords(), now: now(), tz: o.tz() });
-        const r = c.ok ? await apply(e, c, a.offer.id, { now: now(), tz: o.tz() }) : { failed: c.reason };
-        if (!('did' in r)) return false;
-        a.offer.applied = true; a.did.push({ actionId: r.did.actionId, label: r.did.label, fresh: true });
-        // matched by the offer itself, not by `last` (which a reload clears): a later "yes" must never apply it twice (Codex, PR #144)
-        if (talk.pending.some((x) => x.id === a.offer!.id)) {
-          talk.pending = []; talk.lastDid = [a.offer.proposal.name];
-          const lt = talk.convo.at(-1);
-          if (lt?.role === 'coach') lt.text += o.lang() === 'da' ? '\n\n(Personen trykkede Anvend.)' : '\n\n(The person tapped Apply.)';
-        }
-        keep();
-        return true;
-      });
+    async apply(id: string): Promise<boolean> {
+      const res = await applyDetailed(id);
+      return res.ok;
     },
+
+    /** Same as `apply`, also returning the human/diagnostic reason if the offer became stale or could not run. */
+    applyDetailed,
 
     /** "More" under the newest answer: the same brain and the same fact sheet (send.ts `more`). */
     more(id: string): Promise<{ ok: true } | { ok: false; error: string }> {
       return once(`${id}:more`, { ok: false as const, error: '' }, async () => {
         const a = card(id);
         if (!a || !last || last.id !== id || a.more) return { ok: false as const, error: '' };
-        const x = await more(talk, last.answer, { ask: o.ask, lang: o.lang() });
+        const x = await more(talk, last.answer, {
+          ask: o.ask, lang: o.lang(),
+          current: { engine: o.engine(), now: now(), tz: o.tz() },
+        });
         spend(x.usd, 0);
         if (!x.reply) return { ok: false as const, error: x.error ?? '' };
         a.more = x.reply.say; keep();
@@ -173,11 +294,99 @@ export function coachChat(o: ChatOptions) {
       });
     },
 
+    /** Deliver one due event-based check-in when opening an idle chat. Returns the added message, or null when none is due. */
+    async checkInOnOpen(): Promise<Msg | null> {
+      const idle = () => !talk.guest && !busy && !msgs.at(-1)?.waiting && !talk.pending.length && !talk.askedAmount;
+      if (!idle()) return null;
+      const e = o.engine();
+      let added: Msg | null = null;
+      await takeDueCheckIn(e, now(), (item) => {
+        if (!idle()) return false;
+        if (msgs.some((m) => m.id === item.id)) return true;
+        refreshMemoryContext(talk, e, todayKey());
+        const question: Msg = { id: item.id, role: 'checkIn', text: item.text, at: now() };
+        last = null;
+        talk.lastDid = [];
+        talk.convo = [...talk.convo, { role: 'coach' as const, text: item.text }].slice(-24);
+        msgs.push(question);
+        keep();
+        added = question;
+        return true;
+      });
+      return added;
+    },
+
+    /** Drop any check-in bubble whose permission was revoked or whose source memory expired/changed. */
+    visibleMsgs(): Msg[] {
+      const e = o.engine();
+      const records = e.allRecords();
+      const t = now();
+      return msgs.filter((m) => {
+        if (m.role !== 'checkIn') return true;
+        const item = e.get<'coachItem'>(m.id);
+        return !!item && hasCheckInPermission(item, records, t);
+      });
+    },
+
+    /** Recover any action receipts committed just before an app crash or close, so receipts appear with Undo and offers can't double-apply. */
+    async recoverPending(): Promise<Msg[]> {
+      if (talk.guest) return [];
+      const e = o.engine();
+      const added: Msg[] = [];
+      let changed = false;
+      const lang = o.lang();
+      const da = lang === 'da';
+      const allActions = await e.allActions();
+      // 1. Interrupted message whose engine writes already committed
+      const interrupted = msgs.at(-1);
+      if (interrupted?.role === 'me' && interrupted.waiting) {
+        const offerId = interrupted.waiting.offerId;
+        const matches = allActions.filter((a) => a.source === 'coach' && (a.id.startsWith(`${interrupted.id}.action.`) || (offerId && a.id === offerId)));
+        const did: Card['did'] = [];
+        for (const a of matches) {
+          const verified = await savedReceipt(e, a.id);
+          if (verified && 'did' in verified && !msgs.some((row) => row.a?.did.some((d) => d.actionId === verified.did.actionId))) {
+            did.push({ actionId: verified.did.actionId, label: verified.did.label });
+          }
+        }
+        delete interrupted.waiting;
+        changed = true;
+        if (did.length) {
+          const rec: Msg = {
+            id: `verified.${did[0].actionId}`, role: 'co', at: now(),
+            text: da ? 'Her er din gemte kvittering.' : 'Here is your saved receipt.',
+            a: { tier: 'quick', model: 'on-device', said: '', earlier: [], facts: '', did, slips: [], retried: false, fellBack: false, usd: 0, ms: 0, lang },
+          };
+          msgs.push(rec);
+          added.push(rec);
+        }
+      }
+      // 2. Offer whose Apply committed to DB right before the screen closed
+      for (const m of msgs) {
+        const offer = m.a?.offer;
+        if (!offer || offer.applied) continue;
+        const verified = await savedReceipt(e, offer.id);
+        if (verified && 'did' in verified) {
+          offer.applied = true;
+          if (!m.a!.did.some((d) => d.actionId === verified.did.actionId)) {
+            m.a!.did.push({ actionId: verified.did.actionId, label: verified.did.label });
+          }
+          if (talk.pending.some((x) => x.id === offer.id)) {
+            talk.pending = [];
+            talk.lastDid = [offer.proposal.name];
+          }
+          changed = true;
+        }
+      }
+      if (changed) keep();
+      return added;
+    },
+
     /** A thumb on an answer, with the whole turn kept for the exam (feedback.ts). A second rating replaces the first. */
     rate(id: string, thumb: 'up' | 'down', note?: string) {
       const m = msgs.find((x) => x.id === id);
       const a = m?.a;
-      if (!m || !a) return;
+      if (!m || !a || a.transient) return;
       a.thumb = thumb; keep();
       const r: Rating = { id: m.id, at: m.at, thumb, ...(note ? { note } : {}), lang: o.lang(), tier: a.tier, model: a.model, earlier: a.earlier, said: a.said, answer: m.text,
         did: a.did.map((d) => d.label), offered: a.offer ? [a.offer.label] : [], ...(a.more ? { more: a.more } : {}), slips: a.slips, retried: a.retried, fellBack: a.fellBack, facts: a.facts, usd: a.usd, ms: a.ms };

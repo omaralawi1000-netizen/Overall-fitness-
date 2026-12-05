@@ -87,7 +87,7 @@ it('scores the saved answers against the catch lists', async () => {
   console.log(`spent $${ledger.spent.toFixed(3)} of $${CAP} · report: ${OUT}/${REPORT}`);
 });
 
-function report(rows: (CaseRun & { key: string })[], results: Saved[], failed: string[]): string {
+function report(rows: (CaseRun & { key: string; run?: number })[], results: Saved[], failed: string[]): string {
   const setups = [...new Set(rows.map((r) => r.setup))];
   const cases = IDS.filter((id) => rows.some((r) => r.id === id));
   const of = (r: CaseRun & { key: string }, judge?: string) => results.filter((s) => s.row === r.key && (!judge || s.judge === judge));

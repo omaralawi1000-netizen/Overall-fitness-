@@ -15,10 +15,14 @@ export async function keepStorage(nav: Pick<Navigator, 'storage'> | undefined = 
 
 /** Ask once there is something worth keeping; remember the answer. */
 export async function keepWhenUseful(e: Engine, nav?: Pick<Navigator, 'storage'>): Promise<boolean | null> {
-  if (!e.allRecords().some((r) => !r.deleted)) return null;
-  const kept = await keepStorage(nav);
-  await e.setMeta('persisted', kept);
-  return kept;
+  if (e.readOnly || !e.allRecords().some((r) => !r.deleted)) return null;
+  try {
+    const previous = await e.meta<boolean | null>('persisted');
+    if (typeof previous === 'boolean') return previous;
+    const kept = await keepStorage(nav);
+    if (kept !== null) await e.setMeta('persisted', kept);
+    return kept;
+  } catch { return null; }
 }
 
 /** How full the site's storage is, when the browser says. */

@@ -110,7 +110,7 @@ export const BRAINS: Brain[] = [
  */
 export const COACH_BRAINS: Record<Tier, string> = {
   quick: 'claude-haiku-5-5',
-  deep: 'claude-haiku-5-5',
+  deep: 'claude-sonnet-5-5',
   big: 'claude-opus-5-5',
 };
 

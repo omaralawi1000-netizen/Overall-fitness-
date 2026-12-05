@@ -37,7 +37,7 @@ describe('the conversation a screen draws', () => {
     const r = await s.chat.answer('should I eat more before training?');
     if (!r.ok) throw new Error(r.error);
     expect(s.chat.msgs.map((m) => m.role)).toEqual(['me', 'co']);
-    expect(r.msg.a).toMatchObject({ said: 'should I eat more before training?', model: 'claude-haiku-5-5', usd: 0.002 });
+    expect(r.msg.a).toMatchObject({ said: 'should I eat more before training?', model: 'claude-sonnet-5-5', usd: 0.002 });
     expect(r.msg.a!.facts).toMatch(/FACTS|today|kcal/i);
     expect(s.chat.canMore(r.msg.id)).toBe(true);
     const again = coachChat({ engine: () => s.f.e, kept: s.store, ask: async () => ({ error: 'x', usd: 0, ms: 0 }), lang: () => 'en', tz: () => TZ });

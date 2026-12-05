@@ -19,6 +19,7 @@ import { scheduleOnRN } from 'react-native-worklets';
 import type { Engine } from '../../engine/engine';
 import { springs } from '../../motion/tokens';
 import { appEngine } from '../data/db';
+import { openCoach } from '../coach/open';
 import { GlassBackdrop } from '../ui/Glass';
 import { Press } from '../ui/Press';
 import { exampleMoments, moment, type Moment } from './brief';
@@ -41,8 +42,16 @@ export function Home({ lab }: { lab: ReactNode }) {
   const [places, setPlaces] = useState(false);
   useEffect(() => {
     let off = () => {};
-    void appEngine().then((eng) => { setE(eng); off = eng.subscribe(() => bump((x) => x + 1)); });
-    return () => off();
+    let alive = true;
+    appEngine().then(
+      (eng) => {
+        if (!alive) return;
+        setE(eng);
+        off = eng.subscribe(() => bump((x) => x + 1));
+      },
+      () => { if (alive) setSaid("Data couldn't open. Close and reopen the app."); },
+    );
+    return () => { alive = false; off(); };
   }, []);
   useEffect(() => {
     if (!said) return;
@@ -53,7 +62,7 @@ export function Home({ lab }: { lab: ReactNode }) {
   const hour = new Date().getHours();
   const moments = useMemo<Moment[]>(
     () => (d.real ? [moment({ d, hour, when: `Now · ${d.dateLine}` }), ...exampleMoments(d)] : exampleMoments(d)),
-    [d.real, d.kcalLeft, d.protein, d.waterMl, d.workout?.name, d.trainedToday, d.weighedToday, hour], // eslint-disable-line react-hooks/exhaustive-deps
+    [d.real, d.foodEntriesToday, d.kcalLogged, d.kcalLeft, d.kcalGoal, d.protein, d.proteinGoal, d.waterMl, d.waterGoalMl, d.workout?.name, d.trainedToday, d.weighedToday, hour], // eslint-disable-line react-hooks/exhaustive-deps
   );
   // With his data it opens on now; without it, on the example nearest now.
   const [i, setI] = useState(() => (d.real ? 0 : hour < 11 ? 0 : hour < 17 ? 1 : 2));
@@ -72,14 +81,18 @@ export function Home({ lab }: { lab: ReactNode }) {
   return (
     <Page m={m} d={m.d} said={said} shrink={shrink} snap={snap} places={places} onPlaces={() => setPlaces((x) => !x)}
       onNext={() => { setI((x) => (x + 1) % moments.length); setSaid(''); }}
-      onAction={(w) => setSaid(`"${w}" isn't built yet`)}
+      onAction={(w) => {
+        if (w === 'Coach') { openCoach(); return; }
+        setSaid(`"${w}" isn't built yet — tap Coach below to log or adapt`);
+      }}
+      onCoach={() => openCoach()}
       onShrink={() => setShrink((x) => !x)} onSnap={() => setSnap((x) => !x)} onLab={() => setShowLab(true)} />
   );
 }
 
-function Page({ m, d, said, shrink, snap, places, onPlaces, onNext, onAction, onShrink, onSnap, onLab }: {
+function Page({ m, d, said, shrink, snap, places, onPlaces, onNext, onAction, onCoach, onShrink, onSnap, onLab }: {
   m: Moment; d: HomeNumbers; said: string; shrink: boolean; snap: boolean; places: boolean; onPlaces: () => void;
-  onNext: () => void; onAction: (w: string) => void; onShrink: () => void; onSnap: () => void; onLab: () => void;
+  onNext: () => void; onAction: (w: string) => void; onCoach: () => void; onShrink: () => void; onSnap: () => void; onLab: () => void;
 }) {
   const insets = useSafeAreaInsets();
   const { height } = useWindowDimensions();
@@ -167,21 +180,55 @@ function Page({ m, d, said, shrink, snap, places, onPlaces, onNext, onAction, on
               </Rise>
 
               <Rise y={y} at={firstView} intro={intro} order={1}>
+                <Press label="Open Coach" onPress={onCoach}>
+                  <Pane ink={ink} radius={28} pad={18} inner={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 14 }}>
+                    <View style={{ flex: 1, gap: 2 }}>
+                      <Text style={[st.kicker, { color: ink.soft }]}>Living Coach</Text>
+                      <Text style={{ color: ink.ink, fontSize: 18, fontFamily: F.medium, letterSpacing: -0.2 }}>Ask, log, or adapt today&apos;s session</Text>
+                    </View>
+                    <View style={[st.pill, { backgroundColor: ink.button }]}>
+                      <Text style={{ color: ink.buttonInk, fontSize: 15, fontFamily: F.semibold }}>Coach</Text>
+                    </View>
+                  </Pane>
+                </Press>
+              </Rise>
+
+              <Rise y={y} at={firstView} intro={intro} order={2}>
                 <Pane ink={ink}>
                   <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' }}>
                     <Text style={[st.label, { color: ink.soft }]}>Food</Text>
-                    <Text style={[st.label, { color: ink.soft }]}>{d.kcalGoal - d.kcalLeft > 0 ? `${(d.kcalGoal - d.kcalLeft).toLocaleString('en-GB')} of ${d.kcalGoal.toLocaleString('en-GB')} eaten` : 'Nothing eaten yet'}</Text>
+                    <Text style={[st.label, { color: ink.soft }]}>
+                      {d.foodEntriesToday === 0
+                        ? 'Nothing logged yet'
+                        : d.kcalGoal != null
+                          ? `${d.kcalLogged.toLocaleString('en-GB')} of ${d.kcalGoal.toLocaleString('en-GB')} logged`
+                          : `${d.kcalLogged.toLocaleString('en-GB')} kcal logged`}
+                    </Text>
                   </View>
                   <Text style={{ color: ink.ink, marginTop: 6 }}>
-                    <Text style={[st.num, { fontSize: 54, letterSpacing: -2 }]}>{d.kcalLeft.toLocaleString('en-GB')}</Text>
-                    <Text style={{ fontSize: 17, fontFamily: F.regular, color: ink.soft }}>  kcal left</Text>
+                    {d.foodEntriesToday > 0 && d.kcalLeft != null ? (
+                      <>
+                        <Text style={[st.num, { fontSize: 54, letterSpacing: -2 }]}>{d.kcalLeft.toLocaleString('en-GB')}</Text>
+                        <Text style={{ fontSize: 17, fontFamily: F.regular, color: ink.soft }}>  kcal left</Text>
+                      </>
+                    ) : d.kcalGoal != null ? (
+                      <>
+                        <Text style={[st.num, { fontSize: 54, letterSpacing: -2 }]}>{d.kcalGoal.toLocaleString('en-GB')}</Text>
+                        <Text style={{ fontSize: 17, fontFamily: F.regular, color: ink.soft }}>  kcal target</Text>
+                      </>
+                    ) : (
+                      <>
+                        <Text style={[st.num, { fontSize: 54, letterSpacing: -2 }]}>{d.kcalLogged.toLocaleString('en-GB')}</Text>
+                        <Text style={{ fontSize: 17, fontFamily: F.regular, color: ink.soft }}>  kcal logged</Text>
+                      </>
+                    )}
                   </Text>
                   <Bar ink={ink} color={DATA.protein} label="Protein" value={d.protein} goal={d.proteinGoal} unit="g" />
-                  <Bar ink={ink} color={DATA.water} label="Water" value={d.waterMl / 1000} goal={d.waterGoalMl / 1000} unit="L" digits={2} />
+                  <Bar ink={ink} color={DATA.water} label="Water" value={d.waterMl / 1000} goal={d.waterGoalMl != null ? d.waterGoalMl / 1000 : null} unit="L" digits={2} />
                 </Pane>
               </Rise>
 
-              <Rise y={y} at={firstView} intro={intro} order={2} style={{ flexDirection: 'row', gap: 14 }}>
+              <Rise y={y} at={firstView} intro={intro} order={3} style={{ flexDirection: 'row', gap: 14 }}>
                 <Pane ink={ink} style={{ flex: 1 }} inner={{ justifyContent: 'space-between', minHeight: 112 }}>
                   <View>
                     <Text style={[st.label, { color: ink.soft }]}>{d.workout ? 'Workout' : d.sport ? 'Sport' : 'Training'}</Text>
@@ -370,8 +417,8 @@ function Toggle({ ink, on, label, onPress }: { ink: Ink; on: boolean; label: str
   );
 }
 
-function Bar({ ink, color, label, value, goal, unit, digits = 0 }: { ink: Ink; color: string; label: string; value: number; goal: number; unit: string; digits?: number }) {
-  const share = goal > 0 ? Math.min(1, value / goal) : 0;
+function Bar({ ink, color, label, value, goal, unit, digits = 0 }: { ink: Ink; color: string; label: string; value: number; goal: number | null; unit: string; digits?: number }) {
+  const share = goal != null && goal > 0 ? Math.min(1, value / goal) : 0;
   // The fill draws in as the widget arrives (his "stats draw in" clip: data arriving calmly), tied to the scroll.
   const arrived = useContext(Arrived);
   const fill = useAnimatedStyle(() => {
@@ -386,11 +433,15 @@ function Bar({ ink, color, label, value, goal, unit, digits = 0 }: { ink: Ink; c
           <View style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: color }} />
           <Text style={{ color: ink.ink, fontSize: 15, fontFamily: F.medium }}>{label}</Text>
         </View>
-        <Text style={{ color: ink.soft, fontSize: 15, fontFamily: F.regular, fontVariant: ['tabular-nums'] }}>{f(value)} / {f(goal)} {unit}</Text>
+        <Text style={{ color: ink.soft, fontSize: 15, fontFamily: F.regular, fontVariant: ['tabular-nums'] }}>
+          {goal != null ? `${f(value)} / ${f(goal)} ${unit}` : `${f(value)} ${unit} logged`}
+        </Text>
       </View>
-      <View style={{ height: 6, borderRadius: 3, backgroundColor: `${color}33`, overflow: 'hidden' }}>
-        <Animated.View style={[{ width: `${share * 100}%`, height: 6, borderRadius: 3, backgroundColor: color, transformOrigin: 'left center' }, fill]} />
-      </View>
+      {goal != null && (
+        <View style={{ height: 6, borderRadius: 3, backgroundColor: `${color}33`, overflow: 'hidden' }}>
+          <Animated.View style={[{ width: `${share * 100}%`, height: 6, borderRadius: 3, backgroundColor: color, transformOrigin: 'left center' }, fill]} />
+        </View>
+      )}
     </View>
   );
 }
