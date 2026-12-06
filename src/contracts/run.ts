@@ -15,6 +15,11 @@ import { readRequest, SURFACE_SOURCE, type CommandAnswer } from './commands';
  */
 export const LOCAL_ONLY: ReadonlySet<string> = new Set(['log_set', 'undo_set_log', 'quiet_check_ins']);
 
+/** Optional fields a command may carry that the AI's reader never reads (a model may not set them). */
+const READER_SKIPS: Readonly<Record<string, readonly string[]>> = {
+  check_in: ['nextStart'], close_check_in: ['outcome'], log_water: ['day'], log_weight: ['day'], log_food: ['day', 'countWord', 'recipeYield'],
+};
+
 export async function runEngineCommand(e: Engine, raw: unknown, o: { now: number; tz: string }): Promise<CommandAnswer> {
   const r = readRequest(raw);
   if (!r.ok) return { status: 'refused', reason: r.error };
@@ -28,10 +33,11 @@ export async function runEngineCommand(e: Engine, raw: unknown, o: { now: number
   const local = LOCAL_ONLY.has(r.spec.coach);
   const read = local ? { ...r.request.params, name: r.spec.coach } as Proposal : readProposal({ ...r.request.params, name: r.spec.coach });
   if ('error' in read) return { status: 'refused', reason: read.error };
-  // The Coach's reader leaves out a few optional fields the AI may not set (a past day, a check-in's outcome). A
-  // command's parameters are already checked against its spec, so every one the reader left out is carried over.
+  // The Coach's reader leaves out a few optional fields the AI may not set (a past day, a check-in's outcome). Only
+  // those are carried over from the checked parameters; a field the reader normalised away on purpose (plan.skip's
+  // routine "all" means every routine) stays away.
   const proposal = { ...read } as Record<string, unknown>;
-  for (const [k, v] of Object.entries(r.request.params)) if (proposal[k] === undefined && v !== undefined) proposal[k] = v;
+  for (const k of READER_SKIPS[r.spec.coach] ?? []) if (proposal[k] === undefined && r.request.params[k] !== undefined) proposal[k] = r.request.params[k];
   const checked = check(proposal as unknown as Proposal, 'command', { records: e.allRecords(), ...o });
   if (!checked.ok) return { status: 'refused', reason: checked.reason };
   // the action says where the tap came from (a screen entry is never the Coach's change)

@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it } from 'vitest';
 import { readProposal, type Proposal } from '../../src/coach/actions';
 import type { Engine } from '../../src/engine/engine';
+import type { NewRecord } from '../../src/engine/plan';
 import { BY_NAME, COMMANDS, readRequest } from '../../src/contracts/commands';
 import { LOCAL_ONLY, runEngineCommand } from '../../src/contracts/run';
 import { startSession } from '../../src/engine/workout';
@@ -95,6 +96,18 @@ describe('running an engine command', () => {
       const read = readProposal({ name: c.coach });
       expect('error' in read ? read.error : '', c.name).not.toMatch(/unknown action/);
     }
+  });
+
+  it('plan.skip with routine "all" skips every planned workout, as the reader means it', async () => {
+    const { e } = await fresh({ c: clock(at) });
+    open.push(e);
+    await e.commit({ type: 'setup', label: 'setup', ops: [
+      { op: 'create', record: { id: 'settings', kind: 'settings', language: 'en', dayStartHour: 0, weekStart: 1, units: { weight: 'kg', distance: 'km', length: 'cm' }, restDefaultSec: 120, targets: {} } as NewRecord },
+      { op: 'create', record: { id: 'r-push', kind: 'routine', name: 'Push', items: [] } as NewRecord },
+      { op: 'create', record: { id: 'plan', kind: 'plan', mode: 'weekly', weekly: { 2: 'r-push' }, rotation: { order: [], pointer: 0, perWeek: 0 }, overrides: [], cleared: [], activities: {} } as NewRecord },
+    ] });
+    const r = { requestId: 'skip-all', command: 'plan.skip', source: 'screen', atWall: at, params: { from: '2026-12-07', to: '2026-12-13', routine: 'all' } };
+    expect(await runEngineCommand(e, r, { now: at, tz: TZ })).toMatchObject({ status: 'accepted' });
   });
 
   it('quiets a topic he asked the Coach to leave (checkin.quiet)', async () => {
