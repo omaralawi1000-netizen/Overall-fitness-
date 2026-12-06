@@ -23,6 +23,9 @@ export type Values = Omit<SetDone, 'at'>;
 
 const fieldsFor = (lt: LogType): Field[] => (lt === 'duration' ? ['durationSec'] : lt === 'distance' ? ['distanceM', 'durationSec'] : lt === 'bodyweightReps' ? ['reps', 'kg'] : ['kg', 'reps']);
 const STEP_PX = 16;
+/** the ruler reaches this far past each side, enough for a drag's wrap and the longest flick */
+const RULER_PAD = 25 * STEP_PX;
+const RULER_MARKS = 90;
 
 export interface PadTarget { title: string; sub: string; logType: LogType; values: Values; done: boolean }
 
@@ -107,6 +110,8 @@ export function Pad({ target, lang, unit, onClose, onSave, onLog }: {
   };
   const last = useSharedValue(0);
   const nudgeX = useSharedValue(0);
+  // the ruler under the number slides with the finger, one mark per step; it repeats every 5 marks, so it wraps
+  const rulerX = useSharedValue(0);
   const scrub = usePanGesture({
     activeOffsetX: [-6, 6],
     failOffsetY: [-14, 14],
@@ -114,6 +119,7 @@ export function Pad({ target, lang, unit, onClose, onSave, onLog }: {
     onUpdate: (e) => {
       'worklet';
       nudgeX.value = Math.max(-14, Math.min(14, e.translationX * 0.12));
+      rulerX.value = e.translationX % (5 * STEP_PX);
       const s = Math.round(e.translationX / STEP_PX);
       if (s !== last.value) { last.value = s; scheduleOnRN(scrubTo, s); }
     },
@@ -123,9 +129,12 @@ export function Pad({ target, lang, unit, onClose, onSave, onLog }: {
       const extra = Math.max(-12, Math.min(12, Math.round(projection(e.velocityX) / STEP_PX / 3)));
       if (extra) { last.value += extra; scheduleOnRN(scrubTo, last.value); }
       nudgeX.value = withSpring(0, M.quick);
+      // settle on a mark, carried on by the flick's extra steps
+      rulerX.value = withSpring(Math.round(rulerX.value / STEP_PX) * STEP_PX + extra * STEP_PX, { ...M.calm, velocity: e.velocityX });
     },
   });
   const lean = useAnimatedStyle(() => ({ transform: [{ translateX: nudgeX.value }] }));
+  const slide = useAnimatedStyle(() => ({ transform: [{ translateX: rulerX.value }] }));
 
   // typed with a point inside; shown with the language's decimal mark (62,5 in Danish), like the list
   const shownNum = (x: string) => (lang === 'da' ? x.replace('.', ',') : x);
@@ -157,7 +166,11 @@ export function Pad({ target, lang, unit, onClose, onSave, onLog }: {
               <Press label="+" onPress={() => nudge(field, 1)} style={s.step}><Text style={s.stepText}>+</Text></Press>
             </View>
           </GestureDetector>
-          <View style={s.ticks}>{Array.from({ length: 21 }, (_, i) => <View key={i} style={[s.tickMark, i % 5 === 0 && s.tickMajor]} />)}</View>
+          <View style={s.ruler}>
+            <Animated.View style={[s.ticks, slide]}>
+              {Array.from({ length: RULER_MARKS }, (_, i) => <View key={i} style={s.tickCell}><View style={[s.tickMark, i % 5 === 0 && s.tickMajor]} /></View>)}
+            </Animated.View>
+          </View>
           <View style={s.keys}>
             {['1', '2', '3', '4', '5', '6', '7', '8', '9', '.', '0', '⌫'].map((k) => (
               <Press key={k} label={k === '⌫' ? (lang === 'da' ? 'Slet' : 'Delete') : k} onPress={() => key(k)} style={s.key}>
@@ -189,7 +202,10 @@ const mk = (C: Pal) => StyleSheet.create({
   big: { flexDirection: 'row', alignItems: 'baseline', gap: 6 },
   bigText: { ...TYPE.number, fontSize: 64, color: C.ink, letterSpacing: -1.5 },
   bigUnit: { fontFamily: F.medium, fontSize: 16, color: C.soft },
-  ticks: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-end', marginHorizontal: 64, height: 10, marginBottom: 10 },
+  ruler: { marginHorizontal: 64, height: 10, marginBottom: 10, overflow: 'hidden' },
+  // mark 25 (a long one) sits under the middle of the number
+  ticks: { position: 'absolute', top: 0, bottom: 0, left: '50%', marginLeft: -(RULER_PAD + STEP_PX / 2), flexDirection: 'row' },
+  tickCell: { width: STEP_PX, height: 10, alignItems: 'center', justifyContent: 'flex-end' },
   tickMark: { width: 1.5, height: 5, borderRadius: 1, backgroundColor: C.line },
   tickMajor: { height: 10, backgroundColor: C.grab },
   keys: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 8 },

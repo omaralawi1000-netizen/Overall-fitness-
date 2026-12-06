@@ -71,6 +71,7 @@ const W = {
   // the summary
   recordKg: ['Heaviest {x} yet', 'Tungeste {x} nogensinde'],
   recordE1rm: ['Strongest {x} yet', 'Stærkeste {x} nogensinde'],
+  est1rm: ['Est. 1 rep max', 'Anslået max for 1 gentagelse'],
   recordReps: ['Most reps yet on {x}', 'Flest gentagelser på {x}'],
   recordLong: ['Longest {x} yet', 'Længste {x} nogensinde'],
   biggest: ['Your biggest {x} yet', 'Din største {x} nogensinde'],

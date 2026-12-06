@@ -194,7 +194,7 @@ export function WorkoutLayer() {
       const v = row.values;
       nextSub = card.x.logType === 'duration' ? `${v.durationSec ?? '–'} s`
         : card.x.logType === 'distance' ? `${v.distanceM !== undefined ? `${fmtNum(v.distanceM / 1000, lang, 2)} km` : '–'}`
-        : `${v.kg !== undefined ? `${w(v.kg, unit, lang)} ${unit} × ` : ''}${v.reps ?? '–'} ${t(lang, 'reps')}`;
+        : v.kg !== undefined ? `${w(v.kg, unit, lang)} ${unit} × ${v.reps ?? '–'}` : `${v.reps ?? '–'} ${t(lang, 'reps')}`;
     }
     return { cards, tl, next, nextText, nextShort, nextSub };
   }, [d.records, session, lang, unit, bests]);

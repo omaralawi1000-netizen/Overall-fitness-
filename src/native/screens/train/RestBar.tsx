@@ -105,7 +105,8 @@ export function RestBar({ session, next, nextShort, nextSub, lang, onAdjust, onS
 
 const mk = (C: Pal) => StyleSheet.create({
   bar: { height: 76, borderRadius: R.card, overflow: 'hidden', flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, gap: 12, boxShadow: C.barShadow },
-  fill: { backgroundColor: C.go, transformOrigin: 'left center' },
+  // the deep green, so the white clock on it stays sharp (white on the bright green is too faint)
+  fill: { backgroundColor: C.goDeep, transformOrigin: 'left center' },
   textCol: { flex: 1 },
   nextTap: { flex: 1, height: '100%', justifyContent: 'center' },
   kicker: { fontFamily: F.medium, fontSize: 11, letterSpacing: 0.8, textTransform: 'uppercase', color: C.barSoft },

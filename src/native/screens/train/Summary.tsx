@@ -42,19 +42,22 @@ export function Summary({ name, sum, nameOf, lang, unit, onClose }: {
   useEffect(() => { if (sum.records.length) { const id = setTimeout(haptic.success, 900); return () => clearTimeout(id); } }, [sum.records.length]);
 
   const h = sum.headline;
-  const ex = h.exerciseId ? nameOf(h.exerciseId) : '';
+  // inside a Danish sentence the exercise is a common noun: "Stærkeste bænkpres med stang nogensinde"
+  const named = h.exerciseId ? nameOf(h.exerciseId) : '';
+  const ex = lang === 'da' && named ? named.charAt(0).toLowerCase() + named.slice(1) : named;
   const headline = h.key === 'record'
     ? t(lang, h.kind === 'kg' ? 'recordKg' : h.kind === 'e1rm' ? 'recordE1rm' : h.kind === 'reps' ? 'recordReps' : 'recordLong', { x: ex })
     : h.key === 'biggest' ? t(lang, 'biggest', { x: name })
     : h.key === 'more' ? t(lang, 'more', { n: tonnage(h.moreKg ?? 0, unit, lang), x: name })
     : h.n === 1 ? t(lang, 'nth1') : t(lang, 'nth', { n: h.n ?? 1 });
   const recText = (r: S['records'][number]) => {
-    if (r.kind === 'kg' || r.kind === 'e1rm') return `${w(r.value, unit, lang)} ${unit}`;
+    if (r.kind === 'e1rm') return `≈ ${w(Math.round(r.value), unit, lang)} ${unit}`; // an estimate: whole kilos
+    if (r.kind === 'kg') return `${w(r.value, unit, lang)} ${unit}`;
     if (r.kind === 'reps') return `${r.value} ${t(lang, 'reps')}`;
     if (r.kind === 'duration') return `${r.value} s`;
     return `${fmtNum(r.value / 1000, lang, 2)} km`;
   };
-  const was = (r: S['records'][number]) => (r.kind === 'kg' || r.kind === 'e1rm' ? `${w(r.previous, unit, lang)} ${unit}` : r.kind === 'reps' ? String(r.previous) : r.kind === 'duration' ? `${r.previous} s` : `${fmtNum(r.previous / 1000, lang, 2)} km`);
+  const was = (r: S['records'][number]) => (r.kind === 'e1rm' ? `${w(Math.round(r.previous), unit, lang)} ${unit}` : r.kind === 'kg' ? `${w(r.previous, unit, lang)} ${unit}` : r.kind === 'reps' ? String(r.previous) : r.kind === 'duration' ? `${r.previous} s` : `${fmtNum(r.previous / 1000, lang, 2)} km`);
 
   return (
     <View style={[s.room, { paddingTop: insets.top + 24 }]}>
@@ -82,7 +85,7 @@ export function Summary({ name, sum, nameOf, lang, unit, onClose }: {
                 <Text style={s.bestStar}>★</Text>
                 <View style={{ flex: 1 }}>
                   <Text style={s.bestName}>{nameOf(r.exerciseId)}</Text>
-                  <Text style={s.bestWas}>{t(lang, 'was', { x: was(r) })}</Text>
+                  <Text style={s.bestWas}>{r.kind === 'e1rm' ? `${t(lang, 'est1rm')} · ` : ''}{t(lang, 'was', { x: was(r) })}</Text>
                 </View>
                 <Text style={[s.bestVal, NUM]}>{recText(r)}</Text>
               </Animated.View>
