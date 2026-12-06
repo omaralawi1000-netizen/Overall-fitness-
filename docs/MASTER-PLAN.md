@@ -394,7 +394,8 @@ Until P4b says otherwise, the app's words are "written to Health Connect", never
   the old Aven app wrote belong to old Aven: the new app can read them like any other source, cannot edit or
   delete them, and keeps them out of totals wherever the same entries already came in through the backup file.
   If he wants them gone, that is done from old Aven or Health Connect's own screen before old Aven is removed.
-  E5 has a case for it: old-Aven records beside the same entries imported, counted once.
+  E5 has a case for it: old-Aven records beside the same entries imported, counted once. The one way a second
+  Aven 2 identity could appear later is the separate-id Play route (3.5), which has its own rule for this.
 - A permission is withdrawn without notice. The status row says what is off and offers the one tap to fix it.
 - Samsung's battery saving puts the app to sleep. The app logs when its background work really ran; only if runs go
   missing does it ask for the "unrestricted" battery setting, once.
@@ -675,7 +676,13 @@ his phone.
      has actually installed over a PC-installed build, phone and watch, which needs the account (Stage 5). Until
      then it is labelled provisional. The decision is made before anything is published there: same id and same key
      if the proof passes, otherwise the Play version gets its own id and data moves by the rehearsed backup-file
-     move. Version numbers follow one rising series across both routes.
+     move. Version numbers follow one rising series across both routes. That later move is not the same as the
+     Stage 0 one: by then the PC app has been writing to Health Connect, and those records belong to its id; the
+     Play app cannot edit or delete them. So the rule is: before the move, the PC app removes the records it
+     wrote (only it can) and that is checked by read-back; the Play app then writes them fresh from the imported
+     data. If a removal cannot be confirmed, the Play app does not republish that kind and treats the old records
+     as another source, counted once. This is rehearsed on a throwaway install with Health Connect writes already
+     in place before that route is accepted.
   The private key lives on his PC and in one safe copy of his choosing, never in the repository (which is public).
 - **Going back from a bad build.** Android refuses an install with a lower version number, and older code cannot
   read a newer data format. So two rules. Data-format changes are additive only (new fields and kinds), and "additive"
@@ -1130,14 +1137,14 @@ and the feel, his own yes on his phone is the gate; an AI judge's 9 is only the 
 | E9c | throwaway install: the exact build on his phone, then the export-only update | the expanded backup file: out, clean install, in; a save arriving mid-export; an export interrupted; plus a recovery file with a deliberately blocked journal line | everything on the written list (records, Coach conversation, memory, ping history, settings, photo files) is back, compared item by item; the blocked line replays | exports compared | the move (P7) does not happen until this passes |
 | P7 | his phone | after E8a and E9c; no workout running; fresh backup file; the rehearsed move; old app left installed | all data in the new app, compared by counts and contents; he has looked | comparison report plus his eyes | the old app is untouched and stays the app he uses; fix and repeat |
 | P1 | his phone, Android 16, One UI 8.5 | start a test workout, lock | timer on the lock screen; for each button: works locked, needs unlock, or missing; promoted as Live Update yes or no; in the Now Bar yes or no | screenshots | normal notification is the fallback; buttons that need an unlock are moved or dropped |
-| P2 | his phone | one normal workout, phone locked, music on | every rest: timer fired within 2 seconds while the app was alive; no lost or doubled set; he says he heard and felt it | the app's log, his word | per failed rest the log says why (killed, idle, denied); fix that path |
+| P2 | his phone | one normal workout, phone locked, music on | every rest where the app was alive: sound and vibration *requested* within 2 seconds of the rest's end (the request time, as in S1e, not just the timer firing); no lost or doubled set; he says he heard and felt it | the app's log, his word | per failed rest the log says why (killed, idle, denied); fix that path |
 | P5a | his watch | during P2 | what arrives on the wrist: buzz, Done, countdown, each yes or no | his word or a photo | the watch app (1b) covers it |
 | P3 | his phone | three normal days | the facts table in 3.2 filled: which records, how late | the app's log | the Health tab shows only what really arrives, with its age |
 | P4a | his phone | Aven writes one weight, one meal, one water, one workout; then edits and deletes each; once with the app killed during a call | each write, edit and delete is found by read-back in Health Connect exactly as Aven holds it; no echo comes back as a new entry | the reader's log | must pass per kind: a kind that fails is not written to Health Connect at all |
 | P4b | his phone | the same entries, looked up in Samsung Health | shown yes or no, per kind: an observation, not a pass mark | screenshots | words stay "written to Health Connect"; echo rule tightened |
 | P6a | his phone, Stage 2 | a test record with a known time put into Health Connect, five ordinary tries over three days; forced cases separately | test brief and test notice at the door within an hour of the record going in, four of five | the app's log | ask for the battery setting once and repeat; else the fallback in 3.4 |
 | P6b | his phone, Stage 4 | the same with a real Coach candidate through the real decision and delivery | the same mark | the app's log | the fallback in 3.4: no fresh Coach decisions while closed |
-| P5b | his watch, controls | one workout with the watch app; walking away from the phone once; a tap after the watch has slept past its ticket | every wrist tap confirmed, refused or shown as not confirmed, none carried out late; waking the watch fetches a fresh state before Done works; the timer corrects itself on return | both logs | step 1 (the mirrored notification) if P5a passed, else the phone's own controls |
+| P5b | his watch, controls | one workout with the watch app; walking away from the phone once; a tap after the watch has slept past its ticket | with the phone in reach: every wrist Done is confirmed and the set is in the phone's core and then in history, and at least two changes of weight and of reps on the wrist followed by Done end up in history with exactly those values (a watch that only refuses does not pass). With the link cut or the ticket stale: every wrist tap confirmed, refused or shown as not confirmed, none carried out late; waking the watch fetches a fresh state before Done works; the timer corrects itself on return | both logs | step 1 (the mirrored notification) if P5a passed, else the phone's own controls |
 | P5c | his watch, wrist alert | the same workout; once with the link cut in the last seconds of a rest; once with the watch screen off and the watch app killed mid-rest | measured: the watch asked for its buzz within a second of the phone's rest-end *after* adding the clock uncertainty of the round trip (a result that only passes if the uncertainty is ignored is a fail); logged per case as link lost, screen off or app killed, each judged on its own; felt: he says the buzz came, each time | both logs; separately his word | the watch app ships as remote and display and does not make its own rest-over buzz; the phone keeps alerting (it does anyway); no setting to quieten the phone |
 | P8 | his phone | five spoken lines in a gym, Danish and English | sets and foods understood; says whether it worked on the phone or over the network | transcript | typed and tapped logging is always there; cloud transcription with a key as a setting |
 | P9 | his phone | Viewing 1, the home, then the heaviest glass screen | he feels it is smooth; the app's own frame log of that heaviest screen is kept either way and names where, if he feels a stutter | his word first, then the log | the DESIGN.md fallback: same glass without live blur on that surface |
@@ -1241,8 +1248,10 @@ speaks. It said neither lowered its score. Rounds 3 to 9: no disagreement.
 listed
 price (2 dollars per million in, 10 out) is about 0.72 dollars, roughly 5 kr.
 
-**Codex.** Asked to review the pull request this plan is in (#163). Its findings and what was done about them are
-recorded there.
+**Codex.** Reviewed the pull request this plan is in (#163). First pass: four findings, all taken. P2 now measures
+when the alert was requested, not only that the timer fired; P5b needs working wrist commands, not only safe
+refusals; the people-judging-the-Coach step of 5.6 is in the Stage 5 checklist; and the separate-id Play route has
+a rule and a rehearsal for Health Connect records written under the old id. Later passes are in the pull request.
 
 **History.** The first version of this plan (features and backend only) is in the git history of
 `docs/FEATURES-PLAN.md`: 7 from me, 6 from GPT.
@@ -1263,7 +1272,7 @@ fallback. Where another section says something looser, this table wins.
 | 2 | E4, E5 pass (including rebuild-beside-then-swap and the first-read hand-over); E9b passes or has set its fallback; the facts table in 3.2 filled from P3; P4a for weight, meal, water and workout separately (P4b noted); P6a; the six written facts for each kind switched on; each kind of data switched on only if it arrived |
 | 3 | E11 and E12 pass; the full workout, the full food day, refused permissions, largest text, screen reader and Back all pass on the emulator with real storage and real commands, not the screens' made-up data; no item on the remake list is still true; judges at 9; **his yes at each of the three viewings**; P9; onboarding and settings screens exist |
 | 4 | E7 and E10 pass (E10 against its written expected decisions); P6b; action batches 1, 2 and 3 each pass the per-action marks on two models; a week of his own thumbs reviewed; P8; the Coach look chosen by him |
-| 5 | each route offered: a clean install and an update over an install, on a phone that is not his; if the relay is chosen: an invite switched off stops working, the spending limit holds on the relay itself, and what it keeps matches what friends are told; a friend installs, sets up and logs a day with no help; Danish read by a Dane; rights check done; if Play is used, before any friend is invited: the signing set-up written down before the first upload; on an internal track with nobody else on it, the files Play delivers for phone and watch pass a clean install, an update over the PC-installed builds, pairing, and a workout with exact alarms refused; the service's declared use reviewed against Play's rules; if the same-id route fails, the separate-id pair and its import are proven first |
+| 5 | each route offered: a clean install and an update over an install, on a phone that is not his; if the relay is chosen: an invite switched off stops working, the spending limit holds on the relay itself, and what it keeps matches what friends are told; a friend installs, sets up and logs a day with no help; before the first friend gets the Coach, what 5.6 carries is done or changed by Omar in his own words: his six blind picks and the three to five human testers; Danish read by a Dane; rights check done; if Play is used, before any friend is invited: the signing set-up written down before the first upload; on an internal track with nobody else on it, the files Play delivers for phone and watch pass a clean install, an update over the PC-installed builds, pairing, and a workout with exact alarms refused; the service's declared use reviewed against Play's rules; if the same-id route fails, the separate-id pair and its import are proven first, including the rehearsal with existing Health Connect writes (3.5) |
 | 6 | per item, when it is taken up: Coach action batch 4, watch step 3, widget, shortcuts, the rest of 3.8, release work |
 
 **When a gate ends in its fallback, this is what follows.** Each reduced scope is Omar's to accept; nobody else
