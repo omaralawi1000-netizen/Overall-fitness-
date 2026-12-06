@@ -198,6 +198,11 @@ on my emulator `emulator-5590` (`AvenStage0`, Android 15, files in `D:\aven2-bui
 965 ms), process alive, React Native running ("Running main"), no crash in the log. Package flags on the emulator:
 `ALLOW_BACKUP`, signature scheme 2.
 
+**Proof, 6 Dec, 22:18:** commit `8f8e110`, profile `sample`, x86_64: built, signed with the template's public sample
+key (certificate SHA-256 `fac61745dc0903786fb9ede62a962b399f7348f0bb6f899b8332667591033b9c`, the well-known React
+Native debug key that anyone can download), installed and opened on `emulator-5590` as `dev.aven2.app`. This is the
+fingerprint the phone's copy is expected to show.
+
 Found on the way:
 - **Only signature scheme v2 is applied** (no v3). Fine for a fresh id with its own key; it means key rotation (plan
   option (a)) would need v3 switched on first. The move (option (b)) does not.
