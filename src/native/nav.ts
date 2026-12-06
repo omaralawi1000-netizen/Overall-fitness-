@@ -10,12 +10,15 @@ export const TABS: readonly Tab[] = ['home', 'train', 'food', 'you'];
 
 /** A screen pushed on top of the tabs. It slides in from the right and goes back with a swipe from the left. */
 export interface Pushed { id: number; render: () => ReactNode }
-/** A sheet from the bottom. `render` gets `close` so its own buttons can shut it. */
-export interface SheetEntry { id: number; render: (close: () => void) => ReactNode }
+/**
+ * A sheet from the bottom. `render` gets `close` so its own buttons can shut it. A `tall` sheet takes the whole height
+ * at once and stays put when the keyboard opens (the keyboard covers its lower part), for a page that types and scrolls.
+ */
+export interface SheetEntry { id: number; render: (close: () => void) => ReactNode; tall?: boolean }
 export interface Note { id: number; text: string; undo?: () => void }
 
-interface State { tab: Tab; stack: Pushed[]; sheet: SheetEntry | null; note: Note | null }
-let state: State = { tab: 'home', stack: [], sheet: null, note: null };
+interface State { tab: Tab; stack: Pushed[]; sheet: SheetEntry | null; note: Note | null; dock: Partial<Record<Tab, number>> }
+let state: State = { tab: 'home', stack: [], sheet: null, note: null, dock: {} };
 let seq = 0;
 const listeners = new Set<() => void>();
 const set = (next: Partial<State>) => { state = { ...state, ...next }; listeners.forEach((l) => l()); };
@@ -34,9 +37,9 @@ export function push(render: () => ReactNode): number {
 }
 /** Take the top screen off (after its slide-out has finished: ui/Stack calls this). */
 export function pop() { if (state.stack.length) set({ stack: state.stack.slice(0, -1) }); }
-export function openSheet(render: SheetEntry['render']): number {
+export function openSheet(render: SheetEntry['render'], o: { tall?: boolean } = {}): number {
   const id = ++seq;
-  set({ sheet: { id, render } });
+  set({ sheet: { id, render, tall: o.tall } });
   return id;
 }
 /** Removes the sheet at once; for the slide-down, call the `close` a sheet's render gets. */
@@ -44,6 +47,13 @@ export function dropSheet(id?: number) { if (state.sheet && (id === undefined ||
 /** A short note above the tab bar, with Undo when it is given. A new one replaces the old. */
 export function toast(text: string, undo?: () => void) { set({ note: { id: ++seq, text, undo } }); }
 export function dropToast(id: number) { if (state.note?.id === id) set({ note: null }); }
+/**
+ * A tab with its own bar above the tab bar (the Food tab's "Add food · Scan") says how tall it is, so the note rises
+ * above it instead of covering it. 0 takes it away. Only counts while that tab shows with nothing pushed on it.
+ */
+export function setDock(tab: Tab, height: number) {
+  if ((state.dock[tab] ?? 0) !== height) set({ dock: { ...state.dock, [tab]: height } });
+}
 
 /**
  * The Android back button, innermost first: the sheet, then a pushed screen, then back to the home tab. False when
