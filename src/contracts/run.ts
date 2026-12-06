@@ -9,6 +9,12 @@ import { apply, check, readProposal, type Proposal } from '../coach/actions';
 import type { Engine } from '../engine/engine';
 import { readRequest, type CommandAnswer } from './commands';
 
+/**
+ * Actions the AI's reader has no branch for, because a model never proposes them: logging a set by words (the target
+ * and revision come from his workout) and quieting a topic (his own ask). Their checked parameters are the proposal.
+ */
+export const LOCAL_ONLY: ReadonlySet<string> = new Set(['log_set', 'undo_set_log', 'quiet_check_ins']);
+
 export async function runEngineCommand(e: Engine, raw: unknown, o: { now: number; tz: string }): Promise<CommandAnswer> {
   const r = readRequest(raw);
   if (!r.ok) return { status: 'refused', reason: r.error };
@@ -19,9 +25,7 @@ export async function runEngineCommand(e: Engine, raw: unknown, o: { now: number
   // simply checked again.
   const first = await e.storedChange(r.request.requestId);
   if (first) return { status: 'accepted', actionId: first.action.id, label: first.action.label };
-  // Logging a set by words is local-only (the target and revision come from his workout, never from a model), so the
-  // AI's reader has no branch for it: its checked parameters are the proposal.
-  const local = r.spec.coach === 'log_set' || r.spec.coach === 'undo_set_log';
+  const local = LOCAL_ONLY.has(r.spec.coach);
   const read = local ? { ...r.request.params, name: r.spec.coach } as Proposal : readProposal({ ...r.request.params, name: r.spec.coach });
   if ('error' in read) return { status: 'refused', reason: read.error };
   // The Coach's reader leaves out a few optional fields the AI may not set (a past day, a check-in's outcome). A

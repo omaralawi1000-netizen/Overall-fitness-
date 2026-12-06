@@ -31,30 +31,33 @@ export async function lastRecorded(e: Engine, lines: readonly JournalLine[]): Pr
   return 0;
 }
 
-export type Recorded = { through: number; parked?: { seq: number; why: string } };
+/** Per workout: the last line now in history, and the line that stopped it, if one did. */
+export type Recorded = Record<string, { through: number; parked?: { seq: number; why: string } }>;
 
 /**
- * Record every line after the last one recorded, in order, stopping at the first that fails. Lines that change
- * nothing in history (the rest timer's own lines) count as recorded without an action.
+ * Record every line after the last one recorded, in order. A line that fails (or a missing line) stops that workout
+ * only; the other workouts in the batch carry on. Lines that change nothing in history (the rest timer's own lines)
+ * count as recorded without an action.
  */
 export async function recordJournal(e: Engine, lines: readonly JournalLine[], o: { tz: string; dayStartHour?: number }): Promise<Recorded> {
   const byWorkout = new Map<string, JournalLine[]>();
   for (const l of lines) byWorkout.set(l.workoutId, [...(byWorkout.get(l.workoutId) ?? []), l]);
-  let through = 0;
-  for (const ls of byWorkout.values()) {
+  const out: Recorded = {};
+  for (const [workoutId, ls] of byWorkout) {
     const sorted = [...ls].sort((a, b) => a.seq - b.seq);
     let last = await lastRecorded(e, sorted);
+    let parked: { seq: number; why: string } | undefined;
     for (const line of sorted) {
       if (line.seq <= last) continue;
-      // a gap means a line is missing: stop, never record past it
-      if (line.seq !== last + 1 && !(last === 0 && line.seq === 1)) return { through, parked: { seq: line.seq, why: `line ${last + 1} is missing` } };
+      // a gap means a line is missing: stop this workout, never record past it
+      if (line.seq !== last + 1) { parked = { seq: line.seq, why: `line ${last + 1} is missing` }; break; }
       const why = await recordLine(e, line, o);
-      if (why) return { through, parked: { seq: line.seq, why } };
+      if (why) { parked = { seq: line.seq, why }; break; }
       last = line.seq;
-      through = Math.max(through, line.seq);
     }
+    out[workoutId] = parked ? { through: last, parked } : { through: last };
   }
-  return { through };
+  return out;
 }
 
 /** Record one line. Returns why it could not be recorded, or nothing when it is in history (or was already). */

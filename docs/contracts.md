@@ -61,7 +61,7 @@ requests in `commands.json`.
   `journal:<workoutId>:<seq>`. That saved action is the "recorded" mark: the engine asks its own database which lines
   it already has, so nothing extra sits on the workout record and his own Undo of a recorded change still works.
   Reading twice records nothing twice. A line that can't be recorded is parked with its reason, and every later line of that
-  workout waits behind it. A missing line stops recording the same way.
+  workout waits behind it; other workouts in the same batch carry on. A missing line stops its workout the same way.
 
 The plan's worked examples (section 2.2's table) that belong to the core are cases in `journal-cases.json`: the
 delete-versus-wrist-Done race both ways, +30 on a rest whose alarm is about to fire, two Done taps, Undo then an old

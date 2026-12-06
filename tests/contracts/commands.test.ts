@@ -1,9 +1,9 @@
 import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it } from 'vitest';
-import type { Proposal } from '../../src/coach/actions';
+import { readProposal, type Proposal } from '../../src/coach/actions';
 import type { Engine } from '../../src/engine/engine';
 import { BY_NAME, COMMANDS, readRequest } from '../../src/contracts/commands';
-import { runEngineCommand } from '../../src/contracts/run';
+import { LOCAL_ONLY, runEngineCommand } from '../../src/contracts/run';
 import { startSession } from '../../src/engine/workout';
 import { clock, fresh, TZ } from '../engine/helpers';
 
@@ -83,6 +83,22 @@ describe('running an engine command', () => {
     const r = { requestId: 'say-1', command: 'set.log', source: 'voice', atWall: at, params: { sessionId: 'w', setId: 's', setRev: set.rev, reps: 8, kg: 80 } };
     expect(await runEngineCommand(e, r, { now: at, tz: TZ })).toMatchObject({ status: 'accepted' });
     expect(e.get<'set'>('s')!.done).toMatchObject({ kg: 80, reps: 8 });
+  });
+
+  it('every engine command reaches an implementation: the AI\'s reader or the local list, never "unknown action"', () => {
+    for (const c of COMMANDS) {
+      if (!c.coach || LOCAL_ONLY.has(c.coach)) continue;
+      const read = readProposal({ name: c.coach });
+      expect('error' in read ? read.error : '', c.name).not.toMatch(/unknown action/);
+    }
+  });
+
+  it('quiets a topic he asked the Coach to leave (checkin.quiet)', async () => {
+    const { e } = await fresh({ c: clock(at) });
+    open.push(e);
+    const r = { requestId: 'quiet-weight', command: 'checkin.quiet', source: 'screen', atWall: at, params: { topic: 'weight' } };
+    expect(await runEngineCommand(e, r, { now: at, tz: TZ })).toMatchObject({ status: 'accepted', actionId: 'quiet-weight' });
+    expect(e.all('coachItem').map((x) => x.quietTopic)).toEqual(['weight']);
   });
 
   it('a retry of a command whose own change made its check false still gets the first answer', async () => {

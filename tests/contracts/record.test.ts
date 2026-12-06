@@ -36,7 +36,7 @@ describe('recording the journal into history', () => {
   it('records each line once, in order, as the core decided it', async () => {
     const e = await eng();
     const lines = workout();
-    expect(await recordJournal(e, lines, { tz: TZ })).toEqual({ through: lines.length });
+    expect(await recordJournal(e, lines, { tz: TZ })).toEqual({ w1: { through: lines.length } });
     const s = e.get<'session'>('w1') as Session;
     expect(s).toMatchObject({ name: 'Push', routineId: 'r-push', state: 'finished' });
     const [s1, s2, s3] = sets(e) as WorkSet[];
@@ -53,7 +53,7 @@ describe('recording the journal into history', () => {
     await recordJournal(e, lines, { tz: TZ });
     const actions = e.actions().length;
     const records = JSON.stringify(e.allRecords());
-    expect(await recordJournal(e, lines, { tz: TZ })).toEqual({ through: 0 });
+    expect(await recordJournal(e, lines, { tz: TZ })).toEqual({ w1: { through: lines.length } });
     expect(e.actions().length).toBe(actions);
     expect(JSON.stringify(e.allRecords())).toBe(records);
   });
@@ -73,19 +73,33 @@ describe('recording the journal into history', () => {
     const lines = workout();
     const broken: JournalLine[] = lines.map((l) => (l.seq === 4 ? { ...l, effect: { ...l.effect, setId: 'missing' } } : l));
     const r = await recordJournal(e, broken, { tz: TZ });
-    expect(r.parked).toMatchObject({ seq: 4 });
+    expect(r.w1).toMatchObject({ through: 3, parked: { seq: 4 } });
     expect(await lastRecorded(e, lines)).toBe(3);
     expect(e.get<'session'>('w1')).toMatchObject({ state: 'active' });
     // once fixed, recording carries on from where it stopped
-    expect(await recordJournal(e, lines, { tz: TZ })).toEqual({ through: lines.length });
+    expect(await recordJournal(e, lines, { tz: TZ })).toEqual({ w1: { through: lines.length } });
     expect(e.get<'session'>('w1')).toMatchObject({ state: 'finished' });
+  });
+
+  it('a line that cannot be recorded stops only its own workout; another workout in the batch is still recorded', async () => {
+    const e = await eng();
+    const broken = workout().map((l) => (l.seq === 2 ? { ...l, effect: { ...l.effect, setId: 'missing' } } : l));
+    const other = new ReferenceCore();
+    const start = file.start as { params: { title: string; sets: { id: string; slotId: string }[] } };
+    const sets2 = start.params.sets.map((x) => ({ ...x, id: `b-${x.id}`, slotId: `b-${x.slotId}` }));
+    other.handle(req({ ...file.start, workoutId: 'w2', requestId: 'w2-start', params: { ...start.params, sets: sets2 } }));
+    other.handle(req({ requestId: 'w2-d', workoutId: 'w2', command: 'set.done', forRev: 1, params: { setId: 'b-s1' } }));
+    const r = await recordJournal(e, [...broken, ...other.lines], { tz: TZ });
+    expect(r.w1).toMatchObject({ through: 1, parked: { seq: 2 } });
+    expect(r.w2).toEqual({ through: 2 });
+    expect(e.get<'session'>('w2')).toMatchObject({ state: 'active' });
   });
 
   it('a missing line stops recording: nothing is recorded past a gap', async () => {
     const e = await eng();
     const lines = workout().filter((l) => l.seq !== 3);
     const r = await recordJournal(e, lines, { tz: TZ });
-    expect(r.parked).toEqual({ seq: 4, why: 'line 3 is missing' });
+    expect(r.w1).toEqual({ through: 2, parked: { seq: 4, why: 'line 3 is missing' } });
     expect(await lastRecorded(e, lines)).toBe(2);
   });
 
@@ -100,7 +114,7 @@ describe('recording the journal into history', () => {
     expect(sets(e).map((s) => s.id)).toEqual(['s1', 's2', 's4']);
     expect(e.all('slot').find((s) => s.id === 'x1')).toMatchObject({ exerciseId: 'lat-pulldown' });
     expect(core.handle(req({ requestId: 'u', command: 'undo.last', forRev: 2, params: {} })).status).toBe('accepted');
-    expect(await recordJournal(e, core.lines, { tz: TZ })).toEqual({ through: 3 });
+    expect(await recordJournal(e, core.lines, { tz: TZ })).toEqual({ w1: { through: 3 } });
     expect(sets(e).map((s) => s.id)).toEqual(['s1', 's2', 's3', 's4']);
     expect(e.all('slot').find((s) => s.id === 'x1')).toMatchObject({ exerciseId: 'cable-row' });
   });
@@ -141,7 +155,7 @@ describe('recording the journal into history', () => {
     core.handle(req({ requestId: 'e', command: 'workout.edit', forRev: 1, params: { sets: core.state!.sets } }));
     core.handle(req({ requestId: 'u', command: 'undo.last', forRev: 2, params: {} }));
     core.handle(req({ requestId: 'f', command: 'workout.finish', forRev: 3, params: {} }));
-    expect(await recordJournal(e, core.lines, { tz: TZ })).toEqual({ through: 4 });
+    expect(await recordJournal(e, core.lines, { tz: TZ })).toEqual({ w1: { through: 4 } });
     expect(e.get<'session'>('w1')).toMatchObject({ state: 'finished' });
     expect(await lastRecorded(e, core.lines)).toBe(4);
   });
@@ -158,7 +172,8 @@ describe('recording the journal into history', () => {
     const later = await Engine.open({ idb, name, now: c.now, tz: () => TZ, historySize: 1 });
     open.push(later);
     expect(later.actions()).toHaveLength(1);
-    expect(await recordJournal(later, core.lines, { tz: TZ })).toEqual({ through: 0 });
+    expect(await recordJournal(later, core.lines, { tz: TZ })).toEqual({ w1: { through: 3 } });
+    expect(later.actions()).toHaveLength(1);
   });
 
   it('after the workout, his own Undo of one recorded change still works (no bookkeeping in the way)', async () => {
