@@ -2,9 +2,10 @@
  * DRAFT contract (docs/contracts.md): the engine's side of the journal (MASTER-PLAN.md §2.2).
  *
  * The engine records facts; it does not judge them a second time. It reads the core's accepted lines in order and
- * writes each into history as one action whose id is `journal:<workoutId>:<seq>`. The same action sets the workout's
- * `journalSeq` to that line's number: the note of "the last line recorded", saved in the same step as the line (every
- * line writes it, even one that changes nothing else), so reading the journal twice records nothing twice. A line that
+ * writes each into history as one action whose id is `journal:<workoutId>:<seq>`. That saved action is the note of
+ * "this line is recorded", written in the same step as the line, so reading the journal twice records nothing twice.
+ * A line that changes nothing in history (the rest timer's own lines) saves no action; it is read again on the next
+ * pass and again changes nothing, which is harmless because nothing after it has been recorded yet. A line that
  * cannot be recorded (a bug) is parked and shown as a fault; later lines of that workout wait behind it, so nothing
  * is recorded out of order and nothing is quietly dropped.
  */
@@ -21,10 +22,13 @@ export const lineActionId = (line: Pick<JournalLine, 'workoutId' | 'seq'>) => `j
 
 const SOURCE: Record<Surface, Source> = { screen: 'tap', lock: 'tap', watch: 'watch', coach: 'coach', voice: 'voice', system: 'system' };
 
-/** The last line of this workout already in history (0: none), from the workout record itself. */
-export function lastRecorded(e: Engine, workoutId: string): number {
-  const s = e.get<'session'>(workoutId);
-  return s?.kind === 'session' ? s.journalSeq ?? 0 : 0;
+/**
+ * The last line of this workout already in history (0: none): the highest line whose action is saved, read from the
+ * database itself, never from the recent-history list kept in memory.
+ */
+export async function lastRecorded(e: Engine, lines: readonly JournalLine[]): Promise<number> {
+  for (const line of [...lines].sort((a, b) => b.seq - a.seq)) if (await e.storedChange(lineActionId(line))) return line.seq;
+  return 0;
 }
 
 export type Recorded = { through: number; parked?: { seq: number; why: string } };
@@ -37,9 +41,9 @@ export async function recordJournal(e: Engine, lines: readonly JournalLine[], o:
   const byWorkout = new Map<string, JournalLine[]>();
   for (const l of lines) byWorkout.set(l.workoutId, [...(byWorkout.get(l.workoutId) ?? []), l]);
   let through = 0;
-  for (const [workoutId, ls] of byWorkout) {
+  for (const ls of byWorkout.values()) {
     const sorted = [...ls].sort((a, b) => a.seq - b.seq);
-    let last = lastRecorded(e, workoutId);
+    let last = await lastRecorded(e, sorted);
     for (const line of sorted) {
       if (line.seq <= last) continue;
       // a gap means a line is missing: stop, never record past it
@@ -60,18 +64,12 @@ async function recordLine(e: Engine, line: JournalLine, o: { tz: string; dayStar
   try {
     const ops = toOps(line, e.allRecords(), o);
     if (typeof ops === 'string') return ops;
-    const r = await e.commit({ id, type: `journal.${line.command}`, label: label(line), source, ops: withCursor(ops, line) });
-    return r.status === 'saved' || r.status === 'duplicate' ? undefined : (r.error?.message ?? r.status);
+    if (!ops.length) return undefined;
+    const r = await e.commit({ id, type: `journal.${line.command}`, label: label(line), source, ops });
+    return r.status === 'saved' || r.status === 'duplicate' || r.status === 'noop' ? undefined : (r.error?.message ?? r.status);
   } catch (err) {
     return err instanceof Error ? err.message : String(err);
   }
-}
-
-/** Every line also moves the workout's `journalSeq` to its number, in the same action. */
-function withCursor(ops: Op[], line: JournalLine): Op[] {
-  const created = ops.find((op) => op.op === 'create' && op.record.id === line.workoutId);
-  if (created && created.op === 'create') return ops.map((op) => (op === created ? { ...op, record: { ...op.record, journalSeq: line.seq } as NewRecord } : op));
-  return [...ops, { op: 'update', id: line.workoutId, set: { journalSeq: line.seq } }];
 }
 
 function label(line: JournalLine): string {

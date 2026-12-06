@@ -21,7 +21,7 @@ function workout() {
     { requestId: '2', command: 'set.adjust', forRev: 2, source: 'watch', params: { setId: 's2', kg: 82.5 } },
     { requestId: '3', command: 'set.done', forRev: 3, source: 'watch', params: { setId: 's2' } },
     { requestId: '4', command: 'rest.add', forRev: 4, source: 'lock', params: { sec: 30 } },
-    { requestId: '5', command: 'rest.alarm', forRev: 0, source: 'system', atMono: 5_150_000, params: { ticket: 'w1#5' } },
+    { requestId: '5', command: 'rest.alarm', forRev: 0, source: 'system', atMono: 5_120_000, params: { ticket: 'w1#5' } },
     { requestId: '6', command: 'undo.last', forRev: 5, params: {} },
     { requestId: '7', command: 'set.done', forRev: 6, params: { setId: 's2' } },
     { requestId: '8', command: 'workout.finish', forRev: 7, params: {} },
@@ -44,7 +44,7 @@ describe('recording the journal into history', () => {
     expect(s2.done).toMatchObject({ kg: 82.5, reps: 8 });
     expect(s2.planned).toMatchObject({ kg: 82.5, reps: 8 });
     expect(s3.done).toBeUndefined();
-    expect(lastRecorded(e, 'w1')).toBe(lines.length);
+    expect(await lastRecorded(e, lines)).toBe(lines.length);
   });
 
   it('reading the journal twice changes nothing', async () => {
@@ -62,7 +62,7 @@ describe('recording the journal into history', () => {
     const e = await eng();
     const lines = workout();
     await recordJournal(e, lines.slice(0, 2), { tz: TZ }); // the app died here
-    expect(lastRecorded(e, 'w1')).toBe(2);
+    expect(await lastRecorded(e, lines)).toBe(2);
     await recordJournal(e, lines, { tz: TZ });
     expect(e.actions().filter((a) => a.id === lineActionId(lines[1]))).toHaveLength(1);
     expect((sets(e)[0] as WorkSet).done).toMatchObject({ kg: 60 });
@@ -74,7 +74,7 @@ describe('recording the journal into history', () => {
     const broken: JournalLine[] = lines.map((l) => (l.seq === 4 ? { ...l, effect: { ...l.effect, setId: 'missing' } } : l));
     const r = await recordJournal(e, broken, { tz: TZ });
     expect(r.parked).toMatchObject({ seq: 4 });
-    expect(lastRecorded(e, 'w1')).toBe(3);
+    expect(await lastRecorded(e, lines)).toBe(3);
     expect(e.get<'session'>('w1')).toMatchObject({ state: 'active' });
     // once fixed, recording carries on from where it stopped
     expect(await recordJournal(e, lines, { tz: TZ })).toEqual({ through: lines.length });
@@ -86,7 +86,7 @@ describe('recording the journal into history', () => {
     const lines = workout().filter((l) => l.seq !== 3);
     const r = await recordJournal(e, lines, { tz: TZ });
     expect(r.parked).toEqual({ seq: 4, why: 'line 3 is missing' });
-    expect(lastRecorded(e, 'w1')).toBe(2);
+    expect(await lastRecorded(e, lines)).toBe(2);
   });
 
   it('an edit (delete a set, swap an exercise) and its undo land in history', async () => {
@@ -142,10 +142,11 @@ describe('recording the journal into history', () => {
     core.handle(req({ requestId: 'u', command: 'undo.last', forRev: 2, params: {} }));
     core.handle(req({ requestId: 'f', command: 'workout.finish', forRev: 3, params: {} }));
     expect(await recordJournal(e, core.lines, { tz: TZ })).toEqual({ through: 4 });
-    expect(e.get<'session'>('w1')).toMatchObject({ state: 'finished', journalSeq: 4 });
+    expect(e.get<'session'>('w1')).toMatchObject({ state: 'finished' });
+    expect(await lastRecorded(e, core.lines)).toBe(4);
   });
 
-  it('the note of the last line recorded is kept with the workout, not in the recent-history window', async () => {
+  it('what is recorded is read from the database, not from the recent-history window', async () => {
     const { e, idb, name, c } = await fresh({ c: clock(file.defaults.atWall) });
     open.push(e);
     const core = new ReferenceCore();
@@ -158,5 +159,16 @@ describe('recording the journal into history', () => {
     open.push(later);
     expect(later.actions()).toHaveLength(1);
     expect(await recordJournal(later, core.lines, { tz: TZ })).toEqual({ through: 0 });
+  });
+
+  it('after the workout, his own Undo of one recorded change still works (no bookkeeping in the way)', async () => {
+    const e = await eng();
+    const core = new ReferenceCore();
+    core.handle(req(file.start));
+    core.handle(req({ requestId: 'kg', command: 'set.adjust', forRev: 1, params: { setId: 's1', kg: 65 } }));
+    core.handle(req({ requestId: 'f', command: 'workout.finish', forRev: 2, params: {} }));
+    await recordJournal(e, core.lines, { tz: TZ });
+    expect((await e.undo(lineActionId(core.lines[1]))).status).toBe('saved');
+    expect((e.get<'set'>('s1') as WorkSet).planned).toMatchObject({ kg: 60 });
   });
 });

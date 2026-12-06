@@ -19,7 +19,10 @@ export async function runEngineCommand(e: Engine, raw: unknown, o: { now: number
   // simply checked again.
   const first = await e.storedChange(r.request.requestId);
   if (first) return { status: 'accepted', actionId: first.action.id, label: first.action.label };
-  const read = readProposal({ ...r.request.params, name: r.spec.coach });
+  // Logging a set by words is local-only (the target and revision come from his workout, never from a model), so the
+  // AI's reader has no branch for it: its checked parameters are the proposal.
+  const local = r.spec.coach === 'log_set' || r.spec.coach === 'undo_set_log';
+  const read = local ? { ...r.request.params, name: r.spec.coach } as Proposal : readProposal({ ...r.request.params, name: r.spec.coach });
   if ('error' in read) return { status: 'refused', reason: read.error };
   // The Coach's reader leaves out a few optional fields the AI may not set (a past day, a check-in's outcome). A
   // command's parameters are already checked against its spec, so every one the reader left out is carried over.

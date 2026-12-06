@@ -15,6 +15,7 @@
  *   state (`journal.ts`) and ignores the snapshot's `next` and `workout`.
  */
 import type { Engine } from '../engine/engine';
+import type { Settings } from '../engine/model';
 import { dayKeyAt, wallClock } from '../engine/time';
 import { moment } from '../home/brief';
 import { homeNumbers } from '../home/numbers';
@@ -57,23 +58,27 @@ export function fitBrief(text: string): string {
   return `${(space > 20 ? cut.slice(0, space) : cut).replace(/[\s,.;:]+$/, '')}…`;
 }
 
-/** The engine's action counter as saved on disk (every saved change raises it; 0 before the first). */
-export async function dataSeq(e: Engine): Promise<number> {
-  return (await e.meta<number>('actionSeq')) ?? 0;
-}
-
-/** Build the snapshot from the engine's data, with the same rules the home uses (so they never disagree). */
+/**
+ * Build the snapshot from the engine's saved data, with the same rules the home uses (so they never disagree). The
+ * records and the action counter come from one read of the database: a change still being saved is never in a
+ * snapshot, and the numbers always belong to the counter they carry.
+ */
 export async function buildSnapshot(e: Engine, now: number, tz: string): Promise<DaySnapshot> {
-  const d = homeNumbers(e, now, tz);
+  const { records, actions } = await e.stored();
+  const seq = actions.reduce((n, a) => Math.max(n, a.seq ?? 0), 0);
+  const saved = {
+    allRecords: () => records,
+    all: (kind: string, includeDeleted = false) => records.filter((r) => r.kind === kind && (includeDeleted || !r.deleted)),
+  } as unknown as Engine;
+  const d = homeNumbers(saved, now, tz);
   const m = moment({ d, hour: wallClock(now, tz).h, when: '' });
-  const settings = e.all('settings')[0];
-  const dayStart = settings?.dayStartHour ?? 0;
-  const day = dayKeyAt(now, tz, dayStart);
+  const settings = records.find((r): r is Settings => r.kind === 'settings' && !r.deleted);
+  const day = dayKeyAt(now, tz, settings?.dayStartHour ?? 0);
   const number = !d.real ? null
     : d.kcalLeft !== null ? { what: 'kcalLeft' as const, value: d.kcalLeft, unit: 'kcal' as const }
     : d.foodEntriesToday > 0 ? { what: 'kcalLogged' as const, value: d.kcalLogged, unit: 'kcal' as const } : null;
   return {
-    kind: 'aven.day', format: SNAPSHOT_FORMAT, seq: await dataSeq(e), builtAt: now, tz, day, real: d.real, number,
+    kind: 'aven.day', format: SNAPSHOT_FORMAT, seq, builtAt: now, tz, day, real: d.real, number,
     brief: { title: fitBrief(m.title), body: m.body, by: 'rules' },
     next: m.next,
     workout: d.workout ? { ...(d.workout.id ? { routineId: d.workout.id } : {}), name: d.workout.name, detail: d.workout.detail } : null,

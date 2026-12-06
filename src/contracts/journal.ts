@@ -149,14 +149,17 @@ export function readSets(raw: unknown): { ok: true; sets: CoreSet[] } | { ok: fa
       if (typeof d?.atWall !== 'number' || !Number.isFinite(d.atWall)) return { ok: false, error: `${at}: done has no time` };
     }
   }
-  // History keeps a workout as exercises in order, each with its sets in order. A list that comes back to an exercise
-  // after another one (s1, s4, s2) can't be recorded as it was done, so it is refused rather than reordered later.
+  // History keeps a workout as exercises in order, each with its sets in order and one rest. A list that comes back to
+  // an exercise after another one (s1, s4, s2), or gives one exercise's sets different rests, can't be recorded as it
+  // was done, so it is refused rather than changed later.
   const sets = raw as CoreSet[];
   const seen = new Set<string>();
   for (const [i, s] of sets.entries()) {
     const prev = sets[i - 1];
     if (prev && prev.slotId === s.slotId) {
       if (prev.exerciseId !== s.exerciseId) return { ok: false, error: `set ${i + 1}: one exercise slot holds two exercises` };
+      // history keeps one rest per exercise, so its sets share it
+      if (prev.restSec !== s.restSec) return { ok: false, error: `set ${i + 1}: sets of one exercise have different rests` };
       continue;
     }
     if (seen.has(s.slotId)) return { ok: false, error: `set ${i + 1}: comes back to an exercise after another one` };

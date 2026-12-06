@@ -61,8 +61,6 @@ export interface Session extends Envelope {
   pausedAt?: number;
   rest?: Rest;
   note?: string;
-  /** The last line of the workout core's journal recorded into this workout (src/contracts/record.ts), saved with that line. */
-  journalSeq?: number;
 }
 
 export interface Slot extends Envelope {

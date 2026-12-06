@@ -56,6 +56,16 @@ describe('building the day snapshot', () => {
     expect((await buildSnapshot(later, at, TZ)).seq).toBe(2);
   });
 
+  it('a change still being saved is never in a snapshot', async () => {
+    const e = await eng();
+    e.run({ id: 'pending', type: 'water.log', label: 'w', ops: [{ op: 'create', record: { id: 'wp', kind: 'water', ml: 500, day: '2026-12-07' } as NewRecord }] });
+    expect(e.all('water')).toHaveLength(1); // shown at once, not saved yet
+    const s = await buildSnapshot(e, at, TZ);
+    expect(s).toMatchObject({ seq: 0, real: false });
+    await e.settle();
+    expect(await buildSnapshot(e, at, TZ)).toMatchObject({ seq: 1, water: { ml: 500 } });
+  });
+
   it('a long headline is cut at a word, never mid-word, and never over the limit', () => {
     const long = 'Protein is well behind today and the heavy leg session is tomorrow morning early';
     const cut = fitBrief(long);

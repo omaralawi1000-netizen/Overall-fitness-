@@ -4,6 +4,7 @@ import type { Proposal } from '../../src/coach/actions';
 import type { Engine } from '../../src/engine/engine';
 import { BY_NAME, COMMANDS, readRequest } from '../../src/contracts/commands';
 import { runEngineCommand } from '../../src/contracts/run';
+import { startSession } from '../../src/engine/workout';
 import { clock, fresh, TZ } from '../engine/helpers';
 
 const file = JSON.parse(readFileSync('src/contracts/examples/commands.json', 'utf8')) as {
@@ -71,6 +72,17 @@ describe('running an engine command', () => {
     const r = { requestId: 'water-yday', command: 'water.log', source: 'screen', atWall: at, params: { ml: 500, day: '2026-12-06' } };
     expect(await runEngineCommand(e, r, { now: at, tz: TZ })).toMatchObject({ status: 'accepted' });
     expect(e.all('water').map((x) => x.day)).toEqual(['2026-12-06']);
+  });
+
+  it('logs a set by words through the same list (set.log), checked against the set\'s revision', async () => {
+    const { e } = await fresh({ c: clock(at) });
+    open.push(e);
+    const { ops } = startSession({ id: 'w', now: at, day: '2026-12-07', name: 'Push', slots: [{ id: 'x', exerciseId: 'bench-press', sets: [{ id: 's', planned: { kg: 80, reps: 8 } }] }] });
+    await e.commit({ id: 'start', type: 'workout.start', label: 'start', ops });
+    const set = e.get<'set'>('s')!;
+    const r = { requestId: 'say-1', command: 'set.log', source: 'voice', atWall: at, params: { sessionId: 'w', setId: 's', setRev: set.rev, reps: 8, kg: 80 } };
+    expect(await runEngineCommand(e, r, { now: at, tz: TZ })).toMatchObject({ status: 'accepted' });
+    expect(e.get<'set'>('s')!.done).toMatchObject({ kg: 80, reps: 8 });
   });
 
   it('a retry of a command whose own change made its check false still gets the first answer', async () => {

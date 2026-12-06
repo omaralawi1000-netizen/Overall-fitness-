@@ -7,8 +7,8 @@
       "title": "Push", "routineId": "r-push",
       "sets": [
         { "id": "s1", "slotId": "x0", "exerciseId": "bench-press", "exercise": "Bench press", "type": "working", "plan": { "kg": 60, "reps": 8 }, "restSec": 90 },
-        { "id": "s2", "slotId": "x0", "exerciseId": "bench-press", "exercise": "Bench press", "type": "working", "plan": { "kg": 80, "reps": 8 }, "restSec": 120 },
-        { "id": "s3", "slotId": "x0", "exerciseId": "bench-press", "exercise": "Bench press", "type": "working", "plan": { "kg": 80, "reps": 8 }, "restSec": 120 },
+        { "id": "s2", "slotId": "x0", "exerciseId": "bench-press", "exercise": "Bench press", "type": "working", "plan": { "kg": 80, "reps": 8 }, "restSec": 90 },
+        { "id": "s3", "slotId": "x0", "exerciseId": "bench-press", "exercise": "Bench press", "type": "working", "plan": { "kg": 80, "reps": 8 }, "restSec": 90 },
         { "id": "s4", "slotId": "x1", "exerciseId": "cable-row", "exercise": "Cable row", "type": "working", "plan": { "kg": 70, "reps": 10 }, "restSec": 90 }
       ]
     }
@@ -56,7 +56,7 @@
         { "request": { "requestId": "b", "command": "set.done", "forRev": 2, "params": { "setId": "s2" } }, "expect": { "status": "accepted", "rev": 3, "next": "s3" } },
         { "request": { "requestId": "delete-s3", "command": "workout.edit", "forRev": 3, "params": { "sets": [
             { "id": "s1", "slotId": "x0", "exerciseId": "bench-press", "exercise": "Bench press", "type": "working", "plan": { "kg": 60, "reps": 8 }, "done": { "kg": 60, "reps": 8, "atWall": 1765040000000 }, "restSec": 90 },
-            { "id": "s2", "slotId": "x0", "exerciseId": "bench-press", "exercise": "Bench press", "type": "working", "plan": { "kg": 80, "reps": 8 }, "done": { "kg": 80, "reps": 8, "atWall": 1765040000000 }, "restSec": 120 },
+            { "id": "s2", "slotId": "x0", "exerciseId": "bench-press", "exercise": "Bench press", "type": "working", "plan": { "kg": 80, "reps": 8 }, "done": { "kg": 80, "reps": 8, "atWall": 1765040000000 }, "restSec": 90 },
             { "id": "s4", "slotId": "x1", "exerciseId": "cable-row", "exercise": "Cable row", "type": "working", "plan": { "kg": 70, "reps": 10 }, "restSec": 90 }
           ] } }, "expect": { "status": "accepted", "rev": 4, "next": "s4" } },
         { "request": { "requestId": "wrist-s3", "command": "set.done", "forRev": 3, "source": "watch", "params": { "setId": "s3" } }, "expect": { "status": "refused", "reason": "stale", "rev": 4, "next": "s4" } }

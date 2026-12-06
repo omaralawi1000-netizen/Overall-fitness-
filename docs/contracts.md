@@ -58,8 +58,9 @@ requests in `commands.json`.
   past the end) and it was left quiet. `repair()` says what to do on every way back in: re-arm, end a rest nobody
   recorded, ask again, or stay quiet.
 - **The engine's side** (`record.ts`): lines are recorded in order as one action each, with the id
-  `journal:<workoutId>:<seq>`. The same action sets the workout's `journalSeq` (the "last line recorded" note, on the
-  workout record itself, so it never falls out of the recent-history list). Reading twice records nothing twice. A line that can't be recorded is parked with its reason, and every later line of that
+  `journal:<workoutId>:<seq>`. That saved action is the "recorded" mark: the engine asks its own database which lines
+  it already has, so nothing extra sits on the workout record and his own Undo of a recorded change still works.
+  Reading twice records nothing twice. A line that can't be recorded is parked with its reason, and every later line of that
   workout waits behind it. A missing line stops recording the same way.
 
 The plan's worked examples (section 2.2's table) that belong to the core are cases in `journal-cases.json`: the
@@ -72,7 +73,8 @@ history, a blocked line, a gap) are in `record.test.ts`.
 - One file, `kind: "aven.day"`: the day, today's number, the brief (headline of at most 60 characters, cut at a word),
   the next thing to do with the action a tap starts, the workout he could start next, food, water and health.
 - **Written to a spare file and swapped in whole.** Never over a newer one, never over a file from a newer Aven.
-- **The running number** is the engine's own action counter as saved on disk when it was built, then the time it was built for. More
+- **The running number** is the engine's own action counter as saved on disk when it was built, read in the same
+  database read as the data, so a change still being saved is never in it. Then the time it was built for. More
   data wins; with the same data, the later build wins. So a background save that started before an app-open and
   finishes after it can't replace the app-open's snapshot, and a surface ignores one older than what it shows.
 - **It never describes a running workout.** While the core runs one, every surface draws it from the core's state and
@@ -104,4 +106,7 @@ history, a blocked line, a gap) are in `record.test.ts`.
 - **Supersets** (native session and Coach thread): history keeps a workout as exercises in order, each with its sets,
   so the core refuses a list that comes back to an exercise after another (s1, s4, s2). Supersets need history to
   keep the set-by-set order first (the engine's `supersetGroup`).
+- **One rest per exercise** (native session): history keeps the rest on the exercise, not on each set, so the core
+  refuses a list where sets of one exercise have different rests. A longer rest after one hard set needs history to
+  keep a rest per set first.
 - **The Coach's notice door** (plan 3.4) shares the core's store but is not one of these three contracts.

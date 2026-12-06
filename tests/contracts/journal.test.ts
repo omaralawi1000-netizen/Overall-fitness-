@@ -100,6 +100,7 @@ describe('the core', () => {
     const set = core.state!.sets[0];
     const [s1, s2, s3, s4] = core.state!.sets;
     expect(core.handle(req({ requestId: 'e3', command: 'workout.edit', forRev: 1, params: { sets: [s1, s4, s2, s3] } }))).toMatchObject({ status: 'refused', reason: 'bad_value' });
+    expect(core.handle(req({ requestId: 'e6', command: 'workout.edit', forRev: 1, params: { sets: [s1, { ...s2, restSec: 30 }, s3, s4] } }))).toMatchObject({ status: 'refused', reason: 'bad_value' });
     expect(core.handle(req({ requestId: 'e4', command: 'workout.edit', forRev: 1, params: { sets: [s1, { ...s2, exerciseId: 'dip' }] } }))).toMatchObject({ status: 'refused', reason: 'bad_value' });
     expect(core.handle(req({ requestId: 'e5', command: 'workout.edit', forRev: 1, params: { sets: [s4, s1, s2, s3] } }))).toMatchObject({ status: 'accepted' });
     core.handle(req({ requestId: 'u', command: 'undo.last', forRev: 2, params: {} }));
