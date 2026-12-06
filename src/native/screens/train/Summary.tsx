@@ -9,8 +9,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { Summary as S } from '../../../engine/training';
 import { fmtNum, type WeightUnit } from '../../../engine/units';
 import { Press } from '../../ui/Press';
-import { buzz } from './haptics';
-import { C, F, M, NUM, R } from './look';
+import { haptic } from '../../ui/haptics';
+import { F, M, NUM, R, useC, useStyles, type Pal } from './look';
 import { clock, t, tonnage, w, type Lang } from './words';
 
 /** A number that counts up with an ease-out, after `delay`. */
@@ -33,11 +33,13 @@ function useCount(to: number, delay: number, ms = 900): number {
 export function Summary({ name, sum, nameOf, lang, unit, onClose }: {
   name: string; sum: S; nameOf: (id: string) => string; lang: Lang; unit: WeightUnit; onClose: () => void;
 }) {
+  const C = useC();
+  const s = useStyles(mk, C);
   const insets = useSafeAreaInsets();
   const time = useCount(sum.durationMs, 250);
   const sets = useCount(sum.sets, 400);
   const kg = useCount(sum.volumeKg, 550);
-  useEffect(() => { if (sum.records.length) { const id = setTimeout(buzz.big, 900); return () => clearTimeout(id); } }, [sum.records.length]);
+  useEffect(() => { if (sum.records.length) { const id = setTimeout(haptic.success, 900); return () => clearTimeout(id); } }, [sum.records.length]);
 
   const h = sum.headline;
   const ex = h.exerciseId ? nameOf(h.exerciseId) : '';
@@ -104,7 +106,7 @@ export function Summary({ name, sum, nameOf, lang, unit, onClose }: {
   );
 }
 
-const s = StyleSheet.create({
+const mk = (C: Pal) => StyleSheet.create({
   room: { flex: 1, backgroundColor: C.bg },
   kicker: { fontFamily: F.medium, fontSize: 14, color: C.soft, textTransform: 'uppercase', letterSpacing: 0.8 },
   headline: { fontFamily: F.semibold, fontSize: 34, lineHeight: 40, color: C.ink, letterSpacing: -0.8, marginTop: 8 },
@@ -114,15 +116,15 @@ const s = StyleSheet.create({
   statVal: { fontFamily: F.semibold, fontSize: 24, color: C.ink, marginTop: 6, letterSpacing: -0.4 },
   vs: { fontFamily: F.regular, fontSize: 13, color: C.soft, marginTop: 12 },
   section: { fontFamily: F.medium, fontSize: 12, color: C.faint, textTransform: 'uppercase', letterSpacing: 0.8, marginTop: 28, marginBottom: 10 },
-  best: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: '#FBE7C2', borderRadius: R.card, paddingHorizontal: 16, paddingVertical: 14, marginBottom: 8 },
+  best: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: C.bestCard, borderRadius: R.card, paddingHorizontal: 16, paddingVertical: 14, marginBottom: 8 },
   bestStar: { fontSize: 22, color: C.best },
-  bestName: { fontFamily: F.semibold, fontSize: 16, color: '#5A3B06' },
-  bestWas: { fontFamily: F.regular, fontSize: 13, color: '#8A5A08', marginTop: 1 },
-  bestVal: { fontFamily: F.semibold, fontSize: 20, color: '#5A3B06' },
+  bestName: { fontFamily: F.semibold, fontSize: 16, color: C.bestInk },
+  bestWas: { fontFamily: F.regular, fontSize: 13, color: C.bestInkSoft, marginTop: 1 },
+  bestVal: { fontFamily: F.semibold, fontSize: 20, color: C.bestInk },
   ex: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: 12, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: C.line, gap: 12 },
   exName: { flex: 1, fontFamily: F.medium, fontSize: 15, color: C.ink },
   exVal: { fontFamily: F.regular, fontSize: 14, color: C.soft },
   foot: { position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: 20, paddingTop: 12, backgroundColor: C.bg },
   close: { height: 56, borderRadius: R.pill, backgroundColor: C.ink, alignItems: 'center', justifyContent: 'center' },
-  closeText: { fontFamily: F.semibold, fontSize: 17, color: '#FFFFFF' },
+  closeText: { fontFamily: F.semibold, fontSize: 17, color: C.barInk },
 });

@@ -11,8 +11,8 @@ import type { LogType, SetDone } from '../../../engine/model';
 import { displayToKg, fmtNum, kgToDisplay, parseNum, type WeightUnit } from '../../../engine/units';
 import { projection } from '../../../motion/physics';
 import { Press } from '../../ui/Press';
-import { buzz } from './haptics';
-import { C, F, M, NUM, R } from './look';
+import { haptic } from '../../ui/haptics';
+import { F, M, NUM, R, useC, useStyles, type Pal } from './look';
 import { Rolling } from './Rolling';
 import { TrainSheet } from './TrainSheet';
 import { t, type Lang } from './words';
@@ -32,6 +32,8 @@ export function Pad({ target, lang, unit, onClose, onSave, onLog }: {
   onSave: (v: Values) => void;
   onLog: (v: Values) => void;
 }) {
+  const C = useC();
+  const s = useStyles(mk, C);
   const [shown, setShown] = useState<PadTarget | null>(target);
   useEffect(() => { if (target) setShown(target); }, [target]);
   const fields = useMemo(() => (shown ? fieldsFor(shown.logType) : []), [shown]);
@@ -75,7 +77,7 @@ export function Pad({ target, lang, unit, onClose, onSave, onLog }: {
     dirty.current = true;
   };
   const key = (k: string) => {
-    buzz.tick();
+    haptic.select();
     dirty.current = true;
     setText((x) => {
       let cur = fresh.current ? '' : x[field];
@@ -100,7 +102,7 @@ export function Pad({ target, lang, unit, onClose, onSave, onLog }: {
     setText((x) => ({ ...x, [f]: fmtNum(next, 'en', f === 'kg' || f === 'distanceM' ? 2 : 0) }));
     fresh.current = false;
     dirty.current = true;
-    buzz.tick();
+    haptic.select();
   };
   const last = useSharedValue(0);
   const nudgeX = useSharedValue(0);
@@ -169,7 +171,7 @@ export function Pad({ target, lang, unit, onClose, onSave, onLog }: {
   );
 }
 
-const s = StyleSheet.create({
+const mk = (C: Pal) => StyleSheet.create({
   wrap: { paddingHorizontal: 20 },
   title: { fontFamily: F.semibold, fontSize: 18, color: C.ink, textAlign: 'center' },
   sub: { fontFamily: F.regular, fontSize: 13, color: C.soft, textAlign: 'center', marginTop: 2 },
@@ -186,7 +188,7 @@ const s = StyleSheet.create({
   bigUnit: { fontFamily: F.medium, fontSize: 16, color: C.soft },
   ticks: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-end', marginHorizontal: 64, height: 10, marginBottom: 10 },
   tickMark: { width: 1.5, height: 5, borderRadius: 1, backgroundColor: C.line },
-  tickMajor: { height: 10, backgroundColor: 'rgba(18,26,46,0.18)' },
+  tickMajor: { height: 10, backgroundColor: C.grab },
   keys: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 8 },
   key: { width: '31.5%', height: 54, borderRadius: R.row, backgroundColor: C.well, alignItems: 'center', justifyContent: 'center' },
   keyText: { fontFamily: F.medium, fontSize: 24, color: C.ink },

@@ -6,17 +6,19 @@ import Animated, { Easing, useAnimatedStyle, useSharedValue, withSpring, withTim
 import { GestureDetector, useLongPressGesture } from 'react-native-gesture-handler';
 import { scheduleOnRN } from 'react-native-worklets';
 import { press } from '../../../motion/tokens';
-import { buzz } from './haptics';
-import { C, F, M, R } from './look';
+import { haptic } from '../../ui/haptics';
+import { F, M, R, useC, useStyles, type Pal } from './look';
 
 export function HoldButton({ text, onDone, ms = 650, tone = 'go', style, label, children }: {
   text: string; onDone: () => void; ms?: number; tone?: 'go' | 'stop' | 'quiet'; style?: StyleProp<ViewStyle>; label: string; children?: ReactNode;
 }) {
+  const C = useC();
+  const s = useStyles(mk, C);
   const p = useSharedValue(0);
   const sq = useSharedValue(1);
   const fired = useSharedValue(false);
-  const done = () => { buzz.firm(); onDone(); };
-  const start = () => buzz.tick();
+  const done = () => { haptic.tap(); onDone(); };
+  const start = () => haptic.select();
   const hold = useLongPressGesture({
     minDuration: ms,
     maxDistance: 40,
@@ -40,8 +42,8 @@ export function HoldButton({ text, onDone, ms = 650, tone = 'go', style, label, 
       if (!fired.value) p.value = withSpring(0, M.quick);
     },
   });
-  const base = tone === 'stop' ? 'rgba(210,69,58,0.10)' : tone === 'quiet' ? C.well : C.go;
-  const fillC = tone === 'stop' ? 'rgba(210,69,58,0.30)' : tone === 'quiet' ? 'rgba(18,26,46,0.14)' : '#1C3FD6';
+  const base = tone === 'stop' ? C.stopSoft : tone === 'quiet' ? C.well : C.go;
+  const fillC = tone === 'stop' ? C.stopFill : tone === 'quiet' ? C.grab : C.goDeep;
   const ink = tone === 'go' ? C.goInk : tone === 'stop' ? C.stop : C.ink;
   const fill = useAnimatedStyle(() => ({ transform: [{ scaleX: p.value }] }));
   const squeeze = useAnimatedStyle(() => ({ transform: [{ scale: sq.value }] }));
@@ -58,7 +60,7 @@ export function HoldButton({ text, onDone, ms = 650, tone = 'go', style, label, 
   );
 }
 
-const s = StyleSheet.create({
+const mk = (_: Pal) => StyleSheet.create({
   pill: { height: 44, borderRadius: R.pill, overflow: 'hidden', paddingHorizontal: 18, justifyContent: 'center' },
   inner: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
   text: { fontFamily: F.semibold, fontSize: 15 },

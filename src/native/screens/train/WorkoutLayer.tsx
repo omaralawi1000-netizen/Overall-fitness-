@@ -8,7 +8,7 @@
 // summary then rises in the same sheet. Rules: docs/workout.md.
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { BackHandler, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
-import Animated, { Extrapolation, FadeIn, FadeOut, interpolate, useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
+import Animated, { Extrapolation, FadeIn, interpolate, useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
 import { GestureDetector, ScrollView, usePanGesture } from 'react-native-gesture-handler';
 import { scheduleOnRN } from 'react-native-worklets';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -21,11 +21,13 @@ import { fmtNum, kgToDisplay } from '../../../engine/units';
 import { addSet, adjustRest, discardSession, elapsedMs, finishSession, pauseSession, restLeftMs, resumeSession, setsOf, skipRest, tickSet, untickSet } from '../../../engine/workout';
 import { nearestSnap, rubberClamp } from '../../../motion/physics';
 import { Press } from '../../ui/Press';
-import { act, dismissUndo, onLayer, undoOffer, useNow, useTrain, useUndoOffer } from './data';
+import { SIZE } from '../../ui/theme';
+import { provide } from '../../nav';
+import { act, beginWorkout, onLayer, useNow, useTrain } from './data';
 import { ExerciseCard, type RowView } from './ExerciseCard';
-import { buzz } from './haptics';
+import { haptic } from '../../ui/haptics';
 import { HoldButton } from './HoldButton';
-import { C, F, M, NUM, R } from './look';
+import { F, M, NUM, R, useC, useStyles, type Pal } from './look';
 import { Menu } from './Menu';
 import { Pad, type PadTarget, type Values } from './Pad';
 import { Picker, muscleName } from './Picker';
@@ -41,6 +43,8 @@ function Clock({ session, style }: { session: Session; style: object }) {
   return <Text style={[style, NUM]}>{clock(elapsedMs(session, now))}</Text>;
 }
 function MiniRest({ session, lang }: { session: Session; lang: Lang }) {
+  const C = useC();
+  const s = useStyles(mk, C);
   const now = useNow(250);
   const left = restLeftMs(session.rest, now);
   if (left === null) return null;
@@ -57,7 +61,9 @@ function aimText(x: ExerciseInfo, kind: ReturnType<typeof suggest>['kind'], firs
   return null;
 }
 
-export function WorkoutLayer({ bottomInset = 0 }: { bottomInset?: number }) {
+export function WorkoutLayer() {
+  const C = useC();
+  const s = useStyles(mk, C);
   const d = useTrain();
   const { height: H } = useWindowDimensions();
   const insets = useSafeAreaInsets();
@@ -67,7 +73,8 @@ export function WorkoutLayer({ bottomInset = 0 }: { bottomInset?: number }) {
   const visible = !!session || !!finished;
 
   // ── the sheet's position ───────────────────────────
-  // bottomInset: the tab bar's whole height from the screen's bottom edge. Small, the sheet rests on it.
+  // Small, the sheet rests on the floating tab bar (its whole height from the screen's bottom edge).
+  const bottomInset = insets.bottom + SIZE.tabGap + SIZE.tabBar;
   const small = H - MINI - bottomInset;
   const gone = H + 24;
   const y = useSharedValue(gone);
@@ -90,6 +97,8 @@ export function WorkoutLayer({ bottomInset = 0 }: { bottomInset?: number }) {
     if (visible && !shownOnce.current) { shownOnce.current = true; to(wantFull.current ? 'full' : 'small'); wantFull.current = false; }
     if (!visible) { shownOnce.current = false; to('gone'); }
   }, [visible, to]);
+  // the home and the Coach start a workout through the app's navigation
+  useEffect(() => provide({ startWorkout: (id) => { void beginWorkout(id); } }), []);
   useEffect(() => onLayer(() => { if (visibleRef.current) to('full'); else wantFull.current = true; }), [to]);
 
   const landed = (end: number) => setExpanded(end === 0);
@@ -115,7 +124,7 @@ export function WorkoutLayer({ bottomInset = 0 }: { bottomInset?: number }) {
   }));
   const fullOnly = useAnimatedStyle(() => ({ opacity: interpolate(y.value, [0, small * 0.55], [1, 0], Extrapolation.CLAMP) }));
   const miniOnly = useAnimatedStyle(() => ({ opacity: interpolate(y.value, [small * 0.6, small], [0, 1], Extrapolation.CLAMP) }));
-  const room = useAnimatedStyle(() => ({ opacity: interpolate(y.value, [0, small], [0.35, 0], Extrapolation.CLAMP) }));
+  const room = useAnimatedStyle(() => ({ opacity: interpolate(y.value, [0, small], [1, 0], Extrapolation.CLAMP) }));
 
   // ── sheets inside ───────────────────────────────────
   const [pad, setPad] = useState<{ target: PadTarget; set: WorkSet; slot: Slot } | null>(null);
@@ -211,8 +220,8 @@ export function WorkoutLayer({ bottomInset = 0 }: { bottomInset?: number }) {
       ...(session.state === 'paused' ? resumeSession(session, now) : []),
       ...tickSet({ session: s0, set, done: values, now, restSec: c.slot.restSec ?? d.restDefaultSec }),
     ];
-    buzz.firm();
-    if (isBest) { setBests((b) => new Set(b).add(set.id)); setTimeout(buzz.big, 180); }
+    haptic.tap();
+    if (isBest) { setBests((b) => new Set(b).add(set.id)); setTimeout(haptic.success, 180); }
     act('set.tick', `Ticked set ${row.label} of ${c.x.name}: ${values.reps ?? '–'} × ${values.kg ?? 0} kg`, ops);
   };
   const tick = (set: WorkSet) => {
@@ -261,13 +270,11 @@ export function WorkoutLayer({ bottomInset = 0 }: { bottomInset?: number }) {
 
   const exCard = exMenu ? view?.cards.find((c) => c.slot.id === exMenu.id) : undefined;
   const exBests = useMemo(() => (exMenu ? bestsOf(performances(d.records, exMenu.exerciseId, session?.id).flatMap((p) => p.sets.filter(countable).map((s) => s.done!))) : null), [exMenu, d.records, session?.id]);
-  const undo = useUndoOffer();
-  useEffect(() => { if (!undo) return; const id = setTimeout(dismissUndo, 5000); return () => clearTimeout(id); }, [undo]);
 
   if (!visible) return null;
   return (
     <View style={StyleSheet.absoluteFill} pointerEvents="box-none">
-      <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: '#000' }, room]} pointerEvents="none" />
+      <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: C.scrim }, room]} pointerEvents="none" />
       <Animated.View style={[StyleSheet.absoluteFill, { overflow: 'hidden' }, frame]} pointerEvents="box-none">
       <Animated.View style={[s.sheet, { height: H }, sheet]}>
         {finished ? (
@@ -333,12 +340,6 @@ export function WorkoutLayer({ bottomInset = 0 }: { bottomInset?: number }) {
                   onDone={() => act('session.discard', `Threw away ${session.name}`, discardSession(session, Date.now()), t(lang, 'thrownAway'))} />
               </ScrollView>
               <View style={[s.barWrap, { bottom: insets.bottom + 12 }]}>
-                {undo && (
-                  <Animated.View key={undo.key} entering={FadeIn.duration(160)} exiting={FadeOut.duration(140)} style={s.undo}>
-                    <Text style={s.undoText} numberOfLines={1}>{undo.text}</Text>
-                    <Press label={t(lang, 'undo')} onPress={() => { void undoOffer(); }} style={s.undoBtn}><Text style={s.undoBtnText}>{t(lang, 'undo')}</Text></Press>
-                  </Animated.View>
-                )}
                 <RestBar
                   session={session} next={view.nextText} nextSub={view.nextSub} lang={lang}
                   onAdjust={(sec) => act('rest.adjust', `Rest ${sec > 0 ? '+' : ''}${sec} s`, adjustRest(session, sec, Date.now()))}
@@ -404,8 +405,8 @@ export function WorkoutLayer({ bottomInset = 0 }: { bottomInset?: number }) {
   );
 }
 
-const s = StyleSheet.create({
-  sheet: { position: 'absolute', left: 0, right: 0, top: 0, backgroundColor: C.bg, overflow: 'hidden', boxShadow: '0px -6px 30px rgba(10,14,28,0.16)' },
+const mk = (C: Pal) => StyleSheet.create({
+  sheet: { position: 'absolute', left: 0, right: 0, top: 0, backgroundColor: C.bg, overflow: 'hidden', boxShadow: C.sheetShadow },
   top: { backgroundColor: C.bgTop, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: C.line },
   mini: { position: 'absolute', left: 0, right: 0, top: 0, height: MINI },
   miniTap: { flex: 1, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 18, gap: 12 },
@@ -413,7 +414,7 @@ const s = StyleSheet.create({
   miniName: { fontFamily: F.semibold, fontSize: 15, color: C.ink },
   miniClock: { fontFamily: F.regular, fontSize: 13, color: C.soft },
   miniRest: { fontFamily: F.semibold, fontSize: 15, color: C.ink },
-  grab: { alignSelf: 'center', width: 38, height: 5, borderRadius: 3, backgroundColor: 'rgba(18,26,46,0.16)', marginTop: 8 },
+  grab: { alignSelf: 'center', width: 38, height: 5, borderRadius: 3, backgroundColor: C.grab, marginTop: 8 },
   headRow: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 10, paddingTop: 8, paddingBottom: 12, gap: 6 },
   iconBtn: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
   chev: { fontSize: 26, color: C.ink, marginTop: -10 },
@@ -424,14 +425,10 @@ const s = StyleSheet.create({
   trackFill: { height: 3, backgroundColor: C.go, transformOrigin: 'left center' },
   list: { padding: 12, gap: 12 },
   empty: { fontFamily: F.medium, fontSize: 17, color: C.soft, textAlign: 'center', marginTop: 40, marginBottom: 8 },
-  addEx: { height: 56, borderRadius: R.card, borderWidth: 1.5, borderColor: 'rgba(47,91,255,0.35)', borderStyle: 'dashed', alignItems: 'center', justifyContent: 'center' },
+  addEx: { height: 56, borderRadius: R.card, borderWidth: 1.5, borderColor: C.goEdge, borderStyle: 'dashed', alignItems: 'center', justifyContent: 'center' },
   addExText: { fontFamily: F.semibold, fontSize: 16, color: C.go },
   discard: { marginTop: 18, alignSelf: 'center' },
   barWrap: { position: 'absolute', left: 12, right: 12, gap: 8 },
-  undo: { flexDirection: 'row', alignItems: 'center', alignSelf: 'center', backgroundColor: C.ink, borderRadius: R.pill, paddingLeft: 16, paddingRight: 4, height: 44, gap: 10 },
-  undoText: { fontFamily: F.medium, fontSize: 14, color: '#FFFFFF', maxWidth: 220 },
-  undoBtn: { height: 36, paddingHorizontal: 14, borderRadius: R.pill, backgroundColor: 'rgba(255,255,255,0.16)', justifyContent: 'center' },
-  undoBtnText: { fontFamily: F.semibold, fontSize: 14, color: '#FFFFFF' },
   restRow: { flexDirection: 'row', alignItems: 'center', marginTop: 14, gap: 10 },
   restLabel: { flex: 1, fontFamily: F.medium, fontSize: 16, color: C.ink },
   restBtn: { width: 44, height: 44, borderRadius: 22, backgroundColor: C.well, alignItems: 'center', justifyContent: 'center' },

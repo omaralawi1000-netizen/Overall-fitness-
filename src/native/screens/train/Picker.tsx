@@ -7,7 +7,7 @@ import { CATALOG, type CatalogExercise } from '../../../engine/data/exercises';
 import type { AnyRecord, CustomExercise } from '../../../engine/model';
 import { matchExercises } from '../../../engine/parse/workout';
 import { Press } from '../../ui/Press';
-import { C, F, R } from './look';
+import { F, R, useC, useStyles, type Pal } from './look';
 import { TrainSheet } from './TrainSheet';
 import { t, type Lang } from './words';
 
@@ -21,6 +21,8 @@ export const muscleName = (m: string, lang: Lang) => MUSCLES[m]?.[lang === 'da' 
 export function Picker({ mode, current, records, lang, onPick, onClose }: {
   mode: 'add' | 'swap' | null; current?: string; records: AnyRecord[]; lang: Lang; onPick: (id: string) => void; onClose: () => void;
 }) {
+  const C = useC();
+  const s = useStyles(mk, C);
   const [q, setQ] = useState('');
   const [muscle, setMuscle] = useState<string | null>(null);
   useEffect(() => { if (mode) { setQ(''); setMuscle(null); } }, [mode]);
@@ -76,7 +78,7 @@ export function Picker({ mode, current, records, lang, onPick, onClose }: {
   );
 }
 
-const s = StyleSheet.create({
+const mk = (C: Pal) => StyleSheet.create({
   head: { paddingHorizontal: 20 },
   title: { fontFamily: F.semibold, fontSize: 20, color: C.ink, marginBottom: 12 },
   search: { height: 48, borderRadius: R.row, backgroundColor: C.well, paddingHorizontal: 16, fontFamily: F.regular, fontSize: 16, color: C.ink },

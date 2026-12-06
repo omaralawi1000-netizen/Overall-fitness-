@@ -9,7 +9,7 @@ import type { LogType, SetDone, WorkSet } from '../../../engine/model';
 import { fmtNum, kgToDisplay, type WeightUnit } from '../../../engine/units';
 import { Press } from '../../ui/Press';
 import { Check } from './Check';
-import { C, F, M, NUM, R } from './look';
+import { F, M, NUM, R, useC, useStyles, type Pal } from './look';
 import { Rolling } from './Rolling';
 import { t, w, type Lang } from './words';
 
@@ -43,6 +43,8 @@ function prevText(lt: LogType, p: Omit<SetDone, 'at'> | undefined, unit: WeightU
 const SetRow = memo(function SetRow({ r, lt, unit, lang, onTick, onEdit, onMenu }: {
   r: RowView; lt: LogType; unit: WeightUnit; lang: Lang; onTick: (s: WorkSet) => void; onEdit: (s: WorkSet) => void; onMenu: (s: WorkSet) => void;
 }) {
+  const C = useC();
+  const s = useStyles(mk, C);
   const done = !!r.set.done;
   const st = useSharedValue(done ? (r.best ? 2 : 1) : 0);
   const cur = useSharedValue(r.current ? 1 : 0);
@@ -50,8 +52,8 @@ const SetRow = memo(function SetRow({ r, lt, unit, lang, onTick, onEdit, onMenu 
   useEffect(() => { cur.value = withSpring(r.current ? 1 : 0, M.calm); }, [r.current, cur]);
   const bg = useAnimatedStyle(() => ({
     backgroundColor: st.value > 0.001
-      ? interpolateColor(st.value, [0, 1, 2], ['rgba(47,91,255,0)', C.goSoft, C.bestSoft])
-      : interpolateColor(cur.value, [0, 1], ['rgba(18,26,46,0)', C.well]),
+      ? interpolateColor(st.value, [0, 1, 2], ['rgba(0,0,0,0)', C.goSoft, C.bestSoft])
+      : interpolateColor(cur.value, [0, 1], ['rgba(0,0,0,0)', C.well]),
   }));
   const cells = cellText(lt, r.values, unit, lang);
   const ink = done ? C.ink : r.set.planned || r.current ? C.ink : C.soft;
@@ -72,7 +74,7 @@ const SetRow = memo(function SetRow({ r, lt, unit, lang, onTick, onEdit, onMenu 
       <Check done={done} current={r.current} best={r.best} onPress={() => onTick(r.set)} label={done ? (lang === 'da' ? 'Fortryd sæt' : 'Untick set') : (lang === 'da' ? 'Log sæt' : 'Log set')} />
       {(r.best || r.gain) && done && (
         <Animated.View entering={r.best ? ZoomIn.springify().stiffness(M.reward.stiffness).damping(M.reward.damping) : FadeIn.duration(200)} style={[s.chip, r.best ? s.chipBest : s.chipGain]}>
-          <Text style={[s.chipText, { color: r.best ? '#8A5A08' : C.go }]}>{r.best ? `★ ${t(lang, 'newBest')}` : r.gain}</Text>
+          <Text style={[s.chipText, { color: r.best ? C.bestInkSoft : C.go }]}>{r.best ? `★ ${t(lang, 'newBest')}` : r.gain}</Text>
         </Animated.View>
       )}
     </Animated.View>
@@ -83,6 +85,8 @@ export const ExerciseCard = memo(function ExerciseCard({ name, sub, aim, rows, l
   name: string; sub: string; aim: string | null; rows: RowView[]; lt: LogType; unit: WeightUnit; lang: Lang;
   onName: () => void; onTick: (s: WorkSet) => void; onEdit: (s: WorkSet) => void; onMenu: (s: WorkSet) => void; onAddSet: () => void;
 }) {
+  const C = useC();
+  const s = useStyles(mk, C);
   const doneN = rows.filter((r) => r.set.done).length;
   const all = rows.length > 0 && doneN === rows.length;
   return (
@@ -109,7 +113,7 @@ export const ExerciseCard = memo(function ExerciseCard({ name, sub, aim, rows, l
   );
 });
 
-const s = StyleSheet.create({
+const mk = (C: Pal) => StyleSheet.create({
   card: { backgroundColor: C.card, borderRadius: R.card, paddingTop: 6, paddingBottom: 6, paddingHorizontal: 8, boxShadow: C.shadow, borderWidth: 1, borderColor: C.cardEdge },
   head: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 10, paddingTop: 10, paddingBottom: 4, gap: 12 },
   name: { fontFamily: F.semibold, fontSize: 19, color: C.ink, letterSpacing: -0.2 },
@@ -129,8 +133,8 @@ const s = StyleSheet.create({
   cellText: { fontFamily: F.semibold, fontSize: 18, color: C.ink },
   cellUnit: { fontFamily: F.regular, fontSize: 11, color: C.soft },
   chip: { position: 'absolute', right: 58, top: -2, paddingHorizontal: 8, height: 20, borderRadius: R.pill, justifyContent: 'center' },
-  chipBest: { backgroundColor: '#FBE7C2' },
-  chipGain: { backgroundColor: 'rgba(47,91,255,0.12)' },
+  chipBest: { backgroundColor: C.bestCard },
+  chipGain: { backgroundColor: C.goSoft },
   chipText: { fontFamily: F.semibold, fontSize: 11 },
   add: { alignSelf: 'flex-start', height: 44, paddingHorizontal: 12, justifyContent: 'center', marginTop: 2 },
   addText: { fontFamily: F.semibold, fontSize: 14, color: C.go },

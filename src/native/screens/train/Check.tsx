@@ -5,12 +5,14 @@ import { useEffect } from 'react';
 import { StyleSheet, View } from 'react-native';
 import Animated, { interpolate, useAnimatedStyle, useSharedValue, withDelay, withSpring, withTiming } from 'react-native-reanimated';
 import { Press } from '../../ui/Press';
-import { C, M } from './look';
+import { M, useC, useStyles, type Pal } from './look';
 
 const SIZE = 38;
 const STROKE = 2.6;
 
 export function Check({ done, current, best, onPress, label }: { done: boolean; current: boolean; best: boolean; onPress: () => void; label: string }) {
+  const C = useC();
+  const s = useStyles(mk, C);
   const fill = useSharedValue(done ? 1 : 0);
   const a = useSharedValue(done ? 1 : 0);
   const b = useSharedValue(done ? 1 : 0);
@@ -46,7 +48,7 @@ export function Check({ done, current, best, onPress, label }: { done: boolean; 
   );
 }
 
-const s = StyleSheet.create({
+const mk = (C: Pal) => StyleSheet.create({
   hit: { width: 52, height: 52, alignItems: 'center', justifyContent: 'center' },
   ring: { width: SIZE, height: SIZE, borderRadius: SIZE / 2, alignItems: 'center', justifyContent: 'center' },
   disc: { position: 'absolute', width: SIZE, height: SIZE, borderRadius: SIZE / 2 },

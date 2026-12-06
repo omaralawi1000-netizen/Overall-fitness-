@@ -9,14 +9,16 @@ import type { Session } from '../../../engine/model';
 import { restLeftMs } from '../../../engine/workout';
 import { Press } from '../../ui/Press';
 import { useNow } from './data';
-import { buzz } from './haptics';
-import { C, F, M, NUM, R } from './look';
+import { haptic } from '../../ui/haptics';
+import { F, M, NUM, R, useC, useStyles, type Pal } from './look';
 import { clock, t, type Lang } from './words';
 
 export function RestBar({ session, next, nextSub, lang, onAdjust, onSkip, onResume, onNext }: {
   session: Session; next: string | null; nextSub: string; lang: Lang;
   onAdjust: (sec: number) => void; onSkip: () => void; onResume: () => void; onNext: () => void;
 }) {
+  const C = useC();
+  const s = useStyles(mk, C);
   const now = useNow(200);
   const rest = session.rest;
   const left = restLeftMs(rest, now);
@@ -42,8 +44,8 @@ export function RestBar({ session, next, nextSub, lang, onAdjust, onSkip, onResu
   useEffect(() => {
     if (sec === null || paused) { lastSec.current = sec; return; }
     if (sec !== lastSec.current) {
-      if (sec <= 3 && sec >= 1 && lastSec.current !== null && lastSec.current > sec) { buzz.tick(); pulse.value = withSequence(withTiming(1.08, { duration: 90 }), withSpring(1, M.quick)); }
-      if (sec <= 0 && lastSec.current !== null && lastSec.current > 0) { buzz.big(); pulse.value = withSequence(withTiming(1.12, { duration: 110 }), withSpring(1, M.calm)); }
+      if (sec <= 3 && sec >= 1 && lastSec.current !== null && lastSec.current > sec) { haptic.select(); pulse.value = withSequence(withTiming(1.08, { duration: 90 }), withSpring(1, M.quick)); }
+      if (sec <= 0 && lastSec.current !== null && lastSec.current > 0) { haptic.success(); pulse.value = withSequence(withTiming(1.12, { duration: 110 }), withSpring(1, M.calm)); }
       lastSec.current = sec;
     }
   }, [sec, paused, pulse]);
@@ -99,8 +101,8 @@ export function RestBar({ session, next, nextSub, lang, onAdjust, onSkip, onResu
   );
 }
 
-const s = StyleSheet.create({
-  bar: { height: 76, borderRadius: R.card, overflow: 'hidden', flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, gap: 12, boxShadow: '0px 14px 34px -10px rgba(10,14,28,0.45)' },
+const mk = (C: Pal) => StyleSheet.create({
+  bar: { height: 76, borderRadius: R.card, overflow: 'hidden', flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, gap: 12, boxShadow: C.barShadow },
   fill: { backgroundColor: C.go, transformOrigin: 'left center' },
   textCol: { flex: 1 },
   nextTap: { flex: 1, height: '100%', justifyContent: 'center' },
@@ -112,7 +114,7 @@ const s = StyleSheet.create({
   nextLine: { fontFamily: F.medium, fontSize: 14, color: C.barInk },
   nextSub: { fontFamily: F.regular, fontSize: 12, color: C.barSoft, marginTop: 1 },
   btns: { flexDirection: 'row', gap: 6 },
-  round: { width: 44, height: 44, borderRadius: 22, backgroundColor: 'rgba(255,255,255,0.16)', alignItems: 'center', justifyContent: 'center' },
+  round: { width: 44, height: 44, borderRadius: 22, backgroundColor: C.barButton, alignItems: 'center', justifyContent: 'center' },
   roundText: { fontFamily: F.semibold, fontSize: 13, color: C.barInk },
   solid: { height: 44, paddingHorizontal: 18, borderRadius: R.pill, backgroundColor: C.go, justifyContent: 'center' },
   solidText: { fontFamily: F.semibold, fontSize: 15, color: C.goInk },

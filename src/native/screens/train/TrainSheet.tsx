@@ -9,11 +9,13 @@ import { GestureDetector, usePanGesture, useTapGesture } from 'react-native-gest
 import { scheduleOnRN } from 'react-native-worklets';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { projection, rubberClamp, rubberClampSlope } from '../../../motion/physics';
-import { C, M, R } from './look';
+import { M, R, useC, useStyles, type Pal } from './look';
 
 export function TrainSheet({ visible, onClose, children, header, dragAll = true, maxShare = 0.9 }: {
   visible: boolean; onClose: () => void; children: ReactNode; header?: ReactNode; dragAll?: boolean; maxShare?: number;
 }) {
+  const C = useC();
+  const s = useStyles(mk, C);
   const { height: screenH } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const [mounted, setMounted] = useState(visible);
@@ -82,9 +84,9 @@ export function TrainSheet({ visible, onClose, children, header, dragAll = true,
   );
 }
 
-const s = StyleSheet.create({
+const mk = (C: Pal) => StyleSheet.create({
   bottom: { flex: 1, justifyContent: 'flex-end' },
-  sheet: { backgroundColor: C.card, borderTopLeftRadius: R.sheet, borderTopRightRadius: R.sheet, paddingTop: 8, boxShadow: '0px -8px 40px rgba(10,14,28,0.18)' },
+  sheet: { backgroundColor: C.sheet, borderTopLeftRadius: R.sheet, borderTopRightRadius: R.sheet, paddingTop: 8, boxShadow: C.sheetShadow },
   top: { paddingBottom: 6 },
-  grab: { alignSelf: 'center', width: 38, height: 5, borderRadius: 3, backgroundColor: 'rgba(18,26,46,0.16)', marginBottom: 6 },
+  grab: { alignSelf: 'center', width: 38, height: 5, borderRadius: 3, backgroundColor: C.grab, marginBottom: 6 },
 });

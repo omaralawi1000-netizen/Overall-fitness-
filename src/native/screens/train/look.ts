@@ -1,45 +1,74 @@
-// The workout's look in one place, so adopting the app's shared style (ui/theme.ts, from the home thread) is a change to
-// this file only. Nothing here is approved: a clean light working surface for Omar to feel the structure and motion on.
+// The workout's colours, taken from the app's look (ui/theme.ts) so it follows the day and night wallpaper like every
+// other screen and changes when the shared look changes. The live workout is a solid sheet (it is worked on, not
+// glanced at), so it uses the look's sheet colour with plain cards on it. Nothing here is approved by Omar.
 import { appleSpring } from '../../../motion/physics';
 import { springs } from '../../../motion/tokens';
+import { F, SIZE, useLook, type Look, type Tone } from '../../ui/theme';
 
-/** Geist, embedded in the app (app.json, expo-font). On Android the family is the file's name; never set fontWeight. */
-export const F = {
-  light: 'Geist_300Light',
-  regular: 'Geist_400Regular',
-  medium: 'Geist_500Medium',
-  semibold: 'Geist_600SemiBold',
-} as const;
+export { F };
 
-export const C = {
-  /** the room: a soft cool paper, lighter at the top */
-  bg: '#EEF1F6',
-  bgTop: '#F7F8FB',
-  card: '#FFFFFF',
-  cardEdge: 'rgba(18,26,46,0.06)',
-  shadow: '0px 10px 30px -12px rgba(18,26,56,0.18), 0px 1px 3px rgba(18,26,56,0.06)',
-  ink: '#121A2E',
-  soft: 'rgba(18,26,46,0.62)',
-  faint: 'rgba(18,26,46,0.38)',
-  line: 'rgba(18,26,46,0.08)',
-  well: 'rgba(18,26,46,0.05)',
+export interface Pal {
+  tone: Tone;
+  /** the sheet the workout sits on, and its top strip */
+  bg: string; bgTop: string;
+  card: string; cardEdge: string; shadow: string;
+  ink: string; soft: string; faint: string; line: string; well: string;
   /** the one colour that means "you did it": the tick, the current set, the rest */
-  go: '#2F5BFF',
-  goSoft: 'rgba(47,91,255,0.10)',
-  goInk: '#FFFFFF',
+  go: string; goSoft: string; goDeep: string; goEdge: string; goInk: string;
   /** a new best */
-  best: '#D9921C',
-  bestSoft: 'rgba(217,146,28,0.14)',
+  best: string; bestSoft: string; bestCard: string; bestInk: string; bestInkSoft: string;
   /** taking something away */
-  stop: '#D2453A',
-  /** the dark bar at the bottom (next set, rest) */
-  bar: '#121A2E',
-  barInk: '#FFFFFF',
-  barSoft: 'rgba(255,255,255,0.62)',
-  scrim: 'rgba(10,14,28,0.32)',
-} as const;
+  stop: string; stopSoft: string; stopFill: string;
+  /** the bar at the bottom (next set, rest) */
+  bar: string; barInk: string; barSoft: string; barButton: string; barShadow: string;
+  scrim: string;
+  /** a sheet inside the workout (pad, picker, menus) */
+  sheet: string; sheetShadow: string; grab: string;
+}
 
-export const R = { card: 22, row: 14, pill: 999, sheet: 28, cell: 12 } as const;
+function build(look: Look): Pal {
+  const light = look.tone === 'light';
+  const i = look.ink;
+  return light ? {
+    tone: 'light', bg: look.sheet, bgTop: '#FAFBFE', card: '#FFFFFF', cardEdge: 'rgba(18,26,46,0.06)',
+    shadow: '0px 10px 30px -12px rgba(18,26,56,0.18), 0px 1px 3px rgba(18,26,56,0.06)',
+    ink: i.ink, soft: i.soft, faint: 'rgba(18,26,46,0.40)', line: 'rgba(18,26,46,0.08)', well: 'rgba(18,26,46,0.05)',
+    go: '#2F5BFF', goSoft: 'rgba(47,91,255,0.10)', goDeep: '#1C3FD6', goEdge: 'rgba(47,91,255,0.35)', goInk: '#FFFFFF',
+    best: '#D9921C', bestSoft: 'rgba(217,146,28,0.14)', bestCard: '#FBE7C2', bestInk: '#5A3B06', bestInkSoft: '#8A5A08',
+    stop: '#D2453A', stopSoft: 'rgba(210,69,58,0.10)', stopFill: 'rgba(210,69,58,0.30)',
+    bar: i.button, barInk: i.buttonInk, barSoft: 'rgba(255,255,255,0.62)', barButton: 'rgba(255,255,255,0.16)', barShadow: '0px 14px 34px -10px rgba(10,14,28,0.45)',
+    scrim: look.scrim, sheet: '#FFFFFF', sheetShadow: '0px -8px 40px rgba(10,14,28,0.18)', grab: 'rgba(18,26,46,0.16)',
+  } : {
+    tone: 'dark', bg: look.sheet, bgTop: '#29225C', card: 'rgba(255,255,255,0.07)', cardEdge: 'rgba(255,255,255,0.08)',
+    shadow: '0px 10px 30px -12px rgba(2,0,14,0.5)',
+    ink: i.ink, soft: i.soft, faint: 'rgba(255,255,255,0.42)', line: 'rgba(255,255,255,0.10)', well: 'rgba(255,255,255,0.07)',
+    go: '#5B7CFF', goSoft: 'rgba(91,124,255,0.20)', goDeep: '#3D5FF0', goEdge: 'rgba(91,124,255,0.45)', goInk: '#FFFFFF',
+    best: '#F0B14A', bestSoft: 'rgba(240,177,74,0.20)', bestCard: 'rgba(240,177,74,0.18)', bestInk: '#FFE2AE', bestInkSoft: 'rgba(255,226,174,0.74)',
+    stop: '#FF6B5E', stopSoft: 'rgba(255,107,94,0.14)', stopFill: 'rgba(255,107,94,0.34)',
+    bar: '#0E0B26', barInk: '#FFFFFF', barSoft: 'rgba(255,255,255,0.62)', barButton: 'rgba(255,255,255,0.14)', barShadow: '0px 14px 34px -10px rgba(0,0,0,0.6)',
+    scrim: look.scrim, sheet: '#2A2360', sheetShadow: '0px -8px 40px rgba(0,0,0,0.4)', grab: 'rgba(255,255,255,0.22)',
+  };
+}
+
+const pals: Partial<Record<Tone, Pal>> = {};
+/** The workout's colours for this hour's look. The same object while the look's tone stays the same. */
+export function useC(): Pal {
+  const look = useLook();
+  return (pals[look.tone] ??= build(look));
+}
+const sheets = new WeakMap<(C: Pal) => object, WeakMap<Pal, object>>();
+/** A file's styles made with these colours, made once per tone. */
+export function useStyles<T extends object>(mk: (C: Pal) => T, C: Pal): T {
+  let byPal = sheets.get(mk);
+  if (!byPal) sheets.set(mk, (byPal = new WeakMap()));
+  const had = byPal.get(C) as T | undefined;
+  if (had) return had;
+  const made = mk(C);
+  byPal.set(C, made);
+  return made;
+}
+
+export const R = { card: 22, row: 14, pill: SIZE.pill, sheet: SIZE.sheet, cell: 12 } as const;
 
 /** Tabular figures so numbers never jump sideways as they change. */
 export const NUM = { fontVariant: ['tabular-nums' as const] };

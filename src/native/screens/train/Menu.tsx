@@ -2,7 +2,7 @@
 import type { ReactNode } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { Press } from '../../ui/Press';
-import { C, F, R } from './look';
+import { F, R, useC, useStyles, type Pal } from './look';
 import { TrainSheet } from './TrainSheet';
 
 export interface Choice { label: string; onPress: () => void; tone?: 'stop'; off?: boolean }
@@ -10,6 +10,8 @@ export interface Choice { label: string; onPress: () => void; tone?: 'stop'; off
 export function Menu({ open, title, sub, children, choices, onClose }: {
   open: boolean; title: string; sub?: string; children?: ReactNode; choices: Choice[]; onClose: () => void;
 }) {
+  const C = useC();
+  const s = useStyles(mk, C);
   return (
     <TrainSheet visible={open} onClose={onClose}>
       <View style={s.wrap}>
@@ -28,7 +30,7 @@ export function Menu({ open, title, sub, children, choices, onClose }: {
   );
 }
 
-const s = StyleSheet.create({
+const mk = (C: Pal) => StyleSheet.create({
   wrap: { paddingHorizontal: 20, paddingTop: 4 },
   title: { fontFamily: F.semibold, fontSize: 20, color: C.ink, letterSpacing: -0.2 },
   sub: { fontFamily: F.regular, fontSize: 14, color: C.soft, marginTop: 4 },

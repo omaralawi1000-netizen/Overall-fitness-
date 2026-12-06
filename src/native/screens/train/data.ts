@@ -1,5 +1,5 @@
 // The workout's link to the data: the one engine (data/db.ts), a hook that re-reads on every saved change, every change
-// as one engine action (so Undo works on each), the Undo pill's state, and starting a workout from anywhere in the app.
+// as one engine action (so Undo works on each, through the app's note with Undo), and starting a workout from anywhere.
 import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import type { Engine } from '../../../engine/engine';
 import type { AnyRecord, Session, Settings } from '../../../engine/model';
@@ -9,6 +9,7 @@ import { routineFor, startEmpty, startRoutine } from '../../../engine/training';
 import { openDrafts } from '../../../engine/workout';
 import type { WeightUnit } from '../../../engine/units';
 import { appEngine } from '../../data/db';
+import { toast } from '../../nav';
 import { t, type Lang } from './words';
 
 let engine: Engine | null = null;
@@ -62,27 +63,15 @@ export function useNow(ms = 1000): number {
 
 // ── changes and Undo ─────────────────────────────────────
 
-interface UndoOffer { actionId: string; text: string; key: number }
-let offer: UndoOffer | null = null;
-const undoSubs = new Set<() => void>();
-const setOffer = (o: UndoOffer | null) => { offer = o; undoSubs.forEach((f) => f()); };
-export const useUndoOffer = () => useSyncExternalStore((f) => { undoSubs.add(f); return () => { undoSubs.delete(f); }; }, () => offer);
-export const dismissUndo = () => setOffer(null);
-
 /**
- * One change, saved as one action. The screen shows it at once (the engine's tap path). `undo` puts an Undo pill up for a
- * few seconds, for changes that take something away.
+ * One change, saved as one action. The screen shows it at once (the engine's tap path). `undo` shows the app's note with Undo,
+ * for changes that take something away.
  */
 export function act(type: string, label: string, ops: Op[], undo?: string): string | null {
   if (!engine || !ops.length) return null;
   const { id } = engine.run({ type, label, ops, source: 'tap' });
-  if (undo) setOffer({ actionId: id, text: undo, key: Date.now() });
+  if (undo) toast(undo, () => { void engine?.undo(id); });
   return id;
-}
-export async function undoOffer() {
-  const o = offer;
-  setOffer(null);
-  if (o && engine) await engine.undo(o.actionId);
 }
 
 // ── the layer: open, small, or starting ──────────────────
