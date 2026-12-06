@@ -5,7 +5,7 @@ import type { ReactNode } from 'react';
 import { Image, StyleSheet, Text, View, useWindowDimensions, type StyleProp, type ViewStyle } from 'react-native';
 import Animated, { Extrapolation, interpolate, useAnimatedScrollHandler, useAnimatedStyle, useSharedValue, type SharedValue } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { goBack } from '../nav';
+import { goBack, useNav } from '../nav';
 import { Icon } from './Icon';
 import { Press } from './Press';
 import { SIZE, TYPE, useLook, type Look } from './theme';
@@ -25,7 +25,8 @@ export function Backdrop({ look, children }: { look: Look; children?: ReactNode 
 /** Room under a page's content so its end clears the floating tab bar. */
 export function useBottomRoom() {
   const insets = useSafeAreaInsets();
-  return insets.bottom + SIZE.tabGap + SIZE.tabBar + 28;
+  const { mini } = useNav();
+  return insets.bottom + SIZE.tabGap + SIZE.tabBar + 28 + mini;
 }
 
 export function Screen({ title, back, right, children, contentStyle, scrollY }: {

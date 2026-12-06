@@ -19,7 +19,7 @@ import { FOOD_CREDITS } from '../../../food/library';
 import { projection, rubberBand, rubberBandSlope } from '../../../motion/physics';
 import { springs } from '../../../motion/tokens';
 import { Press } from '../../ui/Press';
-import { provide, setDock } from '../../nav';
+import { provide, setDock, useNav } from '../../nav';
 import { haptic } from '../../ui/haptics';
 import { Card, Screen } from '../../ui/Screen';
 import { SIZE, TYPE } from '../../ui/theme';
@@ -151,7 +151,9 @@ export function FoodScreen() {
   const kcal = view.kcal;
   const ratio = kcal.value !== null && kcal.goal ? kcal.value / kcal.goal : null;
 
-  const dockBottom = insets.bottom + SIZE.tabGap + SIZE.tabBar + 10;
+  // above the small live-workout bar too, while a workout is open (nav.setMini)
+  const { mini } = useNav();
+  const dockBottom = insets.bottom + SIZE.tabGap + SIZE.tabBar + 10 + mini;
   return (
     <View style={{ flex: 1 }}>
       <Screen title={dayTitle(day, today)} contentStyle={{ paddingBottom: dockBottom + 56 + 24 }}

@@ -26,7 +26,7 @@ import { Press } from '../../ui/Press';
 import { WALLPAPERS } from '../../home/look';
 import { Backdrop } from '../../ui/Screen';
 import { SIZE, useLook } from '../../ui/theme';
-import { provide, toast } from '../../nav';
+import { provide, setMini, toast } from '../../nav';
 import { act, beginWorkout, onLayer, useNow, useTrain } from './data';
 import { canLog, ExerciseCard, onlyFor, type RowView } from './ExerciseCard';
 import { haptic } from '../../ui/haptics';
@@ -92,6 +92,8 @@ export function WorkoutLayer() {
   const [finished, setFinished] = useState<{ id: string; name: string; sum: Sum } | null>(null);
   const session = d.open;
   const visible = !!session || !!finished;
+  // while a workout is open its small bar rests on the tab bar on every tab: pages keep clear of it (nav.setMini)
+  useEffect(() => { setMini(session ? MINI : 0); return () => setMini(0); }, [!!session]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // ── the sheet's position ───────────────────────────
   // Small, the sheet rests on the floating tab bar (its whole height from the screen's bottom edge).
