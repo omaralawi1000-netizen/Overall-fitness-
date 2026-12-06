@@ -69,6 +69,14 @@ Asked whether design threads should keep using it, Omar said: "No, delete that."
 
 ## Entries
 
+### 6 Dec 2026, evening: four Coach references from X
+He sent four X posts: "I have some references for the coach, by the way." He said nothing about what he likes in them. Frames, media and a full description: shared folder `aven2/coach-references-2026-12-06/README.md`.
+- @_crisjav, "dither waves in dark mode": a wave of coloured dither dots sweeps through a card and it settles into its next state ("Deploy" becomes "is live", "Join" becomes "You're in").
+- @heydamir, "20 textured gradients": gradients with hatching, halftone, LED matrix, ASCII, Bayer dither and more, mostly named after a place and a time of day.
+- @guanmo_ai, "Thinking: 8 ways to say it": black pills with a tiny 8×8 LED dot grid, each with its own colour and rhythm while the AI thinks.
+- @sucodeee (Bluma), "A or B?": voice input where your voice piles up as glowing dots and flies up into the text line as words are recognised.
+Reading (a guess, not his words): all four are the AI's in-between moments (listening, thinking, done), all are made of dots or grain rather than glow or glass, three of four transform one thing into another, all are small and contained, all are dark. Earlier (2 Nov) he did not heart ChatGPT's listening orb; these show listening and thinking without an orb or a face. Asked him whether it is the dot texture or the AI moments that drew him, and whether it should stay dark or live on his bright Places photos. Nothing gets built from this until he says so.
+
 ### 2 Dec 2026: what was wrong, and the next direction (question pop-up)
 Picked in a question pop-up after both "alive" builds were deleted (option wording the AI's, the choice his):
 - What was wrong with the set → rest screen: all four options, "Photo + boxes again", "Too dark and murky", "Nothing to look at", "Cheap type".
