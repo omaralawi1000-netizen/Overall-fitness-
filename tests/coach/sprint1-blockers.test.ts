@@ -180,13 +180,13 @@ describe('Codex Blocker #3: Native Home agrees with Coach on targets, logging ga
     expect(rot.week.find((w) => w.today)?.state).toBe('planned');
     // Food reads an old planned-meal tap the way the home does: counted as its meal, once
     await e.commit({ type: 'old', label: 'old', ops: [
-      { op: 'create', record: { id: 'pmx1breakfast', kind: 'food', day: '2026-12-03', name: 'meal:breakfast', meal: 'breakfast', dataSource: 'quick', portion: { amount: 1, unit: 'portion' }, estimated: false, nutrients: { kcal: 0, protein: 0, carbs: 0, fat: 0 } } as NewRecord },
+      { op: 'create', record: { id: 'pmx1breakfast', kind: 'food', day: '2026-12-03', name: 'meal:breakfast', meal: 'breakfast', dataSource: 'quick', portion: { amount: 2, unit: 'portion' }, estimated: false, nutrients: { kcal: 0, protein: 0, carbs: 0, fat: 0 } } as NewRecord },
     ] });
-    expect(homeNumbers(e, lateNight, TZ).kcalLogged).toBe(650);
-    expect(dayFood(e.allRecords(), '2026-12-03', 4).sum.kcal).toBe(650);
-    // a repeat tap of the same meal counts once in Food and on the home alike, and Remove takes both (Codex re-check, 6 Dec)
+    expect(homeNumbers(e, lateNight, TZ).kcalLogged).toBe(1170);
+    expect(dayFood(e.allRecords(), '2026-12-03', 4).sum.kcal).toBe(1170);
+    // a newer, smaller repeat tap of the same meal counts once in Food and on the home alike (the bigger one stands), and Remove takes both (Codex re-check, 6 Dec)
     await e.commit({ type: 'old2', label: 'old2', ops: [
-      { op: 'create', record: { id: 'pmx2breakfast', kind: 'food', day: '2026-12-03', name: 'meal:breakfast', meal: 'breakfast', dataSource: 'quick', portion: { amount: 2, unit: 'portion' }, estimated: false, nutrients: { kcal: 0, protein: 0, carbs: 0, fat: 0 } } as NewRecord },
+      { op: 'create', record: { id: 'pmx2breakfast', kind: 'food', day: '2026-12-03', name: 'meal:breakfast', meal: 'breakfast', dataSource: 'quick', portion: { amount: 1, unit: 'portion' }, estimated: false, nutrients: { kcal: 0, protein: 0, carbs: 0, fat: 0 } } as NewRecord },
     ] });
     const shown = dayFood(e.allRecords(), '2026-12-03', 4);
     expect(shown.sum.kcal).toBe(1170);
@@ -195,7 +195,7 @@ describe('Codex Blocker #3: Native Home agrees with Coach on targets, logging ga
     expect(breakfast).toHaveLength(1);
     const removed = await e.commit(removeFoods(breakfast));
     expect(dayFood(e.allRecords(), '2026-12-03', 4).sum.kcal).toBe(130);
-    // Undo brings both taps back and the same one (the two-portion tap) counts
+    // Undo brings both taps back and the same one (the older two-portion tap, not the newer one) counts
     expect((await e.undo(removed.action!.id)).status).toBe('saved');
     expect(dayFood(e.allRecords(), '2026-12-03', 4).sum.kcal).toBe(1170);
     // copying the meal (a stamped record) adds a food of its own, never merged away
