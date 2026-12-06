@@ -10,7 +10,13 @@ Every test, prototype and rejection, newest first: what Omar picked, what he rej
 ## RETIRED (9 Nov 2026, 21:58): the "old Aven ingredients" look
 Asked whether design threads should keep using it, Omar said: "No, delete that." The look (near-black room, one soft glow, clear glass, italic serif names, thin numbers, one orange thing to tap, the orb) is **not his taste anymore and not a rule**. Never feed it to a design thread, a judge or a prototype brief. Everything below that praises it is history only. Italic serif titles, which he picked in the taste test, are not part of this retirement; they stand or fall on his latest words.
 
-## What it suggests now (2 Dec 2026, after the "alive" round was rejected)
+## What it suggests now (6 Dec 2026, before the five home concepts)
+- **His Places wallpaper is the base, and he likes it.** "The look I want right now is very good. Is honestly unique and actually amazing. And I like that... We just have to keep improving." That is his own live Places photo, not a stock photo with boxes, so the 2 Dec reading below ("the photo look is used up") does not cover it. Concepts change only what sits on top of the photo.
+- **What sits on top has failed twice.** On the old home: "Everything... was not my taste." On the 6 Dec redesign: "miles off". Density, his words: "some information, but also I want to keep it clean."
+- **One reference landed.** From the App Store picks he loved only Setgraph's small frosted rest-timer pill on a lock screen; every home screen and set table was a no, and then: "it's actually best we do this without".
+- **He can't describe it from nothing** ("I can't really say") and asked to see it: "I just need to see something." So finished pictures, each over his real places, and short either/or questions after.
+
+## What it suggested before that (2 Dec 2026, after the "alive" round was rejected)
 - **A real photo behind frosted glass is used up, and he confirmed it.** Summit (12 Nov) and the alive moment (1 Dec) are the same screen. Asked what was wrong, he picked all four: photo + boxes again, too dark and murky, nothing to look at, cheap type. Don't offer the photo look again unless he names it.
 - **Next: dark, built around one living object** (his picks, 2 Dec). Dark plus an orb sits next to the retired old-Aven look (near-black, one soft glow, the orb), so the object is a solid thing rendered with real light, the room a deep colour rather than near-black, no orange. The type has to be chosen with care this time.
 - **Motion can't rescue a plain still.** He judged both builds from a screenshot. Reading: the first frame has to be unlike anything on its own; the hero is one rich object, not cards laid on a picture.
@@ -68,6 +74,18 @@ Asked whether design threads should keep using it, Omar said: "No, delete that."
 - **After the Pick list (2 Nov):** he picks mechanics he can picture using (trays, rolling digits, card to page, records as objects) and leaves atmosphere (skies, light floods) at "maybe". Prove atmosphere inside a real moment before building on it.
 
 ## Entries
+
+### 6 Dec 2026: five home concepts over his Places wallpaper (shown, waiting on him)
+Asked for after "I just need to see something... like 5 pictures of the home screen" and "5 concepts. Can you do this in extra high effort?" Page: https://claude.ai/artifact/UDBjibwVqZHXYET7NV2UmQ (one concept at a time, each over lake by day, barley field at dusk, city bay at night; live blur, Geist, one made-up Sunday). Files and frames: `aven2/home-concepts-2026-12-06/`.
+- 1 **Open sky**: no glass, the Coach line and three numbers written on the sky, one white button, text tabs. Claude 6.5, GPT 6.3. Weakness: plain; the "liquid glass, alive" part of his wish is missing.
+- 2 **One sheet**: one frosted sheet from the bottom holds the next step, a one-line summary and the tabs. Claude 6.5, GPT 6.7. Weakness: a familiar map-app drawer that covers a third of his photo.
+- 3 **Glass slab**: one thick glass slab mid-screen holds today's number; its edges bend the place behind it. Claude 6, GPT 4.2. Weakness: a card in the middle of his place; the bend shows only over sharp detail. Started as three round lenses; both judges said they read as bubbles or a game, so it became one slab.
+- 4 **Live pill**: the Coach line on the sky and one smoked-glass pill that changes through the day (lunch, Pull, bed), tabs unboxed on a soft fade. Claude 8, GPT 8.3 (GPT's pick both rounds). Weakness: very close to a phone lock screen, so it may feel familiar rather than his. Built from the one reference he loved.
+- 5 **Inside the place**: today's one number stands in the scene, behind the mountain, the field or the towers (lock-screen depth, using the cutout of each place). Claude 8, design judge 8 (its pick), GPT 7.4. Weakness: needs a strong skyline; on flat places the trick is weaker.
+- Dropped before showing: **Horizon** (a thin line along the horizon with marks for the day). Too small and cluttered at phone size; replaced by Live pill.
+- Found by the judges: the depth effect in 5 was not rendering at all (the cutout sat under the number), and 4 had a stray strip under its second pill. Both fixed before he saw them.
+- Claude's pick: 5, because it is the only one where his Places photo becomes part of the screen instead of a background. Trade-off: it leans on each place having a good silhouette.
+His reaction: pending.
 
 ### 2 Dec 2026: what was wrong, and the next direction (question pop-up)
 Picked in a question pop-up after both "alive" builds were deleted (option wording the AI's, the choice his):
