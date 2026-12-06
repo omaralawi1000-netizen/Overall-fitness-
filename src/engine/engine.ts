@@ -80,6 +80,8 @@ export class Engine {
   private failed = new Map<string, { input: ActionInput; error: EngineError }>();
   private pendingInputs = new Map<string, ActionInput & { id: string }>();
   private queue: Promise<unknown> = Promise.resolve();
+  /** Every tap-path write's whole result, including taking a failed change back. */
+  private landed: Promise<unknown> = Promise.resolve();
   private listeners = new Set<() => void>();
   private channel: BroadcastChannel | null = null;
   /** the database was written by a newer Aven 2: read it, never write it */
@@ -118,6 +120,8 @@ export class Engine {
   failures() { return [...this.failed.entries()].map(([id, f]) => ({ id, label: f.input.label, error: f.error })); }
   /** A save is waiting or failed (waiting for Retry): never say "saved", never apply an app update or reload. */
   busy(): boolean { return [...this.states.values()].some((s) => s === 'pending') || this.failed.size > 0; }
+  /** Resolves once every write asked for so far has finished (saved, failed or undone): to decide on what is really stored. */
+  settle(): Promise<void> { return Promise.all([this.queue, this.landed]).then(() => undefined); }
   subscribe(fn: () => void): () => void { this.listeners.add(fn); return () => { this.listeners.delete(fn); }; }
   private emit() { for (const l of this.listeners) { try { l(); } catch { /* a listener's own problem */ } } }
 
@@ -186,6 +190,7 @@ export class Engine {
       this.emit();
       return r;
     });
+    this.landed = Promise.all([this.landed, result.catch(() => undefined)]);
     return { id, result };
   }
 

@@ -73,6 +73,9 @@ export function tickSet(o: { session: Session; set: WorkSet; done: Omit<SetDone,
   const ops: Op[] = [{ op: 'update', id: o.set.id, set: { done, skipped: null } }];
   if (!same && o.restSec && o.restSec > 0 && o.session.state === 'active') {
     ops.push({ op: 'update', id: o.session.id, set: { rest: { startedAt: o.now, endsAt: o.now + o.restSec * 1000, totalSec: o.restSec, afterSetId: o.set.id } } });
+  } else if (!same && o.session.rest) {
+    // no rest after this one: the last set's timer is over too, never left counting for a set already done
+    ops.push({ op: 'update', id: o.session.id, set: { rest: null } });
   }
   return ops;
 }

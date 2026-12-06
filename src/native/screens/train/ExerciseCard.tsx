@@ -33,10 +33,11 @@ export function canLog(lt: LogType, v: Omit<SetDone, 'at'>): boolean {
 }
 
 const MEASURES = ['kg', 'reps', 'durationSec', 'distanceM'];
-/** Only the numbers this kind of exercise logs (a plank's planned reps never reach its saved set), blanks left out. */
-export function onlyFor(lt: LogType, v: Omit<SetDone, 'at'>): Omit<SetDone, 'at'> {
+/** Only the numbers this kind of exercise logs (a plank's planned reps never reach its saved set), blanks left out, so a
+ *  cleared number is gone from what is saved (never a key holding undefined, which some stores keep). */
+export function onlyFor<T extends object>(lt: LogType, v: T): T {
   const keep = lt === 'duration' ? ['durationSec'] : lt === 'distance' ? ['distanceM', 'durationSec'] : ['kg', 'reps'];
-  return Object.fromEntries(Object.entries(v).filter(([k, x]) => x !== undefined && (!MEASURES.includes(k) || keep.includes(k)))) as Omit<SetDone, 'at'>;
+  return Object.fromEntries(Object.entries(v).filter(([k, x]) => x !== undefined && (!MEASURES.includes(k) || keep.includes(k)))) as T;
 }
 
 export function cellText(lt: LogType, v: Omit<SetDone, 'at'>, unit: WeightUnit, lang: Lang): [string, string][] {

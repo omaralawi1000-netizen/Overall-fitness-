@@ -90,6 +90,8 @@ export const expandWorkout = () => layerSubs.forEach((f) => f('expand'));
  */
 export async function beginWorkout(routineId?: string | 'today'): Promise<void> {
   const e = await load();
+  // a finish that may still fail, or an Undo still bringing a workout back, decides first: never two open at once
+  await e.settle();
   const records = e.allRecords();
   if (openDrafts(records).length) { expandWorkout(); return; }
   const settings = records.find((r): r is Settings => r.kind === 'settings' && !r.deleted);

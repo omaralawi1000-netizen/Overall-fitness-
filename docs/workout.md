@@ -48,24 +48,27 @@ the red for taking something away are still the workout's own placeholders.
 - **The number pad** has a big thin rolling number (each digit rolls on a spring; a comma in Danish), − and + steps
   (2.5 kg, 5 lb, 1 rep, 5 s, 0.1 km), a drag left or right across the number to scrub (a tick per step, the ruler under
   it slides with the finger, a flick carries on), and keys where the
-  first key replaces the value. "Log set" logs it, closing it any other way keeps the numbers.
-- **Rest** starts on each tick from the exercise's rest time. The bar at the bottom turns deep green and a lighter band
+  first key replaces the value. "Log set" logs it, closing it any other way keeps the numbers. A cleared number is gone,
+  never kept from before; clear a logged set's reps (or its weight on a lift) and the set is no longer done, its numbers
+  waiting on it.
+- **Rest** starts on each tick from the exercise's rest time (none when it is 0, and the last set's timer stops). The bar at the bottom turns deep green and a lighter band
   drains with the clock, to an end time that is stored, so a locked phone comes back to the right second. −15, +15, skip. The last three
   seconds each pulse and tick, zero turns the bar deep green ("Go") and counts how far over you are, for three minutes; then it goes back to
   saying what's next. The bar says what's next ("Rest → Set 3"): the
-  first open set after the last one you did, so a warm-up you skipped doesn't hold it up; tap it to scroll there. A
+  first open set after the last one you ticked (by time, so going back to an earlier set carries on from there), so a warm-up you skipped doesn't hold it up; tap it to scroll there. A
   bodyweight exercise shows only its reps until you add weight in the pad. When the next set moves to another exercise, its card glides up.
 - **Changing the workout:** tap an exercise's name for swap (same main muscle first), move up or down, rest time and
   remove (with Undo). Tap a set number to make it a warm-up or a working set, or delete it. "Add exercise" at the end.
   A swap with sets done keeps them and moves the rest to the new exercise.
 - **Finishing is a hold** (a tap never ends a workout): the fill runs while you hold and springs back if you let go. A
   workout with nothing logged is thrown away instead (with Undo). "Throw away" at the bottom is a longer hold. Pause
-  stops the clock and the rest; logging a set resumes it.
+  stops the clock and the rest; logging a set resumes it. A new workout waits until the last finish or Undo is really
+  saved, so a finish that fails (the workout comes back, with a note) never leaves two open.
 - **The summary** cross-fades in on the same sheet: one true headline ("New best." with the record in a line under it,
   else the biggest of this routine, else more than last time, else the how-many-th workout this month), time, sets and
   kilos in big thin numbers counting up one after another,
   new bests springing in gold (a best by estimated one-rep max shows whole kilos with "≈" and says it is an
-  estimate), each exercise's best set.
+  estimate), each exercise's best set in its own measure (a run's km and time, a hold's seconds).
 
 ## Motion rules followed
 Gestures follow the finger, carry its speed and settle on a spring (`src/motion/physics.ts`: projection, rubber band).

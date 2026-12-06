@@ -117,6 +117,22 @@ describe('starting a routine', () => {
     expect(g.e.get<'session'>(id)).toMatchObject({ name: 'Push', routineId: 'r1', state: 'active' });
   });
 
+  it('added weight on a bodyweight move warms up too; an assisted move never ramps its help down', async () => {
+    const g = await gym();
+    await g.workout({ ex: { 'pull-up': [[20, 8], [20, 8]] } });
+    const r: Routine = { ...routine, items: [{ id: 'i1', exerciseId: 'pull-up', warmupSets: 1, workingSets: 1, repMin: 6, repMax: 10, restSec: 90 }] };
+    const { id, ops } = startRoutine({ routine: r, records: g.all(), now: g.c.now(), day: '2026-11-20' });
+    await g.put(ops);
+    const [grp] = setsOf(g.all(), id);
+    expect(grp.sets[0].planned?.kg).toBeGreaterThan(0);
+    expect(grp.sets[0].planned!.kg!).toBeLessThan(grp.sets[1].planned!.kg!);
+    await g.put(finishSession(g.e.get<'session'>(id)!, g.c.now()));
+    await g.workout({ ex: { 'assisted-pull-up': [[40, 8]] } });
+    const a = startRoutine({ routine: { ...r, items: [{ ...r.items[0], exerciseId: 'assisted-pull-up' }] }, records: g.all(), now: g.c.now(), day: '2026-11-21' });
+    await g.put(a.ops);
+    expect(setsOf(g.all(), a.id)[0].sets[0].planned).toBeUndefined();
+  });
+
   it('the routine list puts the most recently done first and leaves the Coach\'s one-offs out', async () => {
     const g = await gym();
     const mk = (id: string, name: string, oneOff?: string): Op => ({ op: 'create', record: { id, kind: 'routine', name, items: [], ...(oneOff ? { oneOff } : {}) } as NewRecord });
@@ -202,6 +218,15 @@ describe('changing the workout', () => {
     // one Undo puts it all back
     await g.e.undo(r.action!.id);
     expect(w.groups().map((x) => [x.slot.exerciseId, x.sets.length])).toEqual([['bench-press', 3], ['pull-up', 2]]);
+  });
+
+  it('a set with no rest after it stops the last set\'s timer instead of leaving it counting', async () => {
+    const g = await gym();
+    const w = await live(g);
+    await g.put(tickSet({ session: w.s(), set: w.groups()[0].sets[0], done: { kg: 80, reps: 8 }, now: g.c.now(), restSec: 120 }));
+    expect(w.s().rest).toBeDefined();
+    await g.put(tickSet({ session: w.s(), set: w.groups()[0].sets[1], done: { kg: 80, reps: 8 }, now: g.c.now(), restSec: 0 }));
+    expect(w.s().rest).toBeUndefined();
   });
 
   it('add an exercise at the end with as many sets as last time', async () => {

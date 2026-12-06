@@ -13,7 +13,7 @@ import Animated, { cancelAnimation, Extrapolation, FadeIn, FadeOut, interpolate,
 import { GestureDetector, ScrollView, usePanGesture } from 'react-native-gesture-handler';
 import { scheduleOnRN } from 'react-native-worklets';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import type { Session, SetDone, Slot, WorkSet } from '../../../engine/model';
+import type { LogType, Session, SetDone, Slot, WorkSet } from '../../../engine/model';
 import {
   addExercise, bestsOf, countable, exerciseInfo, exerciseName, gainOnLast, moveExercise, newBest, nextSet, performances, priorFor, removeExercise,
   rename, setRest, setType, suggest, summarize, swapExercise, tally, valuesFor, deleteSet, type ExerciseInfo, type Summary as Sum,
@@ -89,7 +89,7 @@ export function WorkoutLayer() {
   const { width: W, height: H } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const lang = d.lang, unit = d.unit;
-  const [finished, setFinished] = useState<{ name: string; sum: Sum } | null>(null);
+  const [finished, setFinished] = useState<{ id: string; name: string; sum: Sum } | null>(null);
   const session = d.open;
   const visible = !!session || !!finished;
 
@@ -303,10 +303,25 @@ export function WorkoutLayer() {
     if (!p || !v) return;
     const fresh = d.records.find((r) => r.id === p.set.id) as WorkSet | undefined;
     if (!fresh) return;
-    if (fresh.done) act('set.edit', 'Changed a logged set', [{ op: 'update', id: fresh.id, set: { done: { ...fresh.done, ...v } satisfies SetDone } }]);
-    else act('set.plan', 'Changed the numbers for a set', [{ op: 'update', id: fresh.id, set: { planned: { ...fresh.planned, ...v } } }]);
+    if (fresh.done) editDone(fresh, p.target.logType, v);
+    else act('set.plan', 'Changed the numbers for a set', [{ op: 'update', id: fresh.id, set: { planned: onlyFor(p.target.logType, { ...fresh.planned, ...v }) } }]);
   };
-  const padSave = (v: Values) => { const p = pad; setPad(null); if (p?.set.done) act('set.edit', 'Changed a logged set', [{ op: 'update', id: p.set.id, set: { done: { ...p.set.done, ...v } } }]); };
+  /** A logged set's new numbers. A cleared field is gone, not kept; if what is left can't be logged (no reps), the set is
+   *  not done any more and the numbers wait on it as its plan. */
+  const editDone = (set: WorkSet, lt: LogType, v: Values) => {
+    if (!session || !set.done) return;
+    const done = onlyFor(lt, { ...set.done, ...v });
+    if (canLog(lt, done)) { act('set.edit', 'Changed a logged set', [{ op: 'update', id: set.id, set: { done } }]); return; }
+    const { at: _at, ...plan } = done;
+    setBests((b) => { const n = new Set(b); n.delete(set.id); return n; });
+    act('set.untick', 'Cleared a logged set', [...untickSet(session, set), { op: 'update', id: set.id, set: { planned: onlyFor(lt, { ...set.planned, ...plan }) } }]);
+  };
+  const padSave = (v: Values) => {
+    const p = pad;
+    setPad(null);
+    const fresh = p && (d.records.find((r) => r.id === p.set.id) as WorkSet | undefined);
+    if (p && fresh?.done) editDone(fresh, p.target.logType, v);
+  };
   const padLog = (v: Values) => { const p = pad; setPad(null); if (p) logSet(p.set, v); };
 
   const finish = () => {
@@ -316,9 +331,11 @@ export function WorkoutLayer() {
     const ms = elapsedMs(session, now);
     // the summary shows at once; if the save fails the workout comes back (the engine takes the change back) and so must
     // the sheet, with a note, instead of a summary of a workout that isn't saved
-    act('session.finish', `Finished ${session.name}`, finishSession(session, now), undefined, () => { setFinished(null); toast(t(lang, 'notSaved')); });
+    // only this workout's summary goes: a late failure never clears the summary of one finished after it
+    const sid = session.id;
+    act('session.finish', `Finished ${session.name}`, finishSession(session, now), undefined, () => { setFinished((f) => (f?.id === sid ? null : f)); toast(t(lang, 'notSaved')); });
     const records = d.e?.allRecords() ?? d.records;
-    setFinished({ name: session.name, sum: summarize(records, session.id, ms) });
+    setFinished({ id: sid, name: session.name, sum: summarize(records, session.id, ms) });
     setExpanded(true);
     y.value = withSpring(0, M.layer);
   };

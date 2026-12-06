@@ -30,6 +30,15 @@ function useCount(to: number, delay: number, ms = 900): number {
   return v;
 }
 
+/** An exercise's best set in its own measure: a run's distance and time, a hold's seconds, a lift's weight and reps. */
+function bestText(b: S['exercises'][number]['best'], unit: WeightUnit, lang: Lang): string {
+  if (!b) return '';
+  if (b.distanceM !== undefined) return [`${fmtNum(b.distanceM / 1000, lang, 2)} km`, b.durationSec !== undefined ? `${b.durationSec} s` : ''].filter(Boolean).join(' · ');
+  if (b.kg !== undefined && b.reps) return `${w(b.kg, unit, lang)} ${unit} × ${b.reps}`;
+  if (b.reps) return `${b.reps} ${t(lang, 'reps')}`;
+  return b.durationSec !== undefined ? `${b.durationSec} s` : '';
+}
+
 export function Summary({ name, sum, nameOf, lang, unit, onClose }: {
   name: string; sum: S; nameOf: (id: string) => string; lang: Lang; unit: WeightUnit; onClose: () => void;
 }) {
@@ -102,7 +111,7 @@ export function Summary({ name, sum, nameOf, lang, unit, onClose }: {
           <Animated.View key={`${x.exerciseId}${i}`} entering={FadeInDown.delay(500 + i * 60).duration(260)} style={s.ex}>
             <Text style={s.exName} numberOfLines={1}>{nameOf(x.exerciseId)}</Text>
             <Text style={[s.exVal, NUM]}>
-              {[nSets(x.sets, lang), x.best?.kg !== undefined && x.best.reps ? `${w(x.best.kg, unit, lang)} ${unit} × ${x.best.reps}` : x.best?.reps ? `${x.best.reps} ${t(lang, 'reps')}` : x.best?.durationSec ? `${x.best.durationSec} s` : ''].filter(Boolean).join('  ·  ')}
+              {[nSets(x.sets, lang), bestText(x.best, unit, lang)].filter(Boolean).join('  ·  ')}
             </Text>
           </Animated.View>
         ))}

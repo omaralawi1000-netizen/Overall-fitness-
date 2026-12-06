@@ -207,8 +207,10 @@ export function warmupPlan(workKg: number | undefined, i: number, n: number): Se
 function plannedSets(x: ExerciseInfo, past: Performance[], warmups: number, working: number, range: { min: number; max: number }) {
   const sug = suggest(x, past, range);
   const sets: { type: 'warmup' | 'working'; planned?: SetPlan }[] = [];
-  // only a lift with a load climbs: an assisted exercise's kilos help, so less of them would be harder, not lighter
-  for (let i = 0; i < warmups; i++) sets.push({ type: 'warmup', planned: x.logType === 'weightReps' ? warmupPlan(sug.sets[0]?.kg, i, warmups) : undefined });
+  // only a load climbs (a lift, or added weight on a bodyweight move): an assisted exercise's kilos help, so less of them
+  // would be harder, not lighter
+  const climbs = x.logType === 'weightReps' || x.logType === 'bodyweightReps';
+  for (let i = 0; i < warmups; i++) sets.push({ type: 'warmup', planned: climbs ? warmupPlan(sug.sets[0]?.kg, i, warmups) : undefined });
   for (let i = 0; i < working; i++) {
     const p = sug.sets[Math.min(i, sug.sets.length - 1)];
     sets.push({ type: 'working', planned: { repMin: range.min, repMax: range.max, ...p } });

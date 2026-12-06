@@ -285,6 +285,18 @@ describe('saving states', () => {
     } finally { restore(); }
   });
 
+  it('settle waits until a failed tap has been taken back, so a decision reads what is really stored', async () => {
+    const { e } = await eng();
+    const restore = await diskFull((s) => s === 'actions');
+    try {
+      e.run({ type: 'x', label: 'x', ops: [water('w1', 250)] });
+      expect(e.get('w1')).toBeDefined();
+      await e.settle();
+      expect(e.get('w1')).toBeUndefined();
+      expect(e.busy()).toBe(true);
+    } finally { restore(); }
+  });
+
   it('a disk that fills up halfway through a change keeps none of it (found by Codex, 3 Dec)', async () => {
     const { e } = await eng();
     let puts = 0;
