@@ -32,19 +32,22 @@ export const repeatTapsOf = (food: FoodLog): string[] => repeats.get(food) ?? []
 
 /**
  * Every screen (Food, the home, the Coach) describes the same scheduled meal once per athlete day, including older
- * duplicate taps: one counting rule everywhere (Codex, 6 Dec). The kept entry remembers the taps it stands for.
+ * duplicate taps: one counting rule everywhere (Codex, 6 Dec). Only the old marker taps merge; a food that merely carries
+ * the meal's ref (a copy, a saved meal logged again) counts as itself. The kept tap remembers the taps it stands for.
  */
 export function dailyFoods(foods: FoodLog[], dayOf: (food: FoodLog) => string): FoodLog[] {
   const ordinary: FoodLog[] = [], scheduled = new Map<string, FoodLog[]>();
   for (const entry of foods) {
     if (entry.deleted) continue;
     const food = readPlannedMeal(entry);
-    if (!plannedMealOf(food.foodRef)) { ordinary.push(food); continue; }
+    if (food === entry || !plannedMealOf(food.foodRef)) { ordinary.push(food); continue; }
     const key = dayOf(food) + '/' + food.foodRef;
     (scheduled.get(key) ?? scheduled.set(key, []).get(key)!).push(food);
   }
   const kept = [...scheduled.values()].map((group) => {
-    const last = group.reduce((a, b) => (b.updatedAt > a.updatedAt || (b.updatedAt === a.updatedAt && b.id > a.id) ? b : a));
+    // the latest change wins; a remove and its Undo touch every tap at once, so then the latest tap (at) decides
+    const later = (a: FoodLog, b: FoodLog) => b.updatedAt - a.updatedAt || b.at - a.at || b.id.localeCompare(a.id);
+    const last = group.reduce((a, b) => (later(a, b) > 0 ? b : a));
     const won = { ...last };
     repeats.set(won, group.filter((f) => f !== last).map((f) => f.id));
     return won;

@@ -193,10 +193,15 @@ describe('Codex Blocker #3: Native Home agrees with Coach on targets, logging ga
     expect(homeNumbers(e, lateNight, TZ).kcalLogged).toBe(650);
     const breakfast = shown.foods.filter((f) => f.meal === 'breakfast');
     expect(breakfast).toHaveLength(1);
-    await e.commit(removeFoods(breakfast));
+    const removed = await e.commit(removeFoods(breakfast));
     expect(dayFood(e.allRecords(), '2026-12-03', 4).sum.kcal).toBe(130);
-    // copying an old planned meal makes a food of its own: it adds, never merges away
-    expect(copyFoods(breakfast, { day: '2026-12-03' }, { at: lateNight, tz: TZ })!.ops[0]).not.toHaveProperty('record.foodRef');
+    // Undo brings both taps back and the same one counts
+    expect((await e.undo(removed.action!.id)).status).toBe('saved');
+    expect(dayFood(e.allRecords(), '2026-12-03', 4).sum.kcal).toBe(650);
+    // copying the meal (a stamped record) adds a food of its own, never merged away
+    await e.commit(copyFoods(breakfast, { day: '2026-12-03' }, { at: lateNight, tz: TZ })!);
+    expect(dayFood(e.allRecords(), '2026-12-03', 4).sum.kcal).toBe(1170);
+    expect(homeNumbers(e, lateNight, TZ).kcalLogged).toBe(1170);
 
     // Clearing today hides the workout cleanly
     await e.commit({ type: 'clear', label: 'clear', ops: [{ op: 'update', id: 'plan', set: { cleared: ['2026-12-03'] } }] });
