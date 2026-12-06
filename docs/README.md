@@ -30,6 +30,7 @@ Read this first to find anything. Then open only the file for the topic you're w
 - `docs/taste-log.md`: every test, prototype and rejection with his reasons, in his words. Keepers = approved ideas to build from; the log = the whole history, noes included. Read it before every design round.
 - `docs/research/design-bar-2026-11-01.md`: the design bar.
 - `docs/research/taste-2026-11-01.md`: what Omar loves in old Aven (seven reviewers, two rounds) and the taste test link.
+- `docs/research/home-plan-2026-12-06.md`: the home planned from his day (what was wrong with 11, what may be on the home and when, seven moments, two choices for him, outside checks). Not approved.
 - `docs/history/`: old material, history not direction (`old-aven-review.md`).
 
 ## Tools and filing
@@ -69,6 +70,7 @@ Lives in the project's shared folder under `aven2/`. Not in git.
 - `aven2/motion-evidence/`: real app recordings (Hevy, Strong, Flighty, Ladder and others), a clip and a still for each, plus `chapters.json`. Clips artifact: https://claude.ai/artifact/Sow9V4qvaMQtwmC2VLCusy
 - `aven2/motion-library/`: the motion library's clips, frame sheets and per-source notes (`_brief.md` explains them). Phone page: https://claude.ai/artifact/5qeq9tDy2qe2fmJsyWVNHg
 - `aven2/design-inspiration-2026-11-02/`: 33 design stills with `notes.md`.
+- `aven2/home-plan-2026-12-06/`: the home plan's page source, frames, GPT replies and scripts. Page: https://claude.ai/artifact/RSAW5Xn9xrQ2iAK5cDTqHs
 - `aven2/research/aven2-tech-scan.html`: the tech scan as a page.
 - `aven2/2026-11-01-blank-page.md` and `aven2/2026-11-01-best-six.md`: the blank-page ideas and the best six.
 - `aven2/real-details.md`: Omar's real details. `aven2/removal-diff.md`: the removal diff.
