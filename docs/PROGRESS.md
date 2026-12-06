@@ -458,3 +458,9 @@ Omar raised the cap to $15 and sent an OpenAI key (never stored: session-only `O
 ## Session: Coach playbooks (22 Nov 2026, Sonnet high; about $2.1 of answers and scoring; $4.3 of the $15 cap)
 Step 4 of the cheap-coach plan. `src/coach/playbooks.ts` (12 cards, picked by code, at most two, safety first), wired into `coachRequest`, 6 offline tests. Measured on Sonnet, 20 tuning cases, 2 runs: catch rate 65 % (before) -> 70 % (findings) -> 72.5 % (plus playbooks), 0 safety misses, misses 22 % fewer than before findings. A first version lost the plan case (the card said "ask first"); fixed and re-measured. **Cards are model-written: a person must read them before they ship.** Files `/mnt/project-files/e2/gateA-2026-11-22/playbooks/`. OpenAI arms still wait on billing for Omar's key. Next: the person's read of the cards, GPT arms, the three new live checks, the p13 length limit.
 
+
+## Session: the workout in the phone app (6 Dec 2026, Opus 5.5 high; branch `claude/project-thread-zgbpwe`)
+Omar, 6 Dec: "build the whole app if it's ready ... when I swipe up, it's very stiff, and it snaps into place." Built the
+Train tab and the live workout on the shell's base branch: logic in `src/engine/training.ts` (28 tests), screens in
+`src/native/screens/train/`, behaviour and limits in `docs/workout.md`. Look taken from `ui/theme.ts` (not approved).
+Next: the assembler merges it into the base branch and installs it with Omar's yes; then his feel on the phone.

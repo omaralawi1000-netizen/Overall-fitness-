@@ -80,7 +80,7 @@ Omar, 6 Dec: "Can't you just build the whole app? ... I don't want to keep corre
 
 **Who owns what (so no two threads edit the same file):**
 - Home thread ("Make the home screen beautiful"): `src/native/home/*`, and the look: the contents of `src/native/ui/theme.ts`. Omar, 6 Dec: "I don't like how the home screen looks right now. Just do it the way you think would be beautiful." Nothing in the app's look is approved yet.
-- Workout thread ("Build the workout screen"): `src/native/screens/train/*`. Exports `TrainScreen` (the Train tab) and `WorkoutLayer` (the live workout, drawn over everything), and registers `startWorkout` with `nav.provide()`.
+- Workout thread ("Build the workout screen"): `src/native/screens/train/*`. Exports `TrainScreen` (the Train tab) and `WorkoutLayer` (the live workout, drawn over everything), and registers `startWorkout` with `nav.provide()`. How it behaves: `docs/workout.md`.
 - Food thread ("Build the food screens", cloud): `src/native/screens/food/*`. Exports `FoodScreen` and registers `openFood`. Food logic stays in `src/food/`.
 - Progress, history and settings, and the Coach in the app: their own threads later. The You tab (`src/native/screens/you/`) holds the data card (backups) and the Lab until then.
 - Assembler: `App.tsx`, `nav.ts`, the shell pieces in `src/native/ui/` (except the contents of `theme.ts`), `tools/native-app/run.bat`. A part that needs a shell piece changed asks the assembler.
