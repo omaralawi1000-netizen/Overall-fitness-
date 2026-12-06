@@ -648,10 +648,13 @@ his phone.
   that it stops backing up, so the app watches its own size and warns), Android alone picks when it runs, it depends
   on his backup setting being on, and only the newest copy is kept. It is a second net under the backup file, not a
   replacement.
-- **Off until proven.** Android may already be backing up an app's files unless the build says otherwise. So
-  checkpoint 1 reads the actual backup settings of the build on his phone, and the first build with the final
-  app id ships with Android's cloud backup and phone-to-phone transfer switched off. They are switched on in
-  Stage 2, after E9b, with the AI key, the running workout's files and raw health points left out of both.
+- **Off until proven.** Checkpoint 1 read today's builds: Android's backup is switched on in them, but its rules
+  cover only the app's small settings files. The databases (workouts, food, the Coach's talk) and the in-app
+  backups folder are not in it. So Android is most likely **not** backing up his workouts today, and the backup
+  file with its daily copies is the only real backup he has; the phone's own copy confirms it at the phone read.
+  The first build with the final app id ships with Android's cloud backup and phone-to-phone transfer switched
+  off. They are switched on in Stage 2, after E9b, with rules that name what goes in (the databases) and leave
+  out the AI key, the running workout's files and raw health points.
 - **The signing key and the app's final id: three separate things to prove, not one.**
   1. *What is on his phone today.* The builds are signed with a public sample key that ships with the tools (anyone
      could sign an "update"), under a development app id. Stage 0 first reads the exact certificate and id off the
@@ -659,7 +662,9 @@ his phone.
   2. *The move.* Two ways. (a) Key rotation: Android (9 and newer) lets an app change keys and keep its data. But the
      signing tool by default only uses the new key from Android 13 up, so older phones would still check the old
      public key, so friends on older phones would not be protected, and the
-     development id would be permanent. (b) **Recommended: a fresh final app id, signed with a private key from its
+     development id would be permanent. Checkpoint 1 also found today's builds carry only the older signature
+     kind, which cannot rotate at all until the newer one is switched on. The final app's first build has the
+     newer kind on, checked by the build's own signature check, so a key change stays possible later. (b) **Recommended: a fresh final app id, signed with a private key from its
      first build, and his data moved across by backup file.** The old app stays installed and untouched until the
      new one is checked (record counts match, he has looked), and only then does he remove the old one himself. This
      is the simpler thing to reason about, it fixes the id for good, and it uses a path (export, import) that is
@@ -1047,7 +1052,9 @@ version in Stage 1, its kit version in Stage 3. The Coach's ping settings in You
    drafted against it. Written down with every proof: the build command, the lock file, the app id, the
    certificate's fingerprint and the phone's exact software. Unlocks: checkpoint 2. Until the contracts are signed
    off, other threads only get throwaway examples.
-2. *Rehearsals, no phone.* On throwaway installs: S1a, S1b, S1c, E8a, E8c, E9a, E9c. The contracts are corrected
+2. *Rehearsals, no phone.* On throwaway installs, on an emulator image of the phone's own Android version
+   (checkpoint 1's emulator was Android 15; the right image is a download of about 1.5 GB): S1a, S1b, S1c, E8a,
+   E8c, E9a, E9c. The contracts are corrected
    by what was learned and signed off as runnable examples (commands, journal, snapshot, including an old revision,
    a blocked line and an app-open during a background save). Unlocks: shared building against the contracts, and
    the phone visits.
@@ -1060,6 +1067,11 @@ version in Stage 1, its kit version in Stage 3. The Coach's ping settings in You
    installed after it. If it fails, the old app stays his app at its last good build, the final app exists only as
    a test copy with made-up data (never a second place he logs into), and the move is fixed and repeated before
    Stage 1 reaches him.
+
+**Stage 0 log.** Checkpoint 1, 6 Dec 22:20: versions pinned, one repeatable signed build command, signed builds
+installed on an emulator, contract drafts in PR #165. Open: reading the build on his phone (waits for his yes),
+and the fixed `verify-native` check not yet seen green. Write-up: `docs/native-app.md`, "Stage 0, checkpoint 1",
+on branch `claude/project-thread-dch17p`. Checkpoint 2 not started.
 
 **Next sprint (one focus).** Stage 0. Deliverable: the proofs in its row, written up with evidence. Success: its
 gates in section 9 are each pass or fallback, none blocked, and the contracts are signed off. Size: one workstream in
@@ -1093,7 +1105,8 @@ first session when this plan is approved. Start the remake when the home has his
 
 Rules so PC sessions do not trip over each other: separate work folders and separate build folders, the emulator by
 default, the phone only when Omar lends it and to one session at a time, and one owner of the Android setup files
-(the native core) with the others asking for changes rather than editing them.
+(the native core) with the others asking for changes rather than editing them. One heavy build at a time: a
+full-speed build beside three emulators ran the PC out of memory, so the build script is held to four workers.
 
 What each session is handed: its section of this plan as the brief, the signed-off contracts, `docs/DESIGN.md` once
 approved, the list the remake has to beat, and the gates it must pass. No look is described to the remake session
@@ -1138,7 +1151,7 @@ and the feel, his own yes on his phone is the gate; an AI judge's 9 is only the 
 | E9a | throwaway install | today's backup file: out, clean install, in | everything today's file holds is back | exports compared | fix before any native update reaches him |
 | E9c | throwaway install: the exact build on his phone, then the export-only update | the expanded backup file: out, clean install, in; a save arriving mid-export; an export interrupted; plus a recovery file with a deliberately blocked journal line | everything on the written list (records, Coach conversation, memory, ping history, settings, photo files) is back, compared item by item; the blocked line replays | exports compared | the move (P7) does not happen until this passes |
 | P7 | his phone | after E8a and E9c; no workout running; fresh backup file; the rehearsed move; old app left installed | all data in the new app, compared by counts and contents; he has looked | comparison report plus his eyes | the old app is untouched and stays the app he uses; fix and repeat |
-| P1 | his phone, Android 16, One UI 8.5 | start a test workout, lock | timer on the lock screen; for each button: works locked, needs unlock, or missing; promoted as Live Update yes or no; in the Now Bar yes or no | screenshots | normal notification is the fallback; buttons that need an unlock are moved or dropped |
+| P1 | his phone, on the exact Android and One UI version read off it | start a test workout, lock | timer on the lock screen; for each button: works locked, needs unlock, or missing; promoted as Live Update yes or no; in the Now Bar yes or no | screenshots | normal notification is the fallback; buttons that need an unlock are moved or dropped |
 | P2 | his phone | one normal workout, phone locked, music on | every rest where the app was alive: sound and vibration *requested* within 2 seconds of the rest's end (the request time, as in S1e, not just the timer firing); no lost or doubled set; he says he heard and felt it | the app's log, his word | per failed rest the log says why (killed, idle, denied); fix that path |
 | P5a | his watch | during P2 | what arrives on the wrist: buzz, Done, countdown, each yes or no | his word or a photo | the watch app (1b) covers it |
 | P3 | his phone | three normal days | the facts table in 3.2 filled: which records, how late | the app's log | the Health tab shows only what really arrives, with its age |
@@ -1321,7 +1334,9 @@ You.
 
 **Versions.** The plan was written against what the assembled branch uses today (Expo SDK 58, React Native 0.88.1,
 Reanimated 4.7.1 in `src/native/package.json`) and Android 16 on One UI 8.5. That is a starting point, not a
-compatibility proof. Stage 0 names the exact commit, checks it against Expo's supported list, and pins the lock file,
+compatibility proof. Checkpoint 1 pinned the set against Expo's list (one change: the worklets package to 0.13.0).
+The notes disagree on his phone's Android version (16 with One UI 8.5, or 17); the phone read settles it, the
+gates then name the real one, and the rehearsals run on an emulator of that version. Stage 0 names the exact commit, checks it against Expo's supported list, and pins the lock file,
 the build settings and the phone's exact software into
 `docs/native-app.md`; every proof is valid for those and is run again when one changes.
 
