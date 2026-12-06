@@ -1,0 +1,115 @@
+import { readFileSync } from 'node:fs';
+import { afterEach, describe, expect, it } from 'vitest';
+import type { Engine } from '../../src/engine/engine';
+import type { Session, WorkSet } from '../../src/engine/model';
+import { ReferenceCore, type JournalLine } from '../../src/contracts/journal';
+import { lastRecorded, lineActionId, recordJournal } from '../../src/contracts/record';
+import { clock, fresh, TZ } from '../engine/helpers';
+
+const file = JSON.parse(readFileSync('src/contracts/examples/journal-cases.json', 'utf8'));
+const req = (r: Record<string, unknown>) => ({ ...file.defaults, ...r });
+const open: Engine[] = [];
+afterEach(() => { open.splice(0).forEach((e) => e.close()); });
+async function eng() { const f = await fresh({ c: clock(file.defaults.atWall) }); open.push(f.e); return f.e; }
+
+/** A short workout run through the reference core: Done, a wrist weight change, Done, +30, the alarm, Undo, Done, Finish. */
+function workout() {
+  const core = new ReferenceCore();
+  const steps = [
+    file.start,
+    { requestId: '1', command: 'set.done', forRev: 1, source: 'lock', params: { setId: 's1' } },
+    { requestId: '2', command: 'set.adjust', forRev: 2, source: 'watch', params: { setId: 's2', kg: 82.5 } },
+    { requestId: '3', command: 'set.done', forRev: 3, source: 'watch', params: { setId: 's2' } },
+    { requestId: '4', command: 'rest.add', forRev: 4, source: 'lock', params: { sec: 30 } },
+    { requestId: '5', command: 'rest.alarm', forRev: 0, source: 'system', atMono: 5_150_000, params: { ticket: 'w1#5' } },
+    { requestId: '6', command: 'undo.last', forRev: 5, params: {} },
+    { requestId: '7', command: 'set.done', forRev: 6, params: { setId: 's2' } },
+    { requestId: '8', command: 'workout.finish', forRev: 7, params: {} },
+  ];
+  for (const s of steps) expect(core.handle(req(s)).status, String(s.requestId)).toBe('accepted');
+  return core.lines;
+}
+
+const sets = (e: Engine) => e.all('set').filter((s) => s.sessionId === 'w1').sort((a, b) => a.id.localeCompare(b.id));
+
+describe('recording the journal into history', () => {
+  it('records each line once, in order, as the core decided it', async () => {
+    const e = await eng();
+    const lines = workout();
+    expect(await recordJournal(e, lines, { tz: TZ })).toEqual({ through: lines.length });
+    const s = e.get<'session'>('w1') as Session;
+    expect(s).toMatchObject({ name: 'Push', routineId: 'r-push', state: 'finished' });
+    const [s1, s2, s3] = sets(e) as WorkSet[];
+    expect(s1.done).toMatchObject({ kg: 60, reps: 8 });
+    expect(s2.done).toMatchObject({ kg: 82.5, reps: 8 });
+    expect(s2.planned).toMatchObject({ kg: 82.5, reps: 8 });
+    expect(s3.done).toBeUndefined();
+    expect(lastRecorded(e, 'w1')).toBe(lines.length);
+  });
+
+  it('reading the journal twice changes nothing', async () => {
+    const e = await eng();
+    const lines = workout();
+    await recordJournal(e, lines, { tz: TZ });
+    const actions = e.actions().length;
+    const records = JSON.stringify(e.allRecords());
+    expect(await recordJournal(e, lines, { tz: TZ })).toEqual({ through: 0 });
+    expect(e.actions().length).toBe(actions);
+    expect(JSON.stringify(e.allRecords())).toBe(records);
+  });
+
+  it('the app killed after Done was saved but before history: the next start records it once', async () => {
+    const e = await eng();
+    const lines = workout();
+    await recordJournal(e, lines.slice(0, 2), { tz: TZ }); // the app died here
+    expect(lastRecorded(e, 'w1')).toBe(2);
+    await recordJournal(e, lines, { tz: TZ });
+    expect(e.actions().filter((a) => a.id === lineActionId(lines[1]))).toHaveLength(1);
+    expect((sets(e)[0] as WorkSet).done).toMatchObject({ kg: 60 });
+  });
+
+  it('a line that cannot be recorded is parked, and the lines after it wait; nothing is dropped', async () => {
+    const e = await eng();
+    const lines = workout();
+    const broken: JournalLine[] = lines.map((l) => (l.seq === 4 ? { ...l, effect: { ...l.effect, setId: 'missing' } } : l));
+    const r = await recordJournal(e, broken, { tz: TZ });
+    expect(r.parked).toMatchObject({ seq: 4 });
+    expect(lastRecorded(e, 'w1')).toBe(3);
+    expect(e.get<'session'>('w1')).toMatchObject({ state: 'active' });
+    // once fixed, recording carries on from where it stopped
+    expect(await recordJournal(e, lines, { tz: TZ })).toEqual({ through: lines.length });
+    expect(e.get<'session'>('w1')).toMatchObject({ state: 'finished' });
+  });
+
+  it('a missing line stops recording: nothing is recorded past a gap', async () => {
+    const e = await eng();
+    const lines = workout().filter((l) => l.seq !== 3);
+    const r = await recordJournal(e, lines, { tz: TZ });
+    expect(r.parked).toEqual({ seq: 4, why: 'line 3 is missing' });
+    expect(lastRecorded(e, 'w1')).toBe(2);
+  });
+
+  it('an edit (delete a set, swap an exercise) and its undo land in history', async () => {
+    const e = await eng();
+    const core = new ReferenceCore();
+    core.handle(req(file.start));
+    const st = core.state!;
+    const edited = [st.sets[0], st.sets[1], { ...st.sets[3], exerciseId: 'lat-pulldown', exercise: 'Lat pulldown' }];
+    expect(core.handle(req({ requestId: 'e', command: 'workout.edit', forRev: 1, params: { sets: edited } })).status).toBe('accepted');
+    await recordJournal(e, core.lines, { tz: TZ });
+    expect(sets(e).map((s) => s.id)).toEqual(['s1', 's2', 's4']);
+    expect(e.all('slot').find((s) => s.id === 'x1')).toMatchObject({ exerciseId: 'lat-pulldown' });
+    expect(core.handle(req({ requestId: 'u', command: 'undo.last', forRev: 2, params: {} })).status).toBe('accepted');
+    expect(await recordJournal(e, core.lines, { tz: TZ })).toEqual({ through: 3 });
+    expect(sets(e).map((s) => s.id)).toEqual(['s1', 's2', 's3', 's4']);
+    expect(e.all('slot').find((s) => s.id === 'x1')).toMatchObject({ exerciseId: 'cable-row' });
+  });
+
+  it('every recorded action says where the tap came from', async () => {
+    const e = await eng();
+    const lines = workout();
+    await recordJournal(e, lines, { tz: TZ });
+    const source = (seq: number) => e.actions().find((a) => a.id === lineActionId({ workoutId: 'w1', seq }))?.source;
+    expect([source(2), source(3), source(4)]).toEqual(['tap', 'watch', 'watch']);
+  });
+});

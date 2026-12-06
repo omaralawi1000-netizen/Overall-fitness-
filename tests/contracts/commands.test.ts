@@ -1,0 +1,76 @@
+import { readFileSync } from 'node:fs';
+import { afterEach, describe, expect, it } from 'vitest';
+import type { Proposal } from '../../src/coach/actions';
+import type { Engine } from '../../src/engine/engine';
+import { BY_NAME, COMMANDS, readRequest } from '../../src/contracts/commands';
+import { runEngineCommand } from '../../src/contracts/run';
+import { clock, fresh, TZ } from '../engine/helpers';
+
+const file = JSON.parse(readFileSync('src/contracts/examples/commands.json', 'utf8')) as {
+  valid: Record<string, unknown>[]; invalid: { why: string; request: Record<string, unknown> }[];
+};
+
+describe('the one list of commands', () => {
+  it('has unique names, each with a plain description and at least one surface', () => {
+    expect(new Set(COMMANDS.map((c) => c.name)).size).toBe(COMMANDS.length);
+    for (const c of COMMANDS) {
+      expect(c.name).toMatch(/^[a-z]+\.[a-z_]+$/);
+      expect(c.says.length, c.name).toBeGreaterThanOrEqual(8);
+      expect(c.from.length, c.name).toBeGreaterThan(0);
+    }
+  });
+
+  it('covers every action the Coach has today, once', () => {
+    // A new Coach action that is not in the list fails to compile here.
+    const coach: Record<Proposal['name'], true> = { set_target: true, remember: true, forget: true, shorten_workout: true, check_in: true,
+      close_check_in: true, quiet_check_ins: true, log_water: true, log_weight: true, move_session: true, skip_sessions: true, log_food: true,
+      fix_food: true, log_set: true, undo_set_log: true };
+    const mapped = COMMANDS.flatMap((c) => (c.coach ? [c.coach] : []));
+    expect([...mapped].sort()).toEqual(Object.keys(coach).sort());
+  });
+
+  it('the live-workout commands are the core\'s alone (every one has a case in journal-cases.json, checked there)', () => {
+    for (const c of COMMANDS.filter((x) => x.owner === 'core')) expect(c.coach, c.name).toBeUndefined();
+    expect(COMMANDS.filter((x) => x.owner === 'core').map((c) => c.name)).toEqual(['workout.start', 'set.done', 'set.adjust', 'rest.add', 'rest.skip',
+      'undo.last', 'workout.edit', 'workout.finish', 'rest.alarm', 'rest.alerted']);
+  });
+
+  it('only the system can say a rest is over', () => {
+    expect(BY_NAME.get('rest.alarm')!.from).toEqual(['system']);
+    expect(BY_NAME.get('rest.alerted')!.from).toEqual(['system']);
+  });
+});
+
+describe('the example requests (src/contracts/examples/commands.json)', () => {
+  for (const r of file.valid) it(`accepts ${String(r.requestId)} (${String(r.command)})`, () => expect(readRequest(r)).toMatchObject({ ok: true }));
+  for (const x of file.invalid) it(`turns away: ${x.why}`, () => expect(readRequest(x.request)).toMatchObject({ ok: false }));
+});
+
+describe('running an engine command', () => {
+  const open: Engine[] = [];
+  afterEach(() => { open.splice(0).forEach((e) => e.close()); });
+  const at = Date.parse('2026-12-07T09:00:00+01:00');
+
+  it('goes through the Coach\'s checked pipeline, as one Undo-able action named by the request id', async () => {
+    const { e } = await fresh({ c: clock(at) });
+    open.push(e);
+    const r = { requestId: 'tap-water-1', command: 'water.log', source: 'screen', atWall: at, params: { ml: 250 } };
+    const a = await runEngineCommand(e, r, { now: at, tz: TZ });
+    expect(a).toMatchObject({ status: 'accepted', actionId: 'tap-water-1' });
+    expect(e.all('water').map((w) => w.ml)).toEqual([250]);
+    // the same request again gets the first answer, not a second glass
+    expect(await runEngineCommand(e, r, { now: at, tz: TZ })).toEqual(a);
+    expect(e.all('water')).toHaveLength(1);
+    await e.undo('tap-water-1');
+    expect(e.all('water')).toHaveLength(0);
+  });
+
+  it('refuses a live-workout command and an invalid request without touching anything', async () => {
+    const { e } = await fresh({ c: clock(at) });
+    open.push(e);
+    const live = { requestId: 'd', command: 'set.done', source: 'screen', atWall: at, atMono: 1, workoutId: 'w', forRev: 1, params: { setId: 's' } };
+    expect(await runEngineCommand(e, live, { now: at, tz: TZ })).toMatchObject({ status: 'refused' });
+    expect(await runEngineCommand(e, { requestId: 'w', command: 'water.log', source: 'lock', atWall: at, params: { ml: 250 } }, { now: at, tz: TZ })).toMatchObject({ status: 'refused' });
+    expect(e.actions()).toHaveLength(0);
+  });
+});

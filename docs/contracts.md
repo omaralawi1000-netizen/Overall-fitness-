@@ -1,0 +1,104 @@
+# The three shared contracts (DRAFT)
+
+**Status: DRAFT, 6 Dec 2026.** Drafted in Stage 0, checkpoint 1 of `docs/MASTER-PLAN.md` (section 7). They stay draft
+until the native session (thread "Prove the native core", on the PC) and the Coach thread sign them off at
+checkpoint 2, after the rehearsals. Until then other threads may only build throwaway examples on them.
+
+**Owner:** the thread "Draft the shared contracts". Nobody else edits these files; others ask (MASTER-PLAN.md section 13).
+
+Where the plan and this file differ, the plan wins, except for the decisions listed below, which are this owner's
+calls and wait for sign-off.
+
+## What they are, in short
+
+Three formats meet in the middle of the app. Every screen, the lock screen, the watch, the Coach and voice talk
+through them, so they can never disagree.
+
+| Contract | What it is | Code | Runnable examples | Tests |
+|---|---|---|---|---|
+| The command list | Every named change to his data, who decides it, its parameters, its Undo | `src/contracts/commands.ts`, `src/contracts/run.ts` | `src/contracts/examples/commands.json` | `tests/contracts/commands.test.ts` |
+| The workout journal | The running workout's ordered list of what happened, and the core's saved state | `src/contracts/journal.ts` (formats and the core's rules), `src/contracts/record.ts` (the engine records lines into history) | `src/contracts/examples/journal-cases.json` | `tests/contracts/journal.test.ts`, `tests/contracts/record.test.ts` |
+| The day snapshot | One small file about today, for the widget, the watch's idle screen and Coach notices | `src/contracts/snapshot.ts` | `src/contracts/examples/day-snapshot.json` | `tests/contracts/snapshot.test.ts` |
+
+Shared: `src/contracts/format.ts` (every file carries `kind` and a `format` number; a newer side reads older files,
+an older side that meets a newer file leaves it alone and says "update Aven").
+
+The JSON example files are the part the Kotlin side runs too. The TypeScript in `src/contracts/` is the reference:
+the Kotlin core must give the same answer on every case in `journal-cases.json` and accept or turn away the same
+requests in `commands.json`.
+
+## 1. The command list
+
+- Every command has a name (`area.verb`, for example `set.done`, `water.log`), a plain description, an owner, its
+  parameters with their ranges, how it is undone, and the surfaces allowed to send it.
+- **Two owners.** `core`: the live workout (Start, Done, change the next set, +30, Skip, Undo, edit, Finish, and the
+  rest timer's own two). The native core decides those. `engine`: everything else, decided by today's tested Coach
+  pipeline (validate, check against the data as it is, apply as one Undo-able action, verify by reading back).
+- **One envelope for every request:** `requestId`, `command`, `params`, `source` (screen, lock, watch, coach, voice,
+  system), `atWall`. Core commands also carry `workoutId`, `forRev` (the revision the button was drawn for) and
+  `atMono` (time since the phone started).
+- **The request id is the button.** Each drawn button gets its own id. A retry or a double tap of the same button
+  gets the first answer again, never a second change. For engine commands the request id is the action id.
+- All 15 of the Coach's actions are in the list (a new Coach action that is missing fails to compile in the test).
+  Until each has its own implementation they run through the Coach's pipeline (`run.ts`).
+
+## 2. The workout journal
+
+- **The core decides, once.** `decide(state, request)` accepts or refuses on the spot. An accepted request becomes one
+  journal line, saved in one step with the core's new state. Refusals: `stale` (made for an old revision),
+  `not_next`, `bad_value`, `nothing_to_log`, `nothing_to_undo`, `no_rest`, `old_ticket`, `not_due`, `finished`,
+  `other_workout`, `already_running`, `no_workout`, `invalid`.
+- **A line says what happened, fully,** so the engine never decides anything: the numbers a Done logged, the new
+  plan after a change, the whole list after an edit, which line an Undo reverted, the rest after the line, the alarm
+  to arm (before saving, beside the old one) and the one to cancel (after saving).
+- **The core's state** (`CoreState`) is the only thing the lock screen, the wrist and the workout screen draw a
+  running workout from: the sets, the rest (both clocks, its alarm ticket, its phase), the revision, the line number.
+- **Rests.** Timed on the time-since-start clock; the wall clock is kept for after a restart. A rest that runs out is
+  `owed` (alert owed), then `settled` once Android was asked to sound, or once it was too late (more than 20 seconds
+  past the end) and it was left quiet. `repair()` says what to do on every way back in: re-arm, end a rest nobody
+  recorded, ask again, or stay quiet.
+- **The engine's side** (`record.ts`): lines are recorded in order as one action each, with the id
+  `journal:<workoutId>:<seq>`; that id is the "last line recorded" note, saved in the same step. Reading twice
+  records nothing twice. A line that can't be recorded is parked with its reason, and every later line of that
+  workout waits behind it. A missing line stops recording the same way.
+
+The plan's worked examples (section 2.2's table) that belong to the core are cases in `journal-cases.json`: the
+delete-versus-wrist-Done race both ways, +30 on a rest whose alarm is about to fire, two Done taps, Undo then an old
+button, the wrist weight change then Done, Finish then anything. The engine-side ones (killed after Done but before
+history, a blocked line, a gap) are in `record.test.ts`.
+
+## 3. The day snapshot
+
+- One file, `kind: "aven.day"`: the day, today's number, the brief (headline of at most 60 characters, cut at a word),
+  the next thing to do with the action a tap starts, the workout he could start next, food, water and health.
+- **Written to a spare file and swapped in whole.** Never over a newer one, never over a file from a newer Aven.
+- **The running number** is the engine's own action counter when it was built, then the time it was built for. More
+  data wins; with the same data, the later build wins. So a background save that started before an app-open and
+  finishes after it can't replace the app-open's snapshot, and a surface ignores one older than what it shows.
+- **It never describes a running workout.** While the core runs one, every surface draws it from the core's state and
+  ignores the snapshot's `next` and `workout`.
+
+## Decisions made in this draft (wait for sign-off)
+
+1. **The rest timer's own lines don't raise the revision.** The plan says every accepted line raises it. Then a Done
+   tapped in the same second a rest ends would be refused as stale. `rest.alarm` and `rest.alerted` change no set, so
+   they keep the revision (they still get a line number). Every other line raises it.
+2. **"Skip" means skip the rest** (`rest.skip`). Removing a set is an edit.
+3. **Undo walks back Done, set changes and edits**, one at a time. +30, Skip and Finish can't be undone from the
+   workout (the time has passed); after Finish the engine's normal Undo works on history.
+4. **Alarm tickets are `<workoutId>#<revision>`.** Never reused, since revisions only go up and workout ids are unique.
+5. **The last set starts no rest.**
+6. **The snapshot's running number is the engine's action counter**, not a separate counter: no extra write, can't drift.
+7. **Today's number is kcal left** (kcal logged when no target is set). A guess until the home's look is settled.
+
+## Open points for checkpoint 2
+
+- **Phone restart** (native session): the time-since-start clock starts again, so `repair()` covers the same boot
+  only. The restart path is designed with S1b and E7.
+- **Where the core keeps its journal and answers** (native session): SQLite or files, the native side's choice; the
+  JSON shapes here are the contract. Lines and answers are cleared a week after their workout is closed and in history.
+- **The Coach logging a set by words during a running workout** (Coach thread): today `set.log` writes to the engine.
+  While the core owns the workout it must become `set.done`, `set.adjust` or `workout.edit` sent to the core.
+- **The engine working out an edit without saving** (plan 2.2): the core takes the whole resulting list; the helper
+  that works it out from today's training functions is not written yet.
+- **The Coach's notice door** (plan 3.4) shares the core's store but is not one of these three contracts.
