@@ -26,3 +26,7 @@ export const useFrost = () => useContext(Frost);
 /** How far a widget is moved down while it rises into place (see Rise in Home), so its frost moves with it. */
 export const RiseShift = createContext<SharedValue<number> | null>(null);
 export const useRiseShift = () => useContext(RiseShift);
+
+/** How far the widget around it has risen into place, 0 to 1 (Rise in Home), so what is inside can draw in with it. */
+export const Arrived = createContext<SharedValue<number> | null>(null);
+export const useArrived = () => useContext(Arrived);

@@ -1,13 +1,13 @@
 // The app's look in one place: every screen outside the home takes its colours, type, glass and spacing from here, so a
-// new look drops in by changing this file alone. Today it points at the home's first finish (home/look.ts), which Omar
-// has not approved; the home thread owns the look and redoes it (6 Dec: "Just do it the way you think would be
-// beautiful"). Motion lives in ../../motion/tokens.ts.
+// new look drops in by changing this file alone. It points at the home's look (home/look.ts, redesigned 6 Dec after
+// "Just do it the way you think would be beautiful"; not approved yet): the same white frost with a lit rim, the same
+// shadow, one colour per part of the day (DATA) and thin big numbers. Motion lives in ../../motion/tokens.ts.
 import { useEffect, useState } from 'react';
-import { F, INK, WALLPAPERS, type Ink, type Tone } from '../home/look';
+import { DATA, F, INK, WALLPAPERS, type Ink, type Part, type Tone } from '../home/look';
 import { skyAt, type Sky } from '../home/brief';
 
-export { F };
-export type { Ink, Tone };
+export { DATA, F };
+export type { Ink, Part, Tone };
 
 /** Sizes in dp. */
 export const SIZE = {
@@ -33,7 +33,8 @@ export const TYPE = {
   label: { fontFamily: F.medium, fontSize: 14, letterSpacing: -0.1 },
   small: { fontFamily: F.regular, fontSize: 13, lineHeight: 18 },
   tab: { fontFamily: F.medium, fontSize: 11, letterSpacing: 0.1 },
-  number: { fontFamily: F.light, fontVariant: ['tabular-nums' as const] },
+  /** big numbers (40 and up) are thin; smaller ones use `body` with tabular-nums */
+  number: { fontFamily: F.thin, fontVariant: ['tabular-nums' as const] },
 } as const;
 
 export interface Look {
@@ -63,8 +64,8 @@ function lookFor(sky: Sky): Look {
     sky, tone: w.tone, ink, backdrop: w.blur, base: w.base,
     veil: light ? 'rgba(255,255,255,0.22)' : 'rgba(8,6,28,0.32)',
     card: light
-      ? { fill: 'rgba(255,255,255,0.62)', edge: 'inset 0px 1px 0px rgba(255,255,255,0.9), inset 0px 0px 0px 1px rgba(255,255,255,0.35)', shadow: '0px 14px 34px -12px rgba(18,26,56,0.22)' }
-      : { fill: 'rgba(36,28,82,0.55)', edge: 'inset 0px 1px 0px rgba(255,255,255,0.22), inset 0px 0px 0px 1px rgba(255,255,255,0.08)', shadow: '0px 14px 34px -12px rgba(2,0,14,0.5)' },
+      ? { fill: 'rgba(255,255,255,0.62)', edge: ink.edge, shadow: ink.shadow }
+      : { fill: 'rgba(36,28,82,0.55)', edge: ink.edge, shadow: ink.shadow },
     bar: light
       ? { fill: 'rgba(246,248,255,0.86)', edge: 'inset 0px 1px 0px rgba(255,255,255,1), inset 0px 0px 0px 1px rgba(255,255,255,0.5)', shadow: '0px 18px 40px -10px rgba(18,26,56,0.32), 0px 2px 8px rgba(18,26,56,0.08)', active: 'rgba(18,26,46,0.08)' }
       : { fill: 'rgba(30,24,70,0.86)', edge: 'inset 0px 1px 0px rgba(255,255,255,0.26), inset 0px 0px 0px 1px rgba(255,255,255,0.10)', shadow: '0px 18px 40px -10px rgba(2,0,14,0.6), 0px 2px 8px rgba(2,0,14,0.2)', active: 'rgba(255,255,255,0.14)' },
