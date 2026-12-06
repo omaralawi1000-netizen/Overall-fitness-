@@ -438,11 +438,15 @@ function Brief({ m, place, ink, y, calmEnd, top, shrink }: {
   );
 }
 
-/** Widgets going up under the status bar fade into the room there instead of showing sharp half-cut text. */
+/** Widgets going up under the status bar fade into the sky there instead of showing half-cut text behind the clock: all
+ * but solid behind the clock itself, then easing out below it (at 28 tall and 90 % at the top, text still showed
+ * behind the clock on the emulator, 6 Dec). */
 function TopFade({ y, calmEnd, fade }: { y: SharedValue<number>; calmEnd: number; fade: string }) {
   const insets = useSafeAreaInsets();
+  const h = insets.top + 56;
+  const clockEnd = Math.round((insets.top / h) * 100);
   const shade = useAnimatedStyle(() => ({ opacity: interpolate(y.value, [calmEnd * 0.5, calmEnd * 0.85], [0, 1], Extrapolation.CLAMP) }));
-  return <Animated.View pointerEvents="none" style={[{ position: 'absolute', top: 0, left: 0, right: 0, height: insets.top + 28, backgroundImage: `linear-gradient(to bottom, ${fade}E6, ${fade}00)` }, shade]} />;
+  return <Animated.View pointerEvents="none" style={[{ position: 'absolute', top: 0, left: 0, right: 0, height: h, backgroundImage: `linear-gradient(to bottom, ${fade}FA 0%, ${fade}F0 ${clockEnd}%, ${fade}00 100%)` }, shade]} />;
 }
 
 /**

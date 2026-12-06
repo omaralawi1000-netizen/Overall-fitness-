@@ -69,6 +69,10 @@ Asked whether design threads should keep using it, Omar said: "No, delete that."
 
 ## Entries
 
+### 6 Dec 2026, about 16:50: no more picking from other apps; keep improving his own look
+He marked 16 real home screens from other apps, then dropped the approach (his words, relayed in the project chat): "You already know what I like... the look I want right now is very good. Is honestly unique and actually amazing... We just have to keep improving." His marks (shared folder, `aven2/home-picks-2026-12-06/picks.md`): 13 of 16 a no, every dense table a no; on Oura, "I like it, but I want it done in a much better way"; his one love, a small frosted pill over a full-screen wallpaper.
+Reading: Places full screen with the app on top is his look, confirmed. Improve it, don't restart it. What pulls him: a full picture behind, one small glass piece on top, little text. Five ways for the app to sit on the photo were described to him in words; none is picked yet, so no new surface until he picks.
+
 ### 6 Dec 2026, 15:40: design first, and a Health section
 His words, after a guess at where the home and Train are heading: "It needs to be dynamic, like from the coach. But first, we need to set up the design first. We need to set up the design first before we talk about how things are going to work. And like what the, what the brief is from the thing. I need to have an, you know, a health or something section. I don't know if that's the train section, but because you, of course, forgot. I believe you forgot, but, this is going to sync all my data from my watch and, you know, based on my data, help me with everything. That's why."
 Reading: settle the look before the behaviour; the brief is written by the Coach from his data. The app needs a Health section for his watch's data, and the home has to have room for it (sleep, steps, heart added to both versions).

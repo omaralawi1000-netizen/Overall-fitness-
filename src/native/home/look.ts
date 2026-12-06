@@ -50,15 +50,17 @@ export const INK: Record<Tone, Ink> = {
   light: {
     sky: '#121A30', skySoft: 'rgba(18,26,48,0.84)',
     scrim: 'linear-gradient(180deg, rgba(255,255,255,0.44) 0%, rgba(255,255,255,0.21) 55%, rgba(255,255,255,0) 100%)',
-    // White frost: enough white, over a picture with its colour brought back, that the picture behind turns to light,
-    // never to a beige or grey slab. At 44 % with no boost, his barley field turned the glass a muddy beige on his phone
-    // (6 Dec); this was picked over all 13 places by day on the PC.
-    tint: 'rgba(255,255,255,0.56)', frost: 'saturate(1.7) brightness(1.06)',
+    // White frost, the same cool white as the app's tab bar, so the two read as one material: enough of it that the
+    // picture behind turns to light, never to a beige or grey slab, with the picture's colour and light brought back
+    // in what shows through. At 44 % his barley field turned the glass a muddy beige on his phone (6 Dec); at 56 % with
+    // the colour boost it still went beige over the field in the late afternoon on the emulator (184,172,166 against
+    // the tab bar's 220,219,224), so it went whiter and cooler.
+    tint: 'rgba(246,248,255,0.76)', frost: 'saturate(1.5) brightness(1.14)',
     sheen: 'linear-gradient(180deg, rgba(255,255,255,0.42) 0%, rgba(255,255,255,0.10) 34%, rgba(255,255,255,0) 64%, rgba(255,255,255,0.08) 100%)',
     edge: 'inset 0px 1px 0px rgba(255,255,255,0.95), inset 0px 0px 0px 1px rgba(255,255,255,0.42), inset 0px -1px 0px rgba(255,255,255,0.20)',
     shadow: '0px 26px 50px -18px rgba(14,22,50,0.34), 0px 3px 10px -3px rgba(14,22,50,0.10)',
     ink: '#0E1528', soft: 'rgba(14,21,40,0.72)', faint: 'rgba(14,21,40,0.50)', track: 'rgba(14,21,40,0.08)',
-    button: '#0E1528', buttonInk: '#FFFFFF', chip: 'rgba(255,255,255,0.62)', chipEdge: 'inset 0px 1px 0px rgba(255,255,255,1), 0px 2px 6px rgba(14,22,50,0.10)',
+    button: '#0E1528', buttonInk: '#FFFFFF', chip: 'rgba(255,255,255,0.9)', chipEdge: 'inset 0px 1px 0px rgba(255,255,255,1), inset 0px 0px 0px 1px rgba(14,21,40,0.05), 0px 2px 8px rgba(14,22,50,0.13)',
   },
   dark: {
     sky: '#FFFFFF', skySoft: 'rgba(255,255,255,0.84)',
