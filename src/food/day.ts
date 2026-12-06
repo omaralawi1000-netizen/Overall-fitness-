@@ -149,7 +149,9 @@ export const toQty = (d: Dial, amount: number): Quantity =>
 
 /** The amount to start from: what you logged of this food last time, else its first real portion, else 100 g/ml. */
 export function startQty(food: Food, records: AnyRecord[] = []): Quantity {
-  const last = live<FoodLog>(records, 'food').filter((r) => r.foodRef === food.id).sort((a, b) => b.at - a.at)[0];
+  // a food only the log knows, without a library id (old Aven), goes by its name, as recent.ts builds it
+  const mine = (r: FoodLog) => (r.foodRef ? r.foodRef === food.id : food.id === `log:${r.name}`);
+  const last = live<FoodLog>(records, 'food').filter(mine).sort((a, b) => b.at - a.at)[0];
   if (last) {
     // last time's amount, only if this food can still measure it (an own food switched from g to ml can't)
     const fits = (q: Quantity) => (preview(food, q) ? q : null);

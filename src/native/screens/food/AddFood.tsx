@@ -43,7 +43,8 @@ export function foodOfLog(rec: FoodLog, records: AnyRecord[]): { food: Food; reb
   if (rec.foodRef) {
     const own = savedItems(records).find((i) => i.id === rec.foodRef);
     const f = own ? itemFood(own) : foodById(rec.foodRef);
-    if (f && preview(f, qtyOfLog(rec, f))) return { food: f, rebuilt: false };
+    const q = f && qtyOfLog(rec, f);
+    if (f && q && preview(f, q)) return { food: f, rebuilt: false };
   }
   // gone from the library (an old import, an AI estimate): its numbers per 100 from what was logged, when grams are known
   const amount = rec.grams ?? rec.ml;
@@ -52,13 +53,15 @@ export function foodOfLog(rec: FoodLog, records: AnyRecord[]): { food: Food; reb
   const food: Food = { id: rec.foodRef ?? `log:${rec.id}`, name: rec.name, source: rec.dataSource === 'off' ? 'product' : 'own', basis: rec.grams !== undefined ? 'g' : 'ml', per100, portions: [], ...(rec.estimated ? { estimated: true } : {}) };
   return { food, rebuilt: true };
 }
-/** What's on the dial for a logged food: grams as logged, or its portion. */
-function qtyOfLog(rec: FoodLog, food: Food): Quantity {
+/** What's on the dial for a logged food: grams as logged, or its portion; null when the food's own unit wasn't logged. */
+function qtyOfLog(rec: FoodLog, food: Food): Quantity | null {
   const p = rec.portion;
   if (p.unit === 'g' || p.unit === 'ml') return { amount: p.amount, unit: p.unit };
   const match = food.portions.find((x) => (x.labelDa ?? x.label) === p.label || x.label === p.label);
   if (p.unit === 'portion' && match) return { amount: p.amount, unit: 'portion', portionId: match.id };
-  return { amount: rec.grams ?? rec.ml ?? 100, unit: food.basis };
+  // the amount in the food's own unit (an ml food's logged ml, never its grams labelled as ml)
+  const amount = food.basis === 'ml' ? rec.ml : rec.grams;
+  return amount && amount > 0 ? { amount, unit: food.basis } : null;
 }
 
 /** Where a food logged on another day is placed in time: the meal's usual hour that day. */
@@ -160,7 +163,7 @@ function AddFood({ first, meal, day, close }: { first: Page; meal: string; day?:
           onDone={(qty, m) => log([{ food, qty, meal: m }])} />;
       }
       case 'edit': {
-        const initial = qtyOfLog(page.rec, page.food);
+        const initial = qtyOfLog(page.rec, page.food) ?? { amount: 100, unit: page.food.basis };
         return <Amount food={page.food} initial={initial} meal={page.rec.meal} mode="edit" look={look}
           onRemove={() => done(run(engine, removeFoods([page.rec]), onUndoable))}
           onDone={(qty, m) => {
