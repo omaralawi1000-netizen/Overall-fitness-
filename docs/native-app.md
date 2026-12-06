@@ -131,3 +131,79 @@ Omar, 6 Dec: "Can't you just build the whole app? ... I don't want to keep corre
 
 ## Score before going ahead (3 Dec, Claude)
 7 of 10. The libraries are the ones measured at 120 Hz on his phone, the physics are Apple's measured numbers with tests, and nothing here fixes a look he hasn't approved. Biggest weakness: none of it has been felt on his phone yet in the form of a real app. A real app has navigation, many glass layers, a keyboard and long lists, and the drag fix is likely, not proven. The placeholder screen is the first check of that; real screens will be the real one.
+
+## State on 6 Dec evening, and the list the remake has to beat
+Omar checked the assembled app on his phone on 6 Dec (19:12): "nothing is absolutely polished about the app. I need you to
+make the app again. After you've decided on the home screen look, we have to make the app." So the second phone install
+was **not** done; his phone still has the first assembled build. Everything is pushed to `claude/project-thread-uqsbg8`
+(last: `de228d5`, the Living Coach merge, the Codex fixes, the Coach in the app's one language, the workout's glass mini
+bar). **What carries over** into the remake: everything under the surface (engine, data and backups, food logic and
+counting, workout logic, the Coach, navigation, gestures and springs, the build setup). **What gets redone**: every
+screen's surface, in the one look being settled in the home-concepts thread (DESIGN.md).
+
+Walked screen by screen on the emulator (`emulator-5554`, night wallpaper, a live workout running), looking at it as he
+would. Every item is something you can see; the remake is done when none of them is true.
+
+**Everywhere**
+- **Materials are mixed.** Painted-frost cards (lighter at the bottom), see-through bars with no blur (the tab bar, the
+  workout bar, Food's add bar), solid near-black page headers, a white solid Coach button, dark solid Train cards. No two
+  surfaces on one screen are the same glass.
+- **Bars stack and see-through text collides.** On Food three bars pile up at the bottom (add food, the workout, the tab
+  bar); the meal cards behind them read through ("Breakfast", "Add to breakfast", "Lunch" over "Add food" and "Workout").
+  On Train the last Recent row reads through the workout bar. The collapsed page title ("Today", "You") is a dark band
+  the content shows through ("22 g Protein", "Your data" behind the title). Pages don't leave room to scroll their last
+  card clear of the bars, and content runs under the system navigation (a white card edge peeks under Food).
+- **The workout bar doesn't belong to the tab bar.** It runs edge to edge with square bottom corners, while the tab bar
+  is an inset pill with a separate circle beside it; two widths, two shapes, a gap between.
+- **Buttons have five styles**: white pills (Log food, Bring in a backup, Pick a folder), tinted pills (Turn off, Undo),
+  an outlined pill (That's everything I ate), green circles (workout open, log set) and a plain text row (+ Add to
+  lunch). Nothing says which is the main action.
+- **Type has no system.** Thin huge numerals (home headline, Food's 126), bold page titles (Train, Today, You), spaced
+  capitals on some kickers only (BACK TO YOUR WORKOUT, BACK SQUAT), grey section labels (Routines, Recent, For building).
+- **Numbers are written two ways**: "2,474" on the home, "2 474" on Food. Food shows "≥ 126 kcal".
+- **Each screen has a different picture**: barley field on the home, a dusk blur on Train, Food, You and the Coach,
+  mountains in the workout, at the same hour.
+- **Tab switches cross-fade** with the old page dimmed on top of the new one; the tab bar's pill slides on its own.
+- **No buttons in the tab bar for actions**: Omar wants the bar to carry buttons too ("The navbar needs also buttons. Use
+  logic.").
+
+**Home**
+- The brief contradicts itself: "Training done." while a workout is running (1:03:09 on the bar), and the week row says
+  "Rest · Done today".
+- One number three times: 2,474 kcal in the headline sentence, the Dinner card and the Food column.
+- Mixed framings side by side: Food "2,474 kcal left", Protein "22 g of 170 g", the headline "148 g of protein left".
+- The date line carries the wallpaper's name ("Sunday 6 December · Barley field").
+- Half the first screen is empty sky; the brief is not "at the top left" where he asked for it.
+- The weight row shows an empty dotted line (no trend); the Health row is a placeholder ("Connect your watch").
+- Week dots in three colours (green, blue, green) with no meaning shown.
+
+**Train**
+- The live workout shows twice: a "Back to your workout" card at the top and the workout bar at the bottom, both
+  "Workout 1:03".
+- The default name "Workout" everywhere; Recent mixes "Push" and "Workout" sessions with volumes (750 kg) that mean
+  nothing at a glance.
+- The "Back to your workout" card is solid near-black, the routine card frosted purple: two materials one under the other.
+
+**Food**
+- The bottom stack described above; the add bar floats over the meal cards instead of belonging somewhere.
+- The day strip is a different design from the home's week row (numbers and a pill vs. letters and dots).
+- Carbs and Fat show a bare dash; "Up to 2 474 left" and "Goal 2 600" sit under a "Logged so far" number.
+- The credits line ("Food data DTU Food · Open Food Facts") runs under the tab bar.
+
+**You**
+- Only backup and a "For building · Lab" row: no profile, goals, units or settings. Developer words ("46 records on this
+  phone", "Saved copies… 6 records").
+- A paragraph of backup explanation in the middle of the card; four buttons in two styles.
+
+**Coach**
+- The data line under the title ("4 workouts · 5 foods logged") reads like a debug line.
+- The header band has visible grain; while the sheet rises, the page behind shows through its top.
+- A log receipt carries thumbs up and down; the send button is a grey blurred circle.
+
+**Workout (open)**
+- The strongest screen, but: the name is "Workout", the weight shows a thin "—" instead of last time's weight, the
+  "Log set" pill puts the dots, the words and the tick in one row so it's unclear what to press, and the mountains
+  don't match the home's picture.
+
+Not judged here: smoothness and blur (the emulator runs at 60 Hz and draws blur differently; those are judged on his
+phone).
