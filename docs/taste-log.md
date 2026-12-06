@@ -79,6 +79,16 @@ Asked whether design threads should keep using it, Omar said: "No, delete that."
 
 ## Entries
 
+### 6 Dec 2026: concept 10, Calm with glass pills (shown, waiting on him)
+The answer to "needs pills... something in... too much text" on 9. Same page, tab 10 (https://claude.ai/artifact/UDBjibwVqZHXYET7NV2UmQ).
+- Kept from 9: date and place name, the number standing behind the skyline, the place melting into frost below the horizon.
+- Cut: the verdict-and-reason paragraph and the facts row. The Coach says one line of three or four words with a small spark mark ("Eat before you pull." / "Rows go up today." / "Screens off by 23:15.").
+- Added: two small one-line glass pills sized to their words (Pull 16:30 + sleep; protein ring + sleep; Rows +4 kg + protein ring) and one bigger live pill that changes through the day and holds the button (Log food / Start / Remind 23:15). Dark smoked glass by day, like the Setgraph lock-screen pill he loved; after dusk the glass lets the place's colour through. A catchlight on top and a soft shadow under each, no even outline.
+- Claude 8, GPT 7.4 (before its three fixes: night copy that leads to the button, catchlight instead of outline, one-line pills). GPT: answers all three points; small pills read as "badges, not glass" over field and bay before the fix.
+- Weakness: three glass objects at the bottom is the limit before it turns into the photo-plus-boxes look he refused; by day the pills look grey over the pale water.
+- No 10b: the coordinator's mix (9 + pills from 4, far less text) was the straight answer; nothing better came up.
+His reaction: pending.
+
 ### 6 Dec 2026: concept 9, Oura's calm done the Aven way (shown, waiting on him)
 Asked for at 18:00: "Can you try to copy Aura style, but make it different?" Earlier the same day, on the Oura screenshot (mountain photo, one big score in it, dark fade below): "I like it, but I want it done in a much better way." Same page, tab 9 (https://claude.ai/artifact/UDBjibwVqZHXYET7NV2UmQ).
 - What makes Oura's home work, read from the saved screenshots (`aven2/design-inspiration-2026-11-02/`): one state of the day; a fixed order (number, verdict, reason, one action); calm centred type with lots of air; the photo dissolving into the content area, so text needs no card.
@@ -86,7 +96,7 @@ Asked for at 18:00: "Can you try to copy Aura style, but make it different?" Ear
 - Left out on purpose so it is not Oura: rings, arcs, score bubbles, serif, crown, a 0 to 100 score, the fade to black.
 - Claude 8, GPT 7.6 (scored before its three fixes: a night button, the place name beside the date, a paler day frost). GPT: "clearly not Oura... the mountain cutting into the 98 is more distinctive than any glass effect"; "not yet" better than Oura on making the next step clear. Weakness: the most familiar layout on the page; the place talks less than in 5 or 7; by day the frost hides the lake's reflection.
 - One take only: a second one (everything in the frost, Oura's exact order) blurred half of each place and read as a copy.
-His reaction: pending.
+His reaction (18:25, dictated): "Actually, this is not bad, but it needs pills. It needs something in. And there's too much text. What do you think we should do with it?"
 
 ### 6 Dec 2026: three more home concepts, bolder (shown, waiting on him)
 Asked for after round 1: "can you try to be a little more creative, give me three more". Same page, tabs 6 to 8 (https://claude.ai/artifact/UDBjibwVqZHXYET7NV2UmQ). Rule for this round: ideas only this app can do, because of the live places and the Coach; no rearranged cards, sheets or pills.
