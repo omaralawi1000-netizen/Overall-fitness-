@@ -37,7 +37,7 @@ import { MemorySheet } from './MemorySheet';
 import { Dots, Icon, Rise } from './parts';
 
 /** The answer's own "Did in the app: …" line, shown as rows under the answer instead */
-const stripDid = (text: string, did: number) => (did ? text.replace(/\n\n(?:Did in the app|Gjort i appen): [^\n]*$/, '') : text);
+const stripDid = (text: string, did: number) => (did ? text.replace(/(?:^|\n\n)(?:Did in the app|Gjort i appen): [^\n]*$/, '') : text);
 const SKIPPED_DATA = 'a2:coach.aven';
 /** a deeper green than the home's "next" so the white tick reads on it; a warm amber for a failed answer */
 const DONE = '#1F7A5C', WARN = '#E09A2D';
@@ -330,7 +330,8 @@ function Answer({ m, s, ink, fill, t, rise, canMore, canThinkDeeper, moreOn, why
 }) {
   const a = m.a!;
   // a new answer arrives paragraph by paragraph; the rows and buttons come in after its last line
-  const parts = stripDid(m.text, a.did.length).split(/\n{2,}/);
+  // an on-device log's text is only its receipt: then the rows below are the whole answer
+  const parts = stripDid(m.text, a.did.length).split(/\n{2,}/).filter((p) => p.trim());
   const step = (i: number) => Math.min(i, 10) * 90;
   const after = step(parts.length);
   const safeWeb = (a.webSources ?? []).flatMap((w) => {

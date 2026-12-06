@@ -5,7 +5,7 @@
 // 4. Red-flag safety coverage (EN + DA) with zero false positives on soreness, resolved, denied, or hypothetical questions.
 // 5. Verified DTU/OFF/custom catalog resolution on `log_food`, zero negative nutrients in `allFoods()`, integer kcal on `fix_food`, glued plurals.
 // 6. Sonnet 5.5 on `deep`, real `thinkDeeper` on Opus `big`, due check-in delivery, receipt recovery, and verified `buildChartData`.
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { apply, check } from '../../src/coach/actions';
 import { COACH_BRAINS } from '../../src/coach/brains';
 import { buildChartData } from '../../src/coach/chart-data';
@@ -295,6 +295,24 @@ describe('Sonnet deep tier, Think deeper escalation, check-in delivery, receipt 
     if (!deeper.ok) throw new Error(deeper.error);
     expect(seen[1]).toEqual({ model: COACH_BRAINS.big, effort: 'high' });
     expect(deeper.msg.a?.tier).toBe('big');
+    e.close();
+  });
+
+  it('offers neither Think deeper nor More on an answer that changed data, so a tap can never log it twice', async () => {
+    const { e, c } = await fresh();
+    const ask = vi.fn<Ask>(async () => ({ reply: { say: 'Logged.', actions: [{ how: 'do', name: 'log_water', ml: 250 }] }, usd: 0.005, ms: 10 }));
+    const chat = coachChat({ engine: () => e, kept: memoryKept(), ask, lang: () => 'en', tz: () => TZ, now: c.now });
+    chat.mine('Log 500 ml water');
+    const local = await chat.answer('Log 500 ml water');
+    if (!local.ok) throw new Error(local.error);
+    expect(local.msg.a?.model).toBe('on-device');
+    expect(chat.canThinkDeeper(local.msg.id)).toBe(false);
+    expect(chat.canMore(local.msg.id)).toBe(false);
+    chat.mine('Log 250 ml of water and tell me my total today');
+    const asked = await chat.answer('Log 250 ml of water and tell me my total today');
+    if (!asked.ok) throw new Error(asked.error);
+    expect(asked.msg.a?.did.length).toBeGreaterThan(0);
+    expect(chat.canThinkDeeper(asked.msg.id)).toBe(false);
     e.close();
   });
 

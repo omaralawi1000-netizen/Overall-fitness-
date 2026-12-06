@@ -206,10 +206,11 @@ export function coachChat(o: ChatOptions) {
     /** an answer is on its way: a new message waits, and the talk can't be cleared under it (Codex, PR #144) */
     get busy() { return busy; },
     get guest() { return !!talk.guest; },
-    canMore: (id: string) => last?.id === id && !card(id)?.more && !card(id)?.transient,
+    canMore: (id: string) => last?.id === id && !card(id)?.more && !card(id)?.transient && card(id)?.model !== 'on-device',
+    /** Never on an on-device reply or one that changed data: asking again would act again (a second water, a second set). */
     canThinkDeeper: (id: string) => {
       const c = card(id);
-      return !!c && !!c.said && !c.transient && (c.fellBack || c.tier !== 'big');
+      return !!c && !!c.said && !c.transient && c.model !== 'on-device' && !c.did.length && (c.fellBack || c.tier !== 'big');
     },
 
     /** Whether this message can be answered locally on-device with no API key (e.g. set log, short workout, water/weight, emergency advice). */
