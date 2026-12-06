@@ -24,7 +24,7 @@ import { newId } from '../../engine/util';
 import { appleSpring } from '../../motion/physics';
 import { springs } from '../../motion/tokens';
 import { appEngine } from '../data/db';
-import { go, openFood, startWorkout, toast, weighIn } from '../nav';
+import { go, openCoach, openFood, startWorkout, toast, weighIn } from '../nav';
 import { useBottomRoom } from '../ui/Screen';
 import { setHomeGlass } from '../ui/theme';
 import { GlassBackdrop } from '../ui/Glass';
@@ -67,12 +67,13 @@ function act(what: string, d: HomeNumbers) {
   else if (what === 'Weigh in') weighIn();
   else if (what === 'Train') go('train');
   else if (what === 'Add water') addWater();
+  else if (what === 'Coach') openCoach();
 }
 const litres = (ml: number) => (ml / 1000).toLocaleString('en-GB', { maximumFractionDigits: 2 });
 
 export function Home({ lab }: { lab: ReactNode }) {
   const [e, setE] = useState<Engine | null>(null);
-  const [, bump] = useState(0);
+  const [tick, bump] = useState(0);
   const [showLab, setShowLab] = useState(false);
   const [shrink, setShrink] = useState(true);
   const [snap, setSnap] = useState(true);
@@ -97,7 +98,8 @@ export function Home({ lab }: { lab: ReactNode }) {
   const hour = new Date().getHours();
   const moments = useMemo<Moment[]>(
     () => (d.real ? [moment({ d, hour, when: d.dateLine }), ...exampleMoments(d)] : exampleMoments(d)),
-    [d.real, d.foodEntriesToday, d.kcalLogged, d.kcalLeft, d.kcalGoal, d.protein, d.proteinGoal, d.waterMl, d.waterGoalMl, d.workout?.name, d.trainedToday, d.weighedToday, hour], // eslint-disable-line react-hooks/exhaustive-deps
+    // again on every change to his data (tick), so Start never holds an old routine and no number goes stale
+    [e, tick, hour], // eslint-disable-line react-hooks/exhaustive-deps
   );
   // With his data it opens on now; without it, on the example nearest now.
   const [i, setI] = useState(() => (d.real ? 0 : hour < 11 ? 0 : hour < 17 ? 1 : 2));

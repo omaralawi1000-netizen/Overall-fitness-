@@ -2,10 +2,11 @@
 // 1. Withheld low-food-log average stripped BEFORE prompt + invented personal lift/weight/kcal blocked on empty profile.
 // 2. Stale `set_target` Apply card rejected when the affected target changed manually, while unrelated settings edits still pass.
 // 3. Native Home `homeNumbers` + `moment` agree with Coach on dayStartHour, nullable targets, logging gaps, cleared days & rotations.
-// 4. Red-flag safety coverage (EN + DA) with zero false positives on soreness, resolved, denied, or hypothetical questions.
+// 4. The Coach's rules as on main: no fixed red-flags rule and no automatic emergency reply (decision 6 Dec, docs/COACH.md §7).
 // 5. Verified DTU/OFF/custom catalog resolution on `log_food`, zero negative nutrients in `allFoods()`, integer kcal on `fix_food`, glued plurals.
-// 6. Sonnet 5.5 on `deep`, real `thinkDeeper` on Opus `big`, due check-in delivery, receipt recovery, and verified `buildChartData`.
+// 6. Haiku 5.5 on `deep` as on main, real `thinkDeeper` on Opus `big`, due check-in delivery, receipt recovery, and verified `buildChartData`.
 import { describe, expect, it, vi } from 'vitest';
+import { dayFood } from '../../src/food/totals';
 import { apply, check } from '../../src/coach/actions';
 import { COACH_BRAINS } from '../../src/coach/brains';
 import { buildChartData } from '../../src/coach/chart-data';
@@ -172,6 +173,15 @@ describe('Codex Blocker #3: Native Home agrees with Coach on targets, logging ga
     expect(rot.workout?.name).toBe('Lower B');
     expect(rot.foodEntriesToday).toBe(1);
     expect(rot.kcalLogged).toBe(130);
+    // the heading names the day the totals count, and today's mark in the week shows the rotation's workout (Codex, 6 Dec)
+    expect(rot.dateLine).toBe('Thursday 3 December');
+    expect(rot.week.find((w) => w.today)?.state).toBe('planned');
+    // Food reads an old planned-meal tap the way the home does: counted as its meal, once
+    await e.commit({ type: 'old', label: 'old', ops: [
+      { op: 'create', record: { id: 'pmx1breakfast', kind: 'food', day: '2026-12-03', name: 'meal:breakfast', meal: 'breakfast', dataSource: 'quick', portion: { amount: 1, unit: 'portion' }, estimated: false, nutrients: { kcal: 0, protein: 0, carbs: 0, fat: 0 } } as NewRecord },
+    ] });
+    expect(homeNumbers(e, lateNight, TZ).kcalLogged).toBe(650);
+    expect(dayFood(e.allRecords(), '2026-12-03', 4).sum.kcal).toBe(650);
 
     // Clearing today hides the workout cleanly
     await e.commit({ type: 'clear', label: 'clear', ops: [{ op: 'update', id: 'plan', set: { cleared: ['2026-12-03'] } }] });
@@ -258,6 +268,7 @@ describe('Deep tier as on main (Haiku), Think deeper escalation, check-in delive
     chat.mine('How should I adjust my nutrition this week?');
     const first = await chat.answer('How should I adjust my nutrition this week?');
     if (!first.ok) throw new Error(first.error);
+    expect(first.msg.a?.tier).toBe('deep');
     expect(seen[0].model).toBe(COACH_BRAINS.deep);
     expect(chat.canThinkDeeper(first.msg.id)).toBe(true);
     const deeper = await chat.thinkDeeper(first.msg.id);

@@ -124,7 +124,8 @@ export function homeNumbers(e: Engine | null, now = Date.now(), tz = deviceTz())
   const week: DayMark[] = Array.from({ length: 7 }, (_, i) => {
     const key = addDays(start, i);
     const day = weekdayOf(key);
-    const planned = !!plan && (plan.mode === 'weekly' ? !!routineOn(plan, key) : !plan.cleared.includes(key) && plan.overrides.some((o) => o.date === key));
+    // today shows the routine the card shows (a rotation's next one too); other days what the plan says for them
+    const planned = key === today ? !!routine : !!plan && (plan.mode === 'weekly' ? !!routineOn(plan, key) : !plan.cleared.includes(key) && plan.overrides.some((o) => o.date === key));
     const state = finished.has(key) ? 'done' : planned ? 'planned' : (plan?.activities[day]?.length ?? 0) > 0 ? 'sport' : 'rest';
     return { letter: LETTERS[day], state, today: key === today };
   });
@@ -133,7 +134,7 @@ export function homeNumbers(e: Engine | null, now = Date.now(), tz = deviceTz())
   const waterGoalMl = typeof t.waterMl === 'number' ? t.waterMl : null;
   return {
     real: true,
-    dateLine: dateLine(now),
+    dateLine: keyLine(today),
     foodEntriesToday: totals.entries,
     kcalLogged,
     kcalLeft: kcalGoal !== null ? Math.round(kcalGoal - kcalLogged) : null,
@@ -159,6 +160,12 @@ function healthToday(e: Engine, today: string): Health {
   const night = live<Sleep>(e, 'sleep').filter((s) => s.day === today).sort((a, b) => b.end - a.end)[0];
   const slept = night ? night.minutes ?? Math.round((night.end - night.start) / 60000) : day?.sleepMin ?? null;
   return { sleepMin: slept ?? null, steps: day?.steps ?? null, restHr: day?.restHr ?? null };
+}
+
+/** The heading for the day the totals count (before his day-start hour that is still yesterday). */
+function keyLine(day: string) {
+  const [y, m, d] = day.split('-').map(Number);
+  return new Date(Date.UTC(y, m - 1, d, 12)).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' });
 }
 
 function dateLine(now: number) {

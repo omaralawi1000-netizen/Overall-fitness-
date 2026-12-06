@@ -1,8 +1,8 @@
 // For the big decisions (finish, throw a workout away): hold, and the button fills from the left under the finger.
 // Let go early and the fill springs back; held to the end it commits with a firm buzz. A tap alone never commits.
 import type { ReactNode } from 'react';
-import { StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
-import Animated, { Easing, useAnimatedStyle, useSharedValue, withDelay, withSequence, withSpring, withTiming } from 'react-native-reanimated';
+import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
+import Animated, { Easing, interpolateColor, useAnimatedStyle, useSharedValue, withDelay, withSequence, withSpring, withTiming } from 'react-native-reanimated';
 import { GestureDetector, useLongPressGesture } from 'react-native-gesture-handler';
 import { scheduleOnRN } from 'react-native-worklets';
 import { press } from '../../../motion/tokens';
@@ -49,13 +49,15 @@ export function HoldButton({ text, onDone, ms = 650, tone = 'go', style, label, 
   const ink = tone === 'go' ? C.goInk : tone === 'stop' ? C.stop : C.ink;
   const fill = useAnimatedStyle(() => ({ transform: [{ scaleX: p.value }] }));
   const squeeze = useAnimatedStyle(() => ({ transform: [{ scale: sq.value }] }));
+  // quiet: the words turn to the green's own dark ink as the fill reaches them, so they stay readable at night (Codex, 6 Dec)
+  const words = useAnimatedStyle(() => ({ color: tone === 'quiet' ? interpolateColor(p.value, [0.3, 0.6], [ink, C.goInk]) : ink }));
   return (
     <GestureDetector gesture={hold}>
       <Animated.View accessible accessibilityRole="button" accessibilityLabel={label} style={[s.pill, { backgroundColor: base }, tone === 'quiet' && s.glass, style, squeeze]}>
         <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: fillC, transformOrigin: 'left center' }, fill]} />
         <View style={s.inner}>
           {children}
-          <Text style={[s.text, { color: ink }]}>{text}</Text>
+          <Animated.Text style={[s.text, words]}>{text}</Animated.Text>
         </View>
       </Animated.View>
     </GestureDetector>
