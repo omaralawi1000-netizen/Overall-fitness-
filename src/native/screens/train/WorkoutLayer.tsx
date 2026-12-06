@@ -8,7 +8,7 @@
 // the number pad, the exercise and set menus, and the picker for adding or swapping. Finish is held (a tap never ends a workout); the
 // summary then rises in the same sheet. Rules: docs/workout.md.
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { BackHandler, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
+import { BackHandler, StyleSheet, Text, TextInput, View, useWindowDimensions, type StyleProp, type TextStyle } from 'react-native';
 import Animated, { cancelAnimation, Extrapolation, FadeIn, FadeOut, interpolate, useAnimatedStyle, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
 import { GestureDetector, ScrollView, usePanGesture } from 'react-native-gesture-handler';
 import { scheduleOnRN } from 'react-native-worklets';
@@ -25,7 +25,7 @@ import { Icon } from '../../ui/Icon';
 import { Press } from '../../ui/Press';
 import { WALLPAPERS } from '../../home/look';
 import { Backdrop } from '../../ui/Screen';
-import { SIZE, useLook } from '../../ui/theme';
+import { SIZE, useBarLook, useLook, type Ink } from '../../ui/theme';
 import { provide, setMini, toast } from '../../nav';
 import { act, beginWorkout, onLayer, useNow, useTrain } from './data';
 import { canLog, ExerciseCard, onlyFor, type RowView } from './ExerciseCard';
@@ -51,17 +51,17 @@ function useStable<A extends unknown[]>(f: (...a: A) => void): (...a: A) => void
 }
 
 /** Name · clock, ticking on its own so the rest of the sheet doesn't redraw every second. */
-function Clock({ session, style }: { session: Session; style: object }) {
+function Clock({ session, style }: { session: Session; style: StyleProp<TextStyle> }) {
   const now = useNow(1000);
   return <Text style={[style, NUM]}>{clock(elapsedMs(session, now))}</Text>;
 }
-function MiniRest({ session, lang }: { session: Session; lang: Lang }) {
+function MiniRest({ session, lang, ink }: { session: Session; lang: Lang; ink: Ink }) {
   const C = useC();
   const s = useStyles(mk, C);
   const now = useNow(250);
   const left = restLeftMs(session.rest, now);
   if (left === null || left <= -OVER_MS) return null;
-  return <Text style={[s.miniRest, NUM, left <= 0 && { color: C.goText }]}>{left > 0 ? `${t(lang, 'rest')} ${clock(left + 999)}` : t(lang, 'go')}</Text>;
+  return <Text style={[s.miniRest, NUM, { color: left <= 0 ? C.go : ink.ink }]}>{left > 0 ? `${t(lang, 'rest')} ${clock(left + 999)}` : t(lang, 'go')}</Text>;
 }
 
 /** The exercise whose set was ticked last (where the rest came from). */
@@ -83,6 +83,8 @@ function aimText(x: ExerciseInfo, kind: ReturnType<typeof suggest>['kind'], firs
 
 export function WorkoutLayer() {
   const look = useLook();
+  // small, the sheet is the tab bar's glass (the home's glass on the home), so it sits with the bar instead of on it
+  const bar = useBarLook();
   const C = useC();
   const s = useStyles(mk, C);
   const d = useTrain();
@@ -156,8 +158,8 @@ export function WorkoutLayer() {
   const fullOnly = useAnimatedStyle(() => ({ opacity: 1 - k(y.value) }));
   const miniOnly = useAnimatedStyle(() => ({ opacity: k(y.value) }));
   const room = useAnimatedStyle(() => ({ opacity: interpolate(y.value, [0, small], [1, 0], Extrapolation.CLAMP) }));
-  // the header's glass: clear over the picture in Focus, there in the list and as the small bar
-  const topGlass = useAnimatedStyle(() => ({ opacity: Math.max(listK.value, k(y.value)) }));
+  // the header's glass: clear over the picture in Focus, there in the list; small, the sheet's own glass is the bar
+  const topGlass = useAnimatedStyle(() => ({ opacity: listK.value * (1 - k(y.value)) }));
 
   // ── sheets inside ───────────────────────────────────
   const [pad, setPad] = useState<{ target: PadTarget; set: WorkSet; slot: Slot } | null>(null);
@@ -176,6 +178,8 @@ export function WorkoutLayer() {
   useEffect(() => setMode('focus'), [session?.id]);
   useEffect(() => { listK.value = withTiming(mode === 'list' || finished ? 1 : 0, { duration: 280 }); }, [mode, finished, listK]);
   const sharp = useAnimatedStyle(() => ({ opacity: 1 - listK.value }));
+  // the day's picture goes as the sheet gets small, leaving the bar's glass
+  const picture = useAnimatedStyle(() => ({ opacity: 1 - k(y.value) }));
 
   useEffect(() => {
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
@@ -357,11 +361,13 @@ export function WorkoutLayer() {
     <View style={StyleSheet.absoluteFill} pointerEvents="box-none">
       <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: C.scrim }, room]} pointerEvents="none" />
       <Animated.View style={[StyleSheet.absoluteFill, { overflow: 'hidden' }, frame]} pointerEvents="box-none">
-      <Animated.View style={[s.sheet, { height: H }, sheet]}>
+      <Animated.View style={[s.sheet, { height: H, backgroundColor: bar.bar.fill, boxShadow: `${bar.bar.edge}, ${bar.bar.shadow}` }, sheet]}>
+        <Animated.View style={[StyleSheet.absoluteFill, picture]} pointerEvents="none">
         <Backdrop look={look} />
         {/* the sharp picture sits a header higher than on the home, so its sun is under the status bar and never behind
             a button, and the mountains still reach the bottom */}
         <Animated.Image source={WALLPAPERS[look.sky].sharp} resizeMode="cover" style={[{ position: 'absolute', left: 0, top: -headH, width: W, height: H + headH }, sharp]} />
+        </Animated.View>
         {finished ? (
           <Animated.View entering={FadeIn.duration(260)} style={{ flex: 1 }}>
             <Summary name={finished.name} sum={finished.sum} nameOf={(id) => name(exerciseInfo(id, d.records))} lang={lang} unit={unit} onClose={closeSummary} />
@@ -377,10 +383,10 @@ export function WorkoutLayer() {
                   <Press label={t(lang, 'open')} onPress={() => to('full')} style={s.miniTap}>
                     <View style={s.miniDot} />
                     <View style={{ flex: 1 }}>
-                      <Text style={s.miniName} numberOfLines={1}>{session.name}</Text>
-                      <Clock session={session} style={s.miniClock} />
+                      <Text style={[s.miniName, { color: bar.ink.ink }]} numberOfLines={1}>{session.name}</Text>
+                      <Clock session={session} style={[s.miniClock, { color: bar.ink.soft }]} />
                     </View>
-                    <MiniRest session={session} lang={lang} />
+                    <MiniRest session={session} lang={lang} ink={bar.ink} />
                   </Press>
                 </Animated.View>
                 <Animated.View style={fullOnly} pointerEvents={expanded ? 'auto' : 'none'}>
@@ -506,7 +512,7 @@ export function WorkoutLayer() {
 }
 
 const mk = (C: Pal) => StyleSheet.create({
-  sheet: { position: 'absolute', left: 0, right: 0, top: 0, backgroundColor: C.bg, overflow: 'hidden', boxShadow: C.sheetShadow },
+  sheet: { position: 'absolute', left: 0, right: 0, top: 0, overflow: 'hidden' },
   top: {},
   topGlass: { backgroundColor: C.bgTop, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: C.line },
   mini: { position: 'absolute', left: 0, right: 0, top: 0, height: MINI },
