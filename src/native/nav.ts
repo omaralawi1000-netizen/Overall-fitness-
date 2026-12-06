@@ -5,8 +5,12 @@
 import { useSyncExternalStore, type ReactNode } from 'react';
 import { openCoach as coach } from './coach/open';
 
-export type Tab = 'home' | 'train' | 'food' | 'you';
-export const TABS: readonly Tab[] = ['home', 'train', 'food', 'you'];
+// The tab set is not settled (Omar, 6 Dec, wants a Health section; docs/native-app.md). To change it, edit this list and
+// the names; the tab bar sizes itself to how many there are, App.tsx gives each one its screen, and ui/Icon.tsx draws
+// an icon with the same name.
+export const TABS = ['home', 'train', 'food', 'you'] as const;
+export type Tab = (typeof TABS)[number];
+export const TAB_NAMES: Record<Tab, string> = { home: 'Home', train: 'Train', food: 'Food', you: 'You' };
 
 /** A screen pushed on top of the tabs. It slides in from the right and goes back with a swipe from the left. */
 export interface Pushed { id: number; render: () => ReactNode }
