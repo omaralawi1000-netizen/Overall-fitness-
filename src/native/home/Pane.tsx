@@ -29,7 +29,7 @@ export function Pane({ ink, radius = SIZE.radius, blur = 34, pad = SIZE.pad, sty
     // darkens the glass itself.
     <View style={[{ borderRadius: radius, boxShadow: ink.shadow }, style]}>
       {frost ? (
-        <Painted radius={radius} tint={ink.tint}>{body}</Painted>
+        <Painted radius={radius} tint={ink.tint} frost={ink.frost}>{body}</Painted>
       ) : (
         <Glass blur={blur} radius={radius} tint={ink.tint} style={{ flexGrow: 1 }}>{body}</Glass>
       )}
@@ -39,7 +39,7 @@ export function Pane({ ink, radius = SIZE.radius, blur = 34, pad = SIZE.pad, sty
 }
 
 /** The pane clipped round, with the blurred wallpaper behind it placed where the real one is on the screen. */
-function Painted({ radius, tint, children }: { radius: number; tint: string; children: ReactNode }) {
+function Painted({ radius, tint, frost: boost, children }: { radius: number; tint: string; frost: string; children: ReactNode }) {
   const frost = useFrost()!;
   const shift = useRiseShift();
   const { width, height } = useWindowDimensions();
@@ -63,9 +63,13 @@ function Painted({ radius, tint, children }: { radius: number; tint: string; chi
   }));
   return (
     <View ref={self} onLayout={place} style={{ borderRadius: radius, overflow: 'hidden', flexGrow: 1 }}>
-      <Animated.View pointerEvents="none" style={[{ position: 'absolute', left: 0, top: 0, width, height, backgroundColor: frost.base }, behind]}>
-        {frost.picture}
-      </Animated.View>
+      {/* The colour boost is on a layer the pane's own size, holding only the picture, so text and marks keep their
+          colours and it costs one small pass. */}
+      <View pointerEvents="none" style={[StyleSheet.absoluteFill, { filter: boost }]}>
+        <Animated.View style={[{ position: 'absolute', left: 0, top: 0, width, height, backgroundColor: frost.base }, behind]}>
+          {frost.picture}
+        </Animated.View>
+      </View>
       <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: tint }]} />
       {children}
     </View>

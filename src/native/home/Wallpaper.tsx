@@ -91,8 +91,13 @@ export function Wallpaper({ sky, y, calmEnd, intro, snap, frosted = false, child
  * underneath, which is that same still. Nothing above the page is faded, clipped round or blurred, which is what
  * crashed on his phone; it only ever moves in and out of the screen.
  */
-export function LiveWallpaper({ y, calmEnd, shown, snap, page, children }: {
-  y: SharedValue<number>; calmEnd: number; shown: boolean; snap: string | null; page: ReactNode; children?: ReactNode;
+export function LiveWallpaper({ y, calmEnd, shown, snap, page, veil, place, onVeilGone, children }: {
+  y: SharedValue<number>; calmEnd: number; shown: boolean; snap: string | null; page: ReactNode;
+  /** While moving to another place: a still of the place being left, laid over the page, which fades away once the new
+   * place is on screen (`place` changes), so the change is a soft cross-fade instead of a cut. The page itself is never
+   * faded (that is what crashed). */
+  veil?: string | null; place?: string | null; onVeilGone?: () => void;
+  children?: ReactNode;
 }) {
   const { width, height } = useWindowDimensions();
   const box = { position: 'absolute' as const, left: 0, top: 0, width, height };
@@ -106,12 +111,28 @@ export function LiveWallpaper({ y, calmEnd, shown, snap, page, children }: {
   return (
     <Animated.View pointerEvents="none" style={[box, out]}>
       {page}
+      {veil != null && <Veil key={veil.slice(-48)} uri={veil} place={place ?? null} box={box} onGone={onVeilGone} />}
       {snap != null && (
         <Animated.View style={[box, blurIn, { transform: [{ scale: PUSH.zoom }] }]}><SnapLayer uri={snap} blur={SNAP_BLUR} box={box} /></Animated.View>
       )}
       {children}
     </Animated.View>
   );
+}
+
+function Veil({ uri, place, box, onGone }: { uri: string; place: string | null; box: object; onGone?: () => void }) {
+  const [from] = useState(place);
+  const o = useSharedValue(1);
+  const done = () => onGone?.();
+  useEffect(() => {
+    // Lift once the new place is drawn, or after a few seconds whatever happens (a place still loading, a failed step).
+    const lift = () => { o.value = withTiming(0, { duration: 450 }, (ok) => { 'worklet'; if (ok) scheduleOnRN(done); }); };
+    if (place !== from) { lift(); return; }
+    const t = setTimeout(lift, 6000);
+    return () => clearTimeout(t);
+  }, [place]); // eslint-disable-line react-hooks/exhaustive-deps
+  const style = useAnimatedStyle(() => ({ opacity: o.value }));
+  return <Animated.Image source={{ uri }} resizeMode="cover" fadeDuration={0} style={[box, { transform: [{ scale: PUSH.zoom }] }, style]} />;
 }
 
 /** One picture, cross-fading when the moment of the day changes. */

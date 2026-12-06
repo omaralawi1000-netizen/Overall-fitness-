@@ -6,7 +6,7 @@
 // roll, levels fill, the water rises and sloshes, the weight line draws. Room is kept at the bottom for the app's tab
 // bar. Everything moving is transform and opacity on the UI thread (the water and the line are Skia). Not approved
 // until he says so. Notes: docs/native-app.md.
-import { useEffect, useMemo, useRef, useState, type ComponentRef, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef, type ReactNode } from 'react';
 import { StyleSheet, Text, View, useWindowDimensions, type StyleProp, type ViewStyle } from 'react-native';
 import Animated, {
   cancelAnimation, scrollTo, useAnimatedReaction, useAnimatedRef, useDerivedValue,
@@ -15,21 +15,26 @@ import Animated, {
 } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
+import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
 import { scheduleOnRN } from 'react-native-worklets';
 import type { Engine } from '../../engine/engine';
+import type { NewRecord } from '../../engine/plan';
+import { dayKeyAt, deviceTz } from '../../engine/time';
+import { newId } from '../../engine/util';
 import { appleSpring } from '../../motion/physics';
 import { springs } from '../../motion/tokens';
 import { appEngine } from '../data/db';
-import { openFood, startWorkout, toast, weighIn } from '../nav';
+import { go, openFood, startWorkout, toast, weighIn } from '../nav';
 import { useBottomRoom } from '../ui/Screen';
 import { GlassBackdrop } from '../ui/Glass';
 import { Press } from '../ui/Press';
 import { exampleMoments, moment, type Moment } from './brief';
 import { DATA, F, INK, LIVE_TOP, SIZE, WALLPAPERS, type Ink, type Part, type Tone } from './look';
-import { homeNumbers, type HomeNumbers } from './numbers';
+import { HEALTH_GOALS, homeNumbers, type HomeNumbers } from './numbers';
 import { Arrived, Frost, RiseShift, type FrostSource } from './frost';
 import { Chip, Header, Level, PlayGlyph, PlusGlyph, Roll, Trend, WaterFill, WeekStrip, fmt, waterLevel } from './widgets';
 import { Pane } from './Pane';
+import { NO_WATCH, Stat, Today, clock, trainingLine, weightLine } from './Today';
 import { Places, type PlacesHandle } from './Places';
 import { HANDOFF, LiveWallpaper, Wallpaper } from './Wallpaper';
 
@@ -41,12 +46,25 @@ const NEXT_H = 96;
 const TILE_H = 156;
 /** Which part of the day the next thing belongs to, for its colour. */
 const NEXT_PART: Record<string, Part> = { 'Log food': 'food', Start: 'train', 'Weigh in': 'body', 'Add water': 'water' };
-/** What the home's buttons do: each opens the part that does the job (nav.ts). Water has no part yet. */
+/** A glass of water: logs 250 ml at once (the record the Coach writes too), with Undo in the note. */
+const GLASS_ML = 250;
+function addWater() {
+  const day = dayKeyAt(Date.now(), deviceTz());
+  void appEngine().then((e) => {
+    const { id } = e.run({ type: 'water', label: `Water ${GLASS_ML} ml`, source: 'tap',
+      ops: [{ op: 'create', record: { id: newId('w'), kind: 'water', day, ml: GLASS_ML } as NewRecord }] });
+    toast(`Added a glass of water, ${GLASS_ML} ml`, () => { void e.undo(id); });
+  });
+}
+/** What the home's buttons do: each opens the part that does the job (nav.ts); water is logged right here. Nothing
+ * on the home is a button that only says it isn't built yet (review, 6 Dec): the Health numbers are just numbers until
+ * the Health section exists. */
 function act(what: string, d: HomeNumbers) {
   if (what === 'Log food') openFood();
   else if (what === 'Start') startWorkout(d.workout?.id);
   else if (what === 'Weigh in') weighIn();
-  else toast("Adding water isn't built yet");
+  else if (what === 'Train') go('train');
+  else if (what === 'Add water') addWater();
 }
 const litres = (ml: number) => (ml / 1000).toLocaleString('en-GB', { maximumFractionDigits: 2 });
 
@@ -56,9 +74,12 @@ export function Home({ lab }: { lab: ReactNode }) {
   const [showLab, setShowLab] = useState(false);
   const [shrink, setShrink] = useState(true);
   const [snap, setSnap] = useState(true);
-  // Places, his live wallpaper. Off by default until it has been seen running on his phone: the first try crashed the
-  // app on open there (3 Dec, 13:19; a WebView inside the blur), which the emulator didn't show.
-  const [places, setPlaces] = useState(false);
+  // Two amounts of information to flip between on his phone: the four widgets, or one clean card for today.
+  const [clean, setClean] = useState(false);
+  // Places, his live wallpaper, on from the start (6 Dec, his "Where's the places?"). It was held back after its first
+  // try crashed the app on his phone (3 Dec, 13:19; a WebView inside the blur); since the fix it has run there without
+  // a crash. Without the page in the build, or if it fails, the stand-in shows.
+  const [places, setPlaces] = useState(true);
   useEffect(() => {
     let off = () => {};
     void appEngine().then((eng) => { setE(eng); off = eng.subscribe(() => bump((x) => x + 1)); });
@@ -85,14 +106,14 @@ export function Home({ lab }: { lab: ReactNode }) {
     );
   }
   return (
-    <Page m={m} d={m.d} shrink={shrink} snap={snap} places={places} onPlaces={() => setPlaces((x) => !x)}
+    <Page m={m} d={m.d} shrink={shrink} snap={snap} clean={clean} onClean={() => setClean((x) => !x)} places={places} onPlaces={() => setPlaces((x) => !x)}
       onNext={() => setI((x) => (x + 1) % moments.length)}
       onShrink={() => setShrink((x) => !x)} onSnap={() => setSnap((x) => !x)} onLab={() => setShowLab(true)} />
   );
 }
 
-function Page({ m, d, shrink, snap, places, onPlaces, onNext, onShrink, onSnap, onLab }: {
-  m: Moment; d: HomeNumbers; shrink: boolean; snap: boolean; places: boolean; onPlaces: () => void;
+function Page({ m, d, shrink, snap, clean, onClean, places, onPlaces, onNext, onShrink, onSnap, onLab }: {
+  m: Moment; d: HomeNumbers; shrink: boolean; snap: boolean; clean: boolean; onClean: () => void; places: boolean; onPlaces: () => void;
   onNext: () => void; onShrink: () => void; onSnap: () => void; onLab: () => void;
 }) {
   const insets = useSafeAreaInsets();
@@ -106,7 +127,17 @@ function Page({ m, d, shrink, snap, places, onPlaces, onNext, onShrink, onSnap, 
   const [placesUp, setPlacesUp] = useState(false);
   const [placesFailed, setPlacesFailed] = useState(false);
   const [placesTone, setPlacesTone] = useState<Tone>('light');
+  // The glass follows what is behind it, not the sky under the brief: over his barley field at dusk the white glass
+  // went a muddy beige on his phone (6 Dec), and on the PC, over all 13 places by day, dusk, dawn and night, glass over
+  // dark ground read best smoked and glass over light ground white. The page reports how bright the ground behind the
+  // widgets is; the glass changes only once it is clearly on the other side, so it never flickers between the two.
+  // Smoked only over truly dark ground (night): over the half-lit dawn and dusk places, white glass kept text at 7.7 to 1
+  // or better and smoked glass fell under 4 (contrast check, 6 Dec, docs/native-app.md).
+  const [placesGlass, setPlacesGlass] = useState<Tone>('light');
+  const onGround = useCallback((l: number) => setPlacesGlass((g) => (l < 0.34 ? 'dark' : l > 0.40 ? 'light' : g)), []);
   const [placesSnap, setPlacesSnap] = useState<string | null>(null);
+  const [place, setPlace] = useState<string | null>(null);
+  const [veil, setVeil] = useState<string | null>(null);
   const [tryOpen, setTryOpen] = useState(false);
   const [liveGlass, setLiveGlass] = useState(false);
   const content = useRef<ComponentRef<typeof View>>(null);
@@ -114,8 +145,11 @@ function Page({ m, d, shrink, snap, places, onPlaces, onNext, onShrink, onSnap, 
   const live = places && !placesFailed;
   // It shows once its picture is lit and a first still of it has come in for the glass to blur.
   const liveShown = live && placesUp && placesSnap != null;
-  useEffect(() => { if (!live) { setPlacesUp(false); setPlacesSnap(null); } }, [live]);
-  const tone = liveShown ? placesTone : WALLPAPERS[m.sky].tone;
+  useEffect(() => { if (!live) { setPlacesUp(false); setPlacesSnap(null); setPlace(null); setVeil(null); } }, [live]);
+  // `sky` is for what is written on the wallpaper (the brief, the status bar); `tone` and `ink` are the glass's.
+  const sky = liveShown ? placesTone : WALLPAPERS[m.sky].tone;
+  const skyInk = INK[sky];
+  const tone = liveShown ? placesGlass : sky;
   const ink = INK[tone];
   // The next-thing card sits just below this, right above the room the app keeps for its tab bar.
   const room = useBottomRoom();
@@ -162,6 +196,24 @@ function Page({ m, d, shrink, snap, places, onPlaces, onNext, onShrink, onSnap, 
   // The water moves only once the widgets are coming up.
   const [awake, setAwake] = useState(false);
   useAnimatedReaction(() => y.value >= calmEnd * 0.1, (now, before) => { if (now !== before) scheduleOnRN(setAwake, now); }, [calmEnd]);
+  // A sideways swipe on the calm view moves to his next or previous place (6 Dec, his "it's only one place"); a still of
+  // the place being left covers the change and fades once the new one is drawn.
+  const stepNow = useRef<(by: 1 | -1) => void>(() => {});
+  stepNow.current = (by) => {
+    if (!liveShown || veil) return;
+    setVeil(placesSnap);
+    placesRef.current?.step(by);
+  };
+  const step = useCallback((by: 1 | -1) => stepNow.current(by), []);
+  const swipe = usePanGesture({
+    activeOffsetX: [-18, 18],
+    failOffsetY: [-12, 12],
+    onDeactivate: (ev) => {
+      'worklet';
+      if (ev.translationX < -40 || ev.velocityX < -500) scheduleOnRN(step, 1);
+      else if (ev.translationX > 40 || ev.velocityX > 500) scheduleOnRN(step, -1);
+    },
+  });
   // The switches are for trying things, not part of the home: hold a finger on the brief to show them.
   const openTry = () => { setTryOpen(true); setTimeout(() => scroller.current?.scrollToEnd({ animated: true }), 80); };
 
@@ -170,30 +222,33 @@ function Page({ m, d, shrink, snap, places, onPlaces, onNext, onShrink, onSnap, 
   const scrolled: FrostSource | null = liveGlass ? null : { picture: frostPicture, base: WALLPAPERS[m.sky].base, y, content, stamp };
   return (
     <View style={{ flex: 1, backgroundColor: WALLPAPERS[m.sky].base }}>
-      <StatusBar style={tone === 'dark' ? 'light' : 'dark'} />
+      <StatusBar style={sky === 'dark' ? 'light' : 'dark'} />
       <GlassBackdrop background={WALLPAPERS[m.sky].base} glass={
         <>
           {live && (
-            <LiveWallpaper y={y} calmEnd={calmEnd} shown={liveShown} snap={placesSnap}
-              page={<Places ref={placesRef} onReady={() => setPlacesUp(true)} onTone={setPlacesTone} onSnap={setPlacesSnap} onFail={() => setPlacesFailed(true)} />}>
-              <View pointerEvents="none" style={{ position: 'absolute', top: 0, left: 0, right: 0, height: briefTop + height * 0.42, backgroundImage: ink.scrim }} />
-              <Brief m={m} ink={ink} y={y} calmEnd={calmEnd} top={briefTop} shrink={shrink} />
+            <LiveWallpaper y={y} calmEnd={calmEnd} shown={liveShown} snap={placesSnap} veil={veil} place={place} onVeilGone={() => setVeil(null)}
+              page={<Places ref={placesRef} onReady={() => setPlacesUp(true)} onTone={setPlacesTone} onGround={onGround} onSnap={setPlacesSnap} onPlace={setPlace} onFail={() => setPlacesFailed(true)} />}>
+              <View pointerEvents="none" style={{ position: 'absolute', top: 0, left: 0, right: 0, height: briefTop + height * 0.42, backgroundImage: skyInk.scrim }} />
+              <Brief m={m} place={liveShown ? place : null} ink={skyInk} y={y} calmEnd={calmEnd} top={briefTop} shrink={shrink} />
             </LiveWallpaper>
           )}
           <Animated.ScrollView ref={scroller} onScroll={onScroll} scrollEventThrottle={1} showsVerticalScrollIndicator={false}
             contentContainerStyle={{ paddingBottom: room, minHeight: height + calmEnd }}>
             <Frost.Provider value={scrolled}>
             <View ref={content} onLayout={() => setStamp((x) => x + 1)} style={{ paddingHorizontal: SIZE.side }}>
-            {/* The first view. The brief is drawn on the wallpaper; this keeps its space and its tap. */}
+            {/* The first view. The brief is drawn on the wallpaper; this keeps its space, its tap and the swipe between
+                places. */}
+            <GestureDetector gesture={swipe}>
             <View style={{ height: firstView }}>
               <Press label="Show another moment of the day. Hold to show the switches." onPress={onNext} onLongPress={openTry}
                 style={{ position: 'absolute', top: briefTop - 24, left: 0, right: 0, height: height * 0.34 }}>
                 <View style={{ flex: 1 }} />
               </Press>
             </View>
+            </GestureDetector>
             <View style={{ gap: SIZE.gap }}>
               {/* The next thing to do: the one strong button on the page. */}
-              <Rise y={y} at={firstView} intro={intro} order={0}>
+              <Rise y={y} at={firstView} intro={intro} order={0} fixed>
                 <FadeSwap k={m.next.title + m.next.detail}>
                   <Pane ink={ink} pad={16} inner={{ flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: NEXT_H }}>
                     <View style={{ flex: 1, gap: 3 }}>
@@ -210,6 +265,11 @@ function Page({ m, d, shrink, snap, places, onPlaces, onNext, onShrink, onSnap, 
                 </FadeSwap>
               </Rise>
 
+              {clean ? (
+              <Rise y={y} at={firstView} intro={intro} order={1}>
+                <Today ink={ink} tone={tone} d={d} width={width} onAct={(what) => act(what, d)} />
+              </Rise>
+              ) : (<>
               {/* Food: one big thin number, and two levels under it. */}
               <Rise y={y} at={firstView} intro={intro} order={1}>
                 <Pane ink={ink}>
@@ -217,7 +277,7 @@ function Page({ m, d, shrink, snap, places, onPlaces, onNext, onShrink, onSnap, 
                     action={<Chip ink={ink} label="Log food" onPress={() => act('Log food', d)}><PlusGlyph color={ink.ink} /></Chip>} />
                   <View style={{ flexDirection: 'row', alignItems: 'flex-end', marginTop: 4 }}>
                     <Roll text={fmt(Math.abs(d.kcalLeft))} size={56} color={ink.ink} />
-                    <Text style={[st.unit, { color: ink.soft, marginBottom: 9 }]}>{d.kcalLeft < 0 ? 'kcal over' : 'kcal left'}</Text>
+                    <Text style={[st.unit, { color: ink.soft, marginBottom: 6 }]}>{d.kcalLeft < 0 ? 'kcal over' : 'kcal left'}</Text>
                   </View>
                   <View style={{ flexDirection: 'row', gap: 18, marginTop: 12 }}>
                     <Level ink={ink} part="protein" label="Protein" value={d.protein} goal={d.proteinGoal} unit=" g" />
@@ -229,11 +289,12 @@ function Page({ m, d, shrink, snap, places, onPlaces, onNext, onShrink, onSnap, 
               <Rise y={y} at={firstView} intro={intro} order={2} style={{ flexDirection: 'row', gap: SIZE.gap }}>
                 {/* Training: today's workout (or rest) and the week under it. */}
                 <Pane ink={ink} style={{ width: tileW }} inner={{ height: TILE_H, justifyContent: 'space-between' }}>
-                  <View>
+                  {/* Reaches up into the padding by as much as the header does, so the button's touch stays inside it. */}
+                  <View style={{ marginTop: -8, paddingTop: 8 }}>
                     <Header tone={tone} part="train" label="Training"
                       action={d.workout && !d.trainedToday ? <Chip ink={ink} label="Start the workout" onPress={() => act('Start', d)}><PlayGlyph color={ink.ink} /></Chip> : undefined} />
                     <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ color: ink.ink, fontSize: 30, lineHeight: 34, fontFamily: F.light, letterSpacing: -0.8, marginTop: 2 }}>{d.workout?.name ?? d.sport ?? 'Rest'}</Text>
-                    <Text numberOfLines={1} style={[st.small, { color: ink.soft }]}>{d.trainedToday ? 'Done today' : d.workout ? d.workout.detail : d.sport ? 'No gym today' : 'Recovery day'}</Text>
+                    <Text numberOfLines={1} style={[st.small, { color: ink.soft }]}>{trainingLine(d)}</Text>
                   </View>
                   <WeekStrip ink={ink} tone={tone} week={d.week} />
                 </Pane>
@@ -244,7 +305,7 @@ function Page({ m, d, shrink, snap, places, onPlaces, onNext, onShrink, onSnap, 
                     action={<Chip ink={ink} label="Add a glass of water" onPress={() => act('Add water', d)}><PlusGlyph color={ink.ink} /></Chip>} />
                   <View style={{ flexDirection: 'row', alignItems: 'flex-end', marginTop: 2 }}>
                     <Roll text={litres(d.waterMl)} size={40} color={wet(96) ? '#FFFFFF' : ink.ink} />
-                    <Text style={[st.unit, { color: wet(96) ? 'rgba(255,255,255,0.85)' : ink.soft, marginBottom: 6, marginLeft: 5 }]}>L</Text>
+                    <Text style={[st.unit, { color: wet(96) ? 'rgba(255,255,255,0.85)' : ink.soft, marginBottom: 3, marginLeft: 5 }]}>L</Text>
                   </View>
                   <Text style={[st.small, { color: wet(116) ? 'rgba(255,255,255,0.85)' : ink.soft }]}>of {litres(d.waterGoalMl)} L</Text>
                 </Pane>
@@ -260,17 +321,37 @@ function Page({ m, d, shrink, snap, places, onPlaces, onNext, onShrink, onSnap, 
                       {d.weightKg != null ? (
                         <View style={{ flexDirection: 'row', alignItems: 'flex-end' }}>
                           <Roll text={fmt(d.weightKg, 1)} size={44} color={ink.ink} />
-                          <Text style={[st.unit, { color: ink.soft, marginBottom: 7 }]}>kg</Text>
+                          <Text style={[st.unit, { color: ink.soft, marginBottom: 4 }]}>kg</Text>
                         </View>
                       ) : (
                         <Text style={{ color: ink.ink, fontSize: 30, fontFamily: F.light, letterSpacing: -0.8 }}>Weigh in</Text>
                       )}
-                      <Text style={[st.small, { color: ink.soft }]}>{d.weightKg == null ? 'Before breakfast is best' : d.weighedToday ? 'Weighed in today' : 'Last weigh-in'}</Text>
+                      <Text style={[st.small, { color: ink.soft }]}>{weightLine(d)}</Text>
                     </View>
                     <Trend ink={ink} tone={tone} weights={d.weights} w={trendW} h={58} />
                   </View>
                 </Pane>
               </Rise>
+
+              {/* Health: what his watch says, sleep, steps and resting heart. */}
+              <Rise y={y} at={firstView} intro={intro} order={4}>
+                <Pane ink={ink}>
+                  <Header tone={tone} part="health" label="Health" />
+                  {d.health.sleepMin == null && d.health.steps == null && d.health.restHr == null ? (
+                    <Text style={[st.small, { color: ink.soft, marginTop: 4 }]}>{NO_WATCH}</Text>
+                  ) : (
+                    <View style={{ flexDirection: 'row', gap: 16, marginTop: 4 }}>
+                      <Stat ink={ink} tone={tone} part="health" plain label="Sleep" value={d.health.sleepMin != null ? clock(d.health.sleepMin) : '–'} unit="h"
+                        sub="last night" share={d.health.sleepMin != null ? d.health.sleepMin / HEALTH_GOALS.sleepMin : undefined} />
+                      <Stat ink={ink} tone={tone} part="health" plain label="Steps" value={d.health.steps != null ? fmt(d.health.steps) : '–'}
+                        sub={`of ${fmt(HEALTH_GOALS.steps)}`} share={d.health.steps != null ? d.health.steps / HEALTH_GOALS.steps : undefined} />
+                      <Stat ink={ink} tone={tone} part="health" plain label="Heart" value={d.health.restHr != null ? String(d.health.restHr) : '–'} unit="bpm"
+                        sub="resting" grow={0.8} />
+                    </View>
+                  )}
+                </Pane>
+              </Rise>
+              </>)}
 
               {/* Switches for trying the guess, not part of it: they show only after a held finger on the brief. */}
               {tryOpen && (
@@ -282,6 +363,7 @@ function Page({ m, d, shrink, snap, places, onPlaces, onNext, onShrink, onSnap, 
                       <Text style={{ color: ink.ink, fontSize: 14, fontFamily: F.medium }}>Hide</Text>
                     </Press>
                   </View>
+                  <Toggle ink={ink} on={clean} label="Clean home: one card for today instead of four widgets" onPress={onClean} />
                   <Toggle ink={ink} on={shrink} label="The brief fades back as you scroll (off: it scrolls away)" onPress={onShrink} />
                   <Toggle ink={ink} on={snap} label="A scroll that stops halfway glides on to the calm view or the widgets" onPress={onSnap} />
                   {!placesFailed && <Toggle ink={ink} on={places} label="Your Places wallpaper (live) instead of the stand-in" onPress={onPlaces} />}
@@ -308,8 +390,8 @@ function Page({ m, d, shrink, snap, places, onPlaces, onNext, onShrink, onSnap, 
         </>
       }>
         <Wallpaper sky={m.sky} y={y} calmEnd={calmEnd} intro={intro} snap={liveShown ? placesSnap : null}>
-          <View pointerEvents="none" style={{ position: 'absolute', top: 0, left: 0, right: 0, height: briefTop + height * 0.42, backgroundImage: ink.scrim }} />
-          <Brief m={m} ink={ink} y={y} calmEnd={calmEnd} top={briefTop} shrink={shrink} />
+          <View pointerEvents="none" style={{ position: 'absolute', top: 0, left: 0, right: 0, height: briefTop + height * 0.42, backgroundImage: skyInk.scrim }} />
+          <Brief m={m} place={liveShown ? place : null} ink={skyInk} y={y} calmEnd={calmEnd} top={briefTop} shrink={shrink} />
         </Wallpaper>
       </GlassBackdrop>
     </View>
@@ -321,7 +403,9 @@ function Page({ m, d, shrink, snap, places, onPlaces, onNext, onShrink, onSnap, 
  * scrolls away like the rest of the page. Nothing repeats it at the top once the widgets are up ("the brief is already
  * there", Omar, 3 Dec).
  */
-function Brief({ m, ink, y, calmEnd, top, shrink }: { m: Moment; ink: Ink; y: SharedValue<number>; calmEnd: number; top: number; shrink: boolean }) {
+function Brief({ m, place, ink, y, calmEnd, top, shrink }: {
+  m: Moment; place: string | null; ink: Ink; y: SharedValue<number>; calmEnd: number; top: number; shrink: boolean;
+}) {
   const style = useAnimatedStyle(() => {
     if (!shrink) return { opacity: 1, transform: [{ translateY: -y.value }, { scale: 1 }] };
     const p = interpolate(y.value, [0, calmEnd], [0, 1], Extrapolation.CLAMP);
@@ -333,9 +417,17 @@ function Brief({ m, ink, y, calmEnd, top, shrink }: { m: Moment; ink: Ink; y: Sh
   const k = m.when + m.title + m.body;
   return (
     <Animated.View pointerEvents="none" style={[{ position: 'absolute', top, left: 38, right: 38, transformOrigin: 'left top' }, style]}>
-      <FadeSwap k={k} delay={40}>
-        <Text style={[st.kicker, { color: ink.skySoft, marginBottom: 14 }]}>{m.when}</Text>
-      </FadeSwap>
+      {/* When, and where: the place's name changes on its own when he swipes to another place. */}
+      <View style={{ flexDirection: 'row', marginBottom: 14 }}>
+        <FadeSwap k={k} delay={40}>
+          <Text style={[st.kicker, { color: ink.skySoft }]}>{m.when}</Text>
+        </FadeSwap>
+        {place != null && (
+          <FadeSwap k={place}>
+            <Text style={[st.kicker, { color: ink.skySoft }]}> · {place}</Text>
+          </FadeSwap>
+        )}
+      </View>
       <FadeSwap k={k} delay={100}>
         <Text style={{ color: ink.sky, fontSize: 50, lineHeight: 54, fontFamily: F.light, letterSpacing: -2 }}>{m.title}</Text>
       </FadeSwap>
@@ -346,22 +438,31 @@ function Brief({ m, ink, y, calmEnd, top, shrink }: { m: Moment; ink: Ink; y: Sh
   );
 }
 
-/** Widgets going up under the status bar fade into the room there instead of showing sharp half-cut text. */
+/** Widgets going up under the status bar fade into the sky there instead of showing half-cut text behind the clock: all
+ * but solid behind the clock itself, then easing out below it (at 28 tall and 90 % at the top, text still showed
+ * behind the clock on the emulator, 6 Dec). */
 function TopFade({ y, calmEnd, fade }: { y: SharedValue<number>; calmEnd: number; fade: string }) {
   const insets = useSafeAreaInsets();
+  const h = insets.top + 56;
+  const clockEnd = Math.round((insets.top / h) * 100);
   const shade = useAnimatedStyle(() => ({ opacity: interpolate(y.value, [calmEnd * 0.5, calmEnd * 0.85], [0, 1], Extrapolation.CLAMP) }));
-  return <Animated.View pointerEvents="none" style={[{ position: 'absolute', top: 0, left: 0, right: 0, height: insets.top + 28, backgroundImage: `linear-gradient(to bottom, ${fade}E6, ${fade}00)` }, shade]} />;
+  return <Animated.View pointerEvents="none" style={[{ position: 'absolute', top: 0, left: 0, right: 0, height: h, backgroundImage: `linear-gradient(to bottom, ${fade}FA 0%, ${fade}F0 ${clockEnd}%, ${fade}00 100%)` }, shade]} />;
 }
 
 /**
  * Each widget rises into place as it scrolls into view: from a little lower, smaller and fainter to where it rests,
- * tied to the scroll itself (not a timed animation), so it moves exactly with the finger. `at` is where the stack
- * starts on the page. With `intro`, it also rises in when the app opens.
+ * tied to the scroll itself (not a timed animation), so it moves exactly with the finger. It starts where it comes out
+ * from behind the tab bar (the room the app keeps at the bottom), so nothing shows under the bar in the calm view (the
+ * food widget's number did, on his phone, 6 Dec). `at` is where the stack starts on the page; `fixed` is for the
+ * next-thing card, which is already in the calm view. With `intro`, it also rises in when the app opens.
  */
-function Rise({ y, at, intro, order = 0, style, children }: { y: SharedValue<number>; at: number; intro?: SharedValue<number>; order?: number; style?: StyleProp<ViewStyle>; children: ReactNode }) {
+function Rise({ y, at, intro, order = 0, fixed = false, style, children }: {
+  y: SharedValue<number>; at: number; intro?: SharedValue<number>; order?: number; fixed?: boolean; style?: StyleProp<ViewStyle>; children: ReactNode;
+}) {
   const { height } = useWindowDimensions();
+  const room = useBottomRoom();
   const top = useSharedValue(1e5);
-  const p = useDerivedValue(() => interpolate(y.value + height - top.value, [0, 140], [0, 1], Extrapolation.CLAMP));
+  const p = useDerivedValue(() => (fixed ? 1 : interpolate(y.value + height - room - top.value, [0, 120], [0, 1], Extrapolation.CLAMP)));
   // On open they come in one after another (his Control Center clip), each a little after the one above.
   const o = useDerivedValue(() => (intro ? interpolate(intro.value, [0.1 + order * 0.1, 0.6 + order * 0.1], [0, 1], Extrapolation.CLAMP) : 1));
   const arrived = useDerivedValue(() => p.value * o.value);
