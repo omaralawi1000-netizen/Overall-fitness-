@@ -251,7 +251,6 @@ function Talk({ s, sky }: { s: Session; sky: keyof typeof WALLPAPERS }) {
           {settings && <Settings s={s} ink={ink} fill={sheet} onClose={() => { setSettings(false); bump(); }} say={say}
             onKey={() => { setSettings(false); setNeedKey({}); toEnd(); }}
             onMemory={() => { setSettings(false); setMemoryOpen(true); }}
-            onLang={() => { setCounts(dataCounts(engine, s.lang())); bump(); }}
             onNew={() => { setErr(null); setWhy(null); setNeedKey(null); born.current.clear(); bump(); }} />}
           {memoryOpen && <MemorySheet s={s} ink={ink} fill={sheet} onClose={() => { setMemoryOpen(false); bump(); }} say={say}
             onChanged={() => { setCounts(dataCounts(engine, s.lang())); bump(); }} />}
@@ -487,8 +486,8 @@ function DataCard({ s, ink, fill, say, onDone }: { s: Session; ink: Ink; fill: F
   );
 }
 
-function Settings({ s, ink, fill, onClose, onKey, onMemory, onLang, onNew, say }: {
-  s: Session; ink: Ink; fill: Fill; onClose: () => void; onKey: () => void; onMemory: () => void; onLang: () => void; onNew: () => void; say: (x: string) => void;
+function Settings({ s, ink, fill, onClose, onKey, onMemory, onNew, say }: {
+  s: Session; ink: Ink; fill: Fill; onClose: () => void; onKey: () => void; onMemory: () => void; onNew: () => void; say: (x: string) => void;
 }) {
   const { chat, engine, t } = s;
   const insets = useSafeAreaInsets();
@@ -524,7 +523,6 @@ function Settings({ s, ink, fill, onClose, onKey, onMemory, onLang, onNew, say }
       say(t('exported', { n })); bump();
     } catch { /* the share sheet was closed or couldn't open: nothing was sent */ }
   };
-  const lang = (l: 'en' | 'da') => { s.setLang(l); onLang(); bump(); };
   return (
     <View style={StyleSheet.absoluteFill}>
       <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(6,8,20,0.32)' }, scrim]}>
@@ -541,15 +539,6 @@ function Settings({ s, ink, fill, onClose, onKey, onMemory, onLang, onNew, say }
             <Pill label={t('view')} ink={ink} onPress={onMemory} />
           </Row>
           <Row ink={ink} h={t('keyH')} v={s.hasKey() ? t('keySet') : t('keyNone')}><Pill label={t(s.hasKey() ? 'change' : 'add')} ink={ink} onPress={onKey} /></Row>
-          <Row ink={ink} h={t('langH')}>
-            <View style={[st.seg, { backgroundColor: ink.track }]}>
-              {(['en', 'da'] as const).map((l) => (
-                <Press key={l} label={l === 'en' ? 'English' : 'Dansk'} onPress={() => lang(l)} style={[st.segB, s.lang() === l && { backgroundColor: ink.button }]}>
-                  <Text style={[st.label, { color: s.lang() === l ? ink.buttonInk : ink.ink }]}>{l === 'en' ? 'English' : 'Dansk'}</Text>
-                </Press>
-              ))}
-            </View>
-          </Row>
           <Row ink={ink} h={t('fbH')} v={n ? t('fbS', { n: n === 1 ? t('r1') : t('rN', { n }), d: sum.down, x: sum.unsent }) : t('fbNone')}>
             {n > 0 && <Pill label={t('send2')} ink={ink} onPress={() => void share()} />}
           </Row>
@@ -625,7 +614,5 @@ const st = StyleSheet.create({
   pill: { minHeight: 44, paddingHorizontal: 16, paddingVertical: 8, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
   thumb: { width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center' },
   field: { minHeight: 46, borderRadius: 16, paddingHorizontal: 14, fontFamily: F.regular, fontSize: 16 },
-  seg: { flexDirection: 'row', borderRadius: 24, padding: 2 },
-  segB: { paddingHorizontal: 14, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
   toast: { paddingHorizontal: 18, paddingVertical: 10, borderRadius: 20 },
 });

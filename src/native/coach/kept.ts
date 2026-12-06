@@ -31,9 +31,6 @@ export const kept: Kept = {
   },
 };
 
-/** The picked language, shared key with the web page ('en' / 'da'), or '' when none was picked. */
-export const langPick = (): string => { const v = kept.get<string>('a2:lang', ''); return v === 'en' || v === 'da' ? v : ''; };
-export const setLangPick = (l: 'en' | 'da') => kept.put('a2:lang', l);
 
 // Secure storage keys may only hold letters, digits, ".", "-" and "_".
 const KEY = 'a2.coach.key';

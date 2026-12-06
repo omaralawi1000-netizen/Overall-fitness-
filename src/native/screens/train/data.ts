@@ -11,13 +11,7 @@ import type { WeightUnit } from '../../../engine/units';
 import { appEngine } from '../../data/db';
 import { toast } from '../../nav';
 import { t, type Lang } from './words';
-
-/**
- * The workout's language: the app's. Every other page is in English for now (the app has no language switch yet), so the
- * workout is too, and one build never mixes the two. Every word has its Danish beside it in words.ts (BRIEF: both
- * languages for every string); when the app gets its switch, this is the one place that reads it.
- */
-const APP_LANG: Lang = 'en';
+import { APP_LANG } from '../../lang';
 
 let engine: Engine | null = null;
 let version = 0;
