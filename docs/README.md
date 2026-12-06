@@ -69,7 +69,7 @@ Lives in the project's shared folder under `aven2/`. Not in git.
 - `aven2/motion-evidence/`: real app recordings (Hevy, Strong, Flighty, Ladder and others), a clip and a still for each, plus `chapters.json`. Clips artifact: https://claude.ai/artifact/Sow9V4qvaMQtwmC2VLCusy
 - `aven2/motion-library/`: the motion library's clips, frame sheets and per-source notes (`_brief.md` explains them). Phone page: https://claude.ai/artifact/5qeq9tDy2qe2fmJsyWVNHg
 - `aven2/design-inspiration-2026-11-02/`: 33 design stills with `notes.md`.
-- `aven2/home-concepts-2026-12-06/`: five home concepts over the Places wallpaper (6 Dec): the page source (`page/`), every frame (`shots/`), the dropped Horizon concept and both GPT judge replies. Page: https://claude.ai/artifact/UDBjibwVqZHXYET7NV2UmQ
+- `aven2/home-concepts-2026-12-06/`: eight home concepts over the Places wallpaper (6 Dec, two rounds): the page source (`page/`), every frame (`shots/`), the dropped Horizon concept and the GPT judge replies. Page: https://claude.ai/artifact/UDBjibwVqZHXYET7NV2UmQ
 - `aven2/research/aven2-tech-scan.html`: the tech scan as a page.
 - `aven2/2026-11-01-blank-page.md` and `aven2/2026-11-01-best-six.md`: the blank-page ideas and the best six.
 - `aven2/real-details.md`: Omar's real details. `aven2/removal-diff.md`: the removal diff.

@@ -75,6 +75,14 @@ Asked whether design threads should keep using it, Omar said: "No, delete that."
 
 ## Entries
 
+### 6 Dec 2026: three more home concepts, bolder (shown, waiting on him)
+Asked for after round 1: "can you try to be a little more creative, give me three more". Same page, tabs 6 to 8 (https://claude.ai/artifact/UDBjibwVqZHXYET7NV2UmQ). Rule for this round: ideas only this app can do, because of the live places and the Coach; no rearranged cards, sheets or pills.
+- 6 **Time slice**: the screen is his place rendered at the hours of his day, side by side in soft vertical slices (woke, now, workout, bed); the now slice is half the width and holds the button, past slices are dimmer. Claude 7, GPT 6.4. Weakness: busier, loses the calm of one place at one moment; a daylight stripe at night can read as a glitch.
+- 7 **Next place**: a glass-framed arched window stands in the place and shows the next place on his journey (dunes, beech forest; after all 13, a sunny barley field for lap two), with a 13-dot journey row; finishing the workout takes him there. The place's own foreground covers the window's foot (from concept 5's depth). Claude 8, GPT 7.8 (GPT's pick). Weakness: a surreal trick that may feel like a gimmick after a month.
+- 8 **Sky writing**: the Coach writes today's number in the sky in dot-matrix smoke puffs by day, a drone light show over the water at night; drifts and twinkles on the page. Claude 5.5, GPT 5.2 (GPT's likely reject). Weakness: dotted letters take a second to read; day clouds get in the way. GPT's idea worth keeping: a drone show fits a milestone (a record, finishing all 13 places), not every bedtime.
+- Built on what made 5 work: 7 borrows 5's depth; 6 makes the place itself the schedule.
+His reaction: pending.
+
 ### 6 Dec 2026: five home concepts over his Places wallpaper (shown, waiting on him)
 Asked for after "I just need to see something... like 5 pictures of the home screen" and "5 concepts. Can you do this in extra high effort?" Page: https://claude.ai/artifact/UDBjibwVqZHXYET7NV2UmQ (one concept at a time, each over lake by day, barley field at dusk, city bay at night; live blur, Geist, one made-up Sunday). Files and frames: `aven2/home-concepts-2026-12-06/`.
 - 1 **Open sky**: no glass, the Coach line and three numbers written on the sky, one white button, text tabs. Claude 6.5, GPT 6.3. Weakness: plain; the "liquid glass, alive" part of his wish is missing.
@@ -85,7 +93,7 @@ Asked for after "I just need to see something... like 5 pictures of the home scr
 - Dropped before showing: **Horizon** (a thin line along the horizon with marks for the day). Too small and cluttered at phone size; replaced by Live pill.
 - Found by the judges: the depth effect in 5 was not rendering at all (the cutout sat under the number), and 4 had a stray strip under its second pill. Both fixed before he saw them.
 - Claude's pick: 5, because it is the only one where his Places photo becomes part of the screen instead of a background. Trade-off: it leans on each place having a good silhouette.
-His reaction: pending.
+His reaction (6 Dec 17:37, dictated): "I don't really know, I need more, def is pretty good, can you try to be a little more creative, give me three more". Reading: "def" is most likely "depth", so concept 5 was "pretty good"; no pick; round 1 felt too safe.
 
 ### 2 Dec 2026: what was wrong, and the next direction (question pop-up)
 Picked in a question pop-up after both "alive" builds were deleted (option wording the AI's, the choice his):
