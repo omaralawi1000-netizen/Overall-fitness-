@@ -118,6 +118,102 @@ Omar, 6 Dec: "Can't you just build the whole app? ... I don't want to keep corre
 - `ui/theme.ts`: every colour, type size, radius and bar fill for pages outside the home; today it points at the home's first finish. `ui/Icon.tsx`: line icons drawn by `tools/native-app/icons.mjs`. `ui/haptics.ts`: the phone's ticks (expo-haptics).
 - Not yet: the tab bar is a frosted fill, not a live blur, because it also floats over the home's WebView, which must never sit inside a blur.
 
+## Stage 0, checkpoint 1: pinned versions, signed builds, the phone's build (6 Dec 2026)
+Omar approved Stage 0 of the master plan (`docs/MASTER-PLAN.md`, PR #163) on 6 Dec, 21:37. Checkpoint 1 is "ground":
+the exact commit, the tool versions checked against Expo's own list, one repeatable signed build, and what is on his
+phone today. Branch `claude/project-thread-dch17p` (worktree `reference/worktrees/stage0`), started from
+`claude/project-thread-uqsbg8` at `4f7b33142b9a6c317a0c0d11386b93612ae4f642`. The native core owns the Android setup
+files (master plan section 13).
+
+**Step plan (written first):** read the plan; own worktree, build folder and emulator; check every version against
+Expo's official pages and Expo's own checker; fix what is off and pin it; one build command that builds a commit
+exactly and checks its own signature; a privately signed build installed on my emulator; ask Omar before reading his
+phone, then read the installed build's certificate, id and backup settings; write it here.
+
+### Pinned versions (checked 6 Dec against the official pages)
+Sources: Expo's SDK table `https://docs.expo.dev/versions/latest/` (SDK 58: React Native 0.88, React 19.3.0, Node
+22.13 or newer; Android 7+, compileSdk 37, targetSdk 36), Expo's SDK 58 release notes `https://expo.dev/changelog/sdk-58`
+("Node.js 22.13 or newer on the 22 line, 24.3 or newer on the 24 line, or Node.js 26 and later"; odd versions not
+supported), React Native 0.88's setup page (`reactnative.dev/docs/set-up-your-environment`, versioned source
+`version-0.88/_getting-started-windows-android.md`: JDK 17 recommended), and Expo's own checker, `npx expo install
+--check` plus `npx expo-doctor` (20 checks), which compare every package with the list shipped inside `expo` 58.1.1
+(the newest 58 release on npm on 6 Dec).
+
+| What | Pinned | Where it is fixed |
+|---|---|---|
+| Expo SDK | 58.1.1 | `src/native/package-lock.json` |
+| React Native / React | 0.88.1 / 19.3.0 | lock file (Expo's list: the same) |
+| Reanimated / Worklets | 4.7.1 / **0.13.0** | lock file; Worklets was 0.13.2, see below |
+| Gesture Handler, Skia, WebView, Safe Area, Keyboard Controller | 3.3.0, 2.14.0, 14.0.1, 5.11.x, 1.22.7 | lock file (all on Expo's list) |
+| TypeScript | 6.0.3 | lock file (expo-doctor passes it) |
+| Lock file | sha256 `ed17d6b5d0a49ee637210daa1009827b8c54938145849fcc71ab5804b4e4e583` | written into every build record |
+| Android levels | min 24, target 36, compile 37, build-tools 37.0.0, NDK 27.1.12297006 | React Native 0.88's `libs.versions.toml` |
+| Gradle / Android Gradle Plugin / Kotlin | 9.4.1 / 9.2.1 / 2.2.0 | the generated project (prebuild) |
+| PC tools | Node 26.13.0, npm 11.20.0, JDK 17.0.20.1 (Microsoft), CMake 3.31.6, adb 37.0.1 | checked by the build script |
+
+- **One package was off.** Expo's checker: `react-native-worklets@0.13.2 - expected version: 0.13.0`. Pinned to 0.13.0
+  so the checker is clean (the master plan's rule: an unsupported set is replaced by a supported one). What is lost:
+  0.13.1 and 0.13.2 only changed Bundle Mode file writing, a test-tool path and a nightly version bump (their GitHub
+  release notes, 28 Oct and 30 Nov), none of which this app uses, and Reanimated 4.7.x accepts any 0.13.x (its
+  `compatibility.json`). The 3 Dec drag measurements ran on 0.13.2; nothing they measured is touched by the difference.
+  After the pin both checkers pass with nothing to report.
+- **The GitHub check `verify-native` was red** on the base branch ("TS2688: Cannot find type definition file for
+  'node'"). Cause: the step ran `npx --prefix src/native tsc --noEmit` from the repository's root, so TypeScript used
+  the root `tsconfig.json` (which asks for Node's types, not installed in that job) instead of the app's. Fix:
+  `-p src/native` in `.github/workflows/verify.yml`. Reproduced on the PC with the root `tsconfig.json` beside the
+  app (old command: exit 2 with that error; new: exit 0). No guarded file changed. Not yet seen green on GitHub,
+  because the check only runs on pull requests and this branch has none.
+
+### The one signed build: `tools/native-app/build-signed.bat`
+Double-click (or `node tools/native-app/build-signed.mjs`). It never installs on his phone; that stays `run.bat`'s job
+and the assembler's. Each run:
+1. checks Node, JDK 17 and the Android SDK against the table above;
+2. takes the source of one commit from git (`git archive`, default HEAD; unsaved edits are never built) into
+   `D:\aven2-build\signed`;
+3. installs the packages exactly as locked (`npm ci`, only when the lock file changed), runs Expo's checker and the
+   type check, and stops if either complains;
+4. generates the Android project from scratch (`expo prebuild --clean`);
+5. signs with the chosen profile (below) through Android Gradle Plugin's injected signing, written into that build
+   folder's `gradle.properties` only, so no password is on a command line and the repository's files stay as they are;
+6. builds the release app (no Gradle daemon, four workers: the first try at full speed ran the PC out of memory
+   compiling Skia beside three emulators);
+7. checks what came out: one signer, its certificate equal to the key it was meant to use, the app id, version and
+   SDK levels, and the backup settings in the manifest; any mismatch stops it;
+8. copies the app to `D:\aven2-build\signed\out\aven2-<profile>-<commit>-<abi>.apk` with a JSON record beside it
+   (commit, lock hash, tools, package versions, app id, certificate, backup settings, the app's own hash);
+9. with `--install emulator-NNNN`, installs on that emulator only (it refuses anything that is not an emulator).
+
+**Profiles** (keys live in `%USERPROFILE%\.aven2-keys`, never in the repository or a build folder):
+- `sample`: `dev.aven2.app` signed with the React Native template's public sample key, exactly how the build on his
+  phone is signed today. Needed once more, for the in-between update of the move (master plan 3.5, E8a).
+- `test`: a throwaway private key (RSA 4096) under its own id `dev.aven2.test`, made by `--make-test-key`, for
+  emulator proofs. A private-key profile refuses the id `dev.aven2.app`, so it can never be mistaken for an update of
+  his app.
+- The final id and its private key are not made yet: that is the move's work (checkpoint 2), with Omar choosing where
+  the one safe copy of the key lives.
+
+**Proof, 6 Dec, 22:08:** commit `e7e9ed5`, profile `test`, x86_64: built, signed (certificate SHA-256
+`f192af69359aa9d182807d879548378da9c568affc9346da9bf76693ea7aa8d7`, the throwaway key), installed with `adb install -r`
+on my emulator `emulator-5590` (`AvenStage0`, Android 15, files in `D:\aven2-build\avd-stage0`), opened (cold start
+965 ms), process alive, React Native running ("Running main"), no crash in the log. Package flags on the emulator:
+`ALLOW_BACKUP`, signature scheme 2.
+
+Found on the way:
+- **Only signature scheme v2 is applied** (no v3). Fine for a fresh id with its own key; it means key rotation (plan
+  option (a)) would need v3 switched on first. The move (option (b)) does not.
+- **Backup is on in every build today, but only for small settings files.** The manifest Expo generates has
+  `allowBackup="true"` with expo-secure-store's rules: Android's cloud backup and phone-to-phone transfer include only
+  the app's shared preferences, minus SecureStore (where the AI key is). The databases (`aven2.db`, the Coach's
+  `aven2-coach.db`) and the in-app `backups/` folder are not in them. So Android is probably not backing up his
+  workouts today; whether it backs up the rest is what the phone's own copy and its backup service will say.
+
+### The build on his phone
+Asked Omar on 6 Dec (21:41) before reading anything from his phone; reading waits for his yes. What will be read, all
+read-only: the installed app's certificate (from its own installed package file), app id, version and install times,
+its backup flags and rules, whether the phone's backup service is on, and the phone's exact software (Android
+version, One UI, build number). Notes say Android 17 (2 Dec memory) while the master plan says Android 16 and One UI
+8.5; the phone's own answer settles it.
+
 ## Stages
 1. **Foundation (done 3 Dec, this branch).** The Expo app, the motion module with tests, `Press`, `Glass`, `Sheet`, `FrameMeter`, the placeholder screen, the double-click build.
 2. **Data and offline saving (in progress, 3 Dec).** Done so far:

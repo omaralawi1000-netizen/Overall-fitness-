@@ -479,3 +479,8 @@ Next: the assembler merges it into the base branch and installs it with Omar's y
 - One judge round (design 7/10, motion 6/10); fixed the fade gaps, the flick speed on the rubber band, the tick waiting on the save, the row colour, the summary, the rest bar and the header. Checked on its own emulator (AvenWorkout, port 5580) in Danish with the test backup.
 - After Omar's picks (6 Dec, every set table refused, one love: a frosted pill over a full-screen picture) the live workout opens on Focus: the next set or the rest big on the day's picture and one glass pill; the full list is one tap away. The plain white sheet is gone; everything sits on the day's picture. Nothing about the look is approved.
 - Next: his reaction on the emulator screenshots, then the assembler merges it and puts it on his phone.
+
+## Session: Stage 0, checkpoint 1 (6 Dec 2026, native core; branch `claude/project-thread-dch17p`)
+- Versions checked against Expo SDK 58's official list and Expo's own checker; one package off (Worklets 0.13.2, Expo wants 0.13.0), pinned. The red `verify-native` check fixed (it type-checked with the root tsconfig). One signed build command, `tools/native-app/build-signed.bat`; a privately signed test build installed and opened on my emulator (`emulator-5590`). All in `docs/native-app.md` "Stage 0, checkpoint 1".
+- Waiting: Omar's yes to read the Aven 2 build on his phone (certificate, id, backup settings, phone software).
+- Next: checkpoint 2, the rehearsals with no phone (S1a, S1b, S1c, E8a, E8c, E9a, E9c), against the contracts in PR #165.
