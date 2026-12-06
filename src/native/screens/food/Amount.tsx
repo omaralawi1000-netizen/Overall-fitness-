@@ -35,8 +35,10 @@ export function Amount({ food, initial, meal: firstMeal, mode, look, onDone, onR
     setQty({ amount: Math.max(5, Math.round(amount / 5) * 5), unit: food.basis });
   };
 
+  // the button stays at the bottom of the sheet; on a short screen the rest scrolls above it
   return (
-    <ScrollView contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 40 }} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+    <View style={{ flex: 1 }}>
+    <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 16 }} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
       <View style={styles.badgeRow}>
         <Text style={[styles.badge, { color: ink.soft }]}>{sourceBadge(food)}{typical ? ' · typical values' : ''}</Text>
         {onEdit ? <Press label="Edit your food" onPress={() => onEdit(qty, meal)}><Text style={[styles.badge, styles.edit, { color: ink.ink }]}>Edit</Text></Press> : null}
@@ -83,17 +85,20 @@ export function Amount({ food, initial, meal: firstMeal, mode, look, onDone, onR
         </View>
       )}
 
-      <Button ink={ink} disabled={!p} style={{ marginTop: 18 }}
-        label={mode === 'edit' ? 'Save' : mode === 'pick' ? 'Add to recipe' : `Log${p?.nutrients.kcal !== undefined ? ` · ${Math.round(p.nutrients.kcal)} kcal` : ''}`}
-        onPress={() => onDone(qty, meal)} />
-      {mode === 'edit' && onRemove ? (
-        <Button ink={{ ...ink, button: 'transparent', buttonInk: look.danger }} label="Remove" onPress={onRemove} style={{ marginTop: 6 }} />
-      ) : null}
       <Text style={[styles.per, { color: ink.soft }]}>
         Per 100 {food.basis}: {food.per100.kcal !== undefined ? `${Math.round(food.per100.kcal)} kcal` : 'kcal unknown'}
         {food.per100.protein !== undefined ? ` · ${food.per100.protein} g protein` : ''}
       </Text>
     </ScrollView>
+    <View style={styles.foot}>
+      <Button ink={ink} disabled={!p}
+        label={mode === 'edit' ? 'Save' : mode === 'pick' ? 'Add to recipe' : `Log${p?.nutrients.kcal !== undefined ? ` · ${Math.round(p.nutrients.kcal)} kcal` : ''}`}
+        onPress={() => onDone(qty, meal)} />
+      {mode === 'edit' && onRemove ? (
+        <Button ink={{ ...ink, button: 'transparent', buttonInk: look.danger }} label="Remove" onPress={onRemove} style={{ marginTop: 4 }} />
+      ) : null}
+    </View>
+    </View>
   );
 }
 
@@ -101,6 +106,7 @@ export function Amount({ food, initial, meal: firstMeal, mode, look, onDone, onR
 function shortPortion(s: string) { return s.length > 26 ? `${s.slice(0, 25)}…` : s; }
 
 const styles = StyleSheet.create({
+  foot: { paddingHorizontal: 20, paddingTop: 8, paddingBottom: 14 },
   badgeRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   edit: { paddingVertical: 6, paddingLeft: 16 },
   badge: { fontFamily: F.medium, fontSize: 13, letterSpacing: 0.3, marginTop: 4 },

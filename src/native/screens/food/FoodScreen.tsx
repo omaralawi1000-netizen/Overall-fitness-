@@ -33,27 +33,29 @@ export function FoodScreen() {
   const insets = useSafeAreaInsets();
   const look = useFoodLook();
   const ink = look.ink;
-  const { engine, records } = useFoodData();
+  const { engine, records, refresh } = useFoodData();
+  // "today" is the same day logging uses (todayKey: the clock, the time zone and the day start in settings), worked out
+  // on every draw. The tab never stores it: until you pick another day it simply shows today, so it can't open on a
+  // day the settings have since moved (the day start arrives with the records, after the first frame).
   const today = todayKey(Date.now(), tz(), records);
-  // today is read while drawing; when the day start passes with the tab open (or the app comes back), draw again
-  const [, redraw] = useState(0);
-  const latest = useRef({ today, records });
-  latest.current = { today, records };
+  const [picked, setPicked] = useState<string | null>(null);
+  const day = picked ?? today;
+  // the swap below runs from the UI thread's reaction, so it reads the current day and today through refs
+  const now = useRef({ day, today });
+  now.current = { day, today };
+  const setDay = useCallback((d: string) => setPicked(d >= now.current.today ? null : d), []);
+  // when the day start passes with the tab open, or the app comes back: read the records again and draw
+  const latest = useRef({ today, engine });
+  latest.current = { today, engine };
   useEffect(() => {
-    const check = () => { if (todayKey(Date.now(), tz(), latest.current.records) !== latest.current.today) redraw((n) => n + 1); };
-    const t = setInterval(check, 30_000);
-    const sub = AppState.addEventListener('change', (s) => { if (s === 'active') check(); });
-    return () => { clearInterval(t); sub.remove(); };
-  }, []);
-  const [day, setDay] = useState(today);
-  // the day start comes with the settings, after the first frame (and today moves at the day start): a screen still on
-  // the old "today" follows it; a day you picked stays
-  const lastToday = useRef(today);
-  useEffect(() => {
-    const was = lastToday.current;
-    lastToday.current = today;
-    if (was !== today) setDay((d) => (d === was ? today : d));
-  }, [today]);
+    const check = () => {
+      const { engine: e, today: t } = latest.current;
+      if (e && todayKey(Date.now(), tz(), e.allRecords().filter((r) => !r.deleted)) !== t) refresh();
+    };
+    const timer = setInterval(check, 30_000);
+    const sub = AppState.addEventListener('change', (s) => { if (s === 'active') refresh(); });
+    return () => { clearInterval(timer); sub.remove(); };
+  }, [refresh]);
   const view = useMemo(() => dayView(records, day), [records, day]);
   const strip = useMemo(() => weekStrip(records, day, today), [records, day, today]);
 
@@ -91,7 +93,7 @@ export function FoodScreen() {
     pending.current = dir;
     const to = target.current;
     target.current = null;
-    setDay((d) => to ?? addDays(d, dir));
+    setDay(to ?? addDays(now.current.day, dir));
   }
   useAnimatedReaction(() => leaving.value !== 0 && Math.abs(x.value) >= width, (off, was) => {
     if (!off || was) return;
@@ -155,7 +157,7 @@ export function FoodScreen() {
       <Screen title={dayTitle(day, today)} contentStyle={{ paddingBottom: dockBottom + 56 + 24 }}
         right={day !== today ? (
           <Press label="Back to today" onPress={() => go(today)} style={[styles.todayBtn, { backgroundColor: ink.track }]}>
-            <Text style={[styles.todayText, { color: ink.ink }]}>Today</Text>
+            <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={[styles.todayText, { color: ink.ink }]}>Today</Text>
           </Press>
         ) : undefined}>
         <Strip strip={strip} day={day} look={look} onPick={go} />
@@ -349,8 +351,9 @@ function MenuItem({ label, ink, onPress }: { label: string; ink: FoodLook['ink']
 }
 
 const styles = StyleSheet.create({
-  todayBtn: { height: 36, paddingHorizontal: 14, borderRadius: 18, justifyContent: 'center', marginRight: 8 },
-  todayText: { fontFamily: F.medium, fontSize: 14 },
+  // the shell's top-right slot is 56 dp wide: the pill fits it on one line at any width
+  todayBtn: { height: 36, maxWidth: 56, paddingHorizontal: 9, borderRadius: 18, justifyContent: 'center' },
+  todayText: { fontFamily: F.medium, fontSize: 13 },
   strip: { flexDirection: 'row', height: 66 },
   pill: { position: 'absolute', top: 0, bottom: 0, left: 0, borderRadius: 20 },
   stripDay: { flex: 1, alignItems: 'center', justifyContent: 'center' },
