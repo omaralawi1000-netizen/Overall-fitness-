@@ -39,7 +39,9 @@ the red for taking something away are still the workout's own placeholders.
   green with −15, +15 and Skip while the rest counts down big on the picture, a lighter band draining in the pill; at
   zero the count turns green ("Go", how far over) and the pill offers the next set's tick on the green. "All
   exercises 2/6" above the pill opens the list (the picture blurs back, the header's glass fades in); tapping the
-  list's bottom bar, or Back, returns to Focus. The list is the full table below.
+  list's bottom bar, or Back, returns to Focus. The list is the full table below. In Focus the header has no glass and
+  no progress line (the pill above says "2/6"), and the picture sits a header higher than on the home so its sun is
+  never behind a button.
 - **Logging a set is one tap** on its check: the values are what you typed, else the plan, else last time. The disc
   scales in on the touch itself (it doesn't wait for the save), the check draws itself, the row turns green (gold and "★ New best" for a record, with a stronger buzz), and
   "+2.5 kg" or "+1 reps" takes the place of last time's numbers on that row. Tap a done check to take it back. Tap a value to open the number pad.

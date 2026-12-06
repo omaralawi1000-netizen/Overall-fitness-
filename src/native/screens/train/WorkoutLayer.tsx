@@ -86,7 +86,7 @@ export function WorkoutLayer() {
   const C = useC();
   const s = useStyles(mk, C);
   const d = useTrain();
-  const { height: H } = useWindowDimensions();
+  const { width: W, height: H } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const lang = d.lang, unit = d.unit;
   const [finished, setFinished] = useState<{ name: string; sum: Sum } | null>(null);
@@ -169,6 +169,7 @@ export function WorkoutLayer() {
   // one thing at a time on the day's sharp picture (Focus), or every set in a list on the blurred one; the picture,
   // the header's glass and the two views cross-fade on one value
   const [mode, setMode] = useState<'focus' | 'list'>('focus');
+  const [headH, setHeadH] = useState(0);
   useEffect(() => setMode('focus'), [session?.id]);
   useEffect(() => { listK.value = withTiming(mode === 'list' || finished ? 1 : 0, { duration: 280 }); }, [mode, finished, listK]);
   const sharp = useAnimatedStyle(() => ({ opacity: 1 - listK.value }));
@@ -332,7 +333,9 @@ export function WorkoutLayer() {
       <Animated.View style={[StyleSheet.absoluteFill, { overflow: 'hidden' }, frame]} pointerEvents="box-none">
       <Animated.View style={[s.sheet, { height: H }, sheet]}>
         <Backdrop look={look} />
-        <Animated.Image source={WALLPAPERS[look.sky].sharp} resizeMode="cover" style={[StyleSheet.absoluteFill, { width: '100%', height: H }, sharp]} />
+        {/* the sharp picture sits a header higher than on the home, so its sun is under the status bar and never behind
+            a button, and the mountains still reach the bottom */}
+        <Animated.Image source={WALLPAPERS[look.sky].sharp} resizeMode="cover" style={[{ position: 'absolute', left: 0, top: -headH, width: W, height: H + headH }, sharp]} />
         {finished ? (
           <Animated.View entering={FadeIn.duration(260)} style={{ flex: 1 }}>
             <Summary name={finished.name} sum={finished.sum} nameOf={(id) => name(exerciseInfo(id, d.records))} lang={lang} unit={unit} onClose={closeSummary} />
@@ -341,7 +344,7 @@ export function WorkoutLayer() {
           // finishing cross-fades into the summary instead of cutting
           <Animated.View style={{ flex: 1 }} exiting={FadeOut.duration(220)}>
             <GestureDetector gesture={pan}>
-              <View style={[s.top, { paddingTop: insets.top }]}>
+              <View style={[s.top, { paddingTop: insets.top }]} onLayout={(e) => setHeadH(e.nativeEvent.layout.height)}>
                 <Animated.View style={[StyleSheet.absoluteFill, s.topGlass, topGlass]} pointerEvents="none" />
                 {/* small: this strip is the bar above the tab bar */}
                 <Animated.View style={[s.mini, miniOnly]} pointerEvents={expanded ? 'none' : 'auto'}>
@@ -369,7 +372,7 @@ export function WorkoutLayer() {
                     )}
                     <HoldButton text={t(lang, 'finish')} label={t(lang, 'holdFinish')} onDone={finish} />
                   </View>
-                  <View style={s.track}><Animated.View style={[s.trackFill, { transform: [{ scaleX: view.tl.total ? view.tl.done / view.tl.total : 0 }] }]} /></View>
+                  <Animated.View style={[s.track, topGlass]}><Animated.View style={[s.trackFill, { transform: [{ scaleX: view.tl.total ? view.tl.done / view.tl.total : 0 }] }]} /></Animated.View>
                 </Animated.View>
               </View>
             </GestureDetector>

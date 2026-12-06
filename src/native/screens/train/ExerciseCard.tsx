@@ -71,7 +71,7 @@ const SetRow = memo(function SetRow({ r, lt, unit, lang, onTick, onEdit, onMenu 
   return (
     <Animated.View layout={springTransition} entering={FadeIn.duration(180)} exiting={FadeOut.duration(140)} style={[s.row, bg]}>
       <Press label={`${t(lang, 'set')} ${r.label}`} onPress={() => onMenu(r.set)} style={s.num}>
-        <Text style={[s.numText, r.set.type === 'warmup' && { color: C.best }]}>{r.label}</Text>
+        <Text style={[s.numText, r.set.type === 'warmup' && { color: C.soft }]}>{r.label}</Text>
       </Press>
       {/* once done, what beat last time takes the "last" column: it is the answer to it */}
       {(r.best || r.gain) && done ? (

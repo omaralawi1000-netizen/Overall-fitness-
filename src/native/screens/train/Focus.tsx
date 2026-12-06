@@ -54,7 +54,7 @@ export function Focus({ session, cards, nextId, nextShort, done, total, lang, un
         {face === 'rest' || (face === 'set' && over) ? (
           <Animated.View key="clock" entering={FadeIn.duration(240)} exiting={FadeOut.duration(160)} style={s.center}>
             <Text style={[s.kicker, over ? { color: C.goText } : soft]}>{over ? t(lang, 'go') : t(lang, 'rest')}</Text>
-            <Animated.Text style={[s.huge, NUM, over ? { color: C.goText } : ink, beat]}>{over ? `+${clock(-left!)}` : clock(left! + 999)}</Animated.Text>
+            <Animated.Text style={[s.huge, NUM, over ? s.over : ink, over && { color: C.goText }, beat]}>{over ? `+${clock(-left!)}` : clock(left! + 999)}</Animated.Text>
             {!!big && <Text style={[s.sub, soft]} numberOfLines={1}>→ {nextShort}  ·  {big.map(([v, u]) => `${v} ${u}`).join(' × ')}</Text>}
           </Animated.View>
         ) : face === 'set' && card && row && big ? (
@@ -78,7 +78,7 @@ export function Focus({ session, cards, nextId, nextShort, done, total, lang, un
       </View>
 
       {total > 0 && (
-        <Press label={t(lang, 'allEx')} onPress={onAll} style={[s.all, { backgroundColor: look.bar.fill, boxShadow: look.bar.edge }]}>
+        <Press label={t(lang, 'allEx')} onPress={onAll} style={[s.all, { backgroundColor: look.card.fill }]}>
           <Text style={[s.allText, ink]}>{t(lang, 'allEx')}</Text>
           <Text style={[s.allText, NUM, soft]}>{done}/{total}</Text>
         </Press>
@@ -125,11 +125,13 @@ const s = StyleSheet.create({
   kicker: { fontFamily: F.medium, fontSize: 13, letterSpacing: 1, textTransform: 'uppercase' },
   numTap: { alignSelf: 'stretch', alignItems: 'center', paddingVertical: 4 },
   huge: { ...TYPE.number, fontSize: 88, letterSpacing: -3, marginTop: 6, includeFontPadding: false },
+  /** past the rest: a little heavier, so the green holds on a bright sky */
+  over: { fontFamily: F.light },
   times: { fontFamily: F.light, fontSize: 40, letterSpacing: 0 },
   unit: { fontFamily: F.regular, fontSize: 20, letterSpacing: 0 },
   sub: { fontFamily: F.regular, fontSize: 15, marginTop: 8 },
   word: { fontFamily: F.semibold, fontSize: 26, letterSpacing: -0.5, textAlign: 'center' },
-  all: { alignSelf: 'center', flexDirection: 'row', gap: 10, height: 40, paddingHorizontal: 18, borderRadius: R.pill, alignItems: 'center', marginBottom: 12 },
+  all: { alignSelf: 'center', flexDirection: 'row', gap: 10, height: 40, paddingHorizontal: 18, borderRadius: R.pill, alignItems: 'center', marginBottom: 12, borderWidth: StyleSheet.hairlineWidth, borderColor: 'rgba(255,255,255,0.35)' },
   allText: { fontFamily: F.medium, fontSize: 14 },
   pill: { height: 84, borderRadius: R.pill, overflow: 'hidden', justifyContent: 'center' },
   band: { backgroundColor: 'rgba(255,255,255,0.16)', transformOrigin: 'left center' },
