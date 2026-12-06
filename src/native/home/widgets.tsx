@@ -14,7 +14,7 @@ import Animated, {
   useAnimatedStyle, useDerivedValue, useFrameCallback, useSharedValue, withSpring,
   type SharedValue,
 } from 'react-native-reanimated';
-import { Canvas, Circle, DashPathEffect, Group, LinearGradient, Path, Skia, rect, rrect, usePathValue, vec } from '@shopify/react-native-skia';
+import { Canvas, Circle, DashPathEffect, Group, LinearGradient, Path, Skia, rect, rrect, vec } from '@shopify/react-native-skia';
 import { springs } from '../../motion/tokens';
 import { Press } from '../ui/Press';
 import { useArrived } from './frost';
@@ -146,47 +146,39 @@ export function WaterFill({ share, w, h, radius, y, live }: { share: number; w: 
   const lastY = useSharedValue(0);
   const tick = useFrameCallback((f) => {
     const dt = Math.min(48, f.timeSincePreviousFrame ?? 16);
-    phase.value = (phase.value + dt * 0.0017) % 1000;
+    phase.value = (phase.value + dt * 0.0017) % (Math.PI * 40); // both waves repeat after 40π, so the wrap is seamless
     const dy = y.value - lastY.value;
     lastY.value = y.value;
     slosh.value = Math.min(9, slosh.value * Math.pow(0.93, dt / 16.7) + Math.abs(dy) * 0.05);
   }, false);
   useEffect(() => { lastY.value = y.value; tick.setActive(live); }, [live, tick, lastY, y]);
 
-  const top = useDerivedValue(() => {
+  // One worklet draws the three shapes (the wave behind, the water, its lit surface). It reads every shared value it
+  // uses directly, so Reanimated redraws it whenever one of them moves (a value read only inside a helper would not
+  // be seen).
+  const shapes = useDerivedValue(() => {
     const a = arrived ? easeOut((arrived.value - 0.25) / 0.75) : 1;
-    const lv = (0.07 + 0.83 * clamp01(level.value)) * a;
-    return h * (1 - lv);
-  });
-  const surface = (b: { lineTo: (x: number, y: number) => unknown }, shift: number, scale: number) => {
-    'worklet';
-    const amp = (2.2 + slosh.value) * scale;
+    const top = h * (1 - (0.07 + 0.83 * clamp01(level.value)) * a);
+    const amp = 2.2 + slosh.value;
+    const ph = phase.value;
+    const back = Skia.PathBuilder.Make().moveTo(0, h).lineTo(0, top);
+    const front = Skia.PathBuilder.Make().moveTo(0, h).lineTo(0, top + 3);
+    const rim = Skia.PathBuilder.Make().moveTo(0, top + 3);
     for (let x = 0; x <= w + 6; x += 6) {
       const u = (x / w) * Math.PI * 2;
-      b.lineTo(x, top.value + amp * Math.sin(u * 1.1 + phase.value + shift) + amp * 0.45 * Math.sin(u * 2.3 - phase.value * 1.35 + shift));
+      const yb = top + amp * 0.8 * (Math.sin(u * 1.1 + ph + 2.4) + 0.45 * Math.sin(u * 2.3 - ph * 1.35 + 2.4));
+      const yf = top + 3 + amp * (Math.sin(u * 1.1 + ph) + 0.45 * Math.sin(u * 2.3 - ph * 1.35));
+      back.lineTo(x, yb);
+      front.lineTo(x, yf);
+      rim.lineTo(x, yf);
     }
-  };
-  const back = usePathValue((b) => {
-    'worklet';
-    b.moveTo(0, h);
-    b.lineTo(0, top.value);
-    surface(b, 2.4, 0.8);
-    b.lineTo(w + 6, h);
-    b.close();
+    back.lineTo(w + 6, h).close();
+    front.lineTo(w + 6, h).close();
+    return { back: back.build(), front: front.build(), rim: rim.build() };
   });
-  const front = usePathValue((b) => {
-    'worklet';
-    b.moveTo(0, h);
-    b.lineTo(0, top.value + 3);
-    surface(b, 0, 1);
-    b.lineTo(w + 6, h);
-    b.close();
-  });
-  const rim = usePathValue((b) => {
-    'worklet';
-    b.moveTo(0, top.value + 3);
-    surface(b, 0, 1);
-  });
+  const back = useDerivedValue(() => shapes.value.back);
+  const front = useDerivedValue(() => shapes.value.front);
+  const rim = useDerivedValue(() => shapes.value.rim);
   return (
     <Canvas pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, width: w, height: h }}>
       <Group clip={rrect(rect(0, 0, w, h), radius, radius)}>
