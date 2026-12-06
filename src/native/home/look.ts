@@ -1,5 +1,7 @@
-// The home's look in one place: the wallpapers, the type and the two glass tones. A first finish for Omar to feel on
-// his phone (3 Dec), not an approved design.
+// The app's look in one place: the wallpapers, the type, the glass in its two tones, the colours of each part of the
+// day and the sizes the widgets share. The home was redesigned on 6 Dec from Omar's "just do it the way you think
+// would be beautiful"; every other screen takes its look from here (the Coach already does), so the app reads as one.
+// Not approved until he says so.
 //
 // Swapping the wallpaper: drop his pictures into ../assets, point `sharp` and `blur` at them here and set `tone`
 // ('light' when the top half of the picture is bright, so the brief is written in dark ink; 'dark' otherwise).
@@ -14,51 +16,75 @@ export const WALLPAPERS: Record<Sky, { sharp: number; blur: number; tone: Tone; 
   evening: { sharp: require('../assets/sky-evening.jpg'), blur: require('../assets/sky-evening-blur.jpg'), tone: 'dark', base: '#15122C', top: '#1A224F' },
 };
 
-/** Geist, embedded in the app (app.json, expo-font). On Android the family is the file's name; never set fontWeight. */
+/**
+ * Geist, embedded in the app (app.json, expo-font). On Android the family is the file's name; never set fontWeight.
+ * `thin` is for the big numbers only (from 40 up): thin and large reads calm, the way his liked screens show a number.
+ */
 export const F = {
+  thin: 'Geist_200ExtraLight',
   light: 'Geist_300Light',
   regular: 'Geist_400Regular',
   medium: 'Geist_500Medium',
   semibold: 'Geist_600SemiBold',
 } as const;
 
+/** Sizes every widget shares: one corner radius, one inner padding, one gap, so the page reads as a set. */
+export const SIZE = { radius: 28, pad: 18, gap: 12, side: 16 } as const;
+
 export interface Ink {
   /** Text written straight on the wallpaper (the brief). */
   sky: string; skySoft: string;
   /** A soft wash behind the brief so it reads over any picture. */
   scrim: string;
-  /** Glass. `sheen` runs from the top edge down, so the pane catches light like a real sheet. */
+  /** Glass. `sheen` runs from the top edge down, so the pane catches light like a real sheet; `edge` is its rim. */
   tint: string; sheen: string; edge: string; shadow: string;
   /** Text and marks on the glass. */
-  ink: string; soft: string; track: string;
-  button: string; buttonInk: string;
+  ink: string; soft: string; faint: string; track: string;
+  /** The one strong button on a screen, and the small round glass buttons. */
+  button: string; buttonInk: string; chip: string; chipEdge: string;
 }
 
 export const INK: Record<Tone, Ink> = {
   light: {
-    sky: '#141C33', skySoft: 'rgba(20,28,51,0.74)',
+    sky: '#121A30', skySoft: 'rgba(18,26,48,0.72)',
     scrim: 'linear-gradient(180deg, rgba(255,255,255,0.34) 0%, rgba(255,255,255,0.16) 55%, rgba(255,255,255,0) 100%)',
-    tint: 'rgba(232,240,255,0.28)',
-    sheen: 'linear-gradient(180deg, rgba(255,255,255,0.32) 0%, rgba(255,255,255,0.06) 45%, rgba(255,255,255,0) 100%)',
-    edge: 'inset 0px 1px 0px rgba(255,255,255,0.85), inset 0px 0px 0px 1px rgba(255,255,255,0.28)',
-    shadow: '0px 22px 44px -10px rgba(18,26,56,0.30), 0px 2px 8px rgba(18,26,56,0.08)',
-    ink: '#121A2E', soft: 'rgba(18,26,46,0.70)', track: 'rgba(18,26,46,0.10)',
-    button: '#121A2E', buttonInk: '#FFFFFF',
+    // White frost: enough white that the picture behind turns to light, never to a beige or grey slab (6 Dec).
+    tint: 'rgba(255,255,255,0.44)',
+    sheen: 'linear-gradient(180deg, rgba(255,255,255,0.42) 0%, rgba(255,255,255,0.10) 34%, rgba(255,255,255,0) 64%, rgba(255,255,255,0.08) 100%)',
+    edge: 'inset 0px 1px 0px rgba(255,255,255,0.95), inset 0px 0px 0px 1px rgba(255,255,255,0.42), inset 0px -1px 0px rgba(255,255,255,0.20)',
+    shadow: '0px 26px 50px -18px rgba(14,22,50,0.34), 0px 3px 10px -3px rgba(14,22,50,0.10)',
+    ink: '#0E1528', soft: 'rgba(14,21,40,0.62)', faint: 'rgba(14,21,40,0.36)', track: 'rgba(14,21,40,0.08)',
+    button: '#0E1528', buttonInk: '#FFFFFF', chip: 'rgba(255,255,255,0.62)', chipEdge: 'inset 0px 1px 0px rgba(255,255,255,1), 0px 2px 6px rgba(14,22,50,0.10)',
   },
   dark: {
     sky: '#FFFFFF', skySoft: 'rgba(255,255,255,0.74)',
     scrim: 'linear-gradient(180deg, rgba(12,10,34,0.38) 0%, rgba(12,10,34,0.16) 55%, rgba(12,10,34,0) 100%)',
-    tint: 'rgba(24,16,56,0.28)',
-    sheen: 'linear-gradient(180deg, rgba(255,255,255,0.14) 0%, rgba(255,255,255,0.03) 45%, rgba(255,255,255,0) 100%)',
-    edge: 'inset 0px 1px 0px rgba(255,255,255,0.42), inset 0px 0px 0px 1px rgba(255,255,255,0.10)',
-    shadow: '0px 22px 44px -10px rgba(4,2,16,0.55), 0px 2px 8px rgba(4,2,16,0.18)',
-    ink: '#FFFFFF', soft: 'rgba(255,255,255,0.80)', track: 'rgba(255,255,255,0.14)',
-    button: '#FFFFFF', buttonInk: '#18153A',
+    tint: 'rgba(22,20,54,0.34)',
+    sheen: 'linear-gradient(180deg, rgba(255,255,255,0.13) 0%, rgba(255,255,255,0.03) 38%, rgba(255,255,255,0) 100%)',
+    edge: 'inset 0px 1px 0px rgba(255,255,255,0.40), inset 0px 0px 0px 1px rgba(255,255,255,0.10)',
+    shadow: '0px 26px 50px -18px rgba(2,2,14,0.62), 0px 3px 10px -3px rgba(2,2,14,0.22)',
+    ink: '#FFFFFF', soft: 'rgba(255,255,255,0.72)', faint: 'rgba(255,255,255,0.40)', track: 'rgba(255,255,255,0.12)',
+    button: '#FFFFFF', buttonInk: '#141233', chip: 'rgba(255,255,255,0.16)', chipEdge: 'inset 0px 1px 0px rgba(255,255,255,0.35)',
   },
 };
 
-/** Data colours (protein warm, water cool) and the next-thing card's dot. The same on both tones. */
-export const DATA = { protein: '#F08A5D', water: '#4D9BF0', next: '#5CC8A0' } as const;
+/**
+ * Each part of the day has one colour, used only on its own label and in its own data (a level, the water, the line):
+ * "colour lives in controls and follows their value, it doesn't flood the room" (his motion language, 2 Nov). `on`
+ * is the label colour for each tone of glass, deep enough to read on white frost and light enough on dark.
+ */
+export const DATA = {
+  food: { fill: '#FFAE45', on: { light: '#B86416', dark: '#FFC47A' } },
+  protein: { fill: '#F2715C', on: { light: '#BF4632', dark: '#FF9C8A' } },
+  water: { fill: '#3F8CF5', on: { light: '#1F62C9', dark: '#86BCFF' } },
+  train: { fill: '#2FBF8A', on: { light: '#14855C', dark: '#6FE2B6' } },
+  body: { fill: '#8A7BFF', on: { light: '#5646D2', dark: '#B9AFFF' } },
+} as const;
+export type Part = keyof typeof DATA;
+
+/** The colour at the top of his Places picture, light by day and dark by night: what the fade under the clock blends
+ * into (a navy one sat as a dark band over the daytime sky on his phone, 6 Dec). */
+export const LIVE_TOP: Record<Tone, string> = { light: '#A9C9EE', dark: '#171A3E' };
 
 /**
  * How far the wallpaper sinks back once the widgets are up ("blurs and moves back a little"). It stays a picture you
@@ -69,11 +95,7 @@ export const DATA = { protein: '#F08A5D', water: '#4D9BF0', next: '#5CC8A0' } as
  * evening: "the wallpaper should always be a little zoomed in so when I scroll up it zooms a little out". It replaced
  * a push-back that shrank the picture into a round-cornered card over a darker room.
  */
-/** The colour at the top of his Places picture, light by day and dark by night: what the fade under the clock blends
- * into (a navy one sat as a dark band over the daytime sky on his phone, 6 Dec). */
-export const LIVE_TOP: Record<Tone, string> = { light: '#A9C9EE', dark: '#171A3E' };
-
 export const PUSH = { zoom: 1.08, dim: 0.12, blur: 0.5 } as const;
 
-/** What his live Places wallpaper dims towards, and the fade under the top pill with it: a deep navy, never murk. */
+/** What his live Places wallpaper dims towards as it sinks back: a deep navy, never murk. */
 export const LIVE_ROOM = '#0F1E44';
