@@ -130,6 +130,7 @@ worked out in `src/food/day.ts` (tests `tests/food/day.test.ts`), so the phone o
   0 kcal. While the day is open the number is "≥", the line says "Logged so far", and what's left is "Up to … left".
   "That's everything I ate" marks the day complete (one Undo); then the numbers are whole. A food without a value for a
   macro makes that macro "≥" even on a complete day. Estimated foods show "≈".
+  A day with nothing logged can be marked "I ate nothing this day"; only then is it a real zero (and counts in averages).
 - **Adding** (`AddFood`, one sheet that follows the finger and leaves at its speed): search (offline, instant; your
   usual foods first, each with a "+" that logs what you had last time), several foods typed at once ("200 g skyr og
   2 æg") read into a card that logs the sure ones and asks about the rest, Open Food Facts when the offline list has
