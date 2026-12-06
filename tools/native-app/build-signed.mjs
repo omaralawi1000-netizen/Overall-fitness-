@@ -13,7 +13,7 @@
 // (default %USERPROFILE%\.aven2-keys). Neither is ever inside the repository. Passwords are never printed.
 import { execFileSync, spawnSync } from 'node:child_process';
 import { createHash, randomBytes } from 'node:crypto';
-import { copyFileSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync, appendFileSync } from 'node:fs';
+import { appendFileSync, copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -104,15 +104,19 @@ const dirty = out('git', ['status', '--porcelain', '--', ...SOURCES], { cwd: REP
 say(`Building commit ${commit} (profile ${profileName}, ${abi}) in ${BUILD}`);
 if (dirty) say('  Note: uncommitted changes under src/ are NOT in this build; it builds the commit only.');
 const nm = join(BUILD, 'src', 'native', 'node_modules');
-const parked = join(BUILD, 'node_modules.parked');
+const fresh = join(BUILD, 'source');
 mkdirSync(BUILD, { recursive: true });
-if (existsSync(nm)) renameSync(nm, parked);
-rmSync(join(BUILD, 'src'), { recursive: true, force: true });
-const tarFile = join(BUILD, 'source.tar');
-run('git', ['archive', '--format=tar', '-o', tarFile, commit, ...SOURCES], { cwd: REPO, what: 'git archive' });
-run('tar', ['-xf', 'source.tar'], { cwd: BUILD, what: 'tar' }); // relative: GNU tar reads "D:" as a host
-rmSync(tarFile);
-if (existsSync(parked)) renameSync(parked, nm);
+rmSync(fresh, { recursive: true, force: true });
+mkdirSync(fresh);
+run('git', ['archive', '--format=tar', '-o', join(fresh, 'source.tar'), commit, ...SOURCES], { cwd: REPO, what: 'git archive' });
+run('tar', ['-xf', 'source.tar'], { cwd: fresh, what: 'tar' }); // relative: GNU tar reads "D:" as a host
+rmSync(join(fresh, 'source.tar'));
+// Mirror the commit over the build's source, keeping only the installed packages and the generated Android project
+// (both rebuilt below when needed). robocopy exits 0-7 when it worked, 8 and up on failure.
+const mirror = spawnSync('robocopy', [join(fresh, 'src'), join(BUILD, 'src'), '/mir', '/xd', 'node_modules', 'android', '.expo', '/njh', '/njs', '/nfl', '/ndl', '/np'], { encoding: 'utf8' });
+if (mirror.status === null || mirror.status >= 8) fail(`Copying the source failed (robocopy ${mirror.status}).
+${mirror.stdout}`);
+rmSync(fresh, { recursive: true, force: true });
 const app = join(BUILD, 'src', 'native');
 const lock = readFileSync(join(app, 'package-lock.json'));
 const lockHash = sha256(lock);
@@ -156,15 +160,19 @@ if (profile.storeFile) {
 // ---- 6. build -----------------------------------------------------------------------------------------------
 say('Building the release app (Gradle)...');
 // Four workers: with every core busy, Skia's C++ ran the PC out of memory beside the emulators (6 Dec).
-run(join(android, 'gradlew.bat'), ['--console=plain', '-q', '--max-workers=4', `-PreactNativeArchitectures=${abi}`, ':app:assembleRelease'],
+// No daemon: a daemon left running holds files in node_modules open, and other threads share the Gradle cache.
+run(join(android, 'gradlew.bat'), ['--console=plain', '-q', '--no-daemon', '--max-workers=4', `-PreactNativeArchitectures=${abi}`, ':app:assembleRelease'],
   { cwd: android, shell: true, what: 'Gradle build', env: { GRADLE_USER_HOME: GRADLE_HOME } });
 const builtApk = join(android, 'app', 'build', 'outputs', 'apk', 'release', 'app-release.apk');
 if (!existsSync(builtApk)) fail('Gradle finished but there is no app-release.apk.');
 
 // ---- 7. verify what was built: signature, id, version, backup settings --------------------------------------
 const certs = out(join(BUILD_TOOLS, 'apksigner.bat'), ['verify', '--verbose', '--print-certs', builtApk], { shell: true, what: 'apksigner verify' });
-const certSha = (certs.match(/Signer #1 certificate SHA-256 digest: ([0-9a-f]+)/) || [])[1];
-const certDn = (certs.match(/Signer #1 certificate DN: (.+)/) || [])[1];
+// apksigner names the signer by scheme ("V2 Signer: certificate ...") or as "Signer #1"; one signer is expected.
+if (!/Number of signers: 1$/m.test(certs)) fail(`Expected exactly one signer:
+${certs}`);
+const certSha = (certs.match(/certificate SHA-256 digest: ([0-9a-f]{64})/) || [])[1];
+const certDn = (certs.match(/certificate DN: (.+)/) || [])[1];
 const schemes = [...certs.matchAll(/Verified using (v[\d.]+) scheme \(.*?\): true/g)].map((m) => m[1]);
 if (!certSha) fail(`apksigner did not report a certificate:\n${certs}`);
 let expected;
