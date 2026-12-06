@@ -31,15 +31,24 @@ the red for taking something away are still the workout's own placeholders.
   becomes a bar resting on the tab bar (name, clock, rest left). Tap or pull the bar up to come back. Nothing is swapped
   on the way: the header and the bar cross-fade as the same sheet moves, and the sheet's clipping edge travels with
   transforms only. A workout already open when the app starts comes up as the small bar.
+- **Focus is what the workout opens on** (6 Dec, after Omar's picks: of eight real workout screens he refused every
+  set table, light or dark, and loved one picture, a small frosted pill over a full-screen wallpaper; his other words:
+  "very beautiful but still practical"). The day's sharp picture fills the sheet, the next set's numbers sit on it
+  big and thin with the exercise above and "Set 2 of 3 · Last 80 kg × 7" under it (tap the numbers for the pad), and
+  one glass pill at the bottom holds the dots of that exercise's sets and the tick. A tick turns the same pill deep
+  green with −15, +15 and Skip while the rest counts down big on the picture, a lighter band draining in the pill; at
+  zero the count turns green ("Go", how far over) and the pill offers the next set's tick on the green. "All
+  exercises 2/6" above the pill opens the list (the picture blurs back, the header's glass fades in); tapping the
+  list's bottom bar, or Back, returns to Focus. The list is the full table below.
 - **Logging a set is one tap** on its check: the values are what you typed, else the plan, else last time. The disc
-  scales in, the check draws itself, the row turns green (gold and "★ New best" for a record, with a stronger buzz), and
-  "+2.5 kg" or "+1 reps" shows what beat last time. Tap a done check to take it back. Tap a value to open the number pad.
+  scales in on the touch itself (it doesn't wait for the save), the check draws itself, the row turns green (gold and "★ New best" for a record, with a stronger buzz), and
+  "+2.5 kg" or "+1 reps" takes the place of last time's numbers on that row. Tap a done check to take it back. Tap a value to open the number pad.
 - **The number pad** has a big thin rolling number (each digit rolls on a spring; a comma in Danish), − and + steps
   (2.5 kg, 5 lb, 1 rep, 5 s, 0.1 km), a drag left or right across the number to scrub (a tick per step, the ruler under
   it slides with the finger, a flick carries on), and keys where the
   first key replaces the value. "Log set" logs it, closing it any other way keeps the numbers.
-- **Rest** starts on each tick from the exercise's rest time. The dark bar at the bottom fills green and drains with the
-  clock, to an end time that is stored, so a locked phone comes back to the right second. −15, +15, skip. The last three
+- **Rest** starts on each tick from the exercise's rest time. The bar at the bottom turns deep green and a lighter band
+  drains with the clock, to an end time that is stored, so a locked phone comes back to the right second. −15, +15, skip. The last three
   seconds each pulse and tick, zero turns the bar deep green ("Go") and counts how far over you are, for three minutes; then it goes back to
   saying what's next. The bar says what's next ("Rest → Set 3"): the
   first open set after the last one you did, so a warm-up you skipped doesn't hold it up; tap it to scroll there. A
@@ -50,8 +59,9 @@ the red for taking something away are still the workout's own placeholders.
 - **Finishing is a hold** (a tap never ends a workout): the fill runs while you hold and springs back if you let go. A
   workout with nothing logged is thrown away instead (with Undo). "Throw away" at the bottom is a longer hold. Pause
   stops the clock and the rest; logging a set resumes it.
-- **The summary** rises in the same sheet: one true headline (a record first, else the biggest of this routine, else
-  more than last time, else the how-many-th workout this month), time, sets and kilos counting up one after another,
+- **The summary** cross-fades in on the same sheet: one true headline ("New best." with the record in a line under it,
+  else the biggest of this routine, else more than last time, else the how-many-th workout this month), time, sets and
+  kilos in big thin numbers counting up one after another,
   new bests springing in gold (a best by estimated one-rep max shows whole kilos with "≈" and says it is an
   estimate), each exercise's best set.
 
@@ -65,5 +75,8 @@ bounce) on top of `src/motion/tokens.ts`.
 - The pad, picker and menus use their own sheet (`TrainSheet.tsx`), built to the same motion as the shell's
   `ui/ModalSheet.tsx`. The shell's sheet has no "closed by a drag" callback, and the pad saves its numbers when it
   closes, so it can't be used yet; one sheet for the app is the aim.
-- The small bar is the full sheet's top, full width, resting on the floating tab bar.
+- The small bar is the full sheet's top, full width, resting on the floating tab bar. A floating pill like the tab
+  bar would need the sheet's width and corners to animate, which are layout, not transform.
+- The live workout's header shows the clock and sets done; the kilos lifted are in the summary (they cut the line off).
+- Focus shows the next set only; skipping ahead to another set or exercise is done from the list.
 - Superset grouping, notes and plate maths from old Aven are not in yet.

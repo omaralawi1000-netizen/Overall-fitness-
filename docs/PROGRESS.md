@@ -470,3 +470,9 @@ Omar, 6 Dec: "build the whole app if it's ready ... when I swipe up, it's very s
 Train tab and the live workout on the shell's base branch: logic in `src/engine/training.ts` (28 tests), screens in
 `src/native/screens/train/`, behaviour and limits in `docs/workout.md`. Look taken from `ui/theme.ts` (not approved).
 Next: the assembler merges it into the base branch and installs it with Omar's yes; then his feel on the phone.
+
+## Session: the workout part (6 Dec 2026, workout thread)
+- Built the workout for the phone app in `src/native/screens/train/` (how it behaves: `docs/workout.md`): the Train tab, the live workout as one sheet you pull down to a bar and back, one-tap sets, the number pad with a sliding ruler, rest, swaps, the hold to finish and the summary. Engine additions with tests: warm-ups that climb to the working weight, and the next set skipping one left behind.
+- One judge round (design 7/10, motion 6/10); fixed the fade gaps, the flick speed on the rubber band, the tick waiting on the save, the row colour, the summary, the rest bar and the header. Checked on its own emulator (AvenWorkout, port 5580) in Danish with the test backup.
+- After Omar's picks (6 Dec, every set table refused, one love: a frosted pill over a full-screen picture) the live workout opens on Focus: the next set or the rest big on the day's picture and one glass pill; the full list is one tap away. The plain white sheet is gone; everything sits on the day's picture. Nothing about the look is approved.
+- Next: his reaction on the emulator screenshots, then the assembler merges it and puts it on his phone.

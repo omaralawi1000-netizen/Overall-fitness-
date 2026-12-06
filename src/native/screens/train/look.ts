@@ -1,6 +1,6 @@
 // The workout's colours, taken from the app's look (ui/theme.ts) so it follows the day and night wallpaper like every
-// other screen and changes when the shared look changes. The live workout is a solid sheet (it is worked on, not
-// glanced at), so it uses the look's sheet colour with plain cards on it. Nothing here is approved by Omar.
+// other screen and changes when the shared look changes. The live workout sits on the day's picture (his picks of
+// 6 Dec refused every plain ground), its cards the page's frosted cards. Nothing here is approved by Omar.
 import { withDelay, withSpring, withTiming, type EntryExitAnimationFunction } from 'react-native-reanimated';
 import { appleSpring } from '../../../motion/physics';
 import { springs } from '../../../motion/tokens';
@@ -36,9 +36,10 @@ const GO_INK = '#052A1C';
 function build(look: Look): Pal {
   const light = look.tone === 'light';
   const i = look.ink;
+  // the sheet is clear: the workout sits on the day's picture like every page, its cards the page's frosted cards
   return light ? {
-    tone: 'light', bg: look.sheet, bgTop: '#FAFBFE', card: '#FFFFFF', cardEdge: 'rgba(18,26,46,0.06)',
-    shadow: '0px 10px 30px -12px rgba(18,26,56,0.18), 0px 1px 3px rgba(18,26,56,0.06)',
+    tone: 'light', bg: 'transparent', bgTop: 'rgba(250,251,254,0.78)', card: look.card.fill, cardEdge: 'rgba(255,255,255,0.7)',
+    shadow: look.card.shadow,
     ink: i.ink, soft: i.soft, faint: 'rgba(18,26,46,0.40)', line: 'rgba(18,26,46,0.08)', well: 'rgba(18,26,46,0.05)', wellClear: 'rgba(18,26,46,0)',
     go: T.fill, goText: T.on.light, goSoft: 'rgba(47,191,138,0.13)', goDeep: T.on.light, goEdge: 'rgba(20,133,92,0.40)', goInk: GO_INK,
     best: '#D9921C', bestSoft: 'rgba(217,146,28,0.14)', bestCard: '#FBE7C2', bestInk: '#5A3B06', bestInkSoft: '#8A5A08',
@@ -46,8 +47,8 @@ function build(look: Look): Pal {
     bar: i.button, barInk: i.buttonInk, barSoft: 'rgba(255,255,255,0.62)', barButton: 'rgba(255,255,255,0.16)', barShadow: '0px 14px 34px -10px rgba(10,14,28,0.45)',
     scrim: look.scrim, sheet: '#FFFFFF', sheetShadow: '0px -8px 40px rgba(10,14,28,0.18)', grab: 'rgba(18,26,46,0.16)',
   } : {
-    tone: 'dark', bg: look.sheet, bgTop: '#29225C', card: 'rgba(255,255,255,0.07)', cardEdge: 'rgba(255,255,255,0.08)',
-    shadow: '0px 10px 30px -12px rgba(2,0,14,0.5)',
+    tone: 'dark', bg: 'transparent', bgTop: 'rgba(30,24,70,0.78)', card: look.card.fill, cardEdge: 'rgba(255,255,255,0.12)',
+    shadow: look.card.shadow,
     ink: i.ink, soft: i.soft, faint: 'rgba(255,255,255,0.42)', line: 'rgba(255,255,255,0.10)', well: 'rgba(255,255,255,0.07)', wellClear: 'rgba(255,255,255,0)',
     go: T.fill, goText: T.on.dark, goSoft: 'rgba(47,191,138,0.20)', goDeep: T.on.light, goEdge: 'rgba(111,226,182,0.45)', goInk: GO_INK,
     best: '#F0B14A', bestSoft: 'rgba(240,177,74,0.20)', bestCard: 'rgba(240,177,74,0.18)', bestInk: '#FFE2AE', bestInkSoft: 'rgba(255,226,174,0.74)',

@@ -3,12 +3,13 @@
 // or small, where its own top becomes the bar above the tab bar with the name, clock and rest. Tap or pull that bar up
 // to come back. Nothing is swapped in or out on the way: the same sheet moves, its header and bar cross-fade with it.
 //
-// Inside: each exercise as a card of sets (ExerciseCard), the rest bar at the bottom (RestBar), the number pad, the
-// exercise and set menus, and the picker for adding or swapping. Finish is held (a tap never ends a workout); the
+// Inside, two views of the same workout: Focus (the default: the next set or the rest, big on the day's picture, with
+// one glass pill) and the list (each exercise as a card of sets, ExerciseCard, with the rest bar at the bottom); then
+// the number pad, the exercise and set menus, and the picker for adding or swapping. Finish is held (a tap never ends a workout); the
 // summary then rises in the same sheet. Rules: docs/workout.md.
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { BackHandler, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
-import Animated, { cancelAnimation, Extrapolation, FadeIn, FadeOut, interpolate, useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
+import Animated, { cancelAnimation, Extrapolation, FadeIn, FadeOut, interpolate, useAnimatedStyle, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
 import { GestureDetector, ScrollView, usePanGesture } from 'react-native-gesture-handler';
 import { scheduleOnRN } from 'react-native-worklets';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -22,19 +23,22 @@ import { addSet, adjustRest, discardSession, elapsedMs, finishSession, pauseSess
 import { nearestSnap, rubberClamp, rubberClampSlope } from '../../../motion/physics';
 import { Icon } from '../../ui/Icon';
 import { Press } from '../../ui/Press';
-import { SIZE } from '../../ui/theme';
+import { WALLPAPERS } from '../../home/look';
+import { Backdrop } from '../../ui/Screen';
+import { SIZE, useLook } from '../../ui/theme';
 import { provide } from '../../nav';
 import { act, beginWorkout, onLayer, useNow, useTrain } from './data';
 import { canLog, ExerciseCard, type RowView } from './ExerciseCard';
 import { haptic } from '../../ui/haptics';
 import { HoldButton } from './HoldButton';
+import { Focus } from './Focus';
 import { F, M, NUM, R, useC, useStyles, type Pal } from './look';
 import { Menu } from './Menu';
 import { Pad, type PadTarget, type Values } from './Pad';
 import { Picker, muscleName } from './Picker';
 import { OVER_MS, RestBar } from './RestBar';
 import { Summary } from './Summary';
-import { clock, t, tonnage, w, type Lang } from './words';
+import { clock, t, w, type Lang } from './words';
 
 const MINI = 64;
 
@@ -78,6 +82,7 @@ function aimText(x: ExerciseInfo, kind: ReturnType<typeof suggest>['kind'], firs
 }
 
 export function WorkoutLayer() {
+  const look = useLook();
   const C = useC();
   const s = useStyles(mk, C);
   const d = useTrain();
@@ -94,6 +99,8 @@ export function WorkoutLayer() {
   const small = H - MINI - bottomInset;
   const gone = H + 24;
   const y = useSharedValue(gone);
+  /** 0: Focus on the sharp picture, 1: the list (or the summary) on the blurred one */
+  const listK = useSharedValue(0);
   const start = useSharedValue(0);
   const [expanded, setExpanded] = useState(false);
   const smallRef = useRef(small);
@@ -147,6 +154,8 @@ export function WorkoutLayer() {
   const fullOnly = useAnimatedStyle(() => ({ opacity: 1 - k(y.value) }));
   const miniOnly = useAnimatedStyle(() => ({ opacity: k(y.value) }));
   const room = useAnimatedStyle(() => ({ opacity: interpolate(y.value, [0, small], [1, 0], Extrapolation.CLAMP) }));
+  // the header's glass: clear over the picture in Focus, there in the list and as the small bar
+  const topGlass = useAnimatedStyle(() => ({ opacity: Math.max(listK.value, k(y.value)) }));
 
   // ── sheets inside ───────────────────────────────────
   const [pad, setPad] = useState<{ target: PadTarget; set: WorkSet; slot: Slot } | null>(null);
@@ -157,6 +166,13 @@ export function WorkoutLayer() {
   const [bests, setBests] = useState<Set<string>>(new Set());
   useEffect(() => { if (!session) setBests(new Set()); }, [session?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // one thing at a time on the day's sharp picture (Focus), or every set in a list on the blurred one; the picture,
+  // the header's glass and the two views cross-fade on one value
+  const [mode, setMode] = useState<'focus' | 'list'>('focus');
+  useEffect(() => setMode('focus'), [session?.id]);
+  useEffect(() => { listK.value = withTiming(mode === 'list' || finished ? 1 : 0, { duration: 280 }); }, [mode, finished, listK]);
+  const sharp = useAnimatedStyle(() => ({ opacity: 1 - listK.value }));
+
   useEffect(() => {
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
       if (!visible) return false;
@@ -166,6 +182,7 @@ export function WorkoutLayer() {
       if (setMenu) { setSetMenu(null); return true; }
       if (naming !== null) { setNaming(null); return true; }
       if (finished) { closeSummary(); return true; }
+      if (expanded && mode === 'list') { setMode('focus'); return true; }
       if (expanded) { to('small'); return true; }
       return false;
     });
@@ -227,6 +244,14 @@ export function WorkoutLayer() {
     }
     lastNextSlot.current = id;
   }, [view?.next?.slot.id, expanded]);
+
+  // opening the list, the next set's exercise is the one in view
+  useEffect(() => {
+    if (mode !== 'list') return;
+    const id = view?.next?.slot.id;
+    const t0 = setTimeout(() => { const yy = id ? cardY.current.get(id) : undefined; if (yy) scroll.current?.scrollTo({ y: Math.max(0, yy - 12), animated: false }); }, 60);
+    return () => clearTimeout(t0);
+  }, [mode]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // ── actions ─────────────────────────────────────────
   const name = (x: ExerciseInfo) => exerciseName(x, lang);
@@ -306,6 +331,8 @@ export function WorkoutLayer() {
       <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: C.scrim }, room]} pointerEvents="none" />
       <Animated.View style={[StyleSheet.absoluteFill, { overflow: 'hidden' }, frame]} pointerEvents="box-none">
       <Animated.View style={[s.sheet, { height: H }, sheet]}>
+        <Backdrop look={look} />
+        <Animated.Image source={WALLPAPERS[look.sky].sharp} resizeMode="cover" style={[StyleSheet.absoluteFill, { width: '100%', height: H }, sharp]} />
         {finished ? (
           <Animated.View entering={FadeIn.duration(260)} style={{ flex: 1 }}>
             <Summary name={finished.name} sum={finished.sum} nameOf={(id) => name(exerciseInfo(id, d.records))} lang={lang} unit={unit} onClose={closeSummary} />
@@ -315,6 +342,7 @@ export function WorkoutLayer() {
           <Animated.View style={{ flex: 1 }} exiting={FadeOut.duration(220)}>
             <GestureDetector gesture={pan}>
               <View style={[s.top, { paddingTop: insets.top }]}>
+                <Animated.View style={[StyleSheet.absoluteFill, s.topGlass, topGlass]} pointerEvents="none" />
                 {/* small: this strip is the bar above the tab bar */}
                 <Animated.View style={[s.mini, miniOnly]} pointerEvents={expanded ? 'none' : 'auto'}>
                   <Press label={t(lang, 'open')} onPress={() => to('full')} style={s.miniTap}>
@@ -333,7 +361,7 @@ export function WorkoutLayer() {
                     <Press label={session.name} onPress={() => setNaming(session.name)} style={{ flex: 1 }}>
                       <Text style={s.title} numberOfLines={1}>{session.name}</Text>
                       <Text style={[s.meta, NUM]} numberOfLines={1}>
-                        <Clock session={session} style={s.meta} />{' · '}{view.tl.done}/{view.tl.total} {t(lang, 'sets').toLowerCase()}{' · '}{tonnage(view.tl.volumeKg, unit, lang)}
+                        <Clock session={session} style={s.meta} />{' · '}{view.tl.done}/{view.tl.total} {t(lang, 'sets').toLowerCase()}
                       </Text>
                     </Press>
                     {session.state === 'active' && (
@@ -346,37 +374,51 @@ export function WorkoutLayer() {
               </View>
             </GestureDetector>
             <Animated.View style={[{ flex: 1 }, fullOnly]}>
-              <ScrollView ref={scroll} contentContainerStyle={[s.list, { paddingBottom: insets.bottom + 140 }]} keyboardShouldPersistTaps="handled">
-                {view.cards.length === 0 && (
-                  <Text style={s.empty}>{t(lang, 'emptyWorkout')}</Text>
-                )}
-                {view.cards.map((c) => (
-                  <View key={c.slot.id} onLayout={(e) => cardY.current.set(c.slot.id, e.nativeEvent.layout.y)}>
-                    <ExerciseCard
-                      name={name(c.x)} sub={c.sub} aim={c.aim} rows={c.rows} lt={c.x.logType} unit={unit} lang={lang}
-                      onName={() => setExMenu(c.slot)} onTick={onTick} onEdit={onEdit} onMenu={onMenu}
-                      onAddSet={() => {
-                        const lastSet = c.sets.filter((x) => x.type === 'working').at(-1);
-                        act('set.add', `Added a set to ${c.x.name}`, addSet({ slot: c.slot, sets: c.sets, planned: lastSet?.done ? { kg: lastSet.done.kg, reps: lastSet.done.reps } : lastSet?.planned }));
-                      }}
+              {mode === 'focus' ? (
+                <Animated.View key="focus" entering={FadeIn.duration(280)} exiting={FadeOut.duration(200)} style={{ flex: 1, paddingBottom: insets.bottom + 16 }}>
+                  <Focus
+                    session={session} cards={view.cards} nextId={view.next?.set.id} nextShort={view.nextShort} done={view.tl.done} total={view.tl.total} lang={lang} unit={unit}
+                    onTick={onTick} onEdit={onEdit} onAll={() => setMode('list')} onAdd={() => setPicker({ mode: 'add' })}
+                    onAdjust={(sec) => act('rest.adjust', `Rest ${sec > 0 ? '+' : ''}${sec} s`, adjustRest(session, sec, Date.now()))}
+                    onSkip={() => act('rest.skip', 'Skipped the rest', skipRest(session))}
+                    onResume={() => act('session.resume', `Resumed ${session.name}`, resumeSession(session, Date.now()))}
+                  />
+                </Animated.View>
+              ) : (
+                <Animated.View key="list" entering={FadeIn.duration(280)} exiting={FadeOut.duration(200)} style={{ flex: 1 }}>
+                  <ScrollView ref={scroll} contentContainerStyle={[s.list, { paddingBottom: insets.bottom + 140 }]} keyboardShouldPersistTaps="handled">
+                    {view.cards.length === 0 && (
+                      <Text style={s.empty}>{t(lang, 'emptyWorkout')}</Text>
+                    )}
+                    {view.cards.map((c) => (
+                      <View key={c.slot.id} onLayout={(e) => cardY.current.set(c.slot.id, e.nativeEvent.layout.y)}>
+                        <ExerciseCard
+                          name={name(c.x)} sub={c.sub} aim={c.aim} rows={c.rows} lt={c.x.logType} unit={unit} lang={lang}
+                          onName={() => setExMenu(c.slot)} onTick={onTick} onEdit={onEdit} onMenu={onMenu}
+                          onAddSet={() => {
+                            const lastSet = c.sets.filter((x) => x.type === 'working').at(-1);
+                            act('set.add', `Added a set to ${c.x.name}`, addSet({ slot: c.slot, sets: c.sets, planned: lastSet?.done ? { kg: lastSet.done.kg, reps: lastSet.done.reps } : lastSet?.planned }));
+                          }}
+                        />
+                      </View>
+                    ))}
+                    <Press label={t(lang, 'addExercise')} onPress={() => setPicker({ mode: 'add' })} style={s.addEx}>
+                      <Text style={s.addExText}>+ {t(lang, 'addExercise')}</Text>
+                    </Press>
+                    <HoldButton text={t(lang, 'discard')} label={t(lang, 'discard')} tone="stop" ms={900} style={s.discard}
+                      onDone={() => act('session.discard', `Threw away ${session.name}`, discardSession(session, Date.now()), t(lang, 'thrownAway'))} />
+                  </ScrollView>
+                  {(view.tl.total > 0 || !!session.rest || session.state === 'paused') && <View style={[s.barWrap, { bottom: insets.bottom + 12 }]}>
+                    <RestBar
+                      session={session} next={view.nextText} nextShort={view.nextShort} nextSub={view.nextSub} lang={lang}
+                      onAdjust={(sec) => act('rest.adjust', `Rest ${sec > 0 ? '+' : ''}${sec} s`, adjustRest(session, sec, Date.now()))}
+                      onSkip={() => act('rest.skip', 'Skipped the rest', skipRest(session))}
+                      onResume={() => act('session.resume', `Resumed ${session.name}`, resumeSession(session, Date.now()))}
+                      onNext={() => setMode('focus')}
                     />
-                  </View>
-                ))}
-                <Press label={t(lang, 'addExercise')} onPress={() => setPicker({ mode: 'add' })} style={s.addEx}>
-                  <Text style={s.addExText}>+ {t(lang, 'addExercise')}</Text>
-                </Press>
-                <HoldButton text={t(lang, 'discard')} label={t(lang, 'discard')} tone="stop" ms={900} style={s.discard}
-                  onDone={() => act('session.discard', `Threw away ${session.name}`, discardSession(session, Date.now()), t(lang, 'thrownAway'))} />
-              </ScrollView>
-              {(view.tl.total > 0 || !!session.rest || session.state === 'paused') && <View style={[s.barWrap, { bottom: insets.bottom + 12 }]}>
-                <RestBar
-                  session={session} next={view.nextText} nextShort={view.nextShort} nextSub={view.nextSub} lang={lang}
-                  onAdjust={(sec) => act('rest.adjust', `Rest ${sec > 0 ? '+' : ''}${sec} s`, adjustRest(session, sec, Date.now()))}
-                  onSkip={() => act('rest.skip', 'Skipped the rest', skipRest(session))}
-                  onResume={() => act('session.resume', `Resumed ${session.name}`, resumeSession(session, Date.now()))}
-                  onNext={() => { const id = view.next?.slot.id; const yy = id ? cardY.current.get(id) : undefined; if (yy !== undefined) scroll.current?.scrollTo({ y: Math.max(0, yy - 12), animated: true }); }}
-                />
-              </View>}
+                  </View>}
+                </Animated.View>
+              )}
             </Animated.View>
 
             <Pad target={pad?.target ?? null} lang={lang} unit={unit} onClose={padClose} onSave={padSave} onLog={padLog} />
@@ -436,7 +478,8 @@ export function WorkoutLayer() {
 
 const mk = (C: Pal) => StyleSheet.create({
   sheet: { position: 'absolute', left: 0, right: 0, top: 0, backgroundColor: C.bg, overflow: 'hidden', boxShadow: C.sheetShadow },
-  top: { backgroundColor: C.bgTop, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: C.line },
+  top: {},
+  topGlass: { backgroundColor: C.bgTop, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: C.line },
   mini: { position: 'absolute', left: 0, right: 0, top: 0, height: MINI },
   miniTap: { flex: 1, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 18, gap: 12 },
   miniDot: { width: 10, height: 10, borderRadius: 5, backgroundColor: C.go },

@@ -192,7 +192,7 @@ export function Pad({ target, lang, unit, onClose, onSave, onLog }: {
             ))}
           </View>
           <Press label={shown.done ? t(lang, 'save') : t(lang, 'set')} onPress={() => (shown.done ? onSave(values()) : onLog(values()))} style={s.primary}>
-            <Text style={s.primaryText}>{shown.done ? t(lang, 'save') : lang === 'da' ? 'Gem sæt' : 'Log set'}</Text>
+            <Text style={s.primaryText}>{t(lang, shown.done ? 'save' : 'logSet')}</Text>
           </Press>
         </View>
       )}

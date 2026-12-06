@@ -72,7 +72,8 @@ export function Summary({ name, sum, nameOf, lang, unit, onClose }: {
           {[[t(lang, 'time'), clock(time)], [t(lang, 'sets'), String(Math.round(sets))], [t(lang, 'lifted'), tonnage(kg, unit, lang)]].map(([k, v], i) => (
             <Animated.View key={k} entering={FadeInDown.delay(200 + i * 120).springify().stiffness(M.calm.stiffness).damping(M.calm.damping)} style={s.stat}>
               <Text style={s.statKey}>{k}</Text>
-              <Text style={[s.statVal, NUM]} numberOfLines={1} adjustsFontSizeToFit>{v}</Text>
+              {/* the number thin and big, its unit small beside it */}
+              <Text style={s.statVal} numberOfLines={1} adjustsFontSizeToFit>{v.split(' ')[0]}{v.includes(' ') && <Text style={s.statUnit}> {v.split(' ').slice(1).join(' ')}</Text>}</Text>
             </Animated.View>
           ))}
         </View>
@@ -83,7 +84,7 @@ export function Summary({ name, sum, nameOf, lang, unit, onClose }: {
         )}
         {sum.records.length > 0 && (
           <>
-            <Text style={s.section}>{t(lang, 'bests')}</Text>
+            <Text style={s.section}>{t(lang, sum.records.length === 1 ? 'best' : 'bests')}</Text>
             {sum.records.map((r, i) => (
               <Animated.View key={`${r.exerciseId}${r.kind}`} entering={pop(700 + i * 140)} style={s.best}>
                 <View style={s.bestTop}>
@@ -121,7 +122,8 @@ const mk = (C: Pal) => StyleSheet.create({
   stats: { flexDirection: 'row', gap: 10, marginTop: 24 },
   stat: { flex: 1, backgroundColor: C.card, borderRadius: R.card, paddingVertical: 16, paddingHorizontal: 14, boxShadow: C.shadow },
   statKey: { fontFamily: F.medium, fontSize: 12, color: C.soft },
-  statVal: { fontFamily: F.semibold, fontSize: 24, color: C.ink, marginTop: 6, letterSpacing: -0.4 },
+  statVal: { ...TYPE.number, fontSize: 40, color: C.ink, marginTop: 4, letterSpacing: -1 },
+  statUnit: { fontFamily: F.regular, fontSize: 15, color: C.soft, letterSpacing: 0 },
   vs: { fontFamily: F.regular, fontSize: 13, color: C.soft, marginTop: 12 },
   section: { fontFamily: F.medium, fontSize: 12, color: C.faint, textTransform: 'uppercase', letterSpacing: 0.8, marginTop: 28, marginBottom: 10 },
   best: { backgroundColor: C.bestCard, borderRadius: R.card, paddingHorizontal: 20, paddingTop: 16, paddingBottom: 18, marginBottom: 10 },

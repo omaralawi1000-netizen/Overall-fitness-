@@ -32,7 +32,7 @@ export function canLog(lt: LogType, v: Omit<SetDone, 'at'>): boolean {
     : lt === 'bodyweightReps' ? v.reps !== undefined : lt === 'duration' ? v.durationSec !== undefined : v.distanceM !== undefined;
 }
 
-function cellText(lt: LogType, v: Omit<SetDone, 'at'>, unit: WeightUnit, lang: Lang): [string, string][] {
+export function cellText(lt: LogType, v: Omit<SetDone, 'at'>, unit: WeightUnit, lang: Lang): [string, string][] {
   if (lt === 'duration') return [[v.durationSec === undefined ? '–' : String(v.durationSec), t(lang, 'sec')]];
   if (lt === 'distance') return [[v.distanceM === undefined ? '–' : fmtNum(v.distanceM / 1000, lang, 2), 'km'], [v.durationSec === undefined ? '–' : String(v.durationSec), t(lang, 'sec')]];
   const reps: [string, string] = [v.reps === undefined ? '–' : String(v.reps), t(lang, 'reps')];
@@ -91,7 +91,7 @@ const SetRow = memo(function SetRow({ r, lt, unit, lang, onTick, onEdit, onMenu 
           </View>
         ))}
       </Press>
-      <Check done={done} ready={canLog(lt, r.values)} current={r.current} best={r.best} onPress={() => onTick(r.set)} label={done ? (lang === 'da' ? 'Fortryd sæt' : 'Untick set') : (lang === 'da' ? 'Gem sæt' : 'Log set')} />
+      <Check done={done} ready={canLog(lt, r.values)} current={r.current} best={r.best} onPress={() => onTick(r.set)} label={t(lang, done ? 'untick' : 'logSet')} />
     </Animated.View>
   );
 }, sameRow);

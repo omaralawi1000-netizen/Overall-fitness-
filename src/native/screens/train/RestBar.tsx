@@ -16,12 +16,10 @@ import { clock, t, type Lang } from './words';
 /** How long the bar keeps counting past the end of a rest; after that it goes back to saying what's next. */
 export const OVER_MS = 3 * 60_000;
 
-export function RestBar({ session, next, nextShort, nextSub, lang, onAdjust, onSkip, onResume, onNext }: {
-  session: Session; next: string | null; nextShort: string; nextSub: string; lang: Lang;
-  onAdjust: (sec: number) => void; onSkip: () => void; onResume: () => void; onNext: () => void;
-}) {
-  const C = useC();
-  const s = useStyles(mk, C);
+/** The rest's clock, shared by the bar and the focus view: the time left, the fill draining on the UI thread to the
+ *  stored end time, the deep green while resting or just over, and a pulse with a buzz on each of the last three
+ *  seconds and at zero. */
+export function useRest(session: Session) {
   const now = useNow(200);
   const rest = session.rest;
   const left = restLeftMs(rest, now);
@@ -53,6 +51,17 @@ export function RestBar({ session, next, nextShort, nextSub, lang, onAdjust, onS
       lastSec.current = sec;
     }
   }, [sec, paused, pulse]);
+
+  return { rest, left, paused, resting, over, frac, goBg, pulse };
+}
+
+export function RestBar({ session, next, nextShort, nextSub, lang, onAdjust, onSkip, onResume, onNext }: {
+  session: Session; next: string | null; nextShort: string; nextSub: string; lang: Lang;
+  onAdjust: (sec: number) => void; onSkip: () => void; onResume: () => void; onNext: () => void;
+}) {
+  const C = useC();
+  const s = useStyles(mk, C);
+  const { left, paused, resting, over, frac, goBg, pulse } = useRest(session);
 
   const fill = useAnimatedStyle(() => ({ transform: [{ scaleX: frac.value }] }));
   const bar = useAnimatedStyle(() => ({ backgroundColor: interpolateColor(goBg.value, [0, 1], [C.bar, C.goDeep]) }));

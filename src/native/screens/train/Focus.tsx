@@ -1,0 +1,146 @@
+// The live workout as one thing at a time: the day's picture fills the screen, the one number that matters now sits on
+// it big and thin (the next set's weight and reps, or the rest counting down, the way a lock screen shows the time),
+// and one glass pill at the bottom holds the one action (the tick, or −15 / +15 / skip). The pill is the same piece
+// throughout: it turns deep green while you rest, a lighter band draining with the clock, and back to glass for the
+// next set. Every set at once is one tap away ("All exercises"), in the list. Why: of the workout screens Omar marked
+// on 6 Dec he refused every set table and loved one picture, a small frosted pill over a full-screen wallpaper
+// (docs/workout.md). Not approved.
+import { StyleSheet, Text, View } from 'react-native';
+import Animated, { FadeIn, FadeOut, interpolateColor, useAnimatedStyle } from 'react-native-reanimated';
+import type { ExerciseInfo } from '../../../engine/training';
+import type { Session, Slot, WorkSet } from '../../../engine/model';
+import type { WeightUnit } from '../../../engine/units';
+import { exerciseName } from '../../../engine/training';
+import { Icon } from '../../ui/Icon';
+import { Press } from '../../ui/Press';
+import { TYPE, useLook } from '../../ui/theme';
+import { cellText, type RowView } from './ExerciseCard';
+import { F, NUM, R, useC } from './look';
+import { useRest } from './RestBar';
+import { clock, t, type Lang } from './words';
+
+export interface FocusCard { slot: Slot; x: ExerciseInfo; rows: RowView[] }
+
+export function Focus({ session, cards, nextId, nextShort, done, total, lang, unit, onTick, onEdit, onAll, onAdd, onAdjust, onSkip, onResume }: {
+  session: Session; cards: FocusCard[]; nextId: string | undefined; nextShort: string; done: number; total: number; lang: Lang; unit: WeightUnit;
+  onTick: (set: WorkSet) => void; onEdit: (set: WorkSet) => void; onAll: () => void; onAdd: () => void;
+  onAdjust: (sec: number) => void; onSkip: () => void; onResume: () => void;
+}) {
+  const C = useC();
+  const look = useLook();
+  const { left, paused, resting, over, frac, goBg, pulse } = useRest(session);
+
+  const card = cards.find((c) => c.rows.some((r) => r.set.id === nextId));
+  const row = card?.rows.find((r) => r.set.id === nextId);
+  const warm = row?.set.type === 'warmup';
+  const ofKind = card && row ? card.rows.filter((r) => (r.set.type === 'warmup') === warm) : [];
+  const place = row ? t(lang, warm ? 'warmOf' : 'setOf', { a: ofKind.indexOf(row) + 1, b: ofKind.length }) : '';
+  const big = card && row ? cellText(card.x.logType, row.values, unit, lang) : null;
+  const last = row?.prev ? `${t(lang, 'last')} ${cellText(card!.x.logType, row.prev, unit, lang).map(([v, u]) => `${v} ${u}`).join(' × ')}` : '';
+
+  // what the picture says now, and what the pill holds
+  const face = paused ? 'paused' : resting ? 'rest' : cards.length === 0 ? 'empty' : !row ? 'done' : 'set';
+  const green = resting || over;
+
+  const pill = useAnimatedStyle(() => ({ backgroundColor: interpolateColor(goBg.value, [0, 1], [look.bar.fill, C.goDeep]) }));
+  const band = useAnimatedStyle(() => ({ transform: [{ scaleX: frac.value }] }));
+  const beat = useAnimatedStyle(() => ({ transform: [{ scale: pulse.value }] }));
+  const ink = { color: look.ink.ink }, soft = { color: look.ink.soft };
+  const onPill = green ? '#FFFFFF' : look.ink.ink;
+
+  return (
+    <View style={s.room}>
+      <View style={s.stage}>
+        {face === 'rest' || (face === 'set' && over) ? (
+          <Animated.View key="clock" entering={FadeIn.duration(240)} exiting={FadeOut.duration(160)} style={s.center}>
+            <Text style={[s.kicker, over ? { color: C.goText } : soft]}>{over ? t(lang, 'go') : t(lang, 'rest')}</Text>
+            <Animated.Text style={[s.huge, NUM, over ? { color: C.goText } : ink, beat]}>{over ? `+${clock(-left!)}` : clock(left! + 999)}</Animated.Text>
+            {!!big && <Text style={[s.sub, soft]} numberOfLines={1}>→ {nextShort}  ·  {big.map(([v, u]) => `${v} ${u}`).join(' × ')}</Text>}
+          </Animated.View>
+        ) : face === 'set' && card && row && big ? (
+          <Animated.View key={row.set.id} entering={FadeIn.duration(240)} exiting={FadeOut.duration(160)} style={s.center}>
+            <Text style={[s.kicker, soft]} numberOfLines={1}>{exerciseName(card.x, lang)}</Text>
+            <Press label={t(lang, 'editSet')} onPress={() => onEdit(row.set)} style={s.numTap}>
+              <Text style={[s.huge, NUM, ink]} numberOfLines={1} adjustsFontSizeToFit>
+                {big.map(([v, u], i) => (
+                  <Text key={i}>{i > 0 && <Text style={[s.times, soft]}>{'  ×  '}</Text>}{v}<Text style={[s.unit, soft]}> {u}</Text></Text>
+                ))}
+              </Text>
+            </Press>
+            <Text style={[s.sub, soft]} numberOfLines={1}>{[place, last].filter(Boolean).join('  ·  ')}</Text>
+          </Animated.View>
+        ) : (
+          <Animated.View key={face} entering={FadeIn.duration(240)} exiting={FadeOut.duration(160)} style={s.center}>
+            <Text style={[s.word, ink]}>{face === 'paused' ? t(lang, 'paused') : face === 'empty' ? t(lang, 'emptyWorkout') : t(lang, 'allDone')}</Text>
+            {face === 'done' && <Text style={[s.sub, soft]}>{t(lang, 'finishHint')}</Text>}
+          </Animated.View>
+        )}
+      </View>
+
+      {total > 0 && (
+        <Press label={t(lang, 'allEx')} onPress={onAll} style={[s.all, { backgroundColor: look.bar.fill, boxShadow: look.bar.edge }]}>
+          <Text style={[s.allText, ink]}>{t(lang, 'allEx')}</Text>
+          <Text style={[s.allText, NUM, soft]}>{done}/{total}</Text>
+        </Press>
+      )}
+
+      <Animated.View style={[s.pill, { boxShadow: `${look.bar.edge}, ${look.bar.shadow}` }, pill]}>
+        <Animated.View style={[StyleSheet.absoluteFill, s.band, band]} />
+        {face === 'rest' ? (
+          <Animated.View key="rest" entering={FadeIn.duration(200)} style={s.pillRow}>
+            {[['−15', () => onAdjust(-15)], ['+15', () => onAdjust(15)]].map(([k, f]) => (
+              <Press key={k as string} label={k as string} onPress={f as () => void} style={s.round}><Text style={s.roundText}>{k as string}</Text></Press>
+            ))}
+            <Press label={t(lang, 'skip')} onPress={onSkip} style={[s.round, s.wide]}><Text style={s.roundText}>{t(lang, 'skip')}</Text></Press>
+          </Animated.View>
+        ) : face === 'set' && card && row ? (
+          <Animated.View key="set" entering={FadeIn.duration(200)} style={s.pillRow}>
+            <View style={s.dots}>
+              {card.rows.map((r) => (
+                <View key={r.set.id} style={[s.dot, r.set.type === 'warmup' && s.dotWarm,
+                  r.set.done ? { backgroundColor: green ? '#FFFFFF' : C.go, borderColor: 'transparent' } : r.set.id === row.set.id ? { borderColor: green ? '#FFFFFF' : C.go } : { borderColor: green ? 'rgba(255,255,255,0.45)' : C.faint }]} />
+              ))}
+            </View>
+            <Text style={[s.pillText, { color: onPill }]} numberOfLines={1}>{t(lang, 'logSet')}</Text>
+            <Press label={t(lang, 'logSet')} onPress={() => onTick(row.set)} style={[s.tick, { backgroundColor: green ? '#FFFFFF' : C.go }]}>
+              <Icon name="check" color={green ? C.goDeep : C.goInk} size={30} />
+            </Press>
+          </Animated.View>
+        ) : face === 'paused' ? (
+          <Press label={t(lang, 'resumeIt')} onPress={onResume} style={s.pillTap}><Text style={[s.pillText, { color: onPill }]}>{t(lang, 'resumeIt')}</Text></Press>
+        ) : face === 'empty' ? (
+          <Press label={t(lang, 'addExercise')} onPress={onAdd} style={s.pillTap}><Text style={[s.pillText, { color: C.goText }]}>+ {t(lang, 'addExercise')}</Text></Press>
+        ) : (
+          <Press label={t(lang, 'allEx')} onPress={onAll} style={s.pillTap}><Text style={[s.pillText, { color: onPill }]}>{t(lang, 'allEx')}</Text></Press>
+        )}
+      </Animated.View>
+    </View>
+  );
+}
+
+const s = StyleSheet.create({
+  room: { flex: 1, paddingHorizontal: 16 },
+  stage: { flex: 1, justifyContent: 'center' },
+  center: { alignItems: 'center', paddingHorizontal: 8 },
+  kicker: { fontFamily: F.medium, fontSize: 13, letterSpacing: 1, textTransform: 'uppercase' },
+  numTap: { alignSelf: 'stretch', alignItems: 'center', paddingVertical: 4 },
+  huge: { ...TYPE.number, fontSize: 88, letterSpacing: -3, marginTop: 6, includeFontPadding: false },
+  times: { fontFamily: F.light, fontSize: 40, letterSpacing: 0 },
+  unit: { fontFamily: F.regular, fontSize: 20, letterSpacing: 0 },
+  sub: { fontFamily: F.regular, fontSize: 15, marginTop: 8 },
+  word: { fontFamily: F.semibold, fontSize: 26, letterSpacing: -0.5, textAlign: 'center' },
+  all: { alignSelf: 'center', flexDirection: 'row', gap: 10, height: 40, paddingHorizontal: 18, borderRadius: R.pill, alignItems: 'center', marginBottom: 12 },
+  allText: { fontFamily: F.medium, fontSize: 14 },
+  pill: { height: 84, borderRadius: R.pill, overflow: 'hidden', justifyContent: 'center' },
+  band: { backgroundColor: 'rgba(255,255,255,0.16)', transformOrigin: 'left center' },
+  pillRow: { flexDirection: 'row', alignItems: 'center', paddingLeft: 24, paddingRight: 12, gap: 12 },
+  pillTap: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+  pillText: { flex: 1, fontFamily: F.semibold, fontSize: 17, textAlign: 'center' },
+  dots: { flexDirection: 'row', gap: 6, alignItems: 'center' },
+  dot: { width: 12, height: 12, borderRadius: 6, borderWidth: 1.5 },
+  dotWarm: { width: 8, height: 8, borderRadius: 4 },
+  tick: { width: 60, height: 60, borderRadius: 30, alignItems: 'center', justifyContent: 'center' },
+  round: { flex: 1, height: 56, borderRadius: R.pill, backgroundColor: 'rgba(255,255,255,0.16)', alignItems: 'center', justifyContent: 'center' },
+  wide: { flex: 1.4 },
+  roundText: { fontFamily: F.semibold, fontSize: 16, color: '#FFFFFF' },
+});
