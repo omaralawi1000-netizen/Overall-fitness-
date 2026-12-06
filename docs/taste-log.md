@@ -79,6 +79,15 @@ Asked whether design threads should keep using it, Omar said: "No, delete that."
 
 ## Entries
 
+### 6 Dec 2026: concepts 11 Home and 12 Tabs, and DESIGN.md (draft, waiting on him)
+His words at 19:12 (dictated, angry), after seeing 10 and the assembled app on his phone: "The navbar needs also buttons. Use logic. Try to make it a nine out of ten. Don't come back to me until it's better. And I still want at the top a brief on my day, at the top left or something. Organize everything so it's made properly. And by the way, I've just checked the app. I don't know what the fuck you're doing, but you know, nothing is absolutely polished about the app. I need you to make the app again. After you've decided on the home screen look, we have to make the app."
+Reading: 10 was not rejected; he wants it finished as a whole screen and then the whole app remade from it.
+- **11 Home**: top left the date and a Coach brief on his day (one or two lines, at most 60 characters, no number repeated) with two small glass chips under it; the number behind the skyline in the middle; one live pill with the white button; a glass nav bar with buttons (Home, Train, Food, Health) and a round Coach button beside it; You and settings top right. One smoked glass in two weights (quiet for chips and bar, lifted for the live pill only).
+- Five review rounds: design judge 7 → 8.8, GPT 8.1 → 8.3. Every text passes contrast at day, dusk and night and with the longest words. Not 9: blur, frost, motion and the number in all 13 places can only be judged on his phone; by day the glass stays darker than airy because lighter glass failed text contrast every time.
+- **12 Tabs**: the same style on Food (lunch), Train (dusk) and Health (night): the same place blurred behind, the same bar and Coach button, the thing to do now first, one white button each. GPT 7.8 → 8.1, "Yes... unmistakably Home's"; its last notes (less blur so the horizon shows, rest days as dots, sleep time and range on separate lines, no second Coach sentence) were applied after that score.
+- **DESIGN.md** (`docs/DESIGN.md`, draft): the rules both screens follow, with one rule for each item on the remake list (one glass and when it blurs, one bar, one button set, one type scale, one number format, the place on every screen, page titles). Nothing gets built from it before his yes.
+His reaction: pending.
+
 ### 6 Dec 2026: concept 10, Calm with glass pills (shown, waiting on him)
 The answer to "needs pills... something in... too much text" on 9. Same page, tab 10 (https://claude.ai/artifact/UDBjibwVqZHXYET7NV2UmQ).
 - Kept from 9: date and place name, the number standing behind the skyline, the place melting into frost below the horizon.
