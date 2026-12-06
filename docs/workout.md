@@ -10,6 +10,25 @@ current set, the rest) is the app's colour for training, `DATA.train` (the same 
 near-black green for words on it so they stay sharp; big numbers use the shared thin type. The gold for a new best and
 the red for taking something away are still the workout's own placeholders.
 
+## State: on hold for the new look (6 Dec 2026, evening)
+
+Omar checked the assembled app on his phone that evening: "nothing is absolutely polished about the app. I need you to
+make the app again. After you've decided on the home screen look, we have to make the app." The whole app's surface is
+being redone in one look (it arrives as DESIGN.md with a sample Train screen); the workout waits for it.
+
+- **Carries over:** the engine and its tests (`src/engine/training.ts`, `workout.ts`, the new `Engine.settle()` that
+  stops two workouts ever being open), the data link (`train/data.ts`), every behaviour below (next set by time, rest
+  stored as an end time, Undo, cleared numbers, the hold to finish), the gestures and springs (pull down and up, the
+  sheets, the pad's scrub) and the layout idea from his picks: Focus, one big number on the picture with one pill, the
+  list one tap away.
+- **Gets redone in the new look:** every colour, type size, pill, card and sheet surface (`train/look.ts` is the one place
+  the workout reads its look from, plus the inline glass in `Focus.tsx`, `TrainSheet.tsx`, `HoldButton.tsx` and the
+  small bar in `WorkoutLayer.tsx`).
+- **Merged into the assembled branch** (`claude/project-thread-uqsbg8`): PR #158 (Focus and the Codex fixes), #160
+  (app language, quiet Finish, frosted pad), #161 (the small bar as the tab bar's glass). Nothing is on main.
+- **Never judged by Omar:** Focus vs. the list as the first view (asked, no answer yet); the day look was checked only
+  on the emulator.
+
 ## Where things are
 - Logic, no screen: `src/engine/training.ts` (tests `tests/engine/training.test.ts`), on top of the session, slot and set
   records in `src/engine/workout.ts`. Last time, new bests, the suggestion for today (ported from old Aven), today's
