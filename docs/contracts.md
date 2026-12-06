@@ -103,9 +103,15 @@ history, a blocked line, a gap) are in `record.test.ts`.
   While the core owns the workout it must become `set.done`, `set.adjust` or `workout.edit` sent to the core.
 - **The engine working out an edit without saving** (plan 2.2): the core takes the whole resulting list; the helper
   that works it out from today's training functions is not written yet.
-- **Supersets** (native session and Coach thread): history keeps a workout as exercises in order, each with its sets,
-  so the core refuses a list that comes back to an exercise after another (s1, s4, s2). Supersets need history to
-  keep the set-by-set order first (the engine's `supersetGroup`).
+- **Supersets** (native session and Coach thread; they come back with the remake, stage 3). The format can hold them
+  without breaking old journals. The list is already set by set, in the order he does them, and every set names its
+  exercise (`slotId`), so a superset is just a list that alternates (A1, B1, A2, B2). History can already keep one:
+  each exercise stays one slot with its sets in order, and the slots share the engine's `supersetGroup`. The change,
+  when it lands: journal format 2 adds an optional `supersetGroup` on each set; the core then accepts a list that
+  alternates only between exercises with the same group (still refused otherwise); recording sets `supersetGroup` on
+  the slots and puts the slots in order of first appearance. Format 1 files stay valid as they are (they never
+  alternate) and are read by the new core unchanged; an old core meeting a format 2 file says "update Aven" instead of
+  misreading it (`readFormat`, already tested). Until then the core refuses a list that alternates.
 - **One rest per exercise** (native session): history keeps the rest on the exercise, not on each set, so the core
   refuses a list where sets of one exercise have different rests. A longer rest after one hard set needs history to
   keep a rest per set first.
