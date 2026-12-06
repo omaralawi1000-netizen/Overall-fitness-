@@ -69,6 +69,10 @@ Asked whether design threads should keep using it, Omar said: "No, delete that."
 
 ## Entries
 
+### 6 Dec 2026, 15:40: design first, and a Health section
+His words, after a guess at where the home and Train are heading: "It needs to be dynamic, like from the coach. But first, we need to set up the design first. We need to set up the design first before we talk about how things are going to work. And like what the, what the brief is from the thing. I need to have an, you know, a health or something section. I don't know if that's the train section, but because you, of course, forgot. I believe you forgot, but, this is going to sync all my data from my watch and, you know, based on my data, help me with everything. That's why."
+Reading: settle the look before the behaviour; the brief is written by the Coach from his data. The app needs a Health section for his watch's data, and the home has to have room for it (sleep, steps, heart added to both versions).
+
 ### 6 Dec 2026, 15:32: the redesigned home, "miles off", then "not miles off" with Places on
 Seen on his phone: build d00b341 (white frost with a lit rim, one big thin number per widget, colour only in the labels and data, the water glass, the week strip, the weight line), stand-in wallpaper, Places off by default.
 His words: "Where's the places? I have, like, many wallpapers and, and there's still a lot of things that needs fixing. Look there. Please, like, we're not done yet, right? Like, I hope you know that we're, like, this is just the start. Like, we're still far, far off from being done from this." Then, asked if he meant Places was missing: "No, like the look, the, the look and the style and everything like that. It's just like a thousand percent, it's miles off."

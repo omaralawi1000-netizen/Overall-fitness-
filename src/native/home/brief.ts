@@ -100,14 +100,17 @@ export function moment({ d, hour, when }: MomentInput): Moment {
 export function exampleMoments(d: HomeNumbers): Moment[] {
   const pull = d.workout ?? { name: 'Pull', detail: '5 exercises · about 25 min' };
   const body = d.weights.length >= 2 ? {} : { weightKg: EXAMPLE.weightKg, weights: EXAMPLE.weights };
-  const day = (eaten: number, protein: number, water: number) => ({
+  // His watch's numbers when it has synced, else example ones; steps grow through the day.
+  const watch = d.health.sleepMin != null || d.health.steps != null;
+  const day = (eaten: number, protein: number, water: number, steps: number) => ({
     kcalLeft: Math.round(d.kcalGoal * (1 - eaten)), protein: Math.round(d.proteinGoal * protein),
     waterMl: Math.round((d.waterGoalMl * water) / 250) * 250,
+    health: watch ? d.health : { ...EXAMPLE.health, steps },
   });
   return [
-    moment({ d: { ...d, ...body, workout: pull, ...day(0, 0, 0), trainedToday: false, weighedToday: false }, hour: 8, when: 'Example · 08:10' }),
-    moment({ d: { ...d, ...body, workout: pull, ...day(0.3, 0.35, 0.4), trainedToday: false, weighedToday: true }, hour: 15, when: 'Example · 15:30' }),
-    moment({ d: { ...d, ...body, workout: pull, ...day(0.75, 0.75, 0.8), trainedToday: true, weighedToday: true }, hour: 20, when: 'Example · 20:15' }),
-    moment({ d: { ...d, ...body, workout: null, sport: null, ...day(0.45, 0.4, 0.45), trainedToday: false, weighedToday: true }, hour: 13, when: 'Example · rest day, 13:00' }),
+    moment({ d: { ...d, ...body, workout: pull, ...day(0, 0, 0, 840), trainedToday: false, weighedToday: false }, hour: 8, when: 'Example · 08:10' }),
+    moment({ d: { ...d, ...body, workout: pull, ...day(0.3, 0.35, 0.4, 6420), trainedToday: false, weighedToday: true }, hour: 15, when: 'Example · 15:30' }),
+    moment({ d: { ...d, ...body, workout: pull, ...day(0.75, 0.75, 0.8, 11250), trainedToday: true, weighedToday: true }, hour: 20, when: 'Example · 20:15' }),
+    moment({ d: { ...d, ...body, workout: null, sport: null, ...day(0.45, 0.4, 0.45, 4310), trainedToday: false, weighedToday: true }, hour: 13, when: 'Example · rest day, 13:00' }),
   ];
 }

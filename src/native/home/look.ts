@@ -79,6 +79,8 @@ export const DATA = {
   water: { fill: '#3F8CF5', on: { light: '#1F62C9', dark: '#86BCFF' } },
   train: { fill: '#2FBF8A', on: { light: '#14855C', dark: '#6FE2B6' } },
   body: { fill: '#8A7BFF', on: { light: '#5646D2', dark: '#B9AFFF' } },
+  // Sleep, steps and heart from his watch (6 Dec): rose, the colour of a heartbeat, apart from protein's coral.
+  health: { fill: '#EC5FA0', on: { light: '#B52F6C', dark: '#FF9CC8' } },
 } as const;
 export type Part = keyof typeof DATA;
 

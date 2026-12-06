@@ -27,11 +27,11 @@ import { GlassBackdrop } from '../ui/Glass';
 import { Press } from '../ui/Press';
 import { exampleMoments, moment, type Moment } from './brief';
 import { DATA, F, INK, LIVE_TOP, SIZE, WALLPAPERS, type Ink, type Part, type Tone } from './look';
-import { homeNumbers, type HomeNumbers } from './numbers';
+import { HEALTH_GOALS, homeNumbers, type HomeNumbers } from './numbers';
 import { Arrived, Frost, RiseShift, type FrostSource } from './frost';
 import { Chip, Header, Level, PlayGlyph, PlusGlyph, Roll, Trend, WaterFill, WeekStrip, fmt, waterLevel } from './widgets';
 import { Pane } from './Pane';
-import { Today, trainingLine, weightLine } from './Today';
+import { NO_WATCH, Stat, Today, clock, trainingLine, weightLine } from './Today';
 import { Places, type PlacesHandle } from './Places';
 import { HANDOFF, LiveWallpaper, Wallpaper } from './Wallpaper';
 
@@ -49,6 +49,7 @@ function act(what: string, d: HomeNumbers) {
   else if (what === 'Start') startWorkout(d.workout?.id);
   else if (what === 'Weigh in') weighIn();
   else if (what === 'Train') go('train');
+  else if (what === 'Health') toast("The Health section isn't built yet");
   else toast("Adding water isn't built yet");
 }
 const litres = (ml: number) => (ml / 1000).toLocaleString('en-GB', { maximumFractionDigits: 2 });
@@ -303,6 +304,25 @@ function Page({ m, d, shrink, snap, clean, onClean, places, onPlaces, onNext, on
                     </View>
                     <Trend ink={ink} tone={tone} weights={d.weights} w={trendW} h={58} />
                   </View>
+                </Pane>
+              </Rise>
+
+              {/* Health: what his watch says, sleep, steps and resting heart. */}
+              <Rise y={y} at={firstView} intro={intro} order={4}>
+                <Pane ink={ink}>
+                  <Header tone={tone} part="health" label="Health" />
+                  {d.health.sleepMin == null && d.health.steps == null && d.health.restHr == null ? (
+                    <Text style={[st.small, { color: ink.soft, marginTop: 4 }]}>{NO_WATCH}</Text>
+                  ) : (
+                    <View style={{ flexDirection: 'row', gap: 16, marginTop: 4 }}>
+                      <Stat ink={ink} tone={tone} part="health" plain label="Sleep" value={d.health.sleepMin != null ? clock(d.health.sleepMin) : '–'} unit="h"
+                        sub="last night" share={d.health.sleepMin != null ? d.health.sleepMin / HEALTH_GOALS.sleepMin : undefined} onPress={() => act('Health', d)} />
+                      <Stat ink={ink} tone={tone} part="health" plain label="Steps" value={d.health.steps != null ? fmt(d.health.steps) : '–'}
+                        sub={`of ${fmt(HEALTH_GOALS.steps)}`} share={d.health.steps != null ? d.health.steps / HEALTH_GOALS.steps : undefined} onPress={() => act('Health', d)} />
+                      <Stat ink={ink} tone={tone} part="health" plain label="Heart" value={d.health.restHr != null ? String(d.health.restHr) : '–'} unit="bpm"
+                        sub="resting" grow={0.8} onPress={() => act('Health', d)} />
+                    </View>
+                  )}
                 </Pane>
               </Rise>
               </>)}

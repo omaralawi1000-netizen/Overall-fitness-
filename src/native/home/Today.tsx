@@ -6,7 +6,7 @@ import type { ReactNode } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { Press } from '../ui/Press';
 import { DATA, F, SIZE, type Ink, type Part, type Tone } from './look';
-import type { HomeNumbers } from './numbers';
+import { HEALTH_GOALS, type HomeNumbers } from './numbers';
 import { Pane } from './Pane';
 import { Bar, Roll, Trend, WeekStrip, fmt } from './widgets';
 
@@ -15,6 +15,13 @@ const litres = (ml: number) => (ml / 1000).toLocaleString('en-GB', { maximumFrac
 /** The line under today's training, in both versions of the home. */
 export const trainingLine = (d: HomeNumbers) =>
   d.trainedToday ? 'Done today' : d.workout ? d.workout.detail.split(' · ')[0] : d.sport ? 'No gym today' : 'Recovery day';
+/** Hours and minutes, as "7 h 24". */
+export const hm = (min: number) => `${Math.floor(min / 60)} h ${String(Math.round(min % 60)).padStart(2, '0')}`;
+/** Hours and minutes for a big number, as "7:24" (with an "h" after it). */
+export const clock = (min: number) => `${Math.floor(min / 60)}:${String(Math.round(min % 60)).padStart(2, '0')}`;
+/** Before his watch has synced anything. */
+export const NO_WATCH = 'Connect your watch for sleep, steps and heart';
+
 /** The line under his weight, in both versions of the home. */
 export const weightLine = (d: HomeNumbers) =>
   d.weightKg == null ? 'Before breakfast is best' : d.weighedToday ? 'Weighed in today' : 'Last weigh-in';
@@ -26,6 +33,7 @@ export function Today({ ink, tone, d, width, onAct }: {
   const share = (v: number, goal: number) => (goal > 0 ? v / goal : 0);
   const side = Math.min(150, (width - SIZE.side * 2 - SIZE.pad * 2) * 0.48);
   const start = d.workout && !d.trainedToday;
+  const h = d.health;
   return (
     <Pane ink={ink} pad={0}>
       <View style={{ flexDirection: 'row', gap: 16, paddingHorizontal: SIZE.pad, paddingTop: SIZE.pad, paddingBottom: 18 }}>
@@ -46,23 +54,37 @@ export function Today({ ink, tone, d, width, onAct }: {
         label="Weigh in" onPress={() => onAct('Weigh in')}>
         <Trend ink={ink} tone={tone} weights={d.weights} w={side} h={36} />
       </Row>
+      <Rule ink={ink} />
+      <Row ink={ink} part="health" title={h.sleepMin != null ? `Slept ${hm(h.sleepMin)}` : 'Health'}
+        sub={h.restHr != null ? `Resting heart ${h.restHr} bpm` : h.sleepMin == null && h.steps == null ? NO_WATCH : 'From your watch'}
+        label="Health" onPress={() => onAct('Health')}>
+        {h.steps != null && (
+          <View style={{ width: side, gap: 7 }}>
+            <Text style={{ color: ink.soft, fontSize: 13, fontFamily: F.regular, textAlign: 'right', fontVariant: ['tabular-nums'] }}>
+              {fmt(h.steps)}<Text style={{ color: ink.faint }}> steps</Text>
+            </Text>
+            <Bar ink={ink} part="health" share={h.steps / HEALTH_GOALS.steps} thick={4} />
+          </View>
+        )}
+      </Row>
     </Pane>
   );
 }
 
-/** One of the three numbers: its name in its colour, the number rolling in, and its bar. */
-function Stat({ ink, tone, part, label, value, unit, sub, share, grow = 1, onPress }: {
-  ink: Ink; tone: Tone; part: Part; label: string; value: string; unit?: string; sub: string; share: number; grow?: number; onPress: () => void;
+/** One number: its name (in its part's colour, or plain), the number rolling in, a line under it and its bar (an empty
+ * space the bar's height where a number has no goal, so a row of them lines up). */
+export function Stat({ ink, tone, part, label, value, unit, sub, share, plain = false, grow = 1, onPress }: {
+  ink: Ink; tone: Tone; part: Part; label: string; value: string; unit?: string; sub: string; share?: number; plain?: boolean; grow?: number; onPress: () => void;
 }) {
   return (
     <Press label={`${label}: ${value}${unit ? ` ${unit}` : ''} ${sub}`} onPress={onPress} style={{ flex: grow, gap: 2 }}>
-      <Text style={{ color: DATA[part].on[tone], fontSize: 13, fontFamily: F.medium, letterSpacing: -0.1 }}>{label}</Text>
+      <Text style={{ color: plain ? ink.soft : DATA[part].on[tone], fontSize: 13, fontFamily: F.medium, letterSpacing: -0.1 }}>{label}</Text>
       <View style={{ flexDirection: 'row', alignItems: 'flex-end', marginTop: 2 }}>
         <Roll text={value} size={32} color={ink.ink} />
         {unit && <Text style={{ color: ink.soft, fontSize: 14, fontFamily: F.regular, marginLeft: 3, marginBottom: 1 }}>{unit}</Text>}
       </View>
       <Text numberOfLines={1} style={{ color: ink.soft, fontSize: 12.5, lineHeight: 16, fontFamily: F.regular, marginBottom: 10 }}>{sub}</Text>
-      <Bar ink={ink} part={part} share={share} thick={4} />
+      {share != null ? <Bar ink={ink} part={part} share={share} thick={4} /> : <View style={{ height: 4 }} />}
     </Press>
   );
 }
