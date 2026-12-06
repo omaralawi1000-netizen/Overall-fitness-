@@ -59,3 +59,4 @@ bottom row 22:30. A plain white "72" in the default spot (30 % of it behind the 
 | `number-in-place-test-1-of-2.jpg` | Barley field, beech forest, rail bridge, waterfall cliffs, steam vent, glacier lagoon, cloud spill |
 | `number-in-place-test-2-of-2.jpg` | Sea cliffs, Alpine lake, desert dunes, salt flat, island lagoon, city bay |
 | `number-in-app-emulator.jpg` | The same patch in the app (the current build, not the new home), barley field live at 20:41 on the emulator: the number behind the hill, under the app's own text and tab bar. |
+| `number-with-label.jpg` | The number in Geist with its unit and a label above (Alpine lake 12:40, barley field 16:12, city bay 22:36), headless. Sizes from the draft concept 11, not an approved look. |

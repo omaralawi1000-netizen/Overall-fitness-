@@ -12,9 +12,11 @@
 // It is drawn before the weather, the motes, the mist, the night floor and the film grade, so those fall on it too.
 //
 // The page API (all in picture coordinates: 0..1 across and down the photo, where the place's horizon is P.hz):
-//   window.__num({ text: '72', x: 0.5, y: <centre, default just above the horizon>, h: 0.09, op: 1,
-//                  sink: 0.3, color: [1, 1, 1], z: 0.45, font: '600 256px system-ui' })   // or window.__num(null) to hide it
-// The answer is the rect used ({ x, y, w, h }) so the app can line other things up with it.
+//   await window.__num({ text: '98', unit: 'g', label: 'protein left today', px: 124, sink: 0.25, color: [1, 1, 1],
+//                        op: 1, z: 0.45, x: 0.5 })   // or window.__num(null) to hide it
+// Sizes are in the page's CSS pixels as on screen (number px, unit px * 0.2, label 15, Geist ExtraLight / Regular /
+// Medium). It stands centred on the number, its foot sunk `sink` of its height behind the place's skyline.
+// The answer is the rect used in picture coordinates ({ x, y, w, h }) and which fonts loaded.
 'use strict';
 
 const ANCHORS = {
@@ -63,17 +65,35 @@ const SKYLINE = { ba: 0.495, bf: 0.45, rb: 0.608, fa: 0.478, ve: 0.454, me: 0.41
   sf: 0.442, tr: 0.347, ci: 0.537 };
 
 const API = `const NUM_SKYLINE = ${JSON.stringify(SKYLINE)};
-window.__num = o => {   // places number (see the app's plugins/placesNumber.js)
-  const old = window.__numS;
-  if (!o || !o.text) { if (old) gl.deleteTexture(old.t); window.__numS = null; return null; }
+// Geist, copied next to the page by withPlaces (fonts/); the system face if it can't load.
+const numFaces = () => window.__numFonts || (window.__numFonts = Promise.all([
+  ['AvenNum', 'Geist_200ExtraLight'], ['AvenUnit', 'Geist_400Regular'], ['AvenLabel', 'Geist_500Medium'],
+].map(([f, file]) => new FontFace(f, 'url(fonts/' + file + '.ttf)').load().then(ff => { document.fonts.add(ff); return true; }, () => false))));
+window.__num = async o => {   // places number (see the app's plugins/placesNumber.js)
+  if (!o || !o.text) { if (window.__numS) gl.deleteTexture(window.__numS.t); window.__numS = null; return null; }
+  const ok = await numFaces();
   const at = (fixed && fixed.place != null ? fixed.place : state.at || 0) % PLACES.length, pl = PLACES[at], tx = ready(at);
-  const font = o.font || '600 256px system-ui, sans-serif', cv = document.createElement('canvas'), g = cv.getContext('2d');
-  g.font = font;
-  const m = g.measureText(o.text), asc = m.actualBoundingBoxAscent, dsc = m.actualBoundingBoxDescent, pad = 8;
-  cv.width = Math.ceil(m.actualBoundingBoxLeft + m.actualBoundingBoxRight) + 2 * pad;
-  cv.height = Math.ceil(asc + dsc) + 2 * pad;
-  g.font = font; g.fillStyle = '#fff'; g.fillText(o.text, pad + m.actualBoundingBoxLeft, pad + asc);
-  const t = old ? old.t : gl.createTexture();
+  const k = Math.min(3, window.devicePixelRatio || 2), px = o.px ?? 124;
+  const fN = (ok[0] ? 'AvenNum, ' : '200 ') + 'system-ui, sans-serif', fU = (ok[1] ? 'AvenUnit, ' : '') + 'system-ui, sans-serif', fL = (ok[2] ? 'AvenLabel, ' : '500 ') + 'system-ui, sans-serif';
+  const cv = document.createElement('canvas'), g = cv.getContext('2d');
+  const font = (size, f) => { g.font = (size * k) + 'px ' + f; };
+  font(px, fN); const mn = g.measureText(o.text);
+  const nL = mn.actualBoundingBoxLeft, nW = nL + mn.actualBoundingBoxRight, nA = mn.actualBoundingBoxAscent, nD = Math.max(0, mn.actualBoundingBoxDescent);
+  const uPx = o.unitPx ?? Math.round(px * 0.2);
+  font(uPx, fU); const mu = o.unit ? g.measureText(o.unit) : null;
+  const uW = mu ? mu.actualBoundingBoxLeft + mu.actualBoundingBoxRight : 0, uA = mu ? mu.actualBoundingBoxAscent : 0, uGap = mu ? 0.04 * px * k : 0;
+  font(15, fL); const ml = o.label ? g.measureText(o.label) : null;
+  const lW = ml ? ml.actualBoundingBoxLeft + ml.actualBoundingBoxRight : 0, lA = ml ? ml.actualBoundingBoxAscent : 0, lD = ml ? Math.max(0, ml.actualBoundingBoxDescent) : 0;
+  const lGap = ml ? 0.1 * px * k : 0, pad = 6 * k;
+  const half = Math.max(nW / 2 + uGap + uW, lW / 2) + pad;
+  const top = pad + (ml ? lA + lD + lGap : 0);   // where the number's top is in the canvas
+  cv.width = Math.ceil(half * 2); cv.height = Math.ceil(top + nA + nD + pad);
+  const cx = cv.width / 2;
+  g.fillStyle = '#fff';
+  font(px, fN); g.fillText(o.text, cx - nW / 2 + nL, top + nA);
+  if (mu) { font(uPx, fU); g.fillText(o.unit, cx + nW / 2 + uGap + mu.actualBoundingBoxLeft, top + uA + 0.06 * px * k); }
+  if (ml) { font(15, fL); g.fillText(o.label, cx - lW / 2 + ml.actualBoundingBoxLeft, pad + lA); }
+  const t = window.__numS ? window.__numS.t : gl.createTexture();
   gl.activeTexture(gl.TEXTURE15); gl.bindTexture(gl.TEXTURE_2D, t);
   gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, cv);
   gl.generateMipmap(gl.TEXTURE_2D);
@@ -81,11 +101,14 @@ window.__num = o => {   // places number (see the app's plugins/placesNumber.js)
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-  const ia = tx ? tx.day.w / tx.day.h : 1440 / 3120, h = o.h ?? 0.09, w = h * (cv.width / cv.height) / ia;
-  const x = o.x ?? 0.5, y = o.y ?? (NUM_SKYLINE[pl.prefix] ?? pl.hz) - (0.5 - (o.sink ?? 0.3)) * h;   // sink: the share of it behind the land
-  const r = [x - w / 2, y - h / 2, w, h];
+  // canvas pixels to picture coordinates: the photo fills the screen's height at the place's zoom (and the breathing's mean)
+  const ia = tx ? tx.day.w / tx.day.h : 1440 / 3120, Z = (pl.zoom || 1) * 1.0125, H = innerHeight * k * Z;
+  const v = 1 / H, u = 1 / (H * ia), pan = pl.pan || [0, 0];
+  const x = o.x ?? 0.5 - pan[0];
+  const foot = (NUM_SKYLINE[pl.prefix] ?? pl.hz) + (o.sink ?? 0.25) * nA * v;   // sink: the share of the number behind the land
+  const r = [x - cx * u, foot - (top + nA) * v, cv.width * u, cv.height * v];
   window.__numS = { t, r, op: o.op ?? 1, z: o.z ?? 0.45, c: o.color || [1, 1, 1] };
-  return { x: r[0], y: r[1], w, h };
+  return { x: r[0], y: r[1], w: r[2], h: r[3], fonts: ok };
 };
 `;
 

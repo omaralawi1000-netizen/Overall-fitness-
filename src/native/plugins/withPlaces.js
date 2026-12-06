@@ -29,6 +29,13 @@ module.exports = function withPlaces(config) {
     let html = page;
     try { html = patchPlaces(page); } catch (e) { console.warn(`withPlaces: ${e.message}; copied without the number`); }
     fs.writeFileSync(path.join(out, 'index.html'), html);
+    // Geist for the number the page draws (the same files the app embeds)
+    const geist = path.join(c.modRequest.projectRoot, 'node_modules', '@expo-google-fonts', 'geist');
+    fs.mkdirSync(path.join(out, 'fonts'), { recursive: true });
+    for (const f of ['200ExtraLight', '400Regular', '500Medium']) {
+      const from = path.join(geist, f, `Geist_${f}.ttf`);
+      if (fs.existsSync(from)) fs.copyFileSync(from, path.join(out, 'fonts', `Geist_${f}.ttf`));
+    }
     const files = JSON.parse(fs.readFileSync(list, 'utf8'));
     for (const [served, from] of Object.entries(files)) {
       const dest = path.join(out, served);

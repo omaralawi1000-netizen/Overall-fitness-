@@ -105,9 +105,12 @@ concept stands the day's number inside the Places picture, behind the skyline. F
   text standing at a depth (`z`). It goes in before the weather, motes, mist, night floor and film grade, so those fall
   on it. All 16 texture units are taken, so it borrows unit 11 (the night plate, which only the scene pass reads) for
   that one draw and gives it back.
-- **The app's handle:** `window.__num({ text, x, y, h, sink, op, color, z, font })` in picture coordinates, or
-  `window.__num(null)`. By default it centres across and sinks 30 % of its height behind the skyline, from a per-place
-  skyline table measured from the masks (the page's own `hz` is the horizon line, not the skyline). Inert until called.
+- **The app's handle:** `await window.__num({ text, unit, label, px, sink, op, color, z, x })`, or `window.__num(null)`.
+  Sizes in screen pixels (number `px` 124 by default in Geist ExtraLight, unit at a fifth of it in Regular, top-aligned,
+  label 15 px Medium above). withPlaces copies the three Geist files next to the page. It centres across and sinks
+  `sink` (25 %) of the number's height behind the skyline, from a per-place skyline table measured from the masks (the
+  page's own `hz` is the horizon line, not the skyline). Inert until called. Checked with label and unit at the Alpine
+  lake by day, the barley field at dusk and the city bay at night (`number-with-label.jpg`).
 - **All 13 places checked** (headless, his page): day drifted fully left, dusk fully right, night; clean edges behind
   hills, peaks, cliffs, glaciers and the city's towers (`docs/research/places-stills-2026-12-06/number-in-place-test-*`).
   On the phone build it works in the app on the emulator too (`number-in-app-emulator.jpg`).

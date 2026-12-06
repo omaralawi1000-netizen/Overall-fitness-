@@ -20,7 +20,7 @@ describe('places number patch', () => {
     const out = patchPlaces(STUB);
     expect(out).toContain('uniform sampler2D uNumT;');
     expect(out.indexOf('if (uNum.x > 0.0)')).toBeLessThan(out.indexOf('col = weather('));
-    expect(out).toContain('window.__num = o =>');
+    expect(out).toContain('window.__num = async o =>');
     expect(out).toContain('gl.bindTexture(gl.TEXTURE_2D, numPrev);');
     expect(out).toContain('"al":0.456');
   });
@@ -31,6 +31,6 @@ describe('places number patch', () => {
   });
 
   it.skipIf(!existsSync(PAGE))('fits the real Places page (on the PC that has it)', () => {
-    expect(patchPlaces(readFileSync(PAGE, 'utf8'))).toContain('window.__num = o =>');
+    expect(patchPlaces(readFileSync(PAGE, 'utf8'))).toContain('window.__num = async o =>');
   });
 });
