@@ -5,7 +5,7 @@ Omar, 3 Dec, on setting up the real React Native app: "Yes, set up everything pr
 The look is not decided. Omar is having the home-screen wallpapers made elsewhere and has not chosen icons or layout. Until he has seen a rough version on his phone and said yes, every screen in the app is a plain placeholder, labelled as one.
 
 ## Where things are
-- `src/native/`: the Expo app. It opens on the home layout guesses (`home/`); `App.tsx` holds the placeholder "Lab" screen. `data/` connects the shared engine to the phone's SQLite (stage 2). `coach/` is the Coach (stage 3, `docs/coach/IN-APP.md` "On the phone"); any screen opens it with `openCoach()` from `coach/open.ts`. `ui/` holds the building blocks every real screen will use: `Press` (every tap), `Glass` and `GlassBackdrop` (live blur), `Sheet` (drag, flick, catch, rubber band), `FrameMeter` (a building tool, not part of any design). `plugins/withPhoneSetup.js` builds for the phone's chip and asks for its fastest refresh rate (120 Hz).
+- `src/native/`: the Expo app. `App.tsx` puts it together (see "How the app is put together"); the home is `home/`, each tab's part is in `screens/`, and the placeholder "Lab" is `screens/you/Lab.tsx`. `data/` connects the shared engine to the phone's SQLite (stage 2). `coach/` is the Coach (stage 3, `docs/coach/IN-APP.md` "On the phone"); any screen opens it with `openCoach()` from `coach/open.ts`. `ui/` holds the building blocks every real screen will use: `Press` (every tap), `Glass` and `GlassBackdrop` (live blur), `Sheet` (drag, flick, catch, rubber band), `FrameMeter` (a building tool, not part of any design). `plugins/withPhoneSetup.js` builds for the phone's chip and asks for its fastest refresh rate (120 Hz).
 - `src/motion/`: plain TypeScript shared by the app and the tests. `physics.ts` is Apple's motion physics; `tokens.ts` the starting springs and press values. Tests: `tests/motion/physics.test.ts`.
 - `tools/native-app/run.bat`: Omar double-clicks it with the phone connected. It copies the source to `D:\aven2-build\app` (C: is nearly full), installs the packages, checks the types, builds a release app and puts "Aven 2" on the phone. `run.bat build` only builds.
 
@@ -72,6 +72,32 @@ My pick before he feels them: B's idea with A's calm, so the hero changes throug
 - Places on, page at its own scale (3): 31-34 ms median, about half the frames late. The WebView's drawing happens inside the app's own frames, so the page's full-screen WebGL at 60 fps is paid by the home's scroll.
 - Fixes: the page is paused while the widgets cover it (its animation frames wait in a queue; with the widgets up it draws nothing), and it draws at 2.5 pixels per point at most (19 ms median, the same as Places off). Watch for "soft".
 - The glass's live blur was the rest: 18 ms median and 20% late frames with it, 12 ms and 3% with the blur switched off (20:43). So the home's panes now show painted frost (`src/native/home/frost.tsx`): a blurred copy of the wallpaper, placed where the real one is behind each pane and moving with it. A switch (hold the brief) brings the live blur back to compare.
+
+## How the app is put together (from 6 Dec)
+Omar, 6 Dec: "Can't you just build the whole app? ... I don't want to keep correcting you", then "Don't do everything in one thread." So the app is built in parts, one thread each, and one thread (the assembler) puts them together and is the only one that installs on his phone.
+
+**Base branch: `claude/project-thread-uqsbg8`** (worktree `reference/worktrees/app`). Every part branches from it and merges it in whenever it moves; the assembler merges each part back in.
+
+**Who owns what (so no two threads edit the same file):**
+- Home thread ("Make the home screen beautiful"): `src/native/home/*`, and the look: the contents of `src/native/ui/theme.ts`. Omar, 6 Dec: "I don't like how the home screen looks right now. Just do it the way you think would be beautiful." Nothing in the app's look is approved yet.
+- Workout thread ("Build the workout screen"): `src/native/screens/train/*`. Exports `TrainScreen` (the Train tab) and `WorkoutLayer` (the live workout, drawn over everything), and registers `startWorkout` with `nav.provide()`.
+- Food thread ("Build the food screens", cloud): `src/native/screens/food/*`. Exports `FoodScreen` and registers `openFood`. Food logic stays in `src/food/`.
+- Progress, history and settings, and the Coach in the app: their own threads later. The You tab (`src/native/screens/you/`) holds the data card (backups) and the Lab until then.
+- Assembler: `App.tsx`, `nav.ts`, the shell pieces in `src/native/ui/` (except the contents of `theme.ts`), `tools/native-app/run.bat`. A part that needs a shell piece changed asks the assembler.
+
+**Handing work over:** push the part's branch, then tell the assembler (through the coordinator) the branch, the commit and what to check. The assembler merges it into the base, builds, checks it on the emulator, then installs on Omar's phone with his yes.
+
+**One path to the phone:** only the assembler installs on Omar's phone, from `D:\aven2-build\app` (`run.bat`). Part threads check on the PC's emulator: `run.bat emu <name>` builds an x86 copy in `D:\aven2-build\emu-<name>` and installs it on the running emulator (AVDs: `KeepThisLine_API35`, `DictatePersonal35`), so no two threads share a build folder. The food thread, in the cloud, pushes and the assembler builds and checks for it.
+
+**The shell (6 Dec, assembler).** Every move between screens goes through `nav.ts`: `go(tab)`, `push(page)`, `openSheet(render)`, `toast(text, undo)`, and jobs other parts ask for by name (`startWorkout`, `openFood`, `weighIn`; a part registers the ones it does with `provide`). Android's back closes the sheet, then the top page, then goes to the home tab. Motion follows one rule Omar gave the same day ("when I swipe up, it's very stiff, and it snaps into place. I don't like that"): anything the finger moves follows the finger exactly, and on release a spring carries on at the finger's own speed to wherever the flick would land (iOS's projection, `motion/physics.ts`), never a snap, and a touch catches it mid-flight.
+- `ui/TabBar.tsx`: a floating bar (Home, Train, Food, You) with the Coach as a round button beside it. Tap a tab, or slide a finger along the bar: the highlight follows, each tab lights as it passes (a phone tick at each), and the release springs to the tab the flick lands on.
+- `ui/Tabs.tsx`: tabs stay alive once opened; the one coming in rises from 98.5 % and fades up on the calm spring. The home is never faded (its live wallpaper is a WebView, and a faded WebView crashed his S26 on 3 Dec): it lies underneath and is moved off the screen while covered.
+- `ui/Stack.tsx`: pushed pages slide in from the right on the push spring (about 0.42 s, no bounce); a swipe right from anywhere on the page takes it back, the page under it sliding out from a third to the left under a lifting shade.
+- `ui/ModalSheet.tsx`: sheets from the bottom, sized to what they hold, dragged down by the grip or `SheetHeader`, rubber-banding upward, the shade tied to where the sheet is, riding above the keyboard.
+- `ui/Toast.tsx`: a note above the tab bar, with Undo when there is one; swipe it down to let it go.
+- `ui/Screen.tsx`: a page on the blurred wallpaper of the hour, with a large title that shrinks into the top bar as you scroll (tied to the scroll), `Card` and `Section`. Cards are tinted fills, not live blurs: the backdrop is already blurred and still, so live blur would cost frames for nothing (the home measured 18 ms frames with live glass, 12 ms without, 3 Dec).
+- `ui/theme.ts`: every colour, type size, radius and bar fill for pages outside the home; today it points at the home's first finish. `ui/Icon.tsx`: line icons drawn by `tools/native-app/icons.mjs`. `ui/haptics.ts`: the phone's ticks (expo-haptics).
+- Not yet: the tab bar is a frosted fill, not a live blur, because it also floats over the home's WebView, which must never sit inside a blur.
 
 ## Stages
 1. **Foundation (done 3 Dec, this branch).** The Expo app, the motion module with tests, `Press`, `Glass`, `Sheet`, `FrameMeter`, the placeholder screen, the double-click build.
