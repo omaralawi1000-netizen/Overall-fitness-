@@ -4,7 +4,7 @@
 // pad keeps them as the plan for that set. Done: "Save" changes what was logged.
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
+import Animated, { cancelAnimation, useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
 import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
 import { scheduleOnRN } from 'react-native-worklets';
 import type { LogType, SetDone } from '../../../engine/model';
@@ -98,7 +98,12 @@ export function Pad({ target, lang, unit, onClose, onSave, onLog }: {
   const base = useRef(0);
   const live = useRef({ field, text });
   live.current = { field, text };
-  const begin = () => { base.current = parseNum(live.current.text[live.current.field]) ?? 0; };
+  // a flick's carry steps the number one mark at a time as the ruler glides, slowing like it (ease-out over the spring's
+  // time), instead of jumping; a new touch stops it where it is
+  const carry = useRef<ReturnType<typeof setTimeout>[]>([]);
+  const stopCarry = () => { carry.current.forEach(clearTimeout); carry.current = []; };
+  useEffect(() => stopCarry, []);
+  const begin = () => { stopCarry(); base.current = parseNum(live.current.text[live.current.field]) ?? 0; };
   const scrubTo = (steps: number) => {
     const f = live.current.field;
     const st = step(f);
@@ -108,18 +113,26 @@ export function Pad({ target, lang, unit, onClose, onSave, onLog }: {
     dirty.current = true;
     haptic.select();
   };
+  const carryOn = (from: number, extra: number) => {
+    const n = Math.abs(extra), dir = Math.sign(extra), ms = 380;
+    for (let i = 1; i <= n; i++) {
+      const t = ms * (1 - Math.cbrt(1 - i / n)); // when an ease-out reaches step i of n
+      carry.current.push(setTimeout(() => scrubTo(from + dir * i), t));
+    }
+  };
   const last = useSharedValue(0);
+  const rulerStart = useSharedValue(0);
   const nudgeX = useSharedValue(0);
   // the ruler under the number slides with the finger, one mark per step; it repeats every 5 marks, so it wraps
   const rulerX = useSharedValue(0);
   const scrub = usePanGesture({
     activeOffsetX: [-6, 6],
     failOffsetY: [-14, 14],
-    onActivate: () => { 'worklet'; last.value = 0; scheduleOnRN(begin); },
+    onActivate: () => { 'worklet'; last.value = 0; cancelAnimation(rulerX); rulerStart.value = rulerX.value; scheduleOnRN(begin); },
     onUpdate: (e) => {
       'worklet';
       nudgeX.value = Math.max(-14, Math.min(14, e.translationX * 0.12));
-      rulerX.value = e.translationX % (5 * STEP_PX);
+      rulerX.value = (rulerStart.value + e.translationX) % (5 * STEP_PX);
       const s = Math.round(e.translationX / STEP_PX);
       if (s !== last.value) { last.value = s; scheduleOnRN(scrubTo, s); }
     },
@@ -127,7 +140,7 @@ export function Pad({ target, lang, unit, onClose, onSave, onLog }: {
       'worklet';
       // a flick carries on, the way a list would after the finger leaves (capped so one flick can't run away)
       const extra = Math.max(-12, Math.min(12, Math.round(projection(e.velocityX) / STEP_PX / 3)));
-      if (extra) { last.value += extra; scheduleOnRN(scrubTo, last.value); }
+      if (extra) { scheduleOnRN(carryOn, last.value, extra); last.value += extra; }
       nudgeX.value = withSpring(0, M.quick);
       // settle on a mark, carried on by the flick's extra steps
       rulerX.value = withSpring(Math.round(rulerX.value / STEP_PX) * STEP_PX + extra * STEP_PX, { ...M.calm, velocity: e.velocityX });

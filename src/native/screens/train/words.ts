@@ -84,6 +84,8 @@ const W = {
   sets: ['Sets', 'Sæt'],
   lifted: ['Lifted', 'Løftet'],
   bests: ['New bests', 'Nye rekorder'],
+  bestHead1: ['New best.', 'Ny rekord.'],
+  bestHeadN: ['{n} new bests.', '{n} nye rekorder.'],
   was: ['was {x}', 'før {x}'],
   close: ['Done', 'Færdig'],
   firstTime: ['First time: pick a weight you can do {a}–{b} reps with', 'Første gang: vælg en vægt du kan tage {a}–{b} gange'],

@@ -8,7 +8,7 @@
 // summary then rises in the same sheet. Rules: docs/workout.md.
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { BackHandler, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
-import Animated, { Extrapolation, FadeIn, interpolate, useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
+import Animated, { cancelAnimation, Extrapolation, FadeIn, FadeOut, interpolate, useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
 import { GestureDetector, ScrollView, usePanGesture } from 'react-native-gesture-handler';
 import { scheduleOnRN } from 'react-native-worklets';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -19,13 +19,13 @@ import {
 } from '../../../engine/training';
 import { fmtNum, kgToDisplay } from '../../../engine/units';
 import { addSet, adjustRest, discardSession, elapsedMs, finishSession, pauseSession, restLeftMs, resumeSession, setsOf, skipRest, tickSet, untickSet } from '../../../engine/workout';
-import { nearestSnap, rubberClamp } from '../../../motion/physics';
+import { nearestSnap, rubberClamp, rubberClampSlope } from '../../../motion/physics';
 import { Icon } from '../../ui/Icon';
 import { Press } from '../../ui/Press';
 import { SIZE } from '../../ui/theme';
 import { provide } from '../../nav';
 import { act, beginWorkout, onLayer, useNow, useTrain } from './data';
-import { ExerciseCard, type RowView } from './ExerciseCard';
+import { canLog, ExerciseCard, type RowView } from './ExerciseCard';
 import { haptic } from '../../ui/haptics';
 import { HoldButton } from './HoldButton';
 import { F, M, NUM, R, useC, useStyles, type Pal } from './look';
@@ -37,6 +37,14 @@ import { Summary } from './Summary';
 import { clock, t, tonnage, w, type Lang } from './words';
 
 const MINI = 64;
+
+/** A callback that keeps one identity across renders but always runs the latest code, so the set rows (memoised by
+ *  value) don't redraw on every change elsewhere in the workout. */
+function useStable<A extends unknown[]>(f: (...a: A) => void): (...a: A) => void {
+  const r = useRef(f);
+  r.current = f;
+  return useCallback((...a: A) => r.current(...a), []);
+}
 
 /** Name · clock, ticking on its own so the rest of the sheet doesn't redraw every second. */
 function Clock({ session, style }: { session: Session; style: object }) {
@@ -90,9 +98,10 @@ export function WorkoutLayer() {
   const [expanded, setExpanded] = useState(false);
   const smallRef = useRef(small);
   smallRef.current = small;
-  const to = useCallback((target: 'full' | 'small' | 'gone', velocity = 0) => {
+  // no velocity given: a spring already running keeps its own speed
+  const to = useCallback((target: 'full' | 'small' | 'gone', velocity?: number) => {
     const v = target === 'full' ? 0 : target === 'small' ? smallRef.current : gone;
-    y.value = withSpring(v, { ...M.layer, velocity });
+    y.value = withSpring(v, velocity === undefined ? M.layer : { ...M.layer, velocity });
     setExpanded(target === 'full');
   }, [y, gone]);
   // a workout already open when the app starts is offered as the small bar, never opened or ended for you
@@ -111,12 +120,16 @@ export function WorkoutLayer() {
   const pan = usePanGesture({
     activeOffsetY: [-6, 6],
     failOffsetX: [-30, 30],
+    // a moving sheet is caught where it is, the moment the finger lands
+    onBegin: () => { 'worklet'; cancelAnimation(y); },
     onActivate: (e) => { 'worklet'; start.value = y.value - e.translationY; },
     onUpdate: (e) => { 'worklet'; y.value = rubberClamp(start.value + e.translationY, 0, small, H); },
     onDeactivate: (e) => {
       'worklet';
       const end = nearestSnap(y.value, e.velocityY, [0, small]);
-      y.value = withSpring(end, { ...M.layer, velocity: e.velocityY });
+      // past an edge the sheet moved slower than the finger (the rubber band): it starts at its own speed, not the finger's
+      const v = e.velocityY * rubberClampSlope(start.value + e.translationY, 0, small, H);
+      y.value = withSpring(end, { ...M.layer, velocity: v });
       scheduleOnRN(landed, end);
     },
   });
@@ -128,8 +141,11 @@ export function WorkoutLayer() {
     transform: [{ translateY: y.value + lift(y.value) }],
     borderRadius: interpolate(y.value, [0, 60], [0, R.sheet], Extrapolation.CLAMP),
   }));
-  const fullOnly = useAnimatedStyle(() => ({ opacity: interpolate(y.value, [small * 0.2, small * 0.7], [1, 0], Extrapolation.CLAMP) }));
-  const miniOnly = useAnimatedStyle(() => ({ opacity: interpolate(y.value, [small * 0.6, small], [0, 1], Extrapolation.CLAMP) }));
+  // the workout and the small bar cross-fade on one value over the middle of the way, so the sheet is never empty and
+  // the workout is already there while the sheet is still moving up
+  const k = (v: number) => { 'worklet'; return interpolate(v, [small * 0.25, small * 0.75], [0, 1], Extrapolation.CLAMP); };
+  const fullOnly = useAnimatedStyle(() => ({ opacity: 1 - k(y.value) }));
+  const miniOnly = useAnimatedStyle(() => ({ opacity: k(y.value) }));
   const room = useAnimatedStyle(() => ({ opacity: interpolate(y.value, [0, small], [1, 0], Extrapolation.CLAMP) }));
 
   // ── sheets inside ───────────────────────────────────
@@ -222,9 +238,7 @@ export function WorkoutLayer() {
     if (!c) return;
     const row = c.rows.find((r) => r.set.id === set.id)!;
     const values = { ...row.values, ...typed };
-    const needs = c.x.logType === 'weightReps' || c.x.logType === 'assisted' ? values.kg !== undefined && values.reps !== undefined
-      : c.x.logType === 'bodyweightReps' ? values.reps !== undefined : c.x.logType === 'duration' ? values.durationSec !== undefined : values.distanceM !== undefined;
-    if (!needs) { openPad(set); return; } // nothing to log yet: ask for the numbers
+    if (!canLog(c.x.logType, values)) { openPad(set); return; } // nothing to log yet: ask for the numbers
     const now = Date.now();
     const s0: Session = session.state === 'paused' ? { ...session, state: 'active', rest: undefined } : session;
     const isBest = set.type === 'working' && !!newBest(c.x.logType, values, priorFor(d.records, session, c.slot, set));
@@ -246,6 +260,9 @@ export function WorkoutLayer() {
     }
     logSet(set);
   };
+  const onTick = useStable(tick);
+  const onMenu = useStable((set: WorkSet) => setSetMenu({ set, label: cardOf(set.id)?.rows.find((r) => r.set.id === set.id)?.label ?? '' }));
+  const onEdit = useStable((set: WorkSet) => openPad(set));
   const openPad = (set: WorkSet) => {
     const c = cardOf(set.id);
     if (!c) return;
@@ -294,7 +311,8 @@ export function WorkoutLayer() {
             <Summary name={finished.name} sum={finished.sum} nameOf={(id) => name(exerciseInfo(id, d.records))} lang={lang} unit={unit} onClose={closeSummary} />
           </Animated.View>
         ) : session && view ? (
-          <>
+          // finishing cross-fades into the summary instead of cutting
+          <Animated.View style={{ flex: 1 }} exiting={FadeOut.duration(220)}>
             <GestureDetector gesture={pan}>
               <View style={[s.top, { paddingTop: insets.top }]}>
                 {/* small: this strip is the bar above the tab bar */}
@@ -315,7 +333,7 @@ export function WorkoutLayer() {
                     <Press label={session.name} onPress={() => setNaming(session.name)} style={{ flex: 1 }}>
                       <Text style={s.title} numberOfLines={1}>{session.name}</Text>
                       <Text style={[s.meta, NUM]} numberOfLines={1}>
-                        <Clock session={session} style={s.meta} />{'  ·  '}{view.tl.done}/{view.tl.total} {t(lang, 'sets').toLowerCase()}{'  ·  '}{tonnage(view.tl.volumeKg, unit, lang)}
+                        <Clock session={session} style={s.meta} />{' · '}{view.tl.done}/{view.tl.total} {t(lang, 'sets').toLowerCase()}{' · '}{tonnage(view.tl.volumeKg, unit, lang)}
                       </Text>
                     </Press>
                     {session.state === 'active' && (
@@ -336,8 +354,7 @@ export function WorkoutLayer() {
                   <View key={c.slot.id} onLayout={(e) => cardY.current.set(c.slot.id, e.nativeEvent.layout.y)}>
                     <ExerciseCard
                       name={name(c.x)} sub={c.sub} aim={c.aim} rows={c.rows} lt={c.x.logType} unit={unit} lang={lang}
-                      onName={() => setExMenu(c.slot)} onTick={tick} onEdit={openPad}
-                      onMenu={(set) => setSetMenu({ set, label: c.rows.find((r) => r.set.id === set.id)?.label ?? '' })}
+                      onName={() => setExMenu(c.slot)} onTick={onTick} onEdit={onEdit} onMenu={onMenu}
                       onAddSet={() => {
                         const lastSet = c.sets.filter((x) => x.type === 'working').at(-1);
                         act('set.add', `Added a set to ${c.x.name}`, addSet({ slot: c.slot, sets: c.sets, planned: lastSet?.done ? { kg: lastSet.done.kg, reps: lastSet.done.reps } : lastSet?.planned }));
@@ -409,7 +426,7 @@ export function WorkoutLayer() {
               <TextInput value={naming ?? ''} onChangeText={setNaming} style={s.nameInput} autoFocus selectTextOnFocus returnKeyType="done"
                 onSubmitEditing={() => { const n = naming ?? ''; setNaming(null); act('session.rename', 'Renamed the workout', rename(session, n)); }} />
             </Menu>
-          </>
+          </Animated.View>
         ) : null}
       </Animated.View>
       </Animated.View>

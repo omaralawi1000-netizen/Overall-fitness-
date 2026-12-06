@@ -39,7 +39,8 @@ export function RestBar({ session, next, nextShort, nextSub, lang, onAdjust, onS
     const f = rest.totalSec > 0 ? Math.min(1, ms / (rest.totalSec * 1000)) : 0;
     frac.value = withSequence(withTiming(f, { duration: 160 }), withTiming(0, { duration: ms, easing: Easing.linear }));
   }, [rest?.endsAt, rest?.totalSec, rest?.pausedLeftMs, paused]); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { goBg.value = withTiming(over ? 1 : 0, { duration: over ? 260 : 180 }); }, [over, goBg]);
+  // resting or just over, the bar is the deep green; the time left is a lighter band on it that drains to the left
+  useEffect(() => { goBg.value = withTiming(resting || over ? 1 : 0, { duration: 260 }); }, [resting, over, goBg]);
 
   // the last three seconds, and zero
   const sec = left === null ? null : Math.ceil(left / 1000);
@@ -104,9 +105,8 @@ export function RestBar({ session, next, nextShort, nextSub, lang, onAdjust, onS
 }
 
 const mk = (C: Pal) => StyleSheet.create({
-  bar: { height: 76, borderRadius: R.card, overflow: 'hidden', flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, gap: 12, boxShadow: C.barShadow },
-  // the deep green, so the white clock on it stays sharp (white on the bright green is too faint)
-  fill: { backgroundColor: C.goDeep, transformOrigin: 'left center' },
+  bar: { height: 76, borderRadius: R.card, overflow: 'hidden', flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, gap: 12, boxShadow: C.barShadow, borderWidth: C.tone === 'dark' ? StyleSheet.hairlineWidth : 0, borderColor: 'rgba(255,255,255,0.14)' },
+  fill: { backgroundColor: 'rgba(255,255,255,0.16)', transformOrigin: 'left center' },
   textCol: { flex: 1 },
   nextTap: { flex: 1, height: '100%', justifyContent: 'center' },
   kicker: { fontFamily: F.medium, fontSize: 11, letterSpacing: 0.8, textTransform: 'uppercase', color: C.barSoft },

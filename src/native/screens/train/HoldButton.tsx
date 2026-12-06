@@ -2,7 +2,7 @@
 // Let go early and the fill springs back; held to the end it commits with a firm buzz. A tap alone never commits.
 import type { ReactNode } from 'react';
 import { StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
-import Animated, { Easing, useAnimatedStyle, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
+import Animated, { Easing, useAnimatedStyle, useSharedValue, withDelay, withSequence, withSpring, withTiming } from 'react-native-reanimated';
 import { GestureDetector, useLongPressGesture } from 'react-native-gesture-handler';
 import { scheduleOnRN } from 'react-native-worklets';
 import { press } from '../../../motion/tokens';
@@ -32,7 +32,8 @@ export function HoldButton({ text, onDone, ms = 650, tone = 'go', style, label, 
     onActivate: () => {
       'worklet';
       fired.value = true;
-      p.value = 1;
+      // full while the screen changes; if nothing changed (the finish was refused) it empties again
+      p.value = withSequence(withTiming(1, { duration: 0 }), withDelay(900, withSpring(0, M.quick)));
       scheduleOnRN(done);
     },
     onFinalize: () => {
