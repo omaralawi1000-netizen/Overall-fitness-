@@ -69,6 +69,10 @@ Asked whether design threads should keep using it, Omar said: "No, delete that."
 
 ## Entries
 
+### 6 Dec 2026: the home's motion after the six fixes
+His words: "Can't you just build the whole app? The whole motion is just bad, you know? I know you can build the whole app. You've done it many times with the right motions and the right techniques and everything. You know, when I swipe up, it's very stiff, and it snaps into place. I don't like that. That's just one thing. But, you know, build the whole app if it's ready. I don't want to keep correcting you."
+Reading: the forced two-stop snap (fast deceleration onto the calm view or the widgets) is out; the scroll must follow the finger and keep its speed, with at most a soft glide when it stops halfway. He wants motion judged and fixed before he sees it, not one correction at a time.
+
 ### 3 Dec 2026, evening: Places in the app, and the push-back
 His words: "I mean there's a lot of things like the place does not look. I mean it can always be better, but I don't I don't think you can improve how the sharpness I mean like without being low reds because oversharpen broken or this is a very wrong version. So there's a lot of lot of things on top of things when I scrolled up of course there is like the wallpill should always be a little zoomed in so when I scroll up it zooms a little out you know what I mean or something else"
 Context: Places v11 running live in the app at 2.5 pixels per point; the push-back shrank the picture into a rounded card over a darker room.
