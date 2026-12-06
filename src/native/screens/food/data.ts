@@ -39,7 +39,10 @@ export function useFoodData() {
 export function useSearchContext(records: AnyRecord[]) {
   return useMemo(() => {
     const usual = usualFoods(records, Date.now());
-    return { usual, boost: boostFromLog(usual), extra: [...logOnlyFoods(usual), ...itemFoods(records)] };
+    // your saved foods as they are now win over their old copies rebuilt from the log (same id)
+    const own = itemFoods(records);
+    const ids = new Set(own.map((f) => f.id));
+    return { usual, boost: boostFromLog(usual), extra: [...logOnlyFoods(usual).filter((f) => !ids.has(f.id)), ...own] };
   }, [records]);
 }
 

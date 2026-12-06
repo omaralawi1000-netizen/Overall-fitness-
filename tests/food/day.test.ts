@@ -91,6 +91,8 @@ describe('the amount', () => {
     expect(startQty({ ...skyr, portions: [] })).toEqual({ amount: 100, unit: 'g' });
     // a serving the food doesn't know any more: the logged weight, not 100 g
     expect(startQty({ ...skyr, portions: [] }, [food('2026-12-01', { portion: { amount: 1, unit: 'portion', label: '1 bar' }, grams: 55 })])).toEqual({ amount: 55, unit: 'g' });
+    // logged in grams, the food now per 100 ml with no density: a fresh amount it can measure, not the old grams
+    expect(startQty({ ...skyr, basis: 'ml', portions: [], density: undefined }, [food('2026-12-01', { portion: { amount: 250, unit: 'g' } })])).toEqual({ amount: 100, unit: 'ml' });
   });
   it('the dial counts grams in fives and portions in halves, and the preview follows', () => {
     expect(dialFor({ amount: 150, unit: 'g' })).toMatchObject({ step: 5, min: 5 });

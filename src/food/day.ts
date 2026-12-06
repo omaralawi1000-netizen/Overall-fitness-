@@ -151,15 +151,16 @@ export const toQty = (d: Dial, amount: number): Quantity =>
 export function startQty(food: Food, records: AnyRecord[] = []): Quantity {
   const last = live<FoodLog>(records, 'food').filter((r) => r.foodRef === food.id).sort((a, b) => b.at - a.at)[0];
   if (last) {
+    // last time's amount, only if this food can still measure it (an own food switched from g to ml can't)
+    const fits = (q: Quantity) => (preview(food, q) ? q : null);
     const p = last.portion;
-    if ((p.unit === 'g' || p.unit === 'ml') && p.amount > 0) return { amount: p.amount, unit: p.unit };
-    if (p.unit === 'portion') {
-      const match = food.portions.find((x) => (x.labelDa ?? x.label) === p.label);
-      if (match) return { amount: p.amount, unit: 'portion', portionId: match.id };
+    const match = p.unit === 'portion' ? food.portions.find((x) => (x.labelDa ?? x.label) === p.label) : undefined;
+    const w = food.basis === 'ml' ? last.ml : last.grams;
+    const q = ((p.unit === 'g' || p.unit === 'ml') && p.amount > 0 ? fits({ amount: p.amount, unit: p.unit }) : null)
+      ?? (match ? fits({ amount: p.amount, unit: 'portion', portionId: match.id }) : null)
       // a portion this food no longer knows (an online product rebuilt from the log): the weight that was logged
-      const w = food.basis === 'ml' ? last.ml ?? last.grams : last.grams ?? last.ml;
-      if (w && w > 0) return { amount: w, unit: food.basis };
-    }
+      ?? (w && w > 0 ? fits({ amount: w, unit: food.basis }) : null);
+    if (q) return q;
   }
   const verified = food.portions.find((p) => p.verified) ?? food.portions[0];
   return verified ? { amount: 1, unit: 'portion', portionId: verified.id } : { amount: 100, unit: food.basis };
