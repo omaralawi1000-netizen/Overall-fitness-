@@ -10,16 +10,18 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { springs } from '../../motion/tokens';
 import { dropToast, useNav } from '../nav';
 import { Press } from './Press';
-import { SIZE, TYPE, useLook } from './theme';
+import { SIZE, TYPE, useBarLook } from './theme';
 
 export function Toast() {
-  const { note } = useNav();
+  const { note, tab, stack, dock } = useNav();
   if (!note) return null;
-  return <Note key={note.id} id={note.id} text={note.text} undo={note.undo} />;
+  // above the tab's own bar when it has one and nothing is pushed over it (nav.setDock)
+  const lift = stack.length ? 0 : (dock[tab] ?? 0);
+  return <Note key={note.id} id={note.id} text={note.text} undo={note.undo} lift={lift ? lift + 10 : 0} />;
 }
 
-function Note({ id, text, undo }: { id: number; text: string; undo?: () => void }) {
-  const look = useLook();
+function Note({ id, text, undo, lift }: { id: number; text: string; undo?: () => void; lift: number }) {
+  const look = useBarLook();
   const insets = useSafeAreaInsets();
   const p = useSharedValue(0);
   const drag = useSharedValue(0);
@@ -40,7 +42,7 @@ function Note({ id, text, undo }: { id: number; text: string; undo?: () => void 
   });
   const style = useAnimatedStyle(() => ({ opacity: p.value, transform: [{ translateY: (1 - p.value) * 18 + drag.value }, { scale: 0.96 + 0.04 * p.value }] }));
   return (
-    <View pointerEvents="box-none" style={{ position: 'absolute', left: SIZE.side, right: SIZE.side, bottom: insets.bottom + SIZE.tabGap + SIZE.tabBar + 12, alignItems: 'center' }}>
+    <View pointerEvents="box-none" style={{ position: 'absolute', left: SIZE.side, right: SIZE.side, bottom: insets.bottom + SIZE.tabGap + SIZE.tabBar + 12 + lift, alignItems: 'center' }}>
       <GestureDetector gesture={pan}>
         <Animated.View style={[{ flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: SIZE.touch, paddingLeft: 20, paddingRight: undo ? 6 : 20, borderRadius: SIZE.touch / 2, backgroundColor: look.bar.fill, boxShadow: `${look.bar.shadow}, ${look.bar.edge}` }, style]}>
           <Text numberOfLines={2} style={[TYPE.label, { color: look.ink.ink, flexShrink: 1, paddingVertical: 12 }]}>{text}</Text>

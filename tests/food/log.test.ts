@@ -188,3 +188,18 @@ describe('never a confident wrong log', () => {
     expect(changeFood(rec, { qty: { amount: 0, unit: 'g' } })).toHaveProperty('error');
   });
 });
+
+describe('raw or cooked, when not said (6 Dec)', () => {
+  it('asks for rice and pasta instead of logging the raw one, and logs what was said', () => {
+    for (const q of ['200 g ris', '250 g pasta']) {
+      const p = readFood(q).picks[0];
+      expect(p.problem, q).toBe('unsure');
+      expect(p.alternatives.slice(0, 2).map((f) => /rå|tør/i.test(f.name) !== /kogt/i.test(f.name))).toEqual([true, true]);
+    }
+    expect(readFood('200 g kogte ris').picks[0].food?.name).toMatch(/kogt/i);
+    expect(readFood('80 g ris rå').picks[0].problem).toBeUndefined();
+  });
+  it('leaves foods without a cooked twin alone', () => {
+    expect(readFood('250 g skyr').picks[0].problem).toBeUndefined();
+  });
+});

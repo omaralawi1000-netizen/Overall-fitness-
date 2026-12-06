@@ -2,8 +2,7 @@
 // that answers on the next frame, a sheet with Apple's physics, a frame meter), runs the data and Coach checks, and holds
 // the data card. Plain greys on purpose. Opened from the You tab and from the home's switches.
 import { useEffect, useState } from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Glass, GlassBackdrop } from '../../ui/Glass';
 import { Press } from '../../ui/Press';
 import { Sheet } from '../../ui/Sheet';
@@ -11,15 +10,36 @@ import { FrameMeter } from '../../ui/FrameMeter';
 import { dataSelfTest, throwaway } from '../../data/selfTest';
 import { coachCheck } from '../../../coach/selfCheck';
 import { openCoach } from '../../coach/open';
-import { Card } from '../../ui/Screen';
+import { Card, useBottomRoom } from '../../ui/Screen';
 import { DataCard } from './DataCard';
+import { openSheet, toast } from '../../nav';
+import { SheetHeader } from '../../ui/ModalSheet';
+import { TYPE, useLook } from '../../ui/theme';
+
+/** The shell's sheet, keyboard and note, to try by hand (nothing is saved). */
+const testSheet = () => openSheet((close) => <TestSheet close={close} />);
+function TestSheet({ close }: { close: () => void }) {
+  const look = useLook();
+  return (
+    <View style={{ paddingBottom: 24 }}>
+      <SheetHeader title="A test sheet" onClose={close} />
+      <View style={{ paddingHorizontal: 20, gap: 14 }}>
+        <Text style={[TYPE.body, { color: look.ink.soft }]}>Pull it down by the grip or the title: it follows the finger and a flick sends it away. Tap the field: it rides above the keyboard.</Text>
+        <TextInput placeholder="Type here" placeholderTextColor={look.ink.soft} style={[TYPE.body, { height: 52, borderRadius: 16, paddingHorizontal: 16, backgroundColor: look.ink.track, color: look.ink.ink }]} />
+        <Press label="Show a note with Undo" onPress={() => { close(); toast('Logged a test note', () => toast('Taken back')); }} style={[styles.coach, { backgroundColor: look.ink.button }]}>
+          <Text style={[TYPE.label, { fontSize: 17, color: look.ink.buttonInk }]}>Done · show a note with Undo</Text>
+        </Press>
+      </View>
+    </View>
+  );
+}
 
 const Page = '#E6E6E6';
 const Ink = '#1A1A1A';
 const Soft = '#6B6B6B';
 
 export function Lab() {
-  const insets = useSafeAreaInsets();
+  const bottomRoom = useBottomRoom();
   // its own height, not the window's: it sits under the layout switcher (home/Home.tsx). The sheet waits for it.
   const [height, setHeight] = useState(0);
   const [taps, setTaps] = useState(0);
@@ -34,7 +54,8 @@ export function Lab() {
   }, []);
   const barTop = 8;
   const listTop = barTop + 56 + 12;
-  const sheetStops = [listTop, height - insets.bottom - 380, height - insets.bottom - 200];
+  // the lowest stop keeps its title above the tab bar
+  const sheetStops = [listTop, height - bottomRoom - 300, height - bottomRoom - 110];
 
   return (
     <View style={{ flex: 1 }} onLayout={(ev) => setHeight(ev.nativeEvent.layout.height)}>
@@ -67,6 +88,9 @@ export function Lab() {
           </Press>
           <Press label="Coach preview with made-up answers" onPress={() => openCoach(true)} style={[styles.coach, { backgroundColor: '#FFFFFF' }]}>
             <Text style={[styles.buttonText, { color: Ink }]}>Coach preview · made-up answers</Text>
+          </Press>
+          <Press label="Open a test sheet" onPress={testSheet} style={[styles.coach, { backgroundColor: '#FFFFFF' }]}>
+            <Text style={[styles.buttonText, { color: Ink }]}>Shell test · sheet and note</Text>
           </Press>
           <Card><DataCard /></Card>
           {Array.from({ length: 40 }, (_, i) => (

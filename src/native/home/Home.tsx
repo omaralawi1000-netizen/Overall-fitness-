@@ -26,6 +26,7 @@ import { springs } from '../../motion/tokens';
 import { appEngine } from '../data/db';
 import { go, openFood, startWorkout, toast, weighIn } from '../nav';
 import { useBottomRoom } from '../ui/Screen';
+import { setHomeGlass } from '../ui/theme';
 import { GlassBackdrop } from '../ui/Glass';
 import { Press } from '../ui/Press';
 import { exampleMoments, moment, type Moment } from './brief';
@@ -153,6 +154,9 @@ function Page({ m, d, shrink, snap, clean, onClean, places, onPlaces, onNext, on
   const skyInk = INK[sky];
   const tone = liveShown ? placesGlass : sky;
   const ink = INK[tone];
+  // the tab bar and the note over the home take the same glass (ui/theme.ts)
+  useEffect(() => { setHomeGlass(tone); }, [tone]);
+  useEffect(() => () => setHomeGlass(null), []);
   // The next-thing card sits just below this, right above the room the app keeps for its tab bar.
   const room = useBottomRoom();
   const firstView = height - room - NEXT_H;

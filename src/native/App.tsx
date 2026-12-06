@@ -2,7 +2,7 @@
 // workout over everything, then a sheet, the note with Undo and the Coach on top. Where everything moves to is decided
 // in nav.ts; each part lives in its own folder and is owned by its own thread (docs/native-app.md, "How the app is put
 // together"). The look of every page outside the home comes from ui/theme.ts.
-import { useEffect } from 'react';
+import { useEffect, type ReactNode } from 'react';
 import { BackHandler } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
@@ -11,7 +11,7 @@ import { KeyboardProvider } from 'react-native-keyboard-controller';
 import { Home } from './home/Home';
 import { CoachLayer } from './coach/CoachScreen';
 import { useAutoBackup } from './data/autoBackup';
-import { goBack, useNav } from './nav';
+import { goBack, useNav, type Tab } from './nav';
 import { Stack } from './ui/Stack';
 import { Tabs } from './ui/Tabs';
 import { TabBar } from './ui/TabBar';
@@ -23,7 +23,7 @@ import { FoodScreen } from './screens/food';
 import { YouScreen } from './screens/you';
 import { Lab } from './screens/you/Lab';
 
-const SCREENS = {
+const SCREENS: Record<Tab, () => ReactNode> = {
   home: () => <Home lab={<Lab />} />,
   train: () => <TrainScreen />,
   food: () => <FoodScreen />,
