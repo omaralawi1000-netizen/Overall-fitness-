@@ -179,7 +179,8 @@ function Page({ m, d, said, shrink, snap, places, onPlaces, onNext, onAction, on
                 </FadeSwap>
               </Rise>
 
-              <Rise y={y} at={firstView} intro={intro} order={1}>
+              {/* when the next thing is already "Ask Coach", a second Coach card right under it says the same twice */}
+              {m.next.action !== 'Coach' && <Rise y={y} at={firstView} intro={intro} order={1}>
                 <Press label="Open Coach" onPress={onCoach}>
                   <Pane ink={ink} radius={28} pad={18} inner={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 14 }}>
                     <View style={{ flex: 1, gap: 2 }}>
@@ -191,7 +192,7 @@ function Page({ m, d, said, shrink, snap, places, onPlaces, onNext, onAction, on
                     </View>
                   </Pane>
                 </Press>
-              </Rise>
+              </Rise>}
 
               <Rise y={y} at={firstView} intro={intro} order={2}>
                 <Pane ink={ink}>

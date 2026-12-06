@@ -109,6 +109,9 @@ function Talk({ s, sky }: { s: Session; sky: keyof typeof WALLPAPERS }) {
   const fill = WALLPAPERS[sky].tone === 'light'
     ? { backgroundColor: 'rgba(255,255,255,0.8)', borderColor: 'rgba(255,255,255,0.7)', borderTopColor: 'rgba(255,255,255,1)' }
     : { backgroundColor: 'rgba(34,26,78,0.68)', borderColor: 'rgba(255,255,255,0.1)', borderTopColor: 'rgba(255,255,255,0.22)' };
+  // the sheets (Settings, Memory) sit over the glass message field: at the cards' 80 % its text showed through, so they
+  // are solid (no extra live blur, which would break the two-blur budget; at 97 % a ghost of it still showed)
+  const sheet = { ...fill, backgroundColor: WALLPAPERS[sky].tone === 'light' ? 'rgb(243,246,251)' : 'rgb(30,23,70)' };
   const insets = useSafeAreaInsets();
   const [, bump] = useReducer((x: number) => x + 1, 0);
   const [counts, setCounts] = useState(() => dataCounts(engine, s.lang()));
@@ -245,12 +248,12 @@ function Talk({ s, sky }: { s: Session; sky: keyof typeof WALLPAPERS }) {
             {toast && <Toast key={toast.n} text={toast.text} ink={ink} bottom={composerH} onDone={() => setToast(null)} />}
           </KeyboardStickyView>
 
-          {settings && <Settings s={s} ink={ink} fill={fill} onClose={() => { setSettings(false); bump(); }} say={say}
+          {settings && <Settings s={s} ink={ink} fill={sheet} onClose={() => { setSettings(false); bump(); }} say={say}
             onKey={() => { setSettings(false); setNeedKey({}); toEnd(); }}
             onMemory={() => { setSettings(false); setMemoryOpen(true); }}
             onLang={() => { setCounts(dataCounts(engine, s.lang())); bump(); }}
             onNew={() => { setErr(null); setWhy(null); setNeedKey(null); born.current.clear(); bump(); }} />}
-          {memoryOpen && <MemorySheet s={s} ink={ink} fill={fill} onClose={() => { setMemoryOpen(false); bump(); }} say={say}
+          {memoryOpen && <MemorySheet s={s} ink={ink} fill={sheet} onClose={() => { setMemoryOpen(false); bump(); }} say={say}
             onChanged={() => { setCounts(dataCounts(engine, s.lang())); bump(); }} />}
         </>
       }
