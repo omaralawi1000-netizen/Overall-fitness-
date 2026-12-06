@@ -8,7 +8,14 @@ import Animated, { cancelAnimation, useAnimatedStyle, useSharedValue, withSpring
 import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
 import { scheduleOnRN } from 'react-native-worklets';
 import type { LogType, SetDone } from '../../../engine/model';
-import { displayToKg, fmtNum, kgToDisplay, parseNum, type WeightUnit } from '../../../engine/units';
+import { displayToKg, kgToDisplay, type WeightUnit } from '../../../engine/units';
+
+/** The pad's own text: a plain decimal with a point and no thousands grouping, so "1.005" km stays 1.005 km. */
+const plain = (n: number, dp: number) => String(Math.round(n * 10 ** dp) / 10 ** dp);
+const padNum = (text: string): number | undefined => {
+  const x = text.trim().replace(',', '.');
+  return /^\d*\.?\d+$|^\d+\.$/.test(x) ? Number(x) : undefined;
+};
 import { projection } from '../../../motion/physics';
 import { Press } from '../../ui/Press';
 import { haptic } from '../../ui/haptics';
@@ -29,8 +36,10 @@ const RULER_MARKS = 90;
 
 export interface PadTarget { title: string; sub: string; logType: LogType; values: Values; done: boolean }
 
-export function Pad({ target, lang, unit, onClose, onSave, onLog }: {
+export function Pad({ target, lang, unit, onClose, onSave, onLog, closeRef }: {
   target: PadTarget | null; lang: Lang; unit: WeightUnit;
+  /** set to the pad's own close, so the phone's Back keeps the typed numbers the way a drag down does */
+  closeRef?: { current: (() => void) | null };
   /** closed without logging: keep these numbers (as the plan, or the logged set's new numbers) */
   onClose: (v: Values | null) => void;
   onSave: (v: Values) => void;
@@ -50,10 +59,10 @@ export function Pad({ target, lang, unit, onClose, onSave, onLog }: {
     if (!target) return;
     const v = target.values;
     setText({
-      kg: v.kg === undefined ? '' : fmtNum(kgToDisplay(v.kg, unit), 'en', 2),
+      kg: v.kg === undefined ? '' : plain(kgToDisplay(v.kg, unit), 2),
       reps: v.reps === undefined ? '' : String(v.reps),
       durationSec: v.durationSec === undefined ? '' : String(v.durationSec),
-      distanceM: v.distanceM === undefined ? '' : fmtNum(v.distanceM / 1000, 'en', 2),
+      distanceM: v.distanceM === undefined ? '' : plain(v.distanceM / 1000, 3),
     });
     setField(fieldsFor(target.logType)[0]);
     fresh.current = true;
@@ -62,20 +71,22 @@ export function Pad({ target, lang, unit, onClose, onSave, onLog }: {
 
   const step = (f: Field) => (f === 'kg' ? (unit === 'lb' ? 5 : 2.5) : f === 'reps' ? 1 : f === 'durationSec' ? 5 : 0.1);
   const values = (): Values => {
+    // a field this exercise has is always in the answer, cleared ones as undefined, so clearing the added weight on a
+    // pull-up really takes it away instead of the old number coming back
     const out: Values = {};
-    const kg = parseNum(text.kg), reps = parseNum(text.reps), d = parseNum(text.durationSec), km = parseNum(text.distanceM);
-    if (kg !== undefined && fields.includes('kg')) out.kg = Math.round(displayToKg(kg, unit) * 1000) / 1000;
-    if (reps !== undefined && fields.includes('reps')) out.reps = Math.round(reps);
-    if (d !== undefined && fields.includes('durationSec')) out.durationSec = Math.round(d);
-    if (km !== undefined && fields.includes('distanceM')) out.distanceM = Math.round(km * 1000);
+    const kg = padNum(text.kg), reps = padNum(text.reps), d = padNum(text.durationSec), km = padNum(text.distanceM);
+    if (fields.includes('kg')) out.kg = kg === undefined ? undefined : Math.round(displayToKg(kg, unit) * 1000) / 1000;
+    if (fields.includes('reps')) out.reps = reps === undefined ? undefined : Math.round(reps);
+    if (fields.includes('durationSec')) out.durationSec = d === undefined ? undefined : Math.round(d);
+    if (fields.includes('distanceM')) out.distanceM = km === undefined ? undefined : Math.round(km * 1000);
     return out;
   };
   const nudge = (f: Field, by: number) => {
     setText((x) => {
-      const cur = parseNum(x[f]) ?? 0;
+      const cur = padNum(x[f]) ?? 0;
       const st = step(f);
       const next = Math.max(0, Math.round((cur + by * st) / st) * st);
-      return { ...x, [f]: fmtNum(next, 'en', f === 'kg' || f === 'distanceM' ? 2 : 0) };
+      return { ...x, [f]: plain(next, f === 'kg' ? 2 : f === 'distanceM' ? 3 : 0) };
     });
     fresh.current = false;
     dirty.current = true;
@@ -103,12 +114,12 @@ export function Pad({ target, lang, unit, onClose, onSave, onLog }: {
   const carry = useRef<ReturnType<typeof setTimeout>[]>([]);
   const stopCarry = () => { carry.current.forEach(clearTimeout); carry.current = []; };
   useEffect(() => stopCarry, []);
-  const begin = () => { stopCarry(); base.current = parseNum(live.current.text[live.current.field]) ?? 0; };
+  const begin = () => { stopCarry(); base.current = padNum(live.current.text[live.current.field]) ?? 0; };
   const scrubTo = (steps: number) => {
     const f = live.current.field;
     const st = step(f);
     const next = Math.max(0, Math.round((base.current + steps * st) / st) * st);
-    setText((x) => ({ ...x, [f]: fmtNum(next, 'en', f === 'kg' || f === 'distanceM' ? 2 : 0) }));
+    setText((x) => ({ ...x, [f]: plain(next, f === 'kg' ? 2 : f === 'distanceM' ? 3 : 0) }));
     fresh.current = false;
     dirty.current = true;
     haptic.select();
@@ -154,6 +165,7 @@ export function Pad({ target, lang, unit, onClose, onSave, onLog }: {
   const unitOf = (f: Field) => (f === 'kg' ? unit : f === 'reps' ? t(lang, 'reps') : f === 'durationSec' ? t(lang, 'sec') : t(lang, 'km'));
   const labelOf = (f: Field) => (f === 'kg' && shown?.logType === 'assisted' ? (lang === 'da' ? 'hjælp' : 'assist') : unitOf(f));
   const close = () => onClose(dirty.current ? values() : null);
+  if (closeRef) closeRef.current = target ? close : null;
 
   return (
     <TrainSheet visible={!!target} onClose={close}>

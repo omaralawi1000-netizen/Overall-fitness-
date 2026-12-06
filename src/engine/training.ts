@@ -207,7 +207,8 @@ export function warmupPlan(workKg: number | undefined, i: number, n: number): Se
 function plannedSets(x: ExerciseInfo, past: Performance[], warmups: number, working: number, range: { min: number; max: number }) {
   const sug = suggest(x, past, range);
   const sets: { type: 'warmup' | 'working'; planned?: SetPlan }[] = [];
-  for (let i = 0; i < warmups; i++) sets.push({ type: 'warmup', planned: warmupPlan(sug.sets[0]?.kg, i, warmups) });
+  // only a lift with a load climbs: an assisted exercise's kilos help, so less of them would be harder, not lighter
+  for (let i = 0; i < warmups; i++) sets.push({ type: 'warmup', planned: x.logType === 'weightReps' ? warmupPlan(sug.sets[0]?.kg, i, warmups) : undefined });
   for (let i = 0; i < working; i++) {
     const p = sug.sets[Math.min(i, sug.sets.length - 1)];
     sets.push({ type: 'working', planned: { repMin: range.min, repMax: range.max, ...p } });
@@ -223,7 +224,7 @@ export function startRoutine(o: { routine: Routine; records: AnyRecord[]; now: n
     const sets = plannedSets(x, performances(o.records, it.exerciseId), it.warmupSets, Math.max(1, it.workingSets), range);
     if (it.targetDurationSec) for (const s of sets) if (s.type === 'working') s.planned = { ...s.planned, durationSec: s.planned?.durationSec ?? it.targetDurationSec };
     if (it.targetDistanceM) for (const s of sets) if (s.type === 'working') s.planned = { ...s.planned, distanceM: s.planned?.distanceM ?? it.targetDistanceM };
-    return { exerciseId: it.exerciseId, sets, restSec: it.restSec || o.restDefaultSec };
+    return { exerciseId: it.exerciseId, sets, restSec: it.restSec ?? o.restDefaultSec };
   });
   return startSession({ now: o.now, day: o.day, name: o.routine.name, routineId: o.routine.id, slots });
 }
@@ -243,7 +244,7 @@ export function addExercise(o: { session: Session; records: AnyRecord[]; exercis
   const working = Math.min(8, Math.max(1, past[0]?.sets.filter((s) => s.type === 'working').length ?? 3));
   const sets = plannedSets(x, past, 0, working, { min: 8, max: 12 });
   const day = o.session.day!;
-  const ops: Op[] = [{ op: 'create', record: { id: slotId, kind: 'slot', day, sessionId: o.session.id, exerciseId: o.exerciseId, order, ...(o.restSec ? { restSec: o.restSec } : {}) } as NewRecord }];
+  const ops: Op[] = [{ op: 'create', record: { id: slotId, kind: 'slot', day, sessionId: o.session.id, exerciseId: o.exerciseId, order, ...(o.restSec !== undefined ? { restSec: o.restSec } : {}) } as NewRecord }];
   sets.forEach((s, j) => ops.push({ op: 'create', record: { id: `${slotId}.s${j}`, kind: 'set', day, sessionId: o.session.id, slotId, order: j, type: s.type, ...(s.planned ? { planned: s.planned } : {}) } as NewRecord }));
   return ops;
 }
@@ -278,7 +279,7 @@ export function swapExercise(o: { session: Session; records: AnyRecord[]; slot: 
   for (const g of groups) if (g.slot.order > o.slot.order) ops.push({ op: 'update', id: g.slot.id, set: { order: g.slot.order + 1 } });
   const slotId = o.id ?? newId('x');
   const day = o.session.day!;
-  ops.push({ op: 'create', record: { id: slotId, kind: 'slot', day, sessionId: o.session.id, exerciseId: o.exerciseId, order: o.slot.order + 1, ...(o.slot.restSec ? { restSec: o.slot.restSec } : {}) } as NewRecord });
+  ops.push({ op: 'create', record: { id: slotId, kind: 'slot', day, sessionId: o.session.id, exerciseId: o.exerciseId, order: o.slot.order + 1, ...(o.slot.restSec !== undefined ? { restSec: o.slot.restSec } : {}) } as NewRecord });
   const keep = todo.length ? todo : [{ type: 'working' as const }];
   let i = 0;
   keep.forEach((s, j) => ops.push({ op: 'create', record: { id: `${slotId}.s${j}`, kind: 'set', day, sessionId: o.session.id, slotId, order: j, type: s.type, ...(s.type === 'working' ? { planned: aim(i++) } : {}) } as NewRecord }));
@@ -325,13 +326,14 @@ export function rename(session: Session, name: string): Op[] {
 
 // ── during and after ─────────────────────────────────────
 
-/** The set to do next: the first open one after the last set done (a warm-up left behind is passed over), else the
- *  first open one anywhere. Open = not done and not skipped. */
+/** The set to do next: the first open one after the set ticked last (a warm-up left behind is passed over), else the
+ *  first open one anywhere. Open = not done and not skipped. "Last" is by time, so going back to tick an earlier set
+ *  carries on from there. */
 export function nextSet(records: AnyRecord[], sessionId: string): { slot: Slot; set: WorkSet; index: number } | null {
   const all = setsOf(records, sessionId).flatMap((g) => g.sets.map((set, index) => ({ slot: g.slot, set, index })));
   const open = (x: (typeof all)[number]) => !x.set.done && !x.set.skipped;
   let last = -1;
-  all.forEach((x, i) => { if (x.set.done) last = i; });
+  all.forEach((x, i) => { if (x.set.done && (last < 0 || x.set.done.at >= all[last].set.done!.at)) last = i; });
   return all.find((x, i) => i > last && open(x)) ?? all.find(open) ?? null;
 }
 
@@ -392,7 +394,10 @@ export function summarize(records: AnyRecord[], sessionId: string, durationMs: n
     sets += done.length;
     for (const s of done) volumeKg += (s.done!.kg ?? 0) * (s.done!.reps ?? 0);
     const work = done.filter(countable);
-    const best = [...work].sort((a, b) => epley(b.done!.kg ?? 0, b.done!.reps ?? 0) - epley(a.done!.kg ?? 0, a.done!.reps ?? 0) || (b.done!.reps ?? 0) - (a.done!.reps ?? 0))[0]?.done;
+    const lt = exerciseInfo(g.slot.exerciseId, records).logType;
+    // each exercise's best by its own measure: time for a hold, distance for a run, else the strongest set
+    const score = (d: SetDone) => (lt === 'duration' ? d.durationSec ?? 0 : lt === 'distance' ? d.distanceM ?? 0 : epley(d.kg ?? 0, d.reps ?? 0));
+    const best = [...work].sort((a, b) => score(b.done!) - score(a.done!) || (b.done!.reps ?? 0) - (a.done!.reps ?? 0))[0]?.done;
     exercises.push({ exerciseId: g.slot.exerciseId, sets: done.length, ...(best ? { best: { kg: best.kg, reps: best.reps, durationSec: best.durationSec, distanceM: best.distanceM } } : {}) });
     const prior = performances(records, g.slot.exerciseId, sessionId).flatMap((p) => p.sets.filter(countable).map((s) => s.done!));
     if (!prior.length || !work.length) continue;

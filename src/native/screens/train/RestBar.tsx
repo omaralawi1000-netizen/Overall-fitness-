@@ -32,7 +32,7 @@ export function useRest(session: Session) {
   const goBg = useSharedValue(0);
   const pulse = useSharedValue(1);
   useEffect(() => {
-    if (!rest || paused) { cancelAnimation(frac); frac.value = withTiming(rest && paused ? Math.max(0, (rest.pausedLeftMs ?? 0) / (rest.totalSec * 1000)) : 0, { duration: 200 }); return; }
+    if (!rest || paused) { cancelAnimation(frac); frac.value = withTiming(rest && paused && rest.totalSec > 0 ? Math.max(0, (rest.pausedLeftMs ?? 0) / (rest.totalSec * 1000)) : 0, { duration: 200 }); return; }
     const ms = Math.max(0, rest.endsAt - Date.now());
     const f = rest.totalSec > 0 ? Math.min(1, ms / (rest.totalSec * 1000)) : 0;
     frac.value = withSequence(withTiming(f, { duration: 160 }), withTiming(0, { duration: ms, easing: Easing.linear }));

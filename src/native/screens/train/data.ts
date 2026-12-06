@@ -67,10 +67,12 @@ export function useNow(ms = 1000): number {
  * One change, saved as one action. The screen shows it at once (the engine's tap path). `undo` shows the app's note with Undo,
  * for changes that take something away.
  */
-export function act(type: string, label: string, ops: Op[], undo?: string): string | null {
+export function act(type: string, label: string, ops: Op[], undo?: string, failed?: () => void): string | null {
   if (!engine || !ops.length) return null;
-  const { id } = engine.run({ type, label, ops, source: 'tap' });
-  if (undo) toast(undo, () => { void engine?.undo(id); });
+  const { id, result } = engine.run({ type, label, ops, source: 'tap' });
+  if (failed) void result.then((r) => { if (r.status === 'failed') failed(); });
+  // a thrown-away workout comes back only while no other one is open (never two at once)
+  if (undo) toast(undo, () => { if (type === 'session.discard' && engine && openDrafts(engine.allRecords()).length) return; void engine?.undo(id); });
   return id;
 }
 

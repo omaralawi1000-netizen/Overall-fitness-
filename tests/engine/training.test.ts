@@ -256,6 +256,16 @@ describe('changing the workout', () => {
     for (const set of b.sets) await g.put(tickSet({ session: w.s(), set, done: { reps: 8 }, now: g.c.now() }));
     expect(nextSet(g.all(), w.id)?.set.id).toBe(a.sets[0].id);
   });
+
+  it('going back to tick an earlier set carries on from there (last by time, not by place)', async () => {
+    const g = await gym();
+    const w = await live(g);
+    const [a] = w.groups();
+    await g.put(tickSet({ session: w.s(), set: a.sets[2], done: { kg: 80, reps: 8 }, now: g.c.now() }));
+    g.c.tick(60_000);
+    await g.put(tickSet({ session: w.s(), set: a.sets[0], done: { kg: 80, reps: 8 }, now: g.c.now() }));
+    expect(nextSet(g.all(), w.id)?.set.id).toBe(a.sets[1].id);
+  });
 });
 
 describe('warm-ups climb to the working weight', () => {

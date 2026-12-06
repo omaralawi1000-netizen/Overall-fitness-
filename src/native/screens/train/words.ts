@@ -69,6 +69,7 @@ const W = {
   swapped: ['Swapped to {x}', 'Skiftede til {x}'],
   deleted: ['Set deleted', 'Sæt slettet'],
   thrownAway: ['Workout thrown away', 'Træning smidt væk'],
+  notSaved: ["Couldn't save the workout. It is still open.", 'Træningen blev ikke gemt. Den er stadig åben.'],
   emptyWorkout: ['Add your first exercise', 'Tilføj din første øvelse'],
   // the summary
   recordKg: ['Heaviest {x} yet', 'Tungeste {x} nogensinde'],

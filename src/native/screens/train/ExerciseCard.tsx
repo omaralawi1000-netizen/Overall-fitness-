@@ -32,6 +32,13 @@ export function canLog(lt: LogType, v: Omit<SetDone, 'at'>): boolean {
     : lt === 'bodyweightReps' ? v.reps !== undefined : lt === 'duration' ? v.durationSec !== undefined : v.distanceM !== undefined;
 }
 
+const MEASURES = ['kg', 'reps', 'durationSec', 'distanceM'];
+/** Only the numbers this kind of exercise logs (a plank's planned reps never reach its saved set), blanks left out. */
+export function onlyFor(lt: LogType, v: Omit<SetDone, 'at'>): Omit<SetDone, 'at'> {
+  const keep = lt === 'duration' ? ['durationSec'] : lt === 'distance' ? ['distanceM', 'durationSec'] : ['kg', 'reps'];
+  return Object.fromEntries(Object.entries(v).filter(([k, x]) => x !== undefined && (!MEASURES.includes(k) || keep.includes(k)))) as Omit<SetDone, 'at'>;
+}
+
 export function cellText(lt: LogType, v: Omit<SetDone, 'at'>, unit: WeightUnit, lang: Lang): [string, string][] {
   if (lt === 'duration') return [[v.durationSec === undefined ? '–' : String(v.durationSec), t(lang, 'sec')]];
   if (lt === 'distance') return [[v.distanceM === undefined ? '–' : fmtNum(v.distanceM / 1000, lang, 2), 'km'], [v.durationSec === undefined ? '–' : String(v.durationSec), t(lang, 'sec')]];

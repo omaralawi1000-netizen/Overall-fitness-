@@ -26,9 +26,9 @@ import { Press } from '../../ui/Press';
 import { WALLPAPERS } from '../../home/look';
 import { Backdrop } from '../../ui/Screen';
 import { SIZE, useLook } from '../../ui/theme';
-import { provide } from '../../nav';
+import { provide, toast } from '../../nav';
 import { act, beginWorkout, onLayer, useNow, useTrain } from './data';
-import { canLog, ExerciseCard, type RowView } from './ExerciseCard';
+import { canLog, ExerciseCard, onlyFor, type RowView } from './ExerciseCard';
 import { haptic } from '../../ui/haptics';
 import { HoldButton } from './HoldButton';
 import { Focus } from './Focus';
@@ -159,6 +159,7 @@ export function WorkoutLayer() {
 
   // ── sheets inside ───────────────────────────────────
   const [pad, setPad] = useState<{ target: PadTarget; set: WorkSet; slot: Slot } | null>(null);
+  const padCloseRef = useRef<(() => void) | null>(null);
   const [picker, setPicker] = useState<{ mode: 'add' | 'swap'; slot?: Slot } | null>(null);
   const [exMenu, setExMenu] = useState<Slot | null>(null);
   const [setMenu, setSetMenu] = useState<{ set: WorkSet; label: string } | null>(null);
@@ -177,7 +178,7 @@ export function WorkoutLayer() {
   useEffect(() => {
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
       if (!visible) return false;
-      if (pad) { setPad(null); return true; }
+      if (pad) { if (padCloseRef.current) padCloseRef.current(); else setPad(null); return true; }
       if (picker) { setPicker(null); return true; }
       if (exMenu) { setExMenu(null); return true; }
       if (setMenu) { setSetMenu(null); return true; }
@@ -263,7 +264,7 @@ export function WorkoutLayer() {
     const c = cardOf(set.id);
     if (!c) return;
     const row = c.rows.find((r) => r.set.id === set.id)!;
-    const values = { ...row.values, ...typed };
+    const values = onlyFor(c.x.logType, { ...row.values, ...typed });
     if (!canLog(c.x.logType, values)) { openPad(set); return; } // nothing to log yet: ask for the numbers
     const now = Date.now();
     const s0: Session = session.state === 'paused' ? { ...session, state: 'active', rest: undefined } : session;
@@ -313,7 +314,9 @@ export function WorkoutLayer() {
     const now = Date.now();
     if (view.tl.done === 0) { act('session.discard', `Threw away ${session.name}`, discardSession(session, now), t(lang, 'thrownAway')); return; }
     const ms = elapsedMs(session, now);
-    act('session.finish', `Finished ${session.name}`, finishSession(session, now));
+    // the summary shows at once; if the save fails the workout comes back (the engine takes the change back) and so must
+    // the sheet, with a note, instead of a summary of a workout that isn't saved
+    act('session.finish', `Finished ${session.name}`, finishSession(session, now), undefined, () => { setFinished(null); toast(t(lang, 'notSaved')); });
     const records = d.e?.allRecords() ?? d.records;
     setFinished({ name: session.name, sum: summarize(records, session.id, ms) });
     setExpanded(true);
@@ -424,7 +427,7 @@ export function WorkoutLayer() {
               )}
             </Animated.View>
 
-            <Pad target={pad?.target ?? null} lang={lang} unit={unit} onClose={padClose} onSave={padSave} onLog={padLog} />
+            <Pad target={pad?.target ?? null} lang={lang} unit={unit} onClose={padClose} onSave={padSave} onLog={padLog} closeRef={padCloseRef} />
             <Picker
               mode={picker?.mode ?? null} current={picker?.slot?.exerciseId} records={d.records} lang={lang} onClose={() => setPicker(null)}
               onPick={(id) => {

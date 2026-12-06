@@ -21,7 +21,7 @@ export function startSession(o: { now: number; day: string; name: string; routin
   const ops: Op[] = [{ op: 'create', record: session }];
   (o.slots ?? []).forEach((sl, i) => {
     const slotId = `${id}.x${i}`;
-    ops.push({ op: 'create', record: { id: slotId, kind: 'slot', day: o.day, sessionId: id, exerciseId: sl.exerciseId, order: i, ...(sl.restSec ? { restSec: sl.restSec } : {}) } as NewRecord });
+    ops.push({ op: 'create', record: { id: slotId, kind: 'slot', day: o.day, sessionId: id, exerciseId: sl.exerciseId, order: i, ...(sl.restSec !== undefined ? { restSec: sl.restSec } : {}) } as NewRecord });
     sl.sets.forEach((st, j) => ops.push({ op: 'create', record: { id: `${slotId}.s${j}`, kind: 'set', day: o.day, sessionId: id, slotId, order: j, type: st.type ?? 'working', ...(st.planned ? { planned: st.planned } : {}) } as NewRecord }));
   });
   return { id, ops };
