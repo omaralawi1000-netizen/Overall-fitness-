@@ -24,7 +24,8 @@ with the keep / merge / cut calls Omar approved; this plan says where each of th
   watch. In the new app it moves into the app itself and gets simpler, because it no longer has to go through Chrome.
 - **Live heart rate during a workout is the one big unknown.** Health Connect is not live: Samsung Health hands the
   watch's data over in batches. Real live heart rate needs a small app on the watch itself. We test first, then decide.
-- **No server, no paid accounts needed** for any of it. Everything stays on the phone.
+- **No server, no paid accounts needed** for any of it. Your data is stored only on the phone; with a key, the Coach
+  sends the AI a summary of it to answer (section 5 lists exactly what leaves the phone).
 - **Five stages**, each ending in something you can feel on the phone. Stage 1 (notifications, rest timer on the lock
   screen and the watch, watch data coming in) can start tonight because it doesn't depend on the look.
 
@@ -325,9 +326,13 @@ Not asked, decided: no sync between phones for now (backups cover a new phone; t
 
 ## 5. Costs that aren't obvious
 
-- **What leaves the phone, said plainly:** a Coach question goes to the AI company of the person's key (Anthropic
-  today); a voice clip goes to Groq only if a Groq key is set; a backup goes to Drive only if he picks a Drive folder;
-  a barcode goes to Open Food Facts. Health data never leaves the phone. This list goes into the privacy text.
+- **What leaves the phone, said plainly:** with an AI key, each Coach question goes to the AI company of that key
+  (Anthropic today) **together with a summary of the person's data** the Coach needs to answer: bodyweight and its
+  trend, food totals, training and activity facts (`src/coach/facts.ts`, sent by `src/coach/send.ts`); the planned
+  morning brief would send the same kind of summary, plus sleep and heart numbers once the watch syncs. A voice clip
+  goes to Groq only if a Groq key is set; a backup goes to Drive only if he picks a Drive folder; a barcode goes to Open
+  Food Facts. Without a key nothing about his health leaves the phone, and the raw watch data (minute-by-minute heart,
+  sleep stages, routes) is never sent anywhere. This list goes into the privacy text.
 - **No server.** Nothing here needs one. Health data, notifications, the background job and backups all stay on the
   phone. The Coach calls the AI straight from the phone with the person's own key, as today.
 - **No paid accounts needed.** Health Connect, Google's Health Services on the watch, over-the-air updates (Expo's free
