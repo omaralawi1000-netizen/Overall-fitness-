@@ -2,7 +2,8 @@ import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it } from 'vitest';
 import { Engine } from '../../src/engine/engine';
 import type { Session, WorkSet } from '../../src/engine/model';
-import { ReferenceCore, type JournalLine } from '../../src/contracts/journal';
+import { ReferenceCore, type CoreSet, type JournalLine } from '../../src/contracts/journal';
+import { startSession } from '../../src/engine/workout';
 import { lastRecorded, lineActionId, recordJournal } from '../../src/contracts/record';
 import { clock, fresh, TZ } from '../engine/helpers';
 
@@ -93,6 +94,22 @@ describe('recording the journal into history', () => {
     expect(r.w1).toMatchObject({ through: 1, parked: { seq: 2 } });
     expect(r.w2).toEqual({ through: 2 });
     expect(e.get<'session'>('w2')).toMatchObject({ state: 'active' });
+  });
+
+  it('a workout planned ahead in history is started by the core\'s Start, and its first Done starts the rest', async () => {
+    const e = await eng();
+    const start = file.start as { params: { sets: CoreSet[] } };
+    const bySlot = new Map<string, CoreSet[]>();
+    for (const x of start.params.sets) bySlot.set(x.slotId, [...(bySlot.get(x.slotId) ?? []), x]);
+    const { ops } = startSession({ id: 'w1', planned: true, now: file.defaults.atWall, day: '2026-12-06', name: 'Push',
+      slots: [...bySlot].map(([id, xs]) => ({ id, exerciseId: xs[0].exerciseId, restSec: xs[0].restSec, sets: xs.map((x) => ({ id: x.id, planned: x.plan })) })) });
+    await e.commit({ id: 'plan-ahead', type: 'plan', label: 'plan', ops });
+    expect(e.get<'session'>('w1')).toMatchObject({ state: 'planned' });
+    const lines = workout().slice(0, 2);
+    expect(await recordJournal(e, lines, { tz: TZ })).toEqual({ w1: { through: 2 } });
+    const s = e.get<'session'>('w1') as Session;
+    expect(s).toMatchObject({ state: 'active', startedAt: file.defaults.atWall });
+    expect(s.rest).toMatchObject({ afterSetId: 's1' });
   });
 
   it('a missing line stops recording: nothing is recorded past a gap', async () => {

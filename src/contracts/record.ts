@@ -14,7 +14,7 @@ import type { AnyRecord, Session, SetDone, SetPlan, Slot, WorkSet } from '../eng
 import type { NewRecord, Op } from '../engine/plan';
 import { dayKeyAt } from '../engine/time';
 import { deepEqual } from '../engine/util';
-import { finishSession, skipRest, startSession, tickSet, untickSet } from '../engine/workout';
+import { beginPlanned, finishSession, skipRest, startSession, tickSet, untickSet } from '../engine/workout';
 import { SURFACE_SOURCE } from './commands';
 import type { CoreSet, JournalLine, Numbers } from './journal';
 
@@ -97,7 +97,13 @@ export function toOps(line: JournalLine, records: AnyRecord[], o: { tz: string; 
   const byId = new Map(records.map((r) => [r.id, r]));
   const session = byId.get(line.workoutId) as Session | undefined;
   if (line.command === 'workout.start') {
-    if (session) return session.kind === 'session' ? [] : 'the workout id is taken';
+    if (session && session.kind !== 'session') return 'the workout id is taken';
+    // A workout planned ahead in history becomes the running one: started now, with the sets the core started with.
+    if (session?.state === 'planned') {
+      const synced = syncSets(session, ef.sets ?? [], records);
+      return typeof synced === 'string' ? synced : [...beginPlanned(session, line.atWall), ...synced];
+    }
+    if (session) return [];
     return startSession({ id: line.workoutId, now: line.atWall, day: dayKeyAt(line.atWall, o.tz, o.dayStartHour ?? 0), name: ef.title ?? 'Workout', ...(ef.routineId ? { routineId: ef.routineId } : {}), slots: slotsOf(ef.sets ?? []) }).ops;
   }
   if (!session || session.kind !== 'session') return 'the workout is not in history';
