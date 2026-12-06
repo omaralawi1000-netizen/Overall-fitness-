@@ -86,18 +86,27 @@ export function TrainScreen() {
   const C = useC();
   const s = useStyles(mk, C);
   const [openId, setOpenId] = useState<string | null>(null);
-  const today = useMemo(() => routineFor(d.records, d.today), [d.records, d.today]);
-  const routines = useMemo(() => routineList(d.records).filter((r) => r.id !== today?.id), [d.records, today]);
   const recent = useMemo(() => d.records
     .filter((r): r is Session => r.kind === 'session' && !r.deleted && r.state === 'finished')
     .sort((a, b) => (b.endedAt ?? b.at) - (a.endedAt ?? a.at))
     .slice(0, 6), [d.records]);
+  // a workout finished today takes the top: today's routine is then just one of the list
+  const doneToday = recent[0] && dayKeyAt(recent[0].endedAt ?? recent[0].at, d.tz) === d.today ? recent[0] : null;
+  const planned = useMemo(() => routineFor(d.records, d.today), [d.records, d.today]);
+  const today = doneToday ? null : planned;
+  const routines = useMemo(() => routineList(d.records).filter((r) => r.id !== today?.id), [d.records, today]);
   const ink = { color: look.ink.ink }, soft = { color: look.ink.soft };
 
   return (
     <Screen title={t(d.lang, 'train')}>
       {d.open ? (
         <Resume session={d.open} d={d} />
+      ) : doneToday ? (
+        <Card>
+          <Text style={[s.kicker, { color: C.goText }]}>{t(d.lang, 'today')}</Text>
+          <Text style={[s.cardName, ink]}>{t(d.lang, 'doneToday', { x: doneToday.name })}</Text>
+          <Text style={[s.cardMeta, soft]}>{nSets(tally(d.records, doneToday.id).done, d.lang)} · {tonnage(tally(d.records, doneToday.id).volumeKg, d.unit, d.lang)}. {t(d.lang, 'doneTodayBody')}</Text>
+        </Card>
       ) : today ? (
         <RoutineCard r={today} d={d} look={look} open hero onToggle={() => {}} />
       ) : (

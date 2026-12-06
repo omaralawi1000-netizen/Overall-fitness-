@@ -7,6 +7,8 @@ const W = {
   train: ['Train', 'Træning'],
   today: ['Today', 'I dag'],
   restDay: ['Rest day', 'Hviledag'],
+  doneToday: ['{x} done', '{x} klaret'],
+  doneTodayBody: ['Rest now, or start another below.', 'Hvil nu, eller start en til nedenfor.'],
   restDayBody: ['Nothing planned today. Start one anyway, or pick a routine below.', 'Intet planlagt i dag. Start en alligevel, eller vælg en rutine nedenfor.'],
   start: ['Start', 'Start'],
   startEmpty: ['Empty workout', 'Tom træning'],
