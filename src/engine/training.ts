@@ -1,0 +1,427 @@
+/**
+ * The live workout's thinking, on top of workout.ts's actions: which exercise is which, what you did last time, what to
+ * aim for today (progression, ported from old Aven's lib/workout.ts), a new best the moment a set is ticked, today's
+ * routine from the plan, changing the workout (add, swap, remove, move an exercise; delete a set, warm-up or working) and
+ * the summary when it's finished. Pure functions over the records; each change returns ops for one engine action, so
+ * every step has Undo. Rules in plain words: docs/workout.md.
+ */
+import { CATALOG_BY_ID } from './data/exercises';
+import type { AnyRecord, CustomExercise, Equipment, LogType, Plan, Routine, Session, SetDone, SetPlan, Slot, WorkSet } from './model';
+import type { NewRecord, Op } from './plan';
+import { weekdayOf } from './time';
+import { newId } from './util';
+import { setsOf, startSession } from './workout';
+
+// ── exercises ────────────────────────────────────────────
+
+export interface ExerciseInfo { id: string; name: string; nameDa?: string; logType: LogType; equipment: Equipment[]; muscles: string[]; custom: boolean }
+
+/** A catalogue exercise or one of your own; an id nobody knows still gets a readable name (never a crash). */
+export function exerciseInfo(id: string, records: AnyRecord[] | Map<string, AnyRecord>): ExerciseInfo {
+  const c = CATALOG_BY_ID.get(id);
+  if (c) return { id, name: c.name, nameDa: c.nameDa, logType: c.logType, equipment: c.equipment, muscles: c.muscles, custom: false };
+  const own = (records instanceof Map ? records.get(id) : records.find((r) => r.id === id)) as CustomExercise | undefined;
+  if (own && own.kind === 'exercise') return { id, name: own.name, nameDa: own.nameDa, logType: own.logType, equipment: own.equipment, muscles: own.muscles, custom: true };
+  return { id, name: id.replace(/^old:exercise:/, '').replace(/[-_]/g, ' '), logType: 'weightReps', equipment: [], muscles: [], custom: false };
+}
+export const exerciseName = (x: ExerciseInfo, lang: 'en' | 'da') => (lang === 'da' && x.nameDa ? x.nameDa : x.name);
+
+// ── history ──────────────────────────────────────────────
+
+/** Counts toward history, bests and progression: a ticked working set. */
+export const countable = (s: WorkSet) => !!s.done && s.type === 'working' && !s.deleted;
+export const epley = (kg: number, reps: number) => (reps <= 1 ? kg : kg * (1 + reps / 30));
+
+export interface Performance { session: Session; slot: Slot; sets: WorkSet[] }
+
+/**
+ * Every finished performance of an exercise, newest first (by when the workout ended). Leaves out `skipSessionId` (the
+ * workout you're in) and any slot without a ticked working set.
+ */
+export function performances(records: AnyRecord[], exerciseId: string, skipSessionId?: string): Performance[] {
+  const sessions = new Map<string, Session>();
+  for (const r of records) if (r.kind === 'session' && !r.deleted && r.state === 'finished' && r.id !== skipSessionId) sessions.set(r.id, r);
+  const slots: Slot[] = [];
+  for (const r of records) if (r.kind === 'slot' && !r.deleted && r.exerciseId === exerciseId && sessions.has(r.sessionId)) slots.push(r);
+  const bySlot = new Map<string, WorkSet[]>(slots.map((s) => [s.id, []]));
+  for (const r of records) if (r.kind === 'set' && !r.deleted) bySlot.get(r.slotId)?.push(r);
+  const out: Performance[] = [];
+  for (const slot of slots) {
+    const sets = (bySlot.get(slot.id) ?? []).sort((a, b) => a.order - b.order);
+    if (sets.some(countable)) out.push({ session: sessions.get(slot.sessionId)!, slot, sets });
+  }
+  const end = (p: Performance) => p.session.endedAt ?? p.session.startedAt ?? p.session.at;
+  return out.sort((a, b) => end(b) - end(a) || b.slot.order - a.slot.order);
+}
+
+/** What you did last time, as the ticked working sets in order. */
+export function lastTime(records: AnyRecord[], exerciseId: string, skipSessionId?: string): SetDone[] {
+  return performances(records, exerciseId, skipSessionId)[0]?.sets.filter(countable).map((s) => s.done!) ?? [];
+}
+
+export interface Bests { kg: number; e1rm: number; reps: number; durationSec: number; distanceM: number }
+export function bestsOf(sets: Pick<SetDone, 'kg' | 'reps' | 'durationSec' | 'distanceM'>[]): Bests {
+  const b: Bests = { kg: 0, e1rm: 0, reps: 0, durationSec: 0, distanceM: 0 };
+  for (const s of sets) {
+    if (s.kg && s.reps) { b.kg = Math.max(b.kg, s.kg); if (s.reps <= 12) b.e1rm = Math.max(b.e1rm, epley(s.kg, s.reps)); }
+    if (s.reps) b.reps = Math.max(b.reps, s.reps);
+    if (s.durationSec) b.durationSec = Math.max(b.durationSec, s.durationSec);
+    if (s.distanceM) b.distanceM = Math.max(b.distanceM, s.distanceM);
+  }
+  return b;
+}
+
+export type NewBest = { kind: 'kg' | 'reps' | 'duration' | 'distance'; kg?: number; reps?: number; durationSec?: number; distanceM?: number };
+
+/**
+ * Is this set a new best, against everything before it (finished workouts and the sets already ticked today)? Heavier
+ * than ever; or more reps than ever at this weight or heavier; or longer or further than ever. Assisted: more reps than
+ * ever. The first time an exercise is done is a starting point, never a best.
+ */
+export function newBest(logType: LogType, now: Omit<SetDone, 'at'>, prior: Omit<SetDone, 'at'>[]): NewBest | null {
+  if (!prior.length) return null;
+  if (logType === 'duration') { const b = Math.max(0, ...prior.map((p) => p.durationSec ?? 0)); return b > 0 && (now.durationSec ?? 0) > b ? { kind: 'duration', durationSec: now.durationSec } : null; }
+  if (logType === 'distance') { const b = Math.max(0, ...prior.map((p) => p.distanceM ?? 0)); return b > 0 && (now.distanceM ?? 0) > b ? { kind: 'distance', distanceM: now.distanceM } : null; }
+  const w = now.kg ?? 0, r = now.reps ?? 0;
+  if (!r) return null;
+  if (logType === 'assisted') { const most = Math.max(0, ...prior.map((p) => p.reps ?? 0)); return most > 0 && r > most ? { kind: 'reps', kg: w, reps: r } : null; }
+  const atLeast = prior.filter((p) => (p.kg ?? 0) >= w - 1e-6 && p.reps);
+  if (atLeast.length) return r > Math.max(...atLeast.map((p) => p.reps ?? 0)) ? { kind: 'reps', kg: w, reps: r } : null;
+  if (w > 0 && prior.some((p) => p.reps)) return { kind: 'kg', kg: w, reps: r };
+  return null;
+}
+
+/** The sets a tick is compared with: every finished workout of the exercise, plus the other sets ticked today before it. */
+export function priorFor(records: AnyRecord[], session: Session, slot: Slot, set: WorkSet): Omit<SetDone, 'at'>[] {
+  const out: Omit<SetDone, 'at'>[] = [];
+  for (const p of performances(records, slot.exerciseId, session.id)) for (const s of p.sets) if (countable(s)) out.push(s.done!);
+  for (const { slot: sl, sets } of setsOf(records, session.id)) {
+    if (sl.exerciseId !== slot.exerciseId) continue;
+    for (const s of sets) if (s.id !== set.id && countable(s) && (s.done!.at <= (set.done?.at ?? Infinity))) out.push(s.done!);
+  }
+  return out;
+}
+
+/** Did this set beat the same set last time? What was gained, or null. Kg in kg; the screen formats it. */
+export function gainOnLast(logType: LogType, now: Omit<SetDone, 'at'>, prev: Omit<SetDone, 'at'> | undefined): { kg?: number; reps?: number; durationSec?: number; distanceM?: number } | null {
+  if (!prev) return null;
+  if (logType === 'duration') return (now.durationSec ?? 0) > (prev.durationSec ?? Infinity) ? { durationSec: (now.durationSec ?? 0) - (prev.durationSec ?? 0) } : null;
+  if (logType === 'distance') return (now.distanceM ?? 0) > (prev.distanceM ?? Infinity) ? { distanceM: (now.distanceM ?? 0) - (prev.distanceM ?? 0) } : null;
+  const w = now.kg ?? 0, r = now.reps ?? 0, pw = prev.kg ?? 0, pr = prev.reps ?? 0;
+  if (!r || !pr) return null;
+  if (logType === 'assisted') return w < pw - 1e-6 && r >= pr ? { kg: w - pw } : Math.abs(w - pw) < 1e-6 && r > pr ? { reps: r - pr } : null;
+  if (w > pw + 1e-6 && r >= pr) return { kg: w - pw };
+  if (Math.abs(w - pw) < 1e-6 && r > pr) return { reps: r - pr };
+  return null;
+}
+
+// ── progression ──────────────────────────────────────────
+
+/** One step of weight: 2 kg for dumbbells (the jump between pairs), else 2.5 kg. */
+export const incrementFor = (x: Pick<ExerciseInfo, 'equipment'>) => (x.equipment.includes('dumbbell') ? 2 : 2.5);
+
+export interface Suggestion {
+  kind: 'first' | 'add-weight' | 'add-reps' | 'hold' | 'stalled';
+  /** one target per working set; a set past the list uses the last one */
+  sets: SetPlan[];
+}
+const fullEnough = (p: Performance) => { const done = p.sets.filter(countable).length; return done * 2 >= p.sets.filter((s) => s.type === 'working').length; };
+const same = (a?: number, b?: number) => Math.abs((a ?? 0) - (b ?? 0)) < 1e-6;
+const round = (kg: number) => Math.round(kg * 1000) / 1000;
+
+/**
+ * What to aim for today, from the last workout where at least half the planned working sets were done (a cut-short day
+ * says little). Set 1 reached the top of the rep range last time: every set gets one weight step, reps back to the
+ * bottom. Otherwise the same weight per set and one more rep than last time (never above the top). Set 1 below the bottom
+ * of the range: hold the weight. Set 1 not better in three workouts at one weight: stalled (still asks one more rep).
+ * Other log types: one more rep, or the same time or distance.
+ */
+export function suggest(x: ExerciseInfo, past: Performance[], range: { min: number; max: number }): Suggestion {
+  const ok = past.filter(fullEnough);
+  const work = ok[0]?.sets.filter(countable).map((s) => s.done!) ?? [];
+  if (!work.length) return { kind: 'first', sets: [{ repMin: range.min, repMax: range.max }] };
+  if (x.logType === 'duration') return { kind: 'hold', sets: work.map((d) => ({ durationSec: d.durationSec })) };
+  if (x.logType === 'distance') return { kind: 'hold', sets: work.map((d) => ({ distanceM: d.distanceM })) };
+  if (x.logType !== 'weightReps') return { kind: 'add-reps', sets: work.map((d) => ({ reps: Math.max(1, (d.reps ?? 0) + 1), ...(d.kg !== undefined ? { kg: d.kg } : {}) })) };
+  const r1 = work[0].reps ?? 0;
+  if (r1 >= range.max) return { kind: 'add-weight', sets: work.map((d) => ({ reps: range.min, ...(d.kg !== undefined ? { kg: round(d.kg + incrementFor(x)) } : {}) })) };
+  const sets = work.map((d) => ({ reps: Math.min(range.max, Math.max(1, (d.reps ?? range.min - 1) + 1)), ...(d.kg !== undefined ? { kg: d.kg } : {}) }));
+  const run: number[] = [];
+  for (const p of ok) {
+    const s1 = p.sets.find(countable)?.done;
+    if (!s1 || !same(s1.kg, work[0].kg)) break;
+    run.push(s1.reps ?? 0);
+  }
+  if (run.length >= 4 && Math.max(run[0], run[1], run[2]) <= run[3]) return { kind: 'stalled', sets };
+  if (r1 < range.min) return { kind: 'hold', sets };
+  return { kind: 'add-reps', sets };
+}
+
+// ── today's routine ──────────────────────────────────────
+
+/**
+ * The routine planned for a day: a one-off move for that date, else nothing if the day was cleared, else the weekday's
+ * routine (weekly) or the next in the rotation. Only routines that still exist count.
+ */
+export function routineFor(records: AnyRecord[], day: string): Routine | null {
+  const routines = new Map(records.filter((r): r is Routine => r.kind === 'routine' && !r.deleted).map((r) => [r.id, r]));
+  const plan = records.find((r): r is Plan => r.kind === 'plan' && !r.deleted);
+  const oneOff = [...routines.values()].find((r) => r.oneOff === day);
+  if (oneOff) return oneOff;
+  if (!plan) return null;
+  const moved = plan.overrides.find((o) => o.date === day);
+  if (moved) return routines.get(moved.routineId) ?? null;
+  if (plan.cleared.includes(day)) return null;
+  if (plan.mode === 'weekly') { const id = plan.weekly[weekdayOf(day)]; return id ? routines.get(id) ?? null : null; }
+  const order = plan.rotation.order.filter((id) => routines.has(id));
+  return order.length ? routines.get(order[plan.rotation.pointer % order.length]) ?? null : null;
+}
+
+/** Routines to start from, most recently done first, then the rest by name. One-offs the Coach made are left out. */
+export function routineList(records: AnyRecord[]): Routine[] {
+  const last = new Map<string, number>();
+  for (const r of records) if (r.kind === 'session' && !r.deleted && r.routineId && r.state === 'finished') last.set(r.routineId, Math.max(last.get(r.routineId) ?? 0, r.endedAt ?? r.at));
+  return records.filter((r): r is Routine => r.kind === 'routine' && !r.deleted && !r.oneOff)
+    .sort((a, b) => (last.get(b.id) ?? 0) - (last.get(a.id) ?? 0) || a.name.localeCompare(b.name));
+}
+
+/** When a routine was last finished (ms), if ever. */
+export function lastDone(records: AnyRecord[], routineId: string): number | undefined {
+  let at: number | undefined;
+  for (const r of records) if (r.kind === 'session' && !r.deleted && r.state === 'finished' && r.routineId === routineId) at = Math.max(at ?? 0, r.endedAt ?? r.at);
+  return at;
+}
+
+// ── starting ─────────────────────────────────────────────
+
+/** Sets for one exercise: warm-ups, then working sets aimed at today's suggestion. */
+function plannedSets(x: ExerciseInfo, past: Performance[], warmups: number, working: number, range: { min: number; max: number }) {
+  const sug = suggest(x, past, range);
+  const sets: { type: 'warmup' | 'working'; planned?: SetPlan }[] = [];
+  for (let i = 0; i < warmups; i++) sets.push({ type: 'warmup' });
+  for (let i = 0; i < working; i++) {
+    const p = sug.sets[Math.min(i, sug.sets.length - 1)];
+    sets.push({ type: 'working', planned: { repMin: range.min, repMax: range.max, ...p } });
+  }
+  return sets;
+}
+
+/** A workout from a routine, every set aimed at today's suggestion. */
+export function startRoutine(o: { routine: Routine; records: AnyRecord[]; now: number; day: string; restDefaultSec?: number }): { id: string; ops: Op[] } {
+  const slots = o.routine.items.map((it) => {
+    const x = exerciseInfo(it.exerciseId, o.records);
+    const range = { min: it.repMin, max: Math.max(it.repMin, it.repMax) };
+    const sets = plannedSets(x, performances(o.records, it.exerciseId), it.warmupSets, Math.max(1, it.workingSets), range);
+    if (it.targetDurationSec) for (const s of sets) if (s.type === 'working') s.planned = { ...s.planned, durationSec: s.planned?.durationSec ?? it.targetDurationSec };
+    if (it.targetDistanceM) for (const s of sets) if (s.type === 'working') s.planned = { ...s.planned, distanceM: s.planned?.distanceM ?? it.targetDistanceM };
+    return { exerciseId: it.exerciseId, sets, restSec: it.restSec || o.restDefaultSec };
+  });
+  return startSession({ now: o.now, day: o.day, name: o.routine.name, routineId: o.routine.id, slots });
+}
+
+/** An empty workout. */
+export const startEmpty = (o: { now: number; day: string; name: string }) => startSession({ now: o.now, day: o.day, name: o.name });
+
+// ── changing the workout ─────────────────────────────────
+
+/** Add an exercise at the end: as many working sets as last time (3 the first time), aimed at today's suggestion. */
+export function addExercise(o: { session: Session; records: AnyRecord[]; exerciseId: string; restSec?: number; id?: string }): Op[] {
+  const groups = setsOf(o.records, o.session.id);
+  const order = Math.max(-1, ...groups.map((g) => g.slot.order)) + 1;
+  const slotId = o.id ?? newId('x');
+  const x = exerciseInfo(o.exerciseId, o.records);
+  const past = performances(o.records, o.exerciseId, o.session.id);
+  const working = Math.min(8, Math.max(1, past[0]?.sets.filter((s) => s.type === 'working').length ?? 3));
+  const sets = plannedSets(x, past, 0, working, { min: 8, max: 12 });
+  const day = o.session.day!;
+  const ops: Op[] = [{ op: 'create', record: { id: slotId, kind: 'slot', day, sessionId: o.session.id, exerciseId: o.exerciseId, order, ...(o.restSec ? { restSec: o.restSec } : {}) } as NewRecord }];
+  sets.forEach((s, j) => ops.push({ op: 'create', record: { id: `${slotId}.s${j}`, kind: 'set', day, sessionId: o.session.id, slotId, order: j, type: s.type, ...(s.planned ? { planned: s.planned } : {}) } as NewRecord }));
+  return ops;
+}
+
+/**
+ * Swap an exercise for another. Sets already ticked stay with the exercise they were done on (they are its history): if
+ * there are any, the sets still to do move to a new slot for the new exercise right after it. Targets are worked out
+ * again for the new exercise; the old weights would mean nothing on it.
+ */
+export function swapExercise(o: { session: Session; records: AnyRecord[]; slot: Slot; exerciseId: string; id?: string }): Op[] {
+  if (o.exerciseId === o.slot.exerciseId) return [];
+  const groups = setsOf(o.records, o.session.id);
+  const sets = groups.find((g) => g.slot.id === o.slot.id)?.sets ?? [];
+  const todo = sets.filter((s) => !s.done && !s.skipped);
+  const x = exerciseInfo(o.exerciseId, o.records);
+  const working = todo.filter((s) => s.type === 'working');
+  const range = { min: working[0]?.planned?.repMin ?? 8, max: working[0]?.planned?.repMax ?? 12 };
+  const sug = suggest(x, performances(o.records, o.exerciseId, o.session.id), range);
+  const aim = (i: number): SetPlan => ({ repMin: range.min, repMax: range.max, ...sug.sets[Math.min(i, sug.sets.length - 1)] });
+  const ops: Op[] = [];
+  const doneAny = sets.some((s) => s.done);
+  if (!doneAny) {
+    ops.push({ op: 'update', id: o.slot.id, set: { exerciseId: o.exerciseId } });
+    let i = 0;
+    for (const s of sets) {
+      if (s.type === 'working') ops.push({ op: 'update', id: s.id, set: { planned: aim(i++), skipped: null } });
+      else ops.push({ op: 'update', id: s.id, set: { planned: null, skipped: null } });
+    }
+    return ops;
+  }
+  // the new slot goes right after this one; later slots move down one
+  for (const g of groups) if (g.slot.order > o.slot.order) ops.push({ op: 'update', id: g.slot.id, set: { order: g.slot.order + 1 } });
+  const slotId = o.id ?? newId('x');
+  const day = o.session.day!;
+  ops.push({ op: 'create', record: { id: slotId, kind: 'slot', day, sessionId: o.session.id, exerciseId: o.exerciseId, order: o.slot.order + 1, ...(o.slot.restSec ? { restSec: o.slot.restSec } : {}) } as NewRecord });
+  const keep = todo.length ? todo : [{ type: 'working' as const }];
+  let i = 0;
+  keep.forEach((s, j) => ops.push({ op: 'create', record: { id: `${slotId}.s${j}`, kind: 'set', day, sessionId: o.session.id, slotId, order: j, type: s.type, ...(s.type === 'working' ? { planned: aim(i++) } : {}) } as NewRecord }));
+  for (const s of todo) ops.push({ op: 'delete', id: s.id });
+  return ops;
+}
+
+/** Take an exercise out with its sets (soft delete: Undo brings it back as it was). A rest it started stops. */
+export function removeExercise(o: { session: Session; records: AnyRecord[]; slot: Slot }): Op[] {
+  const sets = setsOf(o.records, o.session.id).find((g) => g.slot.id === o.slot.id)?.sets ?? [];
+  const ops: Op[] = [{ op: 'delete', id: o.slot.id }, ...sets.map((s): Op => ({ op: 'delete', id: s.id }))];
+  if (o.session.rest?.afterSetId && sets.some((s) => s.id === o.session.rest!.afterSetId)) ops.push({ op: 'update', id: o.session.id, set: { rest: null } });
+  return ops;
+}
+
+/** Move an exercise one place up or down. */
+export function moveExercise(o: { session: Session; records: AnyRecord[]; slot: Slot; by: -1 | 1 }): Op[] {
+  const slots = setsOf(o.records, o.session.id).map((g) => g.slot);
+  const i = slots.findIndex((s) => s.id === o.slot.id);
+  const j = i + o.by;
+  if (i < 0 || j < 0 || j >= slots.length) return [];
+  const order = slots.map((s) => s.id);
+  [order[i], order[j]] = [order[j], order[i]];
+  return order.flatMap((id, k): Op[] => (slots.find((s) => s.id === id)!.order === k ? [] : [{ op: 'update', id, set: { order: k } }]));
+}
+
+/** Delete one set. A rest it started stops. */
+export function deleteSet(session: Session, set: WorkSet): Op[] {
+  const ops: Op[] = [{ op: 'delete', id: set.id }];
+  if (session.rest?.afterSetId === set.id) ops.push({ op: 'update', id: session.id, set: { rest: null } });
+  return ops;
+}
+
+export function setType(set: WorkSet, type: 'warmup' | 'working'): Op[] { return set.type === type ? [] : [{ op: 'update', id: set.id, set: { type } }]; }
+
+/** Rest time for one exercise from now on (the next tick uses it). */
+export function setRest(slot: Slot, sec: number): Op[] { return [{ op: 'update', id: slot.id, set: { restSec: Math.max(0, Math.round(sec)) } }]; }
+
+/** Rename the workout. */
+export function rename(session: Session, name: string): Op[] {
+  const n = name.trim();
+  return n && n !== session.name ? [{ op: 'update', id: session.id, set: { name: n } }] : [];
+}
+
+// ── during and after ─────────────────────────────────────
+
+/** The set to do next: the first one not done or skipped, in workout order. */
+export function nextSet(records: AnyRecord[], sessionId: string): { slot: Slot; set: WorkSet; index: number } | null {
+  for (const g of setsOf(records, sessionId)) {
+    const index = g.sets.findIndex((s) => !s.done && !s.skipped);
+    if (index >= 0) return { slot: g.slot, set: g.sets[index], index };
+  }
+  return null;
+}
+
+/** What a tick with nothing typed logs: what you typed, else the plan, else the same set last time. */
+export function valuesFor(set: WorkSet, last: SetDone | undefined, typed: Partial<Omit<SetDone, 'at'>> = {}): Omit<SetDone, 'at'> {
+  const p = set.planned ?? {};
+  const out: Omit<SetDone, 'at'> = {};
+  const kg = typed.kg ?? p.kg ?? last?.kg;
+  const reps = typed.reps ?? p.reps ?? (p.repMin !== undefined ? undefined : last?.reps) ?? p.repMin;
+  const durationSec = typed.durationSec ?? p.durationSec ?? last?.durationSec;
+  const distanceM = typed.distanceM ?? p.distanceM ?? last?.distanceM;
+  if (kg !== undefined) out.kg = kg;
+  if (reps !== undefined) out.reps = reps;
+  if (durationSec !== undefined) out.durationSec = durationSec;
+  if (distanceM !== undefined) out.distanceM = distanceM;
+  if (typed.rpe !== undefined) out.rpe = typed.rpe;
+  return out;
+}
+
+/** Sets ticked, kilos moved (working and warm-up, weight × reps) and the total of planned sets. */
+export function tally(records: AnyRecord[], sessionId: string): { done: number; total: number; volumeKg: number } {
+  let done = 0, total = 0, volumeKg = 0;
+  for (const g of setsOf(records, sessionId)) for (const s of g.sets) {
+    if (s.skipped) continue;
+    total++;
+    if (s.done) { done++; volumeKg += (s.done.kg ?? 0) * (s.done.reps ?? 0); }
+  }
+  return { done, total, volumeKg };
+}
+
+export interface Record_ { exerciseId: string; kind: 'kg' | 'e1rm' | 'reps' | 'duration' | 'distance'; value: number; previous: number; setId: string }
+export interface Summary {
+  durationMs: number;
+  sets: number;
+  volumeKg: number;
+  exercises: { exerciseId: string; sets: number; best?: Omit<SetDone, 'at'> }[];
+  records: Record_[];
+  /** compared with the last time this routine (or a workout of this name) was finished */
+  vsLast?: { volumeKg: number; sets: number };
+  /** the one line the summary leads with */
+  headline: { key: 'record' | 'biggest' | 'more' | 'nth'; exerciseId?: string; kind?: Record_['kind']; n?: number; moreKg?: number };
+}
+
+/**
+ * Bests, totals and the one headline of a finished (or finishing) workout. A best needs an earlier one to beat: the
+ * first time an exercise is done sets a starting point. The headline: a record first, else the biggest workout of this
+ * routine, else more than last time, else the how-many-th workout this month.
+ */
+export function summarize(records: AnyRecord[], sessionId: string, durationMs: number): Summary {
+  const session = records.find((r) => r.id === sessionId) as Session;
+  const groups = setsOf(records, sessionId);
+  const exercises: Summary['exercises'] = [];
+  const recs: Record_[] = [];
+  let sets = 0, volumeKg = 0;
+  for (const g of groups) {
+    const done = g.sets.filter((s) => s.done && !s.skipped);
+    if (!done.length) continue;
+    sets += done.length;
+    for (const s of done) volumeKg += (s.done!.kg ?? 0) * (s.done!.reps ?? 0);
+    const work = done.filter(countable);
+    const best = [...work].sort((a, b) => epley(b.done!.kg ?? 0, b.done!.reps ?? 0) - epley(a.done!.kg ?? 0, a.done!.reps ?? 0) || (b.done!.reps ?? 0) - (a.done!.reps ?? 0))[0]?.done;
+    exercises.push({ exerciseId: g.slot.exerciseId, sets: done.length, ...(best ? { best: { kg: best.kg, reps: best.reps, durationSec: best.durationSec, distanceM: best.distanceM } } : {}) });
+    const prior = performances(records, g.slot.exerciseId, sessionId).flatMap((p) => p.sets.filter(countable).map((s) => s.done!));
+    if (!prior.length || !work.length) continue;
+    const before = bestsOf(prior);
+    const x = exerciseInfo(g.slot.exerciseId, records);
+    const take = (kind: Record_['kind'], value: (d: SetDone) => number, prev: number) => {
+      let top: WorkSet | undefined;
+      for (const s of work) if (!top || value(s.done!) > value(top.done!)) top = s;
+      if (top && prev > 0 && value(top.done!) > prev + 1e-9 && !recs.some((r) => r.exerciseId === g.slot.exerciseId && r.kind === kind)) {
+        recs.push({ exerciseId: g.slot.exerciseId, kind, value: value(top.done!), previous: prev, setId: top.id });
+      }
+    };
+    if (x.logType === 'weightReps') {
+      take('kg', (d) => (d.reps ? d.kg ?? 0 : 0), before.kg);
+      take('e1rm', (d) => (d.kg && d.reps && d.reps <= 12 ? epley(d.kg, d.reps) : 0), before.e1rm);
+    } else if (x.logType === 'bodyweightReps' || x.logType === 'assisted') take('reps', (d) => d.reps ?? 0, before.reps);
+    else if (x.logType === 'duration') take('duration', (d) => d.durationSec ?? 0, before.durationSec);
+    else if (x.logType === 'distance') take('distance', (d) => d.distanceM ?? 0, before.distanceM);
+  }
+  // a heavier lift is the one that matters; e1RM only when the weight itself isn't a record
+  const order: Record_['kind'][] = ['kg', 'e1rm', 'reps', 'duration', 'distance'];
+  const shown = recs.filter((r) => !(r.kind === 'e1rm' && recs.some((k) => k.exerciseId === r.exerciseId && k.kind === 'kg')))
+    .sort((a, b) => order.indexOf(a.kind) - order.indexOf(b.kind));
+
+  const end = session.endedAt ?? Number.MAX_SAFE_INTEGER;
+  const prior = records.filter((r): r is Session => r.kind === 'session' && !r.deleted && r.state === 'finished' && r.id !== sessionId && (r.endedAt ?? r.at) < end);
+  const key = (s: Session) => (session.routineId ? s.routineId === session.routineId : s.name.trim().toLowerCase() === session.name.trim().toLowerCase());
+  const like = prior.filter(key).sort((a, b) => (b.endedAt ?? b.at) - (a.endedAt ?? a.at));
+  const volOf = (id: string) => tally(records, id);
+  let vsLast: Summary['vsLast'];
+  if (like.length) { const t = volOf(like[0].id); vsLast = { volumeKg: t.volumeKg, sets: t.done }; }
+
+  let headline: Summary['headline'];
+  if (shown.length) headline = { key: 'record', exerciseId: shown[0].exerciseId, kind: shown[0].kind };
+  else if (volumeKg > 0 && like.length >= 2 && like.every((s) => volumeKg > volOf(s.id).volumeKg)) headline = { key: 'biggest' };
+  else if (vsLast && volumeKg - vsLast.volumeKg >= 1) headline = { key: 'more', moreKg: volumeKg - vsLast.volumeKg };
+  else {
+    const month = (session.day ?? '').slice(0, 7);
+    headline = { key: 'nth', n: prior.filter((s) => (s.day ?? '').slice(0, 7) === month).length + 1 };
+  }
+  return { durationMs, sets, volumeKg, exercises, records: shown, vsLast, headline };
+}
