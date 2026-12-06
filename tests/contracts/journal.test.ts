@@ -95,12 +95,17 @@ describe('the core', () => {
     expect(core.handle(req({ requestId: 'u4', command: 'undo.last', forRev: 7, params: {} }))).toMatchObject({ status: 'refused', reason: 'nothing_to_undo' });
   });
 
-  it('an edit is checked: ids used twice or insane numbers are refused, nothing changes', () => {
+  it('an edit is checked: ids used twice, insane numbers or an order history can\'t keep are refused, nothing changes', () => {
     const core = started();
     const set = core.state!.sets[0];
-    expect(core.handle(req({ requestId: 'e1', command: 'workout.edit', forRev: 1, params: { sets: [set, set] } }))).toMatchObject({ status: 'refused', reason: 'bad_value' });
-    expect(core.handle(req({ requestId: 'e2', command: 'workout.edit', forRev: 1, params: { sets: [{ ...set, plan: { kg: -1 } }] } }))).toMatchObject({ status: 'refused', reason: 'bad_value' });
-    expect(core.state!.rev).toBe(1);
+    const [s1, s2, s3, s4] = core.state!.sets;
+    expect(core.handle(req({ requestId: 'e3', command: 'workout.edit', forRev: 1, params: { sets: [s1, s4, s2, s3] } }))).toMatchObject({ status: 'refused', reason: 'bad_value' });
+    expect(core.handle(req({ requestId: 'e4', command: 'workout.edit', forRev: 1, params: { sets: [s1, { ...s2, exerciseId: 'dip' }] } }))).toMatchObject({ status: 'refused', reason: 'bad_value' });
+    expect(core.handle(req({ requestId: 'e5', command: 'workout.edit', forRev: 1, params: { sets: [s4, s1, s2, s3] } }))).toMatchObject({ status: 'accepted' });
+    core.handle(req({ requestId: 'u', command: 'undo.last', forRev: 2, params: {} }));
+    expect(core.handle(req({ requestId: 'e1', command: 'workout.edit', forRev: 3, params: { sets: [set, set] } }))).toMatchObject({ status: 'refused', reason: 'bad_value' });
+    expect(core.handle(req({ requestId: 'e2', command: 'workout.edit', forRev: 3, params: { sets: [{ ...set, plan: { kg: -1 } }] } }))).toMatchObject({ status: 'refused', reason: 'bad_value' });
+    expect(core.state!.rev).toBe(3);
   });
 
   it('whatever arrives in whatever order: revisions only go up, lines are numbered 1, 2, 3, and alarms are never left behind', () => {

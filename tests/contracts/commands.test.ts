@@ -65,6 +65,14 @@ describe('running an engine command', () => {
     expect(e.all('water')).toHaveLength(0);
   });
 
+  it('a log for an earlier day lands on that day', async () => {
+    const { e } = await fresh({ c: clock(at) });
+    open.push(e);
+    const r = { requestId: 'water-yday', command: 'water.log', source: 'screen', atWall: at, params: { ml: 500, day: '2026-12-06' } };
+    expect(await runEngineCommand(e, r, { now: at, tz: TZ })).toMatchObject({ status: 'accepted' });
+    expect(e.all('water').map((x) => x.day)).toEqual(['2026-12-06']);
+  });
+
   it('a retry of a command whose own change made its check false still gets the first answer', async () => {
     const { e } = await fresh({ c: clock(at) });
     open.push(e);

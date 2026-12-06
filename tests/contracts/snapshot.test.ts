@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it } from 'vitest';
-import type { Engine } from '../../src/engine/engine';
+import { Engine } from '../../src/engine/engine';
 import type { NewRecord } from '../../src/engine/plan';
 import { BRIEF_MAX, buildSnapshot, fitBrief, readSnapshot, writeSnapshot, type DaySnapshot, type Files } from '../../src/contracts/snapshot';
 import { clock, fresh, TZ } from '../engine/helpers';
@@ -24,7 +24,7 @@ function memFiles(): Files & { map: Map<string, string> } {
 
 describe('building the day snapshot', () => {
   it('with no data yet: example numbers, said so, and no number claimed', async () => {
-    const s = buildSnapshot(await eng(), at, TZ);
+    const s = await buildSnapshot(await eng(), at, TZ);
     expect(s).toMatchObject({ kind: 'aven.day', format: 1, real: false, number: null, day: '2026-12-07', builtAt: at, seq: 0 });
     expect(s.brief.title.length).toBeLessThanOrEqual(BRIEF_MAX);
   });
@@ -33,14 +33,27 @@ describe('building the day snapshot', () => {
     const e = await eng();
     await e.commit({ id: 'set', type: 't', label: 't', ops: [{ op: 'create', record: { id: 'settings', kind: 'settings', language: 'en', dayStartHour: 0, weekStart: 1,
       units: { weight: 'kg', distance: 'km', length: 'cm' }, restDefaultSec: 120, targets: { kcal: 2800, protein: 180, waterMl: 3000 } } as NewRecord }] });
-    const first = buildSnapshot(e, at, TZ);
+    const first = await buildSnapshot(e, at, TZ);
     await e.commit({ id: 'f1', type: 'food.log', label: 'f', ops: [{ op: 'create', record: { id: 'f1', kind: 'food', day: '2026-12-07', name: 'Skyr', meal: 'breakfast',
       dataSource: 'reference', portion: { amount: 200, unit: 'g' }, grams: 200, estimated: false, nutrients: { kcal: 130, protein: 22 } } as NewRecord }] });
     await e.commit({ id: 'w1', type: 'water.log', label: 'w', ops: [{ op: 'create', record: { id: 'w1', kind: 'water', ml: 500, day: '2026-12-07' } as NewRecord }] });
-    const s = buildSnapshot(e, at, TZ);
+    const s = await buildSnapshot(e, at, TZ);
     expect(s).toMatchObject({ real: true, number: { what: 'kcalLeft', value: 2670, unit: 'kcal' }, food: { kcal: 130, protein: 22, kcalGoal: 2800, entries: 1 }, water: { ml: 500, goalMl: 3000 } });
     expect(s.seq).toBeGreaterThan(first.seq);
     expect(readSnapshot(JSON.stringify(s))).toEqual({ ok: true, value: s });
+  });
+
+  it('the running number is the saved counter, even after the clock was set back and the recent-history list is short', async () => {
+    const c = clock(at);
+    const { e, idb, name } = await fresh({ c });
+    open.push(e);
+    const w = (id: string) => ({ op: 'create' as const, record: { id, kind: 'water', ml: 250, day: '2026-12-07' } as NewRecord });
+    await e.commit({ id: 'a', type: 'water.log', label: 'w', ops: [w('w1')] });
+    c.set(at - 3_600_000); // the phone's clock goes back an hour
+    await e.commit({ id: 'b', type: 'water.log', label: 'w', ops: [w('w2')] });
+    const later = await Engine.open({ idb, name, now: c.now, tz: () => TZ, historySize: 1 });
+    open.push(later);
+    expect((await buildSnapshot(later, at, TZ)).seq).toBe(2);
   });
 
   it('a long headline is cut at a word, never mid-word, and never over the limit', () => {

@@ -5,7 +5,7 @@
  * (src/coach/actions.ts: validate, check against the data as it is, apply as one Undo-able action, verify by reading
  * back). The request id is the action id, so a retry gets the first answer instead of a second change.
  */
-import { apply, check, readProposal } from '../coach/actions';
+import { apply, check, readProposal, type Proposal } from '../coach/actions';
 import type { Engine } from '../engine/engine';
 import { readRequest, type CommandAnswer } from './commands';
 
@@ -19,9 +19,13 @@ export async function runEngineCommand(e: Engine, raw: unknown, o: { now: number
   // simply checked again.
   const first = await e.storedChange(r.request.requestId);
   if (first) return { status: 'accepted', actionId: first.action.id, label: first.action.label };
-  const proposal = readProposal({ ...r.request.params, name: r.spec.coach });
-  if ('error' in proposal) return { status: 'refused', reason: proposal.error };
-  const checked = check(proposal, 'command', { records: e.allRecords(), ...o });
+  const read = readProposal({ ...r.request.params, name: r.spec.coach });
+  if ('error' in read) return { status: 'refused', reason: read.error };
+  // The Coach's reader leaves out a few optional fields the AI may not set (a past day, a check-in's outcome). A
+  // command's parameters are already checked against its spec, so every one the reader left out is carried over.
+  const proposal = { ...read } as Record<string, unknown>;
+  for (const [k, v] of Object.entries(r.request.params)) if (proposal[k] === undefined && v !== undefined) proposal[k] = v;
+  const checked = check(proposal as unknown as Proposal, 'command', { records: e.allRecords(), ...o });
   if (!checked.ok) return { status: 'refused', reason: checked.reason };
   const done = await apply(e, checked, r.request.requestId, o);
   return 'did' in done ? { status: 'accepted', actionId: done.did.actionId, label: done.did.label } : { status: 'refused', reason: done.failed };

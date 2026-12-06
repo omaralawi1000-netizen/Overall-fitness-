@@ -57,15 +57,13 @@ export function fitBrief(text: string): string {
   return `${(space > 20 ? cut.slice(0, space) : cut).replace(/[\s,.;:]+$/, '')}…`;
 }
 
-/** The engine's action counter: the highest `seq` saved (older actions without one count as 0). */
-export function dataSeq(e: Engine): number {
-  let n = 0;
-  for (const a of e.actions()) n = Math.max(n, a.seq ?? 0);
-  return n;
+/** The engine's action counter as saved on disk (every saved change raises it; 0 before the first). */
+export async function dataSeq(e: Engine): Promise<number> {
+  return (await e.meta<number>('actionSeq')) ?? 0;
 }
 
 /** Build the snapshot from the engine's data, with the same rules the home uses (so they never disagree). */
-export function buildSnapshot(e: Engine, now: number, tz: string): DaySnapshot {
+export async function buildSnapshot(e: Engine, now: number, tz: string): Promise<DaySnapshot> {
   const d = homeNumbers(e, now, tz);
   const m = moment({ d, hour: wallClock(now, tz).h, when: '' });
   const settings = e.all('settings')[0];
@@ -75,7 +73,7 @@ export function buildSnapshot(e: Engine, now: number, tz: string): DaySnapshot {
     : d.kcalLeft !== null ? { what: 'kcalLeft' as const, value: d.kcalLeft, unit: 'kcal' as const }
     : d.foodEntriesToday > 0 ? { what: 'kcalLogged' as const, value: d.kcalLogged, unit: 'kcal' as const } : null;
   return {
-    kind: 'aven.day', format: SNAPSHOT_FORMAT, seq: dataSeq(e), builtAt: now, tz, day, real: d.real, number,
+    kind: 'aven.day', format: SNAPSHOT_FORMAT, seq: await dataSeq(e), builtAt: now, tz, day, real: d.real, number,
     brief: { title: fitBrief(m.title), body: m.body, by: 'rules' },
     next: m.next,
     workout: d.workout ? { ...(d.workout.id ? { routineId: d.workout.id } : {}), name: d.workout.name, detail: d.workout.detail } : null,

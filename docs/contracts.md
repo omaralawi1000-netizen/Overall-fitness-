@@ -72,7 +72,7 @@ history, a blocked line, a gap) are in `record.test.ts`.
 - One file, `kind: "aven.day"`: the day, today's number, the brief (headline of at most 60 characters, cut at a word),
   the next thing to do with the action a tap starts, the workout he could start next, food, water and health.
 - **Written to a spare file and swapped in whole.** Never over a newer one, never over a file from a newer Aven.
-- **The running number** is the engine's own action counter when it was built, then the time it was built for. More
+- **The running number** is the engine's own action counter as saved on disk when it was built, then the time it was built for. More
   data wins; with the same data, the later build wins. So a background save that started before an app-open and
   finishes after it can't replace the app-open's snapshot, and a surface ignores one older than what it shows.
 - **It never describes a running workout.** While the core runs one, every surface draws it from the core's state and
@@ -101,4 +101,7 @@ history, a blocked line, a gap) are in `record.test.ts`.
   While the core owns the workout it must become `set.done`, `set.adjust` or `workout.edit` sent to the core.
 - **The engine working out an edit without saving** (plan 2.2): the core takes the whole resulting list; the helper
   that works it out from today's training functions is not written yet.
+- **Supersets** (native session and Coach thread): history keeps a workout as exercises in order, each with its sets,
+  so the core refuses a list that comes back to an exercise after another (s1, s4, s2). Supersets need history to
+  keep the set-by-set order first (the engine's `supersetGroup`).
 - **The Coach's notice door** (plan 3.4) shares the core's store but is not one of these three contracts.
