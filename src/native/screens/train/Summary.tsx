@@ -33,8 +33,8 @@ function useCount(to: number, delay: number, ms = 900): number {
 /** An exercise's best set in its own measure: a run's distance and time, a hold's seconds, a lift's weight and reps. */
 function bestText(b: S['exercises'][number]['best'], unit: WeightUnit, lang: Lang): string {
   if (!b) return '';
-  if (b.distanceM !== undefined) return [`${fmtNum(b.distanceM / 1000, lang, 2)} km`, b.durationSec !== undefined ? `${b.durationSec} s` : ''].filter(Boolean).join(' · ');
-  if (b.kg !== undefined && b.reps) return `${w(b.kg, unit, lang)} ${unit} × ${b.reps}`;
+  if (b.distanceM !== undefined) return [b.distanceM < 1000 ? `${Math.round(b.distanceM)} m` : `${fmtNum(b.distanceM / 1000, lang, 2)} km`, b.durationSec !== undefined ? `${b.durationSec} s` : ''].filter(Boolean).join(' · ');
+  if (b.kg && b.reps) return `${w(b.kg, unit, lang)} ${unit} × ${b.reps}`;
   if (b.reps) return `${b.reps} ${t(lang, 'reps')}`;
   return b.durationSec !== undefined ? `${b.durationSec} s` : '';
 }

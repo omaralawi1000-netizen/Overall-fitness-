@@ -121,7 +121,14 @@ export class Engine {
   /** A save is waiting or failed (waiting for Retry): never say "saved", never apply an app update or reload. */
   busy(): boolean { return [...this.states.values()].some((s) => s === 'pending') || this.failed.size > 0; }
   /** Resolves once every write asked for so far has finished (saved, failed or undone): to decide on what is really stored. */
-  settle(): Promise<void> { return Promise.all([this.queue, this.landed]).then(() => undefined); }
+  async settle(): Promise<void> {
+    // a write asked for while waiting (an Undo tapped meanwhile) is waited for too
+    for (;;) {
+      const q = this.queue, l = this.landed;
+      await Promise.all([q, l]);
+      if (q === this.queue && l === this.landed) return;
+    }
+  }
   subscribe(fn: () => void): () => void { this.listeners.add(fn); return () => { this.listeners.delete(fn); }; }
   private emit() { for (const l of this.listeners) { try { l(); } catch { /* a listener's own problem */ } } }
 
@@ -190,7 +197,7 @@ export class Engine {
       this.emit();
       return r;
     });
-    this.landed = Promise.all([this.landed, result.catch(() => undefined)]);
+    this.landed = this.landed.then(() => result).catch(() => undefined);
     return { id, result };
   }
 

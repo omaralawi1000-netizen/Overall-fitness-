@@ -267,7 +267,7 @@ export function WorkoutLayer() {
     const values = onlyFor(c.x.logType, { ...row.values, ...typed });
     if (!canLog(c.x.logType, values)) { openPad(set); return; } // nothing to log yet: ask for the numbers
     const now = Date.now();
-    const s0: Session = session.state === 'paused' ? { ...session, state: 'active', rest: undefined } : session;
+    const s0: Session = session.state === 'paused' ? { ...session, state: 'active' } : session;
     const isBest = set.type === 'working' && !!newBest(c.x.logType, values, priorFor(d.records, session, c.slot, set));
     const ops = [
       ...(session.state === 'paused' ? resumeSession(session, now) : []),
@@ -297,10 +297,14 @@ export function WorkoutLayer() {
     const prev = row.prev ? `${t(lang, 'last')} ${row.prev.kg ? `${w(row.prev.kg, unit, lang)} ${unit} × ` : ''}${row.prev.reps ?? row.prev.durationSec ?? ''}` : '';
     setPad({ set, slot: c.slot, target: { title: name(c.x), sub: [set.type === 'warmup' ? t(lang, 'warmup') : `${t(lang, 'set')} ${row.label}`, prev].filter(Boolean).join(' · '), logType: c.x.logType, values: row.values, done: !!set.done } });
   };
-  const padClose = (v: Values | null) => {
+  /** What the pad gives back, ready to save: added weight cleared on a bodyweight move is none (0), so last time's
+   *  weight never comes back in its place. */
+  const fromPad = (lt: LogType, v: Values): Values => (lt === 'bodyweightReps' && 'kg' in v && v.kg === undefined ? { ...v, kg: 0 } : v);
+  const padClose = (raw: Values | null) => {
     const p = pad;
     setPad(null);
-    if (!p || !v) return;
+    if (!p || !raw) return;
+    const v = fromPad(p.target.logType, raw);
     const fresh = d.records.find((r) => r.id === p.set.id) as WorkSet | undefined;
     if (!fresh) return;
     if (fresh.done) editDone(fresh, p.target.logType, v);
@@ -312,17 +316,17 @@ export function WorkoutLayer() {
     if (!session || !set.done) return;
     const done = onlyFor(lt, { ...set.done, ...v });
     if (canLog(lt, done)) { act('set.edit', 'Changed a logged set', [{ op: 'update', id: set.id, set: { done } }]); return; }
-    const { at: _at, ...plan } = done;
+    const { at: _at, rpe: _rpe, rir: _rir, entered: _en, ...plan } = done;
     setBests((b) => { const n = new Set(b); n.delete(set.id); return n; });
-    act('set.untick', 'Cleared a logged set', [...untickSet(session, set), { op: 'update', id: set.id, set: { planned: onlyFor(lt, { ...set.planned, ...plan }) } }]);
+    act('set.untick', 'Cleared a logged set', [...untickSet(session, set), { op: 'update', id: set.id, set: { planned: onlyFor(lt, { ...set.planned, ...plan, ...v }) } }]);
   };
   const padSave = (v: Values) => {
     const p = pad;
     setPad(null);
     const fresh = p && (d.records.find((r) => r.id === p.set.id) as WorkSet | undefined);
-    if (p && fresh?.done) editDone(fresh, p.target.logType, v);
+    if (p && fresh?.done) editDone(fresh, p.target.logType, fromPad(p.target.logType, v));
   };
-  const padLog = (v: Values) => { const p = pad; setPad(null); if (p) logSet(p.set, v); };
+  const padLog = (v: Values) => { const p = pad; setPad(null); if (p) logSet(p.set, fromPad(p.target.logType, v)); };
 
   const finish = () => {
     if (!session || !view) return;
