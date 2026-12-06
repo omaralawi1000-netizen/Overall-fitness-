@@ -91,6 +91,34 @@ My pick before he feels them: B's idea with A's calm, so the hero changes throug
 - Fixes: the page is paused while the widgets cover it (its animation frames wait in a queue; with the widgets up it draws nothing), and it draws at 2.5 pixels per point at most (19 ms median, the same as Places off). Watch for "soft".
 - The glass's live blur was the rest: 18 ms median and 20% late frames with it, 12 ms and 3% with the blur switched off (20:43). So the home's panes now show painted frost (`src/native/home/frost.tsx`): a blurred copy of the wallpaper, placed where the real one is behind each pane and moving with it. A switch (hold the brief) brings the live blur back to compare.
 
+**Today's number inside the place (6 Dec evening, technical prep for the new home; look not decided).** The leading home
+concept stands the day's number inside the Places picture, behind the skyline. Findings:
+- **A cut-out on top can't do it.** The page moves its picture every frame: a 2.5 % breathing zoom about the horizon
+  (about three minutes a cycle), a drift of up to 1.8 % across, and a march through the depth map that moves near things
+  more than far ones; then flights between places. A still land cut-out laid over the WebView slides off the skyline by
+  tens of pixels, and sending the page's motion to the app every frame would cost the bridge.
+- **So the page draws it.** `src/native/plugins/placesNumber.js` is a text patch that `withPlaces.js` applies when it
+  copies the page into the app (his wallpaper folder is never changed; if the page changes so the patch no longer fits,
+  the build copies it as it is and says so). The finishing pass draws the text at each pixel's own line of sight into
+  the picture (the same `iA` the land is drawn from), so it can't slip, whatever the drift, zoom, scroll or flight.
+  It shows only where the place's own sky mask says sky; places with no sky (the beech forest) use the depth map, the
+  text standing at a depth (`z`). It goes in before the weather, motes, mist, night floor and film grade, so those fall
+  on it. All 16 texture units are taken, so it borrows unit 11 (the night plate, which only the scene pass reads) for
+  that one draw and gives it back.
+- **The app's handle:** `window.__num({ text, x, y, h, sink, op, color, z, font })` in picture coordinates, or
+  `window.__num(null)`. By default it centres across and sinks 30 % of its height behind the skyline, from a per-place
+  skyline table measured from the masks (the page's own `hz` is the horizon line, not the skyline). Inert until called.
+- **All 13 places checked** (headless, his page): day drifted fully left, dusk fully right, night; clean edges behind
+  hills, peaks, cliffs, glaciers and the city's towers (`docs/research/places-stills-2026-12-06/number-in-place-test-*`).
+  On the phone build it works in the app on the emulator too (`number-in-app-emulator.jpg`).
+- **Cost:** on the PC GPU at the phone's size (1080 × 2340), 2.0 ms a frame with and without, within noise, in four
+  places. The emulator can't judge smoothness (12 to 16 fps for the page with or without, its GPU is emulated); it
+  needs one gfxinfo run on his phone, like the 3 Dec measurements above. Expected cost there: one texture read over a
+  small rectangle, nothing else.
+- **Known limits:** the number covers anything drawn in the sky (clouds, stars, the barley field's wind turbines), and
+  the lakes don't mirror it (that would need it in the scene pass). The colour, size, weight and font are the design's
+  call; a plain white goes faint against a bright sunset sky.
+
 ## How the app is put together (from 6 Dec)
 Omar, 6 Dec: "Can't you just build the whole app? ... I don't want to keep correcting you", then "Don't do everything in one thread." So the app is built in parts, one thread each, and one thread (the assembler) puts them together and is the only one that installs on his phone.
 

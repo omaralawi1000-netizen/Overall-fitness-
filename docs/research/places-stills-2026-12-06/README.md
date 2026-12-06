@@ -45,3 +45,17 @@ same mattes fit every still of that place.
 To put the day's number behind the land: the still, then the number, then the matching land cut-out on top. Tried on
 01 and 06: the number stands behind the hill line and behind the peaks, with clean edges. For a number behind the near
 barley only, threshold the depth map instead of using the sky matte.
+
+## The number drawn inside the live page (later, 6 Dec)
+
+The cut-outs above only fit a frozen frame. The live page breathes (2.5 % zoom over about three minutes), drifts up to
+1.8 % sideways, and shifts near things more than far ones; a cut-out laid on top slides off the skyline. So the page
+now draws the number itself (`src/native/plugins/placesNumber.js`, see `docs/native-app.md`). These two sheets are
+that, rendered from the page: all 13 places, top row 13:00 drifted fully left, middle row 16:21 drifted fully right,
+bottom row 22:30. A plain white "72" in the default spot (30 % of it behind the land), so the look is not a proposal.
+
+| File | Places |
+|---|---|
+| `number-in-place-test-1-of-2.jpg` | Barley field, beech forest, rail bridge, waterfall cliffs, steam vent, glacier lagoon, cloud spill |
+| `number-in-place-test-2-of-2.jpg` | Sea cliffs, Alpine lake, desert dunes, salt flat, island lagoon, city bay |
+| `number-in-app-emulator.jpg` | The same patch in the app (the current build, not the new home), barley field live at 20:41 on the emulator: the number behind the hill, under the app's own text and tab bar. |
