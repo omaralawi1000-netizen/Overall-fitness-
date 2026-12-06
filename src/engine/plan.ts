@@ -3,7 +3,8 @@
  * Undo change? No storage here, so every rule is tested directly (and with property tests). engine.ts runs these inside
  * one database transaction.
  */
-import { ENGINE_FIELDS, KINDS, SCHEMA, type AnyRecord, type Change, type Action, type Kind, type Source } from './model';
+import { ENGINE_FIELDS, KINDS, SCHEMA, SOURCES, type AnyRecord, type Change, type Action, type Kind, type Settings, type Source } from './model';
+import { isDayKey } from './time';
 import { deepEqual } from './util';
 
 /** A record as a caller hands it in: the engine fills version, revision and bookkeeping times. */
@@ -12,10 +13,10 @@ export type NewRecord = Fresh<AnyRecord>;
 
 export type Op =
   | { op: 'create'; record: NewRecord }
-  /** set fields; `null` removes a field */
-  | { op: 'update'; id: string; set: Record<string, unknown> }
+  /** Set fields. null removes a field. ifUnset skips this update when a later write filled the named field. */
+  | { op: 'update'; id: string; set: Record<string, unknown>; ifRev?: number; ifUnset?: string; ifMatches?: Record<string, unknown>; target?: { key: keyof Settings['targets']; before?: number; value: number } }
   /** soft delete; `ifExists`: a record that isn't there is fine (restore's "replace") */
-  | { op: 'delete'; id: string; ifExists?: boolean }
+  | { op: 'delete'; id: string; ifExists?: boolean; ifRev?: number }
   /**
    * restore and import only: write a whole record as given (checked), keeping its own times; the revision goes up.
    * Decided against the database inside the transaction: `absent` writes only a record that isn't there (import);
@@ -29,7 +30,7 @@ export interface Ctx { actionId: string; now: number; tz: string; source: Source
 type Rec = Record<string, unknown> & { id: string; kind: Kind; rev: number };
 
 export class EngineError extends Error {
-  constructor(public code: 'exists' | 'missing' | 'deleted' | 'invalid' | 'engineField' | 'readOnly' | 'full' | 'storage' | 'notFound' | 'alreadyUndone', message: string) { super(message); }
+  constructor(public code: 'exists' | 'missing' | 'deleted' | 'invalid' | 'engineField' | 'readOnly' | 'full' | 'storage' | 'notFound' | 'alreadyUndone' | 'stale', message: string) { super(message); }
 }
 
 /** Fields that are bookkeeping, never part of what a change "is" (and never restored by Undo). */
@@ -43,7 +44,31 @@ function setFields(rec: Rec, set: Record<string, unknown>, ctx: Ctx): Rec {
   return out;
 }
 
+const dictionary = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
+const number = (v: unknown) => typeof v === 'number' && Number.isFinite(v);
+const string = (v: unknown): v is string => typeof v === 'string' && v.length > 0;
+const strings = (v: unknown) => Array.isArray(v) && v.every(string);
+const numbers = (v: unknown) => dictionary(v) && Object.values(v).every(number);
+const text = (v: unknown) => typeof v === 'string';
+const optional = (o: Record<string, unknown>, keys: string[], valid: (v: unknown) => boolean) =>
+  keys.every((key) => o[key] === undefined || valid(o[key]));
+
+function validGoal(v: unknown): boolean {
+  return dictionary(v) && ['weight', 'lift', 'other'].includes(String(v.metric)) && isDayKey(v.startDate) &&
+    optional(v, ['target', 'reps', 'start'], number) && optional(v, ['by', 'endedOn'], isDayKey) &&
+    optional(v, ['plan'], text) && (v.status === undefined || v.status === 'done' || v.status === 'dropped');
+}
+
+function validCheckIn(v: unknown): boolean {
+  return dictionary(v) && (v.after === 'workout' || v.after === 'wrestling') &&
+    optional(v, ['eventDay'], isDayKey) && optional(v, ['askedAfterId', 'quietPermission'], text) &&
+    optional(v, ['claimUntil'], number) && (v.nextStart === undefined || typeof v.nextStart === 'boolean') &&
+    (v.excludeSessions === undefined || strings(v.excludeSessions)) &&
+    (v.outcome === undefined || (dictionary(v.outcome) && text(v.outcome.text) && number(v.outcome.at)));
+}
+
 /** Plain checks a record must pass before it is written (also used on restore and import). Returns the problem, or null. */
+const validTimeZones = new Set<string>();
 export function checkRecord(r: unknown): string | null {
   if (!r || typeof r !== 'object' || Array.isArray(r)) return 'not an object';
   const o = r as Record<string, unknown>;
@@ -51,9 +76,75 @@ export function checkRecord(r: unknown): string | null {
   if (!KINDS.includes(o.kind as Kind)) return `unknown kind ${String(o.kind)}`;
   for (const k of ['at', 'createdAt', 'updatedAt', 'rev', 'v'] as const) if (typeof o[k] !== 'number' || !Number.isFinite(o[k] as number)) return `${k} is not a number`;
   if (typeof o.tz !== 'string' || !o.tz) return 'no time zone';
-  if (o.day !== undefined && !(typeof o.day === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(o.day))) return 'bad day';
+  if (!validTimeZones.has(o.tz)) {
+    try { new Intl.DateTimeFormat('en', { timeZone: o.tz }); validTimeZones.add(o.tz); } catch { return 'unknown time zone'; }
+  }
+  if (!SOURCES.includes(o.source as Source)) return 'unknown source';
+  if (o.day !== undefined && !isDayKey(o.day)) return 'bad day';
   for (const [k, v] of Object.entries(o)) if (v === null) return `${k} is null`;
   for (const [k, v] of Object.entries(o)) if (typeof v === 'number' && !Number.isFinite(v)) return `${k} is not a finite number`;
+  if (!Number.isFinite(new Date(o.at as number).getTime())) return 'bad event time';
+  if (o.deleted !== undefined && !(dictionary(o.deleted) && number(o.deleted.at) && string(o.deleted.by))) return 'bad deletion';
+  if (o.builtFrom !== undefined && !(dictionary(o.builtFrom) && Object.values(o.builtFrom).every(string))) return 'bad source stamps';
+  if (o.legacyImport !== undefined && !(dictionary(o.legacyImport) && string(o.legacyImport.source) && string(o.legacyImport.stamp))) return 'bad legacy import source';
+  switch (o.kind) {
+    case 'food':
+      if (!string(o.name) || !string(o.meal) || !dictionary(o.portion) || !number(o.portion.amount) ||
+        !['g', 'ml', 'piece', 'portion'].includes(String(o.portion.unit)) || !optional(o.portion, ['label', 'countWord'], text) || !numbers(o.nutrients)) return 'bad food or portion';
+      break;
+    case 'foodItem':
+      if (!string(o.name) || !['own', 'recipe', 'meal'].includes(String(o.type)) || (o.per100 !== undefined && !numbers(o.per100))) return 'bad food item';
+      break;
+    case 'session':
+      if (!string(o.name) || !['planned', 'active', 'paused', 'finished', 'abandoned', 'discarded'].includes(String(o.state)) ||
+        !number(o.pausedMs) || !Array.isArray(o.events) || !o.events.every((v) => dictionary(v) && string(v.type) && number(v.at))) return 'bad workout';
+      if (o.rest !== undefined && !(dictionary(o.rest) && number(o.rest.startedAt) && number(o.rest.endsAt) && number(o.rest.totalSec) &&
+        optional(o.rest, ['afterSetId'], text) && optional(o.rest, ['pausedLeftMs'], number))) return 'bad rest timer';
+      break;
+    case 'slot':
+      if (!string(o.sessionId) || !string(o.exerciseId) || !number(o.order)) return 'bad workout exercise';
+      break;
+    case 'set':
+      if (!string(o.sessionId) || !string(o.slotId) || !number(o.order) || !['working', 'warmup'].includes(String(o.type)) ||
+        (o.planned !== undefined && !numbers(o.planned)) ||
+        (o.done !== undefined && !(dictionary(o.done) && number(o.done.at) &&
+          Object.entries(o.done).every(([k, v]) => k === 'entered' ? dictionary(v) && number(v.value) && string(v.unit) : number(v))))) return 'bad set';
+      break;
+    case 'exercise':
+      if (!string(o.name) || !strings(o.muscles) || !strings(o.equipment) || !optional(o, ['nameDa', 'family', 'logType'], text) ||
+        (o.aka !== undefined && !strings(o.aka)) || (o.variant !== undefined && !(dictionary(o.variant) && optional(o.variant, ['equipment', 'grip', 'angle', 'rom'], text)))) return 'bad custom exercise';
+      break;
+    case 'routine':
+      if (!string(o.name) || !Array.isArray(o.items) || !o.items.every((v) => dictionary(v) && string(v.id) && string(v.exerciseId) &&
+        optional(v, ['warmupSets', 'workingSets', 'repMin', 'repMax', 'restSec', 'targetDurationSec', 'targetDistanceM'], number) &&
+        optional(v, ['note', 'supersetGroup'], text))) return 'bad routine';
+      break;
+    case 'plan':
+      if (!dictionary(o.weekly) || !Object.values(o.weekly).every((v) => v === null || string(v)) ||
+        !dictionary(o.rotation) || !strings(o.rotation.order) || !optional(o.rotation, ['pointer', 'perWeek'], number) || !strings(o.cleared) ||
+        !dictionary(o.activities) || !Object.values(o.activities).every(strings) || !Array.isArray(o.overrides) ||
+        !o.overrides.every((v) => dictionary(v) && isDayKey(v.date) && string(v.routineId) && optional(v, ['originDate'], isDayKey))) return 'bad plan';
+      break;
+    case 'memory':
+      if (!string(o.text) || !isDayKey(o.validFrom) || !number(o.lastSeen) ||
+        (o.exerciseIds !== undefined && !strings(o.exerciseIds)) || !optional(o, ['reviewAt', 'validUntil'], isDayKey) ||
+        (o.was !== undefined && !(Array.isArray(o.was) && o.was.every((v) => dictionary(v) && text(v.text) && number(v.at)))) ||
+        (o.goal !== undefined && !validGoal(o.goal))) return 'bad memory note';
+      break;
+    case 'settings':
+      if (!dictionary(o.units) || !optional(o.units, ['weight', 'distance', 'length'], text) || !numbers(o.targets) || !number(o.dayStartHour) || !number(o.weekStart) || (o.name !== undefined && typeof o.name !== 'string')) return 'bad settings';
+      break;
+    case 'coachItem': if (!string(o.stage) || typeof o.text !== 'string' || (o.checkIn !== undefined && !validCheckIn(o.checkIn))) return 'bad coach item'; break;
+    case 'water': if (!number(o.ml)) return 'bad water amount'; break;
+    case 'bodyweight': if (!number(o.kg) || (o.entered !== undefined && !(dictionary(o.entered) && number(o.entered.value) && string(o.entered.unit)))) return 'bad bodyweight'; break;
+    case 'measurement': if (!number(o.cm) || !string(o.part)) return 'bad measurement'; break;
+    case 'sleep': if (!number(o.start) || !number(o.end)) return 'bad sleep'; break;
+    case 'healthDay':
+      for (const k of ['steps', 'activeKcal', 'totalKcal', 'distanceM', 'floors', 'restHr', 'hrv', 'spo2', 'respRate', 'vo2max', 'weightKg', 'bodyFat', 'leanKg', 'bmr', 'sleepMin', 'deepMin', 'remMin', 'lightMin', 'awakeMin', 'sleepStart', 'sleepEnd'])
+        if (o[k] !== undefined && !number(o[k])) return 'bad health reading';
+      break;
+    case 'activity': if (!number(o.durationSec) || !string(o.type)) return 'bad activity'; break;
+  }
   return null;
 }
 
@@ -122,6 +213,10 @@ export function planOps(ops: Op[], current: Map<string, Rec | undefined>, ctx: C
     const cur = get(op.id);
     if (!cur && op.op === 'delete' && op.ifExists) continue;
     if (!cur) throw new EngineError('missing', `${op.id} doesn't exist`);
+    if (op.op === 'update' && op.ifMatches && Object.entries(op.ifMatches).some(([field, expected]) => !deepEqual(cur[field], expected))) continue;
+    if (op.op === 'update' && op.ifUnset !== undefined && cur[op.ifUnset] !== undefined) continue;
+    // Checked against the stored revision inside the write transaction, including edits from another tab.
+    if (op.ifRev !== undefined && cur.rev !== op.ifRev) throw new EngineError('stale', `${op.id} has changed since this edit was prepared`);
     let set: Record<string, unknown>;
     if (op.op === 'delete') {
       if (cur.deleted) continue; // already deleted: nothing to do
@@ -130,6 +225,12 @@ export function planOps(ops: Op[], current: Map<string, Rec | undefined>, ctx: C
       if (cur.deleted && !('deleted' in op.set)) throw new EngineError('deleted', `${op.id} is deleted`);
       for (const f of [...ENGINE_FIELDS, 'createdAt']) if (f in op.set) throw new EngineError('engineField', `update sets ${f}`);
       set = op.set;
+      if (op.target) {
+        const { key, before, value } = op.target;
+        const targets = cur.targets as Settings['targets'];
+        if (cur.kind !== 'settings' || targets[key] !== before) throw new EngineError('stale', 'that target changed');
+        set = { ...set, targets: { ...targets, [key]: value } };
+      }
     }
     const before: Record<string, unknown> = {}, after: Record<string, unknown> = {};
     for (const [k, v] of Object.entries(set)) {
@@ -148,6 +249,14 @@ export function planOps(ops: Op[], current: Map<string, Rec | undefined>, ctx: C
   return { changes: order.map((id) => byId.get(id)!), next };
 }
 
+/** Settings stores targets together. A change to one target only owns that key for verification and Undo. */
+export function changedTargetKeys(change: Change): string[] | undefined {
+  if (change.kind !== 'settings' || !change.before?.targets || !change.after.targets) return;
+  const before = change.before.targets as Record<string, number>;
+  const after = change.after.targets as Record<string, number>;
+  return [...new Set([...Object.keys(before), ...Object.keys(after)])].filter((key) => before[key] !== after[key]);
+}
+
 export interface Conflict { id: string; field: string; expected: unknown; actual: unknown }
 
 /**
@@ -162,16 +271,43 @@ export function planUndo(action: Action, current: Map<string, Rec | undefined>, 
   for (const ch of [...action.changes].reverse()) {
     const cur = current.get(ch.id);
     const mine: Conflict[] = [];
+    // The Coach's first target may create default settings. A later target or profile edit must survive Undo.
+    if (!ch.before && ch.kind === 'settings' && action.type === 'coach.set_target' && cur && !cur.deleted && cur.rev > 1) {
+      const written = ch.after.targets as Record<string, number>;
+      const targets = { ...(cur.targets as Record<string, number>) };
+      for (const [key, value] of Object.entries(written)) {
+        if (targets[key] !== value) mine.push({ id: ch.id, field: 'targets.' + key, expected: value, actual: targets[key] });
+        else delete targets[key];
+      }
+      if (mine.length) conflicts.push(...mine);
+      else ops.push({ op: 'update', id: ch.id, set: { targets } });
+      continue;
+    }
     if (!cur) { mine.push({ id: ch.id, field: '*', expected: 'exists', actual: 'missing' }); }
+    else if (cur.deleted && !('deleted' in ch.after)) { mine.push({ id: ch.id, field: 'deleted', expected: null, actual: cur.deleted }); }
     else {
       // Undoing a creation also stops when a field was added since (a set created empty, then ticked as done).
       const fields = (ch.before ? Object.keys(ch.after) : [...new Set([...Object.keys(ch.after), ...Object.keys(cur), 'deleted'])])
         .filter((k) => !(ENGINE_FIELDS as readonly string[]).includes(k));
-      for (const f of fields) if (!deepEqual(cur[f] ?? null, ch.after[f] ?? null)) mine.push({ id: ch.id, field: f, expected: ch.after[f] ?? null, actual: cur[f] ?? null });
+      for (const f of fields) {
+        const keys = f === 'targets' ? changedTargetKeys(ch) : undefined;
+        if (keys) {
+          const saved = ch.after.targets as Record<string, number>;
+          const actual = cur.targets as Record<string, number>;
+          for (const key of keys) if (actual[key] !== saved[key]) mine.push({ id: ch.id, field: 'targets.' + key, expected: saved[key], actual: actual[key] });
+        } else if (!deepEqual(cur[f] ?? null, ch.after[f] ?? null)) mine.push({ id: ch.id, field: f, expected: ch.after[f] ?? null, actual: cur[f] ?? null });
+      }
     }
     if (mine.length) { conflicts.push(...mine); continue; }
     // engine bookkeeping (version, created time) is never put back by Undo: it describes the record, not the change
     const back = ch.before ? Object.fromEntries(Object.entries(ch.before).filter(([k]) => !(ENGINE_FIELDS as readonly string[]).includes(k))) : null;
+    const keys = changedTargetKeys(ch);
+    if (back && cur && keys) {
+      const prior = back.targets as Record<string, number>;
+      const targets = { ...(cur.targets as Record<string, number>) };
+      for (const key of keys) { if (key in prior) targets[key] = prior[key]; else delete targets[key]; }
+      back.targets = targets;
+    }
     if (back && !Object.keys(back).length) continue;
     ops.push(back ? { op: 'update', id: ch.id, set: back } : { op: 'delete', id: ch.id });
   }

@@ -184,8 +184,10 @@ export class Engine {
     this.emit();
     const result = this.commit(full).then(async (r) => {
       this.pendingInputs.delete(id);
-      // already written before: the change shown at once may be older than the database, so show the database
-      if (r.status === 'duplicate') await this.reload();
+      // A guarded update can lose a race after it was optimistically displayed.
+      const guardedMiss = (r.status === 'saved' || r.status === 'noop') && full.ops.some((op) =>
+        op.op === 'update' && (op.ifUnset || op.ifMatches) && !r.action?.changes.some((change) => change.id === op.id));
+      if (r.status === 'duplicate' || guardedMiss) await this.reload();
       if (r.status === 'failed') {
         this.states.set(id, 'failed');
         this.failed.set(id, { input: full, error: r.error! });
@@ -251,7 +253,9 @@ export class Engine {
 
   private afterWrite(action: Action, written: Rec[]) {
     for (const r of written) this.records.set(r.id, r);
-    this.history = [action, ...this.history].slice(0, this.historySize);
+    this.history = [action, ...this.history.filter((a) => a.id !== action.id)].slice(0, this.historySize);
+    // Reapply later optimistic edits to the newly confirmed values before notifying the page.
+    for (const input of this.pendingInputs.values()) if (input.id !== action.id) this.overlay(input);
     this.channel?.postMessage({ action: action.id });
     this.emit();
   }
@@ -349,6 +353,19 @@ export class Engine {
   async stored(): Promise<{ records: AnyRecord[]; actions: Action[] }> {
     const [records, actions] = await this.db.tx(['records', 'actions'], 'readonly', (t) => Promise.all([t.getAll('records'), t.getAll('actions')]));
     return { records: records as AnyRecord[], actions: inOrder(actions as Action[]) };
+  }
+  /** Every record as the database has it (only saved changes). */
+  async storedRecords(): Promise<AnyRecord[]> {
+    return (await this.db.tx(['records'], 'readonly', (t) => t.getAll('records'))) as AnyRecord[];
+  }
+  /** Read an action and the current versions of the records it touched from one committed snapshot. */
+  async storedChange(id: string): Promise<{ action: Action; records: (AnyRecord | undefined)[] } | undefined> {
+    return this.db.tx(['actions', 'records'], 'readonly', async (t) => {
+      const action = (await t.get('actions', id)) as Action | undefined;
+      if (!action) return undefined;
+      const records = await Promise.all(action.changes.map((change) => t.get('records', change.id) as Promise<AnyRecord | undefined>));
+      return { action, records };
+    });
   }
   /** Every action ever written, oldest first (for backups). */
   async allActions(): Promise<Action[]> { return inOrder((await this.db.tx(['actions'], 'readonly', (t) => t.getAll('actions'))) as Action[]); }

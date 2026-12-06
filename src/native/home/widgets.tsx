@@ -113,16 +113,17 @@ function Digit({ d, at, lh, size, style, arrived }: { d: number; at: number; lh:
 }
 
 /** A label and value over a slim bar that fills as its widget arrives. */
-export function Level({ ink, part, label, value, goal, unit, digits = 0 }: { ink: Ink; part: Part; label: string; value: number; goal: number; unit: string; digits?: number }) {
+export function Level({ ink, part, label, value, goal, unit, digits = 0 }: { ink: Ink; part: Part; label: string; value: number; goal: number | null; unit: string; digits?: number }) {
+  // no goal set: the amount alone and an empty track, never a made-up target
   return (
     <View style={{ flex: 1, gap: 8 }}>
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' }}>
         <Text style={{ color: ink.ink, fontSize: 13, fontFamily: F.medium }}>{label}</Text>
         <Text style={{ color: ink.soft, fontSize: 13, fontFamily: F.regular, fontVariant: ['tabular-nums'] }}>
-          {fmt(value, digits)}<Text style={{ color: ink.faint }}> / {fmt(goal, digits)}{unit}</Text>
+          {fmt(value, digits)}{goal != null ? <Text style={{ color: ink.faint }}> / {fmt(goal, digits)}{unit}</Text> : unit}
         </Text>
       </View>
-      <Bar ink={ink} part={part} share={goal > 0 ? value / goal : 0} />
+      <Bar ink={ink} part={part} share={goal ? value / goal : 0} />
     </View>
   );
 }

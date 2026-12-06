@@ -6,7 +6,7 @@
 // the talk; glass only on the bar and the message field (two live blurs, the budget the phone holds at 120 Hz); answer
 // cards as soft frosted fills; Geist. A first finish for Omar to feel, not an approved design.
 import { useEffect, useReducer, useRef, useState, type ReactNode } from 'react';
-import { BackHandler, Image, Pressable, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
+import { BackHandler, Image, Linking, Pressable, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
 import Animated, { Easing, useAnimatedStyle, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -17,8 +17,12 @@ import { springs } from '../../motion/tokens';
 import { bringIn, type BackupPlan } from '../../engine/backupFile';
 import type { Msg } from '../../coach/chat';
 import { looksLikeClaudeKey } from '../../coach/claude-web';
+import { dismissibleCheckIns } from '../../coach/check-in';
 import { feedbackFile, feedbackName } from '../../coach/feedback';
+import { publicLink } from '../../coach/web-research';
 import { dataCounts, greeting } from '../../coach/words';
+import { memoryPeriod } from '../../engine/derived';
+import { dayKeyAt, deviceTz } from '../../engine/time';
 import { Glass, GlassBackdrop } from '../ui/Glass';
 import { Press } from '../ui/Press';
 import { Pane } from '../home/Pane';
@@ -28,10 +32,12 @@ import { pickBackup } from '../data/backups';
 import { closeCoach, useCoachOpen } from './open';
 import { coachSession, type Session } from './session';
 import { kept, saveKey } from './kept';
+import { ChartCard } from './ChartCard';
+import { MemorySheet } from './MemorySheet';
 import { Dots, Icon, Rise } from './parts';
 
 /** The answer's own "Did in the app: …" line, shown as rows under the answer instead */
-const stripDid = (text: string, did: number) => (did ? text.replace(/\n\n(?:Did in the app|Gjort i appen): [^\n]*$/, '') : text);
+const stripDid = (text: string, did: number) => (did ? text.replace(/(?:^|\n\n)(?:Did in the app|Gjort i appen): [^\n]*$/, '') : text);
 const SKIPPED_DATA = 'a2:coach.aven';
 /** a deeper green than the home's "next" so the white tick reads on it; a warm amber for a failed answer */
 const DONE = '#1F7A5C', WARN = '#E09A2D';
@@ -103,6 +109,9 @@ function Talk({ s, sky }: { s: Session; sky: keyof typeof WALLPAPERS }) {
   const fill = WALLPAPERS[sky].tone === 'light'
     ? { backgroundColor: 'rgba(255,255,255,0.8)', borderColor: 'rgba(255,255,255,0.7)', borderTopColor: 'rgba(255,255,255,1)' }
     : { backgroundColor: 'rgba(34,26,78,0.68)', borderColor: 'rgba(255,255,255,0.1)', borderTopColor: 'rgba(255,255,255,0.22)' };
+  // the sheets (Settings, Memory) sit over the glass message field: at the cards' 80 % its text showed through, so they
+  // are solid (no extra live blur, which would break the two-blur budget; at 97 % a ghost of it still showed)
+  const sheet = { ...fill, backgroundColor: WALLPAPERS[sky].tone === 'light' ? 'rgb(243,246,251)' : 'rgb(30,23,70)' };
   const insets = useSafeAreaInsets();
   const [, bump] = useReducer((x: number) => x + 1, 0);
   const [counts, setCounts] = useState(() => dataCounts(engine, s.lang()));
@@ -113,6 +122,7 @@ function Talk({ s, sky }: { s: Session; sky: keyof typeof WALLPAPERS }) {
   const [why, setWhy] = useState<string | null>(null);
   const [moreOn, setMoreOn] = useState<string | null>(null);
   const [settings, setSettings] = useState(false);
+  const [memoryOpen, setMemoryOpen] = useState(false);
   const [toast, setToast] = useState<{ text: string; n: number } | null>(null);
   const [composerH, setComposerH] = useState(72);
   /** messages that arrived while this screen was open: they rise in; the rest are simply there */
@@ -121,12 +131,27 @@ function Talk({ s, sky }: { s: Session; sky: keyof typeof WALLPAPERS }) {
   const atEnd = useRef(true);
 
   useEffect(() => engine.subscribe(() => setCounts(dataCounts(engine, s.lang()))), [engine, s]);
+  useEffect(() => {
+    let active = true;
+    void (async () => {
+      const recovered = await chat.recoverPending();
+      const checkIn = await chat.checkInOnOpen();
+      if (!active) return;
+      if (recovered.length || checkIn) {
+        if (checkIn) born.current.add(checkIn.id);
+        bump();
+        requestAnimationFrame(() => list.current?.scrollToEnd({ animated: true }));
+      }
+    })();
+    return () => { active = false; };
+  }, [chat]);
   const say = (text: string) => setToast((x) => ({ text, n: (x?.n ?? 0) + 1 }));
   const toEnd = () => requestAnimationFrame(() => list.current?.scrollToEnd({ animated: true }));
 
   async function talkTo(text: string, again = false) {
     if (chat.busy) return;
-    if (!s.hasKey()) { setNeedKey({ then: text }); toEnd(); return; }
+    // Local commands (set logs, short finish, water/weight, red-flag safety) run immediately with no API key.
+    if (!s.hasKey() && !chat.canAnswerLocally(text)) { setNeedKey({ then: text }); toEnd(); return; }
     setErr(null);
     if (!again) born.current.add(chat.mine(text).id);
     setWait('quick'); bump(); toEnd();
@@ -141,14 +166,38 @@ function Talk({ s, sky }: { s: Session; sky: keyof typeof WALLPAPERS }) {
   }
   const send = () => { const v = draft.trim(); if (!v || chat.busy) return; /* busy: the draft stays */ setDraft(''); void talkTo(v); };
 
+  const applyError = (reason: string) => {
+    if (reason === 'that target changed') return t('targetChanged');
+    if (reason === 'the scheduled sessions changed') return t('scheduleChanged');
+    if (reason === 'the remaining sets changed') return t('setsChanged');
+    return t('failedApply');
+  };
+
   const on = {
     undo: async (m: Msg, actionId: string) => { if (await chat.undo(m.id, actionId)) say(t('undone')); bump(); },
-    apply: async (m: Msg) => { if (!(await chat.apply(m.id))) say(t('failedApply')); bump(); },
+    apply: async (m: Msg) => {
+      const res = await chat.applyDetailed(m.id);
+      if (!res.ok) say(applyError(res.reason));
+      bump();
+    },
     more: async (m: Msg) => {
       setMoreOn(m.id);
       const x = await chat.more(m.id);
       setMoreOn(null);
       if (!x.ok && x.error) say(x.error);
+      bump(); toEnd();
+    },
+    thinkDeeper: async (m: Msg) => {
+      if (chat.busy) { say(t('waitFirst')); return; }
+      if (!s.hasKey()) { setNeedKey({ then: m.a?.said }); toEnd(); return; }
+      setErr(null);
+      setWait('big'); bump(); toEnd();
+      const still = setTimeout(() => setWait('still'), 15_000);
+      const r = await chat.thinkDeeper(m.id);
+      clearTimeout(still);
+      setWait(null);
+      if (!r.ok) { if (r.error) setErr({ text: r.error, again: m.a?.said ?? '' }); toEnd(); return; }
+      born.current.add(r.msg.id);
       bump(); toEnd();
     },
     thumb: (m: Msg, thumb: 'up' | 'down') => {
@@ -158,7 +207,7 @@ function Talk({ s, sky }: { s: Session; sky: keyof typeof WALLPAPERS }) {
     why: (m: Msg, note: string) => { chat.rate(m.id, 'down', note.trim() || undefined); setWhy(null); say(t('thanks')); },
   };
 
-  const msgs = chat.msgs;
+  const msgs = chat.visibleMsgs();
   const empty = !msgs.length;
   const noData = !s.demo && !engine.all('session').length && !engine.all('food').length && kept.get<string>(SKIPPED_DATA, '') !== 'no';
   // the glass header runs under the status bar like the home's, so the talk never shows sharp behind the clock
@@ -199,10 +248,13 @@ function Talk({ s, sky }: { s: Session; sky: keyof typeof WALLPAPERS }) {
             {toast && <Toast key={toast.n} text={toast.text} ink={ink} bottom={composerH} onDone={() => setToast(null)} />}
           </KeyboardStickyView>
 
-          {settings && <Settings s={s} ink={ink} onClose={() => { setSettings(false); bump(); }} say={say}
+          {settings && <Settings s={s} ink={ink} fill={sheet} onClose={() => { setSettings(false); bump(); }} say={say}
             onKey={() => { setSettings(false); setNeedKey({}); toEnd(); }}
+            onMemory={() => { setSettings(false); setMemoryOpen(true); }}
             onLang={() => { setCounts(dataCounts(engine, s.lang())); bump(); }}
             onNew={() => { setErr(null); setWhy(null); setNeedKey(null); born.current.clear(); bump(); }} />}
+          {memoryOpen && <MemorySheet s={s} ink={ink} fill={sheet} onClose={() => { setMemoryOpen(false); bump(); }} say={say}
+            onChanged={() => { setCounts(dataCounts(engine, s.lang())); bump(); }} />}
         </>
       }
     >
@@ -217,8 +269,11 @@ function Talk({ s, sky }: { s: Session; sky: keyof typeof WALLPAPERS }) {
       >
         {msgs.map((m) => m.role === 'me'
           ? <Mine key={m.id} m={m} ink={ink} rise={born.current.has(m.id)} />
-          : <Answer key={m.id} m={m} ink={ink} fill={fill} t={t} rise={born.current.has(m.id)} canMore={chat.canMore(m.id)} moreOn={moreOn === m.id}
-              why={why === m.id} on={on} />)}
+          : m.role === 'checkIn'
+            ? <CheckInCard key={m.id} m={m} ink={ink} fill={fill} t={t} rise={born.current.has(m.id)} />
+            : <Answer key={m.id} m={m} s={s} ink={ink} fill={fill} t={t} rise={born.current.has(m.id)}
+                canMore={chat.canMore(m.id)} canThinkDeeper={chat.canThinkDeeper(m.id)} moreOn={moreOn === m.id}
+                why={why === m.id} on={on} />)}
 
         {empty && !needKey && (!s.hasKey()
           ? <KeyCard s={s} ink={ink} fill={fill} onSaved={(then) => { say(t('keySet')); bump(); if (then) void talkTo(then); }} />
@@ -230,6 +285,7 @@ function Talk({ s, sky }: { s: Session; sky: keyof typeof WALLPAPERS }) {
           <Rise style={[st.card, fill, { flexDirection: 'row', alignItems: 'center', gap: 12 }]}>
             <Dots color={ink.soft} />
             {wait !== 'quick' && <Text style={[st.small, { color: ink.soft, flex: 1 }]}>{t(wait === 'big' ? 'bigWait' : 'stillWait')}</Text>}
+            <Pill label={t('stop')} ink={ink} onPress={() => chat.abort()} />
           </Rise>
         )}
         {err && (
@@ -251,8 +307,18 @@ type T = Session['t'];
 type Fill = { backgroundColor: string; borderColor: string; borderTopColor: string };
 type On = {
   undo: (m: Msg, actionId: string) => void; apply: (m: Msg) => void; more: (m: Msg) => void;
+  thinkDeeper: (m: Msg) => void;
   thumb: (m: Msg, thumb: 'up' | 'down') => void; why: (m: Msg, note: string) => void;
 };
+
+function CheckInCard({ m, ink, fill, t, rise }: { m: Msg; ink: Ink; fill: Fill; t: T; rise: boolean }) {
+  return (
+    <Rise on={rise} style={[st.card, fill, { gap: 6 }]}>
+      <Text style={[st.small, { color: ink.soft, fontFamily: F.medium }]}>{t('checkIn')}</Text>
+      <Text selectable style={[st.body, { color: ink.ink }]}>{m.text}</Text>
+    </Rise>
+  );
+}
 
 function Mine({ m, ink, rise }: { m: Msg; ink: Ink; rise: boolean }) {
   return (
@@ -262,20 +328,30 @@ function Mine({ m, ink, rise }: { m: Msg; ink: Ink; rise: boolean }) {
   );
 }
 
-function Answer({ m, ink, fill, t, rise, canMore, moreOn, why, on }: {
-  m: Msg; ink: Ink; fill: Fill; t: T; rise: boolean; canMore: boolean; moreOn: boolean; why: boolean; on: On;
+function Answer({ m, s, ink, fill, t, rise, canMore, canThinkDeeper, moreOn, why, on }: {
+  m: Msg; s: Session; ink: Ink; fill: Fill; t: T; rise: boolean; canMore: boolean; canThinkDeeper: boolean; moreOn: boolean; why: boolean; on: On;
 }) {
   const a = m.a!;
   // a new answer arrives paragraph by paragraph; the rows and buttons come in after its last line
-  const parts = stripDid(m.text, a.did.length).split(/\n{2,}/);
+  // an on-device log's text is only its receipt: then the rows below are the whole answer
+  const parts = stripDid(m.text, a.did.length).split(/\n{2,}/).filter((p) => p.trim());
   const step = (i: number) => Math.min(i, 10) * 90;
   const after = step(parts.length);
+  const safeWeb = (a.webSources ?? []).flatMap((w) => {
+    const url = publicLink(w.url);
+    return url ? [{ ...w, url }] : [];
+  });
   return (
     <View style={[st.card, fill, { gap: 10 }]}>
       {parts.map((p, i) => (
         <Rise key={i} on={rise} delay={step(i)}><Text selectable style={[st.body, { color: ink.ink }]}>{p}</Text></Rise>
       ))}
-      {(a.did.length > 0 || !!a.sources?.length || !!a.more) && (
+      {!!a.show && (
+        <Rise on={rise} delay={after}>
+          <ChartCard kind={a.show} engine={s.engine} lang={a.lang ?? s.lang()} question={a.said} ink={ink} />
+        </Rise>
+      )}
+      {(a.did.length > 0 || !!a.sources?.length || safeWeb.length > 0 || !!a.more) && (
         <Rise on={rise} delay={after} style={{ gap: 8 }}>
           {a.did.map((d) => (
             <View key={d.actionId} style={st.did}>
@@ -291,24 +367,39 @@ function Answer({ m, ink, fill, t, rise, canMore, moreOn, why, on }: {
               {a.sources.map((x) => <Text key={x} style={[st.chip, { color: ink.soft, borderColor: ink.track }]}>{x}</Text>)}
             </View>
           )}
+          {safeWeb.length > 0 && (
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6 }}>
+              <Text style={[st.small, { color: ink.soft }]}>{t('webSources')}</Text>
+              {safeWeb.map((w) => (
+                <Press key={w.url} label={w.title} onPress={() => void Linking.openURL(w.url)}>
+                  <Text style={[st.chip, { color: ink.ink, borderColor: ink.track }]}>{w.title}</Text>
+                </Press>
+              ))}
+            </View>
+          )}
           {!!a.more && <Text selectable style={[st.body, { color: ink.ink, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: ink.track, paddingTop: 10 }]}>{a.more}</Text>}
         </Rise>
       )}
       <Rise on={rise} delay={after + 60} style={st.tools}>
         {a.did.filter((d) => !d.undone).map((d) => <Pill key={d.actionId} label={t('undo')} ink={ink} onPress={() => on.undo(m, d.actionId)} />)}
         {a.offer && !a.offer.applied && <Pill solid label={`${t('apply')}: ${a.offer.label}`} ink={ink} onPress={() => on.apply(m)} />}
+        {canThinkDeeper && (
+          <Pill solid={a.fellBack} label={t('thinkDeeper')} ink={ink} onPress={() => on.thinkDeeper(m)} />
+        )}
         {(canMore || moreOn) && (moreOn
           ? <View style={[st.pill, { backgroundColor: ink.track }]}><Dots color={ink.soft} /></View>
           : <Pill label={t('more')} ink={ink} onPress={() => on.more(m)} />)}
         {/* the chosen thumb sits in a filled circle and the other fades back: it reads at a glance, not by colour alone.
             Pushed right as a pair, also when the buttons before them wrap onto a second line */}
-        <View style={{ flexDirection: 'row', marginLeft: 'auto' }}>
-          {(['up', 'down'] as const).map((th) => (
-            <Press key={th} label={t(th === 'up' ? 'good' : 'bad')} onPress={() => on.thumb(m, th)} style={[st.thumb, a.thumb === th && { backgroundColor: ink.track }]}>
-              <Icon name="thumb" color={a.thumb && a.thumb !== th ? ink.soft : ink.ink} size={20} flip={th === 'down'} />
-            </Press>
-          ))}
-        </View>
+        {!a.transient && (
+          <View style={{ flexDirection: 'row', marginLeft: 'auto' }}>
+            {(['up', 'down'] as const).map((th) => (
+              <Press key={th} label={t(th === 'up' ? 'good' : 'bad')} onPress={() => on.thumb(m, th)} style={[st.thumb, a.thumb === th && { backgroundColor: ink.track }]}>
+                <Icon name="thumb" color={a.thumb && a.thumb !== th ? ink.soft : ink.ink} size={20} flip={th === 'down'} />
+              </Press>
+            ))}
+          </View>
+        )}
       </Rise>
       {why && <Why ink={ink} t={t} onSave={(note) => on.why(m, note)} />}
     </View>
@@ -396,25 +487,30 @@ function DataCard({ s, ink, fill, say, onDone }: { s: Session; ink: Ink; fill: F
   );
 }
 
-function Settings({ s, ink, onClose, onKey, onLang, onNew, say }: {
-  s: Session; ink: Ink; onClose: () => void; onKey: () => void; onLang: () => void; onNew: () => void; say: (x: string) => void;
+function Settings({ s, ink, fill, onClose, onKey, onMemory, onLang, onNew, say }: {
+  s: Session; ink: Ink; fill: Fill; onClose: () => void; onKey: () => void; onMemory: () => void; onLang: () => void; onNew: () => void; say: (x: string) => void;
 }) {
-  const { chat, t } = s;
+  const { chat, engine, t } = s;
   const insets = useSafeAreaInsets();
   const [, bump] = useReducer((x: number) => x + 1, 0);
   const [sure, setSure] = useState(false);
   useEffect(() => { if (!sure) return; const id = setTimeout(() => setSure(false), 4000); return () => clearTimeout(id); }, [sure]);
   const y = useSharedValue(1);
-  const close = () => { y.value = withTiming(1, { duration: 220, easing: Easing.in(Easing.cubic) }, (done) => { 'worklet'; if (done) scheduleOnRN(onClose); }); };
+  const closeRef = useRef(() => {});
+  closeRef.current = () => { y.value = withTiming(1, { duration: 220, easing: Easing.in(Easing.cubic) }, (done) => { 'worklet'; if (done) scheduleOnRN(onClose); }); };
+  const close = () => closeRef.current();
   useEffect(() => { y.value = withSpring(0, springs.sheet); }, [y]);
   useEffect(() => {
-    const sub = BackHandler.addEventListener('hardwareBackPress', () => { close(); return true; });
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => { closeRef.current(); return true; });
     return () => sub.remove();
-  });
+  }, []);
   const panel = useAnimatedStyle(() => ({ transform: [{ translateY: y.value * 520 }] }));
   const scrim = useAnimatedStyle(() => ({ opacity: 1 - y.value }));
   const sum = chat.summary();
   const n = sum.ratings.length;
+  const today = dayKeyAt(Date.now(), deviceTz(), engine.all('settings')[0]?.dayStartHour ?? 0);
+  const noteCount = engine.all('memory').filter((m) => memoryPeriod(m, today) !== 'ended').length;
+  const checkInCount = dismissibleCheckIns(engine.allRecords(), Date.now()).length;
   const share = async () => {
     if (!n) return;
     const name = feedbackName();
@@ -435,11 +531,15 @@ function Settings({ s, ink, onClose, onKey, onLang, onNew, say }: {
         <Pressable style={StyleSheet.absoluteFill} onPress={close} accessibilityLabel={t('close')} />
       </Animated.View>
       <Animated.View style={[{ position: 'absolute', left: 12, right: 12, bottom: insets.bottom + 12 }, panel]}>
-        <Pane ink={ink} radius={32} pad={22} inner={{ gap: 18 }}>
+        {/* Frosted fill surface (no extra live blur layer) to stay within the 120 Hz two-blur GPU budget */}
+        <View style={[st.card, fill, { borderRadius: 32, padding: 22, gap: 18 }]}>
           <View style={{ flexDirection: 'row', alignItems: 'center' }}>
             <Text style={[st.h, { color: ink.ink, flex: 1 }]}>{t('settings')}</Text>
             <Press label={t('close')} onPress={close} style={[st.round, { backgroundColor: ink.track }]}><Icon name="close" color={ink.ink} /></Press>
           </View>
+          <Row ink={ink} h={t('memoryH')} v={t('memoryS', { n: noteCount, c: checkInCount })}>
+            <Pill label={t('view')} ink={ink} onPress={onMemory} />
+          </Row>
           <Row ink={ink} h={t('keyH')} v={s.hasKey() ? t('keySet') : t('keyNone')}><Pill label={t(s.hasKey() ? 'change' : 'add')} ink={ink} onPress={onKey} /></Row>
           <Row ink={ink} h={t('langH')}>
             <View style={[st.seg, { backgroundColor: ink.track }]}>
@@ -461,7 +561,7 @@ function Settings({ s, ink, onClose, onKey, onLang, onNew, say }: {
             if (!chat.reset()) { say(t('waitFirst')); return; }
             onNew(); say(t('cleared')); close();
           }} />
-        </Pane>
+        </View>
       </Animated.View>
     </View>
   );

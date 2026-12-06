@@ -8,6 +8,7 @@ import { openSql } from './expoSql';
 
 let opening: Promise<Engine> | null = null;
 export function appEngine(): Promise<Engine> {
-  opening ??= (async () => Engine.open({ name: DB_NAME, store: await sqliteStore(await openSql('aven2.db'), DB_NAME) }))();
-  return opening;
+  const p = (opening ??= (async () => Engine.open({ name: DB_NAME, store: await sqliteStore(await openSql('aven2.db'), DB_NAME) }))());
+  p.catch(() => { opening = null; });
+  return p;
 }

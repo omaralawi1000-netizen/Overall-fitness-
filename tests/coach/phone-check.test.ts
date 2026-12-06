@@ -40,7 +40,7 @@ describe('the phone Coach preview (made-up answers)', () => {
     const ask = async (x: string) => { chat.mine(x); return chat.answer(x); };
     const plain = await ask('How is my training going?');
     expect(plain.ok && plain.msg.a?.sources).toEqual(['Getting stronger, building and keeping muscle', 'Protein']);
-    const water = await ask('log water please');
+    const water = await ask('log 500 ml water');
     expect(water.ok && water.msg.a?.did).toHaveLength(1);
     expect(f.e.all('water').map((w) => w.ml)).toEqual([500]);
     const offer = await ask('should my protein go up?');

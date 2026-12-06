@@ -10,7 +10,7 @@ import type { ActionInput } from '../engine/engine';
 import type { FoodLog, Nutrients, NutrientKey, Portion, Source } from '../engine/model';
 import type { NewRecord, Op } from '../engine/plan';
 import { understand, type Meal } from '../engine/parse';
-import { rowQuantity, type FoodRow, type Quantity } from '../engine/parse/food';
+import { parseFood, rowQuantity, type FoodRow, type Quantity } from '../engine/parse/food';
 import { dayKeyAt, wallClock } from '../engine/time';
 import { newId } from '../engine/util';
 import { foodById } from './library';
@@ -186,7 +186,10 @@ export interface Reading { picks: FoodPick[]; unread: string[]; meal?: Meal }
 /** What was said or typed, read into foods and amounts. Nothing is logged here. */
 export function readFood(text: string, o: Pick<SearchOptions, 'boost' | 'foods' | 'extra'> = {}): Reading {
   const u = understand(text);
-  const food = u.kind === 'food' ? u : u.kind === 'ask' && u.why === 'partial' ? u.options?.find((x) => x.kind === 'food') : undefined;
+  const askFood = u.kind === 'ask' && u.why === 'food' ? parseFood(text.replace(/[.!?\s]+$/, '')) : undefined;
+  const food = u.kind === 'food' ? u
+    : u.kind === 'ask' && u.why === 'partial' ? u.options?.find((x) => x.kind === 'food')
+    : askFood?.rows.length ? { kind: 'food' as const, rows: askFood.rows, meal: undefined as Meal | undefined } : undefined;
   if (!food || food.kind !== 'food') return { picks: [], unread: text.trim() ? [text.trim()] : [] };
   const picks = food.rows.map((row): FoodPick => {
     const hits = searchFoods(row.query, { ...o, limit: 5 });

@@ -18,14 +18,17 @@ export async function coachCheck(open: () => Promise<Engine>, tz = 'Europe/Copen
     let prompt = '';
     const ask: Ask = async (_model, req) => {
       prompt = req.system;
-      return { reply: { say: 'Logged 250 ml of water.', actions: [{ how: 'do', name: 'log_water', ml: 250 }] }, usd: 0, ms: 1 };
+      return { reply: { say: 'Training looks steady so far.', actions: [] }, usd: 0, ms: 1 };
     };
     const chat = coachChat({ engine: () => e, kept, ask, lang: () => 'en', tz: () => tz });
+    const q = 'How is my training going?';
+    chat.mine(q);
+    const t0 = Date.now();
+    const r0 = await chat.answer(q);
+    let ok = check(`Coach answers (${Date.now() - t0} ms)`, r0.ok && prompt.includes('FACTS'));
     const said = 'log 250 ml of water';
     chat.mine(said);
-    const t0 = Date.now();
     const r = await chat.answer(said);
-    let ok = check(`Coach answers (${Date.now() - t0} ms)`, r.ok && prompt.includes('FACTS'));
     const did = r.ok ? r.msg.a?.did[0] : undefined;
     ok = check('Coach logs water', !!did && e.all('water').some((w) => w.ml === 250)) && ok;
     ok = check('Coach undo', !!did && r.ok && (await chat.undo(r.msg.id, did.actionId)) && e.all('water').length === 0) && ok;

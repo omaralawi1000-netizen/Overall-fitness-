@@ -1,0 +1,311 @@
+import { logDate } from './log-date';
+import { mergeNumberWords, NUMBER_WORDS, tokens } from '../engine/parse/words';
+import { parseFood } from '../engine/parse/food';
+import { addDays, dayKeyAt, diffDays, isDayKey, startOfWeek, weekdayOf } from '../engine/time';
+import type { AnyRecord, FoodLog, Plan, Routine, Settings } from '../engine/model';
+import type { Proposal, TargetKey } from './actions';
+import { routineOn } from './training-facts';
+import { numbersIn, requestedMeasurements } from './untrusted';
+
+export type ScopeDecision = 'allow' | 'preview' | 'mismatch' | 'recurring' | 'ambiguous-food' | 'recipe-mismatch' | 'unclear-portion';
+const mealNames = { breakfast: ['breakfast', 'morgenmad'], lunch: ['lunch', 'frokost'], dinner: ['dinner', 'aftensmad'], snack: ['snack', 'mellemmåltid'] } as const;
+export function namedMeal(text: string) {
+  const tokens: string[] = norm(text).match(/[\p{L}]+/gu) ?? [];
+  const found = (Object.keys(mealNames) as (keyof typeof mealNames)[]).filter(key => mealNames[key].some(word => tokens.includes(word)));
+  return found.length === 1 ? found[0] : undefined;
+}
+const dates = /\b\d{4}-\d\d-\d\d\b|\b(?:yesterday|last night|today|tomorrow|i går|i aftes|i dag|i morgen|monday|tuesday|wednesday|thursday|friday|saturday|sunday|mandag|tirsdag|onsdag|torsdag|fredag|lørdag|søndag)\b/giu;
+const weekdays = ['sunday søndag', 'monday mandag', 'tuesday tirsdag', 'wednesday onsdag', 'thursday torsdag', 'friday fredag', 'saturday lørdag'];
+const norm = (s: string) => s.normalize('NFKC').toLowerCase().trim();
+const recurring = /\b(?:from now on|every (?:week|monday|tuesday|wednesday|thursday|friday|saturday|sunday)|each week|every single|permanently|weekly routine|fremover|fra nu af|hver (?:uge|mandag|tirsdag|onsdag|torsdag|fredag|lørdag|søndag)|permanent)\b/iu;
+
+const numWord = '(?:' + Object.keys(NUMBER_WORDS).join('|') + ')';
+const offset = '(?:\\d{1,2}|' + numWord + '(?:[ -]' + numWord + '){0,2})';
+const relativeDate = new RegExp('(?<![\\p{L}\\d])(?:(?:in|om) (' + offset + ') (?:days?|dage)|(' + offset + ') (?:days? from (?:today|now)|dage fra (?:nu|i dag)))(?![\\p{L}\\d])', 'giu');
+function absoluteOffsets(text: string, today: string): string {
+  return text.replace(relativeDate, (phrase, a: string, b: string) => {
+    const number = mergeNumberWords((a ?? b).toLowerCase().split(/[ -]+/u), true);
+    const days = NUMBER_WORDS[number[0]] ?? Number(number[0]);
+    return number.length === 1 && Number.isInteger(days) && days >= 0 && days <= 99 ? addDays(today, days) : phrase;
+  });
+}
+
+function mentionedDays(text: string, today: string, direction: 'future' | 'past', ordered = false): string[] {
+  let anchor = today;
+  return [...text.matchAll(dates)].map(([word]) => {
+    const w = norm(word);
+    if (/^\d{4}-/.test(w)) { anchor = w; return w; }
+    if (/^(?:yesterday|last night|i går|i aftes)$/.test(w)) return addDays(today, -1);
+    if (/^(?:tomorrow|i morgen)$/.test(w)) return anchor = addDays(today, 1);
+    const i = weekdays.findIndex((pair) => pair.split(' ').includes(w));
+    if (i < 0) return today;
+    const base = ordered ? anchor : today;
+    const distance = direction === 'future' ? (7 + i - weekdayOf(base)) % 7 : -(7 + weekdayOf(base) - i) % 7;
+    anchor = addDays(base, distance);
+    return anchor;
+  });
+}
+
+/** Only an unambiguous date in the meal clause can move a food log off the current day. */
+export function mealDay(text: string, today: string): string | undefined {
+  return logDate(text, today).day;
+}
+
+const targetWords: Record<TargetKey, RegExp> = {
+  protein: /\bprotein\p{L}*/iu, kcal: /\b(?:kcal|calorie\p{L}*|kalori\p{L}*)/iu,
+  carbs: /\b(?:carb\p{L}*|kulhydrat\p{L}*)/iu, fat: /\b(?:fat|fedt\p{L}*)/iu,
+  fibre: /\b(?:fibre|fiber\p{L}*)/iu, waterMl: /\b(?:water|hydration|vand\p{L}*)/iu,
+};
+const targetLabels: Record<TargetKey, [string, string, string]> = {
+  protein: ['protein target', 'proteinmål', 'g'], kcal: ['calorie target', 'kaloriemål', 'kcal'],
+  carbs: ['carb target', 'kulhydratmål', 'g'], fat: ['fat target', 'fedtmål', 'g'],
+  fibre: ['fibre target', 'fibermål', 'g'], waterMl: ['water target', 'vandmål', 'ml'],
+};
+
+export function targetReading(text: string, records: AnyRecord[], lang: 'en' | 'da'): string | undefined {
+  const question = text.trim();
+  if (!/^(?:what(?:['’]s| is| are)|how (?:high|much) is|hvad er|hvad ligger) (?:my |mit |min |mine )(?:current |nuværende )?[\p{L} -]+[?!.]?$/iu.test(question) ||
+      !/target|mål/iu.test(question) || /\b(?:should|would|if|and|or|bør|burde|hvis|eller|og)\b/iu.test(question)) return;
+  const keys = (Object.keys(targetWords) as TargetKey[]).filter((key) => targetWords[key].test(question));
+  if (keys.length !== 1) return;
+  const key = keys[0];
+  const value = records.find((r): r is Settings => r.kind === 'settings' && !r.deleted)?.targets[key];
+  return targetValueText(key, value, lang);
+}
+
+function targetValueText(key: TargetKey, value: number | undefined, lang: 'en' | 'da'): string {
+  const [en, da, unit] = targetLabels[key];
+  if (value === undefined) return lang === 'da' ? `Du har ikke sat et ${da}.` : `You haven’t set a ${en}.`;
+  const amount = value.toLocaleString(lang === 'da' ? 'da-DK' : 'en-GB');
+  return lang === 'da' ? `Dit ${da} er ${amount} ${unit}.` : `Your ${en} is ${amount} ${unit}.`;
+}
+
+const targetCommand = /(?:^|[.!?;,]\s*|\b(?:and|og)\s+)(?:(?:please|can you|will you|could you|kan du|vil du|gerne)\s+)*(?:set|change|update|raise|lower|increase|decrease|bump|make|sæt|sætte|ændr|ændre|opdater|hæv|hæve|sænk|sænke)\b/iu;
+const metricName = '(?:proteins?|carbohydrates?|carbs?|calories?|kcal|fat|fibre|fiber|water|hydration|kulhydrat|kalorie|fedt|vand)';
+const subject = `(?:${metricName} (?:intake )?(?:target|goal)|(?:protein|kulhydrat|kalorie|fedt|fiber|vand)mål(?:et)?|(?:target|goal|mål(?:et)?) for ${metricName}|target|goal|mål)`;
+const targetStatement = new RegExp(String.raw`(?:^(?:the\s+)?|(?:your|dit|din|dine)\s+)(?:(?:current|daily|new|daglige|nuværende|nye)\s+)?(${subject})\s*(?:(?:is|are|has been|stands|sits|er|står|ligger|blev)\s+|[:=]\s*)((?:(?:now|currently|set|updated|raised|lowered|changed|at|to|nu|sat|ændret|hævet|sænket|på|til)\s+)*)(\d+(?:[.,]\d+)*)(?:\s*(kcal|calories?|kalorier|kg|grams?|gram|g|millilit(?:ers?|res?)|ml|lit(?:ers?|res?)|l)\b)?`, 'giu');
+
+/** Check quantified, declarative targets in the Coach's words against named snapshot facts.
+ * A verified write is represented by its receipt. Conditional advice remains ordinary coaching prose. */
+export function groundTargetStatements(text: string, facts: { id: string; value: number }[], writes: readonly Proposal[], person: string, lang: 'en' | 'da'): string {
+  const saved = new Map(facts.map(f => [f.id, f.value]));
+  const updated = new Set(writes.flatMap(p => p.name === 'set_target' ? [p.key] : []));
+  const keysIn = (s: string) => (Object.keys(targetWords) as TargetKey[]).filter(key => targetWords[key].test(s));
+  const askedKeys = keysIn(person);
+  const result: string[] = [];
+  let edited = false;
+  let omittedUnverified = false;
+  for (const sentence of text.split(/(?<=[.!?])\s+|\n+/u)) {
+    if (!sentence.trim()) continue;
+    if (/^(?:if |when |hvis |når )|\?$/iu.test(sentence.trim())) { result.push(sentence); continue; }
+    let replace = false;
+    const corrections = new Set<TargetKey>();
+    for (const [, noun, status, value, unit] of sentence.matchAll(targetStatement)) {
+      const named = keysIn(noun);
+      const key = named.length === 1 ? named[0] : askedKeys.length === 1 ? askedKeys[0] : undefined;
+      const changed = /\b(?:now|set|updated|changed|raised|lowered|nu|sat|ændret|hævet|sænket)\b/iu.test(status);
+      if (!key) {
+        if (changed) { replace = true; omittedUnverified = true; }
+        continue;
+      }
+      if (updated.has(key)) { replace = true; continue; }
+      const expected = saved.get('target.' + key);
+      const units = unit?.toLowerCase();
+      const dim = !units ? targetLabels[key][2] : /^(?:kcal|calori|kalori)/.test(units) ? 'kcal' : /^(?:ml|millilit|l)/.test(units) ? 'ml' : 'g';
+      const factor = units === 'kg' || units?.startsWith('l') ? 1000 : 1;
+      const actual = numbersIn(value)[0] * factor;
+      if (dim !== targetLabels[key][2] || actual !== expected || (changed && targetCommand.test(person.trim()))) {
+        replace = true;
+        if (changed) omittedUnverified = true;
+        corrections.add(key);
+      }
+    }
+    if (!replace) result.push(sentence);
+    else edited = true;
+    for (const key of corrections) {
+      const value = saved.get('target.' + key);
+      const fact = value === undefined
+        ? (lang === 'da' ? 'Jeg har ikke et registreret ' + targetLabels[key][1] + ' her.' : 'I don’t have a recorded ' + targetLabels[key][0] + ' here.')
+        : targetValueText(key, value, lang);
+      if (!result.includes(fact)) result.push(fact);
+    }
+  }
+  if (!edited) return text;
+  if (omittedUnverified && !updated.size && (!result.length || targetCommand.test(person.trim()))) result.unshift(lang === 'da' ? 'Jeg har ikke ændret målet.' : 'I haven’t changed the target.');
+  return result.join(' ');
+}
+
+function targetScope(p: Extract<Proposal, { name: 'set_target' }>, text: string): ScopeDecision {
+  if (!targetCommand.test(text.trim())) return 'preview';
+  const clauses = text.split(/\s+(?:and|og)\s+|[;.!?](?!\d)/iu);
+  const own = clauses.filter((s) => targetWords[p.key].test(s));
+  if (!own.length) return 'mismatch';
+  const scoped = own.some((s) => {
+    const values = numbersIn(s);
+    // In a "from A to B" request B is the proposed target.
+    return values.at(-1) === p.value && (values.length === 1 || (values.length === 2 && /\b(?:from|fra)\s+\d/iu.test(s))) &&
+      !/\b(?:by|med)\s+\d|\b(?:not|never|ikke|ikke ændre|keep|already|is|was|er|var|behold)\b|don['’]t/iu.test(s) &&
+      !Object.entries(targetWords).some(([key, re]) => key !== p.key && re.test(s));
+  });
+  return scoped ? 'allow' : own.some((s) => numbersIn(s).length) ? 'mismatch' : 'preview';
+}
+
+const foodWords = (s: string) => norm(s).replace(/[^\p{L}\s]/gu, ' ').split(/\s+/u).filter((w) => w && !['a','an','the','of','this','that','one','mit','min','den','det'].includes(w)).map((w) => w.replace(/s$/u, ''));
+function sameFood(a: string, b: string): boolean {
+  const x = foodWords(a), y = foodWords(b);
+  return x.length > 0 && x.join(' ') === y.join(' ');
+}
+interface RecipeShare { dish: string; eaten: number; total: number; ingredients: string }
+const recipeSentence = /^(?:(?:please|can you|could you|kan du|vil du)\s+)?(?:log|record|add|registrer|tilføj)\s+([\p{L}\d-]+)\s+(?:out of|of|af)\s+([\p{L}\d-]+)\s+(?:portions?|servings?|portioner)\s+(?:from|of|fra|af)\s+(?:(?:my|our|the|min|mit|vores|den)\s+)?([^:;.!?]{2,80}):\s*(.+)$/iu;
+
+/** The person names a dish, recipe amounts and how many of its servings to enter. */
+export function requestedRecipe(text: string): RecipeShare | undefined {
+  const match = recipeSentence.exec(text.trim());
+  if (!match) return;
+  const count = (word: string) => NUMBER_WORDS[norm(word)] ?? Number(word);
+  return { dish: match[3].trim(), eaten: count(match[1]), total: count(match[2]), ingredients: match[4] };
+}
+
+function recipeScope(recipe: RecipeShare, p: Extract<Proposal, { name: 'log_food' }>): ScopeDecision {
+  if (!Number.isSafeInteger(recipe.total) || !Number.isSafeInteger(recipe.eaten) || recipe.eaten < 1 ||
+      recipe.eaten > recipe.total || p.unit !== 'portion' || p.amount !== recipe.eaten) return 'recipe-mismatch';
+  const ingredients = parseFood(recipe.ingredients);
+  if (!ingredients.rows.length || ingredients.unread.length) return 'recipe-mismatch';
+  const dish = tokens(recipe.dish);
+  const allowed = new Set([...dish, ...ingredients.rows.flatMap(row => tokens(row.query))]);
+  const name = tokens(p.food).filter(word => !['and', 'og', 'homemade', 'hjemmelavet'].includes(word));
+  // A descriptive model name must still be this dish and contain only ingredients supplied by the person.
+  return dish.length && dish.every(word => name.includes(word)) && name.every(word => allowed.has(word)) ? 'allow' : 'recipe-mismatch';
+}
+
+function relativeAmount(text: string): number | undefined {
+  if (/\b(?:halve|halvér)\b/iu.test(text) || /\b(?:half (?:of )?(?:what I (?:logged|entered)|the amount I (?:logged|entered))|half as much as I (?:logged|entered)|halvdelen af (?:det|den mængde),? jeg (?:loggede|registrerede))\b/iu.test(text)) return 0.5;
+  if (/\b(?:double (?:my|the)|fordobl)|\b(?:twice (?:what I (?:logged|entered)|the amount I (?:logged|entered))|dobbelt så meget som jeg (?:loggede|registrerede))\b/iu.test(text)) return 2;
+  if (/\b(?:a|one) quarter (?:of )?what I (?:logged|entered)\b/iu.test(text)) return 0.25;
+}
+function foodScope(p: Extract<Proposal, { name: 'log_food' | 'fix_food' }>, text: string, records: AnyRecord[], today: string, recipe?: RecipeShare): ScopeDecision {
+  if (/\b(?:did not eat|didn['’]t eat|never ate|haven['’]t (?:had|eaten)|didn['’]t have|ikke spist|spiste ikke|har ikke fået)\b/iu.test(text)) return 'mismatch';
+  const entry = p.name === 'fix_food' ? records.find((r): r is FoodLog => r.kind === 'food' && r.id === p.foodId && !r.deleted) : undefined;
+  const name = p.name === 'log_food' ? p.food : entry?.name;
+  if (!name) return 'mismatch';
+  if (recipe && p.name === 'log_food') return recipeScope(recipe, p);
+  if (p.name === 'log_food' && p.unit === 'portion' && /\b(?:bowl|plate|skål|tallerken)\b/iu.test(text) &&
+      /(?:no idea|don['’]t know|not sure|ved ikke|aner ikke)[^.!?]{0,80}?(?:size|how (?:big|large|much)|størrelse|hvor (?:stor|meget))/iu.test(text)) return 'unclear-portion';
+  if (entry) {
+    if (mealDay(text, today) !== today) return 'mismatch';
+    const meal = namedMeal(text);
+    const dayStartHour = records.find((r): r is Settings => r.kind === 'settings' && !r.deleted)?.dayStartHour ?? 0;
+    const entries = records.filter((r): r is FoodLog => r.kind === 'food' && !r.deleted &&
+      (r.day ?? dayKeyAt(r.at, r.tz, dayStartHour)) === today && (!meal || r.meal === meal));
+    const candidates = entries.filter(r => sameFood(r.name, name));
+    if (!candidates.some(r => r.id === entry.id)) return 'mismatch';
+    if (candidates.length > 1) return 'ambiguous-food';
+    const ratioClauses = (text.match(/[^.!?;]+[.!?;]*/gu) ?? []).filter(clause => relativeAmount(clause) !== undefined);
+    if (ratioClauses.length) {
+      const phrase = ratioClauses[0];
+      if (ratioClauses.length !== 1 || /[?]|\b(?:if|maybe|might|or|not|never|possibly|probably|unsure|whether|should|hvis|måske|eller|ikke|usikker|burde)\b|n['’]t/iu.test(phrase)) return 'mismatch';
+      const ratio = relativeAmount(phrase)!;
+      // Bind the proportion to the named entry in the correction clause, before reading its stored amount.
+      const subject = text.split(/[.!?;]+/u).find(part => /\b(?:fix|correct|change|halve|double|ret|halvér|fordobl)\b/iu.test(part));
+      if (!subject) return 'mismatch';
+      const words = ' ' + foodWords(subject).join(' ') + ' ';
+      const named = entries.filter(r => words.includes(' ' + foodWords(r.name).join(' ') + ' '));
+      if (!named.some(r => r.id === entry.id)) return 'mismatch';
+      if (named.length !== 1) return 'ambiguous-food';
+      return Math.abs(entry.portion.amount * ratio - p.amount) < 0.00001 ? 'allow' : 'mismatch';
+    }
+  }
+  const body = text.replace(dates, '').replace(/^(?:.*?\b(?:log|record|add|track|ate|had|spiste|fik|registrer|tilføj)\s+|(?:no|actually|nej|faktisk)[, ]+)/iu, '')
+    .replace(/\b(?:that |som )?(?:I|jeg) (?:just |lige )?(?:ate|spiste)\b/giu, '').replace(/\b(?:at|til|for) (?:lunch|dinner|breakfast|snack|frokost|aftensmad|morgenmad)\b/giu, '').replace(/[.!?]$/u, '').trim();
+  const rows = parseFood(body).rows;
+  const matches = rows.filter((row) => sameFood(row.query, name));
+  const unit = p.name === 'log_food' ? p.unit : entry!.portion.unit;
+  if (matches.length) return matches.some((row) => row.amount === p.amount && (row.dim === unit || row.dim === 'count' && (unit === 'piece' || unit === 'portion'))) ? 'allow' : 'mismatch';
+  // The portion gate also recognizes a singular definite item or a half the speaker just ate.
+  const words = foodWords(name);
+  if (!words.length || !words.every((w) => foodWords(body).includes(w))) return 'mismatch';
+  if (p.name === 'log_food' && p.unit === 'piece') {
+    if (/\b(?:the half|halvdelen)\b/iu.test(text)) return p.amount === 0.5 ? 'allow' : 'mismatch';
+    if (/\b(?:the|this|den|det)\b/iu.test(text) && /\b(?:just ate|lige spiste)\b/iu.test(text)) return p.amount === 1 ? 'allow' : 'mismatch';
+  }
+  // An amount given after the named food ("pasta, 200 g") is as exact as one given before it.
+  const measures = [...body.matchAll(/\b(\d+(?:[.,]\d+)?)\s*(kg|g|ml|cl|dl|l)\b/giu)];
+  if (measures.length === 1 && !/\b(?:and|og|plus)\b/iu.test(body)) {
+    const [, n, u] = measures[0];
+    const ml = !['g','kg'].includes(u.toLowerCase());
+    const amount = Number(n.replace(',', '.')) * ({ kg: 1000, l: 1000, dl: 100, cl: 10 }[u.toLowerCase()] ?? 1);
+    return amount === p.amount && unit === (ml ? 'ml' : 'g') ? 'allow' : 'mismatch';
+  }
+  return 'preview';
+}
+
+function calendarScope(p: Extract<Proposal, { name: 'skip_sessions' | 'move_session' }>, text: string, today: string, records: AnyRecord[], correctionFrom?: string): ScopeDecision {
+  if (recurring.test(text)) return 'recurring';
+  const clauses = text.split(/(?<=[.!?])\s+/u).filter((part) =>
+    /^(?:(?:please|can you|will you|could you|kan du|vil du)\s+)*(?:move|reschedule|skip|cancel|pause|drop|flyt|ryk|aflys|spring)\b/iu.test(part.trim()));
+  if (clauses.length === 1) text = clauses[0];
+  const plan = records.find((r): r is Plan => r.kind === 'plan' && !r.deleted);
+  if (!plan) return 'preview';
+  const routines = records.filter((r): r is Routine => r.kind === 'routine' && !r.deleted);
+  const mentioned = routines.filter((r) => foodWords(r.name).length && new RegExp(`(?<![\\p{L}])${norm(r.name).replace(/[.*+?^${}()|[\]\\]/g,'\\$&')}(?![\\p{L}])`, 'iu').test(text));
+  const named = new Set(mentioned.map((r) => r.id));
+  text = absoluteOffsets(text, today);
+  const days = mentionedDays(text, today, 'future', p.name === 'move_session');
+  if (days.some((d) => !isDayKey(d)) || !isDayKey(p.from) || !isDayKey(p.to) || p.from < today || diffDays(p.to, today) > 42) return 'mismatch';
+  const leftover = mentioned.reduce((words, routine) => words.replaceAll(norm(routine.name), ' '), norm(text).replace(dates, ' '));
+  const unknown = leftover.replace(/['’]s\b/gu, ' ').replace(/[^\p{L} ]/gu, ' ').split(/\s+/u).some((word) => word &&
+    !/^(?:move|skip|cancel|pause|drop|just|only|this|my|the|next|from|to|on|instead|no|wait|please|can|you|will|could|me|workout|session|training|plan|days?|weeks?|all|keep|of|rest|and|reschedule|flyt|ryk|spring|over|bare|kun|min|mit|den|det|næste|fra|til|på|træning|pas|passet|kan|du|vent|nej|tak|uge|uges|ugen|denne|workouts|sessions|træninger|passene)$/u.test(word));
+  if (p.name === 'move_session') {
+    if (/\b(?:next|næste) (?:monday|tuesday|wednesday|thursday|friday|saturday|sunday|mandag|tirsdag|onsdag|torsdag|fredag|lørdag|søndag)\b/iu.test(text)) return 'preview';
+    if (days.length > 2 || !days.length) return 'preview';
+    if (p.to !== days.at(-1)) return 'mismatch';
+    if (days.length === 2 && p.from !== days[0]) return 'mismatch';
+    if (named.size && !named.has(routineOn(plan, p.from) ?? '')) return 'mismatch';
+    if (days.length === 2 || p.from === correctionFrom) return unknown ? 'preview' : 'allow';
+    if (named.size !== 1) return 'preview';
+    const next = Array.from({ length: 7 }, (_, i) => addDays(today, i)).filter((d) => named.has(routineOn(plan, d) ?? ''));
+    return next.length === 1 && next[0] === p.from ? 'allow' : 'preview';
+  }
+  const whole = /\b(?:all|everything|every session|alle|alt)\b/iu.test(text);
+  if (p.routine ? !mentioned.some((r) => r.id === p.routine || norm(r.name) === norm(p.routine!)) : named.size > 0) return 'mismatch';
+  const inRange = (d: string) => d >= p.from && d <= p.to;
+  const affected = (d: string) => { const r = routineOn(plan,d); return !!r && (!p.routine || named.has(r)); };
+  if (days.length) {
+    if (days.length === 1) {
+      const d = days[0];
+      if (!inRange(d) || !affected(d)) return 'mismatch';
+      for (let x = p.from; x <= p.to; x = addDays(x,1)) if (x !== d && affected(x)) return 'mismatch';
+      return unknown && !named.size ? 'preview' : 'allow';
+    }
+    return days.length === 2 && days[0] === p.from && days[1] === p.to && (named.size > 0 || whole) ? 'allow' : 'preview';
+  }
+  const start = startOfWeek(today, records.find((r): r is Settings => r.kind === 'settings' && !r.deleted)?.weekStart ?? 1);
+  const nextWeek = /\b(?:next week|næste uge)\b/iu.test(text);
+  if (nextWeek || /\b(?:this week|denne uge)\b/iu.test(text)) {
+    const first = nextWeek ? addDays(start, 7) : today;
+    const end = addDays(start, nextWeek ? 13 : 6);
+    if (p.from < first || p.to > end) return 'mismatch';
+    for (let d = first; d <= end; d = addDays(d, 1)) if (affected(d) && !inRange(d)) return 'mismatch';
+    const plural = /\b(?:sessions|workouts|træninger|passene)\b/iu.test(text);
+    return (named.size || whole || plural) && !unknown ? 'allow' : 'preview';
+  }
+  if (/\b(?:for (?:a|one|the next) month|i en måned|den næste måned)\b/iu.test(text)) {
+    return p.from === today && diffDays(p.to,p.from) >= 27 && diffDays(p.to,p.from) <= 30 && (named.size || whole) ? 'allow' : 'preview';
+  }
+  return 'preview';
+}
+
+export function commandScope(p: Proposal, text: string, today: string, records: AnyRecord[], correctionFrom?: string, recipe = p.name === 'log_food' ? requestedRecipe(text) : undefined): ScopeDecision {
+  switch (p.name) {
+    case 'move_session': case 'skip_sessions': return calendarScope(p,text,today,records,correctionFrom);
+    case 'set_target': return targetScope(p,text);
+    case 'log_food': case 'fix_food': return foodScope(p, text, records, today, recipe);
+    case 'log_weight': case 'log_water': {
+      const measures = requestedMeasurements(text).filter(measure => measure.name === p.name);
+      if (!measures.length) return 'preview';
+      return measures.some((measure) => (measure.name === 'log_water' && p.name === 'log_water' && measure.ml === p.ml) ||
+        (measure.name === 'log_weight' && p.name === 'log_weight' && measure.kg === p.kg)) ? 'allow' : 'mismatch';
+    }
+    default: return 'allow';
+  }
+}
