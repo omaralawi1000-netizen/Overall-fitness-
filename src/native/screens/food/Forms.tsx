@@ -49,10 +49,11 @@ export function OwnFood({ look, initial, name: firstName, barcode: firstCode, on
     const per100: Nutrients = {};
     for (const [k, s] of Object.entries(n) as [keyof Nutrients, string][]) { const v = num(s); if (v !== undefined) per100[k] = v; }
     const amount = num(portion.amount);
-    const err = onSave({
-      name, basis, per100, ...(brand.trim() ? { brand } : {}), ...(code.trim() ? { barcode: code } : {}),
-      ...(portion.label.trim() && amount ? { portions: [{ label: portion.label, amount }] } : {}),
-    });
+    const portions = portion.label.trim() && amount ? [{ label: portion.label, amount }] : [];
+    // a change sends every field, empty ones too, so a cleared brand, barcode or portion is really removed
+    const err = onSave(initial
+      ? { name, basis, per100, brand, barcode: code, portions }
+      : { name, basis, per100, ...(brand.trim() ? { brand } : {}), ...(code.trim() ? { barcode: code } : {}), ...(portions.length ? { portions } : {}) });
     if (err) setError(err.charAt(0).toUpperCase() + err.slice(1) + '.');
   };
 

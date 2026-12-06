@@ -4,11 +4,10 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { BackHandler, Linking, StyleSheet, Text, View } from 'react-native';
 import Animated, { useSharedValue, withSpring, type EntryAnimationsValues, type ExitAnimationsValues } from 'react-native-reanimated';
 import type { AnyRecord, FoodItem, FoodLog } from '../../../engine/model';
-import { dayKeyAt } from '../../../engine/time';
 import { addOwnFood, addRecipe, changeItem, itemFood, itemFoods, logMeal, removeItem, savedItems } from '../../../food/items';
 import { changeFood, logFoods, removeFoods, type LogItem, type Quantity } from '../../../food/log';
 import { foodById } from '../../../food/library';
-import { startQty } from '../../../food/day';
+import { settingsOf, startQty, todayKey } from '../../../food/day';
 import type { Food } from '../../../food/types';
 import { springs } from '../../../motion/tokens';
 import { openSheet, toast } from '../../nav';
@@ -84,12 +83,15 @@ function AddFood({ first, meal, day, close }: { first: Page; meal: string; day?:
   const ctx = useSearchContext(records);
   const page = stack[stack.length - 1];
   const [error, setError] = useState('');
+  // when a food is logged: now on today (by the day start in settings, so 02:00 with a 04:00 start is still
+  // yesterday), else the meal's usual hour on the chosen day
+  const dayStartHour = settingsOf(records)?.dayStartHour ?? 0;
   const when = useCallback(() => {
     const now = Date.now();
-    if (!day || day === dayKeyAt(now, tz())) return { at: now, tz: tz() };
+    if (!day || day === todayKey(now, tz(), records)) return { at: now, tz: tz(), dayStartHour };
     const [y, m, d] = day.split('-').map(Number);
-    return { at: new Date(y, m - 1, d, MEAL_HOUR[meal] ?? 12).getTime(), tz: tz() };
-  }, [day, meal]);
+    return { at: new Date(y, m - 1, d, Math.max(MEAL_HOUR[meal] ?? 12, dayStartHour)).getTime(), tz: tz(), dayStartHour };
+  }, [day, meal, records, dayStartHour]);
 
   const push = (p: Page) => { setError(''); setDir(1); setStack((s) => [...s, p]); };
   const back = useCallback(() => { setError(''); if (stack.length > 1) { setDir(-1); setStack((s) => s.slice(0, -1)); } else onClose(); }, [stack.length, onClose]);
@@ -155,8 +157,10 @@ function AddFood({ first, meal, day, close }: { first: Page; meal: string; day?:
         return <Amount food={page.food} initial={initial} meal={page.rec.meal} mode="edit" look={look}
           onRemove={() => done(run(engine, removeFoods([page.rec]), onUndoable))}
           onDone={(qty, m) => {
-            const same = qty.amount === initial.amount && qty.unit === initial.unit && (qty.unit === 'portion' ? qty.portionId : '') === (initial.unit === 'portion' ? initial.portionId : '') && m === page.rec.meal;
-            if (same) { onClose(); return; }
+            const sameQty = qty.amount === initial.amount && qty.unit === initial.unit && (qty.unit === 'portion' ? qty.portionId : '') === (initial.unit === 'portion' ? initial.portionId : '');
+            if (sameQty && m === page.rec.meal) { onClose(); return; }
+            // only the meal moved: the logged numbers stay exactly as they were
+            if (sameQty) { done(run(engine, changeFood(page.rec, { meal: m }), onUndoable)); return; }
             // a food changeFood can't find again (rebuilt from the log: an old import, an online product) is passed in
             const own = itemFoods(records);
             const rebuilt = !foodById(page.food.id) && !own.some((f) => f.id === page.food.id);
@@ -187,6 +191,8 @@ function AddFood({ first, meal, day, close }: { first: Page; meal: string; day?:
         return <Recipe look={look} draft={recipe} setDraft={setRecipe} onAddIngredient={() => push({ kind: 'pickSearch' })} onSave={() => {
           const r = addRecipe(recipe.name, recipe.items, { servings: recipe.servings, ...(cookedGrams(recipe) ? { cookedGrams: cookedGrams(recipe) } : {}) });
           if ('error' in r) return r.error;
+          // it must be loggable afterwards: an ingredient in ml without a known weight needs the cooked weight
+          if (!itemFood((r.action.ops[0] as { record: FoodItem }).record)) return 'weigh the finished dish and type its cooked weight, so it can be logged';
           run(engine, r.action, onUndoable);
           setRecipe(emptyRecipe());
           back();

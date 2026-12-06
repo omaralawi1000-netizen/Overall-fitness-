@@ -29,7 +29,9 @@ export function Amount({ food, initial, meal: firstMeal, mode, look, onDone, onR
 
   // switching units keeps the amount you had: 2 eggs (110 g) become 110 g, never 2 g
   const toBasis = () => {
-    const amount = p?.grams ?? p?.ml ?? 100;
+    if (qty.unit !== 'portion') return;
+    // the food's own unit: a millilitre food's 200 ml stays 200 ml (not its 206 g)
+    const amount = (food.basis === 'ml' ? p?.ml ?? p?.grams : p?.grams ?? p?.ml) ?? 100;
     setQty({ amount: Math.max(5, Math.round(amount / 5) * 5), unit: food.basis });
   };
 
