@@ -1,6 +1,6 @@
 // The food screens' window on the app's data: the one engine (data/db.ts), its records kept fresh as anything saves,
 // and the actions run with an Undo handed to whoever shows it.
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { ActionInput, Engine } from '../../../engine/engine';
 import type { AnyRecord } from '../../../engine/model';
 import { deviceTz } from '../../../engine/time';
@@ -32,7 +32,9 @@ export function useFoodData() {
     return () => { live = false; off?.(); };
   }, []);
   const records: AnyRecord[] = useMemo(() => (engine ? engine.allRecords().filter((r) => !r.deleted) : []), [engine, stamp]);
-  return { engine, records, stamp };
+  /** read the records again (the tab coming back, the day start passing) */
+  const refresh = useCallback(() => setStamp((x) => x + 1), []);
+  return { engine, records, stamp, refresh };
 }
 
 /** What search needs from your own data: usual foods first, foods only your log knows, and your own foods and recipes. */
