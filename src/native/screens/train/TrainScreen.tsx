@@ -9,6 +9,7 @@ import type { Routine, Session } from '../../../engine/model';
 import { dayKeyAt, diffDays } from '../../../engine/time';
 import { exerciseInfo, exerciseName, lastDone, routineFor, routineList, tally } from '../../../engine/training';
 import { elapsedMs } from '../../../engine/workout';
+import { Icon } from '../../ui/Icon';
 import { Press } from '../../ui/Press';
 import { Card, Screen, Section } from '../../ui/Screen';
 import { SIZE, TYPE, useLook, type Look } from '../../ui/theme';
@@ -37,7 +38,7 @@ function Resume({ session, d }: { session: Session; d: TrainData }) {
         <Text style={s.resumeName} numberOfLines={1}>{session.name}</Text>
         <Text style={[s.resumeMeta, NUM]}>{clock(elapsedMs(session, now))} · {tl.done}/{tl.total} {t(d.lang, 'sets').toLowerCase()}</Text>
       </View>
-      <View style={s.resumeGo}><Text style={s.resumeArrow}>↑</Text></View>
+      <View style={s.resumeGo}><Icon name="back" color={C.goInk} size={22} turn={90} /></View>
     </Press>
   );
 }
@@ -57,7 +58,7 @@ function RoutineCard({ r, d, look, open, onToggle, hero }: { r: Routine; d: Trai
             <Text style={[hero ? s.heroName : s.cardName, ink]} numberOfLines={2}>{r.name}</Text>
             <Text style={[s.cardMeta, soft]}>{count(r.items.length, d.lang)} · {nSets(sets, d.lang)} · {when(lastDone(d.records, r.id), d)}</Text>
           </View>
-          {!hero && <Text style={[s.chev, soft, open && { transform: [{ rotate: '180deg' }] }]}>⌄</Text>}
+          {!hero && <Icon name="back" color={look.ink.soft} size={20} turn={open ? 90 : 270} />}
         </Press>
         {(hero || open) && (
           <Animated.View entering={FadeIn.duration(200)} exiting={FadeOut.duration(120)}>
@@ -148,7 +149,6 @@ const mk = (C: Pal) => StyleSheet.create({
   cardName: { fontFamily: F.semibold, fontSize: 18, letterSpacing: -0.2 },
   heroName: { fontFamily: F.semibold, fontSize: 28, letterSpacing: -0.7 },
   cardMeta: { ...TYPE.small, marginTop: 3 },
-  chev: { fontSize: 22, marginTop: -8 },
   exList: { marginHorizontal: 20, borderTopWidth: StyleSheet.hairlineWidth, paddingTop: 6 },
   exRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: 8, gap: 12 },
   exName: { flex: 1, fontFamily: F.medium, fontSize: 15 },
@@ -162,7 +162,6 @@ const mk = (C: Pal) => StyleSheet.create({
   resumeName: { fontFamily: F.semibold, fontSize: 22, color: C.barInk, marginTop: 4, letterSpacing: -0.4 },
   resumeMeta: { fontFamily: F.regular, fontSize: 14, color: C.barSoft, marginTop: 3 },
   resumeGo: { width: 48, height: 48, borderRadius: 24, backgroundColor: C.go, alignItems: 'center', justifyContent: 'center' },
-  resumeArrow: { fontFamily: F.semibold, fontSize: 20, color: C.goInk },
   hist: { flexDirection: 'row', alignItems: 'center', paddingVertical: 14, paddingHorizontal: 20, gap: 12 },
   histName: { fontFamily: F.medium, fontSize: 15 },
   histVal: { fontFamily: F.regular, fontSize: 14 },

@@ -29,8 +29,10 @@ const springTransition = LinearTransition.springify().stiffness(M.calm.stiffness
 function cellText(lt: LogType, v: Omit<SetDone, 'at'>, unit: WeightUnit, lang: Lang): [string, string][] {
   if (lt === 'duration') return [[v.durationSec === undefined ? '–' : String(v.durationSec), t(lang, 'sec')]];
   if (lt === 'distance') return [[v.distanceM === undefined ? '–' : fmtNum(v.distanceM / 1000, lang, 2), 'km'], [v.durationSec === undefined ? '–' : String(v.durationSec), t(lang, 'sec')]];
-  const kg: [string, string] = lt === 'bodyweightReps' && !v.kg ? ['+0', unit] : [w(v.kg, unit, lang), unit];
-  return [kg, [v.reps === undefined ? '–' : String(v.reps), t(lang, 'reps')]];
+  const reps: [string, string] = [v.reps === undefined ? '–' : String(v.reps), t(lang, 'reps')];
+  // bodyweight: the reps, and the added weight only when there is some (the pad adds it)
+  if (lt === 'bodyweightReps') return v.kg ? [reps, [`+${w(v.kg, unit, lang)}`, unit]] : [reps];
+  return [[w(v.kg, unit, lang), unit], reps];
 }
 function prevText(lt: LogType, p: Omit<SetDone, 'at'> | undefined, unit: WeightUnit, lang: Lang): string {
   if (!p) return '–';

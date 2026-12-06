@@ -99,15 +99,13 @@ export function WorkoutLayer() {
   // (a workout just started asks to come up before the sheet has mounted; that wish is kept until it has)
   const shownOnce = useRef(false);
   const wantFull = useRef(false);
-  const visibleRef = useRef(visible);
-  visibleRef.current = visible;
   useEffect(() => {
     if (visible && !shownOnce.current) { shownOnce.current = true; to(wantFull.current ? 'full' : 'small'); wantFull.current = false; }
     if (!visible) { shownOnce.current = false; to('gone'); }
   }, [visible, to]);
   // the home and the Coach start a workout through the app's navigation
   useEffect(() => provide({ startWorkout: (id) => { void beginWorkout(id); } }), []);
-  useEffect(() => onLayer(() => { if (visibleRef.current) to('full'); else wantFull.current = true; }), [to]);
+  useEffect(() => onLayer(() => { if (shownOnce.current) to('full'); else wantFull.current = true; }), [to]);
 
   const landed = (end: number) => setExpanded(end === 0);
   const pan = usePanGesture({

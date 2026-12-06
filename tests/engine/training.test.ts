@@ -4,7 +4,7 @@ import type { AnyRecord, Plan, Routine, Session, WorkSet } from '../../src/engin
 import type { NewRecord, Op } from '../../src/engine/plan';
 import {
   addExercise, exerciseInfo, lastTime, moveExercise, newBest, nextSet, performances, priorFor, removeExercise, routineFor, routineList,
-  startRoutine, suggest, summarize, swapExercise, tally, valuesFor,
+  startRoutine, suggest, summarize, swapExercise, tally, valuesFor, warmupPlan,
 } from '../../src/engine/training';
 import { finishSession, setsOf, startSession, tickSet } from '../../src/engine/workout';
 import { fresh } from './helpers';
@@ -111,7 +111,7 @@ describe('starting a routine', () => {
     const groups = setsOf(g.all(), id);
     expect(groups.map((x) => [x.slot.exerciseId, x.slot.restSec, x.sets.length])).toEqual([['bench-press', 150, 4], ['pull-up', 90, 2]]);
     expect(groups[0].sets[0]).toMatchObject({ type: 'warmup' });
-    expect(groups[0].sets[0].planned).toBeUndefined();
+    expect(groups[0].sets[0].planned).toEqual({ kg: 42.5, reps: 10 });
     expect(groups[0].sets[1].planned).toEqual({ repMin: 8, repMax: 12, reps: 8, kg: 82.5 });
     expect(groups[1].sets[0].planned).toEqual({ repMin: 6, repMax: 10 });
     expect(g.e.get<'session'>(id)).toMatchObject({ name: 'Push', routineId: 'r1', state: 'active' });
@@ -243,6 +243,26 @@ describe('changing the workout', () => {
     await g.put([{ op: 'update', id: w.groups()[0].sets[1].id, set: { skipped: true } }]);
     expect(nextSet(g.all(), w.id)).toMatchObject({ index: 2, set: { id: w.groups()[0].sets[2].id } });
     expect(tally(g.all(), w.id)).toEqual({ done: 1, total: 4, volumeKg: 640 });
+  });
+
+  it('a set left behind is passed over: next is the first open set after the last one done', async () => {
+    const g = await gym();
+    const w = await live(g);
+    const [a, b] = w.groups();
+    await g.put(tickSet({ session: w.s(), set: a.sets[1], done: { kg: 80, reps: 8 }, now: g.c.now() }));
+    expect(nextSet(g.all(), w.id)?.set.id).toBe(a.sets[2].id);
+    for (const set of a.sets.slice(2)) await g.put(tickSet({ session: w.s(), set, done: { kg: 80, reps: 8 }, now: g.c.now() }));
+    expect(nextSet(g.all(), w.id)?.set.id).toBe(b.sets[0].id);
+    for (const set of b.sets) await g.put(tickSet({ session: w.s(), set, done: { reps: 8 }, now: g.c.now() }));
+    expect(nextSet(g.all(), w.id)?.set.id).toBe(a.sets[0].id);
+  });
+});
+
+describe('warm-ups climb to the working weight', () => {
+  it('half for 10, then heavier and shorter, in 2.5 kg steps; nothing without a weight', () => {
+    expect([0, 1, 2].map((i) => warmupPlan(100, i, 3))).toEqual([{ kg: 50, reps: 10 }, { kg: 65, reps: 7 }, { kg: 80, reps: 4 }]);
+    expect(warmupPlan(60, 0, 1)).toEqual({ kg: 30, reps: 10 });
+    expect(warmupPlan(undefined, 0, 2)).toBeUndefined();
   });
 });
 

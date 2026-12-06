@@ -71,7 +71,7 @@ export function RestBar({ session, next, nextShort, nextSub, lang, onAdjust, onS
       {resting || over ? (
         <>
           <View style={s.clockCol}>
-            <Text style={s.kicker} numberOfLines={1}>{over ? t(lang, 'go') : t(lang, 'rest')}{next ? `  ·  ${t(lang, 'next')} ${nextShort}` : ''}</Text>
+            <Text style={s.kicker} numberOfLines={1}>{over ? t(lang, 'go') : t(lang, 'rest')}{next ? `  →  ${nextShort}` : ''}</Text>
             <Animated.View style={[s.clockRow, big]}>
               <Text style={[s.clock, NUM]}>{over ? `+${clock(-left!)}` : clock(left! + 999)}</Text>
               {!!next && <Text style={[s.nextSub, s.clockSub]} numberOfLines={1}>{nextSub}</Text>}

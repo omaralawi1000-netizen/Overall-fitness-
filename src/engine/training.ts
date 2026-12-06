@@ -194,11 +194,20 @@ export function lastDone(records: AnyRecord[], routineId: string): number | unde
 
 // ── starting ─────────────────────────────────────────────
 
+/** A warm-up climbing to the working weight: the first at half of it for 10, each next one heavier and shorter (the
+ *  last of three at 80 % for 4), in 2.5 kg steps. Nothing planned when there is no working weight to climb to. */
+export function warmupPlan(workKg: number | undefined, i: number, n: number): SetPlan | undefined {
+  if (!workKg || workKg <= 0) return undefined;
+  const f = n <= 1 ? 0.5 : 0.5 + (0.3 * i) / (n - 1);
+  const kg = Math.round((workKg * f) / 2.5) * 2.5;
+  return { kg, reps: Math.max(4, Math.round(10 - (6 * i) / Math.max(1, n - 1))) };
+}
+
 /** Sets for one exercise: warm-ups, then working sets aimed at today's suggestion. */
 function plannedSets(x: ExerciseInfo, past: Performance[], warmups: number, working: number, range: { min: number; max: number }) {
   const sug = suggest(x, past, range);
   const sets: { type: 'warmup' | 'working'; planned?: SetPlan }[] = [];
-  for (let i = 0; i < warmups; i++) sets.push({ type: 'warmup' });
+  for (let i = 0; i < warmups; i++) sets.push({ type: 'warmup', planned: warmupPlan(sug.sets[0]?.kg, i, warmups) });
   for (let i = 0; i < working; i++) {
     const p = sug.sets[Math.min(i, sug.sets.length - 1)];
     sets.push({ type: 'working', planned: { repMin: range.min, repMax: range.max, ...p } });
@@ -316,13 +325,14 @@ export function rename(session: Session, name: string): Op[] {
 
 // ── during and after ─────────────────────────────────────
 
-/** The set to do next: the first one not done or skipped, in workout order. */
+/** The set to do next: the first open one after the last set done (a warm-up left behind is passed over), else the
+ *  first open one anywhere. Open = not done and not skipped. */
 export function nextSet(records: AnyRecord[], sessionId: string): { slot: Slot; set: WorkSet; index: number } | null {
-  for (const g of setsOf(records, sessionId)) {
-    const index = g.sets.findIndex((s) => !s.done && !s.skipped);
-    if (index >= 0) return { slot: g.slot, set: g.sets[index], index };
-  }
-  return null;
+  const all = setsOf(records, sessionId).flatMap((g) => g.sets.map((set, index) => ({ slot: g.slot, set, index })));
+  const open = (x: (typeof all)[number]) => !x.set.done && !x.set.skipped;
+  let last = -1;
+  all.forEach((x, i) => { if (x.set.done) last = i; });
+  return all.find((x, i) => i > last && open(x)) ?? all.find(open) ?? null;
 }
 
 /** What a tick with nothing typed logs: what you typed, else the plan, else the same set last time. */
