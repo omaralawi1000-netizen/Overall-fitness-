@@ -62,9 +62,9 @@ export function TrainSheet({ visible, onClose, children, header, dragAll = true,
 
   const room = useAnimatedStyle(() => ({ opacity: h.value ? Math.max(0, 1 - y.value / (h.value + 40)) : 0 }));
   const move = useAnimatedStyle(() => ({ transform: [{ translateY: y.value }] }));
-  if (!mounted) return null;
   // the picture stays where it is on the screen: the sheet's top is at screenH - h + y, so the picture moves the other way
   const still = useAnimatedStyle(() => ({ transform: [{ translateY: -(screenH - h.value + y.value) }] }));
+  if (!mounted) return null;
   const top = <View style={s.top}><View style={s.grab} />{header}</View>;
   const body = (
     <Animated.View
