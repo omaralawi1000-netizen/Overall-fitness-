@@ -11,7 +11,7 @@ import { fmtNum, type WeightUnit } from '../../../engine/units';
 import { Press } from '../../ui/Press';
 import { haptic } from '../../ui/haptics';
 import { F, M, NUM, R, useC, useStyles, type Pal } from './look';
-import { clock, t, tonnage, w, type Lang } from './words';
+import { clock, nSets, t, tonnage, w, type Lang } from './words';
 
 /** A number that counts up with an ease-out, after `delay`. */
 function useCount(to: number, delay: number, ms = 900): number {
@@ -71,7 +71,7 @@ export function Summary({ name, sum, nameOf, lang, unit, onClose }: {
         </View>
         {sum.vsLast && (
           <Animated.Text entering={FadeIn.delay(900)} style={s.vs}>
-            {lang === 'da' ? 'Sidst' : 'Last time'}: {sum.vsLast.sets} {t(lang, 'sets').toLowerCase()} · {tonnage(sum.vsLast.volumeKg, unit, lang)}
+            {lang === 'da' ? 'Sidst' : 'Last time'}: {nSets(sum.vsLast.sets, lang)} · {tonnage(sum.vsLast.volumeKg, unit, lang)}
           </Animated.Text>
         )}
         {sum.records.length > 0 && (
@@ -94,7 +94,7 @@ export function Summary({ name, sum, nameOf, lang, unit, onClose }: {
           <Animated.View key={`${x.exerciseId}${i}`} entering={FadeInDown.delay(500 + i * 60).duration(260)} style={s.ex}>
             <Text style={s.exName} numberOfLines={1}>{nameOf(x.exerciseId)}</Text>
             <Text style={[s.exVal, NUM]}>
-              {x.sets} × {x.best?.kg !== undefined && x.best.reps ? `${w(x.best.kg, unit, lang)} ${unit} × ${x.best.reps}` : x.best?.reps ? `${x.best.reps}` : x.best?.durationSec ? `${x.best.durationSec} s` : ''}
+              {[nSets(x.sets, lang), x.best?.kg !== undefined && x.best.reps ? `${w(x.best.kg, unit, lang)} ${unit} × ${x.best.reps}` : x.best?.reps ? `${x.best.reps} ${t(lang, 'reps')}` : x.best?.durationSec ? `${x.best.durationSec} s` : ''].filter(Boolean).join('  ·  ')}
             </Text>
           </Animated.View>
         ))}

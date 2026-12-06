@@ -100,6 +100,8 @@ export function t(lang: Lang, key: Key, vars: Record<string, string | number> = 
 }
 
 /** A weight in the person's unit, without the unit ("82.5", Danish "82,5"). */
+/** "1 set", "3 sets" (Danish "sæt" either way). */
+export const nSets = (n: number, lang: Lang) => `${n} ${t(lang, n === 1 ? 'set' : 'sets').toLowerCase()}`;
 export const w = (kg: number | undefined, unit: WeightUnit, lang: Lang) => (kg === undefined ? '–' : fmtNum(kgToDisplay(kg, unit), lang, unit === 'lb' ? 0 : 2));
 
 /** "12:05" or "1:02:05". */

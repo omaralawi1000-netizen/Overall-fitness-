@@ -13,8 +13,8 @@ import { haptic } from '../../ui/haptics';
 import { F, M, NUM, R, useC, useStyles, type Pal } from './look';
 import { clock, t, type Lang } from './words';
 
-export function RestBar({ session, next, nextSub, lang, onAdjust, onSkip, onResume, onNext }: {
-  session: Session; next: string | null; nextSub: string; lang: Lang;
+export function RestBar({ session, next, nextShort, nextSub, lang, onAdjust, onSkip, onResume, onNext }: {
+  session: Session; next: string | null; nextShort: string; nextSub: string; lang: Lang;
   onAdjust: (sec: number) => void; onSkip: () => void; onResume: () => void; onNext: () => void;
 }) {
   const C = useC();
@@ -70,13 +70,12 @@ export function RestBar({ session, next, nextSub, lang, onAdjust, onSkip, onResu
       <Animated.View style={[StyleSheet.absoluteFill, s.fill, fill]} />
       {resting || over ? (
         <>
-          <Animated.View style={[s.clockCol, big]}>
-            <Text style={s.kicker}>{over ? t(lang, 'go') : t(lang, 'rest')}</Text>
-            <Text style={[s.clock, NUM]}>{over ? `+${clock(-left!)}` : clock(left! + 999)}</Text>
-          </Animated.View>
-          <View style={s.nextCol}>
-            <Text style={s.nextLine} numberOfLines={1}>{next ?? t(lang, 'allDone')}</Text>
-            <Text style={s.nextSub} numberOfLines={1}>{nextSub}</Text>
+          <View style={s.clockCol}>
+            <Text style={s.kicker} numberOfLines={1}>{over ? t(lang, 'go') : t(lang, 'rest')}{next ? `  ·  ${t(lang, 'next')} ${nextShort}` : ''}</Text>
+            <Animated.View style={[s.clockRow, big]}>
+              <Text style={[s.clock, NUM]}>{over ? `+${clock(-left!)}` : clock(left! + 999)}</Text>
+              {!!next && <Text style={[s.nextSub, s.clockSub]} numberOfLines={1}>{nextSub}</Text>}
+            </Animated.View>
           </View>
           {resting ? (
             <View style={s.btns}>
@@ -108,10 +107,10 @@ const mk = (C: Pal) => StyleSheet.create({
   nextTap: { flex: 1, height: '100%', justifyContent: 'center' },
   kicker: { fontFamily: F.medium, fontSize: 11, letterSpacing: 0.8, textTransform: 'uppercase', color: C.barSoft },
   line: { fontFamily: F.semibold, fontSize: 16, color: C.barInk, marginTop: 1 },
-  clockCol: { width: 92 },
+  clockCol: { flex: 1 },
+  clockRow: { flexDirection: 'row', alignItems: 'baseline', gap: 10, transformOrigin: 'left center' },
+  clockSub: { flexShrink: 1, fontSize: 13 },
   clock: { fontFamily: F.semibold, fontSize: 30, color: C.barInk, letterSpacing: -0.5 },
-  nextCol: { flex: 1 },
-  nextLine: { fontFamily: F.medium, fontSize: 14, color: C.barInk },
   nextSub: { fontFamily: F.regular, fontSize: 12, color: C.barSoft, marginTop: 1 },
   btns: { flexDirection: 'row', gap: 6 },
   round: { width: 44, height: 44, borderRadius: 22, backgroundColor: C.barButton, alignItems: 'center', justifyContent: 'center' },

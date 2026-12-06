@@ -14,7 +14,7 @@ import { Card, Screen, Section } from '../../ui/Screen';
 import { SIZE, TYPE, useLook, type Look } from '../../ui/theme';
 import { beginWorkout, expandWorkout, useNow, useTrain, type TrainData } from './data';
 import { F, M, NUM, useC, useStyles, type Pal } from './look';
-import { clock, t, tonnage, type Lang } from './words';
+import { clock, nSets, t, tonnage, type Lang } from './words';
 
 const layout = LinearTransition.springify().stiffness(M.calm.stiffness).damping(M.calm.damping);
 
@@ -55,7 +55,7 @@ function RoutineCard({ r, d, look, open, onToggle, hero }: { r: Routine; d: Trai
           <View style={{ flex: 1 }}>
             {hero && <Text style={[s.kicker, { color: C.go }]}>{t(d.lang, 'today')}</Text>}
             <Text style={[hero ? s.heroName : s.cardName, ink]} numberOfLines={2}>{r.name}</Text>
-            <Text style={[s.cardMeta, soft]}>{count(r.items.length, d.lang)} · {sets} {t(d.lang, 'sets').toLowerCase()} · {when(lastDone(d.records, r.id), d)}</Text>
+            <Text style={[s.cardMeta, soft]}>{count(r.items.length, d.lang)} · {nSets(sets, d.lang)} · {when(lastDone(d.records, r.id), d)}</Text>
           </View>
           {!hero && <Text style={[s.chev, soft, open && { transform: [{ rotate: '180deg' }] }]}>⌄</Text>}
         </Press>
@@ -130,7 +130,7 @@ export function TrainScreen() {
                     <Text style={[s.histName, ink]} numberOfLines={1}>{x.name}</Text>
                     <Text style={[s.cardMeta, soft]}>{when(x.endedAt ?? x.at, d)}</Text>
                   </View>
-                  <Text style={[s.histVal, NUM, soft]}>{tl.done} {t(d.lang, 'sets').toLowerCase()} · {tonnage(tl.volumeKg, d.unit, d.lang)}</Text>
+                  <Text style={[s.histVal, NUM, soft]}>{nSets(tl.done, d.lang)} · {tonnage(tl.volumeKg, d.unit, d.lang)}</Text>
                 </View>
               );
             })}

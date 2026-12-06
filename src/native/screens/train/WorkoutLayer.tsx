@@ -20,6 +20,7 @@ import {
 import { fmtNum, kgToDisplay } from '../../../engine/units';
 import { addSet, adjustRest, discardSession, elapsedMs, finishSession, pauseSession, restLeftMs, resumeSession, setsOf, skipRest, tickSet, untickSet } from '../../../engine/workout';
 import { nearestSnap, rubberClamp } from '../../../motion/physics';
+import { Icon } from '../../ui/Icon';
 import { Press } from '../../ui/Press';
 import { SIZE } from '../../ui/theme';
 import { provide } from '../../nav';
@@ -49,6 +50,13 @@ function MiniRest({ session, lang }: { session: Session; lang: Lang }) {
   const left = restLeftMs(session.rest, now);
   if (left === null) return null;
   return <Text style={[s.miniRest, NUM, left <= 0 && { color: C.go }]}>{left > 0 ? `${t(lang, 'rest')} ${clock(left + 999)}` : t(lang, 'go')}</Text>;
+}
+
+/** The exercise whose set was ticked last (where the rest came from). */
+function lastDoneSlot(groups: { slot: Slot; sets: WorkSet[] }[]): string | undefined {
+  let at = -1, id: string | undefined;
+  for (const g of groups) for (const x of g.sets) if (x.done && x.done.at > at) { at = x.done.at; id = g.slot.id; }
+  return id;
 }
 
 function aimText(x: ExerciseInfo, kind: ReturnType<typeof suggest>['kind'], first: { repMin?: number; repMax?: number; kg?: number } | undefined, prevKg: number | undefined, lang: Lang, unit: 'kg' | 'lb'): string | null {
@@ -122,7 +130,7 @@ export function WorkoutLayer() {
     transform: [{ translateY: y.value + lift(y.value) }],
     borderRadius: interpolate(y.value, [0, 60], [0, R.sheet], Extrapolation.CLAMP),
   }));
-  const fullOnly = useAnimatedStyle(() => ({ opacity: interpolate(y.value, [0, small * 0.55], [1, 0], Extrapolation.CLAMP) }));
+  const fullOnly = useAnimatedStyle(() => ({ opacity: interpolate(y.value, [small * 0.2, small * 0.7], [1, 0], Extrapolation.CLAMP) }));
   const miniOnly = useAnimatedStyle(() => ({ opacity: interpolate(y.value, [small * 0.6, small], [0, 1], Extrapolation.CLAMP) }));
   const room = useAnimatedStyle(() => ({ opacity: interpolate(y.value, [0, small], [1, 0], Extrapolation.CLAMP) }));
 
@@ -160,11 +168,14 @@ export function WorkoutLayer() {
       const past = performances(d.records, g.slot.exerciseId, session.id);
       const prevSets = past[0]?.sets.filter(countable).map((s) => s.done!) ?? [];
       let wi = 0;
+      let here: Omit<SetDone, 'at'> | undefined; // the last working set done in this exercise today
       const rows: RowView[] = g.sets.map((set) => {
         const warm = set.type === 'warmup';
         const prev = warm ? undefined : prevSets[Math.min(wi, prevSets.length - 1)];
         const label = warm ? t(lang, 'warm') : String(++wi);
-        const values = set.done ?? valuesFor(set, prev);
+        // what to show for a set not done yet: its plan, else last time, else what you just did in the set before
+        const values = set.done ?? valuesFor(set, warm ? undefined : prev ?? here);
+        if (set.done && !warm) here = set.done;
         const g2 = set.done && !warm ? gainOnLast(x.logType, set.done, prev) : null;
         const gain = !g2 ? null : g2.kg ? `${g2.kg > 0 ? '+' : '−'}${fmtNum(kgToDisplay(Math.abs(g2.kg), unit), lang, 2)} ${unit}` : g2.reps ? `+${g2.reps} ${t(lang, 'reps')}` : g2.durationSec ? `+${g2.durationSec} s` : `+${g2.distanceM} m`;
         return { set, values, prev, current: next?.set.id === set.id, best: bests.has(set.id), gain, label };
@@ -176,15 +187,18 @@ export function WorkoutLayer() {
       return { slot: g.slot, x, rows, aim, sub, sets: g.sets, prevSets };
     });
     const tl = tally(d.records, session.id);
-    let nextText: string | null = null, nextSub = '';
+    let nextText: string | null = null, nextShort = '', nextSub = '';
     if (next) {
       const card = cards.find((c) => c.slot.id === next.slot.id)!;
       const row = card.rows.find((r) => r.set.id === next.set.id)!;
-      nextText = `${exerciseName(card.x, lang)} · ${t(lang, 'set')} ${row.label}`;
+      nextText = `${exerciseName(card.x, lang)} · ${row.set.type === 'warmup' ? t(lang, 'warmup') : `${t(lang, 'set')} ${row.label}`}`;
+      nextShort = card.slot.id === lastDoneSlot(groups) ? (row.set.type === 'warmup' ? t(lang, 'warmup') : `${t(lang, 'set')} ${row.label}`) : exerciseName(card.x, lang);
       const v = row.values;
-      nextSub = card.x.logType === 'duration' ? `${v.durationSec ?? '–'} s` : v.kg !== undefined || v.reps !== undefined ? `${v.kg !== undefined ? `${w(v.kg, unit, lang)} ${unit} × ` : ''}${v.reps ?? '–'}` : '';
+      nextSub = card.x.logType === 'duration' ? `${v.durationSec ?? '–'} s`
+        : card.x.logType === 'distance' ? `${v.distanceM !== undefined ? `${fmtNum(v.distanceM / 1000, lang, 2)} km` : '–'}`
+        : `${v.kg !== undefined ? `${w(v.kg, unit, lang)} ${unit} × ` : ''}${v.reps ?? '–'} ${t(lang, 'reps')}`;
     }
-    return { cards, tl, next, nextText, nextSub };
+    return { cards, tl, next, nextText, nextShort, nextSub };
   }, [d.records, session, lang, unit, bests]);
 
   // keep the next set in view: when it moves to another exercise, glide that card up
@@ -209,7 +223,7 @@ export function WorkoutLayer() {
     const c = cardOf(set.id);
     if (!c) return;
     const row = c.rows.find((r) => r.set.id === set.id)!;
-    const values = { ...valuesFor(set, row.prev, typed), ...typed };
+    const values = { ...row.values, ...typed };
     const needs = c.x.logType === 'weightReps' || c.x.logType === 'assisted' ? values.kg !== undefined && values.reps !== undefined
       : c.x.logType === 'bodyweightReps' ? values.reps !== undefined : c.x.logType === 'duration' ? values.durationSec !== undefined : values.distanceM !== undefined;
     if (!needs) { openPad(set); return; } // nothing to log yet: ask for the numbers
@@ -299,7 +313,7 @@ export function WorkoutLayer() {
                 <Animated.View style={fullOnly} pointerEvents={expanded ? 'auto' : 'none'}>
                   <View style={s.grab} />
                   <View style={s.headRow}>
-                    <Press label={t(lang, 'minimise')} onPress={() => to('small')} style={s.iconBtn}><Text style={s.chev}>⌄</Text></Press>
+                    <Press label={t(lang, 'minimise')} onPress={() => to('small')} style={s.iconBtn}><Icon name="back" color={C.ink} size={24} turn={270} /></Press>
                     <Press label={session.name} onPress={() => setNaming(session.name)} style={{ flex: 1 }}>
                       <Text style={s.title} numberOfLines={1}>{session.name}</Text>
                       <Text style={[s.meta, NUM]} numberOfLines={1}>
@@ -307,7 +321,7 @@ export function WorkoutLayer() {
                       </Text>
                     </Press>
                     {session.state === 'active' && (
-                      <Press label={t(lang, 'pause')} onPress={() => act('session.pause', `Paused ${session.name}`, pauseSession(session, Date.now()))} style={s.iconBtn}><Text style={s.pauseIcon}>❙❙</Text></Press>
+                      <Press label={t(lang, 'pause')} onPress={() => act('session.pause', `Paused ${session.name}`, pauseSession(session, Date.now()))} style={s.iconBtn}><View style={s.pause}><View style={s.pauseBar} /><View style={s.pauseBar} /></View></Press>
                     )}
                     <HoldButton text={t(lang, 'finish')} label={t(lang, 'holdFinish')} onDone={finish} />
                   </View>
@@ -339,15 +353,15 @@ export function WorkoutLayer() {
                 <HoldButton text={t(lang, 'discard')} label={t(lang, 'discard')} tone="stop" ms={900} style={s.discard}
                   onDone={() => act('session.discard', `Threw away ${session.name}`, discardSession(session, Date.now()), t(lang, 'thrownAway'))} />
               </ScrollView>
-              <View style={[s.barWrap, { bottom: insets.bottom + 12 }]}>
+              {(view.tl.total > 0 || !!session.rest || session.state === 'paused') && <View style={[s.barWrap, { bottom: insets.bottom + 12 }]}>
                 <RestBar
-                  session={session} next={view.nextText} nextSub={view.nextSub} lang={lang}
+                  session={session} next={view.nextText} nextShort={view.nextShort} nextSub={view.nextSub} lang={lang}
                   onAdjust={(sec) => act('rest.adjust', `Rest ${sec > 0 ? '+' : ''}${sec} s`, adjustRest(session, sec, Date.now()))}
                   onSkip={() => act('rest.skip', 'Skipped the rest', skipRest(session))}
                   onResume={() => act('session.resume', `Resumed ${session.name}`, resumeSession(session, Date.now()))}
                   onNext={() => { const id = view.next?.slot.id; const yy = id ? cardY.current.get(id) : undefined; if (yy !== undefined) scroll.current?.scrollTo({ y: Math.max(0, yy - 12), animated: true }); }}
                 />
-              </View>
+              </View>}
             </Animated.View>
 
             <Pad target={pad?.target ?? null} lang={lang} unit={unit} onClose={padClose} onSave={padSave} onLog={padLog} />
@@ -415,10 +429,10 @@ const mk = (C: Pal) => StyleSheet.create({
   miniClock: { fontFamily: F.regular, fontSize: 13, color: C.soft },
   miniRest: { fontFamily: F.semibold, fontSize: 15, color: C.ink },
   grab: { alignSelf: 'center', width: 38, height: 5, borderRadius: 3, backgroundColor: C.grab, marginTop: 8 },
-  headRow: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 10, paddingTop: 8, paddingBottom: 12, gap: 6 },
+  headRow: { flexDirection: 'row', alignItems: 'center', paddingLeft: 6, paddingRight: 16, paddingTop: 8, paddingBottom: 12, gap: 6 },
   iconBtn: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
-  chev: { fontSize: 26, color: C.ink, marginTop: -10 },
-  pauseIcon: { fontSize: 13, color: C.ink, letterSpacing: -1 },
+  pause: { flexDirection: 'row', gap: 4 },
+  pauseBar: { width: 4, height: 14, borderRadius: 1.5, backgroundColor: C.ink },
   title: { fontFamily: F.semibold, fontSize: 20, color: C.ink, letterSpacing: -0.3 },
   meta: { fontFamily: F.regular, fontSize: 13, color: C.soft, marginTop: 1 },
   track: { height: 3, backgroundColor: C.line, overflow: 'hidden' },
