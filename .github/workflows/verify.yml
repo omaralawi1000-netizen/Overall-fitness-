@@ -33,4 +33,4 @@ jobs:
           cache: npm
           cache-dependency-path: src/native/package-lock.json
       - run: npm --prefix src/native ci
-      - run: npx --prefix src/native tsc --noEmit
+      - run: npx --prefix src/native tsc --noEmit -p src/native

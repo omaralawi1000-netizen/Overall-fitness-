@@ -110,7 +110,7 @@ if (existsSync(nm)) renameSync(nm, parked);
 rmSync(join(BUILD, 'src'), { recursive: true, force: true });
 const tarFile = join(BUILD, 'source.tar');
 run('git', ['archive', '--format=tar', '-o', tarFile, commit, ...SOURCES], { cwd: REPO, what: 'git archive' });
-run('tar', ['-xf', tarFile, '-C', BUILD], { what: 'tar' });
+run('tar', ['-xf', 'source.tar'], { cwd: BUILD, what: 'tar' }); // relative: GNU tar reads "D:" as a host
 rmSync(tarFile);
 if (existsSync(parked)) renameSync(parked, nm);
 const app = join(BUILD, 'src', 'native');
@@ -155,7 +155,8 @@ if (profile.storeFile) {
 
 // ---- 6. build -----------------------------------------------------------------------------------------------
 say('Building the release app (Gradle)...');
-run(join(android, 'gradlew.bat'), ['--console=plain', '-q', `-PreactNativeArchitectures=${abi}`, ':app:assembleRelease'],
+// Four workers: with every core busy, Skia's C++ ran the PC out of memory beside the emulators (6 Dec).
+run(join(android, 'gradlew.bat'), ['--console=plain', '-q', '--max-workers=4', `-PreactNativeArchitectures=${abi}`, ':app:assembleRelease'],
   { cwd: android, shell: true, what: 'Gradle build', env: { GRADLE_USER_HOME: GRADLE_HOME } });
 const builtApk = join(android, 'app', 'build', 'outputs', 'apk', 'release', 'app-release.apk');
 if (!existsSync(builtApk)) fail('Gradle finished but there is no app-release.apk.');
