@@ -3,6 +3,9 @@ rem Double-click me: builds the Aven 2 app (React Native) and puts it on the pho
 rem (USB, or paired Wi-Fi debugging). The first run downloads about 2 GB and takes several minutes.
 rem The heavy build files go to D:\aven2-build\app (C: is nearly full); only the source lives in the repo.
 rem "run.bat build" only builds, without a phone.
+rem "run.bat emu <name>" builds for the PC's emulator in D:\aven2-build\emu-<name> and installs it on the running
+rem emulator: the way every part thread checks its work. Only the assembler thread installs on Omar's phone
+rem (docs/native-app.md, "How the app is put together").
 setlocal
 cd /d "%~dp0..\.."
 set "REPO=%CD%"
@@ -12,6 +15,8 @@ set "BUILD=D:\aven2-build\app"
 set "GRADLE_USER_HOME=D:\aven2-build\gradle-home"
 
 set "PHONE="
+set "ARCH="
+if /i "%~1"=="emu" goto emu
 if /i "%~1"=="build" goto copy
 for /f "skip=1 tokens=1,2" %%a in ('"%ADB%" devices') do if "%%b"=="device" (echo %%a| findstr /b "emulator-" >nul || set "PHONE=%%a")
 if defined PHONE goto copy
@@ -21,6 +26,13 @@ echo  Wireless debugging (paired once with this PC), then double-click this file
 echo.
 pause
 exit /b 1
+
+:emu
+if "%~2"=="" ( echo Give the build a name: run.bat emu workout & exit /b 1 )
+set "BUILD=D:\aven2-build\emu-%~2"
+set "ARCH=-PreactNativeArchitectures=x86_64"
+for /f "skip=1 tokens=1,2" %%a in ('"%ADB%" devices') do if "%%b"=="device" (echo %%a| findstr /b "emulator-" >nul && set "PHONE=%%a")
+if not defined PHONE ( echo No emulator running. Start one first, e.g. emulator -avd KeepThisLine_API35 & exit /b 1 )
 
 :copy
 echo Copying the source to %BUILD%...
@@ -48,7 +60,7 @@ if exist "%SDK%\cmake\3.31.6" call echo cmake.dir=%%SDKF%%/cmake/3.31.6>> androi
 
 echo Building the app...
 pushd android
-call "%CD%\gradlew.bat" --console=plain -q :app:assembleRelease
+call "%CD%\gradlew.bat" --console=plain -q %ARCH% :app:assembleRelease
 if errorlevel 1 ( popd & echo Build failed. & pause & exit /b 1 )
 popd
 if not defined PHONE (

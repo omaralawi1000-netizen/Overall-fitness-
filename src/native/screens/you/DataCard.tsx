@@ -1,20 +1,18 @@
-// PLACEHOLDER, NOT A DESIGN. Plain buttons to bring Omar's data in and save a backup out, until the real screens exist.
-// Everything real is in the engine (src/engine/backupFile.ts) and src/native/data/; this file is only the buttons.
+// Your data: bring a backup in, save one out, and the automatic daily copy (on the You tab, and in the Lab). Everything
+// real is in the engine (src/engine/backupFile.ts) and src/native/data/; this file is only the buttons, in the app's look.
 import { useEffect, useRef, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import type { Engine } from '../engine/engine';
-import { bringIn, readBackupFile, type BackupPlan } from '../engine/backupFile';
-import { appEngine } from './data/db';
-import { pickBackup, shareBackup } from './data/backups';
-import { pickBackupFolder, readCopy, setAutoBackup, useAutoBackupState, type Copy } from './data/autoBackup';
-import { folderLabel } from '../engine/autoBackup';
-import { dayKeyAt, deviceTz } from '../engine/time';
-import { Press } from './ui/Press';
+import { TYPE, useLook } from '../../ui/theme';
+import type { Engine } from '../../../engine/engine';
+import { bringIn, readBackupFile, type BackupPlan } from '../../../engine/backupFile';
+import { appEngine } from '../../data/db';
+import { pickBackup, shareBackup } from '../../data/backups';
+import { pickBackupFolder, readCopy, setAutoBackup, useAutoBackupState, type Copy } from '../../data/autoBackup';
+import { folderLabel } from '../../../engine/autoBackup';
+import { dayKeyAt, deviceTz } from '../../../engine/time';
+import { Press } from '../../ui/Press';
 
-const Ink = '#1A1A1A';
-const Soft = '#6B6B6B';
-
-export function PlaceholderData() {
+export function DataCard() {
   const [e, setE] = useState<Engine | null>(null);
   const [count, setCount] = useState(0);
   const [plan, setPlan] = useState<Extract<BackupPlan, { ok: true }> | null>(null);
@@ -38,6 +36,8 @@ export function PlaceholderData() {
     return () => off();
   }, []);
 
+  const look = useLook();
+  const styles = sheet(look.ink.ink, look.ink.soft, look.ink.button, look.ink.buttonInk, look.ink.track);
   const fail = (err: unknown) => setLines([`Something went wrong: ${(err as Error)?.message ?? String(err)}. Nothing was changed.`]);
   const pick = () => { if (e) choose(() => pickBackup(e)); };
   // a change that finishes shows its result, and any preview opened meanwhile goes (it was read before the change;
@@ -57,7 +57,7 @@ export function PlaceholderData() {
   const save = () => { if (e) shareBackup(e).then((n) => settle([`Backup made with ${n} records. Pick where to keep it (Drive or Files is best).`]), fail); };
 
   return (
-    <View style={{ marginTop: 24, gap: 10 }}>
+    <View style={{ gap: 10 }}>
       <Text style={styles.h}>Your data</Text>
       <Text style={styles.small}>{e ? `${count} records on this phone` : 'Opening…'}</Text>
       <View style={{ flexDirection: 'row', gap: 10 }}>
@@ -68,10 +68,10 @@ export function PlaceholderData() {
       {plan && (
         <View style={{ flexDirection: 'row', gap: 10 }}>
           <Press label="Bring it in" onPress={go} style={styles.button}><Text style={styles.buttonText}>Bring it in</Text></Press>
-          <Press label="Cancel" onPress={() => { setPlan(null); setLines([]); }} style={[styles.button, styles.quiet]}><Text style={[styles.buttonText, { color: Ink }]}>Cancel</Text></Press>
+          <Press label="Cancel" onPress={() => { setPlan(null); setLines([]); }} style={[styles.button, styles.quiet]}><Text style={[styles.buttonText, { color: look.ink.ink }]}>Cancel</Text></Press>
         </View>
       )}
-      {undoId && <Press label="Undo" onPress={undo} style={[styles.button, styles.quiet]}><Text style={[styles.buttonText, { color: Ink }]}>Undo</Text></Press>}
+      {undoId && <Press label="Undo" onPress={undo} style={[styles.button, styles.quiet]}><Text style={[styles.buttonText, { color: look.ink.ink }]}>Undo</Text></Press>}
       {lines.map((l, i) => <Text key={i} style={styles.small}>{l}</Text>)}
       <AutoBackupRow onBring={fromCopy} />
     </View>
@@ -80,6 +80,8 @@ export function PlaceholderData() {
 
 /** The automatic backup: its state, where the copies go, on or off, and every saved copy to bring back (src/native/data/autoBackup.ts). */
 function AutoBackupRow({ onBring }: { onBring: (c: Copy) => void }) {
+  const look = useLook();
+  const styles = sheet(look.ink.ink, look.ink.soft, look.ink.button, look.ink.buttonInk, look.ink.track);
   const a = useAutoBackupState();
   const today = dayKeyAt(Date.now(), deviceTz());
   const when = (ms: number) => { const d = dayKeyAt(ms, deviceTz()); return `${d === today ? 'today' : d} at ${new Date(ms).toTimeString().slice(0, 5)}`; };
@@ -97,7 +99,7 @@ function AutoBackupRow({ onBring }: { onBring: (c: Copy) => void }) {
           <Text style={styles.buttonText}>{a.folder ? 'Change folder' : 'Pick a folder'}</Text>
         </Press>
         <Press label={a.on ? 'Turn off' : 'Turn on'} onPress={() => setAutoBackup(!a.on)} style={[styles.button, styles.quiet]}>
-          <Text style={[styles.buttonText, { color: Ink }]}>{a.on ? 'Turn off' : 'Turn on'}</Text>
+          <Text style={[styles.buttonText, { color: look.ink.ink }]}>{a.on ? 'Turn off' : 'Turn on'}</Text>
         </Press>
       </View>
       {list.length > 0 && <Text style={[styles.small, { marginTop: 6 }]}>Saved copies. Tap one to see what it would bring back:</Text>}
@@ -109,13 +111,13 @@ function AutoBackupRow({ onBring }: { onBring: (c: Copy) => void }) {
   );
 }
 
-const styles = StyleSheet.create({
-  h: { color: Ink, fontSize: 18, fontWeight: '600' },
-  small: { color: Soft, fontSize: 13 },
-  label: { color: Ink, fontSize: 15, fontWeight: '600' },
-  copy: { minHeight: 44, borderRadius: 22, paddingHorizontal: 16, backgroundColor: 'rgba(0,0,0,0.06)', justifyContent: 'center' },
-  copyText: { color: Ink, fontSize: 14 },
-  button: { flex: 1, height: 48, borderRadius: 24, backgroundColor: Ink, alignItems: 'center', justifyContent: 'center' },
-  quiet: { backgroundColor: 'rgba(0,0,0,0.08)' },
-  buttonText: { color: '#FFFFFF', fontSize: 15, fontWeight: '600' },
+const sheet = (ink: string, soft: string, button: string, buttonInk: string, track: string) => StyleSheet.create({
+  h: { ...TYPE.heading, color: ink },
+  small: { ...TYPE.small, color: soft },
+  label: { ...TYPE.label, color: ink },
+  copy: { minHeight: 44, borderRadius: 22, paddingHorizontal: 16, backgroundColor: track, justifyContent: 'center' },
+  copyText: { ...TYPE.small, color: ink },
+  button: { flex: 1, height: 48, borderRadius: 24, backgroundColor: button, alignItems: 'center', justifyContent: 'center' },
+  quiet: { backgroundColor: track },
+  buttonText: { ...TYPE.label, fontSize: 15, color: buttonInk },
 });

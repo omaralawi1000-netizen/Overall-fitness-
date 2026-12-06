@@ -12,7 +12,7 @@ export interface HomeNumbers {
   kcalLeft: number; kcalGoal: number;
   protein: number; proteinGoal: number;
   waterMl: number; waterGoalMl: number;
-  workout: { name: string; detail: string } | null;
+  workout: { id?: string; name: string; detail: string } | null;
   sport: string | null;
   weightKg: number | null;
   /** A workout was finished today. */
@@ -97,7 +97,7 @@ export function homeNumbers(e: Engine | null, now = Date.now()): HomeNumbers {
     kcalLeft: Math.round(kcalGoal - kcal), kcalGoal,
     protein: Math.round(protein), proteinGoal: t.protein ?? EXAMPLE.proteinGoal,
     waterMl: water, waterGoalMl: t.waterMl ?? EXAMPLE.waterGoalMl,
-    workout: routine ? { name: routine.name, detail: `${routine.items.length} exercises` } : null,
+    workout: routine ? { id: routine.id, name: routine.name, detail: `${routine.items.length} exercises` } : null,
     sport: plan?.activities[wd]?.[0] ?? null,
     weightKg: weights[0]?.kg ?? null,
     weighedToday: weights.some((w) => w.day === today),

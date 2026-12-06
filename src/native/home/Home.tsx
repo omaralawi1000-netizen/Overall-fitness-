@@ -20,6 +20,8 @@ import type { Engine } from '../../engine/engine';
 import { appleSpring } from '../../motion/physics';
 import { springs } from '../../motion/tokens';
 import { appEngine } from '../data/db';
+import { openFood, startWorkout, toast, weighIn } from '../nav';
+import { useBottomRoom } from '../ui/Screen';
 import { GlassBackdrop } from '../ui/Glass';
 import { Press } from '../ui/Press';
 import { exampleMoments, moment, type Moment } from './brief';
@@ -33,21 +35,25 @@ import { HANDOFF, LiveWallpaper, Wallpaper } from './Wallpaper';
 
 /** The glide when the scroll stops halfway: Apple's no-bounce spring, a little calmer than the default. */
 const SETTLE = appleSpring(0.5, 0);
-/** Room kept at the bottom for the app's tab bar (62 tall, 10 above the phone's own bottom edge) and a gap above it. */
-export const TAB_ROOM = 86;
 /** The next-thing card's height (two lines of detail fit), so the first view always ends at the same place. */
 const NEXT_H = 96;
 /** The square-ish widgets in the row of two. */
 const TILE_H = 156;
 /** Which part of the day the next thing belongs to, for its colour. */
 const NEXT_PART: Record<string, Part> = { 'Log food': 'food', Start: 'train', 'Weigh in': 'body', 'Add water': 'water' };
+/** What the home's buttons do: each opens the part that does the job (nav.ts). Water has no part yet. */
+function act(what: string, d: HomeNumbers) {
+  if (what === 'Log food') openFood();
+  else if (what === 'Start') startWorkout(d.workout?.id);
+  else if (what === 'Weigh in') weighIn();
+  else toast("Adding water isn't built yet");
+}
 const litres = (ml: number) => (ml / 1000).toLocaleString('en-GB', { maximumFractionDigits: 2 });
 
 export function Home({ lab }: { lab: ReactNode }) {
   const [e, setE] = useState<Engine | null>(null);
   const [, bump] = useState(0);
   const [showLab, setShowLab] = useState(false);
-  const [said, setSaid] = useState('');
   const [shrink, setShrink] = useState(true);
   const [snap, setSnap] = useState(true);
   // Places, his live wallpaper. Off by default until it has been seen running on his phone: the first try crashed the
@@ -58,11 +64,6 @@ export function Home({ lab }: { lab: ReactNode }) {
     void appEngine().then((eng) => { setE(eng); off = eng.subscribe(() => bump((x) => x + 1)); });
     return () => off();
   }, []);
-  useEffect(() => {
-    if (!said) return;
-    const t = setTimeout(() => setSaid(''), 2600);
-    return () => clearTimeout(t);
-  }, [said]);
   const d = homeNumbers(e);
   const hour = new Date().getHours();
   const moments = useMemo<Moment[]>(
@@ -84,16 +85,15 @@ export function Home({ lab }: { lab: ReactNode }) {
     );
   }
   return (
-    <Page m={m} d={m.d} said={said} shrink={shrink} snap={snap} places={places} onPlaces={() => setPlaces((x) => !x)}
-      onNext={() => { setI((x) => (x + 1) % moments.length); setSaid(''); }}
-      onAction={(w) => setSaid(`"${w}" isn't built yet`)}
+    <Page m={m} d={m.d} shrink={shrink} snap={snap} places={places} onPlaces={() => setPlaces((x) => !x)}
+      onNext={() => setI((x) => (x + 1) % moments.length)}
       onShrink={() => setShrink((x) => !x)} onSnap={() => setSnap((x) => !x)} onLab={() => setShowLab(true)} />
   );
 }
 
-function Page({ m, d, said, shrink, snap, places, onPlaces, onNext, onAction, onShrink, onSnap, onLab }: {
-  m: Moment; d: HomeNumbers; said: string; shrink: boolean; snap: boolean; places: boolean; onPlaces: () => void;
-  onNext: () => void; onAction: (w: string) => void; onShrink: () => void; onSnap: () => void; onLab: () => void;
+function Page({ m, d, shrink, snap, places, onPlaces, onNext, onShrink, onSnap, onLab }: {
+  m: Moment; d: HomeNumbers; shrink: boolean; snap: boolean; places: boolean; onPlaces: () => void;
+  onNext: () => void; onShrink: () => void; onSnap: () => void; onLab: () => void;
 }) {
   const insets = useSafeAreaInsets();
   const { width, height } = useWindowDimensions();
@@ -117,8 +117,9 @@ function Page({ m, d, said, shrink, snap, places, onPlaces, onNext, onAction, on
   useEffect(() => { if (!live) { setPlacesUp(false); setPlacesSnap(null); } }, [live]);
   const tone = liveShown ? placesTone : WALLPAPERS[m.sky].tone;
   const ink = INK[tone];
-  // The next-thing card sits just below this, right above the room for the tab bar.
-  const firstView = height - insets.bottom - TAB_ROOM - NEXT_H;
+  // The next-thing card sits just below this, right above the room the app keeps for its tab bar.
+  const room = useBottomRoom();
+  const firstView = height - room - NEXT_H;
   // Where the widgets have fully arrived: the card has scrolled up to a little under the clock.
   const calmEnd = firstView - (insets.top + 40);
   const tileW = (width - SIZE.side * 2 - SIZE.gap) / 2;
@@ -167,7 +168,6 @@ function Page({ m, d, said, shrink, snap, places, onPlaces, onNext, onAction, on
   // The frost behind every pane: the same wallpaper, blurred, moving with the real one (frost.tsx).
   const frostPicture = <Wallpaper sky={m.sky} y={y} calmEnd={calmEnd} intro={intro} snap={liveShown ? placesSnap : null} frosted />;
   const scrolled: FrostSource | null = liveGlass ? null : { picture: frostPicture, base: WALLPAPERS[m.sky].base, y, content, stamp };
-  const fixed: FrostSource | null = liveGlass ? null : { picture: frostPicture, base: WALLPAPERS[m.sky].base, y, content: null, stamp };
   return (
     <View style={{ flex: 1, backgroundColor: WALLPAPERS[m.sky].base }}>
       <StatusBar style={tone === 'dark' ? 'light' : 'dark'} />
@@ -181,7 +181,7 @@ function Page({ m, d, said, shrink, snap, places, onPlaces, onNext, onAction, on
             </LiveWallpaper>
           )}
           <Animated.ScrollView ref={scroller} onScroll={onScroll} scrollEventThrottle={1} showsVerticalScrollIndicator={false}
-            contentContainerStyle={{ paddingBottom: insets.bottom + TAB_ROOM + 24, minHeight: height + calmEnd }}>
+            contentContainerStyle={{ paddingBottom: room, minHeight: height + calmEnd }}>
             <Frost.Provider value={scrolled}>
             <View ref={content} onLayout={() => setStamp((x) => x + 1)} style={{ paddingHorizontal: SIZE.side }}>
             {/* The first view. The brief is drawn on the wallpaper; this keeps its space and its tap. */}
@@ -203,7 +203,7 @@ function Page({ m, d, said, shrink, snap, places, onPlaces, onNext, onAction, on
                       </View>
                       <Text numberOfLines={2} style={{ color: ink.soft, fontSize: 14, lineHeight: 19, fontFamily: F.regular, paddingLeft: 15 }}>{m.next.detail}</Text>
                     </View>
-                    <Press label={m.next.action} onPress={() => onAction(m.next.action)} style={[st.action, { backgroundColor: ink.button }]}>
+                    <Press label={m.next.action} onPress={() => act(m.next.action, d)} style={[st.action, { backgroundColor: ink.button }]}>
                       <Text style={{ color: ink.buttonInk, fontSize: 15, fontFamily: F.semibold, letterSpacing: -0.1 }}>{m.next.action}</Text>
                     </Press>
                   </Pane>
@@ -214,7 +214,7 @@ function Page({ m, d, said, shrink, snap, places, onPlaces, onNext, onAction, on
               <Rise y={y} at={firstView} intro={intro} order={1}>
                 <Pane ink={ink}>
                   <Header tone={tone} part="food" label="Food"
-                    action={<Chip ink={ink} label="Log food" onPress={() => onAction('Log food')}><PlusGlyph color={ink.ink} /></Chip>} />
+                    action={<Chip ink={ink} label="Log food" onPress={() => act('Log food', d)}><PlusGlyph color={ink.ink} /></Chip>} />
                   <View style={{ flexDirection: 'row', alignItems: 'flex-end', marginTop: 4 }}>
                     <Roll text={fmt(Math.abs(d.kcalLeft))} size={56} color={ink.ink} />
                     <Text style={[st.unit, { color: ink.soft, marginBottom: 9 }]}>{d.kcalLeft < 0 ? 'kcal over' : 'kcal left'}</Text>
@@ -231,7 +231,7 @@ function Page({ m, d, said, shrink, snap, places, onPlaces, onNext, onAction, on
                 <Pane ink={ink} style={{ width: tileW }} inner={{ height: TILE_H, justifyContent: 'space-between' }}>
                   <View>
                     <Header tone={tone} part="train" label="Training"
-                      action={d.workout && !d.trainedToday ? <Chip ink={ink} label="Start the workout" onPress={() => onAction('Start')}><PlayGlyph color={ink.ink} /></Chip> : undefined} />
+                      action={d.workout && !d.trainedToday ? <Chip ink={ink} label="Start the workout" onPress={() => act('Start', d)}><PlayGlyph color={ink.ink} /></Chip> : undefined} />
                     <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ color: ink.ink, fontSize: 30, lineHeight: 34, fontFamily: F.light, letterSpacing: -0.8, marginTop: 2 }}>{d.workout?.name ?? d.sport ?? 'Rest'}</Text>
                     <Text numberOfLines={1} style={[st.small, { color: ink.soft }]}>{d.trainedToday ? 'Done today' : d.workout ? d.workout.detail : d.sport ? 'No gym today' : 'Recovery day'}</Text>
                   </View>
@@ -241,7 +241,7 @@ function Page({ m, d, said, shrink, snap, places, onPlaces, onNext, onAction, on
                 <Pane ink={ink} style={{ width: tileW }} inner={{ height: TILE_H }}>
                   <WaterFill share={waterShare} w={tileW} h={TILE_H} radius={SIZE.radius} y={y} live={awake} />
                   <Header tone={tone} part="water" label="Water" color={wet(50) ? '#FFFFFF' : undefined}
-                    action={<Chip ink={ink} label="Add a glass of water" onPress={() => onAction('Add water')}><PlusGlyph color={ink.ink} /></Chip>} />
+                    action={<Chip ink={ink} label="Add a glass of water" onPress={() => act('Add water', d)}><PlusGlyph color={ink.ink} /></Chip>} />
                   <View style={{ flexDirection: 'row', alignItems: 'flex-end', marginTop: 2 }}>
                     <Roll text={litres(d.waterMl)} size={40} color={wet(96) ? '#FFFFFF' : ink.ink} />
                     <Text style={[st.unit, { color: wet(96) ? 'rgba(255,255,255,0.85)' : ink.soft, marginBottom: 6, marginLeft: 5 }]}>L</Text>
@@ -254,7 +254,7 @@ function Page({ m, d, said, shrink, snap, places, onPlaces, onNext, onAction, on
               <Rise y={y} at={firstView} intro={intro} order={3}>
                 <Pane ink={ink}>
                   <Header tone={tone} part="body" label="Body"
-                    action={<Chip ink={ink} label="Weigh in" onPress={() => onAction('Weigh in')}><PlusGlyph color={ink.ink} /></Chip>} />
+                    action={<Chip ink={ink} label="Weigh in" onPress={() => act('Weigh in', d)}><PlusGlyph color={ink.ink} /></Chip>} />
                   <View style={{ flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', marginTop: 2 }}>
                     <View>
                       {d.weightKg != null ? (
@@ -304,10 +304,7 @@ function Page({ m, d, said, shrink, snap, places, onPlaces, onNext, onAction, on
             </View>
             </Frost.Provider>
           </Animated.ScrollView>
-          <Frost.Provider value={fixed}>
-            <TopFade y={y} calmEnd={calmEnd} fade={liveShown ? LIVE_TOP[placesTone] : WALLPAPERS[m.sky].top} />
-            <Toast text={said} ink={ink} bottom={insets.bottom + TAB_ROOM} />
-          </Frost.Provider>
+          <TopFade y={y} calmEnd={calmEnd} fade={liveShown ? LIVE_TOP[placesTone] : WALLPAPERS[m.sky].top} />
         </>
       }>
         <Wallpaper sky={m.sky} y={y} calmEnd={calmEnd} intro={intro} snap={liveShown ? placesSnap : null}>
@@ -377,20 +374,6 @@ function Rise({ y, at, intro, order = 0, style, children }: { y: SharedValue<num
     <Animated.View style={[style, anim]} onLayout={(ev) => { top.value = at + ev.nativeEvent.layout.y; }}>
       <RiseShift.Provider value={shift}><Arrived.Provider value={arrived}>{children}</Arrived.Provider></RiseShift.Provider>
     </Animated.View>
-  );
-}
-
-/** A short note in a pill of glass above the bottom edge, for buttons that aren't built yet. */
-function Toast({ text, ink, bottom }: { text: string; ink: Ink; bottom: number }) {
-  if (!text) return null;
-  return (
-    <View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, bottom, alignItems: 'center' }}>
-      <FadeSwap k={text}>
-        <Pane ink={ink} radius={22} pad={0} inner={{ paddingHorizontal: 18, paddingVertical: 11 }}>
-          <Text style={{ color: ink.ink, fontSize: 14, fontFamily: F.medium }}>{text}</Text>
-        </Pane>
-      </FadeSwap>
-    </View>
   );
 }
 
