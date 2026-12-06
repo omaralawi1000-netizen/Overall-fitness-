@@ -1,0 +1,90 @@
+// The cleaner home, to flip against the four widgets on his phone (6 Dec: "some information, but also I want to keep
+// it clean"). One glass card for the day: three numbers side by side, each over its slim bar, then two quiet rows,
+// today's training with the week, and his weight with its line. Made of the same pieces as the widgets (widgets.tsx),
+// so the two read as one family and only the amount on screen changes. Not approved until he says so.
+import type { ReactNode } from 'react';
+import { StyleSheet, Text, View } from 'react-native';
+import { Press } from '../ui/Press';
+import { DATA, F, SIZE, type Ink, type Part, type Tone } from './look';
+import type { HomeNumbers } from './numbers';
+import { Pane } from './Pane';
+import { Bar, Roll, Trend, WeekStrip, fmt } from './widgets';
+
+const litres = (ml: number) => (ml / 1000).toLocaleString('en-GB', { maximumFractionDigits: 2 });
+
+/** The line under today's training, in both versions of the home. */
+export const trainingLine = (d: HomeNumbers) =>
+  d.trainedToday ? 'Done today' : d.workout ? d.workout.detail.split(' · ')[0] : d.sport ? 'No gym today' : 'Recovery day';
+/** The line under his weight, in both versions of the home. */
+export const weightLine = (d: HomeNumbers) =>
+  d.weightKg == null ? 'Before breakfast is best' : d.weighedToday ? 'Weighed in today' : 'Last weigh-in';
+
+export function Today({ ink, tone, d, width, onAct }: {
+  ink: Ink; tone: Tone; d: HomeNumbers; width: number; onAct: (what: string) => void;
+}) {
+  const eaten = Math.max(0, d.kcalGoal - d.kcalLeft);
+  const share = (v: number, goal: number) => (goal > 0 ? v / goal : 0);
+  const side = Math.min(150, (width - SIZE.side * 2 - SIZE.pad * 2) * 0.48);
+  const start = d.workout && !d.trainedToday;
+  return (
+    <Pane ink={ink} pad={0}>
+      <View style={{ flexDirection: 'row', gap: 16, paddingHorizontal: SIZE.pad, paddingTop: SIZE.pad, paddingBottom: 18 }}>
+        <Stat ink={ink} tone={tone} part="food" label="Food" value={fmt(Math.abs(d.kcalLeft))} sub={d.kcalLeft < 0 ? 'kcal over' : 'kcal left'}
+          share={share(eaten, d.kcalGoal)} grow={1.25} onPress={() => onAct('Log food')} />
+        <Stat ink={ink} tone={tone} part="protein" label="Protein" value={fmt(d.protein)} unit="g" sub={`of ${fmt(d.proteinGoal)} g`}
+          share={share(d.protein, d.proteinGoal)} onPress={() => onAct('Log food')} />
+        <Stat ink={ink} tone={tone} part="water" label="Water" value={litres(d.waterMl)} unit="L" sub={`of ${litres(d.waterGoalMl)} L`}
+          share={share(d.waterMl, d.waterGoalMl)} onPress={() => onAct('Add water')} />
+      </View>
+      <Rule ink={ink} />
+      <Row ink={ink} part="train" title={d.workout?.name ?? d.sport ?? 'Rest'} sub={trainingLine(d)}
+        label={start ? `Start ${d.workout?.name}` : 'Open training'} onPress={() => onAct(start ? 'Start' : 'Train')}>
+        <WeekStrip ink={ink} tone={tone} week={d.week} style={{ width: side }} />
+      </Row>
+      <Rule ink={ink} />
+      <Row ink={ink} part="body" title={d.weightKg != null ? `${fmt(d.weightKg, 1)} kg` : 'Weigh in'} sub={weightLine(d)}
+        label="Weigh in" onPress={() => onAct('Weigh in')}>
+        <Trend ink={ink} tone={tone} weights={d.weights} w={side} h={36} />
+      </Row>
+    </Pane>
+  );
+}
+
+/** One of the three numbers: its name in its colour, the number rolling in, and its bar. */
+function Stat({ ink, tone, part, label, value, unit, sub, share, grow = 1, onPress }: {
+  ink: Ink; tone: Tone; part: Part; label: string; value: string; unit?: string; sub: string; share: number; grow?: number; onPress: () => void;
+}) {
+  return (
+    <Press label={`${label}: ${value}${unit ? ` ${unit}` : ''} ${sub}`} onPress={onPress} style={{ flex: grow, gap: 2 }}>
+      <Text style={{ color: DATA[part].on[tone], fontSize: 13, fontFamily: F.medium, letterSpacing: -0.1 }}>{label}</Text>
+      <View style={{ flexDirection: 'row', alignItems: 'flex-end', marginTop: 2 }}>
+        <Roll text={value} size={32} color={ink.ink} />
+        {unit && <Text style={{ color: ink.soft, fontSize: 14, fontFamily: F.regular, marginLeft: 3, marginBottom: 1 }}>{unit}</Text>}
+      </View>
+      <Text numberOfLines={1} style={{ color: ink.soft, fontSize: 12.5, lineHeight: 16, fontFamily: F.regular, marginBottom: 10 }}>{sub}</Text>
+      <Bar ink={ink} part={part} share={share} thick={4} />
+    </Press>
+  );
+}
+
+/** A quiet row: a coloured dot, a title and a line under it, and something drawn on the right. */
+function Row({ ink, part, title, sub, label, onPress, children }: {
+  ink: Ink; part: Part; title: string; sub: string; label: string; onPress: () => void; children: ReactNode;
+}) {
+  return (
+    <Press label={label} onPress={onPress} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: SIZE.pad, paddingVertical: 14 }}>
+      <View style={{ flex: 1, gap: 2 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+          <View style={{ width: 7, height: 7, borderRadius: 3.5, backgroundColor: DATA[part].fill }} />
+          <Text numberOfLines={1} style={{ color: ink.ink, fontSize: 17, fontFamily: F.medium, letterSpacing: -0.3, flexShrink: 1 }}>{title}</Text>
+        </View>
+        <Text numberOfLines={1} style={{ color: ink.soft, fontSize: 13, lineHeight: 17, fontFamily: F.regular, paddingLeft: 15 }}>{sub}</Text>
+      </View>
+      {children}
+    </Press>
+  );
+}
+
+function Rule({ ink }: { ink: Ink }) {
+  return <View style={{ height: StyleSheet.hairlineWidth * 2, marginHorizontal: SIZE.pad, backgroundColor: ink.track }} />;
+}

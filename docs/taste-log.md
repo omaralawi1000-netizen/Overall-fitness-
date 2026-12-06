@@ -69,6 +69,17 @@ Asked whether design threads should keep using it, Omar said: "No, delete that."
 
 ## Entries
 
+### 6 Dec 2026, 15:32: the redesigned home, "miles off", then "not miles off" with Places on
+Seen on his phone: build d00b341 (white frost with a lit rim, one big thin number per widget, colour only in the labels and data, the water glass, the week strip, the weight line), stand-in wallpaper, Places off by default.
+His words: "Where's the places? I have, like, many wallpapers and, and there's still a lot of things that needs fixing. Look there. Please, like, we're not done yet, right? Like, I hope you know that we're, like, this is just the start. Like, we're still far, far off from being done from this." Then, asked if he meant Places was missing: "No, like the look, the, the look and the style and everything like that. It's just like a thousand percent, it's miles off."
+Reading at first: a rejection of the whole direction. His Places wallpapers must simply be there when the app opens.
+Then, four minutes later, with Places switched on: "Ja, but it's only one place. Okay, it's not miles off, but like the home screen and you know that train. I don't know what it's gonna look like. Do you have an idea?"
+Reading now: on his own wallpaper the look is a base, not a write-off, but far from done. He wants to see all his places, not one (a sideways swipe added), and he can't picture where the home and Train are heading, so show him real versions to pick between on his phone (first: clean card or four widgets).
+
+### 6 Dec 2026, afternoon: "ask me how I want things to look"
+His words: "But please do this properly, okay? If you're-- Instead of guessing, please ask me how I want things to look. We can help each other. I'm not the best at describing how I want it, but we can help each other." Asked what bothered him most about the home he'd seen that day, and how much it should show: "I mean, everything needs work with the home. Everything needs to be better. You know, the motions and everything. I can't really say. Everything is, you know, was not my taste. You know what I mean? On the home, I want, you know, some information, but also I want to keep it clean."
+Reading: keep my own taste, but where I'm unsure, put two real versions on his phone and let him pick, with short either/or questions, never an open "what do you want". Nothing of the old home is safe on taste grounds. Density: a clean home with some information, not a dashboard. First pair to flip: the four widgets or one clean card for the day.
+
 ### 6 Dec 2026: "Just do it the way you think would be beautiful" (the home, redesigned)
 His words: "Make sure you do this properly. Like, I don't like how the home screen looks right now. Just do it the way you think would be beautiful. You know what I mean?" Then, on effort: "Bro, make sure to have them on high or extra high. Medium is not cutting it for this. The seamless motions and the graphics and the beautiful things, they're not cutting it."
 Context: the home after the six fixes and the glide (four boxes of pale glass with text, a heavy beige next card over the field).

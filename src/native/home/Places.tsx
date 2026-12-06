@@ -21,6 +21,10 @@ export interface PlacesHandle {
   finishWorkout: () => void;
   /** Stop or restart the page's drawing (stopped while the widgets cover it). */
   pause: (paused: boolean) => void;
+  /** Go to the next (1) or the previous (-1) of his places, for a sideways swipe on the home (6 Dec, his "it's only
+   * one place"). The page loads it, keeps the last place on screen until it is ready, then shows it; the choice is
+   * kept for the next start, in the page's own storage. */
+  step: (by: 1 | -1) => void;
 }
 
 // The page has no viewport tag (the artifact host adds one), so a WebView lays it out 980 px wide and the page shows its
@@ -58,14 +62,15 @@ const HIDE_UI = `(function () {
   if (document.documentElement) apply(); else document.addEventListener('DOMContentLoaded', apply);
 })(); true;`;
 
-// Tell the app when the picture is lit, whenever the page's ink flips between dark and light, and a small still of the
+// Tell the app when the picture is lit, whenever the page's ink flips between dark and light, which place is on screen
+// (when it changes, with a fresh still), and a small still of the
 // picture (540 px wide) every two seconds and as soon as a flight to the next place ends or the ink flips: the app's
 // glass blurs that still, since it can't blur the page itself. The still is scaled and encoded off the main thread
 // where the WebView allows it (createImageBitmap + OffscreenCanvas), so the page's own frames don't hitch; how long
 // each still took is posted too, to read on the phone. (Advice from the wallpaper's own session, 3 Dec.)
 const WATCH = `(function () {
   var post = function (m) { window.ReactNativeWebView.postMessage(JSON.stringify(m)); };
-  var ready = false, ink = null, snapAt = 0, busy = false, flying = false, at = -1;
+  var ready = false, ink = null, snapAt = 0, busy = false, flying = false, at = -1, place = null;
   var sc = document.createElement('canvas');
   var send = function (blob, t0) {
     var r = new FileReader();
@@ -92,6 +97,8 @@ const WATCH = `(function () {
     var due = Date.now() - snapAt > 2000;
     var i = window.__ink;
     if (i && i.dark !== ink) { ink = i.dark; post({ ink: i.dark ? 'light' : 'dark' }); due = true; }
+    var info = window.__info;
+    if (info && info.place && info.place !== place) { place = info.place; post({ place: place }); due = true; }
     var st = typeof state !== 'undefined' ? state : null;
     if (st) {
       var f = !!st.fly;
@@ -103,12 +110,23 @@ const WATCH = `(function () {
   }, 250);
 })(); true;`;
 
-export const Places = forwardRef<PlacesHandle, { onReady: () => void; onTone: (t: Tone) => void; onSnap: (uri: string) => void; onFail: () => void }>(
-  function Places({ onReady, onTone, onSnap, onFail }, ref) {
+// One place on or back. Not during a flight (finishing a workout); the page's own place buttons do the same.
+const STEP = (by: 1 | -1) => `(function () {
+  if (typeof state === 'undefined' || typeof PLACES === 'undefined' || state.fly) return;
+  var n = PLACES.length, i = (((state.at || 0) + ${by}) % n + n) % n;
+  state.at = i;
+  try { localStorage.setItem('aven-journey3', JSON.stringify({ sessions: state.sessions, week: state.week, at: i })); } catch (e) {}
+})(); true;`;
+
+export const Places = forwardRef<PlacesHandle, {
+  onReady: () => void; onTone: (t: Tone) => void; onSnap: (uri: string) => void; onPlace: (name: string) => void; onFail: () => void;
+}>(
+  function Places({ onReady, onTone, onSnap, onPlace, onFail }, ref) {
     const web = useRef<WebView>(null);
     useImperativeHandle(ref, () => ({
       finishWorkout: () => web.current?.injectJavaScript(`document.getElementById('fin').click(); true;`),
       pause: (p) => web.current?.injectJavaScript(`window.__avenPause && window.__avenPause(${p}); true;`),
+      step: (by) => web.current?.injectJavaScript(STEP(by)),
     }));
     return (
       <AndroidWebView
@@ -123,8 +141,9 @@ export const Places = forwardRef<PlacesHandle, { onReady: () => void; onTone: (t
         injectedJavaScript={WATCH}
         onMessage={(e: WebViewMessageEvent) => {
           try {
-            const m = JSON.parse(e.nativeEvent.data) as { ready?: boolean; ink?: Tone; snap?: string; ms?: number };
+            const m = JSON.parse(e.nativeEvent.data) as { ready?: boolean; ink?: Tone; snap?: string; ms?: number; place?: string };
             if (m.ready) onReady();
+            if (m.place) onPlace(m.place);
             if (m.ink) onTone(m.ink);
             if (m.snap) { onSnap(m.snap); console.log(`places still: ${m.ms} ms`); }
           } catch { /* not ours */ }

@@ -4,7 +4,7 @@
  * moment (time of day, training or rest, how far food and water are), as Omar asked on 3 Dec: "the brief is dynamic,
  * you know, based on what's going on". Written by rules for now; the Coach writes it once it is in the app.
  */
-import type { HomeNumbers } from './numbers';
+import { EXAMPLE, type HomeNumbers } from './numbers';
 
 export type Sky = 'morning' | 'day' | 'evening';
 
@@ -50,7 +50,7 @@ export function moment({ d, hour, when }: MomentInput): Moment {
       when, sky, d,
       title: `${w.name} is still ahead.`,
       body: behind
-        ? `You have ${n(d.kcalLeft)} kcal to eat and you're only ${n(d.protein)} g into your protein, so eat something before you train.`
+        ? `You have ${n(d.kcalLeft)} kcal to eat and ${d.protein > 0 ? `you're only ${n(d.protein)} g into your protein` : 'no protein in yet'}, so eat something before you train.`
         : `You've eaten well, so you're ready for it. ${w.detail}.`,
       next: behind
         ? { label: 'Next', title: `A snack before ${w.name}`, detail: 'Yoghurt and a banana, about 300 kcal', action: 'Log food' }
@@ -92,13 +92,22 @@ export function moment({ d, hour, when }: MomentInput): Moment {
   };
 }
 
-/** Example moments Omar can tap through, so he can see the brief change through a day without waiting for it. */
+/**
+ * Example moments Omar can tap through, so he can see the brief change through a day without waiting for it. Each is a
+ * day with something in it (a share of his own goals eaten and drunk), so the widgets under it have something to draw;
+ * with nothing logged they all read 0 (his phone, 6 Dec). His own weigh-ins are kept when there are any.
+ */
 export function exampleMoments(d: HomeNumbers): Moment[] {
   const pull = d.workout ?? { name: 'Pull', detail: '5 exercises · about 25 min' };
+  const body = d.weights.length >= 2 ? {} : { weightKg: EXAMPLE.weightKg, weights: EXAMPLE.weights };
+  const day = (eaten: number, protein: number, water: number) => ({
+    kcalLeft: Math.round(d.kcalGoal * (1 - eaten)), protein: Math.round(d.proteinGoal * protein),
+    waterMl: Math.round((d.waterGoalMl * water) / 250) * 250,
+  });
   return [
-    moment({ d: { ...d, workout: pull, kcalLeft: d.kcalGoal, protein: 0, trainedToday: false, weighedToday: false }, hour: 8, when: 'Example · 08:10' }),
-    moment({ d: { ...d, workout: pull, trainedToday: false }, hour: 15, when: 'Example · 15:30' }),
-    moment({ d: { ...d, workout: pull, kcalLeft: 620, protein: 120, trainedToday: true }, hour: 20, when: 'Example · 20:15' }),
-    moment({ d: { ...d, workout: null, sport: null, waterMl: 750, trainedToday: false }, hour: 13, when: 'Example · rest day, 13:00' }),
+    moment({ d: { ...d, ...body, workout: pull, ...day(0, 0, 0), trainedToday: false, weighedToday: false }, hour: 8, when: 'Example · 08:10' }),
+    moment({ d: { ...d, ...body, workout: pull, ...day(0.3, 0.35, 0.4), trainedToday: false, weighedToday: true }, hour: 15, when: 'Example · 15:30' }),
+    moment({ d: { ...d, ...body, workout: pull, ...day(0.75, 0.75, 0.8), trainedToday: true, weighedToday: true }, hour: 20, when: 'Example · 20:15' }),
+    moment({ d: { ...d, ...body, workout: null, sport: null, ...day(0.45, 0.4, 0.45), trainedToday: false, weighedToday: true }, hour: 13, when: 'Example · rest day, 13:00' }),
   ];
 }

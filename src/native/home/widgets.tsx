@@ -110,9 +110,6 @@ function Digit({ d, at, lh, size, style, arrived }: { d: number; at: number; lh:
 
 /** A label and value over a slim bar that fills as its widget arrives. */
 export function Level({ ink, part, label, value, goal, unit, digits = 0 }: { ink: Ink; part: Part; label: string; value: number; goal: number; unit: string; digits?: number }) {
-  const share = goal > 0 ? Math.min(1, Math.max(0, value / goal)) : 0;
-  const arrived = useArrived();
-  const fill = useAnimatedStyle(() => ({ transform: [{ scaleX: arrived ? easeOut((arrived.value - 0.35) / 0.65) : 1 }] }));
   return (
     <View style={{ flex: 1, gap: 8 }}>
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' }}>
@@ -121,9 +118,19 @@ export function Level({ ink, part, label, value, goal, unit, digits = 0 }: { ink
           {fmt(value, digits)}<Text style={{ color: ink.faint }}> / {fmt(goal, digits)}{unit}</Text>
         </Text>
       </View>
-      <View style={{ height: 5, borderRadius: 2.5, backgroundColor: ink.track, overflow: 'hidden' }}>
-        <Animated.View style={[{ width: `${share * 100}%`, height: 5, borderRadius: 2.5, backgroundColor: DATA[part].fill, transformOrigin: 'left center' }, fill]} />
-      </View>
+      <Bar ink={ink} part={part} share={goal > 0 ? value / goal : 0} />
+    </View>
+  );
+}
+
+/** A slim bar in the part's colour that fills to `share` as its widget arrives. */
+export function Bar({ ink, part, share, thick = 5 }: { ink: Ink; part: Part; share: number; thick?: number }) {
+  const arrived = useArrived();
+  const fill = useAnimatedStyle(() => ({ transform: [{ scaleX: arrived ? easeOut((arrived.value - 0.35) / 0.65) : 1 }] }));
+  const w = Math.min(1, Math.max(0, share)) * 100;
+  return (
+    <View style={{ height: thick, borderRadius: thick / 2, backgroundColor: ink.track, overflow: 'hidden' }}>
+      <Animated.View style={[{ width: `${w}%`, height: thick, borderRadius: thick / 2, backgroundColor: DATA[part].fill, transformOrigin: 'left center' }, fill]} />
     </View>
   );
 }
