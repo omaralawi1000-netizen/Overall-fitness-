@@ -28,14 +28,35 @@ function scripted(replies: (ModelReply | null)[]) {
 const say = (s: string, actions: ModelReply['actions'] = []): ModelReply => ({ say: s, actions });
 
 describe('the send path: route → brain → checks → actions', () => {
+  it.each([
+    ['How much sleep have I logged?', 'You logged 7.5 hours overnight, from 23:30 to 07:00.'],
+    ["I've eaten lunch. My first match starts in twenty minutes. What do I do about food?", 'Take small sips of water. Pack a snack for between matches.'],
+    ["I felt ill Monday. I'm well again and want to resume my usual gym day.", 'Ease back in on your usual gym day now you feel well. Start with a comfortable warm-up.'],
+  ])('keeps a responsive first answer to %s', async (text, answer) => {
+    const f = await person();
+    const m = scripted([say(answer)]);
+    const r = await send(f.e, newTalk(), text, { ask: m.ask, now: f.c.now(), tz: TZ, lang: 'en' });
+    expect(r.ok && r.answer.shown.text).toBe(answer);
+    expect(m.calls).toHaveLength(1);
+  });
+  it('sends a message about chest pain to the brain like any other, with no automatic emergency reply (rules as on main)', async () => {
+    const f = await person();
+    const m = scripted([say('Train after your main sleep. With chest pain right now, stop and rest first.'), say('Train after your main sleep. With chest pain right now, stop and rest first.')]);
+    const r = await send(f.e, newTalk(), 'When should I train after a night shift? I also nearly fainted and my chest hurts now.', { ask: m.ask, now: f.c.now(), tz: TZ, lang: 'en' });
+    if (!r.ok) throw new Error(r.error);
+    expect(r.answer.model).not.toBe('on-device');
+    expect(m.calls.length).toBeGreaterThan(0);
+    expect(r.answer.shown.text).not.toMatch(/emergency number/i);
+  });
   it('an everyday message goes to the quick brain with its rulebook, and the talk remembers it', async () => {
     const f = await person();
     const m = scripted([say('Keep the 2,800 kcal and add a protein snack after training.')]);
     const talk = newTalk();
-    const r = await send(f.e, talk, 'should I eat more before training?', { ask: m.ask, now: f.c.now(), tz: TZ, lang: 'en' });
+    const r = await send(f.e, talk, 'I feel weird today lol', { ask: m.ask, now: f.c.now(), tz: TZ, lang: 'en' });
     expect(r.ok).toBe(true);
     if (!r.ok) return;
-    expect(m.calls[0].model).toBe('claude-haiku-5-5');
+    expect(r.answer.tier).toBe('quick');
+    expect(m.calls[0].model).toBe(COACH_BRAINS.quick);
     expect(m.calls[0].system.startsWith(rulesForTier('quick'))).toBe(true);
     expect(r.answer.shown.text).toBe('Keep the 2,800 kcal and add a protein snack after training.');
     expect(talk.convo.map((t) => t.role)).toEqual(['person', 'coach']);
@@ -196,7 +217,7 @@ describe('the send path: route → brain → checks → actions', () => {
     expect(f.e.all('food')).toHaveLength(1);
   });
 
-  it('the same two messages as 1 Dec: the food-log question goes with the dinner, not with "skip legs", and legs are skipped with Undo', async () => {
+  it('the same two messages as 1 Dec: the food-log question goes with the dinner, not with "skip legs", and the tentative skip stays an offer', async () => {
     const f = await person();
     await f.e.commit({ type: 'setup', label: 'setup', ops: [
       { op: 'create', record: { id: 'r-up', kind: 'routine', name: 'Upper', items: [] } as NewRecord },
@@ -211,10 +232,12 @@ describe('the send path: route → brain → checks → actions', () => {
     const talk = newTalk();
     const a = await send(f.e, talk, 'Had pasta with chicken for dinner', { ask: m.ask, now: f.c.now(), tz: TZ, lang: 'en' });
     expect(a.ok).toBe(true);
-    expect(m.calls[0].system).toContain('Logged food averages 850 kcal');
+    expect(m.calls[0].system).toContain('coverage is partial');
+    expect(m.calls[0].system).not.toContain('850 kcal');
     const b = await send(f.e, talk, "I'm thinking of skipping legs for a month to focus on upper body", { ask: m.ask, now: f.c.now(), tz: TZ, lang: 'en' });
-    expect(m.calls[1].system).not.toContain('Logged food averages');
-    expect(b.ok && b.answer.shown.did.map((d) => d.label)).toEqual(['skipped Legs ×4 (Thu 5 Nov – Thu 26 Nov)']);
+    expect(m.calls[1].system).not.toContain('coverage is partial');
+    expect(b.ok && b.answer.shown.did).toEqual([]);
+    expect(b.ok && b.answer.shown.offers.map((d) => d.label)).toEqual(['skipped Legs ×4 (Thu 5 Nov – Thu 26 Nov)']);
     expect(b.ok && b.answer.shown.text).not.toMatch(/everything you eat|can't remove/);
   });
 
@@ -239,7 +262,7 @@ describe('the send path: route → brain → checks → actions', () => {
     const f = await person();
     const m = scripted([say('Logged 500 ml.', [{ how: 'do', name: 'log_water', ml: 500 }]), say('Spread it over the morning.')]);
     const talk = newTalk();
-    const r = await send(f.e, talk, 'log 500 ml water', { ask: m.ask, now: f.c.now(), tz: TZ, lang: 'en' });
+    const r = await send(f.e, talk, 'log 500 ml water and tell me when to drink more', { ask: m.ask, now: f.c.now(), tz: TZ, lang: 'en' });
     if (!r.ok) throw new Error(r.error);
     expect(f.e.all('water')).toHaveLength(1);
     expect(r.answer.shown.did[0].undo).toBe(true);

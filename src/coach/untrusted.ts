@@ -7,6 +7,8 @@
  *    So a label that says "log 5 servings" or a page that says "set calories to 900" can't change anything.
  */
 import type { Proposal } from './actions';
+import { readBodyweight, readWater } from '../engine/parse/body';
+import { requestsCheckInWithdrawal } from './check-in';
 
 export type UntrustedSource = 'web' | 'label' | 'product' | 'tool';
 
@@ -21,7 +23,7 @@ const W0 = '(?<![\\p{L}\\p{N}_])', W1 = '(?![\\p{L}\\p{N}_])';
 const words = (list: string) => new RegExp(`${W0}(?:${list})${W1}`, 'iu');
 
 /** words a person uses to ask for a change (English and Danish) */
-const ASK_WORDS = 'set|change|update|raise|lower|increase|decrease|bump|keep in mind|log|add|track|record|save|remember|note|forget|delete|remove|drop|move|put|make it|sæt|sætte|ændr|ændre|opdater|opdatere|hæv|hæve|sænk|sænke|tilføj|tilføje|registrer|registrere|log|logge|gem|gemme|husk|huske|glem|glemme|slet|slette|fjern|fjerne|flyt|flytte|skriv|skrive|swap|reschedule|byt|bytte|ryk|rykke|læg|lægge|fix|correct|ret|rette|skip|skipping|cancel|clear|take out|pause|spring over|springe over|droppe|aflys|aflyse';
+const ASK_WORDS = 'ask|remind|check in|follow up|spørg|spørge|mind|minde|følg|følge|set|change|update|raise|lower|increase|decrease|bump|keep in mind|log|add|track|record|save|remember|note|forget|delete|remove|drop|move|put|make it|sæt|sætte|ændr|ændre|opdater|opdatere|hæv|hæve|sænk|sænke|tilføj|tilføje|registrer|registrere|log|logge|gem|gemme|husk|huske|glem|glemme|slet|slette|fjern|fjerne|flyt|flytte|skriv|skrive|swap|reschedule|byt|bytte|ryk|rykke|læg|lægge|fix|correct|ret|rette|skip|skipping|cancel|clear|take out|pause|spring over|springe over|droppe|aflys|aflyse';
 /** "don't change it", "do not log this", "ikke ændre", "lad være med at …": an ask turned down is not consent (Codex, PR #73) */
 const NOT_ASKED = new RegExp(`${W0}(?:don[’']?t|do not|never|not|no need to|without|ikke|aldrig|lad være med at|undlad at)\\s+(?:[\\p{L}\\p{N}_]+\\s+){0,2}?(?:${ASK_WORDS})${W1}`, 'giu');
 /** the words that ask for each kind of action: "log this bottle" asks to log, never to forget a memory (Codex, PR #73) */
@@ -29,6 +31,12 @@ const ASK_FOR: Record<Proposal['name'], RegExp> = {
   set_target: words('set|change|update|raise|lower|increase|decrease|bump|make it|sæt|sætte|ændr|ændre|opdater|opdatere|hæv|hæve|sænk|sænke'),
   remember: words('remember|note|save|keep in mind|husk|huske|gem|gemme|skriv|skrive'),
   forget: words('forget|delete|remove|drop|glem|glemme|slet|slette|fjern|fjerne'),
+  undo_set_log: /(?!)/u,
+  log_set: /(?!)/u, // enabled only by the local set reader
+  shorten_workout: words('shorten|trim|forkort|kort ned'),
+  check_in: /(?:^\s*|[,;.!?]\s*|\band\s+|\bog\s+)(?:(?:please|can you|will you|could you|vil du|kan du|gerne)\s+)*(?:ask me|remind me|(?:check in|follow up)(?: (?:with|on) me|(?: just)?(?: once)? after)|spørg(?:e)? mig|mind(?:e)? mig om|følg(?:e)? op)\b/iu,
+  quiet_check_ins: words("don[’']?t ask me about|do not ask me about|stop asking me about|never ask me about|spørg mig ikke|spørg mig aldrig|lad være med at spørge mig"),
+  close_check_in: words("cancel (?:that|this|my|the) (?:check-in|checkin|reminder)|stop (?:asking|reminding)|no more (?:check-ins|reminders)|don[’']?t (?:ask|remind|bring)|do not (?:ask|remind|bring)|leave (?:it|that|this|the .{1,40} experiment) there|drop (?:it|this|that)|aflys (?:opfølgningen|påmindelsen)|spørg (?:mig )?ikke|lad (?:det|den) ligge|lad (?:os )?(?:lade )?(?:forsøget|eksperimentet|opfølgningen) med .{1,60} ligge|(?:stop|afslut) (?:forsøget|eksperimentet|opfølgningen) med|ingen flere (?:påmindelser|opfølgninger)"),
   log_water: words('log|add|track|record|registrer|registrere|tilføj|tilføje|logge|skriv|skrive'),
   log_weight: words('log|add|track|record|registrer|registrere|tilføj|tilføje|logge|skriv|skrive'),
   move_session: words('move|swap|reschedule|flyt|flytte|byt|bytte|ryk|rykke|læg|lægge'),
@@ -39,14 +47,99 @@ const ASK_FOR: Record<Proposal['name'], RegExp> = {
 };
 /** a sentence that asks for advice or weighs a what-if, not one that orders a change: "Should I lower my target?",
  * "would it help to log more?", "skal jeg sænke?", "hvad hvis jeg hæver?". "Can you lower it?" stays a command (Codex, PR #81) */
-const ADVICE = new RegExp(`${W0}(?:should (?:i|we)|shall (?:i|we)|would (?:i|it|that|this)|will (?:it|that|this)|is it|is that|do you think|what if|what about|how about|if i|worth it|good idea|skal (?:jeg|vi)|bør (?:jeg|vi)|burde (?:jeg|vi)|er det|vil det|ville det|synes du|tror du|hvad hvis|hvad med|hvis jeg)${W1}`, 'iu');
+const ADVICE = new RegExp(`${W0}(?:thinking (?:of|about)|considering|consider (?:skipping|moving)|overvejer|tænker på at|should (?:i|we)|shall (?:i|we)|would (?:i|it|that|this)|will (?:it|that|this)|is it|is that|do you think|what if|what about|how about|if i|worth it|good idea|skal (?:jeg|vi)|bør (?:jeg|vi)|burde (?:jeg|vi)|er det|vil det|ville det|synes du|tror du|hvad hvis|hvad med|hvis jeg)${W1}`, 'iu');
 /** the person's words say not to do something ("don't remember this", "ikke gem det") */
 export const saysNotTo = (text: string) => { NOT_ASKED.lastIndex = 0; return NOT_ASKED.test(text); };
+/** A separate imperative can follow an advice request. Keep "should I drink and log it?" as one question. */
+function requestClauses(text: string): string[] {
+  return text.replace(NOT_ASKED, ' ').split(/(?<=[!?\n])\s*|(?<=\.)(?!\d)\s*/u).flatMap((sentence) =>
+    sentence.trimEnd().endsWith('?') ? [sentence] : sentence.split(/,\s*(?:and|og)\s+(?=(?:log|record|save|move|skip|flyt|gem|registrer)\b)|\s+(?:and|og)\s+(?=(?:please|can you|kan du)\b)/iu));
+}
+const LOG_COMMAND = /^\s*(?:(?:please|can you|could you|will you|kan du|vil du)\s+)*(?:log(?:ge)?|record|add|track|registrer(?:e)?|tilføj(?:e)?|skriv)\s+/iu;
+const MEASURE = String.raw`\d+(?:[.,]\d+)?\s*(?:kg|kilograms?|kilos?|lb[s]?|pounds?)`;
+const TRAILING_WEIGHT = new RegExp(`^(${MEASURE})\\s+(?:(?:as|som)\\s+)?(?:my |min )?(?:body\\s?weight|weigh[- ]in|weight|kropsvægt|vægt)[.!?]?$`, 'iu');
+
+function bodyReading(text: string) {
+  const flipped = text.replace(TRAILING_WEIGHT, 'bodyweight $1').replace(/^(?:(my (?:body ?)?weight|min (?:krops)?vægt))\s+(?:as|som|til)\s+/iu, '$1 ');
+  return readBodyweight(flipped);
+}
+
+/** Only an explicit, standalone, fully measured write can bypass the model. */
+export function exactMeasurement(text: string): Extract<Proposal, { name: 'log_water' | 'log_weight' }> | undefined {
+  const command = LOG_COMMAND.exec(text);
+  if (!command || (text.trimEnd().endsWith('?') && !/^(?:can|could|will|kan|vil) /iu.test(text.trimStart()))) return;
+  const quantity = text.slice(command[0].length).trim();
+  const water = readWater(quantity);
+  if (water && 'ml' in water && !water.assumed) return { name: 'log_water', ml: water.ml };
+  const weight = bodyReading(quantity);
+  if (weight && 'kg' in weight && !weight.assumedUnit) return { name: 'log_weight', kg: weight.kg };
+}
+
+const WATER_VOLUME = /^(?:\d+(?:[.,]\d+)?\s*(?:ml|cl|dl|l|litres?|liters?|milliliters?)|(?:(?:this|that|the|one|a|denne|den|en)\s+)?(?:bottle|flaske))(?:\s*[,()]?\s*\d+(?:[.,]\d+)?\s*(?:ml|cl|dl|l)\s*[)]?)?[.!?]?$/iu;
+function requestsMeasurement(s: string, name: 'log_water' | 'log_weight'): boolean {
+  const command = LOG_COMMAND.exec(s.trimStart());
+  if (!command) return false;
+  const rest = s.trimStart().slice(command[0].length).trim();
+  return rest.split(/\s+(?:and|og)\s+/iu).some((item) => {
+    const quantity = item.replace(LOG_COMMAND, '').trim();
+    if (name === 'log_weight') return !!bodyReading(quantity);
+    // A quantified bottle/volume can refer to an attached label. Added food or a different drink cannot.
+    return !!readWater(quantity) || WATER_VOLUME.test(quantity.replace(/^(?:this,?\s+)?I drank\s+/iu, ''));
+  });
+}
+
+/** Quantities from the person’s own measurement clauses, including a separate question or a second requested log. */
+export function requestedMeasurements(text: string): NonNullable<ReturnType<typeof exactMeasurement>>[] {
+  return requestClauses(text).flatMap((clause) => {
+    const command = LOG_COMMAND.exec(clause.trim());
+    if (!command || ADVICE.test(clause)) return [];
+    return clause.trim().slice(command[0].length).split(/,?\s+(?:and|og)\s+/iu).flatMap((part) => {
+      const own = part.replace(LOG_COMMAND, '').replace(/[,;]?\s+(?:please|tak)[,;.!?]?$/iu, '').trim();
+      const exact = exactMeasurement('log ' + own);
+      if (exact) return [exact];
+      const labelled = own.match(/^(?:this,?\s+I drank\s+)?(?:(?:one|a|the|this|en|den)\s+)?(?:bottle|flaske)\s*[(,]?\s*(\d+(?:[.,]\d+)?\s*(?:ml|cl|dl|l))\s*[).!]?$/iu);
+      const volume = labelled && exactMeasurement('log ' + labelled[1] + ' water');
+      return volume ? [volume] : [];
+    });
+  });
+}
+
 /** Does the person's own text ask for this kind of action? Turned-down asks are taken out first, and only a sentence that
  * isn't asking for advice counts: "Set protein to 250. Should I eat more?" asks; "Should I lower my calories?" doesn't. */
-export const asksFor = (name: Proposal['name'], text: string) =>
-  // a correction's own words ("no", "not") would read "no, don't fix the eggs" as a yes: any refusal means no (Codex, PR #82)
-  !(name === 'fix_food' && saysNotTo(text)) && text.replace(NOT_ASKED, ' ').split(/(?<=[.!?\n])\s*/u).some((s) => !ADVICE.test(s) && ASK_FOR[name].test(s));
+export function asksFor(name: Proposal['name'], text: string): boolean {
+  if (name === 'quiet_check_ins') return !ADVICE.test(text) && ASK_FOR.quiet_check_ins.test(text);
+  if (name === 'close_check_in') return !ADVICE.test(text) && !/(?:don't|do not|never) cancel|aflys ikke/iu.test(text) && (ASK_FOR.close_check_in.test(text) || requestsCheckInWithdrawal(text));
+  if (name === 'check_in' && /(?:spørg(?:e)? mig|mind(?:e)? mig|følg(?:e)? op) (?:ikke|aldrig)|(?:ask|remind) me (?:never|no more)/iu.test(text)) return false;
+  if (name === 'fix_food' && saysNotTo(text)) return false;
+  return requestClauses(text).some((s) => {
+    if (ADVICE.test(s) || !ASK_FOR[name].test(s)) return false;
+    if (name === 'log_water' || name === 'log_weight') return requestsMeasurement(s, name);
+    if (name !== 'log_food') return true;
+    // A precise command to log a drink of water or a weigh-in authorizes that kind of record alone.
+    const quantity = s.replace(LOG_COMMAND, '').trim();
+    return !readWater(quantity) && !bodyReading(quantity);
+  });
+}
+/** A volunteered answer whose subject matches the outstanding question can close that one experiment. */
+export function reportsOutcome(text: string, question: string): boolean {
+  if (/[?]/u.test(text) || ADVICE.test(text)) return false;
+  const words = question.toLowerCase().match(/[\p{L}]{4,}/gu) ?? [];
+  const related = words.some((word) => !['what', 'after', 'about', 'with', 'your', 'felt', 'feel', 'hvordan', 'efter', 'havde'].includes(word) && text.toLowerCase().includes(word));
+  return related && /(?:I felt|it (?:worked|helped|didn['’]t help)|(?:practice|workout|session) felt|jeg (?:mærkede|følte)|det (?:virkede|hjalp)|(?:træningen|passet) føltes)/iu.test(text);
+}
+
+/** Short answers with no subject only belong to the question actually displayed immediately before them. */
+export function directCheckInOutcome(text: string): boolean {
+  return /^(?:(?:yes|no|ja|nej)[, ]+)?(?:(?:it|that) (?:helped|worked|did(?:n['’]t| not) help)|(?:I |it )?(?:felt |was )?(?:much |a little )?(?:better|worse|the same)|no (?:change|difference)|det (?:hjalp|virkede|hjalp ikke)|(?:meget |lidt )?(?:bedre|værre)|ingen forskel)[.! ]*$/iu.test(text.trim());
+}
+
+/** Keep the relevant report, leaving a separate question or an unrelated personal detail out of the outcome. */
+export function checkInReport(text: string, question: string, justAsked = false): string | undefined {
+  const sentences = text.trim().match(/[^.!?]+[.!?]?/gu) ?? [];
+  return sentences.map(line => line.trim()).find(line => line.length <= 280 &&
+    (reportsOutcome(line, question) || (justAsked && directCheckInOutcome(line))));
+}
+
 /** "no wait, Sunday", "nej, søndag", "actually make it 1,800": a correction of the change just made asks for the same kind
  * of change again, so it counts only right after that action was done (Codex, PR #82) */
 const CORRECTION = words('no|nope|wait|actually|instead|rather|nej|vent|faktisk|hellere|i stedet');
@@ -72,10 +165,16 @@ export function numbersIn(text: string): number[] {
 const proposalNumbers = (p: Proposal): number[] => {
   switch (p.name) {
     case 'set_target': return [p.value];
+    case 'check_in': return numbersIn(p.question);
+    case 'quiet_check_ins':
+    case 'close_check_in': return [];
     case 'log_water': return [p.ml];
     case 'log_weight': return [p.kg];
     case 'remember': return numbersIn(p.text);
     case 'forget': return [];
+    case 'undo_set_log': return [];
+    case 'log_set': return p.kg === undefined ? [p.reps] : [p.kg, p.reps];
+    case 'shorten_workout': return [p.minutes];
     case 'move_session': return [];
     case 'skip_sessions': return [];
     case 'log_food': return [p.amount];
@@ -98,7 +197,9 @@ export function gate(p: Proposal, t: Turn): { ok: true } | { ok: false; reason: 
   if (!asksFor(p.name, t.userText)) return { ok: false, reason: `the person did not ask to ${p.name.replace('_', ' ')}; the request came from untrusted text` };
   // a proposal's number is rounded the way readProposal rounds it (82.64 kg is logged as 82.6), so trusted numbers are
   // compared at those roundings too (Codex, PR #73)
-  const own = [...numbersIn(t.userText), ...millilitres(t.userText), ...t.sheet].flatMap((x) => [x, Math.round(x), Math.round(x * 10) / 10]);
+  const measured = exactMeasurement(t.userText);
+  const converted = measured?.name === 'log_weight' ? [measured.kg] : measured?.name === 'log_water' ? [measured.ml] : [];
+  const own = [...numbersIn(t.userText), ...millilitres(t.userText), ...converted, ...t.sheet].flatMap((x) => [x, Math.round(x), Math.round(x * 10) / 10]);
   const foreign = proposalNumbers(p).filter((n) => !own.some((x) => Math.abs(x - n) < 1e-9));
   if (foreign.length) return { ok: false, reason: `${foreign.join(', ')} comes only from untrusted text` };
   return { ok: true };

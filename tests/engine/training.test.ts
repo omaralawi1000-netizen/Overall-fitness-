@@ -1,0 +1,346 @@
+import { afterEach, describe, expect, it } from 'vitest';
+import type { Engine } from '../../src/engine/engine';
+import type { AnyRecord, Plan, Routine, Session, WorkSet } from '../../src/engine/model';
+import type { NewRecord, Op } from '../../src/engine/plan';
+import {
+  addExercise, exerciseInfo, lastTime, moveExercise, newBest, nextSet, performances, priorFor, removeExercise, routineFor, routineList,
+  startRoutine, suggest, summarize, swapExercise, tally, valuesFor, warmupPlan,
+} from '../../src/engine/training';
+import { finishSession, setsOf, startSession, tickSet } from '../../src/engine/workout';
+import { fresh } from './helpers';
+
+const open: Engine[] = [];
+afterEach(() => { open.splice(0).forEach((e) => e.close()); });
+
+type Done = [kg: number, reps: number];
+const DAY = 86_400_000;
+
+/** A test database with a helper that writes a finished workout of one or more exercises. */
+async function gym() {
+  const f = await fresh();
+  open.push(f.e);
+  let n = 0;
+  const all = () => f.e.allRecords();
+  /** `plannedSets` working sets per exercise; `done` the ones ticked (fewer = cut short). */
+  const workout = async (o: { name?: string; routineId?: string; ex: Record<string, Done[]>; plannedSets?: number }) => {
+    f.c.tick(2 * DAY);
+    const day = new Date(f.c.now()).toISOString().slice(0, 10);
+    const slots = Object.entries(o.ex).map(([exerciseId, sets]) => ({ exerciseId, sets: Array.from({ length: Math.max(o.plannedSets ?? 0, sets.length) }, () => ({})) }));
+    const { id, ops } = startSession({ now: f.c.now(), day, name: o.name ?? 'Push', routineId: o.routineId, slots, id: `w${n++}` });
+    await f.e.commit({ type: 'session.start', label: 'start', ops });
+    for (const g of setsOf(all(), id)) {
+      const done = o.ex[g.slot.exerciseId];
+      for (let i = 0; i < done.length; i++) {
+        f.c.tick(60_000);
+        await f.e.commit({ type: 'set.tick', label: 'tick', ops: tickSet({ session: f.e.get<'session'>(id)!, set: g.sets[i], done: { kg: done[i][0], reps: done[i][1] }, now: f.c.now() }) });
+      }
+    }
+    await f.e.commit({ type: 'session.finish', label: 'finish', ops: finishSession(f.e.get<'session'>(id)!, f.c.now()) });
+    return id;
+  };
+  const put = (ops: Op[]) => f.e.commit({ type: 't', label: 't', ops });
+  return { ...f, all, workout, put };
+}
+
+const bench = (records: AnyRecord[] = []) => exerciseInfo('bench-press', records);
+
+describe('progression (ported from old Aven suggestProgression)', () => {
+  it('set 1 at the top of the range: one weight step on every set, reps back to the bottom', async () => {
+    const g = await gym();
+    await g.workout({ ex: { 'bench-press': [[80, 12], [80, 10], [80, 9]] } });
+    const s = suggest(bench(), performances(g.all(), 'bench-press'), { min: 8, max: 12 });
+    expect(s.kind).toBe('add-weight');
+    expect(s.sets).toEqual([{ reps: 8, kg: 82.5 }, { reps: 8, kg: 82.5 }, { reps: 8, kg: 82.5 }]);
+  });
+
+  it('dumbbells step 2 kg', async () => {
+    const g = await gym();
+    await g.workout({ ex: { 'db-bench-press': [[30, 12]] } });
+    expect(suggest(exerciseInfo('db-bench-press', []), performances(g.all(), 'db-bench-press'), { min: 8, max: 12 }).sets[0].kg).toBe(32);
+  });
+
+  it('otherwise: same weight, one more rep per set, never above the top', async () => {
+    const g = await gym();
+    await g.workout({ ex: { 'bench-press': [[80, 9], [80, 12], [80, 7]] } });
+    const s = suggest(bench(), performances(g.all(), 'bench-press'), { min: 8, max: 12 });
+    expect(s.kind).toBe('add-reps');
+    expect(s.sets.map((x) => x.reps)).toEqual([10, 12, 8]);
+    expect(s.sets.every((x) => x.kg === 80)).toBe(true);
+  });
+
+  it('set 1 under the bottom of the range: hold the weight', async () => {
+    const g = await gym();
+    await g.workout({ ex: { 'bench-press': [[80, 6], [80, 5]] } });
+    expect(suggest(bench(), performances(g.all(), 'bench-press'), { min: 8, max: 12 }).kind).toBe('hold');
+  });
+
+  it('a cut-short workout (under half the sets) is skipped', async () => {
+    const g = await gym();
+    await g.workout({ ex: { 'bench-press': [[80, 12], [80, 12], [80, 12]] } });
+    await g.workout({ ex: { 'bench-press': [[60, 5]] }, plannedSets: 4 });
+    expect(suggest(bench(), performances(g.all(), 'bench-press'), { min: 8, max: 12 }).sets[0]).toEqual({ reps: 8, kg: 82.5 });
+  });
+
+  it('three workouts without beating set 1 at one weight: stalled', async () => {
+    const g = await gym();
+    for (const r of [9, 9, 8, 9]) await g.workout({ ex: { 'bench-press': [[80, r]] } });
+    expect(suggest(bench(), performances(g.all(), 'bench-press'), { min: 8, max: 12 }).kind).toBe('stalled');
+  });
+
+  it('first time: the rep range only', () => {
+    expect(suggest(bench(), [], { min: 6, max: 10 })).toEqual({ kind: 'first', sets: [{ repMin: 6, repMax: 10 }] });
+  });
+
+  it('bodyweight: one more rep than last time', async () => {
+    const g = await gym();
+    await g.workout({ ex: { 'pull-up': [[0, 8], [0, 6]] } });
+    const s = suggest(exerciseInfo('pull-up', []), performances(g.all(), 'pull-up'), { min: 8, max: 12 });
+    expect(s.sets.map((x) => x.reps)).toEqual([9, 7]);
+  });
+});
+
+describe('starting a routine', () => {
+  const routine: Routine = { id: 'r1', kind: 'routine', name: 'Push', v: 1, at: 0, tz: 'UTC', source: 'tap', createdAt: 0, updatedAt: 0, rev: 1,
+    items: [{ id: 'i1', exerciseId: 'bench-press', warmupSets: 1, workingSets: 3, repMin: 8, repMax: 12, restSec: 150 }, { id: 'i2', exerciseId: 'pull-up', warmupSets: 0, workingSets: 2, repMin: 6, repMax: 10, restSec: 90 }] };
+
+  it('aims every working set at today\'s suggestion and keeps the warm-up empty', async () => {
+    const g = await gym();
+    await g.workout({ ex: { 'bench-press': [[80, 12], [80, 11], [80, 10]] } });
+    const { id, ops } = startRoutine({ routine, records: g.all(), now: g.c.now(), day: '2026-11-20' });
+    await g.put(ops);
+    const groups = setsOf(g.all(), id);
+    expect(groups.map((x) => [x.slot.exerciseId, x.slot.restSec, x.sets.length])).toEqual([['bench-press', 150, 4], ['pull-up', 90, 2]]);
+    expect(groups[0].sets[0]).toMatchObject({ type: 'warmup' });
+    expect(groups[0].sets[0].planned).toEqual({ kg: 42.5, reps: 10 });
+    expect(groups[0].sets[1].planned).toEqual({ repMin: 8, repMax: 12, reps: 8, kg: 82.5 });
+    expect(groups[1].sets[0].planned).toEqual({ repMin: 6, repMax: 10 });
+    expect(g.e.get<'session'>(id)).toMatchObject({ name: 'Push', routineId: 'r1', state: 'active' });
+  });
+
+  it('added weight on a bodyweight move warms up too; an assisted move never ramps its help down', async () => {
+    const g = await gym();
+    await g.workout({ ex: { 'pull-up': [[20, 8], [20, 8]] } });
+    const r: Routine = { ...routine, items: [{ id: 'i1', exerciseId: 'pull-up', warmupSets: 1, workingSets: 1, repMin: 6, repMax: 10, restSec: 90 }] };
+    const { id, ops } = startRoutine({ routine: r, records: g.all(), now: g.c.now(), day: '2026-11-20' });
+    await g.put(ops);
+    const [grp] = setsOf(g.all(), id);
+    expect(grp.sets[0].planned?.kg).toBeGreaterThan(0);
+    expect(grp.sets[0].planned!.kg!).toBeLessThan(grp.sets[1].planned!.kg!);
+    await g.put(finishSession(g.e.get<'session'>(id)!, g.c.now()));
+    await g.workout({ ex: { 'assisted-pull-up': [[40, 8]] } });
+    const a = startRoutine({ routine: { ...r, items: [{ ...r.items[0], exerciseId: 'assisted-pull-up' }] }, records: g.all(), now: g.c.now(), day: '2026-11-21' });
+    await g.put(a.ops);
+    expect(setsOf(g.all(), a.id)[0].sets[0].planned).toBeUndefined();
+  });
+
+  it('the routine list puts the most recently done first and leaves the Coach\'s one-offs out', async () => {
+    const g = await gym();
+    const mk = (id: string, name: string, oneOff?: string): Op => ({ op: 'create', record: { id, kind: 'routine', name, items: [], ...(oneOff ? { oneOff } : {}) } as NewRecord });
+    await g.put([mk('a', 'Arms'), mk('b', 'Back'), mk('c', 'Coach day', '2026-11-30')]);
+    await g.workout({ routineId: 'b', ex: { 'pull-up': [[0, 5]] } });
+    expect(routineList(g.all()).map((r) => r.id)).toEqual(['b', 'a']);
+  });
+});
+
+describe("today's routine from the plan", () => {
+  const base = (p: Partial<Plan>): AnyRecord[] => [
+    ...['push', 'pull', 'legs'].map((id) => ({ id, kind: 'routine', name: id, items: [] }) as unknown as Routine),
+    { id: 'plan', kind: 'plan', mode: 'weekly', weekly: {}, rotation: { order: [], pointer: 0, perWeek: 3 }, overrides: [], cleared: [], activities: {}, ...p } as unknown as Plan,
+  ];
+  it('weekly: the weekday\'s routine (2026-12-07 is a Monday)', () => {
+    expect(routineFor(base({ weekly: { 1: 'push', 2: 'pull' } }), '2026-12-07')?.id).toBe('push');
+    expect(routineFor(base({ weekly: { 1: 'push' } }), '2026-12-08')).toBeNull();
+  });
+  it('a moved day wins, a cleared day is a rest day', () => {
+    expect(routineFor(base({ weekly: { 1: 'push' }, overrides: [{ date: '2026-12-07', routineId: 'legs' }] }), '2026-12-07')?.id).toBe('legs');
+    expect(routineFor(base({ weekly: { 1: 'push' }, cleared: ['2026-12-07'] }), '2026-12-07')).toBeNull();
+  });
+  it('rotation: the one the pointer is on; a deleted routine drops out', () => {
+    expect(routineFor(base({ mode: 'rotation', rotation: { order: ['push', 'gone', 'legs'], pointer: 1, perWeek: 3 } }), '2026-12-07')?.id).toBe('legs');
+  });
+});
+
+describe('new bests while lifting', () => {
+  it('heavier than ever is a best; the first time an exercise is done is not', () => {
+    expect(newBest('weightReps', { kg: 85, reps: 5 }, [{ kg: 80, reps: 8 }])).toEqual({ kind: 'kg', kg: 85, reps: 5 });
+    expect(newBest('weightReps', { kg: 85, reps: 5 }, [])).toBeNull();
+  });
+  it('more reps than ever at this weight or heavier', () => {
+    expect(newBest('weightReps', { kg: 80, reps: 9 }, [{ kg: 80, reps: 8 }, { kg: 70, reps: 12 }])).toEqual({ kind: 'reps', kg: 80, reps: 9 });
+    expect(newBest('weightReps', { kg: 80, reps: 8 }, [{ kg: 85, reps: 8 }])).toBeNull();
+  });
+  it('assisted: more reps than ever; duration: longer than ever', () => {
+    expect(newBest('assisted', { kg: 20, reps: 10 }, [{ kg: 30, reps: 8 }])?.kind).toBe('reps');
+    expect(newBest('duration', { durationSec: 70 }, [{ durationSec: 60 }])).toEqual({ kind: 'duration', durationSec: 70 });
+  });
+  it("today's earlier sets count, the set itself and the workout in progress do not count as history", async () => {
+    const g = await gym();
+    await g.workout({ ex: { 'bench-press': [[80, 8]] } });
+    const { id, ops } = startSession({ now: g.c.now(), day: '2026-11-20', name: 'Push', slots: [{ exerciseId: 'bench-press', sets: [{}, {}] }] });
+    await g.put(ops);
+    const [grp] = setsOf(g.all(), id);
+    await g.put(tickSet({ session: g.e.get<'session'>(id)!, set: grp.sets[0], done: { kg: 85, reps: 5 }, now: g.c.now() }));
+    const fresh2 = setsOf(g.all(), id)[0];
+    const prior = priorFor(g.all(), g.e.get<'session'>(id)!, fresh2.slot, fresh2.sets[1]);
+    expect(prior).toEqual([{ kg: 80, reps: 8, at: expect.any(Number) }, { kg: 85, reps: 5, at: expect.any(Number) }]);
+    expect(lastTime(g.all(), 'bench-press', id).map((d) => [d.kg, d.reps])).toEqual([[80, 8]]);
+  });
+});
+
+describe('changing the workout', () => {
+  async function live(g: Awaited<ReturnType<typeof gym>>) {
+    const { id, ops } = startSession({ now: g.c.now(), day: '2026-11-20', name: 'Push', slots: [
+      { exerciseId: 'bench-press', restSec: 120, sets: [{ planned: { kg: 80, reps: 8 } }, { planned: { kg: 80, reps: 8 } }, { planned: { kg: 80, reps: 8 } }] },
+      { exerciseId: 'pull-up', sets: [{}, {}] },
+    ] });
+    await g.put(ops);
+    return { id, s: () => g.e.get<'session'>(id)!, groups: () => setsOf(g.all(), id) };
+  }
+
+  it('swap before any set is ticked: the same slot, new targets for the new exercise', async () => {
+    const g = await gym();
+    await g.workout({ ex: { 'db-bench-press': [[30, 12]] } });
+    const w = await live(g);
+    await g.put(swapExercise({ session: w.s(), records: g.all(), slot: w.groups()[0].slot, exerciseId: 'db-bench-press' }));
+    const [first] = w.groups();
+    expect(first.slot.exerciseId).toBe('db-bench-press');
+    expect(first.sets.map((x) => x.planned)).toEqual(Array(3).fill({ repMin: 8, repMax: 12, reps: 8, kg: 32 }));
+  });
+
+  it('swap after a tick: the ticked set stays with the old exercise, the rest move to the new one right after it', async () => {
+    const g = await gym();
+    const w = await live(g);
+    await g.put(tickSet({ session: w.s(), set: w.groups()[0].sets[0], done: { kg: 80, reps: 8 }, now: g.c.now(), restSec: 120 }));
+    const r = await g.put(swapExercise({ session: w.s(), records: g.all(), slot: w.groups()[0].slot, exerciseId: 'incline-db-press' }));
+    const groups = w.groups();
+    expect(groups.map((x) => [x.slot.exerciseId, x.sets.length, x.sets.filter((s) => s.done).length])).toEqual([['bench-press', 1, 1], ['incline-db-press', 2, 0], ['pull-up', 2, 0]]);
+    expect(groups.map((x) => x.slot.order)).toEqual([0, 1, 2]);
+    // one Undo puts it all back
+    await g.e.undo(r.action!.id);
+    expect(w.groups().map((x) => [x.slot.exerciseId, x.sets.length])).toEqual([['bench-press', 3], ['pull-up', 2]]);
+  });
+
+  it('a set with no rest after it stops the last set\'s timer instead of leaving it counting', async () => {
+    const g = await gym();
+    const w = await live(g);
+    await g.put(tickSet({ session: w.s(), set: w.groups()[0].sets[0], done: { kg: 80, reps: 8 }, now: g.c.now(), restSec: 120 }));
+    expect(w.s().rest).toBeDefined();
+    await g.put(tickSet({ session: w.s(), set: w.groups()[0].sets[1], done: { kg: 80, reps: 8 }, now: g.c.now(), restSec: 0 }));
+    expect(w.s().rest).toBeUndefined();
+  });
+
+  it('add an exercise at the end with as many sets as last time', async () => {
+    const g = await gym();
+    await g.workout({ ex: { 'deadlift': [[140, 5], [140, 5]] } });
+    const w = await live(g);
+    await g.put(addExercise({ session: w.s(), records: g.all(), exerciseId: 'deadlift' }));
+    const last = w.groups().at(-1)!;
+    expect(last.slot).toMatchObject({ exerciseId: 'deadlift', order: 2 });
+    expect(last.sets.map((s) => s.planned)).toEqual([{ repMin: 8, repMax: 12, reps: 6, kg: 140 }, { repMin: 8, repMax: 12, reps: 6, kg: 140 }]);
+  });
+
+  it('remove an exercise: its sets go too, a rest it started stops, and Undo brings it all back', async () => {
+    const g = await gym();
+    const w = await live(g);
+    await g.put(tickSet({ session: w.s(), set: w.groups()[0].sets[0], done: { kg: 80, reps: 8 }, now: g.c.now(), restSec: 120 }));
+    expect(w.s().rest).toBeDefined();
+    const r = await g.put(removeExercise({ session: w.s(), records: g.all(), slot: w.groups()[0].slot }));
+    expect(w.groups().map((x) => x.slot.exerciseId)).toEqual(['pull-up']);
+    expect(w.s().rest).toBeUndefined();
+    await g.e.undo(r.action!.id);
+    expect(w.groups()[0].sets[0].done).toMatchObject({ kg: 80 });
+    expect(w.s().rest).toBeDefined();
+  });
+
+  it('move an exercise up and down; the ends stay put', async () => {
+    const g = await gym();
+    const w = await live(g);
+    await g.put(moveExercise({ session: w.s(), records: g.all(), slot: w.groups()[1].slot, by: -1 }));
+    expect(w.groups().map((x) => x.slot.exerciseId)).toEqual(['pull-up', 'bench-press']);
+    expect(moveExercise({ session: w.s(), records: g.all(), slot: w.groups()[0].slot, by: -1 })).toEqual([]);
+  });
+
+  it('the next set and the tally follow the ticks; a skipped set is passed over', async () => {
+    const g = await gym();
+    const w = await live(g);
+    expect(nextSet(g.all(), w.id)?.set.id).toBe(w.groups()[0].sets[0].id);
+    await g.put(tickSet({ session: w.s(), set: w.groups()[0].sets[0], done: { kg: 80, reps: 8 }, now: g.c.now() }));
+    await g.put([{ op: 'update', id: w.groups()[0].sets[1].id, set: { skipped: true } }]);
+    expect(nextSet(g.all(), w.id)).toMatchObject({ index: 2, set: { id: w.groups()[0].sets[2].id } });
+    expect(tally(g.all(), w.id)).toEqual({ done: 1, total: 4, volumeKg: 640 });
+  });
+
+  it('a set left behind is passed over: next is the first open set after the last one done', async () => {
+    const g = await gym();
+    const w = await live(g);
+    const [a, b] = w.groups();
+    await g.put(tickSet({ session: w.s(), set: a.sets[1], done: { kg: 80, reps: 8 }, now: g.c.now() }));
+    expect(nextSet(g.all(), w.id)?.set.id).toBe(a.sets[2].id);
+    for (const set of a.sets.slice(2)) await g.put(tickSet({ session: w.s(), set, done: { kg: 80, reps: 8 }, now: g.c.now() }));
+    expect(nextSet(g.all(), w.id)?.set.id).toBe(b.sets[0].id);
+    for (const set of b.sets) await g.put(tickSet({ session: w.s(), set, done: { reps: 8 }, now: g.c.now() }));
+    expect(nextSet(g.all(), w.id)?.set.id).toBe(a.sets[0].id);
+  });
+
+  it('going back to tick an earlier set carries on from there (last by time, not by place)', async () => {
+    const g = await gym();
+    const w = await live(g);
+    const [a] = w.groups();
+    await g.put(tickSet({ session: w.s(), set: a.sets[2], done: { kg: 80, reps: 8 }, now: g.c.now() }));
+    g.c.tick(60_000);
+    await g.put(tickSet({ session: w.s(), set: a.sets[0], done: { kg: 80, reps: 8 }, now: g.c.now() }));
+    expect(nextSet(g.all(), w.id)?.set.id).toBe(a.sets[1].id);
+  });
+});
+
+describe('warm-ups climb to the working weight', () => {
+  it('half for 10, then heavier and shorter, in 2.5 kg steps; nothing without a weight', () => {
+    expect([0, 1, 2].map((i) => warmupPlan(100, i, 3))).toEqual([{ kg: 50, reps: 10 }, { kg: 65, reps: 7 }, { kg: 80, reps: 4 }]);
+    expect(warmupPlan(60, 0, 1)).toEqual({ kg: 30, reps: 10 });
+    expect(warmupPlan(undefined, 0, 2)).toBeUndefined();
+  });
+});
+
+describe('what a tick logs when nothing is typed', () => {
+  const set = (planned?: WorkSet['planned']) => ({ planned } as WorkSet);
+  it('typed, else the plan, else last time', () => {
+    expect(valuesFor(set({ kg: 80, reps: 8 }), { kg: 75, reps: 10 }, { reps: 6 })).toEqual({ kg: 80, reps: 6 });
+    expect(valuesFor(set(), { kg: 75, reps: 10 })).toEqual({ kg: 75, reps: 10 });
+  });
+  it('a first-time rep range logs its bottom, never last time\'s reps', () => {
+    expect(valuesFor(set({ repMin: 6, repMax: 10 }), undefined, { kg: 40 })).toEqual({ kg: 40, reps: 6 });
+  });
+});
+
+describe('the summary', () => {
+  it('a heavier lift than ever leads; first-time exercises set a starting point only', async () => {
+    const g = await gym();
+    await g.workout({ routineId: 'r', ex: { 'bench-press': [[80, 8]] } });
+    const id = await g.workout({ routineId: 'r', ex: { 'bench-press': [[85, 5], [80, 8]], 'pull-up': [[0, 10]] } });
+    const s = summarize(g.all(), id, 3_600_000);
+    expect(s.records).toEqual([{ exerciseId: 'bench-press', kind: 'kg', value: 85, previous: 80, setId: expect.any(String) }]);
+    expect(s.headline).toEqual({ key: 'record', exerciseId: 'bench-press', kind: 'kg' });
+    expect(s).toMatchObject({ sets: 3, volumeKg: 85 * 5 + 640, durationMs: 3_600_000 });
+    expect(s.exercises.map((x) => [x.exerciseId, x.sets])).toEqual([['bench-press', 2], ['pull-up', 1]]);
+    expect(s.vsLast).toEqual({ volumeKg: 640, sets: 1 });
+  });
+
+  it('no record: more than last time, else the n-th workout this month', async () => {
+    const g = await gym();
+    await g.workout({ routineId: 'r', ex: { 'bench-press': [[80, 8]] } });
+    const id = await g.workout({ routineId: 'r', ex: { 'bench-press': [[80, 8], [80, 8]] } });
+    expect(summarize(g.all(), id, 0).headline).toEqual({ key: 'more', moreKg: 640 });
+    const other = await g.workout({ name: 'Legs', ex: { 'bench-press': [[60, 5]] } });
+    expect(summarize(g.all(), other, 0).headline).toEqual({ key: 'nth', n: 3 });
+  });
+
+  it('an unfinished workout is never history', async () => {
+    const g = await gym();
+    const { ops } = startSession({ now: g.c.now(), day: '2026-11-20', name: 'Push', slots: [{ exerciseId: 'bench-press', sets: [{}] }] });
+    await g.put(ops);
+    const s = g.all().find((r): r is Session => r.kind === 'session')!;
+    const [grp] = setsOf(g.all(), s.id);
+    await g.put(tickSet({ session: s, set: grp.sets[0], done: { kg: 100, reps: 5 }, now: g.c.now() }));
+    expect(performances(g.all(), 'bench-press')).toEqual([]);
+  });
+});

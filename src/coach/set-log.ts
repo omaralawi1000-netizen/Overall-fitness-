@@ -1,0 +1,108 @@
+import { CATALOG_BY_ID } from '../engine/data/exercises';
+import type { AnyRecord, Entered, SetDone } from '../engine/model';
+import { NUMBER_WORDS } from '../engine/parse/words';
+import { guardSet, understand } from '../engine/parse';
+import type { Op } from '../engine/plan';
+import { setsOf } from '../engine/workout';
+import type { ModelReply } from './coach';
+import { currentWorkouts } from './short-workout';
+
+/** Local-only. The target and revision come from the athlete's workout, never from a model. */
+export interface SetLog {
+  name: 'log_set'; sessionId: string; setId: string; setRev: number;
+  reps: number; kg?: number; entered?: Entered; correct?: true;
+}
+export interface SetUndo { name: 'undo_set_log'; setId: string; setRev: number; actionId: string }
+type Binding = { id: string; rev: number };
+export interface SetContext { lastDid?: string[]; askedAmount?: boolean; windowSet?: Binding; lastLoggedSet?: Binding & { actionId: string } }
+
+function exercise(records: AnyRecord[], id: string) {
+  const local = records.find(r => r.kind === 'exercise' && !r.deleted && r.id === id);
+  return local?.kind === 'exercise' ? local : CATALOG_BY_ID.get(id);
+}
+
+export function checkedSetLog(records: AnyRecord[], p: SetLog, now: number, da: boolean) {
+  const session = currentWorkouts(records, now).find(s => s.id === p.sessionId && s.state === 'active');
+  if (!session) return;
+  const set = records.find(r => r.id === p.setId);
+  if (set?.kind !== 'set' || set.sessionId !== session.id || set.deleted || set.rev !== p.setRev ||
+      !!set.done !== !!p.correct || set.skipped || (!set.done && set.trimmed)) return;
+  const slot = records.find(s => s.id === set.slotId);
+  if (slot?.kind !== 'slot' || slot.deleted || slot.sessionId !== session.id) return;
+  const def = exercise(records, slot.exerciseId);
+  const kg = p.kg;
+  if (!def || !['weightReps', 'bodyweightReps', 'assisted'].includes(def.logType) ||
+      !Number.isInteger(p.reps) || p.reps < 1 || p.reps > 1000 ||
+      (kg === undefined ? def.logType !== 'bodyweightReps' : !Number.isFinite(kg) || kg <= 0 || kg > 1000)) return;
+  const done: SetDone = { ...set.done, reps: p.reps, at: set.done?.at ?? now };
+  if (kg !== undefined) done.kg = kg;
+  else delete done.kg;
+  if (p.entered) done.entered = p.entered;
+  else delete done.entered;
+  const name = (da && def.nameDa) || def.name;
+  const weight = kg === undefined ? '' : kg.toLocaleString(da ? 'da-DK' : 'en-GB') + (def.logType === 'assisted' ? (da ? ' kg hjælp × ' : ' kg assistance × ') : ' kg × ');
+  const label = `${name}, ${da ? 'sæt' : 'set'} ${set.order + 1} · ${weight}${p.reps} ${da ? 'gentagelser' : 'reps'}`;
+  const ops: Op[] = [{ op: 'update', id: session.id, ifRev: session.rev, set: {} },
+    { op: 'update', id: slot.id, ifRev: slot.rev, set: {} }, { op: 'update', id: set.id, ifRev: set.rev, set: { done } }];
+  return { label, ops };
+}
+
+const key = (s: string) => s.toLocaleLowerCase().replace(/[-_]/g, ' ').replace(/\s+/g, ' ').trim();
+
+export function localSetReply(records: AnyRecord[], context: SetContext, text: string, now: number, da: boolean): ModelReply | undefined {
+  const say = (en: string, dk: string): ModelReply => ({ say: da ? dk : en, actions: [] });
+  const clean = text.trim();
+  if (/^(?:undo(?: (?:that|my last set|that set|the last set))?|fortryd(?: (?:det|sættet|det sidste sæt))?)[.!]?$/iu.test(clean) && context.lastLoggedSet) {
+    if (context.lastDid?.length !== 1 || context.lastDid[0] !== 'log_set') {
+      return say('Use Undo on the entry you want to reverse.', 'Brug Fortryd på den registrering, du vil ændre.');
+    }
+    const { id: setId, rev: setRev, actionId } = context.lastLoggedSet;
+    return { say: da ? 'Sættet er fortrudt.' : 'Set entry undone.', actions: [{ how: 'do', name: 'undo_set_log', setId, setRev, actionId }] };
+  }
+  if (/^(?:don['’]?t|do not|never|lad være med at|undlad at|ikke)\s+(?:log(?:ge)?|record|registrer(?:e)?)\b/iu.test(clean) && /\b(?:set|sæt|reps|gentagelser)\b/iu.test(clean)) {
+    return say('I’ve left the set as it was.', 'Jeg har ladet sættet stå uændret.');
+  }
+  const correct = /^(?:correct|correction|ret|rettelse)\s*[: ,]\s*/iu.exec(clean);
+  const explicit = /^(?:log|record|registrer)\s+(?:(?:this|the|my|mit|dette)\s+)?(?:set|sæt)\b/iu.test(clean);
+  const words = clean.slice(correct?.[0].length ?? 0).replace(/^(?:log|record|registrer)\s+/iu, '').trim();
+  // An exercise + original set ordinal identifies a row even when sets were skipped or trimmed.
+  const match = /^(?:(.{1,80}?)\s*,?\s+)?(set|sæt)\s+(\d+|[\p{L}]+)\s*[:,–-]?\s+(.+)$/iu.exec(words);
+  const number = match?.[3].toLowerCase() ?? '';
+  const ordinal = NUMBER_WORDS[number] ?? Number(number);
+  const selected = Number.isSafeInteger(ordinal) && ordinal > 0 && !(match?.[2].toLowerCase() === 'set' && number === 'to') ? match : null;
+  const phrase = selected?.[4] ?? words.replace(/^(?:(?:this|the|my|mit|dette)\s+)?(?:set|sæt)\s*[:,]\s*/iu, '');
+  const ask = () => say('Which set? Give the exercise, set number and what you lifted.', 'Hvilket sæt? Skriv øvelsen, sætnummeret og det, du løftede.');
+  if (/[?]/u.test(clean) || /[−-]\s*\d|;|\b(?:or|eller)\b/iu.test(phrase)) return explicit || selected ? ask() : undefined;
+  const reading = understand(phrase, { workoutOpen: true });
+  const named = !!(selected || explicit || (correct && reading.kind === 'command' && reading.cmd.kind === 'set'));
+  if (reading.kind !== 'command' || reading.cmd.kind !== 'set') {
+    if (named || (reading.kind === 'ask' && ['which', 'correction'].includes(reading.why) && (context.windowSet || currentWorkouts(records, now).length))) return ask();
+    return;
+  }
+  const cmd = reading.cmd;
+  if (!named && (!context.windowSet || context.askedAmount) && (cmd.reps === undefined || cmd.kg === undefined)) return;
+  const sessions = currentWorkouts(records, now).filter(s => s.state === 'active');
+  if (!sessions.length) return say('Start or resume your workout before logging a set.', 'Start eller genoptag dit pas, før du logger et sæt.');
+  const binding = selected ? undefined : correct ? context.lastLoggedSet : context.windowSet;
+  const rows = sessions.flatMap(session => setsOf(records, session.id).flatMap(({ slot, sets }) => {
+    const def = exercise(records, slot.exerciseId);
+    if (selected?.[1] && ![slot.exerciseId, def?.name, def?.nameDa, ...(def?.aka ?? [])].some(n => n && key(n) === key(selected[1]))) return [];
+    return sets.filter(s => !s.skipped && (correct ? !!s.done : !s.done) &&
+      (!selected || s.order + 1 === ordinal) && (!binding || (s.id === binding.id && s.rev === binding.rev)));
+  }));
+  if (rows.length !== 1 || (!binding && !selected && (sessions.length !== 1 || correct))) return ask();
+  const row = rows[0];
+  const reps = cmd.reps ?? (correct ? row.done?.reps : undefined);
+  const kg = cmd.kg ?? (correct ? row.done?.kg : undefined);
+  const entered = cmd.entered ?? (correct && cmd.kg === undefined ? row.done?.entered : undefined);
+  if (correct && context.lastLoggedSet?.id === row.id && context.lastLoggedSet.rev !== row.rev) {
+    return say('That set changed. Check it in the workout before correcting it.', 'Sættet er ændret. Tjek det i passet, før du retter det.');
+  }
+  if (reps === undefined || !Number.isSafeInteger(reps) || guardSet(cmd, row.done ?? row.planned ?? {})) {
+    return say('Please check the weight and reps, then enter the set in the workout if those values are correct.', 'Tjek vægten og gentagelserne. Hvis tallene passer, kan du logge sættet i passet.');
+  }
+  const proposal: SetLog = { name: 'log_set', sessionId: row.sessionId, setId: row.id, setRev: row.rev,
+    reps, ...(kg === undefined ? {} : { kg }), ...(entered ? { entered } : {}), ...(correct ? { correct: true } : {}) };
+  if (!checkedSetLog(records, proposal, now, da)) return say('Give the actual weight and reps for this set, or use its workout controls.', 'Angiv den faktiske vægt og gentagelserne, eller brug sættets felter i passet.');
+  return { say: da ? 'Sættet er gemt.' : 'Set saved.', actions: [{ how: 'do', ...proposal }] };
+}

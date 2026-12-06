@@ -24,7 +24,7 @@ import { newId } from '../../engine/util';
 import { appleSpring } from '../../motion/physics';
 import { springs } from '../../motion/tokens';
 import { appEngine } from '../data/db';
-import { go, openFood, startWorkout, toast, weighIn } from '../nav';
+import { go, openCoach, openFood, startWorkout, toast, weighIn } from '../nav';
 import { useBottomRoom } from '../ui/Screen';
 import { setHomeGlass } from '../ui/theme';
 import { GlassBackdrop } from '../ui/Glass';
@@ -35,7 +35,7 @@ import { HEALTH_GOALS, homeNumbers, type HomeNumbers } from './numbers';
 import { Arrived, Frost, RiseShift, type FrostSource } from './frost';
 import { Chip, Header, Level, PlayGlyph, PlusGlyph, Roll, Trend, WaterFill, WeekStrip, fmt, waterLevel } from './widgets';
 import { Pane } from './Pane';
-import { NO_WATCH, Stat, Today, clock, trainingLine, weightLine } from './Today';
+import { NO_WATCH, Stat, Today, clock, kcalHeadline, trainingLine, weightLine } from './Today';
 import { Places, type PlacesHandle } from './Places';
 import { HANDOFF, LiveWallpaper, Wallpaper } from './Wallpaper';
 
@@ -50,8 +50,9 @@ const NEXT_PART: Record<string, Part> = { 'Log food': 'food', Start: 'train', 'W
 /** A glass of water: logs 250 ml at once (the record the Coach writes too), with Undo in the note. */
 const GLASS_ML = 250;
 function addWater() {
-  const day = dayKeyAt(Date.now(), deviceTz());
   void appEngine().then((e) => {
+    // the same day the home counts (src/home/numbers.ts): before his day-start hour it is still yesterday
+    const day = dayKeyAt(Date.now(), deviceTz(), e.all('settings')[0]?.dayStartHour ?? 0);
     const { id } = e.run({ type: 'water', label: `Water ${GLASS_ML} ml`, source: 'tap',
       ops: [{ op: 'create', record: { id: newId('w'), kind: 'water', day, ml: GLASS_ML } as NewRecord }] });
     toast(`Added a glass of water, ${GLASS_ML} ml`, () => { void e.undo(id); });
@@ -66,12 +67,13 @@ function act(what: string, d: HomeNumbers) {
   else if (what === 'Weigh in') weighIn();
   else if (what === 'Train') go('train');
   else if (what === 'Add water') addWater();
+  else if (what === 'Coach') openCoach();
 }
 const litres = (ml: number) => (ml / 1000).toLocaleString('en-GB', { maximumFractionDigits: 2 });
 
 export function Home({ lab }: { lab: ReactNode }) {
   const [e, setE] = useState<Engine | null>(null);
-  const [, bump] = useState(0);
+  const [tick, bump] = useState(0);
   const [showLab, setShowLab] = useState(false);
   const [shrink, setShrink] = useState(true);
   const [snap, setSnap] = useState(true);
@@ -85,14 +87,19 @@ export function Home({ lab }: { lab: ReactNode }) {
   const [places, setPlaces] = useState(true);
   useEffect(() => {
     let off = () => {};
-    void appEngine().then((eng) => { setE(eng); off = eng.subscribe(() => bump((x) => x + 1)); });
-    return () => off();
+    let alive = true;
+    appEngine().then(
+      (eng) => { if (!alive) return; setE(eng); off = eng.subscribe(() => bump((x) => x + 1)); },
+      () => { if (alive) toast("Your data couldn't open. Close and reopen the app."); },
+    );
+    return () => { alive = false; off(); };
   }, []);
   const d = homeNumbers(e);
   const hour = new Date().getHours();
   const moments = useMemo<Moment[]>(
     () => (d.real ? [moment({ d, hour, when: d.dateLine }), ...exampleMoments(d)] : exampleMoments(d)),
-    [d.real, d.kcalLeft, d.protein, d.waterMl, d.workout?.name, d.trainedToday, d.weighedToday, hour], // eslint-disable-line react-hooks/exhaustive-deps
+    // again on every change to his data (tick), so Start never holds an old routine and no number goes stale
+    [e, tick, hour, d.dateLine], // eslint-disable-line react-hooks/exhaustive-deps
   );
   // With his data it opens on now; without it, on the example nearest now.
   const [i, setI] = useState(() => (d.real ? 0 : hour < 11 ? 0 : hour < 17 ? 1 : 2));
@@ -165,7 +172,8 @@ function Page({ m, d, shrink, snap, clean, onClean, places, onPlaces, onNext, on
   const tileW = (width - SIZE.side * 2 - SIZE.gap) / 2;
   const trendW = width - SIZE.side * 2 - SIZE.pad * 2 - 150;
   const nextPart = NEXT_PART[m.next.action] ?? 'food';
-  const waterShare = d.waterGoalMl > 0 ? d.waterMl / d.waterGoalMl : 0;
+  const waterShare = d.waterGoalMl ? d.waterMl / d.waterGoalMl : 0;
+  const kcal = kcalHeadline(d);
   // Text in the water widget turns white where the water stands above it (its bottom edge, from the widget's top).
   const wet = (bottom: number) => TILE_H * (1 - waterLevel(waterShare)) < bottom - 10;
   // The scroll is the phone's own: it follows the finger and keeps its speed when let go. Only when it comes to rest
@@ -282,12 +290,12 @@ function Page({ m, d, shrink, snap, clean, onClean, places, onPlaces, onNext, on
                   <Header tone={tone} part="food" label="Food"
                     action={<Chip ink={ink} label="Log food" onPress={() => act('Log food', d)}><PlusGlyph color={ink.ink} /></Chip>} />
                   <View style={{ flexDirection: 'row', alignItems: 'flex-end', marginTop: 4 }}>
-                    <Roll text={fmt(Math.abs(d.kcalLeft))} size={56} color={ink.ink} />
-                    <Text style={[st.unit, { color: ink.soft, marginBottom: 6 }]}>{d.kcalLeft < 0 ? 'kcal over' : 'kcal left'}</Text>
+                    <Roll text={fmt(kcal.n)} size={56} color={ink.ink} />
+                    <Text style={[st.unit, { color: ink.soft, marginBottom: 6 }]}>{kcal.unit}</Text>
                   </View>
                   <View style={{ flexDirection: 'row', gap: 18, marginTop: 12 }}>
                     <Level ink={ink} part="protein" label="Protein" value={d.protein} goal={d.proteinGoal} unit=" g" />
-                    <Level ink={ink} part="food" label="Eaten" value={Math.max(0, d.kcalGoal - d.kcalLeft)} goal={d.kcalGoal} unit="" />
+                    <Level ink={ink} part="food" label="Eaten" value={d.kcalLogged} goal={d.kcalGoal} unit="" />
                   </View>
                 </Pane>
               </Rise>
@@ -313,7 +321,7 @@ function Page({ m, d, shrink, snap, clean, onClean, places, onPlaces, onNext, on
                     <Roll text={litres(d.waterMl)} size={40} color={wet(96) ? '#FFFFFF' : ink.ink} />
                     <Text style={[st.unit, { color: wet(96) ? 'rgba(255,255,255,0.85)' : ink.soft, marginBottom: 3, marginLeft: 5 }]}>L</Text>
                   </View>
-                  <Text style={[st.small, { color: wet(116) ? 'rgba(255,255,255,0.85)' : ink.soft }]}>of {litres(d.waterGoalMl)} L</Text>
+                  <Text style={[st.small, { color: wet(116) ? 'rgba(255,255,255,0.85)' : ink.soft }]}>{d.waterGoalMl ? `of ${litres(d.waterGoalMl)} L` : 'drunk today'}</Text>
                 </Pane>
               </Rise>
 

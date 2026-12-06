@@ -80,6 +80,8 @@ export class Engine {
   private failed = new Map<string, { input: ActionInput; error: EngineError }>();
   private pendingInputs = new Map<string, ActionInput & { id: string }>();
   private queue: Promise<unknown> = Promise.resolve();
+  /** Every tap-path write's whole result, including taking a failed change back. */
+  private landed: Promise<unknown> = Promise.resolve();
   private listeners = new Set<() => void>();
   private channel: BroadcastChannel | null = null;
   /** the database was written by a newer Aven 2: read it, never write it */
@@ -118,6 +120,15 @@ export class Engine {
   failures() { return [...this.failed.entries()].map(([id, f]) => ({ id, label: f.input.label, error: f.error })); }
   /** A save is waiting or failed (waiting for Retry): never say "saved", never apply an app update or reload. */
   busy(): boolean { return [...this.states.values()].some((s) => s === 'pending') || this.failed.size > 0; }
+  /** Resolves once every write asked for so far has finished (saved, failed or undone): to decide on what is really stored. */
+  async settle(): Promise<void> {
+    // a write asked for while waiting (an Undo tapped meanwhile) is waited for too
+    for (;;) {
+      const q = this.queue, l = this.landed;
+      await Promise.all([q, l]);
+      if (q === this.queue && l === this.landed) return;
+    }
+  }
   subscribe(fn: () => void): () => void { this.listeners.add(fn); return () => { this.listeners.delete(fn); }; }
   private emit() { for (const l of this.listeners) { try { l(); } catch { /* a listener's own problem */ } } }
 
@@ -173,8 +184,10 @@ export class Engine {
     this.emit();
     const result = this.commit(full).then(async (r) => {
       this.pendingInputs.delete(id);
-      // already written before: the change shown at once may be older than the database, so show the database
-      if (r.status === 'duplicate') await this.reload();
+      // A guarded update can lose a race after it was optimistically displayed.
+      const guardedMiss = (r.status === 'saved' || r.status === 'noop') && full.ops.some((op) =>
+        op.op === 'update' && (op.ifUnset || op.ifMatches) && !r.action?.changes.some((change) => change.id === op.id));
+      if (r.status === 'duplicate' || guardedMiss) await this.reload();
       if (r.status === 'failed') {
         this.states.set(id, 'failed');
         this.failed.set(id, { input: full, error: r.error! });
@@ -186,6 +199,7 @@ export class Engine {
       this.emit();
       return r;
     });
+    this.landed = this.landed.then(() => result).catch(() => undefined);
     return { id, result };
   }
 
@@ -239,7 +253,9 @@ export class Engine {
 
   private afterWrite(action: Action, written: Rec[]) {
     for (const r of written) this.records.set(r.id, r);
-    this.history = [action, ...this.history].slice(0, this.historySize);
+    this.history = [action, ...this.history.filter((a) => a.id !== action.id)].slice(0, this.historySize);
+    // Reapply later optimistic edits to the newly confirmed values before notifying the page.
+    for (const input of this.pendingInputs.values()) if (input.id !== action.id) this.overlay(input);
     this.channel?.postMessage({ action: action.id });
     this.emit();
   }
@@ -337,6 +353,19 @@ export class Engine {
   async stored(): Promise<{ records: AnyRecord[]; actions: Action[] }> {
     const [records, actions] = await this.db.tx(['records', 'actions'], 'readonly', (t) => Promise.all([t.getAll('records'), t.getAll('actions')]));
     return { records: records as AnyRecord[], actions: inOrder(actions as Action[]) };
+  }
+  /** Every record as the database has it (only saved changes). */
+  async storedRecords(): Promise<AnyRecord[]> {
+    return (await this.db.tx(['records'], 'readonly', (t) => t.getAll('records'))) as AnyRecord[];
+  }
+  /** Read an action and the current versions of the records it touched from one committed snapshot. */
+  async storedChange(id: string): Promise<{ action: Action; records: (AnyRecord | undefined)[] } | undefined> {
+    return this.db.tx(['actions', 'records'], 'readonly', async (t) => {
+      const action = (await t.get('actions', id)) as Action | undefined;
+      if (!action) return undefined;
+      const records = await Promise.all(action.changes.map((change) => t.get('records', change.id) as Promise<AnyRecord | undefined>));
+      return { action, records };
+    });
   }
   /** Every action ever written, oldest first (for backups). */
   async allActions(): Promise<Action[]> { return inOrder((await this.db.tx(['actions'], 'readonly', (t) => t.getAll('actions'))) as Action[]); }

@@ -122,10 +122,10 @@ function drawCo(m: Msg, anim = true) {
   const a = m.a!;
   const el = document.createElement('div');
   el.className = 'msg co'; el.dataset.id = m.id;
-  fresh.delete(m.id);
+  const isFresh = fresh.delete(m.id);
   const did = a.did.map((d) => `<div class="did${d.undone ? ' undone' : ''}${d.fresh ? ' new' : ''}"><i>${ICON.check}</i><span>${esc(d.label)}</span></div>`).join('');
   const src = (a.sources ?? []).map((s) => `<span class="src">${esc(s)}</span>`).join('');
-  el.innerHTML = `<div class="card"><div class="txt">${fresh.has(m.id) ? words2(stripDid(m.text, a.did.length)) : esc(stripDid(m.text, a.did.length))}</div>${did}${src}${a.more ? `<div class="more">${esc(a.more)}</div>` : ''}</div>
+  el.innerHTML = `<div class="card"><div class="txt">${isFresh ? words2(stripDid(m.text, a.did.length)) : esc(stripDid(m.text, a.did.length))}</div>${did}${src}${a.more ? `<div class="more">${esc(a.more)}</div>` : ''}</div>
     <div class="tools">
       ${a.did.filter((d) => !d.undone).map((d) => `<button class="tbtn" data-undo="${esc(d.actionId)}">${t('undo')}</button>`).join('')}
       ${a.offer && !a.offer.applied ? `<button class="tbtn solid" data-apply>${t('apply')}: ${esc(a.offer.label)}</button>` : ''}
@@ -309,7 +309,7 @@ $('#langSeg').addEventListener('click', (ev) => {
   const l = (ev.target as HTMLElement).closest<HTMLButtonElement>('button')?.dataset.l;
   if (l !== 'en' && l !== 'da') return;
   LANG = l; try { localStorage.setItem('a2:lang', l); } catch { /* blocked: this session only */ } words(); paintSheet(); dataLine();
-  log.innerHTML = ''; if (chat.msgs.length) chat.msgs.forEach((m) => (m.role === 'me' ? drawMe(m, false) : drawCo(m, false))); else welcome();
+  log.innerHTML = ''; if (chat.msgs.length) chat.visibleMsgs().forEach((m) => (m.role === 'me' ? drawMe(m, false) : m.role === 'checkIn' ? drawNote(esc(m.text), m.id) : drawCo(m, false))); else welcome();
 });
 // never while an answer is on its way: it would land, and could act, in the new talk (Codex, PR #144)
 $('#newB').addEventListener('click', () => { if (!chat.reset()) { toast(t('waitFirst')); return; } closeSheet(); welcome(); toast(t('cleared')); });
@@ -321,7 +321,10 @@ Engine.open().then(async (eng) => {
   e = eng;
   followDataLang();
   dataLine();
-  if (chat.msgs.length) { chat.msgs.forEach((m) => (m.role === 'me' ? drawMe(m, false) : drawCo(m, false))); toBottom(false); } else welcome();
+  await chat.recoverPending();
+  await chat.checkInOnOpen();
+  const visible = chat.visibleMsgs();
+  if (visible.length) { visible.forEach((m) => (m.role === 'me' ? drawMe(m, false) : m.role === 'checkIn' ? drawNote(esc(m.text), m.id) : drawCo(m, false))); toBottom(false); } else welcome();
   // new workouts and food from old Aven come in on every open, once the person said yes
   if (get<string>(K.aven, '') === '1') void bringAven(undefined, { auto: true }).then(() => dataLine(now()));
   if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('./sw.js').catch(() => {});

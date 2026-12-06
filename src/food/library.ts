@@ -20,7 +20,7 @@ type ProductRow = [code: string, name: string, brand: string, liquid: 0 | 1, ...
 const KEYS = ['kcal', 'protein', 'carbs', 'fat', 'fibre', 'sugar', 'satFat', 'sodium'] as const;
 function nutrients(vals: (number | string | null)[]): Nutrients {
   const n: Nutrients = {};
-  KEYS.forEach((k, i) => { const v = vals[i]; if (typeof v === 'number' && Number.isFinite(v)) n[k] = v; });
+  KEYS.forEach((k, i) => { const v = vals[i]; if (typeof v === 'number' && Number.isFinite(v) && v >= 0) n[k] = v; });
   return n;
 }
 

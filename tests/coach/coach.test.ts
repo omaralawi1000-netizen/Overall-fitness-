@@ -217,8 +217,10 @@ describe('the reply schema: one exact shape per action (4 Nov: shared fields nev
     const variants = REPLY_SCHEMA.properties.actions.items.anyOf as { properties: { name: { enum: string[] } } & Record<string, unknown>; required: string[] }[];
     const required = Object.fromEntries(variants.map((v) => [v.properties.name.enum[0], v.required.filter((k) => k !== 'how' && k !== 'name')]));
     expect(required).toEqual({
-      set_target: ['key', 'value'], remember: ['text', 'topic'], forget: ['memoryId'], log_water: ['ml'], log_weight: ['kg'],
+      set_target: ['key', 'value'], remember: ['text', 'topic', 'from', 'replacesId'], forget: ['memoryId'], log_water: ['ml'], log_weight: ['kg'],
+      check_in: ['after', 'question', 'eventDay', 'memoryId'], close_check_in: ['itemId'],
       move_session: ['from', 'to'], skip_sessions: ['from', 'to', 'routine'], log_food: ['food', 'amount', 'unit', 'kcal', 'protein'], fix_food: ['foodId', 'amount'],
+      shorten_workout: ['sessionId', 'minutes'],
     });
     const r = readReply({ say: 'ok', show: 'none', sources: [], actions: [
       { how: 'do', name: 'log_food', food: 'eggs', amount: 2, unit: 'piece', kcal: 140, protein: 12 },

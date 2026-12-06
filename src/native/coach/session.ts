@@ -11,7 +11,8 @@ import { demoAsk } from '../../coach/selfCheck';
 import type { Kept } from '../../coach/chat';
 import { appEngine } from '../data/db';
 import { throwaway } from '../data/selfTest';
-import { currentKey, kept, langPick, loadKey, setLangPick } from './kept';
+import { currentKey, kept, loadKey } from './kept';
+import { APP_LANG, type Lang } from '../lang';
 
 /** Words only the phone needs; the rest are the web page's (CHAT_WORDS). */
 const PHONE = {
@@ -23,6 +24,12 @@ const PHONE = {
     keyFail: "The key couldn't be saved on this phone. Try again.", add: 'Add',
     sure: 'Tap again to clear this conversation', from: 'Based on',
     demo: 'Preview: made-up answers, nothing kept',
+    thinkDeeper: 'Think deeper', stop: 'Stop', checkIn: 'Check-in',
+    memoryH: 'Memory & check-ins', memoryS: '{n} notes · {c} open check-ins', view: 'View',
+    targetChanged: 'That target changed since this card was shown.',
+    scheduleChanged: 'Your schedule changed since this card was shown.',
+    setsChanged: 'Your workout sets changed since this card was shown.',
+    webSources: 'Web sources',
   },
   da: {
     back: 'Tilbage', close: 'Luk',
@@ -32,17 +39,19 @@ const PHONE = {
     keyFail: 'Nøglen kunne ikke gemmes på telefonen. Prøv igen.', add: 'Tilføj',
     sure: 'Tryk igen for at rydde samtalen', from: 'Bygger på',
     demo: 'Forhåndsvisning: opdigtede svar, intet gemmes',
+    thinkDeeper: 'Tænk dybere', stop: 'Stop', checkIn: 'Opfølgning',
+    memoryH: 'Hukommelse og opfølgninger', memoryS: '{n} noter · {c} åbne opfølgninger', view: 'Vis',
+    targetChanged: 'Det mål har ændret sig siden kortet blev vist.',
+    scheduleChanged: 'Din plan har ændret sig siden kortet blev vist.',
+    setsChanged: 'Dine sæt har ændret sig siden kortet blev vist.',
+    webSources: 'Webkilder',
   },
 };
 const T = { en: { ...CHAT_WORDS.en, ...PHONE.en }, da: { ...CHAT_WORDS.da, ...PHONE.da } };
 export type Word = keyof typeof T.en;
-export type Lang = 'en' | 'da';
-
-const deviceDa = () => { try { return Intl.DateTimeFormat().resolvedOptions().locale.toLowerCase().startsWith('da'); } catch { return false; } };
-
 export interface Session {
   chat: CoachChat; engine: Engine; demo: boolean; hasKey: () => boolean;
-  lang: () => Lang; setLang: (l: Lang) => void; t: (k: Word, v?: Record<string, string | number>) => string;
+  lang: () => Lang; t: (k: Word, v?: Record<string, string | number>) => string;
 }
 
 /** the preview's talk lives only as long as the app runs */
@@ -60,15 +69,13 @@ export function coachSession(demo = false): Promise<Session> {
   const k = demo ? 'demo' : 'real';
   const p = (making[k] ??= (async () => {
     const engine = demo ? await throwaway('a2-coachdemo.db', 'a2.coachdemo') : (await Promise.all([appEngine(), loadKey()]))[0];
-    // a language picked here or on the web page wins; else the one in the person's data; else the phone's
-    const saved = engine.get<'settings'>('settings')?.language;
-    let lang: Lang = langPick() === 'da' || (!langPick() && (saved === 'da' || (saved !== 'en' && deviceDa()))) ? 'da' : 'en';
+    // the app's one language, so the Coach never answers in a different one from the page around it
+    const lang: Lang = APP_LANG;
     const chat = coachChat({ engine: () => engine, kept: demo ? memoryKept() : kept, ask: demo ? demoAsk() : claudeAsk(currentKey, { lang: () => lang }), lang: () => lang, tz: deviceTz });
     return {
       chat, engine, demo,
       hasKey: () => demo || !!currentKey(),
       lang: () => lang,
-      setLang: (l) => { lang = l; setLangPick(l); },
       t: (k, v) => fill(T[lang][k], v),
     };
   })());

@@ -26,22 +26,31 @@ export const NO_WATCH = 'Connect your watch for sleep, steps and heart';
 export const weightLine = (d: HomeNumbers) =>
   d.weightKg == null ? 'Before breakfast is best' : d.weighedToday ? 'Weighed in today' : 'Last weigh-in';
 
+/**
+ * The food headline, in both versions of the home. A day with nothing logged is unknown, not zero eaten, and a target he
+ * never set is not made up (src/home/numbers.ts).
+ */
+export const kcalHeadline = (d: HomeNumbers) =>
+  d.foodEntriesToday === 0 && d.kcalGoal != null ? { n: d.kcalGoal, unit: 'kcal target' }
+    : d.kcalLeft != null ? { n: Math.abs(d.kcalLeft), unit: d.kcalLeft < 0 ? 'kcal over' : 'kcal left' }
+    : { n: d.kcalLogged, unit: 'kcal logged' };
+
 export function Today({ ink, tone, d, width, onAct }: {
   ink: Ink; tone: Tone; d: HomeNumbers; width: number; onAct: (what: string) => void;
 }) {
-  const eaten = Math.max(0, d.kcalGoal - d.kcalLeft);
-  const share = (v: number, goal: number) => (goal > 0 ? v / goal : 0);
+  const kcal = kcalHeadline(d);
+  const share = (v: number, goal: number | null) => (goal ? v / goal : 0);
   const side = Math.min(150, (width - SIZE.side * 2 - SIZE.pad * 2) * 0.48);
   const start = d.workout && !d.trainedToday;
   const h = d.health;
   return (
     <Pane ink={ink} pad={0}>
       <View style={{ flexDirection: 'row', gap: 16, paddingHorizontal: SIZE.pad, paddingTop: SIZE.pad, paddingBottom: 18 }}>
-        <Stat ink={ink} tone={tone} part="food" label="Food" value={fmt(Math.abs(d.kcalLeft))} sub={d.kcalLeft < 0 ? 'kcal over' : 'kcal left'}
-          share={share(eaten, d.kcalGoal)} grow={1.25} onPress={() => onAct('Log food')} />
-        <Stat ink={ink} tone={tone} part="protein" label="Protein" value={fmt(d.protein)} unit="g" sub={`of ${fmt(d.proteinGoal)} g`}
+        <Stat ink={ink} tone={tone} part="food" label="Food" value={fmt(kcal.n)} sub={kcal.unit}
+          share={share(d.kcalLogged, d.kcalGoal)} grow={1.25} onPress={() => onAct('Log food')} />
+        <Stat ink={ink} tone={tone} part="protein" label="Protein" value={fmt(d.protein)} unit="g" sub={d.proteinGoal ? `of ${fmt(d.proteinGoal)} g` : 'today'}
           share={share(d.protein, d.proteinGoal)} onPress={() => onAct('Log food')} />
-        <Stat ink={ink} tone={tone} part="water" label="Water" value={litres(d.waterMl)} unit="L" sub={`of ${litres(d.waterGoalMl)} L`}
+        <Stat ink={ink} tone={tone} part="water" label="Water" value={litres(d.waterMl)} unit="L" sub={d.waterGoalMl ? `of ${litres(d.waterGoalMl)} L` : 'drunk today'}
           share={share(d.waterMl, d.waterGoalMl)} onPress={() => onAct('Add water')} />
       </View>
       <Rule ink={ink} />

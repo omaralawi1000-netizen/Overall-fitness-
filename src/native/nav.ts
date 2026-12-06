@@ -21,8 +21,8 @@ export interface Pushed { id: number; render: () => ReactNode }
 export interface SheetEntry { id: number; render: (close: () => void) => ReactNode; tall?: boolean }
 export interface Note { id: number; text: string; undo?: () => void }
 
-interface State { tab: Tab; stack: Pushed[]; sheet: SheetEntry | null; note: Note | null; dock: Partial<Record<Tab, number>> }
-let state: State = { tab: 'home', stack: [], sheet: null, note: null, dock: {} };
+interface State { tab: Tab; stack: Pushed[]; sheet: SheetEntry | null; note: Note | null; dock: Partial<Record<Tab, number>>; mini: number }
+let state: State = { tab: 'home', stack: [], sheet: null, note: null, dock: {}, mini: 0 };
 let seq = 0;
 const listeners = new Set<() => void>();
 const set = (next: Partial<State>) => { state = { ...state, ...next }; listeners.forEach((l) => l()); };
@@ -55,6 +55,11 @@ export function dropToast(id: number) { if (state.note?.id === id) set({ note: n
  * A tab with its own bar above the tab bar (the Food tab's "Add food · Scan") says how tall it is, so the note rises
  * above it instead of covering it. 0 takes it away. Only counts while that tab shows with nothing pushed on it.
  */
+/**
+ * A bar that rests on the tab bar on every tab (the live workout, small) says how tall it is, so every page keeps
+ * clear of it (ui/Screen.tsx useBottomRoom) and the note rises above it. 0 when it goes.
+ */
+export function setMini(height: number) { if (state.mini !== height) set({ mini: height }); }
 export function setDock(tab: Tab, height: number) {
   if ((state.dock[tab] ?? 0) !== height) set({ dock: { ...state.dock, [tab]: height } });
 }

@@ -10,6 +10,7 @@
  */
 import type { AnyRecord, DayNote, FoodLog, NutrientKey, Nutrients } from '../engine/model';
 import { dayKeyAt } from '../engine/time';
+import { dailyFoods } from '../engine/planned-meals';
 
 export const NUTRIENT_KEYS: readonly NutrientKey[] = ['kcal', 'protein', 'carbs', 'fat', 'fibre', 'sugar', 'satFat', 'sodium'];
 
@@ -55,8 +56,10 @@ export function sumFoods(foods: FoodLog[]): Sum {
 /** Every day that has food logged or is marked complete, by day key. */
 export function foodByDay(records: AnyRecord[], dayStartHour = 0): Map<string, DayFood> {
   const foods = new Map<string, FoodLog[]>();
-  for (const r of records) {
-    if (r.kind !== 'food' || r.deleted) continue;
+  // the one counting rule of the home and the Coach (engine/planned-meals): an old planned-meal tap reads as its meal,
+  // once a day; Remove and Clear take its repeat taps with it (food/log.ts removeFoods)
+  const all = dailyFoods(records.filter((r): r is FoodLog => r.kind === 'food' && !r.deleted), (f) => dayOf(f, dayStartHour));
+  for (const r of all) {
     const d = dayOf(r, dayStartHour);
     (foods.get(d) ?? foods.set(d, []).get(d)!).push(r);
   }

@@ -129,7 +129,8 @@ export function markComplete(records: AnyRecord[], day: string, on: boolean, w: 
 export function copyFoods(recs: FoodLog[], to: { day: string; meal?: string }, w: { at: number; tz: string }): ActionInput | null {
   if (!recs.length) return null;
   const ops = recs.map((r) => {
-    const { id: _id, v: _v, rev: _rev, createdAt: _c, updatedAt: _u, source: _s, deleted: _d, ...rest } = r as FoodLog & { deleted?: boolean };
+    // everything the engine writes itself stays behind (a stamped record could not be copied: "create sets stamp")
+    const { id: _id, v: _v, rev: _rev, createdAt: _c, updatedAt: _u, source: _s, deleted: _d, stamp: _st, ...rest } = r as FoodLog & { deleted?: boolean };
     return { op: 'create' as const, record: { ...rest, id: newId('f'), at: w.at, tz: w.tz, day: to.day, meal: to.meal ?? r.meal } as NewRecord };
   });
   const what = recs.length === 1 ? recs[0].name : `${recs.length} foods`;
