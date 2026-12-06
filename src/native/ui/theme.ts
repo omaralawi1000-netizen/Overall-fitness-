@@ -2,9 +2,10 @@
 // new look drops in by changing this file alone. It points at the home's look (home/look.ts, redesigned 6 Dec after
 // "Just do it the way you think would be beautiful"; not approved yet): the same white frost with a lit rim, the same
 // shadow, one colour per part of the day (DATA) and thin big numbers. Motion lives in ../../motion/tokens.ts.
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useSyncExternalStore } from 'react';
 import { DATA, F, INK, WALLPAPERS, type Ink, type Part, type Tone } from '../home/look';
 import { skyAt, type Sky } from '../home/brief';
+import { useNav } from '../nav';
 
 export { DATA, F };
 export type { Ink, Part, Tone };
@@ -56,6 +57,36 @@ export interface Look {
   sheet: string;
 }
 
+/**
+ * The floating bars' glass, by tone: the home's cool white by day, its smoked glass by night (6 Dec, so the tab bar
+ * and the home's panes read as one material). Fuller than the home's panes, which sit on a blurred copy of the picture;
+ * the bars float over moving content with nothing blurred behind them.
+ */
+const BAR: Record<Tone, Look['bar']> = {
+  light: { fill: 'rgba(246,248,255,0.86)', edge: 'inset 0px 1px 0px rgba(255,255,255,1), inset 0px 0px 0px 1px rgba(255,255,255,0.5)', shadow: '0px 18px 40px -10px rgba(18,26,56,0.32), 0px 2px 8px rgba(18,26,56,0.08)', active: 'rgba(18,26,46,0.08)' },
+  dark: { fill: 'rgba(16,18,28,0.80)', edge: 'inset 0px 1px 0px rgba(255,255,255,0.30), inset 0px 0px 0px 1px rgba(255,255,255,0.10)', shadow: '0px 18px 40px -10px rgba(2,2,14,0.6), 0px 2px 8px rgba(2,2,14,0.2)', active: 'rgba(255,255,255,0.14)' },
+};
+
+// The home decides its glass from what is behind it (his Places picture can be dark at dusk while the hour says day),
+// and says so here, so the tab bar and the note over the home take the same glass.
+let homeGlass: Tone | null = null;
+const glassListeners = new Set<() => void>();
+export function setHomeGlass(tone: Tone | null) {
+  if (homeGlass === tone) return;
+  homeGlass = tone;
+  glassListeners.forEach((l) => l());
+}
+const subscribeGlass = (l: () => void) => { glassListeners.add(l); return () => { glassListeners.delete(l); }; };
+
+/** The tab bar's and the note's glass and ink: the home's glass while the home shows, the page's otherwise. */
+export function useBarLook(): { bar: Look['bar']; ink: Ink } {
+  const look = useLook();
+  const { tab, stack } = useNav();
+  const glass = useSyncExternalStore(subscribeGlass, () => homeGlass);
+  const tone = tab === 'home' && !stack.length && glass ? glass : look.tone;
+  return { bar: BAR[tone], ink: INK[tone] };
+}
+
 function lookFor(sky: Sky): Look {
   const w = WALLPAPERS[sky];
   const ink = INK[w.tone];
@@ -66,9 +97,7 @@ function lookFor(sky: Sky): Look {
     card: light
       ? { fill: 'rgba(255,255,255,0.62)', edge: ink.edge, shadow: ink.shadow }
       : { fill: 'rgba(36,28,82,0.55)', edge: ink.edge, shadow: ink.shadow },
-    bar: light
-      ? { fill: 'rgba(246,248,255,0.86)', edge: 'inset 0px 1px 0px rgba(255,255,255,1), inset 0px 0px 0px 1px rgba(255,255,255,0.5)', shadow: '0px 18px 40px -10px rgba(18,26,56,0.32), 0px 2px 8px rgba(18,26,56,0.08)', active: 'rgba(18,26,46,0.08)' }
-      : { fill: 'rgba(30,24,70,0.86)', edge: 'inset 0px 1px 0px rgba(255,255,255,0.26), inset 0px 0px 0px 1px rgba(255,255,255,0.10)', shadow: '0px 18px 40px -10px rgba(2,0,14,0.6), 0px 2px 8px rgba(2,0,14,0.2)', active: 'rgba(255,255,255,0.14)' },
+    bar: BAR[w.tone],
     scrim: light ? 'rgba(10,14,30,0.32)' : 'rgba(0,0,0,0.5)',
     sheet: light ? '#F4F6FC' : '#211B4E',
   };

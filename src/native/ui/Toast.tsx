@@ -10,7 +10,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { springs } from '../../motion/tokens';
 import { dropToast, useNav } from '../nav';
 import { Press } from './Press';
-import { SIZE, TYPE, useLook } from './theme';
+import { SIZE, TYPE, useBarLook } from './theme';
 
 export function Toast() {
   const { note, tab, stack, dock } = useNav();
@@ -21,7 +21,7 @@ export function Toast() {
 }
 
 function Note({ id, text, undo, lift }: { id: number; text: string; undo?: () => void; lift: number }) {
-  const look = useLook();
+  const look = useBarLook();
   const insets = useSafeAreaInsets();
   const p = useSharedValue(0);
   const drag = useSharedValue(0);
