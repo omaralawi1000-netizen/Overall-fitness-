@@ -13,6 +13,9 @@ import { haptic } from '../../ui/haptics';
 import { F, M, NUM, R, useC, useStyles, type Pal } from './look';
 import { clock, t, type Lang } from './words';
 
+/** How long the bar keeps counting past the end of a rest; after that it goes back to saying what's next. */
+export const OVER_MS = 3 * 60_000;
+
 export function RestBar({ session, next, nextShort, nextSub, lang, onAdjust, onSkip, onResume, onNext }: {
   session: Session; next: string | null; nextShort: string; nextSub: string; lang: Lang;
   onAdjust: (sec: number) => void; onSkip: () => void; onResume: () => void; onNext: () => void;
@@ -24,7 +27,7 @@ export function RestBar({ session, next, nextShort, nextSub, lang, onAdjust, onS
   const left = restLeftMs(rest, now);
   const paused = session.state === 'paused';
   const resting = !!rest && left !== null && left > 0;
-  const over = !!rest && left !== null && left <= 0;
+  const over = !!rest && left !== null && left <= 0 && left > -OVER_MS;
 
   // the fill: a fraction of the bar, draining on the UI thread to the stored end time
   const frac = useSharedValue(0);

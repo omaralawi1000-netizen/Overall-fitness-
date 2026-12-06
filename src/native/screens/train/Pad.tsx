@@ -127,6 +127,8 @@ export function Pad({ target, lang, unit, onClose, onSave, onLog }: {
   });
   const lean = useAnimatedStyle(() => ({ transform: [{ translateX: nudgeX.value }] }));
 
+  // typed with a point inside; shown with the language's decimal mark (62,5 in Danish), like the list
+  const shownNum = (x: string) => (lang === 'da' ? x.replace('.', ',') : x);
   const unitOf = (f: Field) => (f === 'kg' ? unit : f === 'reps' ? t(lang, 'reps') : f === 'durationSec' ? t(lang, 'sec') : t(lang, 'km'));
   const labelOf = (f: Field) => (f === 'kg' && shown?.logType === 'assisted' ? (lang === 'da' ? 'hjælp' : 'assist') : unitOf(f));
   const close = () => onClose(dirty.current ? values() : null);
@@ -140,7 +142,7 @@ export function Pad({ target, lang, unit, onClose, onSave, onLog }: {
           <View style={s.fields}>
             {fields.map((f) => (
               <Press key={f} label={labelOf(f)} onPress={() => { setField(f); fresh.current = true; }} style={[s.field, f === field && s.fieldOn]}>
-                <Text style={[s.fieldVal, NUM, f === field && { color: C.goText }]}>{text[f] || '–'}</Text>
+                <Text style={[s.fieldVal, NUM, f === field && { color: C.goText }]}>{shownNum(text[f]) || '–'}</Text>
                 <Text style={s.fieldUnit}>{labelOf(f)}</Text>
               </Press>
             ))}
@@ -149,7 +151,7 @@ export function Pad({ target, lang, unit, onClose, onSave, onLog }: {
             <View style={s.scrub} accessibilityHint={lang === 'da' ? 'Træk til siden for at ændre' : 'Drag sideways to change'}>
               <Press label="−" onPress={() => nudge(field, -1)} style={s.step}><Text style={s.stepText}>−</Text></Press>
               <Animated.View style={[s.big, lean]}>
-                <Rolling text={text[field] || '0'} style={s.bigText} />
+                <Rolling text={shownNum(text[field]) || '0'} style={s.bigText} />
                 <Text style={s.bigUnit}>{labelOf(field)}</Text>
               </Animated.View>
               <Press label="+" onPress={() => nudge(field, 1)} style={s.step}><Text style={s.stepText}>+</Text></Press>
@@ -164,7 +166,7 @@ export function Pad({ target, lang, unit, onClose, onSave, onLog }: {
             ))}
           </View>
           <Press label={shown.done ? t(lang, 'save') : t(lang, 'set')} onPress={() => (shown.done ? onSave(values()) : onLog(values()))} style={s.primary}>
-            <Text style={s.primaryText}>{shown.done ? t(lang, 'save') : lang === 'da' ? 'Log sæt' : 'Log set'}</Text>
+            <Text style={s.primaryText}>{shown.done ? t(lang, 'save') : lang === 'da' ? 'Gem sæt' : 'Log set'}</Text>
           </Press>
         </View>
       )}

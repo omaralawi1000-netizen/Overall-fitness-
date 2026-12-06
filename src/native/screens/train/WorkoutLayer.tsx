@@ -32,7 +32,7 @@ import { F, M, NUM, R, useC, useStyles, type Pal } from './look';
 import { Menu } from './Menu';
 import { Pad, type PadTarget, type Values } from './Pad';
 import { Picker, muscleName } from './Picker';
-import { RestBar } from './RestBar';
+import { OVER_MS, RestBar } from './RestBar';
 import { Summary } from './Summary';
 import { clock, t, tonnage, w, type Lang } from './words';
 
@@ -48,7 +48,7 @@ function MiniRest({ session, lang }: { session: Session; lang: Lang }) {
   const s = useStyles(mk, C);
   const now = useNow(250);
   const left = restLeftMs(session.rest, now);
-  if (left === null) return null;
+  if (left === null || left <= -OVER_MS) return null;
   return <Text style={[s.miniRest, NUM, left <= 0 && { color: C.goText }]}>{left > 0 ? `${t(lang, 'rest')} ${clock(left + 999)}` : t(lang, 'go')}</Text>;
 }
 

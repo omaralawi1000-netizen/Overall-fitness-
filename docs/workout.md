@@ -5,9 +5,10 @@ screen") after Omar's words that day: "build the whole app if it's ready. I don'
 "when I swipe up, it's very stiff, and it snaps into place. I don't like that."
 
 **The look is not approved.** Colours, type and sizes come from the app's shared look (`src/native/ui/theme.ts`, owned by
-the home thread) through `src/native/screens/train/look.ts`, so a new look changes that file only. The workout's own
-colours there (the blue that means "done", the gold for a new best, the red for taking something away) are placeholders
-until the shared look gives each part its colour.
+the home thread) through `src/native/screens/train/look.ts`, so a new look changes that file only. "Done" (the tick, the
+current set, the rest) is the app's colour for training, `DATA.train` (the same green the home uses for it), with a
+near-black green for words on it so they stay sharp; big numbers use the shared thin type. The gold for a new best and
+the red for taking something away are still the workout's own placeholders.
 
 ## Where things are
 - Logic, no screen: `src/engine/training.ts` (tests `tests/engine/training.test.ts`), on top of the session, slot and set
@@ -23,22 +24,24 @@ until the shared look gives each part its colour.
 ## How it behaves
 - **Starting.** The Train tab shows an open workout first (tap to go back into it), else today's planned routine with
   its exercises and Start, then every routine (tap to see what's in it, Start from there), an empty workout, and the last
-  six finished workouts. Starting plans each exercise's sets from last time and the suggestion; one workout at a time.
+  six finished workouts. Starting plans each exercise's sets from last time and the suggestion, and warm-ups climb to the working weight
+  (half of it for 10, then heavier and shorter, in 2.5 kg steps); one workout at a time.
 - **The live workout is one sheet.** It comes up full screen. Pull it down by its top and it follows the finger; let go
   and it springs, at the finger's speed and without bounce, to where the flick would land: full, or small, where its top
   becomes a bar resting on the tab bar (name, clock, rest left). Tap or pull the bar up to come back. Nothing is swapped
   on the way: the header and the bar cross-fade as the same sheet moves, and the sheet's clipping edge travels with
   transforms only. A workout already open when the app starts comes up as the small bar.
 - **Logging a set is one tap** on its check: the values are what you typed, else the plan, else last time. The disc
-  scales in, the check draws itself, the row turns blue (gold and "★ New best" for a record, with a stronger buzz), and
+  scales in, the check draws itself, the row turns green (gold and "★ New best" for a record, with a stronger buzz), and
   "+2.5 kg" or "+1 reps" shows what beat last time. Tap a done check to take it back. Tap a value to open the number pad.
 - **The number pad** has a big rolling number (each digit rolls on a spring), − and + steps (2.5 kg, 5 lb, 1 rep, 5 s,
   0.1 km), a drag left or right across the number to scrub (a tick per step, a flick carries on), and keys where the
   first key replaces the value. "Log set" logs it, closing it any other way keeps the numbers.
-- **Rest** starts on each tick from the exercise's rest time. The dark bar at the bottom fills blue and drains with the
+- **Rest** starts on each tick from the exercise's rest time. The dark bar at the bottom fills green and drains with the
   clock, to an end time that is stored, so a locked phone comes back to the right second. −15, +15, skip. The last three
-  seconds each pulse and tick, zero turns the bar blue ("Go") and counts how far over you are. Between sets the bar
-  says what's next; tap it to scroll there. When the next set moves to another exercise, its card glides up.
+  seconds each pulse and tick, zero turns the bar deep green ("Go") and counts how far over you are. The bar says what's next ("Rest → Set 3"): the
+  first open set after the last one you did, so a warm-up you skipped doesn't hold it up; tap it to scroll there. A
+  bodyweight exercise shows only its reps until you add weight in the pad. When the next set moves to another exercise, its card glides up.
 - **Changing the workout:** tap an exercise's name for swap (same main muscle first), move up or down, rest time and
   remove (with Undo). Tap a set number to make it a warm-up or a working set, or delete it. "Add exercise" at the end.
   A swap with sets done keeps them and moves the rest to the new exercise.

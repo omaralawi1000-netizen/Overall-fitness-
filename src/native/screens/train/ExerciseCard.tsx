@@ -73,7 +73,7 @@ const SetRow = memo(function SetRow({ r, lt, unit, lang, onTick, onEdit, onMenu 
           </View>
         ))}
       </Press>
-      <Check done={done} current={r.current} best={r.best} onPress={() => onTick(r.set)} label={done ? (lang === 'da' ? 'Fortryd sæt' : 'Untick set') : (lang === 'da' ? 'Log sæt' : 'Log set')} />
+      <Check done={done} current={r.current} best={r.best} onPress={() => onTick(r.set)} label={done ? (lang === 'da' ? 'Fortryd sæt' : 'Untick set') : (lang === 'da' ? 'Gem sæt' : 'Log set')} />
       {(r.best || r.gain) && done && (
         <Animated.View entering={r.best ? ZoomIn.springify().stiffness(M.reward.stiffness).damping(M.reward.damping) : FadeIn.duration(200)} style={[s.chip, r.best ? s.chipBest : s.chipGain]}>
           <Text style={[s.chipText, { color: r.best ? C.bestInkSoft : C.goText }]}>{r.best ? `★ ${t(lang, 'newBest')}` : r.gain}</Text>
