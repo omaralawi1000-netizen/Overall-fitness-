@@ -156,6 +156,9 @@ export function startQty(food: Food, records: AnyRecord[] = []): Quantity {
     if (p.unit === 'portion') {
       const match = food.portions.find((x) => (x.labelDa ?? x.label) === p.label);
       if (match) return { amount: p.amount, unit: 'portion', portionId: match.id };
+      // a portion this food no longer knows (an online product rebuilt from the log): the weight that was logged
+      const w = food.basis === 'ml' ? last.ml ?? last.grams : last.grams ?? last.ml;
+      if (w && w > 0) return { amount: w, unit: food.basis };
     }
   }
   const verified = food.portions.find((p) => p.verified) ?? food.portions[0];

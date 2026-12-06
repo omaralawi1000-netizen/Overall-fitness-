@@ -5,7 +5,7 @@
 // The rule (Omar, 2 Dec): what's logged isn't all you ate. A day with nothing logged shows "nothing logged", never
 // 0 kcal, and a total is "so far" until you mark the day complete.
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
+import { AppState, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
 import Animated, { FadeIn, FadeOut, LinearTransition, cancelAnimation, interpolate, useAnimatedReaction, useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
 import { GestureDetector, usePanGesture, useTapGesture } from 'react-native-gesture-handler';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -35,6 +35,16 @@ export function FoodScreen() {
   const ink = look.ink;
   const { engine, records } = useFoodData();
   const today = todayKey(Date.now(), tz(), records);
+  // today is read while drawing; when the day start passes with the tab open (or the app comes back), draw again
+  const [, redraw] = useState(0);
+  const latest = useRef({ today, records });
+  latest.current = { today, records };
+  useEffect(() => {
+    const check = () => { if (todayKey(Date.now(), tz(), latest.current.records) !== latest.current.today) redraw((n) => n + 1); };
+    const t = setInterval(check, 30_000);
+    const sub = AppState.addEventListener('change', (s) => { if (s === 'active') check(); });
+    return () => { clearInterval(t); sub.remove(); };
+  }, []);
   const [day, setDay] = useState(today);
   // the day start comes with the settings, after the first frame (and today moves at the day start): a screen still on
   // the old "today" follows it; a day you picked stays
@@ -49,7 +59,8 @@ export function FoodScreen() {
 
   // ── adding: the home and the Coach ask for it by name (nav.openFood) ──
   const onUndoable = said;
-  const add = useCallback((meal?: string, first: Page = { kind: 'search' }) => openAddFood({ meal: meal ?? defaultMeal(Date.now(), tz()), day, first }), [day]);
+  // on today, no day is passed: the sheet logs at the moment of logging, even if the day start passed a second ago
+  const add = useCallback((meal?: string, first: Page = { kind: 'search' }) => openAddFood({ meal: meal ?? defaultMeal(Date.now(), tz()), day: day === today ? undefined : day, first }), [day, today]);
   useEffect(() => provide({ openFood: (meal) => openAddFood({ meal: meal ?? defaultMeal(Date.now(), tz()) }) }), []);
   // the add bar by the thumb: the app's note rises above it instead of covering it
   useEffect(() => { setDock('food', 56); return () => setDock('food', 0); }, []);

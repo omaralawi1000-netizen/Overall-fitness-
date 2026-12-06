@@ -89,6 +89,8 @@ describe('the amount', () => {
     const e = startQty(egg);
     expect(e.unit === 'portion' || e.amount === 100).toBe(true);
     expect(startQty({ ...skyr, portions: [] })).toEqual({ amount: 100, unit: 'g' });
+    // a serving the food doesn't know any more: the logged weight, not 100 g
+    expect(startQty({ ...skyr, portions: [] }, [food('2026-12-01', { portion: { amount: 1, unit: 'portion', label: '1 bar' }, grams: 55 })])).toEqual({ amount: 55, unit: 'g' });
   });
   it('the dial counts grams in fives and portions in halves, and the preview follows', () => {
     expect(dialFor({ amount: 150, unit: 'g' })).toMatchObject({ step: 5, min: 5 });

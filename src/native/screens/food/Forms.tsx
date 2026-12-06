@@ -46,10 +46,11 @@ export function OwnFood({ look, initial, name: firstName, barcode: firstCode, on
   const set = (k: keyof typeof n) => (s: string) => setN((x) => ({ ...x, [k]: s }));
 
   const save = () => {
-    const per100: Nutrients = {};
-    for (const [k, s] of Object.entries(n) as [keyof Nutrients, string][]) { const v = num(s); if (v !== undefined) per100[k] = v; }
+    // what the form doesn't show (saturated fat, salt, more portions) is kept as it was
+    const per100: Nutrients = { ...p };
+    for (const [k, s] of Object.entries(n) as [keyof Nutrients, string][]) { const v = num(s); if (v !== undefined) per100[k] = v; else delete per100[k]; }
     const amount = num(portion.amount);
-    const portions = portion.label.trim() && amount ? [{ label: portion.label, amount }] : [];
+    const portions = [...(portion.label.trim() && amount ? [{ label: portion.label, amount }] : []), ...(initial?.portions?.slice(1) ?? [])];
     // a change sends every field, empty ones too, so a cleared brand, barcode or portion is really removed
     const err = onSave(initial
       ? { name, basis, per100, brand, barcode: code, portions }
