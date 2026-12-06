@@ -25,7 +25,7 @@ export interface Pal {
   /** the bar at the bottom (next set, rest) */
   bar: string; barInk: string; barSoft: string; barButton: string; barShadow: string;
   scrim: string;
-  /** a sheet inside the workout (pad, picker, menus) */
+  /** a sheet inside the workout (pad, picker, menus): the tint over its frosted picture */
   sheet: string; sheetShadow: string; grab: string;
 }
 
@@ -45,7 +45,7 @@ function build(look: Look): Pal {
     best: '#D9921C', bestSoft: 'rgba(217,146,28,0.14)', bestCard: '#FBE7C2', bestInk: '#5A3B06', bestInkSoft: '#8A5A08',
     stop: '#D2453A', stopSoft: 'rgba(210,69,58,0.10)', stopFill: 'rgba(210,69,58,0.30)',
     bar: i.button, barInk: i.buttonInk, barSoft: 'rgba(255,255,255,0.62)', barButton: 'rgba(255,255,255,0.16)', barShadow: '0px 14px 34px -10px rgba(10,14,28,0.45)',
-    scrim: look.scrim, sheet: '#FFFFFF', sheetShadow: '0px -8px 40px rgba(10,14,28,0.18)', grab: 'rgba(18,26,46,0.16)',
+    scrim: look.scrim, sheet: 'rgba(250,251,254,0.72)', sheetShadow: '0px -8px 40px rgba(10,14,28,0.18)', grab: 'rgba(18,26,46,0.16)',
   } : {
     tone: 'dark', bg: 'transparent', bgTop: 'rgba(30,24,70,0.78)', card: look.card.fill, cardEdge: 'rgba(255,255,255,0.12)',
     shadow: look.card.shadow,
@@ -54,7 +54,7 @@ function build(look: Look): Pal {
     best: '#F0B14A', bestSoft: 'rgba(240,177,74,0.20)', bestCard: 'rgba(240,177,74,0.18)', bestInk: '#FFE2AE', bestInkSoft: 'rgba(255,226,174,0.74)',
     stop: '#FF6B5E', stopSoft: 'rgba(255,107,94,0.14)', stopFill: 'rgba(255,107,94,0.34)',
     bar: '#0E0B26', barInk: '#FFFFFF', barSoft: 'rgba(255,255,255,0.62)', barButton: 'rgba(255,255,255,0.14)', barShadow: '0px 14px 34px -10px rgba(0,0,0,0.6)',
-    scrim: look.scrim, sheet: '#2A2360', sheetShadow: '0px -8px 40px rgba(0,0,0,0.4)', grab: 'rgba(255,255,255,0.22)',
+    scrim: look.scrim, sheet: 'rgba(30,24,70,0.58)', sheetShadow: '0px -8px 40px rgba(0,0,0,0.4)', grab: 'rgba(255,255,255,0.22)',
   };
 }
 
