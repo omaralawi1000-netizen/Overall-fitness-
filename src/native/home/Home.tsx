@@ -75,8 +75,10 @@ export function Home({ lab }: { lab: ReactNode }) {
   const [showLab, setShowLab] = useState(false);
   const [shrink, setShrink] = useState(true);
   const [snap, setSnap] = useState(true);
-  // Two amounts of information to flip between on his phone: the four widgets, or one clean card for today.
-  const [clean, setClean] = useState(false);
+  // Two amounts of information to flip between on his phone: one clean card for today (the default since the design
+  // review of 6 Dec: closest to his marks on other apps' homes, a full picture with one small frosted piece and little
+  // text), or the four widgets behind the switch.
+  const [clean, setClean] = useState(true);
   // Places, his live wallpaper, on from the start (6 Dec, his "Where's the places?"). It was held back after its first
   // try crashed the app on his phone (3 Dec, 13:19; a WebView inside the blur); since the fix it has run there without
   // a crash. Without the page in the build, or if it fails, the stand-in shows.
