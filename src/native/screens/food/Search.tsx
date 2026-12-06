@@ -3,7 +3,7 @@
 // except the "+" on a usual food, which logs the amount you had last time (one Undo).
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { FlatList, StyleSheet, Text, TextInput, View } from 'react-native';
-import Animated, { FadeIn, FadeOut, LinearTransition } from 'react-native-reanimated';
+import Animated, { FadeIn, FadeOut } from 'react-native-reanimated';
 import type { AnyRecord, FoodItem } from '../../../engine/model';
 import { itemFood, savedItems, recipeNumbers } from '../../../food/items';
 import { readFood, readyItems, type FoodPick, type LogItem } from '../../../food/log';
@@ -12,7 +12,6 @@ import { searchFoods } from '../../../food/search';
 import type { Usual } from '../../../food/recent';
 import { sourceBadge, startQty } from '../../../food/day';
 import type { Food } from '../../../food/types';
-import { springs } from '../../../motion/tokens';
 import { Press } from '../../ui/Press';
 import { Button, Chip } from './parts';
 import { F, type FoodLook } from './look';
@@ -141,19 +140,19 @@ function FoodRow({ food, look, onPress, onAdd, records }: { food: Food; look: Fo
   useEffect(() => { if (!added) return; const t = setTimeout(() => setAdded(false), 1400); return () => clearTimeout(t); }, [added]);
   const last = onAdd ? startQty(food, records) : null;
   return (
-    <Animated.View layout={LinearTransition.springify().stiffness(springs.calm.stiffness).damping(springs.calm.damping)} style={styles.row}>
+    <View style={styles.row}>
       <Press label={food.name} onPress={onPress} style={styles.rowMain}>
         <Text numberOfLines={1} style={[styles.rowName, { color: ink.ink }]}>{food.name}</Text>
         <Text numberOfLines={1} style={[styles.rowSub, { color: ink.soft }]}>{sub}</Text>
       </Press>
       {onAdd && last ? (
-        <Press label={`Log ${food.name} again`} onPress={() => { onAdd(); setAdded(true); }} style={[styles.add, { backgroundColor: added ? look.bar.under : ink.track }]}>
+        <Press label={`Log ${food.name} again`} onPress={() => { onAdd(); setAdded(true); }} style={[styles.add, { backgroundColor: added ? look.meter.under : ink.track }]}>
           {added
             ? <Animated.Text entering={FadeIn.duration(140)} exiting={FadeOut.duration(140)} style={[styles.addText, { color: '#FFFFFF' }]}>✓</Animated.Text>
             : <Text style={[styles.addText, { color: ink.ink }]}>+</Text>}
         </Press>
       ) : null}
-    </Animated.View>
+    </View>
   );
 }
 
@@ -185,7 +184,7 @@ function Words({ picks, ready, look, onLog, onPick, onLookFor }: { picks: FoodPi
           {p.problem ? (
             // a gram amount is asked on the food itself; an unsure food shows its choices as the search
             <Press label={p.problem === 'needsGrams' ? 'Give the amount' : 'Pick the food'} onPress={() => (p.problem === 'needsGrams' && p.food ? onPick(p.food) : onLookFor(p.row.query))}>
-              <Text style={[styles.rowSub, styles.ask, { color: look.bar.near }]}>{p.problem === 'needsGrams' ? 'how much?' : p.problem === 'unsure' ? 'which one?' : 'not found, search'}</Text>
+              <Text style={[styles.rowSub, styles.ask, { color: look.meter.near }]}>{p.problem === 'needsGrams' ? 'how much?' : p.problem === 'unsure' ? 'which one?' : 'not found, search'}</Text>
             </Press>
           ) : <Text style={[styles.rowSub, { color: ink.soft }]}>{p.qty ? qtyText(p) : ''}{p.estimated ? ' · about' : ''}</Text>}
         </View>

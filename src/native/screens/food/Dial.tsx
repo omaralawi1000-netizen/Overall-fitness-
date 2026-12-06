@@ -3,12 +3,13 @@
 // rubber-bands. The big number above it is written on the UI thread, so it counts with your finger at 120 Hz.
 import { useEffect, useRef } from 'react';
 import { StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
-import Animated, { cancelAnimation, interpolate, useAnimatedProps, useAnimatedReaction, useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
+import Animated, { cancelAnimation, interpolate, useAnimatedProps, useAnimatedReaction, useAnimatedStyle, useSharedValue, withDecay, withSpring } from 'react-native-reanimated';
 import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
 import { scheduleOnRN } from 'react-native-worklets';
-import { projection, rubberBand } from '../../../motion/physics';
+import { rubberClamp, rubberClampSlope } from '../../../motion/physics';
 import { springs } from '../../../motion/tokens';
 import type { Dial as DialSpec } from '../../../food/day';
+import { haptic } from '../../ui/haptics';
 import { F, type Ink } from './look';
 
 /** dp between two steps; a major mark every ten. */
@@ -26,44 +27,76 @@ export function Dial({ dial, value, unitLabel, onChange, ink, accent }: {
   const start = useSharedValue(0);
   /** true while the dial glides to a value set from outside: it reports nothing on the way */
   const driven = useSharedValue(false);
+  /** true from a touch until the dial has come to rest on a step: the finger (or its flick) owns the value */
+  const owned = useSharedValue(false);
+  const dragged = useSharedValue(false);
+  const lastAt = useSharedValue(0);
   const step = dial.step;
   const min = dial.min;
   const decimals = step < 1 ? 1 : 0;
-  // the last value this dial reported, so its own report doesn't spring it back mid-drag
-  const said = useRef(value);
   const unitKey = `${dial.unit}:${dial.portionId ?? ''}`;
   const lastUnit = useRef(unitKey);
+  const said = useRef(value);
 
-  // a chip or a new unit sets the amount from outside: glide there, don't jump
+  // a chip or a new unit sets the amount from outside: glide there, don't jump. A value the dial itself reported, or
+  // one arriving while the finger owns the dial, is never sent back to it (it would pull against the finger).
   useEffect(() => {
-    if (value === said.current && unitKey === lastUnit.current) return;
+    const sameUnit = unitKey === lastUnit.current;
+    if (sameUnit && (value === said.current || owned.value)) return;
     said.current = value;
     lastUnit.current = unitKey;
     driven.value = true;
     pos.value = withSpring(toPos(value), springs.calm, (done) => { if (done) driven.value = false; });
   }, [value, unitKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const report = (v: number) => { said.current = v; onChange(v); };
+  const valueAt = (p: number) => {
+    'worklet';
+    return Math.round((min + Math.round(Math.min(maxPos, Math.max(0, p)) / GAP) * step) * 10) / 10;
+  };
+  // a soft tick at each step, like a picker wheel; at most one report every 40 ms, so a hard flick doesn't flood React
+  const report = (v: number, tick: boolean) => { said.current = v; if (tick) haptic.select(); onChange(v); };
   useAnimatedReaction(
     () => Math.round(Math.min(maxPos, Math.max(0, pos.value)) / GAP),
-    (i, prev) => { if (!driven.value && prev !== null && i !== prev) scheduleOnRN(report, Math.round((min + i * step) * 10) / 10); },
+    (i, prev) => {
+      if (driven.value || prev === null || i === prev) return;
+      const now = Date.now();
+      if (now - lastAt.value < 40) return;
+      lastAt.value = now;
+      scheduleOnRN(report, Math.round((min + i * step) * 10) / 10, true);
+    },
     [maxPos, min, step],
   );
+  /** come to rest on the nearest step, then say the final value (the throttle may have skipped it) */
+  const settle = (velocity = 0) => {
+    'worklet';
+    pos.value = withSpring(Math.round(Math.min(maxPos, Math.max(0, pos.value)) / GAP) * GAP, { ...springs.quick, velocity }, (done) => {
+      if (!done) return;
+      owned.value = false;
+      scheduleOnRN(report, valueAt(pos.value), false);
+    });
+  };
 
   const pan = usePanGesture({
     activeOffsetX: [-4, 4],
-    onBegin: () => { 'worklet'; cancelAnimation(pos); driven.value = false; },
-    onActivate: (e) => { 'worklet'; start.value = pos.value + e.translationX; },
+    onBegin: () => { 'worklet'; cancelAnimation(pos); driven.value = false; owned.value = true; dragged.value = false; },
+    onActivate: (e) => { 'worklet'; dragged.value = true; start.value = pos.value + e.translationX; },
     onUpdate: (e) => {
       'worklet';
-      const raw = start.value - e.translationX;
-      pos.value = raw < 0 ? -rubberBand(-raw, width) : raw > maxPos ? maxPos + rubberBand(raw - maxPos, width) : raw;
+      pos.value = rubberClamp(start.value - e.translationX, 0, maxPos, width);
     },
     onDeactivate: (e) => {
       'worklet';
-      const v = -e.velocityX;
-      const land = Math.min(maxPos, Math.max(0, pos.value + projection(v)));
-      pos.value = withSpring(Math.round(land / GAP) * GAP, { ...springs.calm, velocity: v });
+      const raw = start.value - e.translationX;
+      // past an end the ruler moves slower than the finger (the rubber band): release at the ruler's own speed
+      const v = -e.velocityX * rubberClampSlope(raw, 0, maxPos, width);
+      if (raw < 0 || raw > maxPos) { pos.value = withSpring(raw < 0 ? 0 : maxPos, { ...springs.calm, velocity: v }, (done) => { if (done) settle(); }); return; }
+      // a flick coasts and slows down like a scrolled list (the same rate as `projection`), then rests on a step
+      pos.value = withDecay({ velocity: v, deceleration: 0.998, clamp: [0, maxPos], rubberBandEffect: true, rubberBandFactor: 0.6 }, (done) => { if (done) settle(); });
+    },
+    onFinalize: () => {
+      'worklet';
+      // touched mid-glide but not moved: rest on the nearest step instead of between two
+      if (!dragged.value) settle();
     },
   });
 
@@ -99,7 +132,7 @@ export function Dial({ dial, value, unitLabel, onChange, ink, accent }: {
               <View key={i} style={[styles.mark, { left: i * GAP, height: i % MAJOR === 0 ? 30 : i % (MAJOR / 2) === 0 ? 20 : 12, backgroundColor: i % MAJOR === 0 ? ink.soft : ink.track }]} />
             ))}
           </Animated.View>
-          <View pointerEvents="none" style={[styles.needle, { left: width / 2 - 16 - 1.5, backgroundColor: accent }]} />
+          <View pointerEvents="none" style={[styles.needle, { left: width / 2 - 16 - 0.5, backgroundColor: accent }]} />
         </Animated.View>
       </GestureDetector>
     </View>

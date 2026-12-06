@@ -51,7 +51,7 @@ export function Amount({ food, initial, meal: firstMeal, mode, look, onDone, onR
       </View>
 
       <View style={{ marginTop: 18 }}>
-        <Dial dial={dial} value={qty.amount} unitLabel={unitLabel} ink={ink} accent={look.bar.under}
+        <Dial dial={dial} value={qty.amount} unitLabel={unitLabel} ink={ink} accent={look.meter.under}
           onChange={(v) => setQty((q) => ({ ...q, amount: v }))} />
         <Text style={[styles.grams, { color: ink.soft }]}>
           {portion && p?.grams ? `about ${Math.round(p.grams)} g` : ' '}

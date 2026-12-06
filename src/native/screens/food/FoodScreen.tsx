@@ -5,8 +5,8 @@
 // The rule (Omar, 2 Dec): what's logged isn't all you ate. A day with nothing logged shows "nothing logged", never
 // 0 kcal, and a total is "so far" until you mark the day complete.
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { Image, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
-import Animated, { FadeIn, FadeOut, LinearTransition, interpolate, useAnimatedStyle, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
+import { StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
+import Animated, { FadeIn, FadeOut, LinearTransition, cancelAnimation, interpolate, useAnimatedReaction, useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
 import { GestureDetector, usePanGesture, useTapGesture } from 'react-native-gesture-handler';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { scheduleOnRN } from 'react-native-worklets';
@@ -16,26 +16,22 @@ import { copyFoods, dayTitle, dayView, figureText, markComplete, todayKey, weekS
 import { saveMeal } from '../../../food/items';
 import { defaultMeal, removeFoods } from '../../../food/log';
 import { FOOD_CREDITS } from '../../../food/library';
-import { projection, rubberBand } from '../../../motion/physics';
+import { projection, rubberBand, rubberBandSlope } from '../../../motion/physics';
 import { springs } from '../../../motion/tokens';
 import { Press } from '../../ui/Press';
-import { AddFood, foodOfLog, type Page } from './AddFood';
+import { provide } from '../../nav';
+import { haptic } from '../../ui/haptics';
+import { Card, Screen } from '../../ui/Screen';
+import { SIZE } from '../../ui/theme';
+import { foodOfLog, openAddFood, said, type Page } from './AddFood';
 import { lastError, run, tz, useFoodData } from './data';
-import { Bar, Button, Num, Pane, SwipeRow, UndoPill, type UndoMsg } from './parts';
-import { F, foodLook, type FoodLook } from './look';
+import { Bar, Button, Num, SwipeRow } from './parts';
+import { F, useFoodLook, type FoodLook } from './look';
 
-/** Where a food logged on another day is placed in time: the meal's usual hour that day. */
-const MEAL_HOUR: Record<string, number> = { breakfast: 8, lunch: 12, snack: 15, dinner: 18 };
-
-export function FoodScreen({ bottomInset = 0, startMeal }: {
-  /** room the app's tab bar takes at the bottom */
-  bottomInset?: number;
-  /** open straight on adding to this meal (the home's "add food") */
-  startMeal?: string;
-}) {
+export function FoodScreen() {
   const { width } = useWindowDimensions();
   const insets = useSafeAreaInsets();
-  const look = useMemo(() => foodLook(), []);
+  const look = useFoodLook();
   const ink = look.ink;
   const { engine, records } = useFoodData();
   const today = todayKey(Date.now(), tz(), records);
@@ -43,68 +39,83 @@ export function FoodScreen({ bottomInset = 0, startMeal }: {
   const view = useMemo(() => dayView(records, day), [records, day]);
   const strip = useMemo(() => weekStrip(records, day, today), [records, day, today]);
 
-  // ── Undo ──
-  const [undo, setUndo] = useState<UndoMsg | null>(null);
-  const key = useRef(0);
-  const onUndoable = useCallback((label: string, fn?: () => void) => setUndo({ label, ...(fn ? { undo: fn } : {}), key: ++key.current }), []);
-
-  // ── adding ──
-  const [sheet, setSheet] = useState<{ open: boolean; first: Page; meal: string }>({ open: false, first: { kind: 'search' }, meal: 'breakfast' });
-  const add = (meal?: string, first: Page = { kind: 'search' }) => setSheet({ open: true, first, meal: meal ?? defaultMeal(Date.now(), tz()) });
-  useEffect(() => { if (startMeal) add(startMeal); }, [startMeal]); // eslint-disable-line react-hooks/exhaustive-deps
-  const when = useCallback(() => {
-    const now = Date.now();
-    if (day === today) return { at: now, tz: tz() };
-    const [y, m, d] = day.split('-').map(Number);
-    return { at: new Date(y, m - 1, d, MEAL_HOUR[sheet.meal] ?? 12).getTime(), tz: tz() };
-  }, [day, today, sheet.meal]);
+  // ── adding: the home and the Coach ask for it by name (nav.openFood) ──
+  const onUndoable = said;
+  const add = useCallback((meal?: string, first: Page = { kind: 'search' }) => openAddFood({ meal: meal ?? defaultMeal(Date.now(), tz()), day, first }), [day]);
+  useEffect(() => provide({ openFood: (meal) => openAddFood({ meal: meal ?? defaultMeal(Date.now(), tz()) }) }), []);
   const edit = (rec: FoodLog) => {
     const food = foodOfLog(rec, records);
-    if (food) setSheet({ open: true, first: { kind: 'edit', rec, food }, meal: rec.meal });
-    else setUndo({ label: `${rec.name} can't be changed here: it was logged without grams`, key: ++key.current });
+    if (food) openAddFood({ meal: rec.meal, day, first: { kind: 'edit', rec, food } });
+    else said(`${rec.name} can't be changed here: it was logged without grams`);
   };
 
-  // ── changing day: the page follows the finger, then the next day slides in ──
+  // ── changing day: the page follows the finger, carries on at its speed, and the next day comes in at that speed ──
   const x = useSharedValue(0);
+  const start = useSharedValue(0);
+  /** the day is changing: +1 to a later day (the page leaves to the left), -1 to an earlier one, 0 not changing */
+  const leaving = useSharedValue(0);
+  /** the speed the old page left at, handed to the new one */
+  const vel = useSharedValue(0);
   const pending = useRef(0);
+  const target = useRef<string | null>(null);
+  const leave = (dir: number, velocity: number) => {
+    'worklet';
+    leaving.value = dir;
+    vel.value = velocity;
+    // aims past the edge, so the swap happens while it is still moving (no wait for a spring to settle)
+    x.value = withSpring(-dir * width * 1.25, { ...springs.push, velocity });
+  };
+  // once the old day is fully off-screen, switch; the new one comes in from the other side
+  function swap(dir: number) {
+    pending.current = dir;
+    const to = target.current;
+    target.current = null;
+    setDay((d) => to ?? addDays(d, dir));
+  }
+  useAnimatedReaction(() => leaving.value !== 0 && Math.abs(x.value) >= width, (off, was) => {
+    if (!off || was) return;
+    const dir = leaving.value;
+    leaving.value = 0;
+    scheduleOnRN(swap, dir);
+  });
   const go = useCallback((to: string) => {
     if (to > today || to === day) return;
-    const dir = to > day ? 1 : -1;
-    pending.current = dir;
-    x.value = withTiming(-dir * width, { duration: 160 }, (done) => { if (done) scheduleOnRN(setDay, to); });
-  }, [day, today, width, x]);
+    target.current = to;
+    leave(to > day ? 1 : -1, 0);
+  }, [day, today]); // eslint-disable-line react-hooks/exhaustive-deps
   useLayoutEffect(() => {
-    // the new day starts off the other side and glides in; the old one was already off-screen, so nothing flashes
+    // the old day is off-screen, so nothing flashes: the new one starts off the other side and keeps the speed
     if (!pending.current) return;
+    haptic.select();
     x.value = pending.current * width;
-    x.value = withSpring(0, springs.calm);
+    x.value = withSpring(0, { ...springs.push, velocity: vel.value * 0.6 });
     pending.current = 0;
   }, [day]); // eslint-disable-line react-hooks/exhaustive-deps
   const atToday = day >= today;
+  const clearTarget = () => { target.current = null; };
   const swipe = usePanGesture({
     activeOffsetX: [-14, 14],
     failOffsetY: [-12, 12],
+    // a touch catches the page wherever it is, even on its way out
+    onBegin: () => { 'worklet'; cancelAnimation(x); if (leaving.value !== 0) { leaving.value = 0; scheduleOnRN(clearTarget); } },
+    onActivate: (e) => { 'worklet'; start.value = x.value - e.translationX; },
     onUpdate: (e) => {
       'worklet';
-      const t = e.translationX;
+      const t = start.value + e.translationX;
       // no days after today: that way it rubber-bands
       x.value = t < 0 && atToday ? -rubberBand(-t, width) : t;
     },
     onDeactivate: (e) => {
       'worklet';
-      const land = x.value + projection(e.velocityX);
-      if (land > width * 0.33) {
-        x.value = withSpring(width, { ...springs.calm, velocity: e.velocityX }, (done) => { if (done) scheduleOnRN(slideIn, -1); });
-      } else if (land < -width * 0.33 && !atToday) {
-        x.value = withSpring(-width, { ...springs.calm, velocity: e.velocityX }, (done) => { if (done) scheduleOnRN(slideIn, 1); });
-      } else x.value = withSpring(0, { ...springs.calm, velocity: e.velocityX });
+      const t = start.value + e.translationX;
+      const v = t < 0 && atToday ? e.velocityX * rubberBandSlope(-t, width) : e.velocityX;
+      const land = x.value + projection(v);
+      if (land > width * 0.33) leave(-1, v);
+      else if (land < -width * 0.33 && !atToday) leave(1, v);
+      else x.value = withSpring(0, { ...springs.calm, velocity: v });
     },
+    onFinalize: () => { 'worklet'; if (leaving.value === 0 && Math.abs(x.value) > 0.5 && Math.abs(x.value) < width) x.value = withSpring(0, springs.calm); },
   });
-  // after a flick the old day is already off-screen: switch, and the new one comes from the other side
-  function slideIn(dir: number) {
-    pending.current = dir;
-    setDay((d) => addDays(d, dir));
-  }
   const page = useAnimatedStyle(() => ({
     transform: [{ translateX: x.value }],
     opacity: interpolate(Math.abs(x.value), [0, width], [1, 0.4]),
@@ -117,16 +128,20 @@ export function FoodScreen({ bottomInset = 0, startMeal }: {
   const kcal = view.kcal;
   const ratio = kcal.value !== null && kcal.goal ? kcal.value / kcal.goal : null;
 
+  const dockBottom = insets.bottom + SIZE.tabGap + SIZE.tabBar + 10;
   return (
-    <View style={{ flex: 1, backgroundColor: look.base }}>
-      <Image source={look.picture} style={StyleSheet.absoluteFill} resizeMode="cover" />
-      <Animated.ScrollView contentContainerStyle={{ paddingTop: insets.top + 12, paddingBottom: insets.bottom + bottomInset + 120, paddingHorizontal: 16 }} showsVerticalScrollIndicator={false}>
-        <Text style={[styles.title, { color: ink.sky }]}>{dayTitle(day, today)}</Text>
+    <View style={{ flex: 1 }}>
+      <Screen title={dayTitle(day, today)} contentStyle={{ paddingBottom: dockBottom + 56 + 24 }}
+        right={day !== today ? (
+          <Press label="Back to today" onPress={() => go(today)} style={[styles.todayBtn, { backgroundColor: ink.track }]}>
+            <Text style={[styles.todayText, { color: ink.ink }]}>Today</Text>
+          </Press>
+        ) : undefined}>
         <Strip strip={strip} day={day} look={look} onPick={go} />
 
         <GestureDetector gesture={swipe}>
-          <Animated.View style={page}>
-            <Pane ink={ink} style={{ marginTop: 14 }} pad={20}>
+          <Animated.View style={[page, { gap: 14 }]}>
+            <Card>
               <View style={styles.bigRow}>
                 {kcal.trust === 'atLeast' && <Text style={[styles.atLeast, { color: ink.soft }]}>≥</Text>}
                 <Num value={kcal.value} style={[styles.big, { color: ink.ink }]} />
@@ -134,7 +149,7 @@ export function FoodScreen({ bottomInset = 0, startMeal }: {
               </View>
               <Text style={[styles.line, { color: ink.soft }]}>{view.line}</Text>
               <View style={{ marginTop: 14 }}>
-                <Bar ratio={ratio} colors={look.bar} track={ink.track} height={10} />
+                <Bar ratio={ratio} colors={look.meter} track={ink.track} height={10} />
               </View>
               {kcal.goal ? (
                 <View style={styles.underBar}>
@@ -155,39 +170,34 @@ export function FoodScreen({ bottomInset = 0, startMeal }: {
                 ))}
               </View>
               {view.status !== 'empty' && (
-                <Press label={complete ? 'Day complete, tap to reopen' : 'Mark the day complete'} style={[styles.complete, { borderColor: ink.track, backgroundColor: complete ? look.bar.under : 'transparent' }]}
+                <Press label={complete ? 'Day complete, tap to reopen' : 'Mark the day complete'} style={[styles.complete, { borderColor: ink.track, backgroundColor: complete ? look.meter.under : 'transparent' }]}
                   onPress={() => run(engine, markComplete(records, day, !complete, { at: Date.now(), tz: tz() }), onUndoable)}>
                   <Text style={[styles.completeText, { color: complete ? '#FFFFFF' : ink.ink }]}>{complete ? 'Day complete ✓' : "That's everything I ate"}</Text>
                 </Press>
               )}
-            </Pane>
+            </Card>
 
             {view.meals.map((m) => (
-              <MealPane key={m.meal} m={m} look={look} onAdd={() => add(m.meal)} onEdit={edit} onMenu={() => setMenu(m)}
+              <MealCard key={m.meal} m={m} look={look} onAdd={() => add(m.meal)} onEdit={edit} onMenu={() => setMenu(m)}
                 onRemove={(rec) => run(engine, removeFoods([rec]), onUndoable)} />
             ))}
           </Animated.View>
         </GestureDetector>
 
-        <Text style={[styles.credit, { color: ink.skySoft }]}>Food data: {FOOD_CREDITS.map((c) => c.split(',')[0]).join(' · ')}</Text>
-      </Animated.ScrollView>
+        <Text style={[styles.credit, { color: ink.soft }]}>Food data: {FOOD_CREDITS.map((c) => c.split(',')[0]).join(' · ')}</Text>
+      </Screen>
 
-      {/* by the thumb: add food, or scan */}
-      <View style={[styles.dock, { bottom: insets.bottom + bottomInset + 14 }]} pointerEvents="box-none">
-        <Pane ink={ink} radius={28} pad={0} style={{ flex: 1 }}>
-          <View style={styles.dockRow}>
-            <Press label="Add food" onPress={() => add()} style={styles.dockMain}>
-              <Text style={[styles.dockText, { color: ink.ink }]}>+  Add food</Text>
-            </Press>
-            <View style={[styles.dockRule, { backgroundColor: ink.track }]} />
-            <Press label="Scan a barcode" onPress={() => add(undefined, { kind: 'scan' })} style={styles.dockScan}>
-              <Text style={[styles.dockText, { color: ink.ink }]}>Scan</Text>
-            </Press>
-          </View>
-        </Pane>
+      {/* by the thumb, just above the tab bar: add food, or scan */}
+      <View style={[styles.dock, { bottom: dockBottom, backgroundColor: look.bar.fill, boxShadow: `${look.bar.shadow}, ${look.bar.edge}` }]}>
+        <Press label="Add food" onPress={() => add()} style={styles.dockMain}>
+          <Text style={[styles.dockText, { color: ink.ink }]}>+  Add food</Text>
+        </Press>
+        <View style={[styles.dockRule, { backgroundColor: ink.track }]} />
+        <Press label="Scan a barcode" onPress={() => add(undefined, { kind: 'scan' })} style={styles.dockScan}>
+          <Text style={[styles.dockText, { color: ink.ink }]}>Scan</Text>
+        </Press>
       </View>
 
-      <UndoPill msg={undo} ink={ink} solid={look.sheet} onDone={() => setUndo(null)} />
       {menu && (
         <MealMenu m={menu} look={look} today={day === today} onClose={() => setMenu(null)}
           onSave={(name) => {
@@ -197,8 +207,6 @@ export function FoodScreen({ bottomInset = 0, startMeal }: {
           onCopyToday={() => run(engine, copyFoods(menu.rows.map((r) => r.rec), { day: today }, { at: Date.now(), tz: tz() }), onUndoable)}
           onClear={() => run(engine, removeFoods(menu.rows.map((r) => r.rec)), onUndoable)} />
       )}
-      <AddFood open={sheet.open} first={sheet.first} meal={sheet.meal} onClose={() => setSheet((s) => ({ ...s, open: false }))}
-        look={look} engine={engine} records={records} when={when} onUndoable={onUndoable} />
     </View>
   );
 }
@@ -220,17 +228,23 @@ function Strip({ strip, day, look, onPick }: { strip: ReturnType<typeof weekStri
   const [w, setW] = useState(0);
   const i = Math.max(0, strip.findIndex((d) => d.day === day));
   const at = useSharedValue(i);
-  useEffect(() => { at.value = withSpring(i, springs.calm); }, [i, at]);
+  // within a week the pill slides to the day; a new week fades its days in under a pill already in place
+  const week = strip[0]?.day;
+  const lastWeek = useRef(week);
+  useEffect(() => {
+    if (week !== lastWeek.current) { lastWeek.current = week; at.value = i; return; }
+    at.value = withSpring(i, springs.calm);
+  }, [i, week, at]);
   const col = w / 7;
   const pill = useAnimatedStyle(() => ({ transform: [{ translateX: at.value * col }] }));
   return (
     <View style={styles.strip} onLayout={(e) => setW(e.nativeEvent.layout.width)}>
-      {w > 0 && <Animated.View style={[styles.pill, { width: col, backgroundColor: ink.tint, boxShadow: ink.edge }, pill]} />}
+      {w > 0 && <Animated.View style={[styles.pill, { width: col, backgroundColor: look.card.fill, boxShadow: `${look.card.shadow}, ${look.card.edge}` }, pill]} />}
       {strip.map((d) => (
         <Press key={d.day} label={d.day} onPress={() => onPick(d.day)} style={[styles.stripDay, { opacity: d.future ? 0.35 : 1 }]}>
-          <Text style={[styles.stripLetter, { color: ink.skySoft }]}>{d.letter}</Text>
-          <Text style={[styles.stripDate, { color: ink.sky }]}>{d.date}</Text>
-          <View style={[styles.mark, d.status === 'complete' ? { backgroundColor: look.bar.under } : d.status === 'partial' ? { backgroundColor: ink.skySoft } : null]} />
+          <Text style={[styles.stripLetter, { color: ink.soft }]}>{d.letter}</Text>
+          <Text style={[styles.stripDate, { color: ink.ink }]}>{d.date}</Text>
+          <View style={[styles.mark, d.status === 'complete' ? { backgroundColor: look.meter.under } : d.status === 'partial' ? { backgroundColor: ink.soft } : null]} />
         </Press>
       ))}
     </View>
@@ -238,11 +252,11 @@ function Strip({ strip, day, look, onPick }: { strip: ReturnType<typeof weekStri
 }
 
 // ── A meal ─────────────────────────────────────────────────
-function MealPane({ m, look, onAdd, onEdit, onRemove, onMenu }: { m: MealView; look: FoodLook; onAdd: () => void; onEdit: (r: FoodLog) => void; onRemove: (r: FoodLog) => void; onMenu: () => void }) {
+function MealCard({ m, look, onAdd, onEdit, onRemove, onMenu }: { m: MealView; look: FoodLook; onAdd: () => void; onEdit: (r: FoodLog) => void; onRemove: (r: FoodLog) => void; onMenu: () => void }) {
   const ink = look.ink;
   return (
     <Animated.View layout={LinearTransition.springify().stiffness(springs.calm.stiffness).damping(springs.calm.damping)}>
-      <Pane ink={ink} style={{ marginTop: 12 }} pad={0}>
+      <Card pad={0}>
         <Press label={`${m.name} options`} onPress={m.rows.length ? onMenu : onAdd} onLongPress={m.rows.length ? onMenu : undefined} style={styles.mealHead}>
           <Text style={[styles.mealName, { color: ink.ink }]}>{m.name}</Text>
           {m.kcal.value !== null ? <Num value={m.kcal.value} prefix={m.kcal.trust === 'atLeast' ? '≥ ' : ''} suffix=" kcal" style={[styles.mealKcal, { color: ink.soft }]} /> : null}
@@ -263,7 +277,7 @@ function MealPane({ m, look, onAdd, onEdit, onRemove, onMenu }: { m: MealView; l
         <Press label={`Add to ${m.name}`} onPress={onAdd} style={styles.addRow}>
           <Text style={[styles.addText, { color: ink.soft }]}>+  Add to {m.name.toLowerCase()}</Text>
         </Press>
-      </Pane>
+      </Card>
     </Animated.View>
   );
 }
@@ -278,17 +292,17 @@ function MealMenu({ m, look, today, onClose, onSave, onCopyToday, onClear }: {
   const [error, setError] = useState('');
   const k = useSharedValue(0);
   useEffect(() => { k.value = withSpring(1, springs.calm); }, [k]);
-  const close = () => { k.value = withTiming(0, { duration: 160 }, (done) => { if (done) scheduleOnRN(onClose); }); };
+  const close = () => { k.value = withSpring(0, { ...springs.quick, overshootClamping: true }, (done) => { if (done) scheduleOnRN(onClose); }); };
   const card = useAnimatedStyle(() => ({ opacity: k.value, transform: [{ scale: interpolate(k.value, [0, 1], [0.95, 1]) }, { translateY: interpolate(k.value, [0, 1], [12, 0]) }] }));
   const scrim = useAnimatedStyle(() => ({ opacity: k.value }));
   const tapAway = useTapGesture({ onActivate: () => { 'worklet'; scheduleOnRN(close); } });
   return (
     <View style={StyleSheet.absoluteFill}>
       <GestureDetector gesture={tapAway}>
-        <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(8,10,30,0.30)' }, scrim]} />
+        <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: look.scrim }, scrim]} />
       </GestureDetector>
       <Animated.View style={[styles.menu, card]}>
-        <Pane ink={{ ...ink, tint: look.sheet }} pad={8}>
+        <View style={[styles.menuCard, { backgroundColor: look.sheet, boxShadow: look.card.shadow }]}>
           <Text style={[styles.menuTitle, { color: ink.soft }]}>{m.name} · {m.rows.length} {m.rows.length === 1 ? 'food' : 'foods'}</Text>
           {naming ? (
             <View style={{ padding: 10 }}>
@@ -303,7 +317,7 @@ function MealMenu({ m, look, today, onClose, onSave, onCopyToday, onClear }: {
               <MenuItem label={`Clear ${m.name.toLowerCase()}`} ink={{ ...ink, ink: look.danger }} onPress={() => { onClear(); close(); }} />
             </>
           )}
-        </Pane>
+        </View>
       </Animated.View>
     </View>
   );
@@ -313,8 +327,9 @@ function MenuItem({ label, ink, onPress }: { label: string; ink: FoodLook['ink']
 }
 
 const styles = StyleSheet.create({
-  title: { fontFamily: F.light, fontSize: 34, marginTop: 8, marginLeft: 4 },
-  strip: { flexDirection: 'row', marginTop: 12, height: 66 },
+  todayBtn: { height: 36, paddingHorizontal: 14, borderRadius: 18, justifyContent: 'center', marginRight: 8 },
+  todayText: { fontFamily: F.medium, fontSize: 14 },
+  strip: { flexDirection: 'row', height: 66 },
   pill: { position: 'absolute', top: 0, bottom: 0, left: 0, borderRadius: 20 },
   stripDay: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   stripLetter: { fontFamily: F.medium, fontSize: 12 },
@@ -335,7 +350,7 @@ const styles = StyleSheet.create({
   macroLabel: { fontFamily: F.regular, fontSize: 12, marginTop: 5 },
   complete: { marginTop: 18, height: 44, borderRadius: 22, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   completeText: { fontFamily: F.medium, fontSize: 15 },
-  mealHead: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', paddingHorizontal: 18, paddingTop: 16, paddingBottom: 6 },
+  mealHead: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', paddingHorizontal: 20, paddingTop: 18, paddingBottom: 6 },
   mealName: { fontFamily: F.semibold, fontSize: 18 },
   mealKcal: { fontFamily: F.regular, fontSize: 15, fontVariant: ['tabular-nums'], padding: 0 },
   row: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 18, paddingVertical: 10, minHeight: 56 },
@@ -344,14 +359,14 @@ const styles = StyleSheet.create({
   rowKcal: { fontFamily: F.regular, fontSize: 16, fontVariant: ['tabular-nums'], marginLeft: 12 },
   addRow: { paddingHorizontal: 18, paddingVertical: 14 },
   addText: { fontFamily: F.medium, fontSize: 15 },
-  credit: { fontFamily: F.regular, fontSize: 11, textAlign: 'center', marginTop: 24, paddingHorizontal: 20 },
-  dock: { position: 'absolute', left: 16, right: 16, flexDirection: 'row' },
-  dockRow: { flexDirection: 'row', alignItems: 'center', height: 56 },
+  credit: { fontFamily: F.regular, fontSize: 11, textAlign: 'center', marginTop: 10, paddingHorizontal: 20 },
+  dock: { position: 'absolute', left: 16, right: 16, flexDirection: 'row', alignItems: 'center', height: 56, borderRadius: 28 },
   dockMain: { flex: 1, height: 56, justifyContent: 'center', paddingLeft: 22 },
   dockText: { fontFamily: F.semibold, fontSize: 17 },
   dockRule: { width: 1, height: 26 },
   dockScan: { height: 56, justifyContent: 'center', paddingHorizontal: 22 },
   menu: { position: 'absolute', left: 24, right: 24, top: '30%' },
+  menuCard: { borderRadius: 24, padding: 8 },
   menuTitle: { fontFamily: F.medium, fontSize: 13, paddingHorizontal: 12, paddingTop: 8, paddingBottom: 4 },
   menuItem: { paddingHorizontal: 12, paddingVertical: 14 },
   menuText: { fontFamily: F.medium, fontSize: 16 },

@@ -141,9 +141,15 @@ worked out in `src/food/day.ts` (tests `tests/food/day.test.ts`), so the phone o
   so it counts with the finger. Grams count in fives, portions in halves; switching from "2 eggs" to grams keeps 110 g.
 - **Motion rules kept**: only transform, opacity and colour animate; numbers roll on a spring instead of being replaced;
   the calorie bar's colour follows its value (calm, warm near the goal, clear once over); every tap is `Press`.
-- **The look is not food's own**: colours, type and glass come from the shared style (`screens/food/look.ts` reads it;
-  only that file changes when the shared theme lands). Panes are tint, sheen and edge over the already-blurred
-  wallpaper, so a long list costs no live blur. Nothing here is approved.
+- **The look is not food's own**: the tab sits in the shell's `Screen` (large title, cards, backdrop), adding opens in
+  the shell's `ModalSheet`, Undo is the shell's toast, and colours and type come from `ui/theme.ts` through
+  `screens/food/look.ts` (which only adds the meter colours and the macro dots). Nothing here is approved.
+- **Motion judge round (6 Dec), fixed**: a flicked dial now coasts (decay) and then settles on a step instead of lunging
+  to a projected spot; the finger owns the dial while it touches it, and a bare tap settles it. A day swipe can be caught
+  mid-flight, swaps as soon as the old day is off screen and hands its speed to the new one. Going back a page in the add
+  sheet slides the right way. Rubber-band releases carry the slowed speed, chip text fades its colour, the week pill
+  jumps (not slides) when the week changes, and the dial reports at most every 40 ms. Kept for the phone to judge: the
+  spring that moves meal rows when one is added or removed.
 - **Credit**: the page ends with "Food data: DTU Food · Open Food Facts contributors"; the full lines (`FOOD_CREDITS`)
   belong in the app's About too.
 - Fixed on the way (found by rendering it): "200 g ris" and "250 g pasta" logged the raw food, about three times the

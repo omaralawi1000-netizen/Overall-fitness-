@@ -60,7 +60,7 @@ export function Scan({ look, own, onFound, onAddOwn, onSettings }: { look: FoodL
         <CameraView style={StyleSheet.absoluteFill} facing="back" active={state.kind === 'looking'}
           barcodeScannerSettings={{ barcodeTypes: ['ean13', 'ean8', 'upc_a', 'upc_e'] }}
           onBarcodeScanned={state.kind === 'looking' ? (r) => scanned(r.data) : undefined} />
-        <Animated.View pointerEvents="none" style={[styles.line, { backgroundColor: look.bar.under }, line]} />
+        <Animated.View pointerEvents="none" style={[styles.line, { backgroundColor: look.meter.under }, line]} />
       </View>
       {state.kind === 'looking' && <Text style={[styles.body, { color: ink.soft }]}>Hold the barcode inside the frame.</Text>}
       {state.kind === 'checking' && <Text style={[styles.body, { color: ink.soft }]}>Looking up {state.code}…</Text>}

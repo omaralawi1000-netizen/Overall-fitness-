@@ -1,24 +1,29 @@
-// Adding food, in one sheet: search → amount → logged, with the scanner, your own food and a recipe as further pages.
-// Pages slide in from the right and back out on the same spring as the sheet; the sheet itself follows the finger.
-import { useCallback, useMemo, useState } from 'react';
-import { Linking, StyleSheet, Text, View } from 'react-native';
-import Animated, { SlideInLeft, SlideInRight, SlideOutLeft, SlideOutRight } from 'react-native-reanimated';
-import type { Engine } from '../../../engine/engine';
+// Adding food, in the app's sheet (nav.openSheet): search → amount → logged, with the scanner, your own food and a
+// recipe as further pages. Pages slide in from the right and back on the sheet's spring; the sheet follows the finger.
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { BackHandler, Linking, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import Animated, { useAnimatedStyle, useSharedValue, withSpring, type EntryAnimationsValues, type ExitAnimationsValues } from 'react-native-reanimated';
+import { useReanimatedKeyboardAnimation } from 'react-native-keyboard-controller';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { AnyRecord, FoodItem, FoodLog } from '../../../engine/model';
+import { dayKeyAt } from '../../../engine/time';
 import { addOwnFood, addRecipe, changeItem, itemFood, itemFoods, logMeal, removeItem, savedItems } from '../../../food/items';
 import { changeFood, logFoods, removeFoods, type LogItem, type Quantity } from '../../../food/log';
 import { foodById } from '../../../food/library';
 import { startQty } from '../../../food/day';
 import type { Food } from '../../../food/types';
 import { springs } from '../../../motion/tokens';
+import { openSheet, toast } from '../../nav';
+import { haptic } from '../../ui/haptics';
+import { Icon } from '../../ui/Icon';
+import { SheetHeader } from '../../ui/ModalSheet';
 import { Press } from '../../ui/Press';
 import { Amount } from './Amount';
 import { cookedGrams, emptyRecipe, OwnFood, Recipe, type RecipeDraft } from './Forms';
-import { lastError, run, useSearchContext } from './data';
+import { lastError, run, tz, useFoodData, useSearchContext } from './data';
 import { Scan } from './Scan';
 import { Search } from './Search';
-import { Sheet } from './parts';
-import { F, type FoodLook } from './look';
+import { useFoodLook } from './look';
 
 export type Page =
   | { kind: 'search' }
@@ -56,43 +61,78 @@ function qtyOfLog(rec: FoodLog, food: Food): Quantity {
   return { amount: rec.grams ?? rec.ml ?? 100, unit: food.basis };
 }
 
-export function AddFood({ open, first, onClose, look, engine, records, meal, when, onUndoable }: {
-  open: boolean; first: Page; onClose: () => void; look: FoodLook; engine: Engine | null; records: AnyRecord[];
-  meal: string; when: () => { at: number; tz: string };
-  onUndoable: (label: string, undo?: () => void) => void;
-}) {
+/** Where a food logged on another day is placed in time: the meal's usual hour that day. */
+const MEAL_HOUR: Record<string, number> = { breakfast: 8, lunch: 12, snack: 15, dinner: 18 };
+
+/** Open the add-food sheet: on a meal, on a day (today when none), at a page (search when none). */
+export function openAddFood(o: { meal: string; day?: string; first?: Page }) {
+  openSheet((close) => <AddFood first={o.first ?? { kind: 'search' }} meal={o.meal} day={o.day} close={close} />);
+}
+
+/** A change was made: say it, with Undo when there is one (the app's note above the tab bar). */
+export const said = (label: string, undo?: () => void) => { toast(label, undo); if (undo) haptic.tap(); };
+
+function AddFood({ first, meal, day, close }: { first: Page; meal: string; day?: string; close: () => void }) {
+  const look = useFoodLook();
   const ink = look.ink;
+  const { engine, records } = useFoodData();
+  const onUndoable = said;
+  const onClose = close;
   const [stack, setStack] = useState<Page[]>([first]);
-  const [dir, setDir] = useState<1 | -1>(1);
+  const dirSV = useSharedValue(1);
+  const setDir = (d: 1 | -1) => { dirSV.value = d; };
   const [recipe, setRecipe] = useState<RecipeDraft>(emptyRecipe);
   const ctx = useSearchContext(records);
   const page = stack[stack.length - 1];
-
-  // a fresh start each time it opens
-  const [opened, setOpened] = useState(open);
-  if (open !== opened) { setOpened(open); if (open) { setStack([first]); setDir(1); setRecipe(emptyRecipe()); } }
+  const [error, setError] = useState('');
+  const when = useCallback(() => {
+    const now = Date.now();
+    if (!day || day === dayKeyAt(now, tz())) return { at: now, tz: tz() };
+    const [y, m, d] = day.split('-').map(Number);
+    return { at: new Date(y, m - 1, d, MEAL_HOUR[meal] ?? 12).getTime(), tz: tz() };
+  }, [day, meal]);
 
   const push = (p: Page) => { setError(''); setDir(1); setStack((s) => [...s, p]); };
   const back = useCallback(() => { setError(''); if (stack.length > 1) { setDir(-1); setStack((s) => s.slice(0, -1)); } else onClose(); }, [stack.length, onClose]);
   /** back to a page of this kind, dropping everything above it */
   const backTo = (kind: Page['kind']) => { setDir(-1); setStack((s) => { const i = s.map((p) => p.kind).lastIndexOf(kind); return i >= 0 ? s.slice(0, i + 1) : s; }); };
+  // Android's back steps back a page first (registered after the app's own, so it is asked first)
+  useEffect(() => {
+    if (stack.length < 2) return;
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => { back(); return true; });
+    return () => sub.remove();
+  }, [stack.length, back]);
 
-  const [error, setError] = useState('');
+  // The sheet rides up with the keyboard; this page rides down by the same amount, so it stays where it is and the
+  // keyboard simply covers its lower part (the sheet reads as full-screen while typing). Transform only.
+  const { height } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
+  const kb = useReanimatedKeyboardAnimation();
+  const stay = useAnimatedStyle(() => ({ transform: [{ translateY: -kb.height.value }] }));
+  const tall = height - insets.top - insets.bottom - 24 - 8 - 22 - 6;
+
   const done = (ok: boolean) => { if (ok) onClose(); else setError(lastError); };
   const log = (items: LogItem[]) => done(run(engine, logFoods(items, when()), onUndoable));
 
-  const enter = useMemo(() => (dir > 0 ? SlideInRight : SlideInLeft).springify().stiffness(springs.sheet.stiffness).damping(springs.sheet.damping).mass(1), [dir]);
-  const exit = useMemo(() => (dir > 0 ? SlideOutLeft : SlideOutRight).springify().stiffness(springs.sheet.stiffness).damping(springs.sheet.damping).mass(1), [dir]);
+  // Pages slide like pushed screens. The direction is read when each slide starts (a shared value set before the
+  // stack changes), because a page that leaves keeps the exit it was given when it last rendered.
+  const enter = useMemo(() => (values: EntryAnimationsValues) => {
+    'worklet';
+    const d = dirSV.value;
+    return { initialValues: { transform: [{ translateX: d * values.targetWidth }] }, animations: { transform: [{ translateX: withSpring(0, springs.push) }] } };
+  }, [dirSV]);
+  const exit = useMemo(() => (values: ExitAnimationsValues) => {
+    'worklet';
+    const d = dirSV.value;
+    return { initialValues: { transform: [{ translateX: 0 }] }, animations: { transform: [{ translateX: withSpring(-d * values.currentWidth, { ...springs.push, overshootClamping: true }) }] } };
+  }, [dirSV]);
 
   const header = (
-    <View style={styles.header}>
-      <Press label={stack.length > 1 ? 'Back' : 'Close'} onPress={back} style={styles.headBtn}>
-        <Text style={[styles.headBtnText, { color: ink.ink }]}>{stack.length > 1 ? '‹' : '×'}</Text>
+    <SheetHeader title={TITLES[page.kind]} onClose={onClose} right={stack.length > 1 ? (
+      <Press label="Back" onPress={back} style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: ink.track, alignItems: 'center', justifyContent: 'center' }}>
+        <Icon name="back" color={ink.ink} size={22} />
       </Press>
-      <Text style={[styles.title, { color: ink.ink }]}>{TITLES[page.kind]}</Text>
-      <View style={styles.headBtn} />
-      {error ? <Text style={[styles.error, { color: look.danger }]} numberOfLines={2}>{error}</Text> : null}
-    </View>
+    ) : undefined} />
   );
 
   const body = (() => {
@@ -160,20 +200,18 @@ export function AddFood({ open, first, onClose, look, engine, records, meal, whe
   })();
 
   return (
-    <Sheet visible={open} onClose={onClose} onBack={back} header={header} look={look}>
+    <Animated.View style={[{ height: tall }, stay]}>
+      {header}
+      {error ? <Text style={[styles.error, { color: look.danger }]} numberOfLines={2}>{error}</Text> : null}
       <View style={{ flex: 1, overflow: 'hidden' }}>
         <Animated.View key={`${stack.length}:${page.kind}`} entering={enter} exiting={exit} style={StyleSheet.absoluteFill}>
           {body}
         </Animated.View>
       </View>
-    </Sheet>
+    </Animated.View>
   );
 }
 
 const styles = StyleSheet.create({
-  header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 8, height: 48 },
-  headBtn: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center' },
-  headBtnText: { fontFamily: F.light, fontSize: 30, lineHeight: 34 },
-  error: { position: 'absolute', left: 56, right: 56, top: 40, textAlign: 'center', fontFamily: F.regular, fontSize: 13 },
-  title: { flex: 1, textAlign: 'center', fontFamily: F.semibold, fontSize: 17 },
+  error: { textAlign: 'center', fontSize: 13, paddingHorizontal: 20, paddingBottom: 6 },
 });

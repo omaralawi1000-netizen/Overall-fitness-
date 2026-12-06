@@ -10,6 +10,8 @@ export const springs = {
   calm: appleSpring(0.38, 0),
   /** Sheets opening and closing (Apple Fitness's sheet: a no-bounce spring of about 0.35 s). */
   sheet: appleSpring(0.35, 0),
+  /** A screen sliding in from the right, or back out after a swipe (iOS's push: about 0.42 s, no bounce). */
+  push: appleSpring(0.42, 0),
   /** Small things snapping back, like a released press. */
   quick: appleSpring(0.22, 0),
   /** Apple's playful spring (stiffness 100, damping 8, about 24 % overshoot). Rare rewards only, such as a record. */
