@@ -9,7 +9,7 @@
 import { useContext, createContext, useEffect, useMemo, useRef, useState, type ComponentRef, type ReactNode } from 'react';
 import { StyleSheet, Text, View, useWindowDimensions, type StyleProp, type ViewStyle } from 'react-native';
 import Animated, {
-  useAnimatedReaction, useAnimatedRef, useDerivedValue,
+  cancelAnimation, scrollTo, useAnimatedReaction, useAnimatedRef, useDerivedValue,
   Easing, Extrapolation, interpolate, useAnimatedScrollHandler, useAnimatedStyle, useSharedValue, withDelay, withSpring, withTiming,
   type SharedValue,
 } from 'react-native-reanimated';
@@ -17,6 +17,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import { scheduleOnRN } from 'react-native-worklets';
 import type { Engine } from '../../engine/engine';
+import { appleSpring } from '../../motion/physics';
 import { springs } from '../../motion/tokens';
 import { appEngine } from '../data/db';
 import { GlassBackdrop } from '../ui/Glass';
@@ -28,6 +29,9 @@ import { Frost, RiseShift, type FrostSource } from './frost';
 import { Pane } from './Pane';
 import { Places, type PlacesHandle } from './Places';
 import { HANDOFF, LiveWallpaper, Wallpaper } from './Wallpaper';
+
+/** The glide when the scroll stops halfway: Apple's no-bounce spring, a little calmer than the default. */
+const SETTLE = appleSpring(0.5, 0);
 
 export function Home({ lab }: { lab: ReactNode }) {
   const [e, setE] = useState<Engine | null>(null);
@@ -86,7 +90,6 @@ function Page({ m, d, said, shrink, snap, places, onPlaces, onNext, onAction, on
   const y = useSharedValue(0);
   const intro = useSharedValue(0);
   useEffect(() => { intro.value = withTiming(1, { duration: 650, easing: Easing.out(Easing.cubic) }); }, [intro]);
-  const onScroll = useAnimatedScrollHandler((ev) => { y.value = ev.contentOffset.y; });
   const scroller = useAnimatedRef<Animated.ScrollView>();
   // Places, the live wallpaper: shown once its picture is lit; its ink decides the text colour while it shows.
   const placesRef = useRef<PlacesHandle>(null);
@@ -107,6 +110,31 @@ function Page({ m, d, said, shrink, snap, places, onPlaces, onNext, onAction, on
   const firstView = height - insets.bottom - 196; // the next-thing card sits just below this
   // Where the widgets have fully arrived: the card has scrolled up to just under the line at the top.
   const calmEnd = firstView - (insets.top + 62);
+  // The scroll is the phone's own: it follows the finger and keeps its speed when let go. Only when it comes to rest
+  // between the calm view and the widgets does it glide on, on a soft spring, the way it was heading. Before 6 Dec it
+  // was forced onto two stops with fast deceleration, which Omar called "very stiff, and it snaps into place".
+  const glide = useSharedValue(0);
+  const gliding = useSharedValue(false);
+  const heading = useSharedValue(1);
+  const settle = (from: number) => {
+    'worklet';
+    if (!snap || from <= 2 || from >= calmEnd - 2) return;
+    const to = heading.value > 0 ? (from > calmEnd * 0.2 ? calmEnd : 0) : (from < calmEnd * 0.8 ? 0 : calmEnd);
+    gliding.value = true;
+    glide.value = from;
+    glide.value = withSpring(to, SETTLE, (done) => { if (done) gliding.value = false; });
+  };
+  useAnimatedReaction(() => glide.value, (v) => { if (gliding.value) scrollTo(scroller, 0, v, false); });
+  const onScroll = useAnimatedScrollHandler({
+    onScroll: (ev) => {
+      const dy = ev.contentOffset.y - y.value;
+      if (!gliding.value && Math.abs(dy) > 0.5) heading.value = dy > 0 ? 1 : -1;
+      y.value = ev.contentOffset.y;
+    },
+    onBeginDrag: () => { cancelAnimation(glide); gliding.value = false; },
+    onEndDrag: (ev) => { if (Math.abs(ev.velocity?.y ?? 0) < 0.05) settle(ev.contentOffset.y); },
+    onMomentumEnd: (ev) => { if (!gliding.value) settle(ev.contentOffset.y); },
+  }, [snap, calmEnd]);
   const briefTop = insets.top + height * 0.13;
   // The live page stops drawing while the widgets cover it (it is hidden past the hand-over) and starts again on the
   // way back.
@@ -133,7 +161,6 @@ function Page({ m, d, said, shrink, snap, places, onPlaces, onNext, onAction, on
             </LiveWallpaper>
           )}
           <Animated.ScrollView ref={scroller} onScroll={onScroll} scrollEventThrottle={1} showsVerticalScrollIndicator={false}
-            snapToOffsets={snap ? [0, calmEnd] : undefined} snapToEnd={false} decelerationRate={snap ? 'fast' : 'normal'}
             contentContainerStyle={{ paddingBottom: insets.bottom + 48, minHeight: height + calmEnd }}>
             <Frost.Provider value={scrolled}>
             <View ref={content} onLayout={() => setStamp((x) => x + 1)} style={{ paddingHorizontal: 16 }}>
@@ -237,7 +264,7 @@ function Page({ m, d, said, shrink, snap, places, onPlaces, onNext, onAction, on
                     </Press>
                   </View>
                   <Toggle ink={ink} on={shrink} label="The brief fades back as you scroll (off: it scrolls away)" onPress={onShrink} />
-                  <Toggle ink={ink} on={snap} label="The scroll settles on the calm view or the widgets" onPress={onSnap} />
+                  <Toggle ink={ink} on={snap} label="A scroll that stops halfway glides on to the calm view or the widgets" onPress={onSnap} />
                   {!placesFailed && <Toggle ink={ink} on={places} label="Your Places wallpaper (live) instead of the stand-in" onPress={onPlaces} />}
                   <Toggle ink={ink} on={liveGlass} label="Live blur behind the glass (the old, slower glass), to compare" onPress={() => setLiveGlass((x) => !x)} />
                   {liveShown && (
