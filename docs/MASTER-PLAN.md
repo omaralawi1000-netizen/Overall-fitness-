@@ -1,6 +1,8 @@
 # Aven 2: the whole road ahead (master plan, 6 Dec 2026)
 
-**Status: PROPOSED. Nothing in here is built. Omar approves it first.**
+**Status: Stage 0 (the proving sprint) APPROVED by Omar, 6 Dec 2026 21:37, his tap on "Yes, start Stage 0".
+Nothing is built yet. Everything after Stage 0 is still proposed and depends on Stage 0's results; each look and
+each reduced promise remains his to accept.**
 
 Omar, 6 Dec: "There's so much that we need to do. We need to plan this properly... We need to brainstorm and plan this
 properly", "this can be implemented in a much better way now because... this is a native", "How often should the coach
