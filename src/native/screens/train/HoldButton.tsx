@@ -55,15 +55,17 @@ export function HoldButton({ text, onDone, ms = 650, tone = 'go', style, label, 
   const clip = useAnimatedStyle(() => ({ width: p.value * w }));
   return (
     <GestureDetector gesture={hold}>
-      <Animated.View accessible accessibilityRole="button" accessibilityLabel={label} onLayout={(e) => setW(e.nativeEvent.layout.width)}
+      <Animated.View accessible accessibilityRole="button" accessibilityLabel={label}
         style={[s.pill, { backgroundColor: base }, tone === 'quiet' && s.glass, style, squeeze]}>
+        {/* measures the inside of the pill (within its hairline edge), where the words sit */}
+        <View pointerEvents="none" style={StyleSheet.absoluteFill} onLayout={(e) => setW(e.nativeEvent.layout.width)} />
         <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: fillC, transformOrigin: 'left center' }, fill]} />
         <View style={s.inner}>
           {children}
           <Text style={[s.text, { color: ink }]}>{text}</Text>
         </View>
         {tone === 'quiet' && w > 0 && (
-          <Animated.View pointerEvents="none" style={[s.clip, clip]}>
+          <Animated.View pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={[s.clip, clip]}>
             <View style={[s.inner, { width: w, height: '100%', paddingHorizontal: 18 }]}>
               {children}
               <Text style={[s.text, { color: C.goInk }]}>{text}</Text>

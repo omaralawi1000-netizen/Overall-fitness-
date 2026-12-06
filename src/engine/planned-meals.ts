@@ -26,17 +26,29 @@ export function readPlannedMeal(food: FoodLog): FoodLog {
   } };
 }
 
-/** Both screens describe the same scheduled meal once per athlete day, including older duplicate taps. */
+/** The ids of the older repeat taps a kept planned meal stands for (dailyFoods), so removing it removes them too. */
+const repeats = new WeakMap<FoodLog, string[]>();
+export const repeatTapsOf = (food: FoodLog): string[] => repeats.get(food) ?? [];
+
+/**
+ * Every screen (Food, the home, the Coach) describes the same scheduled meal once per athlete day, including older
+ * duplicate taps: one counting rule everywhere (Codex, 6 Dec). The kept entry remembers the taps it stands for.
+ */
 export function dailyFoods(foods: FoodLog[], dayOf: (food: FoodLog) => string): FoodLog[] {
-  const ordinary: FoodLog[] = [], scheduled = new Map<string, FoodLog>();
+  const ordinary: FoodLog[] = [], scheduled = new Map<string, FoodLog[]>();
   for (const entry of foods) {
     if (entry.deleted) continue;
     const food = readPlannedMeal(entry);
     if (!plannedMealOf(food.foodRef)) { ordinary.push(food); continue; }
     const key = dayOf(food) + '/' + food.foodRef;
-    const held = scheduled.get(key);
-    if (!held || food.updatedAt > held.updatedAt || (food.updatedAt === held.updatedAt && food.id > held.id)) scheduled.set(key, food);
+    (scheduled.get(key) ?? scheduled.set(key, []).get(key)!).push(food);
   }
-  return [...ordinary, ...scheduled.values()].sort((a, b) => a.at - b.at || a.id.localeCompare(b.id));
+  const kept = [...scheduled.values()].map((group) => {
+    const last = group.reduce((a, b) => (b.updatedAt > a.updatedAt || (b.updatedAt === a.updatedAt && b.id > a.id) ? b : a));
+    const won = { ...last };
+    repeats.set(won, group.filter((f) => f !== last).map((f) => f.id));
+    return won;
+  });
+  return [...ordinary, ...kept].sort((a, b) => a.at - b.at || a.id.localeCompare(b.id));
 }
 export const plannedMealId = (day: string, key: string) => 'meal.' + day + '.' + key;

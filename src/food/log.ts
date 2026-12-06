@@ -13,6 +13,7 @@ import { understand, type Meal } from '../engine/parse';
 import { parseFood, rowQuantity, type FoodRow, type Quantity } from '../engine/parse/food';
 import { dayKeyAt, wallClock } from '../engine/time';
 import { newId } from '../engine/util';
+import { repeatTapsOf } from '../engine/planned-meals';
 import { foodById } from './library';
 import { fatFits, saidFat, searchFoods, type SearchOptions } from './search';
 import type { Food } from './types';
@@ -143,7 +144,9 @@ export function changeFood(rec: FoodLog, ch: { qty?: Quantity; food?: Food; meal
 
 /** Remove logged foods (one Undo brings them all back). */
 export function removeFoods(recs: FoodLog[]): ActionInput {
-  return { type: 'food.remove', label: `Removed ${listText(recs.map((r) => r.name))}`, ops: recs.map((r) => ({ op: 'delete', id: r.id }) as Op) };
+  // an old planned meal shown once also takes the repeat taps it stands for, so nothing older surfaces in its place
+  const ids = [...new Set(recs.flatMap((r) => [r.id, ...repeatTapsOf(r)]))];
+  return { type: 'food.remove', label: `Removed ${listText(recs.map((r) => r.name))}`, ops: ids.map((id) => ({ op: 'delete', id }) as Op) };
 }
 
 // ── From words ──────────────────────────────────────────────

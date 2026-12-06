@@ -7,6 +7,8 @@
 // 6. Haiku 5.5 on `deep` as on main, real `thinkDeeper` on Opus `big`, due check-in delivery, receipt recovery, and verified `buildChartData`.
 import { describe, expect, it, vi } from 'vitest';
 import { dayFood } from '../../src/food/totals';
+import { removeFoods } from '../../src/food/log';
+import { copyFoods } from '../../src/food/day';
 import { apply, check } from '../../src/coach/actions';
 import { COACH_BRAINS } from '../../src/coach/brains';
 import { buildChartData } from '../../src/coach/chart-data';
@@ -182,11 +184,19 @@ describe('Codex Blocker #3: Native Home agrees with Coach on targets, logging ga
     ] });
     expect(homeNumbers(e, lateNight, TZ).kcalLogged).toBe(650);
     expect(dayFood(e.allRecords(), '2026-12-03', 4).sum.kcal).toBe(650);
-    // a repeat tap stays listed in Food, so Remove and Clear act on what is shown (Codex re-check, 6 Dec)
+    // a repeat tap of the same meal counts once in Food and on the home alike, and Remove takes both (Codex re-check, 6 Dec)
     await e.commit({ type: 'old2', label: 'old2', ops: [
       { op: 'create', record: { id: 'pmx2breakfast', kind: 'food', day: '2026-12-03', name: 'meal:breakfast', meal: 'breakfast', dataSource: 'quick', portion: { amount: 1, unit: 'portion' }, estimated: false, nutrients: { kcal: 0, protein: 0, carbs: 0, fat: 0 } } as NewRecord },
     ] });
-    expect(dayFood(e.allRecords(), '2026-12-03', 4).foods.map((f) => f.id)).toEqual(expect.arrayContaining(['pmx1breakfast', 'pmx2breakfast']));
+    const shown = dayFood(e.allRecords(), '2026-12-03', 4);
+    expect(shown.sum.kcal).toBe(650);
+    expect(homeNumbers(e, lateNight, TZ).kcalLogged).toBe(650);
+    const breakfast = shown.foods.filter((f) => f.meal === 'breakfast');
+    expect(breakfast).toHaveLength(1);
+    await e.commit(removeFoods(breakfast));
+    expect(dayFood(e.allRecords(), '2026-12-03', 4).sum.kcal).toBe(130);
+    // copying an old planned meal makes a food of its own: it adds, never merges away
+    expect(copyFoods(breakfast, { day: '2026-12-03' }, { at: lateNight, tz: TZ })!.ops[0]).not.toHaveProperty('record.foodRef');
 
     // Clearing today hides the workout cleanly
     await e.commit({ type: 'clear', label: 'clear', ops: [{ op: 'update', id: 'plan', set: { cleared: ['2026-12-03'] } }] });
