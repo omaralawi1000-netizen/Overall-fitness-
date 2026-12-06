@@ -1,0 +1,148 @@
+// Your own food (from the pack's label) and a recipe (ingredients, servings, cooked weight). Both save as one action
+// with Undo. Numbers take a comma or a point ("4,5").
+import { useState } from 'react';
+import { ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import Animated, { FadeIn, FadeOut, LinearTransition } from 'react-native-reanimated';
+import type { FoodItem, Nutrients } from '../../../engine/model';
+import type { LogItem } from '../../../food/log';
+import type { OwnFoodInput } from '../../../food/items';
+import { preview } from '../../../food/day';
+import { springs } from '../../../motion/tokens';
+import { Press } from '../../ui/Press';
+import { Button, Chip, SwipeRow } from './parts';
+import { F, type FoodLook } from './look';
+
+const num = (s: string) => { const v = Number(s.replace(',', '.').trim()); return s.trim() && Number.isFinite(v) ? v : undefined; };
+const txt = (v: number | undefined) => (v === undefined ? '' : String(v));
+
+function Field({ label, value, onChange, look, numeric, placeholder, autoFocus }: {
+  label: string; value: string; onChange: (s: string) => void; look: FoodLook; numeric?: boolean; placeholder?: string; autoFocus?: boolean;
+}) {
+  const ink = look.ink;
+  return (
+    <View style={[styles.field, { borderColor: ink.track }]}>
+      <Text style={[styles.label, { color: ink.soft }]}>{label}</Text>
+      <TextInput value={value} onChangeText={onChange} keyboardType={numeric ? 'decimal-pad' : 'default'} autoFocus={autoFocus}
+        placeholder={placeholder} placeholderTextColor={ink.track} style={[styles.input, { color: ink.ink }]} />
+    </View>
+  );
+}
+
+export function OwnFood({ look, initial, name: firstName, barcode: firstCode, onSave }: {
+  look: FoodLook; initial?: FoodItem; name?: string; barcode?: string;
+  /** returns an error to show, or nothing when saved */
+  onSave: (input: OwnFoodInput) => string | void;
+}) {
+  const ink = look.ink;
+  const p = initial?.per100 ?? {};
+  const [name, setName] = useState(initial?.name ?? firstName ?? '');
+  const [brand, setBrand] = useState(initial?.brand ?? '');
+  const [basis, setBasis] = useState<'g' | 'ml'>(initial?.basis ?? 'g');
+  const [n, setN] = useState({ kcal: txt(p.kcal), protein: txt(p.protein), carbs: txt(p.carbs), fat: txt(p.fat), sugar: txt(p.sugar), fibre: txt(p.fibre) });
+  const [portion, setPortion] = useState({ label: initial?.portions?.[0]?.label ?? '', amount: txt(initial?.portions?.[0]?.amount) });
+  const [code, setCode] = useState(initial?.barcode ?? firstCode ?? '');
+  const [error, setError] = useState('');
+  const set = (k: keyof typeof n) => (s: string) => setN((x) => ({ ...x, [k]: s }));
+
+  const save = () => {
+    const per100: Nutrients = {};
+    for (const [k, s] of Object.entries(n) as [keyof Nutrients, string][]) { const v = num(s); if (v !== undefined) per100[k] = v; }
+    const amount = num(portion.amount);
+    const err = onSave({
+      name, basis, per100, ...(brand.trim() ? { brand } : {}), ...(code.trim() ? { barcode: code } : {}),
+      ...(portion.label.trim() && amount ? { portions: [{ label: portion.label, amount }] } : {}),
+    });
+    if (err) setError(err.charAt(0).toUpperCase() + err.slice(1) + '.');
+  };
+
+  return (
+    <ScrollView contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 60 }} keyboardShouldPersistTaps="handled">
+      <Field label="Name" value={name} onChange={setName} look={look} autoFocus={!name} placeholder="Protein bar" />
+      <Field label="Brand (optional)" value={brand} onChange={setBrand} look={look} />
+      <View style={styles.chips}>
+        <Chip label="Per 100 g" on={basis === 'g'} onPress={() => setBasis('g')} ink={ink} />
+        <Chip label="Per 100 ml" on={basis === 'ml'} onPress={() => setBasis('ml')} ink={ink} />
+      </View>
+      <View style={styles.grid}>
+        <View style={styles.cell}><Field label="kcal" value={n.kcal} onChange={set('kcal')} look={look} numeric /></View>
+        <View style={styles.cell}><Field label="Protein g" value={n.protein} onChange={set('protein')} look={look} numeric /></View>
+        <View style={styles.cell}><Field label="Carbs g" value={n.carbs} onChange={set('carbs')} look={look} numeric /></View>
+        <View style={styles.cell}><Field label="Fat g" value={n.fat} onChange={set('fat')} look={look} numeric /></View>
+        <View style={styles.cell}><Field label="Sugar g" value={n.sugar} onChange={set('sugar')} look={look} numeric /></View>
+        <View style={styles.cell}><Field label="Fibre g" value={n.fibre} onChange={set('fibre')} look={look} numeric /></View>
+      </View>
+      <View style={styles.grid}>
+        <View style={[styles.cell, { flexBasis: '60%' }]}><Field label="A portion (optional)" value={portion.label} onChange={(s) => setPortion((x) => ({ ...x, label: s }))} look={look} placeholder="1 bar" /></View>
+        <View style={[styles.cell, { flexBasis: '34%' }]}><Field label={basis} value={portion.amount} onChange={(s) => setPortion((x) => ({ ...x, amount: s }))} look={look} numeric placeholder="55" /></View>
+      </View>
+      <Field label="Barcode (optional)" value={code} onChange={setCode} look={look} numeric />
+      {error ? <Animated.Text entering={FadeIn.duration(160)} style={[styles.error, { color: look.danger }]}>{error}</Animated.Text> : null}
+      <Button ink={ink} label={initial ? 'Save changes' : 'Save food'} onPress={save} style={{ marginTop: 18 }} />
+    </ScrollView>
+  );
+}
+
+export interface RecipeDraft { name: string; items: LogItem[]; servings: number; cooked: string }
+export const emptyRecipe = (): RecipeDraft => ({ name: '', items: [], servings: 1, cooked: '' });
+
+export function Recipe({ look, draft, setDraft, onAddIngredient, onSave }: {
+  look: FoodLook; draft: RecipeDraft; setDraft: (f: (d: RecipeDraft) => RecipeDraft) => void;
+  onAddIngredient: () => void; onSave: () => string | void;
+}) {
+  const ink = look.ink;
+  const [error, setError] = useState('');
+  const total = draft.items.reduce((s, it) => s + (preview(it.food, it.qty)?.nutrients.kcal ?? 0), 0);
+  return (
+    <ScrollView contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 60 }} keyboardShouldPersistTaps="handled">
+      <Field label="Name" value={draft.name} onChange={(s) => setDraft((d) => ({ ...d, name: s }))} look={look} placeholder="Chili con carne" />
+      <Text style={[styles.section, { color: ink.soft }]}>Ingredients{draft.items.length ? ` · ${Math.round(total)} kcal in all` : ''}</Text>
+      {draft.items.map((it, i) => {
+        const pv = preview(it.food, it.qty);
+        return (
+          <Animated.View key={`${it.food.id}:${i}`} layout={LinearTransition.springify().stiffness(springs.calm.stiffness).damping(springs.calm.damping)} exiting={FadeOut.duration(160)}>
+            <SwipeRow label={it.food.name} danger={look.danger} onPress={() => {}} onRemove={() => setDraft((d) => ({ ...d, items: d.items.filter((_, j) => j !== i) }))}>
+              <View style={styles.ing}>
+                <Text numberOfLines={1} style={[styles.ingName, { color: ink.ink }]}>{it.food.name}</Text>
+                <Text style={[styles.ingSub, { color: ink.soft }]}>{qtyLabel(it)} · {pv?.nutrients.kcal !== undefined ? `${Math.round(pv.nutrients.kcal)} kcal` : '?'}</Text>
+              </View>
+            </SwipeRow>
+          </Animated.View>
+        );
+      })}
+      <Press label="Add an ingredient" onPress={onAddIngredient} style={[styles.ghost, { borderColor: ink.track }]}>
+        <Text style={[styles.ghostText, { color: ink.ink }]}>+ Add an ingredient</Text>
+      </Press>
+      <Text style={[styles.section, { color: ink.soft }]}>Makes</Text>
+      <View style={styles.chips}>
+        {[1, 2, 3, 4, 5, 6, 8].map((s) => <Chip key={s} label={s === 1 ? '1 serving' : `${s}`} on={draft.servings === s} onPress={() => setDraft((d) => ({ ...d, servings: s }))} ink={ink} />)}
+      </View>
+      <Field label="Cooked weight in grams (optional, makes it exact)" value={draft.cooked} onChange={(s) => setDraft((d) => ({ ...d, cooked: s }))} look={look} numeric />
+      {error ? <Text style={[styles.error, { color: look.danger }]}>{error}</Text> : null}
+      <Button ink={ink} label="Save recipe" onPress={() => { const e = onSave(); if (e) setError(e.charAt(0).toUpperCase() + e.slice(1) + '.'); }} style={{ marginTop: 18 }} />
+    </ScrollView>
+  );
+}
+export const cookedGrams = (d: RecipeDraft) => num(d.cooked);
+
+function qtyLabel(it: LogItem) {
+  const q = it.qty;
+  if (q.unit !== 'portion') return `${q.amount} ${q.unit}`;
+  const p = it.food.portions.find((x) => x.id === q.portionId);
+  return `${q.amount} × ${p?.labelDa ?? p?.label ?? 'portion'}`;
+}
+
+const styles = StyleSheet.create({
+  field: { borderBottomWidth: 1, paddingTop: 12, paddingBottom: 6 },
+  label: { fontFamily: F.regular, fontSize: 12 },
+  input: { fontFamily: F.regular, fontSize: 18, padding: 0, marginTop: 4 },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', marginTop: 14 },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between' },
+  cell: { flexBasis: '47%' },
+  section: { fontFamily: F.medium, fontSize: 13, letterSpacing: 0.3, marginTop: 22, marginBottom: 4 },
+  ing: { paddingVertical: 10 },
+  ingName: { fontFamily: F.medium, fontSize: 16 },
+  ingSub: { fontFamily: F.regular, fontSize: 13, marginTop: 2 },
+  ghost: { height: 48, borderRadius: 24, borderWidth: 1, alignItems: 'center', justifyContent: 'center', marginTop: 10 },
+  ghostText: { fontFamily: F.medium, fontSize: 15 },
+  error: { fontFamily: F.regular, fontSize: 14, marginTop: 12 },
+});

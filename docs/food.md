@@ -117,3 +117,42 @@ that already saves on the phone. **Biggest weakness: portions and store products
 "one slice", so everyday amounts still rest on old Aven's typical sizes; and only 3,660 Danish products have calories in
 Open Food Facts, so many Netto, Rema and Lidl own brands won't be found until you scan or add them. Nothing here has run
 on the phone yet.
+
+## The screens (6 Dec)
+Omar, 6 Dec: build the whole app without him correcting each piece, split over threads; "The whole motion is just bad...
+very stiff, and it snaps into place." Food is one of those threads. Code `src/native/screens/food/`; what they show is
+worked out in `src/food/day.ts` (tests `tests/food/day.test.ts`), so the phone only draws it.
+- **The Food tab** (`FoodScreen`): the day's title, the week (a pill slides to the day you pick; a dot is a logged day,
+  a coloured dot a complete one), the day's number with its bar and macros, the four meals, and "Add food · Scan" by the
+  thumb. Swipe the day sideways for another day: it follows the finger, rubber-bands past today, and the next day glides
+  in from the side it should. Tap a food to change it, swipe it left to remove it; every change shows Undo.
+- **Honest numbers** (his 2 Dec rule): a day with nothing logged says "Nothing logged yet" and shows a dash, never
+  0 kcal. While the day is open the number is "≥", the line says "Logged so far", and what's left is "Up to … left".
+  "That's everything I ate" marks the day complete (one Undo); then the numbers are whole. A food without a value for a
+  macro makes that macro "≥" even on a complete day. Estimated foods show "≈".
+- **Adding** (`AddFood`, one sheet that follows the finger and leaves at its speed): search (offline, instant; your
+  usual foods first, each with a "+" that logs what you had last time), several foods typed at once ("200 g skyr og
+  2 æg") read into a card that logs the sure ones and asks about the rest, Open Food Facts when the offline list has
+  nothing, barcode (offline pack and your foods first, then online; not found or bad numbers offers "add it as your own
+  food" with the barcode filled in), your own foods (edit from their amount page), recipes (ingredients, servings, cooked
+  weight) and saved meals (save from a meal's menu, log in one tap).
+- **The amount dial** (`Dial`): a ruler under a fixed mark. It follows the finger, keeps going when flicked, lands on a
+  whole step where iOS would land the flick, and rubber-bands past its ends. The big number is written on the UI thread,
+  so it counts with the finger. Grams count in fives, portions in halves; switching from "2 eggs" to grams keeps 110 g.
+- **Motion rules kept**: only transform, opacity and colour animate; numbers roll on a spring instead of being replaced;
+  the calorie bar's colour follows its value (calm, warm near the goal, clear once over); every tap is `Press`.
+- **The look is not food's own**: colours, type and glass come from the shared style (`screens/food/look.ts` reads it;
+  only that file changes when the shared theme lands). Panes are tint, sheen and edge over the already-blurred
+  wallpaper, so a long list costs no live blur. Nothing here is approved.
+- **Credit**: the page ends with "Food data: DTU Food · Open Food Facts contributors"; the full lines (`FOOD_CREDITS`)
+  belong in the app's About too.
+- Fixed on the way (found by rendering it): "200 g ris" and "250 g pasta" logged the raw food, about three times the
+  calories of cooked. A food that comes raw and cooked is now asked about unless the words say which (`log.ts`).
+- Known gaps: "en banan" and "a banana" aren't read as words by the shared parser (the search still finds banana); a
+  food logged without grams from an old import can't be changed on the dial (it says so); the Coach can't yet open
+  this tab on a meal (the shell's `openFood(meal)` passes `startMeal`).
+
+### Harsh score (6 Dec, Claude): 7 of 10
+Seen working end to end in a phone-width browser (logging, removing with Undo, swiping days, the dial, words, own food,
+recipe, meal menu). **Biggest weakness: nothing has been felt on his phone.** The dial and the swipes are the parts
+that decide whether it feels alive or stiff, and only the S26 at 120 Hz can say. The look waits for the shared style.
