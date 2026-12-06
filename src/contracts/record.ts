@@ -63,10 +63,16 @@ async function recordLine(e: Engine, line: JournalLine, o: { tz: string; dayStar
   const id = lineActionId(line);
   const source = SURFACE_SOURCE[line.source];
   try {
-    const ops = toOps(line, e.allRecords(), o);
-    if (typeof ops === 'string') return ops;
-    if (!ops.length) return undefined;
-    const r = await e.commit({ id, type: `journal.${line.command}`, label: label(line), source, ops });
+    // Worked out inside the write, from what is saved: never from the screen's copy, which can show a change still
+    // being saved (and maybe failing) as if it were in history.
+    let why: string | undefined;
+    const opsFrom = (stored: AnyRecord[]) => {
+      const ops = toOps(line, stored, o);
+      if (typeof ops === 'string') { why = ops; return []; }
+      return ops;
+    };
+    const r = await e.commit({ id, type: `journal.${line.command}`, label: label(line), source, ops: [], opsFrom });
+    if (why) return why;
     return r.status === 'saved' || r.status === 'duplicate' || r.status === 'noop' ? undefined : (r.error?.message ?? r.status);
   } catch (err) {
     return err instanceof Error ? err.message : String(err);

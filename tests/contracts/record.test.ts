@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it } from 'vitest';
 import { Engine } from '../../src/engine/engine';
-import type { Session, WorkSet } from '../../src/engine/model';
+import type { Session, Slot, WorkSet } from '../../src/engine/model';
 import { ReferenceCore, type CoreSet, type JournalLine } from '../../src/contracts/journal';
 import { startSession } from '../../src/engine/workout';
 import { lastRecorded, lineActionId, recordJournal } from '../../src/contracts/record';
@@ -110,6 +110,22 @@ describe('recording the journal into history', () => {
     const s = e.get<'session'>('w1') as Session;
     expect(s).toMatchObject({ state: 'active', startedAt: file.defaults.atWall });
     expect(s.rest).toMatchObject({ afterSetId: 's1' });
+  });
+
+  it('works from what is saved, not from the copy on screen (which can show a change that is not saved)', async () => {
+    const e = await eng();
+    const core = new ReferenceCore();
+    core.handle(req(file.start));
+    await recordJournal(e, core.lines, { tz: TZ });
+    const edited = core.state!.sets.map((x) => (x.slotId === 'x1' ? { ...x, restSec: 180 } : x));
+    core.handle(req({ requestId: 'e', command: 'workout.edit', forRev: 1, params: { sets: edited } }));
+    core.handle(req({ requestId: 'f', command: 'workout.finish', forRev: 2, params: {} }));
+    // The screen's copy shows 180 from a tap still being saved (that save will fail); the database says 90. Set
+    // directly, because a real pending save is a race the test can't hold open.
+    const shown = (e as unknown as { records: Map<string, Slot> }).records;
+    shown.set('x1', { ...shown.get('x1')!, restSec: 180 });
+    expect(await recordJournal(e, core.lines, { tz: TZ })).toEqual({ w1: { through: 3 } });
+    expect((await e.storedRecords()).find((r) => r.id === 'x1')).toMatchObject({ restSec: 180 });
   });
 
   it('a missing line stops recording: nothing is recorded past a gap', async () => {
