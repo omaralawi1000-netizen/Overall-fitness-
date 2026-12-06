@@ -221,7 +221,9 @@ Build notes: the old 6-step form (`Onboarding.tsx`) and `starter.ts` become the 
   possible."). The branch's "Living Coach" card on the home was left out; the Coach opens from the tab bar's Coach button on every screen.
 - **The phone Coach speaks the app's language (6 Dec 2026).** It no longer has its own English/Dansk switch or reads the
   phone's locale: it uses `src/native/lang.ts` like the workout (English for now), so one build never mixes two languages.
-  The Danish words stay beside every English one for when the app gets its own switch.
+  The Danish words stay beside every English one for when the app gets its own switch. What the person writes still decides
+  the language of the answer itself (the rule as on main: "Reply in the person's language"), so a Danish question gets a
+  Danish answer and its chart; the app's own words around it stay in the app's language.
 - **Spend** is tracked per month with a limit in the person's currency.
 - On rate limits or errors it retries once and then says so plainly, with the logging fallback still working.
 - **Real limits, not assumed ones** (checked 27 Oct): Google publishes per-model request limits only inside AI Studio

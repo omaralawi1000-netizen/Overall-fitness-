@@ -23,9 +23,9 @@ import { addSet, adjustRest, discardSession, elapsedMs, finishSession, pauseSess
 import { nearestSnap, rubberClamp, rubberClampSlope } from '../../../motion/physics';
 import { Icon } from '../../ui/Icon';
 import { Press } from '../../ui/Press';
-import { WALLPAPERS } from '../../home/look';
+import { INK, WALLPAPERS } from '../../home/look';
 import { Backdrop } from '../../ui/Screen';
-import { SIZE, useBarLook, useLook, type Ink } from '../../ui/theme';
+import { DATA, SIZE, useBarLook, useLook, type Ink } from '../../ui/theme';
 import { provide, setMini, toast } from '../../nav';
 import { act, beginWorkout, onLayer, useNow, useTrain } from './data';
 import { canLog, ExerciseCard, onlyFor, type RowView } from './ExerciseCard';
@@ -55,13 +55,15 @@ function Clock({ session, style }: { session: Session; style: StyleProp<TextStyl
   const now = useNow(1000);
   return <Text style={[style, NUM]}>{clock(elapsedMs(session, now))}</Text>;
 }
+/** The rest on the small bar, in the bar's ink; "Go" in the green that reads on the bar's own tone (light or dark glass). */
 function MiniRest({ session, lang, ink }: { session: Session; lang: Lang; ink: Ink }) {
   const C = useC();
   const s = useStyles(mk, C);
+  const go = DATA.train.on[ink === INK.light ? 'light' : 'dark'];
   const now = useNow(250);
   const left = restLeftMs(session.rest, now);
   if (left === null || left <= -OVER_MS) return null;
-  return <Text style={[s.miniRest, NUM, { color: left <= 0 ? C.go : ink.ink }]}>{left > 0 ? `${t(lang, 'rest')} ${clock(left + 999)}` : t(lang, 'go')}</Text>;
+  return <Text style={[s.miniRest, NUM, { color: left <= 0 ? go : ink.ink }]}>{left > 0 ? `${t(lang, 'rest')} ${clock(left + 999)}` : t(lang, 'go')}</Text>;
 }
 
 /** The exercise whose set was ticked last (where the rest came from). */
@@ -178,8 +180,10 @@ export function WorkoutLayer() {
   useEffect(() => setMode('focus'), [session?.id]);
   useEffect(() => { listK.value = withTiming(mode === 'list' || finished ? 1 : 0, { duration: 280 }); }, [mode, finished, listK]);
   const sharp = useAnimatedStyle(() => ({ opacity: 1 - listK.value }));
-  // the day's picture goes as the sheet gets small, leaving the bar's glass
-  const picture = useAnimatedStyle(() => ({ opacity: 1 - k(y.value) }));
+  // the day's picture goes only in the last stretch before the sheet is small, so the body never turns see-through over
+  // the page below while it is still tall; the summary keeps it all the way off the screen
+  const done = !!finished;
+  const picture = useAnimatedStyle(() => ({ opacity: done ? 1 : interpolate(y.value, [small * 0.85, small], [1, 0], Extrapolation.CLAMP) }), [done, small]);
 
   useEffect(() => {
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
@@ -518,9 +522,9 @@ const mk = (C: Pal) => StyleSheet.create({
   mini: { position: 'absolute', left: 0, right: 0, top: 0, height: MINI },
   miniTap: { flex: 1, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 18, gap: 12 },
   miniDot: { width: 10, height: 10, borderRadius: 5, backgroundColor: C.go },
-  miniName: { fontFamily: F.semibold, fontSize: 15, color: C.ink },
-  miniClock: { fontFamily: F.regular, fontSize: 13, color: C.soft },
-  miniRest: { fontFamily: F.semibold, fontSize: 15, color: C.ink },
+  miniName: { fontFamily: F.semibold, fontSize: 15 },
+  miniClock: { fontFamily: F.regular, fontSize: 13 },
+  miniRest: { fontFamily: F.semibold, fontSize: 15 },
   grab: { alignSelf: 'center', width: 38, height: 5, borderRadius: 3, backgroundColor: C.grab, marginTop: 8 },
   headRow: { flexDirection: 'row', alignItems: 'center', paddingLeft: 6, paddingRight: 16, paddingTop: 8, paddingBottom: 12, gap: 6 },
   iconBtn: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },

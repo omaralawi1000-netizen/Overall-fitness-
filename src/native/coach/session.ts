@@ -49,8 +49,6 @@ const PHONE = {
 };
 const T = { en: { ...CHAT_WORDS.en, ...PHONE.en }, da: { ...CHAT_WORDS.da, ...PHONE.da } };
 export type Word = keyof typeof T.en;
-export type { Lang };
-
 export interface Session {
   chat: CoachChat; engine: Engine; demo: boolean; hasKey: () => boolean;
   lang: () => Lang; t: (k: Word, v?: Record<string, string | number>) => string;
