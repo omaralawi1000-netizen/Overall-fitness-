@@ -1,14 +1,15 @@
-// A pane of the home's glass: frost behind it, a light tint, a sheen that catches light at the top, a bright top edge
-// and a soft, wide shadow under it, so it reads as a sheet floating above the picture rather than a white box on it.
+// A pane of the home's glass: frost behind it, a white (by night, ink-blue) tint, a sheen that catches light at the top,
+// a rim lit along its top edge and a soft, wide shadow under it, so it reads as a sheet floating above the picture
+// rather than a box on it.
 // The frost is painted (frost.tsx) where the home provides it, and a live blur (ui/Glass) otherwise.
 import { useEffect, useRef, type ComponentRef, type ReactNode } from 'react';
 import { StyleSheet, View, useWindowDimensions, type StyleProp, type ViewStyle } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue } from 'react-native-reanimated';
 import { Glass } from '../ui/Glass';
 import { useFrost, useRiseShift } from './frost';
-import type { Ink } from './look';
+import { SIZE, type Ink } from './look';
 
-export function Pane({ ink, radius = 30, blur = 34, pad = 20, style, inner, children }: {
+export function Pane({ ink, radius = SIZE.radius, blur = 34, pad = SIZE.pad, style, inner, children }: {
   ink: Ink; radius?: number; blur?: number; pad?: number;
   /** Outside the pane: size and place it. */
   style?: StyleProp<ViewStyle>;

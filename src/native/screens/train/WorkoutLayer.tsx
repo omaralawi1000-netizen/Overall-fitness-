@@ -49,7 +49,7 @@ function MiniRest({ session, lang }: { session: Session; lang: Lang }) {
   const now = useNow(250);
   const left = restLeftMs(session.rest, now);
   if (left === null) return null;
-  return <Text style={[s.miniRest, NUM, left <= 0 && { color: C.go }]}>{left > 0 ? `${t(lang, 'rest')} ${clock(left + 999)}` : t(lang, 'go')}</Text>;
+  return <Text style={[s.miniRest, NUM, left <= 0 && { color: C.goText }]}>{left > 0 ? `${t(lang, 'rest')} ${clock(left + 999)}` : t(lang, 'go')}</Text>;
 }
 
 /** The exercise whose set was ticked last (where the rest came from). */
@@ -438,7 +438,7 @@ const mk = (C: Pal) => StyleSheet.create({
   list: { padding: 12, gap: 12 },
   empty: { fontFamily: F.medium, fontSize: 17, color: C.soft, textAlign: 'center', marginTop: 40, marginBottom: 8 },
   addEx: { height: 56, borderRadius: R.card, borderWidth: 1.5, borderColor: C.goEdge, borderStyle: 'dashed', alignItems: 'center', justifyContent: 'center' },
-  addExText: { fontFamily: F.semibold, fontSize: 16, color: C.go },
+  addExText: { fontFamily: F.semibold, fontSize: 16, color: C.goText },
   discard: { marginTop: 18, alignSelf: 'center' },
   barWrap: { position: 'absolute', left: 12, right: 12, gap: 8 },
   restRow: { flexDirection: 'row', alignItems: 'center', marginTop: 14, gap: 10 },

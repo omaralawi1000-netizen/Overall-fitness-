@@ -2,7 +2,8 @@
 // what it holds (at most most of the screen), and goes down by a drag on its grip or its header: it follows the finger,
 // rubber-bands when pulled up past its top, and on release springs on at the finger's speed to wherever the flick would
 // land, open or gone. The shade behind it is tied to where it is, so it lifts with the finger. A tap on the shade, the
-// close button or Android's back close it the same way. It rides above the keyboard. All on the UI thread.
+// close button or Android's back close it the same way. It rides above the keyboard; a `tall` sheet fills the height
+// at once and stays put, so the keyboard covers its lower part. All on the UI thread.
 import { createContext, useContext, useEffect, useMemo, type ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import Animated, { cancelAnimation, interpolate, Extrapolation, useAnimatedStyle, useSharedValue, withSpring, type SharedValue } from 'react-native-reanimated';
@@ -24,10 +25,10 @@ const SheetCtl = createContext<Ctl | null>(null);
 export function SheetHost() {
   const { sheet } = useNav();
   if (!sheet) return null;
-  return <Host key={sheet.id} id={sheet.id} render={sheet.render} />;
+  return <Host key={sheet.id} id={sheet.id} render={sheet.render} tall={!!sheet.tall} />;
 }
 
-function Host({ id, render }: { id: number; render: (close: () => void) => ReactNode }) {
+function Host({ id, render, tall }: { id: number; render: (close: () => void) => ReactNode; tall: boolean }) {
   const look = useLook();
   const insets = useSafeAreaInsets();
   const { height } = useWindowDimensions();
@@ -54,7 +55,8 @@ function Host({ id, render }: { id: number; render: (close: () => void) => React
   }, [ctl]);
 
   const shade = useAnimatedStyle(() => ({ opacity: interpolate(y.value, [0, Math.max(1, h.value)], [1, 0], Extrapolation.CLAMP) }));
-  const move = useAnimatedStyle(() => ({ transform: [{ translateY: y.value + kb.height.value }] }));
+  // keyboard height is negative while it is open
+  const move = useAnimatedStyle(() => ({ transform: [{ translateY: y.value + (tall ? 0 : kb.height.value) }] }));
   const close = () => ctl.close(0);
   return (
     <SheetCtl.Provider value={ctl}>
@@ -69,6 +71,7 @@ function Host({ id, render }: { id: number; render: (close: () => void) => React
             if (!opened.value) { opened.value = true; y.value = h.value; y.value = withSpring(0, springs.sheet); }
           }}
           style={[{ position: 'absolute', left: 8, right: 8, bottom: 8 + insets.bottom, maxHeight: height - insets.top - 24,
+            ...(tall ? { top: insets.top + 16 } : null),
             borderRadius: SIZE.sheet, backgroundColor: look.sheet, boxShadow: '0px -6px 40px rgba(0,0,0,0.22)', overflow: 'hidden' }, move]}>
           <Grip />
           {render(close)}
@@ -114,12 +117,14 @@ function Grip() {
 }
 
 /** The top of a sheet: its title and a close button. Dragging it moves the sheet, like the grip. */
-export function SheetHeader({ title, onClose, right }: { title: string; onClose: () => void; right?: ReactNode }) {
+/** `left` sits before the title (a back arrow for a sheet with pages), `right` before the close button. */
+export function SheetHeader({ title, onClose, left, right }: { title: string; onClose: () => void; left?: ReactNode; right?: ReactNode }) {
   const look = useLook();
   const pan = useSheetPan();
   return (
     <GestureDetector gesture={pan}>
       <View style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: 20, paddingBottom: 8, minHeight: SIZE.touch, gap: 12 }}>
+        {left}
         <Text accessibilityRole="header" style={[TYPE.heading, { flex: 1, color: look.ink.ink }]}>{title}</Text>
         {right}
         <Press label="Close" onPress={onClose} style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: look.ink.track, alignItems: 'center', justifyContent: 'center' }}>

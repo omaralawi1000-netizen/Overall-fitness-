@@ -54,7 +54,7 @@ function RoutineCard({ r, d, look, open, onToggle, hero }: { r: Routine; d: Trai
       <Card pad={0}>
         <Press label={r.name} onPress={hero ? () => void beginWorkout(r.id) : onToggle} style={s.cardTop}>
           <View style={{ flex: 1 }}>
-            {hero && <Text style={[s.kicker, { color: C.go }]}>{t(d.lang, 'today')}</Text>}
+            {hero && <Text style={[s.kicker, { color: C.goText }]}>{t(d.lang, 'today')}</Text>}
             <Text style={[hero ? s.heroName : s.cardName, ink]} numberOfLines={2}>{r.name}</Text>
             <Text style={[s.cardMeta, soft]}>{count(r.items.length, d.lang)} · {nSets(sets, d.lang)} · {when(lastDone(d.records, r.id), d)}</Text>
           </View>
@@ -102,7 +102,7 @@ export function TrainScreen() {
         <RoutineCard r={today} d={d} look={look} open hero onToggle={() => {}} />
       ) : (
         <Card>
-          <Text style={[s.kicker, { color: C.go }]}>{t(d.lang, 'today')}</Text>
+          <Text style={[s.kicker, { color: C.goText }]}>{t(d.lang, 'today')}</Text>
           <Text style={[s.cardName, ink]}>{t(d.lang, 'restDay')}</Text>
           <Text style={[s.cardMeta, soft]}>{t(d.lang, 'restDayBody')}</Text>
         </Card>
@@ -156,7 +156,7 @@ const mk = (C: Pal) => StyleSheet.create({
   start: { height: 56, margin: 14, marginTop: 10, borderRadius: SIZE.pill, backgroundColor: C.go, alignItems: 'center', justifyContent: 'center' },
   startText: { fontFamily: F.semibold, fontSize: 17, color: C.goInk },
   empty: { height: 56, borderRadius: SIZE.card, borderWidth: 1.5, borderColor: C.goEdge, borderStyle: 'dashed', alignItems: 'center', justifyContent: 'center' },
-  emptyText: { fontFamily: F.semibold, fontSize: 16, color: C.go },
+  emptyText: { fontFamily: F.semibold, fontSize: 16, color: C.goText },
   resume: { flexDirection: 'row', alignItems: 'center', backgroundColor: C.bar, borderRadius: SIZE.card, padding: 20, gap: 14, boxShadow: C.barShadow },
   resumeKicker: { fontFamily: F.medium, fontSize: 12, color: C.barSoft, textTransform: 'uppercase', letterSpacing: 0.8 },
   resumeName: { fontFamily: F.semibold, fontSize: 22, color: C.barInk, marginTop: 4, letterSpacing: -0.4 },

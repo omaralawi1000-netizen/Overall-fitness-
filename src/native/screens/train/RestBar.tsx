@@ -51,7 +51,7 @@ export function RestBar({ session, next, nextShort, nextSub, lang, onAdjust, onS
   }, [sec, paused, pulse]);
 
   const fill = useAnimatedStyle(() => ({ transform: [{ scaleX: frac.value }] }));
-  const bar = useAnimatedStyle(() => ({ backgroundColor: interpolateColor(goBg.value, [0, 1], [C.bar, C.go]) }));
+  const bar = useAnimatedStyle(() => ({ backgroundColor: interpolateColor(goBg.value, [0, 1], [C.bar, C.goDeep]) }));
   const big = useAnimatedStyle(() => ({ transform: [{ scale: pulse.value }] }));
 
   if (paused) {

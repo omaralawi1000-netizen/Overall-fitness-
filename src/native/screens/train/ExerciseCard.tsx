@@ -76,7 +76,7 @@ const SetRow = memo(function SetRow({ r, lt, unit, lang, onTick, onEdit, onMenu 
       <Check done={done} current={r.current} best={r.best} onPress={() => onTick(r.set)} label={done ? (lang === 'da' ? 'Fortryd sæt' : 'Untick set') : (lang === 'da' ? 'Log sæt' : 'Log set')} />
       {(r.best || r.gain) && done && (
         <Animated.View entering={r.best ? ZoomIn.springify().stiffness(M.reward.stiffness).damping(M.reward.damping) : FadeIn.duration(200)} style={[s.chip, r.best ? s.chipBest : s.chipGain]}>
-          <Text style={[s.chipText, { color: r.best ? C.bestInkSoft : C.go }]}>{r.best ? `★ ${t(lang, 'newBest')}` : r.gain}</Text>
+          <Text style={[s.chipText, { color: r.best ? C.bestInkSoft : C.goText }]}>{r.best ? `★ ${t(lang, 'newBest')}` : r.gain}</Text>
         </Animated.View>
       )}
     </Animated.View>
@@ -122,7 +122,7 @@ const mk = (C: Pal) => StyleSheet.create({
   sub: { fontFamily: F.regular, fontSize: 13, color: C.soft, marginTop: 2 },
   count: { minWidth: 44, height: 28, paddingHorizontal: 10, borderRadius: R.pill, backgroundColor: C.well, alignItems: 'center', justifyContent: 'center' },
   countText: { fontFamily: F.semibold, fontSize: 13, color: C.soft },
-  aim: { fontFamily: F.medium, fontSize: 13, color: C.go, paddingHorizontal: 10, marginTop: 2 },
+  aim: { fontFamily: F.medium, fontSize: 13, color: C.goText, paddingHorizontal: 10, marginTop: 2 },
   cols: { flexDirection: 'row', paddingHorizontal: 4, marginTop: 10, marginBottom: 2 },
   colLabel: { fontFamily: F.medium, fontSize: 11, color: C.faint, textTransform: 'uppercase', letterSpacing: 0.6, textAlign: 'left', paddingLeft: 10 },
   row: { flexDirection: 'row', alignItems: 'center', borderRadius: R.row, minHeight: 56, paddingLeft: 4, flexWrap: 'wrap' },
@@ -139,6 +139,6 @@ const mk = (C: Pal) => StyleSheet.create({
   chipGain: { backgroundColor: C.goSoft },
   chipText: { fontFamily: F.semibold, fontSize: 11 },
   add: { alignSelf: 'flex-start', height: 44, paddingHorizontal: 12, justifyContent: 'center', marginTop: 2 },
-  addText: { fontFamily: F.semibold, fontSize: 14, color: C.go },
+  addText: { fontFamily: F.semibold, fontSize: 14, color: C.goText },
 });
 

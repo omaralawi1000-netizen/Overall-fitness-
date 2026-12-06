@@ -12,6 +12,7 @@ import { displayToKg, fmtNum, kgToDisplay, parseNum, type WeightUnit } from '../
 import { projection } from '../../../motion/physics';
 import { Press } from '../../ui/Press';
 import { haptic } from '../../ui/haptics';
+import { TYPE } from '../../ui/theme';
 import { F, M, NUM, R, useC, useStyles, type Pal } from './look';
 import { Rolling } from './Rolling';
 import { TrainSheet } from './TrainSheet';
@@ -139,7 +140,7 @@ export function Pad({ target, lang, unit, onClose, onSave, onLog }: {
           <View style={s.fields}>
             {fields.map((f) => (
               <Press key={f} label={labelOf(f)} onPress={() => { setField(f); fresh.current = true; }} style={[s.field, f === field && s.fieldOn]}>
-                <Text style={[s.fieldVal, NUM, f === field && { color: C.go }]}>{text[f] || '–'}</Text>
+                <Text style={[s.fieldVal, NUM, f === field && { color: C.goText }]}>{text[f] || '–'}</Text>
                 <Text style={s.fieldUnit}>{labelOf(f)}</Text>
               </Press>
             ))}
@@ -184,7 +185,7 @@ const mk = (C: Pal) => StyleSheet.create({
   step: { width: 56, height: 56, borderRadius: 28, backgroundColor: C.well, alignItems: 'center', justifyContent: 'center' },
   stepText: { fontFamily: F.medium, fontSize: 28, color: C.ink, marginTop: -2 },
   big: { flexDirection: 'row', alignItems: 'baseline', gap: 6 },
-  bigText: { fontFamily: F.semibold, fontSize: 56, color: C.ink, letterSpacing: -1.5 },
+  bigText: { ...TYPE.number, fontSize: 64, color: C.ink, letterSpacing: -1.5 },
   bigUnit: { fontFamily: F.medium, fontSize: 16, color: C.soft },
   ticks: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-end', marginHorizontal: 64, height: 10, marginBottom: 10 },
   tickMark: { width: 1.5, height: 5, borderRadius: 1, backgroundColor: C.line },

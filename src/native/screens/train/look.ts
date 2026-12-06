@@ -3,7 +3,7 @@
 // glanced at), so it uses the look's sheet colour with plain cards on it. Nothing here is approved by Omar.
 import { appleSpring } from '../../../motion/physics';
 import { springs } from '../../../motion/tokens';
-import { F, SIZE, useLook, type Look, type Tone } from '../../ui/theme';
+import { DATA, F, SIZE, useLook, type Look, type Tone } from '../../ui/theme';
 
 export { F };
 
@@ -13,8 +13,10 @@ export interface Pal {
   bg: string; bgTop: string;
   card: string; cardEdge: string; shadow: string;
   ink: string; soft: string; faint: string; line: string; well: string;
-  /** the one colour that means "you did it": the tick, the current set, the rest */
-  go: string; goSoft: string; goDeep: string; goEdge: string; goInk: string;
+  /** the one colour that means "you did it": the tick, the current set, the rest. It is the app's colour for training
+   *  (DATA.train, the same green the home shows for it). `go` fills, `goText` is the same colour as words, `goInk` is
+   *  what sits on a fill, `goDeep` a fill that carries white (the bar when rest is over) and the hold's fill. */
+  go: string; goText: string; goSoft: string; goDeep: string; goEdge: string; goInk: string;
   /** a new best */
   best: string; bestSoft: string; bestCard: string; bestInk: string; bestInkSoft: string;
   /** taking something away */
@@ -26,6 +28,10 @@ export interface Pal {
   sheet: string; sheetShadow: string; grab: string;
 }
 
+const T = DATA.train;
+/** words and marks on the green: a green so deep it reads as black, so they stay sharp on the bright fill */
+const GO_INK = '#052A1C';
+
 function build(look: Look): Pal {
   const light = look.tone === 'light';
   const i = look.ink;
@@ -33,7 +39,7 @@ function build(look: Look): Pal {
     tone: 'light', bg: look.sheet, bgTop: '#FAFBFE', card: '#FFFFFF', cardEdge: 'rgba(18,26,46,0.06)',
     shadow: '0px 10px 30px -12px rgba(18,26,56,0.18), 0px 1px 3px rgba(18,26,56,0.06)',
     ink: i.ink, soft: i.soft, faint: 'rgba(18,26,46,0.40)', line: 'rgba(18,26,46,0.08)', well: 'rgba(18,26,46,0.05)',
-    go: '#2F5BFF', goSoft: 'rgba(47,91,255,0.10)', goDeep: '#1C3FD6', goEdge: 'rgba(47,91,255,0.35)', goInk: '#FFFFFF',
+    go: T.fill, goText: T.on.light, goSoft: 'rgba(47,191,138,0.13)', goDeep: T.on.light, goEdge: 'rgba(20,133,92,0.40)', goInk: GO_INK,
     best: '#D9921C', bestSoft: 'rgba(217,146,28,0.14)', bestCard: '#FBE7C2', bestInk: '#5A3B06', bestInkSoft: '#8A5A08',
     stop: '#D2453A', stopSoft: 'rgba(210,69,58,0.10)', stopFill: 'rgba(210,69,58,0.30)',
     bar: i.button, barInk: i.buttonInk, barSoft: 'rgba(255,255,255,0.62)', barButton: 'rgba(255,255,255,0.16)', barShadow: '0px 14px 34px -10px rgba(10,14,28,0.45)',
@@ -42,7 +48,7 @@ function build(look: Look): Pal {
     tone: 'dark', bg: look.sheet, bgTop: '#29225C', card: 'rgba(255,255,255,0.07)', cardEdge: 'rgba(255,255,255,0.08)',
     shadow: '0px 10px 30px -12px rgba(2,0,14,0.5)',
     ink: i.ink, soft: i.soft, faint: 'rgba(255,255,255,0.42)', line: 'rgba(255,255,255,0.10)', well: 'rgba(255,255,255,0.07)',
-    go: '#5B7CFF', goSoft: 'rgba(91,124,255,0.20)', goDeep: '#3D5FF0', goEdge: 'rgba(91,124,255,0.45)', goInk: '#FFFFFF',
+    go: T.fill, goText: T.on.dark, goSoft: 'rgba(47,191,138,0.20)', goDeep: T.on.light, goEdge: 'rgba(111,226,182,0.45)', goInk: GO_INK,
     best: '#F0B14A', bestSoft: 'rgba(240,177,74,0.20)', bestCard: 'rgba(240,177,74,0.18)', bestInk: '#FFE2AE', bestInkSoft: 'rgba(255,226,174,0.74)',
     stop: '#FF6B5E', stopSoft: 'rgba(255,107,94,0.14)', stopFill: 'rgba(255,107,94,0.34)',
     bar: '#0E0B26', barInk: '#FFFFFF', barSoft: 'rgba(255,255,255,0.62)', barButton: 'rgba(255,255,255,0.14)', barShadow: '0px 14px 34px -10px rgba(0,0,0,0.6)',
