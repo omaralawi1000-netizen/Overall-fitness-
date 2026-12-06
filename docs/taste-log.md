@@ -86,7 +86,8 @@ Reading: 10 was not rejected; he wants it finished as a whole screen and then th
 - Five review rounds: design judge 7 → 8.8, GPT 8.1 → 8.3. Every text passes contrast at day, dusk and night and with the longest words. Not 9: blur, frost, motion and the number in all 13 places can only be judged on his phone; by day the glass stays darker than airy because lighter glass failed text contrast every time.
 - **12 Tabs**: the same style on Food (lunch), Train (dusk) and Health (night): the same place blurred behind, the same bar and Coach button, the thing to do now first, one white button each. GPT 7.8 → 8.1, "Yes... unmistakably Home's"; its last notes (less blur so the horizon shows, rest days as dots, sleep time and range on separate lines, no second Coach sentence) were applied after that score.
 - **DESIGN.md** (`docs/DESIGN.md`, draft): the rules both screens follow, with one rule for each item on the remake list (one glass and when it blurs, one bar, one button set, one type scale, one number format, the place on every screen, page titles). Nothing gets built from it before his yes.
-His reaction: pending.
+His first reaction (19:48, dictated): "Honestly, I don't know. Some tabs should not be at 12 AM. They should just disappear on their own. What are you asking me right now? Is it the look or what is it?"
+Reading: no verdict on the look yet. A rule: things on the home that don't fit the hour (chips, the live pill, reminders) leave on their own, e.g. at midnight. Written into DESIGN.md section 9. Next: he feels 11 on his phone (the home thread builds it as a feel test).
 
 ### 6 Dec 2026: concept 10, Calm with glass pills (shown, waiting on him)
 The answer to "needs pills... something in... too much text" on 9. Same page, tab 10 (https://claude.ai/artifact/UDBjibwVqZHXYET7NV2UmQ).

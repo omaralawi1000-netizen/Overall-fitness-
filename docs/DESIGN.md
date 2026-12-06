@@ -95,6 +95,12 @@ No outlined, tinted or coloured buttons.
 
 ## 9. Home
 Reading order: date line → brief → chips → the big number → the live pill → the bar.
+- **Only what matters now (Omar, 6 Dec 19:48: "Some tabs should not be at 12 AM. They should just disappear on their
+  own.").** Every chip, the live pill and every reminder has hours when it applies and leaves the screen on its own
+  outside them, with no tap and no setting: no food pill or "Start pull" at midnight; after bedtime the home is the
+  place, the date and at most one thing (or nothing). An empty slot closes up; nothing shows a placeholder instead.
+  Reading: he means what sits on the screen, not the bar's four buttons, which stay put so his thumb always finds them;
+  if he means the bar too, that is his call.
 - **Date line:** "Sunday 6 Dec". The place's name is shown only when he arrives at a new place, not every day.
 - **Brief:** written by the Coach from his data for this moment. One or two lines, 60 characters at most. It never
   repeats a number shown on the same screen and never contradicts a running workout (it reads the live state first).
