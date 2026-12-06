@@ -10,6 +10,7 @@ import { rubberClamp, rubberClampSlope } from '../../../motion/physics';
 import { springs } from '../../../motion/tokens';
 import type { Dial as DialSpec } from '../../../food/day';
 import { haptic } from '../../ui/haptics';
+import { TYPE } from '../../ui/theme';
 import { F, type Ink } from './look';
 
 /** dp between two steps; a major mark every ten. */
@@ -37,6 +38,10 @@ export function Dial({ dial, value, unitLabel, onChange, ink, accent }: {
   const unitKey = `${dial.unit}:${dial.portionId ?? ''}`;
   const lastUnit = useRef(unitKey);
   const said = useRef(value);
+  /** an amount from outside that sits between steps or past an end (a logged 103 g, 2500 g): shown as it is, so the
+   *  number on screen is the number saved, until the finger moves the dial (-1 = none) */
+  const offStep = (v: number) => toPos(v) / GAP * step + dial.min !== v;
+  const exact = useSharedValue(offStep(value) ? value : -1);
 
   // a chip or a new unit sets the amount from outside: glide there, don't jump. A value the dial itself reported, or
   // one arriving while the finger owns the dial, is never sent back to it (it would pull against the finger).
@@ -46,6 +51,7 @@ export function Dial({ dial, value, unitLabel, onChange, ink, accent }: {
     said.current = value;
     lastUnit.current = unitKey;
     driven.value = true;
+    exact.value = offStep(value) ? value : -1;
     pos.value = withSpring(toPos(value), springs.calm, (done) => { if (done) driven.value = false; });
   }, [value, unitKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -79,7 +85,7 @@ export function Dial({ dial, value, unitLabel, onChange, ink, accent }: {
   const pan = usePanGesture({
     activeOffsetX: [-4, 4],
     onBegin: () => { 'worklet'; cancelAnimation(pos); driven.value = false; owned.value = true; dragged.value = false; },
-    onActivate: (e) => { 'worklet'; dragged.value = true; start.value = pos.value + e.translationX; },
+    onActivate: (e) => { 'worklet'; dragged.value = true; exact.value = -1; start.value = pos.value + e.translationX; },
     onUpdate: (e) => {
       'worklet';
       pos.value = rubberClamp(start.value - e.translationX, 0, maxPos, width);
@@ -95,12 +101,13 @@ export function Dial({ dial, value, unitLabel, onChange, ink, accent }: {
     },
     onFinalize: () => {
       'worklet';
-      // touched mid-glide but not moved: rest on the nearest step instead of between two
-      if (!dragged.value) settle();
+      // touched mid-glide but not moved: rest on the nearest step instead of between two (an exact amount stays)
+      if (!dragged.value) { if (exact.value >= 0) owned.value = false; else settle(); }
     },
   });
 
   const number = useAnimatedProps(() => {
+    if (exact.value >= 0) { const t = String(Math.round(exact.value * 100) / 100); return { text: t, defaultValue: t } as object; }
     const i = Math.round(Math.min(maxPos, Math.max(0, pos.value)) / GAP);
     const v = Math.round((min + i * step) * 10) / 10;
     const t = decimals ? (Number.isInteger(v) ? String(v) : v.toFixed(1)) : String(Math.round(v));
@@ -141,7 +148,7 @@ export function Dial({ dial, value, unitLabel, onChange, ink, accent }: {
 
 const styles = StyleSheet.create({
   numberRow: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'center' },
-  number: { fontFamily: F.light, fontSize: 64, padding: 0, margin: 0, fontVariant: ['tabular-nums'], minWidth: 60, textAlign: 'right' },
+  number: { ...TYPE.number, fontSize: 64, padding: 0, margin: 0, minWidth: 60, textAlign: 'right' },
   unit: { fontFamily: F.regular, fontSize: 20, marginLeft: 8 },
   ruler: { height: 56, marginTop: 6, overflow: 'hidden', marginHorizontal: -16 },
   marks: { position: 'absolute', top: 10, bottom: 0 },

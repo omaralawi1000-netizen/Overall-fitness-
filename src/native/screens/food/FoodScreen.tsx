@@ -19,10 +19,10 @@ import { FOOD_CREDITS } from '../../../food/library';
 import { projection, rubberBand, rubberBandSlope } from '../../../motion/physics';
 import { springs } from '../../../motion/tokens';
 import { Press } from '../../ui/Press';
-import { provide } from '../../nav';
+import { provide, setDock } from '../../nav';
 import { haptic } from '../../ui/haptics';
 import { Card, Screen } from '../../ui/Screen';
-import { SIZE } from '../../ui/theme';
+import { SIZE, TYPE } from '../../ui/theme';
 import { foodOfLog, openAddFood, said, type Page } from './AddFood';
 import { lastError, run, tz, useFoodData } from './data';
 import { Bar, Button, Num, SwipeRow } from './parts';
@@ -36,6 +36,14 @@ export function FoodScreen() {
   const { engine, records } = useFoodData();
   const today = todayKey(Date.now(), tz(), records);
   const [day, setDay] = useState(today);
+  // the day start comes with the settings, after the first frame (and today moves at the day start): a screen still on
+  // the old "today" follows it; a day you picked stays
+  const lastToday = useRef(today);
+  useEffect(() => {
+    const was = lastToday.current;
+    lastToday.current = today;
+    if (was !== today) setDay((d) => (d === was ? today : d));
+  }, [today]);
   const view = useMemo(() => dayView(records, day), [records, day]);
   const strip = useMemo(() => weekStrip(records, day, today), [records, day, today]);
 
@@ -43,6 +51,8 @@ export function FoodScreen() {
   const onUndoable = said;
   const add = useCallback((meal?: string, first: Page = { kind: 'search' }) => openAddFood({ meal: meal ?? defaultMeal(Date.now(), tz()), day, first }), [day]);
   useEffect(() => provide({ openFood: (meal) => openAddFood({ meal: meal ?? defaultMeal(Date.now(), tz()) }) }), []);
+  // the add bar by the thumb: the app's note rises above it instead of covering it
+  useEffect(() => { setDock('food', 56); return () => setDock('food', 0); }, []);
   const edit = (rec: FoodLog) => {
     const food = foodOfLog(rec, records);
     if (food) openAddFood({ meal: rec.meal, day, first: { kind: 'edit', rec, food } });
@@ -336,8 +346,8 @@ const styles = StyleSheet.create({
   stripDate: { fontFamily: F.medium, fontSize: 18, marginTop: 2, fontVariant: ['tabular-nums'] },
   mark: { width: 5, height: 5, borderRadius: 3, marginTop: 4 },
   bigRow: { flexDirection: 'row', alignItems: 'baseline' },
-  atLeast: { fontFamily: F.light, fontSize: 34, marginRight: 6 },
-  big: { fontFamily: F.light, fontSize: 56, fontVariant: ['tabular-nums'], padding: 0 },
+  atLeast: { ...TYPE.number, fontSize: 34, marginRight: 6 },
+  big: { ...TYPE.number, fontSize: 56, padding: 0 },
   bigUnit: { fontFamily: F.regular, fontSize: 18, marginLeft: 8 },
   line: { fontFamily: F.regular, fontSize: 14, marginTop: 2 },
   macros: { flexDirection: 'row', gap: 14, marginTop: 18 },

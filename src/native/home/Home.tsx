@@ -1,12 +1,12 @@
-// The home as Omar described it on 3 Dec: one scrolling page. The first view is the wallpaper, a short brief of what's
-// going on and the next thing to do; scroll and the widgets come up on glass while "that wallpaper blurs and moves back
-// a little". Second pass the same day, after "it doesn't look great at all": real glass with live blur and soft
-// shadows on every widget, the wallpaper clearly sinking back, Geist type, and motion that runs as one piece with the
-// scroll (widgets rise into place as they arrive, the brief recedes with the picture). Two coordinator extras keep
-// their switches at the bottom: the brief hands over to a line at the top, and the scroll settles on the calm view or
-// the widgets. Not an approved design; the wallpaper is a stand-in. Everything moving is transform and opacity on the
-// UI thread, so it holds 120 Hz. Notes: docs/native-app.md.
-import { useContext, createContext, useEffect, useMemo, useRef, useState, type ComponentRef, type ReactNode } from 'react';
+// The home as Omar described it on 3 Dec: one scrolling page. The first view is his wallpaper, a short brief of what's
+// going on and the next thing to do; scroll and the widgets rise into place on frosted glass while the wallpaper
+// "blurs and moves back a little". Redesigned on 6 Dec from his "just do it the way you think would be beautiful":
+// white frost with a lit rim and a deep soft shadow, one radius and padding for every widget, one big thin number per
+// widget, colour only in the data (look.ts), and the data drawing itself in as its widget arrives (widgets.tsx): digits
+// roll, levels fill, the water rises and sloshes, the weight line draws. Room is kept at the bottom for the app's tab
+// bar. Everything moving is transform and opacity on the UI thread (the water and the line are Skia). Not approved
+// until he says so. Notes: docs/native-app.md.
+import { useEffect, useMemo, useRef, useState, type ComponentRef, type ReactNode } from 'react';
 import { StyleSheet, Text, View, useWindowDimensions, type StyleProp, type ViewStyle } from 'react-native';
 import Animated, {
   cancelAnimation, scrollTo, useAnimatedReaction, useAnimatedRef, useDerivedValue,
@@ -20,24 +20,40 @@ import type { Engine } from '../../engine/engine';
 import { appleSpring } from '../../motion/physics';
 import { springs } from '../../motion/tokens';
 import { appEngine } from '../data/db';
+import { openFood, startWorkout, toast, weighIn } from '../nav';
+import { useBottomRoom } from '../ui/Screen';
 import { GlassBackdrop } from '../ui/Glass';
 import { Press } from '../ui/Press';
 import { exampleMoments, moment, type Moment } from './brief';
-import { DATA, F, INK, LIVE_TOP, WALLPAPERS, type Ink, type Tone } from './look';
+import { DATA, F, INK, LIVE_TOP, SIZE, WALLPAPERS, type Ink, type Part, type Tone } from './look';
 import { homeNumbers, type HomeNumbers } from './numbers';
-import { Frost, RiseShift, type FrostSource } from './frost';
+import { Arrived, Frost, RiseShift, type FrostSource } from './frost';
+import { Chip, Header, Level, PlayGlyph, PlusGlyph, Roll, Trend, WaterFill, WeekStrip, fmt, waterLevel } from './widgets';
 import { Pane } from './Pane';
 import { Places, type PlacesHandle } from './Places';
 import { HANDOFF, LiveWallpaper, Wallpaper } from './Wallpaper';
 
 /** The glide when the scroll stops halfway: Apple's no-bounce spring, a little calmer than the default. */
 const SETTLE = appleSpring(0.5, 0);
+/** The next-thing card's height (two lines of detail fit), so the first view always ends at the same place. */
+const NEXT_H = 96;
+/** The square-ish widgets in the row of two. */
+const TILE_H = 156;
+/** Which part of the day the next thing belongs to, for its colour. */
+const NEXT_PART: Record<string, Part> = { 'Log food': 'food', Start: 'train', 'Weigh in': 'body', 'Add water': 'water' };
+/** What the home's buttons do: each opens the part that does the job (nav.ts). Water has no part yet. */
+function act(what: string, d: HomeNumbers) {
+  if (what === 'Log food') openFood();
+  else if (what === 'Start') startWorkout(d.workout?.id);
+  else if (what === 'Weigh in') weighIn();
+  else toast("Adding water isn't built yet");
+}
+const litres = (ml: number) => (ml / 1000).toLocaleString('en-GB', { maximumFractionDigits: 2 });
 
 export function Home({ lab }: { lab: ReactNode }) {
   const [e, setE] = useState<Engine | null>(null);
   const [, bump] = useState(0);
   const [showLab, setShowLab] = useState(false);
-  const [said, setSaid] = useState('');
   const [shrink, setShrink] = useState(true);
   const [snap, setSnap] = useState(true);
   // Places, his live wallpaper. Off by default until it has been seen running on his phone: the first try crashed the
@@ -48,15 +64,10 @@ export function Home({ lab }: { lab: ReactNode }) {
     void appEngine().then((eng) => { setE(eng); off = eng.subscribe(() => bump((x) => x + 1)); });
     return () => off();
   }, []);
-  useEffect(() => {
-    if (!said) return;
-    const t = setTimeout(() => setSaid(''), 2600);
-    return () => clearTimeout(t);
-  }, [said]);
   const d = homeNumbers(e);
   const hour = new Date().getHours();
   const moments = useMemo<Moment[]>(
-    () => (d.real ? [moment({ d, hour, when: `Now · ${d.dateLine}` }), ...exampleMoments(d)] : exampleMoments(d)),
+    () => (d.real ? [moment({ d, hour, when: d.dateLine }), ...exampleMoments(d)] : exampleMoments(d)),
     [d.real, d.kcalLeft, d.protein, d.waterMl, d.workout?.name, d.trainedToday, d.weighedToday, hour], // eslint-disable-line react-hooks/exhaustive-deps
   );
   // With his data it opens on now; without it, on the example nearest now.
@@ -74,19 +85,18 @@ export function Home({ lab }: { lab: ReactNode }) {
     );
   }
   return (
-    <Page m={m} d={m.d} said={said} shrink={shrink} snap={snap} places={places} onPlaces={() => setPlaces((x) => !x)}
-      onNext={() => { setI((x) => (x + 1) % moments.length); setSaid(''); }}
-      onAction={(w) => setSaid(`"${w}" isn't built yet`)}
+    <Page m={m} d={m.d} shrink={shrink} snap={snap} places={places} onPlaces={() => setPlaces((x) => !x)}
+      onNext={() => setI((x) => (x + 1) % moments.length)}
       onShrink={() => setShrink((x) => !x)} onSnap={() => setSnap((x) => !x)} onLab={() => setShowLab(true)} />
   );
 }
 
-function Page({ m, d, said, shrink, snap, places, onPlaces, onNext, onAction, onShrink, onSnap, onLab }: {
-  m: Moment; d: HomeNumbers; said: string; shrink: boolean; snap: boolean; places: boolean; onPlaces: () => void;
-  onNext: () => void; onAction: (w: string) => void; onShrink: () => void; onSnap: () => void; onLab: () => void;
+function Page({ m, d, shrink, snap, places, onPlaces, onNext, onShrink, onSnap, onLab }: {
+  m: Moment; d: HomeNumbers; shrink: boolean; snap: boolean; places: boolean; onPlaces: () => void;
+  onNext: () => void; onShrink: () => void; onSnap: () => void; onLab: () => void;
 }) {
   const insets = useSafeAreaInsets();
-  const { height } = useWindowDimensions();
+  const { width, height } = useWindowDimensions();
   const y = useSharedValue(0);
   const intro = useSharedValue(0);
   useEffect(() => { intro.value = withTiming(1, { duration: 650, easing: Easing.out(Easing.cubic) }); }, [intro]);
@@ -107,9 +117,17 @@ function Page({ m, d, said, shrink, snap, places, onPlaces, onNext, onAction, on
   useEffect(() => { if (!live) { setPlacesUp(false); setPlacesSnap(null); } }, [live]);
   const tone = liveShown ? placesTone : WALLPAPERS[m.sky].tone;
   const ink = INK[tone];
-  const firstView = height - insets.bottom - 196; // the next-thing card sits just below this
-  // Where the widgets have fully arrived: the card has scrolled up to just under the line at the top.
-  const calmEnd = firstView - (insets.top + 62);
+  // The next-thing card sits just below this, right above the room the app keeps for its tab bar.
+  const room = useBottomRoom();
+  const firstView = height - room - NEXT_H;
+  // Where the widgets have fully arrived: the card has scrolled up to a little under the clock.
+  const calmEnd = firstView - (insets.top + 40);
+  const tileW = (width - SIZE.side * 2 - SIZE.gap) / 2;
+  const trendW = width - SIZE.side * 2 - SIZE.pad * 2 - 150;
+  const nextPart = NEXT_PART[m.next.action] ?? 'food';
+  const waterShare = d.waterGoalMl > 0 ? d.waterMl / d.waterGoalMl : 0;
+  // Text in the water widget turns white where the water stands above it (its bottom edge, from the widget's top).
+  const wet = (bottom: number) => TILE_H * (1 - waterLevel(waterShare)) < bottom - 10;
   // The scroll is the phone's own: it follows the finger and keeps its speed when let go. Only when it comes to rest
   // between the calm view and the widgets does it glide on, on a soft spring, the way it was heading. Before 6 Dec it
   // was forced onto two stops with fast deceleration, which Omar called "very stiff, and it snaps into place".
@@ -141,13 +159,15 @@ function Page({ m, d, said, shrink, snap, places, onPlaces, onNext, onAction, on
   const [covered, setCovered] = useState(false);
   useAnimatedReaction(() => y.value >= calmEnd * HANDOFF, (now, before) => { if (now !== before) scheduleOnRN(setCovered, now); }, [calmEnd]);
   useEffect(() => { placesRef.current?.pause(covered); }, [covered, placesUp]);
+  // The water moves only once the widgets are coming up.
+  const [awake, setAwake] = useState(false);
+  useAnimatedReaction(() => y.value >= calmEnd * 0.1, (now, before) => { if (now !== before) scheduleOnRN(setAwake, now); }, [calmEnd]);
   // The switches are for trying things, not part of the home: hold a finger on the brief to show them.
   const openTry = () => { setTryOpen(true); setTimeout(() => scroller.current?.scrollToEnd({ animated: true }), 80); };
 
   // The frost behind every pane: the same wallpaper, blurred, moving with the real one (frost.tsx).
   const frostPicture = <Wallpaper sky={m.sky} y={y} calmEnd={calmEnd} intro={intro} snap={liveShown ? placesSnap : null} frosted />;
   const scrolled: FrostSource | null = liveGlass ? null : { picture: frostPicture, base: WALLPAPERS[m.sky].base, y, content, stamp };
-  const fixed: FrostSource | null = liveGlass ? null : { picture: frostPicture, base: WALLPAPERS[m.sky].base, y, content: null, stamp };
   return (
     <View style={{ flex: 1, backgroundColor: WALLPAPERS[m.sky].base }}>
       <StatusBar style={tone === 'dark' ? 'light' : 'dark'} />
@@ -161,9 +181,9 @@ function Page({ m, d, said, shrink, snap, places, onPlaces, onNext, onAction, on
             </LiveWallpaper>
           )}
           <Animated.ScrollView ref={scroller} onScroll={onScroll} scrollEventThrottle={1} showsVerticalScrollIndicator={false}
-            contentContainerStyle={{ paddingBottom: insets.bottom + 48, minHeight: height + calmEnd }}>
+            contentContainerStyle={{ paddingBottom: room, minHeight: height + calmEnd }}>
             <Frost.Provider value={scrolled}>
-            <View ref={content} onLayout={() => setStamp((x) => x + 1)} style={{ paddingHorizontal: 16 }}>
+            <View ref={content} onLayout={() => setStamp((x) => x + 1)} style={{ paddingHorizontal: SIZE.side }}>
             {/* The first view. The brief is drawn on the wallpaper; this keeps its space and its tap. */}
             <View style={{ height: firstView }}>
               <Press label="Show another moment of the day. Hold to show the switches." onPress={onNext} onLongPress={openTry}
@@ -171,92 +191,91 @@ function Page({ m, d, said, shrink, snap, places, onPlaces, onNext, onAction, on
                 <View style={{ flex: 1 }} />
               </Press>
             </View>
-            <View style={{ gap: 14 }}>
+            <View style={{ gap: SIZE.gap }}>
+              {/* The next thing to do: the one strong button on the page. */}
               <Rise y={y} at={firstView} intro={intro} order={0}>
                 <FadeSwap k={m.next.title + m.next.detail}>
-                  <Pane ink={ink} radius={34} pad={22} inner={{ flexDirection: 'row', alignItems: 'center', gap: 16 }}>
+                  <Pane ink={ink} pad={16} inner={{ flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: NEXT_H }}>
                     <View style={{ flex: 1, gap: 3 }}>
-                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 7, marginBottom: 3 }}>
-                        <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: DATA.next }} />
-                        <Text style={[st.kicker, { color: ink.soft }]}>{m.next.label}</Text>
+                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                        <View style={{ width: 7, height: 7, borderRadius: 3.5, backgroundColor: DATA[nextPart].fill }} />
+                        <Text numberOfLines={1} style={{ color: ink.ink, fontSize: 19, fontFamily: F.medium, letterSpacing: -0.3, flexShrink: 1 }}>{m.next.title}</Text>
                       </View>
-                      <Text style={{ color: ink.ink, fontSize: 23, fontFamily: F.medium, letterSpacing: -0.4 }}>{m.next.title}</Text>
-                      <Text style={{ color: ink.soft, fontSize: 15, lineHeight: 20, fontFamily: F.regular }}>{m.next.detail}</Text>
+                      <Text numberOfLines={2} style={{ color: ink.soft, fontSize: 14, lineHeight: 19, fontFamily: F.regular, paddingLeft: 15 }}>{m.next.detail}</Text>
                     </View>
-                    <Press label={m.next.action} onPress={() => onAction(m.next.action)} style={[st.action, { backgroundColor: ink.button }]}>
-                      <Text style={{ color: ink.buttonInk, fontSize: 15, fontFamily: F.semibold }}>{m.next.action}</Text>
+                    <Press label={m.next.action} onPress={() => act(m.next.action, d)} style={[st.action, { backgroundColor: ink.button }]}>
+                      <Text style={{ color: ink.buttonInk, fontSize: 15, fontFamily: F.semibold, letterSpacing: -0.1 }}>{m.next.action}</Text>
                     </Press>
                   </Pane>
                 </FadeSwap>
               </Rise>
 
+              {/* Food: one big thin number, and two levels under it. */}
               <Rise y={y} at={firstView} intro={intro} order={1}>
                 <Pane ink={ink}>
-                  <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' }}>
-                    <Text style={[st.label, { color: ink.soft }]}>Food</Text>
-                    <Text style={[st.label, { color: ink.soft }]}>{d.kcalGoal - d.kcalLeft > 0 ? `${(d.kcalGoal - d.kcalLeft).toLocaleString('en-GB')} of ${d.kcalGoal.toLocaleString('en-GB')} eaten` : 'Nothing eaten yet'}</Text>
+                  <Header tone={tone} part="food" label="Food"
+                    action={<Chip ink={ink} label="Log food" onPress={() => act('Log food', d)}><PlusGlyph color={ink.ink} /></Chip>} />
+                  <View style={{ flexDirection: 'row', alignItems: 'flex-end', marginTop: 4 }}>
+                    <Roll text={fmt(Math.abs(d.kcalLeft))} size={56} color={ink.ink} />
+                    <Text style={[st.unit, { color: ink.soft, marginBottom: 9 }]}>{d.kcalLeft < 0 ? 'kcal over' : 'kcal left'}</Text>
                   </View>
-                  <Text style={{ color: ink.ink, marginTop: 6 }}>
-                    <Text style={[st.num, { fontSize: 54, letterSpacing: -2 }]}>{d.kcalLeft.toLocaleString('en-GB')}</Text>
-                    <Text style={{ fontSize: 17, fontFamily: F.regular, color: ink.soft }}>  kcal left</Text>
-                  </Text>
-                  <Bar ink={ink} color={DATA.protein} label="Protein" value={d.protein} goal={d.proteinGoal} unit="g" />
-                  <Bar ink={ink} color={DATA.water} label="Water" value={d.waterMl / 1000} goal={d.waterGoalMl / 1000} unit="L" digits={2} />
+                  <View style={{ flexDirection: 'row', gap: 18, marginTop: 12 }}>
+                    <Level ink={ink} part="protein" label="Protein" value={d.protein} goal={d.proteinGoal} unit=" g" />
+                    <Level ink={ink} part="food" label="Eaten" value={Math.max(0, d.kcalGoal - d.kcalLeft)} goal={d.kcalGoal} unit="" />
+                  </View>
                 </Pane>
               </Rise>
 
-              <Rise y={y} at={firstView} intro={intro} order={2} style={{ flexDirection: 'row', gap: 14 }}>
-                <Pane ink={ink} style={{ flex: 1 }} inner={{ justifyContent: 'space-between', minHeight: 112 }}>
+              <Rise y={y} at={firstView} intro={intro} order={2} style={{ flexDirection: 'row', gap: SIZE.gap }}>
+                {/* Training: today's workout (or rest) and the week under it. */}
+                <Pane ink={ink} style={{ width: tileW }} inner={{ height: TILE_H, justifyContent: 'space-between' }}>
                   <View>
-                    <Text style={[st.label, { color: ink.soft }]}>{d.workout ? 'Workout' : d.sport ? 'Sport' : 'Training'}</Text>
-                    <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ color: ink.ink, fontSize: 28, fontFamily: F.medium, letterSpacing: -0.6, marginTop: 6 }}>{d.workout?.name ?? d.sport ?? 'Rest'}</Text>
+                    <Header tone={tone} part="train" label="Training"
+                      action={d.workout && !d.trainedToday ? <Chip ink={ink} label="Start the workout" onPress={() => act('Start', d)}><PlayGlyph color={ink.ink} /></Chip> : undefined} />
+                    <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ color: ink.ink, fontSize: 30, lineHeight: 34, fontFamily: F.light, letterSpacing: -0.8, marginTop: 2 }}>{d.workout?.name ?? d.sport ?? 'Rest'}</Text>
+                    <Text numberOfLines={1} style={[st.small, { color: ink.soft }]}>{d.trainedToday ? 'Done today' : d.workout ? d.workout.detail : d.sport ? 'No gym today' : 'Recovery day'}</Text>
                   </View>
-                  <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
-                    <View style={{ flex: 1 }}>
-                      {(d.trainedToday ? ['Done today'] : d.workout ? d.workout.detail.split(' · ') : [d.sport ? 'No gym today' : 'Recovery']).map((t) => (
-                        <Text key={t} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={[st.small, { color: ink.soft }]}>{t}</Text>
-                      ))}
-                    </View>
-                    {!!d.workout && !d.trainedToday && (
-                      <Press label="Start the workout" onPress={() => onAction('Start')} style={[st.play, { backgroundColor: ink.button }]}>
-                        <View style={[st.triangle, { borderLeftColor: ink.buttonInk }]} />
-                      </Press>
-                    )}
-                  </View>
+                  <WeekStrip ink={ink} tone={tone} week={d.week} />
                 </Pane>
-                <Pane ink={ink} style={{ flex: 1 }} inner={{ justifyContent: 'space-between', minHeight: 112 }}>
-                  {d.weightKg != null ? (
-                    <>
-                      <Text style={[st.label, { color: ink.soft }]}>Body</Text>
-                      <View>
-                        <Text style={{ color: ink.ink }}>
-                          <Text style={[st.num, { fontSize: 40, letterSpacing: -1.4 }]}>{d.weightKg.toLocaleString('en-GB')}</Text>
-                          <Text style={{ fontSize: 16, fontFamily: F.regular, color: ink.soft }}> kg</Text>
-                        </Text>
-                        <Text style={[st.small, { color: ink.soft }]}>{d.weighedToday ? 'Weighed in today' : 'Last weigh-in'}</Text>
-                      </View>
-                    </>
-                  ) : (
-                    <>
-                      <View>
-                        <Text style={[st.label, { color: ink.soft }]}>Body</Text>
-                        <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ color: ink.ink, fontSize: 28, fontFamily: F.medium, letterSpacing: -0.6, marginTop: 6 }}>Weigh in</Text>
-                      </View>
-                      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
-                        <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={[st.small, { color: ink.soft, flex: 1 }]}>None yet</Text>
-                        <Press label="Weigh in" onPress={() => onAction('Weigh in')} style={[st.play, { backgroundColor: ink.button }]}>
-                          <Text style={{ color: ink.buttonInk, fontSize: 24, lineHeight: 26, fontFamily: F.light }}>+</Text>
-                        </Press>
-                      </View>
-                    </>
-                  )}
+                {/* Water: the widget is a glass of water, filled to the day's share. */}
+                <Pane ink={ink} style={{ width: tileW }} inner={{ height: TILE_H }}>
+                  <WaterFill share={waterShare} w={tileW} h={TILE_H} radius={SIZE.radius} y={y} live={awake} />
+                  <Header tone={tone} part="water" label="Water" color={wet(50) ? '#FFFFFF' : undefined}
+                    action={<Chip ink={ink} label="Add a glass of water" onPress={() => act('Add water', d)}><PlusGlyph color={ink.ink} /></Chip>} />
+                  <View style={{ flexDirection: 'row', alignItems: 'flex-end', marginTop: 2 }}>
+                    <Roll text={litres(d.waterMl)} size={40} color={wet(96) ? '#FFFFFF' : ink.ink} />
+                    <Text style={[st.unit, { color: wet(96) ? 'rgba(255,255,255,0.85)' : ink.soft, marginBottom: 6, marginLeft: 5 }]}>L</Text>
+                  </View>
+                  <Text style={[st.small, { color: wet(116) ? 'rgba(255,255,255,0.85)' : ink.soft }]}>of {litres(d.waterGoalMl)} L</Text>
+                </Pane>
+              </Rise>
+
+              {/* Body: his weight, and its trend as one line. */}
+              <Rise y={y} at={firstView} intro={intro} order={3}>
+                <Pane ink={ink}>
+                  <Header tone={tone} part="body" label="Body"
+                    action={<Chip ink={ink} label="Weigh in" onPress={() => act('Weigh in', d)}><PlusGlyph color={ink.ink} /></Chip>} />
+                  <View style={{ flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', marginTop: 2 }}>
+                    <View>
+                      {d.weightKg != null ? (
+                        <View style={{ flexDirection: 'row', alignItems: 'flex-end' }}>
+                          <Roll text={fmt(d.weightKg, 1)} size={44} color={ink.ink} />
+                          <Text style={[st.unit, { color: ink.soft, marginBottom: 7 }]}>kg</Text>
+                        </View>
+                      ) : (
+                        <Text style={{ color: ink.ink, fontSize: 30, fontFamily: F.light, letterSpacing: -0.8 }}>Weigh in</Text>
+                      )}
+                      <Text style={[st.small, { color: ink.soft }]}>{d.weightKg == null ? 'Before breakfast is best' : d.weighedToday ? 'Weighed in today' : 'Last weigh-in'}</Text>
+                    </View>
+                    <Trend ink={ink} tone={tone} weights={d.weights} w={trendW} h={58} />
+                  </View>
                 </Pane>
               </Rise>
 
               {/* Switches for trying the guess, not part of it: they show only after a held finger on the brief. */}
               {tryOpen && (
               <FadeSwap k="try">
-                <Pane ink={ink} inner={{ gap: 16 }} style={{ marginTop: 14 }}>
+                <Pane ink={ink} inner={{ gap: 16 }} style={{ marginTop: SIZE.gap }}>
                   <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
                     <Text style={[st.kicker, { color: ink.soft }]}>Try it with and without</Text>
                     <Press label="Hide the switches" onPress={() => setTryOpen(false)} style={[st.pill, { height: 36, paddingHorizontal: 14, backgroundColor: ink.track }]}>
@@ -285,10 +304,7 @@ function Page({ m, d, said, shrink, snap, places, onPlaces, onNext, onAction, on
             </View>
             </Frost.Provider>
           </Animated.ScrollView>
-          <Frost.Provider value={fixed}>
-            <TopFade y={y} calmEnd={calmEnd} fade={liveShown ? LIVE_TOP[placesTone] : WALLPAPERS[m.sky].top} />
-            <Toast text={said} ink={ink} bottom={insets.bottom + 18} />
-          </Frost.Provider>
+          <TopFade y={y} calmEnd={calmEnd} fade={liveShown ? LIVE_TOP[placesTone] : WALLPAPERS[m.sky].top} />
         </>
       }>
         <Wallpaper sky={m.sky} y={y} calmEnd={calmEnd} intro={intro} snap={liveShown ? placesSnap : null}>
@@ -321,10 +337,10 @@ function Brief({ m, ink, y, calmEnd, top, shrink }: { m: Moment; ink: Ink; y: Sh
         <Text style={[st.kicker, { color: ink.skySoft, marginBottom: 14 }]}>{m.when}</Text>
       </FadeSwap>
       <FadeSwap k={k} delay={100}>
-        <Text style={{ color: ink.sky, fontSize: 48, lineHeight: 52, fontFamily: F.light, letterSpacing: -1.8 }}>{m.title}</Text>
+        <Text style={{ color: ink.sky, fontSize: 50, lineHeight: 54, fontFamily: F.light, letterSpacing: -2 }}>{m.title}</Text>
       </FadeSwap>
       <FadeSwap k={k} delay={160}>
-        <Text style={{ color: ink.skySoft, fontSize: 18, lineHeight: 26, fontFamily: F.regular, letterSpacing: -0.15, marginTop: 14 }}>{m.body}</Text>
+        <Text style={{ color: ink.skySoft, fontSize: 17.5, lineHeight: 25, fontFamily: F.regular, letterSpacing: -0.15, marginTop: 14 }}>{m.body}</Text>
       </FadeSwap>
     </Animated.View>
   );
@@ -337,9 +353,6 @@ function TopFade({ y, calmEnd, fade }: { y: SharedValue<number>; calmEnd: number
   return <Animated.View pointerEvents="none" style={[{ position: 'absolute', top: 0, left: 0, right: 0, height: insets.top + 28, backgroundImage: `linear-gradient(to bottom, ${fade}E6, ${fade}00)` }, shade]} />;
 }
 
-/** How far the widget around it has risen into place, 0 to 1 (Rise), so what is inside can draw in with it. */
-const Arrived = createContext<SharedValue<number> | null>(null);
-
 /**
  * Each widget rises into place as it scrolls into view: from a little lower, smaller and fainter to where it rests,
  * tied to the scroll itself (not a timed animation), so it moves exactly with the finger. `at` is where the stack
@@ -350,7 +363,7 @@ function Rise({ y, at, intro, order = 0, style, children }: { y: SharedValue<num
   const top = useSharedValue(1e5);
   const p = useDerivedValue(() => interpolate(y.value + height - top.value, [0, 140], [0, 1], Extrapolation.CLAMP));
   // On open they come in one after another (his Control Center clip), each a little after the one above.
-  const o = useDerivedValue(() => (intro ? interpolate(intro.value, [0.1 + order * 0.15, 0.7 + order * 0.15], [0, 1], Extrapolation.CLAMP) : 1));
+  const o = useDerivedValue(() => (intro ? interpolate(intro.value, [0.1 + order * 0.1, 0.6 + order * 0.1], [0, 1], Extrapolation.CLAMP) : 1));
   const arrived = useDerivedValue(() => p.value * o.value);
   const shift = useDerivedValue(() => (1 - p.value) * 24 + (1 - o.value) * 32);
   const anim = useAnimatedStyle(() => ({
@@ -361,20 +374,6 @@ function Rise({ y, at, intro, order = 0, style, children }: { y: SharedValue<num
     <Animated.View style={[style, anim]} onLayout={(ev) => { top.value = at + ev.nativeEvent.layout.y; }}>
       <RiseShift.Provider value={shift}><Arrived.Provider value={arrived}>{children}</Arrived.Provider></RiseShift.Provider>
     </Animated.View>
-  );
-}
-
-/** A short note in a pill of glass above the bottom edge, for buttons that aren't built yet. */
-function Toast({ text, ink, bottom }: { text: string; ink: Ink; bottom: number }) {
-  if (!text) return null;
-  return (
-    <View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, bottom, alignItems: 'center' }}>
-      <FadeSwap k={text}>
-        <Pane ink={ink} radius={22} pad={0} inner={{ paddingHorizontal: 18, paddingVertical: 11 }}>
-          <Text style={{ color: ink.ink, fontSize: 14, fontFamily: F.medium }}>{text}</Text>
-        </Pane>
-      </FadeSwap>
-    </View>
   );
 }
 
@@ -391,31 +390,6 @@ function Toggle({ ink, on, label, onPress }: { ink: Ink; on: boolean; label: str
       </View>
       <Text style={{ color: ink.ink, fontSize: 15, lineHeight: 20, fontFamily: F.regular, flex: 1 }}>{label}</Text>
     </Press>
-  );
-}
-
-function Bar({ ink, color, label, value, goal, unit, digits = 0 }: { ink: Ink; color: string; label: string; value: number; goal: number; unit: string; digits?: number }) {
-  const share = goal > 0 ? Math.min(1, value / goal) : 0;
-  // The fill draws in as the widget arrives (his "stats draw in" clip: data arriving calmly), tied to the scroll.
-  const arrived = useContext(Arrived);
-  const fill = useAnimatedStyle(() => {
-    const a = arrived ? interpolate(arrived.value, [0.4, 1], [0, 1], Extrapolation.CLAMP) : 1;
-    return { transform: [{ scaleX: 1 - (1 - a) * (1 - a) }] };
-  });
-  const f = (v: number) => v.toLocaleString('en-GB', { maximumFractionDigits: digits });
-  return (
-    <View style={{ marginTop: 16, gap: 8 }}>
-      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-          <View style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: color }} />
-          <Text style={{ color: ink.ink, fontSize: 15, fontFamily: F.medium }}>{label}</Text>
-        </View>
-        <Text style={{ color: ink.soft, fontSize: 15, fontFamily: F.regular, fontVariant: ['tabular-nums'] }}>{f(value)} / {f(goal)} {unit}</Text>
-      </View>
-      <View style={{ height: 6, borderRadius: 3, backgroundColor: `${color}33`, overflow: 'hidden' }}>
-        <Animated.View style={[{ width: `${share * 100}%`, height: 6, borderRadius: 3, backgroundColor: color, transformOrigin: 'left center' }, fill]} />
-      </View>
-    </View>
   );
 }
 
@@ -444,11 +418,8 @@ function LabBar({ onBack }: { onBack: () => void }) {
 
 const st = StyleSheet.create({
   kicker: { fontSize: 14, fontFamily: F.medium, letterSpacing: -0.1 },
-  label: { fontSize: 14, fontFamily: F.medium, letterSpacing: -0.1 },
-  num: { fontFamily: F.light, fontVariant: ['tabular-nums'] },
-  small: { fontSize: 14, lineHeight: 19, fontFamily: F.regular, marginTop: 2 },
+  unit: { fontSize: 15, fontFamily: F.regular, marginLeft: 8 },
+  small: { fontSize: 13.5, lineHeight: 18, fontFamily: F.regular, marginTop: 2 },
   pill: { height: 44, paddingHorizontal: 18, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
-  action: { height: 50, paddingHorizontal: 22, borderRadius: 25, alignItems: 'center', justifyContent: 'center' },
-  play: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
-  triangle: { width: 0, height: 0, marginLeft: 4, borderTopWidth: 8, borderBottomWidth: 8, borderLeftWidth: 13, borderTopColor: 'transparent', borderBottomColor: 'transparent' },
+  action: { height: 46, paddingHorizontal: 20, borderRadius: 23, alignItems: 'center', justifyContent: 'center' },
 });
