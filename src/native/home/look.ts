@@ -36,8 +36,10 @@ export interface Ink {
   sky: string; skySoft: string;
   /** A soft wash behind the brief so it reads over any picture. */
   scrim: string;
-  /** Glass. `sheen` runs from the top edge down, so the pane catches light like a real sheet; `edge` is its rim. */
-  tint: string; sheen: string; edge: string; shadow: string;
+  /** Glass. `sheen` runs from the top edge down, so the pane catches light like a real sheet; `edge` is its rim.
+   * `frost` is a filter on the blurred picture behind the glass: blurring a picture averages its colours to grey, and
+   * the boost brings back its colour, so glass over his places reads as lit, never as mud. */
+  tint: string; sheen: string; edge: string; shadow: string; frost: string;
   /** Text and marks on the glass. */
   ink: string; soft: string; faint: string; track: string;
   /** The one strong button on a screen, and the small round glass buttons. */
@@ -48,8 +50,10 @@ export const INK: Record<Tone, Ink> = {
   light: {
     sky: '#121A30', skySoft: 'rgba(18,26,48,0.72)',
     scrim: 'linear-gradient(180deg, rgba(255,255,255,0.34) 0%, rgba(255,255,255,0.16) 55%, rgba(255,255,255,0) 100%)',
-    // White frost: enough white that the picture behind turns to light, never to a beige or grey slab (6 Dec).
-    tint: 'rgba(255,255,255,0.44)',
+    // White frost: enough white, over a picture with its colour brought back, that the picture behind turns to light,
+    // never to a beige or grey slab. At 44 % with no boost, his barley field turned the glass a muddy beige on his phone
+    // (6 Dec); this was picked over all 13 places by day on the PC.
+    tint: 'rgba(255,255,255,0.56)', frost: 'saturate(1.7) brightness(1.06)',
     sheen: 'linear-gradient(180deg, rgba(255,255,255,0.42) 0%, rgba(255,255,255,0.10) 34%, rgba(255,255,255,0) 64%, rgba(255,255,255,0.08) 100%)',
     edge: 'inset 0px 1px 0px rgba(255,255,255,0.95), inset 0px 0px 0px 1px rgba(255,255,255,0.42), inset 0px -1px 0px rgba(255,255,255,0.20)',
     shadow: '0px 26px 50px -18px rgba(14,22,50,0.34), 0px 3px 10px -3px rgba(14,22,50,0.10)',
@@ -59,7 +63,9 @@ export const INK: Record<Tone, Ink> = {
   dark: {
     sky: '#FFFFFF', skySoft: 'rgba(255,255,255,0.74)',
     scrim: 'linear-gradient(180deg, rgba(12,10,34,0.38) 0%, rgba(12,10,34,0.16) 55%, rgba(12,10,34,0) 100%)',
-    tint: 'rgba(22,20,54,0.34)',
+    // Smoked glass by night: a neutral dark that keeps the place's own colour (the earlier ink-blue went lavender over
+    // his places at night; picked over all 13 places on the PC, 6 Dec).
+    tint: 'rgba(12,14,24,0.40)', frost: 'saturate(1.35)',
     sheen: 'linear-gradient(180deg, rgba(255,255,255,0.13) 0%, rgba(255,255,255,0.03) 38%, rgba(255,255,255,0) 100%)',
     edge: 'inset 0px 1px 0px rgba(255,255,255,0.40), inset 0px 0px 0px 1px rgba(255,255,255,0.10)',
     shadow: '0px 26px 50px -18px rgba(2,2,14,0.62), 0px 3px 10px -3px rgba(2,2,14,0.22)',

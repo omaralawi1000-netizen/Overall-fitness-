@@ -63,7 +63,8 @@ const HIDE_UI = `(function () {
 })(); true;`;
 
 // Tell the app when the picture is lit, whenever the page's ink flips between dark and light, which place is on screen
-// (when it changes, with a fresh still), and a small still of the
+// (when it changes, with a fresh still), how bright the ground behind the widgets is (the lower 85 % of the picture, 0 to
+// 1, measured on a tiny copy of each still; the glass takes its tone from it), and a small still of the
 // picture (540 px wide) every two seconds and as soon as a flight to the next place ends or the ink flips: the app's
 // glass blurs that still, since it can't blur the page itself. The still is scaled and encoded off the main thread
 // where the WebView allows it (createImageBitmap + OffscreenCanvas), so the page's own frames don't hitch; how long
@@ -72,22 +73,33 @@ const WATCH = `(function () {
   var post = function (m) { window.ReactNativeWebView.postMessage(JSON.stringify(m)); };
   var ready = false, ink = null, snapAt = 0, busy = false, flying = false, at = -1, place = null;
   var sc = document.createElement('canvas');
-  var send = function (blob, t0) {
+  var send = function (blob, t0, ground) {
     var r = new FileReader();
-    r.onload = function () { busy = false; post({ snap: r.result, ms: Math.round(performance.now() - t0) }); };
+    r.onload = function () { busy = false; post({ snap: r.result, ms: Math.round(performance.now() - t0), ground: ground }); };
     r.readAsDataURL(blob);
+  };
+  var tiny = document.createElement('canvas'); tiny.width = 12; tiny.height = 26;
+  var groundOf = function (src) {
+    try {
+      var g = tiny.getContext('2d', { willReadFrequently: true });
+      g.drawImage(src, 0, 0, 12, 26);
+      var px = g.getImageData(0, 4, 12, 22).data, s = 0;
+      for (var k = 0; k < px.length; k += 4) s += (0.2126 * px[k] + 0.7152 * px[k + 1] + 0.0722 * px[k + 2]) / 255;
+      return Math.round((s / (px.length / 4)) * 100) / 100;
+    } catch (e) { return null; }
   };
   var snap = function (c) {
     busy = true; snapAt = Date.now();
     var t0 = performance.now(), w = 540, h = Math.round(540 * c.height / c.width);
     if (window.createImageBitmap && window.OffscreenCanvas) {
+      var ground = null;
       createImageBitmap(c, { resizeWidth: w, resizeHeight: h, resizeQuality: 'medium' }).then(function (b) {
-        var oc = new OffscreenCanvas(w, h); oc.getContext('2d').drawImage(b, 0, 0); b.close();
+        var oc = new OffscreenCanvas(w, h); oc.getContext('2d').drawImage(b, 0, 0); ground = groundOf(b); b.close();
         return oc.convertToBlob({ type: 'image/jpeg', quality: 0.8 });
-      }).then(function (blob) { send(blob, t0); }, function () { busy = false; });
+      }).then(function (blob) { send(blob, t0, ground); }, function () { busy = false; });
     } else {
       sc.width = w; sc.height = h; sc.getContext('2d').drawImage(c, 0, 0, w, h);
-      busy = false; post({ snap: sc.toDataURL('image/jpeg', 0.8), ms: Math.round(performance.now() - t0) });
+      busy = false; post({ snap: sc.toDataURL('image/jpeg', 0.8), ms: Math.round(performance.now() - t0), ground: groundOf(sc) });
     }
   };
   setInterval(function () {
@@ -119,9 +131,10 @@ const STEP = (by: 1 | -1) => `(function () {
 })(); true;`;
 
 export const Places = forwardRef<PlacesHandle, {
-  onReady: () => void; onTone: (t: Tone) => void; onSnap: (uri: string) => void; onPlace: (name: string) => void; onFail: () => void;
+  onReady: () => void; onTone: (t: Tone) => void; onGround: (l: number) => void; onSnap: (uri: string) => void;
+  onPlace: (name: string) => void; onFail: () => void;
 }>(
-  function Places({ onReady, onTone, onSnap, onPlace, onFail }, ref) {
+  function Places({ onReady, onTone, onGround, onSnap, onPlace, onFail }, ref) {
     const web = useRef<WebView>(null);
     useImperativeHandle(ref, () => ({
       finishWorkout: () => web.current?.injectJavaScript(`document.getElementById('fin').click(); true;`),
@@ -141,7 +154,8 @@ export const Places = forwardRef<PlacesHandle, {
         injectedJavaScript={WATCH}
         onMessage={(e: WebViewMessageEvent) => {
           try {
-            const m = JSON.parse(e.nativeEvent.data) as { ready?: boolean; ink?: Tone; snap?: string; ms?: number; place?: string };
+            const m = JSON.parse(e.nativeEvent.data) as { ready?: boolean; ink?: Tone; snap?: string; ms?: number; place?: string; ground?: number | null };
+            if (m.ground != null) onGround(m.ground);
             if (m.ready) onReady();
             if (m.place) onPlace(m.place);
             if (m.ink) onTone(m.ink);

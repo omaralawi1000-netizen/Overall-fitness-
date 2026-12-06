@@ -113,6 +113,12 @@ function Page({ m, d, shrink, snap, clean, onClean, places, onPlaces, onNext, on
   const [placesUp, setPlacesUp] = useState(false);
   const [placesFailed, setPlacesFailed] = useState(false);
   const [placesTone, setPlacesTone] = useState<Tone>('light');
+  // The glass follows what is behind it, not the sky under the brief: over his barley field at dusk the white glass
+  // went a muddy beige on his phone (6 Dec), and on the PC, over all 13 places by day, dusk, dawn and night, glass over
+  // dark ground read best smoked and glass over light ground white. The page reports how bright the ground behind the
+  // widgets is; the glass changes only once it is clearly on the other side, so it never flickers between the two.
+  const [placesGlass, setPlacesGlass] = useState<Tone>('light');
+  const onGround = useCallback((l: number) => setPlacesGlass((g) => (l < 0.46 ? 'dark' : l > 0.54 ? 'light' : g)), []);
   const [placesSnap, setPlacesSnap] = useState<string | null>(null);
   const [place, setPlace] = useState<string | null>(null);
   const [veil, setVeil] = useState<string | null>(null);
@@ -124,7 +130,10 @@ function Page({ m, d, shrink, snap, clean, onClean, places, onPlaces, onNext, on
   // It shows once its picture is lit and a first still of it has come in for the glass to blur.
   const liveShown = live && placesUp && placesSnap != null;
   useEffect(() => { if (!live) { setPlacesUp(false); setPlacesSnap(null); setPlace(null); setVeil(null); } }, [live]);
-  const tone = liveShown ? placesTone : WALLPAPERS[m.sky].tone;
+  // `sky` is for what is written on the wallpaper (the brief, the status bar); `tone` and `ink` are the glass's.
+  const sky = liveShown ? placesTone : WALLPAPERS[m.sky].tone;
+  const skyInk = INK[sky];
+  const tone = liveShown ? placesGlass : sky;
   const ink = INK[tone];
   // The next-thing card sits just below this, right above the room the app keeps for its tab bar.
   const room = useBottomRoom();
@@ -197,14 +206,14 @@ function Page({ m, d, shrink, snap, clean, onClean, places, onPlaces, onNext, on
   const scrolled: FrostSource | null = liveGlass ? null : { picture: frostPicture, base: WALLPAPERS[m.sky].base, y, content, stamp };
   return (
     <View style={{ flex: 1, backgroundColor: WALLPAPERS[m.sky].base }}>
-      <StatusBar style={tone === 'dark' ? 'light' : 'dark'} />
+      <StatusBar style={sky === 'dark' ? 'light' : 'dark'} />
       <GlassBackdrop background={WALLPAPERS[m.sky].base} glass={
         <>
           {live && (
             <LiveWallpaper y={y} calmEnd={calmEnd} shown={liveShown} snap={placesSnap} veil={veil} place={place} onVeilGone={() => setVeil(null)}
-              page={<Places ref={placesRef} onReady={() => setPlacesUp(true)} onTone={setPlacesTone} onSnap={setPlacesSnap} onPlace={setPlace} onFail={() => setPlacesFailed(true)} />}>
-              <View pointerEvents="none" style={{ position: 'absolute', top: 0, left: 0, right: 0, height: briefTop + height * 0.42, backgroundImage: ink.scrim }} />
-              <Brief m={m} place={liveShown ? place : null} ink={ink} y={y} calmEnd={calmEnd} top={briefTop} shrink={shrink} />
+              page={<Places ref={placesRef} onReady={() => setPlacesUp(true)} onTone={setPlacesTone} onGround={onGround} onSnap={setPlacesSnap} onPlace={setPlace} onFail={() => setPlacesFailed(true)} />}>
+              <View pointerEvents="none" style={{ position: 'absolute', top: 0, left: 0, right: 0, height: briefTop + height * 0.42, backgroundImage: skyInk.scrim }} />
+              <Brief m={m} place={liveShown ? place : null} ink={skyInk} y={y} calmEnd={calmEnd} top={briefTop} shrink={shrink} />
             </LiveWallpaper>
           )}
           <Animated.ScrollView ref={scroller} onScroll={onScroll} scrollEventThrottle={1} showsVerticalScrollIndicator={false}
@@ -364,8 +373,8 @@ function Page({ m, d, shrink, snap, clean, onClean, places, onPlaces, onNext, on
         </>
       }>
         <Wallpaper sky={m.sky} y={y} calmEnd={calmEnd} intro={intro} snap={liveShown ? placesSnap : null}>
-          <View pointerEvents="none" style={{ position: 'absolute', top: 0, left: 0, right: 0, height: briefTop + height * 0.42, backgroundImage: ink.scrim }} />
-          <Brief m={m} place={liveShown ? place : null} ink={ink} y={y} calmEnd={calmEnd} top={briefTop} shrink={shrink} />
+          <View pointerEvents="none" style={{ position: 'absolute', top: 0, left: 0, right: 0, height: briefTop + height * 0.42, backgroundImage: skyInk.scrim }} />
+          <Brief m={m} place={liveShown ? place : null} ink={skyInk} y={y} calmEnd={calmEnd} top={briefTop} shrink={shrink} />
         </Wallpaper>
       </GlassBackdrop>
     </View>
