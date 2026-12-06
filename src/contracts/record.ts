@@ -10,17 +10,15 @@
  * is recorded out of order and nothing is quietly dropped.
  */
 import type { Engine } from '../engine/engine';
-import type { AnyRecord, Session, SetDone, SetPlan, Slot, Source, WorkSet } from '../engine/model';
+import type { AnyRecord, Session, SetDone, SetPlan, Slot, WorkSet } from '../engine/model';
 import type { NewRecord, Op } from '../engine/plan';
 import { dayKeyAt } from '../engine/time';
 import { deepEqual } from '../engine/util';
 import { finishSession, skipRest, startSession, tickSet, untickSet } from '../engine/workout';
-import type { Surface } from './commands';
+import { SURFACE_SOURCE } from './commands';
 import type { CoreSet, JournalLine, Numbers } from './journal';
 
 export const lineActionId = (line: Pick<JournalLine, 'workoutId' | 'seq'>) => `journal:${line.workoutId}:${line.seq}`;
-
-const SOURCE: Record<Surface, Source> = { screen: 'tap', lock: 'tap', watch: 'watch', coach: 'coach', voice: 'voice', system: 'system' };
 
 /**
  * The last line of this workout already in history (0: none): the highest line whose action is saved, read from the
@@ -63,7 +61,7 @@ export async function recordJournal(e: Engine, lines: readonly JournalLine[], o:
 /** Record one line. Returns why it could not be recorded, or nothing when it is in history (or was already). */
 async function recordLine(e: Engine, line: JournalLine, o: { tz: string; dayStartHour?: number }): Promise<string | undefined> {
   const id = lineActionId(line);
-  const source = SOURCE[line.source];
+  const source = SURFACE_SOURCE[line.source];
   try {
     const ops = toOps(line, e.allRecords(), o);
     if (typeof ops === 'string') return ops;

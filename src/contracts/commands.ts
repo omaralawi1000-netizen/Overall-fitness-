@@ -12,6 +12,7 @@
  * answer), the source, the wall-clock time and, for the core, the revision the button was drawn for.
  */
 import type { Proposal } from '../coach/actions';
+import type { Source } from '../engine/model';
 import { isDayKey } from '../engine/time';
 
 export const COMMANDS_FORMAT = 1;
@@ -20,6 +21,8 @@ export type Owner = 'core' | 'engine';
 /** Where a request came from. The engine's own `Source` is derived from it when a line is recorded. */
 export type Surface = 'screen' | 'lock' | 'watch' | 'coach' | 'voice' | 'system';
 export const SURFACES: readonly Surface[] = ['screen', 'lock', 'watch', 'coach', 'voice', 'system'];
+/** The source history records for each surface (a lock-screen button is a tap). */
+export const SURFACE_SOURCE: Record<Surface, Source> = { screen: 'tap', lock: 'tap', watch: 'watch', coach: 'coach', voice: 'voice', system: 'system' };
 
 export type Param =
   | { t: 'id' }

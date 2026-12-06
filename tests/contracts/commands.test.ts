@@ -59,6 +59,9 @@ describe('running an engine command', () => {
     const a = await runEngineCommand(e, r, { now: at, tz: TZ });
     expect(a).toMatchObject({ status: 'accepted', actionId: 'tap-water-1' });
     expect(e.all('water').map((w) => w.ml)).toEqual([250]);
+    // a screen entry is recorded as his tap, never as the Coach's change
+    expect(e.actions().find((x) => x.id === 'tap-water-1')?.source).toBe('tap');
+    expect(e.all('water')[0].source).toBe('tap');
     // the same request again gets the first answer, not a second glass
     expect(await runEngineCommand(e, r, { now: at, tz: TZ })).toEqual(a);
     expect(e.all('water')).toHaveLength(1);
@@ -83,6 +86,7 @@ describe('running an engine command', () => {
     const r = { requestId: 'say-1', command: 'set.log', source: 'voice', atWall: at, params: { sessionId: 'w', setId: 's', setRev: set.rev, reps: 8, kg: 80 } };
     expect(await runEngineCommand(e, r, { now: at, tz: TZ })).toMatchObject({ status: 'accepted' });
     expect(e.get<'set'>('s')!.done).toMatchObject({ kg: 80, reps: 8 });
+    expect(e.actions().find((x) => x.id === 'say-1')?.source).toBe('voice');
   });
 
   it('every engine command reaches an implementation: the AI\'s reader or the local list, never "unknown action"', () => {

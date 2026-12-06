@@ -7,7 +7,7 @@
  */
 import { apply, check, readProposal, type Proposal } from '../coach/actions';
 import type { Engine } from '../engine/engine';
-import { readRequest, type CommandAnswer } from './commands';
+import { readRequest, SURFACE_SOURCE, type CommandAnswer } from './commands';
 
 /**
  * Actions the AI's reader has no branch for, because a model never proposes them: logging a set by words (the target
@@ -34,6 +34,7 @@ export async function runEngineCommand(e: Engine, raw: unknown, o: { now: number
   for (const [k, v] of Object.entries(r.request.params)) if (proposal[k] === undefined && v !== undefined) proposal[k] = v;
   const checked = check(proposal as unknown as Proposal, 'command', { records: e.allRecords(), ...o });
   if (!checked.ok) return { status: 'refused', reason: checked.reason };
-  const done = await apply(e, checked, r.request.requestId, o);
+  // the action says where the tap came from (a screen entry is never the Coach's change)
+  const done = await apply(e, checked, r.request.requestId, { ...o, source: SURFACE_SOURCE[r.request.source] });
   return 'did' in done ? { status: 'accepted', actionId: done.did.actionId, label: done.did.label } : { status: 'refused', reason: done.failed };
 }

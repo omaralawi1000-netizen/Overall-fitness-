@@ -12,7 +12,7 @@
  */
 import type { Engine } from '../engine/engine';
 import { readPlannedMeal } from '../engine/planned-meals';
-import type { AnyRecord, FoodLog, MemoryCard, MemoryTopic, Plan, Portion, QuietCheckInTopic, Routine, Settings } from '../engine/model';
+import type { AnyRecord, FoodLog, MemoryCard, MemoryTopic, Plan, Portion, QuietCheckInTopic, Routine, Settings, Source } from '../engine/model';
 import { itemFoods } from '../food/items';
 import { measure, scale } from '../food/log';
 import { fatFits, saidFat, searchFoods } from '../food/search';
@@ -515,7 +515,7 @@ export async function savedReceipt(e: Engine, actionId: string): Promise<{ did: 
  * The proposal is checked again against the records as they are NOW: a preview applied later, or two proposals checked
  * together, can never write a stale state over a newer change (Codex, PR #73).
  */
-export async function apply(e: Engine, c: Extract<Checked, { ok: true }>, actionId: string, o: { now: number; tz: string; lang?: 'en' | 'da' }, offer?: { targetScope?: TargetScope; planScope?: PlanScope; foodRev?: number; memoryRev?: number; workoutScope?: WorkoutScope; checkInPermission?: string }): Promise<{ did: Did } | { failed: string }> {
+export async function apply(e: Engine, c: Extract<Checked, { ok: true }>, actionId: string, o: { now: number; tz: string; lang?: 'en' | 'da'; source?: Source }, offer?: { targetScope?: TargetScope; planScope?: PlanScope; foodRev?: number; memoryRev?: number; workoutScope?: WorkoutScope; checkInPermission?: string }): Promise<{ did: Did } | { failed: string }> {
   const before = await savedReceipt(e, actionId);
   if (before) return before;
   const workoutDeadline = (offer ?? c).workoutScope?.deadlineAt;
@@ -530,7 +530,7 @@ export async function apply(e: Engine, c: Extract<Checked, { ok: true }>, action
     const p = fresh.proposal, target = await e.storedChange(p.actionId);
     if (target?.action.type !== 'coach.log_set' || target.action.undoneBy || target.action.changes.length !== 1 ||
         target.action.changes[0].id !== p.setId) return { failed: 'that set has changed' };
-    const undone = await e.undo(p.actionId, { id: actionId, source: 'coach' });
+    const undone = await e.undo(p.actionId, { id: actionId, source: o.source ?? 'coach' });
     if (undone.status !== 'saved' && undone.status !== 'duplicate') return { failed: 'that set has changed' };
     return (await savedReceipt(e, actionId)) ?? { failed: 'the change is not there after saving' };
   }
@@ -541,7 +541,7 @@ export async function apply(e: Engine, c: Extract<Checked, { ok: true }>, action
   if ((offer ?? c).memoryRev !== fresh.memoryRev) return { failed: 'the note changed' };
   if ((offer ?? c).checkInPermission !== fresh.checkInPermission) return { failed: 'the check-in permission changed' };
   if (!deepEqual((offer ?? c).workoutScope, fresh.workoutScope)) return { failed: 'the remaining sets changed' };
-  const res = await e.commit({ id: actionId, type: `coach.${fresh.proposal.name}`, label: fresh.label, source: 'coach', ops: fresh.ops });
+  const res = await e.commit({ id: actionId, type: `coach.${fresh.proposal.name}`, label: fresh.label, source: o.source ?? 'coach', ops: fresh.ops });
   // a retry racing the first try: the action that was really written is the one to verify, not this new plan (Codex, PR #73)
   if (res.status === 'duplicate') return (await savedReceipt(e, actionId)) ?? { failed: 'saved earlier, but the change cannot be found' };
   if (res.status === 'failed' && res.error?.code === 'exists' && fresh.proposal.name === 'set_target' && fresh.ops[0].op === 'create') {
