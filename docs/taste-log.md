@@ -10,7 +10,11 @@ Every test, prototype and rejection, newest first: what Omar picked, what he rej
 ## RETIRED (9 Nov 2026, 21:58): the "old Aven ingredients" look
 Asked whether design threads should keep using it, Omar said: "No, delete that." The look (near-black room, one soft glow, clear glass, italic serif names, thin numbers, one orange thing to tap, the orb) is **not his taste anymore and not a rule**. Never feed it to a design thread, a judge or a prototype brief. Everything below that praises it is history only. Italic serif titles, which he picked in the taste test, are not part of this retirement; they stand or fall on his latest words.
 
-## What it suggests now (6 Dec 2026, before the five home concepts)
+## What it suggests now (6 Dec 2026, evening, before concept 9)
+- **Depth is the one thing he named as good** ("def is pretty good", concept 5), and round 1 read as too safe. Keep the number standing in the place.
+- **Oura is the closest outside reference.** It is the only app he wrote a positive note on ("I like it, but I want it done in a much better way") and now he asks for its style "but make it different". So: Oura's calm and order, over his places, with nothing that could be mistaken for Oura.
+
+## What it suggested before that (6 Dec 2026, before the five home concepts)
 - **His Places wallpaper is the base, and he likes it.** "The look I want right now is very good. Is honestly unique and actually amazing. And I like that... We just have to keep improving." That is his own live Places photo, not a stock photo with boxes, so the 2 Dec reading below ("the photo look is used up") does not cover it. Concepts change only what sits on top of the photo.
 - **What sits on top has failed twice.** On the old home: "Everything... was not my taste." On the 6 Dec redesign: "miles off". Density, his words: "some information, but also I want to keep it clean."
 - **One reference landed.** From the App Store picks he loved only Setgraph's small frosted rest-timer pill on a lock screen; every home screen and set table was a no, and then: "it's actually best we do this without".
@@ -75,13 +79,22 @@ Asked whether design threads should keep using it, Omar said: "No, delete that."
 
 ## Entries
 
+### 6 Dec 2026: concept 9, Oura's calm done the Aven way (shown, waiting on him)
+Asked for at 18:00: "Can you try to copy Aura style, but make it different?" Earlier the same day, on the Oura screenshot (mountain photo, one big score in it, dark fade below): "I like it, but I want it done in a much better way." Same page, tab 9 (https://claude.ai/artifact/UDBjibwVqZHXYET7NV2UmQ).
+- What makes Oura's home work, read from the saved screenshots (`aven2/design-inspiration-2026-11-02/`): one state of the day; a fixed order (number, verdict, reason, one action); calm centred type with lots of air; the photo dissolving into the content area, so text needs no card.
+- 9 **Calm**: date and place name at the top, nothing else in the sky; his real number for the moment (98 g protein, 64 kg rows, 50 min to bed) stands behind the skyline (5's depth); below the horizon the place melts into a progressive frost tinted with its own colours (pale water by day with dark text, dusky violet at dusk, navy at night); in it the Coach's verdict ("Eat before you pull." / "Rows go up today." / "Rows went up 4 kg."), one reason with his numbers, one button, three facts; plain-text tabs.
+- Left out on purpose so it is not Oura: rings, arcs, score bubbles, serif, crown, a 0 to 100 score, the fade to black.
+- Claude 8, GPT 7.6 (scored before its three fixes: a night button, the place name beside the date, a paler day frost). GPT: "clearly not Oura... the mountain cutting into the 98 is more distinctive than any glass effect"; "not yet" better than Oura on making the next step clear. Weakness: the most familiar layout on the page; the place talks less than in 5 or 7; by day the frost hides the lake's reflection.
+- One take only: a second one (everything in the frost, Oura's exact order) blurred half of each place and read as a copy.
+His reaction: pending.
+
 ### 6 Dec 2026: three more home concepts, bolder (shown, waiting on him)
 Asked for after round 1: "can you try to be a little more creative, give me three more". Same page, tabs 6 to 8 (https://claude.ai/artifact/UDBjibwVqZHXYET7NV2UmQ). Rule for this round: ideas only this app can do, because of the live places and the Coach; no rearranged cards, sheets or pills.
 - 6 **Time slice**: the screen is his place rendered at the hours of his day, side by side in soft vertical slices (woke, now, workout, bed); the now slice is half the width and holds the button, past slices are dimmer. Claude 7, GPT 6.4. Weakness: busier, loses the calm of one place at one moment; a daylight stripe at night can read as a glitch.
 - 7 **Next place**: a glass-framed arched window stands in the place and shows the next place on his journey (dunes, beech forest; after all 13, a sunny barley field for lap two), with a 13-dot journey row; finishing the workout takes him there. The place's own foreground covers the window's foot (from concept 5's depth). Claude 8, GPT 7.8 (GPT's pick). Weakness: a surreal trick that may feel like a gimmick after a month.
 - 8 **Sky writing**: the Coach writes today's number in the sky in dot-matrix smoke puffs by day, a drone light show over the water at night; drifts and twinkles on the page. Claude 5.5, GPT 5.2 (GPT's likely reject). Weakness: dotted letters take a second to read; day clouds get in the way. GPT's idea worth keeping: a drone show fits a milestone (a record, finishing all 13 places), not every bedtime.
 - Built on what made 5 work: 7 borrows 5's depth; 6 makes the place itself the schedule.
-His reaction: pending.
+His reaction (18:00, dictated, no verdict on 6 to 8): "Can you try to copy Aura style, but make it different?" ("Aura" = Oura.)
 
 ### 6 Dec 2026: five home concepts over his Places wallpaper (shown, waiting on him)
 Asked for after "I just need to see something... like 5 pictures of the home screen" and "5 concepts. Can you do this in extra high effort?" Page: https://claude.ai/artifact/UDBjibwVqZHXYET7NV2UmQ (one concept at a time, each over lake by day, barley field at dusk, city bay at night; live blur, Geist, one made-up Sunday). Files and frames: `aven2/home-concepts-2026-12-06/`.
