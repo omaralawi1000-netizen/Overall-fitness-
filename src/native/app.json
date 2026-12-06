@@ -16,6 +16,13 @@
       "expo-sharing",
       "expo-secure-store",
       [
+        "expo-camera",
+        {
+          "cameraPermission": "Aven reads food barcodes with the camera. Nothing is recorded.",
+          "recordAudioAndroid": false
+        }
+      ],
+      [
         "expo-font",
         {
           "fonts": [

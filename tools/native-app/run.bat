@@ -3,7 +3,7 @@ rem Double-click me: builds the Aven 2 app (React Native) and puts it on the pho
 rem (USB, or paired Wi-Fi debugging). The first run downloads about 2 GB and takes several minutes.
 rem The heavy build files go to D:\aven2-build\app (C: is nearly full); only the source lives in the repo.
 rem "run.bat build" only builds, without a phone.
-rem "run.bat emu <name>" builds for the PC's emulator in D:\aven2-build\emu-<name> and installs it on the running
+rem "run.bat emu <name> [emulator-NNNN]" builds for an emulator in D:\aven2-build\emu-<name> and installs it on the running
 rem emulator: the way every part thread checks its work. Only the assembler thread installs on Omar's phone
 rem (docs/native-app.md, "How the app is put together").
 setlocal
@@ -31,8 +31,17 @@ exit /b 1
 if "%~2"=="" ( echo Give the build a name: run.bat emu workout & exit /b 1 )
 set "BUILD=D:\aven2-build\emu-%~2"
 set "ARCH=-PreactNativeArchitectures=x86_64"
-for /f "skip=1 tokens=1,2" %%a in ('"%ADB%" devices') do if "%%b"=="device" (echo %%a| findstr /b "emulator-" >nul && set "PHONE=%%a")
+rem Each thread has its own emulator; name it: "run.bat emu workout emulator-5580". Without a name it is used only
+rem when exactly one emulator runs, so a build never lands on another thread's emulator.
+if not "%~3"=="" (
+  "%ADB%" -s %~3 get-state 2>nul | findstr /x "device" >nul || ( echo Emulator %~3 is not running. & exit /b 1 )
+  set "PHONE=%~3"
+  goto copy
+)
+set "COUNT=0"
+for /f "skip=1 tokens=1,2" %%a in ('"%ADB%" devices') do if "%%b"=="device" (echo %%a| findstr /b "emulator-" >nul && ( set "PHONE=%%a" & set /a COUNT+=1 >nul ))
 if not defined PHONE ( echo No emulator running. Start one first, e.g. emulator -avd KeepThisLine_API35 & exit /b 1 )
+if not "%COUNT%"=="1" ( echo %COUNT% emulators are running. Say which: run.bat emu %~2 emulator-5554 & exit /b 1 )
 
 :copy
 echo Copying the source to %BUILD%...

@@ -3,7 +3,7 @@
  * backup), otherwise example numbers in the shape of his old app's day, and the screen says which.
  */
 import type { Engine } from '../../engine/engine';
-import type { AnyRecord, FoodLog, Plan, Routine, Session, Settings, Water, Bodyweight } from '../../engine/model';
+import type { AnyRecord, FoodLog, HealthDay, Plan, Routine, Session, Settings, Sleep, Water, Bodyweight } from '../../engine/model';
 import { addDays, dayKeyAt, deviceTz, startOfWeek, weekdayOf } from '../../engine/time';
 
 export interface HomeNumbers {
@@ -22,7 +22,14 @@ export interface HomeNumbers {
   weights: number[];
   /** This week, day by day from the week's first day, for the strip on the training widget. */
   week: DayMark[];
+  /** From his watch, once it syncs (6 Dec, his "this is going to sync all my data from my watch"): last night's sleep,
+   * today's steps and the resting heart rate. Each is null until there is one. */
+  health: Health;
 }
+
+export interface Health { sleepMin: number | null; steps: number | null; restHr: number | null }
+/** What the home measures steps and sleep against until his own goals are set. */
+export const HEALTH_GOALS = { sleepMin: 8 * 60, steps: 8000 } as const;
 
 export interface DayMark {
   letter: string;
@@ -58,6 +65,7 @@ export const EXAMPLE: HomeNumbers = {
   weighedToday: false,
   weights: [79.6, 79.4, 79.5, 79.2, 79.1, 79.2, 78.9, 78.8, 78.9, 78.6, 78.6, 78.5, 78.4],
   week: [],
+  health: { sleepMin: 7 * 60 + 24, steps: 6420, restHr: 54 },
 };
 
 const live = <T extends AnyRecord>(e: Engine, kind: T['kind']) => (e.all(kind as never) as unknown as T[]).filter((r) => !r.deleted);
@@ -104,7 +112,16 @@ export function homeNumbers(e: Engine | null, now = Date.now()): HomeNumbers {
     trainedToday: finished.has(today),
     weights: trend,
     week,
+    health: healthToday(e, today),
   };
+}
+
+/** Last night's sleep (the sleep that ended today), today's steps and resting heart rate, from the watch's records. */
+function healthToday(e: Engine, today: string): Health {
+  const day = live<HealthDay>(e, 'healthDay').filter((h) => h.day === today).sort((a, b) => b.updatedAt - a.updatedAt)[0];
+  const night = live<Sleep>(e, 'sleep').filter((s) => s.day === today).sort((a, b) => b.end - a.end)[0];
+  const slept = night ? night.minutes ?? Math.round((night.end - night.start) / 60000) : day?.sleepMin ?? null;
+  return { sleepMin: slept ?? null, steps: day?.steps ?? null, restHr: day?.restHr ?? null };
 }
 
 function dateLine(now: number) {

@@ -158,6 +158,18 @@ const differs = (a: Food, b: Food) => {
   return x === undefined || y === undefined || Math.abs(x - y) > 0.15 * Math.max(x, y);
 };
 
+const RAW = /(?:^|[\s,])(?:rå|raw|tør|tørre|tørret|dry|uncooked|ukogt|ukogte)(?=$|[\s,])/i;
+const COOKED = /(?:^|[\s,])(?:kogt|kogte|cooked|boiled|dampet|stegt|stegte|bagt|bagte|fried|baked|tilberedt)(?=$|[\s,])/i;
+/** When nothing said raw or cooked, a food that comes both ways (rice, pasta, oats) is a question: the cooked or raw
+ * one among the next hits, with a name that starts the same, and numbers far enough apart to matter. */
+function cookedOrRaw(query: string, best: Food, rest: Food[]): Food | undefined {
+  if (RAW.test(query) || COOKED.test(query)) return undefined;
+  const raw = RAW.test(best.name), cooked = COOKED.test(best.name);
+  if (raw === cooked) return undefined;
+  const head = (n: string) => n.split(',')[0].trim().toLowerCase();
+  return rest.find((f) => head(f.name) === head(best.name) && (raw ? COOKED.test(f.name) : RAW.test(f.name)) && differs(f, best));
+}
+
 export interface FoodPick {
   row: FoodRow;
   /** the food it will log, when sure */
@@ -184,6 +196,9 @@ export function readFood(text: string, o: Pick<SearchOptions, 'boost' | 'foods' 
     // not sure: a weak match, another food matching just as well ("raw chicken": heart or gizzard?), or the wrong fat %
     const fat = saidFat(row.query);
     const tie = hits.slice(1).some((h) => h.score >= best.score - TIE && differs(h.food, best.food));
+    // "200 g ris" with rice raw and cooked in the library: about three times apart, so asked, never picked (6 Dec)
+    const other = cookedOrRaw(row.query, best.food, hits.slice(1).map((h) => h.food));
+    if (other) return { row, estimated: false, alternatives: [best.food, other, ...hits.slice(1).map((h) => h.food).filter((f) => f !== other)], problem: 'unsure' };
     if (best.score < SURE || tie || (fat !== undefined && fatFits(best.food.name, fat) === false)) return { row, estimated: false, alternatives: hits.map((h) => h.food), problem: 'unsure' };
     const q = rowQuantity(row, best.food);
     if (!q.qty) return { row, food: best.food, estimated: false, alternatives, problem: 'needsGrams' };

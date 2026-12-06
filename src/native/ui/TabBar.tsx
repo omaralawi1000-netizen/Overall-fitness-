@@ -14,12 +14,12 @@ import { go, openCoach, TAB_NAMES as NAMES, TABS, useNav, type Tab } from '../na
 import { haptic } from './haptics';
 import { Icon, type IconName } from './Icon';
 import { Press } from './Press';
-import { SIZE, TYPE, useLook } from './theme';
+import { SIZE, TYPE, useBarLook } from './theme';
 
 const INSET = 5;
 
 export function TabBar() {
-  const look = useLook();
+  const look = useBarLook();
   const { tab } = useNav();
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
