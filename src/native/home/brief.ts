@@ -27,7 +27,15 @@ const litres = (ml: number) => (ml / 1000).toLocaleString('en-GB', { maximumFrac
 
 export const skyAt = (hour: number): Sky => (hour < 11 ? 'morning' : hour < 17 ? 'day' : 'evening');
 
-export function moment({ d, hour, when }: MomentInput): Moment {
+/** A number keeps its unit on the same line ("300 kcal" never leaves "kcal" alone on the next one; review, 6 Dec). */
+const keep = (t: string) => t.replace(/(\d) (kcal|g|ml|L|litres|kg|min|h)\b/g, '$1\u00A0$2');
+
+export function moment(i: MomentInput): Moment {
+  const m = draft(i);
+  return { ...m, title: keep(m.title), body: keep(m.body), next: { ...m.next, title: keep(m.next.title), detail: keep(m.next.detail) } };
+}
+
+function draft({ d, hour, when }: MomentInput): Moment {
   const trainedToday = d.trainedToday;
   const sky = skyAt(hour);
   const proteinLeft = Math.max(0, d.proteinGoal - d.protein);
