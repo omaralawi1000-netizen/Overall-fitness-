@@ -18,7 +18,8 @@ the red for taking something away are still the workout's own placeholders.
 - Screens: `src/native/screens/train/`. `index.ts` exports `TrainScreen` (the tab), `WorkoutLayer` (drawn over the whole
   app by `App.tsx`) and `beginWorkout`. `WorkoutLayer` registers `startWorkout` with `nav.provide()`, so the home and the
   Coach start a workout by name.
-- Words in English and Danish: `words.ts`. The data link (one engine, every change one action with Undo through the
+- Words in English and Danish: `words.ts`. The workout shows the app's language, English like every other page until
+  the app has a language switch (`APP_LANG` in `data.ts`), so one build never mixes the two (assembler, 6 Dec). The data link (one engine, every change one action with Undo through the
   app's note): `data.ts`.
 
 ## How it behaves

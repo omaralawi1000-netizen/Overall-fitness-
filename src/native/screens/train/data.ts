@@ -12,6 +12,13 @@ import { appEngine } from '../../data/db';
 import { toast } from '../../nav';
 import { t, type Lang } from './words';
 
+/**
+ * The workout's language: the app's. Every other page is in English for now (the app has no language switch yet), so the
+ * workout is too, and one build never mixes the two. Every word has its Danish beside it in words.ts (BRIEF: both
+ * languages for every string); when the app gets its switch, this is the one place that reads it.
+ */
+const APP_LANG: Lang = 'en';
+
 let engine: Engine | null = null;
 let version = 0;
 const subs = new Set<() => void>();
@@ -45,7 +52,7 @@ export function useTrain(): TrainData {
     const drafts = openDrafts(records).sort((a, b) => (b.startedAt ?? 0) - (a.startedAt ?? 0));
     return {
       e: engine, records, tz,
-      lang: settings?.language ?? 'en',
+      lang: APP_LANG,
       unit: settings?.units.weight ?? 'kg',
       restDefaultSec: settings?.restDefaultSec ?? 120,
       today: dayKeyAt(Date.now(), tz, settings?.dayStartHour ?? 0),
@@ -95,7 +102,7 @@ export async function beginWorkout(routineId?: string | 'today'): Promise<void> 
   const records = e.allRecords();
   if (openDrafts(records).length) { expandWorkout(); return; }
   const settings = records.find((r): r is Settings => r.kind === 'settings' && !r.deleted);
-  const lang: Lang = settings?.language ?? 'en';
+  const lang = APP_LANG;
   const now = Date.now();
   const day = dayKeyAt(now, deviceTz(), settings?.dayStartHour ?? 0);
   const routine = routineId === 'today' ? routineFor(records, day) : routineId ? records.find((r) => r.id === routineId && r.kind === 'routine' && !r.deleted) : undefined;

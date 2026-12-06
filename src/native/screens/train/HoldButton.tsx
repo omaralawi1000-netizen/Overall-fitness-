@@ -43,14 +43,15 @@ export function HoldButton({ text, onDone, ms = 650, tone = 'go', style, label, 
       if (!fired.value) p.value = withSpring(0, M.quick);
     },
   });
-  const base = tone === 'stop' ? C.stopSoft : tone === 'quiet' ? C.well : C.go;
-  const fillC = tone === 'stop' ? C.stopFill : tone === 'quiet' ? C.grab : C.goDeep;
+  // quiet: glass at rest (the page's frosted card), and the green arrives only with the hold, filling under the finger
+  const base = tone === 'stop' ? C.stopSoft : tone === 'quiet' ? C.card : C.go;
+  const fillC = tone === 'stop' ? C.stopFill : tone === 'quiet' ? C.go : C.goDeep;
   const ink = tone === 'go' ? C.goInk : tone === 'stop' ? C.stop : C.ink;
   const fill = useAnimatedStyle(() => ({ transform: [{ scaleX: p.value }] }));
   const squeeze = useAnimatedStyle(() => ({ transform: [{ scale: sq.value }] }));
   return (
     <GestureDetector gesture={hold}>
-      <Animated.View accessible accessibilityRole="button" accessibilityLabel={label} style={[s.pill, { backgroundColor: base }, style, squeeze]}>
+      <Animated.View accessible accessibilityRole="button" accessibilityLabel={label} style={[s.pill, { backgroundColor: base }, tone === 'quiet' && s.glass, style, squeeze]}>
         <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: fillC, transformOrigin: 'left center' }, fill]} />
         <View style={s.inner}>
           {children}
@@ -65,4 +66,5 @@ const mk = (_: Pal) => StyleSheet.create({
   pill: { height: 44, borderRadius: R.pill, overflow: 'hidden', paddingHorizontal: 18, justifyContent: 'center' },
   inner: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
   text: { fontFamily: F.semibold, fontSize: 15 },
+  glass: { borderWidth: StyleSheet.hairlineWidth, borderColor: 'rgba(255,255,255,0.35)' },
 });

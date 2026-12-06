@@ -1,14 +1,18 @@
 // A sheet inside the workout (the number pad, the exercise menu, the exercise picker). It rises on the sheet spring,
 // follows the finger when dragged, rubber-bands upward, and on release goes where the flick would land: closed if
 // that's past 45 % of its height, else back up, starting at the finger's speed. A tap on the dimmed room closes it.
+// It is frosted glass: inside it, the day's blurred picture stays fixed to the screen while the sheet moves (the same
+// picture the page's frosted cards sit on, so it lines up with what is behind), under the tone's tint. A drawn
+// picture, not a live blur: the wallpaper is still, so it looks the same and costs nothing per frame.
 // The app's shared sheet (ui/, assembler) can replace this once it lands; it is kept self-contained for that.
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { StyleSheet, View, useWindowDimensions } from 'react-native';
+import { Image, StyleSheet, View, useWindowDimensions } from 'react-native';
 import Animated, { cancelAnimation, useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
 import { GestureDetector, usePanGesture, useTapGesture } from 'react-native-gesture-handler';
 import { scheduleOnRN } from 'react-native-worklets';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { projection, rubberClamp, rubberClampSlope } from '../../../motion/physics';
+import { useLook } from '../../ui/theme';
 import { M, R, useC, useStyles, type Pal } from './look';
 
 export function TrainSheet({ visible, onClose, children, header, dragAll = true, maxShare = 0.9 }: {
@@ -16,7 +20,8 @@ export function TrainSheet({ visible, onClose, children, header, dragAll = true,
 }) {
   const C = useC();
   const s = useStyles(mk, C);
-  const { height: screenH } = useWindowDimensions();
+  const look = useLook();
+  const { width: screenW, height: screenH } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const [mounted, setMounted] = useState(visible);
   const h = useSharedValue(0);
@@ -57,6 +62,8 @@ export function TrainSheet({ visible, onClose, children, header, dragAll = true,
 
   const room = useAnimatedStyle(() => ({ opacity: h.value ? Math.max(0, 1 - y.value / (h.value + 40)) : 0 }));
   const move = useAnimatedStyle(() => ({ transform: [{ translateY: y.value }] }));
+  // the picture stays where it is on the screen: the sheet's top is at screenH - h + y, so the picture moves the other way
+  const still = useAnimatedStyle(() => ({ transform: [{ translateY: -(screenH - h.value + y.value) }] }));
   if (!mounted) return null;
   const top = <View style={s.top}><View style={s.grab} />{header}</View>;
   const body = (
@@ -69,6 +76,12 @@ export function TrainSheet({ visible, onClose, children, header, dragAll = true,
         if (first && visible && !shown.value) { shown.value = true; y.value = hh + 40; y.value = withSpring(0, M.sheet); }
       }}
     >
+      <View style={[StyleSheet.absoluteFill, s.glass]} pointerEvents="none">
+        <Animated.View style={[{ position: 'absolute', left: 0, top: 0, width: screenW, height: screenH, backgroundColor: look.base }, still]}>
+          <Image source={look.backdrop} resizeMode="cover" style={{ width: screenW, height: screenH }} />
+        </Animated.View>
+        <View style={[StyleSheet.absoluteFill, { backgroundColor: C.sheet }]} />
+      </View>
       {/* a sheet that scrolls inside drags by its top strip only */}
       {dragAll ? top : <GestureDetector gesture={pan}>{top}</GestureDetector>}
       {children}
@@ -86,7 +99,8 @@ export function TrainSheet({ visible, onClose, children, header, dragAll = true,
 
 const mk = (C: Pal) => StyleSheet.create({
   bottom: { flex: 1, justifyContent: 'flex-end' },
-  sheet: { backgroundColor: C.sheet, borderTopLeftRadius: R.sheet, borderTopRightRadius: R.sheet, paddingTop: 8, boxShadow: C.sheetShadow },
+  sheet: { borderTopLeftRadius: R.sheet, borderTopRightRadius: R.sheet, paddingTop: 8, boxShadow: C.sheetShadow },
+  glass: { borderTopLeftRadius: R.sheet, borderTopRightRadius: R.sheet, overflow: 'hidden', borderTopWidth: StyleSheet.hairlineWidth, borderColor: 'rgba(255,255,255,0.28)' },
   top: { paddingBottom: 6 },
   grab: { alignSelf: 'center', width: 38, height: 5, borderRadius: 3, backgroundColor: C.grab, marginBottom: 6 },
 });

@@ -396,7 +396,7 @@ export function WorkoutLayer() {
                     {session.state === 'active' && (
                       <Press label={t(lang, 'pause')} onPress={() => act('session.pause', `Paused ${session.name}`, pauseSession(session, Date.now()))} style={s.iconBtn}><View style={s.pause}><View style={s.pauseBar} /><View style={s.pauseBar} /></View></Press>
                     )}
-                    <HoldButton text={t(lang, 'finish')} label={t(lang, 'holdFinish')} onDone={finish} />
+                    <HoldButton text={t(lang, 'finish')} label={t(lang, 'holdFinish')} tone="quiet" onDone={finish} />
                   </View>
                   <Animated.View style={[s.track, topGlass]}><Animated.View style={[s.trackFill, { transform: [{ scaleX: view.tl.total ? view.tl.done / view.tl.total : 0 }] }]} /></Animated.View>
                 </Animated.View>
