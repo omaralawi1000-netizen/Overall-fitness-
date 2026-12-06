@@ -23,6 +23,32 @@ are the only evidence of how it looks in real life.
   like" exist, which he asked us not to do ("Instead of guessing, please ask me how I want things to look"). They run
   on his picks.
 
+## Update, 6 Dec evening: the screenshots
+
+Ten emulator shots came in at `d2f462e` on `claude/project-thread-9ui1hs`
+(`docs/research/home-screens-2026-12-06/`, Alpine lake by day and night, the barley field). These points are now from
+pictures; blur, smoothness and touch still need his phone.
+
+- **The first view is good: 8/10.** His photo fills the screen, the brief's big light headline reads cleanly on the sky
+  by day and by night, and there is one card and the tab bar. Small things: the card's detail breaks with "kcal" alone on
+  a second line, and the light tab bar sits like a white pill on the night scene (the shell's to fix).
+- **Scrolled, the four widgets: 5/10, as the code suggested.** The picture turns to blurred mush behind five stacked
+  boxes that fill the screen; it reads as a phone widget dashboard. All six colours show at once, and the solid blue
+  water is the loudest thing on the screen although water matters least. "1,750 kcal left" and "Eaten 750 / 2,500" say
+  the same thing twice. In `02` the next card slides under the clock (fixed in the next build, per the home thread).
+- **The clean card: 7/10, the best of the scrolled views.** One glass sheet with rows over a picture you can still see.
+  It is the closest to what his marks on 6 Dec point at (`/mnt/project-files/aven2/home-picks-2026-12-06/picks.md`: a
+  full picture behind, one small frosted piece on top, very little text). **Recommendation: make it the default and the
+  four widgets the option**, until his choice among the concept pictures says otherwise.
+- **Done since the review** (checked in the code at `1b2ba85`): no buttons that only say "not built yet", the round
+  buttons now take a 48 dp touch, text and labels strengthened after a contrast check over all 13 places. Points 3 and 5
+  are closed, point 10 is measured.
+- **Score: 6/10** (was 5 from code): the first view is better than the code let me see, and the basics are fixed. The
+  verdict stands: keep the bones, redesign what sits on the picture once you scroll.
+- **Brief changed:** Omar dropped picking from other apps ("the look I want right now is very good ... We just have to
+  keep improving"). His Places direction is the base, he will choose from five concept pictures (another thread), and
+  `DESIGN.md` waits for that choice, not for picks. Wherever this review says "his picks", read "his choice".
+
 ## 1. Verdict
 
 **Keep the bones, redesign the surface.** Not a whole redesign.
@@ -139,6 +165,5 @@ the bones. Where it disagreed, and what changed:
 
 ## 9. Next steps
 
-- When his picks from "Find home screens you like" land in `/mnt/project-files/aven2/`, run
-  `design-superpowers:creative` on them for the surface, then `design-superpowers:map-design` to write `DESIGN.md`.
-- When the home thread commits screenshots, check points 1, 2 and 10 against them and mark which held.
+- When Omar chooses among the five concept pictures, write `DESIGN.md` from his choice
+  (`design-superpowers:map-design`). The screenshots check is done (update at the top).
