@@ -17,7 +17,9 @@ set through the Places page's own test hook (`window.__set`, place and hour); th
 | `07-field-afternoon-first-view.jpg` | Barley field at 16:54, real time, with the new glass. |
 | `08-field-afternoon-four-widgets.jpg` | The same, scrolled. |
 | `09-field-afternoon-old-glass.jpg` | Before: the field at 16:38 with the previous glass (white 56 %), the next card gone beige (184, 172, 166 against the tab bar's 220, 219, 224). Now 199, 198, 201. |
-| `10-under-the-clock.jpg` | A defect still open in these shots: widgets scrolled up under the clock aren't faded enough. Fixed in the next build (a taller, stronger fade). |
+| `10-under-the-clock.jpg` | Widgets scrolled up under the clock, after the fix (a taller, stronger fade; before, the next card's text showed behind the clock). Later build: the four widgets at 13:00 with example numbers for 20:15. |
+| `11-field-evening-first-view.jpg` | Later build (clean card the default, the assembler's tab bar merged in): the barley field at 17:31, real time. Smoked glass, and the tab bar now follows it. |
+| `12-field-evening-clean-card.jpg` | The same, scrolled: the clean card, which is now what the home opens with. |
 
-Also visible and not the home's to fix: the app's tab bar stays light at night while the home's glass is smoked
-(the tab bar belongs to the app's shell).
+In shots 01 to 09 the app's tab bar stays light at night while the home's glass is smoked; the shell fixed that
+(`setHomeGlass`, merged in for 11 and 12).
