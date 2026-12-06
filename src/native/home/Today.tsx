@@ -3,7 +3,7 @@
 // today's training with the week, and his weight with its line. Made of the same pieces as the widgets (widgets.tsx),
 // so the two read as one family and only the amount on screen changes. Not approved until he says so.
 import type { ReactNode } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 import { Press } from '../ui/Press';
 import { DATA, F, SIZE, type Ink, type Part, type Tone } from './look';
 import { HEALTH_GOALS, type HomeNumbers } from './numbers';
@@ -57,7 +57,7 @@ export function Today({ ink, tone, d, width, onAct }: {
       <Rule ink={ink} />
       <Row ink={ink} part="health" title={h.sleepMin != null ? `Slept ${hm(h.sleepMin)}` : 'Health'}
         sub={h.restHr != null ? `Resting heart ${h.restHr} bpm` : h.sleepMin == null && h.steps == null ? NO_WATCH : 'From your watch'}
-        label="Health" onPress={() => onAct('Health')}>
+        label="Health">
         {h.steps != null && (
           <View style={{ width: side, gap: 7 }}>
             <Text style={{ color: ink.soft, fontSize: 13, fontFamily: F.regular, textAlign: 'right', fontVariant: ['tabular-nums'] }}>
@@ -74,10 +74,10 @@ export function Today({ ink, tone, d, width, onAct }: {
 /** One number: its name (in its part's colour, or plain), the number rolling in, a line under it and its bar (an empty
  * space the bar's height where a number has no goal, so a row of them lines up). */
 export function Stat({ ink, tone, part, label, value, unit, sub, share, plain = false, grow = 1, onPress }: {
-  ink: Ink; tone: Tone; part: Part; label: string; value: string; unit?: string; sub: string; share?: number; plain?: boolean; grow?: number; onPress: () => void;
+  ink: Ink; tone: Tone; part: Part; label: string; value: string; unit?: string; sub: string; share?: number; plain?: boolean; grow?: number; onPress?: () => void;
 }) {
   return (
-    <Press label={`${label}: ${value}${unit ? ` ${unit}` : ''} ${sub}`} onPress={onPress} style={{ flex: grow, gap: 2 }}>
+    <Tap label={`${label}: ${value}${unit ? ` ${unit}` : ''} ${sub}`} onPress={onPress} style={{ flex: grow, gap: 2 }}>
       <Text style={{ color: plain ? ink.soft : DATA[part].on[tone], fontSize: 13, fontFamily: F.medium, letterSpacing: -0.1 }}>{label}</Text>
       <View style={{ flexDirection: 'row', alignItems: 'flex-end', marginTop: 2 }}>
         <Roll text={value} size={32} color={ink.ink} />
@@ -85,16 +85,24 @@ export function Stat({ ink, tone, part, label, value, unit, sub, share, plain = 
       </View>
       <Text numberOfLines={1} style={{ color: ink.soft, fontSize: 12.5, lineHeight: 16, fontFamily: F.regular, marginBottom: 10 }}>{sub}</Text>
       {share != null ? <Bar ink={ink} part={part} share={share} thick={4} /> : <View style={{ height: 4 }} />}
-    </Press>
+    </Tap>
   );
+}
+
+/** A button where there's something to do, and plain words where there isn't (the Health numbers, until the Health
+ * section exists): nothing on the home answers a tap with "not built yet" (review, 6 Dec). */
+function Tap({ label, onPress, style, children }: { label: string; onPress?: () => void; style: StyleProp<ViewStyle>; children: ReactNode }) {
+  return onPress
+    ? <Press label={label} onPress={onPress} style={style}>{children}</Press>
+    : <View accessible accessibilityLabel={label} style={style}>{children}</View>;
 }
 
 /** A quiet row: a coloured dot, a title and a line under it, and something drawn on the right. */
 function Row({ ink, part, title, sub, label, onPress, children }: {
-  ink: Ink; part: Part; title: string; sub: string; label: string; onPress: () => void; children: ReactNode;
+  ink: Ink; part: Part; title: string; sub: string; label: string; onPress?: () => void; children: ReactNode;
 }) {
   return (
-    <Press label={label} onPress={onPress} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: SIZE.pad, paddingVertical: 14 }}>
+    <Tap label={label} onPress={onPress} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: SIZE.pad, paddingVertical: 14 }}>
       <View style={{ flex: 1, gap: 2 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
           <View style={{ width: 7, height: 7, borderRadius: 3.5, backgroundColor: DATA[part].fill }} />
@@ -103,7 +111,7 @@ function Row({ ink, part, title, sub, label, onPress, children }: {
         <Text numberOfLines={1} style={{ color: ink.soft, fontSize: 13, lineHeight: 17, fontFamily: F.regular, paddingLeft: 15 }}>{sub}</Text>
       </View>
       {children}
-    </Press>
+    </Tap>
   );
 }
 

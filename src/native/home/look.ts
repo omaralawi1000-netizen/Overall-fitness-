@@ -48,8 +48,8 @@ export interface Ink {
 
 export const INK: Record<Tone, Ink> = {
   light: {
-    sky: '#121A30', skySoft: 'rgba(18,26,48,0.72)',
-    scrim: 'linear-gradient(180deg, rgba(255,255,255,0.34) 0%, rgba(255,255,255,0.16) 55%, rgba(255,255,255,0) 100%)',
+    sky: '#121A30', skySoft: 'rgba(18,26,48,0.84)',
+    scrim: 'linear-gradient(180deg, rgba(255,255,255,0.44) 0%, rgba(255,255,255,0.21) 55%, rgba(255,255,255,0) 100%)',
     // White frost: enough white, over a picture with its colour brought back, that the picture behind turns to light,
     // never to a beige or grey slab. At 44 % with no boost, his barley field turned the glass a muddy beige on his phone
     // (6 Dec); this was picked over all 13 places by day on the PC.
@@ -57,19 +57,19 @@ export const INK: Record<Tone, Ink> = {
     sheen: 'linear-gradient(180deg, rgba(255,255,255,0.42) 0%, rgba(255,255,255,0.10) 34%, rgba(255,255,255,0) 64%, rgba(255,255,255,0.08) 100%)',
     edge: 'inset 0px 1px 0px rgba(255,255,255,0.95), inset 0px 0px 0px 1px rgba(255,255,255,0.42), inset 0px -1px 0px rgba(255,255,255,0.20)',
     shadow: '0px 26px 50px -18px rgba(14,22,50,0.34), 0px 3px 10px -3px rgba(14,22,50,0.10)',
-    ink: '#0E1528', soft: 'rgba(14,21,40,0.62)', faint: 'rgba(14,21,40,0.36)', track: 'rgba(14,21,40,0.08)',
+    ink: '#0E1528', soft: 'rgba(14,21,40,0.72)', faint: 'rgba(14,21,40,0.50)', track: 'rgba(14,21,40,0.08)',
     button: '#0E1528', buttonInk: '#FFFFFF', chip: 'rgba(255,255,255,0.62)', chipEdge: 'inset 0px 1px 0px rgba(255,255,255,1), 0px 2px 6px rgba(14,22,50,0.10)',
   },
   dark: {
-    sky: '#FFFFFF', skySoft: 'rgba(255,255,255,0.74)',
-    scrim: 'linear-gradient(180deg, rgba(12,10,34,0.38) 0%, rgba(12,10,34,0.16) 55%, rgba(12,10,34,0) 100%)',
+    sky: '#FFFFFF', skySoft: 'rgba(255,255,255,0.84)',
+    scrim: 'linear-gradient(180deg, rgba(12,10,34,0.46) 0%, rgba(12,10,34,0.21) 55%, rgba(12,10,34,0) 100%)',
     // Smoked glass by night: a neutral dark that keeps the place's own colour (the earlier ink-blue went lavender over
     // his places at night; picked over all 13 places on the PC, 6 Dec).
     tint: 'rgba(12,14,24,0.40)', frost: 'saturate(1.35)',
     sheen: 'linear-gradient(180deg, rgba(255,255,255,0.13) 0%, rgba(255,255,255,0.03) 38%, rgba(255,255,255,0) 100%)',
     edge: 'inset 0px 1px 0px rgba(255,255,255,0.40), inset 0px 0px 0px 1px rgba(255,255,255,0.10)',
     shadow: '0px 26px 50px -18px rgba(2,2,14,0.62), 0px 3px 10px -3px rgba(2,2,14,0.22)',
-    ink: '#FFFFFF', soft: 'rgba(255,255,255,0.72)', faint: 'rgba(255,255,255,0.40)', track: 'rgba(255,255,255,0.12)',
+    ink: '#FFFFFF', soft: 'rgba(255,255,255,0.80)', faint: 'rgba(255,255,255,0.52)', track: 'rgba(255,255,255,0.12)',
     button: '#FFFFFF', buttonInk: '#141233', chip: 'rgba(255,255,255,0.16)', chipEdge: 'inset 0px 1px 0px rgba(255,255,255,0.35)',
   },
 };
@@ -77,16 +77,18 @@ export const INK: Record<Tone, Ink> = {
 /**
  * Each part of the day has one colour, used only on its own label and in its own data (a level, the water, the line):
  * "colour lives in controls and follows their value, it doesn't flood the room" (his motion language, 2 Nov). `on`
- * is the label colour for each tone of glass, deep enough to read on white frost and light enough on dark.
+ * is the label colour for each tone of glass, deep enough to read on white frost and light enough on dark. The deep
+ * ones were darkened on 6 Dec after a contrast check over all 13 places (docs/native-app.md): the first ones measured
+ * about 3 to 1 on white frost, below what small text needs.
  */
 export const DATA = {
-  food: { fill: '#FFAE45', on: { light: '#B86416', dark: '#FFC47A' } },
-  protein: { fill: '#F2715C', on: { light: '#BF4632', dark: '#FF9C8A' } },
-  water: { fill: '#3F8CF5', on: { light: '#1F62C9', dark: '#86BCFF' } },
-  train: { fill: '#2FBF8A', on: { light: '#14855C', dark: '#6FE2B6' } },
-  body: { fill: '#8A7BFF', on: { light: '#5646D2', dark: '#B9AFFF' } },
+  food: { fill: '#FFAE45', on: { light: '#7F4309', dark: '#FFC47A' } },
+  protein: { fill: '#F2715C', on: { light: '#8F2B17', dark: '#FF9C8A' } },
+  water: { fill: '#3F8CF5', on: { light: '#1650A8', dark: '#86BCFF' } },
+  train: { fill: '#2FBF8A', on: { light: '#0B6143', dark: '#6FE2B6' } },
+  body: { fill: '#8A7BFF', on: { light: '#4636B8', dark: '#B9AFFF' } },
   // Sleep, steps and heart from his watch (6 Dec): rose, the colour of a heartbeat, apart from protein's coral.
-  health: { fill: '#EC5FA0', on: { light: '#B52F6C', dark: '#FF9CC8' } },
+  health: { fill: '#EC5FA0', on: { light: '#992459', dark: '#FF9CC8' } },
 } as const;
 export type Part = keyof typeof DATA;
 

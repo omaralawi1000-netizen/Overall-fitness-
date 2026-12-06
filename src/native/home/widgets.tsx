@@ -33,28 +33,32 @@ const easeOut = (v: number) => {
 
 export const fmt = (v: number, digits = 0) => v.toLocaleString('en-GB', { minimumFractionDigits: digits, maximumFractionDigits: digits });
 
-/** A widget's name in its own colour, with its one action as a small round glass button on the right. */
+/** A widget's name in its own colour, with its one action as a small round glass button on the right. The row is 48
+ * tall, so the button's whole touch fits inside it, and reaches 8 into the pane's padding above and below, so on the
+ * page it takes 32. */
 export function Header({ tone, part, label, action, color }: { tone: Tone; part: Part; label: string; action?: ReactNode; color?: string }) {
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', height: 32 }}>
+    <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', height: 48, marginVertical: -8 }}>
       <Text style={{ color: color ?? DATA[part].on[tone], fontSize: 14, fontFamily: F.medium, letterSpacing: -0.1 }}>{label}</Text>
       {action}
     </View>
   );
 }
 
-/** A small round glass button (34 across) holding a glyph. */
+/** A small round glass button holding a glyph: 38 across to the eye, 48 to the finger (theme.ts `touch`; at 34 it was
+ * under the app's smallest touch, review of 6 Dec). Its right edge lines up with the pane's text. */
 export function Chip({ ink, label, onPress, children }: { ink: Ink; label: string; onPress: () => void; children: ReactNode }) {
   return (
-    <Press label={label} onPress={onPress}
-      style={{ width: 34, height: 34, borderRadius: 17, backgroundColor: ink.chip, boxShadow: ink.chipEdge, alignItems: 'center', justifyContent: 'center' }}>
-      {children}
+    <Press label={label} onPress={onPress} style={{ width: 48, height: 48, marginRight: -5, alignItems: 'center', justifyContent: 'center' }}>
+      <View style={{ width: 38, height: 38, borderRadius: 19, backgroundColor: ink.chip, boxShadow: ink.chipEdge, alignItems: 'center', justifyContent: 'center' }}>
+        {children}
+      </View>
     </Press>
   );
 }
 
 /** Drawn, not typed, so they sit exactly in the middle of their button. */
-export function PlusGlyph({ color, size = 13 }: { color: string; size?: number }) {
+export function PlusGlyph({ color, size = 14 }: { color: string; size?: number }) {
   return (
     <View style={{ width: size, height: size }}>
       <View style={{ position: 'absolute', left: 0, right: 0, top: (size - 1.75) / 2, height: 1.75, borderRadius: 1, backgroundColor: color }} />

@@ -18,6 +18,9 @@ import { StatusBar } from 'expo-status-bar';
 import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
 import { scheduleOnRN } from 'react-native-worklets';
 import type { Engine } from '../../engine/engine';
+import type { NewRecord } from '../../engine/plan';
+import { dayKeyAt, deviceTz } from '../../engine/time';
+import { newId } from '../../engine/util';
 import { appleSpring } from '../../motion/physics';
 import { springs } from '../../motion/tokens';
 import { appEngine } from '../data/db';
@@ -43,14 +46,25 @@ const NEXT_H = 96;
 const TILE_H = 156;
 /** Which part of the day the next thing belongs to, for its colour. */
 const NEXT_PART: Record<string, Part> = { 'Log food': 'food', Start: 'train', 'Weigh in': 'body', 'Add water': 'water' };
-/** What the home's buttons do: each opens the part that does the job (nav.ts). Water has no part yet. */
+/** A glass of water: logs 250 ml at once (the record the Coach writes too), with Undo in the note. */
+const GLASS_ML = 250;
+function addWater() {
+  const day = dayKeyAt(Date.now(), deviceTz());
+  void appEngine().then((e) => {
+    const { id } = e.run({ type: 'water', label: `Water ${GLASS_ML} ml`, source: 'tap',
+      ops: [{ op: 'create', record: { id: newId('w'), kind: 'water', day, ml: GLASS_ML } as NewRecord }] });
+    toast(`Added a glass of water, ${GLASS_ML} ml`, () => { void e.undo(id); });
+  });
+}
+/** What the home's buttons do: each opens the part that does the job (nav.ts); water is logged right here. Nothing
+ * on the home is a button that only says it isn't built yet (review, 6 Dec): the Health numbers are just numbers until
+ * the Health section exists. */
 function act(what: string, d: HomeNumbers) {
   if (what === 'Log food') openFood();
   else if (what === 'Start') startWorkout(d.workout?.id);
   else if (what === 'Weigh in') weighIn();
   else if (what === 'Train') go('train');
-  else if (what === 'Health') toast("The Health section isn't built yet");
-  else toast("Adding water isn't built yet");
+  else if (what === 'Add water') addWater();
 }
 const litres = (ml: number) => (ml / 1000).toLocaleString('en-GB', { maximumFractionDigits: 2 });
 
@@ -117,8 +131,10 @@ function Page({ m, d, shrink, snap, clean, onClean, places, onPlaces, onNext, on
   // went a muddy beige on his phone (6 Dec), and on the PC, over all 13 places by day, dusk, dawn and night, glass over
   // dark ground read best smoked and glass over light ground white. The page reports how bright the ground behind the
   // widgets is; the glass changes only once it is clearly on the other side, so it never flickers between the two.
+  // Smoked only over truly dark ground (night): over the half-lit dawn and dusk places, white glass kept text at 7.7 to 1
+  // or better and smoked glass fell under 4 (contrast check, 6 Dec, docs/native-app.md).
   const [placesGlass, setPlacesGlass] = useState<Tone>('light');
-  const onGround = useCallback((l: number) => setPlacesGlass((g) => (l < 0.46 ? 'dark' : l > 0.54 ? 'light' : g)), []);
+  const onGround = useCallback((l: number) => setPlacesGlass((g) => (l < 0.34 ? 'dark' : l > 0.40 ? 'light' : g)), []);
   const [placesSnap, setPlacesSnap] = useState<string | null>(null);
   const [place, setPlace] = useState<string | null>(null);
   const [veil, setVeil] = useState<string | null>(null);
@@ -273,7 +289,8 @@ function Page({ m, d, shrink, snap, clean, onClean, places, onPlaces, onNext, on
               <Rise y={y} at={firstView} intro={intro} order={2} style={{ flexDirection: 'row', gap: SIZE.gap }}>
                 {/* Training: today's workout (or rest) and the week under it. */}
                 <Pane ink={ink} style={{ width: tileW }} inner={{ height: TILE_H, justifyContent: 'space-between' }}>
-                  <View>
+                  {/* Reaches up into the padding by as much as the header does, so the button's touch stays inside it. */}
+                  <View style={{ marginTop: -8, paddingTop: 8 }}>
                     <Header tone={tone} part="train" label="Training"
                       action={d.workout && !d.trainedToday ? <Chip ink={ink} label="Start the workout" onPress={() => act('Start', d)}><PlayGlyph color={ink.ink} /></Chip> : undefined} />
                     <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ color: ink.ink, fontSize: 30, lineHeight: 34, fontFamily: F.light, letterSpacing: -0.8, marginTop: 2 }}>{d.workout?.name ?? d.sport ?? 'Rest'}</Text>
@@ -325,11 +342,11 @@ function Page({ m, d, shrink, snap, clean, onClean, places, onPlaces, onNext, on
                   ) : (
                     <View style={{ flexDirection: 'row', gap: 16, marginTop: 4 }}>
                       <Stat ink={ink} tone={tone} part="health" plain label="Sleep" value={d.health.sleepMin != null ? clock(d.health.sleepMin) : '–'} unit="h"
-                        sub="last night" share={d.health.sleepMin != null ? d.health.sleepMin / HEALTH_GOALS.sleepMin : undefined} onPress={() => act('Health', d)} />
+                        sub="last night" share={d.health.sleepMin != null ? d.health.sleepMin / HEALTH_GOALS.sleepMin : undefined} />
                       <Stat ink={ink} tone={tone} part="health" plain label="Steps" value={d.health.steps != null ? fmt(d.health.steps) : '–'}
-                        sub={`of ${fmt(HEALTH_GOALS.steps)}`} share={d.health.steps != null ? d.health.steps / HEALTH_GOALS.steps : undefined} onPress={() => act('Health', d)} />
+                        sub={`of ${fmt(HEALTH_GOALS.steps)}`} share={d.health.steps != null ? d.health.steps / HEALTH_GOALS.steps : undefined} />
                       <Stat ink={ink} tone={tone} part="health" plain label="Heart" value={d.health.restHr != null ? String(d.health.restHr) : '–'} unit="bpm"
-                        sub="resting" grow={0.8} onPress={() => act('Health', d)} />
+                        sub="resting" grow={0.8} />
                     </View>
                   )}
                 </Pane>
