@@ -10,13 +10,12 @@ import { scheduleOnRN } from 'react-native-worklets';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { nearestSnap, rubberClamp } from '../../motion/physics';
 import { springs } from '../../motion/tokens';
-import { go, openCoach, TABS, useNav, type Tab } from '../nav';
+import { go, openCoach, TAB_NAMES as NAMES, TABS, useNav, type Tab } from '../nav';
 import { haptic } from './haptics';
 import { Icon, type IconName } from './Icon';
 import { Press } from './Press';
 import { SIZE, TYPE, useLook } from './theme';
 
-const NAMES: Record<Tab, string> = { home: 'Home', train: 'Train', food: 'Food', you: 'You' };
 const INSET = 5;
 
 export function TabBar() {
