@@ -99,7 +99,7 @@ export function Home({ lab }: { lab: ReactNode }) {
   const moments = useMemo<Moment[]>(
     () => (d.real ? [moment({ d, hour, when: d.dateLine }), ...exampleMoments(d)] : exampleMoments(d)),
     // again on every change to his data (tick), so Start never holds an old routine and no number goes stale
-    [e, tick, hour], // eslint-disable-line react-hooks/exhaustive-deps
+    [e, tick, hour, d.dateLine], // eslint-disable-line react-hooks/exhaustive-deps
   );
   // With his data it opens on now; without it, on the example nearest now.
   const [i, setI] = useState(() => (d.real ? 0 : hour < 11 ? 0 : hour < 17 ? 1 : 2));

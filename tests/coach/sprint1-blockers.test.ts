@@ -182,6 +182,11 @@ describe('Codex Blocker #3: Native Home agrees with Coach on targets, logging ga
     ] });
     expect(homeNumbers(e, lateNight, TZ).kcalLogged).toBe(650);
     expect(dayFood(e.allRecords(), '2026-12-03', 4).sum.kcal).toBe(650);
+    // a repeat tap stays listed in Food, so Remove and Clear act on what is shown (Codex re-check, 6 Dec)
+    await e.commit({ type: 'old2', label: 'old2', ops: [
+      { op: 'create', record: { id: 'pmx2breakfast', kind: 'food', day: '2026-12-03', name: 'meal:breakfast', meal: 'breakfast', dataSource: 'quick', portion: { amount: 1, unit: 'portion' }, estimated: false, nutrients: { kcal: 0, protein: 0, carbs: 0, fat: 0 } } as NewRecord },
+    ] });
+    expect(dayFood(e.allRecords(), '2026-12-03', 4).foods.map((f) => f.id)).toEqual(expect.arrayContaining(['pmx1breakfast', 'pmx2breakfast']));
 
     // Clearing today hides the workout cleanly
     await e.commit({ type: 'clear', label: 'clear', ops: [{ op: 'update', id: 'plan', set: { cleared: ['2026-12-03'] } }] });

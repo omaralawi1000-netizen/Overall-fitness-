@@ -1,8 +1,8 @@
 // For the big decisions (finish, throw a workout away): hold, and the button fills from the left under the finger.
 // Let go early and the fill springs back; held to the end it commits with a firm buzz. A tap alone never commits.
-import type { ReactNode } from 'react';
-import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
-import Animated, { Easing, interpolateColor, useAnimatedStyle, useSharedValue, withDelay, withSequence, withSpring, withTiming } from 'react-native-reanimated';
+import { useState, type ReactNode } from 'react';
+import { StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
+import Animated, { Easing, useAnimatedStyle, useSharedValue, withDelay, withSequence, withSpring, withTiming } from 'react-native-reanimated';
 import { GestureDetector, useLongPressGesture } from 'react-native-gesture-handler';
 import { scheduleOnRN } from 'react-native-worklets';
 import { press } from '../../../motion/tokens';
@@ -49,16 +49,27 @@ export function HoldButton({ text, onDone, ms = 650, tone = 'go', style, label, 
   const ink = tone === 'go' ? C.goInk : tone === 'stop' ? C.stop : C.ink;
   const fill = useAnimatedStyle(() => ({ transform: [{ scaleX: p.value }] }));
   const squeeze = useAnimatedStyle(() => ({ transform: [{ scale: sq.value }] }));
-  // quiet: the words turn to the green's own dark ink as the fill reaches them, so they stay readable at night (Codex, 6 Dec)
-  const words = useAnimatedStyle(() => ({ color: tone === 'quiet' ? interpolateColor(p.value, [0.3, 0.6], [ink, C.goInk]) : ink }));
+  // quiet: a second copy of the words in the green's own dark ink rides inside the fill, so each letter turns dark the
+  // moment the green reaches it and stays readable at night (Codex, 6 Dec)
+  const [w, setW] = useState(0);
+  const clip = useAnimatedStyle(() => ({ width: p.value * w }));
   return (
     <GestureDetector gesture={hold}>
-      <Animated.View accessible accessibilityRole="button" accessibilityLabel={label} style={[s.pill, { backgroundColor: base }, tone === 'quiet' && s.glass, style, squeeze]}>
+      <Animated.View accessible accessibilityRole="button" accessibilityLabel={label} onLayout={(e) => setW(e.nativeEvent.layout.width)}
+        style={[s.pill, { backgroundColor: base }, tone === 'quiet' && s.glass, style, squeeze]}>
         <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: fillC, transformOrigin: 'left center' }, fill]} />
         <View style={s.inner}>
           {children}
-          <Animated.Text style={[s.text, words]}>{text}</Animated.Text>
+          <Text style={[s.text, { color: ink }]}>{text}</Text>
         </View>
+        {tone === 'quiet' && w > 0 && (
+          <Animated.View pointerEvents="none" style={[s.clip, clip]}>
+            <View style={[s.inner, { width: w, height: '100%', paddingHorizontal: 18 }]}>
+              {children}
+              <Text style={[s.text, { color: C.goInk }]}>{text}</Text>
+            </View>
+          </Animated.View>
+        )}
       </Animated.View>
     </GestureDetector>
   );
@@ -68,5 +79,6 @@ const mk = (_: Pal) => StyleSheet.create({
   pill: { height: 44, borderRadius: R.pill, overflow: 'hidden', paddingHorizontal: 18, justifyContent: 'center' },
   inner: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
   text: { fontFamily: F.semibold, fontSize: 15 },
+  clip: { position: 'absolute', left: 0, top: 0, bottom: 0, overflow: 'hidden' },
   glass: { borderWidth: StyleSheet.hairlineWidth, borderColor: 'rgba(255,255,255,0.35)' },
 });
