@@ -8,10 +8,10 @@ import type { Sky } from './brief';
 
 export type Tone = 'light' | 'dark';
 
-export const WALLPAPERS: Record<Sky, { sharp: number; blur: number; tone: Tone; base: string }> = {
-  morning: { sharp: require('../assets/sky-morning.jpg'), blur: require('../assets/sky-morning-blur.jpg'), tone: 'light', base: '#3E3D66' },
-  day: { sharp: require('../assets/sky-day.jpg'), blur: require('../assets/sky-day-blur.jpg'), tone: 'light', base: '#2C4466' },
-  evening: { sharp: require('../assets/sky-evening.jpg'), blur: require('../assets/sky-evening-blur.jpg'), tone: 'dark', base: '#15122C' },
+export const WALLPAPERS: Record<Sky, { sharp: number; blur: number; tone: Tone; base: string; top: string }> = {
+  morning: { sharp: require('../assets/sky-morning.jpg'), blur: require('../assets/sky-morning-blur.jpg'), tone: 'light', base: '#3E3D66', top: '#92A9D8' },
+  day: { sharp: require('../assets/sky-day.jpg'), blur: require('../assets/sky-day-blur.jpg'), tone: 'light', base: '#2C4466', top: '#7FA6DE' },
+  evening: { sharp: require('../assets/sky-evening.jpg'), blur: require('../assets/sky-evening-blur.jpg'), tone: 'dark', base: '#15122C', top: '#1A224F' },
 };
 
 /** Geist, embedded in the app (app.json, expo-font). On Android the family is the file's name; never set fontWeight. */
@@ -69,6 +69,10 @@ export const DATA = { protein: '#F08A5D', water: '#4D9BF0', next: '#5CC8A0' } as
  * evening: "the wallpaper should always be a little zoomed in so when I scroll up it zooms a little out". It replaced
  * a push-back that shrank the picture into a round-cornered card over a darker room.
  */
+/** The colour at the top of his Places picture, light by day and dark by night: what the fade under the clock blends
+ * into (a navy one sat as a dark band over the daytime sky on his phone, 6 Dec). */
+export const LIVE_TOP: Record<Tone, string> = { light: '#A9C9EE', dark: '#171A3E' };
+
 export const PUSH = { zoom: 1.08, dim: 0.12, blur: 0.5 } as const;
 
 /** What his live Places wallpaper dims towards, and the fade under the top pill with it: a deep navy, never murk. */

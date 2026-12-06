@@ -22,7 +22,7 @@ import { appEngine } from '../data/db';
 import { GlassBackdrop } from '../ui/Glass';
 import { Press } from '../ui/Press';
 import { exampleMoments, moment, type Moment } from './brief';
-import { DATA, F, INK, LIVE_ROOM, WALLPAPERS, type Ink, type Tone } from './look';
+import { DATA, F, INK, LIVE_TOP, WALLPAPERS, type Ink, type Tone } from './look';
 import { homeNumbers, type HomeNumbers } from './numbers';
 import { Frost, RiseShift, type FrostSource } from './frost';
 import { Pane } from './Pane';
@@ -113,9 +113,6 @@ function Page({ m, d, said, shrink, snap, places, onPlaces, onNext, onAction, on
   const [covered, setCovered] = useState(false);
   useAnimatedReaction(() => y.value >= calmEnd * HANDOFF, (now, before) => { if (now !== before) scheduleOnRN(setCovered, now); }, [calmEnd]);
   useEffect(() => { placesRef.current?.pause(covered); }, [covered, placesUp]);
-  // Once the card has sunk into the darker room, the status bar's icons turn light.
-  const [sunk, setSunk] = useState(false);
-  useAnimatedReaction(() => y.value > calmEnd * 0.5, (now, before) => { if (now !== before) scheduleOnRN(setSunk, now); }, [calmEnd]);
   // The switches are for trying things, not part of the home: hold a finger on the brief to show them.
   const openTry = () => { setTryOpen(true); setTimeout(() => scroller.current?.scrollToEnd({ animated: true }), 80); };
 
@@ -125,7 +122,7 @@ function Page({ m, d, said, shrink, snap, places, onPlaces, onNext, onAction, on
   const fixed: FrostSource | null = liveGlass ? null : { picture: frostPicture, base: WALLPAPERS[m.sky].base, y, content: null, stamp };
   return (
     <View style={{ flex: 1, backgroundColor: WALLPAPERS[m.sky].base }}>
-      <StatusBar style={sunk || tone === 'dark' ? 'light' : 'dark'} />
+      <StatusBar style={tone === 'dark' ? 'light' : 'dark'} />
       <GlassBackdrop background={WALLPAPERS[m.sky].base} glass={
         <>
           {live && (
@@ -262,7 +259,7 @@ function Page({ m, d, said, shrink, snap, places, onPlaces, onNext, onAction, on
             </Frost.Provider>
           </Animated.ScrollView>
           <Frost.Provider value={fixed}>
-            <TopFade y={y} calmEnd={calmEnd} fade={liveShown ? LIVE_ROOM : WALLPAPERS[m.sky].base} />
+            <TopFade y={y} calmEnd={calmEnd} fade={liveShown ? LIVE_TOP[placesTone] : WALLPAPERS[m.sky].top} />
             <Toast text={said} ink={ink} bottom={insets.bottom + 18} />
           </Frost.Provider>
         </>
@@ -310,7 +307,7 @@ function Brief({ m, ink, y, calmEnd, top, shrink }: { m: Moment; ink: Ink; y: Sh
 function TopFade({ y, calmEnd, fade }: { y: SharedValue<number>; calmEnd: number; fade: string }) {
   const insets = useSafeAreaInsets();
   const shade = useAnimatedStyle(() => ({ opacity: interpolate(y.value, [calmEnd * 0.5, calmEnd * 0.85], [0, 1], Extrapolation.CLAMP) }));
-  return <Animated.View pointerEvents="none" style={[{ position: 'absolute', top: 0, left: 0, right: 0, height: insets.top + 28, backgroundImage: `linear-gradient(to bottom, ${fade} 40%, ${fade}00)` }, shade]} />;
+  return <Animated.View pointerEvents="none" style={[{ position: 'absolute', top: 0, left: 0, right: 0, height: insets.top + 28, backgroundImage: `linear-gradient(to bottom, ${fade}E6, ${fade}00)` }, shade]} />;
 }
 
 /** How far the widget around it has risen into place, 0 to 1 (Rise), so what is inside can draw in with it. */
