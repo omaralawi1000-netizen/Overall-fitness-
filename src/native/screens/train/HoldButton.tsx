@@ -1,0 +1,65 @@
+// For the big decisions (finish, throw a workout away): hold, and the button fills from the left under the finger.
+// Let go early and the fill springs back; held to the end it commits with a firm buzz. A tap alone never commits.
+import type { ReactNode } from 'react';
+import { StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
+import Animated, { Easing, useAnimatedStyle, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
+import { GestureDetector, useLongPressGesture } from 'react-native-gesture-handler';
+import { scheduleOnRN } from 'react-native-worklets';
+import { press } from '../../../motion/tokens';
+import { buzz } from './haptics';
+import { C, F, M, R } from './look';
+
+export function HoldButton({ text, onDone, ms = 650, tone = 'go', style, label, children }: {
+  text: string; onDone: () => void; ms?: number; tone?: 'go' | 'stop' | 'quiet'; style?: StyleProp<ViewStyle>; label: string; children?: ReactNode;
+}) {
+  const p = useSharedValue(0);
+  const sq = useSharedValue(1);
+  const fired = useSharedValue(false);
+  const done = () => { buzz.firm(); onDone(); };
+  const start = () => buzz.tick();
+  const hold = useLongPressGesture({
+    minDuration: ms,
+    maxDistance: 40,
+    onBegin: () => {
+      'worklet';
+      sq.value = press.scale;
+      fired.value = false;
+      p.value = withTiming(1, { duration: ms, easing: Easing.linear });
+      scheduleOnRN(start);
+    },
+    onActivate: () => {
+      'worklet';
+      fired.value = true;
+      p.value = 1;
+      scheduleOnRN(done);
+    },
+    onFinalize: () => {
+      'worklet';
+      sq.value = withTiming(1, { duration: press.releaseMs });
+      // committed: the fill stays full while the screen changes; let go early: it springs back
+      if (!fired.value) p.value = withSpring(0, M.quick);
+    },
+  });
+  const base = tone === 'stop' ? 'rgba(210,69,58,0.10)' : tone === 'quiet' ? C.well : C.go;
+  const fillC = tone === 'stop' ? 'rgba(210,69,58,0.30)' : tone === 'quiet' ? 'rgba(18,26,46,0.14)' : '#1C3FD6';
+  const ink = tone === 'go' ? C.goInk : tone === 'stop' ? C.stop : C.ink;
+  const fill = useAnimatedStyle(() => ({ transform: [{ scaleX: p.value }] }));
+  const squeeze = useAnimatedStyle(() => ({ transform: [{ scale: sq.value }] }));
+  return (
+    <GestureDetector gesture={hold}>
+      <Animated.View accessible accessibilityRole="button" accessibilityLabel={label} style={[s.pill, { backgroundColor: base }, style, squeeze]}>
+        <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: fillC, transformOrigin: 'left center' }, fill]} />
+        <View style={s.inner}>
+          {children}
+          <Text style={[s.text, { color: ink }]}>{text}</Text>
+        </View>
+      </Animated.View>
+    </GestureDetector>
+  );
+}
+
+const s = StyleSheet.create({
+  pill: { height: 44, borderRadius: R.pill, overflow: 'hidden', paddingHorizontal: 18, justifyContent: 'center' },
+  inner: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
+  text: { fontFamily: F.semibold, fontSize: 15 },
+});

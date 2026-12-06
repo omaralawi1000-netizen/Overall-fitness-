@@ -1,0 +1,90 @@
+// A sheet inside the workout (the number pad, the exercise menu, the exercise picker). It rises on the sheet spring,
+// follows the finger when dragged, rubber-bands upward, and on release goes where the flick would land: closed if
+// that's past 45 % of its height, else back up, starting at the finger's speed. A tap on the dimmed room closes it.
+// The app's shared sheet (ui/, assembler) can replace this once it lands; it is kept self-contained for that.
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { StyleSheet, View, useWindowDimensions } from 'react-native';
+import Animated, { cancelAnimation, useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
+import { GestureDetector, usePanGesture, useTapGesture } from 'react-native-gesture-handler';
+import { scheduleOnRN } from 'react-native-worklets';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { projection, rubberClamp, rubberClampSlope } from '../../../motion/physics';
+import { C, M, R } from './look';
+
+export function TrainSheet({ visible, onClose, children, header, dragAll = true, maxShare = 0.9 }: {
+  visible: boolean; onClose: () => void; children: ReactNode; header?: ReactNode; dragAll?: boolean; maxShare?: number;
+}) {
+  const { height: screenH } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
+  const [mounted, setMounted] = useState(visible);
+  const h = useSharedValue(0);
+  const y = useSharedValue(screenH);
+  const start = useSharedValue(0);
+  const shown = useSharedValue(false);
+
+  useEffect(() => {
+    if (visible) {
+      setMounted(true);
+      // opened again: rise from where it is (the first opening rises once it has been measured)
+      if (h.value) { shown.value = true; y.value = withSpring(0, M.sheet); }
+      return;
+    }
+    if (!mounted) return;
+    shown.value = false;
+    y.value = withSpring(h.value + 40, M.sheet, (fin) => { if (fin) scheduleOnRN(setMounted, false); });
+  }, [visible]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const closeRef = useRef(onClose);
+  closeRef.current = onClose;
+  const close = () => closeRef.current();
+  const settle = (v: number) => {
+    'worklet';
+    const end = y.value + projection(v);
+    if (end > h.value * 0.45) { y.value = withSpring(h.value + 40, { ...M.sheet, velocity: v }); scheduleOnRN(close); }
+    else y.value = withSpring(0, { ...M.sheet, velocity: v });
+  };
+  const pan = usePanGesture({
+    activeOffsetY: [-8, 8],
+    failOffsetX: [-24, 24],
+    onBegin: () => { 'worklet'; cancelAnimation(y); },
+    onActivate: (e) => { 'worklet'; start.value = y.value - e.translationY; },
+    onUpdate: (e) => { 'worklet'; y.value = rubberClamp(start.value + e.translationY, 0, h.value + 40, h.value); },
+    onDeactivate: (e) => { 'worklet'; settle(e.velocityY * rubberClampSlope(start.value + e.translationY, 0, h.value + 40, h.value)); },
+  });
+  const tap = useTapGesture({ onActivate: () => { 'worklet'; scheduleOnRN(close); } });
+
+  const room = useAnimatedStyle(() => ({ opacity: h.value ? Math.max(0, 1 - y.value / (h.value + 40)) : 0 }));
+  const move = useAnimatedStyle(() => ({ transform: [{ translateY: y.value }] }));
+  if (!mounted) return null;
+  const top = <View style={s.top}><View style={s.grab} />{header}</View>;
+  const body = (
+    <Animated.View
+      style={[s.sheet, { maxHeight: screenH * maxShare, paddingBottom: insets.bottom + 12 }, move]}
+      onLayout={(e) => {
+        const hh = e.nativeEvent.layout.height;
+        const first = h.value === 0;
+        h.value = hh;
+        if (first && visible && !shown.value) { shown.value = true; y.value = hh + 40; y.value = withSpring(0, M.sheet); }
+      }}
+    >
+      {/* a sheet that scrolls inside drags by its top strip only */}
+      {dragAll ? top : <GestureDetector gesture={pan}>{top}</GestureDetector>}
+      {children}
+    </Animated.View>
+  );
+  return (
+    <View style={StyleSheet.absoluteFill} pointerEvents={visible ? 'auto' : 'none'}>
+      <GestureDetector gesture={tap}><Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: C.scrim }, room]} /></GestureDetector>
+      <View style={s.bottom} pointerEvents="box-none">
+        {dragAll ? <GestureDetector gesture={pan}>{body}</GestureDetector> : body}
+      </View>
+    </View>
+  );
+}
+
+const s = StyleSheet.create({
+  bottom: { flex: 1, justifyContent: 'flex-end' },
+  sheet: { backgroundColor: C.card, borderTopLeftRadius: R.sheet, borderTopRightRadius: R.sheet, paddingTop: 8, boxShadow: '0px -8px 40px rgba(10,14,28,0.18)' },
+  top: { paddingBottom: 6 },
+  grab: { alignSelf: 'center', width: 38, height: 5, borderRadius: 3, backgroundColor: 'rgba(18,26,46,0.16)', marginBottom: 6 },
+});

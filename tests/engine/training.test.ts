@@ -249,8 +249,8 @@ describe('changing the workout', () => {
 describe('what a tick logs when nothing is typed', () => {
   const set = (planned?: WorkSet['planned']) => ({ planned } as WorkSet);
   it('typed, else the plan, else last time', () => {
-    expect(valuesFor(set({ kg: 80, reps: 8 }), { kg: 75, reps: 10, at: 0 }, { reps: 6 })).toEqual({ kg: 80, reps: 6 });
-    expect(valuesFor(set(), { kg: 75, reps: 10, at: 0 })).toEqual({ kg: 75, reps: 10 });
+    expect(valuesFor(set({ kg: 80, reps: 8 }), { kg: 75, reps: 10 }, { reps: 6 })).toEqual({ kg: 80, reps: 6 });
+    expect(valuesFor(set(), { kg: 75, reps: 10 })).toEqual({ kg: 75, reps: 10 });
   });
   it('a first-time rep range logs its bottom, never last time\'s reps', () => {
     expect(valuesFor(set({ repMin: 6, repMax: 10 }), undefined, { kg: 40 })).toEqual({ kg: 40, reps: 6 });

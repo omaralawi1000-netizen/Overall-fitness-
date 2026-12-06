@@ -1,0 +1,441 @@
+// The live workout, drawn over the whole app while a workout is open. It is one sheet: pulled down by its top it
+// follows the finger and, let go, springs (at the finger's speed, no bounce) to where the flick would land: full screen,
+// or small, where its own top becomes the bar above the tab bar with the name, clock and rest. Tap or pull that bar up
+// to come back. Nothing is swapped in or out on the way: the same sheet moves, its header and bar cross-fade with it.
+//
+// Inside: each exercise as a card of sets (ExerciseCard), the rest bar at the bottom (RestBar), the number pad, the
+// exercise and set menus, and the picker for adding or swapping. Finish is held (a tap never ends a workout); the
+// summary then rises in the same sheet. Rules: docs/workout.md.
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { BackHandler, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
+import Animated, { Extrapolation, FadeIn, FadeOut, interpolate, useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
+import { GestureDetector, ScrollView, usePanGesture } from 'react-native-gesture-handler';
+import { scheduleOnRN } from 'react-native-worklets';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import type { Session, SetDone, Slot, WorkSet } from '../../../engine/model';
+import {
+  addExercise, bestsOf, countable, exerciseInfo, exerciseName, gainOnLast, moveExercise, newBest, nextSet, performances, priorFor, removeExercise,
+  rename, setRest, setType, suggest, summarize, swapExercise, tally, valuesFor, deleteSet, type ExerciseInfo, type Summary as Sum,
+} from '../../../engine/training';
+import { fmtNum, kgToDisplay } from '../../../engine/units';
+import { addSet, adjustRest, discardSession, elapsedMs, finishSession, pauseSession, restLeftMs, resumeSession, setsOf, skipRest, tickSet, untickSet } from '../../../engine/workout';
+import { nearestSnap, rubberClamp } from '../../../motion/physics';
+import { Press } from '../../ui/Press';
+import { act, dismissUndo, onLayer, undoOffer, useNow, useTrain, useUndoOffer } from './data';
+import { ExerciseCard, type RowView } from './ExerciseCard';
+import { buzz } from './haptics';
+import { HoldButton } from './HoldButton';
+import { C, F, M, NUM, R } from './look';
+import { Menu } from './Menu';
+import { Pad, type PadTarget, type Values } from './Pad';
+import { Picker, muscleName } from './Picker';
+import { RestBar } from './RestBar';
+import { Summary } from './Summary';
+import { clock, t, tonnage, w, type Lang } from './words';
+
+const MINI = 64;
+
+/** Name · clock, ticking on its own so the rest of the sheet doesn't redraw every second. */
+function Clock({ session, style }: { session: Session; style: object }) {
+  const now = useNow(1000);
+  return <Text style={[style, NUM]}>{clock(elapsedMs(session, now))}</Text>;
+}
+function MiniRest({ session, lang }: { session: Session; lang: Lang }) {
+  const now = useNow(250);
+  const left = restLeftMs(session.rest, now);
+  if (left === null) return null;
+  return <Text style={[s.miniRest, NUM, left <= 0 && { color: C.go }]}>{left > 0 ? `${t(lang, 'rest')} ${clock(left + 999)}` : t(lang, 'go')}</Text>;
+}
+
+function aimText(x: ExerciseInfo, kind: ReturnType<typeof suggest>['kind'], first: { repMin?: number; repMax?: number; kg?: number } | undefined, prevKg: number | undefined, lang: Lang, unit: 'kg' | 'lb'): string | null {
+  if (x.logType !== 'weightReps') return null;
+  if (kind === 'first') return t(lang, 'firstTime', { a: first?.repMin ?? 8, b: first?.repMax ?? 12 });
+  if (kind === 'add-weight' && first?.kg !== undefined && prevKg !== undefined) return t(lang, 'sugAddWeight', { x: `${fmtNum(kgToDisplay(first.kg - prevKg, unit), lang, 2)} ${unit}`, b: first.repMax ?? 12 });
+  if (kind === 'add-reps') return t(lang, 'sugAddReps');
+  if (kind === 'hold') return t(lang, 'sugHold');
+  if (kind === 'stalled') return t(lang, 'sugStalled');
+  return null;
+}
+
+export function WorkoutLayer({ bottomInset = 0 }: { bottomInset?: number }) {
+  const d = useTrain();
+  const { height: H } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
+  const lang = d.lang, unit = d.unit;
+  const [finished, setFinished] = useState<{ name: string; sum: Sum } | null>(null);
+  const session = d.open;
+  const visible = !!session || !!finished;
+
+  // ── the sheet's position ───────────────────────────
+  // bottomInset: the tab bar's whole height from the screen's bottom edge. Small, the sheet rests on it.
+  const small = H - MINI - bottomInset;
+  const gone = H + 24;
+  const y = useSharedValue(gone);
+  const start = useSharedValue(0);
+  const [expanded, setExpanded] = useState(false);
+  const smallRef = useRef(small);
+  smallRef.current = small;
+  const to = useCallback((target: 'full' | 'small' | 'gone', velocity = 0) => {
+    const v = target === 'full' ? 0 : target === 'small' ? smallRef.current : gone;
+    y.value = withSpring(v, { ...M.layer, velocity });
+    setExpanded(target === 'full');
+  }, [y, gone]);
+  // a workout already open when the app starts is offered as the small bar, never opened or ended for you
+  // (a workout just started asks to come up before the sheet has mounted; that wish is kept until it has)
+  const shownOnce = useRef(false);
+  const wantFull = useRef(false);
+  const visibleRef = useRef(visible);
+  visibleRef.current = visible;
+  useEffect(() => {
+    if (visible && !shownOnce.current) { shownOnce.current = true; to(wantFull.current ? 'full' : 'small'); wantFull.current = false; }
+    if (!visible) { shownOnce.current = false; to('gone'); }
+  }, [visible, to]);
+  useEffect(() => onLayer(() => { if (visibleRef.current) to('full'); else wantFull.current = true; }), [to]);
+
+  const landed = (end: number) => setExpanded(end === 0);
+  const pan = usePanGesture({
+    activeOffsetY: [-6, 6],
+    failOffsetX: [-30, 30],
+    onActivate: (e) => { 'worklet'; start.value = y.value - e.translationY; },
+    onUpdate: (e) => { 'worklet'; y.value = rubberClamp(start.value + e.translationY, 0, small, H); },
+    onDeactivate: (e) => {
+      'worklet';
+      const end = nearestSnap(y.value, e.velocityY, [0, small]);
+      y.value = withSpring(end, { ...M.layer, velocity: e.velocityY });
+      scheduleOnRN(landed, end);
+    },
+  });
+  // Small, the sheet must stop at the tab bar's top edge. Its clipping frame rises by the tab bar's height as the sheet
+  // comes down (and the sheet moves the same amount the other way), so the cut-off line travels with transforms only.
+  const lift = (v: number) => { 'worklet'; return bottomInset * interpolate(v, [0, small], [0, 1], Extrapolation.CLAMP); };
+  const frame = useAnimatedStyle(() => ({ transform: [{ translateY: -lift(y.value) }] }));
+  const sheet = useAnimatedStyle(() => ({
+    transform: [{ translateY: y.value + lift(y.value) }],
+    borderRadius: interpolate(y.value, [0, 60], [0, R.sheet], Extrapolation.CLAMP),
+  }));
+  const fullOnly = useAnimatedStyle(() => ({ opacity: interpolate(y.value, [0, small * 0.55], [1, 0], Extrapolation.CLAMP) }));
+  const miniOnly = useAnimatedStyle(() => ({ opacity: interpolate(y.value, [small * 0.6, small], [0, 1], Extrapolation.CLAMP) }));
+  const room = useAnimatedStyle(() => ({ opacity: interpolate(y.value, [0, small], [0.35, 0], Extrapolation.CLAMP) }));
+
+  // ── sheets inside ───────────────────────────────────
+  const [pad, setPad] = useState<{ target: PadTarget; set: WorkSet; slot: Slot } | null>(null);
+  const [picker, setPicker] = useState<{ mode: 'add' | 'swap'; slot?: Slot } | null>(null);
+  const [exMenu, setExMenu] = useState<Slot | null>(null);
+  const [setMenu, setSetMenu] = useState<{ set: WorkSet; label: string } | null>(null);
+  const [naming, setNaming] = useState<string | null>(null);
+  const [bests, setBests] = useState<Set<string>>(new Set());
+  useEffect(() => { if (!session) setBests(new Set()); }, [session?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (!visible) return false;
+      if (pad) { setPad(null); return true; }
+      if (picker) { setPicker(null); return true; }
+      if (exMenu) { setExMenu(null); return true; }
+      if (setMenu) { setSetMenu(null); return true; }
+      if (naming !== null) { setNaming(null); return true; }
+      if (finished) { closeSummary(); return true; }
+      if (expanded) { to('small'); return true; }
+      return false;
+    });
+    return () => sub.remove();
+  });
+
+  // ── what's on screen ────────────────────────────────
+  const view = useMemo(() => {
+    if (!session) return null;
+    const groups = setsOf(d.records, session.id);
+    const next = nextSet(d.records, session.id);
+    const cards = groups.map((g) => {
+      const x = exerciseInfo(g.slot.exerciseId, d.records);
+      const past = performances(d.records, g.slot.exerciseId, session.id);
+      const prevSets = past[0]?.sets.filter(countable).map((s) => s.done!) ?? [];
+      let wi = 0;
+      const rows: RowView[] = g.sets.map((set) => {
+        const warm = set.type === 'warmup';
+        const prev = warm ? undefined : prevSets[Math.min(wi, prevSets.length - 1)];
+        const label = warm ? t(lang, 'warm') : String(++wi);
+        const values = set.done ?? valuesFor(set, prev);
+        const g2 = set.done && !warm ? gainOnLast(x.logType, set.done, prev) : null;
+        const gain = !g2 ? null : g2.kg ? `${g2.kg > 0 ? '+' : '−'}${fmtNum(kgToDisplay(Math.abs(g2.kg), unit), lang, 2)} ${unit}` : g2.reps ? `+${g2.reps} ${t(lang, 'reps')}` : g2.durationSec ? `+${g2.durationSec} s` : `+${g2.distanceM} m`;
+        return { set, values, prev, current: next?.set.id === set.id, best: bests.has(set.id), gain, label };
+      });
+      const firstWork = g.sets.find((s) => s.type === 'working' && !s.done);
+      const sug = suggest(x, past, { min: firstWork?.planned?.repMin ?? 8, max: firstWork?.planned?.repMax ?? 12 });
+      const aim = g.sets.some((s) => s.done) ? null : aimText(x, sug.kind, firstWork?.planned, prevSets[0]?.kg, lang, unit);
+      const sub = prevSets.length ? `${t(lang, 'lastTime')}: ${prevSets.map((p) => (p.kg ? `${w(p.kg, unit, lang)}×${p.reps ?? '–'}` : `${p.reps ?? p.durationSec ?? '–'}`)).join('  ')}` : x.muscles.slice(0, 3).map((m) => muscleName(m, lang)).join(' · ');
+      return { slot: g.slot, x, rows, aim, sub, sets: g.sets, prevSets };
+    });
+    const tl = tally(d.records, session.id);
+    let nextText: string | null = null, nextSub = '';
+    if (next) {
+      const card = cards.find((c) => c.slot.id === next.slot.id)!;
+      const row = card.rows.find((r) => r.set.id === next.set.id)!;
+      nextText = `${exerciseName(card.x, lang)} · ${t(lang, 'set')} ${row.label}`;
+      const v = row.values;
+      nextSub = card.x.logType === 'duration' ? `${v.durationSec ?? '–'} s` : v.kg !== undefined || v.reps !== undefined ? `${v.kg !== undefined ? `${w(v.kg, unit, lang)} ${unit} × ` : ''}${v.reps ?? '–'}` : '';
+    }
+    return { cards, tl, next, nextText, nextSub };
+  }, [d.records, session, lang, unit, bests]);
+
+  // keep the next set in view: when it moves to another exercise, glide that card up
+  const scroll = useRef<React.ComponentRef<typeof ScrollView>>(null);
+  const cardY = useRef(new Map<string, number>());
+  const lastNextSlot = useRef<string | undefined>(undefined);
+  useEffect(() => {
+    const id = view?.next?.slot.id;
+    if (id && lastNextSlot.current && id !== lastNextSlot.current && expanded) {
+      const yy = cardY.current.get(id);
+      if (yy !== undefined) setTimeout(() => scroll.current?.scrollTo({ y: Math.max(0, yy - 12), animated: true }), 420);
+    }
+    lastNextSlot.current = id;
+  }, [view?.next?.slot.id, expanded]);
+
+  // ── actions ─────────────────────────────────────────
+  const name = (x: ExerciseInfo) => exerciseName(x, lang);
+  const cardOf = (setId: string) => view?.cards.find((c) => c.sets.some((s) => s.id === setId));
+
+  const logSet = (set: WorkSet, typed: Values = {}) => {
+    if (!session || !view) return;
+    const c = cardOf(set.id);
+    if (!c) return;
+    const row = c.rows.find((r) => r.set.id === set.id)!;
+    const values = { ...valuesFor(set, row.prev, typed), ...typed };
+    const needs = c.x.logType === 'weightReps' || c.x.logType === 'assisted' ? values.kg !== undefined && values.reps !== undefined
+      : c.x.logType === 'bodyweightReps' ? values.reps !== undefined : c.x.logType === 'duration' ? values.durationSec !== undefined : values.distanceM !== undefined;
+    if (!needs) { openPad(set); return; } // nothing to log yet: ask for the numbers
+    const now = Date.now();
+    const s0: Session = session.state === 'paused' ? { ...session, state: 'active', rest: undefined } : session;
+    const isBest = set.type === 'working' && !!newBest(c.x.logType, values, priorFor(d.records, session, c.slot, set));
+    const ops = [
+      ...(session.state === 'paused' ? resumeSession(session, now) : []),
+      ...tickSet({ session: s0, set, done: values, now, restSec: c.slot.restSec ?? d.restDefaultSec }),
+    ];
+    buzz.firm();
+    if (isBest) { setBests((b) => new Set(b).add(set.id)); setTimeout(buzz.big, 180); }
+    act('set.tick', `Ticked set ${row.label} of ${c.x.name}: ${values.reps ?? '–'} × ${values.kg ?? 0} kg`, ops);
+  };
+  const tick = (set: WorkSet) => {
+    if (!session) return;
+    if (set.done) {
+      const c = cardOf(set.id);
+      setBests((b) => { const n = new Set(b); n.delete(set.id); return n; });
+      act('set.untick', `Unticked a set of ${c?.x.name ?? 'an exercise'}`, untickSet(session, set));
+      return;
+    }
+    logSet(set);
+  };
+  const openPad = (set: WorkSet) => {
+    const c = cardOf(set.id);
+    if (!c) return;
+    const row = c.rows.find((r) => r.set.id === set.id)!;
+    const prev = row.prev ? `${t(lang, 'last')} ${row.prev.kg ? `${w(row.prev.kg, unit, lang)} ${unit} × ` : ''}${row.prev.reps ?? row.prev.durationSec ?? ''}` : '';
+    setPad({ set, slot: c.slot, target: { title: name(c.x), sub: [set.type === 'warmup' ? t(lang, 'warmup') : `${t(lang, 'set')} ${row.label}`, prev].filter(Boolean).join(' · '), logType: c.x.logType, values: row.values, done: !!set.done } });
+  };
+  const padClose = (v: Values | null) => {
+    const p = pad;
+    setPad(null);
+    if (!p || !v) return;
+    const fresh = d.records.find((r) => r.id === p.set.id) as WorkSet | undefined;
+    if (!fresh) return;
+    if (fresh.done) act('set.edit', 'Changed a logged set', [{ op: 'update', id: fresh.id, set: { done: { ...fresh.done, ...v } satisfies SetDone } }]);
+    else act('set.plan', 'Changed the numbers for a set', [{ op: 'update', id: fresh.id, set: { planned: { ...fresh.planned, ...v } } }]);
+  };
+  const padSave = (v: Values) => { const p = pad; setPad(null); if (p?.set.done) act('set.edit', 'Changed a logged set', [{ op: 'update', id: p.set.id, set: { done: { ...p.set.done, ...v } } }]); };
+  const padLog = (v: Values) => { const p = pad; setPad(null); if (p) logSet(p.set, v); };
+
+  const finish = () => {
+    if (!session || !view) return;
+    const now = Date.now();
+    if (view.tl.done === 0) { act('session.discard', `Threw away ${session.name}`, discardSession(session, now), t(lang, 'thrownAway')); return; }
+    const ms = elapsedMs(session, now);
+    act('session.finish', `Finished ${session.name}`, finishSession(session, now));
+    const records = d.e?.allRecords() ?? d.records;
+    setFinished({ name: session.name, sum: summarize(records, session.id, ms) });
+    setExpanded(true);
+    y.value = withSpring(0, M.layer);
+  };
+  const closeSummary = () => {
+    y.value = withSpring(gone, M.layer, (fin) => { if (fin) scheduleOnRN(setFinished, null); });
+  };
+
+  const exCard = exMenu ? view?.cards.find((c) => c.slot.id === exMenu.id) : undefined;
+  const exBests = useMemo(() => (exMenu ? bestsOf(performances(d.records, exMenu.exerciseId, session?.id).flatMap((p) => p.sets.filter(countable).map((s) => s.done!))) : null), [exMenu, d.records, session?.id]);
+  const undo = useUndoOffer();
+  useEffect(() => { if (!undo) return; const id = setTimeout(dismissUndo, 5000); return () => clearTimeout(id); }, [undo]);
+
+  if (!visible) return null;
+  return (
+    <View style={StyleSheet.absoluteFill} pointerEvents="box-none">
+      <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: '#000' }, room]} pointerEvents="none" />
+      <Animated.View style={[StyleSheet.absoluteFill, { overflow: 'hidden' }, frame]} pointerEvents="box-none">
+      <Animated.View style={[s.sheet, { height: H }, sheet]}>
+        {finished ? (
+          <Animated.View entering={FadeIn.duration(260)} style={{ flex: 1 }}>
+            <Summary name={finished.name} sum={finished.sum} nameOf={(id) => name(exerciseInfo(id, d.records))} lang={lang} unit={unit} onClose={closeSummary} />
+          </Animated.View>
+        ) : session && view ? (
+          <>
+            <GestureDetector gesture={pan}>
+              <View style={[s.top, { paddingTop: insets.top }]}>
+                {/* small: this strip is the bar above the tab bar */}
+                <Animated.View style={[s.mini, miniOnly]} pointerEvents={expanded ? 'none' : 'auto'}>
+                  <Press label={t(lang, 'open')} onPress={() => to('full')} style={s.miniTap}>
+                    <View style={s.miniDot} />
+                    <View style={{ flex: 1 }}>
+                      <Text style={s.miniName} numberOfLines={1}>{session.name}</Text>
+                      <Clock session={session} style={s.miniClock} />
+                    </View>
+                    <MiniRest session={session} lang={lang} />
+                  </Press>
+                </Animated.View>
+                <Animated.View style={fullOnly} pointerEvents={expanded ? 'auto' : 'none'}>
+                  <View style={s.grab} />
+                  <View style={s.headRow}>
+                    <Press label={t(lang, 'minimise')} onPress={() => to('small')} style={s.iconBtn}><Text style={s.chev}>⌄</Text></Press>
+                    <Press label={session.name} onPress={() => setNaming(session.name)} style={{ flex: 1 }}>
+                      <Text style={s.title} numberOfLines={1}>{session.name}</Text>
+                      <Text style={[s.meta, NUM]} numberOfLines={1}>
+                        <Clock session={session} style={s.meta} />{'  ·  '}{view.tl.done}/{view.tl.total} {t(lang, 'sets').toLowerCase()}{'  ·  '}{tonnage(view.tl.volumeKg, unit, lang)}
+                      </Text>
+                    </Press>
+                    {session.state === 'active' && (
+                      <Press label={t(lang, 'pause')} onPress={() => act('session.pause', `Paused ${session.name}`, pauseSession(session, Date.now()))} style={s.iconBtn}><Text style={s.pauseIcon}>❙❙</Text></Press>
+                    )}
+                    <HoldButton text={t(lang, 'finish')} label={t(lang, 'holdFinish')} onDone={finish} />
+                  </View>
+                  <View style={s.track}><Animated.View style={[s.trackFill, { transform: [{ scaleX: view.tl.total ? view.tl.done / view.tl.total : 0 }] }]} /></View>
+                </Animated.View>
+              </View>
+            </GestureDetector>
+            <Animated.View style={[{ flex: 1 }, fullOnly]}>
+              <ScrollView ref={scroll} contentContainerStyle={[s.list, { paddingBottom: insets.bottom + 140 }]} keyboardShouldPersistTaps="handled">
+                {view.cards.length === 0 && (
+                  <Text style={s.empty}>{t(lang, 'emptyWorkout')}</Text>
+                )}
+                {view.cards.map((c) => (
+                  <View key={c.slot.id} onLayout={(e) => cardY.current.set(c.slot.id, e.nativeEvent.layout.y)}>
+                    <ExerciseCard
+                      name={name(c.x)} sub={c.sub} aim={c.aim} rows={c.rows} lt={c.x.logType} unit={unit} lang={lang}
+                      onName={() => setExMenu(c.slot)} onTick={tick} onEdit={openPad}
+                      onMenu={(set) => setSetMenu({ set, label: c.rows.find((r) => r.set.id === set.id)?.label ?? '' })}
+                      onAddSet={() => {
+                        const lastSet = c.sets.filter((x) => x.type === 'working').at(-1);
+                        act('set.add', `Added a set to ${c.x.name}`, addSet({ slot: c.slot, sets: c.sets, planned: lastSet?.done ? { kg: lastSet.done.kg, reps: lastSet.done.reps } : lastSet?.planned }));
+                      }}
+                    />
+                  </View>
+                ))}
+                <Press label={t(lang, 'addExercise')} onPress={() => setPicker({ mode: 'add' })} style={s.addEx}>
+                  <Text style={s.addExText}>+ {t(lang, 'addExercise')}</Text>
+                </Press>
+                <HoldButton text={t(lang, 'discard')} label={t(lang, 'discard')} tone="stop" ms={900} style={s.discard}
+                  onDone={() => act('session.discard', `Threw away ${session.name}`, discardSession(session, Date.now()), t(lang, 'thrownAway'))} />
+              </ScrollView>
+              <View style={[s.barWrap, { bottom: insets.bottom + 12 }]}>
+                {undo && (
+                  <Animated.View key={undo.key} entering={FadeIn.duration(160)} exiting={FadeOut.duration(140)} style={s.undo}>
+                    <Text style={s.undoText} numberOfLines={1}>{undo.text}</Text>
+                    <Press label={t(lang, 'undo')} onPress={() => { void undoOffer(); }} style={s.undoBtn}><Text style={s.undoBtnText}>{t(lang, 'undo')}</Text></Press>
+                  </Animated.View>
+                )}
+                <RestBar
+                  session={session} next={view.nextText} nextSub={view.nextSub} lang={lang}
+                  onAdjust={(sec) => act('rest.adjust', `Rest ${sec > 0 ? '+' : ''}${sec} s`, adjustRest(session, sec, Date.now()))}
+                  onSkip={() => act('rest.skip', 'Skipped the rest', skipRest(session))}
+                  onResume={() => act('session.resume', `Resumed ${session.name}`, resumeSession(session, Date.now()))}
+                  onNext={() => { const id = view.next?.slot.id; const yy = id ? cardY.current.get(id) : undefined; if (yy !== undefined) scroll.current?.scrollTo({ y: Math.max(0, yy - 12), animated: true }); }}
+                />
+              </View>
+            </Animated.View>
+
+            <Pad target={pad?.target ?? null} lang={lang} unit={unit} onClose={padClose} onSave={padSave} onLog={padLog} />
+            <Picker
+              mode={picker?.mode ?? null} current={picker?.slot?.exerciseId} records={d.records} lang={lang} onClose={() => setPicker(null)}
+              onPick={(id) => {
+                const p = picker;
+                setPicker(null);
+                const x = exerciseInfo(id, d.records);
+                if (p?.mode === 'swap' && p.slot) act('exercise.swap', `Swapped to ${x.name}`, swapExercise({ session, records: d.records, slot: p.slot, exerciseId: id }), t(lang, 'swapped', { x: name(x) }));
+                else {
+                  act('exercise.add', `Added ${x.name}`, addExercise({ session, records: d.records, exerciseId: id, restSec: d.restDefaultSec }));
+                  setTimeout(() => scroll.current?.scrollToEnd({ animated: true }), 350);
+                }
+              }}
+            />
+            <Menu
+              open={!!exMenu && !!exCard} title={exCard ? name(exCard.x) : ''} onClose={() => setExMenu(null)}
+              sub={exBests && exBests.kg ? `${lang === 'da' ? 'Tungeste' : 'Heaviest'} ${w(exBests.kg, unit, lang)} ${unit} · e1RM ${w(Math.round(exBests.e1rm * 2) / 2, unit, lang)} ${unit}` : exCard?.sub}
+              choices={exCard ? [
+                { label: t(lang, 'swap'), onPress: () => { setExMenu(null); setPicker({ mode: 'swap', slot: exCard.slot }); } },
+                { label: t(lang, 'moveUp'), off: view.cards[0]?.slot.id === exCard.slot.id, onPress: () => { setExMenu(null); act('exercise.move', `Moved ${exCard.x.name} up`, moveExercise({ session, records: d.records, slot: exCard.slot, by: -1 })); } },
+                { label: t(lang, 'moveDown'), off: view.cards.at(-1)?.slot.id === exCard.slot.id, onPress: () => { setExMenu(null); act('exercise.move', `Moved ${exCard.x.name} down`, moveExercise({ session, records: d.records, slot: exCard.slot, by: 1 })); } },
+                { label: t(lang, 'remove'), tone: 'stop', onPress: () => { setExMenu(null); act('exercise.remove', `Removed ${exCard.x.name}`, removeExercise({ session, records: d.records, slot: exCard.slot }), t(lang, 'removed', { x: name(exCard.x) })); } },
+              ] : []}
+            >
+              {exCard && (
+                <View style={s.restRow}>
+                  <Text style={s.restLabel}>{t(lang, 'restTime')}</Text>
+                  <Press label="−15" onPress={() => act('slot.rest', 'Rest time', setRest(exCard.slot, Math.max(0, (exCard.slot.restSec ?? d.restDefaultSec) - 15)))} style={s.restBtn}><Text style={s.restBtnText}>−</Text></Press>
+                  <Text style={[s.restVal, NUM]}>{clock((exCard.slot.restSec ?? d.restDefaultSec) * 1000)}</Text>
+                  <Press label="+15" onPress={() => act('slot.rest', 'Rest time', setRest(exCard.slot, (exCard.slot.restSec ?? d.restDefaultSec) + 15))} style={s.restBtn}><Text style={s.restBtnText}>+</Text></Press>
+                </View>
+              )}
+            </Menu>
+            <Menu
+              open={!!setMenu} title={setMenu ? (setMenu.set.type === 'warmup' ? t(lang, 'warmup') : `${t(lang, 'set')} ${setMenu.label}`) : ''} onClose={() => setSetMenu(null)}
+              choices={setMenu ? [
+                setMenu.set.type === 'warmup'
+                  ? { label: t(lang, 'makeWork'), onPress: () => { setSetMenu(null); act('set.type', 'Made it a working set', setType(setMenu.set, 'working')); } }
+                  : { label: t(lang, 'makeWarm'), onPress: () => { setSetMenu(null); act('set.type', 'Made it a warm-up', setType(setMenu.set, 'warmup')); } },
+                { label: t(lang, 'deleteSet'), tone: 'stop', onPress: () => { setSetMenu(null); act('set.delete', 'Deleted a set', deleteSet(session, setMenu.set), t(lang, 'deleted')); } },
+              ] : []}
+            />
+            <Menu open={naming !== null} title={lang === 'da' ? 'Navn' : 'Name'} onClose={() => setNaming(null)}
+              choices={[{ label: t(lang, 'save'), onPress: () => { const n = naming ?? ''; setNaming(null); act('session.rename', 'Renamed the workout', rename(session, n)); } }]}>
+              <TextInput value={naming ?? ''} onChangeText={setNaming} style={s.nameInput} autoFocus selectTextOnFocus returnKeyType="done"
+                onSubmitEditing={() => { const n = naming ?? ''; setNaming(null); act('session.rename', 'Renamed the workout', rename(session, n)); }} />
+            </Menu>
+          </>
+        ) : null}
+      </Animated.View>
+      </Animated.View>
+    </View>
+  );
+}
+
+const s = StyleSheet.create({
+  sheet: { position: 'absolute', left: 0, right: 0, top: 0, backgroundColor: C.bg, overflow: 'hidden', boxShadow: '0px -6px 30px rgba(10,14,28,0.16)' },
+  top: { backgroundColor: C.bgTop, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: C.line },
+  mini: { position: 'absolute', left: 0, right: 0, top: 0, height: MINI },
+  miniTap: { flex: 1, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 18, gap: 12 },
+  miniDot: { width: 10, height: 10, borderRadius: 5, backgroundColor: C.go },
+  miniName: { fontFamily: F.semibold, fontSize: 15, color: C.ink },
+  miniClock: { fontFamily: F.regular, fontSize: 13, color: C.soft },
+  miniRest: { fontFamily: F.semibold, fontSize: 15, color: C.ink },
+  grab: { alignSelf: 'center', width: 38, height: 5, borderRadius: 3, backgroundColor: 'rgba(18,26,46,0.16)', marginTop: 8 },
+  headRow: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 10, paddingTop: 8, paddingBottom: 12, gap: 6 },
+  iconBtn: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
+  chev: { fontSize: 26, color: C.ink, marginTop: -10 },
+  pauseIcon: { fontSize: 13, color: C.ink, letterSpacing: -1 },
+  title: { fontFamily: F.semibold, fontSize: 20, color: C.ink, letterSpacing: -0.3 },
+  meta: { fontFamily: F.regular, fontSize: 13, color: C.soft, marginTop: 1 },
+  track: { height: 3, backgroundColor: C.line, overflow: 'hidden' },
+  trackFill: { height: 3, backgroundColor: C.go, transformOrigin: 'left center' },
+  list: { padding: 12, gap: 12 },
+  empty: { fontFamily: F.medium, fontSize: 17, color: C.soft, textAlign: 'center', marginTop: 40, marginBottom: 8 },
+  addEx: { height: 56, borderRadius: R.card, borderWidth: 1.5, borderColor: 'rgba(47,91,255,0.35)', borderStyle: 'dashed', alignItems: 'center', justifyContent: 'center' },
+  addExText: { fontFamily: F.semibold, fontSize: 16, color: C.go },
+  discard: { marginTop: 18, alignSelf: 'center' },
+  barWrap: { position: 'absolute', left: 12, right: 12, gap: 8 },
+  undo: { flexDirection: 'row', alignItems: 'center', alignSelf: 'center', backgroundColor: C.ink, borderRadius: R.pill, paddingLeft: 16, paddingRight: 4, height: 44, gap: 10 },
+  undoText: { fontFamily: F.medium, fontSize: 14, color: '#FFFFFF', maxWidth: 220 },
+  undoBtn: { height: 36, paddingHorizontal: 14, borderRadius: R.pill, backgroundColor: 'rgba(255,255,255,0.16)', justifyContent: 'center' },
+  undoBtnText: { fontFamily: F.semibold, fontSize: 14, color: '#FFFFFF' },
+  restRow: { flexDirection: 'row', alignItems: 'center', marginTop: 14, gap: 10 },
+  restLabel: { flex: 1, fontFamily: F.medium, fontSize: 16, color: C.ink },
+  restBtn: { width: 44, height: 44, borderRadius: 22, backgroundColor: C.well, alignItems: 'center', justifyContent: 'center' },
+  restBtnText: { fontFamily: F.medium, fontSize: 22, color: C.ink },
+  restVal: { fontFamily: F.semibold, fontSize: 18, color: C.ink, minWidth: 56, textAlign: 'center' },
+  nameInput: { marginTop: 12, height: 52, borderRadius: R.row, backgroundColor: C.well, paddingHorizontal: 16, fontFamily: F.medium, fontSize: 18, color: C.ink },
+});

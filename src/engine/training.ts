@@ -326,7 +326,7 @@ export function nextSet(records: AnyRecord[], sessionId: string): { slot: Slot; 
 }
 
 /** What a tick with nothing typed logs: what you typed, else the plan, else the same set last time. */
-export function valuesFor(set: WorkSet, last: SetDone | undefined, typed: Partial<Omit<SetDone, 'at'>> = {}): Omit<SetDone, 'at'> {
+export function valuesFor(set: WorkSet, last: Omit<SetDone, 'at'> | undefined, typed: Partial<Omit<SetDone, 'at'>> = {}): Omit<SetDone, 'at'> {
   const p = set.planned ?? {};
   const out: Omit<SetDone, 'at'> = {};
   const kg = typed.kg ?? p.kg ?? last?.kg;
