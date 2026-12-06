@@ -664,7 +664,8 @@ his phone.
      public key, so friends on older phones would not be protected, and the
      development id would be permanent. Checkpoint 1 also found today's builds carry only the older signature
      kind, which cannot rotate at all until the newer one is switched on. The final app's first build has the
-     newer kind on, checked by the build's own signature check, so a key change stays possible later. (b) **Recommended: a fresh final app id, signed with a private key from its
+     newer kind on, checked by the build's own signature check, so a key change stays possible later. (b)
+     **Recommended: a fresh final app id, signed with a private key from its
      first build, and his data moved across by backup file.** The old app stays installed and untouched until the
      new one is checked (record counts match, he has looked), and only then does he remove the old one himself. This
      is the simpler thing to reason about, it fixes the id for good, and it uses a path (export, import) that is
@@ -1336,7 +1337,8 @@ You.
 Reanimated 4.7.1 in `src/native/package.json`) and Android 16 on One UI 8.5. That is a starting point, not a
 compatibility proof. Checkpoint 1 pinned the set against Expo's list (one change: the worklets package to 0.13.0).
 The notes disagree on his phone's Android version (16 with One UI 8.5, or 17); the phone read settles it, the
-gates then name the real one, and the rehearsals run on an emulator of that version. Stage 0 names the exact commit, checks it against Expo's supported list, and pins the lock file,
+gates then name the real one, and the rehearsals run on an emulator of that version. Stage 0 names the exact commit,
+checks it against Expo's supported list, and pins the lock file,
 the build settings and the phone's exact software into
 `docs/native-app.md`; every proof is valid for those and is run again when one changes.
 
