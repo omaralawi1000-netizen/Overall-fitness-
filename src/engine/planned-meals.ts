@@ -45,8 +45,9 @@ export function dailyFoods(foods: FoodLog[], dayOf: (food: FoodLog) => string): 
     (scheduled.get(key) ?? scheduled.set(key, []).get(key)!).push(food);
   }
   const kept = [...scheduled.values()].map((group) => {
-    // the latest change wins; a remove and its Undo touch every tap at once, so then the latest tap (at) decides
-    const later = (a: FoodLog, b: FoodLog) => b.updatedAt - a.updatedAt || b.at - a.at || b.id.localeCompare(a.id);
+    // the biggest portion stands for the meal (then the id): read from the taps themselves, so a remove and its Undo, which
+    // touch every tap at once, never change which one counts (Codex, 6 Dec)
+    const later = (a: FoodLog, b: FoodLog) => b.portion.amount - a.portion.amount || b.id.localeCompare(a.id);
     const last = group.reduce((a, b) => (later(a, b) > 0 ? b : a));
     const won = { ...last };
     repeats.set(won, group.filter((f) => f !== last).map((f) => f.id));

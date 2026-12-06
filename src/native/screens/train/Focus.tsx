@@ -107,11 +107,11 @@ export function Focus({ session, cards, nextId, nextShort, done, total, lang, un
             </Press>
           </Animated.View>
         ) : face === 'paused' ? (
-          <Press label={t(lang, 'resumeIt')} onPress={onResume} style={s.pillTap}><Text style={[s.pillText, { color: onPill }]}>{t(lang, 'resumeIt')}</Text></Press>
+          <Press label={t(lang, 'resumeIt')} onPress={onResume} style={s.pillTap}><Text style={[s.pillText, s.alone, { color: onPill }]}>{t(lang, 'resumeIt')}</Text></Press>
         ) : face === 'empty' ? (
-          <Press label={t(lang, 'addExercise')} onPress={onAdd} style={s.pillTap}><Text style={[s.pillText, { color: C.goText }]}>+ {t(lang, 'addExercise')}</Text></Press>
+          <Press label={t(lang, 'addExercise')} onPress={onAdd} style={s.pillTap}><Text style={[s.pillText, s.alone, { color: C.goText }]}>+ {t(lang, 'addExercise')}</Text></Press>
         ) : (
-          <Press label={t(lang, 'allEx')} onPress={onAll} style={s.pillTap}><Text style={[s.pillText, { color: onPill }]}>{t(lang, 'allEx')}</Text></Press>
+          <Press label={t(lang, 'allEx')} onPress={onAll} style={s.pillTap}><Text style={[s.pillText, s.alone, { color: onPill }]}>{t(lang, 'allEx')}</Text></Press>
         )}
       </Animated.View>
     </View>
@@ -138,6 +138,8 @@ const s = StyleSheet.create({
   pillRow: { flexDirection: 'row', alignItems: 'center', paddingLeft: 24, paddingRight: 12, gap: 12 },
   pillTap: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   pillText: { flex: 1, fontFamily: F.semibold, fontSize: 17, textAlign: 'center' },
+  // a word alone on the pill sits in its middle (flex: 1 above stretched it to the top in a column; emulator, 6 Dec)
+  alone: { flex: 0 },
   dots: { flexDirection: 'row', gap: 6, alignItems: 'center' },
   dot: { width: 12, height: 12, borderRadius: 6, borderWidth: 1.5 },
   dotWarm: { width: 8, height: 8, borderRadius: 4 },
