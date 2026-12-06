@@ -2,13 +2,14 @@
  * DRAFT contract (docs/contracts.md): the engine's side of the journal (MASTER-PLAN.md §2.2).
  *
  * The engine records facts; it does not judge them a second time. It reads the core's accepted lines in order and
- * writes each into history as one action whose id is `journal:<workoutId>:<seq>`. That id is the note of "the last
- * line recorded", saved in the same step as the line, so reading the journal twice records nothing twice. A line that
+ * writes each into history as one action whose id is `journal:<workoutId>:<seq>`. The same action sets the workout's
+ * `journalSeq` to that line's number: the note of "the last line recorded", saved in the same step as the line (every
+ * line writes it, even one that changes nothing else), so reading the journal twice records nothing twice. A line that
  * cannot be recorded (a bug) is parked and shown as a fault; later lines of that workout wait behind it, so nothing
  * is recorded out of order and nothing is quietly dropped.
  */
 import type { Engine } from '../engine/engine';
-import type { AnyRecord, Session, SetDone, Slot, Source, WorkSet } from '../engine/model';
+import type { AnyRecord, Session, SetDone, SetPlan, Slot, Source, WorkSet } from '../engine/model';
 import type { NewRecord, Op } from '../engine/plan';
 import { dayKeyAt } from '../engine/time';
 import { deepEqual } from '../engine/util';
@@ -20,12 +21,10 @@ export const lineActionId = (line: Pick<JournalLine, 'workoutId' | 'seq'>) => `j
 
 const SOURCE: Record<Surface, Source> = { screen: 'tap', lock: 'tap', watch: 'watch', coach: 'coach', voice: 'voice', system: 'system' };
 
-/** The highest line of this workout already in history (0: none). */
+/** The last line of this workout already in history (0: none), from the workout record itself. */
 export function lastRecorded(e: Engine, workoutId: string): number {
-  const prefix = `journal:${workoutId}:`;
-  let last = 0;
-  for (const a of e.actions()) if (a.id.startsWith(prefix)) last = Math.max(last, Number(a.id.slice(prefix.length)) || 0);
-  return last;
+  const s = e.get<'session'>(workoutId);
+  return s?.kind === 'session' ? s.journalSeq ?? 0 : 0;
 }
 
 export type Recorded = { through: number; parked?: { seq: number; why: string } };
@@ -59,20 +58,20 @@ async function recordLine(e: Engine, line: JournalLine, o: { tz: string; dayStar
   const id = lineActionId(line);
   const source = SOURCE[line.source];
   try {
-    if (line.command === 'undo.last' && line.effect.undid === 'workout.edit') {
-      const r = await e.undo(lineActionId({ workoutId: line.workoutId, seq: line.effect.undoes! }), { id, source });
-      return r.status === 'saved' || r.status === 'duplicate' ? undefined : (r.error?.message ?? `undo ${r.status}`);
-    }
     const ops = toOps(line, e.allRecords(), o);
     if (typeof ops === 'string') return ops;
-    // The rest timer's own lines and anything already true change nothing: nothing to write. The next pass reads
-    // them again and finds nothing again, which is harmless.
-    if (!ops.length) return undefined;
-    const r = await e.commit({ id, type: `journal.${line.command}`, label: label(line), source, ops });
-    return r.status === 'saved' || r.status === 'duplicate' || r.status === 'noop' ? undefined : (r.error?.message ?? r.status);
+    const r = await e.commit({ id, type: `journal.${line.command}`, label: label(line), source, ops: withCursor(ops, line) });
+    return r.status === 'saved' || r.status === 'duplicate' ? undefined : (r.error?.message ?? r.status);
   } catch (err) {
     return err instanceof Error ? err.message : String(err);
   }
+}
+
+/** Every line also moves the workout's `journalSeq` to its number, in the same action. */
+function withCursor(ops: Op[], line: JournalLine): Op[] {
+  const created = ops.find((op) => op.op === 'create' && op.record.id === line.workoutId);
+  if (created && created.op === 'create') return ops.map((op) => (op === created ? { ...op, record: { ...op.record, journalSeq: line.seq } as NewRecord } : op));
+  return [...ops, { op: 'update', id: line.workoutId, set: { journalSeq: line.seq } }];
 }
 
 function label(line: JournalLine): string {
@@ -81,7 +80,13 @@ function label(line: JournalLine): string {
   return what[line.command] ?? line.command;
 }
 
-const plan = (n: Numbers) => ({ ...n });
+const NUMBERS = ['kg', 'reps', 'durationSec', 'distanceM'];
+/** The core's plan holds only the numbers, and holds all of them: they replace the engine's numbers; anything else on
+ * the engine's plan (a routine's rep range) stays. */
+const planned = (was: SetPlan | undefined, n: Numbers): SetPlan => {
+  const keep = Object.fromEntries(Object.entries(was ?? {}).filter(([k]) => !NUMBERS.includes(k)));
+  return { ...keep, ...n };
+};
 const done = (d: Numbers & { atWall: number }): SetDone => {
   const { atWall, ...rest } = d;
   return { ...rest, at: atWall };
@@ -103,14 +108,16 @@ export function toOps(line: JournalLine, records: AnyRecord[], o: { tz: string; 
     case 'set.done':
       return tickSet({ session, set: set!, done: done(ef.logged!), now: line.atWall, restSec: ef.rest ? ef.rest.totalSec : undefined });
     case 'set.adjust':
-      return [{ op: 'update', id: set!.id, set: { planned: { ...set!.planned, ...plan(ef.plan!) } } }];
+      return [{ op: 'update', id: set!.id, set: { planned: planned(set!.planned, ef.plan!) } }];
     case 'rest.add':
       return ef.rest ? [{ op: 'update', id: session.id, set: { rest: { startedAt: ef.rest.endsAtWall - ef.rest.totalSec * 1000, endsAt: ef.rest.endsAtWall, totalSec: ef.rest.totalSec, afterSetId: ef.rest.afterSetId } } }] : [];
     case 'rest.skip':
       return skipRest(session);
     case 'undo.last':
       if (ef.undid === 'set.done') return untickSet(session, set!);
-      if (ef.undid === 'set.adjust') return [{ op: 'update', id: set!.id, set: { planned: { ...set!.planned, ...plan(ef.plan!) } } }];
+      if (ef.undid === 'set.adjust') return [{ op: 'update', id: set!.id, set: { planned: planned(set!.planned, ef.plan!) } }];
+      // the undo of an edit carries the whole list as it was: history is made to match it, bringing back what the edit removed
+      if (ef.undid === 'workout.edit') return syncSets(session, ef.sets ?? [], records);
       return 'unknown undo';
     case 'workout.edit':
       return syncSets(session, ef.sets ?? [], records);
@@ -128,7 +135,7 @@ function slotsOf(sets: CoreSet[]) {
   for (const s of sets) {
     let slot = slots.find((x) => x.id === s.slotId);
     if (!slot) slots.push(slot = { id: s.slotId, exerciseId: s.exerciseId, restSec: s.restSec, sets: [] });
-    slot.sets.push({ id: s.id, type: s.type, planned: plan(s.plan) });
+    slot.sets.push({ id: s.id, type: s.type, planned: { ...s.plan } });
   }
   return slots;
 }
@@ -142,24 +149,30 @@ function syncSets(session: Session, target: CoreSet[], records: AnyRecord[]): Op
   for (const [i, slotId] of slotOrder.entries()) {
     const first = target.find((s) => s.slotId === slotId)!;
     const slot = byId.get(slotId) as Slot | undefined;
-    if (slot?.deleted) return `slot ${slotId} was deleted`;
-    if (!slot) ops.push({ op: 'create', record: { id: slotId, kind: 'slot', day: session.day, sessionId: session.id, exerciseId: first.exerciseId, order: i, restSec: first.restSec } as NewRecord });
-    else if (slot.order !== i || slot.exerciseId !== first.exerciseId) ops.push({ op: 'update', id: slotId, set: { order: i, exerciseId: first.exerciseId } });
+    const want = { order: i, exerciseId: first.exerciseId, restSec: first.restSec };
+    if (!slot) { ops.push({ op: 'create', record: { id: slotId, kind: 'slot', day: session.day, sessionId: session.id, ...want } as NewRecord }); continue; }
+    const change = diff(slot, want);
+    if (slot.deleted) change.deleted = null; // brought back (the undo of an edit that removed it)
+    if (Object.keys(change).length) ops.push({ op: 'update', id: slotId, set: change });
   }
   for (const slotId of slotOrder) {
     for (const [j, s] of target.filter((x) => x.slotId === slotId).entries()) {
       const set = byId.get(s.id) as WorkSet | undefined;
-      if (set?.deleted) return `set ${s.id} was deleted`;
-      // the core's plan holds only the numbers; a routine's rep range stays on the engine's set
-      const want = { slotId, order: j, type: s.type, planned: { ...set?.planned, ...plan(s.plan) }, ...(s.done ? { done: done(s.done) } : {}) };
+      const want = { slotId, order: j, type: s.type, planned: planned(set?.planned, s.plan), ...(s.done ? { done: done(s.done) } : {}) };
       if (!set) { ops.push({ op: 'create', record: { id: s.id, kind: 'set', day: session.day, sessionId: session.id, ...want } as NewRecord }); continue; }
-      const change: Record<string, unknown> = {};
-      for (const [k, v] of Object.entries(want)) if (!deepEqual((set as unknown as Record<string, unknown>)[k], v)) change[k] = v;
+      const change = diff(set, want);
       if (!s.done && set.done) change.done = null;
+      if (set.deleted) change.deleted = null;
       if (Object.keys(change).length) ops.push({ op: 'update', id: s.id, set: change });
     }
   }
   const keep = new Set([...slotOrder, ...target.map((s) => s.id)]);
   for (const r of mine) if (!r.deleted && !keep.has(r.id)) ops.push({ op: 'delete', id: r.id });
   return ops;
+}
+
+function diff(rec: object, want: Record<string, unknown>): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(want)) if (!deepEqual((rec as Record<string, unknown>)[k], v)) out[k] = v;
+  return out;
 }

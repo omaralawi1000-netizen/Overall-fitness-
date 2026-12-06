@@ -100,6 +100,7 @@ export function checkRecord(r: unknown): string | null {
         !number(o.pausedMs) || !Array.isArray(o.events) || !o.events.every((v) => dictionary(v) && string(v.type) && number(v.at))) return 'bad workout';
       if (o.rest !== undefined && !(dictionary(o.rest) && number(o.rest.startedAt) && number(o.rest.endsAt) && number(o.rest.totalSec) &&
         optional(o.rest, ['afterSetId'], text) && optional(o.rest, ['pausedLeftMs'], number))) return 'bad rest timer';
+      if (!optional(o, ['journalSeq'], number)) return 'bad journal line number';
       break;
     case 'slot':
       if (!string(o.sessionId) || !string(o.exerciseId) || !number(o.order)) return 'bad workout exercise';

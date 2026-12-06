@@ -58,8 +58,8 @@ requests in `commands.json`.
   past the end) and it was left quiet. `repair()` says what to do on every way back in: re-arm, end a rest nobody
   recorded, ask again, or stay quiet.
 - **The engine's side** (`record.ts`): lines are recorded in order as one action each, with the id
-  `journal:<workoutId>:<seq>`; that id is the "last line recorded" note, saved in the same step. Reading twice
-  records nothing twice. A line that can't be recorded is parked with its reason, and every later line of that
+  `journal:<workoutId>:<seq>`. The same action sets the workout's `journalSeq` (the "last line recorded" note, on the
+  workout record itself, so it never falls out of the recent-history list). Reading twice records nothing twice. A line that can't be recorded is parked with its reason, and every later line of that
   workout waits behind it. A missing line stops recording the same way.
 
 The plan's worked examples (section 2.2's table) that belong to the core are cases in `journal-cases.json`: the

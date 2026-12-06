@@ -14,6 +14,11 @@ export async function runEngineCommand(e: Engine, raw: unknown, o: { now: number
   if (!r.ok) return { status: 'refused', reason: r.error };
   if (r.spec.owner !== 'engine') return { status: 'refused', reason: `${r.spec.name} is decided by the workout core` };
   if (!r.spec.coach) return { status: 'refused', reason: `${r.spec.name} has no implementation yet` };
+  // Answered before (a retry, a double tap): the first answer, before any check of the data as it is now, which the
+  // first answer itself may have changed ("the kcal target is already 2,400"). A refusal changed nothing, so it is
+  // simply checked again.
+  const first = await e.storedChange(r.request.requestId);
+  if (first) return { status: 'accepted', actionId: first.action.id, label: first.action.label };
   const proposal = readProposal({ ...r.request.params, name: r.spec.coach });
   if ('error' in proposal) return { status: 'refused', reason: proposal.error };
   const checked = check(proposal, 'command', { records: e.allRecords(), ...o });

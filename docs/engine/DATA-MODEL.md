@@ -53,6 +53,7 @@ didn't record, reps not typed yet. Sums over unknowns say "at least". No code fi
   - **deleted**: a finished workout removed later (soft).
 - `name`, `routineId?`, `plannedDay?`, `startedAt?`, `endedAt?`, `pausedMs` (total paused so far), `pausedAt?`.
 - `rest`: the rest timer, or absent: `{ startedAt, endsAt, totalSec, afterSetId?, pausedLeftMs? }`.
+- `journalSeq?`: for a workout run by the native workout core, the last journal line recorded into it, written in the same action as that line, so the journal is never recorded twice (`docs/contracts.md`).
 - **Drafts**: a session that is `active` or `paused` is the draft. On start-up it is offered openly ("Workout in progress:
   resume, finish or discard"), never resumed silently, and nothing is filled in for sets that weren't ticked.
 

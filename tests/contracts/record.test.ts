@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it } from 'vitest';
-import type { Engine } from '../../src/engine/engine';
+import { Engine } from '../../src/engine/engine';
 import type { Session, WorkSet } from '../../src/engine/model';
 import { ReferenceCore, type JournalLine } from '../../src/contracts/journal';
 import { lastRecorded, lineActionId, recordJournal } from '../../src/contracts/record';
@@ -111,5 +111,52 @@ describe('recording the journal into history', () => {
     await recordJournal(e, lines, { tz: TZ });
     const source = (seq: number) => e.actions().find((a) => a.id === lineActionId({ workoutId: 'w1', seq }))?.source;
     expect([source(2), source(3), source(4)]).toEqual(['tap', 'watch', 'watch']);
+  });
+
+  it('a change to an exercise\'s rest in an edit reaches history', async () => {
+    const e = await eng();
+    const core = new ReferenceCore();
+    core.handle(req(file.start));
+    const edited = core.state!.sets.map((x) => (x.slotId === 'x1' ? { ...x, restSec: 180 } : x));
+    core.handle(req({ requestId: 'e', command: 'workout.edit', forRev: 1, params: { sets: edited } }));
+    await recordJournal(e, core.lines, { tz: TZ });
+    expect(e.all('slot').find((s) => s.id === 'x1')).toMatchObject({ restSec: 180 });
+  });
+
+  it('undo of a weight added to a set takes the weight away in history too', async () => {
+    const e = await eng();
+    const core = new ReferenceCore();
+    const sets = [{ id: 'a', slotId: 'x', exerciseId: 'pull-up', exercise: 'Pull-up', type: 'working', plan: { reps: 8 }, restSec: 60 }];
+    core.handle(req({ requestId: 's', command: 'workout.start', forRev: 0, params: { title: 'Pull', sets } }));
+    core.handle(req({ requestId: 'kg', command: 'set.adjust', forRev: 1, params: { setId: 'a', kg: 10 } }));
+    core.handle(req({ requestId: 'u', command: 'undo.last', forRev: 2, params: {} }));
+    await recordJournal(e, core.lines, { tz: TZ });
+    expect((e.get<'set'>('a') as WorkSet).planned).toEqual({ reps: 8 });
+  });
+
+  it('an edit that changes nothing, then its undo, then Finish: all recorded, nothing parked', async () => {
+    const e = await eng();
+    const core = new ReferenceCore();
+    core.handle(req(file.start));
+    core.handle(req({ requestId: 'e', command: 'workout.edit', forRev: 1, params: { sets: core.state!.sets } }));
+    core.handle(req({ requestId: 'u', command: 'undo.last', forRev: 2, params: {} }));
+    core.handle(req({ requestId: 'f', command: 'workout.finish', forRev: 3, params: {} }));
+    expect(await recordJournal(e, core.lines, { tz: TZ })).toEqual({ through: 4 });
+    expect(e.get<'session'>('w1')).toMatchObject({ state: 'finished', journalSeq: 4 });
+  });
+
+  it('the note of the last line recorded is kept with the workout, not in the recent-history window', async () => {
+    const { e, idb, name, c } = await fresh({ c: clock(file.defaults.atWall) });
+    open.push(e);
+    const core = new ReferenceCore();
+    core.handle(req(file.start));
+    core.handle(req({ requestId: 'd', command: 'set.done', forRev: 1, params: { setId: 's1' } }));
+    // the set Done logged is then deleted by an edit: re-recording the old Done would find no set
+    core.handle(req({ requestId: 'e', command: 'workout.edit', forRev: 2, params: { sets: core.state!.sets.slice(1) } }));
+    await recordJournal(e, core.lines, { tz: TZ });
+    const later = await Engine.open({ idb, name, now: c.now, tz: () => TZ, historySize: 1 });
+    open.push(later);
+    expect(later.actions()).toHaveLength(1);
+    expect(await recordJournal(later, core.lines, { tz: TZ })).toEqual({ through: 0 });
   });
 });

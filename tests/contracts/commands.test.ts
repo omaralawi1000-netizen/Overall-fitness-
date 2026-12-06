@@ -65,6 +65,15 @@ describe('running an engine command', () => {
     expect(e.all('water')).toHaveLength(0);
   });
 
+  it('a retry of a command whose own change made its check false still gets the first answer', async () => {
+    const { e } = await fresh({ c: clock(at) });
+    open.push(e);
+    const r = { requestId: 'kcal-1', command: 'target.set', source: 'coach', atWall: at, params: { key: 'kcal', value: 2400 } };
+    const a = await runEngineCommand(e, r, { now: at, tz: TZ });
+    expect(a).toMatchObject({ status: 'accepted', actionId: 'kcal-1' });
+    expect(await runEngineCommand(e, r, { now: at, tz: TZ })).toEqual(a);
+  });
+
   it('refuses a live-workout command and an invalid request without touching anything', async () => {
     const { e } = await fresh({ c: clock(at) });
     open.push(e);
