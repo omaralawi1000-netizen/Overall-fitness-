@@ -1,6 +1,14 @@
 # Aven 2 design rules (DRAFT, waits on Omar's yes)
 
-**Status: proposed 6 Dec 2026, not approved.** Written so the app can be remade from one place, as Omar asked on 6 Dec
+**Status: proposed 6 Dec 2026, not approved. Its home (concept 11) was rejected as it stands on 6 Dec 19:52** ("No. If
+you take a look at it yourself, you probably think this is bad. You need to plan this out properly."). The home is being
+planned again in its own thread; the audit of 11 is `docs/research/home-11-audit-2026-12-06.md`. Read sections 9 and 10
+as input, not rules. The rest (glass, type, bar, buttons, numbers, the remake list) stands as a proposal.
+Omar's test for every element, 6 Dec 19:51: "If there's text, it has to give a meaning. It has to be beautiful and to
+be supposed to be there... And also remember, some of the things are dynamics. Some of the things appear because the
+coach..."
+
+**Earlier status: proposed 6 Dec 2026, not approved.** Written so the app can be remade from one place, as Omar asked on 6 Dec
 19:12 ("Organize everything so it's made properly... After you've decided on the home screen look, we have to make the
 app."). BRIEF.md says DESIGN.md is written after his yes, so nothing here is built into the app until he picks this look.
 Once he says yes it changes only by proposal (BRIEF.md, TASTE.md).

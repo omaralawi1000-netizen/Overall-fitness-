@@ -30,6 +30,7 @@ Read this first to find anything. Then open only the file for the topic you're w
 - `docs/keepers.md`: ideas Omar explicitly approved after prototypes (only his yes adds one).
 - `docs/taste-log.md`: every test, prototype and rejection with his reasons, in his words. Keepers = approved ideas to build from; the log = the whole history, noes included. Read it before every design round.
 - `docs/research/design-bar-2026-11-01.md`: the design bar.
+- `docs/research/home-11-audit-2026-12-06.md`: home concept 11 audited element by element (keep / cut, one reason each), after Omar's "does this actually make sense... or is it clutter?" and "You need to plan this out properly"; input for the home planning thread.
 - `docs/research/taste-2026-11-01.md`: what Omar loves in old Aven (seven reviewers, two rounds) and the taste test link.
 - `docs/history/`: old material, history not direction (`old-aven-review.md`).
 
