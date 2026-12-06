@@ -2,7 +2,7 @@
 // Coach remembers plus open check-ins and recent closed outcomes. Every edit or removal runs
 // through the engine's action log so it is Undo-able and immediately refreshes Coach context.
 import { useEffect, useRef, useState } from 'react';
-import { BackHandler, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { BackHandler, Pressable, ScrollView, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
 import Animated, { Easing, useAnimatedStyle, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -26,6 +26,7 @@ export function MemorySheet({
   const { engine, lang, t } = s;
   const da = lang() === 'da';
   const insets = useSafeAreaInsets();
+  const { height } = useWindowDimensions();
   const [editingId, setEditingId] = useState<string | null>(null);
   const [draft, setDraft] = useState('');
   const [lastUndo, setLastUndo] = useState<string | null>(null);
@@ -125,8 +126,9 @@ export function MemorySheet({
       <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(6,8,20,0.34)' }, scrim]}>
         <Pressable style={StyleSheet.absoluteFill} onPress={() => closeRef.current()} accessibilityLabel={t('close')} />
       </Animated.View>
-      <Animated.View style={[st.wrap, { bottom: insets.bottom + 12, maxHeight: '78%' }, panel]}>
-        <View style={[st.sheet, fill]}>
+      <Animated.View style={[st.wrap, { bottom: insets.bottom + 12 }, panel]}>
+        {/* a number, not a percentage: inside an auto-height parent a % max height is ignored and a long list ran off the screen */}
+        <View style={[st.sheet, fill, { maxHeight: Math.round(height * 0.78) - insets.top }]}>
           <View style={st.header}>
             <Text style={[st.h, { color: ink.ink, flex: 1 }]}>{da ? 'Hukommelse og opfølgninger' : 'Memory & check-ins'}</Text>
             {lastUndo && (
@@ -227,7 +229,7 @@ export function MemorySheet({
 
 const st = StyleSheet.create({
   wrap: { position: 'absolute', left: 12, right: 12 },
-  sheet: { borderRadius: 30, borderWidth: StyleSheet.hairlineWidth, padding: 20, gap: 14, maxHeight: '100%' },
+  sheet: { borderRadius: 30, borderWidth: StyleSheet.hairlineWidth, padding: 20, gap: 14 },
   header: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   round: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
   h: { fontFamily: F.semibold, fontSize: 18, letterSpacing: -0.3 },

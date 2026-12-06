@@ -30,6 +30,7 @@ robocopy "%REPO%\src\motion" "%BUILD%\src\motion" /mir >nul
 robocopy "%REPO%\src\engine" "%BUILD%\src\engine" /mir >nul
 robocopy "%REPO%\src\coach" "%BUILD%\src\coach" /mir >nul
 robocopy "%REPO%\src\food" "%BUILD%\src\food" /mir >nul
+robocopy "%REPO%\src\home" "%BUILD%\src\home" /mir >nul
 cd /d "%BUILD%\src\native"
 
 echo Getting the packages...

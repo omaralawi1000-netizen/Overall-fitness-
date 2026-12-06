@@ -1,5 +1,6 @@
 // Verified inline chart for Coach answers (`a.show`): renders bars strictly from computed
 // engine records (src/coach/chart-data.ts), never model-supplied numbers. Zero extra native deps.
+import { memo } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import type { Chart } from '../../coach/coach';
 import { buildChartData } from '../../coach/chart-data';
@@ -7,7 +8,9 @@ import type { Engine } from '../../engine/engine';
 import { deviceTz } from '../../engine/time';
 import { DATA, F, type Ink } from '../home/look';
 
-export function ChartCard({
+// Memoised: the Coach screen re-renders on every keystroke in the message field, and this reads every record. The chart
+// belongs to its answer, so it shows the data as it was when drawn, like the answer's own text.
+export const ChartCard = memo(function ChartCard({
   kind, engine, lang, question, ink,
 }: {
   kind: Chart; engine: Engine; lang: 'en' | 'da'; question?: string; ink: Ink;
@@ -51,7 +54,7 @@ export function ChartCard({
       </View>
     </View>
   );
-}
+});
 
 const st = StyleSheet.create({
   box: { borderRadius: 18, borderWidth: StyleSheet.hairlineWidth, padding: 14, gap: 12 },

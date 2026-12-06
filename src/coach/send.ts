@@ -280,7 +280,7 @@ export async function send(e: Engine, talk: Talk, text: string, o: SendOptions):
   let usd = 0, ms = 0;
   const first: Asked = local ? { reply: local, usd: 0, ms: 0 } : await o.ask(brain.model, req, effort, o.signal);
   usd += first.usd; ms += first.ms;
-  if (o.signal?.aborted) return { ok: false, error: 'Interrupted', usd };
+  if (o.signal?.aborted) return { ok: false, error: lang === 'da' ? 'Stoppet.' : 'Stopped.', usd };
   if (!guest) { if (!local) await e.reload(); refreshMemoryContext(talk, e, sheet.now.day); }
   if (talk.memoryContext !== usedMemory) return { ok: false, error: notesChanged(lang), usd };
   const initialReply = first.reply;
@@ -299,7 +299,7 @@ export async function send(e: Engine, talk: Talk, text: string, o: SendOptions):
     else retryFailed = again.error ?? 'no reply';
     return again.reply?.say ?? reply.say;
   });
-  if (o.signal?.aborted) return { ok: false, error: 'Interrupted', usd };
+  if (o.signal?.aborted) return { ok: false, error: lang === 'da' ? 'Stoppet.' : 'Stopped.', usd };
   if (!guest) refreshMemoryContext(talk, e, sheet.now.day);
   if (talk.memoryContext !== usedMemory) return { ok: false, error: notesChanged(lang), usd };
   if (retryFailed) return { ok: false, error: `retry: ${retryFailed}`, usd };
