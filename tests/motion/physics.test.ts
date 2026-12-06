@@ -115,7 +115,7 @@ describe('rubber band', () => {
 describe('starting tokens', () => {
   it('everyday springs never bounce; only the reward does', async () => {
     const { springs } = await import('../../src/motion/tokens');
-    for (const k of ['calm', 'sheet', 'quick'] as const) expect(dampingRatio(springs[k])).toBeCloseTo(1, 9);
+    for (const k of ['calm', 'sheet', 'push', 'quick'] as const) expect(dampingRatio(springs[k])).toBeCloseTo(1, 9);
     expect(dampingRatio(springs.reward)).toBeCloseTo(0.4, 9);
   });
 });
