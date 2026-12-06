@@ -66,6 +66,11 @@ describe('the week strip and titles', () => {
     expect(w.map((d) => d.status.slice(0, 1)).join('')).toBe('eepceee') // the week of 30 Nov;
     expect(w.filter((d) => d.future).map((d) => d.date)).toEqual([5, 6]);
   });
+  it('a day you say you ate nothing on is a real zero, not unknown', () => {
+    const v = dayView([settings, { id: 'dn', kind: 'dayNote', ...env('2026-12-03'), foodComplete: true } as AnyRecord], '2026-12-03');
+    expect(v.status).toBe('complete');
+    expect(v.kcal).toMatchObject({ value: 0, trust: 'whole' });
+  });
   it('names days plainly', () => {
     expect([dayTitle('2026-12-06', '2026-12-06'), dayTitle('2026-12-05', '2026-12-06'), dayTitle('2026-12-03', '2026-12-06')]).toEqual(['Today', 'Yesterday', 'Thursday 3 December']);
   });

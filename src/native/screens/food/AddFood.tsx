@@ -24,7 +24,7 @@ import { useFoodLook } from './look';
 
 export type Page =
   | { kind: 'search' }
-  | { kind: 'amount'; food: Food; qty?: Quantity }
+  | { kind: 'amount'; food: Food; qty?: Quantity; meal?: string }
   | { kind: 'edit'; rec: FoodLog; food: Food; rebuilt: boolean }
   | { kind: 'scan'; pick?: boolean }
   | { kind: 'own'; name?: string; barcode?: string; item?: FoodItem; pick?: boolean }
@@ -158,8 +158,15 @@ function AddFood({ first, meal, day, close }: { first: Page; meal: string; day?:
       case 'amount': {
         // your own food as it is now (it may have just been edited from this page)
         const food = page.food.source === 'own' ? itemFoods(records).find((f) => f.id === page.food.id) ?? page.food : page.food;
-        return <Amount food={food} initial={page.qty ?? startQty(food, records)} meal={meal} mode="log" look={look}
-          onEdit={food.source === 'own' ? () => { const it = savedItems(records).find((i) => i.id === food.id); if (it) push({ kind: 'own', item: it }); } : undefined}
+        // back from editing it: the amount and meal you had chosen, if the changed food can still measure that amount
+        const initial = page.qty && preview(food, page.qty) ? page.qty : startQty(food, records);
+        return <Amount food={food} initial={initial} meal={page.meal ?? meal} mode="log" look={look}
+          onEdit={food.source === 'own' ? (q, m) => {
+            const it = savedItems(records).find((i) => i.id === food.id);
+            if (!it) return;
+            setError(''); setDir(1);
+            setStack((s) => [...s.slice(0, -1), { ...page, qty: q, meal: m }, { kind: 'own', item: it }]);
+          } : undefined}
           onDone={(qty, m) => log([{ food, qty, meal: m }])} />;
       }
       case 'edit': {

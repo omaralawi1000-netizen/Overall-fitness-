@@ -190,10 +190,11 @@ export function FoodScreen() {
                   </View>
                 ))}
               </View>
-              {view.status !== 'empty' && (
+              {/* an empty day stays unknown until you say you ate nothing: then it counts as a real zero */}
+              {day <= today && (
                 <Press label={complete ? 'Day complete, tap to reopen' : 'Mark the day complete'} style={[styles.complete, { borderColor: ink.track, backgroundColor: complete ? look.meter.under : 'transparent' }]}
                   onPress={() => run(engine, markComplete(records, day, !complete, { at: Date.now(), tz: tz() }), onUndoable)}>
-                  <Text style={[styles.completeText, { color: complete ? '#FFFFFF' : ink.ink }]}>{complete ? 'Day complete ✓' : "That's everything I ate"}</Text>
+                  <Text style={[styles.completeText, { color: complete ? '#FFFFFF' : ink.ink }]}>{complete ? 'Day complete ✓' : view.status === 'empty' ? 'I ate nothing this day' : "That's everything I ate"}</Text>
                 </Press>
               )}
             </Card>

@@ -15,8 +15,8 @@ export type AmountMode = 'log' | 'edit' | 'pick';
 export function Amount({ food, initial, meal: firstMeal, mode, look, onDone, onRemove, onEdit }: {
   food: Food; initial: Quantity; meal: string; mode: AmountMode; look: FoodLook;
   onDone: (qty: Quantity, meal: string) => void; onRemove?: () => void;
-  /** your own food: change its numbers */
-  onEdit?: () => void;
+  /** your own food: change its numbers (gets the amount and meal chosen so far, to come back to them) */
+  onEdit?: (qty: Quantity, meal: string) => void;
 }) {
   const ink = look.ink;
   const [qty, setQty] = useState<Quantity>(initial);
@@ -39,7 +39,7 @@ export function Amount({ food, initial, meal: firstMeal, mode, look, onDone, onR
     <ScrollView contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 40 }} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
       <View style={styles.badgeRow}>
         <Text style={[styles.badge, { color: ink.soft }]}>{sourceBadge(food)}{typical ? ' · typical values' : ''}</Text>
-        {onEdit ? <Press label="Edit your food" onPress={onEdit}><Text style={[styles.badge, styles.edit, { color: ink.ink }]}>Edit</Text></Press> : null}
+        {onEdit ? <Press label="Edit your food" onPress={() => onEdit(qty, meal)}><Text style={[styles.badge, styles.edit, { color: ink.ink }]}>Edit</Text></Press> : null}
       </View>
       <Text style={[styles.name, { color: ink.ink }]}>{food.name}</Text>
       {food.nameEn && food.nameEn !== food.name ? <Text style={[styles.en, { color: ink.soft }]}>{food.nameEn}</Text> : null}
