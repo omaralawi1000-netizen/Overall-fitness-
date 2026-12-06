@@ -65,8 +65,8 @@ export function FoodScreen() {
   // the add bar by the thumb: the app's note rises above it instead of covering it
   useEffect(() => { setDock('food', 56); return () => setDock('food', 0); }, []);
   const edit = (rec: FoodLog) => {
-    const food = foodOfLog(rec, records);
-    if (food) openAddFood({ meal: rec.meal, day, first: { kind: 'edit', rec, food } });
+    const found = foodOfLog(rec, records);
+    if (found) openAddFood({ meal: rec.meal, day, first: { kind: 'edit', rec, ...found } });
     else said(`${rec.name} can't be changed here: it was logged without grams`);
   };
 

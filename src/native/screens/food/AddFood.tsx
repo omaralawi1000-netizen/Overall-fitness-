@@ -7,7 +7,7 @@ import type { AnyRecord, FoodItem, FoodLog } from '../../../engine/model';
 import { addOwnFood, addRecipe, changeItem, itemFood, itemFoods, logMeal, removeItem, savedItems } from '../../../food/items';
 import { changeFood, logFoods, removeFoods, type LogItem, type Quantity } from '../../../food/log';
 import { foodById } from '../../../food/library';
-import { settingsOf, startQty, todayKey } from '../../../food/day';
+import { preview, settingsOf, startQty, todayKey } from '../../../food/day';
 import type { Food } from '../../../food/types';
 import { springs } from '../../../motion/tokens';
 import { openSheet, toast } from '../../nav';
@@ -25,7 +25,7 @@ import { useFoodLook } from './look';
 export type Page =
   | { kind: 'search' }
   | { kind: 'amount'; food: Food; qty?: Quantity }
-  | { kind: 'edit'; rec: FoodLog; food: Food }
+  | { kind: 'edit'; rec: FoodLog; food: Food; rebuilt: boolean }
   | { kind: 'scan'; pick?: boolean }
   | { kind: 'own'; name?: string; barcode?: string; item?: FoodItem; pick?: boolean }
   | { kind: 'recipe' }
@@ -36,18 +36,21 @@ const TITLES: Record<Page['kind'], string> = {
   search: 'Add food', amount: 'How much', edit: 'Change', scan: 'Scan a barcode', own: 'Your own food', recipe: 'New recipe', pickSearch: 'Add an ingredient', pickAmount: 'How much',
 };
 
-/** A logged food back as the library food it came from, to change its amount on the dial. */
-export function foodOfLog(rec: FoodLog, records: AnyRecord[]): Food | null {
+/** A logged food back as the food it came from, to change its amount on the dial. `rebuilt` when it was worked out
+ *  from the log itself (gone from the library, or changed since so the logged amount no longer fits it, like an own
+ *  food switched from grams to millilitres): changeFood is then handed that food. */
+export function foodOfLog(rec: FoodLog, records: AnyRecord[]): { food: Food; rebuilt: boolean } | null {
   if (rec.foodRef) {
     const own = savedItems(records).find((i) => i.id === rec.foodRef);
     const f = own ? itemFood(own) : foodById(rec.foodRef);
-    if (f) return f;
+    if (f && preview(f, qtyOfLog(rec, f))) return { food: f, rebuilt: false };
   }
   // gone from the library (an old import, an AI estimate): its numbers per 100 from what was logged, when grams are known
   const amount = rec.grams ?? rec.ml;
   if (!amount) return null;
   const per100 = Object.fromEntries(Object.entries(rec.nutrients).map(([k, v]) => [k, Math.round(((v as number) * 100 / amount) * 10) / 10]));
-  return { id: rec.foodRef ?? `log:${rec.id}`, name: rec.name, source: rec.dataSource === 'off' ? 'product' : 'own', basis: rec.grams !== undefined ? 'g' : 'ml', per100, portions: [], ...(rec.estimated ? { estimated: true } : {}) };
+  const food: Food = { id: rec.foodRef ?? `log:${rec.id}`, name: rec.name, source: rec.dataSource === 'off' ? 'product' : 'own', basis: rec.grams !== undefined ? 'g' : 'ml', per100, portions: [], ...(rec.estimated ? { estimated: true } : {}) };
+  return { food, rebuilt: true };
 }
 /** What's on the dial for a logged food: grams as logged, or its portion. */
 function qtyOfLog(rec: FoodLog, food: Food): Quantity {
@@ -136,7 +139,11 @@ function AddFood({ first, meal, day, close }: { first: Page; meal: string; day?:
         return (
           <Search look={look} records={records} ctx={ctx} pickOnly={pick}
             onPick={(f) => push(pick ? { kind: 'pickAmount', food: f } : { kind: 'amount', food: f })}
-            onQuickLog={(f) => { if (!run(engine, logFoods([{ food: f, qty: startQty(f, records), meal }], when()), onUndoable)) setError(lastError); }}
+            onQuickLog={(usual) => {
+              // your own food or recipe with its numbers as they are now (the usual row is built from the log)
+              const f = itemFoods(records).find((x) => x.id === usual.id) ?? usual;
+              if (!run(engine, logFoods([{ food: f, qty: startQty(f, records), meal }], when()), onUndoable)) setError(lastError);
+            }}
             onLogWords={(items) => log(items.map((i) => ({ ...i, meal: i.meal ?? meal })))}
             onLogMeal={(m) => done(run(engine, logMeal(m, { ...when(), meal }), onUndoable))}
             onScan={() => push({ kind: 'scan', pick })}
@@ -161,10 +168,8 @@ function AddFood({ first, meal, day, close }: { first: Page; meal: string; day?:
             if (sameQty && m === page.rec.meal) { onClose(); return; }
             // only the meal moved: the logged numbers stay exactly as they were
             if (sameQty) { done(run(engine, changeFood(page.rec, { meal: m }), onUndoable)); return; }
-            // a food changeFood can't find again (rebuilt from the log: an old import, an online product) is passed in
-            const own = itemFoods(records);
-            const rebuilt = !foodById(page.food.id) && !own.some((f) => f.id === page.food.id);
-            done(run(engine, changeFood(page.rec, { qty, meal: m, ...(rebuilt ? { food: page.food } : {}) }, { foods: own }), onUndoable));
+            // a food rebuilt from the log (an old import, an online product, an own food changed since) is passed in
+            done(run(engine, changeFood(page.rec, { qty, meal: m, ...(page.rebuilt ? { food: page.food } : {}) }, { foods: itemFoods(records) }), onUndoable));
           }} />;
       }
       case 'scan':

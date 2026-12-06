@@ -41,7 +41,7 @@ export function Search({ look, records, ctx, pickOnly, onPick, onQuickLog, onLog
   // several foods or an amount in what was typed: read it as words and offer to log them together
   const words = useMemo(() => (!pickOnly && /\d|\b(og|and|to|tre|two|three|en|et|a|an)\b|,/i.test(query) ? readFood(query, { boost: ctx.boost, extra: ctx.extra }) : null), [query, ctx, pickOnly]);
   const ready = words ? readyItems(words) : [];
-  const showWords = !!words && words.picks.length > 0 && (words.picks.length > 1 || words.picks.some((p) => p.qty));
+  const showWords = !!words && words.picks.length > 0 && (words.picks.length + words.unread.length > 1 || words.picks.some((p) => p.qty));
 
   const lookOnline = () => {
     abort.current?.abort();
@@ -62,7 +62,7 @@ export function Search({ look, records, ctx, pickOnly, onPick, onQuickLog, onLog
 
   type Item = { key: string; kind: 'food'; food: Food; usual: boolean } | { key: string; kind: 'item'; item: FoodItem };
   // several foods read from words: the card is the answer, a search for the whole sentence is only noise
-  const several = showWords && words!.picks.length > 1;
+  const several = showWords && words!.picks.length + words!.unread.length > 1;
   const data: Item[] = several ? [] : query
     ? [...hits, ...online.foods.filter((f) => !hits.some((h) => h.id === f.id))].map((food) => ({ key: food.id, kind: 'food' as const, food, usual: usualIds.has(food.id) }))
     : tab === 'usual' ? ctx.usual.slice(0, 40).map((u) => ({ key: u.food.id, kind: 'food' as const, food: u.food, usual: true }))
@@ -97,7 +97,7 @@ export function Search({ look, records, ctx, pickOnly, onPick, onQuickLog, onLog
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag"
         contentContainerStyle={{ paddingHorizontal: 12, paddingBottom: 120 }}
-        ListHeaderComponent={showWords ? <Words picks={words!.picks} ready={ready} look={look} onLog={() => onLogWords(ready)} onPick={onPick} onLookFor={setQ} /> : undefined}
+        ListHeaderComponent={showWords ? <Words picks={words!.picks} unread={words!.unread} ready={ready} look={look} onLog={() => onLogWords(ready)} onPick={onPick} onLookFor={setQ} /> : undefined}
         ListEmptyComponent={empty ? <Text style={[styles.empty, { color: ink.soft }]}>{empty}</Text> : undefined}
         renderItem={({ item }) => item.kind === 'food'
           ? <FoodRow food={item.food} look={look} onPress={() => onPick(item.food)} onAdd={item.usual && !pickOnly ? () => onQuickLog(item.food) : undefined} records={records} />
@@ -172,7 +172,7 @@ function ItemRow({ item, look, onPress, onLongPress }: { item: FoodItem; look: F
 }
 
 /** "200 g skyr og to æg": each part as it was read, with what's sure and what needs a pick. */
-function Words({ picks, ready, look, onLog, onPick, onLookFor }: { picks: FoodPick[]; ready: LogItem[]; look: FoodLook; onLog: () => void; onPick: (f: Food) => void; onLookFor: (q: string) => void }) {
+function Words({ picks, unread, ready, look, onLog, onPick, onLookFor }: { picks: FoodPick[]; unread: string[]; ready: LogItem[]; look: FoodLook; onLog: () => void; onPick: (f: Food) => void; onLookFor: (q: string) => void }) {
   const ink = look.ink;
   return (
     <Animated.View entering={FadeIn.duration(180)} style={[styles.words, { borderColor: ink.track }]}>
@@ -189,7 +189,16 @@ function Words({ picks, ready, look, onLog, onPick, onLookFor }: { picks: FoodPi
           ) : <Text style={[styles.rowSub, { color: ink.soft }]}>{p.qty ? qtyText(p) : ''}{p.estimated ? ' · about' : ''}</Text>}
         </View>
       ))}
-      {ready.length ? <Button ink={ink} label={ready.length === picks.length ? `Log ${ready.length === 1 ? 'it' : `all ${ready.length}`}` : `Log the ${ready.length} that are sure`} onPress={onLog} style={{ marginTop: 10, height: 48 }} /> : null}
+      {/* words not read as a food ("kaffe" in "200 g skyr og kaffe"): shown, never dropped without a word */}
+      {unread.map((u, i) => (
+        <View key={`u${i}`} style={styles.wordRow}>
+          <Text style={[styles.rowName, { color: ink.ink, flex: 1 }]} numberOfLines={1}>{u}</Text>
+          <Press label={`Search for ${u}`} onPress={() => onLookFor(u)}>
+            <Text style={[styles.rowSub, styles.ask, { color: look.meter.near }]}>not read, search</Text>
+          </Press>
+        </View>
+      ))}
+      {ready.length ? <Button ink={ink} label={ready.length === picks.length + unread.length ? `Log ${ready.length === 1 ? 'it' : `all ${ready.length}`}` : `Log the ${ready.length} that are sure`} onPress={onLog} style={{ marginTop: 10, height: 48 }} /> : null}
     </Animated.View>
   );
 }
