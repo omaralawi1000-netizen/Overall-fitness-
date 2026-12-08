@@ -24,8 +24,8 @@ export function occurrence(c: Command): string {
   switch (c.kind) {
     case 'logMeal': return `meal:${c.day}:${c.slot}:${c.meal}`;
     case 'start': return `start:${c.sessionId}`;
-    case 'doneSet': return `set:${c.workoutId}:${c.set}`;
-    case 'skipRest': return `rest:${c.workoutId}:${c.afterSet}`;
+    case 'doneSet': return `set:${c.workoutId}:${c.setId}`;
+    case 'skipRest': return `rest:${c.workoutId}:${c.afterSetId}`;
     default: return `${c.kind}:${c.workoutId}`;
   }
 }

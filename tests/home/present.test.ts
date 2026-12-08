@@ -67,8 +67,8 @@ describe('the presenter', () => {
   });
 
   it('names every occurrence apart', () => {
-    expect(occurrence({ kind: 'doneSet', workoutId: 'pull-3', set: 3, lift: 'Rows', kg: 64, reps: 8 }))
-      .not.toBe(occurrence({ kind: 'doneSet', workoutId: 'pull-3', set: 4, lift: 'Rows', kg: 64, reps: 8 }));
+    expect(occurrence({ kind: 'doneSet', workoutId: 'pull-3', setId: 's3', set: 3, lift: 'Rows', kg: 64, reps: 8 }))
+      .not.toBe(occurrence({ kind: 'doneSet', workoutId: 'pull-3', setId: 's4', set: 4, lift: 'Rows', kg: 64, reps: 8 }));
     expect(occurrence({ kind: 'logMeal', day: 3, slot: 'lunch', meal: 'Chicken wrap', portion: '1 wrap', protein: 42 }))
       .not.toBe(occurrence({ kind: 'logMeal', day: 4, slot: 'lunch', meal: 'Chicken wrap', portion: '1 wrap', protein: 42 }));
   });
