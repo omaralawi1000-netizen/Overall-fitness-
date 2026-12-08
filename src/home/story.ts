@@ -149,8 +149,8 @@ export function home(f: Facts, l: Lang = 'en'): Home {
     return { story: 'first', line: l === 'en' ? 'Tell the Coach what you | ate or trained today.' : 'Fortæl Coachen, hvad du | har spist eller trænet i dag.' };
   }
 
-  // A session due now (30 min before to 2 h after its time). With two due, the one closest to its start wins.
-  const due = open.filter((s) => s.id !== f.running?.id && now >= s.at - 30 && now < s.at + 120).sort((a, b) => Math.abs(a.at - now) - Math.abs(b.at - now))[0];
+  // A session due now (30 min before to 2 h after its time, across midnight). With two due, the one closest to its start wins.
+  const due = f.sessions.filter((s) => !s.done && !s.cancelled && s.id !== f.running?.id && now >= s.at - 30 && now < s.at + 120).sort((a, b) => Math.abs(a.at - now) - Math.abs(b.at - now))[0];
 
   // 1. A workout is running: the pill is the workout, nothing else. A lift left idle 45+ min yields to the night and to
   // a session that is due now (it waits in Train).
@@ -332,7 +332,7 @@ export function home(f: Facts, l: Lang = 'en'): Home {
   // 12. At most one Coach notice a day, in a quiet moment.
   // Two facts: this notice was delivered (any day), and today's one notice is used (by any notice).
   const delivered = (id: string) => Object.entries(f.seen).some(([k, v]) => k.startsWith('notice@') && k.endsWith(`:${id}`) && v !== f.visit);
-  const usedToday = Object.entries(f.seen).some(([k, v]) => k.startsWith(`notice@${today}:`) && v !== f.visit);
+  const usedToday = Object.entries(f.seen).some(([k, v]) => k.startsWith(`notice@${today}:`) && (v !== f.visit || !k.endsWith(`:${f.notice?.id}`)));
   if (f.notice && !delivered(f.notice.id) && !usedToday) {
     const n = f.notice.num;
     return { story: 'notice', line: w(f.notice.line), seenKey: `notice@${today}:${f.notice.id}`,

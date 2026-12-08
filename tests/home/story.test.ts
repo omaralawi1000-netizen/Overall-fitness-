@@ -401,4 +401,18 @@ describe('when the day goes differently', () => {
     const f = thursday(T(THU, 12, 0), { sessions: [{ ...pull(THU), at: T(THU, 13, 0) }], fixed: [], food: { ...thursday(0).food, proteinLogged: 38, logged: ['breakfast'] } });
     expect(flat(both(f).line)).toBe('Pull is in 1 hour. Good time for lunch.');
   });
+
+  it('start windows cross midnight', () => {
+    const late = { id: 'late', name: { en: 'Late lift', da: 'Sent løft' }, at: T(FRI, 0, 15), minutes: 45 };
+    const f = thursday(T(THU, 23, 50), { sessions: [pull(THU, { done: true }), late], sleep: { ...thursday(0).sleep, bedtime: T(FRI, 2) } });
+    expect(both(f).pill?.cmd).toEqual({ kind: 'start', sessionId: 'late' });
+  });
+
+  it('a second notice in the same visit does not slip through', () => {
+    const f = thursday(T(FRI, 16, 0), { fixed: [], sessions: [], food: { ...thursday(0).food, usual: [] }, sleep: { bedtime: T(FRI, 23, 30) },
+      seen: { [`notice@${FRI}:n1`]: 'v1' }, visit: 'v1',
+      notice: { id: 'n2', line: { en: 'Bench is up 5 kg this month.', da: 'Bænk er 5 kg op denne måned.' } } });
+    expect(both(f).story).not.toBe('notice');
+    expect(both({ ...f, seen: { [`notice@${FRI}:n2`]: 'v1' } }).story).toBe('notice'); // the one he is looking at stays
+  });
 });
