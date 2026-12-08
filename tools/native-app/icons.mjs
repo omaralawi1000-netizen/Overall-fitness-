@@ -19,11 +19,14 @@ const ICONS = {
   // the app shell (ui/TabBar, ui/Screen)
   back: line('M15 5 8 12l7 7'),
   plus: line('M12 5v14M5 12h14'),
-  home: line('M4 11 12 4.5l8 6.5v8.5a.5.5 0 0 1-.5.5H15v-6H9v6H4.5a.5.5 0 0 1-.5-.5V11Z'),
-  train: line('M3 10v4M6.5 7v10M17.5 7v10M21 10v4M6.5 12h11'),
-  food: line('M7 3v7.5M4.5 3v5a2.5 2.5 0 0 0 5 0V3M7 10.5V21M17 21V3c-2.2 1.6-3.4 4.4-3.4 7.6 0 1.4.9 2.4 3.4 2.4'),
-  you: `<circle cx="12" cy="8" r="3.6" fill="none" stroke="#000" stroke-width="1.8"/>` + line('M5 20.2c1.2-3.6 3.9-5.6 7-5.6s5.8 2 7 5.6'),
-  coach: line('M11 3.5c.7 4.4 2.6 6.3 7 7-4.4.7-6.3 2.6-7 7-.7-4.4-2.6-6.3-7-7 4.4-.7 6.3-2.6 7-7Z') + line('M18.5 15.5c.3 1.6 1 2.3 2.5 2.5-1.5.3-2.2 1-2.5 2.5-.3-1.5-1-2.2-2.5-2.5 1.5-.2 2.2-.9 2.5-2.5Z'),
+  // the bar and the top right (docs/DESIGN.md 7), the same drawings as the home plan's frames (8 Dec)
+  home: line('M4 10.5 12 4l8 6.5V19a1 1 0 0 1-1 1h-4.5v-5.5h-5V20H5a1 1 0 0 1-1-1z'),
+  train: line('M6.5 7v10M3.5 9.5v5M17.5 7v10M20.5 9.5v5M6.5 12h11'),
+  food: line('M7 3v7a2 2 0 0 0 4 0V3M9 10v11M17 21V3c-2 1.5-3 4-3 7.5V13h3'),
+  health: line('M2.5 12.5h4.2l2.2-5.5 4.2 11 2.6-7 1.4 1.5h4.4'),
+  you: `<circle cx="12" cy="8.2" r="3.6" fill="none" stroke="#000" stroke-width="1.8"/>` + line('M5 20c1.1-3.6 3.8-5.4 7-5.4s5.9 1.8 7 5.4'),
+  // the Coach button: a voice's waveform (the Coach is spoken to as much as written to)
+  coach: line('M5 10.5v3M9 7v10M13 4.5v15M17 8v8M21 10.5v3'),
 };
 
 const browser = await pw.chromium.launch(process.env.CHROME ? { executablePath: process.env.CHROME } : {});

@@ -5,12 +5,12 @@
 import { useSyncExternalStore, type ReactNode } from 'react';
 import { openCoach as coach } from './coach/open';
 
-// The tab set is not settled (Omar, 6 Dec, wants a Health section; docs/native-app.md). To change it, edit this list and
-// the names; the tab bar sizes itself to how many there are, App.tsx gives each one its screen, and ui/Icon.tsx draws
-// an icon with the same name.
-export const TABS = ['home', 'train', 'food', 'you'] as const;
+// The four tabs of docs/DESIGN.md section 7: Home, Train, Food, Health (his Health section, 6 Dec). You (profile, goals,
+// units, backup, settings) is a page pushed from the glyph at the top right, not a tab. The tab bar sizes itself to how
+// many there are, App.tsx gives each one its screen, and ui/Icon.tsx draws an icon with the same name.
+export const TABS = ['home', 'train', 'food', 'health'] as const;
 export type Tab = (typeof TABS)[number];
-export const TAB_NAMES: Record<Tab, string> = { home: 'Home', train: 'Train', food: 'Food', you: 'You' };
+export const TAB_NAMES: Record<Tab, string> = { home: 'Home', train: 'Train', food: 'Food', health: 'Health' };
 
 /** A screen pushed on top of the tabs. It slides in from the right and goes back with a swipe from the left. */
 export interface Pushed { id: number; render: () => ReactNode }
@@ -87,6 +87,8 @@ export interface Jobs {
   openFood: (meal?: string) => void;
   /** log today's weight */
   weighIn: () => void;
+  /** open You (profile, goals, units, backup, settings) on top of the tab that shows */
+  openYou: () => void;
 }
 const jobs: Partial<Jobs> = {};
 /** A part says which jobs it does. Returns the call that takes them back (for a screen that unmounts). */
@@ -96,5 +98,6 @@ export function provide(j: Partial<Jobs>): () => void {
 }
 export const startWorkout = (routineId?: string) => { if (jobs.startWorkout) jobs.startWorkout(routineId); else go('train'); };
 export const openFood = (meal?: string) => { go('food'); jobs.openFood?.(meal); };
-export const weighIn = () => { if (jobs.weighIn) jobs.weighIn(); else go('you'); };
+export const openYou = () => jobs.openYou?.();
+export const weighIn = () => { if (jobs.weighIn) jobs.weighIn(); else openYou(); };
 export const openCoach = () => coach();

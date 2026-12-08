@@ -12,8 +12,9 @@ export type { Ink, Part, Tone };
 
 /** Sizes in dp. */
 export const SIZE = {
-  /** the floating tab bar: its height and its gap above the phone's own bottom inset */
-  tabBar: 64, tabGap: 10,
+  /** the floating tab bar: its height and its gap above the phone's own bottom inset (DESIGN.md 7: 62 high, about 28
+   * above the screen's edge with the gesture bar) */
+  tabBar: 62, tabGap: 6,
   /** side margin of every page */
   side: 16,
   /** the page title before it shrinks into the bar at the top */
@@ -33,7 +34,7 @@ export const TYPE = {
   body: { fontFamily: F.regular, fontSize: 16, lineHeight: 22 },
   label: { fontFamily: F.medium, fontSize: 14, letterSpacing: -0.1 },
   small: { fontFamily: F.regular, fontSize: 13, lineHeight: 18 },
-  tab: { fontFamily: F.medium, fontSize: 11, letterSpacing: 0.1 },
+  tab: { fontFamily: F.medium, fontSize: 12, letterSpacing: 0.06 },
   /** big numbers (40 and up) are thin; smaller ones use `body` with tabular-nums */
   number: { fontFamily: F.thin, fontVariant: ['tabular-nums' as const] },
 } as const;
@@ -78,13 +79,37 @@ export function setHomeGlass(tone: Tone | null) {
 }
 const subscribeGlass = (l: () => void) => { glassListeners.add(l); return () => { glassListeners.delete(l); }; };
 
+/**
+ * The glass of docs/DESIGN.md section 3 over the home's live place: light frost with dark ink by day, smoked with white
+ * ink after dusk. The bar and the Coach button are one step quieter than the pill. Over the home they sit on the place's
+ * own frost (the page blurs the picture under the horizon), so they are a fill, an edge and a shadow, never a second blur.
+ */
+export const HOME_GLASS = {
+  light: {
+    pill: 'rgba(250,251,253,0.66)', bar: 'rgba(250,251,253,0.58)', on: 'rgba(13,26,44,0.12)',
+    ink: '#0d1a2c', soft: 'rgba(13,26,44,0.82)', button: '#0d1a2c', buttonInk: '#ffffff',
+    edge: 'inset 0px 1px 0px rgba(255,255,255,0.85), inset 0px 0px 0px 0.5px rgba(255,255,255,0.42)',
+    shadow: '0px 1px 2px rgba(20,40,60,0.06), 0px 12px 30px -8px rgba(20,40,60,0.20)',
+    lift: '0px 2px 4px rgba(0,4,16,0.12), 0px 20px 40px -12px rgba(0,4,16,0.42)',
+  },
+  dark: {
+    pill: 'rgba(16,20,42,0.44)', bar: 'rgba(16,20,42,0.34)', on: 'rgba(255,255,255,0.14)',
+    ink: '#ffffff', soft: 'rgba(255,255,255,0.80)', button: '#ffffff', buttonInk: '#0d1a2c',
+    edge: 'inset 0px 1px 0px rgba(255,255,255,0.24), inset 0px 0px 0px 0.5px rgba(255,255,255,0.08)',
+    shadow: '0px 1px 2px rgba(0,4,16,0.10), 0px 14px 34px -10px rgba(0,4,16,0.46)',
+    lift: '0px 2px 4px rgba(0,4,16,0.12), 0px 20px 40px -12px rgba(0,4,16,0.42)',
+  },
+} as const;
+export type HomeGlass = (typeof HOME_GLASS)[Tone];
+
 /** The tab bar's and the note's glass and ink: the home's glass while the home shows, the page's otherwise. */
-export function useBarLook(): { bar: Look['bar']; ink: Ink } {
+export function useBarLook(): { bar: Look['bar']; ink: Ink; home: HomeGlass | null } {
   const look = useLook();
   const { tab, stack } = useNav();
   const glass = useSyncExternalStore(subscribeGlass, () => homeGlass);
-  const tone = tab === 'home' && !stack.length && glass ? glass : look.tone;
-  return { bar: BAR[tone], ink: INK[tone] };
+  const onHome = tab === 'home' && !stack.length && glass != null;
+  const tone = onHome ? glass : look.tone;
+  return { bar: BAR[tone], ink: INK[tone], home: onHome ? HOME_GLASS[glass] : null };
 }
 
 function lookFor(sky: Sky): Look {
