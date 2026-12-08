@@ -1,17 +1,22 @@
-// Stage 0, checkpoint 2: the backup rehearsals on an emulator (MASTER-PLAN.md section 9: E9a; E9c and E8a build on it).
-//   node tools/native-app/data-proof.mjs emulator-5590 e9a <test-build.apk>
+// Stage 0, checkpoint 2: the backup rehearsals on an emulator (MASTER-PLAN.md section 9: E9a, E9c, E8a).
+//   node tools/native-app/data-proof.mjs emulator-5590 e9a|e9c <test-build.apk>
+//   node tools/native-app/data-proof.mjs emulator-5590 e8a <test-build.apk> <phone-build.apk> <export-only-update.apk>
 // Needs an emulator with root (adb root) and a test build (it has the proof runner, src/native/data/proofRunner.ts).
-// Emulators only: it uninstalls and reinstalls the test app. Inputs: D:\aven2-build\proofs\data\ (made by
-// tests/engine/proof-data.test.ts with AVEN_WRITE_PROOF_DATA=1). Results go to D:\aven2-build\proofs\.
+// Emulators only: it uninstalls and reinstalls the apps. Inputs: D:\aven2-build\proofs\data\ (made by
+// tests/engine/proof-data.test.ts with AVEN_WRITE_PROOF_DATA=1; E8a's phone-build folder with the phone build's own
+// engine, see docs/native-app.md "E8a"). Results go to D:\aven2-build\proofs\.
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
 
 const SDK = process.env.ANDROID_HOME || join(process.env.LOCALAPPDATA || '', 'Android', 'Sdk');
 const ADB = join(SDK, 'platform-tools', 'adb.exe');
-const PKG = 'dev.aven2.test';
-const [serial, gate = 'e9a', apk] = process.argv.slice(2);
-if (!/^emulator-\d+$/.test(serial || '')) { console.error('Give an emulator serial (emulator-NNNN): this uninstalls the test app.'); process.exit(1); }
+const TEST = 'dev.aven2.test';
+const PHONE = 'dev.aven2.app';
+let PKG = TEST;
+const [serial, gate = 'e9a', apk, phoneApk, updateApk] = process.argv.slice(2);
+if (!/^emulator-\d+$/.test(serial || '')) { console.error('Give an emulator serial (emulator-NNNN): this uninstalls the apps on it.'); process.exit(1); }
 const OUT = process.env.AVEN_PROOF_DIR || 'D:\\aven2-build\\proofs';
 const DATA = join(OUT, 'data');
 const RUN = join(OUT, `data-proof-${gate}-${new Date().toISOString().replace(/[:.]/g, '-')}`);
@@ -23,16 +28,16 @@ function adb(...args) {
   return (r.stdout || '') + (r.stderr || '');
 }
 const sh = (cmd) => adb('shell', cmd).trim();
-const PROOF = `/data/data/${PKG}/files/proof`;
+const proofDir = () => `/data/data/${PKG}/files/proof`;
 
 /** Put a file into the app's own proof folder, owned and labelled as the app's (root on the emulator). */
 function push(local, name) {
   adb('push', local, `/data/local/tmp/${name}`);
   const uid = sh(`stat -c %u /data/data/${PKG}`);
-  sh(`mkdir -p ${PROOF} && cp /data/local/tmp/${name} ${PROOF}/${name} && chown -R ${uid}:${uid} ${PROOF} && restorecon -R ${PROOF} && rm /data/local/tmp/${name}`);
+  sh(`mkdir -p ${proofDir()} && cp /data/local/tmp/${name} ${proofDir()}/${name} && chown -R ${uid}:${uid} ${proofDir()} && restorecon -R ${proofDir()} && rm /data/local/tmp/${name}`);
 }
 function pull(name, local) {
-  const r = spawnSync(ADB, ['-s', serial, 'exec-out', `cat ${PROOF}/${name}`], { maxBuffer: 256 << 20 });
+  const r = spawnSync(ADB, ['-s', serial, 'exec-out', `cat ${proofDir()}/${name}`], { maxBuffer: 256 << 20 });
   writeFileSync(local, r.stdout);
   return local;
 }
@@ -42,22 +47,22 @@ function ask(action, file) {
   const id = `q${Date.now()}-${n++}`;
   const tmp = join(RUN, 'request.json');
   writeFileSync(tmp, JSON.stringify({ id, action, file }));
-  sh(`rm -f ${PROOF}/result.json`);
+  sh(`rm -f ${proofDir()}/result.json`);
   push(tmp, 'request.json');
   sh('input keyevent KEYCODE_HOME');
   sleep(800);
   sh(`am start -W -n ${PKG}/dev.aven2.app.MainActivity`);
   for (let i = 0; i < 120; i++) {
     sleep(1000);
-    const t = sh(`cat ${PROOF}/result.json 2>/dev/null`);
+    const t = sh(`cat ${proofDir()}/result.json 2>/dev/null`);
     if (t.startsWith('{')) { const r = JSON.parse(t); if (r.id === id) return r; }
   }
   throw new Error(`no answer to ${action} ${file}`);
 }
-function cleanInstall() {
-  if (!apk || !existsSync(apk)) throw new Error('Give the test build\'s .apk as the third argument.');
+function cleanInstall(file = apk) {
+  if (!file || !existsSync(file)) throw new Error(`No build at ${file}.`);
   adb('uninstall', PKG);
-  const r = adb('install', apk);
+  const r = adb('install', file);
   if (!/Success/.test(r)) throw new Error(`install: ${r}`);
   sh(`pm grant ${PKG} android.permission.POST_NOTIFICATIONS`);
   sh('wm dismiss-keyguard');
@@ -112,7 +117,130 @@ function e9a() {
   check('E9a: the counts per kind are the same', JSON.stringify(f1.counts) === JSON.stringify(f2.counts), { before: f1.counts, after: f2.counts });
 }
 
-const gates = { e9a };
+// ---- shared by E9c and E8a ----------------------------------------------------------------------------------
+const SQL = () => `/data/data/${PKG}/files/SQLite`;
+/** Put a database file into the app's SQLite folder before it opens it (the app is stopped first). */
+function seedDb(local, name) {
+  sh(`am force-stop ${PKG}`);
+  adb('push', local, `/data/local/tmp/${name}`);
+  const uid = sh(`stat -c %u /data/data/${PKG}`);
+  sh(`mkdir -p ${SQL()} && rm -f ${SQL()}/${name} ${SQL()}/${name}-wal ${SQL()}/${name}-shm && cp /data/local/tmp/${name} ${SQL()}/${name} && chown -R ${uid}:${uid} ${SQL()} && restorecon -R ${SQL()} && rm /data/local/tmp/${name}`);
+}
+/** The Coach's store item by item: every key, and every message of the conversation by id and text. */
+function sameCoach(a = {}, b = {}) {
+  const keys = [...new Set([...Object.keys(a), ...Object.keys(b)])].sort();
+  const differ = keys.filter((k) => a[k] !== b[k]);
+  const msgs = (x) => JSON.parse(x?.['a2:coach.msgs'] ?? '[]');
+  const ma = msgs(a), mb = msgs(b);
+  const lost = ma.filter((m) => !mb.some((n) => n.id === m.id && n.text === m.text && n.role === m.role)).map((m) => m.id);
+  return { same: !differ.length && !lost.length && ma.length === mb.length, keys, differ, messages: [ma.length, mb.length], lost };
+}
+const logLines = (tag) => adb('logcat', '-d', '-s', 'ReactNativeJS:V').split('\n').filter((l) => l.includes(tag));
+
+// ---- E9c: the expanded backup file ----------------------------------------------------------------------------
+// The written list (MASTER-PLAN.md E9c): every kind of record, the Coach's conversation (with its ratings and spend),
+// memory and ping history (records: memory, coachItem), settings (record), photos (none in the app yet).
+function e9c() {
+  const made = join(DATA, 'made-up-aven2.json');
+  const coachDb = join(DATA, 'phone-build', 'aven2-coach.db');
+  for (const f of [made, coachDb]) if (!existsSync(f)) throw new Error(`No ${f}.`);
+  cleanInstall();
+  // the made-up records and a Coach conversation, as a phone that has been used would hold them
+  push(made, 'made-up.json');
+  const setup = ask('in', 'made-up.json');
+  check('E9c: the made-up records brought in', setup.ok, setup);
+  seedDb(coachDb, 'aven2-coach.db');
+  // a workout the core ran: start and set 1 go into history on open; set 2 is held back (the blocked line)
+  const w = `e9c-${Date.now()}`;
+  const sets = [1, 2, 3].map((i) => ({ id: `${w}-s${i}`, slotId: 'x0', exerciseId: 'bench-press', exercise: 'Bench press', type: 'working', plan: { kg: 80, reps: 8 }, restSec: 0 }));
+  const door = (request) => sh(`content call --uri content://${TEST}.coretest --method send --arg '${JSON.stringify(request)}'`);
+  const req = (command, params, forRev) => ({ requestId: `e9c-${Date.now()}-${n++}`, command, source: 'screen', workoutId: w, forRev, params });
+  door(req('workout.start', { title: 'Push', sets }, 0));
+  door(req('set.done', { setId: sets[0].id }, 1));
+  sh('logcat -c');
+  sh(`am start -W -n ${PKG}/dev.aven2.app.MainActivity`);
+  sleep(6000);
+  const rec = logLines('[aven-core] recorded').at(-1) ?? '';
+  check('E9c: the start and set 1 went into history on open', /"through":2/.test(rec), rec.slice(rec.indexOf('{')).slice(0, 300));
+  push(join(RUN, 'request.json'), 'hold-recording'); // any file: while it is there, a test build leaves lines unrecorded
+  door(req('set.done', { setId: sets[1].id }, 2));
+  const out1 = ask('out', 'full-1.json');
+  const f1 = read(pull('full-1.json', join(RUN, 'full-1.json')));
+  check('E9c: the file carries the Coach store, all four keys', out1.ok && sameCoach(f1.extras?.coach, f1.extras?.coach).keys.length === 4, out1.coachKeys);
+  check('E9c: the file carries the held line, with history at line 2', f1.extras?.journal?.lines?.length >= 1 && f1.extras?.journal?.after?.[w] === 2, { lines: f1.extras?.journal?.lines?.length, after: f1.extras?.journal?.after });
+  check('E9c: every kind of record is in the file', ['session', 'slot', 'set', 'exercise', 'activity', 'routine', 'plan', 'food', 'dayNote', 'water', 'bodyweight', 'measurement', 'sleep', 'healthDay', 'memory', 'coachItem', 'settings', 'foodItem'].every((k) => f1.counts[k] > 0), f1.counts);
+  // a clean install takes it in
+  cleanInstall();
+  push(join(RUN, 'full-1.json'), 'full-1.json');
+  const back = ask('in', 'full-1.json');
+  check('E9c: the file comes in on a clean install; the Coach conversation comes back', back.ok && /came back/.test(back.note ?? ''), back);
+  check('E9c: the held line is replayed into history, after where history stood', back.journal?.[w]?.through === 3, back.journal);
+  const out2 = ask('out', 'full-2.json');
+  const f2 = read(pull('full-2.json', join(RUN, 'full-2.json')));
+  const c = compare(f1, f2, ['updatedAt']);
+  const s2 = f2.records.find((r) => r.kind === 'set' && r.id === sets[1].id);
+  check('E9c: every record is back; the only change is set 2 done (from the replayed line)', c.missing.length === 0 && c.extra.length === 0 && c.changed <= 2 && !!s2?.done, { ...c, s2done: s2?.done ?? null });
+  check('E9c: the Coach conversation is back, item by item', sameCoach(f1.extras?.coach, f2.extras?.coach).same, sameCoach(f1.extras?.coach, f2.extras?.coach));
+  // the same file again: nothing doubled, and the conversation here is kept
+  push(join(RUN, 'full-1.json'), 'full-1.json');
+  const again = ask('in', 'full-1.json');
+  const out3 = ask('out', 'full-3.json');
+  const f3 = read(pull('full-3.json', join(RUN, 'full-3.json')));
+  const workoutSets = (f) => f.records.filter((r) => r.kind === 'set' && sets.some((s) => s.id === r.id) && !r.deleted).length;
+  check('E9c: the same file twice doubles nothing', JSON.stringify(f3.counts) === JSON.stringify(f2.counts) && workoutSets(f3) === workoutSets(f2), { again: again.status, note: again.note, sets: [workoutSets(f2), workoutSets(f3)] });
+  // an export cut short: a half file, and a whole-looking file with records missing, are both refused and change nothing
+  const text = readFileSync(join(RUN, 'full-1.json'), 'utf8');
+  writeFileSync(join(RUN, 'half.json'), text.slice(0, Math.floor(text.length / 2)));
+  const short = JSON.parse(text); short.records = short.records.slice(0, Math.floor(short.records.length / 2));
+  writeFileSync(join(RUN, 'short.json'), JSON.stringify(short));
+  for (const f of ['half.json', 'short.json']) {
+    push(join(RUN, f), f);
+    const r = ask('in', f);
+    check(`E9c: a cut-short file (${f}) is refused, with a reason`, r.ok === false && Array.isArray(r.lines) && r.lines.length > 0, r);
+  }
+  const out4 = ask('out', 'full-4.json');
+  check('E9c: the refused files changed nothing', JSON.stringify(out4.counts) === JSON.stringify(f3.counts), { before: f3.counts, after: out4.counts });
+}
+
+// ---- E8a: the move, as the real chain --------------------------------------------------------------------------
+function e8a() {
+  const dir = join(DATA, 'phone-build');
+  for (const f of [phoneApk, updateApk]) if (!f || !existsSync(f)) throw new Error('Give the phone build and the export-only update as the fourth and fifth arguments.');
+  // 1. the build as installed on his phone today, holding realistic data (made with that build's own engine)
+  PKG = PHONE;
+  cleanInstall(phoneApk);
+  seedDb(join(dir, 'aven2.db'), 'aven2.db');
+  seedDb(join(dir, 'aven2-coach.db'), 'aven2-coach.db');
+  sh('logcat -c');
+  sh(`am start -W -n ${PKG}/dev.aven2.app.MainActivity`);
+  sleep(8000);
+  check('E8a: the phone\'s build opens its data and keeps running', !!sh(`pidof ${PKG}`), { crash: logLines('FATAL').slice(0, 3) });
+  // 2. the same-id update that adds the fuller export, installed over the top
+  const up = adb('install', '-r', updateApk);
+  check('E8a: the export-only update installs over the phone\'s build (same id, same key, higher number)', /Success/.test(up), up.trim().split('\n').at(-1));
+  // 3. the file out
+  const out = ask('out', 'move.json');
+  const f = read(pull('move.json', join(RUN, 'move.json')));
+  const db = new DatabaseSync(join(dir, 'aven2.db'), { readOnly: true });
+  const rows = db.prepare('select count(*) n from records').get().n; db.close();
+  const kv = new DatabaseSync(join(dir, 'aven2-coach.db'), { readOnly: true });
+  const coach = Object.fromEntries(kv.prepare('select key, value from storage').all().map((r) => [r.key, r.value])); kv.close();
+  check('E8a: the file holds every record the phone build held', out.ok && f.records.length === rows, { file: f.records.length, database: rows });
+  check('E8a: the file holds the Coach conversation, item by item', sameCoach(coach, f.extras?.coach).same, sameCoach(coach, f.extras?.coach));
+  // 4. the final app takes it in on a clean install
+  PKG = TEST;
+  cleanInstall(apk);
+  push(join(RUN, 'move.json'), 'move.json');
+  const inn = ask('in', 'move.json');
+  check('E8a: the final app takes the file in; the Coach conversation comes back', inn.ok && /came back/.test(inn.note ?? ''), inn);
+  const out2 = ask('out', 'after.json');
+  const g = read(pull('after.json', join(RUN, 'after.json')));
+  const c = compare(f, g, ['updatedAt']);
+  check('E8a: counts and contents equal, record for record', c.same && JSON.stringify(f.counts) === JSON.stringify(g.counts), c);
+  check('E8a: the Coach conversation equal, item by item', sameCoach(f.extras?.coach, g.extras?.coach).same, sameCoach(f.extras?.coach, g.extras?.coach));
+}
+
+const gates = { e9a, e9c, e8a };
 if (!gates[gate]) { console.error(`No gate ${gate}.`); process.exit(1); }
 try { gates[gate](); } catch (err) { check(`${gate}: ran to the end`, false, String(err)); }
 writeFileSync(join(RUN, 'results.json'), JSON.stringify({ serial, gate, apk, at: new Date().toISOString(), results }, null, 2));

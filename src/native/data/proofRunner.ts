@@ -1,8 +1,9 @@
 /**
- * Emulator rehearsal builds only (build-signed.mjs sets EXPO_PUBLIC_AVEN_PROOF for the test profile or --proof): lets the emulator rehearsals (E8a, E9a, E9c in
- * tools/native-app/data-proof.mjs) drive the app's real backup paths without tapping through screens. A request file
- * pushed into the app's own folder (proof/request.json) asks for one step: bring a file in the way "Bring in a backup"
- * does, or save one out the way the share sheet's file is made. The answer goes to proof/result.json and the log.
+ * Emulator rehearsal builds only (build-signed.mjs sets EXPO_PUBLIC_AVEN_PROOF for the test profile or --proof): lets the
+ * emulator rehearsals (E8a, E8c, E9a, E9c in tools/native-app/data-proof.mjs) drive the app's real backup paths without
+ * tapping through screens. A request file pushed into the app's own folder (proof/request.json) asks for one step: bring
+ * a file in the way "Bring in a backup" does, save one out the way the share sheet's file is made, or change one field
+ * of one record (E8c's recovery build writing). The answer goes to proof/result.json and the log.
  * Builds for Omar's phone are made without it, so this never runs there.
  */
 import { useEffect } from 'react';
@@ -23,11 +24,15 @@ async function step(): Promise<void> {
   if (busy || !dir.exists || !req.exists) return;
   busy = true;
   let out: Record<string, unknown>;
-  const r = JSON.parse(await req.text()) as { id: string; action: 'in' | 'out'; file: string };
+  const r = JSON.parse(await req.text()) as { id: string; action: 'in' | 'out' | 'edit'; file: string; target?: string; set?: Record<string, unknown> };
   req.delete();
   try {
     const e = await appEngine();
-    if (r.action === 'in') {
+    if (r.action === 'edit') {
+      // E8c: the recovery build writes to data a newer build changed (one field of one record, as a screen would)
+      const w = await e.commit({ type: 'proof', label: 'Rehearsal edit', ops: [{ op: 'update', id: String(r.target), set: r.set ?? {} }] });
+      out = { ok: w.status === 'saved', status: w.status, error: 'error' in w ? String(w.error) : undefined };
+    } else if (r.action === 'in') {
       const plan = await readBackupFile(e, await new File(dir, r.file).text(), { now: Date.now(), tz: deviceTz() });
       if (!plan.ok) out = { ok: false, lines: plan.lines };
       else {
