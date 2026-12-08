@@ -91,7 +91,7 @@ describe('a normal Thursday, replayed', () => {
 
   it('15:46 running, resting: rest time, next set, Skip (never an ambiguous Done)', () => {
     const h = both(thursday(T(THU, 15, 46), { running: { id: 'pull-3', name: { en: 'Pull', da: 'Pull' }, phase: 'rest', restLeftS: 72, restAfterSetId: 'rows-2', idleMin: 1, elapsedMin: 26,
-      next: { lift: { en: 'Rows', da: 'Roning' }, kg: 64, reps: 8, set: 3, of: 4 } } }));
+      next: { setId: 'rows-3', lift: { en: 'Rows', da: 'Roning' }, kg: 64, reps: 8, set: 3, of: 4 } } }));
     expect(h.story).toBe('running');
     expect(h.line).toBeUndefined();
     expect(h.num).toBeUndefined();
@@ -100,9 +100,9 @@ describe('a normal Thursday, replayed', () => {
 
   it('15:48 running, working: the set and Done', () => {
     const h = both(thursday(T(THU, 15, 48), { running: { id: 'pull-3', name: { en: 'Pull', da: 'Pull' }, phase: 'work', idleMin: 1, elapsedMin: 28,
-      next: { lift: { en: 'Rows', da: 'Roning' }, kg: 64, reps: 8, set: 3, of: 4 } } }));
+      next: { setId: 'rows-3', lift: { en: 'Rows', da: 'Roning' }, kg: 64, reps: 8, set: 3, of: 4 } } }));
     expect(h.pill).toMatchObject({ title: 'Rows · 64 kg × 8', detail: 'Set 3 of 4', button: 'Done' });
-    expect(h.pill?.cmd).toEqual({ kind: 'doneSet', workoutId: 'pull-3', set: 3, lift: 'Rows', kg: 64, reps: 8 });
+    expect(h.pill?.cmd).toEqual({ kind: 'doneSet', workoutId: 'pull-3', setId: 'rows-3', set: 3, lift: 'Rows', kg: 64, reps: 8 });
   });
 
   const afterPull = (now: number, seen: Record<string, string> = {}, visit = 'v1') => thursday(now, {
@@ -196,7 +196,7 @@ describe('when the day goes differently', () => {
 
   it('workout left open 45+ min: paused, Open (no Done on a stale set)', () => {
     const h = both(thursday(T(THU, 16, 50), { running: { id: 'pull-3', name: { en: 'Pull', da: 'Pull' }, phase: 'work', idleMin: 50, elapsedMin: 90,
-      next: { lift: { en: 'Rows', da: 'Roning' }, kg: 64, reps: 8, set: 3, of: 4 } } }));
+      next: { setId: 'rows-3', lift: { en: 'Rows', da: 'Roning' }, kg: 64, reps: 8, set: 3, of: 4 } } }));
     expect(h.pill).toMatchObject({ title: 'Pull is paused', detail: 'Last set 50 min ago', button: 'Open', cmd: { kind: 'open', workoutId: 'pull-3' } });
   });
 
@@ -323,16 +323,16 @@ describe('when the day goes differently', () => {
 
   it('a workout left running yields to the night', () => {
     const h = both(thursday(T(THU, 23, 45), { running: { id: 'pull-3', name: { en: 'Pull', da: 'Pull' }, phase: 'work', idleMin: 400, elapsedMin: 500,
-      next: { lift: { en: 'Rows', da: 'Roning' }, kg: 64, reps: 8, set: 3, of: 4 } } }));
+      next: { setId: 'rows-3', lift: { en: 'Rows', da: 'Roning' }, kg: 64, reps: 8, set: 3, of: 4 } } }));
     expect(h.story).toBe('asleep');
   });
 
   it('a 62.5 kg set shows 62.5 and Done records 62.5', () => {
     const h = both(thursday(T(THU, 15, 48), { running: { id: 'p', name: { en: 'Pull', da: 'Pull' }, phase: 'work', idleMin: 1, elapsedMin: 20,
-      next: { lift: { en: 'Rows', da: 'Roning' }, kg: 62.5, reps: 8, set: 1, of: 4 } } }));
+      next: { setId: 'rows-3', lift: { en: 'Rows', da: 'Roning' }, kg: 62.5, reps: 8, set: 1, of: 4 } } }));
     expect(h.pill?.title).toBe('Rows · 62.5 kg × 8');
     expect(plain(home(thursday(T(THU, 15, 48), { running: { id: 'p', name: { en: 'Pull', da: 'Pull' }, phase: 'work', idleMin: 1, elapsedMin: 20,
-      next: { lift: { en: 'Rows', da: 'Roning' }, kg: 62.5, reps: 8, set: 1, of: 4 } } }), 'da')).pill?.title).toBe('Roning · 62,5 kg × 8');
+      next: { setId: 'rows-3', lift: { en: 'Rows', da: 'Roning' }, kg: 62.5, reps: 8, set: 1, of: 4 } } }), 'da')).pill?.title).toBe('Roning · 62,5 kg × 8');
     expect(h.pill?.cmd).toMatchObject({ kg: 62.5 });
   });
 
@@ -393,7 +393,7 @@ describe('when the day goes differently', () => {
   it("a lift left open doesn't hide a session that is due now", () => {
     const wrestling = { id: 'wr', name: { en: 'Wrestling', da: 'Brydning' }, at: T(THU, 18), minutes: 90 };
     const h = both(thursday(T(THU, 17, 55), { sessions: [pull(THU, { done: true }), wrestling],
-      running: { id: 'pull-3', name: { en: 'Pull', da: 'Pull' }, phase: 'work', idleMin: 120, elapsedMin: 150, next: { lift: { en: 'Rows', da: 'Roning' }, kg: 64, reps: 8, set: 3, of: 4 } } }));
+      running: { id: 'pull-3', name: { en: 'Pull', da: 'Pull' }, phase: 'work', idleMin: 120, elapsedMin: 150, next: { setId: 'rows-3', lift: { en: 'Rows', da: 'Roning' }, kg: 64, reps: 8, set: 3, of: 4 } } }));
     expect(h.pill?.cmd).toEqual({ kind: 'start', sessionId: 'wr' });
   });
 
@@ -414,5 +414,18 @@ describe('when the day goes differently', () => {
       notice: { id: 'n2', line: { en: 'Bench is up 5 kg this month.', da: 'Bænk er 5 kg op denne måned.' } } });
     expect(both(f).story).not.toBe('notice');
     expect(both({ ...f, seen: { [`notice@${FRI}:n2`]: 'v1' } }).story).toBe('notice'); // the one he is looking at stays
+  });
+
+  it('bedtime names the day of a commitment that is not tomorrow', () => {
+    const f = thursday(T(FRI, 22, 40), { fixed: [{ start: T(FRI + 3, 7), label: { en: 'Work', da: 'Arbejde' }, busy: true }], sessions: [],
+      sleep: { lastWake: T(FRI, 8), bedtime: T(FRI, 23, 30) }, food: { ...thursday(0).food, usual: [] } });
+    expect(both(f).line).toBe('Bed by 23:30. Work on Monday at 07:00.');
+  });
+
+  it('the morning lasts across midnight for an early shift', () => {
+    const f = thursday(T(FRI, 0, 10), { fixed: [{ start: T(FRI, 1), label: { en: 'Work', da: 'Arbejde' }, busy: true }], sessions: [],
+      sleep: { lastWake: T(THU, 23), bedtime: T(THU, 21), lastNightMin: 5 * 60, usualMin: 7 * 60 + 20, nights: 30 }, food: { ...thursday(0).food, usual: [] } });
+    const h = both(f);
+    expect(h).toMatchObject({ story: 'morning', line: 'Work in 50 min.', num: { value: '5 h 00' } });
   });
 });
