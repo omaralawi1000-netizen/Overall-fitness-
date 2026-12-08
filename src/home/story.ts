@@ -149,9 +149,14 @@ export function home(f: Facts, l: Lang = 'en'): Home {
     return { story: 'first', line: l === 'en' ? 'Tell the Coach what you | ate or trained today.' : 'Fortæl Coachen, hvad du | har spist eller trænet i dag.' };
   }
 
-  // 1. A workout is running: the pill is the workout, nothing else. A stale one yields to the night (it waits in Train).
+  // A session due now (30 min before to 2 h after its time). With two due, the one closest to its start wins.
+  const due = open.filter((s) => s.id !== f.running?.id && now >= s.at - 30 && now < s.at + 120).sort((a, b) => Math.abs(a.at - now) - Math.abs(b.at - now))[0];
+
+  // 1. A workout is running: the pill is the workout, nothing else. A lift left idle 45+ min yields to the night and to
+  // a session that is due now (it waits in Train).
   const r = f.running;
-  if (r && (r.phase === 'practice' || !asleep)) {
+  const stale = r !== undefined && r.phase !== 'practice' && r.idleMin > 45;
+  if (r && (r.phase === 'practice' || !(stale && (asleep || due)))) {
     if (r.phase === 'practice') {
       return { story: 'running', pill: {
         title: w(r.name), detail: l === 'en' ? `In progress · ${r.elapsedMin}${NB}min` : `I gang · ${r.elapsedMin}${NB}min`,
@@ -178,13 +183,10 @@ export function home(f: Facts, l: Lang = 'en'): Home {
       cmd: { kind: 'doneSet', workoutId: r.id, set: n.set, lift: n.lift.en, kg: n.kg, reps: n.reps } } };
   }
 
-  // A session due now (30 min before to 2 h after its time). When two are, the on-time one wins over the overdue one.
-  const due = open.filter((s) => now >= s.at - 30 && now < s.at + 120).sort((a, b) => b.at - a.at)[0];
-
   // 2. Just trained: the result, once, for 90 minutes. Only when there is something to say, and not over a session
   // that is due now.
   const fin = f.finished;
-  if (fin && (fin.newPlace || fin.key) && !(due && due.at > fin.endedAt - 30) && now - fin.endedAt >= 0 && now - fin.endedAt < 90 && !shown(`result:${fin.id}`)) {
+  if (fin && (fin.newPlace || fin.key) && !due && now - fin.endedAt >= 0 && now - fin.endedAt < 90 && !shown(`result:${fin.id}`)) {
     const k = fin.key;
     const verdict = k && (k.best ? (l === 'en' ? 'new best' : 'ny rekord')
       : k.targetKg !== undefined ? `${l === 'en' ? 'target' : 'mål'} ${fmt(k.targetKg, l)}${NB}kg` : (l === 'en' ? 'today' : 'i dag'));
@@ -285,7 +287,8 @@ export function home(f: Facts, l: Lang = 'en'): Home {
     let line: string | undefined;
     if (soon && soon.at - now >= 60) {
       const h = Math.round((soon.at - now) / 60);
-      line = l === 'en' ? `${w(soon.name)} is in ${h} hours. | Good time for ${SLOT[meal.slot].en}.` : `${w(soon.name)} er om ${h} timer. | God tid til ${SLOT[meal.slot].da}.`;
+      const hrs = l === 'en' ? `${h} ${h === 1 ? 'hour' : 'hours'}` : `${h} ${h === 1 ? 'time' : 'timer'}`;
+      line = l === 'en' ? `${w(soon.name)} is in ${hrs}. | Good time for ${SLOT[meal.slot].en}.` : `${w(soon.name)} er om ${hrs}. | God tid til ${SLOT[meal.slot].da}.`;
     } else if (goal !== undefined && known && food.proteinLogged < goal && food.proteinLogged + meal.meal.protein >= goal
       && toCome.length === 1) {
       line = l === 'en' ? `This ${SLOT[meal.slot].en} gets you | to your protein goal.` : `Med ${SLOT_DA_DEF[meal.slot]} når du | dit proteinmål.`;
