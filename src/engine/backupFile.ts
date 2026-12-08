@@ -44,6 +44,7 @@ export async function readBackupFile(e: Engine, text: string, o: { now: number; 
     lines: [
       `An Aven 2 backup from ${madeAt(v.exportedAt, o.tz)} with ${v.summary}.`,
       `Will add ${v.newHere} and update ${v.newerInFile} that are newer in the file. The same: ${v.same}. Newer on this phone, kept: ${v.newerOnPhone}. Deleted on this phone, stays deleted: ${v.deletedOnPhone}.`,
+      ...(p.backup.extras?.coach && Object.keys(p.backup.extras.coach).length ? ['It also holds the Coach conversation, which comes back only if this phone has none yet.'] : []),
     ],
   };
 }

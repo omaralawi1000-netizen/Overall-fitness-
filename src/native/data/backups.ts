@@ -7,7 +7,9 @@ import { File, Paths } from 'expo-file-system';
 import * as Sharing from 'expo-sharing';
 import type { Engine } from '../../engine/engine';
 import { backupName, exportBackup } from '../../engine/backup';
-import { readBackupFile, type BackupPlan } from '../../engine/backupFile';
+import { bringIn, readBackupFile, type BackupPlan } from '../../engine/backupFile';
+import type { Result } from '../../engine/engine';
+import { bringInCoach, phoneExtras } from './backupExtras';
 import { deviceTz } from '../../engine/time';
 
 /** Null when Omar closed the picker. */
@@ -24,11 +26,18 @@ export async function pickBackup(e: Engine): Promise<BackupPlan | null> {
 
 /** Opens the share sheet with today's backup. Returns how many records went into it. */
 export async function shareBackup(e: Engine): Promise<number> {
-  const b = await exportBackup(e);
+  const b = await exportBackup(e, new Date(), phoneExtras);
   const f = new File(Paths.cache, backupName());
   if (f.exists) f.delete();
   f.create();
   await f.write(JSON.stringify(b));
   await Sharing.shareAsync(f.uri, { mimeType: 'application/json', dialogTitle: 'Save an Aven 2 backup' });
   return b.records.length;
+}
+
+/** Write what the preview showed, then the Coach's conversation where this phone has none. `note` says what that did. */
+export async function bringInAll(e: Engine, plan: Extract<BackupPlan, { ok: true }>): Promise<{ r: Result; note?: string }> {
+  const r = await bringIn(e, plan);
+  const note = plan.kind === 'aven2' && (r.status === 'saved' || r.status === 'noop') ? bringInCoach(plan.backup.extras) : undefined;
+  return { r, note };
 }

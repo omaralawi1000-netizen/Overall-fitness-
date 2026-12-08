@@ -10,8 +10,10 @@ import { AppState } from 'react-native';
 import { Directory, File, Paths } from 'expo-file-system';
 import * as core from '../modules/aven-core';
 import { exportBackup } from '../../engine/backup';
-import { bringIn, readBackupFile } from '../../engine/backupFile';
+import { readBackupFile } from '../../engine/backupFile';
 import { deviceTz } from '../../engine/time';
+import { phoneExtras } from './backupExtras';
+import { bringInAll } from './backups';
 import { appEngine } from './db';
 
 let busy = false;
@@ -30,16 +32,16 @@ async function step(): Promise<void> {
       const plan = await readBackupFile(e, await new File(dir, r.file).text(), { now: Date.now(), tz: deviceTz() });
       if (!plan.ok) out = { ok: false, lines: plan.lines };
       else {
-        const w = await bringIn(e, plan);
-        out = { ok: w.status === 'saved', status: w.status, kind: plan.kind, writes: plan.writes, lines: plan.lines };
+        const { r: w, note } = await bringInAll(e, plan);
+        out = { ok: w.status === 'saved', status: w.status, kind: plan.kind, writes: plan.writes, lines: plan.lines, note };
       }
     } else {
-      const b = await exportBackup(e);
+      const b = await exportBackup(e, new Date(), phoneExtras);
       const f = new File(dir, r.file);
       if (f.exists) f.delete();
       f.create();
       await f.write(JSON.stringify(b));
-      out = { ok: true, records: b.records.length, counts: b.counts };
+      out = { ok: true, records: b.records.length, counts: b.counts, coachKeys: Object.keys(b.extras?.coach ?? {}), journalLines: b.extras?.journal?.lines.length ?? 0 };
     }
   } catch (err) {
     out = { ok: false, error: String(err) };

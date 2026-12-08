@@ -13,7 +13,7 @@
  * added leave the count the same, so older days still fall out after a week.
  */
 import type { Engine } from './engine';
-import { exportBackup, parseBackup } from './backup';
+import { exportBackup, parseBackup, type ExtrasSource } from './backup';
 import { dayKeyAt } from './time';
 import { sha256 } from './util';
 
@@ -123,6 +123,8 @@ export interface AutoBackupDeps {
   /** an existing file by its link */
   open(uri: string): BackupFileHandle;
   engine(): Promise<Engine>;
+  /** what the phone keeps outside the engine (the Coach's store, the live workout's lines), read at the copy's cut-off */
+  extras?: () => ExtrasSource;
   now(): number;
   tz(): string;
 }
@@ -270,7 +272,7 @@ export function autoBackup(d: AutoBackupDeps) {
       const e = await d.engine();
       // data from a newer app version this one can't fully read, or nothing kept yet: no copy, and nothing deleted
       if (e.readOnly || !e.allRecords().some((r) => !r.deleted)) return;
-      const b = await exportBackup(e, now);
+      const b = await exportBackup(e, now, d.extras);
       const live = b.records.filter((r) => !r.deleted).length;
       if (!live) return;
       const text = JSON.stringify(b);

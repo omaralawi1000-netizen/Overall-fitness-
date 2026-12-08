@@ -4,9 +4,9 @@ import { useEffect, useRef, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { TYPE, useLook } from '../../ui/theme';
 import type { Engine } from '../../../engine/engine';
-import { bringIn, readBackupFile, type BackupPlan } from '../../../engine/backupFile';
+import { readBackupFile, type BackupPlan } from '../../../engine/backupFile';
 import { appEngine } from '../../data/db';
-import { pickBackup, shareBackup } from '../../data/backups';
+import { bringInAll, pickBackup, shareBackup } from '../../data/backups';
 import { pickBackupFolder, readCopy, setAutoBackup, useAutoBackupState, type Copy } from '../../data/autoBackup';
 import { folderLabel } from '../../../engine/autoBackup';
 import { dayKeyAt, deviceTz } from '../../../engine/time';
@@ -46,9 +46,10 @@ export function DataCard() {
   const go = () => {
     if (!e || !plan) return;
     setPlan(null);
-    bringIn(e, plan).then((r) => {
-      if (r.status === 'saved') settle([`Brought in: ${r.action?.label ?? ''}`], r.action!.id);
-      else settle([r.status === 'noop' ? 'Nothing new to bring in.' : `Not saved (${r.error?.message ?? r.status}).`]);
+    bringInAll(e, plan).then(({ r, note }) => {
+      const also = note ? [note] : [];
+      if (r.status === 'saved') settle([`Brought in: ${r.action?.label ?? ''}`, ...also], r.action!.id);
+      else settle([r.status === 'noop' ? 'Nothing new to bring in.' : `Not saved (${r.error?.message ?? r.status}).`, ...also]);
     }, (err) => { settle([]); fail(err); });
   };
   const undo = () => { if (e && undoId) e.undo(undoId).then((r) => settle([r.status === 'saved' ? 'Taken back. Your data is as it was before.' : `Couldn't take it back (${r.status}).`]), (err) => { settle([]); fail(err); }); };

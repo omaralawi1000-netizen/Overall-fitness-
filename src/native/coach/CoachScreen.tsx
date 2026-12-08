@@ -14,7 +14,7 @@ import { KeyboardChatScrollView, KeyboardStickyView } from 'react-native-keyboar
 import { File, Paths } from 'expo-file-system';
 import * as Sharing from 'expo-sharing';
 import { springs } from '../../motion/tokens';
-import { bringIn, type BackupPlan } from '../../engine/backupFile';
+import type { BackupPlan } from '../../engine/backupFile';
 import type { Msg } from '../../coach/chat';
 import { looksLikeClaudeKey } from '../../coach/claude-web';
 import { dismissibleCheckIns } from '../../coach/check-in';
@@ -28,7 +28,7 @@ import { Press } from '../ui/Press';
 import { Pane } from '../home/Pane';
 import { F, INK, WALLPAPERS, type Ink } from '../home/look';
 import { skyAt } from '../home/brief';
-import { pickBackup } from '../data/backups';
+import { bringInAll, pickBackup } from '../data/backups';
 import { closeCoach, useCoachOpen } from './open';
 import { coachSession, type Session } from './session';
 import { kept, saveKey } from './kept';
@@ -469,7 +469,7 @@ function DataCard({ s, ink, fill, say, onDone }: { s: Session; ink: Ink; fill: F
     if (!plan) return;
     setPlan(null);
     try {
-      const r = await bringIn(engine, plan);
+      const { r } = await bringInAll(engine, plan);
       say(r.status === 'saved' ? t('brought') : r.status === 'noop' ? t('nothingNew') : t('importFailed'));
     } catch { say(t('importFailed')); }
     setLines([]); onDone();

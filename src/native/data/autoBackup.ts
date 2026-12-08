@@ -15,6 +15,7 @@ import { SQLiteStorage } from 'expo-sqlite/kv-store';
 import { autoBackup, type Copy } from '../../engine/autoBackup';
 import { deviceTz } from '../../engine/time';
 import { appEngine } from './db';
+import { phoneExtras } from './backupExtras';
 
 export type { Copy };
 
@@ -38,6 +39,7 @@ const ab = autoBackup({
   takenInApp: (name) => new File(appDir(), name).exists,
   open: (uri) => new File(uri),
   engine: appEngine,
+  extras: phoneExtras,
   now: Date.now,
   tz: deviceTz,
 });
