@@ -1,6 +1,7 @@
 // Stage 0, checkpoint 2: the backup rehearsals on an emulator (MASTER-PLAN.md section 9: E9a, E9c, E8a).
 //   node tools/native-app/data-proof.mjs emulator-5590 e9a|e9c <test-build.apk>
 //   node tools/native-app/data-proof.mjs emulator-5590 e8a <test-build.apk> <phone-build.apk> <export-only-update.apk>
+//   node tools/native-app/data-proof.mjs emulator-5590 e8c <A.apk> <B.apk> <C.apk>   (today, additive change, recovery build)
 // Needs an emulator with root (adb root) and a test build (it has the proof runner, src/native/data/proofRunner.ts).
 // Emulators only: it uninstalls and reinstalls the apps. Inputs: D:\aven2-build\proofs\data\ (made by
 // tests/engine/proof-data.test.ts with AVEN_WRITE_PROOF_DATA=1; E8a's phone-build folder with the phone build's own
@@ -43,10 +44,10 @@ function pull(name, local) {
 }
 let n = 0;
 /** Ask the app for one step and wait for its answer. The app looks for a request when it comes to the front. */
-function ask(action, file) {
+function ask(action, file, extra = {}) {
   const id = `q${Date.now()}-${n++}`;
   const tmp = join(RUN, 'request.json');
-  writeFileSync(tmp, JSON.stringify({ id, action, file }));
+  writeFileSync(tmp, JSON.stringify({ id, action, file, ...extra }));
   sh(`rm -f ${proofDir()}/result.json`);
   push(tmp, 'request.json');
   sh('input keyevent KEYCODE_HOME');
@@ -240,7 +241,54 @@ function e8a() {
   check('E8a: the Coach conversation equal, item by item', sameCoach(f.extras?.coach, g.extras?.coach).same, sameCoach(f.extras?.coach, g.extras?.coach));
 }
 
-const gates = { e9a, e9c, e8a };
+
+// ---- E8c: going back from a bad build ----------------------------------------------------------------------------
+// A: today's code; B: the same code with an additive data-format change (a new kind, a new field on sets; same format
+// number), a higher version; C: the recovery build, A's code with a higher version still. Arguments: A, B, C.
+function e8c() {
+  const [A, B, C] = [apk, phoneApk, updateApk];
+  for (const f of [A, B, C]) if (!f || !existsSync(f)) throw new Error('Give builds A, B and C (third to fifth arguments).');
+  const made = join(DATA, 'made-up-aven2.json');
+  cleanInstall(A);
+  push(made, 'made-up.json');
+  const setup = ask('in', 'made-up.json');
+  check('E8c: build A holds the made-up data', setup.ok, { status: setup.status, writes: setup.writes });
+  // the backup file the app writes before a data-format change
+  ask('out', 'pre.json');
+  const pre = read(pull('pre.json', join(RUN, 'pre.json')));
+  // B over A, and B's change in use
+  const upB = adb('install', '-r', B);
+  check('E8c: B installs over A', /Success/.test(upB), upB.trim().split('\n').at(-1));
+  const add = ask('additive', '');
+  check('E8c: B writes its new kind and its new field', add.ok, add);
+  // C over B: the way back
+  const upC = adb('install', '-r', C);
+  check('E8c: the recovery build C installs over B (higher number)', /Success/.test(upC), upC.trim().split('\n').at(-1));
+  const c1 = ask('out', 'c1.json');
+  const f1 = read(pull('c1.json', join(RUN, 'c1.json')));
+  const photo = (f) => f.records.find((r) => r.id === 'photo-1');
+  const set = (f) => f.records.find((r) => r.id === add.setId);
+  check('E8c: C opens and reads the data, new parts included', c1.ok && !!photo(f1) && set(f1)?.rpe === 8 && f1.records.length === pre.records.length + 1, { records: [pre.records.length, f1.records.length], photo: !!photo(f1), rpe: set(f1)?.rpe });
+  const ed = ask('edit', '', { target: add.setId, set: { planned: { kg: 82.5, reps: 8 } } });
+  check('E8c: C writes to a record B changed', ed.ok, ed);
+  ask('out', 'c2.json');
+  const f2 = read(pull('c2.json', join(RUN, 'c2.json')));
+  check('E8c: after C\'s write, B\'s new parts are still there', !!photo(f2) && set(f2)?.rpe === 8 && set(f2)?.planned?.kg === 82.5, { photo: !!photo(f2), set: set(f2) });
+  // C's own backup file, brought back into C
+  push(join(RUN, 'c2.json'), 'c2.json');
+  const own = ask('in', 'c2.json');
+  check('E8c: C can bring back a backup file it made itself (holding B\'s new kind)', own.ok || own.status === 'noop', own);
+  // the last resort: the file from before the change, on a clean install of C
+  cleanInstall(C);
+  push(join(RUN, 'pre.json'), 'pre.json');
+  const back = ask('in', 'pre.json');
+  ask('out', 'restored.json');
+  const r = read(pull('restored.json', join(RUN, 'restored.json')));
+  const c = compare(pre, r, ['updatedAt']);
+  check('E8c: the file from before the change restores on C, everything up to the file', back.ok && c.same, c);
+}
+
+const gates = { e9a, e9c, e8a, e8c };
 if (!gates[gate]) { console.error(`No gate ${gate}.`); process.exit(1); }
 try { gates[gate](); } catch (err) { check(`${gate}: ran to the end`, false, String(err)); }
 writeFileSync(join(RUN, 'results.json'), JSON.stringify({ serial, gate, apk, at: new Date().toISOString(), results }, null, 2));
