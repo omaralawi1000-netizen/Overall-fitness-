@@ -11,6 +11,7 @@ import { KeyboardProvider } from 'react-native-keyboard-controller';
 import { Home } from './home/Home';
 import { CoachLayer } from './coach/CoachScreen';
 import { useAutoBackup } from './data/autoBackup';
+import { useCoreRecord } from './data/coreRecord';
 import { goBack, useNav, type Tab } from './nav';
 import { Stack } from './ui/Stack';
 import { Tabs } from './ui/Tabs';
@@ -33,6 +34,8 @@ const SCREENS: Record<Tab, () => ReactNode> = {
 export default function App() {
   // a copy of the data once a day, a few seconds after the app opens (src/native/data/autoBackup.ts)
   useAutoBackup();
+  // the live workout's lines from the native core go into history on every open (src/native/data/coreRecord.ts)
+  useCoreRecord();
   useEffect(() => {
     const sub = BackHandler.addEventListener('hardwareBackPress', goBack);
     return () => sub.remove();

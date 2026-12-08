@@ -239,6 +239,8 @@ deleted; the app's package file was copied to the PC to read its certificate, an
   logged in Aven 2 since 3 Dec has a copy outside the app**, unless he shared one to Drive with "Save a backup" (a
   phone read can't see Drive). The fix is his, on the phone: pick a folder once in the
   Lab's "Your data" card (the app then saves a copy there straight away and every day after).
+- **8 Dec, 23:31, Omar: "Okay, it's done."** He reports he picked the backup folder. Not yet checked on the phone
+  (that needs his yes for another read): a file `aven2-auto-<day>-<time>.json` should now be in the folder he picked.
 
 ## Stages
 1. **Foundation (done 3 Dec, this branch).** The Expo app, the motion module with tests, `Press`, `Glass`, `Sheet`, `FrameMeter`, the placeholder screen, the double-click build.

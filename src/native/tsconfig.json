@@ -5,5 +5,5 @@
     "noUnusedLocals": true,
     "noUnusedParameters": true
   },
-  "include": ["**/*.ts", "**/*.tsx", "../motion/**/*.ts", "../engine/**/*.ts"]
+  "include": ["**/*.ts", "**/*.tsx", "../motion/**/*.ts", "../engine/**/*.ts", "../contracts/**/*.ts"]
 }

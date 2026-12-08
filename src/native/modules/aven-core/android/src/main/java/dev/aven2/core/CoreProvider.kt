@@ -1,0 +1,65 @@
+package dev.aven2.core
+
+import android.content.ContentProvider
+import android.content.ContentValues
+import android.database.Cursor
+import android.net.Uri
+import android.os.Bundle
+import org.json.JSONObject
+
+/**
+ * The app's way to the core: a provider in the core's process, called synchronously from the app's process
+ * (`ContentResolver.call`). Not exported, so only Aven itself can reach it. Answers carry JSON text under "json".
+ */
+open class CoreProvider : ContentProvider() {
+  override fun onCreate() = true
+
+  override fun call(method: String, arg: String?, extras: Bundle?): Bundle? {
+    val c = context!!
+    val out: Any? = when (method) {
+      "send" -> Core.handle(c, JSONObject(arg ?: "{}"))
+      "state" -> Core.store(c).state()
+      "unrecorded" -> Core.store(c).unrecorded()
+      "lines" -> Core.store(c).lines(arg ?: "")
+      "recorded" -> JSONObject(arg ?: "{}").let { JSONObject().put("marked", Core.store(c).markRecorded(it.getString("workoutId"), it.getLong("through"))) }
+      "repair" -> { Core.repair(c, arg ?: "app"); Core.store(c).state() }
+      "log" -> Core.store(c).logSince(arg?.toLongOrNull() ?: 0)
+      "wake" -> {
+        if (arg != null) Core.store(c).setMeta("wake", arg)
+        JSONObject().put("wake", Alarms.mode(c)).put("exactAllowed", Alarms.canExact(c))
+      }
+      else -> return extra(method, arg)
+    }
+    return Bundle().apply { putString("json", out?.toString()) }
+  }
+
+  /** Methods only the test door adds. */
+  protected open fun extra(method: String, arg: String?): Bundle? = null
+
+  override fun query(uri: Uri, projection: Array<out String>?, selection: String?, selectionArgs: Array<out String>?, sortOrder: String?): Cursor? = null
+  override fun getType(uri: Uri): String? = null
+  override fun insert(uri: Uri, values: ContentValues?): Uri? = null
+  override fun delete(uri: Uri, selection: String?, selectionArgs: Array<out String>?) = 0
+  override fun update(uri: Uri, values: ContentValues?, selection: String?, selectionArgs: Array<out String>?) = 0
+}
+
+/**
+ * Test builds only (src/testdoor/AndroidManifest.xml): the same calls from adb, plus crash points for S1c. Exported
+ * behind DUMP, which adb's shell holds and no installed app can.
+ */
+class TestDoor : CoreProvider() {
+  override fun onCreate(): Boolean {
+    Core.doorOpen = true
+    return true
+  }
+
+  override fun extra(method: String, arg: String?): Bundle? {
+    val c = context!!
+    val out: Any? = when (method) {
+      "crashAt" -> { Core.store(c).setMeta("crashAt", arg); JSONObject().put("crashAt", arg ?: JSONObject.NULL) }
+      "armed" -> JSONObject().put("armed", Alarms.isArmed(c, arg ?: ""))
+      else -> return null
+    }
+    return Bundle().apply { putString("json", out?.toString()) }
+  }
+}

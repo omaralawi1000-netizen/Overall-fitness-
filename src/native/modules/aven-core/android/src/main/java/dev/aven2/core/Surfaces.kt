@@ -1,0 +1,144 @@
+package dev.aven2.core
+
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.content.Context
+import android.content.Intent
+import android.graphics.drawable.Icon
+import android.media.AudioAttributes
+import android.media.RingtoneManager
+import android.net.Uri
+import android.os.Build
+import org.json.JSONObject
+
+/**
+ * What the core shows: the running workout's notification (lock screen, and a Live Update where Android promotes it),
+ * the rest-over alert, and the service that keeps the core alive while a workout runs. Drawn from the core's saved
+ * state only (MASTER-PLAN.md 2.2), never from the app's screens.
+ *
+ * Plain on purpose: the look of these is Stage 1's work. Stage 0 proves the buttons, the order and the timing.
+ */
+object Surfaces {
+  const val WORKOUT = 1
+  private const val ALERT = 2
+  private const val CH_WORKOUT = "aven.workout"
+  private const val CH_ALERT = "aven.rest-over"
+
+  fun channels(context: Context) {
+    val nm = context.getSystemService(NotificationManager::class.java)
+    if (nm.getNotificationChannel(CH_WORKOUT) == null) nm.createNotificationChannel(
+      NotificationChannel(CH_WORKOUT, "Workout", NotificationManager.IMPORTANCE_LOW).apply { setShowBadge(false); lockscreenVisibility = Notification.VISIBILITY_PUBLIC })
+    if (nm.getNotificationChannel(CH_ALERT) == null) nm.createNotificationChannel(
+      NotificationChannel(CH_ALERT, "Rest over", NotificationManager.IMPORTANCE_HIGH).apply {
+        lockscreenVisibility = Notification.VISIBILITY_PUBLIC
+        enableVibration(true)
+        vibrationPattern = longArrayOf(0, 250, 120, 250)
+        setSound(RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION), AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_NOTIFICATION_EVENT).build())
+      })
+  }
+
+  /** Draw the state: the service and its notification while a workout runs, nothing once it is finished. */
+  fun show(context: Context, state: JSONObject?) {
+    if (state == null || state.getString("status") != "running") {
+      context.getSystemService(NotificationManager::class.java).cancel(WORKOUT)
+      context.stopService(Intent(context, WorkoutService::class.java))
+      return
+    }
+    WorkoutService.ensure(context, state)
+  }
+
+  private fun openApp(context: Context): PendingIntent? =
+    context.packageManager.getLaunchIntentForPackage(context.packageName)?.let { PendingIntent.getActivity(context, 0, it, PendingIntent.FLAG_IMMUTABLE) }
+
+  /**
+   * One button, for this revision only. Its address names the workout, the revision and the action, so each
+   * revision's buttons are distinct PendingIntents: Android can't quietly hand an old button the newest contents,
+   * and an old button tapped later carries its old revision and is refused (MASTER-PLAN.md 2.2).
+   */
+  private fun button(context: Context, state: JSONObject, action: String, label: String, extra: (Intent) -> Unit = {}): Notification.Action {
+    val workoutId = state.getString("workoutId")
+    val rev = state.getLong("rev")
+    val intent = Intent(context, CoreReceiver::class.java).setAction(CoreReceiver.BUTTON)
+      .setData(Uri.parse("aven-core://button/" + Uri.encode(workoutId) + "/$rev/$action"))
+      .putExtra("workoutId", workoutId).putExtra("rev", rev).putExtra("action", action)
+    extra(intent)
+    val pi = PendingIntent.getBroadcast(context, 0, intent, PendingIntent.FLAG_IMMUTABLE)
+    return Notification.Action.Builder(Icon.createWithResource(context, android.R.drawable.ic_media_play), label, pi).build()
+  }
+
+  private fun numbers(plan: JSONObject?): String {
+    plan ?: return ""
+    val parts = ArrayList<String>()
+    Rules.num(plan.opt("kg"))?.let { parts += "${fmt(it)} kg" }
+    Rules.num(plan.opt("reps"))?.let { parts += "${fmt(it)} reps" }
+    Rules.num(plan.opt("durationSec"))?.let { parts += "${fmt(it)} s" }
+    Rules.num(plan.opt("distanceM"))?.let { parts += "${fmt(it)} m" }
+    return parts.joinToString(" × ")
+  }
+
+  private fun fmt(d: Double) = if (d == Math.floor(d)) d.toLong().toString() else d.toString()
+
+  fun build(context: Context, state: JSONObject): Notification {
+    channels(context)
+    val sets = state.getJSONArray("sets")
+    val all = (0 until sets.length()).map { sets.getJSONObject(it) }
+    val next = all.firstOrNull { !it.has("done") }
+    val rest = state.optJSONObject("rest")
+    val b = Notification.Builder(context, CH_WORKOUT)
+      .setSmallIcon(context.applicationInfo.icon)
+      .setOngoing(true)
+      .setOnlyAlertOnce(true)
+      .setCategory(Notification.CATEGORY_WORKOUT)
+      .setVisibility(Notification.VISIBILITY_PUBLIC)
+      .setContentIntent(openApp(context))
+    if (next == null) {
+      b.setContentTitle(state.getString("title")).setContentText("All sets done")
+    } else {
+      val i = all.indexOf(next) + 1
+      b.setContentTitle("${next.getString("exercise")} · set $i of ${all.size}").setContentText(numbers(next.optJSONObject("plan")))
+    }
+    if (rest != null && rest.getString("phase") == "running") {
+      b.setWhen(Rules.num(rest.get("endsAtWall"))!!.toLong()).setShowWhen(true).setUsesChronometer(true).setChronometerCountDown(true)
+      b.setSubText("Rest")
+    } else if (rest != null) {
+      b.setSubText("Rest over")
+    }
+    if (next != null) b.addAction(button(context, state, "done", "Done") { it.putExtra("setId", next.getString("id")) })
+    if (rest != null && rest.getString("phase") == "running") {
+      b.addAction(button(context, state, "add30", "+30"))
+      b.addAction(button(context, state, "skip", "Skip"))
+    }
+    if (Build.VERSION.SDK_INT >= 36) b.setRequestPromotedOngoing(true)
+    return b.build()
+  }
+
+  /** The rest is over: Android is asked to sound and buzz, by his own notification settings. */
+  fun alert(context: Context) {
+    channels(context)
+    val n = Notification.Builder(context, CH_ALERT)
+      .setSmallIcon(context.applicationInfo.icon)
+      .setContentTitle("Rest over")
+      .setCategory(Notification.CATEGORY_ALARM)
+      .setVisibility(Notification.VISIBILITY_PUBLIC)
+      .setTimeoutAfter(15_000)
+      .setAutoCancel(true)
+      .setContentIntent(openApp(context))
+      .build()
+    context.getSystemService(NotificationManager::class.java).notify(ALERT, n)
+  }
+
+  /** After a phone restart: the workout is kept, but its rest can't be timed. */
+  fun paused(context: Context, state: JSONObject) {
+    channels(context)
+    val n = Notification.Builder(context, CH_WORKOUT)
+      .setSmallIcon(context.applicationInfo.icon)
+      .setContentTitle("Workout paused")
+      .setContentText("${state.getString("title")}: tap to continue")
+      .setContentIntent(openApp(context))
+      .setAutoCancel(true)
+      .build()
+    context.getSystemService(NotificationManager::class.java).notify(WORKOUT, n)
+  }
+}

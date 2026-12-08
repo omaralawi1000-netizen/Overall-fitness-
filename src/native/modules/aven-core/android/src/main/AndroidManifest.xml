@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The live workout's core runs in its own process (":core"), so the app's JavaScript can be killed or paused while the
+     core, its notification buttons and its alarms keep working. Keep src/testdoor/AndroidManifest.xml the same plus its door. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+  <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+  <uses-permission android:name="android.permission.FOREGROUND_SERVICE_HEALTH" />
+  <!-- the health type needs one of a short list; this one asks nothing of him (MASTER-PLAN.md 3.1) -->
+  <uses-permission android:name="android.permission.HIGH_SAMPLING_RATE_SENSORS" />
+  <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+  <uses-permission android:name="android.permission.POST_PROMOTED_NOTIFICATIONS" />
+  <!-- the PC build's automatic exact-alarm permission; a Play build asks for SCHEDULE_EXACT_ALARM instead -->
+  <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
+  <uses-permission android:name="android.permission.WAKE_LOCK" />
+  <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+  <uses-permission android:name="android.permission.VIBRATE" />
+  <application>
+    <service android:name="dev.aven2.core.WorkoutService" android:process=":core" android:exported="false" android:foregroundServiceType="health" />
+    <receiver android:name="dev.aven2.core.CoreReceiver" android:process=":core" android:exported="false" />
+    <receiver android:name="dev.aven2.core.BootReceiver" android:process=":core" android:exported="true">
+      <intent-filter>
+        <action android:name="android.intent.action.BOOT_COMPLETED" />
+        <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+      </intent-filter>
+    </receiver>
+    <provider android:name="dev.aven2.core.CoreProvider" android:authorities="${applicationId}.core" android:process=":core" android:exported="false" />
+  </application>
+</manifest>

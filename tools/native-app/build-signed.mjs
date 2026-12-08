@@ -26,7 +26,7 @@ const BUILD_TOOLS = join(SDK, 'build-tools', '37.0.0');
 const ADB = join(SDK, 'platform-tools', 'adb.exe');
 const GRADLE_HOME = process.env.GRADLE_USER_HOME || 'D:\\aven2-build\\gradle-home';
 // What the app shares with the rest of the repo, in the same folder layout (the same list as run.bat).
-const SOURCES = ['src/native', 'src/motion', 'src/engine', 'src/coach', 'src/food', 'src/home'];
+const SOURCES = ['src/native', 'src/motion', 'src/engine', 'src/coach', 'src/food', 'src/home', 'src/contracts'];
 // The public key in the React Native template that Expo's prebuild signs release builds with today.
 const SAMPLE = { appId: 'dev.aven2.app', storeFile: null };
 
@@ -93,6 +93,9 @@ else {
   for (const k of ['appId', 'storeFile', 'storePassword', 'keyAlias', 'keyPassword']) if (!profile[k]) fail(`${file} has no ${k}.`);
   if (profile.appId === SAMPLE.appId) fail('A private key never signs dev.aven2.app: that id belongs to the build on Omar\'s phone (sample key).');
 }
+// The workout core's adb door (crash points, direct requests) goes only into throwaway test builds, never into a build
+// for his phone: on by default for the test profile, off for every other.
+const testDoor = profileName === 'test' && !flag('--no-door');
 const install = opt('--install', null);
 if (install && !/^emulator-\d+$/.test(install)) fail('--install takes an emulator serial (emulator-NNNN). Phone installs stay with run.bat.');
 const abi = opt('--abi', install ? 'x86_64' : 'arm64-v8a');
@@ -157,11 +160,13 @@ if (profile.storeFile) {
   ].join('\n'));
 }
 
+if (testDoor) appendFileSync(join(android, 'gradle.properties'), '\n# Test build: the workout core\'s adb door (src/native/modules/aven-core)\navenCoreTestDoor=true\n');
+
 // ---- 6. build -----------------------------------------------------------------------------------------------
-say('Building the release app (Gradle)...');
+say(`Building the release app and running the workout core's rule tests (Gradle)${testDoor ? ', with the test door' : ''}...`);
 // Four workers: with every core busy, Skia's C++ ran the PC out of memory beside the emulators (6 Dec).
 // No daemon: a daemon left running holds files in node_modules open, and other threads share the Gradle cache.
-run(join(android, 'gradlew.bat'), ['--console=plain', '-q', '--no-daemon', '--max-workers=4', `-PreactNativeArchitectures=${abi}`, ':app:assembleRelease'],
+run(join(android, 'gradlew.bat'), ['--console=plain', '-q', '--no-daemon', '--max-workers=4', `-PreactNativeArchitectures=${abi}`, ':app:assembleRelease', ':aven-core:testReleaseUnitTest'],
   { cwd: android, shell: true, what: 'Gradle build', env: { GRADLE_USER_HOME: GRADLE_HOME } });
 const builtApk = join(android, 'app', 'build', 'outputs', 'apk', 'release', 'app-release.apk');
 if (!existsSync(builtApk)) fail('Gradle finished but there is no app-release.apk.');
@@ -199,7 +204,7 @@ const wrapper = readFileSync(join(android, 'gradle', 'wrapper', 'gradle-wrapper.
 const apkBytes = readFileSync(builtApk);
 const record = {
   builtAt: new Date().toISOString(),
-  commit, profile: profileName, appId: pkg[1], versionCode: pkg[2], versionName: pkg[3], abi,
+  commit, profile: profileName, testDoor, appId: pkg[1], versionCode: pkg[2], versionName: pkg[3], abi,
   sdk: { ...sdkLevels, compile: tv('compileSdk'), buildTools: tv('buildTools'), ndk: tv('ndkVersion') },
   certificate: { sha256: certSha, dn: certDn, schemes },
   backup,
