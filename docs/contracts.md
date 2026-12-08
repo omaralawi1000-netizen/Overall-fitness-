@@ -21,7 +21,8 @@ through them, so they can never disagree.
 | The day snapshot | One small file about today, for the widget, the watch's idle screen and Coach notices | `src/contracts/snapshot.ts` | `src/contracts/examples/day-snapshot.json` | `tests/contracts/snapshot.test.ts` |
 
 Shared: `src/contracts/format.ts` (every file carries `kind` and a `format` number; a newer side reads older files,
-an older side that meets a newer file leaves it alone and says "update Aven").
+an older side that meets a newer file leaves it alone and says "update Aven"). Within one format, a field it doesn't
+know is refused (`bad_value` for a set in a request), never carried along: a new field comes with a new format number.
 
 The JSON example files are the part the Kotlin side runs too. The TypeScript in `src/contracts/` is the reference:
 the Kotlin core must give the same answer on every case in `journal-cases.json` and accept or turn away the same
@@ -62,6 +63,9 @@ requests in `commands.json`.
   it already has, so nothing extra sits on the workout record and his own Undo of a recorded change still works.
   Reading twice records nothing twice. A line that can't be recorded is parked with its reason, and every later line of that
   workout waits behind it; other workouts in the same batch carry on. A missing line stops its workout the same way.
+  A recovery file restored on a clean install brings back history but not those journal actions, so the file also
+  carries the last line its history holds for each workout (its cut-off), passed as `after`; recording carries on from
+  there (from whichever is later, the cut-off or the saved actions).
 
 The plan's worked examples (section 2.2's table) that belong to the core are cases in `journal-cases.json`: the
 delete-versus-wrist-Done race both ways, +30 on a rest whose alarm is about to fire, two Done taps, Undo then an old

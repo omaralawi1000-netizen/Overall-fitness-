@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { Engine } from '../../src/engine/engine';
 import type { Session, Slot, WorkSet } from '../../src/engine/model';
 import { ReferenceCore, type CoreSet, type JournalLine } from '../../src/contracts/journal';
+import { exportBackup, restore } from '../../src/engine/backup';
 import { startSession } from '../../src/engine/workout';
 import { lastRecorded, lineActionId, recordJournal } from '../../src/contracts/record';
 import { clock, fresh, TZ } from '../engine/helpers';
@@ -126,6 +127,23 @@ describe('recording the journal into history', () => {
     shown.set('x1', { ...shown.get('x1')!, restSec: 180 });
     expect(await recordJournal(e, core.lines, { tz: TZ })).toEqual({ w1: { through: 3 } });
     expect((await e.storedRecords()).find((r) => r.id === 'x1')).toMatchObject({ restSec: 180 });
+  });
+
+  it('a clean install restored from a recovery file carries on from the file\'s cut-off line', async () => {
+    const first = await eng();
+    const lines = workout();
+    await recordJournal(first, lines.slice(0, 3), { tz: TZ });
+    const file = await exportBackup(first); // cut off after line 3: the file says so
+    const e = await eng();
+    expect((await restore(e, file, 'replace')).status).toBe('saved');
+    const rest = lines.slice(3);
+    // without the cut-off, the restored history looks like nothing was recorded
+    expect((await recordJournal(e, rest, { tz: TZ })).w1).toEqual({ through: 0, parked: { seq: 4, why: 'line 1 is missing' } });
+    expect(await recordJournal(e, rest, { tz: TZ, after: { w1: 3 } })).toEqual({ w1: { through: lines.length } });
+    expect(e.get<'session'>('w1')).toMatchObject({ state: 'finished' });
+    expect((sets(e)[1] as WorkSet).done).toMatchObject({ kg: 82.5, reps: 8 });
+    // once recorded, the journal's own actions mark it; the cut-off is no longer needed
+    expect(await recordJournal(e, lines, { tz: TZ })).toEqual({ w1: { through: lines.length } });
   });
 
   it('a missing line stops recording: nothing is recorded past a gap', async () => {

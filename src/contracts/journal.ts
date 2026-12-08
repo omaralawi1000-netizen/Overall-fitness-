@@ -128,6 +128,8 @@ const hasNumber = (x: Numbers) => NUMBER_KEYS.some((k) => typeof x[k] === 'numbe
 const ticketFor = (workoutId: string, rev: number) => `${workoutId}#${rev}`;
 
 /** Check a list of sets handed to the core (start, edit): unique ids, sane numbers, known types. */
+const SET_KEYS: readonly string[] = ['id', 'slotId', 'exerciseId', 'exercise', 'type', 'plan', 'done', 'restSec'];
+
 export function readSets(raw: unknown): { ok: true; sets: CoreSet[] } | { ok: false; error: string } {
   if (!Array.isArray(raw)) return { ok: false, error: 'not a list' };
   const ids = new Set<string>();
@@ -135,6 +137,9 @@ export function readSets(raw: unknown): { ok: true; sets: CoreSet[] } | { ok: fa
     const o = s as Record<string, unknown> | null;
     const at = `set ${i + 1}`;
     if (!o || typeof o !== 'object') return { ok: false, error: `${at}: not an object` };
+    // a field this format doesn't know is refused, never carried along (a newer field comes with a newer format)
+    const unknown = Object.keys(o).find((k) => !SET_KEYS.includes(k));
+    if (unknown) return { ok: false, error: `${at}: has unknown field ${unknown}` };
     for (const k of ['id', 'slotId', 'exerciseId', 'exercise'] as const) if (typeof o[k] !== 'string' || !o[k]) return { ok: false, error: `${at}: no ${k}` };
     if (ids.has(o.id as string)) return { ok: false, error: `${at}: id used twice` };
     ids.add(o.id as string);
