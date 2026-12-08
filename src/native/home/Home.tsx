@@ -14,6 +14,7 @@ import Animated, {
 import { scheduleOnRN } from 'react-native-worklets';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
+import { lineChoices } from '../../home/lines';
 import type { Lang } from '../../home/story';
 import { occurrence, Presenter, type Pill, type Shown } from '../../home/present';
 import { springs } from '../../motion/tokens';
@@ -37,24 +38,10 @@ const OVER = {
 /** The tint at the foot of the frost, the place's own colour: a cool mist by day, deep blue after dusk. */
 const TINT = { light: 'rgba(240,244,248,0.14)', dark: 'rgba(14,18,44,0.46)' } as const;
 const WORDS = {
-  en: { logged: 'Logged', undo: 'Undo', you: 'You and settings' },
-  da: { logged: 'Logget', undo: 'Fortryd', you: 'Dig og indstillinger' },
+  en: { logged: 'Logged', undo: 'Undo', done: 'Logged · Undo', you: 'You and settings' },
+  da: { logged: 'Logget', undo: 'Fortryd', done: 'Logget · Fortryd', you: 'Dig og indstillinger' },
 } as const;
 const FLIGHT_MS = 4600;
-
-/** One sentence per line; " | " breaks a sentence in two (story.ts). "kl." is not the end of a sentence. */
-export function displayLines(line: string): string[] {
-  const out: string[] = [];
-  for (const part of line.split(' | ')) {
-    let cur = '';
-    for (const word of part.split(' ')) {
-      cur = cur ? `${cur} ${word}` : word;
-      if (/[.?!]$/.test(word) && word !== 'kl.') { out.push(cur); cur = ''; }
-    }
-    if (cur) out.push(cur);
-  }
-  return out;
-}
 
 /** The story's number as the page draws it: digits and units apart ("5 h 50" is [5][h][50]); durations a size down. */
 function numSpec(n: NonNullable<Shown['num']>) {
@@ -252,7 +239,7 @@ function Page({ shown, lang, world, clock, ms, flying, placesRef, onPlace, onPre
 
       <Animated.View pointerEvents={flying ? 'none' : 'box-none'} style={[StyleSheet.absoluteFill, uiStyle]}>
         {/* the date, then the line */}
-        <View pointerEvents="box-none" style={{ position: 'absolute', left: 24, right: 72, top }}>
+        <View pointerEvents="box-none" style={{ position: 'absolute', left: 24, right: 60, top }}>
           <Press label={date} onPress={() => {}} onLongPress={onNext} style={{ alignSelf: 'flex-start', paddingVertical: 4, marginVertical: -4 }}>
             <Animated.Text maxFontSizeMultiplier={1.3} style={[styles.date, soft, glow]}>{date}</Animated.Text>
           </Press>
@@ -310,16 +297,18 @@ function LineItem({ id, text, out, ink, glow, reduced, onGone }: {
     opacity: p.value,
     transform: [{ translateY: reduced ? 0 : out ? -(1 - p.value) * 6 : (1 - p.value) * 8 }],
   }));
-  // a line that would pass two lines at a large text size drops its last sentence (the point comes first)
-  const all = useMemo(() => displayLines(text), [text]);
-  const [keep, setKeep] = useState(all.length);
-  useEffect(() => setKeep(all.length), [all]);
-  const onLayout = (e: TextLayoutEvent) => { if (e.nativeEvent.lines.length > 2 && keep > 1) setKeep((k) => k - 1); };
-  const shownText = all.slice(0, keep).join('\n');
+  // a line that would pass two lines at a large text size lets its sentence flow, then drops its last sentence
+  const choices = useMemo(() => lineChoices(text), [text]);
+  const [pick, setPick] = useState(0);
+  useEffect(() => setPick(0), [choices]);
+  const onLayout = (e: TextLayoutEvent) => { if (e.nativeEvent.lines.length > 2 && pick < choices.length - 1) setPick((k) => k + 1); };
+  const last = pick >= choices.length - 1;
+  const shownText = choices[Math.min(pick, choices.length - 1)];
   return (
     <Animated.View style={[out ? { position: 'absolute', left: 0, right: 0, top: 0 } : null, style]}>
       <Press label={shownText} onPress={openCoach} style={{ alignSelf: 'flex-start' }}>
-        <Animated.Text maxFontSizeMultiplier={1.3} onTextLayout={onLayout} style={[styles.line, ink, glow]}>{shownText}</Animated.Text>
+        <Animated.Text maxFontSizeMultiplier={1.3} onTextLayout={onLayout} numberOfLines={last ? 2 : undefined} adjustsFontSizeToFit={last} minimumFontScale={0.75}
+          style={[styles.line, ink, glow]}>{shownText}</Animated.Text>
       </Press>
     </Animated.View>
   );
@@ -410,14 +399,16 @@ function PillFace({ id, view, out, g, words, onPress, onUndo, onGone }: {
   return (
     <Animated.View pointerEvents={out ? 'none' : 'box-none'} style={[StyleSheet.absoluteFill, { flexDirection: 'row', alignItems: 'center', paddingLeft: 22, paddingRight: 10, gap: 12 }, fade]}>
       <View style={{ flex: 1, minWidth: 0 }}>
-        <Animated.Text numberOfLines={1} maxFontSizeMultiplier={1.2} style={[styles.pillTitle, ink]}>{pill.title}</Animated.Text>
-        <Animated.Text numberOfLines={1} maxFontSizeMultiplier={1.2} style={[styles.pillDetail, soft]}>{detail}</Animated.Text>
+        <Animated.Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} maxFontSizeMultiplier={1.2} style={[styles.pillTitle, ink]}>{pill.title}</Animated.Text>
+        {/* a set just done: for 4 s the subtitle is its Undo (the timer and the button stay as they are) */}
+        {!logged && undo ? (
+          <Press label={words.undo} onPress={() => onUndo(undo)} style={{ alignSelf: 'flex-start', paddingVertical: 6, marginVertical: -6 }}>
+            <Animated.Text numberOfLines={1} maxFontSizeMultiplier={1.2} style={[styles.pillDetail, soft]}>{words.done}</Animated.Text>
+          </Press>
+        ) : (
+          <Animated.Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} maxFontSizeMultiplier={1.2} style={[styles.pillDetail, soft]}>{detail}</Animated.Text>
+        )}
       </View>
-      {!logged && undo && (
-        <Press label={words.undo} onPress={() => onUndo(undo)} style={{ height: 46, paddingHorizontal: 10, justifyContent: 'center' }}>
-          <Animated.Text maxFontSizeMultiplier={1.2} style={[styles.undo, soft]}>{words.undo}</Animated.Text>
-        </Press>
-      )}
       <Press label={button} onPress={() => onPress(pill, logged, undo)} style={{ borderRadius: 23 }}>
         <Animated.View style={[{ height: 46, paddingHorizontal: 22, borderRadius: 23, justifyContent: 'center', boxShadow: '0px 4px 14px rgba(0,4,16,0.18)' }, btn]}>
           <Animated.Text maxFontSizeMultiplier={1.2} style={[styles.button, btnInk]}>{button}</Animated.Text>
@@ -435,6 +426,5 @@ const styles = StyleSheet.create({
   pillTitle: { fontFamily: F.medium, fontSize: 17, letterSpacing: -0.2 },
   pillDetail: { fontFamily: F.regular, fontSize: 14, marginTop: 2 },
   button: { fontFamily: F.semibold, fontSize: 15.5, letterSpacing: -0.08 },
-  undo: { fontFamily: F.medium, fontSize: 15 },
 });
 
