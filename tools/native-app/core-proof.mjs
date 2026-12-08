@@ -33,17 +33,20 @@ const procs = () => ({ app: pid(PKG), core: pid(`${PKG}:core`) });
 const kill = (name) => { const p = pid(name); if (p) sh(`kill -9 ${p}`); return p; };
 const mono = () => Number(sh('cat /proc/uptime').split(' ')[0]) * 1000;
 
+/** Android's record of one of the test app's notifications (1 = the workout, 2 = the rest-over alert). */
+const shownRe = (id) => new RegExp(`pkg=${PKG.replaceAll('.', '\\.')} user=\\S+ id=${id} `);
 /** The workout notification as Android holds it (id 1), or null. */
 function notification() {
   const d = sh('dumpsys notification --noredact');
-  const i = d.indexOf(`pkg=${PKG} id=1 `);
+  const i = d.search(shownRe(1));
   if (i < 0) return null;
-  const block = d.slice(i, i + 6000).split(/\n\s{4}NotificationRecord\(/)[0];
+  const block = d.slice(i, i + 8000).split(/\n\s{4}NotificationRecord\(/)[0];
   const pick = (re) => (block.match(re) || [])[1] || null;
   return {
     title: pick(/android\.title=String \(([^)]*)\)/), text: pick(/android\.text=String \(([^)]*)\)/), sub: pick(/android\.subText=String \(([^)]*)\)/),
     actions: [...block.matchAll(/\[\d+\] "([^"]+)" ->/g)].map((m) => m[1]),
-    chronometer: /android\.showChronometer=Boolean \(true\)/.test(block), promoted: /PROMOTED_ONGOING|FLAG_PROMOTED/.test(block),
+    chronometer: /android\.showChronometer=Boolean \(true\)/.test(block), countdown: /android\.chronometerCountDown=Boolean \(true\)/.test(block),
+    promoted: /PROMOTED_ONGOING/.test(block), lockScreen: /\bvis=PUBLIC\b/.test(block),
   };
 }
 
@@ -61,6 +64,24 @@ function tapText(label) {
   return true;
 }
 
+/**
+ * Tap a notification button without unlocking. Android 17's lock screen may show notifications only as icons in a pill;
+ * tapping the pill, or pulling down from the top, opens the shade over the lock screen, where the buttons are.
+ */
+function tapOnLockScreen(label) {
+  const tries = [
+    () => {},
+    () => { const pill = screen().find((n) => /Aven 2 notification/.test(n.text)); if (pill) sh(`input tap ${pill.x} ${pill.y}`); },
+    () => sh('input swipe 540 30 540 1600 300'),
+  ];
+  for (const open of tries) {
+    open();
+    sleep(1500);
+    if (tapText(label)) return true;
+  }
+  return false;
+}
+
 const SETS = [
   { id: 's1', slotId: 'x0', exerciseId: 'bench-press', exercise: 'Bench press', type: 'working', plan: { kg: 60, reps: 8 }, restSec: 20 },
   { id: 's2', slotId: 'x0', exerciseId: 'bench-press', exercise: 'Bench press', type: 'working', plan: { kg: 80, reps: 8 }, restSec: 20 },
@@ -75,6 +96,7 @@ function fresh() {
   sh(`am force-stop ${PKG}`);
   sh(`pm clear ${PKG}`);
   sh(`pm grant ${PKG} android.permission.POST_NOTIFICATIONS`);
+  sh('locksettings set-disabled false'); // a swipe lock, so the lock screen shows after the screen goes off
   sh('input keyevent KEYCODE_WAKEUP');
   sh('wm dismiss-keyguard');
 }
@@ -103,25 +125,27 @@ function s1a() {
   sleep(1000);
   sh('input keyevent KEYCODE_WAKEUP');
   sleep(1500);
-  const locked = sh('dumpsys window') .includes('mDreamingLockscreen=true') || /isKeyguardShowing=true|mShowingLockscreen=true|KeyguardShowing=true/.test(sh('dumpsys window policy'));
+  const locked = /isKeyguardShowing=true/.test(sh('dumpsys window'));
   check('S1a', 'the phone is locked (keyguard showing)', locked);
   const before = notification();
   check('S1a', 'the lock screen notification shows the set and a Done button', before && before.actions.includes('Done'), before);
-  sh('cmd statusbar expand-notifications');
-  sleep(1500);
-  const tapped = tapText('Done');
-  check('S1a', 'the real notification\'s Done was tapped', tapped, tapped ? undefined : screen().map((x) => x.text).filter(Boolean));
+  const tapped = tapOnLockScreen('Done');
+  check('S1a', 'the real notification\'s Done was tapped, the phone still locked', tapped && /isKeyguardShowing=true/.test(sh('dumpsys window')),tapped ? undefined : screen().map((x) => x.text).filter(Boolean));
   sleep(1500);
   const s = state();
   check('S1a', 'set 1 saved by the core, revision 2', s.sets[0].done && s.rev === 2, { rev: s.rev, done: s.sets[0].done });
   const after = notification();
-  check('S1a', 'the notification shows the next set and its rest counting down', after && after.title?.includes('set 2') && after.chronometer && after.actions.includes('+30'), after);
+  check('S1a', 'the notification shows the next set and its rest counting down, on the lock screen', after && after.title?.includes('set 2') && after.chronometer && after.countdown && after.actions.includes('+30') && after.lockScreen && after.promoted, after);
   check('S1a', 'still no JavaScript: the tap ran in the core alone', !procs().app, procs());
+  // the revision-1 Done tapped again (a double tap, a stale shade): the same request id, so the first answer, nothing moves
   const old = door('tapDrawn', '1/done');
   sleep(1200);
   const s2 = state();
-  const log = door('log', '0').map((l) => l.what);
-  check('S1a', 'a Done button kept from revision 1 is refused as stale, nothing changes', old.sent && s2.rev === 2 && !s2.sets[1].done && log.some((l) => /refused set\.done lock btn:.*:1:done: stale/.test(l)), { sent: old.sent, rev: s2.rev, log: log.filter((l) => /btn:/.test(l)) });
+  const doneLines = door('lines', w).filter((l) => l.command === 'set.done').length;
+  check('S1a', 'the revision-1 Done tapped again changes nothing', old.sent && s2.rev === 2 && !s2.sets[1].done && doneLines === 1, { sent: old.sent, rev: s2.rev, doneLines });
+  // a revision-1 request with a new id (another surface still showing set 1) is refused as stale
+  const stale = send(w, 'set.done', { setId: 's1' }, 1, 'lock');
+  check('S1a', 'a request made against revision 1 is refused as stale', stale.status === 'refused' && stale.reason === 'stale' && state().rev === 2, stale);
   sh('cmd statusbar collapse');
   sh('input keyevent KEYCODE_WAKEUP');
   sh('wm dismiss-keyguard');
@@ -140,7 +164,133 @@ function recorded() {
   return JSON.parse(lines.at(-1).slice(lines.at(-1).indexOf('{')));
 }
 
-const gates = { s1a };
+/** What Android holds for the test app without waking it: processes, notifications (ids), alarms. */
+function outside() {
+  const notes = sh('dumpsys notification --noredact');
+  const alarms = sh(`dumpsys alarm | grep -c ${PKG}`);
+  return { ...procs(), workoutShown: shownRe(1).test(notes), alertShown: shownRe(2).test(notes), alarmEntries: Number(alarms) || 0 };
+}
+const openApp = () => { sh('logcat -c'); sh(`am start -W -n ${PKG}/dev.aven2.app.MainActivity`); sleep(6000); };
+
+/** Open, start, do set 1 from the screen: a 20 s rest is running and its alarm armed. Returns the workout id. */
+function midRest(tag) {
+  fresh();
+  sh(`am start -W -n ${PKG}/dev.aven2.app.MainActivity`);
+  sleep(4000);
+  const w = `${tag}-${Date.now()}`;
+  send(w, 'workout.start', { title: 'Push', sets: SETS }, 0);
+  const d = send(w, 'set.done', { setId: 's1' }, 1);
+  if (d.status !== 'accepted') throw new Error(`${tag}: set 1 not saved ${JSON.stringify(d)}`);
+  return w;
+}
+
+// ---- S1b: every way Android or the person can stop the app during a rest --------------------------------------
+const WAYS = {
+  // the person swipes the app away in recent apps
+  swipe: () => {
+    sh('input keyevent KEYCODE_APP_SWITCH');
+    sleep(2000);
+    sh('input swipe 540 1300 540 150 250');
+    sleep(1500);
+    sh('input keyevent KEYCODE_HOME');
+  },
+  // Android ends both processes for memory (what the low-memory killer does: no warning, no callbacks)
+  memory: () => { sh('input keyevent KEYCODE_HOME'); kill(PKG); kill(`${PKG}:core`); },
+  // Stop in the notification shade's Active apps list (Android 13+ task manager)
+  'stop-app': () => { sh('input keyevent KEYCODE_HOME'); sh(`cmd activity stop-app ${PKG}`); },
+  // Force stop in the app's settings page
+  'force-stop': () => { sh('input keyevent KEYCODE_HOME'); sh(`am force-stop ${PKG}`); },
+};
+function s1b() {
+  for (const [way, act] of Object.entries(WAYS)) {
+    const w = midRest(`s1b-${way}`);
+    const doneAt = Date.now();
+    act();
+    sleep(3000);
+    const soon = outside();
+    // the rest is 20 s: wait past its end, looking only from outside so nothing wakes the app
+    while (Date.now() - doneAt < 30_000) sleep(1000);
+    const late = outside();
+    const recents = sh('dumpsys activity recents').includes(PKG);
+    const entry = { soon, late, inRecents: recents };
+    // now reopen: the way back in must put everything right and record set 1 once
+    openApp();
+    const s = state();
+    const rec = recorded();
+    const log = door('log', '0').map((l) => l.what);
+    entry.after = { rev: s?.rev, rest: s?.rest ?? null, recorded: rec };
+    entry.log = log.filter((l) => !/^line .* from screen/.test(l));
+    const alarmRan = log.some((l) => /alarm .* went off/.test(l));
+    const repaired = log.some((l) => /^repair .*ran out unrecorded|too late|still owed/.test(l));
+    check('S1b', `${way}: the rest ended on time, or was put right on opening`, (alarmRan || repaired) && s?.rest?.phase === 'settled', entry);
+    check('S1b', `${way}: set 1 is in history exactly once after opening`, rec && rec.history[0]?.sets.filter((x) => x.done).length === 1, rec);
+    check('S1b', `${way}: the workout notification is back after opening`, outside().workoutShown);
+    console.log(`      ${way}: 3 s after: ${JSON.stringify(soon)}; at 30 s: ${JSON.stringify(late)}; alarm ran by itself: ${alarmRan}; put right on opening: ${repaired}`);
+    void w;
+  }
+}
+
+// ---- S1c: the core dies at every hand-over; nothing is lost, doubled or left ringing ------------------------------
+// Each cut: the point the core dies at, the step that dies there, and how many of each line history must end with.
+// A step from a person is sent twice with the same request id (the same drawn button tapped again); the rest's own
+// steps die inside the alarm and are finished by the next way back in.
+const tap = (w, command, params, forRev) => ({ requestId: `btn:${w}:${forRev}:${command}`, command, source: 'lock', workoutId: w, forRev, params });
+const CUTS = [
+  { point: 'after-save:workout.start', start: true, want: { 'workout.start': 1 } },
+  ...['before-arm', 'after-arm', 'after-save', 'after-cancel', 'after-notify'].map((at) => ({ point: `${at}:set.done`, step: (w) => tap(w, 'set.done', { setId: 's2' }, 2), want: { 'set.done': 2 } })),
+  { point: 'before-arm:set.adjust', step: (w) => tap(w, 'set.adjust', { setId: 's2', kg: 85 }, 2), want: { 'set.adjust': 1 } },
+  { point: 'after-save:set.adjust', step: (w) => tap(w, 'set.adjust', { setId: 's2', kg: 85 }, 2), want: { 'set.adjust': 1 } },
+  { point: 'after-save:workout.edit', step: (w) => tap(w, 'workout.edit', { sets: SETS.slice(0, 3) }, 2), want: { 'workout.edit': 1 } },
+  ...['after-arm', 'after-save', 'after-cancel'].map((at) => ({ point: `${at}:rest.add`, step: (w) => tap(w, 'rest.add', { sec: 30 }, 2), want: { 'rest.add': 1 } })),
+  { point: 'after-save:rest.alarm', rest: true, want: { 'rest.alarm': 1, 'rest.alerted': 1 }, asks: [1, 1] },
+  { point: 'before-ask', rest: true, want: { 'rest.alarm': 1, 'rest.alerted': 1 }, asks: [1, 1] },
+  // asked, but the crash came before that was saved: inside the window one more ask is expected (a second chime)
+  { point: 'after-ask', rest: true, want: { 'rest.alarm': 1, 'rest.alerted': 1 }, asks: [2, 2] },
+  { point: 'after-save:rest.alerted', rest: true, want: { 'rest.alarm': 1, 'rest.alerted': 1 }, asks: [1, 1] },
+  { point: 'after-save:workout.finish', step: (w) => tap(w, 'workout.finish', {}, 2), want: { 'workout.finish': 1 }, ends: true },
+];
+const raw = (request) => sh(`content call --uri content://${PKG}.coretest --method send --arg ${q(JSON.stringify(request))}`);
+function s1c() {
+  for (const cut of CUTS) {
+    let w;
+    if (cut.start) {
+      fresh();
+      sh(`am start -W -n ${PKG}/dev.aven2.app.MainActivity`);
+      sleep(4000);
+      w = `s1c-start-${Date.now()}`;
+    } else w = midRest(`s1c-${cut.point}`);
+    door('crashAt', cut.point);
+    const request = cut.start ? { requestId: `start-${w}`, command: 'workout.start', source: 'screen', workoutId: w, forRev: 0, params: { title: 'Push', sets: SETS } } : cut.step?.(w);
+    if (request) raw(request);
+    else { const until = Date.now() + 25_000; while (Date.now() < until) sleep(1000); }
+    sleep(1500);
+    const diedAt = pid(`${PKG}:core`);
+    // look once without reopening anything: does the core come back by itself (the service's restart)?
+    sleep(8000);
+    const cameBack = !!pid(`${PKG}:core`);
+    const firstLook = { state: state(), log: door('log', '0').map((l) => l.what) };
+    const died = firstLook.log.includes(`crash ${cut.point}`);
+    // then the person tries again (same button, same id) and the app opens: the ways back in
+    if (request) door('send', JSON.stringify(request));
+    door('repair', 'proof');
+    const s = state();
+    const lines = door('lines', w);
+    const log = door('log', '0').map((l) => l.what);
+    const count = (c) => lines.filter((l) => l.command === c).length;
+    const asked = log.filter((l) => l.startsWith('asked Android to alert')).length;
+    const seqs = lines.map((l) => l.seq);
+    const inOrder = seqs.every((x, i) => x === i + 1);
+    const wantOk = Object.entries(cut.want).every(([c, k]) => count(c) === k) && (cut.start || count('set.done') === (cut.want['set.done'] ?? 1));
+    const armedOk = s.rest?.phase === 'running' ? door('armed', s.rest.ticket).armed : true;
+    const asksOk = cut.asks ? asked >= cut.asks[0] && asked <= cut.asks[1] : asked === 0;
+    const endOk = cut.ends ? s.status === 'finished' && !outside().workoutShown : outside().workoutShown;
+    check('S1c', `cut ${cut.point}: each thing once, in order, alarm matches, ${cut.ends ? 'let go' : 'shown'}`, died && wantOk && inOrder && armedOk && asksOk && endOk,
+      { died, diedAt: diedAt ? 'still alive' : 'dead', cameBackUnaided: cameBack, lines: lines.map((l) => `${l.seq} ${l.command}`), rest: s.rest ?? null, asked, status: s.status,
+        firstLook: { rev: firstLook.state?.rev, rest: firstLook.state?.rest?.phase ?? null }, log: log.filter((l) => !/from screen/.test(l)) });
+  }
+}
+
+const gates = { s1a, s1b, s1c };
 mkdirSync(OUT, { recursive: true });
 for (const g of gate === 'all' ? Object.keys(gates) : [gate]) {
   if (!gates[g]) { console.error(`No gate ${g}.`); process.exit(1); }
