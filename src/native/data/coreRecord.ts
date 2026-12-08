@@ -5,6 +5,7 @@
  */
 import { useEffect } from 'react';
 import { AppState } from 'react-native';
+import { File, Paths } from 'expo-file-system';
 import * as core from '../modules/aven-core';
 import { recordJournal, type Recorded } from '../../contracts/record';
 import { deviceTz } from '../../engine/time';
@@ -15,27 +16,35 @@ let startedAt = 0;
 /** Test builds: each step of a run in the log, so a run that stalls shows where (S1b). */
 const trace = (what: string) => { if (core.isTestBuild()) console.log(`[aven-core] ${what} (${Date.now() - startedAt} ms)`); };
 
-/** Record what the core has saved. One run at a time; a second call waits for the first. */
+/**
+ * Record what the core has saved. One run at a time; a second call waits for the first.
+ * The run is marked as going before its first step and cleared after it settles: a run with nothing to record ends
+ * without waiting, and clearing inside it would come before the mark, leaving every later run of that process
+ * waiting on the empty one (S1b, swipe from recents, where the app's process lives on).
+ */
 export function recordCore(): Promise<Recorded> {
-  if (running) trace('a run is already going; waiting for it');
-  running ??= (async () => {
-    startedAt = Date.now();
-    try {
-      core.repair('app');
-      const { lines, unreadable } = core.unrecorded();
-      trace(`run: ${lines.length} unrecorded lines`);
-      if (!lines.length && !unreadable) return {};
-      const e = await appEngine();
-      trace('run: history open');
-      const done = await recordJournal(e, lines, { tz: deviceTz() });
-      for (const [workoutId, r] of Object.entries(done)) if (r.through > 0) core.markRecorded(workoutId, r.through);
-      if (core.isTestBuild()) console.log(`[aven-core] recorded ${JSON.stringify({ done, unreadable, history: historyOf(e, Object.keys(done)) })}`);
-      return done;
-    } finally {
-      running = null;
-    }
-  })();
-  return running;
+  if (running) { trace('a run is already going; waiting for it'); return running; }
+  startedAt = Date.now();
+  const run = recordOnce();
+  running = run;
+  const clear = () => { if (running === run) running = null; };
+  run.then(clear, clear);
+  return run;
+}
+
+async function recordOnce(): Promise<Recorded> {
+  core.repair('app');
+  const { lines, unreadable } = core.unrecorded();
+  trace(`run: ${lines.length} unrecorded lines`);
+  if (!lines.length && !unreadable) return {};
+  // rehearsal builds only: E9c's deliberately blocked line stays unrecorded while this file is there (data-proof.mjs)
+  if (process.env.EXPO_PUBLIC_AVEN_PROOF === '1' && new File(Paths.document, 'proof', 'hold-recording').exists) { trace('held for the rehearsal'); return {}; }
+  const e = await appEngine();
+  trace('run: history open');
+  const done = await recordJournal(e, lines, { tz: deviceTz() });
+  for (const [workoutId, r] of Object.entries(done)) if (r.through > 0) core.markRecorded(workoutId, r.through);
+  if (core.isTestBuild()) console.log(`[aven-core] recorded ${JSON.stringify({ done, unreadable, history: historyOf(e, Object.keys(done)) })}`);
+  return done;
 }
 
 /** Test builds: each workout as history holds it, for the S1c proof to compare with the core's journal. */
