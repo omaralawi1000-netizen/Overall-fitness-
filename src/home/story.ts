@@ -34,6 +34,8 @@ interface Running {
   phase: 'work' | 'rest' | 'practice';
   next?: { lift: Words; kg: number; reps: number; set: number; of: number };
   restLeftS?: number;
+  /** The set that started this rest, as the workout core records it (session.rest.afterSetId). */
+  restAfterSetId?: string;
   /** Elapsed minutes since the last tick (lifting) and since the start (practice), from the workout core. */
   idleMin: number; elapsedMin: number;
 }
@@ -80,7 +82,7 @@ type Command =
   | { kind: 'logMeal'; day: number; slot: Slot | 'extra'; meal: string; portion: string; protein: number }
   | { kind: 'start'; sessionId: string }
   | { kind: 'doneSet'; workoutId: string; set: number; lift: string; kg: number; reps: number }
-  | { kind: 'skipRest'; workoutId: string; afterSet: number }
+  | { kind: 'skipRest'; workoutId: string; afterSetId: string }
   | { kind: 'open' | 'end'; workoutId: string };
 interface Pill {
   title: string; detail: string; button: string; cmd: Command;
@@ -170,12 +172,12 @@ export function home(f: Facts, l: Lang = 'en'): Home {
     }
     const n = r.next;
     const set = `${w(n.lift)}${NB}·${NB}${fmt(n.kg, l)}${NB}kg × ${n.reps}`;
-    if (r.phase === 'rest') {
+    if (r.phase === 'rest' && r.restAfterSetId) {
       const s = Math.max(0, r.restLeftS ?? 0);
       return { story: 'running', pill: {
         title: `${l === 'en' ? 'Rest' : 'Pause'} ${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`,
         detail: `${l === 'en' ? 'Next' : 'Næste'}: ${set}`,
-        button: l === 'en' ? 'Skip' : 'Spring over', cmd: { kind: 'skipRest', workoutId: r.id, afterSet: n.set - 1 } } };
+        button: l === 'en' ? 'Skip' : 'Spring over', cmd: { kind: 'skipRest', workoutId: r.id, afterSetId: r.restAfterSetId } } };
     }
     return { story: 'running', pill: {
       title: set, detail: l === 'en' ? `Set ${n.set} of ${n.of}` : `Sæt ${n.set} af ${n.of}`,

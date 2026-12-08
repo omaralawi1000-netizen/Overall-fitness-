@@ -90,12 +90,12 @@ describe('a normal Thursday, replayed', () => {
   });
 
   it('15:46 running, resting: rest time, next set, Skip (never an ambiguous Done)', () => {
-    const h = both(thursday(T(THU, 15, 46), { running: { id: 'pull-3', name: { en: 'Pull', da: 'Pull' }, phase: 'rest', restLeftS: 72, idleMin: 1, elapsedMin: 26,
+    const h = both(thursday(T(THU, 15, 46), { running: { id: 'pull-3', name: { en: 'Pull', da: 'Pull' }, phase: 'rest', restLeftS: 72, restAfterSetId: 'rows-2', idleMin: 1, elapsedMin: 26,
       next: { lift: { en: 'Rows', da: 'Roning' }, kg: 64, reps: 8, set: 3, of: 4 } } }));
     expect(h.story).toBe('running');
     expect(h.line).toBeUndefined();
     expect(h.num).toBeUndefined();
-    expect(h.pill).toMatchObject({ title: 'Rest 1:12', detail: 'Next: Rows · 64 kg × 8', button: 'Skip', cmd: { kind: 'skipRest', workoutId: 'pull-3', afterSet: 2 } });
+    expect(h.pill).toMatchObject({ title: 'Rest 1:12', detail: 'Next: Rows · 64 kg × 8', button: 'Skip', cmd: { kind: 'skipRest', workoutId: 'pull-3', afterSetId: 'rows-2' } });
   });
 
   it('15:48 running, working: the set and Done', () => {
