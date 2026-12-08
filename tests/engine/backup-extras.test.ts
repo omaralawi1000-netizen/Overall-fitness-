@@ -6,7 +6,8 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { exportBackup, parseBackup, type BackupFile } from '../../src/engine/backup';
 import { bringIn, readBackupFile } from '../../src/engine/backupFile';
 import type { Engine } from '../../src/engine/engine';
-import { ReferenceCore, type CommandRequest, type JournalLine } from '../../src/contracts/journal';
+import { ReferenceCore, type JournalLine } from '../../src/contracts/journal';
+import type { CommandRequest } from '../../src/contracts/commands';
 import { recordJournal } from '../../src/contracts/record';
 import { fresh, water, TZ } from './helpers';
 
