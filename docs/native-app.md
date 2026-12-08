@@ -97,7 +97,7 @@ concept stands the day's number inside the Places picture, behind the skyline. F
   (about three minutes a cycle), a drift of up to 1.8 % across, and a march through the depth map that moves near things
   more than far ones; then flights between places. A still land cut-out laid over the WebView slides off the skyline by
   tens of pixels, and sending the page's motion to the app every frame would cost the bridge.
-- **So the page draws it.** `src/native/plugins/placesNumber.js` is a text patch that `withPlaces.js` applies when it
+- **So the page draws it.** `src/native/plugins/placesHome.js` (named `placesNumber.js` until 9 Dec) is a text patch that `withPlaces.js` applies when it
   copies the page into the app (his wallpaper folder is never changed; if the page changes so the patch no longer fits,
   the build copies it as it is and says so). The finishing pass draws the text at each pixel's own line of sight into
   the picture (the same `iA` the land is drawn from), so it can't slip, whatever the drift, zoom, scroll or flight.
@@ -105,12 +105,15 @@ concept stands the day's number inside the Places picture, behind the skyline. F
   text standing at a depth (`z`). It goes in before the weather, motes, mist, night floor and film grade, so those fall
   on it. All 16 texture units are taken, so it borrows unit 11 (the night plate, which only the scene pass reads) for
   that one draw and gives it back.
-- **The app's handle:** `await window.__num({ text, unit, label, px, sink, op, color, z, x })`, or `window.__num(null)`.
-  Sizes in screen pixels (number `px` 124 by default in Geist ExtraLight, unit at a fifth of it in Regular, top-aligned,
-  label 15 px Medium above). withPlaces copies the three Geist files next to the page. It centres across and sinks
-  `sink` (25 %) of the number's height behind the skyline, from a per-place skyline table measured from the masks (the
-  page's own `hz` is the horizon line, not the skyline). Inert until called. Checked with label and unit at the Alpine
-  lake by day, the barley field at dusk and the city bay at night (`number-with-label.jpg`).
+- **The app's handle (9 Dec, for the home of DESIGN.md 9):** `await window.__num({ parts: [{ t: '64' }, { u: 'kg' }], label, px, left })`
+  or `window.__num(null)`. The number is left-aligned at `left` with its 15.5 px label and chevron above it, 168 px
+  (durations 150) in Geist ExtraLight, units at 17 % in Regular, top-aligned, its foot `sink` (18 %) behind a per-place
+  skyline table measured from the masks. It rises from behind the land on the calm spring and sinks when it leaves (a new
+  number waits for the old one to sink); changed digits roll. Its ink is read off the picture behind it once a second
+  (dark on a bright sky, white otherwise, with a margin so a cloud doesn't flip it) with a soft glow of the opposite
+  colour, and posted to the app (`numInk`), with where it stands on screen (`numRect`) so the app can lay a button over it.
+  `window.__frost(y)` blurs the place more and more from `y` (0 top, 1 bottom) down, from the scene's own mip levels, on
+  the same spring; `window.__scene({ place, hour })` picks the place and the hour; `window.__step(by)` moves one place.
 - **All 13 places checked** (headless, his page): day drifted fully left, dusk fully right, night; clean edges behind
   hills, peaks, cliffs, glaciers and the city's towers (`docs/research/places-stills-2026-12-06/number-in-place-test-*`).
   On the phone build it works in the app on the emulator too (`number-in-app-emulator.jpg`).

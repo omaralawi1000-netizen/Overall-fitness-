@@ -1,4 +1,4 @@
-// The You tab: your data and backups now; progress, history and settings come from their own thread and go above.
+// You (pushed from the glyph at the home's top right): your data and backups now; progress, history and settings come from their own thread and go above.
 import { Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { push } from '../../nav';
@@ -9,10 +9,10 @@ import { TYPE, useLook } from '../../ui/theme';
 import { DataCard } from './DataCard';
 import { Lab } from './Lab';
 
-export function YouScreen() {
+export function YouScreen({ back }: { back?: boolean }) {
   const look = useLook();
   return (
-    <Screen title="You">
+    <Screen title="You" back={back}>
       <Card><DataCard /></Card>
       <Section title="For building">
         <Press label="Open the lab" onPress={() => push(() => <LabPage />)} style={{ borderRadius: 22 }}>
