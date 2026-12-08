@@ -23,7 +23,9 @@ const q = (s) => `'${String(s).replaceAll("'", "'\\''")}'`;
 
 /** A call through the test build's door to the core (CoreProvider/TestDoor). */
 function door(method, arg) {
-  const out = sh(`content call --uri content://${PKG}.coretest --method ${method}${arg === undefined ? '' : ` --arg ${q(arg)}`}`);
+  let out = '';
+  // adb now and then answers with nothing when the PC is busy (a build running): ask again before giving up
+  for (let i = 0; i < 3 && !out; i++) out = sh(`content call --uri content://${PKG}.coretest --method ${method}${arg === undefined ? '' : ` --arg ${q(arg)}`}`);
   const m = out.match(/json=([\s\S]*)\}\]\s*$/);
   if (!m) throw new Error(`door ${method}: ${out}`);
   return m[1] === 'null' ? null : JSON.parse(m[1]);
@@ -187,11 +189,13 @@ function midRest(tag) {
 // ---- S1b: every way Android or the person can stop the app during a rest --------------------------------------
 const WAYS = {
   // the person swipes the app away in recent apps
+  // (a quick fling: the launcher ignores a slow injected drag)
   swipe: () => {
     sh('input keyevent KEYCODE_APP_SWITCH');
-    sleep(2000);
-    sh('input swipe 540 1300 540 150 250');
+    sleep(2500);
+    sh('input swipe 540 1000 540 50 80');
     sleep(1500);
+    if (sh('dumpsys activity recents').includes(`A=${sh(`cmd package list packages -U ${PKG}`).match(/uid:(\d+)/)?.[1] ?? 'none'}:${PKG}`)) throw new Error('swipe: the card is still in recent apps');
     sh('input keyevent KEYCODE_HOME');
   },
   // Android ends both processes for memory (what the low-memory killer does: no warning, no callbacks)
@@ -201,8 +205,9 @@ const WAYS = {
   // Force stop in the app's settings page
   'force-stop': () => { sh('input keyevent KEYCODE_HOME'); sh(`am force-stop ${PKG}`); },
 };
-function s1b() {
+function s1b(only) {
   for (const [way, act] of Object.entries(WAYS)) {
+    if (only && way !== only) continue;
     const w = midRest(`s1b-${way}`);
     const doneAt = Date.now();
     act();
@@ -293,10 +298,11 @@ function s1c() {
 const gates = { s1a, s1b, s1c };
 mkdirSync(OUT, { recursive: true });
 for (const g of gate === 'all' ? Object.keys(gates) : [gate]) {
-  if (!gates[g]) { console.error(`No gate ${g}.`); process.exit(1); }
-  gates[g]();
+  const [name, part] = g.split(':');
+  if (!gates[name]) { console.error(`No gate ${g}.`); process.exit(1); }
+  gates[name](part);
 }
-const file = join(OUT, `core-proof-${gate}-${new Date().toISOString().replace(/[:.]/g, '-')}.json`);
+const file = join(OUT, `core-proof-${gate.replace(':', '-')}-${new Date().toISOString().replace(/[:.]/g, '-')}.json`);
 writeFileSync(file, JSON.stringify({ serial, at: new Date().toISOString(), results, log: door('log', '0') }, null, 2));
 const all = Object.values(results).flat();
 console.log(`\n${all.filter((r) => r.ok).length} of ${all.length} checks passed. Record: ${file}`);

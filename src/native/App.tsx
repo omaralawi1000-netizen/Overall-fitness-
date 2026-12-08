@@ -12,6 +12,7 @@ import { Home } from './home/Home';
 import { CoachLayer } from './coach/CoachScreen';
 import { useAutoBackup } from './data/autoBackup';
 import { useCoreRecord } from './data/coreRecord';
+import { useProofRunner } from './data/proofRunner';
 import { goBack, useNav, type Tab } from './nav';
 import { Stack } from './ui/Stack';
 import { Tabs } from './ui/Tabs';
@@ -36,6 +37,8 @@ export default function App() {
   useAutoBackup();
   // the live workout's lines from the native core go into history on every open (src/native/data/coreRecord.ts)
   useCoreRecord();
+  // test builds only: the emulator rehearsals' backup steps (src/native/data/proofRunner.ts)
+  useProofRunner();
   useEffect(() => {
     const sub = BackHandler.addEventListener('hardwareBackPress', goBack);
     return () => sub.remove();

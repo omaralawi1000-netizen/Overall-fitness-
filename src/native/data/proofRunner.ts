@@ -1,0 +1,65 @@
+/**
+ * Test builds only (the build with the core's adb door): lets the emulator rehearsals (E8a, E9a, E9c in
+ * tools/native-app/data-proof.mjs) drive the app's real backup paths without tapping through screens. A request file
+ * pushed into the app's own folder (proof/request.json) asks for one step: bring a file in the way "Bring in a backup"
+ * does, or save one out the way the share sheet's file is made. The answer goes to proof/result.json and the log.
+ * Builds for Omar's phone have no door, so this never runs there.
+ */
+import { useEffect } from 'react';
+import { AppState } from 'react-native';
+import { Directory, File, Paths } from 'expo-file-system';
+import * as core from '../modules/aven-core';
+import { exportBackup } from '../../engine/backup';
+import { bringIn, readBackupFile } from '../../engine/backupFile';
+import { deviceTz } from '../../engine/time';
+import { appEngine } from './db';
+
+let busy = false;
+
+async function step(): Promise<void> {
+  const dir = new Directory(Paths.document, 'proof');
+  const req = new File(dir, 'request.json');
+  if (busy || !dir.exists || !req.exists) return;
+  busy = true;
+  let out: Record<string, unknown>;
+  const r = JSON.parse(await req.text()) as { id: string; action: 'in' | 'out'; file: string };
+  req.delete();
+  try {
+    const e = await appEngine();
+    if (r.action === 'in') {
+      const plan = await readBackupFile(e, await new File(dir, r.file).text(), { now: Date.now(), tz: deviceTz() });
+      if (!plan.ok) out = { ok: false, lines: plan.lines };
+      else {
+        const w = await bringIn(e, plan);
+        out = { ok: w.status === 'saved', status: w.status, kind: plan.kind, writes: plan.writes, lines: plan.lines };
+      }
+    } else {
+      const b = await exportBackup(e);
+      const f = new File(dir, r.file);
+      if (f.exists) f.delete();
+      f.create();
+      await f.write(JSON.stringify(b));
+      out = { ok: true, records: b.records.length, counts: b.counts };
+    }
+  } catch (err) {
+    out = { ok: false, error: String(err) };
+  } finally {
+    busy = false;
+  }
+  const res = new File(dir, 'result.json');
+  if (res.exists) res.delete();
+  res.create();
+  await res.write(JSON.stringify({ id: r.id, ...out }));
+  console.log(`[aven-proof] ${JSON.stringify({ id: r.id, ...out }).slice(0, 2000)}`);
+}
+
+/** At the app's root: in a test build, look for a step on open and each time the app comes back to the front. */
+export function useProofRunner() {
+  useEffect(() => {
+    if (!core.isTestBuild()) return;
+    const go = () => void step().catch((err) => console.warn(`[aven-proof] failed: ${String(err)}`));
+    go();
+    const sub = AppState.addEventListener('change', (s) => { if (s === 'active') go(); });
+    return () => sub.remove();
+  }, []);
+}

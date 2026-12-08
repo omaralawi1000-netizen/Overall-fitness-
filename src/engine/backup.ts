@@ -21,9 +21,31 @@ export interface BackupFile {
   records: AnyRecord[];
   actions: Action[];
   checksum: string;
+  /** What else the phone keeps (added 9 Dec 2026, still format 1: a build that doesn't know it reads the records and ignores it). */
+  extras?: Extras;
 }
 
+/**
+ * Beside the records: the Coach's own store and, when a workout's lines are not all in history yet, those lines (a
+ * recovery file). All of it is copied at one cut-off: these first, in one step, then the records; so anything the Coach
+ * or the journal points at is in the records, and a line recorded meanwhile is in both (recording it twice adds nothing).
+ */
+export interface Extras {
+  /** when everything in the file was copied */
+  cutoff: string;
+  /** the Coach's store (its talk, messages, ratings, spend), each value as stored */
+  coach?: Record<string, string>;
+  /** the live workout's lines not yet in history, and how far history had each workout at the cut-off */
+  journal?: { lines: unknown[]; after: Record<string, number> };
+  checksum: string;
+}
+/** What the phone hands over at the cut-off (the Coach's store and the journal are not the engine's). */
+export interface ExtrasSource { coach?: Record<string, string>; journal?: { workoutId: string; seq: number }[] }
+
 const checksumOf = (b: Pick<BackupFile, 'schema' | 'records' | 'actions'>) => sha256(canonicalJson({ schema: b.schema, records: b.records, actions: b.actions }));
+const extrasSum = (x: Omit<Extras, 'checksum'>) => sha256(canonicalJson({ cutoff: x.cutoff, coach: x.coach ?? null, journal: x.journal ?? null }));
+/** How far history has a workout: the highest journal line whose action is saved (src/contracts/record.ts `lineActionId`). */
+const JOURNAL_ACTION = /^journal:(.+):(\d+)$/;
 
 export function countKinds(records: AnyRecord[], liveOnly = true): Partial<Record<Kind, number>> {
   const out: Partial<Record<Kind, number>> = {};
@@ -31,10 +53,25 @@ export function countKinds(records: AnyRecord[], liveOnly = true): Partial<Recor
   return out;
 }
 
-export async function exportBackup(e: Engine, now = new Date()): Promise<BackupFile> {
+export async function exportBackup(e: Engine, now = new Date(), extras?: () => ExtrasSource): Promise<BackupFile> {
+  // the cut-off: what the phone keeps outside the engine first, in one step, then the records (see Extras)
+  const outside = extras?.();
   // only what is saved: a change still being written (or that failed) is not in a backup
   const { records, actions } = await e.stored();
-  return { app: 'a2-backup', format: 1, schema: SCHEMA, exportedAt: now.toISOString(), counts: countKinds(records), records, actions, checksum: await checksumOf({ schema: SCHEMA, records, actions }) };
+  const b: BackupFile = { app: 'a2-backup', format: 1, schema: SCHEMA, exportedAt: now.toISOString(), counts: countKinds(records), records, actions, checksum: await checksumOf({ schema: SCHEMA, records, actions }) };
+  if (!outside || (!outside.coach && !outside.journal?.length)) return b;
+  const x: Omit<Extras, 'checksum'> = { cutoff: now.toISOString() };
+  if (outside.coach) x.coach = outside.coach;
+  if (outside.journal?.length) {
+    const after: Record<string, number> = {};
+    for (const l of outside.journal) after[l.workoutId] ??= 0;
+    for (const a of actions) {
+      const m = JOURNAL_ACTION.exec(a.id);
+      if (m && m[1] in after) after[m[1]] = Math.max(after[m[1]], Number(m[2]));
+    }
+    x.journal = { lines: outside.journal, after };
+  }
+  return { ...b, extras: { ...x, checksum: await extrasSum(x) } };
 }
 
 /** The file name a backup is saved under. */
@@ -54,6 +91,13 @@ export async function parseBackup(text: string): Promise<Parsed> {
   }
   if (o.schema > SCHEMA) return { ok: false, problem: 'newer', detail: 'This backup was made by a newer Aven 2. Update the app first.' };
   if ((await checksumOf(o as BackupFile)) !== o.checksum) return { ok: false, problem: 'checksum', detail: 'The file was changed or damaged after it was saved (its checksum doesn\'t match).' };
+  if (o.extras !== undefined) {
+    const x = o.extras as Partial<Extras> | null;
+    const shaped = !!x && typeof x === 'object' && typeof x.cutoff === 'string' && typeof x.checksum === 'string'
+      && (x.coach === undefined || (typeof x.coach === 'object' && x.coach !== null && Object.values(x.coach).every((v) => typeof v === 'string')))
+      && (x.journal === undefined || (Array.isArray(x.journal?.lines) && typeof x.journal?.after === 'object' && x.journal.after !== null));
+    if (!shaped || (await extrasSum(x as Extras)) !== x.checksum) return { ok: false, problem: 'checksum', detail: 'The Coach\'s part of the file was changed or damaged after it was saved (its checksum doesn\'t match).' };
+  }
   const seen = new Set<string>();
   for (const r of o.records) {
     const bad = checkRecord(r);

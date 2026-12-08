@@ -11,15 +11,22 @@ import { deviceTz } from '../../engine/time';
 import { appEngine } from './db';
 
 let running: Promise<Recorded> | null = null;
+let startedAt = 0;
+/** Test builds: each step of a run in the log, so a run that stalls shows where (S1b). */
+const trace = (what: string) => { if (core.isTestBuild()) console.log(`[aven-core] ${what} (${Date.now() - startedAt} ms)`); };
 
 /** Record what the core has saved. One run at a time; a second call waits for the first. */
 export function recordCore(): Promise<Recorded> {
+  if (running) trace('a run is already going; waiting for it');
   running ??= (async () => {
+    startedAt = Date.now();
     try {
       core.repair('app');
       const { lines, unreadable } = core.unrecorded();
+      trace(`run: ${lines.length} unrecorded lines`);
       if (!lines.length && !unreadable) return {};
       const e = await appEngine();
+      trace('run: history open');
       const done = await recordJournal(e, lines, { tz: deviceTz() });
       for (const [workoutId, r] of Object.entries(done)) if (r.through > 0) core.markRecorded(workoutId, r.through);
       if (core.isTestBuild()) console.log(`[aven-core] recorded ${JSON.stringify({ done, unreadable, history: historyOf(e, Object.keys(done)) })}`);
@@ -45,9 +52,12 @@ function historyOf(e: Awaited<ReturnType<typeof appEngine>>, workoutIds: string[
 /** At the app's root, once: record on open and each time the app comes back to the front. */
 export function useCoreRecord() {
   useEffect(() => {
-    const go = () => void recordCore().catch((err) => console.warn(`[aven-core] recording failed: ${String(err)}`));
-    go();
-    const sub = AppState.addEventListener('change', (s) => { if (s === 'active') go(); });
+    const go = (why: string) => {
+      trace(`asked to record: ${why}`);
+      void recordCore().catch((err) => console.warn(`[aven-core] recording failed: ${String(err)}`));
+    };
+    go('opened');
+    const sub = AppState.addEventListener('change', (s) => { if (s === 'active') go('back in front'); });
     return () => sub.remove();
   }, []);
 }
