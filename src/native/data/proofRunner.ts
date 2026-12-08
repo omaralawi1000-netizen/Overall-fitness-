@@ -33,7 +33,7 @@ async function step(): Promise<void> {
       if (!plan.ok) out = { ok: false, lines: plan.lines };
       else {
         const { r: w, note } = await bringInAll(e, plan);
-        out = { ok: w.status === 'saved', status: w.status, kind: plan.kind, writes: plan.writes, lines: plan.lines, note };
+        out = { ok: w.status === 'saved', status: w.status, kind: plan.kind, writes: plan.writes, lines: plan.lines, note, journal: w.journal };
       }
     } else {
       const b = await exportBackup(e, new Date(), phoneExtras);

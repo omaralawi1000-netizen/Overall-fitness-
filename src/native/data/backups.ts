@@ -8,7 +8,6 @@ import * as Sharing from 'expo-sharing';
 import type { Engine } from '../../engine/engine';
 import { backupName, exportBackup } from '../../engine/backup';
 import { bringIn, readBackupFile, type BackupPlan } from '../../engine/backupFile';
-import type { Result } from '../../engine/engine';
 import { bringInCoach, phoneExtras } from './backupExtras';
 import { deviceTz } from '../../engine/time';
 
@@ -36,7 +35,7 @@ export async function shareBackup(e: Engine): Promise<number> {
 }
 
 /** Write what the preview showed, then the Coach's conversation where this phone has none. `note` says what that did. */
-export async function bringInAll(e: Engine, plan: Extract<BackupPlan, { ok: true }>): Promise<{ r: Result; note?: string }> {
+export async function bringInAll(e: Engine, plan: Extract<BackupPlan, { ok: true }>): Promise<{ r: Awaited<ReturnType<typeof bringIn>>; note?: string }> {
   const r = await bringIn(e, plan);
   const note = plan.kind === 'aven2' && (r.status === 'saved' || r.status === 'noop') ? bringInCoach(plan.backup.extras) : undefined;
   return { r, note };

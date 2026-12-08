@@ -8,6 +8,8 @@ import type { Engine, Result } from './engine';
 import { parseBackup, previewRestore, restore, type BackupFile } from './backup';
 import { dryRun, mapOld, readOldBackup, runImport, type Report } from './importOld';
 import { wallClock } from './time';
+import { readLine, type JournalLine } from '../contracts/journal';
+import { recordJournal, type Recorded } from '../contracts/record';
 
 const two = (n: number) => String(n).padStart(2, '0');
 /** When a backup was made, on this phone's clock (the file keeps UTC), so it matches the times shown beside it. */
@@ -20,7 +22,7 @@ function madeAt(iso: unknown, tz: string): string {
 
 export type BackupPlan =
   | { ok: true; kind: 'oldAven'; lines: string[]; writes: number; report: Report }
-  | { ok: true; kind: 'aven2'; lines: string[]; writes: number; backup: BackupFile }
+  | { ok: true; kind: 'aven2'; lines: string[]; writes: number; backup: BackupFile; journal?: { lines: JournalLine[]; after: Record<string, number>; tz: string } }
   | { ok: false; lines: string[] };
 
 export async function readBackupFile(e: Engine, text: string, o: { now: number; tz: string }): Promise<BackupPlan> {
@@ -39,17 +41,30 @@ export async function readBackupFile(e: Engine, text: string, o: { now: number; 
   }
   const v = previewRestore(e, p.backup);
   const writes = v.newHere + v.newerInFile;
+  // a recovery file: the live workout's lines its history didn't hold yet, recorded once the file is in
+  const raw = p.backup.extras?.journal;
+  const read = (raw?.lines ?? []).map(readLine);
+  const journal = read.filter((x) => x.ok).map((x) => x.value);
   return {
     ok: true, kind: 'aven2', writes, backup: p.backup,
     lines: [
       `An Aven 2 backup from ${madeAt(v.exportedAt, o.tz)} with ${v.summary}.`,
       `Will add ${v.newHere} and update ${v.newerInFile} that are newer in the file. The same: ${v.same}. Newer on this phone, kept: ${v.newerOnPhone}. Deleted on this phone, stays deleted: ${v.deletedOnPhone}.`,
       ...(p.backup.extras?.coach && Object.keys(p.backup.extras.coach).length ? ['It also holds the Coach conversation, which comes back only if this phone has none yet.'] : []),
+      ...(journal.length ? [`It also holds ${journal.length} step${journal.length === 1 ? '' : 's'} of a workout not yet in history; they go in after the file.`] : []),
+      ...(read.length > journal.length ? [`${read.length - journal.length} workout step${read.length - journal.length === 1 ? '' : 's'} in the file need a newer Aven 2 and stay out.`] : []),
     ],
+    ...(journal.length && raw ? { journal: { lines: journal, after: { ...raw.after }, tz: o.tz } } : {}),
   };
 }
 
-/** Write what `readBackupFile` showed. Re-decided inside the write, so anything that changed meanwhile is respected. */
-export function bringIn(e: Engine, plan: Extract<BackupPlan, { ok: true }>): Promise<Result> {
-  return plan.kind === 'oldAven' ? runImport(e, plan.report) : restore(e, plan.backup, 'merge');
+/**
+ * Write what `readBackupFile` showed. Re-decided inside the write, so anything that changed meanwhile is respected. A
+ * recovery file's workout lines are then recorded from where the file's history stood (`journal`: how far each got).
+ */
+export async function bringIn(e: Engine, plan: Extract<BackupPlan, { ok: true }>): Promise<Result & { journal?: Recorded }> {
+  if (plan.kind === 'oldAven') return runImport(e, plan.report);
+  const r = await restore(e, plan.backup, 'merge');
+  if (!plan.journal || (r.status !== 'saved' && r.status !== 'noop')) return r;
+  return { ...r, journal: await recordJournal(e, plan.journal.lines, { tz: plan.journal.tz, after: plan.journal.after }) };
 }
