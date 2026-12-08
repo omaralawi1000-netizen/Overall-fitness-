@@ -1,0 +1,429 @@
+/**
+ * What the home shows right now: one story, told by at most three slots (the line at the top left, the number standing
+ * in the place, and the pill at the bottom). The rules are docs/DESIGN.md section 9; this file is those rules in code,
+ * so the app decides in code and never by an AI. The Coach model may only reword `line` within its limits.
+ *
+ * Pure and offline: give it the facts, get the home. Schedule times are local wall-clock minutes counted from a Monday
+ * 00:00 (day = floor(t / 1440), weekday = day % 7). Running timers (rest, inactivity) come from the workout core, which
+ * counts them on an elapsed clock, so a clock change never bends them. The caller keeps `seen` (stories shown once):
+ * it records `seenKey` with the visit after the home has been in the foreground for 1.5 s, and keeps the story it drew
+ * for the rest of that visit even if its window passes while he looks (no flicker), until he acts or a workout starts.
+ */
+
+export type Lang = 'en' | 'da';
+type Words = Record<Lang, string>;
+type Slot = 'breakfast' | 'lunch' | 'dinner' | 'snack';
+
+interface Meal { name: Words; portion: Words; protein: number }
+/** A meal he usually eats at this time: confirmed by him, or logged at least 4 times in this window in 14 days. */
+interface UsualMeal { slot: Slot; at: number; meal: Meal; confirmed?: boolean; timesIn14Days: number }
+/** Something fixed in his day. `busy`: work or class, when he can't act on training. */
+interface FixedPoint { start: number; end?: number; label: Words; busy?: boolean }
+interface KeyLift { lift: Words; kg: number; reps: number; why?: Words }
+interface Session {
+  id: string; name: Words; at: number; minutes: number; exercises?: number;
+  /** The lift whose target the home may show; none for wrestling or anything without a target. */
+  key?: KeyLift;
+  /** A plan change for this session and its reason, written by the training engine once the change is saved. */
+  change?: Words;
+  done?: boolean; cancelled?: boolean;
+}
+interface Running {
+  id: string; name: Words;
+  /** 'practice': a timed session with no sets (wrestling); 'work' / 'rest': a lifting session. */
+  phase: 'work' | 'rest' | 'practice';
+  next?: { lift: Words; kg: number; reps: number; set: number; of: number };
+  restLeftS?: number;
+  /** Elapsed minutes since the last tick (lifting) and since the start (practice), from the workout core. */
+  idleMin: number; elapsedMin: number;
+}
+interface Finished {
+  id: string; name: Words; endedAt: number;
+  key?: { lift: Words; kg: number; reps: number; targetKg?: number; best?: boolean };
+  /** Set when this workout flew him to a new place. */
+  newPlace?: string;
+}
+export interface Facts {
+  now: number;
+  /** Days with any data. 0 = the very first open. */
+  dataDays: number;
+  fixed: FixedPoint[];
+  sessions: Session[];
+  running?: Running;
+  finished?: Finished;
+  food: {
+    proteinGoal?: number;
+    proteinLogged: number;
+    usual: UsualMeal[];
+    /** Saved portions he eats as extras (skyr), offered only when one closes a gap. */
+    extras: Meal[];
+    /** Today's slots: logged with a known amount, skipped, or eaten with an unknown amount. All three settle the slot;
+     * only `unknown` stops the home from claiming a total or a gap. */
+    logged: Slot[]; skipped: Slot[]; unknown: Slot[];
+  };
+  sleep: {
+    /** The most recent wake event (first unlock after a night's sleep), and the bedtime promise of this waking day. */
+    lastWake?: number; bedtime?: number;
+    lastNightMin?: number; usualMin?: number; nights?: number;
+    /** Android's next alarm, if one is set: its wall-clock time for display and the minutes left on an elapsed clock. */
+    alarm?: { at: number; inMin: number };
+  };
+  notice?: { id: string; line: Words; num?: Num };
+  /** Stories already shown once: key -> the visit that showed them. */
+  seen: Record<string, string>;
+  visit: string;
+}
+type Tab = 'train' | 'food' | 'health';
+interface Num { value: string; unit?: string; label: Words; tab: Tab; spoken?: Words }
+/** What a button does, bound to the exact thing it showed, so pressing it (and Undo) never looks the story up again. */
+type Command =
+  | { kind: 'logMeal'; day: number; slot: Slot | 'extra'; meal: string; portion: string; protein: number }
+  | { kind: 'start'; sessionId: string }
+  | { kind: 'doneSet'; workoutId: string; set: number; lift: string; kg: number; reps: number }
+  | { kind: 'skipRest'; workoutId: string; afterSet: number }
+  | { kind: 'open' | 'end'; workoutId: string };
+interface Pill {
+  title: string; detail: string; button: string; cmd: Command;
+  /** Meal pills: tapping the title opens a small sheet (something else, skipped, not sure how much). */
+  titleOpens?: 'mealSheet';
+}
+type StoryId =
+  | 'first' | 'running' | 'trained' | 'start' | 'morning' | 'mealMissed' | 'behind' | 'mealNow'
+  | 'before' | 'missed' | 'closed' | 'bedtime' | 'asleep' | 'notice' | 'quiet' | 'empty';
+export interface Home {
+  story: StoryId; line?: string;
+  num?: { value: string; unit?: string; label: string; tab: Tab; spoken: string };
+  pill?: Pill; seenKey?: string;
+}
+
+const SLOT: Record<Slot, Words> = {
+  breakfast: { en: 'breakfast', da: 'morgenmad' }, lunch: { en: 'lunch', da: 'frokost' },
+  dinner: { en: 'dinner', da: 'aftensmad' }, snack: { en: 'snack', da: 'mellemmåltid' },
+};
+/** Danish "the dinner": the definite form each slot takes. */
+const SLOT_DA_DEF: Record<Slot, string> = { breakfast: 'morgenmaden', lunch: 'frokosten', dinner: 'aftensmaden', snack: 'mellemmåltidet' };
+const WEEKDAY: Words[] = [
+  { en: 'Monday', da: 'mandag' }, { en: 'Tuesday', da: 'tirsdag' }, { en: 'Wednesday', da: 'onsdag' },
+  { en: 'Thursday', da: 'torsdag' }, { en: 'Friday', da: 'fredag' }, { en: 'Saturday', da: 'lørdag' }, { en: 'Sunday', da: 'søndag' },
+];
+const NB = ' ';
+const day = (t: number) => Math.floor(t / 1440);
+const hhmm = (t: number) => {
+  const m = ((t % 1440) + 1440) % 1440;
+  return `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+};
+const at = (t: number, l: Lang) => (l === 'en' ? `at ${hhmm(t)}` : `kl. ${hhmm(t)}`);
+const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+/** Numbers as he reads them: "1,460" / "1.460", and a 62.5 kg load stays 62.5 (never rounded to what he didn't lift). */
+const fmt = (n: number, l: Lang) => n.toLocaleString(l === 'en' ? 'en-GB' : 'da-DK', { maximumFractionDigits: 1 });
+const dur = (min: number, l: Lang) => `${Math.floor(min / 60)}${NB}${l === 'en' ? 'h' : 't'} ${String(Math.round(min % 60)).padStart(2, '0')}`;
+const spokenDur = (min: number, l: Lang) => {
+  const h = Math.floor(min / 60); const m = Math.round(min % 60);
+  return l === 'en' ? `${h} hours ${m} minutes` : `${h} timer ${m} minutter`;
+};
+/** Sentences become lines; " | " marks where one sentence breaks into two lines. */
+const lines = (...s: string[]) => s.filter(Boolean).join(' ');
+const num = (n: Omit<NonNullable<Home['num']>, 'spoken'>, spoken?: string): Home['num'] =>
+  ({ ...n, spoken: spoken ?? `${n.label}: ${n.value}${n.unit ? ` ${n.unit}` : ''}` });
+
+/** Is this meal "usual" enough to offer in one tap? */
+const trusted = (u: UsualMeal) => u.confirmed === true || u.timesIn14Days >= 4;
+
+export function home(f: Facts, l: Lang = 'en'): Home {
+  const now = f.now;
+  const today = day(now);
+  const minute = ((now % 1440) + 1440) % 1440;
+  const bed = f.sleep.bedtime;
+  const asleep = bed !== undefined && now >= bed && (f.sleep.lastWake === undefined || f.sleep.lastWake < bed);
+  const shown = (key: string) => f.seen[key] !== undefined && f.seen[key] !== f.visit;
+  const w = (x: Words) => x[l];
+  const todays = f.sessions.filter((s) => day(s.at) === today);
+  const open = todays.filter((s) => !s.done && !s.cancelled).sort((a, b) => a.at - b.at);
+  const food = f.food;
+  const settled = (s: Slot) => food.logged.includes(s) || food.skipped.includes(s) || food.unknown.includes(s);
+  const usual = food.usual.filter(trusted).sort((a, b) => a.at - b.at);
+  const goal = food.proteinGoal;
+
+  // 0. Nothing known yet: the one habit that matters. Leaves at the first log.
+  if (f.dataDays === 0) {
+    return { story: 'first', line: l === 'en' ? 'Tell the Coach what you | ate or trained today.' : 'Fortæl Coachen, hvad du | har spist eller trænet i dag.' };
+  }
+
+  // 1. A workout is running: the pill is the workout, nothing else. A stale one yields to the night (it waits in Train).
+  const r = f.running;
+  if (r && (r.phase === 'practice' || !asleep)) {
+    if (r.phase === 'practice') {
+      return { story: 'running', pill: {
+        title: w(r.name), detail: l === 'en' ? `In progress · ${r.elapsedMin}${NB}min` : `I gang · ${r.elapsedMin}${NB}min`,
+        button: l === 'en' ? 'End' : 'Slut', cmd: { kind: 'end', workoutId: r.id } } };
+    }
+    if (r.idleMin > 45 || !r.next) {
+      return { story: 'running', pill: {
+        title: l === 'en' ? `${w(r.name)} is paused` : `${w(r.name)} er sat på pause`,
+        detail: l === 'en' ? `Last set ${r.idleMin}${NB}min ago` : `Sidste sæt for ${r.idleMin}${NB}min siden`,
+        button: l === 'en' ? 'Open' : 'Åbn', cmd: { kind: 'open', workoutId: r.id } } };
+    }
+    const n = r.next;
+    const set = `${w(n.lift)}${NB}·${NB}${fmt(n.kg, l)}${NB}kg × ${n.reps}`;
+    if (r.phase === 'rest') {
+      const s = Math.max(0, r.restLeftS ?? 0);
+      return { story: 'running', pill: {
+        title: `${l === 'en' ? 'Rest' : 'Pause'} ${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`,
+        detail: `${l === 'en' ? 'Next' : 'Næste'}: ${set}`,
+        button: l === 'en' ? 'Skip' : 'Spring over', cmd: { kind: 'skipRest', workoutId: r.id, afterSet: n.set - 1 } } };
+    }
+    return { story: 'running', pill: {
+      title: set, detail: l === 'en' ? `Set ${n.set} of ${n.of}` : `Sæt ${n.set} af ${n.of}`,
+      button: l === 'en' ? 'Done' : 'Færdig',
+      cmd: { kind: 'doneSet', workoutId: r.id, set: n.set, lift: n.lift.en, kg: n.kg, reps: n.reps } } };
+  }
+
+  // A session due now (30 min before to 2 h after its time). When two are, the on-time one wins over the overdue one.
+  const due = open.filter((s) => now >= s.at - 30 && now < s.at + 120).sort((a, b) => b.at - a.at)[0];
+
+  // 2. Just trained: the result, once, for 90 minutes. Only when there is something to say, and not over a session
+  // that is due now.
+  const fin = f.finished;
+  if (fin && (fin.newPlace || fin.key) && !(due && due.at > fin.endedAt - 30) && now - fin.endedAt >= 0 && now - fin.endedAt < 90 && !shown(`result:${fin.id}`)) {
+    const k = fin.key;
+    const verdict = k && (k.best ? (l === 'en' ? 'new best' : 'ny rekord')
+      : k.targetKg !== undefined ? `${l === 'en' ? 'target' : 'mål'} ${fmt(k.targetKg, l)}${NB}kg` : (l === 'en' ? 'today' : 'i dag'));
+    return {
+      story: 'trained', seenKey: `result:${fin.id}`,
+      line: fin.newPlace ? (l === 'en' ? `You made it to ${fin.newPlace}.` : `Du nåede til ${fin.newPlace}.`) : undefined,
+      num: k ? num({ value: fmt(k.kg, l), unit: 'kg', tab: 'train',
+        label: `${w(k.lift).toLowerCase()} · ${k.reps} ${l === 'en' ? 'reps' : 'gentagelser'}, ${verdict}` }) : undefined,
+    };
+  }
+
+  // 3. A session is due now: it beats meal prompts and routine.
+  if (due && !asleep) return before(due, l, 'start');
+
+  // 4. After bedtime: the next fixed point, and the time to the alarm.
+  if (asleep) return asleepHome(f, l);
+
+  // 5. Morning: from waking until the day's first fixed point (at most 3 hours).
+  const wake = f.sleep.lastWake;
+  if (wake !== undefined && day(wake) === today && now >= wake) {
+    const first = f.fixed.filter((p) => p.start > wake).sort((a, b) => a.start - b.start)[0];
+    const end = Math.min(first ? first.start : Infinity, wake + 180);
+    if (now < end) {
+      const parts: string[] = [];
+      const change = open.find((s) => s.change)?.change;
+      if (change) parts.push(w(change));
+      else {
+        if (first && day(first.start) === today) {
+          const mins = first.start - now;
+          parts.push(mins <= 60 ? `${w(first.label)} ${l === 'en' ? 'in' : 'om'} ${mins}${NB}min.` : `${w(first.label)} ${at(first.start, l)}.`);
+        }
+        if (open[0]) parts.push(`${w(open[0].name)} ${at(open[0].at, l)}.`);
+        else if (todays.length === 0 && f.sessions.some((x) => x.at > now)) parts.push(l === 'en' ? 'Rest day.' : 'Hviledag.');
+      }
+      const s = f.sleep;
+      const short = s.lastNightMin !== undefined && s.usualMin !== undefined && (s.nights ?? 0) >= 7 && s.lastNightMin <= s.usualMin - 60;
+      const meal = mealDue(f, 'now');
+      if (parts.length || short || meal?.slot === 'breakfast') return {
+        story: 'morning', line: parts.length ? lines(...parts) : undefined,
+        num: short ? num({ value: dur(s.lastNightMin!, l), tab: 'health',
+          label: `${l === 'en' ? 'sleep last night · usual' : 'søvn i nat · normalt'} ${dur(s.usualMin!, l)}` },
+          `${l === 'en' ? 'Sleep last night' : 'Søvn i nat'}: ${spokenDur(s.lastNightMin!, l)}`) : undefined,
+        pill: meal?.slot === 'breakfast' ? logPill(meal, l, today) : undefined,
+      };
+    }
+  }
+
+  // The session that gives a meal its reason: the next one today, within 4 hours.
+  const soon = open.find((s) => s.at > now && s.at - now <= 240);
+
+  // 6. A usual meal's window passed with nothing logged: ask, never count it as zero.
+  const missed = mealDue(f, 'late');
+  if (missed) {
+    const reason = soon && soon.at - now <= 180 ? `${w(soon.name)} ${l === 'en' ? 'is' : 'er'} ${at(soon.at, l)}.` : '';
+    return {
+      story: 'mealMissed',
+      line: lines(l === 'en' ? `Did you eat ${SLOT[missed.slot].en}?` : `Spiste du ${SLOT[missed.slot].da}?`, reason),
+      pill: logPill(missed, l, today),
+    };
+  }
+
+  // 7. Behind on the goal: after 18:00, every earlier meal settled with a known amount, and the usual meals still to
+  // come miss the goal by 5 g or more.
+  const toCome = usual.filter((u) => !settled(u.slot) && (bed === undefined || dayAt(today, u.at) < bed));
+  const earlier = usual.filter((u) => dayAt(today, u.at) + 45 < now);
+  const known = food.unknown.length === 0;
+  if (goal !== undefined && minute >= 18 * 60 && known && food.logged.length > 0 && earlier.every((u) => settled(u.slot))) {
+    const projected = food.proteinLogged + toCome.reduce((a, u) => a + u.meal.protein, 0);
+    const left = goal - food.proteinLogged;
+    const key = `behind:${today}`;
+    if (projected <= goal - 5 && left > 0) {
+      const gap = goal - projected;
+      const extra = food.extras.filter((e) => e.protein >= gap).sort((a, b) => a.protein - b.protein)[0];
+      const next = toCome[0];
+      const nextDue = next && mealDue(f, 'now') === next;
+      const n = num({ value: fmt(left, l), unit: 'g', tab: 'food',
+        label: l === 'en' ? `protein left · goal ${fmt(goal, l)}${NB}g` : `protein tilbage · mål ${fmt(goal, l)}${NB}g` });
+      const meal = next ? SLOT[next.slot] : undefined;
+      if (next && extra && toCome.length === 1) {
+        return { story: 'behind', num: n, pill: nextDue ? logPill(next, l, today) : undefined,
+          line: l === 'en' ? `${cap(meal!.en)} and a ${w(extra.name).toLowerCase()} | get you there.` : `${cap(meal!.da)} og en ${w(extra.name).toLowerCase()} | får dig i mål.` };
+      }
+      if (!next && extra) {
+        return { story: 'behind', num: n, pill: mealPill(extra, l, 'extra', today),
+          line: l === 'en' ? `A ${w(extra.name).toLowerCase()} gets you there.` : `En ${w(extra.name).toLowerCase()} får dig i mål.` };
+      }
+      // Nothing closes it: say it once, then let the evening go on.
+      if (!shown(key)) {
+        return { story: 'behind', num: n, seenKey: key, pill: nextDue ? logPill(next!, l, today) : undefined,
+          line: next && toCome.length === 1 ? (l === 'en' ? `${cap(meal!.en)} alone won't | close it today.` : `${cap(meal!.da)} alene | når det ikke i dag.`) : undefined };
+      }
+    }
+  }
+
+  // 8. A usual meal is due now.
+  const meal = mealDue(f, 'now');
+  if (meal) {
+    let line: string | undefined;
+    if (soon && soon.at - now >= 60) {
+      const h = Math.round((soon.at - now) / 60);
+      line = l === 'en' ? `${w(soon.name)} is in ${h} hours. | Good time for ${SLOT[meal.slot].en}.` : `${w(soon.name)} er om ${h} timer. | God tid til ${SLOT[meal.slot].da}.`;
+    } else if (goal !== undefined && known && food.proteinLogged < goal && food.proteinLogged + meal.meal.protein >= goal
+      && toCome.length === 1) {
+      line = l === 'en' ? `This ${SLOT[meal.slot].en} gets you | to your protein goal.` : `Med ${SLOT_DA_DEF[meal.slot]} når du | dit proteinmål.`;
+    }
+    return { story: 'mealNow', line, pill: logPill(meal, l, today) };
+  }
+
+  // 9. Before training: up to 3 hours ahead, but only once work or class is over.
+  const upcoming = open.find((s) => now < s.at - 30);
+  if (upcoming) {
+    let lead = upcoming.at - 180;
+    for (const p of f.fixed) if (p.busy && p.end !== undefined && p.start < upcoming.at && p.end > lead) lead = Math.max(lead, p.end);
+    if (now >= lead) return before(upcoming, l, 'before');
+  }
+
+  // 10. A session that didn't happen: still possible before 21:00; after, said once and let go.
+  const gone = open.filter((s) => now >= s.at + 120).sort((a, b) => b.at - a.at)[0];
+  if (gone) {
+    if (minute < 21 * 60) {
+      return { story: 'missed', line: l === 'en' ? `No ${w(gone.name)} logged yet.` : `Ingen ${w(gone.name)} logget endnu.`, pill: startPill(gone, l) };
+    }
+    if (!shown(`missed:${gone.id}`)) {
+      return { story: 'missed', seenKey: `missed:${gone.id}`,
+        line: l === 'en' ? `No ${w(gone.name)} logged today.` : `Ingen ${w(gone.name)} logget i dag.` };
+    }
+  }
+
+  // 11. The evening: bed and why; the day's total once, only for a day with no gaps in it.
+  if (bed !== undefined && now >= bed - 90 && now < bed) {
+    const tomorrow = nextFixedPoint(f, bed);
+    const line = lines(l === 'en' ? `Bed by ${hhmm(bed)}.` : `Seng kl. ${hhmm(bed)}.`, tomorrow ? `${w(tomorrow.label)} ${at(tomorrow.start, l)}.` : '');
+    const key = `close:${today}`;
+    const complete = usual.length > 0 && usual.every((u) => food.logged.includes(u.slot) || food.skipped.includes(u.slot));
+    if (goal !== undefined && known && complete && !shown(key)) {
+      return { story: 'closed', line, seenKey: key,
+        num: num({ value: fmt(food.proteinLogged, l), unit: 'g', tab: 'food', label: l === 'en' ? `protein today · goal ${fmt(goal, l)}${NB}g` : `protein i dag · mål ${fmt(goal, l)}${NB}g` }) };
+    }
+    return { story: 'bedtime', line };
+  }
+
+  // 12. At most one Coach notice a day, in a quiet moment.
+  // Two facts: this notice was delivered (any day), and today's one notice is used (by any notice).
+  const delivered = (id: string) => Object.entries(f.seen).some(([k, v]) => k.startsWith('notice@') && k.endsWith(`:${id}`) && v !== f.visit);
+  const usedToday = Object.entries(f.seen).some(([k, v]) => k.startsWith(`notice@${today}:`) && v !== f.visit);
+  if (f.notice && !delivered(f.notice.id) && !usedToday) {
+    const n = f.notice.num;
+    return { story: 'notice', line: w(f.notice.line), seenKey: `notice@${today}:${f.notice.id}`,
+      num: n ? num({ value: n.value, unit: n.unit, tab: n.tab, label: w(n.label) }, n.spoken?.[l]) : undefined };
+  }
+
+  // 13. Quiet: the nearest thing still ahead, or ask once what's on, then the place alone.
+  const fixedToday = f.fixed.filter((p) => p.start > now && day(p.start) === today).sort((a, b) => a.start - b.start)[0];
+  const nextS = f.sessions.filter((x) => x.at > now && !x.done && !x.cancelled).sort((a, b) => a.at - b.at)[0];
+  if (fixedToday && (!nextS || fixedToday.start < nextS.at)) return { story: 'quiet', line: `${w(fixedToday.label)} ${at(fixedToday.start, l)}.` };
+  if (nextS) {
+    const rest = todays.length === 0;
+    return { story: 'quiet', line: lines(rest ? (l === 'en' ? 'Rest day.' : 'Hviledag.') : '', sessionLine(nextS, now, l)) };
+  }
+  const ask = `ask:${today}`;
+  if (!shown(ask)) return { story: 'quiet', seenKey: ask, line: l === 'en' ? 'Anything planned today?' : 'Noget planlagt i dag?' };
+  return { story: 'empty' };
+}
+
+function asleepHome(f: Facts, l: Lang): Home {
+  const now = f.now;
+  const alarm = f.sleep.alarm;
+  // The day he wakes into: the alarm's day when one is set, else today after midnight or tomorrow before it.
+  const wakeDay = alarm ? day(alarm.at) : day(now) + (((now % 1440) + 1440) % 1440 < 12 * 60 ? 0 : 1);
+  const next = nextFixedPoint(f, now);
+  const nextS = f.sessions.filter((x) => x.at > now && !x.done && !x.cancelled).sort((a, b) => a.at - b.at)[0];
+  let line: string;
+  if (next) {
+    line = day(next.start) === wakeDay ? `${next.label[l]} ${at(next.start, l)}.`
+      : l === 'en' ? `${next.label.en} on ${WEEKDAY[day(next.start) % 7].en} ${at(next.start, l)}.` : `${next.label.da} ${WEEKDAY[day(next.start) % 7].da} ${at(next.start, l)}.`;
+  } else if (nextS) line = sessionLine(nextS, now, l);
+  else line = l === 'en' ? `No plans saved for ${WEEKDAY[wakeDay % 7].en}.` : `Ingen planer gemt for ${WEEKDAY[wakeDay % 7].da}.`;
+  return {
+    story: 'asleep', line,
+    num: alarm && alarm.inMin > 0
+      ? num({ value: dur(alarm.inMin, l), tab: 'health', label: l === 'en' ? `until your alarm · ${hhmm(alarm.at)}` : `til dit vækkeur · ${hhmm(alarm.at)}` },
+        `${spokenDur(alarm.inMin, l)} ${l === 'en' ? 'until your alarm at' : 'til dit vækkeur kl.'} ${hhmm(alarm.at)}`)
+      : undefined,
+  };
+}
+
+function before(s: Session, l: Lang, story: 'start' | 'before'): Home {
+  const k = s.key;
+  return {
+    story,
+    line: k?.why?.[l],
+    num: k ? num({ value: fmt(k.kg, l), unit: 'kg', tab: 'train',
+      label: `${k.lift[l].toLowerCase()} · ${l === 'en' ? 'target for' : 'mål for'} ${k.reps} ${l === 'en' ? 'reps' : 'gentagelser'}` }) : undefined,
+    pill: startPill(s, l),
+  };
+}
+
+function startPill(s: Session, l: Lang): Pill {
+  const bits = [s.exercises ? (l === 'en' ? `${s.exercises} exercises` : `${s.exercises} øvelser`) : '', `${s.minutes}${NB}min`].filter(Boolean);
+  return { title: s.name[l], detail: bits.join(' · '), button: 'Start', cmd: { kind: 'start', sessionId: s.id } };
+}
+
+function logPill(u: UsualMeal, l: Lang, d: number): Pill { return mealPill(u.meal, l, u.slot, d); }
+function mealPill(m: Meal, l: Lang, slot: Slot | 'extra', d: number): Pill {
+  return {
+    title: m.name[l], detail: `${m.portion[l]} · ${m.protein}${NB}g protein`, button: 'Log', titleOpens: 'mealSheet',
+    cmd: { kind: 'logMeal', day: d, slot, meal: m.name.en, portion: m.portion.en, protein: m.protein },
+  };
+}
+
+const dayAt = (d: number, minuteOfDay: number) => d * 1440 + minuteOfDay;
+
+/** The usual meal whose window is now ('now': its time ±45 min) or just passed unsettled ('late': from 45 min after
+ * its time until the next meal's window or 3 hours after it). Food prompts end at bedtime. */
+function mealDue(f: Facts, kind: 'now' | 'late'): UsualMeal | undefined {
+  const today = day(f.now);
+  if (f.sleep.bedtime !== undefined && f.now >= f.sleep.bedtime) return undefined;
+  const fd = f.food;
+  const usual = fd.usual.filter(trusted).sort((a, b) => a.at - b.at);
+  const open = usual.filter((u) => !fd.logged.includes(u.slot) && !fd.skipped.includes(u.slot) && !fd.unknown.includes(u.slot));
+  for (const u of kind === 'now' ? open : [...open].reverse()) {
+    const t = dayAt(today, u.at);
+    if (kind === 'now' && f.now >= t - 45 && f.now <= t + 45) return u;
+    if (kind === 'late') {
+      const nextMeal = usual.find((v) => v.at > u.at);
+      const end = Math.min(t + 180, nextMeal ? dayAt(today, nextMeal.at) - 45 : Infinity);
+      if (f.now > t + 45 && f.now < end) return u;
+    }
+  }
+  return undefined;
+}
+
+function nextFixedPoint(f: Facts, after: number): FixedPoint | undefined {
+  return f.fixed.filter((p) => p.start > after).sort((a, b) => a.start - b.start)[0];
+}
+
+function sessionLine(s: Session, now: number, l: Lang): string {
+  const d = day(s.at) - day(now);
+  const when = d === 0 ? at(s.at, l) : d === 1 ? `${l === 'en' ? 'tomorrow' : 'i morgen'} ${at(s.at, l)}`
+    : `${l === 'en' ? 'on ' : ''}${WEEKDAY[day(s.at) % 7][l]} ${at(s.at, l)}`;
+  return `${s.name[l]} ${when}.`;
+}
