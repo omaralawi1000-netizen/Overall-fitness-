@@ -47,7 +47,7 @@ Each has a 1 px light top edge, a hairline rim and a soft shadow. No solid fills
 | Pill (the one thing to do; casts the only real shadow) | `rgba(250,251,253,.66)`, blur 24, saturate 1.08, brightness 1.06 | `rgba(16,20,42,.44)`, blur 24, saturate 1.2 |
 | Bar and Coach button (one step quieter) | `.58` of the same | `.34` of the same |
 | Selected tab | `rgba(13,26,44,.12)` | `rgba(255,255,255,.14)` |
-| Ink on the glass | `#0d1a2c`, secondary `rgba(13,26,44,.74)` | `#fff`, secondary `rgba(255,255,255,.80)` |
+| Ink on the glass | `#0d1a2c`, secondary `rgba(13,26,44,.82)` | `#fff`, secondary `rgba(255,255,255,.80)` |
 | Button | `#0d1a2c` with white text | `#fff` with `#0d1a2c` text |
 
 The switch follows the wallpaper's measured contrast (`window.__ink`), not a clock rule, and crossfades over 0.6 s.

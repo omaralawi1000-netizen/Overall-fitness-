@@ -389,4 +389,16 @@ describe('when the day goes differently', () => {
     const f = thursday(T(FRI, 9, 30), { fixed: [], sessions: [], sleep: { lastWake: T(FRI, 9, 0), bedtime: T(FRI, 23, 30) }, food: { ...thursday(0).food, usual: [] } });
     expect(both(f)).toMatchObject({ story: 'quiet', line: 'Anything planned today?' });
   });
+
+  it("a lift left open doesn't hide a session that is due now", () => {
+    const wrestling = { id: 'wr', name: { en: 'Wrestling', da: 'Brydning' }, at: T(THU, 18), minutes: 90 };
+    const h = both(thursday(T(THU, 17, 55), { sessions: [pull(THU, { done: true }), wrestling],
+      running: { id: 'pull-3', name: { en: 'Pull', da: 'Pull' }, phase: 'work', idleMin: 120, elapsedMin: 150, next: { lift: { en: 'Rows', da: 'Roning' }, kg: 64, reps: 8, set: 3, of: 4 } } }));
+    expect(h.pill?.cmd).toEqual({ kind: 'start', sessionId: 'wr' });
+  });
+
+  it('one hour reads "1 hour"', () => {
+    const f = thursday(T(THU, 12, 0), { sessions: [{ ...pull(THU), at: T(THU, 13, 0) }], fixed: [], food: { ...thursday(0).food, proteinLogged: 38, logged: ['breakfast'] } });
+    expect(flat(both(f).line)).toBe('Pull is in 1 hour. Good time for lunch.');
+  });
 });
