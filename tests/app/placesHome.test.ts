@@ -2,9 +2,9 @@ import { existsSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { describe, expect, it } from 'vitest';
 
-// The places-number patch (src/native/plugins/placesNumber.js): it must fit the Places page exactly once at each spot,
+// The home patch for the Places page (src/native/plugins/placesHome.js): it must fit the page exactly once at each spot,
 // and refuse (so the build copies the page as it is) when the page has changed under it.
-const { patchPlaces } = createRequire(import.meta.url)('../../src/native/plugins/placesNumber.js') as {
+const { patchPlaces } = createRequire(import.meta.url)('../../src/native/plugins/placesHome.js') as {
   patchPlaces: (html: string) => string;
 };
 const PAGE = 'C:/Users/Omara/Documents/Projects/Aven/Development/home-wallpaper/home/places/aven_home_places.html';
@@ -12,16 +12,23 @@ const STUB = [
   'uniform sampler2D uScene;',
   '  col = weather(col, fc, iA, dA);',
   '  use(PQ); gl.bindFramebuffer(gl.FRAMEBUFFER, target); gl.drawArrays(gl.TRIANGLES, 0, 3);',
+  '    if (pl.wet) { gl.activeTexture(gl.TEXTURE14); gl.generateMipmap(gl.TEXTURE_2D); }',
   'window.__free = () => { fixed = null; };',
 ].join('\n');
 
-describe('places number patch', () => {
-  it('adds the uniforms, the finishing-pass block, the draw and the page API', () => {
+describe('places home patch', () => {
+  it('adds the number, the frost and their page API', () => {
     const out = patchPlaces(STUB);
     expect(out).toContain('uniform sampler2D uNumT;');
+    expect(out).toContain('uniform vec3 uFrost;');
+    // both are drawn before the weather, so it falls on them
     expect(out.indexOf('if (uNum.x > 0.0)')).toBeLessThan(out.indexOf('col = weather('));
+    expect(out.indexOf('if (uFrost.y > 0.0)')).toBeLessThan(out.indexOf('col = weather('));
     expect(out).toContain('window.__num = async o =>');
+    expect(out).toContain('window.__frost = y =>');
+    // the borrowed texture unit is given back, and the scene keeps its blur levels while the frost shows
     expect(out).toContain('gl.bindTexture(gl.TEXTURE_2D, numPrev);');
+    expect(out).toContain('if (pl.wet || window.__frostS)');
     expect(out).toContain('"al":0.456');
   });
 
@@ -31,6 +38,6 @@ describe('places number patch', () => {
   });
 
   it.skipIf(!existsSync(PAGE))('fits the real Places page (on the PC that has it)', () => {
-    expect(patchPlaces(readFileSync(PAGE, 'utf8'))).toContain('window.__num = async o =>');
+    expect(patchPlaces(readFileSync(PAGE, 'utf8'))).toContain('window.__frost = y =>');
   });
 });

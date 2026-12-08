@@ -88,7 +88,7 @@ const DRAW = `  window.__homeTick && window.__homeTick();
 // Where each place's land meets its sky across the middle of the photo (median row, 0 top .. 1 bottom), measured from
 // its mask (6 Dec 2026). The page's hz is the horizon line (water, the far edge of the ground), not this skyline.
 const SKYLINE = { ba: 0.495, bf: 0.45, rb: 0.608, fa: 0.478, ve: 0.454, me: 0.413, gs: 0.412, cl: 0.509, al: 0.456, du: 0.400,
-  sf: 0.442, tr: 0.347, ci: 0.537 };
+  sf: 0.442, tr: 0.347, ci: 0.500 };   // ci raised from its median 0.537 so only the tower tips touch the number (home frames, 8 Dec)
 
 const API = `const NUM_SKYLINE = ${JSON.stringify(SKYLINE)};
 // Geist, copied next to the page by withPlaces (fonts/); the system face if it can't load.
@@ -244,6 +244,19 @@ window.__num = async o => {   // places number (see the app's plugins/placesHome
   if (!cur) await numInk(N, true);
   numPost({ numRect: { x: sx0, y: sy0, w: sx1 - sx0, h: sy1 - sy0 }, fonts: ok });
   return { r: N.r, scr: N.scr, fonts: ok, dark: N.dark, light: N.light };
+};
+// The page's state lives inside its own closure, so the app reaches it through these. \`__scene\`: which place (by its
+// prefix) and which hour to draw (null = the real clock). \`__step\`: one place on or back (not during a flight); the
+// choice is kept for the next start, as the page's own buttons keep it.
+window.__scene = o => {
+  if (o.place != null) { const i = PLACES.findIndex(p => p.prefix === o.place); if (i >= 0 && !state.fly) state.at = i; }
+  if ('hour' in o) state.hourOverride = o.hour;
+  return { at: state.at, place: PLACES[state.at || 0].name, prefix: PLACES[state.at || 0].prefix };
+};
+window.__step = by => {
+  if (state.fly) return;
+  const n = PLACES.length; state.at = (((state.at || 0) + by) % n + n) % n;
+  try { localStorage.setItem('aven-journey3', JSON.stringify({ sessions: state.sessions, week: state.week, at: state.at })); } catch (e) {}
 };
 // the frost under the horizon: from \`y\` (0 top .. 1 bottom of the screen) down; moves there on the calm spring
 window.__frost = y => {

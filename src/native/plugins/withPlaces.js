@@ -8,7 +8,7 @@
 const fs = require('fs');
 const path = require('path');
 const { withDangerousMod } = require('expo/config-plugins');
-const { patchPlaces } = require('./placesNumber');
+const { patchPlaces } = require('./placesHome');
 
 const DEFAULT_DIR = 'C:/Users/Omara/Documents/Projects/Aven/Development/home-wallpaper/home/places';
 
@@ -23,7 +23,7 @@ module.exports = function withPlaces(config) {
       return c;
     }
     fs.mkdirSync(out, { recursive: true });
-    // The page goes in with the places-number patch (placesNumber.js; inert until the app sets a number). If the page
+    // The page goes in with the home patch (placesHome.js: the number and the frost; inert until the app asks). If the page
     // has changed so the patch no longer fits, it goes in as it is and the build says so.
     const page = fs.readFileSync(path.join(src, 'aven_home_places.html'), 'utf8');
     let html = page;
