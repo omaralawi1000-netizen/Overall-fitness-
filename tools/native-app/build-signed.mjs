@@ -7,6 +7,9 @@
 //   --install <serial> install on that emulator afterwards (emulators only: phone installs stay with run.bat)
 //   --commit <ref>     build this commit (default HEAD); the source always comes from git, never the working tree
 //   --abi <abi>        arm64-v8a (the phone, default) or x86_64 (default with --install)
+//   --version-code <n> the build's version number (default the config's); a full install needs it to go up
+//   --proof            emulator rehearsals only: the backup proof runner (src/native/data/proofRunner.ts) in a
+//                      build of another profile; the test profile has it already. Never for his phone.
 //   --make-test-key    create the throwaway "test" profile (key and passwords) if it does not exist, then stop
 //
 // Folders: the build in AVEN_BUILD_DIR (default D:\aven2-build\signed), keys in AVEN_KEY_DIR
@@ -96,6 +99,9 @@ else {
 // The workout core's adb door (crash points, direct requests) goes only into throwaway test builds, never into a build
 // for his phone: on by default for the test profile, off for every other.
 const testDoor = profileName === 'test' && !flag('--no-door');
+const proof = testDoor || flag('--proof');
+const versionCode = opt('--version-code', null);
+if (versionCode !== null && !/^[1-9]\d{0,8}$/.test(versionCode)) fail(`--version-code takes a whole number, not ${versionCode}.`);
 const install = opt('--install', null);
 if (install && !/^emulator-\d+$/.test(install)) fail('--install takes an emulator serial (emulator-NNNN). Phone installs stay with run.bat.');
 const abi = opt('--abi', install ? 'x86_64' : 'arm64-v8a');
@@ -103,7 +109,10 @@ if (!['arm64-v8a', 'x86_64'].includes(abi)) fail(`Unknown --abi ${abi}.`);
 
 // ---- 3. the exact commit's source, from git ---------------------------------------------------------------
 const commit = out('git', ['rev-parse', `${opt('--commit', 'HEAD')}^{commit}`], { cwd: REPO, what: 'git rev-parse' });
-const dirty = out('git', ['status', '--porcelain', '--', ...SOURCES], { cwd: REPO });
+// an older commit may not have every folder yet (src/contracts came with the native core)
+const sources = SOURCES.filter((p) => out('git', ['ls-tree', '--name-only', commit, p], { cwd: REPO }));
+const hasCore = !!out('git', ['ls-tree', '--name-only', commit, 'src/native/modules/aven-core'], { cwd: REPO });
+const dirty = out('git', ['status', '--porcelain', '--', ...sources], { cwd: REPO });
 say(`Building commit ${commit} (profile ${profileName}, ${abi}) in ${BUILD}`);
 if (dirty) say('  Note: uncommitted changes under src/ are NOT in this build; it builds the commit only.');
 const nm = join(BUILD, 'src', 'native', 'node_modules');
@@ -111,7 +120,7 @@ const fresh = join(BUILD, 'source');
 mkdirSync(BUILD, { recursive: true });
 rmSync(fresh, { recursive: true, force: true });
 mkdirSync(fresh);
-run('git', ['archive', '--format=tar', '-o', join(fresh, 'source.tar'), commit, ...SOURCES], { cwd: REPO, what: 'git archive' });
+run('git', ['archive', '--format=tar', '-o', join(fresh, 'source.tar'), commit, ...sources], { cwd: REPO, what: 'git archive' });
 run('tar', ['-xf', 'source.tar'], { cwd: fresh, what: 'tar' }); // relative: GNU tar reads "D:" as a host
 rmSync(join(fresh, 'source.tar'));
 // Mirror the commit over the build's source, keeping only the installed packages and the generated Android project
@@ -162,14 +171,20 @@ if (profile.storeFile) {
   ].join('\n'));
 }
 
+if (versionCode) {
+  const gradleFile = join(android, 'app', 'build.gradle');
+  const g = readFileSync(gradleFile, 'utf8');
+  if (!/versionCode \d+/.test(g)) fail('build.gradle no longer has a versionCode line; check the template.');
+  writeFileSync(gradleFile, g.replace(/versionCode \d+/, `versionCode ${versionCode}`));
+}
 if (testDoor) appendFileSync(join(android, 'gradle.properties'), '\n# Test build: the workout core\'s adb door (src/native/modules/aven-core)\navenCoreTestDoor=true\n');
 
 // ---- 6. build -----------------------------------------------------------------------------------------------
 say(`Building the release app and running the workout core's rule tests (Gradle)${testDoor ? ', with the test door' : ''}...`);
 // Four workers: with every core busy, Skia's C++ ran the PC out of memory beside the emulators (6 Dec).
 // No daemon: a daemon left running holds files in node_modules open, and other threads share the Gradle cache.
-run(join(android, 'gradlew.bat'), ['--console=plain', '-q', '--no-daemon', '--max-workers=4', `-PreactNativeArchitectures=${abi}`, ':app:assembleRelease', ':aven-core:testDebugUnitTest'],
-  { cwd: android, shell: true, what: 'Gradle build', env: { GRADLE_USER_HOME: GRADLE_HOME } });
+run(join(android, 'gradlew.bat'), ['--console=plain', '-q', '--no-daemon', '--max-workers=4', `-PreactNativeArchitectures=${abi}`, ':app:assembleRelease', ...(hasCore ? [':aven-core:testDebugUnitTest'] : [])],
+  { cwd: android, shell: true, what: 'Gradle build', env: { GRADLE_USER_HOME: GRADLE_HOME, EXPO_PUBLIC_AVEN_PROOF: proof ? '1' : '0' } });
 const builtApk = join(android, 'app', 'build', 'outputs', 'apk', 'release', 'app-release.apk');
 if (!existsSync(builtApk)) fail('Gradle finished but there is no app-release.apk.');
 
@@ -206,7 +221,7 @@ const wrapper = readFileSync(join(android, 'gradle', 'wrapper', 'gradle-wrapper.
 const apkBytes = readFileSync(builtApk);
 const record = {
   builtAt: new Date().toISOString(),
-  commit, profile: profileName, testDoor, appId: pkg[1], versionCode: pkg[2], versionName: pkg[3], abi,
+  commit, profile: profileName, testDoor, proof, appId: pkg[1], versionCode: pkg[2], versionName: pkg[3], abi,
   sdk: { ...sdkLevels, compile: tv('compileSdk'), buildTools: tv('buildTools'), ndk: tv('ndkVersion') },
   certificate: { sha256: certSha, dn: certDn, schemes },
   backup,
@@ -218,7 +233,7 @@ const record = {
 };
 const outDir = join(BUILD, 'out');
 mkdirSync(outDir, { recursive: true });
-const name = `aven2-${profileName}-${commit.slice(0, 7)}-${abi}`;
+const name = `aven2-${profileName}-${commit.slice(0, 7)}${versionCode ? `-v${versionCode}` : ''}${proof && !testDoor ? '-proof' : ''}-${abi}`;
 copyFileSync(builtApk, join(outDir, `${name}.apk`));
 writeFileSync(join(outDir, `${name}.json`), `${JSON.stringify(record, null, 2)}\n`);
 say(`\nBuilt and verified: ${join(outDir, `${name}.apk`)}`);

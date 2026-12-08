@@ -1,14 +1,13 @@
 /**
- * Test builds only (the build with the core's adb door): lets the emulator rehearsals (E8a, E9a, E9c in
+ * Emulator rehearsal builds only (build-signed.mjs sets EXPO_PUBLIC_AVEN_PROOF for the test profile or --proof): lets the emulator rehearsals (E8a, E9a, E9c in
  * tools/native-app/data-proof.mjs) drive the app's real backup paths without tapping through screens. A request file
  * pushed into the app's own folder (proof/request.json) asks for one step: bring a file in the way "Bring in a backup"
  * does, or save one out the way the share sheet's file is made. The answer goes to proof/result.json and the log.
- * Builds for Omar's phone have no door, so this never runs there.
+ * Builds for Omar's phone are made without it, so this never runs there.
  */
 import { useEffect } from 'react';
 import { AppState } from 'react-native';
 import { Directory, File, Paths } from 'expo-file-system';
-import * as core from '../modules/aven-core';
 import { exportBackup } from '../../engine/backup';
 import { readBackupFile } from '../../engine/backupFile';
 import { deviceTz } from '../../engine/time';
@@ -58,7 +57,7 @@ async function step(): Promise<void> {
 /** At the app's root: in a test build, look for a step on open and each time the app comes back to the front. */
 export function useProofRunner() {
   useEffect(() => {
-    if (!core.isTestBuild()) return;
+    if (process.env.EXPO_PUBLIC_AVEN_PROOF !== '1') return;
     const go = () => void step().catch((err) => console.warn(`[aven-proof] failed: ${String(err)}`));
     go();
     const sub = AppState.addEventListener('change', (s) => { if (s === 'active') go(); });
