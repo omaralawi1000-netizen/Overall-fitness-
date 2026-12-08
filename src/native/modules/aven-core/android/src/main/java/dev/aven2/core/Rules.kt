@@ -78,7 +78,7 @@ object Rules {
   private fun readParam(p: P, v: Any?): String? = when (p) {
     is P.Id -> if (v is String && v.isNotEmpty() && v.length <= 100) null else "not an id"
     is P.Text -> if (v is String && v.trim().length >= p.min && v.length <= p.max) null else "text of ${p.min}–${p.max} characters"
-    is P.Num -> num(v)?.let { d -> if (d >= p.lim.min && d <= p.lim.max && (!p.lim.int || isInt(d))) null else "out of range" } ?: "not a number"
+    is P.Num -> num(v).let { d -> if (d != null && d >= p.lim.min && d <= p.lim.max && (!p.lim.int || isInt(d))) null else "a number ${n(p.lim.min)}–${n(p.lim.max)}" }
     is P.One -> if (v is String && v in p.of) null else "one of ${p.of.joinToString()}"
     is P.Sets -> if (v is JSONArray) null else "a list of sets"
   }

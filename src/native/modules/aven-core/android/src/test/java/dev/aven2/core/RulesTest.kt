@@ -16,13 +16,15 @@ class RulesTest {
   private class Core {
     var state: JSONObject? = null
     val lines = ArrayList<JSONObject>()
+    var lastDetail: String? = null
     private val answers = HashMap<String, JSONObject>()
     fun handle(request: Any?): JSONObject {
       val id = (request as? JSONObject)?.opt("requestId") as? String
       if (id != null) answers[id]?.let { return it }
       val d = Rules.decide(state, request)
       val a = Rules.answer(d, state)
-      a.remove("detail")
+      // the detail is for people, not part of the contract; kept aside for failure messages
+      lastDetail = a.remove("detail") as? String
       if (d is Rules.Decision.Accepted) { state = d.state; lines.add(d.line) }
       if (!id.isNullOrEmpty()) answers[id] = a
       return a
@@ -66,7 +68,7 @@ class RulesTest {
         val a = core.handle(merged(defaults, req))
         val x = step.getJSONObject("expect")
         val s = core.state!!
-        assertEquals(at, x.getString("status"), a.getString("status"))
+        assertEquals("$at ${core.lastDetail}", x.getString("status"), a.getString("status"))
         if (x.has("reason")) assertEquals(at, x.getString("reason"), a.optString("reason"))
         if (x.has("rev")) assertEquals(at, x.getLong("rev"), s.getLong("rev"))
         if (x.has("seq")) assertEquals(at, x.getLong("seq"), a.getLong("seq"))
@@ -102,7 +104,7 @@ class RulesTest {
         val at = "trace ${t + 1}, step ${i + 1}: ${step.getJSONObject("request")}"
         val before = core.lines.size
         val a = core.handle(step.getJSONObject("request"))
-        assertEquals(at, tree(step.get("answer")), tree(a))
+        assertEquals("$at ${core.lastDetail}", tree(step.get("answer")), tree(a))
         val line = if (core.lines.size > before) core.lines.last() else null
         assertEquals(at, tree(step.get("line")), tree(line))
         steps++

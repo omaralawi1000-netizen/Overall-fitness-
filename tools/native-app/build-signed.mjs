@@ -168,7 +168,7 @@ if (testDoor) appendFileSync(join(android, 'gradle.properties'), '\n# Test build
 say(`Building the release app and running the workout core's rule tests (Gradle)${testDoor ? ', with the test door' : ''}...`);
 // Four workers: with every core busy, Skia's C++ ran the PC out of memory beside the emulators (6 Dec).
 // No daemon: a daemon left running holds files in node_modules open, and other threads share the Gradle cache.
-run(join(android, 'gradlew.bat'), ['--console=plain', '-q', '--no-daemon', '--max-workers=4', `-PreactNativeArchitectures=${abi}`, ':app:assembleRelease', ':aven-core:testReleaseUnitTest'],
+run(join(android, 'gradlew.bat'), ['--console=plain', '-q', '--no-daemon', '--max-workers=4', `-PreactNativeArchitectures=${abi}`, ':app:assembleRelease', ':aven-core:testDebugUnitTest'],
   { cwd: android, shell: true, what: 'Gradle build', env: { GRADLE_USER_HOME: GRADLE_HOME } });
 const builtApk = join(android, 'app', 'build', 'outputs', 'apk', 'release', 'app-release.apk');
 if (!existsSync(builtApk)) fail('Gradle finished but there is no app-release.apk.');
