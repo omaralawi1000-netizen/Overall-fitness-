@@ -10,7 +10,17 @@ Every test, prototype and rejection, newest first: what Omar picked, what he rej
 ## RETIRED (9 Nov 2026, 21:58): the "old Aven ingredients" look
 Asked whether design threads should keep using it, Omar said: "No, delete that." The look (near-black room, one soft glow, clear glass, italic serif names, thin numbers, one orange thing to tap, the orb) is **not his taste anymore and not a rule**. Never feed it to a design thread, a judge or a prototype brief. Everything below that praises it is history only. Italic serif titles, which he picked in the taste test, are not part of this retirement; they stand or fall on his latest words.
 
-## What it suggests now (2 Dec 2026, after the "alive" round was rejected)
+## What it suggests now (6 Dec 2026, evening, before concept 9)
+- **Depth is the one thing he named as good** ("def is pretty good", concept 5), and round 1 read as too safe. Keep the number standing in the place.
+- **Oura is the closest outside reference.** It is the only app he wrote a positive note on ("I like it, but I want it done in a much better way") and now he asks for its style "but make it different". So: Oura's calm and order, over his places, with nothing that could be mistaken for Oura.
+
+## What it suggested before that (6 Dec 2026, before the five home concepts)
+- **His Places wallpaper is the base, and he likes it.** "The look I want right now is very good. Is honestly unique and actually amazing. And I like that... We just have to keep improving." That is his own live Places photo, not a stock photo with boxes, so the 2 Dec reading below ("the photo look is used up") does not cover it. Concepts change only what sits on top of the photo.
+- **What sits on top has failed twice.** On the old home: "Everything... was not my taste." On the 6 Dec redesign: "miles off". Density, his words: "some information, but also I want to keep it clean."
+- **One reference landed.** From the App Store picks he loved only Setgraph's small frosted rest-timer pill on a lock screen; every home screen and set table was a no, and then: "it's actually best we do this without".
+- **He can't describe it from nothing** ("I can't really say") and asked to see it: "I just need to see something." So finished pictures, each over his real places, and short either/or questions after.
+
+## What it suggested before that (2 Dec 2026, after the "alive" round was rejected)
 - **A real photo behind frosted glass is used up, and he confirmed it.** Summit (12 Nov) and the alive moment (1 Dec) are the same screen. Asked what was wrong, he picked all four: photo + boxes again, too dark and murky, nothing to look at, cheap type. Don't offer the photo look again unless he names it.
 - **Next: dark, built around one living object** (his picks, 2 Dec). Dark plus an orb sits next to the retired old-Aven look (near-black, one soft glow, the orb), so the object is a solid thing rendered with real light, the room a deep colour rather than near-black, no orange. The type has to be chosen with care this time.
 - **Motion can't rescue a plain still.** He judged both builds from a screenshot. Reading: the first frame has to be unlike anything on its own; the hero is one rich object, not cards laid on a picture.
@@ -68,6 +78,58 @@ Asked whether design threads should keep using it, Omar said: "No, delete that."
 - **After the Pick list (2 Nov):** he picks mechanics he can picture using (trays, rolling digits, card to page, records as objects) and leaves atmosphere (skies, light floods) at "maybe". Prove atmosphere inside a real moment before building on it.
 
 ## Entries
+
+### 6 Dec 2026: concepts 11 Home and 12 Tabs, and DESIGN.md (draft, waiting on him)
+His words at 19:12 (dictated, angry), after seeing 10 and the assembled app on his phone: "The navbar needs also buttons. Use logic. Try to make it a nine out of ten. Don't come back to me until it's better. And I still want at the top a brief on my day, at the top left or something. Organize everything so it's made properly. And by the way, I've just checked the app. I don't know what the fuck you're doing, but you know, nothing is absolutely polished about the app. I need you to make the app again. After you've decided on the home screen look, we have to make the app."
+Reading: 10 was not rejected; he wants it finished as a whole screen and then the whole app remade from it.
+- **11 Home**: top left the date and a Coach brief on his day (one or two lines, at most 60 characters, no number repeated) with two small glass chips under it; the number behind the skyline in the middle; one live pill with the white button; a glass nav bar with buttons (Home, Train, Food, Health) and a round Coach button beside it; You and settings top right. One smoked glass in two weights (quiet for chips and bar, lifted for the live pill only).
+- Five review rounds: design judge 7 → 8.8, GPT 8.1 → 8.3. Every text passes contrast at day, dusk and night and with the longest words. Not 9: blur, frost, motion and the number in all 13 places can only be judged on his phone; by day the glass stays darker than airy because lighter glass failed text contrast every time.
+- **12 Tabs**: the same style on Food (lunch), Train (dusk) and Health (night): the same place blurred behind, the same bar and Coach button, the thing to do now first, one white button each. GPT 7.8 → 8.1, "Yes... unmistakably Home's"; its last notes (less blur so the horizon shows, rest days as dots, sleep time and range on separate lines, no second Coach sentence) were applied after that score.
+- **DESIGN.md** (`docs/DESIGN.md`, draft): the rules both screens follow, with one rule for each item on the remake list (one glass and when it blurs, one bar, one button set, one type scale, one number format, the place on every screen, page titles). Nothing gets built from it before his yes.
+His first reaction (19:48, dictated): "Honestly, I don't know. Some tabs should not be at 12 AM. They should just disappear on their own. What are you asking me right now? Is it the look or what is it?"
+Reading: no verdict on the look yet. A rule: things on the home that don't fit the hour (chips, the live pill, reminders) leave on their own, e.g. at midnight. Written into DESIGN.md section 9. Next: he feels 11 on his phone (the home thread builds it as a feel test).
+19:51 (dictated): "Honestly, I don't know. When you take a look at yourself, say to yourself, "Does this actually make sense?" Or some of the buttons, does it make sense or is it clutter? If there's text, it has to give a meaning. It has to be beautiful and to be supposed to be there. You know what I mean? Take a look at it yourself and see if this actually belongs there and should it be there? And does it look beautiful? And also remember, some of the things are dynamics. Some of the things appear because the coach... You know what I mean?"
+19:52 (dictated): "No. If you take a look at it yourself, you probably think this is bad. You need to plan this out properly."
+**Verdict: 11 rejected as it stands.** Reading: the depth (number behind the skyline) still stands; what failed is that the screen says each thing two or three times, fills slots with values that aren't news, and was drawn hour by hour instead of planned. Audit, element by element: `docs/research/home-11-audit-2026-12-06.md`. The home moves to its own planning thread.
+
+### 6 Dec 2026: concept 10, Calm with glass pills (shown, waiting on him)
+The answer to "needs pills... something in... too much text" on 9. Same page, tab 10 (https://claude.ai/artifact/UDBjibwVqZHXYET7NV2UmQ).
+- Kept from 9: date and place name, the number standing behind the skyline, the place melting into frost below the horizon.
+- Cut: the verdict-and-reason paragraph and the facts row. The Coach says one line of three or four words with a small spark mark ("Eat before you pull." / "Rows go up today." / "Screens off by 23:15.").
+- Added: two small one-line glass pills sized to their words (Pull 16:30 + sleep; protein ring + sleep; Rows +4 kg + protein ring) and one bigger live pill that changes through the day and holds the button (Log food / Start / Remind 23:15). Dark smoked glass by day, like the Setgraph lock-screen pill he loved; after dusk the glass lets the place's colour through. A catchlight on top and a soft shadow under each, no even outline.
+- Claude 8, GPT 7.4 (before its three fixes: night copy that leads to the button, catchlight instead of outline, one-line pills). GPT: answers all three points; small pills read as "badges, not glass" over field and bay before the fix.
+- Weakness: three glass objects at the bottom is the limit before it turns into the photo-plus-boxes look he refused; by day the pills look grey over the pale water.
+- No 10b: the coordinator's mix (9 + pills from 4, far less text) was the straight answer; nothing better came up.
+His reaction: pending.
+
+### 6 Dec 2026: concept 9, Oura's calm done the Aven way (shown, waiting on him)
+Asked for at 18:00: "Can you try to copy Aura style, but make it different?" Earlier the same day, on the Oura screenshot (mountain photo, one big score in it, dark fade below): "I like it, but I want it done in a much better way." Same page, tab 9 (https://claude.ai/artifact/UDBjibwVqZHXYET7NV2UmQ).
+- What makes Oura's home work, read from the saved screenshots (`aven2/design-inspiration-2026-11-02/`): one state of the day; a fixed order (number, verdict, reason, one action); calm centred type with lots of air; the photo dissolving into the content area, so text needs no card.
+- 9 **Calm**: date and place name at the top, nothing else in the sky; his real number for the moment (98 g protein, 64 kg rows, 50 min to bed) stands behind the skyline (5's depth); below the horizon the place melts into a progressive frost tinted with its own colours (pale water by day with dark text, dusky violet at dusk, navy at night); in it the Coach's verdict ("Eat before you pull." / "Rows go up today." / "Rows went up 4 kg."), one reason with his numbers, one button, three facts; plain-text tabs.
+- Left out on purpose so it is not Oura: rings, arcs, score bubbles, serif, crown, a 0 to 100 score, the fade to black.
+- Claude 8, GPT 7.6 (scored before its three fixes: a night button, the place name beside the date, a paler day frost). GPT: "clearly not Oura... the mountain cutting into the 98 is more distinctive than any glass effect"; "not yet" better than Oura on making the next step clear. Weakness: the most familiar layout on the page; the place talks less than in 5 or 7; by day the frost hides the lake's reflection.
+- One take only: a second one (everything in the frost, Oura's exact order) blurred half of each place and read as a copy.
+His reaction (18:25, dictated): "Actually, this is not bad, but it needs pills. It needs something in. And there's too much text. What do you think we should do with it?"
+
+### 6 Dec 2026: three more home concepts, bolder (shown, waiting on him)
+Asked for after round 1: "can you try to be a little more creative, give me three more". Same page, tabs 6 to 8 (https://claude.ai/artifact/UDBjibwVqZHXYET7NV2UmQ). Rule for this round: ideas only this app can do, because of the live places and the Coach; no rearranged cards, sheets or pills.
+- 6 **Time slice**: the screen is his place rendered at the hours of his day, side by side in soft vertical slices (woke, now, workout, bed); the now slice is half the width and holds the button, past slices are dimmer. Claude 7, GPT 6.4. Weakness: busier, loses the calm of one place at one moment; a daylight stripe at night can read as a glitch.
+- 7 **Next place**: a glass-framed arched window stands in the place and shows the next place on his journey (dunes, beech forest; after all 13, a sunny barley field for lap two), with a 13-dot journey row; finishing the workout takes him there. The place's own foreground covers the window's foot (from concept 5's depth). Claude 8, GPT 7.8 (GPT's pick). Weakness: a surreal trick that may feel like a gimmick after a month.
+- 8 **Sky writing**: the Coach writes today's number in the sky in dot-matrix smoke puffs by day, a drone light show over the water at night; drifts and twinkles on the page. Claude 5.5, GPT 5.2 (GPT's likely reject). Weakness: dotted letters take a second to read; day clouds get in the way. GPT's idea worth keeping: a drone show fits a milestone (a record, finishing all 13 places), not every bedtime.
+- Built on what made 5 work: 7 borrows 5's depth; 6 makes the place itself the schedule.
+His reaction (18:00, dictated, no verdict on 6 to 8): "Can you try to copy Aura style, but make it different?" ("Aura" = Oura.)
+
+### 6 Dec 2026: five home concepts over his Places wallpaper (shown, waiting on him)
+Asked for after "I just need to see something... like 5 pictures of the home screen" and "5 concepts. Can you do this in extra high effort?" Page: https://claude.ai/artifact/UDBjibwVqZHXYET7NV2UmQ (one concept at a time, each over lake by day, barley field at dusk, city bay at night; live blur, Geist, one made-up Sunday). Files and frames: `aven2/home-concepts-2026-12-06/`.
+- 1 **Open sky**: no glass, the Coach line and three numbers written on the sky, one white button, text tabs. Claude 6.5, GPT 6.3. Weakness: plain; the "liquid glass, alive" part of his wish is missing.
+- 2 **One sheet**: one frosted sheet from the bottom holds the next step, a one-line summary and the tabs. Claude 6.5, GPT 6.7. Weakness: a familiar map-app drawer that covers a third of his photo.
+- 3 **Glass slab**: one thick glass slab mid-screen holds today's number; its edges bend the place behind it. Claude 6, GPT 4.2. Weakness: a card in the middle of his place; the bend shows only over sharp detail. Started as three round lenses; both judges said they read as bubbles or a game, so it became one slab.
+- 4 **Live pill**: the Coach line on the sky and one smoked-glass pill that changes through the day (lunch, Pull, bed), tabs unboxed on a soft fade. Claude 8, GPT 8.3 (GPT's pick both rounds). Weakness: very close to a phone lock screen, so it may feel familiar rather than his. Built from the one reference he loved.
+- 5 **Inside the place**: today's one number stands in the scene, behind the mountain, the field or the towers (lock-screen depth, using the cutout of each place). Claude 8, design judge 8 (its pick), GPT 7.4. Weakness: needs a strong skyline; on flat places the trick is weaker.
+- Dropped before showing: **Horizon** (a thin line along the horizon with marks for the day). Too small and cluttered at phone size; replaced by Live pill.
+- Found by the judges: the depth effect in 5 was not rendering at all (the cutout sat under the number), and 4 had a stray strip under its second pill. Both fixed before he saw them.
+- Claude's pick: 5, because it is the only one where his Places photo becomes part of the screen instead of a background. Trade-off: it leans on each place having a good silhouette.
+His reaction (6 Dec 17:37, dictated): "I don't really know, I need more, def is pretty good, can you try to be a little more creative, give me three more". Reading: "def" is most likely "depth", so concept 5 was "pretty good"; no pick; round 1 felt too safe.
 
 ### 2 Dec 2026: what was wrong, and the next direction (question pop-up)
 Picked in a question pop-up after both "alive" builds were deleted (option wording the AI's, the choice his):

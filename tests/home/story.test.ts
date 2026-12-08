@@ -7,16 +7,16 @@ const THU = 3;
 const FRI = 4;
 
 const breakfast = { slot: 'breakfast' as const, at: 6 * 60 + 45, timesIn14Days: 12,
-  meal: { name: { en: 'Skyr bowl', da: 'Skyrskål' }, portion: { en: '1 bowl', da: '1 skål' }, protein: 35 } };
+  meal: { name: { en: 'Skyr bowl', da: 'Skyrskål' }, portion: { en: '1 bowl', da: '1 skål' }, protein: 38 } };
 const lunch = { slot: 'lunch' as const, at: 12 * 60, timesIn14Days: 9,
-  meal: { name: { en: 'Chicken wrap', da: 'Kyllingewrap' }, portion: { en: '2 wraps', da: '2 wraps' }, protein: 40 } };
+  meal: { name: { en: 'Chicken wrap', da: 'Kyllingewrap' }, portion: { en: '1 wrap', da: '1 wrap' }, protein: 42 } };
 const dinner = { slot: 'dinner' as const, at: 19 * 60 + 30, confirmed: true, timesIn14Days: 3,
-  meal: { name: { en: 'Rice and beef', da: 'Ris og oksekød' }, portion: { en: '1 plate', da: '1 tallerken' }, protein: 45 } };
+  meal: { name: { en: 'Chicken and rice', da: 'Kylling og ris' }, portion: { en: '350 g', da: '350 g' }, protein: 45 } };
 const skyr = { name: { en: 'Skyr', da: 'Skyr' }, portion: { en: '1 cup', da: '1 bæger' }, protein: 33 };
 
 const pull = (d: number, extra: Partial<Facts['sessions'][number]> = {}) => ({
   id: `pull-${d}`, name: { en: 'Pull', da: 'Pull' }, at: T(d, 15, 20), minutes: 55, exercises: 5,
-  key: { lift: { en: 'Rows', da: 'Roning' }, kg: 64, reps: 8, why: { en: 'Rows had reps to spare | last week.', da: 'Roning havde reps til overs | i sidste uge.' } },
+  key: { lift: { en: 'Rows', da: 'Roning' }, kg: 64, reps: 8, why: { en: 'You had reps left | on rows last week.', da: 'Du havde reps tilbage | på roning i sidste uge.' } },
   ...extra,
 });
 
@@ -25,12 +25,12 @@ function thursday(now: number, over: Partial<Facts> = {}): Facts {
   return {
     now, dataDays: 40,
     fixed: [
-      { start: T(THU, 7), end: T(THU, 14, 30), label: { en: 'Work', da: 'Arbejde' } },
-      { start: T(FRI, 7), end: T(FRI, 14, 30), label: { en: 'Work', da: 'Arbejde' } },
+      { start: T(THU, 7), end: T(THU, 14, 30), label: { en: 'Work', da: 'Arbejde' }, busy: true },
+      { start: T(FRI, 7), end: T(FRI, 14, 30), label: { en: 'Work', da: 'Arbejde' }, busy: true },
     ],
     sessions: [pull(THU), { ...pull(FRI + 1), id: 'legs', name: { en: 'Legs', da: 'Ben' }, at: T(FRI + 1, 11) }],
-    food: { proteinGoal: 160, proteinLogged: 0, usual: [breakfast, lunch, dinner], extras: [skyr], logged: [], answered: [] },
-    sleep: { lastWake: T(THU, 6, 20), bedtime: T(THU, 23, 30), lastNightMin: 7 * 60 + 25, usualMin: 7 * 60 + 20, nights: 30, alarmAt: T(FRI, 6, 30) },
+    food: { proteinGoal: 160, proteinLogged: 0, usual: [breakfast, lunch, dinner], extras: [skyr], logged: [], skipped: [], unknown: [] },
+    sleep: { lastWake: T(THU, 6, 20), bedtime: T(THU, 23, 30), lastNightMin: 7 * 60 + 25, usualMin: 7 * 60 + 20, nights: 30, alarm: { at: T(FRI, 6, 30), inMin: T(FRI, 6, 30) - now } },
     seen: {}, visit: 'v1',
     ...over,
   };
@@ -60,7 +60,7 @@ describe('a normal Thursday, replayed', () => {
     expect(h.story).toBe('morning');
     expect(h.line).toBe('Work in 20 min. Pull at 15:20.');
     expect(h.num).toBeUndefined(); // slept as usual: no sleep number
-    expect(h.pill).toMatchObject({ title: 'Skyr bowl', button: 'Log', detail: '1 bowl · 35 g protein' });
+    expect(h.pill).toMatchObject({ title: 'Skyr bowl', button: 'Log', detail: '1 bowl · 38 g protein' });
   });
 
   it('12:05 lunch window: lunch pill with why now', () => {
@@ -78,7 +78,7 @@ describe('a normal Thursday, replayed', () => {
   it('14:40 after work: the target and Start', () => {
     const h = both(thursday(T(THU, 14, 40), { food: { ...thursday(0).food, proteinLogged: 75, logged: ['breakfast', 'lunch'] } }));
     expect(h.story).toBe('before');
-    expect(flat(h.line)).toBe('Rows had reps to spare last week.');
+    expect(flat(h.line)).toBe('You had reps left on rows last week.');
     expect(h.num).toMatchObject({ value: '64', unit: 'kg', label: 'rows · target for 8 reps', tab: 'train' });
     expect(h.pill).toMatchObject({ title: 'Pull', detail: '5 exercises · 55 min', button: 'Start' });
   });
@@ -86,23 +86,23 @@ describe('a normal Thursday, replayed', () => {
   it('15:20 start window: same story, Start is the action', () => {
     const h = both(thursday(T(THU, 15, 20), { food: { ...thursday(0).food, proteinLogged: 75, logged: ['breakfast', 'lunch'] } }));
     expect(h.story).toBe('start');
-    expect(h.pill?.action).toBe('start');
+    expect(h.pill?.cmd).toEqual({ kind: 'start', sessionId: 'pull-3' });
   });
 
   it('15:46 running, resting: rest time, next set, Skip (never an ambiguous Done)', () => {
-    const h = both(thursday(T(THU, 15, 46), { running: { id: 'pull-3', name: { en: 'Pull', da: 'Pull' }, phase: 'rest', restLeftS: 72, lastActivity: T(THU, 15, 45),
+    const h = both(thursday(T(THU, 15, 46), { running: { id: 'pull-3', name: { en: 'Pull', da: 'Pull' }, phase: 'rest', restLeftS: 72, idleMin: 1, elapsedMin: 26,
       next: { lift: { en: 'Rows', da: 'Roning' }, kg: 64, reps: 8, set: 3, of: 4 } } }));
     expect(h.story).toBe('running');
     expect(h.line).toBeUndefined();
     expect(h.num).toBeUndefined();
-    expect(h.pill).toMatchObject({ title: 'Rest 1:12', detail: 'Next: Rows · 64 kg × 8', button: 'Skip', action: 'skip' });
+    expect(h.pill).toMatchObject({ title: 'Rest 1:12', detail: 'Next: Rows · 64 kg × 8', button: 'Skip', cmd: { kind: 'skipRest', workoutId: 'pull-3', afterSet: 2 } });
   });
 
   it('15:48 running, working: the set and Done', () => {
-    const h = both(thursday(T(THU, 15, 48), { running: { id: 'pull-3', name: { en: 'Pull', da: 'Pull' }, phase: 'work', lastActivity: T(THU, 15, 47),
+    const h = both(thursday(T(THU, 15, 48), { running: { id: 'pull-3', name: { en: 'Pull', da: 'Pull' }, phase: 'work', idleMin: 1, elapsedMin: 28,
       next: { lift: { en: 'Rows', da: 'Roning' }, kg: 64, reps: 8, set: 3, of: 4 } } }));
     expect(h.pill).toMatchObject({ title: 'Rows · 64 kg × 8', detail: 'Set 3 of 4', button: 'Done' });
-    expect(h.pill?.writes).toContain('logs set 3');
+    expect(h.pill?.cmd).toEqual({ kind: 'doneSet', workoutId: 'pull-3', set: 3, lift: 'Rows', kg: 64, reps: 8 });
   });
 
   const afterPull = (now: number, seen: Record<string, string> = {}, visit = 'v1') => thursday(now, {
@@ -131,7 +131,7 @@ describe('a normal Thursday, replayed', () => {
     expect(h.story).toBe('mealNow');
     expect(flat(h.line)).toBe('This dinner gets you to your protein goal.');
     expect(h.num).toBeUndefined();
-    expect(h.pill?.title).toBe('Rice and beef');
+    expect(h.pill?.title).toBe('Chicken and rice');
   });
 
   const evening = (now: number, seen: Record<string, string> = {}, visit = 'v1') => thursday(now, {
@@ -168,7 +168,7 @@ describe('a normal Thursday, replayed', () => {
 
   it('after midnight with no alarm set: still one useful thing', () => {
     const f = evening(T(FRI, 0, 40));
-    f.sleep = { ...f.sleep, alarmAt: undefined };
+    f.sleep = { ...f.sleep, alarm: undefined };
     const h = both(f);
     expect(h.line).toBe('Work at 07:00.');
     expect(h.num).toBeUndefined();
@@ -185,7 +185,7 @@ describe('when the day goes differently', () => {
   });
 
   it('answered "skipped": the question is gone', () => {
-    const h = both(thursday(T(THU, 13, 10), { food: { ...thursday(0).food, proteinLogged: 35, logged: ['breakfast'], answered: ['lunch'] } }));
+    const h = both(thursday(T(THU, 13, 10), { food: { ...thursday(0).food, proteinLogged: 35, logged: ['breakfast'], skipped: ['lunch'] } }));
     expect(h.story).not.toBe('mealMissed');
   });
 
@@ -195,9 +195,9 @@ describe('when the day goes differently', () => {
   });
 
   it('workout left open 45+ min: paused, Open (no Done on a stale set)', () => {
-    const h = both(thursday(T(THU, 16, 50), { running: { id: 'pull-3', name: { en: 'Pull', da: 'Pull' }, phase: 'work', lastActivity: T(THU, 16, 0),
+    const h = both(thursday(T(THU, 16, 50), { running: { id: 'pull-3', name: { en: 'Pull', da: 'Pull' }, phase: 'work', idleMin: 50, elapsedMin: 90,
       next: { lift: { en: 'Rows', da: 'Roning' }, kg: 64, reps: 8, set: 3, of: 4 } } }));
-    expect(h.pill).toMatchObject({ title: 'Pull is paused', detail: 'Last set 50 min ago', button: 'Open', action: 'open' });
+    expect(h.pill).toMatchObject({ title: 'Pull is paused', detail: 'Last set 50 min ago', button: 'Open', cmd: { kind: 'open', workoutId: 'pull-3' } });
   });
 
   it('dinner never logged: asks, then lets it go at bedtime with no "left" number', () => {
@@ -214,34 +214,58 @@ describe('when the day goes differently', () => {
     expect(late.pill).toBeUndefined();
   });
 
-  it('behind: the number is what is left, the pill only when a portion closes the gap', () => {
+  it('behind: the number is what is left now, the pill only when it is due or closes the gap', () => {
     const f = thursday(T(THU, 19, 0), { sessions: [pull(THU, { done: true })],
       food: { ...thursday(0).food, proteinLogged: 83, logged: ['breakfast', 'lunch'] } });
     const h = both(f);
     expect(h.story).toBe('behind');
     expect(flat(h.line)).toBe('Dinner and a skyr get you there.');
     expect(h.num).toMatchObject({ value: '77', unit: 'g', label: 'protein left · goal 160 g' });
-    expect(h.pill?.title).toBe('Rice and beef');
-    const far = both({ ...f, food: { ...f.food, proteinLogged: 40 } });
-    expect(flat(far.line)).toBe('Dinner still leaves you 75 g short.');
-    expect(far.num?.value).toBe('120');
-    const fNone: Facts = { ...f, now: T(THU, 21, 0), food: { ...f.food, proteinLogged: 100, logged: ['breakfast', 'lunch', 'dinner'] } };
-    const none = both(fNone);
-    expect(none.line).toBe('Today ends 60 g short.');
+    expect(h.pill?.title).toBe('Chicken and rice');
+    // Nothing closes it: said once, with dinner to log, then the evening goes on.
+    const far: Facts = { ...f, food: { ...f.food, proteinLogged: 40 } };
+    const once = both(far);
+    expect(flat(once.line)).toBe("Dinner alone won't close it today.");
+    expect(once).toMatchObject({ num: { value: '120' }, seenKey: `behind:${THU}` });
+    expect(once.pill?.title).toBe('Chicken and rice');
+    expect(both({ ...far, seen: { [`behind:${THU}`]: 'v1' }, visit: 'v2' }).story).toBe('mealNow');
+    // After dinner: a skyr closes 27 g; nothing closes 60 g.
+    const after: Facts = { ...f, now: T(THU, 21, 0), food: { ...f.food, proteinLogged: 133, logged: ['breakfast', 'lunch', 'dinner'] } };
+    expect(both(after)).toMatchObject({ line: 'A skyr gets you there.', pill: { title: 'Skyr', detail: '1 cup · 33 g protein' } });
+    const none = both({ ...after, food: { ...after.food, proteinLogged: 100 } });
+    expect(none.line).toBeUndefined();
+    expect(none.num?.value).toBe('60');
     expect(none.pill).toBeUndefined();
-    const close = both({ ...fNone, food: { ...fNone.food, proteinLogged: 127 } });
-    expect(close.line).toBe('A skyr gets you there.');
-    expect(close.pill).toMatchObject({ title: 'Skyr', detail: '1 cup · 33 g protein' });
+  });
 
+  it('a gap of exactly 5 g counts as behind', () => {
+    const f = thursday(T(THU, 19, 0), { sessions: [pull(THU, { done: true })], food: { ...thursday(0).food, proteinLogged: 110, logged: ['breakfast', 'lunch'] } });
+    expect(both(f).story).toBe('behind');
+  });
+
+  it('a meal eaten with an unknown amount settles it, but no gap or total is claimed', () => {
+    const f = thursday(T(THU, 19, 0), { sessions: [pull(THU, { done: true })], food: { ...thursday(0).food, proteinLogged: 40, logged: ['breakfast'], unknown: ['lunch'] } });
+    const h = both(f);
+    expect(h.story).toBe('mealNow');
+    expect(h.line).toBeUndefined();
+    expect(h.num).toBeUndefined();
+    const bed = both({ ...f, now: T(THU, 22, 40), food: { ...f.food, logged: ['breakfast', 'dinner'], proteinLogged: 85 } });
+    expect(bed).toMatchObject({ story: 'bedtime', line: 'Bed by 23:30. Work at 07:00.' });
+    expect(bed.num).toBeUndefined();
+  });
+
+  it('meal pills say what Log saves, and the title opens the sheet for something else', () => {
+    const h = both(thursday(T(THU, 12, 5), { food: { ...thursday(0).food, proteinLogged: 35, logged: ['breakfast'] } }));
+    expect(h.pill).toMatchObject({ titleOpens: 'mealSheet', cmd: { kind: 'logMeal', slot: 'lunch', meal: 'Chicken wrap', portion: '1 wrap', protein: 42 } });
   });
 
   it('short night with a plan change: only the change, sleep number with the usual', () => {
     const f = thursday(T(THU, 6, 40), {
-      sessions: [pull(THU, { change: { en: 'Pull drops its last set today.', da: 'Pull dropper sidste sæt i dag.' } })],
+      sessions: [pull(THU, { change: { en: 'Pull is one set shorter today.', da: 'Pull er et sæt kortere i dag.' } })],
       sleep: { ...thursday(0).sleep, lastNightMin: 5 * 60 + 10 },
     });
     const h = both(f);
-    expect(h.line).toBe('Pull drops its last set today.');
+    expect(h.line).toBe('Pull is one set shorter today.');
     expect(h.num).toMatchObject({ value: '5 h 10', label: 'sleep last night · usual 7 h 20', tab: 'health' });
   });
 
@@ -266,19 +290,103 @@ describe('when the day goes differently', () => {
 
   it('missed session: still open before 21:00, let go after', () => {
     const f = thursday(T(THU, 18, 0), { food: { ...thursday(0).food, proteinLogged: 120, logged: ['breakfast', 'lunch'] } });
-    expect(both(f)).toMatchObject({ story: 'missed', line: 'Pull is still open today.' });
+    expect(both(f)).toMatchObject({ story: 'missed', line: 'No Pull logged yet.' });
     const late = both({ ...f, now: T(THU, 21, 10), food: { ...f.food, logged: ['breakfast', 'lunch', 'dinner'], proteinLogged: 165 } });
-    expect(late).toMatchObject({ story: 'missed', line: "Pull didn't happen today." });
+    expect(late).toMatchObject({ story: 'missed', line: 'No Pull logged today.', seenKey: 'missed:pull-3' });
+    expect(both({ ...f, now: T(THU, 21, 10), seen: { 'missed:pull-3': 'v1' }, visit: 'v2', food: { ...f.food, logged: ['breakfast', 'lunch', 'dinner'], proteinLogged: 165 } }).story).not.toBe('missed');
     expect(late.pill).toBeUndefined();
   });
 
   it('first open ever', () => {
     const h = both(thursday(T(THU, 9, 0), { dataDays: 0 }));
-    expect(h).toMatchObject({ story: 'first', line: 'What did you eat | or train today?' });
+    expect(h).toMatchObject({ story: 'first', line: 'Tell the Coach what you | ate or trained today.' });
   });
 
   it('a lunch seen only twice is not "usual": no one-tap guess', () => {
     const f = thursday(T(THU, 12, 5), { food: { ...thursday(0).food, usual: [breakfast, { ...lunch, timesIn14Days: 2 }, dinner], proteinLogged: 35, logged: ['breakfast'] } });
     expect(both(f).pill?.title).not.toBe('Chicken wrap');
+  });
+
+  it('a missed morning lift never hides evening wrestling', () => {
+    const wrestling = { id: 'wr', name: { en: 'Wrestling', da: 'Brydning' }, at: T(THU, 18), minutes: 90 };
+    const f = thursday(T(THU, 17, 45), { sessions: [{ ...pull(THU), at: T(THU, 7, 30), id: 'am' }, wrestling],
+      food: { ...thursday(0).food, proteinLogged: 80, logged: ['breakfast', 'lunch'] } });
+    const h = both(f);
+    expect(h).toMatchObject({ story: 'start', pill: { title: 'Wrestling', detail: '90 min', cmd: { kind: 'start', sessionId: 'wr' } } });
+    expect(h.num).toBeUndefined(); // no key lift, no number
+  });
+
+  it('wrestling running: a practice pill with time and End, never a pause guess', () => {
+    const h = both(thursday(T(THU, 18, 40), { running: { id: 'wr', name: { en: 'Wrestling', da: 'Brydning' }, phase: 'practice', idleMin: 40, elapsedMin: 40 } }));
+    expect(h.pill).toMatchObject({ title: 'Wrestling', detail: 'In progress · 40 min', button: 'End', cmd: { kind: 'end', workoutId: 'wr' } });
+  });
+
+  it('a workout left running yields to the night', () => {
+    const h = both(thursday(T(THU, 23, 45), { running: { id: 'pull-3', name: { en: 'Pull', da: 'Pull' }, phase: 'work', idleMin: 400, elapsedMin: 500,
+      next: { lift: { en: 'Rows', da: 'Roning' }, kg: 64, reps: 8, set: 3, of: 4 } } }));
+    expect(h.story).toBe('asleep');
+  });
+
+  it('a 62.5 kg set shows 62.5 and Done records 62.5', () => {
+    const h = both(thursday(T(THU, 15, 48), { running: { id: 'p', name: { en: 'Pull', da: 'Pull' }, phase: 'work', idleMin: 1, elapsedMin: 20,
+      next: { lift: { en: 'Rows', da: 'Roning' }, kg: 62.5, reps: 8, set: 1, of: 4 } } }));
+    expect(h.pill?.title).toBe('Rows · 62.5 kg × 8');
+    expect(plain(home(thursday(T(THU, 15, 48), { running: { id: 'p', name: { en: 'Pull', da: 'Pull' }, phase: 'work', idleMin: 1, elapsedMin: 20,
+      next: { lift: { en: 'Rows', da: 'Roning' }, kg: 62.5, reps: 8, set: 1, of: 4 } } }), 'da')).pill?.title).toBe('Roning · 62,5 kg × 8');
+    expect(h.pill?.cmd).toMatchObject({ kg: 62.5 });
+  });
+
+  it('a workout result with nothing to say does not take the home', () => {
+    const f = thursday(T(THU, 16, 25), { sessions: [pull(THU, { done: true })], finished: { id: 'x', name: { en: 'Pull', da: 'Pull' }, endedAt: T(THU, 16, 20) },
+      food: { ...thursday(0).food, proteinLogged: 80, logged: ['breakfast', 'lunch'] } });
+    expect(both(f).story).not.toBe('trained');
+  });
+
+  it('one Coach notice a day, even if a second one is ready', () => {
+    const f = thursday(T(FRI, 16, 0), { fixed: [], sessions: [], food: { ...thursday(0).food, usual: [] },
+      sleep: { bedtime: T(FRI, 23, 30) },
+      notice: { id: 'n2', line: { en: "Squat hasn't moved in 3 weeks.", da: 'Squat har stået stille i 3 uger.' } } });
+    expect(both(f)).toMatchObject({ story: 'notice', seenKey: `notice@${FRI}:n2` });
+    expect(both({ ...f, seen: { [`notice@${FRI}:n1`]: 'v0' } }).story).not.toBe('notice');
+  });
+
+  it('quiet: the next fixed point today before anything else, and no "Rest day." after training', () => {
+    const cls = { start: T(FRI, 13), end: T(FRI, 15), label: { en: 'Class', da: 'Undervisning' }, busy: true };
+    const f = thursday(T(FRI, 11, 0), { fixed: [cls], sessions: [{ ...pull(FRI + 1), id: 'legs', name: { en: 'Legs', da: 'Ben' }, at: T(FRI + 1, 11) }],
+      sleep: { bedtime: T(FRI, 23, 30) }, food: { ...thursday(0).food, usual: [] } });
+    expect(both(f)).toMatchObject({ story: 'quiet', line: 'Class at 13:00.' });
+    const trained = both(thursday(T(THU, 17, 30), { fixed: [], sessions: [pull(THU, { done: true }), { ...pull(FRI + 1), id: 'legs', name: { en: 'Legs', da: 'Ben' }, at: T(FRI + 1, 11) }],
+      food: { ...thursday(0).food, usual: [] } }));
+    expect(trained).toMatchObject({ story: 'quiet', line: 'Legs on Saturday at 11:00.' });
+  });
+
+  it('after bedtime: a fixed point days away names its day; nothing saved says so', () => {
+    const f = thursday(T(FRI, 0, 40), { fixed: [{ start: T(FRI + 3, 7), label: { en: 'Work', da: 'Arbejde' }, busy: true }], sessions: [] });
+    expect(both(f).line).toBe('Work on Monday at 07:00.');
+    expect(both({ ...f, fixed: [] }).line).toBe('No plans saved for Friday.');
+  });
+
+  it('two sessions due at once: the on-time one wins over the overdue one, and over an older result', () => {
+    const wrestling = { id: 'wr', name: { en: 'Wrestling', da: 'Brydning' }, at: T(THU, 17), minutes: 90 };
+    const f = thursday(T(THU, 17, 0), { sessions: [pull(THU), wrestling], food: { ...thursday(0).food, proteinLogged: 80, logged: ['breakfast', 'lunch'] } });
+    expect(both(f).pill?.cmd).toEqual({ kind: 'start', sessionId: 'wr' });
+    const after = both({ ...f, sessions: [pull(THU, { done: true }), wrestling],
+      finished: { id: 'pull-3', name: { en: 'Pull', da: 'Pull' }, endedAt: T(THU, 16, 20), key: { lift: { en: 'Rows', da: 'Roning' }, kg: 66, reps: 8, targetKg: 64 } } });
+    expect(after.story).toBe('start');
+  });
+
+  it('a goal with nothing logged is never "behind": not knowing is not zero', () => {
+    const f = thursday(T(THU, 19, 0), { sessions: [pull(THU, { done: true })], food: { ...thursday(0).food, usual: [], proteinLogged: 0 } });
+    expect(both(f).story).not.toBe('behind');
+  });
+
+  it('wrestling still running at bedtime keeps End', () => {
+    const h = both(thursday(T(THU, 23, 40), { running: { id: 'wr', name: { en: 'Wrestling', da: 'Brydning' }, phase: 'practice', idleMin: 100, elapsedMin: 100 } }));
+    expect(h.pill?.button).toBe('End');
+  });
+
+  it('no plan at all is not a "Rest day"', () => {
+    const f = thursday(T(FRI, 9, 30), { fixed: [], sessions: [], sleep: { lastWake: T(FRI, 9, 0), bedtime: T(FRI, 23, 30) }, food: { ...thursday(0).food, usual: [] } });
+    expect(both(f)).toMatchObject({ story: 'quiet', line: 'Anything planned today?' });
   });
 });
