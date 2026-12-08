@@ -1,0 +1,158 @@
+{
+  "about": "DRAFT. The live workout's rules as cases (docs/contracts.md). Each case starts from 'start' accepted (revision 1, line 1). Each step's request is 'defaults' with the step's fields on top. 'expect' lists only what is checked: status, reason, rev (the core's revision after the step), seq (the line number), next (the next set's id, null when all are done), rest (null, or the fields given), logged (the numbers a set.done line logged), arm and cancel (alarm tickets on the line), finished. The TypeScript reference (src/contracts/journal.ts) and the Kotlin core must both pass every case.",
+  "defaults": { "workoutId": "w1", "source": "screen", "atWall": 1765040000000, "atMono": 5000000 },
+  "start": {
+    "requestId": "start", "command": "workout.start", "forRev": 0,
+    "params": {
+      "title": "Push", "routineId": "r-push",
+      "sets": [
+        { "id": "s1", "slotId": "x0", "exerciseId": "bench-press", "exercise": "Bench press", "type": "working", "plan": { "kg": 60, "reps": 8 }, "restSec": 90 },
+        { "id": "s2", "slotId": "x0", "exerciseId": "bench-press", "exercise": "Bench press", "type": "working", "plan": { "kg": 80, "reps": 8 }, "restSec": 90 },
+        { "id": "s3", "slotId": "x0", "exerciseId": "bench-press", "exercise": "Bench press", "type": "working", "plan": { "kg": 80, "reps": 8 }, "restSec": 90 },
+        { "id": "s4", "slotId": "x1", "exerciseId": "cable-row", "exercise": "Cable row", "type": "working", "plan": { "kg": 70, "reps": 10 }, "restSec": 90 }
+      ]
+    }
+  },
+  "cases": [
+    {
+      "name": "Done logs the planned set and starts its rest",
+      "plan": "2.2",
+      "steps": [
+        { "request": { "requestId": "d1", "command": "set.done", "forRev": 1, "source": "lock", "params": { "setId": "s1" } },
+          "expect": { "status": "accepted", "rev": 2, "seq": 2, "next": "s2", "logged": { "kg": 60, "reps": 8 }, "arm": "w1#2",
+            "rest": { "ticket": "w1#2", "phase": "running", "endsAtMono": 5090000, "endsAtWall": 1765040090000, "totalSec": 90 } } }
+      ]
+    },
+    {
+      "name": "Two Done taps for the same set (wrist and phone together): the second was made for the old revision",
+      "plan": "2.2 table, row 3",
+      "steps": [
+        { "request": { "requestId": "phone-1", "command": "set.done", "forRev": 1, "params": { "setId": "s1" } }, "expect": { "status": "accepted", "rev": 2, "next": "s2" } },
+        { "request": { "requestId": "wrist-1", "command": "set.done", "forRev": 1, "source": "watch", "params": { "setId": "s1" } }, "expect": { "status": "refused", "reason": "stale", "rev": 2, "next": "s2" } }
+      ]
+    },
+    {
+      "name": "The same request id twice (a retry, or a double tap of one drawn button) gets the first answer",
+      "plan": "2.2",
+      "steps": [
+        { "request": { "requestId": "tap-7", "command": "set.done", "forRev": 1, "params": { "setId": "s1" } }, "expect": { "status": "accepted", "rev": 2, "seq": 2 } },
+        { "request": { "requestId": "tap-7", "command": "set.done", "forRev": 1, "params": { "setId": "s1" } }, "expect": { "status": "accepted", "rev": 2, "seq": 2, "next": "s2" } }
+      ]
+    },
+    {
+      "name": "Undo after a wrist Done, then the old Done button is tapped again",
+      "plan": "2.2 table, row 4",
+      "steps": [
+        { "request": { "requestId": "w-done", "command": "set.done", "forRev": 1, "source": "watch", "params": { "setId": "s1" } }, "expect": { "status": "accepted", "rev": 2 } },
+        { "request": { "requestId": "undo", "command": "undo.last", "forRev": 2, "params": {} }, "expect": { "status": "accepted", "rev": 3, "next": "s1", "rest": null, "cancel": "w1#2" } },
+        { "request": { "requestId": "old-button", "command": "set.done", "forRev": 1, "source": "lock", "params": { "setId": "s1" } }, "expect": { "status": "refused", "reason": "stale", "rev": 3, "next": "s1" } }
+      ]
+    },
+    {
+      "name": "He deletes set 3 on the screen while a wrist Done for set 3 is on its way: the delete gets there first",
+      "plan": "2.2 table, row 1",
+      "steps": [
+        { "request": { "requestId": "a", "command": "set.done", "forRev": 1, "params": { "setId": "s1" } }, "expect": { "status": "accepted", "rev": 2 } },
+        { "request": { "requestId": "b", "command": "set.done", "forRev": 2, "params": { "setId": "s2" } }, "expect": { "status": "accepted", "rev": 3, "next": "s3" } },
+        { "request": { "requestId": "delete-s3", "command": "workout.edit", "forRev": 3, "params": { "sets": [
+            { "id": "s1", "slotId": "x0", "exerciseId": "bench-press", "exercise": "Bench press", "type": "working", "plan": { "kg": 60, "reps": 8 }, "done": { "kg": 60, "reps": 8, "atWall": 1765040000000 }, "restSec": 90 },
+            { "id": "s2", "slotId": "x0", "exerciseId": "bench-press", "exercise": "Bench press", "type": "working", "plan": { "kg": 80, "reps": 8 }, "done": { "kg": 80, "reps": 8, "atWall": 1765040000000 }, "restSec": 90 },
+            { "id": "s4", "slotId": "x1", "exerciseId": "cable-row", "exercise": "Cable row", "type": "working", "plan": { "kg": 70, "reps": 10 }, "restSec": 90 }
+          ] } }, "expect": { "status": "accepted", "rev": 4, "next": "s4" } },
+        { "request": { "requestId": "wrist-s3", "command": "set.done", "forRev": 3, "source": "watch", "params": { "setId": "s3" } }, "expect": { "status": "refused", "reason": "stale", "rev": 4, "next": "s4" } }
+      ]
+    },
+    {
+      "name": "The same race, but the wrist Done gets there first: the set is logged and the screen's edit must be redone",
+      "plan": "2.2 table, row 1",
+      "steps": [
+        { "request": { "requestId": "a", "command": "set.done", "forRev": 1, "params": { "setId": "s1" } }, "expect": { "status": "accepted", "rev": 2 } },
+        { "request": { "requestId": "b", "command": "set.done", "forRev": 2, "params": { "setId": "s2" } }, "expect": { "status": "accepted", "rev": 3 } },
+        { "request": { "requestId": "wrist-s3", "command": "set.done", "forRev": 3, "source": "watch", "params": { "setId": "s3" } }, "expect": { "status": "accepted", "rev": 4, "next": "s4" } },
+        { "request": { "requestId": "delete-s3", "command": "workout.edit", "forRev": 3, "params": { "sets": [] } }, "expect": { "status": "refused", "reason": "stale", "rev": 4, "next": "s4" } }
+      ]
+    },
+    {
+      "name": "+30 on a rest whose alarm is about to fire: the old alarm does nothing, the new one ends the rest",
+      "plan": "2.2 table, row 2",
+      "steps": [
+        { "request": { "requestId": "d1", "command": "set.done", "forRev": 1, "params": { "setId": "s1" } }, "expect": { "status": "accepted", "rev": 2, "rest": { "ticket": "w1#2", "endsAtMono": 5090000 } } },
+        { "request": { "requestId": "plus30", "command": "rest.add", "forRev": 2, "source": "lock", "atMono": 5089000, "params": { "sec": 30 } },
+          "expect": { "status": "accepted", "rev": 3, "arm": "w1#3", "cancel": "w1#2", "rest": { "ticket": "w1#3", "phase": "running", "endsAtMono": 5120000, "totalSec": 120 } } },
+        { "request": { "requestId": "alarm-old", "command": "rest.alarm", "forRev": 0, "source": "system", "atMono": 5090000, "params": { "ticket": "w1#2" } }, "expect": { "status": "refused", "reason": "old_ticket", "rev": 3 } },
+        { "request": { "requestId": "alarm-early", "command": "rest.alarm", "forRev": 0, "source": "system", "atMono": 5090000, "params": { "ticket": "w1#3" } }, "expect": { "status": "refused", "reason": "not_due", "rev": 3 } },
+        { "request": { "requestId": "alarm-new", "command": "rest.alarm", "forRev": 0, "source": "system", "atMono": 5120000, "params": { "ticket": "w1#3" } }, "expect": { "status": "accepted", "rev": 3, "rest": { "phase": "owed" } } }
+      ]
+    },
+    {
+      "name": "He changes the weight on the wrist, then Done: Done logs 82.5",
+      "plan": "2.2 table, row 9",
+      "steps": [
+        { "request": { "requestId": "d1", "command": "set.done", "forRev": 1, "params": { "setId": "s1" } }, "expect": { "status": "accepted", "rev": 2 } },
+        { "request": { "requestId": "kg", "command": "set.adjust", "forRev": 2, "source": "watch", "params": { "setId": "s2", "kg": 82.5 } }, "expect": { "status": "accepted", "rev": 3, "next": "s2" } },
+        { "request": { "requestId": "d2", "command": "set.done", "forRev": 3, "source": "watch", "params": { "setId": "s2" } }, "expect": { "status": "accepted", "rev": 4, "logged": { "kg": 82.5, "reps": 8 }, "next": "s3" } }
+      ]
+    },
+    {
+      "name": "The alarm and the service's own timer both fire: the first ends the rest, the second does nothing; the alert is settled once",
+      "plan": "2.2, 2.3 row 1",
+      "steps": [
+        { "request": { "requestId": "d1", "command": "set.done", "forRev": 1, "params": { "setId": "s1" } }, "expect": { "status": "accepted", "rev": 2 } },
+        { "request": { "requestId": "alarm", "command": "rest.alarm", "forRev": 0, "source": "system", "atMono": 5090000, "params": { "ticket": "w1#2" } }, "expect": { "status": "accepted", "rev": 2, "seq": 3, "rest": { "phase": "owed" } } },
+        { "request": { "requestId": "timer", "command": "rest.alarm", "forRev": 0, "source": "system", "atMono": 5090004, "params": { "ticket": "w1#2" } }, "expect": { "status": "refused", "reason": "no_rest" } },
+        { "request": { "requestId": "asked", "command": "rest.alerted", "forRev": 0, "source": "system", "atMono": 5090010, "params": { "ticket": "w1#2", "how": "asked" } }, "expect": { "status": "accepted", "rev": 2, "seq": 4, "rest": { "phase": "settled" } } },
+        { "request": { "requestId": "asked-again", "command": "rest.alerted", "forRev": 0, "source": "system", "atMono": 5090020, "params": { "ticket": "w1#2", "how": "asked" } }, "expect": { "status": "refused", "reason": "no_rest" } }
+      ]
+    },
+    {
+      "name": "The rest timer's own lines keep the revision, so a Done tapped as the rest ends still counts",
+      "plan": "docs/contracts.md, decision 1",
+      "steps": [
+        { "request": { "requestId": "d1", "command": "set.done", "forRev": 1, "params": { "setId": "s1" } }, "expect": { "status": "accepted", "rev": 2 } },
+        { "request": { "requestId": "alarm", "command": "rest.alarm", "forRev": 0, "source": "system", "atMono": 5090000, "params": { "ticket": "w1#2" } }, "expect": { "status": "accepted", "rev": 2 } },
+        { "request": { "requestId": "d2", "command": "set.done", "forRev": 2, "source": "lock", "atMono": 5090100, "params": { "setId": "s2" } }, "expect": { "status": "accepted", "rev": 3, "next": "s3", "rest": { "ticket": "w1#3", "phase": "running" } } }
+      ]
+    },
+    {
+      "name": "Skip ends the running rest and cancels its alarm; a skip with no rest running is refused",
+      "plan": "3.1",
+      "steps": [
+        { "request": { "requestId": "d1", "command": "set.done", "forRev": 1, "params": { "setId": "s1" } }, "expect": { "status": "accepted", "rev": 2 } },
+        { "request": { "requestId": "skip", "command": "rest.skip", "forRev": 2, "source": "lock", "params": {} }, "expect": { "status": "accepted", "rev": 3, "rest": null, "cancel": "w1#2", "next": "s2" } },
+        { "request": { "requestId": "skip-again", "command": "rest.skip", "forRev": 3, "source": "lock", "params": {} }, "expect": { "status": "refused", "reason": "no_rest", "rev": 3 } }
+      ]
+    },
+    {
+      "name": "Finish: the core lets go and accepts nothing more for that workout",
+      "plan": "2.2 table, row 8",
+      "steps": [
+        { "request": { "requestId": "d1", "command": "set.done", "forRev": 1, "params": { "setId": "s1" } }, "expect": { "status": "accepted", "rev": 2 } },
+        { "request": { "requestId": "fin", "command": "workout.finish", "forRev": 2, "params": {} }, "expect": { "status": "accepted", "rev": 3, "finished": true, "rest": null, "cancel": "w1#2" } },
+        { "request": { "requestId": "late", "command": "set.done", "forRev": 3, "source": "watch", "params": { "setId": "s2" } }, "expect": { "status": "refused", "reason": "finished", "rev": 3 } }
+      ]
+    },
+    {
+      "name": "Refused on the spot: not the next set, a number that is not sane, nothing to undo, no rest, another workout, a second start",
+      "plan": "2.2",
+      "steps": [
+        { "request": { "requestId": "r1", "command": "set.done", "forRev": 1, "params": { "setId": "s3" } }, "expect": { "status": "refused", "reason": "not_next", "rev": 1 } },
+        { "request": { "requestId": "r2", "command": "set.adjust", "forRev": 1, "params": { "setId": "s1", "kg": 5000 } }, "expect": { "status": "refused", "reason": "invalid", "rev": 1 } },
+        { "request": { "requestId": "r3", "command": "undo.last", "forRev": 1, "params": {} }, "expect": { "status": "refused", "reason": "nothing_to_undo", "rev": 1 } },
+        { "request": { "requestId": "r4", "command": "rest.add", "forRev": 1, "params": { "sec": 30 } }, "expect": { "status": "refused", "reason": "no_rest", "rev": 1 } },
+        { "request": { "requestId": "r5", "command": "set.done", "forRev": 1, "workoutId": "w0", "params": { "setId": "s1" } }, "expect": { "status": "refused", "reason": "other_workout", "rev": 1 } },
+        { "request": { "requestId": "r6", "command": "workout.start", "forRev": 0, "workoutId": "w2", "params": { "title": "Pull", "sets": [] } }, "expect": { "status": "refused", "reason": "already_running", "rev": 1 } },
+        { "request": { "requestId": "r7", "command": "rest.alarm", "forRev": 0, "source": "lock", "params": { "ticket": "w1#1" } }, "expect": { "status": "refused", "reason": "invalid", "rev": 1 } }
+      ]
+    },
+    {
+      "name": "The last set starts no rest",
+      "plan": "2.2",
+      "steps": [
+        { "request": { "requestId": "a", "command": "set.done", "forRev": 1, "params": { "setId": "s1" } }, "expect": { "status": "accepted", "rev": 2 } },
+        { "request": { "requestId": "b", "command": "set.done", "forRev": 2, "params": { "setId": "s2" } }, "expect": { "status": "accepted", "rev": 3 } },
+        { "request": { "requestId": "c", "command": "set.done", "forRev": 3, "params": { "setId": "s3" } }, "expect": { "status": "accepted", "rev": 4, "cancel": "w1#3" } },
+        { "request": { "requestId": "d", "command": "set.done", "forRev": 4, "params": { "setId": "s4" } }, "expect": { "status": "accepted", "rev": 5, "next": null, "rest": null, "arm": null, "cancel": "w1#4" } }
+      ]
+    }
+  ]
+}
