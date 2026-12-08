@@ -209,15 +209,36 @@ Found on the way:
 - **Backup is on in every build today, but only for small settings files.** The manifest Expo generates has
   `allowBackup="true"` with expo-secure-store's rules: Android's cloud backup and phone-to-phone transfer include only
   the app's shared preferences, minus SecureStore (where the AI key is). The databases (`aven2.db`, the Coach's
-  `aven2-coach.db`) and the in-app `backups/` folder are not in them. So Android is probably not backing up his
-  workouts today; whether it backs up the rest is what the phone's own copy and its backup service will say.
+  `aven2-coach.db`) and the in-app `backups/` folder are not in them. The phone read (below) confirmed it: Android is not backing up his
+  workouts.
 
-### The build on his phone
-Asked Omar on 6 Dec (21:41) before reading anything from his phone; reading waits for his yes. What will be read, all
-read-only: the installed app's certificate (from its own installed package file), app id, version and install times,
-its backup flags and rules, whether the phone's backup service is on, and the phone's exact software (Android
-version, One UI, build number). Notes say Android 17 (2 Dec memory) while the master plan says Android 16 and One UI
-8.5; the phone's own answer settles it.
+### The build on his phone (read 8 Dec 2026, 23:23, with Omar's yes)
+Omar said yes on 8 Dec (23:21, "Yes, take a look.") to a read-only look. Nothing was installed, opened, changed or
+deleted; the app's package file was copied to the PC to read its certificate, and that copy is deleted.
+- **Phone:** Galaxy S26 Ultra (SM-S948B), **Android 17, API 37.0**, One UI 9.0 (`ro.build.version.oneui=90000`),
+  build `CP2A.260605.016.S948BXXS6BZK1`, security patch 2026-11-05, arm64-v8a. The master plan's "Android 16 / One UI
+  8.5" is out of date; the emulator image for checkpoint 2 is Android 17 API 37.0 (google_apis x86_64), which matches,
+  so no gate needs a rerun on another image.
+- **Aven 2:** `dev.aven2.app`, version 0.1.0 (code 1), min 24 / target 36, first installed 3 Dec 09:21, last updated 6
+  Dec 18:25, installed by adb (no store). Signed with scheme v2 only, by the **public React Native debug key**
+  (certificate SHA-256 `fac61745dc0903786fb9ede62a962b399f7348f0bb6f899b8332667591033b9c`, `CN=Android Debug`), the same
+  as the `sample` profile. Anyone can sign an app with that key, so the final app gets its own private key and a new
+  id, and his data moves over by the move chain (plan option (b), gate E8a), not by installing over the top.
+- **Android's backup:** on for the phone (Google's backup service, set up), and `dev.aven2.app` is in the list it has
+  backed up (last pass recorded 7 Dec 19:44). But the app's rules (`secure_store_backup_rules`,
+  `secure_store_data_extraction_rules`) include only its shared preferences minus SecureStore, for cloud backup and for
+  phone-to-phone transfer alike. **His workouts, food and Coach (`aven2.db`, `aven2-coach.db`) and the in-app
+  `backups/` copies are not in Android's backup.**
+- **The automatic backup's folder: none set.** Aven 2 holds no folder permission (Android lists persisted folder
+  permissions per app; other apps' show, Aven 2 has none), so its daily copies go inside the app (`backups/`), which a
+  release build doesn't let adb read and which goes if the app is removed. No `aven2-auto-*.json` file exists in his
+  shared storage.
+- **Backup files outside the app** (all in Downloads, names and times only): `aven-backup-2026-10-01.json` to
+  `aven-backup-2026-11-02.json` (six files), then `aven-backup-2026-12-03.json` (12:08, 50 KB) and a copy
+  `aven-backup-2026-12-03 (1).json` (12:13). These are the old Aven files he brought in on 3 Dec. **So nothing he has
+  logged in Aven 2 since 3 Dec has a copy outside the app**, unless he shared one to Drive with "Save a backup" (a
+  phone read can't see Drive). The fix is his, on the phone: pick a folder once in the
+  Lab's "Your data" card (the app then saves a copy there straight away and every day after).
 
 ## Stages
 1. **Foundation (done 3 Dec, this branch).** The Expo app, the motion module with tests, `Press`, `Glass`, `Sheet`, `FrameMeter`, the placeholder screen, the double-click build.
