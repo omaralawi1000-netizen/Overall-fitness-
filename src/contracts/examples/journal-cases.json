@@ -145,6 +145,18 @@
       ]
     },
     {
+      "name": "An edit with a set field this format doesn't know is refused, not carried along",
+      "plan": "contracts.md, formats",
+      "steps": [
+        { "request": { "requestId": "e-unknown", "command": "workout.edit", "forRev": 1, "params": { "sets": [
+            { "id": "s1", "slotId": "x0", "exerciseId": "bench-press", "exercise": "Bench press", "type": "working", "plan": { "kg": 60, "reps": 8 }, "restSec": 90, "supersetGroup": "a" },
+            { "id": "s2", "slotId": "x0", "exerciseId": "bench-press", "exercise": "Bench press", "type": "working", "plan": { "kg": 80, "reps": 8 }, "restSec": 90 },
+            { "id": "s3", "slotId": "x0", "exerciseId": "bench-press", "exercise": "Bench press", "type": "working", "plan": { "kg": 80, "reps": 8 }, "restSec": 90 },
+            { "id": "s4", "slotId": "x1", "exerciseId": "cable-row", "exercise": "Cable row", "type": "working", "plan": { "kg": 70, "reps": 10 }, "restSec": 90 } ] } },
+          "expect": { "status": "refused", "reason": "bad_value", "rev": 1 } }
+      ]
+    },
+    {
       "name": "The last set starts no rest",
       "plan": "2.2",
       "steps": [

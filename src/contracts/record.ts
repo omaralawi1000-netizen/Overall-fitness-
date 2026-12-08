@@ -37,13 +37,15 @@ export type Recorded = Record<string, { through: number; parked?: { seq: number;
  * only; the other workouts in the batch carry on. Lines that change nothing in history (the rest timer's own lines)
  * count as recorded without an action.
  */
-export async function recordJournal(e: Engine, lines: readonly JournalLine[], o: { tz: string; dayStartHour?: number }): Promise<Recorded> {
+export async function recordJournal(e: Engine, lines: readonly JournalLine[], o: { tz: string; dayStartHour?: number; after?: Readonly<Record<string, number>> }): Promise<Recorded> {
   const byWorkout = new Map<string, JournalLine[]>();
   for (const l of lines) byWorkout.set(l.workoutId, [...(byWorkout.get(l.workoutId) ?? []), l]);
   const out: Recorded = {};
   for (const [workoutId, ls] of byWorkout) {
     const sorted = [...ls].sort((a, b) => a.seq - b.seq);
-    let last = await lastRecorded(e, sorted);
+    // `after`: the line a restored recovery file's history already holds (written into the file at its cut-off). A
+    // restore brings back the records, not the journal's own actions, so on a clean install this is the starting point.
+    let last = Math.max(await lastRecorded(e, sorted), o.after?.[workoutId] ?? 0);
     let parked: { seq: number; why: string } | undefined;
     for (const line of sorted) {
       if (line.seq <= last) continue;
