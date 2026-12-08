@@ -46,7 +46,7 @@ if not "%COUNT%"=="1" ( echo %COUNT% emulators are running. Say which: run.bat e
 :copy
 echo Copying the source to %BUILD%...
 rem The app and the plain TypeScript it shares with the rest of the repo, in the same folder layout.
-robocopy "%REPO%\src\native" "%BUILD%\src\native" /mir /xd node_modules android .expo >nul
+robocopy "%REPO%\src\native" "%BUILD%\src\native" /mir /xd node_modules "%BUILD%\src\native\android" "%BUILD%\src\native\.expo" >nul
 robocopy "%REPO%\src\motion" "%BUILD%\src\motion" /mir >nul
 robocopy "%REPO%\src\engine" "%BUILD%\src\engine" /mir >nul
 robocopy "%REPO%\src\coach" "%BUILD%\src\coach" /mir >nul

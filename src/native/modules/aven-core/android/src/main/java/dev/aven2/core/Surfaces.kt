@@ -26,6 +26,9 @@ object Surfaces {
   private const val CH_WORKOUT = "aven.workout"
   private const val CH_ALERT = "aven.rest-over"
 
+  /** Test builds: every button drawn, by "rev/action", so a proof can tap one kept from an earlier state (S1a). */
+  val drawn = java.util.concurrent.ConcurrentHashMap<String, PendingIntent>()
+
   fun channels(context: Context) {
     val nm = context.getSystemService(NotificationManager::class.java)
     if (nm.getNotificationChannel(CH_WORKOUT) == null) nm.createNotificationChannel(
@@ -65,6 +68,7 @@ object Surfaces {
       .putExtra("workoutId", workoutId).putExtra("rev", rev).putExtra("action", action)
     extra(intent)
     val pi = PendingIntent.getBroadcast(context, 0, intent, PendingIntent.FLAG_IMMUTABLE)
+    if (Core.doorOpen) drawn["$rev/$action"] = pi
     return Notification.Action.Builder(Icon.createWithResource(context, android.R.drawable.ic_media_play), label, pi).build()
   }
 

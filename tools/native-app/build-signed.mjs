@@ -116,7 +116,9 @@ run('tar', ['-xf', 'source.tar'], { cwd: fresh, what: 'tar' }); // relative: GNU
 rmSync(join(fresh, 'source.tar'));
 // Mirror the commit over the build's source, keeping only the installed packages and the generated Android project
 // (both rebuilt below when needed). robocopy exits 0-7 when it worked, 8 and up on failure.
-const mirror = spawnSync('robocopy', [join(fresh, 'src'), join(BUILD, 'src'), '/mir', '/xd', 'node_modules', 'android', '.expo', '/njh', '/njs', '/nfl', '/ndl', '/np'], { encoding: 'utf8' });
+// The generated project is excluded by its full path: excluding every folder named "android" also dropped the core
+// module's own android folder (src/native/modules/aven-core/android).
+const mirror = spawnSync('robocopy', [join(fresh, 'src'), join(BUILD, 'src'), '/mir', '/xd', 'node_modules', join(BUILD, 'src', 'native', 'android'), join(BUILD, 'src', 'native', '.expo'), '/njh', '/njs', '/nfl', '/ndl', '/np'], { encoding: 'utf8' });
 if (mirror.status === null || mirror.status >= 8) fail(`Copying the source failed (robocopy ${mirror.status}).
 ${mirror.stdout}`);
 rmSync(fresh, { recursive: true, force: true });

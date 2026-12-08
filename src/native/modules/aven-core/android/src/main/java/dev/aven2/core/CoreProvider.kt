@@ -58,6 +58,8 @@ class TestDoor : CoreProvider() {
     val out: Any? = when (method) {
       "crashAt" -> { Core.store(c).setMeta("crashAt", arg); JSONObject().put("crashAt", arg ?: JSONObject.NULL) }
       "armed" -> JSONObject().put("armed", Alarms.isArmed(c, arg ?: ""))
+      // tap a real button drawn at an earlier revision ("rev/action"), exactly as the notification would send it
+      "tapDrawn" -> JSONObject().put("sent", Surfaces.drawn[arg]?.let { it.send(); true } ?: false)
       else -> return null
     }
     return Bundle().apply { putString("json", out?.toString()) }
