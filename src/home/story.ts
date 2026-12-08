@@ -32,8 +32,10 @@ interface Running {
   id: string; name: Words;
   /** 'practice': a timed session with no sets (wrestling); 'work' / 'rest': a lifting session. */
   phase: 'work' | 'rest' | 'practice';
-  next?: { lift: Words; kg: number; reps: number; set: number; of: number };
+  next?: { setId: string; lift: Words; kg: number; reps: number; set: number; of: number };
   restLeftS?: number;
+  /** The set that started this rest, as the workout core records it (session.rest.afterSetId). */
+  restAfterSetId?: string;
   /** Elapsed minutes since the last tick (lifting) and since the start (practice), from the workout core. */
   idleMin: number; elapsedMin: number;
 }
@@ -79,8 +81,8 @@ interface Num { value: string; unit?: string; label: Words; tab: Tab; spoken?: W
 type Command =
   | { kind: 'logMeal'; day: number; slot: Slot | 'extra'; meal: string; portion: string; protein: number }
   | { kind: 'start'; sessionId: string }
-  | { kind: 'doneSet'; workoutId: string; set: number; lift: string; kg: number; reps: number }
-  | { kind: 'skipRest'; workoutId: string; afterSet: number }
+  | { kind: 'doneSet'; workoutId: string; setId: string; set: number; lift: string; kg: number; reps: number }
+  | { kind: 'skipRest'; workoutId: string; afterSetId: string }
   | { kind: 'open' | 'end'; workoutId: string };
 interface Pill {
   title: string; detail: string; button: string; cmd: Command;
@@ -149,8 +151,8 @@ export function home(f: Facts, l: Lang = 'en'): Home {
     return { story: 'first', line: l === 'en' ? 'Tell the Coach what you | ate or trained today.' : 'Fortæl Coachen, hvad du | har spist eller trænet i dag.' };
   }
 
-  // A session due now (30 min before to 2 h after its time). With two due, the one closest to its start wins.
-  const due = open.filter((s) => s.id !== f.running?.id && now >= s.at - 30 && now < s.at + 120).sort((a, b) => Math.abs(a.at - now) - Math.abs(b.at - now))[0];
+  // A session due now (30 min before to 2 h after its time, across midnight). With two due, the one closest to its start wins.
+  const due = f.sessions.filter((s) => !s.done && !s.cancelled && s.id !== f.running?.id && now >= s.at - 30 && now < s.at + 120).sort((a, b) => Math.abs(a.at - now) - Math.abs(b.at - now))[0];
 
   // 1. A workout is running: the pill is the workout, nothing else. A lift left idle 45+ min yields to the night and to
   // a session that is due now (it waits in Train).
@@ -170,17 +172,17 @@ export function home(f: Facts, l: Lang = 'en'): Home {
     }
     const n = r.next;
     const set = `${w(n.lift)}${NB}·${NB}${fmt(n.kg, l)}${NB}kg × ${n.reps}`;
-    if (r.phase === 'rest') {
+    if (r.phase === 'rest' && r.restAfterSetId) {
       const s = Math.max(0, r.restLeftS ?? 0);
       return { story: 'running', pill: {
         title: `${l === 'en' ? 'Rest' : 'Pause'} ${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`,
         detail: `${l === 'en' ? 'Next' : 'Næste'}: ${set}`,
-        button: l === 'en' ? 'Skip' : 'Spring over', cmd: { kind: 'skipRest', workoutId: r.id, afterSet: n.set - 1 } } };
+        button: l === 'en' ? 'Skip' : 'Spring over', cmd: { kind: 'skipRest', workoutId: r.id, afterSetId: r.restAfterSetId } } };
     }
     return { story: 'running', pill: {
       title: set, detail: l === 'en' ? `Set ${n.set} of ${n.of}` : `Sæt ${n.set} af ${n.of}`,
       button: l === 'en' ? 'Done' : 'Færdig',
-      cmd: { kind: 'doneSet', workoutId: r.id, set: n.set, lift: n.lift.en, kg: n.kg, reps: n.reps } } };
+      cmd: { kind: 'doneSet', workoutId: r.id, setId: n.setId, set: n.set, lift: n.lift.en, kg: n.kg, reps: n.reps } } };
   }
 
   // 2. Just trained: the result, once, for 90 minutes. Only when there is something to say, and not over a session
@@ -206,7 +208,7 @@ export function home(f: Facts, l: Lang = 'en'): Home {
 
   // 5. Morning: from waking until the day's first fixed point (at most 3 hours).
   const wake = f.sleep.lastWake;
-  if (wake !== undefined && day(wake) === today && now >= wake) {
+  if (wake !== undefined && now >= wake && now - wake < 180) {
     const first = f.fixed.filter((p) => p.start > wake).sort((a, b) => a.start - b.start)[0];
     const end = Math.min(first ? first.start : Infinity, wake + 180);
     if (now < end) {
@@ -214,7 +216,7 @@ export function home(f: Facts, l: Lang = 'en'): Home {
       const change = open.find((s) => s.change)?.change;
       if (change) parts.push(w(change));
       else {
-        if (first && day(first.start) === today) {
+        if (first && first.start - wake < 18 * 60) {
           const mins = first.start - now;
           parts.push(mins <= 60 ? `${w(first.label)} ${l === 'en' ? 'in' : 'om'} ${mins}${NB}min.` : `${w(first.label)} ${at(first.start, l)}.`);
         }
@@ -319,7 +321,8 @@ export function home(f: Facts, l: Lang = 'en'): Home {
   // 11. The evening: bed and why; the day's total once, only for a day with no gaps in it.
   if (bed !== undefined && now >= bed - 90 && now < bed) {
     const tomorrow = nextFixedPoint(f, bed);
-    const line = lines(l === 'en' ? `Bed by ${hhmm(bed)}.` : `Seng kl. ${hhmm(bed)}.`, tomorrow ? `${w(tomorrow.label)} ${at(tomorrow.start, l)}.` : '');
+    const wakeDay = day(bed) + (((bed % 1440) + 1440) % 1440 < 12 * 60 ? 0 : 1);
+    const line = lines(l === 'en' ? `Bed by ${hhmm(bed)}.` : `Seng kl. ${hhmm(bed)}.`, tomorrow ? pointLine(tomorrow, wakeDay, l) : '');
     const key = `close:${today}`;
     const complete = usual.length > 0 && usual.every((u) => food.logged.includes(u.slot) || food.skipped.includes(u.slot));
     if (goal !== undefined && known && complete && !shown(key)) {
@@ -332,7 +335,7 @@ export function home(f: Facts, l: Lang = 'en'): Home {
   // 12. At most one Coach notice a day, in a quiet moment.
   // Two facts: this notice was delivered (any day), and today's one notice is used (by any notice).
   const delivered = (id: string) => Object.entries(f.seen).some(([k, v]) => k.startsWith('notice@') && k.endsWith(`:${id}`) && v !== f.visit);
-  const usedToday = Object.entries(f.seen).some(([k, v]) => k.startsWith(`notice@${today}:`) && v !== f.visit);
+  const usedToday = Object.entries(f.seen).some(([k, v]) => k.startsWith(`notice@${today}:`) && (v !== f.visit || !k.endsWith(`:${f.notice?.id}`)));
   if (f.notice && !delivered(f.notice.id) && !usedToday) {
     const n = f.notice.num;
     return { story: 'notice', line: w(f.notice.line), seenKey: `notice@${today}:${f.notice.id}`,
@@ -360,10 +363,8 @@ function asleepHome(f: Facts, l: Lang): Home {
   const next = nextFixedPoint(f, now);
   const nextS = f.sessions.filter((x) => x.at > now && !x.done && !x.cancelled).sort((a, b) => a.at - b.at)[0];
   let line: string;
-  if (next) {
-    line = day(next.start) === wakeDay ? `${next.label[l]} ${at(next.start, l)}.`
-      : l === 'en' ? `${next.label.en} on ${WEEKDAY[day(next.start) % 7].en} ${at(next.start, l)}.` : `${next.label.da} ${WEEKDAY[day(next.start) % 7].da} ${at(next.start, l)}.`;
-  } else if (nextS) line = sessionLine(nextS, now, l);
+  if (next) line = pointLine(next, wakeDay, l);
+  else if (nextS) line = sessionLine(nextS, now, l);
   else line = l === 'en' ? `No plans saved for ${WEEKDAY[wakeDay % 7].en}.` : `Ingen planer gemt for ${WEEKDAY[wakeDay % 7].da}.`;
   return {
     story: 'asleep', line,
@@ -418,6 +419,13 @@ function mealDue(f: Facts, kind: 'now' | 'late'): UsualMeal | undefined {
     }
   }
   return undefined;
+}
+
+/** "Work at 07:00." on the day he wakes into; "Work on Monday at 07:00." for anything later. */
+function pointLine(p: FixedPoint, wakeDay: number, l: Lang): string {
+  if (day(p.start) === wakeDay) return `${p.label[l]} ${at(p.start, l)}.`;
+  const wd = WEEKDAY[day(p.start) % 7][l];
+  return l === 'en' ? `${p.label.en} on ${wd} ${at(p.start, l)}.` : `${p.label.da} ${wd} ${at(p.start, l)}.`;
 }
 
 function nextFixedPoint(f: Facts, after: number): FixedPoint | undefined {
