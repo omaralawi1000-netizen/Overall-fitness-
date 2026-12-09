@@ -238,9 +238,10 @@ function numTake(N) {   // a read is on its way: taken only once the GPU has fin
   if (st === gl.TIMEOUT_EXPIRED) return;
   gl.deleteSync(P.fence); N.pend = null;
   if (st === gl.WAIT_FAILED || P.layN !== N.layN) { N.due = 0; return; }
-  const sz = P.B.w * P.B.h * 4, buf = new Uint8Array(2 * sz);
+  const t0 = performance.now(), sz = P.B.w * P.B.h * 4, buf = new Uint8Array(2 * sz);
   gl.bindBuffer(gl.PIXEL_PACK_BUFFER, numPbo); gl.getBufferSubData(gl.PIXEL_PACK_BUFFER, 0, buf); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);
   numApply(N, numChoose(numCells(buf.subarray(0, sz), buf.subarray(sz), P.B.w, P.B.h), N.free ? null : N.ink));
+  N.read.ms = +(performance.now() - t0).toFixed(1);   // the main thread's share of one read
 }
 // grows a 0/1 mask by r cells (a square, as the check's MaxFilter)
 function numDil(m, w, h, r) {
@@ -356,7 +357,8 @@ function numApply(N, R) {
   const d = UV.get('uDrift'), dv = d ? d[1] : [0, 0], mv = N.dLast ? Math.abs(dv[0] - N.dLast[0]) + Math.abs(dv[1] - N.dLast[1]) : 0;
   N.dLast = dv.slice(); N.due = now + (mv > 0.0002 || now < (N.fast || 0) ? 250 : 1000);
 }
-// short runs (DESIGN.md 9.6 point 7): a stretch of a stroke, about a stroke width long, whose own background is under
+// short runs (DESIGN.md 9.6 point 7): a stretch of a stroke, about a stroke width long, whose own background (the
+// median of its tile, so one star does not count) is under
 // the pass, which the worst 5 % of a whole glyph can hide
 function numRuns(C, navy, sn, sl, grp) {
   const out = [];
@@ -367,7 +369,7 @@ function numRuns(C, navy, sn, sl, grp) {
     for (const a of tiles.values()) {
       if (a.length < 2 * T) continue;
       a.sort((p, q) => p - q);
-      if (numCr(navy, a[navy ? Math.floor(a.length * 0.25) : Math.ceil(a.length * 0.75) - 1]) < NUM_PASS[G.grp]) out.push(G.id);
+      if (numCr(navy, a[a.length >> 1]) < NUM_PASS[G.grp]) out.push(G.id);
     }
   }
   return out;

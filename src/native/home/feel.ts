@@ -12,9 +12,10 @@ type Slot = 'breakfast' | 'lunch' | 'dinner' | 'snack';
 /** Pull's rows in the demo: four sets; the last one went up to 66 kg (the frames' result). */
 const ROWS = [64, 64, 64, 66].map((kg, i) => ({ id: `rows-${i + 1}`, kg, reps: 8 }));
 const REST_S = 90;
-/** Where the demo Thursday is lived, for the page's sun: Copenhagen. The page's own default is Utrecht, where the sun
- *  sets 50 min later, which lit 15:20 as day instead of the frames' dusk. On his data this is his phone's place. */
-export const WHERE = { lat: 55.7, lon: 12.6 } as const;
+/** Where the demo Thursday is lived, for the page's sun: Aarhus, as DESIGN.md 9.6 point 9 (the sun 1.5° up at 15:20
+ *  on 10 Dec, down at 15:37). The page's own default is Utrecht, where it sets about 50 min later. On his data this is
+ *  his phone's place. */
+export const WHERE = { lat: 56.15, lon: 10.2 } as const;
 
 export interface World {
   protein: number;
