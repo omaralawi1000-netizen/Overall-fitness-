@@ -98,7 +98,8 @@ const POST = `  if (uFrost.y > 0.0) {   // home frost: the scene blurred more an
     float open = !inR ? 0.0 : uNum.z > 0.5 ? 1.0 : smoothstep(0.35, 0.85, texture(uAM, iA).r);
     // a place with a cliff in the number's room: only near land hides it (the cliff's depth is about 0.16, the grass and
     // the sea below it 0.3 and up)
-    if (inR && uNum.w > 0.5) open = max(open, 1.0 - smoothstep(0.22, 0.30, textureLod(uAD, iA, 1.0).r));
+    if (inR && uNum.w > 0.5) open = uNum.w > 1.5 ? 1.0 : max(open, 1.0 - smoothstep(0.22, 0.30, textureLod(uAD, iA, 1.0).r));
+    // (uNum.w 2: land rises through the number's room and can't be told apart from what is in front: it stands in front of all)
     vec4 ax = vec4(0.0), av = vec4(0.0); float tx = 0.0;
     if (inR) {
       ivec2 ts = textureSize(uNumT, 0); int th = int(uNumB.x * float(ts.y) + 0.5);
@@ -154,7 +155,7 @@ const DRAW = `  window.__homeTick && window.__homeTick();
   if (window.__numS && window.__numS.t && window.__numS.vis > 0.002) {
     const N = window.__numS;
     gl.uniform4f('uNumR', N.r[0], N.r[1] + N.drop + (N.roll && N.roll.dy ? N.roll.dy * (1 - (N.roll.e || 0)) : 0), N.r[2], N.r[3]);
-    gl.uniform4f('uNum', N.vis, 0, pl.skyless ? 1 : 0, N.front ? 1 : 0);
+    gl.uniform4f('uNum', N.vis, 0, pl.skyless ? 1 : 0, N.front || 0);
     numInkU(N);
     gl.activeTexture(gl.TEXTURE11); var numPrev = gl.getParameter(gl.TEXTURE_BINDING_2D);
     gl.bindTexture(gl.TEXTURE_2D, N.t); gl.uniform1i('uNumT', 11);
@@ -197,7 +198,7 @@ window.__homeTick = () => {
   N.vis = Math.max(0, Math.min(1, N.rise.x * 1.6)) * N.op;
   // fully down = its whole height lower, behind the land; where nothing stands in front (the forest) the climb would be
   // seen whole, so there it only settles the last few pixels as it fades in, like the line
-  N.drop = (1 - N.rise.x) * N.h * (N.skyless ? 0.06 : 1);
+  N.drop = (1 - N.rise.x) * N.h * (N.skyless || N.front ? 0.06 : 1);
   let eased = false;   // less veil eases away
   for (let i = 0; i < 32; i++) if (N.sv[i] > N.st[i]) { N.sv[i] = Math.max(N.st[i], N.sv[i] - N.sr[i] * dt); eased = true; }
   if (eased) numVeilTex(N);
@@ -261,7 +262,7 @@ function numPasses(N, B, modes, out) {
   gl.uniform4f('uNumR', N.r[0], N.r[1], N.r[2], N.r[3]);   // where it rests: a read during the rise is for the risen number
   numInkU(N);
   modes.forEach((m, j) => {
-    gl.uniform4f('uNum', m === 0 ? 0 : 1, m === 1 ? 1 : m === 3 ? 2 : 0, N.skyless ? 1 : 0, N.front ? 1 : 0);
+    gl.uniform4f('uNum', m === 0 ? 0 : 1, m === 1 ? 1 : m === 3 ? 2 : 0, N.skyless ? 1 : 0, N.front || 0);
     use(PQ); gl.bindFramebuffer(gl.FRAMEBUFFER, fb); gl.viewport(0, 0, B.w, B.h); gl.drawArrays(gl.TRIANGLES, 0, 3);
     if (out) gl.readPixels(0, 0, B.w, B.h, gl.RGBA, gl.UNSIGNED_BYTE, out[j]);
     else gl.readPixels(0, 0, B.w, B.h, gl.RGBA, gl.UNSIGNED_BYTE, j * B.w * B.h * 4);
@@ -349,7 +350,7 @@ function numCells(pic, msk, B, N, r) {
     off[j + 1] = mh.length;
   }
   const C = { Y, cov, w, U: Int32Array.from(U), off, mh: Uint8Array.from(mh), mv: Float32Array.from(mv), glyphs, ink, inkL, seen: [...strokes.keys()] };
-  for (const G of glyphs) { G.smooth = G.grp === 1 && numSmooth(C, G); delete G.ix; }
+  for (const G of glyphs) { G.smooth = G.grp === 1 && N.gn[G.id] !== '·' && numSmooth(C, G); delete G.ix; }   // the middle dot is no word
   return C;
 }
 // A label word is over smooth sky when, after a flat gradient fitted across its own background is taken away, the 95th
@@ -583,14 +584,17 @@ function numLift(N, pl, mg, report) {
   let hit = numLiftMemo.get(key);
   if (!hit) {
     const at = l => { N.r[1] = base - l * N.px1; return numLand(N, pl, mg || 0).ok; };
-    hit = { L: 0, fail: false };
+    hit = { L: 0, fail: false, front: N.front };
     if (!at(0)) {
-      if (!at(max)) hit = { L: max, fail: true };
-      else { let lo = 0, hi = max; while (hi - lo > 1) { const m = (lo + hi) >> 1; if (at(m)) hi = m; else lo = m; } hit.L = hi; }
+      if (at(max)) { let lo = 0, hi = max; while (hi - lo > 1) { const m = (lo + hi) >> 1; if (at(m)) hi = m; else lo = m; } hit.L = hi; }
+      else {   // land rises through the number's room beyond the lift: it stands in front of that land (9.6 point 6), at its
+        N.front = hit.front = 2;   // normal size and place; where no mask tells the near land apart, in front of all of it
+        if (!at(0)) hit = { L: max, fail: true, front: 2 };
+      }
     }
     numLiftMemo.set(key, hit);
   }
-  N.lift = hit.L; N.placeFail = hit.fail; N.r[1] = base - hit.L * N.px1; N.toScr();
+  N.lift = hit.L; N.placeFail = hit.fail; N.front = hit.front; N.r[1] = base - hit.L * N.px1; N.toScr();
   if (report && !hit.land) hit.land = numLand(N, pl, mg || 0);   // the check's record of the land rules where it stands
   N.land = hit.land;
 }
@@ -758,7 +762,7 @@ function numLayout(o, cur, ok, pl, tx) {
   if (!rolls) { cv.width = Math.ceil(right + pad); cv.height = Math.ceil(top + nA + pad); }
   else { cv.width = Math.max(cv.width, Math.ceil(right + pad)); }   // while rolling, never narrower than the old text
   const N = cur || { t: gl.createTexture(), cv, rise: { x: 0, v: 0 }, opt: null, sv: new Float32Array(32), st: new Float32Array(32), sr: new Float32Array(32), ready: false, layN: 0 };
-  N.o = o; N.skyless = !!pl.skyless; N.front = NUM_FRONT.includes(pl.prefix); N.leaving = false; N.next = null; N.op = o.op ?? 1;
+  N.o = o; N.skyless = !!pl.skyless; N.front = NUM_FRONT.includes(pl.prefix) ? 1 : 0; N.leaving = false; N.next = null; N.op = o.op ?? 1;
   N.lay = { k, fs, px, items, chev, top, nH: nA }; N.padC = pad; N.sink = o.sink ?? 0.18;
   // three bands: the text; its glyphs' ids; the veils at one texel per CSS px
   const wc = Math.ceil(cv.width / k), hc = Math.ceil(cv.height / k) + 1;
@@ -846,7 +850,7 @@ window.__numCheck = async specs => {
     }
     const land = N.land;
     out.push({ ink: op, lvl: f.lvl, vmax: r(f.vMax), under, smoothV: r(smoothV), glyphs: Object.values(glyphs),
-      land: { share: r(land.share), hid: land.hid, turn: land.turn, dot: land.dot, fail: !!N.placeFail }, lift: N.lift, px: N.lay.px,
+      land: { share: r(land.share), hid: land.hid, turn: land.turn, dot: land.dot, fail: !!N.placeFail, front: N.front }, lift: N.lift, px: N.lay.px,
       hidden: Object.keys(N.gn).map(Number).filter(id => !C.seen.includes(id)).map(g), inkY: inkY.map(r), runs: numRuns(C, f).map(g),
       fits: f.all.map(x => [x.oi, x.lvl, r(x.dSum), r(x.lSum), r(x.vMax), r(x.worst)]) });
     gl.deleteTexture(N.t);
@@ -900,7 +904,9 @@ function patchPlaces(html) {
     const n = html.split(a).length - 1;
     if (n !== 1) throw new Error(`placesHome: anchor "${k}" found ${n} times (the Places page changed)`);
   }
-  return html
+  // the patch's own text has '·' and '›' in it: the page is read as UTF-8 wherever it is opened (a desktop browser
+  // read it as Windows-1252, and the label's middle dot stopped matching)
+  return (/<meta charset/i.test(html) ? html : '<meta charset="utf-8">\n' + html)
     .replace(ANCHORS.uniforms, () => UNIFORMS + ANCHORS.uniforms)
     // the measuring passes draw the text's box at one cell per CSS pixel into a small buffer: each cell is told which
     // screen pixel it stands for; on screen (uMeas all 0) nothing changes
