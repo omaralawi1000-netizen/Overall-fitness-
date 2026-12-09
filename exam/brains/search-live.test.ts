@@ -60,7 +60,7 @@ type Json = any;
 const priced = (u: Json) => ((u?.input_tokens ?? 0) * PRICE.in + (u?.output_tokens ?? 0) * PRICE.out + (u?.cache_read_input_tokens ?? 0) * PRICE.cacheRead + (u?.cache_creation_input_tokens ?? 0) * PRICE.cacheWrite) / 1e6 + (u?.server_tool_use?.web_search_requests ?? 0) * SEARCH_USD;
 
 interface Lookup {
-  route: Route; chip: string; lang: string; request: Json; status: number; error?: string; ms: number; usd: number; stops: string[];
+  route: Route; chip: string; lang: string; request: Json; status: number; error?: string; ms: number; usd: number; stops: string[]; usage: Json[];
   blockTypes: string[]; queriesRun: Json[]; resultUrls: string[]; fetchedUrls: string[];
   /** text the API wrote, never the model: citations' cited_text and fetched page text */
   apiText: { url: string; text: string; from: 'cited_text' | 'fetched_page' }[];
@@ -69,7 +69,7 @@ interface Lookup {
 
 async function lookup(chip: string, lang: 'en' | 'da', route: Route): Promise<Lookup> {
   const request = { model: LOOKUP_MODEL, max_tokens: 2000, system: LOOKUP_SYSTEM, output_config: { effort: 'low' }, tools: tools(route), messages: [{ role: 'user', content: `Query: ${chip}\nLanguage: ${lang === 'da' ? 'Danish' : 'English'}` }] as Json[] };
-  const out: Lookup = { route, chip, lang, request: JSON.parse(JSON.stringify(request)), status: 0, ms: 0, usd: 0, stops: [], blockTypes: [], queriesRun: [], resultUrls: [], fetchedUrls: [], apiText: [], lines: '', keptLines: [], droppedLines: [] };
+  const out: Lookup = { route, chip, lang, request: JSON.parse(JSON.stringify(request)), status: 0, ms: 0, usd: 0, stops: [], usage: [], blockTypes: [], queriesRun: [], resultUrls: [], fetchedUrls: [], apiText: [], lines: '', keptLines: [], droppedLines: [] };
   const t0 = Date.now();
   const blocks: Json[] = [];
   for (let round = 0; round < 3; round++) {
@@ -78,6 +78,7 @@ async function lookup(chip: string, lang: 'en' | 'da', route: Route): Promise<Lo
     const msg: Json = await res.json().catch(() => ({}));
     if (!res.ok) { out.error = `${msg?.error?.type ?? res.status}: ${String(msg?.error?.message ?? '').slice(0, 300)}`; break; }
     out.usd += priced(msg.usage);
+    out.usage.push(msg.usage);
     out.stops.push(msg.stop_reason);
     blocks.push(...(msg.content ?? []));
     if (msg.stop_reason !== 'pause_turn') break;
@@ -209,6 +210,7 @@ it('search test: routes, lookups, answers with and without search, failure, plan
   result.spent = +spent.toFixed(4);
   say(`\nspent $${spent.toFixed(4)} of $${CAP}${result.stoppedAtCap ? ' (stopped at the cap: INCONCLUSIVE)' : ''}`);
   mkdirSync(OUT, { recursive: true });
-  writeFileSync(`${OUT}/results.json`, JSON.stringify(result, null, 2));
+  // page text can run to megabytes; git keeps files under 2 MB, so passages are cut here (the run's console has the verdicts)
+  writeFileSync(`${OUT}/results.json`, JSON.stringify(result, (k, v) => (k === 'text' && typeof v === 'string' && v.length > 2000 ? `${v.slice(0, 2000)}…` : v), 2));
   writeFileSync(`${OUT}/console.txt`, `${log.join('\n')}\n`);
 });

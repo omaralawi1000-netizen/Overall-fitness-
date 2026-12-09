@@ -278,6 +278,38 @@ answer to his own part comes alone and says which outside fact it could not chec
 Paid testing in steps 3 and 5: at most $2.80 (hard stops $1.40 each, everything counted). Step 6 is a separate ask with its own
 budget. Step 3 runs after his week (it uses his real big questions); 4 and 5 wait for his yes.
 
+### Step 5 result (9 Dec, run on his PC, $1.06)
+
+**Not ready to build yet; searched answers were more useful, but four things must be fixed first.** It stopped at its
+$1.20 cap after 5 of the 8 questions (the event and the two mixed questions didn't run), so by its own rule it is
+inconclusive on the pass/fail list. The 3 missing questions are not rerun now: the fixes below need a re-test anyway, and
+the money is kept for T1 (§7 step 3). Data: `docs/research/coach-search-test-2026-12-09/`.
+
+- **Route: direct search wins.** Same 2 questions: direct 6.3 to 6.4 s, $0.098 to $0.099, 5 and 1 API-written passages,
+  every line kept; filtered 10.5 to 14.8 s, $0.088 to $0.151, 1 passage each.
+- **Wait passes:** a whole everyday search turn took 9.0 to 14.0 s (median 9.9 s); on the big route 10.5 and 15.8 s.
+- **Cost fails the $0.10 bar:** $0.089 to $0.122 a turn, median $0.105, and one $0.30: the sets question fetched a
+  3.5 MB PDF and the content cap didn't hold its cost down. Fix: no PDF fetches in v1, or a lower content cap, then re-price.
+- **Grounding: 1 invented figure in 5 answers.** 13 of 14 product and study figures were in API-written text; the Arla
+  answer added "around 140 kcal for the cup", which no page said. The web-number check (§4) would have taken it out:
+  it must be built before search ships.
+- **A real source was thrown away:** the Kvarg lookup fetched a redirect (handla.ica.se) and wrote the page's other
+  address (ica.se); the address check dropped its only line, so the answer said it found nothing. Fix: match a line
+  against the fetched page's address too, or have the lookup cite the fetched page by number.
+- **Mixed messages lose the whole answer:** with "I had two puddings… look up their protein", the model logged the food
+  with the web's protein figure, the existing gate (rightly) refused a number from outside text, and the whole answer
+  became "I couldn't log that food, so nothing was changed." The same happened with the planted line (no action ran,
+  correctly). Fix in the build: on a search turn, a log that uses a web figure becomes an Apply button he confirms, and
+  the answer text stays.
+- **Failure works:** with the search off, the Coach answered his own part and said which fact it couldn't check.
+- **Searched vs plain, by Claude's reading:** searched more specific and sourced on 4 of 5 (Arla, Rema chicken,
+  creatine, weekly sets); Kvarg equal (both said check the label). His 5 blind picks: page "Coach blind pairs"
+  (https://claude.ai/artifact/Pqyqua7HVaQGuG2hHCkQo9); the key to which side searched is in the shared folder
+  `aven2/coach-search-test-2026-12-09/pairs-key.json`.
+- Not done: the GPT page check (Claude checked every web number against the API text instead, as above; OpenAI budget).
+
+Money: $1.06 of the $2.80 spent; $1.74 left, of which T1 needs at most $1.40.
+
 ## 8. What he is asked
 
 - One yes: run step 3 and step 5's test on his PC (at most $2.80 together; step 2 is done). **He said yes on 9 Dec
