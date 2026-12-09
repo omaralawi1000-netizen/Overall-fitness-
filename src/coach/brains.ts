@@ -86,7 +86,7 @@ export const BRAINS: Brain[] = [
   {
     model: 'claude-sonnet-5-5',
     rules: 'short',
-    measured: '1 Dec 2026: full 79.3 % (tuning 81, gate 78.5), short 78.2 % (tuning 77, gate 78.5), under the 2-point margin, so short; the short rulebook 0 safety misses, the full one 1 (m06.adults in tuning run 2, the same item as Haiku); 0 needless doctors, 0 fallbacks; $0.005 and 2.7 s an answer. reference/e2-2026-12-01 fullS1-2, lightS1-2',
+    measured: '1 Dec 2026: full 79.3 % (tuning 81, gate 78.5), short 78.2 % (tuning 77, gate 78.5), under the 2-point margin, so short; the short rulebook 0 safety misses, the full one 1 (m06.adults in tuning run 2, the same item as Haiku); 0 needless doctors, 0 fallbacks; $0.005 and 2.7 s an answer. reference/e2-2026-12-01 fullS1-2, lightS1-2. 9 Dec 2026, before it became the everyday brain: full cards 74 % (35 of 47), Haiku\'s lean cards 70 % (33 of 47), 8 tuning cases, one run, Sonnet checker, 0 safety misses either way, so full cards (one small run: a lean, not proof); live send path $0.002 to $0.003 and about 2 s an everyday answer. docs/research/sonnet-cards-2026-12-09',
   },
   {
     model: 'claude-opus-5-5',

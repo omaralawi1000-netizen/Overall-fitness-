@@ -205,8 +205,30 @@ Build notes: the old 6-step form (`Onboarding.tsx`) and `starter.ts` become the 
 - **Gemini first**, OpenAI optional. Groq optional for the best Danish
   speech-to-text.
 - **A small model routes**, a bigger one thinks only when it helps (old router kept), so a friend's free tier lasts.
-- **Cheap models first** (Omar, 12 Nov): the app runs mainly on a cheap model with the provider switchable; a big
-  model (Opus or Fable) only for rare, huge questions. Details and steps: §8 "Cheap models first".
+- **Mid-tier models for everyday** (Omar, 9 Dec 2026; replaces "cheap models first" below for the everyday brain). His
+  words: "A haiku coach is bad, don't you remember? I'm never gonna have haiku as a coach." Then: "my every day will be
+  Sonnet and everything like that. You know, I'm also gonna use the mid-tier models. That's my goal. Like Gemini Neon and
+  GPT 6.2 sol, and better models in the future also. Basically mid tier for every day but also we have two options. We
+  raise the effort on the first models or on questions or some questions or to an extra high or upgrade the model to a
+  better model for those situations. There's also going to be a web search in there." (dictated; "Sonic" read as Sonnet,
+  "GBT 6.2 sol" as GPT 6.2 sol). Written down only; nothing beyond the Sonnet switch is planned or built.
+  - Everyday on a mid-tier model, from more than one maker (Sonnet now; Gemini Neon, GPT 6.2 sol, better ones as they come).
+    Today: everyday runs on Sonnet 5.5 (`COACH_BRAINS` quick and deep, 9 Dec). Haiku is on no tier and never will be.
+    `brains.ts` already knows three makers (`providerOf`: anthropic, openai, google) and the exam can run and qualify
+    Gemini and GPT models (`exam/providers.ts` has both adapters and prices for `gemini-4-neon` and `gpt-6.2-sol`). Missing:
+    the phone only calls Claude (`src/coach/claude-web.ts`); there is no Gemini or OpenAI call in the app, and neither
+    Neon nor GPT 6.2 sol is a qualified brain (Neon was measured once on 22 Nov: 73 % with the stack, level with Sonnet,
+    $0.083 a reply, 27 s median; GPT 6.2 sol has only been a judge).
+  - Harder questions, route 1, more effort on the same model, up to extra high. Today: each brain has one fixed effort
+    (`Brain.effort`), and the type allows only low, medium and high; there is no extra high and no way to raise effort
+    for some questions only.
+  - Harder questions, route 2, a better model for those situations. Today: this exists as the big tier. The router
+    (`src/coach/route.ts`) sends a plan, a cut, a competition or a why across weeks to Opus 5.5 at high effort.
+  - Web search. Today: not in the app. The exam's price table has search fees, and the 12 Nov plan said the cheap model
+    never searches (search loops cost money, seconds and mistakes); his 9 Dec words replace that for the Coach he wants.
+- **Cheap models first** (Omar, 12 Nov; for the everyday brain replaced by the line above on 9 Dec): the app runs mainly on
+  a cheap model with the provider switchable; a big model (Opus or Fable) only for rare, huge questions. Details and
+  steps: §8 "Cheap models first".
 - **The brain is swappable** (Omar, 1 Dec): every model the Coach may run on is a brain in `src/coach/brains.ts`, and
   `COACH_BRAINS` there names the one per route tier. A new model is qualified by one exam command before it is used.
   How: §8 "Switching the brain".
