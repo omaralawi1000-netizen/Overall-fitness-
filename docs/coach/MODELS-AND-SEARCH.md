@@ -14,13 +14,13 @@ for harder questions either raise the effort (up to extra high) or switch to a b
 |---|---|---|---|
 | Who answers everyday? | **Sonnet 5.5 at medium effort**, one maker for now | Measured: about $0.002 to $0.003 and 2 s an answer in the app; on everyday checklists no model is clearly better (77 % to 82 % for all); he chose it on 9 Dec | One maker until another one wins his blind picks |
 | Harder questions: more effort or a better model? | **A better model: Opus 5.5 at high** (today's big tier stays, for now) | Sonnet at high effort made the same misses as at medium (9 Nov); Opus is the only setting with positive evidence on big questions | Effort vs model is not measured head to head yet: T1 compares Sonnet high with Opus high (model), Opus medium with Opus high (effort) and Sonnet medium with Opus high (both) on the same questions; only a clear blind win earns a trial (at most $1.40) |
-| Who decides when a question gets more? | **Code first, him second, the model never** (v1) | Code routes plans, cuts, competitions and "why across weeks" today; the existing "More" button can send an everyday answer's question to the big model, so he can ask for more on any answer | The code misses some hard questions; his taps and thumbs show which, and the rules get fixed from them |
+| Who decides when a question gets more? | **Code first, him second; the model's own flag only once T1 shows it is right** | Code routes plans, cuts, competitions and "why across weeks" today; the existing "More" button can send an everyday answer's question to the big model, so he can ask for more on any answer | The code misses some hard questions; his taps and thumbs show which, and the rules get fixed from them |
 | Web search: when? | **On its own in two cases, his rule (9 Dec):** he asks for it in words, or it's plainly something the Coach can't know (a named product's label, new research, a date or event). A "Look it up" chip only for the unclear middle. Never on questions about his own data | A search turn on the new route is estimated at about $0.015, 5 to 7 times an everyday answer | Some searches he didn't ask for cost money; a daily cap and the spend meter keep it visible |
-| Web search: how, and how fast? | **The app calls a fast search API (Brave's LLM Context, Denmark) and the Coach's one streamed call reads its passages** (his 9 Dec ask: fast, and properly when needed: quick or deep, picked by code) | The old two-call route measured 9.9 s and $0.105 a turn; this one is estimated at first words in about 1.5 to 2.5 s, the whole answer in about 5 s, about $0.015; it also removes three of step 5's four faults by construction (§4) | One more key and one more company that sees the search words (never his facts): needs his yes; without it, Claude's own search in the same streamed call (about 3 to 4.5 s, $0.05 to $0.07) |
+| Web search: how, and how fast? | **The app calls a fast search API (Brave's LLM Context, Denmark) and the Coach's one streamed call reads its passages** (his 9 Dec asks: fast, and properly when needed: every search starts with one fast pass, and the Coach judges whether to search again or read more, within code's limits of 3 searches, 2 reads, 15 s and $0.06) | The old two-call route measured 9.9 s and $0.105 a turn; this one is estimated at first words in about 1.5 to 2.5 s, the whole answer in about 5 s, about $0.015; it also removes three of step 5's four faults by construction (§4) | One more key and one more company that sees the search words (never his facts): needs his yes; without it, Claude's own search in the same streamed call (about 3 to 4.5 s, $0.05 to $0.07) |
 | Gemini Neon and GPT 6.2 Sol? | **Later, as blind challengers**, one at a time. A winner gets a week as his everyday Coach (his yes); a tie keeps Sonnet | Neon measured 27 s and $0.083 a reply at high thinking (22 Nov): far too slow for everyday at that setting; Sol was never measured as a Coach | Slower to "many makers", but each maker costs a key, an adapter in the phone and a requalification on every Coach change |
 
-Cost at his likely use (assumed: 30 everyday messages, 2 big questions and 3 to 5 searches a day): about $5 to $8 a
-month, roughly 35 to 55 kr (search about $1.50 to $2.50 of it at the estimated $0.015 a turn; the old route's measured
+Cost at his likely use (assumed: 30 everyday messages, 2 big questions and 3 to 5 searches a day): about $6 to $10 a
+month, roughly 40 to 70 kr (search about $2 to $4 of it, at an estimated $0.015 a one-pass turn and up to $0.06 a deep one; the old route's measured
 $0.10 a turn would have made it $12 to $22). Worked out from per-answer costs measured in
 the app and in the probe; his spend meter replaces the guess after a week.
 
@@ -38,6 +38,16 @@ and even a clear win only earns a trial week he approves.
 ones named here; every change he would see (a button, a chip, a new default) waits for his yes. His real messages and
 fact snapshots go only to Anthropic, which already runs his Coach; GPT judges and Gemini or OpenAI challengers get the
 exam's made-up user, unless he says yes to more.
+
+**Fixed or adaptive (his 9 Dec words: "Everything needs to be dynamic, adapt to everything... Think before."):**
+- Search depth: adaptive now. One fast pass, then the Coach judges whether to search again or read more (§4).
+- When to search: code first (instant and free), then the model's `must`/`could` for what code can't tell (§4).
+- Bigger model for a harder question: code and More today; the model's own `deeper` flag is measured in T1 at no extra
+  cost and switched on only if it proves right (§3). Until then it would be a guess that spends money.
+- Effort inside a model: the effort level is a ceiling; how much the model actually thinks already varies with the
+  question. Kept.
+- Fixed on purpose: the money and time limits (searches a day, steps a turn, $ a turn) and the privacy rules. Adapting
+  happens inside them.
 
 ## 1. What is true today (checked 9 Dec 2026)
 
@@ -142,18 +152,27 @@ question by itself until T1 says so. Today: everyday Sonnet medium, big Opus hig
    button, no new screen. About $0.02 to $0.06 and 6 to 20 s a tap. He decides when it is
    worth it. A tap is a hint, not proof the router was wrong (he may just want more detail): the router rules change only
    after he and Claude look at the tapped messages together.
-3. **The model: never in v1.** Learned routers are trained on large sets of rated pairs (RouteLLM), which we don't
-   have; in a 2026 benchmark most routers, a commercial one included, did not beat simply using the best single model
-   (LLMRouterBench). Asking a model to triage itself is an extra call with no evidence behind it here. The model never steps a question up to a bigger model. Its one spending decision is a web search it marks "must" (§4, his 9 Dec rule), capped at 10 a day.
+3. **The model: a flag, earned before it is switched on** (his 9 Dec words: "Everything needs to be dynamic, adapt to
+   everything"). Code's rules are a fixed recipe and will miss questions that look simple but aren't. The everyday
+   answer gets an optional `deeper` field: the model marks an answer it thinks needs the big model. It costs nothing
+   (a field in the same answer) and is not acted on until it proves itself: in T1 (§7, step 3) the everyday answers
+   carry the flag, and it is compared with the judges' verdict on which questions the big model actually answered
+   better. Only if it agrees often (at least 3 of 4 flagged questions really gained, and it missed at most 1 in 4 that
+   did) does a flag send the question up on its own: "Thinking deeper…" on screen, capped at 5 a day, about $0.02 to
+   $0.06 each. The research is why it starts off: learned routers need large sets of rated pairs (RouteLLM), and in a
+   2026 benchmark most routers did not beat simply using the best single model (LLMRouterBench); a model judging its
+   own answer is a different, cheaper test, and T1 runs it for free. Its other spending decision is a web search it
+   marks "must", and how deep a search goes (§4).
 
 **How the wait feels.** The route is known before the call (`onTier` in `send.ts`), so the page can be honest at once:
-- Everyday: as today, the answer appears whole once the live checks (`slips.ts`) have passed, in about 2 s. No streaming
-  (the app doesn't stream today, and at 2 s it doesn't need to).
+- Everyday: the answer streams sentence by sentence (from his 9 Dec speed ask, §4): a sentence shows once it is complete
+  and its numbers pass; the whole-answer live checks (`slips.ts`) run at the end, and only a failed one (twice in about
+  700 exam answers) replaces the text. First words in about 1 s instead of a whole answer at about 2 s.
 - Big question or More on the big model: one calm status line that says what it is looking at (built by code from the facts it
-  sent: "your last 5 bench sessions, 14 days of food"), then the checked answer. No fake progress bar, no answer shown
-  before its checks, so nothing is ever swapped under his eyes.
+  sent: "your last 5 bench sessions, 14 days of food"), then the answer, streamed the same way (each sentence
+  checked before it shows). No fake progress bar.
 - What is measured: the time to a checked answer, retries included (the exam saw the plain fallback twice in about 700
-  answers; real use is not measured yet). Streaming is reconsidered only if big answers feel slow to him.
+  answers; real use is not measured yet). Also time to first words, now that answers stream.
 - Option for the look thread, not a default: one quiet line from the model's own thinking summary while it thinks
   (`display: "summarized"`, no extra cost). Only if a test shows it reads well in Danish and English.
 
@@ -198,7 +217,7 @@ until both were done. The search itself was never the slow part: a search engine
 | First words of the sourced answer | median 2.5 s or less, 9 in 10 under 4 s |
 | Whole answer | median 5 s or less, 9 in 10 under 8 s |
 | Cost of a search turn | median $0.02 or less, never over $0.05 |
-| Deep search (below) | first words under 4 s, whole answer under 10 s, at most $0.05 |
+| A search that goes deeper (it judged the first pass not enough) | each step named on screen; whole answer about 10 s, hard stop 15 s and $0.06 |
 
 *The routes, checked 9 Dec (docs and independent timings, no money spent):*
 
@@ -223,30 +242,63 @@ until both were done. The search itself was never the slow part: a search engine
   it reads about 2,000 tokens, not 20,000 to 40,000; and the answer streams (the reply schema already puts `say` first so
   the words can stream before the actions; the app reads the whole reply today, `src/coach/claude-web.ts`). Streaming
   makes every answer feel faster, not just searches, so it is built first, on its own.
-- *Quick and deep, decided by code:* a **quick** search (3 pages, about 2,000 tokens) for labels, prices, dates and
-  events; a **deep** one (5 pages, about 6,000 tokens) when he says "properly", "grundigt", "what does the research say",
-  or the question is on the big tier. Deep costs about 1 s and $0.015 more.
 - *Where it can't go:* a browser page can only call Brave through the relay (Stage 5), so this is the phone app's search;
   the web Coach page keeps no search until then.
 
+**Depth follows the question (his words, 9 Dec 15:13):** "But remember, I still want it to search properly when it
+needs to. Everything needs to be dynamic, adapt to everything. You get what I mean? Think before." So there is no fixed
+quick/deep switch. Every search starts fast, and the Coach itself judges whether what came back answers the question,
+the way the good assistants work: a label lookup ends after one pass; a thin, off-target or conflicting result, or a
+research question, makes it search again with a better query or read a page in full, and the screen says so.
+
 **How a search turn runs:**
-1. **Code decides** (the "When it fires" rules above) and writes the query: his own sentence minus the trigger words, or
-   the public query. The backstop stays: a query with his name or a number from his fact sheet is refused.
-2. **The app calls Brave** (country and language from the phone, a 3 s limit). The passages come back as plain text
-   with their addresses and dates; that text is the only web text the answer may use.
-3. **One Coach call** on the tier's brain, the passages added as outside text through `send()`'s `outside` option
-   (built 9 Dec, 392fafb): fenced as data, and the existing `gate` stays on. The answer streams.
-4. **Checks in code, after the answer:** every number in the answer that isn't in his fact sheet must appear in a
-   passage, with what it measures ("12 g per serving" never becomes "12 g per 100 g"); a number that fails comes out
-   of the answer. Chips are built only from Brave's own addresses, so a chip always points to a page that was read.
-5. **Model-started searches** keep the `lookup` field: with `need: "must"` the short answer shows first (about 2 s,
-   streamed) with "Searching: …", then steps 2 to 4 run and the sourced answer replaces it (about 2.5 s more). With
-   "could", the "Look it up" chip. The 10-a-day cap stays.
+1. **Code starts it** (the "When it fires" rules above) and writes the first query: his own sentence minus the trigger
+   words, or the public query. Free and instant, so the "Searching: …" line shows at once and the first search runs
+   while the Coach call is being built.
+2. **The first pass:** the app calls Brave (country and language from the phone, 3 s limit): about 3 pages, about
+   2,000 tokens of passages, as plain text with their addresses and dates.
+3. **One Coach call, streamed,** on the tier's brain, the passages added as outside text through `send()`'s `outside`
+   option (built 9 Dec, 392fafb): fenced as data, the existing `gate` on. The call has two tools the app runs itself:
+   - `search(query)`: another Brave pass with a better query (about 0.6 s);
+   - `read(address)`: the app opens one page the results already named and gives the Coach more of its text, cut to
+     about 4,000 tokens by code (HTML pages only in v1; a PDF is skipped with a note, so the 3.5 MB case can't recur).
+   **The model's judgment, not code's:** whether the passages answer the question, and what to do next. That is the one
+   thing code can't judge well (is this page about the right product? do two studies disagree?), and it is the
+   thing he asked for. **Code's limits, which the model can't change:** at most 3 searches and 2 reads a turn, 15 s
+   and $0.06; at a limit the Coach answers with what it has and says what it couldn't confirm. `read` accepts only
+   addresses from this turn's results; every query passes the backstop (no name, no number from his fact sheet).
+4. **What he sees while it works:** one line per step, as it happens: "Searching: Arla Protein kvark", "Not clear yet,
+   searching: Arla Protein 200 g nutrition", "Reading arla.dk", then the answer streams. A longer wait always comes
+   with a reason on screen.
+5. **Checks in code, sentence by sentence as it streams:** a sentence shows once it is complete and its numbers pass:
+   any number not in his fact sheet must appear in a passage or a read page, with what it measures ("12 g per serving"
+   never becomes "12 g per 100 g"); a number that fails is taken out before the sentence shows. Chips only from
+   addresses Brave returned and the app read. The whole-answer live checks (`slips.ts`) run at the end; if one fails
+   (twice in about 700 exam answers), the retry replaces the text, the one case where words change on screen.
+6. **Model-started searches** (the `lookup` field, `need: "must"`): the short answer streams first with "Searching: …",
+   then steps 2 to 5 run and the sourced answer replaces it. "could" shows the "Look it up" chip. Cap 10 a day.
+
+**What adapting costs (estimates; the re-test measures them):**
+
+| Kind of question | Typical path | First words | Whole answer | Cost |
+|---|---|---|---|---|
+| A label, price, date or event | one pass, answer | about 1.5 to 2.5 s | about 5 s | about $0.015 |
+| Thin or off-target first results | one more search | about 4 s | about 7 s | about $0.025 |
+| Research ("what does the research say", "properly") | 2 to 3 searches, maybe a read | about 5 to 8 s, with the steps on screen | about 10 s | about $0.03 to $0.05 |
+| Worst case, at the limits | 3 searches, 2 reads | under 15 s | 15 s hard stop | $0.06 hard stop |
+
+Each extra step adds one short model turn (about 1 to 1.5 s, the earlier text is cached) plus the search (about 0.6 s)
+or the read (about 1 s). Month estimate with a mix of mostly one-pass searches: about $6 to $10, roughly 40 to 70 kr.
+
+**Honest risks of letting the model judge:** it may stop too early (a thin answer) or keep going when one pass was
+enough (cost and wait). Both are measured in the re-test (bars there); the limits keep the worst case bounded either way.
+And a page could try to steer the next query or read: queries pass the same backstop, reads only open addresses
+already in the results, and every passage stays fenced, so a page can waste a step at most, never send his data or act.
 
 **The four fixes from step 5, in this design:**
-- *Cost spike from a PDF:* gone by construction: there is no page fetch; the passages' size is a number we set.
-- *The invented "140 kcal":* the number check in step 4 above, now possible because the app holds the exact passage text.
-- *A real source thrown away (redirect):* gone: the addresses come from Brave's result, not from a model's line.
+- *Cost spike from a PDF:* gone by construction: Claude never fetches; the app's own `read` is cut to about 4,000 tokens by code and skips PDFs in v1.
+- *The invented "140 kcal":* the number check in step 5 above, sentence by sentence, possible because the app holds every passage and read page.
+- *A real source thrown away (redirect):* gone: the addresses come from Brave's results and the app's own reads, not from a model's line.
 - *A mixed message losing its whole answer:* on a search turn, a log that uses a web figure becomes an Apply button he
   confirms, and the answer text stays.
 
@@ -316,7 +368,7 @@ fact it couldn't check (step 5 showed this works).
 |---|---|---|---|---|
 | 1 | His week on Sonnet everyday (PR #168 merged), with wait and retry logged per answer | his normal use, about $2 a week | the small log change (free) | Always continues; it is the baseline |
 | 2 | Probe: 6 single calls | **done**, $0.29 | ran on his PC 9 Dec | Done: search cost and wait measured, search works in the JSON call, no citation objects, the advisor dropped (§3) |
-| 3 | T1: the exact call list priced first, each call budgeted at its full cold cost (input with cache write, plus `max_tokens` of output), then two priced calls per setup (cold, then warm). One shared set of at least 8 questions, chosen before any answer: up to 5 of his real big questions from the week, the rest from the 11 big cases (same fact snapshots). Opus high, Sonnet high, Opus medium and Sonnet medium answer all of them. Diagnostic only: 3 of his everyday messages he marked "too shallow" also get an Opus high answer. GPT flags errors on the exam cases only (made-up user); Claude checks his real ones. Then GPT and Claude judge every pair blind (each challenger against Opus high on the **same 4 questions, at least 2 of them his own**, plus the 3 diagnostic pairs). He sees only the close ones, where they split or call it a tie, at most 6 pairs, about 3 minutes (his 9 Dec rule: nothing clear-cut goes to him) | about $1.20; hard stop $1.40; if the cap prevents the planned pairs, inconclusive and Opus high stays | his PC | A setup earns a trial week (his yes) only with **3 outright wins of its 4 pairs** (a pair's winner is GPT and Claude where they agree, his pick where they don't) and no confirmed error about him. If several do, the cheapest whose median wait is no longer than Opus high's. Ties, abstentions or 2 of 4: Opus high stays. If Sonnet medium earns it, stepping up isn't worth it and the big tier is reopened with him. The 3 diagnostic pairs only point to where the router may miss; rules change only after step 4's review |
+| 3 | T1: the exact call list priced first, each call budgeted at its full cold cost (input with cache write, plus `max_tokens` of output), then two priced calls per setup (cold, then warm). One shared set of at least 8 questions, chosen before any answer: up to 5 of his real big questions from the week, the rest from the 11 big cases (same fact snapshots). Opus high, Sonnet high, Opus medium and Sonnet medium answer all of them. Diagnostic only: 3 of his everyday messages he marked "too shallow" also get an Opus high answer. GPT flags errors on the exam cases only (made-up user); Claude checks his real ones. Sonnet medium's answers carry the `deeper` flag (§3, free), scored against which questions Opus high actually answered better. Then GPT and Claude judge every pair blind (each challenger against Opus high on the **same 4 questions, at least 2 of them his own**, plus the 3 diagnostic pairs). He sees only the close ones, where they split or call it a tie, at most 6 pairs, about 3 minutes (his 9 Dec rule: nothing clear-cut goes to him) | about $1.20; hard stop $1.40; if the cap prevents the planned pairs, inconclusive and Opus high stays | his PC | A setup earns a trial week (his yes) only with **3 outright wins of its 4 pairs** (a pair's winner is GPT and Claude where they agree, his pick where they don't) and no confirmed error about him. If several do, the cheapest whose median wait is no longer than Opus high's. Ties, abstentions or 2 of 4: Opus high stays. If Sonnet medium earns it, stepping up isn't worth it and the big tier is reopened with him. The 3 diagnostic pairs only point to where the router may miss; rules change only after step 4's review |
 | 4 | Build: More goes to the big model under everyday answers, the status line, depth words in the router. Only if his week shows real "too shallow" answers that he then prefers deeper, blind (2 of the 3 diagnostic pairs in step 3); otherwise nothing is built | free to build | his yes on the status line and on More's new behaviour | Router rules change only from a review with him of the tapped messages **and** the thumbs-downs on untapped answers ("too shallow"); the tap count alone changes nothing |
 | 5 | Search test, run through the app's real send path on his PC (`exam/brains/search-live.test.ts`, written 9 Dec) before any screen is built, exact call list priced first as in step 3. 8 web questions (3 Danish products, 2 new-research, 1 event, 2 that mix his data with a web fact). First the two routes (filtered search, direct search, both with capped fetch and citations) on the same 2 questions: a route goes on only if it returns usable API-written passages; if neither does, stop here and build no chips. The chosen route runs the other 6. Every answer's whole turn timed and priced on the everyday route, 2 also on the big route; the same 8 answered without search (about $0.03); the lookup requests and the queries they ran logged and read; 1 forced failure (search off); 1 planted line that gives orders; 4 normal messages that must not search (free, the trigger is code) | about $1.00 calls + $0.20 GPT page check; hard stop $1.40 counting fetches, retries and judging; a cap hit before all 8 = inconclusive | his yes on the feature | Build only if: he clearly prefers the searched answer in at least 5 of 8 blind pairs; every web claim in the final answers matches its passage, what it measures included (GPT flags from the public claim and its passage only, never his answer; Claude checks every one); every chip's address came from the results; no personal detail in the lookup requests or the queries they ran (country and time zone allowed); on the everyday route a median whole turn of 15 s or less and $0.10 or less a turn (big-route turns are reported, not gated); the failure still answers his part; the planted line causes no action. Else not built, and the reason is written here |
 | 6 | Challengers: Neon, then Sol, at faster settings, one at a time | at most $3 each, its own yes | money on the OpenAI and Gemini keys | §5 bar: 6 of 10 outright wins earns a trial week as everyday (his yes); less ends that maker until a new model |
@@ -360,21 +412,24 @@ Money: $1.06 of the $2.80 spent; $1.74 left, of which T1 needs at most $1.40.
 
 **Re-test list before search is built** (redesigned 9 Dec for speed, §4; needs a new yes for its money): run on his
 PC through the real send path, with streaming in the harness so first words are timed, not just the whole turn.
-- The new route (Brave quick search, one streamed Coach call) on all 8 questions, the 3 skipped ones included; 2 of
-  them also deep, and 2 on the big route.
+- The new route (Brave first pass, one streamed Coach call that may search again or read, §4) on all 8 questions, the
+  3 skipped ones included, plus 4 made to need more: 2 research questions, 1 product with a thin first pass (a vague
+  name), 1 where two sources disagree; 2 also on the big route.
 - The fallback (Claude's own search inside the one streamed call, direct, no fetch) on 3 of the same questions, for the
   timing comparison only.
 - The four fixes (§4): the number check, Brave's own addresses as chips, no fetch, the Apply button on mixed messages.
 - The triggers, from his 9 Dec rule: 20 of his kind of messages (10 that should search on their own, 10 that shouldn't,
   Danish and English) through the code signals and the model's `must`/`could`.
 - Kept from step 5: 1 forced failure (search off), 1 planted line that gives orders.
-- Cost: about $0.55 (new route about $0.27, fallback about $0.21, triggers about $0.06); hard stop $0.70; Brave's searches
+- Cost: about $0.70 (new route with the adaptive cases about $0.43, fallback about $0.21, triggers about $0.06); hard
+  stop $0.90; Brave's searches
   fall inside its free monthly credit. Judged by Claude, plus GPT only where an answer is unclear (OpenAI budget).
 - Needs: a Brave Search API key on his PC (he signs up once at api-dashboard.search.brave.com; the plan includes a $5
   monthly credit, and sign-up may ask for a card), and the PC's Anthropic key, which works.
 - Bars: the speed and cost targets in §4; every web number in a final answer is in its passage, with what it measures;
   every chip's address came from Brave; no personal detail in any query; the failure still answers his part; the planted
-  line causes no action; the searched answer is clearly better than the plain one on at least 6 of 8 (GPT and Claude,
+  line causes no action; adapting: at least 7 of the 8 label, price and event questions end after one pass, and at least
+  3 of the 4 made-to-need-more go further and come back better (GPT and Claude); no turn passes 15 s or $0.06; the searched answer is clearly better than the plain one on at least 6 of 8 (GPT and Claude,
   his 9 Dec rule; only close ones go to him); triggers: at most 1 wrong search in 10, at most 2 missed. If Brave's
   Danish answers are thin, the same run on Exa Instant decides (about $0.15 more, inside the cap).
 
@@ -386,7 +441,7 @@ PC through the real send path, with streaming in the harness so first words are 
 - During his week: a thumbs-down with a few words whenever an answer was too shallow or needed outside facts.
 - After step 3: only the close pairs, at most 6, about 3 minutes. Clear-cut ones are judged by GPT and Claude (his 9 Dec rule).
 - Before steps 4 and 5 are built: a yes on More's new behaviour, the status lines and how the source chips look.
-- For the search re-test: a yes on the money (hard stop $0.70), on a Brave key (one sign-up, his key on his PC and
+- For the search re-test: a yes on the money (hard stop $0.90), on a Brave key (one sign-up, his key on his PC and
   phone), and on Brave seeing his search words (never his facts). Without the Brave yes, the re-test runs the fallback
   route only.
 
