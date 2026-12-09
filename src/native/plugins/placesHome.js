@@ -586,7 +586,7 @@ function numHazeFit(C, oi) {
 // the other needs + 0.10; a better choice must hold 2 s before it replaces a passing one; a failing one goes at once.
 function numChoose(C, N, now) {
   const fit = C.mist ? numMistFit : C.haze ? numHazeFit : numFit, F = [fit(C, 0), fit(C, 1)];
-  if (!C.mist && !F.some(f => f.lvl)) F.push(fit(C, 2), fit(C, 3));
+  if (!C.mist && !F.some(f => f.lvl)) F.push(numFit(C, 2), numFit(C, 3));   // a split never takes haze
   const r = x => Math.round(x * 50);
   const key = f => f.lvl ? [f.split ? 1 : 0, f.vMax > 0 ? 1 : 0, r(f.hz || 0), r(f.dSum), r(f.lSum), f.lvl === 2 ? 0 : 1, -f.score] : [2, -f.worst, 0, 0, 0, 0, 0];
   const cmp = (a, b) => { const x = key(a), y = key(b); for (let i = 0; i < x.length; i++) if (x[i] !== y[i]) return x[i] - y[i]; return 0; };
