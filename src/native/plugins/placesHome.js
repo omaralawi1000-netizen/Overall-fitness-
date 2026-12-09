@@ -189,15 +189,19 @@ const SKYLINE = { ba: 0.495, bf: 0.45, rb: 0.608, fa: 0.478, ve: 0.454, me: 0.41
 // Each place's one placement (DESIGN.md 9.6 point 6), decided on the PC over every value the stories can show (each glyph
 // layout and the longest value of each story, EN and DA), 360 and 412 dp wide, the whole drift, text size 1.0 and 1.3:
 // [0, lift]: behind the land, the foot sunk 0.18 of the digits' height and the whole number lifted \`lift\` dp, the same
-// for every value; [2, 0]: in front of the land, the foot where the sink would put it; [1, 0]: split (Faroe), in front of
+// for every value; [2, lift]: in front of the land, the foot where the sink would put it, lifted; [1, 0]: split (Faroe), in front of
 // the cliff and behind the near land below it, as the depth map tells them apart; [3, 0]: in its mist (the beech: no sky,
 // trunks from light to dark), in front, the place's own mist thick behind the text. Redone when a photo or mask changes
 // (docs/native-app.md has the run).
 // Run 9 Dec (8 values, 2 widths, 2 text sizes; the cap is 29 dp for the 150 dp numbers): behind only where every value
 // clears within it; the Danish comma's tail is what most often needs more. The beech forest has no sky: in its mist.
 // The sunset volcano needs 26 at noon and 27 at some night frames (the land's edge moves by a pixel with the light): 27.
-const PLACE = { ba: [2, 0], bf: [3, 0], rb: [2, 0], fa: [2, 0], ve: [2, 0], me: [2, 0], gs: [2, 0], cl: [2, 0], al: [2, 0],
-  du: [2, 0], sf: [0, 27], tr: [2, 0], ci: [0, 6] };
+// In front (d7cd51c): one lift per place, the same for every value, the one (0 to 29 dp, the least cap of 0.30 of a digit
+// height) that leaves the least land under strokes that miss their aim with no haze, over 4 values, 360 and 412 dp, June
+// and December every 3 h. A higher number always leaves less land, so most places take the cap; the alpine lake 27 (no
+// land under a missing stroke from there), the city 18 (in front only for the side-by-side).
+const PLACE = { ba: [2, 29], bf: [3, 0], rb: [2, 29], fa: [2, 29], ve: [2, 29], me: [2, 29], gs: [2, 29], cl: [2, 29], al: [2, 27],
+  du: [2, 29], sf: [0, 27], tr: [2, 29], ci: [0, 6] };
 
 const API = `const NUM_SKYLINE = ${JSON.stringify(SKYLINE)}, NUM_PLACE = ${JSON.stringify(PLACE)};
 // Geist, copied next to the page by withPlaces (fonts/); the system face if it can't load.
