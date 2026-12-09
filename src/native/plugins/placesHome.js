@@ -69,6 +69,8 @@ uniform vec4 uNumL;                // the label's ink, solid
 uniform vec4 uNumV;                // x 1 = the digits' ink is dark (their veil lifts the place) or 0 = white (deepens), y the label's
 uniform vec4 uNumK;                // the page's small lights keep out of this rect (picture x0, y0, x1, y1)
 uniform vec2 uNumKa;               // x 1 = they do, y how far they fade back in (picture heights)
+uniform vec4 uNumMist;             // the beech's mist (DESIGN.md 9.6 point 6): its colour (linear) and strength
+uniform vec3 uNumMY;               // the mist's full band, top and foot (device px from the top), and how far it eases out
 uniform vec3 uMeas;                // the measuring passes: screen pixel = gl_FragCoord * (1 + z) + xy; all 0 on screen
 uniform vec3 uFrost;               // frost: where it starts (0 top .. 1 bottom), how much (0 = off), device px per CSS px
 vec3 numLin(vec3 c) { return mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)), step(0.04045, c)); }
@@ -125,7 +127,11 @@ const POST = `  if (uFrost.y > 0.0) {   // home frost: the scene blurred more an
 // The number's veil and ink go on last, after the weather and the film grade (only the grain comes after): drawn before
 // them, the forest's mist turned white ink a grey of luminance 0.65, and the grade bent the veil away from what the check
 // had worked out. So the inks are what DESIGN.md 9.6 says (solid navy and white), and the veil is what the check predicts.
-const INK = `  if (numKd + numKl > 0.0) {   // the veil: the place itself toned in linear light, following the letters
+const INK = `  if (uNumMist.w > 0.0 && uNum.x > 0.0) {   // the place's own mist, thick behind the text, easing out above and below
+    float my = uRes.y - fc.y, mm = smoothstep(uNumMY.x - uNumMY.z, uNumMY.x, my) * (1.0 - smoothstep(uNumMY.y, uNumMY.y + uNumMY.z, my));
+    col = numSrgb(mix(numLin(max(col, 0.0)), uNumMist.rgb, uNumMist.w * mm * uNum.x));
+  }
+  if (numKd + numKl > 0.0) {   // the veil: the place itself toned in linear light, following the letters
     vec3 L = numLin(max(col, 0.0));
     // a dark ink lifts the place (screen toward white, 90 %), white deepens it (multiply); one ink: the larger veil
     if (uNumV.x == uNumV.y) { float k = max(numKd, numKl); L = uNumV.x > 0.5 ? L + max(1.0 - L, 0.0) * 0.9 * k : L * (1.0 - k); }
@@ -156,7 +162,7 @@ const DRAW = `  window.__homeTick && window.__homeTick();
     const N = window.__numS;
     gl.uniform4f('uNumR', N.r[0], N.r[1] + N.drop, N.r[2], N.r[3]);
     gl.uniform4f('uNum', N.vis, 0, pl.skyless ? 1 : 0, N.front || 0);
-    numInkU(N);
+    numMistEase(N); numInkU(N);
     gl.activeTexture(gl.TEXTURE11); var numPrev = gl.getParameter(gl.TEXTURE_BINDING_2D);
     gl.bindTexture(gl.TEXTURE_2D, N.t); gl.uniform1i('uNumT', 11);
     use(PQ); gl.bindFramebuffer(gl.FRAMEBUFFER, target); gl.drawArrays(gl.TRIANGLES, 0, 3);
@@ -176,12 +182,13 @@ const SKYLINE = { ba: 0.495, bf: 0.45, rb: 0.608, fa: 0.478, ve: 0.454, me: 0.41
 // layout and the longest value of each story, EN and DA), 360 and 412 dp wide, the whole drift, text size 1.0 and 1.3:
 // [0, lift]: behind the land, the foot sunk 0.18 of the digits' height and the whole number lifted \`lift\` dp, the same
 // for every value; [2, 0]: in front of the land, the foot where the sink would put it; [1, 0]: split (Faroe), in front of
-// the cliff and behind the near land below it, as the depth map tells them apart. Redone when a photo or mask changes
+// the cliff and behind the near land below it, as the depth map tells them apart; [3, 0]: in its mist (the beech: no sky,
+// trunks from light to dark), in front, the place's own mist thick behind the text. Redone when a photo or mask changes
 // (docs/native-app.md has the run).
 // Run 9 Dec (8 values, 2 widths, 2 text sizes; the cap is 29 dp for the 150 dp numbers): behind only where every value
-// clears within it; the Danish comma's tail is what most often needs more. The beech forest has no sky: always in front.
+// clears within it; the Danish comma's tail is what most often needs more. The beech forest has no sky: in its mist.
 // The sunset volcano needs 26 at noon and 27 at some night frames (the land's edge moves by a pixel with the light): 27.
-const PLACE = { ba: [2, 0], bf: [0, 0], rb: [2, 0], fa: [2, 0], ve: [2, 0], me: [2, 0], gs: [2, 0], cl: [2, 0], al: [2, 0],
+const PLACE = { ba: [2, 0], bf: [3, 0], rb: [2, 0], fa: [2, 0], ve: [2, 0], me: [2, 0], gs: [2, 0], cl: [2, 0], al: [2, 0],
   du: [2, 0], sf: [0, 27], tr: [2, 0], ci: [0, 6] };
 
 const API = `const NUM_SKYLINE = ${JSON.stringify(SKYLINE)}, NUM_PLACE = ${JSON.stringify(PLACE)};
@@ -230,6 +237,7 @@ window.__homeTick = () => {
 // Each glyph gets its own veil, the least that reaches its aim (point 4); one ink for both first, a split only when no
 // single ink passes (point 3).
 const NUM_INK = { navy: [13 / 255, 26 / 255, 44 / 255], deep: [2 / 255, 5 / 255, 11 / 255], white: [1, 1, 1] };
+const NUM_MIST_MAX = 0.45, NUM_MIST_EASE = 160;   // the beech's mist: at most, and how far it eases out above and below (dp)
 const NUM_AIM = [3.3, 4.8], NUM_PASS = [3.0, 4.5], NUM_CAP = 0.40, NUM_CAP_SMOOTH = 0.06, NUM_SMOOTH = 1.35;
 // the four ways to ink it, digits and label: one ink first, a split only as the fallback
 const NUM_OPT = [['navy', 'deep'], ['white', 'white'], ['navy', 'white'], ['white', 'deep']];
@@ -259,6 +267,16 @@ function numInkU(N) {
   gl.uniform4f('uNumV', o[0] === 'white' ? 0 : 1, o[1] === 'white' ? 0 : 1, 0, 0);
   gl.uniform4f('uNumB', N.th / N.tt, 1 / k, N.th / k / N.tt, 0);
   gl.uniform2f('uNumM', N.tw / k, N.th / k);
+  const M = N.mistOn && N.mistC ? N.mistC : null, d = canvas.width / innerWidth;
+  gl.uniform4f('uNumMist', M ? M[0] : 0, M ? M[1] : 0, M ? M[2] : 0, M ? N.mk || 0 : 0);
+  gl.uniform3f('uNumMY', N.mistY ? N.mistY[0] * d : 0, N.mistY ? N.mistY[1] * d : 0, NUM_MIST_EASE * d);
+}
+// the mist's strength moves to the last read's over 1 s, never in steps
+function numMistEase(N) {
+  const t = performance.now(), dt = Math.min(0.1, (t - (N.mkAt || t)) / 1000); N.mkAt = t;
+  if (N.mkT == null) return;
+  const e = N.mkT - (N.mk || 0), st = Math.max(N.mkS || 0, 0.02) * dt;
+  N.mk = Math.abs(e) <= st ? N.mkT : (N.mk || 0) + Math.sign(e) * st;
 }
 // The off-screen passes over box B: 0 the picture with the number hidden, 1 where the text is, 2 as shown, 3 the veils as
 // drawn. Each is read into out[j] at once (sync), or into the bound pixel buffer, to be taken later without waiting.
@@ -343,6 +361,11 @@ function numCells(pic, msk, B, N, r) {
     for (let q = 0; q < d.length; q++) if (d[q]) { const i = (Y0 + (q / lw | 0)) * w + X0 + q % lw; if (op[i] && cov[i] < 0.1) S.ix.push(i); }
   }
   const glyphs = list.filter(G => G.ix.length >= 8);
+  let mist = null;
+  if (N.mistOn && list.length) {   // rows are bottom up: the label's top is the highest stroke row, the digits' foot the lowest
+    const top = Math.max(...list.filter(S => S.grp).map(S => S.y1), -1), foot = Math.min(...list.filter(S => !S.grp).map(S => S.y0), h);
+    if (top >= 0 && foot < h) mist = numMistGround(pic, Y, w, foot, top, B);
+  }
   const at = new Int32Array(n).fill(-1), U = [];
   for (const G of glyphs) { G.jx = Int32Array.from(G.ix, i => at[i] < 0 ? (at[i] = U.push(i) - 1) : at[i]); }
   const M = Object.entries(N.gm).map(([id, m]) => [+id, m]), off = new Int32Array(U.length + 1), mh = [], mv = [];
@@ -357,9 +380,24 @@ function numCells(pic, msk, B, N, r) {
     }
     off[j + 1] = mh.length;
   }
-  const C = { Y, cov, w, U: Int32Array.from(U), off, mh: Uint8Array.from(mh), mv: Float32Array.from(mv), glyphs, ink, inkL, seen: [...strokes.keys()] };
+  const C = { Y, cov, w, U: Int32Array.from(U), off, mh: Uint8Array.from(mh), mv: Float32Array.from(mv), glyphs, ink, inkL, seen: [...strokes.keys()], mist };
   for (const G of glyphs) { G.smooth = G.grp === 1 && numSmooth(C, G); delete G.ix; }
   return C;
+}
+// The ground the beech's mist is made of (point 6): between the label's top and the digits' foot (box rows), the mean
+// linear colour of the ground near its 90th luminance percentile (for navy ink) and near its 10th (white ink), and how
+// much of the mist each cell gets (full in the band, easing out over 160 dp above and below, as the shader draws it).
+function numMistGround(pic, Y, w, foot, top, B) {
+  const n = (top - foot + 1) * w, t = new Float32Array(n);
+  for (let k = 0, i = foot * w; k < n; k++, i++) t[k] = Y[i];
+  const at = q => numKth(t, n, Math.floor(q * (n - 1)));
+  const band = (lo, hi) => { const c = [0, 0, 0]; let m = 0; for (let i = foot * w; i < (top + 1) * w; i++) if (Y[i] >= lo && Y[i] <= hi) { const j = i * 4; c[0] += NUM_LUT[pic[j]]; c[1] += NUM_LUT[pic[j + 1]]; c[2] += NUM_LUT[pic[j + 2]]; m++; } return c.map(v => v / Math.max(1, m)); };
+  const hi = band(at(0.88), at(0.92)), lo = band(at(0.08), at(0.12)), h = B.h;
+  const scr = row => B.y + (h - 1 - row) + 0.5, y0 = scr(top) - 0.5, y1 = scr(foot) + 0.5, E = NUM_MIST_EASE;
+  const sm = (a, b, x) => { const u = Math.min(1, Math.max(0, (x - a) / (b - a))); return u * u * (3 - 2 * u); };
+  const m = new Float32Array(h);
+  for (let row = 0; row < h; row++) { const y = scr(row); m[row] = sm(y0 - E, y0, y) * (1 - sm(y1, y1 + E, y)); }
+  return { hi, lo, y: [y0, y1], m, w };
 }
 // A label word is over smooth sky when, after a flat gradient fitted across its own background is taken away, the 95th
 // and 5th percentiles of what is left (luminance + 0.05) are within 1.35 of each other (point 1)
@@ -454,12 +492,39 @@ function numFit(C, oi) {
   for (const G of C.glyphs) f.score = Math.min(f.score, numGc(C, G, Z, dd, ld) / NUM_PASS[G.grp]);
   return f;
 }
+// In its mist (point 6): one ink, no glyph veils; the least mist in steps of 0.02 (at most 0.45) that brings every glyph
+// to its aim, else the least that passes, else the most, and it fails. Scored as drawn (the cells the ink's edge doesn't
+// reach).
+const numLy = c => 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+function numMistFit(C, oi) {
+  const o = NUM_OPT[oi], dd = o[0] !== 'white', ld = o[1] !== 'white', M = C.mist, c = dd ? M.hi : M.lo, Ym = numLy(c);
+  const at = k => C.glyphs.map(G => {
+    const dark = G.grp ? ld : dd; let n = 0;
+    if (numTmp.length < G.jx.length) numTmp = new Float32Array(G.jx.length * 2);
+    for (const j of G.jx) { const i = C.U[j]; if (C.cov[i] < 0.01) { const y = C.Y[i]; numTmp[n++] = y + (Ym - y) * k * M.m[(i / C.w) | 0]; } }
+    return n < 8 ? Infinity : numCr(dark, numKth(numTmp, n, dark ? Math.floor(0.05 * (n - 1)) : Math.ceil(0.95 * (n - 1))), numInkY(G.grp, dd, ld));
+  });
+  const top = Math.floor(NUM_MIST_MAX * 50 + 1e-6), reach = (v, lim) => C.glyphs.every((G, q) => v[q] >= lim[G.grp]);
+  let m = -1, v;
+  for (const lim of [NUM_AIM, NUM_PASS.map(x => x * 1.01)]) { for (let s = 0; s <= top; s++) { v = at(s / 50); if (reach(v, lim)) { m = s; break; } } if (m >= 0) break; }
+  if (m < 0) m = top;
+  v = at(m / 50);
+  const k = m / 50, v0 = at(0), f = { oi, S: new Float32Array(32), split: false, lvl: 2, worst: Infinity, d: { c: Infinity, at: 0 }, l: { c: Infinity, at: 0 },
+    dSum: k, lSum: 0, vMax: k, score: Infinity, per: {}, mist: { c, k } };
+  C.glyphs.forEach((G, q) => {
+    const x = v[q], g = G.grp ? f.l : f.d;
+    f.per[G.id] = x; f.lvl = Math.min(f.lvl, x >= NUM_AIM[G.grp] ? 2 : x >= NUM_PASS[G.grp] ? 1 : 0); f.worst = Math.min(f.worst, x / NUM_PASS[G.grp]);
+    if (x < g.c) { g.c = x; g.at = G.id; }
+    f.score = Math.min(f.score, v0[q] / NUM_PASS[G.grp]);
+  });
+  return f;
+}
 // Point 3: one ink that passes both first, a split only when neither does. Within a tier no veil first, then the least
 // (digits, then label), then the aim over the pass. The held inks stay while they reach the aims with no more veil than
 // the other needs + 0.10; a better choice must hold 2 s before it replaces a passing one; a failing one goes at once.
 function numChoose(C, N, now) {
-  const F = [numFit(C, 0), numFit(C, 1)];
-  if (!F.some(f => f.lvl)) F.push(numFit(C, 2), numFit(C, 3));
+  const F = C.mist ? [numMistFit(C, 0), numMistFit(C, 1)] : [numFit(C, 0), numFit(C, 1)];
+  if (!C.mist && !F.some(f => f.lvl)) F.push(numFit(C, 2), numFit(C, 3));
   const r = x => Math.round(x * 50);
   const key = f => f.lvl ? [f.split ? 1 : 0, f.vMax > 0 ? 1 : 0, r(f.dSum), r(f.lSum), f.lvl === 2 ? 0 : 1, -f.score] : [2, -f.worst, 0, 0, 0, 0];
   const cmp = (a, b) => { const x = key(a), y = key(b); for (let i = 0; i < x.length; i++) if (x[i] !== y[i]) return x[i] - y[i]; return 0; };
@@ -480,6 +545,11 @@ function numChoose(C, N, now) {
 function numApply(N, f, C, now) {
   const cut = f.oi !== N.opt;
   N.st.set(f.S);
+  if (f.mist) {
+    N.mistC = f.mist.c; N.mistY = C.mist.y;
+    if (cut || N.mk == null) { N.mk = f.mist.k; N.mkS = 0; } else N.mkS = Math.abs(f.mist.k - N.mk);
+    N.mkT = f.mist.k;
+  }
   for (let i = 0; i < 32; i++) {   // more veil at once; less eases away over 0.6 s; an ink switch is a cut, its veil at strength
     if (cut || N.st[i] >= N.sv[i]) { N.sv[i] = N.st[i]; N.sr[i] = 0; } else N.sr[i] = (N.sv[i] - N.st[i]) / 0.6;
   }
@@ -487,7 +557,7 @@ function numApply(N, f, C, now) {
   numVeilTex(N);
   const g = id => (N.gn && N.gn[id]) || '', r = x => +x.toFixed(2);
   const veil = {}; for (const G of C.glyphs) if (f.S[G.id]) veil[g(G.id)] = r(f.S[G.id]);
-  N.read = { ink: NUM_OPT[f.oi], veil, lvl: f.lvl, digits: r(f.d.c), label: r(f.l.c), glyph: g(f.d.at), word: g(f.l.at),
+  N.read = { ink: NUM_OPT[f.oi], veil, mist: f.mist ? r(f.mist.k) : 0, lvl: f.lvl, digits: r(f.d.c), label: r(f.l.c), glyph: g(f.d.at), word: g(f.l.at),
     smooth: C.glyphs.filter(G => G.smooth).map(G => g(G.id)), ring: N.ring || 3 };
   N.ready = true; N.free = false;
   // once a second while the place is still, four times while it drifts (and just after a change); while it drifts the
@@ -504,7 +574,7 @@ function numRuns(C, f) {
   const o = NUM_OPT[f.oi], dd = o[0] !== 'white', ld = o[1] !== 'white', out = [];
   for (const G of C.glyphs) {
     const T = G.grp ? 3 : 8, tiles = new Map(), dark = G.grp ? ld : dd, inkY = numInkY(G.grp, dd, ld);
-    for (const j of G.jx) { const i = C.U[j], key = ((i % C.w) / T | 0) * 65536 + ((i / C.w | 0) / T | 0); let a = tiles.get(key); if (!a) tiles.set(key, a = []); a.push(numVy(C, j, f.S, dd, ld)); }
+    for (const j of G.jx) { const i = C.U[j], key = ((i % C.w) / T | 0) * 65536 + ((i / C.w | 0) / T | 0); let a = tiles.get(key); if (!a) tiles.set(key, a = []); a.push(f.mist ? C.Y[i] + (numLy(f.mist.c) - C.Y[i]) * f.mist.k * C.mist.m[(i / C.w) | 0] : numVy(C, j, f.S, dd, ld)); }
     for (const a of tiles.values()) {
       if (a.length < 2 * T) continue;
       a.sort((p, q) => p - q);
@@ -689,19 +759,6 @@ function numAux(N) {
   // the veil shapes, each in its own small box on the text (CSS px)
   const s = N.mc || (N.mc = document.createElement('canvas')), t = N.mt || (N.mt = document.createElement('canvas'));
   N.gm = {};
-  // a label word's veil fades to nothing across the gap to its neighbour, zero at the gap's middle (point 4): each word's
-  // ink from left to right (CSS px), the chevron with the last word
-  const sx = s.getContext('2d'), ext = new Map();
-  for (const g of gl0.filter(g => g.grp)) {
-    sx.setTransform(1, 0, 0, 1, 0, 0); sx.font = g.font; sx.letterSpacing = '0px'; const m = sx.measureText(g.text);
-    ext.set(g, [(g.x - m.actualBoundingBoxLeft) / k, (g.chev ? L.chev.x + 3.2 * L.fs * k : g.x + m.actualBoundingBoxRight) / k]);
-  }
-  const fade = new Map();
-  for (const g of ext.keys()) {
-    const [l, r] = ext.get(g), row = [...ext.keys()].filter(q => q !== g && q.y === g.y);
-    const lt = row.map(q => ext.get(q)[1]).filter(v => v <= l), rt = row.map(q => ext.get(q)[0]).filter(v => v >= r);
-    fade.set(g, [lt.length ? [(l + Math.max(...lt)) / 2, l] : null, rt.length ? [(r + Math.min(...rt)) / 2, r] : null]);
-  }
   for (const g of gl0) {
     const r = g.grp ? 5 : 9, sig = g.grp ? 4 : 9, e = r + 3 * sig + 2;
     let sg = s.getContext('2d'); sg.setTransform(1, 0, 0, 1, 0, 0); sg.font = g.font; sg.letterSpacing = g.ls + 'px';
@@ -720,13 +777,6 @@ function numAux(N) {
     tg.clearRect(0, 0, w, h); tg.filter = 'blur(' + sig + 'px)'; tg.drawImage(s, 0, 0); tg.filter = 'none';
     const d = tg.getImageData(0, 0, w, h).data, A = new Float32Array(w * h);
     for (let i = 0; i < A.length; i++) A[i] = d[i * 4 + 3] / 255;
-    const fd = fade.get(g);
-    if (fd) for (let x = 0; x < w; x++) {
-      const X = x0 + x + 0.5, [fl, fr] = fd;
-      const f = Math.min(fl ? Math.min(1, Math.max(0, (X - fl[0]) / Math.max(0.5, fl[1] - fl[0]))) : 1,
-        fr ? Math.min(1, Math.max(0, (fr[0] - X) / Math.max(0.5, fr[0] - fr[1]))) : 1);
-      if (f < 1) for (let y = 0; y < h; y++) A[y * w + x] *= f;
-    }
     N.gm[g.id] = { x: x0, y: y0, w, h, a: A, grp: g.grp };
   }
   if (N.sv) numVeilTex(N);
@@ -786,7 +836,7 @@ function numLayout(o, cur, ok, pl, tx) {
   if (!rolls) { cv.width = Math.ceil(right + pad); cv.height = Math.ceil(top + nA + pad); }
   else { cv.width = Math.max(cv.width, Math.ceil(right + pad)); }   // while rolling, never narrower than the old text
   const N = cur || { t: gl.createTexture(), cv, rise: { x: 0, v: 0 }, opt: null, sv: new Float32Array(32), st: new Float32Array(32), sr: new Float32Array(32), ready: false, layN: 0 };
-  N.o = o; N.skyless = !!pl.skyless; { const P = o.at || NUM_PLACE[pl.prefix] || [0, 0]; N.front = pl.skyless ? 0 : P[0]; N.liftP = P[1]; }
+  N.o = o; N.skyless = !!pl.skyless; { const P = o.at || NUM_PLACE[pl.prefix] || [0, 0]; N.mistOn = P[0] === 3; N.front = pl.skyless || N.mistOn ? 0 : P[0]; N.liftP = P[1]; }
   N.leaving = false; N.next = null; N.op = o.op ?? 1;   // (o.at: a placement tried by the placement search)
   N.lay = { k, fs, px, items, chev, top, nH: nA }; N.padC = pad; N.sink = o.sink ?? 0.18;
   // three bands: the text; its glyphs' ids; the veils at one texel per CSS px
@@ -872,7 +922,7 @@ window.__numCheck = async specs => {
       glyphs[G.id] = [g(G.id), r(f.S[G.id]), r(pred), r(drawn), G.smooth ? 1 : 0];
     }
     const land = N.land;
-    out.push({ ink: op, lvl: f.lvl, vmax: r(f.vMax), under, smoothV: r(smoothV), glyphs: Object.values(glyphs),
+    out.push({ ink: op, lvl: f.lvl, vmax: r(f.mist ? 0 : f.vMax), mist: f.mist ? r(f.mist.k) : 0, under, smoothV: r(smoothV), glyphs: Object.values(glyphs),
       land: { share: r(land.share), hid: land.hid, turn: land.turn, dot: land.dot, fail: !!N.placeFail, front: N.front }, lift: N.lift, px: N.lay.px,
       hidden: Object.keys(N.gn).map(Number).filter(id => !C.seen.includes(id)).map(g), inkY: inkY.map(r), runs: numRuns(C, f).map(g),
       fits: f.all.map(x => [x.oi, x.lvl, r(x.dSum), r(x.lSum), r(x.vMax), r(x.worst)]) });
