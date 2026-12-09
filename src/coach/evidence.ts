@@ -134,7 +134,7 @@ export const EVIDENCE: Evidence[] = [
     when: W('stall\\w*|plateau\\w*|stuck|not progressing|no progress|står stille|går i stå|sidder fast|ingen fremgang|plateau'),
     claim: [
       'Options with evidence behind them, none proven as a plateau fix: more weekly sets (size and strength, diminishing returns), more frequent training for that lift (strength, diminishing returns), or adding reps instead of weight.',
-      'Acute sleep loss can lower performance, and in a small diet trial short sleep raised fat-free mass loss; short nights or a cut are possible contributors to a stall, not proven causes.',
+      'Acute sleep loss can lower performance, and in a small diet trial short sleep raised fat-free mass loss. Neither shows what stalled a given lift; the person\'s own logs (sleep, food, a cut) say whether either applies.',
     ],
     strength: 'limited',
     disagree: 'None of the cited studies tests a fix for a stalled lift; these are drawn from related findings, which describe averages, not one lifter.',
@@ -397,7 +397,7 @@ export const EVIDENCE: Evidence[] = [
   // ── Recovery and sleep ────────────────────────────────────────────────────────────────────────────────────────────
   {
     id: 'sleep-amount', area: 'recovery', topic: 'How much sleep',
-    when: W('sleep|bed ?time|tired|exhausted|søvn|sov|sove|sengetid|træt|udmattet'),
+    when: W('how much sleep|how many hours (?:of sleep|should i sleep|do i need)|enough sleep|more sleep|sleep (?:more|longer|need\\w*)|hours of sleep|sleep (?:and|for) (?:recovery|gains|muscle\\w*|performance)|hvor meget søvn|nok søvn|mere søvn|timers søvn|sove mere|sove længere'),
     claim: [
       'Adults aged 18–60 are advised to sleep 7 or more hours a night regularly for health; for athletes, the expert consensus favours each person\'s own sleep need over one fixed number.',
       'Basketball players who slept about 2 hours more a night for 5–7 weeks sprinted faster and shot better.',

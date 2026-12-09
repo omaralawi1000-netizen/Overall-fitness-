@@ -56,17 +56,22 @@ describe('evidence base (draft, off by default)', () => {
     expect(ids('vægten steg 1 kg i nat')).toContain('scale-noise');
     expect(ids('Hvornår er indvejningen, og kan jeg klare vægtklassen?')).toContain('weight-class');
     expect(ids('ice bath after lifting?')).toContain('recovery-tools');
+    expect(ids('how much sleep do I need to grow?')).toContain('sleep-amount');
+    expect(ids('hvor meget søvn skal jeg have?')).toContain('sleep-amount');
   });
 
   it('picks nothing for a passing remark or a log line', () => {
     expect(ids('thanks!')).toEqual([]);
     expect(ids('200 g skyr and two eggs')).toEqual([]);
     expect(ids('move pull day to Thursday')).toEqual([]);
+    // a remark about sleep or feeling tired is about this person's own data, not a research question
+    expect(ids('lol bad sleep again')).toEqual([]);
+    expect(ids('why am I so tired this week?')).toEqual([]);
     expect(ids('')).toEqual([]);
   });
 
   it('never brings more than two entries', () => {
-    expect(pickEvidence('protein, creatine, caffeine, sleep, sets per week, failure and rest between sets').length).toBe(MAX_EVIDENCE);
+    expect(pickEvidence('protein, creatine, caffeine, more sleep, sets per week, failure and rest between sets').length).toBe(MAX_EVIDENCE);
   });
 
   it('a short follow-up keeps the entries of the question before it', () => {

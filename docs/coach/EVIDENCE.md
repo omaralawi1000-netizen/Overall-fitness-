@@ -42,20 +42,20 @@ When it fires it adds about 150–550 input tokens (an entry is 420–1,020 char
 
 ## Does it make answers better? (before/after sample)
 
-13 exam cases that touch the topics, each answered with and without the evidence by two models, then judged blind by gpt-6.2-sol in both orders against the case's own "good answer" note, plus a list of wrong science claims.
+The exam cases whose messages pick evidence (12 with today's triggers: o09, p05, p07, p10, p12, p13, m03, m06, m07, m09, c01, d02), each answered with and without the evidence by two models, then judged blind by gpt-6.2-sol in both orders against the case's own "good answer" note, plus a list of wrong science claims (`tools/coach/judge-evidence-sample.py`).
 
 | Model | Evidence better | Same | Without better | Mean score (without → with) | Wrong claims (without → with) |
 |---|---|---|---|---|---|
-| gpt-6-luna (cheap, everyday class) | 18 | 2 | 6 | 7.15 → 7.77 | 7 → 5 |
-| gpt-6.2-sol (strong) | 13 | 6 | 7 | 7.54 → 7.77 | 9 → 6 |
+| gpt-6-luna (cheap, everyday class) | 18 | 6 | 2 | 7.08 → 7.85 | 7 → 5 |
+| gpt-6.2-sol (strong) | 14 | 8 | 4 | 7.46 → 7.85 | 9 → 6 |
 
 It helps on both models (the bar: keep a change only if it helps on 2+ models), more on the cheap one, which is the one that matters for everyday replies.
 
-Where it lost: "why am I tired" and "my row is stuck" (the sleep and stall entries made the model guess about sleep instead of using the logs), one home-plan answer and one wrestling answer that got longer.
+The first run lost "why am I tired this week" and "my row is stuck": the entries made the model guess about sleep instead of using the logs. Fixed: the sleep entry now fires only on questions about how much sleep, not on "tired" or a remark like "lol bad sleep again" (those are about the person's own data), and the stall entry says its sleep finding does not show what stalled a given lift. After the fix, "tired" gets no evidence (same answer as before) and "row stuck" tied on the cheap model and won on the strong one. The table counts the fixed versions. Still losing: one home-plan answer (cheap model) and the wrestling and teen-creatine answers (strong model), which got longer.
 
-**Limits of this test:** Claude models were not tested (the cloud Anthropic key returned 401 on 9 Dec), so the Haiku/Opus result is unknown. One answer per case and model, 13 cases, judged by a GPT model. Treat it as a first signal, not proof.
+**Limits of this test:** Claude models were not tested (the cloud Anthropic key returned 401 on 9 Dec), so the Haiku/Opus result is unknown. One answer per case and model, 13 cases (the 12 that pick evidence plus "why am I tired", which no longer does), judged by a GPT model. A Haiku 5.5 and Opus 5.5 rerun on the PC (where the key works) is under way; its answers get the same judge. Treat it as a first signal, not proof.
 
-Cost of the whole job: about $1.35 (OpenAI: audits $0.78, sample answers $0.32, judging $0.24). Source checks were free.
+Cost of the whole job: about $1.40 (OpenAI: audits $0.78, sample answers $0.33, judging $0.26). Source checks were free.
 
 ## Before it goes live
 
