@@ -302,14 +302,19 @@ its own Undo.
   - The sun is Aarhus's (`WHERE` in `feel.ts`, 9.6.9), so 15:20 is low sun and 16:25 dusk.
   - **The sweep** (PC, Playwright on the real page through the same patch): 13 places, every 10 min of 15 Dec and 15
     Jun, the drift's two ends and middle, six values (102.5 kg, 102,5 kg, 10 h 45, 7 t 38, 169 g, 64 kg with their
-    longest labels) at font scale 1.0 and 1.3: 134,784 checks. Below the pass: none. Pass only: 7. With any veil: 20 %.
-    It does **not** reach 9.6.7's zero defects. Three kinds, none fixable by placement alone:
-    1. *A small bright thing behind one glyph flips the whole number to a heavily veiled navy.* The moon (December
-       evenings, about 16:30-21:00 in every place), a train's headlight (rail bridge, June midnight) or a lamp behind
-       one stroke makes white miss on that glyph (a run, or below the pass), and 9.6.3 ranks any ink that only passes
-       below one that reaches the aim, so navy wins with digits 0.16-0.24 and label 0.32-0.40: a big pale glow over a
-       night sky that white reads at 7:1. About 2,200 checks where white had needed far less veil, and most of the
-       0.40 label veils. Frames: barley field 19:20 (moon behind the 5), salt flat 20:10 (moon behind "kg").
+    longest labels) at font scale 1.0 and 1.3: 134,784 checks. After the run fix below: below the pass none, below the
+    aim 4 (beech forest), with any veil 18 %. The emulator (the real app, every hour, 22,464 checks) picks the same ink
+    as the PC in 95.7 % of matched checks, veils within 0.2 in 95 %, none below the aim. It does **not** reach 9.6.7's
+    zero defects. Three kinds, none fixable by placement alone:
+    1. *A small bright thing behind one glyph flipped the whole number to a heavily veiled navy.* The moon (December
+       evenings, about 16:30-21:00 in every place), a train's headlight (rail bridge, June midnight), and on the
+       emulator, which draws its stars bigger, even stars: white missed on one glyph and navy won with digits
+       0.16-0.24 and label 0.32-0.40, a big pale glow over a night sky that white reads at 7:1. Half of it came from
+       counting short runs in the ink choice, which 9.6.3 doesn't do (point 7 has the check flag them); now they are
+       only flagged (3,971 checks, 2.9 %), and the night barley field and city stay white with no veil on the emulator.
+       What is left is the moon or a light fully behind one small glyph (a label word, the decimal point), where white
+       fails even the pass: heavy-veil checks in December went from 4,130 to 2,148. A per-glyph veil (only the glyph in
+       front of the moon gets one) would answer it; that is a rule change.
     2. *Twilight: the label passes through mid-grey sky.* Where the sky behind the label is near luminance 0.2, neither
        solid ink reaches 4.5:1 (navy and white both give about 4.2), so the label needs a veil above 0.15 that shows as
        a pale strip (barley field 07:50: label 0.26 navy; white would need a 0.40 dark glow on the digits and still
@@ -321,7 +326,8 @@ its own Undo.
        and the unit of a five-character value at 168 dp in every frame (3,456 checks, the place's only defect). The
        photo is barely wider than the screen, so the picture cannot be panned; the number would have to fit the room
        left of the cliff (about 0.8 of the width, so about 135 dp, under 9.6's 150).
-    Also counted, not a rule defect: a digits veil above 0.15 in 8 % of checks, half of them in the beech forest
+    Label veil above 0.15 over smooth sky (kinds 1 and 2): 7,620 checks, 5.7 %. Also counted, not a rule defect: a
+    digits veil above 0.15 in 6.4 % of checks, two thirds of them in the beech forest
     (the trunks), where it reads as a soft darkening around the strokes.
   - These three need a decision on the rule (the coordinator asked that legibility answers not be invented here); the
     frames and counts are what to decide from. Sweep tools are scratch, not in the repo; the patch's test API
