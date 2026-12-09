@@ -5,7 +5,7 @@
 //    finishing pass at the same line of sight as the picture (iA), so it stays locked to the skyline while the page
 //    breathes (2.5 % zoom over about three minutes), drifts (up to 1.8 % across) and flies between places; a cut-out
 //    laid over the page in the app slid off the skyline by tens of pixels. Where it shows: the place's sky mask (red
-//    channel). Places without a sky (the beech forest) use the depth map: it stands at depth z and nearer things cover it.
+//    channel). In a place without a sky (the beech forest) it stands in front: its trunks would cut it apart.
 //    It rises from behind the skyline, sinks back when it leaves, rolls only the digits that change (DESIGN.md 9.4), and
 //    picks its own ink from the light behind it (dark on a bright sky, white on a dark one), with a soft glow of the
 //    opposite colour, all before the weather and the film grade, so those fall on it too.
@@ -33,7 +33,7 @@ const ANCHORS = {
 
 const UNIFORMS = `uniform sampler2D uNumT;          // places number: the text, white on clear (alpha), with mip levels for its glow
 uniform vec4 uNumR;                // its rect in the picture: x, y, w, h
-uniform vec4 uNum;                 // x opacity (0 = off), y its depth (places without a sky), z 1 = no sky (use depth)
+uniform vec4 uNum;                 // x opacity (0 = off), z 1 = a place with no sky (nothing stands in front)
 uniform vec4 uNumC;                // its colour and strength
 uniform vec4 uNumG;                // its glow: colour and strength
 uniform vec4 uNumL;                // the glow's blur: mip level, tap offset across and down (in the text's 0..1)
@@ -54,8 +54,9 @@ const POST = `  if (uFrost.y > 0.0) {   // home frost: the scene blurred more an
   if (uNum.x > 0.0) {   // places number: behind the land, at this pixel's own line of sight into the picture
     vec2 nt = (iA - uNumR.xy) / uNumR.zw;
     if (nt.x > 0.0 && nt.y > 0.0 && nt.x < 1.0 && nt.y < 1.0) {
-      float open = uNum.z > 0.5 ? 1.0 - smoothstep(uNum.y - 0.015, uNum.y + 0.015, dA)
-                                : smoothstep(0.35, 0.85, texture(uAM, iA).r);
+      // a place with no sky (the beech forest) has trunks at every depth: they would cut the number and its label
+      // apart, so there it stands in front, in the mist
+      float open = uNum.z > 0.5 ? 1.0 : smoothstep(0.35, 0.85, texture(uAM, iA).r);
       float ga = textureLod(uNumT, nt, uNumL.x).a * 0.28 + (textureLod(uNumT, nt + vec2(uNumL.y, 0.0), uNumL.x).a
         + textureLod(uNumT, nt - vec2(uNumL.y, 0.0), uNumL.x).a + textureLod(uNumT, nt + vec2(0.0, uNumL.z), uNumL.x).a
         + textureLod(uNumT, nt - vec2(0.0, uNumL.z), uNumL.x).a) * 0.18;
@@ -72,7 +73,7 @@ const DRAW = `  window.__homeTick && window.__homeTick();
   if (window.__numS && window.__numS.t && window.__numS.vis > 0.002) {
     const N = window.__numS;
     gl.uniform4f('uNumR', N.r[0], N.r[1] + N.drop, N.r[2], N.r[3]);
-    gl.uniform4f('uNum', N.vis, pl.skyless ? N.z : 0, pl.skyless ? 1 : 0, 0);
+    gl.uniform4f('uNum', N.vis, 0, pl.skyless ? 1 : 0, 0);
     gl.uniform4f('uNumC', N.c[0], N.c[1], N.c[2], N.c[3]);
     gl.uniform4f('uNumG', N.g[0], N.g[1], N.g[2], N.g[3]);
     gl.uniform4f('uNumL', N.gl[0], N.gl[1], N.gl[2], 0);
@@ -202,7 +203,7 @@ window.__num = async o => {   // places number (see the app's plugins/placesHome
       g.font = fontU; g.letterSpacing = '0px';
       const m = g.measureText(p.u);
       items.push({ i, big: false, text: p.u, font: fontU, ls: 0, x, y: top + 0.06 * px * k + m.actualBoundingBoxAscent });
-      x += m.width + (i < o.parts.length - 1 ? 0.22 * uPx * k : 0);
+      x += m.width + (i < o.parts.length - 1 ? 0.6 * uPx * k : 0);   // room before the next digits ("5 h 50")
     }
   });
   let chev = null, right = x;
@@ -216,7 +217,7 @@ window.__num = async o => {   // places number (see the app's plugins/placesHome
   if (!cur || from.every((t, i) => t === (o.parts[i].t ?? o.parts[i].u))) { cv.width = Math.ceil(right + pad); cv.height = Math.ceil(top + nA + pad); }
   else { cv.width = Math.max(cv.width, Math.ceil(right + pad)); }   // while rolling, never narrower than the old text
   const N = cur || { t: gl.createTexture(), cv, rise: { x: 0, v: 0 }, c: [1, 1, 1, 0], g: [0, 0, 0, 0], tc: INK_LIGHT.slice(), tg: GLOW_LIGHT.slice(), dark: null };
-  N.o = o; N.place = state.at || 0; N.leaving = false; N.next = null; N.op = o.op ?? 1; N.z = o.z ?? 0.45;
+  N.o = o; N.place = state.at || 0; N.leaving = false; N.next = null; N.op = o.op ?? 1;
   N.lay = { k, items, chev, top, nH: nA };
   gl.activeTexture(gl.TEXTURE15); gl.bindTexture(gl.TEXTURE_2D, N.t);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);

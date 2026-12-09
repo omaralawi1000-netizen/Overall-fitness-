@@ -18,7 +18,7 @@ import { lineChoices } from '../../home/lines';
 import type { Lang } from '../../home/story';
 import { occurrence, Presenter, type Pill, type Shown } from '../../home/present';
 import { springs } from '../../motion/tokens';
-import { go, openCoach, openYou, toast, useNav } from '../nav';
+import { go, openCoach, openYou, useNav } from '../nav';
 import { haptic } from '../ui/haptics';
 import { Icon } from '../ui/Icon';
 import { Press } from '../ui/Press';
@@ -38,8 +38,10 @@ const OVER = {
 /** The tint at the foot of the frost, the place's own colour: a cool mist by day, deep blue after dusk. */
 const TINT = { light: 'rgba(240,244,248,0.14)', dark: 'rgba(14,18,44,0.46)' } as const;
 const WORDS = {
-  en: { logged: 'Logged', undo: 'Undo', done: 'Logged · Undo', you: 'You and settings' },
-  da: { logged: 'Logget', undo: 'Fortryd', done: 'Logget · Fortryd', you: 'Dig og indstillinger' },
+  en: { logged: 'Logged', undo: 'Undo', you: 'You and settings',
+    after: { doneSet: 'Set logged · Undo', skipRest: 'Rest skipped · Undo', start: 'Started · Undo', end: 'Ended · Undo' } },
+  da: { logged: 'Logget', undo: 'Fortryd', you: 'Dig og indstillinger',
+    after: { doneSet: 'Sæt logget · Fortryd', skipRest: 'Pause sprunget over · Fortryd', start: 'Startet · Fortryd', end: 'Afsluttet · Fortryd' } },
 } as const;
 const FLIGHT_MS = 4600;
 
@@ -68,7 +70,7 @@ export function Home() {
   }, []);
   const [version, setVersion] = useState(0);
   const presenter = useRef(new Presenter());
-  const undos = useRef(new Map<string, World>());
+  const undos = useRef(new Map<string, { world: World; kind: Pill['cmd']['kind'] }>());
   const [ms, setMs] = useState(Date.now());
   const [flying, setFlying] = useState(false);
 
@@ -98,8 +100,6 @@ export function Home() {
     setVersion((v) => v + 1);
     setMs(Date.now());
     setFlying(false);
-    const t = m.at % 1440;
-    toast(`${m.name}, ${String(Math.floor(t / 60)).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}`);
   }, []);
 
   const placesRef = useRef<PlacesHandle>(null);
@@ -135,7 +135,7 @@ export function Home() {
     const txn = presenter.current.act(p, now);
     if (!txn) return; // this exact meal, set or rest was already done
     const s = live.current;
-    undos.current.set(txn, s.world);
+    undos.current.set(txn, { world: s.world, kind: p.cmd.kind });
     const r = apply(s.world, p.cmd, s.clock, now);
     setState({ ...s, world: r.world });
     if (r.finish) { haptic.success(); startFlight(); } else haptic.tap();
@@ -147,21 +147,21 @@ export function Home() {
     if (!before) return;
     undos.current.delete(txn);
     presenter.current.undo(txn);
-    setState((s) => ({ ...s, world: before }));
+    setState((s) => ({ ...s, world: before.world }));
     setVersion((v) => v + 1);
     setMs(Date.now());
     haptic.select();
   };
 
   return (
-    <Page shown={shown} lang={lang} world={world} clock={clock} ms={ms} flying={flying} placesRef={placesRef} onPlace={onPlace}
+    <Page shown={shown} undoKind={shown.undo ? undos.current.get(shown.undo)?.kind : undefined} lang={lang} world={world} clock={clock} ms={ms} flying={flying} placesRef={placesRef} onPlace={onPlace}
       onPress={press} onUndo={doUndo} onNext={() => moveTo((at + 1) % MOMENTS.length)}
-      onLang={() => { setLang((l) => (l === 'en' ? 'da' : 'en')); toast(lang === 'en' ? 'Dansk' : 'English'); }} />
+      onLang={() => setLang((l) => (l === 'en' ? 'da' : 'en'))} />
   );
 }
 
-function Page({ shown, lang, world, clock, ms, flying, placesRef, onPlace, onPress, onUndo, onNext, onLang }: {
-  shown: Shown; lang: Lang; world: World; clock: Clock; ms: number; flying: boolean;
+function Page({ shown, undoKind, lang, world, clock, ms, flying, placesRef, onPlace, onPress, onUndo, onNext, onLang }: {
+  shown: Shown; undoKind?: Pill['cmd']['kind']; lang: Lang; world: World; clock: Clock; ms: number; flying: boolean;
   placesRef: React.RefObject<PlacesHandle | null>; onPlace: (name: string) => void;
   onPress: (p: Pill, logged: boolean, undo?: string) => void; onUndo: (txn: string) => void; onNext: () => void; onLang: () => void;
 }) {
@@ -256,7 +256,7 @@ function Page({ shown, lang, world, clock, ms, flying, placesRef, onPlace, onPre
             <View />
           </Press>
         )}
-        <PillSlot shown={flying ? undefined : shown} g={g} bottom={pillBottom} reduced={reduced} words={w}
+        <PillSlot shown={flying ? undefined : shown} undoKind={undoKind} g={g} bottom={pillBottom} reduced={reduced} words={w}
           onPress={onPress} onUndo={onUndo} />
       </Animated.View>
     </View>
@@ -318,14 +318,14 @@ function LineItem({ id, text, out, ink, glow, reduced, onGone }: {
 // Arrives from 12 px lower with a fade and morphs in place when its content changes. After Log it shows "Logged" with
 // Undo for 4 s, then slides down behind the bar. A running workout's pill keeps Undo beside its button for those 4 s.
 
-interface PillView { pill: Pill; logged: boolean; undo?: string; key: string }
+interface PillView { pill: Pill; logged: boolean; undo?: string; undoKind?: Pill['cmd']['kind']; key: string }
 
-function PillSlot({ shown, g, bottom, reduced, words, onPress, onUndo }: {
-  shown?: Shown; g: SharedValue<number>; bottom: number; reduced: boolean; words: (typeof WORDS)[Lang];
+function PillSlot({ shown, undoKind, g, bottom, reduced, words, onPress, onUndo }: {
+  shown?: Shown; undoKind?: Pill['cmd']['kind']; g: SharedValue<number>; bottom: number; reduced: boolean; words: (typeof WORDS)[Lang];
   onPress: (p: Pill, logged: boolean, undo?: string) => void; onUndo: (txn: string) => void;
 }) {
   const now: PillView | null = shown?.pill
-    ? { pill: shown.pill, logged: !!shown.logged, undo: shown.undo, key: occurrence(shown.pill.cmd) + (shown.logged ? ':logged' : '') }
+    ? { pill: shown.pill, logged: !!shown.logged, undo: shown.undo, undoKind, key: occurrence(shown.pill.cmd) + (shown.logged ? ':logged' : '') }
     : null;
   const [view, setView] = useState<PillView | null>(now);
   const vis = useSharedValue(now ? 1 : 0);
@@ -393,7 +393,8 @@ function PillFace({ id, view, out, g, words, onPress, onUndo, onGone }: {
   const soft = useAnimatedStyle(() => ({ color: interpolateColor(g.value, [0, 1], [HOME_GLASS.light.soft, HOME_GLASS.dark.soft]) }));
   const btn = useAnimatedStyle(() => ({ backgroundColor: interpolateColor(g.value, [0, 1], [HOME_GLASS.light.button, HOME_GLASS.dark.button]) }));
   const btnInk = useAnimatedStyle(() => ({ color: interpolateColor(g.value, [0, 1], [HOME_GLASS.light.buttonInk, HOME_GLASS.dark.buttonInk]) }));
-  const { pill, logged, undo } = view;
+  const { pill, logged, undo, undoKind } = view;
+  const after = undoKind && undoKind !== 'logMeal' && undoKind !== 'open' ? words.after[undoKind] : words.undo;
   const detail = logged ? words.logged : pill.detail;
   const button = logged ? words.undo : pill.button;
   return (
@@ -403,7 +404,7 @@ function PillFace({ id, view, out, g, words, onPress, onUndo, onGone }: {
         {/* a set just done: for 4 s the subtitle is its Undo (the timer and the button stay as they are) */}
         {!logged && undo ? (
           <Press label={words.undo} onPress={() => onUndo(undo)} style={{ alignSelf: 'flex-start', paddingVertical: 6, marginVertical: -6 }}>
-            <Animated.Text numberOfLines={1} maxFontSizeMultiplier={1.2} style={[styles.pillDetail, soft]}>{words.done}</Animated.Text>
+            <Animated.Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} maxFontSizeMultiplier={1.2} style={[styles.pillDetail, soft]}>{after}</Animated.Text>
           </Press>
         ) : (
           <Animated.Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} maxFontSizeMultiplier={1.2} style={[styles.pillDetail, soft]}>{detail}</Animated.Text>
