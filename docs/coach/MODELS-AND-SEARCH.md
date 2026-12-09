@@ -15,12 +15,12 @@ for harder questions either raise the effort (up to extra high) or switch to a b
 | Who answers everyday? | **Sonnet 5.5 at medium effort**, one maker for now | Measured: about $0.002 to $0.003 and 2 s an answer in the app; on everyday checklists no model is clearly better (77 % to 82 % for all); he chose it on 9 Dec | One maker until another one wins his blind picks |
 | Harder questions: more effort or a better model? | **A better model: Opus 5.5 at high** (today's big tier stays, for now) | Sonnet at high effort made the same misses as at medium (9 Nov); Opus is the only setting with positive evidence on big questions | Effort vs model is not measured head to head yet: T1 compares Sonnet high with Opus high (model), Opus medium with Opus high (effort) and Sonnet medium with Opus high (both) on the same questions; only a clear blind win earns a trial (at most $1.40) |
 | Who decides when a question gets more? | **Code first, him second, the model never** (v1) | Code routes plans, cuts, competitions and "why across weeks" today; the existing "More" button can send an everyday answer's question to the big model, so he can ask for more on any answer | The code misses some hard questions; his taps and thumbs show which, and the rules get fixed from them |
-| Web search: when? | **Only when he taps a "Look it up" chip.** The chip appears when he asks in words or when the answer needs outside facts; asking alone never starts a paid search | Estimated from the probe: one search turn costs about $0.06 to $0.10 and 9 to 15 s, 20 to 30 times an everyday answer; normal messages are about his own data | Some questions that would have gained from a search get a chip instead of an answer with sources |
-| Web search: how? | **A separate lookup step** with Claude's own web search tool, then the normal Coach answer reads the result | Only the text on a chip he tapped goes to the lookup, plus his country and time zone (never his fact sheet); the Coach's answer, actions and checks stay as they are; any maker's search can replace it later | One extra model call on search turns; a search turn takes an estimated 9 to 15 s (from one probe sample) |
+| Web search: when? | **On its own in two cases, his rule (9 Dec):** he asks for it in words, or it's plainly something the Coach can't know (a named product's label, new research, a date or event). A "Look it up" chip only for the unclear middle. Never on questions about his own data | Measured: a search turn costs about $0.09 to $0.12 and about 10 s, 30 to 40 times an everyday answer | Some searches he didn't ask for cost money; a daily cap and the spend meter keep it visible |
+| Web search: how? | **A separate lookup step** with Claude's own web search tool, then the normal Coach answer reads the result | The lookup gets only his own words or the Coach's public query, plus his country and time zone (never his fact sheet); the Coach's answer, actions and checks stay as they are; any maker's search can replace it later | One extra model call on search turns; a search turn takes an estimated 9 to 15 s (from one probe sample) |
 | Gemini Neon and GPT 6.2 Sol? | **Later, as blind challengers**, one at a time. A winner gets a week as his everyday Coach (his yes); a tie keeps Sonnet | Neon measured 27 s and $0.083 a reply at high thinking (22 Nov): far too slow for everyday at that setting; Sol was never measured as a Coach | Slower to "many makers", but each maker costs a key, an adapter in the phone and a requalification on every Coach change |
 
-Cost at his likely use (assumed: 30 everyday messages, 2 big questions and 3 searches a day): about $9 to $15 a month,
-roughly 60 to 100 kr, and search is the biggest line (about $6 to $9 of it). Worked out from per-answer costs measured in
+Cost at his likely use (assumed: 30 everyday messages, 2 big questions and 3 to 5 searches a day): about $12 to $22 a
+month, roughly 80 to 150 kr, and search is the biggest line (about $9 to $16 of it, at the measured $0.10 a search turn). Worked out from per-answer costs measured in
 the app and in the probe; his spend meter replaces the guess after a week.
 
 My score: **7.5/10.** Biggest weakness: every decision rests on small human samples (4 blind pairs per comparison, 8
@@ -143,7 +143,7 @@ question by itself until T1 says so. Today: everyday Sonnet medium, big Opus hig
    after he and Claude look at the tapped messages together.
 3. **The model: never in v1.** Learned routers are trained on large sets of rated pairs (RouteLLM), which we don't
    have; in a 2026 benchmark most routers, a commercial one included, did not beat simply using the best single model
-   (LLMRouterBench). Asking a model to triage itself is an extra call with no evidence behind it here. The model may suggest more (the "Look it up" chip in §4), never spend it.
+   (LLMRouterBench). Asking a model to triage itself is an extra call with no evidence behind it here. The model never steps a question up to a bigger model. Its one spending decision is a web search it marks "must" (§4, his 9 Dec rule), capped at 10 a day.
 
 **How the wait feels.** The route is known before the call (`onTier` in `send.ts`), so the page can be honest at once:
 - Everyday: as today, the answer appears whole once the live checks (`slips.ts`) have passed, in about 2 s. No streaming
@@ -158,21 +158,33 @@ question by itself until T1 says so. Today: everyday Sonnet medium, big Opus hig
 
 ## 4. Web search
 
-**When it fires (and when it never does).**
-- **Every search starts from a "Look it up" chip he taps.** The chip shows the exact text that will go to the lookup
-  and the place that goes with it ("Denmark"), and he can edit the text before tapping, so he sees what leaves the app
-  before it leaves.
-- The chip appears when he asks in words ("search", "look up", "google it", "søg", "slå op", "what's the latest research
-  on", "nyeste"), or when the Coach's answer depends on facts it doesn't have (a named product, a new study, an event
-  date, a place): the answer gets an optional `lookup` field with the public part only. As a backstop, code refuses chip
-  text that contains his name or any number from his fact sheet. The food database missing a product he typed offers the
-  same chip. Settings says once that his country and time zone go with every search.
-- Never on normal messages, on questions about his own data, or in the background.
+**When it fires (and when it never does).** His words, 9 Dec: "But search doesn't have to be all the time, right? It's
+only when they need to, or how does it work?" and "Or when I say... search this up, or if it's obviously something you
+don't know, you search it up." So, without an extra tap:
+1. **He asks for it in words:** "search", "look up", "google it", "søg", "slå op", "what's the latest research on",
+   "nyeste". Code sees the words (free, instant). The lookup gets his own sentence minus the trigger words; he typed it
+   as a search request, so no chip.
+2. **It's plainly something the Coach can't know.** Decided in two layers, code first, as everywhere in this plan:
+   - **Code signals** (free, before any call): a named product or brand with a nutrition word ("protein i Arla…",
+     "calories in Rema 1000 chicken"); a food he typed that the food database can't find (`docs/food.md`); "new / latest
+     research / study" or a year after the model's training; "when is" or "næste gang" with an event or a date. Code
+     then runs the lookup and the answer together, so the turn takes the measured ~10 s.
+   - **The model, only where code can't tell.** The Coach's answer gets an optional `lookup` field with a public query and
+     `need: "must"` or `"could"`. "must" (it can't answer honestly without outside facts) runs the search at once: the
+     short answer shows in about 2 s with a "Looking it up…" line, and the sourced answer replaces it in about 10 s more,
+     so about 12 s in all. "could" shows the **"Look it up" chip** instead: the unclear middle, his tap decides.
+     This is the one place the model decides to spend money, so it has a cap: at most 10 searches it starts itself a
+     day (his own asks never count), and the month's search spend shows in Settings.
+3. **Never** on questions about his own data, on normal messages, or in the background.
+
+What goes out: only his own words (case 1), or a public query the code or the Coach wrote (cases 2 and the chip), plus
+his country and time zone; never his fact sheet. As a backstop, code refuses a query that holds his name or any number
+from his fact sheet. Settings says once that his country and time zone go with every search.
 
 **How it works: a separate lookup step, then the normal answer.**
 1. **Lookup call:** Sonnet 5.5 at low effort with Claude's web search tool (`max_uses: 1`, location set to the phone's
    country and time zone) and web fetch (`max_uses: 1`, `max_content_tokens` capped, citations on; no extra fee, page
-   text as input tokens). It is read-only: no actions, no memory. It gets only the chip text and the
+   text as input tokens). It is read-only: no actions, no memory. It gets only the query (his words, or the public query) and the
    language, never his fact sheet, so it can't add personal details it was never given; the query it actually ran comes
    back in the response and is shown under the answer ("Searched: …"). Step 5 audits both: the text sent to the lookup
    and the queries it ran (country and time zone are the only allowed extras). His part of a
@@ -311,6 +323,12 @@ the money is kept for T1 (§7 step 3). Data: `docs/research/coach-search-test-20
 
 Money: $1.06 of the $2.80 spent; $1.74 left, of which T1 needs at most $1.40.
 
+**Re-test list before search is built** (needs a new yes for its money, about $1): the four fixes above; the 3 skipped
+questions; and, from his 9 Dec rule, the triggers: 20 of his kind of messages (10 that should search on their own, 10 that
+shouldn't, Danish and English) through the code signals and the model's `must`/`could`, counting wrong searches (each
+costs about $0.10) and missed ones, and the ~12 s wait of a model-started search. Bar: at most 1 wrong search in 10, at
+most 2 missed.
+
 ## 8. What he is asked
 
 - One yes: run step 3 and step 5's test on his PC (at most $2.80 together; step 2 is done). **He said yes on 9 Dec
@@ -336,7 +354,7 @@ there: the last two rounds found new, smaller points each time instead of moving
 
 What it pushed that changed the plan: his picks decide and GPT only flags errors (round 1 had GPT choosing his pairs);
 T1 compares one thing at a time against Opus high; a switch needs 3 outright wins of 4, and even then only a trial;
-every search starts from a chip he taps and sees; web numbers pass only with API-written passages; dollar stops count
+every search starts from a chip he taps and sees (since changed by his own rule, §4: searches start on their own when he asks or when it's plainly outside what the Coach can know); web numbers pass only with API-written passages; dollar stops count
 everything; the Gemini and OpenAI tests use the exam's made-up user unless he says yes.
 
 Fixed after the last score, not rescored: "More" reused instead of a new button (found in the code), the existing
