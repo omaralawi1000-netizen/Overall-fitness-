@@ -578,8 +578,10 @@ function numHazeFit(C, oi) {
     f.vMax = Math.max(f.vMax, s / 50); f.hz = s / 50; memo.set(s, f); return f;
   };
   if (!C.haze || fit(0).lvl === 2) return fit(0);
-  const least = lv => { if (fit(top).lvl < lv) return null; let lo = 0, hi = top; while (hi - lo > 1) { const m = (lo + hi) >> 1; if (fit(m).lvl >= lv) hi = m; else lo = m; } return fit(hi); };
-  return least(2) || (fit(0).lvl ? fit(0) : least(1)) || fit(top);
+  // the pass with 1 % over it, as the veils take it (the drawn frame rounds)
+  const at = (f, lv) => lv === 2 ? f.lvl === 2 : f.lvl >= 1 && C.glyphs.every(G => f.per[G.id] >= NUM_PASS[G.grp] * 1.01);
+  const least = lv => { if (!at(fit(top), lv)) return null; let lo = 0, hi = top; while (hi - lo > 1) { const m = (lo + hi) >> 1; if (at(fit(m), lv)) hi = m; else lo = m; } return at(fit(0), lv) ? fit(0) : fit(hi); };
+  return least(2) || least(1) || fit(top);
 }
 // Point 3: one ink that passes both first, a split only when neither does. Within a tier no veil first, then the least
 // (digits, then label), then the aim over the pass. The held inks stay while they reach the aims with no more veil than
