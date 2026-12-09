@@ -268,15 +268,15 @@ cutout in front of the digits' foot. No box, panel or blur behind them, ever: th
    stands in front, and the place's own mist thickens behind all the text, full width, the way fog lies in a wood. It
    is the place's light toned in linear light, from the 90th-percentile colour of the ground between the label's top
    and the digits' foot for navy ink (by night, its 10th for white), at the least strength in steps of 0.02 that lets
-   every glyph reach its aim, at most 0.45; it fades in over 100 dp above the label and runs on to the bottom of the
-   screen, so it has no edge but its soft top, and no glyph gets a veil of its own. Its strength eases over 1 s when
-   the light or the drift changes it, never in steps. The beech at June 05:00 ("søvn i nat", "7 t 38", navy): 0.30
-   gives the label 4.9 and the digits 4.2, where glyph veils left "7" at 2.0. **Split** (Faroe only, if it holds): in
-   front of the cliff, foot behind the near land below it, kept only if the place's mask separates the two for every
-   value at both widths; otherwise in front. The table of places and their placement is part of the check (8) and is
-   redone when a place's photo or mask changes. A raised point and a smaller number were weighed and not taken (a
-   raised point reads as a multiplication dot or a Danish thousands mark), and the number never changes size, in any
-   place.
+   every glyph reach its aim, at most 0.45; it is full only behind the text and eases in over 160 dp above the label
+   and out over 160 dp below the digits' foot (smoothstep, so no height reads as a line), leaving the forest's depth
+   above and below; no glyph gets a veil of its own. Its strength eases over 1 s when the light or the drift changes
+   it, never in steps. The beech at June 05:00 ("søvn i nat", "7 t 38", navy): 0.30 gives the label 4.9 and the digits
+   4.2, where glyph veils left "7" at 2.0. **Split** (Faroe only, if it holds): in front of the cliff, foot behind the
+   near land below it, kept only if the place's mask separates the two for every value at both widths; otherwise in
+   front. The table of places and their placement is part of the check (8) and is redone when a place's photo or mask
+   changes. A raised point and a smaller number were weighed and not taken (a raised point reads as a multiplication
+   dot or a Danish thousands mark), and the number never changes size, in any place.
 7. **When it is read:** once a second while the place is still, four times a second while it drifts or zooms, and at
    once on a scene change, a flight's landing (the number is hidden during the flight), a new value or label, and a
    font-scale change.
@@ -304,13 +304,15 @@ cutout in front of the digits' foot. No box, panel or blur behind them, ever: th
 11. **The light is the real sun's.** In Aarhus on 10 Dec the sun is 1.5° up at 15:20 and sets at 15:37; civil dusk
     (−6°) is about 16:30. So 15:20 is a low-sun day and 16:25 dusk; `src/home/story.ts` has no light in it.
 12. **Judged:** GPT (blind): round 1 7.3 rule / 8.2 look, round 2 8.1 / 8.6; after the sweep, round 3 7.6 / 8.5 (it
-    rejected a lowered label pass and pointed to a deeper navy), round 4 8.4 / 8.7; its last points are folded in. Not
-    9 until the round-2 sweep shows zero defects and he sees it on the S26 in motion: "rows" over the night barley's
-    glow, the 4.50 twilight label, Faroe's number standing in front of the cliff and barley's "102.5" standing on its
-    land (both decided after the round-2 build found 6 unmeetable as first written). Tools and frames:
-    `aven2/home-plan-2026-12-06/readability/` (`render4.py`, round 1; `round2/render6.py`, round 2, is the check in
-    Python the PC ports).
-
+   rejected a lowered label pass and pointed to a deeper navy), round 4 8.4 / 8.7; its last points are folded in. Not
+   9 until the round-2 sweep shows zero defects and he sees it on the S26 in motion: "rows" over the night barley's
+   glow, the 4.50 twilight label, Faroe's number standing in front of the cliff and barley's "102.5" standing on its
+   land (both decided after the round-2 build found 6 unmeetable as first written). Round 5, on the build's real
+   frames (9 Dec): the mix of behind (volcano, city) and in front (the other 11) 8, in front everywhere 7 ("more
+   uniform, but not better": the volcano clearly better behind, the city narrowly); the beech mist 7 against 2 for
+   glyph veils, its weakness that a mist to the screen's foot flattened the forest (now eased out below). Behind or in
+   front is his look call, asked on the phone. Tools and frames: `aven2/home-plan-2026-12-06/readability/`
+   (`render4.py`, round 1; `round2/render6.py`, round 2, is the check in Python the PC ports).
 ## 10. Tabs (Train, Food, Health, You, the Coach)
 - **Top:** date or context line (13) and a large page title (32) at the top left in the clear band; the you button at the
   top right. When content scrolls under it, the title moves into a 52 px quiet-glass top bar with live blur, centred,
