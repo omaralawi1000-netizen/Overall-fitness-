@@ -288,3 +288,41 @@ its own Undo.
   no tab tick after a logged meal leaves; the number breathes with the place by about 2 dp, so it doesn't sit exactly
   on the line's 24 dp edge; a Coach opened from the line with no key or data shows the line, and the key card only
   once he sends. Day glass over the wheat and the night bar's visibility need his phone.
+- **Third pass (9 Dec, early morning): DESIGN.md 9.6 built, and the all-places sweep it asks for.**
+  - Built as written: solid navy `#0d1a2c` or white, chosen and veiled per 9.6.3 and 9.6.4, measured per digit and per
+    label word within 3 dp of the visible strokes, with the ink hidden (a second, offscreen draw of the same frame;
+    `numPasses` in the patch). The ink and veil are drawn after the page's weather and grade (drawn before it, white
+    came out grey in the forest mist). Hard cut on a switch; less veil eases away over 0.6 s. Read once a second when
+    still, four times a second while drifting; a read costs about 8-10 ms of the page's thread on the emulator, done
+    from a pixel buffer so the frame doesn't wait. The old glow and halo are gone.
+  - Fixes the first checks needed: the number fits the screen's width at font scale 1.3 ("kg" ran off); a decimal
+    point hidden by the land lifts the whole number until it shows (whole CSS px, at most 0.6 of the digits' share
+    behind the land; "62.5" must not read "625"); a short run is judged by its tile's median, so a single star behind a
+    stroke no longer counts as a lost stretch (it had made the night city navy with a big pale glow).
+  - The sun is Aarhus's (`WHERE` in `feel.ts`, 9.6.9), so 15:20 is low sun and 16:25 dusk.
+  - **The sweep** (PC, Playwright on the real page through the same patch): 13 places, every 10 min of 15 Dec and 15
+    Jun, the drift's two ends and middle, six values (102.5 kg, 102,5 kg, 10 h 45, 7 t 38, 169 g, 64 kg with their
+    longest labels) at font scale 1.0 and 1.3: 134,784 checks. Below the pass: none. Pass only: 7. With any veil: 20 %.
+    It does **not** reach 9.6.7's zero defects. Three kinds, none fixable by placement alone:
+    1. *A small bright thing behind one glyph flips the whole number to a heavily veiled navy.* The moon (December
+       evenings, about 16:30-21:00 in every place), a train's headlight (rail bridge, June midnight) or a lamp behind
+       one stroke makes white miss on that glyph (a run, or below the pass), and 9.6.3 ranks any ink that only passes
+       below one that reaches the aim, so navy wins with digits 0.16-0.24 and label 0.32-0.40: a big pale glow over a
+       night sky that white reads at 7:1. About 2,200 checks where white had needed far less veil, and most of the
+       0.40 label veils. Frames: barley field 19:20 (moon behind the 5), salt flat 20:10 (moon behind "kg").
+    2. *Twilight: the label passes through mid-grey sky.* Where the sky behind the label is near luminance 0.2, neither
+       solid ink reaches 4.5:1 (navy and white both give about 4.2), so the label needs a veil above 0.15 that shows as
+       a pale strip (barley field 07:50: label 0.26 navy; white would need a 0.40 dark glow on the digits and still
+       only pass). It is a property of the sky, not the place: a December twilight lasts over an hour each side, and
+       a June night in Aarhus never gets darker than nautical twilight, so the rail bridge and others show it all
+       night. Moving the number can only move when it happens. Splitting the ink (digits one, label the other) would
+       have cleared about a quarter of these frames with no veil; it breaks 9.6.3's one ink.
+    3. *Faroe cliffs: the cliff hides "kg".* The cliff rises above the number on the right and covers the last digit
+       and the unit of a five-character value at 168 dp in every frame (3,456 checks, the place's only defect). The
+       photo is barely wider than the screen, so the picture cannot be panned; the number would have to fit the room
+       left of the cliff (about 0.8 of the width, so about 135 dp, under 9.6's 150).
+    Also counted, not a rule defect: a digits veil above 0.15 in 8 % of checks, half of them in the beech forest
+    (the trunks), where it reads as a soft darkening around the strokes.
+  - These three need a decision on the rule (the coordinator asked that legibility answers not be invented here); the
+    frames and counts are what to decide from. Sweep tools are scratch, not in the repo; the patch's test API
+    (`__numCheck`, which also returns each ink's own fit) is what they call.

@@ -15,6 +15,13 @@ Problems found:
 - Gemini: set and working (checked 27 Oct after Omar switched the environment). There is no GEMINI_API_KEY variable; the environment injects the key as the x-goog-api-key header on requests to generativelanguage.googleapis.com, so send requests without a key. A test call to gemini-3.8-flash answered. Note: gemini-2.5-flash now returns 404 ("no longer available to new users"), so use gemini-3.8-flash.
 - Downloading release assets: `gh release download` fails (GraphQL is blocked in cloud sessions). Use the REST API: `gh api -H "Accept: application/octet-stream" repos/omaralawi1000-netizen/Overall-fitness-/releases/assets/<id>`.
 
+## Session: the number's readability rule built and swept (9 Dec 2026, early morning; Opus 5.5)
+- Built DESIGN.md 9.6 into the home (solid inks, measured per glyph with the ink hidden, least veil, hard cut) and ran the
+  all-places sweep it asks for: 134,784 checks, none below the pass, but three kinds of defect that placement can't fix
+  (a moon or light behind one glyph flips the number to a heavy navy glow; twilight sky makes the label's veil show;
+  the Faroe cliff hides "kg"). Details and counts: `docs/native-app.md` "Third pass".
+- Next: a decision on those three (rule change), then the worst frames on his phone.
+
 ## Session: the home built as a feel test (9 Dec 2026; Opus 5.5)
 - Built the native home from DESIGN.md section 9 on the PC emulator (not his phone), on the test Thursday, after merging the presenter core (751940a). All 10 moments checked against the frames, text measured at the largest font in English and Danish, one design-judge round (6/10) and its two must-fixes applied. Details, frame time and what is still wrong: `docs/native-app.md` "The home of DESIGN.md 9, built as a feel test".
 - Next: his feel on the phone, once he releases it; first the number's legibility over mid-tone places (a design call).
