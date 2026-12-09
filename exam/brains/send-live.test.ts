@@ -8,6 +8,7 @@ import { it } from 'vitest';
 import { IDBFactory } from 'fake-indexeddb';
 import { Engine } from '../../src/engine/engine';
 import { claudeAsk } from '../../src/coach/claude-web';
+import { COACH_BRAINS } from '../../src/coach/brains';
 import { newTalk, send } from '../../src/coach/send';
 import { CASES, nowOf } from '../v2/cases';
 import { records, TZ } from '../v2/people';
@@ -17,6 +18,7 @@ const IDS = (process.env.SEND_CASES ?? 'r04-whats-today,d01-why-tired,p08-missed
 it('answers through the real send path', async () => {
   const key = process.env.AVEN_ANTHROPIC_KEY ?? '';
   if (!key) throw new Error('set AVEN_ANTHROPIC_KEY');
+  if (!IDS.length) throw new Error('SEND_CASES names no case');
   let total = 0;
   for (const id of IDS) {
     const c = CASES.find((x) => x.id === id);
@@ -29,6 +31,8 @@ it('answers through the real send path', async () => {
     const sent = await send(e, newTalk(), text, { ask: claudeAsk(() => key, { lang: () => lang }), now, tz: TZ, lang });
     if (!sent.ok) throw new Error(`${id}: ${sent.error}`);
     const a = sent.answer;
+    // the answer came from the brain the app names for its tier (GPT review, PR #168)
+    if (a.model !== COACH_BRAINS[a.tier]) throw new Error(`${id}: ${a.tier} answered by ${a.model}, not ${COACH_BRAINS[a.tier]}`);
     total += a.usd;
     console.log(`\n── ${id} · ${a.tier} · ${a.model} · $${a.usd.toFixed(4)} · ${(a.ms / 1000).toFixed(1)} s${a.retried ? ' · retried' : ''}\n${c.person.name}: ${text}\nCoach: ${a.shown.text}${a.shown.offers.length ? `\n[buttons: ${a.shown.offers.map((o) => o.label).join('; ')}]` : ''}`);
   }
