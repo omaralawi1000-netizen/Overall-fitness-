@@ -494,11 +494,21 @@ Two ways in, both in test builds only (no screens, nothing in his real app):
   door's `wrist` method (exactly the function the listener calls; `core-proof.mjs <emulator> w1`), and the transport on
   his own paired phone and watch in the slot (`watch-proof.mjs link-proof`), with the same five cases.
 
+| Proof (Android 17 emulator, test build `ab55fc0`, 9 Dec 2026) | Result | Record |
+|---|---|---|
+| W1: the wrist's way into the core, the app's process killed (no JavaScript) | **13 of 13**: the watch's ask changes nothing; a watch Done records set 1 once, starts the rest, and the reply carries the rest's end time and set 2; the line says `watch`; the phone's notification moves on too; the same Done again counts once; a Done made against revision 1 is refused as stale and the reply shows the workout as it is; offline then back with nothing changed: the held Done is recorded once even sent twice; offline then back after set 3 was done on the phone: the watch's Done is refused, set 3 once, set 4 untouched, and the watch is told revision 4; lines in order; on opening, the app records the three Dones into history once each | `core-proof-w1-2026-12-09T10-00-21-933Z.json` |
+| W2: the rest-over alert trials | **5 of 5**: alarm sound on its own channel (`USAGE_ALARM`) with a Done for set 2, and that Done records set 2 once and starts the next rest; notification sound (`USAGE_NOTIFICATION_EVENT`) with no buttons, as today | `core-proof-w2-2026-12-09T10-02-30-552Z.json` |
+| S1a again on this build | **11 of 11** (nothing broken by the new parts) | `core-proof-s1a-2026-12-09T10-03-07-632Z.json` |
+
+On this emulator image the shell could not kill the app's process (`Operation not permitted`), so the driver now takes
+`adb root` itself (emulators only). Test builds are now named "Aven 2 test" (they were "Aven 2", the same as his real
+app), so in his recent apps and Active apps he can tell them apart.
+
 ### His next slot, in order
 Nothing here touches Aven 2 or its data: the phone gets only the test app (`dev.aven2.test`), the watch only the test
 apps. I drive everything over Wi-Fi debugging; he never runs anything.
 
-1. **Setup, me, 3 minutes.** Phone: the new test build (`aven2-test-<commit>-arm64-v8a.apk`, `phone-proof.mjs <phone>
+1. **Setup, me, 3 minutes.** Phone: the new test build (`aven2-test-ab55fc0-arm64-v8a.apk`, `phone-proof.mjs <phone>
    install`). Watch: the linked build (`watch-proof.mjs link-install`). Check the watch app's notifications are allowed
    (Samsung blocks new watch apps; the proving step above).
 2. **His 10 minutes, at the start, so he is free after.**
