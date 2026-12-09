@@ -401,8 +401,9 @@ function numKth(a, n, k) {
 function numGc(C, G, S, dd, ld, Ya, inkY) {
   const dark = G.grp ? ld : dd;
   if (numTmp.length < G.jx.length) numTmp = new Float32Array(G.jx.length * 2);
-  let n = 0;   // as drawn, a cell the ink's edge reaches (cover 0.01 to 0.1) would count the ink as background
-  for (const j of G.jx) if (!Ya) numTmp[n++] = numVy(C, j, S, dd, ld); else if (C.cov[C.U[j]] < 0.01) numTmp[n++] = Ya[C.U[j]];
+  let n = 0;   // as drawn, a cell the ink's edge reaches (cover 0.01 to 0.1) would count the ink as background; the
+  // prediction leaves out the same cells, or a dark patch near the 5 % line passes predicted and fails as drawn
+  for (const j of G.jx) if (C.cov[C.U[j]] < 0.01) numTmp[n++] = Ya ? Ya[C.U[j]] : numVy(C, j, S, dd, ld);
   if (n < 8) return Infinity;
   const q = numKth(numTmp, n, dark ? Math.floor(0.05 * (n - 1)) : Math.ceil(0.95 * (n - 1)));
   return numCr(dark, q, inkY ?? numInkY(G.grp, dd, ld));
