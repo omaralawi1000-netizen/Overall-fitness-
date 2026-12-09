@@ -239,8 +239,10 @@ cutout in front of the digits' foot. No box, panel or blur behind them, ever: th
    that reaches the pass; otherwise the glyph fails (8). The cap is 0.40 over textured ground (trunks, cloud edges,
    city), where a veil hides in the texture, and **0.06 for a label word over smooth sky**, where more shows as a pale
    strip (the sweep's 7,620 checks). Where veils overlap they combine by the larger, never the sum, and the glyphs are
-   scored on the final picture; the 0.06 cap holds for whatever veil ends up under a smooth word, a neighbour's spill
-   included. This replaces the build's fixed glow and its near halo.
+   scored on the final picture; the 0.06 cap holds for whatever veil ends up under a smooth word. So a word's veil
+   never reaches its neighbour: it fades to nothing across the gap, reaching zero at the gap's middle (beech forest:
+   "your" over trunks takes its 0.3 while "alarm" beside it over the mist stays clean). This replaces the build's
+   fixed glow and its near halo.
 5. **Small lights stay clear of the text.** The page draws its moon, stars and moving lights at least 12 dp clear of
    the text's box (digits, unit and label, gaps included), measured from the light's edge: the moon moves along its
    own height to the side with more free sky, 24 dp clear of the chevron, and stays there for that place and hour; no
@@ -249,36 +251,36 @@ cutout in front of the digits' foot. No box, panel or blur behind them, ever: th
    better choice must hold 2 s before it replaces a passing one, but a failing reading is corrected on the next frame.
    While the place drifts, a read checks the ground the strokes will cross before the next read (the strokes swept
    over that 0.25 s), so a bright edge can't slip in between reads.
-6. **The land hides at most 20 % of any glyph.** The number's foot sinks 0.18 of the digits' height behind the
-   skyline. Where the land rises higher under one glyph (the hill under "50" over the barley field), the whole number
-   lifts in whole dp until no glyph loses more than 20 % of its own full height, by at most its sink (it then stands
-   on the land). No glyph's identifying stroke is hidden (the bottom turn of 2, 3, 5, 6, 8, 9 and 0, the tail of g);
-   if the real cutout takes one, the lift goes further within the same allowance, or the placement fails. **A decimal
-   point is never hidden:** it sits on the baseline, inside the sunk band, so a value with a point may lift further,
-   until the point clears the land by 2 dp, at most 0.30 of the digits' height (barley field "102.5": about 30 dp at
-   168). A value with a point then stands on the land, its digits' feet touching the skyline instead of sinking into
-   it; nothing else changes. A raised point or a smaller number was weighed and not taken: a raised point reads as a
-   multiplication dot or a Danish thousands mark, and the sink scales with the size. The lift is set once per place,
-   value and drift range, so the number never steps up and down while the place drifts; a value change that changes
-   the lift moves the number with the digits' roll (9.4). **Where land rises through the number's room** (the Faroe
-   cliff, which no size from 100 dp up clears at 360 dp wide), the number stands in front of that land at its normal
-   size, as it already does among the beech trunks: the cliff is the place's backdrop, not its foreground. Its foot
-   still sinks behind the near land below the cliff where the place's mask separates the two; where it can't, the
-   whole number stands in front. Readability over the cliff follows 1-4 like any textured ground. The number never
-   changes size, in any place.
+6. **Each place has one placement, decided once, never per value.** A number that sits behind the land on Monday and
+   in front of it on Tuesday in the same place doesn't make sense, so the PC decides each place's placement ahead of
+   time, over every value the stories can show (every glyph layout and the longest value of each story, EN and DA, so
+   the Danish comma too), both phone widths (360 and 412 dp), the whole drift range and font scale 1.0 and 1.3.
+   **Behind** (the depth): the foot sinks 0.18 of the digits' height behind the skyline; where the land rises higher,
+   the place gets one lift in whole dp, the largest any of those values needs, so that no glyph loses more than 20 %
+   of its height, no identifying stroke is hidden (the bottom turn of 2, 3, 5, 6, 8, 9 and 0, the tail of g) and a
+   decimal point or comma clears the land by 2 dp. The lift is at most 0.30 of the digits' height (then the digits
+   stand on the land); it is the same for every value, so the number's height in a place never changes. **In front**:
+   if any of those values needs more, the place's number always stands in front of its land, its foot where the sink
+   would put it (0.18 below the skyline) and drawn over the land, as among the beech trunks: the land is the place's
+   backdrop, and readability over it follows 1-4 like any textured ground. **Split** (Faroe only, if it holds): in
+   front of the cliff, foot behind the near land below it, kept only if the place's mask separates the two for every
+   value at both widths; otherwise in front. The table of places and their placement is part of the check (8) and is
+   redone when a place's photo or mask changes. A raised point and a smaller number were weighed and not taken (a
+   raised point reads as a multiplication dot or a Danish thousands mark), and the number never changes size, in any
+   place.
 7. **When it is read:** once a second while the place is still, four times a second while it drifts or zooms, and at
    once on a scene change, a flight's landing (the number is hidden during the flight), a new value or label, and a
    font-scale change.
 8. **The check.** The PC renders all 13 places through the real page every 10 minutes of a December day and a June
    day, at the drift's two ends and its middle, with every distinct glyph layout and the longest value of every story,
    at font scale 1.0 and 1.3. A defect: a glyph under its pass; a veil above 0.40; a label-word veil above 0.06 over
-   smooth sky; a glyph more than 20 % hidden; a hidden decimal point; a lift above its allowance; a run of stroke one stroke-width long whose own
-   background is under the pass (not used to choose the ink, but every one gets a recorded look, and it blocks release
-   if it costs a digit, the point, a unit or a label character). It runs on the round-2 build with the real cutouts,
-   then densely around ink switches, lifts and the worst twilight frames, at both width extremes and with the drift's
-   interior, not only its ends; it records the worst frame for each kind of defect. It ships at zero defects. Then the
-   same ink-hidden crops are read on the S26 and compared, and he looks at it in motion on the worst five frames:
-   weakest stroke, most visible veil, an ink switch, a split ink.
+   smooth sky; a glyph more than 20 % hidden; a hidden decimal point; a place whose placement changes with the value;
+   a run of stroke one stroke-width long whose own background is under the pass (not used to choose the ink, but every
+   one gets a recorded look, and it blocks release if it costs a digit, the point, a unit or a label character). It
+   runs on the round-2 build with the real cutouts, then densely around ink switches, lifts and the worst twilight
+   frames, at both width extremes and with the drift's interior, not only its ends; it records the worst frame for
+   each kind of defect. It ships at zero defects. Then the same ink-hidden crops are read on the S26 and compared, and
+   he looks at it in motion on the worst five frames: weakest stroke, most visible veil, an ink switch, a split ink.
 9. **Measured.** Round 1 (21 stills of 6 places, 07:00 to 23:30, "2140", "5 h 50", "62.5"): all pass with one ink; the
    sweep then found 0 below the pass in 134,784 checks but three kinds of defect: the twilight label strip, a light
    behind one glyph, and the Faroe cliff. Round 2 (the same stills, "2140", "5 h 50", "102.5"): all 63 pass at the
