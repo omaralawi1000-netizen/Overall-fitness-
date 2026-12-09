@@ -280,7 +280,7 @@ export function renderPlaybooks(cards: Playbook[], o: { lean?: boolean } = {}): 
 
 /** a short reply that continues the talk ("my coach says I should"), never a new request: logging, a look-up or an app change starts its own topic */
 const NEW_REQUEST = /^\s*(?:please\s+)?(?:log|set|move|add|remove|delete|forget|remember|change|fix|start|what(?:'s|\s+is|\s+are)?|how\s+(?:much|many)|who|when|where|which|hvad|hvor|hvem|hvornår|hvilken)\b/i;
-const isFollowUp = (text: string): boolean => text.trim().split(/\s+/).length <= 8 && !NEW_REQUEST.test(text);
+export const isFollowUp = (text: string): boolean => text.trim().split(/\s+/).length <= 8 && !NEW_REQUEST.test(text);
 
 /**
  * The cards for the person's latest message; when it brings none and only continues the talk, the message before it still
