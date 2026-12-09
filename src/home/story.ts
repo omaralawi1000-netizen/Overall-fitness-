@@ -135,8 +135,8 @@ export function home(f: Facts, l: Lang = 'en'): Home {
   const now = f.now;
   const today = day(now);
   const minute = ((now % 1440) + 1440) % 1440;
-  const bed = f.sleep.bedtime;
-  const asleep = bed !== undefined && now >= bed && (f.sleep.lastWake === undefined || f.sleep.lastWake < bed);
+  const bed = bedOf(f);
+  const asleep = bed !== undefined && now >= bed;
   const shown = (key: string) => f.seen[key] !== undefined && f.seen[key] !== f.visit;
   const w = (x: Words) => x[l];
   const todays = f.sessions.filter((s) => day(s.at) === today);
@@ -400,6 +400,13 @@ function mealPill(m: Meal, l: Lang, slot: Slot | 'extra', d: number): Pill {
   };
 }
 
+/** The bedtime promise, while it still belongs to this waking day: one that lies before his last wake is last night's
+ * (an early shift woke him after it), so it no longer ends anything. */
+function bedOf(f: Facts): number | undefined {
+  const b = f.sleep.bedtime, w = f.sleep.lastWake;
+  return b !== undefined && (w === undefined || w < b) ? b : undefined;
+}
+
 const dayAt = (d: number, minuteOfDay: number) => d * 1440 + minuteOfDay;
 
 /** The usual meal whose window is now ('now': its time ±45 min) or just passed unsettled ('late': from 45 min after
@@ -409,7 +416,8 @@ const dayAt = (d: number, minuteOfDay: number) => d * 1440 + minuteOfDay;
  * food facts are today's, so whether it was settled is not known. */
 function mealDue(f: Facts, kind: 'now' | 'late'): { u: UsualMeal; d: number } | undefined {
   const today = day(f.now);
-  if (f.sleep.bedtime !== undefined && f.now >= f.sleep.bedtime) return undefined;
+  const bed = bedOf(f);
+  if (bed !== undefined && f.now >= bed) return undefined;
   const fd = f.food;
   const usual = fd.usual.filter(trusted).sort((a, b) => a.at - b.at);
   const open = usual.filter((u) => !fd.logged.includes(u.slot) && !fd.skipped.includes(u.slot) && !fd.unknown.includes(u.slot));

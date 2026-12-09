@@ -447,4 +447,11 @@ describe('when the day goes differently', () => {
     expect(h.story).toBe('mealNow');
     expect(h.pill?.cmd).toMatchObject({ kind: 'logMeal', day: FRI, slot: 'snack' });
   });
+  it("after an early-shift wake, last night's bedtime no longer stops meal prompts", () => {
+    const early = { ...breakfast, at: 15, confirmed: true };
+    const f = thursday(T(FRI, 0, 10), { fixed: [], sessions: [], food: { ...thursday(0).food, usual: [early] },
+      sleep: { lastWake: T(THU, 23), bedtime: T(THU, 21) } });
+    const h = both(f);
+    expect(h.pill?.cmd).toMatchObject({ kind: 'logMeal', day: FRI, slot: 'breakfast' });
+  });
 });
