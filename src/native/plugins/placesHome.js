@@ -180,8 +180,9 @@ const SKYLINE = { ba: 0.495, bf: 0.45, rb: 0.608, fa: 0.478, ve: 0.454, me: 0.41
 // (docs/native-app.md has the run).
 // Run 9 Dec (8 values, 2 widths, 2 text sizes; the cap is 29 dp for the 150 dp numbers): behind only where every value
 // clears within it; the Danish comma's tail is what most often needs more. The beech forest has no sky: always in front.
+// The sunset volcano needs 26 at noon and 27 at some night frames (the land's edge moves by a pixel with the light): 27.
 const PLACE = { ba: [2, 0], bf: [0, 0], rb: [2, 0], fa: [2, 0], ve: [2, 0], me: [2, 0], gs: [2, 0], cl: [2, 0], al: [2, 0],
-  du: [2, 0], sf: [0, 26], tr: [2, 0], ci: [0, 6] };
+  du: [2, 0], sf: [0, 27], tr: [2, 0], ci: [0, 6] };
 
 const API = `const NUM_SKYLINE = ${JSON.stringify(SKYLINE)}, NUM_PLACE = ${JSON.stringify(PLACE)};
 // Geist, copied next to the page by withPlaces (fonts/); the system face if it can't load.
