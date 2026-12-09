@@ -24,7 +24,7 @@ const LAST = join(OUT, 'phone-proof-last-workout.txt');
 
 const sleep = (ms) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
 function adb(...a) {
-  const r = spawnSync(ADB, ['-s', serial, ...a], { encoding: 'utf8', timeout: 120_000 });
+  const r = spawnSync(ADB, ['-s', serial, ...a], { encoding: 'utf8', timeout: 120_000, maxBuffer: 64 << 20 });
   return (r.stdout || '') + (r.stderr || '');
 }
 const sh = (cmd) => adb('shell', cmd).trim();
@@ -160,32 +160,54 @@ function run(method, condition, restsArg = '60,90,120,60,90,120') {
 }
 
 // ---- P1: the lock screen ----------------------------------------------------------------------------------------------
-function shot(name) {
+// Evidence keeps only the test app's own notification and the Now Bar: the shade also holds his other apps'
+// notifications, so screenshots are cropped to the workout notification and no other text is recorded.
+/** The screen as the screen reader sees it; asked again (the ticking countdown can make a read fail) until want matches. */
+function screen(want = /./) {
+  let nodes = [];
+  for (let i = 0; i < 5; i++) {
+    sh('rm -f /sdcard/aven-ui.xml');
+    sh('uiautomator dump /sdcard/aven-ui.xml');
+    nodes = read(sh('cat /sdcard/aven-ui.xml'));
+    sh('rm -f /sdcard/aven-ui.xml');
+    if (nodes.some((x) => want.test(x.text))) break;
+    sleep(1000);
+  }
+  return nodes;
+}
+function read(xml) {
+  return [...xml.matchAll(/<node [^>]*?text="([^"]*)"[^>]*?content-desc="([^"]*)"[^>]*?bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/g)]
+    .map((m) => ({ text: m[1] || m[2], x: (Number(m[3]) + Number(m[5])) >> 1, y: (Number(m[4]) + Number(m[6])) >> 1, top: Number(m[4]), bottom: Number(m[6]) }));
+}
+/** A screenshot cut to rows top..bottom (the workout notification, or the Now Bar), saved beside the records. */
+function shot(name, top, bottom) {
+  const full = join(OUT, `phone-proof-p1-${name}-full.png`);
   const file = join(OUT, `phone-proof-p1-${name}.png`);
   const r = spawnSync(ADB, ['-s', serial, 'exec-out', 'screencap', '-p'], { maxBuffer: 64 << 20, timeout: 60_000 });
-  writeFileSync(file, r.stdout);
+  writeFileSync(full, r.stdout);
+  spawnSync('python', ['-c', 'import sys;from PIL import Image;im=Image.open(sys.argv[1]);t,b=int(sys.argv[3]),int(sys.argv[4]);im.crop((0,max(0,t),im.width,min(im.height,b))).save(sys.argv[2])', full, file, String(top), String(bottom)]);
+  spawnSync('python', ['-c', 'import os,sys;os.remove(sys.argv[1])', full]);
   return file;
-}
-function screen() {
-  sh('uiautomator dump /sdcard/aven-ui.xml');
-  const xml = sh('cat /sdcard/aven-ui.xml');
-  sh('rm /sdcard/aven-ui.xml');
-  return [...xml.matchAll(/<node [^>]*?text="([^"]*)"[^>]*?content-desc="([^"]*)"[^>]*?bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/g)]
-    .map((m) => ({ text: m[1] || m[2], x: (Number(m[3]) + Number(m[5])) >> 1, y: (Number(m[4]) + Number(m[6])) >> 1 }));
 }
 function notification() {
   const dump = sh('dumpsys notification --noredact');
-  const i = dump.search(new RegExp(`pkg=${PKG.replaceAll('.', '\\.')} user=\\S+ id=1 `));
-  if (i < 0) return null;
-  const block = dump.slice(i, i + 8000).split(/\n\s{4}NotificationRecord\(/)[0];
+  const at = [...dump.matchAll(new RegExp(`NotificationRecord\\([^\\n]*pkg=${PKG.replaceAll('.', '\\.')} user=\\S+ id=1 `, 'g'))][0]?.index;
+  if (at === undefined) return null;
+  const block = dump.slice(at, at + 8000).split(/\n\s{4}NotificationRecord\(/)[0];
   return {
+    title: (block.match(/android\.title=String \(([^)]*)\)/) || [])[1] || null,
     actions: [...block.matchAll(/\[\d+\] "([^"]+)" ->/g)].map((m) => m[1]), promoted: /PROMOTED_ONGOING/.test(block),
     lockScreen: /\bvis=PUBLIC\b/.test(block), countdown: /android\.chronometerCountDown=Boolean \(true\)/.test(block),
   };
 }
+/** Our notification's rows in the shade: from its title to just below its buttons. */
+function ours(nodes) {
+  const title = nodes.find((x) => /^Test \d+ · set \d+ of \d+$/.test(x.text));
+  const done = nodes.find((x) => x.text === 'Done');
+  return title && done ? [title.top - 60, done.bottom + 40] : null;
+}
 function p1() {
   const w = startWorkout('p1', [90, 90, 90], 0);
-  sh('input keyevent KEYCODE_HOME');
   send(w, 'set.done', { setId: 's1' }, 1);
   sleep(1500);
   sh('input keyevent KEYCODE_SLEEP');
@@ -195,36 +217,41 @@ function p1() {
   const ph = phone();
   check('P1: the phone is locked (lock screen showing)', ph.keyguard, ph);
   const nf = notification();
-  check('P1: Android holds the workout notification, public on the lock screen', nf?.lockScreen, nf);
-  note('promoted as a Live Update', nf?.promoted);
-  const first = shot('lock');
-  const onLock = screen().filter((x) => x.text);
-  note('lock screen as the screen reader sees it (texts)', onLock.map((x) => x.text));
-  // open the shade over the lock screen, where the buttons are
-  sh('input swipe 720 20 720 1800 300');
+  check('P1: Android holds the workout notification, public on the lock screen, counting down', nf?.lockScreen && nf?.countdown, nf);
+  check('P1: Android promotes it (a Live Update)', nf?.promoted, nf?.promoted);
+  const lock = screen();
+  const bar = lock.filter((x) => x.top > 2600 && x.text && !/%|until full|Lock screen|Collapsed/.test(x.text));
+  note('the Now Bar holds (bottom of the lock screen)', bar.map((x) => x.text));
+  const nowBar = bar.some((x) => /Test \d|Rest|set \d/.test(x.text));
+  note('the workout is in the Now Bar', nowBar);
+  const shots = [shot('now-bar', 2600, 3120)];
+  // the shade over the lock screen, where the buttons are
+  sh('cmd statusbar expand-notifications');
   sleep(2000);
-  const shade = shot('shade');
-  const nodes = screen();
-  note('shade over the lock screen (texts)', nodes.filter((x) => x.text).map((x) => x.text));
+  const shade = screen(/^Done$/);
+  const rows = ours(shade);
+  check('P1: the shade over the lock screen shows the workout with Done, +30 and Skip', !!rows && ['Done', '+30', 'Skip'].every((l) => shade.some((x) => x.text === l)), { found: !!rows });
+  if (rows) shots.push(shot('shade', ...rows));
   const buttons = {};
-  for (const label of ['+30', 'Done']) { // Skip is left: it would end the rest the next check reads
+  for (const label of ['+30', 'Done', 'Skip']) {
+    sh('cmd statusbar expand-notifications');
+    sleep(1500);
     const before = door('state');
-    const hit = screen().find((x) => x.text === label);
+    const hit = screen(new RegExp('^' + label.replace('+', '\\+') + '$')).find((x) => x.text === label);
     if (!hit) { buttons[label] = 'missing'; continue; }
     sh(`input tap ${hit.x} ${hit.y}`);
     sleep(2500);
-    shot(`after-${label.replace('+', 'plus')}`);
     const after = door('state');
-    const asked = /isKeyguardShowing=true/.test(sh('dumpsys window')) && /Bouncer|bouncer/.test(sh('dumpsys window windows | grep -i -E "bouncer|mCurrentFocus"'));
-    buttons[label] = after.rev > before.rev ? 'works locked' : asked ? 'needs unlock' : 'nothing happened';
-    if (asked) { sh('input keyevent KEYCODE_BACK'); sleep(1000); }
-    sh('input swipe 720 20 720 1800 300');
-    sleep(1500);
+    const win = sh('dumpsys window');
+    const locked = /isKeyguardShowing=true/.test(win);
+    const bouncer = /mCurrentFocus=[^\n]*(Bouncer|bouncer)/.test(win);
+    buttons[label] = after.rev > before.rev ? (locked ? 'works locked' : 'worked, but the phone unlocked') : bouncer ? 'needs unlock' : 'nothing happened';
+    if (bouncer) { sh('input keyevent KEYCODE_BACK'); sleep(1000); }
   }
-  check('P1: Done works on the locked phone', buttons.Done === 'works locked', buttons);
-  note('buttons', buttons);
+  for (const label of ['+30', 'Done', 'Skip']) check(`P1: ${label} works on the locked phone`, buttons[label] === 'works locked', buttons[label]);
+  sh('cmd statusbar collapse');
   sh('input keyevent KEYCODE_SLEEP');
-  save('p1', { workout: w, shots: [first, shade] });
+  save('p1', { workout: w, notification: nf, nowBar: bar.map((x) => x.text), buttons, shots });
 }
 
 // ---- by hand: V1 and S1b's Samsung cases --------------------------------------------------------------------------------
