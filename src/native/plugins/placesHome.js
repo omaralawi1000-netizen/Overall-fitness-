@@ -71,7 +71,7 @@ uniform vec4 uNumV;                // x 1 = the digits' ink is dark (their veil 
 uniform vec4 uNumK;                // the page's small lights keep out of this rect (picture x0, y0, x1, y1)
 uniform vec2 uNumKa;               // x 1 = they do, y how far they fade back in (picture heights)
 uniform vec4 uNumMist;             // the place's own mist or horizon haze (DESIGN.md 9.6 point 6): its colour (linear), strength
-uniform vec3 uNumMY;               // device px from the top: the mist's full band (top, foot) and its ease; the haze's land top, 0, its ease
+uniform vec3 uNumMY;               // device px from the top: the mist's full band (top, foot) and its ease; the haze: 0, 0, its ease
 uniform vec2 uNumMH;               // x 1 = haze (it fades out along the far land, ending at depth y), 0 = mist
 uniform float uNumDA;              // 1 in the measuring pass of the picture: its alpha carries the depth
 uniform vec3 uMeas;                // the measuring passes: screen pixel = gl_FragCoord * (1 + z) + xy; all 0 on screen
@@ -134,9 +134,25 @@ const POST = `  if (uFrost.y > 0.0) {   // home frost: the scene blurred more an
 // them, the forest's mist turned white ink a grey of luminance 0.65, and the grade bent the veil away from what the check
 // had worked out. So the inks are what DESIGN.md 9.6 says (solid navy and white), and the veil is what the check predicts.
 const INK = `  if (uNumMist.w > 0.0 && uNum.x > 0.0) {   // the place's own mist (thick behind the text, easing out above and below) or
-    // its horizon haze (the far land toned toward the sky above it, easing in above the land, fading out along the far land)
-    float my = uRes.y - fc.y, mm = smoothstep(uNumMY.x - uNumMY.z, uNumMY.x, my);
-    mm *= uNumMH.x > 0.5 ? 1.0 - smoothstep(uNumMH.y, uNumMH.y + 0.08, dA) : 1.0 - smoothstep(uNumMY.y, uNumMY.y + uNumMY.z, my);
+    // its horizon haze: every land mass up to its own top, easing in over 40 dp above it (the nearest land straight below,
+    // found in 8 steps and placed between the two that straddle its edge), fading out along the far land by depth
+    float mm;
+    if (uNumMH.x > 0.5) {
+      float e = 1.0 - smoothstep(0.35, 0.85, texture(uAM, iA).r);
+      if (e < 1.0) {
+        vec2 dn = (coverUV(fc - vec2(0.0, 1.0), uImgAspect, uHz, gZoom * uPZ.x) - coverUV(fc, uImgAspect, uHz, gZoom * uPZ.x)) * uNumMY.z / 8.0;
+        float lp = e;
+        for (int i = 1; i <= 8; i++) {
+          float l = 1.0 - smoothstep(0.35, 0.85, texture(uAM, iA + dn * float(i)).r);
+          if (l >= 0.5) { float t = (float(i - 1) + clamp((0.5 - lp) / max(l - lp, 1e-3), 0.0, 1.0)) / 8.0; e = max(e, 1.0 - smoothstep(0.0, 1.0, t)); break; }
+          lp = l;
+        }
+      }
+      mm = e * (1.0 - smoothstep(uNumMH.y, uNumMH.y + 0.08, dA));
+    } else {
+      float my = uRes.y - fc.y;
+      mm = smoothstep(uNumMY.x - uNumMY.z, uNumMY.x, my) * (1.0 - smoothstep(uNumMY.y, uNumMY.y + uNumMY.z, my));
+    }
     col = numSrgb(mix(numLin(max(col, 0.0)), uNumMist.rgb, uNumMist.w * mm * uNum.x));
   }
   if (numKd + numKl > 0.0) {   // the veil: the place itself toned in linear light, following the letters
@@ -247,8 +263,9 @@ window.__homeTick = () => {
 // Each glyph gets its own veil, the least that reaches its aim (point 4); one ink for both first, a split only when no
 // single ink passes (point 3).
 const NUM_INK = { navy: [13 / 255, 26 / 255, 44 / 255], deep: [2 / 255, 5 / 255, 11 / 255], white: [1, 1, 1] };
-const NUM_MIST_MAX = 0.45, NUM_MIST_EASE = 160, NUM_HAZE_MAX = 0.30, NUM_HAZE_EASE = 40;   // the mist and haze: at most; how far they ease (dp)
-const NUM_AIM = [3.3, 4.8], NUM_PASS = [3.0, 4.5], NUM_CAP = 0.40, NUM_CAP_SMOOTH = 0.06, NUM_SMOOTH = 1.35;
+const NUM_MIST_MAX = 0.45, NUM_MIST_EASE = 160, NUM_HAZE_MAX = [0.30, 0.40], NUM_HAZE_EASE = 40;   // the mist; the haze at most
+// paling (under navy) and deepening (under white); how far they ease (dp)
+const NUM_AIM = [3.3, 4.8], NUM_PASS = [3.0, 4.5], NUM_CAP = 0.40, NUM_CAP_SMOOTH = 0.06, NUM_CAP_MID = 0.12, NUM_SMOOTH = 1.35;
 // the four ways to ink it, digits and label: one ink first, a split only as the fallback
 const NUM_OPT = [['navy', 'deep'], ['white', 'white'], ['navy', 'white'], ['white', 'deep']];
 const numLin = v => (v /= 255) <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4);
@@ -397,13 +414,15 @@ function numCells(pic, msk, B, N, r) {
     const land = new Uint8Array(n); for (let i = 0; i < n; i++) land[i] = msk[i * 4 + 1] % 8 >= 1 ? 1 : 0;
     C.land = land; C.haze = numHazeGround(pic, Y, land, w, h, B, glyphs, list);
   }
-  for (const G of glyphs) { G.smooth = G.grp === 1 && numSmooth(C, G); delete G.ix; }
+  for (const G of glyphs) { G.smooth = G.grp === 1 && numSmooth(C, G); G.mid = G.grp === 1 && numMid(C, G); delete G.ix; }
   return C;
 }
-// The ground of the horizon haze (point 6), for a number in front: the highest land under the digits; the deepest far land
-// under the text (the haze is full to there and fades out over 0.08 of depth beyond, along the land's own shape); the
-// sky 30-70 dp above that land, its median colour made quieter (half toward its grey; numHazeCol then moves it away from
-// the ink); and how much of the haze each cell gets.
+// The ground of the horizon haze (point 6), for a number in front: the deepest far land under the text (the haze is full
+// to there and fades out over 0.08 of depth beyond, along the land's own shape); the sky 30-70 dp above the highest land
+// under the digits, its median colour made quieter (half toward its grey; numHazeCol then moves it away from the ink);
+// and how much of the haze each cell gets: all of it on land, easing in over 40 dp above each land's own top (the
+// nearest land straight below, as the shader finds it; land below the box is not seen, and there the sky is the haze's
+// own colour near enough).
 function numHazeGround(pic, Y, land, w, h, B, glyphs, list) {
   const dg = list.filter(S => !S.grp); if (!dg.length) return null;
   const x0 = Math.min(...dg.map(S => S.x0)), x1 = Math.max(...dg.map(S => S.x1));
@@ -417,11 +436,17 @@ function numHazeGround(pic, Y, land, w, h, B, glyphs, list) {
   if (!pick[0].length) for (let x = 0; x < w; x++) { const i = (h - 1) * w + x; for (let c = 0; c < 3; c++) pick[c].push(NUM_LUT[pic[i * 4 + c]]); }
   let c = pick.map(a => { a.sort((p, q) => p - q); return a[a.length >> 1]; });
   const g = numLy(c); c = c.map(v => 0.5 * v + 0.5 * g);
-  const scr = row => B.y + (h - 1 - row) + 0.5, yT = scr(top) - 0.5, E = NUM_HAZE_EASE;
-  const sm = (a, b, x) => { const u = Math.min(1, Math.max(0, (x - a) / (b - a))); return u * u * (3 - 2 * u); };
+  const E = NUM_HAZE_EASE, sm = (a, b, x) => { const u = Math.min(1, Math.max(0, (x - a) / (b - a))); return u * u * (3 - 2 * u); };
   const m = new Float32Array(w * h);
-  for (let row = 0; row < h; row++) { const v = sm(yT - E, yT, scr(row)); if (v > 0) for (let x = 0; x < w; x++) { const i = row * w + x; m[i] = v * (1 - sm(dF, dF + 0.08, pic[i * 4 + 3] / 255)); } }
-  return { c, y: yT, dF, m };
+  for (let x = 0; x < w; x++) {   // rows are bottom up: walking up a column, the distance to the last land below
+    let last = -1e9;
+    for (let row = 0; row < h; row++) {
+      const i = row * w + x; if (land[i]) last = row;
+      const e = land[i] ? 1 : row - last < E ? 1 - sm(0, 1, (row - last) / E) : 0;
+      if (e > 0) m[i] = e * (1 - sm(dF, dF + 0.08, pic[i * 4 + 3] / 255));
+    }
+  }
+  return { c, dF, m };
 }
 // The ground the beech's mist is made of (point 6): between the label's top and the digits' foot (box rows), the mean
 // linear colour of the ground near its 90th luminance percentile (for navy ink) and near its 10th (white ink), and how
@@ -437,6 +462,11 @@ function numMistGround(pic, Y, w, foot, top, B) {
   const m = new Float32Array(h);
   for (let row = 0; row < h; row++) { const y = scr(row); m[row] = sm(y0 - E, y0, y) * (1 - sm(y1, y1 + E, y)); }
   return { hi, lo, y: [y0, y1], m, w };
+}
+// A label word's ground is mid-tone when its median luminance is 0.12 to 0.30: there neither ink has room (point 4)
+function numMid(C, G, Y = C.Y) {
+  const a = Float32Array.from(G.jx, j => Y[C.U[j]]), md = numKth(a, a.length, a.length >> 1);
+  return md >= 0.12 && md <= 0.30;
 }
 // A label word is over smooth sky when, after a flat gradient fitted across its own background is taken away, the 95th
 // and 5th percentiles of what is left (luminance + 0.05) are within 1.35 of each other (point 1)
@@ -489,15 +519,16 @@ function numGc(C, G, S, dd, ld, Ya, inkY) {
 }
 // One way to ink it: each glyph, digits first, then the label, takes the least veil (steps of 0.02) that reaches its aim;
 // if its cap allows only the pass, the least that passes; else its cap, and it fails. The cap is 0.40, and 0.06 under a
-// label word over smooth sky, for its own veil and any neighbour's spill. Neighbours' veils change a glyph's ground (in a
-// split they fight), so it goes round until nothing moves; then every glyph is scored on the final picture.
-function numFit(C, oi) {
-  const o = NUM_OPT[oi], dd = o[0] !== 'white', ld = o[1] !== 'white', S = new Float32Array(32), cap = new Float32Array(32).fill(NUM_CAP);
+// label word over smooth sky (0.12 where that sky is mid-tone), for its own veil and any neighbour's spill. Neighbours'
+// veils change a glyph's ground (in a split they fight), so it goes round until nothing moves; then every glyph is
+// scored on the final picture. cap0: other caps by glyph id (the beech's mist: none but a mid-tone label word's).
+function numFit(C, oi, cap0) {
+  const o = NUM_OPT[oi], dd = o[0] !== 'white', ld = o[1] !== 'white', S = new Float32Array(32), cap = cap0 ? cap0.slice() : new Float32Array(32).fill(NUM_CAP);
   for (const W of C.glyphs) if (W.smooth) {
-    const mx = new Float32Array(32);
+    const mx = new Float32Array(32), cs = W.mid ? NUM_CAP_MID : NUM_CAP_SMOOTH;
     for (const j of W.jx) for (let t = C.off[j]; t < C.off[j + 1]; t++) if (C.mv[t] > mx[C.mh[t]]) mx[C.mh[t]] = C.mv[t];
-    for (let h = 1; h < 32; h++) if (mx[h] > 0.01) cap[h] = Math.min(cap[h], NUM_CAP_SMOOTH / mx[h]);
-    cap[W.id] = Math.min(cap[W.id], NUM_CAP_SMOOTH);
+    for (let h = 1; h < 32; h++) if (mx[h] > 0.01) cap[h] = Math.min(cap[h], cs / mx[h]);
+    cap[W.id] = Math.min(cap[W.id], cs);
   }
   const c = G => numGc(C, G, S, dd, ld);
   for (let it = 0; it < 4; it++) {
@@ -547,7 +578,18 @@ function numMistFit(C, oi) {
   const top = Math.floor(NUM_MIST_MAX * 50 + 1e-6), reach = (v, lim) => C.glyphs.every((G, q) => v[q] >= lim[G.grp]);
   let m = -1, v;
   for (const lim of [NUM_AIM, NUM_PASS.map(x => x * 1.01)]) { for (let s = 0; s <= top; s++) { v = at(s / 50); if (reach(v, lim)) { m = s; break; } } if (m >= 0) break; }
-  if (m < 0) m = top;
+  if (m < 0) {   // the mist at its most and still short: a label word on mid-tone ground may take its 0.12 veil, nothing else
+    const k = top / 50, Y = C.Y.slice(), cap0 = new Float32Array(32);
+    for (let i = 0; i < Y.length; i++) Y[i] += (Ym - Y[i]) * k * M.m[(i / C.w) | 0];
+    const Cm = { ...C, Y, glyphs: C.glyphs.map(G => ({ ...G, smooth: false, mid: false })) };
+    for (const G of Cm.glyphs) if (G.grp && numMid(Cm, G)) cap0[G.id] = NUM_CAP_MID;
+    if (cap0.some(x => x)) {
+      const g = numFit(Cm, oi, cap0);
+      Object.assign(g, { hz: k, vMax: Math.max(g.vMax, k), mist: { c, k } }); g.dSum = 0;
+      return g;
+    }
+    m = top;
+  }
   v = at(m / 50);
   const k = m / 50, v0 = at(0), f = { oi, S: new Float32Array(32), split: false, lvl: 2, worst: Infinity, d: { c: Infinity, at: 0 }, l: { c: Infinity, at: 0 },
     dSum: 0, lSum: 0, hz: k, vMax: k, score: Infinity, per: {}, mist: { c, k } };
@@ -562,8 +604,14 @@ function numMistFit(C, oi) {
 // In front (point 6): the haze's colour moves away from the ink (a quarter toward white under navy, toward black under
 // white: by night it deepens a lit rock instead of greying dark land); the picture under the haze k; and the fit with
 // it: no haze if the ink (and veils over sky) reach the aims; else the least haze that does, else the least that passes,
-// else 0.30, and it fails. The ink needing less haze wins (point 3); a split never takes haze.
-const numHazeCol = (C, oi) => NUM_OPT[oi][0] !== 'white' ? C.haze.c.map(v => v + (1 - v) * 0.25) : C.haze.c.map(v => v * 0.75);
+// else its cap (0.30 paling under navy, 0.40 deepening under white), and it fails. The ink needing less haze wins (point
+// 3); a split takes it only where every glyph over the hazed land has the same ink, and the haze moves away from that.
+const numHazeCol = (C, dark) => dark ? C.haze.c.map(v => v + (1 - v) * 0.25) : C.haze.c.map(v => v * 0.75);
+function numHazeInk(C, oi) {   // the ink over the hazed land (true = dark), or null: none there, or both inks
+  const o = NUM_OPT[oi], inks = new Set();
+  for (const G of C.glyphs) for (const j of G.jx) { const i = C.U[j]; if (C.land[i] && C.haze.m[i] > 0.01 && C.cov[i] < 0.01) { inks.add(o[G.grp] !== 'white'); break; } }
+  return inks.size === 1 ? [...inks][0] : null;
+}
 function numHazeC(C, k, c) {
   if (!k || !C.haze) return C;
   const H = C.haze, Ym = numLy(c), Y = C.Y.slice();
@@ -571,13 +619,15 @@ function numHazeC(C, k, c) {
   return { ...C, Y };
 }
 function numHazeFit(C, oi) {
-  const memo = new Map(), top = Math.floor(NUM_HAZE_MAX * 50 + 1e-6), c = C.haze && numHazeCol(C, oi);
+  const dark = C.haze ? numHazeInk(C, oi) : null;
+  if (dark == null) return numFit(C, oi);
+  const memo = new Map(), top = Math.floor(NUM_HAZE_MAX[dark ? 0 : 1] * 50 + 1e-6), c = numHazeCol(C, dark);
   const fit = s => {
     if (memo.has(s)) return memo.get(s);
     const f = numFit(numHazeC(C, s / 50, c), oi); f.haze = s ? { c, k: s / 50 } : null;
     f.vMax = Math.max(f.vMax, s / 50); f.hz = s / 50; memo.set(s, f); return f;
   };
-  if (!C.haze || fit(0).lvl === 2) return fit(0);
+  if (fit(0).lvl === 2) return fit(0);
   // the pass with 1 % over it, as the veils take it (the drawn frame rounds)
   const at = (f, lv) => lv === 2 ? f.lvl === 2 : f.lvl >= 1 && C.glyphs.every(G => f.per[G.id] >= NUM_PASS[G.grp] * 1.01);
   const least = lv => { if (!at(fit(top), lv)) return null; let lo = 0, hi = top; while (hi - lo > 1) { const m = (lo + hi) >> 1; if (at(fit(m), lv)) hi = m; else lo = m; } return at(fit(0), lv) ? fit(0) : fit(hi); };
@@ -588,14 +638,14 @@ function numHazeFit(C, oi) {
 // the other needs + 0.10; a better choice must hold 2 s before it replaces a passing one; a failing one goes at once.
 function numChoose(C, N, now) {
   const fit = C.mist ? numMistFit : C.haze ? numHazeFit : numFit, F = [fit(C, 0), fit(C, 1)];
-  if (!C.mist && !F.some(f => f.lvl)) F.push(numFit(C, 2), numFit(C, 3));   // a split never takes haze
+  if (!C.mist && !F.some(f => f.lvl)) F.push(fit(C, 2), fit(C, 3));   // numHazeFit: a split's haze only under one ink
   const r = x => Math.round(x * 50);
   const key = f => f.lvl ? [f.split ? 1 : 0, f.vMax > 0 ? 1 : 0, r(f.hz || 0), r(f.dSum), r(f.lSum), f.lvl === 2 ? 0 : 1, -f.score] : [2, -f.worst, 0, 0, 0, 0, 0];
   const cmp = (a, b) => { const x = key(a), y = key(b); for (let i = 0; i < x.length; i++) if (x[i] !== y[i]) return x[i] - y[i]; return 0; };
   F.sort(cmp);
   const best = F[0]; best.all = F;
   if (N && N.opt != null && !N.free) {
-    const h = F.find(f => f.oi === N.opt) || (N.opt >= 2 ? numFit : fit)(C, N.opt);
+    const h = F.find(f => f.oi === N.opt) || fit(C, N.opt);
     if (h === best) { N.cand = null; return h; }
     if (h.lvl) {
       if (h.lvl === 2 && (!h.split || best.split) && h.vMax <= best.vMax + 0.10 + 1e-6) { N.cand = null; return h; }
@@ -611,7 +661,7 @@ function numApply(N, f, C, now) {
   N.st.set(f.S);
   const fog = f.mist || f.haze;
   if (fog) {
-    N.fogC = fog.c; N.fogY = f.mist ? [C.mist.y[0], C.mist.y[1], NUM_MIST_EASE] : [C.haze.y, 0, NUM_HAZE_EASE]; N.fogD = f.haze ? C.haze.dF : 0;
+    N.fogC = fog.c; N.fogY = f.mist ? [C.mist.y[0], C.mist.y[1], NUM_MIST_EASE] : [0, 0, NUM_HAZE_EASE]; N.fogD = f.haze ? C.haze.dF : 0;
     if (cut || N.mk == null) { N.mk = fog.k; N.mkS = 0; } else N.mkS = Math.abs(fog.k - N.mk);
     N.mkT = fog.k;
   } else if (N.mkT) { N.mkS = N.mk || 0; N.mkT = 0; }
@@ -984,7 +1034,7 @@ window.__numCheck = async specs => {
       const pred = f.per[G.id], drawn = numGc(C, G, null, dd, ld, Ya, inkY[G.grp]);
       if (drawn < NUM_PASS[G.grp]) under.push(g(G.id));
       let vmx = 0; if (G.smooth) for (const j of G.jx) { const i = C.U[j] * 4; vmx = Math.max(vmx, vei[i], vei[i + 1]); }
-      if (G.smooth) smoothV = Math.max(smoothV, vmx / 255);
+      if (G.smooth) smoothV = Math.max(smoothV, vmx / 255 - (G.mid ? NUM_CAP_MID - NUM_CAP_SMOOTH : 0));   // over a mid-tone sky, 0.12 reads as 0.06
       glyphs[G.id] = [g(G.id), r(f.S[G.id]), r(pred), r(drawn), G.smooth ? 1 : 0];
     }
     const land = N.land;

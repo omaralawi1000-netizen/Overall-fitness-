@@ -54,7 +54,7 @@ describe('places home patch', () => {
     const out = patchPlaces(STUB);
     // the measuring passes map each small cell to its screen pixel; on screen (uMeas 0) fc is the pixel itself
     expect(out).toContain('vec2 fc = gl_FragCoord.xy * (1.0 + uMeas.z) + uMeas.xy;');
-    expect(out).toContain('const NUM_AIM = [3.3, 4.8], NUM_PASS = [3.0, 4.5], NUM_CAP = 0.40, NUM_CAP_SMOOTH = 0.06, NUM_SMOOTH = 1.35;');
+    expect(out).toContain('const NUM_AIM = [3.3, 4.8], NUM_PASS = [3.0, 4.5], NUM_CAP = 0.40, NUM_CAP_SMOOTH = 0.06, NUM_CAP_MID = 0.12, NUM_SMOOTH = 1.35;');
     // the label's dark ink is a deeper navy; one ink for both first, a split only as the fallback
     expect(out).toContain('navy: [13 / 255, 26 / 255, 44 / 255], deep: [2 / 255, 5 / 255, 11 / 255], white: [1, 1, 1]');
     expect(out).toContain("const NUM_OPT = [['navy', 'deep'], ['white', 'white'], ['navy', 'white'], ['white', 'deep']];");
