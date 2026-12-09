@@ -672,6 +672,7 @@ function numAux(N) {
   gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
   gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, H, W, H, gl.RGBA, gl.UNSIGNED_BYTE, out);
   N.gn = {}; for (const g of gl0) N.gn[g.id] = g.text;
+  if (L.chev) N.gn[31] = "›";   // the chevron: read with the last word, but the land rule names it
   N.lastW = Math.max(0, ...gl0.filter(g => g.grp).map(g => g.id));
   // the veil shapes, each in its own small box on the text (CSS px)
   const s = N.mc || (N.mc = document.createElement('canvas')), t = N.mt || (N.mt = document.createElement('canvas'));
@@ -804,7 +805,7 @@ window.__num = async o => {   // places number (see the app's plugins/placesHome
   const at = (fixed && fixed.place != null ? fixed.place : state.at || 0) % PLACES.length;
   const N = numLayout(o, cur, ok, PLACES[at], ready(at));
   numLift(N, PLACES[at]);
-  N.place = state.at || 0;
+  N.place = at;
   window.__numS = N;
   const s = N.scr;
   numPost({ numRect: { x: s.x, y: s.y, w: s.w, h: s.h }, fonts: ok });
