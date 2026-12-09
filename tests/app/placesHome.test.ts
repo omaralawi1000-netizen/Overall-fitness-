@@ -61,12 +61,15 @@ describe('places home patch', () => {
     expect(out).toContain('window.__numCheck = async specs =>');
     // its inks and veils go on after the weather and the grade, which would turn white ink grey
     expect(out.indexOf('col = mix(col, mix(uNumC.rgb, uNumL.rgb, numL), numA);')).toBeGreaterThan(out.indexOf('col = weather('));
-    // the number never changes size; where land rises through its room (the Faroe cliff) it stands in front of the far land,
-    // and a value with a decimal point may lift until the point clears the land
-    expect(out).toContain('NUM_FRONT = ["fa"]');
+    // the number never changes size; each place has one placement for every value (behind with one lift, in front, or
+    // Faroe's split by depth), from the PC's table
+    expect(out).toMatch(/NUM_PLACE = \{("[a-z]{2}":\[[012],\d+\],?){13}\}/);
     expect(out).not.toContain('NUM_PX');
     expect(out).toContain('1.0 - smoothstep(0.22, 0.30, textureLod(uAD, iA, 1.0).r)');
-    expect(out).toContain('NUM_LIFT_DOT = 0.30');
+    expect(out).toContain('NUM_LIFT_MAX = 0.30');
+    // the page reads as UTF-8 (its label's middle dot), and a word's veil stops at the middle of the gap
+    expect(out.startsWith('<meta charset="utf-8">')).toBe(true);
+    expect(out).toContain('const fade = new Map();');
   });
 
   it("keeps the page's stars, moon and moving lights clear of the number (9.6 point 5)", () => {

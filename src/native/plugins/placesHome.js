@@ -154,7 +154,7 @@ const DRAW = `  window.__homeTick && window.__homeTick();
   { const F = window.__frostS; gl.uniform3f('uFrost', F ? F.y : 1, F ? F.a : 0, window.devicePixelRatio || 1); }
   if (window.__numS && window.__numS.t && window.__numS.vis > 0.002) {
     const N = window.__numS;
-    gl.uniform4f('uNumR', N.r[0], N.r[1] + N.drop + (N.roll && N.roll.dy ? N.roll.dy * (1 - (N.roll.e || 0)) : 0), N.r[2], N.r[3]);
+    gl.uniform4f('uNumR', N.r[0], N.r[1] + N.drop, N.r[2], N.r[3]);
     gl.uniform4f('uNum', N.vis, 0, pl.skyless ? 1 : 0, N.front || 0);
     numInkU(N);
     gl.activeTexture(gl.TEXTURE11); var numPrev = gl.getParameter(gl.TEXTURE_BINDING_2D);
@@ -172,11 +172,18 @@ const DRAW = `  window.__homeTick && window.__homeTick();
 // its mask (6 Dec 2026). The page's hz is the horizon line (water, the far edge of the ground), not this skyline.
 const SKYLINE = { ba: 0.495, bf: 0.45, rb: 0.608, fa: 0.478, ve: 0.454, me: 0.413, gs: 0.412, cl: 0.509, al: 0.456, du: 0.400,
   sf: 0.442, tr: 0.347, ci: 0.500 };   // ci raised from its median 0.537 so only the tower tips touch the number (home frames, 8 Dec)
-// Where land rises through the number's room (the Faroe cliff; DESIGN.md 9.6 point 6) the number stands in front of it at
-// its normal size: there only land the depth map puts near (the grass below the cliff, the sea) hides its foot.
-const FRONT = ['fa'];
+// Each place's one placement (DESIGN.md 9.6 point 6), decided on the PC over every value the stories can show (each glyph
+// layout and the longest value of each story, EN and DA), 360 and 412 dp wide, the whole drift, text size 1.0 and 1.3:
+// [0, lift]: behind the land, the foot sunk 0.18 of the digits' height and the whole number lifted \`lift\` dp, the same
+// for every value; [2, 0]: in front of the land, the foot where the sink would put it; [1, 0]: split (Faroe), in front of
+// the cliff and behind the near land below it, as the depth map tells them apart. Redone when a photo or mask changes
+// (docs/native-app.md has the run).
+// Run 9 Dec (8 values, 2 widths, 2 text sizes; the cap is 29 dp for the 150 dp numbers): behind only where every value
+// clears within it; the Danish comma's tail is what most often needs more. The beech forest has no sky: always in front.
+const PLACE = { ba: [2, 0], bf: [0, 0], rb: [2, 0], fa: [2, 0], ve: [2, 0], me: [2, 0], gs: [2, 0], cl: [2, 0], al: [2, 0],
+  du: [2, 0], sf: [0, 26], tr: [2, 0], ci: [0, 6] };
 
-const API = `const NUM_SKYLINE = ${JSON.stringify(SKYLINE)}, NUM_FRONT = ${JSON.stringify(FRONT)};
+const API = `const NUM_SKYLINE = ${JSON.stringify(SKYLINE)}, NUM_PLACE = ${JSON.stringify(PLACE)};
 // Geist, copied next to the page by withPlaces (fonts/); the system face if it can't load.
 const numFaces = () => window.__numFonts || (window.__numFonts = Promise.all([
   ['AvenNum', 'Geist_200ExtraLight'], ['AvenUnit', 'Geist_400Regular'], ['AvenLabel', 'Geist_500Medium'],
@@ -204,7 +211,7 @@ window.__homeTick = () => {
   if (eased) numVeilTex(N);
   if (N.roll) {
     const p = Math.min(1, (now - N.roll.t0) / 380), e = 1 - Math.pow(1 - p, 3);
-    numPaint(N, N.roll.from, e); N.roll.e = e;
+    numPaint(N, N.roll.from, e);
     if (p >= 1) { N.roll = null; N.due = 0; N.fast = now + 1500; }   // a new value: read at once
   }
   if (N.leaving && N.rise.x === 0) {
@@ -529,7 +536,7 @@ function numVeilTex(N) {
 // Point 6, from a measuring pass: how much of each glyph's full height the land hides (a row is hidden when less than half
 // of its strokes there show), whether a glyph's identifying stroke shows (the bottom turn of 2, 3, 5, 6, 8, 9 and 0, the
 // tail of g) and whether a decimal point shows whole. mg: the land raised by mg CSS px.
-const NUM_TURN = '2356890', NUM_LIFT_DOT = 0.30;
+const NUM_TURN = '2356890', NUM_LIFT_MAX = 0.30;
 function numLandOf(N, msk, B, mg) {
   const w = B.w, h = B.h, n = w * h, sh = new Uint8Array(n), sd = new Uint8Array(n), md = Math.max(mg, 2);
   for (let x = 0; x < w; x++) {   // shown: open, and with no land within mg cells under it (rows are read bottom up); the
@@ -573,30 +580,13 @@ function numLand(N, pl, mg) {
   gl.uniform2f('uDrift', keep[0], keep[1]);
   return R;
 }
-// The number's foot sinks 0.18 of the digits' height behind the skyline. Where the land rises higher under a glyph, the
-// whole number lifts in whole CSS px until it keeps the land rules at every drift position, by at most its sink; if even
-// that can't, the placement fails (the check's defect). Set once per place, value, size and screen: it never steps up and
-// down while the place drifts.
-const numLiftMemo = new Map();
+// The place's one lift (point 6): the whole number up \`liftP\` dp, the same for every value. report (the check): the land
+// rules where it stands, and a failed placement if they don't hold or the lift is over 0.30 of these digits' height.
 function numLift(N, pl, mg, report) {
-  const base = N.r[1], max = Math.floor((N.gn[15] ? NUM_LIFT_DOT : N.sink) * N.lay.nH / N.lay.k);   // a value with a point lifts further
-  const key = [pl.prefix, N.o.label, N.o.parts.map(p => p.t ?? p.u).join('|'), N.lay.px, N.lay.fs, innerWidth, innerHeight, mg || 0].join('/');
-  let hit = numLiftMemo.get(key);
-  if (!hit) {
-    const at = l => { N.r[1] = base - l * N.px1; return numLand(N, pl, mg || 0).ok; };
-    hit = { L: 0, fail: false, front: N.front };
-    if (!at(0)) {
-      if (at(max)) { let lo = 0, hi = max; while (hi - lo > 1) { const m = (lo + hi) >> 1; if (at(m)) hi = m; else lo = m; } hit.L = hi; }
-      else {   // land rises through the number's room beyond the lift: it stands in front of that land (9.6 point 6), at its
-        N.front = hit.front = 2;   // normal size and place; where no mask tells the near land apart, in front of all of it
-        if (!at(0)) hit = { L: max, fail: true, front: 2 };
-      }
-    }
-    numLiftMemo.set(key, hit);
-  }
-  N.lift = hit.L; N.placeFail = hit.fail; N.front = hit.front; N.r[1] = base - hit.L * N.px1; N.toScr();
-  if (report && !hit.land) hit.land = numLand(N, pl, mg || 0);   // the check's record of the land rules where it stands
-  N.land = hit.land;
+  N.lift = N.liftP || 0; N.r[1] -= N.lift * N.px1; N.toScr();
+  if (!report) return;
+  N.land = numLand(N, pl, mg || 0);
+  N.placeFail = !N.land.ok || N.lift > Math.floor(NUM_LIFT_MAX * N.lay.nH / N.lay.k);
 }
 // Point 5: the page's own small lights stay clear of the text's box. Called as the page sets a place's moon: stars and
 // moving lights none within 12 dp of the box (and 2 dp for a star's own size), fading back over 3 dp; the moon moved along
@@ -685,6 +675,19 @@ function numAux(N) {
   // the veil shapes, each in its own small box on the text (CSS px)
   const s = N.mc || (N.mc = document.createElement('canvas')), t = N.mt || (N.mt = document.createElement('canvas'));
   N.gm = {};
+  // a label word's veil fades to nothing across the gap to its neighbour, zero at the gap's middle (point 4): each word's
+  // ink from left to right (CSS px), the chevron with the last word
+  const sx = s.getContext('2d'), ext = new Map();
+  for (const g of gl0.filter(g => g.grp)) {
+    sx.setTransform(1, 0, 0, 1, 0, 0); sx.font = g.font; sx.letterSpacing = '0px'; const m = sx.measureText(g.text);
+    ext.set(g, [(g.x - m.actualBoundingBoxLeft) / k, (g.chev ? L.chev.x + 3.2 * L.fs * k : g.x + m.actualBoundingBoxRight) / k]);
+  }
+  const fade = new Map();
+  for (const g of ext.keys()) {
+    const [l, r] = ext.get(g), row = [...ext.keys()].filter(q => q !== g && q.y === g.y);
+    const lt = row.map(q => ext.get(q)[1]).filter(v => v <= l), rt = row.map(q => ext.get(q)[0]).filter(v => v >= r);
+    fade.set(g, [lt.length ? [(l + Math.max(...lt)) / 2, l] : null, rt.length ? [(r + Math.min(...rt)) / 2, r] : null]);
+  }
   for (const g of gl0) {
     const r = g.grp ? 5 : 9, sig = g.grp ? 4 : 9, e = r + 3 * sig + 2;
     let sg = s.getContext('2d'); sg.setTransform(1, 0, 0, 1, 0, 0); sg.font = g.font; sg.letterSpacing = g.ls + 'px';
@@ -703,6 +706,13 @@ function numAux(N) {
     tg.clearRect(0, 0, w, h); tg.filter = 'blur(' + sig + 'px)'; tg.drawImage(s, 0, 0); tg.filter = 'none';
     const d = tg.getImageData(0, 0, w, h).data, A = new Float32Array(w * h);
     for (let i = 0; i < A.length; i++) A[i] = d[i * 4 + 3] / 255;
+    const fd = fade.get(g);
+    if (fd) for (let x = 0; x < w; x++) {
+      const X = x0 + x + 0.5, [fl, fr] = fd;
+      const f = Math.min(fl ? Math.min(1, Math.max(0, (X - fl[0]) / Math.max(0.5, fl[1] - fl[0]))) : 1,
+        fr ? Math.min(1, Math.max(0, (fr[0] - X) / Math.max(0.5, fr[0] - fr[1]))) : 1);
+      if (f < 1) for (let y = 0; y < h; y++) A[y * w + x] *= f;
+    }
     N.gm[g.id] = { x: x0, y: y0, w, h, a: A, grp: g.grp };
   }
   if (N.sv) numVeilTex(N);
@@ -762,7 +772,8 @@ function numLayout(o, cur, ok, pl, tx) {
   if (!rolls) { cv.width = Math.ceil(right + pad); cv.height = Math.ceil(top + nA + pad); }
   else { cv.width = Math.max(cv.width, Math.ceil(right + pad)); }   // while rolling, never narrower than the old text
   const N = cur || { t: gl.createTexture(), cv, rise: { x: 0, v: 0 }, opt: null, sv: new Float32Array(32), st: new Float32Array(32), sr: new Float32Array(32), ready: false, layN: 0 };
-  N.o = o; N.skyless = !!pl.skyless; N.front = NUM_FRONT.includes(pl.prefix) ? 1 : 0; N.leaving = false; N.next = null; N.op = o.op ?? 1;
+  N.o = o; N.skyless = !!pl.skyless; { const P = o.at || NUM_PLACE[pl.prefix] || [0, 0]; N.front = pl.skyless ? 0 : P[0]; N.liftP = P[1]; }
+  N.leaving = false; N.next = null; N.op = o.op ?? 1;   // (o.at: a placement tried by the placement search)
   N.lay = { k, fs, px, items, chev, top, nH: nA }; N.padC = pad; N.sink = o.sink ?? 0.18;
   // three bands: the text; its glyphs' ids; the veils at one texel per CSS px
   const wc = Math.ceil(cv.width / k), hc = Math.ceil(cv.height / k) + 1;
@@ -811,10 +822,8 @@ window.__num = async o => {   // places number (see the app's plugins/placesHome
   if (cur && !same) { cur.next = o; cur.leaving = true; return null; }   // the old one sinks first, then this one rises
   const ok = await numFaces();
   const at = (fixed && fixed.place != null ? fixed.place : state.at || 0) % PLACES.length;
-  const y0 = cur && same ? cur.r[1] : null;
   const N = numLayout(o, cur, ok, PLACES[at], ready(at));
   numLift(N, PLACES[at]);
-  if (y0 != null && N.roll && Math.abs(y0 - N.r[1]) > 1e-7) N.roll.dy = y0 - N.r[1];   // a new lift rides the roll (9.4)
   N.place = at;
   window.__numS = N;
   const s = N.scr;
