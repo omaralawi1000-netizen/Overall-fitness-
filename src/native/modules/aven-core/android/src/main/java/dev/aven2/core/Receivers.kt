@@ -42,11 +42,15 @@ class CoreReceiver : BroadcastReceiver() {
   }
 }
 
-/** A phone restart, or the app updated over the top: ways back in. */
+/**
+ * A phone restart, or the app updated over the top: ways back in. "Boot completed" also arrives without a restart
+ * (seen on his phone right after the app's data was cleared), so it goes through `repair`, which compares the boot
+ * count and holds the core's lock, rather than straight to the paused notice.
+ */
 class BootReceiver : BroadcastReceiver() {
   override fun onReceive(context: Context, intent: Intent) {
     when (intent.action) {
-      Intent.ACTION_BOOT_COMPLETED -> Core.afterBoot(context)
+      Intent.ACTION_BOOT_COMPLETED -> Core.repair(context, "phone started")
       Intent.ACTION_MY_PACKAGE_REPLACED -> Core.repair(context, "app updated")
     }
   }

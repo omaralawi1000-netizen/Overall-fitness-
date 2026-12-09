@@ -1,0 +1,271 @@
+// Stage 0, checkpoint 3: the workout core's proofs on Omar's phone (MASTER-PLAN.md section 9: S1d, S1e, P1, the
+// Samsung cases of S1b, and the log for V1). Every run needs his yes. It only ever touches the test app
+// (dev.aven2.test, its own id and key): never Aven 2, never his lock settings. What it fakes for a test (battery
+// unplugged, deep idle) it always puts back.
+//   node tools/native-app/phone-proof.mjs <serial> install <test.apk>
+//   node tools/native-app/phone-proof.mjs <serial> run <idle|clock|awake> <normal|deep-idle|unplugged> [rests, e.g. 60,90,120]
+//   node tools/native-app/phone-proof.mjs <serial> p1            the lock screen: what shows, which buttons work locked
+//   node tools/native-app/phone-proof.mjs <serial> rest <sec>    start a workout and Done set 1 (for V1 and S1b by hand)
+//   node tools/native-app/phone-proof.mjs <serial> check         timings, processes and the notification of the last workout
+//   node tools/native-app/phone-proof.mjs <serial> force-stop    S1b's force stop, by script
+// Records go to D:\aven2-build\proofs\phone-proof-*.json.
+import { spawnSync } from 'node:child_process';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+
+const SDK = process.env.ANDROID_HOME || join(process.env.LOCALAPPDATA || '', 'Android', 'Sdk');
+const ADB = join(SDK, 'platform-tools', 'adb.exe');
+const PKG = 'dev.aven2.test';
+const OUT = process.env.AVEN_PROOF_DIR || 'D:\\aven2-build\\proofs';
+const [serial, gate, ...args] = process.argv.slice(2);
+if (!serial || !gate) { console.error('Usage: see the top of phone-proof.mjs.'); process.exit(1); }
+mkdirSync(OUT, { recursive: true });
+const LAST = join(OUT, 'phone-proof-last-workout.txt');
+
+const sleep = (ms) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+function adb(...a) {
+  const r = spawnSync(ADB, ['-s', serial, ...a], { encoding: 'utf8', timeout: 120_000 });
+  return (r.stdout || '') + (r.stderr || '');
+}
+const sh = (cmd) => adb('shell', cmd).trim();
+const q = (s) => `'${String(s).replaceAll("'", "'\\''")}'`;
+function door(method, arg) {
+  let out = '';
+  for (let i = 0; i < 4 && !/json=/.test(out); i++) {
+    if (i) { adb('reconnect'); sleep(3000); }
+    out = sh(`content call --uri content://${PKG}.coretest --method ${method}${arg === undefined ? '' : ` --arg ${q(arg)}`}`);
+  }
+  const m = out.match(/json=([\s\S]*)\}\]\s*$/);
+  if (!m) throw new Error(`door ${method}: ${out}`);
+  return m[1] === 'null' ? null : JSON.parse(m[1]);
+}
+let n = 0;
+const send = (w, command, params, forRev, source = 'screen') =>
+  door('send', JSON.stringify({ requestId: `p${Date.now()}-${n++}`, command, source, workoutId: w, forRev, params }));
+const pid = (name) => sh(`pidof ${name}`) || null;
+const procs = () => ({ app: pid(PKG), core: pid(`${PKG}:core`) });
+const phone = () => ({
+  charging: /mCharging=true/.test(sh('dumpsys deviceidle')),
+  power: (sh('dumpsys battery').match(/(AC|USB|Wireless) powered: true/) || [null, 'none'])[1],
+  battery: Number((sh('dumpsys battery').match(/level: (\d+)/) || [])[1]),
+  wakefulness: (sh('dumpsys power').match(/mWakefulness=(\w+)/) || [])[1],
+  idle: (sh('dumpsys deviceidle').match(/mState=(\w+)/) || [])[1],
+  keyguard: /isKeyguardShowing=true/.test(sh('dumpsys window')),
+  android: sh('getprop ro.build.version.release'), oneui: sh('getprop ro.build.version.oneui'), build: sh('getprop ro.build.display.id'),
+});
+
+const results = [];
+const check = (name, ok, detail) => {
+  results.push({ name, ok: !!ok, detail });
+  console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${detail === undefined ? '' : `  ${typeof detail === 'string' ? detail : JSON.stringify(detail)}`}`);
+};
+const note = (name, detail) => { results.push({ name, note: true, detail }); console.log(`NOTE  ${name}  ${JSON.stringify(detail)}`); };
+
+/** A workout of one exercise per set, so each rest can have its own length (rests between sets, in seconds). */
+const setsFor = (rests) => [...rests, 0].map((r, i) => ({ id: `s${i + 1}`, slotId: `x${i}`, exerciseId: `test-${i}`, exercise: `Test ${i + 1}`,
+  type: 'working', plan: { kg: 50 + 5 * i, reps: 8 }, restSec: r }));
+
+function startWorkout(tag, rests, autoNext) {
+  sh(`am force-stop ${PKG}`);
+  sh(`pm clear ${PKG}`);
+  sh(`pm grant ${PKG} android.permission.POST_NOTIFICATIONS`);
+  sleep(3000); // Android sends a cleared app "boot completed": let it land before the workout exists
+  // a workout starts from the open app, which is what lets the core start its foreground service
+  sh(`am start -W -n ${PKG}/dev.aven2.app.MainActivity`);
+  sleep(4000);
+  const w = `${tag}-${Date.now()}`;
+  const a = send(w, 'workout.start', { title: 'Test workout', sets: setsFor(rests) }, 0);
+  if (a.status !== 'accepted') throw new Error(`start: ${JSON.stringify(a)}`);
+  door('autoNext', String(autoNext));
+  sleep(1500);
+  sh('input keyevent KEYCODE_HOME');
+  sleep(1500);
+  sh(`am kill ${PKG}`); // the app's process (its JavaScript) goes; the core's, holding the workout service, stays
+  sleep(1000);
+  writeFileSync(LAST, w);
+  return w;
+}
+
+/**
+ * Per rest: when it was due (the Done's alarm), when the core woke for it (the rest.alarm step), and when it asked
+ * Android to sound and buzz (its log). The 2-second bar is measured on the asking, as the plan says.
+ */
+function timings(w) {
+  const lines = door('lines', w);
+  const log = door('log', '0');
+  return lines.filter((l) => l.command === 'set.done' && l.effect?.arm).map((l) => {
+    const { ticket, atMono } = l.effect.arm;
+    const woke = lines.find((x) => x.command === 'rest.alarm' && x.effect?.rest?.ticket === ticket);
+    const asked = log.find((x) => x.what === `asked Android to alert for ${ticket}`);
+    return {
+      set: l.effect.setId, dueMono: atMono, by: woke ? String(woke.requestId).split(':')[0] : null,
+      wokeMs: woke ? woke.atMono - atMono : null, askedMs: asked ? asked.atMono - atMono : null,
+      ok: !!asked && asked.atMono - atMono >= 0 && asked.atMono - atMono <= 2000,
+    };
+  });
+}
+
+function save(name, extra = {}) {
+  const file = join(OUT, `phone-proof-${name}-${new Date().toISOString().replace(/[:.]/g, '-')}.json`);
+  writeFileSync(file, JSON.stringify({ serial, gate: name, at: new Date().toISOString(), results, ...extra }, null, 2));
+  console.log(`\n${results.filter((r) => r.ok).length} of ${results.filter((r) => !r.note).length} checks passed. Record: ${file}`);
+}
+
+// ---- install: the test build only ----------------------------------------------------------------------------------
+function install(apk) {
+  const rec = apk && existsSync(apk.replace(/\.apk$/, '.json')) ? JSON.parse(readFileSync(apk.replace(/\.apk$/, '.json'), 'utf8')) : null;
+  const id = rec && (rec.appId || rec.applicationId || rec.id);
+  if (!rec || !JSON.stringify(rec).includes(`"${PKG}"`)) throw new Error(`Only the test build (${PKG}) goes on his phone; its record says ${id}.`);
+  const r = adb('install', '-r', apk);
+  check('the test build installs (its own id, never Aven 2)', /Success/.test(r), r.trim().split('\n').at(-1));
+  sh(`pm grant ${PKG} android.permission.POST_NOTIFICATIONS`);
+  note('exact alarms', { wake: door('wake'), appop: sh(`appops get ${PKG} SCHEDULE_EXACT_ALARM`),
+    declared: (sh(`dumpsys package ${PKG}`).match(/android\.permission\.\w*EXACT_ALARM[^\n]*/g) || []) });
+  note('phone', phone());
+  save('install');
+}
+
+// ---- S1d / S1e: a run of rests, nothing talking to the phone until it is over -----------------------------------------
+function run(method, condition, restsArg = '60,90,120,60,90,120') {
+  if (!['idle', 'clock', 'awake'].includes(method)) throw new Error('method: idle, clock or awake');
+  if (!['normal', 'deep-idle', 'unplugged'].includes(condition)) throw new Error('condition: normal, deep-idle or unplugged');
+  const rests = restsArg.split(',').map(Number);
+  const before = phone();
+  if (condition === 'unplugged' && before.charging) throw new Error('The phone is charging: S1e needs it off the charger.');
+  door('wake', method);
+  const w = startWorkout(`run-${method}-${condition}`, rests, rests.length - 1);
+  const d = send(w, 'set.done', { setId: 's1' }, 1);
+  if (d.status !== 'accepted') throw new Error(`Done: ${JSON.stringify(d)}`);
+  sh('input keyevent KEYCODE_SLEEP');
+  let faked = false;
+  try {
+    if (condition === 'deep-idle') {
+      faked = true;
+      sh('dumpsys battery unplug');
+      note('forced deep idle', sh('dumpsys deviceidle force-idle'));
+    }
+    sleep(1500);
+    note('at the start', { ...phone(), ...procs() });
+    const total = rests.reduce((a, b) => a + b, 0) * 1000 + 20_000;
+    console.log(`Running ${rests.length} rests (${Math.round(total / 60000)} min). Nothing talks to the phone until then.`);
+    sleep(total);
+  } finally {
+    if (faked) { sh('dumpsys deviceidle unforce'); sh('dumpsys battery reset'); }
+  }
+  const t = timings(w);
+  for (const r of t) check(`${method}, ${condition}: rest after ${r.set} asked to alert within 2 s`, r.ok, r);
+  check(`${method}, ${condition}: all ${rests.length} rests ended`, t.length === rests.length && t.every((r) => r.askedMs !== null), { ended: t.filter((r) => r.askedMs !== null).length });
+  note('after', { ...phone(), ...procs() });
+  save(`run-${method}-${condition}`, { method, condition, rests, before, timings: t, log: door('log', '0') });
+}
+
+// ---- P1: the lock screen ----------------------------------------------------------------------------------------------
+function shot(name) {
+  const file = join(OUT, `phone-proof-p1-${name}.png`);
+  const r = spawnSync(ADB, ['-s', serial, 'exec-out', 'screencap', '-p'], { maxBuffer: 64 << 20, timeout: 60_000 });
+  writeFileSync(file, r.stdout);
+  return file;
+}
+function screen() {
+  sh('uiautomator dump /sdcard/aven-ui.xml');
+  const xml = sh('cat /sdcard/aven-ui.xml');
+  sh('rm /sdcard/aven-ui.xml');
+  return [...xml.matchAll(/<node [^>]*?text="([^"]*)"[^>]*?content-desc="([^"]*)"[^>]*?bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/g)]
+    .map((m) => ({ text: m[1] || m[2], x: (Number(m[3]) + Number(m[5])) >> 1, y: (Number(m[4]) + Number(m[6])) >> 1 }));
+}
+function notification() {
+  const dump = sh('dumpsys notification --noredact');
+  const i = dump.search(new RegExp(`pkg=${PKG.replaceAll('.', '\\.')} user=\\S+ id=1 `));
+  if (i < 0) return null;
+  const block = dump.slice(i, i + 8000).split(/\n\s{4}NotificationRecord\(/)[0];
+  return {
+    actions: [...block.matchAll(/\[\d+\] "([^"]+)" ->/g)].map((m) => m[1]), promoted: /PROMOTED_ONGOING/.test(block),
+    lockScreen: /\bvis=PUBLIC\b/.test(block), countdown: /android\.chronometerCountDown=Boolean \(true\)/.test(block),
+  };
+}
+function p1() {
+  const w = startWorkout('p1', [90, 90, 90], 0);
+  sh('input keyevent KEYCODE_HOME');
+  send(w, 'set.done', { setId: 's1' }, 1);
+  sleep(1500);
+  sh('input keyevent KEYCODE_SLEEP');
+  sleep(2500);
+  sh('input keyevent KEYCODE_WAKEUP');
+  sleep(2500);
+  const ph = phone();
+  check('P1: the phone is locked (lock screen showing)', ph.keyguard, ph);
+  const nf = notification();
+  check('P1: Android holds the workout notification, public on the lock screen', nf?.lockScreen, nf);
+  note('promoted as a Live Update', nf?.promoted);
+  const first = shot('lock');
+  const onLock = screen().filter((x) => x.text);
+  note('lock screen as the screen reader sees it (texts)', onLock.map((x) => x.text));
+  // open the shade over the lock screen, where the buttons are
+  sh('input swipe 720 20 720 1800 300');
+  sleep(2000);
+  const shade = shot('shade');
+  const nodes = screen();
+  note('shade over the lock screen (texts)', nodes.filter((x) => x.text).map((x) => x.text));
+  const buttons = {};
+  for (const label of ['+30', 'Done']) { // Skip is left: it would end the rest the next check reads
+    const before = door('state');
+    const hit = screen().find((x) => x.text === label);
+    if (!hit) { buttons[label] = 'missing'; continue; }
+    sh(`input tap ${hit.x} ${hit.y}`);
+    sleep(2500);
+    shot(`after-${label.replace('+', 'plus')}`);
+    const after = door('state');
+    const asked = /isKeyguardShowing=true/.test(sh('dumpsys window')) && /Bouncer|bouncer/.test(sh('dumpsys window windows | grep -i -E "bouncer|mCurrentFocus"'));
+    buttons[label] = after.rev > before.rev ? 'works locked' : asked ? 'needs unlock' : 'nothing happened';
+    if (asked) { sh('input keyevent KEYCODE_BACK'); sleep(1000); }
+    sh('input swipe 720 20 720 1800 300');
+    sleep(1500);
+  }
+  check('P1: Done works on the locked phone', buttons.Done === 'works locked', buttons);
+  note('buttons', buttons);
+  sh('input keyevent KEYCODE_SLEEP');
+  save('p1', { workout: w, shots: [first, shade] });
+}
+
+// ---- by hand: V1 and S1b's Samsung cases --------------------------------------------------------------------------------
+function rest(sec = '60') {
+  const w = startWorkout('hand', [Number(sec), Number(sec), Number(sec)], 0);
+  sh(`am start -W -n ${PKG}/dev.aven2.app.MainActivity`);
+  sleep(3000);
+  sh('input keyevent KEYCODE_HOME');
+  sleep(1000);
+  sh(`am kill ${PKG}`);
+  sleep(1000);
+  note('workout started; the app\'s process killed, the core\'s kept', { workout: w, ...procs() });
+}
+function checkLast() {
+  const w = readFileSync(LAST, 'utf8').trim();
+  const t = timings(w);
+  for (const r of t) check(`rest after ${r.set} asked to alert within 2 s`, r.ok, r);
+  const lines = door('lines', w).map((l) => `${l.seq} ${l.command} ${l.source} ${l.effect?.setId ?? ''}`);
+  note('steps', lines);
+  note('now', { ...procs(), notification: notification(), ...phone() });
+  save('check', { workout: w, timings: t, log: door('log', '0') });
+}
+function forceStop() {
+  const w = startWorkout('force-stop', [40, 40], 0);
+  send(w, 'set.done', { setId: 's1' }, 1);
+  sleep(2000);
+  sh(`am force-stop ${PKG}`);
+  sleep(1000);
+  check('S1b force stop: everything stops', !procs().app && !procs().core, procs());
+  sleep(45_000);
+  const log = door('log', '0'); // this call starts the core again, as opening the app would
+  check('S1b force stop: the rest-over did not sound while stopped (Android cancelled the alarm)', !log.some((x) => /asked Android to alert/.test(x.what)), log.slice(-4));
+  sh(`am start -W -n ${PKG}/dev.aven2.app.MainActivity`);
+  sleep(4000);
+  sh('input keyevent KEYCODE_HOME');
+  const st = door('state');
+  check('S1b force stop: on opening, the workout is there, set 1 done once', st?.sets?.[0]?.done && door('lines', w).filter((l) => l.command === 'set.done').length === 1, { rev: st?.rev, rest: st?.rest });
+  check('S1b force stop: the notification is back', !!notification(), notification());
+  save('force-stop', { workout: w, log: door('log', '0') });
+}
+
+const gates = { install: () => install(args[0]), run: () => run(...args), p1, rest: () => rest(args[0]), check: checkLast, 'force-stop': forceStop };
+if (!gates[gate]) { console.error(`No gate ${gate}.`); process.exit(1); }
+try { gates[gate](); } catch (err) { check(`${gate}: ran to the end`, false, String(err)); save(gate); process.exit(1); }
