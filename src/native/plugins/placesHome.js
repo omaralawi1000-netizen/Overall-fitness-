@@ -323,6 +323,7 @@ function numCells(pic, msk, B, N, r) {
   // where on the text a cell is (CSS px): the pass gives it modulo 64, the layout near enough to unwrap it (rows are read
   // bottom up)
   const pc = N.padC / N.lay.k, ax = pc - N.scr.x + B.x + 0.5, ay = 0.6 * pc - N.scr.y + B.y + h - 0.5;
+  const capM = { w, h, ox: Math.round(N.scr.x - pc - B.x), oy: Math.round(N.scr.y - 0.6 * pc - B.y) };
   for (let i = 0; i < n; i++) {
     const j = i * 4, R = msk[j], o = R >= 126 ? 1 : 0, c = (R - 153 * o) / 99.45, g0 = Math.round(msk[j + 1] / 8), g = g0 === 31 ? N.lastW : g0, x = i % w, y = (i / w) | 0;   // the chevron is read with the last word
     cov[i] = c; op[i] = o;
@@ -358,30 +359,47 @@ function numCells(pic, msk, B, N, r) {
     off[j + 1] = mh.length;
   }
   const C = { Y, cov, w, U: Int32Array.from(U), off, mh: Uint8Array.from(mh), mv: Float32Array.from(mv), glyphs, ink, inkL, seen: [...strokes.keys()] };
-  for (const G of glyphs) { G.smooth = G.grp === 1 && numSmooth(C, G); delete G.ix; }
+  for (const G of glyphs) delete G.ix;
+  numCapMap(C, h);
+  capM.a = C.cap; C.capM = capM;
   return C;
 }
-// A label word is over smooth sky when, after a flat gradient fitted across its own background is taken away, the 95th
-// and 5th percentiles of what is left (luminance + 0.05) are within 1.35 of each other (point 1)
-function numSmooth(C, G) {
-  const n = G.jx.length, x0 = C.U[G.jx[0]] % C.w, y0 = (C.U[G.jx[0]] / C.w) | 0;
-  let sx = 0, sy = 0, sz = 0, sxx = 0, syy = 0, sxy = 0, sxz = 0, syz = 0;
-  for (const j of G.jx) { const i = C.U[j], x = i % C.w - x0, y = ((i / C.w) | 0) - y0, z = C.Y[i]; sx += x; sy += y; sz += z; sxx += x * x; syy += y * y; sxy += x * y; sxz += x * z; syz += y * z; }
-  const det = (a, b, c, d, e, f, g, h, k) => a * (e * k - f * h) - b * (d * k - f * g) + c * (d * h - e * g);
-  const D = det(n, sx, sy, sx, sxx, sxy, sy, sxy, syy);
-  let a = sz / n, bx = 0, by = 0;
-  if (Math.abs(D) > 1e-9) { a = det(sz, sx, sy, sxz, sxx, sxy, syz, sxy, syy) / D; bx = det(n, sz, sy, sx, sxz, sxy, sy, syz, syy) / D; by = det(n, sx, sz, sx, sxx, sxz, sy, sxy, syz) / D; }
-  if (numTmp.length < n) numTmp = new Float32Array(n * 2);
-  const mean = sz / n; let t = 0;
-  for (const j of G.jx) { const i = C.U[j]; numTmp[t++] = C.Y[i] - (a + bx * (i % C.w - x0) + by * (((i / C.w) | 0) - y0)) + mean; }
-  const lo = numKth(numTmp, n, Math.floor(0.05 * (n - 1))), hi = numKth(numTmp, n, Math.ceil(0.95 * (n - 1)));
-  return (hi + 0.05) / (Math.max(lo, 0) + 0.05) <= NUM_SMOOTH;
+// The veil's cap, spot by spot (point 4): a spot is smooth ground when, within 6 dp of it, after a flat gradient fitted
+// there is taken away, the 95th and 5th percentiles of what is left (luminance + 0.05) are within 1.35 of each other
+// (point 1); smooth caps at 0.06, textured at 0.40. Worked out every 2 dp from every other cell of the window, then
+// softened by sigma 2 dp, never above the spot's own cap (so a smooth spot next to a trunk still takes at most 0.06).
+// C.smooth[i] 1 on smooth ground, C.cap[i] the cap, per cell of the box (rows bottom up, as read).
+function numCapMap(C, h) {
+  const w = C.w, n = w * h, Y = C.Y, gw = Math.ceil(w / 2), gh = Math.ceil(h / 2), g = new Uint8Array(gw * gh), t = new Float32Array(49);
+  for (let gy = 0; gy < gh; gy++) for (let gx = 0; gx < gw; gx++) {
+    const cx = gx * 2, cy = gy * 2;
+    let m = 0, sx = 0, sy = 0, sz = 0, sxx = 0, syy = 0, sxy = 0, sxz = 0, syz = 0;
+    for (let dy = -6; dy <= 6; dy += 2) { const y = cy + dy; if (y < 0 || y >= h) continue;
+      for (let dx = -6; dx <= 6; dx += 2) { const x = cx + dx; if (x < 0 || x >= w) continue;
+        const z = Y[y * w + x]; m++; sx += dx; sy += dy; sz += z; sxx += dx * dx; syy += dy * dy; sxy += dx * dy; sxz += dx * z; syz += dy * z; } }
+    const det = (a, b, c, d, e, f, gg, hh, k) => a * (e * k - f * hh) - b * (d * k - f * gg) + c * (d * hh - e * gg);
+    const D = det(m, sx, sy, sx, sxx, sxy, sy, sxy, syy);
+    let a = sz / m, bx = 0, by = 0;
+    if (Math.abs(D) > 1e-9) { a = det(sz, sx, sy, sxz, sxx, sxy, syz, sxy, syy) / D; bx = det(m, sz, sy, sx, sxz, sxy, sy, syz, syy) / D; by = det(m, sx, sz, sx, sxx, sxz, sy, sxy, syz) / D; }
+    const mean = sz / m; let k = 0;
+    for (let dy = -6; dy <= 6; dy += 2) { const y = cy + dy; if (y < 0 || y >= h) continue;
+      for (let dx = -6; dx <= 6; dx += 2) { const x = cx + dx; if (x < 0 || x >= w) continue; t[k++] = Y[y * w + x] - (a + bx * dx + by * dy) + mean; } }
+    const lo = numKth(t, k, Math.floor(0.05 * (k - 1))), hi = numKth(t, k, Math.ceil(0.95 * (k - 1)));
+    g[gy * gw + gx] = (hi + 0.05) / (Math.max(lo, 0) + 0.05) <= NUM_SMOOTH ? 1 : 0;
+  }
+  const sm = new Uint8Array(n), raw = new Float32Array(n);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const i = y * w + x, v = g[Math.min(gh - 1, (y + 1) >> 1) * gw + Math.min(gw - 1, (x + 1) >> 1)]; sm[i] = v; raw[i] = v ? NUM_CAP_SMOOTH : NUM_CAP; }
+  const K = [0.0044, 0.054, 0.242, 0.399, 0.242, 0.054, 0.0044], tmp = new Float32Array(n), cap = new Float32Array(n);   // sigma 2 dp
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { let v = 0; for (let d = -3; d <= 3; d++) v += K[d + 3] * raw[y * w + Math.min(w - 1, Math.max(0, x + d))]; tmp[y * w + x] = v; }
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { let v = 0; for (let d = -3; d <= 3; d++) v += K[d + 3] * tmp[Math.min(h - 1, Math.max(0, y + d)) * w + x]; const i = y * w + x; cap[i] = Math.min(v, raw[i]); }
+  C.smooth = sm; C.cap = cap;
 }
 // one ring cell's luminance under the glyphs' veils S (by id): within each group the larger veil, never the sum; one ink
 // for both, the larger of the two; a split, the digits' veil first, then the label's (as INK draws it)
 function numVy(C, j, S, dd, ld) {
   let kd = 0, kl = 0;
   for (let t = C.off[j]; t < C.off[j + 1]; t++) { const h = C.mh[t], v = S[h] * C.mv[t]; if (h < 16) { if (v > kd) kd = v; } else if (v > kl) kl = v; }
+  const cp = C.cap[C.U[j]]; if (kd > cp) kd = cp; if (kl > cp) kl = cp;
   let y = C.Y[C.U[j]];
   if (dd === ld) { const k = Math.max(kd, kl); return dd ? y + (1 - y) * 0.9 * k : y * (1 - k); }
   y = dd ? y + (1 - y) * 0.9 * kd : y * (1 - kd);
@@ -410,24 +428,18 @@ function numGc(C, G, S, dd, ld, Ya, inkY) {
   return numCr(dark, q, inkY ?? numInkY(G.grp, dd, ld));
 }
 // One way to ink it: each glyph, digits first, then the label, takes the least veil (steps of 0.02) that reaches its aim;
-// if its cap allows only the pass, the least that passes; else its cap, and it fails. The cap is 0.40, and 0.06 under a
-// label word over smooth sky, for its own veil and any neighbour's spill. Neighbours' veils change a glyph's ground (in a
-// split they fight), so it goes round until nothing moves; then every glyph is scored on the final picture.
+// if the cap allows only the pass, the least that passes; else 0.40, and it fails. The cap map holds the veil to 0.06 on
+// smooth ground wherever it lands (numVy). Neighbours' veils change a glyph's ground (in a split they fight), so it goes
+// round until nothing moves; then every glyph is scored on the final picture.
 function numFit(C, oi) {
-  const o = NUM_OPT[oi], dd = o[0] !== 'white', ld = o[1] !== 'white', S = new Float32Array(32), cap = new Float32Array(32).fill(NUM_CAP);
-  for (const W of C.glyphs) if (W.smooth) {
-    const mx = new Float32Array(32);
-    for (const j of W.jx) for (let t = C.off[j]; t < C.off[j + 1]; t++) if (C.mv[t] > mx[C.mh[t]]) mx[C.mh[t]] = C.mv[t];
-    for (let h = 1; h < 32; h++) if (mx[h] > 0.01) cap[h] = Math.min(cap[h], NUM_CAP_SMOOTH / mx[h]);
-    cap[W.id] = Math.min(cap[W.id], NUM_CAP_SMOOTH);
-  }
+  const o = NUM_OPT[oi], dd = o[0] !== 'white', ld = o[1] !== 'white', S = new Float32Array(32);
   const c = G => numGc(C, G, S, dd, ld);
   for (let it = 0; it < 4; it++) {
     let moved = false;
     for (const G of C.glyphs) {
       const aim = NUM_AIM[G.grp], s0 = S[G.id], c0 = c(G);
       if (c0 >= aim) continue;
-      const lo0 = Math.round(s0 * 50), top = Math.floor(cap[G.id] * 50 + 1e-6);
+      const lo0 = Math.round(s0 * 50), top = Math.floor(NUM_CAP * 50 + 1e-6);
       if (top <= lo0) continue;
       const cAt = m => { S[G.id] = m / 50; const v = c(G); S[G.id] = s0; return v; };
       const least = lim => {
@@ -479,6 +491,7 @@ function numChoose(C, N, now) {
 }
 function numApply(N, f, C, now) {
   const cut = f.oi !== N.opt;
+  N.capM = C.capM;
   N.st.set(f.S);
   for (let i = 0; i < 32; i++) {   // more veil at once; less eases away over 0.6 s; an ink switch is a cut, its veil at strength
     if (cut || N.st[i] >= N.sv[i]) { N.sv[i] = N.st[i]; N.sr[i] = 0; } else N.sr[i] = (N.sv[i] - N.st[i]) / 0.6;
@@ -488,7 +501,7 @@ function numApply(N, f, C, now) {
   const g = id => (N.gn && N.gn[id]) || '', r = x => +x.toFixed(2);
   const veil = {}; for (const G of C.glyphs) if (f.S[G.id]) veil[g(G.id)] = r(f.S[G.id]);
   N.read = { ink: NUM_OPT[f.oi], veil, lvl: f.lvl, digits: r(f.d.c), label: r(f.l.c), glyph: g(f.d.at), word: g(f.l.at),
-    smooth: C.glyphs.filter(G => G.smooth).map(G => g(G.id)), ring: N.ring || 3 };
+    smooth: +(C.smooth.reduce((a, v) => a + v, 0) / C.smooth.length).toFixed(2), ring: N.ring || 3 };
   N.ready = true; N.free = false;
   // once a second while the place is still, four times while it drifts (and just after a change); while it drifts the
   // next read takes in the ground the strokes sweep over in 0.25 s (point 5)
@@ -526,6 +539,11 @@ function numVeilTex(N) {
       const row = o + (y + M.y) * W + M.x;
       for (let x = Math.max(0, -M.x); x < M.w && x + M.x < W; x++) { const v = A[y * M.w + x] * f; if (v > V[row + x]) V[row + x] = v; }
     }
+  }
+  const P = N.capM;
+  if (P) for (let y = 0; y < H; y++) {
+    const by = Math.min(P.h - 1, Math.max(0, P.h - 1 - (y + P.oy)));   // the map's rows are bottom up
+    for (let x = 0; x < W; x++) { const i = y * W + x, c = P.a[by * P.w + Math.min(P.w - 1, Math.max(0, x + P.ox))] * 255; if (V[i] > c) V[i] = c; if (V[n + i] > c) V[n + i] = c; }
   }
   for (let i = 0; i < n; i++) {
     const d = V[i], l = V[n + i], dh = Math.floor(d), lh = Math.floor(l), j = i * 4;
@@ -689,19 +707,6 @@ function numAux(N) {
   // the veil shapes, each in its own small box on the text (CSS px)
   const s = N.mc || (N.mc = document.createElement('canvas')), t = N.mt || (N.mt = document.createElement('canvas'));
   N.gm = {};
-  // a label word's veil fades to nothing across the gap to its neighbour, zero at the gap's middle (point 4): each word's
-  // ink from left to right (CSS px), the chevron with the last word
-  const sx = s.getContext('2d'), ext = new Map();
-  for (const g of gl0.filter(g => g.grp)) {
-    sx.setTransform(1, 0, 0, 1, 0, 0); sx.font = g.font; sx.letterSpacing = '0px'; const m = sx.measureText(g.text);
-    ext.set(g, [(g.x - m.actualBoundingBoxLeft) / k, (g.chev ? L.chev.x + 3.2 * L.fs * k : g.x + m.actualBoundingBoxRight) / k]);
-  }
-  const fade = new Map();
-  for (const g of ext.keys()) {
-    const [l, r] = ext.get(g), row = [...ext.keys()].filter(q => q !== g && q.y === g.y);
-    const lt = row.map(q => ext.get(q)[1]).filter(v => v <= l), rt = row.map(q => ext.get(q)[0]).filter(v => v >= r);
-    fade.set(g, [lt.length ? [(l + Math.max(...lt)) / 2, l] : null, rt.length ? [(r + Math.min(...rt)) / 2, r] : null]);
-  }
   for (const g of gl0) {
     const r = g.grp ? 5 : 9, sig = g.grp ? 4 : 9, e = r + 3 * sig + 2;
     let sg = s.getContext('2d'); sg.setTransform(1, 0, 0, 1, 0, 0); sg.font = g.font; sg.letterSpacing = g.ls + 'px';
@@ -720,13 +725,6 @@ function numAux(N) {
     tg.clearRect(0, 0, w, h); tg.filter = 'blur(' + sig + 'px)'; tg.drawImage(s, 0, 0); tg.filter = 'none';
     const d = tg.getImageData(0, 0, w, h).data, A = new Float32Array(w * h);
     for (let i = 0; i < A.length; i++) A[i] = d[i * 4 + 3] / 255;
-    const fd = fade.get(g);
-    if (fd) for (let x = 0; x < w; x++) {
-      const X = x0 + x + 0.5, [fl, fr] = fd;
-      const f = Math.min(fl ? Math.min(1, Math.max(0, (X - fl[0]) / Math.max(0.5, fl[1] - fl[0]))) : 1,
-        fr ? Math.min(1, Math.max(0, (fr[0] - X) / Math.max(0.5, fr[0] - fr[1]))) : 1);
-      if (f < 1) for (let y = 0; y < h; y++) A[y * w + x] *= f;
-    }
     N.gm[g.id] = { x: x0, y: y0, w, h, a: A, grp: g.grp };
   }
   if (N.sv) numVeilTex(N);
@@ -867,10 +865,9 @@ window.__numCheck = async specs => {
     for (const G of C.glyphs) {
       const pred = f.per[G.id], drawn = numGc(C, G, null, dd, ld, Ya, inkY[G.grp]);
       if (drawn < NUM_PASS[G.grp]) under.push(g(G.id));
-      let vmx = 0; if (G.smooth) for (const j of G.jx) { const i = C.U[j] * 4; vmx = Math.max(vmx, vei[i], vei[i + 1]); }
-      if (G.smooth) smoothV = Math.max(smoothV, vmx / 255);
-      glyphs[G.id] = [g(G.id), r(f.S[G.id]), r(pred), r(drawn), G.smooth ? 1 : 0];
+      glyphs[G.id] = [g(G.id), r(f.S[G.id]), r(pred), r(drawn)];
     }
+    for (let i = 0; i < n; i++) if (C.smooth[i]) smoothV = Math.max(smoothV, vei[i * 4] / 255, vei[i * 4 + 1] / 255);
     const land = N.land;
     out.push({ ink: op, lvl: f.lvl, vmax: r(f.vMax), under, smoothV: r(smoothV), glyphs: Object.values(glyphs),
       land: { share: r(land.share), hid: land.hid, turn: land.turn, dot: land.dot, fail: !!N.placeFail, front: N.front }, lift: N.lift, px: N.lay.px,
