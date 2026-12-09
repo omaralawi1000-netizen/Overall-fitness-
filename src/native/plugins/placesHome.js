@@ -599,7 +599,7 @@ window.__numCheck = async specs => {
     const g = id => N.gn[id] || '', r = x => +x.toFixed(2);
     out.push({ ink: N.ink, veil: [f.sn, f.sl], lvl: f.lvl, digits: r(f.d.c), label: r(f.l.c), glyph: g(f.d.at), word: g(f.l.at),
       lift: N.lift, hidden: Object.keys(N.gn).map(Number).filter(id => !C.seen.includes(id)).map(g), drawn: [r(dA.c), r(lA.c)], drawnAt: [g(dA.at), g(lA.at)], inkY: +inkY.toFixed(4), runs: numRuns(C, f.navy, f.sn, f.sl).map(g), labelSd: +sd.toFixed(4),
-      raw: R.F.map(x => [x.navy ? 'navy' : 'white', r(numGrp(C, 0, x.navy, 0, 0).c), r(numGrp(C, 1, x.navy, 0, 0).c)]) });
+      raw: R.F.map(x => [x.navy ? 'navy' : 'white', r(numGrp(C, 0, x.navy, 0, 0).c), r(numGrp(C, 1, x.navy, 0, 0).c), x.sn, x.sl, x.lvl]) });
     gl.deleteTexture(N.t);
   }
   return out;
