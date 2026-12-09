@@ -213,10 +213,9 @@ cutout in front of the digits' foot. No box, panel or blur behind them, ever: th
    land and the margin never count). Contrast is WCAG relative luminance in linear sRGB. Within a glyph the worst 5 %
    decide (white ink: the 95th percentile of luminance; navy: the 5th), and the weakest glyph decides for the whole:
    one digit crossing a trunk is enough to act. A decimal point and a unit ("h", "kg") are glyphs of their own: "62.5"
-   must not read as "625". A spot of the place is **smooth ground** when, within 6 dp of it, after a flat gradient
-   fitted there is taken away, the 95th and 5th percentiles of what is left (luminance + 0.05) are within 1.35× of
-   each other: a plain gradient or even mist is smooth, a trunk's edge, a cloud edge or a lit window is not. It is
-   decided spot by spot, not per word, because one short word can sit half on mist and half on a trunk.
+   must not read as "625". A label word is over **smooth sky** when, after a flat gradient fitted across its own
+   background is taken away, the 95th and 5th percentiles of what is left (luminance + 0.05) are within 1.35× of each
+   other: a plain gradient is smooth, only real texture is not.
 2. **Targets:** pass at digits 3:1 and label 4.5:1 (WCAG large and normal text), everywhere; aim at 3.3 and 4.8, so a
    PC-to-phone difference never drops a pass. Inks are solid, never see-through: digits navy `#0d1a2c` or white; the
    label's dark ink is a deeper navy, `#02050b`. Over an even sky, navy `#0d1a2c` and white both give only about 4.2:1
@@ -237,14 +236,14 @@ cutout in front of the digits' foot. No box, panel or blur behind them, ever: th
    veil the rest. Navy lifts the place (screen toward white, 90 %), white deepens it (multiply, so the hue stays the
    place's). Shape: the glyph's strokes grown 9 dp then Gaussian-blurred σ 9 dp for a digit; grown 5 dp, σ 4 dp for a
    label word. Strength, in steps of 0.02: the least that reaches the aim; if the cap allows only the pass, the least
-   that reaches the pass; otherwise the glyph fails (8). The cap is set spot by spot, from the ground under the veil,
-   not from the word: 0.40 over textured ground (trunks, cloud edges, city), where a veil hides in the texture, and
-   **0.06 over smooth ground**, where more shows as a pale strip (the sweep's 7,620 checks). The cap map is softened
-   by σ 2 dp so it never draws a seam. Where veils overlap they combine by the larger, never the sum, and the glyphs
-   are scored on the final picture. So a veil can lift the trunk under a word, even under the "i" of "søvn i nat",
-   while the mist beside it and the gap to the next word take at most 0.06; no fade at the gap's middle is needed (the
-   first beech build, which faded each veil there, left 17 % of readings under the pass). This replaces the build's
-   fixed glow and its near halo.
+   that reaches the pass; otherwise the glyph fails (8). The cap is 0.40 over textured ground (trunks, cloud edges,
+   city), where a veil hides in the texture, and **0.06 for a label word over smooth sky**, where more shows as a pale
+   strip (the sweep's 7,620 checks). Where veils overlap they combine by the larger, never the sum, and the glyphs are
+   scored on the final picture; the 0.06 cap holds for whatever veil ends up under a smooth word, a neighbour's spill
+   included. (Two tunings for the beech forest were tried and dropped, a fade at the gap's middle and a cap decided
+   spot by spot: a trunk is evenly dark inside, so neither let a veil lift it, and the glyph-shaped smudges they left
+   over trunks looked worse than the problem. The beech gets its mist instead, 6.) This replaces the build's fixed
+   glow and its near halo.
 5. **Small lights stay clear of the text.** The page draws its moon, stars and moving lights at least 12 dp clear of
    the text's box (digits, unit and label, gaps included), measured from the light's edge: the moon moves along its
    own height to the side with more free sky, 24 dp clear of the chevron, and stays there for that place and hour; no
@@ -264,7 +263,15 @@ cutout in front of the digits' foot. No box, panel or blur behind them, ever: th
    stand on the land); it is the same for every value, so the number's height in a place never changes. **In front**:
    if any of those values needs more, the place's number always stands in front of its land, its foot where the sink
    would put it (0.18 below the skyline) and drawn over the land, as among the beech trunks: the land is the place's
-   backdrop, and readability over it follows 1-4 like any textured ground. **Split** (Faroe only, if it holds): in
+   backdrop, and readability over it follows 1-4 like any textured ground. **In its mist** (the beech forest, and any
+   place with no sky whose ground under the text swings from light to dark faster than one ink can span): the number
+   stands in front, and the place's own mist thickens behind all the text, full width, the way fog lies in a wood. It
+   is the place's light toned in linear light, from the 90th-percentile colour of the ground between the label's top
+   and the digits' foot for navy ink (by night, its 10th for white), at the least strength in steps of 0.02 that lets
+   every glyph reach its aim, at most 0.45; it fades in over 100 dp above the label and runs on to the bottom of the
+   screen, so it has no edge but its soft top, and no glyph gets a veil of its own. Its strength eases over 1 s when
+   the light or the drift changes it, never in steps. The beech at June 05:00 ("søvn i nat", "7 t 38", navy): 0.30
+   gives the label 4.9 and the digits 4.2, where glyph veils left "7" at 2.0. **Split** (Faroe only, if it holds): in
    front of the cliff, foot behind the near land below it, kept only if the place's mask separates the two for every
    value at both widths; otherwise in front. The table of places and their placement is part of the check (8) and is
    redone when a place's photo or mask changes. A raised point and a smaller number were weighed and not taken (a
@@ -275,14 +282,15 @@ cutout in front of the digits' foot. No box, panel or blur behind them, ever: th
    font-scale change.
 8. **The check.** The PC renders all 13 places through the real page every 10 minutes of a December day and a June
    day, at the drift's two ends and its middle, with every distinct glyph layout and the longest value of every story,
-   at font scale 1.0 and 1.3. A defect: a glyph under its pass; a veil above 0.40; a veil above 0.06 on smooth ground;
-   a glyph more than 20 % hidden; a hidden decimal point; a place whose placement changes with the value; a run of
-   stroke one stroke-width long whose own background is under the pass (not used to choose the ink, but every one gets
-   a recorded look, and it blocks release if it costs a digit, the point, a unit or a label character). It runs on the
-   round-2 build with the real cutouts, then densely around ink switches, lifts and the worst twilight frames, at both
-   width extremes and with the drift's interior, not only its ends; it records the worst frame for each kind of
-   defect. It ships at zero defects. Then the same ink-hidden crops are read on the S26 and compared, and he looks at
-   it in motion on the worst five frames: weakest stroke, most visible veil, an ink switch, a split ink.
+   at font scale 1.0 and 1.3. A defect: a glyph under its pass; a veil above 0.40; a label-word veil above 0.06 over
+   smooth sky; a mist above 0.45; a glyph more than 20 % hidden; a hidden decimal point; a place whose placement
+   changes with the value; a run of stroke one stroke-width long whose own background is under the pass (not used to
+   choose the ink, but every one gets a recorded look, and it blocks release if it costs a digit, the point, a unit or
+   a label character). It runs on the round-2 build with the real cutouts, then densely around ink switches, lifts and
+   the worst twilight frames, at both width extremes and with the drift's interior, not only its ends; it records the
+   worst frame for each kind of defect. It ships at zero defects. Then the same ink-hidden crops are read on the S26
+   and compared, and he looks at it in motion on the worst five frames: weakest stroke, most visible veil, an ink
+   switch, a split ink.
 9. **Measured.** Round 1 (21 stills of 6 places, 07:00 to 23:30, "2140", "5 h 50", "62.5"): all pass with one ink; the
    sweep then found 0 below the pass in 134,784 checks but three kinds of defect: the twilight label strip, a light
    behind one glyph, and the Faroe cliff. Round 2 (the same stills, "2140", "5 h 50", "102.5"): all 63 pass at the
