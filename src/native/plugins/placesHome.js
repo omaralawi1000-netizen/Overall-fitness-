@@ -427,7 +427,7 @@ function numFit(C, oi) {
         while (hi - lo > 1) { const m = (lo + hi) >> 1; if (cAt(m) >= lim) hi = m; else lo = m; }
         return hi;
       };
-      let m = least(aim); if (m < 0) m = least(NUM_PASS[G.grp]); if (m < 0) m = top;
+      let m = least(aim); if (m < 0) m = least(NUM_PASS[G.grp] * 1.01); if (m < 0) m = top;   // 1 % over the pass: the drawn frame rounds
       if (m > lo0) { S[G.id] = m / 50; moved = true; }
     }
     if (!moved) break;
@@ -599,7 +599,8 @@ function numLift(N, pl, mg, report) {
 // its own height to the side with more free sky, 12 dp clear (24 dp of the chevron), and kept there for the place and hour.
 function numMoon(mx, my, R, P, hr) {
   const N = window.__numKeepN || window.__numS;
-  if (!N || !N.kr || PLACES[(N.place || 0) % PLACES.length] !== P) { gl.uniform2f('uNumKa', 0, 1); return mx; }
+  if (!N || !N.kr || PLACES[(N.place || 0) % PLACES.length].prefix !== P.prefix) {   // P: the loaded place, not PLACES' own entry
+    gl.uniform2f('uNumKa', 0, 1); return mx; }
   const r = N.r, kr = N.kr, dw = N.lay.k * N.pu, dh = N.lay.k * N.pv;   // one dp across and up, in the picture
   const x0 = r[0] + kr[0] * N.pu, x1 = r[0] + kr[2] * N.pu, y0 = r[1] + kr[1] * N.pv, y1 = r[1] + kr[3] * N.pv;
   gl.uniform4f('uNumK', x0 - 14 * dw, y0 - 14 * dh, x1 + 14 * dw, y1 + 14 * dh); gl.uniform2f('uNumKa', 1, 3 * dh);
