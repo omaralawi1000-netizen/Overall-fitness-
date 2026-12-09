@@ -8,6 +8,8 @@
 //   node tools/native-app/phone-proof.mjs <serial> rest <sec>    start a workout and Done set 1 (for V1 and S1b by hand)
 //   node tools/native-app/phone-proof.mjs <serial> check         timings, processes and the notification of the last workout
 //   node tools/native-app/phone-proof.mjs <serial> force-stop    S1b's force stop, by script
+//   node tools/native-app/phone-proof.mjs <serial> night [sec]   unattended: clock and awake, a 31-min rest, S1e if unplugged
+//   node tools/native-app/phone-proof.mjs <serial> collect       read runs the link dropped on, from the phone's journal
 // Records go to D:\aven2-build\proofs\phone-proof-*.json.
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -65,11 +67,18 @@ const note = (name, detail) => { results.push({ name, note: true, detail }); con
 const setsFor = (rests) => [...rests, 0].map((r, i) => ({ id: `s${i + 1}`, slotId: `x${i}`, exerciseId: `test-${i}`, exercise: `Test ${i + 1}`,
   type: 'working', plan: { kg: 50 + 5 * i, reps: 8 }, restSec: r }));
 
-function startWorkout(tag, rests, autoNext) {
-  sh(`am force-stop ${PKG}`);
-  sh(`pm clear ${PKG}`);
-  sh(`pm grant ${PKG} android.permission.POST_NOTIFICATIONS`);
-  sleep(3000); // Android sends a cleared app "boot completed": let it land before the workout exists
+/**
+ * A fresh workout. Normally the test app's data is cleared first; with keep (an unattended chain) the last workout is
+ * finished instead, so every earlier run's journal stays on the phone for `collect` if the Wi-Fi link drops.
+ */
+function startWorkout(tag, rests, autoNext, keep = false) {
+  const was = keep ? door('state') : null;
+  if (keep) { if (was?.status === 'running') send(was.workoutId, 'workout.finish', {}, was.rev); } else {
+    sh(`am force-stop ${PKG}`);
+    sh(`pm clear ${PKG}`);
+    sh(`pm grant ${PKG} android.permission.POST_NOTIFICATIONS`);
+    sleep(3000); // Android sends a cleared app "boot completed": let it land before the workout exists
+  }
   // a workout starts from the open app, which is what lets the core start its foreground service
   sh(`am start -W -n ${PKG}/dev.aven2.app.MainActivity`);
   sleep(4000);
@@ -126,20 +135,22 @@ function install(apk) {
 }
 
 // ---- S1d / S1e: a run of rests, nothing talking to the phone until it is over -----------------------------------------
-function run(method, condition, restsArg = '60,90,120,60,90,120') {
+function run(method, condition, restsArg = '60,90,120,60,90,120', mode = '') {
+  const keep = mode === 'keep';
   if (!['idle', 'clock', 'awake'].includes(method)) throw new Error('method: idle, clock or awake');
   if (!['normal', 'deep-idle', 'unplugged'].includes(condition)) throw new Error('condition: normal, deep-idle or unplugged');
   const rests = restsArg.split(',').map(Number);
   const before = phone();
   if (condition === 'unplugged' && before.charging) throw new Error('The phone is charging: S1e needs it off the charger.');
   door('wake', method);
-  const w = startWorkout(`run-${method}-${condition}`, rests, rests.length - 1);
+  const w = startWorkout(`run-${method}-${condition}`, rests, rests.length - 1, keep);
   const d = send(w, 'set.done', { setId: 's1' }, 1);
   if (d.status !== 'accepted') throw new Error(`Done: ${JSON.stringify(d)}`);
   sh('input keyevent KEYCODE_SLEEP');
   let faked = false;
   try {
     if (condition === 'deep-idle') {
+      if (keep) throw new Error('Forced deep idle needs the link to put it back: never in an unattended chain.');
       faked = true;
       sh('dumpsys battery unplug');
       note('forced deep idle', sh('dumpsys deviceidle force-idle'));
@@ -152,11 +163,45 @@ function run(method, condition, restsArg = '60,90,120,60,90,120') {
   } finally {
     if (faked) { sh('dumpsys deviceidle unforce'); sh('dumpsys battery reset'); }
   }
-  const t = timings(w);
-  for (const r of t) check(`${method}, ${condition}: rest after ${r.set} asked to alert within 2 s`, r.ok, r);
-  check(`${method}, ${condition}: all ${rests.length} rests ended`, t.length === rests.length && t.every((r) => r.askedMs !== null), { ended: t.filter((r) => r.askedMs !== null).length });
+  let t;
+  try { t = timings(w); } catch (err) {
+    pending({ w, method, condition, rests, before });
+    throw new Error(`could not collect ${w} (kept on the phone; run collect later): ${err}`);
+  }
+  judge(method, condition, rests, t);
   note('after', { ...phone(), ...procs() });
   save(`run-${method}-${condition}`, { method, condition, rests, before, timings: t, log: door('log', '0') });
+}
+
+const PENDING = join(OUT, 'phone-proof-pending.json');
+const pending = (r) => writeFileSync(PENDING, JSON.stringify([...(existsSync(PENDING) ? JSON.parse(readFileSync(PENDING, 'utf8')) : []), r], null, 2));
+function judge(method, condition, rests, t) {
+  for (const r of t) check(`${method}, ${condition}: rest after ${r.set} asked to alert within 2 s`, r.ok, r);
+  check(`${method}, ${condition}: all ${rests.length} rests ended`, t.length === rests.length && t.every((r) => r.askedMs !== null), { ended: t.filter((r) => r.askedMs !== null).length });
+}
+
+/** Runs whose results could not be read when they ended: read them now from the phone's own journal and log. */
+function collect() {
+  const list = existsSync(PENDING) ? JSON.parse(readFileSync(PENDING, 'utf8')) : [];
+  for (const p of list) judge(p.method, p.condition, p.rests, timings(p.w));
+  save('collect', { runs: list });
+  writeFileSync(PENDING, '[]');
+}
+
+/**
+ * Unattended (overnight): the other wake methods under normal lock, one rest after 30 untouched minutes, and S1e if
+ * the phone is off the charger. Nothing faked, so a dropped link changes nothing on the phone; each run's journal stays
+ * there (keep) for `collect`.
+ */
+function night(rest = '60') {
+  const six = Array(6).fill(rest).join(',');
+  const steps = [['clock', 'normal', six], ['awake', 'normal', six], ['idle', 'normal', '1860'], ['idle', 'unplugged', six]];
+  for (const [m, c, r] of steps) {
+    if (c === 'unplugged' && phone().charging) { note('S1e skipped: the phone is on the charger', true); continue; }
+    console.log(`\n=== ${m} ${c} ${new Date().toISOString()}`);
+    results.length = 0;
+    try { run(m, c, r, 'keep'); } catch (err) { console.log(`FAIL  ${m} ${c}: ${err}`); }
+  }
 }
 
 // ---- P1: the lock screen ----------------------------------------------------------------------------------------------
@@ -293,6 +338,6 @@ function forceStop() {
   save('force-stop', { workout: w, log: door('log', '0') });
 }
 
-const gates = { install: () => install(args[0]), run: () => run(...args), p1, rest: () => rest(args[0]), check: checkLast, 'force-stop': forceStop };
+const gates = { install: () => install(args[0]), run: () => run(...args), collect, night: () => night(args[0]), p1, rest: () => rest(args[0]), check: checkLast, 'force-stop': forceStop };
 if (!gates[gate]) { console.error(`No gate ${gate}.`); process.exit(1); }
 try { gates[gate](); } catch (err) { check(`${gate}: ran to the end`, false, String(err)); save(gate); process.exit(1); }

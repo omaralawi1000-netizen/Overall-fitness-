@@ -242,6 +242,23 @@ deleted; the app's package file was copied to the PC to read its certificate, an
 - **8 Dec, 23:31, Omar: "Okay, it's done."** He reports he picked the backup folder. Not yet checked on the phone
   (that needs his yes for another read): a file `aven2-auto-<day>-<time>.json` should now be in the folder he picked.
 
+### His watch (read 9 Dec 2026, 09:13, paired over Wi-Fi debugging with his code)
+Omar: "The watch you can test all you want." Read only so far; nothing installed or changed.
+- **Model:** `SM-L705F`, **Galaxy Watch Ultra, LTE, 47 mm** (Samsung sells the 2024 and the 2025 edition under this
+  same number; the colour suffix that would tell them apart is not readable over adb). Device `projectx2ul`, round
+  480×480 screen, density 340.
+- **Software:** Wear OS on **Android 16, API 36** (Wear platform release 5, so Wear OS 6), **One UI 8 Watch**
+  (`ro.build.version.oneui=80000`), build `BP2A.250325.020.L705FXXS3BZF4`, security patch 2026-07-05.
+- **Health paths on the watch:** Google **Health Services** (`com.google.android.wearable.healthservices` 0.99.6,
+  feature `health_services`), **Health Connect** (`com.android.healthconnect.controller`, Android 16's built-in),
+  **Samsung Health** for the watch (`com.samsung.android.wear.shealth` 7.1.4) and the Samsung Health Monitor app (ECG
+  and blood pressure). Sensors: heart rate, accelerometer, gyroscope, barometer, compass, light, step counter and
+  detector.
+- **Phone side:** Galaxy Wearable (`com.samsung.android.app.watchmanager`) with the Watch7-family plugin
+  (`com.samsung.wearable.watch7plugin`). The phone's notifications reach the watch through it; whether the workout's
+  ongoing notification shows there with working buttons is a test still to run.
+- Reach it again: `adb mdns services` lists it as `adb-RFAXC064XTT-...` (`_adb-tls-connect`); IP and port change.
+
 ## Stage 0, checkpoint 2: the rehearsals with no phone (8–9 Dec 2026)
 All on throwaway installs on my emulator, never his phone. Emulator: AVD `AvenStage0A17`, **Android 17, API 37.0**
 (google_apis x86_64, `pixel_9`), the same Android as his phone, run headless with `-gpu host` (the software renderer,
@@ -362,6 +379,45 @@ number: the recovery build, which knows neither) installed over B:
 - The emulator froze twice while a build compiled beside it, and one build ran out of memory compiling Skia. Build
   with the emulator off, then start it.
 - Local branches `e8a-export-only` and `e8c-additive` (never pushed) hold the two patches above as commits.
+
+## Stage 0, checkpoint 3: on his phone (9 Dec 2026, in progress)
+Omar's yes: "My phone is free." (06:29), "Just do it." (06:38, for the separate test app). His phone, Galaxy S26 Ultra,
+Android 17, One UI 9.0, build `CP2A.260605.016.S948BXXS6BZK1`, reached over Wi-Fi debugging. Only the test app
+(`dev.aven2.test`, its own id and private test key) went on it; Aven 2 and his data were not touched. The build:
+`aven2-test-4de010a-arm64-v8a.apk`, from local branch `phone-test` = this branch (`ab2e290`) plus the contracts' restore
+fix (PR #165, `99be887`). Exact alarms come from `USE_EXACT_ALARM` (granted, can't be withdrawn), so S1d's "exact
+alarms not allowed" case is not applicable to this build. Driver: `tools/native-app/phone-proof.mjs`; records in
+`D:\aven2-build\proofs\phone-proof-*` (not in git). The driver never changes his lock settings; screenshots are cropped
+to the test app's own notification and the Now Bar, so none of his other notifications are kept.
+
+| Gate | Result | Record |
+|---|---|---|
+| Backup folder (his report "Okay, it's done.") | **landed**: folder "Aven 1" held by Aven 2 (persisted 8 Dec 23:30); `aven2-auto-2026-12-08-233046.json`, 176 KB, format 1, 239 records with a checksum (copied to a temp folder to count, then deleted) | phone read, 06:30 |
+| P1: the lock screen | **7 of 7**: locked; the notification public, counting down, promoted as a Live Update; the shade over the lock screen shows it with Done, +30 and Skip, and **all three work with the phone locked** (the core's revision moves, the lock screen stays). **Not in the Now Bar**: Samsung's own items there ("Morning brief", "Sleep comfortably") | `phone-proof-p1-2026-12-09T08-08-06-512Z.json`, `phone-proof-p1-shade.png`, `phone-proof-p1-now-bar.png` |
+| S1d, `idle` (setExactAndAllowWhileIdle), normal lock | **6 of 6** rests of 60–120 s asked to sound 19–96 ms after due (pass mark 2 s); 3 ended by the alarm, 3 by the service's own timer. Rests 1–2 off the charger, 3–6 on it (he plugged in at 09:13) | `phone-proof-run-idle-normal-2026-12-09T08-18-27-742Z.json` |
+| S1b: force stop (`am force-stop`, the same as Settings' Force stop) | **4 of 4**: both processes stop; the rest-over does not sound while stopped (Android cancelled the alarm); on opening, the workout is there with set 1 done once, and the notification is back | `phone-proof-force-stop-2026-12-09T08-20-03-886Z.json` |
+| S1d: `clock`, `awake`; forced deep idle; one rest after 30 untouched minutes | to do | |
+| S1e: six unplugged rests in a row | to do | |
+| S1b: swipe away, Samsung's Active apps Stop (his hands) | to do | |
+| V1: his own check in his hand | to do | |
+
+**Found on the phone and fixed (`ab2e290`):** Android's "boot completed" arrives without a restart (here right after the
+test app's data was cleared). The core sent it straight to the paused notice, without comparing the boot count and
+without the core's lock, so a workout started at that moment showed "Workout paused". It now goes through `repair`,
+which checks the boot count under the lock.
+
+**Learned for the driver:** a workout started from adb while the app is in the background can't start its foreground
+service (Android 12+ rule); a real one starts from the open app, so the driver opens the app first. Samsung's lock
+screen shows notifications as icons until the shade is opened, and goes dark about 10 s after waking.
+
+**For the workout thread:** on the lock screen the title "Test 2 · set 2 of 4" runs into the countdown ("01:10") with no
+gap (see `phone-proof-p1-shade.png`).
+
+**What is left and how long:** about 70 minutes with the phone untouched (`phone-proof.mjs <serial> night`: the
+`clock` and `awake` methods, six 60 s rests each, one 31-minute rest, then S1e if off the charger; nothing faked, every
+run's journal kept on the phone and read later with `collect` if the link drops), about 20 attended minutes for the
+forced deep idle runs (forcing needs the link to put it back), and about 10 minutes of his hands (V1, swipe away, Active
+apps Stop).
 
 ## Stages
 1. **Foundation (done 3 Dec, this branch).** The Expo app, the motion module with tests, `Press`, `Glass`, `Sheet`, `FrameMeter`, the placeholder screen, the double-click build.
