@@ -469,7 +469,8 @@ doesn't clearly win, A ships as measured, with the tool on every message and no 
 and visible sources only).
 
 *Arm 2, Brave (route B). Only if arm 1 misses on speed, cost, or answers that can't confirm the label figures.*
-- The same 8 questions on route B, the same bar.
+- The same 8 questions on route B, the same bar, plus 3 searches the Coach starts itself (no search words) to time
+  that path. Harness: `exam/brains/search-brave.test.ts` (written 9 Dec, ready; needs `BRAVE_SEARCH_KEY`).
 - Cost: about $0.25; hard stop $0.35. Brave's searches fall inside its free monthly credit.
 - Needs: his yes, a Brave Search API key on his PC (one sign-up at api-dashboard.search.brave.com; $5 monthly credit,
   sign-up may ask for a card), and his yes to Brave seeing the search words (never his facts).
