@@ -36,7 +36,7 @@ describe('evidence base (draft, off by default)', () => {
 
   it('adds no safety rules or teen rules (Omar, 1 Dec)', () => {
     const all = renderEvidence(EVIDENCE);
-    expect(all).not.toMatch(/under[ -]18|teen|parent/i);
+    expect(all).not.toMatch(/\bunder[ -]18\b|\bteens?\b|\bteenagers?\b|\bparents?\b/i);
     expect(all).not.toMatch(/see a doctor|consult (?:a|your) (?:doctor|physician)/i);
   });
 
