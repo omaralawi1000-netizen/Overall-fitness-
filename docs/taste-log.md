@@ -79,6 +79,11 @@ Asked whether design threads should keep using it, Omar said: "No, delete that."
 
 ## Entries
 
+### 9 Dec 2026: home number, behind the land or in front (depth side-by-side, picked)
+Shown: `depth-side-by-side-3.jpg` (project files): "2140" at June 13:00 and Dec 22:00, the sunset volcano and the city each behind and in front, next to barley and Faroe in front.
+Picked: B, "B": the number behind the land where the place suits it (the volcano, and the city as the placement table puts it), in front everywhere else.
+Reading: depth behind the skyline is still his pick where a place has room for it; it is a pick between those two frames, not a yes to the home's look overall.
+
 ### 6 Dec 2026: concepts 11 Home and 12 Tabs, and DESIGN.md (draft, waiting on him)
 His words at 19:12 (dictated, angry), after seeing 10 and the assembled app on his phone: "The navbar needs also buttons. Use logic. Try to make it a nine out of ten. Don't come back to me until it's better. And I still want at the top a brief on my day, at the top left or something. Organize everything so it's made properly. And by the way, I've just checked the app. I don't know what the fuck you're doing, but you know, nothing is absolutely polished about the app. I need you to make the app again. After you've decided on the home screen look, we have to make the app."
 Reading: 10 was not rejected; he wants it finished as a whole screen and then the whole app remade from it.
