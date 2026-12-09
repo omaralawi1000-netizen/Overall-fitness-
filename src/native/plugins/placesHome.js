@@ -189,19 +189,17 @@ const SKYLINE = { ba: 0.495, bf: 0.45, rb: 0.608, fa: 0.478, ve: 0.454, me: 0.41
 // Each place's one placement (DESIGN.md 9.6 point 6), decided on the PC over every value the stories can show (each glyph
 // layout and the longest value of each story, EN and DA), 360 and 412 dp wide, the whole drift, text size 1.0 and 1.3:
 // [0, lift]: behind the land, the foot sunk 0.18 of the digits' height and the whole number lifted \`lift\` dp, the same
-// for every value; [2, lift]: in front of the land, the foot where the sink would put it, lifted; [1, 0]: split (Faroe), in front of
-// the cliff and behind the near land below it, as the depth map tells them apart; [3, 0]: in its mist (the beech: no sky,
-// trunks from light to dark), in front, the place's own mist thick behind the text. Redone when a photo or mask changes
+// for every value; [2, 0]: in front of the land, the foot where the sink would put it, lifted the full 0.30; [1, 0]:
+// split (Faroe), in front of the cliff and behind the near land below it, as the depth map tells them apart; [3, 0]: in
+// its mist (the beech: no sky, trunks from light to dark), in front, the place's own mist thick behind the text. Redone when a photo or mask changes
 // (docs/native-app.md has the run).
 // Run 9 Dec (8 values, 2 widths, 2 text sizes; the cap is 29 dp for the 150 dp numbers): behind only where every value
 // clears within it; the Danish comma's tail is what most often needs more. The beech forest has no sky: in its mist.
 // The sunset volcano needs 26 at noon and 27 at some night frames (the land's edge moves by a pixel with the light): 27.
-// In front (d7cd51c): one lift per place, the same for every value, the one (0 to 29 dp, the least cap of 0.30 of a digit
-// height) that leaves the least land under strokes that miss their aim with no haze, over 4 values, 360 and 412 dp, June
-// and December every 3 h. A higher number always leaves less land, so most places take the cap; the alpine lake 27 (no
-// land under a missing stroke from there), the city 18 (in front only for the side-by-side).
-const PLACE = { ba: [2, 29], bf: [3, 0], rb: [2, 29], fa: [2, 29], ve: [2, 29], me: [2, 29], gs: [2, 29], cl: [2, 29], al: [2, 27],
-  du: [2, 29], sf: [0, 27], tr: [2, 29], ci: [0, 6] };
+// In front (0025582): always the full 0.30 of the digits' height, the same in every in-front place and for every value,
+// so its feet stand 0.12 of its height above the skyline (a lift search over all hours put nearly every place there).
+const PLACE = { ba: [2, 0], bf: [3, 0], rb: [2, 0], fa: [2, 0], ve: [2, 0], me: [2, 0], gs: [2, 0], cl: [2, 0], al: [2, 0],
+  du: [2, 0], sf: [0, 27], tr: [2, 0], ci: [0, 6] };
 
 const API = `const NUM_SKYLINE = ${JSON.stringify(SKYLINE)}, NUM_PLACE = ${JSON.stringify(PLACE)};
 // Geist, copied next to the page by withPlaces (fonts/); the system face if it can't load.
@@ -249,7 +247,7 @@ window.__homeTick = () => {
 // Each glyph gets its own veil, the least that reaches its aim (point 4); one ink for both first, a split only when no
 // single ink passes (point 3).
 const NUM_INK = { navy: [13 / 255, 26 / 255, 44 / 255], deep: [2 / 255, 5 / 255, 11 / 255], white: [1, 1, 1] };
-const NUM_MIST_MAX = 0.45, NUM_MIST_EASE = 160, NUM_HAZE_EASE = 40;   // the mist and haze: at most; how far they ease (dp)
+const NUM_MIST_MAX = 0.45, NUM_MIST_EASE = 160, NUM_HAZE_MAX = 0.30, NUM_HAZE_EASE = 40;   // the mist and haze: at most; how far they ease (dp)
 const NUM_AIM = [3.3, 4.8], NUM_PASS = [3.0, 4.5], NUM_CAP = 0.40, NUM_CAP_SMOOTH = 0.06, NUM_SMOOTH = 1.35;
 // the four ways to ink it, digits and label: one ink first, a split only as the fallback
 const NUM_OPT = [['navy', 'deep'], ['white', 'white'], ['navy', 'white'], ['white', 'deep']];
@@ -404,8 +402,8 @@ function numCells(pic, msk, B, N, r) {
 }
 // The ground of the horizon haze (point 6), for a number in front: the highest land under the digits; the deepest far land
 // under the text (the haze is full to there and fades out over 0.08 of depth beyond, along the land's own shape); the
-// sky 30-70 dp above that land, its median colour made paler and quieter (half toward its grey, a quarter toward white);
-// and how much of the haze each cell gets.
+// sky 30-70 dp above that land, its median colour made quieter (half toward its grey; numHazeCol then moves it away from
+// the ink); and how much of the haze each cell gets.
 function numHazeGround(pic, Y, land, w, h, B, glyphs, list) {
   const dg = list.filter(S => !S.grp); if (!dg.length) return null;
   const x0 = Math.min(...dg.map(S => S.x0)), x1 = Math.max(...dg.map(S => S.x1));
@@ -418,7 +416,7 @@ function numHazeGround(pic, Y, land, w, h, B, glyphs, list) {
   for (let row = Math.min(h - 1, top + 30); row <= Math.min(h - 1, top + 70); row++) for (let x = 0; x < w; x++) { const i = row * w + x; if (!land[i]) for (let c = 0; c < 3; c++) pick[c].push(NUM_LUT[pic[i * 4 + c]]); }
   if (!pick[0].length) for (let x = 0; x < w; x++) { const i = (h - 1) * w + x; for (let c = 0; c < 3; c++) pick[c].push(NUM_LUT[pic[i * 4 + c]]); }
   let c = pick.map(a => { a.sort((p, q) => p - q); return a[a.length >> 1]; });
-  const g = numLy(c); c = c.map(v => 0.5 * v + 0.5 * g).map(v => v + (1 - v) * 0.25);
+  const g = numLy(c); c = c.map(v => 0.5 * v + 0.5 * g);
   const scr = row => B.y + (h - 1 - row) + 0.5, yT = scr(top) - 0.5, E = NUM_HAZE_EASE;
   const sm = (a, b, x) => { const u = Math.min(1, Math.max(0, (x - a) / (b - a))); return u * u * (3 - 2 * u); };
   const m = new Float32Array(w * h);
@@ -552,7 +550,7 @@ function numMistFit(C, oi) {
   if (m < 0) m = top;
   v = at(m / 50);
   const k = m / 50, v0 = at(0), f = { oi, S: new Float32Array(32), split: false, lvl: 2, worst: Infinity, d: { c: Infinity, at: 0 }, l: { c: Infinity, at: 0 },
-    dSum: k, lSum: 0, vMax: k, score: Infinity, per: {}, mist: { c, k } };
+    dSum: 0, lSum: 0, hz: k, vMax: k, score: Infinity, per: {}, mist: { c, k } };
   C.glyphs.forEach((G, q) => {
     const x = v[q], g = G.grp ? f.l : f.d;
     f.per[G.id] = x; f.lvl = Math.min(f.lvl, x >= NUM_AIM[G.grp] ? 2 : x >= NUM_PASS[G.grp] ? 1 : 0); f.worst = Math.min(f.worst, x / NUM_PASS[G.grp]);
@@ -561,21 +559,23 @@ function numMistFit(C, oi) {
   });
   return f;
 }
-// In front (point 6): the picture under the haze k, and the fit with it: no haze if the inks (and veils over sky) reach
-// the aims; else the least haze that does, else the least that passes, else the most, and it fails. Haze counts as
-// veil when inks are compared, so the one needing less wins.
-function numHazeC(C, k) {
+// In front (point 6): the haze's colour moves away from the ink (a quarter toward white under navy, toward black under
+// white: by night it deepens a lit rock instead of greying dark land); the picture under the haze k; and the fit with
+// it: no haze if the ink (and veils over sky) reach the aims; else the least haze that does, else the least that passes,
+// else 0.30, and it fails. The ink needing less haze wins (point 3); a split never takes haze.
+const numHazeCol = (C, oi) => NUM_OPT[oi][0] !== 'white' ? C.haze.c.map(v => v + (1 - v) * 0.25) : C.haze.c.map(v => v * 0.75);
+function numHazeC(C, k, c) {
   if (!k || !C.haze) return C;
-  const H = C.haze, Ym = numLy(H.c), Y = C.Y.slice();
+  const H = C.haze, Ym = numLy(c), Y = C.Y.slice();
   for (let i = 0; i < Y.length; i++) if (H.m[i] > 0) Y[i] += (Ym - Y[i]) * k * H.m[i];
   return { ...C, Y };
 }
 function numHazeFit(C, oi) {
-  const memo = new Map(), top = Math.floor(NUM_MIST_MAX * 50 + 1e-6);
+  const memo = new Map(), top = Math.floor(NUM_HAZE_MAX * 50 + 1e-6), c = C.haze && numHazeCol(C, oi);
   const fit = s => {
     if (memo.has(s)) return memo.get(s);
-    const f = numFit(numHazeC(C, s / 50), oi); f.haze = s ? { c: C.haze.c, k: s / 50 } : null;
-    f.vMax = Math.max(f.vMax, s / 50); f.dSum += s / 50; memo.set(s, f); return f;
+    const f = numFit(numHazeC(C, s / 50, c), oi); f.haze = s ? { c, k: s / 50 } : null;
+    f.vMax = Math.max(f.vMax, s / 50); f.hz = s / 50; memo.set(s, f); return f;
   };
   if (!C.haze || fit(0).lvl === 2) return fit(0);
   const least = lv => { if (fit(top).lvl < lv) return null; let lo = 0, hi = top; while (hi - lo > 1) { const m = (lo + hi) >> 1; if (fit(m).lvl >= lv) hi = m; else lo = m; } return fit(hi); };
@@ -588,12 +588,12 @@ function numChoose(C, N, now) {
   const fit = C.mist ? numMistFit : C.haze ? numHazeFit : numFit, F = [fit(C, 0), fit(C, 1)];
   if (!C.mist && !F.some(f => f.lvl)) F.push(fit(C, 2), fit(C, 3));
   const r = x => Math.round(x * 50);
-  const key = f => f.lvl ? [f.split ? 1 : 0, f.vMax > 0 ? 1 : 0, r(f.dSum), r(f.lSum), f.lvl === 2 ? 0 : 1, -f.score] : [2, -f.worst, 0, 0, 0, 0];
+  const key = f => f.lvl ? [f.split ? 1 : 0, f.vMax > 0 ? 1 : 0, r(f.hz || 0), r(f.dSum), r(f.lSum), f.lvl === 2 ? 0 : 1, -f.score] : [2, -f.worst, 0, 0, 0, 0, 0];
   const cmp = (a, b) => { const x = key(a), y = key(b); for (let i = 0; i < x.length; i++) if (x[i] !== y[i]) return x[i] - y[i]; return 0; };
   F.sort(cmp);
   const best = F[0]; best.all = F;
   if (N && N.opt != null && !N.free) {
-    const h = F.find(f => f.oi === N.opt) || fit(C, N.opt);
+    const h = F.find(f => f.oi === N.opt) || (N.opt >= 2 ? numFit : fit)(C, N.opt);
     if (h === best) { N.cand = null; return h; }
     if (h.lvl) {
       if (h.lvl === 2 && (!h.split || best.split) && h.vMax <= best.vMax + 0.10 + 1e-6) { N.cand = null; return h; }
@@ -634,7 +634,7 @@ function numApply(N, f, C, now) {
 // short runs (point 8): a stretch of a stroke, about a stroke width long, whose own background (the median of its tile,
 // so one star does not count) is under the pass, which the worst 5 % of a whole glyph can hide
 function numRuns(C0, f) {
-  const C = f.haze ? numHazeC(C0, f.haze.k) : C0, o = NUM_OPT[f.oi], dd = o[0] !== 'white', ld = o[1] !== 'white', out = [];
+  const C = f.haze ? numHazeC(C0, f.haze.k, f.haze.c) : C0, o = NUM_OPT[f.oi], dd = o[0] !== 'white', ld = o[1] !== 'white', out = [];
   for (const G of C.glyphs) {
     const T = G.grp ? 3 : 8, tiles = new Map(), dark = G.grp ? ld : dd, inkY = numInkY(G.grp, dd, ld);
     for (const j of G.jx) { const i = C.U[j], key = ((i % C.w) / T | 0) * 65536 + ((i / C.w | 0) / T | 0); let a = tiles.get(key); if (!a) tiles.set(key, a = []); a.push(f.mist ? C.Y[i] + (numLy(f.mist.c) - C.Y[i]) * f.mist.k * C.mist.m[(i / C.w) | 0] : numVy(C, j, f.S, dd, ld)); }
@@ -718,7 +718,8 @@ function numLand(N, pl, mg) {
 // The place's one lift (point 6): the whole number up \`liftP\` dp, the same for every value. report (the check): the land
 // rules where it stands, and a failed placement if they don't hold or the lift is over 0.30 of these digits' height.
 function numLift(N, pl, mg, report) {
-  N.lift = N.liftP || 0; N.r[1] -= N.lift * N.px1; N.toScr();
+  N.lift = N.front === 2 ? Math.floor(NUM_LIFT_MAX * N.lay.nH / N.lay.k) : N.liftP || 0;   // in front: always the full 0.30
+  N.r[1] -= N.lift * N.px1; N.toScr();
   if (!report) return;
   N.land = numLand(N, pl, mg || 0);
   N.placeFail = !N.land.ok || N.lift > Math.floor(NUM_LIFT_MAX * N.lay.nH / N.lay.k);
