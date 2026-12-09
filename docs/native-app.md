@@ -258,7 +258,7 @@ build's door into the core) and `tools/native-app/data-proof.mjs` (E8a, E8c, E9a
 | E9a: today's backup file out, clean install, in | **pass, 6 of 6**, all 1,086 records identical | `data-proof-e9a-2026-12-09T00-31-38-203Z\` |
 | E9c: the fuller file (Coach, held workout step, cut-short files) | **pass, 13 of 13** | `data-proof-e9c-2026-12-09T00-33-13-534Z\` |
 | E8a: the move as the real chain | **pass, 7 of 7**, 1,086 records and the Coach conversation equal | `data-proof-e8a-2026-12-09T01-19-20-300Z\` |
-| E8c: an additive change and the way back | **pass on the plan's checks, 8 of 9**; the one extra check failed, a real finding | `data-proof-e8c-2026-12-09T01-18-16-510Z\` |
+| E8c: an additive change and the way back | **pass, 10 of 10** with the contracts' restore fix (first run 8 of 9, see below) | `data-proof-e8c-2026-12-09T01-37-47-228Z\` |
 | Kotlin core on every journal case of the contracts | **pass** (all 15 cases in `journal-cases.json` at PR #165's `b6825dc`, plus the traces and repair checks) | the build's unit tests |
 
 **S1a.** The core starts a workout; the app's process is killed (only the core's runs); the phone is locked. The real
@@ -336,11 +336,14 @@ number: the recovery build, which knows neither) installed over B:
   kept B's field (the engine merges a change into the stored record, it never rewrites it from what it knows);
 - `pre.json` restored on a clean C: every record up to the file, nothing more (loss limited to entries after the file,
   as planned).
-- **The failed extra check, a finding:** C cannot bring back a file *it made itself* while it holds B's photo: the
-  check of each record refuses an unknown kind ("unknown kind photo. Nothing was changed."). So after a way-back, the
-  person's newest file is refused by the very build they are on, and their only good file is the one from before the
-  change. The fix belongs in the contracts (restore should carry an unknown kind through untouched, as the database
-  already does, and refuse only what is broken); for the contracts thread.
+- **Found and fixed:** the first run (`7648a42` as C, 8 of 9) showed C could not bring back a file *it made itself*
+  while it held B's photo: the check of each record refused an unknown kind ("unknown kind photo. Nothing was
+  changed."), so after a way-back the person's newest file was refused by the very build they were on. The contracts
+  thread fixed the rule (PR #165 at `99be887`: a record of an unknown kind is checked on its common fields only and
+  carried through restore untouched; a broken record still refuses the whole file; `docs/engine/DATA-MODEL.md`
+  section 7). Rerun with C built from this branch plus `99be887` (local branch `e8c-recovery`, commit `10cbff2`):
+  **10 of 10**. C takes its own file back on the same install with nothing doubled, and on a clean install restores
+  it whole, B's photo and rpe included (every field equal but the revision counter, which restarts on restore).
 
 **Findings for later stages:**
 - The lock-screen Done is bound to the revision it was drawn for. A second tap on a notification that has already
@@ -351,7 +354,8 @@ number: the recovery build, which knows neither) installed over B:
 - The keep-awake mode (`awake`) is untested; every run here used `idle` (setExactAndAllowWhileIdle).
 - Samsung's own swipe, battery and sleeping-apps rules are S1b's phone cases (checkpoint 3); stock Android 17 keeps
   the processes on a swipe.
-- A backup can't be restored by a build that doesn't know one of its kinds (E8c above). For the contracts.
+- This branch must take PR #165's `99be887` (or main once it lands) before any build for his phone, so restore
+  carries unknown kinds (E8c above).
 - Expo published new patch versions on 9 Dec (expo 58.1.2 and three modules), so Expo's checker now fails every build
   against the pinned 58.1.1. Rehearsal builds use `--as-built` (skips that one check, builds exactly as locked); moving
   the pins is a separate, tested change, not done mid-checkpoint.

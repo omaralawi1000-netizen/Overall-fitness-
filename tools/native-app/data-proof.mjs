@@ -277,7 +277,15 @@ function e8c() {
   // C's own backup file, brought back into C
   push(join(RUN, 'c2.json'), 'c2.json');
   const own = ask('in', 'c2.json');
-  check('E8c: C can bring back a backup file it made itself (holding B\'s new kind)', own.ok || own.status === 'noop', own);
+  check('E8c: C takes back a backup file it made itself (holding B\'s new kind) and doubles nothing', (own.ok || own.status === 'noop') && !own.writes, own);
+  // the same file on a clean install of C: B's new kind and field come back with everything else
+  cleanInstall(C);
+  push(join(RUN, 'c2.json'), 'c2.json');
+  const own2 = ask('in', 'c2.json');
+  ask('out', 'own-restored.json');
+  const r2 = read(pull('own-restored.json', join(RUN, 'own-restored.json')));
+  const c2 = compare(f2, r2, ['updatedAt', 'rev']); // rev is this phone's own counter: it restarts at 1 on restore, by design
+  check('E8c: on a clean install, C restores its own file whole, B\'s photo and new field included', own2.ok && c2.same && !!photo(r2) && set(r2)?.rpe === 8, { ...c2, photo: !!photo(r2), rpe: set(r2)?.rpe });
   // the last resort: the file from before the change, on a clean install of C
   cleanInstall(C);
   push(join(RUN, 'pre.json'), 'pre.json');
