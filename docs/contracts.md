@@ -23,6 +23,8 @@ through them, so they can never disagree.
 Shared: `src/contracts/format.ts` (every file carries `kind` and a `format` number; a newer side reads older files,
 an older side that meets a newer file leaves it alone and says "update Aven"). Within one format, a field it doesn't
 know is refused (`bad_value` for a set in a request), never carried along: a new field comes with a new format number.
+Stored history is the other way round: a record kind or field a build doesn't know is kept and carried through restore
+untouched (`docs/engine/DATA-MODEL.md` §7), because it is his data.
 
 The JSON example files are the part the Kotlin side runs too. The TypeScript in `src/contracts/` is the reference:
 the Kotlin core must give the same answer on every case in `journal-cases.json` and accept or turn away the same

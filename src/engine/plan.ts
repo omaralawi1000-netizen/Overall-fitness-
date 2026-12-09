@@ -69,11 +69,16 @@ function validCheckIn(v: unknown): boolean {
 
 /** Plain checks a record must pass before it is written (also used on restore and import). Returns the problem, or null. */
 const validTimeZones = new Set<string>();
-export function checkRecord(r: unknown): string | null {
+/**
+ * Is this record sound? `carryUnknownKind`: a kind this build doesn't know (written by a newer build of the same schema,
+ * an additive change) passes on its common fields alone and is carried through untouched. Used where a record is
+ * written whole or already stored (restore, and changes to a stored record); never for a record this build creates.
+ */
+export function checkRecord(r: unknown, o2: { carryUnknownKind?: boolean } = {}): string | null {
   if (!r || typeof r !== 'object' || Array.isArray(r)) return 'not an object';
   const o = r as Record<string, unknown>;
   if (typeof o.id !== 'string' || !o.id) return 'no id';
-  if (!KINDS.includes(o.kind as Kind)) return `unknown kind ${String(o.kind)}`;
+  if (!KINDS.includes(o.kind as Kind) && !(o2.carryUnknownKind && typeof o.kind === 'string' && /^[a-zA-Z][\w-]{0,40}$/.test(o.kind))) return `unknown kind ${String(o.kind)}`;
   for (const k of ['at', 'createdAt', 'updatedAt', 'rev', 'v'] as const) if (typeof o[k] !== 'number' || !Number.isFinite(o[k] as number)) return `${k} is not a number`;
   if (typeof o.tz !== 'string' || !o.tz) return 'no time zone';
   if (!validTimeZones.has(o.tz)) {
@@ -179,7 +184,7 @@ export function planOps(ops: Op[], current: Map<string, Rec | undefined>, ctx: C
       // an import reviving a record an Undo took back keeps the time it was first created, since Undo never puts
       // bookkeeping back; a restore writes the backup's record as it is (Codex, 3 Dec)
       const rec = { ...r, ...(cur && op.revive ? { createdAt: cur.createdAt } : {}), rev: (cur?.rev ?? 0) + 1, stamp: typeof r.stamp === 'string' && r.stamp ? r.stamp : ctx.actionId } as Rec;
-      const bad = checkRecord(rec);
+      const bad = checkRecord(rec, { carryUnknownKind: true });
       if (bad) throw new EngineError('invalid', `${r.id}: ${bad}`);
       if (cur && cur.kind !== rec.kind) throw new EngineError('invalid', `${r.id}: kind changes`);
       const before: Record<string, unknown> = {}, after: Record<string, unknown> = {};
@@ -241,7 +246,8 @@ export function planOps(ops: Op[], current: Map<string, Rec | undefined>, ctx: C
     }
     if (!Object.keys(after).length) continue;
     const rec = setFields(cur, after, ctx);
-    const bad = checkRecord(rec);
+    // a stored record of a kind this build doesn't know can still be deleted or changed (its kind never changes here)
+    const bad = checkRecord(rec, { carryUnknownKind: true });
     if (bad) throw new EngineError('invalid', `${op.id}: ${bad}`);
     next.set(rec.id, rec);
     note(rec.id, rec.kind, before, after);
