@@ -71,7 +71,7 @@ uniform vec4 uNumV;                // x 1 = the digits' ink is dark (their veil 
 uniform vec4 uNumK;                // the page's small lights keep out of this rect (picture x0, y0, x1, y1)
 uniform vec2 uNumKa;               // x 1 = they do, y how far they fade back in (picture heights)
 uniform vec4 uNumMist;             // the place's own mist or horizon haze (DESIGN.md 9.6 point 6): its colour (linear), strength
-uniform vec3 uNumMY;               // device px from the top: the mist's full band (top, foot) and its ease; the haze: 0, 0, its ease
+uniform vec3 uNumMY;               // device px from the top: the mist's full band (top, foot) and its ease (unused by the haze)
 uniform vec2 uNumMH;               // x 1 = haze (it fades out along the far land, ending at depth y), 0 = mist
 uniform float uNumDA;              // 1 in the measuring pass of the picture: its alpha carries the depth
 uniform vec3 uMeas;                // the measuring passes: screen pixel = gl_FragCoord * (1 + z) + xy; all 0 on screen
@@ -134,21 +134,12 @@ const POST = `  if (uFrost.y > 0.0) {   // home frost: the scene blurred more an
 // them, the forest's mist turned white ink a grey of luminance 0.65, and the grade bent the veil away from what the check
 // had worked out. So the inks are what DESIGN.md 9.6 says (solid navy and white), and the veil is what the check predicts.
 const INK = `  if (uNumMist.w > 0.0 && uNum.x > 0.0) {   // the place's own mist (thick behind the text, easing out above and below) or
-    // its horizon haze: every land mass up to its own top, easing in over 40 dp above it (the nearest land straight below,
-    // found in 8 steps and placed between the two that straddle its edge), fading out along the far land by depth
+    // its horizon haze: on the land only, every land mass up to its own top, its edge the land's own soft mask edge (the
+    // same edge where a glyph's veil over sky begins, so the two meet and nothing lies on the sky; 9.6 point 6), fading out
+    // along the far land by depth
     float mm;
     if (uNumMH.x > 0.5) {
-      float e = 1.0 - smoothstep(0.35, 0.85, texture(uAM, iA).r);
-      if (e < 1.0) {
-        vec2 dn = (coverUV(fc - vec2(0.0, 1.0), uImgAspect, uHz, gZoom * uPZ.x) - coverUV(fc, uImgAspect, uHz, gZoom * uPZ.x)) * uNumMY.z / 8.0;
-        float lp = e;
-        for (int i = 1; i <= 8; i++) {
-          float l = 1.0 - smoothstep(0.35, 0.85, texture(uAM, iA + dn * float(i)).r);
-          if (l >= 0.5) { float t = (float(i - 1) + clamp((0.5 - lp) / max(l - lp, 1e-3), 0.0, 1.0)) / 8.0; e = max(e, 1.0 - smoothstep(0.0, 1.0, t)); break; }
-          lp = l;
-        }
-      }
-      mm = e * (1.0 - smoothstep(uNumMH.y, uNumMH.y + 0.08, dA));
+      mm = (1.0 - smoothstep(0.5, 0.7, smoothstep(0.35, 0.85, texture(uAM, iA).r))) * (1.0 - smoothstep(uNumMH.y, uNumMH.y + 0.08, dA));
     } else {
       float my = uRes.y - fc.y;
       mm = smoothstep(uNumMY.x - uNumMY.z, uNumMY.x, my) * (1.0 - smoothstep(uNumMY.y, uNumMY.y + uNumMY.z, my));
@@ -263,7 +254,7 @@ window.__homeTick = () => {
 // Each glyph gets its own veil, the least that reaches its aim (point 4); one ink for both first, a split only when no
 // single ink passes (point 3).
 const NUM_INK = { navy: [13 / 255, 26 / 255, 44 / 255], deep: [2 / 255, 5 / 255, 11 / 255], white: [1, 1, 1] };
-const NUM_MIST_MAX = 0.45, NUM_MIST_EASE = 160, NUM_HAZE_MAX = [0.30, 0.40], NUM_HAZE_EASE = 40;   // the mist; the haze at most
+const NUM_MIST_MAX = 0.45, NUM_MIST_EASE = 160, NUM_HAZE_MAX = [0.30, 0.40];   // the mist; the haze at most
 // paling (under navy) and deepening (under white); how far they ease (dp)
 const NUM_AIM = [3.3, 4.8], NUM_PASS = [3.0, 4.5], NUM_CAP = 0.40, NUM_CAP_SMOOTH = 0.06, NUM_CAP_MID = 0.12, NUM_SMOOTH = 1.35;
 // the four ways to ink it, digits and label: one ink first, a split only as the fallback
@@ -420,9 +411,7 @@ function numCells(pic, msk, B, N, r) {
 // The ground of the horizon haze (point 6), for a number in front: the deepest far land under the text (the haze is full
 // to there and fades out over 0.08 of depth beyond, along the land's own shape); the sky 30-70 dp above the highest land
 // under the digits, its median colour made quieter (half toward its grey; numHazeCol then moves it away from the ink);
-// and how much of the haze each cell gets: all of it on land, easing in over 40 dp above each land's own top (the
-// nearest land straight below, as the shader finds it; land below the box is not seen, and there the sky is the haze's
-// own colour near enough).
+// and how much of the haze each cell gets: all of it on land (to the depth above), none on the sky.
 function numHazeGround(pic, Y, land, w, h, B, glyphs, list) {
   const dg = list.filter(S => !S.grp); if (!dg.length) return null;
   const x0 = Math.min(...dg.map(S => S.x0)), x1 = Math.max(...dg.map(S => S.x1));
@@ -436,16 +425,9 @@ function numHazeGround(pic, Y, land, w, h, B, glyphs, list) {
   if (!pick[0].length) for (let x = 0; x < w; x++) { const i = (h - 1) * w + x; for (let c = 0; c < 3; c++) pick[c].push(NUM_LUT[pic[i * 4 + c]]); }
   let c = pick.map(a => { a.sort((p, q) => p - q); return a[a.length >> 1]; });
   const g = numLy(c); c = c.map(v => 0.5 * v + 0.5 * g);
-  const E = NUM_HAZE_EASE, sm = (a, b, x) => { const u = Math.min(1, Math.max(0, (x - a) / (b - a))); return u * u * (3 - 2 * u); };
+  const sm = (a, b, x) => { const u = Math.min(1, Math.max(0, (x - a) / (b - a))); return u * u * (3 - 2 * u); };
   const m = new Float32Array(w * h);
-  for (let x = 0; x < w; x++) {   // rows are bottom up: walking up a column, the distance to the last land below
-    let last = -1e9;
-    for (let row = 0; row < h; row++) {
-      const i = row * w + x; if (land[i]) last = row;
-      const e = land[i] ? 1 : row - last < E ? 1 - sm(0, 1, (row - last) / E) : 0;
-      if (e > 0) m[i] = e * (1 - sm(dF, dF + 0.08, pic[i * 4 + 3] / 255));
-    }
-  }
+  for (let i = 0; i < w * h; i++) if (land[i]) m[i] = 1 - sm(dF, dF + 0.08, pic[i * 4 + 3] / 255);
   return { c, dF, m };
 }
 // The ground the beech's mist is made of (point 6): between the label's top and the digits' foot (box rows), the mean
@@ -661,7 +643,7 @@ function numApply(N, f, C, now) {
   N.st.set(f.S);
   const fog = f.mist || f.haze;
   if (fog) {
-    N.fogC = fog.c; N.fogY = f.mist ? [C.mist.y[0], C.mist.y[1], NUM_MIST_EASE] : [0, 0, NUM_HAZE_EASE]; N.fogD = f.haze ? C.haze.dF : 0;
+    N.fogC = fog.c; N.fogY = f.mist ? [C.mist.y[0], C.mist.y[1], NUM_MIST_EASE] : [0, 0, 0]; N.fogD = f.haze ? C.haze.dF : 0;
     if (cut || N.mk == null) { N.mk = fog.k; N.mkS = 0; } else N.mkS = Math.abs(fog.k - N.mk);
     N.mkT = fog.k;
   } else if (N.mkT) { N.mkS = N.mk || 0; N.mkT = 0; }
