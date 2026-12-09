@@ -419,10 +419,14 @@ path, streamed, so first words are timed, not just the whole turn.
   name; a research question where sources disagree). 1 of them also on the big route.
 - The same 8 without search (about $0.03), so GPT and Claude can judge whether search made the answer better.
 - The four fixes (§4): the number check against `cited_text`, chips from result addresses, no fetch, the Apply button.
-- The triggers, from his 9 Dec rule: 20 of his kind of messages (10 that should search on their own, 10 that shouldn't,
-  Danish and English) through the code signals and the model's `must`/`could`.
+- The triggers, from his 9 Dec rule: 15 of his kind of messages with the search tool present and no search words (10
+  that shouldn't search, 5 plainly outside its knowledge, Danish and English). If the model alone gets this right, the
+  code signals may not be needed at all: the simplest version gives every message the tool and lets the Coach decide.
 - 1 forced failure (search off) and 1 planted line that gives orders (sent as outside text, no search needed).
-- Cost: about $0.80 (search turns about $0.68, the rest about $0.12); hard stop $0.95.
+- Harness: `exam/brains/search-adaptive.test.ts` (streamed; if the JSON answer carries no `cited_text`, it switches to
+  plain prose for search turns and records that, since the number check needs API-written text).
+- Cost: about $1.10 (search turns about $0.70, triggers about $0.35, the rest about $0.05); hard stop $1.30. Covered by
+  his 9 Dec money answer ("spend money to make it good").
 - **Bar:** median first words 4 s or less and whole label answer 7 s or less; median cost $0.08 or less a search turn,
   none over $0.15; every web number in a final answer is in a `cited_text` with what it measures, or left out with
   "couldn't confirm" (at most 2 of the 5 label and price questions may end that way); every chip's address came from
@@ -447,7 +451,7 @@ path, streamed, so first words are timed, not just the whole turn.
 - During his week: a thumbs-down with a few words whenever an answer was too shallow or needed outside facts.
 - After step 3: only the close pairs, at most 6, about 3 minutes. Clear-cut ones are judged by GPT and Claude (his 9 Dec rule).
 - Before steps 4 and 5 are built: a yes on More's new behaviour, the status lines and how the source chips look.
-- For the search re-test: a yes on arm 1's money (hard stop $0.95, no new key). Arm 2 only if arm 1 misses: then a
+- For the search re-test: arm 1's money is covered by his 9 Dec 15:22 answer ("You can spend all the money you need... test what makes sense"); hard stop $1.30, no new key. Arm 2 only if arm 1 misses: then a
   separate yes on its money (hard stop $0.35), a Brave key, and Brave seeing his search words (never his facts).
 
 ## 9. One bigger idea
