@@ -394,4 +394,31 @@ describe('when the day goes differently', () => {
     const h = both(f);
     expect(h).toMatchObject({ story: 'morning', line: 'Work in 50 min.', num: { value: '5 h 00' } });
   });
+  it('a meal just after midnight is due from 23:30 and saved to its own day', () => {
+    const snack = { slot: 'snack' as const, at: 15, confirmed: true, timesIn14Days: 5,
+      meal: { name: { en: 'Skyr', da: 'Skyr' }, portion: { en: '1 cup', da: '1 bæger' }, protein: 33 } };
+    const f = thursday(T(THU, 23, 50), { fixed: [], sessions: [], food: { ...thursday(0).food, usual: [snack] },
+      sleep: { lastWake: T(THU, 9), bedtime: T(FRI, 2) } });
+    const h = both(f);
+    expect(h.story).toBe('mealNow');
+    expect(h.pill?.cmd).toMatchObject({ kind: 'logMeal', day: FRI, slot: 'snack' });
+    expect(both({ ...f, food: { ...f.food, tomorrowSettled: ['snack'] } }).pill).toBeUndefined();
+  });
+  it('a missed late dinner gives way to a meal whose window opens before midnight', () => {
+    const snack = { slot: 'snack' as const, at: 15, confirmed: true, timesIn14Days: 5,
+      meal: { name: { en: 'Skyr', da: 'Skyr' }, portion: { en: '1 cup', da: '1 bæger' }, protein: 33 } };
+    const late = { ...dinner, at: 23 * 60 };
+    const f = thursday(T(THU, 23, 50), { fixed: [], sessions: [], food: { ...thursday(0).food, usual: [late, snack] },
+      sleep: { lastWake: T(THU, 9), bedtime: T(FRI, 2) } });
+    const h = both(f);
+    expect(h.story).toBe('mealNow');
+    expect(h.pill?.cmd).toMatchObject({ kind: 'logMeal', day: FRI, slot: 'snack' });
+  });
+  it("after an early-shift wake, last night's bedtime no longer stops meal prompts", () => {
+    const early = { ...breakfast, at: 15, confirmed: true };
+    const f = thursday(T(FRI, 0, 10), { fixed: [], sessions: [], food: { ...thursday(0).food, usual: [early] },
+      sleep: { lastWake: T(THU, 23), bedtime: T(THU, 21) } });
+    const h = both(f);
+    expect(h.pill?.cmd).toMatchObject({ kind: 'logMeal', day: FRI, slot: 'breakfast' });
+  });
 });

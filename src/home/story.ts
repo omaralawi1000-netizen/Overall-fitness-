@@ -62,6 +62,8 @@ export interface Facts {
     /** Today's slots: logged with a known amount, skipped, or eaten with an unknown amount. All three settle the slot;
      * only `unknown` stops the home from claiming a total or a gap. */
     logged: Slot[]; skipped: Slot[]; unknown: Slot[];
+    /** Tomorrow's slots already settled in any of those three ways (a meal just after midnight, answered before it). */
+    tomorrowSettled?: Slot[];
   };
   sleep: {
     /** The most recent wake event (first unlock after a night's sleep), and the bedtime promise of this waking day. */
@@ -135,8 +137,8 @@ export function home(f: Facts, l: Lang = 'en'): Home {
   const now = f.now;
   const today = day(now);
   const minute = ((now % 1440) + 1440) % 1440;
-  const bed = f.sleep.bedtime;
-  const asleep = bed !== undefined && now >= bed && (f.sleep.lastWake === undefined || f.sleep.lastWake < bed);
+  const bed = bedOf(f);
+  const asleep = bed !== undefined && now >= bed;
   const shown = (key: string) => f.seen[key] !== undefined && f.seen[key] !== f.visit;
   const w = (x: Words) => x[l];
   const todays = f.sessions.filter((s) => day(s.at) === today);
@@ -226,12 +228,12 @@ export function home(f: Facts, l: Lang = 'en'): Home {
       const s = f.sleep;
       const short = s.lastNightMin !== undefined && s.usualMin !== undefined && (s.nights ?? 0) >= 7 && s.lastNightMin <= s.usualMin - 60;
       const meal = mealDue(f, 'now');
-      if (parts.length || short || meal?.slot === 'breakfast') return {
+      if (parts.length || short || meal?.u.slot === 'breakfast') return {
         story: 'morning', line: parts.length ? lines(...parts) : undefined,
         num: short ? num({ value: dur(s.lastNightMin!, l), tab: 'health',
           label: `${l === 'en' ? 'sleep last night · usual' : 'søvn i nat · normalt'} ${dur(s.usualMin!, l)}` },
           `${l === 'en' ? 'Sleep last night' : 'Søvn i nat'}: ${spokenDur(s.lastNightMin!, l)}`) : undefined,
-        pill: meal?.slot === 'breakfast' ? logPill(meal, l, today) : undefined,
+        pill: meal?.u.slot === 'breakfast' ? logPill(meal.u, l, meal.d) : undefined,
       };
     }
   }
@@ -245,8 +247,8 @@ export function home(f: Facts, l: Lang = 'en'): Home {
     const reason = soon && soon.at - now <= 180 ? `${w(soon.name)} ${l === 'en' ? 'is' : 'er'} ${at(soon.at, l)}.` : '';
     return {
       story: 'mealMissed',
-      line: lines(l === 'en' ? `Did you eat ${SLOT[missed.slot].en}?` : `Spiste du ${SLOT[missed.slot].da}?`, reason),
-      pill: logPill(missed, l, today),
+      line: lines(l === 'en' ? `Did you eat ${SLOT[missed.u.slot].en}?` : `Spiste du ${SLOT[missed.u.slot].da}?`, reason),
+      pill: logPill(missed.u, l, missed.d),
     };
   }
 
@@ -263,7 +265,7 @@ export function home(f: Facts, l: Lang = 'en'): Home {
       const gap = goal - projected;
       const extra = food.extras.filter((e) => e.protein >= gap).sort((a, b) => a.protein - b.protein)[0];
       const next = toCome[0];
-      const nextDue = next && mealDue(f, 'now') === next;
+      const nowMeal = mealDue(f, 'now'), nextDue = next && nowMeal?.u === next && nowMeal.d === today;
       const n = num({ value: fmt(left, l), unit: 'g', tab: 'food',
         label: l === 'en' ? `protein left · goal ${fmt(goal, l)}${NB}g` : `protein tilbage · mål ${fmt(goal, l)}${NB}g` });
       const meal = next ? SLOT[next.slot] : undefined;
@@ -284,18 +286,19 @@ export function home(f: Facts, l: Lang = 'en'): Home {
   }
 
   // 8. A usual meal is due now.
-  const meal = mealDue(f, 'now');
-  if (meal) {
+  const dueMeal = mealDue(f, 'now');
+  if (dueMeal) {
+    const meal = dueMeal.u;
     let line: string | undefined;
     if (soon && soon.at - now >= 60) {
       const h = Math.round((soon.at - now) / 60);
       const hrs = l === 'en' ? `${h} ${h === 1 ? 'hour' : 'hours'}` : `${h} ${h === 1 ? 'time' : 'timer'}`;
       line = l === 'en' ? `${w(soon.name)} is in ${hrs}. | Good time for ${SLOT[meal.slot].en}.` : `${w(soon.name)} er om ${hrs}. | God tid til ${SLOT[meal.slot].da}.`;
-    } else if (goal !== undefined && known && food.proteinLogged < goal && food.proteinLogged + meal.meal.protein >= goal
+    } else if (dueMeal.d === today && goal !== undefined && known && food.proteinLogged < goal && food.proteinLogged + meal.meal.protein >= goal
       && toCome.length === 1) {
       line = l === 'en' ? `This ${SLOT[meal.slot].en} gets you | to your protein goal.` : `Med ${SLOT_DA_DEF[meal.slot]} når du | dit proteinmål.`;
     }
-    return { story: 'mealNow', line, pill: logPill(meal, l, today) };
+    return { story: 'mealNow', line, pill: logPill(meal, l, dueMeal.d) };
   }
 
   // 9. Before training: up to 3 hours ahead, but only once work or class is over.
@@ -399,24 +402,40 @@ function mealPill(m: Meal, l: Lang, slot: Slot | 'extra', d: number): Pill {
   };
 }
 
+/** The bedtime promise, while it still belongs to this waking day: one that lies before his last wake is last night's
+ * (an early shift woke him after it), so it no longer ends anything. */
+function bedOf(f: Facts): number | undefined {
+  const b = f.sleep.bedtime, w = f.sleep.lastWake;
+  return b !== undefined && (w === undefined || w < b) ? b : undefined;
+}
+
 const dayAt = (d: number, minuteOfDay: number) => d * 1440 + minuteOfDay;
 
 /** The usual meal whose window is now ('now': its time ±45 min) or just passed unsettled ('late': from 45 min after
- * its time until the next meal's window or 3 hours after it). Food prompts end at bedtime. */
-function mealDue(f: Facts, kind: 'now' | 'late'): UsualMeal | undefined {
+ * its time until the next meal's window or 3 hours after it), with the day it belongs to. Food prompts end at bedtime.
+ * A window can open before midnight for a meal just after it (a 00:15 snack is due from 23:30); that meal belongs to
+ * tomorrow, where nothing is settled yet. A window still open after midnight for yesterday's meal is left alone: the
+ * food facts are today's, so whether it was settled is not known. */
+function mealDue(f: Facts, kind: 'now' | 'late'): { u: UsualMeal; d: number } | undefined {
   const today = day(f.now);
-  if (f.sleep.bedtime !== undefined && f.now >= f.sleep.bedtime) return undefined;
+  const bed = bedOf(f);
+  if (bed !== undefined && f.now >= bed) return undefined;
   const fd = f.food;
   const usual = fd.usual.filter(trusted).sort((a, b) => a.at - b.at);
   const open = usual.filter((u) => !fd.logged.includes(u.slot) && !fd.skipped.includes(u.slot) && !fd.unknown.includes(u.slot));
   for (const u of kind === 'now' ? open : [...open].reverse()) {
     const t = dayAt(today, u.at);
-    if (kind === 'now' && f.now >= t - 45 && f.now <= t + 45) return u;
+    if (kind === 'now' && f.now >= t - 45 && f.now <= t + 45) return { u, d: today };
     if (kind === 'late') {
       const nextMeal = usual.find((v) => v.at > u.at);
-      const end = Math.min(t + 180, nextMeal ? dayAt(today, nextMeal.at) - 45 : Infinity);
-      if (f.now > t + 45 && f.now < end) return u;
+      const nextAt = nextMeal ? dayAt(today, nextMeal.at) : dayAt(today + 1, usual[0].at);   // after the last: tomorrow's first
+      const end = Math.min(t + 180, nextAt - 45);
+      if (f.now > t + 45 && f.now < end) return { u, d: today };
     }
+  }
+  if (kind === 'now') {
+    const u = usual.find((v) => f.now >= dayAt(today + 1, v.at) - 45 && !(fd.tomorrowSettled ?? []).includes(v.slot));
+    if (u) return { u, d: today + 1 };
   }
   return undefined;
 }
