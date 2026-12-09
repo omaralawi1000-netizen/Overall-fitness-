@@ -62,6 +62,8 @@ export interface Facts {
     /** Today's slots: logged with a known amount, skipped, or eaten with an unknown amount. All three settle the slot;
      * only `unknown` stops the home from claiming a total or a gap. */
     logged: Slot[]; skipped: Slot[]; unknown: Slot[];
+    /** Tomorrow's slots already settled in any of those three ways (a meal just after midnight, answered before it). */
+    tomorrowSettled?: Slot[];
   };
   sleep: {
     /** The most recent wake event (first unlock after a night's sleep), and the bedtime promise of this waking day. */
@@ -432,7 +434,7 @@ function mealDue(f: Facts, kind: 'now' | 'late'): { u: UsualMeal; d: number } | 
     }
   }
   if (kind === 'now') {
-    const u = usual.find((v) => f.now >= dayAt(today + 1, v.at) - 45);
+    const u = usual.find((v) => f.now >= dayAt(today + 1, v.at) - 45 && !(fd.tomorrowSettled ?? []).includes(v.slot));
     if (u) return { u, d: today + 1 };
   }
   return undefined;

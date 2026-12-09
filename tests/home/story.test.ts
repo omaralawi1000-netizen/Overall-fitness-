@@ -436,6 +436,7 @@ describe('when the day goes differently', () => {
     const h = both(f);
     expect(h.story).toBe('mealNow');
     expect(h.pill?.cmd).toMatchObject({ kind: 'logMeal', day: FRI, slot: 'snack' });
+    expect(both({ ...f, food: { ...f.food, tomorrowSettled: ['snack'] } }).pill).toBeUndefined();
   });
   it('a missed late dinner gives way to a meal whose window opens before midnight', () => {
     const snack = { slot: 'snack' as const, at: 15, confirmed: true, timesIn14Days: 5,
