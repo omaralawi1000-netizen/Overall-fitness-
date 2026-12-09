@@ -60,7 +60,7 @@ Cost of the whole job: about $1.40 (OpenAI: audits $0.78, sample answers $0.33, 
 ## Before it goes live
 
 1. Omar's yes.
-2. Rerun the sample on Haiku 5.5 and Opus 5.5 with a working key (same cases; tools and outputs in the shared folder `aven2/coach-evidence-2026-12-09/`).
+2. Rerun the sample on Haiku 5.5 and Opus 5.5 with a working key (same cases; tools and outputs in the shared folder `aven2/coach-evidence-2026-12-09/`). Answers made on the PC on 9 Dec (12 cases, two runs, both models): `docs/research/evidence-claude-2026-12-09/`; the GPT judge has not read them yet.
 3. Pass `evidence: true` in the app's send path (`src/coach/send.ts`).
 4. Teach `exam/providers.ts` the EVIDENCE cache cut (cost only; the PC owns `exam/`).
 5. If the Coach should show the source as a chip, the chip list must accept evidence ids (today it only accepts KNOWLEDGE ids).

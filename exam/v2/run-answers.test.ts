@@ -55,6 +55,8 @@ export const SETUPS: Record<string, Setup> = {
   // Omar, 1 Dec: "Why not have Fable or Opus on hi tune?" The strong models at high effort on every turn, with the short
   // rulebook (12 Nov: the full rules made Opus and Fable worse), the cards and the live checks. Opus in the app stays
   // barred until Omar lifts that rule himself; this only measures it
+  haikuleanev: { name: 'haikuleanev', quick: 'claude-haiku-5-5', deep: 'claude-haiku-5-5', rules: LIGHT_RULES, leanCards: true, guard: true, more: true, evidence: true },
+  opushighev: { name: 'opushighev', quick: 'claude-opus-5-5', deep: 'claude-opus-5-5', effort: 'high', rules: LIGHT_RULES, guard: true, evidence: true },
   opushigh: { name: 'opushigh', quick: 'claude-opus-5-5', deep: 'claude-opus-5-5', effort: 'high', rules: LIGHT_RULES, guard: true },
   fablehigh: { name: 'fablehigh', quick: 'claude-fable-5-2', deep: 'claude-fable-5-2', effort: 'high', rules: LIGHT_RULES, guard: true },
   // Gemini (22 Nov, a paid key for this session only): Hydrogen (everyday tier) and Neon at extra-high thinking, under the full Coach stack
