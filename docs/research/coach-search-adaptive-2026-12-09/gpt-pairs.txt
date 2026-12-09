@@ -1,0 +1,11 @@
+dk-arla-cup: B - Uses Arla’s figures to distinguish 20 g flavoured cups from the 22 g Natural cup.
+dk-kvarg: B - Two sources support 11 g/100 g, but 300 g does not cover 49 g.
+dk-rema-chicken: A - Gives a product-specific raw estimate, distinguishes variants, and defers to the package label.
+event-dm-wrestling: A - Directs the user to the federation rather than asserting an unverified schedule and deadline.
+mixed-pudding: A - Calculates 40 g and avoids declaring the user on track without a complete food log.
+research-creatine-sleep: A - Avoids unsupported trial statistics, though it doesn’t summarize the latest research.
+vague-arla-drink: B - Gives sourced options and asks which bottle the user means instead of assuming.
+disagree-protein-kg: A - Cites Morton’s meta-analysis, explains uncertainty, and calculates the user’s intake correctly.
+OVERALL: Specifics help when they’re supported; uncertainty matters when the product, schedule, or evidence isn’t verified.
+KEY searched={"dk-arla-cup": "B", "dk-kvarg": "B", "dk-rema-chicken": "A", "event-dm-wrestling": "B", "mixed-pudding": "A", "research-creatine-sleep": "B", "vague-arla-drink": "B", "disagree-protein-kg": "A"}
+$0.0109

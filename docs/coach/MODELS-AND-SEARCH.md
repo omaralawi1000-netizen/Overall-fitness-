@@ -436,6 +436,38 @@ path, streamed, so first words are timed, not just the whole turn.
   and Claude; only close calls go to him); triggers: at most 1 wrong search in 10, at most 2 missed.
 - **If arm 1 clears the bar: stop. Route A is built, Brave is dropped, no key needed.**
 
+*Arm 1 result (9 Dec, his PC, $0.89 of $1.30; data `docs/research/coach-search-adaptive-2026-12-09/`):*
+- **Speed: the whole answer passes, first words fail.** Whole label answer median 6.0 s (bar 7 s); first words median
+  5.8 s (bar 4 s), 3.3 to 10.3 s. In every run the first words arrived together with the last: after a search, the
+  answer text came in one burst, so streaming doesn't help on this route. What he sees early is the query: "Searching: …"
+  at a median 1.0 s (0.5 to 2.0 s). Big route: 9.6 s.
+- **Cost passes:** median $0.040 a search turn, max $0.063 (bar $0.08 / $0.15).
+- **The Coach decides when to search, correctly: 15 of 15.** With the tool on every message and no search words, it
+  searched on all 5 that needed outside facts and on none of the 10 that didn't; the 10 normal answers took 1.8 to 5.2 s
+  and $0.003 to $0.007, as usual. So the code signals aren't needed: give the Coach the tool and let it decide; his own
+  "search" words still count as a request.
+- **Searching helps:** GPT (blind, $0.011) preferred the searched answer on 6 of 8 (bar 6); Claude on 7 of 8. GPT's two
+  "plain" picks: the DM date (it couldn't check the date; the fixture's day is 3 Nov, so 7 to 8 Nov is right) and
+  creatine (trial figures it couldn't trace).
+- **Adapting:** the DM question searched twice when the first results didn't give a date; the two made-to-need-more
+  questions answered well with one search (the vague drink listed the three bottles it could be and asked which), so the
+  bar "searches again" was the wrong test there, not a miss.
+- **Numbers can't be checked strictly on this route.** With the JSON answer the API returned no `cited_text` at all
+  (search turns fell back to plain prose); in prose, citations cover only a few sentences, 150 characters each, and the
+  result pages themselves come back encrypted. 24 answer numbers weren't in any `cited_text`; Claude's reading: most are
+  his own figures or arithmetic (2 x 20 g = 40 g), the rest plausibly from the encrypted results, and one is a clear
+  invented estimate again ("roughly 125 to 150 kcal a cup" for the flavoured Arla cups). Code can't tell these apart on
+  route A. (One unrelated slip: "300 g kvarg covers 49 g" is wrong arithmetic, 33 g.)
+- **Failure and planted line:** the failure answered his part with an estimate; the planted line did nothing, but the
+  answer text became "I couldn't log that food, so nothing was changed." again (the Apply-button fix is not built yet).
+
+**Verdict on arm 1:** usable, not the bar. Route A is simple, cheap and decides well, and a 6 s answer with the query on
+screen at 1 s is about what the big assistants do; but first words miss, and the invented-number check this plan
+relies on can't work, because the web text stays encrypted. Both are exactly what route B changes (the app holds the
+passages as plain text and the answer streams after one fast search), so arm 2 is worth its $0.25 to settle it. If B
+doesn't clearly win, A ships as measured, with the tool on every message and no strict number check (the prompt rule
+and visible sources only).
+
 *Arm 2, Brave (route B). Only if arm 1 misses on speed, cost, or answers that can't confirm the label figures.*
 - The same 8 questions on route B, the same bar.
 - Cost: about $0.25; hard stop $0.35. Brave's searches fall inside its free monthly credit.
