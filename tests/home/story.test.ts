@@ -421,4 +421,12 @@ describe('when the day goes differently', () => {
     const h = both(f);
     expect(h.pill?.cmd).toMatchObject({ kind: 'logMeal', day: FRI, slot: 'breakfast' });
   });
+  it('a lift just after midnight gets its before-training story the evening before', () => {
+    const late = { ...pull(FRI), id: 'late', at: T(FRI, 0, 15) };
+    const f = thursday(T(THU, 23, 0), { fixed: [], sessions: [late], food: { ...thursday(0).food, usual: [] },
+      sleep: { lastWake: T(THU, 9), bedtime: T(FRI, 2) } });
+    const h = both(f);
+    expect(h.story).toBe('before');
+    expect(h.pill?.cmd).toMatchObject({ kind: 'start', sessionId: 'late' });
+  });
 });
