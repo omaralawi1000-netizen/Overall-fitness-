@@ -344,7 +344,10 @@ cutout in front of the digits' foot. No box, panel or blur behind them, ever: th
     Dec, shown A (in front everywhere) against B (behind where the place carries it, in front elsewhere), he picked
     "B" (`docs/taste-log.md`), so the placement table of 6 stays a mix. That is a choice between two frames, not an
     approval of the home's look. Tools and frames: `aven2/home-plan-2026-12-06/readability/` (`render4.py`, round 1;
-    `round2/render6.py`, round 2, is the check in Python the PC ports).
+    `round2/render6.py`, round 2, is the check in Python the PC ports). **Parked 9 Dec** (his words: "This is the
+    design. It's not for now."): no more rule rounds. Open for later: Faroe at dusk, where the number either takes a
+    grey haze and a glow round "5 kg" (A) or stays untreated with "kg" barely visible over the cliff (B); frames
+    `faroe-dusk-either-or.jpg` in the shared folder.
 ## 10. Tabs (Train, Food, Health, You, the Coach)
 - **Top:** date or context line (13) and a large page title (32) at the top left in the clear band; the you button at the
   top right. When content scrolls under it, the title moves into a 52 px quiet-glass top bar with live blur, centred,
