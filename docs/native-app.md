@@ -241,3 +241,38 @@ would. Every item is something you can see; the remake is done when none of them
 
 Not judged here: smoothness and blur (the emulator runs at 60 Hz and draws blur differently; those are judged on his
 phone).
+
+## The home of DESIGN.md 9, built as a feel test (9 Dec, emulator only)
+Built on the PC emulator from section 9, on the test Thursday (`src/home/thursday.ts`), not on his phone and with no look
+approved. `src/home/story.ts` decides what shows; one presenter (`src/home/present.ts`) owns the "shown once" hold and
+binds each button to one occurrence (`set:<workout>:<set id>`, `rest:<workout>:<after set id>`, the day's meal) with
+its own Undo.
+- **Files:** `src/native/home/Home.tsx` (the page: date, line, You, the number's tap area, the pill, the frost and the
+  glass), `feel.ts` (the demo world and its 10 moments), `Places.tsx` (the WebView and its calls), the number and frost
+  drawn inside his Places page by `src/native/plugins/placesHome.js`, `src/home/lines.ts` (a line that won't fit drops
+  its last sentence, never cuts one), the Health tab's first page (`screens/health/`, "Not synced yet" until real data).
+- **Driving it:** it opens on the moment nearest the clock; long-press the date for the next moment, long-press You for
+  Danish. Start, Done and Skip run the real presenter; the last Done flies to the next place of the journey.
+- **Checked on the emulator:** all 10 moments against the frames (line, number, pill, glass tone, frost, bar and Coach);
+  Log → "Logged · Undo" → the pill slides behind the bar; Start → Done ×4 with the rest timer and Skip → the flight →
+  "You made it to Beech forest." with 66 kg rising. Danish at font scale 1.3 fits everywhere; at 2.0 the caps hold.
+- **Text measured** in Playwright with Geist at 360, 384 and 412 dp, at 1.0 and 1.3, every line and pill text of the
+  story in both languages (102 texts): at 1.0 all fit; at 1.3 four lines broke into three rows and one Danish pill
+  detail ran out, fixed by the line fallback and the pill's own shrink (to 0.8).
+- **Frame time:** on the PC GPU (412×892 at 2.5×, d3d11) the number and frost add nothing measurable (1.65–2.65 ms a
+  frame with or without them). The emulator draws the WebGL page at 12–16 fps with or without the home, so its frame
+  times (median 46 ms) say nothing; the real number needs his S26.
+- **One design-judge round: 6/10.** Fixed from it: the number in the beech forest was torn where the trunks' depth
+  steps (it now reads the picture without the depth there); the ink is now chosen by measured contrast against the worst
+  part of the picture behind the number and label, leaving out the number's own strokes (it used to read the mean light,
+  including itself), with a stronger glow when even the better ink is weak, and a near halo for the small label.
+  Not taken: the judge's Danish rewording ("romaskinen" is a rowing machine, rows are "roning"); "5 h 50" keeps its
+  form (the story core's, as in the frames).
+- **Still wrong, honestly:** at 16:25 over the dusk city neither ink reaches 3:1 (navy 2.3, white 1.8 against the
+  brightest/darkest 15 %), and in the forest "rows" sits on a dark trunk; that needs a design answer (a quieter patch of
+  sky for the number, or a local veil), not a colour. Also: 15:20 is lit as day, not the frames' dusk (the page's own
+  sun); tapping the line opens the Coach without the line; a meal title doesn't open its sheet yet; the number has no
+  press feedback; the bar's glass switches tone without a crossfade; bar labels are English only; the flight takes
+  about 4.5 s against the 1.5 s in 9.4; no tab tick after a logged meal leaves; the number breathes with the place by
+  about 2 dp, so it doesn't sit exactly on the line's 24 dp edge. Day glass over the wheat and the night bar's
+  visibility need his phone.

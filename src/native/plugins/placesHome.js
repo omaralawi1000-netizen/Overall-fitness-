@@ -52,7 +52,10 @@ const POST = `  if (uFrost.y > 0.0) {   // home frost: the scene blurred more an
     }
   }
   if (uNum.x > 0.0) {   // places number: behind the land, at this pixel's own line of sight into the picture
-    vec2 nt = (iA - uNumR.xy) / uNumR.zw;
+    // with nothing in front (no sky) it is read at the picture point without the depth's line of sight, so the trunks'
+    // depth steps don't tear it apart
+    vec2 nA = uNum.z > 0.5 ? coverUV(fc, uImgAspect, uHz, gZoom * uPZ.x) - uPZ.yz : iA;
+    vec2 nt = (nA - uNumR.xy) / uNumR.zw;
     if (nt.x > 0.0 && nt.y > 0.0 && nt.x < 1.0 && nt.y < 1.0) {
       // a place with no sky (the beech forest) has trunks at every depth: they would cut the number and its label
       // apart, so there it stands in front, in the mist
@@ -60,6 +63,8 @@ const POST = `  if (uFrost.y > 0.0) {   // home frost: the scene blurred more an
       float ga = textureLod(uNumT, nt, uNumL.x).a * 0.28 + (textureLod(uNumT, nt + vec2(uNumL.y, 0.0), uNumL.x).a
         + textureLod(uNumT, nt - vec2(uNumL.y, 0.0), uNumL.x).a + textureLod(uNumT, nt + vec2(0.0, uNumL.z), uNumL.x).a
         + textureLod(uNumT, nt - vec2(0.0, uNumL.z), uNumL.x).a) * 0.18;
+      // a near halo too: the wide glow thins out around the small label's strokes, this one keeps them off the picture
+      ga = max(ga, textureLod(uNumT, nt, max(uNumL.x - 2.5, 0.0)).a * 0.6);
       col = mix(col, uNumG.rgb, clamp(ga * uNumG.a, 0.0, 1.0) * open * uNum.x);
       col = mix(col, uNumC.rgb, texture(uNumT, nt).a * uNumC.a * open * uNum.x);
     }
@@ -99,7 +104,7 @@ const numFaces = () => window.__numFonts || (window.__numFonts = Promise.all([
 const numPost = m => { try { window.ReactNativeWebView && window.ReactNativeWebView.postMessage(JSON.stringify(m)); } catch (e) {} };
 // the home's springs (src/motion/tokens.ts): calm, 0.38 s, no overshoot; critically damped, so it can be caught mid-way
 const numSpring = (s, to, dt) => { const w = 2 * Math.PI / 0.38; s.v += (w * w * (to - s.x) - 2 * w * s.v) * dt; s.x += s.v * dt; if (Math.abs(to - s.x) < 1e-4 && Math.abs(s.v) < 1e-3) { s.x = to; s.v = 0; } };
-const INK_DARK = [13 / 255, 30 / 255, 58 / 255, 0.88], INK_LIGHT = [1, 1, 1, 0.97];
+const INK_DARK = [13 / 255, 30 / 255, 58 / 255, 0.88], INK_LIGHT = [1, 1, 1, 0.97], INK_DARK_Y = 0.0125;   // navy's luminance
 const GLOW_DARK = [1, 1, 1, 0.42], GLOW_LIGHT = [0, 0, 20 / 255, 0.34];
 let numLast = 0, numInkAt = 0;
 // once a frame, before the finishing pass: the number's rise and sink, its ink, its rolling digits, and the frost
@@ -125,26 +130,43 @@ window.__homeTick = () => {
   }
   if (now - numInkAt > 1000 && !N.leaving) { numInkAt = now; numInk(N); }
 };
-// The ink: the mean light of the picture where the number stands, read off the screen once a second, with a margin
-// either side so a passing cloud doesn't make it flicker (DESIGN.md 9.3).
+// The ink: read off the screen once a second where the number and its label stand, leaving out the number's own
+// strokes (so its ink never decides itself). Each ink is scored by its contrast against the worst part of the picture
+// behind it (the brightest 15 % for white, the darkest 15 % for navy), and the better one wins by a margin, so a
+// passing cloud doesn't make it flicker (DESIGN.md 9.3). The weaker even the better ink is, the stronger its glow.
+const GW = 24, GH = 16, numLin = v => (v /= 255) <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4);
 function numInk(N, first) {
   const c = document.getElementById('c'); if (!c || !N.scr || !window.createImageBitmap) return Promise.resolve();
   const k = c.width / innerWidth, s = N.scr;
-  const sx = Math.max(0, s.x * k), sy = Math.max(0, (s.y + s.lab) * k), sw = Math.min(c.width - sx, s.w * k), sh = Math.min(c.height - sy, (s.h - s.lab) * k);
+  const sx = Math.max(0, s.x * k), sy = Math.max(0, s.y * k), sw = Math.min(c.width - sx, s.w * k), sh = Math.min(c.height - sy, s.h * k);
   if (sw < 4 || sh < 4) return Promise.resolve();
-  return createImageBitmap(c, sx, sy, sw, sh, { resizeWidth: 24, resizeHeight: 12, resizeQuality: 'low' }).then(b => {
-    const t = document.createElement('canvas'); t.width = 24; t.height = 12;
+  return createImageBitmap(c, sx, sy, sw, sh, { resizeWidth: GW, resizeHeight: GH, resizeQuality: 'low' }).then(b => {
+    const t = document.createElement('canvas'); t.width = GW; t.height = GH;
     const g = t.getContext('2d', { willReadFrequently: true }); g.drawImage(b, 0, 0); b.close();
-    const px = g.getImageData(0, 0, 24, 12).data; let L = 0;
-    for (let i = 0; i < px.length; i += 4) L += (0.2126 * px[i] + 0.7152 * px[i + 1] + 0.0722 * px[i + 2]) / 255;
-    L /= px.length / 4;
-    N.light = +L.toFixed(2);
-    const dark = N.dark == null ? L > 0.52 : N.dark ? L > 0.44 : L > 0.60;
+    const px = g.getImageData(0, 0, GW, GH).data;
+    // the text's coverage over the same box (the box is the canvas inside its glow margin: s in __num)
+    const pad = N.lay.k * 46, cv = N.cv;
+    g.clearRect(0, 0, GW, GH); g.drawImage(cv, pad, pad * 0.6, cv.width - 2 * pad, cv.height - 1.6 * pad, 0, 0, GW, GH);
+    const ta = g.getImageData(0, 0, GW, GH).data;
+    const ys = []; let L = 0, n = 0;
+    for (let i = 0; i < px.length; i += 4) {
+      if (ta[i + 3] > 40 && N.vis > 0.05) continue;   // a stroke of the number is there: it says nothing about the picture
+      ys.push(0.2126 * numLin(px[i]) + 0.7152 * numLin(px[i + 1]) + 0.0722 * numLin(px[i + 2]));
+      L += (0.2126 * px[i] + 0.7152 * px[i + 1] + 0.0722 * px[i + 2]) / 255; n++;
+    }
+    if (n < 20) return;
+    ys.sort((x, y) => x - y);
+    const q = Math.floor(n * 0.15), lo = ys.slice(0, q + 1).reduce((x, y) => x + y) / (q + 1), hi = ys.slice(n - q - 1).reduce((x, y) => x + y) / (q + 1);
+    const cW = 1.05 / (hi + 0.05), cD = (lo + 0.05) / (INK_DARK_Y + 0.05);
+    N.light = +(L / n).toFixed(2); N.contrast = [+cW.toFixed(2), +cD.toFixed(2)];
+    const dark = N.dark == null ? cD > cW : N.dark ? cD * 1.2 > cW : cD > cW * 1.2;
+    const weak = Math.max(0, Math.min(1, (4.5 - (dark ? cD : cW)) / 2.5));
     if (dark !== N.dark || first) {
       N.dark = dark; N.tc = dark ? INK_DARK.slice() : INK_LIGHT.slice(); N.tg = dark ? GLOW_DARK.slice() : GLOW_LIGHT.slice();
-      if (first) { N.c = N.tc.slice(); N.g = N.tg.slice(); }
       numPost({ numInk: dark ? 'dark' : 'light', light: N.light });
     }
+    N.tg[3] = (dark ? GLOW_DARK[3] : GLOW_LIGHT[3]) + 0.24 * weak;
+    if (first) { N.c = N.tc.slice(); N.g = N.tg.slice(); }
   }, () => {});
 }
 // Paints the laid-out text into the texture. \`from\` is the previous text of each part while rolling, \`e\` how far
@@ -252,6 +274,7 @@ window.__num = async o => {   // places number (see the app's plugins/placesHome
 window.__scene = o => {
   if (o.place != null) { const i = PLACES.findIndex(p => p.prefix === o.place); if (i >= 0 && !state.fly) state.at = i; }
   if ('hour' in o) state.hourOverride = o.hour;
+  if (window.__numS) window.__numS.dark = null;   // a new scene: the ink is chosen afresh, not held by the old picture's margin
   return { at: state.at, place: PLACES[state.at || 0].name, prefix: PLACES[state.at || 0].prefix };
 };
 window.__step = by => {
