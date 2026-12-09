@@ -15,8 +15,9 @@ How each idea is written:
   **[experiment]** worth a test, not a promise.
 - **What / Why for him / Cost / Stage / Proof.** Cost: S = under half a build session, M = about one, L = several.
   Stage = master plan stage (0 proving, 1 gym with the phone locked, 1b watch app, 2 body data, 3 remake, 4 Coach on
-  its own, 5 friends, 6 later). Proof: *verified* (current Android, Wear OS or Samsung documentation, or our own code
-  and runs; section 15) or *assumed* (only his phone or watch will tell).
+  its own, 5 friends, 6 later). Proof: *measured* (on his own watch or phone, with the record named), *verified*
+  (current Android, Wear OS or Samsung documentation, or our own code and runs; section 15) or *assumed* (only his
+  phone or watch will tell).
 - Every idea keeps his rules: a set is ticked with exactly one tap; unknown is unknown, never zero; normal logging
   works offline with no AI key; Danish and English ("82,5" and "82.5" are the same load everywhere); no new safety
   rules.
@@ -34,10 +35,16 @@ alert, which does, has **no buttons**. Before anything on the lock screen or wri
 step by step, what he could *reach and feel* and what the phone *committed*: set 1 with no rest-over before it (what is
 under his finger when he racks the bar?), a missed target on set 2 corrected with the app's JavaScript gone, the next
 target after that, +30 on a rest already over, an accidental double Done, finish. Each step is marked: works on the
-phone, works on the wrist, needs the unlock, needs a watch app. The parts the Stage 0 test build can do run now (he
-released the watch); the rest are labelled probes (2.22). This decides what to build, port or cut, and must not push
-aside the approved Stage 0 proofs (signing, the move, restore). If set 1 can't be done from the wrist without a watch
-app, the notification path is only an alert fallback and the small watch app moves up.
+phone, works on the wrist, needs the unlock, needs a watch app. This decides what to build, port or cut, and must not
+push aside the approved Stage 0 proofs (signing, the move, restore).
+
+*The watch half is already partly measured* (9 Dec, a throwaway test app on his Ultra, `docs/native-app.md` "Stage 0,
+the watch proving step"; 2.2a): the rest-over buzz is on time with the wrist down (19 of 19, under 50 ms late, also in
+forced deep idle), the countdown lives on as an icon on his watch face, one tap opens the app and Done there counts and
+starts the next rest, and live heart rate works wrist-down in Health Services' 5-second mode. Wear OS also hides a
+watch workout's notification from the list, so **Done on the wrist lives in a watch app (or Tile), not on a
+notification.** Still open, in his next phone slot: Done on the watch reaching the *phone's* core, and what the phone's
+own notifications do on his wrist (W1, W3).
 
 1. ★ **A set logged truthfully, with the phone in the pocket** [new for the correction; Done and the journal are
    planned]. Done commits one exact set in one tap and says what it logs ("Done · 82.5 × 8", 1.4). Before Done he can
@@ -49,9 +56,9 @@ app, the notification path is only an alert fallback and the small watch app mov
    default alarm kind is rationed when the phone is idle, which can matter for back-to-back short rests (1.9). A timer
    he misses is a failed timer: this is a pass condition for Stage 1, not polish. Cost S to M. Stage 1.
 3. **The set loop on his wrist** [planned watch app; new: what edits mean]. His main wish: see the target, change
-   weight or reps, Done, next rest, with truthful recovery when the link drops (2.9 to 2.13). The notification path on
-   the wrist (2.3) is only kept as far as the gate shows it works; a good buzz with a poor editor stays a buzz.
-   Cost L. Stage 1b.
+   weight or reps, Done, next rest, with truthful recovery when the link drops (2.9 to 2.13). Measured on his watch: the
+   buzz, the face icon, Done in the app, surviving a kill (2.2a). Not yet: the watch talking to the phone's core. The
+   notification path (2.3) is now at most a stopgap for Stage 1 before the watch app exists. Cost L. Stage 1b.
 4. **A busy gym doesn't break the plan** [new]. Park an exercise and come back to the exact set waiting; do sets out of
    order; take a substitute from his own history on *that* exercise; add an exercise that isn't in the plan, or start
    an empty workout. (3.5, 3.6, 3.12.) Cost M. Stage 3.
@@ -157,7 +164,8 @@ Android puts a still, unplugged phone into idle, so several short rests in a row
 also has a `clock` kind (`setAlarmClock`: not rationed, but a user-visible wall-clock alarm, not a quiet elapsed-time
 timer). Test: back-to-back 1-minute rests with the phone unplugged and still, recording Android's actual idle state;
 once in a natural locked workout and once with idle forced; write down deadline, when the core received it, and when
-he heard and felt it. Screen off is not the same as idle; S1d ran plugged. *Cost:* S. *Stage:* 1, before his first locked workout.
+he heard and felt it. Screen off is not the same as idle; S1d ran plugged. On his watch both kinds were on time even in
+forced deep idle (2.2a); the phone's unplugged runs are in his next slot. *Cost:* S. *Stage:* 1, before his first locked workout.
 
 **1.10 A warning before the end, only if he wants it** [experiment]. One soft tap 10 seconds before the end. *Honest
 limit:* the same rationing as 1.9, worse: a second alarm 10 seconds before the first is not dependable in idle, so the
@@ -275,6 +283,9 @@ What this exact watch means:
   around the end of 2026 (assumed). Build for the OS he has. Google documents a Tile-plus-Widget path (verified), but
   a way back into the app, a countdown on the face, a Tile or Widget and a complication are four separate things, and
   each one's refresh, buttons and visibility on his face get checked after any update.
+- **Measured on it (9 Dec, 2.2a):** alarms buzz on time wrist-down even in deep idle; the workout shows as an icon on
+  the face; Wear OS keeps that workout's notification out of the list; heart rate is live wrist-down only in the
+  5-second mode; Samsung blocked a new app's notifications on its own until re-allowed.
 - **No rotating bezel** (assumed from the line-up; only Classic models have one): weight changes are plus and minus.
 - **LTE and Wi-Fi:** it can reach the phone by more than Bluetooth, which matters for tests (W7).
 - **Double pinch** exists on the Ultra (reviews of it); which notification button it presses is chosen by the system,
@@ -287,17 +298,56 @@ What this exact watch means:
 | | Notification on the watch (no watch app) | Aven watch app (small, phone stays owner) | Health data from the watch |
 |---|---|---|---|
 | How | Wear OS shows the phone's *non-ongoing* notifications with their buttons | A Wear OS app talking to the phone's workout core over Wear's Data Layer | Watch → Samsung Health on the phone → Health Connect → Aven |
-| Rest countdown | Only what a short note can carry (a time or a countdown in a non-ongoing note; whether it ticks on the watch: W8) | Yes, its own countdown, on its own clock corrected for the link | No |
-| Done that logs the set and starts the next rest | Only if the quiet note and the alert show with buttons and are findable when he racks (W2, W14) | Yes, "sending" until the phone confirms | No |
+| Rest countdown | Only what a short note can carry (a time or a countdown in a non-ongoing note; whether it ticks on the watch: W8) | Yes: measured alive wrist-down as an icon on his face | No |
+| Done that logs the set and starts the next rest | Only if the quiet note and the alert show with buttons and are findable when he racks (W2, W14) | Measured inside the watch (one tap on the face icon, Done counts, next rest starts); reaching the phone's core not yet | No |
 | Fix weight and reps | Reps only, through the reply choices, if the watch shows them (W5) | Yes: plus and minus in plate steps, reps choices | No |
 | Phone out of reach | Nothing arrives | Shows "last known", buzzes at the last known end, keeps the unconfirmed tap (2.10) | Syncs later |
-| Rest-over buzz | The phone's alert, mirrored; his Galaxy Wearable settings decide | From the watch itself, and the phone's per his choice (2.5) | No |
-| Heart rate | No | Not in step 2 (Samsung Health keeps tracking) | After the workout, in batches |
+| Rest-over buzz | The phone's alert, mirrored; his Galaxy Wearable settings decide | From the watch itself: measured 19 of 19 on time wrist-down | No |
+| Heart rate | No | Possible live (5-second mode, ~2 s behind, measured), but only while it owns the watch's exercise, not beside Samsung Health's | After the workout, in batches |
 | Cost / stage | S, Stage 1 | L, Stage 1b | M to L, Stage 2 |
+
+### 2.2a Measured on his watch (9 Dec)
+
+A throwaway test app on his Ultra, worn by him, no real screens (`docs/native-app.md` "Stage 0, the watch proving
+step", branch `claude/project-thread-dch17p`; records on his PC under `D:\aven2-build\proofs\watch-proof-*`):
+
+| What | Result |
+|---|---|
+| Rest-over buzz, alarm-clock kind | 19 of 19 rests on time, 13 to 44 ms late, every buzz played in full |
+| Rest-over buzz, idle kind | 6 of 6, including forced deep idle (no rationing while the workout's service runs) |
+| Countdown, wrist down | alive as the workout's icon on his face at every check |
+| Done | one tap on the icon opens the app; Done there counts and starts the next rest |
+| Heart rate, default | nothing while the wrist is down; 250 readings arrived in one batch on wake |
+| Heart rate, 5-second mode | live wrist-down, about 2 s behind, 7 s at worst; battery cost not measured |
+| Killed mid-rest | back in 2 s, next rest-over on time, heart rate unbroken (9 of 9) |
+| Swiped away / Samsung's background Stop | kept running / still buzzed (cold start, 841 ms late) and came back |
+
+What this changes in the ideas:
+- **Done on the wrist = the watch app (or a Tile).** Wear OS keeps a watch workout's notification out of the list once it
+  carries an Ongoing Activity (as Google documents), so there is no wrist notification button to design for. 2.3 stays
+  only as a possible stopgap for the phone's own alerts, and only if W1 shows they arrive with buttons.
+- **The watch can be trusted to buzz.** Timing on the watch is not the risk; the link to the phone is.
+- **Heart-rate-ready rest (2.15) is technically possible** on his watch in the 5-second mode, with two prices: battery
+  (unmeasured) and owning the watch's exercise instead of Samsung Health.
+
+**2.23 The watch app checks it is allowed to notify** [new, found on his watch]. Samsung blocked the test app's
+notifications 2 s after install ("AllowedList from phone has no ..."), and the face icon disappeared until it was
+re-allowed (it stuck). The real watch app checks this at the start of every workout and says so in one line, with the
+way to fix it; it never assumes. *Cost:* S. *Stage:* 1b.
+
+**2.24 A relaunch never starts a second workout** [new, found on his watch]. After a kill, Android replayed the first
+launch's request and the test app started a new workout over the old one. Every screen (watch and phone) ignores a
+replayed launch and returns to the running workout. *Cost:* S. *Stage:* 1 and 1b.
+
+**2.25 What Samsung's "Stop" means** [open decision]. Samsung's background Stop doesn't stop a workout held by an
+alarm: the rest-over still buzzed and the workout came back. Should Aven respect his Stop (end or pause the workout) or
+keep going? A behaviour choice for him and the workout thread; recommended: treat Stop as "pause, ask on next open",
+because he may have pressed it to stop the buzzing. Listed in section 13.
 
 ### 2.2 Step 1, no watch app (Stage 1)
 
-**2.3 Done on the notifications that can reach the wrist** [port, better; old Aven's way]. *What:* two non-ongoing
+**2.3 Done on the notifications that can reach the wrist** [port, better; old Aven's way; now a stopgap only, see
+2.2a]. *What:* two non-ongoing
 notifications, one replacing the other, never stacked. A quiet "current set" note from the start of the workout and
 after each Done ("Set 2 ✓ 80 × 8 · next: set 3 · 82.5 × 8", buttons Fix and Done), so **set 1 also has a Done** with no
 rest-over before it. Then the rest-over alert, which buzzes, with Done, +30 and Fix (1.17). *Why:* today the alert has
@@ -348,8 +398,9 @@ sets of this exercise. The template never changes silently; the Coach's original
 the whole plate list (3.3). *Cost:* part of 1b. **(look: his call)**
 
 **2.13 Back to the set in one tap** [new]. While a workout runs, an Ongoing Activity puts an Aven icon on the watch face
-that opens the current set (required by Wear's quality rules for workout apps, verified). It is a way back, not a
-guaranteed number on his face. What counts is the time from raising the wrist to seeing the current target, with
+that opens the current set (required by Wear's quality rules for workout apps, verified). *Measured on his watch:* the
+icon stays on the face wrist-down and one tap opens the app (2.2a). It is a way back, not a guaranteed number on his
+face. What counts is the time from raising the wrist to seeing the current target, with
 Samsung Health in front, the screen asleep, or a weight edit half done (the draft for that set comes back, or it says
 the set has moved on). W14 measures it. A Live Update on Wear OS 7 is a separate build, not this one carried over.
 *Cost:* S inside 1b.
@@ -360,11 +411,11 @@ the set has moved on). W14 measures it. A Live Update on Wear OS 7 is a separate
 
 **2.15 Heart-rate-ready rest** [experiment, from the master plan]. If live heart rate ever exists (master plan step 3),
 first only *show* heart rate beside a normal timer and check whether it predicts his next comparable set better than
-time alone; only then let it change the rest. Honest limits: only one app at a time may own an active Health Services
-exercise (verified), so that route would replace Samsung Health's workout; a spot reading is not a steady screen-off
-feed, and screen-off data arrives in batches (verified). Whether any steady feed can run beside Samsung Health on his
-Ultra is unknown. *Cost:* L.
-*Stage:* 6.
+time alone; only then let it change the rest. *Measured on his watch:* the 5-second mode gives live heart rate with
+the wrist down, about 2 s behind; the default mode gives nothing until the wrist comes up (2.2a). Honest limits: only
+one app at a time may own an active Health Services exercise (verified; the test app refused to start beside another
+app's), so it would replace Samsung Health's workout for that session; the battery cost is not measured yet (W11).
+*Cost:* L. *Stage:* 1b at the earliest for showing it, 6 for letting it change the rest.
 
 **2.16 Heart rate around the sets, after the fact** [experiment]. From Health Connect after the workout: the session's
 heart-rate trace with his Done taps marked on it. Done marks a set's end, not its start, and the peak lands after it,
@@ -398,8 +449,9 @@ deletion. *Stage:* 2.
 
 ### 2.22 Tests to run on his watch now
 
-He released the watch; the "Prove the native core" thread can run these on the S26 and the Ultra. Unmarked tests use
-the Stage 0 test build as it is. "probe" needs a small extra test build (his yes on that build), and "app" needs the
+He released the watch; the "Prove the native core" thread can run these on the S26 and the Ultra. The watch-only
+parts are done (2.2a); W0, W1, W3, W12 and W13 ride along in his next phone slot. Unmarked tests use the Stage 0 test
+build as it is. "probe" needs a small extra test build (his yes on that build), and "app" needs the
 watch app, so it waits for Stage 1b. Results go to `docs/native-app.md`.
 
 | # | Test | What it settles |
@@ -420,7 +472,8 @@ watch app, so it waits for Stage 1b. Results go to `docs/native-app.md`.
 | W13 | A wrestling or strength session recorded by Samsung Health on the watch | When and what reaches Health Connect on the phone (by eye in Health Connect's own screen until Stage 2's reader) |
 | W14 | probe: rack, raise the wrist, find Done; with Samsung Health in front, and three minutes after the note arrived | Seconds from raising the wrist to the tap; whether the note is still there |
 | W15 | app: restore an older phone backup while the watch holds an unconfirmed Done | The old ticket stays refused (the restored history has its own identity) |
-| W16 | app: the same script as W14 with the watch app gone ambient and Samsung Health active | Time shown, and the tap path back to the set |
+| W16 | app: the same script as W14 with the watch app gone ambient and Samsung Health active | Time shown, and the tap path back to the set (wrist-down icon and one-tap return already measured without Samsung Health, 2.2a) |
+| W17 | app: Done on the watch reaching the phone's Kotlin core over the Data Layer, phone locked in a pocket | Logged once on the phone, next rest on both, delay; the step the watch proof could not cover |
 
 ---
 
@@ -680,6 +733,8 @@ the one the workout screen would offer. *Stage:* 3.
 4. The watch screens: set, plus and minus, the between-workouts card (2.9, 2.12, 2.14).
 5. The finish, the exercise page, the home widget, where notes and his usual meal sit (3.10, 10.1, 8.1, 3.8, 5.1).
 6. Does he wear the watch on the mat? (Decides how much of 4.1 and 4.2 sits on the wrist.)
+7. Not a look, a behaviour: when he presses Samsung's "Stop" on a running workout, should Aven pause and ask, or keep
+   going (2.25)?
 
 ---
 
@@ -694,6 +749,8 @@ progression rule (3.1) is a specification, not yet tested on one of his real pro
 **Outside check:** GPT (gpt-6.2-astra, high effort, blind: it saw the rules, the master plan's summary and this doc,
 not Claude's score). Three rounds: **7.7, 7.4, 7.8.** Each round found new, finer gaps; the third round's fixes are in
 this version but unscored, and a fourth round was not run because the gains had become small. Cost about $0.5.
+After the check, the watch section was rebuilt on the measurements from his own watch (2.2a); that update was not
+re-scored.
 
 What it changed (all applied): the proof gate before any design; set 1 has no rest-over, so the wrist needs a Done
 before it (2.3); the dead-JavaScript claim (1.5, 3.1); idle alarm rationing hits real rests, not only a warning (1.9);
