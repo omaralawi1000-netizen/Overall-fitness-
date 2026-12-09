@@ -90,6 +90,27 @@ object Core {
     log(context, "asked Android to alert for $ticket")
     crash(context, "after-ask")
     handle(context, systemRequest("alerted:$ticket", "rest.alerted", workoutId, JSONObject().put("ticket", ticket).put("how", "asked"), mono()))
+    autoNext(context, workoutId)
+  }
+
+  /**
+   * Test builds only (S1e): a run of rests with nothing talking to the phone. While the door's `autoNext` count is
+   * above zero, each rest's alert is followed by the next set's Done, as if tapped on the screen, which starts the
+   * next rest.
+   */
+  private fun autoNext(context: Context, workoutId: String) {
+    if (!doorOpen) return
+    val s = store(context)
+    val left = s.meta("autoNext")?.toIntOrNull() ?: return
+    if (left <= 0) return
+    val state = s.state() ?: return
+    val sets = state.getJSONArray("sets")
+    val set = (0 until sets.length()).map { sets.getJSONObject(it) }.firstOrNull { !it.has("done") } ?: return
+    s.setMeta("autoNext", (left - 1).toString())
+    log(context, "auto Done for ${set.getString("id")} ($left left)")
+    handle(context, JSONObject().put("requestId", "auto:$workoutId:${set.getString("id")}").put("command", "set.done")
+      .put("source", "screen").put("workoutId", workoutId).put("forRev", state.getLong("rev"))
+      .put("params", JSONObject().put("setId", set.getString("id"))))
   }
 
   private fun systemRequest(id: String, command: String, workoutId: String, params: JSONObject, atMono: Long) =
