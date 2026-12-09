@@ -79,6 +79,11 @@ Asked whether design threads should keep using it, Omar said: "No, delete that."
 
 ## Entries
 
+### 9 Dec 2026: the home number, behind the land or in front (either/or on the phone)
+Shown: two frames side by side (`aven2/home-plan-2026-12-06/readability/depth-either-or-2.jpg`, "2140" by day). A: the number in front of the land in every place (volcano and barley). B: behind the land where the place suits it (the sunset volcano), in front elsewhere (barley).
+Picked: B. His answer: "B"
+Reading: a choice between those two frames only, not an approval of the home's look as a whole. The depth he picked on 6 Dec stays where a place carries it; the readability rule (DESIGN.md 9.6) decides which places can.
+
 ### 6 Dec 2026: concepts 11 Home and 12 Tabs, and DESIGN.md (draft, waiting on him)
 His words at 19:12 (dictated, angry), after seeing 10 and the assembled app on his phone: "The navbar needs also buttons. Use logic. Try to make it a nine out of ten. Don't come back to me until it's better. And I still want at the top a brief on my day, at the top left or something. Organize everything so it's made properly. And by the way, I've just checked the app. I don't know what the fuck you're doing, but you know, nothing is absolutely polished about the app. I need you to make the app again. After you've decided on the home screen look, we have to make the app."
 Reading: 10 was not rejected; he wants it finished as a whole screen and then the whole app remade from it.

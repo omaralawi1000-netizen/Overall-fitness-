@@ -318,17 +318,19 @@ cutout in front of the digits' foot. No box, panel or blur behind them, ever: th
 11. **The light is the real sun's.** In Aarhus on 10 Dec the sun is 1.5° up at 15:20 and sets at 15:37; civil dusk
     (−6°) is about 16:30. So 15:20 is a low-sun day and 16:25 dusk; `src/home/story.ts` has no light in it.
 12. **Judged:** GPT (blind): round 1 7.3 rule / 8.2 look, round 2 8.1 / 8.6; after the sweep, round 3 7.6 / 8.5 (it
-   rejected a lowered label pass and pointed to a deeper navy), round 4 8.4 / 8.7; its last points are folded in. Not
-   9 until the round-2 sweep shows zero defects and he sees it on the S26 in motion: "rows" over the night barley's
-   glow, the 4.50 twilight label, Faroe's number standing in front of the cliff and barley's "102.5" standing on its
-   land (both decided after the round-2 build found 6 unmeetable as first written). Round 5, on the build's real
-   frames (9 Dec): the mix of behind (volcano, city) and in front (the other 11) 8, in front everywhere 7 ("more
-   uniform, but not better": the volcano clearly better behind, the city narrowly); the beech mist 7 against 2 for
-   glyph veils, its weakness that a mist to the screen's foot flattened the forest (now eased out below). Horizon haze
-   on barley 6 against 3 for glyph veils ("plausible haze at first glance; a blue strip on a second look": made paler,
-   fading along the land's own edge, and the lift tried first). Behind or in front is his look call, asked on the
-   phone. Tools and frames: `aven2/home-plan-2026-12-06/readability/` (`render4.py`, round 1; `round2/render6.py`,
-   round 2, is the check in Python the PC ports).
+    rejected a lowered label pass and pointed to a deeper navy), round 4 8.4 / 8.7; its last points are folded in. Not
+    9 until the round-2 sweep shows zero defects and he sees it on the S26 in motion: "rows" over the night barley's
+    glow, the 4.50 twilight label, Faroe's number standing in front of the cliff and barley's "102.5" standing on its
+    land (both decided after the round-2 build found 6 unmeetable as first written). Round 5, on the build's real
+    frames (9 Dec): the mix of behind (volcano, city) and in front (the other 11) 8, in front everywhere 7 ("more
+    uniform, but not better": the volcano clearly better behind, the city narrowly); the beech mist 7 against 2 for
+    glyph veils, its weakness that a mist to the screen's foot flattened the forest (now eased out below). Horizon
+    haze on barley 6 against 3 for glyph veils ("plausible haze at first glance; a blue strip on a second look": made
+    paler, fading along the land's own edge, and the lift tried first). Behind or in front was his look call: on 9
+    Dec, shown A (in front everywhere) against B (behind where the place carries it, in front elsewhere), he picked
+    "B" (`docs/taste-log.md`), so the placement table of 6 stays a mix. That is a choice between two frames, not an
+    approval of the home's look. Tools and frames: `aven2/home-plan-2026-12-06/readability/` (`render4.py`, round 1;
+    `round2/render6.py`, round 2, is the check in Python the PC ports).
 ## 10. Tabs (Train, Food, Health, You, the Coach)
 - **Top:** date or context line (13) and a large page title (32) at the top left in the clear band; the you button at the
   top right. When content scrolls under it, the title moves into a 52 px quiet-glass top bar with live blur, centred,
