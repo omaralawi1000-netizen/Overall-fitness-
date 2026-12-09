@@ -275,31 +275,31 @@ cutout in front of the digits' foot. No box, panel or blur behind them, ever: th
    the number toned in linear light toward the sky just above it, made quieter (half toward the grey of the same
    lightness) and moved away from the ink: a quarter toward white under navy, a quarter toward black under white, so
    by night it deepens a bright rock or a lit lighthouse toward the night sky instead of greying the dark land. It
-   spans the full width and covers each land mass under the number up to that land's own top, so no fade line ever
-   crosses a cliff or a hill (Faroe's pale box around "5 kg" came from a band that stopped part-way up the cliff); it
-   eases in over 40 dp above that top and fades out along the land's own lower edge as the place's mask draws it,
-   never along the digits' baseline; the least strength in steps of 0.02 that lets every glyph reach its aim, at most
-   0.30 when it pales the land under navy, where more reads as fog, and at most 0.40 when it deepens the land under
-   white, where it reads as night (the white cliffs at night: the lighthouse under the "1" stopped at 2.68 with 0.30),
-   easing over 1 s when the light or the drift changes it. The ink is chosen (3) by the least haze it needs, A split
-   ink may take haze only where every glyph over the hazed land has the same ink and the haze moves away from it
-   (Iceland's steam at night: white digits over the lit plume, navy label over the sky); otherwise its digits must
-   pass over land on the lift alone, or the place uses one ink. A haze that would need more than its cap is a defect,
-   not a bigger fog (the white cliffs at night under navy digits asked 0.44 and turned the lower half into a grey
-   box). **In its mist** (the beech forest, and any place with no sky whose ground under the text swings from light to
-   dark faster than one ink can span): the number stands in front, and the place's own mist thickens behind all the
-   text, full width, the way fog lies in a wood. It is the place's light toned in linear light, from the 90th-
-   percentile colour of the ground between the label's top and the digits' foot for navy ink (by night, its 10th for
-   white), at the least strength in steps of 0.02 that lets every glyph reach its aim, at most 0.45; it is full only
-   behind the text and eases in over 160 dp above the label and out over 160 dp below the digits' foot (smoothstep, so
-   no height reads as a line), leaving the forest's depth above and below; no glyph gets a veil of its own. Its
-   strength eases over 1 s when the light or the drift changes it, never in steps. The beech at June 05:00 ("søvn i
-   nat", "7 t 38", navy): 0.30 gives the label 4.9 and the digits 4.2, where glyph veils left "7" at 2.0. **Split**
-   (Faroe only, if it holds): in front of the cliff, foot behind the near land below it, kept only if the place's mask
-   separates the two for every value at both widths; otherwise in front. The table of places and their placement is
-   part of the check (8) and is redone when a place's photo or mask changes. A raised point and a smaller number were
-   weighed and not taken (a raised point reads as a multiplication dot or a Danish thousands mark), and the number
-   never changes size, in any place.
+   lies on the land only, every land mass under the number, each up to its own top, and its edge is the land's own
+   soft mask edge (2 to 4 dp), so no fade line crosses a cliff or a hill (Faroe's pale box around "5 kg" came from a
+   band that stopped part-way up the cliff) and nothing spills onto the sky (an ease of 40 dp above the land drew a
+   pale halo along the Faroe cliff's face and light columns above the sea stacks); the least strength in steps of 0.02
+   that lets every glyph reach its aim, at most 0.30 when it pales the land under navy, where more reads as fog, and
+   at most 0.40 when it deepens the land under white, where it reads as night (the white cliffs at night: the
+   lighthouse under the "1" stopped at 2.68 with 0.30), easing over 1 s when the light or the drift changes it. The
+   ink is chosen (3) by the least haze it needs, A split ink may take haze only where every glyph over the hazed land
+   has the same ink and the haze moves away from it (Iceland's steam at night: white digits over the lit plume, navy
+   label over the sky); otherwise its digits must pass over land on the lift alone, or the place uses one ink. A haze
+   that would need more than its cap is a defect, not a bigger fog (the white cliffs at night under navy digits asked
+   0.44 and turned the lower half into a grey box). **In its mist** (the beech forest, and any place with no sky whose
+   ground under the text swings from light to dark faster than one ink can span): the number stands in front, and the
+   place's own mist thickens behind all the text, full width, the way fog lies in a wood. It is the place's light
+   toned in linear light, from the 90th- percentile colour of the ground between the label's top and the digits' foot
+   for navy ink (by night, its 10th for white), at the least strength in steps of 0.02 that lets every glyph reach its
+   aim, at most 0.45; it is full only behind the text and eases in over 160 dp above the label and out over 160 dp
+   below the digits' foot (smoothstep, so no height reads as a line), leaving the forest's depth above and below; no
+   glyph gets a veil of its own. Its strength eases over 1 s when the light or the drift changes it, never in steps.
+   The beech at June 05:00 ("søvn i nat", "7 t 38", navy): 0.30 gives the label 4.9 and the digits 4.2, where glyph
+   veils left "7" at 2.0. **Split** (Faroe only, if it holds): in front of the cliff, foot behind the near land below
+   it, kept only if the place's mask separates the two for every value at both widths; otherwise in front. The table
+   of places and their placement is part of the check (8) and is redone when a place's photo or mask changes. A raised
+   point and a smaller number were weighed and not taken (a raised point reads as a multiplication dot or a Danish
+   thousands mark), and the number never changes size, in any place.
 7. **When it is read:** once a second while the place is still, four times a second while it drifts or zooms, and at
    once on a scene change, a flight's landing (the number is hidden during the flight), a new value or label, and a
    font-scale change.
@@ -313,10 +313,12 @@ cutout in front of the digits' foot. No box, panel or blur behind them, ever: th
    build with the real cutouts, then densely around ink switches, lifts and the worst twilight frames, at both width
    extremes and at 865 dp tall and with the drift's interior, not only its ends; it records the worst frame for each
    kind of defect. It ships at zero defects, except a reading under its pass that no allowed treatment reaches: each
-   such frame is looked at, and it ships only if the glyph still reads at a glance and the frame looks clean; a rule
-   is never bent to make a frame uglier for a number. Then the same ink- hidden crops are read on the S26 and
-   compared, and he looks at it in motion on the worst five frames: weakest stroke, most visible veil, an ink switch,
-   a split ink.
+   such frame is looked at, and it ships only if it is within a tenth of its pass (digits 2.7, label 4.05), the glyph
+   still reads at a glance and the frame looks clean (after the second sweep: the beech's "target" at twilight, the
+   bridge's "gentagelser" over the Milky Way at 4.41, Iceland's "5" over the plume at 2.96, Faroe's "kg" at dusk at
+   2.89); a rule is never bent to make a frame uglier for a number. Then the same ink- hidden crops are read on the
+   S26 and compared, and he looks at it in motion on the worst five frames: weakest stroke, most visible veil, an ink
+   switch, a split ink.
 9. **Measured.** Round 1 (21 stills of 6 places, 07:00 to 23:30, "2140", "5 h 50", "62.5"): all pass with one ink; the
    sweep then found 0 below the pass in 134,784 checks but three kinds of defect: the twilight label strip, a light
    behind one glyph, and the Faroe cliff. Round 2 (the same stills, "2140", "5 h 50", "102.5"): all 63 pass at the
