@@ -1017,7 +1017,7 @@ window.__numCheck = async specs => {
       if (drawn < NUM_PASS[G.grp]) under.push(g(G.id));
       let vmx = 0; if (G.smooth) for (const j of G.jx) { const i = C.U[j] * 4; vmx = Math.max(vmx, vei[i], vei[i + 1]); }
       if (G.smooth) smoothV = Math.max(smoothV, vmx / 255 - (G.mid ? NUM_CAP_MID - NUM_CAP_SMOOTH : 0));   // over a mid-tone sky, 0.12 reads as 0.06
-      glyphs[G.id] = [g(G.id), r(f.S[G.id]), r(pred), r(drawn), G.smooth ? 1 : 0];
+      glyphs[G.id] = [g(G.id), r(f.S[G.id]), r(pred), r(drawn), G.smooth ? 1 : 0, G.grp];
     }
     const land = N.land;
     let landV = 0; if (C.land) for (let i = 0; i < n; i++) if (C.land[i]) landV = Math.max(landV, vei[i * 4], vei[i * 4 + 1]);
