@@ -12,20 +12,31 @@ for harder questions either raise the effort (up to extra high) or switch to a b
 
 | Question | Pick | Main reason | Main trade-off |
 |---|---|---|---|
-| Who answers everyday? | **Sonnet 5.5 at medium effort**, one maker for now | Measured: level with the top models on everyday messages, about $0.002 to $0.003 and 2 s an answer in the app | One maker until another one wins his blind picks |
-| Harder questions: more effort or a better model? | **A better model: Opus 5.5 at high** (today's big tier stays) | Sonnet at high effort made the same misses as at medium (9 Nov), and Opus at high costs about what Sonnet at high costs ($0.023 a big answer each) | "Opus beats Sonnet at extra high" is not measured directly yet: test T1 settles it for about $1.20 |
-| Who decides when a question gets more? | **Code first, him second, the model never** (v1) | Code routes plans, cuts, competitions and "why across weeks" today; a "Think deeper" button lets him ask for more on any answer | The code misses some hard questions; his taps and thumbs show which, and the rules get fixed from them |
-| Web search: when? | **Only when the question needs outside facts**: he asks for it in words, or he taps a "Look it up" chip the Coach offers | Measured: one search turn costs $0.06 to $0.09 and 6 to 14 s, 20 to 30 times an everyday answer; normal messages are about his own data | Some questions that would have gained from a search get a chip instead of an answer with sources |
-| Web search: how? | **A separate lookup step** with Claude's own web search tool, then the normal Coach answer reads the result | His data never goes into a search; the Coach's answer, actions and checks stay as they are; any maker's search can replace it later | One extra model call (about 2 to 4 s) on search turns |
-| Gemini Neon and GPT 6.2 Sol? | **Later, as blind challengers** he judges, never as default | Neon measured 27 s and $0.083 a reply at high thinking (22 Nov): far too slow for everyday at that setting; Sol was never measured as a Coach | Slower to "many makers", but each maker costs a key, an adapter in the phone and a requalification on every Coach change |
+| Who answers everyday? | **Sonnet 5.5 at medium effort**, one maker for now | Measured: about $0.002 to $0.003 and 2 s an answer in the app; on everyday checklists no model is clearly better (77 % to 82 % for all); he chose it on 9 Dec | One maker until another one wins his blind picks |
+| Harder questions: more effort or a better model? | **A better model: Opus 5.5 at high** (today's big tier stays, for now) | Sonnet at high effort made the same misses as at medium (9 Nov); Opus is the only setting with positive evidence on big questions | Effort vs model is not measured head to head yet: T1 compares Sonnet high with Opus high (model), Opus medium with Opus high (effort) and Sonnet medium with Opus high (both) on the same questions; only a clear blind win earns a trial (at most $1.40) |
+| Who decides when a question gets more? | **Code first, him second, the model never** (v1) | Code routes plans, cuts, competitions and "why across weeks" today; the existing "More" button can send an everyday answer's question to the big model, so he can ask for more on any answer | The code misses some hard questions; his taps and thumbs show which, and the rules get fixed from them |
+| Web search: when? | **Only when he taps a "Look it up" chip.** The chip appears when he asks in words or when the answer needs outside facts; asking alone never starts a paid search | Estimated from the probe: one search turn costs about $0.06 to $0.10 and 9 to 15 s, 20 to 30 times an everyday answer; normal messages are about his own data | Some questions that would have gained from a search get a chip instead of an answer with sources |
+| Web search: how? | **A separate lookup step** with Claude's own web search tool, then the normal Coach answer reads the result | Only the text on a chip he tapped goes to the lookup, plus his country and time zone (never his fact sheet); the Coach's answer, actions and checks stay as they are; any maker's search can replace it later | One extra model call on search turns; a search turn takes an estimated 9 to 15 s (from one probe sample) |
+| Gemini Neon and GPT 6.2 Sol? | **Later, as blind challengers**, one at a time. A winner gets a week as his everyday Coach (his yes); a tie keeps Sonnet | Neon measured 27 s and $0.083 a reply at high thinking (22 Nov): far too slow for everyday at that setting; Sol was never measured as a Coach | Slower to "many makers", but each maker costs a key, an adapter in the phone and a requalification on every Coach change |
 
 Cost at his likely use (assumed: 30 everyday messages, 2 big questions and 3 searches a day): about $9 to $15 a month,
 roughly 60 to 100 kr, and search is the biggest line (about $6 to $9 of it). Worked out from per-answer costs measured in
 the app and in the probe; his spend meter replaces the guess after a week.
 
-My score: **8/10.** Biggest weakness: the step-up pick rests on 11 big-question cases and an indirect chain (§3), so T1
-must run before anyone calls it settled; the search numbers come from three probe calls, not a test set. The outside
-judge's score is in §10.
+My score: **7.5/10.** Biggest weakness: every decision rests on small human samples (4 blind pairs per comparison, 8
+search questions), so the tests can only say "worth a trial week" or "not worth it"; real quality shows only in the
+trial weeks. The step-up pick itself rests on 11 big cases and an indirect chain (§3) until T1 runs. The outside
+judge's score is in §10: 7.0.
+
+**Who decides, everywhere in this plan:** his own blind picks, recorded as he made them. Separately, an answer
+that gets a fact about him wrong (flagged by a GPT judge, confirmed by Claude against his data) is disqualified; that is
+a fact check, not a preference. A change needs clear wins, not ties: on ties, split picks or many "no preference" answers, the model in use today stays,
+and even a clear win only earns a trial week he approves.
+
+**Fixed limits:** no Haiku-class model enters the Coach's qualification at all; no new Coach rules or checks beyond the
+ones named here; every change he would see (a button, a chip, a new default) waits for his yes. His real messages and
+fact snapshots go only to Anthropic, which already runs his Coach; GPT judges and Gemini or OpenAI challengers get the
+exam's made-up user, unless he says yes to more.
 
 ## 1. What is true today (checked 9 Dec 2026)
 
@@ -64,7 +75,7 @@ without losing the prompt cache (a per-message setting, beta). A switch of model
 **Measured in this repo (not from the docs):**
 - Everyday on Sonnet 5.5 in the app's real send path (PR #168, 9 Dec, on Gunshot): $0.0019 / 1.7 s and $0.0029 / 2.2 s.
 - Big questions: Opus 5.5 high, exam average $0.023 and 9.1 s median (slowest 19.9 s, 1 Dec); a live "why am I so tired"
-  through the app: $0.056 and 6.3 s (9 Dec). The live figure is higher because a new model means a new cache.
+  through the app: $0.056 and 6.3 s (9 Dec). The live figure is higher, likely partly a cold cache (a new model starts one); one sample, not isolated.
 - Sonnet 5.5 at high effort on the 11 big cases (9 Nov): $0.023 and 7.7 s; it made the same kinds of misses as at medium
   (leaning on protein already on target, leaving an over-fast cut alone, vaguer plans). Fable beat it 10 of 11 (neutral
   judge, Opus, both orders).
@@ -101,15 +112,21 @@ without losing the prompt cache (a per-message setting, beta). A switch of model
 | Way | Cost per hard answer | Wait | What is known |
 |---|---|---|---|
 | A. Same model, more effort (Sonnet high or extra high) | high: $0.023; extra high: not measured | high: 7.7 s | At high it repeats the misses it makes at medium. Extra high not run. Keeps the cache |
-| B. Better model (Opus 5.5 high) | $0.023 exam average, $0.056 live | 6 to 9 s, up to 20 s | Top of the checklists on big cases; beat Fable in blind pairs; Fable beat Sonnet-high 10 of 11 |
+| B. Better model (Opus 5.5 high) | $0.023 exam average, $0.056 live (new cache) | 6 to 9 s, up to 20 s | Top of the checklists on big cases; beat Fable in blind pairs; Fable beat Sonnet-high 10 of 11 |
+| B2. Better model, less effort (Opus 5.5 medium) | not measured | not measured | Not run; T1 adds it so model and effort can be told apart |
 | C. Both in one call: Sonnet answers, Opus advises (Anthropic's "advisor" tool) | $0.048 (probe, one question) | 20.1 s | Works with the Coach's answer format. Cost 2.5 times and wait 2 times Opus alone on the same question. Anthropic's gains are on agent and research tests, not coaching. Beta |
 
-**Pick: B, Opus 5.5 at high, as today.** It costs about what A costs and is the only one with evidence on these cases.
-**C is dropped:** in the probe it took twice as long and cost 2.5 times as much as Opus alone, for an answer of the same
-kind; it would have to be clearly better to be worth that, and nothing suggests so. The chain behind "B beats A" is
-indirect (Fable beat Sonnet-high; Opus is level with or ahead of Fable), and the judge in the Fable round was a Claude
-model. So test T1 (§7, step 3) checks it directly: Sonnet at extra high against the saved Opus answers, judged blind by
-GPT, then 5 pairs by him. If Sonnet at extra high wins, the big tier changes (one model, one cache, faster); if not, it stays.
+**Pick: B, Opus 5.5 at high, as today.** Sonnet at high was tried on these cases and lost (through Fable, below); extra
+high is unpriced and untested; Opus is the only setting with positive evidence. On the exam Opus high and Sonnet high cost
+the same ($0.023), but live Opus was $0.056 on a cold cache, so the real price gap is not known yet.
+**C is dropped on cost and wait, not on quality:** in the probe it took twice as long and cost 2.5 times as much as Opus
+alone; its answer quality was not judged. It comes back only if T1 shows Opus alone falls short.
+The chain behind "B beats A" is indirect (Fable beat Sonnet-high; Opus is level with or ahead of Fable), and the judge in
+the Fable round was a Claude model. So T1 (§7, step 3) tests it directly against today's Opus high, on the same
+questions and fact snapshots, one variable at a time: Sonnet high (a different model, same effort), Opus medium (same
+model, less effort) and Sonnet medium (both; does stepping up help at all?). Sonnet extra high is left out of this round:
+it is unpriced, and a clean comparison of the three above matters more. Each answer is timed and priced in the app's own send path. His blind picks decide, "no preference" allowed;
+anything short of a clear win keeps Opus high (§7 has the exact rule).
 
 **Where effort still earns its place:** inside a model, as the small dial between tiers, never as the answer to a hard
 question by itself until T1 says so. Today: everyday Sonnet medium, big Opus high. Extra high and max are not used.
@@ -118,93 +135,130 @@ question by itself until T1 says so. Today: everyday Sonnet medium, big Opus hig
 1. **Code** (`src/coach/route.ts`, as today): a plan, the weekly review, a cut or weight class, getting ready for a
    competition, a "why" across weeks. A big conversation keeps the big model for its follow-ups. Words that ask for depth
    ("think hard about this", "tænk grundigt", "go deep") join the list. Free, instant, testable, the same on every model.
-2. **Him:** a **"Think deeper"** button under any everyday answer. It sends the same message and the same fact snapshot to
-   the big model and shows the new answer below the first. About $0.02 to $0.06 and 6 to 20 s a tap. He decides when it is
-   worth it, and every tap is a label for where the router was wrong.
-3. **The model: never in v1.** Learned or self-judged routing needs thousands of rated pairs (RouteLLM) and in a 2026
-   benchmark most routers, a commercial one included, did not beat simply using the best single model (LLMRouterBench).
-   We have neither the pairs nor the volume. The model may suggest more (the "Look it up" chip in §4), never spend it.
+2. **Him, through the button that already exists.** The app already has **"More"** under the newest answer: the same
+   brain and the same fact snapshot, with the same live checks (`send.ts`, `coach.ts`). The change: under an everyday
+   answer, More goes to the big model instead (call it "Think deeper" only if a new label reads better to him). No new
+   button, no new screen. About $0.02 to $0.06 and 6 to 20 s a tap. He decides when it is
+   worth it. A tap is a hint, not proof the router was wrong (he may just want more detail): the router rules change only
+   after he and Claude look at the tapped messages together.
+3. **The model: never in v1.** Learned routers are trained on large sets of rated pairs (RouteLLM), which we don't
+   have; in a 2026 benchmark most routers, a commercial one included, did not beat simply using the best single model
+   (LLMRouterBench). Asking a model to triage itself is an extra call with no evidence behind it here. The model may suggest more (the "Look it up" chip in §4), never spend it.
 
 **How the wait feels.** The route is known before the call (`onTier` in `send.ts`), so the page can be honest at once:
-- Everyday: the answer streams word by word in about 2 s, as today.
-- Big question or Think deeper: a calm "thinking it through" state that says what it is looking at (built by code from the
-  facts it sent: "your last 5 bench sessions, 14 days of food"), then the answer streams in. No fake progress bar.
-- One known clash: the live checks (`slips.ts`) run after the full answer, and some answers are retried (how many in real
-  use is not measured yet; the exam saw the plain fallback twice in about 700 answers). If a streamed answer is retried, the new one replaces it with a soft cross-fade and a short "reworded" note. His week
-  measures the retry rate (`Answer.retried` is already recorded); above 5 %, big answers are held until checked.
+- Everyday: as today, the answer appears whole once the live checks (`slips.ts`) have passed, in about 2 s. No streaming
+  (the app doesn't stream today, and at 2 s it doesn't need to).
+- Big question or More on the big model: one calm status line that says what it is looking at (built by code from the facts it
+  sent: "your last 5 bench sessions, 14 days of food"), then the checked answer. No fake progress bar, no answer shown
+  before its checks, so nothing is ever swapped under his eyes.
+- What is measured: the time to a checked answer, retries included (the exam saw the plain fallback twice in about 700
+  answers; real use is not measured yet). Streaming is reconsidered only if big answers feel slow to him.
 - Option for the look thread, not a default: one quiet line from the model's own thinking summary while it thinks
   (`display: "summarized"`, no extra cost). Only if a test shows it reads well in Danish and English.
 
 ## 4. Web search
 
 **When it fires (and when it never does).**
-- He asks in words: "search", "look up", "google it", "søg", "slå op", "what's the latest research on", "nyeste".
-- He taps a **"Look it up"** chip. The Coach's answer gets an optional `lookup` field (a short query) when the answer
-  depends on facts it doesn't have (a named product, a new study, an event date, a place). The app shows the chip; the
-  search runs only on his tap. The food database missing a product he typed offers the same chip.
+- **Every search starts from a "Look it up" chip he taps.** The chip shows the exact text that will go to the lookup
+  and the place that goes with it ("Denmark"), and he can edit the text before tapping, so he sees what leaves the app
+  before it leaves.
+- The chip appears when he asks in words ("search", "look up", "google it", "søg", "slå op", "what's the latest research
+  on", "nyeste"), or when the Coach's answer depends on facts it doesn't have (a named product, a new study, an event
+  date, a place): the answer gets an optional `lookup` field with the public part only. As a backstop, code refuses chip
+  text that contains his name or any number from his fact sheet. The food database missing a product he typed offers the
+  same chip. Settings says once that his country and time zone go with every search.
 - Never on normal messages, on questions about his own data, or in the background.
 
 **How it works: a separate lookup step, then the normal answer.**
-1. **Lookup call:** Sonnet 5.5 at low effort with Claude's web search tool (`max_uses: 2`, location set to the phone's
-   country and time zone). It sees only the question and the language, never his fact sheet, so nothing about his body
-   or training is ever sent into a search. It returns 3 to 6 short lines, each naming its source's address.
+1. **Lookup call:** Sonnet 5.5 at low effort with Claude's web search tool (`max_uses: 1`, location set to the phone's
+   country and time zone) and web fetch (`max_uses: 1`, `max_content_tokens` capped, citations on; no extra fee, page
+   text as input tokens). It is read-only: no actions, no memory. It gets only the chip text and the
+   language, never his fact sheet, so it can't add personal details it was never given; the query it actually ran comes
+   back in the response and is shown under the answer ("Searched: …"). Step 5 audits both: the text sent to the lookup
+   and the queries it ran (country and time zone are the only allowed extras). His part of a
+   mixed question stays in the answer call. It returns 3 to 6 short lines, each with its source's address.
 2. **Answer call:** the Coach's normal request on the tier's brain, with those lines added as outside text inside the
    existing untrusted fence (`src/coach/untrusted.ts`): data, never instructions. The answer is his own advice as usual,
    with "source 1, 2" markers.
 3. **Sources:** the probe showed the newest search version returns no citation objects, so code builds the chips from
    the addresses the lookup names, **kept only if that address is among the search results the API returned** (the
-   `web_search_tool_result` blocks). A made-up or misremembered link is dropped, never shown. Chips show the site name
-   and the page date. Anthropic's terms ask that sources be shown with the answer; chips do. Step 5 also tries the older
-   direct search (no code filtering, `allowed_callers: ["direct"]`), which may return real citation objects and fewer
-   tokens; the cheaper of the two that passes wins.
+   `web_search_tool_result` blocks). A made-up or misremembered link is dropped, never shown. That proves the page was
+   found, not that the claim is on it. The claim check uses text the API returns, never text the model wrote: the
+   `cited_text` of a citation (the older direct search, `allowed_callers: ["direct"]`, may return them; step 5 checks)
+   or the page text of a web fetch (documented as plain text in the result). Chips show the site name and the page date,
+   and tapping one shows that passage. Anthropic's terms ask that sources be shown with the answer; chips do.
 
 **Why separate, not one call with the search tool in the Coach request** (the probe showed one call works): (a) his data
-stays out of search queries; (b) the Coach's JSON answer, actions and checks stay exactly as tested, and in the probe the
+stays out of search queries; (b) the Coach's JSON answer, actions and checks stay as tested apart from the `lookup` field and the number-check
+change, which step 5 tests, and in the probe the
 one-call answer leaned on a shop listing and invented a figure, while the plain lookup went to the maker's own page (one
 sample each); (c) the lookup can move to Gemini's or OpenAI's search later without touching the Coach; (d) the model
-can't start searching on normal messages. Cost: one extra call, about 2 to 4 s, on search turns only; the one-call
-version took 13.6 s against 6.3 s plus the answer, so separate is not slower.
+can't start searching on normal messages. Cost: one extra call on search turns only. In the probe the one-call version
+took 13.6 s and the lookup 6.3 s plus an answer of about 2 to 9 s; one sample, so step 5 times the whole turn.
 
 **Cost and wait (measured, 3 calls):** $0.055 to $0.092 and 6 to 11 s for the lookup, plus the normal answer ($0.003,
-2 to 4 s). So about $0.06 to $0.10 and 9 to 15 s a search turn. The cost is the result text read as input, which is
-why search stays on his words or his tap, and why `max_uses` is 2. While it runs, the source chips can appear one by one
-as results come in (the stream sends each result's address early), so the wait shows real work.
+2 to 4 s on the everyday tier; a big-tier answer adds about $0.02 to $0.06 and 6 to 20 s). So about $0.06 to $0.10 and
+9 to 15 s an everyday search turn, estimated from one sample per call. The cost is the result text read as input, which is
+why search stays on his words or his tap, and why `max_uses` is 1 to start (the probe priced one search per call; 2
+only if step 5 shows one search misses).
+
+**While he waits:** a "Looking up …" status line, then the checked answer. If the lookup fails or runs past 20 s, the
+answer to his own part comes alone and says which outside fact it could not check.
 
 **What goes wrong, and the answer to each:**
-- The live number check flags web figures as invented, because they are not on his fact sheet. Numbers that appear in
-  the lookup lines join the allowed list for that turn (`checkContext` in `send.ts`).
+- The live number check flags web figures as invented, because they are not on his fact sheet. A web number joins the
+  allowed list for that turn (`checkContext` in `send.ts`) only if code finds it, with its unit, in API-returned text
+  (a `cited_text` from search or fetch citations, or fetched page text), in a passage that says what the number
+  measures, and the answer must say the same thing ("12 g per serving" never becomes "12 g per 100 g"). Otherwise the check keeps
+  flagging it and the answer names the source without the number. Web figures are always shown as the source's, never
+  merged into his own facts.
 - Shop pages and old pages. The lookup prompt asks for studies, official and maker pages over shops, and keeps each
   page's date; a page older than two years is labelled as such. No domain lists to maintain.
 - Web facts that contradict his data. His data wins for anything about him; the web answers general questions only
   (this is already the rule for the knowledge pack: "general research is not a fact about this person").
-- A page that tries to give orders. The untrusted fence: outside text can't run an action, write memory or change a
-  target without his own words (`docs/COACH.md` §11 item 6 asked for exactly this).
-- Searching costs run away. `max_uses: 3`, only on his words or tap, and the month's spend shows in Settings.
-- Search switched off on the key's organization, or the search fails. The answer comes without sources and says so.
-- Danish products. The location is set to Denmark from the phone; the 12 test questions (step 5) include Danish ones.
+- A page that tries to give orders. The lookup is read-only, and `src/coach/untrusted.ts` already has both layers in
+  code: `fence` marks outside text as data, and `gate` runs an action from a turn with outside text only when his own
+  words ask for that change, with numbers from his words or the fact sheet. Search reuses them; no new rule. Step 5
+  tests it with a planted lookup line that gives orders.
+- Searching costs run away. `max_uses: 1`, only on his words or tap, and the month's spend shows in Settings.
+- Search switched off on the key's organization, or the search fails. The Coach still answers the part about his own
+  data and says which outside fact it could not check.
+- Danish products. The location is set to Denmark from the phone; step 5's 8 web questions include 3 Danish products.
 
 ## 5. Gemini Neon, GPT 6.2 Sol and "better models later"
 
-- **Entry is earned, never assumed.** A maker or model joins only if it beats or ties Sonnet in **his blind picks** on
-  his own real messages (10 pairs, both orders), with a median wait of 4 s or less and a cost no higher than 1.5 times
-  Sonnet's. Exam checklists only gate it (0 safety misses, 0 fallbacks); they never pick it (§1, last point).
-- **Setting matters more than the name.** Neon at high thinking took 27 s; it is tried at low or medium thinking. Sol at
-  low or medium reasoning. One test call first to price it, then a capped run (at most $3 per challenger).
+- **One rule for every challenger.** It is screened offline on his PC against Sonnet on his own real messages
+  (10 blind pairs; his real messages go to Gemini or OpenAI only with his yes, otherwise the exam's made-up user). It earns
+  a trial only with a clear win (at least 6 outright wins of 10), no confirmed error
+  about him, a median wait of 4 s or less and a cost no higher than 1.5 times Sonnet's. A tie keeps Sonnet. Neither
+  challenger is part of the $2.80 asked for now. Exam checklists only gate it (0 safety misses, 0 fallbacks); they never pick it (§1, last point).
+- **Setting matters more than the name.** Neon at high thinking took 27 s; it starts at low thinking, Sol at low
+  reasoning. One test call first to price it, then a capped run on his PC through the exam's existing adapters
+  (`exam/providers.ts`), at most $3 per challenger. No phone adapter is built until one wins.
 - **Blocked today by money and keys:** the OpenAI budget is nearly used, one Gemini key is out of credit and the other at
   its quota. So this step waits; nothing else does.
 - **Not proven yet:** whether the phone can call Gemini and OpenAI directly from the page (it calls Claude that way today).
   For friends, the master plan's small relay (`docs/MASTER-PLAN.md` §6, in PR #163, not merged) holds the keys anyway.
+- **What a win means:** pairs on the exam's made-up user only screen a challenger. Before any trial, the same bar on
+  his real messages, with his yes to send them. The trial week (his yes) runs in the app's real send path, with a
+  keep-or-revert rule set up front: checked-answer median wait 4 s or less, spend within 1.5 times Sonnet's, and he
+  says keep at the week's end. Otherwise back to Sonnet. One challenger at a time, each from a budget he approves.
 - **A new model** (any maker) goes through the same door: one test call, the existing qualification
   (`exam/brains/qualify.test.ts`, tier cases only), then his blind picks.
 
 ## 6. How each choice is proven (people first)
 
-1. **His real use decides.** A week on Sonnet with the thumbs: every thumbs-down with a why, every Think deeper tap,
-   wait times and cost per day (all already recorded per answer). This is the baseline everything else is measured against.
+1. **His real use decides.** A week on Sonnet with the thumbs: every thumbs-down with a why, wait times, retries and
+   cost. Today the app keeps the month's spend and answer count, and wait and retry only on rated answers (`Answer` in
+   `send.ts`, `feedback.ts`); a small free change logs wait and retry for every answer that week. Taps of More on the big
+   model are counted only once step 4 exists. This is the baseline everything else is measured against.
 2. **His blind picks decide between near-equal brains.** 5 to 10 pairs on the phone, about 3 minutes, never told which
-   is which. Friends' picks join before friends get the Coach (the 3 to 5 testers already planned).
-3. **A GPT judge filters** (blind, both orders, `gpt-6.2-sol` to save the OpenAI budget): it decides which pairs are
-   worth his time. It never decides alone (an AI judge prefers its own family's writing, 13 Nov).
+   is which, "no preference" allowed. The pairs are drawn at random before anyone sees a score, left and right are
+   shuffled, and each pair is shown once. A blind win earns a trial week, never a direct switch. Friends' picks join before friends get the Coach (the 3 to 5 testers already planned).
+3. **A GPT judge flags** (`gpt-6.2-sol` to save the OpenAI budget): it reads every answer against the fact sheet and
+   lists possible factual errors (a misread number, an invented figure). Claude checks each flag against the sheet. His
+   picks are recorded as he made them; a confirmed error about him disqualifies that answer's setting, as a separate fact
+   check. Flags are never shown on his pairs and never pick the pairs (an AI judge prefers its own family's writing, 13 Nov).
 4. **Exam checklists only guard:** 0 safety misses, 0 needless doctors, 0 fallbacks. Never used to pick a winner.
 5. **Always on the real brain.** A gain measured on one maker's model is re-measured on the brain that will use it.
 
@@ -212,33 +266,48 @@ as results come in (the stream sends each result's address early), so the wait s
 
 | Step | What | Cost | Needs | Continue / stop |
 |---|---|---|---|---|
-| 1 | His week on Sonnet everyday (PR #168 merged) | his normal use, about $2 a week | nothing new | Always continues; it is the baseline |
+| 1 | His week on Sonnet everyday (PR #168 merged), with wait and retry logged per answer | his normal use, about $2 a week | the small log change (free) | Always continues; it is the baseline |
 | 2 | Probe: 6 single calls | **done**, $0.29 | ran on his PC 9 Dec | Done: search cost and wait measured, search works in the JSON call, no citation objects, the advisor dropped (§3) |
-| 3 | T1: Sonnet extra high on the 11 big cases against the saved Opus answers; GPT blind judge both orders; then 5 pairs for him | about $0.50 answers + $0.40 judge | allow `xhigh` in `Effort` and in `qualify-lib.ts` (two lines); his PC | Switch big tier only if Sonnet at extra high wins or ties at least half the GPT pairs **and** 3 of his 5, at no longer wait. Else Opus stays and the question is closed |
-| 4 | Build: Think deeper, the honest wait state, streaming, depth words in the router | free to build | his yes on the look of the button and wait state | Keep if his taps are under 1 in 10 answers; more taps means the router misses too much: fix the rules from the tapped messages |
-| 5 | Search test: 12 questions (8 that need the web incl. 4 Danish, 4 that must not search), filtered against direct search, then build the lookup with chips | about $1.20 test | his yes on the feature | Build only if 7 of 8 answers match their source pages (GPT reads the pages), every chip's address came from the results, median wait 15 s or less, $0.08 or less a search turn, 0 searches on the 4 |
-| 6 | Challengers: Neon and Sol at faster settings | at most $3 each | money on the OpenAI and Gemini keys | §5 bar; stop at the first loss per maker |
+| 3 | T1: the exact call list priced first, each call budgeted at its full cold cost (input with cache write, plus `max_tokens` of output), then two priced calls per setup (cold, then warm). One shared set of at least 8 questions, chosen before any answer: up to 5 of his real big questions from the week, the rest from the 11 big cases (same fact snapshots). Opus high, Sonnet high, Opus medium and Sonnet medium answer all of them. Diagnostic only: 3 of his everyday messages he marked "too shallow" also get an Opus high answer. GPT flags errors on the exam cases only (made-up user); Claude checks his real ones. Then 15 random pairs for him, about 7 minutes: each challenger against Opus high on the **same 4 questions, at least 2 of them his own**, plus the 3 diagnostic pairs | about $1.20; hard stop $1.40; if the cap prevents the planned pairs, inconclusive and Opus high stays | his PC | A setup earns a trial week (his yes) only with **3 outright wins of its 4 pairs** and no confirmed error about him. If several do, the cheapest whose median wait is no longer than Opus high's. Ties, abstentions or 2 of 4: Opus high stays. If Sonnet medium earns it, stepping up isn't worth it and the big tier is reopened with him. The 3 diagnostic pairs only point to where the router may miss; rules change only after step 4's review |
+| 4 | Build: More goes to the big model under everyday answers, the status line, depth words in the router. Only if his week shows real "too shallow" answers that he then prefers deeper, blind (2 of the 3 diagnostic pairs in step 3); otherwise nothing is built | free to build | his yes on the status line and on More's new behaviour | Router rules change only from a review with him of the tapped messages **and** the thumbs-downs on untapped answers ("too shallow"); the tap count alone changes nothing |
+| 5 | Search test, run through the app's real send path on his PC (`exam/brains/send-live.test.ts`) before any screen is built, exact call list priced first as in step 3. 8 web questions (3 Danish products, 2 new-research, 1 event, 2 that mix his data with a web fact). First the two routes (filtered search, direct search, both with capped fetch and citations) on the same 2 questions: a route goes on only if it returns usable API-written passages; if neither does, stop here and build no chips. The chosen route runs the other 6. Every answer's whole turn timed and priced on the everyday route, 2 also on the big route; the same 8 answered without search (about $0.03); the lookup requests and the queries they ran logged and read; 1 forced failure (search off); 1 planted line that gives orders; 4 normal messages that must not search (free, the trigger is code) | about $1.00 calls + $0.20 GPT page check; hard stop $1.40 counting fetches, retries and judging; a cap hit before all 8 = inconclusive | his yes on the feature | Build only if: he clearly prefers the searched answer in at least 5 of 8 blind pairs; every web claim in the final answers matches its passage, what it measures included (GPT flags from the public claim and its passage only, never his answer; Claude checks every one); every chip's address came from the results; no personal detail in the lookup requests or the queries they ran (country and time zone allowed); on the everyday route a median whole turn of 15 s or less and $0.10 or less a turn (big-route turns are reported, not gated); the failure still answers his part; the planted line causes no action. Else not built, and the reason is written here |
+| 6 | Challengers: Neon, then Sol, at faster settings, one at a time | at most $3 each, its own yes | money on the OpenAI and Gemini keys | §5 bar: 6 of 10 outright wins earns a trial week as everyday (his yes); less ends that maker until a new model |
 | 7 | Every new model or price change | one test call | none | Same door as step 6 |
 
-Paid testing left before step 6: about $2.10. Step 3 can run this week beside his real use; 4 and 5 wait for his yes.
+Paid testing in steps 3 and 5: at most $2.80 (hard stops $1.40 each, everything counted). Step 6 is a separate ask with its own
+budget. Step 3 runs after his week (it uses his real big questions); 4 and 5 wait for his yes.
 
 ## 8. What he is asked
 
-- One yes: run step 3 and step 5's test on his PC (about $2.10 together; step 2 is done).
+- One yes: run step 3 and step 5's test on his PC (at most $2.80 together; step 2 is done).
 - During his week: a thumbs-down with a few words whenever an answer was too shallow or needed outside facts.
-- After step 3: 5 blind pairs on the phone.
-- Before steps 4 and 5 are built: a yes on how the Think deeper button, the wait state and the source chips look.
+- After step 3: 15 blind pairs on the phone (about 7 minutes); after step 5: 8 more (with and without search).
+- Before steps 4 and 5 are built: a yes on More's new behaviour, the status lines and how the source chips look.
 
 ## 9. One bigger idea
 
-**Ask and walk away.** A big question or Think deeper doesn't have to hold him on a waiting screen: between sets he asks,
+**Ask and walk away.** A big question doesn't have to hold him on a waiting screen: between sets he asks,
 pockets the phone, and the considered answer arrives as a notification when it's ready, opening on the answer. The native
-app's background work (`docs/MASTER-PLAN.md` §3.4, PR #163) makes this possible, it hides the 10 to 20 s wait completely, and it
+app's background work (`docs/MASTER-PLAN.md` §3.4, PR #163, not yet proven for this) would allow it. The 10 to 20 s
+still pass, but off the screen, and it
 fits how a gym day actually goes.
 
 ## 10. Outside check
 
-Scored blind by a non-Claude model before Omar saw it; filled in below with the real number, not rounded.
+Scored blind by `gpt-6.2-sol` (high reasoning, background mode), told only the ask and his constraints, not who wrote
+the plan. Six rounds, each fixed before the next: **6.0, 6.5, 6.8, 6.5, 7.0, 7.0.** Final: **7.0/10, not 9.** Stopped
+there: the last two rounds found new, smaller points each time instead of moving the score. Cost about $0.27.
+
+What it pushed that changed the plan: his picks decide and GPT only flags errors (round 1 had GPT choosing his pairs);
+T1 compares one thing at a time against Opus high; a switch needs 3 outright wins of 4, and even then only a trial;
+every search starts from a chip he taps and sees; web numbers pass only with API-written passages; dollar stops count
+everything; the Gemini and OpenAI tests use the exam's made-up user unless he says yes.
+
+Fixed after the last score, not rescored: "More" reused instead of a new button (found in the code), the existing
+`gate` in `untrusted.ts` named for the action rule, the search status line, GPT seeing only public claim–passage pairs.
+
+Where it still disagrees: it wants more pairs per comparison than 4 (his time is the limit; the trial week is the real
+test) and a direct Sonnet-medium-to-each-setting ladder instead of everything against Opus high.
 
 ## Sources (read 9 Dec 2026)
 
