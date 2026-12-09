@@ -1,9 +1,9 @@
 # The evidence base on Claude: Haiku 5.5 and Opus 5.5 answers (9 Dec 2026)
 
 The before/after sample of `docs/coach/EVIDENCE.md`, rerun on the models the Coach really runs on. Made on Omar's PC (the
-cloud Anthropic key returned 401 that day). **Not judged yet:** no non-Claude judge worked on the PC (the Gemini key
-returned 402, "prepayment credits are depleted", on gemini-4-neon, gemini-4-hydrogen and gemini-3.8-flash; the OpenAI key
-is locked there). The answers are saved here for the GPT judge (`tools/coach/judge-evidence-sample.py`).
+cloud Anthropic key returned 401 that day). Judged blind by gpt-6.2-sol in both orders (`tools/coach/judge-evidence-sample.py`;
+no non-Claude judge worked on the PC, so the judging ran in the cloud): **no gain on Claude, keep it off.** The numbers and
+the verdicts: `docs/coach/EVIDENCE.md`, "On Claude".
 
 ## What was run
 
@@ -34,7 +34,7 @@ Opus $1.41 for 69 calls ($0.02 each). Judging the 48 pairs in both orders should
 
 ## A first read (Claude reading Claude's answers: not blind, not the verdict)
 
-Read by hand while waiting for the judge. It decides nothing; the GPT judge does.
+Read by hand before the judge's numbers came in. It decides nothing; the GPT judge does.
 
 - **On Claude the evidence changes little.** Most pairs say the same thing in nearly the same words, on both models.
   Average length: Haiku 82 → 80 words, Opus 115 → 120.
@@ -55,7 +55,9 @@ Read by hand while waiting for the judge. It decides nothing; the GPT judge does
   shifts as a likely brake **with and without** the evidence, in all four answers: that is Opus's own habit from the
   memory note, not the evidence.
 
-## Verdict so far
+## The judge against this read
 
-No harm found on Claude that would block it, and no clear gain either: the GPT judge's numbers decide. Watch m06 (the
-cut entry pulls Haiku towards weigh-in talk for a non-weight-class athlete) when reading the verdicts.
+The judge saw more than this read did. Haiku with the evidence lost overall (20 better, 26 worse, 2 ties; more wrong
+claims, 49 → 67) and lost m03, m06, p05 and p13 in all four judgements, by leading with general figures before the
+person's own data; Opus came out even (26 to 22, wrong claims 74 → 70). The runs disagreed a lot, so one answer per case
+would have misled either way. The read above was right on d01 and d02 and on m06 being a loss.
