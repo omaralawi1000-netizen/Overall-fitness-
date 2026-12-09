@@ -487,5 +487,12 @@ Next: the assembler merges it into the base branch and installs it with Omar's y
 
 ## Session: Stage 0, checkpoint 1 (6 Dec 2026, native core; branch `claude/project-thread-dch17p`)
 - Versions checked against Expo SDK 58's official list and Expo's own checker; one package off (Worklets 0.13.2, Expo wants 0.13.0), pinned. The red `verify-native` check fixed (it type-checked with the root tsconfig). One signed build command, `tools/native-app/build-signed.bat`; a privately signed test build installed and opened on my emulator (`emulator-5590`). All in `docs/native-app.md` "Stage 0, checkpoint 1".
-- Waiting: Omar's yes to read the Aven 2 build on his phone (certificate, id, backup settings, phone software).
-- Next: checkpoint 2, the rehearsals with no phone (S1a, S1b, S1c, E8a, E8c, E9a, E9c), against the contracts in PR #165.
+- The phone read (8 Dec, 23:23, his yes): Android 17 API 37, the build signed with the public sample key, Android's backup leaves out his workouts and Coach, no backup folder was set. In `docs/native-app.md`.
+
+## Session: Stage 0, checkpoint 2 (8–9 Dec 2026, native core; branch `claude/project-thread-dch17p`)
+- Every rehearsal with no phone run on an Android 17 emulator, on throwaway installs: S1a 11/11, S1b 12/12, S1c 17/17, E9a 6/6, E9c 13/13, E8a 7/7, E8c 8/9 (the plan's checks all pass). Kotlin core passes all 15 journal cases of the contracts (PR #165, `b6825dc`). Results and records: `docs/native-app.md` "Stage 0, checkpoint 2".
+- Fixed on the way: the app's recording of the core's lines hung after a swipe (S1b); the backups now carry the Coach's store and a workout's unrecorded steps (E9c).
+- Found, for the contracts thread: a build can't restore a backup holding a kind it doesn't know, even one it made itself (E8c).
+- Found, for later: Expo's new patch versions (9 Dec) fail the version check; rehearsal builds use `--as-built` until the pins are moved in a tested change.
+- 8 Dec, 23:31, Omar: "Okay, it's done." (the backup folder). Not checked on the phone yet; needs his yes for one more read.
+- Next: checkpoint 3, on his phone with his yes: check the backup folder's file, then S1d, S1b's Samsung cases, P1 and V1, and E8b (the move with his real data).

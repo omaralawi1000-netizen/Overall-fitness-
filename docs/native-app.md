@@ -252,13 +252,13 @@ build's door into the core) and `tools/native-app/data-proof.mjs` (E8a, E8c, E9a
 
 | Gate | Result | Record |
 |---|---|---|
-| S1a: Done on the lock screen, phone locked, app's JavaScript gone | **pass, 11 of 11** | `core-proof-s1a-2026-12-08T22-59-30-704Z.json` |
+| S1a: Done on the lock screen, phone locked, app's JavaScript gone | **pass, 11 of 11** (rerun on the fixed build `ec9183b`) | `core-proof-s1a-2026-12-09T01-20-37-056Z.json` |
 | S1b: the four ways the app can be closed mid-rest | **pass, 12 of 12** after one app fix | `core-proof-s1b-2026-12-08T23-41-56-319Z.json` |
 | S1c: the core killed at 17 points inside a step | **pass, 17 of 17** | `core-proof-s1c-2026-12-09T00-31-23-862Z.json` |
 | E9a: today's backup file out, clean install, in | **pass, 6 of 6**, all 1,086 records identical | `data-proof-e9a-2026-12-09T00-31-38-203Z\` |
 | E9c: the fuller file (Coach, held workout step, cut-short files) | **pass, 13 of 13** | `data-proof-e9c-2026-12-09T00-33-13-534Z\` |
-| E8a: the move as the real chain | see below | |
-| E8c: an additive change and the way back | see below | |
+| E8a: the move as the real chain | **pass, 7 of 7**, 1,086 records and the Coach conversation equal | `data-proof-e8a-2026-12-09T01-19-20-300Z\` |
+| E8c: an additive change and the way back | **pass on the plan's checks, 8 of 9**; the one extra check failed, a real finding | `data-proof-e8c-2026-12-09T01-18-16-510Z\` |
 | Kotlin core on every journal case of the contracts | **pass** (all 15 cases in `journal-cases.json` at PR #165's `b6825dc`, plus the traces and repair checks) | the build's unit tests |
 
 **S1a.** The core starts a workout; the app's process is killed (only the core's runs); the phone is locked. The real
@@ -311,6 +311,37 @@ the emulator:
   emulator, where the timing can't be forced.
 - A record's revision number is this phone's own counter: a restored record starts again at 1. By design.
 
+**E8a**, the move as the real chain, with no phone. Three apps:
+1. *The phone's build*: commit `7528f1d` (what his phone runs, version code 1), `dev.aven2.app`, signed with the public
+   sample key exactly like his copy (`aven2-sample-7528f1d-x86_64.apk`). Its two databases were filled with the same
+   ten weeks of made-up data plus a four-message Coach conversation, written by that commit's own engine
+   (`D:\aven2-build\proofs\data\phone-build\`, generator `make-data.test.ts` there, outside git). It opened them and
+   kept running.
+2. *The export-only update*: the same id, the same key, version code 2 (`aven2-sample-2365c19-v2-proof-x86_64.apk`). It
+   is the phone's build plus only what the fuller file needs: the Coach store in "Save a backup" and in the daily copy.
+   Kept as `tools/native-app/move/e8a-export-only.patch` (against `7528f1d`). The rehearsal build also has the proof
+   runner (`--proof`) so the driver can press "Save a backup"; the one for his phone is built without it.
+3. *The final app*: today's build (`ec9183b`), under its own id and key (the test id stands in for the final one).
+
+Installed over the top, the update kept the data; its file held all 1,086 records and the Coach conversation item by
+item; the final app, installed clean, took the file in (with the plain summary a person would see) and then held every
+record, field for field, and the same conversation. **So the move works as the plan drew it.** What still needs his
+phone is E8b (the same chain on the S26 with his real data) and the final id's key.
+
+**E8c**, an additive change and the way back. Build A (`ec9183b`, version 1) held the made-up data and saved a file
+(`pre.json`). Build B (version 2, `tools/native-app/move/e8c-additive.patch`) adds a new kind (`photo`) and a new field
+on sets (`rpe`), same format number, and wrote one of each. Build C (version 3, today's code `7648a42` with a higher
+number: the recovery build, which knows neither) installed over B:
+- C opened and read everything, B's photo and rpe included (1,087 records), and its own write to the set B changed
+  kept B's field (the engine merges a change into the stored record, it never rewrites it from what it knows);
+- `pre.json` restored on a clean C: every record up to the file, nothing more (loss limited to entries after the file,
+  as planned).
+- **The failed extra check, a finding:** C cannot bring back a file *it made itself* while it holds B's photo: the
+  check of each record refuses an unknown kind ("unknown kind photo. Nothing was changed."). So after a way-back, the
+  person's newest file is refused by the very build they are on, and their only good file is the one from before the
+  change. The fix belongs in the contracts (restore should carry an unknown kind through untouched, as the database
+  already does, and refuse only what is broken); for the contracts thread.
+
 **Findings for later stages:**
 - The lock-screen Done is bound to the revision it was drawn for. A second tap on a notification that has already
   redrawn is a new tap on the next set (the app has no way to tell a double tap from two taps). Worth a short guard
@@ -320,6 +351,13 @@ the emulator:
 - The keep-awake mode (`awake`) is untested; every run here used `idle` (setExactAndAllowWhileIdle).
 - Samsung's own swipe, battery and sleeping-apps rules are S1b's phone cases (checkpoint 3); stock Android 17 keeps
   the processes on a swipe.
+- A backup can't be restored by a build that doesn't know one of its kinds (E8c above). For the contracts.
+- Expo published new patch versions on 9 Dec (expo 58.1.2 and three modules), so Expo's checker now fails every build
+  against the pinned 58.1.1. Rehearsal builds use `--as-built` (skips that one check, builds exactly as locked); moving
+  the pins is a separate, tested change, not done mid-checkpoint.
+- The emulator froze twice while a build compiled beside it, and one build ran out of memory compiling Skia. Build
+  with the emulator off, then start it.
+- Local branches `e8a-export-only` and `e8c-additive` (never pushed) hold the two patches above as commits.
 
 ## Stages
 1. **Foundation (done 3 Dec, this branch).** The Expo app, the motion module with tests, `Press`, `Glass`, `Sheet`, `FrameMeter`, the placeholder screen, the double-click build.
