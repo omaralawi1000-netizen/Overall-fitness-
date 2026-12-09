@@ -1,5 +1,5 @@
 // Stage 0, checkpoint 2: the workout core's proofs on an emulator (MASTER-PLAN.md section 9: S1a, S1b, S1c).
-//   node tools/native-app/core-proof.mjs emulator-5590 s1a|s1b|s1c|all
+//   node tools/native-app/core-proof.mjs emulator-5590 s1a|s1b|s1c|w1|w2|all   (w1, w2: the watch proving step)
 // Needs a test build installed (build-signed.bat --profile test --install emulator-NNNN): it has the core's adb door.
 // Emulators only: it clears the test app's data and kills its processes. Results go to D:\aven2-build\proofs\.
 import { spawnSync } from 'node:child_process';
@@ -19,6 +19,9 @@ function adb(...args) {
   return (r.stdout || '') + (r.stderr || '');
 }
 const sh = (cmd) => adb('shell', cmd).trim();
+// killing the app's process from the shell needs root (Google Play images refuse it, and so did a plain shell on the
+// Android 17 image): userdebug emulators give it with adb root
+if (adb('shell', 'whoami').trim() !== 'root') { adb('root'); sleep(4000); adb('wait-for-device'); }
 const q = (s) => `'${String(s).replaceAll("'", "'\\''")}'`;
 
 /** A call through the test build's door to the core (CoreProvider/TestDoor). */
@@ -309,12 +312,14 @@ function w1() {
   sleep(4000);
   const w = `w1-${Date.now()}`;
   send(w, 'workout.start', { title: 'Push', sets: SETS }, 0);
-  sleep(1000);
+  sleep(1500);
   sh('input keyevent KEYCODE_HOME');
-  kill(PKG);
-  sleep(800);
+  sleep(1500);
+  const killed = kill(PKG);
+  sleep(1000);
+  check('W1', 'no JavaScript running: the app\'s process is gone, the core\'s is alive', !procs().app && !!procs().core, { killed, ...procs() });
   const wrist = (msg) => door('wrist', JSON.stringify(msg));
-  const dones = (setId) => door('lines', w).filter((l) => l.command === 'set.done' && l.params?.setId === setId).length;
+  const dones = (setId) => door('lines', w).filter((l) => l.command === 'set.done' && l.effect?.setId === setId).length;
   const ask = wrist({ requestId: 'ask-1', ask: 'state' });
   check('W1', 'the watch asks: the workout, revision 1, set 1 next, nothing changed', ask.state?.rev === 1 && ask.state.next?.setId === 's1' && !ask.answer && state().rev === 1, ask);
   const done = { requestId: `w-${w}-1`, command: 'set.done', workoutId: w, forRev: 1, params: { setId: 's1' } };
@@ -345,8 +350,10 @@ function w1() {
   check('W1', 'offline then back after a Done on the phone: the watch\'s Done is refused, set 3 counted once, set 4 untouched',
     fromLock.status === 'accepted' && a5.answer?.status === 'refused' && a5.answer.reason === 'stale' && dones('s3') === 1 && dones('s4') === 0, { fromLock, answer: a5.answer });
   check('W1', 'and the watch is told the workout as it is (revision 4, set 4 next)', a5.state?.rev === 4 && a5.state.next?.setId === 's4', a5.state);
-  const seqs = door('lines', w).map((l) => l.seq);
-  check('W1', 'the core\'s lines are in order with nothing doubled', seqs.every((x, i) => x === i + 1) && seqs.length === 4, door('lines', w).map((l) => `${l.seq} ${l.command} ${l.params?.setId ?? ''} ${l.source}`));
+  const all = door('lines', w);
+  const steps = all.filter((l) => !l.command.startsWith('rest.')).map((l) => `${l.command} ${l.effect?.setId ?? ''} ${l.source}`.replace('  ', ' '));
+  check('W1', 'the core\'s lines are in order with nothing doubled (start, s1 watch, s2 watch, s3 lock)', all.every((l, i) => l.seq === i + 1)
+    && steps.join('|') === 'workout.start screen|set.done s1 watch|set.done s2 watch|set.done s3 lock', all.map((l) => `${l.seq} ${l.command} ${l.effect?.setId ?? ''} ${l.source}`));
   // the app opens: its JavaScript records the watch's Done into history like any other
   openApp();
   const rec = recorded();
@@ -377,11 +384,11 @@ function w2() {
       const tapped = tapOnLockScreen('Done') || (sh('input keyevent KEYCODE_WAKEUP'), sh('cmd statusbar expand-notifications'), sleep(1500), tapText('Done'));
       sleep(1500);
       const s = state();
-      check('W2', 'the alert\'s Done records set 2 once and starts the next rest', tapped && s.rev >= 4 && door('lines', w).filter((l) => l.command === 'set.done' && l.params?.setId === 's2').length === 1 && s.rest?.phase === 'running',
+      check('W2', 'the alert\'s Done records set 2 once and starts the next rest', tapped && s.rev === 3 && door('lines', w).filter((l) => l.command === 'set.done' && l.effect?.setId === 's2').length === 1 && s.rest?.phase === 'running',
         { tapped, rev: s.rev, rest: s.rest?.phase });
       sh('cmd statusbar collapse');
     }
-    door('alertTry', '');
+    door('alertTry', '{}');
   }
 }
 

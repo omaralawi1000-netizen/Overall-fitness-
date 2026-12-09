@@ -5,7 +5,9 @@
 //   node tools/native-app/phone-proof.mjs <serial> install <test.apk>
 //   node tools/native-app/phone-proof.mjs <serial> run <idle|clock|awake> <normal|deep-idle|unplugged> [rests, e.g. 60,90,120]
 //   node tools/native-app/phone-proof.mjs <serial> p1            the lock screen: what shows, which buttons work locked
-//   node tools/native-app/phone-proof.mjs <serial> rest <sec>    start a workout and Done set 1 (for V1 and S1b by hand)
+//   node tools/native-app/phone-proof.mjs <serial> rest <sec> [notification|alarm] [done]   a workout for V1 and S1b by hand; the
+//                                                     rest-over's sound stream, and a Done on the alert
+//   AVEN_WATCH=<watch> node tools/native-app/phone-proof.mjs <serial> wrist [notification|alarm]   W1, W3, a wrist Done, a superseded one
 //   node tools/native-app/phone-proof.mjs <serial> check         timings, processes and the notification of the last workout
 //   node tools/native-app/phone-proof.mjs <serial> force-stop    S1b's force stop, by script
 //   node tools/native-app/phone-proof.mjs <serial> night [sec]   unattended: clock and awake, a 31-min rest, S1e if unplugged
@@ -300,15 +302,73 @@ function p1() {
 }
 
 // ---- by hand: V1 and S1b's Samsung cases --------------------------------------------------------------------------------
-function rest(sec = '60') {
+/** sound: notification | alarm (the rest-over's stream, to feel both on vibrate); done: a Done on the rest-over alert. */
+function rest(sec = '60', sound = 'notification', done = '') {
   const w = startWorkout('hand', [Number(sec), Number(sec), Number(sec)], 0);
+  door('alertTry', JSON.stringify({ sound, done: done === 'done' }));
   sh(`am start -W -n ${PKG}/dev.aven2.app.MainActivity`);
   sleep(3000);
   sh('input keyevent KEYCODE_HOME');
   sleep(1000);
   sh(`am kill ${PKG}`);
   sleep(1000);
-  note('workout started; the app\'s process killed, the core\'s kept', { workout: w, ...procs() });
+  note('workout started; the app\'s process killed, the core\'s kept', { workout: w, alert: { sound, done: done === 'done' }, ...procs() });
+}
+
+// ---- the watch (W1, W3, a wrist Done, a superseded wrist Done) -----------------------------------------------------
+// His watch over Wi-Fi debugging (AVEN_WATCH=<serial>). On the watch only the test app's own notifications are looked
+// at: a block is kept only if it carries the test workout's own words, so his other notifications are never recorded.
+const WATCH = process.env.AVEN_WATCH;
+const wsh = (cmd) => spawnSync(ADB, ['-s', WATCH, 'shell', cmd], { encoding: 'utf8', timeout: 30_000 }).stdout || '';
+function onWatch() {
+  const d = wsh('dumpsys notification --noredact');
+  return d.split(/\n\s{4}NotificationRecord\(/).filter((b) => /Rest over|Test workout|Test \d · set/.test(b)).map((b) => ({
+    pkg: (b.match(/pkg=(\S+)/) || [])[1], title: (b.match(/android\.title=String \(([^)]*)\)/) || [])[1],
+    actions: [...b.matchAll(/\[\d+\] "([^"]+)" ->/g)].map((m) => m[1]), postedWall: Number((b.match(/when=(\d+)/) || [])[1]) || null,
+  }));
+}
+function watchTap(label) {
+  wsh('input keyevent KEYCODE_WAKEUP');
+  sleep(800);
+  wsh('uiautomator dump /sdcard/wp.xml >/dev/null 2>&1');
+  const xml = wsh('cat /sdcard/wp.xml; rm -f /sdcard/wp.xml');
+  const node = [...xml.matchAll(/<node [^>]*>/g)].map((m) => m[0]).find((n) => n.includes(`text="${label}"`) || n.includes(`content-desc="${label}"`));
+  const b = node?.match(/bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/);
+  if (!b) return false;
+  wsh(`input tap ${(+b[1] + +b[3]) >> 1} ${(+b[2] + +b[4]) >> 1}`);
+  return true;
+}
+const wallNow = () => Number(sh('date +%s%3N'));
+function wristGate(sound = 'notification') {
+  if (!WATCH) throw new Error('Set AVEN_WATCH to the watch\'s adb serial.');
+  const w = startWorkout('wrist', [40, 40, 40], 0);
+  door('alertTry', JSON.stringify({ sound, done: true }));
+  const n = send(w, 'set.done', { setId: 's1' }, 1);
+  sleep(4000);
+  note('W1: the test app\'s notifications on the watch during the rest (the workout one is not expected)', onWatch());
+  // W3: when the rest-over reaches the wrist, against when the phone asked
+  const seen = (want) => { const until = Date.now() + 70_000; while (Date.now() < until) { const r = onWatch().find((x) => x.title === 'Rest over' && want(x)); if (r) return { ...r, seenWall: wallNow() }; sleep(1000); } return null; };
+  const first = seen(() => true);
+  const asked = door('log', '0').find((x) => x.what.startsWith('asked Android to alert'));
+  check('W1/W3: the rest-over alert reaches the watch, with its Done', first && first.actions.includes('Done'), { onWatch: first, phoneAskedWall: asked?.atWall ?? null });
+  // a wrist Done: tap it on the watch; set 2 must be recorded once by the phone's core
+  const tapped = first && watchTap('Done');
+  sleep(4000);
+  const s2 = door('lines', w).filter((l) => l.command === 'set.done' && l.effect?.setId === 's2');
+  check('the alert\'s Done tapped on the watch records set 2 once on the phone', tapped && s2.length === 1, { tapped, lines: s2.map((l) => `${l.seq} ${l.source}`) });
+  // superseded: the next alert arrives on the watch, set 3 is done on the phone first, then the watch's Done is tapped
+  const second = seen((x) => x.postedWall > (first?.postedWall ?? 0));
+  const st = door('state');
+  send(w, 'set.done', { setId: 's3' }, st.rev, 'lock');
+  const tapped2 = second && watchTap('Done');
+  sleep(4000);
+  const lines = door('lines', w);
+  const s3 = lines.filter((l) => l.command === 'set.done' && l.effect?.setId === 's3').length;
+  const s4 = lines.filter((l) => l.command === 'set.done' && l.effect?.setId === 's4').length;
+  const refused = door('log', '0').some((x) => /refused set\.done/.test(x.what) && /stale/.test(x.what));
+  check('a superseded wrist Done (set 3 already done on the phone) is refused; set 3 once, set 4 untouched', tapped2 && s3 === 1 && s4 === 0 && refused, { tapped2, s3, s4, refused });
+  send(w, 'workout.finish', {}, door('state').rev);
+  save('wrist', { workout: w, sound, first: n, log: door('log', '0') });
 }
 function checkLast() {
   const w = readFileSync(LAST, 'utf8').trim();
@@ -338,6 +398,6 @@ function forceStop() {
   save('force-stop', { workout: w, log: door('log', '0') });
 }
 
-const gates = { install: () => install(args[0]), run: () => run(...args), collect, night: () => night(args[0]), p1, rest: () => rest(args[0]), check: checkLast, 'force-stop': forceStop };
+const gates = { install: () => install(args[0]), run: () => run(...args), collect, night: () => night(args[0]), p1, rest: () => rest(...args), wrist: () => wristGate(args[0]), check: checkLast, 'force-stop': forceStop };
 if (!gates[gate]) { console.error(`No gate ${gate}.`); process.exit(1); }
 try { gates[gate](); } catch (err) { check(`${gate}: ran to the end`, false, String(err)); save(gate); process.exit(1); }

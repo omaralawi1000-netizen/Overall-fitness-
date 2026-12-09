@@ -167,6 +167,11 @@ if (profile.storeFile) {
   const g = readFileSync(gradleFile, 'utf8');
   if (!g.includes(`applicationId '${SAMPLE.appId}'`)) fail('build.gradle no longer has the expected applicationId line; check the template.');
   writeFileSync(gradleFile, g.replace(`applicationId '${SAMPLE.appId}'`, `applicationId '${profile.appId}'`));
+  // its own name too, so on his phone it never reads as his real app in recent apps or Active apps
+  const stringsFile = join(android, 'app', 'src', 'main', 'res', 'values', 'strings.xml');
+  const s = readFileSync(stringsFile, 'utf8');
+  if (!/<string name="app_name">[^<]*<\/string>/.test(s)) fail('strings.xml has no app_name; check the template.');
+  writeFileSync(stringsFile, s.replace(/<string name="app_name">[^<]*<\/string>/, `<string name="app_name">Aven 2 test</string>`));
   // AGP's injected signing: overrides the template's sample key for this build only, from this build folder.
   appendFileSync(join(android, 'gradle.properties'), [
     '', '# Added by build-signed.mjs for this build only',

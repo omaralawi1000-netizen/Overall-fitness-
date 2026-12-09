@@ -465,15 +465,66 @@ by itself); all rests below ended with the screen off.
 - Install with permissions granted up front (`adb install -g`); `pm grant` afterwards did not undo Samsung's block.
 - The watch drops Wi-Fi debugging when it naps; the driver reconnects and retries.
 
-**Needs his phone (rides along in his next slot, about 10 minutes):**
+**Needs his phone (in his next slot, below):**
 - W1: does the phone's workout notification reach the watch, and with which buttons? Google's docs say an ongoing
-  notification is never bridged; the rest-over alert should arrive, with no buttons today.
+  notification is never bridged; the rest-over alert should arrive.
 - W3: on the wrist, when is the rest-over felt compared with the phone?
-- Done on the wrist reaching the phone's Kotlin core: needs either a Done button on the bridged rest-over alert, or a
-  watch app talking to the phone (Wear Data Layer). A test build with a Done on the alert can show the first in his slot.
+- Done on the wrist reaching the phone's Kotlin core, both ways: a Done on the bridged rest-over alert, and the watch
+  app sending Done over the Wear Data Layer (below).
 - A superseded wrist button pressed after its replacement arrived (each phone button already has its own identity, below).
 - W0, W12, W13 from the planning thread: his Galaxy Wearable notification settings, Quick button settings, and a
   Samsung Health session and what reaches Health Connect.
+
+### Done on the wrist reaching the phone's core
+Two ways in, both in test builds only (no screens, nothing in his real app):
+- **A Done on the rest-over alert.** The alert is the one phone notification that reaches the watch. The door's
+  `alertTry` (`{"sound":"notification"|"alarm","done":true|false}`) gives it a Done for the next set, drawn like every
+  other button (its own address per workout, revision and action), and can move its sound to the alarm stream (channel
+  "Rest over (alarm sound)", `USAGE_ALARM`), which also sounds with the phone on vibrate. `Surfaces.alert`.
+- **The watch app over the Data Layer.** `Wrist.kt` in the core takes one watch message (the contracts' request, source
+  `watch`) and answers with the core's answer plus what the watch shows (`Wrist.summary`: workout, revision, next set,
+  rest end time). Test builds carry `WristListener` (a `WearableListenerService` in the core's process,
+  `play-services-wearable` 19.0.0) that receives `/aven/cmd` and replies on `/aven/answer`. The watch test app's
+  **linked** build (`assembleLinkedDebug`: app id `dev.aven2.test` and the phone test app's key, which the Data Layer
+  requires; `Link.kt`) shows the phone's rest and the next set, sends Done with the revision it last saw, and keeps a Done
+  it could not send, resending it with the same requestId until answered. The plain build (`assembleAloneDebug`) is the
+  one the proving step above used.
+- **A real Wear OS emulator pair can't run here:** pairing an emulator watch needs the Wear OS companion app from the
+  Play Store on the phone emulator, which needs a Google sign-in. So the core's side is proven on an emulator through the
+  door's `wrist` method (exactly the function the listener calls; `core-proof.mjs <emulator> w1`), and the transport on
+  his own paired phone and watch in the slot (`watch-proof.mjs link-proof`), with the same five cases.
+
+### His next slot, in order
+Nothing here touches Aven 2 or its data: the phone gets only the test app (`dev.aven2.test`), the watch only the test
+apps. I drive everything over Wi-Fi debugging; he never runs anything.
+
+1. **Setup, me, 3 minutes.** Phone: the new test build (`aven2-test-<commit>-arm64-v8a.apk`, `phone-proof.mjs <phone>
+   install`). Watch: the linked build (`watch-proof.mjs link-install`). Check the watch app's notifications are allowed
+   (Samsung blocks new watch apps; the proving step above).
+2. **His 10 minutes, at the start, so he is free after.**
+   - Sound, twice: `rest 30 notification done`, then `rest 30 alarm done`, the phone on vibrate in his hand. Which one
+     did he hear or feel, and does the alert's Done work with the phone locked (V1)?
+   - Swipe away (S1b): during a rest, swipe the test app away in recent apps; the rest-over must still come.
+   - Active apps Stop (S1b): during a rest, the shade's Active apps, Stop; then open the test app again.
+   - The watch on his wrist (`wrist notification`): the rest-over arrives on the watch (W1), when compared with the phone
+     (W3), its Done tapped on the watch records the set once, and a superseded wrist Done is refused.
+   - W0, W12: he opens Galaxy Wearable's notification settings and the watch's Quick button settings, one screenshot
+     each. W13 (a Samsung Health session) only if there is time.
+3. **20 attended minutes, me, phone face down off the charger.** `link-proof` (Done from the watch app over the real
+   Data Layer: once, a duplicate, offline then back, a stale one; about 3 min), then the forced deep idle runs: `run idle
+   deep-idle`, `run clock deep-idle`, `run awake deep-idle` (forcing needs the link up to put it back).
+4. **The night, about 70 minutes untouched, unplugged.** `night`: the `clock` and `awake` methods under a normal lock,
+   one rest after 31 untouched minutes, then S1e's six rests. Read in the morning with `collect` if the link dropped.
+5. **After:** the checkpoint 3 verdict; the test apps stay on for Stage 1 only if the workout thread needs them.
+
+**What he does with his hands (plain):**
+1. Hold the phone on vibrate. Tell me when it buzzes. It happens twice, in two different ways.
+2. When it says Rest over, press Done on the lock screen.
+3. During the next rest, open recent apps and swipe "Aven 2 test" away. Then wait.
+4. During the next rest, pull down from the top, tap Active apps, and Stop "Aven 2 test". Wait, then open it.
+5. Put the watch on. When it buzzes, look at it: did it buzz before, with or after the phone?
+6. Send me two screenshots: Galaxy Wearable's notifications page and the watch's Quick button page.
+7. Put the phone face down, unplugged, and leave it for the night.
 
 **The planning thread's five findings, checked:**
 1. Ongoing phone notifications are not bridged: **true per Google's docs**; to be seen on his watch in W1.

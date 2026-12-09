@@ -234,7 +234,7 @@ function phoneDoor(method, arg) {
 }
 const SETS = ['s1', 's2', 's3', 's4'].map((id, i) => ({ id, slotId: `x${i >> 1}`, exerciseId: i < 2 ? 'bench-press' : 'cable-row',
   exercise: i < 2 ? 'Bench press' : 'Cable row', type: 'working', plan: { kg: 60 + 5 * i, reps: 8 }, restSec: 20 }));
-const doneCount = (w, setId) => phoneDoor('lines', w).filter((l) => l.command === 'set.done' && l.params?.setId === setId).length;
+const doneCount = (w, setId) => phoneDoor('lines', w).filter((l) => l.command === 'set.done' && l.effect?.setId === setId).length;
 
 /** The watch app's own record of the phone's answers since `from` lines. */
 async function answers(from) { return (await log()).slice(from).filter((l) => l.ev === 'link.answer'); }
