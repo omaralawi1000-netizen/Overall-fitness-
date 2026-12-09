@@ -29,6 +29,7 @@ const STUB = [
   '  c = mix(c, vec3(1.0), lampF * (0.5 + 0.5 * dusk)); c = mix(c, vec3(0.8), lampR * (0.35 + 0.65 * dusk));',
   '    const mx = 0.5 + P.lit * Math.abs(mp.az - 180) / 110;',
   '    const R = 0.0118 / P.zoom;',
+  '  return col + lc * a * uMote.y * band * lit;',
 ].join('\n');
 
 describe('places home patch', () => {
@@ -60,8 +61,12 @@ describe('places home patch', () => {
     expect(out).toContain('window.__numCheck = async specs =>');
     // its inks and veils go on after the weather and the grade, which would turn white ink grey
     expect(out.indexOf('col = mix(col, mix(uNumC.rgb, uNumL.rgb, numL), numA);')).toBeGreaterThan(out.indexOf('col = weather('));
-    // a place whose land rises through the number has its own size
-    expect(out).toMatch(/NUM_PX = \{"fa":\d{3}\}/);
+    // the number never changes size; where land rises through its room (the Faroe cliff) it stands in front of the far land,
+    // and a value with a decimal point may lift until the point clears the land
+    expect(out).toContain('NUM_FRONT = ["fa"]');
+    expect(out).not.toContain('NUM_PX');
+    expect(out).toContain('1.0 - smoothstep(0.22, 0.30, textureLod(uAD, iA, 1.0).r)');
+    expect(out).toContain('NUM_LIFT_DOT = 0.30');
   });
 
   it("keeps the page's stars, moon and moving lights clear of the number (9.6 point 5)", () => {
@@ -75,6 +80,7 @@ describe('places home patch', () => {
     expect(out).toContain('0.6 * (0.1 + 0.9 * dusk) * kT;');
     expect(out).toContain('lampF * (0.5 + 0.5 * dusk) * kH');
     expect(out).toContain('lampR * (0.35 + 0.65 * dusk) * kT');
+    expect(out).toContain('band * lit * numKeep(iA);');
     // the moon moves along its own height, after its place and radius are known
     expect(out).toContain('let mx = 0.5 + P.lit');
     expect(out.indexOf('const R = 0.0118 / P.zoom;')).toBeLessThan(out.indexOf('mx = numMoon(mx, my, R, P, hourNow);'));

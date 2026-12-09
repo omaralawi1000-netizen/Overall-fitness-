@@ -54,6 +54,7 @@ const ANCHORS = {
   lampR: 'lampR * (0.35 + 0.65 * dusk)',
   moonX: 'const mx = 0.5 + P.lit * Math.abs(mp.az - 180) / 110;',
   moonR: '    const R = 0.0118 / P.zoom;',
+  motes: '  return col + lc * a * uMote.y * band * lit;',
 };
 
 const UNIFORMS = `uniform sampler2D uNumT;          // places number, three bands: its text (alpha); per text pixel the glyph's id (r, in
@@ -95,6 +96,9 @@ const POST = `  if (uFrost.y > 0.0) {   // home frost: the scene blurred more an
     // a place with no sky (the beech forest) has trunks at every depth: they would cut the number and its label
     // apart, so there it stands in front, in the mist
     float open = !inR ? 0.0 : uNum.z > 0.5 ? 1.0 : smoothstep(0.35, 0.85, texture(uAM, iA).r);
+    // a place with a cliff in the number's room: only near land hides it (the cliff's depth is about 0.16, the grass and
+    // the sea below it 0.3 and up)
+    if (inR && uNum.w > 0.5) open = max(open, 1.0 - smoothstep(0.22, 0.30, textureLod(uAD, iA, 1.0).r));
     vec4 ax = vec4(0.0), av = vec4(0.0); float tx = 0.0;
     if (inR) {
       ivec2 ts = textureSize(uNumT, 0); int th = int(uNumB.x * float(ts.y) + 0.5);
@@ -149,8 +153,8 @@ const DRAW = `  window.__homeTick && window.__homeTick();
   { const F = window.__frostS; gl.uniform3f('uFrost', F ? F.y : 1, F ? F.a : 0, window.devicePixelRatio || 1); }
   if (window.__numS && window.__numS.t && window.__numS.vis > 0.002) {
     const N = window.__numS;
-    gl.uniform4f('uNumR', N.r[0], N.r[1] + N.drop, N.r[2], N.r[3]);
-    gl.uniform4f('uNum', N.vis, 0, pl.skyless ? 1 : 0, 0);
+    gl.uniform4f('uNumR', N.r[0], N.r[1] + N.drop + (N.roll && N.roll.dy ? N.roll.dy * (1 - (N.roll.e || 0)) : 0), N.r[2], N.r[3]);
+    gl.uniform4f('uNum', N.vis, 0, pl.skyless ? 1 : 0, N.front ? 1 : 0);
     numInkU(N);
     gl.activeTexture(gl.TEXTURE11); var numPrev = gl.getParameter(gl.TEXTURE_BINDING_2D);
     gl.bindTexture(gl.TEXTURE_2D, N.t); gl.uniform1i('uNumT', 11);
@@ -167,12 +171,11 @@ const DRAW = `  window.__homeTick && window.__homeTick();
 // its mask (6 Dec 2026). The page's hz is the horizon line (water, the far edge of the ground), not this skyline.
 const SKYLINE = { ba: 0.495, bf: 0.45, rb: 0.608, fa: 0.478, ve: 0.454, me: 0.413, gs: 0.412, cl: 0.509, al: 0.456, du: 0.400,
   sf: 0.442, tr: 0.347, ci: 0.500 };   // ci raised from its median 0.537 so only the tower tips touch the number (home frames, 8 Dec)
-// A place whose land rises through the number at the usual size gets its own (DESIGN.md 9.6 point 6): the largest that
-// clears the land by 8 dp at every supported width, font scale and drift position with the longest value, never under 132.
-// Found by the readability sweep's size search on the real cutouts (docs/native-app.md).
-const SIZE = { fa: 135 };
+// Where land rises through the number's room (the Faroe cliff; DESIGN.md 9.6 point 6) the number stands in front of it at
+// its normal size: there only land the depth map puts near (the grass below the cliff, the sea) hides its foot.
+const FRONT = ['fa'];
 
-const API = `const NUM_SKYLINE = ${JSON.stringify(SKYLINE)}, NUM_PX = ${JSON.stringify(SIZE)};
+const API = `const NUM_SKYLINE = ${JSON.stringify(SKYLINE)}, NUM_FRONT = ${JSON.stringify(FRONT)};
 // Geist, copied next to the page by withPlaces (fonts/); the system face if it can't load.
 const numFaces = () => window.__numFonts || (window.__numFonts = Promise.all([
   ['AvenNum', 'Geist_200ExtraLight'], ['AvenUnit', 'Geist_400Regular'], ['AvenLabel', 'Geist_500Medium'],
@@ -200,7 +203,7 @@ window.__homeTick = () => {
   if (eased) numVeilTex(N);
   if (N.roll) {
     const p = Math.min(1, (now - N.roll.t0) / 380), e = 1 - Math.pow(1 - p, 3);
-    numPaint(N, N.roll.from, e);
+    numPaint(N, N.roll.from, e); N.roll.e = e;
     if (p >= 1) { N.roll = null; N.due = 0; N.fast = now + 1500; }   // a new value: read at once
   }
   if (N.leaving && N.rise.x === 0) {
@@ -258,7 +261,7 @@ function numPasses(N, B, modes, out) {
   gl.uniform4f('uNumR', N.r[0], N.r[1], N.r[2], N.r[3]);   // where it rests: a read during the rise is for the risen number
   numInkU(N);
   modes.forEach((m, j) => {
-    gl.uniform4f('uNum', m === 0 ? 0 : 1, m === 1 ? 1 : m === 3 ? 2 : 0, N.skyless ? 1 : 0, 0);
+    gl.uniform4f('uNum', m === 0 ? 0 : 1, m === 1 ? 1 : m === 3 ? 2 : 0, N.skyless ? 1 : 0, N.front ? 1 : 0);
     use(PQ); gl.bindFramebuffer(gl.FRAMEBUFFER, fb); gl.viewport(0, 0, B.w, B.h); gl.drawArrays(gl.TRIANGLES, 0, 3);
     if (out) gl.readPixels(0, 0, B.w, B.h, gl.RGBA, gl.UNSIGNED_BYTE, out[j]);
     else gl.readPixels(0, 0, B.w, B.h, gl.RGBA, gl.UNSIGNED_BYTE, j * B.w * B.h * 4);
@@ -525,12 +528,12 @@ function numVeilTex(N) {
 // Point 6, from a measuring pass: how much of each glyph's full height the land hides (a row is hidden when less than half
 // of its strokes there show), whether a glyph's identifying stroke shows (the bottom turn of 2, 3, 5, 6, 8, 9 and 0, the
 // tail of g) and whether a decimal point shows whole. mg: the land raised by mg CSS px.
-const NUM_TURN = '2356890';
+const NUM_TURN = '2356890', NUM_LIFT_DOT = 0.30;
 function numLandOf(N, msk, B, mg) {
-  const w = B.w, h = B.h, n = w * h, sh = new Uint8Array(n);
-  for (let x = 0; x < w; x++) {   // shown: open, and with no land within mg cells under it (rows are read bottom up)
-    let last = -1e9;
-    for (let y = 0; y < h; y++) { const i = y * w + x; if (msk[i * 4] < 126) last = y; sh[i] = y - last > mg ? 1 : 0; }
+  const w = B.w, h = B.h, n = w * h, sh = new Uint8Array(n), sd = new Uint8Array(n), md = Math.max(mg, 2);
+  for (let x = 0; x < w; x++) {   // shown: open, and with no land within mg cells under it (rows are read bottom up); the
+    let last = -1e9;              // point's: 2 cells clear at least
+    for (let y = 0; y < h; y++) { const i = y * w + x; if (msk[i * 4] < 126) last = y; sh[i] = y - last > mg ? 1 : 0; sd[i] = y - last > md ? 1 : 0; }
   }
   const G = new Map();
   for (let i = 0; i < n; i++) {
@@ -538,7 +541,7 @@ function numLandOf(N, msk, B, mg) {
     if (c <= 0.35 || !g) continue;
     let e = G.get(g); if (!e) G.set(g, e = { rows: new Map() });
     const y = h - 1 - ((i / w) | 0), rw = e.rows.get(y) || [0, 0];   // y from the top
-    rw[0]++; rw[1] += sh[i]; e.rows.set(y, rw);
+    rw[0]++; rw[1] += g === 15 ? sd[i] : sh[i]; e.rows.set(y, rw);
   }
   const R = { share: 0, hid: [], turn: [], dot: false };
   for (const [g, e] of G) {
@@ -547,7 +550,7 @@ function numLandOf(N, msk, B, mg) {
     const s = hid / H; R.share = Math.max(R.share, s); if (s > 0.2) R.hid.push(t);
     const band = (a, b) => { let c = 0, v = 0; for (const [y, rw] of e.rows) if (y >= top + a * H && y <= top + b * H) { c += rw[0]; v += rw[1]; } return c ? v / c : 1; };
     if ((NUM_TURN.includes(t) && band(0.70, 0.80) < 0.7) || (t.includes('g') && band(0.80, 1) < 0.7)) R.turn.push(t);
-    if (g === 15 && hid) R.dot = true;   // a decimal point: not one row of it hidden
+    if (g === 15 && hid) R.dot = true;   // a decimal point: not one row of it hidden, and 2 dp clear
   }
   R.ok = !R.hid.length && !R.turn.length && !R.dot;
   return R;
@@ -575,7 +578,7 @@ function numLand(N, pl, mg) {
 // down while the place drifts.
 const numLiftMemo = new Map();
 function numLift(N, pl, mg, report) {
-  const base = N.r[1], max = Math.floor(N.sink * N.lay.nH / N.lay.k);
+  const base = N.r[1], max = Math.floor((N.gn[15] ? NUM_LIFT_DOT : N.sink) * N.lay.nH / N.lay.k);   // a value with a point lifts further
   const key = [pl.prefix, N.o.label, N.o.parts.map(p => p.t ?? p.u).join('|'), N.lay.px, N.lay.fs, innerWidth, innerHeight, mg || 0].join('/');
   let hit = numLiftMemo.get(key);
   if (!hit) {
@@ -737,10 +740,10 @@ function numLayout(o, cur, ok, pl, tx) {
   const fN = (ok[0] ? 'AvenNum, ' : '200 ') + 'system-ui, sans-serif', fU = (ok[1] ? 'AvenUnit, ' : '') + 'system-ui, sans-serif', fL = (ok[2] ? 'AvenLabel, ' : '500 ') + 'system-ui, sans-serif';
   const cv = cur ? cur.cv : document.createElement('canvas'), g = cv.getContext('2d');
   const pad = 46 * k;   // room for the veil
-  // the digits at \`px\` (a place's own size where it has one) and the label at \`fs\`, each a size down if it would run past
+  // the digits at \`px\` and the label at \`fs\`, each a size down if it would run past
   // the screen's right margin (16 px)
   const avail = (innerWidth - (o.left ?? 16) - 16) * k;
-  let px = Math.min(o.px ?? 168, o.noCap ? Infinity : NUM_PX[pl.prefix] ?? Infinity), fs = o.fs ?? 1, L;
+  let px = o.px ?? 168, fs = o.fs ?? 1, L;
   for (let pass = 0; pass < 3; pass++) {
     L = numPlace(o, g, k, pad, px, fs, fN, fU, fL);
     const wN = L.x - pad, wL = L.chev ? L.chev.x + 6 * fs * k - pad : 0;
@@ -754,7 +757,7 @@ function numLayout(o, cur, ok, pl, tx) {
   if (!rolls) { cv.width = Math.ceil(right + pad); cv.height = Math.ceil(top + nA + pad); }
   else { cv.width = Math.max(cv.width, Math.ceil(right + pad)); }   // while rolling, never narrower than the old text
   const N = cur || { t: gl.createTexture(), cv, rise: { x: 0, v: 0 }, opt: null, sv: new Float32Array(32), st: new Float32Array(32), sr: new Float32Array(32), ready: false, layN: 0 };
-  N.o = o; N.skyless = !!pl.skyless; N.leaving = false; N.next = null; N.op = o.op ?? 1;
+  N.o = o; N.skyless = !!pl.skyless; N.front = NUM_FRONT.includes(pl.prefix); N.leaving = false; N.next = null; N.op = o.op ?? 1;
   N.lay = { k, fs, px, items, chev, top, nH: nA }; N.padC = pad; N.sink = o.sink ?? 0.18;
   // three bands: the text; its glyphs' ids; the veils at one texel per CSS px
   const wc = Math.ceil(cv.width / k), hc = Math.ceil(cv.height / k) + 1;
@@ -803,8 +806,10 @@ window.__num = async o => {   // places number (see the app's plugins/placesHome
   if (cur && !same) { cur.next = o; cur.leaving = true; return null; }   // the old one sinks first, then this one rises
   const ok = await numFaces();
   const at = (fixed && fixed.place != null ? fixed.place : state.at || 0) % PLACES.length;
+  const y0 = cur && same ? cur.r[1] : null;
   const N = numLayout(o, cur, ok, PLACES[at], ready(at));
   numLift(N, PLACES[at]);
+  if (y0 != null && N.roll && Math.abs(y0 - N.r[1]) > 1e-7) N.roll.dy = y0 - N.r[1];   // a new lift rides the roll (9.4)
   N.place = at;
   window.__numS = N;
   const s = N.scr;
@@ -815,7 +820,7 @@ window.__num = async o => {   // places number (see the app's plugins/placesHome
 // would (its lift, the lights kept clear) and reads it as the home does, then measures the frame as drawn. Per number:
 // the inks, each glyph's veil, the contrast predicted and as drawn (the ink's own luminance taken off its strokes), the
 // veil drawn under a smooth word, the land rules at the drift's ends, the short runs, and every way to ink it.
-// spec.margin: the land raised that many CSS px (the size search); spec.noCap: the size asked for, not the place's own.
+// spec.margin: the land raised that many CSS px.
 window.__numCheck = async specs => {
   const ok = await numFaces(), at = (fixed && fixed.place != null ? fixed.place : state.at || 0) % PLACES.length, pl = PLACES[at], out = [];
   for (const o of specs) {
@@ -902,7 +907,7 @@ function patchPlaces(html) {
     .replace(ANCHORS.post, () => POST + ANCHORS.post)
     .replace(ANCHORS.ink, () => INK + ANCHORS.ink)
     .replace(ANCHORS.keep, () => KEEP + ANCHORS.keep)
-    // no star in the number's box, and no shooting star or train lamp crossing it
+    // no star in the number's box, and no shooting star, train lamp or mote crossing it
     .replace(ANCHORS.stars, () => ANCHORS.stars + '\n    st *= numKeep(p);')
     .replace(ANCHORS.meteor, () => ANCHORS.meteor.replace(';', ' * numKeep(iA);'))
     .replace(ANCHORS.train, () => ANCHORS.train + '\n  float kH = numKeep(hp), kT = numKeep(tp);')
@@ -910,6 +915,7 @@ function patchPlaces(html) {
     .replace(ANCHORS.trainTail, () => ANCHORS.trainTail.replace(';', ' * kT;'))
     .replace(ANCHORS.lampF, () => ANCHORS.lampF + ' * kH')
     .replace(ANCHORS.lampR, () => ANCHORS.lampR + ' * kT')
+    .replace(ANCHORS.motes, () => ANCHORS.motes.replace(';', ' * numKeep(iA);'))   // nor a seed or a speck of dust
     // the moon moves along its own height to the side with more free sky
     .replace(ANCHORS.moonX, () => ANCHORS.moonX.replace('const', 'let'))
     .replace(ANCHORS.moonR, () => ANCHORS.moonR + '\n    mx = numMoon(mx, my, R, P, hourNow);')
