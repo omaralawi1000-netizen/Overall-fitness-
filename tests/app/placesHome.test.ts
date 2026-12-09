@@ -30,6 +30,8 @@ const STUB = [
   '    const mx = 0.5 + P.lit * Math.abs(mp.az - 180) / 110;',
   '    const R = 0.0118 / P.zoom;',
   '  return col + lc * a * uMote.y * band * lit;',
+  '  o = vec4(col, 1.0);',
+  '#endif',
 ].join('\n');
 
 describe('places home patch', () => {
@@ -70,6 +72,9 @@ describe('places home patch', () => {
     // the page reads as UTF-8 (its label's middle dot), and a word's veil stops at the middle of the gap
     expect(out.startsWith('<meta charset="utf-8">')).toBe(true);
     expect(out).toContain('function numMistFit(C, oi)');   // the beech in its mist (9.6.6)
+    expect(out).toContain('function numHazeFit(C, oi)');   // in front: the place's own horizon haze (9.6.6)
+    expect(out).toContain('if (C.vland && C.land[C.U[j]]) { kd = 0; kl = 0; }');   // glyph veils only over sky
+    expect(out).toContain('o = vec4(col, uNumDA > 0.5 ? dA : 1.0);');   // the depth, for the haze's far edge
     expect(out).toContain('ids[i + 3] > 191 && ok.has(ids[i])');   // a glyph's id only where it is drawn solid
   });
 
