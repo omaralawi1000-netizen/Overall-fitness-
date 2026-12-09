@@ -10,7 +10,10 @@
 //   --version-code <n> the build's version number (default the config's); a full install needs it to go up
 //   --proof            emulator rehearsals only: the backup proof runner (src/native/data/proofRunner.ts) in a
 //                      build of another profile; the test profile has it already. Never for his phone.
-//   --make-test-key    create the throwaway "test" profile (key and passwords) if it does not exist, then stop
+//   --as-built         rehearsal builds only: build the commit with exactly its locked packages and skip Expo's
+//                      version check, which compares them with Expo's list as it is today (the build on his
+//                      phone, and E8c's builds, which must match the build the rehearsals ran on)
+//   --make-test-key   create the throwaway "test" profile (key and passwords) if it does not exist, then stop
 //
 // Folders: the build in AVEN_BUILD_DIR (default D:\aven2-build\signed), keys in AVEN_KEY_DIR
 // (default %USERPROFILE%\.aven2-keys). Neither is ever inside the repository. Passwords are never printed.
@@ -143,8 +146,11 @@ if (!existsSync(nm) || !existsSync(lockMark) || readFileSync(lockMark, 'utf8') !
   run('npm', ['ci', '--no-audit', '--no-fund', '--loglevel=error'], { cwd: app, shell: true, what: 'npm ci' });
   writeFileSync(lockMark, lockHash);
 }
-say('Checking every package against Expo SDK 58 (expo install --check)...');
-run('npx', ['expo', 'install', '--check'], { cwd: app, shell: true, what: 'Expo\'s version check' });
+if (flag('--as-built')) say('Expo\'s version check skipped (--as-built: this commit is rebuilt as it was).');
+else {
+  say('Checking every package against Expo SDK 58 (expo install --check)...');
+  run('npx', ['expo', 'install', '--check'], { cwd: app, shell: true, what: 'Expo\'s version check' });
+}
 say('Checking the types...');
 run('npx', ['tsc', '--noEmit'], { cwd: app, shell: true, what: 'Type check' });
 
