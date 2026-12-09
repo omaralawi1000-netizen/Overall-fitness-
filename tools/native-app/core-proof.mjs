@@ -245,7 +245,8 @@ const CUTS = [
   ...['before-arm', 'after-arm', 'after-save', 'after-cancel', 'after-notify'].map((at) => ({ point: `${at}:set.done`, step: (w) => tap(w, 'set.done', { setId: 's2' }, 2), want: { 'set.done': 2 } })),
   { point: 'before-arm:set.adjust', step: (w) => tap(w, 'set.adjust', { setId: 's2', kg: 85 }, 2), want: { 'set.adjust': 1 } },
   { point: 'after-save:set.adjust', step: (w) => tap(w, 'set.adjust', { setId: 's2', kg: 85 }, 2), want: { 'set.adjust': 1 } },
-  { point: 'after-save:workout.edit', step: (w) => tap(w, 'workout.edit', { sets: SETS.slice(0, 3) }, 2), want: { 'workout.edit': 1 } },
+  // an edit comes only from the screen (the core refuses it from the lock screen), sent twice with the same id
+  { point: 'after-save:workout.edit', step: (w) => ({ ...tap(w, 'workout.edit', { sets: SETS.slice(0, 3) }, 2), requestId: `edit:${w}:2`, source: 'screen' }), want: { 'workout.edit': 1 } },
   ...['after-arm', 'after-save', 'after-cancel'].map((at) => ({ point: `${at}:rest.add`, step: (w) => tap(w, 'rest.add', { sec: 30 }, 2), want: { 'rest.add': 1 } })),
   { point: 'after-save:rest.alarm', rest: true, want: { 'rest.alarm': 1, 'rest.alerted': 1 }, asks: [1, 1] },
   { point: 'before-ask', rest: true, want: { 'rest.alarm': 1, 'rest.alerted': 1 }, asks: [1, 1] },
@@ -255,8 +256,8 @@ const CUTS = [
   { point: 'after-save:workout.finish', step: (w) => tap(w, 'workout.finish', {}, 2), want: { 'workout.finish': 1 }, ends: true },
 ];
 const raw = (request) => sh(`content call --uri content://${PKG}.coretest --method send --arg ${q(JSON.stringify(request))}`);
-function s1c() {
-  for (const cut of CUTS) {
+function s1c(only) {
+  for (const cut of CUTS.filter((c) => !only || c.point.includes(only))) {
     let w;
     if (cut.start) {
       fresh();
@@ -278,6 +279,9 @@ function s1c() {
     // then the person tries again (same button, same id) and the app opens: the ways back in
     if (request) door('send', JSON.stringify(request));
     door('repair', 'proof');
+    // a 20 s rest can end while the check reads; if it ends within 5 s, wait for it, so every read sees the same moment
+    const pre = state();
+    if (pre?.rest?.phase === 'running' && pre.rest.endsAtMono - mono() < 5000) sleep(Math.max(0, pre.rest.endsAtMono - mono()) + 2000);
     const s = state();
     const lines = door('lines', w);
     const log = door('log', '0').map((l) => l.what);
@@ -286,11 +290,12 @@ function s1c() {
     const seqs = lines.map((l) => l.seq);
     const inOrder = seqs.every((x, i) => x === i + 1);
     const wantOk = Object.entries(cut.want).every(([c, k]) => count(c) === k) && (cut.start || count('set.done') === (cut.want['set.done'] ?? 1));
-    const armedOk = s.rest?.phase === 'running' ? door('armed', s.rest.ticket).armed : true;
-    const asksOk = cut.asks ? asked >= cut.asks[0] && asked <= cut.asks[1] : asked === 0;
+    const armedOk = s.rest?.phase !== 'running' || door('armed', s.rest.ticket).armed;
+    // one ask per rest that ended (a rest can run out while the check waits), except inside the ask window (after-ask)
+    const asksOk = cut.asks ? asked >= cut.asks[0] && asked <= cut.asks[1] : asked === count('rest.alerted');
     const endOk = cut.ends ? s.status === 'finished' && !outside().workoutShown : outside().workoutShown;
     check('S1c', `cut ${cut.point}: each thing once, in order, alarm matches, ${cut.ends ? 'let go' : 'shown'}`, died && wantOk && inOrder && armedOk && asksOk && endOk,
-      { died, diedAt: diedAt ? 'still alive' : 'dead', cameBackUnaided: cameBack, lines: lines.map((l) => `${l.seq} ${l.command}`), rest: s.rest ?? null, asked, status: s.status,
+      { why: { died, wantOk, inOrder, armedOk, asksOk, endOk }, died, diedAt: diedAt ? 'still alive' : 'dead', cameBackUnaided: cameBack, lines: lines.map((l) => `${l.seq} ${l.command}`), rest: s.rest ?? null, asked, status: s.status,
         firstLook: { rev: firstLook.state?.rev, rest: firstLook.state?.rest?.phase ?? null }, log: log.filter((l) => !/from screen/.test(l)) });
   }
 }
@@ -298,11 +303,11 @@ function s1c() {
 const gates = { s1a, s1b, s1c };
 mkdirSync(OUT, { recursive: true });
 for (const g of gate === 'all' ? Object.keys(gates) : [gate]) {
-  const [name, part] = g.split(':');
+  const [name, part] = g.includes(':') ? [g.slice(0, g.indexOf(':')), g.slice(g.indexOf(':') + 1)] : [g];
   if (!gates[name]) { console.error(`No gate ${g}.`); process.exit(1); }
   gates[name](part);
 }
-const file = join(OUT, `core-proof-${gate.replace(':', '-')}-${new Date().toISOString().replace(/[:.]/g, '-')}.json`);
+const file = join(OUT, `core-proof-${gate.replaceAll(':', '-')}-${new Date().toISOString().replace(/[:.]/g, '-')}.json`);
 writeFileSync(file, JSON.stringify({ serial, at: new Date().toISOString(), results, log: door('log', '0') }, null, 2));
 const all = Object.values(results).flat();
 console.log(`\n${all.filter((r) => r.ok).length} of ${all.length} checks passed. Record: ${file}`);
