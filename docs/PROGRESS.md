@@ -496,3 +496,8 @@ Next: the assembler merges it into the base branch and installs it with Omar's y
 - Found, for later: Expo's new patch versions (9 Dec) fail the version check; rehearsal builds use `--as-built` until the pins are moved in a tested change.
 - 8 Dec, 23:31, Omar: "Okay, it's done." (the backup folder). Not checked on the phone yet; needs his yes for one more read.
 - Next: checkpoint 3, on his phone with his yes: check the backup folder's file, then S1d, S1b's Samsung cases, P1 and V1, and E8b (the move with his real data).
+
+## Session: Stage 0, checkpoint 3 so far and the watch proving step (9 Dec 2026, native core; branch `claude/project-thread-dch17p`)
+- On his phone: backup landed (239 records), P1 7/7 (lock screen Done, +30, Skip all work locked; not in the Now Bar), S1d `idle` 6/6, force stop 4/4. A core bug found there and fixed (`ab2e290`): "boot completed" without a restart showed "Workout paused". Details: `docs/native-app.md` "Stage 0, checkpoint 3".
+- On his watch, with a throwaway test app: the rest-over buzz on time with the wrist down (19/19 alarm-clock rests, 13-44 ms; idle kind 6/6 including forced deep idle), the countdown kept alive as an Ongoing Activity icon on his face, Done through the app, live heart rate only with Health Services' 5-second mode, and it survives a kill (back in 2 s, heart rate unbroken), a swipe away and Samsung's Stop. Samsung blocked the new app's notifications by itself at install. Details and what rides along in his next phone slot: `docs/native-app.md` "Stage 0, the watch proving step". Test app uninstalled from the watch at the end.
+- Next: his phone slot (about 70 untouched minutes, 20 attended, 10 of his hands, plus the phone-to-watch checks), then the checkpoint 3 verdict.

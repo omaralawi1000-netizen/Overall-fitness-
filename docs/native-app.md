@@ -243,7 +243,8 @@ deleted; the app's package file was copied to the PC to read its certificate, an
   (that needs his yes for another read): a file `aven2-auto-<day>-<time>.json` should now be in the folder he picked.
 
 ### His watch (read 9 Dec 2026, 09:13, paired over Wi-Fi debugging with his code)
-Omar: "The watch you can test all you want." Read only so far; nothing installed or changed.
+Omar: "The watch you can test all you want." Read first; then the throwaway watch test app went on it (see "Stage 0, the
+watch proving step" below). None of his own apps, data or settings were changed.
 - **Model:** `SM-L705F`, **Galaxy Watch Ultra, LTE, 47 mm** (Samsung sells the 2024 and the 2025 edition under this
   same number; the colour suffix that would tell them apart is not readable over adb). Device `projectx2ul`, round
   480×480 screen, density 340.
@@ -418,6 +419,72 @@ gap (see `phone-proof-p1-shade.png`).
 run's journal kept on the phone and read later with `collect` if the link drops), about 20 attended minutes for the
 forced deep idle runs (forcing needs the link to put it back), and about 10 minutes of his hands (V1, swipe away, Active
 apps Stop).
+
+## Stage 0, the watch proving step (9 Dec 2026, 09:30–10:35, on his watch)
+Asked by the project chat while his phone was busy: prove the risky parts of a watch app with a throwaway test app, no
+real screens and no look. His watch (above), worn by him the whole time, over Wi-Fi debugging. The test app
+`dev.aven2.watchtest` (`tools/native-app/watch-proof/`, Kotlin, plain Views; built to `D:\aven2-build\watch-proof\`)
+holds a workout in a foreground service of type health, shows the rest as an Ongoing Activity (`androidx.wear:wear-ongoing`
+1.1.0, a countdown timer part), times the rest with an alarm, buzzes through the vibrator with alarm usage, takes Done on
+its screen, and reads heart rate from a Health Services exercise (`health-services-client` 1.0.0, weightlifting, heart rate
+only; it never starts if another app's exercise is running). Every event goes to the app's own log; the driver
+`tools/native-app/watch-proof.mjs` judges each run from that log plus the watch's own vibration history and its service
+and notification state, polled every ~20 s. Records: `D:\aven2-build\proofs\watch-proof-*` (not in git; pictures cropped
+so none of his notifications or calendar are kept). "Wrist down" = the screen off (`KEYCODE_SLEEP`, then the watch dozes
+by itself); all rests below ended with the screen off.
+
+| Test | Result | Record |
+|---|---|---|
+| Rest-over buzz on time, `clock` kind (setAlarmClock) | **19 of 19 rests** on time across 6 runs: 13–44 ms after due; every buzz played in full (~2 s, usage ALARM) per the watch's own vibration history | every `watch-proof-run-clock-*` |
+| `idle` kind (setExactAndAllowWhileIdle), natural doze | **3 of 3**: 18–29 ms | `watch-proof-run-idle-3x60-nohr-natural-2026-12-09T09-18-11-133Z.json` |
+| Both kinds, deep idle forced (`deviceidle force-idle deep`, put back after each run; checked unforced at the end) | **`idle` 3 of 3** back to back, 15–20 ms, each fired with the watch still in deep idle (no rationing seen while the workout's foreground service runs); **`clock` 3 of 3**, 16–32 ms, and each one brings the watch out of deep idle | `watch-proof-run-idle-3x60-nohr-deep-2026-12-09T09-32-56-412Z.json`, `watch-proof-run-clock-3x60-nohr-deep-2026-12-09T09-36-15-882Z.json` |
+| Countdown alive with the wrist down | **all checks**: service in the foreground and the notification posted at every poll; the Ongoing Activity shows as the workout's icon at the bottom of his watch face | `watch-proof-face-chip.png` |
+| Done | the icon on the face opens the app (1 tap); Done there counts and starts the next rest | `watch-proof-done-2026-12-09T08-58-07-573Z.json` |
+| Heart rate, default | live with the screen on (every 1 s, first reading 1.5–3.5 s after start). **Wrist down: nothing arrives**; 250 readings came in one batch when the screen woke | `watch-proof-run-clock-4x60-hr-2026-12-09T08-51-36-547Z.json` |
+| Heart rate, 5-second mode (`BatchingMode.HEART_RATE_5_SECONDS`, which his watch supports) | **live with the wrist down**: about every 5 s, 2 s behind (median), 4–7 s at worst; 45–69 bpm | `watch-proof-run-clock-3x60-hr5-2026-12-09T09-03-01-157Z.json` |
+| App killed mid-rest (`kill -9`, what a low-memory close does) | **9 of 9**: Android restarted it 2 s later; the next rest-over on time; heart rate **unbroken** (Health Services kept the exercise running while the app was dead and handed over the held readings) | `watch-proof-run-clock-3x60-hr5-kill-2026-12-09T09-11-41-124Z.json` |
+| Swiped away in Samsung's recent apps | kept running (same process, still in the foreground) | `watch-proof-swipe-and-stop-2026-12-09T09-14-30Z.json` |
+| Samsung's "active in background" → Stop | the process and service die, but the alarm stays: the rest-over still buzzed (841 ms late, a cold start) and the workout brought itself back | same |
+
+**Found on his watch (true for the real watch app too):**
+- **Samsung turned the new app's notifications off by itself**, 2 s after install: "AllowedList from phone has no
+  dev.aven2.watchtest. So set as blocked state." (the watch's log). The phone's Galaxy Wearable keeps the list of watch
+  apps allowed to notify. While blocked, the workout still ran and buzzed on time, but the countdown icon was missing
+  (`watch-proof-face-blocked.png`). Turning it back on from the watch stuck (the phone answered "allowed"). The real
+  watch app must check this at the start of a workout and say so, never assume it.
+- **Wear OS keeps the workout's notification out of the notification list** once it carries an Ongoing Activity (as
+  Google's docs say); it shows only as the icon on the face. So on the wrist, Done is in the app (or a Tile), never a
+  notification button.
+- **Heart rate needs the 5-second mode** for anything live during rests; the default holds it all until the wrist comes
+  up. Cost in battery: not measured yet.
+- **A relaunch after the process was killed replays the first launch's request** (Android rebuilds the screen from it):
+  the first kill run started a new workout over the old one when the screen was next opened. Fixed in the test app (a
+  rebuilt screen ignores it); the real app's screens must do the same.
+- Samsung's Stop does not stop a workout held by an alarm. Whether the real app should respect that Stop is a design
+  question for the workout thread.
+- Install with permissions granted up front (`adb install -g`); `pm grant` afterwards did not undo Samsung's block.
+- The watch drops Wi-Fi debugging when it naps; the driver reconnects and retries.
+
+**Needs his phone (rides along in his next slot, about 10 minutes):**
+- W1: does the phone's workout notification reach the watch, and with which buttons? Google's docs say an ongoing
+  notification is never bridged; the rest-over alert should arrive, with no buttons today.
+- W3: on the wrist, when is the rest-over felt compared with the phone?
+- Done on the wrist reaching the phone's Kotlin core: needs either a Done button on the bridged rest-over alert, or a
+  watch app talking to the phone (Wear Data Layer). A test build with a Done on the alert can show the first in his slot.
+- A superseded wrist button pressed after its replacement arrived (each phone button already has its own identity, below).
+- W0, W12, W13 from the planning thread: his Galaxy Wearable notification settings, Quick button settings, and a
+  Samsung Health session and what reaches Health Connect.
+
+**The planning thread's five findings, checked:**
+1. Ongoing phone notifications are not bridged: **true per Google's docs**; to be seen on his watch in W1.
+2. The rest-over uses the notification sound: **true** (`Surfaces.kt`, channel "Rest over", `USAGE_NOTIFICATION_EVENT`
+   with the default notification sound), so it follows his phone's sound mode. The watch test used alarm usage and
+   always buzzed. Which one to use is a Stage 1 decision.
+3. S1d rests 3–6 ran plugged in: **true**; the unplugged, still runs are in his next slot (`night` and the forced deep
+   idle runs).
+4. Each button needs its own PendingIntent identity: **already so** (`Surfaces.button`: an address per workout, revision
+   and action), and S1a proved an old revision's button is refused. The wrist version is in the slot list.
+5. W0, W1, W3, W12, W13: listed above.
 
 ## Stages
 1. **Foundation (done 3 Dec, this branch).** The Expo app, the motion module with tests, `Press`, `Glass`, `Sheet`, `FrameMeter`, the placeholder screen, the double-click build.
