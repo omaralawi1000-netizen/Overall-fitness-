@@ -1,6 +1,6 @@
 # The Coach's evidence base
 
-Status (9 Dec 2026): **draft, off by default.** The live Coach does not read it. Turning it on is Omar's call.
+Status (9 Dec 2026): **draft, off by default, and not worth switching on as it is.** It helps cheap GPT models, but on the Coach's own models it did not: Haiku 5.5 got slightly worse and Opus 5.5 stayed the same (see "On Claude" below). The live Coach does not read it. Turning it on is Omar's call.
 
 ## What it is
 
@@ -53,14 +53,31 @@ It helps on both models (the bar: keep a change only if it helps on 2+ models), 
 
 The first run lost "why am I tired this week" and "my row is stuck": the entries made the model guess about sleep instead of using the logs. Fixed: the sleep entry now fires only on questions about how much sleep, not on "tired" or a remark like "lol bad sleep again" (those are about the person's own data), and the stall entry says its sleep finding does not show what stalled a given lift. After the fix, "tired" gets no evidence (same answer as before) and "row stuck" tied on the cheap model and won on the strong one. The table counts the fixed versions. Still losing: one home-plan answer (cheap model) and the wrestling and teen-creatine answers (strong model), which got longer.
 
-**Limits of this test:** Claude models were not tested (the cloud Anthropic key returned 401 on 9 Dec), so the Haiku/Opus result is unknown. One answer per case and model, 13 cases (the 12 that pick evidence plus "why am I tired", which no longer does), judged by a GPT model. A Haiku 5.5 and Opus 5.5 rerun on the PC (where the key works) is under way; its answers get the same judge. Treat it as a first signal, not proof.
+**Limits of this test:** one answer per case and model, 13 cases (the 12 that pick evidence plus "why am I tired", which no longer does), judged by a GPT model.
 
-Cost of the whole job: about $1.40 (OpenAI: audits $0.78, sample answers $0.33, judging $0.26). Source checks were free.
+### On Claude (the models the Coach runs on)
+
+The PC reran the 12 cases on the app's own brains (Haiku 5.5 with short rules, lean cards and the guard; Opus 5.5 high with short rules and the guard), two runs each, on head 0a3e5ce: `docs/research/evidence-claude-2026-12-09/`. Same blind judge, both orders, 48 judgements per model (`judged.json` there).
+
+| Model | Evidence better | Same | Without better | Mean score (without → with) | Wrong claims (without → with) |
+|---|---|---|---|---|---|
+| Haiku 5.5 (everyday) | 20 | 2 | 26 | 7.10 → 6.81 | 49 → 67 |
+| Opus 5.5 high (big) | 26 | 0 | 22 | 7.19 → 7.21 | 74 → 70 |
+
+Run-to-run noise is large: Haiku's first run favoured the evidence 14–10 and its second went against it 6–16; Opus went 8–16 and then 18–6. Even so, the totals show no gain on either model, and Haiku made more wrong claims with it.
+
+Where Haiku lost: on calories (m03), a teen's cut (m06), wrestling prep (p05) and a home plan (p13), it led with general research figures and ran ahead of the person's own data and questions. For example, it suggested more calories to someone already losing at a good pace, and assumed a goal before asking for it. Where it won: a teen asking about creatine (p07), a stalled row (d02), wrestling weigh-in (m07) and a bad night (c01).
+
+The "weigh-in" question to a handball player (m06) does not come from the cut entry, which has no wrestling words. Haiku also asked about a weigh-in or weight class without the evidence on run 2.
+
+**Verdict:** the entries are correct (GPT audit) and help weaker GPT models, but Claude, which runs the Coach, already knows this material, and putting it in the prompt makes Haiku lean on general figures. Don't switch it on as a per-message block. Making it work would need prompt rules ("the person's data first"), and that goes against the fewer-rules direction. A better use is an on-demand lookup: the Coach fetches an entry only when someone asks what the research says or how sure it is. That is not built or tested.
+
+Cost of the whole job: about $1.95 in OpenAI calls (audits $0.78, GPT sample answers $0.33, judging $0.82), plus the PC's Claude answers. Source checks were free.
 
 ## Before it goes live
 
 1. Omar's yes.
-2. Rerun the sample on Haiku 5.5 and Opus 5.5 with a working key (same cases; tools and outputs in the shared folder `aven2/coach-evidence-2026-12-09/`). Answers made on the PC on 9 Dec (12 cases, two runs, both models): `docs/research/evidence-claude-2026-12-09/`; the GPT judge has not read them yet.
+2. A Claude result that beats "without". The 9 Dec run did not (above), so the per-message block should stay off. Try the on-demand lookup instead, and judge it the same way.
 3. Pass `evidence: true` in the app's send path (`src/coach/send.ts`).
 4. Teach `exam/providers.ts` the EVIDENCE cache cut (cost only; the PC owns `exam/`).
 5. If the Coach should show the source as a chip, the chip list must accept evidence ids (today it only accepts KNOWLEDGE ids).
