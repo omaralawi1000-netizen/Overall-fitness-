@@ -242,6 +242,85 @@ deleted; the app's package file was copied to the PC to read its certificate, an
 - **8 Dec, 23:31, Omar: "Okay, it's done."** He reports he picked the backup folder. Not yet checked on the phone
   (that needs his yes for another read): a file `aven2-auto-<day>-<time>.json` should now be in the folder he picked.
 
+## Stage 0, checkpoint 2: the rehearsals with no phone (8–9 Dec 2026)
+All on throwaway installs on my emulator, never his phone. Emulator: AVD `AvenStage0A17`, **Android 17, API 37.0**
+(google_apis x86_64, `pixel_9`), the same Android as his phone, run headless with `-gpu host` (the software renderer,
+`swiftshader_indirect`, froze Android's system process twice while it read the screen). Every run's record is in
+`D:\aven2-build\proofs\` (not in git). The drivers: `tools/native-app/core-proof.mjs` (S1a to S1c, through the test
+build's door into the core) and `tools/native-app/data-proof.mjs` (E8a, E8c, E9a, E9c, through the proof runner,
+`src/native/data/proofRunner.ts`, which only a test or `--proof` build has).
+
+| Gate | Result | Record |
+|---|---|---|
+| S1a: Done on the lock screen, phone locked, app's JavaScript gone | **pass, 11 of 11** | `core-proof-s1a-2026-12-08T22-59-30-704Z.json` |
+| S1b: the four ways the app can be closed mid-rest | **pass, 12 of 12** after one app fix | `core-proof-s1b-2026-12-08T23-41-56-319Z.json` |
+| S1c: the core killed at 17 points inside a step | **pass, 17 of 17** | `core-proof-s1c-2026-12-09T00-31-23-862Z.json` |
+| E9a: today's backup file out, clean install, in | **pass, 6 of 6**, all 1,086 records identical | `data-proof-e9a-2026-12-09T00-31-38-203Z\` |
+| E9c: the fuller file (Coach, held workout step, cut-short files) | **pass, 13 of 13** | `data-proof-e9c-2026-12-09T00-33-13-534Z\` |
+| E8a: the move as the real chain | see below | |
+| E8c: an additive change and the way back | see below | |
+| Kotlin core on every journal case of the contracts | **pass** (all 15 cases in `journal-cases.json` at PR #165's `b6825dc`, plus the traces and repair checks) | the build's unit tests |
+
+**S1a.** The core starts a workout; the app's process is killed (only the core's runs); the phone is locked. The real
+notification's Done is tapped on the lock screen (Android 17's lock screen shows a small notification pill, so the
+driver taps it open first). Set 1 is saved by the core with no JavaScript running, the notification redraws with set 2
+and the rest counting down, promoted, public on the lock screen, with +30 s and Skip. The same Done tapped again changes
+nothing; a request made against the old revision is refused as stale. On opening, the app records the lock-screen Done
+into history once.
+
+**S1b**, each way with a 20 s rest running:
+- *Swipe from recent apps*: on stock Android 17 neither process dies (the core's foreground service keeps both); the
+  card goes, the alarm rings on time. **Found a bug here:** reopening the app did not record the core's lines into
+  history. The app's recording step (`src/native/data/coreRecord.ts`) marked a run as going *after* starting it; a run
+  with nothing to record finished at once and cleared the mark before it was set, so every later run in that process
+  waited forever on the empty one. It only shows when the process lives on (the swipe). Fixed (`ec9183b`), passes.
+- *Out of memory* (both processes killed): Android restarts the core's service within 3 s; the alarm rings on time.
+- *Stop from Android's active-apps list* (`stop-app`): everything stops and the notification goes, but the alarm
+  survives; at the rest's end the core comes back, alerts, and the notification is back.
+- *Force stop*: Android cancels the alarms; nothing happens until the app is opened, which puts it right.
+- In every way, set 1 is in history exactly once after opening, and the notification is back.
+
+**S1c**, the core killed (test build's `crashAt`) at 17 points: after saving a start; inside set.done before arming,
+after arming, after saving, after cancelling, after notifying; set.adjust before arming and after saving; a screen edit
+after saving; rest.add after arming, saving, cancelling; the rest's end after saving; before and after asking Android
+to alert; after saving the alert; finishing. Each time: each step once, in order, the alarm matching the running rest,
+one alert per rest that ended (two allowed only when the kill came between asking and saving that it asked), the
+notification shown (let go after finishing). Except the kill right after a start (the service was not running yet),
+Android restarted the core by itself every time. Four first-run misses were mistakes in my checks, not the core: a
+screen edit sent as a lock-screen tap (the core rightly refuses it), and a 20 s rest ending while the check read (the
+checks now wait out a rest that ends within 5 s).
+
+**E9a.** Ten weeks of made-up data (1,086 records, every one of the 18 kinds; made by
+`tests/engine/proof-data.test.ts`, written with `AVEN_WRITE_PROOF_DATA=1`) brought in through the app's own "Bring in a
+backup" path, saved out the way the share sheet's file is made, the app uninstalled and installed clean, the file brought
+back: every record identical, field for field, counts equal.
+
+**E9c**, the fuller backup file (`src/engine/backup.ts` `Extras`, still format 1: a build that doesn't know the extras
+reads the records and ignores them). The written list: every kind of record (memory, the Coach's ping history and
+settings are records); the Coach's own store (its conversation, ratings and spend; never the Claude key, which stays in
+the phone's secure storage); a workout's steps that history doesn't hold yet; photos: none in the app yet. Checked on
+the emulator:
+- the file carries all four Coach keys and the held workout step, with where history stood (`after`, the contracts'
+  recovery cut-off);
+- on a clean install it comes back: every record, the Coach conversation item by item (4 of 4 messages, ratings,
+  spend), and the held step replayed into history after where history stood (set 2 done, nothing doubled);
+- the same file a second time changes nothing, and a conversation already on the phone is kept, never overwritten;
+- a half file and a whole-looking file with half its records are both refused with a plain reason, and change nothing.
+- *A save arriving mid-export* is proven by the engine tests (`tests/engine/backup-extras.test.ts`: the extras are
+  read first, then the records, so a step saved in between is in both and recording it twice adds nothing), not on the
+  emulator, where the timing can't be forced.
+- A record's revision number is this phone's own counter: a restored record starts again at 1. By design.
+
+**Findings for later stages:**
+- The lock-screen Done is bound to the revision it was drawn for. A second tap on a notification that has already
+  redrawn is a new tap on the next set (the app has no way to tell a double tap from two taps). Worth a short guard
+  time in the notification before it accepts the next set's Done; for the workout thread.
+- `USE_EXACT_ALARM` (this build's permission) can't be withdrawn by the person, so S1c's "exact alarms withdrawn" case
+  doesn't apply to this build. A Play build asks for `SCHEDULE_EXACT_ALARM` instead and must handle its withdrawal.
+- The keep-awake mode (`awake`) is untested; every run here used `idle` (setExactAndAllowWhileIdle).
+- Samsung's own swipe, battery and sleeping-apps rules are S1b's phone cases (checkpoint 3); stock Android 17 keeps
+  the processes on a swipe.
+
 ## Stages
 1. **Foundation (done 3 Dec, this branch).** The Expo app, the motion module with tests, `Press`, `Glass`, `Sheet`, `FrameMeter`, the placeholder screen, the double-click build.
 2. **Data and offline saving (in progress, 3 Dec).** Done so far:
