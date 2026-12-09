@@ -4,13 +4,17 @@
 // (coach/open.ts) and opens over everything.
 import { useSyncExternalStore, type ReactNode } from 'react';
 import { openCoach as coach } from './coach/open';
+import type { Lang } from './lang';
 
 // The four tabs of docs/DESIGN.md section 7: Home, Train, Food, Health (his Health section, 6 Dec). You (profile, goals,
 // units, backup, settings) is a page pushed from the glyph at the top right, not a tab. The tab bar sizes itself to how
 // many there are, App.tsx gives each one its screen, and ui/Icon.tsx draws an icon with the same name.
 export const TABS = ['home', 'train', 'food', 'health'] as const;
 export type Tab = (typeof TABS)[number];
-export const TAB_NAMES: Record<Tab, string> = { home: 'Home', train: 'Train', food: 'Food', health: 'Health' };
+export const TAB_NAMES: Record<Lang, Record<Tab | 'coach', string>> = {
+  en: { home: 'Home', train: 'Train', food: 'Food', health: 'Health', coach: 'Coach' },
+  da: { home: 'Hjem', train: 'Træning', food: 'Mad', health: 'Sundhed', coach: 'Coach' },
+};
 
 /** A screen pushed on top of the tabs. It slides in from the right and goes back with a swipe from the left. */
 export interface Pushed { id: number; render: () => ReactNode }
@@ -100,4 +104,5 @@ export const startWorkout = (routineId?: string) => { if (jobs.startWorkout) job
 export const openFood = (meal?: string) => { go('food'); jobs.openFood?.(meal); };
 export const openYou = () => jobs.openYou?.();
 export const weighIn = () => { if (jobs.weighIn) jobs.weighIn(); else openYou(); };
-export const openCoach = () => coach();
+/** The Coach over everything; `line` (the home's line he tapped) opens the talk in the Coach's words. */
+export const openCoach = (line?: unknown) => coach(false, typeof line === 'string' ? line : undefined);

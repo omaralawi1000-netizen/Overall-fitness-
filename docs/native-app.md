@@ -268,11 +268,23 @@ its own Undo.
   including itself), with a stronger glow when even the better ink is weak, and a near halo for the small label.
   Not taken: the judge's Danish rewording ("romaskinen" is a rowing machine, rows are "roning"); "5 h 50" keeps its
   form (the story core's, as in the frames).
-- **Still wrong, honestly:** at 16:25 over the dusk city neither ink reaches 3:1 (navy 2.3, white 1.8 against the
-  brightest/darkest 15 %), and in the forest "rows" sits on a dark trunk; that needs a design answer (a quieter patch of
-  sky for the number, or a local veil), not a colour. Also: 15:20 is lit as day, not the frames' dusk (the page's own
-  sun); tapping the line opens the Coach without the line; a meal title doesn't open its sheet yet; the number has no
-  press feedback; the bar's glass switches tone without a crossfade; bar labels are English only; the flight takes
-  about 4.5 s against the 1.5 s in 9.4; no tab tick after a logged meal leaves; the number breathes with the place by
-  about 2 dp, so it doesn't sit exactly on the line's 24 dp edge. Day glass over the wheat and the night bar's
-  visibility need his phone.
+- **Second pass (9 Dec, night), the gaps that needed no design decision:**
+  - The flight after a workout is now the 1.5 s melt of 9.4: the next place opens out of this one under the same sky
+    and light, with no climb, push or orbit (`window.__melt(1500)`, added by the patch; the page's own 4.5 s flight is
+    unchanged). The result rises once the melt has played out.
+  - 15:20 was lit as day because the Places page puts its sun over Utrecht unless told otherwise (sunset about 50 min
+    later than Copenhagen); not story.ts. The demo Thursday now passes Copenhagen (`WHERE` in `feel.ts`), so 14:40 is
+    low warm sun and 15:20 dusk, as in the frames. On his data this becomes his phone's place.
+  - The bar's labels follow the home's language (Hjem, Træning, Mad, Sundhed, Coach); the language the home and bar
+    show lives in `lang.ts` (`useShownLang`), still English until the app has its switch.
+  - Tapping the line opens the Coach with the whole line as its first message, in the Coach's voice, and it enters the
+    conversation the brain sees, so "why?" is answered against it (`lead` in `src/coach/chat.ts`, tested).
+  - Not built, on purpose: the meal sheet (a new sheet with three new commands, skipped / something else / not sure
+    how much, that touch the food data: a feature, not a gap) and his real data (an adapter from the engine to the
+    story's facts; it touches his data, so it gets its own careful step with Codex).
+- **Still wrong, honestly:** the number's legibility over mid-tone places (16:25 over the dusk city: navy 2.3, white
+  1.8 against the brightest/darkest 15 %; in the forest "rows" sits on a dark trunk) waits for the design rule being
+  written into DESIGN.md 9. Also: the number has no press feedback; the bar's glass switches tone without a crossfade;
+  no tab tick after a logged meal leaves; the number breathes with the place by about 2 dp, so it doesn't sit exactly
+  on the line's 24 dp edge; a Coach opened from the line with no key or data shows the line, and the key card only
+  once he sends. Day glass over the wheat and the night bar's visibility need his phone.

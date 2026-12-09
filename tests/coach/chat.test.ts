@@ -30,6 +30,38 @@ async function setup(replies: (ModelReply | null)[], o: { lang?: 'en' | 'da'; st
   return { f, chat, store, calls, pruned };
 }
 
+describe("the home's line, tapped", () => {
+  it('opens the talk in the Coach\'s words, so "why?" is answered against it', async () => {
+    const f = await fresh();
+    const turns: { role: string; text: string }[][] = [];
+    const ask: Ask = async (_model, req) => { turns.push(req.turns.map((t) => ({ role: t.role, text: t.text }))); return { reply: say('Last week you stopped at 8 with reps to spare.'), usd: 0.001, ms: 5 }; };
+    const chat = coachChat({ engine: () => f.e, kept: kept(), ask, lang: () => 'en', tz: () => TZ, now: f.c.now });
+    const m = chat.lead('You had reps left on rows last week.');
+    expect(m).toMatchObject({ role: 'lead', text: 'You had reps left on rows last week.' });
+    // a second tap on the same line adds nothing
+    expect(chat.lead('You had reps left on rows last week.')).toBeNull();
+    chat.mine('why?');
+    const r = await chat.answer('why?');
+    if (!r.ok) throw new Error(r.error);
+    expect(chat.msgs.map((x) => x.role)).toEqual(['lead', 'me', 'co']);
+    const sent = turns[0];
+    expect(sent.at(-1)!.text).toMatch(/why\?/);
+    expect(sent.slice(0, -1).some((t) => t.role !== 'user' && t.text.includes('reps left on rows'))).toBe(true);
+  });
+
+  it('waits while an answer is on its way, and never leads an empty line', async () => {
+    let go!: () => void;
+    const slow = new Promise<void>((r) => { go = r; });
+    const s = await setup([say('ok')], { slow });
+    expect(s.chat.lead('   ')).toBeNull();
+    s.chat.mine('hi');
+    const p = s.chat.answer('hi');
+    expect(s.chat.lead('Pull is at 15:20.')).toBeNull();
+    go(); await p;
+    expect(s.chat.lead('Pull is at 15:20.')).not.toBeNull();
+  });
+});
+
 describe('the conversation a screen draws', () => {
   it('keeps the message and the answer, and both survive a reopen', async () => {
     const s = await setup([say('Keep the 2,800 kcal and add a protein snack after training.')]);

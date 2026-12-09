@@ -38,7 +38,8 @@ export interface Card {
 }
 export interface Msg {
   id: string;
-  role: 'me' | 'co' | 'checkIn';
+  /** `lead`: the home's line he tapped, opening the talk in the Coach's own words (DESIGN.md 9.4) */
+  role: 'me' | 'co' | 'checkIn' | 'lead';
   text: string;
   at: number;
   a?: Card;
@@ -315,6 +316,25 @@ export function coachChat(o: ChatOptions) {
         return true;
       });
       return added;
+    },
+
+    /**
+     * The home's line, tapped: it becomes the talk's next message, in the Coach's voice, so a reply like "why?" has
+     * something to answer (it goes into the conversation the brain sees, as a check-in does). Nothing while an answer is
+     * on its way or in a guest talk, and not twice in a row.
+     */
+    lead(text: string): Msg | null {
+      const t = text.trim();
+      if (!t || talk.guest || busy) return null;
+      const tail = msgs.at(-1);
+      if (tail?.role === 'lead' && tail.text === t) return null;
+      const m: Msg = { id: newId('lead'), role: 'lead', text: t, at: now() };
+      last = null;
+      talk.lastDid = [];
+      talk.convo = [...talk.convo, { role: 'coach' as const, text: t }].slice(-24);
+      msgs.push(m);
+      keep();
+      return m;
     },
 
     /** Drop any check-in bubble whose permission was revoked or whose source memory expired/changed. */

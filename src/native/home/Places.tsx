@@ -21,6 +21,8 @@ const AndroidWebView = WebView as unknown as ComponentType<AndroidWebViewProps &
 export type NumPart = { t: string } | { u: string };
 export interface NumSpec { parts: NumPart[]; label: string; px: number; left: number }
 export interface NumRect { x: number; y: number; w: number; h: number }
+/** The melt to the next place after a workout (DESIGN.md 9.4). */
+export const MELT_MS = 1500;
 
 export interface PlacesHandle {
   /** The home's number: rises from behind the skyline; a new one makes the old one sink first; changed digits roll.
@@ -28,9 +30,10 @@ export interface PlacesHandle {
   num: (n: NumSpec | null) => void;
   /** The frost under the horizon, from `y` (0 top .. 1 bottom) down, on the calm spring; null takes it away. */
   frost: (y: number | null) => void;
-  /** Which place (by its prefix, e.g. 'ba', 'ci') and which hour to draw (decimal hours; null = the real clock). */
-  scene: (s: { place?: string; hour?: number | null }) => void;
-  /** Fly to the next place, as finishing a workout does. */
+  /** Which place (by its prefix, e.g. 'ba', 'ci'), which hour to draw (decimal hours; null = the real clock), and where
+   *  on Earth its sun stands (latitude and longitude). */
+  scene: (s: { place?: string; hour?: number | null; lat?: number; lon?: number }) => void;
+  /** Melt to the journey's next place in MELT_MS, as finishing a workout does. */
   fly: () => void;
   /** One place on or back. */
   step: (by: 1 | -1) => void;
@@ -98,7 +101,7 @@ export const Places = forwardRef<PlacesHandle, {
       num: (n) => run(`window.__num && window.__num(${JSON.stringify(n)});`),
       frost: (y) => run(`window.__frost && window.__frost(${y == null ? 'null' : y});`),
       scene: (s) => run(`window.__scene && window.__scene(${JSON.stringify(s)});`),
-      fly: () => run(`document.getElementById('fin').click();`),
+      fly: () => run(`window.__melt(${MELT_MS});`),
       step: (by) => run(`window.__step && window.__step(${by});`),
       pause: (p) => run(`window.__avenPause && window.__avenPause(${p});`),
     }));

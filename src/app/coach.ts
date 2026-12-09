@@ -309,7 +309,7 @@ $('#langSeg').addEventListener('click', (ev) => {
   const l = (ev.target as HTMLElement).closest<HTMLButtonElement>('button')?.dataset.l;
   if (l !== 'en' && l !== 'da') return;
   LANG = l; try { localStorage.setItem('a2:lang', l); } catch { /* blocked: this session only */ } words(); paintSheet(); dataLine();
-  log.innerHTML = ''; if (chat.msgs.length) chat.visibleMsgs().forEach((m) => (m.role === 'me' ? drawMe(m, false) : m.role === 'checkIn' ? drawNote(esc(m.text), m.id) : drawCo(m, false))); else welcome();
+  log.innerHTML = ''; if (chat.msgs.length) chat.visibleMsgs().forEach((m) => (m.role === 'me' ? drawMe(m, false) : m.role === 'checkIn' || m.role === 'lead' ? drawNote(esc(m.text), m.id) : drawCo(m, false))); else welcome();
 });
 // never while an answer is on its way: it would land, and could act, in the new talk (Codex, PR #144)
 $('#newB').addEventListener('click', () => { if (!chat.reset()) { toast(t('waitFirst')); return; } closeSheet(); welcome(); toast(t('cleared')); });
@@ -324,7 +324,7 @@ Engine.open().then(async (eng) => {
   await chat.recoverPending();
   await chat.checkInOnOpen();
   const visible = chat.visibleMsgs();
-  if (visible.length) { visible.forEach((m) => (m.role === 'me' ? drawMe(m, false) : m.role === 'checkIn' ? drawNote(esc(m.text), m.id) : drawCo(m, false))); toBottom(false); } else welcome();
+  if (visible.length) { visible.forEach((m) => (m.role === 'me' ? drawMe(m, false) : m.role === 'checkIn' || m.role === 'lead' ? drawNote(esc(m.text), m.id) : drawCo(m, false))); toBottom(false); } else welcome();
   // new workouts and food from old Aven come in on every open, once the person said yes
   if (get<string>(K.aven, '') === '1') void bringAven(undefined, { auto: true }).then(() => dataLine(now()));
   if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('./sw.js').catch(() => {});

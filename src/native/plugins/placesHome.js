@@ -1,5 +1,5 @@
 // What the home asks of the Places page, added as a text patch when withPlaces copies the page into the app (the
-// wallpaper's own folder is never changed). Two things, both inert until the app calls them:
+// wallpaper's own folder is never changed). Three things, all inert until the app calls them:
 //
 // 1. Today's number inside the picture (docs/DESIGN.md 9.2): behind the land, in front of the sky. Drawn in the page's
 //    finishing pass at the same line of sight as the picture (iA), so it stays locked to the skyline while the page
@@ -11,6 +11,8 @@
 //    opposite colour, all before the weather and the film grade, so those fall on it too.
 // 2. The frost under the horizon (DESIGN.md 2): the picture melts into a blur that grows towards the bottom, live, from
 //    the scene the page has just drawn (its own mip levels), so it never lags or slides like a blurred still would.
+// 3. The melt after a workout (DESIGN.md 9.4): the next place opens out of this one in 1.5 s under the same sky and
+//    light, instead of the page's own 4.5 s flight with its climb and push (`window.__melt(1500)`).
 //
 //   await window.__num({ parts: [{ t: '64' }, { u: 'kg' }], label: 'rows · target for 8 reps', px: 168, left: 16 })
 //   window.__num(null)          // sinks it behind the skyline, then frees it
@@ -29,6 +31,10 @@ const ANCHORS = {
   draw: '  use(PQ); gl.bindFramebuffer(gl.FRAMEBUFFER, target); gl.drawArrays(gl.TRIANGLES, 0, 3);',
   mips: 'if (pl.wet) { gl.activeTexture(gl.TEXTURE14);',
   api: 'window.__free = () => { fixed = null; };',
+  flyTime: 'fly = Math.min(1, (now - state.fly.start) / FLIGHT_MS);',
+  melt: 'const melt = B === A ? 0 : Math.min(1, Math.max(0, (fly - 0.35) / 0.33));',
+  uFly: "f('uFly', fly);",
+  orbit: 'const orbitAmt = sm(-4, -6.5, sp.el) *',
 };
 
 const UNIFORMS = `uniform sampler2D uNumT;          // places number: the text, white on clear (alpha), with mip levels for its glow
@@ -116,7 +122,9 @@ window.__homeTick = () => {
   if (!N) return;
   numSpring(N.rise, N.leaving ? 0 : 1, dt);
   N.vis = Math.max(0, Math.min(1, N.rise.x * 1.6)) * N.op;
-  N.drop = (1 - N.rise.x) * N.h;   // fully down = its whole height lower, behind the land
+  // fully down = its whole height lower, behind the land; where nothing stands in front (the forest) the climb would be
+  // seen whole, so there it only settles the last few pixels as it fades in, like the line
+  N.drop = (1 - N.rise.x) * N.h * (N.skyless ? 0.06 : 1);
   for (let i = 0; i < 4; i++) { N.c[i] += (N.tc[i] - N.c[i]) * Math.min(1, dt / 0.15); N.g[i] += (N.tg[i] - N.g[i]) * Math.min(1, dt / 0.15); }
   if (N.roll) {
     const p = Math.min(1, (now - N.roll.t0) / 380), e = 1 - Math.pow(1 - p, 3);
@@ -239,7 +247,7 @@ window.__num = async o => {   // places number (see the app's plugins/placesHome
   if (!cur || from.every((t, i) => t === (o.parts[i].t ?? o.parts[i].u))) { cv.width = Math.ceil(right + pad); cv.height = Math.ceil(top + nA + pad); }
   else { cv.width = Math.max(cv.width, Math.ceil(right + pad)); }   // while rolling, never narrower than the old text
   const N = cur || { t: gl.createTexture(), cv, rise: { x: 0, v: 0 }, c: [1, 1, 1, 0], g: [0, 0, 0, 0], tc: INK_LIGHT.slice(), tg: GLOW_LIGHT.slice(), dark: null };
-  N.o = o; N.place = state.at || 0; N.leaving = false; N.next = null; N.op = o.op ?? 1;
+  N.o = o; N.place = state.at || 0; N.skyless = !!pl.skyless; N.leaving = false; N.next = null; N.op = o.op ?? 1;
   N.lay = { k, items, chev, top, nH: nA };
   gl.activeTexture(gl.TEXTURE15); gl.bindTexture(gl.TEXTURE_2D, N.t);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
@@ -269,13 +277,30 @@ window.__num = async o => {   // places number (see the app's plugins/placesHome
   return { r: N.r, scr: N.scr, fonts: ok, dark: N.dark, light: N.light };
 };
 // The page's state lives inside its own closure, so the app reaches it through these. \`__scene\`: which place (by its
-// prefix) and which hour to draw (null = the real clock). \`__step\`: one place on or back (not during a flight); the
+// prefix), which hour to draw (null = the real clock) and where on Earth its sun stands (lat, lon; the page's own
+// default is Utrecht). \`__step\`: one place on or back (not during a flight); the
 // choice is kept for the next start, as the page's own buttons keep it.
 window.__scene = o => {
   if (o.place != null) { const i = PLACES.findIndex(p => p.prefix === o.place); if (i >= 0 && !state.fly) state.at = i; }
   if ('hour' in o) state.hourOverride = o.hour;
+  if (o.lat != null && o.lon != null) { state.lat = o.lat; state.lon = o.lon; }   // his place on Earth, for the sun
   if (window.__numS) window.__numS.dark = null;   // a new scene: the ink is chosen afresh, not held by the old picture's margin
   return { at: state.at, place: PLACES[state.at || 0].name, prefix: PLACES[state.at || 0].prefix };
+};
+// \`__melt(ms)\`: a workout ended; the place melts to the next one of the journey in \`ms\` (the next place is loaded
+// first, as for the page's own flight). Resolves false when a flight is already on its way or the place won't load.
+window.__melt = async ms => {
+  if (state.fly || flyPending) return false;
+  const to = ((state.at || 0) + 1) % PLACES.length;
+  state.sessions++; state.week++; setFar();
+  flyPending = true;
+  try { await Promise.all([want(to), progsWait(progFor(PLACES[to], false), progFor(PLACES[to]))]); } catch (e) { flyPending = false; return false; }
+  flyPending = false;
+  state.fly = { start: performance.now(), to, ms };
+  state.pulseStart = performance.now() + ms * 0.85;
+  state.clearUntil = performance.now() + 45000;   // after a workout the weather breaks for you
+  try { localStorage.setItem('aven-journey3', JSON.stringify({ sessions: state.sessions, week: state.week, at: to })); } catch (e) {}
+  return true;
 };
 window.__step = by => {
   if (state.fly) return;
@@ -301,7 +326,14 @@ function patchPlaces(html) {
     .replace(ANCHORS.post, () => POST + ANCHORS.post)
     .replace(ANCHORS.draw, () => DRAW)
     .replace(ANCHORS.mips, () => 'if (pl.wet || window.__frostS) { gl.activeTexture(gl.TEXTURE14);')
-    .replace(ANCHORS.api, () => API + ANCHORS.api);
+    .replace(ANCHORS.api, () => API + ANCHORS.api)
+    // the home's melt (DESIGN.md 9.4): a "flight" given its own length in ms is only the melt, under the same sky and
+    // light, with no climb, no push and no orbit; the page's own 4.5 s flight is unchanged
+    .replace(ANCHORS.flyTime, () => 'fly = Math.min(1, (now - state.fly.start) / (state.fly.ms || FLIGHT_MS));')
+    .replace(ANCHORS.melt, () => 'const meltOnly = !!(state.fly && state.fly.ms); ' +
+      'const melt = B === A ? 0 : meltOnly ? fly * fly * (3 - 2 * fly) : Math.min(1, Math.max(0, (fly - 0.35) / 0.33));')
+    .replace(ANCHORS.uFly, () => "f('uFly', meltOnly ? 0 : fly);")
+    .replace(ANCHORS.orbit, () => 'const orbitAmt = meltOnly ? 0 : sm(-4, -6.5, sp.el) *');
 }
 
 module.exports = { patchPlaces };

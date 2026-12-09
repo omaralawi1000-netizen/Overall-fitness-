@@ -14,6 +14,10 @@ const STUB = [
   '  use(PQ); gl.bindFramebuffer(gl.FRAMEBUFFER, target); gl.drawArrays(gl.TRIANGLES, 0, 3);',
   '    if (pl.wet) { gl.activeTexture(gl.TEXTURE14); gl.generateMipmap(gl.TEXTURE_2D); }',
   'window.__free = () => { fixed = null; };',
+  '  else if (state.fly) { fly = Math.min(1, (now - state.fly.start) / FLIGHT_MS); if (fly >= 1) { state.fly = null; } }',
+  '  const melt = B === A ? 0 : Math.min(1, Math.max(0, (fly - 0.35) / 0.33));',
+  '  const orbitAmt = sm(-4, -6.5, sp.el) * sm(0, 0.29, fly);',
+  "  f('uFly', fly); f('uTime', T);",
 ].join('\n');
 
 describe('places home patch', () => {
@@ -30,6 +34,16 @@ describe('places home patch', () => {
     expect(out).toContain('gl.bindTexture(gl.TEXTURE_2D, numPrev);');
     expect(out).toContain('if (pl.wet || window.__frostS)');
     expect(out).toContain('"al":0.456');
+  });
+
+  it("gives the home a 1.5 s melt and leaves the page's own flight as it was", () => {
+    const out = patchPlaces(STUB);
+    expect(out).toContain('window.__melt = async ms =>');
+    expect(out).toContain('(state.fly.ms || FLIGHT_MS)');
+    // a melt is only the melt: no climb (uFly), no orbit; a flight without ms keeps the page's own timing
+    expect(out).toContain("f('uFly', meltOnly ? 0 : fly);");
+    expect(out).toContain('const orbitAmt = meltOnly ? 0 :');
+    expect(out).toContain('meltOnly ? fly * fly * (3 - 2 * fly) : Math.min(1, Math.max(0, (fly - 0.35) / 0.33))');
   });
 
   it('refuses a page it does not fit', () => {

@@ -29,7 +29,7 @@ import { Pane } from '../home/Pane';
 import { F, INK, WALLPAPERS, type Ink } from '../home/look';
 import { skyAt } from '../home/brief';
 import { pickBackup } from '../data/backups';
-import { closeCoach, useCoachOpen } from './open';
+import { closeCoach, takeLead, useCoachOpen } from './open';
 import { coachSession, type Session } from './session';
 import { kept, saveKey } from './kept';
 import { ChartCard } from './ChartCard';
@@ -135,10 +135,14 @@ function Talk({ s, sky }: { s: Session; sky: keyof typeof WALLPAPERS }) {
     let active = true;
     void (async () => {
       const recovered = await chat.recoverPending();
-      const checkIn = await chat.checkInOnOpen();
+      // opened from the home's line: it is the Coach's first words here, and a due check-in waits for another open
+      const line = takeLead();
+      const led = line ? chat.lead(line) : null;
+      const checkIn = led ? null : await chat.checkInOnOpen();
       if (!active) return;
-      if (recovered.length || checkIn) {
+      if (recovered.length || checkIn || led) {
         if (checkIn) born.current.add(checkIn.id);
+        if (led) born.current.add(led.id);
         bump();
         requestAnimationFrame(() => list.current?.scrollToEnd({ animated: true }));
       }
@@ -268,7 +272,7 @@ function Talk({ s, sky }: { s: Session; sky: keyof typeof WALLPAPERS }) {
       >
         {msgs.map((m) => m.role === 'me'
           ? <Mine key={m.id} m={m} ink={ink} rise={born.current.has(m.id)} />
-          : m.role === 'checkIn'
+          : m.role === 'checkIn' || m.role === 'lead'
             ? <CheckInCard key={m.id} m={m} ink={ink} fill={fill} t={t} rise={born.current.has(m.id)} />
             : <Answer key={m.id} m={m} s={s} ink={ink} fill={fill} t={t} rise={born.current.has(m.id)}
                 canMore={chat.canMore(m.id)} canThinkDeeper={chat.canThinkDeeper(m.id)} moreOn={moreOn === m.id}
@@ -310,10 +314,11 @@ type On = {
   thumb: (m: Msg, thumb: 'up' | 'down') => void; why: (m: Msg, note: string) => void;
 };
 
+/** a check-in, or the home's line he opened the Coach with (the same card, without the check-in's name) */
 function CheckInCard({ m, ink, fill, t, rise }: { m: Msg; ink: Ink; fill: Fill; t: T; rise: boolean }) {
   return (
     <Rise on={rise} style={[st.card, fill, { gap: 6 }]}>
-      <Text style={[st.small, { color: ink.soft, fontFamily: F.medium }]}>{t('checkIn')}</Text>
+      {m.role === 'checkIn' && <Text style={[st.small, { color: ink.soft, fontFamily: F.medium }]}>{t('checkIn')}</Text>}
       <Text selectable style={[st.body, { color: ink.ink }]}>{m.text}</Text>
     </Rise>
   );

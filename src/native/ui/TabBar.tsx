@@ -11,7 +11,8 @@ import { scheduleOnRN } from 'react-native-worklets';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { nearestSnap, rubberClamp } from '../../motion/physics';
 import { springs } from '../../motion/tokens';
-import { go, openCoach, TAB_NAMES as NAMES, TABS, useNav, type Tab } from '../nav';
+import { go, openCoach, TAB_NAMES, TABS, useNav, type Tab } from '../nav';
+import { useShownLang } from '../lang';
 import { haptic } from './haptics';
 import { Icon, type IconName } from './Icon';
 import { Press } from './Press';
@@ -23,6 +24,7 @@ const COACH_GAP = 10;
 
 export function TabBar() {
   const look = useBarLook();
+  const names = TAB_NAMES[useShownLang()];
   const { tab } = useNav();
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
@@ -74,31 +76,31 @@ export function TabBar() {
         <View style={{ width: barW, height: H, borderRadius: H / 2, backgroundColor: fill, boxShadow: edge, paddingHorizontal: INSET, paddingVertical: INSET, flexDirection: 'row' }}>
           <Animated.View pointerEvents="none" style={[{ position: 'absolute', left: INSET, top: INSET, width: tabW, height: IN, borderRadius: IN / 2, backgroundColor: g ? g.on : look.bar.active }, pill]} />
           {TABS.map((t, i) => (
-            <Item key={t} tab={t} i={i} tabW={tabW} x={x} on={on} off={off} />
+            <Item key={t} tab={t} name={names[t]} i={i} tabW={tabW} x={x} on={on} off={off} />
           ))}
         </View>
       </GestureDetector>
-      <Press label="Talk to the Coach" onPress={openCoach}
+      <Press label="Talk to the Coach" onPress={() => openCoach()}
         style={{ width: H, height: H, borderRadius: H / 2, backgroundColor: fill, boxShadow: edge, alignItems: 'center', justifyContent: 'center', gap: 1 }}>
         <Icon name="coach" color={on} size={22} />
-        <Text maxFontSizeMultiplier={1.2} style={[TYPE.tab, { color: on }]}>Coach</Text>
+        <Text maxFontSizeMultiplier={1.2} style={[TYPE.tab, { color: on }]}>{names.coach}</Text>
       </Press>
     </View>
   );
 }
 
 /** One tab. Its lit icon and name fade in as the highlight comes over it, so a slide lights each tab in turn. */
-function Item({ tab, i, tabW, x, on, off }: { tab: Tab; i: number; tabW: number; x: SharedValue<number>; on: string; off: string }) {
+function Item({ tab, name, i, tabW, x, on, off }: { tab: Tab; name: string; i: number; tabW: number; x: SharedValue<number>; on: string; off: string }) {
   const lit = useAnimatedStyle(() => ({ opacity: interpolate(Math.abs(x.value - i * tabW), [0, tabW], [1, 0], Extrapolation.CLAMP) }));
   const grow = useAnimatedStyle(() => ({ transform: [{ scale: interpolate(Math.abs(x.value - i * tabW), [0, tabW], [1.06, 1], Extrapolation.CLAMP) }] }));
   const face = (color: string) => (
     <View style={{ alignItems: 'center', gap: 2 }}>
       <Icon name={tab as IconName} color={color} size={22} />
-      <Text maxFontSizeMultiplier={1.2} style={[TYPE.tab, { color }]}>{NAMES[tab]}</Text>
+      <Text maxFontSizeMultiplier={1.2} style={[TYPE.tab, { color }]}>{name}</Text>
     </View>
   );
   return (
-    <Press label={NAMES[tab]} onPress={() => { haptic.select(); go(tab); }} style={{ width: tabW, alignItems: 'center', justifyContent: 'center' }}>
+    <Press label={name} onPress={() => { haptic.select(); go(tab); }} style={{ width: tabW, alignItems: 'center', justifyContent: 'center' }}>
       <Animated.View style={grow}>
         {face(off)}
         <Animated.View style={[{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0 }, lit]}>{face(on)}</Animated.View>

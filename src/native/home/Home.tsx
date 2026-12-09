@@ -16,6 +16,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import { lineChoices } from '../../home/lines';
 import type { Lang } from '../../home/story';
+import { setShownLang, useShownLang } from '../lang';
 import { occurrence, Presenter, type Pill, type Shown } from '../../home/present';
 import { springs } from '../../motion/tokens';
 import { go, openCoach, openYou, useNav } from '../nav';
@@ -23,9 +24,9 @@ import { haptic } from '../ui/haptics';
 import { Icon } from '../ui/Icon';
 import { Press } from '../ui/Press';
 import { HOME_GLASS, SIZE, setHomeGlass } from '../ui/theme';
-import { apply, dateLine, enter, facts, hourOf, MOMENTS, minutes, type Clock, type World } from './feel';
+import { apply, dateLine, enter, facts, hourOf, MOMENTS, minutes, WHERE, type Clock, type World } from './feel';
 import { F, WALLPAPERS, type Tone } from './look';
-import { Places, type NumPart, type NumRect, type PlacesHandle } from './Places';
+import { MELT_MS, Places, type NumPart, type NumRect, type PlacesHandle } from './Places';
 
 /** The frames are drawn on a 384 × 832 phone; the frost starts at these heights (DESIGN.md 9, the planned frames). */
 const FRAME_H = 832;
@@ -43,7 +44,9 @@ const WORDS = {
   da: { logged: 'Logget', undo: 'Fortryd', you: 'Dig og indstillinger',
     after: { doneSet: 'Sæt logget · Fortryd', skipRest: 'Pause sprunget over · Fortryd', start: 'Startet · Fortryd', end: 'Afsluttet · Fortryd' } },
 } as const;
-const FLIGHT_MS = 4600;
+
+/** The whole line as one paragraph (its breaks and the sentences a large text size dropped), for the Coach. */
+const flat = (line: string) => line.replace(/ \| |\n/g, ' ').replace(/ {2,}/g, ' ').trim();
 
 /** The story's number as the page draws it: digits and units apart ("5 h 50" is [5][h][50]); durations a size down. */
 function numSpec(n: NonNullable<Shown['num']>) {
@@ -54,7 +57,7 @@ function numSpec(n: NonNullable<Shown['num']>) {
 }
 
 export function Home() {
-  const [lang, setLang] = useState<Lang>('en');
+  const lang = useShownLang();
   const [at, setAt] = useState(() => {
     // opens on the moment nearest the hour now, so the place's light is close to the real one
     const h = new Date().getHours() * 60 + new Date().getMinutes();
@@ -112,20 +115,21 @@ export function Home() {
     setVersion((v) => v + 1);
     setFlying(false);
   }, []);
-  // A workout ends: the UI fades out (0.25 s), the place flies to the next one, then the result rises with the new
+  // A workout ends: the UI fades out (0.25 s), the place melts to the next one (1.5 s), then the result rises with the new
   // skyline and the line fades in (DESIGN.md 9.4).
   const startFlight = useCallback(() => {
     flight.current = { from: place, start: Date.now() };
     setFlying(true);
     setTimeout(() => placesRef.current?.fly(), 250);
-    setTimeout(() => land(flight.current?.landed ?? place), FLIGHT_MS + 2500);
+    setTimeout(() => land(flight.current?.landed ?? place), MELT_MS + 2500);
   }, [land, place]);
   const onPlace = useCallback((name: string) => {
     setPlace(name);
     const f = flight.current;
     if (!f || name === f.from) return;
     f.landed = name;
-    setTimeout(() => land(name), Math.max(0, f.start + 250 + FLIGHT_MS - Date.now()));
+    // the name changes halfway through the melt: the rest of it plays out before the result rises
+    setTimeout(() => land(name), Math.max(MELT_MS / 2, f.start + 250 + MELT_MS - Date.now()));
   }, [land]);
 
   const press = useCallback((p: Pill, logged: boolean, undo?: string) => {
@@ -156,7 +160,7 @@ export function Home() {
   return (
     <Page shown={shown} undoKind={shown.undo ? undos.current.get(shown.undo)?.kind : undefined} lang={lang} world={world} clock={clock} ms={ms} flying={flying} placesRef={placesRef} onPlace={onPlace}
       onPress={press} onUndo={doUndo} onNext={() => moveTo((at + 1) % MOMENTS.length)}
-      onLang={() => setLang((l) => (l === 'en' ? 'da' : 'en'))} />
+      onLang={() => setShownLang(lang === 'en' ? 'da' : 'en')} />
   );
 }
 
@@ -188,7 +192,7 @@ function Page({ shown, undoKind, lang, world, clock, ms, flying, placesRef, onPl
   // the page: paused while a tab covers the home; the place and hour of the moment
   useEffect(() => { placesRef.current?.pause(!onHome); }, [onHome, placesRef]);
   const minute = Math.floor(minutes(clock, ms));
-  useEffect(() => { if (up) placesRef.current?.scene({ place: world.place, hour: hourOf(clock, Date.now()) }); },
+  useEffect(() => { if (up) placesRef.current?.scene({ place: world.place, hour: hourOf(clock, Date.now()), ...WHERE }); },
     [up, clock, world.place, placesRef]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (up) placesRef.current?.scene({ hour: hourOf(clock, Date.now()) }); }, [up, minute]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -306,7 +310,7 @@ function LineItem({ id, text, out, ink, glow, reduced, onGone }: {
   const shownText = choices[Math.min(pick, choices.length - 1)];
   return (
     <Animated.View style={[out ? { position: 'absolute', left: 0, right: 0, top: 0 } : null, style]}>
-      <Press label={shownText} onPress={openCoach} style={{ alignSelf: 'flex-start' }}>
+      <Press label={shownText} onPress={() => openCoach(flat(text))} style={{ alignSelf: 'flex-start' }}>
         <Animated.Text maxFontSizeMultiplier={1.3} onTextLayout={onLayout} numberOfLines={last ? 2 : undefined} adjustsFontSizeToFit={last} minimumFontScale={0.75}
           style={[styles.line, ink, glow]}>{shownText}</Animated.Text>
       </Press>
