@@ -55,7 +55,7 @@ Everything floating over the live place blurs live. A group that scrolls on a ta
 uses the same fill without live blur. Battery saver or reduced transparency: the same fill at +.16 opacity, no blur.
 
 ## 4. Ink (text colour)
-- Over the place: dark ink `#0d1a2c` by day, white after dusk, picked by real contrast behind the text (`window.__ink`).
+- Over the place: dark ink `#0d1a2c` by day, white after dusk, picked by real contrast behind the text (`window.__ink`). The number and its label follow 9.6 (the label's dark ink is `#02050b`).
   Secondary over the place: `rgba(13,26,44,.80)` / `rgba(255,255,255,.86)`, with a soft glow of the opposite colour.
 - On glass: the glass's own ink (section 3).
 - Every text passes 4.5:1 (3:1 at 24 px and up), measured on the frames.
@@ -205,7 +205,7 @@ Springs are `calm` (0.38 s, no overshoot) unless named. Everything can be caught
   that would pass two lines drops its last sentence (each template puts the point first). The number never scales.
 - Danish lines obey the same limits (checked in `tests/home/story.test.ts`).
 
-### 9.6 The number stays readable over every place (decided 9 Dec, checked on real stills)
+### 9.6 The number stays readable over every place (decided 9 Dec, checked on real stills and swept on the PC)
 The digits (150-168 dp, Geist ExtraLight) and their 15.5 dp label sit straight on the live photo, with the land's
 cutout in front of the digits' foot. No box, panel or blur behind them, ever: the place is his.
 1. **What is measured:** only the picture that touches the text, with the ink hidden. For each digit, and for each
@@ -213,50 +213,84 @@ cutout in front of the digits' foot. No box, panel or blur behind them, ever: th
    land and the margin never count). Contrast is WCAG relative luminance in linear sRGB. Within a glyph the worst 5 %
    decide (white ink: the 95th percentile of luminance; navy: the 5th), and the weakest glyph decides for the whole:
    one digit crossing a trunk is enough to act. A decimal point and a unit ("h", "kg") are glyphs of their own: "62.5"
-   must not read as "625".
-2. **Targets:** pass at digits 3:1 and label 4.5:1 (WCAG large and normal text); aim at 3.3 and 4.8, so a PC-to-phone
-   difference never drops a pass. Inks are solid: navy `#0d1a2c` and white, never see-through (the build's 0.88 and
-   0.97 alpha go).
-3. **Ink:** one ink for digits and label (they are one button). Per ink, find the least veil (4): the digits' strength
-   first, then the label's on top of it, measured on the picture with both applied. Choose: an ink that needs no veil,
-   then the least total (digits + label strength), then the higher min(digits / 3, label / 4.5); an ink that reaches
-   only the pass and not the aim ranks below every ink that reaches the aim. The held ink stays while it reaches the
-   aims with no more veil than the other needs + 0.10 (so a cloud doesn't flip it); a pass always beats holding. The
-   ink switches as a cut on the next frame with its veil already at strength, never a crossfade (a navy-to-white fade
-   passes through grey).
-4. **Veil, only when the chosen ink still misses its aim:** the place itself, toned in linear light under the strokes
-   only. Navy lifts it (screen toward white, 90 %), white deepens it (multiply, so the hue stays the place's). Shape:
-   the strokes grown 9 dp then Gaussian-blurred σ 9 dp for the digits; grown 5 dp, σ 4 dp for the label, so it follows
-   the letters and never reads as a shape of its own. Digits and label each get the least strength that reaches their
-   aim, in steps of 0.02, at most 0.40. More veil applies on the next frame; less eases away over 0.6 s. This replaces
-   the build's fixed glow (0.42 / 0.34 + 0.24 × weak) and its near halo.
-5. **When it is read:** once a second while the place is still, four times a second while it drifts or zooms, and at
+   must not read as "625". A label word is over **smooth sky** when, after a flat gradient fitted across its own
+   background is taken away, the 95th and 5th percentiles of what is left (luminance + 0.05) are within 1.35× of each
+   other: a plain gradient is smooth, only real texture is not.
+2. **Targets:** pass at digits 3:1 and label 4.5:1 (WCAG large and normal text), everywhere; aim at 3.3 and 4.8, so a
+   PC-to-phone difference never drops a pass. Inks are solid, never see-through: digits navy `#0d1a2c` or white; the
+   label's dark ink is a deeper navy, `#02050b`. Over an even sky, navy `#0d1a2c` and white both give only about 4.2:1
+   where the sky's luminance is near 0.2 (twilight; a whole June night in Aarhus), which no veil can fix without
+   showing; with `#02050b` the better of the two label inks gives at least 4.52:1 on any even sky. At 15.5 dp the
+   difference from `#0d1a2c` doesn't show.
+3. **Ink**, in tiers: first one ink that passes digits and label within the caps (4); only if neither does, a split
+   that passes. Within a tier: no veil first, then the least veil (digits first, then label), then an ink that reaches
+   the aim over one that reaches only the pass. So the label takes the other ink only when neither ink passes both.
+   That happens where the sky behind the label, higher up, sits on the other side of luminance 0.18 from the sky
+   behind the digits: at dusk navy digits under a white label (alpine lake at dusk), on a bright night white digits
+   under a navy label (barley field at night). The split is a fallback, never a style: whenever one ink passes both,
+   one ink. The held inks stay while they reach the aims with no more veil than the other needs + 0.10 (so a cloud
+   doesn't flip them); a pass always beats holding. An ink switches as a cut, with its veil already at strength, never
+   a crossfade (a navy-to-white fade passes through grey).
+4. **Veil, only for a glyph whose ink still misses its aim:** the place itself, toned in linear light under that
+   glyph's strokes only. Each digit and each label word has its own strength, so one word over a bright patch doesn't
+   veil the rest. Navy lifts the place (screen toward white, 90 %), white deepens it (multiply, so the hue stays the
+   place's). Shape: the glyph's strokes grown 9 dp then Gaussian-blurred σ 9 dp for a digit; grown 5 dp, σ 4 dp for a
+   label word. Strength, in steps of 0.02: the least that reaches the aim; if the cap allows only the pass, the least
+   that reaches the pass; otherwise the glyph fails (8). The cap is 0.40 over textured ground (trunks, cloud edges,
+   city), where a veil hides in the texture, and **0.06 for a label word over smooth sky**, where more shows as a pale
+   strip (the sweep's 7,620 checks). Where veils overlap they combine by the larger, never the sum, and the glyphs are
+   scored on the final picture; the 0.06 cap holds for whatever veil ends up under a smooth word, a neighbour's spill
+   included. This replaces the build's fixed glow and its near halo.
+5. **Small lights stay clear of the text.** The page draws its moon, stars and moving lights at least 12 dp clear of
+   the text's box (digits, unit and label, gaps included), measured from the light's edge: the moon moves along its
+   own height to the side with more free sky, 24 dp clear of the chevron, and stays there for that place and hour; no
+   star is drawn in the box. That also stops a star in the gap of "5 h 50" reading as a decimal point. A light baked
+   into the photo is handled by its glyph's own veil (4). Debounce only while the current inks and veils still pass: a
+   better choice must hold 2 s before it replaces a passing one, but a failing reading is corrected on the next frame.
+   While the place drifts, a read checks the ground the strokes will cross before the next read (the strokes swept
+   over that 0.25 s), so a bright edge can't slip in between reads.
+6. **The land hides at most 20 % of any glyph.** The number's foot sinks 0.18 of the digits' height behind the
+   skyline. Where the land rises higher under one glyph (the hill under "50" over the barley field), the whole number
+   lifts in whole dp until no glyph loses more than 20 % of its own full height, by at most its sink (it then stands
+   on the land). A decimal point is never hidden at all, nor any glyph's identifying stroke (the bottom turn of 2, 3,
+   5, 6, 8, 9 and 0, the tail of g); if the real cutout takes one, the lift goes further within the same allowance, or
+   the placement fails. The lift is set once per place, value and drift range, so the number never steps up and down
+   while the place drifts. Where even that can't clear it (the Faroe cliff rises through "5" and "kg"), the place gets
+   its own number size in `NUM_SKYLINE`: the largest that clears the land by 8 dp at every supported width, font scale
+   and drift position with the longest value, never under 132 dp (Faroe about 135, to be confirmed by the sweep). The
+   number keeps that size in that place and never changes size anywhere else; a place that doesn't fit at 132 is a
+   defect, never shrunk further.
+7. **When it is read:** once a second while the place is still, four times a second while it drifts or zooms, and at
    once on a scene change, a flight's landing (the number is hidden during the flight), a new value or label, and a
    font-scale change.
-6. **Measured, 9 Dec** (21 stills of 6 places: barley field, alpine lake, salt flat, beech forest, dunes, city bay;
-   07:00 to 23:30; values "2140", "5 h 50", "62.5"): every frame passes at the aims. "2140": 12 no veil, 9 veiled, the
-   most 0.26 (barley at night and beech forest at 16:00, label, white ink); "5 h 50": 14 / 7; "62.5": 10 / 11; the
-   most veil anywhere 0.26. Also with the picture drifted 40 dp either way (checked with the earlier, pooled measure).
-   The decimal point was not yet checked on its own; the PC check does it.
-7. **If 0.40 is not enough,** that place and hour is a defect, logged with both ratios and its weakest glyph, and
-   fixed in that place by a tested alternative. So is a veil you can see: a label veil above 0.15 over smooth sky
-   reads as a pale strip (alpine lake at dusk, 0.20, is the one such frame so far). The fix is a per-place left offset
-   or sink in `NUM_SKYLINE`, re-run through the same check, never a box. The PC check renders all 13 places through
-   the real page every 10 minutes of a December day and a June day, at the drift's two ends and its middle, with the
-   longest values of every story, at font scale 1.0 and 1.3, and with every distinct glyph layout (not only the
-   longest values). It also flags a run of stroke one stroke-width long whose own background is under the pass, which
-   a 5 % share can hide. It ships at zero defects. Then the same ink-hidden crops are read on the S26 and compared,
-   and he looks at it in motion on the worst five frames: weakest stroke, most visible veil, an ink switch.
-8. **Why the build failed:** it scored the worst 15 % of the whole box around the text, which took in the land in
-   front of the foot, the city's lights and the glow margin, so over the dusk city both inks fell under 3:1 though the
-   sky behind the visible strokes allows 7.4:1 for white.
-9. **The light is the real sun's.** In Aarhus on 10 Dec the sun is 1.5° up at 15:20 and sets at 15:37; civil dusk
-   (−6°) is about 16:30. So the build lighting 15:20 as a low-sun day is right, and the plan's frames, which drew it
-   as dusk, were wrong. `src/home/story.ts` has no light in it. Dusk at 16:25, the hardest hour for this rule, is
-   real.
-10. **Judged:** GPT (blind, two rounds) 7.3 then 8.1 for the rule, 8.2 then 8.6 for how the frames look. Not 9 because
-    the all-places sweep and the phone check above are still to run, and the alpine-dusk label veil shows. Tools and
-    frames: `aven2/home-plan-2026-12-06/readability/` (`render4.py` is the check in Python; the PC check ports it).
+8. **The check.** The PC renders all 13 places through the real page every 10 minutes of a December day and a June
+   day, at the drift's two ends and its middle, with every distinct glyph layout and the longest value of every story,
+   at font scale 1.0 and 1.3. A defect: a glyph under its pass; a veil above 0.40; a label-word veil above 0.06 over
+   smooth sky; a glyph more than 20 % hidden; a hidden decimal point; a run of stroke one stroke-width long whose own
+   background is under the pass (not used to choose the ink, but every one gets a recorded look, and it blocks release
+   if it costs a digit, the point, a unit or a label character). It runs on the round-2 build with the real cutouts,
+   then densely around ink switches, lifts and the worst twilight frames, at both width extremes and with the drift's
+   interior, not only its ends; it records the worst frame for each kind of defect. It ships at zero defects. Then the
+   same ink-hidden crops are read on the S26 and compared, and he looks at it in motion on the worst five frames:
+   weakest stroke, most visible veil, an ink switch, a split ink.
+9. **Measured.** Round 1 (21 stills of 6 places, 07:00 to 23:30, "2140", "5 h 50", "62.5"): all pass with one ink; the
+   sweep then found 0 below the pass in 134,784 checks but three kinds of defect: the twilight label strip, a light
+   behind one glyph, and the Faroe cliff. Round 2 (the same stills, "2140", "5 h 50", "102.5"): all 63 pass at the
+   full 4.5; label-word veils over smooth sky at most 0.06; 11 to 15 of 21 need no veil; the most veil is 0.32, over
+   the beech trunks; two split inks (alpine lake at dusk, barley field at night, where "rows" over the Milky Way's
+   glow still takes a 0.22 lift: the one frame to watch on the phone). Twilight barley (a still graded to the 07:50
+   sky): navy throughout, the label at 4.50 with 0.12 on the digits only, against a 0.20 strip under round 1. Moon
+   behind "06:30": round 1 gives navy with a 0.36 glow; kept clear, white with no veil.
+10. **Why the first build failed:** it scored the worst 15 % of the whole box around the text, which took in the land
+    in front of the foot, the city's lights and the glow margin.
+11. **The light is the real sun's.** In Aarhus on 10 Dec the sun is 1.5° up at 15:20 and sets at 15:37; civil dusk
+    (−6°) is about 16:30. So 15:20 is a low-sun day and 16:25 dusk; `src/home/story.ts` has no light in it.
+12. **Judged:** GPT (blind): round 1 7.3 rule / 8.2 look, round 2 8.1 / 8.6; after the sweep, round 3 7.6 / 8.5 (it
+    rejected a lowered label pass and pointed to a deeper navy), round 4 8.4 / 8.7; its last points are folded in. Not
+    9 until the round-2 sweep shows zero defects and he sees it on the S26 in motion: "rows" over the night barley's
+    glow, the 4.50 twilight label, and Faroe's value and unit. Tools and frames:
+    `aven2/home-plan-2026-12-06/readability/` (`render4.py`, round 1; `round2/render6.py`, round 2, is the check in
+    Python the PC ports).
 
 ## 10. Tabs (Train, Food, Health, You, the Coach)
 - **Top:** date or context line (13) and a large page title (32) at the top left in the clear band; the you button at the
@@ -313,6 +347,6 @@ From docs/native-app.md "State on 6 Dec evening" (branch `claude/project-thread-
 - His feel of the home on his phone (glass, blur, the number behind the skyline, the flight after a workout), then his
   yes or no on this look.
 - Frame time of the live blur and the number in all 13 places on the S26.
-- The number's readability sweep over all 13 places on the PC, then the worst five frames on his phone (9.6).
+- The number's readability sweep (round 2) over all 13 places on the PC, then the worst five frames on his phone (9.6).
 - Weight 230 vs Geist's 200 file for the number.
 - Workout screen layout (its own thread), and the signature-moment specs.
