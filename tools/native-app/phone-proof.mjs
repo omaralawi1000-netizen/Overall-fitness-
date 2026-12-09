@@ -226,7 +226,7 @@ function p1() {
   note('the workout is in the Now Bar', nowBar);
   const shots = [shot('now-bar', 2600, 3120)];
   // the shade over the lock screen, where the buttons are
-  sh('cmd statusbar expand-notifications');
+  sh('input keyevent KEYCODE_WAKEUP'); sleep(800); sh('cmd statusbar expand-notifications'); // the lock screen goes dark about 10 s after waking
   sleep(2000);
   const shade = screen(/^Done$/);
   const rows = ours(shade);
@@ -234,7 +234,7 @@ function p1() {
   if (rows) shots.push(shot('shade', ...rows));
   const buttons = {};
   for (const label of ['+30', 'Done', 'Skip']) {
-    sh('cmd statusbar expand-notifications');
+    sh('input keyevent KEYCODE_WAKEUP'); sleep(800); sh('cmd statusbar expand-notifications'); // the lock screen goes dark about 10 s after waking
     sleep(1500);
     const before = door('state');
     const hit = screen(new RegExp('^' + label.replace('+', '\\+') + '$')).find((x) => x.text === label);
