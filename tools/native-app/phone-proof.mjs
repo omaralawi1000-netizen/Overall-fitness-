@@ -77,9 +77,19 @@ function startWorkout(tag, rests, autoNext, keep = false) {
   const was = keep ? door('state') : null;
   if (keep) { if (was?.status === 'running') send(was.workoutId, 'workout.finish', {}, was.rev); } else {
     sh(`am force-stop ${PKG}`);
-    sh(`pm clear ${PKG}`);
+    const cleared = sh(`pm clear ${PKG}`);
     sh(`pm grant ${PKG} android.permission.POST_NOTIFICATIONS`);
     sleep(3000); // Android sends a cleared app "boot completed": let it land before the workout exists
+    // OnePlus refuses pm clear from the shell (CLEAR_APP_USER_DATA): finish the last workout instead
+    if (!/Success/.test(cleared)) {
+      for (let i = 0; i < 3; i++) {
+        const s = door('state');
+        if (s?.status !== 'running') break;
+        const f = send(s.workoutId, 'workout.finish', {}, s.rev);
+        if (f.status !== 'accepted') console.log(`finishing ${s.workoutId}: ${JSON.stringify(f)}`);
+        sleep(1000);
+      }
+    }
   }
   // a workout starts from the open app, which is what lets the core start its foreground service
   sh(`am start -W -n ${PKG}/dev.aven2.app.MainActivity`);
@@ -127,7 +137,7 @@ function install(apk) {
   const rec = apk && existsSync(apk.replace(/\.apk$/, '.json')) ? JSON.parse(readFileSync(apk.replace(/\.apk$/, '.json'), 'utf8')) : null;
   const id = rec && (rec.appId || rec.applicationId || rec.id);
   if (!rec || !JSON.stringify(rec).includes(`"${PKG}"`)) throw new Error(`Only the test build (${PKG}) goes on his phone; its record says ${id}.`);
-  const r = adb('install', '-r', apk);
+  const r = adb('install', '-r', '-g', apk); // -g: OnePlus refuses pm grant from the shell afterwards
   check('the test build installs (its own id, never Aven 2)', /Success/.test(r), r.trim().split('\n').at(-1));
   sh(`pm grant ${PKG} android.permission.POST_NOTIFICATIONS`);
   note('exact alarms', { wake: door('wake'), appop: sh(`appops get ${PKG} SCHEDULE_EXACT_ALARM`),
@@ -325,8 +335,8 @@ function vibrations(sinceWall) {
     return { at, usage: (l.match(/usage: (\w+)/) || [])[1], ms: Number((l.match(/duration:\s*(\d+)ms/) || [])[1]), status: (l.match(/\|\s*(finished|cancelled\w*|\w+)\s*\|\s*duration/) || [])[1] };
   }).filter((v) => v.at >= sinceWall - 2000);
 }
-const alerts = () => door('log', '0').filter((x) => x.what.startsWith('asked Android to alert'));
-function waitAlert(n, ms) { const until = Date.now() + ms; while (Date.now() < until) { if (alerts().length >= n) return alerts()[n - 1]; sleep(1500); } return null; }
+const alerts = (w) => door('log', '0').filter((x) => x.what.startsWith(`asked Android to alert for ${w}#`));
+function waitAlert(w, n, ms) { const until = Date.now() + ms; while (Date.now() < until) { if (alerts(w).length >= n) return alerts(w)[n - 1]; sleep(1500); } return null; }
 function sounds() {
   const ringer = (sh('dumpsys audio').match(/mode \(internal\) = (\w+)/) || [])[1];
   note('his ringer mode (read, never changed)', ringer);
@@ -335,7 +345,7 @@ function sounds() {
   const t0 = wallNow();
   send(w, 'set.done', { setId: 's1' }, 1, 'lock');
   sh('input keyevent KEYCODE_SLEEP');
-  const a1 = waitAlert(1, 60_000);
+  const a1 = waitAlert(w, 1, 60_000);
   sleep(4000);
   const v1 = vibrations(a1?.atWall ?? t0);
   check('rest-over 1 (notification sound): asked on time and the phone buzzed', a1 && v1.length > 0, { ringer, asked: a1?.what, vibrations: v1 });
@@ -362,7 +372,7 @@ function sounds() {
   sh('cmd statusbar collapse');
   door('alertTry', JSON.stringify({ sound: 'alarm', done: true }));
   sh('input keyevent KEYCODE_SLEEP');
-  const a2 = waitAlert(2, 60_000);
+  const a2 = waitAlert(w, 2, 60_000);
   sleep(4000);
   const v2 = vibrations(a2?.atWall ?? t0).filter((v) => v.at >= (a2?.atWall ?? 0) - 2000);
   check('rest-over 2 (alarm sound): asked on time and the phone buzzed', a2 && v2.length > 0, { asked: a2?.what, vibrations: v2 });

@@ -242,6 +242,14 @@ deleted; the app's package file was copied to the PC to read its certificate, an
 - **8 Dec, 23:31, Omar: "Okay, it's done."** He reports he picked the backup folder. Not yet checked on the phone
   (that needs his yes for another read): a file `aven2-auto-<day>-<time>.json` should now be in the folder he picked.
 
+### His second phone, a OnePlus (paired 9 Dec 2026, 18:15)
+OnePlus 11, model CPH2449, Android 16 (API 36), OxygenOS 16 (`CPH2449_16.0.5.1301(EX01)`), arm64-v8a, 1080x2412. Omar:
+"This one you can use all you want and test whenever you want." So every check that isn't Samsung- or watch-specific
+runs here, never on the S26. Reach it by serial (`192.168.0.164:<port>`); the port changes when its Wi-Fi toggles, and
+`adb mdns services` lists it as `adb-df1fe393-...`; the pairing is saved, so `adb connect` with the port shown under its
+Wireless debugging is enough. Pairing trap seen on 9 Dec: the PC first could not reach it at all (ARP failed, "protocol
+fault" on pairing) until its Wi-Fi was turned off and on.
+
 ### His watch (read 9 Dec 2026, 09:13, paired over Wi-Fi debugging with his code)
 Omar: "The watch you can test all you want." Read first; then the throwaway watch test app went on it (see "Stage 0, the
 watch proving step" below). None of his own apps, data or settings were changed.
@@ -419,6 +427,34 @@ gap (see `phone-proof-p1-shade.png`).
 run's journal kept on the phone and read later with `collect` if the link drops), about 20 attended minutes for the
 forced deep idle runs (forcing needs the link to put it back), and about 10 minutes of his hands (V1, swipe away, Active
 apps Stop).
+
+### The evening slot (9 Dec 2026, 18:00–20:45 Copenhagen)
+His S26 from 18:00 with the new test build (`aven2-test-ab55fc0-arm64-v8a.apk`, named "Aven 2 test"), until he said at
+19:11 "Stop fucking taking over my phone": he was still using it while the driver tapped, swiped and opened screens.
+Everything stopped at once; deep idle and the battery were put back and checked. **Rule from it: driving the S26's
+screen needs his word, right then, that he is not using it; after a stop, nothing touches the S26 or the watch until he
+says go.** From 19:15 the checks that are not Samsung's own ran on his OnePlus (above).
+
+| Phone | Check | Result | Record |
+|---|---|---|---|
+| S26 | Forced deep idle, `idle`, `clock`, `awake` (3 × 60 s each) | **9 of 9** asked 13–71 ms after due | `phone-proof-run-{idle,clock,awake}-deep-idle-2026-12-09T17-04/18-03/18-07*.json` |
+| S26 | The two rest-over sounds (`sounds`), read from the phone's vibration record; ringer "normal" (read, never changed) | both played: the notification one as usage NOTIFICATION, the alarm one as usage ALARM; the alert's Done recorded set 2 once (the phone was unlocked at the time) | `phone-proof-sounds-2026-12-09T17-59-53-118Z.json` |
+| S26 | Swipe away, Active apps Stop, by script | **not proven**: the scripted screen steps did not land; the rest-over sounded on time anyway | `phone-proof-s1b-*-2026-12-09T18-09/18-10*.json` |
+| OnePlus | Normal lock, `idle`, `clock`, `awake` (60, 90, 120 s) | **9 of 9** on time | `phone-proof-run-*-normal-2026-12-09T18-29/18-34/18-40*.json` |
+| OnePlus | Still, unplugged, `idle` (setExactAndAllowWhileIdle) | **late**: 61 s, 17 s (put right by repair), 153 s, then one never came (3 of 6 ended); forced deep idle the same (70 s late, then stalled; `awake` 68 s late) | `phone-proof-run-idle-unplugged-2026-12-09T18-58-51-776Z.json`, `…idle-deep-idle-…18-44-17…`, `…awake-deep-idle-…18-48-44…` |
+| OnePlus | Still, unplugged, `clock` (setAlarmClock) | **6 of 6** on time (37–52 ms), and forced deep idle **3 of 3** (46–51 ms) | `phone-proof-run-clock-unplugged-2026-12-09T19-18-30-988Z.json`, `…clock-deep-idle-…19-22-37…` |
+| OnePlus | Lock screen (P1) | the workout notification public, counting down, promoted; **+30 and Skip work locked**; Done not confirmed (the script did not find the shade row) | `phone-proof-p1-2026-12-09T19-39-00-100Z.json` |
+| OnePlus | The two sounds, ringer on vibrate | both buzzed (NOTIFICATION, ALARM); the alert's Done recorded set 2 once **with the phone locked** | `phone-proof-sounds-2026-12-09T19-40-56-805Z.json` |
+| OnePlus | Force stop | everything stops; on opening, set 1 once and the notification back | `phone-proof-force-stop-2026-12-09T19-42-16-297Z.json` |
+
+**What it says:** the `idle` kind (the core's default) is not enough on OnePlus once the phone sits still unplugged:
+OxygenOS holds it back by minutes, and once dropped it. The `clock` kind (an alarm clock, which also shows the alarm
+icon) was on time on both phones in every condition so far. Which kind the real core uses is a Stage 1 decision; the
+evidence points to `clock`. **OnePlus traps for the driver:** the shell may not clear app data or grant permissions
+(install with `-g`), so the driver finishes the last workout instead of clearing, and reads each workout's own alerts.
+
+**Still to do on the S26, only on his go:** swipe away and Active apps Stop (by his hand or by script while he is not
+using it), the watch checks and `link-proof`, and the overnight run.
 
 ## Stage 0, the watch proving step (9 Dec 2026, 09:30–10:35, on his watch)
 Asked by the project chat while his phone was busy: prove the risky parts of a watch app with a throwaway test app, no
