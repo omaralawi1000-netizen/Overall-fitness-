@@ -302,7 +302,9 @@ export function home(f: Facts, l: Lang = 'en'): Home {
   }
 
   // 9. Before training: up to 3 hours ahead, but only once work or class is over.
-  const upcoming = open.find((s) => now < s.at - 30);
+  // Across midnight too: a lift at 00:15 is prepared for from 21:15.
+  const upcoming = f.sessions.filter((s) => !s.done && !s.cancelled && s.id !== f.running?.id && now < s.at - 30)
+    .sort((a, b) => a.at - b.at)[0];
   if (upcoming) {
     let lead = upcoming.at - 180;
     for (const p of f.fixed) if (p.busy && p.end !== undefined && p.start < upcoming.at && p.end > lead) lead = Math.max(lead, p.end);
