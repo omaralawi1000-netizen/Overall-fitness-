@@ -316,19 +316,12 @@ function numFit(C, navy) {
     while (hi - lo > 1) { const m = (lo + hi) >> 1; if (c(m) >= NUM_AIM[grp]) hi = m; else lo = m; }
     return [hi / 50, 2];
   };
-  // then no short run under the pass (point 7): more veil if more veil clears it, else the run stands and the ink only
-  // ranks as passing
-  const clear = (grp, sn, sl, set) => {
-    if (!numRuns(C, navy, sn, sl, grp).length) return [grp ? sl : sn, true];
-    if (numRuns(C, navy, grp ? sn : NUM_CAP, grp ? NUM_CAP : 0, grp).length) return [grp ? sl : sn, false];
-    for (let v = Math.round((grp ? sl : sn) * 50) + 1; v <= 20; v++) if (!numRuns(C, navy, grp ? sn : v / 50, grp ? v / 50 : 0, grp).length) return [v / 50, true];
-    return [NUM_CAP, true];
-  };
-  let [sn, ld] = step(0, 0), okD; [sn, okD] = clear(0, sn, 0);
-  let [sl, ll] = step(1, sn), okL; [sl, okL] = clear(1, sn, sl);
+  // a short run under the pass (point 7) is the check's flag, not part of the choice: a star or the moon behind one
+  // stroke must not swap a white that reads at 7:1 for a navy in a heavy veil
+  const [sn, ld] = step(0, 0), [sl, ll] = step(1, sn);
   const d = numGrp(C, 0, navy, sn, sl), l = numGrp(C, 1, navy, sn, sl);
   const score = Math.min(numGrp(C, 0, navy, 0, 0).c / 3, numGrp(C, 1, navy, 0, 0).c / 4.5);
-  return { navy, sn, sl, tot: Math.round((sn + sl) * 50) / 50, lvl: Math.min(ld, ll, okD && okL ? 2 : 1), d, l, score };
+  return { navy, sn, sl, tot: Math.round((sn + sl) * 50) / 50, lvl: Math.min(ld, ll), d, l, score };
 }
 function numChoose(C, held) {
   const F = [numFit(C, true), numFit(C, false)];
