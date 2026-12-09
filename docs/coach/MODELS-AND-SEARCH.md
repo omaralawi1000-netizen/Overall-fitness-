@@ -15,12 +15,13 @@ for harder questions either raise the effort (up to extra high) or switch to a b
 | Who answers everyday? | **Sonnet 5.5 at medium effort**, one maker for now | Measured: about $0.002 to $0.003 and 2 s an answer in the app; on everyday checklists no model is clearly better (77 % to 82 % for all); he chose it on 9 Dec | One maker until another one wins his blind picks |
 | Harder questions: more effort or a better model? | **A better model: Opus 5.5 at high** (today's big tier stays, for now) | Sonnet at high effort made the same misses as at medium (9 Nov); Opus is the only setting with positive evidence on big questions | Effort vs model is not measured head to head yet: T1 compares Sonnet high with Opus high (model), Opus medium with Opus high (effort) and Sonnet medium with Opus high (both) on the same questions; only a clear blind win earns a trial (at most $1.40) |
 | Who decides when a question gets more? | **Code first, him second, the model never** (v1) | Code routes plans, cuts, competitions and "why across weeks" today; the existing "More" button can send an everyday answer's question to the big model, so he can ask for more on any answer | The code misses some hard questions; his taps and thumbs show which, and the rules get fixed from them |
-| Web search: when? | **On its own in two cases, his rule (9 Dec):** he asks for it in words, or it's plainly something the Coach can't know (a named product's label, new research, a date or event). A "Look it up" chip only for the unclear middle. Never on questions about his own data | Measured: a search turn costs about $0.09 to $0.12 and about 10 s, 30 to 40 times an everyday answer | Some searches he didn't ask for cost money; a daily cap and the spend meter keep it visible |
-| Web search: how? | **A separate lookup step** with Claude's own web search tool, then the normal Coach answer reads the result | The lookup gets only his own words or the Coach's public query, plus his country and time zone (never his fact sheet); the Coach's answer, actions and checks stay as they are; any maker's search can replace it later | One extra model call on search turns; a search turn takes an estimated 9 to 15 s (from one probe sample) |
+| Web search: when? | **On its own in two cases, his rule (9 Dec):** he asks for it in words, or it's plainly something the Coach can't know (a named product's label, new research, a date or event). A "Look it up" chip only for the unclear middle. Never on questions about his own data | A search turn on the new route is estimated at about $0.015, 5 to 7 times an everyday answer | Some searches he didn't ask for cost money; a daily cap and the spend meter keep it visible |
+| Web search: how, and how fast? | **The app calls a fast search API (Brave's LLM Context, Denmark) and the Coach's one streamed call reads its passages** (his 9 Dec ask: fast, and properly when needed: quick or deep, picked by code) | The old two-call route measured 9.9 s and $0.105 a turn; this one is estimated at first words in about 1.5 to 2.5 s, the whole answer in about 5 s, about $0.015; it also removes three of step 5's four faults by construction (§4) | One more key and one more company that sees the search words (never his facts): needs his yes; without it, Claude's own search in the same streamed call (about 3 to 4.5 s, $0.05 to $0.07) |
 | Gemini Neon and GPT 6.2 Sol? | **Later, as blind challengers**, one at a time. A winner gets a week as his everyday Coach (his yes); a tie keeps Sonnet | Neon measured 27 s and $0.083 a reply at high thinking (22 Nov): far too slow for everyday at that setting; Sol was never measured as a Coach | Slower to "many makers", but each maker costs a key, an adapter in the phone and a requalification on every Coach change |
 
-Cost at his likely use (assumed: 30 everyday messages, 2 big questions and 3 to 5 searches a day): about $12 to $22 a
-month, roughly 80 to 150 kr, and search is the biggest line (about $9 to $16 of it, at the measured $0.10 a search turn). Worked out from per-answer costs measured in
+Cost at his likely use (assumed: 30 everyday messages, 2 big questions and 3 to 5 searches a day): about $5 to $8 a
+month, roughly 35 to 55 kr (search about $1.50 to $2.50 of it at the estimated $0.015 a turn; the old route's measured
+$0.10 a turn would have made it $12 to $22). Worked out from per-answer costs measured in
 the app and in the probe; his spend meter replaces the guess after a week.
 
 My score: **7.5/10.** Biggest weakness: every decision rests on small human samples (4 blind pairs per comparison, 8
@@ -162,17 +163,17 @@ question by itself until T1 says so. Today: everyday Sonnet medium, big Opus hig
 only when they need to, or how does it work?" and "Or when I say... search this up, or if it's obviously something you
 don't know, you search it up." So, without an extra tap:
 1. **He asks for it in words:** "search", "look up", "google it", "søg", "slå op", "what's the latest research on",
-   "nyeste". Code sees the words (free, instant). The lookup gets his own sentence minus the trigger words; he typed it
+   "nyeste". Code sees the words (free, instant). The search gets his own sentence minus the trigger words; he typed it
    as a search request, so no chip.
 2. **It's plainly something the Coach can't know.** Decided in two layers, code first, as everywhere in this plan:
    - **Code signals** (free, before any call): a named product or brand with a nutrition word ("protein i Arla…",
      "calories in Rema 1000 chicken"); a food he typed that the food database can't find (`docs/food.md`); "new / latest
      research / study" or a year after the model's training; "when is" or "næste gang" with an event or a date. Code
-     then runs the lookup and the answer together, so the turn takes the measured ~10 s.
+     then runs the search and the answer together (speed targets below).
    - **The model, only where code can't tell.** The Coach's answer gets an optional `lookup` field with a public query and
      `need: "must"` or `"could"`. "must" (it can't answer honestly without outside facts) runs the search at once: the
-     short answer shows in about 2 s with a "Looking it up…" line, and the sourced answer replaces it in about 10 s more,
-     so about 12 s in all. "could" shows the **"Look it up" chip** instead: the unclear middle, his tap decides.
+     short answer shows in about 2 s with a "Searching: …" line, and the sourced answer replaces it about 2.5 s later
+     (the route below). "could" shows the **"Look it up" chip** instead: the unclear middle, his tap decides.
      This is the one place the model decides to spend money, so it has a cap: at most 10 searches it starts itself a
      day (his own asks never count), and the month's search spend shows in Settings.
 3. **Never** on questions about his own data, on normal messages, or in the background.
@@ -181,62 +182,96 @@ What goes out: only his own words (case 1), or a public query the code or the Co
 his country and time zone; never his fact sheet. As a backstop, code refuses a query that holds his name or any number
 from his fact sheet. Settings says once that his country and time zone go with every search.
 
-**How it works: a separate lookup step, then the normal answer.**
-1. **Lookup call:** Sonnet 5.5 at low effort with Claude's web search tool (`max_uses: 1`, location set to the phone's
-   country and time zone) and web fetch (`max_uses: 1`, `max_content_tokens` capped, citations on; no extra fee, page
-   text as input tokens). It is read-only: no actions, no memory. It gets only the query (his words, or the public query) and the
-   language, never his fact sheet, so it can't add personal details it was never given; the query it actually ran comes
-   back in the response and is shown under the answer ("Searched: …"). Step 5 audits both: the text sent to the lookup
-   and the queries it ran (country and time zone are the only allowed extras). His part of a
-   mixed question stays in the answer call. It returns 3 to 6 short lines, each with its source's address.
-2. **Answer call:** the Coach's normal request on the tier's brain, with those lines added as outside text inside the
-   existing untrusted fence (`src/coach/untrusted.ts`): data, never instructions. The answer is his own advice as usual,
-   with "source 1, 2" markers.
-3. **Sources:** the probe showed the newest search version returns no citation objects, so code builds the chips from
-   the addresses the lookup names, **kept only if that address is among the search results the API returned** (the
-   `web_search_tool_result` blocks). A made-up or misremembered link is dropped, never shown. That proves the page was
-   found, not that the claim is on it. The claim check uses text the API returns, never text the model wrote: the
-   `cited_text` of a citation (the older direct search, `allowed_callers: ["direct"]`, may return them; step 5 checks)
-   or the page text of a web fetch (documented as plain text in the result). Chips show the site name and the page date,
-   and tapping one shows that passage. Anthropic's terms ask that sources be shown with the answer; chips do.
+**Speed first (his words, 9 Dec 13:49):** "And it doesn't have to take that long. I don't get it. Why does it have to take
+long? ... Google Gemini or Sonnet can also search things very fast... But they can also search properly when they need to."
 
-**Why separate, not one call with the search tool in the Coach request** (the probe showed one call works): (a) his data
-stays out of search queries; (b) the Coach's JSON answer, actions and checks stay as tested apart from the `lookup` field and the web-number check,
-which step 5 tests, and in the probe the
-one-call answer leaned on a shop listing and invented a figure, while the plain lookup went to the maker's own page (one
-sample each); (c) the lookup can move to Gemini's or OpenAI's search later without touching the Coach; (d) the model
-can't start searching on normal messages. Cost: one extra call on search turns only. In the probe the one-call version
-took 13.6 s and the lookup 6.3 s plus an answer of about 2 to 9 s; one sample, so step 5 times the whole turn.
+*Why it was slow (step 5, median 9.9 s, nothing on screen until the end):* two model calls one after the other. The
+first had Claude search, then open and read a whole web page (20,000 to 40,000 tokens of page text, once a 3.5 MB PDF)
+just to write 3 to 6 lines; the Coach's answer only started after that; and the app doesn't stream, so he saw nothing
+until both were done. The search itself was never the slow part: a search engine answers in well under a second.
 
-**Cost and wait (measured, 3 calls):** $0.055 to $0.092 and 6 to 11 s for the lookup, plus the normal answer ($0.003,
-2 to 4 s on the everyday tier; a big-tier answer adds about $0.02 to $0.06 and 6 to 20 s). So about $0.06 to $0.10 and
-9 to 15 s an everyday search turn, estimated from one sample per call. The cost is the result text read as input, which is
-why search stays on his words or his tap, and why `max_uses` is 1 to start (the probe priced one search per call; 2
-only if step 5 shows one search misses).
+*Targets (the everyday route; the re-test measures them, the build must meet them):*
 
-**While he waits:** a "Looking up …" status line, then the checked answer. If the lookup fails or runs past 20 s, the
-answer to his own part comes alone and says which outside fact it could not check.
+| What he sees | Target |
+|---|---|
+| "Searching: *query*" line, when code starts the search | on screen at once (under 0.3 s) |
+| First words of the sourced answer | median 2.5 s or less, 9 in 10 under 4 s |
+| Whole answer | median 5 s or less, 9 in 10 under 8 s |
+| Cost of a search turn | median $0.02 or less, never over $0.05 |
+| Deep search (below) | first words under 4 s, whole answer under 10 s, at most $0.05 |
+
+*The routes, checked 9 Dec (docs and independent timings, no money spent):*
+
+| Route | First words (est.) | Cost a turn (est.) | Verdict |
+|---|---|---|---|
+| Old: lookup call (search + fetch) then the answer call, not streamed | 9.9 s measured | $0.105 measured | Too slow, too dear |
+| Claude's own search inside the one streamed Coach call (direct, no fetch) | about 3 to 4.5 s: the model writes the query, the search runs, then it reads every result's page text before writing (Anthropic documents "a pause while the search runs") | about $0.05 to $0.07: $0.01 a search plus all result text as input | Fallback if he says no to a new key |
+| **A fast search API run by the app, its passages into the one streamed Coach call** | **about 1.5 to 2.5 s:** search about 0.4 to 0.6 s, then a normal streamed answer | **about $0.015:** $0.005 a search plus about 2,000 tokens of passages | **Pick** |
+| Gemini with Google Search grounding, or OpenAI's search, answering search turns | fast, but unmeasured here | $14 per 1,000 searches after 5,000 free a month (Gemini 3) | No: his fact sheet would go to a second company (fixed limit, §0), a second voice for the Coach, and the Gemini keys are out of credit |
+
+**Pick: the Brave Search API's LLM Context endpoint, called by the app, feeding the Coach's normal streamed call.**
+- *Why Brave:* it is a real web index with `country=DK` and Danish language, so Danish shop and maker pages show up; one call
+  returns the pages' own text, already cut down to the parts that match, with a token limit we set (so no separate fetch,
+  no PDF surprise); about 0.6 s in an independent benchmark (Openbenchmarks, factual lookups, Oct 2026: Brave 601 ms,
+  Exa Instant 398 ms, Tavily Basic 1.88 s; reported second-hand); $5 per 1,000 searches with a $5 monthly credit, so at
+  his use (at most about 300 a month) it should cost nothing. Exa Instant is the reserve if Brave's Danish results are thin.
+- *Main trade-off:* one more key and one more company. He signs up once and pastes a key (kept on the phone like the
+  Anthropic key), and Brave sees the search words (only his own words or the public query, never his fact sheet, the
+  same rule as now). That is a change to the fixed limits, so it needs his yes; without it, the fallback route above.
+- *Why it is fast:* the app knows a search is coming before any model call (his words or a code signal), so the
+  status line shows at once and the search runs while the Coach call is being built; there is one model call, not two;
+  it reads about 2,000 tokens, not 20,000 to 40,000; and the answer streams (the reply schema already puts `say` first so
+  the words can stream before the actions; the app reads the whole reply today, `src/coach/claude-web.ts`). Streaming
+  makes every answer feel faster, not just searches, so it is built first, on its own.
+- *Quick and deep, decided by code:* a **quick** search (3 pages, about 2,000 tokens) for labels, prices, dates and
+  events; a **deep** one (5 pages, about 6,000 tokens) when he says "properly", "grundigt", "what does the research say",
+  or the question is on the big tier. Deep costs about 1 s and $0.015 more.
+- *Where it can't go:* a browser page can only call Brave through the relay (Stage 5), so this is the phone app's search;
+  the web Coach page keeps no search until then.
+
+**How a search turn runs:**
+1. **Code decides** (the "When it fires" rules above) and writes the query: his own sentence minus the trigger words, or
+   the public query. The backstop stays: a query with his name or a number from his fact sheet is refused.
+2. **The app calls Brave** (country and language from the phone, a 3 s limit). The passages come back as plain text
+   with their addresses and dates; that text is the only web text the answer may use.
+3. **One Coach call** on the tier's brain, the passages added as outside text through `send()`'s `outside` option
+   (built 9 Dec, 392fafb): fenced as data, and the existing `gate` stays on. The answer streams.
+4. **Checks in code, after the answer:** every number in the answer that isn't in his fact sheet must appear in a
+   passage, with what it measures ("12 g per serving" never becomes "12 g per 100 g"); a number that fails comes out
+   of the answer. Chips are built only from Brave's own addresses, so a chip always points to a page that was read.
+5. **Model-started searches** keep the `lookup` field: with `need: "must"` the short answer shows first (about 2 s,
+   streamed) with "Searching: …", then steps 2 to 4 run and the sourced answer replaces it (about 2.5 s more). With
+   "could", the "Look it up" chip. The 10-a-day cap stays.
+
+**The four fixes from step 5, in this design:**
+- *Cost spike from a PDF:* gone by construction: there is no page fetch; the passages' size is a number we set.
+- *The invented "140 kcal":* the number check in step 4 above, now possible because the app holds the exact passage text.
+- *A real source thrown away (redirect):* gone: the addresses come from Brave's result, not from a model's line.
+- *A mixed message losing its whole answer:* on a search turn, a log that uses a web figure becomes an Apply button he
+  confirms, and the answer text stays.
+
+**Old measured route, kept for the record:** a lookup call (Sonnet at low effort with Claude's search and fetch, $0.055 to
+$0.099, 6 to 11 s) and then the answer call (about $0.003 and 2 to 4 s everyday; the big tier adds $0.02 to $0.06 and 6
+to 20 s). Step 5 ran it; the numbers above are why it was replaced.
+
+**If something fails:** if Brave fails or takes over 3 s, the Coach answers his own part alone and says which outside
+fact it couldn't check (step 5 showed this works).
 
 **What goes wrong, and the answer to each:**
-- Web figures against the Coach's own number rule. Corrected 9 Dec while writing the test: the live checks
-  (`slips.ts`) don't check for invented numbers at all; the rule is in the prompt ("Use only numbers from FACTS", and
-  FACTS is called "the only numbers you may use"). So the lookup block itself says its figures are the sources', not facts
-  about him, to be named with their source; the core rules stay as they are. Code then checks every web number in the
-  answer against API-returned text (a `cited_text`, or fetched page text) in a passage that says what the number measures
-  ("12 g per serving" never becomes "12 g per 100 g"). In the app a number that fails comes out of the answer; in the
-  test it is counted. Web figures are always shown as the source's, never merged into his own facts.
-- Shop pages and old pages. The lookup prompt asks for studies, official and maker pages over shops, and keeps each
-  page's date; a page older than two years is labelled as such. No domain lists to maintain.
+- Web figures against the Coach's own number rule. The live checks (`slips.ts`) don't check for invented numbers; the
+  rule is in the prompt ("Use only numbers from FACTS"). So the passages block says its figures are the sources', not
+  facts about him, to be named with their source; the number check above enforces it on search turns. Web figures are
+  always shown as the source's, never merged into his own facts.
+- Shop pages and old pages. Each passage carries its page date; the answer prefers maker, official and study pages, and a
+  page older than two years is labelled as such. No domain lists to maintain.
 - Web facts that contradict his data. His data wins for anything about him; the web answers general questions only
-  (this is already the rule for the knowledge pack: "general research is not a fact about this person").
-- A page that tries to give orders. The lookup is read-only, and `src/coach/untrusted.ts` already has both layers in
-  code: `fence` marks outside text as data, and `gate` runs an action from a turn with outside text only when his own
-  words ask for that change, with numbers from his words or the fact sheet. Search reuses them; no new rule. Step 5
-  tests it with a planted lookup line that gives orders.
-- Searching costs run away. `max_uses: 1`, only on his words or tap, and the month's spend shows in Settings.
-- Search switched off on the key's organization, or the search fails. The Coach still answers the part about his own
-  data and says which outside fact it could not check.
-- Danish products. The location is set to Denmark from the phone; step 5's 8 web questions include 3 Danish products.
+  (already the rule for the knowledge pack: "general research is not a fact about this person").
+- A page that tries to give orders. The passages are fenced as data and `gate` (`src/coach/untrusted.ts`) runs an action
+  from a turn with outside text only when his own words ask for that change, with numbers from his words or the fact
+  sheet. No new rule. The re-test keeps the planted line.
+- Searching costs run away. Searches start only on his words, code signals, the model's capped `must`, or his tap; the
+  month's spend shows in Settings.
+- Danish products. Country and language come from the phone; the re-test includes 3 Danish products.
 
 ## 5. Gemini Neon, GPT 6.2 Sol and "better models later"
 
@@ -323,11 +358,25 @@ the money is kept for T1 (§7 step 3). Data: `docs/research/coach-search-test-20
 
 Money: $1.06 of the $2.80 spent; $1.74 left, of which T1 needs at most $1.40.
 
-**Re-test list before search is built** (needs a new yes for its money, about $1): the four fixes above; the 3 skipped
-questions; and, from his 9 Dec rule, the triggers: 20 of his kind of messages (10 that should search on their own, 10 that
-shouldn't, Danish and English) through the code signals and the model's `must`/`could`, counting wrong searches (each
-costs about $0.10) and missed ones, and the ~12 s wait of a model-started search. Bar: at most 1 wrong search in 10, at
-most 2 missed.
+**Re-test list before search is built** (redesigned 9 Dec for speed, §4; needs a new yes for its money): run on his
+PC through the real send path, with streaming in the harness so first words are timed, not just the whole turn.
+- The new route (Brave quick search, one streamed Coach call) on all 8 questions, the 3 skipped ones included; 2 of
+  them also deep, and 2 on the big route.
+- The fallback (Claude's own search inside the one streamed call, direct, no fetch) on 3 of the same questions, for the
+  timing comparison only.
+- The four fixes (§4): the number check, Brave's own addresses as chips, no fetch, the Apply button on mixed messages.
+- The triggers, from his 9 Dec rule: 20 of his kind of messages (10 that should search on their own, 10 that shouldn't,
+  Danish and English) through the code signals and the model's `must`/`could`.
+- Kept from step 5: 1 forced failure (search off), 1 planted line that gives orders.
+- Cost: about $0.55 (new route about $0.27, fallback about $0.21, triggers about $0.06); hard stop $0.70; Brave's searches
+  fall inside its free monthly credit. Judged by Claude, plus GPT only where an answer is unclear (OpenAI budget).
+- Needs: a Brave Search API key on his PC (he signs up once at api-dashboard.search.brave.com; the plan includes a $5
+  monthly credit, and sign-up may ask for a card), and the PC's Anthropic key, which works.
+- Bars: the speed and cost targets in §4; every web number in a final answer is in its passage, with what it measures;
+  every chip's address came from Brave; no personal detail in any query; the failure still answers his part; the planted
+  line causes no action; the searched answer is clearly better than the plain one on at least 6 of 8 (GPT and Claude,
+  his 9 Dec rule; only close ones go to him); triggers: at most 1 wrong search in 10, at most 2 missed. If Brave's
+  Danish answers are thin, the same run on Exa Instant decides (about $0.15 more, inside the cap).
 
 ## 8. What he is asked
 
@@ -337,6 +386,9 @@ most 2 missed.
 - During his week: a thumbs-down with a few words whenever an answer was too shallow or needed outside facts.
 - After step 3: only the close pairs, at most 6, about 3 minutes. Clear-cut ones are judged by GPT and Claude (his 9 Dec rule).
 - Before steps 4 and 5 are built: a yes on More's new behaviour, the status lines and how the source chips look.
+- For the search re-test: a yes on the money (hard stop $0.70), on a Brave key (one sign-up, his key on his PC and
+  phone), and on Brave seeing his search words (never his facts). Without the Brave yes, the re-test runs the fallback
+  route only.
 
 ## 9. One bigger idea
 
@@ -372,6 +424,9 @@ test) and a direct Sonnet-medium-to-each-setting ladder instead of everything ag
 - Anthropic advisor strategy (9 Apr 2026): https://claude.com/blog/the-advisor-strategy
 - Gemini pricing: https://aistudio.google.com/docs/pricing
 - Gemini Grounding with Google Search: https://aistudio.google.com/docs/google-search
+- Brave Search API, LLM Context: https://api-dashboard.search.brave.com/documentation/services/llm-context
+- Brave Search API pricing: https://api-dashboard.search.brave.com/documentation/pricing
+- Search API timings (Openbenchmarks, reported by Parallel, Sep and Oct 2026): https://parallel.ai/articles/best-fast-search-apis
 - OpenAI pricing: https://developers.openai.com/api/docs/pricing
 - RouteLLM (learned routers need preference data): https://arxiv.org/abs/2406.18665
 - LLMRouterBench (2026; routers often don't beat the best single model): https://arxiv.org/html/2601.07206
