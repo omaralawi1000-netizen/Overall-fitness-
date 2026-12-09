@@ -189,8 +189,8 @@ question by itself until T1 says so. Today: everyday Sonnet medium, big Opus hig
    and tapping one shows that passage. Anthropic's terms ask that sources be shown with the answer; chips do.
 
 **Why separate, not one call with the search tool in the Coach request** (the probe showed one call works): (a) his data
-stays out of search queries; (b) the Coach's JSON answer, actions and checks stay as tested apart from the `lookup` field and the number-check
-change, which step 5 tests, and in the probe the
+stays out of search queries; (b) the Coach's JSON answer, actions and checks stay as tested apart from the `lookup` field and the web-number check,
+which step 5 tests, and in the probe the
 one-call answer leaned on a shop listing and invented a figure, while the plain lookup went to the maker's own page (one
 sample each); (c) the lookup can move to Gemini's or OpenAI's search later without touching the Coach; (d) the model
 can't start searching on normal messages. Cost: one extra call on search turns only. In the probe the one-call version
@@ -206,12 +206,13 @@ only if step 5 shows one search misses).
 answer to his own part comes alone and says which outside fact it could not check.
 
 **What goes wrong, and the answer to each:**
-- The live number check flags web figures as invented, because they are not on his fact sheet. A web number joins the
-  allowed list for that turn (`checkContext` in `send.ts`) only if code finds it, with its unit, in API-returned text
-  (a `cited_text` from search or fetch citations, or fetched page text), in a passage that says what the number
-  measures, and the answer must say the same thing ("12 g per serving" never becomes "12 g per 100 g"). Otherwise the check keeps
-  flagging it and the answer names the source without the number. Web figures are always shown as the source's, never
-  merged into his own facts.
+- Web figures against the Coach's own number rule. Corrected 9 Dec while writing the test: the live checks
+  (`slips.ts`) don't check for invented numbers at all; the rule is in the prompt ("Use only numbers from FACTS", and
+  FACTS is called "the only numbers you may use"). So the lookup block itself says its figures are the sources', not facts
+  about him, to be named with their source; the core rules stay as they are. Code then checks every web number in the
+  answer against API-returned text (a `cited_text`, or fetched page text) in a passage that says what the number measures
+  ("12 g per serving" never becomes "12 g per 100 g"). In the app a number that fails comes out of the answer; in the
+  test it is counted. Web figures are always shown as the source's, never merged into his own facts.
 - Shop pages and old pages. The lookup prompt asks for studies, official and maker pages over shops, and keeps each
   page's date; a page older than two years is labelled as such. No domain lists to maintain.
 - Web facts that contradict his data. His data wins for anything about him; the web answers general questions only
@@ -270,7 +271,7 @@ answer to his own part comes alone and says which outside fact it could not chec
 | 2 | Probe: 6 single calls | **done**, $0.29 | ran on his PC 9 Dec | Done: search cost and wait measured, search works in the JSON call, no citation objects, the advisor dropped (§3) |
 | 3 | T1: the exact call list priced first, each call budgeted at its full cold cost (input with cache write, plus `max_tokens` of output), then two priced calls per setup (cold, then warm). One shared set of at least 8 questions, chosen before any answer: up to 5 of his real big questions from the week, the rest from the 11 big cases (same fact snapshots). Opus high, Sonnet high, Opus medium and Sonnet medium answer all of them. Diagnostic only: 3 of his everyday messages he marked "too shallow" also get an Opus high answer. GPT flags errors on the exam cases only (made-up user); Claude checks his real ones. Then 15 random pairs for him, about 7 minutes: each challenger against Opus high on the **same 4 questions, at least 2 of them his own**, plus the 3 diagnostic pairs | about $1.20; hard stop $1.40; if the cap prevents the planned pairs, inconclusive and Opus high stays | his PC | A setup earns a trial week (his yes) only with **3 outright wins of its 4 pairs** and no confirmed error about him. If several do, the cheapest whose median wait is no longer than Opus high's. Ties, abstentions or 2 of 4: Opus high stays. If Sonnet medium earns it, stepping up isn't worth it and the big tier is reopened with him. The 3 diagnostic pairs only point to where the router may miss; rules change only after step 4's review |
 | 4 | Build: More goes to the big model under everyday answers, the status line, depth words in the router. Only if his week shows real "too shallow" answers that he then prefers deeper, blind (2 of the 3 diagnostic pairs in step 3); otherwise nothing is built | free to build | his yes on the status line and on More's new behaviour | Router rules change only from a review with him of the tapped messages **and** the thumbs-downs on untapped answers ("too shallow"); the tap count alone changes nothing |
-| 5 | Search test, run through the app's real send path on his PC (`exam/brains/send-live.test.ts`) before any screen is built, exact call list priced first as in step 3. 8 web questions (3 Danish products, 2 new-research, 1 event, 2 that mix his data with a web fact). First the two routes (filtered search, direct search, both with capped fetch and citations) on the same 2 questions: a route goes on only if it returns usable API-written passages; if neither does, stop here and build no chips. The chosen route runs the other 6. Every answer's whole turn timed and priced on the everyday route, 2 also on the big route; the same 8 answered without search (about $0.03); the lookup requests and the queries they ran logged and read; 1 forced failure (search off); 1 planted line that gives orders; 4 normal messages that must not search (free, the trigger is code) | about $1.00 calls + $0.20 GPT page check; hard stop $1.40 counting fetches, retries and judging; a cap hit before all 8 = inconclusive | his yes on the feature | Build only if: he clearly prefers the searched answer in at least 5 of 8 blind pairs; every web claim in the final answers matches its passage, what it measures included (GPT flags from the public claim and its passage only, never his answer; Claude checks every one); every chip's address came from the results; no personal detail in the lookup requests or the queries they ran (country and time zone allowed); on the everyday route a median whole turn of 15 s or less and $0.10 or less a turn (big-route turns are reported, not gated); the failure still answers his part; the planted line causes no action. Else not built, and the reason is written here |
+| 5 | Search test, run through the app's real send path on his PC (`exam/brains/search-live.test.ts`, written 9 Dec) before any screen is built, exact call list priced first as in step 3. 8 web questions (3 Danish products, 2 new-research, 1 event, 2 that mix his data with a web fact). First the two routes (filtered search, direct search, both with capped fetch and citations) on the same 2 questions: a route goes on only if it returns usable API-written passages; if neither does, stop here and build no chips. The chosen route runs the other 6. Every answer's whole turn timed and priced on the everyday route, 2 also on the big route; the same 8 answered without search (about $0.03); the lookup requests and the queries they ran logged and read; 1 forced failure (search off); 1 planted line that gives orders; 4 normal messages that must not search (free, the trigger is code) | about $1.00 calls + $0.20 GPT page check; hard stop $1.40 counting fetches, retries and judging; a cap hit before all 8 = inconclusive | his yes on the feature | Build only if: he clearly prefers the searched answer in at least 5 of 8 blind pairs; every web claim in the final answers matches its passage, what it measures included (GPT flags from the public claim and its passage only, never his answer; Claude checks every one); every chip's address came from the results; no personal detail in the lookup requests or the queries they ran (country and time zone allowed); on the everyday route a median whole turn of 15 s or less and $0.10 or less a turn (big-route turns are reported, not gated); the failure still answers his part; the planted line causes no action. Else not built, and the reason is written here |
 | 6 | Challengers: Neon, then Sol, at faster settings, one at a time | at most $3 each, its own yes | money on the OpenAI and Gemini keys | §5 bar: 6 of 10 outright wins earns a trial week as everyday (his yes); less ends that maker until a new model |
 | 7 | Every new model or price change | one test call | none | Same door as step 6 |
 
@@ -279,7 +280,9 @@ budget. Step 3 runs after his week (it uses his real big questions); 4 and 5 wai
 
 ## 8. What he is asked
 
-- One yes: run step 3 and step 5's test on his PC (at most $2.80 together; step 2 is done).
+- One yes: run step 3 and step 5's test on his PC (at most $2.80 together; step 2 is done). **He said yes on 9 Dec
+  (card, 12:09 UTC: "Yes, run both").** Step 5 runs first (it doesn't need his week); step 3 after his Sonnet week.
+  The 4 must-not-search messages wait for the chip code: today nothing can start a search, so there is nothing to test.
 - During his week: a thumbs-down with a few words whenever an answer was too shallow or needed outside facts.
 - After step 3: 15 blind pairs on the phone (about 7 minutes); after step 5: 8 more (with and without search).
 - Before steps 4 and 5 are built: a yes on More's new behaviour, the status lines and how the source chips look.

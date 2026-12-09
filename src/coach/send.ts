@@ -12,6 +12,7 @@ import { accepts, cardsFor, coachRequest, finishTurn, moreRequest, type CoachReq
 import { buildFacts, sheetNumbers, withheldNumbers, type FactSheet } from './facts';
 import { route, type Tier } from './route';
 import { askAmountFirst, askedFoodsIn, guard, type SlipId } from './slips';
+import type { UntrustedSource } from './untrusted';
 
 /** One model call. `usd` and `ms` are what it cost and took; no `reply` means it failed and `error` says why. */
 export interface Asked { reply?: ModelReply; error?: string; usd: number; ms: number }
@@ -57,6 +58,11 @@ export interface SendOptions {
   list?: Brain[];
   /** told which tier and model will answer before the call, so the page can say what a long wait is (a big question) */
   onTier?: (tier: Tier, model: string) => void;
+  /**
+   * Outside text that comes with this message, such as a web lookup's lines (docs/coach/MODELS-AND-SEARCH.md §4): fenced as
+   * data, and the untrusted-input gate stays on from here, as for a pasted page.
+   */
+  outside?: { source: UntrustedSource; text: string };
 }
 
 /** what the live checks need about one turn: the person's words, the snapshot's numbers, the cards in the prompt */
@@ -71,11 +77,12 @@ const checkContext = (text: string, before: CoachTurn[], sheet: FactSheet) => ({
  */
 export async function send(e: Engine, talk: Talk, text: string, o: SendOptions): Promise<Sent> {
   const sheet = buildFacts(e.allRecords(), { now: o.now, tz: o.tz });
-  const tier = route(text, { sheet, history: talk.history, untrusted: talk.untrusted });
+  const untrusted = talk.untrusted || !!o.outside;
+  const tier = route(text, { sheet, history: talk.history, untrusted });
   const brain = brainFor(tier, o.brains ?? COACH_BRAINS, o.list ?? BRAINS);
   const effort = brain.effort ?? 'medium';
   o.onTier?.(tier, brain.model);
-  const convo: CoachTurn[] = [...talk.convo, { role: 'person', text }];
+  const convo: CoachTurn[] = [...talk.convo, { role: 'person', text, ...(o.outside ? { untrusted: { source: o.outside.source, text: o.outside.text } } : {}) }];
   const req = coachRequest(sheet, convo, { voice: o.voice, rules: brainRules(brain), leanCards: brain.cards === 'lean' });
   let usd = 0, ms = 0;
   const first = await o.ask(brain.model, req, effort);
@@ -97,12 +104,13 @@ export async function send(e: Engine, talk: Talk, text: string, o: SendOptions):
   if (retryFailed) return { ok: false, error: `retry: ${retryFailed}`, usd };
   if (g.retried) reply = g.fellBack ? { ...reply, say: g.say, actions: [], ...(reply.brokenDo ? { brokenDo: [] } : {}) } : retryReply ?? reply;
 
-  const amount = askAmountFirst(reply, text, !!talk.askedAmount, o.lang, !talk.untrusted && accepts(text) && talk.pending.some((x) => x.proposal.name === 'log_food'), askedFoodsIn(talk.convo.at(-1)?.text));
+  const amount = askAmountFirst(reply, text, !!talk.askedAmount, o.lang, !untrusted && accepts(text) && talk.pending.some((x) => x.proposal.name === 'log_food'), askedFoodsIn(talk.convo.at(-1)?.text));
   reply = amount.reply;
-  const shown = await finishTurn(e, reply, { personText: text, untrusted: talk.untrusted, sheet, now: o.now, tz: o.tz, lang: o.lang, pending: talk.pending, lastDid: talk.lastDid, ...(talk.askedAmount ? { askedFor: ['log_food' as const] } : {}) });
+  const shown = await finishTurn(e, reply, { personText: text, untrusted, sheet, now: o.now, tz: o.tz, lang: o.lang, pending: talk.pending, lastDid: talk.lastDid, ...(talk.askedAmount ? { askedFor: ['log_food' as const] } : {}) });
   talk.askedAmount = amount.asked;
   talk.convo = [...convo, { role: 'coach', text: shown.offers.length ? `${shown.text}\n\n(Apply button shown: ${shown.offers.map((x) => x.label).join('; ')})` : shown.text }];
   talk.history = [...talk.history, tier];
+  talk.untrusted = untrusted;
   talk.pending = shown.offers;
   talk.lastDid = shown.did.map((d) => d.name);
   return { ok: true, answer: { shown, tier, model: brain.model, sheet, slips: g.slips.map((s) => s.id), retried: g.retried, fellBack: g.fellBack, usd, ms } };
