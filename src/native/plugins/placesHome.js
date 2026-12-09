@@ -8,10 +8,12 @@
 //    channel). In a place without a sky (the beech forest) it stands in front: its trunks would cut it apart.
 //    It rises from behind the skyline, sinks back when it leaves and rolls only the digits that change (DESIGN.md 9.4).
 //    It stays readable by DESIGN.md 9.6: the picture right around each digit and label word is read with the number
-//    hidden, and the ink (solid navy or white) that needs the least veil is chosen; the veil is the place itself toned
-//    under the strokes (lifted for navy, deepened for white), only where the ink still misses its aim. The land, the
-//    weather's light and the place's colour reach it through the picture it stands in; its ink and veil go on after the
-//    film grade, so they stay what the check measured (see INK).
+//    hidden, and one solid ink for both is chosen (navy digits under a deeper navy label, or white; a split only when
+//    neither passes); a glyph whose ink still misses its aim gets its own veil, the place itself toned under its strokes
+//    (lifted for navy, deepened for white). The page keeps its stars, moon and moving lights clear of the text, and the
+//    number lifts where the land would hide too much of a glyph. The land, the weather's light and the place's colour
+//    reach it through the picture it stands in; its ink and veil go on after the film grade, so they stay what the check
+//    measured (see INK).
 // 2. The frost under the horizon (DESIGN.md 2): the picture melts into a blur that grows towards the bottom, live, from
 //    the scene the page has just drawn (its own mip levels), so it never lags or slides like a blurred still would.
 // 3. The melt after a workout (DESIGN.md 9.4): the next place opens out of this one in 1.5 s under the same sky and
@@ -41,14 +43,31 @@ const ANCHORS = {
   uFly: "f('uFly', fly);",
   orbit: 'const orbitAmt = sm(-4, -6.5, sp.el) *',
   ink: '  col += (h12(fc + fract(T) * 97.0) - 0.5) * (3.0 / 255.0);',
+  // the page's small lights, kept clear of the number (DESIGN.md 9.6 point 5)
+  keep: 'vec3 starCol(float bv) {',
+  stars: '    vec3 st = realStars(p, sd, mlim, fP) * gStarK * skyK * airK;',
+  meteor: 'float sky = meteorAt((iA - A) * px, t, sd) * smoothstep(0.3, 0.7, m.r);',
+  train: '  float gh = length((p - hp) * asp), gt = length((p - tp) * asp);',
+  trainHead: '* (0.12 + 0.9 * dusk)',
+  trainTail: '0.6 * (0.1 + 0.9 * dusk);',
+  lampF: 'lampF * (0.5 + 0.5 * dusk)',
+  lampR: 'lampR * (0.35 + 0.65 * dusk)',
+  moonX: 'const mx = 0.5 + P.lit * Math.abs(mp.az - 180) / 110;',
+  moonR: '    const R = 0.0118 / P.zoom;',
 };
 
-const UNIFORMS = `uniform sampler2D uNumT;          // places number: top half its text (alpha); bottom half per text pixel the glyph's id
-                                   // (r, in steps of 8), the digits' veil (g) and the label's (b)
+const UNIFORMS = `uniform sampler2D uNumT;          // places number, three bands: its text (alpha); per text pixel the glyph's id (r, in
+                                   // steps of 8); the veils at a texel per CSS px, each glyph's own strength in them (16 bits:
+                                   // g and a the digits', b and r the label's)
 uniform vec4 uNumR;                // its rect in the picture: x, y, w, h
-uniform vec4 uNum;                 // x opacity (0 = off), y 1 = the measuring pass (where the text is), z 1 = no sky
-uniform vec4 uNumC;                // its ink, solid
-uniform vec4 uNumV;                // its veil: x the digits' strength, y the label's, z 1 = navy ink (the veil lifts) or 0 = white (deepens)
+uniform vec4 uNum;                 // x opacity (0 = off), y the measuring passes (1 where the text is, 2 the veils), z 1 = no sky
+uniform vec4 uNumB;                // the bands: x the text's share of the height, y and z the veils' share across and up
+uniform vec2 uNumM;                // the text's size in CSS px
+uniform vec4 uNumC;                // the digits' ink, solid
+uniform vec4 uNumL;                // the label's ink, solid
+uniform vec4 uNumV;                // x 1 = the digits' ink is dark (their veil lifts the place) or 0 = white (deepens), y the label's
+uniform vec4 uNumK;                // the page's small lights keep out of this rect (picture x0, y0, x1, y1)
+uniform vec2 uNumKa;               // x 1 = they do, y how far they fade back in (picture heights)
 uniform vec3 uMeas;                // the measuring passes: screen pixel = gl_FragCoord * (1 + z) + xy; all 0 on screen
 uniform vec3 uFrost;               // frost: where it starts (0 top .. 1 bottom), how much (0 = off), device px per CSS px
 vec3 numLin(vec3 c) { return mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)), step(0.04045, c)); }
@@ -66,7 +85,7 @@ const POST = `  if (uFrost.y > 0.0) {   // home frost: the scene blurred more an
       }
     }
   }
-  float numA = 0.0, numKd = 0.0, numKl = 0.0;   // places number: its ink's cover and its veils here, drawn at the end
+  float numA = 0.0, numKd = 0.0, numKl = 0.0, numL = 0.0;   // places number: its ink's cover, its veils and its label's ink here, drawn at the end
   if (uNum.x > 0.0) {   // places number: behind the land, at this pixel's own line of sight into the picture
     // with nothing in front (no sky) it is read at the picture point without the depth's line of sight, so the trunks'
     // depth steps don't tear it apart
@@ -76,21 +95,24 @@ const POST = `  if (uFrost.y > 0.0) {   // home frost: the scene blurred more an
     // a place with no sky (the beech forest) has trunks at every depth: they would cut the number and its label
     // apart, so there it stands in front, in the mist
     float open = !inR ? 0.0 : uNum.z > 0.5 ? 1.0 : smoothstep(0.35, 0.85, texture(uAM, iA).r);
-    vec4 ax = vec4(0.0), av = vec4(0.0);
+    vec4 ax = vec4(0.0), av = vec4(0.0); float tx = 0.0;
     if (inR) {
-      ivec2 ts = textureSize(uNumT, 0); int th = ts.y / 2;
+      ivec2 ts = textureSize(uNumT, 0); int th = int(uNumB.x * float(ts.y) + 0.5);
       ax = texelFetch(uNumT, clamp(ivec2(nt * vec2(ts.x, th)), ivec2(0), ivec2(ts.x - 1, th - 1)) + ivec2(0, th), 0);   // its glyph
-      av = textureLod(uNumT, vec2(nt.x, 0.5 + 0.5 * nt.y), 0.0);   // the veils (g, b)
+      av = textureLod(uNumT, vec2(nt.x * uNumB.y, 2.0 * uNumB.x + nt.y * uNumB.z), 0.0);
+      av = vec4(0.0, av.g + av.a / 256.0, av.b + av.r / 256.0, 0.0);   // the veils, 16 bits each: the digits' (g), the label's (b)
+      tx = textureLod(uNumT, vec2(nt.x, uNumB.x * nt.y), 0.0).a;
     }
-    if (uNum.y > 0.5) {   // the measuring pass (DESIGN.md 9.6): not how the text looks, but where it is
+    if (uNum.y > 0.5) {   // the measuring passes (DESIGN.md 9.6): not how the text looks, but where it is
       vec4 m = vec4(0.0);
-      if (inR) m = vec4(step(0.5, open) * 0.6 + 0.39 * textureLod(uNumT, vec2(nt.x, 0.5 * nt.y), 0.0).a, ax.r, av.g, av.b);   // seen; text; glyph; veils
+      if (inR) m = uNum.y > 1.5 ? vec4(av.g, av.b, step(0.5, open), 0.0)   // the veils as drawn
+        : vec4(step(0.5, open) * 0.6 + 0.39 * tx, ax.r, fract(nt * uNumM / 64.0));   // seen; text; glyph; where on the text (CSS px, modulo 64)
       o = m; return;
     }
     if (inR) {   // kept for the end of the pass (see INK)
       float w = open * uNum.x;
-      numKd = uNumV.x * av.g * w; numKl = uNumV.y * av.b * w;
-      numA = texture(uNumT, vec2(nt.x, 0.5 * nt.y)).a * uNumC.a * w;
+      numKd = av.g * w; numKl = av.b * w; numA = tx * w;
+      numL = step(15.5, ax.r * 31.875);   // a label word or the chevron (ids 16..31) takes the label's ink
     }
   }
 `;
@@ -100,11 +122,24 @@ const POST = `  if (uFrost.y > 0.0) {   // home frost: the scene blurred more an
 // had worked out. So the inks are what DESIGN.md 9.6 says (solid navy and white), and the veil is what the check predicts.
 const INK = `  if (numKd + numKl > 0.0) {   // the veil: the place itself toned in linear light, following the letters
     vec3 L = numLin(max(col, 0.0));
-    if (uNumV.z > 0.5) { L += max(1.0 - L, 0.0) * 0.9 * numKd; L += max(1.0 - L, 0.0) * 0.9 * numKl; }   // navy: lifted
-    else L *= (1.0 - numKd) * (1.0 - numKl);                                                               // white: deepened
+    // a dark ink lifts the place (screen toward white, 90 %), white deepens it (multiply); one ink: the larger veil
+    if (uNumV.x == uNumV.y) { float k = max(numKd, numKl); L = uNumV.x > 0.5 ? L + max(1.0 - L, 0.0) * 0.9 * k : L * (1.0 - k); }
+    else {   // a split: the digits' veil, then the label's
+      L = uNumV.x > 0.5 ? L + max(1.0 - L, 0.0) * 0.9 * numKd : L * (1.0 - numKd);
+      L = uNumV.y > 0.5 ? L + max(1.0 - L, 0.0) * 0.9 * numKl : L * (1.0 - numKl);
+    }
     col = numSrgb(L);
   }
-  col = mix(col, uNumC.rgb, numA);
+  col = mix(col, mix(uNumC.rgb, uNumL.rgb, numL), numA);
+`;
+
+// The page's small lights keep clear of the number (DESIGN.md 9.6 point 5): 0 inside its box grown by the margin, fading
+// back in over uNumKa.y.
+const KEEP = `float numKeep(vec2 p) {
+  if (uNumKa.x <= 0.0) return 1.0;
+  vec2 d = max(uNumK.xy - p, p - uNumK.zw);
+  return 1.0 - uNumKa.x * (1.0 - smoothstep(0.0, uNumKa.y, max(d.x * uImgAspect, d.y)));
+}
 `;
 
 // Unit 11 holds the night plate, which only the scene pass reads; it is lent to the number for the finishing pass and
@@ -116,8 +151,7 @@ const DRAW = `  window.__homeTick && window.__homeTick();
     const N = window.__numS;
     gl.uniform4f('uNumR', N.r[0], N.r[1] + N.drop, N.r[2], N.r[3]);
     gl.uniform4f('uNum', N.vis, 0, pl.skyless ? 1 : 0, 0);
-    gl.uniform4f('uNumC', N.c[0], N.c[1], N.c[2], 1);
-    gl.uniform4f('uNumV', N.v[0], N.v[1], N.ink === 'navy' ? 1 : 0, 0);
+    numInkU(N);
     gl.activeTexture(gl.TEXTURE11); var numPrev = gl.getParameter(gl.TEXTURE_BINDING_2D);
     gl.bindTexture(gl.TEXTURE_2D, N.t); gl.uniform1i('uNumT', 11);
     use(PQ); gl.bindFramebuffer(gl.FRAMEBUFFER, target); gl.drawArrays(gl.TRIANGLES, 0, 3);
@@ -133,8 +167,12 @@ const DRAW = `  window.__homeTick && window.__homeTick();
 // its mask (6 Dec 2026). The page's hz is the horizon line (water, the far edge of the ground), not this skyline.
 const SKYLINE = { ba: 0.495, bf: 0.45, rb: 0.608, fa: 0.478, ve: 0.454, me: 0.413, gs: 0.412, cl: 0.509, al: 0.456, du: 0.400,
   sf: 0.442, tr: 0.347, ci: 0.500 };   // ci raised from its median 0.537 so only the tower tips touch the number (home frames, 8 Dec)
+// A place whose land rises through the number at the usual size gets its own (DESIGN.md 9.6 point 6): the largest that
+// clears the land by 8 dp at every supported width, font scale and drift position with the longest value, never under 132.
+// Found by the readability sweep's size search on the real cutouts (docs/native-app.md).
+const SIZE = { fa: 135 };
 
-const API = `const NUM_SKYLINE = ${JSON.stringify(SKYLINE)};
+const API = `const NUM_SKYLINE = ${JSON.stringify(SKYLINE)}, NUM_PX = ${JSON.stringify(SIZE)};
 // Geist, copied next to the page by withPlaces (fonts/); the system face if it can't load.
 const numFaces = () => window.__numFonts || (window.__numFonts = Promise.all([
   ['AvenNum', 'Geist_200ExtraLight'], ['AvenUnit', 'Geist_400Regular'], ['AvenLabel', 'Geist_500Medium'],
@@ -157,7 +195,9 @@ window.__homeTick = () => {
   // fully down = its whole height lower, behind the land; where nothing stands in front (the forest) the climb would be
   // seen whole, so there it only settles the last few pixels as it fades in, like the line
   N.drop = (1 - N.rise.x) * N.h * (N.skyless ? 0.06 : 1);
-  for (let i = 0; i < 2; i++) if (N.v[i] > N.vt[i]) N.v[i] = Math.max(N.vt[i], N.v[i] - N.vr[i] * dt);   // less veil eases away
+  let eased = false;   // less veil eases away
+  for (let i = 0; i < 32; i++) if (N.sv[i] > N.st[i]) { N.sv[i] = Math.max(N.st[i], N.sv[i] - N.sr[i] * dt); eased = true; }
+  if (eased) numVeilTex(N);
   if (N.roll) {
     const p = Math.min(1, (now - N.roll.t0) / 380), e = 1 - Math.pow(1 - p, 3);
     numPaint(N, N.roll.from, e);
@@ -173,18 +213,21 @@ window.__homeTick = () => {
 // What is read: the picture with the number hidden, and where its strokes are (each digit, unit, decimal point and
 // label word its own glyph), one cell per CSS pixel over the text's box, drawn off screen by the page's own finishing
 // pass (so the weather and the grade are in it). For each glyph the cells within 3 px of its visible strokes count
-// (never the hidden foot, the land or the margin). Within a glyph the worst 5 % decide; the weakest glyph decides for
-// the whole. Contrast is WCAG's, in linear light. Each ink gets the least veil that reaches the aims (digits first, then
-// the label on top), in steps of 0.02 up to 0.40; the ink that needs none wins, then the least in all, then the better
-// raw contrast; one that only reaches the pass ranks below. The held ink stays while it reaches the aims with no more
-// than 0.10 more veil than the other. A switch is a cut, its veil at strength at once; less veil eases away over 0.6 s.
-const NUM_INK = { navy: [13 / 255, 26 / 255, 44 / 255], white: [1, 1, 1] };
-const NUM_AIM = [3.3, 4.8], NUM_PASS = [3.0, 4.5], NUM_CAP = 0.40;
+// (never the hidden foot, the land or the margin; further while the place drifts, point 5). Within a glyph the worst 5 %
+// decide. Contrast is WCAG's, in linear light. Inks are solid: the digits navy or white, the label a deeper navy or white.
+// Each glyph gets its own veil, the least that reaches its aim (point 4); one ink for both first, a split only when no
+// single ink passes (point 3).
+const NUM_INK = { navy: [13 / 255, 26 / 255, 44 / 255], deep: [2 / 255, 5 / 255, 11 / 255], white: [1, 1, 1] };
+const NUM_AIM = [3.3, 4.8], NUM_PASS = [3.0, 4.5], NUM_CAP = 0.40, NUM_CAP_SMOOTH = 0.06, NUM_SMOOTH = 1.35;
+// the four ways to ink it, digits and label: one ink first, a split only as the fallback
+const NUM_OPT = [['navy', 'deep'], ['white', 'white'], ['navy', 'white'], ['white', 'deep']];
 const numLin = v => (v /= 255) <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4);
 const NUM_LUT = Float32Array.from({ length: 256 }, (_, i) => numLin(i));
-const NUM_INK_Y = { navy: 0.2126 * numLin(13) + 0.7152 * numLin(26) + 0.0722 * numLin(44), white: 1 };
+const numY = c => 0.2126 * numLin(c[0] * 255) + 0.7152 * numLin(c[1] * 255) + 0.0722 * numLin(c[2] * 255);
+const NUM_Y = { navy: numY(NUM_INK.navy), deep: numY(NUM_INK.deep), white: 1 };
+const numInkY = (grp, dd, ld) => grp ? (ld ? NUM_Y.deep : 1) : (dd ? NUM_Y.navy : 1);
 let numFb = null, numPbo = null, numPboN = 0, numTmp = new Float32Array(4096);
-// the text's box on screen (CSS px), with room for the drift and the 3 px around the strokes
+// the text's box on screen (CSS px), with room for the drift and the rings around the strokes
 function numBox(N) {
   const s = N.scr, m = 16, x0 = Math.max(0, Math.floor(s.x - m)), y0 = Math.max(0, Math.floor(s.y - m));
   return { x: x0, y: y0, w: Math.min(Math.floor(innerWidth), Math.ceil(s.x + s.w + m)) - x0, h: Math.min(Math.floor(innerHeight), Math.ceil(s.y + s.h + m)) - y0 };
@@ -197,18 +240,25 @@ function numFbo(w, h) {
   gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.bindRenderbuffer(gl.RENDERBUFFER, null);
   numFb.w = w; numFb.h = h; return numFb.fb;
 }
-// The off-screen passes over box B: 0 the picture with the number hidden, 1 where the text is, 2 as shown. Each is read
-// into out[j] at once (sync), or into the bound pixel buffer, to be taken later without waiting on the GPU.
+// its inks and where its texture's three bands are
+function numInkU(N) {
+  const o = NUM_OPT[N.opt || 0], c = NUM_INK[o[0]], l = NUM_INK[o[1]], k = N.lay.k;
+  gl.uniform4f('uNumC', c[0], c[1], c[2], 1); gl.uniform4f('uNumL', l[0], l[1], l[2], 1);
+  gl.uniform4f('uNumV', o[0] === 'white' ? 0 : 1, o[1] === 'white' ? 0 : 1, 0, 0);
+  gl.uniform4f('uNumB', N.th / N.tt, 1 / k, N.th / k / N.tt, 0);
+  gl.uniform2f('uNumM', N.tw / k, N.th / k);
+}
+// The off-screen passes over box B: 0 the picture with the number hidden, 1 where the text is, 2 as shown, 3 the veils as
+// drawn. Each is read into out[j] at once (sync), or into the bound pixel buffer, to be taken later without waiting.
 function numPasses(N, B, modes, out) {
   const k = canvas.width / innerWidth, fb = numFbo(B.w, B.h);
   gl.activeTexture(gl.TEXTURE11); const prev = gl.getParameter(gl.TEXTURE_BINDING_2D);
   gl.bindTexture(gl.TEXTURE_2D, N.t); gl.uniform1i('uNumT', 11);
   gl.uniform3f('uMeas', B.x * k, canvas.height - (B.y + B.h) * k, k - 1);
   gl.uniform4f('uNumR', N.r[0], N.r[1], N.r[2], N.r[3]);   // where it rests: a read during the rise is for the risen number
-  gl.uniform4f('uNumC', N.c[0], N.c[1], N.c[2], 1);
-  gl.uniform4f('uNumV', N.v[0], N.v[1], N.ink === 'navy' ? 1 : 0, 0);
+  numInkU(N);
   modes.forEach((m, j) => {
-    gl.uniform4f('uNum', m === 0 ? 0 : 1, m === 1 ? 1 : 0, N.skyless ? 1 : 0, 0);
+    gl.uniform4f('uNum', m === 0 ? 0 : 1, m === 1 ? 1 : m === 3 ? 2 : 0, N.skyless ? 1 : 0, 0);
     use(PQ); gl.bindFramebuffer(gl.FRAMEBUFFER, fb); gl.viewport(0, 0, B.w, B.h); gl.drawArrays(gl.TRIANGLES, 0, 3);
     if (out) gl.readPixels(0, 0, B.w, B.h, gl.RGBA, gl.UNSIGNED_BYTE, out[j]);
     else gl.readPixels(0, 0, B.w, B.h, gl.RGBA, gl.UNSIGNED_BYTE, j * B.w * B.h * 4);
@@ -221,9 +271,10 @@ function numRead(N, sync) {
   const B = numBox(N); if (B.w < 8 || B.h < 8) return;
   const sz = B.w * B.h * 4;
   if (sync) {   // the first read, before the number rises: it may wait for the GPU, nothing is moving yet
-    const pic = new Uint8Array(sz), msk = new Uint8Array(sz);
+    const pic = new Uint8Array(sz), msk = new Uint8Array(sz), now = performance.now();
     numPasses(N, B, [0, 1], [pic, msk]);
-    numApply(N, numChoose(numCells(pic, msk, B.w, B.h), N.free ? null : N.ink));
+    const C = numCells(pic, msk, B, N, N.ring || 3);
+    numApply(N, numChoose(C, N, now), C, now);
     return;
   }
   if (!numPbo) numPbo = gl.createBuffer();
@@ -240,7 +291,8 @@ function numTake(N) {   // a read is on its way: taken only once the GPU has fin
   if (st === gl.WAIT_FAILED || P.layN !== N.layN) { N.due = 0; return; }
   const t0 = performance.now(), sz = P.B.w * P.B.h * 4, buf = new Uint8Array(2 * sz);
   gl.bindBuffer(gl.PIXEL_PACK_BUFFER, numPbo); gl.getBufferSubData(gl.PIXEL_PACK_BUFFER, 0, buf); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);
-  numApply(N, numChoose(numCells(buf.subarray(0, sz), buf.subarray(sz), P.B.w, P.B.h), N.free ? null : N.ink));
+  const C = numCells(buf.subarray(0, sz), buf.subarray(sz), P.B, N, N.ring || 3);
+  numApply(N, numChoose(C, N, t0), C, t0);
   N.read.ms = +(performance.now() - t0).toFixed(1);   // the main thread's share of one read
 }
 // grows a 0/1 mask by r cells (a square, as the check's MaxFilter)
@@ -251,34 +303,79 @@ function numDil(m, w, h, r) {
   return o;
 }
 const numLum = (px, n) => { const Y = new Float32Array(n); for (let i = 0; i < n; i++) { const j = i * 4; Y[i] = 0.2126 * NUM_LUT[px[j]] + 0.7152 * NUM_LUT[px[j + 1]] + 0.0722 * NUM_LUT[px[j + 2]]; } return Y; };
-// the cells of each glyph: within 3 px of its visible strokes, not on a stroke, above the land
-function numCells(pic, msk, w, h) {
-  const n = w * h, Y = numLum(pic, n), cov = new Float32Array(n), op = new Uint8Array(n), vd = new Float32Array(n), vl = new Float32Array(n);
-  const sD = new Uint8Array(n), sL = new Uint8Array(n), span = new Map(), ink = [];
+// The cells of each glyph (within r px of its visible strokes, not on a stroke, above the land), and under every one of
+// them each glyph's veil shape there, read where the measuring pass says the cell is on the text (as the GPU samples it).
+function numCells(pic, msk, B, N, r) {
+  const w = B.w, h = B.h, n = w * h, Y = numLum(pic, n), cov = new Float32Array(n), op = new Uint8Array(n);
+  const strokes = new Map(), ink = [], inkL = [], cu = new Float32Array(n), cw = new Float32Array(n);
+  // where on the text a cell is (CSS px): the pass gives it modulo 64, the layout near enough to unwrap it (rows are read
+  // bottom up)
+  const pc = N.padC / N.lay.k, ax = pc - N.scr.x + B.x + 0.5, ay = 0.6 * pc - N.scr.y + B.y + h - 0.5;
   for (let i = 0; i < n; i++) {
-    const j = i * 4, R = msk[j], o = R >= 126 ? 1 : 0, c = (R - 153 * o) / 99.45, g = Math.round(msk[j + 1] / 8);
-    cov[i] = c; op[i] = o; vd[i] = msk[j + 2] / 255; vl[i] = msk[j + 3] / 255;
+    const j = i * 4, R = msk[j], o = R >= 126 ? 1 : 0, c = (R - 153 * o) / 99.45, g0 = Math.round(msk[j + 1] / 8), g = g0 === 31 ? N.lastW : g0, x = i % w, y = (i / w) | 0;   // the chevron is read with the last word
+    cov[i] = c; op[i] = o;
+    let p = ax + x, d = msk[j + 2] / 255 * 64 - p; cu[i] = p + d - 64 * Math.round(d / 64);
+    p = ay - y; d = msk[j + 3] / 255 * 64 - p; cw[i] = p + d - 64 * Math.round(d / 64);
     if (o && c > 0.35 && g) {
-      (g < 16 ? sD : sL)[i] = 1; if (g < 16 && c > 0.9) ink.push(i);
-      const x = i % w, s = span.get(g); if (!s) span.set(g, [x, x]); else { if (x < s[0]) s[0] = x; if (x > s[1]) s[1] = x; }
+      if (c > 0.99) (g < 16 ? ink : inkL).push(i);   // pure ink, for the check
+      let s = strokes.get(g); if (!s) strokes.set(g, s = { id: g, grp: g < 16 ? 0 : 1, ix: [], x0: x, x1: x, y0: y, y1: y });
+      s.ix.push(i); if (x < s.x0) s.x0 = x; if (x > s.x1) s.x1 = x; if (y < s.y0) s.y0 = y; if (y > s.y1) s.y1 = y;
     }
   }
-  const rD = numDil(sD, w, h, 3), rL = numDil(sL, w, h, 3);
-  const list = [...span].map(([g, s]) => ({ id: g, grp: g < 16 ? 0 : 1, a: s[0] - 3, b: s[1] + 3, ix: [] }));
-  for (let i = 0; i < n; i++) {
-    if (cov[i] >= 0.1 || !op[i] || !(rD[i] || rL[i])) continue;
-    const x = i % w;
-    for (const G of list) if ((G.grp ? rL[i] : rD[i]) && x >= G.a && x <= G.b) G.ix.push(i);
+  // each glyph's ring: its own visible strokes grown by r, off the strokes, above the land
+  const list = [...strokes.values()].sort((p, q) => p.grp - q.grp || p.id - q.id);
+  for (const S of list) {
+    const X0 = Math.max(0, S.x0 - r), Y0 = Math.max(0, S.y0 - r), lw = Math.min(w - 1, S.x1 + r) - X0 + 1, lh = Math.min(h - 1, S.y1 + r) - Y0 + 1;
+    const m = new Uint8Array(lw * lh); for (const i of S.ix) m[((i / w | 0) - Y0) * lw + i % w - X0] = 1;
+    const d = numDil(m, lw, lh, r); S.ix = [];
+    for (let q = 0; q < d.length; q++) if (d[q]) { const i = (Y0 + (q / lw | 0)) * w + X0 + q % lw; if (op[i] && cov[i] < 0.1) S.ix.push(i); }
   }
-  return { Y, vd, vl, w, ink, cov, seen: [...span.keys()], glyphs: list.filter(G => G.ix.length >= 8).map(G => ({ id: G.id, grp: G.grp, ix: Int32Array.from(G.ix) })) };
+  const glyphs = list.filter(G => G.ix.length >= 8);
+  const at = new Int32Array(n).fill(-1), U = [];
+  for (const G of glyphs) { G.jx = Int32Array.from(G.ix, i => at[i] < 0 ? (at[i] = U.push(i) - 1) : at[i]); }
+  const M = Object.entries(N.gm).map(([id, m]) => [+id, m]), off = new Int32Array(U.length + 1), mh = [], mv = [];
+  for (let j = 0; j < U.length; j++) {
+    const X = cu[U[j]] - 0.5, Z = cw[U[j]] - 0.5;
+    for (const [gid, m] of M) {
+      const fx = X - m.x, fy = Z - m.y;
+      if (fx < 0 || fy < 0 || fx >= m.w - 1 || fy >= m.h - 1) continue;
+      const x0 = fx | 0, y0 = fy | 0, tx = fx - x0, ty = fy - y0, p = y0 * m.w + x0, A = m.a;
+      const v = (A[p] * (1 - tx) + A[p + 1] * tx) * (1 - ty) + (A[p + m.w] * (1 - tx) + A[p + m.w + 1] * tx) * ty;
+      if (v > 0.002) { mh.push(gid); mv.push(v); }
+    }
+    off[j + 1] = mh.length;
+  }
+  const C = { Y, cov, w, U: Int32Array.from(U), off, mh: Uint8Array.from(mh), mv: Float32Array.from(mv), glyphs, ink, inkL, seen: [...strokes.keys()] };
+  for (const G of glyphs) { G.smooth = G.grp === 1 && numSmooth(C, G); delete G.ix; }
+  return C;
 }
-// one cell's luminance under a veil of strength sn (digits) and sl (label)
-const numVy = (C, i, navy, sn, sl) => {
-  let y = C.Y[i]; const kd = sn * C.vd[i], kl = sl * C.vl[i];
-  if (navy) { y += (1 - y) * 0.9 * kd; y += (1 - y) * 0.9 * kl; } else y *= (1 - kd) * (1 - kl);
-  return y;
-};
-const numCr = (navy, y, inkY) => navy ? (y + 0.05) / ((inkY ?? NUM_INK_Y.navy) + 0.05) : ((inkY ?? 1) + 0.05) / (y + 0.05);
+// A label word is over smooth sky when, after a flat gradient fitted across its own background is taken away, the 95th
+// and 5th percentiles of what is left (luminance + 0.05) are within 1.35 of each other (point 1)
+function numSmooth(C, G) {
+  const n = G.jx.length, x0 = C.U[G.jx[0]] % C.w, y0 = (C.U[G.jx[0]] / C.w) | 0;
+  let sx = 0, sy = 0, sz = 0, sxx = 0, syy = 0, sxy = 0, sxz = 0, syz = 0;
+  for (const j of G.jx) { const i = C.U[j], x = i % C.w - x0, y = ((i / C.w) | 0) - y0, z = C.Y[i]; sx += x; sy += y; sz += z; sxx += x * x; syy += y * y; sxy += x * y; sxz += x * z; syz += y * z; }
+  const det = (a, b, c, d, e, f, g, h, k) => a * (e * k - f * h) - b * (d * k - f * g) + c * (d * h - e * g);
+  const D = det(n, sx, sy, sx, sxx, sxy, sy, sxy, syy);
+  let a = sz / n, bx = 0, by = 0;
+  if (Math.abs(D) > 1e-9) { a = det(sz, sx, sy, sxz, sxx, sxy, syz, sxy, syy) / D; bx = det(n, sz, sy, sx, sxz, sxy, sy, syz, syy) / D; by = det(n, sx, sz, sx, sxx, sxz, sy, sxy, syz) / D; }
+  if (numTmp.length < n) numTmp = new Float32Array(n * 2);
+  const mean = sz / n; let t = 0;
+  for (const j of G.jx) { const i = C.U[j]; numTmp[t++] = C.Y[i] - (a + bx * (i % C.w - x0) + by * (((i / C.w) | 0) - y0)) + mean; }
+  const lo = numKth(numTmp, n, Math.floor(0.05 * (n - 1))), hi = numKth(numTmp, n, Math.ceil(0.95 * (n - 1)));
+  return (hi + 0.05) / (Math.max(lo, 0) + 0.05) <= NUM_SMOOTH;
+}
+// one ring cell's luminance under the glyphs' veils S (by id): within each group the larger veil, never the sum; one ink
+// for both, the larger of the two; a split, the digits' veil first, then the label's (as INK draws it)
+function numVy(C, j, S, dd, ld) {
+  let kd = 0, kl = 0;
+  for (let t = C.off[j]; t < C.off[j + 1]; t++) { const h = C.mh[t], v = S[h] * C.mv[t]; if (h < 16) { if (v > kd) kd = v; } else if (v > kl) kl = v; }
+  let y = C.Y[C.U[j]];
+  if (dd === ld) { const k = Math.max(kd, kl); return dd ? y + (1 - y) * 0.9 * k : y * (1 - k); }
+  y = dd ? y + (1 - y) * 0.9 * kd : y * (1 - kd);
+  return ld ? y + (1 - y) * 0.9 * kl : y * (1 - kl);
+}
+const numCr = (dark, y, inkY) => dark ? (y + 0.05) / (inkY + 0.05) : (inkY + 0.05) / (y + 0.05);
 // the k-th smallest of a[0..n) (Hoare's selection; reorders a)
 function numKth(a, n, k) {
   let lo = 0, hi = n - 1;
@@ -289,83 +386,226 @@ function numKth(a, n, k) {
   }
   return a[k];
 }
-// the weakest glyph of a group (0 digits, 1 label) and its contrast; Ya and inkY: as drawn, instead of predicted
-function numGrp(C, grp, navy, sn, sl, Ya, inkY) {
-  let c = Infinity, at = 0;
+// one glyph's contrast: predicted under the veils S, or (Ya, inkY) as drawn
+function numGc(C, G, S, dd, ld, Ya, inkY) {
+  const dark = G.grp ? ld : dd;
+  if (numTmp.length < G.jx.length) numTmp = new Float32Array(G.jx.length * 2);
+  let n = 0;   // as drawn, a cell the ink's edge reaches (cover 0.01 to 0.1) would count the ink as background
+  for (const j of G.jx) if (!Ya) numTmp[n++] = numVy(C, j, S, dd, ld); else if (C.cov[C.U[j]] < 0.01) numTmp[n++] = Ya[C.U[j]];
+  if (n < 8) return Infinity;
+  const q = numKth(numTmp, n, dark ? Math.floor(0.05 * (n - 1)) : Math.ceil(0.95 * (n - 1)));
+  return numCr(dark, q, inkY ?? numInkY(G.grp, dd, ld));
+}
+// One way to ink it: each glyph, digits first, then the label, takes the least veil (steps of 0.02) that reaches its aim;
+// if its cap allows only the pass, the least that passes; else its cap, and it fails. The cap is 0.40, and 0.06 under a
+// label word over smooth sky, for its own veil and any neighbour's spill. Neighbours' veils change a glyph's ground (in a
+// split they fight), so it goes round until nothing moves; then every glyph is scored on the final picture.
+function numFit(C, oi) {
+  const o = NUM_OPT[oi], dd = o[0] !== 'white', ld = o[1] !== 'white', S = new Float32Array(32), cap = new Float32Array(32).fill(NUM_CAP);
+  for (const W of C.glyphs) if (W.smooth) {
+    const mx = new Float32Array(32);
+    for (const j of W.jx) for (let t = C.off[j]; t < C.off[j + 1]; t++) if (C.mv[t] > mx[C.mh[t]]) mx[C.mh[t]] = C.mv[t];
+    for (let h = 1; h < 32; h++) if (mx[h] > 0.01) cap[h] = Math.min(cap[h], NUM_CAP_SMOOTH / mx[h]);
+    cap[W.id] = Math.min(cap[W.id], NUM_CAP_SMOOTH);
+  }
+  const c = G => numGc(C, G, S, dd, ld);
+  for (let it = 0; it < 4; it++) {
+    let moved = false;
+    for (const G of C.glyphs) {
+      const aim = NUM_AIM[G.grp], s0 = S[G.id], c0 = c(G);
+      if (c0 >= aim) continue;
+      const lo0 = Math.round(s0 * 50), top = Math.floor(cap[G.id] * 50 + 1e-6);
+      if (top <= lo0) continue;
+      const cAt = m => { S[G.id] = m / 50; const v = c(G); S[G.id] = s0; return v; };
+      const least = lim => {
+        if (c0 >= lim) return lo0;
+        if (cAt(top) < lim) return -1;
+        let lo = lo0, hi = top;
+        while (hi - lo > 1) { const m = (lo + hi) >> 1; if (cAt(m) >= lim) hi = m; else lo = m; }
+        return hi;
+      };
+      let m = least(aim); if (m < 0) m = least(NUM_PASS[G.grp]); if (m < 0) m = top;
+      if (m > lo0) { S[G.id] = m / 50; moved = true; }
+    }
+    if (!moved) break;
+  }
+  const f = { oi, S, split: oi >= 2, lvl: 2, worst: Infinity, d: { c: Infinity, at: 0 }, l: { c: Infinity, at: 0 }, dSum: 0, lSum: 0, vMax: 0, score: Infinity, per: {} };
   for (const G of C.glyphs) {
-    if (G.grp !== grp) continue;
-    if (numTmp.length < G.ix.length) numTmp = new Float32Array(G.ix.length * 2);
-    let n = 0;   // as drawn, a cell the ink's edge reaches (cover 0.01 to 0.1) would count the ink as background
-    for (const i of G.ix) if (!Ya) numTmp[n++] = numVy(C, i, navy, sn, sl); else if (C.cov[i] < 0.01) numTmp[n++] = Ya[i];
-    if (n < 8) continue;
-    const q = numKth(numTmp, n, navy ? Math.floor(0.05 * (n - 1)) : Math.ceil(0.95 * (n - 1)));
-    const r = numCr(navy, q, inkY);
-    if (r < c) { c = r; at = G.id; }
+    const v = c(G), g = G.grp ? f.l : f.d;
+    f.per[G.id] = v; f.lvl = Math.min(f.lvl, v >= NUM_AIM[G.grp] ? 2 : v >= NUM_PASS[G.grp] ? 1 : 0); f.worst = Math.min(f.worst, v / NUM_PASS[G.grp]);
+    if (v < g.c) { g.c = v; g.at = G.id; }
+    if (G.grp) f.lSum += S[G.id]; else f.dSum += S[G.id];
+    f.vMax = Math.max(f.vMax, S[G.id]);
   }
-  return { c, at };
+  const Z = new Float32Array(32);
+  for (const G of C.glyphs) f.score = Math.min(f.score, numGc(C, G, Z, dd, ld) / NUM_PASS[G.grp]);
+  return f;
 }
-function numFit(C, navy) {
-  // the least strength (steps of 0.02) that reaches the aim (2), else the most veil and whether that passes (1) or not (0);
-  // more veil never lowers the contrast, so it is found by halving
-  const step = (grp, sn) => {
-    const c = s => grp ? numGrp(C, 1, navy, sn, s / 50).c : numGrp(C, 0, navy, s / 50, 0).c;
-    if (c(0) >= NUM_AIM[grp]) return [0, 2];
-    const top = c(20);
-    if (top < NUM_AIM[grp]) return [NUM_CAP, top >= NUM_PASS[grp] ? 1 : 0];
-    let lo = 0, hi = 20;
-    while (hi - lo > 1) { const m = (lo + hi) >> 1; if (c(m) >= NUM_AIM[grp]) hi = m; else lo = m; }
-    return [hi / 50, 2];
-  };
-  // a short run under the pass (point 7) is the check's flag, not part of the choice: a star or the moon behind one
-  // stroke must not swap a white that reads at 7:1 for a navy in a heavy veil
-  const [sn, ld] = step(0, 0), [sl, ll] = step(1, sn);
-  const d = numGrp(C, 0, navy, sn, sl), l = numGrp(C, 1, navy, sn, sl);
-  const score = Math.min(numGrp(C, 0, navy, 0, 0).c / 3, numGrp(C, 1, navy, 0, 0).c / 4.5);
-  return { navy, sn, sl, tot: Math.round((sn + sl) * 50) / 50, lvl: Math.min(ld, ll), d, l, score };
-}
-function numChoose(C, held) {
-  const F = [numFit(C, true), numFit(C, false)];
-  const key = f => [-f.lvl, f.tot > 0 ? 1 : 0, f.tot, -f.score];
-  const cmp = (a, b) => { const x = key(a), y = key(b); for (let i = 0; i < 4; i++) if (x[i] !== y[i]) return x[i] - y[i]; return 0; };
-  let best = F.slice().sort(cmp)[0];
-  const h = held == null ? null : F.find(f => (f.navy ? 'navy' : 'white') === held);
-  if (h && h !== best && h.lvl === 2 && best.lvl === 2 && h.tot <= best.tot + 0.10 + 1e-6) best = h;   // no flip for a cloud
-  return { best, F, C };
-}
-function numApply(N, R) {
-  const f = R.best, ink = f.navy ? 'navy' : 'white', now = performance.now();
-  if (ink !== N.ink) {   // a cut, with its veil at strength at once (a crossfade would pass through grey)
-    N.ink = ink; N.c = NUM_INK[ink].slice(); N.v = [f.sn, f.sl]; N.vt = N.v.slice(); N.vr = [0, 0];
-    numPost({ numInk: f.navy ? 'dark' : 'light' });
-  } else {
-    N.vt = [f.sn, f.sl];
-    for (let i = 0; i < 2; i++) { if (N.vt[i] >= N.v[i]) N.v[i] = N.vt[i]; else N.vr[i] = (N.v[i] - N.vt[i]) / 0.6; }
+// Point 3: one ink that passes both first, a split only when neither does. Within a tier no veil first, then the least
+// (digits, then label), then the aim over the pass. The held inks stay while they reach the aims with no more veil than
+// the other needs + 0.10; a better choice must hold 2 s before it replaces a passing one; a failing one goes at once.
+function numChoose(C, N, now) {
+  const F = [numFit(C, 0), numFit(C, 1)];
+  if (!F.some(f => f.lvl)) F.push(numFit(C, 2), numFit(C, 3));
+  const r = x => Math.round(x * 50);
+  const key = f => f.lvl ? [f.split ? 1 : 0, f.vMax > 0 ? 1 : 0, r(f.dSum), r(f.lSum), f.lvl === 2 ? 0 : 1, -f.score] : [2, -f.worst, 0, 0, 0, 0];
+  const cmp = (a, b) => { const x = key(a), y = key(b); for (let i = 0; i < x.length; i++) if (x[i] !== y[i]) return x[i] - y[i]; return 0; };
+  F.sort(cmp);
+  const best = F[0]; best.all = F;
+  if (N && N.opt != null && !N.free) {
+    const h = F.find(f => f.oi === N.opt) || numFit(C, N.opt);
+    if (h === best) { N.cand = null; return h; }
+    if (h.lvl) {
+      if (h.lvl === 2 && (!h.split || best.split) && h.vMax <= best.vMax + 0.10 + 1e-6) { N.cand = null; return h; }
+      if (N.cand !== best.oi) { N.cand = best.oi; N.candT = now; }
+      if (now - N.candT < 2000) return h;
+    }
   }
-  const g = id => (N.gn && N.gn[id]) || '';
-  const r = x => +x.toFixed(2);
-  N.read = { ink, veil: [f.sn, f.sl], lvl: f.lvl, digits: r(f.d.c), label: r(f.l.c), glyph: g(f.d.at), word: g(f.l.at),
-    raw: R.F.map(x => [x.navy ? 'navy' : 'white', r(numGrp(R.C, 0, x.navy, 0, 0).c), r(numGrp(R.C, 1, x.navy, 0, 0).c)]) };
+  if (N) N.cand = null;
+  return best;
+}
+function numApply(N, f, C, now) {
+  const cut = f.oi !== N.opt;
+  N.st.set(f.S);
+  for (let i = 0; i < 32; i++) {   // more veil at once; less eases away over 0.6 s; an ink switch is a cut, its veil at strength
+    if (cut || N.st[i] >= N.sv[i]) { N.sv[i] = N.st[i]; N.sr[i] = 0; } else N.sr[i] = (N.sv[i] - N.st[i]) / 0.6;
+  }
+  if (cut) { N.opt = f.oi; numPost({ numInk: NUM_OPT[f.oi][0] === 'white' ? 'light' : 'dark' }); }
+  numVeilTex(N);
+  const g = id => (N.gn && N.gn[id]) || '', r = x => +x.toFixed(2);
+  const veil = {}; for (const G of C.glyphs) if (f.S[G.id]) veil[g(G.id)] = r(f.S[G.id]);
+  N.read = { ink: NUM_OPT[f.oi], veil, lvl: f.lvl, digits: r(f.d.c), label: r(f.l.c), glyph: g(f.d.at), word: g(f.l.at),
+    smooth: C.glyphs.filter(G => G.smooth).map(G => g(G.id)), ring: N.ring || 3 };
   N.ready = true; N.free = false;
-  // once a second while the place is still, four times while it drifts (and just after a change)
-  const d = UV.get('uDrift'), dv = d ? d[1] : [0, 0], mv = N.dLast ? Math.abs(dv[0] - N.dLast[0]) + Math.abs(dv[1] - N.dLast[1]) : 0;
-  N.dLast = dv.slice(); N.due = now + (mv > 0.0002 || now < (N.fast || 0) ? 250 : 1000);
+  // once a second while the place is still, four times while it drifts (and just after a change); while it drifts the
+  // next read takes in the ground the strokes sweep over in 0.25 s (point 5)
+  const d = UV.get('uDrift'), dv = d ? d[1] : [0, 0];
+  const mv = N.dLast ? Math.hypot((dv[0] - N.dLast[0]) * N.pw, (dv[1] - N.dLast[1]) * N.ph) : 0, dt = Math.max(250, now - (N.tLast || 0));
+  N.dLast = dv.slice(); N.tLast = now;
+  N.ring = 3 + Math.min(6, Math.ceil(mv * 250 / dt - 0.05));
+  N.due = now + (mv > 0.05 || now < (N.fast || 0) ? 250 : 1000);
 }
-// short runs (DESIGN.md 9.6 point 7): a stretch of a stroke, about a stroke width long, whose own background (the
-// median of its tile, so one star does not count) is under
-// the pass, which the worst 5 % of a whole glyph can hide
-function numRuns(C, navy, sn, sl, grp) {
-  const out = [];
+// short runs (point 8): a stretch of a stroke, about a stroke width long, whose own background (the median of its tile,
+// so one star does not count) is under the pass, which the worst 5 % of a whole glyph can hide
+function numRuns(C, f) {
+  const o = NUM_OPT[f.oi], dd = o[0] !== 'white', ld = o[1] !== 'white', out = [];
   for (const G of C.glyphs) {
-    if (grp != null && G.grp !== grp) continue;
-    const T = G.grp ? 3 : 8, tiles = new Map();
-    for (const i of G.ix) { const key = ((i % C.w) / T | 0) * 65536 + ((i / C.w | 0) / T | 0); let a = tiles.get(key); if (!a) tiles.set(key, a = []); a.push(numVy(C, i, navy, sn, sl)); }
+    const T = G.grp ? 3 : 8, tiles = new Map(), dark = G.grp ? ld : dd, inkY = numInkY(G.grp, dd, ld);
+    for (const j of G.jx) { const i = C.U[j], key = ((i % C.w) / T | 0) * 65536 + ((i / C.w | 0) / T | 0); let a = tiles.get(key); if (!a) tiles.set(key, a = []); a.push(numVy(C, j, f.S, dd, ld)); }
     for (const a of tiles.values()) {
       if (a.length < 2 * T) continue;
       a.sort((p, q) => p - q);
-      if (numCr(navy, a[a.length >> 1]) < NUM_PASS[G.grp]) out.push(G.id);
+      if (numCr(dark, a[a.length >> 1], inkY) < NUM_PASS[G.grp]) out.push(G.id);
     }
   }
   return out;
+}
+// the veils as shown: each glyph's shape at its own strength, the larger where they overlap, into the third band in 16
+// bits (g and a the digits', b and r the label's): at 8 bits a 0.04 veil came out 2 % weaker than the check predicted
+function numVeilTex(N) {
+  const W = N.wc, H = N.hc, n = W * H, b = N.vb && N.vb.length === n * 4 ? N.vb : (N.vb = new Uint8Array(n * 4));
+  const V = N.vf && N.vf.length === 2 * n ? N.vf : (N.vf = new Float32Array(2 * n));
+  V.fill(0);
+  for (const [id, M] of Object.entries(N.gm)) {
+    const s = N.sv[id]; if (!(s > 0.001)) continue;
+    const o = M.grp ? n : 0, f = s * 255, A = M.a;
+    for (let y = Math.max(0, -M.y); y < M.h && y + M.y < H; y++) {
+      const row = o + (y + M.y) * W + M.x;
+      for (let x = Math.max(0, -M.x); x < M.w && x + M.x < W; x++) { const v = A[y * M.w + x] * f; if (v > V[row + x]) V[row + x] = v; }
+    }
+  }
+  for (let i = 0; i < n; i++) {
+    const d = V[i], l = V[n + i], dh = Math.floor(d), lh = Math.floor(l), j = i * 4;
+    b[j] = Math.min(255, Math.round((l - lh) * 256)); b[j + 1] = dh; b[j + 2] = lh; b[j + 3] = Math.min(255, Math.round((d - dh) * 256));
+  }
+  gl.activeTexture(gl.TEXTURE15); gl.bindTexture(gl.TEXTURE_2D, N.t);
+  gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+  gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 2 * N.th, W, H, gl.RGBA, gl.UNSIGNED_BYTE, b);
+}
+// Point 6, from a measuring pass: how much of each glyph's full height the land hides (a row is hidden when less than half
+// of its strokes there show), whether a glyph's identifying stroke shows (the bottom turn of 2, 3, 5, 6, 8, 9 and 0, the
+// tail of g) and whether a decimal point shows whole. mg: the land raised by mg CSS px.
+const NUM_TURN = '2356890';
+function numLandOf(N, msk, B, mg) {
+  const w = B.w, h = B.h, n = w * h, sh = new Uint8Array(n);
+  for (let x = 0; x < w; x++) {   // shown: open, and with no land within mg cells under it (rows are read bottom up)
+    let last = -1e9;
+    for (let y = 0; y < h; y++) { const i = y * w + x; if (msk[i * 4] < 126) last = y; sh[i] = y - last > mg ? 1 : 0; }
+  }
+  const G = new Map();
+  for (let i = 0; i < n; i++) {
+    const R = msk[i * 4], o = R >= 126 ? 1 : 0, c = (R - 153 * o) / 99.45, g = Math.round(msk[i * 4 + 1] / 8);
+    if (c <= 0.35 || !g) continue;
+    let e = G.get(g); if (!e) G.set(g, e = { rows: new Map() });
+    const y = h - 1 - ((i / w) | 0), rw = e.rows.get(y) || [0, 0];   // y from the top
+    rw[0]++; rw[1] += sh[i]; e.rows.set(y, rw);
+  }
+  const R = { share: 0, hid: [], turn: [], dot: false };
+  for (const [g, e] of G) {
+    const t = N.gn[g] || '', ys = [...e.rows.keys()], top = Math.min(...ys), H = Math.max(...ys) - top + 1;
+    let hid = 0; for (const [, rw] of e.rows) if (rw[1] < 0.5 * rw[0]) hid++;
+    const s = hid / H; R.share = Math.max(R.share, s); if (s > 0.2) R.hid.push(t);
+    const band = (a, b) => { let c = 0, v = 0; for (const [y, rw] of e.rows) if (y >= top + a * H && y <= top + b * H) { c += rw[0]; v += rw[1]; } return c ? v / c : 1; };
+    if ((NUM_TURN.includes(t) && band(0.70, 0.80) < 0.7) || (t.includes('g') && band(0.80, 1) < 0.7)) R.turn.push(t);
+    if (g === 15 && hid) R.dot = true;   // a decimal point: not one row of it hidden
+  }
+  R.ok = !R.hid.length && !R.turn.length && !R.dot;
+  return R;
+}
+// the same at the drift's middle and its four ends (the picture leans pl.lean across and 0.005 up and down)
+function numLand(N, pl, mg) {
+  N.toScr();
+  const B = numBox(N), msk = new Uint8Array(B.w * B.h * 4), lean = pl.lean ?? 0.012, d0 = UV.get('uDrift'), keep = d0 ? d0[1].slice() : [0, 0];
+  const R = { ok: true, share: 0, hid: [], turn: [], dot: false };
+  for (const [x, y] of [[0, 0], [-lean, -0.005], [lean, -0.005], [-lean, 0.005], [lean, 0.005]]) {
+    gl.uniform2f('uDrift', x, y);
+    numPasses(N, B, [1], [msk]);
+    const r = numLandOf(N, msk, B, mg);
+    R.share = Math.max(R.share, r.share); R.dot = R.dot || r.dot;
+    for (const t of r.hid) if (!R.hid.includes(t)) R.hid.push(t);
+    for (const t of r.turn) if (!R.turn.includes(t)) R.turn.push(t);
+    if (!r.ok) R.ok = false;
+  }
+  gl.uniform2f('uDrift', keep[0], keep[1]);
+  return R;
+}
+// The number's foot sinks 0.18 of the digits' height behind the skyline. Where the land rises higher under a glyph, the
+// whole number lifts in whole CSS px until it keeps the land rules at every drift position, by at most its sink; if even
+// that can't, the placement fails (the check's defect). Set once per place, value, size and screen: it never steps up and
+// down while the place drifts.
+const numLiftMemo = new Map();
+function numLift(N, pl, mg, report) {
+  const base = N.r[1], max = Math.floor(N.sink * N.lay.nH / N.lay.k);
+  const key = [pl.prefix, N.o.label, N.o.parts.map(p => p.t ?? p.u).join('|'), N.lay.px, N.lay.fs, innerWidth, innerHeight, mg || 0].join('/');
+  let hit = numLiftMemo.get(key);
+  if (!hit) {
+    const at = l => { N.r[1] = base - l * N.px1; return numLand(N, pl, mg || 0).ok; };
+    hit = { L: 0, fail: false };
+    if (!at(0)) {
+      if (!at(max)) hit = { L: max, fail: true };
+      else { let lo = 0, hi = max; while (hi - lo > 1) { const m = (lo + hi) >> 1; if (at(m)) hi = m; else lo = m; } hit.L = hi; }
+    }
+    numLiftMemo.set(key, hit);
+  }
+  N.lift = hit.L; N.placeFail = hit.fail; N.r[1] = base - hit.L * N.px1; N.toScr();
+  if (report && !hit.land) hit.land = numLand(N, pl, mg || 0);   // the check's record of the land rules where it stands
+  N.land = hit.land;
+}
+// Point 5: the page's own small lights stay clear of the text's box. Called as the page sets a place's moon: stars and
+// moving lights none within 12 dp of the box (and 2 dp for a star's own size), fading back over 3 dp; the moon moved along
+// its own height to the side with more free sky, 12 dp clear (24 dp of the chevron), and kept there for the place and hour.
+function numMoon(mx, my, R, P, hr) {
+  const N = window.__numKeepN || window.__numS;
+  if (!N || !N.kr || PLACES[(N.place || 0) % PLACES.length] !== P) { gl.uniform2f('uNumKa', 0, 1); return mx; }
+  const r = N.r, kr = N.kr, dw = N.lay.k * N.pu, dh = N.lay.k * N.pv;   // one dp across and up, in the picture
+  const x0 = r[0] + kr[0] * N.pu, x1 = r[0] + kr[2] * N.pu, y0 = r[1] + kr[1] * N.pv, y1 = r[1] + kr[3] * N.pv;
+  gl.uniform4f('uNumK', x0 - 14 * dw, y0 - 14 * dh, x1 + 14 * dw, y1 + 14 * dh); gl.uniform2f('uNumKa', 1, 3 * dh);
+  const rw = R / (P.day.w / P.day.h), L = x0 - 12 * dw - rw, Rt = x1 + 24 * dw + rw, key = P.prefix + '|' + Math.floor(hr);
+  N.moon = N.moon || {};
+  if (N.moon[key] == null && mx > L && mx < Rt && my + R > y0 - 12 * dh && my - R < y1 + 12 * dh)
+    N.moon[key] = N.pvis[1] - x1 > x0 - N.pvis[0] ? 1 : -1;
+  const side = N.moon[key];
+  return side > 0 ? Math.max(mx, Rt) : side < 0 ? Math.min(mx, L) : mx;
 }
 // Paints the laid-out text into the top half of the texture. \`from\` is the previous text of each part while rolling,
 // \`e\` how far the roll is (0..1): only the digits that changed move, inside the digits' own band.
@@ -398,47 +638,65 @@ function numChev(g, L, grow, style) {
   g.letterSpacing = '0px'; g.strokeStyle = style; g.lineWidth = 1.8 * s + 2 * grow; g.lineCap = 'round'; g.lineJoin = 'round';
   g.beginPath(); g.moveTo(c.x, c.y); g.lineTo(c.x + 3.2 * s, c.y + 3.6 * s); g.lineTo(c.x, c.y + 7.2 * s); g.stroke();
 }
-// The bottom half: each glyph's id where its strokes are (a little grown, so the nearest texel of a stroke has it), and
-// the two veils: the strokes grown 9 px and blurred 9 px for the digits, grown 5 px and blurred 4 px for the label.
+// The second band: each glyph's id where its strokes are (a little grown, so the nearest texel of a stroke has it): every
+// digit and unit its own (1..14), a decimal point 15, every label word 16..30, the chevron 31 (it takes the label's ink).
+// And each glyph's veil shape (point 4) at one texel per CSS px, for the third band: its strokes grown 9 dp and blurred
+// sigma 9 for a digit, grown 5 and sigma 4 for a label word (the chevron goes with the last word).
 function numAux(N) {
   const cv = N.cv, W = cv.width, H = cv.height, L = N.lay, k = L.k;
-  const mk = () => { const c = document.createElement('canvas'); c.width = W; c.height = H; return c; };
-  if (!N.ac || N.ac.width !== W || N.ac.height !== H) { N.ac = mk(); N.gc = mk(); }
-  const a = N.ac.getContext('2d', { willReadFrequently: true }), g = N.gc.getContext('2d');
-  const grown = (items, r, chev) => {
-    g.clearRect(0, 0, W, H); g.fillStyle = g.strokeStyle = '#fff'; g.lineJoin = 'round'; g.lineWidth = 2 * r * k;
-    for (const it of items) { g.font = it.font; g.letterSpacing = it.ls + 'px'; g.strokeText(it.text, it.x, it.y); g.fillText(it.text, it.x, it.y); }
-    if (chev && L.chev) numChev(g, L, r * k, '#fff');
-  };
-  const veil = (r, s) => { a.clearRect(0, 0, W, H); a.filter = 'blur(' + (s * k) + 'px)'; a.drawImage(N.gc, 0, 0); a.filter = 'none'; return a.getImageData(0, 0, W, H).data; };
-  const dig = L.items.filter(it => it.i >= 0), lab = L.items.filter(it => it.i < 0);
-  grown(dig, 9, false); const vD = veil(9, 9);
-  grown(lab, 5, true); const vL = veil(5, 4);
-  // ids: every digit and unit its own glyph (1..14), a decimal point 15, every label word (16..30)
-  a.clearRect(0, 0, W, H); a.lineJoin = 'round'; a.lineWidth = 1.5 * k; N.gn = {};
-  let idD = 1, idL = 16;
-  const put = (text, font, ls, x, y, id) => { a.font = font; a.letterSpacing = ls + 'px'; a.fillStyle = a.strokeStyle = 'rgb(' + id * 8 + ',0,0)'; a.strokeText(text, x, y); a.fillText(text, x, y); N.gn[id] = text; };
-  for (const it of dig) {
-    if (!it.big) { put(it.text, it.font, 0, it.x, it.y, Math.min(14, idD++)); continue; }
+  if (!N.ac || N.ac.width !== W || N.ac.height !== H) { N.ac = document.createElement('canvas'); N.ac.width = W; N.ac.height = H; }
+  const a = N.ac.getContext('2d', { willReadFrequently: true });
+  a.clearRect(0, 0, W, H); a.lineJoin = 'round'; a.lineWidth = 1.5 * k;
+  const gl0 = []; let idD = 1, idL = 16;
+  const put = (text, font, ls, x, y, id, grp) => { a.font = font; a.letterSpacing = ls + 'px'; a.fillStyle = a.strokeStyle = 'rgb(' + id * 8 + ',0,0)'; a.strokeText(text, x, y); a.fillText(text, x, y); gl0.push({ id, grp, text, font, ls, x, y }); };
+  for (const it of L.items.filter(it => it.i >= 0)) {
+    if (!it.big) { put(it.text, it.font, 0, it.x, it.y, Math.min(14, idD++), 0); continue; }
     a.font = it.font; a.letterSpacing = it.ls + 'px'; let x = it.x;
     for (const ch of it.text) {
       const w = a.measureText(ch).width, dot = ch === '.' || ch === ',';
-      put(ch, it.font, it.ls, x, it.y, dot ? 15 : Math.min(14, idD++));
+      put(ch, it.font, it.ls, x, it.y, dot ? 15 : Math.min(14, idD++), 0);
       x += w;
     }
   }
-  for (const it of lab) {
+  for (const it of L.items.filter(it => it.i < 0)) {
     a.font = it.font; a.letterSpacing = '0px'; let i = 0;
     for (const word of it.text.split(' ')) {
       const x = it.x + a.measureText(it.text.slice(0, i)).width; i += word.length + 1;
-      if (word && word !== '·') put(word, it.font, 0, x, it.y, Math.min(30, idL++));
+      if (word && word !== '·') put(word, it.font, 0, x, it.y, Math.min(30, idL++), 1);
     }
   }
+  if (L.chev) { numChev(a, L, 0.75 * k, 'rgb(248,0,0)'); const w = gl0.filter(g => g.grp).pop(); if (w) w.chev = true; }
   const ids = a.getImageData(0, 0, W, H).data, out = new Uint8Array(W * H * 4);
-  for (let i = 0; i < out.length; i += 4) { out[i] = ids[i + 3] ? ids[i] : 0; out[i + 1] = vD[i + 3]; out[i + 2] = vL[i + 3]; }
+  for (let i = 0; i < out.length; i += 4) out[i] = ids[i + 3] ? ids[i] : 0;
   gl.activeTexture(gl.TEXTURE15); gl.bindTexture(gl.TEXTURE_2D, N.t);
   gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
   gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, H, W, H, gl.RGBA, gl.UNSIGNED_BYTE, out);
+  N.gn = {}; for (const g of gl0) N.gn[g.id] = g.text;
+  N.lastW = Math.max(0, ...gl0.filter(g => g.grp).map(g => g.id));
+  // the veil shapes, each in its own small box on the text (CSS px)
+  const s = N.mc || (N.mc = document.createElement('canvas')), t = N.mt || (N.mt = document.createElement('canvas'));
+  N.gm = {};
+  for (const g of gl0) {
+    const r = g.grp ? 5 : 9, sig = g.grp ? 4 : 9, e = r + 3 * sig + 2;
+    let sg = s.getContext('2d'); sg.setTransform(1, 0, 0, 1, 0, 0); sg.font = g.font; sg.letterSpacing = g.ls + 'px';
+    const m = sg.measureText(g.text);
+    let x0 = (g.x - m.actualBoundingBoxLeft) / k - e, x1 = (g.x + m.actualBoundingBoxRight) / k + e;
+    let y0 = (g.y - m.actualBoundingBoxAscent) / k - e, y1 = (g.y + m.actualBoundingBoxDescent) / k + e;
+    if (g.chev) { const c = L.chev, cs = L.fs * k; x1 = Math.max(x1, (c.x + 3.2 * cs) / k + e); y0 = Math.min(y0, c.y / k - e); y1 = Math.max(y1, (c.y + 7.2 * cs) / k + e); }
+    x0 = Math.floor(x0); y0 = Math.floor(y0);
+    const w = Math.ceil(x1) - x0, h = Math.ceil(y1) - y0;
+    s.width = t.width = w; s.height = t.height = h;
+    sg = s.getContext('2d'); sg.setTransform(1 / k, 0, 0, 1 / k, -x0, -y0);
+    sg.font = g.font; sg.letterSpacing = g.ls + 'px'; sg.fillStyle = sg.strokeStyle = '#fff'; sg.lineJoin = 'round'; sg.lineWidth = 2 * r * k;
+    sg.strokeText(g.text, g.x, g.y); sg.fillText(g.text, g.x, g.y);
+    if (g.chev) numChev(sg, L, r * k, '#fff');
+    const tg = t.getContext('2d', { willReadFrequently: true });
+    tg.clearRect(0, 0, w, h); tg.filter = 'blur(' + sig + 'px)'; tg.drawImage(s, 0, 0); tg.filter = 'none';
+    const d = tg.getImageData(0, 0, w, h).data, A = new Float32Array(w * h);
+    for (let i = 0; i < A.length; i++) A[i] = d[i * 4 + 3] / 255;
+    N.gm[g.id] = { x: x0, y: y0, w, h, a: A, grp: g.grp };
+  }
+  if (N.sv) numVeilTex(N);
 }
 // where each part of the text goes, at digits \`px\` and label scale \`fs\` (canvas pixels, \`k\` per CSS pixel)
 function numPlace(o, g, k, pad, px, fs, fN, fU, fL) {
@@ -478,9 +736,10 @@ function numLayout(o, cur, ok, pl, tx) {
   const fN = (ok[0] ? 'AvenNum, ' : '200 ') + 'system-ui, sans-serif', fU = (ok[1] ? 'AvenUnit, ' : '') + 'system-ui, sans-serif', fL = (ok[2] ? 'AvenLabel, ' : '500 ') + 'system-ui, sans-serif';
   const cv = cur ? cur.cv : document.createElement('canvas'), g = cv.getContext('2d');
   const pad = 46 * k;   // room for the veil
-  // the digits at \`px\` and the label at \`fs\`, each a size down if it would run past the screen's right margin (16 px)
+  // the digits at \`px\` (a place's own size where it has one) and the label at \`fs\`, each a size down if it would run past
+  // the screen's right margin (16 px)
   const avail = (innerWidth - (o.left ?? 16) - 16) * k;
-  let px = o.px ?? 168, fs = o.fs ?? 1, L;
+  let px = Math.min(o.px ?? 168, o.noCap ? Infinity : NUM_PX[pl.prefix] ?? Infinity), fs = o.fs ?? 1, L;
   for (let pass = 0; pass < 3; pass++) {
     L = numPlace(o, g, k, pad, px, fs, fN, fU, fL);
     const wN = L.x - pad, wL = L.chev ? L.chev.x + 6 * fs * k - pad : 0;
@@ -493,13 +752,15 @@ function numLayout(o, cur, ok, pl, tx) {
   const rolls = from && from.some((t, i) => t !== (o.parts[i].t ?? o.parts[i].u));
   if (!rolls) { cv.width = Math.ceil(right + pad); cv.height = Math.ceil(top + nA + pad); }
   else { cv.width = Math.max(cv.width, Math.ceil(right + pad)); }   // while rolling, never narrower than the old text
-  const N = cur || { t: gl.createTexture(), cv, rise: { x: 0, v: 0 }, c: NUM_INK.white.slice(), ink: null, v: [0, 0], vt: [0, 0], vr: [0, 0], ready: false, layN: 0 };
+  const N = cur || { t: gl.createTexture(), cv, rise: { x: 0, v: 0 }, opt: null, sv: new Float32Array(32), st: new Float32Array(32), sr: new Float32Array(32), ready: false, layN: 0 };
   N.o = o; N.skyless = !!pl.skyless; N.leaving = false; N.next = null; N.op = o.op ?? 1;
-  N.lay = { k, fs, px, items, chev, top, nH: nA };
+  N.lay = { k, fs, px, items, chev, top, nH: nA }; N.padC = pad; N.sink = o.sink ?? 0.18;
+  // three bands: the text; its glyphs' ids; the veils at one texel per CSS px
+  const wc = Math.ceil(cv.width / k), hc = Math.ceil(cv.height / k) + 1;
   gl.activeTexture(gl.TEXTURE15); gl.bindTexture(gl.TEXTURE_2D, N.t);
-  if (N.tw !== cv.width || N.th !== cv.height) {   // the text above, its ids and veils below
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, cv.width, cv.height * 2, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
-    N.tw = cv.width; N.th = cv.height;
+  if (N.tw !== cv.width || N.th !== cv.height) {
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, cv.width, cv.height * 2 + hc, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+    N.tw = cv.width; N.th = cv.height; N.tt = cv.height * 2 + hc; N.wc = wc; N.hc = hc;
   }
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
@@ -516,7 +777,7 @@ function numLayout(o, cur, ok, pl, tx) {
   const toScrX = p => ((p + pan[0] - 0.5) * Z * ia / sa + 0.5) * innerWidth;
   const hz = pl.hz, toScrY = p => ((p + pan[1] - hz) * Z + hz) * innerHeight;
   const x0 = o.left != null ? toPicX(o.left - pad / k) : (o.x ?? 0.5 - pan[0]) - cv.width / 2 * u;
-  const foot = (NUM_SKYLINE[pl.prefix] ?? pl.hz) + (o.sink ?? 0.18) * nA * v;   // sink: the share of the digits behind the land
+  const foot = (NUM_SKYLINE[pl.prefix] ?? pl.hz) + N.sink * nA * v;   // sink: the share of the digits behind the land
   N.r = [x0, foot - (top + nA) * v, cv.width * u, cv.height * v];
   N.h = nA * v * 1.05; if (N.drop == null) N.drop = N.h; if (N.vis == null) N.vis = 0;
   N.toScr = () => {
@@ -524,36 +785,13 @@ function numLayout(o, cur, ok, pl, tx) {
     const sy0 = toScrY(N.r[1] + pad * 0.6 * v), sy1 = toScrY(N.r[1] + N.r[3] - pad * v);
     N.scr = { x: sx0, y: sy0, w: sx1 - sx0, h: sy1 - sy0, lab: ml ? (lA + lD + lGap + pad * 0.4) / k : 0 };
   };
-  N.toScr(); N.px1 = k * v; N.liftMax = 0.6 * nA / k;   // a CSS pixel up, in the picture; the most it may rise
+  N.toScr(); N.px1 = k * v;   // a CSS pixel up, in the picture
+  // for the lights (point 5): the text's box on the canvas (label top to the digits' foot, chevron included), the picture's
+  // size of a canvas pixel, and the part of the picture on screen; for the drift: the picture's size in CSS px
+  N.kr = [pad, pad, right, top + nA]; N.pu = u; N.pv = v; N.pvis = [toPicX(0), toPicX(innerWidth)];
+  N.pw = innerHeight * Z * ia; N.ph = innerHeight * Z;
   N.layN++; N.due = 0; N.fast = performance.now() + 1500; N.pend = null;   // a new layout: read at once
   return N;
-}
-// A decimal point must show (DESIGN.md 9.6 point 1): sunk with the digits' foot it hid behind the land and "102.5" read
-// "1025". So a number with one rises by the least whole CSS pixels that show the point and the 3 px around it above the
-// land, and 3 more for the drift, at most 0.6 of the digits' height. Read once, at layout, with the measuring pass.
-function numDotShown(N) {
-  N.toScr();
-  const B = numBox(N), n = B.w * B.h, msk = new Uint8Array(n * 4);
-  numPasses(N, B, [1], [msk]);
-  const dot = new Uint8Array(n), cov = new Float32Array(n); let seen = 0, all = 0;
-  for (let i = 0; i < n; i++) {
-    const R = msk[i * 4], o = R >= 126 ? 1 : 0, c = (R - 153 * o) / 99.45; cov[i] = c;
-    if (c > 0.35 && Math.round(msk[i * 4 + 1] / 8) === 15) { dot[i] = 1; all++; seen += o; }
-  }
-  if (!all || seen < all) return false;
-  const near = numDil(dot, B.w, B.h, 3); let rn = 0, ro = 0;
-  for (let i = 0; i < n; i++) if (near[i] && cov[i] < 0.1) { rn++; if (msk[i * 4] >= 126) ro++; }
-  return ro >= 0.98 * rn;
-}
-function numLift(N) {
-  const base = N.r[1]; N.lift = 0;
-  if (!Object.values(N.gn).some(t => t === '.' || t === ',')) return;
-  const at = l => { N.r[1] = base - l * N.px1; return numDotShown(N); };
-  let lo = 0, hi = Math.ceil(N.liftMax);
-  if (at(0)) { N.lift = 0; }
-  else if (!at(hi)) { N.lift = hi; }
-  else { while (hi - lo > 1) { const m = (lo + hi) >> 1; if (at(m)) hi = m; else lo = m; } N.lift = Math.min(Math.ceil(N.liftMax), hi + 3); }
-  N.r[1] = base - N.lift * N.px1; N.toScr();
 }
 window.__num = async o => {   // places number (see the app's plugins/placesHome.js)
   const cur = window.__numS;
@@ -565,7 +803,7 @@ window.__num = async o => {   // places number (see the app's plugins/placesHome
   const ok = await numFaces();
   const at = (fixed && fixed.place != null ? fixed.place : state.at || 0) % PLACES.length;
   const N = numLayout(o, cur, ok, PLACES[at], ready(at));
-  numLift(N);
+  numLift(N, PLACES[at]);
   N.place = state.at || 0;
   window.__numS = N;
   const s = N.scr;
@@ -573,28 +811,40 @@ window.__num = async o => {   // places number (see the app's plugins/placesHome
   return { r: N.r, scr: N.scr, fonts: ok };
 };
 // Test only (the DESIGN.md 9.6 check): after window.__set(...) has drawn a still frame, lays out each number as the home
-// would and reads it as the home does. Per number: the ink, its veil, the contrast predicted and as drawn (the ink's own
-// luminance taken off its strokes), the weakest glyph and word, the short runs, and both inks' raw contrast.
+// would (its lift, the lights kept clear) and reads it as the home does, then measures the frame as drawn. Per number:
+// the inks, each glyph's veil, the contrast predicted and as drawn (the ink's own luminance taken off its strokes), the
+// veil drawn under a smooth word, the land rules at the drift's ends, the short runs, and every way to ink it.
+// spec.margin: the land raised that many CSS px (the size search); spec.noCap: the size asked for, not the place's own.
 window.__numCheck = async specs => {
-  const ok = await numFaces(), at = (fixed && fixed.place != null ? fixed.place : state.at || 0) % PLACES.length, out = [];
+  const ok = await numFaces(), at = (fixed && fixed.place != null ? fixed.place : state.at || 0) % PLACES.length, pl = PLACES[at], out = [];
   for (const o of specs) {
-    const N = numLayout(o, null, ok, PLACES[at], ready(at));
-    numLift(N);
-    const B = numBox(N), n = B.w * B.h, sz = n * 4, pic = new Uint8Array(sz), msk = new Uint8Array(sz), act = new Uint8Array(sz);
+    const N = numLayout(o, null, ok, pl, ready(at)); N.place = at;
+    numLift(N, pl, o.margin, true);
+    window.__numKeepN = N; gNow = [0, 0, 0]; frame(performance.now()); gl.finish();   // the frame drawn with its lights kept clear
+    const B = numBox(N), n = B.w * B.h, sz = n * 4, pic = new Uint8Array(sz), msk = new Uint8Array(sz), act = new Uint8Array(sz), vei = new Uint8Array(sz);
     numPasses(N, B, [0, 1], [pic, msk]);
-    const R = numChoose(numCells(pic, msk, B.w, B.h), null), f = R.best, C = R.C;
-    N.ink = f.navy ? 'navy' : 'white'; N.c = NUM_INK[N.ink].slice(); N.v = [f.sn, f.sl];
-    numPasses(N, B, [2], [act]);
-    const Ya = numLum(act, n), ys = C.ink.map(i => Ya[i]).sort((p, q) => p - q), inkY = ys.length ? ys[ys.length >> 1] : NUM_INK_Y[N.ink];
-    const dA = numGrp(C, 0, f.navy, 0, 0, Ya, inkY), lA = numGrp(C, 1, f.navy, 0, 0, Ya, inkY);
-    const lab = C.glyphs.filter(G => G.grp === 1).flatMap(G => [...G.ix].map(i => C.Y[i]));
-    const mean = lab.reduce((p, q) => p + q, 0) / (lab.length || 1), sd = Math.sqrt(lab.reduce((p, q) => p + (q - mean) * (q - mean), 0) / (lab.length || 1));
-    const g = id => N.gn[id] || '', r = x => +x.toFixed(2);
-    out.push({ ink: N.ink, veil: [f.sn, f.sl], lvl: f.lvl, digits: r(f.d.c), label: r(f.l.c), glyph: g(f.d.at), word: g(f.l.at),
-      lift: N.lift, hidden: Object.keys(N.gn).map(Number).filter(id => !C.seen.includes(id)).map(g), drawn: [r(dA.c), r(lA.c)], drawnAt: [g(dA.at), g(lA.at)], inkY: +inkY.toFixed(4), runs: numRuns(C, f.navy, f.sn, f.sl).map(g), labelSd: +sd.toFixed(4),
-      raw: R.F.map(x => [x.navy ? 'navy' : 'white', r(numGrp(C, 0, x.navy, 0, 0).c), r(numGrp(C, 1, x.navy, 0, 0).c), x.sn, x.sl, x.lvl]) });
+    const C = numCells(pic, msk, B, N, 3), f = numChoose(C, null, 0), op = NUM_OPT[f.oi], dd = op[0] !== 'white', ld = op[1] !== 'white';
+    numApply(N, f, C, performance.now());
+    numPasses(N, B, [2, 3], [act, vei]);
+    const Ya = numLum(act, n), med = a => { a = a.map(i => Ya[i]).sort((p, q) => p - q); return a[a.length >> 1]; };
+    const inkY = [C.ink.length >= 12 ? med(C.ink) : numInkY(0, dd, ld), C.inkL.length >= 12 ? med(C.inkL) : numInkY(1, dd, ld)];
+    const g = id => N.gn[id] || '', r = x => +(+x).toFixed(3), glyphs = {};
+    let under = [], smoothV = 0;
+    for (const G of C.glyphs) {
+      const pred = f.per[G.id], drawn = numGc(C, G, null, dd, ld, Ya, inkY[G.grp]);
+      if (drawn < NUM_PASS[G.grp]) under.push(g(G.id));
+      let vmx = 0; if (G.smooth) for (const j of G.jx) { const i = C.U[j] * 4; vmx = Math.max(vmx, vei[i], vei[i + 1]); }
+      if (G.smooth) smoothV = Math.max(smoothV, vmx / 255);
+      glyphs[G.id] = [g(G.id), r(f.S[G.id]), r(pred), r(drawn), G.smooth ? 1 : 0];
+    }
+    const land = N.land;
+    out.push({ ink: op, lvl: f.lvl, vmax: r(f.vMax), under, smoothV: r(smoothV), glyphs: Object.values(glyphs),
+      land: { share: r(land.share), hid: land.hid, turn: land.turn, dot: land.dot, fail: !!N.placeFail }, lift: N.lift, px: N.lay.px,
+      hidden: Object.keys(N.gn).map(Number).filter(id => !C.seen.includes(id)).map(g), inkY: inkY.map(r), runs: numRuns(C, f).map(g),
+      fits: f.all.map(x => [x.oi, x.lvl, r(x.dSum), r(x.lSum), r(x.vMax), r(x.worst)]) });
     gl.deleteTexture(N.t);
   }
+  window.__numKeepN = null;
   return out;
 };
 // The page's state lives inside its own closure, so the app reaches it through these. \`__scene\`: which place (by its
@@ -650,6 +900,18 @@ function patchPlaces(html) {
     .replace(ANCHORS.fc, () => 'vec2 fc = gl_FragCoord.xy * (1.0 + uMeas.z) + uMeas.xy;')
     .replace(ANCHORS.post, () => POST + ANCHORS.post)
     .replace(ANCHORS.ink, () => INK + ANCHORS.ink)
+    .replace(ANCHORS.keep, () => KEEP + ANCHORS.keep)
+    // no star in the number's box, and no shooting star or train lamp crossing it
+    .replace(ANCHORS.stars, () => ANCHORS.stars + '\n    st *= numKeep(p);')
+    .replace(ANCHORS.meteor, () => ANCHORS.meteor.replace(';', ' * numKeep(iA);'))
+    .replace(ANCHORS.train, () => ANCHORS.train + '\n  float kH = numKeep(hp), kT = numKeep(tp);')
+    .replace(ANCHORS.trainHead, () => ANCHORS.trainHead + ' * kH')
+    .replace(ANCHORS.trainTail, () => ANCHORS.trainTail.replace(';', ' * kT;'))
+    .replace(ANCHORS.lampF, () => ANCHORS.lampF + ' * kH')
+    .replace(ANCHORS.lampR, () => ANCHORS.lampR + ' * kT')
+    // the moon moves along its own height to the side with more free sky
+    .replace(ANCHORS.moonX, () => ANCHORS.moonX.replace('const', 'let'))
+    .replace(ANCHORS.moonR, () => ANCHORS.moonR + '\n    mx = numMoon(mx, my, R, P, hourNow);')
     .replace(ANCHORS.draw, () => DRAW)
     .replace(ANCHORS.mips, () => 'if (pl.wet || window.__frostS) { gl.activeTexture(gl.TEXTURE14);')
     .replace(ANCHORS.api, () => API + ANCHORS.api)

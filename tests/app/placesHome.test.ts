@@ -20,6 +20,15 @@ const STUB = [
   '  const orbitAmt = sm(-4, -6.5, sp.el) * sm(0, 0.29, fly);',
   "  f('uFly', fly); f('uTime', T);",
   '  col += (h12(fc + fract(T) * 97.0) - 0.5) * (3.0 / 255.0);',
+  // the page's small lights, which keep clear of the number
+  'vec3 starCol(float bv) {',
+  '    vec3 st = realStars(p, sd, mlim, fP) * gStarK * skyK * airK;',
+  '  float sky = meteorAt((iA - A) * px, t, sd) * smoothstep(0.3, 0.7, m.r);',
+  '  float gh = length((p - hp) * asp), gt = length((p - tp) * asp);',
+  '  glow = vec3(1.0) * gh * (0.12 + 0.9 * dusk) + vec3(1.0) * gt * 0.6 * (0.1 + 0.9 * dusk);',
+  '  c = mix(c, vec3(1.0), lampF * (0.5 + 0.5 * dusk)); c = mix(c, vec3(0.8), lampR * (0.35 + 0.65 * dusk));',
+  '    const mx = 0.5 + P.lit * Math.abs(mp.az - 180) / 110;',
+  '    const R = 0.0118 / P.zoom;',
 ].join('\n');
 
 describe('places home patch', () => {
@@ -42,13 +51,33 @@ describe('places home patch', () => {
     const out = patchPlaces(STUB);
     // the measuring passes map each small cell to its screen pixel; on screen (uMeas 0) fc is the pixel itself
     expect(out).toContain('vec2 fc = gl_FragCoord.xy * (1.0 + uMeas.z) + uMeas.xy;');
-    expect(out).toContain('const NUM_AIM = [3.3, 4.8], NUM_PASS = [3.0, 4.5], NUM_CAP = 0.40;');
-    expect(out).toContain("navy: [13 / 255, 26 / 255, 44 / 255], white: [1, 1, 1]");
-    expect(out).toContain("gl.uniform4f('uNumC', N.c[0], N.c[1], N.c[2], 1);");
+    expect(out).toContain('const NUM_AIM = [3.3, 4.8], NUM_PASS = [3.0, 4.5], NUM_CAP = 0.40, NUM_CAP_SMOOTH = 0.06, NUM_SMOOTH = 1.35;');
+    // the label's dark ink is a deeper navy; one ink for both first, a split only as the fallback
+    expect(out).toContain('navy: [13 / 255, 26 / 255, 44 / 255], deep: [2 / 255, 5 / 255, 11 / 255], white: [1, 1, 1]');
+    expect(out).toContain("const NUM_OPT = [['navy', 'deep'], ['white', 'white'], ['navy', 'white'], ['white', 'deep']];");
+    expect(out).toContain("gl.uniform4f('uNumC', c[0], c[1], c[2], 1); gl.uniform4f('uNumL', l[0], l[1], l[2], 1);");
     expect(out).not.toContain('uNumG');
     expect(out).toContain('window.__numCheck = async specs =>');
-    // its ink and veil go on after the weather and the grade, which would turn white ink grey
-    expect(out.indexOf('col = mix(col, uNumC.rgb, numA);')).toBeGreaterThan(out.indexOf('col = weather('));
+    // its inks and veils go on after the weather and the grade, which would turn white ink grey
+    expect(out.indexOf('col = mix(col, mix(uNumC.rgb, uNumL.rgb, numL), numA);')).toBeGreaterThan(out.indexOf('col = weather('));
+    // a place whose land rises through the number has its own size
+    expect(out).toMatch(/NUM_PX = \{"fa":\d{3}\}/);
+  });
+
+  it("keeps the page's stars, moon and moving lights clear of the number (9.6 point 5)", () => {
+    const out = patchPlaces(STUB);
+    // declared before use: the uniforms, then numKeep, then the stars that call it
+    expect(out.indexOf('uniform vec4 uNumK;')).toBeLessThan(out.indexOf('float numKeep(vec2 p)'));
+    expect(out.indexOf('float numKeep(vec2 p)')).toBeLessThan(out.indexOf('st *= numKeep(p);'));
+    expect(out).toContain('smoothstep(0.3, 0.7, m.r) * numKeep(iA);');
+    expect(out).toContain('float kH = numKeep(hp), kT = numKeep(tp);');
+    expect(out).toContain('gh * (0.12 + 0.9 * dusk) * kH');
+    expect(out).toContain('0.6 * (0.1 + 0.9 * dusk) * kT;');
+    expect(out).toContain('lampF * (0.5 + 0.5 * dusk) * kH');
+    expect(out).toContain('lampR * (0.35 + 0.65 * dusk) * kT');
+    // the moon moves along its own height, after its place and radius are known
+    expect(out).toContain('let mx = 0.5 + P.lit');
+    expect(out.indexOf('const R = 0.0118 / P.zoom;')).toBeLessThan(out.indexOf('mx = numMoon(mx, my, R, P, hourNow);'));
   });
 
   it("gives the home a 1.5 s melt and leaves the page's own flight as it was", () => {
