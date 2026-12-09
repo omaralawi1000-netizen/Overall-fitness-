@@ -10,6 +10,7 @@ const { patchPlaces } = createRequire(import.meta.url)('../../src/native/plugins
 const PAGE = 'C:/Users/Omara/Documents/Projects/Aven/Development/home-wallpaper/home/places/aven_home_places.html';
 const STUB = [
   'uniform sampler2D uScene;',
+  '  vec2 fc = gl_FragCoord.xy;',
   '  col = weather(col, fc, iA, dA);',
   '  use(PQ); gl.bindFramebuffer(gl.FRAMEBUFFER, target); gl.drawArrays(gl.TRIANGLES, 0, 3);',
   '    if (pl.wet) { gl.activeTexture(gl.TEXTURE14); gl.generateMipmap(gl.TEXTURE_2D); }',
@@ -18,6 +19,7 @@ const STUB = [
   '  const melt = B === A ? 0 : Math.min(1, Math.max(0, (fly - 0.35) / 0.33));',
   '  const orbitAmt = sm(-4, -6.5, sp.el) * sm(0, 0.29, fly);',
   "  f('uFly', fly); f('uTime', T);",
+  '  col += (h12(fc + fract(T) * 97.0) - 0.5) * (3.0 / 255.0);',
 ].join('\n');
 
 describe('places home patch', () => {
@@ -34,6 +36,19 @@ describe('places home patch', () => {
     expect(out).toContain('gl.bindTexture(gl.TEXTURE_2D, numPrev);');
     expect(out).toContain('if (pl.wet || window.__frostS)');
     expect(out).toContain('"al":0.456');
+  });
+
+  it('keeps the number readable by DESIGN.md 9.6: measured off screen, solid inks, a veil instead of a glow', () => {
+    const out = patchPlaces(STUB);
+    // the measuring passes map each small cell to its screen pixel; on screen (uMeas 0) fc is the pixel itself
+    expect(out).toContain('vec2 fc = gl_FragCoord.xy * (1.0 + uMeas.z) + uMeas.xy;');
+    expect(out).toContain('const NUM_AIM = [3.3, 4.8], NUM_PASS = [3.0, 4.5], NUM_CAP = 0.40;');
+    expect(out).toContain("navy: [13 / 255, 26 / 255, 44 / 255], white: [1, 1, 1]");
+    expect(out).toContain("gl.uniform4f('uNumC', N.c[0], N.c[1], N.c[2], 1);");
+    expect(out).not.toContain('uNumG');
+    expect(out).toContain('window.__numCheck = async specs =>');
+    // its ink and veil go on after the weather and the grade, which would turn white ink grey
+    expect(out.indexOf('col = mix(col, uNumC.rgb, numA);')).toBeGreaterThan(out.indexOf('col = weather('));
   });
 
   it("gives the home a 1.5 s melt and leaves the page's own flight as it was", () => {

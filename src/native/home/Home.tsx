@@ -7,7 +7,7 @@
 // Built 9 Dec as a feel test on the emulator: it runs on the made-up Thursday of tests/home/story.test.ts (feel.ts),
 // not on his data. Long-press the date for the next moment of the day; long-press You for Danish. Not approved.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { AppState, Image, StyleSheet, View, useWindowDimensions, type TextLayoutEvent } from 'react-native';
+import { AppState, Image, PixelRatio, StyleSheet, View, useWindowDimensions, type TextLayoutEvent } from 'react-native';
 import Animated, {
   interpolateColor, useAnimatedStyle, useReducedMotion, useSharedValue, withSpring, withTiming, type SharedValue,
 } from 'react-native-reanimated';
@@ -48,12 +48,13 @@ const WORDS = {
 /** The whole line as one paragraph (its breaks and the sentences a large text size dropped), for the Coach. */
 const flat = (line: string) => line.replace(/ \| |\n/g, ' ').replace(/ {2,}/g, ' ').trim();
 
-/** The story's number as the page draws it: digits and units apart ("5 h 50" is [5][h][50]); durations a size down. */
+/** The story's number as the page draws it: digits and units apart ("5 h 50" is [5][h][50]); durations a size down;
+ *  its label at the phone's text size, as far as the home's other text goes (1.3). */
 function numSpec(n: NonNullable<Shown['num']>) {
   const parts: NumPart[] = n.value.split(/[\s ]+/).filter(Boolean).map((x) => (/^[\d.,:]+$/.test(x) ? { t: x } : { u: x }));
   if (n.unit) parts.push({ u: n.unit });
   const digits = parts.filter((p) => 't' in p).length;
-  return { parts, label: n.label, px: digits > 1 ? 150 : 168, left: SIZE.side };
+  return { parts, label: n.label, px: digits > 1 ? 150 : 168, left: SIZE.side, fs: Math.min(PixelRatio.getFontScale(), 1.3) };
 }
 
 export function Home() {

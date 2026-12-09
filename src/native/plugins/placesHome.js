@@ -9,8 +9,9 @@
 //    It rises from behind the skyline, sinks back when it leaves and rolls only the digits that change (DESIGN.md 9.4).
 //    It stays readable by DESIGN.md 9.6: the picture right around each digit and label word is read with the number
 //    hidden, and the ink (solid navy or white) that needs the least veil is chosen; the veil is the place itself toned
-//    under the strokes (lifted for navy, deepened for white), only where the ink still misses its aim. All of it before
-//    the weather and the film grade, so those fall on it too.
+//    under the strokes (lifted for navy, deepened for white), only where the ink still misses its aim. The land, the
+//    weather's light and the place's colour reach it through the picture it stands in; its ink and veil go on after the
+//    film grade, so they stay what the check measured (see INK).
 // 2. The frost under the horizon (DESIGN.md 2): the picture melts into a blur that grows towards the bottom, live, from
 //    the scene the page has just drawn (its own mip levels), so it never lags or slides like a blurred still would.
 // 3. The melt after a workout (DESIGN.md 9.4): the next place opens out of this one in 1.5 s under the same sky and
@@ -39,6 +40,7 @@ const ANCHORS = {
   melt: 'const melt = B === A ? 0 : Math.min(1, Math.max(0, (fly - 0.35) / 0.33));',
   uFly: "f('uFly', fly);",
   orbit: 'const orbitAmt = sm(-4, -6.5, sp.el) *',
+  ink: '  col += (h12(fc + fract(T) * 97.0) - 0.5) * (3.0 / 255.0);',
 };
 
 const UNIFORMS = `uniform sampler2D uNumT;          // places number: top half its text (alpha); bottom half per text pixel the glyph's id
@@ -64,6 +66,7 @@ const POST = `  if (uFrost.y > 0.0) {   // home frost: the scene blurred more an
       }
     }
   }
+  float numA = 0.0, numKd = 0.0, numKl = 0.0;   // places number: its ink's cover and its veils here, drawn at the end
   if (uNum.x > 0.0) {   // places number: behind the land, at this pixel's own line of sight into the picture
     // with nothing in front (no sky) it is read at the picture point without the depth's line of sight, so the trunks'
     // depth steps don't tear it apart
@@ -73,30 +76,35 @@ const POST = `  if (uFrost.y > 0.0) {   // home frost: the scene blurred more an
     // a place with no sky (the beech forest) has trunks at every depth: they would cut the number and its label
     // apart, so there it stands in front, in the mist
     float open = !inR ? 0.0 : uNum.z > 0.5 ? 1.0 : smoothstep(0.35, 0.85, texture(uAM, iA).r);
+    vec4 ax = vec4(0.0), av = vec4(0.0);
+    if (inR) {
+      ivec2 ts = textureSize(uNumT, 0); int th = ts.y / 2;
+      ax = texelFetch(uNumT, clamp(ivec2(nt * vec2(ts.x, th)), ivec2(0), ivec2(ts.x - 1, th - 1)) + ivec2(0, th), 0);   // its glyph
+      av = textureLod(uNumT, vec2(nt.x, 0.5 + 0.5 * nt.y), 0.0);   // the veils (g, b)
+    }
     if (uNum.y > 0.5) {   // the measuring pass (DESIGN.md 9.6): not how the text looks, but where it is
       vec4 m = vec4(0.0);
-      if (inR) {
-        ivec2 ts = textureSize(uNumT, 0); int th = ts.y / 2;
-        vec4 ax = texelFetch(uNumT, clamp(ivec2(nt * vec2(ts.x, th)), ivec2(0), ivec2(ts.x - 1, th - 1)) + ivec2(0, th), 0);
-        vec4 av = textureLod(uNumT, vec2(nt.x, 0.5 + 0.5 * nt.y), 0.0);
-        float a = textureLod(uNumT, vec2(nt.x, 0.5 * nt.y), 0.0).a;
-        m = vec4(step(0.5, open) * 0.5 + 0.49 * a, ax.r, av.g, av.b);   // shown above the land; text; glyph; the veils
-      }
+      if (inR) m = vec4(step(0.5, open) * 0.6 + 0.39 * textureLod(uNumT, vec2(nt.x, 0.5 * nt.y), 0.0).a, ax.r, av.g, av.b);   // seen; text; glyph; veils
       o = m; return;
     }
-    if (inR) {
+    if (inR) {   // kept for the end of the pass (see INK)
       float w = open * uNum.x;
-      vec4 av = texture(uNumT, vec2(nt.x, 0.5 + 0.5 * nt.y));
-      float kd = uNumV.x * av.g * w, kl = uNumV.y * av.b * w;
-      if (kd + kl > 0.0) {   // the veil: the place itself toned in linear light, following the letters
-        vec3 L = numLin(max(col, 0.0));
-        if (uNumV.z > 0.5) { L += max(1.0 - L, 0.0) * 0.9 * kd; L += max(1.0 - L, 0.0) * 0.9 * kl; }   // navy: lifted
-        else L *= (1.0 - kd) * (1.0 - kl);                                                               // white: deepened
-        col = numSrgb(L);
-      }
-      col = mix(col, uNumC.rgb, texture(uNumT, vec2(nt.x, 0.5 * nt.y)).a * uNumC.a * w);
+      numKd = uNumV.x * av.g * w; numKl = uNumV.y * av.b * w;
+      numA = texture(uNumT, vec2(nt.x, 0.5 * nt.y)).a * uNumC.a * w;
     }
   }
+`;
+
+// The number's veil and ink go on last, after the weather and the film grade (only the grain comes after): drawn before
+// them, the forest's mist turned white ink a grey of luminance 0.65, and the grade bent the veil away from what the check
+// had worked out. So the inks are what DESIGN.md 9.6 says (solid navy and white), and the veil is what the check predicts.
+const INK = `  if (numKd + numKl > 0.0) {   // the veil: the place itself toned in linear light, following the letters
+    vec3 L = numLin(max(col, 0.0));
+    if (uNumV.z > 0.5) { L += max(1.0 - L, 0.0) * 0.9 * numKd; L += max(1.0 - L, 0.0) * 0.9 * numKl; }   // navy: lifted
+    else L *= (1.0 - numKd) * (1.0 - numKl);                                                               // white: deepened
+    col = numSrgb(L);
+  }
+  col = mix(col, uNumC.rgb, numA);
 `;
 
 // Unit 11 holds the night plate, which only the scene pass reads; it is lent to the number for the finishing pass and
@@ -247,7 +255,7 @@ function numCells(pic, msk, w, h) {
   const n = w * h, Y = numLum(pic, n), cov = new Float32Array(n), op = new Uint8Array(n), vd = new Float32Array(n), vl = new Float32Array(n);
   const sD = new Uint8Array(n), sL = new Uint8Array(n), span = new Map(), ink = [];
   for (let i = 0; i < n; i++) {
-    const j = i * 4, R = msk[j], o = R >= 128 ? 1 : 0, c = (R - 128 * o) / 125, g = Math.round(msk[j + 1] / 8);
+    const j = i * 4, R = msk[j], o = R >= 126 ? 1 : 0, c = (R - 153 * o) / 99.45, g = Math.round(msk[j + 1] / 8);
     cov[i] = c; op[i] = o; vd[i] = msk[j + 2] / 255; vl[i] = msk[j + 3] / 255;
     if (o && c > 0.35 && g) {
       (g < 16 ? sD : sL)[i] = 1; if (g < 16 && c > 0.9) ink.push(i);
@@ -261,7 +269,7 @@ function numCells(pic, msk, w, h) {
     const x = i % w;
     for (const G of list) if ((G.grp ? rL[i] : rD[i]) && x >= G.a && x <= G.b) G.ix.push(i);
   }
-  return { Y, vd, vl, w, ink, glyphs: list.filter(G => G.ix.length >= 8).map(G => ({ id: G.id, grp: G.grp, ix: Int32Array.from(G.ix) })) };
+  return { Y, vd, vl, w, ink, cov, seen: [...span.keys()], glyphs: list.filter(G => G.ix.length >= 8).map(G => ({ id: G.id, grp: G.grp, ix: Int32Array.from(G.ix) })) };
 }
 // one cell's luminance under a veil of strength sn (digits) and sl (label)
 const numVy = (C, i, navy, sn, sl) => {
@@ -270,33 +278,56 @@ const numVy = (C, i, navy, sn, sl) => {
   return y;
 };
 const numCr = (navy, y, inkY) => navy ? (y + 0.05) / ((inkY ?? NUM_INK_Y.navy) + 0.05) : ((inkY ?? 1) + 0.05) / (y + 0.05);
+// the k-th smallest of a[0..n) (Hoare's selection; reorders a)
+function numKth(a, n, k) {
+  let lo = 0, hi = n - 1;
+  while (lo < hi) {
+    const p = a[(lo + hi) >> 1]; let i = lo, j = hi;
+    while (i <= j) { while (a[i] < p) i++; while (a[j] > p) j--; if (i <= j) { const t = a[i]; a[i] = a[j]; a[j] = t; i++; j--; } }
+    if (k <= j) hi = j; else if (k >= i) lo = i; else return a[k];
+  }
+  return a[k];
+}
 // the weakest glyph of a group (0 digits, 1 label) and its contrast; Ya and inkY: as drawn, instead of predicted
 function numGrp(C, grp, navy, sn, sl, Ya, inkY) {
   let c = Infinity, at = 0;
   for (const G of C.glyphs) {
     if (G.grp !== grp) continue;
-    const n = G.ix.length; if (numTmp.length < n) numTmp = new Float32Array(n * 2);
-    for (let k = 0; k < n; k++) numTmp[k] = Ya ? Ya[G.ix[k]] : numVy(C, G.ix[k], navy, sn, sl);
-    const s = numTmp.subarray(0, n).sort(), q = navy ? s[Math.floor(0.05 * (n - 1))] : s[Math.ceil(0.95 * (n - 1))];
+    if (numTmp.length < G.ix.length) numTmp = new Float32Array(G.ix.length * 2);
+    let n = 0;   // as drawn, a cell the ink's edge reaches (cover 0.01 to 0.1) would count the ink as background
+    for (const i of G.ix) if (!Ya) numTmp[n++] = numVy(C, i, navy, sn, sl); else if (C.cov[i] < 0.01) numTmp[n++] = Ya[i];
+    if (n < 8) continue;
+    const q = numKth(numTmp, n, navy ? Math.floor(0.05 * (n - 1)) : Math.ceil(0.95 * (n - 1)));
     const r = numCr(navy, q, inkY);
     if (r < c) { c = r; at = G.id; }
   }
   return { c, at };
 }
 function numFit(C, navy) {
-  const step = (grp, sn) => {   // the least strength that reaches the aim (2), else the pass (1, at the most veil), else 0
-    let lvl = 0;
-    for (let s = 0; s <= 20; s++) {
-      const v = s / 50, c = grp ? numGrp(C, 1, navy, sn, v).c : numGrp(C, 0, navy, v, 0).c;
-      if (c >= NUM_AIM[grp]) return [v, 2];
-      if (!lvl && c >= NUM_PASS[grp]) lvl = 1;
-    }
-    return [NUM_CAP, lvl];
+  // the least strength (steps of 0.02) that reaches the aim (2), else the most veil and whether that passes (1) or not (0);
+  // more veil never lowers the contrast, so it is found by halving
+  const step = (grp, sn) => {
+    const c = s => grp ? numGrp(C, 1, navy, sn, s / 50).c : numGrp(C, 0, navy, s / 50, 0).c;
+    if (c(0) >= NUM_AIM[grp]) return [0, 2];
+    const top = c(20);
+    if (top < NUM_AIM[grp]) return [NUM_CAP, top >= NUM_PASS[grp] ? 1 : 0];
+    let lo = 0, hi = 20;
+    while (hi - lo > 1) { const m = (lo + hi) >> 1; if (c(m) >= NUM_AIM[grp]) hi = m; else lo = m; }
+    return [hi / 50, 2];
   };
-  const [sn, ld] = step(0, 0), [sl, ll] = step(1, sn);
+  // then no short run under the pass (point 7): more veil if more veil clears it, else the run stands and the ink only
+  // ranks as passing
+  const clear = (grp, sn, sl, set) => {
+    if (!numRuns(C, navy, sn, sl, grp).length) return [grp ? sl : sn, true];
+    if (numRuns(C, navy, grp ? sn : NUM_CAP, grp ? NUM_CAP : 0, grp).length) return [grp ? sl : sn, false];
+    for (let v = Math.round((grp ? sl : sn) * 50) + 1; v <= 20; v++) if (!numRuns(C, navy, grp ? sn : v / 50, grp ? v / 50 : 0, grp).length) return [v / 50, true];
+    return [NUM_CAP, true];
+  };
+  let [sn, ld] = step(0, 0), okD; [sn, okD] = clear(0, sn, 0);
+  let [sl, ll] = step(1, sn), okL; [sl, okL] = clear(1, sn, sl);
   const d = numGrp(C, 0, navy, sn, sl), l = numGrp(C, 1, navy, sn, sl);
   const score = Math.min(numGrp(C, 0, navy, 0, 0).c / 3, numGrp(C, 1, navy, 0, 0).c / 4.5);
-  return { navy, sn, sl, tot: Math.round((sn + sl) * 50) / 50, lvl: Math.min(ld, ll), d, l, score };
+  return { navy, sn, sl, tot: Math.round((sn + sl) * 50) / 50, lvl: Math.min(ld, ll, okD && okL ? 2 : 1), d, l, score };
 }
 function numChoose(C, held) {
   const F = [numFit(C, true), numFit(C, false)];
@@ -327,15 +358,16 @@ function numApply(N, R) {
 }
 // short runs (DESIGN.md 9.6 point 7): a stretch of a stroke, about a stroke width long, whose own background is under
 // the pass, which the worst 5 % of a whole glyph can hide
-function numRuns(C, f) {
+function numRuns(C, navy, sn, sl, grp) {
   const out = [];
   for (const G of C.glyphs) {
+    if (grp != null && G.grp !== grp) continue;
     const T = G.grp ? 3 : 8, tiles = new Map();
-    for (const i of G.ix) { const key = ((i % C.w) / T | 0) * 65536 + ((i / C.w | 0) / T | 0); let a = tiles.get(key); if (!a) tiles.set(key, a = []); a.push(numVy(C, i, f.navy, f.sn, f.sl)); }
+    for (const i of G.ix) { const key = ((i % C.w) / T | 0) * 65536 + ((i / C.w | 0) / T | 0); let a = tiles.get(key); if (!a) tiles.set(key, a = []); a.push(numVy(C, i, navy, sn, sl)); }
     for (const a of tiles.values()) {
       if (a.length < 2 * T) continue;
       a.sort((p, q) => p - q);
-      if (numCr(f.navy, a[f.navy ? Math.floor(a.length * 0.25) : Math.ceil(a.length * 0.75) - 1]) < NUM_PASS[G.grp]) out.push(G.id);
+      if (numCr(navy, a[navy ? Math.floor(a.length * 0.25) : Math.ceil(a.length * 0.75) - 1]) < NUM_PASS[G.grp]) out.push(G.id);
     }
   }
   return out;
@@ -387,14 +419,18 @@ function numAux(N) {
   const dig = L.items.filter(it => it.i >= 0), lab = L.items.filter(it => it.i < 0);
   grown(dig, 9, false); const vD = veil(9, 9);
   grown(lab, 5, true); const vL = veil(5, 4);
-  // ids: every digit, decimal point and unit its own glyph (1..15), every label word (16..30)
+  // ids: every digit and unit its own glyph (1..14), a decimal point 15, every label word (16..30)
   a.clearRect(0, 0, W, H); a.lineJoin = 'round'; a.lineWidth = 1.5 * k; N.gn = {};
   let idD = 1, idL = 16;
   const put = (text, font, ls, x, y, id) => { a.font = font; a.letterSpacing = ls + 'px'; a.fillStyle = a.strokeStyle = 'rgb(' + id * 8 + ',0,0)'; a.strokeText(text, x, y); a.fillText(text, x, y); N.gn[id] = text; };
   for (const it of dig) {
-    if (!it.big) { put(it.text, it.font, 0, it.x, it.y, Math.min(15, idD++)); continue; }
+    if (!it.big) { put(it.text, it.font, 0, it.x, it.y, Math.min(14, idD++)); continue; }
     a.font = it.font; a.letterSpacing = it.ls + 'px'; let x = it.x;
-    for (const ch of it.text) { const w = a.measureText(ch).width; put(ch, it.font, it.ls, x, it.y, Math.min(15, idD++)); x += w; }
+    for (const ch of it.text) {
+      const w = a.measureText(ch).width, dot = ch === '.' || ch === ',';
+      put(ch, it.font, it.ls, x, it.y, dot ? 15 : Math.min(14, idD++));
+      x += w;
+    }
   }
   for (const it of lab) {
     a.font = it.font; a.letterSpacing = '0px'; let i = 0;
@@ -409,13 +445,9 @@ function numAux(N) {
   gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
   gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, H, W, H, gl.RGBA, gl.UNSIGNED_BYTE, out);
 }
-// Lays the text out (fonts loaded), sizes its texture, and places it in the picture. \`cur\`: the number already shown,
-// whose changed digits will roll.
-function numLayout(o, cur, ok, pl, tx) {
-  const k = Math.min(3, window.devicePixelRatio || 2), px = o.px ?? 168, uPx = Math.round(px * 0.17), fs = o.fs ?? 1;
-  const fN = (ok[0] ? 'AvenNum, ' : '200 ') + 'system-ui, sans-serif', fU = (ok[1] ? 'AvenUnit, ' : '') + 'system-ui, sans-serif', fL = (ok[2] ? 'AvenLabel, ' : '500 ') + 'system-ui, sans-serif';
-  const cv = cur ? cur.cv : document.createElement('canvas'), g = cv.getContext('2d');
-  const pad = 46 * k;   // room for the veil
+// where each part of the text goes, at digits \`px\` and label scale \`fs\` (canvas pixels, \`k\` per CSS pixel)
+function numPlace(o, g, k, pad, px, fs, fN, fU, fL) {
+  const uPx = Math.round(px * 0.17);
   const fontN = (px * k) + 'px ' + fN, fontU = (uPx * k) + 'px ' + fU, fontL = (15.5 * fs * k) + 'px ' + fL, lsN = -0.06 * px * k;
   g.font = fontN; g.letterSpacing = lsN + 'px';
   const nA = g.measureText('0123456789').actualBoundingBoxAscent;
@@ -436,20 +468,39 @@ function numLayout(o, cur, ok, pl, tx) {
       x += m.width + (i < o.parts.length - 1 ? 0.6 * uPx * k : 0);   // room before the next digits ("5 h 50")
     }
   });
-  let chev = null, right = x;
+  let chev = null;
   if (ml) {
     const lx = pad + 8 * k;
     items.push({ i: -1, big: false, text: o.label, font: fontL, ls: 0, x: lx, y: pad + lA });
     chev = { x: lx + ml.width + 7 * fs * k, y: pad + lA - 8.4 * fs * k };
-    right = Math.max(right, chev.x + 6 * fs * k);
   }
+  return { items, chev, top, nA, ml, lA, lD, lGap, x };
+}
+// Lays the text out (fonts loaded), sizes its texture, and places it in the picture. \`cur\`: the number already shown,
+// whose changed digits will roll.
+function numLayout(o, cur, ok, pl, tx) {
+  const k = Math.min(3, window.devicePixelRatio || 2);
+  const fN = (ok[0] ? 'AvenNum, ' : '200 ') + 'system-ui, sans-serif', fU = (ok[1] ? 'AvenUnit, ' : '') + 'system-ui, sans-serif', fL = (ok[2] ? 'AvenLabel, ' : '500 ') + 'system-ui, sans-serif';
+  const cv = cur ? cur.cv : document.createElement('canvas'), g = cv.getContext('2d');
+  const pad = 46 * k;   // room for the veil
+  // the digits at \`px\` and the label at \`fs\`, each a size down if it would run past the screen's right margin (16 px)
+  const avail = (innerWidth - (o.left ?? 16) - 16) * k;
+  let px = o.px ?? 168, fs = o.fs ?? 1, L;
+  for (let pass = 0; pass < 3; pass++) {
+    L = numPlace(o, g, k, pad, px, fs, fN, fU, fL);
+    const wN = L.x - pad, wL = L.chev ? L.chev.x + 6 * fs * k - pad : 0;
+    if (wN <= avail + 1 && wL <= avail + 1) break;
+    if (wN > avail) px = Math.floor(px * avail / wN * 0.99);
+    if (wL > avail) fs = fs * avail / wL * 0.99;
+  }
+  const { items, chev, top, nA, ml, lA, lD, lGap } = L, right = Math.max(L.x, chev ? chev.x + 6 * fs * k : 0);
   const from = cur ? cur.o.parts.map(p => p.t ?? p.u) : null;
   const rolls = from && from.some((t, i) => t !== (o.parts[i].t ?? o.parts[i].u));
   if (!rolls) { cv.width = Math.ceil(right + pad); cv.height = Math.ceil(top + nA + pad); }
   else { cv.width = Math.max(cv.width, Math.ceil(right + pad)); }   // while rolling, never narrower than the old text
   const N = cur || { t: gl.createTexture(), cv, rise: { x: 0, v: 0 }, c: NUM_INK.white.slice(), ink: null, v: [0, 0], vt: [0, 0], vr: [0, 0], ready: false, layN: 0 };
   N.o = o; N.skyless = !!pl.skyless; N.leaving = false; N.next = null; N.op = o.op ?? 1;
-  N.lay = { k, fs, items, chev, top, nH: nA };
+  N.lay = { k, fs, px, items, chev, top, nH: nA };
   gl.activeTexture(gl.TEXTURE15); gl.bindTexture(gl.TEXTURE_2D, N.t);
   if (N.tw !== cv.width || N.th !== cv.height) {   // the text above, its ids and veils below
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, cv.width, cv.height * 2, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
@@ -473,11 +524,41 @@ function numLayout(o, cur, ok, pl, tx) {
   const foot = (NUM_SKYLINE[pl.prefix] ?? pl.hz) + (o.sink ?? 0.18) * nA * v;   // sink: the share of the digits behind the land
   N.r = [x0, foot - (top + nA) * v, cv.width * u, cv.height * v];
   N.h = nA * v * 1.05; if (N.drop == null) N.drop = N.h; if (N.vis == null) N.vis = 0;
-  const sx0 = toScrX(N.r[0] + pad * u), sx1 = toScrX(N.r[0] + N.r[2] - pad * u);
-  const sy0 = toScrY(N.r[1] + pad * 0.6 * v), sy1 = toScrY(N.r[1] + N.r[3] - pad * v);
-  N.scr = { x: sx0, y: sy0, w: sx1 - sx0, h: sy1 - sy0, lab: ml ? (lA + lD + lGap + pad * 0.4) / k : 0 };
+  N.toScr = () => {
+    const sx0 = toScrX(N.r[0] + pad * u), sx1 = toScrX(N.r[0] + N.r[2] - pad * u);
+    const sy0 = toScrY(N.r[1] + pad * 0.6 * v), sy1 = toScrY(N.r[1] + N.r[3] - pad * v);
+    N.scr = { x: sx0, y: sy0, w: sx1 - sx0, h: sy1 - sy0, lab: ml ? (lA + lD + lGap + pad * 0.4) / k : 0 };
+  };
+  N.toScr(); N.px1 = k * v; N.liftMax = 0.6 * nA / k;   // a CSS pixel up, in the picture; the most it may rise
   N.layN++; N.due = 0; N.fast = performance.now() + 1500; N.pend = null;   // a new layout: read at once
   return N;
+}
+// A decimal point must show (DESIGN.md 9.6 point 1): sunk with the digits' foot it hid behind the land and "102.5" read
+// "1025". So a number with one rises by the least whole CSS pixels that show the point and the 3 px around it above the
+// land, and 3 more for the drift, at most 0.6 of the digits' height. Read once, at layout, with the measuring pass.
+function numDotShown(N) {
+  N.toScr();
+  const B = numBox(N), n = B.w * B.h, msk = new Uint8Array(n * 4);
+  numPasses(N, B, [1], [msk]);
+  const dot = new Uint8Array(n), cov = new Float32Array(n); let seen = 0, all = 0;
+  for (let i = 0; i < n; i++) {
+    const R = msk[i * 4], o = R >= 126 ? 1 : 0, c = (R - 153 * o) / 99.45; cov[i] = c;
+    if (c > 0.35 && Math.round(msk[i * 4 + 1] / 8) === 15) { dot[i] = 1; all++; seen += o; }
+  }
+  if (!all || seen < all) return false;
+  const near = numDil(dot, B.w, B.h, 3); let rn = 0, ro = 0;
+  for (let i = 0; i < n; i++) if (near[i] && cov[i] < 0.1) { rn++; if (msk[i * 4] >= 126) ro++; }
+  return ro >= 0.98 * rn;
+}
+function numLift(N) {
+  const base = N.r[1]; N.lift = 0;
+  if (!Object.values(N.gn).some(t => t === '.' || t === ',')) return;
+  const at = l => { N.r[1] = base - l * N.px1; return numDotShown(N); };
+  let lo = 0, hi = Math.ceil(N.liftMax);
+  if (at(0)) { N.lift = 0; }
+  else if (!at(hi)) { N.lift = hi; }
+  else { while (hi - lo > 1) { const m = (lo + hi) >> 1; if (at(m)) hi = m; else lo = m; } N.lift = Math.min(Math.ceil(N.liftMax), hi + 3); }
+  N.r[1] = base - N.lift * N.px1; N.toScr();
 }
 window.__num = async o => {   // places number (see the app's plugins/placesHome.js)
   const cur = window.__numS;
@@ -489,6 +570,7 @@ window.__num = async o => {   // places number (see the app's plugins/placesHome
   const ok = await numFaces();
   const at = (fixed && fixed.place != null ? fixed.place : state.at || 0) % PLACES.length;
   const N = numLayout(o, cur, ok, PLACES[at], ready(at));
+  numLift(N);
   N.place = state.at || 0;
   window.__numS = N;
   const s = N.scr;
@@ -502,6 +584,7 @@ window.__numCheck = async specs => {
   const ok = await numFaces(), at = (fixed && fixed.place != null ? fixed.place : state.at || 0) % PLACES.length, out = [];
   for (const o of specs) {
     const N = numLayout(o, null, ok, PLACES[at], ready(at));
+    numLift(N);
     const B = numBox(N), n = B.w * B.h, sz = n * 4, pic = new Uint8Array(sz), msk = new Uint8Array(sz), act = new Uint8Array(sz);
     numPasses(N, B, [0, 1], [pic, msk]);
     const R = numChoose(numCells(pic, msk, B.w, B.h), null), f = R.best, C = R.C;
@@ -513,7 +596,7 @@ window.__numCheck = async specs => {
     const mean = lab.reduce((p, q) => p + q, 0) / (lab.length || 1), sd = Math.sqrt(lab.reduce((p, q) => p + (q - mean) * (q - mean), 0) / (lab.length || 1));
     const g = id => N.gn[id] || '', r = x => +x.toFixed(2);
     out.push({ ink: N.ink, veil: [f.sn, f.sl], lvl: f.lvl, digits: r(f.d.c), label: r(f.l.c), glyph: g(f.d.at), word: g(f.l.at),
-      drawn: [r(dA.c), r(lA.c)], drawnAt: [g(dA.at), g(lA.at)], inkY: +inkY.toFixed(4), runs: numRuns(C, f).map(g), labelSd: +sd.toFixed(4),
+      lift: N.lift, hidden: Object.keys(N.gn).map(Number).filter(id => !C.seen.includes(id)).map(g), drawn: [r(dA.c), r(lA.c)], drawnAt: [g(dA.at), g(lA.at)], inkY: +inkY.toFixed(4), runs: numRuns(C, f.navy, f.sn, f.sl).map(g), labelSd: +sd.toFixed(4),
       raw: R.F.map(x => [x.navy ? 'navy' : 'white', r(numGrp(C, 0, x.navy, 0, 0).c), r(numGrp(C, 1, x.navy, 0, 0).c)]) });
     gl.deleteTexture(N.t);
   }
@@ -571,6 +654,7 @@ function patchPlaces(html) {
     // screen pixel it stands for; on screen (uMeas all 0) nothing changes
     .replace(ANCHORS.fc, () => 'vec2 fc = gl_FragCoord.xy * (1.0 + uMeas.z) + uMeas.xy;')
     .replace(ANCHORS.post, () => POST + ANCHORS.post)
+    .replace(ANCHORS.ink, () => INK + ANCHORS.ink)
     .replace(ANCHORS.draw, () => DRAW)
     .replace(ANCHORS.mips, () => 'if (pl.wet || window.__frostS) { gl.activeTexture(gl.TEXTURE14);')
     .replace(ANCHORS.api, () => API + ANCHORS.api)

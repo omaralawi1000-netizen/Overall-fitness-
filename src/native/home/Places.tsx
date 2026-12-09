@@ -19,7 +19,7 @@ const AndroidWebView = WebView as unknown as ComponentType<AndroidWebViewProps &
 
 /** One part of the number: digits (`t`) or a unit (`u`), so "5 h 50" is [5][h][50]. */
 export type NumPart = { t: string } | { u: string };
-export interface NumSpec { parts: NumPart[]; label: string; px: number; left: number }
+export interface NumSpec { parts: NumPart[]; label: string; px: number; left: number; fs?: number }
 export interface NumRect { x: number; y: number; w: number; h: number }
 /** The melt to the next place after a workout (DESIGN.md 9.4). */
 export const MELT_MS = 1500;
