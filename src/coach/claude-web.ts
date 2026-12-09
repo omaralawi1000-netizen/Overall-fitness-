@@ -33,16 +33,17 @@ export function jsonSchema(s: any): any {
   return out;
 }
 
-/** The cached parts (= `systemBlocks`): rules and knowledge, then this person's facts; this message's cards are never cached. */
+/** The cached parts (= `systemBlocks`): rules and knowledge, then this person's facts; this message's cards and evidence (off by default) are never cached. */
 export function systemBlocks(system: string) {
   const parts: string[] = [];
   let rest = system;
-  for (const cut of [/\n\nFACTS \(computed/, /\n\nPLAYBOOKS \(/]) {
+  // the cards and the evidence entries both change with every message, so they form one uncached tail
+  for (const cut of [/\n\nFACTS \(computed/, /\n\n(?:PLAYBOOKS|EVIDENCE) \(/]) {
     const i = rest.search(cut);
     if (i > 0) { parts.push(rest.slice(0, i)); rest = rest.slice(i); }
   }
   parts.push(rest);
-  const cards = parts.length > 1 && /^\n\nPLAYBOOKS \(/.test(parts.at(-1)!);
+  const cards = parts.length > 1 && /^\n\n(?:PLAYBOOKS|EVIDENCE) \(/.test(parts.at(-1)!);
   return parts.map((text, i) => (cards && i === parts.length - 1 ? { type: 'text', text } : { type: 'text', text, cache_control: { type: 'ephemeral' } }));
 }
 

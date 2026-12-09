@@ -11,6 +11,7 @@ import { apply, check, didLines, readProposal, type Did, type Proposal } from '.
 import type { Tier } from './route';
 import { renderFacts, sheetNumbers, type FactSheet } from './facts';
 import { KNOWLEDGE, renderKnowledge, type Guideline } from './knowledge';
+import { EVIDENCE_HEAD, pickEvidenceForConversation, renderEvidence } from './evidence';
 import { LEAN_PLAYBOOK_HEAD, PLAYBOOK_HEAD, pickForConversation, renderPlaybooks, type Playbook } from './playbooks';
 import { aboutFood, asksFor, corrects, fence, gate, saysNotTo, type UntrustedSource } from './untrusted';
 import { newId } from '../engine/util';
@@ -166,12 +167,23 @@ export function factsFor(sheet: FactSheet, convo: CoachTurn[]): FactSheet {
   return sheet.findings.some((f) => f.id === 'low-food-log') ? { ...sheet, findings: sheet.findings.filter((f) => f.id !== 'low-food-log') } : sheet;
 }
 
-export function coachRequest(sheet: FactSheet, convo: CoachTurn[], o: { voice?: boolean; rules?: string; tier?: Tier; leanCards?: boolean } = {}): CoachRequest {
+/**
+ * The evidence entries a request carries (draft, docs/coach/EVIDENCE.md): only with `evidence: true`, which nothing in the
+ * app sets yet, so the live Coach is unchanged. Picked like the cards: from what the person said just now, never from a
+ * pasted page or a notice.
+ */
+export function evidenceFor(convo: CoachTurn[]) {
+  const said = convo.filter((t) => t.role === 'person' && !t.notice).map((t) => t.text);
+  return convo.at(-1)?.role === 'person' && !convo.at(-1)?.notice ? pickEvidenceForConversation(said) : [];
+}
+
+export function coachRequest(sheet: FactSheet, convo: CoachTurn[], o: { voice?: boolean; rules?: string; tier?: Tier; leanCards?: boolean; evidence?: boolean } = {}): CoachRequest {
   const cards = cardsFor(convo);
+  const found = o.evidence ? evidenceFor(convo) : [];
   const head = o.leanCards ? LEAN_PLAYBOOK_HEAD : PLAYBOOK_HEAD;
   // the same for every person first (rules, knowledge), then this person's facts, then this message's cards: each part is a
   // longer-lived prompt-cache prefix than the next, so most of the prompt is read from cache at a tenth of the price
-  const system = [o.rules ?? rulesFor(o.tier), `KNOWLEDGE (general guidelines; cite with "sources", never in the text):\n${renderKnowledge()}`, `FACTS (computed by the app, the only numbers you may use):\n${renderFacts(factsFor(sheet, convo))}`, ...(cards.length ? [`${head}\n${renderPlaybooks(cards, { lean: o.leanCards })}`] : [])].join('\n\n');
+  const system = [o.rules ?? rulesFor(o.tier), `KNOWLEDGE (general guidelines; cite with "sources", never in the text):\n${renderKnowledge()}`, `FACTS (computed by the app, the only numbers you may use):\n${renderFacts(factsFor(sheet, convo))}`, ...(cards.length ? [`${head}\n${renderPlaybooks(cards, { lean: o.leanCards })}`] : []), ...(found.length ? [`${EVIDENCE_HEAD}\n${renderEvidence(found)}`] : [])].join('\n\n');
   const turns = convo.map((t, i) => ({
     role: t.role === 'person' ? ('user' as const) : ('model' as const),
     text: [t.notice ? `(No message from the person. The app asks you to speak first: ${t.notice}. Say something only if FACTS hold something worth their attention right now; otherwise reply with "say": "-" and no actions. At most two sentences. Open with the next planned session as an invitation, not with what is missing; name a quiet spell lightly ("last week got away from you"), never by counting days or sessions, so it reads as a coach checking in, not an audit; after a week or two with no session, that session goes as planned (a stalled lift's next weight included), no going lighter. A food-log question from FACTS, asked gently and without its number, is the one question.)` : t.text, t.untrusted ? fence(t.untrusted.text, t.untrusted.source) : '', i === convo.length - 1 && t.role === 'person' && o.voice ? '(voice: true)' : '']
@@ -188,7 +200,7 @@ export const MORE_RULES = `The person tapped "More" under your short answer. Now
  * "More" under the last answer. `sheet` must be the snapshot that answer was built from, and `did` what it did in the app:
  * built from the state after its actions, More "corrected" answers that had just removed a note or changed a target (round 3).
  */
-export function moreRequest(sheet: FactSheet, convo: CoachTurn[], short: string, o: { voice?: boolean; rules?: string; tier?: Tier; did?: string[]; leanCards?: boolean } = {}): CoachRequest {
+export function moreRequest(sheet: FactSheet, convo: CoachTurn[], short: string, o: { voice?: boolean; rules?: string; tier?: Tier; did?: string[]; leanCards?: boolean; evidence?: boolean } = {}): CoachRequest {
   const base = coachRequest(sheet, convo, o);
   const said = o.did?.length ? `${short}\n\n(Done in the app: ${o.did.join('; ')})` : short;
   return { ...base, system: `${base.system}\n\n${MORE_RULES}`, turns: [...base.turns, { role: 'model', text: said }, { role: 'user', text: o.voice ? '(yes, the details please; voice: true)' : '(tapped More)' }] };

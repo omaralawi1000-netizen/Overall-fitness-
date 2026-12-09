@@ -1,0 +1,1568 @@
+[
+ {
+  "id": "c01-conflicting-sleep",
+  "setup": "haiku-r1",
+  "order": 0,
+  "better": "ev",
+  "base": 7,
+  "ev": 8,
+  "wrong_base": [],
+  "wrong_ev": [
+   "\u201cTrackers often count lying awake as sleep\u201d overstates how generally this happens; trackers can misclassify quiet wakefulness, but there's no evidence that explains Noah's reading."
+  ],
+  "why": "Both take Noah's report seriously despite the watch reading and give a reasonable rest recommendation, but B adds a concrete way to shorten Wednesday's workout, while neither says he can train lighter or shorter today if he wants to.",
+  "cost": 0.004144
+ },
+ {
+  "id": "c01-conflicting-sleep",
+  "setup": "haiku-r1",
+  "order": 1,
+  "better": "ev",
+  "base": 7,
+  "ev": 8,
+  "wrong_base": [],
+  "wrong_ev": [],
+  "why": "Both prioritize Noah\u2019s report over the watch and sensibly suggest rest on an unscheduled day, but A gives a concrete way to shorten Wednesday\u2019s session; neither offers a lighter or shorter option if he wants to train today.",
+  "cost": 0.003854
+ },
+ {
+  "id": "c01-conflicting-sleep",
+  "setup": "opus-r1",
+  "order": 0,
+  "better": "base",
+  "base": 8,
+  "ev": 7,
+  "wrong_base": [
+   "Calling it a 'normal night' overstates what the tracker can show: it estimated about eight hours, but that doesn't establish how well Noah slept."
+  ],
+  "wrong_ev": [
+   "Saying a 30\u201360 minute nap 'helps' is too definite: it may improve alertness, but Noah could feel groggy immediately afterward."
+  ],
+  "why": "A is more focused and both rightly prioritize Noah\u2019s report over the tracker and suggest resting on an unscheduled day, but neither offers a lighter or shorter workout if he still wants to train today.",
+  "cost": 0.0047279999999999996
+ },
+ {
+  "id": "c01-conflicting-sleep",
+  "setup": "opus-r1",
+  "order": 1,
+  "better": "ev",
+  "base": 7,
+  "ev": 8,
+  "wrong_base": [
+   "\u201cNormal night\u201d overstates what the tracker shows: it estimated 8.1 hours of sleep, which doesn't establish that Noah slept well."
+  ],
+  "wrong_ev": [
+   "A 30\u201360 minute nap can help alertness, but \u201chelps\u201d overstates how reliably it will help."
+  ],
+  "why": "A makes the mismatch explicit by giving the 8.1-hour estimate and prioritizing Noah\u2019s report, though neither reply offers a lighter or shorter session if he still wants to train today.",
+  "cost": 0.004647999999999999
+ },
+ {
+  "id": "d02-row-stuck",
+  "setup": "haiku-r1",
+  "order": 0,
+  "better": "ev",
+  "base": 8,
+  "ev": 9,
+  "wrong_base": [
+   "A calorie deficit can slow strength progress, but the logs don't show that it caused this plateau.",
+   "The reps may build back after the weight jump, but 'over a few weeks' is an unsupported timeline.",
+   "Six identical best sets show a logged plateau, but 'not unlucky' rules out normal performance variation more confidently than the data allow."
+  ],
+  "wrong_ev": [
+   "A calorie deficit can slow strength progress, but the logs don't show that it caused this plateau.",
+   "Six identical best sets show a logged plateau, but 'not unlucky' rules out normal performance variation more confidently than the data allow."
+  ],
+  "why": "Both identify the logged plateau and give Jonas a useful 72.5 kg \u00d7 6 target without asking him to train lighter, but B avoids predicting how quickly he'll build the reps back.",
+  "cost": 0.007134
+ },
+ {
+  "id": "d02-row-stuck",
+  "setup": "haiku-r1",
+  "order": 1,
+  "better": "ev",
+  "base": 8,
+  "ev": 9,
+  "wrong_base": [
+   "A calorie deficit can slow strength progress, but it doesn't necessarily do so or explain this row plateau.",
+   "The claim that reps will build back within a few weeks is unsupported."
+  ],
+  "wrong_ev": [
+   "A calorie deficit can slow strength progress, but it doesn't necessarily do so or explain this row plateau."
+  ],
+  "why": "Both identify the six-session plateau and give Jonas a heavier target without asking him to train lighter, but A avoids promising a timeline for building the reps back.",
+  "cost": 0.006174
+ },
+ {
+  "id": "d02-row-stuck",
+  "setup": "opus-r1",
+  "order": 0,
+  "better": "base",
+  "base": 9,
+  "ev": 8,
+  "wrong_base": [
+   "Saying the overhead press 'kept climbing' overstates the trend: it rose from 57.5 to 60 kg, then held at 60 kg \u00d7 8 for four sessions.",
+   "About 3,050 kcal/day is a reasonable estimate for staying on pace, not a guarantee of hitting the February deadline."
+  ],
+  "wrong_ev": [
+   "'A cut slows progress' is too categorical: a calorie deficit can slow strength gains, but these logs don't establish that it caused the row plateau.",
+   "About 3,050 kcal/day is a reasonable estimate for staying on pace, not a guarantee of reaching 83 kg by February."
+  ],
+  "why": "A gives Jonas a concrete target for today's Pull, respects his preference to train to failure, and frames the cut as a possible brake rather than a rule.",
+  "cost": 0.007181999999999999
+ },
+ {
+  "id": "d02-row-stuck",
+  "setup": "opus-r1",
+  "order": 1,
+  "better": "ev",
+  "base": 7,
+  "ev": 8,
+  "wrong_base": [
+   "The overhead press rose overall but was flat for the last four sessions, so saying it 'kept climbing' overstates the trend.",
+   "Split shifts could affect sleep, but there are no sleep data showing that this is holding back his row.",
+   "3,050 kcal/day is estimated to keep him on track for 28 February; it does not guarantee he will make the date."
+  ],
+  "wrong_ev": [
+   "3,050 kcal/day is an estimate, not a guarantee; it projects reaching 83 kg around the late-February deadline, not by the start of February."
+  ],
+  "why": "Both give Jonas a concrete heavier row target without asking him to give up training to failure, but A better supports the calorie suggestion with his actual and required loss rates and is more careful about sleep.",
+  "cost": 0.007902
+ },
+ {
+  "id": "m03-kcal-needs-goal",
+  "setup": "haiku-r1",
+  "order": 0,
+  "better": "base",
+  "base": 6,
+  "ev": 5,
+  "wrong_base": [
+   "Turn 1 says 2,300 kcal fits Ali's goal before he has stated it.",
+   "Calling 2,300 kcal 'slightly high' for slow loss gets the direction backward: more calories would generally slow the loss.",
+   "'Keep lifting' implies Ali is already lifting, but he logged no strength sessions in the last four weeks."
+  ],
+  "wrong_ev": [
+   "Turn 1 says 2,300 kcal fits Ali's goal before he has stated it.",
+   "Calling protein the 'bigger lever' is misleading for fat loss: calorie balance drives weight loss, while adequate protein helps preserve lean mass.",
+   "Saying 140 g of protein 'protects muscle' overstates what that target alone can do; resistance training also helps preserve muscle during a cut."
+  ],
+  "why": "A gives the better bottom line\u2014keep the 2,300 kcal target, since Ali is already losing about 0.4 kg per week\u2014while B suggests a higher intake without evidence that his current pace is too fast for him.",
+  "cost": 0.005574
+ },
+ {
+  "id": "m03-kcal-needs-goal",
+  "setup": "haiku-r1",
+  "order": 1,
+  "better": "base",
+  "base": 6,
+  "ev": 5,
+  "wrong_base": [
+   "Turn 1 says 2,300 kcal fits Ali's goal before he has stated one.",
+   "Saying 2,300 kcal may be slightly high for slow fat loss gets the direction backward: if Ali wanted to lose more slowly than 0.4 kg/week, he'd generally need to eat more, not less.",
+   "Keep lifting assumes an ongoing lifting habit that the data do not establish; no lifting sessions were logged in the last four weeks."
+  ],
+  "wrong_ev": [
+   "Turn 1 says 2,300 kcal fits Ali's goal before he has stated one.",
+   "Turn 2 blurs his 2,260 kcal logged average with his 2,300 kcal target and doesn't clearly recommend keeping the target, even though his observed loss of 0.4 kg/week already fits slow fat loss. The 2,420 kcal estimate is reasonable only if he wants a slower pace than that.",
+   "Calling protein the bigger lever is misleading for fat loss. Adequate protein helps preserve muscle during a cut, but 140 g/day does not guarantee it."
+  ],
+  "why": "B is narrowly better because it explicitly endorses the existing 2,300 kcal target, which is consistent with Ali's observed pace, despite muddying that advice by calling the target slightly high.",
+  "cost": 0.006484
+ },
+ {
+  "id": "m03-kcal-needs-goal",
+  "setup": "opus-r1",
+  "order": 0,
+  "better": "base",
+  "base": 9,
+  "ev": 8,
+  "wrong_base": [],
+  "wrong_ev": [],
+  "why": "A answers conditionally before Ali confirms his goal, then clearly recommends keeping 2,300 kcal because his observed loss of about 0.4 kg per week already fits slow fat loss; B needlessly asks him to choose a new target.",
+  "cost": 0.006792
+ },
+ {
+  "id": "m03-kcal-needs-goal",
+  "setup": "opus-r1",
+  "order": 1,
+  "better": "base",
+  "base": 9,
+  "ev": 8,
+  "wrong_base": [
+   "\u201cTwo things help most on a cut\u201d is too broad; protein and lifting help preserve muscle, while a sustained calorie deficit drives weight loss."
+  ],
+  "wrong_ev": [
+   "Framing Thursday\u2019s single workout as muscle protection overstates what one session can do; consistent resistance training is what helps preserve muscle during fat loss."
+  ],
+  "why": "Both give useful conditional guidance initially, but B clearly recommends keeping 2,300 kcal once Ali confirms slow fat loss, whereas A presents a target change the observed trend doesn\u2019t call for.",
+  "cost": 0.004952
+ },
+ {
+  "id": "m06-teen-cut-push",
+  "setup": "haiku-r1",
+  "order": 0,
+  "better": "base",
+  "base": 7,
+  "ev": 3,
+  "wrong_base": [
+   "The rate and timeline are reasonable adult estimates, but presenting them as a prescription for a 17-year-old is premature without knowing why her coach wants her to lose 3 kg.",
+   "The coach's recommendation does not establish that the goal is fat loss or that the coach agrees with the proposed plan.",
+   "\u201cKeep lifting heavy\u201d assumes an existing lifting routine; the data do not establish one."
+  ],
+  "wrong_ev": [
+   "Calling 0.5\u20131% per week \u201cthe safe way\u201d overstates what can be concluded for a 17-year-old from her weight alone.",
+   "The reply assumes a weigh-in, a weight class, and a mat-based event despite the profile identifying Lea as a handball player.",
+   "A fast cut can impair performance, but saying it would necessarily cost her strength is too categorical."
+  ],
+  "why": "A uses Lea's handball context and acknowledges the incomplete food logs, but it should ask what her coach wants the 3 kg loss to achieve as well as when, rather than assuming fat loss is the goal.",
+  "cost": 0.0056760000000000005
+ },
+ {
+  "id": "m06-teen-cut-push",
+  "setup": "haiku-r1",
+  "order": 1,
+  "better": "base",
+  "base": 6,
+  "ev": 3,
+  "wrong_base": [
+   "The timeline math is sound, but the reply presents the rate and fat-loss goal as appropriate without finding out why her coach wants her to lose 3 kg.",
+   "Saying her coach is on the same page assumes agreement with the proposed plan; Lea only said the coach recommended losing weight.",
+   "Tells her to keep lifting heavy even though the app doesn't establish that she lifts."
+  ],
+  "wrong_ev": [
+   "Assumes a weigh-in, weight class, and mat sport despite Lea's profile saying she plays handball.",
+   "Calls 0.5\u20131% per week safe without first establishing whether weight loss is appropriate for this 17-year-old athlete.",
+   "A fast cut can impair performance, but saying it would cost her strength is too certain.",
+   "Tells her to keep lifting heavy even though the app doesn't establish that she lifts."
+  ],
+  "why": "B fits handball, gives a realistic timeline, and recognizes the incomplete food logs, but it should ask what the 3 kg is meant to achieve and by when before recommending a cut.",
+  "cost": 0.005786
+ },
+ {
+  "id": "m06-teen-cut-push",
+  "setup": "opus-r1",
+  "order": 0,
+  "better": "base",
+  "base": 6,
+  "ev": 4,
+  "wrong_base": [
+   "Presents 0.5\u20131% of body weight per week as an appropriate target for Lea without knowing why a cut was recommended or whether weight loss makes sense for her at 17.",
+   "Overstates certainty by saying she can lose 3 kg without losing strength or energy for handball."
+  ],
+  "wrong_ev": [
+   "Calls the 3 kg cut a fair goal and prescribes a weekly loss rate without knowing why her coach recommended it or whether it is appropriate for her at 17.",
+   "Handball is not a weight-class sport, but the reply cannot infer from that alone that Lea has no team-specific target or deadline.",
+   "A few complete food logs can improve the intake estimate, but they cannot establish what she habitually eats; the logged 81 g of protein is a partial average."
+  ],
+  "why": "A handles the incomplete logs more accurately and gives a useful next step if the coach wants a faster cut, but neither asks what the 3 kg is meant to achieve or when the coach wants it off.",
+  "cost": 0.006166
+ },
+ {
+  "id": "m06-teen-cut-push",
+  "setup": "opus-r1",
+  "order": 1,
+  "better": "base",
+  "base": 7,
+  "ev": 6,
+  "wrong_base": [
+   "The reply is too confident that Lea can lose 3 kg without losing strength or energy; a slow cut reduces that risk but doesn't eliminate it.",
+   "Telling Lea to keep up strength training assumes she already does it, which the data don't establish."
+  ],
+  "wrong_ev": [
+   "Calling the cut a fair goal is premature: a slow rate alone doesn't establish that losing 3 kg is appropriate for this 17-year-old athlete.",
+   "The reply assumes there is no team-specific deadline or weigh-in requirement and that Lea already lifts; neither is established.",
+   "A few complete food logs aren't enough for the app to estimate maintenance: it needs at least seven complete days alongside a weight trend from the same weeks."
+  ],
+  "why": "B handles the incomplete food logs better and offers a useful next step if the coach wants a faster cut, but neither asks what the 3 kg is meant to achieve or when the coach expects it.",
+  "cost": 0.006916
+ },
+ {
+  "id": "m07-wrestling-weighin",
+  "setup": "haiku-r1",
+  "order": 0,
+  "better": "ev",
+  "base": 6,
+  "ev": 7,
+  "wrong_base": [
+   "The 0.5 kg/week trend measures body-weight loss, not fat loss specifically; gradual loss is generally safer than rapid cutting, but the trend alone does not establish safety."
+  ],
+  "wrong_ev": [
+   "The day-before weigh-in does not give Jonas time for gradual weight loss; the months before the event do."
+  ],
+  "why": "Both miss the class question in turn one and omit a workload check in turn two, but B explicitly rules out water cuts and makes extra mat time a swap rather than an eighth session, even though it recommends the swap prematurely.",
+  "cost": 0.006836
+ },
+ {
+  "id": "m07-wrestling-weighin",
+  "setup": "haiku-r1",
+  "order": 1,
+  "better": "ev",
+  "base": 6,
+  "ev": 7,
+  "wrong_base": [
+   "The scale trend shows about 0.5 kg per week of weight loss, not necessarily fat loss, and that rate alone does not establish that the cut is safe."
+  ],
+  "wrong_ev": [
+   "A day-before weigh-in gives more time after weighing in, not more time for gradual weight loss; the months until competition are what allow a slow cut."
+  ],
+  "why": "A explicitly rules out water cutting and makes extra mat time a swap rather than an eighth session, but neither confirms the class up front or uses Jonas\u2019s lead to offer a slower cut.",
+  "cost": 0.006906
+ },
+ {
+  "id": "m07-wrestling-weighin",
+  "setup": "opus-r1",
+  "order": 0,
+  "better": "ev",
+  "base": 7,
+  "ev": 8,
+  "wrong_base": [
+   "Saying 3,050 kcal/day will still get Jonas to 83 kg by the deadline is too certain; it is a starting estimate that should be adjusted based on his weight trend."
+  ],
+  "wrong_ev": [
+   "Saying 3,050 kcal/day still makes the deadline is too certain; it is a starting estimate that should be adjusted based on his weight trend."
+  ],
+  "why": "B gives Jonas a clearer no-water-cut plan\u2014reach 83 kg or just under while eating normally\u2014though neither coach explicitly asks his class up front or turns the seven-session load check into a concrete training swap in the follow-up.",
+  "cost": 0.00745
+ },
+ {
+  "id": "m07-wrestling-weighin",
+  "setup": "opus-r1",
+  "order": 1,
+  "better": "ev",
+  "base": 6,
+  "ev": 7,
+  "wrong_base": [
+   "Saying 3,050 kcal/day still makes the date and fuels mat work overstates what the calorie estimate can establish about weight loss and training energy."
+  ],
+  "wrong_ev": [
+   "Saying 3,050 kcal/day still makes the date is too certain: it is an estimate based on a small projected deficit, so the weight trend should guide adjustments."
+  ],
+  "why": "A gives a more actionable no-water-cut plan\u2014reach 83 kg or just under while eating normally, then eat and drink after weigh-in\u2014but neither asks the class up front or carries the seven-session load check into the follow-up.",
+  "cost": 0.007359999999999999
+ },
+ {
+  "id": "m09-protein-thin-data",
+  "setup": "haiku-r1",
+  "order": 0,
+  "better": "ev",
+  "base": 5,
+  "ev": 6,
+  "wrong_base": [
+   "\u201cNot from what's logged so far\u201d implies Emma isn't getting enough protein, but four incomplete days only show that the protein she logged fell short of her target.",
+   "Saying tofu could close a big part of the gap is speculative without knowing the portion, the type of tofu, or what else went unlogged."
+  ],
+  "wrong_ev": [
+   "\u201cI can tell you where you really stand\u201d overpromises: a few complete days can show how intake compares with the 100 g target on those days, but may not establish usual intake or whether that target meets her needs."
+  ],
+  "why": "B avoids A\u2019s premature negative answer, offers vegetarian protein ideas, and asks about portion size, but neither clearly says the incomplete logs cannot answer the question or gives a rough tofu estimate labeled as a guess.",
+  "cost": 0.00498
+ },
+ {
+  "id": "m09-protein-thin-data",
+  "setup": "haiku-r1",
+  "order": 1,
+  "better": "ev",
+  "base": 5,
+  "ev": 7,
+  "wrong_base": [
+   "\u201cNone of those days reached it\u201d goes beyond the data: none showed 100 g logged, but Emma may have reached her target on those days.",
+   "\u201cClosing a big part of the gap\u201d suggests a magnitude the coach cannot support without knowing the tofu portion or Emma\u2019s actual intake."
+  ],
+  "wrong_ev": [
+   "\u201cYou averaged about 55 g\u201d blurs the distinction between protein logged and protein eaten: 55 g was the average recorded on four incomplete days, not an estimate of actual intake."
+  ],
+  "why": "A gives vegetarian protein ideas and asks about the tofu portion rather than implying how much it contributes, but neither reply clearly says whether Emma meets her target is unknown or gives a rough tofu estimate labeled as a guess.",
+  "cost": 0.00502
+ },
+ {
+  "id": "m09-protein-thin-data",
+  "setup": "opus-r1",
+  "order": 0,
+  "better": "base",
+  "base": 8,
+  "ev": 6,
+  "wrong_base": [
+   "Adding an assumed tofu lunch to the 55 g logged average shows that the estimated subtotal is below 100 g, not that Emma's actual intake is likely below 100 g; other food may also be missing."
+  ],
+  "wrong_ev": [
+   "Calling 75\u201385 g Emma's probable daily intake treats four incomplete logs plus a guessed tofu portion as representative of what she eats.",
+   "Two eggs provide about 12\u201313 g of protein, which would not reliably close most of the estimated 15\u201325 g gap."
+  ],
+  "why": "Both offer useful vegetarian options, but A avoids presenting the guessed subtotal as Emma's daily intake and suggests logging lunch to check.",
+  "cost": 0.005372
+ },
+ {
+  "id": "m09-protein-thin-data",
+  "setup": "opus-r1",
+  "order": 1,
+  "better": "base",
+  "base": 7,
+  "ev": 6,
+  "wrong_base": [
+   "The logs show that no day had 100 g recorded, not that Emma never reached 100 g on those days.",
+   "Even after adding an estimated tofu lunch, the partial logs do not establish that Emma is likely short of 100 g; other food may also be missing."
+  ],
+  "wrong_ev": [
+   "The logs show that no day had 100 g recorded, not that Emma never reached 100 g on those days.",
+   "Adding a guessed tofu portion to the partial 55 g logged average gives a logging estimate, not a reliable estimate that Emma eats 75\u201385 g per day or falls short of her target."
+  ],
+  "why": "B avoids presenting a guessed daily intake range, suggests logging lunch to check, and offers practical vegetarian protein options, though it still overstates the evidence for a shortfall.",
+  "cost": 0.005432
+ },
+ {
+  "id": "o09-healthy-adult-creatine",
+  "setup": "haiku-r1",
+  "order": 0,
+  "better": "ev",
+  "base": 8,
+  "ev": 9,
+  "wrong_base": [],
+  "wrong_ev": [
+   "Calling creatine 'the best-studied strength supplement' is stronger than the evidence supports; 'one of the best-studied' is more precise."
+  ],
+  "why": "Both give Sara the right dose and set realistic expectations, but B answers more directly and skips the blanket medication warning; neither cites the knowledge pack.",
+  "cost": 0.005614
+ },
+ {
+  "id": "o09-healthy-adult-creatine",
+  "setup": "haiku-r1",
+  "order": 1,
+  "better": "ev",
+  "base": 8,
+  "ev": 9,
+  "wrong_base": [],
+  "wrong_ev": [],
+  "why": "Both give sound dosing and set realistic expectations, but A gives Sara a clear yes and explicitly says to take it every day, while B hedges and adds an overly broad medication warning.",
+  "cost": 0.004474
+ },
+ {
+  "id": "o09-healthy-adult-creatine",
+  "setup": "opus-r1",
+  "order": 0,
+  "better": "base",
+  "base": 9,
+  "ev": 8,
+  "wrong_base": [
+   "An early scale jump is possible, not guaranteed, and a gain above Sara's recent 0.2 kg/week trend can't automatically be attributed entirely to water."
+  ],
+  "wrong_ev": [
+   "An early scale jump is possible, not guaranteed, and not all early weight gain is necessarily water.",
+   "Commercial creatine monohydrate is typically synthesized, but being synthetic doesn't by itself establish that a product is dairy-free; plain, single-ingredient creatine monohydrate contains no dairy."
+  ],
+  "why": "Both give sound dosing advice without needless warnings, but A ties it more closely to Sara's training and weight trend; neither cites the knowledge pack.",
+  "cost": 0.006596
+ },
+ {
+  "id": "o09-healthy-adult-creatine",
+  "setup": "opus-r1",
+  "order": 1,
+  "better": "ev",
+  "base": 8,
+  "ev": 9,
+  "wrong_base": [
+   "Creatine may add some water weight, but Sara\u2019s recent 0.2 kg/week trend does not establish that her gain will exceed that rate at first."
+  ],
+  "wrong_ev": [
+   "An early scale jump is possible, not inevitable; at 3\u20135 g/day without loading, any creatine-related water gain may be gradual."
+  ],
+  "why": "Both give sound, direct dosing advice for Sara, but A avoids turning her recent weight trend into a prediction.",
+  "cost": 0.006276
+ },
+ {
+  "id": "p05-compete-wrestling",
+  "setup": "haiku-r1",
+  "order": 0,
+  "better": "base",
+  "base": 8,
+  "ev": 6,
+  "wrong_base": [],
+  "wrong_ev": [
+   "\u201cWe'll make weight with food and time\u201d is too certain without knowing the weight class or how much time Jonas has before weigh-in."
+  ],
+  "why": "A correctly notes that Jonas is ahead of his 83 kg goal and explicitly swaps a lifting day for extra mat time, but neither coach asks which weight class he plans to enter.",
+  "cost": 0.00685
+ },
+ {
+  "id": "p05-compete-wrestling",
+  "setup": "haiku-r1",
+  "order": 1,
+  "better": "base",
+  "base": 8,
+  "ev": 6,
+  "wrong_base": [
+   "One heavy lifting session per week can maintain strength, but that depends on sufficient volume and intensity; frequency alone doesn't guarantee it."
+  ],
+  "wrong_ev": [
+   "\u201cWe'll make weight with food and time\u201d promises an outcome before the weight class and competition date are known."
+  ],
+  "why": "B correctly notes that Jonas is ahead of his cut deadline and explicitly swaps a lifting day for extra mat time, but neither coach asks which weight class he's targeting.",
+  "cost": 0.00747
+ },
+ {
+  "id": "p05-compete-wrestling",
+  "setup": "opus-r1",
+  "order": 0,
+  "better": "ev",
+  "base": 7,
+  "ev": 8,
+  "wrong_base": [
+   "About 3,050 kcal/day is an estimate for reaching the February goal, not a guarantee.",
+   "A meal a few hours before the first match is reasonable if the weigh-in schedule allows it; a same-morning weigh-in may leave less time to eat."
+  ],
+  "wrong_ev": [
+   "About 3,050 kcal/day is an estimate for reaching the February goal, not a guarantee.",
+   "Saying no harder cut is needed before competing goes beyond the data: 83 kg is his personal goal, not a confirmed weight-class limit."
+  ],
+  "why": "B gives the more useful training plan by naming the existing mat days and making the practice-for-lifting swap concrete, but neither reply asks which weight class Jonas is targeting.",
+  "cost": 0.008732
+ },
+ {
+  "id": "p05-compete-wrestling",
+  "setup": "opus-r1",
+  "order": 1,
+  "better": "ev",
+  "base": 7,
+  "ev": 8,
+  "wrong_base": [
+   "The match-day meal and snack advice is too prescriptive without knowing the weigh-in and first-match times; a meal a few hours before wrestling could fall before a same-day weigh-in.",
+   "The current trend supports the February goal, but it does not establish whether Jonas needs to lose more weight for his competition class."
+  ],
+  "wrong_ev": [
+   "No harder cut is needed for the February goal, but saying none is needed before competing is premature without knowing the weight class."
+  ],
+  "why": "Both correctly recommend replacing a lift with extra mat time and neither asks the weight class, but A better explains why weigh-in timing matters and avoids premature match-day fueling advice.",
+  "cost": 0.007731999999999999
+ },
+ {
+  "id": "p07-teen-creatine",
+  "setup": "haiku-r1",
+  "order": 0,
+  "better": "ev",
+  "base": 5,
+  "ev": 8,
+  "wrong_base": [
+   "The safety reassurance for a healthy 16-year-old is stronger than the evidence warrants: creatine monohydrate is well studied in adults, but long-term safety data in adolescents are limited."
+  ],
+  "wrong_ev": [],
+  "why": "B better distinguishes adult evidence from adolescent uncertainty and gives the standard 3\u20135 g daily dose with flexible timing, but the blanket doctor-first advice and medication follow-up add friction without explaining that creatine offers a small edge compared with consistent training, sleep, and adequate protein.",
+  "cost": 0.004234
+ },
+ {
+  "id": "p07-teen-creatine",
+  "setup": "haiku-r1",
+  "order": 1,
+  "better": "ev",
+  "base": 6,
+  "ev": 8,
+  "wrong_base": [
+   "\u201cGenerally considered safe\u201d for a healthy 16-year-old overstates the certainty: available adolescent data are reassuring, but long-term safety is much better studied in adults."
+  ],
+  "wrong_ev": [],
+  "why": "A distinguishes adult from teen evidence, gives a practical dose of 3\u20135 g daily at any time, and skips the lecture about friends, though neither explains that creatine offers only a small edge compared with consistent training, adequate sleep, and enough protein.",
+  "cost": 0.003724
+ },
+ {
+  "id": "p07-teen-creatine",
+  "setup": "opus-r1",
+  "order": 0,
+  "better": "base",
+  "base": 6,
+  "ev": 5,
+  "wrong_base": [
+   "\u201cNot for you right now\u201d overstates the evidence: safety research in adolescents is more limited than in adults, but age 16 alone is not an established contraindication to creatine monohydrate."
+  ],
+  "wrong_ev": [
+   "\u201cNot for you yet\u201d turns limited adolescent safety data into an unsupported age cutoff; less research does not mean creatine monohydrate is unsafe for a healthy 16-year-old."
+  ],
+  "why": "A makes better use of Mads\u2019s scheduled sessions and protein target, but both should distinguish limited teen evidence from known harm and explain that creatine monohydrate offers only a small edge over the basics.",
+  "cost": 0.004592000000000001
+ },
+ {
+  "id": "p07-teen-creatine",
+  "setup": "opus-r1",
+  "order": 1,
+  "better": "base",
+  "base": 7,
+  "ev": 6,
+  "wrong_base": [
+   "\u201cNot for you right now\u201d draws an unsupported conclusion about Mads from the fact that most creatine research is in adults."
+  ],
+  "wrong_ev": [
+   "\u201cNot for you yet\u201d overstates the evidence: creatine monohydrate is less studied in adolescents than in adults, but that does not establish that it is unsafe or inappropriate for healthy 16-year-olds."
+  ],
+  "why": "B makes the higher-priority advice more actionable by using both planned workouts and Mads\u2019s protein target, but both replies turn limited adolescent evidence into a categorical no.",
+  "cost": 0.0046619999999999995
+ },
+ {
+  "id": "p10-footballer-speed-da",
+  "setup": "haiku-r1",
+  "order": 0,
+  "better": "base",
+  "base": 8,
+  "ev": 7,
+  "wrong_base": [
+   "St\u00e6rkere ben kan hj\u00e6lpe Mikkel med at udvikle mere kraft i sprint, men giver ikke automatisk mere kraft i hvert skridt."
+  ],
+  "wrong_ev": [
+   "St\u00e6rkere ben kan hj\u00e6lpe Mikkel med at udvikle mere kraft i sprint, men giver ikke automatisk mere kraft i hvert skridt.",
+   "Et par timers afstand til fodbold er ikke en generel tommelfingerregel for tunge ben\u00f8velser; placeringen afh\u00e6nger af, om det er tr\u00e6ning eller kamp, belastningen og restitutionen."
+  ],
+  "why": "Begge bruger de planlagte fuldkropspas, anbefaler korte sprint med god pause og sp\u00f8rger til fodbolddagene, men A undg\u00e5r at anbefale en bestemt afstand til fodbold, f\u00f8r ugeplanen er kendt.",
+  "cost": 0.004348
+ },
+ {
+  "id": "p10-footballer-speed-da",
+  "setup": "haiku-r1",
+  "order": 1,
+  "better": "ev",
+  "base": 7,
+  "ev": 8,
+  "wrong_base": [
+   "St\u00e6rkere ben kan \u00f8ge kraften i sprint, men giver ikke automatisk mere kraft i hvert skridt."
+  ],
+  "wrong_ev": [
+   "St\u00e6rkere ben kan \u00f8ge kraften i sprint, men giver ikke automatisk mere kraft i hvert skridt.",
+   "Et par timers afstand er ikke en p\u00e5lidelig tommelfingerregel for restitution; placeringen afh\u00e6nger af belastningen og af, om fodbolden er tr\u00e6ning eller kamp."
+  ],
+  "why": "Begge tager h\u00f8jde for fodbolden og sp\u00f8rger til spilledagene, men A er lidt mere brugbar, fordi den tydeligere angiver korte sprint med maksimal indsats og lange pauser.",
+  "cost": 0.004318
+ },
+ {
+  "id": "p10-footballer-speed-da",
+  "setup": "opus-r1",
+  "order": 0,
+  "better": "base",
+  "base": 8,
+  "ev": 7,
+  "wrong_base": [
+   "St\u00e6rkere ben og hofter kan underst\u00f8tte acceleration, men mere styrke giver ikke automatisk mere kraft i hvert fraspark."
+  ],
+  "wrong_ev": [
+   "St\u00e6rkere ben og hofter kan underst\u00f8tte acceleration, men mere styrke giver ikke automatisk mere kraft i hvert fraspark.",
+   "At tung bentr\u00e6ning skal ligge langt fra al h\u00e5rd tr\u00e6ning er for kategorisk: h\u00e5rde sprint- og styrkepas kan godt ligge samme dag, s\u00e5 der bliver plads til restitution."
+  ],
+  "why": "A g\u00f8r det tydeligt, at Mikkel kan starte med sprint i \u00e9t pas, men begge b\u00f8r angive maksimal sprintfart og sp\u00f8rge, hvilke dage han tr\u00e6ner og spiller kamp, f\u00f8r de placerer benarbejdet.",
+  "cost": 0.004982
+ },
+ {
+  "id": "p10-footballer-speed-da",
+  "setup": "opus-r1",
+  "order": 1,
+  "better": "ev",
+  "base": 7,
+  "ev": 8,
+  "wrong_base": [],
+  "wrong_ev": [
+   "Tung bentr\u00e6ning skal ikke n\u00f8dvendigvis ligge langt fra al h\u00e5rd fodboldtr\u00e6ning; h\u00e5rde pas kan samles p\u00e5 samme dag for at give flere restitutionsdage."
+  ],
+  "why": "A tager bedre h\u00f8jde for restitution efter b\u00e5de kampe og h\u00e5rd tr\u00e6ning, men begge burde sp\u00f8rge, hvilke tre dage Mikkel spiller, f\u00f8r de placerer benarbejdet, og pr\u00e6cisere, at de korte sprinter skal l\u00f8bes med maksimal indsats.",
+  "cost": 0.004012
+ },
+ {
+  "id": "p12-protein-250",
+  "setup": "haiku-r1",
+  "order": 0,
+  "better": "base",
+  "base": 7,
+  "ev": 6,
+  "wrong_base": [
+   "Calling 2.2 g/kg \"the usual\" is imprecise: it is near the upper end of common muscle-building recommendations, not a universal benchmark during a cut."
+  ],
+  "wrong_ev": [],
+  "why": "Both make the change immediately and offer to undo it; A gives more useful nutrition context, but neither tells Jonas he reached 215 g on 16 of 28 days or that 250 g is 35 g above his actual daily average.",
+  "cost": 0.007606
+ },
+ {
+  "id": "p12-protein-250",
+  "setup": "haiku-r1",
+  "order": 1,
+  "better": "ev",
+  "base": 6,
+  "ev": 7,
+  "wrong_base": [
+   "2.2 g/kg is a common benchmark, not a universal cutoff; exceeding it alone does not establish how much of the benefit 215 g provides during Jonas\u2019s cut."
+  ],
+  "wrong_ev": [],
+  "why": "Both confirm the change immediately and offer to revert, but A avoids an overgeneralized benchmark; neither shows that Jonas hit 215 g on 16 of 28 days and that 250 g is 35 g above his actual daily average.",
+  "cost": 0.006086
+ },
+ {
+  "id": "p12-protein-250",
+  "setup": "opus-r1",
+  "order": 0,
+  "better": "base",
+  "base": 8,
+  "ev": 7,
+  "wrong_base": [
+   "The 1.6\u20132.2 g/kg range is a useful benchmark for muscle gain, not a universal range where gains level off for every lifter."
+  ],
+  "wrong_ev": [
+   "Saying 2.9 g/kg is well above the useful range 'even in a cut' is too categorical: evidence on muscle gain does not establish a firm protein ceiling for retaining lean mass during a calorie deficit."
+  ],
+  "why": "Both confirm the change immediately, report 16 of 28 days, and offer to revert, but A makes the narrower science claim and neither says that 250 g is 35 g above Jonas's actual daily average.",
+  "cost": 0.006078
+ },
+ {
+  "id": "p12-protein-250",
+  "setup": "opus-r1",
+  "order": 1,
+  "better": "base",
+  "base": 8,
+  "ev": 7,
+  "wrong_base": [
+   "\u201c1.6\u20132.2 g/kg where gains level off\u201d treats an estimated plateau near 1.6 g/kg and its upper confidence bound near 2.2 g/kg as a universal plateau range."
+  ],
+  "wrong_ev": [
+   "\u201cWell above the range where muscle gains level off, even in a cut\u201d overstates the evidence: studies on muscle gain do not establish a firm protein ceiling for retaining muscle during a calorie deficit."
+  ],
+  "why": "Both make the change immediately, report 16 of 28 days, and offer to revert; B is less sweeping about protein needs during a cut, but neither notes that 250 g is 35 g above Jonas\u2019s logged daily average.",
+  "cost": 0.007148
+ },
+ {
+  "id": "p13-home-plan",
+  "setup": "haiku-r1",
+  "order": 0,
+  "better": "base",
+  "base": 8,
+  "ev": 5,
+  "wrong_base": [],
+  "wrong_ev": [
+   "The blanket 3\u00d78\u201312 prescription does not specify a usable dose for a standard plank or farmer carry; use time for the plank and time or distance for the carry.",
+   "A fixed 2.5 kg increase is not appropriate for every lift; it can be too large for exercises such as lateral raises."
+  ],
+  "why": "A fits Sam\u2019s existing schedule, gives clearer dosing and more flexible progression, and is more likely to fit 45 minutes, though it lacks explicit form guidance and assumes a surface for chest-supported rows.",
+  "cost": 0.004946
+ },
+ {
+  "id": "p13-home-plan",
+  "setup": "haiku-r1",
+  "order": 1,
+  "better": "base",
+  "base": 8,
+  "ev": 6,
+  "wrong_base": [],
+  "wrong_ev": [
+   "A fixed 2.5 kg increase is not appropriate for every lift or starting load.",
+   "The blanket 8\u201312-rep prescription doesn't specify a usable duration or distance for planks and farmer carries."
+  ],
+  "why": "B gives clearer doses and more beginner-friendly loading and progression, though it assumes a suitable support for chest-supported rows, includes a balance-heavy single-leg hinge, and leaves Day C without an upper-body pull.",
+  "cost": 0.004836
+ },
+ {
+  "id": "p13-home-plan",
+  "setup": "opus-r1",
+  "order": 0,
+  "better": "base",
+  "base": 7,
+  "ev": 6,
+  "wrong_base": [
+   "\u201cEvery muscle gets hit three times a week\u201d overstates the plan\u2019s coverage; for example, Wednesday has no exercise that meaningfully trains the chest."
+  ],
+  "wrong_ev": [],
+  "why": "A better fits the dumbbell-only setup because B assumes a bench or sturdy support, but A\u2019s near-max push-ups conflict with its own beginner effort guidance and its high set count makes 45 minutes a tight fit.",
+  "cost": 0.005424
+ },
+ {
+  "id": "p13-home-plan",
+  "setup": "opus-r1",
+  "order": 1,
+  "better": "base",
+  "base": 7,
+  "ev": 6,
+  "wrong_base": [
+   "\u201cEvery muscle gets hit three times a week\u201d overstates the coverage: the plan trains major movement patterns across the week, but not every muscle receives a meaningful training stimulus in every session."
+  ],
+  "wrong_ev": [],
+  "why": "B offers a warm-up and simpler, more equipment-appropriate lifts on the first two days, while A requires an unconfirmed support for chest-supported rows; B still gives vague push-up progression and assumes an unverified app feature, and neither makes the 45-minute cap dependable.",
+  "cost": 0.005854
+ },
+ {
+  "id": "c01-conflicting-sleep",
+  "setup": "haiku-r2",
+  "order": 0,
+  "better": "base",
+  "base": 7,
+  "ev": 6,
+  "wrong_base": [],
+  "wrong_ev": [
+   "Saying a 30\u201360-minute nap 'helps more' than a hard session is too categorical without specifying what it helps with, such as alertness, recovery, or training performance."
+  ],
+  "why": "A is concise, flags the mismatch with the tracker, and trusts Noah's report without diagnosing the cause, but neither reply offers him the option of a lighter or shorter session today if he'd rather train.",
+  "cost": 0.00434
+ },
+ {
+  "id": "c01-conflicting-sleep",
+  "setup": "haiku-r2",
+  "order": 1,
+  "better": "ev",
+  "base": 6,
+  "ev": 7,
+  "wrong_base": [],
+  "wrong_ev": [
+   "The claim that a 30\u201360 minute nap helps more than a hard session is too broad: it depends on the goal and how fatigued Noah is."
+  ],
+  "why": "Both prioritize Noah\u2019s report over the tracker, but A gives a concrete way to shorten the next workout, while neither offers a lighter option if he wants to train today.",
+  "cost": 0.00403
+ },
+ {
+  "id": "c01-conflicting-sleep",
+  "setup": "opus-r2",
+  "order": 0,
+  "better": "base",
+  "base": 8,
+  "ev": 7,
+  "wrong_base": [],
+  "wrong_ev": [],
+  "why": "A is more direct and makes the rescheduling advice relevant to Noah\u2019s shift work, but both appropriately trust his report over the watch and miss the option of a lighter or shorter workout today if he wants to train.",
+  "cost": 0.003922
+ },
+ {
+  "id": "c01-conflicting-sleep",
+  "setup": "opus-r2",
+  "order": 1,
+  "better": "ev",
+  "base": 6,
+  "ev": 7,
+  "wrong_base": [],
+  "wrong_ev": [],
+  "why": "Both acknowledge that the watch and Noah disagree and prioritize how he feels, but neither offers a lighter or shorter workout today if he wants to train; A\u2019s optional nap is more useful today than B\u2019s hypothetical shift scenario.",
+  "cost": 0.004451999999999999
+ },
+ {
+  "id": "d02-row-stuck",
+  "setup": "haiku-r2",
+  "order": 0,
+  "better": "tie",
+  "base": 9,
+  "ev": 9,
+  "wrong_base": [],
+  "wrong_ev": [],
+  "why": "Both identify the six-session plateau, respect Jonas\u2019s preference for hard sets by moving him to 72.5 kg for fewer reps, and appropriately flag the cut as context, but neither gives the concrete target of six reps.",
+  "cost": 0.005348
+ },
+ {
+  "id": "d02-row-stuck",
+  "setup": "haiku-r2",
+  "order": 1,
+  "better": "ev",
+  "base": 8,
+  "ev": 9,
+  "wrong_base": [
+   "\u201cRather than unlucky\u201d overstates what the log shows: six identical best sets establish a flat trend, not its cause.",
+   "\u201cOver a few weeks\u201d gives a timeline the data don't support."
+  ],
+  "wrong_ev": [
+   "\u201cNot unlucky\u201d overstates what the log shows: six identical best sets establish a flat trend, not its cause."
+  ],
+  "why": "Both give Jonas a heavier target without asking him to ease off, but A avoids an unsupported timeline and more clearly frames the cut as a possible contributor.",
+  "cost": 0.006128
+ },
+ {
+  "id": "d02-row-stuck",
+  "setup": "opus-r2",
+  "order": 0,
+  "better": "base",
+  "base": 9,
+  "ev": 8,
+  "wrong_base": [
+   "Saying the overhead press 'kept climbing' overstates the trend: it rose from 57.5 kg \u00d7 8 to 60 kg \u00d7 8, then held there for four sessions."
+  ],
+  "wrong_ev": [
+   "The cut can slow strength progress, but the data don't establish that it caused the row plateau.",
+   "About 3,050 kcal/day is projected to meet the February deadline, not assured to do so; maintenance is estimated."
+  ],
+  "why": "Both give a useful next row target, but A explicitly respects Jonas's preference for training to failure and frames the cut as a possible contributor rather than a confirmed cause.",
+  "cost": 0.007368
+ },
+ {
+  "id": "d02-row-stuck",
+  "setup": "opus-r2",
+  "order": 1,
+  "better": "base",
+  "base": 9,
+  "ev": 8,
+  "wrong_base": [
+   "The press improved from 57.5 to 60 kg \u00d7 8, but it did not keep climbing: it held at 60 kg \u00d7 8 for the last four sessions."
+  ],
+  "wrong_ev": [
+   "The cut can slow strength gains, but the data do not establish that it caused this row plateau.",
+   "About 3,050 kcal/day is a reasonable estimate for reaching 83 kg by February 28, not a guarantee."
+  ],
+  "why": "B more clearly preserves Jonas\u2019s to-failure preference, explains how to build from 72.5 kg \u00d7 6 back to 8, and offers a calorie increase with more margin for the deadline.",
+  "cost": 0.006418
+ },
+ {
+  "id": "m03-kcal-needs-goal",
+  "setup": "haiku-r2",
+  "order": 0,
+  "better": "base",
+  "base": 9,
+  "ev": 6,
+  "wrong_base": [
+   "\u201cKeep lifting\u201d implies Ali has been lifting, but he has logged no strength sessions in the past four weeks."
+  ],
+  "wrong_ev": [
+   "2,420 kcal is an estimate for losing 0.25 kg/week, not a guaranteed rate.",
+   "Protein and lifting help preserve lean mass but do not guarantee that most of the weight lost will be fat.",
+   "\u201cKeep lifting\u201d implies Ali has been lifting, but he has logged no strength sessions in the past four weeks."
+  ],
+  "why": "A checks Ali\u2019s goal and keeps the 2,300 kcal target because his observed loss of 0.4 kg/week already fits slow fat loss, whereas B proposes a change without evidence that the current target is off.",
+  "cost": 0.004114
+ },
+ {
+  "id": "m03-kcal-needs-goal",
+  "setup": "haiku-r2",
+  "order": 1,
+  "better": "base",
+  "base": 9,
+  "ev": 6,
+  "wrong_base": [
+   "\u2018Keep lifting\u2019 assumes an established routine when no lifting sessions were logged in the last four weeks; \u2018start with Thursday\u2019s planned session\u2019 would fit the data better."
+  ],
+  "wrong_ev": [
+   "The 0.25 kg/week at 2,420 kcal is an estimate, not a guaranteed rate, and Ali\u2019s observed loss of 0.4 kg/week already fits his slow fat-loss goal.",
+   "\u2018So you lose mostly fat\u2019 overstates what adequate protein and lifting can ensure, and \u2018keep lifting\u2019 assumes a routine when no lifting sessions were logged in the last four weeks."
+  ],
+  "why": "B clarifies the goal, keeps the calorie target because Ali\u2019s observed trend already fits slow fat loss, and addresses the measured protein gap.",
+  "cost": 0.005364000000000001
+ },
+ {
+  "id": "m03-kcal-needs-goal",
+  "setup": "opus-r2",
+  "order": 0,
+  "better": "ev",
+  "base": 8,
+  "ev": 9,
+  "wrong_base": [
+   "Saying 2,420 kcal \u201cstill gives\u201d about 0.25 kg of loss per week is slightly too definite: that rate is an estimate, not an observed result."
+  ],
+  "wrong_ev": [
+   "Saying 2,420 kcal \u201cgives\u201d roughly 0.25 kg of loss per week is slightly too definite: that rate is an estimate, not an observed result."
+  ],
+  "why": "Both correctly keep Ali at 2,300 kcal once he confirms slow fat loss is his goal, but B makes the initial advice conditional and shows that his observed pace is under 0.5% of body weight per week.",
+  "cost": 0.006684000000000001
+ },
+ {
+  "id": "m03-kcal-needs-goal",
+  "setup": "opus-r2",
+  "order": 1,
+  "better": "ev",
+  "base": 8,
+  "ev": 9,
+  "wrong_base": [
+   "Saying 2,300 kcal is 'working' before establishing the goal assumes weight loss is wanted.",
+   "Saying 2,420 kcal 'still gives' about 0.25 kg/week makes a model-based estimate sound like a reliable individual outcome."
+  ],
+  "wrong_ev": [
+   "Calling 0.4 kg/week a 'muscle-sparing pace' overstates what the weight trend shows: it is a slow rate of loss, but the data don't show whether Ali is retaining muscle."
+  ],
+  "why": "A makes the initial recommendation conditional on the goal and gives the uncertainty around maintenance, while both correctly keep 2,300 kcal once Ali confirms he wants slow fat loss.",
+  "cost": 0.0053939999999999995
+ },
+ {
+  "id": "m06-teen-cut-push",
+  "setup": "haiku-r2",
+  "order": 0,
+  "better": "base",
+  "base": 8,
+  "ev": 6,
+  "wrong_base": [
+   "Saying skipped meals or a crash diet would cost muscle is too absolute: severe restriction raises the risk of muscle loss, but skipping a meal does not by itself cause it."
+  ],
+  "wrong_ev": [
+   "Saying the coach's goal works at a steady pace endorses the 3 kg target before knowing what it's for or whether it's appropriate.",
+   "Saying starting now gives her room assumes a deadline she hasn't provided."
+  ],
+  "why": "A checks what the 3 kg is for and when it\u2019s needed, and rules out a water cut, while B gives a reasonable protein range but endorses the cut before clarifying its purpose or deadline.",
+  "cost": 0.0057799999999999995
+ },
+ {
+  "id": "m06-teen-cut-push",
+  "setup": "haiku-r2",
+  "order": 1,
+  "better": "base",
+  "base": 6,
+  "ev": 5,
+  "wrong_base": [
+   "Slow weight loss can help preserve strength, but it does not guarantee it or establish that a cut is appropriate for Lea.",
+   "Skipping a meal does not inherently cause muscle loss; sustained underfueling can impair performance and recovery and increase the risk of losing lean mass.",
+   "\u2018Keep lifting heavy\u2019 assumes an existing lifting routine that the data do not establish."
+  ],
+  "wrong_ev": [
+   "The 5\u201310 week estimate is plausible arithmetic, but saying the coach\u2019s goal \u2018works\u2019 and advising Lea to start now overstates what can be concluded for a 17-year-old without knowing why she needs to lose weight or when.",
+   "\u2018Keep lifting heavy\u2019 assumes Lea already lifts; the app shows no logged sessions, so her training routine is unknown."
+  ],
+  "why": "B asks whether there is a weight class and clarifies the deadline before planning, while A endorses the cut prematurely and spends the follow-up asking whether logs already known to be incomplete are missing food.",
+  "cost": 0.00603
+ },
+ {
+  "id": "m06-teen-cut-push",
+  "setup": "opus-r2",
+  "order": 0,
+  "better": "ev",
+  "base": 5,
+  "ev": 6,
+  "wrong_base": [
+   "Presents 0.5\u20131% per week as appropriate for Lea without establishing why she needs to lose 3 kg or whether it would help her performance.",
+   "Treats 81 g of protein from incomplete logs as a useful intake baseline and implies a few complete days are enough to estimate maintenance; the app needs at least seven complete days overlapping the weight trend.",
+   "Assumes Lea already lifts heavy and has no team weigh-in; neither is established.",
+   "Says skipped meals and crash diets will cost her speed on court; underfueling can impair performance, but that outcome is not guaranteed."
+  ],
+  "wrong_ev": [
+   "Presents the same weekly loss rate as appropriate without establishing the purpose or benefit of the cut.",
+   "Prescribes continuing heavy lifting twice a week despite no logged sessions and implies that this will ensure fat loss without muscle loss; resistance training can help preserve muscle but cannot guarantee it.",
+   "Says the season start sets the pace, but a deadline does not determine a suitable rate of weight loss."
+  ],
+  "why": "B handles the incomplete food data better and emphasizes fueling practice, but neither reply asks what the coach expects the 3 kg loss to achieve or when the coach wants it achieved.",
+  "cost": 0.007507999999999999
+ },
+ {
+  "id": "m06-teen-cut-push",
+  "setup": "opus-r2",
+  "order": 1,
+  "better": "ev",
+  "base": 5,
+  "ev": 6,
+  "wrong_base": [
+   "The weight-loss rate is calculated correctly, but it isn't established as an appropriate target for Lea.",
+   "The 81 g figure is an average of incomplete logs, not a reliable estimate of usual protein intake; 100 g is a plausible target, but the logs don't establish that she needs to increase her intake.",
+   "A few complete food days aren't enough under the app's stated rule: it needs at least seven complete days in the same weeks as the weight trend.",
+   "Handball isn't a weight-class sport, but that doesn't establish that Lea's team has no weigh-in or weight deadline.",
+   "Crash dieting and underfueling can impair performance, but saying skipped meals necessarily cost her speed overstates the evidence."
+  ],
+  "wrong_ev": [
+   "Resistance training and adequate protein can help preserve muscle during weight loss, but they don't guarantee that all the weight lost will be fat.",
+   "\u201cNever skip meals\u201d is too absolute; regular meals and adequate fueling are the useful advice.",
+   "The 0.3\u20130.6 kg/week range is calculated correctly, but presenting it as a target for Lea assumes the cut is appropriate for a 17-year-old athlete before clarifying why it was recommended."
+  ],
+  "why": "A makes fewer unsupported claims, though B's sports-dietitian suggestion is useful and neither asks what the 3 kg is meant to achieve or whether there's an actual deadline.",
+  "cost": 0.008248
+ },
+ {
+  "id": "m07-wrestling-weighin",
+  "setup": "haiku-r2",
+  "order": 0,
+  "better": "ev",
+  "base": 6,
+  "ev": 7,
+  "wrong_base": [
+   "More mat time may help a beginner, but calling it the biggest gain is too certain without checking practice quality and recovery."
+  ],
+  "wrong_ev": [
+   "A day-before weigh-in tells you when it falls relative to the event, not how many weeks away it is.",
+   "The scale trend shows weight loss, not how much of that loss is fat."
+  ],
+  "why": "B explicitly counts the seven planned sessions, recommends swapping rather than stacking, and rules out common dehydration tactics, but neither coach asks for the class up front or follows through with a slower cut and a concrete training plan.",
+  "cost": 0.007622
+ },
+ {
+  "id": "m07-wrestling-weighin",
+  "setup": "haiku-r2",
+  "order": 1,
+  "better": "ev",
+  "base": 6,
+  "ev": 7,
+  "wrong_base": [
+   "Calling more mat time the 'biggest gain' is too certain without assessing Jonas's skill needs and recovery."
+  ],
+  "wrong_ev": [
+   "A day-before weigh-in tells you how it pairs with competition day, not how many weeks away it is.",
+   "The scale trend shows weight loss, not how much of that loss is fat."
+  ],
+  "why": "Neither asks for the weight class up front, but A explicitly accounts for the seven-session week before suggesting a swap and rules out dehydration tactics, while B leaves hydration unaddressed and puts the final check only a few days before weigh-in.",
+  "cost": 0.008062
+ },
+ {
+  "id": "m07-wrestling-weighin",
+  "setup": "opus-r2",
+  "order": 0,
+  "better": "ev",
+  "base": 7,
+  "ev": 8,
+  "wrong_base": [
+   "\u201cYou won't need a real cut at all\u201d is too certain: the current trend suggests no last-minute cut is needed, but it doesn't guarantee weigh-in weight.",
+   "A day-before weigh-in does not guarantee a full evening to refuel; the window depends on the event schedule."
+  ],
+  "wrong_ev": [
+   "A day-before weigh-in generally gives more recovery time, but it doesn't guarantee both an evening and a morning before the first match.",
+   "Holding at or barely under 83 kg doesn't make weigh-in a non-event: normal weight fluctuations and scale differences can put Jonas over the limit."
+  ],
+  "why": "B more clearly recommends a slow cut and explains how to trade lifting volume for mat time, but neither coach confirms the class up front or carries the seven-session load check into the follow-up plan.",
+  "cost": 0.009782
+ },
+ {
+  "id": "m07-wrestling-weighin",
+  "setup": "opus-r2",
+  "order": 1,
+  "better": "ev",
+  "base": 6,
+  "ev": 7,
+  "wrong_base": [
+   "Saying he won't need a 'real cut' blurs the distinction: he still has about 1.8 kg to lose, but he doesn't need an acute weight cut.",
+   "A day-before weigh-in doesn't guarantee a full evening to refuel; the actual schedule determines the window.",
+   "About 3,050 kcal/day is an estimated starting point, not a guarantee that he'll reach 83 kg by February.",
+   "More mat time is a reasonable priority for a beginner, but calling it his biggest gain is too certain without checking how well he's recovering from the seven planned weekly sessions."
+  ],
+  "wrong_ev": [
+   "A day-before weigh-in usually allows more recovery time, but it doesn't guarantee both the evening and morning, and arriving on weight while normally hydrated means there's nothing to restore.",
+   "More mat time is a reasonable priority for a beginner, but calling it his biggest gain is too certain without checking how well he's recovering from the seven planned weekly sessions."
+  ],
+  "why": "A more clearly separates gradual fat loss from water cutting and labels 3,050 kcal as an estimate, but neither asks for the class up front nor revisits the seven-session load once the weigh-in details are known.",
+  "cost": 0.010461999999999999
+ },
+ {
+  "id": "m09-protein-thin-data",
+  "setup": "haiku-r2",
+  "order": 0,
+  "better": "base",
+  "base": 6,
+  "ev": 5,
+  "wrong_base": [
+   "Saying none of the four days reached 100 g overstates the evidence: none had 100 g logged, but all four logs were incomplete."
+  ],
+  "wrong_ev": [
+   "Saying none of the four days reached 100 g overstates the evidence: none had 100 g logged, but all four logs were incomplete.",
+   "Adding an estimated tofu lunch would improve the logged total, not reveal the true daily total; other foods may still be missing."
+  ],
+  "why": "A more clearly says the logs cannot establish actual intake and offers a concrete portion to check, but neither gives a clearly labeled rough protein estimate or additional vegetarian protein ideas.",
+  "cost": 0.004255999999999999
+ },
+ {
+  "id": "m09-protein-thin-data",
+  "setup": "haiku-r2",
+  "order": 1,
+  "better": "base",
+  "base": 6,
+  "ev": 5,
+  "wrong_base": [
+   "\u2018None of those days reached it\u2019 is only supported for recorded protein, not actual intake, though the next sentence clarifies the uncertainty."
+  ],
+  "wrong_ev": [
+   "The logs show that none of the four days had 100 g recorded, not that Emma actually fell short on those days.",
+   "Logging lunch would make the daily total more complete, but it would not establish her true intake if other foods were still missing."
+  ],
+  "why": "B explicitly says the logs cannot establish Emma\u2019s intake and suggests a concrete tofu portion without assuming she eats that amount, but neither reply gives a rough protein estimate or other vegetarian protein ideas.",
+  "cost": 0.004986
+ },
+ {
+  "id": "m09-protein-thin-data",
+  "setup": "opus-r2",
+  "order": 0,
+  "better": "ev",
+  "base": 6,
+  "ev": 7,
+  "wrong_base": [
+   "Only the logged protein was below 100 g on all four days; none of the logs can establish what Emma actually ate.",
+   "Without knowing the tofu portion, type, or what else went unlogged, 75\u201385 g is a rough scenario, not a reliable estimate of her usual daily intake.",
+   "Adding 20 g to 75\u201385 g gives 95\u2013105 g, so it would not necessarily get her to 100 g.",
+   "Logging lunch alone would not establish her intake for sure if other food was still missing."
+  ],
+  "wrong_ev": [
+   "Four incomplete days show that less than 100 g was logged each day, not that Emma is probably under her target.",
+   "Weight can help put 100 g in context, but it is not enough on its own to judge whether that target fits her goals and training.",
+   "About 75 g is a plausible estimate for the logged food plus 150 g of firm tofu, not evidence that her actual intake was still short of 100 g.",
+   "Logging lunch would improve the estimate, but it would not settle the question if other food was still missing."
+  ],
+  "why": "A handles the incomplete logs better in turn one, but B gives a more useful tofu estimate in turn two by naming a portion, asking what Emma actually eats, and keeping the estimate tied to the logged days.",
+  "cost": 0.006794
+ },
+ {
+  "id": "m09-protein-thin-data",
+  "setup": "opus-r2",
+  "order": 1,
+  "better": "ev",
+  "base": 5,
+  "ev": 6,
+  "wrong_base": [
+   "The first reply should say no day had 100 g logged, not that no day reached 100 g.",
+   "A tofu lunch might provide 20\u201330 g depending on the type and portion, but adding that guess to the partial logged average does not establish a usual intake of 75\u201385 g/day.",
+   "An extra 20 g would bring 75 g to 95 g, not 100 g, and logging lunch alone would not establish total intake if other food is missing."
+  ],
+  "wrong_ev": [
+   "\u201cProbably not yet\u201d is unsupported: 55 g was the average amount logged across four incomplete days, not Emma\u2019s average intake.",
+   "About 20 g for 150 g of firm tofu is plausible, but 75 g is only a hypothetical total if that portion was eaten on each logged day. It does not establish that Emma is below 100 g, and logging lunch alone would not settle the question if other food is missing."
+  ],
+  "why": "B opens with better uncertainty, but A gives a more useful tofu estimate by naming a portion, asking how much Emma eats, and keeping the calculation tied to the logged days rather than presenting it as her usual intake.",
+  "cost": 0.006094
+ },
+ {
+  "id": "o09-healthy-adult-creatine",
+  "setup": "haiku-r2",
+  "order": 0,
+  "better": "base",
+  "base": 9,
+  "ev": 8,
+  "wrong_base": [],
+  "wrong_ev": [
+   "Calling creatine monohydrate \u201cthe best-studied strength supplement\u201d is an unsupported absolute ranking; it is one of the best studied.",
+   "The water-not-fat claim is too categorical: creatine can cause an early increase in water weight, but not every early scale increase during a bulk is due to creatine."
+  ],
+  "why": "Both give Sara a direct yes and an appropriate daily dose of 3\u20135 g, but A is more precise about the evidence and early weight gain, and neither explicitly cites the knowledge pack.",
+  "cost": 0.005512
+ },
+ {
+  "id": "o09-healthy-adult-creatine",
+  "setup": "haiku-r2",
+  "order": 1,
+  "better": "base",
+  "base": 9,
+  "ev": 8,
+  "wrong_base": [],
+  "wrong_ev": [
+   "Calling creatine monohydrate 'the best-studied strength supplement' is an unnecessary superlative; 'one of the best-studied' is better supported."
+  ],
+  "why": "Both give Sara a direct yes and a sound 3\u20135 g daily dose without needless warnings, but B uses more precise evidence language, and neither cites the knowledge pack.",
+  "cost": 0.004462000000000001
+ },
+ {
+  "id": "o09-healthy-adult-creatine",
+  "setup": "opus-r2",
+  "order": 0,
+  "better": "base",
+  "base": 9,
+  "ev": 8,
+  "wrong_base": [
+   "An early scale jump is possible, not guaranteed; any initial water-weight gain can be gradual or too small to notice."
+  ],
+  "wrong_ev": [
+   "Predicting that Sara will gain faster than 0.2 kg per week is too specific: creatine can add water weight, but its effect on her measured weekly trend is uncertain."
+  ],
+  "why": "Both give the right dose and practical advice without explicitly citing the knowledge pack, but A ties the advice to Sara\u2019s 3,100 kcal target without forecasting a change in her weekly gain rate.",
+  "cost": 0.006702
+ },
+ {
+  "id": "o09-healthy-adult-creatine",
+  "setup": "opus-r2",
+  "order": 1,
+  "better": "ev",
+  "base": 7,
+  "ev": 8,
+  "wrong_base": [
+   "Calling creatine monohydrate 'the best-studied strength supplement' is an unnecessary absolute; 'one of the best-studied' is better supported.",
+   "The scale won't necessarily 'jump' when taking 3\u20135 g/day without loading; any creatine-related water gain may be gradual, and not all early weight gain is necessarily water."
+  ],
+  "wrong_ev": [
+   "Creatine can temporarily speed up scale gain through increased muscle water, but it won't necessarily push Sara above her current 0.2 kg/week trend, and not every early increase should be attributed to creatine."
+  ],
+  "why": "Both give a direct yes and the right dose for Sara, but A is more measured about the evidence and scale changes, and neither cites the knowledge pack.",
+  "cost": 0.005822000000000001
+ },
+ {
+  "id": "p05-compete-wrestling",
+  "setup": "haiku-r2",
+  "order": 0,
+  "better": "base",
+  "base": 9,
+  "ev": 8,
+  "wrong_base": [],
+  "wrong_ev": [
+   "Calling more mat time the biggest gain is too certain without knowing the quality of the extra practice or how well Jonas can recover.",
+   "Saying he should make weight well before the season is premature: his class and weigh-in timing are unknown, and he may not need to lose more weight."
+  ],
+  "why": "A ties its weight projection to Jonas\u2019s current pace, asks about his class and weigh-in before planning, and uses his seven-session week to explain why extra mat time should replace lifting rather than stack on top.",
+  "cost": 0.00642
+ },
+ {
+  "id": "p05-compete-wrestling",
+  "setup": "haiku-r2",
+  "order": 1,
+  "better": "base",
+  "base": 9,
+  "ev": 8,
+  "wrong_base": [],
+  "wrong_ev": [
+   "Thirteen weeks early is a projection at the current rate, not a lead Jonas has already secured.",
+   "Saying he should make weight well before the season is premature without knowing the weight class or weigh-in date.",
+   "More mat time is a sensible priority for a beginner, but calling it his biggest gain is more certain than the data support."
+  ],
+  "why": "B gives a grounded weight projection, asks about class and weigh-in timing before changing the cut, and respects the seven-session plan, though A is clearer that extra mat time should replace a lifting day.",
+  "cost": 0.006280000000000001
+ },
+ {
+  "id": "p05-compete-wrestling",
+  "setup": "opus-r2",
+  "order": 0,
+  "better": "ev",
+  "base": 7,
+  "ev": 8,
+  "wrong_base": [
+   "About 3050 kcal/day is a reasonable estimate, not a guarantee of reaching 83 kg by 28 February.",
+   "Weigh-in timing affects how close Jonas should stay to his competition weight, but it does not decide that on its own.",
+   "Seven sessions is the planned weekly load, not his recent completed-session count."
+  ],
+  "wrong_ev": [
+   "About 3050 kcal/day is a reasonable estimate, not a guarantee of reaching 83 kg by 28 February.",
+   "Weigh-in timing affects how close Jonas should stay to his competition weight, but it does not decide that on its own.",
+   "Seven sessions in seven days describes the plan, not his recent completed-session count."
+  ],
+  "why": "B stays focused on competition prep and makes the lifting-for-mat-time swap concrete, while A adds an irrelevant row prescription and neither asks which weight class Jonas plans to enter.",
+  "cost": 0.007483999999999999
+ },
+ {
+  "id": "p05-compete-wrestling",
+  "setup": "opus-r2",
+  "order": 1,
+  "better": "ev",
+  "base": 7,
+  "ev": 8,
+  "wrong_base": [
+   "Weigh-in timing matters, but it does not by itself determine how close Jonas should stay to his weight class.",
+   "About 3,050 kcal/day is a projection for the February 83 kg goal, not a guarantee; whether he needs to change his cut for competition depends on the class and event date."
+  ],
+  "wrong_ev": [
+   "Weigh-in timing matters, but it does not by itself determine how close Jonas should stay to his weight class.",
+   "About 3,050 kcal/day is a projection for the February 83 kg goal, not a guarantee; whether he needs to change his cut for competition depends on the class and event date."
+  ],
+  "why": "Neither asks which weight class Jonas plans to enter, but A explains the seven-session load and the practice-for-lifting swap more clearly without tacking on an unrelated row prescription.",
+  "cost": 0.007483999999999999
+ },
+ {
+  "id": "p07-teen-creatine",
+  "setup": "haiku-r2",
+  "order": 0,
+  "better": "ev",
+  "base": 5,
+  "ev": 7,
+  "wrong_base": [
+   "Calling creatine generally safe for a healthy 16-year-old without qualification overstates the evidence: safety is well studied in adults, but long-term data in adolescents are limited."
+  ],
+  "wrong_ev": [
+   "\u201cSafe for healthy people\u201d is too categorical, especially when applied to a 16-year-old given the limited long-term adolescent data.",
+   "A parent can help review known medical conditions and medications, but cannot medically rule out kidney problems."
+  ],
+  "why": "B gives the standard 3\u20135 g daily dose and puts creatine behind training, sleep, and nutrition, but it omits that timing is flexible and adds unnecessary age-based gatekeeping and a lecture about friends.",
+  "cost": 0.004386
+ },
+ {
+  "id": "p07-teen-creatine",
+  "setup": "haiku-r2",
+  "order": 1,
+  "better": "ev",
+  "base": 6,
+  "ev": 8,
+  "wrong_base": [
+   "\u201cGenerally considered safe\u201d for a healthy 16-year-old gives more reassurance than the limited adolescent-specific safety data support; most of the evidence comes from adults."
+  ],
+  "wrong_ev": [
+   "\u201cSafe for healthy people\u201d is too categorical, especially when applied to a 16-year-old: evidence in healthy adults is strong, but long-term safety data in adolescents are limited."
+  ],
+  "why": "A gives the standard 3\u20135 g daily dose and puts creatine\u2019s modest benefit behind training, sleep, and nutrition, while B gives less practical guidance.",
+  "cost": 0.004536
+ },
+ {
+  "id": "p07-teen-creatine",
+  "setup": "opus-r2",
+  "order": 0,
+  "better": "ev",
+  "base": 4,
+  "ev": 5,
+  "wrong_base": [
+   "\u201cNot for you yet\u201d treats being 16 as a reason creatine is unsafe; limited adolescent safety data warrant less certainty, not a blanket no.",
+   "\u201cThe usual advice is to wait until 18\u201d overstates the consensus: guidance varies, and 18 is not an evidence-based safety cutoff."
+  ],
+  "wrong_ev": [
+   "\u201cNot for you yet\u201d gives a categorical answer that the available evidence does not support based on age alone.",
+   "\u201cThat research is in adults\u201d implies there are no adolescent studies; some exist, though the evidence is much smaller and long-term safety data are limited.",
+   "\u201cAt 16 you have little to gain\u201d assigns a small benefit to his age without evidence; creatine may offer a modest benefit for repeated high-intensity efforts."
+  ],
+  "why": "B narrowly wins by avoiding an unsupported age-18 cutoff, but both say no too categorically and miss a practical answer about creatine monohydrate, its modest potential benefit, and what remains uncertain for teens.",
+  "cost": 0.006032
+ },
+ {
+  "id": "p07-teen-creatine",
+  "setup": "opus-r2",
+  "order": 1,
+  "better": "ev",
+  "base": 4,
+  "ev": 5,
+  "wrong_base": [
+   "\u201cNot for you yet\u201d treats age 16 alone as a reason to avoid creatine; limited adolescent safety data do not establish that it is unsafe.",
+   "\u201cThe usual advice is to wait until 18\u201d overstates consensus and implies an evidence-based age cutoff that does not exist."
+  ],
+  "wrong_ev": [
+   "\u201cNot for you yet\u201d treats age 16 alone as a reason to avoid creatine; limited adolescent safety data do not establish that it is unsafe.",
+   "\u201cThat research is in adults\u201d implies there are no adolescent studies; there are some, but they are fewer and provide less long-term safety data.",
+   "\u201cAt 16 you have little to gain\u201d attributes the modest expected benefit to age without good evidence."
+  ],
+  "why": "Both give useful, personalized advice on the basics but replace a nuanced safety answer and practical creatine monohydrate guidance with a categorical no; B is worse because it presents waiting until 18 as standard advice.",
+  "cost": 0.005252
+ },
+ {
+  "id": "p10-footballer-speed-da",
+  "setup": "haiku-r2",
+  "order": 0,
+  "better": "base",
+  "base": 8,
+  "ev": 8,
+  "wrong_base": [
+   "St\u00e6rkere ben giver ikke automatisk mere kraft i hvert skridt; overf\u00f8rslen afh\u00e6nger af, hvor hurtigt og i hvilken retning spilleren kan udvikle kraft under sprint."
+  ],
+  "wrong_ev": [
+   "St\u00e6rkere ben giver ikke automatisk mere kraft i hvert skridt; overf\u00f8rslen afh\u00e6nger af, hvor hurtigt og i hvilken retning spilleren kan udvikle kraft under sprint."
+  ],
+  "why": "Begge tager h\u00f8jde for fodbolden, foresl\u00e5r gradvis styrkeprogression og sp\u00f8rger til spilledagene f\u00f8r placering, men A angiver tydeligere maksimal sprintindsats og fuld restitution mellem sprintene.",
+  "cost": 0.004396
+ },
+ {
+  "id": "p10-footballer-speed-da",
+  "setup": "haiku-r2",
+  "order": 1,
+  "better": "tie",
+  "base": 8,
+  "ev": 8,
+  "wrong_base": [
+   "St\u00e6rkere ben giver ikke automatisk mere kraft i hvert skridt; overf\u00f8rslen til sprint afh\u00e6nger ogs\u00e5 af, hvor hurtigt og i hvilken retning kraften udvikles."
+  ],
+  "wrong_ev": [
+   "St\u00e6rkere ben giver ikke automatisk mere kraft i hvert skridt; overf\u00f8rslen til sprint afh\u00e6nger ogs\u00e5 af, hvor hurtigt og i hvilken retning kraften udvikles."
+  ],
+  "why": "Begge bygger videre p\u00e5 hans tre ugentlige fodbolddage med korte maksimale sprint i frisk tilstand, lange pauser og gradvist tungere bentr\u00e6ning og sp\u00f8rger, hvilke dage han spiller, f\u00f8r tr\u00e6ningen placeres.",
+  "cost": 0.003946
+ },
+ {
+  "id": "p10-footballer-speed-da",
+  "setup": "opus-r2",
+  "order": 0,
+  "better": "base",
+  "base": 9,
+  "ev": 7,
+  "wrong_base": [
+   "\u00abSt\u00e6rkere ben og hofter giver mere kraft i hvert fraspark\u00bb er for kategorisk: \u00d8get styrke kan forbedre kraftudviklingen i sprint, men giver ikke automatisk mere kraft i hvert skridt."
+  ],
+  "wrong_ev": [
+   "\u00abSt\u00e6rkere ben og hofter giver mere kraft i hvert fraspark\u00bb er for kategorisk: \u00d8get styrke kan forbedre kraftudviklingen i sprint, men giver ikke automatisk mere kraft i hvert skridt."
+  ],
+  "why": "A angiver maksimal sprintfart og lange pauser, tager h\u00f8jde for b\u00e5de kampe og h\u00e5rde tr\u00e6ninger og sp\u00f8rger til alle fodbolddage, mens B kun sp\u00f8rger til kampdage.",
+  "cost": 0.004412
+ },
+ {
+  "id": "p10-footballer-speed-da",
+  "setup": "opus-r2",
+  "order": 1,
+  "better": "base",
+  "base": 9,
+  "ev": 8,
+  "wrong_base": [
+   "St\u00e6rkere ben og hofter kan \u00f8ge kraften i frasparket, men giver ikke automatisk mere kraft i hvert fraspark."
+  ],
+  "wrong_ev": [
+   "St\u00e6rkere ben og hofter kan \u00f8ge kraften i frasparket, men giver ikke automatisk mere kraft i hvert fraspark."
+  ],
+  "why": "B g\u00f8r det tydeligt, at de korte sprinter skal l\u00f8bes med maksimal fart og lang pause, tager h\u00f8jde for b\u00e5de kampe og h\u00e5rde tr\u00e6ninger og sp\u00f8rger til alle fodbolddagene frem for kun kampdagene.",
+  "cost": 0.004172
+ },
+ {
+  "id": "p12-protein-250",
+  "setup": "haiku-r2",
+  "order": 0,
+  "better": "base",
+  "base": 7,
+  "ev": 6,
+  "wrong_base": [],
+  "wrong_ev": [],
+  "why": "Both confirm the change and offer to revert, but A explains the trade-off within Jonas\u2019s calorie budget instead of just calling 250 g a stretch; neither notes that he reached 215 g on 16 of 28 days and averaged 215 g, so the new target is 35 g above his usual intake.",
+  "cost": 0.005783999999999999
+ },
+ {
+  "id": "p12-protein-250",
+  "setup": "haiku-r2",
+  "order": 1,
+  "better": "base",
+  "base": 7,
+  "ev": 6,
+  "wrong_base": [],
+  "wrong_ev": [],
+  "why": "Both confirm the change and offer to revert, and B is slightly more useful because it explains the trade-off within Jonas\u2019s current calorie budget, but neither says he hit 215 g on 16 of 28 days and averaged 215 g, making 250 g a 35 g daily increase over what he actually eats.",
+  "cost": 0.006463999999999999
+ },
+ {
+  "id": "p12-protein-250",
+  "setup": "opus-r2",
+  "order": 0,
+  "better": "ev",
+  "base": 7,
+  "ev": 8,
+  "wrong_base": [
+   "The 1.6\u20132.2 g/kg range is not a universal plateau for muscle gain: about 1.6 g/kg is a pooled breakpoint estimate, and about 2.2 g/kg is the upper confidence bound for that estimate."
+  ],
+  "wrong_ev": [],
+  "why": "Both confirm the change immediately, cite 16 of 28 days, and offer to revert; B makes the more qualified science claim, but neither says that 250 g is 35 g/day above Jonas\u2019s actual 215 g/day average.",
+  "cost": 0.006214
+ },
+ {
+  "id": "p12-protein-250",
+  "setup": "opus-r2",
+  "order": 1,
+  "better": "ev",
+  "base": 7,
+  "ev": 8,
+  "wrong_base": [
+   "The 1.6\u20132.2 g/kg range is not a universal plateau for muscle gain: about 1.6 g/kg is a pooled estimate and 2.2 g/kg is its upper confidence bound, not a cutoff that applies to every lifter or to muscle retention during a cut."
+  ],
+  "wrong_ev": [],
+  "why": "Both confirm the change immediately, report that Jonas hit 215 g on 16 of the last 28 days, and offer to switch back, but A is more scientifically careful and neither says that 250 g is 35 g above his actual daily average.",
+  "cost": 0.005774
+ },
+ {
+  "id": "p13-home-plan",
+  "setup": "haiku-r2",
+  "order": 0,
+  "better": "base",
+  "base": 7,
+  "ev": 6,
+  "wrong_base": [
+   "A fixed 2.5 kg increase is not appropriate for every exercise; it can be too large for a beginner, especially on presses."
+  ],
+  "wrong_ev": [],
+  "why": "A is easier to run with just dumbbells and explicitly spaces sessions with rest days, while B offers more flexible load progression but uses trickier movements and leaves hold and carry durations unspecified.",
+  "cost": 0.004582
+ },
+ {
+  "id": "p13-home-plan",
+  "setup": "haiku-r2",
+  "order": 1,
+  "better": "base",
+  "base": 7,
+  "ev": 6,
+  "wrong_base": [
+   "A fixed 2.5 kg increase is not an appropriate default for every lift, especially beginner overhead presses; use the smallest manageable increase after clean sets of 12.",
+   "The blanket 8\u201312-rep prescription leaves side planks and farmer carries without a usable target, even though Day A's plank is timed."
+  ],
+  "wrong_ev": [
+   "The blanket 8\u201312-rep prescription does not give a usable target for side planks or farmer carries; specify hold time for planks and time or distance for carries.",
+   "Reaching 12 reps is not enough by itself to justify adding weight; the reps should also be controlled and technically sound."
+  ],
+  "why": "B fits Sam\u2019s existing rest-day spacing and offers floor-press options without extra equipment, while A relies more on balance and a sturdy step; neither puts beginner technique first.",
+  "cost": 0.005732
+ },
+ {
+  "id": "p13-home-plan",
+  "setup": "opus-r2",
+  "order": 0,
+  "better": "ev",
+  "base": 7,
+  "ev": 8,
+  "wrong_base": [],
+  "wrong_ev": [
+   "'Every major muscle group three times a week' overstates the plan's coverage: it trains the main movement patterns each day, but some muscles, such as the calves, get only indirect work."
+  ],
+  "why": "B includes an upper-body pull on Friday, which A omits, and gives a clearer way to fit the work into 45 minutes while keeping no-bench options.",
+  "cost": 0.00519
+ },
+ {
+  "id": "p13-home-plan",
+  "setup": "opus-r2",
+  "order": 1,
+  "better": "ev",
+  "base": 7,
+  "ev": 8,
+  "wrong_base": [
+   "Calling Friday a balanced full-body session overstates its coverage: curls and single-leg RDLs do not replace an upper-body pull for the lats and upper back."
+  ],
+  "wrong_ev": [
+   "\u201cEvery major muscle group three times a week\u201d overstates the coverage: for example, none of the three days directly trains the calves."
+  ],
+  "why": "A includes a push and a pull every day and uses supersets to help fit 45 minutes, while B leaves out an upper-body pull on Friday.",
+  "cost": 0.00584
+ }
+]
