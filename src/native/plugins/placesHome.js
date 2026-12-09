@@ -400,7 +400,7 @@ function numCells(pic, msk, B, N, r) {
     off[j + 1] = mh.length;
   }
   const C = { Y, cov, w, U: Int32Array.from(U), off, mh: Uint8Array.from(mh), mv: Float32Array.from(mv), glyphs, ink, inkL, seen: [...strokes.keys()], mist,
-    vland: N.front === 2, land: null, haze: null };
+    vland: N.front === 2, land: null, haze: null, bare: !!N.o.bare };
   if (N.front === 2) {   // in front: which cells are land (glyph veils stay off them) and the haze's ground
     const land = new Uint8Array(n); for (let i = 0; i < n; i++) land[i] = msk[i * 4 + 1] % 8 >= 1 ? 1 : 0;
     C.land = land; C.haze = numHazeGround(pic, Y, land, w, h, B, glyphs, list);
@@ -619,6 +619,7 @@ function numHazeFit(C, oi) {
 // (digits, then label), then the aim over the pass. The held inks stay while they reach the aims with no more veil than
 // the other needs + 0.10; a better choice must hold 2 s before it replaces a passing one; a failing one goes at once.
 function numChoose(C, N, now) {
+  if (C.bare) { const f = numFit(C, 0, new Float32Array(32)); f.all = [f]; return f; }   // a spec's bare: navy, no veil, no haze or mist (to show the untreated picture)
   const fit = C.mist ? numMistFit : C.haze ? numHazeFit : numFit, F = [fit(C, 0), fit(C, 1)];
   if (!C.mist && !F.some(f => f.lvl)) F.push(fit(C, 2), fit(C, 3));   // numHazeFit: a split's haze only under one ink
   const r = x => Math.round(x * 50);
