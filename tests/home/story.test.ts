@@ -437,4 +437,14 @@ describe('when the day goes differently', () => {
     expect(h.story).toBe('mealNow');
     expect(h.pill?.cmd).toMatchObject({ kind: 'logMeal', day: FRI, slot: 'snack' });
   });
+  it('a missed late dinner gives way to a meal whose window opens before midnight', () => {
+    const snack = { slot: 'snack' as const, at: 15, confirmed: true, timesIn14Days: 5,
+      meal: { name: { en: 'Skyr', da: 'Skyr' }, portion: { en: '1 cup', da: '1 bæger' }, protein: 33 } };
+    const late = { ...dinner, at: 23 * 60 };
+    const f = thursday(T(THU, 23, 50), { fixed: [], sessions: [], food: { ...thursday(0).food, usual: [late, snack] },
+      sleep: { lastWake: T(THU, 9), bedtime: T(FRI, 2) } });
+    const h = both(f);
+    expect(h.story).toBe('mealNow');
+    expect(h.pill?.cmd).toMatchObject({ kind: 'logMeal', day: FRI, slot: 'snack' });
+  });
 });

@@ -418,7 +418,8 @@ function mealDue(f: Facts, kind: 'now' | 'late'): { u: UsualMeal; d: number } | 
     if (kind === 'now' && f.now >= t - 45 && f.now <= t + 45) return { u, d: today };
     if (kind === 'late') {
       const nextMeal = usual.find((v) => v.at > u.at);
-      const end = Math.min(t + 180, nextMeal ? dayAt(today, nextMeal.at) - 45 : Infinity);
+      const nextAt = nextMeal ? dayAt(today, nextMeal.at) : dayAt(today + 1, usual[0].at);   // after the last: tomorrow's first
+      const end = Math.min(t + 180, nextAt - 45);
       if (f.now > t + 45 && f.now < end) return { u, d: today };
     }
   }
