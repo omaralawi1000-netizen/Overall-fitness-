@@ -119,8 +119,8 @@ name is not in the date line; it shows once, in the line, the day a workout flie
 - **The number** (left-aligned at 16, its foot behind the skyline, at most about 20 % of its height hidden): the one
   number of the story, from real data only, with a 15.5 px label above it in the form "subject · fact" ("rows · target
   for 8 reps", "protein today · goal 160 g", "until your alarm · 06:30") ending in a small chevron. The Places page draws
-  it (`window.__num`), so it stays locked to the skyline through drift, zoom and flights. Its ink follows the contrast
-  behind it (dark on a bright dusk). It is one button (label and value read together); tapping opens its tab.
+  it (`window.__num`), so it stays locked to the skyline through drift, zoom and flights. Its ink and, only where
+  needed, a veil of the place itself follow the picture behind its strokes (9.6). It is one button (label and value read together); tapping opens its tab.
 - **The pill** (16 from both sides, 106 above the bottom, 66 high): the one thing to do now. The title names the thing,
   the subtitle shows exactly what the button saves ("1 wrap · 42 g protein"), the button is one verb.
 
@@ -178,7 +178,7 @@ Rules behind the table:
 - **Wording:** sentences, not labels; never "you should". The number has a spoken label for TalkBack ("5 hours 50 minutes
   until your alarm at 06:30").
 
-- **Ink** is measured separately for the line, the number and the glass, with hysteresis so a passing cloud doesn't
+- **Ink** is measured separately for the line, the number (9.6) and the glass, with hysteresis so a passing cloud doesn't
   make it flicker. The bar and the pill sit on Android's real insets (gesture bar or three buttons).
 
 ### 9.4 Motion (his "the motion seamless")
@@ -204,6 +204,59 @@ Springs are `calm` (0.38 s, no overshoot) unless named. Everything can be caught
 - Largest system text: the line scales up to 1.3×, the layout is measured at both ends of the font range, and a line
   that would pass two lines drops its last sentence (each template puts the point first). The number never scales.
 - Danish lines obey the same limits (checked in `tests/home/story.test.ts`).
+
+### 9.6 The number stays readable over every place (decided 9 Dec, checked on real stills)
+The digits (150-168 dp, Geist ExtraLight) and their 15.5 dp label sit straight on the live photo, with the land's
+cutout in front of the digits' foot. No box, panel or blur behind them, ever: the place is his.
+1. **What is measured:** only the picture that touches the text, with the ink hidden. For each digit, and for each
+   word of the label, the pixels within 3 dp of its visible strokes (above the land's cutout: the hidden foot, the
+   land and the margin never count). Contrast is WCAG relative luminance in linear sRGB. Within a glyph the worst 5 %
+   decide (white ink: the 95th percentile of luminance; navy: the 5th), and the weakest glyph decides for the whole:
+   one digit crossing a trunk is enough to act. A decimal point and a unit ("h", "kg") are glyphs of their own: "62.5"
+   must not read as "625".
+2. **Targets:** pass at digits 3:1 and label 4.5:1 (WCAG large and normal text); aim at 3.3 and 4.8, so a PC-to-phone
+   difference never drops a pass. Inks are solid: navy `#0d1a2c` and white, never see-through (the build's 0.88 and
+   0.97 alpha go).
+3. **Ink:** one ink for digits and label (they are one button). Per ink, find the least veil (4): the digits' strength
+   first, then the label's on top of it, measured on the picture with both applied. Choose: an ink that needs no veil,
+   then the least total (digits + label strength), then the higher min(digits / 3, label / 4.5); an ink that reaches
+   only the pass and not the aim ranks below every ink that reaches the aim. The held ink stays while it reaches the
+   aims with no more veil than the other needs + 0.10 (so a cloud doesn't flip it); a pass always beats holding. The
+   ink switches as a cut on the next frame with its veil already at strength, never a crossfade (a navy-to-white fade
+   passes through grey).
+4. **Veil, only when the chosen ink still misses its aim:** the place itself, toned in linear light under the strokes
+   only. Navy lifts it (screen toward white, 90 %), white deepens it (multiply, so the hue stays the place's). Shape:
+   the strokes grown 9 dp then Gaussian-blurred σ 9 dp for the digits; grown 5 dp, σ 4 dp for the label, so it follows
+   the letters and never reads as a shape of its own. Digits and label each get the least strength that reaches their
+   aim, in steps of 0.02, at most 0.40. More veil applies on the next frame; less eases away over 0.6 s. This replaces
+   the build's fixed glow (0.42 / 0.34 + 0.24 × weak) and its near halo.
+5. **When it is read:** once a second while the place is still, four times a second while it drifts or zooms, and at
+   once on a scene change, a flight's landing (the number is hidden during the flight), a new value or label, and a
+   font-scale change.
+6. **Measured, 9 Dec** (21 stills of 6 places: barley field, alpine lake, salt flat, beech forest, dunes, city bay;
+   07:00 to 23:30; values "2140", "5 h 50", "62.5"): every frame passes at the aims. "2140": 12 no veil, 9 veiled, the
+   most 0.26 (barley at night and beech forest at 16:00, label, white ink); "5 h 50": 14 / 7; "62.5": 10 / 11; the
+   most veil anywhere 0.26. Also with the picture drifted 40 dp either way (checked with the earlier, pooled measure).
+   The decimal point was not yet checked on its own; the PC check does it.
+7. **If 0.40 is not enough,** that place and hour is a defect, logged with both ratios and its weakest glyph, and
+   fixed in that place by a tested alternative. So is a veil you can see: a label veil above 0.15 over smooth sky
+   reads as a pale strip (alpine lake at dusk, 0.20, is the one such frame so far). The fix is a per-place left offset
+   or sink in `NUM_SKYLINE`, re-run through the same check, never a box. The PC check renders all 13 places through
+   the real page every 10 minutes of a December day and a June day, at the drift's two ends and its middle, with the
+   longest values of every story, at font scale 1.0 and 1.3, and with every distinct glyph layout (not only the
+   longest values). It also flags a run of stroke one stroke-width long whose own background is under the pass, which
+   a 5 % share can hide. It ships at zero defects. Then the same ink-hidden crops are read on the S26 and compared,
+   and he looks at it in motion on the worst five frames: weakest stroke, most visible veil, an ink switch.
+8. **Why the build failed:** it scored the worst 15 % of the whole box around the text, which took in the land in
+   front of the foot, the city's lights and the glow margin, so over the dusk city both inks fell under 3:1 though the
+   sky behind the visible strokes allows 7.4:1 for white.
+9. **The light is the real sun's.** In Aarhus on 10 Dec the sun is 1.5° up at 15:20 and sets at 15:37; civil dusk
+   (−6°) is about 16:30. So the build lighting 15:20 as a low-sun day is right, and the plan's frames, which drew it
+   as dusk, were wrong. `src/home/story.ts` has no light in it. Dusk at 16:25, the hardest hour for this rule, is
+   real.
+10. **Judged:** GPT (blind, two rounds) 7.3 then 8.1 for the rule, 8.2 then 8.6 for how the frames look. Not 9 because
+    the all-places sweep and the phone check above are still to run, and the alpine-dusk label veil shows. Tools and
+    frames: `aven2/home-plan-2026-12-06/readability/` (`render4.py` is the check in Python; the PC check ports it).
 
 ## 10. Tabs (Train, Food, Health, You, the Coach)
 - **Top:** date or context line (13) and a large page title (32) at the top left in the clear band; the you button at the
@@ -260,5 +313,6 @@ From docs/native-app.md "State on 6 Dec evening" (branch `claude/project-thread-
 - His feel of the home on his phone (glass, blur, the number behind the skyline, the flight after a workout), then his
   yes or no on this look.
 - Frame time of the live blur and the number in all 13 places on the S26.
+- The number's readability sweep over all 13 places on the PC, then the worst five frames on his phone (9.6).
 - Weight 230 vs Geist's 200 file for the number.
 - Workout screen layout (its own thread), and the signature-moment specs.
