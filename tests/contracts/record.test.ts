@@ -1,0 +1,240 @@
+import { readFileSync } from 'node:fs';
+import { afterEach, describe, expect, it } from 'vitest';
+import { Engine } from '../../src/engine/engine';
+import type { Session, Slot, WorkSet } from '../../src/engine/model';
+import { ReferenceCore, type CoreSet, type JournalLine } from '../../src/contracts/journal';
+import { exportBackup, restore } from '../../src/engine/backup';
+import { startSession } from '../../src/engine/workout';
+import { lastRecorded, lineActionId, recordJournal } from '../../src/contracts/record';
+import { clock, fresh, TZ } from '../engine/helpers';
+
+const file = JSON.parse(readFileSync('src/contracts/examples/journal-cases.json', 'utf8'));
+const req = (r: Record<string, unknown>) => ({ ...file.defaults, ...r });
+const open: Engine[] = [];
+afterEach(() => { open.splice(0).forEach((e) => e.close()); });
+async function eng() { const f = await fresh({ c: clock(file.defaults.atWall) }); open.push(f.e); return f.e; }
+
+/** A short workout run through the reference core: Done, a wrist weight change, Done, +30, the alarm, Undo, Done, Finish. */
+function workout() {
+  const core = new ReferenceCore();
+  const steps = [
+    file.start,
+    { requestId: '1', command: 'set.done', forRev: 1, source: 'lock', params: { setId: 's1' } },
+    { requestId: '2', command: 'set.adjust', forRev: 2, source: 'watch', params: { setId: 's2', kg: 82.5 } },
+    { requestId: '3', command: 'set.done', forRev: 3, source: 'watch', params: { setId: 's2' } },
+    { requestId: '4', command: 'rest.add', forRev: 4, source: 'lock', params: { sec: 30 } },
+    { requestId: '5', command: 'rest.alarm', forRev: 0, source: 'system', atMono: 5_120_000, params: { ticket: 'w1#5' } },
+    { requestId: '6', command: 'undo.last', forRev: 5, params: {} },
+    { requestId: '7', command: 'set.done', forRev: 6, params: { setId: 's2' } },
+    { requestId: '8', command: 'workout.finish', forRev: 7, params: {} },
+  ];
+  for (const s of steps) expect(core.handle(req(s)).status, String(s.requestId)).toBe('accepted');
+  return core.lines;
+}
+
+const sets = (e: Engine) => e.all('set').filter((s) => s.sessionId === 'w1').sort((a, b) => a.id.localeCompare(b.id));
+
+describe('recording the journal into history', () => {
+  it('records each line once, in order, as the core decided it', async () => {
+    const e = await eng();
+    const lines = workout();
+    expect(await recordJournal(e, lines, { tz: TZ })).toEqual({ w1: { through: lines.length } });
+    const s = e.get<'session'>('w1') as Session;
+    expect(s).toMatchObject({ name: 'Push', routineId: 'r-push', state: 'finished' });
+    const [s1, s2, s3] = sets(e) as WorkSet[];
+    expect(s1.done).toMatchObject({ kg: 60, reps: 8 });
+    expect(s2.done).toMatchObject({ kg: 82.5, reps: 8 });
+    expect(s2.planned).toMatchObject({ kg: 82.5, reps: 8 });
+    expect(s3.done).toBeUndefined();
+    expect(await lastRecorded(e, lines)).toBe(lines.length);
+  });
+
+  it('reading the journal twice changes nothing', async () => {
+    const e = await eng();
+    const lines = workout();
+    await recordJournal(e, lines, { tz: TZ });
+    const actions = e.actions().length;
+    const records = JSON.stringify(e.allRecords());
+    expect(await recordJournal(e, lines, { tz: TZ })).toEqual({ w1: { through: lines.length } });
+    expect(e.actions().length).toBe(actions);
+    expect(JSON.stringify(e.allRecords())).toBe(records);
+  });
+
+  it('the app killed after Done was saved but before history: the next start records it once', async () => {
+    const e = await eng();
+    const lines = workout();
+    await recordJournal(e, lines.slice(0, 2), { tz: TZ }); // the app died here
+    expect(await lastRecorded(e, lines)).toBe(2);
+    await recordJournal(e, lines, { tz: TZ });
+    expect(e.actions().filter((a) => a.id === lineActionId(lines[1]))).toHaveLength(1);
+    expect((sets(e)[0] as WorkSet).done).toMatchObject({ kg: 60 });
+  });
+
+  it('a line that cannot be recorded is parked, and the lines after it wait; nothing is dropped', async () => {
+    const e = await eng();
+    const lines = workout();
+    const broken: JournalLine[] = lines.map((l) => (l.seq === 4 ? { ...l, effect: { ...l.effect, setId: 'missing' } } : l));
+    const r = await recordJournal(e, broken, { tz: TZ });
+    expect(r.w1).toMatchObject({ through: 3, parked: { seq: 4 } });
+    expect(await lastRecorded(e, lines)).toBe(3);
+    expect(e.get<'session'>('w1')).toMatchObject({ state: 'active' });
+    // once fixed, recording carries on from where it stopped
+    expect(await recordJournal(e, lines, { tz: TZ })).toEqual({ w1: { through: lines.length } });
+    expect(e.get<'session'>('w1')).toMatchObject({ state: 'finished' });
+  });
+
+  it('a line that cannot be recorded stops only its own workout; another workout in the batch is still recorded', async () => {
+    const e = await eng();
+    const broken = workout().map((l) => (l.seq === 2 ? { ...l, effect: { ...l.effect, setId: 'missing' } } : l));
+    const other = new ReferenceCore();
+    const start = file.start as { params: { title: string; sets: { id: string; slotId: string }[] } };
+    const sets2 = start.params.sets.map((x) => ({ ...x, id: `b-${x.id}`, slotId: `b-${x.slotId}` }));
+    other.handle(req({ ...file.start, workoutId: 'w2', requestId: 'w2-start', params: { ...start.params, sets: sets2 } }));
+    other.handle(req({ requestId: 'w2-d', workoutId: 'w2', command: 'set.done', forRev: 1, params: { setId: 'b-s1' } }));
+    const r = await recordJournal(e, [...broken, ...other.lines], { tz: TZ });
+    expect(r.w1).toMatchObject({ through: 1, parked: { seq: 2 } });
+    expect(r.w2).toEqual({ through: 2 });
+    expect(e.get<'session'>('w2')).toMatchObject({ state: 'active' });
+  });
+
+  it('a workout planned ahead in history is started by the core\'s Start, and its first Done starts the rest', async () => {
+    const e = await eng();
+    const start = file.start as { params: { sets: CoreSet[] } };
+    const bySlot = new Map<string, CoreSet[]>();
+    for (const x of start.params.sets) bySlot.set(x.slotId, [...(bySlot.get(x.slotId) ?? []), x]);
+    const { ops } = startSession({ id: 'w1', planned: true, now: file.defaults.atWall, day: '2026-12-06', name: 'Push',
+      slots: [...bySlot].map(([id, xs]) => ({ id, exerciseId: xs[0].exerciseId, restSec: xs[0].restSec, sets: xs.map((x) => ({ id: x.id, planned: x.plan })) })) });
+    await e.commit({ id: 'plan-ahead', type: 'plan', label: 'plan', ops });
+    expect(e.get<'session'>('w1')).toMatchObject({ state: 'planned' });
+    const lines = workout().slice(0, 2);
+    expect(await recordJournal(e, lines, { tz: TZ })).toEqual({ w1: { through: 2 } });
+    const s = e.get<'session'>('w1') as Session;
+    expect(s).toMatchObject({ state: 'active', startedAt: file.defaults.atWall });
+    expect(s.rest).toMatchObject({ afterSetId: 's1' });
+  });
+
+  it('works from what is saved, not from the copy on screen (which can show a change that is not saved)', async () => {
+    const e = await eng();
+    const core = new ReferenceCore();
+    core.handle(req(file.start));
+    await recordJournal(e, core.lines, { tz: TZ });
+    const edited = core.state!.sets.map((x) => (x.slotId === 'x1' ? { ...x, restSec: 180 } : x));
+    core.handle(req({ requestId: 'e', command: 'workout.edit', forRev: 1, params: { sets: edited } }));
+    core.handle(req({ requestId: 'f', command: 'workout.finish', forRev: 2, params: {} }));
+    // The screen's copy shows 180 from a tap still being saved (that save will fail); the database says 90. Set
+    // directly, because a real pending save is a race the test can't hold open.
+    const shown = (e as unknown as { records: Map<string, Slot> }).records;
+    shown.set('x1', { ...shown.get('x1')!, restSec: 180 });
+    expect(await recordJournal(e, core.lines, { tz: TZ })).toEqual({ w1: { through: 3 } });
+    expect((await e.storedRecords()).find((r) => r.id === 'x1')).toMatchObject({ restSec: 180 });
+  });
+
+  it('a clean install restored from a recovery file carries on from the file\'s cut-off line', async () => {
+    const first = await eng();
+    const lines = workout();
+    await recordJournal(first, lines.slice(0, 3), { tz: TZ });
+    const file = await exportBackup(first); // cut off after line 3: the file says so
+    const e = await eng();
+    expect((await restore(e, file, 'replace')).status).toBe('saved');
+    const rest = lines.slice(3);
+    // without the cut-off, the restored history looks like nothing was recorded
+    expect((await recordJournal(e, rest, { tz: TZ })).w1).toEqual({ through: 0, parked: { seq: 4, why: 'line 1 is missing' } });
+    expect(await recordJournal(e, rest, { tz: TZ, after: { w1: 3 } })).toEqual({ w1: { through: lines.length } });
+    expect(e.get<'session'>('w1')).toMatchObject({ state: 'finished' });
+    expect((sets(e)[1] as WorkSet).done).toMatchObject({ kg: 82.5, reps: 8 });
+    // once recorded, the journal's own actions mark it; the cut-off is no longer needed
+    expect(await recordJournal(e, lines, { tz: TZ })).toEqual({ w1: { through: lines.length } });
+  });
+
+  it('a missing line stops recording: nothing is recorded past a gap', async () => {
+    const e = await eng();
+    const lines = workout().filter((l) => l.seq !== 3);
+    const r = await recordJournal(e, lines, { tz: TZ });
+    expect(r.w1).toEqual({ through: 2, parked: { seq: 4, why: 'line 3 is missing' } });
+    expect(await lastRecorded(e, lines)).toBe(2);
+  });
+
+  it('an edit (delete a set, swap an exercise) and its undo land in history', async () => {
+    const e = await eng();
+    const core = new ReferenceCore();
+    core.handle(req(file.start));
+    const st = core.state!;
+    const edited = [st.sets[0], st.sets[1], { ...st.sets[3], exerciseId: 'lat-pulldown', exercise: 'Lat pulldown' }];
+    expect(core.handle(req({ requestId: 'e', command: 'workout.edit', forRev: 1, params: { sets: edited } })).status).toBe('accepted');
+    await recordJournal(e, core.lines, { tz: TZ });
+    expect(sets(e).map((s) => s.id)).toEqual(['s1', 's2', 's4']);
+    expect(e.all('slot').find((s) => s.id === 'x1')).toMatchObject({ exerciseId: 'lat-pulldown' });
+    expect(core.handle(req({ requestId: 'u', command: 'undo.last', forRev: 2, params: {} })).status).toBe('accepted');
+    expect(await recordJournal(e, core.lines, { tz: TZ })).toEqual({ w1: { through: 3 } });
+    expect(sets(e).map((s) => s.id)).toEqual(['s1', 's2', 's3', 's4']);
+    expect(e.all('slot').find((s) => s.id === 'x1')).toMatchObject({ exerciseId: 'cable-row' });
+  });
+
+  it('every recorded action says where the tap came from', async () => {
+    const e = await eng();
+    const lines = workout();
+    await recordJournal(e, lines, { tz: TZ });
+    const source = (seq: number) => e.actions().find((a) => a.id === lineActionId({ workoutId: 'w1', seq }))?.source;
+    expect([source(2), source(3), source(4)]).toEqual(['tap', 'watch', 'watch']);
+  });
+
+  it('a change to an exercise\'s rest in an edit reaches history', async () => {
+    const e = await eng();
+    const core = new ReferenceCore();
+    core.handle(req(file.start));
+    const edited = core.state!.sets.map((x) => (x.slotId === 'x1' ? { ...x, restSec: 180 } : x));
+    core.handle(req({ requestId: 'e', command: 'workout.edit', forRev: 1, params: { sets: edited } }));
+    await recordJournal(e, core.lines, { tz: TZ });
+    expect(e.all('slot').find((s) => s.id === 'x1')).toMatchObject({ restSec: 180 });
+  });
+
+  it('undo of a weight added to a set takes the weight away in history too', async () => {
+    const e = await eng();
+    const core = new ReferenceCore();
+    const sets = [{ id: 'a', slotId: 'x', exerciseId: 'pull-up', exercise: 'Pull-up', type: 'working', plan: { reps: 8 }, restSec: 60 }];
+    core.handle(req({ requestId: 's', command: 'workout.start', forRev: 0, params: { title: 'Pull', sets } }));
+    core.handle(req({ requestId: 'kg', command: 'set.adjust', forRev: 1, params: { setId: 'a', kg: 10 } }));
+    core.handle(req({ requestId: 'u', command: 'undo.last', forRev: 2, params: {} }));
+    await recordJournal(e, core.lines, { tz: TZ });
+    expect((e.get<'set'>('a') as WorkSet).planned).toEqual({ reps: 8 });
+  });
+
+  it('an edit that changes nothing, then its undo, then Finish: all recorded, nothing parked', async () => {
+    const e = await eng();
+    const core = new ReferenceCore();
+    core.handle(req(file.start));
+    core.handle(req({ requestId: 'e', command: 'workout.edit', forRev: 1, params: { sets: core.state!.sets } }));
+    core.handle(req({ requestId: 'u', command: 'undo.last', forRev: 2, params: {} }));
+    core.handle(req({ requestId: 'f', command: 'workout.finish', forRev: 3, params: {} }));
+    expect(await recordJournal(e, core.lines, { tz: TZ })).toEqual({ w1: { through: 4 } });
+    expect(e.get<'session'>('w1')).toMatchObject({ state: 'finished' });
+    expect(await lastRecorded(e, core.lines)).toBe(4);
+  });
+
+  it('what is recorded is read from the database, not from the recent-history window', async () => {
+    const { e, idb, name, c } = await fresh({ c: clock(file.defaults.atWall) });
+    open.push(e);
+    const core = new ReferenceCore();
+    core.handle(req(file.start));
+    core.handle(req({ requestId: 'd', command: 'set.done', forRev: 1, params: { setId: 's1' } }));
+    // the set Done logged is then deleted by an edit: re-recording the old Done would find no set
+    core.handle(req({ requestId: 'e', command: 'workout.edit', forRev: 2, params: { sets: core.state!.sets.slice(1) } }));
+    await recordJournal(e, core.lines, { tz: TZ });
+    const later = await Engine.open({ idb, name, now: c.now, tz: () => TZ, historySize: 1 });
+    open.push(later);
+    expect(later.actions()).toHaveLength(1);
+    expect(await recordJournal(later, core.lines, { tz: TZ })).toEqual({ w1: { through: 3 } });
+    expect(later.actions()).toHaveLength(1);
+  });
+
+  it('after the workout, his own Undo of one recorded change still works (no bookkeeping in the way)', async () => {
+    const e = await eng();
+    const core = new ReferenceCore();
+    core.handle(req(file.start));
+    core.handle(req({ requestId: 'kg', command: 'set.adjust', forRev: 1, params: { setId: 's1', kg: 65 } }));
+    core.handle(req({ requestId: 'f', command: 'workout.finish', forRev: 2, params: {} }));
+    await recordJournal(e, core.lines, { tz: TZ });
+    expect((await e.undo(lineActionId(core.lines[1]))).status).toBe('saved');
+    expect((e.get<'set'>('s1') as WorkSet).planned).toMatchObject({ kg: 60 });
+  });
+});

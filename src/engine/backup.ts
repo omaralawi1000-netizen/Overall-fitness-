@@ -56,7 +56,9 @@ export async function parseBackup(text: string): Promise<Parsed> {
   if ((await checksumOf(o as BackupFile)) !== o.checksum) return { ok: false, problem: 'checksum', detail: 'The file was changed or damaged after it was saved (its checksum doesn\'t match).' };
   const seen = new Set<string>();
   for (const r of o.records) {
-    const bad = checkRecord(r);
+    // a kind this build doesn't know (from a newer build of the same schema) is carried through untouched, as the
+    // database carries it; only a broken record is refused (native core E8c, 9 Dec: a build refused its own newest file)
+    const bad = checkRecord(r, { carryUnknownKind: true });
     if (bad) return { ok: false, problem: 'records', detail: `A record in the file is broken: ${bad}.` };
     if (seen.has(r.id)) return { ok: false, problem: 'records', detail: `The record ${r.id} is in the file twice.` };
     seen.add(r.id);

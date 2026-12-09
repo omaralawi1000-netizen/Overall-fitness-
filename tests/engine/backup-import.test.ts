@@ -7,12 +7,71 @@ import { setsOf } from '../../src/engine/workout';
 import { MIGRATIONS, migrateRecord } from '../../src/engine/migrations';
 import { buildOn, isStale } from '../../src/engine/derived';
 import type { NewRecord } from '../../src/engine/plan';
+import { canonicalJson, sha256 } from '../../src/engine/util';
+import type { BackupFile } from '../../src/engine/backup';
 import { diskFull, fresh, water, TZ } from './helpers';
 import { oldBackupText, oldData } from './fixtures/oldBackup';
 
 const open: Engine[] = [];
 afterEach(() => { open.splice(0).forEach((e) => e.close()); });
 async function eng(o: Parameters<typeof fresh>[0] = {}) { const f = await fresh(o); open.push(f.e); return f; }
+
+/** A file from a newer build of the same schema: it holds a kind this build doesn't know (native core E8c, 9 Dec). */
+async function withPhoto(b: BackupFile, change: (r: Record<string, unknown>) => Record<string, unknown> = (r) => r): Promise<BackupFile> {
+  const w = b.records.find((r) => r.kind === 'water')!;
+  const { ml: _ml, ...common } = w as unknown as Record<string, unknown>;
+  const photo = change({ ...common, id: 'p1', kind: 'photo', uri: 'content://photos/1', caption: 'Leg day' });
+  const records = [...b.records, photo] as unknown as BackupFile['records'];
+  return { ...b, records, checksum: await sha256(canonicalJson({ schema: b.schema, records, actions: b.actions })) };
+}
+
+describe('a kind this build does not know (an additive change, then the way back)', () => {
+  it('its own newest file still comes back: the unknown kind is carried through untouched, file to phone to file', async () => {
+    const { e: a } = await eng();
+    await a.commit({ type: 'x', label: 'x', ops: [water('w1', 250)] });
+    const file = await withPhoto(await exportBackup(a));
+    const p = await parseBackup(JSON.stringify(file));
+    expect(p.ok).toBe(true);
+    const { e } = await eng();
+    expect((await restore(e, (p as { backup: BackupFile }).backup, 'replace')).status).toBe('saved');
+    expect(e.get('p1')).toMatchObject({ kind: 'photo', uri: 'content://photos/1', caption: 'Leg day' });
+    // the file this build makes itself, holding that record, is restored by this same build
+    const again = await parseBackup(JSON.stringify(await exportBackup(e)));
+    expect(again.ok).toBe(true);
+    const { e: b } = await eng();
+    expect((await restore(b, (again as { backup: BackupFile }).backup, 'replace')).status).toBe('saved');
+    expect(b.get('p1')).toMatchObject({ kind: 'photo', uri: 'content://photos/1', caption: 'Leg day' });
+    expect(previewRestore(b, (again as { backup: BackupFile }).backup).summary).toBe('1 water');
+  });
+
+  it('a broken record of an unknown kind is still refused, and nothing is touched', async () => {
+    const { e } = await eng();
+    await e.commit({ type: 'x', label: 'x', ops: [water('w1', 250)] });
+    const b = await exportBackup(e);
+    for (const change of [(r: Record<string, unknown>) => ({ ...r, tz: '' }), (r: Record<string, unknown>) => ({ ...r, rev: 'one' }),
+      (r: Record<string, unknown>) => ({ ...r, kind: '' }), (r: Record<string, unknown>) => ({ ...r, kind: 7 }), (r: Record<string, unknown>) => ({ ...r, note: null })]) {
+      expect(await parseBackup(JSON.stringify(await withPhoto(b, change)))).toMatchObject({ ok: false, problem: 'records' });
+    }
+  });
+
+  it('replace with a file that lacks it deletes it softly, and one Undo brings it back', async () => {
+    const { e } = await eng();
+    await e.commit({ type: 'x', label: 'x', ops: [water('w1', 250)] });
+    const plain = await exportBackup(e);
+    expect((await restore(e, await withPhoto(plain), 'replace', 'r1')).status).toBe('saved');
+    expect((await restore(e, plain, 'replace', 'r2')).status).toBe('saved');
+    expect(e.get('p1')?.deleted).toBeTruthy();
+    expect((await e.undo('r2')).status).toBe('saved');
+    expect(e.get('p1')?.deleted).toBeUndefined();
+  });
+
+  it('this build still never creates a record of a kind it does not know', async () => {
+    const { e } = await eng();
+    const r = await e.commit({ type: 'x', label: 'x', ops: [{ op: 'create', record: { id: 'p2', kind: 'photo' } as unknown as NewRecord }] });
+    expect(r.status).toBe('failed');
+    expect(e.get('p2')).toBeUndefined();
+  });
+});
 
 describe('backup and restore', () => {
   it('a backup is one moment: a save landing while it is made is either all in it or not at all (found by Codex, 3 Dec)', async () => {

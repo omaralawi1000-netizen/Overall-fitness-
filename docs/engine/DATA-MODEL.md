@@ -208,6 +208,12 @@ Monday), display units (`kg`/`lb`, `km`/`mi`, `cm`/`in`), `restDefaultSec`, food
   then offers **merge** (same id: the newer `updatedAt` wins, listed; something deleted on the phone stays deleted) or
   **replace** (the phone becomes the backup). Either one is a single action with Undo, after a last-known-good copy. A
   damaged file, a wrong file or a half-finished restore changes nothing.
+- **Unknown kinds are carried, not refused** (9 Dec, native core rehearsal E8c). An additive change (a new kind or
+  field, same schema number) can leave records an older build doesn't know, for example after going back to an earlier
+  build. The database already keeps them; restore does too: such a record is checked on its common fields (id, times,
+  time zone, source, no nulls) and carried through untouched, and it can be deleted (replace) and brought back (Undo).
+  Only a broken record refuses the file. This build still never creates a kind it doesn't know. Otherwise a build would
+  refuse its own newest file, and the only good file would be the one from before the change.
 
 ## 8. Import from old Aven
 - **Sources**: old Aven's backup file, or the one-tap copy, which reads old Aven's saved data (`aven.v1`) on the same site.
