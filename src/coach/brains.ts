@@ -107,10 +107,12 @@ export const BRAINS: Brain[] = [
  * since 1 Dec (Omar left the call to his coordinator: "Okay, do whatever you think is best."), replacing Fable (Omar, 9 Nov:
  * "Fable 5.2 on High"). In blind pairs on the 11 big cases Opus won 12 runs, Fable 6, ties 4; without the two disputed
  * cases 8, 6 and 4. Opus costs about a third as much and answers faster (docs/research/runs-2026-12-01/opus-vs-fable).
+ * Everyday (quick and deep) is Sonnet 5.5 since 9 Dec 2026, replacing Haiku (Omar: "I'm never gonna have haiku as a coach",
+ * then "my every day will be" Sonnet). Haiku stays in BRAINS only as a measured record: no tier points at it.
  */
 export const COACH_BRAINS: Record<Tier, string> = {
-  quick: 'claude-haiku-5-5',
-  deep: 'claude-haiku-5-5',
+  quick: 'claude-sonnet-5-5',
+  deep: 'claude-sonnet-5-5',
   big: 'claude-opus-5-5',
 };
 
