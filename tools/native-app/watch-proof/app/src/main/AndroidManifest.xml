@@ -37,5 +37,13 @@
             android:foregroundServiceType="health" />
 
         <receiver android:name=".RestReceiver" android:exported="false" />
+
+        <!-- the linked build's replies from the phone core (the Data Layer; unused by the stand-alone build) -->
+        <service android:name=".PhoneListener" android:exported="true">
+            <intent-filter>
+                <action android:name="com.google.android.gms.wearable.MESSAGE_RECEIVED" />
+                <data android:scheme="wear" android:host="*" android:pathPrefix="/aven" />
+            </intent-filter>
+        </service>
     </application>
 </manifest>

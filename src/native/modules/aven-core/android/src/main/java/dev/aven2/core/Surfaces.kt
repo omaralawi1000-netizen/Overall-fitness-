@@ -25,6 +25,7 @@ object Surfaces {
   private const val ALERT = 2
   private const val CH_WORKOUT = "aven.workout"
   private const val CH_ALERT = "aven.rest-over"
+  private const val CH_ALERT_ALARM = "aven.rest-over.alarm"
 
   /** Test builds: every button drawn, by "rev/action", so a proof can tap one kept from an earlier state (S1a). */
   val drawn = java.util.concurrent.ConcurrentHashMap<String, PendingIntent>()
@@ -39,6 +40,14 @@ object Surfaces {
         enableVibration(true)
         vibrationPattern = longArrayOf(0, 250, 120, 250)
         setSound(RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION), AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_NOTIFICATION_EVENT).build())
+      })
+    // Test builds only, for now (his phone slot): the same tone on the alarm stream, which also sounds on vibrate.
+    if (Core.doorOpen && nm.getNotificationChannel(CH_ALERT_ALARM) == null) nm.createNotificationChannel(
+      NotificationChannel(CH_ALERT_ALARM, "Rest over (alarm sound)", NotificationManager.IMPORTANCE_HIGH).apply {
+        lockscreenVisibility = Notification.VISIBILITY_PUBLIC
+        enableVibration(true)
+        vibrationPattern = longArrayOf(0, 250, 120, 250)
+        setSound(RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION), AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM).build())
       })
   }
 
@@ -118,10 +127,15 @@ object Surfaces {
     return b.build()
   }
 
-  /** The rest is over: Android is asked to sound and buzz, by his own notification settings. */
-  fun alert(context: Context) {
+  /**
+   * The rest is over: Android is asked to sound and buzz, by his own notification settings. Test builds can try two
+   * things in his phone slot (the door's `alertTry`): the alarm stream instead of the notification sound, and a Done
+   * for the next set on the alert itself, which is the one notification that reaches his watch.
+   */
+  fun alert(context: Context, state: JSONObject?) {
     channels(context)
-    val n = Notification.Builder(context, CH_ALERT)
+    val trial = if (Core.doorOpen) Core.store(context).meta("alertTry")?.let { runCatching { JSONObject(it) }.getOrNull() } else null
+    val b = Notification.Builder(context, if (trial?.optString("sound") == "alarm") CH_ALERT_ALARM else CH_ALERT)
       .setSmallIcon(context.applicationInfo.icon)
       .setContentTitle("Rest over")
       .setCategory(Notification.CATEGORY_ALARM)
@@ -129,8 +143,13 @@ object Surfaces {
       .setTimeoutAfter(15_000)
       .setAutoCancel(true)
       .setContentIntent(openApp(context))
-      .build()
-    context.getSystemService(NotificationManager::class.java).notify(ALERT, n)
+    if (trial?.optBoolean("done") == true && state != null) {
+      val sets = state.getJSONArray("sets")
+      (0 until sets.length()).map { sets.getJSONObject(it) }.firstOrNull { !it.has("done") }?.let { next ->
+        b.addAction(button(context, state, "done", "Done") { it.putExtra("setId", next.getString("id")) })
+      }
+    }
+    context.getSystemService(NotificationManager::class.java).notify(ALERT, b.build())
   }
 
   /** After a phone restart: the workout is kept, but its rest can't be timed. */

@@ -86,7 +86,7 @@ object Core {
 
   private fun alert(context: Context, ticket: String, workoutId: String) {
     crash(context, "before-ask")
-    Surfaces.alert(context)
+    Surfaces.alert(context, store(context).state())
     log(context, "asked Android to alert for $ticket")
     crash(context, "after-ask")
     handle(context, systemRequest("alerted:$ticket", "rest.alerted", workoutId, JSONObject().put("ticket", ticket).put("how", "asked"), mono()))

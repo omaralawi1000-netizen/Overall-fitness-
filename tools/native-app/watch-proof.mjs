@@ -6,14 +6,18 @@
 //   node tools/native-app/watch-proof.mjs run <clock|idle|awake> <rests> <sec> [hr|hr5|nohr] [kill] [tag]
 //   node tools/native-app/watch-proof.mjs done          (tap Done on the screen, then on the notification)
 //   node tools/native-app/watch-proof.mjs stop | collect | uninstall
+// The linked build (wrist to phone; the phone runs the test build, its door reached with AVEN_PHONE=<adb serial>):
+//   node tools/native-app/watch-proof.mjs link-install | link-proof | link-collect | link-uninstall
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 const ADB = join(process.env.LOCALAPPDATA || '', 'Android', 'Sdk', 'platform-tools', 'adb.exe');
 const WATCH = process.env.AVEN_WATCH || '192.168.0.184:41437';
-const PKG = 'dev.aven2.watchtest';
-const APK = 'D:\\aven2-build\\watch-proof\\app\\outputs\\apk\\debug\\app-debug.apk';
+// "link-..." gates drive the linked build (app id dev.aven2.test, the phone test app's key; Data Layer to the phone core)
+const LINKED = (process.argv[2] || '').startsWith('link');
+const PKG = LINKED ? 'dev.aven2.test' : 'dev.aven2.watchtest';
+const APK = `D:\\aven2-build\\watch-proof\\app\\outputs\\apk\\${LINKED ? 'linked' : 'alone'}\\debug\\app-${LINKED ? 'linked' : 'alone'}-debug.apk`;
 const PROOFS = 'D:\\aven2-build\\proofs';
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const say = (s) => console.log(`[${new Date().toLocaleTimeString('en-GB')}] ${s}`);
@@ -217,6 +221,97 @@ async function doneGate() {
   say(`-> ${file}`);
 }
 
+// ---- The linked build: Done on the wrist reaches the phone's core over the Data Layer --------------------------------
+// Needs his phone (AVEN_PHONE=<adb serial>) running the test build (dev.aven2.test, the same key as the linked watch
+// build) and paired with this watch. The phone side is read and driven only through the test build's door.
+const PHONE = process.env.AVEN_PHONE;
+function phoneDoor(method, arg) {
+  const q = (s) => `'${String(s).replaceAll("'", "'\\''")}'`;
+  const out = execFileSync(ADB, ['-s', PHONE, 'shell', `content call --uri content://dev.aven2.test.coretest --method ${method}${arg === undefined ? '' : ` --arg ${q(arg)}`}`], { encoding: 'utf8' });
+  const m = out.match(/json=([\s\S]*)\}\]\s*$/);
+  if (!m) throw new Error(`phone door ${method}: ${out}`);
+  return m[1] === 'null' ? null : JSON.parse(m[1]);
+}
+const SETS = ['s1', 's2', 's3', 's4'].map((id, i) => ({ id, slotId: `x${i >> 1}`, exerciseId: i < 2 ? 'bench-press' : 'cable-row',
+  exercise: i < 2 ? 'Bench press' : 'Cable row', type: 'working', plan: { kg: 60 + 5 * i, reps: 8 }, restSec: 20 }));
+const doneCount = (w, setId) => phoneDoor('lines', w).filter((l) => l.command === 'set.done' && l.params?.setId === setId).length;
+
+/** The watch app's own record of the phone's answers since `from` lines. */
+async function answers(from) { return (await log()).slice(from).filter((l) => l.ev === 'link.answer'); }
+async function waitAnswer(from, pick, ms = 30_000) {
+  const until = Date.now() + ms;
+  while (Date.now() < until) {
+    const a = (await answers(from)).find(pick);
+    if (a) return a;
+    await sleep(1500);
+  }
+  return null;
+}
+const linkCmd = (c, extra = '') => sh(`am start -n ${PKG}/dev.aven2.watchtest.MainActivity --es cmd ${c} ${extra}`);
+
+async function linkProof() {
+  if (!PHONE) throw new Error('Set AVEN_PHONE to the phone\'s adb serial.');
+  const checks = [];
+  const check = (name, pass, detail) => { checks.push({ name, pass: !!pass, detail }); say(`${pass ? 'PASS' : 'FAIL'} ${name}`); };
+  const w = `wrist-${Date.now()}`;
+  const started = phoneDoor('send', JSON.stringify({ requestId: `start-${w}`, command: 'workout.start', source: 'screen', workoutId: w, forRev: 0, params: { title: 'Push', sets: SETS } }));
+  check('the phone core starts a workout', started.status === 'accepted', started);
+  await sh(`run-as ${PKG} rm -f files/log.jsonl`);
+  await sh(`am force-stop ${PKG}`);
+  await sh('input keyevent KEYCODE_WAKEUP');
+  let from = 0;
+  await sh(`am start -n ${PKG}/dev.aven2.watchtest.MainActivity`);
+  const first = await waitAnswer(from, (a) => a.state?.workoutId === w);
+  check('the watch gets the phone\'s workout (set 1 of 4, revision 1)', first?.state?.rev === 1 && first.state.next?.setId === 's1', first);
+
+  // 1. Done on the watch's screen, once
+  from = (await log()).length;
+  const at = await findText('Done');
+  if (at) await sh(`input tap ${at[0]} ${at[1]}`);
+  const a1 = await waitAnswer(from, (a) => a.answer);
+  const p1 = phoneDoor('state');
+  check('Done on the watch: the core records set 1 once and starts the rest', a1?.answer?.status === 'accepted' && p1.rev === 2 && p1.rest?.phase === 'running' && doneCount(w, 's1') === 1,
+    { tapped: at, answer: a1?.answer, phoneRev: p1.rev, rest: p1.rest?.phase });
+  check('the watch shows the new rest (the phone\'s end time)', a1?.state?.rest?.phase === 'running' && a1.state.rest.endsAtWall === p1.rest?.endsAtWall && a1.state.next?.setId === 's2', a1?.state);
+  const line = phoneDoor('lines', w).find((l) => l.command === 'set.done');
+  check('the core marks it as from the watch', line?.source === 'watch', line);
+
+  // 2. The same Done again, same requestId (a double tap, or a resend that crossed the answer)
+  from = (await log()).length;
+  await linkCmd('link-dup');
+  const a2 = await waitAnswer(from, (a) => a.answer);
+  check('the same Done again counts once', a2 && phoneDoor('state').rev === 2 && doneCount(w, 's1') === 1 && doneCount(w, 's2') === 0, a2?.answer);
+
+  // 3. Offline then back, nothing changed meanwhile: the held Done goes through once
+  await linkCmd('link-offline', '--ez on true');
+  await sleep(1500);
+  from = (await log()).length;
+  await linkCmd('link-done');
+  await sleep(8000);
+  const heldRev = phoneDoor('state').rev;
+  check('offline: the Done waits on the watch, the phone unchanged', heldRev === 2 && (await log()).slice(from).some((l) => l.ev === 'link.held'), { phoneRev: heldRev });
+  await linkCmd('link-offline', '--ez on false');
+  const a3 = await waitAnswer(from, (a) => a.answer);
+  check('back online: the held Done is recorded once (set 2)', a3?.answer?.status === 'accepted' && phoneDoor('state').rev === 3 && doneCount(w, 's2') === 1 && a3.stillPending === 0, a3);
+
+  // 4. Offline, and set 3 is done on the phone meanwhile: the watch's held Done is stale and refused
+  await linkCmd('link-offline', '--ez on true');
+  await sleep(1500);
+  from = (await log()).length;
+  await linkCmd('link-done');
+  await sleep(3000);
+  const onPhone = phoneDoor('send', JSON.stringify({ requestId: `lock-${w}-3`, command: 'set.done', source: 'lock', workoutId: w, forRev: 3, params: { setId: 's3' } }));
+  await linkCmd('link-offline', '--ez on false');
+  const a4 = await waitAnswer(from, (a) => a.answer);
+  check('a Done made stale while offline is refused; set 3 counted once', onPhone.status === 'accepted' && a4?.answer?.status === 'refused' && a4.answer.reason === 'stale' && doneCount(w, 's3') === 1 && doneCount(w, 's4') === 0,
+    { onPhone, answer: a4?.answer });
+  check('the watch then shows the phone\'s workout as it is (revision 4, set 4 next)', a4?.state?.rev === 4 && a4.state.next?.setId === 's4', a4?.state);
+
+  phoneDoor('send', JSON.stringify({ requestId: `finish-${w}`, command: 'workout.finish', source: 'screen', workoutId: w, forRev: phoneDoor('state').rev, params: {} }));
+  const file = save('link', { checks, phoneLines: phoneDoor('lines', w), log: await log() });
+  say(`${checks.filter((c) => c.pass).length} of ${checks.length} passed -> ${file}`);
+}
+
 const [cmd, ...args] = process.argv.slice(2);
 const gates = {
   install: async () => { say(raw(['install', '-r', '-g', APK]).trim()); },
@@ -225,6 +320,10 @@ const gates = {
   stop,
   collect: async () => { const f = save('collect', { log: await log(), vibrations: await vibrations(), now: await snapshot() }); say(f); },
   uninstall: async () => { say(raw(['uninstall', PKG]).trim()); },
+  'link-install': async () => { say(raw(['install', '-r', '-g', APK]).trim()); },
+  'link-proof': linkProof,
+  'link-collect': async () => { say(save('link-collect', { log: await log() })); },
+  'link-uninstall': async () => { say(raw(['uninstall', PKG]).trim()); },
 };
 if (!gates[cmd]) { console.log('usage: install | run <clock|idle|awake> <rests> <sec> [hr|hr5|nohr] [kill] [tag] | done | stop | collect | uninstall'); process.exit(1); }
 await gates[cmd]();

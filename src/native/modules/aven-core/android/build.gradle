@@ -18,6 +18,7 @@ android {
   // guarded by the DUMP permission that only the shell holds. The real app's manifest has no such door.
   if (project.findProperty('avenCoreTestDoor') == 'true') {
     sourceSets.main.manifest.srcFile 'src/testdoor/AndroidManifest.xml'
+    sourceSets.main.java.srcDirs += 'src/testdoor/java' // the watch proving step's Data Layer listener
   }
   testOptions {
     unitTests.all {
@@ -27,6 +28,7 @@ android {
 }
 
 dependencies {
+  if (project.findProperty('avenCoreTestDoor') == 'true') implementation 'com.google.android.gms:play-services-wearable:19.0.0'
   testImplementation 'junit:junit:4.13.2'
   testImplementation 'org.json:json:20250517'
 }

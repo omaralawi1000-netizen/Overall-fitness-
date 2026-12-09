@@ -60,6 +60,10 @@ class TestDoor : CoreProvider() {
       "armed" -> JSONObject().put("armed", Alarms.isArmed(c, arg ?: ""))
       // S1e: after each rest's alert the core taps the next set's Done itself, this many times (see Core.autoNext)
       "autoNext" -> { Core.store(c).setMeta("autoNext", arg); JSONObject().put("autoNext", arg ?: JSONObject.NULL) }
+      // the watch proving step: one watch message, exactly as the Data Layer listener hands it to the core
+      "wrist" -> Wrist.handle(c, JSONObject(arg ?: "{}"))
+      // his phone slot: try the rest-over alert as {"sound":"notification"|"alarm","done":true|false} (see Surfaces.alert)
+      "alertTry" -> { Core.store(c).setMeta("alertTry", arg); JSONObject().put("alertTry", arg ?: JSONObject.NULL) }
       // tap a real button drawn at an earlier revision ("rev/action"), exactly as the notification would send it
       "tapDrawn" -> JSONObject().put("sent", Surfaces.drawn[arg]?.let { it.send(); true } ?: false)
       else -> return null

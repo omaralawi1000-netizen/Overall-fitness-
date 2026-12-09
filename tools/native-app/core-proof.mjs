@@ -300,7 +300,92 @@ function s1c(only) {
   }
 }
 
-const gates = { s1a, s1b, s1c };
+// ---- W1: the wrist's Done reaches the core (the watch proving step) ------------------------------------------------
+// Each watch message goes through the door's "wrist" method, which is exactly what the Data Layer listener calls
+// (Wrist.handle); the transport itself is proven on his paired phone and watch (watch-proof.mjs link-proof).
+function w1() {
+  fresh();
+  sh(`am start -W -n ${PKG}/dev.aven2.app.MainActivity`);
+  sleep(4000);
+  const w = `w1-${Date.now()}`;
+  send(w, 'workout.start', { title: 'Push', sets: SETS }, 0);
+  sleep(1000);
+  sh('input keyevent KEYCODE_HOME');
+  kill(PKG);
+  sleep(800);
+  const wrist = (msg) => door('wrist', JSON.stringify(msg));
+  const dones = (setId) => door('lines', w).filter((l) => l.command === 'set.done' && l.params?.setId === setId).length;
+  const ask = wrist({ requestId: 'ask-1', ask: 'state' });
+  check('W1', 'the watch asks: the workout, revision 1, set 1 next, nothing changed', ask.state?.rev === 1 && ask.state.next?.setId === 's1' && !ask.answer && state().rev === 1, ask);
+  const done = { requestId: `w-${w}-1`, command: 'set.done', workoutId: w, forRev: 1, params: { setId: 's1' } };
+  const a1 = wrist(done);
+  const s1 = state();
+  check('W1', 'Done from the watch: set 1 recorded once, the rest started, no JavaScript running',
+    a1.answer?.status === 'accepted' && s1.rev === 2 && s1.rest?.phase === 'running' && dones('s1') === 1 && !procs().app, { answer: a1.answer, rev: s1.rev, rest: s1.rest?.phase, ...procs() });
+  check('W1', 'the reply gives the watch the new rest (its end time) and set 2 next', a1.state?.rest?.phase === 'running' && a1.state.rest.endsAtWall === s1.rest.endsAtWall && a1.state.next?.setId === 's2' && a1.state.done === 1, a1.state);
+  const line = door('lines', w).find((l) => l.command === 'set.done');
+  check('W1', 'the line says it came from the watch', line?.source === 'watch', line);
+  const n1 = notification();
+  check('W1', 'the phone\'s notification moves on too (set 2, the rest counting down)', n1?.title?.includes('set 2') && n1.countdown, n1);
+  // the same message again: a double tap, or the watch resending because the answer crossed it
+  const a2 = wrist(done);
+  check('W1', 'the same Done again (same requestId) counts once', state().rev === 2 && dones('s1') === 1 && dones('s2') === 0, a2.answer);
+  // a Done for set 1 with a new id, made against revision 1 (another surface still showing set 1)
+  const a3 = wrist({ ...done, requestId: `w-${w}-stale` });
+  check('W1', 'a stale Done (made against revision 1) is refused, and the reply shows the workout as it is', a3.answer?.status === 'refused' && a3.answer.reason === 'stale' && a3.state?.rev === 2 && state().rev === 2, a3);
+  // offline then back: the watch held its Done for set 2 at revision 2; nothing changed meanwhile, so it goes through once
+  const held = { requestId: `w-${w}-2`, command: 'set.done', workoutId: w, forRev: 2, params: { setId: 's2' } };
+  sleep(5000);
+  const a4 = wrist(held);
+  const a4b = wrist(held);
+  check('W1', 'offline then back: the held Done is recorded once, even sent twice', a4.answer?.status === 'accepted' && state().rev === 3 && dones('s2') === 1, { first: a4.answer, again: a4b.answer });
+  // offline then back, but set 3 was done on the phone meanwhile: the watch's held Done is stale
+  const fromLock = send(w, 'set.done', { setId: 's3' }, 3, 'lock');
+  const a5 = wrist({ requestId: `w-${w}-3`, command: 'set.done', workoutId: w, forRev: 3, params: { setId: 's3' } });
+  check('W1', 'offline then back after a Done on the phone: the watch\'s Done is refused, set 3 counted once, set 4 untouched',
+    fromLock.status === 'accepted' && a5.answer?.status === 'refused' && a5.answer.reason === 'stale' && dones('s3') === 1 && dones('s4') === 0, { fromLock, answer: a5.answer });
+  check('W1', 'and the watch is told the workout as it is (revision 4, set 4 next)', a5.state?.rev === 4 && a5.state.next?.setId === 's4', a5.state);
+  const seqs = door('lines', w).map((l) => l.seq);
+  check('W1', 'the core\'s lines are in order with nothing doubled', seqs.every((x, i) => x === i + 1) && seqs.length === 4, door('lines', w).map((l) => `${l.seq} ${l.command} ${l.params?.setId ?? ''} ${l.source}`));
+  // the app opens: its JavaScript records the watch's Done into history like any other
+  openApp();
+  const rec = recorded();
+  check('W1', 'on opening, the app records the three Dones into history once each', rec && rec.history[0]?.sets.filter((x) => x.done).length === 3, rec);
+}
+
+// ---- W2: the rest-over alert, as his slot will try it (sound on the alarm stream, a Done on the alert) ----------------
+function w2() {
+  for (const trial of [{ sound: 'alarm', done: true }, { sound: 'notification', done: false }]) {
+    const w = midRest(`w2-${trial.sound}`);
+    door('alertTry', JSON.stringify(trial));
+    sh('input keyevent KEYCODE_HOME');
+    kill(PKG);
+    const until = Date.now() + 30_000;
+    let shown = false;
+    while (Date.now() < until && !(shown = shownRe(2).test(sh('dumpsys notification --noredact')))) sleep(1000);
+    const d = sh('dumpsys notification --noredact');
+    const i = d.search(shownRe(2));
+    const block = i < 0 ? '' : d.slice(i, i + 6000).split(/\n\s{4}NotificationRecord\(/)[0];
+    const channel = (block.match(/channel=(\S+)/) || [])[1];
+    const actions = [...block.matchAll(/\[\d+\] "([^"]+)" ->/g)].map((m) => m[1]);
+    const wantChannel = trial.sound === 'alarm' ? 'aven.rest-over.alarm' : 'aven.rest-over';
+    check('W2', `${trial.sound} sound, Done ${trial.done ? 'on' : 'off'}: the alert shows on its channel${trial.done ? ' with a Done for set 2' : ', no buttons'}`,
+      shown && channel === wantChannel && (trial.done ? actions.includes('Done') : actions.length === 0), { shown, channel, actions });
+    const usage = (sh(`cmd notification get_channel ${PKG} 0 ${wantChannel} 2>/dev/null`) + sh('dumpsys notification')).match(new RegExp(`mId='${wantChannel.replaceAll('.', '\\.')}'[^\\n]*?mAudioAttributes=[^\\n]*?usage=(\\w+)`));
+    check('W2', `${trial.sound}: the channel's sound plays as ${trial.sound === 'alarm' ? 'an alarm' : 'a notification'}`, usage && (trial.sound === 'alarm' ? usage[1] === 'USAGE_ALARM' : usage[1] === 'USAGE_NOTIFICATION_EVENT'), usage?.[1]);
+    if (trial.done) {
+      const tapped = tapOnLockScreen('Done') || (sh('input keyevent KEYCODE_WAKEUP'), sh('cmd statusbar expand-notifications'), sleep(1500), tapText('Done'));
+      sleep(1500);
+      const s = state();
+      check('W2', 'the alert\'s Done records set 2 once and starts the next rest', tapped && s.rev >= 4 && door('lines', w).filter((l) => l.command === 'set.done' && l.params?.setId === 's2').length === 1 && s.rest?.phase === 'running',
+        { tapped, rev: s.rev, rest: s.rest?.phase });
+      sh('cmd statusbar collapse');
+    }
+    door('alertTry', '');
+  }
+}
+
+const gates = { s1a, s1b, s1c, w1, w2 };
 mkdirSync(OUT, { recursive: true });
 for (const g of gate === 'all' ? Object.keys(gates) : [gate]) {
   const [name, part] = g.includes(':') ? [g.slice(0, g.indexOf(':')), g.slice(g.indexOf(':') + 1)] : [g];

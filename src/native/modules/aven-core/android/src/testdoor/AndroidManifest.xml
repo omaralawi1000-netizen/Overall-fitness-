@@ -24,6 +24,13 @@
     </receiver>
     <provider android:name="dev.aven2.core.CoreProvider" android:authorities="${applicationId}.core" android:process=":core" android:exported="false" />
     <!-- reachable from adb (`adb shell content call`), which holds DUMP; no app can hold it -->
+    <!-- the watch proving step: the watch app's requests over the Wear Data Layer (same app id and key on the watch) -->
+    <service android:name="dev.aven2.core.WristListener" android:process=":core" android:exported="true">
+      <intent-filter>
+        <action android:name="com.google.android.gms.wearable.MESSAGE_RECEIVED" />
+        <data android:scheme="wear" android:host="*" android:pathPrefix="/aven" />
+      </intent-filter>
+    </service>
     <provider android:name="dev.aven2.core.TestDoor" android:authorities="${applicationId}.coretest" android:process=":core" android:exported="true" android:permission="android.permission.DUMP" />
   </application>
 </manifest>

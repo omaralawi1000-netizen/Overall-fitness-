@@ -120,3 +120,33 @@ history, a blocked line, a gap) are in `record.test.ts`.
   refuses a list where sets of one exercise have different rests. A longer rest after one hard set needs history to
   keep a rest per set first.
 - **The Coach's notice door** (plan 3.4) shares the core's store but is not one of these three contracts.
+
+## Open points for the watch app (from the watch proving step on his watch, 9 Dec 2026)
+
+Proven on his Galaxy Watch Ultra (Wear OS 6, One UI 8 Watch) with a throwaway test app; results, records and the test
+app in `docs/native-app.md` "Stage 0, the watch proving step". What the real watch app must build in:
+
+- **Samsung can switch the watch app's notifications off by itself.** Two seconds after install the watch logged
+  "AllowedList from phone has no dev.aven2.watchtest. So set as blocked state.": the phone's Galaxy Wearable keeps the
+  list of watch apps allowed to notify, and a new app missing from it is blocked. The workout still runs and buzzes, but
+  the countdown icon on the face (the Ongoing Activity) is gone. The watch app checks its notification permission at
+  the start of every workout and, if it is off, says so in plain words with the way to turn it on; it never assumes.
+- **A screen rebuilt after the process was killed replays its first launch.** Android rebuilds the screen from the
+  request that first opened it, so a launch that carried a command (start a workout, log a set) runs again: in the test
+  it started a new workout over the running one. Screens act on a launch's command only on a fresh launch, never on a
+  rebuilt one (`savedInstanceState` present, or launched from history), and clear the command once used. This holds for
+  the phone app's screens too.
+- **Live heart rate during rests needs Health Services' 5-second mode** (`BatchingMode.HEART_RATE_5_SECONDS`, which his
+  watch supports). By default nothing arrives while the wrist is down; it all comes in one batch when the screen wakes
+  (250 readings in one go in the test). With the 5-second mode it arrived 2 s behind (7 s at worst). Battery cost not
+  measured yet. Heart rate readings carry their own time since boot; the app keeps that time, not the arrival time.
+- **Health Services keeps the exercise running when the app dies**: after a kill the app came back in 2 s and the
+  readings had no gap. On restart the watch app re-attaches to its exercise instead of starting a new one.
+- **Done on the wrist lives in the app (or a Tile), not on a notification**: Wear OS keeps a notification that carries an
+  Ongoing Activity out of the notification list and shows it as the icon on the face; one tap on it opens the app.
+- **Samsung's "Stop" in its "active in background" list doesn't end a workout held by an alarm**: the process dies, the
+  alarm stays, and the rest-over still buzzes and brings the workout back. Whether a Stop there should end the workout
+  is open (workout thread).
+- **Alarm kinds on the watch**: both `clock` (setAlarmClock) and `idle` (setExactAndAllowWhileIdle) rang on time (13–44
+  ms) with the wrist down and in forced deep idle, with the workout's foreground service running. The buzz uses the
+  vibrator with alarm usage, so it plays whatever his notification settings are.

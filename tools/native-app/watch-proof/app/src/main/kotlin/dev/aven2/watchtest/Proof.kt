@@ -311,7 +311,7 @@ class MainActivity : Activity() {
         super.onCreate(savedInstanceState)
         count = TextView(this).apply { textSize = 30f; gravity = Gravity.CENTER }
         heart = TextView(this).apply { textSize = 16f; gravity = Gravity.CENTER }
-        val done = Button(this).apply { text = "Done"; setOnClickListener { send(WorkoutService.DONE, "screen") } }
+        val done = Button(this).apply { text = "Done"; setOnClickListener { if (BuildConfig.LINKED) Link.done(this@MainActivity, "screen") else send(WorkoutService.DONE, "screen") } }
         setContentView(LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER
             addView(count); addView(heart); addView(done)
@@ -337,6 +337,11 @@ class MainActivity : Activity() {
                 send(WorkoutService.START, "adb")
             }
             "stop" -> send(WorkoutService.STOP, "adb")
+            // the linked build: the phone holds the workout
+            "link-state" -> Link.ask(this)
+            "link-done" -> Link.done(this, "adb")
+            "link-dup" -> Link.dup(this)
+            "link-offline" -> { p.edit().putBoolean("offline", i.getBooleanExtra("on", true)).commit(); if (!Link.offline(this)) Link.flush(this) }
         }
     }
 
@@ -346,6 +351,7 @@ class MainActivity : Activity() {
     private val update = object : Runnable {
         override fun run() {
             val p = Engine.prefs(this@MainActivity)
+            if (BuildConfig.LINKED) { linked(); tick.postDelayed(this, 500); return }
             val left = if (p.getBoolean("resting", false)) ((p.getLong("dueMono", 0) - SystemClock.elapsedRealtime()) / 1000).coerceAtLeast(0) else null
             count.text = left?.let { "%d:%02d".format(it / 60, it % 60) } ?: (p.getString("text", "Ready") ?: "Ready")
             heart.text = Engine.lastBpm?.let { "♥ %.0f".format(it) } ?: "♥ --"
@@ -353,6 +359,23 @@ class MainActivity : Activity() {
         }
     }
 
-    override fun onResume() { super.onResume(); update.run() }
+    /** The linked build shows the phone's workout: the rest counting down, or the next set; and what is still unsent. */
+    private fun linked() {
+        val s = Link.state(this)
+        val rest = s?.optJSONObject("rest")
+        val ends = rest?.optLong("endsAtWall", 0) ?: 0
+        val left = if (rest?.optString("phase") == "running" && ends > 0) ((ends - System.currentTimeMillis()) / 1000).coerceAtLeast(0) else null
+        count.text = when {
+            s == null -> "No workout"
+            left != null -> "%d:%02d".format(left / 60, left % 60)
+            s.optJSONObject("next") != null -> "Set ${s.optInt("done") + 1} of ${s.optInt("of")}"
+            else -> "All done"
+        }
+        val waiting = Link.pending(this).length()
+        heart.text = if (Link.offline(this)) "offline, $waiting waiting" else if (waiting > 0) "$waiting waiting" else "phone ✓"
+        if (waiting > 0 && System.currentTimeMillis() - Link.lastFlush > 5000) Link.flush(this)
+    }
+
+    override fun onResume() { super.onResume(); if (BuildConfig.LINKED) Link.ask(this); update.run() }
     override fun onPause() { tick.removeCallbacks(update); super.onPause() }
 }
