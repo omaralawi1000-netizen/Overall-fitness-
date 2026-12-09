@@ -315,6 +315,122 @@ function rest(sec = '60', sound = 'notification', done = '') {
   note('workout started; the app\'s process killed, the core\'s kept', { workout: w, alert: { sound, done: done === 'done' }, ...procs() });
 }
 
+// ---- the rest-over's two sound streams, read from the phone's own records, and the alert's Done on the locked phone ----
+/** This phone's vibrations for the test app since a wall time: [{ at, usage, ms }]. */
+function vibrations(sinceWall) {
+  const day = new Date(sinceWall);
+  return sh('dumpsys vibrator_manager').split('\n').filter((l) => l.includes(`Notification (${PKG}`) || (l.includes(PKG) && /usage:/.test(l))).map((l) => {
+    const m = l.match(/(\d\d)-(\d\d) (\d\d):(\d\d):(\d\d)\.(\d+)/);
+    const at = m ? new Date(day.getFullYear(), +m[1] - 1, +m[2], +m[3], +m[4], +m[5], +m[6]).getTime() : 0;
+    return { at, usage: (l.match(/usage: (\w+)/) || [])[1], ms: Number((l.match(/duration:\s*(\d+)ms/) || [])[1]), status: (l.match(/\|\s*(finished|cancelled\w*|\w+)\s*\|\s*duration/) || [])[1] };
+  }).filter((v) => v.at >= sinceWall - 2000);
+}
+const alerts = () => door('log', '0').filter((x) => x.what.startsWith('asked Android to alert'));
+function waitAlert(n, ms) { const until = Date.now() + ms; while (Date.now() < until) { if (alerts().length >= n) return alerts()[n - 1]; sleep(1500); } return null; }
+function sounds() {
+  const ringer = (sh('dumpsys audio').match(/mode \(internal\) = (\w+)/) || [])[1];
+  note('his ringer mode (read, never changed)', ringer);
+  const w = startWorkout('sounds', [30, 30, 30], 0);
+  door('alertTry', JSON.stringify({ sound: 'notification', done: true }));
+  const t0 = wallNow();
+  send(w, 'set.done', { setId: 's1' }, 1, 'lock');
+  sh('input keyevent KEYCODE_SLEEP');
+  const a1 = waitAlert(1, 60_000);
+  sleep(4000);
+  const v1 = vibrations(a1?.atWall ?? t0);
+  check('rest-over 1 (notification sound): asked on time and the phone buzzed', a1 && v1.length > 0, { ringer, asked: a1?.what, vibrations: v1 });
+  // its Done, tapped in the shade over the lock screen
+  const before = door('state').rev;
+  let done = null, lockedAtTap = null, seen = [];
+  // the lock screen goes dark about 10 s after waking: wake, open the shade, find and tap at once; try again if it missed
+  for (let i = 0; i < 3 && door('state').rev === before; i++) {
+    sh('input keyevent KEYCODE_WAKEUP'); sleep(800); sh('cmd statusbar expand-notifications'); sleep(1500);
+    const shade = screen(/^Rest over$/);
+    const title = shade.find((x) => x.text === 'Rest over');
+    done = title && shade.filter((x) => x.text === 'Done' && x.top > title.top).sort((a, b) => a.top - b.top)[0];
+    seen = title ? shade.filter((x) => x.top >= title.top - 50 && x.top < title.top + 400).map((x) => x.text).filter(Boolean) : [];
+    lockedAtTap = /isKeyguardShowing=true/.test(sh('dumpsys window'));
+    if (done) sh(`input tap ${done.x} ${done.y}`);
+    sleep(2500);
+  }
+  note('the Rest over alert in the shade (its own row only)', { seen, lockedAtTap });
+  const s = door('state');
+  const locked = /isKeyguardShowing=true/.test(sh('dumpsys window'));
+  const s2 = door('lines', w).filter((l) => l.command === 'set.done' && l.effect?.setId === 's2');
+  check('the Rest over alert\'s Done records set 2 once, with the phone locked', done && s.rev === before + 1 && s2.length === 1 && locked && s.rest?.phase === 'running',
+    { found: !!done, rev: [before, s.rev], set2: s2.map((l) => l.source), locked });
+  sh('cmd statusbar collapse');
+  door('alertTry', JSON.stringify({ sound: 'alarm', done: true }));
+  sh('input keyevent KEYCODE_SLEEP');
+  const a2 = waitAlert(2, 60_000);
+  sleep(4000);
+  const v2 = vibrations(a2?.atWall ?? t0).filter((v) => v.at >= (a2?.atWall ?? 0) - 2000);
+  check('rest-over 2 (alarm sound): asked on time and the phone buzzed', a2 && v2.length > 0, { asked: a2?.what, vibrations: v2 });
+  note('the two buzzes as the phone played them', { notification: v1.map((v) => v.usage), alarm: v2.map((v) => v.usage) });
+  door('alertTry', '{}');
+  send(w, 'workout.finish', {}, door('state').rev);
+  save('sounds', { workout: w, ringer, log: door('log', '0') });
+}
+
+// ---- S1b's Samsung cases, done by script through Samsung's own screens: swipe away, and Active apps' Stop --------------
+// Only the test app's own rows are read into the record; his other apps' names are never kept.
+function samsungWay(way) {
+  const w = startWorkout(`s1b-${way}`, [40, 40], 0);
+  sh(`am start -W -n ${PKG}/dev.aven2.app.MainActivity`); // the test app on top, so its card is the one in front
+  sleep(3000);
+  const d = send(w, 'set.done', { setId: 's1' }, 1);
+  if (d.status !== 'accepted') throw new Error(`Done: ${JSON.stringify(d)}`);
+  const doneAt = Date.now();
+  let acted = false, detail = {};
+  if (way === 'swipe') {
+    sh('input keyevent KEYCODE_APP_SWITCH');
+    sleep(2500);
+    const cards = screen(/Aven 2 test/).filter((x) => /Aven 2 test/.test(x.text));
+    const card = cards[0];
+    if (card) { sh(`input swipe ${card.x} 1600 ${card.x} 100 120`); sleep(2000); }
+    const uid = (sh(`cmd package list packages -U ${PKG}`).match(/uid:(\d+)/) || [])[1];
+    acted = !!card && !sh('dumpsys activity recents').includes(`A=${uid}:${PKG}`);
+    detail = { cardFound: !!card };
+    sh('input keyevent KEYCODE_HOME');
+  } else {
+    sh('input keyevent KEYCODE_HOME');
+    sleep(1000);
+    sh('cmd statusbar expand-settings');
+    sleep(2000);
+    const panel = screen(/active/i);
+    const opener = panel.find((x) => /\d+\s+apps? active|active apps/i.test(x.text));
+    if (opener) { sh(`input tap ${opener.x} ${opener.y}`); sleep(2000); }
+    const list = screen(/Aven 2 test/);
+    const row = list.find((x) => x.text === 'Aven 2 test');
+    const stop = row && list.filter((x) => /^Stop$/i.test(x.text) && Math.abs(x.y - row.y) < 120)[0];
+    if (stop) { sh(`input tap ${stop.x} ${stop.y}`); sleep(1500); }
+    const confirm = stop && screen(/^(OK|Stop)$/i).find((x) => /^(OK|Stop)$/i.test(x.text) && x.y > stop.y + 150);
+    if (confirm) { sh(`input tap ${confirm.x} ${confirm.y}`); sleep(1500); }
+    acted = !!stop;
+    detail = { panelButton: !!opener, row: !!row, stop: !!stop, confirmed: !!confirm };
+    sh('cmd statusbar collapse');
+    sh('input keyevent KEYCODE_HOME');
+  }
+  sleep(2000);
+  const soon = procs();
+  check(`S1b ${way}: done through Samsung's own screen`, acted, detail);
+  // the 40 s rest: wait past its end, looking only from outside
+  while (Date.now() - doneAt < 50_000) sleep(1000);
+  const vib = vibrations(Date.now() - 60_000);
+  const late = procs();
+  sh(`am start -W -n ${PKG}/dev.aven2.app.MainActivity`);
+  sleep(5000);
+  sh('input keyevent KEYCODE_HOME');
+  const log = door('log', '0').map((x) => x.what);
+  const st = door('state');
+  const ringOnTime = log.some((x) => /asked Android to alert/.test(x)) && vib.length > 0;
+  check(`S1b ${way}: the rest-over still sounded on time, or was put right on opening`, ringOnTime || log.some((x) => /^repair .*(ran out unrecorded|too late|still owed)/.test(x)),
+    { soon, late, buzzed: vib.map((v) => v.usage), alertedByItself: ringOnTime });
+  check(`S1b ${way}: on opening, set 1 is done once and the notification is back`, st?.sets?.[0]?.done && door('lines', w).filter((l) => l.command === 'set.done').length === 1 && !!notification(), { rev: st?.rev, rest: st?.rest?.phase });
+  send(w, 'workout.finish', {}, door('state').rev);
+  save(`s1b-${way}`, { workout: w, log: door('log', '0') });
+}
+
 // ---- the watch (W1, W3, a wrist Done, a superseded wrist Done) -----------------------------------------------------
 // His watch over Wi-Fi debugging (AVEN_WATCH=<serial>). On the watch only the test app's own notifications are looked
 // at: a block is kept only if it carries the test workout's own words, so his other notifications are never recorded.
@@ -398,6 +514,6 @@ function forceStop() {
   save('force-stop', { workout: w, log: door('log', '0') });
 }
 
-const gates = { install: () => install(args[0]), run: () => run(...args), collect, night: () => night(args[0]), p1, rest: () => rest(...args), wrist: () => wristGate(args[0]), check: checkLast, 'force-stop': forceStop };
+const gates = { install: () => install(args[0]), run: () => run(...args), collect, night: () => night(args[0]), p1, rest: () => rest(...args), wrist: () => wristGate(args[0]), sounds, swipe: () => samsungWay('swipe'), 'active-stop': () => samsungWay('active-stop'), check: checkLast, 'force-stop': forceStop };
 if (!gates[gate]) { console.error(`No gate ${gate}.`); process.exit(1); }
 try { gates[gate](); } catch (err) { check(`${gate}: ran to the end`, false, String(err)); save(gate); process.exit(1); }
