@@ -70,6 +70,7 @@ describe('places home patch', () => {
     // the page reads as UTF-8 (its label's middle dot), and a word's veil stops at the middle of the gap
     expect(out.startsWith('<meta charset="utf-8">')).toBe(true);
     expect(out).toContain('const fade = new Map();');
+    expect(out).toContain('ids[i + 3] > 191 && ok.has(ids[i])');   // a glyph's id only where it is drawn solid
   });
 
   it("keeps the page's stars, moon and moving lights clear of the number (9.6 point 5)", () => {

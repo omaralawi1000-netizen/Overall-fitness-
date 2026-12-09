@@ -357,7 +357,7 @@ function numCells(pic, msk, B, N, r) {
     off[j + 1] = mh.length;
   }
   const C = { Y, cov, w, U: Int32Array.from(U), off, mh: Uint8Array.from(mh), mv: Float32Array.from(mv), glyphs, ink, inkL, seen: [...strokes.keys()] };
-  for (const G of glyphs) { G.smooth = G.grp === 1 && N.gn[G.id] !== '·' && numSmooth(C, G); delete G.ix; }   // the middle dot is no word
+  for (const G of glyphs) { G.smooth = G.grp === 1 && numSmooth(C, G); delete G.ix; }
   return C;
 }
 // A label word is over smooth sky when, after a flat gradient fitted across its own background is taken away, the 95th
@@ -660,12 +660,24 @@ function numAux(N) {
     a.font = it.font; a.letterSpacing = '0px'; let i = 0;
     for (const word of it.text.split(' ')) {
       const x = it.x + a.measureText(it.text.slice(0, i)).width; i += word.length + 1;
-      if (word && word !== '·') put(word, it.font, 0, x, it.y, Math.min(30, idL++), 1);
+      if (word === '·' && idL > 16) { a.fillStyle = a.strokeStyle = 'rgb(' + Math.min(30, idL - 1) * 8 + ',0,0)'; a.strokeText(word, x, it.y); a.fillText(word, x, it.y); }   // no word of its own, but the label's ink (it was drawn in the digits' in a split)
+      else if (word) put(word, it.font, 0, x, it.y, Math.min(30, idL++), 1);
     }
   }
   if (L.chev) { numChev(a, L, 0.75 * k, 'rgb(248,0,0)'); const w = gl0.filter(g => g.grp).pop(); if (w) w.chev = true; }
-  const ids = a.getImageData(0, 0, W, H).data, out = new Uint8Array(W * H * 4);
-  for (let i = 0; i < out.length; i += 4) out[i] = ids[i + 3] ? ids[i] : 0;
+  // a glyph's id only where the canvas drew it solid: its anti-aliased edge and where two glyphs overlap mix the ids (the
+  // comma's 120 read as the first label word's 128, so the comma's veil was capped as if it lay under the label); those
+  // pixels take the id of a solid neighbour
+  const ids = a.getImageData(0, 0, W, H).data, out = new Uint8Array(W * H * 4), ok = new Set(gl0.map(g => g.id * 8)).add(248);
+  for (let i = 0; i < out.length; i += 4) out[i] = ids[i + 3] > 191 && ok.has(ids[i]) ? ids[i] : 0;
+  for (let it = 0; it < 3; it++) {
+    const was = out.slice();
+    for (let i = 0; i < W * H; i++) {
+      if (!ids[i * 4 + 3] || was[i * 4]) continue;
+      const x = i % W, n = (x > 0 && was[i * 4 - 4]) || (x < W - 1 && was[i * 4 + 4]) || (i >= W && was[(i - W) * 4]) || (i < W * H - W && was[(i + W) * 4]);
+      if (n) out[i * 4] = n;
+    }
+  }
   gl.activeTexture(gl.TEXTURE15); gl.bindTexture(gl.TEXTURE_2D, N.t);
   gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
   gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, H, W, H, gl.RGBA, gl.UNSIGNED_BYTE, out);
