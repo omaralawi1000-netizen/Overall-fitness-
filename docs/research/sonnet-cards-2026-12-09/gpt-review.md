@@ -37,3 +37,10 @@ Two gaps in the new live test:
 - `send-live.test.ts`: the default cases carry the tier each must route to; every model the send path actually called is
   checked against that tier's brain; a shown fallback fails the run; the cost line says about $0.06.
 - `docs/COACH.md` §7: "Gemini first" and "A small model routes" are marked as the early plan.
+
+## Follow-up rounds (gpt-6.2-astra high, 10 Dec)
+- Round 3 ($0.074): the wire check read claudeAsk's argument, not the request body; an id outside the expected list checked
+  its tier against itself; the reported-model check had been dropped. All three fixed (the model is read from each outgoing
+  request body through `fetchFn`, at least one request is required, a case needs an expected tier, both checks kept).
+- Round 4 ($0.072): `id:tier:extra` and inherited names like `constructor` passed as a tier. Fixed.
+- Round 5 ($0.02) at 10dc9f1: **CLEAN**. GPT spend on PR #168 in all: about $0.46.
