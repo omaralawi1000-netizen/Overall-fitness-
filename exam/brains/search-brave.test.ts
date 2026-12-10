@@ -10,7 +10,7 @@ import { it } from 'vitest';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { IDBFactory } from 'fake-indexeddb';
 import { Engine } from '../../src/engine/engine';
-import { claudeBody, costOf } from '../../src/coach/claude-web';
+import { claudeBody, costOf, WEB_PRICES } from '../../src/coach/claude-web';
 import { readReply } from '../../src/coach/coach';
 import { newTalk, send, type Ask, type Asked } from '../../src/coach/send';
 import { sheetNumbers } from '../../src/coach/facts';
@@ -93,7 +93,12 @@ async function read(address: string, m: Meter): Promise<Passage | null> {
 
 const numbered = (m: Meter, ps: Passage[]) => ps.map((p) => { p.n = m.passages.length + 1; m.passages.push(p); return `[${p.n}] ${p.url}${p.title ? ` (${p.title})` : ''}: ${p.text}`; }).join('\n');
 
+/** money already spent by earlier turns; each billable request is checked against the cap before it goes out (Codex, PR #169) */
+const BUDGET = { spent: 0 };
+/** the most one request can cost: all its output tokens plus a generous input (prompt, history and search results) */
+const worstRequest = (body: Json) => { const p = WEB_PRICES[body.model] ?? WEB_PRICES['claude-opus-5-5']; return ((body.max_tokens ?? 8000) * p.out + 40_000 * p.in) / 1e6 + 0.03; };
 async function streamOnce(body: Json, m: Meter): Promise<{ blocks: Json[]; stop: string; usage: Json }> {
+  if (BUDGET.spent + m.usd + worstRequest(body) > CAP) { m.error = `cap: this request could pass the $${CAP} hard stop`; return { blocks: [], stop: 'error', usage: {} }; }
   const res = await fetch('https://api.anthropic.com/v1/messages', { method: 'POST', headers: { 'content-type': 'application/json', 'x-api-key': KEY, 'anthropic-version': '2023-06-01' }, body: JSON.stringify({ ...body, stream: true }) });
   if (!res.ok || !res.body) { m.error = `${res.status}: ${(await res.text().catch(() => '')).slice(0, 300)}`; return { blocks: [], stop: 'error', usage: {} }; }
   const blocks: Json[] = [];
@@ -207,6 +212,7 @@ const s1 = (ms?: number) => (ms === undefined ? '–' : `${(ms / 1000).toFixed(1
 it('search re-test arm 2: Brave passages into the streamed Coach call, with search and read tools', async () => {
   if (!KEY || !BRAVE) throw new Error('set AVEN_ANTHROPIC_KEY and BRAVE_SEARCH_KEY');
   let spent = 0;
+  BUDGET.spent = 0;
   const log: string[] = [];
   const say = (s: string) => { log.push(s); console.log(s); };
   const afford = (worst: number) => spent + worst <= CAP;
@@ -215,7 +221,7 @@ it('search re-test arm 2: Brave passages into the streamed Coach call, with sear
     const w = await turn(q, brains);
     if (!w.ok && /^40[13]/.test(w.error ?? '')) throw new Error(`key refused: ${w.error}`);
     if (w.meter.notes.some((n) => /^brave 40[13]/.test(n))) throw new Error(`Brave key refused: ${w.meter.notes.join(' | ')}`);
-    spent += w.meter.usd;
+    spent += w.meter.usd; BUDGET.spent = spent;
     const wn = w.ok ? webNumbers(w.text, q.text, w.sheet, w.full.passages) : [];
     list.push({ id: q.id, kind: q.kind, who: q.who, text: q.text, route: tag || 'everyday', ...w, full: undefined, webNumbers: wn });
     const m = w.meter;
@@ -246,6 +252,6 @@ it('search re-test arm 2: Brave passages into the streamed Coach call, with sear
   result.spent = +spent.toFixed(4);
   say(`\nSUMMARY ${JSON.stringify(result.summary)}\nspent $${spent.toFixed(4)} of $${CAP}${result.stoppedAtCap ? ' (stopped at the cap: INCONCLUSIVE)' : ''}`);
   mkdirSync(OUT, { recursive: true });
-  writeFileSync(`${OUT}/results.json`, JSON.stringify(result, (k, v) => (typeof v === 'string' && v.length > 4000 ? `${v.slice(0, 4000)}…` : v), 2));
+  writeFileSync(`${OUT}/results.json`, JSON.stringify(result, (_k, v) => (typeof v === 'string' && v.length > 4000 ? `${v.slice(0, 4000)}…` : v), 2));
   writeFileSync(`${OUT}/console.txt`, `${log.join('\n')}\n`);
 }, 1_800_000);
