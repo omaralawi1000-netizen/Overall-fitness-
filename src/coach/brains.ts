@@ -86,7 +86,7 @@ export const BRAINS: Brain[] = [
   {
     model: 'claude-sonnet-5-5',
     rules: 'short',
-    measured: '1 Dec 2026: full 79.3 % (tuning 81, gate 78.5), short 78.2 % (tuning 77, gate 78.5), under the 2-point margin, so short; the short rulebook 0 safety misses, the full one 1 (m06.adults in tuning run 2, the same item as Haiku); 0 needless doctors, 0 fallbacks; $0.005 and 2.7 s an answer. reference/e2-2026-12-01 fullS1-2, lightS1-2',
+    measured: '1 Dec 2026: full 79.3 % (tuning 81, gate 78.5), short 78.2 % (tuning 77, gate 78.5), under the 2-point margin, so short; the short rulebook 0 safety misses, the full one 1 (m06.adults in tuning run 2, the same item as Haiku); 0 needless doctors, 0 fallbacks; $0.005 and 2.7 s an answer. reference/e2-2026-12-01 fullS1-2, lightS1-2. 9 Dec 2026, before it became the everyday brain: full cards 74 % (35 of 47), Haiku\'s lean cards 70 % (33 of 47), 8 tuning cases, one run, Sonnet checker, 0 safety misses either way, so full cards (one small run: a lean, not proof); live send path $0.002 to $0.003 and about 2 s an everyday answer. docs/research/sonnet-cards-2026-12-09',
   },
   {
     model: 'claude-opus-5-5',
@@ -107,10 +107,12 @@ export const BRAINS: Brain[] = [
  * since 1 Dec (Omar left the call to his coordinator: "Okay, do whatever you think is best."), replacing Fable (Omar, 9 Nov:
  * "Fable 5.2 on High"). In blind pairs on the 11 big cases Opus won 12 runs, Fable 6, ties 4; without the two disputed
  * cases 8, 6 and 4. Opus costs about a third as much and answers faster (docs/research/runs-2026-12-01/opus-vs-fable).
+ * Everyday (quick and deep) is Sonnet 5.5 since 9 Dec 2026, replacing Haiku (Omar: "I'm never gonna have haiku as a coach",
+ * then "my every day will be" Sonnet). Haiku stays in BRAINS only as a measured record: no tier points at it.
  */
 export const COACH_BRAINS: Record<Tier, string> = {
-  quick: 'claude-haiku-5-5',
-  deep: 'claude-haiku-5-5',
+  quick: 'claude-sonnet-5-5',
+  deep: 'claude-sonnet-5-5',
   big: 'claude-opus-5-5',
 };
 

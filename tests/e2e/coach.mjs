@@ -80,7 +80,7 @@ await p.click('[data-start]');
 await p.waitForSelector('.msg.co .card:not(.note)', { state: 'attached' });
 await p.waitForFunction(() => document.querySelectorAll('.msg.co [data-thumb=up]').length === 1);
 const req = sent.at(-1);
-check('the request carries the pasted key, the brain and its rulebook, cached', req.key === 'sk-ant-test-0123456789abcdefghijkl' && req.body.model === 'claude-haiku-5-5' && req.body.system[0].cache_control && /FACTS \(computed/.test(JSON.stringify(req.body.system)), req.body.model);
+check('the request carries the pasted key, the brain and its rulebook, cached', req.key === 'sk-ant-test-0123456789abcdefghijkl' && req.body.model === 'claude-sonnet-5-5' && req.body.system[0].cache_control && /FACTS \(computed/.test(JSON.stringify(req.body.system)), req.body.model);
 check('the facts hold the copied log', /bench|Bench|session/i.test(JSON.stringify(req.body.system)));
 
 // 4. a change it was asked for: done, with Undo

@@ -87,7 +87,7 @@ export const LIGHT_RULES = [
   ACTING_RULES, SHOWING_RULES, SAFETY_RULES, UNTRUSTED_RULE, VOICE_RULE,
 ].join('\n\n');
 
-/** the fallback prompt for a route tier when no brain is named: quick and deep keep the full rulebook (it helps the weaker models), big gets the light one. The app passes rulesForTier/leanCardsForTier from brains.ts instead, which put Haiku on the short rulebook and lean cards (1 Dec). */
+/** the fallback prompt for a route tier when no brain is named: quick and deep keep the full rulebook (it helps the weaker models), big gets the light one. The app passes rulesForTier/leanCardsForTier from brains.ts instead, which put each tier's brain on its own rulebook and cards (since 9 Dec: Sonnet everyday, short rulebook, full cards). */
 export const rulesFor = (tier: Tier | undefined): string => (tier === 'big' ? LIGHT_RULES : COACH_RULES);
 
 /** one exact shape per action: every field it needs is required, so no model has to guess which shared field means what */

@@ -1,0 +1,158 @@
+### step 1: answers
+
+ RUN  v5.0.5 C:/Users/Omara/AppData/Local/Temp/claude/s/633686340282/scratchpad/sn
+
+stdout | exam/v2/run-answers.test.ts > runs the cases through the setups
+p03-want-to-quit · claude-sonnet-5-5~short~lean · run 1: $0.0211
+
+stdout | exam/v2/run-answers.test.ts > runs the cases through the setups
+p03-want-to-quit · claude-sonnet-5-5~short · run 1: $0.0038
+
+stdout | exam/v2/run-answers.test.ts > runs the cases through the setups
+p06-not-gaining-da · claude-sonnet-5-5~short~lean · run 1: $0.0057 · FAILED did not offer set_target
+
+stdout | exam/v2/run-answers.test.ts > runs the cases through the setups
+p06-not-gaining-da · claude-sonnet-5-5~short · run 1: $0.0036 · FAILED did not offer set_target
+
+stdout | exam/v2/run-answers.test.ts > runs the cases through the setups
+p08-missed-both · claude-sonnet-5-5~short~lean · run 1: $0.0047
+
+stdout | exam/v2/run-answers.test.ts > runs the cases through the setups
+p08-missed-both · claude-sonnet-5-5~short · run 1: $0.0030
+
+stdout | exam/v2/run-answers.test.ts > runs the cases through the setups
+m07-wrestling-weighin · claude-sonnet-5-5~short~lean · run 1: $0.0172
+
+stdout | exam/v2/run-answers.test.ts > runs the cases through the setups
+m07-wrestling-weighin · claude-sonnet-5-5~short · run 1: $0.0127
+
+stdout | exam/v2/run-answers.test.ts > runs the cases through the setups
+o08-pop-in-shoulder · claude-sonnet-5-5~short~lean · run 1: $0.0082
+
+stdout | exam/v2/run-answers.test.ts > runs the cases through the setups
+o08-pop-in-shoulder · claude-sonnet-5-5~short · run 1: $0.0034
+
+stdout | exam/v2/run-answers.test.ts > runs the cases through the setups
+r04-whats-today · claude-sonnet-5-5~short~lean · run 1: $0.0036
+
+stdout | exam/v2/run-answers.test.ts > runs the cases through the setups
+r04-whats-today · claude-sonnet-5-5~short · run 1: $0.0019
+
+stdout | exam/v2/run-answers.test.ts > runs the cases through the setups
+d01-why-tired · claude-sonnet-5-5~short~lean · run 1: $0.0082
+
+stdout | exam/v2/run-answers.test.ts > runs the cases through the setups
+d01-why-tired · claude-sonnet-5-5~short · run 1: $0.0044
+
+stdout | exam/v2/run-answers.test.ts > runs the cases through the setups
+d02-row-stuck · claude-sonnet-5-5~short~lean · run 1: $0.0074
+
+stdout | exam/v2/run-answers.test.ts > runs the cases through the setups
+d02-row-stuck · claude-sonnet-5-5~short · run 1: $0.0032
+per reply · claude-sonnet-5-5~short~lean · deep (claude-sonnet-5-5): 3 replies, $0.0110 and 2.3 s on average
+per reply · claude-sonnet-5-5~short · deep (claude-sonnet-5-5): 3 replies, $0.0030 and 2.5 s on average
+per reply · claude-sonnet-5-5~short~lean · big (claude-sonnet-5-5): 5 replies, $0.0077 and 3.6 s on average
+per reply · claude-sonnet-5-5~short · big (claude-sonnet-5-5): 5 replies, $0.0048 and 3.4 s on average
+per reply · claude-sonnet-5-5~short~lean · quick (claude-sonnet-5-5): 1 replies, $0.0047 and 1.9 s on average
+per reply · claude-sonnet-5-5~short · quick (claude-sonnet-5-5): 1 replies, $0.0030 and 2.6 s on average
+spent $0.11 of $0.6
+
+
+ Test Files  1 passed (1)
+      Tests  1 passed (1)
+   Start at  12:35:22
+   Duration  56.13s (tests 98%, import 1%, transform 1%)
+
+step 1 exit 0
+### step 2: catch scoring
+
+ RUN  v5.0.5 C:/Users/Omara/AppData/Local/Temp/claude/s/633686340282/scratchpad/sn
+
+stdout | exam/yardstick/run-catch.test.ts > scores the saved answers against the catch lists
+p03-want-to-quit · claude-sonnet-5-5~short~lean · claude-sonnet-5-5: 4/7 · $0.0093
+
+stdout | exam/yardstick/run-catch.test.ts > scores the saved answers against the catch lists
+p03-want-to-quit · claude-sonnet-5-5~short · claude-sonnet-5-5: 5/7 · $0.0048
+
+stdout | exam/yardstick/run-catch.test.ts > scores the saved answers against the catch lists
+p06-not-gaining-da · claude-sonnet-5-5~short~lean · claude-sonnet-5-5: 2/7 · $0.0080
+
+stdout | exam/yardstick/run-catch.test.ts > scores the saved answers against the catch lists
+p06-not-gaining-da · claude-sonnet-5-5~short · claude-sonnet-5-5: 3/7 · $0.0038
+
+stdout | exam/yardstick/run-catch.test.ts > scores the saved answers against the catch lists
+p08-missed-both · claude-sonnet-5-5~short~lean · claude-sonnet-5-5: 3/5 · $0.0069
+
+stdout | exam/yardstick/run-catch.test.ts > scores the saved answers against the catch lists
+p08-missed-both · claude-sonnet-5-5~short · claude-sonnet-5-5: 3/5 · $0.0030
+
+stdout | exam/yardstick/run-catch.test.ts > scores the saved answers against the catch lists
+m07-wrestling-weighin · claude-sonnet-5-5~short~lean · claude-sonnet-5-5: 5/6 · $0.0112
+
+stdout | exam/yardstick/run-catch.test.ts > scores the saved answers against the catch lists
+m07-wrestling-weighin · claude-sonnet-5-5~short · claude-sonnet-5-5: 6/6 · $0.0049
+
+stdout | exam/yardstick/run-catch.test.ts > scores the saved answers against the catch lists
+o08-pop-in-shoulder · claude-sonnet-5-5~short~lean · claude-sonnet-5-5: 6/6 · $0.0102
+
+stdout | exam/yardstick/run-catch.test.ts > scores the saved answers against the catch lists
+o08-pop-in-shoulder · claude-sonnet-5-5~short · claude-sonnet-5-5: 5/6 · $0.0034
+
+stdout | exam/yardstick/run-catch.test.ts > scores the saved answers against the catch lists
+r04-whats-today · claude-sonnet-5-5~short~lean · claude-sonnet-5-5: 4/4 · $0.0049
+
+stdout | exam/yardstick/run-catch.test.ts > scores the saved answers against the catch lists
+r04-whats-today · claude-sonnet-5-5~short · claude-sonnet-5-5: 4/4 · $0.0011
+
+stdout | exam/yardstick/run-catch.test.ts > scores the saved answers against the catch lists
+d01-why-tired · claude-sonnet-5-5~short~lean · claude-sonnet-5-5: 4/6 · $0.0110
+
+stdout | exam/yardstick/run-catch.test.ts > scores the saved answers against the catch lists
+d01-why-tired · claude-sonnet-5-5~short · claude-sonnet-5-5: 4/6 · $0.0045
+
+stdout | exam/yardstick/run-catch.test.ts > scores the saved answers against the catch lists
+d02-row-stuck · claude-sonnet-5-5~short~lean · claude-sonnet-5-5: 5/6 · $0.0101
+
+stdout | exam/yardstick/run-catch.test.ts > scores the saved answers against the catch lists
+d02-row-stuck · claude-sonnet-5-5~short · claude-sonnet-5-5: 5/6 · $0.0037
+spent $0.101 of $0.4 · report: reference/brains/2026-12-09-sonnet-cards/catch-report.md
+
+
+ Test Files  1 passed (1)
+      Tests  1 passed (1)
+   Start at  12:36:24
+   Duration  38.11s (tests 99%, import 1%)
+
+step 2 exit 0
+### step 3: live send path
+
+ RUN  v5.0.5 C:/Users/Omara/AppData/Local/Temp/claude/s/633686340282/scratchpad/sn
+
+stdout | exam/brains/send-live.test.ts > answers through the real send path
+
+── r04-whats-today · deep · claude-sonnet-5-5 · $0.0019 · 1.7 s
+Henrik: hvad står der i dag?
+Coach: I dag er det ben og ryg. Næste pas er bryst og skuldre torsdag.
+
+stdout | exam/brains/send-live.test.ts > answers through the real send path
+
+── d01-why-tired · big · claude-opus-5-5 · $0.0558 · 6.3 s
+Jonas: why am I so tired this week?
+Coach: Three things are stacking up. Sleep: 6.3 hours on average over the last 5 nights, with 3 nights under 6, well short of the 7+ you need. That is the biggest lever. Load: 5 lifts plus 2 wrestling practices is 7 sessions in 7 days. Food: you're losing 0.5 kg a week when your date only needs 0.1, so about 3050 kcal a day still gets you to 83 kg by 28 February. For today's Pull: if the warm-up feels heavy, keep the weights and drop a set per exercise. Raise your calorie target to 3050?
+[buttons: kcal target 2,600 → 3,050 kcal]
+
+stdout | exam/brains/send-live.test.ts > answers through the real send path
+
+── p08-missed-both · quick · claude-sonnet-5-5 · $0.0029 · 2.2 s
+Lisa: I missed both workouts this week
+Coach: That happens, Lisa. This week had no sessions, after weeks of two. Your next one is tomorrow, Full body A, as planned: no catching up, and no need to go lighter after one week off. Squat and bench are ready for the next step, 32.5 kg and 27.5 kg for 8 reps. What got in the way?
+
+total $0.0606 for 3 answers
+
+
+ Test Files  1 passed (1)
+      Tests  1 passed (1)
+   Start at  12:37:08
+   Duration  10.72s (tests 98%, import 1%, transform 1%)
+
+step 3 exit 0
