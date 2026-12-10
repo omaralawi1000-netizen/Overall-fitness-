@@ -5,6 +5,7 @@ Read this first to find anything. Then open only the file for the topic you're w
 ## Start here (repo)
 - `docs/BRIEF.md`: the whole job. `docs/PROGRESS.md`: what's done and the exact next step.
 - `docs/TASTE.md`: the tests the judges check. `docs/VISION.md`: what Aven 2 is.
+- `docs/DESIGN.md`: the look as rules (glass, type, spacing, the bar, buttons, numbers, motion). DRAFT of 6 Dec from home concept 11, waits on Omar's yes before anything is built from it.
 - `docs/COACH.md`: the Coach rulebook. `docs/coach/ANSWER-BAR.md`: the 14 rules every Coach answer must pass, with examples; `docs/coach/VOICE.md`: how the Coach sounds. `docs/coach/IN-APP.md`: the Coach in the app (the page, the send path, the key, thumbs and the export to test cases). `exam/`: the Coach exam (`v1/` conversations and harness, `v2/CASES.md` the 50 cases of the Coach quality exam, `judge/` judges and report (`pairwise.ts`: the blind judge that compares two answers in both orders, checked first on the Answer Bar's own Good/Bad pairs), `checks/` code checks, `providers.ts` model calls and spend cap, `yardstick/` the catch rate: yes/no catch lists for the 20 tuning cases (`gate-lists.ts`: the 30 gate cases, `CATCH_SET=gate`), the two-checker yes/no checker, the hand-read it is held to, and the 6-pair blind page for people; see `docs/COACH.md` §8 "The yardstick"), `live/` thumbs-downs from the phone turned into held-out cases (`from-feedback.ts`), `brains/` the brain qualification: one command runs a model through the cases with both rulebooks beside the current brain and writes a verdict with where to tune (`docs/COACH.md` §8 "Switching the brain").
 - `docs/INTERVIEW.md`: Omar's Checkpoint 1 answers. `docs/INVENTORY.md`: every old-Aven feature and what Aven 2 does with it. `docs/LESSONS.md`: lessons from old Aven.
 - `docs/concepts.md`: the twelve concepts in words. `docs/blur-test-plan.md`: how blur is tested (both go when their pages in `site/` are archived).
@@ -29,6 +30,7 @@ Read this first to find anything. Then open only the file for the topic you're w
 - `docs/keepers.md`: ideas Omar explicitly approved after prototypes (only his yes adds one).
 - `docs/taste-log.md`: every test, prototype and rejection with his reasons, in his words. Keepers = approved ideas to build from; the log = the whole history, noes included. Read it before every design round.
 - `docs/research/design-bar-2026-11-01.md`: the design bar.
+- `docs/research/home-11-audit-2026-12-06.md`: home concept 11 audited element by element (keep / cut, one reason each), after Omar's "does this actually make sense... or is it clutter?" and "You need to plan this out properly"; input for the home planning thread.
 - `docs/research/taste-2026-11-01.md`: what Omar loves in old Aven (seven reviewers, two rounds) and the taste test link.
 - `docs/history/`: old material, history not direction (`old-aven-review.md`).
 
@@ -70,6 +72,7 @@ Lives in the project's shared folder under `aven2/`. Not in git.
 - `aven2/motion-evidence/`: real app recordings (Hevy, Strong, Flighty, Ladder and others), a clip and a still for each, plus `chapters.json`. Clips artifact: https://claude.ai/artifact/Sow9V4qvaMQtwmC2VLCusy
 - `aven2/motion-library/`: the motion library's clips, frame sheets and per-source notes (`_brief.md` explains them). Phone page: https://claude.ai/artifact/5qeq9tDy2qe2fmJsyWVNHg
 - `aven2/design-inspiration-2026-11-02/`: 33 design stills with `notes.md`.
+- `aven2/home-concepts-2026-12-06/`: twelve home concepts over the Places wallpaper (6 Dec, five rounds; 11 is the whole home, 12 the same style on Train, Food and Health): the page source (`page/`), every frame (`shots/`), the dropped Horizon concept and the GPT judge replies. Page: https://claude.ai/artifact/UDBjibwVqZHXYET7NV2UmQ
 - `aven2/research/aven2-tech-scan.html`: the tech scan as a page.
 - `aven2/2026-11-01-blank-page.md` and `aven2/2026-11-01-best-six.md`: the blank-page ideas and the best six.
 - `aven2/real-details.md`: Omar's real details. `aven2/removal-diff.md`: the removal diff.
