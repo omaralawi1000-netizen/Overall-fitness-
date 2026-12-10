@@ -5,7 +5,7 @@ import type { Session, Slot, WorkSet } from '../../src/engine/model';
 import { ReferenceCore, type CoreSet, type JournalLine } from '../../src/contracts/journal';
 import { exportBackup, restore } from '../../src/engine/backup';
 import { startSession } from '../../src/engine/workout';
-import { lastRecorded, lineActionId, recordJournal } from '../../src/contracts/record';
+import { lastRecorded, lineActionId, recordedBefore, recordJournal } from '../../src/contracts/record';
 import { clock, fresh, TZ } from '../engine/helpers';
 
 const file = JSON.parse(readFileSync('src/contracts/examples/journal-cases.json', 'utf8'));
@@ -68,6 +68,32 @@ describe('recording the journal into history', () => {
     await recordJournal(e, lines, { tz: TZ });
     expect(e.actions().filter((a) => a.id === lineActionId(lines[1]))).toHaveLength(1);
     expect((sets(e)[0] as WorkSet).done).toMatchObject({ kg: 60 });
+  });
+
+  it('the core hands over only unmarked lines: every later pass carries on where the last one stopped', async () => {
+    const e = await eng();
+    const lines = workout();
+    // as the phone does it: each pass gets only the lines after the last one marked recorded, then marks what it did
+    let marked = 0;
+    for (const cut of [2, 6, lines.length]) {
+      const batch = lines.filter((l) => l.seq > marked && l.seq <= cut);
+      const r = await recordJournal(e, batch, { tz: TZ, after: recordedBefore(batch) });
+      expect(r, `pass up to line ${cut}`).toEqual({ w1: { through: cut } });
+      marked = r.w1.through;
+    }
+    expect(e.get<'session'>('w1')).toMatchObject({ state: 'finished' });
+    const once = await eng();
+    await recordJournal(once, lines, { tz: TZ });
+    const view = (x: Engine) => sets(x).map((s) => [s.id, (s as WorkSet).done ? { ...(s as WorkSet).done, at: 0 } : null]);
+    expect(view(e)).toEqual(view(once));
+  });
+
+  it('without the core mark, a later pass would stop at a gap that is not there (the stall of 10 Dec)', async () => {
+    const e = await eng();
+    const lines = workout();
+    await recordJournal(e, lines.slice(0, 2), { tz: TZ });
+    expect((await recordJournal(e, lines.slice(2), { tz: TZ })).w1.parked).toBeDefined();
+    expect(await recordJournal(e, lines.slice(2), { tz: TZ, after: recordedBefore(lines.slice(2)) })).toEqual({ w1: { through: lines.length } });
   });
 
   it('a line that cannot be recorded is parked, and the lines after it wait; nothing is dropped', async () => {

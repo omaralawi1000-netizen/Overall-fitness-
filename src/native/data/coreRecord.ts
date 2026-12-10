@@ -7,7 +7,7 @@ import { useEffect } from 'react';
 import { AppState } from 'react-native';
 import { File, Paths } from 'expo-file-system';
 import * as core from '../modules/aven-core';
-import { recordJournal, type Recorded } from '../../contracts/record';
+import { recordedBefore, recordJournal, type Recorded } from '../../contracts/record';
 import { deviceTz } from '../../engine/time';
 import { appEngine } from './db';
 
@@ -41,7 +41,8 @@ async function recordOnce(): Promise<Recorded> {
   if (process.env.EXPO_PUBLIC_AVEN_PROOF === '1' && new File(Paths.document, 'proof', 'hold-recording').exists) { trace('held for the rehearsal'); return {}; }
   const e = await appEngine();
   trace('run: history open');
-  const done = await recordJournal(e, lines, { tz: deviceTz() });
+  // the core hands over only what it hasn't been told is recorded: the line before each workout's first is in history
+  const done = await recordJournal(e, lines, { tz: deviceTz(), after: recordedBefore(lines) });
   for (const [workoutId, r] of Object.entries(done)) if (r.through > 0) core.markRecorded(workoutId, r.through);
   if (core.isTestBuild()) console.log(`[aven-core] recorded ${JSON.stringify({ done, unreadable, history: historyOf(e, Object.keys(done)) })}`);
   return done;

@@ -29,6 +29,18 @@ export async function lastRecorded(e: Engine, lines: readonly JournalLine[]): Pr
   return 0;
 }
 
+/**
+ * For a batch the core marks as it goes (it hands over only the lines after the last one it was told is recorded):
+ * per workout, the line just before the batch's first, which is in history already. Without it a second pass can't
+ * tell where it starts, because the lines it was told about are no longer in the batch, and the rest timer's own lines
+ * have no action to find (review of 10 Dec, finding 1).
+ */
+export function recordedBefore(lines: readonly Pick<JournalLine, 'workoutId' | 'seq'>[]): Record<string, number> {
+  const out: Record<string, number> = {};
+  for (const l of lines) out[l.workoutId] = Math.min(out[l.workoutId] ?? Infinity, l.seq - 1);
+  return out;
+}
+
 /** Per workout: the last line now in history, and the line that stopped it, if one did. */
 export type Recorded = Record<string, { through: number; parked?: { seq: number; why: string } }>;
 

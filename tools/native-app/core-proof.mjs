@@ -358,6 +358,17 @@ function w1() {
   openApp();
   const rec = recorded();
   check('W1', 'on opening, the app records the three Dones into history once each', rec && rec.history[0]?.sets.filter((x) => x.done).length === 3, rec);
+  // a second pass (the review of 10 Dec found recording stalled after the first): set 4 from the watch, the app closed
+  // and opened again; history must carry on
+  sh('input keyevent KEYCODE_HOME');
+  sleep(1500);
+  kill(PKG);
+  sleep(1000);
+  const a6 = wrist({ requestId: `w-${w}-4`, command: 'set.done', workoutId: w, forRev: 4, params: { setId: 's4' } });
+  openApp();
+  const rec2 = recorded();
+  check('W1', 'a second opening records the next watch Done too (recording carries on after its first pass)',
+    a6.answer?.status === 'accepted' && rec2 && rec2.history[0]?.sets.filter((x) => x.done).length === 4 && !Object.values(rec2.done).some((d) => d.parked), rec2);
 }
 
 // ---- W2: the rest-over alert, as his slot will try it (sound on the alarm stream, a Done on the alert) ----------------
