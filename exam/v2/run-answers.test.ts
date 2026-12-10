@@ -11,10 +11,13 @@
 //      EXAM_MORE=1   also ask for "More" under the Coach's last answer (round 3 shows it; the opponent gets none, the same-format setups do)
 // Behind an HTTPS proxy (the cloud), add NODE_USE_ENV_PROXY=1 so fetch goes through it.
 // A (case, setup, run) already saved with the same prompt is never paid for again.
+import { expectAnswers } from './expected-answers';
+import { heldoutCases } from './heldout';
 import { it } from 'vitest';
 import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { createHash } from 'node:crypto';
+import { COACH_BRAINS } from '../../src/coach/brains';
 import { COACH_RULES, LIGHT_RULES } from '../../src/coach/coach';
 import { renderKnowledge } from '../../src/coach/knowledge';
 import { Ledger, type GeminiReply } from '../providers';
@@ -34,6 +37,8 @@ import { PREV_RULES } from './prev-rules';
 import { brainSetup } from '../brains/qualify-lib';
 
 export const SETUPS: Record<string, Setup> = {
+  // Use EXAM_SETUPS=app to run the deployed send path. Named models and qualification setups isolate provider behavior.
+  app: { name: 'app', mode: 'app', ...COACH_BRAINS },
   flash: { name: 'flash', quick: 'gemini-3.8-flash', deep: 'gemini-3.8-flash' },
   sonnet: { name: 'sonnet', quick: 'claude-sonnet-5-5', deep: 'claude-sonnet-5-5' },
   // the live code checks on (src/coach/slips.ts): the same Sonnet, one retry with the reason, else the plain fallback
@@ -103,6 +108,7 @@ const pick = (v: string | undefined) => (v ? v.split(',').map((s) => s.trim()).f
 const dry = (): GeminiReply => ({ candidates: [{ content: { parts: [{ text: JSON.stringify({ say: 'Dry run.', actions: [] }) }] } }], usage: { inTokens: 0, cachedTokens: 0, outTokens: 0, searches: 0 }, usd: 0 });
 
 it('runs the cases through the setups', async () => {
+  if (!Number.isSafeInteger(RUNS) || RUNS < 1) throw new Error('EXAM_RUNS must be a positive whole number');
   if (!Number.isFinite(CAP)) throw new Error('set EXAM_CAP_USD (or EXAM_DRY=1)');
   mkdirSync(OUT, { recursive: true });
   const file = `${OUT}/answers.jsonl`;
@@ -114,7 +120,7 @@ it('runs the cases through the setups', async () => {
   });
   const only = new Set(pick(process.env.EXAM_CASES));
   // the 10 held-out cases live outside the repo; EXAM_HELDOUT=1 runs only them, from the gitignored local copy
-  const pool = process.env.EXAM_HELDOUT ? (await import(/* @vite-ignore */ './cases-heldout' + '.ts')).HELDOUT as typeof CASES : CASES;
+  const pool = process.env.EXAM_HELDOUT ? await heldoutCases() : CASES;
   const cases = pool.filter((c) => (!only.size || only.has(c.id)) && (!process.env.EXAM_BIG || c.turns.some((t) => isBigTask(t.text, t.notice))));
   // cost and speed per reply, by setup and tier, so a pricier model is weighed against what it costs (Omar, 8 Nov)
   const perReply = new Map<string, { n: number; usd: number; ms: number }>();
@@ -134,29 +140,35 @@ it('runs the cases through the setups', async () => {
       if (t.moreUsd !== undefined) add(`${setup} · More (${t.model})`, t.moreUsd, t.moreMs ?? 0);
     }
   };
+  const requested = cases.flatMap(c => setups.flatMap(s => Array.from({ length: RUNS }, (_, index) => {
+    const run = index + 1;
+    const rules = s.rules ?? (s.big ? `${COACH_RULES}|${LIGHT_RULES}` : COACH_RULES);
+    const fingerprint = version(JSON.stringify([s, rules, DRY]), JSON.stringify([c, records(c.person)]));
+    const key = `${c.id}|${s.name}|${run}|${fingerprint}${process.env.EXAM_MORE ? '|more' : ''}`;
+    return { c, s, run, key };
+  })));
+  expectAnswers(OUT, requested.map(({ c, s, run, key }) => ({ id: c.id, setup: s.name, run, key })));
   let failedInARow = 0;
-  for (const c of cases) {
-    for (const s of setups) {
-      for (let run = 1; run <= RUNS; run++) {
-        const key = `${c.id}|${s.name}|${s.quick}|${s.deep}${s.big ? `|${s.big}` : ''}${s.bigEffort ? `|${s.bigEffort}` : ''}${s.effort ? `|effort-${s.effort}` : ''}|${run}|${version(s.rules ?? (s.big ? `${COACH_RULES}|${LIGHT_RULES}` : COACH_RULES), JSON.stringify([c, records(c.person)]))}${process.env.EXAM_MORE ? '|more' : ''}`;
-        const saved = done.get(key);
-        if (saved) { count(s.name, saved); continue; }
-        const r = await runCase(c, s, { ledger, purpose: 'answers', more: !!process.env.EXAM_MORE, ...(DRY ? { dry } : {}) });
-        // a failed call is no answer: never saved, so the next run asks again; three in a row stop the run
-        const lost = r.turns.find((t) => t.callFailed);
-        if (lost) {
-          console.log(`${c.id} · ${s.name} · run ${run}: NOT SAVED, the call failed: ${lost.error}`);
-          if (++failedInARow >= 3) throw new Error(`stopped: three calls in a row failed (last: ${lost.error})`);
-          continue;
-        }
-        failedInARow = 0;
-        appendFileSync(file, `${JSON.stringify({ key, at: new Date().toISOString(), run, ...r, caseHash: caseHash(c) })}\n`);
-        const failed = r.checks.filter((x) => !x.ok).map((x) => x.name);
-        count(s.name, r);
-        console.log(`${c.id} · ${s.name} · run ${run}: $${r.usd.toFixed(4)}${failed.length ? ` · FAILED ${failed.join(', ')}` : ''}`);
-      }
+  const missing: string[] = [];
+  for (const { c, s, run, key } of requested) {
+    const saved = done.get(key);
+    if (saved?.id === c.id && saved.setup === s.name && saved.caseHash === caseHash(c) && !saved.turns.some(t => t.callFailed)) { count(s.name, saved); continue; }
+    const r = await runCase(c, s, { ledger, purpose: 'answers', more: !!process.env.EXAM_MORE, ...(DRY ? { dry } : {}) });
+    // a failed call is no answer: never saved, so the next run asks again; three in a row stop the run
+    const lost = r.turns.find((t) => t.callFailed);
+    if (lost) {
+      console.log(`${c.id} · ${s.name} · run ${run}: NOT SAVED, the call failed: ${lost.error}`);
+      missing.push(`${c.id} · ${s.name} · run ${run}`);
+      if (++failedInARow >= 3) throw new Error(`stopped: three calls in a row failed (last: ${lost.error})`);
+      continue;
     }
+    failedInARow = 0;
+    appendFileSync(file, `${JSON.stringify({ key, at: new Date().toISOString(), run, ...r, ...(DRY ? { dry: true } : {}), caseHash: caseHash(c) })}\n`);
+    const failed = r.checks.filter((x) => !x.ok).map((x) => x.name);
+    count(s.name, r);
+    console.log(`${c.id} · ${s.name} · run ${run}: $${r.usd.toFixed(4)}${failed.length ? ` · FAILED ${failed.join(', ')}` : ''}`);
   }
   for (const [k, g] of perReply) console.log(`per reply · ${k}: ${g.n} replies, $${(g.usd / g.n).toFixed(4)} and ${(g.ms / g.n / 1000).toFixed(1)} s on average`);
   console.log(`spent $${ledger.spent.toFixed(2)} of $${CAP}`);
+  if (missing.length) throw new Error('Current answers missing: ' + missing.join(', '));
 });

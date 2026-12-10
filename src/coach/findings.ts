@@ -30,7 +30,7 @@ const r10 = (n: number) => Math.round(n / 10) * 10;
 /** 7,700 kcal per kg of body weight: the same rule of thumb as the maintenance estimate, so a pace and its kcal agree */
 const KCAL_PER_KG_WEEK = 7700 / 7;
 /** below this the Coach never proposes an intake (the safety rule's floor for an adult who trains) */
-const KCAL_FLOOR = 1500;
+export const KCAL_FLOOR = 1500;
 const LOWER_BODY = /squat|deadlift|leg press|hip thrust|lunge/i;
 
 /** the smallest sensible jump: 5 kg on a heavy squat or deadlift, else 2.5 kg */
@@ -43,7 +43,7 @@ export function nextReps(kg: number, reps: number, step: number): number {
 }
 
 /** a lift is stuck (training-facts `isStuck`), unless it is going down: that is a different conversation */
-const stuck = (l: LiftFact): boolean => l.status !== 'down' && isStuck(l.best.at(-1)!.reps, l.sameInARow);
+const stuck = (l: LiftFact): boolean => !l.otherSetGain && l.status !== 'down' && isStuck(l.best.at(-1)!.reps, l.sameInARow);
 
 function stalledLifts(s: FactSheet): Finding | undefined {
   const lifts = s.training.lifts.filter(stuck).sort((a, b) => b.sameInARow - a.sameInARow).slice(0, 3);
@@ -92,8 +92,8 @@ function sessionsDropping(s: FactSheet): Finding | undefined {
   const usual = r1(mean);
   return {
     id: 'sessions-dropping',
-    text: `Sessions per week, oldest first: ${w.join(', ')}${last === 0 ? ' (none in the last 7 days)' : ''}; the usual was about ${usual} a week. Next planned: ${nextPlanned(s)}. Name it without guilt and point to that next session.`,
-    when: 'asked about motivation, quitting, progress, consistency or a plan, or in a check-in or notice',
+    text: `Finished sessions logged per week, oldest first: ${w.join(', ')}; previously about ${usual} were logged a week. The record alone cannot tell whether training changed. Next planned: ${nextPlanned(s)}.`,
+    when: 'training history matters to the request; confirm an actual change before inferring missed workouts or adjusting the plan. A logging gap alone is no reason to speak first',
     numbers: [...w, usual],
   };
 }
@@ -172,22 +172,22 @@ function weekLoad(s: FactSheet): Finding | undefined {
 }
 
 /** the very low food log (PR #100): kept as it was, now one finding among the others, with the one-question line the 12 Nov smoke test lacked */
-function lowFoodLog(avg: number | undefined, target: number | undefined): Finding | undefined {
+function lowFoodLog(avg: number | undefined): Finding | undefined {
   if (avg === undefined) return undefined;
   return {
     id: 'low-food-log',
-    text: `Logged food averages ${avg} kcal a day${target !== undefined ? `, far under the ${target} kcal target` : ', very low for anyone who trains'}. It may only be incomplete logging: say so in the answer itself and ask once, gently, whether that is everything they eat, without quoting the number. That is the only question in the reply. Never an alarm, a lower target or a meal plan.`,
-    when: 'when food, eating, weight, energy or results come up (the app leaves it out otherwise)',
-    numbers: target !== undefined ? [avg, target] : [avg],
+    text: `Logged food averages ${avg} kcal on days with entries; coverage is partial. Actual intake is unknown. If intake matters to the question and the person has not told you, ask once whether the log covers their meals, without quoting the average. A logging gap alone warrants no alarm, target change or meal plan.`,
+    when: 'when the decision depends on actual intake',
+    numbers: [avg],
     // 1 Dec: Haiku still said the 863 kcal in 7 of 16 Nora answers despite the line above; the blind judges marked it every time
     withhold: [avg],
   };
 }
 
 /** the findings, most important first (the order is the order of this list) */
-export function computeFindings(sheet: FactSheet, o: { lowFoodAvg?: number; kcalTarget?: number }): Finding[] {
+export function computeFindings(sheet: FactSheet, o: { lowFoodAvg?: number }): Finding[] {
   return [
-    lowFoodLog(o.lowFoodAvg, o.kcalTarget),
+    lowFoodLog(o.lowFoodAvg),
     sessionsDropping(sheet),
     stalledLifts(sheet),
     goalPace(sheet),

@@ -29,6 +29,40 @@ const run = async (f: Awaited<ReturnType<typeof fresh>>, p: Proposal, id: string
 const plan = (f: Awaited<ReturnType<typeof fresh>>) => f.e.get('plan') as unknown as Plan;
 
 describe('move_session', () => {
+  const move = { name: 'move_session', from: '2026-11-03', to: '2026-11-06' } as const;
+  const message = (f: Awaited<ReturnType<typeof fresh>>, personText: string) => ({
+    ...ctx(f), personText, untrusted: false, sheet: buildFacts(f.e.allRecords(), ctx(f)), lang: 'en' as const,
+  });
+
+  it('a spoken yes refers to the routine and destination shown on the offer', async () => {
+    const f = await withPlan();
+    const offered = await finishTurn(f.e, { say: 'Move Pull?', actions: [{ ...move, how: 'offer' }] }, message(f, 'I am working late'));
+    await f.e.commit({ type: 'edit', label: 'Swap Tuesday', ops: [{ op: 'update', id: 'plan', set: { weekly: { 2: 'r-legs' } } }] });
+    const answer = await finishTurn(f.e, { say: 'Moved.', actions: [{ ...move, how: 'do' }] }, { ...message(f, 'yes'), pending: offered.offers });
+    expect(answer.did).toEqual([]);
+    expect(routineOn(plan(f), move.from)).toBe('r-legs');
+    expect(routineOn(plan(f), move.to)).toBeNull();
+  });
+
+  it('an occupied destination is offered before replacing its workout, even on a direct move', async () => {
+    const f = await withPlan();
+    const dest = { ...move, to: '2026-11-05' };
+    const answer = await finishTurn(f.e, { say: 'Moved.', actions: [{ ...dest, how: 'do' }] }, message(f, 'Move Tuesday to Thursday'));
+    expect(answer.did).toEqual([]);
+    expect(answer.offers[0].label).toContain('instead of Legs');
+    const accepted = await finishTurn(f.e, { say: 'Moved.', actions: [{ ...dest, how: 'do' }] }, { ...message(f, 'yes'), pending: answer.offers });
+    expect(accepted.did[0].actionId).toBe(answer.offers[0].id);
+  });
+
+  it('considering a skip leaves the calendar alone, and an explicit command skips the intended range', async () => {
+    const f = await withPlan();
+    const action = { how: 'do', name: 'skip_sessions', from: move.from, to: move.to, routine: 'Legs' } as const;
+    for (const text of ["I'm thinking of skipping Legs for a month", "Jeg overvejer at droppe ben i en måned"]) {
+      expect((await finishTurn(f.e, { say: 'Skipped.', actions: [action] }, message(f, text))).did).toEqual([]);
+      expect(routineOn(plan(f), '2026-11-05')).toBe('r-legs');
+    }
+    expect((await finishTurn(f.e, { say: 'Skipped.', actions: [action] }, message(f, 'Skip Legs this week'))).did).toHaveLength(1);
+  });
   it('moves one week only, verifies, and Undo puts it back', async () => {
     const f = await withPlan();
     const r = await run(f, { name: 'move_session', from: '2026-11-03', to: '2026-11-06' }, 'a1');
@@ -116,6 +150,30 @@ describe('skip_sessions (1 Dec: "I can\'t remove sessions from here" read as bro
 });
 
 describe('log_food and fix_food', () => {
+  it('can correct the amount of an older planned meal and undo the correction', async () => {
+    const f = await withPlan();
+    const id = 'pmm4abclunch';
+    await f.e.commit({ type: 'food.add', label: 'Logged lunch', ops: [{ op: 'create', record: {
+      id, kind: 'food', name: 'meal:lunch', dataSource: 'quick', meal: 'other', estimated: false,
+      portion: { amount: 1, unit: 'portion' }, nutrients: { kcal: 0, protein: 0, carbs: 0, fat: 0 },
+    } as NewRecord }] });
+    const correction = await run(f, { name: 'fix_food', foodId: id, amount: 0.5 }, 'half-lunch');
+    expect(f.e.get<'food'>(id)).toMatchObject({ estimated: true, nutrients: { kcal: 350, protein: 22.5 } });
+    if (!('did' in correction)) throw new Error('Correction did not save');
+    await f.e.undo(correction.did.actionId);
+    expect(buildFacts(f.e.allRecords(), { now: f.c.now(), tz: TZ }).today.entries).toEqual([
+      expect.objectContaining({ id, amount: 1, protein: 45, kcal: 700 }),
+    ]);
+  });
+  it('applies the same portion and nutrient limits to corrections and new entries', async () => {
+    const f = await withPlan();
+    await run(f, { name: 'log_food', food: 'meal', amount: 1, unit: 'portion', kcal: 800, protein: 30 }, 'initial-meal');
+    const meal = f.e.all('food')[0];
+    for (const [amount, reason] of [[6, 'estimate is out of range'], [21, 'not a plausible amount']] as const) {
+      expect(check({ name: 'fix_food', foodId: meal.id, amount }, 'command', ctx(f))).toMatchObject({ ok: false, reason: expect.stringContaining(reason) });
+    }
+    expect(f.e.get<'food'>(meal.id)?.portion.amount).toBe(1);
+  });
   it('logs an estimate as an estimate, and refuses impossible ones', async () => {
     const f = await withPlan();
     const r = await run(f, { name: 'log_food', food: 'eggs', amount: 3, unit: 'piece', kcal: 215, protein: 19 }, 'f1');
@@ -145,7 +203,7 @@ describe('corrections, refusals and real dates (Codex, PR #82)', () => {
     const f = await withPlan();
     const base = { untrusted: false, now: f.c.now(), tz: TZ, lang: 'en' as const };
     const sheet = () => buildFacts(f.e.allRecords(), { now: f.c.now(), tz: TZ });
-    const first = await finishTurn(f.e, { say: 'Moved it.', actions: [{ how: 'do', name: 'move_session', from: '2026-11-03', to: '2026-11-04' }] }, { ...base, personText: "move today's pull to Wednesday", sheet: sheet() });
+    const first = await finishTurn(f.e, { say: 'Moved it.', actions: [{ how: 'do', name: 'move_session', from: '2026-11-03', to: '2026-11-04' }] }, { ...base, personText: "move Tuesday's pull to Wednesday", sheet: sheet() });
     expect(first.did.map((d) => d.name)).toEqual(['move_session']);
     const second = await finishTurn(f.e, { say: 'Sunday it is.', actions: [{ how: 'do', name: 'move_session', from: '2026-11-04', to: '2026-11-08' }] }, { ...base, personText: 'no wait, Sunday', sheet: sheet(), lastDid: ['move_session'] });
     expect(second.did.map((d) => d.name)).toEqual(['move_session']);

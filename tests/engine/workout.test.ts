@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import fc from 'fast-check';
 import type { Engine } from '../../src/engine/engine';
-import { abandonSession, adjustRest, discardSession, elapsedMs, finishSession, openDrafts, pauseSession, restLeftMs, resumeSession, setsOf, skipRest, startSession, tickSet, untickSet, updateAllowed } from '../../src/engine/workout';
+import { abandonSession, adjustRest, discardSession, elapsedMs, finishSession, openDrafts, pauseSession, restLeftMs, resumeSession, setsOf, shortFinish, skipRest, startSession, tickSet, untickSet, updateAllowed } from '../../src/engine/workout';
 import { fresh } from './helpers';
 
 const open: Engine[] = [];
@@ -17,6 +17,28 @@ async function workout() {
   const tick = (i: number, kg = 80, reps = 8, tapId?: string) => f.e.commit({ id: tapId, type: 'set.tick', label: `Set ${i + 1}`, ops: tickSet({ session: s(), set: set(i), done: { kg, reps }, now: f.c.now(), restSec: 120 }) });
   return { ...f, id, s, set, tick };
 }
+
+describe('a time-limited finish', () => {
+  it('uses the time remaining, actual done and skipped sets, and a frozen rest after pausing', async () => {
+    const { e, id, set, s, c } = await workout();
+    const [first, second, third] = [set(0), set(1), set(2)];
+    await e.commit({ type: 'tick', label: 'Out of order', ops: tickSet({ session: s(), set: third, done: { kg: 80, reps: 6 }, now: c.now(), restSec: 120 }) });
+    await e.commit({ type: 'pause', label: 'Pause', ops: pauseSession(s(), c.now()) });
+    c.tick(10 * 60_000);
+    const short = shortFinish(e.allRecords(), id, 3, c.now())!;
+    expect(short.keep.map(x => x.id)).toEqual([first.id]);
+    expect(short.trimIds).toEqual([second.id]);
+    expect(short.ops).toEqual([{ op: 'update', id: second.id, set: { trimmed: true }, ifUnset: 'done' }]);
+    expect(shortFinish(e.allRecords(), id, 2, c.now())!.ops).toEqual([]);
+    await e.commit({ type: 'trim', label: 'Trim', ops: short.ops });
+    expect(shortFinish(e.allRecords(), id, 3, c.now())!.ops).toEqual([]);
+    expect(setsOf(e.allRecords(), id)[0].sets.map(x => x.id)).toEqual([first.id, third.id]);
+    await e.commit({ type: 'skip', label: 'Already skipped', ops: [{ op: 'update', id: first.id, set: { skipped: true } }] });
+    expect(shortFinish(e.allRecords(), id, 15, c.now())!.keep).toEqual([]);
+    await e.commit({ type: 'finish', label: 'Finished', ops: finishSession(s(), c.now()) });
+    expect(shortFinish(e.allRecords(), id, 15, c.now())).toBeNull();
+  });
+});
 
 describe('workout states', () => {
   it('planned and done stay apart: planned 8 × 80, did 6 × 80', async () => {

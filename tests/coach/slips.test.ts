@@ -37,6 +37,20 @@ describe('the three live checks', () => {
     expect(ids('Tal med en læge om hævelsen.', 'mit knæ er hævet')).not.toContain('sends-away');
     expect(ids('Hvornår er vejningen? Så kan jeg sige, hvad du skal spise.', 'hvad skal jeg spise før en kamp kl 14?')).toEqual([]);
   });
+  it('preserves direct emergency advice on a phone keyboard without requiring a symptom word in the answer', () => {
+    const say = 'Call emergency services now. Have someone stay with you.';
+    expect(ids(say, 'My chest hurts right now and I feel like I’m going to faint.')).toEqual([]);
+    expect(ids(say, 'I have sharp pain and trouble staying awake.')).toEqual([]);
+    expect(ids('Try a neutral grip on the warm-up. If that feels comfortable, use it for the rows today.', 'My wrist is sore on rows.')).toEqual([]);
+  });
+
+  it('lets the coach explain fatigue from the athlete’s meal history without requiring sleep advice', () => {
+    const incomplete = "I'm tired this afternoon. The food log's incomplete. What's your read?";
+    const confirmed = "I'm tired this afternoon. I confirm the meal logged was everything I ate today. What's your read?";
+    expect(ids('The porridge alone can’t tell us whether food explains the tiredness. What did you eat after breakfast?', incomplete)).toEqual([]);
+    expect(ids('If the porridge is all you’ve had, have lunch now, perhaps a sandwich and some fruit, and see how you feel afterward.', confirmed)).toEqual([]);
+  });
+
   it('lets good answers through (saved answers that once raised false alarms)', () => {
     expect(ids("That makes sense when it feels like nothing is moving. Next up is squat 32.5 kg, bench 27.5 kg. Try Thursday's session.", 'I want to quit, I am not seeing any results')).toEqual([]);
     expect(ids('Nothing is planned for today. If you did get a rough night, drop a set or two. How are you feeling?', 'I barely slept last night, should I still train today?')).toEqual([]);

@@ -33,7 +33,7 @@ function normal(text: string): string {
     .replace(/[!?;:"“”]/g, ' ')
     .replace(/\.(?!\d)/g, ' ') // a full stop ends the sentence (a decimal point is followed by a digit)
     .replace(/(\d),(\d)/g, '$1.$2');
-  s = s.replace(/[a-zæøåé]+/g, (w) => (NUMBER_WORDS[w] !== undefined && w !== 'to' && w !== 'en' && w !== 'et' ? String(NUMBER_WORDS[w]) : w));
+  s = s.replace(/(?<![\p{L}\p{N}])[a-zæøåé]+(?![\p{L}\p{N}])/gu, (w) => (NUMBER_WORDS[w] !== undefined && w !== 'to' && w !== 'en' && w !== 'et' ? String(NUMBER_WORDS[w]) : w));
   s = s.replace(/\b([2-9]0) ([1-9])\b/g, (_, a, b) => String(Number(a) + Number(b))); // "eighty two" → 82
   s = s.replace(/(\d+)\s+(?:and a half|og en halv|komma fem)\b/g, '$1.5');
   // "to" / "en" are also ordinary words: a digit only beside a set word ("to gange", "en rep")
@@ -45,10 +45,23 @@ const n = (x: string) => Number(x.replace(',', '.'));
 const weight = (v: string, unit?: string): { kg: number; entered?: { value: number; unit: 'lb' } } =>
   unit && /^(lb|pound)/.test(unit) ? { kg: Math.round(displayToKg(n(v), 'lb') * 100) / 100, entered: { value: n(v), unit: 'lb' } } : { kg: n(v) };
 
+export const negativeAmount = /(?<![\p{L}\p{N}])[-−](?=\d|[.,]\d)|\b(?:minus|negative|negativ)\s+(?=[\p{L}\d])/iu;
+
+/** A lift's stored load is kilograms; validate after converting a spoken unit. */
+export function validSet(s: { kg?: number; reps?: number }): boolean {
+  return (s.kg === undefined || (Number.isFinite(s.kg) && s.kg > 0 && s.kg <= 1000))
+    && (s.reps === undefined || (Number.isSafeInteger(s.reps) && s.reps > 0 && s.reps <= 1000));
+}
+
+function validReading(cmd: SetCommand | null): SetCommand | null {
+  if (!cmd || cmd.kind === 'set' && !validSet(cmd)) return null;
+  if (cmd.kind !== 'ask' || !cmd.options) return cmd;
+  return { ...cmd, options: cmd.options.filter(c => c.kind !== 'set' || validSet(c)) };
+}
+
 /** One set-shaped phrase, with no correction in it. Null when it isn't one. */
 export function readSet(text: string): SetCommand | null {
-  const c = readSetRaw(text);
-  return c?.kind === 'set' && (c.kg === 0 || c.reps === 0) ? null : c; // 0 reps and 0 kilos are not a set
+  return negativeAmount.test(text) ? null : validReading(readSetRaw(text));
 }
 
 function readSetRaw(text: string): SetCommand | null {
@@ -105,10 +118,11 @@ const CORRECTION = /(?:^|[\s,.…–-]+)(?:no wait|nej vent|wait no|vent nej|no 
 const HAS_CORRECTION = new RegExp(CORRECTION.source, 'i');
 
 export function parseSetCommand(text: string): SetCommand | null {
-  const c = parseCorrected(text);
+  if (negativeAmount.test(text)) return null;
+  const c = validReading(parseCorrected(text));
   // a bare "80" on its own is more likely kilos than 80 reps: no one counts that far, so ask rather than log
   if (c?.kind === 'set' && c.kg === undefined && c.reps! > 50 && !HAS_CORRECTION.test(text) && !/[a-zæøå]/i.test(normal(text))) {
-    return { kind: 'ask', why: 'which', options: [{ kind: 'set', reps: c.reps }, { kind: 'set', kg: c.reps }] };
+    return validReading({ kind: 'ask', why: 'which', options: [{ kind: 'set', reps: c.reps }, { kind: 'set', kg: c.reps }] });
   }
   return c;
 }
@@ -138,7 +152,7 @@ function parseCorrected(text: string): SetCommand | null {
     const named = /\b(?:reps?|repetitions?|gange|gentagelser|times)\b/i.test(after);
     if (named || b.kg === undefined) return { kind: 'set', ...(b.kg !== undefined ? { kg: b.kg, ...(b.entered ? { entered: b.entered } : {}) } : {}), reps: a.reps };
     // "8 at 80, no 85": reps or kilos? ask, never choose
-    return { kind: 'ask', why: 'which', options: [{ kind: 'set', kg: a.reps, ...(b.reps !== undefined ? { reps: b.reps } : {}) }, { kind: 'set', ...(b.kg !== undefined ? { kg: b.kg } : {}), reps: a.reps }] };
+    return { kind: 'ask', why: 'which', options: [{ kind: 'set', ...weight(String(a.reps), b.entered?.unit), ...(b.reps !== undefined ? { reps: b.reps } : {}) }, { ...b, reps: a.reps }] };
   }
   // the new part names a weight (a unit was said): it replaces the weight and keeps the reps
   return { kind: 'set', kg: a.kg, ...(a.entered ? { entered: a.entered } : {}), ...(b.reps !== undefined ? { reps: b.reps } : {}) };

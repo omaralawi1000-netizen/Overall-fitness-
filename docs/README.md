@@ -60,6 +60,7 @@ Base: https://omaralawi1000-netizen.github.io/Overall-fitness-/
 - `/round/` (`site/round/`): the final design round: Day line, Rooms and the Ordinary control.
 - `/looks/` (`site/looks/`): three clickable looks, Ink, Ink rich, Heat (history: superseded by /round/).
 - `/concepts/` (`site/concepts/`): the concept prototypes.
+- `site/font-licenses/` contains the licenses for fonts distributed with the design prototypes.
 - `/blurtest/` (`site/blurtest/`): blur tests for his phone.
 - `/engine/` (built from `src/debug/` into `dist/engine/`): the engine's bare debug page. Uses only `a2` storage.
 

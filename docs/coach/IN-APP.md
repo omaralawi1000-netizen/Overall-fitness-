@@ -17,12 +17,20 @@ conversations and thumbs-downs become fresh held-out cases. Built in the thread 
 
 ## The data it reads
 Aven 2's own store (`a2.data`). Old Aven's log comes in one way with **"Copy my Aven data in"** (`src/engine/importOld.ts`): it
-only reads old Aven (same site, `aven.v1`), never writes to it, and importing again never duplicates. After the first yes it
-runs on every open, so new workouts and food come in. A backup file works too (Settings).
+only reads old Aven (same site, `aven.v1`), never writes to it, and importing again never duplicates. Connecting a named profile on this device enables refresh on open. A changed profile name pauses copying, and unnamed profiles require manual refresh. A file selected in Settings copies its records once.
+
+## Between sets and between visits
+
+The Coach distinguishes recorded work, the athlete’s own account and gaps in coverage. It can read a named lift’s performed sets in order, and it keeps a separate nap distinct from overnight sleep. A blank day alone cannot start a check-in.
+
+Open the workout and tell Coach “I have 15 minutes left” to see which pending sets fit, including estimated rests and equipment changes. Apply and Undo use the saved set IDs. An out-of-order set and its recorded reps and effort stay in the workout. If the remaining workout changes while the proposal is open, ask for a fresh preview.
+
+After an online visit completes installation, both pages reopen offline. An exact water or bodyweight logging request and a short-workout preview work on-device. Open questions use Claude. If a reply is interrupted, reopening Coach checks the original saved action before offering Retry or Undo.
+
+An invited check-in can appear when Coach is open after the next recorded gym session or wrestling practice. Invitations expire after two weeks. Dated notes and corrections change what goes into the next conversation, and the athlete can withdraw an invitation.
 
 **Honest limit (the plan's weakest point, 7/10):** it reads a *copy*. What the Coach changes (a logged food, a moved session,
-a target) lands in Aven 2, not in old Aven, where Omar still logs every day. Edits made in old Aven to records already copied
-are not picked up (only new records come in). So the week tests advice on real data well, and acting much less.
+a target) lands in Aven 2, not in old Aven, where Omar still logs every day. A connected device refreshes its untouched copies. Local corrections and deletions survive a refresh. A complete legacy memory list also withdraws notes removed at the source.
 
 ## The key
 Omar pastes his Anthropic key once on his phone. It is kept in `a2:coach.key` on that phone only, sent only to
@@ -114,3 +122,17 @@ check code, `src/coach/actions.ts`).
 request, thumbs). `tests/e2e/coach.mjs` (real Chromium, Claude mocked: first run, the Aven copy leaves old Aven untouched,
 the request carries the key and the cached rules, a change with Undo, More, Apply, a yes in words retiring the Apply button, a thumbs-down with its note and facts, the
 export, a reload, Danish).
+
+## Looking up public information
+
+The Coach can check current competition rules, public guidelines or another fact the athlete asks it to verify. The normal coaching request can propose a short public search topic. A separate Anthropic Messages request sends that topic to the web-search tool. It receives no athlete record or chat transcript. The app shows links from the tool results that the answer actually cites. Missing citations, a disconnected device or an account without search access produce a visible failure. Ordinary coaching continues to use the information already available.
+
+When the athlete asks how a published rule affects their plan, a final tool-free request puts the checked public evidence alongside their own facts. It can suggest an adjustment. A research reply has no write privileges. The spend meter includes the search fee reported by Anthropic plus token charges. The browser bounds a provider turn to one minute, including response-body reads. [Anthropic web search](https://platform.claude.com/docs/en/agents-and-tools/tool-use/web-search-tool)
+
+## Conversation history and consent
+
+For each provider request, Coach includes the current message and up to 24 preceding messages within an 18,000-character history budget. The same history budget applies to More and to the preceding messages attached to a rating. The page retains the latest 80 ordinary chat messages. Current facts, explicit notes, active offers and invited check-ins have their own state.
+
+A request such as “don’t save this in chat history” stays in the current page. Its details and reply are excluded from saved chat, ratings, subsequent requests and More. An explicitly identified guest gets a separate in-memory conversation and general coaching. Returning as the owner resumes the owner’s conversation. Withdrawing a check-in can keep a minimal permission receipt. An answer to a delivered question can close that check-in and inform the next visit. Up to five eligible outcomes from the past 28 days can be used, subject to current permission and the linked note.
+
+Open tabs merge chat edits by message ID. Starting a new conversation invalidates earlier in-flight replies. A storage failure leaves a visible notice. A data backup carries the engine action journal. On a fresh Coach page after restoring data, up to 40 recent Coach changes touching restored records are checked against the current log. Verified receipts provide individual Undo. The engine backup excludes conversation text. Coach settings offer a separate, optional personal conversation file with up to 80 eligible messages. Import displays an archive in settings. Its text never enters a provider prompt or creates actions. The file omits guest conversations, withheld messages, ratings, provider configuration and stored facts. Existing local messages win ID conflicts. Files require matching note and check-in consent history. Changes to that history invalidate older imported archives. Starting a new conversation also clears the archive.

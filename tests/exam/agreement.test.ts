@@ -7,7 +7,9 @@ describe('judge agreement with Omar', () => {
   it("Cohen's kappa: perfect, chance and a known case", () => {
     expect(kappa(pairs('AA BB TT AA BB')).kappa).toBe(1);
     // all-A on both sides is agreement but no information beyond chance
-    expect(kappa(pairs('AA AA AA')).kappa).toBe(1);
+    const constant = kappa(pairs('AA AA AA'));
+    expect(constant).toEqual({ kappa: NaN, agree: 3, n: 3 });
+    expect(band(constant.kappa)).toBe('indeterminate');
     const k = kappa(pairs('AA AA AB BB BB BA TT TA')).kappa;
     expect(k).toBeCloseTo(0.4, 1);
     expect(band(0.8)).toBe('decide');

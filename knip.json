@@ -4,7 +4,8 @@
     "src/app/stage.js",
     "tests/**/*.test.ts",
     "exam/**/*.test.ts",
-    "exam/live/*.ts"
+    "exam/live/*.ts",
+    "tests/e2e/*.mjs"
   ],
   "project": [
     "src/**/*.ts",

@@ -16,6 +16,7 @@ import { danish } from '../v2/run-case';
 
 /** what the checker reads from one answer: each turn's visible reply, the More under the last one, what the app did */
 export interface Reply {
+  turns?: { done: { name: string; [key: string]: unknown }[]; offered: { name: string; [key: string]: unknown }[] }[];
   texts: string[]; more?: string; did: string[]; offers: string[];
   /** the changes the app made, with their values (a target's key and number), for code items that check what was set */
   done?: { name: string; [k: string]: unknown }[];

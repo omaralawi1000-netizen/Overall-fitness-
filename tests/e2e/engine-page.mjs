@@ -1,11 +1,13 @@
 // End-to-end check of the /engine/ debug page in a real Chromium, with made-up data only.
-// Run: node --experimental-strip-types tests/e2e/engine-page.mjs [url]
+// Run: node --experimental-strip-types tests/e2e/engine-page.mjs [url | --local]
 // Default url: the live page. Every check starts from a fresh browser profile, so nothing real is ever touched.
 import { readFileSync } from 'node:fs';
 import { oldData } from '../engine/fixtures/oldBackup.ts';
 
 const pw = await import('playwright').catch(() => import('/opt/node22/lib/node_modules/playwright/index.mjs'));
-const URL = process.argv[2] ?? 'https://omaralawi1000-netizen.github.io/Overall-fitness-/engine/';
+const local = process.argv[2] === '--local';
+const preview = local ? await (await import('vite')).preview({ logLevel: 'silent', preview: { host: '127.0.0.1', port: 0 } }) : undefined;
+const URL = preview ? `http://127.0.0.1:${preview.httpServer.address().port}/` : process.argv[2] ?? 'https://omaralawi1000-netizen.github.io/Overall-fitness-/engine/';
 const browser = await pw.chromium.launch();
 const results = [];
 const check = (name, ok, detail = '') => { results.push({ name, ok, detail }); console.log(`${ok ? 'PASS' : 'FAIL'} ${name}${detail ? ` (${detail})` : ''}`); };
@@ -42,7 +44,9 @@ const toSec = (t) => { const m = /(\d+):(\d+)/.exec(t); return m ? Number(m[1]) 
 {
   const { ctx, open, errors } = await fresh();
   const p = await open();
-  await p.evaluate((d) => localStorage.setItem('aven.v1', d), JSON.stringify(oldData()));
+  const old = oldData();
+  old.sessions[0].name = 'Push <tempo> & pause';
+  await p.evaluate((d) => localStorage.setItem('aven.v1', d), JSON.stringify(old));
   const before = await p.evaluate(() => localStorage.getItem('aven.v1'));
   await p.click('#importLocal');
   await p.waitForSelector('button[data-i="go"]');
@@ -53,6 +57,7 @@ const toSec = (t) => { const m = /(\d+):(\d+)/.exec(t); return m ? Number(m[1]) 
   await p.waitForSelector('#saved li');
   const saved = await txt(p, '#saved');
   check('import: after reload the workout and food are listed', saved.includes('Push') && /kcal/.test(saved), saved.slice(0, 120));
+  check('import: an athlete’s punctuation stays literal in the saved workout name', saved.includes(old.sessions[0].name) && await p.locator('#saved tempo').count() === 0);
   check('import: database holds it', live(await db(p), 'session').length === 1 && live(await db(p), 'food').length === 3);
   check('import: old Aven unchanged', (await p.evaluate(() => localStorage.getItem('aven.v1'))) === before);
   check('import: storage kept was asked', !/not asked yet/.test(await txt(p, '#status')), await txt(p, '#status'));
@@ -213,6 +218,7 @@ const toSec = (t) => { const m = /(\d+):(\d+)/.exec(t); return m ? Number(m[1]) 
 }
 
 await browser.close();
+await preview?.close();
 const failed = results.filter((r) => !r.ok);
 console.log(`\n${results.length - failed.length}/${results.length} passed`);
 process.exit(failed.length ? 1 : 0);

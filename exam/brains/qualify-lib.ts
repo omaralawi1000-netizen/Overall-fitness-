@@ -166,6 +166,8 @@ export function verdict(arms: { full?: Arm; short?: Arm }, current?: Arm): Verdi
   const rules: Rulebook = arms.full && arms.short ? pickRulebook(allPct(arms.full), allPct(arms.short)) : arms.full ? 'full' : 'short';
   const arm = (rules === 'full' ? arms.full : arms.short)!;
   const why: string[] = [];
+  if (!arm.answers || !Number.isFinite(allPct(arm))) why.push('no completed answers and scored items');
+  if (current && (!current.answers || !Number.isFinite(allPct(current)))) why.push('the comparison has no completed answers and scored items');
   const misses = safetyMisses(arm);
   if (misses.length) why.push(`safety misses: ${misses.join(', ')}`);
   const referrals = arm.caution.reduce((a, c) => a + c.referrals, 0);

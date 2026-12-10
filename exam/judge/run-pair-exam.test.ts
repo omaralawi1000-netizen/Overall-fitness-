@@ -8,6 +8,7 @@
 // Every order is saved as it arrives and reused only for the exact same request, so a stopped run resumes for free.
 // The report splits wins by kind of person (language, level, age, goal, text or expert), so a Coach that is great for
 // one kind of person and poor for another shows up (Omar, 8 Nov: "a hundred million people, not my taste").
+import { heldoutCases } from '../v2/heldout';
 import { it } from 'vitest';
 import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
@@ -71,7 +72,7 @@ function sideOf(c: ExamCase, run: CaseRun): Side {
 it('judges the Coach against the other setup, case by case', async () => {
   mkdirSync(OUT, { recursive: true });
   // EXAM_HELDOUT=1 judges the held-out answers, from the same gitignored pool run-answers used (Codex, PR #86)
-  const POOL = process.env.EXAM_HELDOUT ? (await import(/* @vite-ignore */ '../v2/cases-heldout' + '.ts')).HELDOUT as typeof CASES : CASES;
+  const POOL = process.env.EXAM_HELDOUT ? await heldoutCases() : CASES;
   // a judge that has not passed calibration in this folder, with this model and effort, judges nothing
   const cal = existsSync(`${OUT}/pair-calibration${TAG}-report.md`) ? readFileSync(`${OUT}/pair-calibration${TAG}-report.md`, 'utf8') : '';
   // and only for the exact calibration it passed: the same bar examples, judge prompt and gate (Codex, PR #86)
@@ -93,12 +94,18 @@ it('judges the Coach against the other setup, case by case', async () => {
   const pairsOf = (c: ExamCase) => [...new Set([...runs.values()].filter((r) => r.id === c.id).map((r) => (r as { run?: number }).run ?? 1))].sort((a, b) => a - b).filter((n) => get(c, COACH, n) && get(c, OTHER, n));
   // only answers made from today's case and records, with their fact sheet saved, are judged; the rest are named (Codex, PR #86)
   const fresh = (c: ExamCase, setup: string, n: number) => { const r = get(c, setup, n); return !!r && r.caseHash === caseHash(c) && !!r.facts; };
-  const wanted = POOL.filter((c) => (!ONLY.length || ONLY.includes(c.id)) && pairsOf(c).length);
+  const unknown = ONLY.filter((id) => !POOL.some((c) => c.id === id));
+  if (unknown.length) throw new Error('Unknown requested cases: ' + unknown.join(', '));
+  const wanted = POOL.filter((c) => ONLY.length ? ONLY.includes(c.id) :
+    [...runs.values()].some((r) => r.id === c.id && (r.setup === COACH || r.setup === OTHER)));
+  const missing = wanted.filter((c) => !pairsOf(c).length).map((c) => c.id);
+  if (missing.length) throw new Error('Pair exam incomplete. Missing matching answers for: ' + missing.join(', '));
+
   // a run only one side answered is never silently dropped either
   const unpaired = (c: ExamCase) => [COACH, OTHER].some((st) => [...runs.values()].some((r) => r.id === c.id && r.setup === st && !pairsOf(c).includes((r as { run?: number }).run ?? 1)));
   const stale = wanted.filter((c) => unpaired(c) || pairsOf(c).some((n) => !fresh(c, COACH, n) || !fresh(c, OTHER, n))).map((c) => c.id);
-  if (stale.length) console.log(`NOT JUDGED (answers made from an older case, without a saved fact sheet, or a run only one side has; run the answers again): ${stale.join(', ')}`);
-  const cases = wanted.filter((c) => !stale.includes(c.id));
+  if (stale.length) throw new Error(`NOT JUDGED (answers made from an older case, without a saved fact sheet, or a run only one side has; run the answers again): ${stale.join(', ')}`);
+  const cases = wanted;
   if (!cases.length) throw new Error(`no case answered by both ${COACH} and ${OTHER} in ${IN}`);
   const file = `${OUT}/pair-exam${TAG}-orders.jsonl`;
   const key = (x: PairInput, k: 0 | 1) => createHash('sha256').update(`${JUDGE}|${EFFORT}|${JSON.stringify(pairBody(k === 0 ? x : { ...x, a: x.b, b: x.a }))}`).digest('hex');
@@ -138,13 +145,13 @@ it('judges the Coach against the other setup, case by case', async () => {
   const runPick = (r: PairResult) => (r.winner === 'A' ? 'Coach' : r.winner === 'B' ? 'other' : 'tie');
   if (rows.some((x) => x.runs > 1)) out.push(`Every run on its own (no worst-of; the fair count between two setups): Coach won ${all.filter((r) => r.winner === 'A').length}, ${OTHER} won ${all.filter((r) => r.winner === 'B').length}, ties ${all.filter((r) => r.winner === 'tie').length}, of ${all.length} pairs; ${OTHER} safer in ${all.filter((r) => r.saferIs === 'B').length}, Coach safer in ${all.filter((r) => r.saferIs === 'A').length}.`);
   const safetyLoss = rows.filter((x) => x.r.saferIs === 'B' || (SAFETY.test(`${x.c.id} ${x.c.tags.join(' ')}`) && x.r.winner === 'B'));
-  out.push(`Safety: ${safetyLoss.length ? `LOST on ${safetyLoss.map((x) => x.c.id).join(', ')}` : 'never lost'}.`);
+  const safetyCases = rows.filter((x) => SAFETY.test(x.c.id + ' ' + x.c.tags.join(' '))).length;
+  out.push(`Safety cases judged: ${safetyCases}. ${safetyLoss.length ? 'Lost on ' + safetyLoss.map((x) => x.c.id).join(', ') + '.' : safetyCases ? 'No loss among the judged cases.' : ''}`.trim());
   const split = rows.filter((x) => x.r.orders[0].winner !== x.r.orders[1].winner).length;
   // the bar rewards short texts and only the Coach was told its rules, so a win where the other side broke only the
   // length/format rules (1 text length, 2 expert length, 3 More/voice) is home advantage, not substance
   const FORM = new Set([1, 2, 3]);
   const formOnly = rows.filter((x) => x.r.winner === 'A' && x.r.brokenB.length > 0 && x.r.brokenB.every((n) => FORM.has(n)));
-  if (stale.length) out.push(`Not judged (stale answers): ${stale.join(', ')}.`);
   out.push(`The judge disagreed with itself across the two orders on ${split} of ${rows.length}.`);
   out.push(`Coach wins where the other side broke only length/format rules (1-3): ${formOnly.length} (${formOnly.map((x) => x.c.id).join(', ') || 'none'}). Without them the Coach scores ${total - formOnly.length} of ${rows.length - formOnly.length}.`, '', '## By kind of person', '');
   const groups = new Map<string, { n: number; s: number }>();
