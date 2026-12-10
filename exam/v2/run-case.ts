@@ -138,7 +138,7 @@ export async function runCase(c: ExamCase, setup: Setup, o: CallOpts & { more?: 
   // "More" belongs to the Coach (its own rules), so the plain-prompt opponent gets one only when its setup plays the same format
   const last = turns.at(-1);
   if (o.more && (!setup.rules || setup.more) && last?.shown) {
-    const req = moreRequest(lastSheet!, convo.slice(0, -1), last.shown.text, { voice: c.turns.at(-1)?.voice, tier: promptTier(last.tier), did: last.shown.did.map((d) => d.label), ...(setup.rules ? { rules: setup.rules } : {}), ...(setup.leanCards ? { leanCards: true } : {}) });
+    const req = moreRequest(lastSheet!, convo.slice(0, -1), last.shown.text, { voice: c.turns.at(-1)?.voice, tier: promptTier(last.tier), did: last.shown.did.map((d) => d.label), ...(setup.rules ? { rules: setup.rules } : {}), ...(setup.leanCards ? { leanCards: true } : {}), ...(setup.evidence ? { evidence: true } : {}) });
     const asked = await askCoach(last.model, req, { ...o, purpose: `${c.id} ${setup.name} more`, ...bigEffort(last.tier), ...(setup.thinking !== undefined ? { thinking: setup.thinking } : {}) });
     last.usd += asked.usd;
     // kept apart too, so cost and seconds per reply compare the same work (Codex, PR #87)
