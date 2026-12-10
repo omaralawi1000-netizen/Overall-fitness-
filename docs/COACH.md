@@ -202,9 +202,9 @@ Build notes: the old 6-step form (`Onboarding.tsx`) and `starter.ts` become the 
 
 ## 7. Models and keys
 - **The person's own key**, typed in Settings, stays on the phone, never in code, commits, logs or backups.
-- **Gemini first**, OpenAI optional. Groq optional for the best Danish
+- (Early plan, 27 Oct; today the phone Coach calls only Claude, see below.) **Gemini first**, OpenAI optional. Groq optional for the best Danish
   speech-to-text.
-- **A small model routes**, a bigger one thinks only when it helps (old router kept), so a friend's free tier lasts.
+- (Early plan; today code routes, `src/coach/route.ts`, before any model call.) **A small model routes**, a bigger one thinks only when it helps (old router kept), so a friend's free tier lasts.
 - **Mid-tier models for everyday** (Omar, 9 Dec 2026; replaces "cheap models first" below for the everyday brain). His
   words: "A haiku coach is bad, don't you remember? I'm never gonna have haiku as a coach." Then: "my every day will be
   Sonnet and everything like that. You know, I'm also gonna use the mid-tier models. That's my goal. Like Gemini Neon and

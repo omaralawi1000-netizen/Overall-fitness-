@@ -34,6 +34,12 @@ PR #148 ("Yes, and auto-ship fixes"): a **small Coach fix** goes live without as
 is clean on the last commit. Small fix = repairs how the Coach answers or acts (a wrong fact, a stray question, a broken
 action). New features, new screens and look changes still need his yes. Tell him after, in a line, what changed for him.
 
+## GPT as the outside check (Omar, 10 Dec)
+"You can run GPT now. Measure always run it on Astra High. And you can always discuss it with Claude and everything like
+that on how things are done." Every GPT run (reviews, judging, measuring) uses `gpt-6.2-astra` at high reasoning effort.
+When Codex is at its usage limit, a clean GPT review of the PR's last commit stands in for Codex in the merge rule above.
+GPT and Claude may discuss how things are done; say who said what, and tell Omar where they disagree.
+
 ## Never
 - Change `The-new-Claude-gym-app` (the old app). Read-only reference, cloned into `reference/` (gitignored).
 - Commit real data or API keys. The Gemini key is injected as a header by the environment (no variable); never put it in code, commits or logs.

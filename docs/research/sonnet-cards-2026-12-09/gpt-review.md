@@ -17,3 +17,23 @@ Other than using Sonnet’s existing price entry, I found no unintended live beh
    `claude-web.ts` is right. The cost line in PROGRESS.md now says it was measured on a few answers.
 2. Fixed in `exam/brains/send-live.test.ts`: an empty `SEND_CASES` is refused, and every answer must come from the brain
    `COACH_BRAINS` names for its tier.
+
+# Second review, gpt-6.2-astra high (10 Dec 2026; Omar's rule: every GPT run on Astra High)
+
+At 2da42ee plus the CLAUDE.md rule. Cost $0.236.
+
+**No unintended live Coach change found.** `src/coach/brains.ts:113–117` switches quick and deep to Sonnet and leaves big on Opus. `src/coach/send.ts:74–81` still routes before selecting the brain: Sonnet gets the short rulebook, full cards and default medium effort; Opus keeps high effort. No retry, action, key-handling or request-format logic changed. The meter selects the existing Sonnet row at `src/coach/claude-web.ts:14`, including the correct **$0.10/M cache-read** rate.
+
+Two gaps in the new live test:
+
+- **`exam/brains/send-live.test.ts:31–35` — the model assertion does not verify routing or the model on the wire.** `send()` selects the brain from `COACH_BRAINS[tier]` and returns that same `brain.model` as `answer.model` (`src/coach/send.ts:74–75,108`). If “why am I so tired” were misrouted to Sonnet instead of Opus, the assertion would still pass. Give the default cases independent expected tiers and check the outbound Messages body’s `model` against the expected model.
+- **`exam/brains/send-live.test.ts:32–37` — a local fallback passes as a model answer.** After a failed answer check and retry, `send()` can substitute fallback text and return `ok: true` with `fellBack: true` (`src/coach/send.ts:98,108`). The script prints that text as `Coach:` and reports only `retried`. For an end-to-end proof of a usable model answer, fail on `a.fellBack`; a successful retry can still pass.
+
+**NIT** `exam/brains/send-live.test.ts:6,16`: the spend warning says “a few cents on Sonnet,” but the default set includes the Opus case, measured at $0.056 by itself (`docs/PROGRESS.md:21`).
+
+**NIT** `docs/COACH.md:205–207`: “Gemini first” and “A small model routes” still read as current Coach behavior. The new text at `docs/COACH.md:217–219` says the phone Coach calls only Claude, and `src/coach/send.ts:74–81` computes the tier before the model call. Mark the older bullets as historical.
+
+## What was done
+- `send-live.test.ts`: the default cases carry the tier each must route to; every model the send path actually called is
+  checked against that tier's brain; a shown fallback fails the run; the cost line says about $0.06.
+- `docs/COACH.md` §7: "Gemini first" and "A small model routes" are marked as the early plan.
