@@ -18,13 +18,13 @@ import { records, TZ } from '../v2/people';
 const EXPECT: Record<string, Tier> = { 'r04-whats-today': 'deep', 'd01-why-tired': 'big', 'p08-missed-both': 'quick' };
 // SEND_CASES entries are case ids from EXPECT, or id:tier for any other case
 const PICKS = (process.env.SEND_CASES ?? Object.keys(EXPECT).join(',')).split(',').map((s) => s.trim()).filter(Boolean)
-  .map((s) => { const [id, t] = s.split(':'); return { id, tier: (t ?? EXPECT[id]) as Tier | undefined }; });
+  .map((s) => { const [id, t, ...extra] = s.split(':'); return { id, tier: (extra.length ? undefined : t ?? EXPECT[id]) as Tier | undefined }; });
 
 it('answers through the real send path', async () => {
   const key = process.env.AVEN_ANTHROPIC_KEY ?? '';
   if (!key) throw new Error('set AVEN_ANTHROPIC_KEY');
   if (!PICKS.length) throw new Error('SEND_CASES names no case');
-  const unknown = PICKS.filter((p) => !p.tier || !(p.tier in COACH_BRAINS));
+  const unknown = PICKS.filter((p) => !p.tier || !Object.hasOwn(COACH_BRAINS, p.tier));
   if (unknown.length) throw new Error(`give the expected tier as id:quick|deep|big for ${unknown.map((p) => p.id).join(', ')}`);
   let total = 0;
   for (const { id, tier } of PICKS as { id: string; tier: Tier }[]) {
