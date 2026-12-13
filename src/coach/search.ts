@@ -218,29 +218,28 @@ export function logBacked(a: { kcal: number; protein: number; amount: number; un
 export function keptText(passage: string, answer: string, cap = 1500): string {
   const head = 300, around = 180;
   const clip = (i: number, r: number): [number, number] => [Math.max(0, i - r), Math.min(passage.length, i + r)];
-  const used: [number, number][] = [[0, Math.min(head, passage.length)]];
-  for (const { n } of measured(answer.replace(/\[\d{1,2}\]/g, ' ')).filter((x) => x.n > 0 && x.n !== 1)) {
-    const forms = [...new Set([String(n), String(n).replace('.', ',')])].map((f) => f.replace('.', '\\.'));
-    for (const m of passage.matchAll(new RegExp(`(?<![\\d.,])(?:${forms.join('|')})(?!\\d|[.,]\\d)`, 'g'))) used.push(clip(m.index!, around));
-  }
   const merge = (spans: [number, number][]) => {
     const out: [number, number][] = [];
     for (const sp of [...spans].sort((a, b) => a[0] - b[0])) { const last = out.at(-1); if (last && sp[0] <= last[1]) last[1] = Math.max(last[1], sp[1]); else out.push([...sp]); }
     return out;
   };
   const size = (spans: [number, number][]) => spans.reduce((t, [a, b]) => t + b - a + 2, 0);
-  let merged = merge(used);
+  let merged = merge([[0, Math.min(head, passage.length)]]);
+  // every window is added only while the whole still fits, so a figure the page repeats can't crowd out the rest
+  // (Codex, PR #176); a window that doesn't fit is tried once more, narrower
+  const add = (i: number, r: number) => {
+    for (const w of [r, 60]) { const next = merge([...merged, clip(i, w)]); if (size(next) <= cap) { merged = next; return; } }
+  };
+  // the answer's figures, the rarest on the page first: a figure the page names once is the one that matters
+  const hits = measured(answer.replace(/\[\d{1,2}\]/g, ' ')).filter((x) => x.n > 0 && x.n !== 1).map(({ n }) => {
+    const forms = [...new Set([String(n), String(n).replace('.', ',')])].map((f) => f.replace('.', '\\.'));
+    return [...passage.matchAll(new RegExp(`(?<![\\d.,])(?:${forms.join('|')})(?!\\d|[.,]\\d)`, 'g'))].map((m) => m.index!);
+  }).sort((a, b) => a.length - b.length);
+  for (const at of hits) for (const i of at) add(i, around);
   // the source's own nutrition figures, in page order, while they fit
-  for (const x of measured(passage).filter((y) => y.kind === 'kcal' || y.kind === 'kj' || y.kind.startsWith('n:'))) {
-    const next = merge([...merged, clip(x.at, 100)]);
-    if (size(next) <= cap) merged = next;
-  }
+  for (const x of measured(passage).filter((y) => y.kind === 'kcal' || y.kind === 'kj' || y.kind.startsWith('n:'))) add(x.at, 100);
   let out = '';
-  for (const [a, b] of merged) {
-    const piece = (a > 0 ? '… ' : '') + passage.slice(a, b);
-    if (out.length + piece.length > cap + 2) break;
-    out += piece;
-  }
+  for (const [a, b] of merged) out += (a > 0 ? '… ' : '') + passage.slice(a, b);
   return out + (merged.at(-1)![1] < passage.length ? ' …' : '');
 }
 

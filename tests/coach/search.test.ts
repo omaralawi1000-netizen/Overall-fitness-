@@ -250,6 +250,11 @@ describe('a search turn through the send path', () => {
     expect(scaled).toMatch(/61 kcal and 10 g protein per 100 g/);
     const back = { passages: [{ n: 1, url: 'u', title: '', text: scaled }], said: '', sheet: [] };
     expect(unsupportedNumbers('So 200 g is 122 kcal and 20 g protein [1].', back)).toEqual([]);
+    // a figure the page repeats can't crowd out the rest: ten sections naming 100 g, then the one line that matters
+    const repeats = `${Array.from({ length: 10 }, (_, i) => `Section ${i}: ${'filler words here '.repeat(8)}per 100 g. `).join('')}Label: 61 kcal and 10 g protein per 100 g.`;
+    const keptR = keptText(repeats, 'It has 61 kcal and 10 g protein per 100 g [1].');
+    expect(keptR).toMatch(/61 kcal and 10 g protein per 100 g/);
+    expect(keptR.length).toBeLessThan(1600);
     // through the send path: a follow-up may cite the kept figure, and the Coach is told to reuse kept sources
     const f = await person();
     const talk = newTalk();

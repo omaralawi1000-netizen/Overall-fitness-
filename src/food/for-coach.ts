@@ -25,7 +25,7 @@ function offline(name: string) {
   return (real.length ? real : hits).filter((h, _i, all) => h.score >= all[0].score - 0.1).slice(0, 4);
 }
 
-export async function lookupFoods(name: string, o: { fetch?: typeof fetch } = {}): Promise<FoodFact[]> {
+export async function lookupFoods(name: string, o: { fetch?: typeof fetch; timeoutMs?: number } = {}): Promise<FoodFact[]> {
   // "Arla Skyr naturel" finds nothing sure but "Arla Skyr" does: drop a last word at a time, keeping two
   const words = name.split(' ');
   for (let k = words.length; k >= Math.min(2, words.length); k--) {
@@ -34,7 +34,14 @@ export async function lookupFoods(name: string, o: { fetch?: typeof fetch } = {}
   }
   // online: only products whose name and brand hold most of the words he used
   const want = tokens(name);
-  const online = await searchOnline(name, o.fetch ? { fetch: o.fetch as never } : {}).catch(() => ({ foods: [] as Food[] }));
+  // a stalled Open Food Facts is a miss after 4 s, so the turn goes on to the web instead of hanging (Codex, PR #176)
+  const ms = o.timeoutMs ?? 4000;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const none = { foods: [] as Food[] };
+  const online = await Promise.race([
+    searchOnline(name, { ...(o.fetch ? { fetch: o.fetch as never } : {}), signal: AbortSignal.timeout(ms) }).catch(() => none),
+    new Promise<typeof none>((done) => { timer = setTimeout(() => done(none), ms + 100); }),
+  ]).finally(() => clearTimeout(timer));
   const fits = online.foods.filter((f) => {
     const have = new Set(tokens(`${f.brand ?? ''} ${f.name} ${f.nameEn ?? ''}`));
     return f.per100.kcal !== undefined && want.filter((t) => have.has(t) || [...have].some((h) => h.startsWith(sfold(t)))).length >= Math.ceil(want.length * 0.6);
