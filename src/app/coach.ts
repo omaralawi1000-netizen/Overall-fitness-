@@ -131,7 +131,7 @@ const today = () => new Date().toISOString().slice(0, 10);
 const searches = () => { const s = get<{ m: string; n: number; d: string; coach: number }>(K.searches, { m: '', n: 0, d: '', coach: 0 }); return { m: s.m === today().slice(0, 7) ? s : { ...s, m: today().slice(0, 7), n: 0 }, d: s.d === today() ? s.coach : 0 }; };
 function countSearches(n: number, coach: boolean) {
   const s = searches();
-  put(K.searches, { m: s.m.m, n: s.m.n + n, d: today(), coach: s.d + (coach ? 1 : 0) });
+  put(K.searches, { m: s.m.m, n: s.m.n + n, d: today(), coach: s.d + (coach ? n : 0) });
 }
 /** [3] in an answer: a small number that matches its source below */
 const cites = (html: string) => html.replace(/\[(\d{1,2})\]/g, '<sup class="cite">$1</sup>');
@@ -305,7 +305,7 @@ async function talkTo(text: string, again?: HTMLElement) {
   let r: Awaited<ReturnType<typeof send>>;
   try {
     r = await send(e, talk, text, { ask, now: now(), tz: tz(), lang: LANG, onTier, onSay,
-      ...(brave ? { search: { searcher, coachMay: () => searches().d < COACH_SEARCHES_A_DAY, onSearch } } : {}) });
+      ...(brave ? { search: { searcher, coachLeft: () => Math.max(0, COACH_SEARCHES_A_DAY - searches().d), onSearch } } : {}) });
   } catch { r = { ok: false, error: LANG === 'da' ? 'Noget gik galt. Prøv igen.' : 'Something went wrong. Try again.', usd: 0 }; }
   clearTimeout(still);
   wait.remove();

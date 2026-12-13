@@ -73,6 +73,10 @@ describe('every web figure is checked against the passages', () => {
     const o = { passages, said: 'Look up the protein in one Arla cup', sheet: [215, 40] };
     expect(unsupportedNumbers('One cup has 20 g protein [1] and about 124 kcal.', o)).toEqual([]);
     expect(unsupportedNumbers('One cup has 20 g protein [1], roughly 125 to 150 kcal a cup.', o)).toEqual([125, 150]);
+    // English "to" is no count: a doubled figure doesn't hide behind it (Codex, PR #176); the Danish "to kopper" still is
+    const skyr = { passages: [{ n: 1, url: 'https://arla.dk', title: '', text: 'Arla Skyr: 61 kcal per 100 g.' }], said: '', sheet: [] };
+    expect(unsupportedNumbers('This skyr comes to 122 kcal per 100 g [1].', skyr)).toEqual([122]);
+    expect(unsupportedNumbers('To bægre er 122 kcal per 100 g, og det er fint [1].', skyr)).toEqual([]);
     expect(unsupportedNumbers('Two cups give 40 g, which leaves 175 g of your 215 g.', { ...o, said: 'I had two cups' })).toEqual([]);
     expect(unsupportedNumbers('It has 33 g of protein.', o)).toEqual([33]);
     expect(citedIn('A [1][3], b [3].')).toEqual([1, 3]);
@@ -170,7 +174,7 @@ describe('a search turn through the send path', () => {
     const started: string[] = [];
     const r = await send(f.e, talk, 'Look up how much protein is in Arla Skyr naturel per 100 g.', {
       ask: replyAsk([async () => ({ say: 'Arla Skyr naturel has 10 g protein per 100 g [1]. A cup is about 140 kcal.', actions: [] })], seen),
-      now: f.c.now(), tz: TZ, lang: 'en', search: { searcher: searcher(q), coachMay: () => false, onSearch: (x) => started.push(x) },
+      now: f.c.now(), tz: TZ, lang: 'en', search: { searcher: searcher(q), coachLeft: () => 0, onSearch: (x) => started.push(x) },
     });
     if (!r.ok) throw new Error(r.error);
     expect(q).toEqual(['how much protein is in Arla Skyr naturel per 100 g']);
@@ -190,12 +194,12 @@ describe('a search turn through the send path', () => {
     const q: string[] = [], seen: { last: string; tools?: TurnTools }[] = [];
     const r = await send(f.e, newTalk(), 'How many calories are in a Snickers Hi Protein bar?', {
       ask: replyAsk([async (_req, turn) => { await turn!.search!.run('Snickers Hi Protein kcal'); await turn!.search!.run('Snickers Hi Protein kcal'); return { say: 'It has 61 kcal per 100 g [1].', actions: [] }; }], seen),
-      now: f.c.now(), tz: TZ, lang: 'en', search: { searcher: searcher(q), coachMay: () => true },
+      now: f.c.now(), tz: TZ, lang: 'en', search: { searcher: searcher(q), coachLeft: () => 2 },
     });
     if (!r.ok) throw new Error(r.error);
     expect(q).toEqual(['Snickers Hi Protein kcal']);
     expect(r.answer.web).toMatchObject({ by: 'coach', searches: 1 });
-    const off = await send(f.e, newTalk(), 'How many calories are in a Mars bar?', { ask: replyAsk([async () => ({ say: 'About 230.', actions: [] })], seen), now: f.c.now(), tz: TZ, lang: 'en', search: { searcher: searcher(q), coachMay: () => false } });
+    const off = await send(f.e, newTalk(), 'How many calories are in a Mars bar?', { ask: replyAsk([async () => ({ say: 'About 230.', actions: [] })], seen), now: f.c.now(), tz: TZ, lang: 'en', search: { searcher: searcher(q), coachLeft: () => 0 } });
     expect(off.ok && off.answer.web).toBeUndefined();
     expect(seen.at(-1)!.tools?.search).toBeUndefined();
   });
@@ -213,7 +217,7 @@ describe('a search turn through the send path', () => {
         turn!.onSay!('One cup has 20 g protein [4] [2]. Another source agrees [4]. Odd mark [9].');
         return { say: 'One cup has 20 g protein [4] [2]. Another source agrees [4]. Odd mark [9].', actions: [] };
       }]),
-      now: f.c.now(), tz: TZ, lang: 'en', onSay: (x) => live.push(x), search: { searcher: two, coachMay: () => true },
+      now: f.c.now(), tz: TZ, lang: 'en', onSay: (x) => live.push(x), search: { searcher: two, coachLeft: () => 2 },
     });
     if (!r.ok) throw new Error(r.error);
     expect(q).toEqual(['Arla protein pudding', 'Arla budding protein']);
@@ -223,13 +227,43 @@ describe('a search turn through the send path', () => {
     expect(live[0]).toMatch(/^One cup has 20 g protein \[1\] \[2\]\. Another source agrees \[1\]\./);
   });
 
+  it('a retry reads every pass: the code\'s first and the Coach\'s second (Codex, PR #176)', async () => {
+    const f = await person();
+    const seen: { last: string; tools?: TurnTools }[] = [];
+    const pass = (x: string) => async () => ({ passages: [{ n: 0, url: `https://${x}.dk`, title: '', text: 'Snack: 20 g protein per bar.' }], ms: 5 });
+    let k = 0;
+    const r = await send(f.e, newTalk(), 'My knee hurts after squats. Also look up how much protein is in a Barebells bar.', {
+      ask: replyAsk([
+        async (_r, turn) => { await turn!.search!.run('Barebells bar protein label'); return { say: 'Your lifts are fine. Keep going.', actions: [] }; },
+        async () => ({ say: 'Stop squatting on that knee today. A Barebells bar has 20 g protein [2].', actions: [] }),
+      ], seen),
+      now: f.c.now(), tz: TZ, lang: 'en', search: { searcher: () => pass(k++ ? 'second' : 'first')(), coachLeft: () => 0 },
+    });
+    if (!r.ok) throw new Error(r.error);
+    expect(r.answer.retried).toBe(true);
+    expect(seen[1].last).toMatch(/https:\/\/first\.dk[\s\S]*https:\/\/second\.dk/);
+    expect(r.answer.web?.sources.map((x) => x.url)).toEqual(['https://second.dk']);
+  });
+
+  it('a Coach-started turn takes no more searches than the day has left', async () => {
+    const f = await person();
+    const q: string[] = [];
+    let second = '';
+    await send(f.e, newTalk(), 'How many calories are in a Snickers Hi Protein bar?', {
+      ask: replyAsk([async (_r, turn) => { await turn!.search!.run('Snickers Hi Protein kcal'); second = await turn!.search!.run('Snickers Hi Protein label'); expect(turn!.search!.left()).toBe(false); return { say: 'About 200 kcal.', actions: [] }; }]),
+      now: f.c.now(), tz: TZ, lang: 'en', search: { searcher: searcher(q), coachLeft: () => 1 },
+    });
+    expect(q).toEqual(['Snickers Hi Protein kcal']);
+    expect(second).toMatch(/^Limit reached/);
+  });
+
   it('his name or numbers never go out in a query the Coach writes', async () => {
     const f = await person();
     const q: string[] = [];
     let said = '';
     await send(f.e, newTalk(), 'Is 2,800 kcal enough for me to bulk?', {
       ask: replyAsk([async (_r, turn) => { said = await turn!.search!.run('Jonas Berg calories'); said += await turn!.search!.run('2800 kcal bulking'); return { say: 'Yes.', actions: [] }; }]),
-      now: f.c.now(), tz: TZ, lang: 'en', search: { searcher: searcher(q), coachMay: () => true },
+      now: f.c.now(), tz: TZ, lang: 'en', search: { searcher: searcher(q), coachLeft: () => 2 },
     });
     expect(q).toEqual(['2800 kcal bulking']);
     expect(said).toMatch(/^Not searched \(holds the person's name\)/);
@@ -239,7 +273,7 @@ describe('a search turn through the send path', () => {
     const f = await person();
     const r = await send(f.e, newTalk(), 'I drank one Arla protein shake. Look up its protein and log it.', {
       ask: replyAsk([async (_r, turn) => { await turn!.search!.run('Arla Protein shake protein'); return { say: 'One shake has 10 g protein [1]. Logged it.', actions: [{ how: 'do', name: 'log_food', food: 'Arla Protein shake', amount: 61, unit: 'g', kcal: 61, protein: 10 }] }; }]),
-      now: f.c.now(), tz: TZ, lang: 'en', search: { searcher: searcher([]), coachMay: () => false },
+      now: f.c.now(), tz: TZ, lang: 'en', search: { searcher: searcher([]), coachLeft: () => 0 },
     });
     if (!r.ok) throw new Error(r.error);
     expect(r.answer.shown.did).toEqual([]);

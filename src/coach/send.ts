@@ -10,6 +10,7 @@ import type { Proposal } from './actions';
 import { brainFor, brainRules, COACH_BRAINS, BRAINS, type Brain, type Effort } from './brains';
 import { accepts, cardsFor, coachRequest, finishTurn, moreRequest, type CoachRequest, type CoachTurn, type ModelReply, type Offer, type Shown } from './coach';
 import { buildFacts, sheetNumbers, withheldNumbers, type FactSheet } from './facts';
+import { quotesWithheld } from './slips';
 import { route, type Tier } from './route';
 import { askAmountFirst, askedFoodsIn, guard, type SlipId } from './slips';
 import { fence, numbersIn, type UntrustedSource } from './untrusted';
@@ -79,9 +80,9 @@ export interface SendOptions {
   onSay?: (say: string) => void;
   /**
    * Web search (docs/coach/MODELS-AND-SEARCH.md §4, route B): searches when the person's words ask, or when the Coach judges
-   * the question is plainly outside what it knows and `coachMay()` (the page's daily cap) allows it.
+   * the question is plainly outside what it knows and `coachLeft()` (searches the page's daily cap still allows) is above 0.
    */
-  search?: { searcher: Searcher; coachMay: () => boolean; onSearch?: (query: string) => void };
+  search?: { searcher: Searcher; coachLeft: () => number; onSearch?: (query: string) => void };
 }
 
 /** what the live checks need about one turn: the person's words, the snapshot's numbers, the cards in the prompt */
@@ -123,10 +124,13 @@ export async function send(e: Engine, talk: Talk, text: string, o: SendOptions):
 
   // ── web search: his words ask, or the Coach may judge (the daily cap allows it) ──
   const asked = !!o.search && asksToSearch(text);
-  const web: WebUse & { passages: Passage[] } | undefined = o.search && (asked || o.search.coachMay()) ? { by: asked ? 'person' : 'coach', queries: [], searches: 0, sources: [], passages: [], leftOut: [] } : undefined;
+  const web: WebUse & { passages: Passage[] } | undefined = o.search && (asked || o.search.coachLeft() > 0) ? { by: asked ? 'person' : 'coach', queries: [], searches: 0, sources: [], passages: [], leftOut: [] } : undefined;
   const lang = searchLang(text, o.lang);
+  // a search the Coach starts counts against the daily cap one by one: a turn never takes more than is left (Codex, PR #176)
+  const coachAllowed = web && !asked ? o.search!.coachLeft() : Infinity;
   const runSearch = async (query: string): Promise<string> => {
     if (!web || !o.search) return 'Search is off.';
+    if (web.searches >= coachAllowed) return 'Limit reached: answer from the passages you have.';
     const no = refuseQuery(query, { done: web.queries, name: sheet.person.name, sheet: nums, said: text });
     if (no === 'already searched') return 'Already searched: the passages above are everything for that query. Answer now, or search once with a different query.';
     if (no) return `Not searched (${no}). Search only for the general outside fact, in a few public words.`;
@@ -157,19 +161,22 @@ export async function send(e: Engine, talk: Talk, text: string, o: SendOptions):
   let req = coachRequest(sheet, convo, opts);
 
   const has = (n: number) => !!web?.passages.some((p) => p.n === n);
+  const withheld = withheldNumbers(sheet);
   // the answer's words as they come: whole sentences, and on a search turn only those whose figures the passages back
   const onSay = o.onSay && ((s: string) => {
-    const shown = sentences(s, false).filter((x) => !web?.passages.length || !unsupportedNumbers(x, { passages: web.passages, said: text, sheet: nums }).length);
+    // a figure FACTS say never to quote stays off the screen while it streams too, not only after the check (Codex, PR #176)
+    const shown = sentences(s, false).filter((x) => !quotesWithheld(x, withheld) && (!web?.passages.length || !unsupportedNumbers(x, { passages: web.passages, said: text, sheet: nums }).length));
     if (shown.length) o.onSay!(web ? renumberCites(shown.join(' '), has).text : shown.join(' '));
   });
-  const tools: TurnTools = { ...(onSay ? { onSay } : {}), ...(web ? { search: { note: searchNote(asked, !!first), run: runSearch, left: () => web.searches < SEARCH_LIMITS.searches && usd < SEARCH_LIMITS.usd } } : {}) };
+  const tools: TurnTools = { ...(onSay ? { onSay } : {}), ...(web ? { search: { note: searchNote(asked, !!first), run: runSearch, left: () => web.searches < (asked ? SEARCH_LIMITS.searches : Math.min(SEARCH_LIMITS.searches, coachAllowed)) && usd < SEARCH_LIMITS.usd } } : {}) };
   const first1 = await o.ask(brain.model, req, effort, tools);
   usd += first1.usd; ms += first1.ms;
   if (!first1.reply) return { ok: false, error: first1.error ?? 'no reply', usd };
 
   // what the Coach found on its own joins the turn as outside text, so a retry and the next messages see the same passages
   const searched = !!web?.passages.length;
-  if (web && searched && !first) {
+  // and a second pass after the code's first one joins too (Codex, PR #176)
+  if (web && searched && (!first || web.queries.length > 1)) {
     convo = [...talk.convo, { role: 'person', text, untrusted: { source: 'web', text: `Web search (${web.queries.map((q) => `"${q}"`).join(', ')}). These are the sources' figures, not facts about the person.\n${renderPassages(web.passages)}` } }];
     req = coachRequest(sheet, convo, opts);
   }

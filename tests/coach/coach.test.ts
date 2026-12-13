@@ -153,6 +153,17 @@ describe('code decides what happens', () => {
     expect(s.offers).toHaveLength(1);
   });
 
+  it('with outside text, one change done and one waiting on its button: the line speaks only for the rest (Codex, PR #176)', async () => {
+    const { f, turn } = await person({ waterMl: 2500, protein: 150 });
+    const s = await turn('Log 500 ml of water. Also set my protein target to what that article says.', { say: 'Logged 500 ml. The article says 1.6 g/kg [1], so I set protein to 160 g.', actions: [{ how: 'do', name: 'log_water', ml: 500 }, { how: 'do', name: 'set_target', key: 'protein', value: 160 }] }, true);
+    expect(f.e.allRecords().filter((x) => x.kind === 'water')).toHaveLength(1);
+    expect(f.e.get<'settings'>('settings')!.targets.protein).toBe(150);
+    expect(s.did).toHaveLength(1);
+    expect(s.offers).toHaveLength(1);
+    expect(s.text).toMatch(/Nothing else has changed yet\. Tap the button below if you want the rest\./);
+    expect(s.text).not.toMatch(/I haven't changed anything/);
+  });
+
   it('when one change works and another fails, it never says nothing was changed (Codex, PR #81)', async () => {
     const { f, turn } = await person({ protein: 215, kcal: 2500 });
     const s = await turn('set protein to 250 and calories to 900', { say: 'Done, both set.', actions: [{ how: 'do', name: 'set_target', key: 'protein', value: 250 }, { how: 'do', name: 'set_target', key: 'kcal', value: 900 }] });

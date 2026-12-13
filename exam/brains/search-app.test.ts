@@ -61,7 +61,7 @@ it('the built search on the real send path', async () => {
     const sent = await send(p.e, newTalk(), q.text, {
       ask, now: p.now, tz: TZ, lang: p.lang,
       onSay: () => { firstWords ??= Date.now() - t0; },
-      search: { searcher, coachMay: () => true, onSearch: () => { searchAt ??= Date.now() - t0; } },
+      search: { searcher, coachLeft: () => 2, onSearch: () => { searchAt ??= Date.now() - t0; } },
     });
     const ms = Date.now() - t0;
     spent += sent.ok ? sent.answer.usd : sent.usd;

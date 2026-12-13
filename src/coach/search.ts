@@ -125,6 +125,7 @@ export function renumberCites(text: string, has: (n: number) => boolean): { text
 /** "[3]" and "[1][2]" in an answer: which passages it named */
 export const citedIn = (text: string): number[] => [...new Set([...text.matchAll(/\[(\d{1,2})\]/g)].map((m) => Number(m[1])))];
 
+const DANISH_WORDS = /(?<!\p{L})(?:og|er|det|du|har|ikke|på|af|med|jeg|dig|din|dit|til|kan|skal|om)(?!\p{L})/gu;
 const NUMBER_WORDS: Record<string, number> = { two: 2, three: 3, four: 4, five: 5, six: 6, to: 2, tre: 3, fire: 4, fem: 5, seks: 6, half: 0.5, halv: 0.5, both: 2, begge: 2, double: 2, dobbelt: 2 };
 /** a nutrient right after a "g": "20 g protein" is a figure to check, "300 g skyr" is an amount the Coach suggests */
 const NUTRIENT_AFTER = /^\s*(?:of\s+)?(?:protein|fat|fedt|carbs?|kulhydrat\w*|sugar|sukker|fibers?|fibre|kostfibre|salt|mættet)/iu;
@@ -140,7 +141,12 @@ const NUTRIENT_AFTER = /^\s*(?:of\s+)?(?:protein|fat|fedt|carbs?|kulhydrat\w*|su
 export function unsupportedNumbers(answer: string, o: { passages: Passage[]; said: string; sheet: number[] }): number[] {
   const r = (n: number) => Math.round(n * 100) / 100;
   const text = answer.replace(/\[\d{1,2}\]/g, ' ').replace(/\b\d{1,2}[:.]\d{2}\b(?!\s*(?:g|kg|kcal|%))/g, ' ');
-  const wordNumbers = (s: string) => [...s.toLowerCase().matchAll(/\p{L}+/gu)].map((m) => NUMBER_WORDS[m[0]]).filter((n): n is number => n !== undefined);
+  const wordNumbers = (s: string) => {
+    const words = [...s.toLowerCase().matchAll(/\p{L}+|\d+/gu)].map((m) => m[0]);
+    const danish = (s.toLowerCase().match(DANISH_WORDS) ?? []).length >= 2;
+    // "to" is the Danish two only in Danish text and before a word ("to kopper"); in English "comes to 122" is no count (Codex, PR #176)
+    return words.flatMap((w, i) => (w === 'to' ? (danish && /^\p{L}/u.test(words[i + 1] ?? '') ? [2] : []) : NUMBER_WORDS[w] !== undefined ? [NUMBER_WORDS[w]] : []));
+  };
   const pass = numbersIn(o.passages.map((p) => p.text).join(' '));
   const said = [...numbersIn(o.said), ...wordNumbers(o.said)];
   const known = new Set([...pass, ...said, ...o.sheet].map(r));

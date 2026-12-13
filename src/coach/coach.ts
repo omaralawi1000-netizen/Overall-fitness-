@@ -371,7 +371,10 @@ export async function finishTurn(e: Engine, reply: ModelReply, ctx: { personText
   // with no button either (its check refused it), the text still must not claim the change
   const notYet = downgraded && unbackedClaims(reply.say, did.map((d) => d.name)).length > 0;
   const da = ctx.lang === 'da';
-  const notYetLine = offers.length ? (da ? 'Jeg har ikke ændret noget endnu. Tryk på knappen nedenfor, hvis du vil have det.' : "I haven't changed anything yet. Tap the button below if you want it.") : (da ? 'Jeg har ikke ændret noget.' : "I haven't changed anything.");
+  // when another change did go through, the line speaks only for the rest (Codex, PR #176)
+  const notYetLine = did.length
+    ? (offers.length ? (da ? 'Ellers har jeg ikke ændret noget endnu. Tryk på knappen nedenfor, hvis du vil have resten.' : "Nothing else has changed yet. Tap the button below if you want the rest.") : (da ? 'Ellers har jeg ikke ændret noget.' : 'Nothing else has changed.'))
+    : offers.length ? (da ? 'Jeg har ikke ændret noget endnu. Tryk på knappen nedenfor, hvis du vil have det.' : "I haven't changed anything yet. Tap the button below if you want it.") : (da ? 'Jeg har ikke ændret noget.' : "I haven't changed anything.");
   // with outside text the answer itself is what the person came for (a searched figure): keep it, minus the false claims
   const kept = notYet && ctx.untrusted ? withoutClaims(reply.say, did.map((d) => d.name)) : '';
   const text = !failed.length
