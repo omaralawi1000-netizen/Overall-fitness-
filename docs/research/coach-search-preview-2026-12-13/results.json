@@ -1,18 +1,15 @@
 {
-  "ran": "2026-12-13T23:25:17.192Z",
+  "ran": "2026-12-13T23:45:14.146Z",
   "url": "https://omaralawi1000-netizen.github.io/Overall-fitness-/preview/app/coach.html",
   "rows": [
     {
       "text": "Look up the protein in Arla Skyr",
-      "searched": "Searching: the protein in Arla Skyr",
-      "searchLineMs": 442,
-      "firstWordsMs": 3525,
-      "wholeMs": 4182,
-      "answer": "Arla Skyr has about 10 g of protein per 100 g. That's the figure for the natural one, at 61 kcal per 100 g1. The Arla Protein tub (200 g) has 20 g of protein per tub2. Tell me which one you eat and how much, and I'll log it.",
-      "chips": [
-        "1arlafoods.co.uk",
-        "2arla.dk"
-      ],
+      "searched": null,
+      "searchLineMs": null,
+      "firstWordsMs": 2351,
+      "wholeMs": 2700,
+      "answer": "Arla skyr, from the app's food database: 11 g protein per 100 g, with 65 kcal. A typical 150 g pot gives about 16.5 g protein. Tell me how much you eat and I'll log it.",
+      "chips": [],
       "apply": [],
       "did": []
     },
@@ -20,67 +17,27 @@
       "text": "log 150 g of it",
       "searched": null,
       "searchLineMs": null,
-      "firstWordsMs": 1959,
-      "wholeMs": 1959,
-      "answer": "Logged 150 g of Arla Skyr Natural: about 92 kcal and 15 g of protein, based on 61 kcal and 10 g per 100 g.",
+      "firstWordsMs": 1805,
+      "wholeMs": 1805,
+      "answer": "Logged 150 g of Arla skyr: about 98 kcal and 16.5 g protein.",
       "chips": [],
       "apply": [],
       "did": [
-        "logged Arla Skyr Natural, 150 g (estimate: 92 kcal, 15 g protein)"
+        "logged Arla skyr, 150 g (estimate: 98 kcal, 17 g protein)"
       ]
     },
     {
       "text": "How should I warm up before heavy squats?",
       "searched": null,
       "searchLineMs": null,
-      "firstWordsMs": 2080,
-      "wholeMs": 2728,
-      "answer": "Start with 3–5 minutes of easy cardio to get warm, then a few dynamic moves for hips and ankles, like bodyweight squats, leg swings and a deep squat hold. Then ramp up with the bar: empty bar for 8–10 reps, then about 50% for 5, 70% for 3, and 85% for 1–2. Rest briefly between sets and keep reps low so you aren't tired for your work sets.",
+      "firstWordsMs": 2340,
+      "wholeMs": 3075,
+      "answer": "Start with 5 minutes of easy cardio, then a few dynamic moves: bodyweight squats, hip openers, leg swings. Then ramp up with the bar: empty bar for 8–10 reps, then about 50% for 5, 70% for 3, 85% for 1–2, then your working weight. Rest 1–2 minutes between ramp sets. Keep warm-up sets crisp, never close to failure.",
       "chips": [],
       "apply": [],
       "did": []
     }
   ],
-  "spend": "{\"m\":\"2026-12\",\"usd\":0.0309677,\"n\":3}",
-  "web": [
-    {
-      "text": "Arla Skyr has about 10 g of protein per 100 g. That's the figure for the natural one, at 61 kcal per 100 g [1]. The Arla Protein tub (200 g) has 20 g of protein per tub [2]. Tell me which one you eat and how much, and I'll log it.",
-      "queries": [
-        "the protein in Arla Skyr"
-      ],
-      "leftOut": [],
-      "passages": [
-        {
-          "n": 1,
-          "url": "https://www.arlafoods.co.uk/brands/arla-skyr/articles/what-is-skyr/",
-          "title": "What Is Skyr Yogurt? | Protein Content & Guide | Arla UK",
-          "text": "**From 1 June, DMK Group and Arla Foods have merged. Read the press release**\nPublished **20 Oct 2025**\nWhat is skyr?\nArla Skyr … At first glance, you might mistake skyr for Greek yogurt, thanks to its thick, creamy texture. … Technically, skyr is a type of cheese made from the process described below.\n- Creamy 450g Arla® Skyr Creamy 450g View more\n- Natural 450g Arla® Skyr Natural 450g View more\nThe process of making skyr is a time-honoured tradition handed down from generation to generation in Iceland. The name is not a protected title, so there are various ways to make it, but typically, the first step is to pasteurise skimmed milk and remove the fat. Then, active cultures are added, and the mixture is left to ferment until it thickens.\nOnce the fermentation process is complete, the mixture is cooled and then meticulously strained to remove the whey, which is the watery part of milk. This straining process is what makes skyr thicker, creamier, and more concentrated than regular yogurt. … Traditional yogurt is produced by fermenting milk with a combination of two specific bacteria – Lactobacillus bulgaricus and Streptococcus thermophilus.\nMoreover, in the production of skyr, the whey is strained off to a greater extent than with traditional yogurt, resulting in a thicker, creamier product. And from a nutritional standpoint, skyr generally packs a higher protein punch than regular yogurt due to its dense, concentrated nature. … Skyr is a high protein product as 100 grams of skyr contain about 9-11 grams of protein. For example, Arla fat-free skyr contains 10 grams of protein per 100 grams, resulting in an energy contribution of 59%. However, the exact values vary depending on the brand and the specific product.\nYes, skyr is a fermented product. Typically, the production process involves adding live active cultures to milk, which ferments the lactose (milk sugar) in the milk, producing lactic acid. This lactic acid gives the characteristic tangy taste and helps coagulate the proteins in the milk, contributing to its thick texture.\nFermentation also plays a key role for the texture. Skyr has a notably thick and creamy consistency, akin to Greek yogurt but denser. This is a result of the fermentation process, which, along with the straining of whey, helps to concentrate the proteins.\nAt Arla, the celebration of both old and new has never tasted so good. We offer you a tantalising choice between a tried-and-true fat-free skyr and a extra creamy variant.\n- Creamy 450g Arla® Skyr Creamy 450g View more\n- Natural 450g Arla® Skyr Natural 450g View more\nRooted deep in the heart of tradition, Arla® fat-free skyr is an Icelandic-style yogurt that is thick, creamy, and bursting with the natural flavour that skyr enthusiasts have come to know and love. With a texture perfect for incorporating into your cooking and a 0% fat content, it is a delightful treat allowing you to indulge in the rich taste.\nWith a nod to the Icelandic tradition of adding a dash of cream to the traditional darling, we bring you a new, extra creamy skyr. Maintaining the signature thickness of the original skyr, the addition of cream transforms this delicacy into a lush, full-bodied creamy delight with 5% fat. … Additionally, skyr can be used to make a protein breakfast. Pair it with whole grain cereal or muesli, topped with a handful of your favourite nuts and seeds. Not only does this meal provide a good dose of protein, but it also brings together a mix of flavours and textures that can kick-start your morning. … Each pot of Arla Skyr is:\n- Naturally high in protein\n- Made from skimmed milk\n- Reduced in sugar\\*\nDiscover the benefits of Arla Skyr for yourself, whether you’re waking up your taste buds with a refreshing bowl topped with berries, or tucking into a high-protein snack as part of your working day or after your yoga class.\n*30% less sugar vs other flavoured yogurts based on a market average.\nYes, traditional Icelandic Skyr is made from skimmed cow’s milk – so that’s exactly how we make Arla Skyr, staying true to the traditions that have given Skyr its reputation over the years. Each tub contains as much as four times the volume of milk found in regular yogurts, which is the secret to its lusciously thick, scoop-able texture.\nYes, Arla Skyr is made from pasteurised, skimmed milk. … Arla Skyr is an Icelandic-style yogurt that is made with skimmed milk, whereas Greek style yogurt is traditionally made with full fat milk. … - Ingredients – Skyr is made using skimmed milk, which makes it fat-free. … Skyr is all the best parts of yogurt with a whole lot more besides. It’s thick, creamy, naturally higher in protein, fat-free and reduced in sugar. It’s also nourishing, thick and incredibly refreshing. … 10 simple ways to boost your protein intake\n8 chia puddings and porridges to try"
-        },
-        {
-          "n": 2,
-          "url": "https://www.arla.dk/produkter/arla-protein/produkter/skyr/",
-          "title": "Skyr fra Arla® Protein | Arla",
-          "text": "Arla® Protein's skyr er gode til morgenmad, en eftermiddagssnack samt før og efter træning. Vores smagfulde skyr har et højt proteinindhold og har et lavt fedtindhold.\nSkyr med blåbær 0,2% 200 g\nArla® Protein\n### Skyr med blåbær 0,2% 200 g\nSkyr med jordbær 0,2% 200g\nArla® Protein\n### Skyr med jordbær 0,2% 200g Skyr … ### Skyr … Arla Protein padel tennis\nArla® Protein Skyr er et mælkeprodukt med højt proteinindhold og lavt fedtindhold, udviklet som et snack- eller mellemmåltids-alternativ.\nDu skal vælge Arla® Protein Skyr fordi den har et højt proteinindhold på 20 g pr. Portion (en portion er 200g). Derudover har den et lavt fedtindhold på kun 0,2 %.\nDer er 20 g protein pr portion, hvor en portion svarer til 200 gram.\nJa, Arla® Protein Skyr er laktosefri\nDu opbevarer produktet ved højst 8°C, men det anbefales at opbevare det ved 5°C. Følg holdbarhedsdatoen på emballagen. I åbnet tilstand kan det holde sig I 2-3 dage ved korrekt opbevaring.\nArla® Protein Skyr er ideel som et mellemmåltid efter træning eller aktivitet, som en lækker snack med højt proteinindhold – eller som et proteinrigt alternativ til almindelig yoghurt eller dessert.\nProteinvand … Proteindrikke"
-        },
-        {
-          "n": 3,
-          "url": "https://www.arla.dk/produkter/arla-protein/strawberry-589229/",
-          "title": "Arla® Protein Skyr med jordbær 0,2% 200g | Arla",
-          "text": "Arla® Protein Arla® Protein Arla® Protein skyr med jordbær er tyk og cremet med frisk, let syrlig smag – 20 g protein pr. bæger til en aktiv livsstil.\nArla® Protein\nArla® Protein Skyr med jordbær 0,2% 200g Skyr … Køb her\nArla Protein skyr er tyk og cremet uden frugtstykker. Smagen er frisk og syrlig med en karakteristisk smag af jordbær. Og så indeholder den 20g protein pr. bæger, som hjælper med at vedligeholde og øge muskelmasse, som en del af en sund, varieret kost og aktiv livsstil.\nDerudover er Arla Protein skyr laktosefri. - Højt proteinindhold - Lavt fedtindhold - Skyr med cremet konsitens - Frisk jordbærsmag - Laktosefri\nINGREDIENSER: MÆLK, jordbær (5,4%), smagsforstærker (Erythritol), modificeret majsstivelse, naturlig aroma, farve (gulerodskoncentrat), stabilisator (pektin), sødestof (steviolglykosider fra Stevia), MÆLKESYREKULTUR, laktaseenzym.\nindeholder: Mælk og produkter på basis af mælk\nEnergi pr. 100 g 263 kJ / 62 Kcal\nFedt pr. 100 g 0,5 gram\nheraf mættede fedtsyrer pr. 100 g 0,1 gram\nKulhydrater pr. 100 g 5,7 gram\nheraf sukkerarter pr.\n100 g 4 gram\nProtein pr. 100 g 10 gram\nSalt pr. 100 g 0,12 gram\nLaktose pr. 100 g 0,01 g\n#### Opbevaringstemperatur\nOpbevares ved højst 8°C. Anbefales 5°C.\n#### Opbevaringsperiode\n18\n### Genbrug\nBæger, låg og folie sorteres som plast. Kartonsvøb sorteres som pap. Træske sorteres som restaffald.\n### Genbrug\n#### Produceret\nGermany\n#### Varenummer\n589229\n#### Stregkode\n6413300019421\n#### Vægt/volumen\n200 g\n## Alle Arla® Protein produkter\nChocolate flavour pudding 1,5% 200 g\nArla® Protein\nshake med smag af chokolade 0,9% 1 l … Chokolade mælkedrik 500g … BANOFFEE PIE FLAVOUR MOUSSE 1,4% 200 g … ### BANOFFEE PIE FLAVOUR MOUSSE 1,4% 200 g\nJordbær og hindbær mælkedrik 500g\nArla® Protein\nVanilje mælkedrik 500g … ### Vanilje mælkedrik 500g\nHindbær yoghurtdrik 500ml\nArla® Protein\nSkyr med jordbær 0,2% 200g\nArla® Protein\n### Skyr med jordbær 0,2% 200g\nMælkebaseret drikkemåltid m. chokolade- og karamelsmag 500g … Mælkebaseret drikkemåltid m. vanilje- og hasselnødsmag 500g"
-        },
-        {
-          "n": 4,
-          "url": "https://www.arlafoods.co.uk/brands/arla-skyr/natural-450g/",
-          "title": "Arla Skyr Natural Yogurt 450g | Arla UK",
-          "text": "Arla Skyr Natural Yogurt 450g is a traditional Icelandic style yogurt. Fat-free and full of a creamy, delicious flavour!\n**From 1 June, DMK Group and Arla Foods have merged. Read the press release**\nArla® Skyr Natural 450g\nFor hundreds of years Icelanders have enjoyed Skyr as part of their daily diet. Carefully strained to create a delicious, thick texture, it’s fat free and high in protein. … Arla Skyr natural yogurt is ideal for breakfast with fruit or granola, or as a delicious snack at any time of day.\n**Energy** 258 kJ 61 kcal\n**Fat** 0.2 g Low\n**Saturated fat** 0.1 g Low\n**Sugar** 4 g Low\nSkyr Yogurt from Skimmed Milk.\n#### Allergens\nContains: milk\nEnergy per 100 G 258 kJ / 61 kcal\nFat per 100 G 0.2 g\nof which is saturated per 100 G 0.1 g\nCarbohydrate per 100 G 4 g\nof which is sugars per 100 G 4 g\nProtein per 100 G 10 g\nSalt per 100 G 0.14 g\nKeep refrigerated.\n#### Storage period\nDo not exceed use by date. For use by date see side of lid.\nTypically fresh for 9 days Best consumed within 3 days of opening. … #### Material number\n4016241030573\n#### Ean … #### Amount\n450 grams\n## All Arla Skyr Products\nNatural 450g\nArla® Skyr\n### Natural 450g … Strawberry 450g\nArla® Skyr … Vanilla 450g\nArla® Skyr\n### Vanilla 450g … Creamy 450g\nArla® Skyr … Sour Cherry 450g\nArla® Skyr\n### Sour Cherry 450g … Coconut 450g\nArla® Skyr … Natural 1kg\nArla® Skyr\n### Natural 1kg … Peach & Passionfruit 450g\nArla® Skyr\n### Peach & Passionfruit 450g"
-        },
-        {
-          "n": 5,
-          "url": "https://nutrola.app/da/blog/arla-skyr",
-          "title": "Arla Skyr: Kalorier og Næringsindhold (2026)",
-          "text": "Opdag næringsindholdet i Arla Skyr. … 24. juni 2026\nFå indsigt i næringsindholdet i Arla Skyr og hvordan det kan passe ind i din kost.\nArla Skyr er et populært mejeriprodukt, der ofte vælges for sit høje proteinindhold og lave fedtindhold. … Herunder præsenteres de specifikke næringsværdier for Arla Skyr.\n| Næringsstof | Per portion (150 g) | Per 100 g |\n| --- | --- | --- |\n| Kalorier | 107 kcal | 71 kcal |\n| Protein | 14,6 g | 9,7 g |\n| Kulhydrater | 10,6 g | 7,1 g |\n| heraf sukkerarter | 9,8 g | 6,5 g |\n| Fedt | 0,8 g | 0,5 g |\n| heraf mættede fedtsyrer | 0,2 g | 0,1 g |\n| Kostfibre | 0 g | 0 g |\n| Natrium | 78 mg | 52 mg |\n| Mål | Vurdering | Hvorfor |\n| --- | --- | --- |\n| Vægttab | God | Lavt kalorieindhold og højt proteinindhold. |\n| Muskelopbygning | God | Højt proteinindhold, der støtter muskelvækst. |\n| Hverdagssnack | Moderat | God kilde til protein, men sukkerindholdet skal overvejes. |\n| Sukkerindhold | Moderat | Relativt højt sukkerindhold for en sund snack. |\nPortioner vurderes ofte forkert, hvilket kan påvirke din kostregistrering. Nutrola genkender mad via foto, stregkode eller stemme og giver kalorier og makroer. … Værdierne er baseret på producenternes pakningsoplysninger (Open Food Facts), afrundet, per portion og per 100 g. Uddannelsesinformation, ikke medicinsk rådgivning. Værdierne kan variere lidt afhængigt af variant og parti.\nEn portion Arla Skyr (150 g) indeholder 107 kcal. … Ja, Arla Skyr har et lavt kalorieindhold og højt proteinindhold, hvilket gør det til et godt valg for vægttab.\nArla Skyr kan bruges som en snack, i smoothies eller som en del af morgenmaden.\nArla Skyr indeholder 9,8 g sukkerarter pr. portion (150 g).\n### Er Arla Skyr en god kilde til protein?\nJa, Arla Skyr har et højt proteinindhold på 14,6 g pr. portion (150 g).\n- Arla Skyr er lavt i kalorier og fedt.\n- Højt proteinindhold gør det velegnet til muskelopbygning.\n- Sukkerindholdet er moderat, så det bør overvejes i snacks.\n- Kan bruges i forskellige retter og som en sund snack."
-        }
-      ]
-    }
-  ]
+  "spend": "{\"m\":\"2026-12\",\"usd\":0.027478700000000002,\"n\":3}",
+  "web": []
 }
