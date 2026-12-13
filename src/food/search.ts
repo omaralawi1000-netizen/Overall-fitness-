@@ -7,7 +7,7 @@
  * Ranking: how well the words match first; then your own boost (recent and favourite foods, given by the caller); then
  * DTU's foods before products before old approximate ones; a brand you didn't name counts against a product.
  */
-import { sfold, tokens } from '../engine/parse/words';
+import { sfold, tokens, tokensFromSearchFold } from '../engine/parse/words';
 import type { Food } from './types';
 import { allFoods } from './library';
 
@@ -28,8 +28,11 @@ interface Entry {
 
 const SOURCE_BONUS: Record<Food['source'], number> = { own: 0.04, recipe: 0.04, official: 0.03, product: 0, approx: -0.04 };
 
-const glue = (s: string) => sfold(s).replace(/[\s.]+/g, '');
-const field = (s: string) => ({ fold: sfold(s), toks: tokens(s) });
+const glue = (folded: string) => folded.replace(/[\s.]+/g, '');
+function field(s: string) {
+  const fold = sfold(s);
+  return { fold, toks: tokensFromSearchFold(fold) };
+}
 
 function entry(food: Food): Entry {
   const names = [food.name, food.nameEn, food.brand ? `${food.brand} ${food.name}` : undefined].filter((x): x is string => !!x);
@@ -37,7 +40,7 @@ function entry(food: Food): Entry {
   const words = (food.words ?? []).map(field);
   const brandToks = food.brand ? tokens(food.brand) : [];
   const allToks = [...new Set([...fields.flatMap((f) => f.toks), ...words.flatMap((w) => w.toks)])];
-  return { food, fields, words, brandToks, allToks, joined: [...names, ...(food.words ?? [])].map(glue), hay: ` ${allToks.join(' ')}` };
+  return { food, fields, words, brandToks, allToks, joined: [...fields, ...words].map((f) => glue(f.fold)), hay: ` ${allToks.join(' ')}` };
 }
 
 let index: Entry[] | undefined;
@@ -182,7 +185,10 @@ export interface SearchOptions {
 export function searchFoods(raw: string, o: SearchOptions = {}): Hit[] {
   const q = searchQuery(raw);
   const fat = saidFat(raw);
-  const forms = [q, ...queryVariants(q)].map((s) => ({ toks: tokens(s), fold: sfold(s), join: glue(s) })).filter((f) => f.toks.length);
+  const forms = [q, ...queryVariants(q)].map((s) => {
+    const { fold, toks } = field(s);
+    return { toks, fold, join: glue(fold) };
+  }).filter((f) => f.toks.length);
   if (!forms.length) return [];
   const base = o.foods ? o.foods.map(entry) : (index ??= allFoods().map(entry));
   const entries = o.extra?.length ? [...base, ...o.extra.map(entry)] : base;
