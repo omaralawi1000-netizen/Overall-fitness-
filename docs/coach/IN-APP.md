@@ -116,7 +116,15 @@ The plan and its tests: `docs/coach/MODELS-AND-SEARCH.md` §4 and §7 (route B, 
 - **What he sees:** "Searching: …" at once, the answer streaming in word by word, small numbers in the text and numbered
   source chips under it that open the page. A sentence with a figure no passage, his words or his facts back is left out,
   with one line saying so (`unsupportedNumbers`; no false alarm on the 19 Brave-test answers). A change he asked for that
-  uses a web figure becomes an Apply button and the answer stays; a change nobody asked for is dropped.
+  uses a web figure becomes an Apply button and the answer stays; a change nobody asked for is dropped. A food log with
+  web figures is always an Apply button, even when he named the amount, and its kcal and protein must equal a source figure
+  scaled from the weight the source gives (per 100 g, per 200 g, per 1 kg) to the amount (`logBacked`). Each figure keeps
+  what it measures (kcal, one nutrient, a weight), so a serving weight or another nutrient never backs it.
+- **Follow-ups:** the sources the last search answer named stay in the talk; a later answer that cites one shows its
+  chip and is checked against it, while streaming too, and More checks the same way.
+- **Checked:** live on the PC 13 Dec, 2 runs ($0.45, `docs/research/coach-search-app-2026-12-13/`): triggers right 12 of
+  12, first words 2.3 s when he asks and 5.6 s when the Coach searches, about $0.05 a search turn, cites match chips.
+  Codex reviewed every push (11 rounds, 26 findings fixed, clean on the last commit).
 - **Why a relay:** Brave sends no CORS headers, so the page goes through `tools/search-relay/` (free Cloudflare Worker,
   holds no key, logs nothing). The phone app can call Brave directly later with the same `braveSearch`.
 - **Costs:** about $0.02 to $0.05 a search turn (Brave $0.005 a search inside its $5 monthly credit), counted in the spend
