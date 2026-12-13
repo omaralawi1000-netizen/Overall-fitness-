@@ -27,20 +27,17 @@ export type Proposal =
   | { name: 'set_target'; key: TargetKey; value: number }
   | { name: 'remember'; text: string; topic: MemoryTopic; until?: string }
   | { name: 'forget'; memoryId: string }
-  /** `replaces` (set by code, never by the AI): a correction ("actually 250 ml") changes the entry it corrects instead of
-   * adding a second one (review, 10 Dec) */
-  | { name: 'log_water'; ml: number; replaces?: string }
-  | { name: 'log_weight'; kg: number; replaces?: string }
+  | { name: 'log_water'; ml: number }
+  | { name: 'log_weight'; kg: number }
   /** move the session planned on one day to another (one week only; the weekly plan stays) */
   | { name: 'move_session'; from: string; to: string }
   /** skip the planned sessions from one day to another, all of them or only one routine's ("no legs for a month") */
   | { name: 'skip_sessions'; from: string; to: string; routine?: string }
-  /** a food the person said they ate, with the AI's estimate, stored and shown as an estimate;
-  * `on` (the day said: today or yesterday) and `replaces` are set by code from the person's own words, never by the AI */
-  | { name: 'log_food'; food: string; amount: number; unit: FoodUnit; kcal: number; protein: number; meal?: Meal; on?: string; replaces?: string }
+  /** a food the person said they ate, with the AI's estimate, stored and shown as an estimate */
+  | { name: 'log_food'; food: string; amount: number; unit: FoodUnit; kcal: number; protein: number; meal?: Meal }
   /** a correction to one of today's entries ("no, 2 eggs"): code scales its nutrients, the AI gives only the new amount;
-   * `unit` is the unit the person said it in ("it was 150 g"), set by code */
-  | { name: 'fix_food'; foodId: string; amount: number; unit?: FoodUnit };
+   * `unit` is set by code when the person's whole message was the amount in grams or ml ("it was 150 g") */
+  | { name: 'fix_food'; foodId: string; amount: number; unit?: FoodUnit | 'other' };
 
 export type FoodUnit = Portion['unit'];
 const FOOD_UNITS: readonly FoodUnit[] = ['g', 'ml', 'piece', 'portion'];
@@ -143,26 +140,12 @@ export function check(p: Proposal, mode: Mode, o: { records: AnyRecord[]; now: n
       if (!m || m.deleted) return { ok: false, reason: 'no such memory' };
       return ok(mode === 'proposal', `${da ? 'glemte' : 'forgot'} "${m.text}"`, [{ op: 'delete', id: m.id }]);
     }
-    case 'log_water': {
+    case 'log_water':
       if (p.ml < 50 || p.ml > 3000) return { ok: false, reason: `${p.ml} ml is outside 50–3,000` };
-      if (p.replaces) {
-        const w = o.records.find((r) => r.id === p.replaces && r.kind === 'water' && !r.deleted) as (AnyRecord & { ml: number }) | undefined;
-        if (!w) return { ok: false, reason: 'the entry to correct is gone' };
-        if (w.ml === p.ml) return { ok: false, reason: `that entry is already ${p.ml} ml` };
-        return ok(false, `${da ? 'rettede vand' : 'changed water'} ${fmt(w.ml)} → ${fmt(p.ml)} ml`, [{ op: 'update', id: w.id, set: { ml: p.ml } }]);
-      }
       return ok(false, da ? `loggede ${fmt(p.ml)} ml vand` : `logged ${fmt(p.ml)} ml water`, [{ op: 'create', record: { id: newId('w'), kind: 'water', day, ml: p.ml } as NewRecord }]);
-    }
-    case 'log_weight': {
+    case 'log_weight':
       if (p.kg < 30 || p.kg > 300) return { ok: false, reason: `${p.kg} kg is outside 30–300` };
-      if (p.replaces) {
-        const w = o.records.find((r) => r.id === p.replaces && r.kind === 'bodyweight' && !r.deleted) as (AnyRecord & { kg: number }) | undefined;
-        if (!w) return { ok: false, reason: 'the entry to correct is gone' };
-        if (w.kg === p.kg) return { ok: false, reason: `that entry is already ${p.kg} kg` };
-        return ok(false, `${da ? 'rettede vægten' : 'changed weight'} ${fmt(w.kg)} → ${fmt(p.kg)} kg`, [{ op: 'update', id: w.id, set: { kg: p.kg } }]);
-      }
       return ok(false, `${da ? 'loggede' : 'logged'} ${fmt(p.kg)} kg`, [{ op: 'create', record: { id: newId('bw'), kind: 'bodyweight', day, kg: p.kg } as NewRecord }]);
-    }
     case 'move_session': {
       const plan = o.records.find((r): r is Plan => r.kind === 'plan' && !r.deleted);
       if (!plan || plan.mode !== 'weekly') return { ok: false, reason: 'no weekly plan to move a session in' };
@@ -218,41 +201,28 @@ export function check(p: Proposal, mode: Mode, o: { records: AnyRecord[]; now: n
       if (p.protein * 4 > p.kcal + 20) return { ok: false, reason: 'more protein than the calories allow' };
       if ((p.unit === 'g' || p.unit === 'ml') && p.kcal > p.amount * 9.5) return { ok: false, reason: 'more calories than that weight can hold' };
       const portion: Portion = { amount: p.amount, unit: p.unit };
-      // the day said is a fixed date, so an Apply tapped tomorrow still logs yesterday's food on its own day (GPT, PR #171)
-      if (p.on !== undefined && p.on !== day && p.on !== addDays(day, -1)) return { ok: false, reason: 'only today and yesterday can be logged here' };
-      const onWord = p.on === addDays(day, -1) ? (da ? ' i går' : ' yesterday') : '';
-      const estimate = `(${da ? 'skøn' : 'estimate'}: ${fmt(p.kcal)} kcal, ${fmt(p.protein)} g protein)`;
-      if (p.replaces) {
-        // "no, 2 eggs" sent as a new log: the entry just logged takes the new amount and estimate, on its own day and meal
-        const f = o.records.find((r): r is FoodLog => r.id === p.replaces && r.kind === 'food' && !r.deleted);
-        if (!f) return { ok: false, reason: 'the entry to correct is gone' };
-        // a short correction ("no, 2 eggs") changes only the amount and its estimate; the entry keeps its name, day and meal
-        if (f.portion.amount === p.amount && f.portion.unit === p.unit) return { ok: false, reason: `that entry is already ${p.amount} ${p.unit}` };
-        const set = { portion, dataSource: 'estimate', estimated: true, nutrients: { kcal: p.kcal, protein: p.protein }, grams: p.unit === 'g' ? p.amount : null, ml: p.unit === 'ml' ? p.amount : null };
-        return ok(false, `${da ? 'rettede' : 'changed'} ${f.name} ${fmt(f.portion.amount)} ${f.portion.unit === p.unit ? '' : `${unitWord(f.portion.unit, f.portion.amount, da)} `}→ ${fmt(p.amount)} ${unitWord(p.unit, p.amount, da)} ${estimate}`, [{ op: 'update', id: f.id, set }]);
-      }
-      // "yesterday's breakfast" goes on yesterday (review, 10 Dec); the person's words decide, never the AI
-      const on = p.on ?? day;
-      const record = { id: newId('f'), kind: 'food', day: on, name: p.food, meal: p.meal ?? mealAt(o.now, o.tz), dataSource: 'estimate', portion, ...(p.unit === 'g' ? { grams: p.amount } : p.unit === 'ml' ? { ml: p.amount } : {}), estimated: true, nutrients: { kcal: p.kcal, protein: p.protein } } as NewRecord;
-      return ok(false, `${da ? 'loggede' : 'logged'} ${p.food}, ${fmt(p.amount)} ${unitWord(p.unit, p.amount, da)}${onWord} ${estimate}`, [{ op: 'create', record }]);
+      const record = { id: newId('f'), kind: 'food', day, name: p.food, meal: p.meal ?? mealAt(o.now, o.tz), dataSource: 'estimate', portion, ...(p.unit === 'g' ? { grams: p.amount } : p.unit === 'ml' ? { ml: p.amount } : {}), estimated: true, nutrients: { kcal: p.kcal, protein: p.protein } } as NewRecord;
+      return ok(false, `${da ? 'loggede' : 'logged'} ${p.food}, ${fmt(p.amount)} ${unitWord(p.unit, p.amount, da)} (${da ? 'skøn' : 'estimate'}: ${fmt(p.kcal)} kcal, ${fmt(p.protein)} g protein)`, [{ op: 'create', record }]);
     }
     case 'fix_food': {
       const f = o.records.find((r): r is FoodLog => r.id === p.foodId && r.kind === 'food' && !r.deleted);
       if (!f) return { ok: false, reason: 'no such food entry' };
       if ((f.day ?? dayKeyAt(f.at, f.tz, settings?.dayStartHour ?? 0)) !== day) return { ok: false, reason: "only today's entries can be corrected here" };
       if (p.amount <= 0 || f.portion.amount <= 0) return { ok: false, reason: 'the new amount must be above 0' };
-      // the amount is in the entry's own unit; "it was 150 g" on a portion or a piece can only scale by a known weight, never
-      // as 150 portions (review, 10 Dec: ×150 nutrients)
-      const unit = p.unit ?? f.portion.unit;
-      if (p.amount > (unit === 'g' || unit === 'ml' ? 3000 : 100)) return { ok: false, reason: `${p.amount} ${unit} is not a plausible amount` };
+      // the person's unit, set by code only when their whole message was the amount ("it was 150 g"); else the entry's own, as
+      // before. Grams or ml scale by the entry's known weight, never as 150 portions (review, 10 Dec: ×150); counts are counts
+      const count = (u?: string) => u === 'piece' || u === 'portion';
+      const unit = !p.unit || (count(p.unit) && count(f.portion.unit)) ? f.portion.unit : p.unit;
+      if (unit === 'other') return { ok: false, reason: `that entry is in ${f.portion.unit}, not in that unit` };
       const base = unit === f.portion.unit ? f.portion.amount : unit === 'g' ? f.grams : unit === 'ml' ? f.ml : undefined;
       if (!base || base <= 0) return { ok: false, reason: `that entry is in ${f.portion.unit}, not ${unit}` };
       if (p.amount === base) return { ok: false, reason: `that entry is already ${p.amount} ${unit}` };
       const k = p.amount / base;
       const r1 = (n: number) => Math.round(n * 10) / 10;
       const nutrients = Object.fromEntries(Object.entries(f.nutrients).map(([n, v]) => [n, r1((v as number) * k)]));
-      // said in grams or ml: the entry is kept in that unit from now on, so nothing rounds to 0 portions (GPT, PR #171)
-      const set = { portion: unit === f.portion.unit ? { ...f.portion, amount: p.amount } : { amount: p.amount, unit }, nutrients, ...(f.grams !== undefined ? { grams: r1(f.grams * k) } : {}), ...(f.ml !== undefined ? { ml: r1(f.ml * k) } : {}) };
+      // the entry keeps its own unit (1 portion of 200 g said as 300 g is 1.5 portions), so a button in portions still means portions
+      const amount = unit === f.portion.unit ? p.amount : Math.round(f.portion.amount * k * 100) / 100;
+      const set = { portion: { ...f.portion, amount }, nutrients, ...(f.grams !== undefined ? { grams: r1(f.grams * k) } : {}), ...(f.ml !== undefined ? { ml: r1(f.ml * k) } : {}) };
       return ok(false, `${da ? 'rettede' : 'changed'} ${f.name} ${fmt(base)} → ${fmt(p.amount)} ${unitWord(unit, p.amount, da)}`, [{ op: 'update', id: f.id, set }]);
     }
   }
@@ -285,7 +255,7 @@ function verify(c: Extract<Checked, { ok: true }>, e: Engine): boolean {
     case 'move_session': { const plan = r as unknown as Plan | undefined; return !!plan && !plan.deleted && routineOn(plan, p.to) === (op.op === 'update' ? (op.set as Partial<Plan>).overrides?.find((x) => x.date === p.to)?.routineId : undefined) && routineOn(plan, p.from) !== routineOn(plan, p.to); }
     case 'skip_sessions': { const plan = r as unknown as Plan | undefined; const set = op.op === 'update' ? (op.set as Partial<Plan>).cleared ?? [] : []; return !!plan && !plan.deleted && set.every((d) => !routineOn(plan, d)); }
     case 'log_food': return !!r && !r.deleted && (r as unknown as FoodLog).nutrients.kcal === p.kcal;
-    case 'fix_food': return !!r && !r.deleted && op.op === 'update' && (r as unknown as FoodLog).portion.amount === (op.set as Partial<FoodLog>).portion?.amount;
+    case 'fix_food': return !!r && !r.deleted && op.op === 'update' && deepEqual((r as unknown as FoodLog).portion, (op.set as Partial<FoodLog>).portion);
   }
 }
 

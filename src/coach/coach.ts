@@ -7,16 +7,13 @@
  * {system, turns, schema}, and each provider adapter sends it its own way.
  */
 import type { Engine } from '../engine/engine';
-import { apply, check, didLines, readProposal, type Did, type Meal, type Proposal } from './actions';
+import { apply, check, didLines, readProposal, type Did, type FoodUnit, type Proposal } from './actions';
 import type { Tier } from './route';
 import { renderFacts, sheetNumbers, type FactSheet } from './facts';
 import { KNOWLEDGE, renderKnowledge, type Guideline } from './knowledge';
 import { LEAN_PLAYBOOK_HEAD, PLAYBOOK_HEAD, pickForConversation, renderPlaybooks, type Playbook } from './playbooks';
 import { aboutFood, asksFor, corrects, fence, gate, numbersIn, saysNotTo, type UntrustedSource } from './untrusted';
 import { newId } from '../engine/util';
-import { addDays, dayKeyAt } from '../engine/time';
-import type { AnyRecord, FoodLog, Settings } from '../engine/model';
-const settingsOf = (e: Engine) => e.allRecords().find((r): r is Settings => r.kind === 'settings' && !r.deleted);
 
 /** the charts the app can draw from the fact sheet; the model picks one by name, never writes chart code (rule 3) */
 export const CHARTS = ['weight-trend', 'kcal-days', 'protein-days', 'sessions-weeks', 'lift-progress'] as const;
@@ -276,54 +273,16 @@ export function unbackedClaims(say: string, did: Proposal['name'][]): string[] {
 }
 
 /**
- * Corrections and days are read from the person's words only where they can't be misread (GPT reviewed six rounds, PR #171:
- * every looser reading found a sentence it got wrong). When unsure, the app does what it did before: a new entry (Undo),
- * today, the hour's meal.
- *
- * A correction is a short message that is only a cue and the new amount: "actually 250 ml", "no, 82.4", "nej, 2 æg",
- * "wait, it was 300". It changes the one entry of that kind the last answer wrote; with two, nothing is guessed.
+ * The unit of a correction whose whole message is the amount ("it was 150 g", "actually 300 ml", "nej, 2 dl"). Only then:
+ * in a longer message the same number can belong to something else ("2 g of sugar per bar"), and the entry's own unit stays.
  */
-const CORRECTION_ONLY = /^\s*(?:no|nope|wait|sorry|oops|actually|nej|vent|undskyld|faktisk)[\s,.!:–-]*(?:(?:it|that|they|those|det|de) (?:was|were|var)\s+|(?:make it|i meant|only|kun|jeg mente)\s+)?(?:about|like|cirka|ca\.?)?\s*(\d[\d.,]*)\s*(?:ml|l|dl|cl|kg|g|grams?|pieces?|portions?|stk\.?|portioner)?\s*(\p{L}+(?:\s+\p{L}+){0,2})?\s*[.!]?\s*$/iu;
-/** the food words of a correction ("no, 2 eggs" → eggs) must name the entry it changes */
-const NOT_FOOD = new Set(['the', 'some', 'of', 'af']);
-const foodWords = (x: string) => new Set((x.toLowerCase().match(/\p{L}{2,}/gu) ?? []).filter((y) => !NOT_FOOD.has(y)).map((y) => y.replace(/s$/u, '')));
-/** every word the person used is in the entry's name ("eggs" fits "boiled eggs"; "butter" does not fit "peanut butter") */
-const namesIt = (entry: string, said: string) => { const A = foodWords(entry), B = foodWords(said); return B.size > 0 && [...B].every((w) => A.has(w)) && A.size === B.size; };
-/** the one entry of that kind the last answer of this talk wrote, if it still stands */
-async function corrected(e: Engine, name: Proposal['name'], lastIds: string[]): Promise<AnyRecord | undefined> {
-  if (!lastIds.length) return undefined;
-  const recent = e.actions().filter((x) => lastIds.includes(x.id));
-  const mine = recent.length === lastIds.length ? recent : (await e.allActions()).filter((x) => lastIds.includes(x.id));
-  const live = mine.filter((x) => x.type === `coach.${name}` && !x.undoneBy).map((a) => e.get(a.changes[0]?.id ?? '')).filter((r): r is AnyRecord => !!r && !r.deleted);
-  return live.length === 1 ? live[0] : undefined;
+const AMOUNT_ONLY = /^\s*(?:(?:no|nope|actually|wait|sorry|nej|faktisk|vent)[\s,.!:–-]*)?(?:(?:it|that) was|det var)?\s*(?:about|like|ca\.?|cirka)?\s*(\d[\d.,]*)\s*(g|grams?|gram|ml|millilit(?:er|re)s?|kg|dl|cl|l|lit(?:er|re)s?|portions?|portioner|pieces?|stk\.?|styk)\s*[.!]?\s*$/iu;
+function unitSaid(text: string, amount: number): FoodUnit | 'other' | undefined {
+  const m = AMOUNT_ONLY.exec(text);
+  if (!m || !numbersIn(m[1]).some((n) => Math.abs(n - amount) < 0.05)) return undefined;
+  const u = m[2].toLowerCase();
+  return u === 'ml' || u.startsWith('milli') ? 'ml' : u.startsWith('g') ? 'g' : u.startsWith('portion') ? 'portion' : /^(?:piece|stk|styk)/.test(u) ? 'piece' : 'other';
 }
-/** "yesterday's breakfast", "for yesterday", "i går til frokost": a food said to be for yesterday, and its meal */
-const MEAL_WORD: Record<string, Meal> = { breakfast: 'breakfast', lunch: 'lunch', dinner: 'dinner', snack: 'snack', morgenmad: 'breakfast', frokost: 'lunch', aftensmad: 'dinner', mellemmåltid: 'snack' };
-const FOR_YESTERDAY = /(?<![\p{L}])(?:yesterday'?s\s+(breakfast|lunch|dinner|snack)|for yesterday(?!'|’)|(?:til|for) (morgenmad|frokost|aftensmad|mellemmåltid) i går|i går til (morgenmad|frokost|aftensmad|mellemmåltid))(?![\p{L}])/iu;
-/** words that say the food was eaten now, or compare with yesterday: then it is not yesterday's */
-const NOT_YESTERDAY = /(?<![\p{L}])(?:today|just|now|tonight|this morning|same as|like yesterday|left ?overs?|left over|from yesterday|i dag|idag|lige|nu|som i går|rester|fra i går)(?![\p{L}])/iu;
-/** the unit the person gave a number in: "it was 150 g" (an amount in grams can't be read as portions) */
-function unitSaid(text: string, amount: number): 'g' | 'ml' | 'other' | undefined {
-  // the number said twice ("2 eggs and 2 g of butter"): which one is the food's is not guessed (GPT, PR #171)
-  if (numbersIn(text).filter((n) => Math.abs(n - amount) < 0.05).length > 1) return undefined;
-  for (const m of text.matchAll(/(\d[\d.,]*)\s*(g|gr|grams?|grammes?|gram|ml|millilit(?:er|re)s?|kg|dl|cl|l|lit(?:er|re)s?)(?![\p{L}])/giu)) {
-    if (!numbersIn(m[1]).some((n) => Math.abs(n - amount) < 0.05)) continue;
-    const u = m[2].toLowerCase();
-    // a unit the entry can't be scaled in ("2 dl" on a portion) is refused; a count ("2 pieces") is the entry's own unit
-    return u === 'ml' || u.startsWith('milli') ? 'ml' : /^(?:g|gr|gram|grams?|grammes?)$/.test(u) ? 'g' : 'other';
-  }
-  return undefined;
-}
-
-/**
- * With nothing downgraded, only a plain claim of having acted ("I've logged it", "Logged it.", "Done:") on a message that
- * asked for a change replaces the reply: "Yes, I logged your eggs" to "did you log them?", "Set your feet…" and
- * "Fixed-weight dumbbells…" are answers, not claims (GPT, PR #171)
- */
-const STRONG_CLAIM = /\b(?:I(?:'ve| have)|jeg har|har jeg)\s+(?:now\s+|nu\s+)?(?:logged|saved|set|changed|updated|moved|skipped|added|noted|corrected|fixed|removed|deleted|raised|lowered|increased|decreased|logget|gemt|sat|ændret|opdateret|flyttet|tilføjet|noteret|rettet|slettet|fjernet|hævet|sænket)\b|(?:^|[.!?]\s+)(?:logged|saved|logget|gemt)(?: (?:it|that|det|den))?\s*[.!]|(?:^|[.!?]\s+)(?:updated|changed|raised|lowered|increased|decreased|moved|skipped) (?:your|the|it|that)\b|(?:^|[.!?]\s+)(?:done|all set|gjort|klaret)\s*[:.!]/i;
-const CHANGE_ASKS: Proposal['name'][] = ['log_water', 'log_weight', 'log_food', 'set_target', 'remember', 'move_session', 'skip_sessions', 'fix_food'];
-/** a question or a read request ("please check my breakfast log"): an answer about what is there, not a change */
-const QUESTION = /\?|^\s*(?:did|have|has|is|was|do|does|are|can|could|what|how|why|when|har|er|var|kan|hvad|hvordan|hvorfor|hvornår)(?![\p{L}])|(?<![\p{L}])(?:check|show|see|look at|summari[sz]e|summary|list|unless|already|if not|tjek|vis|se|opsummer|allerede|medmindre)(?![\p{L}])/iu;
 
 /** a reply that only accepts what was offered: "ja, gør det", "yes, do it", "ok please" */
 const ACCEPT = /^\s*(?:(?:ja|jo|yes|yeah|yep|ok|okay|sure|klart|gerne|fint|do it|gør det|go ahead|kør|apply|please|tak|det)\b[\s,.!]*)+$/iu;
@@ -356,14 +315,12 @@ function couldNot(failed: Failed[], someDid: boolean, lang: 'en' | 'da'): string
  * - Every action passes the untrusted-input gate and the state check before anything is written.
  * - If a "do" fails, the model's text (written as if it worked) is never shown: the person gets a plain, true message.
  */
-export async function finishTurn(e: Engine, reply: ModelReply, ctx: { personText: string; untrusted: boolean; sheet: FactSheet; now: number; tz: string; lang: 'en' | 'da'; pending?: Offer[]; lastDid?: Proposal['name'][]; lastDidIds?: string[]; askedFor?: Proposal['name'][] }): Promise<Shown> {
+export async function finishTurn(e: Engine, reply: ModelReply, ctx: { personText: string; untrusted: boolean; sheet: FactSheet; now: number; tz: string; lang: 'en' | 'da'; pending?: Offer[]; lastDid?: Proposal['name'][]; askedFor?: Proposal['name'][] }): Promise<Shown> {
   const refused: string[] = [];
   const did: Shown['did'] = [];
   const offers: Offer[] = [];
   const failed: Failed[] = [...(reply.brokenDo ?? [])];
   let downgraded = false;
-  // entries a fix_food in this reply names are not free for a correction to take (GPT, PR #171)
-  const taken = new Set<string>(reply.actions.flatMap((a) => (a.name === 'fix_food' && typeof (a as { foodId?: unknown }).foodId === 'string' ? [(a as { foodId: string }).foodId] : [])));
   const turn = { userText: ctx.personText, untrusted: ctx.untrusted, sheet: sheetNumbers(ctx.sheet) };
   // the person said yes to an Apply button from the last turn in words: that exact change is what they agreed to (Codex, PR #81)
   const accepted = !ctx.untrusted && ACCEPT.test(ctx.personText) ? (ctx.pending ?? []) : [];
@@ -371,35 +328,10 @@ export async function finishTurn(e: Engine, reply: ModelReply, ctx: { personText
     const { how, ...p } = a;
     const agreed = how === 'do' ? accepted.find((o) => o.proposal.name === p.name) : undefined;
     let proposal = agreed ? agreed.proposal : (p as Proposal);
-    // the person's own words decide what the AI can't be trusted to carry: which entry a short correction changes, the
-    // unit an amount was said in, and a food said to be for yesterday (offers too, so Apply carries the same)
-    if (!agreed) {
-      const t = ctx.personText;
-      const cut = CORRECTION_ONLY.exec(t);
-      if (cut && (proposal.name === 'log_water' || proposal.name === 'log_weight' || proposal.name === 'log_food') && (ctx.lastDid ?? []).includes(proposal.name)) {
-        const old = await corrected(e, proposal.name, ctx.lastDidIds ?? []);
-        // the proposal carries the amount the person said ("actually 5 eggs" sent as "2 more" is an addition); water and
-        // weight take no other words ("wait, 250 ml more"); a food must be that entry, by the AI's name and theirs (GPT, PR #171)
-        const said = numbersIn(cut[1]).flatMap((n) => [n, n * 1000, n * 100, n * 10]);
-        const amount = proposal.name === 'log_water' ? proposal.ml : proposal.name === 'log_weight' ? proposal.kg : proposal.amount;
-        const words = cut[2]?.toLowerCase();
-        const fits = old && !taken.has(old.id) && said.some((n) => Math.abs(n - amount) < 0.05)
-          && (proposal.name === 'log_food' ? namesIt((old as unknown as FoodLog).name, proposal.food) && (!words || namesIt((old as unknown as FoodLog).name, words)) : !words || /^(?:of )?(?:water|vand|kg|kilo)$/.test(words));
-        if (fits) { proposal = { ...proposal, replaces: old.id }; taken.add(old.id); }
-      }
-      // one food only: "2 eggs for yesterday's breakfast. A tuna sandwich for lunch" dates nothing (GPT, PR #171)
-      if (proposal.name === 'log_food' && !proposal.replaces && reply.actions.filter((x) => x.name === 'log_food').length === 1) {
-        const y = FOR_YESTERDAY.exec(t);
-        if (y && !NOT_YESTERDAY.test(t)) {
-          const meal = MEAL_WORD[(y[1] ?? y[2] ?? y[3] ?? '').toLowerCase()];
-          proposal = { ...proposal, on: addDays(dayKeyAt(ctx.now, ctx.tz, settingsOf(e)?.dayStartHour ?? 0), -1), ...(meal ? { meal } : {}) };
-        }
-      }
-      if (proposal.name === 'fix_food') {
-        const unit = unitSaid(t, proposal.amount);
-        if (unit === 'other') { refused.push('the amount was said in a unit the entry cannot be scaled in'); if (how === 'do') failed.push({ name: proposal.name, reason: 'unit' }); continue; }
-        if (unit) proposal = { ...proposal, unit };
-      }
+    // the unit the person said the corrected amount in (offers too, so Apply carries it)
+    if (!agreed && proposal.name === 'fix_food') {
+      const unit = unitSaid(ctx.personText, proposal.amount);
+      if (unit) proposal = { ...proposal, unit };
     }
     const g = gate(proposal, turn);
     // a rejected "do" leaves the model's text claiming it happened, so it counts as failed for what is shown (Codex, PR #81)
@@ -420,20 +352,12 @@ export async function finishTurn(e: Engine, reply: ModelReply, ctx: { personText
   }
   // some changes may have gone through before one failed: then say so, never "nothing was changed" (Codex, PR #81)
   // a "do" that became an Apply button: the text must not say it already happened (Codex, PR #81)
-  // a claim no done action backs is never shown, also when the AI sent no action at all ("Logged it." with nothing saved:
-  // review, 10 Dec; 0 false hits in 681 saved exam replies)
-  // a correction that changed an entry backs "fixed" and "changed" too (GPT, PR #171)
-  const backed = did.flatMap((d) => (d.proposal as { replaces?: string }).replaces ? [d.name, 'fix_food' as const] : [d.name]);
-  // a passive "your breakfast is logged" may describe what is already there, and "Set your feet" is advice: with nothing
-  // downgraded only a claim of having acted counts (GPT, PR #171)
-  const claims = downgraded ? unbackedClaims(reply.say, backed).length > 0
-    : !did.length && !reply.actions.length && CHANGE_ASKS.some((n) => asksFor(n, ctx.personText)) && !QUESTION.test(ctx.personText) && STRONG_CLAIM.test(reply.say);
+  // with no button either (its check refused it), the text still must not claim the change
+  const notYet = downgraded && unbackedClaims(reply.say, did.map((d) => d.name)).length > 0;
   const da = ctx.lang === 'da';
-  const text = failed.length ? couldNot(failed, did.length > 0, ctx.lang)
-    : !claims ? reply.say
-    : did.length ? (da ? 'Kun en del gik igennem. Det, der blev ændret, står nedenfor.' : 'Only part of that went through. What did change is below.')
-    : downgraded && offers.length ? (da ? 'Jeg har ikke ændret noget endnu. Tryk på knappen nedenfor, hvis du vil have det.' : "I haven't changed anything yet. Tap the button below if you want it.")
-    : (da ? 'Intet blev gemt denne gang. Sig det igen, så gør jeg det.' : "Nothing was saved that time. Say it again and I'll do it.");
+  const text = !failed.length
+    ? (notYet ? (offers.length ? (da ? 'Jeg har ikke ændret noget endnu. Tryk på knappen nedenfor, hvis du vil have det.' : "I haven't changed anything yet. Tap the button below if you want it.") : (da ? 'Jeg har ikke ændret noget.' : "I haven't changed anything.")) : reply.say)
+    : couldNot(failed, did.length > 0, ctx.lang);
   const doneLine = didLines(did, ctx.lang);
   const chips = (reply.sources ?? []).map((id) => KNOWLEDGE.find((g) => g.id === id)!).map((g) => ({ id: g.id, topic: g.topic, titles: g.sources.map((x) => `${x.title}, ${x.year}`) }));
   return { text: doneLine ? `${text}\n\n${doneLine}` : text, did, offers, ...(reply.show && !failed.length ? { show: reply.show } : {}), ...(chips.length && !failed.length ? { sources: chips } : {}), refused };

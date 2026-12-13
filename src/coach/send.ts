@@ -24,8 +24,6 @@ export interface Talk {
   /** Apply buttons from the last answer: "yes" in words applies exactly these */
   pending: Offer[];
   lastDid: Proposal['name'][];
-  /** the actions the last answer did: a correction ("actually 250 ml") changes what exactly these wrote (review, 10 Dec) */
-  lastDidIds?: string[];
   /** once a pasted page or label is in the talk, the untrusted-input gate stays on */
   untrusted: boolean;
   /** the last answer asked how much food it was: the next food log is what the person asked for (askAmountFirst) */
@@ -101,13 +99,12 @@ export async function send(e: Engine, talk: Talk, text: string, o: SendOptions):
 
   const amount = askAmountFirst(reply, text, !!talk.askedAmount, o.lang, !talk.untrusted && accepts(text) && talk.pending.some((x) => x.proposal.name === 'log_food'), askedFoodsIn(talk.convo.at(-1)?.text));
   reply = amount.reply;
-  const shown = await finishTurn(e, reply, { personText: text, untrusted: talk.untrusted, sheet, now: o.now, tz: o.tz, lang: o.lang, pending: talk.pending, lastDid: talk.lastDid, lastDidIds: talk.lastDidIds, ...(talk.askedAmount ? { askedFor: ['log_food' as const] } : {}) });
+  const shown = await finishTurn(e, reply, { personText: text, untrusted: talk.untrusted, sheet, now: o.now, tz: o.tz, lang: o.lang, pending: talk.pending, lastDid: talk.lastDid, ...(talk.askedAmount ? { askedFor: ['log_food' as const] } : {}) });
   talk.askedAmount = amount.asked;
   talk.convo = [...convo, { role: 'coach', text: shown.offers.length ? `${shown.text}\n\n(Apply button shown: ${shown.offers.map((x) => x.label).join('; ')})` : shown.text }];
   talk.history = [...talk.history, tier];
   talk.pending = shown.offers;
   talk.lastDid = shown.did.map((d) => d.name);
-  talk.lastDidIds = shown.did.map((d) => d.actionId);
   return { ok: true, answer: { shown, tier, model: brain.model, sheet, slips: g.slips.map((s) => s.id), retried: g.retried, fellBack: g.fellBack, usd, ms } };
 }
 
