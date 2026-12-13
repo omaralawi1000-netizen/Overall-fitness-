@@ -52,6 +52,7 @@ describe('fix_food keeps the unit honest', () => {
     const r = await fix(id, 300, 'actually 300 g');
     expect(r.did[0].label).toBe('changed rice 200 → 300 g');
     expect(live()[0]).toMatchObject({ portion: { amount: 1.5, unit: 'portion' }, grams: 300, nutrients: { kcal: 390 } });
+    expect((await fix(id, 1, 'actually 1 g')).did).toEqual([]);
     await fix(id, 2, 'no, 2 portions of rice');
     expect(live()[0]).toMatchObject({ portion: { amount: 2, unit: 'portion' }, grams: 400, nutrients: { kcal: 520 } });
   });

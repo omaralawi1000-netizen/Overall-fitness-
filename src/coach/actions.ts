@@ -222,6 +222,7 @@ export function check(p: Proposal, mode: Mode, o: { records: AnyRecord[]; now: n
       const nutrients = Object.fromEntries(Object.entries(f.nutrients).map(([n, v]) => [n, r1((v as number) * k)]));
       // the entry keeps its own unit (1 portion of 200 g said as 300 g is 1.5 portions), so a button in portions still means portions
       const amount = unit === f.portion.unit ? p.amount : Math.round(f.portion.amount * k * 100) / 100;
+      if (amount <= 0) return { ok: false, reason: `${p.amount} ${unit} is less than a hundredth of that ${f.portion.unit}` };
       const set = { portion: { ...f.portion, amount }, nutrients, ...(f.grams !== undefined ? { grams: r1(f.grams * k) } : {}), ...(f.ml !== undefined ? { ml: r1(f.ml * k) } : {}) };
       return ok(false, `${da ? 'rettede' : 'changed'} ${f.name} ${fmt(base)} → ${fmt(p.amount)} ${unitWord(unit, p.amount, da)}`, [{ op: 'update', id: f.id, set }]);
     }
