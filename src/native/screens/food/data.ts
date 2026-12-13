@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { ActionInput, Engine } from '../../../engine/engine';
 import type { AnyRecord } from '../../../engine/model';
 import { deviceTz } from '../../../engine/time';
-import { appEngine } from '../../data/db';
+import { appEngine, sayIfNotSaved } from '../../data/db';
 import { itemFoods } from '../../../food/items';
 import { boostFromLog, logOnlyFoods, usualFoods } from '../../../food/recent';
 import { warmUp } from '../../../food/search';
@@ -60,8 +60,8 @@ export function run(engine: Engine | null, given: ActionInput | { action: Action
   if ('error' in given) { lastError = given.error.charAt(0).toUpperCase() + given.error.slice(1) + '.'; return false; }
   const a = 'action' in given ? given.action : given;
   const { id, result } = engine.run(a);
-  // a write that fails (a full phone) is said, never silently dropped
-  void result.then((r) => { if (r.status === 'failed') onUndoable?.(`Couldn't save: ${a.label}`); }, () => onUndoable?.(`Couldn't save: ${a.label}`));
   onUndoable?.(a.label, () => { void engine.undo(id); });
+  // a write that fails (a full phone) is said, with Try again, never silently dropped
+  sayIfNotSaved(engine, id, result, a.label);
   return true;
 }

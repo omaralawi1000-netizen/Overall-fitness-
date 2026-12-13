@@ -218,7 +218,8 @@ log.addEventListener('click', async (ev) => {
   if (!m?.a) return;
   const a = m.a;
   if (b.dataset.undo) {
-    if (await chat.undo(m.id, b.dataset.undo)) { toast(t('undone')); redraw(m.id); dataLine(); }
+    const r = await chat.undoDetailed(m.id, b.dataset.undo);
+    if (r === 'undone') { toast(t('undone')); redraw(m.id); dataLine(); } else if (r !== 'none') toast(t(r === 'changed' ? 'undoChanged' : 'undoFailed'));
     return;
   }
   if (b.hasAttribute('data-apply') && a.offer && !a.offer.applied) {

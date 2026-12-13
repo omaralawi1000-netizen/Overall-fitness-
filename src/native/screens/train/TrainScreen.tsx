@@ -8,7 +8,7 @@ import Animated, { FadeIn, FadeOut, LinearTransition } from 'react-native-reanim
 import type { Routine, Session } from '../../../engine/model';
 import { dayKeyAt, diffDays } from '../../../engine/time';
 import { exerciseInfo, exerciseName, lastDone, routineFor, routineList, tally } from '../../../engine/training';
-import { elapsedMs } from '../../../engine/workout';
+import { elapsedMs, sessionDay } from '../../../engine/workout';
 import { Icon } from '../../ui/Icon';
 import { Press } from '../../ui/Press';
 import { Card, Screen, Section } from '../../ui/Screen';
@@ -93,7 +93,8 @@ export function TrainScreen() {
     .map((session) => ({ session, totals: tally(d.records, session.id) })), [d.records]);
   // a workout finished today takes the top: today's routine is then just one of the list
   const latest = recent[0]?.session;
-  const doneToday = latest && dayKeyAt(latest.endedAt ?? latest.at, d.tz) === d.today ? recent[0] : null;
+  // the day it started, as Home counts it (one past midnight is yesterday's on both)
+  const doneToday = latest && sessionDay(latest, d.dayStart) === d.today ? recent[0] : null;
   const planned = useMemo(() => routineFor(d.records, d.today), [d.records, d.today]);
   const today = doneToday ? null : planned;
   const routines = useMemo(() => routineList(d.records).filter((r) => r.id !== today?.id), [d.records, today]);

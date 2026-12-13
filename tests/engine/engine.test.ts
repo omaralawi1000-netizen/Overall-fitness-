@@ -285,6 +285,33 @@ describe('saving states', () => {
     } finally { restore(); }
   });
 
+  it('a failed save is said, and Try again saves it once (the phone\'s note, Codex 13 Dec)', async () => {
+    const { e } = await eng();
+    let full = false;
+    const restore = await diskFull((s) => full && s === 'actions');
+    try {
+      const told: (() => void)[] = [];
+      const ok = e.run({ type: 'x', label: 'Water', ops: [water('w0', 100)] });
+      e.watchSave(ok.id, ok.result, (t) => told.push(t));
+      await ok.result;
+      full = true;
+      const { id, result } = e.run({ type: 'x', label: 'Water 250 ml', ops: [water('w1', 250)] });
+      e.watchSave(id, result, (t) => told.push(t));
+      await result; await new Promise((r) => setTimeout(r, 0));
+      expect(told).toHaveLength(1);
+      // still full: the second try fails and is said again
+      told[0]();
+      await e.settle(); await new Promise((r) => setTimeout(r, 0));
+      expect(told).toHaveLength(2);
+      full = false;
+      told[1](); told[1]();
+      await e.settle(); await new Promise((r) => setTimeout(r, 0));
+      expect(e.all('water').map((w) => w.id).sort()).toEqual(['w0', 'w1']);
+      expect(e.failures()).toHaveLength(0);
+      expect(told).toHaveLength(2);
+    } finally { restore(); }
+  });
+
   it('settle waits until a failed tap has been taken back, so a decision reads what is really stored', async () => {
     const { e } = await eng();
     const restore = await diskFull((s) => s === 'actions');

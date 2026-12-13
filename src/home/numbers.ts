@@ -10,7 +10,7 @@ import { latestWeighIn, recordedWeighIns } from '../engine/bodyweight';
 import { dailyFoods } from '../engine/planned-meals';
 import { addDays, dayKeyAt, deviceTz, startOfWeek, weekdayOf } from '../engine/time';
 import { routineOn } from '../coach/training-facts';
-import { openDrafts } from '../engine/workout';
+import { openDrafts, sessionDay as dayOfSession } from '../engine/workout';
 import { sumFoods } from '../food/totals';
 
 export interface HomeNumbers {
@@ -122,8 +122,7 @@ export function homeNumbers(e: Engine | null, now = Date.now(), tz = deviceTz())
   const byDay = new Map<string, number>();
   for (const w of weights) byDay.set(w.day, w.kg);
   const trend = [...byDay.values()].slice(-14);
-  const sessionDay = (x: Session) => dayKeyAt((x.startedAt ?? x.endedAt)!, x.tz, dayStart);
-  const finished = new Set(live<Session>(e, 'session').filter((x) => x.state === 'finished' && (x.startedAt ?? x.endedAt) != null).map(sessionDay));
+  const finished = new Set(live<Session>(e, 'session').filter((x) => x.state === 'finished' && (x.startedAt ?? x.endedAt) != null).map((x) => dayOfSession(x, dayStart)));
   const start = startOfWeek(today, settings?.weekStart ?? 1);
   const week: DayMark[] = Array.from({ length: 7 }, (_, i) => {
     const key = addDays(start, i);

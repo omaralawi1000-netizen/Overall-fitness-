@@ -209,6 +209,20 @@ export class Engine {
     return f ? this.run(f.input) : null;
   }
 
+  /**
+   * Says when a tap's save fails (a full phone), with a Try again that runs it once more under the same action id (so it
+   * can never land twice) and watches that try too. `tell` gets the Try again; nothing is said when it saved.
+   */
+  watchSave(id: string, result: Promise<Result>, tell: (tryAgain: () => void) => void): void {
+    void result.then((r) => {
+      if (r.status !== 'failed') return;
+      tell(() => {
+        const again = this.retry(id);
+        if (again) this.watchSave(again.id, again.result, tell);
+      });
+    }, () => undefined);
+  }
+
   private async write(id: string, input: ActionInput): Promise<Result> {
     if (this.readOnly) return { status: 'failed', error: new EngineError('readOnly', NEWER) };
     const source = input.source ?? 'tap';

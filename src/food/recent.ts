@@ -3,15 +3,17 @@
  * (or logged from old Aven) can be found again offline, because its numbers are in the log.
  */
 import type { AnyRecord, FoodLog } from '../engine/model';
+import { itemFoods } from './items';
 import { foodById } from './library';
 import type { Food } from './types';
 
 export interface Usual { food: Food; times: number; lastAt: number }
 
-/** A logged food back as a library food: the library's own when it's still there, else rebuilt from the log (only
- * when the log has a gram or ml amount, so per 100 can be worked out exactly). */
-function asFood(r: FoodLog): Food | undefined {
-  const lib = r.foodRef ? foodById(r.foodRef) : undefined;
+/** A logged food back as a library food: your own food or recipe as it is now, or the library's own when it's still
+ * there, else rebuilt from the log (only when the log has a gram or ml amount, so per 100 can be worked out exactly).
+ * Your own food comes first: after you edit it, its row shows the numbers its + logs (Codex, 13 Dec). */
+function asFood(r: FoodLog, own: Map<string, Food>): Food | undefined {
+  const lib = r.foodRef ? own.get(r.foodRef) ?? foodById(r.foodRef) : undefined;
   if (lib) return lib;
   const amount = r.grams ?? r.ml;
   if (!amount || !(amount > 0)) return undefined;
@@ -27,13 +29,14 @@ function asFood(r: FoodLog): Food | undefined {
 /** The foods you've logged, most used lately first (a log counts less the older it is: half after 30 days). */
 export function usualFoods(records: AnyRecord[], now: number, limit = 200): Usual[] {
   const by = new Map<string, { food: Food; times: number; lastAt: number; weight: number }>();
+  const own = new Map(itemFoods(records).map((f) => [f.id, f]));
   for (const r of records) {
     if (r.kind !== 'food' || r.deleted) continue;
     const key = r.foodRef ?? `name:${r.name.toLowerCase()}`;
     const u = by.get(key);
     const w = 0.5 ** (Math.max(0, now - r.at) / (30 * 86_400_000));
     if (u) { u.times++; u.weight += w; u.lastAt = Math.max(u.lastAt, r.at); continue; }
-    const food = asFood(r);
+    const food = asFood(r, own);
     if (food) by.set(key, { food, times: 1, lastAt: r.at, weight: w });
   }
   return [...by.values()].sort((a, b) => b.weight - a.weight || b.lastAt - a.lastAt).slice(0, limit).map(({ food, times, lastAt }) => ({ food, times, lastAt }));

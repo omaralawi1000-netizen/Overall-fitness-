@@ -23,7 +23,7 @@ import { dayKeyAt, deviceTz } from '../../engine/time';
 import { newId } from '../../engine/util';
 import { appleSpring } from '../../motion/physics';
 import { springs } from '../../motion/tokens';
-import { appEngine } from '../data/db';
+import { appEngine, sayIfNotSaved } from '../data/db';
 import { go, openCoach, openFood, startWorkout, toast, weighIn } from '../nav';
 import { expandWorkout } from '../screens/train/data';
 import { useBottomRoom } from '../ui/Screen';
@@ -54,9 +54,10 @@ function addWater() {
   void appEngine().then((e) => {
     // the same day the home counts (src/home/numbers.ts): before his day-start hour it is still yesterday
     const day = dayKeyAt(Date.now(), deviceTz(), e.all('settings')[0]?.dayStartHour ?? 0);
-    const { id } = e.run({ type: 'water', label: `Water ${GLASS_ML} ml`, source: 'tap',
+    const { id, result } = e.run({ type: 'water', label: `Water ${GLASS_ML} ml`, source: 'tap',
       ops: [{ op: 'create', record: { id: newId('w'), kind: 'water', day, ml: GLASS_ML } as NewRecord }] });
     toast(`Added a glass of water, ${GLASS_ML} ml`, () => { void e.undo(id); });
+    sayIfNotSaved(e, id, result, 'a glass of water');
   });
 }
 /** What the home's buttons do: each opens the part that does the job (nav.ts); water is logged right here. Nothing

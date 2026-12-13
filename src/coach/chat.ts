@@ -106,6 +106,21 @@ export function coachChat(o: ChatOptions) {
     return dayKeyAt(now(), o.tz(), e.all('settings')[0]?.dayStartHour ?? 0);
   };
 
+  /** Undo one change an answer made: `undone`, `changed` when it was changed since (the newer change is kept, and the
+   * screen says so: Codex, 13 Dec), `failed` when the save failed, or `none` (already undone, or not this card's). */
+  const undoDetailed = (id: string, actionId: string): Promise<'undone' | 'changed' | 'failed' | 'none'> =>
+    once(`${id}:undo:${actionId}`, 'none' as const, async () => {
+      const d = card(id)?.did.find((x) => x.actionId === actionId);
+      if (!d || d.undone) return 'none' as const;
+      const r = await o.engine().undo(actionId, { source: 'coach' });
+      if (r.status === 'conflict') return 'changed' as const;
+      if (r.status !== 'saved') return 'failed' as const;
+      d.undone = true;
+      refreshMemoryContext(talk, o.engine(), todayKey());
+      keep();
+      return 'undone' as const;
+    });
+
   const applyDetailed = (id: string): Promise<Applied> =>
     once(`${id}:apply`, { ok: false as const, reason: '' }, async () => {
       const a = card(id);
@@ -257,18 +272,10 @@ export function coachChat(o: ChatOptions) {
     },
 
     /** Undo one change an answer made. True when it was taken back. */
-    undo(id: string, actionId: string): Promise<boolean> {
-      return once(`${id}:undo:${actionId}`, false, async () => {
-        const d = card(id)?.did.find((x) => x.actionId === actionId);
-        if (!d || d.undone) return false;
-        const r = await o.engine().undo(actionId, { source: 'coach' });
-        if (r.status !== 'saved') return false;
-        d.undone = true;
-        refreshMemoryContext(talk, o.engine(), todayKey());
-        keep();
-        return true;
-      });
+    async undo(id: string, actionId: string): Promise<boolean> {
+      return (await undoDetailed(id, actionId)) === 'undone';
     },
+    undoDetailed,
 
     /** The answer's Apply button: checked again against the data as it is now, then made with Undo. True when it was made. */
     async apply(id: string): Promise<boolean> {

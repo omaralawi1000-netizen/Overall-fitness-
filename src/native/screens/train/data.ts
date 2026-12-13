@@ -8,7 +8,7 @@ import { dayKeyAt, deviceTz } from '../../../engine/time';
 import { routineFor, startEmpty, startRoutine } from '../../../engine/training';
 import { openDrafts } from '../../../engine/workout';
 import type { WeightUnit } from '../../../engine/units';
-import { appEngine } from '../../data/db';
+import { appEngine, sayIfNotSaved } from '../../data/db';
 import { toast } from '../../nav';
 import { t, type Lang } from './words';
 import { APP_LANG } from '../../lang';
@@ -31,6 +31,8 @@ export interface TrainData {
   restDefaultSec: number;
   tz: string;
   today: string;
+  /** his day-start hour: before it, it is still the day before */
+  dayStart: number;
   /** the open workout (active or paused), if any */
   open: Session | null;
 }
@@ -50,6 +52,7 @@ export function useTrain(): TrainData {
       unit: settings?.units.weight ?? 'kg',
       restDefaultSec: settings?.restDefaultSec ?? 120,
       today: dayKeyAt(Date.now(), tz, settings?.dayStartHour ?? 0),
+      dayStart: settings?.dayStartHour ?? 0,
       open: drafts[0] ?? null,
     };
   }, [v]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -72,6 +75,7 @@ export function act(type: string, label: string, ops: Op[], undo?: string, faile
   if (!engine || !ops.length) return null;
   const { id, result } = engine.run({ type, label, ops, source: 'tap' });
   if (failed) void result.then((r) => { if (r.status === 'failed') failed(); });
+  else sayIfNotSaved(engine, id, result, label);
   // a thrown-away workout comes back only while no other one is open (never two at once)
   if (undo) toast(undo, () => { if (type === 'session.discard' && engine && openDrafts(engine.allRecords()).length) return; void engine?.undo(id); });
   return id;

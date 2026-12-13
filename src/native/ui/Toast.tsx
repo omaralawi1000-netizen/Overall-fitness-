@@ -17,10 +17,10 @@ export function Toast() {
   if (!note) return null;
   // above the tab's own bar when it has one and nothing is pushed over it (nav.setDock)
   const lift = stack.length ? 0 : (dock[tab] ?? 0);
-  return <Note key={note.id} id={note.id} text={note.text} undo={note.undo} lift={(lift ? lift + 10 : 0) + mini} />;
+  return <Note key={note.id} id={note.id} text={note.text} undo={note.undo} action={note.action ?? 'Undo'} lift={(lift ? lift + 10 : 0) + mini} />;
 }
 
-function Note({ id, text, undo, lift }: { id: number; text: string; undo?: () => void; lift: number }) {
+function Note({ id, text, undo, action, lift }: { id: number; text: string; undo?: () => void; action: string; lift: number }) {
   const look = useBarLook();
   const insets = useSafeAreaInsets();
   const p = useSharedValue(0);
@@ -47,8 +47,8 @@ function Note({ id, text, undo, lift }: { id: number; text: string; undo?: () =>
         <Animated.View style={[{ flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: SIZE.touch, paddingLeft: 20, paddingRight: undo ? 6 : 20, borderRadius: SIZE.touch / 2, backgroundColor: look.bar.fill, boxShadow: `${look.bar.shadow}, ${look.bar.edge}` }, style]}>
           <Text numberOfLines={2} style={[TYPE.label, { color: look.ink.ink, flexShrink: 1, paddingVertical: 12 }]}>{text}</Text>
           {undo && (
-            <Press label="Undo" onPress={() => { undo(); leave(); }} style={{ height: 38, paddingHorizontal: 16, borderRadius: 19, backgroundColor: look.ink.button, alignItems: 'center', justifyContent: 'center' }}>
-              <Text style={[TYPE.label, { color: look.ink.buttonInk }]}>Undo</Text>
+            <Press label={action} onPress={() => { undo(); leave(); }} style={{ height: 38, paddingHorizontal: 16, borderRadius: 19, backgroundColor: look.ink.button, alignItems: 'center', justifyContent: 'center' }}>
+              <Text style={[TYPE.label, { color: look.ink.buttonInk }]}>{action}</Text>
             </Press>
           )}
         </Animated.View>

@@ -88,6 +88,13 @@ describe('your usual foods', () => {
     expect(searchFoods('zyxo', { extra: logOnlyFoods(u) })[0].food.id).toBe('off:5700000000017');
     expect(boostFromLog(u)(foodById('dtu:1693')!)).toBeCloseTo(0.15);
   });
+  it('shows your own food as it is now, after you edited it, the numbers its + logs (Codex, 13 Dec)', () => {
+    const own = { id: 'yog', kind: 'foodItem', v: 1, at: day, createdAt: 0, updatedAt: 1, rev: 2, type: 'own', name: 'Yoghurt', basis: 'g', per100: { kcal: 120 } } as unknown as AnyRecord;
+    const logged = log('y', day, { name: 'Yoghurt', foodRef: 'yog', dataSource: 'own', grams: 100, nutrients: { kcal: 60 } });
+    expect(usualFoods([own, logged], day)[0].food.per100.kcal).toBe(120);
+    // deleted, the log's own numbers are all there is
+    expect(usualFoods([{ ...own, deleted: { at: day } } as AnyRecord, logged], day)[0].food.per100.kcal).toBe(60);
+  });
   it('keeps an estimate an estimate when a food is rebuilt from the log', () => {
     const stew = log('e', day, { name: 'Gryderet', foodRef: 'old:stew', grams: 100, estimated: true, nutrients: { kcal: 140 } });
     const f = logOnlyFoods(usualFoods([stew], day))[0];

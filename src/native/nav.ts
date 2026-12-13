@@ -19,7 +19,7 @@ export interface Pushed { id: number; render: () => ReactNode }
  * at once and stays put when the keyboard opens (the keyboard covers its lower part), for a page that types and scrolls.
  */
 export interface SheetEntry { id: number; render: (close: () => void) => ReactNode; tall?: boolean }
-export interface Note { id: number; text: string; undo?: () => void }
+export interface Note { id: number; text: string; undo?: () => void; action?: string }
 
 interface State { tab: Tab; stack: Pushed[]; sheet: SheetEntry | null; note: Note | null; dock: Partial<Record<Tab, number>>; mini: number }
 let state: State = { tab: 'home', stack: [], sheet: null, note: null, dock: {}, mini: 0 };
@@ -48,8 +48,8 @@ export function openSheet(render: SheetEntry['render'], o: { tall?: boolean } = 
 }
 /** Removes the sheet at once; for the slide-down, call the `close` a sheet's render gets. */
 export function dropSheet(id?: number) { if (state.sheet && (id === undefined || state.sheet.id === id)) set({ sheet: null }); }
-/** A short note above the tab bar, with Undo when it is given. A new one replaces the old. */
-export function toast(text: string, undo?: () => void) { set({ note: { id: ++seq, text, undo } }); }
+/** A short note above the tab bar, with Undo when it is given (or another word for its button). A new one replaces the old. */
+export function toast(text: string, undo?: () => void, action = 'Undo') { set({ note: { id: ++seq, text, undo, action } }); }
 export function dropToast(id: number) { if (state.note?.id === id) set({ note: null }); }
 /**
  * A tab with its own bar above the tab bar (the Food tab's "Add food · Scan") says how tall it is, so the note rises

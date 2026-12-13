@@ -85,6 +85,18 @@ describe('the conversation a screen draws', () => {
     expect(await s.chat.undo(r.msg.id, act)).toBe(false);
   });
 
+  it('Undo after you changed the same thing by hand keeps your change and says why (Codex, 13 Dec)', async () => {
+    const s = await setup([say('Logged 500 ml.', [{ how: 'do', name: 'log_water', ml: 500 }])]);
+    s.chat.mine('log 500 ml water');
+    const r = await s.chat.answer('log 500 ml water');
+    if (!r.ok) throw new Error(r.error);
+    const w = s.f.e.all('water')[0];
+    await s.f.e.commit({ type: 'water.edit', label: 'edit', ops: [{ op: 'update', id: w.id, set: { ml: 750 } }] });
+    expect(await s.chat.undoDetailed(r.msg.id, r.msg.a!.did[0].actionId)).toBe('changed');
+    expect(s.f.e.all('water')[0]).toMatchObject({ ml: 750 });
+    expect(r.msg.a!.did[0].undone).toBeFalsy();
+  });
+
   it('Apply makes the offered change once, even on a double tap, and a later "yes" can\'t make it again', async () => {
     const water = { name: 'log_water' as const, ml: 500 };
     const s = await setup([say('Want me to log 500 ml?', [{ how: 'offer', ...water }]), say('Done.', [{ how: 'do', ...water }])]);

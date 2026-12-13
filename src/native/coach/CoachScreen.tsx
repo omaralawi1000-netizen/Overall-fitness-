@@ -101,6 +101,24 @@ function Backdrop({ sky, children, glass }: { sky: keyof typeof WALLPAPERS; chil
   );
 }
 
+/**
+ * The wait (with its Stop) and a failed answer's Try again belong to the conversation, not to the screen: closing the Coach
+ * mid-answer and opening it again shows the wait still running, then the answer or the error (Codex, 13 Dec).
+ */
+type Wait = null | 'quick' | 'big' | 'still';
+interface Live { wait: Wait; err: { text: string; again: string } | null }
+const lives = new WeakMap<object, Live>();
+const liveSubs = new Set<() => void>();
+function setLive(chat: object, patch: Partial<Live>) {
+  lives.set(chat, { ...(lives.get(chat) ?? { wait: null, err: null }), ...patch });
+  liveSubs.forEach((f) => f());
+}
+function useLive(chat: object): Live {
+  const [, bump] = useReducer((x: number) => x + 1, 0);
+  useEffect(() => { const f = () => bump(); liveSubs.add(f); return () => { liveSubs.delete(f); }; }, []);
+  return lives.get(chat) ?? { wait: null, err: null };
+}
+
 function Talk({ s, sky }: { s: Session; sky: keyof typeof WALLPAPERS }) {
   const { chat, engine, t } = s;
   const ink = INK[WALLPAPERS[sky].tone];
@@ -116,8 +134,9 @@ function Talk({ s, sky }: { s: Session; sky: keyof typeof WALLPAPERS }) {
   const [, bump] = useReducer((x: number) => x + 1, 0);
   const [counts, setCounts] = useState(() => dataCounts(engine, s.lang()));
   const [draft, setDraft] = useState('');
-  const [wait, setWait] = useState<null | 'quick' | 'big' | 'still'>(null);
-  const [err, setErr] = useState<{ text: string; again: string } | null>(null);
+  const { wait, err } = useLive(chat);
+  const setWait = (w: Wait) => setLive(chat, { wait: w });
+  const setErr = (e: Live['err']) => setLive(chat, { err: e });
   const [needKey, setNeedKey] = useState<{ then?: string } | null>(null);
   const [why, setWhy] = useState<string | null>(null);
   const [moreOn, setMoreOn] = useState<string | null>(null);
@@ -183,7 +202,11 @@ function Talk({ s, sky }: { s: Session; sky: keyof typeof WALLPAPERS }) {
   };
 
   const on = {
-    undo: async (m: Msg, actionId: string) => { if (await chat.undo(m.id, actionId)) say(t('undone')); bump(); },
+    undo: async (m: Msg, actionId: string) => {
+      const r = await chat.undoDetailed(m.id, actionId);
+      if (r !== 'none') say(t(r === 'undone' ? 'undone' : r === 'changed' ? 'undoChanged' : 'undoFailed'));
+      bump();
+    },
     apply: async (m: Msg) => {
       const res = await chat.applyDetailed(m.id);
       if (!res.ok) say(applyError(res.reason));

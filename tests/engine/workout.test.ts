@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import fc from 'fast-check';
 import type { Engine } from '../../src/engine/engine';
-import { abandonSession, adjustRest, discardSession, elapsedMs, finishSession, openDrafts, pauseSession, restLeftMs, resumeSession, setsOf, skipRest, startSession, tickSet, untickSet, updateAllowed } from '../../src/engine/workout';
+import { abandonSession, adjustRest, discardSession, elapsedMs, finishSession, openDrafts, pauseSession, restLeftMs, resumeSession, sessionDay, setsOf, skipRest, startSession, tickSet, untickSet, updateAllowed } from '../../src/engine/workout';
 import { fresh } from './helpers';
 
 const open: Engine[] = [];
@@ -155,3 +155,14 @@ describe('app updates', () => {
   });
 });
 
+
+describe('the day a workout counts on', () => {
+  it('is the day it started, before the day-start hour the day before, whenever it ended (Codex, 13 Dec)', () => {
+    const tz = 'Europe/Copenhagen';
+    const late = { kind: 'session', tz, at: 0, startedAt: Date.parse('2026-12-13T23:30:00+01:00'), endedAt: Date.parse('2026-12-14T00:40:00+01:00') } as unknown as Parameters<typeof sessionDay>[0];
+    expect(sessionDay(late)).toBe('2026-12-13');
+    const night = { ...late, startedAt: Date.parse('2026-12-14T01:30:00+01:00') };
+    expect(sessionDay(night, 4)).toBe('2026-12-13');
+    expect(sessionDay(night)).toBe('2026-12-14');
+  });
+});

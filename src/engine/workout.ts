@@ -7,6 +7,7 @@
  */
 import type { AnyRecord, Rest, Session, SessionState, SetDone, SetPlan, Slot, WorkSet } from './model';
 import type { NewRecord, Op } from './plan';
+import { dayKeyAt } from './time';
 import { deepEqual, newId } from './util';
 
 const ev = (s: Session, type: Session['events'][number]['type'], at: number) => [...s.events, { type, at }];
@@ -139,6 +140,12 @@ export function setsOf(records: AnyRecord[], sessionId: string): { slot: Slot; s
     const visible = all.filter((set) => !set.trimmed || set.done).sort((a, b) => a.order - b.order);
     return all.length && !visible.length ? [] : [{ slot, sets: visible }];
   });
+}
+
+/** The day a workout counts on: the day it started (before his day-start hour that is still the day before), on every
+ * screen alike, so one that runs past midnight is done on the same day on Home and Train (Codex, 13 Dec). */
+export function sessionDay(s: Session, dayStart = 0): string {
+  return dayKeyAt(s.startedAt ?? s.endedAt ?? s.at, s.tz, dayStart);
 }
 
 /** The number the workout screen shows on a set: working sets count 1, 2, 3 among the sets still shown for that
