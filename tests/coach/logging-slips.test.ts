@@ -196,7 +196,7 @@ describe('food for another day', () => {
   it('"actually those eggs were yesterday" moves the entry', async () => {
     const { turn, live } = await setup();
     await turn({ say: 'Logged.', actions: [{ how: 'do', name: 'log_food', food: 'eggs', amount: 2, unit: 'piece', kcal: 140, protein: 12 }] }, 'I ate 2 eggs');
-    await turn({ say: 'Moved.', actions: [{ how: 'do', name: 'log_food', food: 'eggs', amount: 2, unit: 'piece', kcal: 140, protein: 12 }] }, 'actually those eggs were yesterday', ['log_food']);
+    await turn({ say: 'Got it.', actions: [{ how: 'do', name: 'log_food', food: 'eggs', amount: 2, unit: 'piece', kcal: 140, protein: 12 }] }, 'actually those eggs were yesterday', ['log_food']);
     expect(live('food').map((x) => [x.name, x.day])).toEqual([['eggs', '2026-11-01']]);
   });
 
@@ -204,5 +204,52 @@ describe('food for another day', () => {
     const { turn, live } = await setup();
     await turn({ say: 'Logged.', actions: [{ how: 'do', name: 'log_food', food: 'skyr', amount: 1, unit: 'piece', kcal: 120, protein: 18 }] }, 'I had skyr yesterday and today');
     expect(live('food').map((x) => x.day)).toEqual(['2026-11-02']);
+  });
+});
+
+describe('second GPT round (PR #171)', () => {
+  it('"tea with milk instead of coffee" is a new log, not a change to the toast with jam', async () => {
+    const { turn, live } = await setup();
+    await turn({ say: 'Logged.', actions: [{ how: 'do', name: 'log_food', food: 'toast with jam', amount: 2, unit: 'piece', kcal: 300, protein: 8 }] }, 'I had 2 toast with jam');
+    await turn({ say: 'Logged.', actions: [{ how: 'do', name: 'log_food', food: 'tea with milk', amount: 1, unit: 'piece', kcal: 30, protein: 1 }] }, 'I had tea with milk instead of coffee for lunch', ['log_food']);
+    expect(live('food').map((x) => x.name).sort()).toEqual(['tea with milk', 'toast with jam']);
+  });
+
+  it('"no, it was 2 extra-large eggs" is a correction', async () => {
+    const { turn, live } = await setup();
+    await turn({ say: 'Logged.', actions: [{ how: 'do', name: 'log_food', food: 'eggs', amount: 3, unit: 'piece', kcal: 210, protein: 18 }] }, 'I ate 3 eggs');
+    await turn({ say: 'Got it.', actions: [{ how: 'do', name: 'log_food', food: 'extra-large eggs', amount: 2, unit: 'piece', kcal: 180, protein: 15 }] }, 'No, it was 2 extra-large eggs', ['log_food']);
+    expect(live('food')).toHaveLength(1);
+  });
+
+  it('a fix_food and a correction in one reply never take the same entry', async () => {
+    const { turn, live } = await setup();
+    await turn({ say: 'Logged.', actions: [{ how: 'do', name: 'log_food', food: 'eggs', amount: 1, unit: 'piece', kcal: 70, protein: 6 }] }, 'I ate an egg');
+    const id = live('food')[0].id as string;
+    await turn({ say: 'Got it.', actions: [{ how: 'do', name: 'fix_food', foodId: id, amount: 2 }, { how: 'do', name: 'log_food', food: 'boiled eggs', amount: 3, unit: 'piece', kcal: 210, protein: 18 }] }, 'No, I had 2 eggs at breakfast and 3 boiled eggs at lunch', ['log_food']);
+    expect(live('food').map((x) => (x.portion as { amount: number }).amount).sort()).toEqual([2, 3]);
+  });
+
+  it('"it was 2 dl" on a portion is refused, never 2 portions', async () => {
+    const { turn, live } = await setup();
+    await turn({ say: 'Logged.', actions: [{ how: 'do', name: 'log_food', food: 'soup', amount: 1, unit: 'portion', kcal: 200, protein: 8 }] }, 'I had a portion of soup');
+    const id = live('food')[0].id as string;
+    const r = await turn({ say: 'Changed.', actions: [{ how: 'do', name: 'fix_food', foodId: id, amount: 2 }] }, 'it was 2 dl', ['log_food']);
+    expect(r.did).toEqual([]);
+    expect((live('food')[0].nutrients as { kcal: number }).kcal).toBe(200);
+  });
+
+  it('"Yesterday I ate 1.5 portions of rice" is yesterday, and "2 dinner rolls for lunch" is lunch', async () => {
+    const { turn, live } = await setup();
+    await turn({ say: 'Logged.', actions: [{ how: 'do', name: 'log_food', food: 'rice', amount: 1.5, unit: 'portion', kcal: 400, protein: 8 }] }, 'Yesterday I ate 1.5 portions of rice');
+    await turn({ say: 'Logged.', actions: [{ how: 'do', name: 'log_food', food: 'dinner rolls', amount: 2, unit: 'piece', kcal: 300, protein: 9 }] }, 'log 2 dinner rolls for lunch');
+    expect(live('food').map((x) => [x.name, x.day])).toEqual([['rice', '2026-11-01'], ['dinner rolls', '2026-11-02']]);
+    expect(live('food')[1].meal).toBe('lunch');
+  });
+
+  it('"Set both feet" is advice; "Updated your protein target" with nothing done is a claim', async () => {
+    const { turn } = await setup();
+    expect((await turn({ say: 'Set both feet hip-width apart.', actions: [] }, 'squat stance?')).text).toBe('Set both feet hip-width apart.');
+    expect((await turn({ say: 'Updated your protein target to 150 g.', actions: [] }, 'protein 150')).text).toMatch(/Nothing was saved/);
   });
 });

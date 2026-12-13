@@ -36,8 +36,8 @@ export type Proposal =
   /** skip the planned sessions from one day to another, all of them or only one routine's ("no legs for a month") */
   | { name: 'skip_sessions'; from: string; to: string; routine?: string }
   /** a food the person said they ate, with the AI's estimate, stored and shown as an estimate;
-  * `yesterday` and `replaces` are set by code from the person's own words, never by the AI */
-  | { name: 'log_food'; food: string; amount: number; unit: FoodUnit; kcal: number; protein: number; meal?: Meal; yesterday?: true; replaces?: string }
+  * `on` (the day said: today or yesterday) and `replaces` are set by code from the person's own words, never by the AI */
+  | { name: 'log_food'; food: string; amount: number; unit: FoodUnit; kcal: number; protein: number; meal?: Meal; on?: string; replaces?: string }
   /** a correction to one of today's entries ("no, 2 eggs"): code scales its nutrients, the AI gives only the new amount;
    * `unit` is the unit the person said it in ("it was 150 g"), set by code */
   | { name: 'fix_food'; foodId: string; amount: number; unit?: FoodUnit };
@@ -218,18 +218,21 @@ export function check(p: Proposal, mode: Mode, o: { records: AnyRecord[]; now: n
       if (p.protein * 4 > p.kcal + 20) return { ok: false, reason: 'more protein than the calories allow' };
       if ((p.unit === 'g' || p.unit === 'ml') && p.kcal > p.amount * 9.5) return { ok: false, reason: 'more calories than that weight can hold' };
       const portion: Portion = { amount: p.amount, unit: p.unit };
+      // the day said is a fixed date, so an Apply tapped tomorrow still logs yesterday's food on its own day (GPT, PR #171)
+      if (p.on !== undefined && p.on !== day && p.on !== addDays(day, -1)) return { ok: false, reason: 'only today and yesterday can be logged here' };
+      const onWord = p.on === addDays(day, -1) ? (da ? ' i går' : ' yesterday') : '';
       const estimate = `(${da ? 'skøn' : 'estimate'}: ${fmt(p.kcal)} kcal, ${fmt(p.protein)} g protein)`;
       if (p.replaces) {
         // "no, 2 eggs" sent as a new log: the entry just logged takes the new amount and estimate, on its own day and meal
         const f = o.records.find((r): r is FoodLog => r.id === p.replaces && r.kind === 'food' && !r.deleted);
         if (!f) return { ok: false, reason: 'the entry to correct is gone' };
-        const set = { name: p.food, portion, dataSource: 'estimate', estimated: true, nutrients: { kcal: p.kcal, protein: p.protein }, grams: p.unit === 'g' ? p.amount : null, ml: p.unit === 'ml' ? p.amount : null, ...(p.yesterday ? { day: addDays(day, -1) } : {}), ...(p.meal ? { meal: p.meal } : {}) };
+        const set = { name: p.food, portion, dataSource: 'estimate', estimated: true, nutrients: { kcal: p.kcal, protein: p.protein }, grams: p.unit === 'g' ? p.amount : null, ml: p.unit === 'ml' ? p.amount : null, ...(p.on ? { day: p.on } : {}), ...(p.meal ? { meal: p.meal } : {}) };
         return ok(false, `${da ? 'rettede' : 'changed'} ${p.food} ${fmt(f.portion.amount)} ${f.portion.unit === p.unit ? '' : `${unitWord(f.portion.unit, f.portion.amount, da)} `}→ ${fmt(p.amount)} ${unitWord(p.unit, p.amount, da)} ${estimate}`, [{ op: 'update', id: f.id, set }]);
       }
       // "yesterday's breakfast" goes on yesterday (review, 10 Dec); the person's words decide, never the AI
-      const on = p.yesterday ? addDays(day, -1) : day;
+      const on = p.on ?? day;
       const record = { id: newId('f'), kind: 'food', day: on, name: p.food, meal: p.meal ?? mealAt(o.now, o.tz), dataSource: 'estimate', portion, ...(p.unit === 'g' ? { grams: p.amount } : p.unit === 'ml' ? { ml: p.amount } : {}), estimated: true, nutrients: { kcal: p.kcal, protein: p.protein } } as NewRecord;
-      return ok(false, `${da ? 'loggede' : 'logged'} ${p.food}, ${fmt(p.amount)} ${unitWord(p.unit, p.amount, da)}${p.yesterday ? (da ? ' i går' : ' yesterday') : ''} ${estimate}`, [{ op: 'create', record }]);
+      return ok(false, `${da ? 'loggede' : 'logged'} ${p.food}, ${fmt(p.amount)} ${unitWord(p.unit, p.amount, da)}${onWord} ${estimate}`, [{ op: 'create', record }]);
     }
     case 'fix_food': {
       const f = o.records.find((r): r is FoodLog => r.id === p.foodId && r.kind === 'food' && !r.deleted);

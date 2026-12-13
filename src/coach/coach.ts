@@ -14,6 +14,9 @@ import { KNOWLEDGE, renderKnowledge, type Guideline } from './knowledge';
 import { LEAN_PLAYBOOK_HEAD, PLAYBOOK_HEAD, pickForConversation, renderPlaybooks, type Playbook } from './playbooks';
 import { aboutFood, asksFor, corrects, fence, gate, numbersIn, saysNotTo, type UntrustedSource } from './untrusted';
 import { newId } from '../engine/util';
+import { addDays, dayKeyAt } from '../engine/time';
+import type { Settings } from '../engine/model';
+const settingsOf = (e: Engine) => e.allRecords().find((r): r is Settings => r.kind === 'settings' && !r.deleted);
 
 /** the charts the app can draw from the fact sheet; the model picks one by name, never writes chart code (rule 3) */
 export const CHARTS = ['weight-trend', 'kcal-days', 'protein-days', 'sessions-weeks', 'lift-progress'] as const;
@@ -258,7 +261,7 @@ const CLAIMS: [RegExp, Proposal['name'][]][] = [
   // Sunday instead." and "Done: Full body A moves to Tuesday" with nothing moved
   [/(?:^|[.!?]\s+)(?:moved|flyttede|flyttet)\b/im, ['move_session']],
   [opener('logged|logget|loggede', 'logget|logged'), ['log_water', 'log_weight', 'log_food', 'fix_food']],
-  [/(?:^|[.!?]\s+)(?:set|updated|changed|raised|lowered|sat|ændret|opdateret|hævet|sænket)\b(?! (?:a|an|up|your|the|yourself|it up)\b)/im, ['set_target', 'fix_food', 'move_session']],
+  [/(?:^|[.!?]\s+)(?:set\b(?! (?:a|an|up|your|the|both|one|each|yourself|it up)\b)|(?:updated|changed|raised|lowered|sat|ændret|opdateret|hævet|sænket)\b(?! (?:a|an|up)\b))/im, ['set_target', 'fix_food', 'move_session']],
   [opener('saved|noted|gemt|noteret', 'gemt|noteret'), ['remember', 'log_water', 'log_weight', 'log_food']],
   [/(?:^|[.!?]\s+)(?:removed|deleted|slettet|fjernet)\b/im, ['forget']],
   [/(?:^|[.!?]\s+)(?:fixed|corrected|rettet)\b/im, ['fix_food']],
@@ -274,28 +277,35 @@ export function unbackedClaims(say: string, did: Proposal['name'][]): string[] {
 
 /** "add another 250", "250 ml more", "også", "en til": more of the same, never a correction of the last entry ("more like
  * 250" is a correction: GPT, PR #171) */
-const ADDS = /(?<![\p{L}])(?:another|also|extra|again|plus|(?:one|some|a bit|a little) more|add more|en til|et til|også|ekstra|igen|mere til)(?![\p{L}])|\d\s*\p{L}*\s+(?:more|mere)(?![\p{L}])/iu;
+const ADDS = /(?<![\p{L}])(?:another|also|extra(?![-\p{L}])|again|plus|(?:one|some|a bit|a little) more|add more|en til|et til|også|ekstra|igen|mere til)(?![\p{L}])|\d\s*\p{L}*\s+(?:more|mere)(?![\p{L}])/iu;
 /** words that say the last entry was wrong; a "no" counts only at the start ("I had coffee with no sugar" is a new log: GPT, PR #171) */
-const AMENDS = /^\s*(?:no|nope|wait|sorry|oops|nej|vent|undskyld)(?![\p{L}])|(?<![\p{L}])(?:actually|instead|i meant|meant to say|it was|that was|correction|rather|faktisk|i stedet|jeg mente|det var|hellere)(?![\p{L}])/iu;
+const AMENDS = /^\s*(?:no|nope|wait|sorry|oops|nej|vent|undskyld)(?![\p{L}])|(?<![\p{L}])(?:actually|instead(?! of)|i meant|meant to say|it was|that was|correction|rather|faktisk|i stedet|jeg mente|det var|hellere)(?![\p{L}])/iu;
 /** "eggs" and "2 boiled eggs" are the same food; "coffee" and "eggs" are not */
-const sameFood = (a: string, b: string) => { const w = (x: string) => new Set(x.toLowerCase().match(/\p{L}{3,}/gu) ?? []); const A = w(a); return [...w(b)].some((x) => A.has(x)); };
+const NOT_FOOD = new Set(['with', 'and', 'the', 'for', 'some', 'med', 'og', 'til', 'lidt', 'uden', 'without', 'from', 'fra', 'had', 'ate', 'was', 'were', 'har', 'var', 'spiste']);
+const sameFood = (a: string, b: string) => { const w = (x: string) => new Set((x.toLowerCase().match(/\p{L}{3,}/gu) ?? []).filter((y) => !NOT_FOOD.has(y))); const A = w(a); return [...w(b)].some((x) => A.has(x)); };
 /** the one meal the person named ("yesterday's breakfast"), for a log the AI sent with no meal (GPT, PR #171) */
 const MEALS_SAID: [Meal, RegExp][] = [['breakfast', /breakfast|morgenmad/iu], ['lunch', /lunch|frokost/iu], ['dinner', /dinner|supper|aftensmad/iu], ['snack', /snack|mellemmåltid/iu]];
-function mealSaid(text: string): Meal | undefined { const hit = MEALS_SAID.filter(([, re]) => re.test(text)); return hit.length === 1 ? hit[0][0] : undefined; }
+function mealSaid(text: string): Meal | undefined {
+  // "2 dinner rolls for lunch": a meal after for/til/at is the meal; a meal word inside a food name is not (GPT, PR #171)
+  const after = MEALS_SAID.filter(([, re]) => new RegExp(`(?:for|til|at|as|som|i)\\s+(?:my\\s+|min\\s+|yesterday'?s?\\s+)?(?:${re.source})`, 'iu').test(text));
+  const hit = after.length ? after : MEALS_SAID.filter(([, re]) => re.test(text));
+  return hit.length === 1 ? hit[0][0] : undefined;
+}
 /** the sentence that names the food, else the whole text: "I just ate 2 eggs. Yesterday I skipped breakfast." is today (GPT, PR #171) */
 function sentenceOf(text: string, food: string): string {
-  const s = text.split(/(?<=[.!?\n])\s*/u).filter((x) => sameFood(x, food));
+  const s = text.split(/(?<=[.!?\n])\s+|[,;]\s*(?:but|and|men|og)\s+/u).filter((x) => sameFood(x, food));
   return s.length ? s.join(' ') : text;
 }
 /** a day word in the person's text: "yesterday's breakfast" is yesterday; "yesterday and today" is not guessed */
 const YESTERDAY = /(?<![\p{L}])(?:yesterday|last night|i går|igår|i aftes)(?![\p{L}])/iu;
 const TODAY = /(?<![\p{L}])(?:today|tonight|this (?:morning|afternoon|evening)|i dag|idag|i morges|i aften)(?![\p{L}])/iu;
 /** the unit the person gave a number in: "it was 150 g" (an amount in another unit can't be read as portions) */
-function unitSaid(text: string, amount: number): FoodUnit | undefined {
-  for (const m of text.matchAll(/(\d[\d.,]*)\s*(g|gr|grams?|grammes?|gram|ml|millilit(?:er|re)s?|portions?|portioner|pieces?|stk|styk|stykker)(?![\p{L}])/giu)) {
+function unitSaid(text: string, amount: number): FoodUnit | 'other' | undefined {
+  for (const m of text.matchAll(/(\d[\d.,]*)\s*(g|gr|grams?|grammes?|gram|ml|millilit(?:er|re)s?|portions?|portioner|pieces?|stk|styk|stykker|kg|dl|cl|l|lit(?:er|re)s?|oz|ounces?|lbs?|cups?|kopper?|tbsp|tsp|spsk|tsk|slices?|skiver?)(?![\p{L}])/giu)) {
     if (!numbersIn(m[1]).some((n) => Math.abs(n - amount) < 0.05)) continue;
     const u = m[2].toLowerCase();
-    return u === 'ml' || u.startsWith('milli') ? 'ml' : u.startsWith('g') ? 'g' : u.startsWith('portion') ? 'portion' : 'piece';
+    // a unit the entry can't be scaled in ("2 dl" on a portion) is refused, never read as portions (GPT, PR #171)
+    return u === 'ml' || u.startsWith('milli') ? 'ml' : /^(?:g|gr|gram|grams?|grammes?)$/.test(u) ? 'g' : u.startsWith('portion') ? 'portion' : /^(?:pieces?|stk|styk|stykker)$/.test(u) ? 'piece' : 'other';
   }
   return undefined;
 }
@@ -303,11 +313,16 @@ function unitSaid(text: string, amount: number): FoodUnit | undefined {
  * The entry a correction is about: what the newest Coach action of that kind wrote, when it still stands. "actually 250 ml"
  * after "log 500 ml" changes that entry instead of adding a second one (review, 10 Dec).
  */
-function corrected(e: Engine, name: Proposal['name'], lastIds: string[], taken: Set<string>): string | undefined {
-  // only what this talk's last answer did, never another talk's newest entry (GPT, PR #171)
-  for (const a of e.actions().filter((x) => lastIds.includes(x.id) && x.type === `coach.${name}` && !x.undoneBy).reverse()) {
+async function corrected(e: Engine, name: Proposal['name'], lastIds: string[], taken: Set<string>, food?: string): Promise<string | undefined> {
+  if (!lastIds.length) return undefined;
+  // only what this talk's last answer did, never another talk's newest entry; from the database when it left the recent
+  // history; a food correction only the same food (GPT, PR #171)
+  const recent = e.actions().filter((x) => lastIds.includes(x.id));
+  const mine = recent.length === lastIds.length ? recent : (await e.allActions()).filter((x) => lastIds.includes(x.id));
+  for (const a of mine.filter((x) => x.type === `coach.${name}` && !x.undoneBy).reverse()) {
     const id = a.changes[0]?.id;
-    if (id && !taken.has(id) && e.get(id) && !e.get(id)!.deleted) return id;
+    const r = id ? e.get(id) as unknown as { deleted?: unknown; name?: string } | undefined : undefined;
+    if (id && r && !r.deleted && !taken.has(id) && (food === undefined || sameFood(r.name ?? '', food))) return id;
   }
   return undefined;
 }
@@ -349,7 +364,8 @@ export async function finishTurn(e: Engine, reply: ModelReply, ctx: { personText
   const offers: Offer[] = [];
   const failed: Failed[] = [...(reply.brokenDo ?? [])];
   let downgraded = false;
-  const taken = new Set<string>();
+  // entries a fix_food in this reply names are not free for a correction to take (GPT, PR #171)
+  const taken = new Set<string>(reply.actions.flatMap((a) => (a.name === 'fix_food' && typeof (a as { foodId?: unknown }).foodId === 'string' ? [(a as { foodId: string }).foodId] : [])));
   const turn = { userText: ctx.personText, untrusted: ctx.untrusted, sheet: sheetNumbers(ctx.sheet) };
   // the person said yes to an Apply button from the last turn in words: that exact change is what they agreed to (Codex, PR #81)
   const accepted = !ctx.untrusted && ACCEPT.test(ctx.personText) ? (ctx.pending ?? []) : [];
@@ -361,20 +377,25 @@ export async function finishTurn(e: Engine, reply: ModelReply, ctx: { personText
     // amount was said in, and a food eaten yesterday (offers too, so an Apply button carries the same: GPT, PR #171)
     if (!agreed) {
       const t = ctx.personText;
-      if (how === 'do' && !ctx.untrusted && (proposal.name === 'log_water' || proposal.name === 'log_weight' || proposal.name === 'log_food')
+      // an offer too, so its Apply changes the entry instead of adding (GPT, PR #171); the gate below still decides
+      if ((proposal.name === 'log_water' || proposal.name === 'log_weight' || proposal.name === 'log_food')
         && corrects(proposal.name, t, ctx.lastDid) && AMENDS.test(t) && !ADDS.test(t)) {
-        const fix = corrected(e, proposal.name, ctx.lastDidIds ?? [], taken);
-        const old = fix ? e.get(fix) as unknown as { name?: string } : undefined;
         // a food correction is about the same food ("no, 2 eggs"); a different food is a new log, never an overwrite
-        if (fix && (proposal.name !== 'log_food' || sameFood(old?.name ?? '', proposal.food))) { proposal = { ...proposal, replaces: fix }; taken.add(fix); }
+        const fix = await corrected(e, proposal.name, ctx.lastDidIds ?? [], taken, proposal.name === 'log_food' ? proposal.food : undefined);
+        if (fix) { proposal = { ...proposal, replaces: fix }; taken.add(fix); }
       }
       if (proposal.name === 'log_food') {
         const said = sentenceOf(t, proposal.food);
-        if (YESTERDAY.test(said) && !TODAY.test(said)) proposal = { ...proposal, yesterday: true };
+        const today = dayKeyAt(ctx.now, ctx.tz, settingsOf(e)?.dayStartHour ?? 0);
+        if (YESTERDAY.test(said) !== TODAY.test(said)) proposal = { ...proposal, on: YESTERDAY.test(said) ? addDays(today, -1) : today };
         const meal = proposal.meal ?? mealSaid(said);
         if (meal) proposal = { ...proposal, meal };
       }
-      if (proposal.name === 'fix_food') { const unit = unitSaid(t, proposal.amount); if (unit) proposal = { ...proposal, unit }; }
+      if (proposal.name === 'fix_food') {
+        const unit = unitSaid(t, proposal.amount);
+        if (unit === 'other') { refused.push('the amount was said in a unit the entry cannot be scaled in'); if (how === 'do') failed.push({ name: proposal.name, reason: 'unit' }); continue; }
+        if (unit) proposal = { ...proposal, unit };
+      }
     }
     const g = gate(proposal, turn);
     // a rejected "do" leaves the model's text claiming it happened, so it counts as failed for what is shown (Codex, PR #81)
