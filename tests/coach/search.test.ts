@@ -76,6 +76,11 @@ describe('every web figure is checked against the passages', () => {
     // a 0 or a 1 before kcal or "g protein" is a figure to check, not a small count (Codex, PR #176)
     expect(unsupportedNumbers('0 kcal and 0 g protein in 100 g', { passages: [{ n: 1, url: 'u', title: '', text: '61 kcal and 10 g protein per 100 g' }], said: '', sheet: [] })).toEqual([0]);
     expect(unsupportedNumbers('It has 0.5 g fat [1].', { passages: [{ n: 1, url: 'u', title: '', text: 'fat 0.5 g' }], said: '', sheet: [] })).toEqual([]);
+    // a figure in the year range is still a figure when a unit follows it (Codex, PR #176); a bare year is not
+    const label = { passages: [{ n: 1, url: 'u', title: '', text: '61 kcal and 10 g protein per 100 g' }], said: '', sheet: [] };
+    expect(unsupportedNumbers('A 300 g pot has 2000 kcal [1].', label)).toEqual([2000]);
+    expect(unsupportedNumbers('It has 1950 mg sodium.', label)).toEqual([1950]);
+    expect(unsupportedNumbers('Arla changed the recipe in 2024; it has 61 kcal per 100 g [1].', label)).toEqual([]);
     // English "to" is no count: a doubled figure doesn't hide behind it (Codex, PR #176); the Danish "to kopper" still is
     const skyr = { passages: [{ n: 1, url: 'https://arla.dk', title: '', text: 'Arla Skyr: 61 kcal per 100 g.' }], said: '', sheet: [] };
     expect(unsupportedNumbers('This skyr comes to 122 kcal per 100 g [1].', skyr)).toEqual([122]);

@@ -162,8 +162,10 @@ export function unsupportedNumbers(answer: string, o: { passages: Passage[]; sai
     const unit = /^\s*(?:g|gram|ml)\b/iu.exec(after);
     // 0, 1 or 0.5 before kcal or "g protein" is a figure too: only small counts are let off (Codex, PR #176)
     const nutrient = /^\s*(?:kcal|kalorie\w*|calories)/iu.test(after) || (!!unit && NUTRIENT_AFTER.test(after.slice(unit[0].length)));
-    return { n, nutrient, step: n < 1 ? 0.01 : /[.,]\d$/.test(m[0].replace(/[.,]$/, '')) ? 0.1 : 1, amount: !!unit && n % 50 === 0 && !NUTRIENT_AFTER.test(after.slice(unit[0].length)) };
-  }).filter((x): x is { n: number; nutrient: boolean; step: number; amount: boolean } => x.n !== undefined && (x.n > 1 || x.nutrient) && !(Number.isInteger(x.n) && x.n >= 1900 && x.n <= 2100));
+    // a year has no unit after it: "2000 kcal" or "2000 mg" is a figure, not a year (Codex, PR #176)
+    const year = Number.isInteger(n) && n >= 1900 && n <= 2100 && !/^\s*(?:k?g|mg|µg|ml|dl|l|kcal|kj|kalorie\w*|calories|gram\w*|%)(?!\p{L})/iu.test(after);
+    return { n, nutrient, year, step: n < 1 ? 0.01 : /[.,]\d$/.test(m[0].replace(/[.,]$/, '')) ? 0.1 : 1, amount: !!unit && n % 50 === 0 && !NUTRIENT_AFTER.test(after.slice(unit[0].length)) };
+  }).filter((x): x is { n: number; nutrient: boolean; year: boolean; step: number; amount: boolean } => x.n !== undefined && (x.n > 1 || x.nutrient) && !x.year);
   const counts = [...said, ...wordNumbers(text), ...found.filter((x) => x.amount).map((x) => x.n)].filter((k) => k > 0);
   const scaled = [...pass, ...o.sheet, ...said].flatMap((x) => counts.flatMap((k) => [x * k, (x * k) / 100, x / k]));
   const near = (n: number, step: number, list: number[]) => list.some((d) => Math.abs(d - n) <= step / 2 + 1e-9);
