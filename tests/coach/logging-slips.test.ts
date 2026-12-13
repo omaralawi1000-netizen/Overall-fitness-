@@ -59,7 +59,7 @@ describe('a short correction changes the entry it corrects', () => {
     // a bare "no, 1" changes the one food just logged, and keeps its own name and meal
     await food('boiled eggs', 3, 'piece', 210, 'I ate 3 boiled eggs');
     const meal = live('food')[1].meal;
-    await turn({ say: 'One then.', actions: [{ how: 'do', name: 'log_food', food: 'egg', amount: 1, unit: 'piece', kcal: 70, protein: 6 }] }, 'no, 1');
+    await turn({ say: 'One then.', actions: [{ how: 'do', name: 'log_food', food: 'boiled eggs', amount: 1, unit: 'piece', kcal: 70, protein: 6 }] }, 'no, 1');
     expect(live('food')[1]).toMatchObject({ name: 'boiled eggs', meal, portion: { amount: 1 } });
   });
 
@@ -80,8 +80,9 @@ describe('a short correction changes the entry it corrects', () => {
     for (const [ml, text] of [
       [250, 'oh wait, add another 250 ml'], [300, 'Wait, add 300 ml for my second glass'], [350, 'Wait, I forgot my second glass of water — 350 ml'],
       [400, 'No, the eggs were 2, and log the 400 ml of water I just drank'], [450, 'Actually, the 400 ml glass was 450 ml'], [600, 'Actually, add 600 ml to that'],
+      [700, 'Wait, 700 ml more'],
     ] as const) await water(ml, text);
-    expect(mls(live)).toEqual([250, 300, 350, 400, 450, 500, 600]);
+    expect(mls(live)).toEqual([250, 300, 350, 400, 450, 500, 600, 700]);
   });
 
   it('a food correction must name that entry: other foods, a shared ingredient or two candidates add instead', async () => {
@@ -93,6 +94,12 @@ describe('a short correction changes the entry it corrects', () => {
     await turn({ say: 'Logged.', actions: [{ how: 'do', name: 'log_food', food: 'chicken salad', amount: 1, unit: 'portion', kcal: 400, protein: 30 }, { how: 'do', name: 'log_food', food: 'chicken soup', amount: 1, unit: 'portion', kcal: 250, protein: 20 }] }, 'log chicken salad and chicken soup');
     await turn({ say: 'Got it.', actions: [{ how: 'do', name: 'log_food', food: 'chicken soup', amount: 2, unit: 'portion', kcal: 500, protein: 40 }] }, 'no, 2 chicken soup');
     expect(live('food').map((x) => x.name).sort()).toEqual(['butter', 'chicken salad', 'chicken soup', 'chicken soup', 'coffee', 'eggs', 'peanut butter']);
+    // "actually, 5 eggs" sent as 2 more, and "actually, 150 g" for a different food, add
+    await food('oats', 50, 'g', 190, 'log 50 g oats');
+    await turn({ say: 'Logged.', actions: [{ how: 'do', name: 'log_food', food: 'yogurt', amount: 150, unit: 'g', kcal: 90, protein: 15 }] }, 'Actually, 150 g');
+    await food('eggs', 3, 'piece', 210, 'log 3 eggs');
+    await turn({ say: 'Added the other two.', actions: [{ how: 'do', name: 'log_food', food: 'eggs', amount: 2, unit: 'piece', kcal: 140, protein: 12 }] }, 'Actually, 5 eggs');
+    expect(live('food').filter((x) => ['oats', 'yogurt', 'eggs'].includes(x.name as string)).map((x) => [x.name, (x.portion as { amount: number }).amount])).toEqual([['eggs', 3], ['oats', 50], ['yogurt', 150], ['eggs', 3], ['eggs', 2]]);
   });
 });
 
@@ -143,7 +150,8 @@ describe('a claim with nothing behind it', () => {
       ['Yes, I logged your eggs at breakfast.', 'did you log my eggs?'], ["I've logged two eggs for breakfast.", 'Please check my breakfast log'],
       ['Yes, your breakfast is logged.', 'is my breakfast in the log'], ['Set your feet shoulder-width apart.', 'how should I stand for a squat'],
       ['No. Set it down between sets.', 'do I hold the kettlebell between sets'], ['Set it up so the bar is at chest height.', 'rack height'],
-      ['Fixed-weight dumbbells are fine for this routine.', 'do I need adjustable dumbbells'], ['Logged food is not all you ate, so the total may be low.', 'why is my total so low'],
+      ['Fixed-weight dumbbells are fine for this routine.', 'do I need adjustable dumbbells'], ["I've logged two eggs for breakfast.", 'Summarize my breakfast log'],
+      ["I've logged those two eggs already; no duplicate needed.", "Log two eggs unless they're already there"], ['Logged food is not all you ate, so the total may be low.', 'why is my total so low'],
     ]) expect((await turn({ say, actions: [] }, text)).text).toBe(say);
   });
 });
@@ -163,8 +171,20 @@ describe('food for yesterday', () => {
     for (const text of [
       'I just ate 2 slices of pizza, same as yesterday', 'Log the pizza I just ate, left over from last night', 'Log one bowl of the chili I made last night',
       'I had chicken soup yesterday and I just ate a chicken sandwich', 'I just ate an apple while waiting for dinner', 'I had skyr yesterday and today', 'I ate an apple',
+      "For lunch, log two slices of pizza left over from yesterday's dinner",
     ]) await food('snack', 1, 'piece', 100, text);
     expect(new Set(live('food').map((x) => x.day))).toEqual(new Set(['2026-11-02']));
     expect(new Set(live('food').map((x) => x.meal)).size).toBe(1);
+  });
+});
+
+describe('seventh GPT round (PR #171)', () => {
+  it('two foods in one message are never dated; a number said twice gives no unit', async () => {
+    const { turn, live } = await setup();
+    await turn({ say: 'Logged.', actions: [{ how: 'do', name: 'log_food', food: 'eggs', amount: 2, unit: 'piece', kcal: 140, protein: 12 }, { how: 'do', name: 'log_food', food: 'tuna sandwich', amount: 1, unit: 'piece', kcal: 400, protein: 25 }] }, "Log 2 eggs for yesterday's breakfast. I'm having a tuna sandwich for lunch.");
+    expect(live('food').map((x) => x.day)).toEqual(['2026-11-02', '2026-11-02']);
+    const id = live('food')[0].id as string;
+    await turn({ say: 'Fixed.', actions: [{ how: 'do', name: 'fix_food', foodId: id, amount: 4 }, { how: 'do', name: 'log_food', food: 'butter', amount: 4, unit: 'g', kcal: 29, protein: 0 }] }, 'Actually, I had 4 eggs and 4 g of butter');
+    expect(live('food')[0]).toMatchObject({ portion: { amount: 4, unit: 'piece' }, nutrients: { kcal: 280 } });
   });
 });

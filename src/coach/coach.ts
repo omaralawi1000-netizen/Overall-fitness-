@@ -301,9 +301,11 @@ async function corrected(e: Engine, name: Proposal['name'], lastIds: string[]): 
 const MEAL_WORD: Record<string, Meal> = { breakfast: 'breakfast', lunch: 'lunch', dinner: 'dinner', snack: 'snack', morgenmad: 'breakfast', frokost: 'lunch', aftensmad: 'dinner', mellemmåltid: 'snack' };
 const FOR_YESTERDAY = /(?<![\p{L}])(?:yesterday'?s\s+(breakfast|lunch|dinner|snack)|for yesterday(?!'|’)|(?:til|for) (morgenmad|frokost|aftensmad|mellemmåltid) i går|i går til (morgenmad|frokost|aftensmad|mellemmåltid))(?![\p{L}])/iu;
 /** words that say the food was eaten now, or compare with yesterday: then it is not yesterday's */
-const NOT_YESTERDAY = /(?<![\p{L}])(?:today|just|now|tonight|this morning|same as|like yesterday|i dag|idag|lige|nu|som i går)(?![\p{L}])/iu;
+const NOT_YESTERDAY = /(?<![\p{L}])(?:today|just|now|tonight|this morning|same as|like yesterday|left ?overs?|left over|from yesterday|i dag|idag|lige|nu|som i går|rester|fra i går)(?![\p{L}])/iu;
 /** the unit the person gave a number in: "it was 150 g" (an amount in grams can't be read as portions) */
 function unitSaid(text: string, amount: number): 'g' | 'ml' | 'other' | undefined {
+  // the number said twice ("2 eggs and 2 g of butter"): which one is the food's is not guessed (GPT, PR #171)
+  if (numbersIn(text).filter((n) => Math.abs(n - amount) < 0.05).length > 1) return undefined;
   for (const m of text.matchAll(/(\d[\d.,]*)\s*(g|gr|grams?|grammes?|gram|ml|millilit(?:er|re)s?|kg|dl|cl|l|lit(?:er|re)s?)(?![\p{L}])/giu)) {
     if (!numbersIn(m[1]).some((n) => Math.abs(n - amount) < 0.05)) continue;
     const u = m[2].toLowerCase();
@@ -321,7 +323,7 @@ function unitSaid(text: string, amount: number): 'g' | 'ml' | 'other' | undefine
 const STRONG_CLAIM = /\b(?:I(?:'ve| have)|jeg har|har jeg)\s+(?:now\s+|nu\s+)?(?:logged|saved|set|changed|updated|moved|skipped|added|noted|corrected|fixed|removed|deleted|raised|lowered|increased|decreased|logget|gemt|sat|ændret|opdateret|flyttet|tilføjet|noteret|rettet|slettet|fjernet|hævet|sænket)\b|(?:^|[.!?]\s+)(?:logged|saved|logget|gemt)(?: (?:it|that|det|den))?\s*[.!]|(?:^|[.!?]\s+)(?:updated|changed|raised|lowered|increased|decreased|moved|skipped) (?:your|the|it|that)\b|(?:^|[.!?]\s+)(?:done|all set|gjort|klaret)\s*[:.!]/i;
 const CHANGE_ASKS: Proposal['name'][] = ['log_water', 'log_weight', 'log_food', 'set_target', 'remember', 'move_session', 'skip_sessions', 'fix_food'];
 /** a question or a read request ("please check my breakfast log"): an answer about what is there, not a change */
-const QUESTION = /\?|^\s*(?:did|have|has|is|was|do|does|are|can|could|what|how|why|when|har|er|var|kan|hvad|hvordan|hvorfor|hvornår)(?![\p{L}])|(?<![\p{L}])(?:check|show|see|look at|tjek|vis|se)(?![\p{L}])/iu;
+const QUESTION = /\?|^\s*(?:did|have|has|is|was|do|does|are|can|could|what|how|why|when|har|er|var|kan|hvad|hvordan|hvorfor|hvornår)(?![\p{L}])|(?<![\p{L}])(?:check|show|see|look at|summari[sz]e|summary|list|unless|already|if not|tjek|vis|se|opsummer|allerede|medmindre)(?![\p{L}])/iu;
 
 /** a reply that only accepts what was offered: "ja, gør det", "yes, do it", "ok please" */
 const ACCEPT = /^\s*(?:(?:ja|jo|yes|yeah|yep|ok|okay|sure|klart|gerne|fint|do it|gør det|go ahead|kør|apply|please|tak|det)\b[\s,.!]*)+$/iu;
@@ -376,10 +378,17 @@ export async function finishTurn(e: Engine, reply: ModelReply, ctx: { personText
       const cut = CORRECTION_ONLY.exec(t);
       if (cut && (proposal.name === 'log_water' || proposal.name === 'log_weight' || proposal.name === 'log_food') && (ctx.lastDid ?? []).includes(proposal.name)) {
         const old = await corrected(e, proposal.name, ctx.lastDidIds ?? []);
-        const fits = old && !taken.has(old.id) && (proposal.name !== 'log_food' || (cut[2] ? namesIt((old as unknown as FoodLog).name, cut[2]) : true));
+        // the proposal carries the amount the person said ("actually 5 eggs" sent as "2 more" is an addition); water and
+        // weight take no other words ("wait, 250 ml more"); a food must be that entry, by the AI's name and theirs (GPT, PR #171)
+        const said = numbersIn(cut[1]).flatMap((n) => [n, n * 1000, n * 100, n * 10]);
+        const amount = proposal.name === 'log_water' ? proposal.ml : proposal.name === 'log_weight' ? proposal.kg : proposal.amount;
+        const words = cut[2]?.toLowerCase();
+        const fits = old && !taken.has(old.id) && said.some((n) => Math.abs(n - amount) < 0.05)
+          && (proposal.name === 'log_food' ? namesIt((old as unknown as FoodLog).name, proposal.food) && (!words || namesIt((old as unknown as FoodLog).name, words)) : !words || /^(?:of )?(?:water|vand|kg|kilo)$/.test(words));
         if (fits) { proposal = { ...proposal, replaces: old.id }; taken.add(old.id); }
       }
-      if (proposal.name === 'log_food' && !proposal.replaces) {
+      // one food only: "2 eggs for yesterday's breakfast. A tuna sandwich for lunch" dates nothing (GPT, PR #171)
+      if (proposal.name === 'log_food' && !proposal.replaces && reply.actions.filter((x) => x.name === 'log_food').length === 1) {
         const y = FOR_YESTERDAY.exec(t);
         if (y && !NOT_YESTERDAY.test(t)) {
           const meal = MEAL_WORD[(y[1] ?? y[2] ?? y[3] ?? '').toLowerCase()];
