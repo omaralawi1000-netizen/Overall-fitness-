@@ -258,7 +258,7 @@ function Talk({ s, sky }: { s: Session; sky: keyof typeof WALLPAPERS }) {
           </KeyboardStickyView>
 
           {settings && <Settings s={s} ink={ink} fill={sheet} onClose={() => { setSettings(false); bump(); }} say={say}
-            onKey={() => { setSettings(false); setNeedKey({}); toEnd(); }}
+            onKey={() => { setSettings(false); setNeedKey((k) => k ?? {}); toEnd(); }} /* a question waiting for the key stays queued (Codex, 13 Dec) */
             onMemory={() => { setSettings(false); setMemoryOpen(true); }}
             onNew={() => { setErr(null); setWhy(null); setNeedKey(null); born.current.clear(); bump(); }} />}
           {memoryOpen && <MemorySheet s={s} ink={ink} fill={sheet} onClose={() => { setMemoryOpen(false); bump(); }} say={say}

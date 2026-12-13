@@ -25,6 +25,7 @@ import { appleSpring } from '../../motion/physics';
 import { springs } from '../../motion/tokens';
 import { appEngine } from '../data/db';
 import { go, openCoach, openFood, startWorkout, toast, weighIn } from '../nav';
+import { expandWorkout } from '../screens/train/data';
 import { useBottomRoom } from '../ui/Screen';
 import { setHomeGlass } from '../ui/theme';
 import { GlassBackdrop } from '../ui/Glass';
@@ -64,7 +65,7 @@ function addWater() {
 function act(what: string, d: HomeNumbers) {
   if (what === 'Log food') openFood();
   else if (what === 'Start') startWorkout(d.workout?.id);
-  else if (what === 'Resume') startWorkout(); // the open workout comes up (beginWorkout never starts a second one)
+  else if (what === 'Resume') expandWorkout(); // the open workout comes up; never a start, which could open a new one while a finish is saving (Codex, 13 Dec)
   else if (what === 'Weigh in') weighIn();
   else if (what === 'Train') go('train');
   else if (what === 'Add water') addWater();
@@ -307,8 +308,9 @@ function Page({ m, d, shrink, snap, clean, onClean, places, onPlaces, onNext, on
                   {/* Reaches up into the padding by as much as the header does, so the button's touch stays inside it. */}
                   <View style={{ marginTop: -8, paddingTop: 8 }}>
                     <Header tone={tone} part="train" label="Training"
-                      action={d.workout && !d.trainedToday ? <Chip ink={ink} label="Start the workout" onPress={() => act('Start', d)}><PlayGlyph color={ink.ink} /></Chip> : undefined} />
-                    <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ color: ink.ink, fontSize: 30, lineHeight: 34, fontFamily: F.light, letterSpacing: -0.8, marginTop: 2 }}>{d.workout?.name ?? d.sport ?? 'Rest'}</Text>
+                      action={d.trainingNow ? <Chip ink={ink} label="Resume the workout" onPress={() => act('Resume', d)}><PlayGlyph color={ink.ink} /></Chip>
+                        : d.workout && !d.trainedToday ? <Chip ink={ink} label="Start the workout" onPress={() => act('Start', d)}><PlayGlyph color={ink.ink} /></Chip> : undefined} />
+                    <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ color: ink.ink, fontSize: 30, lineHeight: 34, fontFamily: F.light, letterSpacing: -0.8, marginTop: 2 }}>{d.trainingNow ?? d.workout?.name ?? d.sport ?? 'Rest'}</Text>
                     <Text numberOfLines={1} style={[st.small, { color: ink.soft }]}>{trainingLine(d)}</Text>
                   </View>
                   <WeekStrip ink={ink} tone={tone} week={d.week} />

@@ -167,6 +167,10 @@ describe('Codex Blocker #3: Native Home agrees with Coach on targets, logging ga
     const d = homeNumbers(e, now, TZ);
     expect(d.trainingNow).toBe('Workout');
     expect(d.trainedToday).toBe(false);
+    // two open: the newest, the one Train shows and Resume opens
+    await e.commit({ type: 'setup', label: 'newer', ops: [{ op: 'create', record: { id: 's0', kind: 'session', name: 'Newer', state: 'paused', events: [], startedAt: now - 60_000, pausedMs: 0, day: '2026-12-13' } as NewRecord }] });
+    expect(homeNumbers(e, now, TZ).trainingNow).toBe('Newer');
+    await e.commit({ type: 'drop', label: 'drop', ops: [{ op: 'delete', id: 's0' }] });
     const m = moment({ d, hour: 21, when: 'Now' });
     expect(m.title).toBe('Workout under way.');
     expect(m.next.action).toBe('Resume');

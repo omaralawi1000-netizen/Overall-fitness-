@@ -14,7 +14,7 @@ const litres = (ml: number) => (ml / 1000).toLocaleString('en-GB', { maximumFrac
 
 /** The line under today's training, in both versions of the home. */
 export const trainingLine = (d: HomeNumbers) =>
-  d.trainedToday ? 'Done today' : d.workout ? d.workout.detail.split(' · ')[0] : d.sport ? 'No gym today' : 'Recovery day';
+  d.trainingNow ? 'Under way' : d.trainedToday ? 'Done today' : d.workout ? d.workout.detail.split(' · ')[0] : d.sport ? 'No gym today' : 'Recovery day';
 /** Hours and minutes, as "7 h 24". */
 export const hm = (min: number) => `${Math.floor(min / 60)} h ${String(Math.round(min % 60)).padStart(2, '0')}`;
 /** Hours and minutes for a big number, as "7:24" (with an "h" after it). */
@@ -54,8 +54,8 @@ export function Today({ ink, tone, d, width, onAct }: {
           share={share(d.waterMl, d.waterGoalMl)} onPress={() => onAct('Add water')} />
       </View>
       <Rule ink={ink} />
-      <Row ink={ink} part="train" title={d.workout?.name ?? d.sport ?? 'Rest'} sub={trainingLine(d)}
-        label={start ? `Start ${d.workout?.name}` : 'Open training'} onPress={() => onAct(start ? 'Start' : 'Train')}>
+      <Row ink={ink} part="train" title={d.trainingNow ?? d.workout?.name ?? d.sport ?? 'Rest'} sub={trainingLine(d)}
+        label={d.trainingNow ? 'Resume the workout' : start ? `Start ${d.workout?.name}` : 'Open training'} onPress={() => onAct(d.trainingNow ? 'Resume' : start ? 'Start' : 'Train')}>
         <WeekStrip ink={ink} tone={tone} week={d.week} style={{ width: side }} />
       </Row>
       <Rule ink={ink} />

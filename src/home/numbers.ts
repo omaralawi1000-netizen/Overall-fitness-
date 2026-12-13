@@ -152,7 +152,8 @@ export function homeNumbers(e: Engine | null, now = Date.now(), tz = deviceTz())
     weightKg: latest?.kg ?? null,
     weighedToday: weights.some((w) => w.day === today),
     trainedToday: finished.has(today),
-    trainingNow: openDrafts(e.allRecords())[0]?.name ?? null,
+    // the newest open one, as Train shows it (Codex, 13 Dec)
+    trainingNow: openDrafts(e.allRecords()).sort((a, b) => (b.startedAt ?? 0) - (a.startedAt ?? 0))[0]?.name ?? null,
     weights: trend,
     week,
     health: healthToday(e, today),
