@@ -270,6 +270,39 @@ describe('a search turn through the send path', () => {
     expect(seen[0].tools?.search?.note).toMatch(/Sources from earlier in this talk count too/);
   });
 
+  it('a follow-up that logs with the kept sources\' figures is an Apply button even with no [n] (13 Dec preview run 3)', async () => {
+    const f = await person();
+    const talk = newTalk();
+    const q: string[] = [];
+    await send(f.e, talk, 'Look up the protein in Arla Skyr naturel.', {
+      ask: replyAsk([async () => ({ say: 'Arla Skyr naturel has 10 g protein and 61 kcal per 100 g [1].', actions: [] })]),
+      now: f.c.now(), tz: TZ, lang: 'en', search: { searcher: searcher(q), coachLeft: () => 3 },
+    });
+    const log = (food: string, kcal: number, protein: number, amount: number) => ({ how: 'do' as const, name: 'log_food' as const, food, amount, unit: 'g' as const, kcal, protein });
+    const r = await send(f.e, talk, 'log 150 g of it', {
+      ask: replyAsk([async () => ({ say: 'Logged 150 g of Arla Skyr: about 92 kcal and 15 g protein.', actions: [log('Arla Skyr', 92, 15, 150)] })]),
+      now: f.c.now(), tz: TZ, lang: 'en', search: { searcher: searcher(q), coachLeft: () => 3 },
+    });
+    if (!r.ok) throw new Error(r.error);
+    expect(r.answer.shown.did).toEqual([]);
+    expect(r.answer.shown.offers.map((o) => o.proposal)).toMatchObject([{ name: 'log_food', kcal: 92, protein: 15 }]);
+    expect(f.e.allRecords().some((x) => x.kind === 'food')).toBe(false);
+    // calories he gives himself, or a food the sources don't cover, log as before
+    const own = await send(f.e, talk, 'log 150 g of it, 92 kcal and 15 g protein', {
+      ask: replyAsk([async () => ({ say: 'Logged.', actions: [log('Arla Skyr', 92, 15, 150)] })]),
+      now: f.c.now(), tz: TZ, lang: 'en', search: { searcher: searcher(q), coachLeft: () => 3 },
+    });
+    if (!own.ok) throw new Error(own.error);
+    expect(own.answer.shown.did.length).toBe(1);
+    const oats = await send(f.e, talk, 'log 80 g oats', {
+      ask: replyAsk([async () => ({ say: 'Logged 80 g oats.', actions: [log('Oats', 300, 10, 80)] })]),
+      now: f.c.now(), tz: TZ, lang: 'en', search: { searcher: searcher(q), coachLeft: () => 3 },
+    });
+    if (!oats.ok) throw new Error(oats.error);
+    expect(oats.answer.shown.did.length).toBe(1);
+    expect(q.length).toBe(1);
+  });
+
   it('once Apply is tapped, the line saying nothing has changed yet goes (13 Dec preview run)', () => {
     expect(withoutOfferLine(`Arla's page lists 61 kcal [1]. ${OFFER_LINES.en.one}`)).toBe("Arla's page lists 61 kcal [1].");
     expect(withoutOfferLine(`Logget. ${OFFER_LINES.da.rest}`)).toBe('Logget.');

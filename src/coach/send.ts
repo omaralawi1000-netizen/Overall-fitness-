@@ -210,6 +210,10 @@ export async function send(e: Engine, talk: Talk, text: string, o: SendOptions):
   // the evidence an answer's figures are checked against: this turn's passages when it searched (a search that found
   // nothing confirms nothing, Codex, PR #176), or the kept sources when a follow-up cites them (Codex, PR #176)
   const evidence = (r: ModelReply): Passage[] | undefined => (web?.searches ? web.passages : !searched && retained.length && citedIn(r.say).some(has) ? retained : undefined);
+  // a follow-up that logs a food with the kept sources' figures is a web log even when it names no source (13 Dec
+  // preview run 3: "log 150 g of it" was logged straight away), unless he gave the calories himself
+  const keptLog = (r: ModelReply) => !searched && retained.length > 0 && r.actions.some((a) => a.name === 'log_food'
+    && !numbersIn(text).includes(a.kcal) && logBacked(a, { passages: retained, said: '', sheet: [] }));
   const check = (r: ModelReply, ev: Passage[]): ModelReply => backed({ ...r, say: withoutUnbacked(r.say, unsupportedNumbers(r.say, { passages: ev, said: text, sheet: nums }), o.lang) }, ev, text, nums, o.lang);
   const ev1 = evidence(reply);
   if (ev1) {
@@ -233,7 +237,7 @@ export async function send(e: Engine, talk: Talk, text: string, o: SendOptions):
 
   const amount = askAmountFirst(reply, text, !!talk.askedAmount, o.lang, !untrusted && accepts(text) && talk.pending.some((x) => x.proposal.name === 'log_food'), askedFoodsIn(talk.convo.at(-1)?.text));
   reply = amount.reply;
-  const shown = await finishTurn(e, reply, { personText: text, untrusted, sheet, now: o.now, tz: o.tz, lang: o.lang, pending: talk.pending, lastDid: talk.lastDid, ...(talk.askedAmount ? { askedFor: ['log_food' as const] } : {}), fromWeb: !!evidence(reply) });
+  const shown = await finishTurn(e, reply, { personText: text, untrusted, sheet, now: o.now, tz: o.tz, lang: o.lang, pending: talk.pending, lastDid: talk.lastDid, ...(talk.askedAmount ? { askedFor: ['log_food' as const] } : {}), fromWeb: !!evidence(reply) || keptLog(reply) });
   // the sources the answer named, renumbered 1, 2… as the person sees them (the live words used the same order); only
   // these stay in the talk, not every passage
   let cited: Passage[] = [];
