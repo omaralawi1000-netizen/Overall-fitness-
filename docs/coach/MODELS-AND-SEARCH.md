@@ -476,6 +476,32 @@ and visible sources only).
   sign-up may ask for a card), and his yes to Brave seeing the search words (never his facts).
 - B is built only if it clears the bar where A missed, by a margin worth the key and the extra code.
 
+*Arm 2 result (13 Dec, his PC, run 1 $0.44 + re-run $0.33 = $0.77; data `docs/research/coach-search-brave-2026-12-09/`).*
+Run 1 stopped at its cap and lost three answers to a harness bug (thinking blocks sent back empty, a tool loop with no
+answer); the re-run after the fix covered those and the case the cap skipped, so all 8 questions and 3 Coach-started
+searches have an answer. Judged by Claude only: the GPT judge was refused both times (OpenAI `billing_not_active`).
+- **First words pass where A failed:** when his words ask for the search, the code's Brave pass takes about 0.6 s and the
+  answer starts streaming at a median of about 2.3 s over the 8 questions (A: 5.8 s; bar 4 s). Seven of 8 started within 5.1 s;
+  the outlier is the mixed question (11.1 s), which searched the same query three times.
+- **Whole label answer about the same:** median 6.4 s (A: 6.0 s; bar 7 s).
+- **Cost halves:** median $0.018 a search turn (A: $0.040); worst $0.084 (the mixed question).
+- **Numbers can be checked:** the app holds the passage text, so every web figure is traced. The only untraced ones
+  (120 and 2.1 g/kg; 40, 300 and 175 g) are his own figures worked out, not invented. A can't do this check at all.
+- **Answers as good, not better:** on the 6 questions that both runs answered at the first try, Claude's own search was
+  equal on 3 and a bit better on 3 (more exact for Rema's chicken, asked which Arla bottle he meant, the 1.62 g/kg
+  breakpoint). Brave's passes are thinner (3 pages, 2,000 tokens). The DM date and the Snickers and EM answers were right
+  and dated; the mixed question logged both puddings with Undo, which is what he asked for.
+- **Fails when the Coach starts the search itself:** with no search words it searched three times in all three cases
+  (one repeated query, one query "dummy"): first words 9 to 13 s, $0.06 to $0.08. A did this path well (it decided
+  correctly 15 of 15 and answered in about 6 s).
+
+**Verdict on arm 2 (Claude's own judgement, 7/10):** Brave wins the case that matters most, him asking for a search:
+the answer starts in about 2 s instead of 6, costs half, and its numbers can be checked. It loses when the Coach starts
+the search itself, because it keeps searching. Three changes go into the harness (run 2): wider passes (5 pages, 4,000
+tokens), a repeated query is refused, and two searches are the most. If run 2 brings Coach-started searches to about
+6 s and $0.04 without hurting the label answers, B is the route; if not, B for searches he asks for and A for the ones
+the Coach starts, which costs a second code path.
+
 ## 8. What he is asked
 
 - One yes: run step 3 and step 5's test on his PC (at most $2.80 together; step 2 is done). **He said yes on 9 Dec
