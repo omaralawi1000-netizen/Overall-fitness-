@@ -183,24 +183,25 @@ const LIFT_ALIASES: Record<string, string> = {
   cycled: 'cycling', biked: 'cycling', cycling: 'cycling', 'bike ride': 'cycling', rowed: 'rowing machine', rowing: 'rowing machine',
   dodloft: 'deadlift', 'dead lift': 'deadlift', deadlifts: 'deadlift',
 };
-const aliasOf = (q: string) => LIFT_ALIASES[fold(q).replace(/\s+/g, ' ').trim()];
 const isBarbell = (e: CatalogExercise) => e.equipment[0] === 'barbell';
 
 export interface ExerciseMatch { exercise: CatalogExercise; score: number }
 
 export function matchExercises(query: string, pool: CatalogExercise[] = CATALOG, limit = 5): ExerciseMatch[] {
   const q = tokens(query);
-  if (!q.length) return [];
-  const alias = aliasOf(query);
+  if (!q.length || !pool.length) return [];
+  const foldedQuery = fold(query);
+  const alias = LIFT_ALIASES[foldedQuery];
+  const foldedAlias = alias && fold(alias);
   // "ups" is "up" ("pull-ups" said, "Pull-up" in the catalog)
   const same = (x: string, t: string) => x === t || `${x}s` === t || `${t}s` === x;
   const out: ExerciseMatch[] = [];
   for (const exercise of pool) {
-    let best = alias && fold(exercise.name) === fold(alias) ? 0.86 : 0;
+    let best = foldedAlias && fold(exercise.name) === foldedAlias ? 0.86 : 0;
     for (const n of [exercise.name, exercise.nameDa ?? '', ...(exercise.aka ?? [])]) {
       if (!n) continue;
       const nt = tokens(n);
-      if (fold(n) === fold(query)) best = Math.max(best, 1);
+      if (fold(n) === foldedQuery) best = Math.max(best, 1);
       else if (q.every((t) => nt.some((x) => same(x, t)))) best = Math.max(best, 0.85 - Math.min(0.3, (nt.length - q.length) * 0.05));
       else {
         const hit = q.filter((t) => nt.some((x) => x.startsWith(t) || t.startsWith(x))).length;

@@ -175,15 +175,16 @@ export function localWorkoutReply(e: Engine, talk: Talk, text: string, now: numb
 export function localCoachReply(e: Engine, talk: Talk, text: string, now: number, lang: CoachLanguage, today = dayKeyAt(now, deviceTz(), e.all('settings')[0]?.dayStartHour ?? 0)): ModelReply | undefined {
   if (asGuest(text, talk.guest)) return;
   if (privateTurn(text)) return talk.untrusted ? undefined : withdrawalReply(e.allRecords(), text, now);
+  const records = e.allRecords();
   const previous = talk.convo.at(-1);
   if (!talk.untrusted && previous?.role === 'coach' && !/[?]/u.test(text)) {
-    const matches = dismissibleCheckIns(e.allRecords(), now).filter(item => item.checkIn?.askedAfterId && item.text === previous.text);
+    const matches = dismissibleCheckIns(records, now).filter(item => item.checkIn?.askedAfterId && item.text === previous.text);
     if (matches.length === 1 && checkInReport(text, previous.text, true) === text.trim()) return {
       say: lang === 'da' ? 'Tak. Det tager jeg med, når vi planlægger næste gang.' : 'Thanks. I’ll use that when we plan the next session.',
       actions: [{ how: 'do', name: 'close_check_in', itemId: matches[0].id }],
     };
   }
-  const reading = targetReading(text, e.allRecords(), lang);
+  const reading = targetReading(text, records, lang);
   if (reading) return { say: reading, actions: [] };
   const when = logDate(text, today);
   const measurement = exactMeasurement(when.withoutDate);
@@ -191,9 +192,9 @@ export function localCoachReply(e: Engine, talk: Talk, text: string, now: number
     return { say: askLogDate(lang === 'da'), actions: [] };
   }
   if (measurement && when.day) return { say: lang === 'da' ? 'Logget.' : 'Logged.', actions: [{ how: 'do', ...measurement, day: when.day }] };
-  const withdrawal = talk.untrusted ? undefined : withdrawalReply(e.allRecords(), text, now);
+  const withdrawal = talk.untrusted ? undefined : withdrawalReply(records, text, now);
   return withdrawal ?? localWorkoutReply(e, talk, text, now, lang)
-    ?? (!talk.untrusted ? localSetReply(e.allRecords(), talk, text, now, lang === 'da') : undefined);
+    ?? (!talk.untrusted ? localSetReply(records, talk, text, now, lang === 'da') : undefined);
 }
 
 export interface Answer {

@@ -3,7 +3,7 @@ import type { Engine } from '../../src/engine/engine';
 import type { AnyRecord, Plan, Routine, Session, WorkSet } from '../../src/engine/model';
 import type { NewRecord, Op } from '../../src/engine/plan';
 import {
-  addExercise, exerciseInfo, lastTime, moveExercise, newBest, nextSet, performances, priorFor, removeExercise, routineFor, routineList,
+  addExercise, exerciseInfo, lastTime, moveExercise, newBest, nextSet, performances, performancesByExercise, priorFor, removeExercise, routineFor, routineList,
   startRoutine, suggest, summarize, swapExercise, tally, valuesFor, warmupPlan,
 } from '../../src/engine/training';
 import { finishSession, setsOf, startSession, tickSet } from '../../src/engine/workout';
@@ -41,6 +41,18 @@ async function gym() {
   const put = (ops: Op[]) => f.e.commit({ type: 't', label: 't', ops });
   return { ...f, all, workout, put };
 }
+
+it('groups finished performances by exercise without mixing lifts or counting the current workout', async () => {
+  const g = await gym();
+  const first = await g.workout({ ex: { 'bench-press': [[70, 8]], squat: [[90, 6]] } });
+  const second = await g.workout({ ex: { 'bench-press': [[75, 7]], squat: [] }, plannedSets: 2 });
+  const current = await g.workout({ ex: { squat: [[100, 4]] } });
+  const history = performancesByExercise(g.all().reverse(), ['squat', 'bench-press', 'squat'], current);
+  expect(history.get('bench-press')?.map((p) => p.session.id)).toEqual([second, first]);
+  expect(history.get('squat')?.map((p) => p.session.id)).toEqual([first]);
+  expect(history.get('squat')?.[0].sets[0].done?.kg).toBe(90);
+  expect(performancesByExercise(g.all(), ['squat']).has('bench-press')).toBe(false);
+});
 
 const bench = (records: AnyRecord[] = []) => exerciseInfo('bench-press', records);
 

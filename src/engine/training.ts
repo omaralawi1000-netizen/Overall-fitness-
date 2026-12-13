@@ -39,19 +39,30 @@ export interface Performance { session: Session; slot: Slot; sets: WorkSet[] }
  * workout you're in) and any slot without a ticked working set.
  */
 export function performances(records: AnyRecord[], exerciseId: string, skipSessionId?: string): Performance[] {
+  return performancesByExercise(records, [exerciseId], skipSessionId).get(exerciseId) ?? [];
+}
+
+/** Look up the whole workout's history with one pass each for sessions, slots and sets. */
+export function performancesByExercise(records: AnyRecord[], exerciseIds: string[], skipSessionId?: string): Map<string, Performance[]> {
+  const out = new Map<string, Performance[]>();
+  if (!exerciseIds.length) return out;
+  const wanted = new Set(exerciseIds);
   const sessions = new Map<string, Session>();
   for (const r of records) if (r.kind === 'session' && !r.deleted && r.state === 'finished' && r.id !== skipSessionId) sessions.set(r.id, r);
   const slots: Slot[] = [];
-  for (const r of records) if (r.kind === 'slot' && !r.deleted && r.exerciseId === exerciseId && sessions.has(r.sessionId)) slots.push(r);
+  for (const r of records) if (r.kind === 'slot' && !r.deleted && wanted.has(r.exerciseId) && sessions.has(r.sessionId)) slots.push(r);
   const bySlot = new Map<string, WorkSet[]>(slots.map((s) => [s.id, []]));
   for (const r of records) if (r.kind === 'set' && !r.deleted) bySlot.get(r.slotId)?.push(r);
-  const out: Performance[] = [];
   for (const slot of slots) {
     const sets = (bySlot.get(slot.id) ?? []).sort((a, b) => a.order - b.order);
-    if (sets.some(countable)) out.push({ session: sessions.get(slot.sessionId)!, slot, sets });
+    if (!sets.some(countable)) continue;
+    const past = out.get(slot.exerciseId) ?? [];
+    past.push({ session: sessions.get(slot.sessionId)!, slot, sets });
+    out.set(slot.exerciseId, past);
   }
   const end = (p: Performance) => p.session.endedAt ?? p.session.startedAt ?? p.session.at;
-  return out.sort((a, b) => end(b) - end(a) || b.slot.order - a.slot.order);
+  for (const past of out.values()) past.sort((a, b) => end(b) - end(a) || b.slot.order - a.slot.order);
+  return out;
 }
 
 /** What you did last time, as the ticked working sets in order. */
@@ -220,10 +231,11 @@ function plannedSets(x: ExerciseInfo, past: Performance[], warmups: number, work
 
 /** A workout from a routine, every set aimed at today's suggestion. */
 export function startRoutine(o: { routine: Routine; records: AnyRecord[]; now: number; day: string; restDefaultSec?: number }): { id: string; ops: Op[] } {
+  const history = performancesByExercise(o.records, o.routine.items.map((it) => it.exerciseId));
   const slots = o.routine.items.map((it) => {
     const x = exerciseInfo(it.exerciseId, o.records);
     const range = { min: it.repMin, max: Math.max(it.repMin, it.repMax) };
-    const sets = plannedSets(x, performances(o.records, it.exerciseId), it.warmupSets, Math.max(1, it.workingSets), range);
+    const sets = plannedSets(x, history.get(it.exerciseId) ?? [], it.warmupSets, Math.max(1, it.workingSets), range);
     if (it.targetDurationSec) for (const s of sets) if (s.type === 'working') s.planned = { ...s.planned, durationSec: s.planned?.durationSec ?? it.targetDurationSec };
     if (it.targetDistanceM) for (const s of sets) if (s.type === 'working') s.planned = { ...s.planned, distanceM: s.planned?.distanceM ?? it.targetDistanceM };
     return { exerciseId: it.exerciseId, sets, restSec: it.restSec ?? o.restDefaultSec };
