@@ -181,6 +181,9 @@ const FIND = {
     return ps.map((p, i) => (full[i] ? { ...p, text: `${p.text}\n[full page]\n${full[i]}`, full: true } : p));
   },
   d: (q) => gemini(q),
+  // a2: Brave as a, but the first passages go back in a fresh user turn instead of a tool result (the diag runs showed the
+  // answer after a tool result arriving all at once; the app's own first pass, passages in the turn, streams)
+  a2: (q, lang) => brave(q, lang),
 };
 
 const decideBody = (q) => ({ model: SONNET, max_tokens: 2000, system: SYSTEM, output_config: { effort: 'medium' }, tools: [SEARCH_TOOL], messages: [...(q.before ?? []), { role: 'user', content: q.text }] });
@@ -203,7 +206,9 @@ async function clientRoute(k, q, decided) {
     const start = passages.length;
     passages.push(...ps);
     const result = err ? `Search failed (${err.slice(0, 80)}).` : ps.length ? render(ps, start) : 'No results.';
-    body.messages = [...body.messages, { role: 'assistant', content: r.content }, { role: 'user', content: [{ type: 'tool_result', tool_use_id: r.tool.id, content: result }] }];
+    body.messages = k === 'a2' && searches === 1
+      ? [...(q.before ?? []), { role: 'user', content: `${q.text}\n\nWeb search for "${query}" (outside passages):\n${result}` }]
+      : [...body.messages, { role: 'assistant', content: r.content }, { role: 'user', content: [{ type: 'tool_result', tool_use_id: r.tool.id, content: result }] }];
     // R2_NONE=1: no further search after the first, to see whether an open tool choice holds the answer's text back
     if (searches >= MAX_SEARCHES || process.env.R2_NONE) body.tool_choice = { type: 'none' };
     const before = spent;
@@ -226,7 +231,7 @@ async function claudeSearch(q, maxUses, effort) {
 }
 
 mkdirSync(OUT, { recursive: true });
-let order = ['a', 'b', 'c', 'c1', 'd'].filter((k) => !process.env.ONLY || process.env.ONLY.split(',').includes(k));
+let order = ['a', 'b', 'c', 'c1', 'd', ...(process.env.ONLY?.includes('a2') ? ['a2'] : [])].filter((k) => !process.env.ONLY || process.env.ONLY.split(',').includes(k));
 const results = [];
 let stopped = '';
 let questions = QUESTIONS;
@@ -309,7 +314,7 @@ for (const row of results) {
   if (row.before) md += `\n(Earlier in the talk: "${row.before[0].content}" / Coach: "${row.before[1].content}")\n`;
   const seen = new Map();
   shuffled.forEach((k, i) => {
-    const L = 'ABCDE'[i]; key[row.id][L] = k;
+    const L = 'ABCDEF'[i]; key[row.id][L] = k;
     const a = row.routes[k].answer;
     md += seen.has(a) ? `\n### ${L}\n(same text as ${seen.get(a)})\n` : `\n### ${L}\n${a.replace(/\n{2,}/g, '\n')}\n`;
     if (!seen.has(a)) seen.set(a, L);
@@ -319,7 +324,7 @@ writeFileSync(join(OUT, 'blind.md'), md);
 writeFileSync(join(OUT, 'key.json'), JSON.stringify(key, null, 2));
 const med = (xs) => { const s = xs.filter((x) => typeof x === 'number').sort((a, b) => a - b); return s.length ? s[Math.floor((s.length - 1) / 2)] : null; };
 const searchedRows = (k) => results.filter((r) => r.routes[k]?.searches > 0);
-const summary = Object.fromEntries(['a', 'b', 'c', 'c1', 'd'].map((k) => [k, {
+const summary = Object.fromEntries(['a', 'a2', 'b', 'c', 'c1', 'd'].map((k) => [k, {
   ran: results.filter((r) => r.routes[k]?.answer).length,
   errors: results.filter((r) => r.routes[k]?.error).length,
   failedSearches: results.filter((r) => r.routes[k]?.searchErrors?.length).length,
