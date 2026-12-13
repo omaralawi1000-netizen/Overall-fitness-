@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
-import { asksToSearch, logBacked, braveSearch, citedIn, queryFrom, refuseQuery, refusesSearch, renumberCites, siteOf, unsupportedNumbers, type Passage } from '../../src/coach/search';
+import { asksToSearch, keptText, logBacked, braveSearch, citedIn, queryFrom, refuseQuery, refusesSearch, renumberCites, siteOf, unsupportedNumbers, type Passage } from '../../src/coach/search';
 import { claudeAsk, partialSay } from '../../src/coach/claude-web';
 import { more, newTalk, send, type Ask, type TurnTools } from '../../src/coach/send';
-import { REPLY_SCHEMA, type ModelReply } from '../../src/coach/coach';
+import { OFFER_LINES, REPLY_SCHEMA, withoutOfferLine, type ModelReply } from '../../src/coach/coach';
 import type { NewRecord } from '../../src/engine/plan';
 import { fresh, TZ } from '../engine/helpers';
 
@@ -107,6 +107,15 @@ describe('every web figure is checked against the passages', () => {
     const arla = { ...label, passages: [{ n: 1, url: 'u', title: '', text: 'Protein pr. 100 g 10 gram\nSalt pr. 100 g 0,14 gram\nheraf mættede fedtsyrer pr. 100 g 0,1 gram' }] };
     expect(unsupportedNumbers('Skyr har 10 g protein og 0,14 g salt pr. 100 g [1].', arla)).toEqual([]);
     expect(unsupportedNumbers('Skyr har 0,14 g protein pr. 100 g [1].', arla)).toEqual([0.14]);
+    // a number in a passage with no label is no nutrient evidence; a table value is read through its label (Codex, PR #176)
+    const productNo = { ...label, passages: [{ n: 1, url: 'u', title: '', text: 'Product number 250. 61 kcal and 10 g protein per 100 g.' }] };
+    expect(unsupportedNumbers('100 g has 250 kcal [1].', productNo)).toEqual([250]);
+    expect(unsupportedNumbers('100 g has 250 g protein [1].', productNo)).toEqual([250]);
+    expect(logBacked({ kcal: 250, protein: 10, amount: 100, unit: 'g' }, productNo)).toBe(false);
+    expect(logBacked({ kcal: 61, protein: 10, amount: 100, unit: 'g' }, productNo)).toBe(true);
+    const table = { ...label, passages: [{ n: 1, url: 'u', title: '', text: '| Energi | 61 |\n| Protein | 10 |\n| Fedt (g) | 0,2 |' }] };
+    expect(unsupportedNumbers('Skyr has 61 kcal, 10 g protein and 0.2 g fat per 100 g [1].', table)).toEqual([]);
+    expect(unsupportedNumbers('Skyr has 10 kcal and 61 g protein per 100 g [1].', table)).toEqual([10, 61]);
     expect(unsupportedNumbers('Two 200 g pots are 304 kcal [1].', { ...label, passages: [{ n: 1, url: 'u', title: '', text: 'Energi pr. 100 g 320 kJ / 76 kcal' }] })).toEqual([]);
     // English "to" is no count: a doubled figure doesn't hide behind it (Codex, PR #176); the Danish "to kopper" still is
     const skyr = { passages: [{ n: 1, url: 'https://arla.dk', title: '', text: 'Arla Skyr: 61 kcal per 100 g.' }], said: '', sheet: [] };
@@ -222,6 +231,42 @@ describe('a search turn through the send path', () => {
     // only the named source stays in the talk, cut short, and the talk stays fenced from here on
     expect(talk.untrusted).toBe(true);
     expect(talk.convo[0].untrusted?.text).toMatch(/^Web sources the answer named\.\n\[1\] https:\/\/www\.arla\.dk\/skyr/);
+  });
+
+  it('a kept source holds the figures the answer took from it, even past its start (13 Dec preview run)', async () => {
+    const long = `Arla Protein yoghurt. ${'Lots of text about the range. '.repeat(30)}Strawberry: 62 kcal per 100 g. ${'More text. '.repeat(40)}`;
+    expect(long.length).toBeGreaterThan(1200);
+    const kept = keptText(long, 'The strawberry pot has 62 kcal per 100 g [3].');
+    expect(kept).toMatch(/^Arla Protein yoghurt\./);
+    expect(kept).toMatch(/Strawberry: 62 kcal per 100 g/);
+    expect(kept.length).toBeLessThan(800);
+    // the cite mark's digit picks nothing out; a decimal comma in the source matches the answer's point
+    expect(keptText('x'.repeat(400) + ' fedt 0,2 g', 'It has 0.2 g fat [1].')).toMatch(/fedt 0,2 g/);
+    expect(keptText('a'.repeat(400) + ' 1 of 1 ' + 'b'.repeat(400), 'See [1].').length).toBeLessThan(310);
+    // through the send path: a follow-up may cite the kept figure, and the Coach is told to reuse kept sources
+    const f = await person();
+    const talk = newTalk();
+    const seen: { last: string; tools?: TurnTools }[] = [];
+    const page = async () => ({ passages: [{ n: 1, url: 'https://www.arla.dk/protein', title: 'Arla Protein', text: long }], ms: 5 });
+    const first = await send(f.e, talk, 'Look up the Arla Protein strawberry pot.', {
+      ask: replyAsk([async () => ({ say: 'The strawberry pot has 62 kcal per 100 g [1].', actions: [] })]),
+      now: f.c.now(), tz: TZ, lang: 'en', search: { searcher: page, coachLeft: () => 3 },
+    });
+    expect(first.ok).toBe(true);
+    expect(talk.sources?.[0].text).toMatch(/62 kcal/);
+    const r = await send(f.e, talk, 'log 150 g of it', {
+      ask: replyAsk([async () => ({ say: 'That pot is 62 kcal per 100 g [1], so 150 g is 93 kcal.', actions: [] })], seen),
+      now: f.c.now(), tz: TZ, lang: 'en', search: { searcher: page, coachLeft: () => 3 },
+    });
+    if (!r.ok) throw new Error(r.error);
+    expect(r.answer.shown.text).toBe('That pot is 62 kcal per 100 g [1], so 150 g is 93 kcal.');
+    expect(seen[0].tools?.search?.note).toMatch(/Sources from earlier in this talk count too/);
+  });
+
+  it('once Apply is tapped, the line saying nothing has changed yet goes (13 Dec preview run)', () => {
+    expect(withoutOfferLine(`Arla's page lists 61 kcal [1]. ${OFFER_LINES.en.one}`)).toBe("Arla's page lists 61 kcal [1].");
+    expect(withoutOfferLine(`Logget. ${OFFER_LINES.da.rest}`)).toBe('Logget.');
+    expect(withoutOfferLine('Nothing to strip here.')).toBe('Nothing to strip here.');
   });
 
   it('a follow-up that names a kept source shows its link, with no new search (Codex, PR #176)', async () => {
@@ -389,6 +434,18 @@ describe('a search turn through the send path', () => {
     if (!r.ok) throw new Error(r.error);
     expect(f.e.allRecords().some((x) => x.kind === 'food')).toBe(false);
     expect(r.answer.shown.text).not.toMatch(/100 kcal/);
+  });
+
+  it('a product number in a passage backs no calories (Codex, PR #176)', async () => {
+    const f = await person();
+    const r = await send(f.e, newTalk(), 'Look up Arla skyr nutrition and log 100 g.', {
+      ask: replyAsk([async () => ({ say: '100 g of Arla Skyr is 250 kcal and 10 g protein [1].', actions: [{ how: 'do', name: 'log_food', food: 'Arla Skyr', amount: 100, unit: 'g', kcal: 250, protein: 10 }] })]),
+      now: f.c.now(), tz: TZ, lang: 'en', search: { searcher: async () => ({ passages: [{ n: 1, url: 'https://arla.dk', title: 'Arla Skyr', text: 'Product number 250. 61 kcal and 10 g protein per 100 g.' }], ms: 5 }), coachLeft: () => 0 },
+    });
+    if (!r.ok) throw new Error(r.error);
+    expect(f.e.allRecords().some((x) => x.kind === 'food')).toBe(false);
+    expect(r.answer.shown.text).not.toMatch(/250 kcal/);
+    expect(JSON.stringify(r.answer)).not.toMatch(/"kcal":250/);
   });
 
   it('a sentence that says a change is done waits until the change is saved (Codex, PR #176)', async () => {

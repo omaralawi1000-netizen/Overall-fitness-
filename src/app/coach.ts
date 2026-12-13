@@ -13,7 +13,7 @@ import { deviceTz } from '../engine/time';
 import { dryRun, mapOld, readOldBackup, readOldLocal, runImport } from '../engine/importOld';
 import { keepWhenUseful } from '../engine/storage';
 import { apply, check } from '../coach/actions';
-import type { CoachTurn, Offer } from '../coach/coach';
+import { withoutOfferLine, type CoachTurn, type Offer } from '../coach/coach';
 import { renderFacts } from '../coach/facts';
 import { claudeAsk } from '../coach/claude-web';
 import { feedbackFile, feedbackName, FEEDBACK_KEY, rate, type Rating } from '../coach/feedback';
@@ -192,10 +192,12 @@ function drawCo(m: Msg, anim = true) {
   const el = document.createElement('div');
   el.className = 'msg co'; el.dataset.id = m.id;
   fresh.delete(m.id);
+  // once Apply was tapped, the line saying nothing has changed yet is gone
+  const body = a.offer?.applied ? withoutOfferLine(stripDid(m.text, a.did.length)) : stripDid(m.text, a.did.length);
   const did = a.did.map((d) => `<div class="did${d.undone ? ' undone' : ''}${d.fresh ? ' new' : ''}"><i>${ICON.check}</i><span>${esc(d.label)}</span></div>`).join('');
   const src = (a.sources ?? []).map((s) => `<span class="src">${esc(s)}</span>`).join('')
     + (a.web?.src ?? []).map((s) => `<a class="src web" href="${esc(s.url)}" target="_blank" rel="noopener noreferrer"><b>${s.n}</b>${esc(siteOf(s.url))}</a>`).join('');
-  el.innerHTML = `<div class="card"><div class="txt">${fresh.has(m.id) ? words2(stripDid(m.text, a.did.length)) : cites(esc(stripDid(m.text, a.did.length)))}</div>${did}${src}${a.more ? `<div class="more">${esc(a.more)}</div>` : ''}</div>
+  el.innerHTML = `<div class="card"><div class="txt">${fresh.has(m.id) ? words2(body) : cites(esc(body))}</div>${did}${src}${a.more ? `<div class="more">${esc(a.more)}</div>` : ''}</div>
     <div class="tools">
       ${a.did.filter((d) => !d.undone).map((d) => `<button class="tbtn" data-undo="${esc(d.actionId)}">${t('undo')}</button>`).join('')}
       ${a.offer && !a.offer.applied ? `<button class="tbtn solid" data-apply>${t('apply')}: ${esc(a.offer.label)}</button>` : ''}

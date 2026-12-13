@@ -319,6 +319,16 @@ function couldNot(failed: Failed[], someDid: boolean, lang: 'en' | 'da'): string
  * - Every action passes the untrusted-input gate and the state check before anything is written.
  * - If a "do" fails, the model's text (written as if it worked) is never shown: the person gets a plain, true message.
  */
+/** the app's own line under an answer whose change waits on the Apply button; once the person taps it the line is no
+ *  longer true, so the page leaves it out (13 Dec preview run) */
+export const OFFER_LINES = {
+  en: { one: "I haven't changed anything yet. Tap the button below if you want it.", rest: 'Nothing else has changed yet. Tap the button below if you want the rest.' },
+  da: { one: 'Jeg har ikke ændret noget endnu. Tryk på knappen nedenfor, hvis du vil have det.', rest: 'Ellers har jeg ikke ændret noget endnu. Tryk på knappen nedenfor, hvis du vil have resten.' },
+};
+/** an answer's text once its Apply button was tapped: without the line that says nothing has changed yet */
+export const withoutOfferLine = (text: string) =>
+  Object.values(OFFER_LINES).flatMap((l) => [l.one, l.rest]).reduce((t, l) => t.replace(` ${l}`, '').replace(l, ''), text).trim();
+
 export async function finishTurn(e: Engine, reply: ModelReply, ctx: { personText: string; untrusted: boolean; sheet: FactSheet; now: number; tz: string; lang: 'en' | 'da'; pending?: Offer[]; lastDid?: Proposal['name'][]; askedFor?: Proposal['name'][];
   /** the answer's figures came from the web this turn: a food log becomes an Apply button he confirms (searchNote, Codex PR #176) */
   fromWeb?: boolean }): Promise<Shown> {
@@ -375,8 +385,8 @@ export async function finishTurn(e: Engine, reply: ModelReply, ctx: { personText
   const da = ctx.lang === 'da';
   // when another change did go through, the line speaks only for the rest (Codex, PR #176)
   const notYetLine = did.length
-    ? (offers.length ? (da ? 'Ellers har jeg ikke ændret noget endnu. Tryk på knappen nedenfor, hvis du vil have resten.' : "Nothing else has changed yet. Tap the button below if you want the rest.") : (da ? 'Ellers har jeg ikke ændret noget.' : 'Nothing else has changed.'))
-    : offers.length ? (da ? 'Jeg har ikke ændret noget endnu. Tryk på knappen nedenfor, hvis du vil have det.' : "I haven't changed anything yet. Tap the button below if you want it.") : (da ? 'Jeg har ikke ændret noget.' : "I haven't changed anything.");
+    ? (offers.length ? OFFER_LINES[da ? 'da' : 'en'].rest : (da ? 'Ellers har jeg ikke ændret noget.' : 'Nothing else has changed.'))
+    : offers.length ? OFFER_LINES[da ? 'da' : 'en'].one : (da ? 'Jeg har ikke ændret noget.' : "I haven't changed anything.");
   // with outside text the answer itself is what the person came for (a searched figure): keep it, minus the false claims
   const kept = notYet && ctx.untrusted ? withoutClaims(reply.say, did.map((d) => d.name)) : '';
   const text = !failed.length

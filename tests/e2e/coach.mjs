@@ -119,6 +119,8 @@ await shot('5-offer');
 await p.click('[data-apply]');
 await p.waitForSelector('[data-apply]', { state: 'detached' });
 check('Apply runs the offered change', await p.isVisible('.did >> text=185'));
+// the tick stays beside its line, never on a row of its own (13 Dec preview run)
+check('the tick sits beside the logged line', await p.$eval('.did', (d) => Math.abs(d.querySelector('i').getBoundingClientRect().top - d.querySelector('span').getBoundingClientRect().top) < 8));
 
 // 6a. an offer accepted in words retires its Apply button, so it can't be applied twice (Codex, PR #144)
 await p.fill('#say', 'push protein higher?');

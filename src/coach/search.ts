@@ -173,7 +173,7 @@ export function unsupportedNumbers(answer: string, o: { passages: Passage[]; sai
   const near = (n: number, step: number, list: number[]) => list.some((d) => Math.abs(d - n) <= step / 2 + 1e-9);
   const ok = new Set<(typeof found)[number]>();
   for (const x of found) {
-    const base = [...pass, ...sheet, ...saidNums].filter((b) => backs(b.kind, x.kind)).map((b) => b.n);
+    const base = [...pass.filter((b) => backs(b.kind, x.kind, true)), ...sheet, ...saidNums].filter((b) => backs(b.kind, x.kind)).map((b) => b.n);
     const scaled = base.flatMap((b) => counts.flatMap((k) => [b * k, b / k, ...bases.map((w) => (b * k) / w)]));
     if (x.amount || base.some((b) => r(b) === r(x.n)) || near(x.n, x.step, scaled)) ok.add(x);
   }
@@ -204,15 +204,42 @@ export function logBacked(a: { kcal: number; protein: number; amount: number; un
   const named = pass.filter((x) => x.kind === 'weight' && x.grams > 0).map((x) => x.grams);
   const bases = named.length ? named : [100];
   const fits = (value: number, kind: Kind) => said.some((x) => x.n === value && backs(x.kind, kind))
-    || pass.filter((x) => backs(x.kind, kind)).some((x) => bases.some((b) => Math.abs((x.n * a.amount) / b - value) <= 0.5 + 1e-9));
+    || pass.filter((x) => backs(x.kind, kind, true)).some((x) => bases.some((b) => Math.abs((x.n * a.amount) / b - value) <= 0.5 + 1e-9));
   return fits(a.kcal, 'kcal') && fits(a.protein, 'n:protein');
+}
+
+/**
+ * What a source the answer named keeps for the talk's next messages: its start (what the page is) and the text around
+ * every figure the answer took from it, so a follow-up still reads the 62 kcal it cited even when that sat past the
+ * start (13 Dec preview run: a cut at 600 characters lost it, and the next answer took the figure back). At most
+ * about 1,500 characters a source.
+ */
+export function keptText(passage: string, answer: string, cap = 1500): string {
+  const head = 300, around = 180;
+  const spans: [number, number][] = [[0, Math.min(head, passage.length)]];
+  for (const { n } of measured(answer.replace(/\[\d{1,2}\]/g, ' ')).filter((x) => x.n > 0 && x.n !== 1)) {
+    const forms = [...new Set([String(n), String(n).replace('.', ',')])].map((f) => f.replace('.', '\\.'));
+    for (const m of passage.matchAll(new RegExp(`(?<![\\d.,])(?:${forms.join('|')})(?!\\d|[.,]\\d)`, 'g'))) spans.push([Math.max(0, m.index! - around), Math.min(passage.length, m.index! + around)]);
+  }
+  spans.sort((a, b) => a[0] - b[0]);
+  const merged: [number, number][] = [];
+  for (const sp of spans) { const last = merged.at(-1); if (last && sp[0] <= last[1]) last[1] = Math.max(last[1], sp[1]); else merged.push([...sp]); }
+  let out = '';
+  for (const [a, b] of merged) {
+    const piece = (a > 0 ? '… ' : '') + passage.slice(a, b);
+    if (out.length + piece.length > cap) break;
+    out += piece;
+  }
+  return out + (merged.at(-1)![1] < passage.length ? ' …' : '');
 }
 
 /** what a figure measures; `n:protein`, `n:fat`… keep each nutrient apart, so fat can't back protein (Codex, PR #176) */
 type Kind = 'kcal' | 'kj' | 'weight' | 'other' | 'bare' | `n:${string}`;
 /** which figures can back a figure: calories only from calories, grams of a nutrient only from grams of that same
- *  nutrient, never from a serving weight; a bare number in a table ("Protein | 10") backs either */
-const backs = (from: Kind, to: Kind) => (to === 'kcal' || to.startsWith('n:') ? from === to || from === 'bare' : true);
+ *  nutrient, never from a serving weight. A table value is read through its label ("Protein | 10" is protein); a number
+ *  in a passage with no label is no nutrient evidence ("Product number 250" is no 250 kcal; Codex, PR #176). His own
+ *  bare numbers and his fact sheet still back */
+const backs = (from: Kind, to: Kind, web = false) => (to === 'kcal' || to.startsWith('n:') ? from === to || (from === 'bare' && !web) : true);
 /** which figures a sum or difference may combine: calories with calories, a nutrient with itself or with grams
  *  ("215 g target − 40 g protein = 175 g"), never two different nutrients */
 const joins = (a: Kind, x: Kind) => a === x || a === 'bare' || x === 'bare'
@@ -223,9 +250,10 @@ const nutrientName = (w: string): string => {
   return /^(?:mætte|saturat)/.test(x) ? 'saturated' : /^(?:fat|fedt)/.test(x) ? 'fat' : /^(?:carb|kulhydrat)/.test(x) ? 'carbs'
     : /^(?:sugar|sukker)/.test(x) ? 'sugar' : /^(?:fib|kostfib)/.test(x) ? 'fibre' : x;
 };
-// a table label right before the figure, with an optional basis between ("Protein pr. 100 g 10 gram", the Arla label)
-const NUTRIENT_BEFORE = /(?:(?:mættede?|saturated)\s+(?:fedt\w*|fat)|protein|fat|fedt|carbs?|carbohydrates?|kulhydrat\w*|sugars?|sukker\w*|fib(?:er|re)s?|kostfibre|salt|mættede?|saturates?)(?:\s+(?:pr\.?|per|pro)\s*100\s*(?:g|gram|ml))?[\s:|=]{0,4}$/iu;
-const KCAL_BEFORE = /(?:kcal|kalorie\w*|calories|energ(?:i|y))[\s:|=(),]{0,6}$/iu;
+// a table label right before the figure, with an optional basis between ("Protein pr. 100 g 10 gram", the Arla label),
+// markdown bold included ("**Calories**: 250")
+const NUTRIENT_BEFORE = /(?:(?:mættede?|saturated)\s+(?:fedt\w*|fat)|protein|fat|fedt|carbs?|carbohydrates?|kulhydrat\w*|sugars?|sukker\w*|fib(?:er|re)s?|kostfibre|salt|mættede?|saturates?)(?:\s+(?:pr\.?|per|pro)\s*100\s*(?:g|gram|ml))?(?:\s*\((?:g|gram)\))?[\s:|=*]{0,6}$/iu;
+const KCAL_BEFORE = /(?:kcal|kalorie\w*|calories|energ(?:i|y))[\s:|=(),*]{0,8}$/iu;
 const BASIS_BEFORE = /(?:per|pr\.?|pro|each|\/)\s*$/iu;
 
 /** the numbers in a text with what each one measures, read from the unit after it or the label before it */
@@ -236,12 +264,14 @@ function measured(t: string): { n: number; kind: Kind; grams: number; amount: bo
     const before = t.slice(Math.max(0, m.index! - 40), m.index!);
     const after = t.slice(m.index! + m[0].length);
     const unit = /^\s*(?:mg|µg|g|gram\w*|ml|dl|l|kg)(?!\p{L})/iu.exec(after);
+    let label: RegExpExecArray | null = null;
     const named = unit && (NUTRIENT_AFTER.exec(after.slice(unit[0].length)) ?? (!BASIS_BEFORE.test(before) ? NUTRIENT_BEFORE.exec(before) : null));
     const kind: Kind = /^\s*(?:kcal|kalorie\w*|calories)/iu.test(after) ? 'kcal'
       : /^\s*kj\b/iu.test(after) ? 'kj'
         : unit ? (named ? `n:${nutrientName(named[0].replace(/^\s*(?:of\s+)?/iu, ''))}` : 'weight')
           : /^\s*%/u.test(after) ? 'other'
-            : KCAL_BEFORE.test(before) ? 'kcal' : 'bare';
+            : KCAL_BEFORE.test(before) ? 'kcal'
+              : (label = BASIS_BEFORE.test(before) ? null : NUTRIENT_BEFORE.exec(before)) ? `n:${nutrientName(label[0])}` : 'bare';
     const year = Number.isInteger(n) && n >= 1900 && n <= 2100 && kind === 'bare';
     // a weight in grams or ml whatever unit it came in, so "per 1 kg" scales from 1,000 g (Codex, PR #176)
     const per = /^\s*(kg|l|dl|mg|µg)(?!\p{L})/iu.exec(after)?.[1].toLowerCase();

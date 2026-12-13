@@ -119,12 +119,19 @@ The plan and its tests: `docs/coach/MODELS-AND-SEARCH.md` §4 and §7 (route B, 
   uses a web figure becomes an Apply button and the answer stays; a change nobody asked for is dropped. A food log with
   web figures is always an Apply button, even when he named the amount, and its kcal and protein must equal a source figure
   scaled from the weight the source gives (per 100 g, per 200 g, per 1 kg) to the amount (`logBacked`). Each figure keeps
-  what it measures (kcal, one nutrient, a weight), so a serving weight or another nutrient never backs it.
-- **Follow-ups:** the sources the last search answer named stay in the talk; a later answer that cites one shows its
-  chip and is checked against it, while streaming too, and More checks the same way.
+  what it measures (kcal, one nutrient, a weight), so a serving weight or another nutrient never backs it. A table value
+  is read through its label ("Protein | 10", "**Calories**: 250"); a passage number with no label backs no nutrient.
+- **Follow-ups:** the sources the last search answer named stay in the talk, as their start plus the text around every
+  figure the answer took from them (`keptText`, about 1,500 characters at most); a later answer that cites one shows its
+  chip and is checked against it, while streaming too, and More checks the same way. The Coach is told to answer a
+  follow-up from kept sources instead of searching again. After Apply, the "I haven't changed anything yet" line goes.
 - **Checked:** live on the PC 13 Dec, 2 runs ($0.45, `docs/research/coach-search-app-2026-12-13/`): triggers right 12 of
   12, first words 2.3 s when he asks and 5.6 s when the Coach searches, about $0.05 a search turn, cites match chips.
-  Codex reviewed every push (11 rounds, 26 findings fixed, clean on the last commit).
+  Preview tried in a browser on the PC the same night (`docs/research/coach-search-preview-2026-12-13/`, $0.09): lookup
+  first words 3.4 s, the log came as an Apply button (150 g: 92 kcal, 15 g protein), Apply logged it, a normal question
+  didn't search. Fixed after it: the follow-up searched again (9 s) and took back a figure its source did say, because the
+  kept source was cut at 600 characters; the stale "tap the button" line; the tick on its own row.
+  Codex reviewed every push (12 rounds, 27 findings fixed).
 - **Why a relay:** Brave sends no CORS headers, so the page goes through `tools/search-relay/` (free Cloudflare Worker,
   holds no key, logs nothing). The phone app can call Brave directly later with the same `braveSearch`.
 - **Costs:** about $0.02 to $0.05 a search turn (Brave $0.005 a search inside its $5 monthly credit), counted in the spend
