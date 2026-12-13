@@ -5,7 +5,9 @@
 // a story shown once, binds every button to the exact thing it showed, and keeps a pressed pill for 4 s with Undo.
 //
 // Built 9 Dec as a feel test on the emulator: it runs on the made-up Thursday of tests/home/story.test.ts (feel.ts),
-// not on his data. Long-press the date for the next moment of the day; long-press You for Danish. Not approved.
+// not on his data. Since 13 Dec it opens on the phone's own time (today's date, the real sun, the sample stories at that
+// time of day); long-press the date for the next sample moment, and after the last one back to now; long-press You for
+// Danish. Not approved.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AppState, Image, PixelRatio, StyleSheet, View, useWindowDimensions, type TextLayoutEvent } from 'react-native';
 import Animated, {
@@ -24,7 +26,7 @@ import { haptic } from '../ui/haptics';
 import { Icon } from '../ui/Icon';
 import { Press } from '../ui/Press';
 import { HOME_GLASS, SIZE, setHomeGlass } from '../ui/theme';
-import { apply, dateLine, enter, facts, hourOf, MOMENTS, minutes, WHERE, type Clock, type World } from './feel';
+import { apply, dateLine, enter, facts, hourOf, MOMENTS, minutes, realNow, WHERE, type Clock, type World } from './feel';
 import { F, WALLPAPERS, type Tone } from './look';
 import { MELT_MS, Places, type NumPart, type NumRect, type PlacesHandle } from './Places';
 
@@ -59,14 +61,10 @@ function numSpec(n: NonNullable<Shown['num']>) {
 
 export function Home() {
   const lang = useShownLang();
-  const [at, setAt] = useState(() => {
-    // opens on the moment nearest the hour now, so the place's light is close to the real one
-    const h = new Date().getHours() * 60 + new Date().getMinutes();
-    let best = 0;
-    MOMENTS.forEach((m, i) => { if (((m.at % 1440) + 1440) % 1440 <= h) best = i; });
-    return best;
-  });
-  const [{ world, clock }, setStateRaw] = useState(() => enter(MOMENTS[at], Date.now()));
+  // opens on the phone's own time: the sample day's stories, today's date, the real sun (feel.ts realNow)
+  const [start] = useState(() => realNow(Date.now()));
+  const [at, setAt] = useState(start.at);
+  const [{ world, clock }, setStateRaw] = useState(() => ({ world: start.world, clock: start.clock }));
   const live = useRef({ world, clock });
   const setState = useCallback((next: { world: World; clock: Clock } | ((s: { world: World; clock: Clock }) => { world: World; clock: Clock })) => {
     live.current = typeof next === 'function' ? next(live.current) : next;
@@ -95,12 +93,13 @@ export function Home() {
     [world, clock, ms, lang, version],
   );
 
+  // long-press the date: the sample day's next moment; after the last one, back to the phone's own time
   const moveTo = useCallback((i: number) => {
-    const m = MOMENTS[i];
+    const now = realNow(Date.now());
     presenter.current = new Presenter();
     undos.current.clear();
-    setAt(i);
-    setState(enter(m, Date.now()));
+    setAt(i < 0 ? now.at : i);
+    setState(i < 0 ? { world: now.world, clock: now.clock } : enter(MOMENTS[i], Date.now()));
     setVersion((v) => v + 1);
     setMs(Date.now());
     setFlying(false);
@@ -160,7 +159,7 @@ export function Home() {
 
   return (
     <Page shown={shown} undoKind={shown.undo ? undos.current.get(shown.undo)?.kind : undefined} lang={lang} world={world} clock={clock} ms={ms} flying={flying} placesRef={placesRef} onPlace={onPlace}
-      onPress={press} onUndo={doUndo} onNext={() => moveTo((at + 1) % MOMENTS.length)}
+      onPress={press} onUndo={doUndo} onNext={() => moveTo(!clock.real && at + 1 >= MOMENTS.length ? -1 : (at + 1) % MOMENTS.length)}
       onLang={() => setShownLang(lang === 'en' ? 'da' : 'en')} />
   );
 }
@@ -193,9 +192,9 @@ function Page({ shown, undoKind, lang, world, clock, ms, flying, placesRef, onPl
   // the page: paused while a tab covers the home; the place and hour of the moment
   useEffect(() => { placesRef.current?.pause(!onHome); }, [onHome, placesRef]);
   const minute = Math.floor(minutes(clock, ms));
-  useEffect(() => { if (up) placesRef.current?.scene({ place: world.place, hour: hourOf(clock, Date.now()), ...WHERE }); },
+  useEffect(() => { if (up) placesRef.current?.scene({ place: world.place, hour: clock.real ? null : hourOf(clock, Date.now()), ...WHERE }); },
     [up, clock, world.place, placesRef]); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { if (up) placesRef.current?.scene({ hour: hourOf(clock, Date.now()) }); }, [up, minute]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (up) placesRef.current?.scene({ hour: clock.real ? null : hourOf(clock, Date.now()) }); }, [up, minute]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // the number: drawn by the page, sinking while the place flies
   const spec = flying || !shown.num ? null : numSpec(shown.num);

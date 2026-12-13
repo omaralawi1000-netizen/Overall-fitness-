@@ -27,8 +27,10 @@ export interface World {
   place: 'ba' | 'ci';
 }
 
-/** The clock: wall-clock minutes from a Monday (story.ts), moving in real time from where a moment set it. */
-export interface Clock { base: number; t0: number }
+/** The clock: wall-clock minutes from a Monday (story.ts), moving in real time from where a moment set it. `real`: the
+ *  clock is the phone's own time of day (the sample Thursday's stories, today's date, the real sun); a stepped-to moment
+ *  is not. */
+export interface Clock { base: number; t0: number; real?: boolean }
 export const minutes = (c: Clock, ms: number) => c.base + (ms - c.t0) / 60000;
 
 export interface Moment { name: string; at: number; world: World }
@@ -54,6 +56,21 @@ export function enter(m: Moment, ms: number): { world: World; clock: Clock } {
   const r = m.world.running;
   const world = r ? { ...m.world, running: { ...r, started: ms + r.started, last: ms + r.last, restUntil: r.restUntil == null ? undefined : ms + r.restUntil } } : m.world;
   return { world, clock: { base: m.at, t0: ms } };
+}
+
+/**
+ * Opens on the phone's own time (13 Dec, for the OnePlus feel test): the time of day now is laid on the sample Thursday
+ * (before 04:00 on its Friday, so after midnight stays after midnight), with the world of the latest moment at or
+ * before it. The stories are still the sample day's; the clock, the date line and the place's sun are real.
+ */
+export function realNow(ms: number): { world: World; clock: Clock; at: number } {
+  const d = new Date(ms);
+  const tod = d.getHours() * 60 + d.getMinutes() + d.getSeconds() / 60;
+  const base = d.getHours() < 4 ? T(FRI, 0) + tod : T(THU, 0) + tod;
+  let at = 0;
+  MOMENTS.forEach((m, i) => { if (m.at <= base) at = i; });
+  const { world } = enter(MOMENTS[at], ms);
+  return { world, clock: { base, t0: ms, real: true }, at };
 }
 
 /** The facts story.ts reads, from the world at this moment. */
@@ -124,6 +141,13 @@ const DAYS: Record<Lang, string[]> = {
 };
 /** The date line: "Thursday 10 Dec" / "Torsdag 10. dec." The demo week is the one of Thursday 10 December. */
 export function dateLine(c: Clock, ms: number, l: Lang): string {
+  if (c.real) {
+    const t = new Date(ms);
+    const wd = (t.getDay() + 6) % 7;
+    const mon = t.toLocaleString('en', { month: 'short' });
+    const monDa = ['jan.', 'feb.', 'mar.', 'apr.', 'maj', 'jun.', 'jul.', 'aug.', 'sep.', 'okt.', 'nov.', 'dec.'][t.getMonth()];
+    return l === 'en' ? `${DAYS.en[wd]} ${t.getDate()} ${mon}` : `${DAYS.da[wd]} ${t.getDate()}. ${monDa}`;
+  }
   const d = Math.floor(minutes(c, ms) / 1440);
   const n = 7 + d;
   return l === 'en' ? `${DAYS.en[d % 7]} ${n} Dec` : `${DAYS.da[d % 7]} ${n}. dec.`;
