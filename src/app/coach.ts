@@ -298,7 +298,7 @@ log.addEventListener('click', async (ev) => {
       a.offer.applied = true; a.did.push({ actionId: r.did.actionId, label: r.did.label, fresh: true });
       // matched by the offer itself, not by `last` (which a reload clears): a later "yes" must never apply it twice (Codex, PR #144)
       if (talk.pending.some((o) => o.id === a.offer!.id)) {
-        talk.pending = []; talk.lastDid = [a.offer.proposal.name];
+        talk.pending = []; talk.lastDid = [a.offer.proposal.name]; talk.lastDidIds = [r.did.actionId];
         const lt = talk.convo.at(-1); if (lt?.role === 'coach') lt.text += LANG === 'da' ? '\n\n(Personen trykkede Anvend.)' : '\n\n(The person tapped Apply.)';
       }
       keep(); redraw(m.id); dataLine();

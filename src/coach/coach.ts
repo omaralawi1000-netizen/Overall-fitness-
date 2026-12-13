@@ -7,7 +7,7 @@
  * {system, turns, schema}, and each provider adapter sends it its own way.
  */
 import type { Engine } from '../engine/engine';
-import { apply, check, didLines, readProposal, type Did, type FoodUnit, type Proposal } from './actions';
+import { apply, check, didLines, readProposal, type Did, type FoodUnit, type Meal, type Proposal } from './actions';
 import type { Tier } from './route';
 import { renderFacts, sheetNumbers, type FactSheet } from './facts';
 import { KNOWLEDGE, renderKnowledge, type Guideline } from './knowledge';
@@ -248,7 +248,7 @@ const opener = (verbs: string, passive: string) =>
  * "set it" counts only at the start of a sentence, so "how I'd set it up" and "days you logged it" are not claims.
  */
 const CLAIMS: [RegExp, Proposal['name'][]][] = [
-  [/\b(?:I(?:'ve| have)? (?:set|changed|updated|raised|lowered|increased|decreased)|(?:jeg har|har jeg) (?:sat|ændret|opdateret|hævet|sænket))\b|(?:^|[.!?]\s+|\b(?:done|ok|okay|klart|færdig),\s*)(?:set|changed|updated|raised|lowered|increased|decreased) (?:it|your|that|the)\b/im, ['set_target', 'fix_food', 'move_session']],
+  [/\b(?:I(?:'ve| have)? (?:set|changed|updated|raised|lowered|increased|decreased)|(?:jeg har|har jeg) (?:sat|ændret|opdateret|hævet|sænket))\b|(?:^|[.!?]\s+)(?:set|changed|updated|raised|lowered|increased|decreased) (?:it|that)\b|\b(?:done|ok|okay|klart|færdig),\s*(?:set|changed|updated|raised|lowered|increased|decreased) (?:it|your|that|the)\b/im, ['set_target', 'fix_food', 'move_session']],
   [/\b(?:I(?:'ve| have)? logged|(?:jeg har|har jeg) logget)\b|(?:^|[.!?]\s+|\b(?:done|ok|okay|klart|færdig),\s*)logged (?:it|your|that)\b/im, ['log_water', 'log_weight', 'log_food', 'fix_food']],
   [/\b(?:I(?:'ve| have)? (?:saved|noted|added)|(?:jeg har|har jeg) (?:gemt|noteret|tilføjet))\b|(?:^|[.!?]\s+|\b(?:done|ok|okay|klart|færdig),\s*)saved (?:it|your|that)\b/im, ['remember', 'log_water', 'log_weight', 'log_food']],
   [/\b(?:I(?:'ve| have)? (?:removed|deleted|forgot|forgotten|dropped)|(?:jeg har|har jeg) (?:slettet|fjernet|glemt))\b/im, ['forget']],
@@ -258,7 +258,7 @@ const CLAIMS: [RegExp, Proposal['name'][]][] = [
   // Sunday instead." and "Done: Full body A moves to Tuesday" with nothing moved
   [/(?:^|[.!?]\s+)(?:moved|flyttede|flyttet)\b/im, ['move_session']],
   [opener('logged|logget|loggede', 'logget|logged'), ['log_water', 'log_weight', 'log_food', 'fix_food']],
-  [/(?:^|[.!?]\s+)(?:set|updated|changed|raised|lowered|sat|ændret|opdateret|hævet|sænket)\b(?! (?:a|an|up)\b)/im, ['set_target', 'fix_food', 'move_session']],
+  [/(?:^|[.!?]\s+)(?:set|updated|changed|raised|lowered|sat|ændret|opdateret|hævet|sænket)\b(?! (?:a|an|up|your|the|yourself|it up)\b)/im, ['set_target', 'fix_food', 'move_session']],
   [opener('saved|noted|gemt|noteret', 'gemt|noteret'), ['remember', 'log_water', 'log_weight', 'log_food']],
   [/(?:^|[.!?]\s+)(?:removed|deleted|slettet|fjernet)\b/im, ['forget']],
   [/(?:^|[.!?]\s+)(?:fixed|corrected|rettet)\b/im, ['fix_food']],
@@ -272,17 +272,30 @@ export function unbackedClaims(say: string, did: Proposal['name'][]): string[] {
   return CLAIMS.filter(([re, kinds]) => re.test(say) && !kinds.some((k) => did.includes(k))).map(([re]) => say.match(re)![0].trim());
 }
 
-/** "add another 250", "also", "en til", "mere": more of the same, never a correction of the last entry */
-const ADDS = /(?<![\p{L}])(?:another|more|also|extra|again|plus|one more|en til|et til|mere|også|ekstra|igen)(?![\p{L}])/iu;
+/** "add another 250", "250 ml more", "også", "en til": more of the same, never a correction of the last entry ("more like
+ * 250" is a correction: GPT, PR #171) */
+const ADDS = /(?<![\p{L}])(?:another|also|extra|again|plus|(?:one|some|a bit|a little) more|add more|en til|et til|også|ekstra|igen|mere til)(?![\p{L}])|\d\s*\p{L}*\s+(?:more|mere)(?![\p{L}])/iu;
+/** words that say the last entry was wrong; a "no" counts only at the start ("I had coffee with no sugar" is a new log: GPT, PR #171) */
+const AMENDS = /^\s*(?:no|nope|wait|sorry|oops|nej|vent|undskyld)(?![\p{L}])|(?<![\p{L}])(?:actually|instead|i meant|meant to say|it was|that was|correction|rather|faktisk|i stedet|jeg mente|det var|hellere)(?![\p{L}])/iu;
+/** "eggs" and "2 boiled eggs" are the same food; "coffee" and "eggs" are not */
+const sameFood = (a: string, b: string) => { const w = (x: string) => new Set(x.toLowerCase().match(/\p{L}{3,}/gu) ?? []); const A = w(a); return [...w(b)].some((x) => A.has(x)); };
+/** the one meal the person named ("yesterday's breakfast"), for a log the AI sent with no meal (GPT, PR #171) */
+const MEALS_SAID: [Meal, RegExp][] = [['breakfast', /breakfast|morgenmad/iu], ['lunch', /lunch|frokost/iu], ['dinner', /dinner|supper|aftensmad/iu], ['snack', /snack|mellemmåltid/iu]];
+function mealSaid(text: string): Meal | undefined { const hit = MEALS_SAID.filter(([, re]) => re.test(text)); return hit.length === 1 ? hit[0][0] : undefined; }
+/** the sentence that names the food, else the whole text: "I just ate 2 eggs. Yesterday I skipped breakfast." is today (GPT, PR #171) */
+function sentenceOf(text: string, food: string): string {
+  const s = text.split(/(?<=[.!?\n])\s*/u).filter((x) => sameFood(x, food));
+  return s.length ? s.join(' ') : text;
+}
 /** a day word in the person's text: "yesterday's breakfast" is yesterday; "yesterday and today" is not guessed */
 const YESTERDAY = /(?<![\p{L}])(?:yesterday|last night|i går|igår|i aftes)(?![\p{L}])/iu;
 const TODAY = /(?<![\p{L}])(?:today|tonight|this (?:morning|afternoon|evening)|i dag|idag|i morges|i aften)(?![\p{L}])/iu;
 /** the unit the person gave a number in: "it was 150 g" (an amount in another unit can't be read as portions) */
 function unitSaid(text: string, amount: number): FoodUnit | undefined {
-  for (const m of text.matchAll(/(\d[\d.,]*)\s*(g|grams?|gram|ml|portions?|portioner|pieces?|stk|styk)(?![\p{L}])/giu)) {
+  for (const m of text.matchAll(/(\d[\d.,]*)\s*(g|gr|grams?|grammes?|gram|ml|millilit(?:er|re)s?|portions?|portioner|pieces?|stk|styk|stykker)(?![\p{L}])/giu)) {
     if (!numbersIn(m[1]).some((n) => Math.abs(n - amount) < 0.05)) continue;
     const u = m[2].toLowerCase();
-    return u === 'ml' ? 'ml' : u.startsWith('g') ? 'g' : u.startsWith('p') ? 'portion' : 'piece';
+    return u === 'ml' || u.startsWith('milli') ? 'ml' : u.startsWith('g') ? 'g' : u.startsWith('portion') ? 'portion' : 'piece';
   }
   return undefined;
 }
@@ -290,10 +303,13 @@ function unitSaid(text: string, amount: number): FoodUnit | undefined {
  * The entry a correction is about: what the newest Coach action of that kind wrote, when it still stands. "actually 250 ml"
  * after "log 500 ml" changes that entry instead of adding a second one (review, 10 Dec).
  */
-function corrected(e: Engine, name: Proposal['name']): string | undefined {
-  const a = [...e.actions()].reverse().find((x) => x.type === `coach.${name}`);
-  const id = a && !a.undoneBy ? a.changes[0]?.id : undefined;
-  return id && e.get(id) && !e.get(id)!.deleted ? id : undefined;
+function corrected(e: Engine, name: Proposal['name'], lastIds: string[], taken: Set<string>): string | undefined {
+  // only what this talk's last answer did, never another talk's newest entry (GPT, PR #171)
+  for (const a of e.actions().filter((x) => lastIds.includes(x.id) && x.type === `coach.${name}` && !x.undoneBy).reverse()) {
+    const id = a.changes[0]?.id;
+    if (id && !taken.has(id) && e.get(id) && !e.get(id)!.deleted) return id;
+  }
+  return undefined;
 }
 
 /** a reply that only accepts what was offered: "ja, gør det", "yes, do it", "ok please" */
@@ -327,12 +343,13 @@ function couldNot(failed: Failed[], someDid: boolean, lang: 'en' | 'da'): string
  * - Every action passes the untrusted-input gate and the state check before anything is written.
  * - If a "do" fails, the model's text (written as if it worked) is never shown: the person gets a plain, true message.
  */
-export async function finishTurn(e: Engine, reply: ModelReply, ctx: { personText: string; untrusted: boolean; sheet: FactSheet; now: number; tz: string; lang: 'en' | 'da'; pending?: Offer[]; lastDid?: Proposal['name'][]; askedFor?: Proposal['name'][] }): Promise<Shown> {
+export async function finishTurn(e: Engine, reply: ModelReply, ctx: { personText: string; untrusted: boolean; sheet: FactSheet; now: number; tz: string; lang: 'en' | 'da'; pending?: Offer[]; lastDid?: Proposal['name'][]; lastDidIds?: string[]; askedFor?: Proposal['name'][] }): Promise<Shown> {
   const refused: string[] = [];
   const did: Shown['did'] = [];
   const offers: Offer[] = [];
   const failed: Failed[] = [...(reply.brokenDo ?? [])];
   let downgraded = false;
+  const taken = new Set<string>();
   const turn = { userText: ctx.personText, untrusted: ctx.untrusted, sheet: sheetNumbers(ctx.sheet) };
   // the person said yes to an Apply button from the last turn in words: that exact change is what they agreed to (Codex, PR #81)
   const accepted = !ctx.untrusted && ACCEPT.test(ctx.personText) ? (ctx.pending ?? []) : [];
@@ -341,12 +358,23 @@ export async function finishTurn(e: Engine, reply: ModelReply, ctx: { personText
     const agreed = how === 'do' ? accepted.find((o) => o.proposal.name === p.name) : undefined;
     let proposal = agreed ? agreed.proposal : (p as Proposal);
     // the person's own words decide what the AI can't be trusted to carry: which entry a correction changes, the unit an
-    // amount was said in, and a food eaten yesterday
-    if (!agreed && how === 'do' && !ctx.untrusted) {
-      const fix = (proposal.name === 'log_water' || proposal.name === 'log_weight' || proposal.name === 'log_food') && corrects(proposal.name, ctx.personText, ctx.lastDid) && !ADDS.test(ctx.personText) ? corrected(e, proposal.name) : undefined;
-      if (fix && (proposal.name === 'log_water' || proposal.name === 'log_weight' || proposal.name === 'log_food')) proposal = { ...proposal, replaces: fix };
-      else if (proposal.name === 'log_food' && YESTERDAY.test(ctx.personText) && !TODAY.test(ctx.personText)) proposal = { ...proposal, yesterday: true };
-      if (proposal.name === 'fix_food') { const unit = unitSaid(ctx.personText, proposal.amount); if (unit) proposal = { ...proposal, unit }; }
+    // amount was said in, and a food eaten yesterday (offers too, so an Apply button carries the same: GPT, PR #171)
+    if (!agreed) {
+      const t = ctx.personText;
+      if (how === 'do' && !ctx.untrusted && (proposal.name === 'log_water' || proposal.name === 'log_weight' || proposal.name === 'log_food')
+        && corrects(proposal.name, t, ctx.lastDid) && AMENDS.test(t) && !ADDS.test(t)) {
+        const fix = corrected(e, proposal.name, ctx.lastDidIds ?? [], taken);
+        const old = fix ? e.get(fix) as unknown as { name?: string } : undefined;
+        // a food correction is about the same food ("no, 2 eggs"); a different food is a new log, never an overwrite
+        if (fix && (proposal.name !== 'log_food' || sameFood(old?.name ?? '', proposal.food))) { proposal = { ...proposal, replaces: fix }; taken.add(fix); }
+      }
+      if (proposal.name === 'log_food') {
+        const said = sentenceOf(t, proposal.food);
+        if (YESTERDAY.test(said) && !TODAY.test(said)) proposal = { ...proposal, yesterday: true };
+        const meal = proposal.meal ?? mealSaid(said);
+        if (meal) proposal = { ...proposal, meal };
+      }
+      if (proposal.name === 'fix_food') { const unit = unitSaid(t, proposal.amount); if (unit) proposal = { ...proposal, unit }; }
     }
     const g = gate(proposal, turn);
     // a rejected "do" leaves the model's text claiming it happened, so it counts as failed for what is shown (Codex, PR #81)
@@ -369,12 +397,14 @@ export async function finishTurn(e: Engine, reply: ModelReply, ctx: { personText
   // a "do" that became an Apply button: the text must not say it already happened (Codex, PR #81)
   // a claim no done action backs is never shown, also when the AI sent no action at all ("Logged it." with nothing saved:
   // review, 10 Dec; 0 false hits in 681 saved exam replies)
-  const claims = unbackedClaims(reply.say, did.map((d) => d.name)).length > 0;
+  // a correction that changed an entry backs "fixed" and "changed" too (GPT, PR #171)
+  const backed = did.flatMap((d) => (d.proposal as { replaces?: string }).replaces ? [d.name, 'fix_food' as const] : [d.name]);
+  const claims = unbackedClaims(reply.say, backed).length > 0;
   const da = ctx.lang === 'da';
   const text = failed.length ? couldNot(failed, did.length > 0, ctx.lang)
     : !claims ? reply.say
-    : downgraded && offers.length ? (da ? 'Jeg har ikke ændret noget endnu. Tryk på knappen nedenfor, hvis du vil have det.' : "I haven't changed anything yet. Tap the button below if you want it.")
     : did.length ? (da ? 'Kun en del gik igennem. Det, der blev ændret, står nedenfor.' : 'Only part of that went through. What did change is below.')
+    : downgraded && offers.length ? (da ? 'Jeg har ikke ændret noget endnu. Tryk på knappen nedenfor, hvis du vil have det.' : "I haven't changed anything yet. Tap the button below if you want it.")
     : (da ? 'Intet blev gemt denne gang. Sig det igen, så gør jeg det.' : "Nothing was saved that time. Say it again and I'll do it.");
   const doneLine = didLines(did, ctx.lang);
   const chips = (reply.sources ?? []).map((id) => KNOWLEDGE.find((g) => g.id === id)!).map((g) => ({ id: g.id, topic: g.topic, titles: g.sources.map((x) => `${x.title}, ${x.year}`) }));

@@ -223,7 +223,7 @@ export function check(p: Proposal, mode: Mode, o: { records: AnyRecord[]; now: n
         // "no, 2 eggs" sent as a new log: the entry just logged takes the new amount and estimate, on its own day and meal
         const f = o.records.find((r): r is FoodLog => r.id === p.replaces && r.kind === 'food' && !r.deleted);
         if (!f) return { ok: false, reason: 'the entry to correct is gone' };
-        const set = { name: p.food, portion, dataSource: 'estimate', estimated: true, nutrients: { kcal: p.kcal, protein: p.protein }, grams: p.unit === 'g' ? p.amount : null, ml: p.unit === 'ml' ? p.amount : null };
+        const set = { name: p.food, portion, dataSource: 'estimate', estimated: true, nutrients: { kcal: p.kcal, protein: p.protein }, grams: p.unit === 'g' ? p.amount : null, ml: p.unit === 'ml' ? p.amount : null, ...(p.yesterday ? { day: addDays(day, -1) } : {}), ...(p.meal ? { meal: p.meal } : {}) };
         return ok(false, `${da ? 'rettede' : 'changed'} ${p.food} ${fmt(f.portion.amount)} ${f.portion.unit === p.unit ? '' : `${unitWord(f.portion.unit, f.portion.amount, da)} `}→ ${fmt(p.amount)} ${unitWord(p.unit, p.amount, da)} ${estimate}`, [{ op: 'update', id: f.id, set }]);
       }
       // "yesterday's breakfast" goes on yesterday (review, 10 Dec); the person's words decide, never the AI
@@ -246,7 +246,8 @@ export function check(p: Proposal, mode: Mode, o: { records: AnyRecord[]; now: n
       const k = p.amount / base;
       const r1 = (n: number) => Math.round(n * 10) / 10;
       const nutrients = Object.fromEntries(Object.entries(f.nutrients).map(([n, v]) => [n, r1((v as number) * k)]));
-      const set = { portion: { ...f.portion, amount: r1(f.portion.amount * k) }, nutrients, ...(f.grams !== undefined ? { grams: r1(f.grams * k) } : {}), ...(f.ml !== undefined ? { ml: r1(f.ml * k) } : {}) };
+      // said in grams or ml: the entry is kept in that unit from now on, so nothing rounds to 0 portions (GPT, PR #171)
+      const set = { portion: unit === f.portion.unit ? { ...f.portion, amount: p.amount } : { amount: p.amount, unit }, nutrients, ...(f.grams !== undefined ? { grams: r1(f.grams * k) } : {}), ...(f.ml !== undefined ? { ml: r1(f.ml * k) } : {}) };
       return ok(false, `${da ? 'rettede' : 'changed'} ${f.name} ${fmt(base)} → ${fmt(p.amount)} ${unitWord(unit, p.amount, da)}`, [{ op: 'update', id: f.id, set }]);
     }
   }
