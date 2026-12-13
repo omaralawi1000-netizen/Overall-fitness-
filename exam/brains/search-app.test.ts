@@ -66,7 +66,7 @@ it('the built search on the real send path', async () => {
     const ms = Date.now() - t0;
     spent += sent.ok ? sent.answer.usd : sent.usd;
     const web = sent.ok ? sent.answer.web : undefined;
-    const row = { id: q.id, text: q.text, expect: q.expect, searchedBy: web?.by ?? 'none', ok: sent.ok, searchLineMs: searchAt, firstWordsMs: firstWords, wholeMs: ms,
+    const row = { id: q.id, text: q.text, expect: q.expect, searchedBy: web?.searches ? web.by : 'none', ok: sent.ok, searchLineMs: searchAt, firstWordsMs: firstWords, wholeMs: ms,
       usd: +(sent.ok ? sent.answer.usd : sent.usd).toFixed(4), queries: web?.queries ?? [], leftOut: web?.leftOut ?? [], failed: web?.failed,
       sources: web?.sources.map((s) => s.url) ?? [], answer: sent.ok ? sent.answer.shown.text : sent.error, did: sent.ok ? sent.answer.shown.did.map((d) => d.label) : [], offers: sent.ok ? sent.answer.shown.offers.map((o) => o.label) : [] };
     rows.push(row);

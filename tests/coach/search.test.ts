@@ -85,6 +85,13 @@ describe('every web figure is checked against the passages', () => {
     expect(unsupportedNumbers('100 g is 100 kcal [1].', label)).toEqual([100]);
     expect(unsupportedNumbers('A 100 g pot has 100 g protein [1].', label)).toEqual([100]);
     expect(unsupportedNumbers('It has 10 g protein and 61 kcal per 100 g [1].', { ...label, passages: [{ n: 1, url: 'u', title: '', text: 'Energi (kcal) 61\nProtein: 10 g\nper 100 g' }] })).toEqual([]);
+    // each nutrient stays itself: fat never backs protein; the Arla label's "Protein pr. 100 g 10 gram" backs 10 g protein
+    const three = { ...label, passages: [{ n: 1, url: 'u', title: '', text: '61 kcal, 10 g protein and 2 g fat per 100 g' }] };
+    expect(unsupportedNumbers('61 kcal and 2 g protein in 100 g [1].', three)).toEqual([2]);
+    expect(unsupportedNumbers('It has 2 g fat and 10 g protein [1].', three)).toEqual([]);
+    const arla = { ...label, passages: [{ n: 1, url: 'u', title: '', text: 'Protein pr. 100 g 10 gram\nSalt pr. 100 g 0,14 gram\nheraf mættede fedtsyrer pr. 100 g 0,1 gram' }] };
+    expect(unsupportedNumbers('Skyr har 10 g protein og 0,14 g salt pr. 100 g [1].', arla)).toEqual([]);
+    expect(unsupportedNumbers('Skyr har 0,14 g protein pr. 100 g [1].', arla)).toEqual([0.14]);
     expect(unsupportedNumbers('Two 200 g pots are 304 kcal [1].', { ...label, passages: [{ n: 1, url: 'u', title: '', text: 'Energi pr. 100 g 320 kJ / 76 kcal' }] })).toEqual([]);
     // English "to" is no count: a doubled figure doesn't hide behind it (Codex, PR #176); the Danish "to kopper" still is
     const skyr = { passages: [{ n: 1, url: 'https://arla.dk', title: '', text: 'Arla Skyr: 61 kcal per 100 g.' }], said: '', sheet: [] };
@@ -200,6 +207,30 @@ describe('a search turn through the send path', () => {
     // only the named source stays in the talk, cut short, and the talk stays fenced from here on
     expect(talk.untrusted).toBe(true);
     expect(talk.convo[0].untrusted?.text).toMatch(/^Web sources the answer named\.\n\[1\] https:\/\/www\.arla\.dk\/skyr/);
+  });
+
+  it('a follow-up that names a kept source shows its link, with no new search (Codex, PR #176)', async () => {
+    const f = await person();
+    const q: string[] = [];
+    const talk = newTalk();
+    const first = await send(f.e, talk, 'Look up how much protein is in Arla Skyr naturel per 100 g.', {
+      ask: replyAsk([async () => ({ say: 'Arla Skyr naturel has 10 g protein per 100 g [1].', actions: [] })]),
+      now: f.c.now(), tz: TZ, lang: 'en', search: { searcher: searcher(q), coachLeft: () => 0 },
+    });
+    expect(first.ok).toBe(true);
+    const r = await send(f.e, talk, 'Where did that number come from?', {
+      ask: replyAsk([async () => ({ say: 'That figure comes from the Arla label [1].', actions: [] })]),
+      now: f.c.now(), tz: TZ, lang: 'en', search: { searcher: searcher(q), coachLeft: () => 0 },
+    });
+    if (!r.ok) throw new Error(r.error);
+    expect(q.length).toBe(1);
+    expect(r.answer.shown.text).toBe('That figure comes from the Arla label [1].');
+    expect(r.answer.web).toMatchObject({ searches: 0, queries: [], sources: [{ n: 1, url: 'https://www.arla.dk/skyr' }] });
+    // a mark with no kept source behind it still goes
+    const none = await send(f.e, newTalk(), 'Where did that number come from?', {
+      ask: replyAsk([async () => ({ say: 'From the label [1].', actions: [] })]), now: f.c.now(), tz: TZ, lang: 'en',
+    });
+    expect(none.ok && none.answer.shown.text).toBe('From the label [1].');
   });
 
   it('the Coach starts a search itself only while the daily cap allows; its passages join the turn for a retry', async () => {

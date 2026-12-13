@@ -134,7 +134,7 @@ export const citedIn = (text: string): number[] => [...new Set([...text.matchAll
 const DANISH_WORDS = /(?<!\p{L})(?:og|er|det|du|har|ikke|på|af|med|jeg|dig|din|dit|til|kan|skal|om)(?!\p{L})/gu;
 const NUMBER_WORDS: Record<string, number> = { two: 2, three: 3, four: 4, five: 5, six: 6, to: 2, tre: 3, fire: 4, fem: 5, seks: 6, half: 0.5, halv: 0.5, both: 2, begge: 2, double: 2, dobbelt: 2 };
 /** a nutrient right after a "g": "20 g protein" is a figure to check, "300 g skyr" is an amount the Coach suggests */
-const NUTRIENT_AFTER = /^\s*(?:of\s+)?(?:protein|fat|fedt|carbs?|kulhydrat\w*|sugar|sukker|fibers?|fibre|kostfibre|salt|mættet)/iu;
+const NUTRIENT_AFTER = /^[ \t]*(?:of[ \t]+)?(?:protein|fat|fedt|carbs?|kulhydrat\w*|sugar|sukker|fibers?|fibre|kostfibre|salt|mættet|saturat\w*)/iu;
 
 /**
  * Numbers in an answer that neither the passages, the person's own words nor their fact sheet back up (plan §4 step 3):
@@ -160,7 +160,7 @@ export function unsupportedNumbers(answer: string, o: { passages: Passage[]; sai
   const sheet = o.sheet.map((n) => ({ n, kind: 'bare' as Kind }));
   const said = saidNums.map((x) => x.n);
   const found = measured(text).map((x) => ({ ...x, step: x.n < 1 ? 0.01 : x.decimal ? 0.1 : 1 }))
-    .filter((x) => (x.n > 1 || x.kind === 'kcal' || x.kind === 'nutrient') && !x.year);
+    .filter((x) => (x.n > 1 || x.kind === 'kcal' || x.kind.startsWith('n:')) && !x.year);
   const single = [...said, ...wordNumbers(text), ...found.filter((x) => x.amount).map((x) => x.n)].filter((k) => k > 0);
   // "two 200 g pots" is 400 g: a small count times an amount
   const counts = [...single, ...single.filter((k) => Number.isInteger(k) && k <= 10).flatMap((k) => single.filter((j) => j >= 10).map((j) => k * j))];
@@ -177,22 +177,30 @@ export function unsupportedNumbers(answer: string, o: { passages: Passage[]; sai
     const shown = [...ok];
     for (const x of found) {
       if (ok.has(x)) continue;
-      const same = shown.filter((a) => group(a.kind) === group(x.kind) || a.kind === 'bare').map((a) => a.n);
+      const same = shown.filter((a) => joins(a.kind, x.kind)).map((a) => a.n);
       if (same.some((a) => same.some((b) => a !== b && (Math.abs(a - b - x.n) <= x.step / 2 + 1e-9 || Math.abs(a + b - x.n) <= x.step / 2 + 1e-9)))) ok.add(x);
     }
   }
   return [...new Set(found.filter((x) => !ok.has(x)).map((x) => x.n))];
 }
 
-type Kind = 'kcal' | 'kj' | 'nutrient' | 'weight' | 'other' | 'bare';
-const group = (k: Kind) => (k === 'nutrient' || k === 'weight' ? 'g' : k);
-/** which figures can back a figure: calories only from calories, grams of a nutrient only from grams of a nutrient, never
- *  from a serving weight; a bare number in a table ("Protein | 10") backs either */
-const backs = (from: Kind, to: Kind) =>
-  to === 'kcal' ? from === 'kcal' || from === 'bare'
-    : to === 'nutrient' ? from === 'nutrient' || from === 'bare'
-      : true;
-const NUTRIENT_BEFORE = /(?:protein|fat|fedt|carbs?|carbohydrates?|kulhydrat\w*|sugars?|sukker\w*|fib(?:er|re)s?|kostfibre|salt|mættede?|saturates?)[\s:|=]{0,4}$/iu;
+/** what a figure measures; `n:protein`, `n:fat`… keep each nutrient apart, so fat can't back protein (Codex, PR #176) */
+type Kind = 'kcal' | 'kj' | 'weight' | 'other' | 'bare' | `n:${string}`;
+/** which figures can back a figure: calories only from calories, grams of a nutrient only from grams of that same
+ *  nutrient, never from a serving weight; a bare number in a table ("Protein | 10") backs either */
+const backs = (from: Kind, to: Kind) => (to === 'kcal' || to.startsWith('n:') ? from === to || from === 'bare' : true);
+/** which figures a sum or difference may combine: calories with calories, a nutrient with itself or with grams
+ *  ("215 g target − 40 g protein = 175 g"), never two different nutrients */
+const joins = (a: Kind, x: Kind) => a === x || a === 'bare' || x === 'bare'
+  || (a === 'weight' && x.startsWith('n:')) || (x === 'weight' && a.startsWith('n:'));
+/** a nutrient's one name, in English or Danish */
+const nutrientName = (w: string): string => {
+  const x = /\p{L}+/u.exec(w.toLowerCase())?.[0] ?? '';
+  return /^(?:mætte|saturat)/.test(x) ? 'saturated' : /^(?:fat|fedt)/.test(x) ? 'fat' : /^(?:carb|kulhydrat)/.test(x) ? 'carbs'
+    : /^(?:sugar|sukker)/.test(x) ? 'sugar' : /^(?:fib|kostfib)/.test(x) ? 'fibre' : x;
+};
+// a table label right before the figure, with an optional basis between ("Protein pr. 100 g 10 gram", the Arla label)
+const NUTRIENT_BEFORE = /(?:(?:mættede?|saturated)\s+(?:fedt\w*|fat)|protein|fat|fedt|carbs?|carbohydrates?|kulhydrat\w*|sugars?|sukker\w*|fib(?:er|re)s?|kostfibre|salt|mættede?|saturates?)(?:\s+(?:pr\.?|per|pro)\s*100\s*(?:g|gram|ml))?[\s:|=]{0,4}$/iu;
 const KCAL_BEFORE = /(?:kcal|kalorie\w*|calories|energ(?:i|y))[\s:|=(),]{0,6}$/iu;
 const BASIS_BEFORE = /(?:per|pr\.?|pro|each|\/)\s*$/iu;
 
@@ -204,10 +212,10 @@ function measured(t: string): { n: number; kind: Kind; amount: boolean; decimal:
     const before = t.slice(Math.max(0, m.index! - 40), m.index!);
     const after = t.slice(m.index! + m[0].length);
     const unit = /^\s*(?:mg|µg|g|gram\w*|ml|dl|l|kg)(?!\p{L})/iu.exec(after);
-    const nutrientAfter = !!unit && NUTRIENT_AFTER.test(after.slice(unit[0].length));
+    const named = unit && (NUTRIENT_AFTER.exec(after.slice(unit[0].length)) ?? (!BASIS_BEFORE.test(before) ? NUTRIENT_BEFORE.exec(before) : null));
     const kind: Kind = /^\s*(?:kcal|kalorie\w*|calories)/iu.test(after) ? 'kcal'
       : /^\s*kj\b/iu.test(after) ? 'kj'
-        : unit ? (nutrientAfter || (!BASIS_BEFORE.test(before) && NUTRIENT_BEFORE.test(before)) ? 'nutrient' : 'weight')
+        : unit ? (named ? `n:${nutrientName(named[0].replace(/^\s*(?:of\s+)?/iu, ''))}` : 'weight')
           : /^\s*%/u.test(after) ? 'other'
             : KCAL_BEFORE.test(before) ? 'kcal' : 'bare';
     const year = Number.isInteger(n) && n >= 1900 && n <= 2100 && kind === 'bare';

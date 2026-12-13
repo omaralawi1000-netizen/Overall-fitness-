@@ -39,6 +39,8 @@ export interface Talk {
   untrusted: boolean;
   /** the last answer asked how much food it was: the next food log is what the person asked for (askAmountFirst) */
   askedAmount?: boolean;
+  /** the web sources the last search answer named, numbered as shown: a follow-up that cites one gets its link back (Codex, PR #176) */
+  sources?: Passage[];
 }
 export const newTalk = (): Talk => ({ convo: [], history: [], pending: [], lastDid: [], untrusted: false });
 
@@ -173,7 +175,11 @@ export async function send(e: Engine, talk: Talk, text: string, o: SendOptions):
   const opts = { voice: o.voice, rules: brainRules(brain), leanCards: brain.cards === 'lean' };
   let req = coachRequest(sheet, convo, opts);
 
-  const has = (n: number) => !!web?.passages.some((p) => p.n === n);
+  // a [n] in the answer names this turn's passages, or, on a turn that didn't search, the sources the talk kept
+  const retained = talk.sources ?? [];
+  const pool = () => (web?.passages.length ? web.passages : retained);
+  const has = (n: number) => pool().some((p) => p.n === n);
+  const cites = !!web || retained.length > 0;
   const withheld = withheldNumbers(sheet);
   // the answer's words as they come: whole sentences, and on a search turn only those whose figures the passages back
   // a message about pain or a stop sign waits for the live checks before anything shows: a rejected answer never reads first (Codex, PR #176)
@@ -181,7 +187,7 @@ export async function send(e: Engine, talk: Talk, text: string, o: SendOptions):
     // a figure FACTS say never to quote stays off the screen while it streams too, not only after the check (Codex, PR #176)
     // and a sentence that says a change is done waits for the change to be checked and saved (Codex, PR #176)
     const shown = sentences(s, false).filter((x) => !quotesWithheld(x, withheld) && !unbackedClaims(x, []).length && (!web?.searches || !unsupportedNumbers(x, { passages: web.passages, said: text, sheet: nums }).length));
-    if (shown.length) o.onSay!(web ? renumberCites(shown.join(' '), has).text : shown.join(' '));
+    if (shown.length) o.onSay!(cites ? renumberCites(shown.join(' '), has).text : shown.join(' '));
   });
   const tools: TurnTools = { ...(onSay ? { onSay } : {}), ...(web ? { search: { note: searchNote(asked, !!first), run: runSearch, left: () => web.searches < (asked ? SEARCH_LIMITS.searches : Math.min(SEARCH_LIMITS.searches, coachAllowed)) && usd < SEARCH_LIMITS.usd } } : {}) };
   const first1 = await o.ask(brain.model, req, effort, tools);
@@ -226,11 +232,11 @@ export async function send(e: Engine, talk: Talk, text: string, o: SendOptions):
   // the sources the answer named, renumbered 1, 2… as the person sees them (the live words used the same order); only
   // these stay in the talk, not every passage
   let cited: Passage[] = [];
-  if (web) {
+  if (cites) {
     const r = renumberCites(shown.text, has);
     shown.text = r.text;
-    cited = r.order.map((n, i) => ({ ...web.passages.find((p) => p.n === n)!, n: i + 1 }));
-    web.sources = cited;
+    cited = r.order.map((n, i) => ({ ...pool().find((p) => p.n === n)!, n: i + 1 }));
+    if (web) web.sources = searched ? cited : [];
   }
   const kept = web && searched ? [...talk.convo, { role: 'person' as const, text, untrusted: { source: 'web' as const, text: cited.length ? `Web sources the answer named.\n${renderPassages(cited.map((p) => ({ ...p, text: p.text.slice(0, 600) })))}` : `Web search (${web.queries.join(', ')}): nothing the answer used.` } }] : convo;
   talk.askedAmount = amount.asked;
@@ -239,7 +245,10 @@ export async function send(e: Engine, talk: Talk, text: string, o: SendOptions):
   talk.untrusted = untrusted;
   talk.pending = shown.offers;
   talk.lastDid = shown.did.map((d) => d.name);
-  const webOut = web && web.searches ? { by: web.by, queries: web.queries, searches: web.searches, sources: web.sources, leftOut: web.leftOut, passages: web.passages, ...(web.failed ? { failed: web.failed } : {}) } : undefined;
+  if (searched && cited.length) talk.sources = cited.map((p) => ({ ...p, text: p.text.slice(0, 600) }));
+  // a follow-up that names a kept source shows its link, with no search behind it (searches 0)
+  const webOut: WebUse | undefined = web && web.searches ? { by: web.by, queries: web.queries, searches: web.searches, sources: web.sources, leftOut: web.leftOut, passages: web.passages, ...(web.failed ? { failed: web.failed } : {}) }
+    : !searched && cited.length ? { by: 'coach', queries: [], searches: 0, sources: cited, leftOut: [], passages: [] } : undefined;
   return { ok: true, answer: { shown, tier, model: brain.model, sheet, slips: g.slips.map((s) => s.id), retried: g.retried, fellBack: g.fellBack, usd, ms, ...(webOut ? { web: webOut } : {}) } };
 }
 
