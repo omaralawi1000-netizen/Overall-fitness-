@@ -15,6 +15,44 @@ Problems found:
 - Gemini: set and working (checked 27 Oct after Omar switched the environment). There is no GEMINI_API_KEY variable; the environment injects the key as the x-goog-api-key header on requests to generativelanguage.googleapis.com, so send requests without a key. A test call to gemini-3.8-flash answered. Note: gemini-2.5-flash now returns 404 ("no longer available to new users"), so use gemini-3.8-flash.
 - Downloading release assets: `gh release download` fails (GraphQL is blocked in cloud sessions). Use the REST API: `gh api -H "Accept: application/octet-stream" repos/omaralawi1000-netizen/Overall-fitness-/releases/assets/<id>`.
 
+## Session: the number's readability, rounds 2 to 4 (9 Dec 2026, day; Opus 5.5): parked by Omar
+- Omar, 16:56: "I don't know why you're doing this. This is the design. It's not for now." The home's number work is parked
+  until he asks. Nothing went on his phone.
+- Built on this branch, each to the plan thread's DESIGN.md 9.6 commits (m3d97w): every in-front place takes the full lift;
+  the horizon haze moves away from the ink (paling under navy at most 0.30, deepening under white at most 0.40) and lies on
+  the land only, with no ease onto the sky (4873af2; the 40 dp ease drew a halo along slopes); a split takes haze only
+  under one ink; a label word over mid-tone sky may take 0.12. Omar's "B" (number behind the land at the volcano and the
+  city, in front elsewhere) is in `docs/taste-log.md`.
+- Last full sweep (before the last two rule changes, 179,712 readings at 411×914): 2,300 under the pass, mostly Iceland splits, the beech's
+  twilight label and the bridge's Milky Way label. The sweep on the final rule (4873af2) was stopped when he parked it, so
+  there are no counts for it. Spot readings of the four named misses: Faroe "kg" 2.91, Iceland "5" 2.95, bridge
+  "gentagelser" 4.41 (all in point 8's look-at band), beech "target" still under in its mist.
+- Open look call (not asked yet, parked): Faroe at dusk. A = readable, but the cliff gets a grey wash and a glow round
+  "5"; B = untouched picture, "kg" 1.15. Frames in the shared folder: `y-2.png`, `y-2-untreated.png`,
+  `faroe-dusk-either-or.jpg`. The check's `bare` option draws a spec untreated (eddfb98).
+- To resume: run the counting sweep on the head of this branch (below-floor count, look-at band, worst frame per place),
+  then the 360/412/865 dp dense pass, the emulator sweep and one judge round.
+
+## Session: the number's readability rule built and swept (9 Dec 2026, early morning; Opus 5.5)
+- Built DESIGN.md 9.6 into the home (solid inks, measured per glyph with the ink hidden, least veil, hard cut) and ran the
+  all-places sweep it asks for: 134,784 checks, none below the pass, but three kinds of defect that placement can't fix
+  (a moon or light behind one glyph flips the number to a heavy navy glow; twilight sky makes the label's veil show;
+  the Faroe cliff hides "kg"). Details and counts: `docs/native-app.md` "Third pass".
+- Next: a decision on those three (rule change), then the worst frames on his phone.
+
+## Session: the home built as a feel test (9 Dec 2026; Opus 5.5)
+- Built the native home from DESIGN.md section 9 on the PC emulator (not his phone), on the test Thursday, after merging the presenter core (751940a). All 10 moments checked against the frames, text measured at the largest font in English and Danish, one design-judge round (6/10) and its two must-fixes applied. Details, frame time and what is still wrong: `docs/native-app.md` "The home of DESIGN.md 9, built as a feel test".
+- Next: his feel on the phone, once he releases it; first the number's legibility over mid-tone places (a design call).
+
+## Session: the home, checked (8 Dec 2026; Opus 5.5)
+- Omar: "You can take a look and see if everything checks out yourself. Continue until you really need me. Do this properly." Checked against his words and by outside judges (design judge 6.5, GPT 7.2 → 7.6, frames 8.5). The rules are now code: `src/home/story.ts` with 42 replayed cases in `tests/home/story.test.ts`; DESIGN.md (merged in from the design-rules branch) rewritten: glass follows the light, the bar, and section 9 the home's stories. Frames redrawn from the code. Write-up: `docs/research/home-plan-2026-12-06.md` "The 8 Dec check".
+- Next: the native home built on the PC emulator from section 9 (not on his phone), then his feel on the phone.
+
+## Session: the home, planned (6 Dec 2026, evening; Opus 5.5)
+- Omar, on home concept 11: "If you take a look at it yourself, you probably think this is bad. You need to plan this out properly." A fresh thread looked at 11 element by element, then planned the home from his day before drawing: every moment answers one question; the line, the number and the pill come only with a reason, leave on their own and never repeat each other; the place, date, bar, Coach button and You glyph always stay. Seven moments drawn over Places, two either/or choices for him (glass by day; does the bar leave after midnight). `docs/research/home-plan-2026-12-06.md`, page https://claude.ai/artifact/RSAW5Xn9xrQ2iAK5cDTqHs.
+- Checks: GPT 7.8, 8.1, 7.9 (notes applied each round), design judge 7.4 before fixes, Claude 8.5. Nothing built.
+- Next: his two answers, then DESIGN.md §9 (PR #159) rewritten from the plan and the home built as a feel test.
+
 ## Session: the real React Native app, stage 1 (3 Dec 2026; Opus 5.5)
 - Omar: "Yes, set up everything properly ... very, very polished ... exceptional with the best animations." Plan, decisions and stages: `docs/native-app.md`. Branch `claude/project-thread-4a38b8`, in its own worktree so the native test thread's checkout is untouched.
 - Built: the Expo app in `src/native/` (placeholder screen, labelled; no look), `Press`, `Glass`, `Sheet` and `FrameMeter` in `src/native/ui/`, Apple's motion physics rebuilt from the library's measured numbers in `src/motion/` (14 tests; the stepped playful spring overshoots 24.0 %, as measured on apple.com), and `tools/native-app/run.bat` (double-click; builds on D:).

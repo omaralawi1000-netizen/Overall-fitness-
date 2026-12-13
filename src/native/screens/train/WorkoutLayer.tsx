@@ -371,7 +371,7 @@ export function WorkoutLayer() {
         <Backdrop look={look} />
         {/* the sharp picture sits a header higher than on the home, so its sun is under the status bar and never behind
             a button, and the mountains still reach the bottom */}
-        {/* the fade is on a view, never on the Image itself (an animated Image froze the app: see home/Wallpaper.tsx) */}
+        {/* the fade is on a view, never on the Image itself (an animated Image froze the app on the OnePlus, 13 Dec: docs/native-app.md) */}
         <Animated.View style={[{ position: 'absolute', left: 0, top: -headH, width: W, height: H + headH }, sharp]}>
           <Image source={WALLPAPERS[look.sky].sharp} resizeMode="cover" style={{ width: '100%', height: '100%' }} />
         </Animated.View>

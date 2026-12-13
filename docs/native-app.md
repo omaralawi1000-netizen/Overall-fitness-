@@ -92,6 +92,40 @@ My pick before he feels them: B's idea with A's calm, so the hero changes throug
 - Fixes: the page is paused while the widgets cover it (its animation frames wait in a queue; with the widgets up it draws nothing), and it draws at 2.5 pixels per point at most (19 ms median, the same as Places off). Watch for "soft".
 - The glass's live blur was the rest: 18 ms median and 20% late frames with it, 12 ms and 3% with the blur switched off (20:43). So the home's panes now show painted frost (`src/native/home/frost.tsx`): a blurred copy of the wallpaper, placed where the real one is behind each pane and moving with it. A switch (hold the brief) brings the live blur back to compare.
 
+**Today's number inside the place (6 Dec evening, technical prep for the new home; look not decided).** The leading home
+concept stands the day's number inside the Places picture, behind the skyline. Findings:
+- **A cut-out on top can't do it.** The page moves its picture every frame: a 2.5 % breathing zoom about the horizon
+  (about three minutes a cycle), a drift of up to 1.8 % across, and a march through the depth map that moves near things
+  more than far ones; then flights between places. A still land cut-out laid over the WebView slides off the skyline by
+  tens of pixels, and sending the page's motion to the app every frame would cost the bridge.
+- **So the page draws it.** `src/native/plugins/placesHome.js` (named `placesNumber.js` until 9 Dec) is a text patch that `withPlaces.js` applies when it
+  copies the page into the app (his wallpaper folder is never changed; if the page changes so the patch no longer fits,
+  the build copies it as it is and says so). The finishing pass draws the text at each pixel's own line of sight into
+  the picture (the same `iA` the land is drawn from), so it can't slip, whatever the drift, zoom, scroll or flight.
+  It shows only where the place's own sky mask says sky; places with no sky (the beech forest) use the depth map, the
+  text standing at a depth (`z`). It goes in before the weather, motes, mist, night floor and film grade, so those fall
+  on it. All 16 texture units are taken, so it borrows unit 11 (the night plate, which only the scene pass reads) for
+  that one draw and gives it back.
+- **The app's handle (9 Dec, for the home of DESIGN.md 9):** `await window.__num({ parts: [{ t: '64' }, { u: 'kg' }], label, px, left })`
+  or `window.__num(null)`. The number is left-aligned at `left` with its 15.5 px label and chevron above it, 168 px
+  (durations 150) in Geist ExtraLight, units at 17 % in Regular, top-aligned, its foot `sink` (18 %) behind a per-place
+  skyline table measured from the masks. It rises from behind the land on the calm spring and sinks when it leaves (a new
+  number waits for the old one to sink); changed digits roll. Its ink is read off the picture behind it once a second
+  (dark on a bright sky, white otherwise, with a margin so a cloud doesn't flip it) with a soft glow of the opposite
+  colour, and posted to the app (`numInk`), with where it stands on screen (`numRect`) so the app can lay a button over it.
+  `window.__frost(y)` blurs the place more and more from `y` (0 top, 1 bottom) down, from the scene's own mip levels, on
+  the same spring; `window.__scene({ place, hour })` picks the place and the hour; `window.__step(by)` moves one place.
+- **All 13 places checked** (headless, his page): day drifted fully left, dusk fully right, night; clean edges behind
+  hills, peaks, cliffs, glaciers and the city's towers (`docs/research/places-stills-2026-12-06/number-in-place-test-*`).
+  On the phone build it works in the app on the emulator too (`number-in-app-emulator.jpg`).
+- **Cost:** on the PC GPU at the phone's size (1080 × 2340), 2.0 ms a frame with and without, within noise, in four
+  places. The emulator can't judge smoothness (12 to 16 fps for the page with or without, its GPU is emulated); it
+  needs one gfxinfo run on his phone, like the 3 Dec measurements above. Expected cost there: one texture read over a
+  small rectangle, nothing else.
+- **Known limits:** the number covers anything drawn in the sky (clouds, stars, the barley field's wind turbines), and
+  the lakes don't mirror it (that would need it in the scene pass). The colour, size, weight and font are the design's
+  call; a plain white goes faint against a bright sunset sky.
+
 ## How the app is put together (from 6 Dec)
 Omar, 6 Dec: "Can't you just build the whole app? ... I don't want to keep correcting you", then "Don't do everything in one thread." So the app is built in parts, one thread each, and one thread (the assembler) puts them together and is the only one that installs on his phone.
 
@@ -688,3 +722,94 @@ would. Every item is something you can see; the remake is done when none of them
 
 Not judged here: smoothness and blur (the emulator runs at 60 Hz and draws blur differently; those are judged on his
 phone).
+
+## The home of DESIGN.md 9, built as a feel test (9 Dec, emulator only)
+Built on the PC emulator from section 9, on the test Thursday (`src/home/thursday.ts`), not on his phone and with no look
+approved. `src/home/story.ts` decides what shows; one presenter (`src/home/present.ts`) owns the "shown once" hold and
+binds each button to one occurrence (`set:<workout>:<set id>`, `rest:<workout>:<after set id>`, the day's meal) with
+its own Undo.
+- **Files:** `src/native/home/Home.tsx` (the page: date, line, You, the number's tap area, the pill, the frost and the
+  glass), `feel.ts` (the demo world and its 10 moments), `Places.tsx` (the WebView and its calls), the number and frost
+  drawn inside his Places page by `src/native/plugins/placesHome.js`, `src/home/lines.ts` (a line that won't fit drops
+  its last sentence, never cuts one), the Health tab's first page (`screens/health/`, "Not synced yet" until real data).
+- **Driving it:** it opens on the moment nearest the clock; long-press the date for the next moment, long-press You for
+  Danish. Start, Done and Skip run the real presenter; the last Done flies to the next place of the journey.
+- **Checked on the emulator:** all 10 moments against the frames (line, number, pill, glass tone, frost, bar and Coach);
+  Log → "Logged · Undo" → the pill slides behind the bar; Start → Done ×4 with the rest timer and Skip → the flight →
+  "You made it to Beech forest." with 66 kg rising. Danish at font scale 1.3 fits everywhere; at 2.0 the caps hold.
+- **Text measured** in Playwright with Geist at 360, 384 and 412 dp, at 1.0 and 1.3, every line and pill text of the
+  story in both languages (102 texts): at 1.0 all fit; at 1.3 four lines broke into three rows and one Danish pill
+  detail ran out, fixed by the line fallback and the pill's own shrink (to 0.8).
+- **Frame time:** on the PC GPU (412×892 at 2.5×, d3d11) the number and frost add nothing measurable (1.65–2.65 ms a
+  frame with or without them). The emulator draws the WebGL page at 12–16 fps with or without the home, so its frame
+  times (median 46 ms) say nothing; the real number needs his S26.
+- **One design-judge round: 6/10.** Fixed from it: the number in the beech forest was torn where the trunks' depth
+  steps (it now reads the picture without the depth there); the ink is now chosen by measured contrast against the worst
+  part of the picture behind the number and label, leaving out the number's own strokes (it used to read the mean light,
+  including itself), with a stronger glow when even the better ink is weak, and a near halo for the small label.
+  Not taken: the judge's Danish rewording ("romaskinen" is a rowing machine, rows are "roning"); "5 h 50" keeps its
+  form (the story core's, as in the frames).
+- **Second pass (9 Dec, night), the gaps that needed no design decision:**
+  - The flight after a workout is now the 1.5 s melt of 9.4: the next place opens out of this one under the same sky
+    and light, with no climb, push or orbit (`window.__melt(1500)`, added by the patch; the page's own 4.5 s flight is
+    unchanged). The result rises once the melt has played out.
+  - 15:20 was lit as day because the Places page puts its sun over Utrecht unless told otherwise (sunset about 50 min
+    later than Copenhagen); not story.ts. The demo Thursday now passes Copenhagen (`WHERE` in `feel.ts`), so 14:40 is
+    low warm sun and 15:20 dusk, as in the frames. On his data this becomes his phone's place.
+  - The bar's labels follow the home's language (Hjem, Træning, Mad, Sundhed, Coach); the language the home and bar
+    show lives in `lang.ts` (`useShownLang`), still English until the app has its switch.
+  - Tapping the line opens the Coach with the whole line as its first message, in the Coach's voice, and it enters the
+    conversation the brain sees, so "why?" is answered against it (`lead` in `src/coach/chat.ts`, tested).
+  - Not built, on purpose: the meal sheet (a new sheet with three new commands, skipped / something else / not sure
+    how much, that touch the food data: a feature, not a gap) and his real data (an adapter from the engine to the
+    story's facts; it touches his data, so it gets its own careful step with Codex).
+- **Still wrong, honestly:** the number's legibility over mid-tone places (16:25 over the dusk city: navy 2.3, white
+  1.8 against the brightest/darkest 15 %; in the forest "rows" sits on a dark trunk) waits for the design rule being
+  written into DESIGN.md 9. Also: the number has no press feedback; the bar's glass switches tone without a crossfade;
+  no tab tick after a logged meal leaves; the number breathes with the place by about 2 dp, so it doesn't sit exactly
+  on the line's 24 dp edge; a Coach opened from the line with no key or data shows the line, and the key card only
+  once he sends. Day glass over the wheat and the night bar's visibility need his phone.
+- **Third pass (9 Dec, early morning): DESIGN.md 9.6 built, and the all-places sweep it asks for.**
+  - Built as written: solid navy `#0d1a2c` or white, chosen and veiled per 9.6.3 and 9.6.4, measured per digit and per
+    label word within 3 dp of the visible strokes, with the ink hidden (a second, offscreen draw of the same frame;
+    `numPasses` in the patch). The ink and veil are drawn after the page's weather and grade (drawn before it, white
+    came out grey in the forest mist). Hard cut on a switch; less veil eases away over 0.6 s. Read once a second when
+    still, four times a second while drifting; a read costs about 8-10 ms of the page's thread on the emulator, done
+    from a pixel buffer so the frame doesn't wait. The old glow and halo are gone.
+  - Fixes the first checks needed: the number fits the screen's width at font scale 1.3 ("kg" ran off); a decimal
+    point hidden by the land lifts the whole number until it shows (whole CSS px, at most 0.6 of the digits' share
+    behind the land; "62.5" must not read "625"); a short run is judged by its tile's median, so a single star behind a
+    stroke no longer counts as a lost stretch (it had made the night city navy with a big pale glow).
+  - The sun is Aarhus's (`WHERE` in `feel.ts`, 9.6.9), so 15:20 is low sun and 16:25 dusk.
+  - **The sweep** (PC, Playwright on the real page through the same patch): 13 places, every 10 min of 15 Dec and 15
+    Jun, the drift's two ends and middle, six values (102.5 kg, 102,5 kg, 10 h 45, 7 t 38, 169 g, 64 kg with their
+    longest labels) at font scale 1.0 and 1.3: 134,784 checks. After the run fix below: below the pass none, below the
+    aim 4 (beech forest), with any veil 18 %. The emulator (the real app, every hour, 22,464 checks) picks the same ink
+    as the PC in 95.7 % of matched checks, veils within 0.2 in 95 %, none below the aim. It does **not** reach 9.6.7's
+    zero defects. Three kinds, none fixable by placement alone:
+    1. *A small bright thing behind one glyph flipped the whole number to a heavily veiled navy.* The moon (December
+       evenings, about 16:30-21:00 in every place), a train's headlight (rail bridge, June midnight), and on the
+       emulator, which draws its stars bigger, even stars: white missed on one glyph and navy won with digits
+       0.16-0.24 and label 0.32-0.40, a big pale glow over a night sky that white reads at 7:1. Half of it came from
+       counting short runs in the ink choice, which 9.6.3 doesn't do (point 7 has the check flag them); now they are
+       only flagged (3,971 checks, 2.9 %), and the night barley field and city stay white with no veil on the emulator.
+       What is left is the moon or a light fully behind one small glyph (a label word, the decimal point), where white
+       fails even the pass: heavy-veil checks in December went from 4,130 to 2,148. A per-glyph veil (only the glyph in
+       front of the moon gets one) would answer it; that is a rule change.
+    2. *Twilight: the label passes through mid-grey sky.* Where the sky behind the label is near luminance 0.2, neither
+       solid ink reaches 4.5:1 (navy and white both give about 4.2), so the label needs a veil above 0.15 that shows as
+       a pale strip (barley field 07:50: label 0.26 navy; white would need a 0.40 dark glow on the digits and still
+       only pass). It is a property of the sky, not the place: a December twilight lasts over an hour each side, and
+       a June night in Aarhus never gets darker than nautical twilight, so the rail bridge and others show it all
+       night. Moving the number can only move when it happens. Splitting the ink (digits one, label the other) would
+       have cleared about a quarter of these frames with no veil; it breaks 9.6.3's one ink.
+    3. *Faroe cliffs: the cliff hides "kg".* The cliff rises above the number on the right and covers the last digit
+       and the unit of a five-character value at 168 dp in every frame (3,456 checks, the place's only defect). The
+       photo is barely wider than the screen, so the picture cannot be panned; the number would have to fit the room
+       left of the cliff (about 0.8 of the width, so about 135 dp, under 9.6's 150).
+    Label veil above 0.15 over smooth sky (kinds 1 and 2): 7,620 checks, 5.7 %. Also counted, not a rule defect: a
+    digits veil above 0.15 in 6.4 % of checks, two thirds of them in the beech forest
+    (the trunks), where it reads as a soft darkening around the strokes.
+  - These three need a decision on the rule (the coordinator asked that legibility answers not be invented here); the
+    frames and counts are what to decide from. Sweep tools are scratch, not in the repo; the patch's test API
+    (`__numCheck`, which also returns each ink's own fit) is what they call.

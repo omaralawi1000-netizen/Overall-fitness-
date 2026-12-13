@@ -13,6 +13,7 @@ const ICONS = {
   home: require('../assets/icons/home.png'),
   train: require('../assets/icons/train.png'),
   food: require('../assets/icons/food.png'),
+  health: require('../assets/icons/health.png'),
   you: require('../assets/icons/you.png'),
   coach: require('../assets/icons/coach.png'),
 } as const;

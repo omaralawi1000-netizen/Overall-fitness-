@@ -13,7 +13,7 @@ import { CoachLayer } from './coach/CoachScreen';
 import { useAutoBackup } from './data/autoBackup';
 import { useCoreRecord } from './data/coreRecord';
 import { useProofRunner } from './data/proofRunner';
-import { goBack, useNav, type Tab } from './nav';
+import { goBack, provide, push, useNav, type Tab } from './nav';
 import { Stack } from './ui/Stack';
 import { Tabs } from './ui/Tabs';
 import { TabBar } from './ui/TabBar';
@@ -22,14 +22,14 @@ import { Toast } from './ui/Toast';
 import { useLook } from './ui/theme';
 import { TrainScreen, WorkoutLayer } from './screens/train';
 import { FoodScreen } from './screens/food';
+import { HealthScreen } from './screens/health';
 import { YouScreen } from './screens/you';
-import { Lab } from './screens/you/Lab';
 
 const SCREENS: Record<Tab, () => ReactNode> = {
-  home: () => <Home lab={<Lab />} />,
+  home: () => <Home />,
   train: () => <TrainScreen />,
   food: () => <FoodScreen />,
-  you: () => <YouScreen />,
+  health: () => <HealthScreen />,
 };
 
 export default function App() {
@@ -39,6 +39,8 @@ export default function App() {
   useCoreRecord();
   // test builds only: the emulator rehearsals' backup steps (src/native/data/proofRunner.ts)
   useProofRunner();
+  // You is a page pushed over whatever shows (the glyph at the home's top right), not a tab (DESIGN.md 7)
+  useEffect(() => provide({ openYou: () => push(() => <YouScreen back />) }), []);
   useEffect(() => {
     const sub = BackHandler.addEventListener('hardwareBackPress', goBack);
     return () => sub.remove();
