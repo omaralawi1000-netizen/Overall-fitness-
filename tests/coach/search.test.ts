@@ -243,6 +243,13 @@ describe('a search turn through the send path', () => {
     // the cite mark's digit picks nothing out; a decimal comma in the source matches the answer's point
     expect(keptText('x'.repeat(400) + ' fedt 0,2 g', 'It has 0.2 g fat [1].')).toMatch(/fedt 0,2 g/);
     expect(keptText('a'.repeat(400) + ' 1 of 1 ' + 'b'.repeat(400), 'See [1].').length).toBeLessThan(310);
+    // a scaled answer keeps the figures it worked from: 122 kcal and 20 g in 200 g came from 61 kcal and 10 g per 100 g
+    // past the start (Codex, PR #176)
+    const per100 = `Skyr. ${'Words about the brand. '.repeat(20)}Nutrition: 61 kcal and 10 g protein per 100 g. ${'Tail. '.repeat(60)}`;
+    const scaled = keptText(per100, '200 g contains 122 kcal and 20 g protein [1].');
+    expect(scaled).toMatch(/61 kcal and 10 g protein per 100 g/);
+    const back = { passages: [{ n: 1, url: 'u', title: '', text: scaled }], said: '', sheet: [] };
+    expect(unsupportedNumbers('So 200 g is 122 kcal and 20 g protein [1].', back)).toEqual([]);
     // through the send path: a follow-up may cite the kept figure, and the Coach is told to reuse kept sources
     const f = await person();
     const talk = newTalk();

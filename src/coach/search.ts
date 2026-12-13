@@ -209,25 +209,36 @@ export function logBacked(a: { kcal: number; protein: number; amount: number; un
 }
 
 /**
- * What a source the answer named keeps for the talk's next messages: its start (what the page is) and the text around
- * every figure the answer took from it, so a follow-up still reads the 62 kcal it cited even when that sat past the
- * start (13 Dec preview run: a cut at 600 characters lost it, and the next answer took the figure back). At most
- * about 1,500 characters a source.
+ * What a source the answer named keeps for the talk's next messages: its start (what the page is), the text around every
+ * figure the answer took from it, so a follow-up still reads the 62 kcal it cited even when that sat past the start (13 Dec
+ * preview run: a cut at 600 characters lost it, and the next answer took the figure back), and then, while room is left,
+ * the text around the source's own nutrition figures, so an answer that scaled them (61 kcal per 100 g → 122 kcal in
+ * 200 g) keeps the figures it worked from (Codex, PR #176). At most about 1,500 characters a source.
  */
 export function keptText(passage: string, answer: string, cap = 1500): string {
   const head = 300, around = 180;
-  const spans: [number, number][] = [[0, Math.min(head, passage.length)]];
+  const clip = (i: number, r: number): [number, number] => [Math.max(0, i - r), Math.min(passage.length, i + r)];
+  const used: [number, number][] = [[0, Math.min(head, passage.length)]];
   for (const { n } of measured(answer.replace(/\[\d{1,2}\]/g, ' ')).filter((x) => x.n > 0 && x.n !== 1)) {
     const forms = [...new Set([String(n), String(n).replace('.', ',')])].map((f) => f.replace('.', '\\.'));
-    for (const m of passage.matchAll(new RegExp(`(?<![\\d.,])(?:${forms.join('|')})(?!\\d|[.,]\\d)`, 'g'))) spans.push([Math.max(0, m.index! - around), Math.min(passage.length, m.index! + around)]);
+    for (const m of passage.matchAll(new RegExp(`(?<![\\d.,])(?:${forms.join('|')})(?!\\d|[.,]\\d)`, 'g'))) used.push(clip(m.index!, around));
   }
-  spans.sort((a, b) => a[0] - b[0]);
-  const merged: [number, number][] = [];
-  for (const sp of spans) { const last = merged.at(-1); if (last && sp[0] <= last[1]) last[1] = Math.max(last[1], sp[1]); else merged.push([...sp]); }
+  const merge = (spans: [number, number][]) => {
+    const out: [number, number][] = [];
+    for (const sp of [...spans].sort((a, b) => a[0] - b[0])) { const last = out.at(-1); if (last && sp[0] <= last[1]) last[1] = Math.max(last[1], sp[1]); else out.push([...sp]); }
+    return out;
+  };
+  const size = (spans: [number, number][]) => spans.reduce((t, [a, b]) => t + b - a + 2, 0);
+  let merged = merge(used);
+  // the source's own nutrition figures, in page order, while they fit
+  for (const x of measured(passage).filter((y) => y.kind === 'kcal' || y.kind === 'kj' || y.kind.startsWith('n:'))) {
+    const next = merge([...merged, clip(x.at, 100)]);
+    if (size(next) <= cap) merged = next;
+  }
   let out = '';
   for (const [a, b] of merged) {
     const piece = (a > 0 ? '… ' : '') + passage.slice(a, b);
-    if (out.length + piece.length > cap) break;
+    if (out.length + piece.length > cap + 2) break;
     out += piece;
   }
   return out + (merged.at(-1)![1] < passage.length ? ' …' : '');
@@ -257,7 +268,7 @@ const KCAL_BEFORE = /(?:kcal|kalorie\w*|calories|energ(?:i|y))[\s:|=(),*]{0,8}$/
 const BASIS_BEFORE = /(?:per|pr\.?|pro|each|\/)\s*$/iu;
 
 /** the numbers in a text with what each one measures, read from the unit after it or the label before it */
-function measured(t: string): { n: number; kind: Kind; grams: number; amount: boolean; decimal: boolean; year: boolean }[] {
+function measured(t: string): { n: number; kind: Kind; grams: number; amount: boolean; decimal: boolean; year: boolean; at: number }[] {
   return [...t.matchAll(/\d[\d.,]*/g)].flatMap((m) => {
     const [n] = numbersIn(m[0]);
     if (n === undefined) return [];
@@ -276,6 +287,6 @@ function measured(t: string): { n: number; kind: Kind; grams: number; amount: bo
     // a weight in grams or ml whatever unit it came in, so "per 1 kg" scales from 1,000 g (Codex, PR #176)
     const per = /^\s*(kg|l|dl|mg|µg)(?!\p{L})/iu.exec(after)?.[1].toLowerCase();
     const grams = per === 'kg' || per === 'l' ? n * 1000 : per === 'dl' ? n * 100 : per === 'mg' ? n / 1000 : per === 'µg' ? n / 1e6 : n;
-    return [{ n, kind, grams, amount: kind === 'weight' && /^\s*(?:g|gram|ml)\b/iu.test(after) && n % 50 === 0, decimal: /[.,]\d$/.test(m[0].replace(/[.,]$/, '')), year }];
+    return [{ n, kind, grams, amount: kind === 'weight' && /^\s*(?:g|gram|ml)\b/iu.test(after) && n % 50 === 0, decimal: /[.,]\d$/.test(m[0].replace(/[.,]$/, '')), year, at: m.index! }];
   });
 }
