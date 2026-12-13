@@ -1,29 +1,28 @@
 {
-  "ran": "2026-12-13T23:12:16.976Z",
+  "ran": "2026-12-13T23:20:22.933Z",
   "url": "https://omaralawi1000-netizen.github.io/Overall-fitness-/preview/app/coach.html",
   "rows": [
     {
       "text": "Look up the protein in Arla Skyr",
       "searched": "Searching: the protein in Arla Skyr",
-      "searchLineMs": 436,
-      "firstWordsMs": 3392,
-      "wholeMs": 4595,
-      "answer": "Arla Skyr Natural has 10 g of protein per 100 g, and 61 kcal per 100 g1. A 450 g tub is about 45 g of protein. Arla's own page says fat-free skyr has 10 g per 100 g2. The Arla Protein pots (200 g) have 20 g of protein each, also 10 g per 100 g3. Flavoured ones differ a little in calories, for example the strawberry Protein pot has 62 kcal per 100 g3. Tell me which one you eat and how much, and I'll log it.",
+      "searchLineMs": 427,
+      "firstWordsMs": 3583,
+      "wholeMs": 4492,
+      "answer": "Arla Skyr has about 10 g of protein per 100 g. That holds for Arla's natural skyr1 and the Arla Protein strawberry skyr2. Natural is 61 kcal per 100 g1. Flavoured ones differ a little, e.g. 62 kcal for the strawberry2. Tell me which tub and how much you ate, and I'll log it. I couldn't confirm one figure in the sources, so I left it out.",
       "chips": [
         "1arlafoods.co.uk",
-        "2arlafoods.co.uk",
-        "3arla.dk"
+        "2arla.dk"
       ],
       "apply": [],
       "did": []
     },
     {
       "text": "log 150 g of it",
-      "searched": "Searching: Arla Skyr Natural protein per 100g nutrition",
-      "searchLineMs": 3555,
-      "firstWordsMs": 9058,
-      "wholeMs": 9151,
-      "answer": "Arla's page lists 61 kcal and 10 g protein per 100 g1. One correction: the 62 kcal I gave for the strawberry pot wasn't in what I found, so ignore it. If yours is a flavoured one, tell me and I'll adjust. I haven't changed anything yet. Tap the button below if you want it.",
+      "searched": null,
+      "searchLineMs": null,
+      "firstWordsMs": 2834,
+      "wholeMs": 3235,
+      "answer": "150 g of Arla Natural Skyr is about 92 kcal and 15 g protein, from 61 kcal and 10 g per 100 g1. Tap Apply to log it.",
       "chips": [
         "1arlafoods.co.uk"
       ],
@@ -34,19 +33,19 @@
     },
     {
       "tapped": "Apply",
-      "after": "Arla's page lists 61 kcal and 10 g protein per 100 g1. One correction: the 62 kcal I gave for the strawberry pot wasn't in what I found, so ignore it. If yours is a flavoured one, tell me and I'll adjust. I haven't changed anything yet. Tap the button below if you want it.\nlogged Arla Skyr Natural, 150 g (estimate: 92 kcal, 15 g protein)\n1arlafoods.co.uk\nUndo\nMore"
+      "after": "150 g of Arla Natural Skyr is about 92 kcal and 15 g protein, from 61 kcal and 10 g per 100 g1. Tap Apply to log it.\nlogged Arla Skyr Natural, 150 g (estimate: 92 kcal, 15 g protein)\n1arlafoods.co.uk\nUndo\nMore"
     },
     {
       "text": "How should I warm up before heavy squats?",
       "searched": null,
       "searchLineMs": null,
-      "firstWordsMs": 1150,
-      "wholeMs": 2000,
-      "answer": "Start with 5 minutes of easy cardio, then a few dynamic moves: bodyweight squats, hip circles, lunges with a twist. Then ramp up with the bar: empty bar for 10 reps, then about 50% of your working weight for 5 reps, 70% for 3, and 85% for 1–2. Rest a minute or so between. Keep it short enough that you're fresh for the work sets.",
+      "firstWordsMs": 1631,
+      "wholeMs": 2483,
+      "answer": "Start with 3–5 minutes of easy cardio, then a few dynamic moves for hips and ankles (bodyweight squats, leg swings, a deep squat hold). Then ramp up with the bar: empty bar for 8–10 reps, then about 50% of your working weight for 5 reps, 70% for 3, 85% for 1–2, then start your work sets. Rest 1–2 minutes between warm-up sets and keep them light enough that they don't tire you.",
       "chips": [],
       "apply": [],
       "did": []
     }
   ],
-  "spend": "{\"m\":\"2026-12\",\"usd\":0.0906372,\"n\":3}"
+  "spend": "{\"m\":\"2026-12\",\"usd\":0.05097670000000001,\"n\":3}"
 }
