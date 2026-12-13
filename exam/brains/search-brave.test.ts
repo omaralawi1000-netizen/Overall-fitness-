@@ -5,7 +5,7 @@
 // Coach starts itself (no search words), to time the model-started path.
 //   AVEN_ANTHROPIC_KEY=… BRAVE_SEARCH_KEY=… npx vitest run --config exam/vitest.config.ts exam/brains/search-brave.test.ts
 // Or double-click tools/coach/brave-key.bat once: it keeps the Brave key in %APPDATA%\Aven\brave-search.key, read below.
-// Env: SEARCH_CAP dollars (default 0.60) · SEARCH_OUT folder (default docs/research/coach-search-brave-2026-12-09) ·
+// Env: SEARCH_ONLY=id,id runs only those cases (a re-run after a harness fix) · SEARCH_CAP dollars (default 0.60) · SEARCH_OUT folder (default docs/research/coach-search-brave-2026-12-09) ·
 // behind an HTTPS proxy add NODE_USE_ENV_PROXY=1. Spends money. Uses the exam's made-up people only.
 import { it } from 'vitest';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -25,6 +25,8 @@ const KEY_FILE = `${process.env.APPDATA ?? ''}/Aven/brave-search.key`;
 const BRAVE = process.env.BRAVE_SEARCH_KEY || (existsSync(KEY_FILE) ? readFileSync(KEY_FILE, 'utf8').trim() : '');
 const CAP = Number(process.env.SEARCH_CAP ?? 0.6);
 const OUT = process.env.SEARCH_OUT ?? 'docs/research/coach-search-brave-2026-12-09';
+const ONLY = (process.env.SEARCH_ONLY ?? '').split(',').map((x) => x.trim()).filter(Boolean);
+const picked = (q: { id: string }) => !ONLY.length || ONLY.includes(q.id);
 const BRAVE_USD = 0.005;
 const LIMITS = { searches: 3, reads: 2, ms: 15_000, usd: 0.06 };
 /** a turn may start only if its first Claude request still fits under the cap after the Brave pass (worstRequest + a search) */
@@ -131,6 +133,9 @@ async function streamOnce(body: Json, m: Meter): Promise<{ blocks: Json[]; stop:
           b.text += ev.delta.text; said += ev.delta.text; m.raw += ev.delta.text;
           if (m.firstWordsMs === undefined && /\p{L}{2}/u.test(said.match(/"say"\s*:\s*"([^"]*)/)?.[1] ?? '')) m.firstWordsMs = Date.now() - m.t0;
         } else if (ev.delta.type === 'input_json_delta') partial[ev.index] = (partial[ev.index] ?? '') + ev.delta.partial_json;
+        // thinking goes back to the API unchanged on the next round, so keep all of it (run 1: two 400s "each thinking block must contain thinking")
+        else if (ev.delta.type === 'thinking_delta') b.thinking = (b.thinking ?? '') + ev.delta.thinking;
+        else if (ev.delta.type === 'signature_delta') b.signature = (b.signature ?? '') + ev.delta.signature;
       } else if (ev.type === 'content_block_stop') {
         const b = blocks[ev.index];
         if (b?.type === 'tool_use') { try { b.input = JSON.parse(partial[ev.index] ?? '{}'); } catch { b.input = {}; } }
@@ -168,6 +173,10 @@ function braveAsk(m: Meter, lang: 'en' | 'da'): Ask {
         results.push({ type: 'tool_result', tool_use_id: b.id, content: `<outside>\n${content}\n</outside>` });
       }
       body.messages = [...body.messages, { role: 'assistant', content: blocks }, { role: 'user', content: results }];
+      // out of searches, reads, time or rounds: the next request may only answer (run 1: m-snickers asked again until the
+      // rounds ran out and gave no answer at all)
+      const spentAll = m.searches >= LIMITS.searches && m.reads >= LIMITS.reads;
+      if (late || spentAll || results.every((r) => r.content.includes('Limit reached')) || round >= 3) body.tool_choice = { type: 'none' };
     }
     m.endMs = Date.now() - m.t0;
     if (m.error) return { error: m.error, usd: m.usd, ms: m.endMs };
@@ -233,12 +242,12 @@ it('search re-test arm 2: Brave passages into the streamed Coach call, with sear
     say(`\n── ${q.id}${tag ? ` [${tag}]` : ''} (${q.kind}) · brave ${m.braveMs.map((x) => `${x} ms`).join(', ')} · first words ${s1(m.firstWordsMs)} · whole ${s1(m.endMs)} · $${m.usd.toFixed(4)} · searches ${m.searches}, reads ${m.reads}, rounds ${m.rounds} (${m.queries.join(' | ')}) · web numbers ${wn.filter((x) => x.supported).length} in passages, ${wn.filter((x) => !x.supported).length} not (${wn.filter((x) => !x.supported).map((x) => x.n).join(', ')})${m.notes.length ? ` · notes: ${m.notes.join(' | ')}` : ''}\nQ: ${q.text}\nANSWER: ${w.ok ? w.text : w.error}${w.ok && w.did.length ? `\nDID: ${w.did.join(', ')}` : ''}`);
     return true;
   };
-  for (const q of QUESTIONS) {
+  for (const q of QUESTIONS.filter(picked)) {
     if (!afford(WORST.turn)) { result.stoppedAtCap = true; break; }
     if (!(await row(q, result.questions))) break;
     if (BIG_ROUTE_QS.includes(q.id) && afford(WORST.big) && !(await row(q, result.questions, BIG, 'big'))) break;
   }
-  for (const q of MODEL_STARTED) {
+  for (const q of MODEL_STARTED.filter(picked)) {
     if (result.stoppedAtCap || !afford(WORST.turn)) { result.stoppedAtCap = true; break; }
     if (!(await row(q, result.modelStarted))) break;
   }
