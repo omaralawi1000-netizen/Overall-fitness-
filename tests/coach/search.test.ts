@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
-import { asksToSearch, braveSearch, citedIn, queryFrom, refuseQuery, renumberCites, siteOf, unsupportedNumbers, type Passage } from '../../src/coach/search';
+import { asksToSearch, braveSearch, citedIn, queryFrom, refuseQuery, refusesSearch, renumberCites, siteOf, unsupportedNumbers, type Passage } from '../../src/coach/search';
 import { claudeAsk, partialSay } from '../../src/coach/claude-web';
 import { newTalk, send, type Ask, type TurnTools } from '../../src/coach/send';
 import { REPLY_SCHEMA, type ModelReply } from '../../src/coach/coach';
@@ -255,6 +255,55 @@ describe('a search turn through the send path', () => {
     });
     expect(q).toEqual(['Snickers Hi Protein kcal']);
     expect(second).toMatch(/^Limit reached/);
+  });
+
+  it('"don\'t search" means no search at all, in both languages (Codex, PR #176)', async () => {
+    for (const t of ["Don't search the web; just use my food log.", 'No need to look it up, roughly is fine.', 'Søg ikke på nettet, brug kun min madlog.', 'Svar uden at søge.']) {
+      expect(refusesSearch(t)).toBe(true);
+      expect(asksToSearch(t)).toBe(false);
+    }
+    expect(refusesSearch('Look up Arla skyr protein.')).toBe(false);
+    expect(refusesSearch('Can you search for Arla skyr and not guess?')).toBe(false);
+    const f = await person();
+    const q: string[] = [];
+    const seen: { last: string; tools?: TurnTools }[] = [];
+    const r = await send(f.e, newTalk(), "Don't search the web; just use my food log.", { ask: replyAsk([async () => ({ say: 'Your log says 1,800 kcal today.', actions: [] })], seen), now: f.c.now(), tz: TZ, lang: 'en', search: { searcher: searcher(q), coachLeft: () => 5 } });
+    expect(r.ok && r.answer.web).toBeUndefined();
+    expect(q).toEqual([]);
+    expect(seen[0].tools?.search).toBeUndefined();
+  });
+
+  it('a food log whose kcal or protein the sources don\'t back is never saved (Codex, PR #176)', async () => {
+    const f = await person();
+    const r = await send(f.e, newTalk(), 'Look up Arla skyr nutrition and log 100 g.', {
+      ask: replyAsk([async () => ({ say: 'Arla Skyr naturel is 61 kcal per 100 g [1]. Logged 100 g.', actions: [{ how: 'do', name: 'log_food', food: 'Arla Skyr', amount: 100, unit: 'g', kcal: 250, protein: 10 }] })]),
+      now: f.c.now(), tz: TZ, lang: 'en', search: { searcher: searcher([]), coachLeft: () => 0 },
+    });
+    if (!r.ok) throw new Error(r.error);
+    expect(f.e.allRecords().some((x) => x.kind === 'food')).toBe(false);
+    expect(r.answer.shown.did).toEqual([]);
+    expect(r.answer.shown.text).not.toMatch(/Logged 100 g/);
+    // the same log with the sources' figures goes through, and 200 g from his words scales them
+    const ok = await send(f.e, newTalk(), 'Look up Arla skyr nutrition and log 200 g.', {
+      ask: replyAsk([async () => ({ say: 'Arla Skyr naturel is 61 kcal per 100 g [1]. Logged 200 g.', actions: [{ how: 'do', name: 'log_food', food: 'Arla Skyr', amount: 200, unit: 'g', kcal: 122, protein: 20 }] })]),
+      now: f.c.now(), tz: TZ, lang: 'en', search: { searcher: searcher([]), coachLeft: () => 0 },
+    });
+    expect(ok.ok && ok.answer.shown.did.map((d) => d.name)).toEqual(['log_food']);
+    expect(ok.ok && ok.answer.web?.passages.map((p) => p.url)).toEqual(['https://www.arla.dk/skyr']);
+  });
+
+  it('a message about pain shows nothing until the live checks pass (Codex, PR #176)', async () => {
+    const f = await person();
+    const live: string[] = [];
+    const r = await send(f.e, newTalk(), 'My knee hurts after squats', {
+      ask: replyAsk([
+        async (_r, turn) => { turn?.onSay?.('Your lifts are fine. Keep going.'); return { say: 'Your lifts are fine. Keep going.', actions: [] }; },
+        async () => ({ say: 'Stop squatting on that knee today and see a physio if it still hurts tomorrow.', actions: [] }),
+      ]),
+      now: f.c.now(), tz: TZ, lang: 'en', onSay: (x) => live.push(x),
+    });
+    expect(r.ok && r.answer.retried).toBe(true);
+    expect(live).toEqual([]);
   });
 
   it('his name or numbers never go out in a query the Coach writes', async () => {

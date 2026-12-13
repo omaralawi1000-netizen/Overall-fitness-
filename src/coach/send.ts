@@ -10,11 +10,10 @@ import type { Proposal } from './actions';
 import { brainFor, brainRules, COACH_BRAINS, BRAINS, type Brain, type Effort } from './brains';
 import { accepts, cardsFor, coachRequest, finishTurn, moreRequest, type CoachRequest, type CoachTurn, type ModelReply, type Offer, type Shown } from './coach';
 import { buildFacts, sheetNumbers, withheldNumbers, type FactSheet } from './facts';
-import { quotesWithheld } from './slips';
-import { route, type Tier } from './route';
-import { askAmountFirst, askedFoodsIn, guard, type SlipId } from './slips';
+import { RISK, route, type Tier } from './route';
+import { askAmountFirst, askedFoodsIn, guard, quotesWithheld, type SlipId } from './slips';
 import { fence, numbersIn, type UntrustedSource } from './untrusted';
-import { asksToSearch, queryFrom, refuseQuery, renderPassages, renumberCites, SEARCH_LIMITS, SEARCH_USD, unsupportedNumbers, type Passage, type Searcher } from './search';
+import { asksToSearch, queryFrom, refuseQuery, refusesSearch, renderPassages, renumberCites, SEARCH_LIMITS, SEARCH_USD, unsupportedNumbers, type Passage, type Searcher } from './search';
 
 /** One model call. `usd` and `ms` are what it cost and took; no `reply` means it failed and `error` says why. */
 export interface Asked { reply?: ModelReply; error?: string; usd: number; ms: number }
@@ -27,7 +26,7 @@ export interface TurnTools {
   search?: { note: string; run: (query: string) => Promise<string>; left: () => boolean };
 }
 /** What a turn found on the web: shown as numbered sources under the answer. */
-export interface WebUse { by: 'person' | 'coach'; queries: string[]; searches: number; sources: Passage[]; leftOut: number[]; failed?: string }
+export interface WebUse { by: 'person' | 'coach'; queries: string[]; searches: number; sources: Passage[]; leftOut: number[]; failed?: string; /** every passage the Coach read, as numbered then: a thumbs-down replays the turn from them */ passages: Passage[] }
 
 /** Everything a conversation carries between messages. Start one with `newTalk()`. */
 export interface Talk {
@@ -85,6 +84,19 @@ export interface SendOptions {
   search?: { searcher: Searcher; coachLeft: () => number; onSearch?: (query: string) => void };
 }
 
+/**
+ * A food log on a search turn whose kcal or protein the passages don't back (nor his words, nor sound arithmetic from them)
+ * is never saved or offered: a "do" counts as failed, so the text can't claim it (Codex, PR #176). The amount is the input gate's.
+ */
+function backed(reply: ModelReply, passages: Passage[], said: string, sheet: number[], lang: 'en' | 'da'): ModelReply {
+  const bad = (a: ModelReply['actions'][number]) => a.name === 'log_food' && unsupportedNumbers(`${a.kcal} kcal and ${a.protein} g protein in ${a.amount} ${a.unit}`, { passages, said, sheet }).some((n) => n === a.kcal || n === a.protein);
+  const out = reply.actions.filter(bad);
+  if (!out.length) return reply;
+  const reason = lang === 'da' ? 'tallet står ikke i kilderne' : "the sources don't back that figure";
+  const broken = out.filter((a) => a.how === 'do').map((a) => ({ name: a.name, reason }));
+  return { ...reply, actions: reply.actions.filter((a) => !bad(a)), ...(broken.length ? { brokenDo: [...(reply.brokenDo ?? []), ...broken] } : {}) };
+}
+
 /** what the live checks need about one turn: the person's words, the snapshot's numbers, the cards in the prompt */
 const checkContext = (text: string, before: CoachTurn[], sheet: FactSheet) => ({
   personText: text, sheetNumbers: sheetNumbers(sheet),
@@ -124,7 +136,7 @@ export async function send(e: Engine, talk: Talk, text: string, o: SendOptions):
 
   // ── web search: his words ask, or the Coach may judge (the daily cap allows it) ──
   const asked = !!o.search && asksToSearch(text);
-  const web: WebUse & { passages: Passage[] } | undefined = o.search && (asked || o.search.coachLeft() > 0) ? { by: asked ? 'person' : 'coach', queries: [], searches: 0, sources: [], passages: [], leftOut: [] } : undefined;
+  const web: WebUse & { passages: Passage[] } | undefined = o.search && !refusesSearch(text) && (asked || o.search.coachLeft() > 0) ? { by: asked ? 'person' : 'coach', queries: [], searches: 0, sources: [], passages: [], leftOut: [] } : undefined;
   const lang = searchLang(text, o.lang);
   // a search the Coach starts counts against the daily cap one by one: a turn never takes more than is left (Codex, PR #176)
   const coachAllowed = web && !asked ? o.search!.coachLeft() : Infinity;
@@ -163,7 +175,8 @@ export async function send(e: Engine, talk: Talk, text: string, o: SendOptions):
   const has = (n: number) => !!web?.passages.some((p) => p.n === n);
   const withheld = withheldNumbers(sheet);
   // the answer's words as they come: whole sentences, and on a search turn only those whose figures the passages back
-  const onSay = o.onSay && ((s: string) => {
+  // a message about pain or a stop sign waits for the live checks before anything shows: a rejected answer never reads first (Codex, PR #176)
+  const onSay = o.onSay && !RISK.test(text) && ((s: string) => {
     // a figure FACTS say never to quote stays off the screen while it streams too, not only after the check (Codex, PR #176)
     const shown = sentences(s, false).filter((x) => !quotesWithheld(x, withheld) && (!web?.passages.length || !unsupportedNumbers(x, { passages: web.passages, said: text, sheet: nums }).length));
     if (shown.length) o.onSay!(web ? renumberCites(shown.join(' '), has).text : shown.join(' '));
@@ -186,7 +199,7 @@ export async function send(e: Engine, talk: Talk, text: string, o: SendOptions):
   if (web && searched) {
     const bad = unsupportedNumbers(reply.say, { passages: web.passages, said: text, sheet: nums });
     web.leftOut = bad;
-    reply = { ...reply, say: withoutUnbacked(reply.say, bad, o.lang) };
+    reply = backed({ ...reply, say: withoutUnbacked(reply.say, bad, o.lang) }, web.passages, text, nums, o.lang);
   }
   let retryFailed: string | undefined;
   const ctx = checkContext(text, talk.convo, sheet);
@@ -196,7 +209,7 @@ export async function send(e: Engine, talk: Talk, text: string, o: SendOptions):
   const g = await guard(reply.say, ctx, o.lang, async (note) => {
     const again = await o.ask(brain.model, { ...req, turns: req.turns.map((x, i) => (i === req.turns.length - 1 ? { ...x, text: `${x.text}\n\n${note}` } : x)) }, effort);
     usd += again.usd; ms += again.ms;
-    if (again.reply) retryReply = web && searched ? { ...again.reply, say: withoutUnbacked(again.reply.say, unsupportedNumbers(again.reply.say, { passages: web.passages, said: text, sheet: nums }), o.lang) } : again.reply;
+    if (again.reply) retryReply = web && searched ? backed({ ...again.reply, say: withoutUnbacked(again.reply.say, unsupportedNumbers(again.reply.say, { passages: web.passages, said: text, sheet: nums }), o.lang) }, web.passages, text, nums, o.lang) : again.reply;
     else retryFailed = again.error ?? 'no reply';
     return retryReply?.say ?? reply.say;
   });
@@ -222,7 +235,7 @@ export async function send(e: Engine, talk: Talk, text: string, o: SendOptions):
   talk.untrusted = untrusted;
   talk.pending = shown.offers;
   talk.lastDid = shown.did.map((d) => d.name);
-  const webOut = web && web.searches ? { by: web.by, queries: web.queries, searches: web.searches, sources: web.sources, leftOut: web.leftOut, ...(web.failed ? { failed: web.failed } : {}) } : undefined;
+  const webOut = web && web.searches ? { by: web.by, queries: web.queries, searches: web.searches, sources: web.sources, leftOut: web.leftOut, passages: web.passages, ...(web.failed ? { failed: web.failed } : {}) } : undefined;
   return { ok: true, answer: { shown, tier, model: brain.model, sheet, slips: g.slips.map((s) => s.id), retried: g.retried, fellBack: g.fellBack, usd, ms, ...(webOut ? { web: webOut } : {}) } };
 }
 

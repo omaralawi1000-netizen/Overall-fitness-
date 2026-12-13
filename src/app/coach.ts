@@ -18,7 +18,7 @@ import { renderFacts } from '../coach/facts';
 import { claudeAsk } from '../coach/claude-web';
 import { feedbackFile, feedbackName, FEEDBACK_KEY, rate, type Rating } from '../coach/feedback';
 import { more, newTalk, send, type Answer, type Talk } from '../coach/send';
-import { braveSearch, siteOf } from '../coach/search';
+import { braveSearch, siteOf, type Passage } from '../coach/search';
 import { newId } from '../engine/util';
 
 // ── storage (a2: only, every read and write guarded) ──
@@ -102,7 +102,7 @@ interface Shown2 {
   sources?: string[]; more?: string; slips: Answer['slips']; retried: boolean; fellBack: boolean; usd: number; ms: number;
   thumb?: 'up' | 'down';
   /** what the answer looked up: the queries and the sources it named, by their number in the text */
-  web?: { q: string[]; src: { n: number; url: string }[] };
+  web?: { q: string[]; src: { n: number; url: string }[]; p?: Passage[] };
 }
 interface Msg { id: string; role: 'me' | 'co'; text: string; at: number; a?: Shown2 }
 let talk: Talk = get<Talk>(K.talk, newTalk());
@@ -118,6 +118,8 @@ const same = (x: unknown, y: unknown): boolean => {
 const keep = () => {
   const cut = msgs.length - 80;
   if (cut > 0) { msgs.slice(0, cut).forEach((m) => log.querySelector(`[data-id="${m.id}"]`)?.remove()); msgs = msgs.slice(cut); }
+  // the web passages behind an answer (for a thumbs-down) are kept on the 20 newest messages only: storage stays small
+  msgs.slice(0, -20).forEach((m) => { if (m.a?.web?.p) delete m.a.web.p; });
   put(K.talk, talk); put(K.msgs, msgs);
 };
 
@@ -326,7 +328,7 @@ async function talkTo(text: string, again?: HTMLElement) {
     did: a.shown.did.map((d) => ({ actionId: d.actionId, label: d.label })), ...(a.shown.offers[0] ? { offer: a.shown.offers[0] } : {}),
     ...(a.shown.sources?.length ? { sources: a.shown.sources.map((s) => s.topic) } : {}),
     slips: a.slips, retried: a.retried, fellBack: a.fellBack, usd: a.usd, ms: a.ms,
-    ...(a.web ? { web: { q: a.web.queries, src: a.web.sources.map((p) => ({ n: p.n, url: p.url })) } } : {}),
+    ...(a.web ? { web: { q: a.web.queries, src: a.web.sources.map((p) => ({ n: p.n, url: p.url })), p: a.web.passages } } : {}),
   } };
   const prev = last?.id;
   last = { id: m.id, answer: a };
@@ -396,7 +398,7 @@ log.addEventListener('click', async (ev) => {
 function saveRating(m: Msg, thumb: 'up' | 'down', note?: string) {
   const a = m.a!;
   const r: Rating = { id: m.id, at: m.at, thumb, ...(note ? { note } : {}), lang: LANG, tier: a.tier, model: a.model, earlier: a.earlier, said: a.said, answer: m.text,
-    did: a.did.map((d) => d.label), offered: a.offer ? [a.offer.label] : [], ...(a.more ? { more: a.more } : {}), slips: a.slips, retried: a.retried, fellBack: a.fellBack, facts: a.facts, usd: a.usd, ms: a.ms };
+    did: a.did.map((d) => d.label), offered: a.offer ? [a.offer.label] : [], ...(a.more ? { more: a.more } : {}), slips: a.slips, retried: a.retried, fellBack: a.fellBack, facts: a.facts, usd: a.usd, ms: a.ms, ...(a.web?.p ? { web: { queries: a.web.q, passages: a.web.p } } : {}) };
   put(FEEDBACK_KEY, rate(get<Rating[]>(FEEDBACK_KEY, []), r));
   paintSheet();
 }

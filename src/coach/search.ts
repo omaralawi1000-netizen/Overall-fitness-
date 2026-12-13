@@ -31,8 +31,12 @@ const ASK = new RegExp(`${W0}(?:search(?: for| up| online| the web)?|look (?:it 
 /** "it", "their", "det": a sentence that points back at something else can't be sent on its own */
 const POINTS_BACK = new RegExp(`${W0}(?:it|its|it's|their|them|they|that|those|these|this one|det|den|dem|deres|dens|dets|disse|dét)${W1}`, 'iu');
 
+/** "don't search", "no need to look it up", "søg ikke", "uden at søge": the person says no web this time (Codex, PR #176) */
+const NO_SEARCH = new RegExp(`${W0}(?:(?:do not|don'?t|dont|no need to|without|never|not)\\s+(?:\\w+\\s+)?(?:search\\w*|look(?:ing)? (?:it |that |this )?up|googl\\w*|check(?:ing)? online)|no (?:web )?search(?:es|ing)?|(?:søg|slå \\S+ op|google)\\s+(?:\\S+\\s+)?ikke|ikke\\s+(?:\\S+\\s+)?(?:søg\\w*|slå\\w* op|googl\\w*)|uden at (?:søge|slå|google)|ingen søgning)${W1}`, 'iu');
+/** The person says not to search: no first pass and no search tool on this turn. */
+export const refusesSearch = (text: string): boolean => NO_SEARCH.test(text);
 /** Does the person's own message ask for a search? */
-export const asksToSearch = (text: string): boolean => ASK.test(text);
+export const asksToSearch = (text: string): boolean => !refusesSearch(text) && ASK.test(text);
 
 /**
  * The query code sends on the first pass: the sentence that asks, minus the asking words. Undefined when that sentence
