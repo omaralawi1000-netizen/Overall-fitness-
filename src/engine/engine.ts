@@ -85,6 +85,8 @@ export class Engine {
   private listeners = new Set<() => void>();
   /** counts every change written (an action or an Undo), so a Try again can tell whether anything changed since */
   private changes = 0;
+  /** writes asked for and not yet finished (taps, commits and Undos alike) */
+  private inflight = 0;
   private channel: BroadcastChannel | null = null;
   /** the database was written by a newer Aven 2: read it, never write it */
   readOnly = false;
@@ -167,7 +169,8 @@ export class Engine {
   commit(input: ActionInput): Promise<Result> {
     const id = input.id ?? newId('a');
     const run = () => this.write(id, input);
-    const p = this.queue.then(run, run);
+    this.inflight++;
+    const p = this.queue.then(run, run).finally(() => { this.inflight--; });
     this.queue = p.catch(() => undefined);
     return p;
   }
@@ -226,7 +229,7 @@ export class Engine {
       tell(() => {
         if (used) return true;
         used = true;
-        if (this.changes !== mark || this.pendingInputs.size) return false;
+        if (this.changes !== mark || this.inflight) return false;
         const again = this.retry(id);
         if (again) this.watchSave(again.id, again.result, tell);
         return true;
@@ -294,7 +297,8 @@ export class Engine {
   undo(actionId: string, o: { id?: string; source?: Source; skipConflicts?: boolean } = {}): Promise<Result> {
     const id = o.id ?? newId('u');
     const run = () => this.writeUndo(id, actionId, o.source ?? 'tap', !!o.skipConflicts);
-    const p = this.queue.then(run, run);
+    this.inflight++;
+    const p = this.queue.then(run, run).finally(() => { this.inflight--; });
     this.queue = p.catch(() => undefined);
     return p;
   }

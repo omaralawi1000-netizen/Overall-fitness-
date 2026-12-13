@@ -196,11 +196,12 @@ export function routineList(records: AnyRecord[]): Routine[] {
     .sort((a, b) => (last.get(b.id) ?? 0) - (last.get(a.id) ?? 0) || a.name.localeCompare(b.name));
 }
 
-/** When a routine was last finished (ms), if ever. */
-export function lastDone(records: AnyRecord[], routineId: string): number | undefined {
-  let at: number | undefined;
-  for (const r of records) if (r.kind === 'session' && !r.deleted && r.state === 'finished' && r.routineId === routineId) at = Math.max(at ?? 0, r.startedAt ?? r.endedAt ?? r.at); // when it started: the day it counts on (workout.ts sessionDay)
-  return at;
+/** The routine's last finished workout, if any: the one that started last (its day is workout.ts `sessionDay`). */
+export function lastDone(records: AnyRecord[], routineId: string): Session | undefined {
+  let last: Session | undefined;
+  const t = (s: Session) => s.startedAt ?? s.endedAt ?? s.at;
+  for (const r of records) if (r.kind === 'session' && !r.deleted && r.state === 'finished' && r.routineId === routineId && (!last || t(r) > t(last))) last = r;
+  return last;
 }
 
 // ── starting ─────────────────────────────────────────────

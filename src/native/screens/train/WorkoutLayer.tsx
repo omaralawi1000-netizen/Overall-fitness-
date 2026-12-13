@@ -373,7 +373,7 @@ export function WorkoutLayer() {
             a button, and the mountains still reach the bottom */}
         {/* the fade is on a view, never on the Image itself (an animated Image froze the app: see home/Wallpaper.tsx) */}
         <Animated.View style={[{ position: 'absolute', left: 0, top: -headH, width: W, height: H + headH }, sharp]}>
-          <Image source={WALLPAPERS[look.sky].sharp} resizeMode="cover" style={StyleSheet.absoluteFill} />
+          <Image source={WALLPAPERS[look.sky].sharp} resizeMode="cover" style={{ width: '100%', height: '100%' }} />
         </Animated.View>
         </Animated.View>
         {finished ? (

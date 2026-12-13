@@ -124,6 +124,8 @@ export function LiveWallpaper({ y, calmEnd, shown, snap, page, veil, place, onVe
 // ANDROID_SYNCHRONOUSLY_UPDATE_UI_PROPS on, an animated Image's props are written on the main thread, Fresco answers with an
 // image event, Reanimated takes that event inside its own write and waits on itself: the app froze and Android closed it
 // (two ANRs on the OnePlus, 13 Dec, stacks: performNonLayoutOperations > ReactImageManager > onEventDispatch).
+// The Image fills its view by percentage, never absoluteFill, which draws a bundled picture at its own size (3 Dec).
+const FILL = { width: '100%', height: '100%' } as const;
 function Veil({ uri, place, box, onGone }: { uri: string; place: string | null; box: object; onGone?: () => void }) {
   const [from] = useState(place);
   const o = useSharedValue(1);
@@ -136,7 +138,7 @@ function Veil({ uri, place, box, onGone }: { uri: string; place: string | null; 
     return () => clearTimeout(t);
   }, [place]); // eslint-disable-line react-hooks/exhaustive-deps
   const style = useAnimatedStyle(() => ({ opacity: o.value }));
-  return <Animated.View style={[box, { transform: [{ scale: PUSH.zoom }] }, style]}><Image source={{ uri }} resizeMode="cover" fadeDuration={0} style={StyleSheet.absoluteFill} /></Animated.View>;
+  return <Animated.View style={[box, { transform: [{ scale: PUSH.zoom }] }, style]}><Image source={{ uri }} resizeMode="cover" fadeDuration={0} style={FILL} /></Animated.View>;
 }
 
 /** One picture, cross-fading when the moment of the day changes. */
@@ -150,7 +152,7 @@ function SkyLayer({ source, on, box }: { source: number; on: boolean; box: objec
     o.value = withTiming(on ? 1 : 0, { duration: 700 }, (done) => { 'worklet'; if (done && !on) scheduleOnRN(setMounted, false); });
   }, [on, o]);
   const style = useAnimatedStyle(() => ({ opacity: o.value }));
-  return mounted ? <Animated.View style={[box, style]}><Image source={source} resizeMode="cover" style={StyleSheet.absoluteFill} /></Animated.View> : null;
+  return mounted ? <Animated.View style={[box, style]}><Image source={source} resizeMode="cover" style={FILL} /></Animated.View> : null;
 }
 
 /** A still of the live page; each new one fades in over the last, so a refresh is never seen as a jump. */
@@ -164,7 +166,7 @@ function SnapImage({ uri, blur, box }: { uri: string; blur?: number; box: object
   const style = useAnimatedStyle(() => ({ opacity: o.value }));
   return (
     <Animated.View style={[box, style]}>
-      <Image source={{ uri }} blurRadius={blur} resizeMode="cover" fadeDuration={0} style={StyleSheet.absoluteFill}
+      <Image source={{ uri }} blurRadius={blur} resizeMode="cover" fadeDuration={0} style={FILL}
         onLoad={() => { o.value = withTiming(1, { duration: 600 }); }} />
     </Animated.View>
   );

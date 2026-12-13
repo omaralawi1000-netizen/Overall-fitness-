@@ -24,6 +24,8 @@ function when(at: number | undefined, d: TrainData, day?: string): string {
   const n = diffDays(d.today, day ?? dayKeyAt(at, d.tz, d.dayStart));
   return n <= 0 ? t(d.lang, 'todayDone') : n === 1 ? t(d.lang, 'yesterday') : t(d.lang, 'daysAgo', { n });
 }
+/** A finished workout's day as Home counts it: the day it started, in its own time zone, after the day-start hour. */
+const lastWhen = (x: Session | undefined, d: TrainData) => when(x ? x.startedAt ?? x.endedAt ?? x.at : undefined, d, x && sessionDay(x, d.dayStart));
 const count = (n: number, lang: Lang) => `${n} ${t(lang, n === 1 ? 'exercise1' : 'exercises')}`;
 
 function Resume({ session, d }: { session: Session; d: TrainData }) {
@@ -56,7 +58,7 @@ function RoutineCard({ r, d, look, open, onToggle, hero }: { r: Routine; d: Trai
           <View style={{ flex: 1 }}>
             {hero && <Text style={[s.kicker, { color: C.goText }]}>{t(d.lang, 'today')}</Text>}
             <Text style={[hero ? s.heroName : s.cardName, ink]} numberOfLines={2}>{r.name}</Text>
-            <Text style={[s.cardMeta, soft]}>{count(r.items.length, d.lang)} · {nSets(sets, d.lang)} · {when(lastDone(d.records, r.id), d)}</Text>
+            <Text style={[s.cardMeta, soft]}>{count(r.items.length, d.lang)} · {nSets(sets, d.lang)} · {lastWhen(lastDone(d.records, r.id), d)}</Text>
           </View>
           {!hero && <Icon name="back" color={look.ink.soft} size={20} turn={open ? 90 : 270} />}
         </Press>

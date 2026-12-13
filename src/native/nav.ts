@@ -57,6 +57,8 @@ let waiting: Note | null = null;
 export function toast(text: string, undo?: () => void, action = 'Undo', sticky = false) {
   const note = { id: ++seq, text, undo, action, sticky };
   if (!sticky && state.note?.sticky) { waiting = note; return; }
+  // a new failure drops a waiting note: it may be the "Added…" of the very change that just failed (Codex, 13 Dec)
+  if (sticky) waiting = null;
   set({ note });
 }
 export function dropToast(id: number) {

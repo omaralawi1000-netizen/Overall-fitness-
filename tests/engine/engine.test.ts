@@ -340,6 +340,23 @@ describe('saving states', () => {
     } finally { restore(); }
   });
 
+  it('Try again saves nothing while another write (a commit or an Undo) is still on its way (Codex, 13 Dec)', async () => {
+    const { e } = await eng();
+    let full = true;
+    const restore = await diskFull((s) => full && s === 'actions');
+    try {
+      const told: (() => boolean)[] = [];
+      const a = e.run({ type: 'x', label: 'Water', ops: [water('w1', 250)] });
+      e.watchSave(a.id, a.result, (t) => told.push(t));
+      await a.result; await new Promise((r) => setTimeout(r, 0));
+      full = false;
+      const later = e.commit({ type: 'x', label: 'Water', ops: [water('w2', 100)] });
+      expect(told[0]()).toBe(false);
+      await later; await e.settle();
+      expect(e.all('water').map((w) => w.id)).toEqual(['w2']);
+    } finally { restore(); }
+  });
+
   it('settle waits until a failed tap has been taken back, so a decision reads what is really stored', async () => {
     const { e } = await eng();
     const restore = await diskFull((s) => s === 'actions');
