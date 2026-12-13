@@ -277,9 +277,11 @@ function calendarScope(p: Extract<Proposal, { name: 'skip_sessions' | 'move_sess
       for (let x = p.from; x <= p.to; x = addDays(x,1)) if (x !== d && affected(x)) return 'mismatch';
       return unknown && !named.size ? 'preview' : 'allow';
     }
-    // two days joined by "and" are two days, not the span between them ("skip Pull Monday and Friday" keeps Wednesday's);
-    // a span needs its own words ("from Monday to Friday"), and anything mixed shows a preview when a session sits between
-    const span = /\b(?:to|through|thru|until|til|indtil)\b|\s[-–]\s/iu.test(text) && !/\b(?:and|og)\b|&|,/iu.test(text);
+    // two days are two days ("skip Pull Monday and Friday" keeps Wednesday's), unless only span words stand between
+    // them ("Monday to Friday", "mandag til og med fredag", "Mon-Fri"); otherwise a session between them shows a preview
+    const marks = [...text.matchAll(dates)];
+    const joint = marks.length === 2 ? text.slice(marks[0].index! + marks[0][0].length, marks[1].index) : '';
+    const span = /^\s*(?:to|through|thru|until|till|til(?: og med)?|indtil|[-–])\s*$/iu.test(joint);
     let between = false;
     for (let x = addDays(p.from, 1); x < p.to; x = addDays(x, 1)) if (affected(x)) between = true;
     return days.length === 2 && days[0] === p.from && days[1] === p.to && (named.size > 0 || whole) && (span || !between) ? 'allow' : 'preview';

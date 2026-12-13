@@ -2,10 +2,10 @@ import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it } from 'vitest';
 import { Engine } from '../../src/engine/engine';
 import type { Session, Slot, WorkSet } from '../../src/engine/model';
-import { ReferenceCore, type CoreSet, type JournalLine } from '../../src/contracts/journal';
+import { readLine, ReferenceCore, type CoreSet, type JournalLine } from '../../src/contracts/journal';
 import { exportBackup, restore } from '../../src/engine/backup';
 import { startSession } from '../../src/engine/workout';
-import { lastRecorded, lineActionId, recordedBefore, recordJournal } from '../../src/contracts/record';
+import { lastRecorded, lineActionId, readUnrecorded, recordedBefore, recordJournal } from '../../src/contracts/record';
 import { clock, fresh, TZ } from '../engine/helpers';
 
 const file = JSON.parse(readFileSync('src/contracts/examples/journal-cases.json', 'utf8'));
@@ -94,6 +94,36 @@ describe('recording the journal into history', () => {
     await recordJournal(e, lines.slice(0, 2), { tz: TZ });
     expect((await recordJournal(e, lines.slice(2), { tz: TZ })).w1.parked).toBeDefined();
     expect(await recordJournal(e, lines.slice(2), { tz: TZ, after: recordedBefore(lines.slice(2)) })).toEqual({ w1: { through: lines.length } });
+  });
+
+  it('a line this app cannot read stops its workout there: the line after it is neither recorded nor marked', () => {
+    const lines = workout();
+    const other = { ...lines[3], workoutId: 'w2', seq: 1 };
+    const newer = { ...lines[2], format: 2 };
+    expect(readUnrecorded([newer, lines[3], other], readLine)).toEqual({ lines: [other], unreadable: 1 });
+    expect(readUnrecorded([lines[2], { broken: true }, other], readLine)).toEqual({ lines: [], unreadable: 1 });
+    expect(readUnrecorded(lines.slice(2), readLine)).toEqual({ lines: lines.slice(2), unreadable: 0 });
+  });
+
+  it('a recovery file carries on after the rest timer\'s own lines, which leave no action in history', async () => {
+    const first = await eng();
+    const lines = workout();
+    const timerOnly = lines.findIndex((l) => l.command === 'rest.alarm') + 1; // lines up to here are in history or change nothing
+    expect((await recordJournal(first, lines.slice(0, timerOnly), { tz: TZ })).w1).toEqual({ through: timerOnly });
+    expect(first.actions().some((a) => a.id === lineActionId(lines[timerOnly - 1]))).toBe(false);
+    const rest = lines.slice(timerOnly);
+    const file = await exportBackup(first, new Date(), () => ({ journal: rest }));
+    expect(file.extras?.journal?.after).toEqual({ w1: timerOnly });
+    const e = await eng();
+    expect((await restore(e, file, 'replace')).status).toBe('saved');
+    expect(await recordJournal(e, rest, { tz: TZ, after: file.extras!.journal!.after })).toEqual({ w1: { through: lines.length } });
+  });
+
+  it('a workout id that is also a name on every object (constructor) still starts from its own cut-off', async () => {
+    const e = await eng();
+    const lines = workout().map((l) => ({ ...l, workoutId: 'constructor' }));
+    expect(await recordJournal(e, lines.slice(0, 1), { tz: TZ, after: recordedBefore(lines.slice(0, 1)) })).toEqual({ constructor: { through: 1 } });
+    expect((await recordJournal(await eng(), lines.slice(1), { tz: TZ, after: {} })).constructor).toEqual({ through: 0, parked: { seq: 2, why: 'line 1 is missing' } });
   });
 
   it('a line that cannot be recorded is parked, and the lines after it wait; nothing is dropped', async () => {

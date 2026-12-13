@@ -5,7 +5,8 @@
  */
 import { requireNativeModule } from 'expo-modules-core';
 import type { CommandRequest } from '../../../contracts/commands';
-import { readLine, readState, type CoreAnswer, type CoreState, type JournalLine } from '../../../contracts/journal';
+import { readLine, readState, type CoreAnswer, type CoreState } from '../../../contracts/journal';
+import { readUnrecorded } from '../../../contracts/record';
 
 const native = requireNativeModule<{ call(method: string, arg: string | null): string | null; isTestBuild(): boolean }>('AvenCore');
 
@@ -26,15 +27,7 @@ export function state(): { ok: true; value: CoreState | null } | { ok: false; wh
 }
 
 /** The lines not yet in history, in order. A line in a newer format stops its workout there ("update Aven"). */
-export function unrecorded(): { lines: JournalLine[]; unreadable: number } {
-  const lines: JournalLine[] = [];
-  let unreadable = 0;
-  for (const raw of (call('unrecorded') as unknown[]) ?? []) {
-    const r = readLine(raw);
-    if (r.ok) lines.push(r.value); else unreadable++;
-  }
-  return { lines, unreadable };
-}
+export const unrecorded = () => readUnrecorded((call('unrecorded') as unknown[]) ?? [], readLine);
 
 /** Tell the core which lines are in history now, so it can let them go once the workout is closed. */
 export const markRecorded = (workoutId: string, through: number) => call('recorded', JSON.stringify({ workoutId, through }));

@@ -63,13 +63,15 @@ export async function exportBackup(e: Engine, now = new Date(), extras?: () => E
   const x: Omit<Extras, 'checksum'> = { cutoff: now.toISOString() };
   if (outside.coach) x.coach = outside.coach;
   if (outside.journal?.length) {
-    const after: Record<string, number> = {};
-    for (const l of outside.journal) after[l.workoutId] ??= 0;
+    // the line before each workout's first is in history (the core hands over only what it hasn't been told is
+    // recorded, and the rest timer's own lines leave no action); a saved action can only move that on
+    const after = new Map<string, number>();
+    for (const l of outside.journal) after.set(l.workoutId, Math.min(after.get(l.workoutId) ?? Infinity, l.seq - 1));
     for (const a of actions) {
       const m = JOURNAL_ACTION.exec(a.id);
-      if (m && m[1] in after) after[m[1]] = Math.max(after[m[1]], Number(m[2]));
+      if (m && after.has(m[1])) after.set(m[1], Math.max(after.get(m[1])!, Number(m[2])));
     }
-    x.journal = { lines: outside.journal, after };
+    x.journal = { lines: outside.journal, after: Object.fromEntries(after) };
   }
   return { ...b, extras: { ...x, checksum: await extrasSum(x) } };
 }

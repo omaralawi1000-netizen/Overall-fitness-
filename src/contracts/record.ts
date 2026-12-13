@@ -36,9 +36,30 @@ export async function lastRecorded(e: Engine, lines: readonly JournalLine[]): Pr
  * have no action to find (review of 10 Dec, finding 1).
  */
 export function recordedBefore(lines: readonly Pick<JournalLine, 'workoutId' | 'seq'>[]): Record<string, number> {
-  const out: Record<string, number> = {};
-  for (const l of lines) out[l.workoutId] = Math.min(out[l.workoutId] ?? Infinity, l.seq - 1);
-  return out;
+  const first = new Map<string, number>();
+  for (const l of lines) first.set(l.workoutId, Math.min(first.get(l.workoutId) ?? Infinity, l.seq));
+  return Object.fromEntries([...first].map(([w, seq]) => [w, seq - 1]));
+}
+
+/**
+ * The core's unrecorded lines as this app can read them. A line it can't read (a newer format: "update Aven") stops its
+ * workout there: the lines after it are left out, so they are neither recorded nor marked, and the core keeps the
+ * unreadable one. A line too broken to say which workout it is stops them all. Without this the readable line after
+ * it would be recorded and marked, and the mark would take the unread line with it (Codex, 13 Dec).
+ */
+export function readUnrecorded(raws: readonly unknown[], read: (raw: unknown) => { ok: boolean; value?: JournalLine }): { lines: JournalLine[]; unreadable: number } {
+  const ok: JournalLine[] = [];
+  const stop = new Map<string, number>();
+  let unreadable = 0, blind = false;
+  for (const raw of raws) {
+    const r = read(raw);
+    if (r.ok && r.value) { ok.push(r.value); continue; }
+    unreadable++;
+    const o = (raw && typeof raw === 'object' ? raw : {}) as { workoutId?: unknown; seq?: unknown };
+    if (typeof o.workoutId === 'string' && typeof o.seq === 'number' && Number.isFinite(o.seq)) stop.set(o.workoutId, Math.min(stop.get(o.workoutId) ?? Infinity, o.seq));
+    else blind = true;
+  }
+  return { lines: blind ? [] : ok.filter((l) => l.seq < (stop.get(l.workoutId) ?? Infinity)), unreadable };
 }
 
 /** Per workout: the last line now in history, and the line that stopped it, if one did. */
@@ -57,7 +78,7 @@ export async function recordJournal(e: Engine, lines: readonly JournalLine[], o:
     const sorted = [...ls].sort((a, b) => a.seq - b.seq);
     // `after`: the line a restored recovery file's history already holds (written into the file at its cut-off). A
     // restore brings back the records, not the journal's own actions, so on a clean install this is the starting point.
-    let last = Math.max(await lastRecorded(e, sorted), o.after?.[workoutId] ?? 0);
+    let last = Math.max(await lastRecorded(e, sorted), o.after && Object.hasOwn(o.after, workoutId) ? o.after[workoutId] : 0);
     let parked: { seq: number; why: string } | undefined;
     for (const line of sorted) {
       if (line.seq <= last) continue;
