@@ -1,11 +1,21 @@
+# The automatic check. It runs on every push to a branch other than main (a pull request shows the result of its last
+# commit), and by hand from Actions → "Verify" → Run workflow. No emulator, no phone: everything here runs on a plain
+# Linux machine in a few minutes.
+#   verify          the web side and everything shared: types, tests, unused-file check, build
+#   verify-native   the phone app (src/native): types, and the app's JavaScript really bundles for Android
+#   verify-rules    the phone's workout rules in Kotlin (tools/native-ci): the same cases as the TypeScript reference
+# The two phone jobs skip themselves on a branch that has no phone app (main), so this file can live on every branch.
 name: Verify coach, engine, food and native
-on: pull_request
+on:
+  push:
+    branches-ignore: [main]
+  workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: verify-${{ github.event.pull_request.number }}
+  group: verify-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -25,12 +35,47 @@ jobs:
   verify-native:
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    env:
+      CI: "1"
+      EXPO_NO_TELEMETRY: "1"
     steps:
       - uses: actions/checkout@v4
+      - id: has-app
+        run: echo "found=$([ -f src/native/package.json ] && echo yes || echo no)" >> "$GITHUB_OUTPUT"
       - uses: actions/setup-node@v4
+        if: steps.has-app.outputs.found == 'yes'
         with:
           node-version: 24
           cache: npm
           cache-dependency-path: src/native/package-lock.json
-      - run: npm --prefix src/native ci
-      - run: npx --prefix src/native tsc --noEmit -p src/native
+      - name: Install the app's packages
+        if: steps.has-app.outputs.found == 'yes'
+        run: npm --prefix src/native ci
+      - name: Check the app's types (its own tsconfig, not the root one)
+        if: steps.has-app.outputs.found == 'yes'
+        working-directory: src/native
+        run: npx tsc --noEmit
+      - name: Bundle the app's JavaScript for Android (catches a missing import, module or asset)
+        if: steps.has-app.outputs.found == 'yes'
+        working-directory: src/native
+        run: npx expo export --platform android --output-dir "$RUNNER_TEMP/expo-out"
+
+  verify-rules:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - id: has-rules
+        run: echo "found=$([ -f tools/native-ci/build.gradle.kts ] && echo yes || echo no)" >> "$GITHUB_OUTPUT"
+      - uses: actions/setup-java@v4
+        if: steps.has-rules.outputs.found == 'yes'
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@v4
+        if: steps.has-rules.outputs.found == 'yes'
+        with:
+          gradle-version: 8.14.3
+      - name: Run the workout rules' Kotlin tests (they replay the TypeScript reference's cases and traces)
+        if: steps.has-rules.outputs.found == 'yes'
+        run: gradle -p tools/native-ci test --no-daemon
