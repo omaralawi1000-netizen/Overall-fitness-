@@ -13,7 +13,7 @@ import { buildFacts, sheetNumbers, withheldNumbers, type FactSheet } from './fac
 import { route, type Tier } from './route';
 import { askAmountFirst, askedFoodsIn, guard, type SlipId } from './slips';
 import { fence, numbersIn, type UntrustedSource } from './untrusted';
-import { asksToSearch, citedIn, queryFrom, refuseQuery, renderPassages, SEARCH_LIMITS, SEARCH_USD, unsupportedNumbers, type Passage, type Searcher } from './search';
+import { asksToSearch, queryFrom, refuseQuery, renderPassages, renumberCites, SEARCH_LIMITS, SEARCH_USD, unsupportedNumbers, type Passage, type Searcher } from './search';
 
 /** One model call. `usd` and `ms` are what it cost and took; no `reply` means it failed and `error` says why. */
 export interface Asked { reply?: ModelReply; error?: string; usd: number; ms: number }
@@ -156,10 +156,11 @@ export async function send(e: Engine, talk: Talk, text: string, o: SendOptions):
   const opts = { voice: o.voice, rules: brainRules(brain), leanCards: brain.cards === 'lean' };
   let req = coachRequest(sheet, convo, opts);
 
+  const has = (n: number) => !!web?.passages.some((p) => p.n === n);
   // the answer's words as they come: whole sentences, and on a search turn only those whose figures the passages back
   const onSay = o.onSay && ((s: string) => {
     const shown = sentences(s, false).filter((x) => !web?.passages.length || !unsupportedNumbers(x, { passages: web.passages, said: text, sheet: nums }).length);
-    if (shown.length) o.onSay!(shown.join(' '));
+    if (shown.length) o.onSay!(web ? renumberCites(shown.join(' '), has).text : shown.join(' '));
   });
   const tools: TurnTools = { ...(onSay ? { onSay } : {}), ...(web ? { search: { note: searchNote(asked, !!first), run: runSearch, left: () => web.searches < SEARCH_LIMITS.searches && usd < SEARCH_LIMITS.usd } } : {}) };
   const first1 = await o.ask(brain.model, req, effort, tools);
@@ -198,9 +199,15 @@ export async function send(e: Engine, talk: Talk, text: string, o: SendOptions):
   const amount = askAmountFirst(reply, text, !!talk.askedAmount, o.lang, !untrusted && accepts(text) && talk.pending.some((x) => x.proposal.name === 'log_food'), askedFoodsIn(talk.convo.at(-1)?.text));
   reply = amount.reply;
   const shown = await finishTurn(e, reply, { personText: text, untrusted, sheet, now: o.now, tz: o.tz, lang: o.lang, pending: talk.pending, lastDid: talk.lastDid, ...(talk.askedAmount ? { askedFor: ['log_food' as const] } : {}) });
-  // the sources the answer named, renumbered as the person sees them; only these stay in the talk, not every passage
-  const cited = web ? citedIn(shown.text).map((n) => web.passages.find((p) => p.n === n)).filter((p): p is Passage => !!p) : [];
-  if (web) web.sources = cited;
+  // the sources the answer named, renumbered 1, 2… as the person sees them (the live words used the same order); only
+  // these stay in the talk, not every passage
+  let cited: Passage[] = [];
+  if (web) {
+    const r = renumberCites(shown.text, has);
+    shown.text = r.text;
+    cited = r.order.map((n, i) => ({ ...web.passages.find((p) => p.n === n)!, n: i + 1 }));
+    web.sources = cited;
+  }
   const kept = web && searched ? [...talk.convo, { role: 'person' as const, text, untrusted: { source: 'web' as const, text: cited.length ? `Web sources the answer named.\n${renderPassages(cited.map((p) => ({ ...p, text: p.text.slice(0, 600) })))}` : `Web search (${web.queries.join(', ')}): nothing the answer used.` } }] : convo;
   talk.askedAmount = amount.asked;
   talk.convo = [...kept, { role: 'coach', text: shown.offers.length ? `${shown.text}\n\n(Apply button shown: ${shown.offers.map((x) => x.label).join('; ')})` : shown.text }];

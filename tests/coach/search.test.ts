@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
-import { asksToSearch, braveSearch, citedIn, queryFrom, refuseQuery, siteOf, unsupportedNumbers, type Passage } from '../../src/coach/search';
+import { asksToSearch, braveSearch, citedIn, queryFrom, refuseQuery, renumberCites, siteOf, unsupportedNumbers, type Passage } from '../../src/coach/search';
 import { claudeAsk, partialSay } from '../../src/coach/claude-web';
 import { newTalk, send, type Ask, type TurnTools } from '../../src/coach/send';
 import { REPLY_SCHEMA, type ModelReply } from '../../src/coach/coach';
@@ -24,6 +24,9 @@ describe('when his words ask for a search, and what is sent', () => {
   it('refuses a short, repeated or personal query without counting it; his own numbers and years may go', () => {
     const o = { done: ['arla skyr protein'], name: 'Jonas Berg', sheet: [215, 82.4, 2800], said: 'is 200 g of skyr enough?' };
     expect(refuseQuery('x', o)).toBe('too short');
+    expect(refuseQuery('dummy', o)).toBe('not a real query');
+    expect(refuseQuery('"test"', o)).toBe('not a real query');
+    expect(refuseQuery('dummy bar protein', o)).toBeUndefined();
     expect(refuseQuery('Arla Skyr  protein', o)).toBe('already searched');
     expect(refuseQuery('protein for Jonas', o)).toBe("holds the person's name");
     expect(refuseQuery('is 215 g protein a day too much', o)).toBe("holds the person's own numbers");
@@ -73,6 +76,11 @@ describe('every web figure is checked against the passages', () => {
     expect(unsupportedNumbers('Two cups give 40 g, which leaves 175 g of your 215 g.', { ...o, said: 'I had two cups' })).toEqual([]);
     expect(unsupportedNumbers('It has 33 g of protein.', o)).toEqual([33]);
     expect(citedIn('A [1][3], b [3].')).toEqual([1, 3]);
+    // 13 Dec live check: answers named [5], [9] and [10] under three chips; the person sees 1, 2, 3, and a mark with no
+    // passage behind it goes
+    const has = (n: number) => [3, 5, 9, 10].includes(n);
+    expect(renumberCites('20 g [5]. Natural 22 g [9][10], strawberry 17 g [9] [7].', has)).toEqual({ text: '20 g [1]. Natural 22 g [2][3], strawberry 17 g [2].', order: [5, 9, 10] });
+    expect(renumberCites('No sources [2].', () => false)).toEqual({ text: 'No sources.', order: [] });
   });
 });
 
@@ -190,6 +198,29 @@ describe('a search turn through the send path', () => {
     const off = await send(f.e, newTalk(), 'How many calories are in a Mars bar?', { ask: replyAsk([async () => ({ say: 'About 230.', actions: [] })], seen), now: f.c.now(), tz: TZ, lang: 'en', search: { searcher: searcher(q), coachMay: () => false } });
     expect(off.ok && off.answer.web).toBeUndefined();
     expect(seen.at(-1)!.tools?.search).toBeUndefined();
+  });
+
+  it('two searches: a stand-in query costs nothing, and the answer\'s marks come back as 1, 2 under matching sources', async () => {
+    const f = await person();
+    const q: string[] = [];
+    const live: string[] = [];
+    const two = async (x: string) => { q.push(x); return { passages: [0, 1].map((i) => ({ n: 0, url: `https://s${q.length}-${i}.dk`, title: '', text: `Pudding ${i}: 20 g protein per cup.` })), ms: 5 }; };
+    const r = await send(f.e, newTalk(), 'How much protein is in an Arla protein pudding?', {
+      ask: replyAsk([async (_r, turn) => {
+        await turn!.search!.run('Arla protein pudding');
+        expect(await turn!.search!.run('dummy')).toMatch(/^Not searched \(not a real query\)/);
+        await turn!.search!.run('Arla budding protein');
+        turn!.onSay!('One cup has 20 g protein [4] [2]. Another source agrees [4]. Odd mark [9].');
+        return { say: 'One cup has 20 g protein [4] [2]. Another source agrees [4]. Odd mark [9].', actions: [] };
+      }]),
+      now: f.c.now(), tz: TZ, lang: 'en', onSay: (x) => live.push(x), search: { searcher: two, coachMay: () => true },
+    });
+    if (!r.ok) throw new Error(r.error);
+    expect(q).toEqual(['Arla protein pudding', 'Arla budding protein']);
+    expect(r.answer.usd).toBeCloseTo(0.01 + 2 * 0.005, 6);
+    expect(r.answer.shown.text).toBe('One cup has 20 g protein [1] [2]. Another source agrees [1]. Odd mark.');
+    expect(r.answer.web?.sources.map((x) => [x.n, x.url])).toEqual([[1, 'https://s2-1.dk'], [2, 'https://s1-1.dk']]);
+    expect(live[0]).toMatch(/^One cup has 20 g protein \[1\] \[2\]\. Another source agrees \[1\]\./);
   });
 
   it('his name or numbers never go out in a query the Coach writes', async () => {

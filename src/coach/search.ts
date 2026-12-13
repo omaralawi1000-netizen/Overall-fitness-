@@ -60,6 +60,8 @@ export function queryFrom(text: string): string | undefined {
 export function refuseQuery(query: string, o: { done: string[]; name?: string; sheet: number[]; said: string }): string | undefined {
   const q = query.trim();
   if ((q.match(/\p{L}/gu) ?? []).length < 3) return 'too short';
+  // a stand-in the model sends when it means not to search ("dummy" in the 13 Dec live check): no Brave call, no cost
+  if (PLACEHOLDER.test(q)) return 'not a real query';
   const norm = (s: string) => s.toLowerCase().replace(/\s+/g, ' ').trim();
   if (o.done.some((d) => norm(d) === norm(q))) return 'already searched';
   const first = o.name?.split(' ')[0];
@@ -101,6 +103,24 @@ export function braveSearch(o: { base: string; key: () => string; fetchFn?: type
 
 /** what the person sees for a source: the site's name without "www." */
 export const siteOf = (url: string): string => { try { return new URL(url).hostname.replace(/^www\./, ''); } catch { return url; } };
+
+const PLACEHOLDER = /^["'`]?(?:dummy|test(?:ing)?|placeholder|query|search|none|null|undefined|n\/?a|foo|bar|baz|example|xxx+|abc|lorem ipsum|\.{3}|…)["'`]?\.?$/iu;
+
+/**
+ * The answer's source marks renumbered 1, 2, 3… in the order the answer first names them, so the person sees [1] [2]
+ * under an answer and never a lone [9]. A mark with no passage behind it is dropped. `order` holds the old numbers, in
+ * their new order.
+ */
+export function renumberCites(text: string, has: (n: number) => boolean): { text: string; order: number[] } {
+  const order: number[] = [];
+  const out = text.replace(/\s?\[(\d{1,2})\]/g, (m, d: string) => {
+    const n = Number(d);
+    if (!has(n)) return '';
+    if (!order.includes(n)) order.push(n);
+    return m.replace(d, String(order.indexOf(n) + 1));
+  });
+  return { text: out, order };
+}
 
 /** "[3]" and "[1][2]" in an answer: which passages it named */
 export const citedIn = (text: string): number[] => [...new Set([...text.matchAll(/\[(\d{1,2})\]/g)].map((m) => Number(m[1])))];
