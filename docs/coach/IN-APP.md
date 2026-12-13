@@ -124,7 +124,10 @@ The plan and its tests: `docs/coach/MODELS-AND-SEARCH.md` §4 and §7 (route B, 
 - **Food figures (13 Dec, Omar):** the food database first (DTU and Danish products, offline), then Open Food Facts
   online, and the web only for a product in neither (shown as from the web, logged only after Apply). A question about a
   food's own figures is looked up there before any search, and a search the Coach writes for a food gets the database
-  entry instead (no search counted). Search itself is for any topic; the Coach judges when it needs it.
+  entry instead (no search counted). Search itself is for any topic; the Coach judges when it needs it. Its note says so
+  in those words (13 Dec): search when the answer depends on outside facts it can't be sure of or that may have changed
+  (research, a rule, a record, a date or event, a price, a label, anything new), not for his own data or everyday coaching
+  it knows well. The examples are not a list it is limited to.
 - **Follow-ups:** the sources the last search answer named stay in the talk, as their start plus the text around every
   figure the answer took from them (`keptText`, about 1,500 characters at most); a later answer that cites one shows its
   chip and is checked against it, while streaming too, and More checks the same way. The Coach is told to answer a
