@@ -277,7 +277,12 @@ function calendarScope(p: Extract<Proposal, { name: 'skip_sessions' | 'move_sess
       for (let x = p.from; x <= p.to; x = addDays(x,1)) if (x !== d && affected(x)) return 'mismatch';
       return unknown && !named.size ? 'preview' : 'allow';
     }
-    return days.length === 2 && days[0] === p.from && days[1] === p.to && (named.size > 0 || whole) ? 'allow' : 'preview';
+    // two days joined by "and" are two days, not the span between them ("skip Pull Monday and Friday" keeps Wednesday's);
+    // a span needs its own words ("from Monday to Friday"), and anything mixed shows a preview when a session sits between
+    const span = /\b(?:to|through|thru|until|til|indtil)\b|\s[-–]\s/iu.test(text) && !/\b(?:and|og)\b|&|,/iu.test(text);
+    let between = false;
+    for (let x = addDays(p.from, 1); x < p.to; x = addDays(x, 1)) if (affected(x)) between = true;
+    return days.length === 2 && days[0] === p.from && days[1] === p.to && (named.size > 0 || whole) && (span || !between) ? 'allow' : 'preview';
   }
   const start = startOfWeek(today, records.find((r): r is Settings => r.kind === 'settings' && !r.deleted)?.weekStart ?? 1);
   const nextWeek = /\b(?:next week|næste uge)\b/iu.test(text);

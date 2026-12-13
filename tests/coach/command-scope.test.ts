@@ -157,6 +157,21 @@ describe('writes match the request and its original state', () => {
     const ok = await run(f,"Please pause next week's sessions.",[{...skip,from:'2026-11-09',to:'2026-11-15'}]);
     expect(ok.shown.did).toHaveLength(1); expect(f.e.all('plan')[0].cleared).toEqual(['2026-11-10','2026-11-12','2026-11-14']);
   });
+  it('two days joined by "and" skip those two days, never the session between them', async () => {
+    const f = await setup();
+    const plan = f.e.all('plan')[0];
+    const pull = f.e.all('routine').find(r => r.name === 'Pull')!;
+    await f.e.commit({ type:'seed',label:'schedule',ops:[{op:'update',id:plan.id,set:{weekly:{2:pull.id,3:pull.id,4:pull.id}}}] });
+    const skip = parse('Skipped.', [{ how:'do', name:'skip_sessions', from:'2026-11-03', to:'2026-11-05', routine:'Pull' }]).actions;
+    for (const text of ['Skip Pull on Tuesday and Thursday.', 'Spring Pull over tirsdag og torsdag.']) {
+      expect((await run(f,text,skip)).shown.did, text).toHaveLength(0);
+      expect(f.e.all('plan')[0].cleared ?? []).toEqual([]);
+    }
+    expect((await run(f,'Skip Pull from Tuesday to Thursday.',skip)).shown.did).toHaveLength(1);
+    expect(f.e.all('plan')[0].cleared).toEqual(['2026-11-03','2026-11-04','2026-11-05']);
+    await f.e.commit({ type:'seed',label:'reset',ops:[{op:'update',id:plan.id,set:{weekly:{2:pull.id,4:pull.id},overrides:[],cleared:[]}}] });
+    expect((await run(f,'Skip Pull on Tuesday and Thursday.',skip)).shown.did).toHaveLength(1);
+  });
   it('moves Thursday to its following Saturday and resolves a destination relative to the request date', async () => {
     const f = await setup();
     f.c.set(Date.parse('2026-11-06T12:00:00+01:00'));
