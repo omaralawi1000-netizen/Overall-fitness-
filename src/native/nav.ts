@@ -51,13 +51,19 @@ export function dropSheet(id?: number) { if (state.sheet && (id === undefined ||
 /**
  * A short note above the tab bar, with Undo when it is given (or another word for its button). A new one replaces the old,
  * except over a `sticky` one (a save that failed): an ordinary note waits until it has gone, so a later tap's note never
- * hides that something wasn't saved (Codex, 13 Dec). Only the newest waiting note is kept. `key` names the action a note
+ * hides that something wasn't saved (Codex, 13 Dec). Only the newest waiting ordinary note is kept; a second failure
+ * waits behind the first, and every failure shows before it. `key` names the action a note
  * is about, so `forgetNote` can take back its "Added…" when that very save fails.
  */
 let waiting: Note | null = null;
+/** failure notes behind the one shown: each one is kept, in order, so no Try again is lost (Codex, 13 Dec) */
+const failures: Note[] = [];
 export function toast(text: string, undo?: () => void, action = 'Undo', o: { sticky?: boolean; key?: string } = {}) {
   const note = { id: ++seq, text, undo, action, sticky: !!o.sticky, key: o.key };
-  if (!note.sticky && state.note?.sticky) { waiting = note; return; }
+  if (state.note?.sticky) {
+    if (note.sticky) failures.push(note); else waiting = note;
+    return;
+  }
   set({ note });
 }
 /** Takes back the notes about one action (its save failed, so its "Added…" and Undo are wrong). */
@@ -67,7 +73,8 @@ export function forgetNote(key: string) {
 }
 export function dropToast(id: number) {
   if (state.note?.id !== id) return;
-  const next = waiting; waiting = null;
+  let next = failures.shift() ?? null;
+  if (!next) { next = waiting; waiting = null; }
   set({ note: next });
 }
 /**
