@@ -124,7 +124,8 @@ The plan and its tests: `docs/coach/MODELS-AND-SEARCH.md` §4 and §7 (route B, 
 - **Follow-ups:** the sources the last search answer named stay in the talk, as their start plus the text around every
   figure the answer took from them (`keptText`, about 1,500 characters at most); a later answer that cites one shows its
   chip and is checked against it, while streaming too, and More checks the same way. The Coach is told to answer a
-  follow-up from kept sources instead of searching again. After Apply, the "I haven't changed anything yet" line goes.
+  follow-up from kept sources instead of searching again. After Apply, the "I haven't changed anything yet" line and the
+  Coach's own "Tap Apply to log it." go.
 - **Checked:** live on the PC 13 Dec, 2 runs ($0.45, `docs/research/coach-search-app-2026-12-13/`): triggers right 12 of
   12, first words 2.3 s when he asks and 5.6 s when the Coach searches, about $0.05 a search turn, cites match chips.
   Preview tried in a browser on the PC the same night (`docs/research/coach-search-preview-2026-12-13/`, $0.09): lookup

@@ -325,9 +325,13 @@ export const OFFER_LINES = {
   en: { one: "I haven't changed anything yet. Tap the button below if you want it.", rest: 'Nothing else has changed yet. Tap the button below if you want the rest.' },
   da: { one: 'Jeg har ikke ændret noget endnu. Tryk på knappen nedenfor, hvis du vil have det.', rest: 'Ellers har jeg ikke ændret noget endnu. Tryk på knappen nedenfor, hvis du vil have resten.' },
 };
-/** an answer's text once its Apply button was tapped: without the line that says nothing has changed yet */
+/** a sentence that asks him to tap the button ("Tap Apply to log it.", "Tryk på knappen…") */
+const TAP_ASK = /^(?:just |then |so )?(?:tap|press|hit|use|tryk(?: på)?|brug)\b[^.!?\n]*\b(?:apply|button|anvend|knap\w*)\b[^.!?\n]*[.!?]?$/iu;
+/** an answer's text once its Apply button was tapped: without the line that says nothing has changed yet, and without
+ *  the Coach's own "Tap Apply to log it." (13 Dec preview runs) */
 export const withoutOfferLine = (text: string) =>
-  Object.values(OFFER_LINES).flatMap((l) => [l.one, l.rest]).reduce((t, l) => t.replace(` ${l}`, '').replace(l, ''), text).trim();
+  Object.values(OFFER_LINES).flatMap((l) => [l.one, l.rest]).reduce((t, l) => t.replace(` ${l}`, '').replace(l, ''), text)
+    .split(/\n/).map((line) => line.split(/(?<=[.!?])[ \t]+/u).filter((x) => !TAP_ASK.test(x.trim())).join(' ')).join('\n').trim();
 
 export async function finishTurn(e: Engine, reply: ModelReply, ctx: { personText: string; untrusted: boolean; sheet: FactSheet; now: number; tz: string; lang: 'en' | 'da'; pending?: Offer[]; lastDid?: Proposal['name'][]; askedFor?: Proposal['name'][];
   /** the answer's figures came from the web this turn: a food log becomes an Apply button he confirms (searchNote, Codex PR #176) */

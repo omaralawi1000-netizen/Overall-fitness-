@@ -102,7 +102,7 @@ interface Shown2 {
   sources?: string[]; more?: string; slips: Answer['slips']; retried: boolean; fellBack: boolean; usd: number; ms: number;
   thumb?: 'up' | 'down';
   /** what the answer looked up: the queries and the sources it named, by their number in the text */
-  web?: { q: string[]; src: { n: number; url: string }[]; p?: Passage[] };
+  web?: { q: string[]; src: { n: number; url: string }[]; p?: Passage[]; lo?: number[] };
 }
 interface Msg { id: string; role: 'me' | 'co'; text: string; at: number; a?: Shown2 }
 let talk: Talk = get<Talk>(K.talk, newTalk());
@@ -330,7 +330,7 @@ async function talkTo(text: string, again?: HTMLElement) {
     did: a.shown.did.map((d) => ({ actionId: d.actionId, label: d.label })), ...(a.shown.offers[0] ? { offer: a.shown.offers[0] } : {}),
     ...(a.shown.sources?.length ? { sources: a.shown.sources.map((s) => s.topic) } : {}),
     slips: a.slips, retried: a.retried, fellBack: a.fellBack, usd: a.usd, ms: a.ms,
-    ...(a.web ? { web: { q: a.web.queries, src: a.web.sources.map((p) => ({ n: p.n, url: p.url })), p: a.web.passages } } : {}),
+    ...(a.web ? { web: { q: a.web.queries, src: a.web.sources.map((p) => ({ n: p.n, url: p.url })), p: a.web.passages, ...(a.web.leftOut.length ? { lo: a.web.leftOut } : {}) } } : {}),
   } };
   const prev = last?.id;
   last = { id: m.id, answer: a };

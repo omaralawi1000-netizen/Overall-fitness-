@@ -75,6 +75,9 @@ if (log.apply.length) {
 }
 await ask('How should I warm up before heavy squats?', '4-normal.jpg');
 const spent = await page.evaluate(() => localStorage.getItem('a2:coach.spend'));
-writeFileSync(join(OUT, 'results.json'), JSON.stringify({ ran: new Date().toISOString(), url: URL, rows, spend: spent }, null, 2));
+// what each search turn found and which figures the check left out, so a "couldn't confirm" line can be traced
+const web = await page.evaluate(() => (JSON.parse(localStorage.getItem('a2:coach.msgs') ?? '[]')).filter((m) => m.a?.web).map((m) => ({ text: m.text, queries: m.a.web.q, leftOut: m.a.web.lo ?? [], passages: m.a.web.p ?? [] })));
+for (const w of web) if (w.leftOut.length) console.log(`left out: ${w.leftOut.join(', ')} (from "${w.queries.join('", "')}")`);
+writeFileSync(join(OUT, 'results.json'), JSON.stringify({ ran: new Date().toISOString(), url: URL, rows, spend: spent, web }, null, 2));
 await browser.close();
 console.log(`\nspend line: ${spent}`);

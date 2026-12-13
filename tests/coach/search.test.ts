@@ -267,6 +267,10 @@ describe('a search turn through the send path', () => {
     expect(withoutOfferLine(`Arla's page lists 61 kcal [1]. ${OFFER_LINES.en.one}`)).toBe("Arla's page lists 61 kcal [1].");
     expect(withoutOfferLine(`Logget. ${OFFER_LINES.da.rest}`)).toBe('Logget.');
     expect(withoutOfferLine('Nothing to strip here.')).toBe('Nothing to strip here.');
+    expect(withoutOfferLine('150 g is about 92 kcal and 15 g protein [1]. Tap Apply to log it.')).toBe('150 g is about 92 kcal and 15 g protein [1].');
+    expect(withoutOfferLine('150 g er 92 kcal. Tryk på Anvend for at logge det.')).toBe('150 g er 92 kcal.');
+    expect(withoutOfferLine('Tap the button below and it is logged. Use your usual tub.')).toBe('Use your usual tub.');
+    expect(withoutOfferLine('Press on with the plan.')).toBe('Press on with the plan.');
   });
 
   it('a follow-up that names a kept source shows its link, with no new search (Codex, PR #176)', async () => {
