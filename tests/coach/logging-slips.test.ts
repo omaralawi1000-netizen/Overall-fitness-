@@ -253,3 +253,49 @@ describe('second GPT round (PR #171)', () => {
     expect((await turn({ say: 'Updated your protein target to 150 g.', actions: [] }, 'protein 150')).text).toMatch(/Nothing was saved/);
   });
 });
+
+describe('third GPT round (PR #171)', () => {
+  it('"Actually, add 250 ml to that" adds', async () => {
+    const { turn, live } = await setup();
+    await turn({ say: 'Logged.', actions: [{ how: 'do', name: 'log_water', ml: 500 }] }, 'log 500 ml water');
+    await turn({ say: 'Added.', actions: [{ how: 'do', name: 'log_water', ml: 250 }] }, 'Actually, add 250 ml to that', ['log_water']);
+    expect(live('water').map((w) => w.ml).sort()).toEqual([250, 500]);
+  });
+
+  it('two foods that share a word are not guessed between; the exact name wins', async () => {
+    const { turn, live } = await setup();
+    await turn({ say: 'Logged.', actions: [{ how: 'do', name: 'log_food', food: 'chicken salad', amount: 1, unit: 'portion', kcal: 400, protein: 30 }, { how: 'do', name: 'log_food', food: 'chicken soup', amount: 1, unit: 'portion', kcal: 250, protein: 20 }] }, 'I had chicken salad and chicken soup');
+    await turn({ say: 'Got it.', actions: [{ how: 'do', name: 'log_food', food: 'chicken soup', amount: 2, unit: 'portion', kcal: 500, protein: 40 }] }, 'No, the chicken soup was 2 portions', ['log_food']);
+    expect(live('food').map((x) => [x.name, (x.portion as { amount: number }).amount]).sort()).toEqual([['chicken salad', 1], ['chicken soup', 2]]);
+  });
+
+  it('"those eggs were yesterday" moves the day and keeps the numbers', async () => {
+    const { turn, live } = await setup();
+    await turn({ say: 'Logged.', actions: [{ how: 'do', name: 'log_food', food: 'eggs', amount: 2, unit: 'piece', kcal: 140, protein: 12 }] }, 'I ate 2 eggs');
+    await turn({ say: 'Got it.', actions: [{ how: 'do', name: 'log_food', food: 'eggs', amount: 2, unit: 'piece', kcal: 156, protein: 13 }] }, 'Actually, those eggs were yesterday', ['log_food']);
+    expect(live('food')).toEqual([expect.objectContaining({ day: '2026-11-01', nutrients: { kcal: 140, protein: 12 } })]);
+  });
+
+  it('"pizza yesterday and I just ate 2 eggs" puts only the pizza on yesterday; a food name is not the meal', async () => {
+    const { turn, live } = await setup();
+    await turn({ say: 'Logged.', actions: [{ how: 'do', name: 'log_food', food: 'pizza', amount: 1, unit: 'portion', kcal: 900, protein: 35 }, { how: 'do', name: 'log_food', food: 'eggs', amount: 2, unit: 'piece', kcal: 140, protein: 12 }] }, 'I ate pizza yesterday and I just ate 2 eggs');
+    await turn({ say: 'Logged.', actions: [{ how: 'do', name: 'log_food', food: 'breakfast burrito', amount: 1, unit: 'piece', kcal: 500, protein: 25 }] }, 'I just ate 1 breakfast burrito');
+    expect(live('food').map((x) => [x.name, x.day])).toEqual([['pizza', '2026-11-01'], ['eggs', '2026-11-02'], ['breakfast burrito', '2026-11-02']]);
+    expect(live('food')[2].meal).not.toBe('breakfast');
+  });
+
+  it('"2 slices" on a slice of toast doubles it', async () => {
+    const { turn, live } = await setup();
+    await turn({ say: 'Logged.', actions: [{ how: 'do', name: 'log_food', food: 'slice of toast', amount: 1, unit: 'piece', kcal: 80, protein: 3 }] }, 'I had a slice of toast');
+    const id = live('food')[0].id as string;
+    await turn({ say: 'Changed.', actions: [{ how: 'do', name: 'fix_food', foodId: id, amount: 2 }] }, 'No, it was 2 slices', ['log_food']);
+    expect(live('food')[0]).toMatchObject({ portion: { amount: 2 }, nutrients: { kcal: 160 } });
+  });
+
+  it('a read-back and rack advice stay; "Increased your target" with nothing done is caught', async () => {
+    const { turn } = await setup();
+    expect((await turn({ say: 'Yes, your breakfast is logged.', actions: [] }, 'is my breakfast in the log?')).text).toBe('Yes, your breakfast is logged.');
+    expect((await turn({ say: 'Set it up so the bar is at chest height.', actions: [] }, 'rack height?')).text).toBe('Set it up so the bar is at chest height.');
+    expect((await turn({ say: 'Increased your protein target to 150 g.', actions: [] }, 'protein?')).text).toMatch(/Nothing was saved/);
+  });
+});
