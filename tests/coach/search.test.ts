@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
-import { asksToSearch, braveSearch, citedIn, queryFrom, refuseQuery, refusesSearch, renumberCites, siteOf, unsupportedNumbers, type Passage } from '../../src/coach/search';
+import { asksToSearch, logBacked, braveSearch, citedIn, queryFrom, refuseQuery, refusesSearch, renumberCites, siteOf, unsupportedNumbers, type Passage } from '../../src/coach/search';
 import { claudeAsk, partialSay } from '../../src/coach/claude-web';
 import { more, newTalk, send, type Ask, type TurnTools } from '../../src/coach/send';
 import { REPLY_SCHEMA, type ModelReply } from '../../src/coach/coach';
@@ -85,6 +85,12 @@ describe('every web figure is checked against the passages', () => {
     expect(unsupportedNumbers('100 g is 100 kcal [1].', label)).toEqual([100]);
     expect(unsupportedNumbers('A 100 g pot has 100 g protein [1].', label)).toEqual([100]);
     expect(unsupportedNumbers('It has 10 g protein and 61 kcal per 100 g [1].', { ...label, passages: [{ n: 1, url: 'u', title: '', text: 'Energi (kcal) 61\nProtein: 10 g\nper 100 g' }] })).toEqual([]);
+    // a figure given per 200 g scales from 200 g, not from 100 g (Codex, PR #176)
+    const per200 = { passages: [{ n: 1, url: 'u', title: '', text: 'Arla Protein: 122 kcal and 20 g protein per 200 g' }], said: 'Look it up and log 100 g', sheet: [] };
+    expect(unsupportedNumbers('100 g has 61 kcal and 10 g protein [1].', per200)).toEqual([]);
+    expect(logBacked({ kcal: 61, protein: 10, amount: 100, unit: 'g' }, per200)).toBe(true);
+    expect(logBacked({ kcal: 61, protein: 10, amount: 200, unit: 'g' }, { ...per200, passages: [{ n: 1, url: 'u', title: '', text: '61 kcal and 10 g protein per 100 g' }] })).toBe(false);
+    expect(logBacked({ kcal: 122, protein: 20, amount: 200, unit: 'g' }, { ...per200, passages: [{ n: 1, url: 'u', title: '', text: '61 kcal and 10 g protein per 100 g' }] })).toBe(true);
     // each nutrient stays itself: fat never backs protein; the Arla label's "Protein pr. 100 g 10 gram" backs 10 g protein
     const three = { ...label, passages: [{ n: 1, url: 'u', title: '', text: '61 kcal, 10 g protein and 2 g fat per 100 g' }] };
     expect(unsupportedNumbers('61 kcal and 2 g protein in 100 g [1].', three)).toEqual([2]);
@@ -226,6 +232,9 @@ describe('a search turn through the send path', () => {
     expect(q.length).toBe(1);
     expect(r.answer.shown.text).toBe('That figure comes from the Arla label [1].');
     expect(r.answer.web).toMatchObject({ searches: 0, queries: [], sources: [{ n: 1, url: 'https://www.arla.dk/skyr' }] });
+    // More under the follow-up checks its figures against the kept source, so a right figure stays (Codex, PR #176)
+    const m = await more(talk, r.answer, { ask: async () => ({ reply: { say: 'The Arla label gives 10 g protein per 100 g [1].', actions: [] }, usd: 0.01, ms: 5 }), lang: 'en' });
+    expect(m.reply?.say).toBe('The Arla label gives 10 g protein per 100 g [1].');
     // a mark with no kept source behind it still goes
     const none = await send(f.e, newTalk(), 'Where did that number come from?', {
       ask: replyAsk([async () => ({ say: 'From the label [1].', actions: [] })]), now: f.c.now(), tz: TZ, lang: 'en',
@@ -424,7 +433,7 @@ describe('a search turn through the send path', () => {
   it('a mixed message: what he asked to log with a figure from the web becomes an Apply button, and the answer stays', async () => {
     const f = await person();
     const r = await send(f.e, newTalk(), 'I drank one Arla protein shake. Look up its protein and log it.', {
-      ask: replyAsk([async (_r, turn) => { await turn!.search!.run('Arla Protein shake protein'); return { say: 'One shake has 10 g protein [1]. Logged it.', actions: [{ how: 'do', name: 'log_food', food: 'Arla Protein shake', amount: 61, unit: 'g', kcal: 61, protein: 10 }] }; }]),
+      ask: replyAsk([async (_r, turn) => { await turn!.search!.run('Arla Protein shake protein'); return { say: 'One shake has 10 g protein [1]. Logged it.', actions: [{ how: 'do', name: 'log_food', food: 'Arla Protein shake', amount: 100, unit: 'g', kcal: 61, protein: 10 }] }; }]),
       now: f.c.now(), tz: TZ, lang: 'en', search: { searcher: searcher([]), coachLeft: () => 0 },
     });
     if (!r.ok) throw new Error(r.error);

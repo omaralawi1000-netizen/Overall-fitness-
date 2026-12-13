@@ -139,9 +139,9 @@ const NUTRIENT_AFTER = /^[ \t]*(?:of[ \t]+)?(?:protein|fat|fedt|carbs?|kulhydrat
 /**
  * Numbers in an answer that neither the passages, the person's own words nor their fact sheet back up (plan §4 step 3):
  * what is left is a figure the Coach made up. Its own arithmetic passes, kept narrow so a made-up figure can't hide in it:
- * a known figure times a count or amount from his words or the answer ("two" puddings, "a 250 g pot", two 200 g pots), per
- * 100 g scaled to such an amount, and a sum or difference of two figures the answer itself shows (215 g target − 40 g =
- * 175 g). Calories and grams of a nutrient are backed only by figures that measure the same thing, never a weight. A
+ * a known figure times a count or amount from his words or the answer ("two" puddings, "a 250 g pot", two 200 g pots), a
+ * figure per 100 g or per the weight a passage names scaled to such an amount, and a sum or difference of two figures the
+ * answer itself shows (215 g target − 40 g = 175 g). Calories and grams of a nutrient are backed only by figures that measure the same thing, never a weight. A
  * round amount the Coach suggests ("300 g skyr") is not a web figure. Times, years, [n] marks and 0 or 1 are left out.
  * Checked on the 19 answers of the Brave test (no false alarm) and on made-up figures (tests/coach/search.test.ts).
  */
@@ -164,11 +164,13 @@ export function unsupportedNumbers(answer: string, o: { passages: Passage[]; sai
   const single = [...said, ...wordNumbers(text), ...found.filter((x) => x.amount).map((x) => x.n)].filter((k) => k > 0);
   // "two 200 g pots" is 400 g: a small count times an amount
   const counts = [...single, ...single.filter((k) => Number.isInteger(k) && k <= 10).flatMap((k) => single.filter((j) => j >= 10).map((j) => k * j))];
+  // a figure is given per some weight ("per 100 g", "per 200 g", a "200 g" pot): scaling divides by that weight (Codex, PR #176)
+  const bases = [100, ...pass.filter((x) => x.kind === 'weight' && x.n > 0).map((x) => x.n)];
   const near = (n: number, step: number, list: number[]) => list.some((d) => Math.abs(d - n) <= step / 2 + 1e-9);
   const ok = new Set<(typeof found)[number]>();
   for (const x of found) {
     const base = [...pass, ...sheet, ...saidNums].filter((b) => backs(b.kind, x.kind)).map((b) => b.n);
-    const scaled = base.flatMap((b) => counts.flatMap((k) => [b * k, (b * k) / 100, b / k]));
+    const scaled = base.flatMap((b) => counts.flatMap((k) => [b * k, b / k, ...bases.map((w) => (b * k) / w)]));
     if (x.amount || base.some((b) => r(b) === r(x.n)) || near(x.n, x.step, scaled)) ok.add(x);
   }
   // a sum or a difference of two figures the answer shows, each already backed and measuring the same thing: twice, so
@@ -182,6 +184,22 @@ export function unsupportedNumbers(answer: string, o: { passages: Passage[]; sai
     }
   }
   return [...new Set(found.filter((x) => !ok.has(x)).map((x) => x.n))];
+}
+
+/**
+ * A food log's kcal and protein from the web, checked for its amount (Codex, PR #176): a figure from the passages scaled
+ * from the weight it is given for ("per 200 g", "per 100 g", a "200 g" pot) to the amount logged, so 122 kcal per 200 g
+ * logs 61 kcal for 100 g, and an unscaled per-100 g figure doesn't pass for 200 g. A figure he gave himself passes. Pieces,
+ * cups and other units keep the answer check (unsupportedNumbers).
+ */
+export function logBacked(a: { kcal: number; protein: number; amount: number; unit: string }, o: { passages: Passage[]; said: string; sheet: number[] }): boolean {
+  if (!/^(?:g|ml)$/.test(a.unit)) return !unsupportedNumbers(`${a.kcal} kcal and ${a.protein} g protein in ${a.amount} ${a.unit}`, o).some((n) => n === a.kcal || n === a.protein);
+  const pass = measured(o.passages.map((p) => p.text).join(' \n '));
+  const said = measured(o.said);
+  const bases = [100, ...pass.filter((x) => x.kind === 'weight' && x.n > 0).map((x) => x.n)];
+  const fits = (value: number, kind: Kind) => said.some((x) => x.n === value && backs(x.kind, kind))
+    || pass.filter((x) => backs(x.kind, kind)).some((x) => bases.some((b) => Math.abs((x.n * a.amount) / b - value) <= 0.5 + 1e-9));
+  return fits(a.kcal, 'kcal') && fits(a.protein, 'n:protein');
 }
 
 /** what a figure measures; `n:protein`, `n:fat`… keep each nutrient apart, so fat can't back protein (Codex, PR #176) */

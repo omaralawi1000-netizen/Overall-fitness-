@@ -13,7 +13,7 @@ import { buildFacts, sheetNumbers, withheldNumbers, type FactSheet } from './fac
 import { RISK, route, type Tier } from './route';
 import { askAmountFirst, askedFoodsIn, guard, quotesWithheld, type SlipId } from './slips';
 import { fence, numbersIn, type UntrustedSource } from './untrusted';
-import { asksToSearch, queryFrom, refuseQuery, refusesSearch, renderPassages, renumberCites, SEARCH_LIMITS, SEARCH_USD, unsupportedNumbers, type Passage, type Searcher } from './search';
+import { asksToSearch, logBacked, queryFrom, refuseQuery, refusesSearch, renderPassages, renumberCites, SEARCH_LIMITS, SEARCH_USD, unsupportedNumbers, type Passage, type Searcher } from './search';
 
 /** One model call. `usd` and `ms` are what it cost and took; no `reply` means it failed and `error` says why. */
 export interface Asked { reply?: ModelReply; error?: string; usd: number; ms: number }
@@ -91,7 +91,7 @@ export interface SendOptions {
  * is never saved or offered: a "do" counts as failed, so the text can't claim it (Codex, PR #176). The amount is the input gate's.
  */
 function backed(reply: ModelReply, passages: Passage[], said: string, sheet: number[], lang: 'en' | 'da'): ModelReply {
-  const bad = (a: ModelReply['actions'][number]) => a.name === 'log_food' && unsupportedNumbers(`${a.kcal} kcal and ${a.protein} g protein in ${a.amount} ${a.unit}`, { passages, said, sheet }).some((n) => n === a.kcal || n === a.protein);
+  const bad = (a: ModelReply['actions'][number]) => a.name === 'log_food' && !logBacked(a, { passages, said, sheet });
   const out = reply.actions.filter(bad);
   if (!out.length) return reply;
   const reason = lang === 'da' ? 'tallet står ikke i kilderne' : "the sources don't back that figure";
@@ -248,7 +248,8 @@ export async function send(e: Engine, talk: Talk, text: string, o: SendOptions):
   if (searched && cited.length) talk.sources = cited.map((p) => ({ ...p, text: p.text.slice(0, 600) }));
   // a follow-up that names a kept source shows its link, with no search behind it (searches 0)
   const webOut: WebUse | undefined = web && web.searches ? { by: web.by, queries: web.queries, searches: web.searches, sources: web.sources, leftOut: web.leftOut, passages: web.passages, ...(web.failed ? { failed: web.failed } : {}) }
-    : !searched && cited.length ? { by: 'coach', queries: [], searches: 0, sources: cited, leftOut: [], passages: [] } : undefined;
+    // its passages are the kept sources, so More checks its figures against them (Codex, PR #176)
+    : !searched && cited.length ? { by: 'coach', queries: [], searches: 0, sources: cited, leftOut: [], passages: cited } : undefined;
   return { ok: true, answer: { shown, tier, model: brain.model, sheet, slips: g.slips.map((s) => s.id), retried: g.retried, fellBack: g.fellBack, usd, ms, ...(webOut ? { web: webOut } : {}) } };
 }
 
