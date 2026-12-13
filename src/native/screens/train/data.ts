@@ -77,7 +77,7 @@ export function act(type: string, label: string, ops: Op[], undo?: string, faile
   if (failed) void result.then((r) => { if (r.status === 'failed') failed(); });
   else sayIfNotSaved(engine, id, result, label);
   // a thrown-away workout comes back only while no other one is open (never two at once)
-  if (undo) toast(undo, () => { if (type === 'session.discard' && engine && openDrafts(engine.allRecords()).length) return; void engine?.undo(id); });
+  if (undo) toast(undo, () => { if (type === 'session.discard' && engine && openDrafts(engine.allRecords()).length) return; void engine?.undo(id); }, 'Undo', { key: id });
   return id;
 }
 

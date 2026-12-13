@@ -54,7 +54,7 @@ export function Today({ ink, tone, d, width, onAct }: {
           share={share(d.waterMl, d.waterGoalMl)} onPress={() => onAct('Add water')} />
       </View>
       <Rule ink={ink} />
-      <Row ink={ink} part="train" title={d.trainingNow ?? d.workout?.name ?? d.sport ?? 'Rest'} sub={trainingLine(d)}
+      <Row ink={ink} part="train" title={d.trainingNow ?? d.workout?.name ?? d.sport ?? (d.trainedToday ? 'Training' : 'Rest')} sub={trainingLine(d)}
         label={d.trainingNow ? 'Resume the workout' : start ? `Start ${d.workout?.name}` : 'Open training'} onPress={() => onAct(d.trainingNow ? 'Resume' : start ? 'Start' : 'Train')}>
         <WeekStrip ink={ink} tone={tone} week={d.week} style={{ width: side }} />
       </Row>

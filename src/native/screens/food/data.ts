@@ -53,14 +53,14 @@ export const tz = () => deviceTz();
 /** Why the last action didn't run, for whoever shows it (set by `run`). */
 export let lastError = '';
 /** Run an action and offer its Undo. False (with `lastError` set) when it couldn't run. */
-export function run(engine: Engine | null, given: ActionInput | { action: ActionInput } | null | { error: string }, onUndoable?: (label: string, undo?: () => void) => void): boolean {
+export function run(engine: Engine | null, given: ActionInput | { action: ActionInput } | null | { error: string }, onUndoable?: (label: string, undo?: () => void, key?: string) => void): boolean {
   lastError = '';
   if (!engine) { lastError = 'Your data is still opening. Try again in a moment.'; return false; }
   if (!given) return false;
   if ('error' in given) { lastError = given.error.charAt(0).toUpperCase() + given.error.slice(1) + '.'; return false; }
   const a = 'action' in given ? given.action : given;
   const { id, result } = engine.run(a);
-  onUndoable?.(a.label, () => { void engine.undo(id); });
+  onUndoable?.(a.label, () => { void engine.undo(id); }, id);
   // a write that fails (a full phone) is said, with Try again, never silently dropped
   sayIfNotSaved(engine, id, result, a.label);
   return true;

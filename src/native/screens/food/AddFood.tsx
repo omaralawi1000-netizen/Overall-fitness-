@@ -74,7 +74,7 @@ export function openAddFood(o: { meal: string; day?: string; first?: Page }) {
 }
 
 /** A change was made: say it, with Undo when there is one (the app's note above the tab bar). */
-export const said = (label: string, undo?: () => void) => { toast(label, undo); if (undo) haptic.tap(); };
+export const said = (label: string, undo?: () => void, key?: string) => { toast(label, undo, 'Undo', { key }); if (undo) haptic.tap(); };
 
 function AddFood({ first, meal, day, close }: { first: Page; meal: string; day?: string; close: () => void }) {
   const look = useFoodLook();

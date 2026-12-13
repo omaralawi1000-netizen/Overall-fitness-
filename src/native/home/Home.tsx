@@ -56,7 +56,7 @@ function addWater() {
     const day = dayKeyAt(Date.now(), deviceTz(), e.all('settings')[0]?.dayStartHour ?? 0);
     const { id, result } = e.run({ type: 'water', label: `Water ${GLASS_ML} ml`, source: 'tap',
       ops: [{ op: 'create', record: { id: newId('w'), kind: 'water', day, ml: GLASS_ML } as NewRecord }] });
-    toast(`Added a glass of water, ${GLASS_ML} ml`, () => { void e.undo(id); });
+    toast(`Added a glass of water, ${GLASS_ML} ml`, () => { void e.undo(id); }, 'Undo', { key: id });
     sayIfNotSaved(e, id, result, 'a glass of water');
   });
 }
@@ -311,7 +311,7 @@ function Page({ m, d, shrink, snap, clean, onClean, places, onPlaces, onNext, on
                     <Header tone={tone} part="train" label="Training"
                       action={d.trainingNow ? <Chip ink={ink} label="Resume the workout" onPress={() => act('Resume', d)}><PlayGlyph color={ink.ink} /></Chip>
                         : d.workout && !d.trainedToday ? <Chip ink={ink} label="Start the workout" onPress={() => act('Start', d)}><PlayGlyph color={ink.ink} /></Chip> : undefined} />
-                    <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ color: ink.ink, fontSize: 30, lineHeight: 34, fontFamily: F.light, letterSpacing: -0.8, marginTop: 2 }}>{d.trainingNow ?? d.workout?.name ?? d.sport ?? 'Rest'}</Text>
+                    <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ color: ink.ink, fontSize: 30, lineHeight: 34, fontFamily: F.light, letterSpacing: -0.8, marginTop: 2 }}>{d.trainingNow ?? d.workout?.name ?? d.sport ?? (d.trainedToday ? 'Training' : 'Rest')}</Text>
                     <Text numberOfLines={1} style={[st.small, { color: ink.soft }]}>{trainingLine(d)}</Text>
                   </View>
                   <WeekStrip ink={ink} tone={tone} week={d.week} />

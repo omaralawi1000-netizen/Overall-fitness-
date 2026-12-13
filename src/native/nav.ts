@@ -19,7 +19,7 @@ export interface Pushed { id: number; render: () => ReactNode }
  * at once and stays put when the keyboard opens (the keyboard covers its lower part), for a page that types and scrolls.
  */
 export interface SheetEntry { id: number; render: (close: () => void) => ReactNode; tall?: boolean }
-export interface Note { id: number; text: string; undo?: () => void; action?: string; sticky?: boolean }
+export interface Note { id: number; text: string; undo?: () => void; action?: string; sticky?: boolean; key?: string }
 
 interface State { tab: Tab; stack: Pushed[]; sheet: SheetEntry | null; note: Note | null; dock: Partial<Record<Tab, number>>; mini: number }
 let state: State = { tab: 'home', stack: [], sheet: null, note: null, dock: {}, mini: 0 };
@@ -51,15 +51,19 @@ export function dropSheet(id?: number) { if (state.sheet && (id === undefined ||
 /**
  * A short note above the tab bar, with Undo when it is given (or another word for its button). A new one replaces the old,
  * except over a `sticky` one (a save that failed): an ordinary note waits until it has gone, so a later tap's note never
- * hides that something wasn't saved (Codex, 13 Dec). Only the newest waiting note is kept.
+ * hides that something wasn't saved (Codex, 13 Dec). Only the newest waiting note is kept. `key` names the action a note
+ * is about, so `forgetNote` can take back its "Added…" when that very save fails.
  */
 let waiting: Note | null = null;
-export function toast(text: string, undo?: () => void, action = 'Undo', sticky = false) {
-  const note = { id: ++seq, text, undo, action, sticky };
-  if (!sticky && state.note?.sticky) { waiting = note; return; }
-  // a new failure drops a waiting note: it may be the "Added…" of the very change that just failed (Codex, 13 Dec)
-  if (sticky) waiting = null;
+export function toast(text: string, undo?: () => void, action = 'Undo', o: { sticky?: boolean; key?: string } = {}) {
+  const note = { id: ++seq, text, undo, action, sticky: !!o.sticky, key: o.key };
+  if (!note.sticky && state.note?.sticky) { waiting = note; return; }
   set({ note });
+}
+/** Takes back the notes about one action (its save failed, so its "Added…" and Undo are wrong). */
+export function forgetNote(key: string) {
+  if (waiting?.key === key) waiting = null;
+  if (state.note?.key === key) set({ note: null });
 }
 export function dropToast(id: number) {
   if (state.note?.id !== id) return;

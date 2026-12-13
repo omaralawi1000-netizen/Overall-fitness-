@@ -17,10 +17,10 @@ export function Toast() {
   if (!note) return null;
   // above the tab's own bar when it has one and nothing is pushed over it (nav.setDock)
   const lift = stack.length ? 0 : (dock[tab] ?? 0);
-  return <Note key={note.id} id={note.id} text={note.text} undo={note.undo} action={note.action ?? 'Undo'} lift={(lift ? lift + 10 : 0) + mini} />;
+  return <Note key={note.id} id={note.id} text={note.text} undo={note.undo} action={note.action ?? 'Undo'} stays={!!note.sticky && !!note.undo} lift={(lift ? lift + 10 : 0) + mini} />;
 }
 
-function Note({ id, text, undo, action, lift }: { id: number; text: string; undo?: () => void; action: string; lift: number }) {
+function Note({ id, text, undo, action, stays, lift }: { id: number; text: string; undo?: () => void; action: string; stays: boolean; lift: number }) {
   const look = useBarLook();
   const insets = useSafeAreaInsets();
   const p = useSharedValue(0);
@@ -32,6 +32,8 @@ function Note({ id, text, undo, action, lift }: { id: number; text: string; undo
   };
   useEffect(() => {
     p.value = withSpring(1, springs.quick);
+    // a save that failed, with Try again, stays until tapped or swiped away: it may have shown behind the Coach (Codex, 13 Dec)
+    if (stays) return;
     const t = setTimeout(leave, undo ? 8000 : 4000);
     return () => clearTimeout(t);
   }, []); // eslint-disable-line react-hooks/exhaustive-deps

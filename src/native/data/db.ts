@@ -3,7 +3,7 @@
  * The test databases (selfTest.ts) are separate files and never touch it.
  */
 import { DB_NAME, Engine, type Result } from '../../engine/engine';
-import { toast } from '../nav';
+import { forgetNote, toast } from '../nav';
 import { sqliteStore } from '../../engine/sqlite';
 import { openSql } from './expoSql';
 
@@ -19,7 +19,10 @@ export function appEngine(): Promise<Engine> {
  * the change back; this says so, with Try again (same action id, so it can never land twice). Never silent (Codex, 13 Dec).
  */
 export function sayIfNotSaved(e: Engine, id: string, result: Promise<Result>, label: string): void {
-  e.watchSave(id, result, (tryAgain) => toast(`Couldn't save: ${label}. Your phone may be out of space.`, () => {
-    if (!tryAgain()) toast(`Not saved: ${label}. It changed since, so do it again if you still want it.`, undefined, 'Undo', true);
-  }, 'Try again', true));
+  e.watchSave(id, result, (tryAgain) => {
+    forgetNote(id);
+    toast(`Couldn't save: ${label}. Your phone may be out of space.`, () => {
+      if (!tryAgain()) toast(`Not saved: ${label}. It changed since, so do it again if you still want it.`, undefined, 'Undo', { sticky: true });
+    }, 'Try again', { sticky: true });
+  });
 }
