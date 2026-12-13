@@ -93,6 +93,11 @@ describe('every web figure is checked against the passages', () => {
     const per200 = { passages: [{ n: 1, url: 'u', title: '', text: 'Arla Protein: 122 kcal and 20 g protein per 200 g' }], said: 'Look it up and log 100 g', sheet: [] };
     expect(unsupportedNumbers('100 g has 61 kcal and 10 g protein [1].', per200)).toEqual([]);
     expect(logBacked({ kcal: 61, protein: 10, amount: 100, unit: 'g' }, per200)).toBe(true);
+    // a basis in kg scales from 1,000 g (Codex, PR #176)
+    const perKg = { ...per200, passages: [{ n: 1, url: 'u', title: '', text: '610 kcal and 100 g protein per 1 kg' }] };
+    expect(unsupportedNumbers('100 g has 61 kcal and 10 g protein [1].', perKg)).toEqual([]);
+    expect(logBacked({ kcal: 61, protein: 10, amount: 100, unit: 'g' }, perKg)).toBe(true);
+    expect(logBacked({ kcal: 610, protein: 100, amount: 100, unit: 'g' }, perKg)).toBe(false);
     expect(logBacked({ kcal: 61, protein: 10, amount: 200, unit: 'g' }, { ...per200, passages: [{ n: 1, url: 'u', title: '', text: '61 kcal and 10 g protein per 100 g' }] })).toBe(false);
     expect(logBacked({ kcal: 122, protein: 20, amount: 200, unit: 'g' }, { ...per200, passages: [{ n: 1, url: 'u', title: '', text: '61 kcal and 10 g protein per 100 g' }] })).toBe(true);
     // each nutrient stays itself: fat never backs protein; the Arla label's "Protein pr. 100 g 10 gram" backs 10 g protein

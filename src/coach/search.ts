@@ -162,11 +162,14 @@ export function unsupportedNumbers(answer: string, o: { passages: Passage[]; sai
   const said = saidNums.map((x) => x.n);
   const found = measured(text).map((x) => ({ ...x, step: x.n < 1 ? 0.01 : x.decimal ? 0.1 : 1 }))
     .filter((x) => (x.n > 1 || x.kind === 'kcal' || x.kind.startsWith('n:')) && !x.year);
-  const single = [...said, ...wordNumbers(text), ...found.filter((x) => x.amount).map((x) => x.n)].filter((k) => k > 0);
+  // an amount in kg or l counts in grams too ("log 1 kg" is 1,000 g)
+  const single = [...said, ...measured(o.said).filter((x) => x.grams !== x.n).map((x) => x.grams), ...wordNumbers(text), ...found.filter((x) => x.amount).map((x) => x.n)].filter((k) => k > 0);
   // "two 200 g pots" is 400 g: a small count times an amount
   const counts = [...single, ...single.filter((k) => Number.isInteger(k) && k <= 10).flatMap((k) => single.filter((j) => j >= 10).map((j) => k * j))];
   // a figure is given per some weight ("per 100 g", "per 200 g", a "200 g" pot): scaling divides by that weight (Codex, PR #176)
-  const bases = [100, ...pass.filter((x) => x.kind === 'weight' && x.n > 0).map((x) => x.n)];
+  // the weights the passages name, in grams; per 100 g only when they name none
+  const named = pass.filter((x) => x.kind === 'weight' && x.grams > 0).map((x) => x.grams);
+  const bases = named.length ? named : [100];
   const near = (n: number, step: number, list: number[]) => list.some((d) => Math.abs(d - n) <= step / 2 + 1e-9);
   const ok = new Set<(typeof found)[number]>();
   for (const x of found) {
@@ -197,7 +200,9 @@ export function logBacked(a: { kcal: number; protein: number; amount: number; un
   if (!/^(?:g|ml)$/.test(a.unit)) return !unsupportedNumbers(`${a.kcal} kcal and ${a.protein} g protein in ${a.amount} ${a.unit}`, o).some((n) => n === a.kcal || n === a.protein);
   const pass = measured(o.passages.map((p) => p.text).join(' \n '));
   const said = measured(o.said);
-  const bases = [100, ...pass.filter((x) => x.kind === 'weight' && x.n > 0).map((x) => x.n)];
+  // the weights the passages name, in grams; per 100 g only when they name none
+  const named = pass.filter((x) => x.kind === 'weight' && x.grams > 0).map((x) => x.grams);
+  const bases = named.length ? named : [100];
   const fits = (value: number, kind: Kind) => said.some((x) => x.n === value && backs(x.kind, kind))
     || pass.filter((x) => backs(x.kind, kind)).some((x) => bases.some((b) => Math.abs((x.n * a.amount) / b - value) <= 0.5 + 1e-9));
   return fits(a.kcal, 'kcal') && fits(a.protein, 'n:protein');
@@ -224,7 +229,7 @@ const KCAL_BEFORE = /(?:kcal|kalorie\w*|calories|energ(?:i|y))[\s:|=(),]{0,6}$/i
 const BASIS_BEFORE = /(?:per|pr\.?|pro|each|\/)\s*$/iu;
 
 /** the numbers in a text with what each one measures, read from the unit after it or the label before it */
-function measured(t: string): { n: number; kind: Kind; amount: boolean; decimal: boolean; year: boolean }[] {
+function measured(t: string): { n: number; kind: Kind; grams: number; amount: boolean; decimal: boolean; year: boolean }[] {
   return [...t.matchAll(/\d[\d.,]*/g)].flatMap((m) => {
     const [n] = numbersIn(m[0]);
     if (n === undefined) return [];
@@ -238,6 +243,9 @@ function measured(t: string): { n: number; kind: Kind; amount: boolean; decimal:
           : /^\s*%/u.test(after) ? 'other'
             : KCAL_BEFORE.test(before) ? 'kcal' : 'bare';
     const year = Number.isInteger(n) && n >= 1900 && n <= 2100 && kind === 'bare';
-    return [{ n, kind, amount: kind === 'weight' && /^\s*(?:g|gram|ml)\b/iu.test(after) && n % 50 === 0, decimal: /[.,]\d$/.test(m[0].replace(/[.,]$/, '')), year }];
+    // a weight in grams or ml whatever unit it came in, so "per 1 kg" scales from 1,000 g (Codex, PR #176)
+    const per = /^\s*(kg|l|dl|mg|µg)(?!\p{L})/iu.exec(after)?.[1].toLowerCase();
+    const grams = per === 'kg' || per === 'l' ? n * 1000 : per === 'dl' ? n * 100 : per === 'mg' ? n / 1000 : per === 'µg' ? n / 1e6 : n;
+    return [{ n, kind, grams, amount: kind === 'weight' && /^\s*(?:g|gram|ml)\b/iu.test(after) && n % 50 === 0, decimal: /[.,]\d$/.test(m[0].replace(/[.,]$/, '')), year }];
   });
 }
