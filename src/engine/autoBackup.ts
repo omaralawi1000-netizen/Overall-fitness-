@@ -290,7 +290,8 @@ export function autoBackup(d: AutoBackupDeps) {
           return;
         } catch (err) {
           problem = `Couldn't save in ${folderLabel(folder)} (${why(err)}). It tries again later; pick the folder again if it keeps failing.`;
-          if (insideDay === day) { fail(problem); return; }
+          // a forced copy (a new folder, or right after an import) still goes inside the app when the folder fails
+          if (insideDay === day && !force) { fail(problem); return; }
         }
         if (!get().on) { fail(problem); return; }
       }

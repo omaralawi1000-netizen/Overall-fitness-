@@ -199,7 +199,7 @@ export function routineList(records: AnyRecord[]): Routine[] {
 /** When a routine was last finished (ms), if ever. */
 export function lastDone(records: AnyRecord[], routineId: string): number | undefined {
   let at: number | undefined;
-  for (const r of records) if (r.kind === 'session' && !r.deleted && r.state === 'finished' && r.routineId === routineId) at = Math.max(at ?? 0, r.endedAt ?? r.at);
+  for (const r of records) if (r.kind === 'session' && !r.deleted && r.state === 'finished' && r.routineId === routineId) at = Math.max(at ?? 0, r.startedAt ?? r.endedAt ?? r.at); // when it started: the day it counts on (workout.ts sessionDay)
   return at;
 }
 

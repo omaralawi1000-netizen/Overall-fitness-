@@ -19,9 +19,9 @@ import { clock, nSets, t, tonnage, type Lang } from './words';
 
 const layout = LinearTransition.springify().stiffness(M.calm.stiffness).damping(M.calm.damping);
 
-function when(at: number | undefined, d: TrainData): string {
+function when(at: number | undefined, d: TrainData, day?: string): string {
   if (at === undefined) return t(d.lang, 'never');
-  const n = diffDays(d.today, dayKeyAt(at, d.tz));
+  const n = diffDays(d.today, day ?? dayKeyAt(at, d.tz, d.dayStart));
   return n <= 0 ? t(d.lang, 'todayDone') : n === 1 ? t(d.lang, 'yesterday') : t(d.lang, 'daysAgo', { n });
 }
 const count = (n: number, lang: Lang) => `${n} ${t(lang, n === 1 ? 'exercise1' : 'exercises')}`;
@@ -140,7 +140,7 @@ export function TrainScreen() {
                 <View key={x.id} style={[s.hist, i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: look.ink.track }]}>
                   <View style={{ flex: 1 }}>
                     <Text style={[s.histName, ink]} numberOfLines={1}>{x.name}</Text>
-                    <Text style={[s.cardMeta, soft]}>{when(x.endedAt ?? x.at, d)}</Text>
+                    <Text style={[s.cardMeta, soft]}>{when(x.endedAt ?? x.at, d, sessionDay(x, d.dayStart))}</Text>
                   </View>
                   <Text style={[s.histVal, NUM, soft]}>{nSets(tl.done, d.lang)} · {tonnage(tl.volumeKg, d.unit, d.lang)}</Text>
                 </View>

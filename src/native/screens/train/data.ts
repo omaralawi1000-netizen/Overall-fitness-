@@ -107,7 +107,9 @@ export async function beginWorkout(routineId?: string | 'today'): Promise<void> 
   const { ops } = routine && routine.kind === 'routine'
     ? startRoutine({ routine, records, now, day, restDefaultSec: settings?.restDefaultSec })
     : startEmpty({ now, day, name: t(lang, 'emptyName') });
-  e.run({ type: 'session.start', label: `Started ${routine && routine.kind === 'routine' ? routine.name : 'a workout'}`, ops, source: 'tap' });
+  const label = `Started ${routine && routine.kind === 'routine' ? routine.name : 'a workout'}`;
+  const { id, result } = e.run({ type: 'session.start', label, ops, source: 'tap' });
+  sayIfNotSaved(e, id, result, label);
   // the layer mounts on the next change; ask it to come up once it's there
   setTimeout(expandWorkout, 0);
 }

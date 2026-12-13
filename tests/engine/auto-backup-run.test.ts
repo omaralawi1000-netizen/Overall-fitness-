@@ -533,6 +533,17 @@ describe('the automatic backup, run day by day on a stand-in phone', () => {
     expect(s.app()).toHaveLength(2);
   });
 
+  it('after an import (a forced copy), a failing folder still gets a fresh copy inside the app the same day (Codex, 13 Dec)', async () => {
+    const s = await start(3);
+    await s.ab.useFolder(FOLDER);
+    s.p.folderFails = true;
+    await s.day();
+    expect(s.app()).toHaveLength(1);
+    s.tick(10 * MIN);
+    await s.ab.backUpNow(true);
+    expect(s.app()).toHaveLength(2);
+  });
+
   it('gives a newly picked folder its copy the same day, even after one inside the app', async () => {
     const s = await start(3);
     await s.ab.backUpNow();

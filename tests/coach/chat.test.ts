@@ -85,6 +85,21 @@ describe('the conversation a screen draws', () => {
     expect(await s.chat.undo(r.msg.id, act)).toBe(false);
   });
 
+  it('opening the Coach again while an answer is still running leaves it alone (Codex, 13 Dec)', async () => {
+    let go!: () => void;
+    const slow = new Promise<void>((r) => { go = r; });
+    const s = await setup([say('Logged 500 ml.', [{ how: 'do', name: 'log_water', ml: 500 }])], { slow });
+    const mine = s.chat.mine('log 500 ml water');
+    const answer = s.chat.answer('log 500 ml water');
+    await new Promise((r) => setTimeout(r, 0));
+    expect(await s.chat.recoverPending()).toEqual([]);
+    expect(s.chat.msgs.find((m) => m.id === mine.id)?.waiting).toBeDefined();
+    go();
+    const r = await answer;
+    if (!r.ok) throw new Error(r.error);
+    expect(r.msg.a!.did).toHaveLength(1);
+  });
+
   it('Undo after you changed the same thing by hand keeps your change and says why (Codex, 13 Dec)', async () => {
     const s = await setup([say('Logged 500 ml.', [{ how: 'do', name: 'log_water', ml: 500 }])]);
     s.chat.mine('log 500 ml water');

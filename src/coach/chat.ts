@@ -338,7 +338,9 @@ export function coachChat(o: ChatOptions) {
 
     /** Recover any action receipts committed just before an app crash or close, so receipts appear with Undo and offers can't double-apply. */
     async recoverPending(): Promise<Msg[]> {
-      if (talk.guest) return [];
+      // an answer still running in this app (the Coach closed and opened again meanwhile) stores its own result: leave its
+      // waiting mark alone, or a crash after its writes but before its answer would lose the receipt (Codex, 13 Dec)
+      if (talk.guest || busy) return [];
       const e = o.engine();
       const added: Msg[] = [];
       let changed = false;

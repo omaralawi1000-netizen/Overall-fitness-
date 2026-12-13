@@ -10,7 +10,7 @@
 // above, outside the blur target (LiveWallpaper below): on his S26 a WebView drawn into a blur or a faded layer crashes
 // the app (3 Dec). The glass blurs the still, which matches what is on screen to within a couple of seconds.
 import { useEffect, useState, type ReactNode } from 'react';
-import { StyleSheet, useWindowDimensions } from 'react-native';
+import { Image, StyleSheet, useWindowDimensions } from 'react-native';
 import Animated, { Extrapolation, interpolate, useAnimatedStyle, useSharedValue, withTiming, type SharedValue } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 import type { Sky } from './brief';
@@ -120,6 +120,10 @@ export function LiveWallpaper({ y, calmEnd, shown, snap, page, veil, place, onVe
   );
 }
 
+// Pictures are never animated themselves: the fade is on a view around a plain Image. With Reanimated's
+// ANDROID_SYNCHRONOUSLY_UPDATE_UI_PROPS on, an animated Image's props are written on the main thread, Fresco answers with an
+// image event, Reanimated takes that event inside its own write and waits on itself: the app froze and Android closed it
+// (two ANRs on the OnePlus, 13 Dec, stacks: performNonLayoutOperations > ReactImageManager > onEventDispatch).
 function Veil({ uri, place, box, onGone }: { uri: string; place: string | null; box: object; onGone?: () => void }) {
   const [from] = useState(place);
   const o = useSharedValue(1);
@@ -132,7 +136,7 @@ function Veil({ uri, place, box, onGone }: { uri: string; place: string | null; 
     return () => clearTimeout(t);
   }, [place]); // eslint-disable-line react-hooks/exhaustive-deps
   const style = useAnimatedStyle(() => ({ opacity: o.value }));
-  return <Animated.Image source={{ uri }} resizeMode="cover" fadeDuration={0} style={[box, { transform: [{ scale: PUSH.zoom }] }, style]} />;
+  return <Animated.View style={[box, { transform: [{ scale: PUSH.zoom }] }, style]}><Image source={{ uri }} resizeMode="cover" fadeDuration={0} style={StyleSheet.absoluteFill} /></Animated.View>;
 }
 
 /** One picture, cross-fading when the moment of the day changes. */
@@ -146,7 +150,7 @@ function SkyLayer({ source, on, box }: { source: number; on: boolean; box: objec
     o.value = withTiming(on ? 1 : 0, { duration: 700 }, (done) => { 'worklet'; if (done && !on) scheduleOnRN(setMounted, false); });
   }, [on, o]);
   const style = useAnimatedStyle(() => ({ opacity: o.value }));
-  return mounted ? <Animated.Image source={source} resizeMode="cover" style={[box, style]} /> : null;
+  return mounted ? <Animated.View style={[box, style]}><Image source={source} resizeMode="cover" style={StyleSheet.absoluteFill} /></Animated.View> : null;
 }
 
 /** A still of the live page; each new one fades in over the last, so a refresh is never seen as a jump. */
@@ -159,7 +163,9 @@ function SnapImage({ uri, blur, box }: { uri: string; blur?: number; box: object
   const o = useSharedValue(0);
   const style = useAnimatedStyle(() => ({ opacity: o.value }));
   return (
-    <Animated.Image source={{ uri }} blurRadius={blur} resizeMode="cover" fadeDuration={0} style={[box, style]}
-      onLoad={() => { o.value = withTiming(1, { duration: 600 }); }} />
+    <Animated.View style={[box, style]}>
+      <Image source={{ uri }} blurRadius={blur} resizeMode="cover" fadeDuration={0} style={StyleSheet.absoluteFill}
+        onLoad={() => { o.value = withTiming(1, { duration: 600 }); }} />
+    </Animated.View>
   );
 }

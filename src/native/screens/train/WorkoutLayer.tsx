@@ -8,7 +8,7 @@
 // the number pad, the exercise and set menus, and the picker for adding or swapping. Finish is held (a tap never ends a workout); the
 // summary then rises in the same sheet. Rules: docs/workout.md.
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { BackHandler, StyleSheet, Text, TextInput, View, useWindowDimensions, type StyleProp, type TextStyle } from 'react-native';
+import { BackHandler, Image, StyleSheet, Text, TextInput, View, useWindowDimensions, type StyleProp, type TextStyle } from 'react-native';
 import Animated, { cancelAnimation, Extrapolation, FadeIn, FadeOut, interpolate, useAnimatedStyle, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
 import { GestureDetector, ScrollView, usePanGesture } from 'react-native-gesture-handler';
 import { scheduleOnRN } from 'react-native-worklets';
@@ -371,7 +371,10 @@ export function WorkoutLayer() {
         <Backdrop look={look} />
         {/* the sharp picture sits a header higher than on the home, so its sun is under the status bar and never behind
             a button, and the mountains still reach the bottom */}
-        <Animated.Image source={WALLPAPERS[look.sky].sharp} resizeMode="cover" style={[{ position: 'absolute', left: 0, top: -headH, width: W, height: H + headH }, sharp]} />
+        {/* the fade is on a view, never on the Image itself (an animated Image froze the app: see home/Wallpaper.tsx) */}
+        <Animated.View style={[{ position: 'absolute', left: 0, top: -headH, width: W, height: H + headH }, sharp]}>
+          <Image source={WALLPAPERS[look.sky].sharp} resizeMode="cover" style={StyleSheet.absoluteFill} />
+        </Animated.View>
         </Animated.View>
         {finished ? (
           <Animated.View entering={FadeIn.duration(260)} style={{ flex: 1 }}>

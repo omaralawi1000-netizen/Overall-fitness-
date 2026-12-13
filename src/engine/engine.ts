@@ -83,6 +83,8 @@ export class Engine {
   /** Every tap-path write's whole result, including taking a failed change back. */
   private landed: Promise<unknown> = Promise.resolve();
   private listeners = new Set<() => void>();
+  /** counts every change written (an action or an Undo), so a Try again can tell whether anything changed since */
+  private changes = 0;
   private channel: BroadcastChannel | null = null;
   /** the database was written by a newer Aven 2: read it, never write it */
   readOnly = false;
@@ -212,13 +214,22 @@ export class Engine {
   /**
    * Says when a tap's save fails (a full phone), with a Try again that runs it once more under the same action id (so it
    * can never land twice) and watches that try too. `tell` gets the Try again; nothing is said when it saved.
+   * Try again works once per note, and only while nothing else has been saved or is waiting to be since the failure:
+   * its changes were worked out from the data as it was then, so after a newer change (a Pause that failed, then the
+   * workout finished) it would undo that change. Then it returns false and saves nothing (Codex, 13 Dec).
    */
-  watchSave(id: string, result: Promise<Result>, tell: (tryAgain: () => void) => void): void {
+  watchSave(id: string, result: Promise<Result>, tell: (tryAgain: () => boolean) => void): void {
     void result.then((r) => {
       if (r.status !== 'failed') return;
+      const mark = this.changes;
+      let used = false;
       tell(() => {
+        if (used) return true;
+        used = true;
+        if (this.changes !== mark || this.pendingInputs.size) return false;
         const again = this.retry(id);
         if (again) this.watchSave(again.id, again.result, tell);
+        return true;
       });
     }, () => undefined);
   }
@@ -266,6 +277,7 @@ export class Engine {
   }
 
   private afterWrite(action: Action, written: Rec[]) {
+    this.changes++;
     for (const r of written) this.records.set(r.id, r);
     this.history = [action, ...this.history.filter((a) => a.id !== action.id)].slice(0, this.historySize);
     // Reapply later optimistic edits to the newly confirmed values before notifying the page.
@@ -314,7 +326,7 @@ export class Engine {
       });
     } catch (e) { return { status: 'failed', error: asEngineError(e) }; }
     await this.reload();
-    if (result.status === 'saved') this.channel?.postMessage({ action: id });
+    if (result.status === 'saved') { this.changes++; this.channel?.postMessage({ action: id }); }
     this.emit();
     return result;
   }

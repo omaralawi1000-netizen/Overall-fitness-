@@ -290,7 +290,7 @@ describe('saving states', () => {
     let full = false;
     const restore = await diskFull((s) => full && s === 'actions');
     try {
-      const told: (() => void)[] = [];
+      const told: (() => boolean)[] = [];
       const ok = e.run({ type: 'x', label: 'Water', ops: [water('w0', 100)] });
       e.watchSave(ok.id, ok.result, (t) => told.push(t));
       await ok.result;
@@ -308,6 +308,34 @@ describe('saving states', () => {
       await e.settle(); await new Promise((r) => setTimeout(r, 0));
       expect(e.all('water').map((w) => w.id).sort()).toEqual(['w0', 'w1']);
       expect(e.failures()).toHaveLength(0);
+      expect(told).toHaveLength(2);
+    } finally { restore(); }
+  });
+
+  it('Try again saves nothing once something newer was saved, and works once per note (Codex, 13 Dec)', async () => {
+    const { e } = await eng();
+    let full = true;
+    const restore = await diskFull((s) => full && s === 'actions');
+    try {
+      const told: (() => boolean)[] = [];
+      const a = e.run({ type: 'x', label: 'Water', ops: [water('w1', 250)] });
+      e.watchSave(a.id, a.result, (t) => told.push(t));
+      await a.result; await new Promise((r) => setTimeout(r, 0));
+      full = false;
+      await e.run({ type: 'x', label: 'Water', ops: [water('w2', 100)] }).result;
+      expect(told[0]()).toBe(false);
+      await e.settle();
+      expect(e.all('water').map((w) => w.id)).toEqual(['w2']);
+      // a second failure; two quick taps on its Try again write once
+      full = true;
+      const b = e.run({ type: 'x', label: 'Water', ops: [water('w3', 300)] });
+      e.watchSave(b.id, b.result, (t) => told.push(t));
+      await b.result; await new Promise((r) => setTimeout(r, 0));
+      full = false;
+      expect(told[1]()).toBe(true);
+      expect(told[1]()).toBe(true);
+      await e.settle(); await new Promise((r) => setTimeout(r, 0));
+      expect(e.all('water').map((w) => w.id).sort()).toEqual(['w2', 'w3']);
       expect(told).toHaveLength(2);
     } finally { restore(); }
   });
