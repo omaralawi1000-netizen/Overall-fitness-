@@ -147,12 +147,18 @@ export async function send(e: Engine, talk: Talk, text: string, o: SendOptions):
   const coachAllowed = web && !asked ? o.search!.coachLeft() : Infinity;
   // what the food database gave this turn: it joins his turn in the talk, so a follow-up ("log 150 g of it") uses it
   const dbNotes: string[] = [];
+  // Open Food Facts online is crowd-written: its names are fenced as outside text and turn the untrusted gate on, like a
+  // web page; the bundled database is the app's own (Codex, PR #176)
+  let foodOutside = false;
   const fromFoods = async (q: string): Promise<string | undefined> => {
     if (!o.foods || !asksFoodFigures(q)) return undefined;
     const name = foodNameFrom(q);
     const found = name ? await o.foods(name).catch(() => []) : [];
     if (!name || !found.length) return undefined;
-    const note = renderFoods(name, found.slice(0, 4));
+    const shown = found.slice(0, 4);
+    const online = shown.some((f) => /online/i.test(f.from));
+    const note = online ? fence(renderFoods(name, shown), 'product') : renderFoods(name, shown);
+    if (online) foodOutside = true;
     dbNotes.push(note);
     return note;
   };
@@ -185,7 +191,7 @@ export async function send(e: Engine, talk: Talk, text: string, o: SendOptions):
     outside = { source: 'web', text: web!.passages.length ? `Web search for "${first}" (${day}). These are the sources' figures, not facts about the person; name the source [n] right after any you use.\n${block}` : `Web search for "${first}" found nothing (${day}). Say which outside fact you could not check.` };
   }
 
-  const untrustedBefore = talk.untrusted || !!outside;
+  const untrustedBefore = talk.untrusted || !!outside || foodOutside;
   const tier = route(text, { sheet, history: talk.history, untrusted: untrustedBefore });
   const brain = brainFor(tier, o.brains ?? COACH_BRAINS, o.list ?? BRAINS);
   const effort = brain.effort ?? 'medium';
@@ -224,7 +230,7 @@ export async function send(e: Engine, talk: Talk, text: string, o: SendOptions):
     convo = [...talk.convo, { role: 'person', text: withFoods(), untrusted: { source: 'web', text: `Web search (${web.queries.map((q) => `"${q}"`).join(', ')}). These are the sources' figures, not facts about the person.\n${renderPassages(web.passages)}` } }];
     req = coachRequest(sheet, convo, opts);
   }
-  const untrusted = untrustedBefore || searched;
+  const untrusted = untrustedBefore || searched || foodOutside;
 
   let reply = first1.reply;
   // the evidence an answer's figures are checked against: this turn's passages when it searched (a search that found

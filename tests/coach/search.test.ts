@@ -250,6 +250,13 @@ describe('a search turn through the send path', () => {
     expect(scaled).toMatch(/61 kcal and 10 g protein per 100 g/);
     const back = { passages: [{ n: 1, url: 'u', title: '', text: scaled }], said: '', sheet: [] };
     expect(unsupportedNumbers('So 200 g is 122 kcal and 20 g protein [1].', back)).toEqual([]);
+    // each figure scales from its own basis: a 500 g pot is no basis for a figure given per 100 g (Codex, PR #176)
+    const pot = { passages: [{ n: 1, url: 'u', title: '', text: '500 g pot. 61 kcal and 10 g protein per 100 g.' }], said: '', sheet: [] };
+    expect(logBacked({ kcal: 12.2, protein: 2, amount: 100, unit: 'g' }, pot)).toBe(false);
+    expect(logBacked({ kcal: 61, protein: 10, amount: 100, unit: 'g' }, pot)).toBe(true);
+    expect(logBacked({ kcal: 305, protein: 50, amount: 500, unit: 'g' }, pot)).toBe(true);
+    expect(unsupportedNumbers('100 g has 12.2 kcal and 2 g protein [1].', pot)).toEqual([12.2, 2]);
+    expect(logBacked({ kcal: 92, protein: 15, amount: 150, unit: 'g' }, { ...pot, passages: [{ n: 1, url: 'u', title: '', text: 'Energi 61 kcal pr. 100 g, protein 10 g pr. 100 g' }] })).toBe(true);
     // a figure the page repeats can't crowd out the rest: ten sections naming 100 g, then the one line that matters
     const repeats = `${Array.from({ length: 10 }, (_, i) => `Section ${i}: ${'filler words here '.repeat(8)}per 100 g. `).join('')}Label: 61 kcal and 10 g protein per 100 g.`;
     const keptR = keptText(repeats, 'It has 61 kcal and 10 g protein per 100 g [1].');

@@ -156,7 +156,7 @@ export function unsupportedNumbers(answer: string, o: { passages: Passage[]; sai
     return words.flatMap((w, i) => (w === 'to' ? (danish && /^\p{L}/u.test(words[i + 1] ?? '') ? [2] : []) : NUMBER_WORDS[w] !== undefined ? [NUMBER_WORDS[w]] : []));
   };
   // every figure keeps what it measures, so a serving weight can't back calories or protein ("log 100 g" is no 100 kcal)
-  const pass = measured(o.passages.map((p) => p.text).join(' \n '));
+  const pass = o.passages.flatMap((p) => withBases(p.text));
   const saidNums = [...measured(o.said), ...wordNumbers(o.said).map((n) => ({ n, kind: 'bare' as Kind }))];
   const sheet = o.sheet.map((n) => ({ n, kind: 'bare' as Kind }));
   const said = saidNums.map((x) => x.n);
@@ -166,16 +166,16 @@ export function unsupportedNumbers(answer: string, o: { passages: Passage[]; sai
   const single = [...said, ...measured(o.said).filter((x) => x.grams !== x.n).map((x) => x.grams), ...wordNumbers(text), ...found.filter((x) => x.amount).map((x) => x.n)].filter((k) => k > 0);
   // "two 200 g pots" is 400 g: a small count times an amount
   const counts = [...single, ...single.filter((k) => Number.isInteger(k) && k <= 10).flatMap((k) => single.filter((j) => j >= 10).map((j) => k * j))];
-  // a figure is given per some weight ("per 100 g", "per 200 g", a "200 g" pot): scaling divides by that weight (Codex, PR #176)
-  // the weights the passages name, in grams; per 100 g only when they name none
+  // a figure is given per some weight ("per 100 g", "per 200 g", a "200 g" pot): scaling divides by that weight, the one
+  // its own sentence names when it names one (Codex, PR #176); his and the sheet's figures by any the passages name
   const named = pass.filter((x) => x.kind === 'weight' && x.grams > 0).map((x) => x.grams);
   const bases = named.length ? named : [100];
   const near = (n: number, step: number, list: number[]) => list.some((d) => Math.abs(d - n) <= step / 2 + 1e-9);
   const ok = new Set<(typeof found)[number]>();
   for (const x of found) {
-    const base = [...pass.filter((b) => backs(b.kind, x.kind, true)), ...sheet, ...saidNums].filter((b) => backs(b.kind, x.kind)).map((b) => b.n);
-    const scaled = base.flatMap((b) => counts.flatMap((k) => [b * k, b / k, ...bases.map((w) => (b * k) / w)]));
-    if (x.amount || base.some((b) => r(b) === r(x.n)) || near(x.n, x.step, scaled)) ok.add(x);
+    const base = [...pass.filter((b) => backs(b.kind, x.kind, true)), ...[...sheet, ...saidNums].map((b) => ({ ...b, bases }))].filter((b) => backs(b.kind, x.kind));
+    const scaled = base.flatMap((b) => counts.flatMap((k) => [b.n * k, b.n / k, ...b.bases.map((w) => (b.n * k) / w)]));
+    if (x.amount || base.some((b) => r(b.n) === r(x.n)) || near(x.n, x.step, scaled)) ok.add(x);
   }
   // a sum or a difference of two figures the answer shows, each already backed and measuring the same thing: twice, so
   // "215 − 40" can use a derived 40
@@ -198,13 +198,11 @@ export function unsupportedNumbers(answer: string, o: { passages: Passage[]; sai
  */
 export function logBacked(a: { kcal: number; protein: number; amount: number; unit: string }, o: { passages: Passage[]; said: string; sheet: number[] }): boolean {
   if (!/^(?:g|ml)$/.test(a.unit)) return !unsupportedNumbers(`${a.kcal} kcal and ${a.protein} g protein in ${a.amount} ${a.unit}`, o).some((n) => n === a.kcal || n === a.protein);
-  const pass = measured(o.passages.map((p) => p.text).join(' \n '));
+  // each passage figure scales from the weight it is given for (withBases), so a "500 g pot" can't stand in for "per 100 g"
+  const pass = o.passages.flatMap((p) => withBases(p.text));
   const said = measured(o.said);
-  // the weights the passages name, in grams; per 100 g only when they name none
-  const named = pass.filter((x) => x.kind === 'weight' && x.grams > 0).map((x) => x.grams);
-  const bases = named.length ? named : [100];
   const fits = (value: number, kind: Kind) => said.some((x) => x.n === value && backs(x.kind, kind))
-    || pass.filter((x) => backs(x.kind, kind, true)).some((x) => bases.some((b) => Math.abs((x.n * a.amount) / b - value) <= 0.5 + 1e-9));
+    || pass.filter((x) => backs(x.kind, kind, true)).some((x) => x.bases.some((b) => Math.abs((x.n * a.amount) / b - value) <= 0.5 + 1e-9));
   return fits(a.kcal, 'kcal') && fits(a.protein, 'n:protein');
 }
 
@@ -267,6 +265,26 @@ const KCAL_BEFORE = /(?:kcal|kalorie\w*|calories|energ(?:i|y))[\s:|=(),*]{0,8}$/
 const BASIS_BEFORE = /(?:per|pr\.?|pro|each|\/)\s*$/iu;
 
 /** the numbers in a text with what each one measures, read from the unit after it or the label before it */
+/**
+ * A passage's figures, each with the weights it can be given for (Codex, PR #176): a "per 100 g" in its own sentence when
+ * there is one ("500 g pot. 61 kcal per 100 g" is per 100 g, never per 500 g), else the page's "per" weights (a table
+ * under a "per 100 g" heading), else every weight the page names (a "200 g pot: 122 kcal"), else 100 g.
+ */
+function withBases(t: string): (ReturnType<typeof measured>[number] & { bases: number[] })[] {
+  const xs = measured(t);
+  const weights = xs.filter((x) => x.kind === 'weight' && x.grams > 0);
+  const isPer = (x: { at: number }) => BASIS_BEFORE.test(t.slice(Math.max(0, x.at - 12), x.at));
+  const pagePer = weights.filter(isPer).map((x) => x.grams);
+  const fallback = pagePer.length ? pagePer : weights.length ? weights.map((x) => x.grams) : [100];
+  const ends = [...t.matchAll(/[!?\n]|(?<!\b(?:pr|ca))\.(?!\d)/giu)].map((m) => m.index!);
+  const sentence = (at: number) => [Math.max(-1, ...ends.filter((e) => e < at)), Math.min(t.length, ...ends.filter((e) => e >= at))];
+  return xs.map((x) => {
+    const [a, b] = sentence(x.at);
+    const own = weights.filter((w) => w.at > a && w.at < b && isPer(w)).map((w) => w.grams);
+    return { ...x, bases: own.length ? own : fallback };
+  });
+}
+
 function measured(t: string): { n: number; kind: Kind; grams: number; amount: boolean; decimal: boolean; year: boolean; at: number }[] {
   return [...t.matchAll(/\d[\d.,]*/g)].flatMap((m) => {
     const [n] = numbersIn(m[0]);
