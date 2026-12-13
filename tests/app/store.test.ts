@@ -111,6 +111,30 @@ describe('saving the workout', () => {
     expect(sets(e, saver.id!)[0].sets.filter((x) => x.done).length).toBe(2);
   });
 
+  it('a stale screen never deletes a set or a lift another window added and logged', async () => {
+    const { e, c, saver, snap } = await setup(); await settle(e);
+    const b = new Saver(e); const seen = b.draft(c.now())!; // window B holds the plan as it is now
+    snap.lifts[0].sets.push({ kg: 82.5, reps: 8, done: false }); // A adds a fourth bench set
+    snap.lifts[0].sets.forEach((s) => { s.done = true; });
+    snap.lifts.push({ exerciseId: 'dip', restSec: 90, sets: [{ kg: 0, reps: 10, done: true }] }); // and a third lift
+    saver.sync(snap, 'A logs four and a dip', c.now()); await settle(e);
+    seen.snap.lifts[1].sets[0].done = true; // B, still on three bench sets and two lifts, logs a press
+    b.sync(seen.snap, 'B logs one', c.now()); await settle(e);
+    const after = sets(e, saver.id!);
+    expect(after[0].sets.filter((x) => x.done).length).toBe(4);
+    expect(after.map((x) => x.slot.exerciseId)).toEqual(['bench-press', 'overhead-press', 'dip']);
+    expect(after[2].sets.filter((x) => x.done).length).toBe(1);
+  });
+
+  it('a set or lift this screen removes is still removed', async () => {
+    const { e, c, saver, snap } = await setup(); await settle(e);
+    snap.lifts[0].sets[2].done = true; snap.lifts[1].sets[0].done = true;
+    saver.sync(snap, 'logs', c.now()); await settle(e);
+    snap.lifts[0].sets.pop(); snap.lifts.pop(); // this screen trims what it logged itself
+    saver.sync(snap, 'trim', c.now()); await settle(e);
+    expect(sets(e, saver.id!).map((x) => x.sets.length)).toEqual([2]);
+  });
+
   it('a tapped food is saved, comes back after a reload, and Undo removes exactly it', async () => {
     const { e, saver, c } = await setup();
     saver.addFood({ id: 'fdA', name: '3 eggs', p: 19, k: 215, c: 1, f: 15 }, c.now());

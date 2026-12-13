@@ -28,6 +28,8 @@ export function beginOps(snap: Snap, now: number, day: string, id?: string) {
 /** The difference between the screen and the engine. Nothing to do → an empty list. */
 export function syncOps(records: AnyRecord[], id: string, snap: Snap, now: number, known?: ReadonlySet<string>): Op[] {
   const have = setsOf(records, id);
+  // a set another window logged that this screen never saw: a stale screen never deletes it, it only goes by this screen's own Undo
+  const othersDone = (x: { id: string; done?: unknown }) => !!x.done && !!known && !known.has(x.id);
   const ops: Op[] = [];
   const day = (records.find((r) => r.id === id) as Session | undefined)?.day;
   snap.lifts.forEach((lift, i) => {
@@ -52,9 +54,13 @@ export function syncOps(records: AnyRecord[], id: string, snap: Snap, now: numbe
       if (Object.keys(set).length) ops.push({ op: 'update', id: cur.id, set });
     });
     // sets the plan no longer has (a trimmed workout) are removed, never left as phantom "not done"
-    (have[i]?.sets ?? []).slice(lift.sets.length).forEach((x) => ops.push({ op: 'delete', id: x.id }));
+    (have[i]?.sets ?? []).slice(lift.sets.length).forEach((x) => { if (!othersDone(x)) ops.push({ op: 'delete', id: x.id }); });
   });
-  have.slice(snap.lifts.length).forEach((h) => { h.sets.forEach((x) => ops.push({ op: 'delete', id: x.id })); ops.push({ op: 'delete', id: h.slot.id }); });
+  have.slice(snap.lifts.length).forEach((h) => {
+    const kept = h.sets.filter(othersDone);
+    h.sets.forEach((x) => { if (!kept.includes(x)) ops.push({ op: 'delete', id: x.id }); });
+    if (!kept.length) ops.push({ op: 'delete', id: h.slot.id });
+  });
   return ops;
 }
 
