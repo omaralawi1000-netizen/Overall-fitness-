@@ -242,6 +242,9 @@ function foodScope(p: Extract<Proposal, { name: 'log_food' | 'fix_food' }>, text
 /** The words a calendar request may hold besides its days and routines, and still be read as plain. */
 const PLAIN = /^(?:move|skip|cancel|pause|drop|just|only|this|my|the|next|from|to|on|instead|no|wait|please|can|you|will|could|me|workout|session|training|plan|days?|weeks?|all|keep|of|rest|and|reschedule|flyt|ryk|spring|over|bare|kun|min|mit|den|det|næste|fra|til|på|træning|pas|passet|kan|du|vent|nej|tak|uge|uges|ugen|denne|workouts|sessions|træninger|passene)$/u;
 
+/** The only words besides two days and a routine with which a skip may act on every session between those days. */
+const SPAN_ASK = /^(?:skip|cancel|pause|drop|aflys|spring|over|please|could|can|will|you|kan|vil|du|my|mine|min|mit|the|all|alle|from|fra|to|til|through|thru|until|till|up|indtil|og|med|on|på|workouts?|sessions?|training|træning|træninger|pas|passet|passene|tak)$/u;
+
 function calendarScope(p: Extract<Proposal, { name: 'skip_sessions' | 'move_session' }>, text: string, today: string, records: AnyRecord[], correctionFrom?: string): ScopeDecision {
   if (recurring.test(text)) return 'recurring';
   const said = text;
@@ -286,12 +289,14 @@ function calendarScope(p: Extract<Proposal, { name: 'skip_sessions' | 'move_sess
     const marks = [...text.matchAll(dates)];
     const joint = marks.length === 2 ? text.slice(marks[0].index! + marks[0][0].length, marks[1].index) : '';
     const span = /^\s*(?:(?:to|through|thru|until|till|up to|til|og med|indtil)\s*)+$|^\s*[-–]\s*$/iu.test(joint)
-      // and nothing else said anywhere in the message that could narrow it: every word is a plain one ("Could you skip
-      // all workouts from Tuesday through Thursday?"), no number ("only 2"), no other sentence with a new word ("Keep
-      // the middle session."). Anything else shows a preview, which costs a tap; a wrong skip costs a workout.
+      // and nothing else said anywhere in the message that could narrow it: exactly these two days, no number ("only
+      // 2"), and only the words of a plain span request ("Could you skip all workouts from Tuesday through Thursday?");
+      // "only the next", "keep Wednesday", "except the middle one" all show a preview. A preview costs a tap; a wrong
+      // skip costs a workout.
       && (() => {
-        const all = mentioned.reduce((w, routine) => w.replaceAll(norm(routine.name), ' '), norm(absoluteOffsets(said, today)).replace(dates, ' '));
-        return !/\d/u.test(all) && wordsOf(all).every((w) => PLAIN.test(w) || /^(?:through|thru|until|till|up|indtil|og|med|aflys|mine)$/u.test(w));
+        const whole = absoluteOffsets(said, today);
+        const all = mentioned.reduce((w, routine) => w.replaceAll(norm(routine.name), ' '), norm(whole).replace(dates, ' '));
+        return [...whole.matchAll(dates)].length === 2 && !/\d/u.test(all) && wordsOf(all).every((w) => SPAN_ASK.test(w));
       })();
     let between = false;
     for (let x = addDays(p.from, 1); x < p.to; x = addDays(x, 1)) if (affected(x)) between = true;

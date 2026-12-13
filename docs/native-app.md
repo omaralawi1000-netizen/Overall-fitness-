@@ -428,6 +428,18 @@ run's journal kept on the phone and read later with `collect` if the link drops)
 forced deep idle runs (forcing needs the link to put it back), and about 10 minutes of his hands (V1, swipe away, Active
 apps Stop).
 
+### Recording stalled after its first pass (fixed 13 Dec)
+The review of 10 Dec (`docs/research/review-2026-12-10.md` on PR #170, finding 1) found that once the app had told the
+core "recorded through line N", the next pass got only the lines after N, could not find where history stopped, and
+parked every later line as "line 1 is missing". Fix: each pass starts after the line before its batch
+(`recordedBefore` in `src/contracts/record.ts`, used by `coreRecord.ts`), since the core hands over only lines after its
+mark. The outside review (Codex) then found four edge cases, all fixed with tests: a line the app can't read now stops
+its own workout (`readUnrecorded`) instead of being marked past; a recovery file's cut-off starts after the rest timer's
+own lines (`backup.ts`); workout ids are looked up as own keys. **Proof:** W1 now closes and reopens the app a second
+time after another watch Done. Emulator, old build ab55fc0: parked, `line 1 is missing`
+(`core-proof-w1-2026-12-13T13-36-28-061Z.json`); fixed build 4abe888: 14 of 14
+(`core-proof-w1-2026-12-13T13-57-15-182Z.json`). Not yet on a phone.
+
 ### The evening slot (9 Dec 2026, 18:00–20:45 Copenhagen)
 His S26 from 18:00 with the new test build (`aven2-test-ab55fc0-arm64-v8a.apk`, named "Aven 2 test"), until he said at
 19:11 "Stop fucking taking over my phone": he was still using it while the driver tapped, swiped and opened screens.
