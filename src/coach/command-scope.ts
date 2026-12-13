@@ -253,7 +253,8 @@ function calendarScope(p: Extract<Proposal, { name: 'skip_sessions' | 'move_sess
   const days = mentionedDays(text, today, 'future', p.name === 'move_session');
   if (days.some((d) => !isDayKey(d)) || !isDayKey(p.from) || !isDayKey(p.to) || p.from < today || diffDays(p.to, today) > 42) return 'mismatch';
   const leftover = mentioned.reduce((words, routine) => words.replaceAll(norm(routine.name), ' '), norm(text).replace(dates, ' '));
-  const unknown = leftover.replace(/['’]s\b/gu, ' ').replace(/[^\p{L} ]/gu, ' ').split(/\s+/u).some((word) => word &&
+  const words = leftover.replace(/['’]s\b/gu, ' ').replace(/[^\p{L} ]/gu, ' ').split(/\s+/u).filter(Boolean);
+  const unknown = words.some((word) =>
     !/^(?:move|skip|cancel|pause|drop|just|only|this|my|the|next|from|to|on|instead|no|wait|please|can|you|will|could|me|workout|session|training|plan|days?|weeks?|all|keep|of|rest|and|reschedule|flyt|ryk|spring|over|bare|kun|min|mit|den|det|næste|fra|til|på|træning|pas|passet|kan|du|vent|nej|tak|uge|uges|ugen|denne|workouts|sessions|træninger|passene)$/u.test(word));
   if (p.name === 'move_session') {
     if (/\b(?:next|næste) (?:monday|tuesday|wednesday|thursday|friday|saturday|sunday|mandag|tirsdag|onsdag|torsdag|fredag|lørdag|søndag)\b/iu.test(text)) return 'preview';
@@ -281,7 +282,9 @@ function calendarScope(p: Extract<Proposal, { name: 'skip_sessions' | 'move_sess
     // them ("Monday to Friday", "mandag til og med fredag", "Mon-Fri"); otherwise a session between them shows a preview
     const marks = [...text.matchAll(dates)];
     const joint = marks.length === 2 ? text.slice(marks[0].index! + marks[0][0].length, marks[1].index) : '';
-    const span = /^\s*(?:to|through|thru|until|till|til(?: og med)?|indtil|[-–])\s*$/iu.test(joint);
+    const span = /^\s*(?:(?:to|through|thru|until|till|up to|til|og med|indtil)\s*)+$|^\s*[-–]\s*$/iu.test(joint)
+      // and nothing else said that could narrow it ("…, except the middle one" shows a preview)
+      && (!unknown || words.every((w) => /^(?:skip|cancel|pause|drop|aflys|spring|over|my|mine|the|from|fra|to|til|through|thru|until|till|up|indtil|og|med|on|på|please|tak|just|only|bare|kun|sessions?|workouts?|pas|passet|træning)$/u.test(w)));
     let between = false;
     for (let x = addDays(p.from, 1); x < p.to; x = addDays(x, 1)) if (affected(x)) between = true;
     return days.length === 2 && days[0] === p.from && days[1] === p.to && (named.size > 0 || whole) && (span || !between) ? 'allow' : 'preview';

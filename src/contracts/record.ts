@@ -56,7 +56,8 @@ export function readUnrecorded(raws: readonly unknown[], read: (raw: unknown) =>
     if (r.ok && r.value) { ok.push(r.value); continue; }
     unreadable++;
     const o = (raw && typeof raw === 'object' ? raw : {}) as { workoutId?: unknown; seq?: unknown };
-    if (typeof o.workoutId === 'string' && typeof o.seq === 'number' && Number.isFinite(o.seq)) stop.set(o.workoutId, Math.min(stop.get(o.workoutId) ?? Infinity, o.seq));
+    // no usable seq: the whole of its workout waits (the other workouts carry on)
+    if (typeof o.workoutId === 'string') stop.set(o.workoutId, Math.min(stop.get(o.workoutId) ?? Infinity, typeof o.seq === 'number' && Number.isFinite(o.seq) ? o.seq : -Infinity));
     else blind = true;
   }
   return { lines: blind ? [] : ok.filter((l) => l.seq < (stop.get(l.workoutId) ?? Infinity)), unreadable };
@@ -73,7 +74,7 @@ export type Recorded = Record<string, { through: number; parked?: { seq: number;
 export async function recordJournal(e: Engine, lines: readonly JournalLine[], o: { tz: string; dayStartHour?: number; after?: Readonly<Record<string, number>> }): Promise<Recorded> {
   const byWorkout = new Map<string, JournalLine[]>();
   for (const l of lines) byWorkout.set(l.workoutId, [...(byWorkout.get(l.workoutId) ?? []), l]);
-  const out: Recorded = {};
+  const out: Recorded = Object.create(null); // own keys only, whatever the workout id ("__proto__" too)
   for (const [workoutId, ls] of byWorkout) {
     const sorted = [...ls].sort((a, b) => a.seq - b.seq);
     // `after`: the line a restored recovery file's history already holds (written into the file at its cut-off). A

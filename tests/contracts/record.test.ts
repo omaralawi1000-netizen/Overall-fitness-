@@ -102,6 +102,7 @@ describe('recording the journal into history', () => {
     const newer = { ...lines[2], format: 2 };
     expect(readUnrecorded([newer, lines[3], other], readLine)).toEqual({ lines: [other], unreadable: 1 });
     expect(readUnrecorded([lines[2], { broken: true }, other], readLine)).toEqual({ lines: [], unreadable: 1 });
+    expect(readUnrecorded([{ workoutId: 'w1' }, lines[3], other], readLine)).toEqual({ lines: [other], unreadable: 1 });
     expect(readUnrecorded(lines.slice(2), readLine)).toEqual({ lines: lines.slice(2), unreadable: 0 });
   });
 
@@ -123,6 +124,8 @@ describe('recording the journal into history', () => {
     const e = await eng();
     const lines = workout().map((l) => ({ ...l, workoutId: 'constructor' }));
     expect(await recordJournal(e, lines.slice(0, 1), { tz: TZ, after: recordedBefore(lines.slice(0, 1)) })).toEqual({ constructor: { through: 1 } });
+    const odd = workout().map((l) => ({ ...l, workoutId: '__proto__' }));
+    expect(Object.entries(await recordJournal(await eng(), odd.slice(0, 1), { tz: TZ, after: recordedBefore(odd.slice(0, 1)) }))).toEqual([['__proto__', { through: 1 }]]);
     expect((await recordJournal(await eng(), lines.slice(1), { tz: TZ, after: {} })).constructor).toEqual({ through: 0, parked: { seq: 2, why: 'line 1 is missing' } });
   });
 
