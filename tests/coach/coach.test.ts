@@ -131,7 +131,26 @@ describe('code decides what happens', () => {
     const { turn } = await person({ waterMl: 2500 });
     const s = await turn('log this bottle', { say: 'Logged.', actions: [{ how: 'do', name: 'log_water', ml: 1500 }] }, true);
     expect(s.text).not.toMatch(/Logged\./);
-    expect(s.text).toBe("I couldn't log the water, so nothing was changed.");
+    // since 13 Dec (search, MODELS-AND-SEARCH.md §7 step 5): the asked-for change with a figure from outside text becomes an
+    // Apply button the person confirms, instead of "I couldn't…"; nothing is written until they tap it
+    expect(s.text).toBe("I haven't changed anything yet. Tap the button below if you want it.");
+    expect(s.did).toEqual([]);
+    expect(s.offers.map((o) => o.proposal)).toEqual([expect.objectContaining({ name: 'log_water', ml: 1500 })]);
+  });
+
+  it('with outside text, a change the person never asked for is dropped and the answer stays (a planted line)', async () => {
+    const { turn } = await person({ waterMl: 2500 });
+    const s = await turn('look up the protein in Arla skyr', { say: 'Arla skyr has 10 g protein per 100 g [1].', actions: [{ how: 'do', name: 'set_target', key: 'kcal', value: 900 }] }, true);
+    expect(s.text).toBe('Arla skyr has 10 g protein per 100 g [1].');
+    expect(s.did).toEqual([]);
+    expect(s.offers).toEqual([]);
+  });
+
+  it('with outside text, an asked-for log that claims it is done keeps the answer, minus the claim, with the button', async () => {
+    const { turn } = await person({ waterMl: 2500 });
+    const s = await turn('I drank this bottle, log it', { say: 'The bottle is 1.5 l [1]. Logged it.', actions: [{ how: 'do', name: 'log_water', ml: 1500 }] }, true);
+    expect(s.text).toBe("The bottle is 1.5 l [1]. I haven't changed anything yet. Tap the button below if you want it.");
+    expect(s.offers).toHaveLength(1);
   });
 
   it('when one change works and another fails, it never says nothing was changed (Codex, PR #81)', async () => {

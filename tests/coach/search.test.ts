@@ -1,0 +1,218 @@
+import { describe, expect, it } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { asksToSearch, braveSearch, citedIn, queryFrom, refuseQuery, siteOf, unsupportedNumbers, type Passage } from '../../src/coach/search';
+import { claudeAsk, partialSay } from '../../src/coach/claude-web';
+import { newTalk, send, type Ask, type TurnTools } from '../../src/coach/send';
+import { REPLY_SCHEMA, type ModelReply } from '../../src/coach/coach';
+import type { NewRecord } from '../../src/engine/plan';
+import { fresh, TZ } from '../engine/helpers';
+
+describe('when his words ask for a search, and what is sent', () => {
+  it('sees the asking words in English and Danish, and never in a normal message', () => {
+    for (const t of ['Look up how much protein is in one Arla Protein cup', 'Søg: hvor mange kalorier er der i kyllingebrystfilet fra Rema 1000', 'Slå op hvor meget protein der er i Lindahls Kvarg', "What's the latest research on creatine and sleep loss?", 'can you google the calories in a Snickers Hi Protein'])
+      expect(asksToSearch(t), t).toBe(true);
+    for (const t of ['How is my training going?', 'I want to research my own progress', 'Hvad skal jeg spise i dag?', 'log 2 eggs', 'search my log for the last squat'.replace('search', 'check')])
+      expect(asksToSearch(t), t).toBe(false);
+  });
+  it('sends his own sentence minus the asking words; a sentence that points back is left to the Coach', () => {
+    expect(queryFrom('Look up how much protein is in one Arla Protein yoghurt cup (the 200 g one).')).toBe('how much protein is in one Arla Protein yoghurt cup (the 200 g one)');
+    expect(queryFrom('Søg: hvor mange kalorier er der i kyllingebrystfilet fra Rema 1000 pr. 100 g?')).toBe('hvor mange kalorier er der i kyllingebrystfilet fra Rema 1000 pr. 100 g');
+    expect(queryFrom('Slå op hvor meget protein der er i Lindahls Kvarg naturel.')).toBe('hvor meget protein der er i Lindahls Kvarg naturel');
+    expect(queryFrom('I had two Arla Protein puddings today. Look up their protein and tell me if I am on track.')).toBeUndefined();
+    expect(queryFrom('look it up')).toBeUndefined();
+  });
+  it('refuses a short, repeated or personal query without counting it; his own numbers and years may go', () => {
+    const o = { done: ['arla skyr protein'], name: 'Jonas Berg', sheet: [215, 82.4, 2800], said: 'is 200 g of skyr enough?' };
+    expect(refuseQuery('x', o)).toBe('too short');
+    expect(refuseQuery('Arla Skyr  protein', o)).toBe('already searched');
+    expect(refuseQuery('protein for Jonas', o)).toBe("holds the person's name");
+    expect(refuseQuery('is 215 g protein a day too much', o)).toBe("holds the person's own numbers");
+    expect(refuseQuery('Arla skyr 200 g protein 2027', o)).toBeUndefined();
+  });
+});
+
+describe('Brave, through the relay or straight', () => {
+  it('asks for Denmark, the language, 5 pages and about 4,000 tokens, and keeps pages with text only', async () => {
+    let seen: URL | undefined, token = '';
+    const s = braveSearch({ base: 'https://relay.example/', key: () => 'BSA-key', fetchFn: async (u, init) => {
+      seen = new URL(String(u)); token = (init!.headers as Record<string, string>)['x-subscription-token'];
+      return Response.json({ grounding: { generic: [{ url: 'https://www.arla.dk/skyr', title: 'Skyr', snippets: ['10 g protein pr. 100 g', '61 kcal'], age: ['2 months ago'] }, { url: 'javascript:x', snippets: ['no'] }, { url: 'https://x.dk', snippets: [] }] } });
+    } });
+    const r = await s('Arla skyr protein', 'da');
+    expect(seen!.origin + seen!.pathname).toBe('https://relay.example/res/v1/llm/context');
+    expect(Object.fromEntries(seen!.searchParams)).toEqual({ q: 'Arla skyr protein', country: 'DK', search_lang: 'da', maximum_number_of_tokens: '4096', maximum_number_of_urls: '5' });
+    expect(token).toBe('BSA-key');
+    expect(r.passages).toEqual([{ n: 0, url: 'https://www.arla.dk/skyr', title: 'Skyr', text: '10 g protein pr. 100 g … 61 kcal', age: '2 months ago' }]);
+    expect(siteOf(r.passages[0].url)).toBe('arla.dk');
+  });
+  it('a refused key or a dead network is an error, never a hang or a throw', async () => {
+    expect((await braveSearch({ base: 'https://b', key: () => 'k', fetchFn: async () => new Response('', { status: 401 }) })('abc', 'en')).error).toBe('search 401');
+    expect((await braveSearch({ base: 'https://b', key: () => 'k', fetchFn: async () => { throw new TypeError('offline'); } })('abc', 'en')).error).toBe('search failed');
+  });
+});
+
+describe('every web figure is checked against the passages', () => {
+  const H = readFileSync('exam/brains/search-brave.test.ts', 'utf8');
+  const asked = (id: string) => H.match(new RegExp(`id: '${id}'[^}]*?text: ('|")(.*?)\\1`))?.[2] ?? '';
+  it('no false alarm on any of the 19 answers of the Brave test (its own arithmetic and suggested amounts pass)', () => {
+    let n = 0;
+    for (const d of ['', 'rerun/', 'run2/']) {
+      const r = JSON.parse(readFileSync(`docs/research/coach-search-brave-2026-12-09/${d}results.json`, 'utf8'));
+      for (const q of [...r.questions, ...r.modelStarted].filter((x) => x.ok)) {
+        n++;
+        expect(unsupportedNumbers(q.text, { passages: q.meter.passages, said: asked(q.id), sheet: q.sheet }), `${d}${q.id}`).toEqual([]);
+      }
+    }
+    expect(n).toBe(19);
+  });
+  it('catches a made-up figure next to real ones', () => {
+    const passages: Passage[] = [{ n: 1, url: 'https://arla.dk', title: '', text: 'Arla Protein yoghurt 200 g: 20 g protein, 10.1 g per 100 g, 124 kcal.' }];
+    const o = { passages, said: 'Look up the protein in one Arla cup', sheet: [215, 40] };
+    expect(unsupportedNumbers('One cup has 20 g protein [1] and about 124 kcal.', o)).toEqual([]);
+    expect(unsupportedNumbers('One cup has 20 g protein [1], roughly 125 to 150 kcal a cup.', o)).toEqual([125, 150]);
+    expect(unsupportedNumbers('Two cups give 40 g, which leaves 175 g of your 215 g.', { ...o, said: 'I had two cups' })).toEqual([]);
+    expect(unsupportedNumbers('It has 33 g of protein.', o)).toEqual([33]);
+    expect(citedIn('A [1][3], b [3].')).toEqual([1, 3]);
+  });
+});
+
+/** a streamed Messages API reply: the events as the API sends them */
+function sse(events: object[]): Response {
+  return new Response(events.map((e) => `event: x\ndata: ${JSON.stringify(e)}\n\n`).join(''), { headers: { 'content-type': 'text/event-stream' } });
+}
+const textReply = (json: string, stop = 'end_turn') => [
+  { type: 'message_start', message: { usage: { input_tokens: 1000, output_tokens: 0 } } },
+  { type: 'content_block_start', index: 0, content_block: { type: 'thinking', thinking: '' } },
+  { type: 'content_block_delta', index: 0, delta: { type: 'thinking_delta', thinking: 'hmm' } },
+  { type: 'content_block_delta', index: 0, delta: { type: 'signature_delta', signature: 'sig' } },
+  { type: 'content_block_stop', index: 0 },
+  { type: 'content_block_start', index: 1, content_block: { type: 'text', text: '' } },
+  ...json.match(/.{1,7}/gs)!.map((t) => ({ type: 'content_block_delta', index: 1, delta: { type: 'text_delta', text: t } })),
+  { type: 'content_block_stop', index: 1 },
+  { type: 'message_delta', delta: { stop_reason: stop }, usage: { output_tokens: 100 } },
+];
+const toolCall = (query: string) => [
+  { type: 'message_start', message: { usage: { input_tokens: 1000, output_tokens: 0 } } },
+  { type: 'content_block_start', index: 0, content_block: { type: 'tool_use', id: 't1', name: 'search', input: {} } },
+  { type: 'content_block_delta', index: 0, delta: { type: 'input_json_delta', partial_json: JSON.stringify({ query }).slice(0, 5) } },
+  { type: 'content_block_delta', index: 0, delta: { type: 'input_json_delta', partial_json: JSON.stringify({ query }).slice(5) } },
+  { type: 'content_block_stop', index: 0 },
+  { type: 'message_delta', delta: { stop_reason: 'tool_use' }, usage: { output_tokens: 20 } },
+];
+
+describe('the streamed call', () => {
+  const req = { system: 'x', turns: [{ role: 'user' as const, text: 'hi' }], schema: REPLY_SCHEMA };
+  it('reads "say" while it is still arriving, escapes included', () => {
+    expect(partialSay('{"say":"Hi, \\"you\\"\\nnext')).toBe('Hi, "you"\nnext');
+    expect(partialSay('{"say":"caf\\u00e9 ok","actions":[]}')).toBe('café ok');
+    expect(partialSay('{"say":"cut \\u00')).toBe('cut ');
+    expect(partialSay('{"sa')).toBe('');
+  });
+  it('streams the answer, and a search turn runs the tool, sends the thinking back unchanged and then answers', async () => {
+    const bodies: Record<string, unknown>[] = [];
+    const replies = [sse(toolCall('arla skyr protein')), sse(textReply(JSON.stringify({ say: 'Arla skyr has 10 g per 100 g [1].', actions: [], show: 'none', sources: [] })))];
+    const ask = claudeAsk(() => 'k', { lang: () => 'en', fetchFn: async (_u, init) => { bodies.push(JSON.parse(String(init!.body))); return replies.shift()!; } });
+    const said: string[] = [];
+    const runs: string[] = [];
+    const turn: TurnTools = { onSay: (s) => said.push(s), search: { note: 'WEB SEARCH note', run: async (q) => { runs.push(q); return '[1] https://arla.dk: 10 g'; }, left: () => runs.length < 2 } };
+    const r = await ask('claude-sonnet-5-5', req, 'medium', turn);
+    expect(r.reply?.say).toBe('Arla skyr has 10 g per 100 g [1].');
+    expect(runs).toEqual(['arla skyr protein']);
+    expect(bodies[0]).toMatchObject({ stream: true, tools: [{ name: 'search' }] });
+    expect(JSON.stringify(bodies[0].system)).toContain('WEB SEARCH note');
+    const msgs = bodies[1].messages as { role: string; content: unknown }[];
+    expect(msgs.at(-2)).toMatchObject({ role: 'assistant', content: [{ type: 'tool_use', id: 't1', input: { query: 'arla skyr protein' } }] });
+    expect(msgs.at(-1)).toMatchObject({ role: 'user', content: [{ type: 'tool_result', tool_use_id: 't1', content: '[1] https://arla.dk: 10 g' }] });
+    expect(said.at(-1)).toBe('Arla skyr has 10 g per 100 g [1].');
+    expect(said.length).toBeGreaterThan(2);
+    expect(r.usd).toBeCloseTo((2000 * 2 + 120 * 10) / 1e6, 8);
+  });
+  it('out of searches, the next request may only answer', async () => {
+    const bodies: Record<string, unknown>[] = [];
+    const replies = [sse(toolCall('a b c')), sse(toolCall('d e f')), sse(textReply('{"say":"Done.","actions":[],"show":"none","sources":[]}'))];
+    const ask = claudeAsk(() => 'k', { lang: () => 'en', fetchFn: async (_u, init) => { bodies.push(JSON.parse(String(init!.body))); return replies.shift()!; } });
+    let n = 0;
+    const r = await ask('claude-sonnet-5-5', req, 'medium', { search: { note: 'n', run: async () => { n++; return 'r'; }, left: () => n < 2 } });
+    expect(r.reply?.say).toBe('Done.');
+    expect(n).toBe(2);
+    expect(bodies[1].tool_choice).toBeUndefined();
+    expect(bodies[2].tool_choice).toEqual({ type: 'none' });
+  });
+  it('a stream that ends in an API error is an error to retry', async () => {
+    const ask = claudeAsk(() => 'k', { lang: () => 'en', fetchFn: async () => sse([{ type: 'message_start', message: { usage: { input_tokens: 10, output_tokens: 0 } } }, { type: 'error', error: { type: 'overloaded_error' } }]) });
+    expect(await ask('claude-sonnet-5-5', req, 'medium')).toMatchObject({ error: 'Claude is busy right now. Try again in a moment.' });
+  });
+});
+
+describe('a search turn through the send path', () => {
+  async function person() {
+    const f = await fresh();
+    await f.e.commit({ type: 'setup', label: 'setup', ops: [{ op: 'create', record: { id: 'settings', kind: 'settings', name: 'Jonas Berg', language: 'en', dayStartHour: 0, weekStart: 1, units: { weight: 'kg', distance: 'km', length: 'cm' }, restDefaultSec: 120, targets: { protein: 215, kcal: 2800 } } as NewRecord }] });
+    return f;
+  }
+  const ARLA: Passage[] = [{ n: 0, url: 'https://www.arla.dk/skyr', title: 'Skyr', text: 'Arla Skyr naturel: 10 g protein and 61 kcal per 100 g.' }];
+  const searcher = (log: string[]) => async (q: string) => { log.push(q); return { passages: ARLA.map((p) => ({ ...p })), ms: 5 }; };
+  const replyAsk = (replies: ((req: { turns: { text: string }[] }, turn?: TurnTools) => Promise<ModelReply>)[], seen: { last: string; tools?: TurnTools }[] = []): Ask =>
+    async (_m, req, _e, turn) => { seen.push({ last: req.turns.at(-1)!.text, tools: turn }); return { reply: await replies.shift()!(req, turn), usd: 0.01, ms: 5 }; };
+
+  it('his words ask: code searches first, the passages go in fenced, the named source comes back, a made-up figure is left out', async () => {
+    const f = await person();
+    const q: string[] = [], seen: { last: string; tools?: TurnTools }[] = [];
+    const talk = newTalk();
+    const started: string[] = [];
+    const r = await send(f.e, talk, 'Look up how much protein is in Arla Skyr naturel per 100 g.', {
+      ask: replyAsk([async () => ({ say: 'Arla Skyr naturel has 10 g protein per 100 g [1]. A cup is about 140 kcal.', actions: [] })], seen),
+      now: f.c.now(), tz: TZ, lang: 'en', search: { searcher: searcher(q), coachMay: () => false, onSearch: (x) => started.push(x) },
+    });
+    if (!r.ok) throw new Error(r.error);
+    expect(q).toEqual(['how much protein is in Arla Skyr naturel per 100 g']);
+    expect(started).toEqual(q);
+    expect(seen[0].last).toMatch(/<untrusted source="web">[\s\S]*\[1\] https:\/\/www\.arla\.dk\/skyr \(Skyr\): Arla Skyr naturel[\s\S]*<\/untrusted>/);
+    expect(seen[0].tools?.search?.left()).toBe(true);
+    expect(r.answer.shown.text).toBe("Arla Skyr naturel has 10 g protein per 100 g [1]. I couldn't confirm one figure in the sources, so I left it out.");
+    expect(r.answer.web).toMatchObject({ by: 'person', queries: q, searches: 1, leftOut: [140], sources: [{ n: 1, url: 'https://www.arla.dk/skyr' }] });
+    expect(r.answer.usd).toBeCloseTo(0.015, 6);
+    // only the named source stays in the talk, cut short, and the talk stays fenced from here on
+    expect(talk.untrusted).toBe(true);
+    expect(talk.convo[0].untrusted?.text).toMatch(/^Web sources the answer named\.\n\[1\] https:\/\/www\.arla\.dk\/skyr/);
+  });
+
+  it('the Coach starts a search itself only while the daily cap allows; its passages join the turn for a retry', async () => {
+    const f = await person();
+    const q: string[] = [], seen: { last: string; tools?: TurnTools }[] = [];
+    const r = await send(f.e, newTalk(), 'How many calories are in a Snickers Hi Protein bar?', {
+      ask: replyAsk([async (_req, turn) => { await turn!.search!.run('Snickers Hi Protein kcal'); await turn!.search!.run('Snickers Hi Protein kcal'); return { say: 'It has 61 kcal per 100 g [1].', actions: [] }; }], seen),
+      now: f.c.now(), tz: TZ, lang: 'en', search: { searcher: searcher(q), coachMay: () => true },
+    });
+    if (!r.ok) throw new Error(r.error);
+    expect(q).toEqual(['Snickers Hi Protein kcal']);
+    expect(r.answer.web).toMatchObject({ by: 'coach', searches: 1 });
+    const off = await send(f.e, newTalk(), 'How many calories are in a Mars bar?', { ask: replyAsk([async () => ({ say: 'About 230.', actions: [] })], seen), now: f.c.now(), tz: TZ, lang: 'en', search: { searcher: searcher(q), coachMay: () => false } });
+    expect(off.ok && off.answer.web).toBeUndefined();
+    expect(seen.at(-1)!.tools?.search).toBeUndefined();
+  });
+
+  it('his name or numbers never go out in a query the Coach writes', async () => {
+    const f = await person();
+    const q: string[] = [];
+    let said = '';
+    await send(f.e, newTalk(), 'Is 2,800 kcal enough for me to bulk?', {
+      ask: replyAsk([async (_r, turn) => { said = await turn!.search!.run('Jonas Berg calories'); said += await turn!.search!.run('2800 kcal bulking'); return { say: 'Yes.', actions: [] }; }]),
+      now: f.c.now(), tz: TZ, lang: 'en', search: { searcher: searcher(q), coachMay: () => true },
+    });
+    expect(q).toEqual(['2800 kcal bulking']);
+    expect(said).toMatch(/^Not searched \(holds the person's name\)/);
+  });
+
+  it('a mixed message: what he asked to log with a figure from the web becomes an Apply button, and the answer stays', async () => {
+    const f = await person();
+    const r = await send(f.e, newTalk(), 'I drank one Arla protein shake. Look up its protein and log it.', {
+      ask: replyAsk([async (_r, turn) => { await turn!.search!.run('Arla Protein shake protein'); return { say: 'One shake has 10 g protein [1]. Logged it.', actions: [{ how: 'do', name: 'log_food', food: 'Arla Protein shake', amount: 61, unit: 'g', kcal: 61, protein: 10 }] }; }]),
+      now: f.c.now(), tz: TZ, lang: 'en', search: { searcher: searcher([]), coachMay: () => false },
+    });
+    if (!r.ok) throw new Error(r.error);
+    expect(r.answer.shown.did).toEqual([]);
+    expect(r.answer.shown.offers).toHaveLength(1);
+    expect(r.answer.shown.text).toMatch(/^One shake has 10 g protein \[1\]\. I haven't changed anything yet\. Tap the button below/);
+  });
+});

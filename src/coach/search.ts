@@ -1,0 +1,144 @@
+/**
+ * Web search for the Coach (docs/coach/MODELS-AND-SEARCH.md §4 and §7, route B, built 13 Dec 2026). The app asks Brave's
+ * LLM Context search itself and hands the passages to the Coach's one streamed call; the Coach may search once more.
+ * - When: his own words ask ("look up", "søg", "slå op", "latest research"), or the Coach judges that the question is
+ *   plainly outside what it knows (it has the `search` tool on every message; arm 1 measured that it judges this right,
+ *   15 of 15). Normal questions never search. Searches the Coach starts itself are capped per day by the page.
+ * - Limits code keeps, whatever the model asks: two searches a turn, a repeated or too-short query is refused without
+ *   counting, a query that holds the person's name or their own numbers is refused, 15 s and $0.06 a turn.
+ * - What goes out: the query, Denmark as the country and the language. Never the fact sheet.
+ * - The passages stay in the app as plain text, so every web figure in the answer can be checked against them
+ *   (`unsupportedNumbers`), which Claude's own search can't do (its results come back encrypted).
+ * The web Coach page reaches Brave through a small relay, because Brave's API sends no CORS headers
+ * (tools/search-relay/README.md); the phone app can call Brave directly. Both use `braveSearch` with a different base.
+ */
+import { numbersIn } from './untrusted';
+
+/** one passage from a search, numbered across the whole turn: [1], [2]… */
+export interface Passage { n: number; url: string; title: string; text: string; age?: string }
+export interface Found { passages: Passage[]; ms: number; error?: string }
+/** one Brave pass; the language picks the search language, the country is always Denmark */
+export type Searcher = (query: string, lang: 'en' | 'da') => Promise<Found>;
+
+/** $ per search (Brave Search API, $5 per 1,000 requests, checked 9 Dec 2026), for the spend meter */
+export const SEARCH_USD = 0.005;
+/** code's limits for one turn (run 2 of the Brave test, 13 Dec: two searches, 5 pages and about 4,000 tokens a pass) */
+export const SEARCH_LIMITS = { searches: 2, ms: 15_000, usd: 0.06, tokens: 4096, urls: 5 } as const;
+
+const W0 = '(?<![\\p{L}\\p{N}_])', W1 = '(?![\\p{L}\\p{N}_])';
+/** the words that ask for a search, English and Danish (plan §4 "When it fires", case 1) */
+const ASK = new RegExp(`${W0}(?:search(?: for| up| online| the web)?|look (?:it |that |this )?up|look up|google(?: it)?|find out online|check online|what(?:'s| is| does) the (?:latest|newest|new) (?:research|studies|science)|what does (?:the )?research say|latest research|newest research|søg(?: efter| på nettet)?|slå (?:det |op |efter )?op|slå op|google det|nyeste forskning|ny forskning|hvad siger forskningen|tjek på nettet|find ud af)${W1}`, 'iu');
+/** "it", "their", "det": a sentence that points back at something else can't be sent on its own */
+const POINTS_BACK = new RegExp(`${W0}(?:it|its|it's|their|them|they|that|those|these|this one|det|den|dem|deres|dens|dets|disse|dét)${W1}`, 'iu');
+
+/** Does the person's own message ask for a search? */
+export const asksToSearch = (text: string): boolean => ASK.test(text);
+
+/**
+ * The query code sends on the first pass: the sentence that asks, minus the asking words. Undefined when that sentence
+ * can't stand alone ("look up their protein"): then the Coach writes the query with the tool, since it knows what "their"
+ * means. His own sentence goes out as he wrote it; he typed it as a search request (plan §4).
+ */
+export function queryFrom(text: string): string | undefined {
+  const sentence = text.split(/(?<=[.!?])\s+(?=\p{Lu})|\n+/u).find((s) => ASK.test(s));
+  if (!sentence) return undefined;
+  const q = sentence
+    .replace(new RegExp(`^(?:\\s*(?:please|can you|could you|kan du|vil du|gider du)[\\s,]*)*`, 'iu'), '')
+    .replace(ASK, ' ')
+    .replace(/^[\s,:;.!?-]+|[\s,:;.!?]+$/gu, '')
+    .replace(/^(?:me|for me|mig|for mig|og|and|on|om|på)\s+/iu, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+  if (q.split(' ').filter((w) => /\p{L}{2}/u.test(w)).length < 3 || POINTS_BACK.test(q)) return undefined;
+  return q;
+}
+
+/**
+ * Why a query may not go out, or undefined when it may: shorter than 3 letters, the same as one this turn already ran,
+ * or holding the person's name or one of their own numbers that they didn't write themselves (plan §4 "What goes out").
+ */
+export function refuseQuery(query: string, o: { done: string[]; name?: string; sheet: number[]; said: string }): string | undefined {
+  const q = query.trim();
+  if ((q.match(/\p{L}/gu) ?? []).length < 3) return 'too short';
+  const norm = (s: string) => s.toLowerCase().replace(/\s+/g, ' ').trim();
+  if (o.done.some((d) => norm(d) === norm(q))) return 'already searched';
+  const first = o.name?.split(' ')[0];
+  if (first && first.length > 1 && new RegExp(`${W0}${first.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}${W1}`, 'iu').test(q)) return 'holds the person\'s name';
+  const said = new Set(numbersIn(o.said));
+  const sheet = new Set(o.sheet);
+  const own = numbersIn(q).filter((n) => sheet.has(n) && !said.has(n) && !(n >= 1900 && n <= 2100) && n >= 10);
+  if (own.length) return 'holds the person\'s own numbers';
+  return undefined;
+}
+
+/** The passages as the Coach reads them: numbered, with their address, title and age. */
+export const renderPassages = (ps: Passage[]): string =>
+  ps.map((p) => `[${p.n}] ${p.url}${p.title ? ` (${p.title})` : ''}${p.age ? ` · ${p.age}` : ''}: ${p.text}`).join('\n');
+
+/** A Brave LLM Context pass. `base` is Brave itself (the phone app, tests) or the page's relay (the web page). */
+export function braveSearch(o: { base: string; key: () => string; fetchFn?: typeof fetch; timeoutMs?: number }): Searcher {
+  return async (query, lang) => {
+    const t0 = Date.now();
+    const u = new URL(`${o.base.replace(/\/$/, '')}/res/v1/llm/context`);
+    u.search = new URLSearchParams({ q: query, country: 'DK', search_lang: lang, maximum_number_of_tokens: String(SEARCH_LIMITS.tokens), maximum_number_of_urls: String(SEARCH_LIMITS.urls) }).toString();
+    try {
+      const res = await (o.fetchFn ?? fetch)(u, { headers: { accept: 'application/json', 'x-subscription-token': o.key() }, signal: AbortSignal.timeout(o.timeoutMs ?? 6000) });
+      if (!res.ok) return { passages: [], ms: Date.now() - t0, error: `search ${res.status}` };
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const j: any = await res.json();
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const passages = (j?.grounding?.generic ?? []).map((g: any): Passage => ({
+        n: 0, url: String(g.url ?? ''), title: String(g.title ?? ''),
+        text: (Array.isArray(g.snippets) ? g.snippets : [g.snippets]).filter((s: unknown) => typeof s === 'string' && s).join(' … '),
+        ...(typeof g.age === 'string' && g.age ? { age: g.age } : Array.isArray(g.age) && g.age[0] ? { age: String(g.age[0]) } : {}),
+      })).filter((p: Passage) => /^https?:\/\//.test(p.url) && p.text);
+      return { passages, ms: Date.now() - t0 };
+    } catch (err) {
+      return { passages: [], ms: Date.now() - t0, error: (err as Error)?.name === 'TimeoutError' ? 'search timed out' : 'search failed' };
+    }
+  };
+}
+
+/** what the person sees for a source: the site's name without "www." */
+export const siteOf = (url: string): string => { try { return new URL(url).hostname.replace(/^www\./, ''); } catch { return url; } };
+
+/** "[3]" and "[1][2]" in an answer: which passages it named */
+export const citedIn = (text: string): number[] => [...new Set([...text.matchAll(/\[(\d{1,2})\]/g)].map((m) => Number(m[1])))];
+
+const NUMBER_WORDS: Record<string, number> = { two: 2, three: 3, four: 4, five: 5, six: 6, to: 2, tre: 3, fire: 4, fem: 5, seks: 6, half: 0.5, halv: 0.5, both: 2, begge: 2, double: 2, dobbelt: 2 };
+/** a nutrient right after a "g": "20 g protein" is a figure to check, "300 g skyr" is an amount the Coach suggests */
+const NUTRIENT_AFTER = /^\s*(?:of\s+)?(?:protein|fat|fedt|carbs?|kulhydrat\w*|sugar|sukker|fibers?|fibre|kostfibre|salt|mættet)/iu;
+
+/**
+ * Numbers in an answer that neither the passages, the person's own words nor their fact sheet back up (plan §4 step 3):
+ * what is left is a figure the Coach made up. Its own arithmetic passes, kept narrow so a made-up figure can't hide in it:
+ * a known figure times a count or amount from his words or the answer ("two" puddings, "a 250 g pot"), per 100 g scaled
+ * to such an amount, and a sum or difference of two figures the answer itself shows (215 g target − 40 g = 175 g). A
+ * round amount the Coach suggests ("300 g skyr") is not a web figure. Times, years, [n] marks and 0 or 1 are left out.
+ * Checked on the 19 answers of the Brave test (no false alarm) and on made-up figures (tests/coach/search.test.ts).
+ */
+export function unsupportedNumbers(answer: string, o: { passages: Passage[]; said: string; sheet: number[] }): number[] {
+  const r = (n: number) => Math.round(n * 100) / 100;
+  const text = answer.replace(/\[\d{1,2}\]/g, ' ').replace(/\b\d{1,2}[:.]\d{2}\b(?!\s*(?:g|kg|kcal|%))/g, ' ');
+  const wordNumbers = (s: string) => [...s.toLowerCase().matchAll(/\p{L}+/gu)].map((m) => NUMBER_WORDS[m[0]]).filter((n): n is number => n !== undefined);
+  const pass = numbersIn(o.passages.map((p) => p.text).join(' '));
+  const said = [...numbersIn(o.said), ...wordNumbers(o.said)];
+  const known = new Set([...pass, ...said, ...o.sheet].map(r));
+  const found = [...text.matchAll(/\d[\d.,]*/g)].map((m) => {
+    const [n] = numbersIn(m[0]);
+    const after = text.slice(m.index! + m[0].length);
+    const unit = /^\s*(?:g|gram|ml)\b/iu.exec(after);
+    return { n, step: /[.,]\d$/.test(m[0].replace(/[.,]$/, '')) ? 0.1 : 1, amount: !!unit && n % 50 === 0 && !NUTRIENT_AFTER.test(after.slice(unit[0].length)) };
+  }).filter((x): x is { n: number; step: number; amount: boolean } => x.n !== undefined && x.n > 1 && !(Number.isInteger(x.n) && x.n >= 1900 && x.n <= 2100));
+  const counts = [...said, ...wordNumbers(text), ...found.filter((x) => x.amount).map((x) => x.n)].filter((k) => k > 0);
+  const scaled = [...pass, ...o.sheet, ...said].flatMap((x) => counts.flatMap((k) => [x * k, (x * k) / 100, x / k]));
+  const near = (n: number, step: number, list: number[]) => list.some((d) => Math.abs(d - n) <= step / 2 + 1e-9);
+  const ok = new Set<number>();
+  for (const x of found) if (x.amount || known.has(r(x.n)) || near(x.n, x.step, scaled)) ok.add(x.n);
+  // a sum or a difference of two figures the answer shows, each already backed: twice, so "215 − 40" can use a derived 40
+  for (let pass2 = 0; pass2 < 2; pass2++) {
+    const shown = [...ok];
+    for (const x of found) if (!ok.has(x.n) && shown.some((a) => shown.some((b) => a !== b && (Math.abs(a - b - x.n) <= x.step / 2 + 1e-9 || Math.abs(a + b - x.n) <= x.step / 2 + 1e-9)))) ok.add(x.n);
+  }
+  return [...new Set(found.filter((x) => !ok.has(x.n)).map((x) => x.n))];
+}

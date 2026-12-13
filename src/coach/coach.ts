@@ -272,6 +272,10 @@ export function unbackedClaims(say: string, did: Proposal['name'][]): string[] {
   return CLAIMS.filter(([re, kinds]) => re.test(say) && !kinds.some((k) => did.includes(k))).map(([re]) => say.match(re)![0].trim());
 }
 
+/** the answer without its sentences that claim a change nothing backs */
+const withoutClaims = (say: string, did: Proposal['name'][]): string =>
+  say.split(/(?<=[.!?…])[ \t]+/u).filter((x) => !unbackedClaims(x, did).length && !unbackedClaims(`. ${x}`, did).length).join(' ').trim();
+
 /**
  * The unit of a correction whose whole message is the amount ("it was 150 g", "actually 300 ml", "nej, 2 dl"). Only then:
  * in a longer message the same number can belong to something else ("2 g of sugar per bar"), and the entry's own unit stays.
@@ -334,6 +338,18 @@ export async function finishTurn(e: Engine, reply: ModelReply, ctx: { personText
       if (unit) proposal = { ...proposal, unit };
     }
     const g = gate(proposal, turn);
+    if (!g.ok && ctx.untrusted) {
+      // a turn with outside text (a web search): the answer stays (MODELS-AND-SEARCH.md §7, step 5's "mixed message" fault).
+      // A change the person asked for that uses a figure from outside becomes an Apply button they confirm; a change they
+      // didn't ask for (a page's planted line) is dropped, and the text only loses a claim that it happened
+      refused.push(g.reason);
+      if (how === 'do') downgraded = true;
+      if (asksFor(proposal.name, ctx.personText) && offers.length < 1) {
+        const c = check(proposal, 'proposal', { records: e.allRecords(), now: ctx.now, tz: ctx.tz });
+        if (c.ok) offers.push({ id: newId(), label: c.label, proposal: c.proposal });
+      }
+      continue;
+    }
     // a rejected "do" leaves the model's text claiming it happened, so it counts as failed for what is shown (Codex, PR #81)
     if (!g.ok) { refused.push(g.reason); if (how === 'do') failed.push({ name: proposal.name, reason: g.reason }); continue; }
     // a lasting fact the person states in their own words may be remembered without "remember" (rule 10), unless they said
@@ -355,8 +371,11 @@ export async function finishTurn(e: Engine, reply: ModelReply, ctx: { personText
   // with no button either (its check refused it), the text still must not claim the change
   const notYet = downgraded && unbackedClaims(reply.say, did.map((d) => d.name)).length > 0;
   const da = ctx.lang === 'da';
+  const notYetLine = offers.length ? (da ? 'Jeg har ikke ændret noget endnu. Tryk på knappen nedenfor, hvis du vil have det.' : "I haven't changed anything yet. Tap the button below if you want it.") : (da ? 'Jeg har ikke ændret noget.' : "I haven't changed anything.");
+  // with outside text the answer itself is what the person came for (a searched figure): keep it, minus the false claims
+  const kept = notYet && ctx.untrusted ? withoutClaims(reply.say, did.map((d) => d.name)) : '';
   const text = !failed.length
-    ? (notYet ? (offers.length ? (da ? 'Jeg har ikke ændret noget endnu. Tryk på knappen nedenfor, hvis du vil have det.' : "I haven't changed anything yet. Tap the button below if you want it.") : (da ? 'Jeg har ikke ændret noget.' : "I haven't changed anything.")) : reply.say)
+    ? (notYet ? (kept ? `${kept} ${notYetLine}` : notYetLine) : reply.say)
     : couldNot(failed, did.length > 0, ctx.lang);
   const doneLine = didLines(did, ctx.lang);
   const chips = (reply.sources ?? []).map((id) => KNOWLEDGE.find((g) => g.id === id)!).map((g) => ({ id: g.id, topic: g.topic, titles: g.sources.map((x) => `${x.title}, ${x.year}`) }));
