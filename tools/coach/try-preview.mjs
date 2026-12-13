@@ -8,7 +8,10 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 const URL = 'https://omaralawi1000-netizen.github.io/Overall-fitness-/preview/app/coach.html';
-const OUT = 'docs/research/coach-search-preview-2026-12-13';
+// MODE=varied: eight non-food questions instead (training, recovery, injury, supplements, sleep, wrestling, new research,
+// and one that should answer without a search): does the Coach judge well when to search? About $0.15.
+const VARIED = process.env.MODE === 'varied';
+const OUT = VARIED ? 'docs/research/coach-search-varied-2026-12-13' : 'docs/research/coach-search-preview-2026-12-13';
 const claude = process.env.AVEN_ANTHROPIC_KEY ?? '';
 const brave = readFileSync(join(process.env.APPDATA ?? '', 'Aven', 'brave-search.key'), 'utf8').trim();
 if (!claude || !brave) throw new Error('missing AVEN_ANTHROPIC_KEY or the Brave key file');
@@ -65,6 +68,19 @@ async function ask(text, shot) {
   return row;
 }
 
+if (VARIED) {
+  const QS = [
+    ['training', 'My bench has been stuck at 100 kg for six weeks. What should I change?'],
+    ['recovery', 'Look up whether a sauna after training helps recovery.'],
+    ['injury', 'The inside of my elbow hurts when I do pull-ups. What is it likely to be and what should I do?'],
+    ['supplements', 'Is there anything new on beta-alanine for wrestlers?'],
+    ['sleep', 'What does research say about napping before an evening wrestling practice?'],
+    ['wrestling', 'When is the next Danish senior wrestling championship?'],
+    ['research', 'Any new studies this year on training to failure versus leaving reps in reserve?'],
+    ['no-search', 'How many sets per week should I do for legs?'],
+  ];
+  for (const [i, [id, q]] of QS.entries()) await ask(q, `${i + 1}-${id}.jpg`);
+} else {
 await ask('Look up the protein in Arla Skyr', '1-lookup.jpg');
 const log = await ask('log 150 g of it', '2-log-offer.jpg');
 if (log.apply.length) {
@@ -74,6 +90,7 @@ if (log.apply.length) {
   rows.push({ tapped: 'Apply', after: await page.locator('.msg.co').last().innerText() });
 }
 await ask('How should I warm up before heavy squats?', '4-normal.jpg');
+}
 const spent = await page.evaluate(() => localStorage.getItem('a2:coach.spend'));
 // what each search turn found and which figures the check left out, so a "couldn't confirm" line can be traced
 const web = await page.evaluate(() => (JSON.parse(localStorage.getItem('a2:coach.msgs') ?? '[]')).filter((m) => m.a?.web).map((m) => ({ text: m.text, queries: m.a.web.q, leftOut: m.a.web.lo ?? [], passages: m.a.web.p ?? [] })));
