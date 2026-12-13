@@ -458,6 +458,9 @@ says go.** From 19:15 the checks that are not Samsung's own ran on his OnePlus (
 | OnePlus | Lock screen (P1) | the workout notification public, counting down, promoted; **+30 and Skip work locked**; Done not confirmed (the script did not find the shade row) | `phone-proof-p1-2026-12-09T19-39-00-100Z.json` |
 | OnePlus | The two sounds, ringer on vibrate | both buzzed (NOTIFICATION, ALARM); the alert's Done recorded set 2 once **with the phone locked** | `phone-proof-sounds-2026-12-09T19-40-56-805Z.json` |
 | OnePlus | Force stop | everything stops; on opening, set 1 once and the notification back | `phone-proof-force-stop-2026-12-09T19-42-16-297Z.json` |
+| OnePlus, 13 Dec (test build `ed87d5a`) | Normal lock, `clock`, 20 s rests | **3 of 3** on time, the phone locked and dozing (woke 22–33 ms after due) | `phone-proof-run-clock-normal-2026-12-13T21-00-00-724Z.json` |
+| OnePlus, 13 Dec | Force stop | **4 of 4** (the gate first failed falsely: it counted the journal's lines from earlier runs; it now counts only its own run's) | `phone-proof-force-stop-2026-12-13T21-04-11-593Z.json` |
+| OnePlus, 13 Dec | Lock screen (P1) | **7 of 7**: Done, +30 and Skip all work locked. Done's earlier "nothing happened" was the driver: finding the button took several screen reads, the OnePlus lock screen went dark meanwhile, and the tap only woke it. The driver now wakes the screen right before each tap | `phone-proof-p1-2026-12-13T21-14-26-080Z.json` |
 
 **What it says:** the `idle` kind (the core's default) is not enough on OnePlus once the phone sits still unplugged:
 OxygenOS holds it back by minutes, and once dropped it. The `clock` kind (an alarm clock, which also shows the alarm

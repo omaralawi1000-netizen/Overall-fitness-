@@ -296,6 +296,9 @@ function p1() {
     const before = door('state');
     const hit = screen(new RegExp('^' + label.replace('+', '\\+') + '$')).find((x) => x.text === label);
     if (!hit) { buttons[label] = 'missing'; continue; }
+    // finding the button can take several screen reads, and the OnePlus lock screen goes dark meanwhile: a tap on the
+    // dark screen only wakes it (Done "did nothing" twice on 13 Dec; woken first, it worked locked)
+    sh('input keyevent KEYCODE_WAKEUP'); sleep(400);
     sh(`input tap ${hit.x} ${hit.y}`);
     sleep(2500);
     const after = door('state');
