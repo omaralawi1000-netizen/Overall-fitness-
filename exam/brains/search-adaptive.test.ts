@@ -275,13 +275,16 @@ it('search re-test arm 1: Claude search inside the streamed Coach call', async (
   }
 
   // summary against the bar
-  const rows = result.questions.filter((r: Json) => r.searched?.meter);
+  // failed turns stay in the results and the spend, but never count as answer timings or costs (Codex, PR #169)
+  const rows = result.questions.filter((r: Json) => r.searched?.meter && r.searched.ok);
+  const failed = result.questions.filter((r: Json) => r.searched?.meter && !r.searched.ok).map((r: Json) => r.id);
   const med = (xs: number[]) => { const s = xs.filter((x) => Number.isFinite(x)).sort((a, b) => a - b); return s.length ? s[Math.floor((s.length - 1) / 2)] : NaN; };
   const labels = rows.filter((r: Json) => ['label', 'event', 'mixed'].includes(r.kind));
   result.summary = {
     firstWordsMedianMs: med(rows.map((r: Json) => r.searched.meter.firstWordsMs)),
     labelWholeMedianMs: med(labels.map((r: Json) => r.searched.meter.endMs)),
     costMedian: med(rows.map((r: Json) => r.searched.meter.usd)), costMax: Math.max(...rows.map((r: Json) => r.searched.meter.usd)),
+    failed,
     labelsOneSearch: labels.filter((r: Json) => r.searched.meter.searches === 1).length, labels: labels.length,
     needsMoreSearchedAgain: rows.filter((r: Json) => r.kind === 'needs-more' && r.searched.meter.searches > 1).length,
     webNumbersUnsupported: rows.flatMap((r: Json) => (r.searched.webNumbers ?? []).filter((x: Json) => !x.supported).map((x: Json) => `${r.id}:${x.n}`)),
