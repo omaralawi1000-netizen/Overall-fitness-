@@ -486,6 +486,9 @@ and visible sources only).
 - Before steps 4 and 5 are built: a yes on More's new behaviour, the status lines and how the source chips look.
 - For the search re-test: arm 1's money is covered by his 9 Dec 15:22 answer ("You can spend all the money you need... test what makes sense"); hard stop $1.30, no new key. Arm 2 only if arm 1 misses: then a
   separate yes on its money (hard stop $0.60), a Brave key, and Brave seeing his search words (never his facts).
+  **13 Dec: he tapped "Yes, try Brave"** (covers the money, the key and Brave seeing search words). He makes the key
+  (Brave asks for a card as an anti-fraud check; the test's ~60 searches sit inside the $5 monthly credit) and saves it on
+  the PC with `tools/coach/brave-key.bat`; then arm 2 runs on the PC.
 
 ## 9. One bigger idea
 
