@@ -45,16 +45,16 @@ GPT and Claude may discuss how things are done; say who said what, and tell Omar
 - Commit real data or API keys. The Gemini key is injected as a header by the environment (no variable); never put it in code, commits or logs.
 
 ## Working efficiently (Omar, 1 Nov, updated after the model research)
-Claude default: **Sonnet 5.5, high effort** for ordinary builds. Omar chooses model or effort changes. If a change would materially help, explain why.
+Claude default: **Sonnet 5.5, high effort** for ordinary builds. If a change would materially help, explain why.
 - **Opus 5.5, high:** design direction and the key screens of the chosen look, DESIGN.md, signature-moment motion, the Coach brain and exam judging, anything touching user data. Riskiest work (data import, backup, storage): Opus main with Opus as advisor.
-- A stronger reviewer is available for difficult or high-risk work, including data, storage and backups.
+- A stronger reviewer is available for difficult or high-risk work, including data, storage and backups: the Opus advisor (`/advisor opus`).
 - **Small fixes, copy and doc edits:** Sonnet on low, alone.
 - **Never max effort** (overthinks; thinking is billed as output). Looks with a very high bar: high, and extra high for the finishing pass once Omar has said yes to the rough version (Omar, 3 Dec: "When building something which looks with a very high bar, always have it on extra high or high.").
 - No subagents or workflows unless Omar asks (each is a full extra session). Judges: one round per change he'll see, on Sonnet by default.
 - Check `/usage` now and then: it shows the share that went to subagents, skills and MCP.
 - If a Sonnet-built screen feels less polished on Omar's phone, send that screen to Opus. That is the accepted trade-off.
 - If the same fix fails twice, stop and tell Omar (stronger model or a new approach).
-- On long tasks, commit and push after each working step, so a usage-limit cutoff loses nothing.
+- On long tasks, commit after each working step, so a usage-limit cutoff loses nothing.
 - Build concepts only to "judgeable"; polish only the winner.
 - Efficient, never lazy: the same result with less code, time and usage, never less work. Finish and test the whole task.
 - Check visual quality on Omar’s phone when it matters. Blur, banding and touch feel need a phone run.
