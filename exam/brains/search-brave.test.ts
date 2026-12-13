@@ -4,10 +4,11 @@
 // the bar and Omar said yes to Brave. Same 8 questions as arm 1, so the two routes compare directly; plus 3 searches the
 // Coach starts itself (no search words), to time the model-started path.
 //   AVEN_ANTHROPIC_KEY=… BRAVE_SEARCH_KEY=… npx vitest run --config exam/vitest.config.ts exam/brains/search-brave.test.ts
-// Env: SEARCH_CAP dollars (default 0.40) · SEARCH_OUT folder (default docs/research/coach-search-brave-2026-12-09) ·
+// Or double-click tools/coach/brave-key.bat once: it keeps the Brave key in %APPDATA%\Aven\brave-search.key, read below.
+// Env: SEARCH_CAP dollars (default 0.60) · SEARCH_OUT folder (default docs/research/coach-search-brave-2026-12-09) ·
 // behind an HTTPS proxy add NODE_USE_ENV_PROXY=1. Spends money. Uses the exam's made-up people only.
 import { it } from 'vitest';
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { IDBFactory } from 'fake-indexeddb';
 import { Engine } from '../../src/engine/engine';
 import { claudeBody, costOf, WEB_PRICES } from '../../src/coach/claude-web';
@@ -20,7 +21,8 @@ import { CASES, nowOf } from '../v2/cases';
 import { records, TZ } from '../v2/people';
 
 const KEY = process.env.AVEN_ANTHROPIC_KEY ?? '';
-const BRAVE = process.env.BRAVE_SEARCH_KEY ?? '';
+const KEY_FILE = `${process.env.APPDATA ?? ''}/Aven/brave-search.key`;
+const BRAVE = process.env.BRAVE_SEARCH_KEY || (existsSync(KEY_FILE) ? readFileSync(KEY_FILE, 'utf8').trim() : '');
 const CAP = Number(process.env.SEARCH_CAP ?? 0.6);
 const OUT = process.env.SEARCH_OUT ?? 'docs/research/coach-search-brave-2026-12-09';
 const BRAVE_USD = 0.005;
