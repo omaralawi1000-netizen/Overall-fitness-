@@ -250,7 +250,7 @@ describe('second GPT round (PR #171)', () => {
   it('"Set both feet" is advice; "Updated your protein target" with nothing done is a claim', async () => {
     const { turn } = await setup();
     expect((await turn({ say: 'Set both feet hip-width apart.', actions: [] }, 'squat stance?')).text).toBe('Set both feet hip-width apart.');
-    expect((await turn({ say: 'Updated your protein target to 150 g.', actions: [] }, 'protein 150')).text).toMatch(/Nothing was saved/);
+    expect((await turn({ say: 'Updated your protein target to 150 g.', actions: [] }, 'set my protein target to 150')).text).toMatch(/Nothing was saved/);
   });
 });
 
@@ -296,6 +296,41 @@ describe('third GPT round (PR #171)', () => {
     const { turn } = await setup();
     expect((await turn({ say: 'Yes, your breakfast is logged.', actions: [] }, 'is my breakfast in the log?')).text).toBe('Yes, your breakfast is logged.');
     expect((await turn({ say: 'Set it up so the bar is at chest height.', actions: [] }, 'rack height?')).text).toBe('Set it up so the bar is at chest height.');
-    expect((await turn({ say: 'Increased your protein target to 150 g.', actions: [] }, 'protein?')).text).toMatch(/Nothing was saved/);
+    expect((await turn({ say: 'Increased your protein target to 150 g.', actions: [] }, 'raise my protein target to 150')).text).toMatch(/Nothing was saved/);
+  });
+});
+
+describe('fourth GPT round (PR #171)', () => {
+  it('answers that look like claims stay: a read-back, "Set it down", "Fixed-weight"', async () => {
+    const { turn } = await setup();
+    expect((await turn({ say: 'Yes, I logged your eggs at breakfast.', actions: [] }, 'did you log my eggs?')).text).toBe('Yes, I logged your eggs at breakfast.');
+    expect((await turn({ say: 'No. Set it down between sets.', actions: [] }, 'do I hold the kettlebell between sets')).text).toBe('No. Set it down between sets.');
+    expect((await turn({ say: 'Fixed-weight dumbbells are fine for this routine.', actions: [] }, 'do I need adjustable dumbbells')).text).toBe('Fixed-weight dumbbells are fine for this routine.');
+  });
+
+  it('a water log in another sentence is not a correction, and "too" adds', async () => {
+    const { turn, live } = await setup();
+    await turn({ say: 'Logged.', actions: [{ how: 'do', name: 'log_food', food: 'eggs', amount: 3, unit: 'piece', kcal: 210, protein: 18 }, { how: 'do', name: 'log_water', ml: 500 }] }, 'log 3 eggs and 500 ml water');
+    await turn({ say: 'Done.', actions: [{ how: 'do', name: 'log_food', food: 'eggs', amount: 2, unit: 'piece', kcal: 140, protein: 12 }, { how: 'do', name: 'log_water', ml: 250 }] }, 'No, the eggs were 2. Log the 250 ml of water I just drank', ['log_food', 'log_water']);
+    expect(live('water').map((w) => w.ml).sort()).toEqual([250, 500]);
+    expect(live('food')).toHaveLength(1);
+  });
+
+  it('a shared ingredient is not the same food; leftovers from last night were eaten now; "until dinner" is not the meal', async () => {
+    const { turn, live } = await setup();
+    await turn({ say: 'Logged.', actions: [{ how: 'do', name: 'log_food', food: 'chicken sandwich', amount: 1, unit: 'piece', kcal: 450, protein: 30 }] }, 'I had a chicken sandwich');
+    await turn({ say: 'Got it.', actions: [{ how: 'do', name: 'log_food', food: 'chicken salad', amount: 2, unit: 'portion', kcal: 800, protein: 60 }] }, 'Actually, the chicken salad at lunch was 2 portions', ['log_food']);
+    await turn({ say: 'Logged.', actions: [{ how: 'do', name: 'log_food', food: 'pizza', amount: 2, unit: 'piece', kcal: 600, protein: 24 }] }, 'Log the 2 slices of pizza I just ate, left over from last night');
+    await turn({ say: 'Logged.', actions: [{ how: 'do', name: 'log_food', food: 'apple', amount: 1, unit: 'piece', kcal: 80, protein: 0 }] }, 'I just ate 1 apple to tide me over until dinner');
+    expect(live('food').map((x) => [x.name, x.day])).toEqual([['chicken sandwich', '2026-11-02'], ['chicken salad', '2026-11-02'], ['pizza', '2026-11-02'], ['apple', '2026-11-02']]);
+    await turn({ say: 'Logged.', actions: [{ how: 'do', name: 'log_food', food: 'pear', amount: 1, unit: 'piece', kcal: 60, protein: 0 }] }, 'I just ate a pear');
+    expect(live('food')[3].meal).toBe(live('food')[4].meal); // the hour decides, as with no meal word
+  });
+
+  it('a day-only correction says what moved, not a new estimate', async () => {
+    const { turn } = await setup();
+    await turn({ say: 'Logged.', actions: [{ how: 'do', name: 'log_food', food: 'eggs', amount: 2, unit: 'piece', kcal: 140, protein: 12 }] }, 'I ate 2 eggs');
+    const r = await turn({ say: 'Got it.', actions: [{ how: 'do', name: 'log_food', food: 'eggs', amount: 2, unit: 'piece', kcal: 156, protein: 13 }] }, 'Actually, those eggs were yesterday', ['log_food']);
+    expect(r.did[0].label).toBe('moved eggs to yesterday');
   });
 });

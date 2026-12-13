@@ -230,6 +230,7 @@ export function check(p: Proposal, mode: Mode, o: { records: AnyRecord[]; now: n
         const same = f.portion.amount === p.amount && f.portion.unit === p.unit;
         const set = { ...(same ? {} : { name: p.food, portion, dataSource: 'estimate', estimated: true, nutrients: { kcal: p.kcal, protein: p.protein }, grams: p.unit === 'g' ? p.amount : null, ml: p.unit === 'ml' ? p.amount : null }), ...(p.on ? { day: p.on } : {}), ...(p.meal ? { meal: p.meal } : {}) };
         if (same && (p.on ?? f.day) === f.day && (p.meal ?? f.meal) === f.meal) return { ok: false, reason: 'that entry already says that' };
+        if (same) return ok(false, `${da ? 'flyttede' : 'moved'} ${f.name} ${p.on && p.on !== f.day ? (p.on === addDays(day, -1) ? (da ? 'til i går' : 'to yesterday') : (da ? 'til i dag' : 'to today')) : (da ? `til ${p.meal}` : `to ${p.meal}`)}`, [{ op: 'update', id: f.id, set }]);
         return ok(false, `${da ? 'rettede' : 'changed'} ${p.food} ${fmt(f.portion.amount)} ${f.portion.unit === p.unit ? '' : `${unitWord(f.portion.unit, f.portion.amount, da)} `}→ ${fmt(p.amount)} ${unitWord(p.unit, p.amount, da)} ${estimate}`, [{ op: 'update', id: f.id, set }]);
       }
       // "yesterday's breakfast" goes on yesterday (review, 10 Dec); the person's words decide, never the AI
