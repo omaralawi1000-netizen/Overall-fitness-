@@ -243,7 +243,7 @@ function foodScope(p: Extract<Proposal, { name: 'log_food' | 'fix_food' }>, text
 const PLAIN = /^(?:move|skip|cancel|pause|drop|just|only|this|my|the|next|from|to|on|instead|no|wait|please|can|you|will|could|me|workout|session|training|plan|days?|weeks?|all|keep|of|rest|and|reschedule|flyt|ryk|spring|over|bare|kun|min|mit|den|det|næste|fra|til|på|træning|pas|passet|kan|du|vent|nej|tak|uge|uges|ugen|denne|workouts|sessions|træninger|passene)$/u;
 
 /** The only words besides two days and a routine with which a skip may act on every session between those days. */
-const SPAN_ASK = /^(?:skip|cancel|pause|drop|aflys|spring|over|please|could|can|will|you|kan|vil|du|my|mine|min|mit|the|all|alle|from|fra|to|til|through|thru|until|till|up|indtil|og|med|on|på|workouts?|sessions?|training|træning|træninger|pas|passet|passene|tak)$/u;
+const SPAN_ASK = /^(?:skip|cancel|pause|drop|aflys|spring|over|please|could|can|will|you|kan|vil|du|my|mine|min|mit|the|all|alle|from|fra|on|på|workouts?|sessions?|training|træning|træninger|pas|passet|passene|tak)$/u;
 
 function calendarScope(p: Extract<Proposal, { name: 'skip_sessions' | 'move_session' }>, text: string, today: string, records: AnyRecord[], correctionFrom?: string): ScopeDecision {
   if (recurring.test(text)) return 'recurring';
@@ -295,8 +295,14 @@ function calendarScope(p: Extract<Proposal, { name: 'skip_sessions' | 'move_sess
       // skip costs a workout.
       && (() => {
         const whole = absoluteOffsets(said, today);
-        const all = mentioned.reduce((w, routine) => w.replaceAll(norm(routine.name), ' '), norm(whole).replace(dates, ' '));
-        return [...whole.matchAll(dates)].length === 2 && !/\d/u.test(all) && wordsOf(all).every((w) => SPAN_ASK.test(w));
+        const [a, b, ...more] = [...whole.matchAll(dates)];
+        if (!a || !b || more.length) return false;
+        // the span words count once, between the days ("to" elsewhere can be Danish for two)
+        const rest = whole.slice(0, a.index! + a[0].length) + ' ' + whole.slice(b.index!);
+        const all = mentioned.reduce((w, routine) => w.replaceAll(norm(routine.name), ' '), norm(rest).replace(dates, ' '));
+        const words = wordsOf(all);
+        // one ask: "… Cancel the skip." is two
+        return !/\d/u.test(all) && words.every((w) => SPAN_ASK.test(w)) && words.filter((w) => /^(?:skip|cancel|pause|drop|aflys|spring)$/u.test(w)).length === 1;
       })();
     let between = false;
     for (let x = addDays(p.from, 1); x < p.to; x = addDays(x, 1)) if (affected(x)) between = true;
