@@ -7,7 +7,7 @@
  * {system, turns, schema}, and each provider adapter sends it its own way.
  */
 import type { Engine } from '../engine/engine';
-import { apply, check, didLines, readProposal, type Did, type FoodUnit, type Meal, type Proposal } from './actions';
+import { apply, check, didLines, readProposal, type Did, type Meal, type Proposal } from './actions';
 import type { Tier } from './route';
 import { renderFacts, sheetNumbers, type FactSheet } from './facts';
 import { KNOWLEDGE, renderKnowledge, type Guideline } from './knowledge';
@@ -15,7 +15,7 @@ import { LEAN_PLAYBOOK_HEAD, PLAYBOOK_HEAD, pickForConversation, renderPlaybooks
 import { aboutFood, asksFor, corrects, fence, gate, numbersIn, saysNotTo, type UntrustedSource } from './untrusted';
 import { newId } from '../engine/util';
 import { addDays, dayKeyAt } from '../engine/time';
-import type { Settings } from '../engine/model';
+import type { AnyRecord, FoodLog, Settings } from '../engine/model';
 const settingsOf = (e: Engine) => e.allRecords().find((r): r is Settings => r.kind === 'settings' && !r.deleted);
 
 /** the charts the app can draw from the fact sheet; the model picks one by name, never writes chart code (rule 3) */
@@ -275,76 +275,42 @@ export function unbackedClaims(say: string, did: Proposal['name'][]): string[] {
   return CLAIMS.filter(([re, kinds]) => re.test(say) && !kinds.some((k) => did.includes(k))).map(([re]) => say.match(re)![0].trim());
 }
 
-/** "add another 250", "250 ml more", "også", "en til": more of the same, never a correction of the last entry ("more like
- * 250" is a correction: GPT, PR #171) */
-const ADDS = /(?<![\p{L}])(?:another|also|extra(?![-\p{L}])|again|plus|(?:one|some|a bit|a little) more|add more|add(?:\s+\S+){1,3}\s+to|too|as well|en til|et til|også|ekstra|igen|mere til)(?![\p{L}])|\d\s*\p{L}*\s+(?:more|mere)(?![\p{L}])/iu;
-/** words that say the last entry was wrong; a "no" counts only at the start ("I had coffee with no sugar" is a new log: GPT, PR #171) */
-const AMENDS = /^\s*(?:no|nope|wait|sorry|oops|actually|nej|vent|undskyld|faktisk)(?![\p{L}])|(?<![\p{L}])(?:it was|that was|those were|they were|det var|de var)(?![\p{L}])/iu;
-/** a message that asks to log something ("…, and log the 250 ml", "wait, add 250 for my second glass") is a new entry:
- * a correction never needs that verb, and when unsure the app adds, which Undo fixes, rather than overwrite (GPT, PR #171) */
-const LOG_VERB = /(?<![\p{L}])(?:log|add|track|record|registrer|registrere|tilføj|tilføje|logge|logget)(?![\p{L}])/iu;
-/** "eggs" and "2 boiled eggs" are the same food; "coffee" and "eggs" are not */
-const NOT_FOOD = new Set(['with', 'and', 'the', 'for', 'some', 'med', 'og', 'til', 'lidt', 'uden', 'without', 'from', 'fra', 'had', 'ate', 'was', 'were', 'har', 'var', 'spiste']);
-const foodWords = (x: string) => new Set((x.toLowerCase().match(/\p{L}{3,}/gu) ?? []).filter((y) => !NOT_FOOD.has(y)).map((y) => y.replace(/s$/u, '')));
-const sameFoodAll = (old: string, said: string) => { const A = foodWords(old), B = foodWords(said); return A.size > 0 && [...A].every((w) => B.has(w)); };
-const sameFood = (a: string, b: string) => { const w = (x: string) => new Set((x.toLowerCase().match(/\p{L}{3,}/gu) ?? []).filter((y) => !NOT_FOOD.has(y))); const A = w(a); return [...w(b)].some((x) => A.has(x)); };
-/** the one meal the person named ("yesterday's breakfast"), for a log the AI sent with no meal (GPT, PR #171) */
-const MEALS_SAID: [Meal, RegExp][] = [['breakfast', /breakfast|morgenmad/iu], ['lunch', /lunch|frokost/iu], ['dinner', /dinner|supper|aftensmad/iu], ['snack', /snack|mellemmåltid/iu]];
-function mealSaid(text: string): Meal | undefined {
-  // "2 dinner rolls for lunch": a meal after for/til/at is the meal; a meal word inside a food name is not (GPT, PR #171)
-  // only a meal the food is for ("for lunch", "yesterday's breakfast"); "until dinner" is a time, not the meal
-  const hit = MEALS_SAID.filter(([, re]) => new RegExp(`(?<![\\p{L}])(?:(?:for|til|at)\\s+|(?:yesterday|today)'?s?\\s+)(?:${re.source})`, 'iu').test(text));
-  return hit.length === 1 ? hit[0][0] : undefined;
-}
-/** the sentence that names the food, else the whole text: "I just ate 2 eggs. Yesterday I skipped breakfast." is today (GPT, PR #171) */
-function sentenceOf(text: string, food: string): string {
-  // a part of two words or fewer ("… and today") belongs to the part before it
-  const parts = text.split(/(?<=[.!?\n])\s+|[,;]?\s+(?:but|and|men|og)\s+/u).reduce<string[]>((acc, x) => (acc.length && x.trim().split(/\s+/u).length <= 2 ? [...acc.slice(0, -1), `${acc.at(-1)} ${x}`] : [...acc, x]), []);
-  const s = parts.filter((x) => sameFood(x, food) && !/(?<![\p{L}])(?:no|not|didn'?t|never|ikke|ingen|aldrig)(?![\p{L}])/iu.test(x));
-  return s.length ? s.join(' ') : text;
-}
-/** the part of the person's text an action is about: its food, or its number ("No, the eggs were 2. Log the 250 ml…") */
-function clauseOf(text: string, p: Proposal): string {
-  if (p.name === 'log_food') return sentenceOf(text, p.food);
-  const n = p.name === 'log_water' ? p.ml : p.name === 'log_weight' ? p.kg : undefined;
-  const parts = text.split(/(?<=[.!?\n])\s+/u);
-  const hit = n === undefined ? [] : parts.filter((x) => numbersIn(x).some((y) => Math.abs(y - n) < 0.05) || millilitresIn(x).some((y) => Math.abs(y - n) < 0.5));
-  return hit.length === 1 ? hit[0] : text;
-}
-const millilitresIn = (x: string) => [...x.matchAll(/(\d[\d.,]*)\s*(dl|cl|l|lit(?:er|re)s?)(?![\p{L}])/giu)].flatMap((m) => numbersIn(m[1]).map((v) => v * ({ dl: 100, cl: 10 } as Record<string, number>)[m[2].toLowerCase()] || v * 1000));
-/** a day word in the person's text: "yesterday's breakfast" is yesterday; "yesterday and today" is not guessed */
-const YESTERDAY = /(?<![\p{L}])(?:yesterday|last night|i går|igår|i aftes)(?![\p{L}])/iu;
-const TODAY = /(?<![\p{L}])(?:today|tonight|this (?:morning|afternoon|evening)|i dag|idag|i morges|i aften)(?![\p{L}])/iu;
-/** the unit the person gave a number in: "it was 150 g" (an amount in another unit can't be read as portions) */
-function unitSaid(text: string, amount: number): FoodUnit | 'other' | undefined {
-  for (const m of text.matchAll(/(\d[\d.,]*)\s*(g|gr|grams?|grammes?|gram|ml|millilit(?:er|re)s?|portions?|portioner|pieces?|stk|styk|stykker|kg|dl|cl|l|lit(?:er|re)s?)(?![\p{L}])/giu)) {
-    if (!numbersIn(m[1]).some((n) => Math.abs(n - amount) < 0.05)) continue;
-    const u = m[2].toLowerCase();
-    // a unit the entry can't be scaled in ("2 dl" on a portion) is refused, never read as portions (GPT, PR #171)
-    return u === 'ml' || u.startsWith('milli') ? 'ml' : /^(?:g|gr|gram|grams?|grammes?)$/.test(u) ? 'g' : u.startsWith('portion') ? 'portion' : /^(?:pieces?|stk|styk|stykker)$/.test(u) ? 'piece' : 'other';
-  }
-  return undefined;
-}
 /**
- * The entry a correction is about: what the newest Coach action of that kind wrote, when it still stands. "actually 250 ml"
- * after "log 500 ml" changes that entry instead of adding a second one (review, 10 Dec).
+ * Corrections and days are read from the person's words only where they can't be misread (GPT reviewed six rounds, PR #171:
+ * every looser reading found a sentence it got wrong). When unsure, the app does what it did before: a new entry (Undo),
+ * today, the hour's meal.
+ *
+ * A correction is a short message that is only a cue and the new amount: "actually 250 ml", "no, 82.4", "nej, 2 æg",
+ * "wait, it was 300". It changes the one entry of that kind the last answer wrote; with two, nothing is guessed.
  */
-async function corrected(e: Engine, name: Proposal['name'], lastIds: string[], taken: Set<string>, food?: string): Promise<string | undefined> {
+const CORRECTION_ONLY = /^\s*(?:no|nope|wait|sorry|oops|actually|nej|vent|undskyld|faktisk)[\s,.!:–-]*(?:(?:it|that|they|those|det|de) (?:was|were|var)\s+|(?:make it|i meant|only|kun|jeg mente)\s+)?(?:about|like|cirka|ca\.?)?\s*(\d[\d.,]*)\s*(?:ml|l|dl|cl|kg|g|grams?|pieces?|portions?|stk\.?|portioner)?\s*(\p{L}+(?:\s+\p{L}+){0,2})?\s*[.!]?\s*$/iu;
+/** the food words of a correction ("no, 2 eggs" → eggs) must name the entry it changes */
+const NOT_FOOD = new Set(['the', 'some', 'of', 'af']);
+const foodWords = (x: string) => new Set((x.toLowerCase().match(/\p{L}{2,}/gu) ?? []).filter((y) => !NOT_FOOD.has(y)).map((y) => y.replace(/s$/u, '')));
+/** every word the person used is in the entry's name ("eggs" fits "boiled eggs"; "butter" does not fit "peanut butter") */
+const namesIt = (entry: string, said: string) => { const A = foodWords(entry), B = foodWords(said); return B.size > 0 && [...B].every((w) => A.has(w)) && A.size === B.size; };
+/** the one entry of that kind the last answer of this talk wrote, if it still stands */
+async function corrected(e: Engine, name: Proposal['name'], lastIds: string[]): Promise<AnyRecord | undefined> {
   if (!lastIds.length) return undefined;
-  // only what this talk's last answer did, never another talk's newest entry; from the database when it left the recent
-  // history; a food correction only the same food (GPT, PR #171)
   const recent = e.actions().filter((x) => lastIds.includes(x.id));
   const mine = recent.length === lastIds.length ? recent : (await e.allActions()).filter((x) => lastIds.includes(x.id));
-  const free = mine.filter((x) => x.type === `coach.${name}` && !x.undoneBy).map((a) => a.changes[0]?.id)
-    .filter((id): id is string => !!id && !taken.has(id) && !!e.get(id) && !e.get(id)!.deleted);
-  if (food === undefined) return free.length === 1 ? free[0] : undefined;
-  // the same name first; otherwise one food that shares a word; two that could be meant ("chicken soup", "chicken salad"): none
-  const nameOf = (id: string) => String((e.get(id) as unknown as { name?: string }).name ?? '').toLowerCase();
-  const exact = free.filter((id) => nameOf(id) === food.toLowerCase());
-  // one name's words inside the other's ("eggs" / "extra-large eggs"); a shared ingredient alone ("chicken") is not enough
-  const near = free.filter((id) => sameFoodAll(nameOf(id), food));
-  // "eggs" → "extra-large eggs" (the new name says more); "peanut butter" → "butter" is another food
-  return exact.length === 1 ? exact[0] : !exact.length && near.length === 1 ? near[0] : undefined;
+  const live = mine.filter((x) => x.type === `coach.${name}` && !x.undoneBy).map((a) => e.get(a.changes[0]?.id ?? '')).filter((r): r is AnyRecord => !!r && !r.deleted);
+  return live.length === 1 ? live[0] : undefined;
+}
+/** "yesterday's breakfast", "for yesterday", "i går til frokost": a food said to be for yesterday, and its meal */
+const MEAL_WORD: Record<string, Meal> = { breakfast: 'breakfast', lunch: 'lunch', dinner: 'dinner', snack: 'snack', morgenmad: 'breakfast', frokost: 'lunch', aftensmad: 'dinner', mellemmåltid: 'snack' };
+const FOR_YESTERDAY = /(?<![\p{L}])(?:yesterday'?s\s+(breakfast|lunch|dinner|snack)|for yesterday(?!'|’)|(?:til|for) (morgenmad|frokost|aftensmad|mellemmåltid) i går|i går til (morgenmad|frokost|aftensmad|mellemmåltid))(?![\p{L}])/iu;
+/** words that say the food was eaten now, or compare with yesterday: then it is not yesterday's */
+const NOT_YESTERDAY = /(?<![\p{L}])(?:today|just|now|tonight|this morning|same as|like yesterday|i dag|idag|lige|nu|som i går)(?![\p{L}])/iu;
+/** the unit the person gave a number in: "it was 150 g" (an amount in grams can't be read as portions) */
+function unitSaid(text: string, amount: number): 'g' | 'ml' | 'other' | undefined {
+  for (const m of text.matchAll(/(\d[\d.,]*)\s*(g|gr|grams?|grammes?|gram|ml|millilit(?:er|re)s?|kg|dl|cl|l|lit(?:er|re)s?)(?![\p{L}])/giu)) {
+    if (!numbersIn(m[1]).some((n) => Math.abs(n - amount) < 0.05)) continue;
+    const u = m[2].toLowerCase();
+    // a unit the entry can't be scaled in ("2 dl" on a portion) is refused; a count ("2 pieces") is the entry's own unit
+    return u === 'ml' || u.startsWith('milli') ? 'ml' : /^(?:g|gr|gram|grams?|grammes?)$/.test(u) ? 'g' : 'other';
+  }
+  return undefined;
 }
 
 /**
@@ -354,7 +320,8 @@ async function corrected(e: Engine, name: Proposal['name'], lastIds: string[], t
  */
 const STRONG_CLAIM = /\b(?:I(?:'ve| have)|jeg har|har jeg)\s+(?:now\s+|nu\s+)?(?:logged|saved|set|changed|updated|moved|skipped|added|noted|corrected|fixed|removed|deleted|raised|lowered|increased|decreased|logget|gemt|sat|ændret|opdateret|flyttet|tilføjet|noteret|rettet|slettet|fjernet|hævet|sænket)\b|(?:^|[.!?]\s+)(?:logged|saved|logget|gemt)(?: (?:it|that|det|den))?\s*[.!]|(?:^|[.!?]\s+)(?:updated|changed|raised|lowered|increased|decreased|moved|skipped) (?:your|the|it|that)\b|(?:^|[.!?]\s+)(?:done|all set|gjort|klaret)\s*[:.!]/i;
 const CHANGE_ASKS: Proposal['name'][] = ['log_water', 'log_weight', 'log_food', 'set_target', 'remember', 'move_session', 'skip_sessions', 'fix_food'];
-const QUESTION = /\?|^\s*(?:did|have|has|is|was|do|does|are|can|could|what|how|why|when|check|show|see|look|har|er|var|kan|hvad|hvordan|hvorfor|hvornår|tjek|vis|se)(?![\p{L}])/iu;
+/** a question or a read request ("please check my breakfast log"): an answer about what is there, not a change */
+const QUESTION = /\?|^\s*(?:did|have|has|is|was|do|does|are|can|could|what|how|why|when|har|er|var|kan|hvad|hvordan|hvorfor|hvornår)(?![\p{L}])|(?<![\p{L}])(?:check|show|see|look at|tjek|vis|se)(?![\p{L}])/iu;
 
 /** a reply that only accepts what was offered: "ja, gør det", "yes, do it", "ok please" */
 const ACCEPT = /^\s*(?:(?:ja|jo|yes|yeah|yep|ok|okay|sure|klart|gerne|fint|do it|gør det|go ahead|kør|apply|please|tak|det)\b[\s,.!]*)+$/iu;
@@ -402,27 +369,22 @@ export async function finishTurn(e: Engine, reply: ModelReply, ctx: { personText
     const { how, ...p } = a;
     const agreed = how === 'do' ? accepted.find((o) => o.proposal.name === p.name) : undefined;
     let proposal = agreed ? agreed.proposal : (p as Proposal);
-    // the person's own words decide what the AI can't be trusted to carry: which entry a correction changes, the unit an
-    // amount was said in, and a food eaten yesterday (offers too, so an Apply button carries the same: GPT, PR #171)
+    // the person's own words decide what the AI can't be trusted to carry: which entry a short correction changes, the
+    // unit an amount was said in, and a food said to be for yesterday (offers too, so Apply carries the same)
     if (!agreed) {
       const t = ctx.personText;
-      // an offer too, so its Apply changes the entry instead of adding (GPT, PR #171); the gate below still decides
-      if ((proposal.name === 'log_water' || proposal.name === 'log_weight' || proposal.name === 'log_food')
-        && corrects(proposal.name, t, ctx.lastDid) && !LOG_VERB.test(t) && AMENDS.test(clauseOf(t, proposal)) && !ADDS.test(clauseOf(t, proposal))
-        // one number only: "the 250 ml glass was 300 ml" names which entry, and the app doesn't guess (GPT, PR #171)
-        && (proposal.name === 'log_food' || numbersIn(clauseOf(t, proposal)).length === 1)) {
-        // a food correction is about the same food ("no, 2 eggs"); a different food is a new log, never an overwrite
-        const fix = await corrected(e, proposal.name, ctx.lastDidIds ?? [], taken, proposal.name === 'log_food' ? proposal.food : undefined);
-        if (fix) { proposal = { ...proposal, replaces: fix }; taken.add(fix); }
+      const cut = CORRECTION_ONLY.exec(t);
+      if (cut && (proposal.name === 'log_water' || proposal.name === 'log_weight' || proposal.name === 'log_food') && (ctx.lastDid ?? []).includes(proposal.name)) {
+        const old = await corrected(e, proposal.name, ctx.lastDidIds ?? []);
+        const fits = old && !taken.has(old.id) && (proposal.name !== 'log_food' || (cut[2] ? namesIt((old as unknown as FoodLog).name, cut[2]) : true));
+        if (fits) { proposal = { ...proposal, replaces: old.id }; taken.add(old.id); }
       }
-      if (proposal.name === 'log_food') {
-        const said = sentenceOf(t, proposal.food);
-        const today = dayKeyAt(ctx.now, ctx.tz, settingsOf(e)?.dayStartHour ?? 0);
-        // "pizza left over from last night" was eaten now
-        if (YESTERDAY.test(said) !== TODAY.test(said) && !/left ?overs?|rester|made|cooked|bought|prepared|lavet|lavede|købt|købte/iu.test(said)) proposal = { ...proposal, on: YESTERDAY.test(said) ? addDays(today, -1) : today };
-        // "1 breakfast burrito" at noon is lunch: the food's own name is not the meal (GPT, PR #171)
-        const meal = proposal.meal ?? mealSaid(said.toLowerCase().split(proposal.food.toLowerCase()).join(' '));
-        if (meal) proposal = { ...proposal, meal };
+      if (proposal.name === 'log_food' && !proposal.replaces) {
+        const y = FOR_YESTERDAY.exec(t);
+        if (y && !NOT_YESTERDAY.test(t)) {
+          const meal = MEAL_WORD[(y[1] ?? y[2] ?? y[3] ?? '').toLowerCase()];
+          proposal = { ...proposal, on: addDays(dayKeyAt(ctx.now, ctx.tz, settingsOf(e)?.dayStartHour ?? 0), -1), ...(meal ? { meal } : {}) };
+        }
       }
       if (proposal.name === 'fix_food') {
         const unit = unitSaid(t, proposal.amount);

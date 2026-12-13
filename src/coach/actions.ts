@@ -226,12 +226,10 @@ export function check(p: Proposal, mode: Mode, o: { records: AnyRecord[]; now: n
         // "no, 2 eggs" sent as a new log: the entry just logged takes the new amount and estimate, on its own day and meal
         const f = o.records.find((r): r is FoodLog => r.id === p.replaces && r.kind === 'food' && !r.deleted);
         if (!f) return { ok: false, reason: 'the entry to correct is gone' };
-        // the same amount again ("those eggs were yesterday"): only the day or meal moves, the numbers stay (GPT, PR #171)
-        const same = f.portion.amount === p.amount && f.portion.unit === p.unit && f.name.toLowerCase() === p.food.toLowerCase();
-        const set = { ...(same ? {} : { name: p.food, portion, dataSource: 'estimate', estimated: true, nutrients: { kcal: p.kcal, protein: p.protein }, grams: p.unit === 'g' ? p.amount : null, ml: p.unit === 'ml' ? p.amount : null }), ...(p.on ? { day: p.on } : {}), ...(p.meal ? { meal: p.meal } : {}) };
-        if (same && (p.on ?? f.day) === f.day && (p.meal ?? f.meal) === f.meal) return { ok: false, reason: 'that entry already says that' };
-        if (same) return ok(false, `${da ? 'flyttede' : 'moved'} ${f.name} ${p.on && p.on !== f.day ? (p.on === addDays(day, -1) ? (da ? 'til i går' : 'to yesterday') : (da ? 'til i dag' : 'to today')) : (da ? `til ${p.meal}` : `to ${p.meal}`)}`, [{ op: 'update', id: f.id, set }]);
-        return ok(false, `${da ? 'rettede' : 'changed'} ${p.food} ${fmt(f.portion.amount)} ${f.portion.unit === p.unit ? '' : `${unitWord(f.portion.unit, f.portion.amount, da)} `}→ ${fmt(p.amount)} ${unitWord(p.unit, p.amount, da)} ${estimate}`, [{ op: 'update', id: f.id, set }]);
+        // a short correction ("no, 2 eggs") changes only the amount and its estimate; the entry keeps its name, day and meal
+        if (f.portion.amount === p.amount && f.portion.unit === p.unit) return { ok: false, reason: `that entry is already ${p.amount} ${p.unit}` };
+        const set = { portion, dataSource: 'estimate', estimated: true, nutrients: { kcal: p.kcal, protein: p.protein }, grams: p.unit === 'g' ? p.amount : null, ml: p.unit === 'ml' ? p.amount : null };
+        return ok(false, `${da ? 'rettede' : 'changed'} ${f.name} ${fmt(f.portion.amount)} ${f.portion.unit === p.unit ? '' : `${unitWord(f.portion.unit, f.portion.amount, da)} `}→ ${fmt(p.amount)} ${unitWord(p.unit, p.amount, da)} ${estimate}`, [{ op: 'update', id: f.id, set }]);
       }
       // "yesterday's breakfast" goes on yesterday (review, 10 Dec); the person's words decide, never the AI
       const on = p.on ?? day;
@@ -286,7 +284,7 @@ function verify(c: Extract<Checked, { ok: true }>, e: Engine): boolean {
     case 'log_weight': return !!r && !r.deleted && r.kg === p.kg;
     case 'move_session': { const plan = r as unknown as Plan | undefined; return !!plan && !plan.deleted && routineOn(plan, p.to) === (op.op === 'update' ? (op.set as Partial<Plan>).overrides?.find((x) => x.date === p.to)?.routineId : undefined) && routineOn(plan, p.from) !== routineOn(plan, p.to); }
     case 'skip_sessions': { const plan = r as unknown as Plan | undefined; const set = op.op === 'update' ? (op.set as Partial<Plan>).cleared ?? [] : []; return !!plan && !plan.deleted && set.every((d) => !routineOn(plan, d)); }
-    case 'log_food': { const set = op.op === 'update' ? op.set as Partial<FoodLog> : undefined; return !!r && !r.deleted && (set && !set.nutrients ? (set.day === undefined || (r as unknown as FoodLog).day === set.day) : (r as unknown as FoodLog).nutrients.kcal === p.kcal); }
+    case 'log_food': return !!r && !r.deleted && (r as unknown as FoodLog).nutrients.kcal === p.kcal;
     case 'fix_food': return !!r && !r.deleted && op.op === 'update' && (r as unknown as FoodLog).portion.amount === (op.set as Partial<FoodLog>).portion?.amount;
   }
 }
