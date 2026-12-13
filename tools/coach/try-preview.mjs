@@ -30,14 +30,20 @@ const rows = [];
 async function ask(text, shot) {
   await page.evaluate(() => {
     const w = (window.__t = { t0: performance.now(), search: null, first: null, done: null });
-    const n = document.querySelectorAll('.msg.co').length;
+    // the first question of a fresh chat wipes the welcome card, so "more Coach bubbles than before" never holds:
+    // a new answer is any last Coach bubble that is not the one from before and is not the waiting dots
+    const before = [...document.querySelectorAll('.msg.co')].pop() ?? null;
+    let sent = false;
     const tick = () => {
       const now = performance.now();
       const sm = document.querySelector('.wait small');
       if (!w.search && sm && !sm.hidden && /Search|Søg/.test(sm.textContent ?? '')) w.search = { ms: now - w.t0, text: sm.textContent };
-      const cos = document.querySelectorAll('.msg.co');
-      if (!w.first && cos.length > n && (cos[cos.length - 1].querySelector('.txt')?.textContent ?? '').trim()) w.first = now - w.t0;
-      if (!w.done && !document.querySelector('#go').disabled && cos.length > n) w.done = now - w.t0;
+      const lastCo = [...document.querySelectorAll('.msg.co')].pop() ?? null;
+      const fresh = lastCo && lastCo !== before && !lastCo.querySelector('.wait') && lastCo.dataset.id !== before?.dataset.id;
+      const goOff = document.querySelector('#go').disabled;
+      if (goOff) sent = true;
+      if (!w.first && fresh && (lastCo.querySelector('.txt')?.textContent ?? '').trim()) w.first = now - w.t0;
+      if (!w.done && sent && !goOff && fresh) w.done = now - w.t0;
       if (!w.done) requestAnimationFrame(tick);
     };
     requestAnimationFrame(tick);
