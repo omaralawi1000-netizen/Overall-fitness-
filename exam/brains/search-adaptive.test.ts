@@ -121,6 +121,9 @@ async function streamOnce(body: Json, m: Meter): Promise<{ blocks: Json[]; stop:
           }
         } else if (ev.delta.type === 'input_json_delta') partial[ev.index] = (partial[ev.index] ?? '') + ev.delta.partial_json;
         else if (ev.delta.type === 'citations_delta') (b.citations ??= []).push(ev.delta.citation);
+        // a pause_turn continuation sends thinking back unchanged, so keep all of it (Codex, PR #169)
+        else if (ev.delta.type === 'thinking_delta') b.thinking = (b.thinking ?? '') + ev.delta.thinking;
+        else if (ev.delta.type === 'signature_delta') b.signature = (b.signature ?? '') + ev.delta.signature;
       } else if (ev.type === 'content_block_stop') {
         const b = blocks[ev.index];
         if (b?.type === 'server_tool_use' && partial[ev.index] !== undefined) { try { b.input = JSON.parse(partial[ev.index]); } catch { b.input = {}; } }

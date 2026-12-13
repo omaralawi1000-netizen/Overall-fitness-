@@ -252,7 +252,9 @@ it('search re-test arm 2: Brave passages into the streamed Coach call, with sear
     if (!(await row(q, result.modelStarted))) break;
   }
   const med = (xs: number[]) => { const s = xs.filter((x) => Number.isFinite(x)).sort((a, b) => a - b); return s.length ? s[Math.floor((s.length - 1) / 2)] : NaN; };
-  const every = result.questions.filter((r: Json) => r.route === 'everyday');
+  // failed turns stay in the results and the spend, but never count as answer timings or costs (Codex, PR #169)
+  const failed = [...result.questions, ...result.modelStarted].filter((r: Json) => !r.ok).map((r: Json) => r.id);
+  const every = result.questions.filter((r: Json) => r.route === 'everyday' && r.ok);
   const labels = every.filter((r: Json) => ['label', 'event', 'mixed'].includes(r.kind));
   result.summary = {
     firstWordsMedianMs: med(every.map((r: Json) => r.meter.firstWordsMs)),
@@ -260,8 +262,9 @@ it('search re-test arm 2: Brave passages into the streamed Coach call, with sear
     braveMedianMs: med(every.flatMap((r: Json) => r.meter.braveMs)),
     costMedian: med(every.map((r: Json) => r.meter.usd)), costMax: Math.max(...every.map((r: Json) => r.meter.usd)),
     labelsOnePass: labels.filter((r: Json) => r.meter.searches === 1 && r.meter.reads === 0).length, labels: labels.length,
-    modelStartedFirstWordsMedianMs: med(result.modelStarted.map((r: Json) => r.meter.firstWordsMs)),
+    modelStartedFirstWordsMedianMs: med(result.modelStarted.filter((r: Json) => r.ok).map((r: Json) => r.meter.firstWordsMs)),
     modelStartedSearched: result.modelStarted.filter((r: Json) => r.meter.searches > 0).length,
+    failed,
     webNumbersUnsupported: [...result.questions, ...result.modelStarted].flatMap((r: Json) => (r.webNumbers ?? []).filter((x: Json) => !x.supported).map((x: Json) => `${r.id}:${x.n}`)),
   };
   result.spent = +spent.toFixed(4);
