@@ -50,15 +50,17 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          ref=$(gh api "repos/${{ github.repository }}/pulls?state=open&per_page=100" --jq '[.[] | select(any(.labels[]; .name == "preview"))] | sort_by(.updated_at) | last | .head.ref // empty')
-          if [ -z "$ref" ]; then echo "No open PR labelled preview."; exit 0; fi
-          echo "Preview: $ref"
-          git fetch --depth=1 origin "$ref"
+          # only a PR from this repository (a fork's code never runs next to the deploy token), fetched by its PR ref
+          pr=$(gh api "repos/${{ github.repository }}/pulls?state=open&per_page=100" --jq '[.[] | select(.head.repo.full_name == "${{ github.repository }}") | select(any(.labels[]; .name == "preview"))] | sort_by(.updated_at) | last | .number // empty')
+          if [ -z "$pr" ]; then echo "No open PR labelled preview."; exit 0; fi
+          ref=$(gh api "repos/${{ github.repository }}/pulls/$pr" --jq .head.ref)
+          echo "Preview: PR #$pr ($ref)"
+          git fetch --depth=1 origin "refs/pull/$pr/head"
           git worktree add ../preview FETCH_HEAD
           cd ../preview
           npm ci
           npx vite build -c tools/vite.app.config.ts --outDir "$GITHUB_WORKSPACE/dist/preview/app" --emptyOutDir
-          echo "$ref" > "$GITHUB_WORKSPACE/dist/preview/branch.txt"
+          echo "#$pr $ref" > "$GITHUB_WORKSPACE/dist/preview/branch.txt"
       - name: Check the test pages keep nothing on the phone
         # site/ shares an address with old Aven, so its pages must never touch browser storage.
         run: |
