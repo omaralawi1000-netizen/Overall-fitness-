@@ -164,7 +164,16 @@ function Talk({ s, sky }: { s: Session; sky: keyof typeof WALLPAPERS }) {
     born.current.add(r.msg.id);
     bump(); toEnd();
   }
-  const send = () => { const v = draft.trim(); if (!v || chat.busy) return; /* busy: the draft stays */ setDraft(''); void talkTo(v); };
+  const send = () => {
+    const v = draft.trim();
+    if (!v || chat.busy) return; /* busy: the draft stays */
+    // no key yet and not a quick on-phone command: the words stay in the field under the key card, and go once the
+    // key is saved (they vanished without a sign before: OnePlus test pass, 13 Dec)
+    if (!s.hasKey() && !chat.canAnswerLocally(v)) { setNeedKey({ then: v }); toEnd(); return; }
+    setDraft(''); void talkTo(v);
+  };
+  /** the held words went with the saved key: the field is cleared, unless it was changed meanwhile */
+  const sentHeld = (then?: string) => { if (then) setDraft((d) => (d.trim() === then ? '' : d)); };
 
   const applyError = (reason: string) => {
     if (reason === 'that target changed') return t('targetChanged');
@@ -279,7 +288,7 @@ function Talk({ s, sky }: { s: Session; sky: keyof typeof WALLPAPERS }) {
           : noData
             ? <DataCard s={s} ink={ink} fill={fill} say={say} onDone={bump} />
             : <Hello s={s} ink={ink} fill={fill} onStart={(x) => void talkTo(x)} />)}
-        {needKey && <KeyCard s={s} ink={ink} fill={fill} then={needKey.then} onSaved={(then) => { setNeedKey(null); say(t('keySet')); if (then) void talkTo(then); }} />}
+        {needKey && <KeyCard s={s} ink={ink} fill={fill} then={needKey.then} onSaved={(then) => { setNeedKey(null); say(t('keySet')); sentHeld(then); if (then) void talkTo(then); }} />}
         {wait && (
           <Rise style={[st.card, fill, { flexDirection: 'row', alignItems: 'center', gap: 12 }]}>
             <Dots color={ink.soft} />

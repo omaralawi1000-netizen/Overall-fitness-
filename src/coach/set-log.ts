@@ -3,7 +3,7 @@ import type { AnyRecord, Entered, SetDone } from '../engine/model';
 import { NUMBER_WORDS } from '../engine/parse/words';
 import { guardSet, understand } from '../engine/parse';
 import type { Op } from '../engine/plan';
-import { setsOf } from '../engine/workout';
+import { setsOf, shownNumber } from '../engine/workout';
 import type { ModelReply } from './coach';
 import { currentWorkouts } from './short-workout';
 
@@ -41,7 +41,7 @@ export function checkedSetLog(records: AnyRecord[], p: SetLog, now: number, da: 
   else delete done.entered;
   const name = (da && def.nameDa) || def.name;
   const weight = kg === undefined ? '' : kg.toLocaleString(da ? 'da-DK' : 'en-GB') + (def.logType === 'assisted' ? (da ? ' kg hjælp × ' : ' kg assistance × ') : ' kg × ');
-  const label = `${name}, ${da ? 'sæt' : 'set'} ${set.order + 1} · ${weight}${p.reps} ${da ? 'gentagelser' : 'reps'}`;
+  const label = `${name}, ${set.type === 'warmup' ? (da ? 'opvarmning' : 'warm-up') : da ? 'sæt' : 'set'} ${shownNumber(records, set)} · ${weight}${p.reps} ${da ? 'gentagelser' : 'reps'}`;
   const ops: Op[] = [{ op: 'update', id: session.id, ifRev: session.rev, set: {} },
     { op: 'update', id: slot.id, ifRev: slot.rev, set: {} }, { op: 'update', id: set.id, ifRev: set.rev, set: { done } }];
   return { label, ops };
@@ -65,7 +65,7 @@ export function localSetReply(records: AnyRecord[], context: SetContext, text: s
   const correct = /^(?:correct|correction|ret|rettelse)\s*[: ,]\s*/iu.exec(clean);
   const explicit = /^(?:log|record|registrer)\s+(?:(?:this|the|my|mit|dette)\s+)?(?:set|sæt)\b/iu.test(clean);
   const words = clean.slice(correct?.[0].length ?? 0).replace(/^(?:log|record|registrer)\s+/iu, '').trim();
-  // An exercise + original set ordinal identifies a row even when sets were skipped or trimmed.
+  // An exercise + the set number the screen shows identifies a row (warm-ups are not numbered sets there).
   const match = /^(?:(.{1,80}?)\s*,?\s+)?(set|sæt)\s+(\d+|[\p{L}]+)\s*[:,–-]?\s+(.+)$/iu.exec(words);
   const number = match?.[3].toLowerCase() ?? '';
   const ordinal = NUMBER_WORDS[number] ?? Number(number);
@@ -88,7 +88,7 @@ export function localSetReply(records: AnyRecord[], context: SetContext, text: s
     const def = exercise(records, slot.exerciseId);
     if (selected?.[1] && ![slot.exerciseId, def?.name, def?.nameDa, ...(def?.aka ?? [])].some(n => n && key(n) === key(selected[1]))) return [];
     return sets.filter(s => !s.skipped && (correct ? !!s.done : !s.done) &&
-      (!selected || s.order + 1 === ordinal) && (!binding || (s.id === binding.id && s.rev === binding.rev)));
+      (!selected || (s.type !== 'warmup' && shownNumber(records, s) === ordinal)) && (!binding || (s.id === binding.id && s.rev === binding.rev)));
   }));
   if (rows.length !== 1 || (!binding && !selected && (sessions.length !== 1 || correct))) return ask();
   const row = rows[0];

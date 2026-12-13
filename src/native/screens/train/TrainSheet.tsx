@@ -6,7 +6,7 @@
 // picture, not a live blur: the wallpaper is still, so it looks the same and costs nothing per frame.
 // The app's shared sheet (ui/, assembler) can replace this once it lands; it is kept self-contained for that.
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { Image, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { Image, Keyboard, StyleSheet, View, useWindowDimensions } from 'react-native';
 import Animated, { cancelAnimation, useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
 import { GestureDetector, usePanGesture, useTapGesture } from 'react-native-gesture-handler';
 import { scheduleOnRN } from 'react-native-worklets';
@@ -37,6 +37,8 @@ export function TrainSheet({ visible, onClose, children, header, dragAll = true,
       return;
     }
     if (!mounted) return;
+    // the picker's search field had the keyboard up: it goes with the sheet, or it stays over the workout (OnePlus, 13 Dec)
+    Keyboard.dismiss();
     shown.value = false;
     y.value = withSpring(h.value + 40, M.sheet, (fin) => { if (fin) scheduleOnRN(setMounted, false); });
   }, [visible]); // eslint-disable-line react-hooks/exhaustive-deps

@@ -141,6 +141,16 @@ export function setsOf(records: AnyRecord[], sessionId: string): { slot: Slot; s
   });
 }
 
+/** The number the workout screen shows on a set: working sets count 1, 2, 3 among the sets still shown for that
+ * exercise, warm-ups count among the warm-ups. The Coach names sets by this number, the one he sees (Codex, 13 Dec:
+ * "set 1" landed on a warm-up when it went by the stored order). */
+export function shownNumber(records: AnyRecord[], set: WorkSet): number {
+  const group = setsOf(records, set.sessionId).find((g) => g.slot.id === set.slotId);
+  const kin = (group?.sets ?? []).filter((x) => (x.type === 'warmup') === (set.type === 'warmup'));
+  const i = kin.findIndex((x) => x.id === set.id);
+  return i >= 0 ? i + 1 : set.order + 1;
+}
+
 /** A short finish keeps pending work in workout order. Time is an estimate: a minute for an untimed
  * set, the planned rests between sets, and a minute to switch equipment. No rest after the final set. */
 export function shortFinish(records: AnyRecord[], sessionId: string, minutes: number, now: number, restEndsAt?: number) {

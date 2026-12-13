@@ -506,6 +506,7 @@ function checkLast() {
   save('check', { workout: w, timings: t, log: door('log', '0') });
 }
 function forceStop() {
+  const from = Date.now(); // the journal keeps earlier runs' lines: only this run's count
   const w = startWorkout('force-stop', [40, 40], 0);
   send(w, 'set.done', { setId: 's1' }, 1);
   sleep(2000);
@@ -513,7 +514,7 @@ function forceStop() {
   sleep(1000);
   check('S1b force stop: everything stops', !procs().app && !procs().core, procs());
   sleep(45_000);
-  const log = door('log', '0'); // this call starts the core again, as opening the app would
+  const log = door('log', '0').filter((x) => x.atWall >= from); // this call starts the core again, as opening the app would
   check('S1b force stop: the rest-over did not sound while stopped (Android cancelled the alarm)', !log.some((x) => /asked Android to alert/.test(x.what)), log.slice(-4));
   sh(`am start -W -n ${PKG}/dev.aven2.app.MainActivity`);
   sleep(4000);

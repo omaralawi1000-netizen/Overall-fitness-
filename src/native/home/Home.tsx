@@ -46,7 +46,7 @@ const NEXT_H = 96;
 /** The square-ish widgets in the row of two. */
 const TILE_H = 156;
 /** Which part of the day the next thing belongs to, for its colour. */
-const NEXT_PART: Record<string, Part> = { 'Log food': 'food', Start: 'train', 'Weigh in': 'body', 'Add water': 'water' };
+const NEXT_PART: Record<string, Part> = { 'Log food': 'food', Start: 'train', Resume: 'train', 'Weigh in': 'body', 'Add water': 'water' };
 /** A glass of water: logs 250 ml at once (the record the Coach writes too), with Undo in the note. */
 const GLASS_ML = 250;
 function addWater() {
@@ -64,6 +64,7 @@ function addWater() {
 function act(what: string, d: HomeNumbers) {
   if (what === 'Log food') openFood();
   else if (what === 'Start') startWorkout(d.workout?.id);
+  else if (what === 'Resume') startWorkout(); // the open workout comes up (beginWorkout never starts a second one)
   else if (what === 'Weigh in') weighIn();
   else if (what === 'Train') go('train');
   else if (what === 'Add water') addWater();

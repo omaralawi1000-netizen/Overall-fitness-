@@ -157,6 +157,27 @@ describe('Codex Blocker #3: Native Home agrees with Coach on targets, logging ga
     e.close();
   });
 
+  it('an open workout is under way on Home, never "Rest day" (OnePlus test pass, 13 Dec; Codex #7)', async () => {
+    const { e } = await fresh();
+    const now = Date.parse('2026-12-13T21:45:00+01:00');
+    await e.commit({
+      type: 'setup', label: 'setup',
+      ops: [{ op: 'create', record: { id: 's1', kind: 'session', name: 'Workout', state: 'active', events: [{ type: 'start', at: now - 600_000 }], startedAt: now - 600_000, pausedMs: 0, day: '2026-12-13' } as NewRecord }],
+    });
+    const d = homeNumbers(e, now, TZ);
+    expect(d.trainingNow).toBe('Workout');
+    expect(d.trainedToday).toBe(false);
+    const m = moment({ d, hour: 21, when: 'Now' });
+    expect(m.title).toBe('Workout under way.');
+    expect(m.next.action).toBe('Resume');
+    // finished, it is done for the day, and nothing is open any more
+    await e.commit({ type: 'finish', label: 'finish', ops: [{ op: 'update', id: 's1', set: { state: 'finished', endedAt: now } }] });
+    const after = homeNumbers(e, now, TZ);
+    expect(after.trainingNow).toBeNull();
+    expect(moment({ d: after, hour: 21, when: 'Now' }).title).toMatch(/done\.$/);
+    e.close();
+  });
+
   it('honors dayStartHour, cleared days, and rotation plans', async () => {
     const { e } = await fresh();
     // 01:30 on Dec 4 with dayStartHour=4 still belongs to Dec 3

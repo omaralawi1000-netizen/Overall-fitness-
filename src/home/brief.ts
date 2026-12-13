@@ -45,6 +45,16 @@ function draft({ d, hour, when }: MomentInput): Moment {
     && d.waterMl < d.waterGoalMl * Math.min(1, Math.max(0, (hour - 7) / 13)) - 500;
   const w = d.workout;
 
+  // A workout is open (Train shows it, and it comes back after a restart): it is under way, whatever the plan says.
+  if (d.trainingNow) {
+    return {
+      when, sky, d,
+      title: `${d.trainingNow} under way.`,
+      body: 'Your workout is still open. Pick it up where you left off, and finish it when you are done.',
+      next: { label: 'Next', title: d.trainingNow, detail: 'Still open', action: 'Resume' },
+    };
+  }
+
   if (w && !trainedToday) {
     if (hour < 11) {
       const morningBody = hasFood && hasKcalGoal && proteinLeft != null
@@ -165,9 +175,9 @@ export function exampleMoments(d: HomeNumbers): Moment[] {
     };
   };
   return [
-    moment({ d: { ...d, ...body, workout: pull, ...day(0, 0, 0, 0, 840), trainedToday: false, weighedToday: false }, hour: 8, when: 'Example · 08:10' }),
-    moment({ d: { ...d, ...body, workout: pull, ...day(2, 0.3, 0.35, 0.4, 6420), trainedToday: false, weighedToday: true }, hour: 15, when: 'Example · 15:30' }),
-    moment({ d: { ...d, ...body, workout: pull, ...day(3, 0.75, 0.75, 0.8, 11250), trainedToday: true, weighedToday: true }, hour: 20, when: 'Example · 20:15' }),
-    moment({ d: { ...d, ...body, workout: null, sport: null, ...day(1, 0.45, 0.4, 0.45, 4310), trainedToday: false, weighedToday: true }, hour: 13, when: 'Example · rest day, 13:00' }),
+    moment({ d: { ...d, trainingNow: null, ...body, workout: pull, ...day(0, 0, 0, 0, 840), trainedToday: false, weighedToday: false }, hour: 8, when: 'Example · 08:10' }),
+    moment({ d: { ...d, trainingNow: null, ...body, workout: pull, ...day(2, 0.3, 0.35, 0.4, 6420), trainedToday: false, weighedToday: true }, hour: 15, when: 'Example · 15:30' }),
+    moment({ d: { ...d, trainingNow: null, ...body, workout: pull, ...day(3, 0.75, 0.75, 0.8, 11250), trainedToday: true, weighedToday: true }, hour: 20, when: 'Example · 20:15' }),
+    moment({ d: { ...d, trainingNow: null, ...body, workout: null, sport: null, ...day(1, 0.45, 0.4, 0.45, 4310), trainedToday: false, weighedToday: true }, hour: 13, when: 'Example · rest day, 13:00' }),
   ];
 }

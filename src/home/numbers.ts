@@ -10,6 +10,7 @@ import { latestWeighIn, recordedWeighIns } from '../engine/bodyweight';
 import { dailyFoods } from '../engine/planned-meals';
 import { addDays, dayKeyAt, deviceTz, startOfWeek, weekdayOf } from '../engine/time';
 import { routineOn } from '../coach/training-facts';
+import { openDrafts } from '../engine/workout';
 import { sumFoods } from '../food/totals';
 
 export interface HomeNumbers {
@@ -28,6 +29,8 @@ export interface HomeNumbers {
   weightKg: number | null;
   /** A workout was finished today. */
   trainedToday: boolean;
+  /** The name of a workout that is open right now (started, not finished): Home says it is under way, never "Rest day". */
+  trainingNow: string | null;
   weighedToday: boolean;
   /** Recent weigh-ins, one a day, oldest first (up to 14), for the trend line. */
   weights: number[];
@@ -75,6 +78,7 @@ export const EXAMPLE: HomeNumbers = {
   sport: null,
   weightKg: 78.4,
   trainedToday: false,
+  trainingNow: null,
   weighedToday: false,
   weights: [79.6, 79.4, 79.5, 79.2, 79.1, 79.2, 78.9, 78.8, 78.9, 78.6, 78.6, 78.5, 78.4],
   week: [],
@@ -148,6 +152,7 @@ export function homeNumbers(e: Engine | null, now = Date.now(), tz = deviceTz())
     weightKg: latest?.kg ?? null,
     weighedToday: weights.some((w) => w.day === today),
     trainedToday: finished.has(today),
+    trainingNow: openDrafts(e.allRecords())[0]?.name ?? null,
     weights: trend,
     week,
     health: healthToday(e, today),

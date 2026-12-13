@@ -3,7 +3,7 @@
  * week, and sleep. Code computes every number; the AI only explains them (Answer Bar rule 4).
  */
 import type { Activity, AnyRecord, CustomExercise, HealthDay, Plan, Routine, Session, SetPlan, SetDone, Sleep, WorkSet, Slot } from '../engine/model';
-import { openDrafts, setsOf } from '../engine/workout';
+import { openDrafts, setsOf, shownNumber } from '../engine/workout';
 import { CATALOG_BY_ID } from '../engine/data/exercises';
 import { addDays, dayKeyAt, diffDays, wallClock, weekdayOf } from '../engine/time';
 
@@ -219,7 +219,7 @@ export function trainingFacts(records: AnyRecord[], o: TrainingWindow): Training
       name: custom.get(slot.exerciseId) ?? CATALOG_BY_ID.get(slot.exerciseId)?.name ?? slot.exerciseId,
       restSec: slot.restSec,
       sets: sets.map((set) => ({
-        ordinal: set.order + 1, type: set.type,
+        ordinal: shownNumber(records, set), type: set.type,
         state: set.done ? 'logged' as const : set.skipped ? 'skipped' as const : 'pending' as const,
         values: set.done ?? (set.skipped ? undefined : set.planned),
       })),

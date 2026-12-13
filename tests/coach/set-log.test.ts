@@ -56,6 +56,20 @@ describe('hands-free logging', () => {
     expect(e.get<'set'>(two)!.done).toMatchObject({ kg: 80, reps: 8 });
   });
 
+  it('names sets the way the workout screen numbers them: a warm-up first does not shift "set 1" (Codex, 13 Dec)', async () => {
+    const { e, c } = await fresh(); engines.push(e);
+    const start = startSession({ id: 's', now: c.now(), day: '2026-11-02', name: 'Push', slots: [{
+      exerciseId: 'bench-press', restSec: 90, sets: [{ type: 'warmup', planned: { kg: 40, reps: 10 } }, { planned: { kg: 80, reps: 8 } }, { planned: { kg: 80, reps: 8 } }],
+    }] });
+    await e.commit({ type: 'start', label: 'Start', ops: start.ops });
+    const options = { now: c.now(), tz: TZ, lang: 'en' as const, ask: async () => { throw Error('Should work offline'); } };
+    const result = await send(e, newTalk(), 'Bench press set 1: 8 at 80', options);
+    if (!result.ok) throw Error(result.error);
+    expect(result.answer.shown.did[0]?.label).toContain('set 1');
+    expect(e.get<'set'>('s.x0.s0')!.done).toBeUndefined(); // the warm-up stays as it was
+    expect(e.get<'set'>('s.x0.s1')!.done).toMatchObject({ kg: 80, reps: 8 }); // the screen's set 1
+  });
+
   it('keeps schedule, nutrition and other corrections on their own Coach routes, even just after a saved set', async () => {
     const { e, msg, talk, options, one } = await setup();
     talk.windowSet = { id: one, rev: e.get(one)!.rev };
