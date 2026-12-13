@@ -79,7 +79,7 @@ async function claude(body, t0) {
   guard((body.max_tokens ?? 1500) * PRICE.out + 40_000 * PRICE.in + 0.02 * (body.tools?.[0]?.max_uses ?? 0), 'a Sonnet call');
   const res = await fetch('https://api.anthropic.com/v1/messages', { method: 'POST', headers: { 'content-type': 'application/json', 'x-api-key': KEY, 'anthropic-version': '2023-06-01' }, body: JSON.stringify({ ...body, stream: true }), signal: AbortSignal.timeout(60_000) });
   if (!res.ok) throw new Error(`Claude ${res.status}: ${(await res.text()).slice(0, 300)}`);
-  let text = '', first, usage = {}, buf = '', searches = 0, lastResult, stop, toolDone;
+  let text = '', first, usage = {}, buf = '', searches = 0, lastResult, stop, toolDone, thinkStart, thinkEnd, textDeltas = 0, lastText;
   const urls = [], cited = [], blocks = [];
   const dec = new TextDecoder();
   for await (const chunk of res.body) {
@@ -98,9 +98,9 @@ async function claude(body, t0) {
         if (cb.type === 'web_search_tool_result') { lastResult = Date.now() - t0; for (const r of cb.content ?? []) if (r.url) urls.push(r.url); }
       } else if (ev.type === 'content_block_delta') {
         const b = blocks[ev.index], d = ev.delta;
-        if (d.type === 'text_delta') { b.text = (b.text ?? '') + d.text; text += d.text; if (first === undefined && /\p{L}{2}/u.test(text)) first = Date.now() - t0; }
+        if (d.type === 'text_delta') { b.text = (b.text ?? '') + d.text; text += d.text; textDeltas++; lastText = Date.now() - t0; if (first === undefined && /\p{L}{2}/u.test(text)) first = Date.now() - t0; }
         else if (d.type === 'input_json_delta') b.input += d.partial_json;
-        else if (d.type === 'thinking_delta') b.thinking = (b.thinking ?? '') + d.thinking;
+        else if (d.type === 'thinking_delta') { b.thinking = (b.thinking ?? '') + d.thinking; thinkStart ??= Date.now() - t0; thinkEnd = Date.now() - t0; }
         else if (d.type === 'signature_delta') b.signature = (b.signature ?? '') + d.signature;
         else if (d.type === 'citations_delta') { (b.citations ??= []).push(d.citation); if (d.citation.cited_text) cited.push({ url: d.citation.url, text: d.citation.cited_text }); }
       } else if (ev.type === 'content_block_stop') {
@@ -112,7 +112,7 @@ async function claude(body, t0) {
   const usd = (usage.input_tokens ?? 0) * PRICE.in + (usage.cache_read_input_tokens ?? 0) * PRICE.in * 0.1 + (usage.output_tokens ?? 0) * PRICE.out + (usage.server_tool_use?.web_search_requests ?? searches) * PRICE.search;
   spent += usd;
   const tool = blocks.find((b) => b?.type === 'tool_use');
-  return { text, first, end: Date.now() - t0, usd, searches, lastResult, urls, cited, inTokens: usage.input_tokens, stop, tool, toolDone, content: blocks.filter((b) => b && !(b.type === 'text' && !b.text)) };
+  return { text, first, end: Date.now() - t0, usd, searches, lastResult, urls, cited, inTokens: usage.input_tokens, outTokens: usage.output_tokens, thinkStart, thinkEnd, textDeltas, lastText, stop, tool, toolDone, content: blocks.filter((b) => b && !(b.type === 'text' && !b.text)) };
 }
 
 const render = (ps, start = 0) => ps.map((p, i) => `[${start + i + 1}] ${p.url}${p.title ? ` (${p.title})` : ''}: ${p.text}`).join('\n\n');
@@ -190,26 +190,27 @@ async function clientRoute(k, q, decided) {
   const t0 = decided.t0;
   const body = decideBody(q);
   let r = decided.r, searches = 0, findMs = 0, usd = decided.cost;
-  const queries = [], passages = [];
+  const queries = [], passages = [], errors = [];
   while (r.stop === 'tool_use' && r.tool) {
     const query = String(r.tool.input?.query ?? '').slice(0, 200);
     queries.push(query);
     const tf = Date.now();
     let ps = [];
     let err = '';
-    try { ps = await FIND[k](query, langOf(q.text)); } catch (e) { err = String(e.message ?? e); if (/hard stop/.test(err)) throw e; }
+    try { ps = await FIND[k](query, langOf(q.text)); } catch (e) { err = String(e.message ?? e); if (/hard stop/.test(err)) throw e; errors.push(err); }
     findMs += Date.now() - tf;
     searches++;
     const start = passages.length;
     passages.push(...ps);
     const result = err ? `Search failed (${err.slice(0, 80)}).` : ps.length ? render(ps, start) : 'No results.';
     body.messages = [...body.messages, { role: 'assistant', content: r.content }, { role: 'user', content: [{ type: 'tool_result', tool_use_id: r.tool.id, content: result }] }];
-    if (searches >= MAX_SEARCHES) body.tool_choice = { type: 'none' };
+    // R2_NONE=1: no further search after the first, to see whether an open tool choice holds the answer's text back
+    if (searches >= MAX_SEARCHES || process.env.R2_NONE) body.tool_choice = { type: 'none' };
     const before = spent;
     r = await claude(body, t0);
     usd += spent - before;
   }
-  return { r, searches, findMs, queries, passages, usd };
+  return { r, searches, findMs, queries, passages, usd, errors };
 }
 
 /** c and c1: Claude's own server search, one streamed call */
@@ -266,8 +267,10 @@ outer: for (let qi = 0; qi < questions.length; qi++) {
         searches: out.searches, queries: out.queries, decideMs, findMs: out.searches ? out.findMs : undefined, readMs, writeMs: r.first !== undefined ? r.end - r.first : undefined,
         firstWordsMs: r.first, wholeMs: r.end, usd: Number(out.usd.toFixed(4)), inTokens: r.inTokens,
         sources: out.sources ?? [...new Set(out.passages.map((p) => p.url))], pagesRead: out.passages.filter((p) => p.full).length,
-        passages: out.passages.map((p) => ({ url: p.url, text: p.text.slice(0, 20_000) })), answer: r.text,
+        passages: out.passages.map((p) => ({ url: p.url, text: p.text.slice(0, 20_000) })), ...(out.errors?.length ? { searchErrors: out.errors } : {}),
+        stream: { thinkStart: r.thinkStart, thinkEnd: r.thinkEnd, textDeltas: r.textDeltas, lastText: r.lastText, outTokens: r.outTokens }, answer: r.text,
       };
+      if (out.errors?.length) console.log(`${q.id} ${k}: search failed: ${out.errors[0].slice(0, 200)}`);
       console.log(`${q.id} ${k}: ${out.searches} search(es) · decide ${decideMs ?? '-'} + find ${out.findMs ?? '-'} + read ${readMs ?? '-'} + write ${row.routes[k].writeMs} ms · first words ${r.first} ms · whole ${r.end} ms · $${out.usd.toFixed(4)}`);
     } catch (e) {
       row.routes[k] = { error: String(e.message ?? e) };
@@ -319,6 +322,7 @@ const searchedRows = (k) => results.filter((r) => r.routes[k]?.searches > 0);
 const summary = Object.fromEntries(['a', 'b', 'c', 'c1', 'd'].map((k) => [k, {
   ran: results.filter((r) => r.routes[k]?.answer).length,
   errors: results.filter((r) => r.routes[k]?.error).length,
+  failedSearches: results.filter((r) => r.routes[k]?.searchErrors?.length).length,
   searchedWhenShouldNot: results.filter((r) => r.expect === 'no' && r.routes[k]?.searches > 0).map((r) => r.id),
   noSearchWhenShould: results.filter((r) => r.expect === 'search' && r.routes[k]?.answer && !r.routes[k].searches).map((r) => r.id),
   // medians over the turns that searched
