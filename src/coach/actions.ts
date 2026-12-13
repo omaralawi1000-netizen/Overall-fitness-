@@ -227,7 +227,7 @@ export function check(p: Proposal, mode: Mode, o: { records: AnyRecord[]; now: n
         const f = o.records.find((r): r is FoodLog => r.id === p.replaces && r.kind === 'food' && !r.deleted);
         if (!f) return { ok: false, reason: 'the entry to correct is gone' };
         // the same amount again ("those eggs were yesterday"): only the day or meal moves, the numbers stay (GPT, PR #171)
-        const same = f.portion.amount === p.amount && f.portion.unit === p.unit;
+        const same = f.portion.amount === p.amount && f.portion.unit === p.unit && f.name.toLowerCase() === p.food.toLowerCase();
         const set = { ...(same ? {} : { name: p.food, portion, dataSource: 'estimate', estimated: true, nutrients: { kcal: p.kcal, protein: p.protein }, grams: p.unit === 'g' ? p.amount : null, ml: p.unit === 'ml' ? p.amount : null }), ...(p.on ? { day: p.on } : {}), ...(p.meal ? { meal: p.meal } : {}) };
         if (same && (p.on ?? f.day) === f.day && (p.meal ?? f.meal) === f.meal) return { ok: false, reason: 'that entry already says that' };
         if (same) return ok(false, `${da ? 'flyttede' : 'moved'} ${f.name} ${p.on && p.on !== f.day ? (p.on === addDays(day, -1) ? (da ? 'til i går' : 'to yesterday') : (da ? 'til i dag' : 'to today')) : (da ? `til ${p.meal}` : `to ${p.meal}`)}`, [{ op: 'update', id: f.id, set }]);
@@ -246,7 +246,7 @@ export function check(p: Proposal, mode: Mode, o: { records: AnyRecord[]; now: n
       // the amount is in the entry's own unit; "it was 150 g" on a portion or a piece can only scale by a known weight, never
       // as 150 portions (review, 10 Dec: ×150 nutrients)
       const unit = p.unit ?? f.portion.unit;
-      if (p.amount > (unit === 'g' || unit === 'ml' ? 3000 : 20)) return { ok: false, reason: `${p.amount} ${unit} is not a plausible amount` };
+      if (p.amount > (unit === 'g' || unit === 'ml' ? 3000 : 100)) return { ok: false, reason: `${p.amount} ${unit} is not a plausible amount` };
       const base = unit === f.portion.unit ? f.portion.amount : unit === 'g' ? f.grams : unit === 'ml' ? f.ml : undefined;
       if (!base || base <= 0) return { ok: false, reason: `that entry is in ${f.portion.unit}, not ${unit}` };
       if (p.amount === base) return { ok: false, reason: `that entry is already ${p.amount} ${unit}` };

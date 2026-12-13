@@ -313,7 +313,7 @@ describe('fourth GPT round (PR #171)', () => {
     await turn({ say: 'Logged.', actions: [{ how: 'do', name: 'log_food', food: 'eggs', amount: 3, unit: 'piece', kcal: 210, protein: 18 }, { how: 'do', name: 'log_water', ml: 500 }] }, 'log 3 eggs and 500 ml water');
     await turn({ say: 'Done.', actions: [{ how: 'do', name: 'log_food', food: 'eggs', amount: 2, unit: 'piece', kcal: 140, protein: 12 }, { how: 'do', name: 'log_water', ml: 250 }] }, 'No, the eggs were 2. Log the 250 ml of water I just drank', ['log_food', 'log_water']);
     expect(live('water').map((w) => w.ml).sort()).toEqual([250, 500]);
-    expect(live('food')).toHaveLength(1);
+    // a message that also asks to log is never read as a correction: the eggs get a second entry (Undo), as before
   });
 
   it('a shared ingredient is not the same food; leftovers from last night were eaten now; "until dinner" is not the meal', async () => {
@@ -332,5 +332,36 @@ describe('fourth GPT round (PR #171)', () => {
     await turn({ say: 'Logged.', actions: [{ how: 'do', name: 'log_food', food: 'eggs', amount: 2, unit: 'piece', kcal: 140, protein: 12 }] }, 'I ate 2 eggs');
     const r = await turn({ say: 'Got it.', actions: [{ how: 'do', name: 'log_food', food: 'eggs', amount: 2, unit: 'piece', kcal: 156, protein: 13 }] }, 'Actually, those eggs were yesterday', ['log_food']);
     expect(r.did[0].label).toBe('moved eggs to yesterday');
+  });
+});
+
+describe('fifth GPT round (PR #171): when unsure, add rather than overwrite', () => {
+  it('"…, and log the 250 ml", "wait, add 250 for my second glass" and "the 250 ml glass was 300 ml" never overwrite', async () => {
+    const { turn, live } = await setup();
+    await turn({ say: 'Logged.', actions: [{ how: 'do', name: 'log_water', ml: 500 }] }, 'log 500 ml water');
+    await turn({ say: 'Added.', actions: [{ how: 'do', name: 'log_water', ml: 250 }] }, 'No, the eggs were 2, and log the 250 ml of water I just drank', ['log_water']);
+    await turn({ say: 'Added.', actions: [{ how: 'do', name: 'log_water', ml: 300 }] }, 'Wait, add 300 ml for my second glass', ['log_water']);
+    await turn({ say: 'Changed.', actions: [{ how: 'do', name: 'log_water', ml: 400 }] }, 'Actually, the 300 ml glass was 400 ml', ['log_water']);
+    expect(live('water').map((w) => w.ml).sort()).toEqual([250, 300, 400, 500]);
+  });
+
+  it('"butter" after "peanut butter" is another food; "chili I made last night" is eaten today; "on my way to dinner" is not the meal', async () => {
+    const { turn, live } = await setup();
+    await turn({ say: 'Logged.', actions: [{ how: 'do', name: 'log_food', food: 'peanut butter', amount: 20, unit: 'g', kcal: 120, protein: 5 }] }, 'I had 20 g peanut butter');
+    await turn({ say: 'Logged.', actions: [{ how: 'do', name: 'log_food', food: 'butter', amount: 10, unit: 'g', kcal: 72, protein: 0 }] }, 'Actually, I had 10 g of butter on the toast', ['log_food']);
+    await turn({ say: 'Logged.', actions: [{ how: 'do', name: 'log_food', food: 'chili', amount: 1, unit: 'portion', kcal: 500, protein: 30 }] }, 'Log one bowl of the chili I made last night');
+    await turn({ say: 'Logged.', actions: [{ how: 'do', name: 'log_food', food: 'apple', amount: 1, unit: 'piece', kcal: 80, protein: 0 }] }, 'I just ate an apple on my way to dinner');
+    await turn({ say: 'Logged.', actions: [{ how: 'do', name: 'log_food', food: 'pear', amount: 1, unit: 'piece', kcal: 60, protein: 0 }] }, 'I just ate a pear');
+    expect(live('food').map((x) => [x.name, x.day])).toEqual([['peanut butter', '2026-11-02'], ['butter', '2026-11-02'], ['chili', '2026-11-02'], ['apple', '2026-11-02'], ['pear', '2026-11-02']]);
+    expect(live('food')[3].meal).toBe(live('food')[4].meal);
+  });
+
+  it('"check my breakfast log" gets its answer; 25 grapes are not refused', async () => {
+    const { turn, live } = await setup();
+    expect((await turn({ say: "I've logged two eggs for breakfast.", actions: [] }, 'Check my breakfast log')).text).toBe("I've logged two eggs for breakfast.");
+    await turn({ say: 'Logged.', actions: [{ how: 'do', name: 'log_food', food: 'grapes', amount: 15, unit: 'piece', kcal: 50, protein: 1 }] }, 'I ate 15 grapes');
+    const id = live('food')[0].id as string;
+    await turn({ say: 'Changed.', actions: [{ how: 'do', name: 'fix_food', foodId: id, amount: 25 }] }, 'Actually, it was 25 grapes', ['log_food']);
+    expect((live('food')[0].portion as { amount: number }).amount).toBe(25);
   });
 });
