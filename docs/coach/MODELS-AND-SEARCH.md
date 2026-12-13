@@ -178,6 +178,10 @@ question by itself until T1 says so. Today: everyday Sonnet medium, big Opus hig
 
 ## 4. Web search
 
+**13 Dec, after trying it (Omar):** search is for any topic, and the Coach judges per question whether it needs it; no
+topic list and no topic ban. A food's own figures come from the food database first (`src/food/`, then Open Food Facts
+online); the web is the last resort for a product in neither. Normal questions never search.
+
 **When it fires (and when it never does).** His words, 9 Dec: "But search doesn't have to be all the time, right? It's
 only when they need to, or how does it work?" and "Or when I say... search this up, or if it's obviously something you
 don't know, you search it up." So, without an extra tap:

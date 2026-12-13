@@ -1,0 +1,51 @@
+/**
+ * Food figures come from Aven's own food database first (DTU's Danish food data and Danish products from Open Food
+ * Facts, src/food/), then Open Food Facts online, and only then the web (13 Dec, Omar: "if we have the food engine we
+ * don't have to look anything up"). The web stays the last resort for a product in neither, shown as from the web and
+ * logged only after he taps Apply. Search itself is for any topic; this only decides where a food's numbers come from.
+ */
+
+/** one food as the Coach reads it: per 100 g (or ml), and where the figures come from */
+export interface FoodFact {
+  name: string;
+  brand?: string;
+  /** "DTU food database", "Open Food Facts (offline pack)", "Open Food Facts (online)", "typical values" */
+  from: string;
+  basis: 'g' | 'ml';
+  per100: { kcal?: number; protein?: number; fat?: number; carbs?: number; sugar?: number; fibre?: number };
+}
+/** the page's (or phone's) food lookup: the database, then Open Food Facts online; none when neither has it */
+export type FoodLookup = (name: string) => Promise<FoodFact[]>;
+
+const W0 = '(?<![\\p{L}\\p{N}_])', W1 = '(?![\\p{L}\\p{N}_])';
+/** a food's own figures: what it holds per 100 g, a serving or a pack */
+const NUTRIENT = new RegExp(`${W0}(?:protein|kcal|calories?|kalorie\\w*|energi|energy|fat|fedt|carbs?|carbohydrates?|kulhydrat\\w*|sugar|sukker|fib(?:er|re)|kostfibre|macros?|makro\\w*|nutrition(?:al)?(?: facts| info)?|næringsindhold|næringsværdi\\w*)${W1}`, 'iu');
+/** a question about how much someone should eat, or what research says, is knowledge, not one food's label */
+const KNOWLEDGE = new RegExp(`${W0}(?:research|stud(?:y|ies)|evidence|meta-?analys\\w*|forskning\\w*|undersøgelse\\w*|per kg|pr\\.? kg|/kg|intake|indtag\\w*|should i|do i need|how much should|hvor meget skal|hvor meget bør|bør jeg|skal jeg|recommend\\w*|anbefal\\w*|timing|deficit|underskud|surplus|overskud|bulk\\w*|cut(?:ting)?|my (?:target|goal)s?|mit mål|mine mål)${W1}`, 'iu');
+
+/** Is this a question about a food's or product's own figures ("protein in Arla Skyr", "kalorier i en Snickers")? */
+export const asksFoodFigures = (text: string): boolean => NUTRIENT.test(text) && !KNOWLEDGE.test(text);
+
+const FILLER = new RegExp(`${W0}(?:please|can you|could you|kan du|vil du|search(?: for| up| online| the web)?|look (?:it |that |this )?up|look up|google(?: it)?|check online|find out|søg(?: efter| på nettet)?|slå (?:det |op |efter )?op|slå op|tjek|how much|how many|what(?:'s| is| are)?|is|are|was|er|hvor (?:meget|mange)|hvad|er der|is there|are there|does|do|has|have|har|indeholder|contain\\w*|the|a|an|en|et|in|i|of|af|for|per|pr\\.?|100 ?g|100 ?ml|gram|grams|g|ml|one|a single|one serving|serving|portion|tub|pot|pack|bar|bæger|stk\\.?|piece|and|og|it|det)${W1}`, 'giu');
+
+/** The food's name in his message or the Coach's query, minus the asking and nutrient words ("Arla Skyr"). */
+export function foodNameFrom(text: string): string | undefined {
+  const sentence = text.split(/(?<=[.!?])\s+|\n+/u).find((s) => NUTRIENT.test(s)) ?? text;
+  // "the protein in Arla Skyr", "kalorier i havregryn": the food is what follows the first nutrient word's "in", so a
+  // nutrient word in its name stays ("Snickers Hi Protein")
+  const after = new RegExp(`${NUTRIENT.source}[^.!?]*?${W0}(?:in|i|of|af|for)${W1}([^.!?]+)`, 'iu').exec(sentence)?.[1];
+  const name = (after ?? sentence.replace(new RegExp(NUTRIENT.source, 'giu'), ' ')).replace(FILLER, ' ').replace(/\d+(?:[.,]\d+)?\s*%?/g, (m) => (/%/.test(m) ? m : ' '))
+    .replace(/[?!.,:;"“”()]/g, ' ').replace(/\s+/g, ' ').trim();
+  return (name.match(/\p{L}/gu) ?? []).length >= 3 ? name : undefined;
+}
+
+const n1 = (x: number | undefined) => (x === undefined ? undefined : Math.round(x * 10) / 10);
+/** The foods as the Coach reads them: trusted figures from the app, never outside text. */
+export function renderFoods(name: string, foods: FoodFact[]): string {
+  const row = (f: FoodFact) => {
+    const p = f.per100;
+    const parts = [p.kcal !== undefined ? `${Math.round(p.kcal)} kcal` : '', ...(['protein', 'fat', 'carbs', 'sugar', 'fibre'] as const).map((k) => (p[k] !== undefined ? `${n1(p[k])} g ${k}` : ''))].filter(Boolean);
+    return `- ${f.brand && !f.name.toLowerCase().includes(f.brand.toLowerCase()) ? `${f.brand} ` : ''}${f.name} (${f.from}), per 100 ${f.basis}: ${parts.join(', ')}`;
+  };
+  return `AVEN FOOD DATABASE for "${name}" (the app's own food data, not the web; use these figures and say which food you used; if none is the one he means, say so and ask):\n${foods.map(row).join('\n')}`;
+}

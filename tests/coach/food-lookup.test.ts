@@ -1,0 +1,118 @@
+import { describe, expect, it } from 'vitest';
+import { asksFoodFigures, foodNameFrom, renderFoods, type FoodFact } from '../../src/coach/food-lookup';
+import { lookupFoods } from '../../src/food/for-coach';
+import { searchOnline } from '../../src/food/online';
+import { newTalk, send, type Ask } from '../../src/coach/send';
+import type { ModelReply } from '../../src/coach/coach';
+import type { NewRecord } from '../../src/engine/plan';
+import { fresh, TZ } from '../engine/helpers';
+
+describe('a food\'s figures come from the food database first (13 Dec)', () => {
+  it('knows a question about a food\'s own figures from a knowledge question, and finds the food\'s name', () => {
+    expect(asksFoodFigures('Look up the protein in Arla Skyr')).toBe(true);
+    expect(asksFoodFigures('kalorier i havregryn')).toBe(true);
+    expect(asksFoodFigures('How much protein should I eat per kg?')).toBe(false);
+    expect(asksFoodFigures('What does research say about creatine and sleep?')).toBe(false);
+    expect(asksFoodFigures('What should I do on a deload week?')).toBe(false);
+    expect(foodNameFrom('Look up the protein in Arla Skyr')).toBe('Arla Skyr');
+    expect(foodNameFrom('How much protein is in Arla Skyr naturel?')).toBe('Arla Skyr naturel');
+    expect(foodNameFrom('how many calories in a Snickers Hi Protein bar')).toBe('Snickers Hi Protein');
+    expect(foodNameFrom('Hvor meget protein er der i 100 g kyllingebryst?')).toBe('kyllingebryst');
+    expect(foodNameFrom('nutrition facts Lindt 70%')).toBe('Lindt 70%');
+  });
+
+  it('the offline database answers first; a longer name backs off to what it has; online only when it has none', async () => {
+    const none = (async () => { throw new Error('no network in this test'); }) as unknown as typeof fetch;
+    const skyr = await lookupFoods('Arla Skyr naturel', { fetch: none });
+    expect(skyr[0]).toMatchObject({ brand: 'Arla', name: 'skyr', from: 'Open Food Facts, offline pack', per100: { kcal: 65, protein: 11 } });
+    expect((await lookupFoods('havregryn', { fetch: none }))[0]).toMatchObject({ from: 'DTU food database', per100: { protein: 13.3 } });
+    const calls: string[] = [];
+    const off = (async (url: string) => {
+      calls.push(url);
+      return { status: 200, json: async () => ({ hits: [{ code: '5000159', product_name: 'Snickers Hi Protein', brands: 'xx:snickers', nutriments: { 'energy-kcal_100g': 376, proteins_100g: 37.6, fat_100g: 5.3, carbohydrates_100g: 42.1 } }] }) };
+    }) as unknown as typeof fetch;
+    const bar = await lookupFoods('Snickers Hi Protein', { fetch: off });
+    expect(calls[0]).toMatch(/^https:\/\/search\.openfoodfacts\.org\/search\?q=Snickers%20Hi%20Protein/);
+    expect(bar[0]).toMatchObject({ brand: 'snickers', from: 'Open Food Facts, online', per100: { kcal: 376, protein: 37.6 } });
+  });
+
+  it('the online search skips the old endpoint that now wants an account (503), and says busy on 429', async () => {
+    const urls: string[] = [];
+    const r = await searchOnline('skyr test', { fetch: (async (u: string) => { urls.push(u); return { status: 503, json: async () => { throw new Error('html'); } }; }) as never, now: () => 1 });
+    expect(r.status).toBe('notFound');
+    expect(urls.some((u) => /search_simple/.test(u))).toBe(false);
+    expect((await searchOnline('skyr more', { fetch: (async () => ({ status: 429, json: async () => ({}) })) as never, now: () => 2 })).status).toBe('busy');
+  });
+
+  describe('through the send path', () => {
+    async function person() {
+      const f = await fresh();
+      await f.e.commit({ type: 'setup', label: 'setup', ops: [{ op: 'create', record: { id: 'settings', kind: 'settings', name: 'Jonas Berg', language: 'en', dayStartHour: 0, weekStart: 1, units: { weight: 'kg', distance: 'km', length: 'cm' }, restDefaultSec: 120, targets: { protein: 215, kcal: 2800 } } as NewRecord }] });
+      return f;
+    }
+    const SKYR: FoodFact[] = [{ name: 'Arla skyr', from: 'Open Food Facts, offline pack', basis: 'g', per100: { kcal: 65, protein: 11 } }];
+    const asks = (replies: ((req: { turns: { text: string }[] }) => ModelReply)[], seen: string[]): Ask => async (_m, req, _e, turn) => {
+      seen.push(req.turns.at(-1)!.text);
+      const r = replies.shift()!;
+      // a reply may ask for a search first, as the Coach does with its tool
+      return { reply: r(req), usd: 0.01, ms: 5, ...(turn ? {} : {}) };
+    };
+
+    it('he asks to look a food up: the database answers, no web search goes out, and a follow-up log uses it', async () => {
+      const f = await person();
+      const talk = newTalk();
+      const web: string[] = [];
+      const seen: string[] = [];
+      const o = { now: f.c.now(), tz: TZ, lang: 'en' as const, foods: async (n: string) => (/skyr/i.test(n) ? SKYR : []), search: { searcher: async (q: string) => { web.push(q); return { passages: [], ms: 5 }; }, coachLeft: () => 3 } };
+      const r = await send(f.e, talk, 'Look up the protein in Arla Skyr', { ...o, ask: asks([() => ({ say: 'Arla skyr has 11 g protein and 65 kcal per 100 g (food database).', actions: [] })], seen) });
+      if (!r.ok) throw new Error(r.error);
+      expect(web).toEqual([]);
+      expect(r.answer.web).toBeUndefined();
+      expect(seen[0]).toMatch(/AVEN FOOD DATABASE for "Arla Skyr"[\s\S]*Arla skyr \(Open Food Facts, offline pack\), per 100 g: 65 kcal, 11 g protein/);
+      expect(r.answer.shown.text).toBe('Arla skyr has 11 g protein and 65 kcal per 100 g (food database).');
+      const log = await send(f.e, talk, 'log 150 g of it', { ...o, ask: asks([() => ({ say: 'Logged 150 g of Arla skyr.', actions: [{ how: 'do', name: 'log_food', food: 'Arla skyr', amount: 150, unit: 'g', kcal: 98, protein: 16.5 }] })], seen) });
+      if (!log.ok) throw new Error(log.error);
+      // the database's figures are the app's own, so a log he asked for goes straight in, with Undo
+      expect(log.answer.shown.did.length).toBe(1);
+      expect(seen[1]).toBe('log 150 g of it');
+      expect(talk.convo.some((t) => t.role === 'person' && /AVEN FOOD DATABASE/.test(t.text))).toBe(true);
+      expect(web).toEqual([]);
+    });
+
+    it('a food the database and Open Food Facts don\'t have goes to the web as before; a non-food question is untouched', async () => {
+      const f = await person();
+      const web: string[] = [];
+      const o = { now: f.c.now(), tz: TZ, lang: 'en' as const, foods: async () => [], search: { searcher: async (q: string) => { web.push(q); return { passages: [{ n: 0, url: 'https://x.dk', title: 'X', text: 'Bar X: 380 kcal and 30 g protein per 100 g.' }], ms: 5 }; }, coachLeft: () => 3 } };
+      const r = await send(f.e, newTalk(), 'Look up the protein in Bar X Ultra', { ...o, ask: asks([() => ({ say: 'Bar X has 30 g protein per 100 g [1].', actions: [] })], []) });
+      if (!r.ok) throw new Error(r.error);
+      expect(web).toEqual(['the protein in Bar X Ultra']);
+      expect(r.answer.web?.sources[0].url).toBe('https://x.dk');
+      const k: string[] = [];
+      let looked = 0;
+      const q = await send(f.e, newTalk(), 'Search the latest research on deload weeks', { ...o, foods: async () => { looked++; return SKYR; }, search: { ...o.search, searcher: async (s: string) => { k.push(s); return { passages: [], ms: 5 }; } }, ask: asks([() => ({ say: 'Nothing new found.', actions: [] })], []) });
+      expect(q.ok).toBe(true);
+      expect(looked).toBe(0);
+      expect(k).toEqual(['the latest research on deload weeks']);
+    });
+
+    it('a search the Coach writes for a food gets the database entry instead, and costs no search', async () => {
+      const f = await person();
+      const web: string[] = [];
+      let toolResult = '';
+      const ask: Ask = async (_m, _req, _e, turn) => {
+        if (turn?.search) toolResult = await turn.search.run('Arla skyr protein per 100 g');
+        return { reply: { say: 'Arla skyr: 11 g protein per 100 g.', actions: [] }, usd: 0.01, ms: 5 };
+      };
+      const r = await send(f.e, newTalk(), 'Is skyr a good snack before wrestling practice?', { now: f.c.now(), tz: TZ, lang: 'en', ask, foods: async () => SKYR, search: { searcher: async (q: string) => { web.push(q); return { passages: [], ms: 5 }; }, coachLeft: () => 3 } });
+      if (!r.ok) throw new Error(r.error);
+      expect(toolResult).toMatch(/^AVEN FOOD DATABASE/);
+      expect(web).toEqual([]);
+      expect(r.answer.web).toBeUndefined();
+    });
+  });
+
+  it('renders each food with where its figures come from', () => {
+    expect(renderFoods('skyr', [{ name: 'Skyr, 0.2 % fedt', from: 'DTU food database', basis: 'g', per100: { kcal: 70.2, protein: 11.04, fat: 0.2 } }]))
+      .toMatch(/- Skyr, 0\.2 % fedt \(DTU food database\), per 100 g: 70 kcal, 11 g protein, 0\.2 g fat/);
+  });
+});

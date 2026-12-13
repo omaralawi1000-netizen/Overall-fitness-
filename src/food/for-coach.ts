@@ -1,0 +1,43 @@
+/**
+ * The Coach's food lookup (src/coach/food-lookup.ts): the offline database first (DTU's Danish foods and Danish products),
+ * then Open Food Facts online, nothing when neither has the food (then the Coach may search the web). Loaded by the page
+ * only when a food question comes, since the database is large.
+ */
+import type { FoodFact } from '../coach/food-lookup';
+import { searchFoods } from './search';
+import { searchOnline } from './online';
+import type { Food } from './types';
+import { sfold, tokens } from '../engine/parse/words';
+
+const FROM: Record<Food['source'], string> = { official: 'DTU food database', product: 'Open Food Facts, offline pack', approx: 'typical values, an estimate', own: 'his own food', recipe: 'his own recipe' };
+
+const fact = (f: Food, from: string): FoodFact => ({
+  name: f.name, ...(f.brand ? { brand: f.brand.replace(/^[a-z]{2}:/, '') } : {}), from, basis: f.basis,
+  per100: { kcal: f.per100.kcal, protein: f.per100.protein, fat: f.per100.fat, carbs: f.per100.carbs, sugar: f.per100.sugar, fibre: f.per100.fibre },
+});
+
+/** a confident offline match scores 0.8 or more (an exact brand + name is 1); typical values only when nothing better */
+const SURE = 0.8;
+
+function offline(name: string) {
+  const hits = searchFoods(name, { limit: 8 }).filter((h) => h.score >= SURE && h.food.per100.kcal !== undefined);
+  const real = hits.filter((h) => h.food.source !== 'approx');
+  return (real.length ? real : hits).filter((h, _i, all) => h.score >= all[0].score - 0.1).slice(0, 4);
+}
+
+export async function lookupFoods(name: string, o: { fetch?: typeof fetch } = {}): Promise<FoodFact[]> {
+  // "Arla Skyr naturel" finds nothing sure but "Arla Skyr" does: drop a last word at a time, keeping two
+  const words = name.split(' ');
+  for (let k = words.length; k >= Math.min(2, words.length); k--) {
+    const pick = offline(words.slice(0, k).join(' '));
+    if (pick.length) return pick.map((h) => fact(h.food, FROM[h.food.source]));
+  }
+  // online: only products whose name and brand hold most of the words he used
+  const want = tokens(name);
+  const online = await searchOnline(name, o.fetch ? { fetch: o.fetch as never } : {}).catch(() => ({ foods: [] as Food[] }));
+  const fits = online.foods.filter((f) => {
+    const have = new Set(tokens(`${f.brand ?? ''} ${f.name} ${f.nameEn ?? ''}`));
+    return f.per100.kcal !== undefined && want.filter((t) => have.has(t) || [...have].some((h) => h.startsWith(sfold(t)))).length >= Math.ceil(want.length * 0.6);
+  });
+  return fits.slice(0, 3).map((f) => fact(f, 'Open Food Facts, online'));
+}
