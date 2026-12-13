@@ -4,7 +4,7 @@
 // 3. Native Home `homeNumbers` + `moment` agree with Coach on dayStartHour, nullable targets, logging gaps, cleared days & rotations.
 // 4. The Coach's rules as on main: no fixed red-flags rule and no automatic emergency reply (decision 6 Dec, docs/COACH.md §7).
 // 5. Verified DTU/OFF/custom catalog resolution on `log_food`, zero negative nutrients in `allFoods()`, integer kcal on `fix_food`, glued plurals.
-// 6. Haiku 5.5 on `deep` as on main, real `thinkDeeper` on Opus `big`, due check-in delivery, receipt recovery, and verified `buildChartData`.
+// 6. Sonnet 5.5 on `deep` as on main (since #168), real `thinkDeeper` on Opus `big`, due check-in delivery, receipt recovery, and verified `buildChartData`.
 import { describe, expect, it, vi } from 'vitest';
 import { dayFood } from '../../src/food/totals';
 import { removeFoods } from '../../src/food/log';
@@ -273,9 +273,9 @@ describe('Catalog food resolution, negative-nutrient guard, integer kcal roundin
   });
 });
 
-describe('Deep tier as on main (Haiku), Think deeper escalation, check-in delivery, receipt recovery, and lift chart data', () => {
-  it('routes deep tier to Haiku 5.5 as on main, escalates Think deeper to Opus big, and runs local commands keyless', async () => {
-    expect(COACH_BRAINS.deep).toBe('claude-haiku-5-5');
+describe('Deep tier as on main (Sonnet), Think deeper escalation, check-in delivery, receipt recovery, and lift chart data', () => {
+  it('routes deep tier to Sonnet 5.5 as on main, escalates Think deeper to Opus big, and runs local commands keyless', async () => {
+    expect(COACH_BRAINS.deep).toBe('claude-sonnet-5-5');
     const { e, c } = await fresh();
     const seen: { model: string; effort: string }[] = [];
     const ask: Ask = async (model, _req, effort) => {
