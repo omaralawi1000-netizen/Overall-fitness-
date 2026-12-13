@@ -250,7 +250,11 @@ function calendarScope(p: Extract<Proposal, { name: 'skip_sessions' | 'move_sess
   const said = text;
   const clauses = text.split(/(?<=[.!?])\s+/u).filter((part) =>
     /^(?:(?:please|can you|will you|could you|kan du|vil du)\s+)*(?:move|reschedule|skip|cancel|pause|drop|flyt|ryk|aflys|spring)\b/iu.test(part.trim()));
-  if (clauses.length === 1) text = clauses[0];
+  if (clauses.length === 1) {
+    // a day named in another sentence ("Skip Pull this week. Tuesday and Thursday only.") may narrow it: preview
+    if ([...said.matchAll(dates)].length !== [...clauses[0].matchAll(dates)].length) return 'preview';
+    text = clauses[0];
+  }
   const plan = records.find((r): r is Plan => r.kind === 'plan' && !r.deleted);
   if (!plan) return 'preview';
   const routines = records.filter((r): r is Routine => r.kind === 'routine' && !r.deleted);
