@@ -35,7 +35,7 @@ describe('the send path: route → brain → checks → actions', () => {
     const r = await send(f.e, talk, 'should I eat more before training?', { ask: m.ask, now: f.c.now(), tz: TZ, lang: 'en' });
     expect(r.ok).toBe(true);
     if (!r.ok) return;
-    expect(m.calls[0].model).toBe('claude-haiku-5-5');
+    expect(m.calls[0].model).toBe(COACH_BRAINS.quick);
     expect(m.calls[0].system.startsWith(rulesForTier('quick'))).toBe(true);
     expect(r.answer.shown.text).toBe('Keep the 2,800 kcal and add a protein snack after training.');
     expect(talk.convo.map((t) => t.role)).toEqual(['person', 'coach']);
