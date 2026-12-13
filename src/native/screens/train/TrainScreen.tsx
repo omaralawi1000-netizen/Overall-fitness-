@@ -30,7 +30,7 @@ function Resume({ session, d }: { session: Session; d: TrainData }) {
   const C = useC();
   const s = useStyles(mk, C);
   const now = useNow(1000);
-  const tl = tally(d.records, session.id);
+  const tl = useMemo(() => tally(d.records, session.id), [d.records, session.id]);
   return (
     <Press label={t(d.lang, 'resume')} onPress={expandWorkout} style={s.resume}>
       <View style={{ flex: 1 }}>
@@ -89,9 +89,11 @@ export function TrainScreen() {
   const recent = useMemo(() => d.records
     .filter((r): r is Session => r.kind === 'session' && !r.deleted && r.state === 'finished')
     .sort((a, b) => (b.endedAt ?? b.at) - (a.endedAt ?? a.at))
-    .slice(0, 6), [d.records]);
+    .slice(0, 6)
+    .map((session) => ({ session, totals: tally(d.records, session.id) })), [d.records]);
   // a workout finished today takes the top: today's routine is then just one of the list
-  const doneToday = recent[0] && dayKeyAt(recent[0].endedAt ?? recent[0].at, d.tz) === d.today ? recent[0] : null;
+  const latest = recent[0]?.session;
+  const doneToday = latest && dayKeyAt(latest.endedAt ?? latest.at, d.tz) === d.today ? recent[0] : null;
   const planned = useMemo(() => routineFor(d.records, d.today), [d.records, d.today]);
   const today = doneToday ? null : planned;
   const routines = useMemo(() => routineList(d.records).filter((r) => r.id !== today?.id), [d.records, today]);
@@ -104,8 +106,8 @@ export function TrainScreen() {
       ) : doneToday ? (
         <Card>
           <Text style={[s.kicker, { color: C.goText }]}>{t(d.lang, 'today')}</Text>
-          <Text style={[s.cardName, ink]}>{t(d.lang, 'doneToday', { x: doneToday.name })}</Text>
-          <Text style={[s.cardMeta, soft]}>{nSets(tally(d.records, doneToday.id).done, d.lang)} · {tonnage(tally(d.records, doneToday.id).volumeKg, d.unit, d.lang)}. {t(d.lang, 'doneTodayBody')}</Text>
+          <Text style={[s.cardName, ink]}>{t(d.lang, 'doneToday', { x: doneToday.session.name })}</Text>
+          <Text style={[s.cardMeta, soft]}>{nSets(doneToday.totals.done, d.lang)} · {tonnage(doneToday.totals.volumeKg, d.unit, d.lang)}. {t(d.lang, 'doneTodayBody')}</Text>
         </Card>
       ) : today ? (
         <RoutineCard r={today} d={d} look={look} open hero onToggle={() => {}} />
@@ -132,8 +134,7 @@ export function TrainScreen() {
       <Section title={t(d.lang, 'history')}>
         {recent.length === 0 ? <Text style={[s.note, soft]}>{t(d.lang, 'noHistory')}</Text> : (
           <Card pad={0}>
-            {recent.map((x, i) => {
-              const tl = tally(d.records, x.id);
+            {recent.map(({ session: x, totals: tl }, i) => {
               return (
                 <View key={x.id} style={[s.hist, i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: look.ink.track }]}>
                   <View style={{ flex: 1 }}>
