@@ -239,8 +239,12 @@ function foodScope(p: Extract<Proposal, { name: 'log_food' | 'fix_food' }>, text
   return 'preview';
 }
 
+/** The words a calendar request may hold besides its days and routines, and still be read as plain. */
+const PLAIN = /^(?:move|skip|cancel|pause|drop|just|only|this|my|the|next|from|to|on|instead|no|wait|please|can|you|will|could|me|workout|session|training|plan|days?|weeks?|all|keep|of|rest|and|reschedule|flyt|ryk|spring|over|bare|kun|min|mit|den|det|næste|fra|til|på|træning|pas|passet|kan|du|vent|nej|tak|uge|uges|ugen|denne|workouts|sessions|træninger|passene)$/u;
+
 function calendarScope(p: Extract<Proposal, { name: 'skip_sessions' | 'move_session' }>, text: string, today: string, records: AnyRecord[], correctionFrom?: string): ScopeDecision {
   if (recurring.test(text)) return 'recurring';
+  const said = text;
   const clauses = text.split(/(?<=[.!?])\s+/u).filter((part) =>
     /^(?:(?:please|can you|will you|could you|kan du|vil du)\s+)*(?:move|reschedule|skip|cancel|pause|drop|flyt|ryk|aflys|spring)\b/iu.test(part.trim()));
   if (clauses.length === 1) text = clauses[0];
@@ -253,9 +257,8 @@ function calendarScope(p: Extract<Proposal, { name: 'skip_sessions' | 'move_sess
   const days = mentionedDays(text, today, 'future', p.name === 'move_session');
   if (days.some((d) => !isDayKey(d)) || !isDayKey(p.from) || !isDayKey(p.to) || p.from < today || diffDays(p.to, today) > 42) return 'mismatch';
   const leftover = mentioned.reduce((words, routine) => words.replaceAll(norm(routine.name), ' '), norm(text).replace(dates, ' '));
-  const words = leftover.replace(/['’]s\b/gu, ' ').replace(/[^\p{L} ]/gu, ' ').split(/\s+/u).filter(Boolean);
-  const unknown = words.some((word) =>
-    !/^(?:move|skip|cancel|pause|drop|just|only|this|my|the|next|from|to|on|instead|no|wait|please|can|you|will|could|me|workout|session|training|plan|days?|weeks?|all|keep|of|rest|and|reschedule|flyt|ryk|spring|over|bare|kun|min|mit|den|det|næste|fra|til|på|træning|pas|passet|kan|du|vent|nej|tak|uge|uges|ugen|denne|workouts|sessions|træninger|passene)$/u.test(word));
+  const wordsOf = (t: string) => t.replace(/['’]s\b/gu, ' ').replace(/[^\p{L} ]/gu, ' ').split(/\s+/u).filter(Boolean);
+  const unknown = wordsOf(leftover).some((word) => !PLAIN.test(word));
   if (p.name === 'move_session') {
     if (/\b(?:next|næste) (?:monday|tuesday|wednesday|thursday|friday|saturday|sunday|mandag|tirsdag|onsdag|torsdag|fredag|lørdag|søndag)\b/iu.test(text)) return 'preview';
     if (days.length > 2 || !days.length) return 'preview';
@@ -283,8 +286,13 @@ function calendarScope(p: Extract<Proposal, { name: 'skip_sessions' | 'move_sess
     const marks = [...text.matchAll(dates)];
     const joint = marks.length === 2 ? text.slice(marks[0].index! + marks[0][0].length, marks[1].index) : '';
     const span = /^\s*(?:(?:to|through|thru|until|till|up to|til|og med|indtil)\s*)+$|^\s*[-–]\s*$/iu.test(joint)
-      // and nothing else said that could narrow it ("…, except the middle one" shows a preview)
-      && (!unknown || words.every((w) => /^(?:skip|cancel|pause|drop|aflys|spring|over|my|mine|the|from|fra|to|til|through|thru|until|till|up|indtil|og|med|on|på|please|tak|just|only|bare|kun|sessions?|workouts?|pas|passet|træning)$/u.test(w)));
+      // and nothing else said anywhere in the message that could narrow it: every word is a plain one ("Could you skip
+      // all workouts from Tuesday through Thursday?"), no number ("only 2"), no other sentence with a new word ("Keep
+      // the middle session."). Anything else shows a preview, which costs a tap; a wrong skip costs a workout.
+      && (() => {
+        const all = mentioned.reduce((w, routine) => w.replaceAll(norm(routine.name), ' '), norm(absoluteOffsets(said, today)).replace(dates, ' '));
+        return !/\d/u.test(all) && wordsOf(all).every((w) => PLAIN.test(w) || /^(?:through|thru|until|till|up|indtil|og|med|aflys|mine)$/u.test(w));
+      })();
     let between = false;
     for (let x = addDays(p.from, 1); x < p.to; x = addDays(x, 1)) if (affected(x)) between = true;
     return days.length === 2 && days[0] === p.from && days[1] === p.to && (named.size > 0 || whole) && (span || !between) ? 'allow' : 'preview';
