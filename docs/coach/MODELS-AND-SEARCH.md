@@ -1,6 +1,7 @@
 # The Coach's models, harder questions and web search (plan, 9 Dec 2026)
 
-**Status: PROPOSED.** Nothing here is built. Omar asked for it on 9 Dec ("Research please and make a 9 and double check
+**Status: search BUILT 13 Dec (route B, Brave), waiting for Omar to try it before it goes live** (`docs/coach/IN-APP.md`
+"Web search", `src/coach/search.ts`). The rest is still proposed. Original status line: Nothing here is built. Omar asked for it on 9 Dec ("Research please and make a 9 and double check
 everything plan this to make it good", then "Try to actually make it a good plan"), after his direction earlier the same
 day, written in `docs/COACH.md` §7 "Mid-tier models for everyday" (PR #168). That PR moves the everyday Coach to Sonnet
 5.5. This plan builds on it and does not redo it.
