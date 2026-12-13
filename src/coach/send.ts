@@ -8,7 +8,7 @@
 import type { Engine } from '../engine/engine';
 import type { Proposal } from './actions';
 import { brainFor, brainRules, COACH_BRAINS, BRAINS, type Brain, type Effort } from './brains';
-import { accepts, cardsFor, coachRequest, finishTurn, moreRequest, type CoachRequest, type CoachTurn, type ModelReply, type Offer, type Shown } from './coach';
+import { accepts, cardsFor, coachRequest, finishTurn, moreRequest, unbackedClaims, type CoachRequest, type CoachTurn, type ModelReply, type Offer, type Shown } from './coach';
 import { buildFacts, sheetNumbers, withheldNumbers, type FactSheet } from './facts';
 import { RISK, route, type Tier } from './route';
 import { askAmountFirst, askedFoodsIn, guard, quotesWithheld, type SlipId } from './slips';
@@ -179,7 +179,8 @@ export async function send(e: Engine, talk: Talk, text: string, o: SendOptions):
   // a message about pain or a stop sign waits for the live checks before anything shows: a rejected answer never reads first (Codex, PR #176)
   const onSay = o.onSay && !RISK.test(text) && ((s: string) => {
     // a figure FACTS say never to quote stays off the screen while it streams too, not only after the check (Codex, PR #176)
-    const shown = sentences(s, false).filter((x) => !quotesWithheld(x, withheld) && (!web?.searches || !unsupportedNumbers(x, { passages: web.passages, said: text, sheet: nums }).length));
+    // and a sentence that says a change is done waits for the change to be checked and saved (Codex, PR #176)
+    const shown = sentences(s, false).filter((x) => !quotesWithheld(x, withheld) && !unbackedClaims(x, []).length && (!web?.searches || !unsupportedNumbers(x, { passages: web.passages, said: text, sheet: nums }).length));
     if (shown.length) o.onSay!(web ? renumberCites(shown.join(' '), has).text : shown.join(' '));
   });
   const tools: TurnTools = { ...(onSay ? { onSay } : {}), ...(web ? { search: { note: searchNote(asked, !!first), run: runSearch, left: () => web.searches < (asked ? SEARCH_LIMITS.searches : Math.min(SEARCH_LIMITS.searches, coachAllowed)) && usd < SEARCH_LIMITS.usd } } : {}) };

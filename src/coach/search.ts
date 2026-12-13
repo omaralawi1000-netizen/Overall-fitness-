@@ -36,7 +36,9 @@ const NO_SEARCH = new RegExp(`${W0}(?:(?:do not|don'?t|dont|no need to|without|n
 /** The person says not to search: no first pass and no search tool on this turn. */
 export const refusesSearch = (text: string): boolean => NO_SEARCH.test(text);
 /** Does the person's own message ask for a search? */
-export const asksToSearch = (text: string): boolean => !refusesSearch(text) && ASK.test(text);
+export const asksToSearch = (text: string): boolean => !refusesSearch(text) && ASK.test(text) && !OWN.test(text);
+/** "search my food log", "slå min vægt op", "find in my notes": his own records, which the app already holds, never the web (Codex, PR #176) */
+const OWN = new RegExp(`${W0}(?:search|look up|find|check|søg|slå|find|tjek)\\s+(?:(?:in|through|for|i|efter|på|op)\\s+)?(?:my|mine|min|mit|mine)${W1}`, 'iu');
 
 /**
  * The query code sends on the first pass: the sentence that asks, minus the asking words. Undefined when that sentence
@@ -158,8 +160,10 @@ export function unsupportedNumbers(answer: string, o: { passages: Passage[]; sai
     const [n] = numbersIn(m[0]);
     const after = text.slice(m.index! + m[0].length);
     const unit = /^\s*(?:g|gram|ml)\b/iu.exec(after);
-    return { n, step: /[.,]\d$/.test(m[0].replace(/[.,]$/, '')) ? 0.1 : 1, amount: !!unit && n % 50 === 0 && !NUTRIENT_AFTER.test(after.slice(unit[0].length)) };
-  }).filter((x): x is { n: number; step: number; amount: boolean } => x.n !== undefined && x.n > 1 && !(Number.isInteger(x.n) && x.n >= 1900 && x.n <= 2100));
+    // 0, 1 or 0.5 before kcal or "g protein" is a figure too: only small counts are let off (Codex, PR #176)
+    const nutrient = /^\s*(?:kcal|kalorie\w*|calories)/iu.test(after) || (!!unit && NUTRIENT_AFTER.test(after.slice(unit[0].length)));
+    return { n, nutrient, step: n < 1 ? 0.01 : /[.,]\d$/.test(m[0].replace(/[.,]$/, '')) ? 0.1 : 1, amount: !!unit && n % 50 === 0 && !NUTRIENT_AFTER.test(after.slice(unit[0].length)) };
+  }).filter((x): x is { n: number; nutrient: boolean; step: number; amount: boolean } => x.n !== undefined && (x.n > 1 || x.nutrient) && !(Number.isInteger(x.n) && x.n >= 1900 && x.n <= 2100));
   const counts = [...said, ...wordNumbers(text), ...found.filter((x) => x.amount).map((x) => x.n)].filter((k) => k > 0);
   const scaled = [...pass, ...o.sheet, ...said].flatMap((x) => counts.flatMap((k) => [x * k, (x * k) / 100, x / k]));
   const near = (n: number, step: number, list: number[]) => list.some((d) => Math.abs(d - n) <= step / 2 + 1e-9);

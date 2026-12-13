@@ -73,6 +73,9 @@ describe('every web figure is checked against the passages', () => {
     const o = { passages, said: 'Look up the protein in one Arla cup', sheet: [215, 40] };
     expect(unsupportedNumbers('One cup has 20 g protein [1] and about 124 kcal.', o)).toEqual([]);
     expect(unsupportedNumbers('One cup has 20 g protein [1], roughly 125 to 150 kcal a cup.', o)).toEqual([125, 150]);
+    // a 0 or a 1 before kcal or "g protein" is a figure to check, not a small count (Codex, PR #176)
+    expect(unsupportedNumbers('0 kcal and 0 g protein in 100 g', { passages: [{ n: 1, url: 'u', title: '', text: '61 kcal and 10 g protein per 100 g' }], said: '', sheet: [] })).toEqual([0]);
+    expect(unsupportedNumbers('It has 0.5 g fat [1].', { passages: [{ n: 1, url: 'u', title: '', text: 'fat 0.5 g' }], said: '', sheet: [] })).toEqual([]);
     // English "to" is no count: a doubled figure doesn't hide behind it (Codex, PR #176); the Danish "to kopper" still is
     const skyr = { passages: [{ n: 1, url: 'https://arla.dk', title: '', text: 'Arla Skyr: 61 kcal per 100 g.' }], said: '', sheet: [] };
     expect(unsupportedNumbers('This skyr comes to 122 kcal per 100 g [1].', skyr)).toEqual([122]);
@@ -263,6 +266,9 @@ describe('a search turn through the send path', () => {
       expect(asksToSearch(t)).toBe(false);
     }
     expect(refusesSearch('Look up Arla skyr protein.')).toBe(false);
+    // his own records are the app's, never the web
+    for (const t of ['Search my food log for chicken meals this week.', 'Look up my weight from last month.', 'Søg i min madlog efter kylling.', 'Slå min vægt op.']) expect(asksToSearch(t)).toBe(false);
+    expect(asksToSearch('Look up Arla skyr protein.')).toBe(true);
     expect(refusesSearch('Can you search for Arla skyr and not guess?')).toBe(false);
     const f = await person();
     const q: string[] = [];
@@ -290,6 +296,17 @@ describe('a search turn through the send path', () => {
     });
     expect(ok.ok && ok.answer.shown.did.map((d) => d.name)).toEqual(['log_food']);
     expect(ok.ok && ok.answer.web?.passages.map((p) => p.url)).toEqual(['https://www.arla.dk/skyr']);
+  });
+
+  it('a sentence that says a change is done waits until the change is saved (Codex, PR #176)', async () => {
+    const f = await person();
+    const live: string[] = [];
+    const r = await send(f.e, newTalk(), 'Set my calorie target to 900.', {
+      ask: replyAsk([async (_r, turn) => { turn?.onSay?.('Set your calorie target to 900. Eat plenty of protein. '); return { say: 'Set your calorie target to 900. Eat plenty of protein.', actions: [{ how: 'do', name: 'set_target', key: 'kcal', value: 900 }] }; }]),
+      now: f.c.now(), tz: TZ, lang: 'en', onSay: (x) => live.push(x),
+    });
+    expect(r.ok).toBe(true);
+    expect(live.join(' ')).not.toMatch(/Set your calorie target/);
   });
 
   it('a message about pain shows nothing until the live checks pass (Codex, PR #176)', async () => {
