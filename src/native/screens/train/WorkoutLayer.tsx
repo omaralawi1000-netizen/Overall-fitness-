@@ -15,7 +15,7 @@ import { scheduleOnRN } from 'react-native-worklets';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { LogType, Session, SetDone, Slot, WorkSet } from '../../../engine/model';
 import {
-  addExercise, bestsOf, countable, exerciseInfo, exerciseName, gainOnLast, moveExercise, newBest, nextSet, performances, priorFor, removeExercise,
+  addExercise, bestsOf, countable, exerciseInfo, exerciseName, gainOnLast, moveExercise, newBest, nextSet, performances, performancesByExercise, priorFor, removeExercise,
   rename, setRest, setType, suggest, summarize, swapExercise, tally, valuesFor, deleteSet, type ExerciseInfo, type Summary as Sum,
 } from '../../../engine/training';
 import { fmtNum, kgToDisplay } from '../../../engine/units';
@@ -206,9 +206,10 @@ export function WorkoutLayer() {
     if (!session) return null;
     const groups = setsOf(d.records, session.id);
     const next = nextSet(d.records, session.id);
+    const history = performancesByExercise(d.records, groups.map((g) => g.slot.exerciseId), session.id);
     const cards = groups.map((g) => {
       const x = exerciseInfo(g.slot.exerciseId, d.records);
-      const past = performances(d.records, g.slot.exerciseId, session.id);
+      const past = history.get(g.slot.exerciseId) ?? [];
       const prevSets = past[0]?.sets.filter(countable).map((s) => s.done!) ?? [];
       let wi = 0;
       let here: Omit<SetDone, 'at'> | undefined; // the last working set done in this exercise today
