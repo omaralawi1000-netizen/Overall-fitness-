@@ -239,6 +239,14 @@ describe('a search turn through the send path', () => {
     // More under the follow-up checks its figures against the kept source, so a right figure stays (Codex, PR #176)
     const m = await more(talk, r.answer, { ask: async () => ({ reply: { say: 'The Arla label gives 10 g protein per 100 g [1].', actions: [] }, usd: 0.01, ms: 5 }), lang: 'en' });
     expect(m.reply?.say).toBe('The Arla label gives 10 g protein per 100 g [1].');
+    // while it streams too, a follow-up sentence citing the kept source shows only with a figure the source backs
+    const streamed: string[] = [];
+    await send(f.e, talk, 'And per 100 g?', {
+      ask: replyAsk([async (_r, turn) => { turn!.onSay!('It has 250 kcal per 100 g [1]. '); turn!.onSay!('It has 250 kcal per 100 g [1]. And 10 g protein [1]. '); return { say: 'It has 250 kcal per 100 g [1]. And 10 g protein [1].', actions: [] }; }]),
+      now: f.c.now(), tz: TZ, lang: 'en', onSay: (x) => streamed.push(x), search: { searcher: searcher(q), coachLeft: () => 0 },
+    });
+    expect(streamed.join(' ')).not.toMatch(/250/);
+    expect(streamed.at(-1)).toBe('And 10 g protein [1].');
     // a follow-up that cites the kept source has its figures checked against it, and an unbacked food log is not offered
     // (Codex, PR #176)
     const log = await send(f.e, talk, 'Log 100 g of that skyr.', {
@@ -354,12 +362,16 @@ describe('a search turn through the send path', () => {
     expect(f.e.allRecords().some((x) => x.kind === 'food')).toBe(false);
     expect(r.answer.shown.did).toEqual([]);
     expect(r.answer.shown.text).not.toMatch(/Logged 100 g/);
-    // the same log with the sources' figures goes through, and 200 g from his words scales them
+    // the same log with the sources' figures, 200 g from his words scaling them, is kept as an Apply button: a food log with
+    // figures from the web is his to confirm, even when he named the amount (Codex, PR #176)
     const ok = await send(f.e, newTalk(), 'Look up Arla skyr nutrition and log 200 g.', {
       ask: replyAsk([async () => ({ say: 'Arla Skyr naturel is 61 kcal per 100 g [1]. Logged 200 g.', actions: [{ how: 'do', name: 'log_food', food: 'Arla Skyr', amount: 200, unit: 'g', kcal: 122, protein: 20 }] })]),
       now: f.c.now(), tz: TZ, lang: 'en', search: { searcher: searcher([]), coachLeft: () => 0 },
     });
-    expect(ok.ok && ok.answer.shown.did.map((d) => d.name)).toEqual(['log_food']);
+    expect(ok.ok && ok.answer.shown.did).toEqual([]);
+    expect(ok.ok && ok.answer.shown.offers.map((x) => x.proposal)).toMatchObject([{ name: 'log_food', amount: 200, kcal: 122, protein: 20 }]);
+    expect(ok.ok && ok.answer.shown.text).toMatch(/I haven't changed anything yet\. Tap the button below/);
+    expect(f.e.allRecords().some((x) => x.kind === 'food')).toBe(false);
     expect(ok.ok && ok.answer.web?.passages.map((p) => p.url)).toEqual(['https://www.arla.dk/skyr']);
   });
 

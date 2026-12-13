@@ -186,7 +186,10 @@ export async function send(e: Engine, talk: Talk, text: string, o: SendOptions):
   const onSay = o.onSay && !RISK.test(text) && ((s: string) => {
     // a figure FACTS say never to quote stays off the screen while it streams too, not only after the check (Codex, PR #176)
     // and a sentence that says a change is done waits for the change to be checked and saved (Codex, PR #176)
-    const shown = sentences(s, false).filter((x) => !quotesWithheld(x, withheld) && !unbackedClaims(x, []).length && (!web?.searches || !unsupportedNumbers(x, { passages: web.passages, said: text, sheet: nums }).length));
+    // the figures are checked against the same evidence as the finished answer: this turn's passages, or the kept sources
+    // once the answer cites one (Codex, PR #176)
+    const ev = web?.searches ? web.passages : retained.length && citedIn(s).some(has) ? retained : undefined;
+    const shown = sentences(s, false).filter((x) => !quotesWithheld(x, withheld) && !unbackedClaims(x, []).length && (!ev || !unsupportedNumbers(x, { passages: ev, said: text, sheet: nums }).length));
     if (shown.length) o.onSay!(cites ? renumberCites(shown.join(' '), has).text : shown.join(' '));
   });
   const tools: TurnTools = { ...(onSay ? { onSay } : {}), ...(web ? { search: { note: searchNote(asked, !!first), run: runSearch, left: () => web.searches < (asked ? SEARCH_LIMITS.searches : Math.min(SEARCH_LIMITS.searches, coachAllowed)) && usd < SEARCH_LIMITS.usd } } : {}) };
@@ -230,7 +233,7 @@ export async function send(e: Engine, talk: Talk, text: string, o: SendOptions):
 
   const amount = askAmountFirst(reply, text, !!talk.askedAmount, o.lang, !untrusted && accepts(text) && talk.pending.some((x) => x.proposal.name === 'log_food'), askedFoodsIn(talk.convo.at(-1)?.text));
   reply = amount.reply;
-  const shown = await finishTurn(e, reply, { personText: text, untrusted, sheet, now: o.now, tz: o.tz, lang: o.lang, pending: talk.pending, lastDid: talk.lastDid, ...(talk.askedAmount ? { askedFor: ['log_food' as const] } : {}) });
+  const shown = await finishTurn(e, reply, { personText: text, untrusted, sheet, now: o.now, tz: o.tz, lang: o.lang, pending: talk.pending, lastDid: talk.lastDid, ...(talk.askedAmount ? { askedFor: ['log_food' as const] } : {}), fromWeb: !!evidence(reply) });
   // the sources the answer named, renumbered 1, 2… as the person sees them (the live words used the same order); only
   // these stay in the talk, not every passage
   let cited: Passage[] = [];
