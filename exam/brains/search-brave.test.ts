@@ -21,11 +21,12 @@ import { records, TZ } from '../v2/people';
 
 const KEY = process.env.AVEN_ANTHROPIC_KEY ?? '';
 const BRAVE = process.env.BRAVE_SEARCH_KEY ?? '';
-const CAP = Number(process.env.SEARCH_CAP ?? 0.4);
+const CAP = Number(process.env.SEARCH_CAP ?? 0.6);
 const OUT = process.env.SEARCH_OUT ?? 'docs/research/coach-search-brave-2026-12-09';
 const BRAVE_USD = 0.005;
 const LIMITS = { searches: 3, reads: 2, ms: 15_000, usd: 0.06 };
-const WORST = { turn: 0.08, big: 0.2 };
+/** a turn may start only if its first Claude request still fits under the cap after the Brave pass (worstRequest + a search) */
+const WORST = { turn: 0.19, big: 0.35 };
 const EVERYDAY: Record<Tier, string> = { quick: 'claude-sonnet-5-5', deep: 'claude-sonnet-5-5', big: 'claude-opus-5-5' };
 const BIG: Record<Tier, string> = { quick: 'claude-opus-5-5', deep: 'claude-opus-5-5', big: 'claude-opus-5-5' };
 
@@ -222,19 +223,22 @@ it('search re-test arm 2: Brave passages into the streamed Coach call, with sear
     if (!w.ok && /^40[13]/.test(w.error ?? '')) throw new Error(`key refused: ${w.error}`);
     if (w.meter.notes.some((n) => /^brave 40[13]/.test(n))) throw new Error(`Brave key refused: ${w.meter.notes.join(' | ')}`);
     spent += w.meter.usd; BUDGET.spent = spent;
+    // a request the cap refused is not a measured answer: stop the run and mark it inconclusive (Codex, PR #169)
+    if (w.meter.error?.startsWith('cap:')) { result.stoppedAtCap = true; say(`\n── ${q.id}: stopped, ${w.meter.error}`); return false; }
     const wn = w.ok ? webNumbers(w.text, q.text, w.sheet, w.full.passages) : [];
     list.push({ id: q.id, kind: q.kind, who: q.who, text: q.text, route: tag || 'everyday', ...w, full: undefined, webNumbers: wn });
     const m = w.meter;
     say(`\n── ${q.id}${tag ? ` [${tag}]` : ''} (${q.kind}) · brave ${m.braveMs.map((x) => `${x} ms`).join(', ')} · first words ${s1(m.firstWordsMs)} · whole ${s1(m.endMs)} · $${m.usd.toFixed(4)} · searches ${m.searches}, reads ${m.reads}, rounds ${m.rounds} (${m.queries.join(' | ')}) · web numbers ${wn.filter((x) => x.supported).length} in passages, ${wn.filter((x) => !x.supported).length} not (${wn.filter((x) => !x.supported).map((x) => x.n).join(', ')})${m.notes.length ? ` · notes: ${m.notes.join(' | ')}` : ''}\nQ: ${q.text}\nANSWER: ${w.ok ? w.text : w.error}${w.ok && w.did.length ? `\nDID: ${w.did.join(', ')}` : ''}`);
+    return true;
   };
   for (const q of QUESTIONS) {
     if (!afford(WORST.turn)) { result.stoppedAtCap = true; break; }
-    await row(q, result.questions);
-    if (BIG_ROUTE_QS.includes(q.id) && afford(WORST.big)) await row(q, result.questions, BIG, 'big');
+    if (!(await row(q, result.questions))) break;
+    if (BIG_ROUTE_QS.includes(q.id) && afford(WORST.big) && !(await row(q, result.questions, BIG, 'big'))) break;
   }
   for (const q of MODEL_STARTED) {
-    if (!afford(WORST.turn)) { result.stoppedAtCap = true; break; }
-    await row(q, result.modelStarted);
+    if (result.stoppedAtCap || !afford(WORST.turn)) { result.stoppedAtCap = true; break; }
+    if (!(await row(q, result.modelStarted))) break;
   }
   const med = (xs: number[]) => { const s = xs.filter((x) => Number.isFinite(x)).sort((a, b) => a - b); return s.length ? s[Math.floor((s.length - 1) / 2)] : NaN; };
   const every = result.questions.filter((r: Json) => r.route === 'everyday');

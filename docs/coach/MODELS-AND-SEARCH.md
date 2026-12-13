@@ -471,7 +471,7 @@ and visible sources only).
 *Arm 2, Brave (route B). Only if arm 1 misses on speed, cost, or answers that can't confirm the label figures.*
 - The same 8 questions on route B, the same bar, plus 3 searches the Coach starts itself (no search words) to time
   that path. Harness: `exam/brains/search-brave.test.ts` (written 9 Dec, ready; needs `BRAVE_SEARCH_KEY`).
-- Cost: about $0.25; hard stop $0.35. Brave's searches fall inside its free monthly credit.
+- Cost: about $0.30; hard stop $0.60 (the harness only starts a turn while a whole worst-case Claude request still fits). Brave's searches fall inside its free monthly credit.
 - Needs: his yes, a Brave Search API key on his PC (one sign-up at api-dashboard.search.brave.com; $5 monthly credit,
   sign-up may ask for a card), and his yes to Brave seeing the search words (never his facts).
 - B is built only if it clears the bar where A missed, by a margin worth the key and the extra code.
@@ -485,7 +485,7 @@ and visible sources only).
 - After step 3: only the close pairs, at most 6, about 3 minutes. Clear-cut ones are judged by GPT and Claude (his 9 Dec rule).
 - Before steps 4 and 5 are built: a yes on More's new behaviour, the status lines and how the source chips look.
 - For the search re-test: arm 1's money is covered by his 9 Dec 15:22 answer ("You can spend all the money you need... test what makes sense"); hard stop $1.30, no new key. Arm 2 only if arm 1 misses: then a
-  separate yes on its money (hard stop $0.35), a Brave key, and Brave seeing his search words (never his facts).
+  separate yes on its money (hard stop $0.60), a Brave key, and Brave seeing his search words (never his facts).
 
 ## 9. One bigger idea
 
