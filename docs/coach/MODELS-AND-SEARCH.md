@@ -16,7 +16,7 @@ for harder questions either raise the effort (up to extra high) or switch to a b
 | Harder questions: more effort or a better model? | **A better model: Opus 5.5 at high** (today's big tier stays, for now) | Sonnet at high effort made the same misses as at medium (9 Nov); Opus is the only setting with positive evidence on big questions | Effort vs model is not measured head to head yet: T1 compares Sonnet high with Opus high (model), Opus medium with Opus high (effort) and Sonnet medium with Opus high (both) on the same questions; only a clear blind win earns a trial (at most $1.40) |
 | Who decides when a question gets more? | **Code first, him second; the model's own flag only once T1 shows it is right** | Code routes plans, cuts, competitions and "why across weeks" today; the existing "More" button can send an everyday answer's question to the big model, so he can ask for more on any answer | The code misses some hard questions; his taps and thumbs show which, and the rules get fixed from them |
 | Web search: when? | **On its own in two cases, his rule (9 Dec):** he asks for it in words, or it's plainly something the Coach can't know (a named product's label, new research, a date or event). A "Look it up" chip only for the unclear middle. Never on questions about his own data | A search turn on the new route is estimated at about $0.015, 5 to 7 times an everyday answer | Some searches he didn't ask for cost money; a daily cap and the spend meter keep it visible |
-| Web search: how, and how fast? | **Claude's own search inside the Coach's one streamed call** (direct route, up to 3 searches, no page fetch). The Coach judges whether the first results are enough and searches again if not (his 9 Dec asks: fast, and properly when needed). Normal questions never search | The old two-call route measured 9.9 s and $0.105 a turn; this one is estimated at first words in 3 to 4.5 s and $0.05 to $0.07 a label search, with no new key, no new company and the least code (GPT, asked blind, picked it too, §10) | Unmeasured until the re-test. If it misses the bar (label answer 7 s, first words 4 s), a fast search service run by the app (Brave) is tested next: faster and cheaper on paper, but a key for him and more code |
+| Web search: how, and how fast? | **Measured 13 Dec, §7: Brave search run by the app, passages into the Coach's one streamed call (route B), up to two searches.** Answers start in about 2.5 to 3 s when he asks (median 2.8 s on the final settings, 3 questions), about 6 s when the Coach decides to search; about $0.02 to $0.05 a search. Earlier pick, kept for the record: **Claude's own search inside the Coach's one streamed call** (direct route, up to 3 searches, no page fetch). The Coach judges whether the first results are enough and searches again if not (his 9 Dec asks: fast, and properly when needed). Normal questions never search | The old two-call route measured 9.9 s and $0.105 a turn; this one is estimated at first words in 3 to 4.5 s and $0.05 to $0.07 a label search, with no new key, no new company and the least code (GPT, asked blind, picked it too, §10) | Unmeasured until the re-test. If it misses the bar (label answer 7 s, first words 4 s), a fast search service run by the app (Brave) is tested next: faster and cheaper on paper, but a key for him and more code |
 | Gemini Neon and GPT 6.2 Sol? | **Later, as blind challengers**, one at a time. A winner gets a week as his everyday Coach (his yes); a tie keeps Sonnet | Neon measured 27 s and $0.083 a reply at high thinking (22 Nov): far too slow for everyday at that setting; Sol was never measured as a Coach | Slower to "many makers", but each maker costs a key, an adapter in the phone and a requalification on every Coach change |
 
 Cost at his likely use (assumed: 30 everyday messages, 2 big questions and 3 to 5 searches a day): about $10 to $16 a
@@ -475,6 +475,51 @@ and visible sources only).
 - Needs: his yes, a Brave Search API key on his PC (one sign-up at api-dashboard.search.brave.com; $5 monthly credit,
   sign-up may ask for a card), and his yes to Brave seeing the search words (never his facts).
 - B is built only if it clears the bar where A missed, by a margin worth the key and the extra code.
+
+*Arm 2 result (13 Dec, his PC, run 1 $0.44 + re-run $0.33 = $0.77; data `docs/research/coach-search-brave-2026-12-09/`).*
+Run 1 stopped at its cap and lost three answers to a harness bug (thinking blocks sent back empty, a tool loop with no
+answer); the re-run after the fix covered those and the case the cap skipped, so all 8 questions and 3 Coach-started
+searches have an answer. Judged by Claude only: the GPT judge was refused both times (OpenAI `billing_not_active`).
+- **First words pass where A failed:** when his words ask for the search, the code's Brave pass takes about 0.6 s and the
+  answer starts streaming at a median of about 2.3 s over the 8 questions (A: 5.8 s; bar 4 s). Seven of 8 started within 5.1 s;
+  the outlier is the mixed question (11.1 s), which searched the same query three times.
+- **Whole label answer about the same:** median 6.4 s (A: 6.0 s; bar 7 s).
+- **Cost halves:** median $0.018 a search turn (A: $0.040); worst $0.084 (the mixed question).
+- **Numbers can be checked:** the app holds the passage text, so every web figure is traced. The only untraced ones
+  (120 and 2.1 g/kg; 40, 300 and 175 g) are his own figures worked out, not invented. A can't do this check at all.
+- **Answers as good, not better:** on the 6 questions that both runs answered at the first try, Claude's own search was
+  equal on 3 and a bit better on 3 (more exact for Rema's chicken, asked which Arla bottle he meant, the 1.62 g/kg
+  breakpoint). Brave's passes are thinner (3 pages, 2,000 tokens). The DM date and the Snickers and EM answers were right
+  and dated; the mixed question logged both puddings with Undo, which is what he asked for.
+- **Fails when the Coach starts the search itself:** with no search words it searched three times in all three cases
+  (one repeated query, one query "dummy"): first words 9 to 13 s, $0.06 to $0.08. A did this path well (it decided
+  correctly 15 of 15 and answered in about 6 s).
+
+**Verdict on arm 2 (Claude's own judgement, 7/10):** Brave wins the case that matters most, him asking for a search:
+the answer starts in about 2 s instead of 6, costs half, and its numbers can be checked. It loses when the Coach starts
+the search itself, because it keeps searching. Three changes go into the harness (run 2): wider passes (5 pages, 4,000
+tokens), a repeated query is refused, and two searches are the most. If run 2 brings Coach-started searches to about
+6 s and $0.04 without hurting the label answers, B is the route; if not, B for searches he asks for and A for the ones
+the Coach starts, which costs a second code path.
+
+*Arm 2, run 2 (13 Dec, his PC, $0.26; Brave test $1.03 in all; data `run2/`):* 3 asked-for searches and the 3 the Coach
+starts itself, with the three changes.
+- **Coach-started searches fixed:** two searches each instead of three, first words (= whole answer) 5.9 to 6.5 s, median
+  6.0 s (run 1: 9 to 13 s; A: about 6 s); $0.050 to $0.055 (run 1: $0.06 to $0.08; A: $0.040 median). Snickers now
+  gives the European 55 g bar (213 kcal, 20 g), the EM answer has the 2027 date and place.
+- **Asked-for searches not hurt:** first words 2.4, 2.8 and 6.9 s (the mixed question was 11.1 s in run 1: no repeat
+  search now); whole 3.3 to 6.9 s; $0.023 to $0.040. All three answered from the first pass. The Arla cup answer lost
+  run 1's loose kcal range and now gives the sources' 124 to 144 kcal.
+- **Every web number traced:** the untraced ones are all his own arithmetic (250 g x 11 to 12 g = 27 to 30 g; 2 x 20 g =
+  40 g; 300 g of skyr = 30 g) or a misread "0,2 %".
+- **Still to fix when built:** one throwaway second query ("x", as run 1's "dummy"); refuse a query under 3 letters
+  without counting it.
+
+**Final verdict (Claude only; GPT refused by OpenAI billing, 8/10):** route B, Brave, for every search. By the rule set
+above, Coach-started searches are now about 6 s and close to $0.04 (a little over, well under the $0.08 bar) and label
+answers didn't suffer, so one route is enough and A is dropped. Against A: answers start about 3 s sooner when he asks,
+cost about the same or less, and the strict number check works; the price is a Brave key (done) and Brave seeing the
+search words. Build order is unchanged (streaming first, then search behind his yes on the feature).
 
 ## 8. What he is asked
 
