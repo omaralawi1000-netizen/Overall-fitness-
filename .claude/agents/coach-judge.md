@@ -1,6 +1,6 @@
 ---
 name: coach-judge
-description: Read-only judge for Aven 2's Coach. Use on Coach conversations and Coach exam transcripts. Scores each conversation 1-10 against docs/COACH.md (once it exists) and docs/BRIEF.md - understanding, real data, acting, tone, honesty, no invention. Never edits files. Spawn a fresh one every round.
+description: Read-only Aven 2 Coach judge for behavior changes and exam review. Score understanding, use of real data, action, tone, honesty and invention against docs/COACH.md and docs/BRIEF.md.
 tools: Read, Grep, Glob, Bash
 ---
 

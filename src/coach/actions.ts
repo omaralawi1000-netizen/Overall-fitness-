@@ -35,8 +35,9 @@ export type Proposal =
   | { name: 'skip_sessions'; from: string; to: string; routine?: string }
   /** a food the person said they ate, with the AI's estimate, stored and shown as an estimate */
   | { name: 'log_food'; food: string; amount: number; unit: FoodUnit; kcal: number; protein: number; meal?: Meal }
-  /** a correction to one of today's entries ("no, 2 eggs"): code scales its nutrients, the AI gives only the new amount */
-  | { name: 'fix_food'; foodId: string; amount: number };
+  /** a correction to one of today's entries ("no, 2 eggs"): code scales its nutrients, the AI gives only the new amount;
+   * `unit` is set by code when the person's whole message was the amount in grams or ml ("it was 150 g") */
+  | { name: 'fix_food'; foodId: string; amount: number; unit?: FoodUnit | 'other' };
 
 export type FoodUnit = Portion['unit'];
 const FOOD_UNITS: readonly FoodUnit[] = ['g', 'ml', 'piece', 'portion'];
@@ -208,11 +209,22 @@ export function check(p: Proposal, mode: Mode, o: { records: AnyRecord[]; now: n
       if (!f) return { ok: false, reason: 'no such food entry' };
       if ((f.day ?? dayKeyAt(f.at, f.tz, settings?.dayStartHour ?? 0)) !== day) return { ok: false, reason: "only today's entries can be corrected here" };
       if (p.amount <= 0 || f.portion.amount <= 0) return { ok: false, reason: 'the new amount must be above 0' };
-      if (p.amount === f.portion.amount) return { ok: false, reason: `that entry is already ${p.amount} ${f.portion.unit}` };
-      const k = p.amount / f.portion.amount;
-      const nutrients = Object.fromEntries(Object.entries(f.nutrients).map(([n, v]) => [n, Math.round((v as number) * k * 10) / 10]));
-      const set = { portion: { ...f.portion, amount: p.amount }, nutrients, ...(f.grams !== undefined ? { grams: Math.round(f.grams * k * 10) / 10 } : {}), ...(f.ml !== undefined ? { ml: Math.round(f.ml * k * 10) / 10 } : {}) };
-      return ok(false, `${da ? 'rettede' : 'changed'} ${f.name} ${fmt(f.portion.amount)} → ${fmt(p.amount)} ${unitWord(f.portion.unit, p.amount, da)}`, [{ op: 'update', id: f.id, set }]);
+      // the person's unit, set by code only when their whole message was the amount ("it was 150 g"); else the entry's own, as
+      // before. Grams or ml scale by the entry's known weight, never as 150 portions (review, 10 Dec: ×150); counts are counts
+      const count = (u?: string) => u === 'piece' || u === 'portion';
+      const unit = !p.unit || (count(p.unit) && count(f.portion.unit)) ? f.portion.unit : p.unit;
+      if (unit === 'other') return { ok: false, reason: `that entry is in ${f.portion.unit}, not in that unit` };
+      const base = unit === f.portion.unit ? f.portion.amount : unit === 'g' ? f.grams : unit === 'ml' ? f.ml : undefined;
+      if (!base || base <= 0) return { ok: false, reason: `that entry is in ${f.portion.unit}, not ${unit}` };
+      if (p.amount === base) return { ok: false, reason: `that entry is already ${p.amount} ${unit}` };
+      const k = p.amount / base;
+      const r1 = (n: number) => Math.round(n * 10) / 10;
+      const nutrients = Object.fromEntries(Object.entries(f.nutrients).map(([n, v]) => [n, r1((v as number) * k)]));
+      // the entry keeps its own unit (1 portion of 200 g said as 300 g is 1.5 portions), so a button in portions still means portions
+      const amount = unit === f.portion.unit ? p.amount : Math.round(f.portion.amount * k * 100) / 100;
+      if (amount <= 0) return { ok: false, reason: `${p.amount} ${unit} is less than a hundredth of that ${f.portion.unit}` };
+      const set = { portion: { ...f.portion, amount }, nutrients, ...(f.grams !== undefined ? { grams: r1(f.grams * k) } : {}), ...(f.ml !== undefined ? { ml: r1(f.ml * k) } : {}) };
+      return ok(false, `${da ? 'rettede' : 'changed'} ${f.name} ${fmt(base)} → ${fmt(p.amount)} ${unitWord(unit, p.amount, da)}`, [{ op: 'update', id: f.id, set }]);
     }
   }
 }
@@ -244,7 +256,7 @@ function verify(c: Extract<Checked, { ok: true }>, e: Engine): boolean {
     case 'move_session': { const plan = r as unknown as Plan | undefined; return !!plan && !plan.deleted && routineOn(plan, p.to) === (op.op === 'update' ? (op.set as Partial<Plan>).overrides?.find((x) => x.date === p.to)?.routineId : undefined) && routineOn(plan, p.from) !== routineOn(plan, p.to); }
     case 'skip_sessions': { const plan = r as unknown as Plan | undefined; const set = op.op === 'update' ? (op.set as Partial<Plan>).cleared ?? [] : []; return !!plan && !plan.deleted && set.every((d) => !routineOn(plan, d)); }
     case 'log_food': return !!r && !r.deleted && (r as unknown as FoodLog).nutrients.kcal === p.kcal;
-    case 'fix_food': return !!r && !r.deleted && (r as unknown as FoodLog).portion.amount === p.amount;
+    case 'fix_food': return !!r && !r.deleted && op.op === 'update' && deepEqual((r as unknown as FoodLog).portion, (op.set as Partial<FoodLog>).portion);
   }
 }
 

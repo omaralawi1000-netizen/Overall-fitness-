@@ -7,12 +7,12 @@
  * {system, turns, schema}, and each provider adapter sends it its own way.
  */
 import type { Engine } from '../engine/engine';
-import { apply, check, didLines, readProposal, type Did, type Proposal } from './actions';
+import { apply, check, didLines, readProposal, type Did, type FoodUnit, type Proposal } from './actions';
 import type { Tier } from './route';
 import { renderFacts, sheetNumbers, type FactSheet } from './facts';
 import { KNOWLEDGE, renderKnowledge, type Guideline } from './knowledge';
 import { LEAN_PLAYBOOK_HEAD, PLAYBOOK_HEAD, pickForConversation, renderPlaybooks, type Playbook } from './playbooks';
-import { aboutFood, asksFor, corrects, fence, gate, saysNotTo, type UntrustedSource } from './untrusted';
+import { aboutFood, asksFor, corrects, fence, gate, numbersIn, saysNotTo, type UntrustedSource } from './untrusted';
 import { newId } from '../engine/util';
 
 /** the charts the app can draw from the fact sheet; the model picks one by name, never writes chart code (rule 3) */
@@ -87,7 +87,7 @@ export const LIGHT_RULES = [
   ACTING_RULES, SHOWING_RULES, SAFETY_RULES, UNTRUSTED_RULE, VOICE_RULE,
 ].join('\n\n');
 
-/** the fallback prompt for a route tier when no brain is named: quick and deep keep the full rulebook (it helps the weaker models), big gets the light one. The app passes rulesForTier/leanCardsForTier from brains.ts instead, which put Haiku on the short rulebook and lean cards (1 Dec). */
+/** the fallback prompt for a route tier when no brain is named: quick and deep keep the full rulebook (it helps the weaker models), big gets the light one. The app passes rulesForTier/leanCardsForTier from brains.ts instead, which put each tier's brain on its own rulebook and cards (since 9 Dec: Sonnet everyday, short rulebook, full cards). */
 export const rulesFor = (tier: Tier | undefined): string => (tier === 'big' ? LIGHT_RULES : COACH_RULES);
 
 /** one exact shape per action: every field it needs is required, so no model has to guess which shared field means what */
@@ -272,6 +272,18 @@ export function unbackedClaims(say: string, did: Proposal['name'][]): string[] {
   return CLAIMS.filter(([re, kinds]) => re.test(say) && !kinds.some((k) => did.includes(k))).map(([re]) => say.match(re)![0].trim());
 }
 
+/**
+ * The unit of a correction whose whole message is the amount ("it was 150 g", "actually 300 ml", "nej, 2 dl"). Only then:
+ * in a longer message the same number can belong to something else ("2 g of sugar per bar"), and the entry's own unit stays.
+ */
+const AMOUNT_ONLY = /^\s*(?:(?:no|nope|actually|wait|sorry|nej|faktisk|vent)[\s,.!:–-]*)?(?:(?:it|that) was|det var)?\s*(?:about|like|ca\.?|cirka)?\s*(\d[\d.,]*)\s*(g|grams?|gram|ml|millilit(?:er|re)s?|kg|dl|cl|l|lit(?:er|re)s?|portions?|portioner|pieces?|stk\.?|styk)\s*[.!]?\s*$/iu;
+function unitSaid(text: string, amount: number): FoodUnit | 'other' | undefined {
+  const m = AMOUNT_ONLY.exec(text);
+  if (!m || !numbersIn(m[1]).some((n) => Math.abs(n - amount) < 0.05)) return undefined;
+  const u = m[2].toLowerCase();
+  return u === 'ml' || u.startsWith('milli') ? 'ml' : u.startsWith('g') ? 'g' : u.startsWith('portion') ? 'portion' : /^(?:piece|stk|styk)/.test(u) ? 'piece' : 'other';
+}
+
 /** a reply that only accepts what was offered: "ja, gør det", "yes, do it", "ok please" */
 const ACCEPT = /^\s*(?:(?:ja|jo|yes|yeah|yep|ok|okay|sure|klart|gerne|fint|do it|gør det|go ahead|kør|apply|please|tak|det)\b[\s,.!]*)+$/iu;
 /** the person's whole message is a yes to the last Apply button ("yes", "ok do it", "ja tak") */
@@ -315,7 +327,12 @@ export async function finishTurn(e: Engine, reply: ModelReply, ctx: { personText
   for (const a of reply.actions) {
     const { how, ...p } = a;
     const agreed = how === 'do' ? accepted.find((o) => o.proposal.name === p.name) : undefined;
-    const proposal = agreed ? agreed.proposal : (p as Proposal);
+    let proposal = agreed ? agreed.proposal : (p as Proposal);
+    // the unit the person said the corrected amount in (offers too, so Apply carries it)
+    if (!agreed && proposal.name === 'fix_food') {
+      const unit = unitSaid(ctx.personText, proposal.amount);
+      if (unit) proposal = { ...proposal, unit };
+    }
     const g = gate(proposal, turn);
     // a rejected "do" leaves the model's text claiming it happened, so it counts as failed for what is shown (Codex, PR #81)
     if (!g.ok) { refused.push(g.reason); if (how === 'do') failed.push({ name: proposal.name, reason: g.reason }); continue; }
@@ -335,9 +352,11 @@ export async function finishTurn(e: Engine, reply: ModelReply, ctx: { personText
   }
   // some changes may have gone through before one failed: then say so, never "nothing was changed" (Codex, PR #81)
   // a "do" that became an Apply button: the text must not say it already happened (Codex, PR #81)
+  // with no button either (its check refused it), the text still must not claim the change
   const notYet = downgraded && unbackedClaims(reply.say, did.map((d) => d.name)).length > 0;
+  const da = ctx.lang === 'da';
   const text = !failed.length
-    ? (notYet ? (ctx.lang === 'da' ? 'Jeg har ikke ændret noget endnu. Tryk på knappen nedenfor, hvis du vil have det.' : "I haven't changed anything yet. Tap the button below if you want it.") : reply.say)
+    ? (notYet ? (offers.length ? (da ? 'Jeg har ikke ændret noget endnu. Tryk på knappen nedenfor, hvis du vil have det.' : "I haven't changed anything yet. Tap the button below if you want it.") : (da ? 'Jeg har ikke ændret noget.' : "I haven't changed anything.")) : reply.say)
     : couldNot(failed, did.length > 0, ctx.lang);
   const doneLine = didLines(did, ctx.lang);
   const chips = (reply.sources ?? []).map((id) => KNOWLEDGE.find((g) => g.id === id)!).map((g) => ({ id: g.id, topic: g.topic, titles: g.sources.map((x) => `${x.title}, ${x.year}`) }));
