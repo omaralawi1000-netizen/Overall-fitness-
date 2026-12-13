@@ -7,3 +7,5 @@ exam/v2/cases-heldout.ts
 # API keys never go in git
 .env
 .env.*
+tools/search-relay/deployed.txt
+tools/search-relay/.wrangler/

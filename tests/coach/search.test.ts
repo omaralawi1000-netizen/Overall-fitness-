@@ -216,3 +216,28 @@ describe('a search turn through the send path', () => {
     expect(r.answer.shown.text).toMatch(/^One shake has 10 g protein \[1\]\. I haven't changed anything yet\. Tap the button below/);
   });
 });
+
+describe('the relay (tools/search-relay/worker.js)', () => {
+  it('passes only the Coach page\'s search on to Brave, with the key from the phone, and adds the CORS headers', async () => {
+    // @ts-expect-error a plain JavaScript Worker, no types
+    const { default: worker } = await import('../../tools/search-relay/worker.js');
+    const W = worker as { fetch: (r: Request) => Promise<Response> };
+    const page = 'https://omaralawi1000-netizen.github.io';
+    const calls: { url: string; key: string | null }[] = [];
+    const real = globalThis.fetch;
+    globalThis.fetch = (async (u: string, init: RequestInit) => { calls.push({ url: String(u), key: new Headers(init.headers).get('x-subscription-token') }); return Response.json({ grounding: { generic: [] } }); }) as typeof fetch;
+    try {
+      const pre = await W.fetch(new Request('https://relay/res/v1/llm/context?q=x', { method: 'OPTIONS', headers: { origin: page } }));
+      expect(pre.status).toBe(204);
+      expect(pre.headers.get('access-control-allow-headers')).toMatch(/x-subscription-token/);
+      const ok = await W.fetch(new Request('https://relay/res/v1/llm/context?q=arla+skyr&country=DK&search_lang=da&extra=1', { headers: { origin: page, 'x-subscription-token': 'BSA-k' } }));
+      expect(ok.status).toBe(200);
+      expect(ok.headers.get('access-control-allow-origin')).toBe(page);
+      expect(calls).toEqual([{ url: 'https://api.search.brave.com/res/v1/llm/context?q=arla+skyr&country=DK&search_lang=da', key: 'BSA-k' }]);
+      expect((await W.fetch(new Request('https://relay/res/v1/llm/context?q=x', { headers: { origin: 'https://evil.example', 'x-subscription-token': 'k' } }))).status).toBe(403);
+      expect((await W.fetch(new Request('https://relay/res/v1/web/search?q=x', { headers: { origin: page, 'x-subscription-token': 'k' } }))).status).toBe(404);
+      expect((await W.fetch(new Request('https://relay/res/v1/llm/context?q=x', { headers: { origin: page } }))).status).toBe(401);
+      expect(calls).toHaveLength(1);
+    } finally { globalThis.fetch = real; }
+  });
+});
