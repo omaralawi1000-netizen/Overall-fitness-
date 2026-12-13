@@ -81,6 +81,11 @@ describe('every web figure is checked against the passages', () => {
     expect(unsupportedNumbers('A 300 g pot has 2000 kcal [1].', label)).toEqual([2000]);
     expect(unsupportedNumbers('It has 1950 mg sodium.', label)).toEqual([1950]);
     expect(unsupportedNumbers('Arla changed the recipe in 2024; it has 61 kcal per 100 g [1].', label)).toEqual([]);
+    // each figure keeps what it measures: a weight backs neither calories nor protein; a table's "Protein: 10 g" backs 10 g protein
+    expect(unsupportedNumbers('100 g is 100 kcal [1].', label)).toEqual([100]);
+    expect(unsupportedNumbers('A 100 g pot has 100 g protein [1].', label)).toEqual([100]);
+    expect(unsupportedNumbers('It has 10 g protein and 61 kcal per 100 g [1].', { ...label, passages: [{ n: 1, url: 'u', title: '', text: 'Energi (kcal) 61\nProtein: 10 g\nper 100 g' }] })).toEqual([]);
+    expect(unsupportedNumbers('Two 200 g pots are 304 kcal [1].', { ...label, passages: [{ n: 1, url: 'u', title: '', text: 'Energi pr. 100 g 320 kJ / 76 kcal' }] })).toEqual([]);
     // English "to" is no count: a doubled figure doesn't hide behind it (Codex, PR #176); the Danish "to kopper" still is
     const skyr = { passages: [{ n: 1, url: 'https://arla.dk', title: '', text: 'Arla Skyr: 61 kcal per 100 g.' }], said: '', sheet: [] };
     expect(unsupportedNumbers('This skyr comes to 122 kcal per 100 g [1].', skyr)).toEqual([122]);
@@ -301,6 +306,17 @@ describe('a search turn through the send path', () => {
     });
     expect(ok.ok && ok.answer.shown.did.map((d) => d.name)).toEqual(['log_food']);
     expect(ok.ok && ok.answer.web?.passages.map((p) => p.url)).toEqual(['https://www.arla.dk/skyr']);
+  });
+
+  it('a serving weight never backs calories: "log 100 g" is no 100 kcal (Codex, PR #176)', async () => {
+    const f = await person();
+    const r = await send(f.e, newTalk(), 'Look up Arla skyr nutrition and log 100 g.', {
+      ask: replyAsk([async () => ({ say: '100 g of Arla Skyr is 100 kcal and 10 g protein [1]. Logged it.', actions: [{ how: 'do', name: 'log_food', food: 'Arla Skyr', amount: 100, unit: 'g', kcal: 100, protein: 10 }] })]),
+      now: f.c.now(), tz: TZ, lang: 'en', search: { searcher: searcher([]), coachLeft: () => 0 },
+    });
+    if (!r.ok) throw new Error(r.error);
+    expect(f.e.allRecords().some((x) => x.kind === 'food')).toBe(false);
+    expect(r.answer.shown.text).not.toMatch(/100 kcal/);
   });
 
   it('a sentence that says a change is done waits until the change is saved (Codex, PR #176)', async () => {

@@ -139,8 +139,9 @@ const NUTRIENT_AFTER = /^\s*(?:of\s+)?(?:protein|fat|fedt|carbs?|kulhydrat\w*|su
 /**
  * Numbers in an answer that neither the passages, the person's own words nor their fact sheet back up (plan §4 step 3):
  * what is left is a figure the Coach made up. Its own arithmetic passes, kept narrow so a made-up figure can't hide in it:
- * a known figure times a count or amount from his words or the answer ("two" puddings, "a 250 g pot"), per 100 g scaled
- * to such an amount, and a sum or difference of two figures the answer itself shows (215 g target − 40 g = 175 g). A
+ * a known figure times a count or amount from his words or the answer ("two" puddings, "a 250 g pot", two 200 g pots), per
+ * 100 g scaled to such an amount, and a sum or difference of two figures the answer itself shows (215 g target − 40 g =
+ * 175 g). Calories and grams of a nutrient are backed only by figures that measure the same thing, never a weight. A
  * round amount the Coach suggests ("300 g skyr") is not a web figure. Times, years, [n] marks and 0 or 1 are left out.
  * Checked on the 19 answers of the Brave test (no false alarm) and on made-up figures (tests/coach/search.test.ts).
  */
@@ -153,28 +154,63 @@ export function unsupportedNumbers(answer: string, o: { passages: Passage[]; sai
     // "to" is the Danish two only in Danish text and before a word ("to kopper"); in English "comes to 122" is no count (Codex, PR #176)
     return words.flatMap((w, i) => (w === 'to' ? (danish && /^\p{L}/u.test(words[i + 1] ?? '') ? [2] : []) : NUMBER_WORDS[w] !== undefined ? [NUMBER_WORDS[w]] : []));
   };
-  const pass = numbersIn(o.passages.map((p) => p.text).join(' '));
-  const said = [...numbersIn(o.said), ...wordNumbers(o.said)];
-  const known = new Set([...pass, ...said, ...o.sheet].map(r));
-  const found = [...text.matchAll(/\d[\d.,]*/g)].map((m) => {
-    const [n] = numbersIn(m[0]);
-    const after = text.slice(m.index! + m[0].length);
-    const unit = /^\s*(?:g|gram|ml)\b/iu.exec(after);
-    // 0, 1 or 0.5 before kcal or "g protein" is a figure too: only small counts are let off (Codex, PR #176)
-    const nutrient = /^\s*(?:kcal|kalorie\w*|calories)/iu.test(after) || (!!unit && NUTRIENT_AFTER.test(after.slice(unit[0].length)));
-    // a year has no unit after it: "2000 kcal" or "2000 mg" is a figure, not a year (Codex, PR #176)
-    const year = Number.isInteger(n) && n >= 1900 && n <= 2100 && !/^\s*(?:k?g|mg|µg|ml|dl|l|kcal|kj|kalorie\w*|calories|gram\w*|%)(?!\p{L})/iu.test(after);
-    return { n, nutrient, year, step: n < 1 ? 0.01 : /[.,]\d$/.test(m[0].replace(/[.,]$/, '')) ? 0.1 : 1, amount: !!unit && n % 50 === 0 && !NUTRIENT_AFTER.test(after.slice(unit[0].length)) };
-  }).filter((x): x is { n: number; nutrient: boolean; year: boolean; step: number; amount: boolean } => x.n !== undefined && (x.n > 1 || x.nutrient) && !x.year);
-  const counts = [...said, ...wordNumbers(text), ...found.filter((x) => x.amount).map((x) => x.n)].filter((k) => k > 0);
-  const scaled = [...pass, ...o.sheet, ...said].flatMap((x) => counts.flatMap((k) => [x * k, (x * k) / 100, x / k]));
+  // every figure keeps what it measures, so a serving weight can't back calories or protein ("log 100 g" is no 100 kcal)
+  const pass = measured(o.passages.map((p) => p.text).join(' \n '));
+  const saidNums = [...measured(o.said), ...wordNumbers(o.said).map((n) => ({ n, kind: 'bare' as Kind }))];
+  const sheet = o.sheet.map((n) => ({ n, kind: 'bare' as Kind }));
+  const said = saidNums.map((x) => x.n);
+  const found = measured(text).map((x) => ({ ...x, step: x.n < 1 ? 0.01 : x.decimal ? 0.1 : 1 }))
+    .filter((x) => (x.n > 1 || x.kind === 'kcal' || x.kind === 'nutrient') && !x.year);
+  const single = [...said, ...wordNumbers(text), ...found.filter((x) => x.amount).map((x) => x.n)].filter((k) => k > 0);
+  // "two 200 g pots" is 400 g: a small count times an amount
+  const counts = [...single, ...single.filter((k) => Number.isInteger(k) && k <= 10).flatMap((k) => single.filter((j) => j >= 10).map((j) => k * j))];
   const near = (n: number, step: number, list: number[]) => list.some((d) => Math.abs(d - n) <= step / 2 + 1e-9);
-  const ok = new Set<number>();
-  for (const x of found) if (x.amount || known.has(r(x.n)) || near(x.n, x.step, scaled)) ok.add(x.n);
-  // a sum or a difference of two figures the answer shows, each already backed: twice, so "215 − 40" can use a derived 40
-  for (let pass2 = 0; pass2 < 2; pass2++) {
-    const shown = [...ok];
-    for (const x of found) if (!ok.has(x.n) && shown.some((a) => shown.some((b) => a !== b && (Math.abs(a - b - x.n) <= x.step / 2 + 1e-9 || Math.abs(a + b - x.n) <= x.step / 2 + 1e-9)))) ok.add(x.n);
+  const ok = new Set<(typeof found)[number]>();
+  for (const x of found) {
+    const base = [...pass, ...sheet, ...saidNums].filter((b) => backs(b.kind, x.kind)).map((b) => b.n);
+    const scaled = base.flatMap((b) => counts.flatMap((k) => [b * k, (b * k) / 100, b / k]));
+    if (x.amount || base.some((b) => r(b) === r(x.n)) || near(x.n, x.step, scaled)) ok.add(x);
   }
-  return [...new Set(found.filter((x) => !ok.has(x.n)).map((x) => x.n))];
+  // a sum or a difference of two figures the answer shows, each already backed and measuring the same thing: twice, so
+  // "215 − 40" can use a derived 40
+  for (let round = 0; round < 2; round++) {
+    const shown = [...ok];
+    for (const x of found) {
+      if (ok.has(x)) continue;
+      const same = shown.filter((a) => group(a.kind) === group(x.kind) || a.kind === 'bare').map((a) => a.n);
+      if (same.some((a) => same.some((b) => a !== b && (Math.abs(a - b - x.n) <= x.step / 2 + 1e-9 || Math.abs(a + b - x.n) <= x.step / 2 + 1e-9)))) ok.add(x);
+    }
+  }
+  return [...new Set(found.filter((x) => !ok.has(x)).map((x) => x.n))];
+}
+
+type Kind = 'kcal' | 'kj' | 'nutrient' | 'weight' | 'other' | 'bare';
+const group = (k: Kind) => (k === 'nutrient' || k === 'weight' ? 'g' : k);
+/** which figures can back a figure: calories only from calories, grams of a nutrient only from grams of a nutrient, never
+ *  from a serving weight; a bare number in a table ("Protein | 10") backs either */
+const backs = (from: Kind, to: Kind) =>
+  to === 'kcal' ? from === 'kcal' || from === 'bare'
+    : to === 'nutrient' ? from === 'nutrient' || from === 'bare'
+      : true;
+const NUTRIENT_BEFORE = /(?:protein|fat|fedt|carbs?|carbohydrates?|kulhydrat\w*|sugars?|sukker\w*|fib(?:er|re)s?|kostfibre|salt|mættede?|saturates?)[\s:|=]{0,4}$/iu;
+const KCAL_BEFORE = /(?:kcal|kalorie\w*|calories|energ(?:i|y))[\s:|=(),]{0,6}$/iu;
+const BASIS_BEFORE = /(?:per|pr\.?|pro|each|\/)\s*$/iu;
+
+/** the numbers in a text with what each one measures, read from the unit after it or the label before it */
+function measured(t: string): { n: number; kind: Kind; amount: boolean; decimal: boolean; year: boolean }[] {
+  return [...t.matchAll(/\d[\d.,]*/g)].flatMap((m) => {
+    const [n] = numbersIn(m[0]);
+    if (n === undefined) return [];
+    const before = t.slice(Math.max(0, m.index! - 40), m.index!);
+    const after = t.slice(m.index! + m[0].length);
+    const unit = /^\s*(?:mg|µg|g|gram\w*|ml|dl|l|kg)(?!\p{L})/iu.exec(after);
+    const nutrientAfter = !!unit && NUTRIENT_AFTER.test(after.slice(unit[0].length));
+    const kind: Kind = /^\s*(?:kcal|kalorie\w*|calories)/iu.test(after) ? 'kcal'
+      : /^\s*kj\b/iu.test(after) ? 'kj'
+        : unit ? (nutrientAfter || (!BASIS_BEFORE.test(before) && NUTRIENT_BEFORE.test(before)) ? 'nutrient' : 'weight')
+          : /^\s*%/u.test(after) ? 'other'
+            : KCAL_BEFORE.test(before) ? 'kcal' : 'bare';
+    const year = Number.isInteger(n) && n >= 1900 && n <= 2100 && kind === 'bare';
+    return [{ n, kind, amount: kind === 'weight' && /^\s*(?:g|gram|ml)\b/iu.test(after) && n % 50 === 0, decimal: /[.,]\d$/.test(m[0].replace(/[.,]$/, '')), year }];
+  });
 }
