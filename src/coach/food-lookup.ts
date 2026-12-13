@@ -32,10 +32,10 @@ const FILLER = new RegExp(`${W0}(?:please|can you|could you|kan du|vil du|search
 export function foodNameFrom(text: string): string | undefined {
   const sentence = text.split(/(?<=[.!?])\s+|\n+/u).find((s) => NUTRIENT.test(s)) ?? text;
   // "the protein in Arla Skyr", "kalorier i havregryn": the food is what follows the first nutrient word's "in", so a
-  // nutrient word in its name stays ("Snickers Hi Protein")
-  const after = new RegExp(`${NUTRIENT.source}[^.!?]*?${W0}(?:in|i|of|af|for)${W1}([^.!?]+)`, 'iu').exec(sentence)?.[1];
+  // nutrient word in its name stays ("Snickers Hi Protein"); a decimal in it stays too ("milk 0.5%": Codex, PR #176)
+  const after = new RegExp(`${NUTRIENT.source}[^.!?]*?${W0}(?:in|i|of|af|for)${W1}((?:[^.!?]|[.,](?=\\d))+)`, 'iu').exec(sentence)?.[1];
   const name = (after ?? sentence.replace(new RegExp(NUTRIENT.source, 'giu'), ' ')).replace(FILLER, ' ').replace(/\d+(?:[.,]\d+)?\s*%?/g, (m) => (/%/.test(m) ? m : ' '))
-    .replace(/[?!.,:;"“”()]/g, ' ').replace(/\s+/g, ' ').trim();
+    .replace(/[?!:;"“”()]|(?<!\d)[.,]|[.,](?!\d)/g, ' ').replace(/\s+/g, ' ').trim();
   return (name.match(/\p{L}/gu) ?? []).length >= 3 ? name : undefined;
 }
 

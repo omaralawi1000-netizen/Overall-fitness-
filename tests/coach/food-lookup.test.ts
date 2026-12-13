@@ -19,6 +19,9 @@ describe('a food\'s figures come from the food database first (13 Dec)', () => {
     expect(foodNameFrom('how many calories in a Snickers Hi Protein bar')).toBe('Snickers Hi Protein');
     expect(foodNameFrom('Hvor meget protein er der i 100 g kyllingebryst?')).toBe('kyllingebryst');
     expect(foodNameFrom('nutrition facts Lindt 70%')).toBe('Lindt 70%');
+    // a decimal fat percentage stays in the name (Codex, PR #176)
+    expect(foodNameFrom('calories in milk 0.5%')).toBe('milk 0.5%');
+    expect(foodNameFrom('Hvor mange kalorier er der i mælk 3,5%?')).toBe('mælk 3,5%');
   });
 
   it('the offline database answers first; a longer name backs off to what it has; online only when it has none', async () => {
@@ -34,6 +37,13 @@ describe('a food\'s figures come from the food database first (13 Dec)', () => {
     const bar = await lookupFoods('Snickers Hi Protein', { fetch: off });
     expect(calls[0]).toMatch(/^https:\/\/search\.openfoodfacts\.org\/search\?q=Snickers%20Hi%20Protein/);
     expect(bar[0]).toMatchObject({ brand: 'snickers', from: 'Open Food Facts, online', per100: { kcal: 376, protein: 37.6 } });
+  });
+
+  it('a stalled Open Food Facts is a miss, not a hang (Codex, PR #176)', async () => {
+    const stall = (() => new Promise(() => {})) as unknown as typeof fetch;
+    const t = Date.now();
+    expect(await lookupFoods('Zqxw Unknown Bar', { fetch: stall, timeoutMs: 50 })).toEqual([]);
+    expect(Date.now() - t).toBeLessThan(2000);
   });
 
   it('the online search skips the old endpoint that now wants an account (503), and says busy on 429', async () => {
