@@ -13,7 +13,7 @@ import { buildFacts, sheetNumbers, withheldNumbers, type FactSheet } from './fac
 import { RISK, route, type Tier } from './route';
 import { askAmountFirst, askedFoodsIn, guard, quotesWithheld, type SlipId } from './slips';
 import { fence, numbersIn, type UntrustedSource } from './untrusted';
-import { asksToSearch, logBacked, queryFrom, refuseQuery, refusesSearch, renderPassages, renumberCites, SEARCH_LIMITS, SEARCH_USD, unsupportedNumbers, type Passage, type Searcher } from './search';
+import { asksToSearch, citedIn, logBacked, queryFrom, refuseQuery, refusesSearch, renderPassages, renumberCites, SEARCH_LIMITS, SEARCH_USD, unsupportedNumbers, type Passage, type Searcher } from './search';
 
 /** One model call. `usd` and `ms` are what it cost and took; no `reply` means it failed and `error` says why. */
 export interface Asked { reply?: ModelReply; error?: string; usd: number; ms: number }
@@ -204,12 +204,14 @@ export async function send(e: Engine, talk: Talk, text: string, o: SendOptions):
   const untrusted = untrustedBefore || searched;
 
   let reply = first1.reply;
-  // a search that found nothing confirms nothing: its figures are checked all the same (Codex, PR #176)
-  const checked = !!web?.searches;
-  if (web && checked) {
-    const bad = unsupportedNumbers(reply.say, { passages: web.passages, said: text, sheet: nums });
-    web.leftOut = bad;
-    reply = backed({ ...reply, say: withoutUnbacked(reply.say, bad, o.lang) }, web.passages, text, nums, o.lang);
+  // the evidence an answer's figures are checked against: this turn's passages when it searched (a search that found
+  // nothing confirms nothing, Codex, PR #176), or the kept sources when a follow-up cites them (Codex, PR #176)
+  const evidence = (r: ModelReply): Passage[] | undefined => (web?.searches ? web.passages : !searched && retained.length && citedIn(r.say).some(has) ? retained : undefined);
+  const check = (r: ModelReply, ev: Passage[]): ModelReply => backed({ ...r, say: withoutUnbacked(r.say, unsupportedNumbers(r.say, { passages: ev, said: text, sheet: nums }), o.lang) }, ev, text, nums, o.lang);
+  const ev1 = evidence(reply);
+  if (ev1) {
+    if (web) web.leftOut = unsupportedNumbers(reply.say, { passages: ev1, said: text, sheet: nums });
+    reply = check(reply, ev1);
   }
   let retryFailed: string | undefined;
   const ctx = checkContext(text, talk.convo, sheet);
@@ -219,7 +221,7 @@ export async function send(e: Engine, talk: Talk, text: string, o: SendOptions):
   const g = await guard(reply.say, ctx, o.lang, async (note) => {
     const again = await o.ask(brain.model, { ...req, turns: req.turns.map((x, i) => (i === req.turns.length - 1 ? { ...x, text: `${x.text}\n\n${note}` } : x)) }, effort);
     usd += again.usd; ms += again.ms;
-    if (again.reply) retryReply = web && checked ? backed({ ...again.reply, say: withoutUnbacked(again.reply.say, unsupportedNumbers(again.reply.say, { passages: web.passages, said: text, sheet: nums }), o.lang) }, web.passages, text, nums, o.lang) : again.reply;
+    if (again.reply) { const ev = evidence(again.reply) ?? ev1; retryReply = ev ? check(again.reply, ev) : again.reply; }
     else retryFailed = again.error ?? 'no reply';
     return retryReply?.say ?? reply.say;
   });

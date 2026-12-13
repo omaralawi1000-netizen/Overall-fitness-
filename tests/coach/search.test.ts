@@ -31,6 +31,10 @@ describe('when his words ask for a search, and what is sent', () => {
     expect(refuseQuery('protein for Jonas', o)).toBe("holds the person's name");
     expect(refuseQuery('is 215 g protein a day too much', o)).toBe("holds the person's own numbers");
     expect(refuseQuery('Arla skyr 200 g protein 2027', o)).toBeUndefined();
+    // a target in the year range is still his number when a unit follows it (Codex, PR #176)
+    const target = { ...o, sheet: [2000, 2024] };
+    expect(refuseQuery('2000 kcal meal plan high protein', target)).toBe("holds the person's own numbers");
+    expect(refuseQuery('protein research 2024', target)).toBeUndefined();
   });
 });
 
@@ -235,6 +239,17 @@ describe('a search turn through the send path', () => {
     // More under the follow-up checks its figures against the kept source, so a right figure stays (Codex, PR #176)
     const m = await more(talk, r.answer, { ask: async () => ({ reply: { say: 'The Arla label gives 10 g protein per 100 g [1].', actions: [] }, usd: 0.01, ms: 5 }), lang: 'en' });
     expect(m.reply?.say).toBe('The Arla label gives 10 g protein per 100 g [1].');
+    // a follow-up that cites the kept source has its figures checked against it, and an unbacked food log is not offered
+    // (Codex, PR #176)
+    const log = await send(f.e, talk, 'Log 100 g of that skyr.', {
+      ask: replyAsk([async () => ({ say: 'Logged 100 g: 250 kcal and 10 g protein [1].', actions: [{ how: 'do', name: 'log_food', food: 'Arla Skyr', amount: 100, unit: 'g', kcal: 250, protein: 10 }] })]),
+      now: f.c.now(), tz: TZ, lang: 'en', search: { searcher: searcher(q), coachLeft: () => 0 },
+    });
+    if (!log.ok) throw new Error(log.error);
+    expect(q.length).toBe(1);
+    expect(log.answer.shown.offers).toEqual([]);
+    expect(log.answer.shown.did).toEqual([]);
+    expect(log.answer.shown.text).not.toMatch(/250/);
     // a mark with no kept source behind it still goes
     const none = await send(f.e, newTalk(), 'Where did that number come from?', {
       ask: replyAsk([async () => ({ say: 'From the label [1].', actions: [] })]), now: f.c.now(), tz: TZ, lang: 'en',

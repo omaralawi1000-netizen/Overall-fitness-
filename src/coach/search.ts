@@ -74,7 +74,8 @@ export function refuseQuery(query: string, o: { done: string[]; name?: string; s
   if (first && first.length > 1 && new RegExp(`${W0}${first.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}${W1}`, 'iu').test(q)) return 'holds the person\'s name';
   const said = new Set(numbersIn(o.said));
   const sheet = new Set(o.sheet);
-  const own = numbersIn(q).filter((n) => sheet.has(n) && !said.has(n) && !(n >= 1900 && n <= 2100) && n >= 10);
+  // a year passes ("protein research 2026"); a figure with a unit after it doesn't, though it looks like one ("2000 kcal") (Codex, PR #176)
+  const own = measured(q).filter((x) => sheet.has(x.n) && !said.has(x.n) && !x.year && x.n >= 10).map((x) => x.n);
   if (own.length) return 'holds the person\'s own numbers';
   return undefined;
 }
