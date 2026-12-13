@@ -81,7 +81,7 @@ export interface SendOptions {
    * Web search (docs/coach/MODELS-AND-SEARCH.md §4, route B): searches when the person's words ask, or when the Coach judges
    * the question is plainly outside what it knows and `coachLeft()` (searches the page's daily cap still allows) is above 0.
    */
-  search?: { searcher: Searcher; coachLeft: () => number; onSearch?: (query: string) => void };
+  search?: { searcher: Searcher; coachLeft: () => number; onSearch?: (query: string, by: 'person' | 'coach') => void };
 }
 
 /**
@@ -147,7 +147,8 @@ export async function send(e: Engine, talk: Talk, text: string, o: SendOptions):
     if (no === 'already searched') return 'Already searched: the passages above are everything for that query. Answer now, or search once with a different query.';
     if (no) return `Not searched (${no}). Search only for the general outside fact, in a few public words.`;
     web.queries.push(query); web.searches++; usd += SEARCH_USD;
-    o.search.onSearch?.(query);
+    // counted where it goes out, so a search still counts when the answer after it fails (Codex, PR #176)
+    o.search.onSearch?.(query, web.by);
     const found = await o.search.searcher(query, lang);
     if (found.error) web.failed = found.error;
     const ps = found.passages.map((p) => ({ ...p, n: web.passages.length + 1 + found.passages.indexOf(p) }));
@@ -178,7 +179,7 @@ export async function send(e: Engine, talk: Talk, text: string, o: SendOptions):
   // a message about pain or a stop sign waits for the live checks before anything shows: a rejected answer never reads first (Codex, PR #176)
   const onSay = o.onSay && !RISK.test(text) && ((s: string) => {
     // a figure FACTS say never to quote stays off the screen while it streams too, not only after the check (Codex, PR #176)
-    const shown = sentences(s, false).filter((x) => !quotesWithheld(x, withheld) && (!web?.passages.length || !unsupportedNumbers(x, { passages: web.passages, said: text, sheet: nums }).length));
+    const shown = sentences(s, false).filter((x) => !quotesWithheld(x, withheld) && (!web?.searches || !unsupportedNumbers(x, { passages: web.passages, said: text, sheet: nums }).length));
     if (shown.length) o.onSay!(web ? renumberCites(shown.join(' '), has).text : shown.join(' '));
   });
   const tools: TurnTools = { ...(onSay ? { onSay } : {}), ...(web ? { search: { note: searchNote(asked, !!first), run: runSearch, left: () => web.searches < (asked ? SEARCH_LIMITS.searches : Math.min(SEARCH_LIMITS.searches, coachAllowed)) && usd < SEARCH_LIMITS.usd } } : {}) };
@@ -196,7 +197,9 @@ export async function send(e: Engine, talk: Talk, text: string, o: SendOptions):
   const untrusted = untrustedBefore || searched;
 
   let reply = first1.reply;
-  if (web && searched) {
+  // a search that found nothing confirms nothing: its figures are checked all the same (Codex, PR #176)
+  const checked = !!web?.searches;
+  if (web && checked) {
     const bad = unsupportedNumbers(reply.say, { passages: web.passages, said: text, sheet: nums });
     web.leftOut = bad;
     reply = backed({ ...reply, say: withoutUnbacked(reply.say, bad, o.lang) }, web.passages, text, nums, o.lang);
@@ -209,7 +212,7 @@ export async function send(e: Engine, talk: Talk, text: string, o: SendOptions):
   const g = await guard(reply.say, ctx, o.lang, async (note) => {
     const again = await o.ask(brain.model, { ...req, turns: req.turns.map((x, i) => (i === req.turns.length - 1 ? { ...x, text: `${x.text}\n\n${note}` } : x)) }, effort);
     usd += again.usd; ms += again.ms;
-    if (again.reply) retryReply = web && searched ? backed({ ...again.reply, say: withoutUnbacked(again.reply.say, unsupportedNumbers(again.reply.say, { passages: web.passages, said: text, sheet: nums }), o.lang) }, web.passages, text, nums, o.lang) : again.reply;
+    if (again.reply) retryReply = web && checked ? backed({ ...again.reply, say: withoutUnbacked(again.reply.say, unsupportedNumbers(again.reply.say, { passages: web.passages, said: text, sheet: nums }), o.lang) }, web.passages, text, nums, o.lang) : again.reply;
     else retryFailed = again.error ?? 'no reply';
     return retryReply?.say ?? reply.say;
   });
@@ -249,16 +252,20 @@ export async function more(talk: Talk, last: Answer, o: Pick<SendOptions, 'ask' 
   const effort = brain.effort ?? 'medium';
   const before = talk.convo.slice(0, -1);
   const req = moreRequest(last.sheet, before, last.shown.text, { voice: o.voice, rules: brainRules(brain), leanCards: brain.cards === 'lean', did: last.shown.did.map((d) => d.label) });
-  const first = await o.ask(brain.model, req, effort);
-  if (!first.reply) return first;
   const asked = before.at(-1)?.role === 'person' ? before.at(-1)!.text : '';
+  // More on a searched answer passes the same figure check against that answer's passages (Codex, PR #176)
+  const nums = sheetNumbers(last.sheet);
+  const fix = (r: ModelReply): ModelReply => (last.web ? backed({ ...r, say: withoutUnbacked(r.say, unsupportedNumbers(r.say, { passages: last.web.passages, said: asked, sheet: nums }), o.lang) }, last.web.passages, asked, nums, o.lang) : r);
+  const got = await o.ask(brain.model, req, effort);
+  if (!got.reply) return got;
+  const first = { ...got, reply: fix(got.reply) };
   let usd = first.usd, ms = first.ms;
   let retryFailed: string | undefined;
   const g = await guard(first.reply.say, checkContext(asked, before.slice(0, -1), last.sheet), o.lang, async (note) => {
     const again = await o.ask(brain.model, { ...req, turns: req.turns.map((x, i) => (i === req.turns.length - 1 ? { ...x, text: `${x.text}\n\n${note}` } : x)) }, effort);
     usd += again.usd; ms += again.ms;
     if (!again.reply) retryFailed = again.error ?? 'no reply';
-    return again.reply?.say ?? first.reply!.say;
+    return again.reply ? fix(again.reply).say : first.reply.say;
   });
   if (retryFailed) return { error: `retry: ${retryFailed}`, usd, ms };
   return { reply: { ...first.reply, say: g.say }, usd, ms };

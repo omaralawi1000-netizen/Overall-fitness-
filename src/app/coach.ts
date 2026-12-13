@@ -298,7 +298,8 @@ async function talkTo(text: string, again?: HTMLElement) {
   };
   const brave = !!SEARCH_RELAY && !!get<string>(K.brave, '');
   let searched = 0;
-  const onSearch = (q: string) => {
+  const onSearch = (q: string, by: 'person' | 'coach') => {
+    countSearches(1, by === 'coach');
     if (live) return;
     const sm = wait.querySelector<HTMLElement>('small')!;
     clearTimeout(still);
@@ -322,7 +323,6 @@ async function talkTo(text: string, again?: HTMLElement) {
   }
   const a = r.answer;
   spend(a.usd, 1);
-  if (a.web) countSearches(a.web.searches, a.web.by === 'coach');
   const m: Msg = { id, role: 'co', text: a.shown.text, at: now(), a: {
     tier: a.tier, model: a.model, said: text, earlier, facts: renderFacts(a.sheet),
     did: a.shown.did.map((d) => ({ actionId: d.actionId, label: d.label })), ...(a.shown.offers[0] ? { offer: a.shown.offers[0] } : {}),

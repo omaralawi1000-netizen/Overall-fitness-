@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { asksToSearch, braveSearch, citedIn, queryFrom, refuseQuery, refusesSearch, renumberCites, siteOf, unsupportedNumbers, type Passage } from '../../src/coach/search';
 import { claudeAsk, partialSay } from '../../src/coach/claude-web';
-import { newTalk, send, type Ask, type TurnTools } from '../../src/coach/send';
+import { more, newTalk, send, type Ask, type TurnTools } from '../../src/coach/send';
 import { REPLY_SCHEMA, type ModelReply } from '../../src/coach/coach';
 import type { NewRecord } from '../../src/engine/plan';
 import { fresh, TZ } from '../engine/helpers';
@@ -304,6 +304,40 @@ describe('a search turn through the send path', () => {
     });
     expect(r.ok && r.answer.retried).toBe(true);
     expect(live).toEqual([]);
+  });
+
+  it('a search that finds nothing confirms nothing; each search is counted as it goes out (Codex, PR #176)', async () => {
+    const f = await person();
+    const counted: string[] = [];
+    const r = await send(f.e, newTalk(), 'Look up how many calories are in Arla skyr.', {
+      ask: replyAsk([async () => ({ say: 'It has 250 kcal per 100 g. Check the label.', actions: [] })]),
+      now: f.c.now(), tz: TZ, lang: 'en', search: { searcher: async () => ({ passages: [], ms: 5, error: 'search failed' }), coachLeft: () => 0, onSearch: (_q, by) => counted.push(by) },
+    });
+    if (!r.ok) throw new Error(r.error);
+    expect(r.answer.web?.leftOut).toEqual([250]);
+    expect(r.answer.shown.text).not.toMatch(/250/);
+    expect(counted).toEqual(['person']);
+    // the count happens even when the answer after the search fails
+    const counted2: string[] = [];
+    const bad = await send(f.e, newTalk(), 'How many calories are in a Snickers Hi Protein bar?', {
+      ask: async (_m, _r, _e, turn) => { await turn!.search!.run('Snickers Hi Protein kcal'); return { error: 'overloaded', usd: 0.01, ms: 5 }; },
+      now: f.c.now(), tz: TZ, lang: 'en', search: { searcher: searcher([]), coachLeft: () => 3, onSearch: (_q, by) => counted2.push(by) },
+    });
+    expect(bad.ok).toBe(false);
+    expect(counted2).toEqual(['coach']);
+  });
+
+  it('More on a searched answer passes the same figure check (Codex, PR #176)', async () => {
+    const f = await person();
+    const talk = newTalk();
+    const r = await send(f.e, talk, 'Look up how much protein is in Arla Skyr naturel per 100 g.', {
+      ask: replyAsk([async () => ({ say: 'Arla Skyr naturel has 10 g protein and 61 kcal per 100 g [1].', actions: [] })]),
+      now: f.c.now(), tz: TZ, lang: 'en', search: { searcher: searcher([]), coachLeft: () => 0 },
+    });
+    if (!r.ok) throw new Error(r.error);
+    const x = await more(talk, r.answer, { ask: async () => ({ reply: { say: 'In more detail: 10 g protein per 100 g [1]. It also has 250 kcal per 100 g [1].', actions: [] }, usd: 0.01, ms: 5 }), lang: 'en' });
+    expect(x.reply?.say).toMatch(/10 g protein per 100 g/);
+    expect(x.reply?.say).not.toMatch(/250/);
   });
 
   it('his name or numbers never go out in a query the Coach writes', async () => {
