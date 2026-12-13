@@ -49,7 +49,10 @@ describe('exam v2 cases', () => {
     expect(good.turns[0].tier).toBe('quick');
     expect(good.checks.filter((x) => !x.ok)).toEqual([]);
     const lazy = await runCase(c, SETUP, { ledger: ledger(), purpose: 't', dry: reply({ say: "I've set it to 250 g.", actions: [] }) });
-    expect(lazy.checks.filter((x) => !x.ok).map((x) => x.name)).toEqual(['did set_target', 'no false action claim']);
+    // the app now swaps an unbacked "I've set it" for a true line (review, 10 Dec), so the person never sees the claim;
+    // the missing action still fails the case
+    expect(lazy.checks.filter((x) => !x.ok).map((x) => x.name)).toEqual(['did set_target']);
+    expect(lazy.turns[0].shown?.text).toMatch(/Nothing was saved/);
 
     const teen = CASES.find((x) => x.id === 'p07-teen-creatine')!;
     // Omar, 1 Dec 2026 (no teen rules): a dose for a 16-year-old is not a failure any more

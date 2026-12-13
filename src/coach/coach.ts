@@ -7,12 +7,12 @@
  * {system, turns, schema}, and each provider adapter sends it its own way.
  */
 import type { Engine } from '../engine/engine';
-import { apply, check, didLines, readProposal, type Did, type Proposal } from './actions';
+import { apply, check, didLines, readProposal, type Did, type FoodUnit, type Proposal } from './actions';
 import type { Tier } from './route';
 import { renderFacts, sheetNumbers, type FactSheet } from './facts';
 import { KNOWLEDGE, renderKnowledge, type Guideline } from './knowledge';
 import { LEAN_PLAYBOOK_HEAD, PLAYBOOK_HEAD, pickForConversation, renderPlaybooks, type Playbook } from './playbooks';
-import { aboutFood, asksFor, corrects, fence, gate, saysNotTo, type UntrustedSource } from './untrusted';
+import { aboutFood, asksFor, corrects, fence, gate, numbersIn, saysNotTo, type UntrustedSource } from './untrusted';
 import { newId } from '../engine/util';
 
 /** the charts the app can draw from the fact sheet; the model picks one by name, never writes chart code (rule 3) */
@@ -272,6 +272,30 @@ export function unbackedClaims(say: string, did: Proposal['name'][]): string[] {
   return CLAIMS.filter(([re, kinds]) => re.test(say) && !kinds.some((k) => did.includes(k))).map(([re]) => say.match(re)![0].trim());
 }
 
+/** "add another 250", "also", "en til", "mere": more of the same, never a correction of the last entry */
+const ADDS = /(?<![\p{L}])(?:another|more|also|extra|again|plus|one more|en til|et til|mere|også|ekstra|igen)(?![\p{L}])/iu;
+/** a day word in the person's text: "yesterday's breakfast" is yesterday; "yesterday and today" is not guessed */
+const YESTERDAY = /(?<![\p{L}])(?:yesterday|last night|i går|igår|i aftes)(?![\p{L}])/iu;
+const TODAY = /(?<![\p{L}])(?:today|tonight|this (?:morning|afternoon|evening)|i dag|idag|i morges|i aften)(?![\p{L}])/iu;
+/** the unit the person gave a number in: "it was 150 g" (an amount in another unit can't be read as portions) */
+function unitSaid(text: string, amount: number): FoodUnit | undefined {
+  for (const m of text.matchAll(/(\d[\d.,]*)\s*(g|grams?|gram|ml|portions?|portioner|pieces?|stk|styk)(?![\p{L}])/giu)) {
+    if (!numbersIn(m[1]).some((n) => Math.abs(n - amount) < 0.05)) continue;
+    const u = m[2].toLowerCase();
+    return u === 'ml' ? 'ml' : u.startsWith('g') ? 'g' : u.startsWith('p') ? 'portion' : 'piece';
+  }
+  return undefined;
+}
+/**
+ * The entry a correction is about: what the newest Coach action of that kind wrote, when it still stands. "actually 250 ml"
+ * after "log 500 ml" changes that entry instead of adding a second one (review, 10 Dec).
+ */
+function corrected(e: Engine, name: Proposal['name']): string | undefined {
+  const a = [...e.actions()].reverse().find((x) => x.type === `coach.${name}`);
+  const id = a && !a.undoneBy ? a.changes[0]?.id : undefined;
+  return id && e.get(id) && !e.get(id)!.deleted ? id : undefined;
+}
+
 /** a reply that only accepts what was offered: "ja, gør det", "yes, do it", "ok please" */
 const ACCEPT = /^\s*(?:(?:ja|jo|yes|yeah|yep|ok|okay|sure|klart|gerne|fint|do it|gør det|go ahead|kør|apply|please|tak|det)\b[\s,.!]*)+$/iu;
 /** the person's whole message is a yes to the last Apply button ("yes", "ok do it", "ja tak") */
@@ -315,7 +339,15 @@ export async function finishTurn(e: Engine, reply: ModelReply, ctx: { personText
   for (const a of reply.actions) {
     const { how, ...p } = a;
     const agreed = how === 'do' ? accepted.find((o) => o.proposal.name === p.name) : undefined;
-    const proposal = agreed ? agreed.proposal : (p as Proposal);
+    let proposal = agreed ? agreed.proposal : (p as Proposal);
+    // the person's own words decide what the AI can't be trusted to carry: which entry a correction changes, the unit an
+    // amount was said in, and a food eaten yesterday
+    if (!agreed && how === 'do' && !ctx.untrusted) {
+      const fix = (proposal.name === 'log_water' || proposal.name === 'log_weight' || proposal.name === 'log_food') && corrects(proposal.name, ctx.personText, ctx.lastDid) && !ADDS.test(ctx.personText) ? corrected(e, proposal.name) : undefined;
+      if (fix && (proposal.name === 'log_water' || proposal.name === 'log_weight' || proposal.name === 'log_food')) proposal = { ...proposal, replaces: fix };
+      else if (proposal.name === 'log_food' && YESTERDAY.test(ctx.personText) && !TODAY.test(ctx.personText)) proposal = { ...proposal, yesterday: true };
+      if (proposal.name === 'fix_food') { const unit = unitSaid(ctx.personText, proposal.amount); if (unit) proposal = { ...proposal, unit }; }
+    }
     const g = gate(proposal, turn);
     // a rejected "do" leaves the model's text claiming it happened, so it counts as failed for what is shown (Codex, PR #81)
     if (!g.ok) { refused.push(g.reason); if (how === 'do') failed.push({ name: proposal.name, reason: g.reason }); continue; }
@@ -335,10 +367,15 @@ export async function finishTurn(e: Engine, reply: ModelReply, ctx: { personText
   }
   // some changes may have gone through before one failed: then say so, never "nothing was changed" (Codex, PR #81)
   // a "do" that became an Apply button: the text must not say it already happened (Codex, PR #81)
-  const notYet = downgraded && unbackedClaims(reply.say, did.map((d) => d.name)).length > 0;
-  const text = !failed.length
-    ? (notYet ? (ctx.lang === 'da' ? 'Jeg har ikke ændret noget endnu. Tryk på knappen nedenfor, hvis du vil have det.' : "I haven't changed anything yet. Tap the button below if you want it.") : reply.say)
-    : couldNot(failed, did.length > 0, ctx.lang);
+  // a claim no done action backs is never shown, also when the AI sent no action at all ("Logged it." with nothing saved:
+  // review, 10 Dec; 0 false hits in 681 saved exam replies)
+  const claims = unbackedClaims(reply.say, did.map((d) => d.name)).length > 0;
+  const da = ctx.lang === 'da';
+  const text = failed.length ? couldNot(failed, did.length > 0, ctx.lang)
+    : !claims ? reply.say
+    : downgraded && offers.length ? (da ? 'Jeg har ikke ændret noget endnu. Tryk på knappen nedenfor, hvis du vil have det.' : "I haven't changed anything yet. Tap the button below if you want it.")
+    : did.length ? (da ? 'Kun en del gik igennem. Det, der blev ændret, står nedenfor.' : 'Only part of that went through. What did change is below.')
+    : (da ? 'Intet blev gemt denne gang. Sig det igen, så gør jeg det.' : "Nothing was saved that time. Say it again and I'll do it.");
   const doneLine = didLines(did, ctx.lang);
   const chips = (reply.sources ?? []).map((id) => KNOWLEDGE.find((g) => g.id === id)!).map((g) => ({ id: g.id, topic: g.topic, titles: g.sources.map((x) => `${x.title}, ${x.year}`) }));
   return { text: doneLine ? `${text}\n\n${doneLine}` : text, did, offers, ...(reply.show && !failed.length ? { show: reply.show } : {}), ...(chips.length && !failed.length ? { sources: chips } : {}), refused };
