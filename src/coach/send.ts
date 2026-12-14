@@ -249,9 +249,9 @@ export async function send(e: Engine, talk: Talk, text: string, o: SendOptions):
   const pool = () => [...retained, ...(web?.passages ?? [])];
   const has = (n: number) => pool().some((p) => p.n === n);
   const cites = !!web || retained.length > 0;
-  // a follow-up that cites the kept sources keeps their numbers, so the next answer's [1] is still the same page (Codex,
-  // PR #176); only a turn that searched numbers its own sources 1, 2…
-  const keepNums = () => !web?.passages.length;
+  // a source keeps its number for the whole talk, so an earlier answer's [1] is still the same page (Codex, PR #176, round
+  // 46); only the talk's first search numbers its sources 1, 2… as cited, when no earlier answer has named any
+  const keepNums = () => !web?.passages.length || retained.length > 0;
   // the food database's figures this turn back an answer as much as the web's do, so a turn that searched and also looked
   // up a food keeps the database's right figures (Codex, PR #176); they carry no number, so they are never a source chip
   const withDb = (ps: Passage[] | undefined): Passage[] | undefined => (ps && dbNotes.length ? [...ps, ...dbNotes.map((text) => ({ n: 0, url: '', title: 'food database', text }))] : ps);

@@ -661,6 +661,15 @@ describe('a search turn through the send path', () => {
     // More checks against the same pool, so the skyr figures stay there too (Codex round 36)
     const m = await more(talk, r.answer, { ask: async () => ({ reply: { say: 'Skyr has 61 kcal and 10 g protein per 100 g, peanut butter 637 kcal and 25 g protein.', actions: [] }, usd: 0.01, ms: 5 }), lang: 'en' });
     expect(m.reply?.say).toMatch(/61 kcal and 10 g protein/);
+    // numbers stay the same for the whole talk: skyr is still [1], peanut butter [2], and a later [1] is skyr (Codex round 46)
+    expect(r.answer.shown.text).toMatch(/637 kcal and 25 g protein per 100 g \[2\].*61 kcal and 10 g protein \[1\]/);
+    const third = await send(f.e, talk, 'And the skyr again?', {
+      ask: replyAsk([async () => ({ say: 'The skyr has 61 kcal and 10 g protein per 100 g [1].', actions: [] })]),
+      now: f.c.now(), tz: TZ, lang: 'en', foods: async () => [], search: { searcher: pb, coachLeft: () => 0 },
+    });
+    if (!third.ok) throw new Error(third.error);
+    expect(third.answer.shown.text).toMatch(/\[1\]/);
+    expect(third.answer.web?.sources.map((p) => p.url)).toEqual(['https://www.arla.dk/skyr']);
   });
 
   it('a follow-up that names a kept source shows its link, with no new search (Codex, PR #176)', async () => {
