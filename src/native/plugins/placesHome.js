@@ -63,6 +63,7 @@ const ANCHORS = {
   mwStart: "  loadTex('sky_mw_eq.jpg', 'linear').then(t => { mwTex = t; }, () => {}); ",
   mwSet: "  if (!mwTex) { try { mwTex = await loadTex('sky_mw_eq.jpg', 'linear'); } catch (e) {} }",
   sunEl: '  inkSunEl = sp.el;',
+  moment: '  EVP = P.prefix; EVU = [M[0], (now - evNow.t0) / 1000, evNow.a, evNow.b];',
   vars: 'let orbitTex = null; let fixed = null;',
 };
 
@@ -984,15 +985,17 @@ function numLayout(o, cur, ok, pl, tx) {
   N.layN++; N.due = 0; N.fast = performance.now() + 1500; N.pend = null;   // a new layout: read at once
   return N;
 }
+// the place the number stands in: during a melt, the one it melts to (the page moves there only at the melt's last frame)
+const numAt = () => (state.fly ? state.fly.to : state.at || 0);
 window.__num = async o => {   // places number (see the app's plugins/placesHome.js)
   const cur = window.__numS;
   if (!o || !o.parts || !o.parts.length) { if (cur) { cur.leaving = true; cur.next = null; } return null; }
   const same = cur && !cur.leaving && cur.o.label === o.label && cur.o.parts.length === o.parts.length && (cur.o.px ?? 168) === (o.px ?? 168)
     && (cur.o.fs ?? 1) === (o.fs ?? 1)
-    && cur.o.parts.every((p, i) => (p.u != null) === (o.parts[i].u != null) && (p.u == null || p.u === o.parts[i].u)) && cur.place === (state.at || 0);
+    && cur.o.parts.every((p, i) => (p.u != null) === (o.parts[i].u != null) && (p.u == null || p.u === o.parts[i].u)) && cur.place === numAt();
   if (cur && !same) { cur.next = o; cur.leaving = true; return null; }   // the old one sinks first, then this one rises
   const ok = await numFaces();
-  const at = (fixed && fixed.place != null ? fixed.place : state.at || 0) % PLACES.length;
+  const at = (fixed && fixed.place != null ? fixed.place : numAt()) % PLACES.length;
   const N = numLayout(o, cur, ok, PLACES[at], ready(at));
   numLift(N, PLACES[at]);
   N.place = at;
@@ -1143,6 +1146,8 @@ function patchPlaces(html) {
       + '\n  else if (!fixed && sp.el > -6 && mwTex && !mwLoading) { gl.deleteTexture(mwTex.t); mwTex = null; }')
     // one load at a time, shared by the frame and the test frames (__set); a picture that fails isn't asked for again
     .replace(ANCHORS.mwSet, () => '  if (!mwTex) { try { await mwLoad(); } catch (e) {} }')
+    // a rare moment (birds, the ice, the ferry, a shooting star) moves fast: drawn at the screen's full rate while it lasts
+    .replace(ANCHORS.moment, () => ANCHORS.moment + ' if (window.__avenBusy) window.__avenBusy(250);')
     .replace(ANCHORS.vars, () => ANCHORS.vars + " let mwLoading = null, mwFailed = false; const mwLoad = () => mwLoading || (mwLoading = loadTex('sky_mw_eq.jpg', 'linear')"
       + '.then(t => { mwLoading = null; if (mwTex) gl.deleteTexture(t.t); else mwTex = t; return mwTex; }, e => { mwLoading = null; throw e; }));');
 }

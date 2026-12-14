@@ -41,6 +41,7 @@ const STUB = [
   '  inkSunEl = sp.el;',
   'let orbitTex = null; let fixed = null;',
   "  if (!mwTex) { try { mwTex = await loadTex('sky_mw_eq.jpg', 'linear'); } catch (e) {} }",
+  '  EVP = P.prefix; EVU = [M[0], (now - evNow.t0) / 1000, evNow.a, evNow.b];',
 ].join('\n');
 
 describe('places home patch', () => {
@@ -55,6 +56,7 @@ describe('places home patch', () => {
     expect(out).toContain('if (!fixed && sp.el < -10 && !mwTex && !mwLoading && !mwFailed)');
     expect(out).toContain('let mwLoading = null, mwFailed = false; const mwLoad = () =>');
     expect(out).toContain('if (!mwTex) { try { await mwLoad(); } catch (e) {} }');
+    expect(out).toContain('evNow.a, evNow.b]; if (window.__avenBusy) window.__avenBusy(250);');
   });
 
   it('adds the number, the frost and their page API', () => {

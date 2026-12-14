@@ -38,8 +38,8 @@ import { FLY_WAIT_MS, listenPictureTouch, MELT_MS, Places, usePictureCovered, ty
 /** The frames are drawn on a 384 × 832 phone; the frost starts at these heights (DESIGN.md 9, the planned frames). */
 const FRAME_H = 832;
 const FROST = { pill: { light: 640, dark: 600 }, none: 90 };
-/** A workout's flight to the next place: where from, and when it began. */
-interface Flight { from: string | null; start: number }
+/** A workout's flight to the next place, and when it began. */
+interface Flight { start: number }
 /** How long the picture holds still after a touch or a return to the home, while the motion on top settles. */
 const HOLD_MS = 600;
 /** The ink over the place, and its glow of the opposite colour (DESIGN.md 4). */
@@ -126,6 +126,7 @@ export function Home() {
   const placesRef = useRef<PlacesHandle>(null);
   const flight = useRef<Flight | null>(null);
   const [place, setPlace] = useState<string | null>(null);
+  const placeNow = useRef<string | null>(null);
   const land = useCallback((name: string | null) => {
     if (!flight.current) return;
     flight.current = null;
@@ -136,7 +137,7 @@ export function Home() {
   // A workout ends: the UI fades out (0.25 s), the place melts to the next one (1.5 s), then the result rises with the new
   // skyline and the line fades in (DESIGN.md 9.4).
   const startFlight = useCallback(() => {
-    const f: Flight = { from: place, start: Date.now() };
+    const f: Flight = { start: Date.now() };
     flight.current = f;
     setFlying(true);
     // the melt names the place it waits for; the next one after that isn't wanted any more. The page waits for that
@@ -145,14 +146,14 @@ export function Home() {
       const p = placesRef.current;
       if (flight.current !== f) { p?.next(false); return; }
       // no picture (it failed and the still one shows): nothing to melt, the result rises at once
-      if (!p) { land(f.from); return; }
+      if (!p) { land(placeNow.current); return; }
       p.fly(f.start + 250 + FLY_WAIT_MS);
     }, 250);
     // the page says where it melts to (onMelted) or that it stays (onStay); this is only for a page that says nothing
-    setTimeout(() => { if (flight.current === f) land(f.from); }, 30000);
-  }, [land, place]);
+    setTimeout(() => { if (flight.current === f) land(placeNow.current); }, 30000);
+  }, [land]);
   // the next place didn't load in time (or a flight was already on its way): the result rises over the same place
-  const onStay = useCallback(() => { const f = flight.current; if (f) land(f.from); }, [land]);
+  const onStay = useCallback(() => { if (flight.current) land(placeNow.current); }, [land]);
   // the melt began: the result rises when it is over, even if the name shown doesn't change (the place it melts to was
   // already standing in for one still loading)
   const onMelted = useCallback((to: string) => {
@@ -163,6 +164,7 @@ export function Home() {
   }, [land]);
   const onPlace = useCallback((name: string) => {
     setPlace(name);
+    placeNow.current = name;
   }, []);
 
   /** a Start waiting for earlier writes to land: a second tap meanwhile does nothing */
@@ -262,6 +264,8 @@ function Page({ shown, undoKind, lang, world, clock, ms, flying, placesRef, onPl
 
   const [up, setUp] = useState(false);
   const [failed, setFailed] = useState(false);
+  // the picture gave up (the still one shows): a melt it was asked for won't answer, so the result rises now
+  useEffect(() => { if (failed) onStay(); }, [failed, onStay]);
   // a page that never lights (no WebGL on this phone) falls back to the still picture, so the ink always has its sky
   // (10 s counted only while the home is in front and the app open: under a tab, the Coach, the open workout or away the
   // page waits on purpose)

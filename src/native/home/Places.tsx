@@ -120,6 +120,8 @@ const HIDE_UI = `(function () {
     if (ms > 0) setTimeout(wake, ms + 5); else wake();
   };
   window.__avenRest = function (fps) { rest = 1000 / fps; };
+  // the page resizes its canvas when the view does, which clears it: drawn again at once, over any hold
+  window.addEventListener('resize', function () { busyUntil = Math.max(busyUntil, performance.now() + 200); wake(); });
   var apply = function () {
     var m = document.createElement('meta');
     m.name = 'viewport'; m.content = 'width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no';
@@ -164,7 +166,7 @@ export const pictureTouch = (from: 'app' | 'tabs' | 'workout', down: boolean) =>
   if (down) fingers.add(from); else fingers.delete(from);
   onTouch?.(fingers.size > 0);
 };
-export const listenPictureTouch = (f: ((down: boolean) => void) | null) => { onTouch = f; };
+export const listenPictureTouch = (f: ((down: boolean) => void) | null) => { onTouch = f; f?.(fingers.size > 0); };
 
 const busy = (ms: number) => `window.__avenBusy && window.__avenBusy(${ms});`;
 const call = (js: string) => `(function () { try { ${js} } catch (e) {} })(); true;`;
