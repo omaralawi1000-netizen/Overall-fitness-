@@ -77,12 +77,25 @@ export function Home() {
   const [flying, setFlying] = useState(false);
 
   // the clock: once a second (the rest timer counts, a story's window opens or passes, "shown once" is marked)
-  useEffect(() => { const t = setInterval(() => setMs(Date.now()), 1000); return () => clearInterval(t); }, []);
+  // On the phone's own time it starts again from the phone's clock when the two part: past 04:00 (a new day, the sample
+  // Thursday again, also after a night away from the app) or when the clocks change.
+  useEffect(() => {
+    const t = setInterval(() => {
+      const now = Date.now(), c = live.current.clock;
+      if (c.real && Math.abs(realNow(now).clock.base - minutes(c, now)) > 1) moveToRef.current(-1);
+      else setMs(now);
+    }, 1000);
+    return () => clearInterval(t);
+  }, []);
   // back in the app: a new visit (a story shown once before stays away)
   useEffect(() => {
     let was = AppState.currentState;
     const sub = AppState.addEventListener('change', (s) => {
-      if (s === 'active' && was !== 'active') { presenter.current.resume(); setMs(Date.now()); }
+      if (s === 'active' && was !== 'active') {
+        const now = Date.now(), c = live.current.clock;
+        if (c.real && Math.abs(realNow(now).clock.base - minutes(c, now)) > 1) moveToRef.current(-1);
+        else { presenter.current.resume(); setMs(now); }
+      }
       was = s;
     });
     return () => sub.remove();
@@ -104,6 +117,16 @@ export function Home() {
     setMs(Date.now());
     setFlying(false);
   }, []);
+  const moveToRef = useRef(moveTo);
+
+  // from the phone's own time, every moment in turn from the one after now, round the day, then back to the phone's time
+  // (stepping from the latest moment before now and stopping at the list's end reached only what lay after now)
+  const leftAt = useRef(0);
+  const next = useCallback(() => {
+    const i = (at + 1) % MOMENTS.length;
+    if (clock.real) { leftAt.current = at; moveTo(i); return; }
+    moveTo(i === (leftAt.current + 1) % MOMENTS.length ? -1 : i);
+  }, [at, clock.real, moveTo]);
 
   const placesRef = useRef<PlacesHandle>(null);
   const flight = useRef<{ from: string | null; start: number; landed?: string } | null>(null);
@@ -159,7 +182,7 @@ export function Home() {
 
   return (
     <Page shown={shown} undoKind={shown.undo ? undos.current.get(shown.undo)?.kind : undefined} lang={lang} world={world} clock={clock} ms={ms} flying={flying} placesRef={placesRef} onPlace={onPlace}
-      onPress={press} onUndo={doUndo} onNext={() => moveTo(!clock.real && at + 1 >= MOMENTS.length ? -1 : (at + 1) % MOMENTS.length)}
+      onPress={press} onUndo={doUndo} onNext={next}
       onLang={() => setShownLang(lang === 'en' ? 'da' : 'en')} />
   );
 }
@@ -172,11 +195,13 @@ function Page({ shown, undoKind, lang, world, clock, ms, flying, placesRef, onPl
   const insets = useSafeAreaInsets();
   const { width, height } = useWindowDimensions();
   const reduced = useReducedMotion();
-  const { tab, stack } = useNav();
+  const { tab, stack, mini } = useNav();
   const onHome = tab === 'home' && !stack.length;
 
   const [up, setUp] = useState(false);
   const [failed, setFailed] = useState(false);
+  // a page that never lights (no WebGL on this phone) falls back to the still picture, so the ink always has its sky
+  useEffect(() => { if (up || failed) return; const t = setTimeout(() => setFailed(true), 10000); return () => clearTimeout(t); }, [up, failed]);
   const hour = hourOf(clock, ms);
   // before the page has measured its own contrast: day glass from 8 to 16, smoked otherwise
   const [pageTone, setPageTone] = useState<Tone | null>(null);
@@ -203,7 +228,8 @@ function Page({ shown, undoKind, lang, world, clock, ms, flying, placesRef, onPl
 
   // the frost reaches as high as the pill needs; without a pill it sits lower
   const hasPill = !!shown.pill && !flying;
-  const frostY = (hasPill ? FROST.pill[tone] : FROST.pill[tone] + FROST.none) / FRAME_H;
+  // a minimised workout's bar sits above the tab bar: the pill rises over it and the frost reaches as much higher
+  const frostY = (hasPill ? FROST.pill[tone] : FROST.pill[tone] + FROST.none) / FRAME_H - (hasPill ? mini / height : 0);
   useEffect(() => { if (up) placesRef.current?.frost(frostY); }, [up, frostY, placesRef]);
   const tintTop = useSharedValue(frostY * height);
   useEffect(() => { tintTop.value = withSpring(frostY * height, springs.calm); }, [frostY, height, tintTop]);
@@ -222,7 +248,7 @@ function Page({ shown, undoKind, lang, world, clock, ms, flying, placesRef, onPl
   const glow = { textShadowColor: o.glow, textShadowRadius: o.glowR, textShadowOffset: { width: 0, height: o.glowY } };
 
   const top = insets.top + 26; // the frames' 66 under a 40 px status bar
-  const pillBottom = insets.bottom + SIZE.tabGap + SIZE.tabBar + 16;
+  const pillBottom = insets.bottom + SIZE.tabGap + SIZE.tabBar + 16 + mini;
   const date = dateLine(clock, ms, lang);
   const w = WORDS[lang];
 
