@@ -368,10 +368,12 @@ export function logBacked(a: { kcal: number; protein: number; amount: number; un
   const hasPct = (t: string, v: number) => [...t.matchAll(/(?<![\d.,])(\d+(?:[.,]\d+)?)\s*%/g)].some((m) => Number(m[1].replace(',', '.')) === v);
   const names = (t: string) => (!food.length || tokens(t).some((x) => food.includes(x))) && pcts.every((v) => hasPct(t, v));
   // a column of a food comparison is about the food its heading names, however few entries the passage has
-  const about = (entry: ReturnType<typeof entries>, text: string, at: number, e: number) => {
+  // and a passage about one food must name the food logged too, in its title or text: peanut butter's page never backs a
+  // skyr log (Codex round 73)
+  const about = (entry: ReturnType<typeof entries>, text: string, at: number, e: number, title = '') => {
     const col = foodColumn(text, at);
     if (col) return names(col.name);
-    return entry.count < 2 || names(entry.text(Math.floor(e / 1000)));
+    return entry.count < 2 ? names(`${title} ${text}`) : names(entry.text(Math.floor(e / 1000)));
   };
   return o.passages.some((p) => {
     const fits = from(p.text);
@@ -379,7 +381,7 @@ export function logBacked(a: { kcal: number; protein: number; amount: number; un
     const entry = entries(p.text, pass);
     // a key's position, for the column it names
     const at = (e: number) => pass.find((x) => key(p.text, entry, x.at) === e)?.at ?? 0;
-    const ok = (e: number) => about(entry, p.text, at(e), e);
+    const ok = (e: number) => about(entry, p.text, at(e), e, p.title);
     const k = fits(a.kcal, 'kcal'), pr = fits(a.protein, 'n:protein');
     if (!k.size || !pr.size) return false;
     if (k.has(-1) && pr.has(-1)) return true;

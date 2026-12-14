@@ -1307,3 +1307,13 @@ describe('Codex round 72', () => {
     expect(unsupportedNumbers('1 kilogram of skyr is 610 kcal [1].', k)).toEqual([]);
   });
 });
+
+describe('Codex round 73', () => {
+  it('a passage about one food backs only that food', () => {
+    const t = { said: '', sheet: [], passages: [{ n: 1, url: 'a', title: '', text: 'Peanut butter: 637 kcal and 25 g protein per 100 g.' }] };
+    expect(logBacked({ food: 'skyr', kcal: 637, protein: 25, amount: 100, unit: 'g' }, t)).toBe(false);
+    expect(logBacked({ food: 'peanut butter', kcal: 637, protein: 25, amount: 100, unit: 'g' }, t)).toBe(true);
+    const titled = { said: '', sheet: [], passages: [{ n: 1, url: 'a', title: 'Arla Skyr nutrition', text: '61 kcal and 10 g protein per 100 g.' }] };
+    expect(logBacked({ food: 'skyr', kcal: 61, protein: 10, amount: 100, unit: 'g' }, titled)).toBe(true);
+  });
+});
