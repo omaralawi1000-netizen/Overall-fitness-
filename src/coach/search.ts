@@ -234,7 +234,8 @@ export function unsupportedNumbers(answer: string, o: { passages: Passage[]; sai
   const unitIn = (x: { kind: Kind; vol: boolean }): Unit => (x.kind === 'weight' ? unitOf(x) : 'any');
   const said = [...measured(o.said).map((x) => ({ k: x.n, u: unitIn(x) })), ...wordNumbers(o.said).map((k) => ({ k, u: 'any' as Unit }))];
   const found = measured(text).map((x) => ({ ...x, step: (x.n < 1 ? 0.01 : x.decimal ? 0.1 : 1) * (x.n ? x.v / x.n : 1) }))
-    .filter((x) => (x.n > 1 || x.kind === 'kcal' || x.kind.startsWith('n:')) && !x.year);
+    // a dose is checked however small: "0.5 g of caffeine" needs its source as much as 200 mg does (Codex round 62)
+    .filter((x) => (x.n > 1 || x.kind === 'kcal' || x.kind.startsWith('n:') || x.dose) && !x.year);
   // an amount in kg or l counts in grams too ("log 1 kg" is 1,000 g)
   const single = [...said, ...measured(o.said).filter((x) => x.grams !== x.n).map((x) => ({ k: x.grams, u: unitIn(x) })), ...wordNumbers(text).map((k) => ({ k, u: 'any' as Unit })), ...found.filter((x) => x.amount).map((x) => ({ k: x.n, u: unitIn(x) })),
     // the answer's own kg and litres of a food in grams and ml too: "a 0.5 kg serving" scales like 500 g; a record of
@@ -252,7 +253,9 @@ export function unsupportedNumbers(answer: string, o: { passages: Passage[]; sai
   for (const x of found) {
     const base = [...pass.filter((b) => backs(b.kind, x.kind, true)), ...[...sheet, ...saidNums].map((b) => ({ ...b, bases, units: baseUnits, serves: [] as number[] }))].filter((b) => backs(b.kind, x.kind));
     const scaled = base.flatMap((b) => [...b.serves.map((c) => b.v / c), ...counts.flatMap(({ k, u }) => [...(u === 'any' ? [b.v * k, b.v / k, ...b.serves.map((c) => (b.v / c) * k)] : []), ...b.bases.flatMap((w, i) => (fits(b.units[i] ?? 'any', u) ? [(b.v * k) / w] : []))])]);
-    if (x.amount || base.some((b) => r(b.v) === r(x.v)) || near(x.v, x.step, scaled)) ok.add(x);
+    // a weight matches in any unit it is written in: 0.2 g is the source's 200 mg
+    const sameWeight = (b: (typeof base)[number]) => x.kind === 'weight' && 'grams' in b && typeof b.grams === 'number' && Math.abs(b.grams - x.grams) <= 1e-9 * Math.max(1, x.grams);
+    if (x.amount || base.some((b) => r(b.v) === r(x.v) || sameWeight(b)) || near(x.v, x.step, scaled)) ok.add(x);
   }
   // a sum or a difference of two figures the answer shows, each already backed and measuring the same thing: twice, so
   // "215 − 40" can use a derived 40
@@ -649,7 +652,7 @@ const isDose = (t: string, at: number, after: string): boolean => {
 
 const AMOUNT_OF_FOOD = /^\s*(?:g|grams?|ml|kg|kilos?|dl|l|lit(?:er|re)s?)\s+(?:(?:of|af)\s+)?(?!(?:per|pr|pro|each|a|an|i|in)\b)\p{L}/iu;
 
-function measured(t: string): { n: number; v: number; kind: Kind; grams: number; vol: boolean; amount: boolean; decimal: boolean; year: boolean; at: number }[] {
+function measured(t: string): { n: number; v: number; kind: Kind; grams: number; vol: boolean; amount: boolean; dose: boolean; decimal: boolean; year: boolean; at: number }[] {
   return [...t.matchAll(/\d[\d.,]*/g)].flatMap((m) => {
     const [n] = numbersIn(m[0]);
     if (n === undefined) return [];
@@ -670,6 +673,6 @@ function measured(t: string): { n: number; v: number; kind: Kind; grams: number;
     const grams = per === 'kg' || per === 'l' ? n * 1000 : per === 'dl' ? n * 100 : per === 'mg' ? n / 1000 : per === 'µg' ? n / 1e6 : n;
     // v is what figures are compared by: a nutrient in grams whatever unit it came in ("10000 mg protein" is 10 g; Codex,
     // PR #176), anything else as written
-    return [{ n, v: kind.startsWith('n:') ? grams : n, kind, grams, vol: /^\s*(?:ml|dl|l)(?!\p{L})/iu.test(after), amount: kind === 'weight' && (/^\s*(?:g|gram|ml)\b/iu.test(after) && n % 50 === 0 || AMOUNT_OF_FOOD.test(after)) && !isDose(t, m.index!, after), decimal: /[.,]\d$/.test(m[0].replace(/[.,]$/, '')), year, at: m.index! }];
+    return [{ n, v: kind.startsWith('n:') ? grams : n, kind, grams, vol: /^\s*(?:ml|dl|l)(?!\p{L})/iu.test(after), amount: kind === 'weight' && (/^\s*(?:g|gram|ml)\b/iu.test(after) && n % 50 === 0 || AMOUNT_OF_FOOD.test(after)) && !isDose(t, m.index!, after), dose: kind === 'weight' && isDose(t, m.index!, after), decimal: /[.,]\d$/.test(m[0].replace(/[.,]$/, '')), year, at: m.index! }];
   });
 }

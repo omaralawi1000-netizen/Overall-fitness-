@@ -1181,3 +1181,13 @@ describe('Codex round 61', () => {
     expect(unsupportedNumbers('200 g of skyr has 122 kcal and 20 g protein [1].', skyr)).toEqual([]);
   });
 });
+
+describe('Codex round 62', () => {
+  it('a dose is checked however small, in any unit', () => {
+    const t = { said: '', sheet: [], passages: [{ n: 1, url: 'a', title: '', text: 'Caffeine dose: 200 mg per day.' }] };
+    expect(unsupportedNumbers('Take 0.5 g of caffeine daily [1].', t)).toEqual([0.5]);
+    expect(unsupportedNumbers('Take 1 g of caffeine daily [1].', t)).toEqual([1]);
+    expect(unsupportedNumbers('Take 200 mg of caffeine daily [1].', t)).toEqual([]);
+    expect(unsupportedNumbers('Take 0.2 g of caffeine daily [1].', t)).toEqual([]);
+  });
+});
