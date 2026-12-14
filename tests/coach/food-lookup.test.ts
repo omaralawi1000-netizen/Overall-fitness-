@@ -29,6 +29,10 @@ describe('a food\'s figures come from the food database first (13 Dec)', () => {
     const skyr = await lookupFoods('Arla Skyr naturel', { fetch: none });
     expect(skyr[0]).toMatchObject({ brand: 'Arla', name: 'skyr', from: 'Open Food Facts, offline pack', per100: { kcal: 65, protein: 11 } });
     expect((await lookupFoods('havregryn', { fetch: none }))[0]).toMatchObject({ from: 'DTU food database', per100: { protein: 13.3 } });
+    // a dropped word that changes the food sends it online instead of giving another food's figures (Codex, PR #176)
+    expect(await lookupFoods('peanut butter powdered', { fetch: none })).toEqual([]);
+    expect(await lookupFoods('chicken breast breaded', { fetch: none })).toEqual([]);
+    expect((await lookupFoods('peanut butter', { fetch: none })).length).toBeGreaterThan(0);
     const calls: string[] = [];
     const off = (async (url: string) => {
       calls.push(url);

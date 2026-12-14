@@ -16,6 +16,9 @@ const fact = (f: Food, from: string): FoodFact => ({
   per100: { kcal: f.per100.kcal, protein: f.per100.protein, fat: f.per100.fat, carbs: f.per100.carbs, sugar: f.per100.sugar, fibre: f.per100.fibre },
 });
 
+/** words that don't change a food's figures, so a match may leave them out */
+const PLAIN = /^(?:naturel|natural|plain|original|classic|almindelig|alm)$/i;
+
 /** a confident offline match scores 0.8 or more (an exact brand + name is 1); typical values only when nothing better */
 const SURE = 0.8;
 
@@ -26,11 +29,18 @@ function offline(name: string) {
 }
 
 export async function lookupFoods(name: string, o: { fetch?: typeof fetch; timeoutMs?: number } = {}): Promise<FoodFact[]> {
-  // "Arla Skyr naturel" finds nothing sure but "Arla Skyr" does: drop a last word at a time, keeping two
+  // "Arla Skyr naturel" finds nothing sure but "Arla Skyr" does: drop a last word at a time, keeping two. A dropped word
+  // must be plain ("naturel") or in the food found: "peanut butter powdered" is never plain peanut butter, it goes online
+  // (Codex, PR #176)
   const words = name.split(' ');
   for (let k = words.length; k >= Math.min(2, words.length); k--) {
-    const pick = offline(words.slice(0, k).join(' '));
+    const dropped = words.slice(k).flatMap((w) => tokens(w));
+    const pick = offline(words.slice(0, k).join(' ')).filter((h) => {
+      const have = tokens(`${h.food.brand ?? ''} ${h.food.name} ${h.food.nameEn ?? ''}`);
+      return dropped.every((t) => PLAIN.test(t) || have.some((x) => x.startsWith(t) || (x.length >= 4 && t.startsWith(x))));
+    });
     if (pick.length) return pick.map((h) => fact(h.food, FROM[h.food.source]));
+    if (dropped.length && offline(words.slice(0, k).join(' ')).length) break;
   }
   // online: only products whose name and brand hold most of the words he used
   const want = tokens(name);

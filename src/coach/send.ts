@@ -220,6 +220,9 @@ export async function send(e: Engine, talk: Talk, text: string, o: SendOptions):
   const pool = () => (web?.passages.length ? web.passages : retained);
   const has = (n: number) => pool().some((p) => p.n === n);
   const cites = !!web || retained.length > 0;
+  // a follow-up that cites the kept sources keeps their numbers, so the next answer's [1] is still the same page (Codex,
+  // PR #176); only a turn that searched numbers its own sources 1, 2…
+  const keepNums = () => !web?.passages.length;
   const withheld = withheldNumbers(sheet);
   // the answer's words as they come: whole sentences, and on a search turn only those whose figures the passages back
   // a message about pain or a stop sign waits for the live checks before anything shows: a rejected answer never reads first
@@ -232,7 +235,7 @@ export async function send(e: Engine, talk: Talk, text: string, o: SendOptions):
     // once the answer cites one (Codex, PR #176)
     const ev = web?.searches ? web.passages : retained.length && citedIn(s).some(has) ? retained : undefined;
     const shown = sentences(s, false).filter((x) => !quotesWithheld(x, withheld) && !unbackedClaims(x, []).length && (!ev || !unsupportedNumbers(x, { passages: ev, said: text, sheet: nums }).length));
-    if (shown.length) o.onSay!(cites ? renumberCites(shown.join(' '), has).text : shown.join(' '));
+    if (shown.length) o.onSay!(cites ? renumberCites(shown.join(' '), has, keepNums()).text : shown.join(' '));
   });
   const tools: TurnTools = { ...(onSay ? { onSay } : {}), ...(web ? { search: { note: searchNote(asked, !!first), run: runSearch, left: () => web.searches < (asked ? SEARCH_LIMITS.searches : Math.min(SEARCH_LIMITS.searches, coachAllowed)) && usd < SEARCH_LIMITS.usd } } : {}) };
   const first1 = await o.ask(brain.model, req, effort, tools);
@@ -289,9 +292,9 @@ export async function send(e: Engine, talk: Talk, text: string, o: SendOptions):
   // these stay in the talk, not every passage
   let cited: Passage[] = [];
   if (cites) {
-    const r = renumberCites(shown.text, has);
+    const r = renumberCites(shown.text, has, keepNums());
     shown.text = r.text;
-    cited = r.order.map((n, i) => ({ ...pool().find((p) => p.n === n)!, n: i + 1 }));
+    cited = r.order.map((n, i) => ({ ...pool().find((p) => p.n === n)!, n: keepNums() ? n : i + 1 }));
     if (web) web.sources = searched ? cited : [];
   }
   const kept = web && searched ? [...talk.convo, { role: 'person' as const, text: withFoods(), untrusted: { source: 'web' as const, text: cited.length ? `Web sources the answer named.\n${renderPassages(cited.map((p) => ({ ...p, text: keptText(p.text, shown.text) })))}` : `Web search (${web.queries.join(', ')}): nothing the answer used.` } }] : convo;

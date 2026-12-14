@@ -379,6 +379,22 @@ describe('a search turn through the send path', () => {
     expect(withoutOfferLine('Press on with the plan.')).toBe('Press on with the plan.');
   });
 
+  it('a follow-up keeps the kept sources\' numbers, so a later [2] is still the same page (Codex, PR #176)', async () => {
+    const f = await person();
+    const talk = newTalk();
+    const two = async () => ({ passages: [{ n: 0, url: 'https://a.dk/deload', title: 'Deload', text: 'A week at lower volume.' }, { n: 0, url: 'https://b.dk/recovery', title: 'Recovery', text: 'Sleep and food matter most.' }], ms: 5 });
+    const o = { now: f.c.now(), tz: TZ, lang: 'en' as const, search: { searcher: two, coachLeft: () => 0 } };
+    await send(f.e, talk, 'Look up the research on deloads.', { ...o, ask: replyAsk([async () => ({ say: 'Take a lighter week [1]. Recovery comes from sleep and food [2].', actions: [] })]) });
+    const r = await send(f.e, talk, 'Tell me more about recovery.', { ...o, ask: replyAsk([async () => ({ say: 'Sleep and food matter most [2].', actions: [] })]) });
+    if (!r.ok) throw new Error(r.error);
+    expect(r.answer.shown.text).toBe('Sleep and food matter most [2].');
+    expect(r.answer.web?.sources.map((p) => [p.n, p.url])).toEqual([[2, 'https://b.dk/recovery']]);
+    expect(talk.sources?.map((p) => [p.n, p.url])).toEqual([[1, 'https://a.dk/deload'], [2, 'https://b.dk/recovery']]);
+    const again = await send(f.e, talk, 'And the deload part?', { ...o, ask: replyAsk([async () => ({ say: 'A lighter week [1].', actions: [] })]) });
+    if (!again.ok) throw new Error(again.error);
+    expect(again.answer.web?.sources.map((p) => p.url)).toEqual(['https://a.dk/deload']);
+  });
+
   it('a follow-up that names a kept source shows its link, with no new search (Codex, PR #176)', async () => {
     const f = await person();
     const q: string[] = [];

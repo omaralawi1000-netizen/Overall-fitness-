@@ -119,13 +119,13 @@ const PLACEHOLDER = /^["'`]?(?:dummy|test(?:ing)?|placeholder|query|search|none|
  * under an answer and never a lone [9]. A mark with no passage behind it is dropped. `order` holds the old numbers, in
  * their new order.
  */
-export function renumberCites(text: string, has: (n: number) => boolean): { text: string; order: number[] } {
+export function renumberCites(text: string, has: (n: number) => boolean, keep = false): { text: string; order: number[] } {
   const order: number[] = [];
   const out = text.replace(/\s?\[(\d{1,2})\]/g, (m, d: string) => {
     const n = Number(d);
     if (!has(n)) return '';
     if (!order.includes(n)) order.push(n);
-    return m.replace(d, String(order.indexOf(n) + 1));
+    return keep ? m : m.replace(d, String(order.indexOf(n) + 1));
   });
   return { text: out, order };
 }
