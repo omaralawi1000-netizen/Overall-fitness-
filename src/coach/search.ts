@@ -152,7 +152,7 @@ const PLACEHOLDER = /^["'`]?(?:dummy|test(?:ing)?|placeholder|query|search|none|
  */
 export function renumberCites(text: string, has: (n: number) => boolean, keep = false): { text: string; order: number[] } {
   const order: number[] = [];
-  const out = text.replace(/\s?\[(\d{1,2})\]/g, (m, d: string) => {
+  const out = text.replace(/\s?\[(\d{1,3})\]/g, (m, d: string) => {
     const n = Number(d);
     if (!has(n)) return '';
     if (!order.includes(n)) order.push(n);
@@ -162,7 +162,7 @@ export function renumberCites(text: string, has: (n: number) => boolean, keep = 
 }
 
 /** "[3]" and "[1][2]" in an answer: which passages it named */
-export const citedIn = (text: string): number[] => [...new Set([...text.matchAll(/\[(\d{1,2})\]/g)].map((m) => Number(m[1])))];
+export const citedIn = (text: string): number[] => [...new Set([...text.matchAll(/\[(\d{1,3})\]/g)].map((m) => Number(m[1])))];
 
 const DANISH_WORDS = /(?<!\p{L})(?:og|er|det|du|har|ikke|på|af|med|jeg|dig|din|dit|til|kan|skal|om)(?!\p{L})/gu;
 const NUMBER_WORDS: Record<string, number> = { two: 2, three: 3, four: 4, five: 5, six: 6, to: 2, tre: 3, fire: 4, fem: 5, seks: 6, half: 0.5, halv: 0.5, both: 2, begge: 2, double: 2, dobbelt: 2 };
@@ -201,7 +201,7 @@ export function unsupportedNumbers(answer: string, o: { passages: Passage[]; sai
   const known = o.passages.flatMap((p) => datesIn(`${p.age ?? ''} ${p.text}`));
   const undated = datesIn(answer).filter((d) => known.some((k) => k.m === d.m && k.d === d.d && (!k.y || !d.y || k.y === d.y)))
     .reduceRight((t, d) => t.slice(0, d.at) + ' '.repeat(d.len) + t.slice(d.at + d.len), answer);
-  const text = undated.replace(/\[\d{1,2}\]/g, ' ').replace(/\b\d{1,2}[:.]\d{2}\b(?!\s*(?:g|kg|kcal|%))/g, ' ');
+  const text = undated.replace(/\[\d{1,3}\]/g, ' ').replace(/\b\d{1,2}[:.]\d{2}\b(?!\s*(?:g|kg|kcal|%))/g, ' ');
   const wordNumbers = (s: string) => {
     const words = [...s.toLowerCase().matchAll(/\p{L}+|\d+/gu)].map((m) => m[0]);
     const danish = (s.toLowerCase().match(DANISH_WORDS) ?? []).length >= 2;
@@ -228,7 +228,9 @@ export function unsupportedNumbers(answer: string, o: { passages: Passage[]; sai
   });
   const saidNums = [...measured(o.said), ...wordNumbers(o.said).map((n) => ({ n, v: n, kind: 'bare' as Kind }))];
   const sheet = o.sheet.map((n) => ({ n, v: n, kind: 'bare' as Kind }));
-  // each amount keeps its unit, so a figure per 100 ml never scales to 200 g of oil (Codex round 57); a bare count fits any
+  // each amount keeps its unit, so a figure per 100 ml never scales to 200 g of oil (Codex round 57); a bare count fits any,
+  // and only a bare count multiplies or divides a figure directly: a weight scales through the figure's weight basis, so
+  // "2 g of skyr" is never twice 61 kcal (Codex round 59)
   const unitIn = (x: { kind: Kind; vol: boolean }): Unit => (x.kind === 'weight' ? unitOf(x) : 'any');
   const said = [...measured(o.said).map((x) => ({ k: x.n, u: unitIn(x) })), ...wordNumbers(o.said).map((k) => ({ k, u: 'any' as Unit }))];
   const found = measured(text).map((x) => ({ ...x, step: (x.n < 1 ? 0.01 : x.decimal ? 0.1 : 1) * (x.n ? x.v / x.n : 1) }))
@@ -246,7 +248,7 @@ export function unsupportedNumbers(answer: string, o: { passages: Passage[]; sai
   const ok = new Set<(typeof found)[number]>();
   for (const x of found) {
     const base = [...pass.filter((b) => backs(b.kind, x.kind, true)), ...[...sheet, ...saidNums].map((b) => ({ ...b, bases, units: baseUnits, serves: [] as number[] }))].filter((b) => backs(b.kind, x.kind));
-    const scaled = base.flatMap((b) => [...b.serves.map((c) => b.v / c), ...counts.flatMap(({ k, u }) => [b.v * k, b.v / k, ...b.bases.flatMap((w, i) => (fits(b.units[i] ?? 'any', u) ? [(b.v * k) / w] : [])), ...b.serves.map((c) => (b.v / c) * k)])]);
+    const scaled = base.flatMap((b) => [...b.serves.map((c) => b.v / c), ...counts.flatMap(({ k, u }) => [...(u === 'any' ? [b.v * k, b.v / k, ...b.serves.map((c) => (b.v / c) * k)] : []), ...b.bases.flatMap((w, i) => (fits(b.units[i] ?? 'any', u) ? [(b.v * k) / w] : []))])]);
     if (x.amount || base.some((b) => r(b.v) === r(x.v)) || near(x.v, x.step, scaled)) ok.add(x);
   }
   // a sum or a difference of two figures the answer shows, each already backed and measuring the same thing: twice, so
@@ -525,7 +527,7 @@ export function keptText(passage: string, answer: string, cap = 1500): string {
     for (const w of [r, 60]) { const next = merge([...merged, clip(i, w)]); if (size(next) <= cap) { merged = next; return; } }
   };
   // the answer's figures, the rarest on the page first: a figure the page names once is the one that matters
-  const hits = measured(answer.replace(/\[\d{1,2}\]/g, ' ')).filter((x) => x.n > 0 && x.n !== 1).map(({ n }) => {
+  const hits = measured(answer.replace(/\[\d{1,3}\]/g, ' ')).filter((x) => x.n > 0 && x.n !== 1).map(({ n }) => {
     const forms = [...new Set([String(n), String(n).replace('.', ',')])].map((f) => f.replace('.', '\\.'));
     return [...passage.matchAll(new RegExp(`(?<![\\d.,])(?:${forms.join('|')})(?!\\d|[.,]\\d)`, 'g'))].map((m) => m.index!);
   }).sort((a, b) => a.length - b.length);
@@ -560,11 +562,12 @@ const joins = (a: Kind, x: Kind) => a === x || a === 'bare' || x === 'bare'
 const nutrientName = (w: string): string => {
   const x = /\p{L}+/u.exec(w.toLowerCase())?.[0] ?? '';
   return /^(?:mætte|saturat)/.test(x) ? 'saturated' : /^(?:fat|fedt)/.test(x) ? 'fat' : /^(?:carb|kulhydrat)/.test(x) ? 'carbs'
-    : /^(?:sugar|sukker)/.test(x) ? 'sugar' : /^(?:fib|kostfib)/.test(x) ? 'fibre' : x;
+    : /^(?:sugar|sukker)/.test(x) ? 'sugar' : /^(?:fib|kostfib)/.test(x) ? 'fibre' : /^protein/.test(x) ? 'protein' : x;
 };
 // a table label right before the figure, with an optional basis between ("Protein pr. 100 g 10 gram", the Arla label),
 // markdown bold included ("**Calories**: 250")
-const NUTRIENT_BEFORE = /(?:(?:mættede?|saturated)\s+(?:fedt\w*|fat)|protein|fat|fedt|carbs?|carbohydrates?|kulhydrat\w*|sugars?|sukker\w*|fib(?:er|re)s?|kostfibre|salt|mættede?|saturates?)(?:\s+(?:pr\.?|per|pro)\s*100\s*(?:g|gram|ml))?(?:\s*\((?:g|gram)\))?[\s:|=*]{0,6}$/iu;
+// plurals too: Open Food Facts writes "Proteins 18 g" (Codex round 59 found that row was never read as protein)
+const NUTRIENT_BEFORE = /(?:(?:mættede?|saturated)\s+(?:fedt\w*|fat)|proteins?|fats?|fedt|carbs?|carbohydrates?|kulhydrat\w*|sugars?|sukker\w*|fib(?:er|re)s?|kostfibre|salt|mættede?|saturates?)(?:\s+(?:pr\.?|per|pro)\s*100\s*(?:g|gram|ml))?(?:\s*\((?:g|gram)\))?[\s:|=*]{0,6}$/iu;
 const KCAL_BEFORE = /(?:kcal|kalorie\w*|calories|energ(?:i|y))[\s:|=(),*]{0,8}$/iu;
 const BASIS_BEFORE = /(?:per|pr\.?|pro|each|\/)\s*$/iu;
 

@@ -138,9 +138,9 @@ function countSearches(n: number, coach: boolean) {
   put(K.searches, { m: s.m.m, n: s.m.n + n, d: today(), coach: s.d + (coach ? n : 0) });
 }
 /** [3] in an answer: a small number that matches its source below */
-const cites = (html: string) => html.replace(/\[(\d{1,2})\]/g, '<sup class="cite">$1</sup>');
+const cites = (html: string) => html.replace(/\[(\d{1,3})\]/g, '<sup class="cite">$1</sup>');
 /** "100 g [1]." reads "100 g¹.": the mark sits on the word before it */
-const tight = (text: string) => text.replace(/[ \t]+(\[\d{1,2}\])/g, '$1');
+const tight = (text: string) => text.replace(/[ \t]+(\[\d{1,3}\])/g, '$1');
 
 // ── the greeting: the time of day and their name, if the data has one ──
 function hello() {

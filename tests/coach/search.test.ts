@@ -1138,3 +1138,21 @@ describe('Codex round 58', () => {
     expect(unsupportedNumbers('One piece has 62 kcal and 4 g protein [1].', head)).toEqual([]);
   });
 });
+
+describe('Codex round 59', () => {
+  it('a weight in the answer scales only through the figure’s weight basis', () => {
+    const t = { said: '', sheet: [], passages: [{ n: 1, url: 'a', title: '', text: 'Skyr: 61 kcal and 10 g protein per 100 g.' }] };
+    expect(unsupportedNumbers('2 g of skyr has 122 kcal and 20 g protein [1].', t)).toEqual([122, 20]);
+    expect(unsupportedNumbers('200 g of skyr has 122 kcal and 20 g protein [1].', t)).toEqual([]);
+    expect(unsupportedNumbers('Two pots of 200 g have 244 kcal [1].', t)).toEqual([]);
+    // a plural label is still the nutrient: "Proteins 18 g" backs 18 g protein
+    const off = { said: '', sheet: [], passages: [{ n: 1, url: 'a', title: '', text: 'Nutrition facts for 100 g: Energy 99 kcal, Proteins 18 g.' }] };
+    expect(unsupportedNumbers('It has 99 kcal and 18 g protein [1].', off)).toEqual([]);
+  });
+  it('source numbers past 99 are read, kept and shown', () => {
+    expect(citedIn('Rest more [100], deload [101].')).toEqual([100, 101]);
+    expect(renumberCites('Rest more [100].', (n) => n === 100, true)).toEqual({ text: 'Rest more [100].', order: [100] });
+    const t = { said: '', sheet: [], passages: [{ n: 100, url: 'a', title: '', text: 'Skyr: 61 kcal per 100 g.' }] };
+    expect(unsupportedNumbers('100 g of skyr has 61 kcal [100].', t)).toEqual([]);
+  });
+});

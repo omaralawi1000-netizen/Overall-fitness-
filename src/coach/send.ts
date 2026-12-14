@@ -148,7 +148,7 @@ function withoutUnbacked(say: string, bad: number[], lang: 'en' | 'da'): string 
   const note = lang === 'da' ? 'Et tal kunne jeg ikke bekræfte i kilderne, så det er udeladt.' : "I couldn't confirm one figure in the sources, so I left it out.";
   return kept ? `${kept}${kept.includes('\n') ? '\n\n' : ' '}${note}` : note;
 }
-const unsupportedIn = (sentence: string, bad: number[]) => numbersIn(sentence.replace(/\[\d{1,2}\]/g, ' ')).some((n) => bad.includes(n));
+const unsupportedIn = (sentence: string, bad: number[]) => numbersIn(sentence.replace(/\[\d{1,3}\]/g, ' ')).some((n) => bad.includes(n));
 
 /**
  * Send one message. On success the talk is updated (the person's turn and the Coach's reply are added); on a failed call
