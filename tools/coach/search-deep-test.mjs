@@ -108,7 +108,7 @@ async function claude(body, t0) {
       else if (ev.type === 'message_delta') { if (ev.usage) usage = { ...usage, ...ev.usage }; stop = ev.delta?.stop_reason ?? stop; }
       else if (ev.type === 'content_block_start') {
         const cb = ev.content_block;
-        blocks[ev.index] = cb.type === 'tool_use' ? { ...cb, input: '' } : { ...cb };
+        blocks[ev.index] = cb.type === 'tool_use' || cb.type === 'server_tool_use' ? { ...cb, input: '' } : { ...cb };
         if (cb.type === 'server_tool_use') searches++;
         if (cb.type === 'web_search_tool_result') { lastResult = Date.now() - t0; for (const r of cb.content ?? []) if (r.url) urls.push(r.url); }
       } else if (ev.type === 'content_block_delta') {
@@ -120,7 +120,7 @@ async function claude(body, t0) {
         else if (d.type === 'citations_delta') { (b.citations ??= []).push(d.citation); if (d.citation.cited_text) cited.push({ url: d.citation.url, text: d.citation.cited_text }); }
       } else if (ev.type === 'content_block_stop') {
         const b = blocks[ev.index];
-        if (b?.type === 'tool_use') { try { b.input = JSON.parse(b.input || '{}'); } catch { b.input = {}; } toolDone = Date.now() - t0; }
+        if (b?.type === 'tool_use' || b?.type === 'server_tool_use') { try { b.input = JSON.parse(b.input || '{}'); } catch { b.input = {}; } if (b.type === 'tool_use') toolDone = Date.now() - t0; }
       } else if (ev.type === 'error') throw new Error(`Claude stream: ${JSON.stringify(ev.error)}`);
     }
   }
@@ -268,11 +268,20 @@ async function clientRoute(k, q, shared) {
 async function claudeSearch(q, maxUses, effort, thinking) {
   const t0 = Date.now();
   const before = spent;
-  const r = await claude({
+  const body = {
     model: SONNET, max_tokens: 2000, system: `${COACH}\n\nYou can search the web. ${WHEN} Name the source as [n] or by name right after a claim from it; if you can't confirm something, say so plainly.`, output_config: { effort }, ...(thinking ? { thinking } : {}),
     tools: [{ type: 'web_search_20260318', name: 'web_search', max_uses: maxUses, allowed_callers: ['direct'], user_location: { type: 'approximate', country: 'DK', timezone: 'Europe/Copenhagen' } }],
     messages: [...(q.before ?? []), { role: 'user', content: q.text }],
-  }, t0);
+  };
+  let r = await claude(body, t0);
+  // a long server search can pause the turn (stop_reason pause_turn): the paused content goes back unchanged so Claude
+  // finishes it, each page billed as it comes (spent), at most 3 continuations, as exam/providers.ts (Codex round 42)
+  for (let n = 0; r.stop === 'pause_turn'; n++) {
+    if (n >= 3) throw new Error('the web search was still paused after 3 continuations');
+    body.messages = [...body.messages, { role: 'assistant', content: r.content }];
+    const next = await claude(body, t0);
+    r = { ...next, text: r.text + next.text, first: r.first ?? next.first, searches: r.searches + next.searches, lastResult: next.lastResult ?? r.lastResult, urls: [...r.urls, ...next.urls], cited: [...r.cited, ...next.cited], inTokens: (r.inTokens ?? 0) + (next.inTokens ?? 0), outTokens: (r.outTokens ?? 0) + (next.outTokens ?? 0), textDeltas: r.textDeltas + next.textDeltas, thinkStart: r.thinkStart ?? next.thinkStart, lastText: next.lastText ?? r.lastText };
+  }
   return { r, searches: r.searches, findMs: r.lastResult, queries: [], passages: r.cited.map((c) => ({ url: c.url, title: '', text: c.text })), usd: spent - before, sources: [...new Set(r.urls)].slice(0, 8) };
 }
 

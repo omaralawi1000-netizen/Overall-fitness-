@@ -222,3 +222,15 @@ describe('Codex round 32: a fat percentage', () => {
     expect((await again('Greek yoghurt 0%', { fetch: off })).map((f) => f.per100.fat)).toEqual([0.2]);
   });
 });
+
+describe('Codex round 42: a match of another kind of food', () => {
+  it('"sugar free chocolate" is never chocolate ice cream; the lookup goes on', async () => {
+    const none = (async () => { throw new Error('no network in this test'); }) as unknown as typeof fetch;
+    for (const f of await lookupFoods('sugar free chocolate', { fetch: none })) expect(f.name).not.toMatch(/is\b|ice/i);
+    // ice cream he names still finds ice cream, offline
+    expect((await lookupFoods('chokoladeis', { offlineOnly: true })).length).toBeGreaterThan(0);
+    expect((await lookupFoods('chocolate ice cream', { offlineOnly: true }))[0].name).toMatch(/is/i);
+    // plain chocolate still finds chocolate
+    expect((await lookupFoods('dark chocolate', { offlineOnly: true }))[0].name).toMatch(/chokolade/i);
+  });
+});

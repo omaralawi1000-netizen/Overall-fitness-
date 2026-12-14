@@ -48,6 +48,29 @@ function fatOk(asked: string, f: Food): boolean {
   return g !== undefined && Math.abs(g - p) <= 0.5 + p * 0.15;
 }
 
+/**
+ * Words that make a food a different kind of food: "sugar free chocolate" is never "Chokoladeis, sukkerfri" (chocolate
+ * ice cream), "chocolate" never a chocolate drink (Codex, PR #176). A sure offline match carrying one he didn't say is
+ * dropped, so the lookup goes on (online, then the web). English words, Danish words, and Danish compounds that end in
+ * the Danish word ("chokoladeis", "proteinbar").
+ */
+const KINDS: [string[], string[]][] = [
+  [['ice'], ['is', 'iskrem', 'flodeis']], [['drink', 'beverage'], ['drik', 'drikke']], [['juice'], ['juice', 'saft']],
+  [['sauce'], ['sovs', 'sauce']], [['cake'], ['kage']], [['cookie', 'biscuit'], ['kiks', 'smakage']], [['bar'], ['bar']],
+  [['spread'], ['smorepalaeg']], [['pudding'], ['budding']], [['powder'], ['pulver']], [['soup'], ['suppe']],
+  [['shake', 'smoothie'], ['shake', 'smoothie']], [['cereal'], ['morgenmad']],
+];
+const wordsOf = (s: string) => sfold(s).split(' ').filter(Boolean);
+function hasKind(ws: string[], [en, da]: [string[], string[]]): boolean {
+  return ws.some((w) => en.some((e) => w === e || w === `${e}s`)
+    || da.some((d) => w === d || (w.length >= d.length + 4 && w.endsWith(d))));
+}
+function sameKind(asked: string, f: Food): boolean {
+  const said = wordsOf(asked);
+  const has = wordsOf(`${f.name} ${f.nameEn ?? ''}`);
+  return KINDS.every((k) => !hasKind(has, k) || hasKind(said, k));
+}
+
 export async function lookupFoods(name: string, o: { fetch?: typeof fetch; timeoutMs?: number; offlineOnly?: boolean } = {}): Promise<FoodFact[]> {
   // "Arla Skyr naturel" finds nothing sure but "Arla Skyr" does: drop a last word at a time, keeping two. A dropped word
   // must be plain ("naturel") or in the food found: "peanut butter powdered" is never plain peanut butter, it goes online
@@ -55,7 +78,7 @@ export async function lookupFoods(name: string, o: { fetch?: typeof fetch; timeo
   const words = name.split(' ');
   for (let k = words.length; k >= Math.min(2, words.length); k--) {
     const dropped = words.slice(k).flatMap((w) => tokens(w));
-    const pick = offline(words.slice(0, k).join(' ')).filter((h) => fatOk(name, h.food)).filter((h) => {
+    const pick = offline(words.slice(0, k).join(' ')).filter((h) => fatOk(name, h.food) && sameKind(name, h.food)).filter((h) => {
       const have = tokens(`${h.food.brand ?? ''} ${h.food.name} ${h.food.nameEn ?? ''}`);
       return dropped.every((t) => PLAIN.test(t) || have.some((x) => x.startsWith(t) || (x.length >= 4 && t.startsWith(x))));
     });

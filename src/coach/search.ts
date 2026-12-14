@@ -477,6 +477,9 @@ function withBases(t: string): (ReturnType<typeof measured>[number] & { bases: n
       }
       return { ...x, bases: heads, units: hu, perWeight: true };
     }
+    // a figure whose own sentence names its serving ("One egg (50 g) contains 72 kcal") is per that serving, never per
+    // the "per 100 g" another food's sentence gives (Codex round 42)
+    if ([...t.slice(a + 1, b).matchAll(SERVING)].length) return { ...x, bases: [], units: [], perWeight: false };
     return { ...x, bases: fallback, units: fallUnits, perWeight: pagePer.length > 0 };
   }).flatMap((x) => (x.kind === 'kj' ? [x, { ...x, kind: 'kcal' as Kind, v: x.v / KJ_PER_KCAL }] : [x]));
 }
