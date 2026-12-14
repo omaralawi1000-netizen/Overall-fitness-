@@ -15,7 +15,8 @@ export interface FoodFact {
   per100: { kcal?: number; protein?: number; fat?: number; carbs?: number; sugar?: number; fibre?: number };
 }
 /** the page's (or phone's) food lookup: the database, then Open Food Facts online; none when neither has it */
-export type FoodLookup = (name: string) => Promise<FoodFact[]>;
+/** `offlineOnly` when he said not to search online: the bundled data still answers, Open Food Facts is not asked */
+export type FoodLookup = (name: string, o?: { offlineOnly?: boolean }) => Promise<FoodFact[]>;
 
 const W0 = '(?<![\\p{L}\\p{N}_])', W1 = '(?![\\p{L}\\p{N}_])';
 /** a food's own figures: what it holds per 100 g, a serving or a pack */

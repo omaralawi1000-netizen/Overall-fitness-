@@ -298,6 +298,11 @@ describe('a search turn through the send path', () => {
     const keptR = keptText(repeats, 'It has 61 kcal and 10 g protein per 100 g [1].');
     expect(keptR).toMatch(/61 kcal and 10 g protein per 100 g/);
     expect(keptR.length).toBeLessThan(1600);
+    // the basis a page gives its figures per stays with them, however far apart (Codex, PR #176)
+    const per200 = `Brand page. ${'About the brand and its farms. '.repeat(15)}Nutrition per 200 g. ${'Other text about the brand and its farms. '.repeat(60)}A pot: 122 kcal and 20 g protein.`;
+    const keptB = keptText(per200, 'A pot has 122 kcal and 20 g protein [1].');
+    expect(keptB).toMatch(/per 200 g/);
+    expect(unsupportedNumbers('100 g contains 61 kcal and 10 g protein [1].', { passages: [{ n: 1, url: 'u', title: '', text: keptB }], said: '', sheet: [] })).toEqual([]);
     // through the send path: a follow-up may cite the kept figure, and the Coach is told to reuse kept sources
     const f = await person();
     const talk = newTalk();

@@ -9,4 +9,10 @@ describe('an online product must have every word that changes the food (Codex, P
     expect(await lookupFoods('vegan chicken nuggets', { fetch: plain('Chicken nuggets') })).toEqual([]);
     expect((await lookupFoods('vegan chicken nuggets', { fetch: plain('Vegan chicken nuggets') })).length).toBe(1);
   });
+  it('"don\'t search online" asks nothing outside the phone (Codex, PR #176)', async () => {
+    let calls = 0;
+    const count = (async () => { calls++; return { status: 200, json: async () => ({ hits: [] }) }; }) as unknown as typeof fetch;
+    expect(await lookupFoods('Zqxw bar', { fetch: count, offlineOnly: true })).toEqual([]);
+    expect(calls).toBe(0);
+  });
 });

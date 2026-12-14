@@ -312,7 +312,7 @@ async function talkTo(text: string, again?: HTMLElement) {
     r = await send(e, talk, text, { ask, now: now(), tz: tz(), lang: LANG, onTier, onSay,
       ...(brave ? { search: { searcher, coachLeft: () => Math.max(0, COACH_SEARCHES_A_DAY - searches().d), onSearch } } : {}),
       // the food database loads only when a food question comes (it is large)
-      foods: async (name) => (await import('../food/for-coach')).lookupFoods(name) });
+      foods: async (name, f) => (await import('../food/for-coach')).lookupFoods(name, f) });
   } catch { r = { ok: false, error: LANG === 'da' ? 'Noget gik galt. Prøv igen.' : 'Something went wrong. Try again.', usd: 0 }; }
   clearTimeout(still);
   wait.remove();

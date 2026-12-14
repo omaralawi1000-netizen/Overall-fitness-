@@ -137,6 +137,13 @@ describe('a food\'s figures come from the food database first (13 Dec)', () => {
       expect(r.answer.web).toBeUndefined();
     });
 
+    it('"don\'t search online" keeps the food lookup offline too (Codex, PR #176)', async () => {
+      const f = await person();
+      const asked: unknown[] = [];
+      await send(f.e, newTalk(), "Don't search online. How many calories in Zqxw bar?", { now: f.c.now(), tz: TZ, lang: 'en', foods: async (_n: string, o?: { offlineOnly?: boolean }) => { asked.push(o); return []; }, ask: asks([() => ({ say: "I don't have that bar's figures.", actions: [] })], []) });
+      expect(asked).toEqual([{ offlineOnly: true }]);
+    });
+
     it('a turn that searched and also looked up a food keeps the database figures (Codex, PR #176)', async () => {
       const f = await person();
       const ask: Ask = async (_m, _req, _e, turn) => {

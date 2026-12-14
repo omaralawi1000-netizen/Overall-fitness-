@@ -165,7 +165,8 @@ export async function send(e: Engine, talk: Talk, text: string, o: SendOptions):
   const fromFoods = async (q: string): Promise<string | undefined> => {
     if (!o.foods || !asksFoodFigures(q)) return undefined;
     const name = foodNameFrom(q);
-    const found = name ? await o.foods(name).catch(() => []) : [];
+    // "don't search online" keeps the food lookup on the phone too (Codex, PR #176)
+    const found = name ? await o.foods(name, refusesSearch(text) ? { offlineOnly: true } : {}).catch(() => []) : [];
     if (!name || !found.length) return undefined;
     const shown = found.slice(0, 4);
     const online = shown.some((f) => /online/i.test(f.from));

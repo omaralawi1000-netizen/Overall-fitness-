@@ -234,6 +234,10 @@ export function keptText(passage: string, answer: string, cap = 1500): string {
     const forms = [...new Set([String(n), String(n).replace('.', ',')])].map((f) => f.replace('.', '\\.'));
     return [...passage.matchAll(new RegExp(`(?<![\\d.,])(?:${forms.join('|')})(?!\\d|[.,]\\d)`, 'g'))].map((m) => m.index!);
   }).sort((a, b) => a.length - b.length);
+  // what the page's figures are given per ("Nutrition per 200 g"), once for each weight, before anything else: a kept
+  // figure without its basis would be read as per 100 g (Codex, PR #176)
+  const per = measured(passage).filter((x) => x.kind === 'weight' && BASIS_BEFORE.test(passage.slice(Math.max(0, x.at - 12), x.at)));
+  for (const g of [...new Set(per.map((x) => x.grams))]) add(per.find((x) => x.grams === g)!.at, 40);
   for (const at of hits) for (const i of at) add(i, around);
   // the source's own nutrition figures, in page order, while they fit
   for (const x of measured(passage).filter((y) => y.kind === 'kcal' || y.kind === 'kj' || y.kind.startsWith('n:'))) add(x.at, 100);

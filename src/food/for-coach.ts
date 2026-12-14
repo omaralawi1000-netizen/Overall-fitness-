@@ -28,7 +28,7 @@ function offline(name: string) {
   return (real.length ? real : hits).filter((h, _i, all) => h.score >= all[0].score - 0.1).slice(0, 4);
 }
 
-export async function lookupFoods(name: string, o: { fetch?: typeof fetch; timeoutMs?: number } = {}): Promise<FoodFact[]> {
+export async function lookupFoods(name: string, o: { fetch?: typeof fetch; timeoutMs?: number; offlineOnly?: boolean } = {}): Promise<FoodFact[]> {
   // "Arla Skyr naturel" finds nothing sure but "Arla Skyr" does: drop a last word at a time, keeping two. A dropped word
   // must be plain ("naturel") or in the food found: "peanut butter powdered" is never plain peanut butter, it goes online
   // (Codex, PR #176)
@@ -42,7 +42,8 @@ export async function lookupFoods(name: string, o: { fetch?: typeof fetch; timeo
     if (pick.length) return pick.map((h) => fact(h.food, FROM[h.food.source]));
     if (dropped.length && offline(words.slice(0, k).join(' ')).length) break;
   }
-  // online: only products whose name and brand hold most of the words he used
+  if (o.offlineOnly) return [];
+  // online: only products whose name and brand hold every word he used that changes the food
   const want = tokens(name);
   // a stalled Open Food Facts is a miss after 4 s, so the turn goes on to the web instead of hanging (Codex, PR #176)
   const ms = o.timeoutMs ?? 4000;
