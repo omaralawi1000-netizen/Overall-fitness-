@@ -254,10 +254,12 @@ export function unsupportedNumbers(answer: string, o: { passages: Passage[]; sai
   for (const x of found) {
     // a weight is compared in grams (or ml) whatever unit it is written in, on both sides: 0.2 g is the source's 200 mg,
     // and 200 g is never 200 mg (Codex rounds 62 and 63); a bare figure of his or the sheet keeps its own number
+    // mass and volume stay apart: 200 mg is no 0.2 ml (Codex round 67)
+    const measures = (b: { kind: Kind }): b is { kind: Kind; vol: boolean } => (b.kind === 'weight' || b.kind.startsWith('n:')) && 'vol' in b;
     const inGrams = (b: { v: number; kind: Kind }) => (x.kind === 'weight' && b.kind === 'weight' && 'grams' in b && typeof b.grams === 'number' ? b.grams : b.v);
     const [xv, xstep] = x.kind === 'weight' && x.n ? [x.grams, (x.step * x.grams) / x.n] : [x.v, x.step];
     const base = [...pass.filter((b) => backs(b.kind, x.kind, true)), ...[...sheet, ...saidNums].map((b) => ({ ...b, bases, units: baseUnits, serves: [] as number[] }))]
-      .filter((b) => backs(b.kind, x.kind)).map((b) => ({ ...b, v: inGrams(b) }));
+      .filter((b) => backs(b.kind, x.kind) && !(x.kind === 'weight' && measures(b) && b.vol !== x.vol)).map((b) => ({ ...b, v: inGrams(b) }));
     const scaled = base.flatMap((b) => [...b.serves.map((c) => b.v / c), ...counts.flatMap(({ k, u }) => [...(u === 'any' ? [b.v * k, b.v / k, ...b.serves.map((c) => (b.v / c) * k)] : []), ...b.bases.flatMap((w, i) => (fits(b.units[i] ?? 'any', u) ? [(b.v * k) / w] : []))])]);
     // a weight matches within the precision it is written to, never by rounding to hundredths of a gram: 4000 µg is no
     // 10 µg (Codex round 65)
@@ -273,7 +275,7 @@ export function unsupportedNumbers(answer: string, o: { passages: Passage[]; sai
       // weights in grams on every side: 200 mg + 100 mg is never 300 g (Codex round 64)
       const g = x.kind === 'weight' && x.n > 0;
       const [xv, half] = g ? [x.grams, (x.step * x.grams) / x.n / 2] : [x.v, x.step / 2];
-      const same = shown.filter((a) => joins(a.kind, x.kind) && (!g || a.kind === 'weight' || a.kind.startsWith('n:'))).map((a) => (g ? a.grams : a.v));
+      const same = shown.filter((a) => joins(a.kind, x.kind) && (!g || ((a.kind === 'weight' || a.kind.startsWith('n:')) && a.vol === x.vol))).map((a) => (g ? a.grams : a.v));
       if (same.some((a) => same.some((b) => a !== b && (Math.abs(a - b - xv) <= half + 1e-9 || Math.abs(a + b - xv) <= half + 1e-9)))) ok.add(x);
     }
   }

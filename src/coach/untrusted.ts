@@ -60,11 +60,11 @@ function millilitres(text: string): number[] {
   return [...text.matchAll(VOLUME)].flatMap((m) => numbersIn(m[1]).map((n) => n * (ML[m[2].toLowerCase()] ?? 1000)));
 }
 
-/** the numbers in a text, with "1,500", "1.500" and "1500" read the same */
+/** the numbers in a text, with "1,500", "1.500" and "1500" read the same; "0.200" is a decimal, never 200 (Codex round 67) */
 export function numbersIn(text: string): number[] {
   return [...text.matchAll(/\d[\d.,]*/g)].map((m) => {
     const t = m[0].replace(/[.,]$/, '');
-    const plain = /^\d{1,3}([.,]\d{3})+$/.test(t) ? t.replace(/[.,]/g, '') : t.replace(',', '.');
+    const plain = /^[1-9]\d{0,2}([.,]\d{3})+$/.test(t) ? t.replace(/[.,]/g, '') : t.replace(',', '.');
     return Number(plain);
   }).filter((n) => Number.isFinite(n));
 }
