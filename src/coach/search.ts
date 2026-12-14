@@ -340,7 +340,9 @@ function entries(text: string, pass: { kind: Kind; at: number }[]): ((at: number
     count: new Set(id.filter((_, i) => kinds[i].size)).size,
     text: (e: number) => {
       const prev = e > 0 ? last(e - 1) : -1;
-      const end = Math.max(...id.map((x, i) => (x === e ? i : -1)));
+      // it ends at its own last figure, so the next food's name line ("Peanut butter" under skyr's rows) is never skyr's;
+      // only the last entry keeps the words after its figures (Codex round 48)
+      const end = e < Math.max(...id) ? last(e) : Math.max(...id.map((x, i) => (x === e ? i : -1)));
       return text.slice(prev >= 0 ? ends[prev] + 1 : 0, end >= 0 ? ends[end] : 0);
     },
   });
