@@ -802,3 +802,11 @@ describe('Codex round 21: refusals with a typographic apostrophe, and figures st
     expect(logBacked({ kcal: 650, protein: 25, amount: 100, unit: 'g' }, { passages: ps, said: 'it says 650 kcal on my jar', sheet: [] })).toBe(true);
   });
 });
+
+describe('Codex round 22: Danish refusals with "ikke" inside "slå … op"', () => {
+  it('reads them as a refusal', () => {
+    for (const t of ['Du skal ikke slå det op. Hvor mange kalorier er der i Zqxw?', 'Slå det ikke op på nettet', 'slå ikke op', 'Lad være med at søge, men du skal ikke slå noget op'])
+      { expect(refusesSearch(t), t).toBe(true); expect(asksToSearch(t), t).toBe(false); }
+    expect(refusesSearch('Slå det op for mig')).toBe(false);
+  });
+});

@@ -179,3 +179,17 @@ describe('a food\'s figures come from the food database first (13 Dec)', () => {
       .toMatch(/- Skyr, 0\.2 % fedt \(DTU food database\), per 100 g: 70 kcal, 11 g protein, 0\.2 g fat/);
   });
 });
+
+describe('Codex round 22: names with digits or "bar" stay whole', () => {
+  it('keeps digits inside a product name and drops amounts', () => {
+    expect(foodNameFrom('How many calories in Arla A38?')).toBe('Arla A38');
+    expect(foodNameFrom('How many calories in 7up?')).toBe('7up');
+    expect(foodNameFrom('How many calories in 200 g Arla Skyr?')).toBe('Arla Skyr');
+    expect(foodNameFrom('How much protein in 250g skyr?')).toBe('skyr');
+    expect(foodNameFrom('Hvor mange kalorier er der i mælk 0,5%?')).toBe('mælk 0,5%');
+  });
+  it('keeps "bar" when it names the food, drops it as an amount', () => {
+    expect(foodNameFrom('How many calories in a protein bar?')).toBe('protein bar');
+    expect(foodNameFrom('How many calories in a bar of Marabou milk chocolate?')).toBe('Marabou milk chocolate');
+  });
+});

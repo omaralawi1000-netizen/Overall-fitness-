@@ -27,7 +27,9 @@ const KNOWLEDGE = new RegExp(`${W0}(?:research|stud(?:y|ies)|evidence|meta-?anal
 /** Is this a question about a food's or product's own figures ("protein in Arla Skyr", "kalorier i en Snickers")? */
 export const asksFoodFigures = (text: string): boolean => NUTRIENT.test(text) && !KNOWLEDGE.test(text);
 
-const FILLER = new RegExp(`${W0}(?:please|can you|could you|kan du|vil du|search(?: for| up| online| the web)?|look (?:it |that |this )?up|look up|google(?: it)?|check online|find out|søg(?: efter| på nettet)?|slå (?:det |op |efter )?op|slå op|tjek|how much|how many|what(?:'s| is| are)?|is|are|was|er|hvor (?:meget|mange)|hvad|er der|is there|are there|does|do|has|have|har|indeholder|contain\\w*|the|a|an|en|et|in|i|of|af|for|per|pr\\.?|100 ?g|100 ?ml|gram|grams|g|ml|one|a single|one serving|serving|portion|tub|pot|pack|bar|bæger|stk\\.?|piece|and|og|it|det)${W1}`, 'giu');
+const FILLER = new RegExp(`${W0}(?:please|can you|could you|kan du|vil du|search(?: for| up| online| the web)?|look (?:it |that |this )?up|look up|google(?: it)?|check online|find out|søg(?: efter| på nettet)?|slå (?:det |op |efter )?op|slå op|tjek|how much|how many|what(?:'s| is| are)?|is|are|was|er|hvor (?:meget|mange)|hvad|er der|is there|are there|does|do|has|have|har|indeholder|contain\\w*|the|a|an|en|et|in|i|of|af|for|per|pr\\.?|100 ?g|100 ?ml|gram|grams|g|ml|one|a single|one serving|serving|portion|tub|pot|pack|bæger|stk\\.?|piece|and|og|it|det)${W1}`, 'giu');
+
+const BAR_OF = new RegExp(`${W0}(?:(?:a|one|en|et|\\d+)\\s+)?bars?\\s+(?:of|af)${W1}`, 'giu');
 
 /** The food's name in his message or the Coach's query, minus the asking and nutrient words ("Arla Skyr"). */
 export function foodNameFrom(text: string): string | undefined {
@@ -35,9 +37,14 @@ export function foodNameFrom(text: string): string | undefined {
   // "the protein in Arla Skyr", "kalorier i havregryn": the food is what follows the first nutrient word's "in", so a
   // nutrient word in its name stays ("Snickers Hi Protein"); a decimal in it stays too ("milk 0.5%": Codex, PR #176)
   const after = new RegExp(`${NUTRIENT.source}[^.!?]*?${W0}(?:in|i|of|af|for)${W1}((?:[^.!?]|[.,](?=\\d))+)`, 'iu').exec(sentence)?.[1];
-  const name = (after ?? sentence.replace(new RegExp(NUTRIENT.source, 'giu'), ' ')).replace(FILLER, ' ').replace(/\d+(?:[.,]\d+)?\s*%?/g, (m) => (/%/.test(m) ? m : ' '))
+  // "a bar of", "en bar af" is an amount; "protein bar" names the food (Codex, PR #176). A number standing alone is an amount
+  // and goes; one inside a name stays ("Arla A38", "7up")
+  const name = (after ?? sentence.replace(new RegExp(NUTRIENT.source, 'giu'), ' ')).replace(BAR_OF, ' ').replace(FILLER, ' ')
+    .replace(/(?<![\p{L}\p{N}_])\d+(?:[.,]\d+)?\s*(%|g|gram|kg|ml|cl|dl|l|stk)?(?![\p{L}\p{N}_])/giu, (m, unit) => (unit === '%' ? m : ' '))
     .replace(/[?!:;"“”()]|(?<!\d)[.,]|[.,](?!\d)/g, ' ').replace(/\s+/g, ' ').trim();
-  return (name.match(/\p{L}/gu) ?? []).length >= 3 ? name : undefined;
+  // a brand's "bar" is packaging ("Snickers Hi Protein bar"); a plain "protein bar" keeps it
+  const named = name.replace(/^(.*\p{Lu}.*?)\s+bars?$/u, '$1');
+  return /\p{L}/u.test(named) && (named.match(/[\p{L}\p{N}]/gu) ?? []).length >= 3 ? named : undefined;
 }
 
 const n1 = (x: number | undefined) => (x === undefined ? undefined : Math.round(x * 10) / 10);
