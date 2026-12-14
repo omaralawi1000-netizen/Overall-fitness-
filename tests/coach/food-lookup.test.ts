@@ -270,3 +270,14 @@ describe('Codex round 50: online products of another kind', () => {
     expect((await again('sugar free chocolate', { fetch: off })).map((f) => f.name)).toEqual(['Sugar free chocolate']);
   });
 });
+
+describe('Codex round 51: a volume right on the number', () => {
+  it('"500ml" and "1L" are per 100 ml, as "500 ml" is', async () => {
+    const hit = (quantity: string) => (async () => ({ status: 200, json: async () => ({ hits: [{ code: '7', product_name: 'Zqxw olive oil', brands: 'x', quantity, nutriments: { 'energy-kcal_100g': 824, proteins_100g: 0, fat_100g: 91.6 } }] }) })) as unknown as typeof fetch;
+    for (const [q, basis] of [['500 ml', 'ml'], ['500ml', 'ml'], ['1L', 'ml'], ['500g', 'g'], ['1kg', 'g']]) {
+      vi.resetModules(); // a fresh Open Food Facts minute limit
+      const again = (await import('../../src/food/for-coach')).lookupFoods;
+      expect((await again('Zqxw olive oil', { fetch: hit(q) }))[0]?.basis, q).toBe(basis);
+    }
+  });
+});

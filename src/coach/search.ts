@@ -170,6 +170,18 @@ const NUMBER_WORDS: Record<string, number> = { two: 2, three: 3, four: 4, five: 
 // a food named after a nutrient ("30 g protein bar", "proteinbar", "proteinpulver") is the food, not grams of protein (Codex, PR #176)
 const NUTRIENT_AFTER = /^[ \t]*(?:of[ \t]+)?(?:protein|fat|fedt|carbs?|kulhydrat\w*|sugar|sukker|fibers?|fibre|kostfibre|salt|mættet|saturat\w*)(?![ \t-]?(?:bars?|barer?|shakes?|powder|pulver|puddings?|budding|drinks?|drik|yog(?:h)?urts?|cookies?|chips|crisps|brød|bread|balls?|kugler?|snacks?|cereals?|müsli|muesli|pancakes?|pandekager?|wafers?|ice[ \t]?cream)(?![\p{L}]))/iu;
 
+const MONTHS = ['jan', 'feb', 'mar', 'apr', 'ma[jy]', 'jun', 'jul', 'aug', 'sep', 'o[ck]t', 'nov', 'dec'];
+const MONTH = '(january|februar[y]?|march|marts|april|maj|may|june?|juni|july|juli|august|september|o[ck]tober|november|december|jan|feb|mar|apr|aug|sept?|o[ck]t|nov|dec)\\.?';
+const DATE = new RegExp(`(?<![\\p{L}\\d])(?:${MONTH}\\s+(\\d{1,2})(?:st|nd|rd|th)?(?:,?\\s+(\\d{4}))?|(\\d{1,2})(?:st|nd|rd|th|\\.)?\\s+(?:of\\s+)?${MONTH}(?:,?\\s+(\\d{4}))?|(\\d{4})-(\\d{2})-(\\d{2}))(?![\\p{L}\\d])`, 'giu');
+/** calendar dates in a text: "November 18, 2026", "18. november 2026", "2026-11-18", with where each sits */
+function datesIn(text: string): { at: number; len: number; m: number; d: number; y?: number }[] {
+  const month = (w: string) => MONTHS.findIndex((m) => new RegExp(`^${m}`, 'i').test(w)) + 1;
+  return [...text.matchAll(DATE)].map((x) => {
+    const [m, d, y] = x[1] ? [month(x[1]), x[2], x[3]] : x[5] ? [month(x[5]), x[4], x[6]] : [Number(x[8]), x[9], x[7]];
+    return { at: x.index!, len: x[0].length, m, d: Number(d), ...(y ? { y: Number(y) } : {}) };
+  }).filter((x) => x.m >= 1 && x.m <= 12 && x.d >= 1 && x.d <= 31);
+}
+
 /**
  * Numbers in an answer that neither the passages, the person's own words nor their fact sheet back up (plan §4 step 3):
  * what is left is a figure the Coach made up. Its own arithmetic passes, kept narrow so a made-up figure can't hide in it:
@@ -184,7 +196,12 @@ export function unsupportedNumbers(answer: string, o: { passages: Passage[]; sai
   // no binding of a figure to its [n] mark: real answers mis-mark (Brave run 2, the pudding's 150 kcal came from source 5,
   // marked [1]), so a bound check would hide true figures; a food log, which saves his intake, is held to one source
   // instead (logBacked)
-  const text = answer.replace(/\[\d{1,2}\]/g, ' ').replace(/\b\d{1,2}[:.]\d{2}\b(?!\s*(?:g|kg|kcal|%))/g, ' ');
+  // a source's date the answer names ("as of November 18, 2026") is no figure when a passage carries that date, in its
+  // age or its text (Codex round 51); a date no passage has stays checked
+  const known = o.passages.flatMap((p) => datesIn(`${p.age ?? ''} ${p.text}`));
+  const undated = datesIn(answer).filter((d) => known.some((k) => k.m === d.m && k.d === d.d && (!k.y || !d.y || k.y === d.y)))
+    .reduceRight((t, d) => t.slice(0, d.at) + ' '.repeat(d.len) + t.slice(d.at + d.len), answer);
+  const text = undated.replace(/\[\d{1,2}\]/g, ' ').replace(/\b\d{1,2}[:.]\d{2}\b(?!\s*(?:g|kg|kcal|%))/g, ' ');
   const wordNumbers = (s: string) => {
     const words = [...s.toLowerCase().matchAll(/\p{L}+|\d+/gu)].map((m) => m[0]);
     const danish = (s.toLowerCase().match(DANISH_WORDS) ?? []).length >= 2;
@@ -194,7 +211,8 @@ export function unsupportedNumbers(answer: string, o: { passages: Passage[]; sai
   // every figure keeps what it measures, so a serving weight can't back calories or protein ("log 100 g" is no 100 kcal)
   // with each figure the count of pieces or portions its source gives it for ("per 2 pieces"), so "one piece has 62 kcal"
   // from 124 kcal per 2 pieces is sound arithmetic, as logBacked already takes it (Codex round 47)
-  const pass = o.passages.flatMap((p) => withBases(p.text).map((x) => ({ ...x, serves: (['piece', 'portion'] as const).map((u) => servingsAt(p.text, x.at, u)).filter((c): c is number => typeof c === 'number' && c > 1) })));
+  // each in its own table column: "per 2 pieces | per 1 piece" never halves the 1-piece column (Codex round 51)
+  const pass = o.passages.flatMap((p) => { const ws = withBases(p.text); return ws.map((x) => ({ ...x, serves: (['piece', 'portion'] as const).map((u) => servingsAt(p.text, x.at, u, columnAt(p.text, ws, x))).filter((c): c is number => typeof c === 'number' && c > 1) })); });
   const saidNums = [...measured(o.said), ...wordNumbers(o.said).map((n) => ({ n, v: n, kind: 'bare' as Kind }))];
   const sheet = o.sheet.map((n) => ({ n, v: n, kind: 'bare' as Kind }));
   const said = saidNums.map((x) => x.n);
@@ -229,6 +247,23 @@ export function unsupportedNumbers(answer: string, o: { passages: Passage[]; sai
 }
 
 /**
+ * A figure's column in a table row: the n-th figure of its kind sits under the heading's n-th serving (Codex round 37); a
+ * cell with both kJ and kcal ("520 kJ / 124 kcal") is one column, not two (Codex round 45).
+ */
+function columnAt(text: string, pass: { kind: Kind; at: number }[], x: { kind: Kind; at: number }): number {
+  const [l0, l1] = [text.lastIndexOf('\n', x.at - 1), (text.indexOf('\n', x.at) + 1 || text.length + 1) - 1];
+  const ats = [...new Set(pass.filter((y) => y.kind === x.kind && y.at > l0 && y.at < l1).map((y) => y.at))].sort((p, q) => p - q);
+  const kjAt = new Set(pass.filter((y) => y.kind === 'kj').map((y) => y.at));
+  const cells: number[][] = [];
+  for (const at of ats) {
+    const cur = cells.at(-1), prev = cur?.at(-1);
+    const pair = cur?.length === 1 && prev !== undefined && kjAt.has(prev) !== kjAt.has(at) && at - prev < 25 && !/[|\t]/.test(text.slice(prev, at));
+    if (pair) cur.push(at); else cells.push([at]);
+  }
+  return Math.max(0, cells.findIndex((c) => c.includes(x.at)));
+}
+
+/**
  * A food log's kcal and protein from the web, checked for its amount (Codex, PR #176): a figure from the passages scaled
  * from the weight it is given for ("per 200 g", "per 100 g", a "200 g" pot) to the amount logged, so 122 kcal per 200 g
  * logs 61 kcal for 100 g, and an unscaled per-100 g figure doesn't pass for 200 g. Pieces, cups and portions: a figure the
@@ -257,18 +292,7 @@ export function logBacked(a: { kcal: number; protein: number; amount: number; un
     const entry = entries(text, pass);
     const ANY = new Set([-1]);
     return (value: number, kind: Kind): Set<number> => (his(value, kind) ? ANY : new Set(pass.filter((x) => backs(x.kind, kind, true)).filter((x) => {
-      // its column in a table row: the n-th figure of its kind sits under the heading's n-th serving (Codex round 37)
-      const [l0, l1] = [text.lastIndexOf('\n', x.at - 1), (text.indexOf('\n', x.at) + 1 || text.length + 1) - 1];
-      // a cell with both kJ and kcal ("520 kJ / 124 kcal") is one column, not two (Codex round 45)
-      const ats = [...new Set(pass.filter((y) => y.kind === x.kind && y.at > l0 && y.at < l1).map((y) => y.at))].sort((p, q) => p - q);
-      const kjAt = new Set(pass.filter((y) => y.kind === 'kj').map((y) => y.at));
-      const cells: number[][] = [];
-      for (const at of ats) {
-        const cur = cells.at(-1), prev = cur?.at(-1);
-        const pair = cur?.length === 1 && prev !== undefined && kjAt.has(prev) !== kjAt.has(at) && at - prev < 25 && !/[|\t]/.test(text.slice(prev, at));
-        if (pair) cur.push(at); else cells.push([at]);
-      }
-      const col = cells.findIndex((c) => c.includes(x.at));
+      const col = columnAt(text, pass, x);
       // a figure given for a piece or portion with no weight ("One egg contains 72 kcal") is no figure for grams
       // (Codex round 33)
       if (weighed) {

@@ -6,6 +6,7 @@ import { aboutKept, more, newTalk, send, type Ask, type TurnTools } from '../../
 import { OFFER_LINES, REPLY_SCHEMA, withoutOfferLine, type ModelReply } from '../../src/coach/coach';
 import type { NewRecord } from '../../src/engine/plan';
 import { fresh, TZ } from '../engine/helpers';
+import { HURT } from '../../src/coach/route';
 
 describe('when his words ask for a search, and what is sent', () => {
   it('sees the asking words in English and Danish, and never in a normal message', () => {
@@ -1049,5 +1050,23 @@ describe('Codex round 22: Danish refusals with "ikke" inside "slå … op"', () 
     for (const t of ['Du skal ikke slå det op. Hvor mange kalorier er der i Zqxw?', 'Slå det ikke op på nettet', 'slå ikke op', 'Lad være med at søge, men du skal ikke slå noget op'])
       { expect(refusesSearch(t), t).toBe(true); expect(asksToSearch(t), t).toBe(false); }
     expect(refusesSearch('Slå det op for mig')).toBe(false);
+  });
+});
+
+describe('Codex round 51', () => {
+  it('a figure in a serving table\'s second column is per its own serving in the answer too', () => {
+    const t = { said: '', sheet: [], passages: [{ n: 1, url: 'a', title: '', text: 'Nutrition per 2 pieces | per 1 piece\nEnergy | 124 kcal | 62 kcal\nProtein | 8 g protein | 4 g protein' }] };
+    expect(unsupportedNumbers('One piece has 31 kcal and 2 g protein [1].', t)).toEqual([31, 2]);
+    expect(unsupportedNumbers('One piece has 62 kcal and 4 g protein [1].', t)).toEqual([]);
+  });
+  it('a source date the passages carry is no figure; one they don\'t is still checked', () => {
+    const rec = { said: '', sheet: [], passages: [{ n: 1, url: 'a', title: '', text: 'The record is 500 kg.', age: '2026-11-18' }] };
+    expect(unsupportedNumbers('As of November 18, 2026, the record is 500 kg [1].', rec)).toEqual([]);
+    expect(unsupportedNumbers('Pr. 18. november 2026 er rekorden 500 kg [1].', rec)).toEqual([]);
+    expect(unsupportedNumbers('As of November 21, 2026, the record is 500 kg [1].', rec)).toEqual([21]);
+    expect(unsupportedNumbers('As of November 18, 2026, the record is 520 kg [1].', rec)).toEqual([520]);
+  });
+  it('a swollen joint holds the answer for its checks', () => {
+    for (const m of ['My knee is swollen after squats.', 'My ankle is swelling', 'Mit knæ er hævet']) expect(HURT.test(m), m).toBe(true);
   });
 });

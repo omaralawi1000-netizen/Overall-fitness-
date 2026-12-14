@@ -46,7 +46,8 @@ export const RED_FLAG = [
 
 const BODY = ['pain\\w*', 'hurt\\w*', 'injur\\w*', 'sore\\w*', 'ache\\w*', 'dizz\\w*', 'faint\\w*', 'chest', 'smert\\w*', 'ondt', 'skade\\w*', 'svimmel', ODD_FEEL];
 /** his body is telling him something (pain, an injury, a red flag): the answer waits for its checks before it shows */
-export const HURT = W([...BODY, RED_FLAG].join('|'));
+// swelling too: the live checks read it as an injury (slips.ts), so the answer must not show before them (Codex round 51)
+export const HURT = W([...BODY, RED_FLAG, 'swell\\w*', 'swollen', 'hævel\\w*', 'hævet'].join('|'));
 /** topics where a mistake matters: always the strong model */
 export const RISK = W(
   [
