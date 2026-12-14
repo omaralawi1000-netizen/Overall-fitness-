@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { asksFoodFigures, foodNameFrom, renderFoods, type FoodFact } from '../../src/coach/food-lookup';
+import { asksFoodFigures, foodNameFrom, foodNamesFrom, renderFoods, type FoodFact } from '../../src/coach/food-lookup';
 import { lookupFoods } from '../../src/food/for-coach';
 import { searchOnline } from '../../src/food/online';
 import { newTalk, send, type Ask } from '../../src/coach/send';
@@ -288,5 +288,31 @@ describe('Codex round 52: a capital letter is no brand', () => {
     expect(foodNameFrom('Calories in a Granola bar')).toBe('Granola bar');
     expect(foodNameFrom('How many calories in a Snickers Hi Protein bar?')).toBe('Snickers Hi Protein');
     expect(foodNameFrom('protein in a Snickers bar')).toBe('Snickers');
+  });
+});
+
+describe('Codex round 56', () => {
+  it('two foods with their amounts are looked up one by one, never as one oat milk', async () => {
+    expect(foodNamesFrom('How many calories in 100 g of oats and 200 ml of milk?')).toEqual(['oats', 'milk']);
+    expect(foodNameFrom('How many calories in 100 g of oats and 200 ml of milk?')).toBeUndefined();
+    expect(foodNamesFrom('calories in salt and vinegar chips')).toEqual(['salt and vinegar chips']);
+    expect(foodNameFrom('kalorier i mælk 3,5%')).toBe('mælk 3,5%');
+    const none = (async () => { throw new Error('no network in this test'); }) as unknown as typeof fetch;
+    expect(await lookupFoods('oats and milk', { fetch: none })).toEqual([]);
+    const f = await fresh();
+    await f.e.commit({ type: 'setup', label: 'setup', ops: [{ op: 'create', record: { id: 'settings', kind: 'settings', language: 'en', dayStartHour: 0, weekStart: 1, units: { weight: 'kg', distance: 'km', length: 'cm' }, restDefaultSec: 120, targets: { protein: 160, kcal: 2800 } } as NewRecord }] });
+    const asked: string[] = [];
+    const seen: string[] = [];
+    const db = async (n: string): Promise<FoodFact[]> => { asked.push(n); return [{ name: n === 'oats' ? 'Havregryn' : 'Letmælk', from: 'DTU food database', basis: n === 'oats' ? 'g' : 'ml', per100: { kcal: n === 'oats' ? 370 : 46, protein: n === 'oats' ? 13 : 3.5 } }]; };
+    const r = await send(f.e, newTalk(), 'Look up how many calories in 100 g of oats and 200 ml of milk?', { now: f.c.now(), tz: TZ, lang: 'en', foods: db, ask: async (_m, req) => { seen.push(req.turns.at(-1)!.text); return { reply: { say: 'About 462 kcal.', actions: [] }, usd: 0.01, ms: 5 }; } });
+    if (!r.ok) throw new Error(r.error);
+    expect(asked).toEqual(['oats', 'milk']);
+    expect(seen[0]).toMatch(/AVEN FOOD DATABASE for "oats"[\s\S]*Havregryn[\s\S]*AVEN FOOD DATABASE for "milk"[\s\S]*Letmælk/);
+  });
+  it('a food\'s serving size from the pack reaches the Coach', async () => {
+    const none = (async () => { throw new Error('no network in this test'); }) as unknown as typeof fetch;
+    const [bar] = await lookupFoods('Barebells Protein Bar Caramel Cashew', { fetch: none });
+    expect(bar.servings?.[0]).toMatchObject({ amount: 55, verified: true });
+    expect(renderFoods('Barebells', [bar])).toMatch(/per 100 g: 363 kcal[^\n]*; serving: [^\n]*55g[^\n]*\(from the pack\)/);
   });
 });

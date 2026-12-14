@@ -13,6 +13,8 @@ export interface FoodFact {
   from: string;
   basis: 'g' | 'ml';
   per100: { kcal?: number; protein?: number; fat?: number; carbs?: number; sugar?: number; fibre?: number };
+  /** its serving sizes ("1 bar", 55 g), from the pack or typical, so a per-bar question needs no guess (Codex round 56) */
+  servings?: { label: string; amount: number; verified: boolean }[];
 }
 /** the page's (or phone's) food lookup: the database, then Open Food Facts online; none when neither has it */
 /** `offlineOnly` when he said not to search online: the bundled data still answers, Open Food Facts is not asked */
@@ -31,7 +33,7 @@ const OWN_LOG = new RegExp(`${W0}(?:(?:have|did)\\s+i|i(?:'ve|\\s+have)|har\\s+j
 /** Is this a question about a food's or product's own figures ("protein in Arla Skyr", "kalorier i en Snickers")? */
 export const asksFoodFigures = (text: string): boolean => NUTRIENT.test(text) && !KNOWLEDGE.test(text) && !OWN_LOG.test(text);
 
-const FILLER = new RegExp(`${W0}(?:please|can you|could you|kan du|vil du|search(?: for| up| online| the web)?|look (?:it |that |this )?up|look up|google(?: it)?|check online|find out|søg(?: efter| på nettet)?|slå (?:det |op |efter )?op|slå op|tjek|how much|how many|what(?:'s| is| are)?|is|are|was|er|hvor (?:meget|mange)|hvad|er der|is there|are there|does|do|has|have|har|indeholder|contain\\w*|the|a|an|en|et|in|i|of|af|for|per|pr\\.?|100 ?g|100 ?ml|gram|grams|g|ml|one|a single|one serving|serving|portion|tub|pot|pack|bæger|stk\\.?|piece|and|og|it|det)${W1}`, 'giu');
+const FILLER = new RegExp(`${W0}(?:please|can you|could you|kan du|vil du|search(?: for| up| online| the web)?|look (?:it |that |this )?up|look up|google(?: it)?|check online|find out|søg(?: efter| på nettet)?|slå (?:det |op |efter )?op|slå op|tjek|how much|how many|what(?:'s| is| are)?|is|are|was|er|hvor (?:meget|mange)|hvad|er der|is there|are there|does|do|has|have|har|indeholder|contain\\w*|the|a|an|en|et|in|i|of|af|for|per|pr\\.?|100 ?g|100 ?ml|gram|grams|g|ml|one|a single|one serving|serving|portion|tub|pot|pack|bæger|stk\\.?|piece|it|det)${W1}`, 'giu');
 
 /** a kind of food right after a nutrient word: the word is part of the food's name ("protein bar") */
 const NAMES_FOOD = new RegExp(`^[\\s-]+(?:bars?|barer|powder|pulver|shakes?|drinks?|drik|pudding|budding|cookies?|chips|crisps|bites?|balls?|pancakes?|pandekager?|pasta|bread|brød|yogh?urt|milk|mælk|cereal|snack|free|fri)${W1}`, 'iu');
@@ -41,19 +43,43 @@ const GENERIC_BAR = /^(?:protein|energy|energi|granola|cereal|müsli|muesli|choc
 
 const BAR_OF = new RegExp(`${W0}(?:(?:a|one|en|et|\\d+)\\s+)?bars?\\s+(?:of|af)${W1}`, 'giu');
 
-/** The food's name in his message or the Coach's query, minus the asking and nutrient words ("Arla Skyr"). */
+/** between two foods: "100 g of oats and 200 ml of milk" */
+const JOIN = new RegExp(`\\s*(?:,(?!\\d)|&|\\+|${W0}(?:and|og|plus|with|med)${W1})\\s*`, 'giu');
+
+/** The food's name in his message or the Coach's query, minus the asking and nutrient words ("Arla Skyr"); none when he
+ *  names several foods (foodNamesFrom gives each). */
 export function foodNameFrom(text: string): string | undefined {
+  const names = foodNamesFrom(text);
+  return names.length === 1 ? names[0] : undefined;
+}
+
+/**
+ * Every food a question names, each on its own: "100 g of oats and 200 ml of milk" is oats and milk, never one "oats
+ * milk" (Codex round 56). Foods are split only where each part has its own amount; otherwise an "and" stays in the name,
+ * so "salt and vinegar chips" stays one food and "oats and milk" is never Oatly's oat milk.
+ */
+export function foodNamesFrom(text: string): string[] {
   const sentence = text.split(/(?<=[.!?])\s+|\n+/u).find((s) => NUTRIENT.test(s)) ?? text;
   // "the protein in Arla Skyr", "kalorier i havregryn": the food is what follows the first nutrient word's "in", so a
   // nutrient word in its name stays ("Snickers Hi Protein"); a decimal in it stays too ("milk 0.5%": Codex, PR #176)
   const after = new RegExp(`${NUTRIENT.source}[^.!?]*?${W0}(?:in|i|of|af|for)${W1}((?:[^.!?]|[.,](?=\\d))+)`, 'iu').exec(sentence)?.[1];
-  // "a bar of", "en bar af" is an amount; "protein bar" names the food (Codex, PR #176). A number standing alone is an amount
-  // and goes; one inside a name stays ("Arla A38", "7up")
   // without "in"/"of", a nutrient word that names the food stays: "a protein bar", "protein powder", "fat free milk" are
   // never "bar", "powder", "free milk" (Codex round 43)
-  const name = (after ?? sentence.replace(new RegExp(NUTRIENT.source, 'giu'), (m, at: number, all: string) => (NAMES_FOOD.test(all.slice(at + m.length)) ? m : ' '))).replace(BAR_OF, ' ').replace(FILLER, ' ')
+  const raw = after ?? sentence.replace(new RegExp(NUTRIENT.source, 'giu'), (m, at: number, all: string) => (NAMES_FOOD.test(all.slice(at + m.length)) ? m : ' '));
+  const parts = raw.split(JOIN).filter((x) => x.trim());
+  const amount = /\d/;
+  const each = parts.length > 1 && parts.filter((x) => amount.test(x)).length >= 2 ? parts : [raw];
+  return each.map(cleanName).filter((x): x is string => !!x);
+}
+
+function cleanName(raw: string): string | undefined {
+  // "a bar of", "en bar af" is an amount; "protein bar" names the food (Codex, PR #176). A number standing alone is an amount
+  // and goes; one inside a name stays ("Arla A38", "7up")
+  const name = raw.replace(BAR_OF, ' ').replace(FILLER, ' ')
     .replace(/(?<![\p{L}\p{N}_])\d+(?:[.,]\d+)?\s*(%|g|gram|kg|ml|cl|dl|l|stk)?(?![\p{L}\p{N}_])/giu, (m, unit) => (unit === '%' ? m : ' '))
-    .replace(/[?!:;"“”()]|(?<!\d)[.,]|[.,](?!\d)/g, ' ').replace(/\s+/g, ' ').trim();
+    .replace(/[?!:;"“”()]|(?<!\d)[.,]|[.,](?!\d)/g, ' ').replace(/\s+/g, ' ').trim()
+    // an "and" between nutrient words or at an end is no part of the food ("calories and protein Arla skyr")
+    .replace(/^(?:(?:and|og)\s+)+|(?:\s+(?:and|og))+$/giu, '').trim();
   // a brand's "bar" is packaging ("Snickers Hi Protein bar"); a plain "protein bar" keeps it, capital or not: only a
   // capitalised word that is no kind of food makes it a brand (Codex round 52)
   const brand = (head: string) => head.split(/\s+/).some((w) => /^\p{Lu}/u.test(w) && !GENERIC_BAR.test(w));
@@ -67,7 +93,8 @@ export function renderFoods(name: string, foods: FoodFact[]): string {
   const row = (f: FoodFact) => {
     const p = f.per100;
     const parts = [p.kcal !== undefined ? `${Math.round(p.kcal)} kcal` : '', ...(['protein', 'fat', 'carbs', 'sugar', 'fibre'] as const).map((k) => (p[k] !== undefined ? `${n1(p[k])} g ${k}` : ''))].filter(Boolean);
-    return `- ${f.brand && !f.name.toLowerCase().includes(f.brand.toLowerCase()) ? `${f.brand} ` : ''}${f.name} (${f.from}), per 100 ${f.basis}: ${parts.join(', ')}`;
+    const sv = (f.servings ?? []).map((s) => `${s.label.includes(String(s.amount)) ? s.label : `${s.label} = ${s.amount} ${f.basis}`} (${s.verified ? 'from the pack' : 'typical size'})`);
+    return `- ${f.brand && !f.name.toLowerCase().includes(f.brand.toLowerCase()) ? `${f.brand} ` : ''}${f.name} (${f.from}), per 100 ${f.basis}: ${parts.join(', ')}${sv.length ? `; serving: ${sv.join('; ')}` : ''}`;
   };
   return `AVEN FOOD DATABASE for "${name}" (the app's own food data, not the web; use these figures and say which food you used; if none is the one he means, say so and ask):\n${foods.map(row).join('\n')}`;
 }

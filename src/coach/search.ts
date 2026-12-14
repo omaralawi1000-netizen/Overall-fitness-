@@ -219,7 +219,9 @@ export function unsupportedNumbers(answer: string, o: { passages: Passage[]; sai
     return ws.map((x) => {
       const col = columnAt(p.text, ws, x);
       const units = (['piece', 'portion'] as const).map((u) => ({ c: servingsAt(p.text, x.at, u, col), w: servingWeight(p.text, x.at, u, col) }));
-      const weighed = units.flatMap(({ c, w }) => (typeof c === 'number' && c > 0 && w ? [c * w.g] : []));
+      // only for a figure with no per-weight basis of its own: "One portion (200 g): 61 kcal … per 100 g" stays per 100 g
+      // (Codex round 56)
+      const weighed = x.perWeight ? [] : units.flatMap(({ c, w }) => (typeof c === 'number' && c > 0 && w ? [c * w.g] : []));
       return { ...x, bases: [...x.bases, ...weighed], serves: units.map(({ c }) => c).filter((c): c is number => typeof c === 'number' && c > 1) };
     });
   });

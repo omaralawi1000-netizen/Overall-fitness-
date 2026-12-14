@@ -14,6 +14,7 @@ const FROM: Record<Food['source'], string> = { official: 'DTU food database', pr
 const fact = (f: Food, from: string): FoodFact => ({
   name: f.name, ...(f.brand ? { brand: f.brand.replace(/^[a-z]{2}:/, '') } : {}), from, basis: f.basis,
   per100: { kcal: f.per100.kcal, protein: f.per100.protein, fat: f.per100.fat, carbs: f.per100.carbs, sugar: f.per100.sugar, fibre: f.per100.fibre },
+  ...(f.portions.length ? { servings: f.portions.slice(0, 3).map((x) => ({ label: x.label, amount: x.amount, verified: x.verified })) } : {}),
 });
 
 /** words that don't change a food's figures, so a match may leave them out */
@@ -90,6 +91,11 @@ function notTurned(asked: string, f: Food): boolean {
   });
 }
 
+/** a name that joins two things ("salt and vinegar chips", "oats and milk"): a match must join them too, so two foods
+ *  are never one "oat milk" (Codex round 56) */
+const JOINED = /(?<![\p{L}])(?:and|og|with|med)(?![\p{L}])|[&+]/iu;
+const keepsJoin = (name: string, f: Food) => !JOINED.test(name) || JOINED.test(`${f.name} ${f.nameEn ?? ''}`);
+
 export async function lookupFoods(name: string, o: { fetch?: typeof fetch; timeoutMs?: number; offlineOnly?: boolean } = {}): Promise<FoodFact[]> {
   // "Arla Skyr naturel" finds nothing sure but "Arla Skyr" does: drop a last word at a time, keeping two. A dropped word
   // must be plain ("naturel") or in the food found: "peanut butter powdered" is never plain peanut butter, it goes online
@@ -97,7 +103,7 @@ export async function lookupFoods(name: string, o: { fetch?: typeof fetch; timeo
   const words = name.split(' ');
   for (let k = words.length; k >= Math.min(2, words.length); k--) {
     const dropped = words.slice(k).flatMap((w) => tokens(w));
-    const pick = offline(words.slice(0, k).join(' '), (f) => fatOk(name, f) && sameKind(name, f) && notTurned(name, f)).filter((h) => {
+    const pick = offline(words.slice(0, k).join(' '), (f) => fatOk(name, f) && sameKind(name, f) && notTurned(name, f) && keepsJoin(name, f)).filter((h) => {
       const have = tokens(`${h.food.brand ?? ''} ${h.food.name} ${h.food.nameEn ?? ''}`);
       return dropped.every((t) => PLAIN.test(t) || have.some((x) => x.startsWith(t) || (x.length >= 4 && t.startsWith(x))));
     });
@@ -122,7 +128,7 @@ export async function lookupFoods(name: string, o: { fetch?: typeof fetch; timeo
     // every word he used that changes the food must be in the product ("vegan chicken nuggets" is never plain chicken
     // nuggets; Codex, PR #176); plain words may be missing. A product of another kind ("sugar free chocolate ice cream" for
     // sugar free chocolate) or with the words the other way round is dropped, as offline (Codex round 50)
-    return f.per100.kcal !== undefined && fatOk(name, f) && sameKind(name, f) && notTurned(name, f) && want.filter((t) => !PLAIN.test(t) && !(fat && /%$/.test(t))).every((t) => have.has(t) || [...have].some((h) => h.startsWith(sfold(t))));
+    return f.per100.kcal !== undefined && fatOk(name, f) && sameKind(name, f) && notTurned(name, f) && keepsJoin(name, f) && want.filter((t) => !PLAIN.test(t) && !(fat && /%$/.test(t))).every((t) => have.has(t) || [...have].some((h) => h.startsWith(sfold(t))));
   });
   return fits.slice(0, 3).map((f) => fact(f, 'Open Food Facts, online'));
 }

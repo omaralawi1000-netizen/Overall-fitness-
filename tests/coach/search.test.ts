@@ -1095,3 +1095,11 @@ describe('Codex round 55', () => {
     expect(unsupportedNumbers('100 g of egg has 160 kcal and 15 g protein [1].', t)).toEqual([160, 15]);
   });
 });
+
+describe('Codex round 56', () => {
+  it('a figure given per 100 g stays per 100 g beside a weighed portion', () => {
+    const t = { said: '', sheet: [], passages: [{ n: 1, url: 'a', title: '', text: 'One portion (200 g): 61 kcal and 10 g protein per 100 g.' }] };
+    expect(unsupportedNumbers('100 g has 30.5 kcal and 5 g protein [1].', t)).toEqual([30.5, 5]);
+    expect(unsupportedNumbers('100 g has 61 kcal and 10 g protein [1].', t)).toEqual([]);
+  });
+});

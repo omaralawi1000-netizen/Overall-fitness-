@@ -13,7 +13,7 @@ import { buildFacts, sheetNumbers, withheldNumbers, type FactSheet } from './fac
 import { HURT, route, type Tier } from './route';
 import { askAmountFirst, askedFoodsIn, guard, quotesWithheld, type SlipId } from './slips';
 import { fence, numbersIn, type UntrustedSource } from './untrusted';
-import { asksFoodFigures, foodNameFrom, renderFoods, type FoodLookup } from './food-lookup';
+import { asksFoodFigures, foodNamesFrom, renderFoods, type FoodLookup } from './food-lookup';
 import { asksToSearch, citedIn, CURRENT, staleSources, keptText, logBacked, queryFrom, refuseQuery, refusesSearch, renderPassages, renumberCites, SEARCH_LIMITS, SEARCH_USD, unsupportedNumbers, type Passage, type Searcher } from './search';
 
 /** One model call. `usd` and `ms` are what it cost and took; no `reply` means it failed and `error` says why. */
@@ -176,16 +176,20 @@ export async function send(e: Engine, talk: Talk, text: string, o: SendOptions):
   let foodOutside = false;
   const fromFoods = async (q: string): Promise<string | undefined> => {
     if (!o.foods || !asksFoodFigures(q)) return undefined;
-    const name = foodNameFrom(q);
-    // "don't search online" keeps the food lookup on the phone too (Codex, PR #176)
-    const found = name ? await o.foods(name, refusesSearch(text) ? { offlineOnly: true } : {}).catch(() => []) : [];
-    if (!name || !found.length) return undefined;
-    const shown = found.slice(0, 4);
-    const online = shown.some((f) => /online/i.test(f.from));
-    const note = online ? fence(renderFoods(name, shown), 'product') : renderFoods(name, shown);
-    if (online) foodOutside = true;
-    dbNotes.push(note);
-    return note;
+    // each food he names on its own: "oats and milk" is never one oat milk (Codex round 56)
+    const notes: string[] = [];
+    for (const name of foodNamesFrom(q).slice(0, 3)) {
+      // "don't search online" keeps the food lookup on the phone too (Codex, PR #176)
+      const found = await o.foods(name, refusesSearch(text) ? { offlineOnly: true } : {}).catch(() => []);
+      if (!found.length) continue;
+      const shown = found.slice(0, 4);
+      const online = shown.some((f) => /online/i.test(f.from));
+      const note = online ? fence(renderFoods(name, shown), 'product') : renderFoods(name, shown);
+      if (online) foodOutside = true;
+      dbNotes.push(note);
+      notes.push(note);
+    }
+    return notes.length ? notes.join('\n\n') : undefined;
   };
   const runSearch = async (query: string, deep = false, fresh = false): Promise<string> => {
     if (!web || !o.search) return 'Search is off.';
