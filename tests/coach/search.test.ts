@@ -176,6 +176,15 @@ describe('every web figure is checked against the passages', () => {
     const lines = { said: '', sheet: [], passages: [{ n: 1, url: 'a', title: '', text: 'Skyr\nEnergy 61 kcal\nProtein 10 g\nPeanut butter\nEnergy 637 kcal\nProtein 25 g' }] };
     expect(logBacked({ food: 'peanut butter', kcal: 637, protein: 25, amount: 1, unit: 'portion' }, lines)).toBe(true);
     expect(logBacked({ food: 'skyr', kcal: 637, protein: 25, amount: 1, unit: 'portion' }, lines)).toBe(false);
+    // a percentage in the food's name must be the entry's (Codex round 45)
+    const greek = { said: '', sheet: [], passages: [{ n: 1, url: 'a', title: '', text: 'Greek yogurt 0%: 60 kcal and 10 g protein per 100 g. Greek yogurt 10%: 133 kcal and 6 g protein per 100 g.' }] };
+    expect(logBacked({ food: 'Greek yogurt 0%', kcal: 133, protein: 6, amount: 100, unit: 'g' }, greek)).toBe(false);
+    expect(logBacked({ food: 'Greek yogurt 0%', kcal: 60, protein: 10, amount: 100, unit: 'g' }, greek)).toBe(true);
+    expect(logBacked({ food: 'Greek yogurt 10%', kcal: 133, protein: 6, amount: 100, unit: 'g' }, greek)).toBe(true);
+    // a cell with both kJ and kcal is one column (Codex round 45)
+    const kjCols = { said: '', sheet: [], passages: [{ n: 1, url: 'a', title: '', text: 'Nutrition per 2 pieces | per 1 piece\nEnergy | 520 kJ / 124 kcal | 260 kJ / 62 kcal\nProtein | 8 g protein | 4 g protein' }] };
+    expect(logBacked({ kcal: 124, protein: 4, amount: 1, unit: 'piece' }, kjCols)).toBe(false);
+    expect(logBacked({ kcal: 62, protein: 4, amount: 1, unit: 'piece' }, kjCols)).toBe(true);
     const proteinFirst = { said: '', sheet: [], passages: [{ n: 1, url: 'a', title: '', text: 'Skyr has 10 g protein per 100 g. Peanut butter has 25 g protein and 637 kcal per 100 g.' }] };
     expect(logBacked({ kcal: 637, protein: 10, amount: 100, unit: 'g' }, proteinFirst)).toBe(false);
     // per 100 ml backs ml, never grams (Codex round 35)

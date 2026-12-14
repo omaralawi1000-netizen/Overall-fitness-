@@ -268,7 +268,16 @@ export function logBacked(a: { kcal: number; protein: number; amount: number; un
       }
       // its column in a table row: the n-th figure of its kind sits under the heading's n-th serving (Codex round 37)
       const [l0, l1] = [text.lastIndexOf('\n', x.at - 1), (text.indexOf('\n', x.at) + 1 || text.length + 1) - 1];
-      const col = [...new Set(pass.filter((y) => y.kind === x.kind && y.at > l0 && y.at < l1).map((y) => y.at))].indexOf(x.at);
+      // a cell with both kJ and kcal ("520 kJ / 124 kcal") is one column, not two (Codex round 45)
+      const ats = [...new Set(pass.filter((y) => y.kind === x.kind && y.at > l0 && y.at < l1).map((y) => y.at))].sort((p, q) => p - q);
+      const kjAt = new Set(pass.filter((y) => y.kind === 'kj').map((y) => y.at));
+      const cells: number[][] = [];
+      for (const at of ats) {
+        const cur = cells.at(-1), prev = cur?.at(-1);
+        const pair = cur?.length === 1 && prev !== undefined && kjAt.has(prev) !== kjAt.has(at) && at - prev < 25 && !/[|\t]/.test(text.slice(prev, at));
+        if (pair) cur.push(at); else cells.push([at]);
+      }
+      const col = cells.findIndex((c) => c.includes(x.at));
       // a figure with its own weight basis ("61 kcal … per 100 g") is per that weight even when the sentence names a
       // portion: the portion's weight, from his words or the source's "One portion (200 g)", converts it (Codex round 39)
       if (x.perWeight && x.bases.length) {
@@ -285,7 +294,11 @@ export function logBacked(a: { kcal: number; protein: number; amount: number; un
   // in a passage about several foods the entry must be about the food logged: skyr is never logged with peanut butter's
   // 637 kcal and 25 g protein (Codex round 44)
   const food = tokens(a.food ?? '').filter((t) => /\p{L}{3}/u.test(t));
-  const about = (entry: ReturnType<typeof entries>, e: number) => entry.count < 2 || !food.length || tokens(entry.text(e)).some((t) => food.includes(t));
+  // a percentage in the food's name ("Greek yogurt 0%") must be the entry's too: the 10 % one's figures never back it
+  // (Codex round 45)
+  const pcts = [...(a.food ?? '').matchAll(/(\d+(?:[.,]\d+)?)\s*%/g)].map((m) => Number(m[1].replace(',', '.')));
+  const hasPct = (t: string, v: number) => [...t.matchAll(/(?<![\d.,])(\d+(?:[.,]\d+)?)\s*%/g)].some((m) => Number(m[1].replace(',', '.')) === v);
+  const about = (entry: ReturnType<typeof entries>, e: number) => entry.count < 2 || ((!food.length || tokens(entry.text(e)).some((t) => food.includes(t))) && pcts.every((v) => hasPct(entry.text(e), v)));
   return o.passages.some((p) => {
     const fits = from(p.text);
     const entry = entries(p.text, withBases(p.text));
