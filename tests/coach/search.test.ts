@@ -175,7 +175,9 @@ describe('every web figure is checked against the passages', () => {
     expect(logBacked({ kcal: 637, protein: 25, amount: 100, unit: 'g' }, two)).toBe(true);
     // and the entry must be about the food logged: skyr is never logged with peanut butter's figures (Codex round 44)
     expect(logBacked({ food: 'skyr', kcal: 637, protein: 25, amount: 100, unit: 'g' }, two)).toBe(false);
-    expect(logBacked({ food: 'Arla skyr', kcal: 61, protein: 10, amount: 100, unit: 'g' }, two)).toBe(true);
+    expect(logBacked({ food: 'skyr', kcal: 61, protein: 10, amount: 100, unit: 'g' }, two)).toBe(true);
+    // every word of the name: a page about skyr in general never backs one brand's skyr (Codex round 74)
+    expect(logBacked({ food: 'Arla skyr', kcal: 61, protein: 10, amount: 100, unit: 'g' }, two)).toBe(false);
     expect(logBacked({ food: 'peanut butter', kcal: 637, protein: 25, amount: 100, unit: 'g' }, two)).toBe(true);
     const lines = { said: '', sheet: [], passages: [{ n: 1, url: 'a', title: '', text: 'Skyr\nEnergy 61 kcal\nProtein 10 g\nPeanut butter\nEnergy 637 kcal\nProtein 25 g' }] };
     expect(logBacked({ food: 'peanut butter', kcal: 637, protein: 25, amount: 1, unit: 'portion' }, lines)).toBe(true);
@@ -978,14 +980,15 @@ describe('a search turn through the send path', () => {
 
   it('a mixed message: what he asked to log with a figure from the web becomes an Apply button, and the answer stays', async () => {
     const f = await person();
-    const r = await send(f.e, newTalk(), 'I drank one Arla protein shake. Look up its protein and log it.', {
-      ask: replyAsk([async (_r, turn) => { await turn!.search!.run('Arla Protein shake protein'); return { say: 'One shake has 10 g protein [1]. Logged it.', actions: [{ how: 'do', name: 'log_food', food: 'Arla Protein shake', amount: 100, unit: 'g', kcal: 61, protein: 10 }] }; }]),
+    // the food logged is the one the passage names: a skyr page never backs a protein shake (Codex round 74)
+    const r = await send(f.e, newTalk(), 'I ate 100 g of Arla skyr. Look up its protein and log it.', {
+      ask: replyAsk([async (_r, turn) => { await turn!.search!.run('Arla skyr protein'); return { say: 'One pot has 10 g protein per 100 g [1]. Logged it.', actions: [{ how: 'do', name: 'log_food', food: 'Arla Skyr', amount: 100, unit: 'g', kcal: 61, protein: 10 }] }; }]),
       now: f.c.now(), tz: TZ, lang: 'en', search: { searcher: searcher([]), coachLeft: () => 0 },
     });
     if (!r.ok) throw new Error(r.error);
     expect(r.answer.shown.did).toEqual([]);
     expect(r.answer.shown.offers).toHaveLength(1);
-    expect(r.answer.shown.text).toMatch(/^One shake has 10 g protein \[1\]\. I haven't changed anything yet\. Tap the button below/);
+    expect(r.answer.shown.text).toMatch(/^One pot has 10 g protein per 100 g \[1\]\. I haven't changed anything yet\. Tap the button below/);
   });
   it('a false "Logged" in its own paragraph goes without the backed answer above it (Codex round 49)', async () => {
     const f = await person();
@@ -1315,5 +1318,18 @@ describe('Codex round 73', () => {
     expect(logBacked({ food: 'peanut butter', kcal: 637, protein: 25, amount: 100, unit: 'g' }, t)).toBe(true);
     const titled = { said: '', sheet: [], passages: [{ n: 1, url: 'a', title: 'Arla Skyr nutrition', text: '61 kcal and 10 g protein per 100 g.' }] };
     expect(logBacked({ food: 'skyr', kcal: 61, protein: 10, amount: 100, unit: 'g' }, titled)).toBe(true);
+  });
+});
+
+describe('Codex round 74', () => {
+  it("the answer's kg amount scales as grams only", () => {
+    const t = { said: '', sheet: [], passages: [{ n: 1, url: 'a', title: '', text: 'Skyr: 61 kcal and 10 g protein per 100 g.' }] };
+    expect(unsupportedNumbers('A 2 kg batch of skyr has 1.22 kcal and 0.2 g protein [1].', t)).toEqual([1.22, 0.2]);
+    expect(unsupportedNumbers('A 2 kg batch of skyr has 1220 kcal and 200 g protein [1].', t)).toEqual([]);
+  });
+  it('a shared brand is no same food', () => {
+    const t = { said: '', sheet: [], passages: [{ n: 1, url: 'a', title: '', text: 'Arla milk: 61 kcal and 10 g protein per 100 g.' }] };
+    expect(logBacked({ food: 'Arla Skyr', kcal: 61, protein: 10, amount: 100, unit: 'g' }, t)).toBe(false);
+    expect(logBacked({ food: 'Arla milk', kcal: 61, protein: 10, amount: 100, unit: 'g' }, t)).toBe(true);
   });
 });
