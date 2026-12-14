@@ -161,7 +161,10 @@ export function Home() {
       if (!e || !writes(p.cmd)) { open(); return; }
       // decided from the records as they are now (a set ticked in Train a moment ago is never ticked again)
       const w = writeFor(p.cmd, e.allRecords(), now, data.tz, day?.food.usual ?? []);
-      if (!w.ok) { open(); return; }
+      // a second tap on what this home just did: nothing; done elsewhere, or no longer fitting: the screen opens
+      if (!w.ok) { if (!(w.why === 'done' && presenter.current.pressed(p.cmd))) open(); return; }
+      // his data says it can happen (pressed here once, then taken back in Train or Food): free to press again (Codex)
+      presenter.current.release(p.cmd);
       const txn = presenter.current.act(p, now);
       if (!txn) return; // a second tap on the same set, rest, start or meal
       const { id, result } = e.run({ ...w.action, source: 'tap' });

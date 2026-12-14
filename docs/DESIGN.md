@@ -174,7 +174,8 @@ Rules behind the table:
   Every other pill (a sport day, End, a paused workout) only opens Train or Food, so its button reads **Open** / **Åbn**.
 - **A press is decided at the press.** It reads his records as they are then, never what the pill showed a minute ago.
   It writes nothing when its thing has already happened (the set ticked in Train, the meal logged in Food, a second tap)
-  or no longer fits (the rest ended, the day turned, another workout is open); the tap then opens the screen instead.
+  or no longer fits (the rest ended, the day turned, another workout is open, a weighed lift with no load known yet);
+  the tap then opens the screen instead. A press taken back in Train or Food is free to press again.
   One press is one engine write, so a killed app leaves it whole or not at all; a write that fails is said with Try
   again; an Undo the engine can't take back is said, never silent. Everything is on the phone, so being offline changes
   nothing.

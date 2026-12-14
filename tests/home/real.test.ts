@@ -238,9 +238,12 @@ describe('the home on his own data', () => {
       expect(h.pill).toMatchObject({ title: 'Rest 0:30', detail: 'Next: Rows · 62.5 kg × 8', button: 'Skip' });
     });
 
-    it('a set without a load shows its reps only', () => {
-      const records = [settings, rows, slot, set('a', 0, { planned: { reps: 8 } }), w()];
-      expect(story(records, at(17, 15, 5)).h.pill).toMatchObject({ title: 'Rows × 8', detail: 'Set 1 of 1', button: 'Done' });
+    it('a bodyweight set shows its reps only; a weighed lift with no load known waits in Train', () => {
+      const dips = base('x-rows', 'exercise', at(1, 9), { name: 'Dips', logType: 'bodyweightReps', equipment: [], muscles: [] });
+      expect(story([settings, dips, slot, set('a', 0, { planned: { reps: 8 } }), w()], at(17, 15, 5)).h.pill)
+        .toMatchObject({ title: 'Dips × 8', detail: 'Set 1 of 1', button: 'Done' });
+      expect(story([settings, rows, slot, set('a', 0, { planned: { reps: 8 } }), w()], at(17, 15, 5)).h.pill)
+        .toMatchObject({ title: 'Pull', button: 'End' });
     });
 
     it('a workout he paused says so and opens Train', () => {

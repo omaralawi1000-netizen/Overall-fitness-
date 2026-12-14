@@ -86,6 +86,16 @@ export class Presenter {
     return txn;
   }
 
+  /** Whether this exact occurrence was pressed here (a second tap on it does nothing). */
+  pressed(cmd: Command): boolean { return this.done.has(occurrence(cmd)); }
+
+  /** His data says the occurrence can happen again (a set unticked in Train, a meal deleted in Food): the press is free
+   *  again. A transaction still showing its Undo keeps it. */
+  release(cmd: Command) {
+    const key = occurrence(cmd), txn = this.done.get(key);
+    if (txn !== undefined && this.after?.txn !== txn) this.done.delete(key);
+  }
+
   /** Undo reverses that one transaction: the occurrence can be pressed again. */
   undo(txn: string) {
     for (const [k, t] of this.done) if (t === txn) this.done.delete(k);

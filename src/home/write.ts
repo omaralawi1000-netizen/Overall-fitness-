@@ -66,6 +66,8 @@ export function writeFor(cmd: Command, all: AnyRecord[], nowMs: number, tz: stri
       // reps only for an exercise counted in reps (Train measures the rest in seconds or metres)
       const x = exerciseInfo(slot.exerciseId, records);
       if (x.logType === 'duration' || x.logType === 'distance') return no('stale');
+      // complete as Train would save it: a weighed lift needs its load (Train's canLog)
+      if ((x.logType === 'weightReps' || x.logType === 'assisted') && cmd.kg === undefined) return no('stale');
       const done = { ...(cmd.kg !== undefined ? { kg: cmd.kg } : {}), reps: cmd.reps };
       // a paused workout comes back with its set, as in Train
       const s0: Session = session.state === 'paused' ? { ...session, state: 'active' } : session;
@@ -85,13 +87,14 @@ export function writeFor(cmd: Command, all: AnyRecord[], nowMs: number, tz: stri
     }
     case 'logMeal': {
       if (!cmd.ref || cmd.slot === 'extra') return no('stale');
-      const source = records.find((r): r is FoodLog => r.kind === 'food' && r.id === cmd.ref);
+      const dayOf = (r: FoodLog) => r.day ?? dayKeyAt(r.at, r.tz, dayStart);
+      const slotOf = (f: FoodLog) => (SLOTS.includes(f.meal) ? f.meal : 'snack');
+      // read as Food and the pill read it: an old planned-meal marker as the food it stands for, never its zeros (Codex)
+      const foods = dailyFoods(records.filter((r): r is FoodLog => r.kind === 'food'), dayOf);
+      const source = foods.find((f) => f.id === cmd.ref);
       if (!source) return no('stale');
       // the athlete day this occurrence counts on: tomorrow's 00:15 snack is tomorrow's
       const day = mealDay(all, nowMs, tz, usual, cmd.day, cmd.slot) ?? today;
-      const dayOf = (r: FoodLog) => r.day ?? dayKeyAt(r.at, r.tz, dayStart);
-      const slotOf = (f: FoodLog) => (SLOTS.includes(f.meal) ? f.meal : 'snack');
-      const foods = dailyFoods(records.filter((r): r is FoodLog => r.kind === 'food'), dayOf);
       // a meal already logged (in Food, or by a press a moment ago) is never logged twice
       if (foods.some((f) => slotOf(f) === cmd.slot && dayOf(f) === day)) return no('done');
       const action = copyFoods([source], { day, meal: cmd.slot }, { at: nowMs, tz });

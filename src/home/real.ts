@@ -262,6 +262,8 @@ function nextUp(records: AnyRecord[], w: Workout): NonNullable<Out['running']>['
   if (x.logType === 'duration' || x.logType === 'distance') return undefined;
   const v = valuesFor(n.set, warm ? undefined : prev ?? here);
   if (v.reps === undefined) return undefined;
+  // a lift Train logs with its load needs one to show: with none known yet, the set is chosen in Train (Codex)
+  if ((x.logType === 'weightReps' || x.logType === 'assisted') && v.kg === undefined) return undefined;
   return { setId: n.set.id, lift: { en: x.name, da: x.nameDa ?? x.name }, ...(v.kg !== undefined ? { kg: v.kg } : {}), reps: v.reps,
     set: kin.findIndex((s) => s.id === n.set.id) + 1, of: kin.length };
 }

@@ -6,6 +6,7 @@ import type { FoodLog, Session, WorkSet } from '../../src/engine/model';
 import { openDrafts } from '../../src/engine/workout';
 import { realFacts } from '../../src/home/real';
 import { home, type Facts } from '../../src/home/story';
+import { Presenter } from '../../src/home/present';
 import { honest, writeFor, type Write } from '../../src/home/write';
 
 const action = (w: Write) => { if (!w.ok) throw new Error(w.why); return w.action; };
@@ -20,7 +21,7 @@ async function day() {
   const f = await fresh();
   await f.e.commit({ type: 'setup', label: 'setup', ops: [
     { op: 'create', record: { id: 'settings', kind: 'settings', language: 'en', dayStartHour: 0, weekStart: 1, units: { weight: 'kg', distance: 'km', length: 'cm' }, restDefaultSec: 90, targets: { protein: 160 } } as NewRecord },
-    { op: 'create', record: { id: 'r-push', kind: 'routine', name: 'Push', items: [{ id: 'i1', exerciseId: 'bench-press', warmupSets: 0, workingSets: 2, repMin: 8, repMax: 10, restSec: 120 }] } as NewRecord },
+    { op: 'create', record: { id: 'r-push', kind: 'routine', name: 'Push', items: [{ id: 'i1', exerciseId: 'pull-up', warmupSets: 0, workingSets: 2, repMin: 8, repMax: 10, restSec: 120 }] } as NewRecord },
     { op: 'create', record: { id: 'plan', kind: 'plan', mode: 'weekly', weekly: { 1: 'r-push' }, rotation: { order: [], pointer: 0, perWeek: 0 }, overrides: [], cleared: [], activities: { 1: ['wrestling'] } } as NewRecord },
     // skyr at lunch on four of the last days: his usual lunch
     // (day 0 of November is 31 October)
@@ -66,7 +67,7 @@ describe('the home writes his real data', () => {
     const f = await day();
     await press(f, at(2, 10));
     const { h } = await press(f, at(2, 10, 2));
-    expect(h.pill).toMatchObject({ title: 'Barbell Bench Press × 8', detail: 'Set 1 of 2', button: 'Done' });
+    expect(h.pill).toMatchObject({ title: 'Pull-up × 8', detail: 'Set 1 of 2', button: 'Done' });
     const cmd = h.pill!.cmd as { setId: string };
     const set = f.e.get<'set'>(cmd.setId) as WorkSet;
     expect(set.done).toMatchObject({ reps: 8 });
@@ -122,6 +123,32 @@ describe('the home writes his real data', () => {
     const chicken = food('x', 3, 12, 'lunch');
     await f.e.commit({ type: 'food.log', label: 'chicken', ops: [{ ...chicken, record: { ...chicken.record, name: 'Chicken' } as NewRecord }] });
     expect(writeFor(h.pill!.cmd, f.e.allRecords(), t, TZ)).toEqual({ ok: false, why: 'done' });
+  });
+
+  it('an old planned-meal marker is copied as the food it stands for, never as its zeros', async () => {
+    const f = await fresh();
+    const marker = (n: string, d: number) => ({ op: 'create' as const, record: { id: `pm${n}lunch`, kind: 'food', at: at(d, 12), tz: TZ, name: 'meal:lunch', meal: 'lunch',
+      dataSource: 'quick', portion: { amount: 1, unit: 'portion' }, estimated: false, nutrients: { kcal: 0, protein: 0, carbs: 0, fat: 0 } } as NewRecord });
+    await f.e.commit({ type: 'setup', label: 'setup', ops: [marker('a', -5), marker('b', -3), marker('c', -1), marker('d', 0)] });
+    const t = at(3, 12);
+    const h = home({ ...realFacts(f.e.allRecords(), t, TZ), seen: {}, visit: 'v1' } as Facts, 'en');
+    expect(h.pill).toMatchObject({ title: 'Chicken, rice and salad', button: 'Log' });
+    await f.e.commit(action(writeFor(h.pill!.cmd, f.e.allRecords(), t, TZ, realFacts(f.e.allRecords(), t, TZ).food.usual)));
+    const copy = (f.e.allRecords().filter((r) => r.kind === 'food' && !r.deleted) as FoodLog[]).find((r) => r.day === '2026-11-03');
+    expect(copy).toMatchObject({ name: 'Chicken, rice and salad', foodRef: 'window:meal:lunch', nutrients: { protein: 45 } });
+  });
+
+  it('a press taken back in Train is free again; a second tap while its Undo shows is not', () => {
+    const p = new Presenter();
+    const pill = { title: 'Dips × 8', button: 'Done', cmd: { kind: 'doneSet' as const, workoutId: 'w', setId: 's', set: 1, lift: 'Dips', reps: 8 } };
+    expect(p.act(pill, 0)).not.toBeNull();
+    p.release(pill.cmd);
+    expect(p.pressed(pill.cmd)).toBe(true);
+    // its 4 s of Undo over, then unticked in Train: Done works again
+    p.show({ ...realFacts([], 5000, TZ) } as never, 'en', 5000);
+    p.release(pill.cmd);
+    expect(p.pressed(pill.cmd)).toBe(false);
+    expect(p.act(pill, 6000)).not.toBeNull();
   });
 
   it('buttons keep their verb only where the tap does the thing; the rest read Open', () => {
