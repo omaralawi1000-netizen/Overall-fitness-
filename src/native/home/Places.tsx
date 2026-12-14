@@ -155,7 +155,7 @@ export const usePictureCovered = () => useSyncExternalStore((l) => { coverSeen.a
  *  (the drag is told apart, since the gesture taking over cancels the app's own touch while the finger stays down). */
 let onTouch: ((down: boolean) => void) | null = null;
 const fingers = new Set<string>();
-export const pictureTouch = (from: 'app' | 'tabs', down: boolean) => {
+export const pictureTouch = (from: 'app' | 'tabs' | 'workout', down: boolean) => {
   if (down) fingers.add(from); else fingers.delete(from);
   onTouch?.(fingers.size > 0);
 };
@@ -165,10 +165,10 @@ const busy = (ms: number) => `window.__avenBusy && window.__avenBusy(${ms});`;
 const call = (js: string) => `(function () { try { ${js} } catch (e) {} })(); true;`;
 
 export const Places = forwardRef<PlacesHandle, {
-  onReady: () => void; onTone: (t: Tone) => void; onPlace: (name: string) => void; onFail: () => void;
+  onReady: () => void; onTone: (t: Tone) => void; onPlace: (name: string) => void; onStay: () => void; onFail: () => void;
   onNum: (rect: NumRect | null) => void; onNumTone: (t: Tone) => void;
 }>(
-  function Places({ onReady, onTone, onPlace, onFail, onNum, onNumTone }, ref) {
+  function Places({ onReady, onTone, onPlace, onStay, onFail, onNum, onNumTone }, ref) {
     const web = useRef<WebView>(null);
     const run = (js: string) => web.current?.injectJavaScript(call(js));
     // a change to the picture made while it is stopped waits for it to start again (its animations run on the page's
@@ -183,7 +183,7 @@ export const Places = forwardRef<PlacesHandle, {
       frost: (y) => change('frost', `window.__frost && window.__frost(${y == null ? 'null' : y});`),
       scene: (s) => change(`scene:${Object.keys(s).sort().join()}`, `window.__scene && window.__scene(${JSON.stringify(s)});`),
       // the page draws the melt at full rate once the next place is ready (it calls __avenBusy itself)
-      fly: (wait) => run(`window.__melt(${MELT_MS}, ${Math.round(wait)});`),
+      fly: (wait) => run(`window.__melt(${MELT_MS}, ${Math.round(wait)}).then(function (ok) { if (!ok) window.ReactNativeWebView.postMessage('{"stay":true}'); });`),
       step: (by) => run(`${busy(BUSY_MS)} window.__step && window.__step(${by});`),
       pause: (p) => {
         paused.current = p;
@@ -206,9 +206,10 @@ export const Places = forwardRef<PlacesHandle, {
         injectedJavaScript={WATCH}
         onMessage={(e: WebViewMessageEvent) => {
           try {
-            const m = JSON.parse(e.nativeEvent.data) as { ready?: boolean; ink?: Tone; place?: string; numRect?: NumRect | null; numInk?: 'dark' | 'light' };
+            const m = JSON.parse(e.nativeEvent.data) as { ready?: boolean; ink?: Tone; place?: string; stay?: boolean; numRect?: NumRect | null; numInk?: 'dark' | 'light' };
             if (m.ready) onReady();
             if (m.place) onPlace(m.place);
+            if (m.stay) onStay();
             if (m.ink) onTone(m.ink);
             if ('numRect' in m) onNum(m.numRect ?? null);
             // the number's own ink: 'dark' text when the sky behind it is bright

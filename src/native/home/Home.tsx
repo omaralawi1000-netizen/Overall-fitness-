@@ -143,13 +143,15 @@ export function Home() {
     // place only as long as is left of the flight's wait (timers can come late, after the app was away)
     setTimeout(() => {
       const left = FLY_WAIT_MS - (Date.now() - f.start - 250);
-      if (flight.current === f && left > 0) placesRef.current?.fly(left);
       placesRef.current?.next(false);
+      if (flight.current !== f) return;
+      if (left > 0) placesRef.current?.fly(left); else land(f.from);
     }, 250);
-    // only if the page never says the place changed (the next place didn't load in time): after the page's longest wait,
-    // the melt and a margin, and only for this flight
-    setTimeout(() => { if (flight.current === f) land(f.landed ?? place); }, 250 + FLY_WAIT_MS + MELT_MS + 1000);
+    // the page says where it landed (onPlace) or that it stays (onStay); this is only for a page that says nothing
+    setTimeout(() => { if (flight.current === f) land(f.landed ?? f.from); }, 30000);
   }, [land, place]);
+  // the next place didn't load in time (or a flight was already on its way): the result rises over the same place
+  const onStay = useCallback(() => { const f = flight.current; if (f && !f.landed) land(f.from); }, [land]);
   const onPlace = useCallback((name: string) => {
     setPlace(name);
     const f = flight.current;
@@ -236,16 +238,16 @@ export function Home() {
   };
 
   return (
-    <Page shown={shown} undoKind={shown.undo ? undos.current.get(shown.undo)?.kind : undefined} lang={lang} world={world} clock={real ? null : clock} ms={ms} flying={flying} placesRef={placesRef} onPlace={onPlace}
+    <Page shown={shown} undoKind={shown.undo ? undos.current.get(shown.undo)?.kind : undefined} lang={lang} world={world} clock={real ? null : clock} ms={ms} flying={flying} placesRef={placesRef} onPlace={onPlace} onStay={onStay}
       onPress={press} onUndo={doUndo} onNext={() => moveTo(at + 1 >= MOMENTS.length ? -1 : at + 1)}
       onLang={() => setShownLang(lang === 'en' ? 'da' : 'en')} />
   );
 }
 
-function Page({ shown, undoKind, lang, world, clock, ms, flying, placesRef, onPlace, onPress, onUndo, onNext, onLang }: {
+function Page({ shown, undoKind, lang, world, clock, ms, flying, placesRef, onPlace, onStay, onPress, onUndo, onNext, onLang }: {
   /** clock: the sample day's, or null on his data (the phone's own time and the page's own place) */
   shown: Shown; undoKind?: Pill['cmd']['kind']; lang: Lang; world: World; clock: Clock | null; ms: number; flying: boolean;
-  placesRef: React.RefObject<PlacesHandle | null>; onPlace: (name: string) => void;
+  placesRef: React.RefObject<PlacesHandle | null>; onPlace: (name: string) => void; onStay: () => void;
   onPress: (p: Pill, logged: boolean, undo?: string) => void; onUndo: (txn: string) => void; onNext: () => void; onLang: () => void;
 }) {
   const insets = useSafeAreaInsets();
@@ -357,10 +359,10 @@ function Page({ shown, undoKind, lang, world, clock, ms, flying, placesRef, onPl
     return () => clearTimeout(t);
   }, [up, inWorkout, placesRef]);
 
-  // a finger on the app holds the picture still (at most 3 s, should the lift never come), and it stays still while
+  // a finger on the app holds the picture still (at most 10 s, should the lift never come), and it stays still while
   // what the touch set moving settles
   useEffect(() => {
-    listenPictureTouch((down) => placesRef.current?.hold(down ? 3000 : HOLD_MS));
+    listenPictureTouch((down) => placesRef.current?.hold(down ? 10000 : HOLD_MS));
     return () => listenPictureTouch(null);
   }, [placesRef]);
   return (
@@ -369,7 +371,7 @@ function Page({ shown, undoKind, lang, world, clock, ms, flying, placesRef, onPl
       {failed ? (
         <Image source={WALLPAPERS[tone === 'light' ? 'day' : 'evening'].sharp} resizeMode="cover" style={{ position: 'absolute', left: 0, top: 0, width, height }} />
       ) : (
-        <Places ref={placesRef} onReady={() => setUp(true)} onTone={setPageTone} onPlace={onPlace} onFail={() => setFailed(true)}
+        <Places ref={placesRef} onReady={() => setUp(true)} onTone={setPageTone} onPlace={onPlace} onStay={onStay} onFail={() => setFailed(true)}
           onNum={setNumRect} onNumTone={() => {}} />
       )}
       {/* white ink over a bright patch of sky needs help: a soft dark wash behind the top rows, only after dusk */}

@@ -52,8 +52,8 @@ describe('places home patch', () => {
     expect(out).toContain('gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, gl.RED, gl.UNSIGNED_BYTE, img);');
     expect(out).toContain("else gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img);");
     expect(out).not.toContain("loadTex('sky_mw_eq.jpg', 'linear').then(t => { mwTex = t; }, () => {}); loadTex('sky_stars");
-    expect(out).toContain('if (!fixed && sp.el < -10 && !mwTex && !mwLoading)');
-    expect(out).toContain('let mwLoading = null; const mwLoad = () =>');
+    expect(out).toContain('if (!fixed && sp.el < -10 && !mwTex && !mwLoading && !mwFailed)');
+    expect(out).toContain('let mwLoading = null, mwFailed = false; const mwLoad = () =>');
     expect(out).toContain('if (!mwTex) { try { await mwLoad(); } catch (e) {} }');
   });
 

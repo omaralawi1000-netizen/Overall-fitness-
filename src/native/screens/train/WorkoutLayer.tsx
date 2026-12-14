@@ -11,7 +11,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { BackHandler, Image, StyleSheet, Text, TextInput, View, useWindowDimensions, type StyleProp, type TextStyle } from 'react-native';
 import Animated, { cancelAnimation, Extrapolation, FadeIn, FadeOut, interpolate, useAnimatedStyle, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
 import { GestureDetector, ScrollView, usePanGesture } from 'react-native-gesture-handler';
-import { pictureCover } from '../../home/Places';
+import { pictureCover, pictureTouch } from '../../home/Places';
 import { scheduleOnRN } from 'react-native-worklets';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { LogType, Session, SetDone, Slot, WorkSet } from '../../../engine/model';
@@ -137,7 +137,9 @@ export function WorkoutLayer() {
     activeOffsetY: [-6, 6],
     failOffsetX: [-30, 30],
     // a moving sheet is caught where it is, the moment the finger lands
-    onBegin: () => { 'worklet'; cancelAnimation(y); },
+    onBegin: () => { 'worklet'; cancelAnimation(y); scheduleOnRN(pictureTouch, 'workout', true); },
+    // (the home's picture holds still while the sheet is dragged over it)
+    onFinalize: () => { 'worklet'; scheduleOnRN(pictureTouch, 'workout', false); },
     onActivate: (e) => { 'worklet'; start.value = y.value - e.translationY; },
     onUpdate: (e) => { 'worklet'; y.value = rubberClamp(start.value + e.translationY, 0, small, H); },
     onDeactivate: (e) => {

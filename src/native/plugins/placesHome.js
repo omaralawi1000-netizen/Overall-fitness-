@@ -1138,11 +1138,11 @@ function patchPlaces(html) {
     // the Milky Way (its 4096 px picture) shows only in deep night (sun below -13): loaded from -10, freed above -6
     // (test frames load it themselves, in __set)
     .replace(ANCHORS.mwStart, () => '')
-    .replace(ANCHORS.sunEl, () => ANCHORS.sunEl + '\n  if (!fixed && sp.el < -10 && !mwTex && !mwLoading) mwLoad().catch(() => {});'
+    .replace(ANCHORS.sunEl, () => ANCHORS.sunEl + '\n  if (!fixed && sp.el < -10 && !mwTex && !mwLoading && !mwFailed) mwLoad().catch(() => { mwFailed = true; });'
       + '\n  else if (!fixed && sp.el > -6 && mwTex && !mwLoading) { gl.deleteTexture(mwTex.t); mwTex = null; }')
-    // one load at a time, shared by the frame and the test frames (__set)
+    // one load at a time, shared by the frame and the test frames (__set); a picture that fails isn't asked for again
     .replace(ANCHORS.mwSet, () => '  if (!mwTex) { try { await mwLoad(); } catch (e) {} }')
-    .replace(ANCHORS.vars, () => ANCHORS.vars + " let mwLoading = null; const mwLoad = () => mwLoading || (mwLoading = loadTex('sky_mw_eq.jpg', 'linear')"
+    .replace(ANCHORS.vars, () => ANCHORS.vars + " let mwLoading = null, mwFailed = false; const mwLoad = () => mwLoading || (mwLoading = loadTex('sky_mw_eq.jpg', 'linear')"
       + '.then(t => { mwLoading = null; if (mwTex) gl.deleteTexture(t.t); else mwTex = t; return mwTex; }, e => { mwLoading = null; throw e; }));');
 }
 
