@@ -361,7 +361,7 @@ for (const row of results) {
   if (row.before) md += `\n(Earlier in the talk: "${row.before[0].content}" / Coach: "${row.before[1].content}")\n`;
   const seen = new Map();
   shuffled.forEach((k, i) => {
-    const L = String.fromCharCode(65 + i); // A, B, C… one label for each route, however many run (Codex, PR #176) key[row.id][L] = k;
+    const L = String.fromCharCode(65 + i); key[row.id][L] = k; // A, B, C…: one label for each route, however many run (Codex, PR #176)
     const a = row.routes[k].answer;
     md += seen.has(a) ? `\n### ${L}\n(same text as ${seen.get(a)})\n` : `\n### ${L}\n${a.replace(/\n{2,}/g, '\n')}\n`;
     if (!seen.has(a)) seen.set(a, L);

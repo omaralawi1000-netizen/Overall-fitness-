@@ -239,9 +239,26 @@ export function logBacked(a: { kcal: number; protein: number; amount: number; un
   // grams and ml scale from the weight each figure is given for (withBases), so a "500 g pot" can't stand in for "per
   // 100 g"; any other unit scales by the count (Codex, PR #176)
   const weighed = /^(?:g|ml)$/.test(a.unit);
-  const from = (pass: ReturnType<typeof withBases>) => (value: number, kind: Kind) => his(value, kind)
-    || pass.filter((x) => backs(x.kind, kind, true)).some((x) => weighed ? x.bases.some((b) => close((x.v * a.amount) / b, value)) : close(x.v * a.amount, value));
-  return o.passages.some((p) => { const fits = from(withBases(p.text)); return fits(a.kcal, 'kcal') && fits(a.protein, 'n:protein'); });
+  const from = (text: string) => {
+    const pass = withBases(text);
+    return (value: number, kind: Kind) => his(value, kind) || pass.filter((x) => backs(x.kind, kind, true)).some((x) => weighed
+      ? x.bases.some((b) => close((x.v * a.amount) / b, value))
+      : close((x.v * a.amount) / servingsAt(text, x.at), value));
+  };
+  return o.passages.some((p) => { const fits = from(p.text); return fits(a.kcal, 'kcal') && fits(a.protein, 'n:protein'); });
+}
+
+const COUNT_WORDS: Record<string, number> = { one: 1, a: 1, an: 1, en: 1, et: 1, two: 2, to: 2, three: 3, tre: 3, four: 4, fire: 4, five: 5, fem: 5, six: 6, seks: 6, half: 0.5, halv: 0.5 };
+/** how many servings a figure's sentence speaks of ("Two portions contain 248 kcal" is 2), so a log scales from the
+ *  source's own count, not from one (Codex, PR #176); 1 when it names none */
+function servingsAt(text: string, at: number): number {
+  const start = Math.max(-1, ...[...text.slice(0, at).matchAll(/[!?\n]|\.(?!\d)/g)].map((m) => m.index!));
+  const end = text.slice(at).search(/[!?\n]|\.(?!\d)/);
+  const sentence = text.slice(start + 1, end < 0 ? text.length : at + end);
+  const m = /(?<![\p{L}\p{N}])(\d+(?:[.,]\d+)?|one|an?|two|three|four|five|six|half|en|et|to|tre|fire|fem|seks|halv)\s+(?:portions?|servings?|pieces?|cups?|bars?|slices?|eggs?|scoops?|portion(?:er)?|stk\.?|styk(?:ker)?|skiver?|kopper?|æg|scoops?)(?![\p{L}])/iu.exec(sentence);
+  if (!m) return 1;
+  const n = COUNT_WORDS[m[1].toLowerCase()] ?? Number(m[1].replace(',', '.'));
+  return n > 0 ? n : 1;
 }
 
 /**
@@ -338,8 +355,14 @@ function withBases(t: string): (ReturnType<typeof measured>[number] & { bases: n
       return { ...x, bases: heads.length > 1 && col < heads.length ? [heads[col]] : heads };
     }
     return { ...x, bases: fallback };
-  });
+  }).flatMap((x) => (x.kind === 'kj' ? [x, { ...x, kind: 'kcal' as Kind, v: x.v / KJ_PER_KCAL }] : [x]));
 }
+/** a page that gives energy only in kJ still backs the kcal worked out from it (Codex, PR #176) */
+const KJ_PER_KCAL = 4.184;
+
+/** a weight followed by a food's name is an amount the Coach suggests ("30 g peanut butter"), whatever the number; a bare
+ *  "25 g." is not (Codex, PR #176) */
+const AMOUNT_OF_FOOD = /^\s*(?:g|grams?|ml)\s+(?:(?:of|af)\s+)?(?!(?:per|pr|pro|each|a|an|i|in)\b)\p{L}/iu;
 
 function measured(t: string): { n: number; v: number; kind: Kind; grams: number; amount: boolean; decimal: boolean; year: boolean; at: number }[] {
   return [...t.matchAll(/\d[\d.,]*/g)].flatMap((m) => {
@@ -362,6 +385,6 @@ function measured(t: string): { n: number; v: number; kind: Kind; grams: number;
     const grams = per === 'kg' || per === 'l' ? n * 1000 : per === 'dl' ? n * 100 : per === 'mg' ? n / 1000 : per === 'µg' ? n / 1e6 : n;
     // v is what figures are compared by: a nutrient in grams whatever unit it came in ("10000 mg protein" is 10 g; Codex,
     // PR #176), anything else as written
-    return [{ n, v: kind.startsWith('n:') ? grams : n, kind, grams, amount: kind === 'weight' && /^\s*(?:g|gram|ml)\b/iu.test(after) && n % 50 === 0, decimal: /[.,]\d$/.test(m[0].replace(/[.,]$/, '')), year, at: m.index! }];
+    return [{ n, v: kind.startsWith('n:') ? grams : n, kind, grams, amount: kind === 'weight' && (/^\s*(?:g|gram|ml)\b/iu.test(after) && n % 50 === 0 || AMOUNT_OF_FOOD.test(after)), decimal: /[.,]\d$/.test(m[0].replace(/[.,]$/, '')), year, at: m.index! }];
   });
 }

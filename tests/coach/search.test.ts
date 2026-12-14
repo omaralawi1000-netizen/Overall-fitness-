@@ -126,6 +126,19 @@ describe('every web figure is checked against the passages', () => {
     expect(logBacked({ kcal: 124, protein: 20, amount: 2, unit: 'portion' }, portion)).toBe(false);
     expect(logBacked({ kcal: 248, protein: 40, amount: 2, unit: 'portion' }, portion)).toBe(true);
     expect(logBacked({ kcal: 124, protein: 20, amount: 1, unit: 'portion' }, portion)).toBe(true);
+    // the source's own count: two portions at 248 kcal are 124 a portion (Codex round 28)
+    const twoP = { said: '', sheet: [], passages: [{ n: 1, url: 'a', title: '', text: 'Two portions contain 248 kcal and 40 g protein.' }] };
+    expect(logBacked({ kcal: 248, protein: 40, amount: 2, unit: 'portion' }, twoP)).toBe(true);
+    expect(logBacked({ kcal: 496, protein: 80, amount: 2, unit: 'portion' }, twoP)).toBe(false);
+    // energy given only in kJ backs the kcal worked out from it (Codex round 28)
+    const kj = { said: '', sheet: [], passages: [{ n: 1, url: 'a', title: '', text: 'Skyr: 255 kJ and 10 g protein per 100 g.' }] };
+    expect(logBacked({ kcal: 61, protein: 10, amount: 100, unit: 'g' }, kj)).toBe(true);
+    expect(unsupportedNumbers('Skyr has about 61 kcal and 10 g protein per 100 g [1].', kj)).toEqual([]);
+    expect(unsupportedNumbers('Skyr has about 255 kcal per 100 g [1].', kj)).toEqual([255]);
+    // a serving the Coach suggests needn't be a round 50 g (Codex round 28)
+    const pb = { said: '', sheet: [], passages: [{ n: 1, url: 'a', title: '', text: 'Peanut butter: 600 kcal and 24 g protein per 100 g.' }] };
+    expect(unsupportedNumbers('Try 30 g peanut butter: 180 kcal and 7.2 g protein [1].', pb)).toEqual([]);
+    expect(unsupportedNumbers('Try 30 g peanut butter: 250 kcal [1].', pb)).toEqual([250]);
     // two tables on one page: each row keeps its own heading's basis (Codex round 25)
     const tables = { said: '', sheet: [], passages: [{ n: 1, url: 'a', title: '', text: 'Nutrition per 100 g\nEnergy: 61 kcal\nProtein: 10 g\nNutrition per 200 g serving\nEnergy: 122 kcal\nProtein: 20 g' }] };
     expect(logBacked({ kcal: 122, protein: 20, amount: 100, unit: 'g' }, tables)).toBe(false);
