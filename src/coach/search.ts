@@ -220,9 +220,10 @@ export function unsupportedNumbers(answer: string, o: { passages: Passage[]; sai
       const col = columnAt(p.text, ws, x);
       const units = (['piece', 'portion'] as const).map((u) => ({ c: servingsAt(p.text, x.at, u, col), w: servingWeight(p.text, x.at, u, col) }));
       // only for a figure with no per-weight basis of its own: "One portion (200 g): 61 kcal … per 100 g" stays per 100 g
-      // (Codex round 56)
+      // (Codex round 56), and is never split by the portion count either: "Two portions (400 g): 61 kcal … per 100 g" is no
+      // 30.5 kcal (Codex round 58)
       const weighed = x.perWeight ? [] : units.flatMap(({ c, w }) => (typeof c === 'number' && c > 0 && w ? [{ g: c * w.g, u: (w.unit === 'ml' ? 'ml' : 'g') as Unit }] : []));
-      return { ...x, bases: [...x.bases, ...weighed.map((w) => w.g)], units: [...x.units, ...weighed.map((w) => w.u)], serves: units.map(({ c }) => c).filter((c): c is number => typeof c === 'number' && c > 1) };
+      return { ...x, bases: [...x.bases, ...weighed.map((w) => w.g)], units: [...x.units, ...weighed.map((w) => w.u)], serves: x.ownWeight ? [] : units.map(({ c }) => c).filter((c): c is number => typeof c === 'number' && c > 1) };
     });
   });
   const saidNums = [...measured(o.said), ...wordNumbers(o.said).map((n) => ({ n, v: n, kind: 'bare' as Kind }))];
@@ -573,7 +574,7 @@ const BASIS_BEFORE = /(?:per|pr\.?|pro|each|\/)\s*$/iu;
  * there is one ("500 g pot. 61 kcal per 100 g" is per 100 g, never per 500 g), else the page's "per" weights (a table
  * under a "per 100 g" heading), else every weight the page names (a "200 g pot: 122 kcal"), else 100 g.
  */
-function withBases(t: string): (ReturnType<typeof measured>[number] & { bases: number[]; units: Unit[]; perWeight?: boolean })[] {
+function withBases(t: string): (ReturnType<typeof measured>[number] & { bases: number[]; units: Unit[]; perWeight?: boolean; ownWeight?: boolean })[] {
   const xs = measured(t);
   const weights = xs.filter((x) => x.kind === 'weight' && x.grams > 0);
   const isPer = (x: { at: number }) => BASIS_BEFORE.test(t.slice(Math.max(0, x.at - 12), x.at));
@@ -588,7 +589,8 @@ function withBases(t: string): (ReturnType<typeof measured>[number] & { bases: n
   return xs.map((x) => {
     const [a, b] = sentence(x.at);
     const own = weights.filter((w) => w.at > a && w.at < b && isPer(w));
-    if (own.length) return { ...x, bases: own.map((w) => w.grams), units: own.map(unitOf), perWeight: true };
+    // ownWeight: the basis is in the figure's own sentence, so no serving count splits it (Codex round 58)
+    if (own.length) return { ...x, bases: own.map((w) => w.grams), units: own.map(unitOf), perWeight: true, ownWeight: true };
     // a figure whose own sentence names its serving ("One egg (50 g) contains 72 kcal") is per that serving, never per
     // the "per 100 g" another food's sentence or line gives, before it or after it (Codex rounds 42 and 54)
     if ([...t.slice(a + 1, b).matchAll(SERVING)].length) return { ...x, bases: [], units: [], perWeight: false };

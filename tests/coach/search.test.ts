@@ -1128,3 +1128,13 @@ describe('Codex round 57', () => {
     expect(logBacked({ food: 'peanut butter', kcal: 637, protein: 25, amount: 100, unit: 'g' }, md)).toBe(true);
   });
 });
+
+describe('Codex round 58', () => {
+  it('a per-weight figure is never split by a portion count', () => {
+    const t = { said: '', sheet: [], passages: [{ n: 1, url: 'a', title: '', text: 'Two portions (400 g): 61 kcal and 10 g protein per 100 g.' }] };
+    expect(unsupportedNumbers('100 g has 30.5 kcal and 5 g protein [1].', t)).toEqual([30.5, 5]);
+    expect(unsupportedNumbers('100 g has 61 kcal and 10 g protein [1].', t)).toEqual([]);
+    const head = { said: '', sheet: [], passages: [{ n: 1, url: 'a', title: '', text: 'Nutrition per 2 pieces\nEnergy: 124 kcal\nProtein: 8 g' }] };
+    expect(unsupportedNumbers('One piece has 62 kcal and 4 g protein [1].', head)).toEqual([]);
+  });
+});
