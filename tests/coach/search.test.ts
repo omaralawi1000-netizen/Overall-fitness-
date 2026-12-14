@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { asksToSearch, CURRENT, SEARCH_USD, staleSources, keptText, logBacked, braveSearch, citedIn, queryFrom, refuseQuery, refusesSearch, renumberCites, siteOf, unsupportedNumbers, type Passage } from '../../src/coach/search';
 import { claudeAsk, partialSay } from '../../src/coach/claude-web';
@@ -564,6 +564,26 @@ describe('a search turn through the send path', () => {
     expect(coach.calls).toEqual([true]);
     expect(coach.reported).toHaveLength(1);
     expect(asked.usd - coach.usd).toBeCloseTo(SEARCH_USD, 6);
+  });
+  it('one search deadline for the whole turn: slow searches stop and the Coach answers (Codex round 91)', async () => {
+    const f = await person();
+    const calls: (boolean | undefined)[] = [];
+    const runs: string[] = [];
+    let shift = 0;
+    const real = Date.now.bind(Date);
+    const clock = vi.spyOn(Date, 'now').mockImplementation(() => real() + shift);
+    try {
+      const r = await send(f.e, newTalk(), 'Look up the newest WADA prohibited list.', {
+        ask: replyAsk([async (_m, t) => { if (t?.search?.left()) runs.push(await t.search.run('WADA prohibited list 2027')); else runs.push('none'); return { say: 'The 2027 list is out [1].', actions: [] }; }]),
+        now: f.c.now(), tz: TZ, lang: 'en',
+        // every request takes 5.5 s and the last year has nothing, so each search would make two requests
+        search: { searcher: async (_q, _l, _d, fresh) => { calls.push(fresh); shift += 5500; return { passages: fresh ? [] : [{ n: 0, url: 'https://wada.example/list', title: 'List', text: 'The 2027 list' }], ms: 5500 }; }, coachLeft: () => 3 },
+      });
+      if (!r.ok) throw new Error(r.error);
+      // first pass: 2 requests (11 s); the Coach's search: one more (16.5 s), then no fallback past 15 s
+      expect(calls).toEqual([true, false, true]);
+      expect(r.answer.shown.text).toMatch(/2027/);
+    } finally { clock.mockRestore(); }
   });
   it('an everyday research question is not limited to the last year', async () => {
     const f = await person();
@@ -1544,5 +1564,24 @@ describe('Codex round 90', () => {
     expect(unsupportedNumbers('One egg has 72 kcal and 6 g protein [1].', t)).toEqual([]);
     expect(unsupportedNumbers('Two eggs have 144 kcal, so one egg has 72 kcal [1].', t)).toEqual([]);
     expect(unsupportedNumbers('Three eggs have 216 kcal [1].', t)).toEqual([]);
+  });
+});
+
+describe('Codex round 91', () => {
+  it('a figure for one piece backs the same number only for one piece', () => {
+    const t = { said: '', sheet: [], passages: [{ n: 1, url: 'a', title: '', text: 'One egg contains 72 kcal and 6 g protein.' }] };
+    expect(unsupportedNumbers('Two eggs contain 72 kcal and 6 g protein [1].', t).sort()).toEqual([6, 72]);
+    expect(unsupportedNumbers('Two eggs contain 144 kcal and 12 g protein [1].', t)).toEqual([]);
+    expect(unsupportedNumbers('One egg has 72 kcal and 6 g protein [1].', t)).toEqual([]);
+    expect(unsupportedNumbers('An egg has 72 kcal and 6 g protein [1].', t)).toEqual([]);
+  });
+  it('a dose per kg is another dose than one per day', () => {
+    const day = { said: '', sheet: [], passages: [{ n: 1, url: 'a', title: '', text: 'Caffeine dose: 200 mg per day.' }] };
+    expect(unsupportedNumbers('Take 200 mg of caffeine per kg daily [1].', day)).toEqual([200]);
+    expect(unsupportedNumbers('Take 200 mg/kg of caffeine [1].', day)).toEqual([200]);
+    expect(unsupportedNumbers('Take 200 mg of caffeine a day [1].', day)).toEqual([]);
+    const kg = { said: '', sheet: [], passages: [{ n: 1, url: 'a', title: '', text: 'Studies use 3 mg per kg of body weight.' }] };
+    expect(unsupportedNumbers('Studies use 3 mg/kg [1].', kg)).toEqual([]);
+    expect(unsupportedNumbers('Take 3 mg of caffeine [1].', kg)).toEqual([3]);
   });
 });

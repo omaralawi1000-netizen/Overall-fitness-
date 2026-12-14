@@ -178,6 +178,8 @@ const PILLS = /^(?:tablets?|tabletter|capsules?|kapsler?|kapsel|pills?|scoops?)$
 const CONTAINER = /^(?:cups?|glass(?:es)?|bottles?|cans?|bowls?|pots?|packs?|packets?|containers?|cartons?|boxes|box|bags?|handfuls?|tablespoons?|teaspoons?|tbsp|tsp|slices?|skål(?:e)?|kop(?:per)?|glas|dåser?|bægre|bæger|poser?|pakker?|bøtter?|skiver?)$/u;
 const DANISH_CONTAINER = /^(?:skål(?:e)?|kop(?:per)?|glas|dåser?|bægre|bæger|poser?|pakker?|bøtter?|skiver?)$/u;
 const DANISH_VERB = /^(?:giver|gi|er|var|har|indeholder|svarer|bliver|om|hver|dagligt|daglig|kan|skal)$/u;
+/** a dose per kg body weight ("1.6 g per kg", "3 mg/kg", "5 mg pr. kg"): the figure at `at` keeps its denominator */
+const perKgAt = (s: string, at: number): boolean => /^[\d.,]+\s*\p{L}*\.?(?:\s+\p{L}+){0,3}?\s*(?:\/|per|pr\.)\s*(?:kg|kilo(?:gram)?s?)(?!\p{L})/iu.test(s.slice(at));
 /** what a count binds to, from the words after it: a food or pill of its own ("two eggs"), or a container's contents
  * ("two cups of tea"); a serving, a day or an unnamed container counts for any figure */
 const boundTo = (words: string[]): string[] | undefined => {
@@ -281,7 +283,7 @@ export function unsupportedNumbers(answer: string, o: { passages: Passage[]; sai
       // (Codex round 56), and is never split by the portion count either: "Two portions (400 g): 61 kcal … per 100 g" is no
       // 30.5 kcal (Codex round 58)
       const weighed = x.perWeight ? [] : units.flatMap(({ c, w }) => (typeof c === 'number' && c > 0 && w ? [{ g: c * w.g, u: (w.unit === 'ml' ? 'ml' : 'g') as Unit }] : []));
-      return { ...x, src: `${p.title} ${p.text}`, based: !!x.perWeight || weighed.length > 0, bases: [...x.bases, ...weighed.map((w) => w.g)], units: [...x.units, ...weighed.map((w) => w.u)], serves: x.ownWeight ? [] : units.map(({ c }) => c).filter((c): c is number => typeof c === 'number' && c > 1) };
+      return { ...x, src: `${p.title} ${p.text}`, based: !!x.perWeight || weighed.length > 0, count: units.map(({ c }) => c).find((c): c is number => typeof c === 'number' && c > 0), perKg: perKgAt(p.text, x.at), bases: [...x.bases, ...weighed.map((w) => w.g)], units: [...x.units, ...weighed.map((w) => w.u)], serves: x.ownWeight ? [] : units.map(({ c }) => c).filter((c): c is number => typeof c === 'number' && c > 1) };
     });
   });
   // a bare count of his keeps what it counts: "I eat two eggs" backs 2 only where the answer's sentence names eggs, never
@@ -353,10 +355,13 @@ export function unsupportedNumbers(answer: string, o: { passages: Passage[]; sai
     const [xv, xstep] = x.kind === 'weight' && x.n ? [x.grams, (x.step * x.grams) / x.n] : [x.v, x.step];
     // energy in kJ or kcal backs the other converted (1 kcal = 4.184 kJ), never a serving weight (Codex round 84)
     const energy = x.kind === 'kj' || x.kind === 'kcal' ? pass.filter((b) => b.kind === (x.kind === 'kj' ? 'kcal' : 'kj')).map((b) => ({ ...b, kind: x.kind, v: x.kind === 'kj' ? b.v * 4.184 : b.v / 4.184 })) : [];
+    const xPerKg = perKgAt(text, x.at);
     // his own amount backs a figure as written only in a sentence about what it measures (Codex round 85)
     const own = text.slice(...sentence(x.at));
     const base = [...pass.filter((b) => backs(b.kind, x.kind, true)), ...energy, ...[...sheet, ...saidNums.filter((b) => (b.kind !== 'bare' || x.kind === 'bare' || !b.counted.length || mentions(own, b.counted)) && (!('at' in b) || b.kind !== 'weight' || x.amount || mentions(own, weighs(b as { at: number; n: number }))))].map((b) => ({ ...b, bases, units: baseUnits, serves: [] as number[] }))]
-      .filter((b) => backs(b.kind, x.kind) && !(x.kind === 'weight' && measures(b) && b.vol !== x.vol)).map((b) => ({ ...b, v: inGrams(b) }));
+      .filter((b) => backs(b.kind, x.kind) && !(x.kind === 'weight' && measures(b) && b.vol !== x.vol))
+      // a dose per kg body weight is another dose than one per day: each side keeps its denominator (Codex round 91)
+      .filter((b) => ('perKg' in b && b.perKg === true) === xPerKg).map((b) => ({ ...b, v: inGrams(b) }));
     // a figure for several pieces divides to one piece only where the sentence counts no other number of them: "Two eggs
     // contain 72 kcal" from 144 kcal per two eggs is wrong; "one egg has 72 kcal" is sound; and a figure the source gives
     // for a count of pieces scales by the answer's count only through one piece, never times or over it whole (Codex round 90)
@@ -378,7 +383,16 @@ export function unsupportedNumbers(answer: string, o: { passages: Passage[]; sai
       const stated = sizes.filter((z) => z.at >= sa && z.at < sb && z.u !== 'any' && (!z.about.length || mentions(src, z.about)));
       return !stated.length || weightsHere.some((w) => b.bases.some((g) => Math.abs(g - w) < 1e-9));
     };
-    if (x.amount || base.some((b) => same(b.v) && asWritten(b)) || near(xv, xstep, scaled)) ok.add(x);
+    // and a figure the source gives for a number of pieces backs the same number only for that many: "One egg contains 72
+    // kcal" never backs "Two eggs contain 72 kcal" (Codex round 91)
+    const sameCount = (b: (typeof base)[number]) => {
+      const c = 'count' in b && typeof b.count === 'number' ? b.count : undefined;
+      const src = 'src' in b && typeof b.src === 'string' ? b.src : '';
+      if (c === undefined) return true;
+      const ks = mine.filter((m) => m.at >= sa && m.at < sb && (!m.of || mentions(src, m.of))).map((m) => m.k);
+      return !ks.length || ks.includes(c) || (c === 1 && /(?<![\p{L}\d])(?:one|each|per|en|et|hver|1)\s+\p{L}/iu.test(text.slice(sa, sb)));
+    };
+    if (x.amount || base.some((b) => same(b.v) && asWritten(b) && sameCount(b)) || near(xv, xstep, scaled)) ok.add(x);
   }
   // a sum or a difference of two figures the answer shows, each already backed and measuring the same thing: twice, so
   // "215 − 40" can use a derived 40

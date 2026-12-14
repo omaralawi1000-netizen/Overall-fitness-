@@ -14,7 +14,7 @@ import { HURT, route, type Tier } from './route';
 import { askAmountFirst, askedFoodsIn, guard, quotesWithheld, type SlipId } from './slips';
 import { fence, numbersIn, type UntrustedSource } from './untrusted';
 import { asksFoodFigures, foodNamesFrom, renderFoods, type FoodLookup } from './food-lookup';
-import { asksToSearch, citedIn, CURRENT, staleSources, keptText, logBacked, queryFrom, refuseQuery, refusesSearch, renderPassages, renumberCites, SEARCH_LIMITS, SEARCH_USD, unsupportedNumbers, type Passage, type Searcher } from './search';
+import { asksToSearch, citedIn, CURRENT, staleSources, keptText, logBacked, queryFrom, refuseQuery, refusesSearch, renderPassages, renumberCites, SEARCH_LIMITS, SEARCH_USD, unsupportedNumbers, type Found, type Passage, type Searcher } from './search';
 
 /** One model call. `usd` and `ms` are what it cost and took; no `reply` means it failed and `error` says why. */
 export interface Asked { reply?: ModelReply; error?: string; usd: number; ms: number }
@@ -196,9 +196,22 @@ export async function send(e: Engine, talk: Talk, text: string, o: SendOptions):
     }
     return notes.length ? notes.join('\n\n') : undefined;
   };
+  // one search deadline for the whole turn, the first pass and the Coach's own searches alike: each request waits only
+  // for the time left, so slow searches stop and the Coach answers from what came back (Codex round 91)
+  let searchFrom: number | undefined;
+  const timeLeft = () => SEARCH_LIMITS.ms - (Date.now() - (searchFrom ?? Date.now()));
+  const timed = async (q: string, deep: boolean, recent: boolean): Promise<Found> => {
+    const ms = timeLeft();
+    if (ms <= 0) return { passages: [], ms: 0, error: 'time limit' };
+    let stop: ReturnType<typeof setTimeout> | undefined;
+    const late = new Promise<Found>((done) => { stop = setTimeout(() => done({ passages: [], ms, error: 'time limit' }), ms); });
+    try { return await Promise.race([o.search!.searcher(q, lang, deep, recent), late]); } finally { clearTimeout(stop); }
+  };
   const runSearch = async (query: string, deep = false, fresh = false): Promise<string> => {
     if (!web || !o.search) return 'Search is off.';
     if (requests >= coachAllowed) return 'Limit reached: answer from the passages you have.';
+    searchFrom ??= Date.now();
+    if (timeLeft() <= 0) return 'Time limit reached: answer from the passages you have.';
     const no = refuseQuery(query, { done: web.queries, name: sheet.person.name, sheet: nums, said: text });
     if (no === 'already searched') return 'Already searched: the passages above are everything for that query. Answer now, or search once with a different query.';
     if (no) return `Not searched (${no}). Search only for the general outside fact, in a few public words.`;
@@ -215,11 +228,11 @@ export async function send(e: Engine, talk: Talk, text: string, o: SendOptions):
     // every further Brave request is counted, charged and reported like the first, and only made while the day's and the
     // turn's limits allow it (Codex, PR #176)
     const more = async (q: string, recent: boolean) => {
-      if (requests >= coachAllowed || usd + SEARCH_USD > SEARCH_LIMITS.usd + 1e-9) return undefined;
+      if (requests >= coachAllowed || usd + SEARCH_USD > SEARCH_LIMITS.usd + 1e-9 || timeLeft() <= 0) return undefined;
       requests++; usd += SEARCH_USD; o.search!.onSearch?.(q, web.by);
-      return o.search!.searcher(q, lang, deep, recent);
+      return timed(q, deep, recent);
     };
-    let found = await o.search.searcher(query, lang, deep, current);
+    let found = await timed(query, deep, current);
     // nothing from the last year: the same search without the limit, so an old but standing fact still comes back
     if (current && !found.error && !found.passages.length) found = (await more(query, false)) ?? found;
     else if (current && !found.error && staleSources(found.passages, sheet.now.day)) {
@@ -282,7 +295,7 @@ export async function send(e: Engine, talk: Talk, text: string, o: SendOptions):
     const shown = sentences(s, false).filter((x) => !quotesWithheld(x, withheld) && !unbackedClaims(x, []).length && (!ev || !unsupportedNumbers(x, { passages: ev, said: text, sheet: nums }).length));
     if (shown.length) o.onSay!(cites ? renumberCites(shown.join(' '), has, keepNums()).text : shown.join(' '));
   });
-  const tools: TurnTools = { ...(onSay ? { onSay } : {}), ...(web ? { search: { note: searchNote(asked, !!first, sheet.now.day), run: runSearch, left: () => web.searches < SEARCH_LIMITS.searches && requests < coachAllowed && usd < SEARCH_LIMITS.usd } } : {}) };
+  const tools: TurnTools = { ...(onSay ? { onSay } : {}), ...(web ? { search: { note: searchNote(asked, !!first, sheet.now.day), run: runSearch, left: () => web.searches < SEARCH_LIMITS.searches && requests < coachAllowed && usd < SEARCH_LIMITS.usd && (searchFrom === undefined || timeLeft() > 0) } } : {}) };
   const dbAtAsk = dbNotes.length;
   const first1 = await o.ask(brain.model, req, effort, tools);
   usd += first1.usd; ms += first1.ms;
