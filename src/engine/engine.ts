@@ -35,6 +35,12 @@ export interface ActionInput {
    * matching, which also tells a record an Undo removed from one the person deleted).
    */
   opsFrom?: (stored: AnyRecord[], actions: Action[]) => Op[];
+  /**
+   * Like `opsFrom`, for one workout: the ops worked out inside the write's transaction from only that workout's stored
+   * records (the session, its slots and sets, deleted ones too) and the records named in `ids`. Recording a lock-screen
+   * or watch line reads this instead of all of history (docs/engine/DATA-MODEL.md, "Speed as the data grows").
+   */
+  opsFromWorkout?: { sessionId: string; ids?: string[]; ops: (stored: AnyRecord[]) => Op[] };
 }
 export type SaveState = 'pending' | 'saved' | 'failed';
 export interface Result {
@@ -84,6 +90,12 @@ export class Engine {
   private landed: Promise<unknown> = Promise.resolve();
   private listeners = new Set<() => void>();
   private channel: BroadcastChannel | null = null;
+  /**
+   * The saving-order number (meta `actionSeq`) of the last change this copy holds in memory: every change written
+   * raises it by one, so `refresh()` can tell in one small read whether anything was saved that it hasn't seen. When
+   * unsure it stays behind, which only means the next refresh reads everything again.
+   */
+  private seen = -1;
   /** the database was written by a newer Aven 2: read it, never write it */
   readOnly = false;
 
@@ -132,13 +144,27 @@ export class Engine {
   subscribe(fn: () => void): () => void { this.listeners.add(fn); return () => { this.listeners.delete(fn); }; }
   private emit() { for (const l of this.listeners) { try { l(); } catch { /* a listener's own problem */ } } }
 
-  /** Everything again from the database (start-up, or another tab wrote). */
+  /**
+   * Everything again from the database (start-up, or another tab wrote): every record, and only the newest actions the
+   * history list keeps, never the whole action log.
+   */
   async reload() {
-    const [recs, acts] = await this.db.tx(['records', 'actions'], 'readonly', (t) => Promise.all([t.getAll('records'), t.getAll('actions')]));
+    const [recs, acts, seq] = await this.db.tx(['records', 'actions', 'meta'], 'readonly', (t) =>
+      Promise.all([t.getAll('records'), t.recentActions(this.historySize), t.get('meta', 'actionSeq')]));
     this.records = new Map((recs as Rec[]).map((r) => [r.id, r]));
     this.history = inOrder(acts as Action[]).reverse().slice(0, this.historySize);
+    this.seen = typeof seq === 'number' ? seq : 0;
     // changes still being saved stay on screen (they were shown at the tap)
     for (const input of this.pendingInputs.values()) this.overlay(input);
+  }
+
+  /**
+   * Catch up with the database before deciding on what it holds (the Coach, before and after an answer): one small read
+   * when nothing was saved since this copy last saw it, which is the usual case; everything again otherwise.
+   */
+  async refresh() {
+    const seq = await this.meta<number>('actionSeq');
+    if ((typeof seq === 'number' ? seq : 0) !== this.seen) await this.reload();
   }
 
   /** Show an action's changes in memory before the database has them (the tap path). Best effort: the write decides. */
@@ -218,7 +244,9 @@ export class Engine {
         await this.newerCheck(t);
         if (await t.get('actions', id)) return { r: { status: 'duplicate' } };
         const ctx = this.ctx(id, source);
-        let ops = input.opsFrom ? input.opsFrom((await t.getAll('records')) as AnyRecord[], (await t.getAll('actions')) as Action[]) : input.ops;
+        let ops = input.opsFrom ? input.opsFrom((await t.getAll('records')) as AnyRecord[], (await t.getAll('actions')) as Action[])
+          : input.opsFromWorkout ? input.opsFromWorkout.ops(await this.workoutRecords(t, input.opsFromWorkout))
+          : input.ops;
         const ids = ops.map((op) => (op.op === 'create' || op.op === 'put' ? (op.record as { id: string }).id : op.id));
         const cur = new Map<string, Rec | undefined>();
         for (const k of new Set(ids)) cur.set(k, (await t.get('records', k)) as Rec | undefined);
@@ -246,14 +274,37 @@ export class Engine {
         return { r: { status: 'saved', action }, written };
       });
     } catch (e) { return { status: 'failed', error: asEngineError(e) }; }
-    if (outcome.r.status === 'saved') this.afterWrite(outcome.r.action!, outcome.written!);
+    if (outcome.r.status === 'saved') await this.afterWrite(outcome.r.action!, outcome.written!);
     else if (outcome.r.status === 'duplicate') await this.reload();
     return outcome.r;
   }
 
-  private afterWrite(action: Action, written: Rec[]) {
+  /** A workout's own stored records and the named ones, for `opsFromWorkout`. */
+  private async workoutRecords(t: Tx, w: { sessionId: string; ids?: string[] }): Promise<AnyRecord[]> {
+    const out = new Map<string, AnyRecord>();
+    for (const r of (await t.workoutParts(w.sessionId)) as AnyRecord[]) out.set(r.id, r);
+    for (const id of [w.sessionId, ...(w.ids ?? [])]) {
+      if (out.has(id)) continue;
+      const r = (await t.get('records', id)) as AnyRecord | undefined;
+      if (r) out.set(id, r);
+    }
+    return [...out.values()];
+  }
+
+  /**
+   * A change this copy wrote is in the database: show it. `touched`: older actions it rewrote (an Undo marks the one it
+   * undid). If another copy saved something in between (the saving order skipped a number), read everything again.
+   */
+  private async afterWrite(action: Action, written: Rec[], touched: Action[] = []) {
+    if (action.seq !== this.seen + 1) { await this.reload(); this.landedChange(action); return; }
+    this.seen = action.seq;
     for (const r of written) this.records.set(r.id, r);
-    this.history = [action, ...this.history.filter((a) => a.id !== action.id)].slice(0, this.historySize);
+    const newer = new Map(touched.map((a) => [a.id, a]));
+    this.history = [action, ...this.history.filter((a) => a.id !== action.id).map((a) => newer.get(a.id) ?? a)].slice(0, this.historySize);
+    this.landedChange(action);
+  }
+
+  private landedChange(action: Action) {
     // Reapply later optimistic edits to the newly confirmed values before notifying the page.
     for (const input of this.pendingInputs.values()) if (input.id !== action.id) this.overlay(input);
     this.channel?.postMessage({ action: action.id });
@@ -275,9 +326,9 @@ export class Engine {
 
   private async writeUndo(id: string, target: string, source: Source, skip: boolean): Promise<Result> {
     if (this.readOnly) return { status: 'failed', error: new EngineError('readOnly', NEWER) };
-    let result: Result;
+    let result: Result & { written?: Rec[]; touched?: Action[] };
     try {
-      result = await this.db.tx(['records', 'actions', 'meta'], 'readwrite', async (t): Promise<Result> => {
+      result = await this.db.tx(['records', 'actions', 'meta'], 'readwrite', async (t): Promise<Result & { written?: Rec[]; touched?: Action[] }> => {
         await this.newerCheck(t);
         if (await t.get('actions', id)) return { status: 'duplicate' };
         const action = (await t.get('actions', target)) as Action | undefined;
@@ -290,19 +341,23 @@ export class Engine {
         if (!planned.changes.length) return { status: 'noop', conflicts: planned.conflicts };
         const seq = await this.nextSeq(t);
         const undoAction: Action = { id, at: ctx.now, tz: ctx.tz, source, type: 'undo', label: `Undo: ${action.label}`, undoes: target, changes: planned.changes, seq };
-        await Promise.all([...[...planned.next.values()].map((r) => t.put('records', r)), t.put('actions', undoAction), t.put('actions', { ...action, undoneBy: id }), t.put('meta', seq, 'actionSeq')]);
+        const written = [...planned.next.values()] as unknown as Rec[];
+        const touched: Action[] = [{ ...action, undoneBy: id }];
+        await Promise.all([...written.map((r) => t.put('records', r)), t.put('actions', undoAction), t.put('actions', touched[0]), t.put('meta', seq, 'actionSeq')]);
         // undoing an Undo is a redo: the original change is live again, so it can be undone from its own entry
         if (action.undoes) {
           const orig = (await t.get('actions', action.undoes)) as Action | undefined;
-          if (orig) { const { undoneBy: _gone, ...rest } = orig; await t.put('actions', rest); }
+          if (orig) { const { undoneBy: _gone, ...rest } = orig; await t.put('actions', rest); touched.push(rest); }
         }
-        return { status: 'saved', action: undoAction, conflicts: planned.conflicts };
+        return { status: 'saved', action: undoAction, conflicts: planned.conflicts, written, touched };
       });
     } catch (e) { return { status: 'failed', error: asEngineError(e) }; }
-    await this.reload();
-    if (result.status === 'saved') this.channel?.postMessage({ action: id });
-    this.emit();
-    return result;
+    const { written, touched, ...out } = result;
+    // only what the Undo changed is read into memory, never the whole history again
+    if (out.status === 'saved') await this.afterWrite(out.action!, written!, touched);
+    // nothing written here; another copy may have saved meanwhile (a duplicate): catch up if so
+    else { await this.refresh(); this.emit(); }
+    return out;
   }
 
   // ── snapshots, migrations, wiping ───────────────────────

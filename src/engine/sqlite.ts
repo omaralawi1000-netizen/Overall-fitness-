@@ -37,6 +37,14 @@ CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY NOT NULL, v TEXT NOT NULL)
 CREATE TABLE IF NOT EXISTS snapshots (id TEXT PRIMARY KEY NOT NULL, v TEXT NOT NULL);
 `;
 
+/**
+ * An index over the workout each slot and set belongs to, read out of the saved JSON by SQLite itself, so a workout's
+ * own rows are found without reading the rest of history (docs/engine/DATA-MODEL.md, "Speed as the data grows"). It is
+ * part of the database, not of the data: nothing saved changes, SQLite keeps it up to date on every write (an older app
+ * version's writes too), and dropping it loses nothing. Only rows that belong to a workout are in it.
+ */
+const SESSION_INDEX = `CREATE INDEX IF NOT EXISTS records_session ON records (json_extract(v, '$.sessionId')) WHERE json_extract(v, '$.sessionId') IS NOT NULL;`;
+
 /** JSON keeps what a backup keeps. A value JSON can't hold (undefined at the top) is refused, never silently changed. */
 function encode(v: unknown): string {
   const s = JSON.stringify(v);
@@ -48,6 +56,10 @@ function encode(v: unknown): string {
 export async function sqliteStore(sql: Sql, name: string): Promise<Store> {
   if (!name.startsWith('a2')) throw new Error('Aven 2 only opens a2 databases');
   await sql.exec(SCHEMA_SQL);
+  // A SQLite without JSON (or a row it can't read as JSON) can't build the index: then a workout's rows are found by
+  // reading all records, as before, and nothing else changes.
+  let sessionIndex = true;
+  try { await sql.exec(SESSION_INDEX); } catch { sessionIndex = false; }
   // One transaction at a time: SQLite has one writer, and the engine's reads must not land inside another's write.
   let queue: Promise<unknown> = Promise.resolve();
   return {
@@ -90,6 +102,22 @@ export async function sqliteStore(sql: Sql, name: string): Promise<Store> {
             else await q.run(`INSERT OR REPLACE INTO ${s} (${table.key}, v) VALUES (?, ?)`, [key, text]);
           }),
           delete: (s, k) => step(s, true, async () => { await q.run(`DELETE FROM ${s} WHERE ${TABLES[s].key} = ?`, [k]); }),
+          recentActions: (n) => step('actions', false, async () => {
+            if (n <= 0) return [];
+            // the n-th newest moment, then everything from that moment on (ties included), oldest first
+            const edge = await q.all('SELECT at FROM actions ORDER BY at DESC, id DESC LIMIT 1 OFFSET ?', [n - 1]);
+            const rows = edge.length
+              ? await q.all('SELECT v FROM actions WHERE at >= ? ORDER BY at, id', [edge[0].at as number])
+              : await q.all('SELECT v FROM actions ORDER BY at, id', []);
+            return rows.map((r) => JSON.parse(r.v as string));
+          }),
+          workoutParts: (sessionId) => step('records', false, async () => {
+            const rows = sessionIndex
+              ? await q.all(`SELECT v FROM records WHERE json_extract(v, '$.sessionId') = ?`, [sessionId])
+              : await q.all('SELECT v FROM records', []);
+            return rows.map((r) => JSON.parse(r.v as string))
+              .filter((r: { kind?: unknown; sessionId?: unknown }) => (r.kind === 'slot' || r.kind === 'set') && r.sessionId === sessionId);
+          }),
         };
         let out: T;
         try { out = await fn(t); } catch (e) {
