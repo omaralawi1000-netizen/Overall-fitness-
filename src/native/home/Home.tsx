@@ -33,7 +33,7 @@ import { Press } from '../ui/Press';
 import { HOME_GLASS, SIZE, setHomeGlass } from '../ui/theme';
 import { apply, dateLine, enter, facts, hourOf, MOMENTS, minutes, WHERE, type Clock, type World } from './feel';
 import { F, WALLPAPERS, type Tone } from './look';
-import { FLY_WAIT_MS, MELT_MS, Places, type NumPart, type NumRect, type PlacesHandle } from './Places';
+import { FLY_WAIT_MS, listenPictureTouch, MELT_MS, Places, usePictureCovered, type NumPart, type NumRect, type PlacesHandle } from './Places';
 
 /** The frames are drawn on a 384 × 832 phone; the frost starts at these heights (DESIGN.md 9, the planned frames). */
 const FRAME_H = 832;
@@ -139,7 +139,8 @@ export function Home() {
     const f: Flight = { from: place, start: Date.now() };
     flight.current = f;
     setFlying(true);
-    setTimeout(() => placesRef.current?.fly(), 250);
+    // the melt names the place it waits for; the next one after that isn't wanted any more
+    setTimeout(() => { placesRef.current?.fly(); placesRef.current?.next(false); }, 250);
     // only if the page never says the place changed (the next place didn't load in time): after the page's longest wait,
     // the melt and a margin, and only for this flight
     setTimeout(() => { if (flight.current === f) land(f.landed ?? place); }, 250 + FLY_WAIT_MS + MELT_MS + 1000);
@@ -281,14 +282,17 @@ function Page({ shown, undoKind, lang, world, clock, ms, flying, placesRef, onPl
   useEffect(() => () => setHomeGlass(null), []);
 
   // the page: paused while a tab covers the home; the place and hour of the moment
-  // the picture stops while a tab covers the home; coming back, it holds still while the tab over it fades out (0.14 s)
-  // and starts drawing after, so the change runs at the screen's full rate (measured 14 Dec: with the picture drawing,
+  // the picture stops while a tab, the Coach or the open workout covers the home (a melt already on its way plays out,
+  // so the result names the place the page lands on); coming back, it holds still while what covered it moves away,
+  // and starts drawing after, so that motion runs at the screen's full rate (measured 14 Dec: with the picture drawing,
   // only 4 in 10 frames of the home's motion were on time at 120 Hz; with it still, all but a few)
+  const covered = usePictureCovered();
+  const seen = onHome && !covered;
   useEffect(() => {
     const p = placesRef.current;
-    if (onHome) p?.hold(HOLD_MS); // held first, so no frame starts between the two
-    p?.pause(!onHome);
-  }, [onHome, placesRef]);
+    if (seen) p?.hold(HOLD_MS); // held first, so no frame starts between the two
+    p?.pause(!seen && !flying);
+  }, [seen, flying, placesRef]);
   // on his data the page keeps its own place and the real clock; the sample day sets both
   const minute = clock ? Math.floor(minutes(clock, ms)) : -1;
   useEffect(() => {
@@ -340,12 +344,14 @@ function Page({ shown, undoKind, lang, world, clock, ms, flying, placesRef, onPl
     return () => clearTimeout(t);
   }, [up, inWorkout, placesRef]);
 
-  // a finger on the home holds the picture still (at most 3 s, should the lift never come), and it stays still while
+  // a finger on the app holds the picture still (at most 3 s, should the lift never come), and it stays still while
   // what the touch set moving settles
-  const touch = (down: boolean) => placesRef.current?.hold(down ? 3000 : HOLD_MS);
+  useEffect(() => {
+    listenPictureTouch((down) => placesRef.current?.hold(down ? 3000 : HOLD_MS));
+    return () => listenPictureTouch(null);
+  }, [placesRef]);
   return (
-    <View style={{ flex: 1, backgroundColor: '#0b1020' }}
-      onTouchStart={() => touch(true)} onTouchEnd={() => touch(false)} onTouchCancel={() => touch(false)}>
+    <View style={{ flex: 1, backgroundColor: '#0b1020' }}>
       {onHome && <StatusBar style={tone === 'light' ? 'dark' : 'light'} />}
       {failed ? (
         <Image source={WALLPAPERS[tone === 'light' ? 'day' : 'evening'].sharp} resizeMode="cover" style={{ position: 'absolute', left: 0, top: 0, width, height }} />

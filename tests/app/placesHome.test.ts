@@ -48,7 +48,7 @@ describe('places home patch', () => {
     const out = patchPlaces(STUB);
     expect(out).toContain('if (gap < 250 && !window.__avenSlow) {');
     expect(out).toContain('if (state.fly || window.__avenNext) want(dest)');
-    expect(out).toContain('keepOnly(window.__avenNext || fixed ? [atNow, dest, drawnAt] : window.__avenMeltTo != null ? [atNow, drawnAt, window.__avenMeltTo] : [atNow, drawnAt]);');
+    expect(out).toContain('keepOnly(window.__avenNext || fixed || flyPending ? [atNow, dest, drawnAt, window.__avenMeltTo] : [atNow, drawnAt, window.__avenMeltTo]);');
     expect(out).toContain('gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, gl.RED, gl.UNSIGNED_BYTE, img);');
     expect(out).toContain("else gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img);");
     expect(out).not.toContain("loadTex('sky_mw_eq.jpg', 'linear').then(t => { mwTex = t; }, () => {}); loadTex('sky_stars");

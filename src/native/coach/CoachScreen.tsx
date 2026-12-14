@@ -29,6 +29,7 @@ import { Pane } from '../home/Pane';
 import { F, INK, WALLPAPERS, type Ink } from '../home/look';
 import { skyAt } from '../home/brief';
 import { bringInAll, pickBackup } from '../data/backups';
+import { pictureCover } from '../home/Places';
 import { closeCoach, takeLead, useCoachOpen } from './open';
 import { coachSession, type Session } from './session';
 import { kept, saveKey } from './kept';
@@ -47,6 +48,8 @@ const cap = (x: string) => x.charAt(0).toUpperCase() + x.slice(1);
 export function CoachLayer() {
   const open = useCoachOpen();
   const { height } = useWindowDimensions();
+  // over everything: the home's picture underneath stops while the Coach is open
+  useEffect(() => { pictureCover('coach', !!open); }, [open]);
   const [shown, setShown] = useState(open);
   const y = useSharedValue(height);
   useEffect(() => {

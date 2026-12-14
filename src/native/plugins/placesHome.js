@@ -1059,10 +1059,13 @@ window.__melt = async (ms, wait) => {
   const to = ((state.at || 0) + 1) % PLACES.length;
   state.sessions++; state.week++; setFar();
   flyPending = true; window.__avenMeltTo = to;
-  const late = new Promise((_, no) => setTimeout(no, wait || 1e9));
-  try { await Promise.race([Promise.all([want(to), progsWait(progFor(PLACES[to], false), progFor(PLACES[to]))]), late]); }
-  catch (e) { flyPending = false; window.__avenMeltTo = null; return false; }
+  const t0 = performance.now(), late = new Promise((_, no) => setTimeout(no, wait || 1e9));
+  let ok = true;
+  try { await Promise.race([Promise.all([want(to), progsWait(progFor(PLACES[to], false), progFor(PLACES[to]))]), late]); } catch (e) { ok = false; }
+  // a shader compile that held the page past the deadline counts as late too: the home has landed without it by then
   flyPending = false; window.__avenMeltTo = null;
+  if (!ok || (wait && performance.now() - t0 > wait)) return false;
+  if (window.__avenBusy) window.__avenBusy(ms + 500);   // the melt is drawn at the screen's full rate
   state.fly = { start: performance.now(), to, ms };
   state.pulseStart = performance.now() + ms * 0.85;
   state.clearUntil = performance.now() + 45000;   // after a workout the weather breaks for you
@@ -1126,9 +1129,9 @@ function patchPlaces(html) {
     .replace(ANCHORS.gaps, () => '  if (gap < 250 && !window.__avenSlow) {')
     // memory (14 Dec): the next place of the journey is loaded only while a workout is on (the home sets __avenNext),
     // since only finishing one flies there (__melt still loads it first if it is not ready); otherwise it is freed, but
-    // never while a melt waits for its place (__avenMeltTo) or in a test frame
+    // never while a flight waits for its place (flyPending; the home's melt names it in __avenMeltTo) or in a test frame
     .replace(ANCHORS.wantNext, () => '  want(atNow).catch(() => {}); if (state.fly || window.__avenNext) want(dest).catch(() => {});')
-    .replace(ANCHORS.keepNext, () => '  if (!state.fly) keepOnly(window.__avenNext || fixed ? [atNow, dest, drawnAt] : window.__avenMeltTo != null ? [atNow, drawnAt, window.__avenMeltTo] : [atNow, drawnAt]);')
+    .replace(ANCHORS.keepNext, () => '  if (!state.fly) keepOnly(window.__avenNext || fixed || flyPending ? [atNow, dest, drawnAt, window.__avenMeltTo] : [atNow, drawnAt, window.__avenMeltTo]);')
     // each place's depth is read in one channel only (.r): kept as one channel, a quarter of the memory
     .replace(ANCHORS.upload, () => "      if (/_depth\\.jpg$/.test(url)) gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, gl.RED, gl.UNSIGNED_BYTE, img);\n      else"
       + ANCHORS.upload.replace(/^ +/, ' '))

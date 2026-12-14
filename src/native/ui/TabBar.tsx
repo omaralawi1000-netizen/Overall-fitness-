@@ -7,6 +7,7 @@ import { useEffect } from 'react';
 import { Text, View, useWindowDimensions } from 'react-native';
 import Animated, { cancelAnimation, Extrapolation, interpolate, useAnimatedReaction, useAnimatedStyle, useSharedValue, withSpring, type SharedValue } from 'react-native-reanimated';
 import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
+import { pictureTouch } from '../home/Places';
 import { scheduleOnRN } from 'react-native-worklets';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { nearestSnap, rubberClamp } from '../../motion/physics';
@@ -50,7 +51,8 @@ export function TabBar() {
   const pan = usePanGesture({
     activeOffsetX: [-8, 8],
     failOffsetY: [-24, 24],
-    onBegin: () => { 'worklet'; cancelAnimation(x); },
+    // the home's picture holds still while the highlight is dragged (a gesture here may cancel the app's own touch)
+    onBegin: () => { 'worklet'; cancelAnimation(x); scheduleOnRN(pictureTouch, true); },
     onActivate: (e) => { 'worklet'; dragging.value = true; start.value = x.value - e.translationX; },
     onUpdate: (e) => { 'worklet'; x.value = rubberClamp(start.value + e.translationX, 0, stops[stops.length - 1], tabW); },
     onDeactivate: (e) => {
@@ -59,7 +61,7 @@ export function TabBar() {
       x.value = withSpring(to, { ...springs.calm, velocity: e.velocityX });
       scheduleOnRN(go, TABS[Math.round(to / tabW)]);
     },
-    onFinalize: () => { 'worklet'; dragging.value = false; },
+    onFinalize: () => { 'worklet'; dragging.value = false; scheduleOnRN(pictureTouch, false); },
   });
 
   const pill = useAnimatedStyle(() => ({ transform: [{ translateX: x.value }] }));

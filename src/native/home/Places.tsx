@@ -7,7 +7,7 @@
 // from the page: "ready" once the picture is on screen, its ink (dark or light text, from the real contrast under the
 // text rows, window.__ink), which place shows, and where the number stands on screen (so the app can make it a button)
 // with the ink the number took.
-import { forwardRef, useImperativeHandle, useRef, type ComponentType, type Ref } from 'react';
+import { forwardRef, useImperativeHandle, useRef, useSyncExternalStore, type ComponentType, type Ref } from 'react';
 import { StyleSheet } from 'react-native';
 import { WebView, type WebViewMessageEvent } from 'react-native-webview';
 import type { AndroidWebViewProps } from 'react-native-webview/lib/WebViewTypes';
@@ -69,31 +69,32 @@ const HIDE_UI = `(function () {
   var raf = window.requestAnimationFrame.bind(window), held = [], waiting = [];
   var rest = 1000 / ${REST_FPS}, busyUntil = ${BUSY_MS}, holdUntil = 0, last = 0;
   window.__avenPaused = false;
-  window.__avenSlow = false;
   // a frame already asked of the browser looks again when it comes: a hold or a pause started since still stops it
   var stopped = function (now) { return window.__avenPaused || (now < holdUntil && now >= busyUntil); };
-  var run = function (cb) {
+  // \`late\`: this frame was kept back here (the rest rate, a hold, a pause), so the gap before it is chosen, not the phone
+  // falling behind: the page leaves it out of its sharpness measure (__avenSlow)
+  var run = function (cb, late) {
     return raf(function (t) {
       if (stopped(performance.now())) { held.push(cb); return; }
-      last = performance.now(); cb(t);
+      last = performance.now(); window.__avenSlow = late; cb(t);
     });
   };
   var wake = function () {
     var w = held.concat(waiting.map(function (x) { clearTimeout(x.id); return x.cb; })); held = []; waiting = [];
-    w.forEach(function (cb) { window.requestAnimationFrame(cb); });
+    w.forEach(function (cb) { ask(cb, true); });
   };
-  window.requestAnimationFrame = function (cb) {
+  var ask = function (cb, late) {
     var now = performance.now();
     if (stopped(now)) { held.push(cb); return 0; }
-    if (now < busyUntil) { window.__avenSlow = false; return run(cb); }
-    window.__avenSlow = true;
+    if (now < busyUntil) return run(cb, late);
     var wait = last + rest - now - 4;
-    if (wait <= 0) return run(cb);
+    if (wait <= 0) return run(cb, true);
     var x = { cb: cb, id: 0 };
-    x.id = setTimeout(function () { waiting.splice(waiting.indexOf(x), 1); window.requestAnimationFrame(cb); }, wait);
+    x.id = setTimeout(function () { waiting.splice(waiting.indexOf(x), 1); ask(cb, true); }, wait);
     waiting.push(x);
     return 0;
   };
+  window.requestAnimationFrame = function (cb) { return ask(cb, false); };
   // a change made while the picture was stopped gets its full-rate time when it starts again
   var owed = 0;
   window.__avenPause = function (p) {
@@ -141,6 +142,20 @@ const WATCH = `(function () {
   }, 250);
 })(); true;`;
 
+/** Layers drawn over the whole home (the Coach, the open workout): while any is up, the picture is stopped. */
+const covers = new Set<string>();
+const coverSeen = new Set<() => void>();
+export const pictureCover = (name: string, on: boolean) => {
+  if (covers.has(name) === on) return;
+  if (on) covers.add(name); else covers.delete(name);
+  coverSeen.forEach((l) => l());
+};
+export const usePictureCovered = () => useSyncExternalStore((l) => { coverSeen.add(l); return () => coverSeen.delete(l); }, () => covers.size > 0);
+/** A finger anywhere on the app (App.tsx, the tab bar's drag): the home holds its picture still while it is down. */
+let onTouch: ((down: boolean) => void) | null = null;
+export const pictureTouch = (down: boolean) => onTouch?.(down);
+export const listenPictureTouch = (f: ((down: boolean) => void) | null) => { onTouch = f; };
+
 const busy = (ms: number) => `window.__avenBusy && window.__avenBusy(${ms});`;
 const call = (js: string) => `(function () { try { ${js} } catch (e) {} })(); true;`;
 
@@ -151,14 +166,25 @@ export const Places = forwardRef<PlacesHandle, {
   function Places({ onReady, onTone, onPlace, onFail, onNum, onNumTone }, ref) {
     const web = useRef<WebView>(null);
     const run = (js: string) => web.current?.injectJavaScript(call(js));
+    // a change to the picture made while it is stopped waits for it to start again (its animations run on the page's
+    // clock, so started while stopped they would be over before the first frame); the newest of each kind is kept
+    const paused = useRef(false);
+    const later = useRef(new Map<string, string>());
+    const change = (kind: string, js: string) => {
+      if (paused.current) { later.current.delete(kind); later.current.set(kind, js); } else run(`${busy(BUSY_MS)} ${js}`);
+    };
     useImperativeHandle(ref, () => ({
-      num: (n) => run(`${busy(BUSY_MS)} window.__num && window.__num(${JSON.stringify(n)});`),
-      frost: (y) => run(`${busy(BUSY_MS)} window.__frost && window.__frost(${y == null ? 'null' : y});`),
-      scene: (s) => run(`${busy(BUSY_MS)} window.__scene && window.__scene(${JSON.stringify(s)});`),
-      // the melt waits for the next place to load before it starts: full rate until it is surely over
-      fly: () => run(`${busy(MELT_MS + FLY_WAIT_MS)} window.__melt(${MELT_MS}, ${FLY_WAIT_MS});`),
+      num: (n) => change('num', `window.__num && window.__num(${JSON.stringify(n)});`),
+      frost: (y) => change('frost', `window.__frost && window.__frost(${y == null ? 'null' : y});`),
+      scene: (s) => change(`scene:${Object.keys(s).sort().join()}`, `window.__scene && window.__scene(${JSON.stringify(s)});`),
+      // the page draws the melt at full rate once the next place is ready (it calls __avenBusy itself)
+      fly: () => run(`window.__melt(${MELT_MS}, ${FLY_WAIT_MS});`),
       step: (by) => run(`${busy(BUSY_MS)} window.__step && window.__step(${by});`),
-      pause: (p) => run(`window.__avenPause && window.__avenPause(${p});`),
+      pause: (p) => {
+        paused.current = p;
+        run(`window.__avenPause && window.__avenPause(${p});`);
+        if (!p) { later.current.forEach((js) => run(`${busy(BUSY_MS)} ${js}`)); later.current.clear(); }
+      },
       hold: (ms) => run(`window.__avenHold && window.__avenHold(${ms});`),
       next: (on) => run(`window.__avenNext = ${on};`),
     }));
