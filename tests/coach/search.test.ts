@@ -175,6 +175,11 @@ describe('every web figure is checked against the passages', () => {
     expect(logBacked({ kcal: 125, protein: 8, amount: 1, unit: 'piece' }, mixed)).toBe(false);
     expect(logBacked({ kcal: 62, protein: 4, amount: 1, unit: 'piece' }, mixed)).toBe(true);
     expect(logBacked({ kcal: 250, protein: 16, amount: 100, unit: 'g' }, mixed)).toBe(true);
+    // and a weight column next to a serving column: the serving column's figures never back grams (Codex round 38)
+    const wc = { said: '', sheet: [], passages: [{ n: 1, url: 'a', title: '', text: 'Nutrition per 100 g | per 2 pieces\nEnergy | 300 kcal | 120 kcal\nProtein | 20 g protein | 8 g protein' }] };
+    expect(logBacked({ kcal: 120, protein: 8, amount: 100, unit: 'g' }, wc)).toBe(false);
+    expect(logBacked({ kcal: 300, protein: 20, amount: 100, unit: 'g' }, wc)).toBe(true);
+    expect(logBacked({ kcal: 60, protein: 4, amount: 1, unit: 'piece' }, wc)).toBe(true);
     // energy given only in kJ backs the kcal worked out from it (Codex round 28)
     const kj = { said: '', sheet: [], passages: [{ n: 1, url: 'a', title: '', text: 'Skyr: 255 kJ and 10 g protein per 100 g.' }] };
     expect(logBacked({ kcal: 61, protein: 10, amount: 100, unit: 'g' }, kj)).toBe(true);

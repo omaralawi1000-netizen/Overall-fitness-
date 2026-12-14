@@ -425,8 +425,15 @@ function withBases(t: string): (ReturnType<typeof measured>[number] & { bases: n
       // "Energy | 61 kcal | 18.3 kcal"), so the first column can't be scaled as the second (Codex, PR #176)
       const [r0, r1] = lineOf(x.at);
       const col = xs.filter((y) => y.kind === x.kind && y.at > r0 && y.at < r1).indexOf(x);
-      const one = heads.length > 1 && col < heads.length;
-      return { ...x, bases: one ? [heads[col]] : heads, units: one ? [hu[col]] : hu, perWeight: true };
+      // a serving column counts as a column too ("per 100 g | per 2 pieces"): a figure under it has no weight basis, so
+      // the 2-piece figures never back 100 g (Codex round 38)
+      const servs = [...t.slice(s0 + 1, s1).matchAll(SERVING)].map((m) => ({ at: s0 + 1 + m.index!, w: undefined }));
+      const all = [...hs.map((w) => ({ at: w.at, w: w as typeof w | undefined })), ...servs].sort((p, q) => p.at - q.at);
+      if (all.length > 1 && col >= 0 && col < all.length) {
+        const w = all[col].w;
+        return { ...x, bases: w ? [w.grams] : [], units: w ? [unitOf(w)] : [], perWeight: true };
+      }
+      return { ...x, bases: heads, units: hu, perWeight: true };
     }
     return { ...x, bases: fallback, units: fallUnits, perWeight: pagePer.length > 0 };
   }).flatMap((x) => (x.kind === 'kj' ? [x, { ...x, kind: 'kcal' as Kind, v: x.v / KJ_PER_KCAL }] : [x]));
