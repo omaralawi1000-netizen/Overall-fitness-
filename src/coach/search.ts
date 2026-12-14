@@ -221,28 +221,31 @@ export function unsupportedNumbers(answer: string, o: { passages: Passage[]; sai
       const units = (['piece', 'portion'] as const).map((u) => ({ c: servingsAt(p.text, x.at, u, col), w: servingWeight(p.text, x.at, u, col) }));
       // only for a figure with no per-weight basis of its own: "One portion (200 g): 61 kcal … per 100 g" stays per 100 g
       // (Codex round 56)
-      const weighed = x.perWeight ? [] : units.flatMap(({ c, w }) => (typeof c === 'number' && c > 0 && w ? [c * w.g] : []));
-      return { ...x, bases: [...x.bases, ...weighed], serves: units.map(({ c }) => c).filter((c): c is number => typeof c === 'number' && c > 1) };
+      const weighed = x.perWeight ? [] : units.flatMap(({ c, w }) => (typeof c === 'number' && c > 0 && w ? [{ g: c * w.g, u: (w.unit === 'ml' ? 'ml' : 'g') as Unit }] : []));
+      return { ...x, bases: [...x.bases, ...weighed.map((w) => w.g)], units: [...x.units, ...weighed.map((w) => w.u)], serves: units.map(({ c }) => c).filter((c): c is number => typeof c === 'number' && c > 1) };
     });
   });
   const saidNums = [...measured(o.said), ...wordNumbers(o.said).map((n) => ({ n, v: n, kind: 'bare' as Kind }))];
   const sheet = o.sheet.map((n) => ({ n, v: n, kind: 'bare' as Kind }));
-  const said = saidNums.map((x) => x.n);
+  // each amount keeps its unit, so a figure per 100 ml never scales to 200 g of oil (Codex round 57); a bare count fits any
+  const unitIn = (x: { kind: Kind; vol: boolean }): Unit => (x.kind === 'weight' ? unitOf(x) : 'any');
+  const said = [...measured(o.said).map((x) => ({ k: x.n, u: unitIn(x) })), ...wordNumbers(o.said).map((k) => ({ k, u: 'any' as Unit }))];
   const found = measured(text).map((x) => ({ ...x, step: (x.n < 1 ? 0.01 : x.decimal ? 0.1 : 1) * (x.n ? x.v / x.n : 1) }))
     .filter((x) => (x.n > 1 || x.kind === 'kcal' || x.kind.startsWith('n:')) && !x.year);
   // an amount in kg or l counts in grams too ("log 1 kg" is 1,000 g)
-  const single = [...said, ...measured(o.said).filter((x) => x.grams !== x.n).map((x) => x.grams), ...wordNumbers(text), ...found.filter((x) => x.amount).map((x) => x.n)].filter((k) => k > 0);
+  const single = [...said, ...measured(o.said).filter((x) => x.grams !== x.n).map((x) => ({ k: x.grams, u: unitIn(x) })), ...wordNumbers(text).map((k) => ({ k, u: 'any' as Unit })), ...found.filter((x) => x.amount).map((x) => ({ k: x.n, u: unitIn(x) }))].filter((x) => x.k > 0);
   // "two 200 g pots" is 400 g: a small count times an amount
-  const counts = [...single, ...single.filter((k) => Number.isInteger(k) && k <= 10).flatMap((k) => single.filter((j) => j >= 10).map((j) => k * j))];
+  const counts = [...single, ...single.filter((x) => Number.isInteger(x.k) && x.k <= 10).flatMap((x) => single.filter((j) => j.k >= 10).map((j) => ({ k: x.k * j.k, u: j.u })))];
   // a figure is given per some weight ("per 100 g", "per 200 g", a "200 g" pot): scaling divides by that weight, the one
   // its own sentence names when it names one (Codex, PR #176); his and the sheet's figures by any the passages name
-  const named = pass.filter((x) => x.kind === 'weight' && x.grams > 0).map((x) => x.grams);
-  const bases = named.length ? named : [100];
+  const namedW = pass.filter((x) => x.kind === 'weight' && x.grams > 0);
+  const bases = namedW.length ? namedW.map((x) => x.grams) : [100], baseUnits: Unit[] = namedW.length ? namedW.map(unitOf) : ['any'];
+  const fits = (b: Unit, u: Unit) => b === 'any' || u === 'any' || b === u;
   const near = (n: number, step: number, list: number[]) => list.some((d) => Math.abs(d - n) <= step / 2 + 1e-9);
   const ok = new Set<(typeof found)[number]>();
   for (const x of found) {
-    const base = [...pass.filter((b) => backs(b.kind, x.kind, true)), ...[...sheet, ...saidNums].map((b) => ({ ...b, bases, serves: [] as number[] }))].filter((b) => backs(b.kind, x.kind));
-    const scaled = base.flatMap((b) => [...b.serves.map((c) => b.v / c), ...counts.flatMap((k) => [b.v * k, b.v / k, ...b.bases.map((w) => (b.v * k) / w), ...b.serves.map((c) => (b.v / c) * k)])]);
+    const base = [...pass.filter((b) => backs(b.kind, x.kind, true)), ...[...sheet, ...saidNums].map((b) => ({ ...b, bases, units: baseUnits, serves: [] as number[] }))].filter((b) => backs(b.kind, x.kind));
+    const scaled = base.flatMap((b) => [...b.serves.map((c) => b.v / c), ...counts.flatMap(({ k, u }) => [b.v * k, b.v / k, ...b.bases.flatMap((w, i) => (fits(b.units[i] ?? 'any', u) ? [(b.v * k) / w] : [])), ...b.serves.map((c) => (b.v / c) * k)])]);
     if (x.amount || base.some((b) => r(b.v) === r(x.v)) || near(x.v, x.step, scaled)) ok.add(x);
   }
   // a sum or a difference of two figures the answer shows, each already backed and measuring the same thing: twice, so
@@ -329,8 +332,10 @@ export function logBacked(a: { kcal: number; protein: number; amount: number; un
       if (count) return close((x.v * a.amount) / count, value);
       if (x.perWeight) return false;
       return close(x.v * a.amount, value);
-    }).map((x) => entry(x.at))));
+    }).map((x) => key(text, entry, x.at))));
   };
+  // a figure's entry, or in a table comparing foods in columns its food's own column: entry × 1000 + cell (Codex round 57)
+  const key = (text: string, entry: ReturnType<typeof entries>, at: number) => entry(at) * 1000 + (foodColumn(text, at)?.cell ?? 0);
   // in a passage about several foods the entry must be about the food logged: skyr is never logged with peanut butter's
   // 637 kcal and 25 g protein (Codex round 44)
   const food = tokens(a.food ?? '').filter((t) => /\p{L}{3}/u.test(t));
@@ -338,17 +343,56 @@ export function logBacked(a: { kcal: number; protein: number; amount: number; un
   // (Codex round 45)
   const pcts = [...(a.food ?? '').matchAll(/(\d+(?:[.,]\d+)?)\s*%/g)].map((m) => Number(m[1].replace(',', '.')));
   const hasPct = (t: string, v: number) => [...t.matchAll(/(?<![\d.,])(\d+(?:[.,]\d+)?)\s*%/g)].some((m) => Number(m[1].replace(',', '.')) === v);
-  const about = (entry: ReturnType<typeof entries>, e: number) => entry.count < 2 || ((!food.length || tokens(entry.text(e)).some((t) => food.includes(t))) && pcts.every((v) => hasPct(entry.text(e), v)));
+  const names = (t: string) => (!food.length || tokens(t).some((x) => food.includes(x))) && pcts.every((v) => hasPct(t, v));
+  // a column of a food comparison is about the food its heading names, however few entries the passage has
+  const about = (entry: ReturnType<typeof entries>, text: string, at: number, e: number) => {
+    const col = foodColumn(text, at);
+    if (col) return names(col.name);
+    return entry.count < 2 || names(entry.text(Math.floor(e / 1000)));
+  };
   return o.passages.some((p) => {
     const fits = from(p.text);
-    const entry = entries(p.text, withBases(p.text));
+    const pass = withBases(p.text);
+    const entry = entries(p.text, pass);
+    // a key's position, for the column it names
+    const at = (e: number) => pass.find((x) => key(p.text, entry, x.at) === e)?.at ?? 0;
+    const ok = (e: number) => about(entry, p.text, at(e), e);
     const k = fits(a.kcal, 'kcal'), pr = fits(a.protein, 'n:protein');
     if (!k.size || !pr.size) return false;
     if (k.has(-1) && pr.has(-1)) return true;
     // one figure from his words, the other from an entry: that entry must be the food's
-    if (k.has(-1) || pr.has(-1)) return [...(k.has(-1) ? pr : k)].some((e) => e === -1 || about(entry, e));
-    return [...k].some((e) => pr.has(e) && about(entry, e));
+    if (k.has(-1) || pr.has(-1)) return [...(k.has(-1) ? pr : k)].some((e) => e === -1 || ok(e));
+    return [...k].some((e) => pr.has(e) && ok(e));
   });
+}
+
+/** a heading cell that names no food: a basis, a serving, a unit or a column label */
+const NOT_FOOD = /\b(?:per|pr|pro|each|serving|portion|piece|pieces|stk|pcs?|value|amount|mængde|indhold|nutrient|næring\w*)\b|^\s*(?:kj|kcal|g|mg|ml|%)\s*$/iu;
+
+/**
+ * A table comparing foods in columns ("Nutrition per 100 g | Skyr | Peanut butter" over "Energy | 61 kcal | 637 kcal"):
+ * the cell a figure sits in and the food the heading names above it, so each food's column is its own entry (Codex
+ * round 57). Undefined outside such a table.
+ */
+function foodColumn(text: string, at: number): { cell: number; name: string } | undefined {
+  const lines = text.split('\n');
+  const starts: number[] = [];
+  lines.reduce((pos, l) => (starts.push(pos), pos + l.length + 1), 0);
+  let row = 0;
+  while (row + 1 < lines.length && starts[row + 1] <= at) row++;
+  const cellsOf = (l: string) => l.replace(/^\s*\|/, '').replace(/\|\s*$/, '').split(/\s*[|\t]\s*/);
+  if (!/[|\t]/.test(lines[row])) return undefined;
+  const cell = (lines[row].slice(0, at - starts[row]).replace(/^\s*\|/, '').match(/[|\t]/g) ?? []).length;
+  for (let i = row - 1; i >= 0; i--) {
+    const l = lines[i];
+    if (!/[|\t]/.test(l)) return undefined;
+    if (/^[\s|:-]+$/.test(l) || measured(l).some((x) => x.kind === 'kcal' || x.kind === 'kj' || x.kind.startsWith('n:'))) continue;
+    const cells = cellsOf(l);
+    const foods = cells.slice(1).filter((c) => /\p{L}{2}/u.test(c) && !NOT_FOOD.test(c));
+    if (foods.length < 2) return undefined;
+    return cell > 0 && foods.includes(cells[cell] ?? '') ? { cell, name: cells[cell] } : undefined;
+  }
+  return undefined;
 }
 
 /**

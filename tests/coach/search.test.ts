@@ -1103,3 +1103,28 @@ describe('Codex round 56', () => {
     expect(unsupportedNumbers('100 g has 61 kcal and 10 g protein [1].', t)).toEqual([]);
   });
 });
+
+describe('Codex round 57', () => {
+  it('answer arithmetic keeps grams and ml apart', () => {
+    const t = { said: '', sheet: [], passages: [{ n: 1, url: 'a', title: '', text: 'Oil: 824 kcal and 0 g protein per 100 ml.' }] };
+    expect(unsupportedNumbers('200 g of oil has 1648 kcal [1].', t)).toEqual([1648]);
+    expect(unsupportedNumbers('200 ml of oil has 1648 kcal [1].', t)).toEqual([]);
+    const g = { said: '', sheet: [], passages: [{ n: 1, url: 'a', title: '', text: 'Skyr: 61 kcal and 10 g protein per 100 g.' }] };
+    expect(unsupportedNumbers('200 g of skyr has 122 kcal and 20 g protein [1].', g)).toEqual([]);
+    expect(unsupportedNumbers('200 ml of skyr has 122 kcal [1].', g)).toEqual([122]);
+  });
+  it('each food column of a comparison table is its own entry', () => {
+    const text = 'Nutrition per 100 g | Skyr | Peanut butter\nEnergy | 61 kcal | 637 kcal\nProtein | 10 g protein | 25 g protein';
+    const t = { said: '', sheet: [], passages: [{ n: 1, url: 'a', title: '', text }] };
+    expect(logBacked({ food: 'skyr', kcal: 637, protein: 25, amount: 100, unit: 'g' }, t)).toBe(false);
+    expect(logBacked({ food: 'skyr', kcal: 637, protein: 10, amount: 100, unit: 'g' }, t)).toBe(false);
+    expect(logBacked({ kcal: 637, protein: 10, amount: 100, unit: 'g' }, t)).toBe(false);
+    expect(logBacked({ food: 'skyr', kcal: 61, protein: 10, amount: 100, unit: 'g' }, t)).toBe(true);
+    expect(logBacked({ food: 'skyr', kcal: 122, protein: 20, amount: 200, unit: 'g' }, t)).toBe(true);
+    expect(logBacked({ food: 'peanut butter', kcal: 637, protein: 25, amount: 100, unit: 'g' }, t)).toBe(true);
+    const md = { ...t, passages: [{ ...t.passages[0], text: '| Per 100 g | Skyr | Peanut butter |\n|---|---|---|\n| Energy | 61 kcal | 637 kcal |\n| Protein | 10 g protein | 25 g protein |' }] };
+    expect(logBacked({ food: 'skyr', kcal: 637, protein: 25, amount: 100, unit: 'g' }, md)).toBe(false);
+    expect(logBacked({ food: 'skyr', kcal: 61, protein: 10, amount: 100, unit: 'g' }, md)).toBe(true);
+    expect(logBacked({ food: 'peanut butter', kcal: 637, protein: 25, amount: 100, unit: 'g' }, md)).toBe(true);
+  });
+});
