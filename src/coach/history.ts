@@ -14,45 +14,56 @@
 export interface Kept { get<T>(k: string, d: T): T; put(k: string, v: unknown): boolean | void }
 
 /** `role` is whatever the screen calls it (me, co, and on the phone line lead, checkIn) */
-export interface Past { id: string; role: string; text: string; at: number }
-type Live = Past
+export interface Past { id: string; role: string; text: string; at: number; more?: string }
+/** a screen message: the Coach's expanded answer (More) lives on its card and is kept too */
+type Live = Past & { a?: object }
 
 const INDEX = 'a2:coach.hist';
-const chunkKey = (i: number) => `a2:coach.hist.${i}`;
+/** chunks live under a generation `g` (0 = the first), so a restore can write a whole new set and switch only when it is complete */
+const chunkKey = (g: number, i: number) => (g ? `a2:coach.hist.g${g}.${i}` : `a2:coach.hist.${i}`);
 const CHUNK = 200;
 
-const slim = (m: Past): Past => ({ id: m.id, role: m.role, text: m.text, at: m.at });
-const valid = (m: unknown): m is Past => !!m && typeof m === 'object' && typeof (m as Past).id === 'string' && typeof (m as Past).role === 'string' && typeof (m as Past).text === 'string' && Number.isFinite((m as Past).at);
+const slim = (m: Live): Past => {
+  const more = m.more ?? (m.a as { more?: unknown } | undefined)?.more;
+  return { id: m.id, role: m.role, text: m.text, at: m.at, ...(typeof more === 'string' && more ? { more } : {}) };
+};
+const valid = (m: unknown): m is Live => !!m && typeof m === 'object' && typeof (m as Past).id === 'string' && typeof (m as Past).role === 'string' && typeof (m as Past).text === 'string' && Number.isFinite((m as Past).at);
 const rows = (v: unknown): Past[] => (Array.isArray(v) ? v.filter(valid).map(slim) : []);
-const count = (k: Kept): number => { const n = (k.get<{ n?: unknown }>(INDEX, {}) ?? {}).n; return typeof n === 'number' && n >= 0 && Number.isInteger(n) ? n : 0; };
+const idx = (k: Kept): { n: number; g: number } => {
+  const x = k.get<{ n?: unknown; g?: unknown }>(INDEX, {}) ?? {};
+  const ok = (v: unknown) => typeof v === 'number' && v >= 0 && Number.isInteger(v);
+  return { n: ok(x.n) ? (x.n as number) : 0, g: ok(x.g) ? (x.g as number) : 0 };
+};
 const saved = (r: boolean | void) => r !== false;
 
 /** Moves messages (oldest first) into the history. True when they are safely kept, so the screen may drop them. */
-export function archive(k: Kept, msgs: readonly Past[]): boolean {
+export function archive(k: Kept, msgs: readonly Live[]): boolean {
   if (!msgs.length) return true;
-  const n = count(k);
-  const last = n ? rows(k.get<unknown>(chunkKey(n - 1), [])) : [];
-  const before = n > 1 ? rows(k.get<unknown>(chunkKey(n - 2), [])) : [];
+  const { n, g } = idx(k);
+  const last = n ? rows(k.get<unknown>(chunkKey(g, n - 1), [])) : [];
+  const before = n > 1 ? rows(k.get<unknown>(chunkKey(g, n - 2), [])) : [];
   const have = new Set([...before, ...last].map((m) => m.id));
   const add = msgs.filter((m) => !have.has(m.id)).map(slim);
   if (!add.length) return true;
   let i = n ? n - 1 : 0;
   let cur = n ? last : [];
   for (const m of add) {
-    if (cur.length >= CHUNK) { if (!saved(k.put(chunkKey(i), cur))) return false; i++; cur = []; }
+    if (cur.length >= CHUNK) { if (!saved(k.put(chunkKey(g, i), cur))) return false; i++; cur = []; }
     cur.push(m);
   }
-  if (!saved(k.put(chunkKey(i), cur))) return false;
-  return i + 1 === n || saved(k.put(INDEX, { v: 1, n: i + 1 }));
+  if (!saved(k.put(chunkKey(g, i), cur))) return false;
+  return i + 1 === n || saved(k.put(INDEX, { v: 1, n: i + 1, g }));
 }
 
 /** Every old message, oldest first. A damaged chunk is skipped, the rest is still read. */
 export function past(k: Kept): Past[] {
   const out: Past[] = [];
-  for (let i = 0; i < count(k); i++) out.push(...rows(k.get<unknown>(chunkKey(i), [])));
+  const { n, g } = idx(k);
+  for (let i = 0; i < n; i++) out.push(...rows(k.get<unknown>(chunkKey(g, i), [])));
   return out;
 }
 
+const rowsOf = (l: readonly Live[]): Past[] => l.filter(valid).map(slim);
 const merged = (...lists: Past[][]): Past[] => {
   const seen = new Map<string, Past>();
   for (const l of lists) for (const m of l) if (!seen.has(m.id)) seen.set(m.id, slim(m));
@@ -60,7 +71,7 @@ const merged = (...lists: Past[][]): Past[] => {
 };
 
 /** The whole history for a backup: old messages and the ones on screen, each once, oldest first. */
-export function everything(k: Kept, live: readonly Live[]): Past[] { return merged(past(k), rows(live)); }
+export function everything(k: Kept, live: readonly Live[]): Past[] { return merged(past(k), rowsOf(live)); }
 
 /**
  * A restored backup's messages join the history (a restore never deletes a chat). Those already on screen or here are
@@ -68,13 +79,18 @@ export function everything(k: Kept, live: readonly Live[]): Past[] { return merg
  */
 export function mergeIn(k: Kept, incoming: readonly Past[], live: readonly Live[]): number {
   const mine = past(k);
-  const known = new Set([...mine, ...rows(live)].map((m) => m.id));
+  const known = new Set([...mine, ...rowsOf(live)].map((m) => m.id));
   const fresh = rows(incoming).filter((m) => !known.has(m.id));
   if (!fresh.length) return 0;
   const all = merged(mine, fresh);
+  // a whole new set of chunks first; the index moves to it only when every one is saved, so a full phone or a kill leaves the old history as it was
+  const old = idx(k);
+  const g = old.g + 1;
   const n = Math.ceil(all.length / CHUNK);
-  for (let i = 0; i < n; i++) if (!saved(k.put(chunkKey(i), all.slice(i * CHUNK, (i + 1) * CHUNK)))) return 0;
-  return saved(k.put(INDEX, { v: 1, n })) ? fresh.length : 0;
+  for (let i = 0; i < n; i++) if (!saved(k.put(chunkKey(g, i), all.slice(i * CHUNK, (i + 1) * CHUNK)))) return 0;
+  if (!saved(k.put(INDEX, { v: 1, n, g }))) return 0;
+  for (let i = 0; i < old.n; i++) k.put(chunkKey(old.g, i), []); // the old set is no longer read: empty it to give the space back
+  return fresh.length;
 }
 
 /** The one key a phone backup's Coach store carries the whole history under (src/native/data/backupExtras.ts). */

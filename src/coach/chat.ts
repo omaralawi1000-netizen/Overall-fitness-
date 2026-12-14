@@ -428,7 +428,7 @@ export function coachChat(o: ChatOptions) {
     /** A new conversation. False while an answer is on its way: it would land, and could act, in the new talk. */
     reset(): boolean {
       if (busy) return false;
-      archive(o.kept, persistMsgs());
+      if (!archive(o.kept, persistMsgs())) return false; // could not be kept first: nothing is cleared
       talk = newTalk(); msgs = []; last = null; keep();
       return true;
     },

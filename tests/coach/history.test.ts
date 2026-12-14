@@ -17,6 +17,31 @@ function store(failAfter = Infinity) {
 const msg = (i: number): Past => ({ id: `m${i}`, role: i % 2 ? 'co' : 'me', text: `message ${i}`, at: 1000 + i });
 const run = (a: number, b: number) => Array.from({ length: b - a }, (_, i) => msg(a + i));
 
+describe('Coach history, review fixes', () => {
+  it('keeps the expanded answer (More) of a message', () => {
+    const { k } = store();
+    const withMore = Object.assign({ ...msg(1) }, { a: { facts: 'x', more: 'the longer answer' } });
+    archive(k, [withMore]);
+    expect(past(k)[0]!.more).toBe('the longer answer');
+    expect(everything(k, [Object.assign({ ...msg(2) }, { a: { more: 'live more' } })]).at(-1)!.more).toBe('live more');
+  });
+
+  it('a restore that cannot finish leaves the history exactly as it was, and a finished one switches in one step', () => {
+    const { k, m } = store();
+    archive(k, run(100, 500)); // 400 on the phone
+    const before = JSON.stringify(past(k));
+    const fail = { ...k, put: (key: string, v: unknown) => (key.includes('g1.1') ? false : k.put(key, v)) } as Kept;
+    expect(mergeIn(fail, run(0, 200), [])).toBe(0);
+    expect(JSON.stringify(past(k))).toBe(before);
+    expect(mergeIn(k, run(0, 200), [])).toBe(100); // 100-199 are here already
+    expect(past(k)).toHaveLength(500);
+    expect(past(k)[0]!.id).toBe('m0');
+    expect(archive(k, [msg(900)])).toBe(true);
+    expect(past(k).at(-1)!.id).toBe('m900');
+    expect(m.get('a2:coach.hist.0')).toBe('[]'); // the old set was emptied
+  });
+});
+
 describe('Coach history', () => {
   it('keeps what falls off the screen, in order, and nothing twice', () => {
     const { k } = store();
@@ -116,6 +141,8 @@ describe('the chat keeps old messages', () => {
     const { chat: c2 } = await chatOn(k2);
     c2.mine('x');
     expect(c2.msgs).toHaveLength(81); // kept on screen, not dropped
+    expect(c2.reset()).toBe(false); // the history can't be saved, so the conversation is not cleared
+    expect(c2.msgs).toHaveLength(81);
   });
 
   it('a backup carries the whole history; a restore adds it to a phone that has chats and never touches them', () => {
