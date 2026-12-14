@@ -163,7 +163,8 @@ async function onRestore(mode: 'merge' | 'replace' | 'cancel') {
   if (!b || mode === 'cancel') return;
   const r = await restore(e, b, mode);
   const chats = (r.status === 'saved' || r.status === 'noop') && b.coach ? mergeIn(kept, b.coach.msgs, liveChats()) : 0;
-  say(explain(r, `Restored (${mode}). One Undo in the history takes it back.${chats ? ` ${chats} old chat messages added back (chats are never deleted by a restore).` : ''}`));
+  const chatNote = chats === null ? ' The old chats in the file could NOT be saved (the phone is full); run the restore again once there is room.' : chats ? ` ${chats} old chat messages added back (chats are never deleted by a restore).` : '';
+  say(explain(r, `Restored (${mode}). One Undo in the history takes it back.`) + chatNote);
   void keepWhenUseful(e).then(() => status());
 }
 
