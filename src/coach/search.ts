@@ -166,7 +166,8 @@ export const citedIn = (text: string): number[] => [...new Set([...text.matchAll
 const DANISH_WORDS = /(?<!\p{L})(?:og|er|det|du|har|ikke|på|af|med|jeg|dig|din|dit|til|kan|skal|om)(?!\p{L})/gu;
 const NUMBER_WORDS: Record<string, number> = { two: 2, three: 3, four: 4, five: 5, six: 6, to: 2, tre: 3, fire: 4, fem: 5, seks: 6, half: 0.5, halv: 0.5, both: 2, begge: 2, double: 2, dobbelt: 2 };
 /** a nutrient right after a "g": "20 g protein" is a figure to check, "300 g skyr" is an amount the Coach suggests */
-const NUTRIENT_AFTER = /^[ \t]*(?:of[ \t]+)?(?:protein|fat|fedt|carbs?|kulhydrat\w*|sugar|sukker|fibers?|fibre|kostfibre|salt|mættet|saturat\w*)/iu;
+// a food named after a nutrient ("30 g protein bar", "proteinbar", "proteinpulver") is the food, not grams of protein (Codex, PR #176)
+const NUTRIENT_AFTER = /^[ \t]*(?:of[ \t]+)?(?:protein|fat|fedt|carbs?|kulhydrat\w*|sugar|sukker|fibers?|fibre|kostfibre|salt|mættet|saturat\w*)(?![ \t-]?(?:bars?|barer?|shakes?|powder|pulver|puddings?|budding|drinks?|drik|yog(?:h)?urts?|cookies?|chips|crisps|brød|bread|balls?|kugler?|snacks?|cereals?|müsli|muesli|pancakes?|pandekager?|wafers?|ice[ \t]?cream)(?![\p{L}]))/iu;
 
 /**
  * Numbers in an answer that neither the passages, the person's own words nor their fact sheet back up (plan §4 step 3):

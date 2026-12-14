@@ -227,7 +227,7 @@ const FIND = {
 };
 const IN_TURN = ['a2', 'e', 'b2', 'd', 'f'];
 
-const decideBody = (q, k) => ({ model: SONNET, max_tokens: 2000, system: k === 'f' ? SYSTEM_F : SYSTEM, output_config: { effort: 'medium' }, tools: [k === 'f' ? SEARCH_TOOL_F : SEARCH_TOOL], messages: [...(q.before ?? []), { role: 'user', content: q.text }] });
+const decideBody = (q, k) => ({ model: SONNET, max_tokens: 2000, system: k === 'f' ? SYSTEM_F : SYSTEM, output_config: { effort: 'medium' }, tools: [k === 'f' ? SEARCH_TOOL_F : SEARCH_TOOL], tool_choice: { type: 'auto', disable_parallel_tool_use: true }, messages: [...(q.before ?? []), { role: 'user', content: q.text }] });
 
 /** a, b or d: the shared decision call, then this route's search results back to Sonnet, up to MAX_SEARCHES searches */
 async function clientRoute(k, q, shared) {

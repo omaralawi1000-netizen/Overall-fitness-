@@ -139,6 +139,11 @@ describe('every web figure is checked against the passages', () => {
     const pb = { said: '', sheet: [], passages: [{ n: 1, url: 'a', title: '', text: 'Peanut butter: 600 kcal and 24 g protein per 100 g.' }] };
     expect(unsupportedNumbers('Try 30 g peanut butter: 180 kcal and 7.2 g protein [1].', pb)).toEqual([]);
     expect(unsupportedNumbers('Try 30 g peanut butter: 250 kcal [1].', pb)).toEqual([250]);
+    // a food named after a nutrient is still a food (Codex round 29)
+    const bar = { said: '', sheet: [], passages: [{ n: 1, url: 'a', title: '', text: 'Protein bar: 400 kcal and 20 g protein per 100 g.' }] };
+    expect(unsupportedNumbers('Try 30 g protein bar: 120 kcal and 6 g protein [1].', bar)).toEqual([]);
+    expect(unsupportedNumbers('Try 30 g proteinbar: 120 kcal and 6 g protein [1].', bar)).toEqual([]);
+    expect(unsupportedNumbers('Try 30 g protein bar: 120 kcal and 9 g protein [1].', bar)).toEqual([9]);
     // two tables on one page: each row keeps its own heading's basis (Codex round 25)
     const tables = { said: '', sheet: [], passages: [{ n: 1, url: 'a', title: '', text: 'Nutrition per 100 g\nEnergy: 61 kcal\nProtein: 10 g\nNutrition per 200 g serving\nEnergy: 122 kcal\nProtein: 20 g' }] };
     expect(logBacked({ kcal: 122, protein: 20, amount: 100, unit: 'g' }, tables)).toBe(false);
