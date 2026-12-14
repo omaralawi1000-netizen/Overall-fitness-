@@ -5,6 +5,7 @@
  */
 import { CHAT_KEYS, type Msg } from '../../coach/chat';
 import { FEEDBACK_KEY } from '../../coach/feedback';
+import { PAST_KEY, pastForBackup, restorePast } from '../../coach/history';
 import type { Extras, ExtrasSource } from '../../engine/backup';
 import { kept } from '../coach/kept';
 import * as core from '../modules/aven-core';
@@ -18,6 +19,8 @@ export function phoneExtras(): ExtrasSource {
     const v = kept.get<unknown>(k, undefined);
     if (v !== undefined) coach[k] = JSON.stringify(v);
   }
+  const past = pastForBackup(kept, CHAT_KEYS.msgs); // every older chat too, not only the newest 80 (history.ts)
+  if (past) coach[PAST_KEY] = past;
   return { coach, journal: core.unrecorded().lines };
 }
 
@@ -27,7 +30,10 @@ export function phoneExtras(): ExtrasSource {
  */
 export function bringInCoach(x: Extras | undefined): string | undefined {
   if (!x?.coach || !Object.keys(x.coach).length) return undefined;
-  if (kept.get<Msg[]>(CHAT_KEYS.msgs, []).length) return 'The Coach conversation on this phone was kept; the one in the file was not brought in.';
-  for (const [k, v] of Object.entries(x.coach)) if (COACH_KEYS.includes(k)) kept.put(k, JSON.parse(v));
-  return 'The Coach conversation came back.';
+  const had = kept.get<Msg[]>(CHAT_KEYS.msgs, []).length > 0;
+  if (!had) for (const [k, v] of Object.entries(x.coach)) if (COACH_KEYS.includes(k)) kept.put(k, JSON.parse(v));
+  // older chats always join, by id: a restore never deletes or doubles one (after the line above, so the screen's own are skipped)
+  const added = restorePast(kept, x.coach[PAST_KEY], CHAT_KEYS.msgs);
+  const more = added === null ? ' The older chats in the file could not be saved (the phone is full); run the restore again once there is room.' : added ? ` ${added} older chat messages were added back.` : '';
+  return (had ? 'The Coach conversation on this phone was kept; the one in the file was not brought in.' : 'The Coach conversation came back.') + more;
 }

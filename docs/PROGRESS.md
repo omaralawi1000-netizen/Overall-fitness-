@@ -573,3 +573,6 @@ Next: the assembler merges it into the base branch and installs it with Omar's y
   from before the index opens unchanged, a SQLite without JSON still works, and the rows each step reads are counted.
 - Not changed, still grows: open reads every record (kept in memory by design), the Coach's fact sheet, the daily backup.
 - Next: Codex review, then merge into the phone branch with Omar's yes; on his next phone slot, note how fast the app opens.
+
+## Session: keep old Coach chats, phone line (14 Dec 2026, Sonnet high)
+Same fix as the main-branch PR, on top of `claude/home-oneplus-fixes` (the line with `chat.ts`, automatic backup and `extras.coach`): `chat.ts` `keep()` and `reset()` archive through `src/coach/history.ts`, and `phoneExtras`/`bringInCoach` carry and restore the whole history. 11 tests in `tests/coach/history.test.ts`. Docs: `docs/coach/IN-APP.md` "Old chats are kept".

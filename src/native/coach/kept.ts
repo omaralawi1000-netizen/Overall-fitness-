@@ -26,8 +26,13 @@ export const kept: Kept = {
   },
   put(k: string, v: unknown) {
     const s = JSON.stringify(v);
+    // the old-chat history is written and checked before anything relies on it (src/coach/history.ts): saved now, and false when it was not
+    if (k.startsWith('a2:coach.hist')) {
+      try { db.setItemSync(k, s); cache.set(k, s); return true; } catch { return false; }
+    }
     cache.set(k, s);
     writes = writes.then(() => db.setItemAsync(k, s)).catch(() => { /* full or blocked: the talk still works this session */ });
+    return true;
   },
 };
 

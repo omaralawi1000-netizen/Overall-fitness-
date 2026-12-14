@@ -11,6 +11,7 @@ import { apply, check, savedReceipt } from './actions';
 import { hasCheckInPermission, retainedWithdrawalText, takeDueCheckIn } from './check-in';
 import { accepts, type Chart, type CoachTurn, type Offer } from './coach';
 import { renderFacts } from './facts';
+import { archive } from './history';
 import { FEEDBACK_KEY, rate, type Rating } from './feedback';
 import { turnLanguage } from './language';
 import { asGuest, privateTurn } from './privacy';
@@ -84,7 +85,8 @@ export function coachChat(o: ChatOptions) {
   const persistMsgs = () => msgs.filter((m) => !m.transient);
   const keep = () => {
     const cut = msgs.length - KEEP;
-    if (cut > 0) { o.onPrune?.(msgs.slice(0, cut).map((m) => m.id)); msgs = msgs.slice(cut); }
+    // older messages go to the history first (history.ts); if that can't be saved they stay, never lost
+    if (cut > 0 && archive(o.kept, msgs.slice(0, cut).filter((m) => !m.transient))) { o.onPrune?.(msgs.slice(0, cut).map((m) => m.id)); msgs = msgs.slice(cut); }
     o.kept.put(CHAT_KEYS.talk, talk);
     o.kept.put(CHAT_KEYS.msgs, persistMsgs());
   };
@@ -425,6 +427,7 @@ export function coachChat(o: ChatOptions) {
     /** A new conversation. False while an answer is on its way: it would land, and could act, in the new talk. */
     reset(): boolean {
       if (busy) return false;
+      if (!archive(o.kept, persistMsgs())) return false; // could not be kept first: nothing is cleared
       talk = newTalk(); msgs = []; last = null; keep();
       return true;
     },
