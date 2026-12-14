@@ -324,10 +324,16 @@ function withBases(t: string): (ReturnType<typeof measured>[number] & { bases: n
   const fallback = pagePer.length ? pagePer : weights.length ? weights.map((x) => x.grams) : [100];
   const ends = [...t.matchAll(/[!?\n]|(?<!\b(?:pr|ca))\.(?!\d)/giu)].map((m) => m.index!);
   const sentence = (at: number) => [Math.max(-1, ...ends.filter((e) => e < at)), Math.min(t.length, ...ends.filter((e) => e >= at))];
+  const lineOf = (at: number) => [t.lastIndexOf('\n', at - 1), (t.indexOf('\n', at) + 1 || t.length + 1) - 1];
   return xs.map((x) => {
     const [a, b] = sentence(x.at);
     const own = weights.filter((w) => w.at > a && w.at < b && isPer(w)).map((w) => w.grams);
-    return { ...x, bases: own.length ? own : fallback };
+    if (own.length) return { ...x, bases: own };
+    // a table row takes the basis of the heading above it, not every heading on the page: "per 100 g" rows can't be read
+    // as the "per 200 g serving" rows further down (Codex, PR #176). A heading line with two columns keeps both.
+    const above = weights.filter((w) => isPer(w) && w.at < x.at).at(-1);
+    if (above) { const [s0, s1] = lineOf(above.at); return { ...x, bases: weights.filter((w) => isPer(w) && w.at > s0 && w.at < s1).map((w) => w.grams) }; }
+    return { ...x, bases: fallback };
   });
 }
 

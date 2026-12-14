@@ -121,6 +121,13 @@ describe('every web figure is checked against the passages', () => {
     const perKg = { ...per200, passages: [{ n: 1, url: 'u', title: '', text: '610 kcal and 100 g protein per 1 kg' }] };
     expect(unsupportedNumbers('100 g has 61 kcal and 10 g protein [1].', perKg)).toEqual([]);
     expect(logBacked({ kcal: 61, protein: 10, amount: 100, unit: 'g' }, perKg)).toBe(true);
+    // two tables on one page: each row keeps its own heading's basis (Codex round 25)
+    const tables = { said: '', sheet: [], passages: [{ n: 1, url: 'a', title: '', text: 'Nutrition per 100 g\nEnergy: 61 kcal\nProtein: 10 g\nNutrition per 200 g serving\nEnergy: 122 kcal\nProtein: 20 g' }] };
+    expect(logBacked({ kcal: 122, protein: 20, amount: 100, unit: 'g' }, tables)).toBe(false);
+    expect(logBacked({ kcal: 61, protein: 10, amount: 100, unit: 'g' }, tables)).toBe(true);
+    expect(logBacked({ kcal: 122, protein: 20, amount: 200, unit: 'g' }, tables)).toBe(true);
+    const columns = { said: '', sheet: [], passages: [{ n: 1, url: 'a', title: '', text: 'Per 100 g | per 30 g\nEnergy | 400 kcal | 120 kcal\nProtein | 20 g | 6 g' }] };
+    expect(logBacked({ kcal: 400, protein: 20, amount: 100, unit: 'g' }, columns)).toBe(true);
     // a portion or a piece: calories and protein from one page too (Codex round 24: skyr's protein with peanut butter's kcal)
     const twoFoods = { said: '', sheet: [], passages: [{ n: 1, url: 'a', title: '', text: 'Skyr: 61 kcal, 10 g protein per 100 g.' }, { n: 2, url: 'b', title: '', text: 'Peanut butter: 637 kcal, 25 g protein per 100 g.' }] };
     expect(logBacked({ kcal: 637, protein: 10, amount: 1, unit: 'portion' }, twoFoods)).toBe(false);
