@@ -24,7 +24,7 @@ export interface NumRect { x: number; y: number; w: number; h: number }
 /** The melt to the next place after a workout (DESIGN.md 9.4). */
 export const MELT_MS = 1500;
 /** The longest the melt may wait for the next place to load and compile before it starts. */
-export const FLY_WAIT_MS = 8000;
+export const FLY_WAIT_MS = 3000;
 
 export interface PlacesHandle {
   /** The home's number: rises from behind the skyline; a new one makes the old one sink first; changed digits roll.
@@ -68,6 +68,11 @@ const HIDE_UI = `(function () {
   var dpr = window.devicePixelRatio || 1;
   try { Object.defineProperty(window, 'devicePixelRatio', { get: function () { return Math.min(dpr, 2.5); } }); } catch (e) {}
   var raf = window.requestAnimationFrame.bind(window), held = [], waiting = [];
+  // the page's clock stands still while its frames are held back, so nothing in the picture (a cloud, the train) jumps
+  // when it moves again: the page reads its time less what it spent stopped
+  var pn = performance.now.bind(performance), off = 0, heldSince = -1;
+  performance.now = function () { return pn() - off; };
+  var hold = function (cb) { held.push(cb); if (heldSince < 0) heldSince = pn(); };
   var rest = 1000 / ${REST_FPS}, busyUntil = ${BUSY_MS}, holdUntil = 0, last = 0;
   window.__avenPaused = false;
   // a frame already asked of the browser looks again when it comes: a hold or a pause started since still stops it
@@ -76,21 +81,22 @@ const HIDE_UI = `(function () {
   // falling behind: the page leaves it out of its sharpness measure (__avenSlow)
   var run = function (cb, late) {
     return raf(function (t) {
-      if (stopped(performance.now())) { held.push(cb); return; }
-      last = performance.now(); window.__avenSlow = late;
+      if (stopped(pn())) { hold(cb); return; }
+      last = pn(); window.__avenSlow = late;
       // the page may resize its canvas after drawing (its sharpness), which clears it: the next frame comes regardless
       var c = document.getElementById('c'), size = c && c.width + 'x' + c.height;
-      cb(t);
-      if (c && c.width + 'x' + c.height !== size) busyUntil = Math.max(busyUntil, performance.now() + 100);
+      cb(t - off);
+      if (c && c.width + 'x' + c.height !== size) busyUntil = Math.max(busyUntil, pn() + 100);
     });
   };
   var wake = function () {
+    if (heldSince >= 0 && !stopped(pn())) { off += pn() - heldSince; heldSince = -1; }
     var w = held.concat(waiting.map(function (x) { clearTimeout(x.id); return x.cb; })); held = []; waiting = [];
     w.forEach(function (cb) { ask(cb, true); });
   };
   var ask = function (cb, late) {
-    var now = performance.now();
-    if (stopped(now)) { held.push(cb); return 0; }
+    var now = pn();
+    if (stopped(now)) { hold(cb); return 0; }
     if (now < busyUntil) return run(cb, late);
     var wait = last + rest - now - 4;
     if (wait <= 0) return run(cb, true);
@@ -103,25 +109,27 @@ const HIDE_UI = `(function () {
   // a change made while the picture was stopped gets its full-rate time when it starts again
   var owed = 0;
   window.__avenPause = function (p) {
-    if (p && !window.__avenPaused) owed = Math.max(owed, busyUntil - performance.now());   // the change it was drawing
+    if (p && !window.__avenPaused) owed = Math.max(owed, busyUntil - pn());   // the change it was drawing
     window.__avenPaused = p;
-    if (!p && owed) { busyUntil = Math.max(busyUntil, performance.now() + owed); owed = 0; }
+    if (!p && owed) { busyUntil = Math.max(busyUntil, pn() + owed); owed = 0; }
     if (!p) wake();
   };
   // the picture changes (a new place or hour, the number, the frost, a melt): drawn at full rate for \`ms\`, over any hold
   window.__avenBusy = function (ms) {
     if (window.__avenPaused) { owed = Math.max(owed, ms); return; }
-    busyUntil = Math.max(busyUntil, performance.now() + ms); wake();
+    busyUntil = Math.max(busyUntil, pn() + ms); wake();
   };
   // something on top moves or is touched: the picture holds still for \`ms\` (it ends by itself, so a lost touch can't
   // leave it stopped); 0 lets it go now
   window.__avenHold = function (ms) {
-    holdUntil = ms > 0 ? performance.now() + ms : 0;
+    holdUntil = ms > 0 ? pn() + ms : 0;
     if (ms > 0) setTimeout(wake, ms + 5); else wake();
   };
   window.__avenRest = function (fps) { rest = 1000 / fps; };
   // the page resizes its canvas when the view does, which clears it: drawn again at once, over any hold
-  window.addEventListener('resize', function () { busyUntil = Math.max(busyUntil, performance.now() + 200); wake(); });
+  window.addEventListener('resize', function () {
+    if (window.__avenPaused) owed = Math.max(owed, 200); else { busyUntil = Math.max(busyUntil, pn() + 200); wake(); }
+  });
   var apply = function () {
     var m = document.createElement('meta');
     m.name = 'viewport'; m.content = 'width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no';
@@ -167,6 +175,7 @@ export const pictureTouch = (from: 'app' | 'tabs' | 'workout', down: boolean) =>
   onTouch?.(fingers.size > 0);
 };
 export const listenPictureTouch = (f: ((down: boolean) => void) | null) => { onTouch = f; f?.(fingers.size > 0); };
+export const fingerDown = () => fingers.size > 0;
 
 const busy = (ms: number) => `window.__avenBusy && window.__avenBusy(${ms});`;
 const call = (js: string) => `(function () { try { ${js} } catch (e) {} })(); true;`;

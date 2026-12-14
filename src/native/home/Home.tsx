@@ -33,7 +33,7 @@ import { Press } from '../ui/Press';
 import { HOME_GLASS, SIZE, setHomeGlass } from '../ui/theme';
 import { apply, dateLine, enter, facts, hourOf, MOMENTS, minutes, WHERE, type Clock, type World } from './feel';
 import { F, WALLPAPERS, type Tone } from './look';
-import { FLY_WAIT_MS, listenPictureTouch, MELT_MS, Places, usePictureCovered, type NumPart, type NumRect, type PlacesHandle } from './Places';
+import { fingerDown, FLY_WAIT_MS, listenPictureTouch, MELT_MS, Places, usePictureCovered, type NumPart, type NumRect, type PlacesHandle } from './Places';
 
 /** The frames are drawn on a 384 × 832 phone; the frost starts at these heights (DESIGN.md 9, the planned frames). */
 const FRAME_H = 832;
@@ -309,7 +309,8 @@ function Page({ shown, undoKind, lang, world, clock, ms, flying, placesRef, onPl
     const p = placesRef.current;
     const after = wasFlying.current && !flying;
     wasFlying.current = flying;
-    if (seen && up) p?.hold(HOLD_MS); // held first, so no frame starts between the two (never before it is lit)
+    // held first, so no frame starts between the two (never before it is lit; a finger already down keeps its own hold)
+    if (seen && up && !fingerDown()) p?.hold(HOLD_MS);
     if (seen || flying) { p?.pause(false); return; }
     if (!after) { p?.pause(true); return; }
     const t = setTimeout(() => p?.pause(true), 1000);

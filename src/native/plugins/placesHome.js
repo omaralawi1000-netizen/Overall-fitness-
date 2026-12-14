@@ -1063,12 +1063,13 @@ window.__melt = async (ms, wait) => {
   const to = ((state.at || 0) + 1) % PLACES.length;
   state.sessions++; state.week++; setFar();
   flyPending = true; window.__avenMeltTo = to;
-  const t0 = performance.now(), late = new Promise((_, no) => setTimeout(no, wait || 1e9));
+  // the deadline on the wall clock: the page's own clock stops while the phone sleeps (and while the home holds it)
+  const end = Date.now() + (wait || 1e9), late = new Promise((_, no) => setTimeout(no, wait || 1e9));
   let ok = true;
   try { await Promise.race([Promise.all([want(to), progsWait(progFor(PLACES[to], false), progFor(PLACES[to]))]), late]); } catch (e) { ok = false; }
   // a shader compile that held the page past the deadline counts as late too: the home has landed without it by then
   flyPending = false; window.__avenMeltTo = null;
-  if (!ok || (wait && performance.now() - t0 > wait)) return false;
+  if (!ok || Date.now() > end) return false;
   if (window.__avenBusy) window.__avenBusy(ms * 0.85 + 6000);   // the melt and the pulse after it, at the screen's full rate
   state.fly = { start: performance.now(), to, ms };
   state.pulseStart = performance.now() + ms * 0.85;
