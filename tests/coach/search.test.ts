@@ -1191,3 +1191,16 @@ describe('Codex round 62', () => {
     expect(unsupportedNumbers('Take 0.2 g of caffeine daily [1].', t)).toEqual([]);
   });
 });
+
+describe('Codex round 63', () => {
+  it('a dose in another unit is never the same dose', () => {
+    const t = { said: '', sheet: [], passages: [{ n: 1, url: 'a', title: '', text: 'Caffeine dose: 200 mg per day.' }] };
+    expect(unsupportedNumbers('Take 200 g of caffeine daily [1].', t)).toEqual([200]);
+    expect(unsupportedNumbers('Take 400 g of caffeine, two doses [1].', t)).toEqual([400]);
+    expect(unsupportedNumbers('Take 200 mg of caffeine daily [1].', t)).toEqual([]);
+    expect(unsupportedNumbers('Take 0.2 g of caffeine daily [1].', t)).toEqual([]);
+    const cr = { said: '', sheet: [], passages: [{ n: 1, url: 'a', title: '', text: 'Creatine maintenance dose: 3 g per day.' }] };
+    expect(unsupportedNumbers('Take 3000 mg of creatine daily [1].', cr)).toEqual([]);
+    expect(unsupportedNumbers('Take 3 mg of creatine daily [1].', cr)).toEqual([3]);
+  });
+});

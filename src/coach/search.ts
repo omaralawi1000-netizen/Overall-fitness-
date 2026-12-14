@@ -251,11 +251,14 @@ export function unsupportedNumbers(answer: string, o: { passages: Passage[]; sai
   const near = (n: number, step: number, list: number[]) => list.some((d) => Math.abs(d - n) <= step / 2 + 1e-9);
   const ok = new Set<(typeof found)[number]>();
   for (const x of found) {
-    const base = [...pass.filter((b) => backs(b.kind, x.kind, true)), ...[...sheet, ...saidNums].map((b) => ({ ...b, bases, units: baseUnits, serves: [] as number[] }))].filter((b) => backs(b.kind, x.kind));
+    // a weight is compared in grams (or ml) whatever unit it is written in, on both sides: 0.2 g is the source's 200 mg,
+    // and 200 g is never 200 mg (Codex rounds 62 and 63); a bare figure of his or the sheet keeps its own number
+    const inGrams = (b: { v: number; kind: Kind }) => (x.kind === 'weight' && b.kind === 'weight' && 'grams' in b && typeof b.grams === 'number' ? b.grams : b.v);
+    const [xv, xstep] = x.kind === 'weight' && x.n ? [x.grams, (x.step * x.grams) / x.n] : [x.v, x.step];
+    const base = [...pass.filter((b) => backs(b.kind, x.kind, true)), ...[...sheet, ...saidNums].map((b) => ({ ...b, bases, units: baseUnits, serves: [] as number[] }))]
+      .filter((b) => backs(b.kind, x.kind)).map((b) => ({ ...b, v: inGrams(b) }));
     const scaled = base.flatMap((b) => [...b.serves.map((c) => b.v / c), ...counts.flatMap(({ k, u }) => [...(u === 'any' ? [b.v * k, b.v / k, ...b.serves.map((c) => (b.v / c) * k)] : []), ...b.bases.flatMap((w, i) => (fits(b.units[i] ?? 'any', u) ? [(b.v * k) / w] : []))])]);
-    // a weight matches in any unit it is written in: 0.2 g is the source's 200 mg
-    const sameWeight = (b: (typeof base)[number]) => x.kind === 'weight' && 'grams' in b && typeof b.grams === 'number' && Math.abs(b.grams - x.grams) <= 1e-9 * Math.max(1, x.grams);
-    if (x.amount || base.some((b) => r(b.v) === r(x.v) || sameWeight(b)) || near(x.v, x.step, scaled)) ok.add(x);
+    if (x.amount || base.some((b) => Math.abs(b.v - xv) <= 1e-9 * Math.max(1, Math.abs(xv)) || r(b.v) === r(xv)) || near(xv, xstep, scaled)) ok.add(x);
   }
   // a sum or a difference of two figures the answer shows, each already backed and measuring the same thing: twice, so
   // "215 − 40" can use a derived 40
