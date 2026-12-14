@@ -82,7 +82,7 @@ export function Home() {
   useEffect(() => {
     const t = setInterval(() => {
       const now = Date.now(), c = live.current.clock;
-      if (c.real && Math.abs(realNow(now).clock.base - minutes(c, now)) > 1) moveToRef.current(-1);
+      if (c.real && !busy() && Math.abs(realNow(now).clock.base - minutes(c, now)) > 1) moveToRef.current(-1);
       else setMs(now);
     }, 1000);
     return () => clearInterval(t);
@@ -93,7 +93,7 @@ export function Home() {
     const sub = AppState.addEventListener('change', (s) => {
       if (s === 'active' && was !== 'active') {
         const now = Date.now(), c = live.current.clock;
-        if (c.real && Math.abs(realNow(now).clock.base - minutes(c, now)) > 1) moveToRef.current(-1);
+        if (c.real && !busy() && Math.abs(realNow(now).clock.base - minutes(c, now)) > 1) moveToRef.current(-1);
         else { presenter.current.resume(); setMs(now); }
       }
       was = s;
@@ -105,6 +105,8 @@ export function Home() {
     () => presenter.current.show(facts(world, clock, ms), lang, ms, version),
     [world, clock, ms, lang, version],
   );
+  const undoShown = useRef(shown.undo);
+  undoShown.current = shown.undo;
 
   // long-press the date: the sample day's next moment; after the last one, back to the phone's own time
   const moveTo = useCallback((i: number) => {
@@ -116,15 +118,20 @@ export function Home() {
     setVersion((v) => v + 1);
     setMs(Date.now());
     setFlying(false);
+    flight.current = null; // a landing still on its way finds no flight
   }, []);
   const moveToRef = useRef(moveTo);
+  // the clock's restart waits for a flight to land and an Undo's window to close
+  const busy = () => !!flight.current || !!undoShown.current;
 
   // from the phone's own time, every moment in turn from the one after now, round the day, then back to the phone's time
   // (stepping from the latest moment before now and stopping at the list's end reached only what lay after now)
   const leftAt = useRef(0);
   const next = useCallback(() => {
-    const i = (at + 1) % MOMENTS.length;
-    if (clock.real) { leftAt.current = at; moveTo(i); return; }
+    // on the phone's time, the moment it is now (the one it opened on may be hours old)
+    const from = clock.real ? realNow(Date.now()).at : at;
+    const i = (from + 1) % MOMENTS.length;
+    if (clock.real) { leftAt.current = from; moveTo(i); return; }
     moveTo(i === (leftAt.current + 1) % MOMENTS.length ? -1 : i);
   }, [at, clock.real, moveTo]);
 
@@ -201,7 +208,8 @@ function Page({ shown, undoKind, lang, world, clock, ms, flying, placesRef, onPl
   const [up, setUp] = useState(false);
   const [failed, setFailed] = useState(false);
   // a page that never lights (no WebGL on this phone) falls back to the still picture, so the ink always has its sky
-  useEffect(() => { if (up || failed) return; const t = setTimeout(() => setFailed(true), 10000); return () => clearTimeout(t); }, [up, failed]);
+  // (counted only while the home is in front: under a tab the page is paused on purpose)
+  useEffect(() => { if (up || failed || !onHome) return; const t = setTimeout(() => setFailed(true), 10000); return () => clearTimeout(t); }, [up, failed, onHome]);
   const hour = hourOf(clock, ms);
   // before the page has measured its own contrast: day glass from 8 to 16, smoked otherwise
   const [pageTone, setPageTone] = useState<Tone | null>(null);
