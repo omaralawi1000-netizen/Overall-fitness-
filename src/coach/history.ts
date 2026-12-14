@@ -80,17 +80,18 @@ export function everything(k: Kept, live: readonly Live[]): Past[] { return merg
  * skipped by id. Returns how many were new, or null when they could not be saved (nothing was changed then).
  */
 export function mergeIn(k: Kept, incoming: readonly Past[], live: readonly Live[]): number | null {
+  // another tab may archive while this runs (no lock exists): the index and newest chunk are noted BEFORE the history is read,
+  // and if either moved by the time the new set is ready, stop and let the person run it again
+  const old = idx(k);
+  const tip = () => JSON.stringify([k.get<unknown>(INDEX, null), old.n ? k.get<unknown>(chunkKey(old.g, old.n - 1), null) : null]);
+  const seen = tip();
   const mine = past(k);
   const known = new Set([...mine, ...rowsOf(live)].map((m) => m.id));
   const fresh = rows(incoming).filter((m) => !known.has(m.id));
   if (!fresh.length) return 0;
   const all = merged(mine, fresh);
   // a whole new set of chunks first; the index moves to it only when every one is saved, so a full phone or a kill leaves the old history as it was
-  const old = idx(k);
   const g = old.g + 1;
-  // another tab may archive while this runs (no lock exists): if the newest chunk or the index moved since `all` was read, stop and let the person run it again
-  const tip = () => JSON.stringify([k.get<unknown>(INDEX, null), old.n ? k.get<unknown>(chunkKey(old.g, old.n - 1), null) : null]);
-  const seen = tip();
   const n = Math.ceil(all.length / CHUNK);
   const written: number[] = [];
   const undo = () => { for (const i of written) k.put(chunkKey(g, i), []); return null; }; // give the staged space back

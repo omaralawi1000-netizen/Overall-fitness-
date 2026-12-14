@@ -60,6 +60,17 @@ describe('Coach history, round 3', () => {
   });
 });
 
+describe('Coach history, round 4', () => {
+  it('an archive that lands while the restore is still reading the history is not lost', () => {
+    const { k } = store();
+    archive(k, [msg(1)]);
+    let once = true;
+    const racing: Kept = { get: (key, d) => { const v = k.get(key, d); if (once && key.includes('.hist.0')) { once = false; archive(k, [msg(2)]); } return v; }, put: k.put };
+    expect(mergeIn(racing, [msg(3)], [])).toBeNull();
+    expect(past(k).map((x) => x.id)).toEqual(['m1', 'm2']);
+  });
+});
+
 describe('Coach history', () => {
   it('keeps what falls off the screen, in order, and nothing twice', () => {
     const { k } = store();
