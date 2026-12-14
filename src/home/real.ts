@@ -83,8 +83,9 @@ export function realDay(all: AnyRecord[], nowMs: number, tz: string): Omit<Out, 
       || records.some((r) => r.kind === 'routine' && r.oneOff === key);
     const routine = i === 0 || fixedDay ? routineFor(records, key) : null;
     // a workout started that day (finished, open, or stopped early) settles it: no "not logged" over one he did
+    // on its athlete day, as Train counts it: a 01:00 workout before a 04:00 day start is the day before's (Codex)
     const tried = workouts.some((w) => w.state !== 'planned' && w.state !== 'discarded' && w.startedAt !== undefined
-      && (sessionDay(w, dayStart) === key || dayKeyAt(w.startedAt, w.tz) === key));
+      && sessionDay(w, dayStart) === key);
     if (routine) {
       sessions.push({ id: `plan:${key}:${routine.id}`, name: same(routine.name), at: dayT(key), anytime: true,
         exercises: routine.items.length || undefined, done: tried || undefined });
@@ -117,6 +118,9 @@ export function realDay(all: AnyRecord[], nowMs: number, tz: string): Omit<Out, 
     // one food without a protein value makes that meal's amount unknown (and so the day's)
     (inSlot.every((f) => f.nutrients.protein !== undefined) ? logged : unknown).push(slot);
   }
+  // "That's everything I ate" (or "I ate nothing") in Food answers every meal not logged: skipped, never asked again (Codex)
+  const complete = records.some((r) => r.kind === 'dayNote' && r.foodComplete === true && dayOf(r) === today);
+  const skipped = complete ? SLOTS.filter((s) => !logged.includes(s) && !unknown.includes(s)) : [];
   const proteinLogged = round1(todays.reduce((a, f) => a + (f.nutrients.protein ?? 0), 0));
   const tomorrow = addDays(today, 1);
   const tomorrowSettled = SLOTS.filter((s) => foods.some((f) => slotOf(f) === s && dayOf(f) === tomorrow));
@@ -159,7 +163,7 @@ export function realDay(all: AnyRecord[], nowMs: number, tz: string): Omit<Out, 
 
   return {
     now, dataDays: days.size, fixed: [], sessions, finished, lastWorkout,
-    food: { proteinGoal: typeof goal === 'number' && goal > 0 ? goal : undefined, proteinLogged, usual, extras: [], logged, skipped: [], unknown, tomorrowSettled },
+    food: { proteinGoal: typeof goal === 'number' && goal > 0 ? goal : undefined, proteinLogged, usual, extras: [], logged, skipped, unknown, tomorrowSettled },
     sleep: {},
   };
 }
@@ -171,7 +175,9 @@ export function realRunning(all: AnyRecord[], nowMs: number): Out['running'] {
   if (!open) return undefined;
   const groups = setsOf(records, open.id);
   const doneAts = groups.flatMap((g) => g.sets).map((s) => s.done?.at).filter((x): x is number => x !== undefined);
-  const last = Math.max(open.startedAt ?? open.at, ...doneAts);
+  // a resume in Train starts the clock again: a long pause is not inactivity once he is back (Codex)
+  const resumed = open.events.filter((e) => e.type === 'resume').map((e) => e.at);
+  const last = Math.max(open.startedAt ?? open.at, ...doneAts, ...resumed);
   const idleMin = Math.max(0, Math.floor((nowMs - last) / 60000));
   const elapsedMin = Math.floor(elapsedMs(open, nowMs) / 60000);
   // a workout he paused shows as paused (Open), whatever the clock says

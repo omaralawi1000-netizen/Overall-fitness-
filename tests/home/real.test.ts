@@ -117,6 +117,19 @@ describe('the home on his own data', () => {
     expect(home({ ...fed, seen, visit: 'v2' } as Facts).num).toMatchObject({ value: '15', label: 'protein logged today · goal 160 g' });
   });
 
+  it('a day he marked complete in Food answers every meal not logged: no "Did you eat lunch?"', () => {
+    const done = base('n', 'dayNote', at(17, 9), { day: '2026-12-17', foodComplete: true });
+    const f = realFacts([settings, ...skyrs, food('b', at(17, 8), 'breakfast', 'Oats', 15), done], at(17, 13, 20), TZ);
+    expect(f.food.skipped).toEqual(['lunch', 'dinner', 'snack']);
+    expect(home({ ...f, seen: {}, visit: 'v1' } as Facts).story).not.toBe('mealMissed');
+  });
+
+  it('a workout started at 01:00 before a 04:00 day start settles the day before, not that day', () => {
+    const late = base('w3', 'session', at(18, 1), { name: 'Pull', state: 'finished', events: [], routineId: 'r-pull', startedAt: at(18, 1), endedAt: at(18, 2), pausedMs: 0 });
+    const f = realFacts([settings, pull, legs, weekly, late], at(18, 10), TZ);
+    expect(f.sessions.find((s) => s.id === 'plan:2026-12-18:r-legs')?.done).toBeUndefined();
+  });
+
   it('counts the food day from his day-start hour: a 01:00 snack still belongs to the day before', () => {
     const f = realFacts([settings, food('n', at(18, 1), 'snack', 'Skyr', 20)], at(18, 2), TZ).food;
     expect(f.logged).toEqual(['snack']);
@@ -146,6 +159,11 @@ describe('the home on his own data', () => {
     it('a workout he paused says so and opens Train', () => {
       const records = [settings, rows, slot, set('a', 0), w({ state: 'paused', pausedAt: at(17, 15, 10) })];
       expect(story(records, at(17, 15, 12)).h.pill).toMatchObject({ title: 'Pull is paused', button: 'Open' });
+    });
+
+    it('resumed after a long pause: back to the set, not "paused"', () => {
+      const records = [settings, rows, slot, set('a', 0), w({ pausedMs: 60 * 60000, events: [{ type: 'start', at: at(17, 15) }, { type: 'pause', at: at(17, 15, 1) }, { type: 'resume', at: at(17, 16, 1) }] })];
+      expect(story(records, at(17, 16, 2)).h.pill).toMatchObject({ title: 'Rows · 62.5 kg × 8', button: 'Done' });
     });
 
     it('with no set to show it is simply in progress', () => {
