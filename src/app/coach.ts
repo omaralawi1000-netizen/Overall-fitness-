@@ -405,7 +405,7 @@ $('#langSeg').addEventListener('click', (ev) => {
   log.innerHTML = ''; if (msgs.length) msgs.forEach((m) => (m.role === 'me' ? drawMe(m, false) : drawCo(m, false))); else welcome();
 });
 // never while an answer is on its way: it would land, and could act, in the new talk (Codex, PR #144)
-$('#newB').addEventListener('click', () => { if (busy) { toast(LANG === 'da' ? 'Vent på svaret først.' : 'Wait for the answer first.'); return; } archive({ get, put }, msgs); talk = newTalk(); msgs = []; last = null; keep(); closeSheet(); welcome(); toast(t('cleared')); });
+$('#newB').addEventListener('click', () => { if (busy) { toast(LANG === 'da' ? 'Vent på svaret først.' : 'Wait for the answer first.'); return; } if (!archive({ get, put }, msgs)) { toast(LANG === 'da' ? 'Samtalen kunne ikke gemmes først. Intet er ryddet.' : "Couldn't save the chat first, so nothing was cleared."); return; } talk = newTalk(); msgs = []; last = null; keep(); closeSheet(); welcome(); toast(t('cleared')); });
 
 // ── start ──
 words();

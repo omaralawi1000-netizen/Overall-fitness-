@@ -162,7 +162,7 @@ async function onRestore(mode: 'merge' | 'replace' | 'cancel') {
   $('restore').innerHTML = '';
   if (!b || mode === 'cancel') return;
   const r = await restore(e, b, mode);
-  const chats = r.status === 'saved' && b.coach ? mergeIn(kept, b.coach.msgs, liveChats()) : 0;
+  const chats = (r.status === 'saved' || r.status === 'noop') && b.coach ? mergeIn(kept, b.coach.msgs, liveChats()) : 0;
   say(explain(r, `Restored (${mode}). One Undo in the history takes it back.${chats ? ` ${chats} old chat messages added back (chats are never deleted by a restore).` : ''}`));
   void keepWhenUseful(e).then(() => status());
 }
