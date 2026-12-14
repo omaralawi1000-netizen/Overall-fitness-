@@ -1214,3 +1214,13 @@ describe('Codex round 64', () => {
     expect(unsupportedNumbers('The source gives 200 mg. Half is 100 mg. Together 300 mg [1].', t)).toEqual([]);
   });
 });
+
+describe('Codex round 65', () => {
+  it('a tiny dose is compared at its own precision', () => {
+    const t = { said: '', sheet: [], passages: [{ n: 1, url: 'a', title: '', text: 'Vitamin D dose: 10 µg per day.' }] };
+    expect(unsupportedNumbers('Take 4000 µg of vitamin D daily [1].', t)).toEqual([4000]);
+    expect(unsupportedNumbers('Take 10 µg of vitamin D daily [1].', t)).toEqual([]);
+    expect(unsupportedNumbers('Take 0.01 mg of vitamin D daily [1].', t)).toEqual([]);
+    expect(unsupportedNumbers('Take 4 mg of vitamin D daily [1].', t)).toEqual([4]);
+  });
+});

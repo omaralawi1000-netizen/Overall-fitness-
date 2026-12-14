@@ -258,7 +258,10 @@ export function unsupportedNumbers(answer: string, o: { passages: Passage[]; sai
     const base = [...pass.filter((b) => backs(b.kind, x.kind, true)), ...[...sheet, ...saidNums].map((b) => ({ ...b, bases, units: baseUnits, serves: [] as number[] }))]
       .filter((b) => backs(b.kind, x.kind)).map((b) => ({ ...b, v: inGrams(b) }));
     const scaled = base.flatMap((b) => [...b.serves.map((c) => b.v / c), ...counts.flatMap(({ k, u }) => [...(u === 'any' ? [b.v * k, b.v / k, ...b.serves.map((c) => (b.v / c) * k)] : []), ...b.bases.flatMap((w, i) => (fits(b.units[i] ?? 'any', u) ? [(b.v * k) / w] : []))])]);
-    if (x.amount || base.some((b) => Math.abs(b.v - xv) <= 1e-9 * Math.max(1, Math.abs(xv)) || r(b.v) === r(xv)) || near(xv, xstep, scaled)) ok.add(x);
+    // a weight matches within the precision it is written to, never by rounding to hundredths of a gram: 4000 µg is no
+    // 10 µg (Codex round 65)
+    const same = (v: number) => (x.kind === 'weight' ? Math.abs(v - xv) <= xstep / 2 + 1e-12 : r(v) === r(xv));
+    if (x.amount || base.some((b) => same(b.v)) || near(xv, xstep, scaled)) ok.add(x);
   }
   // a sum or a difference of two figures the answer shows, each already backed and measuring the same thing: twice, so
   // "215 − 40" can use a derived 40
