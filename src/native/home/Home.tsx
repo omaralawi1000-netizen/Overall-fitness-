@@ -212,12 +212,12 @@ function Page({ shown, undoKind, lang, world, clock, ms, flying, placesRef, onPl
   const unlit = useRef(0);
   useEffect(() => {
     if (up || failed || !onHome) return;
-    // counted in milliseconds of the app being open: from the later of the last tick and the app's return
-    let last = Date.now();
+    // counted in milliseconds of the app being open (a steady clock, so a phone clock correction can't jump it): from the later of the last tick and the app's return
+    let last = performance.now();
     let since: number | null = AppState.currentState === 'active' ? last : null;
-    const sub = AppState.addEventListener('change', (st) => { since = st === 'active' ? Date.now() : null; });
+    const sub = AppState.addEventListener('change', (st) => { since = st === 'active' ? performance.now() : null; });
     const t = setInterval(() => {
-      const now = Date.now();
+      const now = performance.now();
       if (since != null) unlit.current += now - Math.max(last, since);
       last = now;
       if (unlit.current >= 10000) setFailed(true);
