@@ -181,7 +181,7 @@ export async function takeDueCheckIn(e: Engine, now: number, show: (item: CoachI
       ops: [...guards, { op: 'update', id: item.id, ifRev: item.rev, set: { checkIn: { ...item.checkIn, claimUntil: now + 15_000 } } }],
     });
     if (claimed.status !== 'saved') continue;
-    await e.reload();
+    await e.refresh();
     const current = e.get<'coachItem'>(item.id);
     // A concurrent cancellation, edit, or Undo can arrive while the page is opening.
     if (!current || current.stamp !== claimed.action?.id) continue;

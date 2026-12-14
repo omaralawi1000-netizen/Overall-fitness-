@@ -255,7 +255,7 @@ export async function send(e: Engine, talk: Talk, text: string, o: SendOptions):
   const withheld = privateTurn(text);
   if (o.attachment && !guest && !withheld) talk.untrusted = true;
   const personTurn: CoachTurn = { role: 'person', text, ...(o.attachment ? { untrusted: o.attachment } : {}), ...(o.notice ? { notice: o.notice } : {}) };
-  if (!guest) await e.reload();
+  if (!guest) await e.refresh();
   const requestRecords = guest ? [] : e.allRecords();
   const sheet = buildFacts(requestRecords, { now: o.now, tz: o.tz });
   if (!guest) refreshMemoryContext(talk, e, sheet.now.day);
@@ -280,7 +280,7 @@ export async function send(e: Engine, talk: Talk, text: string, o: SendOptions):
   const first: Asked = local ? { reply: local, usd: 0, ms: 0 } : await o.ask(brain.model, req, effort, o.signal);
   usd += first.usd; ms += first.ms;
   if (o.signal?.aborted) return { ok: false, error: lang === 'da' ? 'Stoppet.' : 'Stopped.', usd };
-  if (!guest) { if (!local) await e.reload(); refreshMemoryContext(talk, e, sheet.now.day); }
+  if (!guest) { if (!local) await e.refresh(); refreshMemoryContext(talk, e, sheet.now.day); }
   if (talk.memoryContext !== usedMemory) return { ok: false, error: notesChanged(lang), usd };
   const initialReply = first.reply;
   if (!initialReply) return { ok: false, error: first.error ?? 'no reply', usd };

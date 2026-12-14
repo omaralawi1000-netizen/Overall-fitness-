@@ -560,3 +560,16 @@ Next: the assembler merges it into the base branch and installs it with Omar's y
 - **Checked:** Codex looked six more times (`D:\aven2-build\testpass-codex-recheck3..7.md`), each round's findings fixed with tests, and is clean on `6169883`. That build is on the OnePlus: wallpaper drawn at the right size, a workout started and thrown away with Undo, Home and Train agreeing, and 15 rounds of tab switching and scrolling with a workout open and closed with no freeze (the last ANRs on record are the two from before the fix). Also fixed on the way: Home's training row said "Rest · Done today" after an unplanned workout; it now says "Training". `npm run verify`: 1,931 tests.
 - **Smoothness, measured properly:** the OnePlus does give the app 120 Hz (its frame clock ticks every 8.3 ms while scrolling, as Settings does). About three frames in four land on time; the rest take two ticks because the graphics chip needs longer than 8.3 ms (Food and Train about 15 ms from hand-over to done, Home about 6; the app's own thread 2 ms). The earlier "about 60 fps" read frame cost as frame rate. No setting causes it; the cost is in what each screen draws (the large soft shadows and see-through cards over the full-screen picture are the likely part). Making that cheaper without changing the look is the next smoothness step, measured shadow by shadow.
 
+## Session: keep the app fast as the data grows (14 Dec 2026, Opus 5.5; branch `claude/project-thread-3x2cdq`)
+- From the back-end review (gap 2, PR #182). Checked in the code and measured first: the on-screen set tick was already
+  fast (reads only its own records). What grew with history: open (read the whole action log), every Undo (read
+  everything again), every lock-screen or watch line recorded on open (read all records and all actions, per line) and
+  the Coach (read everything twice per message).
+- Fixed without changing the saved data: newest actions only on open, Undo updates memory, a workout's own rows found by
+  a SQLite expression index, the Coach catches up with one small read. At 10× his history a lock-screen workout is
+  recorded in 5 ms instead of 1.2 s, an Undo in 1 ms instead of 155 ms; open 158 → 54 ms. Numbers and rules:
+  `docs/engine/DATA-MODEL.md` "Speed as the data grows".
+- Tests: same results as reading everything (IndexedDB and SQLite), the journal tests now also run on SQLite, an install
+  from before the index opens unchanged, a SQLite without JSON still works, and the rows each step reads are counted.
+- Not changed, still grows: open reads every record (kept in memory by design), the Coach's fact sheet, the daily backup.
+- Next: Codex review, then merge into the phone branch with Omar's yes; on his next phone slot, note how fast the app opens.

@@ -366,12 +366,11 @@ export function coachChat(o: ChatOptions) {
       let changed = false;
       const lang = o.lang();
       const da = lang === 'da';
-      const allActions = await e.allActions();
-      // 1. Interrupted message whose engine writes already committed
+      // 1. Interrupted message whose engine writes already committed (the whole action log is read only then)
       const interrupted = msgs.at(-1);
       if (interrupted?.role === 'me' && interrupted.waiting) {
         const offerId = interrupted.waiting.offerId;
-        const matches = allActions.filter((a) => a.source === 'coach' && (a.id.startsWith(`${interrupted.id}.action.`) || (offerId && a.id === offerId)));
+        const matches = (await e.allActions()).filter((a) => a.source === 'coach' && (a.id.startsWith(`${interrupted.id}.action.`) || (offerId && a.id === offerId)));
         const did: Card['did'] = [];
         for (const a of matches) {
           const verified = await savedReceipt(e, a.id);
