@@ -4,8 +4,9 @@
 // right, the bar and the Coach (App.tsx). What shows is decided in code by src/home/story.ts; src/home/present.ts holds
 // a story shown once, binds every button to the exact thing it showed, and keeps a pressed pill for 4 s with Undo.
 //
-// Since 14 Dec it opens on his own data, read only (src/home/real.ts): his plan, his usual meals, today's food, a workout
-// running. Its buttons open Train and Food, where the real thing is done; the home itself writes nothing. Long-press the
+// Since 14 Dec it opens on his own data (src/home/real.ts): his plan, his usual meals, today's food, a workout running.
+// Start, Done, Skip and Log write through the engine as Train and Food do, with Undo (src/home/write.ts); every other
+// button opens Train or Food. Long-press the
 // date for the made-up Thursday of tests/home/story.test.ts (feel.ts), moment by moment and pressable, then back to his
 // data; long-press You for Danish. The look is not approved.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -21,8 +22,10 @@ import type { Lang } from '../../home/story';
 import { setShownLang, useShownLang } from '../lang';
 import { occurrence, Presenter, type Pill, type Shown } from '../../home/present';
 import { springs } from '../../motion/tokens';
-import { mealDay, readOnly, realDay, realRunning, todayLine } from '../../home/real';
-import { go, openCoach, openFood, openYou, useNav } from '../nav';
+import { mealDay, realDay, realRunning, todayLine } from '../../home/real';
+import { honest, writeFor, writes } from '../../home/write';
+import { sayIfNotSaved } from '../data/db';
+import { go, openCoach, openFood, openYou, toast, useNav } from '../nav';
 import { useTrain } from '../screens/train/data';
 import { haptic } from '../ui/haptics';
 import { Icon } from '../ui/Icon';
@@ -75,7 +78,8 @@ export function Home() {
   }, []);
   const [version, setVersion] = useState(0);
   const presenter = useRef(new Presenter());
-  const undos = useRef(new Map<string, { world: World; kind: Pill['cmd']['kind'] }>());
+  // what Undo puts back: the sample day's world, or on his data the engine action the press wrote
+  const undos = useRef(new Map<string, { world?: World; action?: string; kind: Pill['cmd']['kind'] }>());
   const [ms, setMs] = useState(Date.now());
   const [flying, setFlying] = useState(false);
 
@@ -100,7 +104,7 @@ export function Home() {
   const shown = useMemo<Shown>(() => {
     if (!real) return presenter.current.show(facts(world, clock, ms), lang, ms, version);
     // until his data has opened there is nothing to tell (never the first-open story over data still loading)
-    return data.e && day ? readOnly(presenter.current.show({ ...day, running: realRunning(data.records, ms) }, lang, ms, version), lang) : { story: 'empty' };
+    return data.e && day ? honest(presenter.current.show({ ...day, running: realRunning(data.records, ms) }, lang, ms, version), lang) : { story: 'empty' };
   }, [real, world, clock, ms, lang, version, data, day]);
 
   // long-press the date: the sample day's next moment; after the last one, back to his data
@@ -144,11 +148,27 @@ export function Home() {
 
   const press = useCallback((p: Pill, logged: boolean, undo?: string) => {
     const now = Date.now();
-    // on his data the home only reads: every button opens the screen where that thing is done
+    // on his data: a set, a rest, today's planned workout or a usual meal is written through the engine as Train and
+    // Food write it (one action, one Undo); anything else, or a press his data no longer fits, opens the screen
     if (real) {
-      if (p.cmd.kind !== 'logMeal') { go('train'); return; }
-      const slot = p.cmd.slot === 'extra' ? 'snack' : p.cmd.slot;
-      openFood(slot, mealDay(data.records, now, data.tz, day?.food.usual ?? [], p.cmd.day, slot));
+      if (logged && undo) { doUndo(undo); return; }
+      const open = () => {
+        if (p.cmd.kind !== 'logMeal') { go('train'); return; }
+        const slot = p.cmd.slot === 'extra' ? 'snack' : p.cmd.slot;
+        openFood(slot, mealDay(data.records, now, data.tz, day?.food.usual ?? [], p.cmd.day, slot));
+      };
+      const e = data.e;
+      if (!e || !writes(p.cmd)) { open(); return; }
+      // decided from the records as they are now (a set ticked in Train a moment ago is never ticked again)
+      const w = writeFor(p.cmd, e.allRecords(), now, data.tz, day?.food.usual ?? []);
+      if (!w.ok) { open(); return; }
+      const txn = presenter.current.act(p, now);
+      if (!txn) return; // a second tap on the same set, rest, start or meal
+      const { id, result } = e.run({ ...w.action, source: 'tap' });
+      sayIfNotSaved(e, id, result, w.action.label);
+      undos.current.set(txn, { action: id, kind: p.cmd.kind });
+      haptic.tap();
+      setMs(now);
       return;
     }
     if (logged && undo) { doUndo(undo); return; }
@@ -168,7 +188,14 @@ export function Home() {
     if (!before) return;
     undos.current.delete(txn);
     presenter.current.undo(txn);
-    setState((s) => ({ ...s, world: before.world }));
+    if (before.action) {
+      const e = data.e;
+      // the engine's own Undo of that one action; one it can't take back (changed since) is said, never silent
+      if (e) void e.undo(before.action).then((r) => { if (r.status === 'failed' || r.status === 'conflict') toast(lang === 'en' ? "Couldn't undo that." : 'Det kunne ikke fortrydes.'); });
+    } else if (before.world) {
+      const world = before.world;
+      setState((s) => ({ ...s, world }));
+    }
     setVersion((v) => v + 1);
     setMs(Date.now());
     haptic.select();

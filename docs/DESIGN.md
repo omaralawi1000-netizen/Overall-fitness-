@@ -164,12 +164,20 @@ Rules behind the table:
   counts in today's protein still to come, even when this morning's one is logged.
 - **Sessions with no time.** His plan has days, not hours, so a planned workout or sport day has no time and none is
   invented: it is never "due" by the clock; on its day it offers **Start** (opening Train) from 05:00 to 21:00 after
-  meals and timed sessions (its button reads **Open** while the home is read-only, below), is named "Pull today." before 05:00, says "No Pull logged today." once after 21:00, and reads
+  meals and timed sessions (Start writes it, below), is named "Pull today." before 05:00, says "No Pull logged today." once after 21:00, and reads
   "Legs tomorrow." / "Legs on Saturday." ahead. A rotation names only today's. Until sleep, wake, alarm and fixed
   points have a source, stories 4, 5 and 11 don't show on his data.
-- **A button says what its tap does** (14 Dec, phone test). While the home only reads his data, every pill's tap opens
-  the screen where the thing is done (Train, or Food on that meal), so every button reads **Open** / **Åbn**: never Start,
-  Log, Done, Skip, End or Undo, which promise a write the tap doesn't make. The verbs come back with the buttons that write.
+- **A button says what its tap does** (14 Dec, phone test). On his data the home writes four things itself, each as the
+  same engine action Train or Food writes, with its own Undo for 4 s on the pill: **Start** (today's planned workout,
+  from its routine), **Done** (the set it showed, with the numbers it showed, resuming a paused workout as Train does),
+  **Skip** (the rest it showed) and **Log** (his usual meal copied as he last logged it, on the day that meal counts on).
+  Every other pill (a sport day, End, a paused workout) only opens Train or Food, so its button reads **Open** / **Åbn**.
+- **A press is decided at the press.** It reads his records as they are then, never what the pill showed a minute ago.
+  It writes nothing when its thing has already happened (the set ticked in Train, the meal logged in Food, a second tap)
+  or no longer fits (the rest ended, the day turned, another workout is open); the tap then opens the screen instead.
+  One press is one engine write, so a killed app leaves it whole or not at all; a write that fails is said with Try
+  again; an Undo the engine can't take back is said, never silent. Everything is on the phone, so being offline changes
+  nothing.
 - **Nothing empty is drawn.** A pill line with nothing true to say is left out, not drawn blank: a routine with no
   exercises shows its name alone; a meal with no portion shows its protein alone; a workout with a blank name is
   "Workout" / "Træning".

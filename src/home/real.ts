@@ -14,7 +14,7 @@ import { addDays, dayKeyAt, diffDays, wallClock } from '../engine/time';
 import { exerciseInfo, nextSet, performancesByExercise, countable, routineFor, valuesFor } from '../engine/training';
 import { elapsedMs, openDrafts, restLeftMs, sessionDay, setsOf } from '../engine/workout';
 import { amountLabel } from '../food/day';
-import type { Facts, Home, Lang } from './story';
+import type { Facts } from './story';
 
 type Out = Omit<Facts, 'seen' | 'visit'>;
 type Slot = Out['food']['logged'][number];
@@ -37,11 +37,6 @@ const same = (s: string) => ({ en: s, da: s });
 /** A workout's name as he wrote it; one he left blank is called what it is. */
 const named = (s: string | undefined) => (s?.trim() ? same(s.trim()) : { en: 'Workout', da: 'Træning' });
 
-/** On his data the home only reads: a button opens the screen where the thing is done, so its word says that and no
- *  more. "Start", "Log", "Done", "Skip" or "End" would promise a write the tap doesn't make (DESIGN.md 9.3). */
-export function readOnly<H extends Home>(h: H, l: Lang): H {
-  return h.pill ? { ...h, pill: { ...h.pill, button: l === 'en' ? 'Open' : 'Åbn' } } : h;
-}
 const round1 = (n: number) => Math.round(n * 10) / 10;
 
 const DAYS = {
@@ -162,7 +157,7 @@ export function realDay(all: AnyRecord[], nowMs: number, tz: string): Omit<Out, 
     }
     if (best) {
       const m = best.last;
-      usual.push({ slot, at: best.at, timesIn14Days: best.times,
+      usual.push({ slot, at: best.at, timesIn14Days: best.times, ref: m.id,
         meal: { name: same(m.name), portion: same(amountLabel(m)), protein: Math.round(m.nutrients.protein!) } });
     }
   }

@@ -16,7 +16,11 @@ type Slot = 'breakfast' | 'lunch' | 'dinner' | 'snack';
 
 interface Meal { name: Words; portion: Words; protein: number }
 /** A meal he usually eats at this time: confirmed by him, or logged at least 4 times in this window in 14 days. */
-interface UsualMeal { slot: Slot; at: number; meal: Meal; confirmed?: boolean; timesIn14Days: number }
+interface UsualMeal {
+  slot: Slot; at: number; meal: Meal; confirmed?: boolean; timesIn14Days: number;
+  /** On his data: the logged food the one-tap Log copies, exactly as he last ate it. */
+  ref?: string;
+}
 /** Something fixed in his day. `busy`: work or class, when he can't act on training. */
 interface FixedPoint { start: number; end?: number; label: Words; busy?: boolean }
 interface KeyLift { lift: Words; kg: number; reps: number; why?: Words }
@@ -90,7 +94,7 @@ type Tab = 'train' | 'food' | 'health';
 interface Num { value: string; unit?: string; label: Words; tab: Tab; spoken?: Words }
 /** What a button does, bound to the exact thing it showed, so pressing it (and Undo) never looks the story up again. */
 type Command =
-  | { kind: 'logMeal'; day: number; slot: Slot | 'extra'; meal: string; portion: string; protein: number }
+  | { kind: 'logMeal'; day: number; slot: Slot | 'extra'; meal: string; portion: string; protein: number; ref?: string }
   | { kind: 'start'; sessionId: string }
   | { kind: 'doneSet'; workoutId: string; setId: string; set: number; lift: string; kg?: number; reps: number }
   | { kind: 'skipRest'; workoutId: string; afterSetId: string }
@@ -437,11 +441,14 @@ function before(s: Session, l: Lang, story: 'start' | 'before'): Home {
 }
 
 function startPill(s: Session, l: Lang): Pill {
-  const bits = [s.exercises ? (l === 'en' ? `${s.exercises} exercises` : `${s.exercises} øvelser`) : '', s.minutes ? `${s.minutes}${NB}min` : ''].filter(Boolean);
+  const bits = [s.exercises ? (l === 'en' ? `${s.exercises} ${s.exercises === 1 ? 'exercise' : 'exercises'}` : `${s.exercises} ${s.exercises === 1 ? 'øvelse' : 'øvelser'}`) : '', s.minutes ? `${s.minutes}${NB}min` : ''].filter(Boolean);
   return { title: s.name[l], detail: bits.join(' · ') || undefined, button: 'Start', cmd: { kind: 'start', sessionId: s.id } };
 }
 
-function logPill(u: UsualMeal, l: Lang, d: number): Pill { return mealPill(u.meal, l, u.slot, d); }
+function logPill(u: UsualMeal, l: Lang, d: number): Pill {
+  const p = mealPill(u.meal, l, u.slot, d);
+  return u.ref && p.cmd.kind === 'logMeal' ? { ...p, cmd: { ...p.cmd, ref: u.ref } } : p;
+}
 function mealPill(m: Meal, l: Lang, slot: Slot | 'extra', d: number): Pill {
   return {
     title: m.name[l], detail: [m.portion[l], `${m.protein}${NB}g protein`].filter(Boolean).join(' · '), button: 'Log', titleOpens: 'mealSheet',

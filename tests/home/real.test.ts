@@ -2,7 +2,8 @@
 // Thursday 17 Dec 2026 in Copenhagen (UTC+1); his plan has days, not hours.
 import { describe, expect, it } from 'vitest';
 import type { AnyRecord } from '../../src/engine/model';
-import { mealDay, readOnly, realFacts } from '../../src/home/real';
+import { mealDay, realFacts } from '../../src/home/real';
+import { honest } from '../../src/home/write';
 import { home, type Facts } from '../../src/home/story';
 import { Presenter } from '../../src/home/present';
 import { diffDays } from '../../src/engine/time';
@@ -85,7 +86,7 @@ describe('the home on his own data', () => {
 
   it('learns a usual meal from his log: the same food, at that hour, on 4 of 14 days', () => {
     const { f, h } = story([settings, ...skyrs], at(17, 12, 10));
-    expect(f.food.usual).toEqual([{ slot: 'lunch', at: 12 * 60 + 10, timesIn14Days: 5, meal: { name: { en: 'Skyr', da: 'Skyr' }, portion: { en: '200 g', da: '200 g' }, protein: 20 } }]);
+    expect(f.food.usual).toEqual([{ slot: 'lunch', at: 12 * 60 + 10, timesIn14Days: 5, ref: 'skyr4', meal: { name: { en: 'Skyr', da: 'Skyr' }, portion: { en: '200 g', da: '200 g' }, protein: 20 } }]);
     expect(h.story).toBe('mealNow');
     expect(h.pill).toMatchObject({ title: 'Skyr', detail: '200 g · 20 g protein', button: 'Log' });
     expect(story([settings, ...skyrs], at(17, 13, 20)).h).toMatchObject({ story: 'mealMissed', line: 'Did you eat lunch?' });
@@ -150,12 +151,11 @@ describe('the home on his own data', () => {
     expect(story([settings, blank, plan('r-blank'), b], at(17, 10)).h.pill).toMatchObject({ title: 'Workout' });
   });
 
-  it('read-only buttons say what the tap does: Open, never Start, Log, Done, Skip or End', () => {
-    const h = story([settings, pull, legs, weekly, food('b', at(17, 8), 'breakfast', 'Oats', 15)], at(17, 10)).h;
-    expect(h.pill!.button).toBe('Start');
-    expect(readOnly(h, 'en').pill).toMatchObject({ title: 'Pull', button: 'Open' });
-    expect(readOnly(h, 'da').pill!.button).toBe('Åbn');
-    expect(readOnly({ story: 'quiet' as const }, 'en')).toEqual({ story: 'quiet' });
+  it("a sport day's Start opens Train: the home logs no wrestling it can't measure", () => {
+    const h = story([settings, pull, legs, weekly, food('b', at(15, 8), 'breakfast', 'Oats', 15)], at(15, 10)).h;
+    expect(h.pill).toMatchObject({ title: 'Wrestling', button: 'Start' });
+    expect(honest(h, 'en').pill!.button).toBe('Open');
+    expect(honest({ story: 'quiet' as const }, 'en')).toEqual({ story: 'quiet' });
   });
 
   it('a workout started at 01:00 before a 04:00 day start settles the day before, not that day', () => {
