@@ -526,39 +526,42 @@ answers didn't suffer, so one route is enough and A is dropped. Against A: answe
 cost about the same or less, and the strict number check works; the price is a Brave key (done) and Brave seeing the
 search words. Build order is unchanged (streaming first, then search behind his yes on the feature).
 
-### The big search test (13-14 Dec, his PC, $3.83 + $0.82)
+### The big search test (13-14 Dec, his PC, $3.83 + $0.82 + $2.40 re-time)
 His ask (13 Dec, 23:36-23:37): "test everything, every possible thing". Search is for any topic; the Coach judges per
 question; a food's figures come from the food database first. Harness `tools/coach/search-deep-test.mjs`, data
-`docs/research/coach-search-deep-2026-12-13/` (results, answers, free scores in `scores.json`, a blind sheet in `judge/`).
-23 questions of every kind, each through every route; Sonnet 5.5 decides itself whether to search.
+`docs/research/coach-search-deep-2026-12-13/` (results, answers, free scores in `scores.json`, blind sheets and reads in
+`judge/`). Run 1: 23 questions of every kind, each through every route; Sonnet 5.5 decides itself whether to search.
 
-| Route | First words | Whole | Cost a search turn | Unbacked figures |
-|---|---|---|---|---|
-| a: Brave as built | 6.1 s (2.4 s after the fix below) | 6.1 s | $0.020 | 2 (both its own rounding) |
-| b: Brave + 2 full pages | 6.1 s | 6.1 s | $0.022 | 0 |
-| c: Claude's own search | 5.9 s | 5.9 s | $0.045 | can't be checked (encrypted) |
-| d: Gemini search + Sonnet | not run: Google answered 402, the Gemini balance is empty | | | |
-| e: Brave deep budget (12 research questions, vs a2) | 2.7 s (a2 2.6 s) | 6.5 s (a2 6.4 s) | $0.042 (a2 $0.021) | 0 |
+**Fair re-time (14 Dec, `retime/`, $2.40):** run 1's times mixed routes before and after the streaming fix, so every route
+ran again in one run on the same 12 research and fact questions, each streaming its best way (Brave routes with the first
+passages in his turn, as the app does; Claude's own search plain and with thinking off). Medians over the 12:
 
-- **When to search: right 23 of 23 on every route.** It didn't search the everyday questions or the follow-up, and it
-  searched every outside-facts question (records, research, a new rule, a Danish price, an event).
-- **Speed was the API, not search.** Brave answered in about 1.1 s; the rest was the answer arriving in one burst after a
-  tool result. Putting the first search's passages in his own turn makes it stream: first words 6.4 s to 2.4 s (diag-fresh,
-  built in d5e7204). On the preview, wrestling and supplement questions still came in one burst because the safety hold
-  covered them; now only pain and red flags wait for the checks.
-- **Quality (Claude's read, not blind):** b better than a where it read a page (hamstring timelines, cold water, caffeine),
-  else equal; c about equal to a at double the cost and with numbers that can't be checked. e better than a2 on 4 of 12
-  (found the newer 341 kg squat record, the 28-study rep-range analysis, the cold-water mechanism trial, one more WADA
-  change), equal on 8, worse on none. Codex was asked to judge the blind sheet and had not answered by 00:20.
-- **Verdict (Claude, 8/10):** Brave stays the one route. Research questions get a deep pass: the Coach marks a search
-  `deep`, or his words ask for research, studies or evidence, and Brave returns about three times as much of each page.
-  Same speed, about $0.02 more a deep turn, no page reads of our own and no change to the relay. Full-page reads (b) are
-  dropped: e gets most of b's gain without fetching pages through a relay. Claude's own search stays dropped.
-- **Gemini, one step when credit is added in AI Studio:** on the PC, `$env:ONLY='d'; node tools/coach/search-deep-test.mjs`
-  (about $0.25). "Google answers in 2 seconds" could not be checked; Brave's own part is already about 1 s, so the time
-  he waits is the answer being written.
-- **Flaw in run 1:** the harness gave the Coach no date, so it searched for "2025" lists (the app has the date). Run 2
-  (deep-budget) had the date.
+| Route | First words of the answer | Whole | Cost a search turn |
+|---|---|---|---|
+| a2: Brave as built | 2.7 s | 6.6 s | $0.021 |
+| e: Brave deep budget | 2.8 s | 6.7 s | $0.042 |
+| b2: Brave + 2 full pages | 3.1 s | 7.1 s | $0.022 |
+| c: Claude's own search | 5.8 s (all at once) | 5.8 s | $0.046 |
+| c2: same, thinking off | 6.3 s (all at once; a "Let me check..." line at 0.7 s) | 6.4 s | $0.046 |
+| d: Gemini search + Sonnet | not run yet (see below) | | |
+
+- **When to search: right 23 of 23 in run 1 and 12 of 12 here, on every route.**
+- **Speed:** the Brave routes start the answer in under 3 s and write it as it comes. Claude's own search gives the whole
+  answer in one burst after about 6 s, also with thinking off (its first text is only a filler line). Whole times are
+  close (6-7 s); what he feels is the first words.
+- **Quality, blind (14 Dec, `judge/blind-read-2026-12-14.md`):** Codex could not judge: its task mode answers "create an
+  environment for this repo" (a setting in his Codex account). A fresh Claude judge that saw only the blind sheets and
+  checked claims on the web: a 7.11, b 7.03, c 6.86 out of 10 over 18 questions (a tie within noise); e 7.21 vs a2 7.00
+  over 12 (e 5 wins, a2 3, 4 ties). My own earlier, non-blind read (e better on 4, worse on none) leaned the same way.
+- **What the judge found matters more than the route:** every route sometimes gave an old item as current (a 2025 squat
+  record missed, the 2026 WADA list when the 2027 one was out, a Danish championship that had passed given as "next").
+- **Verdict (Claude, 8/10), provisional until Google is tested:** Brave stays the one route; research questions get the
+  `deep` pass (the Coach marks it, or his words ask for research, studies or evidence). Full pages (b) are dropped: slower
+  and not better. Claude's own search stays dropped: twice the cost, slower first words, numbers that can't be checked.
+- **Gemini, two steps on the PC:** (1) double-click `tools/coach/gemini-key.bat` and paste a Gemini key from a project
+  that has credit (the one on the PC answered 402, "prepayment credits are depleted"); (2) double-click
+  `tools/coach/gemini-test.bat` (12 questions next to a2, about $0.40, hard stop $0.60; results in `gemini/`). If Gemini
+  starts the answer clearly sooner than a2 at no loss in quality, the verdict changes.
 
 ## 8. What he is asked
 
