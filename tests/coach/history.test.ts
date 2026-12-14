@@ -41,6 +41,25 @@ describe('Coach history, review fixes', () => {
   });
 });
 
+describe('Coach history, round 3', () => {
+  it('replaying a big batch after a kill adds nothing twice', () => {
+    const { k } = store();
+    archive(k, run(0, 600));
+    archive(k, run(0, 600));
+    expect(past(k)).toHaveLength(600);
+  });
+
+  it('a restore that sees another tab archive meanwhile stops and keeps both', () => {
+    const { k } = store();
+    archive(k, run(0, 10));
+    let once = true;
+    const racing: Kept = { get: k.get, put: (key, v) => { const r = k.put(key, v); if (once && key.includes('.g1.')) { once = false; archive(k, [msg(500)]); } return r; } };
+    expect(mergeIn(racing, run(100, 110), [])).toBeNull();
+    expect(past(k).map((x) => x.id)).toEqual([...run(0, 10).map((x) => x.id), 'm500']);
+    expect(mergeIn(k, run(100, 110), [])).toBe(10); // run again: fine
+  });
+});
+
 describe('Coach history', () => {
   it('keeps what falls off the screen, in order, and nothing twice', () => {
     const { k } = store();
