@@ -212,14 +212,17 @@ function Page({ shown, undoKind, lang, world, clock, ms, flying, placesRef, onPl
   const unlit = useRef(0);
   useEffect(() => {
     if (up || failed || !onHome) return;
+    // counted in milliseconds of the app being open: from the later of the last tick and the app's return
     let last = Date.now();
+    let since: number | null = AppState.currentState === 'active' ? last : null;
+    const sub = AppState.addEventListener('change', (st) => { since = st === 'active' ? Date.now() : null; });
     const t = setInterval(() => {
-      const now = Date.now(), late = now - last > 1500; // a tick that comes late was held while the app was away
+      const now = Date.now();
+      if (since != null) unlit.current += now - Math.max(last, since);
       last = now;
-      if (late || AppState.currentState !== 'active') return;
-      if (++unlit.current >= 10) setFailed(true);
+      if (unlit.current >= 10000) setFailed(true);
     }, 1000);
-    return () => clearInterval(t);
+    return () => { clearInterval(t); sub.remove(); };
   }, [up, failed, onHome]);
   const hour = hourOf(clock, ms);
   // before the page has measured its own contrast: day glass from 8 to 16, smoked otherwise
