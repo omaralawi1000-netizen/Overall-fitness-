@@ -399,13 +399,16 @@ export function logBacked(a: { kcal: number; protein: number; amount: number; un
   const key = (text: string, entry: ReturnType<typeof entries>, at: number) => entry(at) * 1000 + (foodColumn(text, at)?.cell ?? 0);
   // in a passage about several foods the entry must be about the food logged: skyr is never logged with peanut butter's
   // 637 kcal and 25 g protein (Codex round 44)
-  const food = tokens(a.food ?? '').filter((t) => /\p{L}{3}/u.test(t));
+  // short names count too: Danish "is" (ice cream), "te" or "7up" are the food; only units and percentages drop out
+  // (Codex round 79)
+  const food = tokens(a.food ?? '').filter((t) => /\p{L}/u.test(t) && !/^(?:g|kg|mg|ml|dl|cl|l|\d+(?:g|kg|mg|ml|dl|cl|l))$/u.test(t));
   // a percentage in the food's name ("Greek yogurt 0%") must be the entry's too: the 10 % one's figures never back it
   // (Codex round 45)
   const pcts = [...(a.food ?? '').matchAll(/(\d+(?:[.,]\d+)?)\s*%/g)].map((m) => Number(m[1].replace(',', '.')));
   const hasPct = (t: string, v: number) => [...t.matchAll(/(?<![\d.,])(\d+(?:[.,]\d+)?)\s*%/g)].some((m) => Number(m[1].replace(',', '.')) === v);
   // every word of the food's name, not one shared word: "Arla milk" never backs "Arla Skyr" (Codex round 74)
-  const names = (t: string) => { const has = new Set(tokens(t)); return food.every((x) => has.has(x)) && pcts.every((v) => hasPct(t, v)); };
+  // a named food with no word left to check is never a match by default (Codex round 79)
+  const names = (t: string) => { const has = new Set(tokens(t)); return (food.length > 0 || !(a.food ?? '').trim()) && food.every((x) => has.has(x)) && pcts.every((v) => hasPct(t, v)); };
   // a column of a food comparison is about the food its heading names, however few entries the passage has
   // and a passage about one food must name the food logged too, in its title or text: peanut butter's page never backs a
   // skyr log (Codex round 73)

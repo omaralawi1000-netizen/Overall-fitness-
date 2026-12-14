@@ -1396,3 +1396,12 @@ describe('Codex round 78', () => {
     expect(unsupportedNumbers('Your 2 puddings come to 300 kcal [1].', { said: 'I ate 2 puddings', sheet: [], passages: pud })).toEqual([]);
   });
 });
+
+describe('Codex round 79', () => {
+  it('a short food name must be in the source', () => {
+    const pb = { said: '', sheet: [], passages: [{ n: 1, url: 'a', title: '', text: 'Peanut butter: 637 kcal and 25 g protein per 100 g.' }] };
+    for (const food of ['is', 'te', '7up']) expect(logBacked({ food, kcal: 637, protein: 25, amount: 100, unit: 'g' }, pb)).toBe(false);
+    const up = { said: '', sheet: [], passages: [{ n: 1, url: 'a', title: '7up', text: '7up: 42 kcal and 0 g protein per 100 ml.' }] };
+    expect(logBacked({ food: '7up', kcal: 42, protein: 0, amount: 100, unit: 'ml' }, up)).toBe(true);
+  });
+});
