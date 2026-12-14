@@ -125,7 +125,7 @@ export function Home() {
 
   const placesRef = useRef<PlacesHandle>(null);
   const flight = useRef<Flight | null>(null);
-  const [place, setPlace] = useState<string | null>(null);
+  // the place the page shows now, by name
   const placeNow = useRef<string | null>(null);
   const land = useCallback((name: string | null) => {
     if (!flight.current) return;
@@ -163,7 +163,6 @@ export function Home() {
     setTimeout(() => { if (flight.current === f) land(to); }, MELT_MS + 250);
   }, [land]);
   const onPlace = useCallback((name: string) => {
-    setPlace(name);
     placeNow.current = name;
   }, []);
 
