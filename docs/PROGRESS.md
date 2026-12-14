@@ -576,3 +576,27 @@ Next: the assembler merges it into the base branch and installs it with Omar's y
 
 ## Session: keep old Coach chats, phone line (14 Dec 2026, Sonnet high)
 Same fix as the main-branch PR, on top of `claude/home-oneplus-fixes` (the line with `chat.ts`, automatic backup and `extras.coach`): `chat.ts` `keep()` and `reset()` archive through `src/coach/history.ts`, and `phoneExtras`/`bringInCoach` carry and restore the whole history. 11 tests in `tests/coach/history.test.ts`. Docs: `docs/coach/IN-APP.md` "Old chats are kept".
+
+## Session: a cool phone and 120 for the home's motion (14 Dec 2026, Opus 5.5; branch `claude/project-thread-ca1rdy`, on `claude/home-real-data` at `a5030e8`)
+- Found (OnePlus 11, gfxinfo): the WebView picture costs about 10 ms of GPU just for updating and the page's shader about
+  10 more, so 120 is out of reach while it draws; a smaller canvas (1/11 of the pixels) saved about 1 ms. Cheaper passes
+  were tried and dropped (no gain).
+- Built: the picture holds still while anything on top moves or is touched (touch anywhere, the tab bar's and the
+  workout's drags, 0.6 s after), draws at 20 frames a second at rest (`REST_FPS`, Places.tsx), and stops under a tab, the
+  Coach and the open workout. Full rate stays for the picture's own changes (number, frost, scene, the melt and its
+  pulse) and for its rare moments (birds, ice, ferry, shooting star). The page's clock stands still while held, so nothing
+  jumps when it moves again. Memory: the next place loads only during a workout, depth as one channel (R8), the Milky
+  Way only below -10° sun (fades in if it loads late). The melt now waits at most 3 s for the next place and the page
+  answers (melted / stays) instead of the home guessing the landing.
+- Measured on the charger, 10 minutes each from the same cool start (surface 37-38 °C): the old home throttled within
+  2 minutes (status 3 by 4 min), surface 47 °C, GPU up to 85 °C, about 30 fps at the end; the new one never throttled
+  (status 0 throughout), surface 39.3 °C, GPU 49 °C. Tab switching on time at 120: 87 % (old 49 %). Motion that changes
+  the picture itself (the moment change, the melt) still draws the picture at full rate, so it stays near 50 %.
+- Codex (Astra high): 12 rounds; the last ones found only edge cases. Accepted, not fixed: a long press on the date or
+  the profile cancels the app's touch (the moment change draws at full rate anyway); with no WebGL2 the still wallpaper
+  shows no number; a result hidden by a flight while the app is backgrounded can be marked seen (as before); direct page
+  test calls during a pause can start a roll with negative progress.
+- Not checked: Start then Undo, where the note sits with the minimised bar (his planned workout isn't offered late in the
+  evening, and his routines have no exercises); the new SQLite index on the phone (the test build isn't debuggable; the
+  bundled SQLite is 3.53.3 with JSON built in).
+- Open for Omar (look): whether 20 frames a second at rest looks continuous on his phone (clouds, water, wheat).

@@ -76,7 +76,9 @@ const HIDE_UI = `(function () {
   var rest = 1000 / ${REST_FPS}, busyUntil = ${BUSY_MS}, holdUntil = 0, last = 0;
   window.__avenPaused = false;
   // a frame already asked of the browser looks again when it comes: a hold or a pause started since still stops it
-  var stopped = function (now) { return window.__avenPaused || (now < holdUntil && now >= busyUntil); };
+  // \`blank\`: the canvas was cleared (resized) and not drawn since: a hold never keeps it that way
+  var blank = false;
+  var stopped = function (now) { return window.__avenPaused || (now < holdUntil && now >= busyUntil && !blank); };
   // \`late\`: this frame was kept back here (the rest rate, a hold, a pause), so the gap before it is chosen, not the phone
   // falling behind: the page leaves it out of its sharpness measure (__avenSlow)
   var run = function (cb, late) {
@@ -85,8 +87,9 @@ const HIDE_UI = `(function () {
       last = pn(); window.__avenSlow = late;
       // the page may resize its canvas after drawing (its sharpness), which clears it: the next frame comes regardless
       var c = document.getElementById('c'), size = c && c.width + 'x' + c.height;
+      blank = false;
       cb(t - off);
-      if (c && c.width + 'x' + c.height !== size) busyUntil = Math.max(busyUntil, pn() + 100);
+      if (c && c.width + 'x' + c.height !== size) { blank = true; wake(); }
     });
   };
   var wake = function () {
@@ -129,7 +132,8 @@ const HIDE_UI = `(function () {
   window.__avenRest = function (fps) { rest = 1000 / fps; };
   // the page resizes its canvas when the view does, which clears it: drawn again at once, over any hold
   window.addEventListener('resize', function () {
-    if (window.__avenPaused) owed = Math.max(owed, 200); else { busyUntil = Math.max(busyUntil, pn() + 200); wake(); }
+    blank = true;
+    if (!window.__avenPaused) wake();
   });
   var apply = function () {
     var m = document.createElement('meta');
