@@ -1429,3 +1429,14 @@ describe('Codex round 81', () => {
     expect(unsupportedNumbers('Take 400 IU of vitamin D daily [1].', t)).toEqual([]);
   });
 });
+
+describe('Codex round 83', () => {
+  it('a check of his own records leaves a search in another sentence', () => {
+    const t = 'Look up the latest creatine research. Then check my training log and tell me how it applies.';
+    expect(asksToSearch(t)).toBe(true);
+    expect(queryFrom(t)).toBe('the latest creatine research');
+    expect(asksToSearch('Check my training log. Look up creatine loading research.')).toBe(true);
+    expect(queryFrom('Check my training log. Look up creatine loading research.')).toBe('creatine loading research');
+    expect(asksToSearch('Search my food log for skyr.')).toBe(false);
+  });
+});

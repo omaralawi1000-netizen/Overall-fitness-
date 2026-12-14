@@ -39,7 +39,10 @@ const NO_SEARCH = new RegExp(`${W0}(?:(?:do not|don'?t|dont|no need to|without|n
 /** The person says not to search: no first pass and no search tool on this turn. */
 export const refusesSearch = (text: string): boolean => NO_SEARCH.test(plainQuotes(text));
 /** Does the person's own message ask for a search? */
-export const asksToSearch = (text: string): boolean => !refusesSearch(text) && ASK.test(plainQuotes(text)) && !OWN.test(text);
+// his own records stay out only for the sentence that asks for them: "Look up the latest creatine research. Then check
+// my training log" still searches (Codex round 83)
+export const asksToSearch = (text: string): boolean => !refusesSearch(text) && clauses(plainQuotes(text)).some((s) => ASK.test(s) && !OWN.test(s));
+const clauses = (t: string) => t.split(/(?<=[.!?])\s+|\n+/u);
 /** a phone keyboard's ’ and ‘ read as ' ("Don’t search" is a refusal; Codex, PR #176) */
 function plainQuotes(t: string): string { return t.replace(/[\u2018\u2019\u02BC\u00B4`]/g, "'"); }
 /** "search my food log", "slå min vægt op", "find in my notes": his own records, which the app already holds, never the web (Codex, PR #176) */
@@ -52,7 +55,7 @@ const OWN = new RegExp(`${W0}(?:search|look up|find|check|søg|slå|find|tjek)\\
  */
 export function queryFrom(said: string): string | undefined {
   const text = plainQuotes(said);
-  const sentence = text.split(/(?<=[.!?])\s+(?=\p{Lu})|\n+/u).find((s) => ASK.test(s));
+  const sentence = text.split(/(?<=[.!?])\s+(?=\p{Lu})|\n+/u).find((s) => ASK.test(s) && !OWN.test(s));
   if (!sentence) return undefined;
   const q = sentence
     .replace(new RegExp(`^(?:\\s*(?:please|can you|could you|kan du|vil du|gider du)[\\s,]*)*`, 'iu'), '')
