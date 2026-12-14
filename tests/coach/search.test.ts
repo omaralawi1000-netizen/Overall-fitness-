@@ -1168,3 +1168,16 @@ describe('Codex round 60', () => {
     expect(unsupportedNumbers('1 kg of milk has 460 kcal [1].', milk)).toEqual([460]);
   });
 });
+
+describe('Codex round 61', () => {
+  it('a supplement or daily dose needs a source, it is no free food amount', () => {
+    const t = { said: '', sheet: [], passages: [{ n: 1, url: 'a', title: '', text: 'Creatine maintenance dose: 3 g per day.' }] };
+    expect(unsupportedNumbers('Take 50 g of creatine daily [1].', t)).toEqual([50]);
+    expect(unsupportedNumbers('Take 3 g of creatine daily [1].', t)).toEqual([]);
+    expect(unsupportedNumbers('Take 30 g of whey protein powder a day [1].', t)).toEqual([30]);
+    // a daily food suggestion of his Coach's own stays free
+    expect(unsupportedNumbers('Eat 100 g of oats a day [1].', t)).toEqual([]);
+    const skyr = { said: '', sheet: [], passages: [{ n: 1, url: 'a', title: '', text: 'Skyr: 61 kcal and 10 g protein per 100 g.' }] };
+    expect(unsupportedNumbers('200 g of skyr has 122 kcal and 20 g protein [1].', skyr)).toEqual([]);
+  });
+});

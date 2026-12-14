@@ -635,6 +635,18 @@ const unitOf = (w: { vol: boolean }): Unit => (w.vol ? 'ml' : 'g');
 
 /** a weight followed by a food's name is an amount the Coach suggests ("30 g peanut butter"), whatever the number; a bare
  *  "25 g." is not (Codex, PR #176) */
+/** a supplement or a daily dose is advice that needs a source, never a free amount: "Take 50 g of creatine daily" (Codex
+ *  round 61) */
+const SUPPLEMENT = /^\s*(?:mg|µg|g|grams?|ml)\s+(?:(?:of|af)\s+)?(?:creatine|kreatin|caffeine|koffein|beta[\s-]?alanin\w*|citrullin\w*|vitamin\w*|omega|fish\s+oil|fiskeolie|magnesium|zinc|zink|iron|jern|calcium|kalk|melatonin|ashwagandha|electrolytes?|elektrolytter|sodium bicarbonate|natron|nitrate|nitrat|hmb|bcaa\w*|eaa\w*|glutamin\w*|leucin\w*|taurin\w*)(?![\p{L}])/iu;
+// a dose, a supplement or "take": "Eat 100 g of oats a day" stays the Coach's own food suggestion
+const DOSE = /(?<![\p{L}])(?:doses?|dosis|dosering|supplement\w*|tilskud\w*|take|taking|tag)(?![\p{L}])/iu;
+const isDose = (t: string, at: number, after: string): boolean => {
+  if (SUPPLEMENT.test(after)) return true;
+  const start = Math.max(-1, ...[...t.slice(0, at).matchAll(/[!?\n]|\.(?!\d)/g)].map((m) => m.index!));
+  const end = t.slice(at).search(/[!?\n]|\.(?!\d)/);
+  return DOSE.test(t.slice(start + 1, end < 0 ? t.length : at + end));
+};
+
 const AMOUNT_OF_FOOD = /^\s*(?:g|grams?|ml|kg|kilos?|dl|l|lit(?:er|re)s?)\s+(?:(?:of|af)\s+)?(?!(?:per|pr|pro|each|a|an|i|in)\b)\p{L}/iu;
 
 function measured(t: string): { n: number; v: number; kind: Kind; grams: number; vol: boolean; amount: boolean; decimal: boolean; year: boolean; at: number }[] {
@@ -658,6 +670,6 @@ function measured(t: string): { n: number; v: number; kind: Kind; grams: number;
     const grams = per === 'kg' || per === 'l' ? n * 1000 : per === 'dl' ? n * 100 : per === 'mg' ? n / 1000 : per === 'µg' ? n / 1e6 : n;
     // v is what figures are compared by: a nutrient in grams whatever unit it came in ("10000 mg protein" is 10 g; Codex,
     // PR #176), anything else as written
-    return [{ n, v: kind.startsWith('n:') ? grams : n, kind, grams, vol: /^\s*(?:ml|dl|l)(?!\p{L})/iu.test(after), amount: kind === 'weight' && (/^\s*(?:g|gram|ml)\b/iu.test(after) && n % 50 === 0 || AMOUNT_OF_FOOD.test(after)), decimal: /[.,]\d$/.test(m[0].replace(/[.,]$/, '')), year, at: m.index! }];
+    return [{ n, v: kind.startsWith('n:') ? grams : n, kind, grams, vol: /^\s*(?:ml|dl|l)(?!\p{L})/iu.test(after), amount: kind === 'weight' && (/^\s*(?:g|gram|ml)\b/iu.test(after) && n % 50 === 0 || AMOUNT_OF_FOOD.test(after)) && !isDose(t, m.index!, after), decimal: /[.,]\d$/.test(m[0].replace(/[.,]$/, '')), year, at: m.index! }];
   });
 }
