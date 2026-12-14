@@ -1382,3 +1382,17 @@ describe('Codex round 77', () => {
     expect(unsupportedNumbers('Mix 2 g of cinnamon into 200 g of skyr; the skyr provides 122 kcal and 20 g protein [1].', t)).toEqual([]);
   });
 });
+
+describe('Codex round 78', () => {
+  const caffeine = [{ n: 1, url: 'a', title: '', text: 'Caffeine maintenance dose: 200 mg per day.' }];
+  it('a count in his words scales only figures about what it counts', () => {
+    for (const said of ['I eat two eggs for breakfast. Look up the caffeine maintenance dose.', 'I eat 2 eggs for breakfast. Look up the caffeine maintenance dose.'])
+      expect(unsupportedNumbers('Take 400 mg of caffeine daily [1].', { said, sheet: [], passages: caffeine })).toEqual([400]);
+  });
+  it('his count still scales its own food, named by the source or the answer', () => {
+    const egg = [{ n: 1, url: 'a', title: 'Egg', text: 'One large egg: 72 kcal.' }];
+    expect(unsupportedNumbers('That is 144 kcal [1].', { said: 'I had two eggs. Calories?', sheet: [], passages: egg })).toEqual([]);
+    const pud = [{ n: 1, url: 'a', title: '', text: 'Per pot: 150 kcal.' }];
+    expect(unsupportedNumbers('Your 2 puddings come to 300 kcal [1].', { said: 'I ate 2 puddings', sheet: [], passages: pud })).toEqual([]);
+  });
+});
