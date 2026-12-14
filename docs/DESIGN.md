@@ -156,7 +156,9 @@ Rules behind the table:
   that day. A day with a gap gets no total.
 - **Usual meal** = one he confirmed, or logged at least 4 times at that hour in 14 days. Anything less gets no one-tap guess.
   On his data (14 Dec, `src/home/real.ts`): the same food in the same meal within an hour of its usual time on 4 of the
-  last 14 days, and only one with a protein value, since the pill says what Log saves.
+  last 14 days, and only one with a protein value, since the pill says what Log saves. The clock wraps at midnight
+  (23:50 and 00:10 are one habit). Before his day-start hour the home makes no goal claim: the total still belongs to the
+  day before.
 - **Behind needs his usual meals.** Without them a meal he didn't log can't be told from one he didn't eat, so story 7
   makes no gap claim (14 Dec, missing data is not truth). A usual meal just after midnight, before his day-start hour,
   counts in today's protein still to come, even when this morning's one is logged.

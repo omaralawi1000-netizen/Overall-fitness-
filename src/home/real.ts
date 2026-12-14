@@ -136,9 +136,16 @@ export function realDay(all: AnyRecord[], nowMs: number, tz: string): Omit<Out, 
     }
     let best: { at: number; times: number; last: FoodLog } | undefined;
     for (const logs of by.values()) {
+      // his usual time: the logged time with the most others near it, on a clock that wraps at midnight, so 23:50 and
+      // 00:10 are one habit (Codex)
+      const gap = (a: number, b: number) => { const d = Math.abs(a - b) % 1440; return Math.min(d, 1440 - d); };
       const mins = logs.map((f) => minuteOfDay(f.at)).sort((a, b) => a - b);
-      const at = mins[Math.floor((mins.length - 1) / 2)];
-      const near = logs.filter((f) => Math.abs(minuteOfDay(f.at) - at) <= USUAL.near);
+      const around = (m: number) => mins.filter((x) => gap(x, m) <= USUAL.near).length;
+      const centre = mins.reduce((a, m) => (around(m) > around(a) ? m : a), mins[0]);
+      const near = logs.filter((f) => gap(minuteOfDay(f.at), centre) <= USUAL.near);
+      // the middle of that habit, measured across midnight from its centre
+      const offs = near.map((f) => ((minuteOfDay(f.at) - centre + 2160) % 1440) - 720).sort((a, b) => a - b);
+      const at = (centre + offs[Math.floor((offs.length - 1) / 2)] + 1440) % 1440;
       const times = new Set(near.map(dayOf)).size;
       const last = near.reduce((a, b) => (b.at > a.at ? b : a), near[0]);
       // the pill says what Log saves, so a food without a protein value is never offered in one tap
@@ -189,7 +196,9 @@ export function realDay(all: AnyRecord[], nowMs: number, tz: string): Omit<Out, 
   const tonightToCome = usual.filter((u) => u.at < dayStart * 60 && athleteDayOf(calTomorrow, u.slot) === today
     && stateOf(u.slot, today) === undefined).map((u) => u.slot);
   const proteinLogged = round1(foods.filter((f) => dayOf(f) === today).reduce((a, f) => a + (f.nutrients.protein ?? 0), 0));
-  const goal = settings?.targets.protein;
+  // before his day-start hour the protein total is still the day before's, while the next meal may already count on the
+  // new day: no goal claim joins the two (Codex)
+  const goal = minuteOfDay(nowMs) < dayStart * 60 ? undefined : settings?.targets.protein;
 
   // days with anything he logged or did; 0 = the very first open
   const days = new Set<string>();

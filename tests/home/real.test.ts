@@ -173,6 +173,17 @@ describe('the home on his own data', () => {
     expect(home({ ...f, food: { ...f.food, tonightToCome: [] }, seen: {}, visit: 'v1' } as Facts).story).toBe('behind');
   });
 
+  it('a snack eaten either side of midnight is one habit', () => {
+    const mid = { ...settings, dayStartHour: 0 } as AnyRecord;
+    const snacks = [[3, 23, 50], [6, 23, 55], [9, 0, 5], [12, 0, 10]].map(([d, h, m], i) => food(`sm${i}`, at(d, h, m), 'snack', 'Skyr', 20));
+    expect(realFacts([mid, ...snacks], at(17, 10), TZ).food.usual).toMatchObject([{ slot: 'snack', timesIn14Days: 4 }]);
+  });
+
+  it('before his day-start hour no goal is claimed: the total is still the day before, the next meal may be the new day', () => {
+    expect(realFacts([settings, food('e', at(17, 20), 'dinner', 'Chicken', 140)], at(18, 3, 45), TZ).food.proteinGoal).toBeUndefined();
+    expect(realFacts([settings], at(18, 4, 15), TZ).food.proteinGoal).toBe(160);
+  });
+
   it("a meal button keeps its occurrence's day: tomorrow's 00:15 snack is logged on tomorrow, today's lunch now", () => {
     const midnight = { ...settings, dayStartHour: 0 } as AnyRecord;
     const usual = [{ slot: 'snack', at: 15 }, { slot: 'lunch', at: 720 }];
