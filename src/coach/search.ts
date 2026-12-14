@@ -13,6 +13,7 @@
  * (tools/search-relay/README.md); the phone app can call Brave directly. Both use `braveSearch` with a different base.
  */
 import { numbersIn } from './untrusted';
+import { tokens } from '../engine/parse/words';
 
 /** one passage from a search, numbered across the whole turn: [1], [2]… */
 export interface Passage { n: number; url: string; title: string; text: string; age?: string }
@@ -232,7 +233,7 @@ export function unsupportedNumbers(answer: string, o: { passages: Passage[]; sai
  * source gives for one, times the count logged, so two 124 kcal portions log 248 kcal. Calories and protein come from one
  * source (two foods' figures can't make up a third), or from his own words.
  */
-export function logBacked(a: { kcal: number; protein: number; amount: number; unit: string }, o: { passages: Passage[]; said: string; sheet: number[] }): boolean {
+export function logBacked(a: { kcal: number; protein: number; amount: number; unit: string; food?: string }, o: { passages: Passage[]; said: string; sheet: number[] }): boolean {
   const said = measured(o.said);
   const his = (value: number, kind: Kind) => said.some((x) => x.v === value && backs(x.kind, kind));
   if (his(a.kcal, 'kcal') && his(a.protein, 'n:protein')) return true;
@@ -281,10 +282,19 @@ export function logBacked(a: { kcal: number; protein: number; amount: number; un
       return close(x.v * a.amount, value);
     }).map((x) => entry(x.at))));
   };
+  // in a passage about several foods the entry must be about the food logged: skyr is never logged with peanut butter's
+  // 637 kcal and 25 g protein (Codex round 44)
+  const food = tokens(a.food ?? '').filter((t) => /\p{L}{3}/u.test(t));
+  const about = (entry: ReturnType<typeof entries>, e: number) => entry.count < 2 || !food.length || tokens(entry.text(e)).some((t) => food.includes(t));
   return o.passages.some((p) => {
     const fits = from(p.text);
+    const entry = entries(p.text, withBases(p.text));
     const k = fits(a.kcal, 'kcal'), pr = fits(a.protein, 'n:protein');
-    return k.size > 0 && pr.size > 0 && (k.has(-1) || pr.has(-1) || [...k].some((e) => pr.has(e)));
+    if (!k.size || !pr.size) return false;
+    if (k.has(-1) && pr.has(-1)) return true;
+    // one figure from his words, the other from an entry: that entry must be the food's
+    if (k.has(-1) || pr.has(-1)) return [...(k.has(-1) ? pr : k)].some((e) => e === -1 || about(entry, e));
+    return [...k].some((e) => pr.has(e) && about(entry, e));
   });
 }
 
@@ -293,7 +303,7 @@ export function logBacked(a: { kcal: number; protein: number; amount: number; un
  * protein, a second time; "Skyr: 61 kcal and 10 g protein per 100 g. Peanut butter: 637 kcal …" is two entries, a
  * "per 2 pieces" heading with its Energy and Protein rows is one. Returns the entry a position is in.
  */
-function entries(text: string, pass: { kind: Kind; at: number }[]): (at: number) => number {
+function entries(text: string, pass: { kind: Kind; at: number }[]): ((at: number) => number) & { count: number; text: (e: number) => string } {
   const ends = [...text.matchAll(/[!?\n]|\.(?!\d)/g)].map((m) => m.index!).concat(text.length);
   const sentence = (at: number) => ends.findIndex((e) => at <= e);
   const kinds = ends.map(() => new Set<string>());
@@ -308,7 +318,18 @@ function entries(text: string, pass: { kind: Kind; at: number }[]): (at: number)
     for (const k of ks) have.add(k);
     id.push(n);
   }
-  return (at: number) => id[sentence(at)];
+  // an entry's words run from just after the previous entry's last figure to its own last sentence, so a name on the
+  // line above its figures ("Peanut butter\nEnergy 637 kcal") is its own (Codex round 44)
+  const last = (e: number) => Math.max(-1, ...id.map((x, i) => (x === e && kinds[i].size ? i : -1)));
+  const of = Object.assign((at: number) => id[sentence(at)], {
+    count: new Set(id.filter((_, i) => kinds[i].size)).size,
+    text: (e: number) => {
+      const prev = e > 0 ? last(e - 1) : -1;
+      const end = Math.max(...id.map((x, i) => (x === e ? i : -1)));
+      return text.slice(prev >= 0 ? ends[prev] + 1 : 0, end >= 0 ? ends[end] : 0);
+    },
+  });
+  return of;
 }
 
 const COUNT_WORDS: Record<string, number> = { one: 1, a: 1, an: 1, en: 1, et: 1, two: 2, to: 2, three: 3, tre: 3, four: 4, fire: 4, five: 5, fem: 5, six: 6, seks: 6, half: 0.5, halv: 0.5 };

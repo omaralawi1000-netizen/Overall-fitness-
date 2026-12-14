@@ -22,8 +22,10 @@ const BRAVE = process.env.BRAVE_SEARCH_KEY || (existsSync(KEY_FILE) ? readFileSy
 const CAP = Number(process.env.SEARCH_CAP ?? 0.45);
 const RELAY = process.env.SEARCH_RELAY ?? '';
 const OUT = process.env.SEARCH_OUT ?? 'docs/research/coach-search-app-2026-12-13';
-/** the most one turn can cost: two searches and three Sonnet requests at their worst, plus a retry */
-const WORST_TURN = 0.12;
+/** dollars per token, in and out: Sonnet 5.5 and Opus 5.5 (the dearer one for any other model) */
+const PRICE: Record<string, [number, number]> = { sonnet: [2e-6, 10e-6], opus: [4e-6, 20e-6] };
+/** a Brave LLM Context request */
+const BRAVE_USD = 0.005;
 
 interface Q { id: string; who: 'jonas' | 'kasper'; text: string; expect: 'person' | 'coach' | 'none' }
 const QUESTIONS: Q[] = [
@@ -47,14 +49,28 @@ async function person(who: Q['who']) {
 
 it('the built search on the real send path', async () => {
   if (!KEY || !BRAVE) throw new Error('set AVEN_ANTHROPIC_KEY and the Brave key (tools/coach/brave-key.bat)');
-  const ask = claudeAsk(() => KEY, { lang: () => 'en' });
+  // the cap is checked before EVERY paid request, at that request's worst (all its max_tokens out, its whole body in at
+  // 3 characters a token), not once per turn: a turn's requests can't run past it (Codex round 44)
+  let spent = 0, reserved = 0, capHit = '';
+  const reserve = (usd: number, what: string) => {
+    if (spent + reserved + usd > CAP) { capHit = `stopped before ${what}: the cap ($${CAP}) could be passed`; throw new Error(capHit); }
+    reserved += usd;
+  };
+  const guardedFetch: typeof fetch = (u, init) => {
+    const body = String(init?.body ?? '');
+    const j = JSON.parse(body || '{}') as { model?: string; max_tokens?: number };
+    const [pin, pout] = PRICE[/sonnet/.test(j.model ?? '') ? 'sonnet' : 'opus'];
+    reserve((body.length / 3) * pin + (j.max_tokens ?? 8000) * pout, 'a Claude request');
+    return fetch(u, init);
+  };
+  const ask = claudeAsk(() => KEY, { lang: () => 'en', fetchFn: guardedFetch });
   const viaRelay: typeof fetch = (u, init) => fetch(u, { ...init, headers: { ...(init?.headers as Record<string, string>), origin: 'https://omaralawi1000-netizen.github.io' } });
-  const searcher = braveSearch({ base: RELAY || 'https://api.search.brave.com', key: () => BRAVE, ...(RELAY ? { fetchFn: viaRelay } : {}) });
-  let spent = 0;
+  const brave = braveSearch({ base: RELAY || 'https://api.search.brave.com', key: () => BRAVE, ...(RELAY ? { fetchFn: viaRelay } : {}) });
+  // a Searcher reports a failure in `error`, never by throwing: the cap stop does the same
+  const searcher: typeof brave = async (...a) => { try { reserve(BRAVE_USD, 'a Brave search'); } catch { return { passages: [], ms: 0, error: capHit }; } return brave(...a); };
   const rows: Record<string, unknown>[] = [];
   const log: string[] = [];
   for (const q of QUESTIONS) {
-    if (spent + WORST_TURN > CAP) { log.push(`stopped before ${q.id}: the cap ($${CAP}) could be passed`); break; }
     const p = await person(q.who);
     const t0 = Date.now();
     let firstWords: number | undefined, searchAt: number | undefined;
@@ -64,7 +80,9 @@ it('the built search on the real send path', async () => {
       search: { searcher, coachLeft: () => 2, onSearch: () => { searchAt ??= Date.now() - t0; } },
     });
     const ms = Date.now() - t0;
+    // the turn's real cost replaces what was held back for it
     spent += sent.ok ? sent.answer.usd : sent.usd;
+    reserved = 0;
     const web = sent.ok ? sent.answer.web : undefined;
     const row = { id: q.id, text: q.text, expect: q.expect, searchedBy: web?.searches ? web.by : 'none', ok: sent.ok, searchLineMs: searchAt, firstWordsMs: firstWords, wholeMs: ms,
       usd: +(sent.ok ? sent.answer.usd : sent.usd).toFixed(4), queries: web?.queries ?? [], leftOut: web?.leftOut ?? [], failed: web?.failed,
@@ -73,6 +91,7 @@ it('the built search on the real send path', async () => {
     const s = (x?: number) => (x === undefined ? '–' : `${(x / 1000).toFixed(1)} s`);
     log.push(`\n── ${q.id} (expect ${q.expect}, searched by ${row.searchedBy}) · search line ${s(searchAt)} · first words ${s(firstWords)} · whole ${s(ms)} · $${row.usd} · ${row.queries.join(' | ')}${row.leftOut.length ? ` · LEFT OUT ${row.leftOut.join(', ')}` : ''}${row.failed ? ` · FAILED ${row.failed}` : ''}\nQ: ${q.text}\nA: ${row.answer}${row.did.length ? `\nDID: ${row.did.join(', ')}` : ''}${row.offers.length ? `\nOFFER: ${row.offers.join(', ')}` : ''}\nSOURCES: ${row.sources.join(' ')}`);
     console.log(log.at(-1));
+    if (capHit) { log.push(`${capHit} (in ${q.id}; that turn is cut short and the run stops)`); break; }
   }
   const med = (xs: (number | undefined)[]) => { const v = xs.filter((x): x is number => x !== undefined).sort((a, b) => a - b); return v.length ? v[Math.floor((v.length - 1) / 2)] : undefined; };
   const by = (k: Q['expect']) => rows.filter((r) => r.expect === k);

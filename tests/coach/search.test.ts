@@ -169,6 +169,13 @@ describe('every web figure is checked against the passages', () => {
     expect(logBacked({ kcal: 637, protein: 10, amount: 100, unit: 'g' }, two)).toBe(false);
     expect(logBacked({ kcal: 61, protein: 10, amount: 100, unit: 'g' }, two)).toBe(true);
     expect(logBacked({ kcal: 637, protein: 25, amount: 100, unit: 'g' }, two)).toBe(true);
+    // and the entry must be about the food logged: skyr is never logged with peanut butter's figures (Codex round 44)
+    expect(logBacked({ food: 'skyr', kcal: 637, protein: 25, amount: 100, unit: 'g' }, two)).toBe(false);
+    expect(logBacked({ food: 'Arla skyr', kcal: 61, protein: 10, amount: 100, unit: 'g' }, two)).toBe(true);
+    expect(logBacked({ food: 'peanut butter', kcal: 637, protein: 25, amount: 100, unit: 'g' }, two)).toBe(true);
+    const lines = { said: '', sheet: [], passages: [{ n: 1, url: 'a', title: '', text: 'Skyr\nEnergy 61 kcal\nProtein 10 g\nPeanut butter\nEnergy 637 kcal\nProtein 25 g' }] };
+    expect(logBacked({ food: 'peanut butter', kcal: 637, protein: 25, amount: 1, unit: 'portion' }, lines)).toBe(true);
+    expect(logBacked({ food: 'skyr', kcal: 637, protein: 25, amount: 1, unit: 'portion' }, lines)).toBe(false);
     const proteinFirst = { said: '', sheet: [], passages: [{ n: 1, url: 'a', title: '', text: 'Skyr has 10 g protein per 100 g. Peanut butter has 25 g protein and 637 kcal per 100 g.' }] };
     expect(logBacked({ kcal: 637, protein: 10, amount: 100, unit: 'g' }, proteinFirst)).toBe(false);
     // per 100 ml backs ml, never grams (Codex round 35)
