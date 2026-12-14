@@ -236,7 +236,9 @@ export function unsupportedNumbers(answer: string, o: { passages: Passage[]; sai
   const found = measured(text).map((x) => ({ ...x, step: (x.n < 1 ? 0.01 : x.decimal ? 0.1 : 1) * (x.n ? x.v / x.n : 1) }))
     .filter((x) => (x.n > 1 || x.kind === 'kcal' || x.kind.startsWith('n:')) && !x.year);
   // an amount in kg or l counts in grams too ("log 1 kg" is 1,000 g)
-  const single = [...said, ...measured(o.said).filter((x) => x.grams !== x.n).map((x) => ({ k: x.grams, u: unitIn(x) })), ...wordNumbers(text).map((k) => ({ k, u: 'any' as Unit })), ...found.filter((x) => x.amount).map((x) => ({ k: x.n, u: unitIn(x) }))].filter((x) => x.k > 0);
+  const single = [...said, ...measured(o.said).filter((x) => x.grams !== x.n).map((x) => ({ k: x.grams, u: unitIn(x) })), ...wordNumbers(text).map((k) => ({ k, u: 'any' as Unit })), ...found.filter((x) => x.amount).map((x) => ({ k: x.n, u: unitIn(x) })),
+    // the answer's own kg and litres in grams and ml too: "a 0.5 kg serving" scales like 500 g (Codex round 60)
+    ...measured(text).filter((x) => x.kind === 'weight' && x.grams > x.n).map((x) => ({ k: x.grams, u: unitIn(x) }))].filter((x) => x.k > 0);
   // "two 200 g pots" is 400 g: a small count times an amount
   const counts = [...single, ...single.filter((x) => Number.isInteger(x.k) && x.k <= 10).flatMap((x) => single.filter((j) => j.k >= 10).map((j) => ({ k: x.k * j.k, u: j.u })))];
   // a figure is given per some weight ("per 100 g", "per 200 g", a "200 g" pot): scaling divides by that weight, the one
@@ -632,7 +634,7 @@ const unitOf = (w: { vol: boolean }): Unit => (w.vol ? 'ml' : 'g');
 
 /** a weight followed by a food's name is an amount the Coach suggests ("30 g peanut butter"), whatever the number; a bare
  *  "25 g." is not (Codex, PR #176) */
-const AMOUNT_OF_FOOD = /^\s*(?:g|grams?|ml)\s+(?:(?:of|af)\s+)?(?!(?:per|pr|pro|each|a|an|i|in)\b)\p{L}/iu;
+const AMOUNT_OF_FOOD = /^\s*(?:g|grams?|ml|kg|kilos?|dl|l|lit(?:er|re)s?)\s+(?:(?:of|af)\s+)?(?!(?:per|pr|pro|each|a|an|i|in)\b)\p{L}/iu;
 
 function measured(t: string): { n: number; v: number; kind: Kind; grams: number; vol: boolean; amount: boolean; decimal: boolean; year: boolean; at: number }[] {
   return [...t.matchAll(/\d[\d.,]*/g)].flatMap((m) => {

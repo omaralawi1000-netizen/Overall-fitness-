@@ -1156,3 +1156,15 @@ describe('Codex round 59', () => {
     expect(unsupportedNumbers('100 g of skyr has 61 kcal [100].', t)).toEqual([]);
   });
 });
+
+describe('Codex round 60', () => {
+  it('the answer’s own kg and litres scale like grams and ml', () => {
+    const t = { said: '', sheet: [], passages: [{ n: 1, url: 'a', title: '', text: 'Skyr: 61 kcal and 10 g protein per 100 g.' }] };
+    expect(unsupportedNumbers('A 0.5 kg serving of skyr has 305 kcal and 50 g protein [1].', t)).toEqual([]);
+    expect(unsupportedNumbers('A 0.5 kg serving of skyr has 350 kcal and 60 g protein [1].', t)).toEqual([350, 60]);
+    expect(unsupportedNumbers('2 kg of skyr has 1220 kcal [1].', t)).toEqual([]);
+    const milk = { said: '', sheet: [], passages: [{ n: 1, url: 'a', title: '', text: 'Milk: 46 kcal and 3.4 g protein per 100 ml.' }] };
+    expect(unsupportedNumbers('1 l of milk has 460 kcal and 34 g protein [1].', milk)).toEqual([]);
+    expect(unsupportedNumbers('1 kg of milk has 460 kcal [1].', milk)).toEqual([460]);
+  });
+});
