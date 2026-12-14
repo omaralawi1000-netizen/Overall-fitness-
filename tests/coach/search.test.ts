@@ -1204,3 +1204,13 @@ describe('Codex round 63', () => {
     expect(unsupportedNumbers('Take 3 mg of creatine daily [1].', cr)).toEqual([3]);
   });
 });
+
+describe('Codex round 64', () => {
+  it('a dose needs a weight behind it, and sums of weights add in grams', () => {
+    const kcal = { said: '', sheet: [], passages: [{ n: 1, url: 'a', title: '', text: 'This drink has 200 kcal.' }] };
+    expect(unsupportedNumbers('Take 200 g of caffeine daily [1].', kcal)).toEqual([200]);
+    const t = { said: '', sheet: [], passages: [{ n: 1, url: 'a', title: '', text: 'Caffeine dose: 200 mg per day.' }] };
+    expect(unsupportedNumbers('The source gives 200 mg. Half is 100 mg. Take 300 g of caffeine daily [1].', t)).toEqual([300]);
+    expect(unsupportedNumbers('The source gives 200 mg. Half is 100 mg. Together 300 mg [1].', t)).toEqual([]);
+  });
+});

@@ -266,8 +266,11 @@ export function unsupportedNumbers(answer: string, o: { passages: Passage[]; sai
     const shown = [...ok];
     for (const x of found) {
       if (ok.has(x)) continue;
-      const same = shown.filter((a) => joins(a.kind, x.kind)).map((a) => a.v);
-      if (same.some((a) => same.some((b) => a !== b && (Math.abs(a - b - x.v) <= x.step / 2 + 1e-9 || Math.abs(a + b - x.v) <= x.step / 2 + 1e-9)))) ok.add(x);
+      // weights in grams on every side: 200 mg + 100 mg is never 300 g (Codex round 64)
+      const g = x.kind === 'weight' && x.n > 0;
+      const [xv, half] = g ? [x.grams, (x.step * x.grams) / x.n / 2] : [x.v, x.step / 2];
+      const same = shown.filter((a) => joins(a.kind, x.kind) && (!g || a.kind === 'weight' || a.kind.startsWith('n:'))).map((a) => (g ? a.grams : a.v));
+      if (same.some((a) => same.some((b) => a !== b && (Math.abs(a - b - xv) <= half + 1e-9 || Math.abs(a + b - xv) <= half + 1e-9)))) ok.add(x);
     }
   }
   return [...new Set(found.filter((x) => !ok.has(x)).map((x) => x.n))];
@@ -562,7 +565,10 @@ type Kind = 'kcal' | 'kj' | 'weight' | 'other' | 'bare' | `n:${string}`;
  *  nutrient, never from a serving weight. A table value is read through its label ("Protein | 10" is protein); a number
  *  in a passage with no label is no nutrient evidence ("Product number 250" is no 250 kcal; Codex, PR #176). His own
  *  bare numbers and his fact sheet still back */
-const backs = (from: Kind, to: Kind, web = false) => (to === 'kcal' || to.startsWith('n:') ? from === to || (from === 'bare' && !web) : true);
+// a weight too needs a weight behind it, a nutrient's grams included ("Protein 10.1 g" backs "10.1 g per 100 g"): 200
+// kcal never backs "200 g of caffeine" (Codex round 64)
+const backs = (from: Kind, to: Kind, web = false) => (to === 'kcal' || to.startsWith('n:') ? from === to || (from === 'bare' && !web)
+  : to === 'weight' ? from === 'weight' || from.startsWith('n:') || (from === 'bare' && !web) : true);
 /** which figures a sum or difference may combine: calories with calories, a nutrient with itself or with grams
  *  ("215 g target − 40 g protein = 175 g"), never two different nutrients */
 const joins = (a: Kind, x: Kind) => a === x || a === 'bare' || x === 'bare'
