@@ -1467,3 +1467,14 @@ describe('Codex round 85', () => {
     expect(unsupportedNumbers('Your 200 g of skyr has 122 kcal [1].', k)).toEqual([]);
   });
 });
+
+describe('Codex round 86', () => {
+  it('a lift or record weight is never a free food amount', () => {
+    const t = { said: '', sheet: [], passages: [{ n: 1, url: 'a', title: '', text: 'The squat world record is 500 kg.' }] };
+    expect(unsupportedNumbers('The squat world record is 999 kg by John [1].', t)).toEqual([999]);
+    expect(unsupportedNumbers('The squat world record is 600 kg at the championships [1].', t)).toEqual([600]);
+    expect(unsupportedNumbers('The squat world record is 500 kg by John [1].', t)).toEqual([]);
+    const k = { said: '', sheet: [], passages: [{ n: 1, url: 'a', title: '', text: 'Skyr: 61 kcal per 100 g.' }] };
+    expect(unsupportedNumbers('Eat 300 g skyr: 183 kcal [1].', k)).toEqual([]);
+  });
+});
