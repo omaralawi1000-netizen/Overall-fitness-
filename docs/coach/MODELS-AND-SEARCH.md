@@ -526,6 +526,40 @@ answers didn't suffer, so one route is enough and A is dropped. Against A: answe
 cost about the same or less, and the strict number check works; the price is a Brave key (done) and Brave seeing the
 search words. Build order is unchanged (streaming first, then search behind his yes on the feature).
 
+### The big search test (13-14 Dec, his PC, $3.83 + $0.82)
+His ask (13 Dec, 23:36-23:37): "test everything, every possible thing". Search is for any topic; the Coach judges per
+question; a food's figures come from the food database first. Harness `tools/coach/search-deep-test.mjs`, data
+`docs/research/coach-search-deep-2026-12-13/` (results, answers, free scores in `scores.json`, a blind sheet in `judge/`).
+23 questions of every kind, each through every route; Sonnet 5.5 decides itself whether to search.
+
+| Route | First words | Whole | Cost a search turn | Unbacked figures |
+|---|---|---|---|---|
+| a: Brave as built | 6.1 s (2.4 s after the fix below) | 6.1 s | $0.020 | 2 (both its own rounding) |
+| b: Brave + 2 full pages | 6.1 s | 6.1 s | $0.022 | 0 |
+| c: Claude's own search | 5.9 s | 5.9 s | $0.045 | can't be checked (encrypted) |
+| d: Gemini search + Sonnet | not run: Google answered 402, the Gemini balance is empty | | | |
+| e: Brave deep budget (12 research questions, vs a2) | 2.7 s (a2 2.6 s) | 6.5 s (a2 6.4 s) | $0.042 (a2 $0.021) | 0 |
+
+- **When to search: right 23 of 23 on every route.** It didn't search the everyday questions or the follow-up, and it
+  searched every outside-facts question (records, research, a new rule, a Danish price, an event).
+- **Speed was the API, not search.** Brave answered in about 1.1 s; the rest was the answer arriving in one burst after a
+  tool result. Putting the first search's passages in his own turn makes it stream: first words 6.4 s to 2.4 s (diag-fresh,
+  built in d5e7204). On the preview, wrestling and supplement questions still came in one burst because the safety hold
+  covered them; now only pain and red flags wait for the checks.
+- **Quality (Claude's read, not blind):** b better than a where it read a page (hamstring timelines, cold water, caffeine),
+  else equal; c about equal to a at double the cost and with numbers that can't be checked. e better than a2 on 4 of 12
+  (found the newer 341 kg squat record, the 28-study rep-range analysis, the cold-water mechanism trial, one more WADA
+  change), equal on 8, worse on none. Codex was asked to judge the blind sheet and had not answered by 00:20.
+- **Verdict (Claude, 8/10):** Brave stays the one route. Research questions get a deep pass: the Coach marks a search
+  `deep`, or his words ask for research, studies or evidence, and Brave returns about three times as much of each page.
+  Same speed, about $0.02 more a deep turn, no page reads of our own and no change to the relay. Full-page reads (b) are
+  dropped: e gets most of b's gain without fetching pages through a relay. Claude's own search stays dropped.
+- **Gemini, one step when credit is added in AI Studio:** on the PC, `$env:ONLY='d'; node tools/coach/search-deep-test.mjs`
+  (about $0.25). "Google answers in 2 seconds" could not be checked; Brave's own part is already about 1 s, so the time
+  he waits is the answer being written.
+- **Flaw in run 1:** the harness gave the Coach no date, so it searched for "2025" lists (the app has the date). Run 2
+  (deep-budget) had the date.
+
 ## 8. What he is asked
 
 - One yes: run step 3 and step 5's test on his PC (at most $2.80 together; step 2 is done). **He said yes on 9 Dec
