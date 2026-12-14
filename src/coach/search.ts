@@ -35,9 +35,11 @@ const POINTS_BACK = new RegExp(`${W0}(?:it|its|it's|their|them|they|that|those|t
 /** "don't search", "no need to look it up", "søg ikke", "uden at søge": the person says no web this time (Codex, PR #176) */
 const NO_SEARCH = new RegExp(`${W0}(?:(?:do not|don'?t|dont|no need to|without|never|not)\\s+(?:\\w+\\s+)?(?:search\\w*|look(?:ing)? (?:it |that |this )?up|googl\\w*|check(?:ing)? online)|no (?:web )?search(?:es|ing)?|(?:søg|slå \\S+ op|google)\\s+(?:\\S+\\s+)?ikke|ikke\\s+(?:\\S+\\s+)?(?:søg\\w*|slå\\w* op|googl\\w*)|uden at (?:søge|slå|google)|ingen søgning)${W1}`, 'iu');
 /** The person says not to search: no first pass and no search tool on this turn. */
-export const refusesSearch = (text: string): boolean => NO_SEARCH.test(text);
+export const refusesSearch = (text: string): boolean => NO_SEARCH.test(plainQuotes(text));
 /** Does the person's own message ask for a search? */
-export const asksToSearch = (text: string): boolean => !refusesSearch(text) && ASK.test(text) && !OWN.test(text);
+export const asksToSearch = (text: string): boolean => !refusesSearch(text) && ASK.test(plainQuotes(text)) && !OWN.test(text);
+/** a phone keyboard's ’ and ‘ read as ' ("Don’t search" is a refusal; Codex, PR #176) */
+function plainQuotes(t: string): string { return t.replace(/[\u2018\u2019\u02BC\u00B4`]/g, "'"); }
 /** "search my food log", "slå min vægt op", "find in my notes": his own records, which the app already holds, never the web (Codex, PR #176) */
 const OWN = new RegExp(`${W0}(?:search|look up|find|check|søg|slå|find|tjek)\\s+(?:(?:in|through|for|i|efter|på|op)\\s+)?(?:my|mine|min|mit|mine)${W1}`, 'iu');
 
@@ -46,7 +48,8 @@ const OWN = new RegExp(`${W0}(?:search|look up|find|check|søg|slå|find|tjek)\\
  * can't stand alone ("look up their protein"): then the Coach writes the query with the tool, since it knows what "their"
  * means. His own sentence goes out as he wrote it; he typed it as a search request (plan §4).
  */
-export function queryFrom(text: string): string | undefined {
+export function queryFrom(said: string): string | undefined {
+  const text = plainQuotes(said);
   const sentence = text.split(/(?<=[.!?])\s+(?=\p{Lu})|\n+/u).find((s) => ASK.test(s));
   if (!sentence) return undefined;
   const q = sentence
@@ -149,6 +152,9 @@ const NUTRIENT_AFTER = /^[ \t]*(?:of[ \t]+)?(?:protein|fat|fedt|carbs?|kulhydrat
  */
 export function unsupportedNumbers(answer: string, o: { passages: Passage[]; said: string; sheet: number[] }): number[] {
   const r = (n: number) => Math.round(n * 100) / 100;
+  // no binding of a figure to its [n] mark: real answers mis-mark (Brave run 2, the pudding's 150 kcal came from source 5,
+  // marked [1]), so a bound check would hide true figures; a food log, which saves his intake, is held to one source
+  // instead (logBacked)
   const text = answer.replace(/\[\d{1,2}\]/g, ' ').replace(/\b\d{1,2}[:.]\d{2}\b(?!\s*(?:g|kg|kcal|%))/g, ' ');
   const wordNumbers = (s: string) => {
     const words = [...s.toLowerCase().matchAll(/\p{L}+|\d+/gu)].map((m) => m[0]);
@@ -199,12 +205,15 @@ export function unsupportedNumbers(answer: string, o: { passages: Passage[]; sai
  */
 export function logBacked(a: { kcal: number; protein: number; amount: number; unit: string }, o: { passages: Passage[]; said: string; sheet: number[] }): boolean {
   if (!/^(?:g|ml)$/.test(a.unit)) return !unsupportedNumbers(`${a.kcal} kcal and ${a.protein} g protein in ${a.amount} ${a.unit}`, o).some((n) => n === a.kcal || n === a.protein);
-  // each passage figure scales from the weight it is given for (withBases), so a "500 g pot" can't stand in for "per 100 g"
-  const pass = o.passages.flatMap((p) => withBases(p.text));
+  // each passage figure scales from the weight it is given for (withBases), so a "500 g pot" can't stand in for "per 100 g";
+  // calories and protein must come from one source (or his own words), so two foods' figures can't make up a third
+  // (Codex, PR #176: skyr's 10 g protein with peanut butter's 637 kcal)
   const said = measured(o.said);
-  const fits = (value: number, kind: Kind) => said.some((x) => x.v === value && backs(x.kind, kind))
+  const his = (value: number, kind: Kind) => said.some((x) => x.v === value && backs(x.kind, kind));
+  const from = (pass: ReturnType<typeof withBases>) => (value: number, kind: Kind) => his(value, kind)
     || pass.filter((x) => backs(x.kind, kind, true)).some((x) => x.bases.some((b) => Math.abs((x.v * a.amount) / b - value) <= 0.5 + 1e-9));
-  return fits(a.kcal, 'kcal') && fits(a.protein, 'n:protein');
+  if (his(a.kcal, 'kcal') && his(a.protein, 'n:protein')) return true;
+  return o.passages.some((p) => { const fits = from(withBases(p.text)); return fits(a.kcal, 'kcal') && fits(a.protein, 'n:protein'); });
 }
 
 /**

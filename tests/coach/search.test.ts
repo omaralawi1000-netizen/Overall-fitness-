@@ -323,6 +323,25 @@ describe('a search turn through the send path', () => {
     expect(seen[0].tools?.search?.note).toMatch(/Sources from earlier in this talk count too/);
   });
 
+  it('a log that takes calories from one food and protein from another is no Apply button (Codex, PR #176)', async () => {
+    const f = await person();
+    const two = async () => ({ passages: [
+      { n: 1, url: 'https://a.dk/skyr', title: 'Skyr', text: 'Skyr naturel. Nutrition per 100 g: energy 61 kcal, protein 10 g.' },
+      { n: 2, url: 'https://b.dk/pb', title: 'Peanut butter', text: 'Peanut butter. Per 100 g: energy 637 kcal, protein 25 g.' },
+    ], ms: 5 });
+    const log = (kcal: number, protein: number) => ({ how: 'do' as const, name: 'log_food' as const, food: 'skyr', amount: 100, unit: 'g' as const, kcal, protein });
+    const go = (kcal: number, protein: number) => send(f.e, newTalk(), 'Look up skyr and log 100 g.', {
+      ask: replyAsk([async () => ({ say: `Skyr has ${kcal} kcal and ${protein} g protein per 100 g [1].`, actions: [log(kcal, protein)] })]),
+      now: f.c.now(), tz: TZ, lang: 'en', search: { searcher: two, coachLeft: () => 3 },
+    });
+    const mixed = await go(637, 10);
+    if (!mixed.ok) throw new Error(mixed.error);
+    expect(mixed.answer.shown.offers).toEqual([]);
+    const right = await go(61, 10);
+    if (!right.ok) throw new Error(right.error);
+    expect(right.answer.shown.offers.map((o) => o.proposal)).toMatchObject([{ name: 'log_food', kcal: 61, protein: 10 }]);
+  });
+
   it('a follow-up that logs with the kept sources\' figures is an Apply button even with no [n] (13 Dec preview run 3)', async () => {
     const f = await person();
     const talk = newTalk();
@@ -712,5 +731,24 @@ describe('the relay (tools/search-relay/worker.js)', () => {
       expect((await W.fetch(new Request('https://relay/res/v1/llm/context?q=x', { headers: { origin: page } }))).status).toBe(401);
       expect(calls).toHaveLength(1);
     } finally { globalThis.fetch = real; }
+  });
+});
+
+describe('Codex round 21: refusals with a typographic apostrophe, and figures stay with their food', () => {
+  it('reads “Don’t search” as a refusal, as with a plain apostrophe', () => {
+    for (const t of ['Don’t search online for protein timing studies.', 'don’t look it up, just tell me', 'Don‘t google it'])
+      { expect(refusesSearch(t), t).toBe(true); expect(asksToSearch(t), t).toBe(false); }
+  });
+  const ps: Passage[] = [
+    { n: 1, url: 'https://a.dk/skyr', title: 'Skyr', text: 'Skyr naturel. Nutrition per 100 g: energy 61 kcal, protein 10 g, fat 0.2 g.' },
+    { n: 2, url: 'https://b.dk/pb', title: 'Peanut butter', text: 'Peanut butter. Per 100 g: energy 637 kcal, protein 25 g, fat 50 g.' },
+  ];
+  it('logs a food only when one source backs both its calories and its protein', () => {
+    expect(logBacked({ kcal: 637, protein: 10, amount: 100, unit: 'g' }, { passages: ps, said: '', sheet: [] })).toBe(false);
+    expect(logBacked({ kcal: 61, protein: 25, amount: 100, unit: 'g' }, { passages: ps, said: '', sheet: [] })).toBe(false);
+    expect(logBacked({ kcal: 61, protein: 10, amount: 100, unit: 'g' }, { passages: ps, said: '', sheet: [] })).toBe(true);
+    expect(logBacked({ kcal: 1274, protein: 50, amount: 200, unit: 'g' }, { passages: ps, said: '', sheet: [] })).toBe(true);
+    // a figure he gave himself still joins either source
+    expect(logBacked({ kcal: 650, protein: 25, amount: 100, unit: 'g' }, { passages: ps, said: 'it says 650 kcal on my jar', sheet: [] })).toBe(true);
   });
 });
