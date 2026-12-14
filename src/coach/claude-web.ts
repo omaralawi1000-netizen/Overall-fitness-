@@ -92,7 +92,7 @@ export function partialSay(json: string): string {
 const SEARCH_TOOL = {
   name: 'search',
   description: 'Search the web (Denmark). Returns numbered passages with their addresses.',
-  input_schema: { type: 'object', properties: { query: { type: 'string', description: "a short public query, never the person's name or numbers" } }, required: ['query'], additionalProperties: false },
+  input_schema: { type: 'object', properties: { query: { type: 'string', description: "a short public query, never the person's name or numbers" }, deep: { type: 'boolean', description: 'true for a research question that needs more of each page (studies, evidence, how something works); leave out for a quick fact' } }, required: ['query'], additionalProperties: false },
 };
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -181,7 +181,7 @@ export function claudeAsk(key: () => string, o: { lang: () => 'en' | 'da'; fetch
       if (stop !== 'tool_use' || !turn?.search) { final = blocks; break; }
       const results: Json[] = [];
       for (const b of blocks.filter((x) => x.type === 'tool_use')) {
-        const content = b.name === 'search' && turn.search.left() && ms() < 12_000 ? await turn.search.run(String(b.input?.query ?? '')) : 'Limit reached: answer now with what you have, and say what you could not confirm.';
+        const content = b.name === 'search' && turn.search.left() && ms() < 12_000 ? await turn.search.run(String(b.input?.query ?? ''), b.input?.deep === true) : 'Limit reached: answer now with what you have, and say what you could not confirm.';
         results.push({ type: 'tool_result', tool_use_id: b.id, content });
       }
       // the first search's passages go back inside his turn, as fresh text, not as a tool result: after a tool result the

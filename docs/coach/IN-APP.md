@@ -128,6 +128,11 @@ The plan and its tests: `docs/coach/MODELS-AND-SEARCH.md` §4 and §7 (route B, 
   in those words (13 Dec): search when the answer depends on outside facts it can't be sure of or that may have changed
   (research, a rule, a record, a date or event, a price, a label, anything new), not for his own data or everyday coaching
   it knows well. The examples are not a list it is limited to.
+- **Deep searches (14 Dec):** the Coach can mark a search `deep` for a research question (studies, evidence, how
+  something works); Brave then returns about three times as much of each page (12,288 tokens instead of 4,096, Brave's
+  own "complex research" budget, same relay). When his own words ask to look up research, studies or evidence, the
+  code's first pass is deep. Measured on 12 research questions: same speed (first words 2.7 s vs 2.6 s), double the cost
+  ($0.042 vs $0.021 a turn), better answers on 4 of 12 and worse on none (`docs/research/coach-search-deep-2026-12-13/deep-budget/`).
 - **Streaming (14 Dec):** every answer streams, searched or not, except when his body is telling him something (pain,
   an injury, dizziness, a red flag: `HURT` in `route.ts`); those wait for the live checks before anything shows. Before,
   wrestling, supplement and weight-cut questions waited too, which made most searched answers arrive all at once. The

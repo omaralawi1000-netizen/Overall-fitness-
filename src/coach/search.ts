@@ -18,12 +18,13 @@ import { numbersIn } from './untrusted';
 export interface Passage { n: number; url: string; title: string; text: string; age?: string }
 export interface Found { passages: Passage[]; ms: number; error?: string }
 /** one Brave pass; the language picks the search language, the country is always Denmark */
-export type Searcher = (query: string, lang: 'en' | 'da') => Promise<Found>;
+/** `deep` asks Brave for more of each page (its own "complex research" budget) for a question that needs it */
+export type Searcher = (query: string, lang: 'en' | 'da', deep?: boolean) => Promise<Found>;
 
 /** $ per search (Brave Search API, $5 per 1,000 requests, checked 9 Dec 2026), for the spend meter */
 export const SEARCH_USD = 0.005;
 /** code's limits for one turn (run 2 of the Brave test, 13 Dec: two searches, 5 pages and about 4,000 tokens a pass) */
-export const SEARCH_LIMITS = { searches: 2, ms: 15_000, usd: 0.06, tokens: 4096, urls: 5 } as const;
+export const SEARCH_LIMITS = { searches: 2, ms: 15_000, usd: 0.06, tokens: 4096, urls: 5, deepTokens: 12288 } as const;
 
 const W0 = '(?<![\\p{L}\\p{N}_])', W1 = '(?![\\p{L}\\p{N}_])';
 /** the words that ask for a search, English and Danish (plan §4 "When it fires", case 1) */
@@ -86,10 +87,10 @@ export const renderPassages = (ps: Passage[]): string =>
 
 /** A Brave LLM Context pass. `base` is Brave itself (the phone app, tests) or the page's relay (the web page). */
 export function braveSearch(o: { base: string; key: () => string; fetchFn?: typeof fetch; timeoutMs?: number }): Searcher {
-  return async (query, lang) => {
+  return async (query, lang, deep = false) => {
     const t0 = Date.now();
     const u = new URL(`${o.base.replace(/\/$/, '')}/res/v1/llm/context`);
-    u.search = new URLSearchParams({ q: query, country: 'DK', search_lang: lang, maximum_number_of_tokens: String(SEARCH_LIMITS.tokens), maximum_number_of_urls: String(SEARCH_LIMITS.urls) }).toString();
+    u.search = new URLSearchParams({ q: query, country: 'DK', search_lang: lang, maximum_number_of_tokens: String(deep ? SEARCH_LIMITS.deepTokens : SEARCH_LIMITS.tokens), maximum_number_of_urls: String(SEARCH_LIMITS.urls) }).toString();
     try {
       const res = await (o.fetchFn ?? fetch)(u, { headers: { accept: 'application/json', 'x-subscription-token': o.key() }, signal: AbortSignal.timeout(o.timeoutMs ?? 6000) });
       if (!res.ok) return { passages: [], ms: Date.now() - t0, error: `search ${res.status}` };

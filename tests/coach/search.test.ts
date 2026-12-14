@@ -51,6 +51,10 @@ describe('Brave, through the relay or straight', () => {
     expect(token).toBe('BSA-key');
     expect(r.passages).toEqual([{ n: 0, url: 'https://www.arla.dk/skyr', title: 'Skyr', text: '10 g protein pr. 100 g … 61 kcal', age: '2 months ago' }]);
     expect(siteOf(r.passages[0].url)).toBe('arla.dk');
+    // a deep pass asks for Brave's bigger budget, nothing else changes (search test 14 Dec, route e)
+    await s('rep ranges hypertrophy meta-analysis', 'en', true);
+    expect(seen!.searchParams.get('maximum_number_of_tokens')).toBe('12288');
+    expect(seen!.searchParams.get('maximum_number_of_urls')).toBe('5');
   });
   it('a refused key or a dead network is an error, never a hang or a throw', async () => {
     expect((await braveSearch({ base: 'https://b', key: () => 'k', fetchFn: async () => new Response('', { status: 401 }) })('abc', 'en')).error).toBe('search 401');
@@ -184,6 +188,17 @@ describe('the streamed call', () => {
     expect(said.at(-1)).toBe('Arla skyr has 10 g per 100 g [1].');
     expect(said.length).toBeGreaterThan(2);
     expect(r.usd).toBeCloseTo((2000 * 2 + 120 * 10) / 1e6, 8);
+  });
+  it('the Coach can ask for a deep search, and the tool says when to', async () => {
+    const bodies: Record<string, unknown>[] = [];
+    const json = JSON.stringify({ query: 'cold water hypertrophy', deep: true });
+    const deepCall = [...toolCall('x').slice(0, 2), { type: 'content_block_delta', index: 0, delta: { type: 'input_json_delta', partial_json: json } }, ...toolCall('x').slice(4)];
+    const replies = [sse(deepCall), sse(textReply('{"say":"Done.","actions":[],"show":"none","sources":[]}'))];
+    const ask = claudeAsk(() => 'k', { lang: () => 'en', fetchFn: async (_u, init) => { bodies.push(JSON.parse(String(init!.body))); return replies.shift()!; } });
+    const runs: [string, boolean | undefined][] = [];
+    await ask('claude-sonnet-5-5', req, 'medium', { search: { note: 'n', run: async (q, deep) => { runs.push([q, deep]); return 'r'; }, left: () => true } });
+    expect(runs).toEqual([['cold water hypertrophy', true]]);
+    expect(JSON.stringify(bodies[0].tools)).toMatch(/"deep":\{"type":"boolean"/);
   });
   it('a reply that already said something keeps the tool round, so nothing shown is asked again', async () => {
     const bodies: Record<string, unknown>[] = [];
@@ -566,6 +581,20 @@ describe('a search turn through the send path', () => {
     });
     expect(r.ok && r.answer.retried).toBe(true);
     expect(live).toEqual([]);
+  });
+
+  it('a research question he asks to look up gets the deep first pass; a quick fact does not', async () => {
+    const f = await person();
+    const deep: (boolean | undefined)[] = [];
+    const s = async (_q: string, _l: 'en' | 'da', d?: boolean) => { deep.push(d); return { passages: ARLA.map((p) => ({ ...p })), ms: 5 }; };
+    for (const q of ['Look up the latest research on cold water after lifting.', 'Look up when the 2027 wrestling Worlds are.']) {
+      const r = await send(f.e, newTalk(), q, {
+        ask: async () => ({ reply: { say: 'The sources say it can blunt growth a little [1].', actions: [] }, usd: 0.01, ms: 5 }),
+        now: f.c.now(), tz: TZ, lang: 'en', search: { searcher: s, coachLeft: () => 3 },
+      });
+      expect(r.ok).toBe(true);
+    }
+    expect(deep).toEqual([true, false]);
   });
 
   it('a wrestling or supplement question streams; only pain and red flags hold it', async () => {
