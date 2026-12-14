@@ -10,7 +10,7 @@
  */
 import type { Activity, ActivityType, AnyRecord, FoodLog, Session as Workout, Settings } from '../engine/model';
 import { dailyFoods } from '../engine/planned-meals';
-import { addDays, dayKeyAt, diffDays, startOfWeek, wallClock } from '../engine/time';
+import { addDays, dayKeyAt, diffDays, wallClock } from '../engine/time';
 import { exerciseInfo, nextSet, performancesByExercise, countable, routineFor, valuesFor } from '../engine/training';
 import { elapsedMs, openDrafts, restLeftMs, sessionDay, setsOf } from '../engine/workout';
 import { amountLabel } from '../food/day';
@@ -23,6 +23,8 @@ const SLOTS: Slot[] = ['breakfast', 'lunch', 'dinner', 'snack'];
 const USUAL = { days: 14, times: 4, near: 60 } as const;
 /** How many days ahead the home looks for planned workouts ("Legs on Saturday."). */
 const AHEAD = 7;
+/** A Monday: story.ts's day 0 (weekday = day % 7). */
+const EPOCH = '2024-01-01';
 
 const ACTIVITY: Record<ActivityType, { en: string; da: string }> = {
   wrestling: { en: 'Wrestling', da: 'Brydning' }, run: { en: 'Run', da: 'Løb' }, walk: { en: 'Walk', da: 'Gåtur' },
@@ -58,9 +60,10 @@ export function realDay(all: AnyRecord[], nowMs: number, tz: string): Omit<Out, 
   const settings = records.find((r): r is Settings => r.kind === 'settings');
   const dayStart = settings?.dayStartHour ?? 0;
 
-  // story.ts's clock: minutes from this calendar week's Monday 00:00, his phone's wall clock
+  // story.ts's clock: minutes from one fixed Monday 00:00 on his phone's wall clock, so a day's number never repeats from
+  // one week to the next (the presenter keeps "shown once" by day; Codex)
   const calToday = dayKeyAt(nowMs, tz);
-  const monday = startOfWeek(calToday, 1);
+  const monday = EPOCH;
   const tOf = (ms: number) => {
     const c = wallClock(ms, tz);
     return diffDays(dayKeyAt(ms, tz), monday) * 1440 + c.h * 60 + c.min;
@@ -105,34 +108,18 @@ export function realDay(all: AnyRecord[], nowMs: number, tz: string): Omit<Out, 
     .sort((a, b) => b.endedAt! - a.endedAt!)[0];
   const lastWorkout = lastW ? { name: same(lastW.name), endedAt: tOf(lastW.endedAt!) } : undefined;
 
-  // ── food: today's meals, tomorrow's already settled, and his usual meals ──
+  // ── food: his usual meals, then today's meals and tomorrow's already settled ──
   const foods = dailyFoods(records.filter((r): r is FoodLog => r.kind === 'food'), dayOf);
   const today = dayKeyAt(nowMs, tz, dayStart);
-  const todays = foods.filter((f) => dayOf(f) === today);
-  const logged: Slot[] = [], unknown: Slot[] = [];
   // a food in a meal of his own naming counts as a snack
   const slotOf = (f: FoodLog): Slot => (SLOTS.includes(f.meal as Slot) ? (f.meal as Slot) : 'snack');
-  for (const slot of SLOTS) {
-    const inSlot = todays.filter((f) => slotOf(f) === slot);
-    if (!inSlot.length) continue;
-    // one food without a protein value makes that meal's amount unknown (and so the day's)
-    (inSlot.every((f) => f.nutrients.protein !== undefined) ? logged : unknown).push(slot);
-  }
-  // "That's everything I ate" (or "I ate nothing") in Food answers every meal not logged: skipped, never asked again (Codex)
-  const complete = records.some((r) => r.kind === 'dayNote' && r.foodComplete === true && dayOf(r) === today);
-  const skipped = complete ? SLOTS.filter((s) => !logged.includes(s) && !unknown.includes(s)) : [];
-  const proteinLogged = round1(todays.reduce((a, f) => a + (f.nutrients.protein ?? 0), 0));
-  const tomorrow = addDays(today, 1);
-  const tomorrowSettled = SLOTS.filter((s) => foods.some((f) => slotOf(f) === s && dayOf(f) === tomorrow));
-  const goal = settings?.targets.protein;
-
   const usual: Out['food']['usual'] = [];
   const since = addDays(today, -USUAL.days);
   const recent = foods.filter((f) => { const d = dayOf(f); return d >= since && d < today; });
   for (const slot of SLOTS) {
     const by = new Map<string, FoodLog[]>();
     for (const f of recent) {
-      if (f.meal !== slot) continue;
+      if (slotOf(f) !== slot) continue;
       const k = f.foodRef ?? `name:${f.name.toLowerCase()}`;
       (by.get(k) ?? by.set(k, []).get(k)!).push(f);
     }
@@ -153,6 +140,32 @@ export function realDay(all: AnyRecord[], nowMs: number, tz: string): Omit<Out, 
         meal: { name: same(m.name), portion: same(amountLabel(m)), protein: Math.round(m.nutrients.protein!) } });
     }
   }
+
+  // story.ts asks about a meal on a calendar day ("today's lunch", "the 00:15 snack after midnight"); its food counts on
+  // his athlete day, so a usual meal before his day-start hour belongs to the day before (Codex)
+  const usualAt = new Map(usual.map((u) => [u.slot, u.at]));
+  const athleteDayOf = (calDay: string, slot: Slot) => {
+    const m = usualAt.get(slot);
+    if (m === undefined) return calDay === calToday ? today : addDays(today, diffDays(calDay, calToday));
+    return m < dayStart * 60 ? addDays(calDay, -1) : calDay;
+  };
+  const completeOn = (d: string) => records.some((r) => r.kind === 'dayNote' && r.foodComplete === true && dayOf(r) === d);
+  /** How a slot stands on an athlete day: logged with known amounts, eaten with an unknown amount, answered by a day
+   *  marked complete in Food ("That's everything I ate", Codex), or open. */
+  const stateOf = (slot: Slot, d: string): 'logged' | 'unknown' | 'skipped' | undefined => {
+    const inSlot = foods.filter((f) => slotOf(f) === slot && dayOf(f) === d);
+    if (inSlot.length) return inSlot.every((f) => f.nutrients.protein !== undefined) ? 'logged' : 'unknown';
+    return completeOn(d) ? 'skipped' : undefined;
+  };
+  const logged: Slot[] = [], unknown: Slot[] = [], skipped: Slot[] = [];
+  for (const slot of SLOTS) {
+    const st = stateOf(slot, athleteDayOf(calToday, slot));
+    if (st) ({ logged, unknown, skipped })[st].push(slot);
+  }
+  const calTomorrow = addDays(calToday, 1);
+  const tomorrowSettled = SLOTS.filter((slot) => stateOf(slot, athleteDayOf(calTomorrow, slot)) !== undefined);
+  const proteinLogged = round1(foods.filter((f) => dayOf(f) === today).reduce((a, f) => a + (f.nutrients.protein ?? 0), 0));
+  const goal = settings?.targets.protein;
 
   // days with anything he logged or did; 0 = the very first open
   const days = new Set<string>();

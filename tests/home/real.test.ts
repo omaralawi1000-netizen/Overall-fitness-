@@ -4,8 +4,12 @@ import { describe, expect, it } from 'vitest';
 import type { AnyRecord } from '../../src/engine/model';
 import { realFacts } from '../../src/home/real';
 import { home, type Facts } from '../../src/home/story';
+import { diffDays } from '../../src/engine/time';
 
 const TZ = 'Europe/Copenhagen';
+/** story.ts minutes at Monday 14 Dec 2026 00:00 (real.ts counts from one fixed Monday). */
+const W = diffDays('2026-12-14', '2024-01-01') * 1440;
+const THU = W / 1440 + 3;
 /** Copenhagen wall clock on a December day (UTC+1). */
 const at = (d: number, h: number, m = 0) => Date.UTC(2026, 11, d, h - 1, m);
 const base = (id: string, kind: string, ms: number, more: object = {}) =>
@@ -37,14 +41,14 @@ describe('the home on his own data', () => {
     expect(h.story).toBe('first');
   });
 
-  it('puts the clock on this week: Thursday 10:00 is day 3, minute 600', () => {
-    expect(realFacts([settings], at(17, 10), TZ).now).toBe(3 * 1440 + 600);
+  it('puts the clock on a fixed Monday: Thursday stays a Thursday, 10:00 is minute 600', () => {
+    expect(realFacts([settings], at(17, 10), TZ).now).toBe(W + 3 * 1440 + 600);
   });
 
   it("offers today's planned workout through the day, with no time he never set", () => {
     const { f, h } = story([settings, pull, legs, weekly, food('b', at(17, 8), 'breakfast', 'Oats', 15)], at(17, 10));
     const today = f.sessions.find((s) => s.id === 'plan:2026-12-17:r-pull')!;
-    expect(today).toMatchObject({ anytime: true, at: 3 * 1440, exercises: 5 });
+    expect(today).toMatchObject({ anytime: true, at: W + 3 * 1440, exercises: 5 });
     expect(h.story).toBe('before');
     expect(h.pill).toMatchObject({ title: 'Pull', detail: '5 exercises', button: 'Start' });
     expect(h.line).toBeUndefined();
@@ -61,7 +65,7 @@ describe('the home on his own data', () => {
     const did = base('w1', 'session', at(17, 15), { name: 'Pull', state: 'finished', events: [], routineId: 'r-pull', startedAt: at(17, 15), endedAt: at(17, 16), pausedMs: 0 });
     const { f, h } = story([settings, pull, legs, weekly, did, food('b', at(17, 8), 'breakfast', 'Oats', 15)], at(17, 18));
     expect(f.sessions.find((s) => s.id.startsWith('plan:2026-12-17'))?.done).toBe(true);
-    expect(f.finished).toMatchObject({ id: 'w1', endedAt: 3 * 1440 + 16 * 60 });
+    expect(f.finished).toMatchObject({ id: 'w1', endedAt: W + 3 * 1440 + 16 * 60 });
     expect(h).toMatchObject({ story: 'quiet', line: 'Legs tomorrow.' });
   });
 
@@ -109,8 +113,8 @@ describe('the home on his own data', () => {
   it('with no plan and no usual meals the home is never empty: after the one question, a true thing he logged', () => {
     const did = base('w0', 'session', at(14, 17), { name: 'Push', state: 'finished', events: [], startedAt: at(14, 17), endedAt: at(14, 18), pausedMs: 0 });
     const f = realFacts([settings, did, food('l', at(17, 12), 'lunch', 'Soup', undefined)], at(17, 15), TZ);
-    expect(f.lastWorkout).toEqual({ name: { en: 'Push', da: 'Push' }, endedAt: 18 * 60 });
-    const seen = { 'ask:3': 'v1' };
+    expect(f.lastWorkout).toEqual({ name: { en: 'Push', da: 'Push' }, endedAt: W + 18 * 60 });
+    const seen = { [`ask:${THU}`]: 'v1' };
     expect(home({ ...f, seen: {}, visit: 'v1' } as Facts).line).toBe('Anything planned today?');
     expect(home({ ...f, seen, visit: 'v2' } as Facts)).toMatchObject({ story: 'quiet', line: 'Last workout: | Push, 3 days ago.' });
     const fed = realFacts([settings, did, food('b', at(17, 8), 'breakfast', 'Oats', 15)], at(17, 15), TZ);
@@ -128,6 +132,20 @@ describe('the home on his own data', () => {
     const late = base('w3', 'session', at(18, 1), { name: 'Pull', state: 'finished', events: [], routineId: 'r-pull', startedAt: at(18, 1), endedAt: at(18, 2), pausedMs: 0 });
     const f = realFacts([settings, pull, legs, weekly, late], at(18, 10), TZ);
     expect(f.sessions.find((s) => s.id === 'plan:2026-12-18:r-legs')?.done).toBeUndefined();
+  });
+
+  it('a story shown on one Thursday comes back the next Thursday', () => {
+    const next = realFacts([settings], at(24, 10), TZ).now;
+    expect(Math.floor(next / 1440)).toBe(THU + 7);
+    expect(Math.floor(next / 1440) % 7).toBe(3);
+  });
+
+  it('a usual 00:15 snack before his 04:00 day start belongs to the evening before: logged at 20:00, not offered at 23:45', () => {
+    const snacks = [3, 5, 8, 10].map((d, i) => food(`sn${i}`, at(d + 1, 0, 15), 'snack', 'Skyr', 20));
+    const f = realFacts([settings, ...snacks, food('e', at(17, 20), 'snack', 'Skyr', 20)], at(17, 23, 45), TZ);
+    expect(f.food.usual[0]).toMatchObject({ slot: 'snack', at: 15 });
+    expect(f.food.tomorrowSettled).toContain('snack');
+    expect(home({ ...f, seen: {}, visit: 'v1' } as Facts).pill).toBeUndefined();
   });
 
   it('counts the food day from his day-start hour: a 01:00 snack still belongs to the day before', () => {
