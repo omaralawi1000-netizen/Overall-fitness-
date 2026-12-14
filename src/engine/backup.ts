@@ -11,6 +11,7 @@ import { SCHEMA, type Action, type AnyRecord, type Kind } from './model';
 import { checkRecord, type Op } from './plan';
 import { canonicalJson, deepEqual, newId, sha256 } from './util';
 import { migrateRecord } from './migrations';
+import { isPast, type Past } from '../coach/history';
 
 export interface BackupFile {
   app: 'a2-backup';
@@ -20,10 +21,13 @@ export interface BackupFile {
   counts: Partial<Record<Kind, number>>;
   records: AnyRecord[];
   actions: Action[];
+  /** the Coach's old conversations (src/coach/history.ts). Absent in older files, which open as before. */
+  coach?: { msgs: Past[] };
   checksum: string;
 }
 
-const checksumOf = (b: Pick<BackupFile, 'schema' | 'records' | 'actions'>) => sha256(canonicalJson({ schema: b.schema, records: b.records, actions: b.actions }));
+// `coach` joins the checksum only when the file has it, so every file made before it still checks out
+const checksumOf = (b: Pick<BackupFile, 'schema' | 'records' | 'actions' | 'coach'>) => sha256(canonicalJson({ schema: b.schema, records: b.records, actions: b.actions, ...(b.coach ? { coach: b.coach } : {}) }));
 
 export function countKinds(records: AnyRecord[], liveOnly = true): Partial<Record<Kind, number>> {
   const out: Partial<Record<Kind, number>> = {};
@@ -31,11 +35,12 @@ export function countKinds(records: AnyRecord[], liveOnly = true): Partial<Recor
   return out;
 }
 
-export async function exportBackup(e: Engine, now = new Date()): Promise<BackupFile> {
+export async function exportBackup(e: Engine, now = new Date(), chats: readonly Past[] = []): Promise<BackupFile> {
   // only what is saved: a change still being written (or that failed) is not in a backup
   const records = await e.storedRecords();
   const actions = await e.allActions();
-  return { app: 'a2-backup', format: 1, schema: SCHEMA, exportedAt: now.toISOString(), counts: countKinds(records), records, actions, checksum: await checksumOf({ schema: SCHEMA, records, actions }) };
+  const coach = chats.length ? { msgs: [...chats] } : undefined;
+  return { app: 'a2-backup', format: 1, schema: SCHEMA, exportedAt: now.toISOString(), counts: countKinds(records), records, actions, ...(coach ? { coach } : {}), checksum: await checksumOf({ schema: SCHEMA, records, actions, coach }) };
 }
 
 /** The file name a backup is saved under. */
@@ -53,6 +58,7 @@ export async function parseBackup(text: string): Promise<Parsed> {
   if (o?.app !== 'a2-backup' || o.format !== 1 || !Array.isArray(o.records) || !Array.isArray(o.actions) || typeof o.schema !== 'number' || typeof o.checksum !== 'string') {
     return { ok: false, problem: 'notBackup', detail: 'This is not an Aven 2 backup.' };
   }
+  if (o.coach !== undefined && !(Array.isArray(o.coach?.msgs) && o.coach.msgs.every(isPast))) return { ok: false, problem: 'notBackup', detail: 'The chats in this file are broken.' };
   if (o.schema > SCHEMA) return { ok: false, problem: 'newer', detail: 'This backup was made by a newer Aven 2. Update the app first.' };
   if ((await checksumOf(o as BackupFile)) !== o.checksum) return { ok: false, problem: 'checksum', detail: 'The file was changed or damaged after it was saved (its checksum doesn\'t match).' };
   const seen = new Set<string>();
