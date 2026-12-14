@@ -1150,7 +1150,8 @@ function patchPlaces(html) {
     // one load at a time, shared by the frame and the test frames (__set); a picture that fails isn't asked for again
     .replace(ANCHORS.mwSet, () => '  if (!mwTex) { try { await mwLoad(); } catch (e) {} } mwAt = -1e9;')
     // loaded late (the app opened at night, or the hour jumped), the band fades in over 1.5 s instead of appearing at once
-    .replace(ANCHORS.mwShow, () => "f('uMW', mwTex && !P.cityGlow ? Math.min(1, (performance.now() - mwAt) / 1500) * (")
+    // (the start is never later than now: the home's hold can wind the page's clock back)
+    .replace(ANCHORS.mwShow, () => "f('uMW', mwTex && !P.cityGlow ? Math.min(1, (performance.now() - (mwAt = Math.min(mwAt, performance.now()))) / 1500) * (")
     // a rare moment (birds, the ice, the ferry, a shooting star) moves fast: drawn at the screen's full rate while it lasts
     .replace(ANCHORS.moment, () => ANCHORS.moment + ' if (window.__avenBusy) window.__avenBusy(250);')
     .replace(ANCHORS.vars, () => ANCHORS.vars + " let mwLoading = null, mwFailed = false, mwAt = -1e9; const mwLoad = () => mwLoading || (mwLoading = loadTex('sky_mw_eq.jpg', 'linear')"

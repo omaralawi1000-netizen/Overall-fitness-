@@ -110,6 +110,7 @@ const HIDE_UI = `(function () {
   var owed = 0;
   window.__avenPause = function (p) {
     if (p && !window.__avenPaused) owed = Math.max(owed, busyUntil - pn());   // the change it was drawing
+    if (p && heldSince < 0) heldSince = pn();   // the page's clock stops now, whether or not a frame was asked for
     window.__avenPaused = p;
     if (!p && owed) { busyUntil = Math.max(busyUntil, pn() + owed); owed = 0; }
     if (!p) wake();

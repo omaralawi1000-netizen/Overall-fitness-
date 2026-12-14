@@ -38,8 +38,8 @@ import { fingerDown, FLY_WAIT_MS, listenPictureTouch, MELT_MS, Places, usePictur
 /** The frames are drawn on a 384 × 832 phone; the frost starts at these heights (DESIGN.md 9, the planned frames). */
 const FRAME_H = 832;
 const FROST = { pill: { light: 640, dark: 600 }, none: 90 };
-/** A workout's flight to the next place, and when it began. */
-interface Flight { start: number }
+/** A workout's flight to the next place: when it began, and whether the page said it melts. */
+interface Flight { start: number; melted?: boolean }
 /** How long the picture holds still after a touch or a return to the home, while the motion on top settles. */
 const HOLD_MS = 600;
 /** The ink over the place, and its glow of the opposite colour (DESIGN.md 4). */
@@ -150,7 +150,7 @@ export function Home() {
       p.fly(f.start + 250 + FLY_WAIT_MS);
     }, 250);
     // the page says where it melts to (onMelted) or that it stays (onStay); this is only for a page that says nothing
-    setTimeout(() => { if (flight.current === f) land(placeNow.current); }, 30000);
+    setTimeout(() => { if (flight.current === f && !f.melted) land(placeNow.current); }, 30000);
   }, [land]);
   // the next place didn't load in time (or a flight was already on its way): the result rises over the same place
   const onStay = useCallback(() => { if (flight.current) land(placeNow.current); }, [land]);
@@ -159,6 +159,7 @@ export function Home() {
   const onMelted = useCallback((to: string) => {
     const f = flight.current;
     if (!f) return;
+    f.melted = true;
     // (a moment after its end, so the page has drawn the new place before the number lays itself out on it)
     setTimeout(() => { if (flight.current === f) land(to); }, MELT_MS + 250);
   }, [land]);

@@ -57,7 +57,7 @@ describe('places home patch', () => {
     expect(out).toContain('if (!fixed && sp.el < -10 && !mwTex && !mwLoading && !mwFailed)');
     expect(out).toContain('let mwLoading = null, mwFailed = false, mwAt = -1e9; const mwLoad = () =>');
     expect(out).toContain('if (!mwTex) { try { await mwLoad(); } catch (e) {} } mwAt = -1e9;');
-    expect(out).toContain("f('uMW', mwTex && !P.cityGlow ? Math.min(1, (performance.now() - mwAt) / 1500) * (");
+    expect(out).toContain("f('uMW', mwTex && !P.cityGlow ? Math.min(1, (performance.now() - (mwAt = Math.min(mwAt, performance.now()))) / 1500) * (");
     expect(out).toContain('evNow.a, evNow.b]; if (window.__avenBusy) window.__avenBusy(250);');
   });
 
