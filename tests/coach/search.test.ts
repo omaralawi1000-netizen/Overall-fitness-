@@ -153,6 +153,13 @@ describe('every web figure is checked against the passages', () => {
     expect(logBacked({ kcal: 124, protein: 8, amount: 100, unit: 'g' }, head)).toBe(false);
     const eggPer100 = { said: '', sheet: [], passages: [{ n: 1, url: 'a', title: '', text: 'One egg is about 50 g. Eggs have 143 kcal and 12.6 g protein per 100 g.' }] };
     expect(logBacked({ kcal: 143, protein: 12.6, amount: 100, unit: 'g' }, eggPer100)).toBe(true);
+    // one passage about two foods: kcal and protein must come from the same food (Codex round 34)
+    const two = { said: '', sheet: [], passages: [{ n: 1, url: 'a', title: '', text: 'Skyr: 61 kcal and 10 g protein per 100 g. Peanut butter: 637 kcal and 25 g protein per 100 g.' }] };
+    expect(logBacked({ kcal: 637, protein: 10, amount: 100, unit: 'g' }, two)).toBe(false);
+    expect(logBacked({ kcal: 61, protein: 10, amount: 100, unit: 'g' }, two)).toBe(true);
+    expect(logBacked({ kcal: 637, protein: 25, amount: 100, unit: 'g' }, two)).toBe(true);
+    const proteinFirst = { said: '', sheet: [], passages: [{ n: 1, url: 'a', title: '', text: 'Skyr has 10 g protein per 100 g. Peanut butter has 25 g protein and 637 kcal per 100 g.' }] };
+    expect(logBacked({ kcal: 637, protein: 10, amount: 100, unit: 'g' }, proteinFirst)).toBe(false);
     // energy given only in kJ backs the kcal worked out from it (Codex round 28)
     const kj = { said: '', sheet: [], passages: [{ n: 1, url: 'a', title: '', text: 'Skyr: 255 kJ and 10 g protein per 100 g.' }] };
     expect(logBacked({ kcal: 61, protein: 10, amount: 100, unit: 'g' }, kj)).toBe(true);
@@ -357,6 +364,13 @@ describe('a search turn through the send path', () => {
     expect(kept.length).toBeLessThan(800);
     // the cite mark's digit picks nothing out; a decimal comma in the source matches the answer's point
     expect(keptText('x'.repeat(400) + ' fedt 0,2 g', 'It has 0.2 g fat [1].')).toMatch(/fedt 0,2 g/);
+    // a serving heading far from its rows is kept, so a follow-up can't log 2 pieces at double (Codex round 34)
+    const rows = 'y'.repeat(400) + '\nNuggets nutrition per 2 pieces\n' + 'z'.repeat(400) + '\nEnergy: 124 kcal\nProtein: 8 g\n' + 'w'.repeat(300);
+    const keptRows = keptText(rows, 'One piece has 62 kcal and 4 g protein [1].');
+    expect(keptRows).toMatch(/per 2 pieces/);
+    const after = { said: '', sheet: [], passages: [{ n: 1, url: 'a', title: '', text: keptRows }] };
+    expect(logBacked({ kcal: 248, protein: 16, amount: 2, unit: 'piece' }, after)).toBe(false);
+    expect(logBacked({ kcal: 124, protein: 8, amount: 2, unit: 'piece' }, after)).toBe(true);
     expect(keptText('a'.repeat(400) + ' 1 of 1 ' + 'b'.repeat(400), 'See [1].').length).toBeLessThan(310);
     // a scaled answer keeps the figures it worked from: 122 kcal and 20 g in 200 g came from 61 kcal and 10 g per 100 g
     // past the start (Codex, PR #176)

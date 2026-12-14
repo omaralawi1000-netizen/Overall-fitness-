@@ -244,9 +244,13 @@ export function logBacked(a: { kcal: number; protein: number; amount: number; un
   // given per weight is no figure for a piece or portion (Codex, PR #176)
   const portionGrams = /(\d+(?:[.,]\d+)?)\s*(?:g|gram|grams|ml)\s+(?:portions?|servings?|pieces?|cups?|bowls?|skåle?|portion(?:er)?|stk\.?|styk(?:ker)?)(?![\p{L}])/iu.exec(o.said);
   const pg = portionGrams ? Number(portionGrams[1].replace(',', '.')) : undefined;
+  // which food entry a figure belongs to, so one passage about two foods can't give skyr's protein and peanut butter's
+  // calories (Codex round 34); his own words back any entry
   const from = (text: string) => {
     const pass = withBases(text);
-    return (value: number, kind: Kind) => his(value, kind) || pass.filter((x) => backs(x.kind, kind, true)).some((x) => {
+    const entry = entries(text, pass);
+    const ANY = new Set([-1]);
+    return (value: number, kind: Kind): Set<number> => (his(value, kind) ? ANY : new Set(pass.filter((x) => backs(x.kind, kind, true)).filter((x) => {
       // a figure given for a piece or portion with no weight ("One egg contains 72 kcal") is no figure for grams
       // (Codex round 33)
       if (weighed) return (x.perWeight || servingsAt(text, x.at, 'piece') === undefined) && x.bases.some((b) => close((x.v * a.amount) / b, value));
@@ -255,9 +259,36 @@ export function logBacked(a: { kcal: number; protein: number; amount: number; un
       if (count) return close((x.v * a.amount) / count, value);
       if (x.perWeight) return pg !== undefined && x.bases.some((b) => close((x.v * a.amount * pg) / b, value));
       return close(x.v * a.amount, value);
-    });
+    }).map((x) => entry(x.at))));
   };
-  return o.passages.some((p) => { const fits = from(p.text); return fits(a.kcal, 'kcal') && fits(a.protein, 'n:protein'); });
+  return o.passages.some((p) => {
+    const fits = from(p.text);
+    const k = fits(a.kcal, 'kcal'), pr = fits(a.protein, 'n:protein');
+    return k.size > 0 && pr.size > 0 && (k.has(-1) || pr.has(-1) || [...k].some((e) => pr.has(e)));
+  });
+}
+
+/**
+ * A passage cut into food entries (Codex round 34): sentences and table lines run together until one gives energy, or
+ * protein, a second time; "Skyr: 61 kcal and 10 g protein per 100 g. Peanut butter: 637 kcal …" is two entries, a
+ * "per 2 pieces" heading with its Energy and Protein rows is one. Returns the entry a position is in.
+ */
+function entries(text: string, pass: { kind: Kind; at: number }[]): (at: number) => number {
+  const ends = [...text.matchAll(/[!?\n]|\.(?!\d)/g)].map((m) => m.index!).concat(text.length);
+  const sentence = (at: number) => ends.findIndex((e) => at <= e);
+  const kinds = ends.map(() => new Set<string>());
+  for (const x of pass) {
+    const k = x.kind === 'kcal' || x.kind === 'kj' ? 'energy' : x.kind === 'n:protein' ? 'protein' : '';
+    if (k) kinds[sentence(x.at)].add(k);
+  }
+  const id: number[] = [];
+  let n = 0, have = new Set<string>();
+  for (const ks of kinds) {
+    if ([...ks].some((k) => have.has(k))) { n++; have = new Set(); }
+    for (const k of ks) have.add(k);
+    id.push(n);
+  }
+  return (at: number) => id[sentence(at)];
 }
 
 const COUNT_WORDS: Record<string, number> = { one: 1, a: 1, an: 1, en: 1, et: 1, two: 2, to: 2, three: 3, tre: 3, four: 4, fire: 4, five: 5, fem: 5, six: 6, seks: 6, half: 0.5, halv: 0.5 };
@@ -317,6 +348,10 @@ export function keptText(passage: string, answer: string, cap = 1500): string {
   // figure without its basis would be read as per 100 g (Codex, PR #176)
   const per = measured(passage).filter((x) => x.kind === 'weight' && BASIS_BEFORE.test(passage.slice(Math.max(0, x.at - 12), x.at)));
   for (const g of [...new Set(per.map((x) => x.grams))]) add(per.find((x) => x.grams === g)!.at, 40);
+  // and the servings they are given for ("Nutrition per 2 pieces"), the first three, once each: rows kept without their heading would be
+  // read as one piece each (Codex round 34)
+  const servings = [...passage.matchAll(SERVING)];
+  for (const key of [...new Set(servings.map((m) => m[0].toLowerCase()))].slice(0, 3)) add(servings.find((m) => m[0].toLowerCase() === key)!.index!, 40);
   for (const at of hits) for (const i of at) add(i, around);
   // the source's own nutrition figures, in page order, while they fit
   for (const x of measured(passage).filter((y) => y.kind === 'kcal' || y.kind === 'kj' || y.kind.startsWith('n:'))) add(x.at, 100);
