@@ -1,6 +1,6 @@
-// The home on his data shows today's date on the phone's own clock (src/native/home/feel.ts todayLine).
+// The home on his data shows today's date on the phone's own clock (src/home/real.ts todayLine; kept out of src/native so CI needs no Expo install).
 import { describe, expect, it } from 'vitest';
-import { todayLine } from '../../src/native/home/feel';
+import { todayLine } from '../../src/home/real';
 
 const at = (y: number, mo: number, d: number, h: number, mi: number) => new Date(y, mo - 1, d, h, mi).getTime();
 

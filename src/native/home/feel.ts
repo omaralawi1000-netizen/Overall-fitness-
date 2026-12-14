@@ -128,13 +128,5 @@ export function dateLine(c: Clock, ms: number, l: Lang): string {
   const n = 7 + d;
   return l === 'en' ? `${DAYS.en[d % 7]} ${n} Dec` : `${DAYS.da[d % 7]} ${n}. dec.`;
 }
-/** Today's date line on the phone's own clock, for the home on his data. */
-export function todayLine(ms: number, l: Lang): string {
-  const t = new Date(ms);
-  const wd = (t.getDay() + 6) % 7;
-  const mon = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][t.getMonth()];
-  const monDa = ['jan.', 'feb.', 'mar.', 'apr.', 'maj', 'jun.', 'jul.', 'aug.', 'sep.', 'okt.', 'nov.', 'dec.'][t.getMonth()];
-  return l === 'en' ? `${DAYS.en[wd]} ${t.getDate()} ${mon}` : `${DAYS.da[wd]} ${t.getDate()}. ${monDa}`;
-}
 /** The hour the place draws, as a decimal (15.5 = 15:30). */
 export const hourOf = (c: Clock, ms: number) => (((minutes(c, ms) % 1440) + 1440) % 1440) / 60;

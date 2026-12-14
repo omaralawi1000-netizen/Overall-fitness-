@@ -34,6 +34,21 @@ const ACTIVITY: Record<ActivityType, { en: string; da: string }> = {
 const same = (s: string) => ({ en: s, da: s });
 const round1 = (n: number) => Math.round(n * 10) / 10;
 
+const DAYS = {
+  en: ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'],
+  da: ['Mandag', 'Tirsdag', 'Onsdag', 'Torsdag', 'Fredag', 'Lørdag', 'Søndag'],
+};
+const MONTHS = {
+  en: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'],
+  da: ['jan.', 'feb.', 'mar.', 'apr.', 'maj', 'jun.', 'jul.', 'aug.', 'sep.', 'okt.', 'nov.', 'dec.'],
+};
+/** Today's date line on the phone's own clock: "Monday 14 Dec" / "Mandag 14. dec." */
+export function todayLine(ms: number, l: 'en' | 'da'): string {
+  const t = new Date(ms);
+  const wd = DAYS[l][(t.getDay() + 6) % 7], mon = MONTHS[l][t.getMonth()];
+  return l === 'en' ? `${wd} ${t.getDate()} ${mon}` : `${wd} ${t.getDate()}. ${mon}`;
+}
+
 /** Everything the home reads from his data at `nowMs`. */
 export const realFacts = (all: AnyRecord[], nowMs: number, tz: string): Out => ({ ...realDay(all, nowMs, tz), running: realRunning(all, nowMs) });
 

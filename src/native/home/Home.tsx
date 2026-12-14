@@ -21,14 +21,14 @@ import type { Lang } from '../../home/story';
 import { setShownLang, useShownLang } from '../lang';
 import { occurrence, Presenter, type Pill, type Shown } from '../../home/present';
 import { springs } from '../../motion/tokens';
-import { realDay, realRunning } from '../../home/real';
+import { realDay, realRunning, todayLine } from '../../home/real';
 import { go, openCoach, openFood, openYou, useNav } from '../nav';
 import { useTrain } from '../screens/train/data';
 import { haptic } from '../ui/haptics';
 import { Icon } from '../ui/Icon';
 import { Press } from '../ui/Press';
 import { HOME_GLASS, SIZE, setHomeGlass } from '../ui/theme';
-import { apply, dateLine, enter, facts, hourOf, MOMENTS, minutes, todayLine, WHERE, type Clock, type World } from './feel';
+import { apply, dateLine, enter, facts, hourOf, MOMENTS, minutes, WHERE, type Clock, type World } from './feel';
 import { F, WALLPAPERS, type Tone } from './look';
 import { MELT_MS, Places, type NumPart, type NumRect, type PlacesHandle } from './Places';
 
