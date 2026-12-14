@@ -136,6 +136,20 @@ describe('a food\'s figures come from the food database first (13 Dec)', () => {
       expect(web).toEqual([]);
       expect(r.answer.web).toBeUndefined();
     });
+
+    it('a turn that searched and also looked up a food keeps the database figures (Codex, PR #176)', async () => {
+      const f = await person();
+      const ask: Ask = async (_m, _req, _e, turn) => {
+        await turn!.search!.run('Arla skyr calories');
+        return { reply: { say: 'Protein spread over the day works [1]. Arla skyr has 65 kcal and 11 g protein per 100 g.', actions: [] }, usd: 0.01, ms: 5 };
+      };
+      const research = async () => ({ passages: [{ n: 0, url: 'https://r.org/protein', title: 'Protein timing', text: 'Spreading protein over the day supports muscle growth.' }], ms: 5 });
+      const r = await send(f.e, newTalk(), 'Search the latest research on protein, and tell me the calories in Arla skyr', { now: f.c.now(), tz: TZ, lang: 'en', ask, foods: async (n: string) => (/skyr/i.test(n) ? SKYR : []), search: { searcher: research, coachLeft: () => 3 } });
+      if (!r.ok) throw new Error(r.error);
+      expect(r.answer.shown.text).toMatch(/65 kcal and 11 g protein per 100 g/);
+      expect(r.answer.web?.leftOut).toEqual([]);
+      expect(r.answer.web?.sources.map((p) => p.url)).toEqual(['https://r.org/protein']);
+    });
   });
 
   it('renders each food with where its figures come from', () => {

@@ -54,7 +54,9 @@ export async function lookupFoods(name: string, o: { fetch?: typeof fetch; timeo
   ]).finally(() => clearTimeout(timer));
   const fits = online.foods.filter((f) => {
     const have = new Set(tokens(`${f.brand ?? ''} ${f.name} ${f.nameEn ?? ''}`));
-    return f.per100.kcal !== undefined && want.filter((t) => have.has(t) || [...have].some((h) => h.startsWith(sfold(t)))).length >= Math.ceil(want.length * 0.6);
+    // every word he used that changes the food must be in the product ("vegan chicken nuggets" is never plain chicken
+    // nuggets; Codex, PR #176); plain words may be missing
+    return f.per100.kcal !== undefined && want.filter((t) => !PLAIN.test(t)).every((t) => have.has(t) || [...have].some((h) => h.startsWith(sfold(t))));
   });
   return fits.slice(0, 3).map((f) => fact(f, 'Open Food Facts, online'));
 }

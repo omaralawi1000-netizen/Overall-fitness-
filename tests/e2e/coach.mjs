@@ -35,9 +35,9 @@ await p.route('https://api.anthropic.com/**', async (route) => {
   sent.push({ body, key: headers['x-api-key'] });
   const last = body.messages.at(-1).content;
   let r;
-  if (/Arla Skyr/.test(last)) {
+  if (/wrestling Worlds/.test(last)) {
     // web search: the answer streams as server-sent events, naming its source
-    const json = JSON.stringify({ say: 'Arla Skyr naturel has 10 g protein per 100 g [1]. A 300 g bowl gives you about 30 g.', actions: [], show: 'none', sources: [] });
+    const json = JSON.stringify({ say: 'The 2027 Worlds are in Las Vegas, 11 to 19 September [1]. Plan your peak for early September.', actions: [], show: 'none', sources: [] });
     const ev = [{ type: 'message_start', message: { usage: { input_tokens: 4000, output_tokens: 0 } } }, { type: 'content_block_start', index: 0, content_block: { type: 'text', text: '' } },
       ...json.match(/.{1,9}/gs).map((text) => ({ type: 'content_block_delta', index: 0, delta: { type: 'text_delta', text } })), { type: 'content_block_stop', index: 0 }, { type: 'message_delta', delta: { stop_reason: 'end_turn' }, usage: { output_tokens: 90 } }];
     await route.fulfill({ status: 200, contentType: 'text/event-stream', body: ev.map((e) => `event: x\ndata: ${JSON.stringify(e)}\n\n`).join('') });
@@ -178,12 +178,13 @@ await p.waitForSelector('.msg.co [data-thumb]');
 check('the talk is still there after a reload', (await p.locator('.msg.me').count()) === 8);
 check('the key never reaches the page text', !(await p.content()).includes('sk-ant-test'));
 
-// 8b. web search: the Brave key in Settings, the search line, the streamed answer, the numbered source
+// 8b. web search: the Brave key in Settings, the search line, the streamed answer, the numbered source (a non-food
+// question: a food's figures come from the food database, never from this search; Codex, PR #176)
 const searchedFor = [];
 await p.route('https://aven-search.omaralawi1000.workers.dev/**', async (route) => {
   searchedFor.push({ url: route.request().url(), key: route.request().headers()['x-subscription-token'] });
   await new Promise((res) => setTimeout(res, 700));
-  await route.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify({ grounding: { generic: [{ url: 'https://www.arla.dk/produkter/skyr', title: 'Arla Skyr naturel', snippets: ['Arla Skyr naturel: 10 g protein og 61 kcal pr. 100 g.'] }] } }) });
+  await route.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify({ grounding: { generic: [{ url: 'https://uww.org/events/worlds-2027', title: 'Senior World Championships 2027', snippets: ['The 2027 Senior World Championships are in Las Vegas, 11-19 September 2027.'] }] } }) });
 });
 await p.click('#menuB'); await sleep(500);
 check('Settings says how to turn web search on', /Brave Search key/.test(await p.textContent('#webS')));
@@ -191,18 +192,18 @@ await p.click('#webB');
 await p.waitForSelector('text=Add your Brave Search key');
 await p.fill('.setup input', 'BSAtest0123456789abcdefghij');
 await p.click('.setup .solid');
-await p.fill('#say', 'Look up how much protein is in Arla Skyr naturel.');
+await p.fill('#say', 'Look up when the 2027 wrestling Worlds are.');
 await p.click('#go');
-await p.waitForSelector('text=Searching: how much protein is in Arla Skyr naturel');
+await p.waitForSelector('text=Searching: when the 2027 wrestling Worlds are');
 await shot('8-searching');
 check('the search line shows what it looks up', true);
 await p.waitForSelector('a.src.web');
 await sleep(700);
 await shot('9-searched');
 const lastCo = p.locator('.msg.co').last();
-check('the streamed answer shows with its source number and a link to the source', (await lastCo.locator('sup.cite').count()) === 1 && (await lastCo.locator('a.src.web').getAttribute('href')) === 'https://www.arla.dk/produkter/skyr' && /arla\.dk/.test(await lastCo.locator('a.src.web').textContent()));
-check('the relay got the query, Denmark and the key from this phone', searchedFor.length === 1 && /q=how\+much\+protein/.test(searchedFor[0].url) && /country=DK/.test(searchedFor[0].url) && searchedFor[0].key === 'BSAtest0123456789abcdefghij', searchedFor);
-check('Claude got the passages fenced and the search tool', /<untrusted source="web">[\s\S]*arla\.dk/.test(String(sent.at(-1).body.messages.at(-1).content)) && sent.at(-1).body.tools?.[0]?.name === 'search' && sent.at(-1).body.stream === true);
+check('the streamed answer shows with its source number and a link to the source', (await lastCo.locator('sup.cite').count()) === 1 && (await lastCo.locator('a.src.web').getAttribute('href')) === 'https://uww.org/events/worlds-2027' && /uww\.org/.test(await lastCo.locator('a.src.web').textContent()));
+check('the relay got the query, Denmark and the key from this phone', searchedFor.length === 1 && /q=when\+the\+2027\+wrestling/.test(searchedFor[0].url) && /country=DK/.test(searchedFor[0].url) && searchedFor[0].key === 'BSAtest0123456789abcdefghij', searchedFor);
+check('Claude got the passages fenced and the search tool', /<untrusted source="web">[\s\S]*uww\.org/.test(String(sent.at(-1).body.messages.at(-1).content)) && sent.at(-1).body.tools?.[0]?.name === 'search' && sent.at(-1).body.stream === true);
 await p.click('#menuB'); await sleep(500);
 check('Settings counts the search', /On · 1 search this month/.test(await p.textContent('#webS')), await p.textContent('#webS'));
 await p.click('#scrim', { position: { x: 20, y: 20 } });

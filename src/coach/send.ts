@@ -223,6 +223,9 @@ export async function send(e: Engine, talk: Talk, text: string, o: SendOptions):
   // a follow-up that cites the kept sources keeps their numbers, so the next answer's [1] is still the same page (Codex,
   // PR #176); only a turn that searched numbers its own sources 1, 2…
   const keepNums = () => !web?.passages.length;
+  // the food database's figures this turn back an answer as much as the web's do, so a turn that searched and also looked
+  // up a food keeps the database's right figures (Codex, PR #176); they carry no number, so they are never a source chip
+  const withDb = (ps: Passage[] | undefined): Passage[] | undefined => (ps && dbNotes.length ? [...ps, ...dbNotes.map((text) => ({ n: 0, url: '', title: 'food database', text }))] : ps);
   const withheld = withheldNumbers(sheet);
   // the answer's words as they come: whole sentences, and on a search turn only those whose figures the passages back
   // a message about pain or a stop sign waits for the live checks before anything shows: a rejected answer never reads first
@@ -233,7 +236,7 @@ export async function send(e: Engine, talk: Talk, text: string, o: SendOptions):
     // and a sentence that says a change is done waits for the change to be checked and saved (Codex, PR #176)
     // the figures are checked against the same evidence as the finished answer: this turn's passages, or the kept sources
     // once the answer cites one (Codex, PR #176)
-    const ev = web?.searches ? web.passages : retained.length && citedIn(s).some(has) ? retained : undefined;
+    const ev = withDb(web?.searches ? web.passages : retained.length && citedIn(s).some(has) ? retained : undefined);
     const shown = sentences(s, false).filter((x) => !quotesWithheld(x, withheld) && !unbackedClaims(x, []).length && (!ev || !unsupportedNumbers(x, { passages: ev, said: text, sheet: nums }).length));
     if (shown.length) o.onSay!(cites ? renumberCites(shown.join(' '), has, keepNums()).text : shown.join(' '));
   });
@@ -254,7 +257,7 @@ export async function send(e: Engine, talk: Talk, text: string, o: SendOptions):
   let reply = first1.reply;
   // the evidence an answer's figures are checked against: this turn's passages when it searched (a search that found
   // nothing confirms nothing, Codex, PR #176), or the kept sources when a follow-up cites them (Codex, PR #176)
-  const evidence = (r: ModelReply): Passage[] | undefined => (web?.searches ? web.passages : !searched && retained.length && (citedIn(r.say).some(has) || logsKept(r)) ? retained : undefined);
+  const evidence = (r: ModelReply): Passage[] | undefined => withDb(web?.searches ? web.passages : !searched && retained.length && (citedIn(r.say).some(has) || logsKept(r)) ? retained : undefined);
   // a follow-up that logs the food a kept source is about is checked against that source even when it names no [n]
   // (Codex, PR #176: "Log 100 g of that skyr" with a made-up 250 kcal kept its Apply button), unless he gave the
   // calories himself or the food database answered this turn
