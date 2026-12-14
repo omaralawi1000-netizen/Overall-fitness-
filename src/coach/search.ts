@@ -242,8 +242,11 @@ export function logBacked(a: { kcal: number; protein: number; amount: number; un
   const weighed = /^(?:g|ml)$/.test(a.unit);
   // a portion's weight in his words ("one 200 g portion") lets a per-100 g figure count for portions; without it a figure
   // given per weight is no figure for a piece or portion (Codex, PR #176)
-  const portionGrams = /(\d+(?:[.,]\d+)?)\s*(?:g|gram|grams|ml)\s+(?:portions?|servings?|pieces?|cups?|bowls?|skåle?|portion(?:er)?|stk\.?|styk(?:ker)?)(?![\p{L}])/iu.exec(o.said);
+  const portionGrams = /(\d+(?:[.,]\d+)?)\s*(g|gram|grams|ml)\s+(?:portions?|servings?|pieces?|cups?|bowls?|skåle?|portion(?:er)?|stk\.?|styk(?:ker)?)(?![\p{L}])/iu.exec(o.said);
   const pg = portionGrams ? Number(portionGrams[1].replace(',', '.')) : undefined;
+  // grams and ml stay apart: a figure per 100 ml backs no gram log, as foods are not all as dense as water (Codex round 35)
+  const fitsUnit = (u: Unit, want: string) => u === 'any' || u === (want === 'ml' ? 'ml' : 'g');
+  const pgUnit = portionGrams?.[2].toLowerCase() ?? '';
   // which food entry a figure belongs to, so one passage about two foods can't give skyr's protein and peanut butter's
   // calories (Codex round 34); his own words back any entry
   const from = (text: string) => {
@@ -253,11 +256,11 @@ export function logBacked(a: { kcal: number; protein: number; amount: number; un
     return (value: number, kind: Kind): Set<number> => (his(value, kind) ? ANY : new Set(pass.filter((x) => backs(x.kind, kind, true)).filter((x) => {
       // a figure given for a piece or portion with no weight ("One egg contains 72 kcal") is no figure for grams
       // (Codex round 33)
-      if (weighed) return (x.perWeight || servingsAt(text, x.at, 'piece') === undefined) && x.bases.some((b) => close((x.v * a.amount) / b, value));
+      if (weighed) return (x.perWeight || servingsAt(text, x.at, 'piece') === undefined) && x.bases.some((b, i) => fitsUnit(x.units[i], a.unit) && close((x.v * a.amount) / b, value));
       const count = servingsAt(text, x.at, a.unit);
       if (count === null) return false;
       if (count) return close((x.v * a.amount) / count, value);
-      if (x.perWeight) return pg !== undefined && x.bases.some((b) => close((x.v * a.amount * pg) / b, value));
+      if (x.perWeight) return pg !== undefined && x.bases.some((b, i) => fitsUnit(x.units[i], pgUnit) && close((x.v * a.amount * pg) / b, value));
       return close(x.v * a.amount, value);
     }).map((x) => entry(x.at))));
   };
@@ -389,42 +392,49 @@ const BASIS_BEFORE = /(?:per|pr\.?|pro|each|\/)\s*$/iu;
  * there is one ("500 g pot. 61 kcal per 100 g" is per 100 g, never per 500 g), else the page's "per" weights (a table
  * under a "per 100 g" heading), else every weight the page names (a "200 g pot: 122 kcal"), else 100 g.
  */
-function withBases(t: string): (ReturnType<typeof measured>[number] & { bases: number[]; perWeight?: boolean })[] {
+function withBases(t: string): (ReturnType<typeof measured>[number] & { bases: number[]; units: Unit[]; perWeight?: boolean })[] {
   const xs = measured(t);
   const weights = xs.filter((x) => x.kind === 'weight' && x.grams > 0);
   const isPer = (x: { at: number }) => BASIS_BEFORE.test(t.slice(Math.max(0, x.at - 12), x.at));
-  const pagePer = weights.filter(isPer).map((x) => x.grams);
-  const fallback = pagePer.length ? pagePer : weights.length ? weights.map((x) => x.grams) : [100];
+  const pagePer = weights.filter(isPer);
+  // with each basis its unit, so a figure per 100 ml never backs 100 g (Codex round 35); the 100 g nobody named fits either
+  const fall = pagePer.length ? pagePer : weights;
+  const fallback = fall.length ? fall.map((x) => x.grams) : [100];
+  const fallUnits: Unit[] = fall.length ? fall.map(unitOf) : ['any'];
   const ends = [...t.matchAll(/[!?\n]|(?<!\b(?:pr|ca))\.(?!\d)/giu)].map((m) => m.index!);
   const sentence = (at: number) => [Math.max(-1, ...ends.filter((e) => e < at)), Math.min(t.length, ...ends.filter((e) => e >= at))];
   const lineOf = (at: number) => [t.lastIndexOf('\n', at - 1), (t.indexOf('\n', at) + 1 || t.length + 1) - 1];
   return xs.map((x) => {
     const [a, b] = sentence(x.at);
-    const own = weights.filter((w) => w.at > a && w.at < b && isPer(w)).map((w) => w.grams);
-    if (own.length) return { ...x, bases: own, perWeight: true };
+    const own = weights.filter((w) => w.at > a && w.at < b && isPer(w));
+    if (own.length) return { ...x, bases: own.map((w) => w.grams), units: own.map(unitOf), perWeight: true };
     // a table row takes the basis of the heading above it, not every heading on the page: "per 100 g" rows can't be read
     // as the "per 200 g serving" rows further down (Codex, PR #176). A heading line with two columns keeps both.
     const above = weights.filter((w) => isPer(w) && w.at < x.at).at(-1);
     if (above) {
       const [s0, s1] = lineOf(above.at);
-      const heads = weights.filter((w) => isPer(w) && w.at > s0 && w.at < s1).map((w) => w.grams);
+      const hs = weights.filter((w) => isPer(w) && w.at > s0 && w.at < s1);
+      const heads = hs.map((w) => w.grams), hu = hs.map(unitOf);
       // columns: the row's n-th figure of a kind sits under the heading's n-th basis ("Per 100 g | per 30 g" over
       // "Energy | 61 kcal | 18.3 kcal"), so the first column can't be scaled as the second (Codex, PR #176)
       const [r0, r1] = lineOf(x.at);
       const col = xs.filter((y) => y.kind === x.kind && y.at > r0 && y.at < r1).indexOf(x);
-      return { ...x, bases: heads.length > 1 && col < heads.length ? [heads[col]] : heads, perWeight: true };
+      const one = heads.length > 1 && col < heads.length;
+      return { ...x, bases: one ? [heads[col]] : heads, units: one ? [hu[col]] : hu, perWeight: true };
     }
-    return { ...x, bases: fallback, perWeight: pagePer.length > 0 };
+    return { ...x, bases: fallback, units: fallUnits, perWeight: pagePer.length > 0 };
   }).flatMap((x) => (x.kind === 'kj' ? [x, { ...x, kind: 'kcal' as Kind, v: x.v / KJ_PER_KCAL }] : [x]));
 }
 /** a page that gives energy only in kJ still backs the kcal worked out from it (Codex, PR #176) */
 const KJ_PER_KCAL = 4.184;
+type Unit = 'g' | 'ml' | 'any';
+const unitOf = (w: { vol: boolean }): Unit => (w.vol ? 'ml' : 'g');
 
 /** a weight followed by a food's name is an amount the Coach suggests ("30 g peanut butter"), whatever the number; a bare
  *  "25 g." is not (Codex, PR #176) */
 const AMOUNT_OF_FOOD = /^\s*(?:g|grams?|ml)\s+(?:(?:of|af)\s+)?(?!(?:per|pr|pro|each|a|an|i|in)\b)\p{L}/iu;
 
-function measured(t: string): { n: number; v: number; kind: Kind; grams: number; amount: boolean; decimal: boolean; year: boolean; at: number }[] {
+function measured(t: string): { n: number; v: number; kind: Kind; grams: number; vol: boolean; amount: boolean; decimal: boolean; year: boolean; at: number }[] {
   return [...t.matchAll(/\d[\d.,]*/g)].flatMap((m) => {
     const [n] = numbersIn(m[0]);
     if (n === undefined) return [];
@@ -445,6 +455,6 @@ function measured(t: string): { n: number; v: number; kind: Kind; grams: number;
     const grams = per === 'kg' || per === 'l' ? n * 1000 : per === 'dl' ? n * 100 : per === 'mg' ? n / 1000 : per === 'µg' ? n / 1e6 : n;
     // v is what figures are compared by: a nutrient in grams whatever unit it came in ("10000 mg protein" is 10 g; Codex,
     // PR #176), anything else as written
-    return [{ n, v: kind.startsWith('n:') ? grams : n, kind, grams, amount: kind === 'weight' && (/^\s*(?:g|gram|ml)\b/iu.test(after) && n % 50 === 0 || AMOUNT_OF_FOOD.test(after)), decimal: /[.,]\d$/.test(m[0].replace(/[.,]$/, '')), year, at: m.index! }];
+    return [{ n, v: kind.startsWith('n:') ? grams : n, kind, grams, vol: /^\s*(?:ml|dl|l)(?!\p{L})/iu.test(after), amount: kind === 'weight' && (/^\s*(?:g|gram|ml)\b/iu.test(after) && n % 50 === 0 || AMOUNT_OF_FOOD.test(after)), decimal: /[.,]\d$/.test(m[0].replace(/[.,]$/, '')), year, at: m.index! }];
   });
 }

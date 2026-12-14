@@ -160,6 +160,12 @@ describe('every web figure is checked against the passages', () => {
     expect(logBacked({ kcal: 637, protein: 25, amount: 100, unit: 'g' }, two)).toBe(true);
     const proteinFirst = { said: '', sheet: [], passages: [{ n: 1, url: 'a', title: '', text: 'Skyr has 10 g protein per 100 g. Peanut butter has 25 g protein and 637 kcal per 100 g.' }] };
     expect(logBacked({ kcal: 637, protein: 10, amount: 100, unit: 'g' }, proteinFirst)).toBe(false);
+    // per 100 ml backs ml, never grams (Codex round 35)
+    const oil = { said: '', sheet: [], passages: [{ n: 1, url: 'a', title: '', text: 'Olive oil contains 824 kcal and 0 g protein per 100 ml.' }] };
+    expect(logBacked({ kcal: 824, protein: 0, amount: 100, unit: 'g' }, oil)).toBe(false);
+    expect(logBacked({ kcal: 824, protein: 0, amount: 100, unit: 'ml' }, oil)).toBe(true);
+    expect(logBacked({ kcal: 824, protein: 0, amount: 1, unit: 'portion' }, { ...oil, said: 'log one 100 g portion of olive oil' })).toBe(false);
+    expect(logBacked({ kcal: 824, protein: 0, amount: 1, unit: 'portion' }, { ...oil, said: 'log one 100 ml portion of olive oil' })).toBe(true);
     // energy given only in kJ backs the kcal worked out from it (Codex round 28)
     const kj = { said: '', sheet: [], passages: [{ n: 1, url: 'a', title: '', text: 'Skyr: 255 kJ and 10 g protein per 100 g.' }] };
     expect(logBacked({ kcal: 61, protein: 10, amount: 100, unit: 'g' }, kj)).toBe(true);
@@ -570,6 +576,28 @@ describe('a search turn through the send path', () => {
     const again = await send(f.e, talk, 'And the deload part?', { ...o, ask: replyAsk([async () => ({ say: 'A lighter week [1].', actions: [] })]) });
     if (!again.ok) throw new Error(again.error);
     expect(again.answer.web?.sources.map((p) => p.url)).toEqual(['https://a.dk/deload']);
+  });
+
+  it('a follow-up that searches again keeps the earlier source, numbered apart (Codex round 35)', async () => {
+    const f = await person();
+    const q: string[] = [];
+    const talk = newTalk();
+    const first = await send(f.e, talk, 'Look up the calories and protein in Arla Skyr naturel.', {
+      ask: replyAsk([async () => ({ say: 'Arla Skyr naturel has 61 kcal and 10 g protein per 100 g [1].', actions: [] })]),
+      now: f.c.now(), tz: TZ, lang: 'en', search: { searcher: searcher(q), coachLeft: () => 0 },
+    });
+    expect(first.ok).toBe(true);
+    const pb = async (x: string) => { q.push(x); return { passages: [{ n: 0, url: 'https://pb.dk', title: 'Peanut butter', text: 'Peanut butter: 637 kcal and 25 g protein per 100 g.' }], ms: 5 }; };
+    const r = await send(f.e, talk, 'Search peanut butter and compare it with that skyr.', {
+      ask: replyAsk([async (_req, turn) => { await turn!.search!.run('peanut butter nutrition'); return { say: 'Peanut butter has 637 kcal and 25 g protein per 100 g [2]. The skyr had 61 kcal and 10 g protein [1].', actions: [] }; }]),
+      now: f.c.now(), tz: TZ, lang: 'en', foods: async () => [], search: { searcher: pb, coachLeft: () => 0 },
+    });
+    if (!r.ok) throw new Error(r.error);
+    // the new page is [2], after the kept [1], in what the Coach reads
+    expect(r.answer.web?.passages.map((p) => [p.n, p.url])).toEqual([[2, 'https://pb.dk']]);
+    expect(r.answer.shown.text).toMatch(/61 kcal and 10 g protein/);
+    expect(r.answer.shown.text).toMatch(/637 kcal/);
+    expect(r.answer.web?.sources.map((p) => p.url)).toEqual(['https://pb.dk', 'https://www.arla.dk/skyr']);
   });
 
   it('a follow-up that names a kept source shows its link, with no new search (Codex, PR #176)', async () => {

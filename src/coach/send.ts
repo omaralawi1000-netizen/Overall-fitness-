@@ -154,6 +154,8 @@ export async function send(e: Engine, talk: Talk, text: string, o: SendOptions):
   // ── web search: his words ask, or the Coach may judge (the daily cap allows it) ──
   const asked = !!o.search && asksToSearch(text);
   const web: WebUse & { passages: Passage[] } | undefined = o.search && !refusesSearch(text) && (asked || o.search.coachLeft() > 0) ? { by: asked ? 'person' : 'coach', queries: [], searches: 0, sources: [], passages: [], leftOut: [] } : undefined;
+  const retained = talk.sources ?? [];
+  const keptMax = Math.max(0, ...retained.map((p) => p.n));
   const lang = searchLang(text, o.lang);
   // a search the Coach starts counts against the daily cap one by one: a turn never takes more than is left (Codex, PR #176)
   const coachAllowed = web && !asked ? o.search!.coachLeft() : Infinity;
@@ -209,7 +211,9 @@ export async function send(e: Engine, talk: Talk, text: string, o: SendOptions):
       if (newer?.passages.length) found = { ...found, passages: [...newer.passages, ...found.passages.filter((p) => !seen.has(p.url))].slice(0, SEARCH_LIMITS.urls * 2) };
     }
     if (found.error) web.failed = found.error;
-    const ps = found.passages.map((p) => ({ ...p, n: web.passages.length + 1 + found.passages.indexOf(p) }));
+    // numbered after the sources the talk kept, so a follow-up that searches again and also uses an earlier source can
+    // tell the two [1]s apart (Codex round 35)
+    const ps = found.passages.map((p) => ({ ...p, n: keptMax + web.passages.length + 1 + found.passages.indexOf(p) }));
     web.passages.push(...ps);
     return fence(ps.length ? renderPassages(ps) : `No results${found.error ? ` (${found.error})` : ''}.`, 'web');
   };
@@ -235,9 +239,8 @@ export async function send(e: Engine, talk: Talk, text: string, o: SendOptions):
   const opts = { voice: o.voice, rules: brainRules(brain), leanCards: brain.cards === 'lean' };
   let req = coachRequest(sheet, convo, opts);
 
-  // a [n] in the answer names this turn's passages, or, on a turn that didn't search, the sources the talk kept
-  const retained = talk.sources ?? [];
-  const pool = () => (web?.passages.length ? web.passages : retained);
+  // a [n] in the answer names this turn's passages or the sources the talk kept (numbered apart)
+  const pool = () => [...retained, ...(web?.passages ?? [])];
   const has = (n: number) => pool().some((p) => p.n === n);
   const cites = !!web || retained.length > 0;
   // a follow-up that cites the kept sources keeps their numbers, so the next answer's [1] is still the same page (Codex,
@@ -256,7 +259,7 @@ export async function send(e: Engine, talk: Talk, text: string, o: SendOptions):
     // and a sentence that says a change is done waits for the change to be checked and saved (Codex, PR #176)
     // the figures are checked against the same evidence as the finished answer: this turn's passages, or the kept sources
     // once the answer cites one (Codex, PR #176)
-    const ev = withDb(web?.searches ? web.passages : retained.length && citedIn(s).some(has) ? retained : undefined);
+    const ev = withDb(web?.searches ? [...retained, ...web.passages] : retained.length && citedIn(s).some(has) ? retained : undefined);
     const shown = sentences(s, false).filter((x) => !quotesWithheld(x, withheld) && !unbackedClaims(x, []).length && (!ev || !unsupportedNumbers(x, { passages: ev, said: text, sheet: nums }).length));
     if (shown.length) o.onSay!(cites ? renumberCites(shown.join(' '), has, keepNums()).text : shown.join(' '));
   });
@@ -282,7 +285,8 @@ export async function send(e: Engine, talk: Talk, text: string, o: SendOptions):
   let reply = first1.reply;
   // the evidence an answer's figures are checked against: this turn's passages when it searched (a search that found
   // nothing confirms nothing, Codex, PR #176), or the kept sources when a follow-up cites them (Codex, PR #176)
-  const evidence = (r: ModelReply): Passage[] | undefined => withDb(web?.searches ? web.passages : !searched && retained.length && (citedIn(r.say).some(has) || logsKept(r)) ? retained : undefined);
+  // a turn that searched again still holds the kept sources, so a comparison with an earlier figure keeps it (Codex round 35)
+  const evidence = (r: ModelReply): Passage[] | undefined => withDb(web?.searches ? [...retained, ...web.passages] : !searched && retained.length && (citedIn(r.say).some(has) || logsKept(r)) ? retained : undefined);
   // a follow-up that logs the food a kept source is about is checked against that source even when it names no [n]
   // (Codex, PR #176: "Log 100 g of that skyr" with a made-up 250 kcal kept its Apply button), unless he gave the
   // calories himself or the food database answered this turn
