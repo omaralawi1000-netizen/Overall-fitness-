@@ -28,9 +28,9 @@ describe('Coach history, review fixes', () => {
     const { k, m } = store();
     archive(k, run(100, 500)); // 400 on the phone
     const before = JSON.stringify(past(k));
-    const fail = { ...k, put: (key: string, v: unknown) => (key.includes('g1.1') ? false : k.put(key, v)) } as Kept;
+    const fail = { ...k, put: (key: string, v: unknown) => (/\.g[a-z0-9]+\.1$/.test(key) ? false : k.put(key, v)) } as Kept;
     expect(mergeIn(fail, run(0, 200), [])).toBeNull(); // says it failed, and gave the staged space back
-    expect([...m].filter(([key, v]) => key.includes('.g1.') && v !== '[]')).toEqual([]);
+    expect([...m].filter(([key, v]) => key.includes('.g') && v !== '[]')).toEqual([]);
     expect(JSON.stringify(past(k))).toBe(before);
     expect(mergeIn(k, run(0, 200), [])).toBe(100); // 100-199 are here already
     expect(past(k)).toHaveLength(500);
@@ -53,7 +53,7 @@ describe('Coach history, round 3', () => {
     const { k } = store();
     archive(k, run(0, 10));
     let once = true;
-    const racing: Kept = { get: k.get, put: (key, v) => { const r = k.put(key, v); if (once && key.includes('.g1.')) { once = false; archive(k, [msg(500)]); } return r; } };
+    const racing: Kept = { get: k.get, put: (key, v) => { const r = k.put(key, v); if (once && key.includes('.g')) { once = false; archive(k, [msg(500)]); } return r; } };
     expect(mergeIn(racing, run(100, 110), [])).toBeNull();
     expect(past(k).map((x) => x.id)).toEqual([...run(0, 10).map((x) => x.id), 'm500']);
     expect(mergeIn(k, run(100, 110), [])).toBe(10); // run again: fine
@@ -68,6 +68,17 @@ describe('Coach history, round 4', () => {
     const racing: Kept = { get: (key, d) => { const v = k.get(key, d); if (once && key.includes('.hist.0')) { once = false; archive(k, [msg(2)]); } return v; }, put: k.put };
     expect(mergeIn(racing, [msg(3)], [])).toBeNull();
     expect(past(k).map((x) => x.id)).toEqual(['m1', 'm2']);
+  });
+});
+
+describe('Coach history, round 5', () => {
+  it('two restores at once: one wins, the other cleans only its own chunks', () => {
+    const { k } = store();
+    archive(k, run(0, 5));
+    let inner = true;
+    const slow: Kept = { get: k.get, put: (key, v) => { const r = k.put(key, v); if (inner && key.includes('.g')) { inner = false; expect(mergeIn(k, run(100, 103), [])).toBe(3); } return r; } };
+    expect(mergeIn(slow, run(200, 202), [])).toBeNull(); // saw the first one finish, so it stops
+    expect(past(k).map((x) => x.id)).toEqual([...run(0, 5).map((x) => x.id), 'm100', 'm101', 'm102']);
   });
 });
 
