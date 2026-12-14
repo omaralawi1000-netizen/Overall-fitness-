@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { asksToSearch, keptText, logBacked, braveSearch, citedIn, queryFrom, refuseQuery, refusesSearch, renumberCites, siteOf, unsupportedNumbers, type Passage } from '../../src/coach/search';
 import { claudeAsk, partialSay } from '../../src/coach/claude-web';
-import { more, newTalk, send, type Ask, type TurnTools } from '../../src/coach/send';
+import { aboutKept, more, newTalk, send, type Ask, type TurnTools } from '../../src/coach/send';
 import { OFFER_LINES, REPLY_SCHEMA, withoutOfferLine, type ModelReply } from '../../src/coach/coach';
 import type { NewRecord } from '../../src/engine/plan';
 import { fresh, TZ } from '../engine/helpers';
@@ -271,6 +271,12 @@ describe('a search turn through the send path', () => {
     expect(logBacked({ kcal: 61, protein: 10, amount: 100, unit: 'g' }, pot)).toBe(true);
     expect(logBacked({ kcal: 305, protein: 50, amount: 500, unit: 'g' }, pot)).toBe(true);
     expect(unsupportedNumbers('100 g has 12.2 kcal and 2 g protein [1].', pot)).toEqual([12.2, 2]);
+    // a nutrient in mg is compared in grams, both ways (Codex, PR #176)
+    const mg = { passages: [{ n: 1, url: 'u', title: '', text: '61 kcal and 10000 mg protein per 100 g' }], said: '', sheet: [] };
+    expect(unsupportedNumbers('It has 10 g protein per 100 g [1].', mg)).toEqual([]);
+    expect(unsupportedNumbers('It has 12 g protein per 100 g [1].', mg)).toEqual([12]);
+    expect(logBacked({ kcal: 61, protein: 10, amount: 100, unit: 'g' }, mg)).toBe(true);
+    expect(unsupportedNumbers('It has 400 mg salt [1].', { ...mg, passages: [{ n: 1, url: 'u', title: '', text: 'Salt 0.4 g per 100 g' }] })).toEqual([]);
     expect(logBacked({ kcal: 92, protein: 15, amount: 150, unit: 'g' }, { ...pot, passages: [{ n: 1, url: 'u', title: '', text: 'Energi 61 kcal pr. 100 g, protein 10 g pr. 100 g' }] })).toBe(true);
     // a figure the page repeats can't crowd out the rest: ten sections naming 100 g, then the one line that matters
     const repeats = `${Array.from({ length: 10 }, (_, i) => `Section ${i}: ${'filler words here '.repeat(8)}per 100 g. `).join('')}Label: 61 kcal and 10 g protein per 100 g.`;
@@ -327,7 +333,25 @@ describe('a search turn through the send path', () => {
     });
     if (!oats.ok) throw new Error(oats.error);
     expect(oats.answer.shown.did.length).toBe(1);
+    // the kept source's food with a made-up figure and no [n] is checked anyway: no Apply, the figure left out (Codex, PR #176)
+    const made = await send(f.e, talk, 'Log 100 g of that skyr.', {
+      ask: replyAsk([async () => ({ say: 'Logged 100 g of that skyr: 250 kcal.', actions: [log('that skyr', 250, 10, 100)] })]),
+      now: f.c.now(), tz: TZ, lang: 'en', search: { searcher: searcher(q), coachLeft: () => 3 },
+    });
+    if (!made.ok) throw new Error(made.error);
+    expect(made.answer.shown.offers).toEqual([]);
+    expect(made.answer.shown.did).toEqual([]);
+    expect(made.answer.shown.text).not.toMatch(/250/);
     expect(q.length).toBe(1);
+  });
+
+  it('a food name is about a kept source only when every telling word is in its title or start', () => {
+    const kept = [{ n: 1, url: 'u', title: 'Arla Skyr Naturel 1 kg', text: 'Næringsindhold pr. 100 g' }];
+    expect(aboutKept('that skyr', kept)).toBe(true);
+    expect(aboutKept('Arla Skyr', kept)).toBe(true);
+    expect(aboutKept('Arla milk', kept)).toBe(false);
+    expect(aboutKept('2 eggs', kept)).toBe(false);
+    expect(aboutKept('it', kept)).toBe(false);
   });
 
   it('once Apply is tapped, the line saying nothing has changed yet goes (13 Dec preview run)', () => {

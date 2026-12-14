@@ -102,6 +102,16 @@ function backed(reply: ModelReply, passages: Passage[], said: string, sheet: num
   return { ...reply, actions: reply.actions.filter((a) => !bad(a)), ...(broken.length ? { brokenDo: [...(reply.brokenDo ?? []), ...broken] } : {}) };
 }
 
+/** whether a food's name is what a kept source is about: every telling word of it in the source's title or start
+ *  ("that skyr" and "Arla Skyr" for an Arla Skyr page, not "Arla milk" or "2 eggs") */
+const PLAIN = /^(?:that|this|the|it|of|a|an|some|same|and|with|den|det|de|denne|dette|samme|en|et|af|og|med|g|ml|gram|kg|naturel|natural|plain)$/;
+export function aboutKept(food: string, kept: Passage[]): boolean {
+  const words = [...food.toLowerCase().matchAll(/\p{L}{3,}/gu)].map((m) => m[0]).filter((w) => !PLAIN.test(w));
+  if (!words.length) return false;
+  const stem = (w: string) => (w.length > 5 ? w.slice(0, -2) : w);
+  return kept.some((p) => { const t = `${p.title} ${p.text.slice(0, 300)}`.toLowerCase(); return words.every((w) => t.includes(stem(w))); });
+}
+
 /** what the live checks need about one turn: the person's words, the snapshot's numbers, the cards in the prompt */
 const checkContext = (text: string, before: CoachTurn[], sheet: FactSheet) => ({
   personText: text, sheetNumbers: sheetNumbers(sheet),
@@ -237,7 +247,12 @@ export async function send(e: Engine, talk: Talk, text: string, o: SendOptions):
   let reply = first1.reply;
   // the evidence an answer's figures are checked against: this turn's passages when it searched (a search that found
   // nothing confirms nothing, Codex, PR #176), or the kept sources when a follow-up cites them (Codex, PR #176)
-  const evidence = (r: ModelReply): Passage[] | undefined => (web?.searches ? web.passages : !searched && retained.length && citedIn(r.say).some(has) ? retained : undefined);
+  const evidence = (r: ModelReply): Passage[] | undefined => (web?.searches ? web.passages : !searched && retained.length && (citedIn(r.say).some(has) || logsKept(r)) ? retained : undefined);
+  // a follow-up that logs the food a kept source is about is checked against that source even when it names no [n]
+  // (Codex, PR #176: "Log 100 g of that skyr" with a made-up 250 kcal kept its Apply button), unless he gave the
+  // calories himself or the food database answered this turn
+  const logsKept = (r: ModelReply) => !searched && !dbNotes.length && retained.length > 0 && r.actions.some((a) => a.name === 'log_food'
+    && !numbersIn(text).includes(a.kcal) && aboutKept(a.food, retained));
   // a follow-up that logs a food with the kept sources' figures is a web log even when it names no source (13 Dec
   // preview run 3: "log 150 g of it" was logged straight away), unless he gave the calories himself
   const keptLog = (r: ModelReply) => !searched && retained.length > 0 && r.actions.some((a) => a.name === 'log_food'

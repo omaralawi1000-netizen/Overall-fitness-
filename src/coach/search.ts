@@ -157,10 +157,10 @@ export function unsupportedNumbers(answer: string, o: { passages: Passage[]; sai
   };
   // every figure keeps what it measures, so a serving weight can't back calories or protein ("log 100 g" is no 100 kcal)
   const pass = o.passages.flatMap((p) => withBases(p.text));
-  const saidNums = [...measured(o.said), ...wordNumbers(o.said).map((n) => ({ n, kind: 'bare' as Kind }))];
-  const sheet = o.sheet.map((n) => ({ n, kind: 'bare' as Kind }));
+  const saidNums = [...measured(o.said), ...wordNumbers(o.said).map((n) => ({ n, v: n, kind: 'bare' as Kind }))];
+  const sheet = o.sheet.map((n) => ({ n, v: n, kind: 'bare' as Kind }));
   const said = saidNums.map((x) => x.n);
-  const found = measured(text).map((x) => ({ ...x, step: x.n < 1 ? 0.01 : x.decimal ? 0.1 : 1 }))
+  const found = measured(text).map((x) => ({ ...x, step: (x.n < 1 ? 0.01 : x.decimal ? 0.1 : 1) * (x.n ? x.v / x.n : 1) }))
     .filter((x) => (x.n > 1 || x.kind === 'kcal' || x.kind.startsWith('n:')) && !x.year);
   // an amount in kg or l counts in grams too ("log 1 kg" is 1,000 g)
   const single = [...said, ...measured(o.said).filter((x) => x.grams !== x.n).map((x) => x.grams), ...wordNumbers(text), ...found.filter((x) => x.amount).map((x) => x.n)].filter((k) => k > 0);
@@ -174,8 +174,8 @@ export function unsupportedNumbers(answer: string, o: { passages: Passage[]; sai
   const ok = new Set<(typeof found)[number]>();
   for (const x of found) {
     const base = [...pass.filter((b) => backs(b.kind, x.kind, true)), ...[...sheet, ...saidNums].map((b) => ({ ...b, bases }))].filter((b) => backs(b.kind, x.kind));
-    const scaled = base.flatMap((b) => counts.flatMap((k) => [b.n * k, b.n / k, ...b.bases.map((w) => (b.n * k) / w)]));
-    if (x.amount || base.some((b) => r(b.n) === r(x.n)) || near(x.n, x.step, scaled)) ok.add(x);
+    const scaled = base.flatMap((b) => counts.flatMap((k) => [b.v * k, b.v / k, ...b.bases.map((w) => (b.v * k) / w)]));
+    if (x.amount || base.some((b) => r(b.v) === r(x.v)) || near(x.v, x.step, scaled)) ok.add(x);
   }
   // a sum or a difference of two figures the answer shows, each already backed and measuring the same thing: twice, so
   // "215 − 40" can use a derived 40
@@ -183,8 +183,8 @@ export function unsupportedNumbers(answer: string, o: { passages: Passage[]; sai
     const shown = [...ok];
     for (const x of found) {
       if (ok.has(x)) continue;
-      const same = shown.filter((a) => joins(a.kind, x.kind)).map((a) => a.n);
-      if (same.some((a) => same.some((b) => a !== b && (Math.abs(a - b - x.n) <= x.step / 2 + 1e-9 || Math.abs(a + b - x.n) <= x.step / 2 + 1e-9)))) ok.add(x);
+      const same = shown.filter((a) => joins(a.kind, x.kind)).map((a) => a.v);
+      if (same.some((a) => same.some((b) => a !== b && (Math.abs(a - b - x.v) <= x.step / 2 + 1e-9 || Math.abs(a + b - x.v) <= x.step / 2 + 1e-9)))) ok.add(x);
     }
   }
   return [...new Set(found.filter((x) => !ok.has(x)).map((x) => x.n))];
@@ -201,8 +201,8 @@ export function logBacked(a: { kcal: number; protein: number; amount: number; un
   // each passage figure scales from the weight it is given for (withBases), so a "500 g pot" can't stand in for "per 100 g"
   const pass = o.passages.flatMap((p) => withBases(p.text));
   const said = measured(o.said);
-  const fits = (value: number, kind: Kind) => said.some((x) => x.n === value && backs(x.kind, kind))
-    || pass.filter((x) => backs(x.kind, kind, true)).some((x) => x.bases.some((b) => Math.abs((x.n * a.amount) / b - value) <= 0.5 + 1e-9));
+  const fits = (value: number, kind: Kind) => said.some((x) => x.v === value && backs(x.kind, kind))
+    || pass.filter((x) => backs(x.kind, kind, true)).some((x) => x.bases.some((b) => Math.abs((x.v * a.amount) / b - value) <= 0.5 + 1e-9));
   return fits(a.kcal, 'kcal') && fits(a.protein, 'n:protein');
 }
 
@@ -285,7 +285,7 @@ function withBases(t: string): (ReturnType<typeof measured>[number] & { bases: n
   });
 }
 
-function measured(t: string): { n: number; kind: Kind; grams: number; amount: boolean; decimal: boolean; year: boolean; at: number }[] {
+function measured(t: string): { n: number; v: number; kind: Kind; grams: number; amount: boolean; decimal: boolean; year: boolean; at: number }[] {
   return [...t.matchAll(/\d[\d.,]*/g)].flatMap((m) => {
     const [n] = numbersIn(m[0]);
     if (n === undefined) return [];
@@ -304,6 +304,8 @@ function measured(t: string): { n: number; kind: Kind; grams: number; amount: bo
     // a weight in grams or ml whatever unit it came in, so "per 1 kg" scales from 1,000 g (Codex, PR #176)
     const per = /^\s*(kg|l|dl|mg|µg)(?!\p{L})/iu.exec(after)?.[1].toLowerCase();
     const grams = per === 'kg' || per === 'l' ? n * 1000 : per === 'dl' ? n * 100 : per === 'mg' ? n / 1000 : per === 'µg' ? n / 1e6 : n;
-    return [{ n, kind, grams, amount: kind === 'weight' && /^\s*(?:g|gram|ml)\b/iu.test(after) && n % 50 === 0, decimal: /[.,]\d$/.test(m[0].replace(/[.,]$/, '')), year, at: m.index! }];
+    // v is what figures are compared by: a nutrient in grams whatever unit it came in ("10000 mg protein" is 10 g; Codex,
+    // PR #176), anything else as written
+    return [{ n, v: kind.startsWith('n:') ? grams : n, kind, grams, amount: kind === 'weight' && /^\s*(?:g|gram|ml)\b/iu.test(after) && n % 50 === 0, decimal: /[.,]\d$/.test(m[0].replace(/[.,]$/, '')), year, at: m.index! }];
   });
 }
