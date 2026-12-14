@@ -201,8 +201,8 @@ export function unsupportedNumbers(answer: string, o: { passages: Passage[]; sai
   const known = o.passages.flatMap((p) => datesIn(`${p.age ?? ''} ${p.text}`));
   const undated = datesIn(answer).filter((d) => known.some((k) => k.m === d.m && k.d === d.d && (!k.y || !d.y || k.y === d.y)))
     .reduceRight((t, d) => t.slice(0, d.at) + ' '.repeat(d.len) + t.slice(d.at + d.len), answer);
-  // a clock time ("at 7.30") is no figure, but a measurement in any unit stays: "50.00 mg" is a dose (Codex round 68)
-  const text = undated.replace(/\[\d{1,3}\]/g, ' ').replace(/(?<![\d.,])\d{1,2}[:.]\d{2}(?![\d.,]*\d)(?!\s*(?:mg|µg|μg|mcg|ug|g|grams?|ml|dl|cl|l|kg|kilos?|kcal|kj|kalorie\w*|calories|liters?|litres?|%)(?!\p{L}))/gu, ' ');
+  // a clock time ("at 7.30") is no figure, but a measurement in any unit, in any case, stays: "50.00 mg" or "50.00 MG" is a dose (Codex rounds 68 and 71)
+  const text = undated.replace(/\[\d{1,3}\]/g, ' ').replace(/(?<![\d.,])\d{1,2}[:.]\d{2}(?![\d.,]*\d)(?!\s*(?:mg|µg|μg|mcg|ug|g|grams?|ml|dl|cl|l|kg|kilos?|kcal|kj|kalorie\w*|calories|liters?|litres?|%)(?!\p{L}))/giu, ' ');
   const wordNumbers = (s: string) => {
     const words = [...s.toLowerCase().matchAll(/\p{L}+|\d+/gu)].map((m) => m[0]);
     const danish = (s.toLowerCase().match(DANISH_WORDS) ?? []).length >= 2;
