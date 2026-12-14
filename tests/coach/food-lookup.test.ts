@@ -144,6 +144,21 @@ describe('a food\'s figures come from the food database first (13 Dec)', () => {
       expect(asked).toEqual([{ offlineOnly: true }]);
     });
 
+    it('a retry still has the food the Coach looked up with its tool (Codex, PR #176)', async () => {
+      const f = await person();
+      const lasts: string[] = [];
+      let n = 0;
+      const ask: Ask = async (_m, req, _e, turn) => {
+        lasts.push(req.turns.at(-1)!.text);
+        if (n++ === 0) { await turn!.search!.run('Arla skyr protein per 100 g'); return { reply: { say: 'Your lifts are fine. Keep going.', actions: [] }, usd: 0.01, ms: 5 }; }
+        return { reply: { say: 'Sleep comes first tonight. Arla skyr has 11 g protein per 100 g, a fine snack.', actions: [] }, usd: 0.01, ms: 5 };
+      };
+      const r = await send(f.e, newTalk(), 'My knee hurts after squats. Is skyr a good snack before wrestling practice?', { now: f.c.now(), tz: TZ, lang: 'en', ask, foods: async () => SKYR, search: { searcher: async () => ({ passages: [], ms: 5 }), coachLeft: () => 3 } });
+      if (!r.ok) throw new Error(r.error);
+      expect(r.answer.retried).toBe(true);
+      expect(lasts[1]).toMatch(/AVEN FOOD DATABASE/);
+    });
+
     it('a turn that searched and also looked up a food keeps the database figures (Codex, PR #176)', async () => {
       const f = await person();
       const ask: Ask = async (_m, _req, _e, turn) => {

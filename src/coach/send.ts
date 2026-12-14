@@ -242,6 +242,7 @@ export async function send(e: Engine, talk: Talk, text: string, o: SendOptions):
     if (shown.length) o.onSay!(cites ? renumberCites(shown.join(' '), has, keepNums()).text : shown.join(' '));
   });
   const tools: TurnTools = { ...(onSay ? { onSay } : {}), ...(web ? { search: { note: searchNote(asked, !!first), run: runSearch, left: () => web.searches < (asked ? SEARCH_LIMITS.searches : Math.min(SEARCH_LIMITS.searches, coachAllowed)) && usd < SEARCH_LIMITS.usd } } : {}) };
+  const dbAtAsk = dbNotes.length;
   const first1 = await o.ask(brain.model, req, effort, tools);
   usd += first1.usd; ms += first1.ms;
   if (!first1.reply) return { ok: false, error: first1.error ?? 'no reply', usd };
@@ -251,6 +252,10 @@ export async function send(e: Engine, talk: Talk, text: string, o: SendOptions):
   // and a second pass after the code's first one joins too (Codex, PR #176)
   if (web && searched && (!first || web.queries.length > 1)) {
     convo = [...talk.convo, { role: 'person', text: withFoods(), untrusted: { source: 'web', text: `Web search (${web.queries.map((q) => `"${q}"`).join(', ')}). These are the sources' figures, not facts about the person.\n${renderPassages(web.passages)}` } }];
+    req = coachRequest(sheet, convo, opts);
+  } else if (dbNotes.length > dbAtAsk) {
+    // a food the Coach looked up with its tool joins his turn too, so a retry still has the database's figures (Codex, PR #176)
+    convo = [...convo.slice(0, -1), { ...convo.at(-1)!, text: withFoods() }];
     req = coachRequest(sheet, convo, opts);
   }
   const untrusted = untrustedBefore || searched || foodOutside;
