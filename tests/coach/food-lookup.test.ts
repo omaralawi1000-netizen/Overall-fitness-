@@ -281,3 +281,12 @@ describe('Codex round 51: a volume right on the number', () => {
     }
   });
 });
+
+describe('Codex round 52: a capital letter is no brand', () => {
+  it('"Protein bar" keeps its bar; "Snickers Hi Protein bar" drops it', () => {
+    expect(foodNameFrom('How many calories in a Protein bar?')).toBe('Protein bar');
+    expect(foodNameFrom('Calories in a Granola bar')).toBe('Granola bar');
+    expect(foodNameFrom('How many calories in a Snickers Hi Protein bar?')).toBe('Snickers Hi Protein');
+    expect(foodNameFrom('protein in a Snickers bar')).toBe('Snickers');
+  });
+});

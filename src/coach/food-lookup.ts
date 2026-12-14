@@ -36,6 +36,9 @@ const FILLER = new RegExp(`${W0}(?:please|can you|could you|kan du|vil du|search
 /** a kind of food right after a nutrient word: the word is part of the food's name ("protein bar") */
 const NAMES_FOOD = new RegExp(`^[\\s-]+(?:bars?|barer|powder|pulver|shakes?|drinks?|drik|pudding|budding|cookies?|chips|crisps|bites?|balls?|pancakes?|pandekager?|pasta|bread|brød|yogh?urt|milk|mælk|cereal|snack|free|fri)${W1}`, 'iu');
 
+/** words that make a kind of bar, not a brand: "Protein bar", "Granola bar" */
+const GENERIC_BAR = /^(?:protein|energy|energi|granola|cereal|müsli|muesli|chocolate|chokolade|nut|nuts|nødde|fruit|frugt|oat|oats|havre|candy|slik|snack|breakfast|morgenmad|fiber|fibre|keto|vegan|low|high|sugar|sukker)$/iu;
+
 const BAR_OF = new RegExp(`${W0}(?:(?:a|one|en|et|\\d+)\\s+)?bars?\\s+(?:of|af)${W1}`, 'giu');
 
 /** The food's name in his message or the Coach's query, minus the asking and nutrient words ("Arla Skyr"). */
@@ -51,8 +54,10 @@ export function foodNameFrom(text: string): string | undefined {
   const name = (after ?? sentence.replace(new RegExp(NUTRIENT.source, 'giu'), (m, at: number, all: string) => (NAMES_FOOD.test(all.slice(at + m.length)) ? m : ' '))).replace(BAR_OF, ' ').replace(FILLER, ' ')
     .replace(/(?<![\p{L}\p{N}_])\d+(?:[.,]\d+)?\s*(%|g|gram|kg|ml|cl|dl|l|stk)?(?![\p{L}\p{N}_])/giu, (m, unit) => (unit === '%' ? m : ' '))
     .replace(/[?!:;"“”()]|(?<!\d)[.,]|[.,](?!\d)/g, ' ').replace(/\s+/g, ' ').trim();
-  // a brand's "bar" is packaging ("Snickers Hi Protein bar"); a plain "protein bar" keeps it
-  const named = name.replace(/^(.*\p{Lu}.*?)\s+bars?$/u, '$1');
+  // a brand's "bar" is packaging ("Snickers Hi Protein bar"); a plain "protein bar" keeps it, capital or not: only a
+  // capitalised word that is no kind of food makes it a brand (Codex round 52)
+  const brand = (head: string) => head.split(/\s+/).some((w) => /^\p{Lu}/u.test(w) && !GENERIC_BAR.test(w));
+  const named = name.replace(/^(.*\p{Lu}.*?)\s+bars?$/u, (m, head: string) => (brand(head) ? head : m));
   return /\p{L}/u.test(named) && (named.match(/[\p{L}\p{N}]/gu) ?? []).length >= 3 ? named : undefined;
 }
 
