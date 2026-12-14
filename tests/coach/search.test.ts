@@ -133,6 +133,12 @@ describe('every web figure is checked against the passages', () => {
     expect(logBacked({ kcal: 122, protein: 20, amount: 200, unit: 'g' }, tables)).toBe(true);
     const columns = { said: '', sheet: [], passages: [{ n: 1, url: 'a', title: '', text: 'Per 100 g | per 30 g\nEnergy | 400 kcal | 120 kcal\nProtein | 20 g | 6 g' }] };
     expect(logBacked({ kcal: 400, protein: 20, amount: 100, unit: 'g' }, columns)).toBe(true);
+    // each column keeps its own basis: the 100 g column can't be read as per 30 g (Codex round 27)
+    const cols2 = { said: '', sheet: [], passages: [{ n: 1, url: 'a', title: '', text: 'Per 100 g | per 30 g\nEnergy | 61 kcal | 18.3 kcal\nProtein | 10 g | 3 g' }] };
+    expect(logBacked({ kcal: 203, protein: 33, amount: 100, unit: 'g' }, cols2)).toBe(false);
+    expect(logBacked({ kcal: 61, protein: 10, amount: 100, unit: 'g' }, cols2)).toBe(true);
+    expect(logBacked({ kcal: 18, protein: 3, amount: 30, unit: 'g' }, cols2)).toBe(true);
+    expect(unsupportedNumbers('That is 203 kcal for 100 g.', { ...cols2, said: '' })).toEqual([203]);
     // a portion or a piece: calories and protein from one page too (Codex round 24: skyr's protein with peanut butter's kcal)
     const twoFoods = { said: '', sheet: [], passages: [{ n: 1, url: 'a', title: '', text: 'Skyr: 61 kcal, 10 g protein per 100 g.' }, { n: 2, url: 'b', title: '', text: 'Peanut butter: 637 kcal, 25 g protein per 100 g.' }] };
     expect(logBacked({ kcal: 637, protein: 10, amount: 1, unit: 'portion' }, twoFoods)).toBe(false);

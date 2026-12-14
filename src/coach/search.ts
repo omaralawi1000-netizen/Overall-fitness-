@@ -328,7 +328,15 @@ function withBases(t: string): (ReturnType<typeof measured>[number] & { bases: n
     // a table row takes the basis of the heading above it, not every heading on the page: "per 100 g" rows can't be read
     // as the "per 200 g serving" rows further down (Codex, PR #176). A heading line with two columns keeps both.
     const above = weights.filter((w) => isPer(w) && w.at < x.at).at(-1);
-    if (above) { const [s0, s1] = lineOf(above.at); return { ...x, bases: weights.filter((w) => isPer(w) && w.at > s0 && w.at < s1).map((w) => w.grams) }; }
+    if (above) {
+      const [s0, s1] = lineOf(above.at);
+      const heads = weights.filter((w) => isPer(w) && w.at > s0 && w.at < s1).map((w) => w.grams);
+      // columns: the row's n-th figure of a kind sits under the heading's n-th basis ("Per 100 g | per 30 g" over
+      // "Energy | 61 kcal | 18.3 kcal"), so the first column can't be scaled as the second (Codex, PR #176)
+      const [r0, r1] = lineOf(x.at);
+      const col = xs.filter((y) => y.kind === x.kind && y.at > r0 && y.at < r1).indexOf(x);
+      return { ...x, bases: heads.length > 1 && col < heads.length ? [heads[col]] : heads };
+    }
     return { ...x, bases: fallback };
   });
 }

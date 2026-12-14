@@ -24,8 +24,12 @@ const NUTRIENT = new RegExp(`${W0}(?:protein|kcal|calories?|kalorie\\w*|energi|e
 /** a question about how much someone should eat, or what research says, is knowledge, not one food's label */
 const KNOWLEDGE = new RegExp(`${W0}(?:research|stud(?:y|ies)|evidence|meta-?analys\\w*|forskning\\w*|undersøgelse\\w*|per kg|pr\\.? kg|/kg|intake|indtag\\w*|should i|do i need|how much should|hvor meget skal|hvor meget bør|bør jeg|skal jeg|recommend\\w*|anbefal\\w*|timing|deficit|underskud|surplus|overskud|bulk\\w*|cut(?:ting)?|my (?:target|goal)s?|mit mål|mine mål)${W1}`, 'iu');
 
+/** a question about his own log ("How much protein have I eaten today?"): his fact sheet answers it, no food to look up.
+ *  Only when the sentence ends there, so "jeg har spist 200 g skyr, hvor meget protein er der i?" still looks skyr up */
+const OWN_LOG = new RegExp(`${W0}(?:(?:have|did)\\s+i|i(?:'ve|\\s+have)|har\\s+jeg|jeg\\s+har)\\s+(?:(?:had|got|get|eaten|eat|ate|logged|tracked|left|remaining|spist|fået|logget|indtaget|tilbage)\\s*)+(?:(?:so\\s+far|today|this\\s+week|yesterday|in\\s+total|indtil\\s+videre|i\\s+dag|i\\s+går|denne\\s+uge|i\\s+alt)\\s*)?(?=[.!?]|$)`, 'iu');
+
 /** Is this a question about a food's or product's own figures ("protein in Arla Skyr", "kalorier i en Snickers")? */
-export const asksFoodFigures = (text: string): boolean => NUTRIENT.test(text) && !KNOWLEDGE.test(text);
+export const asksFoodFigures = (text: string): boolean => NUTRIENT.test(text) && !KNOWLEDGE.test(text) && !OWN_LOG.test(text);
 
 const FILLER = new RegExp(`${W0}(?:please|can you|could you|kan du|vil du|search(?: for| up| online| the web)?|look (?:it |that |this )?up|look up|google(?: it)?|check online|find out|søg(?: efter| på nettet)?|slå (?:det |op |efter )?op|slå op|tjek|how much|how many|what(?:'s| is| are)?|is|are|was|er|hvor (?:meget|mange)|hvad|er der|is there|are there|does|do|has|have|har|indeholder|contain\\w*|the|a|an|en|et|in|i|of|af|for|per|pr\\.?|100 ?g|100 ?ml|gram|grams|g|ml|one|a single|one serving|serving|portion|tub|pot|pack|bæger|stk\\.?|piece|and|og|it|det)${W1}`, 'giu');
 

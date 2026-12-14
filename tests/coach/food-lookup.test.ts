@@ -14,6 +14,11 @@ describe('a food\'s figures come from the food database first (13 Dec)', () => {
     expect(asksFoodFigures('How much protein should I eat per kg?')).toBe(false);
     expect(asksFoodFigures('What does research say about creatine and sleep?')).toBe(false);
     expect(asksFoodFigures('What should I do on a deload week?')).toBe(false);
+    // his own log is his fact sheet's to answer, no lookup (Codex round 27); a food named after it still is one
+    for (const t of ['How much protein have I eaten today?', 'How many calories have I logged today?', 'Hvor meget protein har jeg spist i dag?', 'How many calories do I have left today?', 'how much protein did I get so far'])
+      expect(asksFoodFigures(t), t).toBe(false);
+    expect(asksFoodFigures('Jeg har spist 200 g skyr, hvor meget protein er der i skyr?')).toBe(true);
+    expect(asksFoodFigures('I have eaten a Snickers. How many calories are in a Snickers?')).toBe(true);
     expect(foodNameFrom('Look up the protein in Arla Skyr')).toBe('Arla Skyr');
     expect(foodNameFrom('How much protein is in Arla Skyr naturel?')).toBe('Arla Skyr naturel');
     expect(foodNameFrom('how many calories in a Snickers Hi Protein bar')).toBe('Snickers Hi Protein');
