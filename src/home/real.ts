@@ -143,7 +143,8 @@ export function realDay(all: AnyRecord[], nowMs: number, tz: string): Omit<Out, 
       // 00:10 are one habit (Codex)
       const gap = (a: number, b: number) => { const d = Math.abs(a - b) % 1440; return Math.min(d, 1440 - d); };
       const mins = logs.map((f) => minuteOfDay(f.at)).sort((a, b) => a - b);
-      const around = (m: number) => mins.filter((x) => gap(x, m) <= USUAL.near).length;
+      // counted in days, as the habit is judged: five snacks on one evening never outweigh one snack on four days (Codex)
+      const around = (m: number) => new Set(logs.filter((f) => gap(minuteOfDay(f.at), m) <= USUAL.near).map(dayOf)).size;
       const centre = mins.reduce((a, m) => (around(m) > around(a) ? m : a), mins[0]);
       const near = logs.filter((f) => gap(minuteOfDay(f.at), centre) <= USUAL.near);
       // the middle of that habit, measured across midnight from its centre

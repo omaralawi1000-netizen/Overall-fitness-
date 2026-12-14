@@ -29,6 +29,25 @@ export function honest<H extends Home>(h: H, l: Lang): H {
   return h.pill && !writes(h.pill.cmd) ? { ...h, pill: { ...h.pill, button: l === 'en' ? 'Open' : 'Åbn' } } : h;
 }
 
+/**
+ * What the screen does after a press. `refused`: a press his data refused; one this home already carried out (a double
+ * tap, which also finds the workout it started open) does nothing, anything else opens the screen where it can be done.
+ * `start`: Start brings the workout up, as Train's Start does (the reason to press it is to train), and its Undo sits in
+ * the note above it, since the home's pill is behind the workout; every other write stays on the home with Undo on the
+ * pill (DESIGN.md 9.3).
+ */
+export const afterPress = {
+  refused: (pressedHere: boolean): 'nothing' | 'open' => (pressedHere ? 'nothing' : 'open'),
+  undoIn: (c: Command): 'note' | 'pill' => (c.kind === 'start' ? 'note' : 'pill'),
+};
+
+/** The home's pill: 66 high, 16 above the tab bar (and above a minimised workout's bar). */
+export const PILL = { height: 66, above: 16 };
+/** The note (ui/Toast) sits 12 above the tab bar, plus a tab's dock and 10 more when it has one. */
+export const NOTE = { above: 12, dockGap: 10 };
+/** How much the home asks the note to rise (nav.setDock) so it stands 8 clear of the pill, never on it; 0 with no pill. */
+export const homeDock = (pill: boolean): number => (pill ? PILL.above + PILL.height + 8 - NOTE.above - NOTE.dockGap : 0);
+
 /** The action one press writes, decided from the records at the moment of the press. */
 export function writeFor(cmd: Command, all: AnyRecord[], nowMs: number, tz: string, usual: { slot: string; at: number }[] = []): Write {
   const records = all.filter((r) => !r.deleted);

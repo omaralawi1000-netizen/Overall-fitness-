@@ -23,10 +23,10 @@ import { setShownLang, useShownLang } from '../lang';
 import { occurrence, Presenter, type Pill, type Shown } from '../../home/present';
 import { springs } from '../../motion/tokens';
 import { mealDay, realDay, realRunning, todayLine } from '../../home/real';
-import { honest, writeFor, writes } from '../../home/write';
+import { afterPress, homeDock, honest, writeFor, writes } from '../../home/write';
 import { sayIfNotSaved } from '../data/db';
-import { go, openCoach, openFood, openYou, toast, useNav } from '../nav';
-import { useTrain } from '../screens/train/data';
+import { go, openCoach, openFood, openYou, setDock, toast, useNav } from '../nav';
+import { expandWorkout, useTrain } from '../screens/train/data';
 import { haptic } from '../ui/haptics';
 import { Icon } from '../ui/Icon';
 import { Press } from '../ui/Press';
@@ -146,6 +146,8 @@ export function Home() {
     setTimeout(() => land(name), Math.max(MELT_MS / 2, f.start + 250 + MELT_MS - Date.now()));
   }, [land]);
 
+  /** a Start waiting for earlier writes to land: a second tap meanwhile does nothing */
+  const starting = useRef(false);
   const press = useCallback((p: Pill, logged: boolean, undo?: string) => {
     const now = Date.now();
     // on his data: a set, a rest, today's planned workout or a usual meal is written through the engine as Train and
@@ -159,19 +161,35 @@ export function Home() {
       };
       const e = data.e;
       if (!e || !writes(p.cmd)) { open(); return; }
-      // decided from the records as they are now (a set ticked in Train a moment ago is never ticked again)
-      const w = writeFor(p.cmd, e.allRecords(), now, data.tz, day?.food.usual ?? []);
-      // a second tap on what this home just did: nothing; done elsewhere, or no longer fitting: the screen opens
-      if (!w.ok) { if (!(w.why === 'done' && presenter.current.pressed(p.cmd))) open(); return; }
-      // his data says it can happen (pressed here once, then taken back in Train or Food): free to press again (Codex)
-      presenter.current.release(p.cmd);
-      const txn = presenter.current.act(p, now);
-      if (!txn) return; // a second tap on the same set, rest, start or meal
-      const { id, result } = e.run({ ...w.action, source: 'tap' });
-      sayIfNotSaved(e, id, result, w.action.label);
-      undos.current.set(txn, { action: id, kind: p.cmd.kind });
-      haptic.tap();
-      setMs(now);
+      const write = (at: number) => {
+        // decided from the records as they are now (a set ticked in Train a moment ago is never ticked again)
+        const w = writeFor(p.cmd, e.allRecords(), at, data.tz, day?.food.usual ?? []);
+        // a second tap on what this home just did: nothing; done elsewhere, or no longer fitting: the screen opens
+        if (!w.ok) { if (afterPress.refused(presenter.current.pressed(p.cmd)) === 'open') open(); return; }
+        // his data says it can happen (pressed here once, then taken back in Train or Food): free to press again (Codex)
+        presenter.current.release(p.cmd);
+        const txn = presenter.current.act(p, at);
+        if (!txn) return; // a second tap on the same set, rest, start or meal
+        const { id, result } = e.run({ ...w.action, source: 'tap' });
+        sayIfNotSaved(e, id, result, w.action.label);
+        undos.current.set(txn, { action: id, kind: p.cmd.kind });
+        haptic.tap();
+        setMs(at);
+        if (afterPress.undoIn(p.cmd) === 'note') {
+          // the workout comes up over the home; its Undo goes with it, in the note above everything
+          setTimeout(expandWorkout, 0);
+          toast(lang === 'en' ? `Started ${p.title}` : `${p.title} er startet`, () => doUndo(txn), lang === 'en' ? 'Undo' : 'Fortryd', { key: id });
+        }
+      };
+      // Start waits for writes still on their way, as Train's Start does: an Undo bringing a thrown-away workout back
+      // isn't in memory until it lands, and two open workouts must never happen (Codex)
+      if (p.cmd.kind === 'start') {
+        if (starting.current) return;
+        starting.current = true;
+        void e.settle().then(() => write(Date.now())).finally(() => { starting.current = false; });
+        return;
+      }
+      write(now);
       return;
     }
     if (logged && undo) { doUndo(undo); return; }
@@ -271,6 +289,9 @@ function Page({ shown, undoKind, lang, world, clock, ms, flying, placesRef, onPl
 
   // the frost reaches as high as the pill needs; without a pill it sits lower
   const hasPill = !!shown.pill && !flying;
+  // every note the home raises (Undo, a failed save, a workout thrown away) stands above the pill, never on it
+  useEffect(() => { setDock('home', homeDock(hasPill)); }, [hasPill]);
+  useEffect(() => () => setDock('home', 0), []);
   // a minimised workout's bar sits above the tab bar: the pill rises over it and the frost reaches as much higher
   const frostY = (hasPill ? FROST.pill[tone] : FROST.pill[tone] + FROST.none) / FRAME_H - (hasPill ? mini / height : 0);
   useEffect(() => { if (up) placesRef.current?.frost(frostY); }, [up, frostY, placesRef]);

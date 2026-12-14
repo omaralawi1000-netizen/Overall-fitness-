@@ -209,6 +209,13 @@ describe('the home on his own data', () => {
     expect(realFacts([mid, ...snacks], at(17, 10), TZ).food.usual).toMatchObject([{ slot: 'snack', timesIn14Days: 4 }]);
   });
 
+  it('a habit is counted in days: five snacks on one evening never hide a snack eaten at noon on four days', () => {
+    const mid = { ...settings, dayStartHour: 0 } as AnyRecord;
+    const noon = [3, 6, 9, 12].map((d, i) => food(`sn${i}`, at(d, 12), 'snack', 'Skyr', 20));
+    const evening = [0, 5, 10, 15, 20].map((m, i) => food(`se${i}`, at(13, 20, m), 'snack', 'Skyr', 20));
+    expect(realFacts([mid, ...noon, ...evening], at(17, 10), TZ).food.usual).toMatchObject([{ slot: 'snack', at: 12 * 60, timesIn14Days: 4 }]);
+  });
+
   it('before his day-start hour no goal is claimed: the total is still the day before, the next meal may be the new day', () => {
     expect(realFacts([settings, food('e', at(17, 20), 'dinner', 'Chicken', 140)], at(18, 3, 45), TZ).food.proteinGoal).toBeUndefined();
     expect(realFacts([settings], at(18, 4, 15), TZ).food.proteinGoal).toBe(160);

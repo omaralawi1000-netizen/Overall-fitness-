@@ -3,11 +3,11 @@
 import { describe, expect, it } from 'vitest';
 import type { NewRecord } from '../../src/engine/plan';
 import type { FoodLog, Session, WorkSet } from '../../src/engine/model';
-import { openDrafts } from '../../src/engine/workout';
+import { discardSession, openDrafts } from '../../src/engine/workout';
 import { realFacts } from '../../src/home/real';
 import { home, type Facts } from '../../src/home/story';
 import { Presenter } from '../../src/home/present';
-import { honest, writeFor, type Write } from '../../src/home/write';
+import { afterPress, homeDock, honest, NOTE, PILL, writeFor, type Write } from '../../src/home/write';
 
 const action = (w: Write) => { if (!w.ok) throw new Error(w.why); return w.action; };
 import { fresh, TZ } from '../engine/helpers';
@@ -55,6 +55,40 @@ describe('the home writes his real data', () => {
     await f.e.undo(r.action!.id);
     expect(openDrafts(f.e.allRecords())).toEqual([]);
     expect(writeFor(cmd, f.e.allRecords(), t, TZ).ok).toBe(true);
+  });
+
+  it('a Start tapped while an Undo is still bringing a thrown-away workout back waits for it: never two workouts', async () => {
+    const f = await day();
+    const t = at(2, 10);
+    const cmd = story(f, t).pill!.cmd;
+    const started = await f.e.commit(action(writeFor(cmd, f.e.allRecords(), t, TZ)));
+    const s = openDrafts(f.e.allRecords())[0] as Session;
+    const thrown = await f.e.commit({ type: 'session.discard', label: 'thrown', ops: discardSession(s, t + 60_000) });
+    expect(started.status).toBe('saved');
+    // the Undo is on its way; the home settles first, as Train's Start does, then decides
+    void f.e.undo(thrown.action!.id);
+    await f.e.settle();
+    expect(writeFor(cmd, f.e.allRecords(), t + 120_000, TZ)).toEqual({ ok: false, why: 'busy' });
+  });
+
+  it('Start through a whole workout, end to end on the engine: Start, Done, Skip, Done, then every Undo in turn', async () => {
+    const f = await day();
+    const ids: string[] = [];
+    const step = async (ms: number, button: string) => {
+      const { h, result } = await press(f, ms);
+      expect(h.pill!.button).toBe(button);
+      expect(result!.status).toBe('saved');
+      ids.push(result!.action!.id);
+    };
+    await step(at(2, 10), 'Start');
+    await step(at(2, 10, 2), 'Done');
+    await step(at(2, 10, 3), 'Skip');
+    await step(at(2, 10, 5), 'Done');
+    const sets = () => (f.e.allRecords().filter((r) => r.kind === 'set' && !r.deleted) as WorkSet[]).filter((x) => x.done).length;
+    expect(sets()).toBe(2);
+    for (const id of ids.reverse()) expect((await f.e.undo(id)).status).toBe('saved');
+    expect(sets()).toBe(0);
+    expect(openDrafts(f.e.allRecords())).toEqual([]);
   });
 
   it('a Start left on the screen past midnight writes nothing: the day it named is over', async () => {
@@ -162,5 +196,28 @@ describe('the home writes his real data', () => {
     expect(honest(pill({ kind: 'end', workoutId: 'w' }, 'End'), 'da').pill!.button).toBe('Åbn');
     expect(honest(pill({ kind: 'open', workoutId: 'w' }, 'Open'), 'en').pill!.button).toBe('Open');
     expect(honest(pill({ kind: 'logMeal', day: 0, slot: 'lunch', meal: 'x', portion: '', protein: 1 }, 'Log'), 'en').pill!.button).toBe('Open');
+  });
+});
+
+describe('after a press', () => {
+  it('a press this home just carried out does nothing when tapped again; a press refused for another reason opens the screen', () => {
+    expect(afterPress.refused(true)).toBe('nothing');
+    expect(afterPress.refused(false)).toBe('open');
+  });
+
+  it("Start's Undo goes with the workout it brings up; Done, Skip and Log keep theirs on the pill", () => {
+    expect(afterPress.undoIn({ kind: 'start', sessionId: 'plan:2026-11-02:r-push' } as never)).toBe('note');
+    for (const kind of ['doneSet', 'skipRest', 'logMeal']) expect(afterPress.undoIn({ kind } as never)).toBe('pill');
+  });
+
+  it('a note never covers the pill, with or without a minimised workout under it', () => {
+    for (const mini of [0, 64]) {
+      const pillTop = PILL.above + PILL.height + mini;
+      const dock = homeDock(true);
+      // ui/Toast: 12 above the tab bar, plus the dock and 10 when there is one, plus the minimised bar
+      const noteBottom = NOTE.above + (dock ? dock + NOTE.dockGap : 0) + mini;
+      expect(noteBottom - pillTop).toBe(8);
+    }
+    expect(homeDock(false)).toBe(0);
   });
 });

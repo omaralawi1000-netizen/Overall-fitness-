@@ -172,10 +172,18 @@ Rules behind the table:
   from its routine), **Done** (the set it showed, with the numbers it showed, resuming a paused workout as Train does),
   **Skip** (the rest it showed) and **Log** (his usual meal copied as he last logged it, on the day that meal counts on).
   Every other pill (a sport day, End, a paused workout) only opens Train or Food, so its button reads **Open** / **Åbn**.
+- **Start brings the workout up** (14 Dec, phone test: the home's Undo was out of reach behind the workout). The reason
+  to press Start is to train, so it opens the workout as Train's Start does, and its Undo travels with it: the note
+  above everything says "Started Push · Undo" for its usual time. Done, Skip and Log keep the person on the home, with
+  Undo on the pill. Start waits for writes still on their way (an Undo bringing a thrown-away workout back) before it
+  decides, so two workouts are never open.
+- **Two things never overlap.** Every note the home raises (an Undo, a failed save, "Workout thrown away") stands 8 dp
+  above the pill, and above a minimised workout's bar when it shows; with no pill it sits in its usual place.
 - **A press is decided at the press.** It reads his records as they are then, never what the pill showed a minute ago.
   It writes nothing when its thing has already happened (the set ticked in Train, the meal logged in Food, a second tap)
   or no longer fits (the rest ended, the day turned, another workout is open, a weighed lift with no load known yet);
-  the tap then opens the screen instead. A press taken back in Train or Food is free to press again.
+  the tap then opens the screen instead, unless this home did it a moment ago (a double tap does nothing, it never
+  jumps away from the Undo). A press taken back in Train or Food is free to press again.
   One press is one engine write, so a killed app leaves it whole or not at all; a write that fails is said with Try
   again; an Undo the engine can't take back is said, never silent. Everything is on the phone, so being offline changes
   nothing.
