@@ -59,6 +59,8 @@ export interface Answer {
   ms: number;
   /** the turn searched the web: what for, and the sources the answer named */
   web?: WebUse;
+  /** the food database entries the Coach read this turn, as it read them: a thumbs-down replays the turn from them (Codex round 49) */
+  foods?: string[];
 }
 export type Sent = { ok: true; answer: Answer } | { ok: false; error: string; usd: number };
 
@@ -357,7 +359,7 @@ export async function send(e: Engine, talk: Talk, text: string, o: SendOptions):
   const webOut: WebUse | undefined = web && web.searches ? { by: web.by, queries: web.queries, searches: web.searches, sources: web.sources, leftOut: web.leftOut, passages: withDb([...retained, ...web.passages])!, ...(web.failed ? { failed: web.failed } : {}) }
     // its passages are the kept sources, so More checks its figures against them (Codex, PR #176)
     : !searched && cited.length ? { by: 'coach', queries: [], searches: 0, sources: cited, leftOut: [], passages: withDb(retained)! } : undefined;
-  return { ok: true, answer: { shown, tier, model: brain.model, sheet, slips: g.slips.map((s) => s.id), retried: g.retried, fellBack: g.fellBack, usd, ms, ...(webOut ? { web: webOut } : {}) } };
+  return { ok: true, answer: { shown, tier, model: brain.model, sheet, slips: g.slips.map((s) => s.id), retried: g.retried, fellBack: g.fellBack, usd, ms, ...(webOut ? { web: webOut } : {}), ...(dbNotes.length ? { foods: [...dbNotes] } : {}) } };
 }
 
 /**

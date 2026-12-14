@@ -982,6 +982,18 @@ describe('a search turn through the send path', () => {
     expect(r.answer.shown.offers).toHaveLength(1);
     expect(r.answer.shown.text).toMatch(/^One shake has 10 g protein \[1\]\. I haven't changed anything yet\. Tap the button below/);
   });
+  it('a false "Logged" in its own paragraph goes without the backed answer above it (Codex round 49)', async () => {
+    const f = await person();
+    const r = await send(f.e, newTalk(), 'Look up Arla skyr nutrition and log 100 g.', {
+      ask: replyAsk([async (_r, turn) => { await turn!.search!.run('Arla skyr nutrition'); return { say: 'Skyr has 61 kcal and 10 g protein per 100 g [1].\n\nLogged 100 g of skyr.', actions: [{ how: 'do', name: 'log_food', food: 'Arla skyr', amount: 100, unit: 'g', kcal: 61, protein: 10 }] }; }]),
+      now: f.c.now(), tz: TZ, lang: 'en', search: { searcher: searcher([]), coachLeft: () => 0 },
+    });
+    if (!r.ok) throw new Error(r.error);
+    expect(r.answer.shown.offers).toHaveLength(1);
+    expect(r.answer.shown.text).toMatch(/^Skyr has 61 kcal and 10 g protein per 100 g \[1\]\. I haven't changed anything yet/);
+    expect(r.answer.shown.text).not.toMatch(/Logged/);
+    expect(r.answer.web?.sources.map((x) => x.n)).toEqual([1]);
+  });
 });
 
 describe('the relay (tools/search-relay/worker.js)', () => {

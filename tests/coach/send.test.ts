@@ -314,5 +314,9 @@ describe('thumbs', () => {
     const web = { queries: ['arla skyr protein'], passages: [{ n: 1, url: 'https://arla.dk', title: 'Skyr', text: '10 g protein per 100 g' }] };
     expect(toCase({ ...r('x2', 'down'), web })).toMatchObject({ web });
     expect(toCase(r('x3', 'down'))).not.toHaveProperty('web');
+    // a database-backed answer keeps the entry the Coach read (Codex round 49)
+    const foods = ['AVEN FOOD DATABASE for "Arla skyr": Arla skyr, per 100 g: 65 kcal, 11 g protein'];
+    expect(toCase({ ...r('x4', 'down'), foods })).toMatchObject({ foods });
+    expect(toCase(r('x5', 'down'))).not.toHaveProperty('foods');
   });
 });

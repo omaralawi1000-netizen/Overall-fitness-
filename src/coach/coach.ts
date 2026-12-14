@@ -272,9 +272,11 @@ export function unbackedClaims(say: string, did: Proposal['name'][]): string[] {
   return CLAIMS.filter(([re, kinds]) => re.test(say) && !kinds.some((k) => did.includes(k))).map(([re]) => say.match(re)![0].trim());
 }
 
-/** the answer without its sentences that claim a change nothing backs */
+/** the answer without its sentences that claim a change nothing backs; paragraphs are cut apart first, so a claim in its own
+ * paragraph never takes the backed text above it along (Codex round 49) */
 const withoutClaims = (say: string, did: Proposal['name'][]): string =>
-  say.split(/(?<=[.!?…])[ \t]+/u).filter((x) => !unbackedClaims(x, did).length && !unbackedClaims(`. ${x}`, did).length).join(' ').trim();
+  say.split(/\n+/).map((line) => line.split(/(?<=[.!?…])[ \t]+/u).filter((x) => !unbackedClaims(x, did).length && !unbackedClaims(`. ${x}`, did).length).join(' ').trim())
+    .filter(Boolean).join('\n\n').trim();
 
 /**
  * The unit of a correction whose whole message is the amount ("it was 150 g", "actually 300 ml", "nej, 2 dl"). Only then:
@@ -394,7 +396,7 @@ export async function finishTurn(e: Engine, reply: ModelReply, ctx: { personText
   // with outside text the answer itself is what the person came for (a searched figure): keep it, minus the false claims
   const kept = notYet && ctx.untrusted ? withoutClaims(reply.say, did.map((d) => d.name)) : '';
   const text = !failed.length
-    ? (notYet ? (kept ? `${kept} ${notYetLine}` : notYetLine) : reply.say)
+    ? (notYet ? (kept ? `${kept}${kept.includes('\n') ? '\n\n' : ' '}${notYetLine}` : notYetLine) : reply.say)
     : couldNot(failed, did.length > 0, ctx.lang);
   const doneLine = didLines(did, ctx.lang);
   const chips = (reply.sources ?? []).map((id) => KNOWLEDGE.find((g) => g.id === id)!).map((g) => ({ id: g.id, topic: g.topic, titles: g.sources.map((x) => `${x.title}, ${x.year}`) }));

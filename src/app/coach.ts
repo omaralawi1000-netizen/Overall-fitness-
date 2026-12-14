@@ -103,6 +103,8 @@ interface Shown2 {
   thumb?: 'up' | 'down';
   /** what the answer looked up: the queries and the sources it named, by their number in the text */
   web?: { q: string[]; src: { n: number; url: string }[]; p?: Passage[]; lo?: number[] };
+  /** the food database entries the answer read (for a thumbs-down) */
+  fd?: string[];
 }
 interface Msg { id: string; role: 'me' | 'co'; text: string; at: number; a?: Shown2 }
 let talk: Talk = get<Talk>(K.talk, newTalk());
@@ -118,8 +120,8 @@ const same = (x: unknown, y: unknown): boolean => {
 const keep = () => {
   const cut = msgs.length - 80;
   if (cut > 0) { msgs.slice(0, cut).forEach((m) => log.querySelector(`[data-id="${m.id}"]`)?.remove()); msgs = msgs.slice(cut); }
-  // the web passages behind an answer (for a thumbs-down) are kept on the 20 newest messages only: storage stays small
-  msgs.slice(0, -20).forEach((m) => { if (m.a?.web?.p) delete m.a.web.p; });
+  // the web passages and food entries behind an answer (for a thumbs-down) are kept on the 20 newest messages only: storage stays small
+  msgs.slice(0, -20).forEach((m) => { if (m.a?.web?.p) delete m.a.web.p; if (m.a?.fd) delete m.a.fd; });
   put(K.talk, talk); put(K.msgs, msgs);
 };
 
@@ -333,6 +335,7 @@ async function talkTo(text: string, again?: HTMLElement) {
     ...(a.shown.sources?.length ? { sources: a.shown.sources.map((s) => s.topic) } : {}),
     slips: a.slips, retried: a.retried, fellBack: a.fellBack, usd: a.usd, ms: a.ms,
     ...(a.web ? { web: { q: a.web.queries, src: a.web.sources.map((p) => ({ n: p.n, url: p.url })), p: a.web.passages, ...(a.web.leftOut.length ? { lo: a.web.leftOut } : {}) } } : {}),
+    ...(a.foods?.length ? { fd: a.foods } : {}),
   } };
   const prev = last?.id;
   last = { id: m.id, answer: a };
@@ -402,7 +405,7 @@ log.addEventListener('click', async (ev) => {
 function saveRating(m: Msg, thumb: 'up' | 'down', note?: string) {
   const a = m.a!;
   const r: Rating = { id: m.id, at: m.at, thumb, ...(note ? { note } : {}), lang: LANG, tier: a.tier, model: a.model, earlier: a.earlier, said: a.said, answer: m.text,
-    did: a.did.map((d) => d.label), offered: a.offer ? [a.offer.label] : [], ...(a.more ? { more: a.more } : {}), slips: a.slips, retried: a.retried, fellBack: a.fellBack, facts: a.facts, usd: a.usd, ms: a.ms, ...(a.web?.p ? { web: { queries: a.web.q, passages: a.web.p } } : {}) };
+    did: a.did.map((d) => d.label), offered: a.offer ? [a.offer.label] : [], ...(a.more ? { more: a.more } : {}), slips: a.slips, retried: a.retried, fellBack: a.fellBack, facts: a.facts, usd: a.usd, ms: a.ms, ...(a.web?.p ? { web: { queries: a.web.q, passages: a.web.p } } : {}), ...(a.fd?.length ? { foods: a.fd } : {}) };
   put(FEEDBACK_KEY, rate(get<Rating[]>(FEEDBACK_KEY, []), r));
   paintSheet();
 }

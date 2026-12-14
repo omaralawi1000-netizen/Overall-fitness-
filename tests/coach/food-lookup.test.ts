@@ -87,6 +87,8 @@ describe('a food\'s figures come from the food database first (13 Dec)', () => {
       if (!r.ok) throw new Error(r.error);
       expect(web).toEqual([]);
       expect(r.answer.web).toBeUndefined();
+      // the database entry the Coach read stays with the answer, so a thumbs-down can replay it (Codex round 49)
+      expect(r.answer.foods?.[0]).toMatch(/AVEN FOOD DATABASE for "Arla Skyr"[\s\S]*65 kcal, 11 g protein/);
       expect(seen[0]).toMatch(/AVEN FOOD DATABASE for "Arla Skyr"[\s\S]*Arla skyr \(Open Food Facts, offline pack\), per 100 g: 65 kcal, 11 g protein/);
       expect(r.answer.shown.text).toBe('Arla skyr has 11 g protein and 65 kcal per 100 g (food database).');
       const log = await send(f.e, talk, 'log 150 g of it', { ...o, ask: asks([() => ({ say: 'Logged 150 g of Arla skyr.', actions: [{ how: 'do', name: 'log_food', food: 'Arla skyr', amount: 150, unit: 'g', kcal: 98, protein: 16.5 }] })], seen) });

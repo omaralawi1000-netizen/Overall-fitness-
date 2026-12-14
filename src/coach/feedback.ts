@@ -35,6 +35,8 @@ export interface Rating {
   facts: string;
   /** a searched answer: its queries and every passage the Coach read, numbered as it read them (Codex, PR #176) */
   web?: { queries: string[]; passages: Passage[] };
+  /** the food database entries the Coach read for this answer (Codex round 49) */
+  foods?: string[];
   usd: number;
   ms: number;
 }
@@ -68,6 +70,7 @@ export function toCase(r: Rating) {
     earlierAnswers: r.earlier.filter((t) => t.role === 'coach').map((t) => t.text),
     facts: r.facts,
     ...(r.web ? { web: r.web } : {}),
+    ...(r.foods?.length ? { foods: r.foods } : {}),
     rejectedAnswer: r.answer,
     whyBad: r.note ?? '',
     mustHave: [] as string[],
