@@ -19,7 +19,7 @@ import { newId } from '../engine/util';
 
 // ── storage (a2: only, every read and write guarded) ──
 const get = <T>(k: string, d: T): T => { try { const v = localStorage.getItem(k); return v === null ? d : (JSON.parse(v) as T); } catch { return d; } };
-const put = (k: string, v: unknown) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* full or blocked: the talk still works this session */ } };
+const put = (k: string, v: unknown): boolean => { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { return false; /* full or blocked: the talk still works this session */ } };
 /** the language is shared with the app's own page, which keeps it as plain text ('da' / 'en'), not JSON */
 const langPick = (): string => { try { return localStorage.getItem('a2:lang') ?? ''; } catch { return ''; } };
 const K = { key: 'a2:coach.key', aven: 'a2:coach.aven' };
