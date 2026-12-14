@@ -114,7 +114,7 @@ export interface Jobs {
   /** start a workout: from a routine, or an empty one */
   startWorkout: (routineId?: string) => void;
   /** open food logging, into a meal when one is given */
-  openFood: (meal?: string) => void;
+  openFood: (meal?: string, day?: string) => void;
   /** log today's weight */
   weighIn: () => void;
   /** open You (profile, goals, units, backup, settings) on top of the tab that shows */
@@ -127,7 +127,7 @@ export function provide(j: Partial<Jobs>): () => void {
   return () => { for (const k of Object.keys(j) as (keyof Jobs)[]) if (jobs[k] === j[k]) delete jobs[k]; };
 }
 export const startWorkout = (routineId?: string) => { if (jobs.startWorkout) jobs.startWorkout(routineId); else go('train'); };
-export const openFood = (meal?: string) => { go('food'); jobs.openFood?.(meal); };
+export const openFood = (meal?: string, day?: string) => { go('food'); jobs.openFood?.(meal, day); };
 export const openYou = () => jobs.openYou?.();
 export const weighIn = () => { if (jobs.weighIn) jobs.weighIn(); else openYou(); };
 /** The Coach over everything; `line` (the home's line he tapped) opens the talk in the Coach's words. */

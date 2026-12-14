@@ -54,6 +54,17 @@ export function todayLine(ms: number, l: 'en' | 'da'): string {
 /** Everything the home reads from his data at `nowMs`. */
 export const realFacts = (all: AnyRecord[], nowMs: number, tz: string): Out => ({ ...realDay(all, nowMs, tz), running: realRunning(all, nowMs) });
 
+/** The athlete day a meal button on the home belongs to, for the food sheet: undefined when it is today's (logged now),
+ *  else that day, so tomorrow's 00:15 snack is logged on tomorrow and not on today (Codex). `day` is story.ts's
+ *  calendar day number; a usual meal before the day-start hour counts on the day before, as in realDay. */
+export function mealDay(all: AnyRecord[], nowMs: number, tz: string, usual: { slot: string; at: number }[], day: number, slot: string): string | undefined {
+  const settings = all.find((r): r is Settings => r.kind === 'settings' && !r.deleted);
+  const dayStart = settings?.dayStartHour ?? 0;
+  const at = usual.find((u) => u.slot === slot)?.at;
+  const key = addDays(EPOCH, at !== undefined && at < dayStart * 60 ? day - 1 : day);
+  return key === dayKeyAt(nowMs, tz, dayStart) ? undefined : key;
+}
+
 /** All but the running workout: it changes only with his data or the minute, so the home works it out once a minute. */
 export function realDay(all: AnyRecord[], nowMs: number, tz: string): Omit<Out, 'running'> {
   const records = all.filter((r) => !r.deleted);
@@ -230,9 +241,11 @@ function nextUp(records: AnyRecord[], w: Workout): NonNullable<Out['running']>['
     prev = prevSets[Math.min(before.length, prevSets.length - 1)];
     here = [...before].reverse().find((s) => s.done)?.done;
   }
+  // a timed or distance exercise is measured in seconds or metres, never reps, even when its plan carries a rep range (Codex)
+  const x = exerciseInfo(n.slot.exerciseId, records);
+  if (x.logType === 'duration' || x.logType === 'distance') return undefined;
   const v = valuesFor(n.set, warm ? undefined : prev ?? here);
   if (v.reps === undefined) return undefined;
-  const x = exerciseInfo(n.slot.exerciseId, records);
   return { setId: n.set.id, lift: { en: x.name, da: x.nameDa ?? x.name }, ...(v.kg !== undefined ? { kg: v.kg } : {}), reps: v.reps,
     set: kin.findIndex((s) => s.id === n.set.id) + 1, of: kin.length };
 }

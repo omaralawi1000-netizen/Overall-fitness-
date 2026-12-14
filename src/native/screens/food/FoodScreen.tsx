@@ -63,7 +63,7 @@ export function FoodScreen() {
   const onUndoable = said;
   // on today, no day is passed: the sheet logs at the moment of logging, even if the day start passed a second ago
   const add = useCallback((meal?: string, first: Page = { kind: 'search' }) => openAddFood({ meal: meal ?? defaultMeal(Date.now(), tz()), day: day === today ? undefined : day, first }), [day, today]);
-  useEffect(() => provide({ openFood: (meal) => openAddFood({ meal: meal ?? defaultMeal(Date.now(), tz()) }) }), []);
+  useEffect(() => provide({ openFood: (meal, d) => openAddFood({ meal: meal ?? defaultMeal(Date.now(), tz()), day: d }) }), []);
   // the add bar by the thumb: the app's note rises above it instead of covering it
   useEffect(() => { setDock('food', 56); return () => setDock('food', 0); }, []);
   const edit = (rec: FoodLog) => {

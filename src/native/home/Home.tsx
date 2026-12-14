@@ -21,7 +21,7 @@ import type { Lang } from '../../home/story';
 import { setShownLang, useShownLang } from '../lang';
 import { occurrence, Presenter, type Pill, type Shown } from '../../home/present';
 import { springs } from '../../motion/tokens';
-import { realDay, realRunning, todayLine } from '../../home/real';
+import { mealDay, realDay, realRunning, todayLine } from '../../home/real';
 import { go, openCoach, openFood, openYou, useNav } from '../nav';
 import { useTrain } from '../screens/train/data';
 import { haptic } from '../ui/haptics';
@@ -145,7 +145,12 @@ export function Home() {
   const press = useCallback((p: Pill, logged: boolean, undo?: string) => {
     const now = Date.now();
     // on his data the home only reads: every button opens the screen where that thing is done
-    if (real) { if (p.cmd.kind === 'logMeal') openFood(p.cmd.slot === 'extra' ? 'snack' : p.cmd.slot); else go('train'); return; }
+    if (real) {
+      if (p.cmd.kind !== 'logMeal') { go('train'); return; }
+      const slot = p.cmd.slot === 'extra' ? 'snack' : p.cmd.slot;
+      openFood(slot, mealDay(data.records, now, data.tz, day?.food.usual ?? [], p.cmd.day, slot));
+      return;
+    }
     if (logged && undo) { doUndo(undo); return; }
     if (p.cmd.kind === 'open') { go('train'); return; }
     const txn = presenter.current.act(p, now);
@@ -157,7 +162,7 @@ export function Home() {
     if (r.finish) { haptic.success(); startFlight(); } else haptic.tap();
     setVersion((v) => v + 1);
     setMs(now);
-  }, [startFlight, real]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [startFlight, real, data, day]); // eslint-disable-line react-hooks/exhaustive-deps
   const doUndo = (txn: string) => {
     const before = undos.current.get(txn);
     if (!before) return;

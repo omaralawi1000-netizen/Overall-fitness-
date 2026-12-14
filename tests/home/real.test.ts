@@ -2,7 +2,7 @@
 // Thursday 17 Dec 2026 in Copenhagen (UTC+1); his plan has days, not hours.
 import { describe, expect, it } from 'vitest';
 import type { AnyRecord } from '../../src/engine/model';
-import { realFacts } from '../../src/home/real';
+import { mealDay, realFacts } from '../../src/home/real';
 import { home, type Facts } from '../../src/home/story';
 import { diffDays } from '../../src/engine/time';
 
@@ -162,6 +162,15 @@ describe('the home on his own data', () => {
     expect(realFacts([settings, food('n', at(18, 1), 'snack', 'Skyr', 20)], at(18, 10), TZ).food.logged).toEqual([]);
   });
 
+  it("a meal button keeps its occurrence's day: tomorrow's 00:15 snack is logged on tomorrow, today's lunch now", () => {
+    const midnight = { ...settings, dayStartHour: 0 } as AnyRecord;
+    const usual = [{ slot: 'snack', at: 15 }, { slot: 'lunch', at: 720 }];
+    expect(mealDay([midnight], at(17, 23, 45), TZ, usual, THU + 1, 'snack')).toBe('2026-12-18');
+    expect(mealDay([midnight], at(17, 11), TZ, usual, THU, 'lunch')).toBeUndefined();
+    // with a 04:00 day start the same 00:15 snack after midnight still counts on today: logged now
+    expect(mealDay([settings], at(17, 23, 45), TZ, usual, THU + 1, 'snack')).toBeUndefined();
+  });
+
   describe('a workout running now', () => {
     const rows = base('x-rows', 'exercise', at(1, 9), { name: 'Rows', nameDa: 'Roning', logType: 'weightReps', equipment: [], muscles: [] });
     const w = (more: object = {}) => base('w2', 'session', at(17, 15), { name: 'Pull', state: 'active', events: [], startedAt: at(17, 15), pausedMs: 0, ...more });
@@ -190,6 +199,13 @@ describe('the home on his own data', () => {
     it('resumed after a long pause: back to the set, not "paused"', () => {
       const records = [settings, rows, slot, set('a', 0), w({ pausedMs: 60 * 60000, events: [{ type: 'start', at: at(17, 15) }, { type: 'pause', at: at(17, 15, 1) }, { type: 'resume', at: at(17, 16, 1) }] })];
       expect(story(records, at(17, 16, 2)).h.pill).toMatchObject({ title: 'Rows · 62.5 kg × 8', button: 'Done' });
+    });
+
+    it('a timed exercise is never shown in reps, even with a rep range in its plan', () => {
+      const plank = base('x-plank', 'exercise', at(1, 9), { name: 'Plank', logType: 'duration', equipment: [], muscles: [] });
+      const ps = base('s2', 'slot', at(17, 15), { sessionId: 'w2', exerciseId: 'x-plank', order: 0 });
+      const records = [settings, plank, ps, base('p', 'set', at(17, 15), { sessionId: 'w2', slotId: 's2', order: 0, type: 'working', planned: { reps: 8 } }), w()];
+      expect(story(records, at(17, 15, 40)).h.pill).toMatchObject({ title: 'Pull', button: 'End' });
     });
 
     it('with no set to show it is simply in progress', () => {
