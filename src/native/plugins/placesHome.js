@@ -1121,16 +1121,18 @@ function patchPlaces(html) {
     // chosen, not a phone falling behind, so they never lower the picture's sharpness
     .replace(ANCHORS.gaps, () => '  if (gap < 250 && !window.__avenSlow) {')
     // memory (14 Dec): the next place of the journey is loaded only while a workout is on (the home sets __avenNext),
-    // since only finishing one flies there (__melt still loads it first if it is not ready); otherwise it is freed
+    // since only finishing one flies there (__melt still loads it first if it is not ready); otherwise it is freed, but
+    // never while a melt waits for it (flyPending) or in a test frame
     .replace(ANCHORS.wantNext, () => '  want(atNow).catch(() => {}); if (state.fly || window.__avenNext) want(dest).catch(() => {});')
-    .replace(ANCHORS.keepNext, () => '  if (!state.fly) keepOnly(window.__avenNext ? [atNow, dest, drawnAt] : [atNow, drawnAt]);')
+    .replace(ANCHORS.keepNext, () => '  if (!state.fly) keepOnly(window.__avenNext || flyPending || fixed ? [atNow, dest, drawnAt] : [atNow, drawnAt]);')
     // each place's depth is read in one channel only (.r): kept as one channel, a quarter of the memory
     .replace(ANCHORS.upload, () => "      if (/_depth\\.jpg$/.test(url)) gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, gl.RED, gl.UNSIGNED_BYTE, img);\n      else"
       + ANCHORS.upload.replace(/^ +/, ' '))
     // the Milky Way (its 4096 px picture) shows only in deep night (sun below -13): loaded from -10, freed above -6
+    // (test frames load it themselves, in __set)
     .replace(ANCHORS.mwStart, () => '')
-    .replace(ANCHORS.sunEl, () => ANCHORS.sunEl + '\n  if (sp.el < -10 && !mwTex && !mwLoading) { mwLoading = true; loadTex(\'sky_mw_eq.jpg\', \'linear\').then(t => { mwTex = t; mwLoading = false; }, () => { mwLoading = false; }); }'
-      + '\n  else if (sp.el > -6 && mwTex && !mwLoading) { gl.deleteTexture(mwTex.t); mwTex = null; }')
+    .replace(ANCHORS.sunEl, () => ANCHORS.sunEl + '\n  if (!fixed && sp.el < -10 && !mwTex && !mwLoading) { mwLoading = true; loadTex(\'sky_mw_eq.jpg\', \'linear\').then(t => { mwTex = t; mwLoading = false; }, () => { mwLoading = false; }); }'
+      + '\n  else if (!fixed && sp.el > -6 && mwTex && !mwLoading) { gl.deleteTexture(mwTex.t); mwTex = null; }')
     .replace(ANCHORS.vars, () => ANCHORS.vars + ' let mwLoading = false;');
 }
 

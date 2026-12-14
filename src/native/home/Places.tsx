@@ -23,6 +23,8 @@ export interface NumSpec { parts: NumPart[]; label: string; px: number; left: nu
 export interface NumRect { x: number; y: number; w: number; h: number }
 /** The melt to the next place after a workout (DESIGN.md 9.4). */
 export const MELT_MS = 1500;
+/** The longest the melt may wait for the next place to load and compile before it starts. */
+export const FLY_WAIT_MS = 8000;
 
 export interface PlacesHandle {
   /** The home's number: rises from behind the skyline; a new one makes the old one sink first; changed digits roll.
@@ -85,9 +87,18 @@ const HIDE_UI = `(function () {
     waiting.push(x);
     return 0;
   };
-  window.__avenPause = function (p) { window.__avenPaused = p; if (!p) wake(); };
+  // a change made while the picture was stopped gets its full-rate time when it starts again
+  var owed = 0;
+  window.__avenPause = function (p) {
+    window.__avenPaused = p;
+    if (!p && owed) { busyUntil = Math.max(busyUntil, performance.now() + owed); owed = 0; }
+    if (!p) wake();
+  };
   // the picture changes (a new place or hour, the number, the frost, a melt): drawn at full rate for \`ms\`, over any hold
-  window.__avenBusy = function (ms) { busyUntil = Math.max(busyUntil, performance.now() + ms); wake(); };
+  window.__avenBusy = function (ms) {
+    if (window.__avenPaused) { owed = Math.max(owed, ms); return; }
+    busyUntil = Math.max(busyUntil, performance.now() + ms); wake();
+  };
   // something on top moves or is touched: the picture holds still for \`ms\` (it ends by itself, so a lost touch can't
   // leave it stopped); 0 lets it go now
   window.__avenHold = function (ms) {
@@ -137,7 +148,7 @@ export const Places = forwardRef<PlacesHandle, {
       frost: (y) => run(`${busy(BUSY_MS)} window.__frost && window.__frost(${y == null ? 'null' : y});`),
       scene: (s) => run(`${busy(BUSY_MS)} window.__scene && window.__scene(${JSON.stringify(s)});`),
       // the melt waits for the next place to load before it starts: full rate until it is surely over
-      fly: () => run(`${busy(MELT_MS + 5000)} window.__melt(${MELT_MS});`),
+      fly: () => run(`${busy(MELT_MS + FLY_WAIT_MS)} window.__melt(${MELT_MS});`),
       step: (by) => run(`${busy(BUSY_MS)} window.__step && window.__step(${by});`),
       pause: (p) => run(`window.__avenPause && window.__avenPause(${p});`),
       hold: (ms) => run(`window.__avenHold && window.__avenHold(${ms});`),

@@ -33,7 +33,7 @@ import { Press } from '../ui/Press';
 import { HOME_GLASS, SIZE, setHomeGlass } from '../ui/theme';
 import { apply, dateLine, enter, facts, hourOf, MOMENTS, minutes, WHERE, type Clock, type World } from './feel';
 import { F, WALLPAPERS, type Tone } from './look';
-import { MELT_MS, Places, type NumPart, type NumRect, type PlacesHandle } from './Places';
+import { FLY_WAIT_MS, MELT_MS, Places, type NumPart, type NumRect, type PlacesHandle } from './Places';
 
 /** The frames are drawn on a 384 × 832 phone; the frost starts at these heights (DESIGN.md 9, the planned frames). */
 const FRAME_H = 832;
@@ -137,7 +137,8 @@ export function Home() {
     flight.current = { from: place, start: Date.now() };
     setFlying(true);
     setTimeout(() => placesRef.current?.fly(), 250);
-    setTimeout(() => land(flight.current?.landed ?? place), MELT_MS + 2500);
+    // only if the page never says the place changed: after the longest wait for the next place, its melt and a margin
+    setTimeout(() => land(flight.current?.landed ?? place), 250 + FLY_WAIT_MS + MELT_MS + 1000);
   }, [land, place]);
   const onPlace = useCallback((name: string) => {
     setPlace(name);
@@ -281,8 +282,8 @@ function Page({ shown, undoKind, lang, world, clock, ms, flying, placesRef, onPl
   // only 4 in 10 frames of the home's motion were on time at 120 Hz; with it still, all but a few)
   useEffect(() => {
     const p = placesRef.current;
+    if (onHome) p?.hold(HOLD_MS); // held first, so no frame starts between the two
     p?.pause(!onHome);
-    if (onHome) p?.hold(HOLD_MS);
   }, [onHome, placesRef]);
   // on his data the page keeps its own place and the real clock; the sample day sets both
   const minute = clock ? Math.floor(minutes(clock, ms)) : -1;
@@ -327,7 +328,13 @@ function Page({ shown, undoKind, lang, world, clock, ms, flying, placesRef, onPl
 
   // while a workout is on, the journey's next place is kept loaded, so finishing it melts there at once
   const inWorkout = !!shown.pill && 'workoutId' in shown.pill.cmd;
-  useEffect(() => { if (up) placesRef.current?.next(inWorkout); }, [up, inWorkout, placesRef]);
+  // (and a while after: the last set ends the workout a moment before the melt asks for the place)
+  useEffect(() => {
+    if (!up) return;
+    if (inWorkout) { placesRef.current?.next(true); return; }
+    const t = setTimeout(() => placesRef.current?.next(false), 15000);
+    return () => clearTimeout(t);
+  }, [up, inWorkout, placesRef]);
 
   // a finger on the home holds the picture still (at most 3 s, should the lift never come), and it stays still while
   // what the touch set moving settles
