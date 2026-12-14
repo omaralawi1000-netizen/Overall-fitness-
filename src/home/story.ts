@@ -96,7 +96,8 @@ type Command =
   | { kind: 'skipRest'; workoutId: string; afterSetId: string }
   | { kind: 'open' | 'end'; workoutId: string };
 interface Pill {
-  title: string; detail: string; button: string; cmd: Command;
+  /** `detail` is left out when there is nothing true to say: the pill then shows its title alone. */
+  title: string; detail?: string; button: string; cmd: Command;
   /** Meal pills: tapping the title opens a small sheet (something else, skipped, not sure how much). */
   titleOpens?: 'mealSheet';
 }
@@ -437,13 +438,13 @@ function before(s: Session, l: Lang, story: 'start' | 'before'): Home {
 
 function startPill(s: Session, l: Lang): Pill {
   const bits = [s.exercises ? (l === 'en' ? `${s.exercises} exercises` : `${s.exercises} øvelser`) : '', s.minutes ? `${s.minutes}${NB}min` : ''].filter(Boolean);
-  return { title: s.name[l], detail: bits.join(' · '), button: 'Start', cmd: { kind: 'start', sessionId: s.id } };
+  return { title: s.name[l], detail: bits.join(' · ') || undefined, button: 'Start', cmd: { kind: 'start', sessionId: s.id } };
 }
 
 function logPill(u: UsualMeal, l: Lang, d: number): Pill { return mealPill(u.meal, l, u.slot, d); }
 function mealPill(m: Meal, l: Lang, slot: Slot | 'extra', d: number): Pill {
   return {
-    title: m.name[l], detail: `${m.portion[l]} · ${m.protein}${NB}g protein`, button: 'Log', titleOpens: 'mealSheet',
+    title: m.name[l], detail: [m.portion[l], `${m.protein}${NB}g protein`].filter(Boolean).join(' · '), button: 'Log', titleOpens: 'mealSheet',
     cmd: { kind: 'logMeal', day: d, slot, meal: m.name.en, portion: m.portion.en, protein: m.protein },
   };
 }

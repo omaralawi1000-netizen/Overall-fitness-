@@ -164,9 +164,15 @@ Rules behind the table:
   counts in today's protein still to come, even when this morning's one is logged.
 - **Sessions with no time.** His plan has days, not hours, so a planned workout or sport day has no time and none is
   invented: it is never "due" by the clock; on its day it offers **Start** (opening Train) from 05:00 to 21:00 after
-  meals and timed sessions, is named "Pull today." before 05:00, says "No Pull logged today." once after 21:00, and reads
+  meals and timed sessions (its button reads **Open** while the home is read-only, below), is named "Pull today." before 05:00, says "No Pull logged today." once after 21:00, and reads
   "Legs tomorrow." / "Legs on Saturday." ahead. A rotation names only today's. Until sleep, wake, alarm and fixed
   points have a source, stories 4, 5 and 11 don't show on his data.
+- **A button says what its tap does** (14 Dec, phone test). While the home only reads his data, every pill's tap opens
+  the screen where the thing is done (Train, or Food on that meal), so every button reads **Open** / **Åbn**: never Start,
+  Log, Done, Skip, End or Undo, which promise a write the tap doesn't make. The verbs come back with the buttons that write.
+- **Nothing empty is drawn.** A pill line with nothing true to say is left out, not drawn blank: a routine with no
+  exercises shows its name alone; a meal with no portion shows its protein alone; a workout with a blank name is
+  "Workout" / "Træning".
 - **Meal windows:** due from 45 min before to 45 min after its time; "not logged" from then until the next meal's window
   or 3 h; every food prompt ends at bedtime. "Answered" (other food, skipped) settles a meal like a log.
 - **Training first:** the start window beats meal prompts. The before-training story waits until work or class is over

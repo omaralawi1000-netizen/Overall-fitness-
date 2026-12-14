@@ -14,7 +14,7 @@ import { addDays, dayKeyAt, diffDays, wallClock } from '../engine/time';
 import { exerciseInfo, nextSet, performancesByExercise, countable, routineFor, valuesFor } from '../engine/training';
 import { elapsedMs, openDrafts, restLeftMs, sessionDay, setsOf } from '../engine/workout';
 import { amountLabel } from '../food/day';
-import type { Facts } from './story';
+import type { Facts, Home, Lang } from './story';
 
 type Out = Omit<Facts, 'seen' | 'visit'>;
 type Slot = Out['food']['logged'][number];
@@ -34,6 +34,14 @@ const ACTIVITY: Record<ActivityType, { en: string; da: string }> = {
 };
 
 const same = (s: string) => ({ en: s, da: s });
+/** A workout's name as he wrote it; one he left blank is called what it is. */
+const named = (s: string | undefined) => (s?.trim() ? same(s.trim()) : { en: 'Workout', da: 'Træning' });
+
+/** On his data the home only reads: a button opens the screen where the thing is done, so its word says that and no
+ *  more. "Start", "Log", "Done", "Skip" or "End" would promise a write the tap doesn't make (DESIGN.md 9.3). */
+export function readOnly<H extends Home>(h: H, l: Lang): H {
+  return h.pill ? { ...h, pill: { ...h.pill, button: l === 'en' ? 'Open' : 'Åbn' } } : h;
+}
 const round1 = (n: number) => Math.round(n * 10) / 10;
 
 const DAYS = {
@@ -101,7 +109,7 @@ export function realDay(all: AnyRecord[], nowMs: number, tz: string): Omit<Out, 
     const tried = workouts.some((w) => w.state !== 'planned' && w.state !== 'discarded' && w.startedAt !== undefined
       && sessionDay(w, dayStart) === key);
     if (routine) {
-      sessions.push({ id: `plan:${key}:${routine.id}`, name: same(routine.name), at: dayT(key), anytime: true,
+      sessions.push({ id: `plan:${key}:${routine.id}`, name: named(routine.name), at: dayT(key), anytime: true,
         exercises: routine.items.length || undefined, done: tried || undefined });
     }
     for (const type of plan?.activities[new Date(`${key}T12:00:00Z`).getUTCDay()] ?? []) {
@@ -113,11 +121,11 @@ export function realDay(all: AnyRecord[], nowMs: number, tz: string): Omit<Out, 
   // ── a workout just finished today ──
   const fin = workouts.filter((w) => w.state === 'finished' && w.endedAt !== undefined && dayKeyAt(w.endedAt, w.tz) === calToday)
     .sort((a, b) => b.endedAt! - a.endedAt!)[0];
-  const finished: Out['finished'] = fin ? { id: fin.id, name: same(fin.name), endedAt: tOf(fin.endedAt!) } : undefined;
+  const finished: Out['finished'] = fin ? { id: fin.id, name: named(fin.name), endedAt: tOf(fin.endedAt!) } : undefined;
   // his most recent finished workout on any day, for the quiet home's last true thing
   const lastW = workouts.filter((w) => w.state === 'finished' && w.endedAt !== undefined && w.endedAt <= nowMs)
     .sort((a, b) => b.endedAt! - a.endedAt!)[0];
-  const lastWorkout = lastW ? { name: same(lastW.name), endedAt: tOf(lastW.endedAt!) } : undefined;
+  const lastWorkout = lastW ? { name: named(lastW.name), endedAt: tOf(lastW.endedAt!) } : undefined;
 
   // ── food: his usual meals, then today's meals and tomorrow's already settled ──
   const foods = dailyFoods(records.filter((r): r is FoodLog => r.kind === 'food'), dayOf);
@@ -230,12 +238,12 @@ export function realRunning(all: AnyRecord[], nowMs: number): Out['running'] {
   const next = open.state === 'paused' ? undefined : nextUp(records, open);
   const left = restLeftMs(open.rest, nowMs);
   const resting = next !== undefined && left !== null && left > 0;
-  if (open.state === 'paused') return { id: open.id, name: same(open.name), phase: 'work', idleMin, elapsedMin };
+  if (open.state === 'paused') return { id: open.id, name: named(open.name), phase: 'work', idleMin, elapsedMin };
   return next ? {
-    id: open.id, name: same(open.name), phase: resting ? 'rest' : 'work', next, idleMin, elapsedMin,
+    id: open.id, name: named(open.name), phase: resting ? 'rest' : 'work', next, idleMin, elapsedMin,
     restLeftS: resting ? Math.ceil(left! / 1000) : undefined,
     restAfterSetId: resting ? open.rest!.afterSetId ?? `rest@${open.rest!.startedAt}` : undefined,
-  } : { id: open.id, name: same(open.name), phase: 'practice', idleMin, elapsedMin };
+  } : { id: open.id, name: named(open.name), phase: 'practice', idleMin, elapsedMin };
 }
 
 /** The set Train will ask for next, with what Train shows for it (its plan, else last time, else the set before). Only

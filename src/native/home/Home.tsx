@@ -21,7 +21,7 @@ import type { Lang } from '../../home/story';
 import { setShownLang, useShownLang } from '../lang';
 import { occurrence, Presenter, type Pill, type Shown } from '../../home/present';
 import { springs } from '../../motion/tokens';
-import { mealDay, realDay, realRunning, todayLine } from '../../home/real';
+import { mealDay, readOnly, realDay, realRunning, todayLine } from '../../home/real';
 import { go, openCoach, openFood, openYou, useNav } from '../nav';
 import { useTrain } from '../screens/train/data';
 import { haptic } from '../ui/haptics';
@@ -100,7 +100,7 @@ export function Home() {
   const shown = useMemo<Shown>(() => {
     if (!real) return presenter.current.show(facts(world, clock, ms), lang, ms, version);
     // until his data has opened there is nothing to tell (never the first-open story over data still loading)
-    return data.e && day ? presenter.current.show({ ...day, running: realRunning(data.records, ms) }, lang, ms, version) : { story: 'empty' };
+    return data.e && day ? readOnly(presenter.current.show({ ...day, running: realRunning(data.records, ms) }, lang, ms, version), lang) : { story: 'empty' };
   }, [real, world, clock, ms, lang, version, data, day]);
 
   // long-press the date: the sample day's next moment; after the last one, back to his data
@@ -450,7 +450,8 @@ function PillFace({ id, view, out, g, words, onPress, onUndo, onGone }: {
             <Animated.Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} maxFontSizeMultiplier={1.2} style={[styles.pillDetail, soft]}>{after}</Animated.Text>
           </Press>
         ) : (
-          <Animated.Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} maxFontSizeMultiplier={1.2} style={[styles.pillDetail, soft]}>{detail}</Animated.Text>
+          // no detail to tell: the title stands alone, never an empty second line
+          detail ? <Animated.Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} maxFontSizeMultiplier={1.2} style={[styles.pillDetail, soft]}>{detail}</Animated.Text> : null
         )}
       </View>
       <Press label={button} onPress={() => onPress(pill, logged, undo)} style={{ borderRadius: 23 }}>

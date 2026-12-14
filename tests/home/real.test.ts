@@ -2,7 +2,7 @@
 // Thursday 17 Dec 2026 in Copenhagen (UTC+1); his plan has days, not hours.
 import { describe, expect, it } from 'vitest';
 import type { AnyRecord } from '../../src/engine/model';
-import { mealDay, realFacts } from '../../src/home/real';
+import { mealDay, readOnly, realFacts } from '../../src/home/real';
 import { home, type Facts } from '../../src/home/story';
 import { Presenter } from '../../src/home/present';
 import { diffDays } from '../../src/engine/time';
@@ -137,6 +137,25 @@ describe('the home on his own data', () => {
     p.show(realFacts(records, t0, TZ), 'en', 2000);
     const fri = p.show(realFacts(records, at(18, 10), TZ), 'en', 3000);
     expect(fri).toMatchObject({ story: 'before', pill: { title: 'Legs', button: 'Start' } });
+  });
+
+  it('a routine with no exercises shows its name alone: no empty second line; a blank name is called Workout', () => {
+    const push = base('r-push', 'routine', at(1, 9), { name: 'Push', items: [] });
+    const blank = base('r-blank', 'routine', at(1, 9), { name: '  ', items: [] });
+    const plan = (id: string) => base('plan', 'plan', at(1, 9), { mode: 'weekly', weekly: { 4: id }, rotation: { order: [], pointer: 0, perWeek: 0 }, overrides: [], cleared: [], activities: {} });
+    const b = food('b', at(17, 8), 'breakfast', 'Oats', 15);
+    const pill = story([settings, push, plan('r-push'), b], at(17, 10)).h.pill!;
+    expect(pill.title).toBe('Push');
+    expect(pill.detail).toBeUndefined();
+    expect(story([settings, blank, plan('r-blank'), b], at(17, 10)).h.pill).toMatchObject({ title: 'Workout' });
+  });
+
+  it('read-only buttons say what the tap does: Open, never Start, Log, Done, Skip or End', () => {
+    const h = story([settings, pull, legs, weekly, food('b', at(17, 8), 'breakfast', 'Oats', 15)], at(17, 10)).h;
+    expect(h.pill!.button).toBe('Start');
+    expect(readOnly(h, 'en').pill).toMatchObject({ title: 'Pull', button: 'Open' });
+    expect(readOnly(h, 'da').pill!.button).toBe('Åbn');
+    expect(readOnly({ story: 'quiet' as const }, 'en')).toEqual({ story: 'quiet' });
   });
 
   it('a workout started at 01:00 before a 04:00 day start settles the day before, not that day', () => {
