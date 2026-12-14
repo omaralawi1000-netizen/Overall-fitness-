@@ -260,10 +260,16 @@ export function logBacked(a: { kcal: number; protein: number; amount: number; un
       // its column in a table row: the n-th figure of its kind sits under the heading's n-th serving (Codex round 37)
       const [l0, l1] = [text.lastIndexOf('\n', x.at - 1), (text.indexOf('\n', x.at) + 1 || text.length + 1) - 1];
       const col = [...new Set(pass.filter((y) => y.kind === x.kind && y.at > l0 && y.at < l1).map((y) => y.at))].indexOf(x.at);
+      // a figure with its own weight basis ("61 kcal … per 100 g") is per that weight even when the sentence names a
+      // portion: the portion's weight, from his words or the source's "One portion (200 g)", converts it (Codex round 39)
+      if (x.perWeight && x.bases.length) {
+        const w = pg !== undefined ? { g: pg, unit: pgUnit } : servingWeight(text, x.at, a.unit);
+        return w !== undefined && x.bases.some((b, i) => fitsUnit(x.units[i], w.unit) && close((x.v * a.amount * w.g) / b, value));
+      }
       const count = servingsAt(text, x.at, a.unit, col);
       if (count === null) return false;
       if (count) return close((x.v * a.amount) / count, value);
-      if (x.perWeight) return pg !== undefined && x.bases.some((b, i) => fitsUnit(x.units[i], pgUnit) && close((x.v * a.amount * pg) / b, value));
+      if (x.perWeight) return false;
       return close(x.v * a.amount, value);
     }).map((x) => entry(x.at))));
   };
@@ -301,6 +307,30 @@ const COUNT_WORDS: Record<string, number> = { one: 1, a: 1, an: 1, en: 1, et: 1,
 const PIECE_WORDS = 'pieces?|bars?|slices?|eggs?|scoops?|nuggets?|stk\\.?|styk(?:ker)?|skiver?|æg|barer?';
 const PORTION_WORDS = 'portions?|servings?|cups?|bowls?|portion(?:er)?|kopper?|skåle?';
 const SERVING = new RegExp(`(?<![\\p{L}\\p{N}])(\\d+(?:[.,]\\d+)?|one|an?|two|three|four|five|six|half|en|et|to|tre|fire|fem|seks|halv)\\s+(${PIECE_WORDS}|${PORTION_WORDS})(?![\\p{L}])`, 'giu');
+/** the weight of one serving in the logged unit as the source gives it, in the figure's sentence or the heading above:
+ *  "One portion (200 g)", "Two pieces (60 g)", "a 200 g portion" (Codex round 39) */
+function servingWeight(text: string, at: number, unit: string): { g: number; unit: string } | undefined {
+  const start = Math.max(-1, ...[...text.slice(0, at).matchAll(/[!?\n]|\.(?!\d)/g)].map((m) => m.index!));
+  const end = text.slice(at).search(/[!?\n]|\.(?!\d)/);
+  const sentence = text.slice(start + 1, end < 0 ? text.length : at + end);
+  const words = unit === 'piece' ? PIECE_WORDS : PORTION_WORDS;
+  const num = (v: string) => COUNT_WORDS[v.toLowerCase()] ?? Number(v.replace(',', '.'));
+  const read = (line: string) => {
+    for (const m of line.matchAll(SERVING)) {
+      if (!new RegExp(`^(?:${words})$`, 'iu').test(m[2])) continue;
+      const w = /^\s*\(?\s*(\d+(?:[.,]\d+)?)\s*(g|ml)(?![\p{L}])/iu.exec(line.slice(m.index! + m[0].length));
+      const n = num(m[1]);
+      if (w && n > 0) return { g: Number(w[1].replace(',', '.')) / n, unit: w[2].toLowerCase() };
+    }
+    const pre = new RegExp(`(\\d+(?:[.,]\\d+)?)\\s*(g|ml)\\s+(?:${words})(?![\\p{L}])`, 'iu').exec(line);
+    return pre ? { g: Number(pre[1].replace(',', '.')), unit: pre[2].toLowerCase() } : undefined;
+  };
+  const own = read(sentence);
+  if (own) return own;
+  const above = text.slice(0, start + 1).split('\n').reverse().find((line) => new RegExp(SERVING.source, 'iu').test(line) || new RegExp(`\\d\\s*(?:g|ml)\\s+(?:${PIECE_WORDS}|${PORTION_WORDS})(?![\\p{L}])`, 'iu').test(line));
+  return above ? read(above) : undefined;
+}
+
 /**
  * The serving a figure is given for, in the logged unit (Codex, PR #176): "Two portions contain 248 kcal" is 2 portions,
  * "One cup (8 pieces) … 240 kcal" is 1 portion or 8 pieces, a "per 2 pieces" heading counts for the rows under it.
