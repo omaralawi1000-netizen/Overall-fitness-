@@ -276,7 +276,9 @@ export async function send(e: Engine, talk: Talk, text: string, o: SendOptions):
     // and a sentence that says a change is done waits for the change to be checked and saved (Codex, PR #176)
     // the figures are checked against the same evidence as the finished answer: this turn's passages, or the kept sources
     // once the answer cites one (Codex, PR #176)
-    const ev = withDb(web?.searches ? [...retained, ...web.passages] : retained.length && citedIn(s).some(has) ? retained : undefined);
+    // a follow-up with kept sources holds a figure the kept sources don't back until the answer ends, even before a [n]
+    // comes: a later "See [1]." would reject it, and it must never have shown (Codex round 82)
+    const ev = withDb(web?.searches ? [...retained, ...web.passages] : retained.length ? retained : undefined);
     const shown = sentences(s, false).filter((x) => !quotesWithheld(x, withheld) && !unbackedClaims(x, []).length && (!ev || !unsupportedNumbers(x, { passages: ev, said: text, sheet: nums }).length));
     if (shown.length) o.onSay!(cites ? renumberCites(shown.join(' '), has, keepNums()).text : shown.join(' '));
   });

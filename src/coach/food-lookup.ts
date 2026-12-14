@@ -85,9 +85,11 @@ function cleanName(raw: string): string | undefined {
   // capitalised word that is no kind of food makes it a brand (Codex round 52)
   const brand = (head: string) => head.split(/\s+/).some((w) => /^\p{Lu}/u.test(w) && !GENERIC_BAR.test(w));
   const named = name.replace(/^(.*\p{Lu}.*?)\s+bars?$/u, (m, head: string) => (brand(head) ? head : m));
-  return /\p{L}/u.test(named) && (named.match(/[\p{L}\p{N}]/gu) ?? []).length >= 3 ? named : undefined;
+  // a two-letter food is a food too: Danish "te", "øl", "æg", "ål" (Codex round 82)
+  return /\p{L}/u.test(named) && ((named.match(/[\p{L}\p{N}]/gu) ?? []).length >= 3 || SHORT_FOOD.test(named)) ? named : undefined;
 }
 
+const SHORT_FOOD = /^(?:te|øl|æg|ål)$/iu;
 const n1 = (x: number | undefined) => (x === undefined ? undefined : Math.round(x * 10) / 10);
 /** The foods as the Coach reads them: trusted figures from the app, never outside text. */
 export function renderFoods(name: string, foods: FoodFact[]): string {

@@ -331,3 +331,10 @@ describe('Codex round 81', () => {
     expect((await lookupFoods('coffee', { offlineOnly: true }))[0].name).toMatch(/^Kaffe, drikkeklar/);
   });
 });
+
+describe('Codex round 82', () => {
+  it('two-letter Danish foods are looked up', () => {
+    expect(foodNamesFrom('Kalorier i te?')).toEqual(['te']);
+    expect(foodNamesFrom('Kalorier i øl?')).toEqual(['øl']);
+  });
+});

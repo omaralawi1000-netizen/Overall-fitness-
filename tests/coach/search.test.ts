@@ -729,6 +729,13 @@ describe('a search turn through the send path', () => {
     });
     expect(streamed.join(' ')).not.toMatch(/250/);
     expect(streamed.at(-1)).toBe('And 10 g protein [1].');
+    // and before its [n] arrives: a figure the kept source doesn't back is held, never shown first (Codex round 82)
+    const early: string[] = [];
+    await send(f.e, talk, 'And the calories?', {
+      ask: replyAsk([async (_r, turn) => { turn!.onSay!('It has 250 kcal per 100 g. '); turn!.onSay!('It has 250 kcal per 100 g. See [1].'); return { say: 'It has 250 kcal per 100 g. See [1].', actions: [] }; }]),
+      now: f.c.now(), tz: TZ, lang: 'en', onSay: (x) => early.push(x), search: { searcher: searcher(q), coachLeft: () => 0 },
+    });
+    expect(early.join(' ')).not.toMatch(/250/);
     // a follow-up that cites the kept source has its figures checked against it, and an unbacked food log is not offered
     // (Codex, PR #176)
     const log = await send(f.e, talk, 'Log 100 g of that skyr.', {
