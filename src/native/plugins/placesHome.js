@@ -64,6 +64,7 @@ const ANCHORS = {
   mwSet: "  if (!mwTex) { try { mwTex = await loadTex('sky_mw_eq.jpg', 'linear'); } catch (e) {} }",
   mwShow: "f('uMW', mwTex && !P.cityGlow ? (",
   sunEl: '  inkSunEl = sp.el;',
+  drew: '  if (drew && !window.__tFirst) {',
   moment: '  EVP = P.prefix; EVU = [M[0], (now - evNow.t0) / 1000, evNow.a, evNow.b];',
   vars: 'let orbitTex = null; let fixed = null;',
 };
@@ -1152,6 +1153,8 @@ function patchPlaces(html) {
     // loaded late (the app opened at night, or the hour jumped), the band fades in over 1.5 s instead of appearing at once
     // (the start is never later than now: the home's hold can wind the page's clock back)
     .replace(ANCHORS.mwShow, () => "f('uMW', mwTex && !P.cityGlow ? Math.min(1, (performance.now() - (mwAt = Math.min(mwAt, performance.now()))) / 1500) * (")
+    // a count of the frames really drawn (the home's hold lets a cleared canvas draw once, Places.tsx)
+    .replace(ANCHORS.drew, () => '  if (drew) window.__avenDrawn = (window.__avenDrawn || 0) + 1;\n' + ANCHORS.drew)
     // a rare moment (birds, the ice, the ferry, a shooting star) moves fast: drawn at the screen's full rate while it lasts
     .replace(ANCHORS.moment, () => ANCHORS.moment + ' if (window.__avenBusy) window.__avenBusy(250);')
     .replace(ANCHORS.vars, () => ANCHORS.vars + " let mwLoading = null, mwFailed = false, mwAt = -1e9; const mwLoad = () => mwLoading || (mwLoading = loadTex('sky_mw_eq.jpg', 'linear')"

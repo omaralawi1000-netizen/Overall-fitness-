@@ -86,10 +86,10 @@ const HIDE_UI = `(function () {
       if (stopped(pn())) { hold(cb); return; }
       last = pn(); window.__avenSlow = late;
       // the page may resize its canvas after drawing (its sharpness), which clears it: the next frame comes regardless
-      var c = document.getElementById('c'), size = c && c.width + 'x' + c.height, drawn = window.__info;
+      var c = document.getElementById('c'), size = c && c.width + 'x' + c.height, drawn = window.__avenDrawn;
       cb(t - off);
-      // (the page drew if it set a new __info: it skips a frame that comes under 15 ms after its last one)
-      if (window.__info !== drawn) blank = false;
+      // (the page counts the frames it really drew: it skips one under 15 ms after the last, or while a shader compiles)
+      if (window.__avenDrawn !== drawn) blank = false;
       if (c && c.width + 'x' + c.height !== size) { blank = true; wake(); }
     });
   };

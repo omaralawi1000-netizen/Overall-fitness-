@@ -42,6 +42,7 @@ const STUB = [
   'let orbitTex = null; let fixed = null;',
   "  if (!mwTex) { try { mwTex = await loadTex('sky_mw_eq.jpg', 'linear'); } catch (e) {} }",
   '  EVP = P.prefix; EVU = [M[0], (now - evNow.t0) / 1000, evNow.a, evNow.b];',
+  '  if (drew && !window.__tFirst) {',
   "    f('uMW', mwTex && !P.cityGlow ? (1 - 0.6 * P.dome) : 0);",
 ].join('\n');
 
