@@ -248,7 +248,8 @@ export function logBacked(a: { kcal: number; protein: number; amount: number; un
     const pass = withBases(text);
     return (value: number, kind: Kind) => his(value, kind) || pass.filter((x) => backs(x.kind, kind, true)).some((x) => {
       if (weighed) return x.bases.some((b) => close((x.v * a.amount) / b, value));
-      const count = servingsAt(text, x.at);
+      const count = servingsAt(text, x.at, a.unit);
+      if (count === null) return false;
       if (count) return close((x.v * a.amount) / count, value);
       if (x.perWeight) return pg !== undefined && x.bases.some((b) => close((x.v * a.amount * pg) / b, value));
       return close(x.v * a.amount, value);
@@ -258,14 +259,27 @@ export function logBacked(a: { kcal: number; protein: number; amount: number; un
 }
 
 const COUNT_WORDS: Record<string, number> = { one: 1, a: 1, an: 1, en: 1, et: 1, two: 2, to: 2, three: 3, tre: 3, four: 4, fire: 4, five: 5, fem: 5, six: 6, seks: 6, half: 0.5, halv: 0.5 };
-/** how many servings a figure's sentence speaks of ("Two portions contain 248 kcal" is 2), so a log scales from the
- *  source's own count, not from one (Codex, PR #176); 1 when it names none */
-function servingsAt(text: string, at: number): number | undefined {
+const PIECE_WORDS = 'pieces?|bars?|slices?|eggs?|scoops?|nuggets?|stk\\.?|styk(?:ker)?|skiver?|æg|barer?';
+const PORTION_WORDS = 'portions?|servings?|cups?|bowls?|portion(?:er)?|kopper?|skåle?';
+const SERVING = new RegExp(`(?<![\\p{L}\\p{N}])(\\d+(?:[.,]\\d+)?|one|an?|two|three|four|five|six|half|en|et|to|tre|fire|fem|seks|halv)\\s+(${PIECE_WORDS}|${PORTION_WORDS})(?![\\p{L}])`, 'giu');
+/**
+ * The serving a figure is given for, in the logged unit (Codex, PR #176): "Two portions contain 248 kcal" is 2 portions,
+ * "One cup (8 pieces) … 240 kcal" is 1 portion or 8 pieces, a "per 2 pieces" heading counts for the rows under it.
+ * A number: that many of the logged unit. null: the source names servings, but none in the logged unit (no match).
+ * undefined: it names none.
+ */
+function servingsAt(text: string, at: number, unit: string): number | null | undefined {
   const start = Math.max(-1, ...[...text.slice(0, at).matchAll(/[!?\n]|\.(?!\d)/g)].map((m) => m.index!));
   const end = text.slice(at).search(/[!?\n]|\.(?!\d)/);
   const sentence = text.slice(start + 1, end < 0 ? text.length : at + end);
-  const m = /(?<![\p{L}\p{N}])(\d+(?:[.,]\d+)?|one|an?|two|three|four|five|six|half|en|et|to|tre|fire|fem|seks|halv)\s+(?:portions?|servings?|pieces?|cups?|bars?|slices?|eggs?|scoops?|portion(?:er)?|stk\.?|styk(?:ker)?|skiver?|kopper?|æg|scoops?)(?![\p{L}])/iu.exec(sentence);
-  if (!m) return undefined;
+  // no serving in its own sentence: the nearest line above that names one (a table heading)
+  const above = text.slice(0, start + 1).split('\n').reverse().find((line) => new RegExp(SERVING.source, 'iu').test(line));
+  const found = [...sentence.matchAll(SERVING)];
+  const ms = found.length ? found : above ? [...above.matchAll(SERVING)] : [];
+  if (!ms.length) return undefined;
+  const want = new RegExp(`^(?:${unit === 'piece' ? PIECE_WORDS : PORTION_WORDS})$`, 'iu');
+  const m = ms.find((x) => want.test(x[2]));
+  if (!m) return null;
   const n = COUNT_WORDS[m[1].toLowerCase()] ?? Number(m[1].replace(',', '.'));
   return n > 0 ? n : 1;
 }

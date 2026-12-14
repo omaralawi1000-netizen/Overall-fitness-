@@ -137,6 +137,15 @@ describe('every web figure is checked against the passages', () => {
     expect(logBacked({ kcal: 61, protein: 10, amount: 1, unit: 'portion' }, { ...per100, said: 'log a portion of skyr' })).toBe(false);
     // a bar's figures with its weight in brackets are the bar's
     expect(logBacked({ kcal: 250, protein: 4, amount: 1, unit: 'piece' }, { said: '', sheet: [], passages: [{ n: 1, url: 'a', title: '', text: 'Snickers (50 g): 250 kcal, 4 g protein.' }] })).toBe(true);
+    // the serving's own unit: a cup of 8 pieces, and a "per 2 pieces" heading over the rows (Codex round 31)
+    const cup = { said: '', sheet: [], passages: [{ n: 1, url: 'a', title: '', text: 'Nuggets: One cup (8 pieces) contains 240 kcal and 16 g protein.' }] };
+    expect(logBacked({ kcal: 240, protein: 16, amount: 1, unit: 'piece' }, cup)).toBe(false);
+    expect(logBacked({ kcal: 30, protein: 2, amount: 1, unit: 'piece' }, cup)).toBe(true);
+    expect(logBacked({ kcal: 240, protein: 16, amount: 1, unit: 'portion' }, cup)).toBe(true);
+    const head = { said: '', sheet: [], passages: [{ n: 1, url: 'a', title: '', text: 'Nuggets nutrition per 2 pieces\nEnergy: 124 kcal\nProtein: 8 g' }] };
+    expect(logBacked({ kcal: 124, protein: 8, amount: 2, unit: 'piece' }, head)).toBe(true);
+    expect(logBacked({ kcal: 248, protein: 16, amount: 2, unit: 'piece' }, head)).toBe(false);
+    expect(logBacked({ kcal: 124, protein: 8, amount: 1, unit: 'portion' }, head)).toBe(false);
     // energy given only in kJ backs the kcal worked out from it (Codex round 28)
     const kj = { said: '', sheet: [], passages: [{ n: 1, url: 'a', title: '', text: 'Skyr: 255 kJ and 10 g protein per 100 g.' }] };
     expect(logBacked({ kcal: 61, protein: 10, amount: 100, unit: 'g' }, kj)).toBe(true);
@@ -168,7 +177,8 @@ describe('every web figure is checked against the passages', () => {
     const twoFoods = { said: '', sheet: [], passages: [{ n: 1, url: 'a', title: '', text: 'Skyr: one portion has 61 kcal, 10 g protein.' }, { n: 2, url: 'b', title: '', text: 'Peanut butter: one portion has 637 kcal, 25 g protein.' }] };
     expect(logBacked({ kcal: 637, protein: 10, amount: 1, unit: 'portion' }, twoFoods)).toBe(false);
     expect(logBacked({ kcal: 61, protein: 10, amount: 1, unit: 'portion' }, twoFoods)).toBe(true);
-    expect(logBacked({ kcal: 637, protein: 25, amount: 1, unit: 'piece' }, twoFoods)).toBe(true);
+    expect(logBacked({ kcal: 637, protein: 25, amount: 1, unit: 'portion' }, twoFoods)).toBe(true);
+    expect(logBacked({ kcal: 637, protein: 25, amount: 1, unit: 'piece' }, twoFoods)).toBe(false);
     expect(logBacked({ kcal: 610, protein: 100, amount: 100, unit: 'g' }, perKg)).toBe(false);
     expect(logBacked({ kcal: 61, protein: 10, amount: 200, unit: 'g' }, { ...per200, passages: [{ n: 1, url: 'u', title: '', text: '61 kcal and 10 g protein per 100 g' }] })).toBe(false);
     expect(logBacked({ kcal: 122, protein: 20, amount: 200, unit: 'g' }, { ...per200, passages: [{ n: 1, url: 'u', title: '', text: '61 kcal and 10 g protein per 100 g' }] })).toBe(true);
