@@ -284,7 +284,10 @@ export function unsupportedNumbers(answer: string, o: { passages: Passage[]; sai
       return { ...x, src: `${p.title} ${p.text}`, based: !!x.perWeight || weighed.length > 0, bases: [...x.bases, ...weighed.map((w) => w.g)], units: [...x.units, ...weighed.map((w) => w.u)], serves: x.ownWeight ? [] : units.map(({ c }) => c).filter((c): c is number => typeof c === 'number' && c > 1) };
     });
   });
-  const saidNums = [...measured(o.said), ...wordNumbers(o.said).map(({ n }) => ({ n, v: n, kind: 'bare' as Kind }))];
+  // a bare count of his keeps what it counts: "I eat two eggs" backs 2 only where the answer's sentence names eggs, never
+  // "2 g of caffeine" (Codex round 89)
+  const saidNums = [...measured(o.said).map((x) => ({ ...x, counted: x.kind === 'bare' ? countedAfter(o.said, x.at + String(x.n).length) : [] })),
+    ...wordNumbers(o.said).map(({ n, at }) => ({ n, v: n, kind: 'bare' as Kind, counted: countedAfter(o.said, at + (o.said.slice(at).match(/^\p{L}+/u)?.[0].length ?? 0)) }))];
   const sheet = o.sheet.map((n) => ({ n, v: n, kind: 'bare' as Kind }));
   // each amount keeps its unit, so a figure per 100 ml never scales to 200 g of oil (Codex round 57); a bare count fits any,
   // and only a bare count multiplies or divides a figure directly: a weight scales through the figure's weight basis, so
@@ -352,7 +355,7 @@ export function unsupportedNumbers(answer: string, o: { passages: Passage[]; sai
     const energy = x.kind === 'kj' || x.kind === 'kcal' ? pass.filter((b) => b.kind === (x.kind === 'kj' ? 'kcal' : 'kj')).map((b) => ({ ...b, kind: x.kind, v: x.kind === 'kj' ? b.v * 4.184 : b.v / 4.184 })) : [];
     // his own amount backs a figure as written only in a sentence about what it measures (Codex round 85)
     const own = text.slice(...sentence(x.at));
-    const base = [...pass.filter((b) => backs(b.kind, x.kind, true)), ...energy, ...[...sheet, ...saidNums.filter((b) => !('at' in b) || b.kind !== 'weight' || x.amount || mentions(own, weighs(b as { at: number; n: number })))].map((b) => ({ ...b, bases, units: baseUnits, serves: [] as number[] }))]
+    const base = [...pass.filter((b) => backs(b.kind, x.kind, true)), ...energy, ...[...sheet, ...saidNums.filter((b) => (b.kind !== 'bare' || x.kind === 'bare' || !b.counted.length || mentions(own, b.counted)) && (!('at' in b) || b.kind !== 'weight' || x.amount || mentions(own, weighs(b as { at: number; n: number }))))].map((b) => ({ ...b, bases, units: baseUnits, serves: [] as number[] }))]
       .filter((b) => backs(b.kind, x.kind) && !(x.kind === 'weight' && measures(b) && b.vol !== x.vol)).map((b) => ({ ...b, v: inGrams(b) }));
     const scaled = base.flatMap((b) => [...b.serves.map((c) => b.v / c), ...countsFor(x.at, 'src' in b && typeof b.src === 'string' ? b.src : '').flatMap(({ k, u }) => [...(u === 'any' ? [b.v * k, b.v / k, ...b.serves.map((c) => (b.v / c) * k)] : []), ...b.bases.flatMap((w, i) => (fits(b.units[i] ?? 'any', u) ? [(b.v * k) / w] : []))])]);
     // a weight matches within the precision it is written to, never by rounding to hundredths of a gram: 4000 µg is no

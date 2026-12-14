@@ -1524,3 +1524,14 @@ describe('Codex round 88 (basis)', () => {
     expect(unsupportedNumbers('Each 200 g pudding has about 150 kcal [1]. Two is about 400 kcal.', pot)).toEqual([400]);
   });
 });
+
+describe('Codex round 89', () => {
+  it('a count of his backs a measurement only about what it counts', () => {
+    const p = [{ n: 1, url: 'a', title: '', text: 'Caffeine maintenance dose: 200 mg per day.' }];
+    for (const said of ['I eat two eggs for breakfast. Look up the caffeine maintenance dose.', 'I eat 2 eggs for breakfast. Look up the caffeine maintenance dose.']) {
+      expect(unsupportedNumbers('Take 2 g of caffeine daily [1].', { said, sheet: [], passages: p })).toEqual([2]);
+      expect(unsupportedNumbers('Your 2 eggs are fine; take 200 mg of caffeine [1].', { said, sheet: [], passages: p })).toEqual([]);
+    }
+    expect(unsupportedNumbers('Take 2 g of caffeine daily [1].', { said: 'Look up the caffeine maintenance dose.', sheet: [], passages: p })).toEqual([2]);
+  });
+});
