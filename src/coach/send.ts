@@ -157,6 +157,8 @@ export async function send(e: Engine, talk: Talk, text: string, o: SendOptions):
   const lang = searchLang(text, o.lang);
   // a search the Coach starts counts against the daily cap one by one: a turn never takes more than is left (Codex, PR #176)
   const coachAllowed = web && !asked ? o.search!.coachLeft() : Infinity;
+  /** Brave requests this turn: a search can take two (a fallback, or a second pass for newer pages) */
+  let requests = 0;
   // what the food database gave this turn: it joins his turn in the talk, so a follow-up ("log 150 g of it") uses it
   const dbNotes: string[] = [];
   // Open Food Facts online is crowd-written: its names are fenced as outside text and turn the untrusted gate on, like a
@@ -177,26 +179,34 @@ export async function send(e: Engine, talk: Talk, text: string, o: SendOptions):
   };
   const runSearch = async (query: string, deep = false, fresh = false): Promise<string> => {
     if (!web || !o.search) return 'Search is off.';
-    if (web.searches >= coachAllowed) return 'Limit reached: answer from the passages you have.';
+    if (requests >= coachAllowed) return 'Limit reached: answer from the passages you have.';
     const no = refuseQuery(query, { done: web.queries, name: sheet.person.name, sheet: nums, said: text });
     if (no === 'already searched') return 'Already searched: the passages above are everything for that query. Answer now, or search once with a different query.';
     if (no) return `Not searched (${no}). Search only for the general outside fact, in a few public words.`;
     // a food's figures: the food database first, the web only for a food it doesn't have
     const db = await fromFoods(query);
     if (db) return db;
-    web.queries.push(query); web.searches++; usd += SEARCH_USD;
+    web.queries.push(query); web.searches++; requests++; usd += SEARCH_USD;
     // counted where it goes out, so a search still counts when the answer after it fails (Codex, PR #176)
     o.search.onSearch?.(query, web.by);
     if (deep) web.deep = (web.deep ?? 0) + 1;
     // something that changes asks Brave for the last year first (14 Dec: every route gave old records, lists and events as
     // current); an answer whose best source is still over a year old gets one more pass for the last year, same search
     const current = fresh || CURRENT.test(text) || CURRENT.test(query);
+    // every further Brave request is counted, charged and reported like the first, and only made while the day's and the
+    // turn's limits allow it (Codex, PR #176)
+    const more = async (q: string, recent: boolean) => {
+      if (requests >= coachAllowed || usd + SEARCH_USD > SEARCH_LIMITS.usd + 1e-9) return undefined;
+      requests++; usd += SEARCH_USD; o.search!.onSearch?.(q, web.by);
+      return o.search!.searcher(q, lang, deep, recent);
+    };
     let found = await o.search.searcher(query, lang, deep, current);
-    if (current && !found.error && staleSources(found.passages, sheet.now.day)) {
-      usd += SEARCH_USD;
-      const newer = await o.search.searcher(`${query} ${sheet.now.day.slice(0, 4)}`, lang, deep, true);
-      const seen = new Set(newer.passages.map((p) => p.url));
-      if (newer.passages.length) found = { ...found, passages: [...newer.passages, ...found.passages.filter((p) => !seen.has(p.url))].slice(0, SEARCH_LIMITS.urls * 2) };
+    // nothing from the last year: the same search without the limit, so an old but standing fact still comes back
+    if (current && !found.error && !found.passages.length) found = (await more(query, false)) ?? found;
+    else if (current && !found.error && staleSources(found.passages, sheet.now.day)) {
+      const newer = await more(`${query} ${sheet.now.day.slice(0, 4)}`, true);
+      const seen = new Set(newer?.passages.map((p) => p.url));
+      if (newer?.passages.length) found = { ...found, passages: [...newer.passages, ...found.passages.filter((p) => !seen.has(p.url))].slice(0, SEARCH_LIMITS.urls * 2) };
     }
     if (found.error) web.failed = found.error;
     const ps = found.passages.map((p) => ({ ...p, n: web.passages.length + 1 + found.passages.indexOf(p) }));
@@ -250,7 +260,7 @@ export async function send(e: Engine, talk: Talk, text: string, o: SendOptions):
     const shown = sentences(s, false).filter((x) => !quotesWithheld(x, withheld) && !unbackedClaims(x, []).length && (!ev || !unsupportedNumbers(x, { passages: ev, said: text, sheet: nums }).length));
     if (shown.length) o.onSay!(cites ? renumberCites(shown.join(' '), has, keepNums()).text : shown.join(' '));
   });
-  const tools: TurnTools = { ...(onSay ? { onSay } : {}), ...(web ? { search: { note: searchNote(asked, !!first, sheet.now.day), run: runSearch, left: () => web.searches < (asked ? SEARCH_LIMITS.searches : Math.min(SEARCH_LIMITS.searches, coachAllowed)) && usd < SEARCH_LIMITS.usd } } : {}) };
+  const tools: TurnTools = { ...(onSay ? { onSay } : {}), ...(web ? { search: { note: searchNote(asked, !!first, sheet.now.day), run: runSearch, left: () => web.searches < SEARCH_LIMITS.searches && requests < coachAllowed && usd < SEARCH_LIMITS.usd } } : {}) };
   const dbAtAsk = dbNotes.length;
   const first1 = await o.ask(brain.model, req, effort, tools);
   usd += first1.usd; ms += first1.ms;

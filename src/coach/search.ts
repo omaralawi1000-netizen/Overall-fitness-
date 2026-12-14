@@ -116,13 +116,8 @@ export function braveSearch(o: { base: string; key: () => string; fetchFn?: type
       return { passages: [], ms: Date.now() - t0, error: (err as Error)?.name === 'TimeoutError' ? 'search timed out' : 'search failed' };
     }
   };
-  return async (query, lang, deep = false, fresh = false) => {
-    const found = await pass(query, lang, deep, fresh);
-    // nothing from the last year: the same search without the limit, so an old but standing fact still comes back
-    if (!fresh || found.error || found.passages.length) return found;
-    const all = await pass(query, lang, deep, false);
-    return { ...all, ms: found.ms + all.ms };
-  };
+  // one call is one Brave request: a fallback or a second pass is the caller's, so each is counted and capped (Codex, PR #176)
+  return (query, lang, deep = false, fresh = false) => pass(query, lang, deep, fresh);
 }
 
 /** a page date as YYYY-MM-DD from Brave's `age` (an array in four forms, or a string) */

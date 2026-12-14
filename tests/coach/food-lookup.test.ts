@@ -116,10 +116,11 @@ describe('a food\'s figures come from the food database first (13 Dec)', () => {
       expect(r.answer.web?.sources[0].url).toBe('https://x.dk');
       const k: string[] = [];
       let looked = 0;
-      const q = await send(f.e, newTalk(), 'Search the latest research on deload weeks', { ...o, foods: async () => { looked++; return SKYR; }, search: { ...o.search, searcher: async (s: string) => { k.push(s); return { passages: [], ms: 5 }; } }, ask: asks([() => ({ say: 'Nothing new found.', actions: [] })], []) });
+      const q = await send(f.e, newTalk(), 'Search the latest research on deload weeks', { ...o, foods: async () => { looked++; return SKYR; }, search: { ...o.search, searcher: async (s: string, _l: string, _d?: boolean, recent?: boolean) => { k.push(`${s}${recent ? ' (last year)' : ''}`); return { passages: [], ms: 5 }; } }, ask: asks([() => ({ say: 'Nothing new found.', actions: [] })], []) });
       expect(q.ok).toBe(true);
       expect(looked).toBe(0);
-      expect(k).toEqual(['the latest research on deload weeks']);
+      // "latest" asks for the last year first; nothing there, so the same search again without the limit
+      expect(k).toEqual(['the latest research on deload weeks (last year)', 'the latest research on deload weeks']);
     });
 
     it('a search the Coach writes for a food gets the database entry instead, and costs no search', async () => {

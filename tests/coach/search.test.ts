@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
-import { asksToSearch, CURRENT, staleSources, keptText, logBacked, braveSearch, citedIn, queryFrom, refuseQuery, refusesSearch, renumberCites, siteOf, unsupportedNumbers, type Passage } from '../../src/coach/search';
+import { asksToSearch, CURRENT, SEARCH_USD, staleSources, keptText, logBacked, braveSearch, citedIn, queryFrom, refuseQuery, refusesSearch, renumberCites, siteOf, unsupportedNumbers, type Passage } from '../../src/coach/search';
 import { claudeAsk, partialSay } from '../../src/coach/claude-web';
 import { aboutKept, more, newTalk, send, type Ask, type TurnTools } from '../../src/coach/send';
 import { OFFER_LINES, REPLY_SCHEMA, withoutOfferLine, type ModelReply } from '../../src/coach/coach';
@@ -56,16 +56,16 @@ describe('Brave, through the relay or straight', () => {
     expect(seen!.searchParams.get('maximum_number_of_tokens')).toBe('12288');
     expect(seen!.searchParams.get('maximum_number_of_urls')).toBe('5');
   });
-  it('keeps the page date Brave gives in sources, asks for the last year when fresh, and falls back when that finds nothing', async () => {
+  it('keeps the page date Brave gives in sources, and one call is one request (fresh asks for the last year, no hidden fallback)', async () => {
     const urls: URL[] = [];
     const s = braveSearch({ base: 'https://b', key: () => 'k', fetchFn: async (u) => {
       const url = new URL(String(u)); urls.push(url);
-      if (url.searchParams.get('freshness')) return Response.json({ grounding: { generic: [] }, sources: {} });
       return Response.json({ grounding: { generic: [{ url: 'https://wada.example/list', title: 'List', snippets: ['The 2026 list'] }] }, sources: { 'https://wada.example/list': { age: ['Monday, September 29, 2025', '2025-09-29', '441 days ago', '2025-09-29T10:00:00Z'] } } });
     } });
-    const r = await s('WADA prohibited list', 'en', false, true);
-    expect(urls.map((u) => u.searchParams.get('freshness'))).toEqual(['py', null]);
-    expect(r.passages).toEqual([{ n: 0, url: 'https://wada.example/list', title: 'List', text: 'The 2026 list', age: '2025-09-29' }]);
+    expect((await s('WADA prohibited list', 'en', false, true)).passages).toEqual([{ n: 0, url: 'https://wada.example/list', title: 'List', text: 'The 2026 list', age: '2025-09-29' }]);
+    const empty = braveSearch({ base: 'https://b', key: () => 'k', fetchFn: async (u) => { urls.push(new URL(String(u))); return Response.json({ grounding: { generic: [] }, sources: {} }); } });
+    expect((await empty('WADA prohibited list', 'en', false, true)).passages).toEqual([]);
+    expect(urls.map((u) => u.searchParams.get('freshness'))).toEqual(['py', 'py']);
   });
   it('knows a question about something that changes, and an old best source', () => {
     for (const t of ['What is the current squat world record?', 'Hvornår er næste DM i brydning?', 'Newest WADA list', 'Hvad koster et fitnesscenter?'])
@@ -381,6 +381,29 @@ describe('a search turn through the send path', () => {
     expect(seen[0].tools?.search?.note).toMatch(/Today is \d{4}-\d{2}-\d{2}\. /);
     expect(seen[0].tools?.search?.note).toMatch(/say how recent your source is/);
     expect(seen[0].tools?.search?.note).toMatch(/next year's edition/);
+  });
+  it('every Brave request counts: a fallback is reported and charged, and a Coach-started search stays inside the daily cap (Codex round 23)', async () => {
+    const f = await person();
+    const go = async (text: string, left: number, said: string) => {
+      const calls: (boolean | undefined)[] = [];
+      const reported: string[] = [];
+      const r = await send(f.e, newTalk(), text, {
+        ask: replyAsk([async (_m, t) => { if (t?.search && !said) await t.search.run('newest WADA prohibited list'); return { say: 'The 2027 list is out [1].', actions: [] }; }]),
+        now: f.c.now(), tz: TZ, lang: 'en',
+        search: { searcher: async (_q, _l, _d, fresh) => { calls.push(fresh); return { passages: fresh ? [] : [{ n: 0, url: 'https://wada.example/list', title: 'List', text: 'The 2027 list' }], ms: 5 }; }, coachLeft: () => left, onSearch: (q) => reported.push(q) },
+      });
+      if (!r.ok) throw new Error(r.error);
+      return { calls, reported, usd: r.answer.usd };
+    };
+    // he asks: nothing from the last year, so a second request without the limit, both reported
+    const asked = await go('Look up the newest WADA prohibited list.', 0, 'asked');
+    expect(asked.calls).toEqual([true, false]);
+    expect(asked.reported).toHaveLength(2);
+    // the Coach starts it with one search left today: one request only, no fallback past the cap
+    const coach = await go('Is there a new WADA prohibited list?', 1, '');
+    expect(coach.calls).toEqual([true]);
+    expect(coach.reported).toHaveLength(1);
+    expect(asked.usd - coach.usd).toBeCloseTo(SEARCH_USD, 6);
   });
   it('an everyday research question is not limited to the last year', async () => {
     const f = await person();
