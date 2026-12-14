@@ -300,7 +300,9 @@ export class Engine {
     this.seen = action.seq;
     for (const r of written) this.records.set(r.id, r);
     const newer = new Map(touched.map((a) => [a.id, a]));
-    this.history = [action, ...this.history.filter((a) => a.id !== action.id).map((a) => newer.get(a.id) ?? a)].slice(0, this.historySize);
+    // the same order and cut-off as reading them all (by time, then saving order): a clock set back puts a new action
+    // below newer ones, and when the list is full it may fall off it (Codex, 14 Dec)
+    this.history = inOrder([action, ...this.history.filter((a) => a.id !== action.id).map((a) => newer.get(a.id) ?? a)]).reverse().slice(0, this.historySize);
     this.landedChange(action);
   }
 

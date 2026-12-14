@@ -61,6 +61,18 @@ describe('the recent history list without reading the whole log', () => {
     expect(a.allRecords().sort((x, y) => x.id.localeCompare(y.id))).toEqual(fresh.allRecords().sort((x, y) => x.id.localeCompare(y.id)));
     expect(a.actions().find((x) => x.id === newestId)!.undoneBy).toBeUndefined();
   });
+
+  it('a clock set back: a change and an Undo take the same place in the list as reading everything gives', async () => {
+    const { a, c, reopen } = await two(2);
+    c.set(2000);
+    await a.commit({ id: 'a', type: 'water', label: 'a', ops: [water('wa', 250)] });
+    await a.commit({ id: 'b', type: 'water', label: 'b', ops: [water('wb', 250)] });
+    c.set(1000);
+    expect((await a.undo('b', { id: 'u' })).status).toBe('saved');
+    expect(a.actions()).toEqual((await reopen()).actions());
+    await a.commit({ id: 'c', type: 'water', label: 'c', ops: [water('wc', 250)] });
+    expect(a.actions()).toEqual((await reopen()).actions());
+  });
 });
 
 describe('two copies of the app on the same data', () => {
