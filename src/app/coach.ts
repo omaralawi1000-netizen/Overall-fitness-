@@ -16,11 +16,12 @@ import { renderFacts } from '../coach/facts';
 import { claudeAsk } from '../coach/claude-web';
 import { feedbackFile, feedbackName, FEEDBACK_KEY, rate, type Rating } from '../coach/feedback';
 import { more, newTalk, send, type Answer, type Talk } from '../coach/send';
+import { archive } from '../coach/history';
 import { newId } from '../engine/util';
 
 // ── storage (a2: only, every read and write guarded) ──
 const get = <T>(k: string, d: T): T => { try { const v = localStorage.getItem(k); return v === null ? d : (JSON.parse(v) as T); } catch { return d; } };
-const put = (k: string, v: unknown) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* full or blocked: the talk still works this session */ } };
+const put = (k: string, v: unknown): boolean => { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { return false; /* full or blocked: the talk still works this session */ } };
 /** the language is shared with the app's own page, which keeps it as plain text ('da' / 'en'), not JSON */
 const langPick = (): string => { try { return localStorage.getItem('a2:lang') ?? ''; } catch { return ''; } };
 const K = { key: 'a2:coach.key', talk: 'a2:coach.talk', msgs: 'a2:coach.msgs', spend: 'a2:coach.spend', aven: 'a2:coach.aven', sent: 'a2:coach.exported' };
@@ -100,9 +101,10 @@ const same = (x: unknown, y: unknown): boolean => {
   return JSON.stringify(norm(x)) === JSON.stringify(norm(y));
 };
 // pruned cards leave the page too, so no button on screen points at a message that is no longer kept (Codex, PR #144)
+// older messages go to the history first (src/coach/history.ts); if that can't be saved they stay on screen, never lost
 const keep = () => {
   const cut = msgs.length - 80;
-  if (cut > 0) { msgs.slice(0, cut).forEach((m) => log.querySelector(`[data-id="${m.id}"]`)?.remove()); msgs = msgs.slice(cut); }
+  if (cut > 0 && archive({ get, put }, msgs.slice(0, cut))) { msgs.slice(0, cut).forEach((m) => log.querySelector(`[data-id="${m.id}"]`)?.remove()); msgs = msgs.slice(cut); }
   put(K.talk, talk); put(K.msgs, msgs);
 };
 
@@ -403,7 +405,7 @@ $('#langSeg').addEventListener('click', (ev) => {
   log.innerHTML = ''; if (msgs.length) msgs.forEach((m) => (m.role === 'me' ? drawMe(m, false) : drawCo(m, false))); else welcome();
 });
 // never while an answer is on its way: it would land, and could act, in the new talk (Codex, PR #144)
-$('#newB').addEventListener('click', () => { if (busy) { toast(LANG === 'da' ? 'Vent på svaret først.' : 'Wait for the answer first.'); return; } talk = newTalk(); msgs = []; last = null; keep(); closeSheet(); welcome(); toast(t('cleared')); });
+$('#newB').addEventListener('click', () => { if (busy) { toast(LANG === 'da' ? 'Vent på svaret først.' : 'Wait for the answer first.'); return; } archive({ get, put }, msgs); talk = newTalk(); msgs = []; last = null; keep(); closeSheet(); welcome(); toast(t('cleared')); });
 
 // ── start ──
 words();

@@ -103,6 +103,13 @@ leg session. Worth a fresh exam case on "skip a muscle group for a month".
 Small Coach fixes go live without asking Omar once verify is green and Codex is clean (his choice on PR #148). Features and
 look changes still need his yes. Rule in `CLAUDE.md`, "Shipping Coach fixes".
 
+## Old chats are kept (14 Dec 2026)
+Before: the screen kept its newest 80 messages and "New conversation" cleared them, so old chats were gone for good and no backup had them. (What the model sees was never the 80: that is `talk.convo` in `send.ts`, the whole current conversation. Unchanged, so cost and answers are the same.)
+
+Now: whatever falls off the 80, or is cleared by "New conversation", is first moved to a history in `src/coach/history.ts`: slim messages (who, what, when), chunks of 200 under `a2:coach.hist*`, so a save writes one small chunk and opening the app reads none. Archive first, then the screen drops them: a kill in between leaves a copy, never none, and the same id is never added twice. If the history can't be saved (storage full) the messages stay on screen. Backups carry the whole history as an optional `coach` part of the file, under the checksum; files made before it open as before. A restore adds chats by id and never deletes or doubles one, replace mode included. "Delete all my data" removes the history too.
+
+Left out on purpose: no screen to read older chats (needs a design). Phone-app branch (`src/coach/chat.ts`, `claude/project-thread-4a38b8`): its `keep()` and clear need the same `archive(kept, ...)` call, and its automatic backup should pass `everything(kept, chat.msgs)` to `exportBackup`; not touched here because that branch is not on main. Storage: about 250 bytes a message, so years fit in localStorage's 5 MB; the backup is the safety net.
+
 ## Not in it yet
 Voice, charts (the model's `show` is not drawn yet), the "Think deeper" button, the Coach speaking first, Gemini or OpenAI
 brains in the browser, and syncing what the Coach changes back to old Aven. Known small gap: a change's label ("protein target

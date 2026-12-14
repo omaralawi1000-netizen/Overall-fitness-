@@ -8,6 +8,7 @@ import type { Session } from '../engine/model';
 import { CATALOG } from '../engine/data/exercises';
 import { dayKeyAt, deviceTz, fmtClock, fmtDurationLong } from '../engine/time';
 import { abandonSession, addSet, adjustRest, discardSession, elapsedMs, finishSession, openDrafts, pauseSession, restLeftMs, resumeSession, setsOf, skipRest, startSession, tickSet, untickSet, updateAllowed } from '../engine/workout';
+import { everything, mergeIn, type Kept } from '../coach/history';
 import { backupName, countKinds, exportBackup, parseBackup, previewRestore, restore, summarise, type BackupFile } from '../engine/backup';
 import { dryRun, mapOld, readOldBackup, readOldLocal, runImport, type Report } from '../engine/importOld';
 import { keepWhenUseful, usage } from '../engine/storage';
@@ -132,8 +133,14 @@ async function onUndo(id: string, skip = false) {
 // ── backup and restore ────────────────────────────────────
 
 let pendingRestore: BackupFile | null = null;
+/** the Coach's chats live in localStorage next to the page (a2:coach.*); a backup carries them, a restore adds to them */
+const kept: Kept = {
+  get: (k, d) => { try { const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); } catch { return d; } },
+  put: (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { return false; } },
+};
+const liveChats = () => kept.get<never[]>('a2:coach.msgs', []);
 async function onExport() {
-  const b = await exportBackup(e);
+  const b = await exportBackup(e, new Date(), everything(kept, liveChats()));
   const url = URL.createObjectURL(new Blob([JSON.stringify(b)], { type: 'application/json' }));
   const a = Object.assign(document.createElement('a'), { href: url, download: backupName() });
   a.click();
@@ -154,7 +161,9 @@ async function onRestore(mode: 'merge' | 'replace' | 'cancel') {
   pendingRestore = null;
   $('restore').innerHTML = '';
   if (!b || mode === 'cancel') return;
-  say(explain(await restore(e, b, mode), `Restored (${mode}). One Undo in the history takes it back.`));
+  const r = await restore(e, b, mode);
+  const chats = r.status === 'saved' && b.coach ? mergeIn(kept, b.coach.msgs, liveChats()) : 0;
+  say(explain(r, `Restored (${mode}). One Undo in the history takes it back.${chats ? ` ${chats} old chat messages added back (chats are never deleted by a restore).` : ''}`));
   void keepWhenUseful(e).then(() => status());
 }
 
