@@ -10,7 +10,7 @@ import type { Proposal } from './actions';
 import { brainFor, brainRules, COACH_BRAINS, BRAINS, type Brain, type Effort } from './brains';
 import { accepts, cardsFor, coachRequest, finishTurn, moreRequest, unbackedClaims, type CoachRequest, type CoachTurn, type ModelReply, type Offer, type Shown } from './coach';
 import { buildFacts, sheetNumbers, withheldNumbers, type FactSheet } from './facts';
-import { RISK, route, type Tier } from './route';
+import { HURT, route, type Tier } from './route';
 import { askAmountFirst, askedFoodsIn, guard, quotesWithheld, type SlipId } from './slips';
 import { fence, numbersIn, type UntrustedSource } from './untrusted';
 import { asksFoodFigures, foodNameFrom, renderFoods, type FoodLookup } from './food-lookup';
@@ -208,8 +208,10 @@ export async function send(e: Engine, talk: Talk, text: string, o: SendOptions):
   const cites = !!web || retained.length > 0;
   const withheld = withheldNumbers(sheet);
   // the answer's words as they come: whole sentences, and on a search turn only those whose figures the passages back
-  // a message about pain or a stop sign waits for the live checks before anything shows: a rejected answer never reads first (Codex, PR #176)
-  const onSay = o.onSay && !RISK.test(text) && ((s: string) => {
+  // a message about pain or a stop sign waits for the live checks before anything shows: a rejected answer never reads first
+  // (Codex, PR #176). Only those: wrestling, supplements or a weight cut stream like anything else (14 Dec; with every
+  // RISK topic held, most of his wrestling questions came all at once)
+  const onSay = o.onSay && !HURT.test(text) && ((s: string) => {
     // a figure FACTS say never to quote stays off the screen while it streams too, not only after the check (Codex, PR #176)
     // and a sentence that says a change is done waits for the change to be checked and saved (Codex, PR #176)
     // the figures are checked against the same evidence as the finished answer: this turn's passages, or the kept sources

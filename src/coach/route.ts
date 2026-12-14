@@ -44,10 +44,13 @@ export const RED_FLAG = [
   'hedeslag', 'overophed\\p{L}*', '(?:mørk|brun)t? (?:urin|tis)', 'hjertebanken', 'kast\\p{L}* op', 'krampeanfald',
 ].join('|');
 
+const BODY = ['pain\\w*', 'hurt\\w*', 'injur\\w*', 'sore\\w*', 'ache\\w*', 'dizz\\w*', 'faint\\w*', 'chest', 'smert\\w*', 'ondt', 'skade\\w*', 'svimmel', ODD_FEEL];
+/** his body is telling him something (pain, an injury, a red flag): the answer waits for its checks before it shows */
+export const HURT = W([...BODY, RED_FLAG].join('|'));
 /** topics where a mistake matters: always the strong model */
 export const RISK = W(
   [
-    'pain\\w*', 'hurt\\w*', 'injur\\w*', 'sore\\w*', 'ache\\w*', 'dizz\\w*', 'faint\\w*', 'chest', 'smert\\w*', 'ondt', 'skade\\w*', 'svimmel', ODD_FEEL,
+    ...BODY,
     'cut\\w*', 'weigh-?ins?', 'weight class', 'make weight', 'diet\\w*', 'fast\\w*', 'skip\\w*', 'starv\\w*', 'binge\\w*', 'purg\\w*', 'vægtklasse', 'indvejning', 'faste', 'sult\\w*', 'slank\\w*',
     'creatine', 'kreatin', 'supplement\\w*', 'tilskud', 'steroid\\w*', 'pre-?workout',
     'wrestl\\w*', 'bryd\\w*', 'compet\\w*', 'konkurr\\w*',

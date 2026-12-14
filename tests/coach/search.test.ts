@@ -544,6 +544,19 @@ describe('a search turn through the send path', () => {
     expect(live).toEqual([]);
   });
 
+  it('a wrestling or supplement question streams; only pain and red flags hold it', async () => {
+    const f = await person();
+    for (const q of ['Is beta-alanine worth it for wrestling?', 'How should I rehydrate after a weigh-in?']) {
+      const live: string[] = [];
+      const r = await send(f.e, newTalk(), q, {
+        ask: replyAsk([async (_r, turn) => { turn?.onSay?.('It can help a little in long, hard bouts.'); return { say: 'It can help a little in long, hard bouts.', actions: [] }; }]),
+        now: f.c.now(), tz: TZ, lang: 'en', onSay: (x) => live.push(x),
+      });
+      expect(r.ok).toBe(true);
+      expect(live.length).toBeGreaterThan(0);
+    }
+  });
+
   it('a search that finds nothing confirms nothing; each search is counted as it goes out (Codex, PR #176)', async () => {
     const f = await person();
     const counted: string[] = [];

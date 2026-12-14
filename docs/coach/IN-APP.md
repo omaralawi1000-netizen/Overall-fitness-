@@ -128,6 +128,11 @@ The plan and its tests: `docs/coach/MODELS-AND-SEARCH.md` §4 and §7 (route B, 
   in those words (13 Dec): search when the answer depends on outside facts it can't be sure of or that may have changed
   (research, a rule, a record, a date or event, a price, a label, anything new), not for his own data or everyday coaching
   it knows well. The examples are not a list it is limited to.
+- **Streaming (14 Dec):** every answer streams, searched or not, except when his body is telling him something (pain,
+  an injury, dizziness, a red flag: `HURT` in `route.ts`); those wait for the live checks before anything shows. Before,
+  wrestling, supplement and weight-cut questions waited too, which made most searched answers arrive all at once. The
+  first search's passages go back inside his own turn, not as a tool result, because the API sends the text after a tool
+  result in one burst (search test: first words 6.4 s to 2.4 s).
 - **Follow-ups:** the sources the last search answer named stay in the talk, as their start plus the text around every
   figure the answer took from them (`keptText`, about 1,500 characters at most); a later answer that cites one shows its
   chip and is checked against it, while streaming too, and More checks the same way. The Coach is told to answer a
