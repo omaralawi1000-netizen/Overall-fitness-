@@ -184,7 +184,16 @@ export function claudeAsk(key: () => string, o: { lang: () => 'en' | 'da'; fetch
         const content = b.name === 'search' && turn.search.left() && ms() < 12_000 ? await turn.search.run(String(b.input?.query ?? '')) : 'Limit reached: answer now with what you have, and say what you could not confirm.';
         results.push({ type: 'tool_result', tool_use_id: b.id, content });
       }
-      body.messages = [...body.messages, { role: 'assistant', content: blocks }, { role: 'user', content: results }];
+      // the first search's passages go back inside his turn, as fresh text, not as a tool result: after a tool result the
+      // answer came all at once at the end (first words 6.4 s), in his turn it streams (2.4 s; search test diag-fresh,
+      // 14 Dec). A second search, or a reply that already said something, keeps the tool round.
+      const quiet = !blocks.some((x) => x.type === 'text' && String(x.text ?? '').trim());
+      if (round === 0 && quiet && results.length) {
+        const last = body.messages.at(-1);
+        const found = blocks.filter((x) => x.type === 'tool_use').map((b, i) => `Web search for "${String(b.input?.query ?? '')}" (the search you asked for):\n${results[i].content}`).join('\n\n');
+        const had = typeof last.content === 'string' ? [{ type: 'text', text: last.content }] : last.content;
+        body.messages = [...body.messages.slice(0, -1), { ...last, content: [...had, { type: 'text', text: found }] }];
+      } else body.messages = [...body.messages, { role: 'assistant', content: blocks }, { role: 'user', content: results }];
       // out of searches, time or rounds: the next request may only answer (the Brave test's run 1 looped without an answer)
       if (!turn.search.left() || ms() >= 12_000 || round >= 2) body.tool_choice = { type: 'none' };
     }

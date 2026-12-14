@@ -176,12 +176,23 @@ describe('the streamed call', () => {
     expect(runs).toEqual(['arla skyr protein']);
     expect(bodies[0]).toMatchObject({ stream: true, tools: [{ name: 'search' }] });
     expect(JSON.stringify(bodies[0].system)).toContain('WEB SEARCH note');
+    // the first search's passages go back inside his turn, so the answer streams (diag-fresh, 14 Dec)
     const msgs = bodies[1].messages as { role: string; content: unknown }[];
-    expect(msgs.at(-2)).toMatchObject({ role: 'assistant', content: [{ type: 'tool_use', id: 't1', input: { query: 'arla skyr protein' } }] });
-    expect(msgs.at(-1)).toMatchObject({ role: 'user', content: [{ type: 'tool_result', tool_use_id: 't1', content: '[1] https://arla.dk: 10 g' }] });
+    expect(msgs.length).toBe(1);
+    expect(msgs[0]).toMatchObject({ role: 'user', content: [{ type: 'text', text: 'hi' }, { type: 'text', text: 'Web search for "arla skyr protein" (the search you asked for):\n[1] https://arla.dk: 10 g' }] });
+    expect(JSON.stringify(msgs)).not.toContain('tool_result');
     expect(said.at(-1)).toBe('Arla skyr has 10 g per 100 g [1].');
     expect(said.length).toBeGreaterThan(2);
     expect(r.usd).toBeCloseTo((2000 * 2 + 120 * 10) / 1e6, 8);
+  });
+  it('a reply that already said something keeps the tool round, so nothing shown is asked again', async () => {
+    const bodies: Record<string, unknown>[] = [];
+    const spoke = [toolCall('a b c')[0], { type: 'content_block_start', index: 5, content_block: { type: 'text', text: '' } }, { type: 'content_block_delta', index: 5, delta: { type: 'text_delta', text: 'Checking.' } }, { type: 'content_block_stop', index: 5 }, ...toolCall('a b c').slice(1)];
+    const replies = [sse(spoke), sse(textReply('{"say":"Done.","actions":[],"show":"none","sources":[]}'))];
+    const ask = claudeAsk(() => 'k', { lang: () => 'en', fetchFn: async (_u, init) => { bodies.push(JSON.parse(String(init!.body))); return replies.shift()!; } });
+    const r = await ask('claude-sonnet-5-5', req, 'medium', { search: { note: 'n', run: async () => 'r', left: () => true } });
+    expect(r.reply?.say).toBe('Done.');
+    expect((bodies[1].messages as { role: string }[]).map((m) => m.role)).toEqual(['user', 'assistant', 'user']);
   });
   it('out of searches, the next request may only answer', async () => {
     const bodies: Record<string, unknown>[] = [];
@@ -193,6 +204,10 @@ describe('the streamed call', () => {
     expect(n).toBe(2);
     expect(bodies[1].tool_choice).toBeUndefined();
     expect(bodies[2].tool_choice).toEqual({ type: 'none' });
+    // the second search is a normal tool round after the first one's passages in his turn
+    const m2 = bodies[2].messages as { role: string; content: { type: string }[] }[];
+    expect(m2.map((m) => m.role)).toEqual(['user', 'assistant', 'user']);
+    expect(m2[2].content[0].type).toBe('tool_result');
   });
   it('a stream that ends in an API error is an error to retry', async () => {
     const ask = claudeAsk(() => 'k', { lang: () => 'en', fetchFn: async () => sse([{ type: 'message_start', message: { usage: { input_tokens: 10, output_tokens: 0 } } }, { type: 'error', error: { type: 'overloaded_error' } }]) });
