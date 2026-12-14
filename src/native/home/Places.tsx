@@ -39,6 +39,11 @@ export interface PlacesHandle {
   step: (by: 1 | -1) => void;
   /** Stop or restart the page's drawing (stopped while a tab covers the home). */
   pause: (paused: boolean) => void;
+  /** Hold the picture still for `ms` while something on top of it moves or is touched (0: let it go now). A change to
+   *  the picture itself (scene, number, frost, melt) draws anyway. */
+  hold: (ms: number) => void;
+  /** Keep the journey's next place loaded (while a workout is on: only finishing one flies there). */
+  next: (on: boolean) => void;
 }
 
 // The page has no viewport tag (the artifact host adds one), so a WebView lays it out 980 px wide and the page shows its
@@ -51,16 +56,45 @@ export interface PlacesHandle {
 // And it draws at 2.5 pixels per point at most, not the S26 Ultra's 3.75: drawn into the app (the WebView's drawing is
 // part of the app's own frames), full sharpness made the home's scroll choppy (measured on his phone, 3 Dec evening:
 // 31 ms frames at the page's 3, 19 ms at 2.5).
+/** The picture's rate at rest, frames a second (its drift is slow; measured on the OnePlus, 14 Dec). */
+const REST_FPS = 20;
+/** How long the picture draws at full rate after the home changes it: the number's rise and roll, the frost's spring. */
+const BUSY_MS = 2500;
+
 const HIDE_UI = `(function () {
   var dpr = window.devicePixelRatio || 1;
   try { Object.defineProperty(window, 'devicePixelRatio', { get: function () { return Math.min(dpr, 2.5); } }); } catch (e) {}
-  var raf = window.requestAnimationFrame.bind(window), held = [];
+  var raf = window.requestAnimationFrame.bind(window), held = [], waiting = [];
+  var rest = 1000 / ${REST_FPS}, busyUntil = ${BUSY_MS}, holdUntil = 0, last = 0;
   window.__avenPaused = false;
-  window.requestAnimationFrame = function (cb) { if (window.__avenPaused) { held.push(cb); return 0; } return raf(cb); };
-  window.__avenPause = function (p) {
-    window.__avenPaused = p;
-    if (!p) { var w = held; held = []; w.forEach(function (cb) { raf(cb); }); }
+  window.__avenSlow = false;
+  var run = function (cb) { return raf(function (t) { last = performance.now(); cb(t); }); };
+  var wake = function () {
+    var w = held.concat(waiting.map(function (x) { clearTimeout(x.id); return x.cb; })); held = []; waiting = [];
+    w.forEach(function (cb) { window.requestAnimationFrame(cb); });
   };
+  window.requestAnimationFrame = function (cb) {
+    var now = performance.now();
+    if (window.__avenPaused || (now < holdUntil && now >= busyUntil)) { held.push(cb); return 0; }
+    if (now < busyUntil) { window.__avenSlow = false; return run(cb); }
+    window.__avenSlow = true;
+    var wait = last + rest - now - 4;
+    if (wait <= 0) return run(cb);
+    var x = { cb: cb, id: 0 };
+    x.id = setTimeout(function () { waiting.splice(waiting.indexOf(x), 1); window.requestAnimationFrame(cb); }, wait);
+    waiting.push(x);
+    return 0;
+  };
+  window.__avenPause = function (p) { window.__avenPaused = p; if (!p) wake(); };
+  // the picture changes (a new place or hour, the number, the frost, a melt): drawn at full rate for \`ms\`, over any hold
+  window.__avenBusy = function (ms) { busyUntil = Math.max(busyUntil, performance.now() + ms); wake(); };
+  // something on top moves or is touched: the picture holds still for \`ms\` (it ends by itself, so a lost touch can't
+  // leave it stopped); 0 lets it go now
+  window.__avenHold = function (ms) {
+    holdUntil = ms > 0 ? performance.now() + ms : 0;
+    if (ms > 0) setTimeout(wake, ms + 5); else wake();
+  };
+  window.__avenRest = function (fps) { rest = 1000 / fps; };
   var apply = function () {
     var m = document.createElement('meta');
     m.name = 'viewport'; m.content = 'width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no';
@@ -88,6 +122,7 @@ const WATCH = `(function () {
   }, 250);
 })(); true;`;
 
+const busy = (ms: number) => `window.__avenBusy && window.__avenBusy(${ms});`;
 const call = (js: string) => `(function () { try { ${js} } catch (e) {} })(); true;`;
 
 export const Places = forwardRef<PlacesHandle, {
@@ -98,12 +133,15 @@ export const Places = forwardRef<PlacesHandle, {
     const web = useRef<WebView>(null);
     const run = (js: string) => web.current?.injectJavaScript(call(js));
     useImperativeHandle(ref, () => ({
-      num: (n) => run(`window.__num && window.__num(${JSON.stringify(n)});`),
-      frost: (y) => run(`window.__frost && window.__frost(${y == null ? 'null' : y});`),
-      scene: (s) => run(`window.__scene && window.__scene(${JSON.stringify(s)});`),
-      fly: () => run(`window.__melt(${MELT_MS});`),
-      step: (by) => run(`window.__step && window.__step(${by});`),
+      num: (n) => run(`${busy(BUSY_MS)} window.__num && window.__num(${JSON.stringify(n)});`),
+      frost: (y) => run(`${busy(BUSY_MS)} window.__frost && window.__frost(${y == null ? 'null' : y});`),
+      scene: (s) => run(`${busy(BUSY_MS)} window.__scene && window.__scene(${JSON.stringify(s)});`),
+      // the melt waits for the next place to load before it starts: full rate until it is surely over
+      fly: () => run(`${busy(MELT_MS + 5000)} window.__melt(${MELT_MS});`),
+      step: (by) => run(`${busy(BUSY_MS)} window.__step && window.__step(${by});`),
       pause: (p) => run(`window.__avenPause && window.__avenPause(${p});`),
+      hold: (ms) => run(`window.__avenHold && window.__avenHold(${ms});`),
+      next: (on) => run(`window.__avenNext = ${on};`),
     }));
     return (
       <AndroidWebView

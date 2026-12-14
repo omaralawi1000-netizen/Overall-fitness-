@@ -56,6 +56,13 @@ const ANCHORS = {
   moonR: '    const R = 0.0118 / P.zoom;',
   motes: '  return col + lc * a * uMote.y * band * lit;',
   out: '  o = vec4(col, 1.0);\n#endif',
+  gaps: '  if (gap < 250) {',
+  wantNext: '  want(atNow).catch(() => {}); want(dest).catch(() => {});',
+  keepNext: '  if (!state.fly) keepOnly([atNow, dest, drawnAt]);',
+  upload: '      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img);',
+  mwStart: "  loadTex('sky_mw_eq.jpg', 'linear').then(t => { mwTex = t; }, () => {}); ",
+  sunEl: '  inkSunEl = sp.el;',
+  vars: 'let orbitTex = null; let fixed = null;',
 };
 
 const UNIFORMS = `uniform sampler2D uNumT;          // places number, three bands: its text (alpha); per text pixel the glyph's id (r, in
@@ -1109,7 +1116,22 @@ function patchPlaces(html) {
     .replace(ANCHORS.melt, () => 'const meltOnly = !!(state.fly && state.fly.ms); ' +
       'const melt = B === A ? 0 : meltOnly ? fly * fly * (3 - 2 * fly) : Math.min(1, Math.max(0, (fly - 0.35) / 0.33));')
     .replace(ANCHORS.uFly, () => "f('uFly', meltOnly ? 0 : fly);")
-    .replace(ANCHORS.orbit, () => 'const orbitAmt = meltOnly ? 0 : sm(-4, -6.5, sp.el) *');
+    .replace(ANCHORS.orbit, () => 'const orbitAmt = meltOnly ? 0 : sm(-4, -6.5, sp.el) *')
+    // the home draws the picture at a low steady rate while nothing on it changes (Places.tsx): those longer gaps are
+    // chosen, not a phone falling behind, so they never lower the picture's sharpness
+    .replace(ANCHORS.gaps, () => '  if (gap < 250 && !window.__avenSlow) {')
+    // memory (14 Dec): the next place of the journey is loaded only while a workout is on (the home sets __avenNext),
+    // since only finishing one flies there (__melt still loads it first if it is not ready); otherwise it is freed
+    .replace(ANCHORS.wantNext, () => '  want(atNow).catch(() => {}); if (state.fly || window.__avenNext) want(dest).catch(() => {});')
+    .replace(ANCHORS.keepNext, () => '  if (!state.fly) keepOnly(window.__avenNext ? [atNow, dest, drawnAt] : [atNow, drawnAt]);')
+    // each place's depth is read in one channel only (.r): kept as one channel, a quarter of the memory
+    .replace(ANCHORS.upload, () => "      if (/_depth\\.jpg$/.test(url)) gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, gl.RED, gl.UNSIGNED_BYTE, img);\n      else"
+      + ANCHORS.upload.replace(/^ +/, ' '))
+    // the Milky Way (its 4096 px picture) shows only in deep night (sun below -13): loaded from -10, freed above -6
+    .replace(ANCHORS.mwStart, () => '')
+    .replace(ANCHORS.sunEl, () => ANCHORS.sunEl + '\n  if (sp.el < -10 && !mwTex && !mwLoading) { mwLoading = true; loadTex(\'sky_mw_eq.jpg\', \'linear\').then(t => { mwTex = t; mwLoading = false; }, () => { mwLoading = false; }); }'
+      + '\n  else if (sp.el > -6 && mwTex && !mwLoading) { gl.deleteTexture(mwTex.t); mwTex = null; }')
+    .replace(ANCHORS.vars, () => ANCHORS.vars + ' let mwLoading = false;');
 }
 
 module.exports = { patchPlaces };

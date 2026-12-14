@@ -38,6 +38,8 @@ import { MELT_MS, Places, type NumPart, type NumRect, type PlacesHandle } from '
 /** The frames are drawn on a 384 × 832 phone; the frost starts at these heights (DESIGN.md 9, the planned frames). */
 const FRAME_H = 832;
 const FROST = { pill: { light: 640, dark: 600 }, none: 90 };
+/** How long the picture holds still after a touch or a return to the home, while the motion on top settles. */
+const HOLD_MS = 600;
 /** The ink over the place, and its glow of the opposite colour (DESIGN.md 4). */
 const OVER = {
   light: { ink: '#0d1a2c', soft: 'rgba(13,26,44,0.80)', glow: 'rgba(255,255,255,0.55)', glowR: 24, glowY: 0 },
@@ -274,7 +276,14 @@ function Page({ shown, undoKind, lang, world, clock, ms, flying, placesRef, onPl
   useEffect(() => () => setHomeGlass(null), []);
 
   // the page: paused while a tab covers the home; the place and hour of the moment
-  useEffect(() => { placesRef.current?.pause(!onHome); }, [onHome, placesRef]);
+  // the picture stops while a tab covers the home; coming back, it holds still while the tab over it fades out (0.14 s)
+  // and starts drawing after, so the change runs at the screen's full rate (measured 14 Dec: with the picture drawing,
+  // only 4 in 10 frames of the home's motion were on time at 120 Hz; with it still, all but a few)
+  useEffect(() => {
+    const p = placesRef.current;
+    p?.pause(!onHome);
+    if (onHome) p?.hold(HOLD_MS);
+  }, [onHome, placesRef]);
   // on his data the page keeps its own place and the real clock; the sample day sets both
   const minute = clock ? Math.floor(minutes(clock, ms)) : -1;
   useEffect(() => {
@@ -316,8 +325,16 @@ function Page({ shown, undoKind, lang, world, clock, ms, flying, placesRef, onPl
   const date = clock ? dateLine(clock, ms, lang) : todayLine(ms, lang);
   const w = WORDS[lang];
 
+  // while a workout is on, the journey's next place is kept loaded, so finishing it melts there at once
+  const inWorkout = !!shown.pill && 'workoutId' in shown.pill.cmd;
+  useEffect(() => { if (up) placesRef.current?.next(inWorkout); }, [up, inWorkout, placesRef]);
+
+  // a finger on the home holds the picture still (at most 3 s, should the lift never come), and it stays still while
+  // what the touch set moving settles
+  const touch = (down: boolean) => placesRef.current?.hold(down ? 3000 : HOLD_MS);
   return (
-    <View style={{ flex: 1, backgroundColor: '#0b1020' }}>
+    <View style={{ flex: 1, backgroundColor: '#0b1020' }}
+      onTouchStart={() => touch(true)} onTouchEnd={() => touch(false)} onTouchCancel={() => touch(false)}>
       {onHome && <StatusBar style={tone === 'light' ? 'dark' : 'light'} />}
       {failed ? (
         <Image source={WALLPAPERS[tone === 'light' ? 'day' : 'evening'].sharp} resizeMode="cover" style={{ position: 'absolute', left: 0, top: 0, width, height }} />

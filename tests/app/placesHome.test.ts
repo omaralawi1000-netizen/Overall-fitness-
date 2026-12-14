@@ -32,9 +32,29 @@ const STUB = [
   '  return col + lc * a * uMote.y * band * lit;',
   '  o = vec4(col, 1.0);',
   '#endif',
+  // the frame rate, the next place, the uploads and the Milky Way (memory and heat, 14 Dec)
+  '  if (gap < 250) {',
+  '  want(atNow).catch(() => {}); want(dest).catch(() => {});',
+  '  if (!state.fly) keepOnly([atNow, dest, drawnAt]);',
+  '      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img);',
+  "  loadTex('sky_mw_eq.jpg', 'linear').then(t => { mwTex = t; }, () => {}); loadTex('sky_stars.png', 'nearest');",
+  '  inkSunEl = sp.el;',
+  'let orbitTex = null; let fixed = null;',
 ].join('\n');
 
 describe('places home patch', () => {
+  it('keeps the sharpness at a chosen low rate, the next place only during a workout, depth in one channel, the Milky Way by night', () => {
+    const out = patchPlaces(STUB);
+    expect(out).toContain('if (gap < 250 && !window.__avenSlow) {');
+    expect(out).toContain('if (state.fly || window.__avenNext) want(dest)');
+    expect(out).toContain('keepOnly(window.__avenNext ? [atNow, dest, drawnAt] : [atNow, drawnAt]);');
+    expect(out).toContain('gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, gl.RED, gl.UNSIGNED_BYTE, img);');
+    expect(out).toContain("else gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img);");
+    expect(out).not.toContain("loadTex('sky_mw_eq.jpg', 'linear').then(t => { mwTex = t; }, () => {}); loadTex('sky_stars");
+    expect(out).toContain('if (sp.el < -10 && !mwTex && !mwLoading)');
+    expect(out).toContain('let mwLoading = false;');
+  });
+
   it('adds the number, the frost and their page API', () => {
     const out = patchPlaces(STUB);
     expect(out).toContain('uniform sampler2D uNumT;');
