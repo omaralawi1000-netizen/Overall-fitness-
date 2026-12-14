@@ -92,6 +92,17 @@ describe('Coach history, round 6', () => {
   });
 });
 
+describe('Coach history, round 7', () => {
+  it('a replay after a restore moved newer messages in adds nothing twice', () => {
+    const { k } = store();
+    archive(k, [msg(1)]);
+    mergeIn(k, run(1000, 1600), []);
+    expect(archive(k, [msg(1)])).toBe(true);
+    expect(past(k)).toHaveLength(601);
+    expect(new Set(past(k).map((x) => x.id)).size).toBe(601);
+  });
+});
+
 describe('Coach history', () => {
   it('keeps what falls off the screen, in order, and nothing twice', () => {
     const { k } = store();
