@@ -121,13 +121,19 @@ export interface Jobs {
   openYou: () => void;
 }
 const jobs: Partial<Jobs> = {};
+let pendingFood: Parameters<Jobs['openFood']> | undefined;
 /** A part says which jobs it does. Returns the call that takes them back (for a screen that unmounts). */
 export function provide(j: Partial<Jobs>): () => void {
   Object.assign(jobs, j);
+  // a food request made before Food first mounted (its tab mounts on first visit) runs once Food is there (Codex)
+  if (j.openFood && pendingFood) { const p = pendingFood; pendingFood = undefined; j.openFood(...p); }
   return () => { for (const k of Object.keys(j) as (keyof Jobs)[]) if (jobs[k] === j[k]) delete jobs[k]; };
 }
 export const startWorkout = (routineId?: string) => { if (jobs.startWorkout) jobs.startWorkout(routineId); else go('train'); };
-export const openFood = (meal?: string, day?: string) => { go('food'); jobs.openFood?.(meal, day); };
+export const openFood = (meal?: string, day?: string) => {
+  go('food');
+  if (jobs.openFood) jobs.openFood(meal, day); else pendingFood = [meal, day];
+};
 export const openYou = () => jobs.openYou?.();
 export const weighIn = () => { if (jobs.weighIn) jobs.weighIn(); else openYou(); };
 /** The Coach over everything; `line` (the home's line he tapped) opens the talk in the Coach's words. */
