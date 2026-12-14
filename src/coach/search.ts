@@ -192,7 +192,9 @@ export function unsupportedNumbers(answer: string, o: { passages: Passage[]; sai
     return words.flatMap((w, i) => (w === 'to' ? (danish && /^\p{L}/u.test(words[i + 1] ?? '') ? [2] : []) : NUMBER_WORDS[w] !== undefined ? [NUMBER_WORDS[w]] : []));
   };
   // every figure keeps what it measures, so a serving weight can't back calories or protein ("log 100 g" is no 100 kcal)
-  const pass = o.passages.flatMap((p) => withBases(p.text));
+  // with each figure the count of pieces or portions its source gives it for ("per 2 pieces"), so "one piece has 62 kcal"
+  // from 124 kcal per 2 pieces is sound arithmetic, as logBacked already takes it (Codex round 47)
+  const pass = o.passages.flatMap((p) => withBases(p.text).map((x) => ({ ...x, serves: (['piece', 'portion'] as const).map((u) => servingsAt(p.text, x.at, u)).filter((c): c is number => typeof c === 'number' && c > 1) })));
   const saidNums = [...measured(o.said), ...wordNumbers(o.said).map((n) => ({ n, v: n, kind: 'bare' as Kind }))];
   const sheet = o.sheet.map((n) => ({ n, v: n, kind: 'bare' as Kind }));
   const said = saidNums.map((x) => x.n);
@@ -209,8 +211,8 @@ export function unsupportedNumbers(answer: string, o: { passages: Passage[]; sai
   const near = (n: number, step: number, list: number[]) => list.some((d) => Math.abs(d - n) <= step / 2 + 1e-9);
   const ok = new Set<(typeof found)[number]>();
   for (const x of found) {
-    const base = [...pass.filter((b) => backs(b.kind, x.kind, true)), ...[...sheet, ...saidNums].map((b) => ({ ...b, bases }))].filter((b) => backs(b.kind, x.kind));
-    const scaled = base.flatMap((b) => counts.flatMap((k) => [b.v * k, b.v / k, ...b.bases.map((w) => (b.v * k) / w)]));
+    const base = [...pass.filter((b) => backs(b.kind, x.kind, true)), ...[...sheet, ...saidNums].map((b) => ({ ...b, bases, serves: [] as number[] }))].filter((b) => backs(b.kind, x.kind));
+    const scaled = base.flatMap((b) => [...b.serves.map((c) => b.v / c), ...counts.flatMap((k) => [b.v * k, b.v / k, ...b.bases.map((w) => (b.v * k) / w), ...b.serves.map((c) => (b.v / c) * k)])]);
     if (x.amount || base.some((b) => r(b.v) === r(x.v)) || near(x.v, x.step, scaled)) ok.add(x);
   }
   // a sum or a difference of two figures the answer shows, each already backed and measuring the same thing: twice, so

@@ -146,6 +146,9 @@ describe('every web figure is checked against the passages', () => {
     expect(logBacked({ kcal: 124, protein: 8, amount: 2, unit: 'piece' }, head)).toBe(true);
     expect(logBacked({ kcal: 248, protein: 16, amount: 2, unit: 'piece' }, head)).toBe(false);
     expect(logBacked({ kcal: 124, protein: 8, amount: 1, unit: 'portion' }, head)).toBe(false);
+    // the answer's arithmetic uses the same serving count: one piece of a "per 2 pieces" source (Codex round 47)
+    expect(unsupportedNumbers('One piece has 62 kcal and 4 g protein [1].', head)).toEqual([]);
+    expect(unsupportedNumbers('One piece has 70 kcal and 4 g protein [1].', head)).toEqual([70]);
     // a per-piece figure without a weight is no figure for grams (Codex round 33)
     const egg = { said: '', sheet: [], passages: [{ n: 1, url: 'a', title: '', text: 'One egg contains 72 kcal and 6 g protein.' }] };
     expect(logBacked({ kcal: 72, protein: 6, amount: 100, unit: 'g' }, egg)).toBe(false);
@@ -670,6 +673,20 @@ describe('a search turn through the send path', () => {
     if (!third.ok) throw new Error(third.error);
     expect(third.answer.shown.text).toMatch(/\[1\]/);
     expect(third.answer.web?.sources.map((p) => p.url)).toEqual(['https://www.arla.dk/skyr']);
+    // a search turn that names only skyr keeps peanut butter's [2] too, so a new page never takes it (Codex round 47)
+    const eggs = async (x: string) => { q.push(x); return { passages: [{ n: 0, url: 'https://egg.dk', title: 'Eggs', text: 'Eggs: 143 kcal and 13 g protein per 100 g.' }], ms: 5 }; };
+    const fourth = await send(f.e, talk, 'Search eggs, and remind me of the skyr.', {
+      ask: replyAsk([async (_req, turn) => { await turn!.search!.run('egg nutrition'); return { say: 'The skyr has 61 kcal per 100 g [1].', actions: [] }; }]),
+      now: f.c.now(), tz: TZ, lang: 'en', foods: async () => [], search: { searcher: eggs, coachLeft: () => 0 },
+    });
+    if (!fourth.ok) throw new Error(fourth.error);
+    expect(talk.sources?.map((p) => [p.n, p.url])).toEqual([[1, 'https://www.arla.dk/skyr'], [2, 'https://pb.dk']]);
+    const fifth = await send(f.e, talk, 'Search eggs again and compare with the peanut butter.', {
+      ask: replyAsk([async (_req, turn) => { await turn!.search!.run('egg nutrition'); return { say: 'Peanut butter has 637 kcal per 100 g [2].', actions: [] }; }]),
+      now: f.c.now(), tz: TZ, lang: 'en', foods: async () => [], search: { searcher: eggs, coachLeft: () => 0 },
+    });
+    if (!fifth.ok) throw new Error(fifth.error);
+    expect(fifth.answer.web?.sources.map((p) => p.url)).toEqual(['https://pb.dk']);
   });
 
   it('a follow-up that names a kept source shows its link, with no new search (Codex, PR #176)', async () => {

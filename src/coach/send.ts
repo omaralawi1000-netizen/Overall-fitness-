@@ -344,7 +344,13 @@ export async function send(e: Engine, talk: Talk, text: string, o: SendOptions):
   talk.untrusted = untrusted;
   talk.pending = shown.offers;
   talk.lastDid = shown.did.map((d) => d.name);
-  if (searched && cited.length) talk.sources = cited.map((p) => ({ ...p, text: keptText(p.text, shown.text) }));
+  // every source an answer in this talk has named stays, under its number: an earlier [2] never becomes a later page
+  // (Codex round 47)
+  if (searched && cited.length) {
+    const all = new Map(retained.map((p) => [p.n, p]));
+    for (const p of cited) all.set(p.n, { ...p, text: keptText(p.text, shown.text) });
+    talk.sources = [...all.values()].sort((a, b) => a.n - b.n);
+  }
   // a follow-up that names a kept source shows its link, with no search behind it (searches 0)
   // More checks against the whole pool the answer was checked against: kept sources, this turn's passages and the food
   // database's figures (Codex round 36)
