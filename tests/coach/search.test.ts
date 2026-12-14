@@ -1457,3 +1457,13 @@ describe('Codex round 84', () => {
     expect(unsupportedNumbers('Skyr has 61 kcal per 100 g [1].', j)).toEqual([]);
   });
 });
+
+describe('Codex round 85', () => {
+  it('an amount in his words scales only figures about what it measures', () => {
+    const t = { said: 'I eat 200 g of skyr for breakfast. Look up the caffeine maintenance dose.', sheet: [], passages: [{ n: 1, url: 'a', title: '', text: 'Caffeine maintenance dose: 200 mg per day.' }] };
+    expect(unsupportedNumbers('Take 200 g of caffeine daily [1].', t)).toEqual([200]);
+    const k = { said: 'I ate 200 g of skyr.', sheet: [], passages: [{ n: 1, url: 'a', title: '', text: 'Skyr: 61 kcal per 100 g.' }] };
+    expect(unsupportedNumbers('That is 122 kcal [1].', k)).toEqual([]);
+    expect(unsupportedNumbers('Your 200 g of skyr has 122 kcal [1].', k)).toEqual([]);
+  });
+});

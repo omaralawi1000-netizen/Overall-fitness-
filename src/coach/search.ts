@@ -267,14 +267,17 @@ export function unsupportedNumbers(answer: string, o: { passages: Passage[]; sai
   // a weight of his counts only in grams or ml: "200 mg" is 0.2 g, never 200 g (Codex round 70)
   // a count of his multiplies only figures about what it counts: "I eat two eggs" never doubles a caffeine dose, from the
   // answer's sentence or the figure's own source (Codex round 78)
-  const said = [...measured(o.said).map((x) => ({ k: x.kind === 'weight' ? x.grams : x.n, u: unitIn(x), about: unitIn(x) === 'any' ? countedAfter(o.said, x.at + String(x.n).length) : undefined })),
+  // and an amount of his scales only figures about what it measures: "I eat 200 g of skyr" never backs 200 g of caffeine;
+  // (Codex round 85)
+  const weighs = (x: { at: number; n: number }) => sizedAround(o.said, x.at, x.at + String(x.n).length + 1);
+  const said = [...measured(o.said).map((x) => ({ k: x.kind === 'weight' ? x.grams : x.n, u: unitIn(x), about: unitIn(x) === 'any' ? countedAfter(o.said, x.at + String(x.n).length) : weighs(x) })),
     ...wordNumbers(o.said).map(({ n: k, at }) => ({ k, u: 'any' as Unit, about: countedAfter(o.said, at + (o.said.slice(at).match(/^\p{L}+/u)?.[0].length ?? 0)) }))];
   // a weight's step is its own last written digit: "0.0001 g" is checked to 0.0001 g, never to 0.01 g (Codex round 66)
   const found = measured(text).map((x) => ({ ...x, step: (x.kind === 'weight' && x.places ? 10 ** -x.places : x.n < 1 ? 0.01 : x.decimal ? 0.1 : 1) * (x.n ? x.v / x.n : 1) }))
     // a dose is checked however small: "0.5 g of caffeine" needs its source as much as 200 mg does (Codex round 62)
     .filter((x) => (x.n > 1 || x.kind === 'kcal' || x.kind.startsWith('n:') || x.dose) && !x.year);
   // an amount in kg or l counts in grams too ("log 1 kg" is 1,000 g)
-  const his: { k: number; u: Unit; about?: string[] }[] = [...said, ...measured(o.said).filter((x) => x.kind !== 'weight' && x.grams !== x.n).map((x) => ({ k: x.grams, u: unitIn(x) }))];
+  const his: { k: number; u: Unit; about?: string[] }[] = [...said, ...measured(o.said).filter((x) => x.kind !== 'weight' && x.grams !== x.n).map((x) => ({ k: x.grams, u: unitIn(x), about: weighs(x) }))];
   // the answer's own counts ("two eggs", "2 pieces") scale only figures in their own sentence: "Two eggs for breakfast.
   // Take 400 mg of caffeine" never doubles the caffeine (Codex round 76); a food's size it named stays for the whole answer
   // ("Each pot is 200 g. Two pots come to 300 kcal")
@@ -313,7 +316,9 @@ export function unsupportedNumbers(answer: string, o: { passages: Passage[]; sai
     const [xv, xstep] = x.kind === 'weight' && x.n ? [x.grams, (x.step * x.grams) / x.n] : [x.v, x.step];
     // energy in kJ or kcal backs the other converted (1 kcal = 4.184 kJ), never a serving weight (Codex round 84)
     const energy = x.kind === 'kj' || x.kind === 'kcal' ? pass.filter((b) => b.kind === (x.kind === 'kj' ? 'kcal' : 'kj')).map((b) => ({ ...b, kind: x.kind, v: x.kind === 'kj' ? b.v * 4.184 : b.v / 4.184 })) : [];
-    const base = [...pass.filter((b) => backs(b.kind, x.kind, true)), ...energy, ...[...sheet, ...saidNums].map((b) => ({ ...b, bases, units: baseUnits, serves: [] as number[] }))]
+    // his own amount backs a figure as written only in a sentence about what it measures (Codex round 85)
+    const own = text.slice(...sentence(x.at));
+    const base = [...pass.filter((b) => backs(b.kind, x.kind, true)), ...energy, ...[...sheet, ...saidNums.filter((b) => !('at' in b) || b.kind !== 'weight' || x.amount || mentions(own, weighs(b as { at: number; n: number })))].map((b) => ({ ...b, bases, units: baseUnits, serves: [] as number[] }))]
       .filter((b) => backs(b.kind, x.kind) && !(x.kind === 'weight' && measures(b) && b.vol !== x.vol)).map((b) => ({ ...b, v: inGrams(b) }));
     const scaled = base.flatMap((b) => [...b.serves.map((c) => b.v / c), ...countsFor(x.at, 'src' in b && typeof b.src === 'string' ? b.src : '').flatMap(({ k, u }) => [...(u === 'any' ? [b.v * k, b.v / k, ...b.serves.map((c) => (b.v / c) * k)] : []), ...b.bases.flatMap((w, i) => (fits(b.units[i] ?? 'any', u) ? [(b.v * k) / w] : []))])]);
     // a weight matches within the precision it is written to, never by rounding to hundredths of a gram: 4000 µg is no
