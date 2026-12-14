@@ -44,6 +44,7 @@ export class Presenter {
   private after?: { pill: Pill; txn: string; until: number; meal: boolean };
   private seq = 0;
   private version = -1;
+  private day?: number;
 
   /** He came back to the app: a new visit (stories shown once before stay away). */
   resume() { this.visit += 1; this.hold = undefined; this.looking = undefined; }
@@ -52,6 +53,9 @@ export class Presenter {
    * whenever his data changes (a correction ends a hold). Call it again at least once a second while the home shows. */
   show(f: Omit<Facts, 'seen' | 'visit'>, l: Lang, ms: number, version = 0): Shown {
     if (version !== this.version) { this.hold = undefined; this.version = version; }
+    // a new day ends yesterday's hold: last night's "No Pull logged today." never hides this morning's Legs (Codex)
+    const today = Math.floor(f.now / 1440);
+    if (today !== this.day) { this.hold = undefined; this.day = today; }
     const visit = `v${this.visit}`;
     const fresh = home({ ...f, seen: this.seen, visit }, l);
     let h: Home = fresh;

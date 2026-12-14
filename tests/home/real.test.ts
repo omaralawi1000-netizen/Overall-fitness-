@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import type { AnyRecord } from '../../src/engine/model';
 import { mealDay, realFacts } from '../../src/home/real';
 import { home, type Facts } from '../../src/home/story';
+import { Presenter } from '../../src/home/present';
 import { diffDays } from '../../src/engine/time';
 
 const TZ = 'Europe/Copenhagen';
@@ -126,6 +127,16 @@ describe('the home on his own data', () => {
     const f = realFacts([settings, ...skyrs, food('b', at(17, 8), 'breakfast', 'Oats', 15), done], at(17, 13, 20), TZ);
     expect(f.food.skipped).toEqual(['lunch', 'dinner', 'snack']);
     expect(home({ ...f, seen: {}, visit: 'v1' } as Facts).story).not.toBe('mealMissed');
+  });
+
+  it("last night's held line ends with the day: the app left open overnight offers Friday's Legs in the morning", () => {
+    const records = [settings, pull, legs, weekly, food('b', at(17, 8), 'breakfast', 'Oats', 15)];
+    const p = new Presenter();
+    const t0 = at(17, 21, 30);
+    expect(p.show(realFacts(records, t0, TZ), 'en', 0)).toMatchObject({ story: 'missed' });
+    p.show(realFacts(records, t0, TZ), 'en', 2000);
+    const fri = p.show(realFacts(records, at(18, 10), TZ), 'en', 3000);
+    expect(fri).toMatchObject({ story: 'before', pill: { title: 'Legs', button: 'Start' } });
   });
 
   it('a workout started at 01:00 before a 04:00 day start settles the day before, not that day', () => {
