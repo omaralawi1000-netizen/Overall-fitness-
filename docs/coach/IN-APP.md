@@ -123,6 +123,13 @@ rulebook, the live checks, actions with Undo, Apply, More and thumbs are the exa
 - **What differs from the page:** bringing old Aven in is the backup file only (the page could also copy from old Aven in the
   same browser, which an app can't reach). Language: picked in the Coach's settings, else the data's, else the phone's.
 
+## Old chats are kept (14 Dec 2026)
+Before: the screen kept its newest 80 messages and "New conversation" cleared them, so old chats were gone for good and no backup had them. (What the model sees was never the 80: that is `talk.convo` in `send.ts`, the whole current conversation. Unchanged, so cost and answers are the same.)
+
+Now: whatever falls off the 80, or is cleared by "New conversation", is first moved to a history in `src/coach/history.ts`: slim messages (who, what, when), chunks of 200 under `a2:coach.hist*`, so a save writes one small chunk and opening the app reads none. Archive first, then the screen drops them: a kill in between leaves a copy, never none, and the same id is never added twice. If the history can't be saved (storage full) the messages stay on screen. Phone line: `chat.ts` archives in `keep()` and `reset()`, and a backup's Coach store (`extras.coach`) carries the whole history under `a2:coach.past`, under the file's own checksum; files made before it open as before. A restore adds chats by id and never deletes or doubles one, even on a phone that already has a conversation. "Delete all my data" removes the history too.
+
+Left out on purpose: no screen to read older chats (needs a design). Storage: about 250 bytes a message, so years fit; the backup is the safety net.
+
 ## Not in it yet
 Voice, charts (the model's `show` is not drawn yet), the "Think deeper" button, the Coach speaking first, Gemini or OpenAI
 brains in the browser, and syncing what the Coach changes back to old Aven. Known small gap: a change's label ("protein target

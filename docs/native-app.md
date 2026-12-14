@@ -198,6 +198,10 @@ supported), React Native 0.88's setup page (`reactnative.dev/docs/set-up-your-en
   `-p src/native` in `.github/workflows/verify.yml`. Reproduced on the PC with the root `tsconfig.json` beside the
   app (old command: exit 2 with that error; new: exit 0). No guarded file changed. Not yet seen green on GitHub,
   because the check only runs on pull requests and this branch has none.
+  Seen green on GitHub on 13 Dec (PR #173's runs). Since then (13 Dec, "Make the checks test the phone app"):
+  `verify.yml` runs on every push to a branch other than main, `verify-native` also bundles the app's JavaScript for
+  Android (`expo export`, no emulator), and a third job `verify-rules` runs the Kotlin rules tests on a plain JVM
+  (`tools/native-ci`). Not covered by GitHub: the Android build itself, the emulator proofs and the phone.
 
 ### The one signed build: `tools/native-app/build-signed.bat`
 Double-click (or `node tools/native-app/build-signed.mjs`). It never installs on his phone; that stays `run.bat`'s job

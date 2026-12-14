@@ -148,13 +148,48 @@ works offline and without an AI key. The first story in this list that applies w
 | 10 | Session missed | 2 h past its time, not started | "No Pull logged yet." (before 21:00) / "No Pull logged today." (once): no log is not proof it didn't happen | none | **Start** before 21:00 (Train has Log, Move and Skip), then none |
 | 11 | Day closes | 90 min before bedtime | "Bed by 23:30. Work at 07:00." | the day's protein, once, only if every usual meal is logged or skipped | none |
 | 12 | Coach notice | a quiet moment, at most one a day, once | the notice | the number it is about, if one | none |
-| 13 | Quiet | nothing above | the nearest thing ahead ("Class at 13:00.", "Legs on Saturday at 11:00.", "Rest day." first only when today has no session at all); with nothing planned, "Anything planned today?" once; then the place alone | none | none |
+| 13 | Quiet | nothing above | the nearest thing ahead ("Class at 13:00.", "Legs on Saturday at 11:00.", "Rest day." first only when today has no session at all); with nothing planned, "Anything planned today?" once; then one true thing (below) | protein logged today, in that fallback | none |
 
 Rules behind the table:
 - **Real data only.** A missing meal is never counted as zero; the line asks. A meal is settled when it is logged, skipped,
   or eaten with an unknown amount ("not sure how much" in the meal sheet); an unknown amount stops any gap or total for
   that day. A day with a gap gets no total.
 - **Usual meal** = one he confirmed, or logged at least 4 times at that hour in 14 days. Anything less gets no one-tap guess.
+  On his data (14 Dec, `src/home/real.ts`): the same food in the same meal within an hour of its usual time on 4 of the
+  last 14 days, and only one with a protein value, since the pill says what Log saves. The clock wraps at midnight
+  (23:50 and 00:10 are one habit). Before his day-start hour the home makes no goal claim: the total still belongs to the
+  day before.
+- **Behind needs his usual meals.** Without them a meal he didn't log can't be told from one he didn't eat, so story 7
+  makes no gap claim (14 Dec, missing data is not truth). A usual meal just after midnight, before his day-start hour,
+  counts in today's protein still to come, even when this morning's one is logged.
+- **Sessions with no time.** His plan has days, not hours, so a planned workout or sport day has no time and none is
+  invented: it is never "due" by the clock; on its day it offers **Start** (opening Train) from 05:00 to 21:00 after
+  meals and timed sessions (Start writes it, below), is named "Pull today." before 05:00, says "No Pull logged today." once after 21:00, and reads
+  "Legs tomorrow." / "Legs on Saturday." ahead. A rotation names only today's. Until sleep, wake, alarm and fixed
+  points have a source, stories 4, 5 and 11 don't show on his data.
+- **A button says what its tap does** (14 Dec, phone test). On his data the home writes four things itself, each as the
+  same engine action Train or Food writes, with its own Undo for 4 s on the pill: **Start** (today's planned workout,
+  from its routine), **Done** (the set it showed, with the numbers it showed, resuming a paused workout as Train does),
+  **Skip** (the rest it showed) and **Log** (his usual meal copied as he last logged it, on the day that meal counts on).
+  Every other pill (a sport day, End, a paused workout) only opens Train or Food, so its button reads **Open** / **Åbn**.
+- **Start brings the workout up** (14 Dec, phone test: the home's Undo was out of reach behind the workout). The reason
+  to press Start is to train, so it opens the workout as Train's Start does, and its Undo travels with it: the note
+  above everything says "Started Push · Undo" for its usual time. Done, Skip and Log keep the person on the home, with
+  Undo on the pill. Start waits for writes still on their way (an Undo bringing a thrown-away workout back) before it
+  decides, so two workouts are never open.
+- **Two things never overlap.** Every note the home raises (an Undo, a failed save, "Workout thrown away") stands 8 dp
+  above the pill, and above a minimised workout's bar when it shows; with no pill it sits in its usual place.
+- **A press is decided at the press.** It reads his records as they are then, never what the pill showed a minute ago.
+  It writes nothing when its thing has already happened (the set ticked in Train, the meal logged in Food, a second tap)
+  or no longer fits (the rest ended, the day turned, another workout is open, a weighed lift with no load known yet);
+  the tap then opens the screen instead, unless this home did it a moment ago (a double tap does nothing, it never
+  jumps away from the Undo). A press taken back in Train or Food is free to press again.
+  One press is one engine write, so a killed app leaves it whole or not at all; a write that fails is said with Try
+  again; an Undo the engine can't take back is said, never silent. Everything is on the phone, so being offline changes
+  nothing.
+- **Nothing empty is drawn.** A pill line with nothing true to say is left out, not drawn blank: a routine with no
+  exercises shows its name alone; a meal with no portion shows its protein alone; a workout with a blank name is
+  "Workout" / "Træning".
 - **Meal windows:** due from 45 min before to 45 min after its time; "not logged" from then until the next meal's window
   or 3 h; every food prompt ends at bedtime. "Answered" (other food, skipped) settles a meal like a log.
 - **Training first:** the start window beats meal prompts. The before-training story waits until work or class is over
@@ -167,8 +202,10 @@ Rules behind the table:
   of that visit (no flicker while he looks), and doesn't come back on the next visit. A newly due session, bedtime, a
   cancelled session, corrected data or anything he does ends that hold at once. Coach notices keep two facts: this
   notice was delivered, and today's one notice is used.
-- **Never empty while the day has something.** After bedtime the bar and one useful thing stay. With nothing known and
-  nothing planned, the home asks once, then leaves the place alone.
+- **Never empty** (his 6 Dec "There still could be something... Use logic, bro."). After bedtime the bar and one useful
+  thing stay. With nothing planned, the home asks once, then says one true thing from what it knows (14 Dec): the protein
+  he logged today ("protein logged today · goal 160 g", only when every amount today is known), else his last workout
+  ("Last workout: Pull, 3 days ago."), else "Tell the Coach what you ate or trained today." Nothing is guessed.
 - **Buttons are bound to what they showed.** Each pill carries the exact command for one occurrence (this day's lunch
   with its portion, set 3 with its load, the rest after set 2, a session id). The app commits it once under its own
   transaction id and Undo reverses that transaction, never a fresh look-up. Loads keep their decimal (62.5 kg).

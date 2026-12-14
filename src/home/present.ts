@@ -44,6 +44,7 @@ export class Presenter {
   private after?: { pill: Pill; txn: string; until: number; meal: boolean };
   private seq = 0;
   private version = -1;
+  private day?: number;
 
   /** He came back to the app: a new visit (stories shown once before stay away). */
   resume() { this.visit += 1; this.hold = undefined; this.looking = undefined; }
@@ -52,6 +53,9 @@ export class Presenter {
    * whenever his data changes (a correction ends a hold). Call it again at least once a second while the home shows. */
   show(f: Omit<Facts, 'seen' | 'visit'>, l: Lang, ms: number, version = 0): Shown {
     if (version !== this.version) { this.hold = undefined; this.version = version; }
+    // a new day ends yesterday's hold: last night's "No Pull logged today." never hides this morning's Legs (Codex)
+    const today = Math.floor(f.now / 1440);
+    if (today !== this.day) { this.hold = undefined; this.day = today; }
     const visit = `v${this.visit}`;
     const fresh = home({ ...f, seen: this.seen, visit }, l);
     let h: Home = fresh;
@@ -80,6 +84,16 @@ export class Presenter {
     this.hold = undefined;
     this.after = { pill, txn, until: ms + AFTER_MS, meal: pill.cmd.kind === 'logMeal' };
     return txn;
+  }
+
+  /** Whether this exact occurrence was pressed here (a second tap on it does nothing). */
+  pressed(cmd: Command): boolean { return this.done.has(occurrence(cmd)); }
+
+  /** His data says the occurrence can happen again (a set unticked in Train, a meal deleted in Food): the press is free
+   *  again. A transaction still showing its Undo keeps it. */
+  release(cmd: Command) {
+    const key = occurrence(cmd), txn = this.done.get(key);
+    if (txn !== undefined && this.after?.txn !== txn) this.done.delete(key);
   }
 
   /** Undo reverses that one transaction: the occurrence can be pressed again. */
