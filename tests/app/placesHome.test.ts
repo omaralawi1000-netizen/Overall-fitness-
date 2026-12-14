@@ -42,6 +42,7 @@ const STUB = [
   'let orbitTex = null; let fixed = null;',
   "  if (!mwTex) { try { mwTex = await loadTex('sky_mw_eq.jpg', 'linear'); } catch (e) {} }",
   '  EVP = P.prefix; EVU = [M[0], (now - evNow.t0) / 1000, evNow.a, evNow.b];',
+  "    f('uMW', mwTex && !P.cityGlow ? (1 - 0.6 * P.dome) : 0);",
 ].join('\n');
 
 describe('places home patch', () => {
@@ -54,8 +55,9 @@ describe('places home patch', () => {
     expect(out).toContain("else gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img);");
     expect(out).not.toContain("loadTex('sky_mw_eq.jpg', 'linear').then(t => { mwTex = t; }, () => {}); loadTex('sky_stars");
     expect(out).toContain('if (!fixed && sp.el < -10 && !mwTex && !mwLoading && !mwFailed)');
-    expect(out).toContain('let mwLoading = null, mwFailed = false; const mwLoad = () =>');
-    expect(out).toContain('if (!mwTex) { try { await mwLoad(); } catch (e) {} }');
+    expect(out).toContain('let mwLoading = null, mwFailed = false, mwAt = -1e9; const mwLoad = () =>');
+    expect(out).toContain('if (!mwTex) { try { await mwLoad(); } catch (e) {} } mwAt = -1e9;');
+    expect(out).toContain("f('uMW', mwTex && !P.cityGlow ? Math.min(1, (performance.now() - mwAt) / 1500) * (");
     expect(out).toContain('evNow.a, evNow.b]; if (window.__avenBusy) window.__avenBusy(250);');
   });
 

@@ -62,6 +62,7 @@ const ANCHORS = {
   upload: '      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img);',
   mwStart: "  loadTex('sky_mw_eq.jpg', 'linear').then(t => { mwTex = t; }, () => {}); ",
   mwSet: "  if (!mwTex) { try { mwTex = await loadTex('sky_mw_eq.jpg', 'linear'); } catch (e) {} }",
+  mwShow: "f('uMW', mwTex && !P.cityGlow ? (",
   sunEl: '  inkSunEl = sp.el;',
   moment: '  EVP = P.prefix; EVU = [M[0], (now - evNow.t0) / 1000, evNow.a, evNow.b];',
   vars: 'let orbitTex = null; let fixed = null;',
@@ -229,7 +230,8 @@ let numLast = 0;
 gl.uniform3f('uMeas', 0, 0, 0);
 // once a frame, before the finishing pass: the number's rise and sink, its veil, its rolling digits, and the frost
 window.__homeTick = () => {
-  const now = performance.now(), dt = Math.min(1 / 30, numLast ? (now - numLast) / 1000 : 0); numLast = now;
+  // (never backwards: the home's hold winds the page's clock back when it lets go)
+  const now = performance.now(), dt = Math.max(0, Math.min(1 / 30, numLast ? (now - numLast) / 1000 : 0)); numLast = now;
   const F = window.__frostS;
   if (F) { numSpring(F.s, F.to, dt); numSpring(F.on, F.off ? 0 : 1, dt); F.y = F.s.x; F.a = Math.min(1, Math.max(0, F.on.x)); if (F.off && F.on.x === 0) window.__frostS = null; }
   const N = window.__numS;
@@ -1146,11 +1148,13 @@ function patchPlaces(html) {
     .replace(ANCHORS.sunEl, () => ANCHORS.sunEl + '\n  if (!fixed && sp.el < -10 && !mwTex && !mwLoading && !mwFailed) mwLoad().catch(() => { mwFailed = true; });'
       + '\n  else if (!fixed && sp.el > -6 && mwTex && !mwLoading) { gl.deleteTexture(mwTex.t); mwTex = null; }')
     // one load at a time, shared by the frame and the test frames (__set); a picture that fails isn't asked for again
-    .replace(ANCHORS.mwSet, () => '  if (!mwTex) { try { await mwLoad(); } catch (e) {} }')
+    .replace(ANCHORS.mwSet, () => '  if (!mwTex) { try { await mwLoad(); } catch (e) {} } mwAt = -1e9;')
+    // loaded late (the app opened at night, or the hour jumped), the band fades in over 1.5 s instead of appearing at once
+    .replace(ANCHORS.mwShow, () => "f('uMW', mwTex && !P.cityGlow ? Math.min(1, (performance.now() - mwAt) / 1500) * (")
     // a rare moment (birds, the ice, the ferry, a shooting star) moves fast: drawn at the screen's full rate while it lasts
     .replace(ANCHORS.moment, () => ANCHORS.moment + ' if (window.__avenBusy) window.__avenBusy(250);')
-    .replace(ANCHORS.vars, () => ANCHORS.vars + " let mwLoading = null, mwFailed = false; const mwLoad = () => mwLoading || (mwLoading = loadTex('sky_mw_eq.jpg', 'linear')"
-      + '.then(t => { mwLoading = null; if (mwTex) gl.deleteTexture(t.t); else mwTex = t; return mwTex; }, e => { mwLoading = null; throw e; }));');
+    .replace(ANCHORS.vars, () => ANCHORS.vars + " let mwLoading = null, mwFailed = false, mwAt = -1e9; const mwLoad = () => mwLoading || (mwLoading = loadTex('sky_mw_eq.jpg', 'linear')"
+      + '.then(t => { mwLoading = null; if (mwTex) gl.deleteTexture(t.t); else { mwTex = t; mwAt = performance.now(); } return mwTex; }, e => { mwLoading = null; throw e; }));');
 }
 
 module.exports = { patchPlaces };
