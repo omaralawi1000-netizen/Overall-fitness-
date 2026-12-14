@@ -212,8 +212,11 @@ function Page({ shown, undoKind, lang, world, clock, ms, flying, placesRef, onPl
   const unlit = useRef(0);
   useEffect(() => {
     if (up || failed || !onHome) return;
+    let last = Date.now();
     const t = setInterval(() => {
-      if (AppState.currentState !== 'active') return;
+      const now = Date.now(), late = now - last > 1500; // a tick that comes late was held while the app was away
+      last = now;
+      if (late || AppState.currentState !== 'active') return;
       if (++unlit.current >= 10) setFailed(true);
     }, 1000);
     return () => clearInterval(t);
