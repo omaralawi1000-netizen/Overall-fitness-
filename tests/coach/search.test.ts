@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
-import { asksToSearch, keptText, logBacked, braveSearch, citedIn, queryFrom, refuseQuery, refusesSearch, renumberCites, siteOf, unsupportedNumbers, type Passage } from '../../src/coach/search';
+import { asksToSearch, CURRENT, staleSources, keptText, logBacked, braveSearch, citedIn, queryFrom, refuseQuery, refusesSearch, renumberCites, siteOf, unsupportedNumbers, type Passage } from '../../src/coach/search';
 import { claudeAsk, partialSay } from '../../src/coach/claude-web';
 import { aboutKept, more, newTalk, send, type Ask, type TurnTools } from '../../src/coach/send';
 import { OFFER_LINES, REPLY_SCHEMA, withoutOfferLine, type ModelReply } from '../../src/coach/coach';
@@ -55,6 +55,26 @@ describe('Brave, through the relay or straight', () => {
     await s('rep ranges hypertrophy meta-analysis', 'en', true);
     expect(seen!.searchParams.get('maximum_number_of_tokens')).toBe('12288');
     expect(seen!.searchParams.get('maximum_number_of_urls')).toBe('5');
+  });
+  it('keeps the page date Brave gives in sources, asks for the last year when fresh, and falls back when that finds nothing', async () => {
+    const urls: URL[] = [];
+    const s = braveSearch({ base: 'https://b', key: () => 'k', fetchFn: async (u) => {
+      const url = new URL(String(u)); urls.push(url);
+      if (url.searchParams.get('freshness')) return Response.json({ grounding: { generic: [] }, sources: {} });
+      return Response.json({ grounding: { generic: [{ url: 'https://wada.example/list', title: 'List', snippets: ['The 2026 list'] }] }, sources: { 'https://wada.example/list': { age: ['Monday, September 29, 2025', '2025-09-29', '441 days ago', '2025-09-29T10:00:00Z'] } } });
+    } });
+    const r = await s('WADA prohibited list', 'en', false, true);
+    expect(urls.map((u) => u.searchParams.get('freshness'))).toEqual(['py', null]);
+    expect(r.passages).toEqual([{ n: 0, url: 'https://wada.example/list', title: 'List', text: 'The 2026 list', age: '2025-09-29' }]);
+  });
+  it('knows a question about something that changes, and an old best source', () => {
+    for (const t of ['What is the current squat world record?', 'Hvornår er næste DM i brydning?', 'Newest WADA list', 'Hvad koster et fitnesscenter?'])
+      expect(CURRENT.test(t), t).toBe(true);
+    for (const t of ['How long should a deload be?', 'Is creatine good for the brain?']) expect(CURRENT.test(t), t).toBe(false);
+    const p = (age?: string): Passage => ({ n: 1, url: 'https://x', title: '', text: 't', ...(age ? { age } : {}) });
+    expect(staleSources([p('2023-06-10'), p('2025-01-01')], '2026-12-14')).toBe(true);
+    expect(staleSources([p('2023-06-10'), p('2026-03-01')], '2026-12-14')).toBe(false);
+    expect(staleSources([p(), p()], '2026-12-14')).toBe(false);
   });
   it('a refused key or a dead network is an error, never a hang or a throw', async () => {
     expect((await braveSearch({ base: 'https://b', key: () => 'k', fetchFn: async () => new Response('', { status: 401 }) })('abc', 'en')).error).toBe('search 401');
@@ -340,6 +360,36 @@ describe('a search turn through the send path', () => {
     const right = await go(61, 10);
     if (!right.ok) throw new Error(right.error);
     expect(right.answer.shown.offers.map((o) => o.proposal)).toMatchObject([{ name: 'log_food', kcal: 61, protein: 10 }]);
+  });
+
+  it('a question about something that changes asks for the last year, and searches again with the year when the best source is old', async () => {
+    const f = await person();
+    const calls: { q: string; fresh?: boolean }[] = [];
+    const old: Passage = { n: 0, url: 'https://old.example/record', title: 'Squat record', text: 'The raw squat world record at 93 kg is 337.5 kg.', age: '2023-06-10' };
+    const recent: Passage = { n: 0, url: 'https://new.example/record', title: 'New squat record', text: 'A 355.5 kg squat at 93 kg set a new raw world record.', age: '2025-08-20' };
+    const seen: { last: string; tools?: TurnTools }[] = [];
+    const r = await send(f.e, newTalk(), 'Look up the current raw squat world record at 93 kg.', {
+      ask: replyAsk([async () => ({ say: 'As of August 2025 the record is 355.5 kg [1].', actions: [] })], seen),
+      now: f.c.now(), tz: TZ, lang: 'en',
+      search: { searcher: async (q, _l, _d, fresh) => { calls.push({ q, fresh }); return { passages: calls.length === 1 ? [{ ...old }] : [{ ...recent }], ms: 5 }; }, coachLeft: () => 3 },
+    });
+    if (!r.ok) throw new Error(r.error);
+    expect(calls.map((c) => c.fresh)).toEqual([true, true]);
+    expect(calls[1].q).toMatch(new RegExp(`${new Date(f.c.now()).getUTCFullYear()}$`));
+    // the newer page comes first, its date shown with it; the old one stays so the change is visible
+    expect(seen[0].last).toMatch(/\[1\] https:\/\/new\.example\/record \(New squat record\) · 2025-08-20[\s\S]*\[2\] https:\/\/old\.example/);
+    expect(seen[0].tools?.search?.note).toMatch(/Today is \d{4}-\d{2}-\d{2}\. /);
+    expect(seen[0].tools?.search?.note).toMatch(/say how recent your source is/);
+  });
+  it('an everyday research question is not limited to the last year', async () => {
+    const f = await person();
+    const calls: (boolean | undefined)[] = [];
+    await send(f.e, newTalk(), 'Look up how long a deload week should be.', {
+      ask: replyAsk([async () => ({ say: 'Most take about a week [1].', actions: [] })]),
+      now: f.c.now(), tz: TZ, lang: 'en',
+      search: { searcher: async (_q, _l, _d, fresh) => { calls.push(fresh); return { passages: [{ n: 0, url: 'https://x.example/deload', title: '', text: 'A deload lasts about a week.', age: '2019-01-01' }], ms: 5 }; }, coachLeft: () => 3 },
+    });
+    expect(calls).toEqual([false]);
   });
 
   it('a follow-up that logs with the kept sources\' figures is an Apply button even with no [n] (13 Dec preview run 3)', async () => {

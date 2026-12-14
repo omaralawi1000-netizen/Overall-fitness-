@@ -11,7 +11,7 @@ is being remade and has no Coach yet. The app can call Brave directly later (a n
 day), no server to keep running, starts in milliseconds (a sleeping free host would add seconds to the 2.8 s answer).
 
 What it does and doesn't do:
-- Only `GET /res/v1/llm/context`, only the five parameters the Coach sends, only from the Coach page's address (and the
+- Only `GET /res/v1/llm/context`, only the six parameters the Coach sends (`freshness` added 14 Dec), only from the Coach page's address (and the
   dev server). Anything else gets 403 or 404.
 - It holds no key. The Brave key is typed into the Coach's Settings and stays on the phone; the page sends it with each
   search, as it sends the Claude key to Claude. So anyone who finds the address can only spend their own key.

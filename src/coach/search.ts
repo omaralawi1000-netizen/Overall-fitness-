@@ -18,8 +18,9 @@ import { numbersIn } from './untrusted';
 export interface Passage { n: number; url: string; title: string; text: string; age?: string }
 export interface Found { passages: Passage[]; ms: number; error?: string }
 /** one Brave pass; the language picks the search language, the country is always Denmark */
-/** `deep` asks Brave for more of each page (its own "complex research" budget) for a question that needs it */
-export type Searcher = (query: string, lang: 'en' | 'da', deep?: boolean) => Promise<Found>;
+/** `deep` asks Brave for more of each page (its own "complex research" budget) for a question that needs it; `fresh` asks
+ * only for pages from the last year (Brave's `freshness=py`), for something that changes (a record, a list, an event) */
+export type Searcher = (query: string, lang: 'en' | 'da', deep?: boolean, fresh?: boolean) => Promise<Found>;
 
 /** $ per search (Brave Search API, $5 per 1,000 requests, checked 9 Dec 2026), for the spend meter */
 export const SEARCH_USD = 0.005;
@@ -90,26 +91,57 @@ export const renderPassages = (ps: Passage[]): string =>
 
 /** A Brave LLM Context pass. `base` is Brave itself (the phone app, tests) or the page's relay (the web page). */
 export function braveSearch(o: { base: string; key: () => string; fetchFn?: typeof fetch; timeoutMs?: number }): Searcher {
-  return async (query, lang, deep = false) => {
+  const pass = async (query: string, lang: 'en' | 'da', deep: boolean, fresh: boolean): Promise<Found> => {
     const t0 = Date.now();
     const u = new URL(`${o.base.replace(/\/$/, '')}/res/v1/llm/context`);
-    u.search = new URLSearchParams({ q: query, country: 'DK', search_lang: lang, maximum_number_of_tokens: String(deep ? SEARCH_LIMITS.deepTokens : SEARCH_LIMITS.tokens), maximum_number_of_urls: String(SEARCH_LIMITS.urls) }).toString();
+    u.search = new URLSearchParams({ q: query, country: 'DK', search_lang: lang, maximum_number_of_tokens: String(deep ? SEARCH_LIMITS.deepTokens : SEARCH_LIMITS.tokens), maximum_number_of_urls: String(SEARCH_LIMITS.urls), ...(fresh ? { freshness: 'py' } : {}) }).toString();
     try {
       const res = await (o.fetchFn ?? fetch)(u, { headers: { accept: 'application/json', 'x-subscription-token': o.key() }, signal: AbortSignal.timeout(o.timeoutMs ?? 6000) });
       if (!res.ok) return { passages: [], ms: Date.now() - t0, error: `search ${res.status}` };
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const j: any = await res.json();
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const passages = (j?.grounding?.generic ?? []).map((g: any): Passage => ({
-        n: 0, url: String(g.url ?? ''), title: String(g.title ?? ''),
-        text: (Array.isArray(g.snippets) ? g.snippets : [g.snippets]).filter((s: unknown) => typeof s === 'string' && s).join(' … '),
-        ...(typeof g.age === 'string' && g.age ? { age: g.age } : Array.isArray(g.age) && g.age[0] ? { age: String(g.age[0]) } : {}),
-      })).filter((p: Passage) => /^https?:\/\//.test(p.url) && p.text);
+      const passages = (j?.grounding?.generic ?? []).map((g: any): Passage => {
+        // a page's date sits in `sources[url].age` (full date, YYYY-MM-DD, relative, ISO); the YYYY-MM-DD one is kept
+        // (Brave's docs, checked 14 Dec 2026: until then no date ever reached the Coach)
+        const age = pageDate(j?.sources?.[g.url]?.age) ?? pageDate(g.age);
+        return {
+          n: 0, url: String(g.url ?? ''), title: String(g.title ?? ''),
+          text: (Array.isArray(g.snippets) ? g.snippets : [g.snippets]).filter((s: unknown) => typeof s === 'string' && s).join(' … '),
+          ...(age ? { age } : {}),
+        };
+      }).filter((p: Passage) => /^https?:\/\//.test(p.url) && p.text);
       return { passages, ms: Date.now() - t0 };
     } catch (err) {
       return { passages: [], ms: Date.now() - t0, error: (err as Error)?.name === 'TimeoutError' ? 'search timed out' : 'search failed' };
     }
   };
+  return async (query, lang, deep = false, fresh = false) => {
+    const found = await pass(query, lang, deep, fresh);
+    // nothing from the last year: the same search without the limit, so an old but standing fact still comes back
+    if (!fresh || found.error || found.passages.length) return found;
+    const all = await pass(query, lang, deep, false);
+    return { ...all, ms: found.ms + all.ms };
+  };
+}
+
+/** a page date as YYYY-MM-DD from Brave's `age` (an array in four forms, or a string) */
+function pageDate(age: unknown): string | undefined {
+  const xs = (Array.isArray(age) ? age : [age]).filter((x): x is string => typeof x === 'string');
+  const iso = xs.map((x) => /\b(\d{4}-\d{2}-\d{2})/.exec(x)?.[1]).find(Boolean);
+  return iso ?? xs.find(Boolean);
+}
+
+/** words that mean the answer can have changed: the newest, a record, a rule or list, the next event, a price (Danish too) */
+export const CURRENT = /(?<![\p{L}])(?:latest|newest|current(?:ly)?|right now|nowadays|this (?:year|season|month)|up to date|records?|world records?|next|upcoming|rules?|list|banned|prohibited|prices?|costs?|20[2-3]\d|nyeste|seneste|aktuel\w*|nuværende|lige nu|i år|rekord\w*|næste|kommende|regl\w*|liste\w*|forbud\w*|forbudt|pris\w*|koster)(?![\p{L}])/iu;
+
+/**
+ * The best source is old: the newest dated passage is more than a year before today (YYYY-MM-DD). Undated passages don't
+ * count either way. For something that changes, the code then asks Brave again for the last year only.
+ */
+export function staleSources(ps: Passage[], today: string): boolean {
+  const days = ps.map((p) => (p.age && /^\d{4}-\d{2}-\d{2}$/.test(p.age) ? Date.parse(p.age) : NaN)).filter((t) => !Number.isNaN(t));
+  return days.length > 0 && Date.parse(today) - Math.max(...days) > 365 * 86_400_000;
 }
 
 /** what the person sees for a source: the site's name without "www." */

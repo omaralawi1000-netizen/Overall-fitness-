@@ -7,7 +7,7 @@ const PATH = '/res/v1/llm/context';
 /** the Coach page (live and preview) and the dev server; nothing else may use it from a browser */
 const ORIGINS = ['https://omaralawi1000-netizen.github.io', 'http://localhost:5173', 'http://127.0.0.1:5173'];
 /** only the parameters the Coach sends */
-const PARAMS = ['q', 'country', 'search_lang', 'maximum_number_of_tokens', 'maximum_number_of_urls'];
+const PARAMS = ['q', 'country', 'search_lang', 'maximum_number_of_tokens', 'maximum_number_of_urls', 'freshness'];
 
 export default {
   async fetch(req) {

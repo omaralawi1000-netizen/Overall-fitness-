@@ -128,6 +128,7 @@ The plan and its tests: `docs/coach/MODELS-AND-SEARCH.md` §4 and §7 (route B, 
   in those words (13 Dec): search when the answer depends on outside facts it can't be sure of or that may have changed
   (research, a rule, a record, a date or event, a price, a label, anything new), not for his own data or everyday coaching
   it knows well. The examples are not a list it is limited to.
+- **Fresh facts (14 Dec).** The blind read found every route sometimes giving an old record, last year's doping list or a past championship as current. Now: the search note tells the Coach today's date; Brave's page dates reach the passages (they sat in `sources[url].age` and were never read before); a question about something that changes (a record, rule or list, event, price, the newest research; `CURRENT` in search.ts, or the Coach's `fresh` flag) asks Brave for the last year only (`freshness=py`, the plain search again if that finds nothing); when the best dated source is still over a year old, one more pass with the year; and the Coach says how recent its source is. The relay passes `freshness` (redeploy needed). Before and after: `docs/research/coach-search-deep-2026-12-13/fresh/`.
 - **Deep searches (14 Dec):** the Coach can mark a search `deep` for a research question (studies, evidence, how
   something works); Brave then returns about three times as much of each page (12,288 tokens instead of 4,096, Brave's
   own "complex research" budget, same relay). When his own words ask to look up research, studies or evidence, the

@@ -8,6 +8,10 @@
 //   c1 the same with at most 1 search and low effort (the fastest Claude's own search can be)
 //   e  a2 with Brave's deep budget (12,288 tokens instead of 4,096): more of each page, nothing else changed
 //   b2 b with the first search's pages in his turn, as a2 (so b streams like the app; the fair re-time, 14 Dec)
+//   f  a2 with the 14 Dec freshness build, as in the app (src/coach/search.ts, send.ts): the date rule in the search
+//      note, a \`fresh\` flag on the tool, Brave's page dates shown, last-year-only pages for something that changes, and
+//      one more pass with the year when the best source is over a year old. Its own decision call (the note differs).
+//      Run: ONLY=a2,f QUESTIONS=fact-squat-record,new-wada,dk-dm,dk-gym-price,new-month,supp-creatine-brain,fact-worlds-2027
 //   c2 c with thinking set to between_tools (Sonnet 5.5's way of turning thinking off), to see if its text then streams
 //   d  Gemini with Google Search grounding as the search step only (it gets just the query), Sonnet answers; its first
 //      passages go in his turn like a2, so it streams the same way (tools/coach/gemini-test.bat runs it)
@@ -76,6 +80,10 @@ const NOTE = `WEB SEARCH: you can search the web with \`search\`. Outside passag
 const TODAY = process.env.DATE === '0' ? '' : ` Today is ${new Date().toISOString().slice(0, 10)}.`;
 const COACH = `You are Aven's Coach: a knowledgeable strength and wrestling coach who answers like a smart friend. Answer in the language of the question, in at most 170 words. Lead with the answer, then the key numbers or practical rule.${TODAY}`;
 const SYSTEM = `${COACH}\n\n${NOTE}`;
+// f: the app's 14 Dec search note additions and tool (src/coach/send.ts searchNote, claude-web.ts)
+const FRESH_NOTE = ` Today is ${new Date().toISOString().slice(0, 10)}. Passages show the page's date when known. Set \`fresh\` for something that changes (a record, a rule or list, an event, a price, the newest research): it asks for pages from the last year. For such a thing, check each source's date against today: say how recent your source is ("as of August 2025"), never call a past event the next one or an older list, rule or record the current one, and if your best source is more than a year old, say so plainly.`;
+const SYSTEM_F = `${COACH}\n\n${NOTE}${FRESH_NOTE}`;
+const SEARCH_TOOL_F = { name: 'search', description: 'Search the web (Denmark). Returns numbered passages with their addresses and dates.', input_schema: { type: 'object', properties: { query: { type: 'string', description: 'a short public query' }, fresh: { type: 'boolean', description: 'true for something that changes (a record, a rule or list, an event, a price, the newest research): pages from the last year only' } }, required: ['query'], additionalProperties: false } };
 const SEARCH_TOOL = { name: 'search', description: 'Search the web (Denmark). Returns numbered passages with their addresses.', input_schema: { type: 'object', properties: { query: { type: 'string', description: 'a short public query' } }, required: ['query'], additionalProperties: false } };
 
 let spent = 0;
@@ -122,19 +130,28 @@ async function claude(body, t0) {
   return { text, first, end: Date.now() - t0, usd, searches, lastResult, urls, cited, inTokens: usage.input_tokens, outTokens: usage.output_tokens, thinkStart, thinkEnd, textDeltas, lastText, stop, tool, toolDone, content: blocks.filter((b) => b && !(b.type === 'text' && !b.text)) };
 }
 
-const render = (ps, start = 0) => ps.map((p, i) => `[${start + i + 1}] ${p.url}${p.title ? ` (${p.title})` : ''}: ${p.text}`).join('\n\n');
+const render = (ps, start = 0) => ps.map((p, i) => `[${start + i + 1}] ${p.url}${p.title ? ` (${p.title})` : ''}${p.age ? ` · ${p.age}` : ''}: ${p.text}`).join('\n\n');
 const langOf = (t) => (/[æøå]|\b(hvad|hvornår|er der|og|hvor)\b/i.test(t) ? 'da' : 'en');
 
-async function brave(q, lang, tokens = 4096) {
+async function brave(q, lang, tokens = 4096, fresh = false) {
   guard(PRICE.brave, 'a Brave search');
   const u = new URL('https://api.search.brave.com/res/v1/llm/context');
-  u.search = new URLSearchParams({ q, country: 'DK', search_lang: lang, maximum_number_of_tokens: String(tokens), maximum_number_of_urls: '5' }).toString();
+  u.search = new URLSearchParams({ q, country: 'DK', search_lang: lang, maximum_number_of_tokens: String(tokens), maximum_number_of_urls: '5', ...(fresh ? { freshness: 'py' } : {}) }).toString();
   const res = await fetch(u, { headers: { accept: 'application/json', 'x-subscription-token': BRAVE }, signal: AbortSignal.timeout(8000) });
   spent += PRICE.brave;
   if (!res.ok) throw new Error(`Brave ${res.status}`);
   const j = await res.json();
-  return (j?.grounding?.generic ?? []).map((g) => ({ url: g.url, title: g.title ?? '', text: [].concat(g.snippets ?? []).filter(Boolean).join(' … ') })).filter((p) => /^https?:/.test(p.url) && p.text);
+  const ps = (j?.grounding?.generic ?? []).map((g) => {
+    const age = [].concat(j?.sources?.[g.url]?.age ?? []).map((x) => /\b(\d{4}-\d{2}-\d{2})/.exec(String(x))?.[1]).find(Boolean);
+    return { url: g.url, title: g.title ?? '', text: [].concat(g.snippets ?? []).filter(Boolean).join(' … '), ...(age ? { age } : {}) };
+  }).filter((p) => /^https?:/.test(p.url) && p.text);
+  // nothing from the last year: the same search without the limit (as the app's braveSearch)
+  return fresh && !ps.length ? brave(q, lang, tokens, false) : ps;
 }
+// the app's CURRENT and staleSources (src/coach/search.ts), copied
+const CURRENT = /(?<![\p{L}])(?:latest|newest|current(?:ly)?|right now|nowadays|this (?:year|season|month)|up to date|records?|world records?|next|upcoming|rules?|list|banned|prohibited|prices?|costs?|20[2-3]\d|nyeste|seneste|aktuel\w*|nuværende|lige nu|i år|rekord\w*|næste|kommende|regl\w*|liste\w*|forbud\w*|forbudt|pris\w*|koster)(?![\p{L}])/iu;
+const TODAY_ISO = new Date().toISOString().slice(0, 10);
+const stale = (ps) => { const d = ps.map((p) => Date.parse(p.age ?? '')).filter((t) => !Number.isNaN(t)); return d.length > 0 && Date.parse(TODAY_ISO) - Math.max(...d) > 365 * 86_400_000; };
 
 /** a page's readable text: paragraphs and headings, scripts and menus left out, about 3,000 tokens at most */
 async function page(url) {
@@ -194,17 +211,31 @@ const FIND = {
   // e: a2 with Brave's own deep budget (its docs: 16,384 tokens for complex research; 12,288 here, up to 4,096 a page),
   // more of each page with no page reads of our own and no change to the relay
   e: (q, lang) => brave(q, lang, 12288),
+  // f: the freshness build (see the top); `text` is his question, `wantFresh` the Coach's own flag
+  async f(q, lang, text, wantFresh) {
+    const current = wantFresh || CURRENT.test(text) || CURRENT.test(q);
+    let ps = await brave(q, lang, 4096, current);
+    if (current && stale(ps)) {
+      const newer = await brave(`${q} ${TODAY_ISO.slice(0, 4)}`, lang, 4096, true);
+      const seen = new Set(newer.map((p) => p.url));
+      if (newer.length) ps = [...newer, ...ps.filter((p) => !seen.has(p.url))].slice(0, 10);
+    }
+    return ps;
+  },
   // b2: b's full pages, passed in his turn like a2 and e, so all Brave routes stream the same way
   b2(q, lang) { return FIND.b(q, lang); },
 };
-const IN_TURN = ['a2', 'e', 'b2', 'd'];
+const IN_TURN = ['a2', 'e', 'b2', 'd', 'f'];
 
-const decideBody = (q) => ({ model: SONNET, max_tokens: 2000, system: SYSTEM, output_config: { effort: 'medium' }, tools: [SEARCH_TOOL], messages: [...(q.before ?? []), { role: 'user', content: q.text }] });
+const decideBody = (q, k) => ({ model: SONNET, max_tokens: 2000, system: k === 'f' ? SYSTEM_F : SYSTEM, output_config: { effort: 'medium' }, tools: [k === 'f' ? SEARCH_TOOL_F : SEARCH_TOOL], messages: [...(q.before ?? []), { role: 'user', content: q.text }] });
 
 /** a, b or d: the shared decision call, then this route's search results back to Sonnet, up to MAX_SEARCHES searches */
-async function clientRoute(k, q, decided) {
+async function clientRoute(k, q, shared) {
+  // f decides with its own note and tool; the others share one decision call
+  let decided = shared;
+  if (k === 'f') { const t0 = Date.now(), before = spent; const r0 = await claude(decideBody(q, 'f'), t0); decided = { t0, r: r0, cost: spent - before, decideMs: r0.stop === 'tool_use' ? r0.toolDone : undefined }; }
   const t0 = decided.t0;
-  const body = decideBody(q);
+  const body = decideBody(q, k);
   let r = decided.r, searches = 0, findMs = 0, usd = decided.cost;
   const queries = [], passages = [], errors = [];
   while (r.stop === 'tool_use' && r.tool) {
@@ -213,7 +244,7 @@ async function clientRoute(k, q, decided) {
     const tf = Date.now();
     let ps = [];
     let err = '';
-    try { ps = await FIND[k](query, langOf(q.text)); } catch (e) { err = String(e.message ?? e); if (/hard stop/.test(err)) throw e; errors.push(err); }
+    try { ps = await FIND[k](query, langOf(q.text), q.text, r.tool.input?.fresh === true); } catch (e) { err = String(e.message ?? e); if (/hard stop/.test(err)) throw e; errors.push(err); }
     findMs += Date.now() - tf;
     searches++;
     const start = passages.length;
@@ -228,7 +259,7 @@ async function clientRoute(k, q, decided) {
     r = await claude(body, t0);
     usd += spent - before;
   }
-  return { r, searches, findMs, queries, passages, usd, errors };
+  return { r, searches, findMs, queries, passages, usd, errors, decideMs: decided.decideMs };
 }
 
 /** c and c1: Claude's own server search, one streamed call */
@@ -244,7 +275,7 @@ async function claudeSearch(q, maxUses, effort, thinking) {
 }
 
 mkdirSync(OUT, { recursive: true });
-let order = ['a', 'b', 'c', 'c1', 'd', ...['a2', 'e', 'b2', 'c2'].filter((k) => process.env.ONLY?.split(',').includes(k))].filter((k) => !process.env.ONLY || process.env.ONLY.split(',').includes(k));
+let order = ['a', 'b', 'c', 'c1', 'd', ...['a2', 'e', 'b2', 'c2', 'f'].filter((k) => process.env.ONLY?.split(',').includes(k))].filter((k) => !process.env.ONLY || process.env.ONLY.split(',').includes(k));
 const results = [];
 let stopped = '';
 let questions = QUESTIONS;
@@ -280,13 +311,13 @@ outer: for (let qi = 0; qi < questions.length; qi++) {
       } else if (k === 'c2') out = await claudeSearch(q, 2, 'medium', { type: 'between_tools' });
       else out = await claudeSearch(q, k === 'c' ? 2 : 1, k === 'c' ? 'medium' : 'low');
       const { r } = out;
-      const decideMs = FIND[k] ? decided.decideMs : undefined;
+      const decideMs = FIND[k] ? out.decideMs : undefined;
       const readMs = r.first !== undefined && out.searches ? r.first - (decideMs ?? 0) - (out.findMs ?? 0) : undefined;
       row.routes[k] = {
         searches: out.searches, queries: out.queries, decideMs, findMs: out.searches ? out.findMs : undefined, readMs, writeMs: r.first !== undefined ? r.end - r.first : undefined,
         firstWordsMs: r.first, wholeMs: r.end, usd: Number(out.usd.toFixed(4)), inTokens: r.inTokens,
         sources: out.sources ?? [...new Set(out.passages.map((p) => p.url))], pagesRead: out.passages.filter((p) => p.full).length,
-        passages: out.passages.map((p) => ({ url: p.url, text: p.text.slice(0, 20_000) })), ...(out.errors?.length ? { searchErrors: out.errors } : {}),
+        passages: out.passages.map((p) => ({ url: p.url, ...(p.age ? { age: p.age } : {}), text: p.text.slice(0, 20_000) })), ...(out.errors?.length ? { searchErrors: out.errors } : {}),
         stream: { thinkStart: r.thinkStart, thinkEnd: r.thinkEnd, textDeltas: r.textDeltas, lastText: r.lastText, outTokens: r.outTokens }, answer: r.text,
       };
       if (out.errors?.length) console.log(`${q.id} ${k}: search failed: ${out.errors[0].slice(0, 200)}`);
@@ -338,7 +369,7 @@ writeFileSync(join(OUT, 'blind.md'), md);
 writeFileSync(join(OUT, 'key.json'), JSON.stringify(key, null, 2));
 const med = (xs) => { const s = xs.filter((x) => typeof x === 'number').sort((a, b) => a - b); return s.length ? s[Math.floor((s.length - 1) / 2)] : null; };
 const searchedRows = (k) => results.filter((r) => r.routes[k]?.searches > 0);
-const summary = Object.fromEntries(['a', 'a2', 'b', 'b2', 'c', 'c1', 'c2', 'd', 'e'].map((k) => [k, {
+const summary = Object.fromEntries(['a', 'a2', 'b', 'b2', 'c', 'c1', 'c2', 'd', 'e', 'f'].map((k) => [k, {
   ran: results.filter((r) => r.routes[k]?.answer).length,
   errors: results.filter((r) => r.routes[k]?.error).length,
   failedSearches: results.filter((r) => r.routes[k]?.searchErrors?.length).length,
