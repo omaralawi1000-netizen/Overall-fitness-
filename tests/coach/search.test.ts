@@ -250,6 +250,10 @@ describe('every web figure is checked against the passages', () => {
     expect(logBacked({ kcal: 400, protein: 20, amount: 100, unit: 'g' }, columns)).toBe(true);
     // each column keeps its own basis: the 100 g column can't be read as per 30 g (Codex round 27)
     const cols2 = { said: '', sheet: [], passages: [{ n: 1, url: 'a', title: '', text: 'Per 100 g | per 30 g\nEnergy | 61 kcal | 18.3 kcal\nProtein | 10 g | 3 g' }] };
+    // a gram log from weighed serving columns: each figure uses its own column's count and weight (Codex round 50)
+    const pieces = { said: '', sheet: [], passages: [{ n: 1, url: 'a', title: '', text: 'Nutrition per 2 pieces (60 g) | per 1 piece (30 g)\nEnergy | 124 kcal | 62 kcal\nProtein | 8 g protein | 4 g protein' }] };
+    expect(logBacked({ kcal: 207, protein: 13.3, amount: 100, unit: 'g' }, pieces)).toBe(true);
+    expect(logBacked({ kcal: 103, protein: 6.7, amount: 100, unit: 'g' }, pieces)).toBe(false);
     expect(logBacked({ kcal: 203, protein: 33, amount: 100, unit: 'g' }, cols2)).toBe(false);
     expect(logBacked({ kcal: 61, protein: 10, amount: 100, unit: 'g' }, cols2)).toBe(true);
     expect(logBacked({ kcal: 18, protein: 3, amount: 30, unit: 'g' }, cols2)).toBe(true);

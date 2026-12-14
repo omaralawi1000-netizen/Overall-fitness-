@@ -258,3 +258,15 @@ describe('Codex round 43: words the other way round', () => {
     expect((await lookupFoods('dark chocolate', { offlineOnly: true }))[0].per100.kcal).toBeGreaterThan(400);
   });
 });
+
+describe('Codex round 50: online products of another kind', () => {
+  it('"sugar free chocolate" online is never the ice cream', async () => {
+    const off = (async () => ({ status: 200, json: async () => ({ hits: [
+      { code: '1', product_name: 'Sugar free chocolate ice cream', brands: 'x', nutriments: { 'energy-kcal_100g': 180, proteins_100g: 3, fat_100g: 9 } },
+      { code: '2', product_name: 'Sugar free chocolate', brands: 'x', nutriments: { 'energy-kcal_100g': 480, proteins_100g: 7, fat_100g: 36 } },
+    ] }) })) as unknown as typeof fetch;
+    vi.resetModules(); // a fresh Open Food Facts minute limit
+    const again = (await import('../../src/food/for-coach')).lookupFoods;
+    expect((await again('sugar free chocolate', { fetch: off })).map((f) => f.name)).toEqual(['Sugar free chocolate']);
+  });
+});

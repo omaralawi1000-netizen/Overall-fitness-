@@ -120,8 +120,9 @@ export async function lookupFoods(name: string, o: { fetch?: typeof fetch; timeo
   const fits = online.foods.filter((f) => {
     const have = new Set(tokens(`${f.brand ?? ''} ${f.name} ${f.nameEn ?? ''}`));
     // every word he used that changes the food must be in the product ("vegan chicken nuggets" is never plain chicken
-    // nuggets; Codex, PR #176); plain words may be missing
-    return f.per100.kcal !== undefined && fatOk(name, f) && want.filter((t) => !PLAIN.test(t) && !(fat && /%$/.test(t))).every((t) => have.has(t) || [...have].some((h) => h.startsWith(sfold(t))));
+    // nuggets; Codex, PR #176); plain words may be missing. A product of another kind ("sugar free chocolate ice cream" for
+    // sugar free chocolate) or with the words the other way round is dropped, as offline (Codex round 50)
+    return f.per100.kcal !== undefined && fatOk(name, f) && sameKind(name, f) && notTurned(name, f) && want.filter((t) => !PLAIN.test(t) && !(fat && /%$/.test(t))).every((t) => have.has(t) || [...have].some((h) => h.startsWith(sfold(t))));
   });
   return fits.slice(0, 3).map((f) => fact(f, 'Open Food Facts, online'));
 }

@@ -257,17 +257,6 @@ export function logBacked(a: { kcal: number; protein: number; amount: number; un
     const entry = entries(text, pass);
     const ANY = new Set([-1]);
     return (value: number, kind: Kind): Set<number> => (his(value, kind) ? ANY : new Set(pass.filter((x) => backs(x.kind, kind, true)).filter((x) => {
-      // a figure given for a piece or portion with no weight ("One egg contains 72 kcal") is no figure for grams
-      // (Codex round 33)
-      if (weighed) {
-        if (x.perWeight || servingsAt(text, x.at, 'piece') === undefined) return x.bases.some((b, i) => fitsUnit(x.units[i], a.unit) && close((x.v * a.amount) / b, value));
-        // a serving with its weight ("One egg (50 g) contains 72 kcal") converts to grams; without one it can't (Codex
-        // round 41)
-        return (['piece', 'portion'] as const).some((u) => {
-          const c = servingsAt(text, x.at, u), w = servingWeight(text, x.at, u);
-          return typeof c === 'number' && w !== undefined && fitsUnit(w.unit as Unit, a.unit) && close((x.v / c / w.g) * a.amount, value);
-        });
-      }
       // its column in a table row: the n-th figure of its kind sits under the heading's n-th serving (Codex round 37)
       const [l0, l1] = [text.lastIndexOf('\n', x.at - 1), (text.indexOf('\n', x.at) + 1 || text.length + 1) - 1];
       // a cell with both kJ and kcal ("520 kJ / 124 kcal") is one column, not two (Codex round 45)
@@ -280,6 +269,19 @@ export function logBacked(a: { kcal: number; protein: number; amount: number; un
         if (pair) cur.push(at); else cells.push([at]);
       }
       const col = cells.findIndex((c) => c.includes(x.at));
+      // a figure given for a piece or portion with no weight ("One egg contains 72 kcal") is no figure for grams
+      // (Codex round 33)
+      if (weighed) {
+        if (x.perWeight || servingsAt(text, x.at, 'piece') === undefined) return x.bases.some((b, i) => fitsUnit(x.units[i], a.unit) && close((x.v * a.amount) / b, value));
+        // a serving with its weight ("One egg (50 g) contains 72 kcal") converts to grams; without one it can't (Codex
+        // round 41)
+        // in a table, the figure's own column gives its count and weight: "per 2 pieces (60 g) | per 1 piece (30 g)" (Codex
+        // round 50)
+        return (['piece', 'portion'] as const).some((u) => {
+          const c = servingsAt(text, x.at, u, col), w = servingWeight(text, x.at, u, col);
+          return typeof c === 'number' && w !== undefined && fitsUnit(w.unit as Unit, a.unit) && close((x.v / c / w.g) * a.amount, value);
+        });
+      }
       // a figure with its own weight basis ("61 kcal … per 100 g") is per that weight even when the sentence names a
       // portion: the portion's weight, from his words or the source's "One portion (200 g)", converts it (Codex round 39)
       if (x.perWeight && x.bases.length) {
@@ -355,14 +357,18 @@ const PORTION_WORDS = 'portions?|servings?|cups?|bowls?|portion(?:er)?|kopper?|s
 const SERVING = new RegExp(`(?<![\\p{L}\\p{N}])(\\d+(?:[.,]\\d+)?|one|an?|two|three|four|five|six|half|en|et|to|tre|fire|fem|seks|halv)\\s+(${PIECE_WORDS}|${PORTION_WORDS})(?![\\p{L}])`, 'giu');
 /** the weight of one serving in the logged unit as the source gives it, in the figure's sentence or the heading above:
  *  "One portion (200 g)", "Two pieces (60 g)", "a 200 g portion" (Codex round 39) */
-function servingWeight(text: string, at: number, unit: string): { g: number; unit: string } | undefined {
+function servingWeight(text: string, at: number, unit: string, col = 0): { g: number; unit: string } | undefined {
   const start = Math.max(-1, ...[...text.slice(0, at).matchAll(/[!?\n]|\.(?!\d)/g)].map((m) => m.index!));
   const end = text.slice(at).search(/[!?\n]|\.(?!\d)/);
   const sentence = text.slice(start + 1, end < 0 ? text.length : at + end);
   const words = unit === 'piece' ? PIECE_WORDS : PORTION_WORDS;
   const num = (v: string) => COUNT_WORDS[v.toLowerCase()] ?? Number(v.replace(',', '.'));
-  const read = (line: string) => {
-    for (const m of line.matchAll(SERVING)) {
+  const read = (line: string, heading = false) => {
+    // a heading with several columns: only the figure's own column counts (Codex round 50)
+    const cols = heading ? [...[...line.matchAll(SERVING)].map((m) => ({ at: m.index!, m: m as RegExpMatchArray | undefined })), ...[...line.matchAll(/(?:per|pr\.?|pro|\/)\s*\d+(?:[.,]\d+)?\s*(?:g|ml)(?![\p{L}])/giu)].map((m) => ({ at: m.index!, m: undefined }))].sort((p, q) => p.at - q.at) : [];
+    const only = cols.length > 1 ? cols[col]?.m : undefined;
+    if (cols.length > 1 && !only) return undefined;
+    for (const m of only ? [only] : line.matchAll(SERVING)) {
       if (!new RegExp(`^(?:${words})$`, 'iu').test(m[2])) continue;
       const w = /^\s*\(?\s*(\d+(?:[.,]\d+)?)\s*(g|ml)(?![\p{L}])/iu.exec(line.slice(m.index! + m[0].length));
       const n = num(m[1]);
@@ -374,7 +380,7 @@ function servingWeight(text: string, at: number, unit: string): { g: number; uni
   const own = read(sentence);
   if (own) return own;
   const above = text.slice(0, start + 1).split('\n').reverse().find((line) => new RegExp(SERVING.source, 'iu').test(line) || new RegExp(`\\d\\s*(?:g|ml)\\s+(?:${PIECE_WORDS}|${PORTION_WORDS})(?![\\p{L}])`, 'iu').test(line));
-  return above ? read(above) : undefined;
+  return above ? read(above, true) : undefined;
 }
 
 /**
