@@ -57,20 +57,24 @@ export function archive(k: Kept, msgs: readonly Live[]): boolean {
   return i + 1 === n || saved(k.put(INDEX, { v: 1, n: i + 1, g }));
 }
 
-/** Every old message, oldest first. A damaged chunk is skipped, the rest is still read. */
+/** Every old message, oldest first. A damaged chunk is skipped, the rest is still read. If a restore switched to a new set while this was reading, it reads again. */
 export function past(k: Kept): Past[] {
-  const out: Past[] = [];
-  const { n, g } = idx(k);
-  for (let i = 0; i < n; i++) out.push(...rows(k.get<unknown>(chunkKey(g, i), [])));
-  return out;
+  for (let tries = 0; ; tries++) {
+    const { n, g } = idx(k);
+    const out: Past[] = [];
+    for (let i = 0; i < n; i++) out.push(...rows(k.get<unknown>(chunkKey(g, i), [])));
+    const after = idx(k);
+    if ((after.n === n && after.g === g) || tries >= 3) return out;
+  }
 }
 
-const rowsOf = (l: readonly Live[]): Past[] => l.filter(valid).map(slim);
 const merged = (...lists: Past[][]): Past[] => {
   const seen = new Map<string, Past>();
   for (const l of lists) for (const m of l) if (!seen.has(m.id)) seen.set(m.id, slim(m));
   return [...seen.values()].sort((a, b) => a.at - b.at);
 };
+
+const rowsOf = (l: readonly Live[]): Past[] => l.filter(valid).map(slim);
 
 /** The whole history for a backup: old messages and the ones on screen, each once, oldest first. */
 export function everything(k: Kept, live: readonly Live[]): Past[] { return merged(past(k), rowsOf(live)); }

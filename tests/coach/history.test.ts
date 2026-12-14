@@ -84,6 +84,16 @@ describe('Coach history, round 5', () => {
   });
 });
 
+describe('Coach history, round 6', () => {
+  it('a read that a finished restore interrupts reads again, so a backup never misses chats', () => {
+    const { k } = store();
+    archive(k, run(0, 400));
+    let once = true;
+    const racing: Kept = { get: (key, d) => { const v = k.get(key, d); if (once && key === 'a2:coach.hist.0') { once = false; mergeIn(k, [msg(1000)], []); } return v; }, put: k.put };
+    expect(past(racing)).toHaveLength(401);
+  });
+});
+
 describe('Coach history', () => {
   it('keeps what falls off the screen, in order, and nothing twice', () => {
     const { k } = store();
