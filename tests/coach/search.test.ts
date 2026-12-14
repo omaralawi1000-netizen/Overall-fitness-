@@ -1254,3 +1254,12 @@ describe('Codex round 67', () => {
     expect(unsupportedNumbers('Take 200 mg of caffeine daily [1].', t)).toEqual([]);
   });
 });
+
+describe('Codex round 68', () => {
+  it('a dose with two decimals is checked, a clock time is not', () => {
+    const t = { said: '', sheet: [], passages: [{ n: 1, url: 'a', title: '', text: 'Vitamin D dose: 10 µg per day.' }] };
+    expect(unsupportedNumbers('Take 50.00 mg of vitamin D daily [1].', t)).toEqual([50]);
+    expect(unsupportedNumbers('Take 10.00 µg of vitamin D daily [1].', t)).toEqual([]);
+    expect(unsupportedNumbers('Take 10 µg of vitamin D with breakfast at 07.30 [1].', t)).toEqual([]);
+  });
+});
