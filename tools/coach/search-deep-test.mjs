@@ -7,7 +7,10 @@
 //   c  Claude's own web search, tuned for speed: plain streamed text, at most 2 searches, medium effort
 //   c1 the same with at most 1 search and low effort (the fastest Claude's own search can be)
 //   e  a2 with Brave's deep budget (12,288 tokens instead of 4,096): more of each page, nothing else changed
-//   d  Gemini with Google Search grounding as the search step only (it gets just the query), Sonnet answers
+//   b2 b with the first search's pages in his turn, as a2 (so b streams like the app; the fair re-time, 14 Dec)
+//   c2 c with thinking set to between_tools (Sonnet 5.5's way of turning thinking off), to see if its text then streams
+//   d  Gemini with Google Search grounding as the search step only (it gets just the query), Sonnet answers; its first
+//      passages go in his turn like a2, so it streams the same way (tools/coach/gemini-test.bat runs it)
 // a, b and d share one decision call (same question, same search tool, same query), so they differ only in what the
 // search brings back. Times are split into decide (until the query), find (search and page reads), read (the model
 // reading what came back, until its first words) and write.
@@ -26,7 +29,8 @@ const CAP = Number(process.env.SEARCH_CAP ?? 6);
 const OUT = process.env.OUT ?? 'docs/research/coach-search-deep-2026-12-13';
 const KEY = process.env.AVEN_ANTHROPIC_KEY ?? '';
 const fromFile = (name) => { try { return readFileSync(join(process.env.APPDATA ?? '', 'Aven', name), 'utf8').trim(); } catch { return ''; } };
-const GEMINI = process.env.GEMINI_API_KEY || fromFile('gemini.key');
+// the key he pasted with gemini-key.bat wins over an older one in the environment (that one ran out of credit on 13 Dec)
+const GEMINI = fromFile('gemini.key') || process.env.GEMINI_API_KEY;
 const BRAVE = process.env.BRAVE_SEARCH_KEY || fromFile('brave-search.key');
 if (!KEY || !BRAVE) { console.error('Needs AVEN_ANTHROPIC_KEY and the Brave key file.'); process.exit(1); }
 
@@ -190,7 +194,10 @@ const FIND = {
   // e: a2 with Brave's own deep budget (its docs: 16,384 tokens for complex research; 12,288 here, up to 4,096 a page),
   // more of each page with no page reads of our own and no change to the relay
   e: (q, lang) => brave(q, lang, 12288),
+  // b2: b's full pages, passed in his turn like a2 and e, so all Brave routes stream the same way
+  b2(q, lang) { return FIND.b(q, lang); },
 };
+const IN_TURN = ['a2', 'e', 'b2', 'd'];
 
 const decideBody = (q) => ({ model: SONNET, max_tokens: 2000, system: SYSTEM, output_config: { effort: 'medium' }, tools: [SEARCH_TOOL], messages: [...(q.before ?? []), { role: 'user', content: q.text }] });
 
@@ -212,7 +219,7 @@ async function clientRoute(k, q, decided) {
     const start = passages.length;
     passages.push(...ps);
     const result = err ? `Search failed (${err.slice(0, 80)}).` : ps.length ? render(ps, start) : 'No results.';
-    body.messages = (k === 'a2' || k === 'e') && searches === 1
+    body.messages = IN_TURN.includes(k) && searches === 1
       ? [...(q.before ?? []), { role: 'user', content: `${q.text}\n\nWeb search for "${query}" (outside passages):\n${result}` }]
       : [...body.messages, { role: 'assistant', content: r.content }, { role: 'user', content: [{ type: 'tool_result', tool_use_id: r.tool.id, content: result }] }];
     // R2_NONE=1: no further search after the first, to see whether an open tool choice holds the answer's text back
@@ -225,11 +232,11 @@ async function clientRoute(k, q, decided) {
 }
 
 /** c and c1: Claude's own server search, one streamed call */
-async function claudeSearch(q, maxUses, effort) {
+async function claudeSearch(q, maxUses, effort, thinking) {
   const t0 = Date.now();
   const before = spent;
   const r = await claude({
-    model: SONNET, max_tokens: 2000, system: `${COACH}\n\nYou can search the web. ${WHEN} Name the source as [n] or by name right after a claim from it; if you can't confirm something, say so plainly.`, output_config: { effort },
+    model: SONNET, max_tokens: 2000, system: `${COACH}\n\nYou can search the web. ${WHEN} Name the source as [n] or by name right after a claim from it; if you can't confirm something, say so plainly.`, output_config: { effort }, ...(thinking ? { thinking } : {}),
     tools: [{ type: 'web_search_20260318', name: 'web_search', max_uses: maxUses, allowed_callers: ['direct'], user_location: { type: 'approximate', country: 'DK', timezone: 'Europe/Copenhagen' } }],
     messages: [...(q.before ?? []), { role: 'user', content: q.text }],
   }, t0);
@@ -237,7 +244,7 @@ async function claudeSearch(q, maxUses, effort) {
 }
 
 mkdirSync(OUT, { recursive: true });
-let order = ['a', 'b', 'c', 'c1', 'd', ...['a2', 'e'].filter((k) => process.env.ONLY?.split(',').includes(k))].filter((k) => !process.env.ONLY || process.env.ONLY.split(',').includes(k));
+let order = ['a', 'b', 'c', 'c1', 'd', ...['a2', 'e', 'b2', 'c2'].filter((k) => process.env.ONLY?.split(',').includes(k))].filter((k) => !process.env.ONLY || process.env.ONLY.split(',').includes(k));
 const results = [];
 let stopped = '';
 let questions = QUESTIONS;
@@ -270,7 +277,8 @@ outer: for (let qi = 0; qi < questions.length; qi++) {
         if (!decided) throw new Error('no decision');
         // each route's clock starts as if the shared decision call had just ended, so its time counts once in each
         out = await clientRoute(k, q, { ...decided, t0: Date.now() - decided.r.end });
-      } else out = await claudeSearch(q, k === 'c' ? 2 : 1, k === 'c' ? 'medium' : 'low');
+      } else if (k === 'c2') out = await claudeSearch(q, 2, 'medium', { type: 'between_tools' });
+      else out = await claudeSearch(q, k === 'c' ? 2 : 1, k === 'c' ? 'medium' : 'low');
       const { r } = out;
       const decideMs = FIND[k] ? decided.decideMs : undefined;
       const readMs = r.first !== undefined && out.searches ? r.first - (decideMs ?? 0) - (out.findMs ?? 0) : undefined;
@@ -330,7 +338,7 @@ writeFileSync(join(OUT, 'blind.md'), md);
 writeFileSync(join(OUT, 'key.json'), JSON.stringify(key, null, 2));
 const med = (xs) => { const s = xs.filter((x) => typeof x === 'number').sort((a, b) => a - b); return s.length ? s[Math.floor((s.length - 1) / 2)] : null; };
 const searchedRows = (k) => results.filter((r) => r.routes[k]?.searches > 0);
-const summary = Object.fromEntries(['a', 'a2', 'b', 'c', 'c1', 'd', 'e'].map((k) => [k, {
+const summary = Object.fromEntries(['a', 'a2', 'b', 'b2', 'c', 'c1', 'c2', 'd', 'e'].map((k) => [k, {
   ran: results.filter((r) => r.routes[k]?.answer).length,
   errors: results.filter((r) => r.routes[k]?.error).length,
   failedSearches: results.filter((r) => r.routes[k]?.searchErrors?.length).length,
