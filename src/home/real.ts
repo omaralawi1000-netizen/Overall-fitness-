@@ -84,6 +84,10 @@ export function realDay(all: AnyRecord[], nowMs: number, tz: string): Omit<Out, 
   const fin = workouts.filter((w) => w.state === 'finished' && w.endedAt !== undefined && dayKeyAt(w.endedAt, w.tz) === calToday)
     .sort((a, b) => b.endedAt! - a.endedAt!)[0];
   const finished: Out['finished'] = fin ? { id: fin.id, name: same(fin.name), endedAt: tOf(fin.endedAt!) } : undefined;
+  // his most recent finished workout on any day, for the quiet home's last true thing
+  const lastW = workouts.filter((w) => w.state === 'finished' && w.endedAt !== undefined && w.endedAt <= nowMs)
+    .sort((a, b) => b.endedAt! - a.endedAt!)[0];
+  const lastWorkout = lastW ? { name: same(lastW.name), endedAt: tOf(lastW.endedAt!) } : undefined;
 
   // ── food: today's meals, tomorrow's already settled, and his usual meals ──
   const foods = dailyFoods(records.filter((r): r is FoodLog => r.kind === 'food'), dayOf);
@@ -139,7 +143,7 @@ export function realDay(all: AnyRecord[], nowMs: number, tz: string): Omit<Out, 
   }
 
   return {
-    now, dataDays: days.size, fixed: [], sessions, finished,
+    now, dataDays: days.size, fixed: [], sessions, finished, lastWorkout,
     food: { proteinGoal: typeof goal === 'number' && goal > 0 ? goal : undefined, proteinLogged, usual, extras: [], logged, skipped: [], unknown, tomorrowSettled },
     sleep: {},
   };

@@ -148,7 +148,7 @@ works offline and without an AI key. The first story in this list that applies w
 | 10 | Session missed | 2 h past its time, not started | "No Pull logged yet." (before 21:00) / "No Pull logged today." (once): no log is not proof it didn't happen | none | **Start** before 21:00 (Train has Log, Move and Skip), then none |
 | 11 | Day closes | 90 min before bedtime | "Bed by 23:30. Work at 07:00." | the day's protein, once, only if every usual meal is logged or skipped | none |
 | 12 | Coach notice | a quiet moment, at most one a day, once | the notice | the number it is about, if one | none |
-| 13 | Quiet | nothing above | the nearest thing ahead ("Class at 13:00.", "Legs on Saturday at 11:00.", "Rest day." first only when today has no session at all); with nothing planned, "Anything planned today?" once; then the place alone | none | none |
+| 13 | Quiet | nothing above | the nearest thing ahead ("Class at 13:00.", "Legs on Saturday at 11:00.", "Rest day." first only when today has no session at all); with nothing planned, "Anything planned today?" once; then one true thing (below) | protein logged today, in that fallback | none |
 
 Rules behind the table:
 - **Real data only.** A missing meal is never counted as zero; the line asks. A meal is settled when it is logged, skipped,
@@ -176,8 +176,10 @@ Rules behind the table:
   of that visit (no flicker while he looks), and doesn't come back on the next visit. A newly due session, bedtime, a
   cancelled session, corrected data or anything he does ends that hold at once. Coach notices keep two facts: this
   notice was delivered, and today's one notice is used.
-- **Never empty while the day has something.** After bedtime the bar and one useful thing stay. With nothing known and
-  nothing planned, the home asks once, then leaves the place alone.
+- **Never empty** (his 6 Dec "There still could be something... Use logic, bro."). After bedtime the bar and one useful
+  thing stay. With nothing planned, the home asks once, then says one true thing from what it knows (14 Dec): the protein
+  he logged today ("protein logged today · goal 160 g", only when every amount today is known), else his last workout
+  ("Last workout: Pull, 3 days ago."), else "Tell the Coach what you ate or trained today." Nothing is guessed.
 - **Buttons are bound to what they showed.** Each pill carries the exact command for one occurrence (this day's lunch
   with its portion, set 3 with its load, the rest after set 2, a session id). The app commits it once under its own
   transaction id and Undo reverses that transaction, never a fresh look-up. Loads keep their decimal (62.5 kg).

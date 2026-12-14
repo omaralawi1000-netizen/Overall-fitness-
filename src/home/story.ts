@@ -77,6 +77,8 @@ export interface Facts {
     alarm?: { at: number; inMin: number };
   };
   notice?: { id: string; line: Words; num?: Num };
+  /** His most recent finished workout, any day: the home's last true thing to say when nothing is planned. */
+  lastWorkout?: { name: Words; endedAt: number };
   /** Stories already shown once: key -> the visit that showed them. */
   seen: Record<string, string>;
   visit: string;
@@ -370,7 +372,30 @@ export function home(f: Facts, l: Lang = 'en'): Home {
   }
   const ask = `ask:${today}`;
   if (!shown(ask)) return { story: 'quiet', seenKey: ask, line: l === 'en' ? 'Anything planned today?' : 'Noget planlagt i dag?' };
-  return { story: 'empty' };
+  return lastThing(f, l);
+}
+
+/**
+ * Never empty (his 6 Dec rule): with nothing planned and the question asked, one true thing from what is known. Today's
+ * food first (only what he logged, and only with every amount known), then his last workout and how long ago, else the
+ * one habit that fills the home: telling the Coach.
+ */
+function lastThing(f: Facts, l: Lang): Home {
+  const fd = f.food;
+  if (fd.logged.length > 0 && fd.unknown.length === 0 && fd.proteinLogged > 0) {
+    const goal = fd.proteinGoal;
+    return { story: 'quiet', num: num({ value: fmt(fd.proteinLogged, l), unit: 'g', tab: 'food',
+      label: l === 'en' ? `protein logged today${goal !== undefined ? ` · goal ${fmt(goal, l)}${NB}g` : ''}`
+        : `protein logget i dag${goal !== undefined ? ` · mål ${fmt(goal, l)}${NB}g` : ''}` }) };
+  }
+  const w = f.lastWorkout;
+  if (w && w.endedAt <= f.now) {
+    const d = day(f.now) - day(w.endedAt);
+    const ago = d === 0 ? (l === 'en' ? 'today' : 'i dag') : d === 1 ? (l === 'en' ? 'yesterday' : 'i går')
+      : l === 'en' ? `${d} days ago` : `for ${d} dage siden`;
+    return { story: 'quiet', line: l === 'en' ? `Last workout: | ${w.name.en}, ${ago}.` : `Seneste træning: | ${w.name.da}, ${ago}.` };
+  }
+  return { story: 'quiet', line: l === 'en' ? 'Tell the Coach what you | ate or trained today.' : 'Fortæl Coachen, hvad du | har spist eller trænet i dag.' };
 }
 
 function asleepHome(f: Facts, l: Lang): Home {

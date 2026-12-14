@@ -106,6 +106,17 @@ describe('the home on his own data', () => {
     expect(h.num).toBeUndefined();
   });
 
+  it('with no plan and no usual meals the home is never empty: after the one question, a true thing he logged', () => {
+    const did = base('w0', 'session', at(14, 17), { name: 'Push', state: 'finished', events: [], startedAt: at(14, 17), endedAt: at(14, 18), pausedMs: 0 });
+    const f = realFacts([settings, did, food('l', at(17, 12), 'lunch', 'Soup', undefined)], at(17, 15), TZ);
+    expect(f.lastWorkout).toEqual({ name: { en: 'Push', da: 'Push' }, endedAt: 18 * 60 });
+    const seen = { 'ask:3': 'v1' };
+    expect(home({ ...f, seen: {}, visit: 'v1' } as Facts).line).toBe('Anything planned today?');
+    expect(home({ ...f, seen, visit: 'v2' } as Facts)).toMatchObject({ story: 'quiet', line: 'Last workout: | Push, 3 days ago.' });
+    const fed = realFacts([settings, did, food('b', at(17, 8), 'breakfast', 'Oats', 15)], at(17, 15), TZ);
+    expect(home({ ...fed, seen, visit: 'v2' } as Facts).num).toMatchObject({ value: '15', label: 'protein logged today · goal 160 g' });
+  });
+
   it('counts the food day from his day-start hour: a 01:00 snack still belongs to the day before', () => {
     const f = realFacts([settings, food('n', at(18, 1), 'snack', 'Skyr', 20)], at(18, 2), TZ).food;
     expect(f.logged).toEqual(['snack']);

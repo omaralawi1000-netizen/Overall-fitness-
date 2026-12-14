@@ -246,12 +246,23 @@ describe('when the day goes differently', () => {
     expect(later).toMatchObject({ story: 'quiet', line: 'Rest day. Legs tomorrow at 11:00.' });
   });
 
-  it('nothing known at all: asks once, then leaves the place alone', () => {
-    const f = thursday(T(FRI, 13, 0), { fixed: [], sessions: [], food: { ...thursday(0).food, usual: [] },
+  it('nothing planned: asks once, then one true thing, never empty', () => {
+    const f = thursday(T(FRI, 13, 0), { fixed: [], sessions: [], food: { ...thursday(0).food, usual: [], logged: [], proteinLogged: 0 },
       sleep: { bedtime: T(FRI, 23, 30) } });
     const h = both(f);
     expect(h).toMatchObject({ story: 'quiet', line: 'Anything planned today?', seenKey: `ask:${FRI}` });
-    expect(home({ ...f, seen: { [`ask:${FRI}`]: 'v1' }, visit: 'v2' }).story).toBe('empty');
+    const after = (g: Facts, l: 'en' | 'da' = 'en') => home({ ...g, seen: { [`ask:${FRI}`]: 'v1' }, visit: 'v2' }, l);
+    // nothing logged today, no workout ever: the habit that fills the home
+    expect(after(f)).toMatchObject({ story: 'quiet', line: 'Tell the Coach what you | ate or trained today.' });
+    // his last workout and how long ago
+    const lifted = { ...f, lastWorkout: { name: { en: 'Pull', da: 'Pull' }, endedAt: T(THU, 16, 20) } };
+    expect(after(lifted)).toMatchObject({ line: 'Last workout: | Pull, yesterday.' });
+    expect(home({ ...lifted, sleep: {}, now: T(13, 13, 0), seen: { 'ask:13': 'v1' }, visit: 'v2' }, 'da')).toMatchObject({ line: 'Seneste træning: | Pull, for 10 dage siden.' });
+    // today's food comes first, only what he logged, with every amount known
+    const fed = { ...lifted, food: { ...f.food, logged: ['breakfast' as const], proteinLogged: 38, proteinGoal: 160 } };
+    expect(after(fed)).toMatchObject({ num: { value: '38', unit: 'g', label: 'protein logged today · goal 160 g', tab: 'food' } });
+    expect(after(fed).line).toBeUndefined();
+    expect(after({ ...fed, food: { ...fed.food, unknown: ['lunch' as const] } })).toMatchObject({ line: 'Last workout: | Pull, yesterday.' });
   });
 
   it('missed session: still open before 21:00, let go after', () => {
