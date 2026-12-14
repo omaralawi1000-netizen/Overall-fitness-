@@ -34,6 +34,6 @@ export function bringInCoach(x: Extras | undefined): string | undefined {
   if (!had) for (const [k, v] of Object.entries(x.coach)) if (COACH_KEYS.includes(k)) kept.put(k, JSON.parse(v));
   // older chats always join, by id: a restore never deletes or doubles one (after the line above, so the screen's own are skipped)
   const added = restorePast(kept, x.coach[PAST_KEY], CHAT_KEYS.msgs);
-  const more = added ? ` ${added} older chat messages were added back.` : '';
+  const more = added === null ? ' The older chats in the file could not be saved (the phone is full); run the restore again once there is room.' : added ? ` ${added} older chat messages were added back.` : '';
   return (had ? 'The Coach conversation on this phone was kept; the one in the file was not brought in.' : 'The Coach conversation came back.') + more;
 }

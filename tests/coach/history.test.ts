@@ -31,7 +31,8 @@ describe('Coach history, review fixes', () => {
     archive(k, run(100, 500)); // 400 on the phone
     const before = JSON.stringify(past(k));
     const fail = { ...k, put: (key: string, v: unknown) => (key.includes('g1.1') ? false : k.put(key, v)) } as Kept;
-    expect(mergeIn(fail, run(0, 200), [])).toBe(0);
+    expect(mergeIn(fail, run(0, 200), [])).toBeNull(); // says it failed, and gave the staged space back
+    expect([...m].filter(([key, v]) => key.includes('.g1.') && v !== '[]')).toEqual([]);
     expect(JSON.stringify(past(k))).toBe(before);
     expect(mergeIn(k, run(0, 200), [])).toBe(100); // 100-199 are here already
     expect(past(k)).toHaveLength(500);
@@ -161,6 +162,8 @@ describe('the chat keeps old messages', () => {
     expect(dst.k.get<Past[]>(M, [])).toHaveLength(3);
     expect(restorePast(dst.k, undefined, M)).toBe(0);
     expect(restorePast(dst.k, '{broken', M)).toBe(0);
+    const none = { get: dst.k.get, put: () => false } as Kept;
+    expect(restorePast(none, JSON.stringify(run(500, 510)), M)).toBeNull();
   });
 
   it('no history at all on an old install: nothing to carry', () => {

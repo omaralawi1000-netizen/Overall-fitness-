@@ -75,9 +75,9 @@ export function everything(k: Kept, live: readonly Live[]): Past[] { return merg
 
 /**
  * A restored backup's messages join the history (a restore never deletes a chat). Those already on screen or here are
- * skipped by id. Returns how many were new.
+ * skipped by id. Returns how many were new, or null when they could not be saved (nothing was changed then).
  */
-export function mergeIn(k: Kept, incoming: readonly Past[], live: readonly Live[]): number {
+export function mergeIn(k: Kept, incoming: readonly Past[], live: readonly Live[]): number | null {
   const mine = past(k);
   const known = new Set([...mine, ...rowsOf(live)].map((m) => m.id));
   const fresh = rows(incoming).filter((m) => !known.has(m.id));
@@ -87,8 +87,13 @@ export function mergeIn(k: Kept, incoming: readonly Past[], live: readonly Live[
   const old = idx(k);
   const g = old.g + 1;
   const n = Math.ceil(all.length / CHUNK);
-  for (let i = 0; i < n; i++) if (!saved(k.put(chunkKey(g, i), all.slice(i * CHUNK, (i + 1) * CHUNK)))) return 0;
-  if (!saved(k.put(INDEX, { v: 1, n, g }))) return 0;
+  const written: number[] = [];
+  const undo = () => { for (const i of written) k.put(chunkKey(g, i), []); return null; }; // give the staged space back
+  for (let i = 0; i < n; i++) {
+    if (!saved(k.put(chunkKey(g, i), all.slice(i * CHUNK, (i + 1) * CHUNK)))) { written.push(i); return undo(); }
+    written.push(i);
+  }
+  if (!saved(k.put(INDEX, { v: 1, n, g }))) return undo();
   for (let i = 0; i < old.n; i++) k.put(chunkKey(old.g, i), []); // the old set is no longer read: empty it to give the space back
   return fresh.length;
 }
@@ -100,8 +105,8 @@ export function pastForBackup(k: Kept, msgsKey: string): string | undefined {
   const all = everything(k, rows(k.get<unknown>(msgsKey, [])));
   return all.length ? JSON.stringify(all) : undefined;
 }
-/** A backup's history joins this phone's (never replacing it). Returns how many messages were new. */
-export function restorePast(k: Kept, text: string | undefined, msgsKey: string): number {
+/** A backup's history joins this phone's (never replacing it). Returns how many messages were new, or null when they could not be saved. */
+export function restorePast(k: Kept, text: string | undefined, msgsKey: string): number | null {
   if (!text) return 0;
   let list: unknown;
   try { list = JSON.parse(text); } catch { return 0; }
