@@ -174,13 +174,18 @@ export async function send(e: Engine, talk: Talk, text: string, o: SendOptions):
   // Open Food Facts online is crowd-written: its names are fenced as outside text and turn the untrusted gate on, like a
   // web page; the bundled database is the app's own (Codex, PR #176)
   let foodOutside = false;
+  // one lookup per food name a turn, misses too: a search after the first pass never waits on the same lookup again
+  // (Codex round 77)
+  const looked = new Map<string, Promise<Awaited<ReturnType<NonNullable<typeof o.foods>>>>>();
   const fromFoods = async (q: string): Promise<string | undefined> => {
     if (!o.foods || !asksFoodFigures(q)) return undefined;
     // each food he names on its own: "oats and milk" is never one oat milk (Codex round 56)
     const notes: string[] = [];
     for (const name of foodNamesFrom(q).slice(0, 3)) {
       // "don't search online" keeps the food lookup on the phone too (Codex, PR #176)
-      const found = await o.foods(name, refusesSearch(text) ? { offlineOnly: true } : {}).catch(() => []);
+      const key = name.toLowerCase();
+      if (!looked.has(key)) looked.set(key, o.foods(name, refusesSearch(text) ? { offlineOnly: true } : {}).catch(() => []));
+      const found = await looked.get(key)!;
       if (!found.length) continue;
       const shown = found.slice(0, 4);
       const online = shown.some((f) => /online/i.test(f.from));

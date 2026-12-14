@@ -269,7 +269,7 @@ export function unsupportedNumbers(answer: string, o: { passages: Passage[]; sai
   const countsFor = (at: number) => {
     const [a, b] = sentence(at);
     const single = [...his, ...sizes, ...mine.filter((m) => m.at >= a && m.at < b)].filter((x) => x.k > 0);
-    return [...single, ...single.filter((x) => Number.isInteger(x.k) && x.k <= 10).flatMap((x) => single.filter((j) => j.k >= 10).map((j) => ({ k: x.k * j.k, u: j.u })))];
+    return [...single, ...single.filter((x) => x.u === 'any' && Number.isInteger(x.k) && x.k <= 10).flatMap((x) => single.filter((j) => j.k >= 10).map((j) => ({ k: x.k * j.k, u: j.u })))];
   };
   // a figure is given per some weight ("per 100 g", "per 200 g", a "200 g" pot): scaling divides by that weight, the one
   // its own sentence names when it names one (Codex, PR #176); his and the sheet's figures by any the passages name

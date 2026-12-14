@@ -990,6 +990,17 @@ describe('a search turn through the send path', () => {
     expect(r.answer.shown.offers).toHaveLength(1);
     expect(r.answer.shown.text).toMatch(/^One pot has 10 g protein per 100 g \[1\]\. I haven't changed anything yet\. Tap the button below/);
   });
+  it('a food the database misses is looked up once a turn, then the web (Codex round 77)', async () => {
+    const f = await person();
+    const names: string[] = [], q: string[] = [];
+    const r = await send(f.e, newTalk(), 'Look up calories in Zqxw Mystery Bar.', {
+      ask: replyAsk([async () => ({ say: 'I could not find that bar.', actions: [] })]),
+      now: f.c.now(), tz: TZ, lang: 'en', foods: async (name: string) => { names.push(name); return []; }, search: { searcher: searcher(q), coachLeft: () => 0 },
+    });
+    if (!r.ok) throw new Error(r.error);
+    expect(q).toHaveLength(1);
+    expect(new Set(names.map((n) => n.toLowerCase())).size).toBe(names.length);
+  });
   it('a false "Logged" in its own paragraph goes without the backed answer above it (Codex round 49)', async () => {
     const f = await person();
     const r = await send(f.e, newTalk(), 'Look up Arla skyr nutrition and log 100 g.', {
@@ -1361,5 +1372,13 @@ describe('Codex round 76', () => {
     const { HURT } = await import('../../src/coach/route');
     expect(HURT.test('I heard a pop during my last squat. What now?')).toBe(true);
     expect(HURT.test('Mit knæ knækkede i squat')).toBe(true);
+  });
+});
+
+describe('Codex round 77', () => {
+  it('only a count multiplies an amount', () => {
+    const t = { said: '', sheet: [], passages: [{ n: 1, url: 'a', title: '', text: 'Skyr: 61 kcal and 10 g protein per 100 g.' }] };
+    expect(unsupportedNumbers('Mix 2 g of cinnamon into 200 g of skyr; the skyr provides 244 kcal and 40 g protein [1].', t)).toEqual([244, 40]);
+    expect(unsupportedNumbers('Mix 2 g of cinnamon into 200 g of skyr; the skyr provides 122 kcal and 20 g protein [1].', t)).toEqual([]);
   });
 });
