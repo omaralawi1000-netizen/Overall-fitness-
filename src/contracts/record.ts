@@ -100,14 +100,16 @@ async function recordLine(e: Engine, line: JournalLine, o: { tz: string; dayStar
   const source = SURFACE_SOURCE[line.source];
   try {
     // Worked out inside the write, from what is saved: never from the screen's copy, which can show a change still
-    // being saved (and maybe failing) as if it were in history.
+    // being saved (and maybe failing) as if it were in history. Only this workout's records are read (toOps needs no
+    // other), so recording a line costs the same with two months of history or ten years.
     let why: string | undefined;
-    const opsFrom = (stored: AnyRecord[]) => {
-      const ops = toOps(line, stored, o);
-      if (typeof ops === 'string') { why = ops; return []; }
-      return ops;
+    const ops = (stored: AnyRecord[]) => {
+      const out = toOps(line, stored, o);
+      if (typeof out === 'string') { why = out; return []; }
+      return out;
     };
-    const r = await e.commit({ id, type: `journal.${line.command}`, label: label(line), source, ops: [], opsFrom });
+    const ids = line.effect.setId ? [line.effect.setId] : [];
+    const r = await e.commit({ id, type: `journal.${line.command}`, label: label(line), source, ops: [], opsFromWorkout: { sessionId: line.workoutId, ids, ops } });
     if (why) return why;
     return r.status === 'saved' || r.status === 'duplicate' || r.status === 'noop' ? undefined : (r.error?.message ?? r.status);
   } catch (err) {
@@ -133,7 +135,10 @@ const done = (d: Numbers & { atWall: number }): SetDone => {
   return { ...rest, at: atWall };
 };
 
-/** The engine operations for one line, worked out from the records as they are, or why that is impossible. */
+/**
+ * The engine operations for one line, worked out from the records as they are, or why that is impossible. Reads only
+ * the workout itself, its slots and sets, and the line's set (recordLine hands over just those).
+ */
 export function toOps(line: JournalLine, records: AnyRecord[], o: { tz: string; dayStartHour?: number }): Op[] | string {
   const ef = line.effect;
   const byId = new Map(records.map((r) => [r.id, r]));

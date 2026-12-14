@@ -17,6 +17,13 @@ export interface Tx {
   /** records, actions and snapshots carry their own `id`; meta needs `key` */
   put(store: StoreName, value: unknown, key?: string): Promise<void>;
   delete(store: StoreName, key: string): Promise<void>;
+  /**
+   * The newest `n` actions, and every other action saved at the same moment as the oldest of them (so sorting them
+   * gives exactly the newest `n` that reading them all would give), oldest first. For the recent-history list.
+   */
+  recentActions(n: number): Promise<unknown[]>;
+  /** The slots and sets of one workout (deleted ones too), without reading the rest of history. */
+  workoutParts(sessionId: string): Promise<unknown[]>;
 }
 
 export interface Store {
@@ -57,6 +64,24 @@ export async function idbStore(idb: IDBFactory, name: string): Promise<Store> {
         getAll: (s) => req(s === 'actions' ? tx.objectStore(s).index('at').getAll() : tx.objectStore(s).getAll()),
         put: async (s, v, k) => { await req(k === undefined ? tx.objectStore(s).put(v) : tx.objectStore(s).put(v, k)); },
         delete: async (s, k) => { await req(tx.objectStore(s).delete(k)); },
+        recentActions: (n) => new Promise((res, rej) => {
+          const out: { at: number }[] = [];
+          if (n <= 0) { res(out); return; }
+          const r = tx.objectStore('actions').index('at').openCursor(null, 'prev');
+          r.onerror = () => rej(r.error);
+          r.onsuccess = () => {
+            const c = r.result;
+            const v = c?.value as { at: number } | undefined;
+            if (!c || !v || (out.length >= n && v.at !== out[n - 1].at)) { res(out.reverse()); return; }
+            out.push(v);
+            c.continue();
+          };
+        }),
+        workoutParts: async (sessionId) => {
+          const kind = tx.objectStore('records').index('kind');
+          const [slots, sets] = await Promise.all([req(kind.getAll('slot')), req(kind.getAll('set'))]);
+          return [...slots, ...sets].filter((r) => (r as { sessionId?: unknown }).sessionId === sessionId);
+        },
       };
       let out: T;
       try { out = await fn(t); } catch (e) {
