@@ -165,6 +165,11 @@ export function renumberCites(text: string, has: (n: number) => boolean, keep = 
 export const citedIn = (text: string): number[] => [...new Set([...text.matchAll(/\[(\d{1,3})\]/g)].map((m) => Number(m[1])))];
 
 const DANISH_WORDS = /(?<!\p{L})(?:og|er|det|du|har|ikke|på|af|med|jeg|dig|din|dit|til|kan|skal|om)(?!\p{L})/gu;
+/** what a number word counts: servings, containers, pieces and times, in English and Danish */
+const COUNTED = /^(?:portions?|servings?|cups?|pots?|pieces?|eggs?|slices?|scoops?|bars?|glass(?:es)?|bottles?|cans?|tablespoons?|teaspoons?|tbsp|tsp|bowls?|handfuls?|tablets?|capsules?|pills?|meals?|times|days?|weeks?|packs?|packets?|containers?|cartons?|boxes|box|bags?|units?|shakes?|fillets?|breasts?|portion(?:er)?|skål(?:e)?|kop(?:per)?|æg|stk|styk(?:ker)?|skiver?|glas|dåser?|bægre|bæger|gange|dage|dag|uger?|tabletter|tablet|kapsler?|måltider|måltid|poser?|pakker?|bøtter?|stykker)$/u;
+/** "double the dose", "half a pot", "both of them": a number word before an article counts what follows it */
+const QUANTITY_LEAD = /^(?:the|a|an|en|et|den|det)$/u;
+const MULTIPLIER = /^(?:half|halv|double|dobbelt|both|begge)$/u;
 const NUMBER_WORDS: Record<string, number> = { two: 2, three: 3, four: 4, five: 5, six: 6, to: 2, tre: 3, fire: 4, fem: 5, seks: 6, half: 0.5, halv: 0.5, both: 2, begge: 2, double: 2, dobbelt: 2 };
 /** a nutrient right after a "g": "20 g protein" is a figure to check, "300 g skyr" is an amount the Coach suggests */
 // a food named after a nutrient ("30 g protein bar", "proteinbar", "proteinpulver") is the food, not grams of protein (Codex, PR #176)
@@ -207,7 +212,12 @@ export function unsupportedNumbers(answer: string, o: { passages: Passage[]; sai
     const words = [...s.toLowerCase().matchAll(/\p{L}+|\d+/gu)].map((m) => m[0]);
     const danish = (s.toLowerCase().match(DANISH_WORDS) ?? []).length >= 2;
     // "to" is the Danish two only in Danish text and before a word ("to kopper"); in English "comes to 122" is no count (Codex, PR #176)
-    return words.flatMap((w, i) => (w === 'to' ? (danish && /^\p{L}/u.test(words[i + 1] ?? '') ? [2] : []) : NUMBER_WORDS[w] !== undefined ? [NUMBER_WORDS[w]] : []));
+    // and a number word counts only before what it counts ("two pots", "double the dose", "to store kopper"): "double
+    // check" or "fire" is no multiplier (Codex round 75)
+    // a size and a unit may stand between ("two 200 g pots"), and "half is 100 mg" halves what came before
+    const counts = (i: number) => QUANTITY_LEAD.test(words[i + 1] ?? '') || (MULTIPLIER.test(words[i]) && /^(?:is|are|er|of|af|that|det)$/u.test(words[i + 1] ?? ''))
+      || ((rest) => COUNTED.test(rest[0] ?? '') || COUNTED.test(rest[1] ?? ''))(words.slice(i + 1).filter((x, j, a) => !(/^\d+$/.test(x) || (/^(?:g|kg|mg|ml|dl|cl|l)$/u.test(x) && /^\d+$/.test(a[j - 1] ?? ''))) || j > 3));
+    return words.flatMap((w, i) => (!counts(i) ? [] : w === 'to' ? (danish ? [2] : []) : NUMBER_WORDS[w] !== undefined ? [NUMBER_WORDS[w]] : []));
   };
   // every figure keeps what it measures, so a serving weight can't back calories or protein ("log 100 g" is no 100 kcal)
   // with each figure the count of pieces or portions its source gives it for ("per 2 pieces"), so "one piece has 62 kcal"

@@ -1333,3 +1333,14 @@ describe('Codex round 74', () => {
     expect(logBacked({ food: 'Arla milk', kcal: 61, protein: 10, amount: 100, unit: 'g' }, t)).toBe(true);
   });
 });
+
+describe('Codex round 75', () => {
+  it('a number word counts only before what it counts', () => {
+    const t = { said: '', sheet: [], passages: [{ n: 1, url: 'a', title: '', text: 'Caffeine dose: 200 mg per day.' }] };
+    expect(unsupportedNumbers('Double check this: Take 400 mg of caffeine daily [1].', t)).toEqual([400]);
+    expect(unsupportedNumbers('Double the dose is 400 mg of caffeine [1].', t)).toEqual([]);
+    const k = { said: '', sheet: [], passages: [{ n: 1, url: 'a', title: '', text: 'Skyr: 61 kcal per 100 g.' }] };
+    expect(unsupportedNumbers('Two portions of 100 g skyr are 122 kcal [1].', k)).toEqual([]);
+    expect(unsupportedNumbers('Fire up your day: skyr has 244 kcal per 100 g [1].', k)).toEqual([244]);
+  });
+});
