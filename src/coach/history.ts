@@ -45,6 +45,9 @@ export function archive(k: Kept, msgs: readonly Live[]): boolean {
   const back = Math.min(n, Math.max(2, Math.ceil(msgs.length / CHUNK) + 1));
   const have = new Set<string>();
   for (let i = n - back; i < n; i++) for (const m of i === n - 1 ? last : rows(k.get<unknown>(chunkKey(g, i), []))) have.add(m.id);
+  // pruned messages are normally newer than everything kept. One that is not (a replay after a restore moved newer messages in) is checked against all of it
+  const newest = last.reduce((t, m) => Math.max(t, m.at), 0);
+  if (msgs.some((m) => m.at <= newest && !have.has(m.id))) for (const m of past(k)) have.add(m.id);
   const add = msgs.filter((m) => !have.has(m.id)).map(slim);
   if (!add.length) return true;
   let i = n ? n - 1 : 0;
