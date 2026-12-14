@@ -234,3 +234,14 @@ describe('Codex round 42: a match of another kind of food', () => {
     expect((await lookupFoods('dark chocolate', { offlineOnly: true }))[0].name).toMatch(/chokolade/i);
   });
 });
+
+describe('Codex round 43: a nutrient word that names the food', () => {
+  it('keeps "protein bar", "protein powder" without "in"/"of"', () => {
+    expect(foodNameFrom('How many calories does a protein bar have?')).toBe('protein bar');
+    expect(foodNameFrom('nutrition facts protein powder')).toBe('protein powder');
+    expect(foodNameFrom('How much protein does a fat free yoghurt have?')).toBe('fat free yoghurt');
+    // a plain nutrient word still goes
+    expect(foodNameFrom('How much protein does skyr have?')).toBe('skyr');
+    expect(foodNameFrom('calories Arla Skyr')).toBe('Arla Skyr');
+  });
+});

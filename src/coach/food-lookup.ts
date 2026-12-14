@@ -33,6 +33,9 @@ export const asksFoodFigures = (text: string): boolean => NUTRIENT.test(text) &&
 
 const FILLER = new RegExp(`${W0}(?:please|can you|could you|kan du|vil du|search(?: for| up| online| the web)?|look (?:it |that |this )?up|look up|google(?: it)?|check online|find out|søg(?: efter| på nettet)?|slå (?:det |op |efter )?op|slå op|tjek|how much|how many|what(?:'s| is| are)?|is|are|was|er|hvor (?:meget|mange)|hvad|er der|is there|are there|does|do|has|have|har|indeholder|contain\\w*|the|a|an|en|et|in|i|of|af|for|per|pr\\.?|100 ?g|100 ?ml|gram|grams|g|ml|one|a single|one serving|serving|portion|tub|pot|pack|bæger|stk\\.?|piece|and|og|it|det)${W1}`, 'giu');
 
+/** a kind of food right after a nutrient word: the word is part of the food's name ("protein bar") */
+const NAMES_FOOD = new RegExp(`^[\\s-]+(?:bars?|barer|powder|pulver|shakes?|drinks?|drik|pudding|budding|cookies?|chips|crisps|bites?|balls?|pancakes?|pandekager?|pasta|bread|brød|yogh?urt|milk|mælk|cereal|snack|free|fri)${W1}`, 'iu');
+
 const BAR_OF = new RegExp(`${W0}(?:(?:a|one|en|et|\\d+)\\s+)?bars?\\s+(?:of|af)${W1}`, 'giu');
 
 /** The food's name in his message or the Coach's query, minus the asking and nutrient words ("Arla Skyr"). */
@@ -43,7 +46,9 @@ export function foodNameFrom(text: string): string | undefined {
   const after = new RegExp(`${NUTRIENT.source}[^.!?]*?${W0}(?:in|i|of|af|for)${W1}((?:[^.!?]|[.,](?=\\d))+)`, 'iu').exec(sentence)?.[1];
   // "a bar of", "en bar af" is an amount; "protein bar" names the food (Codex, PR #176). A number standing alone is an amount
   // and goes; one inside a name stays ("Arla A38", "7up")
-  const name = (after ?? sentence.replace(new RegExp(NUTRIENT.source, 'giu'), ' ')).replace(BAR_OF, ' ').replace(FILLER, ' ')
+  // without "in"/"of", a nutrient word that names the food stays: "a protein bar", "protein powder", "fat free milk" are
+  // never "bar", "powder", "free milk" (Codex round 43)
+  const name = (after ?? sentence.replace(new RegExp(NUTRIENT.source, 'giu'), (m, at: number, all: string) => (NAMES_FOOD.test(all.slice(at + m.length)) ? m : ' '))).replace(BAR_OF, ' ').replace(FILLER, ' ')
     .replace(/(?<![\p{L}\p{N}_])\d+(?:[.,]\d+)?\s*(%|g|gram|kg|ml|cl|dl|l|stk)?(?![\p{L}\p{N}_])/giu, (m, unit) => (unit === '%' ? m : ' '))
     .replace(/[?!:;"“”()]|(?<!\d)[.,]|[.,](?!\d)/g, ' ').replace(/\s+/g, ' ').trim();
   // a brand's "bar" is packaging ("Snickers Hi Protein bar"); a plain "protein bar" keeps it
