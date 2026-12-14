@@ -77,7 +77,11 @@ const HIDE_UI = `(function () {
   var run = function (cb, late) {
     return raf(function (t) {
       if (stopped(performance.now())) { held.push(cb); return; }
-      last = performance.now(); window.__avenSlow = late; cb(t);
+      last = performance.now(); window.__avenSlow = late;
+      // the page may resize its canvas after drawing (its sharpness), which clears it: the next frame comes regardless
+      var c = document.getElementById('c'), size = c && c.width + 'x' + c.height;
+      cb(t);
+      if (c && c.width + 'x' + c.height !== size) busyUntil = Math.max(busyUntil, performance.now() + 100);
     });
   };
   var wake = function () {
@@ -188,7 +192,7 @@ export const Places = forwardRef<PlacesHandle, {
       // \`by\`: the time (ms since 1970) the melt must start by, counted on the page, which may run this late
       fly: (by) => run(`var post = function (m) { window.ReactNativeWebView.postMessage(JSON.stringify(m)); };
         var w = ${Math.round(by)} - Date.now();
-        if (w > 0) window.__melt(${MELT_MS}, w).then(function (to) { post(to ? { melted: to } : { stay: true }); });
+        if (w > 0 && window.__melt) window.__melt(${MELT_MS}, w).then(function (to) { post(to ? { melted: to } : { stay: true }); });
         else post({ stay: true });
         window.__avenNext = false;`),
       step: (by) => run(`${busy(BUSY_MS)} window.__step && window.__step(${by});`),

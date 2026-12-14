@@ -48,7 +48,8 @@ export default function App() {
   }, []);
   return (
     <GestureHandlerRootView style={{ flex: 1 }}
-      onTouchStart={() => pictureTouch('app', true)} onTouchEnd={() => pictureTouch('app', false)} onTouchCancel={() => pictureTouch('app', false)}>
+      onTouchStart={() => pictureTouch('app', true)} onTouchCancel={() => pictureTouch('app', false)}
+      onTouchEnd={(e) => pictureTouch('app', e.nativeEvent.touches.length > 0)}>
       <SafeAreaProvider>
         {/* the app draws under the status and navigation bars (edge to edge); the keyboard follows that */}
         <KeyboardProvider statusBarTranslucent navigationBarTranslucent preserveEdgeToEdge>

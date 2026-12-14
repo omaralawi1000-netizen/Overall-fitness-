@@ -38,8 +38,8 @@ import { FLY_WAIT_MS, listenPictureTouch, MELT_MS, Places, usePictureCovered, ty
 /** The frames are drawn on a 384 × 832 phone; the frost starts at these heights (DESIGN.md 9, the planned frames). */
 const FRAME_H = 832;
 const FROST = { pill: { light: 640, dark: 600 }, none: 90 };
-/** A workout's flight to the next place: where from, when it began, where the page says it landed. */
-interface Flight { from: string | null; start: number; landed?: string }
+/** A workout's flight to the next place: where from, and when it began. */
+interface Flight { from: string | null; start: number }
 /** How long the picture holds still after a touch or a return to the home, while the motion on top settles. */
 const HOLD_MS = 600;
 /** The ink over the place, and its glow of the opposite colour (DESIGN.md 4). */
@@ -149,25 +149,21 @@ export function Home() {
       p.fly(f.start + 250 + FLY_WAIT_MS);
     }, 250);
     // the page says where it melts to (onMelted) or that it stays (onStay); this is only for a page that says nothing
-    setTimeout(() => { if (flight.current === f) land(f.landed ?? f.from); }, 30000);
+    setTimeout(() => { if (flight.current === f) land(f.from); }, 30000);
   }, [land, place]);
   // the next place didn't load in time (or a flight was already on its way): the result rises over the same place
-  const onStay = useCallback(() => { const f = flight.current; if (f && !f.landed) land(f.from); }, [land]);
+  const onStay = useCallback(() => { const f = flight.current; if (f) land(f.from); }, [land]);
   // the melt began: the result rises when it is over, even if the name shown doesn't change (the place it melts to was
   // already standing in for one still loading)
   const onMelted = useCallback((to: string) => {
     const f = flight.current;
     if (!f) return;
-    setTimeout(() => { if (flight.current === f) land(f.landed ?? to); }, MELT_MS);
+    // (a moment after its end, so the page has drawn the new place before the number lays itself out on it)
+    setTimeout(() => { if (flight.current === f) land(to); }, MELT_MS + 250);
   }, [land]);
   const onPlace = useCallback((name: string) => {
     setPlace(name);
-    const f = flight.current;
-    if (!f || name === f.from) return;
-    f.landed = name;
-    // the name changes halfway through the melt: the rest of it plays out before the result rises
-    setTimeout(() => land(name), Math.max(MELT_MS / 2, f.start + 250 + MELT_MS - Date.now()));
-  }, [land]);
+  }, []);
 
   /** a Start waiting for earlier writes to land: a second tap meanwhile does nothing */
   const starting = useRef(false);
@@ -310,12 +306,12 @@ function Page({ shown, undoKind, lang, world, clock, ms, flying, placesRef, onPl
     const p = placesRef.current;
     const after = wasFlying.current && !flying;
     wasFlying.current = flying;
-    if (seen) p?.hold(HOLD_MS); // held first, so no frame starts between the two
+    if (seen && up) p?.hold(HOLD_MS); // held first, so no frame starts between the two (never before it is lit)
     if (seen || flying) { p?.pause(false); return; }
     if (!after) { p?.pause(true); return; }
     const t = setTimeout(() => p?.pause(true), 1000);
     return () => clearTimeout(t);
-  }, [seen, flying, placesRef]);
+  }, [seen, flying, up, placesRef]);
   // on his data the page keeps its own place and the real clock; the sample day sets both
   const minute = clock ? Math.floor(minutes(clock, ms)) : -1;
   useEffect(() => {
