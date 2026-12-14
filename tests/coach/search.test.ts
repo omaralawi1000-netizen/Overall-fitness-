@@ -1509,3 +1509,18 @@ describe('Codex round 88', () => {
     expect(unsupportedNumbers('Two cups give 190 mg of caffeine [1].', coffee)).toEqual([]);
   });
 });
+
+describe('Codex round 88 (basis)', () => {
+  it('a per-weight figure repeated for another stated portion is unsupported', () => {
+    const t = { said: '', sheet: [], passages: [{ n: 1, url: 'a', title: '', text: 'Skyr: 61 kcal and 10 g protein per 100 g.' }] };
+    expect(unsupportedNumbers('A 200 g portion of skyr contains 61 kcal and 10 g protein [1].', t).sort()).toEqual([10, 61]);
+    expect(unsupportedNumbers('A 200 g portion of skyr contains 122 kcal and 20 g protein [1].', t)).toEqual([]);
+    expect(unsupportedNumbers('Skyr has 61 kcal and 10 g protein per 100 g [1].', t)).toEqual([]);
+    expect(unsupportedNumbers('Skyr has 61 kcal per 100 g, so a 200 g portion has 122 kcal [1].', t)).toEqual([]);
+    expect(unsupportedNumbers('A 100 g portion of skyr has 61 kcal [1].', t)).toEqual([]);
+    // a figure "per pot" is per that pot, never per the page's 100 g; his "two puddings" counts them
+    const pot = { said: 'I had two Arla Protein puddings today.', sheet: [], passages: [{ n: 1, url: 'a', title: '', text: 'Typical values per 100 g\n- High protein pudding, less than 150 calories per pot.' }] };
+    expect(unsupportedNumbers('Each 200 g pudding has about 150 kcal [1]. Two is about 300 kcal.', pot)).toEqual([]);
+    expect(unsupportedNumbers('Each 200 g pudding has about 150 kcal [1]. Two is about 400 kcal.', pot)).toEqual([400]);
+  });
+});

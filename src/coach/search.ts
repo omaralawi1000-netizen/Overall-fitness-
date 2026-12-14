@@ -262,6 +262,10 @@ export function unsupportedNumbers(answer: string, o: { passages: Passage[]; sai
       || ((rest) => COUNTED.test(rest[0] ?? '') || COUNTED.test(rest[1] ?? ''))(words.slice(i + 1).filter((x, j, a) => !(/^\d+$/.test(x) || (/^(?:g|kg|mg|ml|dl|cl|l)$/u.test(x) && /^\d+$/.test(a[j - 1] ?? ''))) || j > 3));
     return words.flatMap((w, i) => (!counts(i) ? [] : w === 'to' ? (danish ? [{ n: 2, at: hits[i].index! }] : []) : NUMBER_WORDS[w] !== undefined ? [{ n: NUMBER_WORDS[w], at: hits[i].index! }] : []));
   };
+  // in his own words an English "two" to "six" counts whatever it is before: "two Arla Protein puddings" is two (Codex
+  // round 88); the answer's number words still count only before what they count
+  const hisWords = (s: string) => [...wordNumbers(s), ...[...s.toLowerCase().matchAll(/(?<!\p{L})(two|three|four|five|six)(?!\p{L})/gu)]
+    .filter((m) => !wordNumbers(s).some((w) => w.at === m.index)).map((m) => ({ n: NUMBER_WORDS[m[1]], at: m.index! }))];
   // every figure keeps what it measures, so a serving weight can't back calories or protein ("log 100 g" is no 100 kcal)
   // with each figure the count of pieces or portions its source gives it for ("per 2 pieces"), so "one piece has 62 kcal"
   // from 124 kcal per 2 pieces is sound arithmetic, as logBacked already takes it (Codex round 47)
@@ -277,7 +281,7 @@ export function unsupportedNumbers(answer: string, o: { passages: Passage[]; sai
       // (Codex round 56), and is never split by the portion count either: "Two portions (400 g): 61 kcal … per 100 g" is no
       // 30.5 kcal (Codex round 58)
       const weighed = x.perWeight ? [] : units.flatMap(({ c, w }) => (typeof c === 'number' && c > 0 && w ? [{ g: c * w.g, u: (w.unit === 'ml' ? 'ml' : 'g') as Unit }] : []));
-      return { ...x, src: `${p.title} ${p.text}`, bases: [...x.bases, ...weighed.map((w) => w.g)], units: [...x.units, ...weighed.map((w) => w.u)], serves: x.ownWeight ? [] : units.map(({ c }) => c).filter((c): c is number => typeof c === 'number' && c > 1) };
+      return { ...x, src: `${p.title} ${p.text}`, based: !!x.perWeight || weighed.length > 0, bases: [...x.bases, ...weighed.map((w) => w.g)], units: [...x.units, ...weighed.map((w) => w.u)], serves: x.ownWeight ? [] : units.map(({ c }) => c).filter((c): c is number => typeof c === 'number' && c > 1) };
     });
   });
   const saidNums = [...measured(o.said), ...wordNumbers(o.said).map(({ n }) => ({ n, v: n, kind: 'bare' as Kind }))];
@@ -293,7 +297,7 @@ export function unsupportedNumbers(answer: string, o: { passages: Passage[]; sai
   // (Codex round 85)
   const weighs = (x: { at: number; n: number }) => sizedAround(o.said, x.at, x.at + String(x.n).length + 1);
   const said = [...measured(o.said).map((x) => ({ k: x.kind === 'weight' ? x.grams : x.n, u: unitIn(x), about: unitIn(x) === 'any' ? countedAfter(o.said, x.at + String(x.n).length) : weighs(x) })),
-    ...wordNumbers(o.said).map(({ n: k, at }) => ({ k, u: 'any' as Unit, about: countedAfter(o.said, at + (o.said.slice(at).match(/^\p{L}+/u)?.[0].length ?? 0)) }))];
+    ...hisWords(o.said).map(({ n: k, at }) => ({ k, u: 'any' as Unit, about: countedAfter(o.said, at + (o.said.slice(at).match(/^\p{L}+/u)?.[0].length ?? 0)) }))];
   // a weight's step is its own last written digit: "0.0001 g" is checked to 0.0001 g, never to 0.01 g (Codex round 66)
   const found = measured(text).map((x) => ({ ...x, step: (x.kind === 'weight' && x.places ? 10 ** -x.places : x.n < 1 ? 0.01 : x.decimal ? 0.1 : 1) * (x.n ? x.v / x.n : 1) }))
     // a dose is checked however small: "0.5 g of caffeine" needs its source as much as 200 mg does (Codex round 62)
@@ -317,7 +321,7 @@ export function unsupportedNumbers(answer: string, o: { passages: Passage[]; sai
   // 2 g; a record of "520 kg" is no amount and backs nothing (Codex rounds 60 and 74)
   // and each scales only figures about what it sizes, by the figure's sentence or its source: "200 g of skyr with
   // breakfast" never backs 200 g of caffeine (Codex round 84)
-  const sizes = measured(text).filter((x) => x.amount).map((x) => ({ k: x.grams, u: unitIn(x), about: sizedAround(text, x.at, x.at + String(x.n).length + 1) }));
+  const sizes = measured(text).filter((x) => x.amount).map((x) => ({ k: x.grams, u: unitIn(x), at: x.at, about: sizedAround(text, x.at, x.at + String(x.n).length + 1) }));
   const sentence = (at: number) => {
     const start = Math.max(-1, ...[...text.slice(0, at).matchAll(/[!?\n]|\.(?!\d)/g)].map((m) => m.index!));
     const end = text.slice(at).search(/[!?\n]|\.(?!\d)/);
@@ -354,7 +358,18 @@ export function unsupportedNumbers(answer: string, o: { passages: Passage[]; sai
     // a weight matches within the precision it is written to, never by rounding to hundredths of a gram: 4000 µg is no
     // 10 µg (Codex round 65)
     const same = (v: number) => (x.kind === 'weight' || ((x.kind === 'kj' || x.kind === 'kcal') && !Number.isInteger(v)) ? Math.abs(v - xv) <= xstep / 2 + 1e-12 : r(v) === r(xv));
-    if (x.amount || base.some((b) => same(b.v)) || near(xv, xstep, scaled)) ok.add(x);
+    // a source figure given for a weight backs the same number as written only for that weight: with "per 100 g", "A 200 g
+    // portion of skyr contains 61 kcal" is wrong; a portion the sentence states about that food must be one of the
+    // figure's bases, or a weight the sentence also names (Codex round 88)
+    const [sa, sb] = sentence(x.at);
+    const weightsHere = measured(text).filter((w) => w.kind === 'weight' && w.at >= sa && w.at < sb).map((w) => w.grams);
+    const asWritten = (b: (typeof base)[number]) => {
+      const src = 'src' in b && typeof b.src === 'string' ? b.src : undefined;
+      if (!('based' in b) || !b.based || !b.bases.length || src === undefined) return true;
+      const stated = sizes.filter((z) => z.at >= sa && z.at < sb && z.u !== 'any' && (!z.about.length || mentions(src, z.about)));
+      return !stated.length || weightsHere.some((w) => b.bases.some((g) => Math.abs(g - w) < 1e-9));
+    };
+    if (x.amount || base.some((b) => same(b.v) && asWritten(b)) || near(xv, xstep, scaled)) ok.add(x);
   }
   // a sum or a difference of two figures the answer shows, each already backed and measuring the same thing: twice, so
   // "215 − 40" can use a derived 40
@@ -552,6 +567,8 @@ const COUNT_WORDS: Record<string, number> = { one: 1, a: 1, an: 1, en: 1, et: 1,
 const PIECE_WORDS = 'pieces?|bars?|slices?|eggs?|scoops?|nuggets?|stk\\.?|styk(?:ker)?|skiver?|æg|barer?';
 const PORTION_WORDS = 'portions?|servings?|cups?|bowls?|portion(?:er)?|kopper?|skåle?';
 const SERVING = new RegExp(`(?<![\\p{L}\\p{N}])(\\d+(?:[.,]\\d+)?|one|an?|two|three|four|five|six|half|en|et|to|tre|fire|fem|seks|halv)\\s+(${PIECE_WORDS}|${PORTION_WORDS})(?![\\p{L}])`, 'giu');
+/** "per pot", "pr. bæger", "each serving": a figure given for one serving, no count needed (Codex round 88) */
+const PER_SERVING = new RegExp(`(?<![\\p{L}])(?:per|pr\\.?|each|hver)\\s+(${PIECE_WORDS}|${PORTION_WORDS}|pots?|tubs?|bottles?|cans?|packs?|bæger|bægre|bøtter?|flasker?|dåser?)(?![\\p{L}])`, 'iu');
 /** the weight of one serving in the logged unit as the source gives it, in the figure's sentence or the heading above:
  *  "One portion (200 g)", "Two pieces (60 g)", "a 200 g portion" (Codex round 39) */
 function servingWeight(text: string, at: number, unit: string, col = 0): { g: number; unit: string } | undefined {
@@ -715,7 +732,8 @@ function withBases(t: string): (ReturnType<typeof measured>[number] & { bases: n
     if (own.length) return { ...x, bases: own.map((w) => w.grams), units: own.map(unitOf), perWeight: true, ownWeight: true };
     // a figure whose own sentence names its serving ("One egg (50 g) contains 72 kcal") is per that serving, never per
     // the "per 100 g" another food's sentence or line gives, before it or after it (Codex rounds 42 and 54)
-    if ([...t.slice(a + 1, b).matchAll(SERVING)].length) return { ...x, bases: [], units: [], perWeight: false };
+    // and so is one given "per pot" (Codex round 88)
+    if ([...t.slice(a + 1, b).matchAll(SERVING)].length || PER_SERVING.test(t.slice(a + 1, b))) return { ...x, bases: [], units: [], perWeight: false };
     // a table row takes the basis of the heading above it, not every heading on the page: "per 100 g" rows can't be read
     // as the "per 200 g serving" rows further down (Codex, PR #176). A heading line with two columns keeps both.
     const above = weights.filter((w) => isPer(w) && w.at < x.at).at(-1);
