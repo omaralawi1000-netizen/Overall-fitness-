@@ -380,6 +380,7 @@ describe('a search turn through the send path', () => {
     expect(seen[0].last).toMatch(/\[1\] https:\/\/new\.example\/record \(New squat record\) · 2025-08-20[\s\S]*\[2\] https:\/\/old\.example/);
     expect(seen[0].tools?.search?.note).toMatch(/Today is \d{4}-\d{2}-\d{2}\. /);
     expect(seen[0].tools?.search?.note).toMatch(/say how recent your source is/);
+    expect(seen[0].tools?.search?.note).toMatch(/next year's edition/);
   });
   it('an everyday research question is not limited to the last year', async () => {
     const f = await person();
