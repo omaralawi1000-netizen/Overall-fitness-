@@ -174,6 +174,25 @@ const COUNTED = /^(?:portions?|servings?|cups?|pots?|pieces?|eggs?|slices?|scoop
 /** counted things that are a food or a pill of their own, not a serving of the food the figure is about */
 const OWN_THING = /^(?:eggs?|æg|bars?|shakes?|fillets?|breasts?|tablets?|tabletter|capsules?|kapsler?|kapsel|pills?|scoops?|meals?|måltider|måltid)$/u;
 const PILLS = /^(?:tablets?|tabletter|capsules?|kapsler?|kapsel|pills?|scoops?)$/u;
+/** containers: a count of them counts what they hold when the answer names it ("two cups of tea") */
+const CONTAINER = /^(?:cups?|glass(?:es)?|bottles?|cans?|bowls?|pots?|packs?|packets?|containers?|cartons?|boxes|box|bags?|handfuls?|tablespoons?|teaspoons?|tbsp|tsp|slices?|skål(?:e)?|kop(?:per)?|glas|dåser?|bægre|bæger|poser?|pakker?|bøtter?|skiver?)$/u;
+const DANISH_CONTAINER = /^(?:skål(?:e)?|kop(?:per)?|glas|dåser?|bægre|bæger|poser?|pakker?|bøtter?|skiver?)$/u;
+const DANISH_VERB = /^(?:giver|gi|er|var|har|indeholder|svarer|bliver|om|hver|dagligt|daglig|kan|skal)$/u;
+/** what a count binds to, from the words after it: a food or pill of its own ("two eggs"), or a container's contents
+ * ("two cups of tea"); a serving, a day or an unnamed container counts for any figure */
+const boundTo = (words: string[]): string[] | undefined => {
+  const ws = words.slice(0, 4).filter((w) => !FILLER.test(w));
+  const own = ws.slice(0, 2).find((w) => OWN_THING.test(w));
+  if (own) return [stem(own)];
+  const c = ws.slice(0, 2).find((w) => CONTAINER.test(w));
+  if (!c) return undefined;
+  // what it holds follows "of"/"af" ("two cups of tea"), or comes right after a Danish container ("to kopper te");
+  // "two cups give 190 mg" names no contents
+  const rest = words.slice(words.indexOf(c) + 1);
+  const held = /^(?:of|af)$/u.test(rest[0] ?? '') ? rest.slice(1).filter((w) => !FILLER.test(w))[0]
+    : DANISH_CONTAINER.test(c) && rest[0] && !FILLER.test(rest[0]) && !DANISH_VERB.test(rest[0]) ? rest[0] : undefined;
+  return held && !COUNTED.test(held) ? [stem(held)] : undefined;
+};
 const QUANTITY_LEAD = /^(?:the|a|an|en|et|den|det)$/u;
 const MULTIPLIER = /^(?:half|halv|double|dobbelt|both|begge)$/u;
 /** words that say nothing about what a count counts */
@@ -289,12 +308,11 @@ export function unsupportedNumbers(answer: string, o: { passages: Passage[]; sai
   // ("Each pot is 200 g. Two pots come to 300 kcal")
   // and a count of a food or a pill ("two eggs", "2 tablets") scales only a figure whose source names it: "Take 400 mg of
   // caffeine with two eggs" never doubles the dose; a serving, pot or day counts for any figure (Codex round 87)
-  const counts = (at: number) => {
-    const ws = (text.slice(at).toLowerCase().match(/\p{L}+/gu) ?? []).slice(1, 5).filter((w) => !FILLER.test(w)).slice(0, 2).filter((w) => OWN_THING.test(w));
-    return ws.length ? ws.map(stem) : undefined;
-  };
+  // and a count of containers scales only a figure whose source names what they hold: "Take 400 mg of caffeine with two
+  // cups of tea" never doubles the dose (Codex round 88)
+  const counts = (at: number) => boundTo((text.slice(at).toLowerCase().match(/\p{L}+/gu) ?? []).slice(1, 8));
   const mine = [...wordNumbers(text).map(({ n: k, at }) => ({ k, u: 'any' as Unit, at, of: counts(at) })),
-    ...[...text.matchAll(/(?<![\d.,])(\d{1,2})\s+(\p{L}+)/gu)].filter((m) => COUNTED.test(m[2].toLowerCase())).map((m) => ({ k: Number(m[1]), u: 'any' as Unit, at: m.index!, of: OWN_THING.test(m[2].toLowerCase()) ? [stem(m[2].toLowerCase())] : undefined }))];
+    ...[...text.matchAll(/(?<![\d.,])(\d{1,2})\s+(\p{L}+)/gu)].filter((m) => COUNTED.test(m[2].toLowerCase())).map((m) => ({ k: Number(m[1]), u: 'any' as Unit, at: m.index!, of: boundTo((text.slice(m.index!).toLowerCase().match(/\p{L}+/gu) ?? []).slice(0, 7)) }))];
   // the answer's own amounts of a food only in grams and ml: "a 0.5 kg serving" scales like 500 g, and "2 kg" is never
   // 2 g; a record of "520 kg" is no amount and backs nothing (Codex rounds 60 and 74)
   // and each scales only figures about what it sizes, by the figure's sentence or its source: "200 g of skyr with

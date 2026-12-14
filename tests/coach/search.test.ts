@@ -1497,3 +1497,15 @@ describe('Codex round 87 (pills)', () => {
     expect(unsupportedNumbers('Take 2 capsules a day [1].', t)).toEqual([]);
   });
 });
+
+describe('Codex round 88', () => {
+  it('a count of containers scales only figures about what they hold', () => {
+    const t = { said: '', sheet: [], passages: [{ n: 1, url: 'a', title: '', text: 'Caffeine maintenance dose: 200 mg per day.' }] };
+    expect(unsupportedNumbers('Take 400 mg of caffeine with two cups of tea [1].', t)).toEqual([400]);
+    expect(unsupportedNumbers('Take 400 mg of caffeine with 2 cups of tea [1].', t)).toEqual([400]);
+    expect(unsupportedNumbers('Tag 400 mg koffein med to kopper te [1].', t)).toEqual([400]);
+    const coffee = { said: '', sheet: [], passages: [{ n: 1, url: 'a', title: '', text: 'A cup of coffee has about 95 mg of caffeine.' }] };
+    expect(unsupportedNumbers('Two cups of coffee give 190 mg of caffeine [1].', coffee)).toEqual([]);
+    expect(unsupportedNumbers('Two cups give 190 mg of caffeine [1].', coffee)).toEqual([]);
+  });
+});
