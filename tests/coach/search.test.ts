@@ -1478,3 +1478,22 @@ describe('Codex round 86', () => {
     expect(unsupportedNumbers('Eat 300 g skyr: 183 kcal [1].', k)).toEqual([]);
   });
 });
+
+describe('Codex round 87', () => {
+  it('a count of another food in the same sentence never scales a dose', () => {
+    const t = { said: '', sheet: [], passages: [{ n: 1, url: 'a', title: '', text: 'Caffeine maintenance dose: 200 mg per day.' }] };
+    expect(unsupportedNumbers('Take 400 mg of caffeine with two eggs for breakfast [1].', t)).toEqual([400]);
+    expect(unsupportedNumbers('Take 400 mg of caffeine with 2 eggs for breakfast [1].', t)).toEqual([400]);
+    expect(unsupportedNumbers('Over two days that is 400 mg [1].', t)).toEqual([]);
+    const egg = { said: '', sheet: [], passages: [{ n: 1, url: 'a', title: '', text: 'One large egg: 72 kcal.' }] };
+    expect(unsupportedNumbers('Two eggs have 144 kcal [1].', egg)).toEqual([]);
+  });
+});
+
+describe('Codex round 87 (pills)', () => {
+  it('a count of pills is a dose and stays checked', () => {
+    const t = { said: '', sheet: [], passages: [{ n: 1, url: 'a', title: '', text: 'Take 2 capsules a day.' }] };
+    expect(unsupportedNumbers('Take 3 capsules a day [1].', t)).toEqual([3]);
+    expect(unsupportedNumbers('Take 2 capsules a day [1].', t)).toEqual([]);
+  });
+});

@@ -171,6 +171,9 @@ const DANISH_WORDS = /(?<!\p{L})(?:og|er|det|du|har|ikke|på|af|med|jeg|dig|din|
 /** what a number word counts: servings, containers, pieces and times, in English and Danish */
 const COUNTED = /^(?:portions?|servings?|cups?|pots?|pieces?|eggs?|slices?|scoops?|bars?|glass(?:es)?|bottles?|cans?|tablespoons?|teaspoons?|tbsp|tsp|bowls?|handfuls?|tablets?|capsules?|pills?|meals?|times|days?|weeks?|packs?|packets?|containers?|cartons?|boxes|box|bags?|units?|shakes?|fillets?|breasts?|portion(?:er)?|skål(?:e)?|kop(?:per)?|æg|stk|styk(?:ker)?|skiver?|glas|dåser?|bægre|bæger|gange|dage|dag|uger?|tabletter|tablet|kapsler?|måltider|måltid|poser?|pakker?|bøtter?|stykker)$/u;
 /** "double the dose", "half a pot", "both of them": a number word before an article counts what follows it */
+/** counted things that are a food or a pill of their own, not a serving of the food the figure is about */
+const OWN_THING = /^(?:eggs?|æg|bars?|shakes?|fillets?|breasts?|tablets?|tabletter|capsules?|kapsler?|kapsel|pills?|scoops?|meals?|måltider|måltid)$/u;
+const PILLS = /^(?:tablets?|tabletter|capsules?|kapsler?|kapsel|pills?|scoops?)$/u;
 const QUANTITY_LEAD = /^(?:the|a|an|en|et|den|det)$/u;
 const MULTIPLIER = /^(?:half|halv|double|dobbelt|both|begge)$/u;
 /** words that say nothing about what a count counts */
@@ -275,14 +278,23 @@ export function unsupportedNumbers(answer: string, o: { passages: Passage[]; sai
   // a weight's step is its own last written digit: "0.0001 g" is checked to 0.0001 g, never to 0.01 g (Codex round 66)
   const found = measured(text).map((x) => ({ ...x, step: (x.kind === 'weight' && x.places ? 10 ** -x.places : x.n < 1 ? 0.01 : x.decimal ? 0.1 : 1) * (x.n ? x.v / x.n : 1) }))
     // a dose is checked however small: "0.5 g of caffeine" needs its source as much as 200 mg does (Codex round 62)
-    .filter((x) => (x.n > 1 || x.kind === 'kcal' || x.kind.startsWith('n:') || x.dose) && !x.year);
+    .filter((x) => (x.n > 1 || x.kind === 'kcal' || x.kind.startsWith('n:') || x.dose) && !x.year)
+    // a small count of things ("2 eggs", "3 servings") is no figure to source, like a suggested amount; a count of pills
+    // or scoops is a dose and stays checked (Codex round 87)
+    .filter((x) => !(x.kind === 'bare' && Number.isInteger(x.n) && x.n <= 20 && ((w) => COUNTED.test(w) && !PILLS.test(w))((/^\s+(\p{L}+)/u.exec(text.slice(x.at + String(x.n).length))?.[1] ?? '').toLowerCase())));
   // an amount in kg or l counts in grams too ("log 1 kg" is 1,000 g)
   const his: { k: number; u: Unit; about?: string[] }[] = [...said, ...measured(o.said).filter((x) => x.kind !== 'weight' && x.grams !== x.n).map((x) => ({ k: x.grams, u: unitIn(x), about: weighs(x) }))];
   // the answer's own counts ("two eggs", "2 pieces") scale only figures in their own sentence: "Two eggs for breakfast.
   // Take 400 mg of caffeine" never doubles the caffeine (Codex round 76); a food's size it named stays for the whole answer
   // ("Each pot is 200 g. Two pots come to 300 kcal")
-  const mine = [...wordNumbers(text).map(({ n: k, at }) => ({ k, u: 'any' as Unit, at })),
-    ...[...text.matchAll(/(?<![\d.,])(\d{1,2})\s+(\p{L}+)/gu)].filter((m) => COUNTED.test(m[2].toLowerCase())).map((m) => ({ k: Number(m[1]), u: 'any' as Unit, at: m.index! }))];
+  // and a count of a food or a pill ("two eggs", "2 tablets") scales only a figure whose source names it: "Take 400 mg of
+  // caffeine with two eggs" never doubles the dose; a serving, pot or day counts for any figure (Codex round 87)
+  const counts = (at: number) => {
+    const ws = (text.slice(at).toLowerCase().match(/\p{L}+/gu) ?? []).slice(1, 5).filter((w) => !FILLER.test(w)).slice(0, 2).filter((w) => OWN_THING.test(w));
+    return ws.length ? ws.map(stem) : undefined;
+  };
+  const mine = [...wordNumbers(text).map(({ n: k, at }) => ({ k, u: 'any' as Unit, at, of: counts(at) })),
+    ...[...text.matchAll(/(?<![\d.,])(\d{1,2})\s+(\p{L}+)/gu)].filter((m) => COUNTED.test(m[2].toLowerCase())).map((m) => ({ k: Number(m[1]), u: 'any' as Unit, at: m.index!, of: OWN_THING.test(m[2].toLowerCase()) ? [stem(m[2].toLowerCase())] : undefined }))];
   // the answer's own amounts of a food only in grams and ml: "a 0.5 kg serving" scales like 500 g, and "2 kg" is never
   // 2 g; a record of "520 kg" is no amount and backs nothing (Codex rounds 60 and 74)
   // and each scales only figures about what it sizes, by the figure's sentence or its source: "200 g of skyr with
@@ -297,7 +309,7 @@ export function unsupportedNumbers(answer: string, o: { passages: Passage[]; sai
   const countsFor = (at: number, src: string) => {
     const [a, b] = sentence(at);
     const about = `${text.slice(a, b)} ${src}`;
-    const single = [...[...his, ...sizes].filter((h) => !h.about?.length || mentions(about, h.about)), ...mine.filter((m) => m.at >= a && m.at < b)].filter((x) => x.k > 0);
+    const single = [...[...his, ...sizes].filter((h) => !h.about?.length || mentions(about, h.about)), ...mine.filter((m) => m.at >= a && m.at < b && (!m.of || mentions(src, m.of)))].filter((x) => x.k > 0);
     return [...single, ...single.filter((x) => x.u === 'any' && Number.isInteger(x.k) && x.k <= 10).flatMap((x) => single.filter((j) => j.k >= 10).map((j) => ({ k: x.k * j.k, u: j.u })))];
   };
   // a figure is given per some weight ("per 100 g", "per 200 g", a "200 g" pot): scaling divides by that weight, the one
