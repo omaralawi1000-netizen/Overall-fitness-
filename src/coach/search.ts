@@ -233,7 +233,8 @@ export function unsupportedNumbers(answer: string, o: { passages: Passage[]; sai
   // "2 g of skyr" is never twice 61 kcal (Codex round 59)
   const unitIn = (x: { kind: Kind; vol: boolean }): Unit => (x.kind === 'weight' ? unitOf(x) : 'any');
   const said = [...measured(o.said).map((x) => ({ k: x.n, u: unitIn(x) })), ...wordNumbers(o.said).map((k) => ({ k, u: 'any' as Unit }))];
-  const found = measured(text).map((x) => ({ ...x, step: (x.n < 1 ? 0.01 : x.decimal ? 0.1 : 1) * (x.n ? x.v / x.n : 1) }))
+  // a weight's step is its own last written digit: "0.0001 g" is checked to 0.0001 g, never to 0.01 g (Codex round 66)
+  const found = measured(text).map((x) => ({ ...x, step: (x.kind === 'weight' && x.places ? 10 ** -x.places : x.n < 1 ? 0.01 : x.decimal ? 0.1 : 1) * (x.n ? x.v / x.n : 1) }))
     // a dose is checked however small: "0.5 g of caffeine" needs its source as much as 200 mg does (Codex round 62)
     .filter((x) => (x.n > 1 || x.kind === 'kcal' || x.kind.startsWith('n:') || x.dose) && !x.year);
   // an amount in kg or l counts in grams too ("log 1 kg" is 1,000 g)
@@ -664,7 +665,7 @@ const isDose = (t: string, at: number, after: string): boolean => {
 
 const AMOUNT_OF_FOOD = /^\s*(?:g|grams?|ml|kg|kilos?|dl|l|lit(?:er|re)s?)\s+(?:(?:of|af)\s+)?(?!(?:per|pr|pro|each|a|an|i|in)\b)\p{L}/iu;
 
-function measured(t: string): { n: number; v: number; kind: Kind; grams: number; vol: boolean; amount: boolean; dose: boolean; decimal: boolean; year: boolean; at: number }[] {
+function measured(t: string): { n: number; v: number; kind: Kind; grams: number; vol: boolean; amount: boolean; dose: boolean; decimal: boolean; places: number; year: boolean; at: number }[] {
   return [...t.matchAll(/\d[\d.,]*/g)].flatMap((m) => {
     const [n] = numbersIn(m[0]);
     if (n === undefined) return [];
@@ -672,7 +673,14 @@ function measured(t: string): { n: number; v: number; kind: Kind; grams: number;
     const after = t.slice(m.index! + m[0].length);
     const unit = /^\s*(?:mg|µg|g|gram\w*|ml|dl|l|kg)(?!\p{L})/iu.exec(after);
     let label: RegExpExecArray | null = null;
-    const named = unit && (NUTRIENT_AFTER.exec(after.slice(unit[0].length)) ?? (!BASIS_BEFORE.test(before) ? NUTRIENT_BEFORE.exec(before) : null));
+    // in a table the row's label names the nutrient for every cell: "Protein | 10 g | 25 g" (Codex round 66)
+    const rowLabel = () => {
+      const line = t.slice(t.lastIndexOf('\n', m.index! - 1) + 1, m.index!);
+      if (!/[|\t]/.test(line)) return null;
+      const label = line.replace(/^\s*\|/, '').split(/[|\t]/)[0];
+      return /\d/.test(label) ? null : NUTRIENT_BEFORE.exec(`${label.trim()} `);
+    };
+    const named = unit && (NUTRIENT_AFTER.exec(after.slice(unit[0].length)) ?? (!BASIS_BEFORE.test(before) ? NUTRIENT_BEFORE.exec(before) : null) ?? rowLabel());
     const kind: Kind = /^\s*(?:kcal|kalorie\w*|calories)/iu.test(after) ? 'kcal'
       : /^\s*kj\b/iu.test(after) ? 'kj'
         : unit ? (named ? `n:${nutrientName(named[0].replace(/^\s*(?:of\s+)?/iu, ''))}` : 'weight')
@@ -685,6 +693,6 @@ function measured(t: string): { n: number; v: number; kind: Kind; grams: number;
     const grams = per === 'kg' || per === 'l' ? n * 1000 : per === 'dl' ? n * 100 : per === 'mg' ? n / 1000 : per === 'µg' ? n / 1e6 : n;
     // v is what figures are compared by: a nutrient in grams whatever unit it came in ("10000 mg protein" is 10 g; Codex,
     // PR #176), anything else as written
-    return [{ n, v: kind.startsWith('n:') ? grams : n, kind, grams, vol: /^\s*(?:ml|dl|l)(?!\p{L})/iu.test(after), amount: kind === 'weight' && (/^\s*(?:g|gram|ml)\b/iu.test(after) && n % 50 === 0 || AMOUNT_OF_FOOD.test(after)) && !isDose(t, m.index!, after), dose: kind === 'weight' && isDose(t, m.index!, after), decimal: /[.,]\d$/.test(m[0].replace(/[.,]$/, '')), year, at: m.index! }];
+    return [{ n, v: kind.startsWith('n:') ? grams : n, kind, grams, vol: /^\s*(?:ml|dl|l)(?!\p{L})/iu.test(after), amount: kind === 'weight' && (/^\s*(?:g|gram|ml)\b/iu.test(after) && n % 50 === 0 || AMOUNT_OF_FOOD.test(after)) && !isDose(t, m.index!, after), dose: kind === 'weight' && isDose(t, m.index!, after), decimal: /[.,]\d$/.test(m[0].replace(/[.,]$/, '')), places: Number.isInteger(n) ? 0 : (/[.,](\d+)$/.exec(m[0].replace(/[.,]$/, ''))?.[1].length ?? 0), year, at: m.index! }];
   });
 }

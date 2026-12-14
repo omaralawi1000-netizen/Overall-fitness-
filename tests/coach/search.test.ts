@@ -1224,3 +1224,19 @@ describe('Codex round 65', () => {
     expect(unsupportedNumbers('Take 4 mg of vitamin D daily [1].', t)).toEqual([4]);
   });
 });
+
+describe('Codex round 66', () => {
+  it('a table row label names the nutrient in every column', () => {
+    const text = 'Nutrition per 100 g | Skyr | Peanut butter\nEnergy | 61 kcal | 637 kcal\nProtein | 10 g | 25 g';
+    const t = { said: '', sheet: [], passages: [{ n: 1, url: 'a', title: '', text }] };
+    expect(unsupportedNumbers('100 g of peanut butter has 637 kcal and 25 g protein [1].', t)).toEqual([]);
+    expect(logBacked({ food: 'peanut butter', kcal: 637, protein: 25, amount: 100, unit: 'g' }, t)).toBe(true);
+    expect(logBacked({ food: 'skyr', kcal: 61, protein: 10, amount: 100, unit: 'g' }, t)).toBe(true);
+    expect(logBacked({ food: 'skyr', kcal: 61, protein: 25, amount: 100, unit: 'g' }, t)).toBe(false);
+  });
+  it('a dose is checked to its own last digit', () => {
+    const t = { said: '', sheet: [], passages: [{ n: 1, url: 'a', title: '', text: 'Vitamin D dose: 10 µg per day.' }] };
+    expect(unsupportedNumbers('Take 0.0001 g of vitamin D daily [1].', t)).toEqual([0.0001]);
+    expect(unsupportedNumbers('Take 0.00001 g of vitamin D daily [1].', t)).toEqual([]);
+  });
+});
