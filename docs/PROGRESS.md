@@ -504,3 +504,17 @@ Next: the assembler merges it into the base branch and installs it with Omar's y
 - 13 Dec, two fixes from the review of 10 Dec: recording the core's journal no longer stalls after its first pass (emulator W1 14/14, old build parked), and "skip Pull Monday and Friday" no longer skips Wednesday (two days are two days; a span between them acts only when the message plainly asks for one, else a preview). Codex re-checked five rounds; each later round found only narrower phrasings, all now previews (the last one, a day named in another sentence, was older than this fix). Details: `docs/native-app.md` "Recording stalled".
 - Evening slot (9 Dec): S26 forced deep idle 9/9 on time and both rest-over sounds played, until Omar stopped it (he was using the phone; never drive its screen without his word right then). His OnePlus 11 (Android 16) took the rest: the `idle` alarm kind is minutes late or dropped when it sits still unplugged, the `clock` kind 9/9 on time. Details: `docs/native-app.md` "The evening slot".
 - Next: his phone slot, scripted in `docs/native-app.md` "His next slot, in order" (3 min setup, his 10 minutes first, 20 attended, about 70 untouched), then the checkpoint 3 verdict.
+
+## Session: keep the app fast as the data grows (14 Dec 2026, Opus 5.5; branch `claude/project-thread-3x2cdq`)
+- From the back-end review (gap 2, PR #182). Checked in the code and measured first: the on-screen set tick was already
+  fast (reads only its own records). What grew with history: open (read the whole action log), every Undo (read
+  everything again), every lock-screen or watch line recorded on open (read all records and all actions, per line) and
+  the Coach (read everything twice per message).
+- Fixed without changing the saved data: newest actions only on open, Undo updates memory, a workout's own rows found by
+  a SQLite expression index, the Coach catches up with one small read. At 10× his history a lock-screen workout is
+  recorded in 5 ms instead of 1.2 s, an Undo in 1 ms instead of 155 ms; open 158 → 54 ms. Numbers and rules:
+  `docs/engine/DATA-MODEL.md` "Speed as the data grows".
+- Tests: same results as reading everything (IndexedDB and SQLite), the journal tests now also run on SQLite, an install
+  from before the index opens unchanged, a SQLite without JSON still works, and the rows each step reads are counted.
+- Not changed, still grows: open reads every record (kept in memory by design), the Coach's fact sheet, the daily backup.
+- Next: Codex review, then merge into the phone branch with Omar's yes; on his next phone slot, note how fast the app opens.

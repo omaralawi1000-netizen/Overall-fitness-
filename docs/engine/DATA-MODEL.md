@@ -193,6 +193,38 @@ Monday), display units (`kg`/`lb`, `km`/`mi`, `cm`/`in`), `restDefaultSec`, food
   worker (app-shell phase) live under `/Overall-fitness-/` with cache names starting `a2-`, apart from old Aven's
   `/The-new-Claude-gym-app/`.
 
+### Speed as the data grows (14 Dec 2026)
+Decided by the coordinator under Omar's "decide routine things yourself"; found by the back-end review
+(`docs/research/backend-gaps-2026-12-14.md`, gap 2). Each everyday step reads only what it needs:
+- **Open** reads every record (the app keeps them in memory) and only the newest actions the history list shows (300),
+  never the whole action log. Ties at the cut-off moment are all read, so the list is exactly what reading everything gives.
+- **A tick on the screen** already read only its own records (1 ms at any size).
+- **A line from the lock screen or the watch** (recorded when the app opens or comes back) reads only its workout: the
+  session, its slots and sets, and the line's set (`opsFromWorkout`; `contracts/record.ts`). On SQLite an index on the
+  workout id is read out of the saved JSON by SQLite itself (`records_session`, an expression index): nothing saved
+  changes, SQLite keeps it current on every write (older app versions' too), and a SQLite without JSON falls back to
+  reading all records. On IndexedDB (the web) it reads the slots and sets by the existing `kind` index.
+- **Undo** puts only what it changed into memory instead of reading everything again.
+- **The Coach** catches up with `refresh()`: one read of the saving-order number (`meta.actionSeq`, raised by every
+  change); everything is read again only when another copy of the app saved something in between. A write that finds
+  the number skipped (another copy saved first) reads everything again too.
+- Nothing about the stored data changed: an existing install and every old backup open as before (tests below).
+
+Measured (`AVEN_BENCH=1 npx vitest run tests/engine/scale.test.ts`, PC, SQLite on disk; Omar had 2,126 records on
+14 Dec). Before → after, in ms:
+
+| History | Open | Undo | Lock-screen workout (8 lines) | Coach catch-up (twice a message) |
+|---|---|---|---|---|
+| 1× (2,067 records, 1,911 actions) | 11 → 5 | 14 → 1 | 91 → 5 | 8 → 0.1 |
+| 10× (21,306 / 19,698) | 158 → 54 | 155 → 1 | 1,236 → 5 | 122 → 0.1 |
+| 50× (106,212 / 98,196) | 913 → 450 | 1,033 → 1 | 6,755 → 5 | 789 → 0.1 |
+
+The first open after this update builds the index once (18 ms at 10×, 92 ms at 50×). The phone is slower than the PC
+(Hermes, expo-sqlite); not measured there. Still growing with history: open (every record is read and kept in memory),
+the Coach's fact sheet (`buildFacts`, 47 ms at 10×, per message, while the answer is awaited anyway), the daily backup
+(builds the whole file once a day), an import or restore. Guarded by `tests/engine/scale.test.ts`: the rows an
+everyday step reads are counted and must not grow with history.
+
 ## 7. Schema versions, migrations and backups
 - The database and every backup record their schema version. Migrations are plain functions from version n to n+1:
   no clock, no randomness, so running them twice gives the same result. Before any migration (and before a restore or an

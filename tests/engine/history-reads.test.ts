@@ -28,7 +28,8 @@ describe('the recent history list without reading the whole log', () => {
   it('on open: the same newest actions as reading them all, also when many were saved at the same moment', async () => {
     const { a, c, reopen } = await two(5);
     for (let i = 0; i < 12; i++) {
-      await a.commit({ id: `a${i}`, type: 'water', label: `w${i}`, ops: [water(`w${i}`, 250)] });
+      // ids sort against the saving order, so only the saving order (seq) decides which of a moment's actions are newest
+      await a.commit({ id: `a${String(20 - i).padStart(2, '0')}`, type: 'water', label: `w${i}`, ops: [water(`w${i}`, 250)] });
       if (i % 4 === 3) c.tick(1000); // several actions share each moment, and one moment straddles the cut-off
     }
     const e = await reopen();
