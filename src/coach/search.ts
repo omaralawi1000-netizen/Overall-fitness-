@@ -237,8 +237,9 @@ export function unsupportedNumbers(answer: string, o: { passages: Passage[]; sai
     .filter((x) => (x.n > 1 || x.kind === 'kcal' || x.kind.startsWith('n:')) && !x.year);
   // an amount in kg or l counts in grams too ("log 1 kg" is 1,000 g)
   const single = [...said, ...measured(o.said).filter((x) => x.grams !== x.n).map((x) => ({ k: x.grams, u: unitIn(x) })), ...wordNumbers(text).map((k) => ({ k, u: 'any' as Unit })), ...found.filter((x) => x.amount).map((x) => ({ k: x.n, u: unitIn(x) })),
-    // the answer's own kg and litres in grams and ml too: "a 0.5 kg serving" scales like 500 g (Codex round 60)
-    ...measured(text).filter((x) => x.kind === 'weight' && x.grams > x.n).map((x) => ({ k: x.grams, u: unitIn(x) }))].filter((x) => x.k > 0);
+    // the answer's own kg and litres of a food in grams and ml too: "a 0.5 kg serving" scales like 500 g; a record of
+    // "520 kg" is no amount and backs nothing (Codex round 60)
+    ...measured(text).filter((x) => x.amount && x.grams > x.n).map((x) => ({ k: x.grams, u: unitIn(x) }))].filter((x) => x.k > 0);
   // "two 200 g pots" is 400 g: a small count times an amount
   const counts = [...single, ...single.filter((x) => Number.isInteger(x.k) && x.k <= 10).flatMap((x) => single.filter((j) => j.k >= 10).map((j) => ({ k: x.k * j.k, u: j.u })))];
   // a figure is given per some weight ("per 100 g", "per 200 g", a "200 g" pot): scaling divides by that weight, the one
