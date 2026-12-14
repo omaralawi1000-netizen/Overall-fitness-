@@ -620,7 +620,9 @@ type Kind = 'kcal' | 'kj' | 'weight' | 'other' | 'bare' | `n:${string}`;
 // a weight too needs a weight behind it, a nutrient's grams included ("Protein 10.1 g" backs "10.1 g per 100 g"): 200
 // kcal never backs "200 g of caffeine" (Codex round 64)
 const backs = (from: Kind, to: Kind, web = false) => (to === 'kcal' || to.startsWith('n:') ? from === to || (from === 'bare' && !web)
-  : to === 'weight' ? from === 'weight' || from.startsWith('n:') || (from === 'bare' && !web) : true);
+  : to === 'weight' ? from === 'weight' || from.startsWith('n:') || (from === 'bare' && !web)
+    // a percentage only from a percentage: a 200 mg dose never backs "200% better" (Codex round 80)
+    : to === 'other' ? from === 'other' || (from === 'bare' && !web) : true);
 /** which figures a sum or difference may combine: calories with calories, a nutrient with itself or with grams
  *  ("215 g target − 40 g protein = 175 g"), never two different nutrients */
 const joins = (a: Kind, x: Kind) => a === x || a === 'bare' || x === 'bare'

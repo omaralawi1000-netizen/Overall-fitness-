@@ -1405,3 +1405,12 @@ describe('Codex round 79', () => {
     expect(logBacked({ food: '7up', kcal: 42, protein: 0, amount: 100, unit: 'ml' }, up)).toBe(true);
   });
 });
+
+describe('Codex round 80', () => {
+  it('a percentage needs a percentage behind it', () => {
+    const t = { said: '', sheet: [], passages: [{ n: 1, url: 'a', title: '', text: 'Participants received 200 mg of caffeine before exercise.' }] };
+    expect(unsupportedNumbers('Caffeine improves endurance performance by 200% [1].', t)).toEqual([200]);
+    const k = { said: '', sheet: [], passages: [{ n: 1, url: 'a', title: '', text: 'Caffeine improved time-trial performance by 3% on average.' }] };
+    expect(unsupportedNumbers('Caffeine improves performance by about 3% [1].', k)).toEqual([]);
+  });
+});
