@@ -146,6 +146,13 @@ describe('every web figure is checked against the passages', () => {
     expect(logBacked({ kcal: 124, protein: 8, amount: 2, unit: 'piece' }, head)).toBe(true);
     expect(logBacked({ kcal: 248, protein: 16, amount: 2, unit: 'piece' }, head)).toBe(false);
     expect(logBacked({ kcal: 124, protein: 8, amount: 1, unit: 'portion' }, head)).toBe(false);
+    // a per-piece figure without a weight is no figure for grams (Codex round 33)
+    const egg = { said: '', sheet: [], passages: [{ n: 1, url: 'a', title: '', text: 'One egg contains 72 kcal and 6 g protein.' }] };
+    expect(logBacked({ kcal: 72, protein: 6, amount: 100, unit: 'g' }, egg)).toBe(false);
+    expect(logBacked({ kcal: 72, protein: 6, amount: 1, unit: 'piece' }, egg)).toBe(true);
+    expect(logBacked({ kcal: 124, protein: 8, amount: 100, unit: 'g' }, head)).toBe(false);
+    const eggPer100 = { said: '', sheet: [], passages: [{ n: 1, url: 'a', title: '', text: 'One egg is about 50 g. Eggs have 143 kcal and 12.6 g protein per 100 g.' }] };
+    expect(logBacked({ kcal: 143, protein: 12.6, amount: 100, unit: 'g' }, eggPer100)).toBe(true);
     // energy given only in kJ backs the kcal worked out from it (Codex round 28)
     const kj = { said: '', sheet: [], passages: [{ n: 1, url: 'a', title: '', text: 'Skyr: 255 kJ and 10 g protein per 100 g.' }] };
     expect(logBacked({ kcal: 61, protein: 10, amount: 100, unit: 'g' }, kj)).toBe(true);

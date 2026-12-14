@@ -208,8 +208,10 @@ describe('Codex round 32: a fat percentage', () => {
       for (const f of await lookupFoods(q, { fetch: none })) expect(f.per100.fat, `${q}: ${f.name}`).toBeLessThanOrEqual(Number(q.match(/[\d.,]+(?=%)/)![0].replace(',', '.')) + 0.6);
     expect((await lookupFoods('mælk 1,5%', { fetch: none }))[0]).toMatchObject({ per100: { fat: 1.6 } });
     expect((await lookupFoods('skyr 0%', { fetch: none }))[0]).toMatchObject({ per100: { fat: 0.2 } });
-    // a cocoa percentage is not fat: Lindt 70 % is still found
-    expect((await lookupFoods('Lindt 70%', { fetch: none }))[0]).toMatchObject({ brand: 'Lindt', name: 'Lindt Excellence 70% Cocoa' });
+    // a cocoa percentage is not fat, but it names the product: only Lindt's 70 % bar
+    expect((await lookupFoods('Lindt 70%', { fetch: none })).map((f) => f.name)).toEqual(['Lindt Excellence 70% Cocoa']);
+    // and it names the product: 85 % chocolate is never milk chocolate's figures (Codex round 33)
+    for (const f of await lookupFoods('chocolate 85%', { fetch: none })) expect(f.name).toMatch(/85\s*%/);
     // online too: a 10 % yoghurt is no answer for 0 %
     const off = (async () => ({ status: 200, json: async () => ({ hits: [
       { code: '1', product_name: 'Greek yoghurt 10%', brands: 'x', nutriments: { 'energy-kcal_100g': 132, proteins_100g: 4, fat_100g: 10 } },

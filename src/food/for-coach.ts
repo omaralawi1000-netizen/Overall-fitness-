@@ -31,7 +31,7 @@ function offline(name: string) {
 /**
  * A fat percentage he named must fit the food (Codex, PR #176): "milk 0.5%" is never letmælk with 1.6 g fat, "Greek
  * yogurt 0%" never a 10 % one. A percentage in the food's name decides; else its fat per 100 g must be near it. Only for
- * fat-like percentages (30 or less, or with "fat"/"fedt"), so "Lindt 70%" (cocoa) is left alone.
+ * fat-like percentages (30 or less, or with "fat"/"fedt"); any other one ("Lindt 70%", cocoa) must be in the name.
  */
 function fatSaid(asked: string): number | undefined {
   const p = saidFat(asked);
@@ -39,7 +39,9 @@ function fatSaid(asked: string): number | undefined {
 }
 function fatOk(asked: string, f: Food): boolean {
   const p = fatSaid(asked);
-  if (p === undefined) return true;
+  // any other percentage ("chocolate 85%", cocoa) names the product: the food's name must carry it, never a milk
+  // chocolate's figures for it (Codex round 33)
+  if (p === undefined) { const q = saidFat(asked); return q === undefined || fatFits(f.name, q) === true; }
   const named = fatFits(f.name, p);
   if (named !== undefined) return named;
   const g = f.per100.fat;

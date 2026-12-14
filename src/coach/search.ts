@@ -247,7 +247,9 @@ export function logBacked(a: { kcal: number; protein: number; amount: number; un
   const from = (text: string) => {
     const pass = withBases(text);
     return (value: number, kind: Kind) => his(value, kind) || pass.filter((x) => backs(x.kind, kind, true)).some((x) => {
-      if (weighed) return x.bases.some((b) => close((x.v * a.amount) / b, value));
+      // a figure given for a piece or portion with no weight ("One egg contains 72 kcal") is no figure for grams
+      // (Codex round 33)
+      if (weighed) return (x.perWeight || servingsAt(text, x.at, 'piece') === undefined) && x.bases.some((b) => close((x.v * a.amount) / b, value));
       const count = servingsAt(text, x.at, a.unit);
       if (count === null) return false;
       if (count) return close((x.v * a.amount) / count, value);
