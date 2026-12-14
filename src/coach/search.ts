@@ -240,11 +240,19 @@ export function logBacked(a: { kcal: number; protein: number; amount: number; un
   // grams and ml scale from the weight each figure is given for (withBases), so a "500 g pot" can't stand in for "per
   // 100 g"; any other unit scales by the count (Codex, PR #176)
   const weighed = /^(?:g|ml)$/.test(a.unit);
+  // a portion's weight in his words ("one 200 g portion") lets a per-100 g figure count for portions; without it a figure
+  // given per weight is no figure for a piece or portion (Codex, PR #176)
+  const portionGrams = /(\d+(?:[.,]\d+)?)\s*(?:g|gram|grams|ml)\s+(?:portions?|servings?|pieces?|cups?|bowls?|skåle?|portion(?:er)?|stk\.?|styk(?:ker)?)(?![\p{L}])/iu.exec(o.said);
+  const pg = portionGrams ? Number(portionGrams[1].replace(',', '.')) : undefined;
   const from = (text: string) => {
     const pass = withBases(text);
-    return (value: number, kind: Kind) => his(value, kind) || pass.filter((x) => backs(x.kind, kind, true)).some((x) => weighed
-      ? x.bases.some((b) => close((x.v * a.amount) / b, value))
-      : close((x.v * a.amount) / servingsAt(text, x.at), value));
+    return (value: number, kind: Kind) => his(value, kind) || pass.filter((x) => backs(x.kind, kind, true)).some((x) => {
+      if (weighed) return x.bases.some((b) => close((x.v * a.amount) / b, value));
+      const count = servingsAt(text, x.at);
+      if (count) return close((x.v * a.amount) / count, value);
+      if (x.perWeight) return pg !== undefined && x.bases.some((b) => close((x.v * a.amount * pg) / b, value));
+      return close(x.v * a.amount, value);
+    });
   };
   return o.passages.some((p) => { const fits = from(p.text); return fits(a.kcal, 'kcal') && fits(a.protein, 'n:protein'); });
 }
@@ -252,12 +260,12 @@ export function logBacked(a: { kcal: number; protein: number; amount: number; un
 const COUNT_WORDS: Record<string, number> = { one: 1, a: 1, an: 1, en: 1, et: 1, two: 2, to: 2, three: 3, tre: 3, four: 4, fire: 4, five: 5, fem: 5, six: 6, seks: 6, half: 0.5, halv: 0.5 };
 /** how many servings a figure's sentence speaks of ("Two portions contain 248 kcal" is 2), so a log scales from the
  *  source's own count, not from one (Codex, PR #176); 1 when it names none */
-function servingsAt(text: string, at: number): number {
+function servingsAt(text: string, at: number): number | undefined {
   const start = Math.max(-1, ...[...text.slice(0, at).matchAll(/[!?\n]|\.(?!\d)/g)].map((m) => m.index!));
   const end = text.slice(at).search(/[!?\n]|\.(?!\d)/);
   const sentence = text.slice(start + 1, end < 0 ? text.length : at + end);
   const m = /(?<![\p{L}\p{N}])(\d+(?:[.,]\d+)?|one|an?|two|three|four|five|six|half|en|et|to|tre|fire|fem|seks|halv)\s+(?:portions?|servings?|pieces?|cups?|bars?|slices?|eggs?|scoops?|portion(?:er)?|stk\.?|styk(?:ker)?|skiver?|kopper?|æg|scoops?)(?![\p{L}])/iu.exec(sentence);
-  if (!m) return 1;
+  if (!m) return undefined;
   const n = COUNT_WORDS[m[1].toLowerCase()] ?? Number(m[1].replace(',', '.'));
   return n > 0 ? n : 1;
 }
@@ -330,7 +338,7 @@ const BASIS_BEFORE = /(?:per|pr\.?|pro|each|\/)\s*$/iu;
  * there is one ("500 g pot. 61 kcal per 100 g" is per 100 g, never per 500 g), else the page's "per" weights (a table
  * under a "per 100 g" heading), else every weight the page names (a "200 g pot: 122 kcal"), else 100 g.
  */
-function withBases(t: string): (ReturnType<typeof measured>[number] & { bases: number[] })[] {
+function withBases(t: string): (ReturnType<typeof measured>[number] & { bases: number[]; perWeight?: boolean })[] {
   const xs = measured(t);
   const weights = xs.filter((x) => x.kind === 'weight' && x.grams > 0);
   const isPer = (x: { at: number }) => BASIS_BEFORE.test(t.slice(Math.max(0, x.at - 12), x.at));
@@ -342,7 +350,7 @@ function withBases(t: string): (ReturnType<typeof measured>[number] & { bases: n
   return xs.map((x) => {
     const [a, b] = sentence(x.at);
     const own = weights.filter((w) => w.at > a && w.at < b && isPer(w)).map((w) => w.grams);
-    if (own.length) return { ...x, bases: own };
+    if (own.length) return { ...x, bases: own, perWeight: true };
     // a table row takes the basis of the heading above it, not every heading on the page: "per 100 g" rows can't be read
     // as the "per 200 g serving" rows further down (Codex, PR #176). A heading line with two columns keeps both.
     const above = weights.filter((w) => isPer(w) && w.at < x.at).at(-1);
@@ -353,9 +361,9 @@ function withBases(t: string): (ReturnType<typeof measured>[number] & { bases: n
       // "Energy | 61 kcal | 18.3 kcal"), so the first column can't be scaled as the second (Codex, PR #176)
       const [r0, r1] = lineOf(x.at);
       const col = xs.filter((y) => y.kind === x.kind && y.at > r0 && y.at < r1).indexOf(x);
-      return { ...x, bases: heads.length > 1 && col < heads.length ? [heads[col]] : heads };
+      return { ...x, bases: heads.length > 1 && col < heads.length ? [heads[col]] : heads, perWeight: true };
     }
-    return { ...x, bases: fallback };
+    return { ...x, bases: fallback, perWeight: pagePer.length > 0 };
   }).flatMap((x) => (x.kind === 'kj' ? [x, { ...x, kind: 'kcal' as Kind, v: x.v / KJ_PER_KCAL }] : [x]));
 }
 /** a page that gives energy only in kJ still backs the kcal worked out from it (Codex, PR #176) */
