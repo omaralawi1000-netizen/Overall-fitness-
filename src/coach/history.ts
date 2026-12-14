@@ -13,7 +13,8 @@
 /** Small saved values: the web page's localStorage, the phone's own key-value store. `put` says false when it could not save. */
 export interface Kept { get<T>(k: string, d: T): T; put(k: string, v: unknown): boolean | void }
 
-export interface Past { id: string; role: 'me' | 'co'; text: string; at: number }
+/** `role` is whatever the screen calls it (me, co, and on the phone line lead, checkIn) */
+export interface Past { id: string; role: string; text: string; at: number }
 type Live = Past
 
 const INDEX = 'a2:coach.hist';
@@ -21,7 +22,7 @@ const chunkKey = (i: number) => `a2:coach.hist.${i}`;
 const CHUNK = 200;
 
 const slim = (m: Past): Past => ({ id: m.id, role: m.role, text: m.text, at: m.at });
-const valid = (m: unknown): m is Past => !!m && typeof m === 'object' && typeof (m as Past).id === 'string' && ((m as Past).role === 'me' || (m as Past).role === 'co') && typeof (m as Past).text === 'string' && Number.isFinite((m as Past).at);
+const valid = (m: unknown): m is Past => !!m && typeof m === 'object' && typeof (m as Past).id === 'string' && typeof (m as Past).role === 'string' && typeof (m as Past).text === 'string' && Number.isFinite((m as Past).at);
 const rows = (v: unknown): Past[] => (Array.isArray(v) ? v.filter(valid).map(slim) : []);
 const count = (k: Kept): number => { const n = (k.get<{ n?: unknown }>(INDEX, {}) ?? {}).n; return typeof n === 'number' && n >= 0 && Number.isInteger(n) ? n : 0; };
 const saved = (r: boolean | void) => r !== false;
