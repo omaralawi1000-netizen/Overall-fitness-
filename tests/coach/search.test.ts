@@ -391,6 +391,13 @@ describe('a search turn through the send path', () => {
     expect(seen[0].last).toMatch(/<untrusted source="web">[\s\S]*\[1\] https:\/\/www\.arla\.dk\/skyr \(Skyr\): Arla Skyr naturel[\s\S]*<\/untrusted>/);
     expect(seen[0].tools?.search?.left()).toBe(true);
     expect(r.answer.shown.text).toBe("Arla Skyr naturel has 10 g protein per 100 g [1]. I couldn't confirm one figure in the sources, so I left it out.");
+    // a made-up figure in its own paragraph takes only its own sentence (Codex round 43)
+    const p = await send(f.e, newTalk(), 'Look up how much protein is in Arla Skyr naturel per 100 g.', {
+      ask: replyAsk([async () => ({ say: 'Arla Skyr naturel has 61 kcal per 100 g [1].\n\nIt has 99 g protein per 100 g [1].', actions: [] })]),
+      now: f.c.now(), tz: TZ, lang: 'en', search: { searcher: searcher([]), coachLeft: () => 0 },
+    });
+    if (!p.ok) throw new Error(p.error);
+    expect(p.answer.shown.text).toBe("Arla Skyr naturel has 61 kcal per 100 g [1]. I couldn't confirm one figure in the sources, so I left it out.");
     expect(r.answer.web).toMatchObject({ by: 'person', queries: q, searches: 1, leftOut: [140], sources: [{ n: 1, url: 'https://www.arla.dk/skyr' }] });
     expect(r.answer.usd).toBeCloseTo(0.015, 6);
     // only the named source stays in the talk, cut short, and the talk stays fenced from here on

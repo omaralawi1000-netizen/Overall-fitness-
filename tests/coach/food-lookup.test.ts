@@ -245,3 +245,14 @@ describe('Codex round 43: a nutrient word that names the food', () => {
     expect(foodNameFrom('calories Arla Skyr')).toBe('Arla Skyr');
   });
 });
+
+describe('Codex round 43: words the other way round', () => {
+  it('"chocolate milk" is the drink, never milk chocolate', async () => {
+    const got = await lookupFoods('chocolate milk', { offlineOnly: true });
+    expect(got.length).toBeGreaterThan(0);
+    for (const f of got) expect(f.per100.kcal, f.name).toBeLessThan(150);
+    // milk chocolate is still milk chocolate
+    expect((await lookupFoods('milk chocolate', { offlineOnly: true }))[0].per100.kcal).toBeGreaterThan(400);
+    expect((await lookupFoods('dark chocolate', { offlineOnly: true }))[0].per100.kcal).toBeGreaterThan(400);
+  });
+});

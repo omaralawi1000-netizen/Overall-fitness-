@@ -136,9 +136,15 @@ const sentences = (text: string, finished: boolean): string[] => {
 function withoutUnbacked(say: string, bad: number[], lang: 'en' | 'da'): string {
   if (!bad.length) return say;
   const has = (s: string) => unsupportedIn(s, bad);
-  const kept = say.split(/(?<=[.!?…])[ \t]+/u).filter((x) => !has(x)).join(' ').trim();
+  // line by line, so one bad figure never takes a whole other paragraph with it; the line breaks stay (Codex round 43)
+  const parts = say.split(/(\n+)/u);
+  let kept = '';
+  for (let i = 0; i < parts.length; i += 2) {
+    const line = parts[i].split(/(?<=[.!?…])[ \t]+/u).filter((x) => !has(x)).join(' ').trim();
+    if (line) kept += (kept ? parts[i - 1] ?? '\n' : '') + line;
+  }
   const note = lang === 'da' ? 'Et tal kunne jeg ikke bekræfte i kilderne, så det er udeladt.' : "I couldn't confirm one figure in the sources, so I left it out.";
-  return kept ? `${kept} ${note}` : note;
+  return kept ? `${kept}${kept.includes('\n') ? '\n\n' : ' '}${note}` : note;
 }
 const unsupportedIn = (sentence: string, bad: number[]) => numbersIn(sentence.replace(/\[\d{1,2}\]/g, ' ')).some((n) => bad.includes(n));
 

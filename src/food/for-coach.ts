@@ -22,8 +22,9 @@ const PLAIN = /^(?:naturel|natural|plain|original|classic|almindelig|alm)$/i;
 /** a confident offline match scores 0.8 or more (an exact brand + name is 1); typical values only when nothing better */
 const SURE = 0.8;
 
-function offline(name: string) {
-  const hits = searchFoods(name, { limit: 8 }).filter((h) => h.score >= SURE && h.food.per100.kcal !== undefined);
+function offline(name: string, fits: (f: Food) => boolean = () => true) {
+  // a candidate that isn't the food he named is out before the best is chosen, so a right one below it still counts
+  const hits = searchFoods(name, { limit: 12 }).filter((h) => h.score >= SURE && h.food.per100.kcal !== undefined && fits(h.food));
   const real = hits.filter((h) => h.food.source !== 'approx');
   return (real.length ? real : hits).filter((h, _i, all) => h.score >= all[0].score - 0.1).slice(0, 4);
 }
@@ -70,6 +71,24 @@ function sameKind(asked: string, f: Food): boolean {
   const has = wordsOf(`${f.name} ${f.nameEn ?? ''}`);
   return KINDS.every((k) => !hasKind(has, k) || hasKind(said, k));
 }
+/**
+ * The food he named, not its words the other way round: a database name "Chocolate, milk" is milk chocolate (head word
+ * first, what kind after the comma), so "chocolate milk" (a drink: head word last) is never it (Codex round 43). Only
+ * names with a comma are read so; a name is turned round when his head word is only a qualifier there and its head word
+ * only a qualifier in his words.
+ */
+function notTurned(asked: string, f: Food): boolean {
+  const said = tokens(asked.replace(/\d+(?:[.,]\d+)?\s*%/g, ' ')).filter((t) => /\p{L}/u.test(t));
+  if (said.length < 2) return true;
+  const head = said.at(-1)!, rest = said.slice(0, -1);
+  return [f.name, f.nameEn ?? ''].every((n) => {
+    const [first, ...after] = n.split(',');
+    if (!after.length) return true;
+    const own = tokens(first), qual = tokens(after.join(' '));
+    const its = own.at(-1);
+    return !(its && its !== head && !own.includes(head) && qual.includes(head) && rest.includes(its));
+  });
+}
 
 export async function lookupFoods(name: string, o: { fetch?: typeof fetch; timeoutMs?: number; offlineOnly?: boolean } = {}): Promise<FoodFact[]> {
   // "Arla Skyr naturel" finds nothing sure but "Arla Skyr" does: drop a last word at a time, keeping two. A dropped word
@@ -78,7 +97,7 @@ export async function lookupFoods(name: string, o: { fetch?: typeof fetch; timeo
   const words = name.split(' ');
   for (let k = words.length; k >= Math.min(2, words.length); k--) {
     const dropped = words.slice(k).flatMap((w) => tokens(w));
-    const pick = offline(words.slice(0, k).join(' ')).filter((h) => fatOk(name, h.food) && sameKind(name, h.food)).filter((h) => {
+    const pick = offline(words.slice(0, k).join(' '), (f) => fatOk(name, f) && sameKind(name, f) && notTurned(name, f)).filter((h) => {
       const have = tokens(`${h.food.brand ?? ''} ${h.food.name} ${h.food.nameEn ?? ''}`);
       return dropped.every((t) => PLAIN.test(t) || have.some((x) => x.startsWith(t) || (x.length >= 4 && t.startsWith(x))));
     });
