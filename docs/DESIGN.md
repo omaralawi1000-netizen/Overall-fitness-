@@ -158,7 +158,8 @@ Rules behind the table:
   On his data (14 Dec, `src/home/real.ts`): the same food in the same meal within an hour of its usual time on 4 of the
   last 14 days, and only one with a protein value, since the pill says what Log saves.
 - **Behind needs his usual meals.** Without them a meal he didn't log can't be told from one he didn't eat, so story 7
-  makes no gap claim (14 Dec, missing data is not truth).
+  makes no gap claim (14 Dec, missing data is not truth). A usual meal just after midnight, before his day-start hour,
+  counts in today's protein still to come, even when this morning's one is logged.
 - **Sessions with no time.** His plan has days, not hours, so a planned workout or sport day has no time and none is
   invented: it is never "due" by the clock; on its day it offers **Start** (opening Train) from 05:00 to 21:00 after
   meals and timed sessions, is named "Pull today." before 05:00, says "No Pull logged today." once after 21:00, and reads

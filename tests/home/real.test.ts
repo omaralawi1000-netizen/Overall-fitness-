@@ -162,6 +162,17 @@ describe('the home on his own data', () => {
     expect(realFacts([settings, food('n', at(18, 1), 'snack', 'Skyr', 20)], at(18, 10), TZ).food.logged).toEqual([]);
   });
 
+  it("tonight's usual 00:15 snack counts in today's protein even when this morning's is logged: no false gap", () => {
+    const goal40 = { ...settings, targets: { protein: 40 } } as AnyRecord;
+    const snacks = [3, 5, 8, 10].map((d, i) => food(`sn${i}`, at(d + 1, 0, 15), 'snack', 'Skyr', 20));
+    const records = [goal40, ...snacks, food('m', at(17, 0, 15), 'snack', 'Skyr', 20), food('l', at(17, 12), 'lunch', 'Chicken', 25)];
+    const f = realFacts(records, at(17, 19), TZ);
+    expect(f.food.tonightToCome).toEqual(['snack']);
+    expect(home({ ...f, seen: {}, visit: 'v1' } as Facts).story).not.toBe('behind');
+    // without tonight's snack the same day is 15 g short
+    expect(home({ ...f, food: { ...f.food, tonightToCome: [] }, seen: {}, visit: 'v1' } as Facts).story).toBe('behind');
+  });
+
   it("a meal button keeps its occurrence's day: tomorrow's 00:15 snack is logged on tomorrow, today's lunch now", () => {
     const midnight = { ...settings, dayStartHour: 0 } as AnyRecord;
     const usual = [{ slot: 'snack', at: 15 }, { slot: 'lunch', at: 720 }];

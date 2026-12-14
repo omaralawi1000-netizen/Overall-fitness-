@@ -68,6 +68,9 @@ export interface Facts {
     logged: Slot[]; skipped: Slot[]; unknown: Slot[];
     /** Tomorrow's slots already settled in any of those three ways (a meal just after midnight, answered before it). */
     tomorrowSettled?: Slot[];
+    /** Usual meals just after midnight that still count on today's food day (before his day-start hour) and are not yet
+     *  settled: tonight's protein includes them. */
+    tonightToCome?: Slot[];
   };
   sleep: {
     /** The most recent wake event (first unlock after a night's sleep), and the bedtime promise of this waking day. */
@@ -263,7 +266,10 @@ export function home(f: Facts, l: Lang = 'en'): Home {
   // 7. Behind on the goal: after 18:00, every earlier meal settled with a known amount, and the usual meals still to
   // come miss the goal by 5 g or more. Only once his usual meals are known: without them a meal he didn't log can't be
   // told from one he didn't eat, and the gap would count it as zero.
-  const toCome = usual.filter((u) => !settled(u.slot) && (bed === undefined || dayAt(today, u.at) < bed));
+  const tonight = food.tonightToCome ?? [];
+  const when = (u: UsualMeal) => dayAt(tonight.includes(u.slot) ? today + 1 : today, u.at);
+  const toCome = usual.filter((u) => (tonight.includes(u.slot) || !settled(u.slot)) && (bed === undefined || when(u) < bed))
+    .sort((a, b) => when(a) - when(b));
   const earlier = usual.filter((u) => dayAt(today, u.at) + 45 < now);
   const known = food.unknown.length === 0;
   if (goal !== undefined && usual.length > 0 && minute >= 18 * 60 && known && food.logged.length > 0 && earlier.every((u) => settled(u.slot))) {

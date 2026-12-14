@@ -184,6 +184,10 @@ export function realDay(all: AnyRecord[], nowMs: number, tz: string): Omit<Out, 
   }
   const calTomorrow = addDays(calToday, 1);
   const tomorrowSettled = SLOTS.filter((slot) => stateOf(slot, athleteDayOf(calTomorrow, slot)) !== undefined);
+  // a usual meal before the day-start hour, still to come after midnight, counts in today's protein: yesterday's
+  // settled occurrence of it must not drop tonight's from the projection (Codex)
+  const tonightToCome = usual.filter((u) => u.at < dayStart * 60 && athleteDayOf(calTomorrow, u.slot) === today
+    && stateOf(u.slot, today) === undefined).map((u) => u.slot);
   const proteinLogged = round1(foods.filter((f) => dayOf(f) === today).reduce((a, f) => a + (f.nutrients.protein ?? 0), 0));
   const goal = settings?.targets.protein;
 
@@ -196,7 +200,7 @@ export function realDay(all: AnyRecord[], nowMs: number, tz: string): Omit<Out, 
 
   return {
     now, dataDays: days.size, fixed: [], sessions, finished, lastWorkout,
-    food: { proteinGoal: typeof goal === 'number' && goal > 0 ? goal : undefined, proteinLogged, usual, extras: [], logged, skipped, unknown, tomorrowSettled },
+    food: { proteinGoal: typeof goal === 'number' && goal > 0 ? goal : undefined, proteinLogged, usual, extras: [], logged, skipped, unknown, tomorrowSettled, tonightToCome },
     sleep: {},
   };
 }
