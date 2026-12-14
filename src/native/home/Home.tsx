@@ -4,10 +4,11 @@
 // right, the bar and the Coach (App.tsx). What shows is decided in code by src/home/story.ts; src/home/present.ts holds
 // a story shown once, binds every button to the exact thing it showed, and keeps a pressed pill for 4 s with Undo.
 //
-// Built 9 Dec as a feel test on the emulator: it runs on the made-up Thursday of tests/home/story.test.ts (feel.ts),
-// not on his data. Since 13 Dec it opens on the phone's own time (today's date, the real sun, the sample stories at that
-// time of day); long-press the date for the next sample moment, and after the last one back to now; long-press You for
-// Danish. Not approved.
+// Since 14 Dec it opens on his own data (src/home/real.ts): his plan, his usual meals, today's food, a workout running.
+// Start, Done, Skip and Log write through the engine as Train and Food do, with Undo (src/home/write.ts); every other
+// button opens Train or Food. Long-press the
+// date for the made-up Thursday of tests/home/story.test.ts (feel.ts), moment by moment and pressable, then back to his
+// data; long-press You for Danish. The look is not approved.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AppState, Image, PixelRatio, StyleSheet, View, useWindowDimensions, type TextLayoutEvent } from 'react-native';
 import Animated, {
@@ -21,12 +22,16 @@ import type { Lang } from '../../home/story';
 import { setShownLang, useShownLang } from '../lang';
 import { occurrence, Presenter, type Pill, type Shown } from '../../home/present';
 import { springs } from '../../motion/tokens';
-import { go, openCoach, openYou, useNav } from '../nav';
+import { mealDay, realDay, realRunning, todayLine } from '../../home/real';
+import { honest, writeFor, writes } from '../../home/write';
+import { sayIfNotSaved } from '../data/db';
+import { go, openCoach, openFood, openYou, toast, useNav } from '../nav';
+import { useTrain } from '../screens/train/data';
 import { haptic } from '../ui/haptics';
 import { Icon } from '../ui/Icon';
 import { Press } from '../ui/Press';
 import { HOME_GLASS, SIZE, setHomeGlass } from '../ui/theme';
-import { apply, dateLine, enter, facts, hourOf, MOMENTS, minutes, realNow, WHERE, type Clock, type World } from './feel';
+import { apply, dateLine, enter, facts, hourOf, MOMENTS, minutes, WHERE, type Clock, type World } from './feel';
 import { F, WALLPAPERS, type Tone } from './look';
 import { MELT_MS, Places, type NumPart, type NumRect, type PlacesHandle } from './Places';
 
@@ -61,10 +66,11 @@ function numSpec(n: NonNullable<Shown['num']>) {
 
 export function Home() {
   const lang = useShownLang();
-  // opens on the phone's own time: the sample day's stories, today's date, the real sun (feel.ts realNow)
-  const [start] = useState(() => realNow(Date.now()));
-  const [at, setAt] = useState(start.at);
-  const [{ world, clock }, setStateRaw] = useState(() => ({ world: start.world, clock: start.clock }));
+  // his own data (at -1), or a moment of the sample day
+  const data = useTrain();
+  const [at, setAt] = useState(-1);
+  const real = at < 0;
+  const [{ world, clock }, setStateRaw] = useState(() => enter(MOMENTS[0], Date.now()));
   const live = useRef({ world, clock });
   const setState = useCallback((next: { world: World; clock: Clock } | ((s: { world: World; clock: Clock }) => { world: World; clock: Clock })) => {
     live.current = typeof next === 'function' ? next(live.current) : next;
@@ -72,68 +78,46 @@ export function Home() {
   }, []);
   const [version, setVersion] = useState(0);
   const presenter = useRef(new Presenter());
-  const undos = useRef(new Map<string, { world: World; kind: Pill['cmd']['kind'] }>());
+  // what Undo puts back: the sample day's world, or on his data the engine action the press wrote
+  const undos = useRef(new Map<string, { world?: World; action?: string; kind: Pill['cmd']['kind'] }>());
   const [ms, setMs] = useState(Date.now());
   const [flying, setFlying] = useState(false);
 
   // the clock: once a second (the rest timer counts, a story's window opens or passes, "shown once" is marked)
-  // On the phone's own time it starts again from the phone's clock when the two part: past 04:00 (a new day, the sample
-  // Thursday again, also after a night away from the app) or when the clocks change.
-  useEffect(() => {
-    const t = setInterval(() => {
-      const now = Date.now(), c = live.current.clock;
-      if (c.real && !busy() && Math.abs(realNow(now).clock.base - minutes(c, now)) > 1) moveToRef.current(-1);
-      else setMs(now);
-    }, 1000);
-    return () => clearInterval(t);
-  }, []);
+  useEffect(() => { const t = setInterval(() => setMs(Date.now()), 1000); return () => clearInterval(t); }, []);
   // back in the app: a new visit (a story shown once before stays away)
   useEffect(() => {
     let was = AppState.currentState;
     const sub = AppState.addEventListener('change', (s) => {
-      if (s === 'active' && was !== 'active') {
-        const now = Date.now(), c = live.current.clock;
-        if (c.real && !busy() && Math.abs(realNow(now).clock.base - minutes(c, now)) > 1) moveToRef.current(-1);
-        else { presenter.current.resume(); setMs(now); }
-      }
+      if (s === 'active' && was !== 'active') { presenter.current.resume(); setMs(Date.now()); }
       was = s;
     });
     return () => sub.remove();
   }, []);
 
-  const shown = useMemo<Shown>(
-    () => presenter.current.show(facts(world, clock, ms), lang, ms, version),
-    [world, clock, ms, lang, version],
-  );
-  const undoShown = useRef(shown.undo);
-  undoShown.current = shown.undo;
+  // his data changed (a log, a set, a correction): a story held for this visit gives way at once
+  useEffect(() => setVersion((v) => v + 1), [data.records]);
 
-  // long-press the date: the sample day's next moment; after the last one, back to the phone's own time
+  // his day, worked out again only when his data changes or a minute passes; the running workout every second
+  const minuteKey = Math.floor(ms / 60000);
+  const day = useMemo(() => (real && data.e ? realDay(data.records, ms, data.tz) : null), [real, data, minuteKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  const shown = useMemo<Shown>(() => {
+    if (!real) return presenter.current.show(facts(world, clock, ms), lang, ms, version);
+    // until his data has opened there is nothing to tell (never the first-open story over data still loading)
+    return data.e && day ? honest(presenter.current.show({ ...day, running: realRunning(data.records, ms) }, lang, ms, version), lang) : { story: 'empty' };
+  }, [real, world, clock, ms, lang, version, data, day]);
+
+  // long-press the date: the sample day's next moment; after the last one, back to his data
   const moveTo = useCallback((i: number) => {
-    const now = realNow(Date.now());
     presenter.current = new Presenter();
     undos.current.clear();
-    setAt(i < 0 ? now.at : i);
-    setState(i < 0 ? { world: now.world, clock: now.clock } : enter(MOMENTS[i], Date.now()));
+    setAt(i);
+    if (i >= 0) setState(enter(MOMENTS[i], Date.now()));
     setVersion((v) => v + 1);
     setMs(Date.now());
     setFlying(false);
     flight.current = null; // a landing still on its way finds no flight
   }, []);
-  const moveToRef = useRef(moveTo);
-  // the clock's restart waits for a flight to land and an Undo's window to close
-  const busy = () => !!flight.current || !!undoShown.current;
-
-  // from the phone's own time, every moment in turn from the one after now, round the day, then back to the phone's time
-  // (stepping from the latest moment before now and stopping at the list's end reached only what lay after now)
-  const leftAt = useRef(0);
-  const next = useCallback(() => {
-    // on the phone's time, the moment it is now (the one it opened on may be hours old)
-    const from = clock.real ? realNow(Date.now()).at : at;
-    const i = (from + 1) % MOMENTS.length;
-    if (clock.real) { leftAt.current = from; moveTo(i); return; }
-    moveTo(i === (leftAt.current + 1) % MOMENTS.length ? -1 : i);
-  }, [at, clock.real, moveTo]);
 
   const placesRef = useRef<PlacesHandle>(null);
   const flight = useRef<{ from: string | null; start: number; landed?: string } | null>(null);
@@ -164,6 +148,32 @@ export function Home() {
 
   const press = useCallback((p: Pill, logged: boolean, undo?: string) => {
     const now = Date.now();
+    // on his data: a set, a rest, today's planned workout or a usual meal is written through the engine as Train and
+    // Food write it (one action, one Undo); anything else, or a press his data no longer fits, opens the screen
+    if (real) {
+      if (logged && undo) { doUndo(undo); return; }
+      const open = () => {
+        if (p.cmd.kind !== 'logMeal') { go('train'); return; }
+        const slot = p.cmd.slot === 'extra' ? 'snack' : p.cmd.slot;
+        openFood(slot, mealDay(data.records, now, data.tz, day?.food.usual ?? [], p.cmd.day, slot));
+      };
+      const e = data.e;
+      if (!e || !writes(p.cmd)) { open(); return; }
+      // decided from the records as they are now (a set ticked in Train a moment ago is never ticked again)
+      const w = writeFor(p.cmd, e.allRecords(), now, data.tz, day?.food.usual ?? []);
+      // a second tap on what this home just did: nothing; done elsewhere, or no longer fitting: the screen opens
+      if (!w.ok) { if (!(w.why === 'done' && presenter.current.pressed(p.cmd))) open(); return; }
+      // his data says it can happen (pressed here once, then taken back in Train or Food): free to press again (Codex)
+      presenter.current.release(p.cmd);
+      const txn = presenter.current.act(p, now);
+      if (!txn) return; // a second tap on the same set, rest, start or meal
+      const { id, result } = e.run({ ...w.action, source: 'tap' });
+      sayIfNotSaved(e, id, result, w.action.label);
+      undos.current.set(txn, { action: id, kind: p.cmd.kind });
+      haptic.tap();
+      setMs(now);
+      return;
+    }
     if (logged && undo) { doUndo(undo); return; }
     if (p.cmd.kind === 'open') { go('train'); return; }
     const txn = presenter.current.act(p, now);
@@ -175,27 +185,35 @@ export function Home() {
     if (r.finish) { haptic.success(); startFlight(); } else haptic.tap();
     setVersion((v) => v + 1);
     setMs(now);
-  }, [startFlight]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [startFlight, real, data, day]); // eslint-disable-line react-hooks/exhaustive-deps
   const doUndo = (txn: string) => {
     const before = undos.current.get(txn);
     if (!before) return;
     undos.current.delete(txn);
     presenter.current.undo(txn);
-    setState((s) => ({ ...s, world: before.world }));
+    if (before.action) {
+      const e = data.e;
+      // the engine's own Undo of that one action; one it can't take back (changed since) is said, never silent
+      if (e) void e.undo(before.action).then((r) => { if (r.status === 'failed' || r.status === 'conflict') toast(lang === 'en' ? "Couldn't undo that." : 'Det kunne ikke fortrydes.'); });
+    } else if (before.world) {
+      const world = before.world;
+      setState((s) => ({ ...s, world }));
+    }
     setVersion((v) => v + 1);
     setMs(Date.now());
     haptic.select();
   };
 
   return (
-    <Page shown={shown} undoKind={shown.undo ? undos.current.get(shown.undo)?.kind : undefined} lang={lang} world={world} clock={clock} ms={ms} flying={flying} placesRef={placesRef} onPlace={onPlace}
-      onPress={press} onUndo={doUndo} onNext={next}
+    <Page shown={shown} undoKind={shown.undo ? undos.current.get(shown.undo)?.kind : undefined} lang={lang} world={world} clock={real ? null : clock} ms={ms} flying={flying} placesRef={placesRef} onPlace={onPlace}
+      onPress={press} onUndo={doUndo} onNext={() => moveTo(at + 1 >= MOMENTS.length ? -1 : at + 1)}
       onLang={() => setShownLang(lang === 'en' ? 'da' : 'en')} />
   );
 }
 
 function Page({ shown, undoKind, lang, world, clock, ms, flying, placesRef, onPlace, onPress, onUndo, onNext, onLang }: {
-  shown: Shown; undoKind?: Pill['cmd']['kind']; lang: Lang; world: World; clock: Clock; ms: number; flying: boolean;
+  /** clock: the sample day's, or null on his data (the phone's own time and the page's own place) */
+  shown: Shown; undoKind?: Pill['cmd']['kind']; lang: Lang; world: World; clock: Clock | null; ms: number; flying: boolean;
   placesRef: React.RefObject<PlacesHandle | null>; onPlace: (name: string) => void;
   onPress: (p: Pill, logged: boolean, undo?: string) => void; onUndo: (txn: string) => void; onNext: () => void; onLang: () => void;
 }) {
@@ -224,7 +242,8 @@ function Page({ shown, undoKind, lang, world, clock, ms, flying, placesRef, onPl
     }, 1000);
     return () => { clearInterval(t); sub.remove(); };
   }, [up, failed, onHome]);
-  const hour = hourOf(clock, ms);
+  const hourAt = (t: number) => { if (clock) return hourOf(clock, t); const d = new Date(t); return d.getHours() + d.getMinutes() / 60; };
+  const hour = hourAt(ms);
   // before the page has measured its own contrast: day glass from 8 to 16, smoked otherwise
   const [pageTone, setPageTone] = useState<Tone | null>(null);
   const tone: Tone = pageTone ?? (hour >= 8 && hour < 16 ? 'light' : 'dark');
@@ -238,10 +257,12 @@ function Page({ shown, undoKind, lang, world, clock, ms, flying, placesRef, onPl
 
   // the page: paused while a tab covers the home; the place and hour of the moment
   useEffect(() => { placesRef.current?.pause(!onHome); }, [onHome, placesRef]);
-  const minute = Math.floor(minutes(clock, ms));
-  useEffect(() => { if (up) placesRef.current?.scene({ place: world.place, hour: clock.real ? null : hourOf(clock, Date.now()), ...WHERE }); },
-    [up, clock, world.place, placesRef]); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { if (up) placesRef.current?.scene({ hour: clock.real ? null : hourOf(clock, Date.now()) }); }, [up, minute]); // eslint-disable-line react-hooks/exhaustive-deps
+  // on his data the page keeps its own place and the real clock; the sample day sets both
+  const minute = clock ? Math.floor(minutes(clock, ms)) : -1;
+  useEffect(() => {
+    if (up) placesRef.current?.scene(clock ? { place: world.place, hour: hourOf(clock, Date.now()), ...WHERE } : { hour: null, ...WHERE });
+  }, [up, clock, world.place, placesRef]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (up && clock) placesRef.current?.scene({ hour: hourOf(clock, Date.now()) }); }, [up, minute]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // the number: drawn by the page, sinking while the place flies
   const spec = flying || !shown.num ? null : numSpec(shown.num);
@@ -271,7 +292,7 @@ function Page({ shown, undoKind, lang, world, clock, ms, flying, placesRef, onPl
 
   const top = insets.top + 26; // the frames' 66 under a 40 px status bar
   const pillBottom = insets.bottom + SIZE.tabGap + SIZE.tabBar + 16 + mini;
-  const date = dateLine(clock, ms, lang);
+  const date = clock ? dateLine(clock, ms, lang) : todayLine(ms, lang);
   const w = WORDS[lang];
 
   return (
@@ -459,7 +480,8 @@ function PillFace({ id, view, out, g, words, onPress, onUndo, onGone }: {
             <Animated.Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} maxFontSizeMultiplier={1.2} style={[styles.pillDetail, soft]}>{after}</Animated.Text>
           </Press>
         ) : (
-          <Animated.Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} maxFontSizeMultiplier={1.2} style={[styles.pillDetail, soft]}>{detail}</Animated.Text>
+          // no detail to tell: the title stands alone, never an empty second line
+          detail ? <Animated.Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} maxFontSizeMultiplier={1.2} style={[styles.pillDetail, soft]}>{detail}</Animated.Text> : null
         )}
       </View>
       <Press label={button} onPress={() => onPress(pill, logged, undo)} style={{ borderRadius: 23 }}>
