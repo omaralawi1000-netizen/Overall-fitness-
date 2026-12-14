@@ -1276,3 +1276,13 @@ describe('Codex round 69', () => {
     expect(unsupportedNumbers('Take 10 mg of vitamin D daily [1].', m)).toEqual([10]);
   });
 });
+
+describe('Codex round 70', () => {
+  it('his own weights scale only in grams', () => {
+    const t = { said: 'Look up whether 200 mg of caffeine is enough.', sheet: [], passages: [{ n: 1, url: 'a', title: '', text: 'Caffeine dose: 200 mg per day.' }] };
+    expect(unsupportedNumbers('Take 200 g of caffeine daily [1].', t)).toEqual([200]);
+    expect(unsupportedNumbers('Take 200 mg of caffeine daily [1].', t)).toEqual([]);
+    const k = { said: 'I eat 1 kg of skyr a week', sheet: [], passages: [{ n: 1, url: 'a', title: '', text: 'Skyr: 61 kcal per 100 g.' }] };
+    expect(unsupportedNumbers('1 kg of skyr is 610 kcal [1].', k)).toEqual([]);
+  });
+});

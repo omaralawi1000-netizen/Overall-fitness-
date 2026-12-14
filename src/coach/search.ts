@@ -233,13 +233,14 @@ export function unsupportedNumbers(answer: string, o: { passages: Passage[]; sai
   // and only a bare count multiplies or divides a figure directly: a weight scales through the figure's weight basis, so
   // "2 g of skyr" is never twice 61 kcal (Codex round 59)
   const unitIn = (x: { kind: Kind; vol: boolean }): Unit => (x.kind === 'weight' ? unitOf(x) : 'any');
-  const said = [...measured(o.said).map((x) => ({ k: x.n, u: unitIn(x) })), ...wordNumbers(o.said).map((k) => ({ k, u: 'any' as Unit }))];
+  // a weight of his counts only in grams or ml: "200 mg" is 0.2 g, never 200 g (Codex round 70)
+  const said = [...measured(o.said).map((x) => ({ k: x.kind === 'weight' ? x.grams : x.n, u: unitIn(x) })), ...wordNumbers(o.said).map((k) => ({ k, u: 'any' as Unit }))];
   // a weight's step is its own last written digit: "0.0001 g" is checked to 0.0001 g, never to 0.01 g (Codex round 66)
   const found = measured(text).map((x) => ({ ...x, step: (x.kind === 'weight' && x.places ? 10 ** -x.places : x.n < 1 ? 0.01 : x.decimal ? 0.1 : 1) * (x.n ? x.v / x.n : 1) }))
     // a dose is checked however small: "0.5 g of caffeine" needs its source as much as 200 mg does (Codex round 62)
     .filter((x) => (x.n > 1 || x.kind === 'kcal' || x.kind.startsWith('n:') || x.dose) && !x.year);
   // an amount in kg or l counts in grams too ("log 1 kg" is 1,000 g)
-  const single = [...said, ...measured(o.said).filter((x) => x.grams !== x.n).map((x) => ({ k: x.grams, u: unitIn(x) })), ...wordNumbers(text).map((k) => ({ k, u: 'any' as Unit })), ...found.filter((x) => x.amount).map((x) => ({ k: x.n, u: unitIn(x) })),
+  const single = [...said, ...measured(o.said).filter((x) => x.kind !== 'weight' && x.grams !== x.n).map((x) => ({ k: x.grams, u: unitIn(x) })), ...wordNumbers(text).map((k) => ({ k, u: 'any' as Unit })), ...found.filter((x) => x.amount).map((x) => ({ k: x.n, u: unitIn(x) })),
     // the answer's own kg and litres of a food in grams and ml too: "a 0.5 kg serving" scales like 500 g; a record of
     // "520 kg" is no amount and backs nothing (Codex round 60)
     ...measured(text).filter((x) => x.amount && x.grams > x.n).map((x) => ({ k: x.grams, u: unitIn(x) }))].filter((x) => x.k > 0);
