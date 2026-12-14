@@ -121,8 +121,10 @@ backup that leaves the phone, and hearing about problems without asking.
 ## Outside check
 
 GPT (gpt-6.2-astra, high) could not run: the OpenAI API answered `billing_not_active` on 14 Dec, as on 13 Dec. Gemini
-is closed from the cloud (permission denied). Fallback: Codex review on this PR; its result and any disagreement are
-added below.
+is closed from the cloud (permission denied). Fallback: Codex review on this PR, asked to check each gap against the
+phone-app code, the ranking and anything missing. Result on `f2167bc` (14 Dec, 19:08 UTC): "Didn't find any major
+issues", no findings, no disagreement. It gave no ranking or additions of its own, so this is a weak check: it found
+nothing wrong, not an independent second list. A GPT Astra review is still owed once the OpenAI account is active.
 
 ## Evidence (phone-app branch `claude/project-thread-dch17p` at `95f4009`)
 
