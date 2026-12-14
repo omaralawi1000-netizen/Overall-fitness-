@@ -1,0 +1,191 @@
+/**
+ * The home's facts from his own data (read only): planned workouts, his usual meals, today's food and protein, and a
+ * workout running or just finished, laid out the way story.ts reads them (wall-clock minutes from this week's Monday).
+ * Nothing here writes; the home's buttons open Train and Food, where the real action happens.
+ *
+ * Missing data is not truth (his rule, 2 Dec): a meal not logged is unknown, never zero; a food without a protein value
+ * makes that meal's amount unknown, so the home claims no total or gap that day. What there is no data for stays out:
+ * no sleep, wake, alarm, bedtime or fixed points (work, class) yet, so those stories don't show. His plan has days, not
+ * hours, so a planned workout is `anytime` that day, never given a time he didn't set.
+ */
+import type { Activity, ActivityType, AnyRecord, FoodLog, Session as Workout, Settings } from '../engine/model';
+import { dailyFoods } from '../engine/planned-meals';
+import { addDays, dayKeyAt, diffDays, startOfWeek, wallClock } from '../engine/time';
+import { exerciseInfo, nextSet, performancesByExercise, countable, routineFor, valuesFor } from '../engine/training';
+import { elapsedMs, openDrafts, restLeftMs, sessionDay, setsOf } from '../engine/workout';
+import { amountLabel } from '../food/day';
+import type { Facts } from './story';
+
+type Out = Omit<Facts, 'seen' | 'visit'>;
+type Slot = Out['food']['logged'][number];
+const SLOTS: Slot[] = ['breakfast', 'lunch', 'dinner', 'snack'];
+/** A usual meal: the same food in the same meal, at that hour (within an hour of its usual time), on 4 of the last 14 days. */
+const USUAL = { days: 14, times: 4, near: 60 } as const;
+/** How many days ahead the home looks for planned workouts ("Legs on Saturday."). */
+const AHEAD = 7;
+
+const ACTIVITY: Record<ActivityType, { en: string; da: string }> = {
+  wrestling: { en: 'Wrestling', da: 'Brydning' }, run: { en: 'Run', da: 'Løb' }, walk: { en: 'Walk', da: 'Gåtur' },
+  cycle: { en: 'Cycling', da: 'Cykling' }, swim: { en: 'Swim', da: 'Svømning' }, row: { en: 'Rowing', da: 'Roning' },
+  hike: { en: 'Hike', da: 'Vandretur' }, mobility: { en: 'Mobility', da: 'Mobilitet' }, stairs: { en: 'Stairs', da: 'Trapper' },
+  warmup: { en: 'Warm-up', da: 'Opvarmning' }, recovery: { en: 'Recovery', da: 'Restitution' }, other: { en: 'Activity', da: 'Aktivitet' },
+};
+
+const same = (s: string) => ({ en: s, da: s });
+const round1 = (n: number) => Math.round(n * 10) / 10;
+
+/** Everything the home reads from his data at `nowMs`. */
+export const realFacts = (all: AnyRecord[], nowMs: number, tz: string): Out => ({ ...realDay(all, nowMs, tz), running: realRunning(all, nowMs) });
+
+/** All but the running workout: it changes only with his data or the minute, so the home works it out once a minute. */
+export function realDay(all: AnyRecord[], nowMs: number, tz: string): Omit<Out, 'running'> {
+  const records = all.filter((r) => !r.deleted);
+  const settings = records.find((r): r is Settings => r.kind === 'settings');
+  const dayStart = settings?.dayStartHour ?? 0;
+
+  // story.ts's clock: minutes from this calendar week's Monday 00:00, his phone's wall clock
+  const calToday = dayKeyAt(nowMs, tz);
+  const monday = startOfWeek(calToday, 1);
+  const tOf = (ms: number) => {
+    const c = wallClock(ms, tz);
+    return diffDays(dayKeyAt(ms, tz), monday) * 1440 + c.h * 60 + c.min;
+  };
+  const dayT = (key: string) => diffDays(key, monday) * 1440;
+  const minuteOfDay = (ms: number) => { const c = wallClock(ms, tz); return c.h * 60 + c.min; };
+  const now = tOf(nowMs);
+
+  const workouts = records.filter((r): r is Workout => r.kind === 'session');
+  const activities = records.filter((r): r is Activity => r.kind === 'activity');
+  const dayOf = (r: AnyRecord) => r.day ?? dayKeyAt(r.at, r.tz, dayStart);
+
+  // ── planned workouts: today and the week ahead ──
+  const plan = records.find((r) => r.kind === 'plan');
+  const sessions: Out['sessions'] = [];
+  for (let i = 0; i <= AHEAD; i++) {
+    const key = addDays(calToday, i);
+    // a rotation only says what is next, not which day: later days count only when a workout was moved onto them
+    const fixedDay = !plan || plan.mode === 'weekly' || plan.overrides.some((o) => o.date === key)
+      || records.some((r) => r.kind === 'routine' && r.oneOff === key);
+    const routine = i === 0 || fixedDay ? routineFor(records, key) : null;
+    // a workout started that day (finished, open, or stopped early) settles it: no "not logged" over one he did
+    const tried = workouts.some((w) => w.state !== 'planned' && w.state !== 'discarded' && w.startedAt !== undefined
+      && (sessionDay(w, dayStart) === key || dayKeyAt(w.startedAt, w.tz) === key));
+    if (routine) {
+      sessions.push({ id: `plan:${key}:${routine.id}`, name: same(routine.name), at: dayT(key), anytime: true,
+        exercises: routine.items.length || undefined, done: tried || undefined });
+    }
+    for (const type of plan?.activities[new Date(`${key}T12:00:00Z`).getUTCDay()] ?? []) {
+      const did = activities.some((a) => a.type === type && dayOf(a) === key);
+      sessions.push({ id: `activity:${key}:${type}`, name: ACTIVITY[type], at: dayT(key), anytime: true, done: did || undefined });
+    }
+  }
+
+  // ── a workout just finished today ──
+  const fin = workouts.filter((w) => w.state === 'finished' && w.endedAt !== undefined && dayKeyAt(w.endedAt, w.tz) === calToday)
+    .sort((a, b) => b.endedAt! - a.endedAt!)[0];
+  const finished: Out['finished'] = fin ? { id: fin.id, name: same(fin.name), endedAt: tOf(fin.endedAt!) } : undefined;
+
+  // ── food: today's meals, tomorrow's already settled, and his usual meals ──
+  const foods = dailyFoods(records.filter((r): r is FoodLog => r.kind === 'food'), dayOf);
+  const today = dayKeyAt(nowMs, tz, dayStart);
+  const todays = foods.filter((f) => dayOf(f) === today);
+  const logged: Slot[] = [], unknown: Slot[] = [];
+  // a food in a meal of his own naming counts as a snack
+  const slotOf = (f: FoodLog): Slot => (SLOTS.includes(f.meal as Slot) ? (f.meal as Slot) : 'snack');
+  for (const slot of SLOTS) {
+    const inSlot = todays.filter((f) => slotOf(f) === slot);
+    if (!inSlot.length) continue;
+    // one food without a protein value makes that meal's amount unknown (and so the day's)
+    (inSlot.every((f) => f.nutrients.protein !== undefined) ? logged : unknown).push(slot);
+  }
+  const proteinLogged = round1(todays.reduce((a, f) => a + (f.nutrients.protein ?? 0), 0));
+  const tomorrow = addDays(today, 1);
+  const tomorrowSettled = SLOTS.filter((s) => foods.some((f) => slotOf(f) === s && dayOf(f) === tomorrow));
+  const goal = settings?.targets.protein;
+
+  const usual: Out['food']['usual'] = [];
+  const since = addDays(today, -USUAL.days);
+  const recent = foods.filter((f) => { const d = dayOf(f); return d >= since && d < today; });
+  for (const slot of SLOTS) {
+    const by = new Map<string, FoodLog[]>();
+    for (const f of recent) {
+      if (f.meal !== slot) continue;
+      const k = f.foodRef ?? `name:${f.name.toLowerCase()}`;
+      (by.get(k) ?? by.set(k, []).get(k)!).push(f);
+    }
+    let best: { at: number; times: number; last: FoodLog } | undefined;
+    for (const logs of by.values()) {
+      const mins = logs.map((f) => minuteOfDay(f.at)).sort((a, b) => a - b);
+      const at = mins[Math.floor((mins.length - 1) / 2)];
+      const near = logs.filter((f) => Math.abs(minuteOfDay(f.at) - at) <= USUAL.near);
+      const times = new Set(near.map(dayOf)).size;
+      const last = near.reduce((a, b) => (b.at > a.at ? b : a), near[0]);
+      // the pill says what Log saves, so a food without a protein value is never offered in one tap
+      if (times < USUAL.times || last.nutrients.protein === undefined) continue;
+      if (!best || times > best.times || (times === best.times && last.at > best.last.at)) best = { at, times, last };
+    }
+    if (best) {
+      const m = best.last;
+      usual.push({ slot, at: best.at, timesIn14Days: best.times,
+        meal: { name: same(m.name), portion: same(amountLabel(m)), protein: Math.round(m.nutrients.protein!) } });
+    }
+  }
+
+  // days with anything he logged or did; 0 = the very first open
+  const days = new Set<string>();
+  for (const r of records) {
+    if (r.kind === 'food' || r.kind === 'activity' || r.kind === 'bodyweight' || r.kind === 'water') days.add(dayOf(r));
+    else if (r.kind === 'session' && r.startedAt !== undefined && r.state !== 'discarded') days.add(sessionDay(r, dayStart));
+  }
+
+  return {
+    now, dataDays: days.size, fixed: [], sessions, finished,
+    food: { proteinGoal: typeof goal === 'number' && goal > 0 ? goal : undefined, proteinLogged, usual, extras: [], logged, skipped: [], unknown, tomorrowSettled },
+    sleep: {},
+  };
+}
+
+/** The workout running now, the newest open one as Train shows it, worked out every second (rest counts down). */
+export function realRunning(all: AnyRecord[], nowMs: number): Out['running'] {
+  const records = all.filter((r) => !r.deleted);
+  const open = openDrafts(records).sort((a, b) => (b.startedAt ?? 0) - (a.startedAt ?? 0))[0];
+  if (!open) return undefined;
+  const groups = setsOf(records, open.id);
+  const doneAts = groups.flatMap((g) => g.sets).map((s) => s.done?.at).filter((x): x is number => x !== undefined);
+  const last = Math.max(open.startedAt ?? open.at, ...doneAts);
+  const idleMin = Math.max(0, Math.floor((nowMs - last) / 60000));
+  const elapsedMin = Math.floor(elapsedMs(open, nowMs) / 60000);
+  // a workout he paused shows as paused (Open), whatever the clock says
+  const next = open.state === 'paused' ? undefined : nextUp(records, open);
+  const left = restLeftMs(open.rest, nowMs);
+  const resting = next !== undefined && left !== null && left > 0;
+  if (open.state === 'paused') return { id: open.id, name: same(open.name), phase: 'work', idleMin, elapsedMin };
+  return next ? {
+    id: open.id, name: same(open.name), phase: resting ? 'rest' : 'work', next, idleMin, elapsedMin,
+    restLeftS: resting ? Math.ceil(left! / 1000) : undefined,
+    restAfterSetId: resting ? open.rest!.afterSetId ?? `rest@${open.rest!.startedAt}` : undefined,
+  } : { id: open.id, name: same(open.name), phase: 'practice', idleMin, elapsedMin };
+}
+
+/** The set Train will ask for next, with what Train shows for it (its plan, else last time, else the set before). Only
+ *  a set with reps to show; a timed or distance set leaves the workout as "in progress". */
+function nextUp(records: AnyRecord[], w: Workout): NonNullable<Out['running']>['next'] {
+  const n = nextSet(records, w.id);
+  if (!n) return undefined;
+  const group = setsOf(records, w.id).find((g) => g.slot.id === n.slot.id);
+  const kin = (group?.sets ?? []).filter((s) => s.type === n.set.type);
+  const warm = n.set.type === 'warmup';
+  let prev, here;
+  if (!warm) {
+    const past = performancesByExercise(records, [n.slot.exerciseId], w.id).get(n.slot.exerciseId) ?? [];
+    const prevSets = past[0]?.sets.filter(countable).map((s) => s.done!) ?? [];
+    const before = kin.slice(0, kin.findIndex((s) => s.id === n.set.id));
+    prev = prevSets[Math.min(before.length, prevSets.length - 1)];
+    here = [...before].reverse().find((s) => s.done)?.done;
+  }
+  const v = valuesFor(n.set, warm ? undefined : prev ?? here);
+  if (v.reps === undefined) return undefined;
+  const x = exerciseInfo(n.slot.exerciseId, records);
+  return { setId: n.set.id, lift: { en: x.name, da: x.nameDa ?? x.name }, ...(v.kg !== undefined ? { kg: v.kg } : {}), reps: v.reps,
+    set: kin.findIndex((s) => s.id === n.set.id) + 1, of: kin.length };
+}

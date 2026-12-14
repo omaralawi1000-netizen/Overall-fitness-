@@ -155,6 +155,15 @@ Rules behind the table:
   or eaten with an unknown amount ("not sure how much" in the meal sheet); an unknown amount stops any gap or total for
   that day. A day with a gap gets no total.
 - **Usual meal** = one he confirmed, or logged at least 4 times at that hour in 14 days. Anything less gets no one-tap guess.
+  On his data (14 Dec, `src/home/real.ts`): the same food in the same meal within an hour of its usual time on 4 of the
+  last 14 days, and only one with a protein value, since the pill says what Log saves.
+- **Behind needs his usual meals.** Without them a meal he didn't log can't be told from one he didn't eat, so story 7
+  makes no gap claim (14 Dec, missing data is not truth).
+- **Sessions with no time.** His plan has days, not hours, so a planned workout or sport day has no time and none is
+  invented: it is never "due" by the clock; on its day it offers **Start** (opening Train) from 05:00 to 21:00 after
+  meals and timed sessions, is named "Pull today." before 05:00, says "No Pull logged today." once after 21:00, and reads
+  "Legs tomorrow." / "Legs on Saturday." ahead. A rotation names only today's. Until sleep, wake, alarm and fixed
+  points have a source, stories 4, 5 and 11 don't show on his data.
 - **Meal windows:** due from 45 min before to 45 min after its time; "not logged" from then until the next meal's window
   or 3 h; every food prompt ends at bedtime. "Answered" (other food, skipped) settles a meal like a log.
 - **Training first:** the start window beats meal prompts. The before-training story waits until work or class is over

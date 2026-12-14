@@ -1,0 +1,145 @@
+// The home on his own data (src/home/real.ts): what his records say, laid out for story.ts, and the story that follows.
+// Thursday 17 Dec 2026 in Copenhagen (UTC+1); his plan has days, not hours.
+import { describe, expect, it } from 'vitest';
+import type { AnyRecord } from '../../src/engine/model';
+import { realFacts } from '../../src/home/real';
+import { home, type Facts } from '../../src/home/story';
+
+const TZ = 'Europe/Copenhagen';
+/** Copenhagen wall clock on a December day (UTC+1). */
+const at = (d: number, h: number, m = 0) => Date.UTC(2026, 11, d, h - 1, m);
+const base = (id: string, kind: string, ms: number, more: object = {}) =>
+  ({ id, kind, v: 1, at: ms, tz: TZ, source: 'tap', createdAt: ms, updatedAt: ms, rev: 1, ...more }) as unknown as AnyRecord;
+
+const settings = base('settings', 'settings', at(1, 9), {
+  language: 'en', dayStartHour: 4, weekStart: 1, units: { weight: 'kg', distance: 'km', length: 'cm' }, restDefaultSec: 120, targets: { protein: 160 },
+});
+const pull = base('r-pull', 'routine', at(1, 9), { name: 'Pull', items: Array.from({ length: 5 }, (_, i) => ({ id: `i${i}`, exerciseId: 'x', warmupSets: 0, workingSets: 3, repMin: 8, repMax: 10, restSec: 90 })) });
+const legs = base('r-legs', 'routine', at(1, 9), { name: 'Legs', items: [] });
+/** Weekly: Pull on Thursday, Legs on Friday, wrestling on Tuesday. */
+const weekly = base('plan', 'plan', at(1, 9), {
+  mode: 'weekly', weekly: { 4: 'r-pull', 5: 'r-legs' }, rotation: { order: [], pointer: 0, perWeek: 0 }, overrides: [], cleared: [], activities: { 2: ['wrestling'] },
+});
+const food = (id: string, ms: number, meal: string, name: string, protein: number | undefined, grams = 200) =>
+  base(id, 'food', ms, { name, meal, dataSource: 'custom', portion: { amount: grams, unit: 'g' }, grams, estimated: false, nutrients: protein === undefined ? { kcal: 300 } : { kcal: 300, protein } });
+/** Skyr at lunch, about noon, on five of the last fourteen days. */
+const skyrs = [3, 5, 8, 10, 14].map((d, i) => food(`skyr${i}`, at(d, 12, i * 5), 'lunch', 'Skyr', 20));
+
+const story = (records: AnyRecord[], ms: number) => {
+  const f = realFacts(records, ms, TZ);
+  return { f, h: home({ ...f, seen: {}, visit: 'v1' } as Facts, 'en') };
+};
+
+describe('the home on his own data', () => {
+  it('opens empty-handed only when there is nothing at all: then it asks for the first log', () => {
+    const { f, h } = story([], at(17, 10));
+    expect(f.dataDays).toBe(0);
+    expect(h.story).toBe('first');
+  });
+
+  it('puts the clock on this week: Thursday 10:00 is day 3, minute 600', () => {
+    expect(realFacts([settings], at(17, 10), TZ).now).toBe(3 * 1440 + 600);
+  });
+
+  it("offers today's planned workout through the day, with no time he never set", () => {
+    const { f, h } = story([settings, pull, legs, weekly, food('b', at(17, 8), 'breakfast', 'Oats', 15)], at(17, 10));
+    const today = f.sessions.find((s) => s.id === 'plan:2026-12-17:r-pull')!;
+    expect(today).toMatchObject({ anytime: true, at: 3 * 1440, exercises: 5 });
+    expect(h.story).toBe('before');
+    expect(h.pill).toMatchObject({ title: 'Pull', detail: '5 exercises', button: 'Start' });
+    expect(h.line).toBeUndefined();
+    expect(h.num).toBeUndefined();
+  });
+
+  it('says once after 21:00 that no Pull was logged, and in the small hours only names it', () => {
+    const records = [settings, pull, legs, weekly, food('b', at(17, 8), 'breakfast', 'Oats', 15)];
+    expect(story(records, at(17, 21, 30)).h).toMatchObject({ story: 'missed', line: 'No Pull logged today.' });
+    expect(story(records, at(17, 3)).h).toMatchObject({ story: 'quiet', line: 'Pull today.' });
+  });
+
+  it('a workout he started today settles the plan; the next one is named by its day', () => {
+    const did = base('w1', 'session', at(17, 15), { name: 'Pull', state: 'finished', events: [], routineId: 'r-pull', startedAt: at(17, 15), endedAt: at(17, 16), pausedMs: 0 });
+    const { f, h } = story([settings, pull, legs, weekly, did, food('b', at(17, 8), 'breakfast', 'Oats', 15)], at(17, 18));
+    expect(f.sessions.find((s) => s.id.startsWith('plan:2026-12-17'))?.done).toBe(true);
+    expect(f.finished).toMatchObject({ id: 'w1', endedAt: 3 * 1440 + 16 * 60 });
+    expect(h).toMatchObject({ story: 'quiet', line: 'Legs tomorrow.' });
+  });
+
+  it('a rotation says only what is next today, never which later day', () => {
+    const rotation = base('plan', 'plan', at(1, 9), { mode: 'rotation', weekly: {}, rotation: { order: ['r-pull', 'r-legs'], pointer: 0, perWeek: 3 }, overrides: [], cleared: [], activities: {} });
+    const { f } = story([settings, pull, legs, rotation], at(17, 10));
+    expect(f.sessions.map((s) => s.id)).toEqual(['plan:2026-12-17:r-pull']);
+  });
+
+  it('a sport day is a session of its own, settled by a logged activity', () => {
+    const tue = at(15, 10);
+    expect(story([settings, weekly, food('b', at(15, 8), 'breakfast', 'Oats', 15)], tue).h.pill).toMatchObject({ title: 'Wrestling', button: 'Start' });
+    const done = base('a1', 'activity', at(15, 9), { type: 'wrestling', durationSec: 3600, day: '2026-12-15' });
+    expect(realFacts([settings, weekly, done], tue, TZ).sessions.find((s) => s.id === 'activity:2026-12-15:wrestling')?.done).toBe(true);
+  });
+
+  it('learns a usual meal from his log: the same food, at that hour, on 4 of 14 days', () => {
+    const { f, h } = story([settings, ...skyrs], at(17, 12, 10));
+    expect(f.food.usual).toEqual([{ slot: 'lunch', at: 12 * 60 + 10, timesIn14Days: 5, meal: { name: { en: 'Skyr', da: 'Skyr' }, portion: { en: '200 g', da: '200 g' }, protein: 20 } }]);
+    expect(h.story).toBe('mealNow');
+    expect(h.pill).toMatchObject({ title: 'Skyr', detail: '200 g · 20 g protein', button: 'Log' });
+    expect(story([settings, ...skyrs], at(17, 13, 20)).h).toMatchObject({ story: 'mealMissed', line: 'Did you eat lunch?' });
+  });
+
+  it('three times is not usual, a food without protein is never offered, and other hours do not count', () => {
+    expect(realFacts([settings, ...skyrs.slice(0, 3)], at(17, 12), TZ).food.usual).toEqual([]);
+    const noProtein = [3, 5, 8, 10].map((d, i) => food(`np${i}`, at(d, 12), 'lunch', 'Soup', undefined));
+    expect(realFacts([settings, ...noProtein], at(17, 12), TZ).food.usual).toEqual([]);
+    const spread = [3, 5, 8, 10].map((d, i) => food(`sp${i}`, at(d, 9 + i * 3), 'lunch', 'Bread', 10));
+    expect(realFacts([settings, ...spread], at(17, 12), TZ).food.usual).toEqual([]);
+  });
+
+  it("today's food: known amounts are logged, a food without protein makes its meal unknown, never zero", () => {
+    const f = realFacts([settings, food('b', at(17, 8), 'breakfast', 'Oats', 15.5), food('l', at(17, 12), 'lunch', 'Soup', undefined),
+      food('p', at(17, 15), 'pre-workout', 'Shake', 30)], at(17, 16), TZ).food;
+    expect(f).toMatchObject({ proteinGoal: 160, logged: ['breakfast', 'snack'], unknown: ['lunch'], proteinLogged: 45.5, skipped: [] });
+  });
+
+  it('without his usual meals known, an evening with only breakfast logged claims no protein gap', () => {
+    const h = story([settings, food('b', at(17, 8), 'breakfast', 'Oats', 15)], at(17, 19)).h;
+    expect(h.story).not.toBe('behind');
+    expect(h.num).toBeUndefined();
+  });
+
+  it('counts the food day from his day-start hour: a 01:00 snack still belongs to the day before', () => {
+    const f = realFacts([settings, food('n', at(18, 1), 'snack', 'Skyr', 20)], at(18, 2), TZ).food;
+    expect(f.logged).toEqual(['snack']);
+    expect(realFacts([settings, food('n', at(18, 1), 'snack', 'Skyr', 20)], at(18, 10), TZ).food.logged).toEqual([]);
+  });
+
+  describe('a workout running now', () => {
+    const rows = base('x-rows', 'exercise', at(1, 9), { name: 'Rows', nameDa: 'Roning', logType: 'weightReps', equipment: [], muscles: [] });
+    const w = (more: object = {}) => base('w2', 'session', at(17, 15), { name: 'Pull', state: 'active', events: [], startedAt: at(17, 15), pausedMs: 0, ...more });
+    const slot = base('s1', 'slot', at(17, 15), { sessionId: 'w2', exerciseId: 'x-rows', order: 0 });
+    const set = (id: string, order: number, more: object = {}) => base(id, 'set', at(17, 15), { sessionId: 'w2', slotId: 's1', order, type: 'working', planned: { kg: 62.5, reps: 8 }, ...more });
+
+    it('resting: the time left and the next set with its load kept to the half kilo', () => {
+      const records = [settings, rows, slot, set('a', 0, { done: { kg: 62.5, reps: 8, at: at(17, 15, 20) } }), set('b', 1), set('c', 2),
+        w({ rest: { startedAt: at(17, 15, 20), endsAt: at(17, 15, 21, ), totalSec: 60, afterSetId: 'a' } })];
+      const ms = at(17, 15, 20) + 30_000;
+      const { f, h } = story(records, ms);
+      expect(f.running).toMatchObject({ id: 'w2', phase: 'rest', restLeftS: 30, restAfterSetId: 'a', next: { setId: 'b', kg: 62.5, reps: 8, set: 2, of: 3 }, elapsedMin: 20 });
+      expect(h.pill).toMatchObject({ title: 'Rest 0:30', detail: 'Next: Rows · 62.5 kg × 8', button: 'Skip' });
+    });
+
+    it('a set without a load shows its reps only', () => {
+      const records = [settings, rows, slot, set('a', 0, { planned: { reps: 8 } }), w()];
+      expect(story(records, at(17, 15, 5)).h.pill).toMatchObject({ title: 'Rows × 8', detail: 'Set 1 of 1', button: 'Done' });
+    });
+
+    it('a workout he paused says so and opens Train', () => {
+      const records = [settings, rows, slot, set('a', 0), w({ state: 'paused', pausedAt: at(17, 15, 10) })];
+      expect(story(records, at(17, 15, 12)).h.pill).toMatchObject({ title: 'Pull is paused', button: 'Open' });
+    });
+
+    it('with no set to show it is simply in progress', () => {
+      const records = [settings, rows, slot, set('a', 0, { planned: { durationSec: 60 } }), w()];
+      expect(story(records, at(17, 15, 40)).h.pill).toMatchObject({ title: 'Pull', detail: 'In progress · 40 min', button: 'End' });
+    });
+  });
+});
