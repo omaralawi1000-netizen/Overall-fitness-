@@ -340,9 +340,11 @@ export async function send(e: Engine, talk: Talk, text: string, o: SendOptions):
   talk.lastDid = shown.did.map((d) => d.name);
   if (searched && cited.length) talk.sources = cited.map((p) => ({ ...p, text: keptText(p.text, shown.text) }));
   // a follow-up that names a kept source shows its link, with no search behind it (searches 0)
-  const webOut: WebUse | undefined = web && web.searches ? { by: web.by, queries: web.queries, searches: web.searches, sources: web.sources, leftOut: web.leftOut, passages: web.passages, ...(web.failed ? { failed: web.failed } : {}) }
+  // More checks against the whole pool the answer was checked against: kept sources, this turn's passages and the food
+  // database's figures (Codex round 36)
+  const webOut: WebUse | undefined = web && web.searches ? { by: web.by, queries: web.queries, searches: web.searches, sources: web.sources, leftOut: web.leftOut, passages: withDb([...retained, ...web.passages])!, ...(web.failed ? { failed: web.failed } : {}) }
     // its passages are the kept sources, so More checks its figures against them (Codex, PR #176)
-    : !searched && cited.length ? { by: 'coach', queries: [], searches: 0, sources: cited, leftOut: [], passages: cited } : undefined;
+    : !searched && cited.length ? { by: 'coach', queries: [], searches: 0, sources: cited, leftOut: [], passages: withDb(retained)! } : undefined;
   return { ok: true, answer: { shown, tier, model: brain.model, sheet, slips: g.slips.map((s) => s.id), retried: g.retried, fellBack: g.fellBack, usd, ms, ...(webOut ? { web: webOut } : {}) } };
 }
 

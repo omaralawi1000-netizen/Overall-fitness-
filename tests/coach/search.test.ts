@@ -594,10 +594,13 @@ describe('a search turn through the send path', () => {
     });
     if (!r.ok) throw new Error(r.error);
     // the new page is [2], after the kept [1], in what the Coach reads
-    expect(r.answer.web?.passages.map((p) => [p.n, p.url])).toEqual([[2, 'https://pb.dk']]);
+    expect(r.answer.web?.passages.map((p) => [p.n, p.url])).toEqual([[1, 'https://www.arla.dk/skyr'], [2, 'https://pb.dk']]);
     expect(r.answer.shown.text).toMatch(/61 kcal and 10 g protein/);
     expect(r.answer.shown.text).toMatch(/637 kcal/);
     expect(r.answer.web?.sources.map((p) => p.url)).toEqual(['https://pb.dk', 'https://www.arla.dk/skyr']);
+    // More checks against the same pool, so the skyr figures stay there too (Codex round 36)
+    const m = await more(talk, r.answer, { ask: async () => ({ reply: { say: 'Skyr has 61 kcal and 10 g protein per 100 g, peanut butter 637 kcal and 25 g protein.', actions: [] }, usd: 0.01, ms: 5 }), lang: 'en' });
+    expect(m.reply?.say).toMatch(/61 kcal and 10 g protein/);
   });
 
   it('a follow-up that names a kept source shows its link, with no new search (Codex, PR #176)', async () => {
