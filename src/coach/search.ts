@@ -447,6 +447,10 @@ function withBases(t: string): (ReturnType<typeof measured>[number] & { bases: n
     // a table row takes the basis of the heading above it, not every heading on the page: "per 100 g" rows can't be read
     // as the "per 200 g serving" rows further down (Codex, PR #176). A heading line with two columns keeps both.
     const above = weights.filter((w) => isPer(w) && w.at < x.at).at(-1);
+    // a serving heading between that weight heading and this row starts a new section: "Nutrition per 2 pieces" rows
+    // never inherit the "per 100 g" above them (Codex round 40)
+    const servingAfter = above && [...t.slice(lineOf(above.at)[1], lineOf(x.at)[0] + 1).matchAll(SERVING)].length > 0;
+    if (servingAfter) return { ...x, bases: [], units: [], perWeight: false };
     if (above) {
       const [s0, s1] = lineOf(above.at);
       const hs = weights.filter((w) => isPer(w) && w.at > s0 && w.at < s1);

@@ -187,6 +187,11 @@ describe('every web figure is checked against the passages', () => {
     const twoPw = { said: '', sheet: [], passages: [{ n: 1, url: 'a', title: '', text: 'Two pieces (60 g) give 45 kcal and 3 g protein per 30 g.' }] };
     expect(logBacked({ kcal: 45, protein: 3, amount: 1, unit: 'piece' }, twoPw)).toBe(true);
     expect(logBacked({ kcal: 90, protein: 6, amount: 1, unit: 'piece' }, twoPw)).toBe(false);
+    // a later serving section never inherits the weight heading above it (Codex round 40)
+    const sections = { said: '', sheet: [], passages: [{ n: 1, url: 'a', title: '', text: 'Nutrition per 100 g\nEnergy: 300 kcal\nProtein: 20 g\nNutrition per 2 pieces\nEnergy: 120 kcal\nProtein: 8 g' }] };
+    expect(logBacked({ kcal: 120, protein: 8, amount: 100, unit: 'g' }, sections)).toBe(false);
+    expect(logBacked({ kcal: 300, protein: 20, amount: 100, unit: 'g' }, sections)).toBe(true);
+    expect(logBacked({ kcal: 60, protein: 4, amount: 1, unit: 'piece' }, sections)).toBe(true);
     // energy given only in kJ backs the kcal worked out from it (Codex round 28)
     const kj = { said: '', sheet: [], passages: [{ n: 1, url: 'a', title: '', text: 'Skyr: 255 kJ and 10 g protein per 100 g.' }] };
     expect(logBacked({ kcal: 61, protein: 10, amount: 100, unit: 'g' }, kj)).toBe(true);
