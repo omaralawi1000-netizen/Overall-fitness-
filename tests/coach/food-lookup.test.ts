@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { asksFoodFigures, foodNameFrom, renderFoods, type FoodFact } from '../../src/coach/food-lookup';
 import { lookupFoods } from '../../src/food/for-coach';
 import { searchOnline } from '../../src/food/online';
@@ -197,5 +197,26 @@ describe('Codex round 22: names with digits or "bar" stay whole', () => {
   it('keeps "bar" when it names the food, drops it as an amount', () => {
     expect(foodNameFrom('How many calories in a protein bar?')).toBe('protein bar');
     expect(foodNameFrom('How many calories in a bar of Marabou milk chocolate?')).toBe('Marabou milk chocolate');
+  });
+});
+
+describe('Codex round 32: a fat percentage', () => {
+  it('a fat percentage he names must fit the food (Codex round 32)', async () => {
+    const none = (async () => { throw new Error('no network in this test'); }) as unknown as typeof fetch;
+    // letmælk has 1.6 g fat: never the answer for 0.5 % milk; 10 % and 2 % Greek yoghurts never for 0 %
+    for (const q of ['milk 0.5%', 'mælk 0,5%', 'Greek yogurt 0%', 'milk 3.5%'])
+      for (const f of await lookupFoods(q, { fetch: none })) expect(f.per100.fat, `${q}: ${f.name}`).toBeLessThanOrEqual(Number(q.match(/[\d.,]+(?=%)/)![0].replace(',', '.')) + 0.6);
+    expect((await lookupFoods('mælk 1,5%', { fetch: none }))[0]).toMatchObject({ per100: { fat: 1.6 } });
+    expect((await lookupFoods('skyr 0%', { fetch: none }))[0]).toMatchObject({ per100: { fat: 0.2 } });
+    // a cocoa percentage is not fat: Lindt 70 % is still found
+    expect((await lookupFoods('Lindt 70%', { fetch: none }))[0]).toMatchObject({ brand: 'Lindt', name: 'Lindt Excellence 70% Cocoa' });
+    // online too: a 10 % yoghurt is no answer for 0 %
+    const off = (async () => ({ status: 200, json: async () => ({ hits: [
+      { code: '1', product_name: 'Greek yoghurt 10%', brands: 'x', nutriments: { 'energy-kcal_100g': 132, proteins_100g: 4, fat_100g: 10 } },
+      { code: '2', product_name: 'Greek yoghurt', brands: 'x', nutriments: { 'energy-kcal_100g': 54, proteins_100g: 10, fat_100g: 0.2 } },
+    ] }) })) as unknown as typeof fetch;
+    vi.resetModules(); // a fresh Open Food Facts minute limit: the tests above used it up
+    const again = (await import('../../src/food/for-coach')).lookupFoods;
+    expect((await again('Greek yoghurt 0%', { fetch: off })).map((f) => f.per100.fat)).toEqual([0.2]);
   });
 });

@@ -4,7 +4,7 @@
  * only when a food question comes, since the database is large.
  */
 import type { FoodFact } from '../coach/food-lookup';
-import { searchFoods } from './search';
+import { fatFits, saidFat, searchFoods } from './search';
 import { searchOnline } from './online';
 import type { Food } from './types';
 import { sfold, tokens } from '../engine/parse/words';
@@ -28,6 +28,24 @@ function offline(name: string) {
   return (real.length ? real : hits).filter((h, _i, all) => h.score >= all[0].score - 0.1).slice(0, 4);
 }
 
+/**
+ * A fat percentage he named must fit the food (Codex, PR #176): "milk 0.5%" is never letmælk with 1.6 g fat, "Greek
+ * yogurt 0%" never a 10 % one. A percentage in the food's name decides; else its fat per 100 g must be near it. Only for
+ * fat-like percentages (30 or less, or with "fat"/"fedt"), so "Lindt 70%" (cocoa) is left alone.
+ */
+function fatSaid(asked: string): number | undefined {
+  const p = saidFat(asked);
+  return p === undefined || (p > 30 && !/fat|fedt/i.test(asked)) ? undefined : p;
+}
+function fatOk(asked: string, f: Food): boolean {
+  const p = fatSaid(asked);
+  if (p === undefined) return true;
+  const named = fatFits(f.name, p);
+  if (named !== undefined) return named;
+  const g = f.per100.fat;
+  return g !== undefined && Math.abs(g - p) <= 0.5 + p * 0.15;
+}
+
 export async function lookupFoods(name: string, o: { fetch?: typeof fetch; timeoutMs?: number; offlineOnly?: boolean } = {}): Promise<FoodFact[]> {
   // "Arla Skyr naturel" finds nothing sure but "Arla Skyr" does: drop a last word at a time, keeping two. A dropped word
   // must be plain ("naturel") or in the food found: "peanut butter powdered" is never plain peanut butter, it goes online
@@ -35,7 +53,7 @@ export async function lookupFoods(name: string, o: { fetch?: typeof fetch; timeo
   const words = name.split(' ');
   for (let k = words.length; k >= Math.min(2, words.length); k--) {
     const dropped = words.slice(k).flatMap((w) => tokens(w));
-    const pick = offline(words.slice(0, k).join(' ')).filter((h) => {
+    const pick = offline(words.slice(0, k).join(' ')).filter((h) => fatOk(name, h.food)).filter((h) => {
       const have = tokens(`${h.food.brand ?? ''} ${h.food.name} ${h.food.nameEn ?? ''}`);
       return dropped.every((t) => PLAIN.test(t) || have.some((x) => x.startsWith(t) || (x.length >= 4 && t.startsWith(x))));
     });
@@ -45,6 +63,8 @@ export async function lookupFoods(name: string, o: { fetch?: typeof fetch; timeo
   if (o.offlineOnly) return [];
   // online: only products whose name and brand hold every word he used that changes the food
   const want = tokens(name);
+  // a fat percentage is checked against the product's fat (fatOk), so its name need not repeat "0%"
+  const fat = fatSaid(name) !== undefined;
   // a stalled Open Food Facts is a miss after 4 s, so the turn goes on to the web instead of hanging (Codex, PR #176)
   const ms = o.timeoutMs ?? 4000;
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -57,7 +77,7 @@ export async function lookupFoods(name: string, o: { fetch?: typeof fetch; timeo
     const have = new Set(tokens(`${f.brand ?? ''} ${f.name} ${f.nameEn ?? ''}`));
     // every word he used that changes the food must be in the product ("vegan chicken nuggets" is never plain chicken
     // nuggets; Codex, PR #176); plain words may be missing
-    return f.per100.kcal !== undefined && want.filter((t) => !PLAIN.test(t)).every((t) => have.has(t) || [...have].some((h) => h.startsWith(sfold(t))));
+    return f.per100.kcal !== undefined && fatOk(name, f) && want.filter((t) => !PLAIN.test(t) && !(fat && /%$/.test(t))).every((t) => have.has(t) || [...have].some((h) => h.startsWith(sfold(t))));
   });
   return fits.slice(0, 3).map((f) => fact(f, 'Open Food Facts, online'));
 }
