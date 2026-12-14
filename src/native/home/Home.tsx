@@ -139,8 +139,13 @@ export function Home() {
     const f: Flight = { from: place, start: Date.now() };
     flight.current = f;
     setFlying(true);
-    // the melt names the place it waits for; the next one after that isn't wanted any more
-    setTimeout(() => { placesRef.current?.fly(); placesRef.current?.next(false); }, 250);
+    // the melt names the place it waits for; the next one after that isn't wanted any more. The page waits for that
+    // place only as long as is left of the flight's wait (timers can come late, after the app was away)
+    setTimeout(() => {
+      const left = FLY_WAIT_MS - (Date.now() - f.start - 250);
+      if (flight.current === f && left > 0) placesRef.current?.fly(left);
+      placesRef.current?.next(false);
+    }, 250);
     // only if the page never says the place changed (the next place didn't load in time): after the page's longest wait,
     // the melt and a margin, and only for this flight
     setTimeout(() => { if (flight.current === f) land(f.landed ?? place); }, 250 + FLY_WAIT_MS + MELT_MS + 1000);
@@ -252,10 +257,13 @@ function Page({ shown, undoKind, lang, world, clock, ms, flying, placesRef, onPl
   const [up, setUp] = useState(false);
   const [failed, setFailed] = useState(false);
   // a page that never lights (no WebGL on this phone) falls back to the still picture, so the ink always has its sky
-  // (10 s counted only while the home is in front and the app open: under a tab or away the page waits on purpose)
+  // (10 s counted only while the home is in front and the app open: under a tab, the Coach, the open workout or away the
+  // page waits on purpose)
+  const covered = usePictureCovered();
+  const seen = onHome && !covered;
   const unlit = useRef(0);
   useEffect(() => {
-    if (up || failed || !onHome) return;
+    if (up || failed || !seen) return;
     // counted in milliseconds of the app being open (a steady clock, so a phone clock correction can't jump it): from the later of the last tick and the app's return
     let last = performance.now();
     let since: number | null = AppState.currentState === 'active' ? last : null;
@@ -267,7 +275,7 @@ function Page({ shown, undoKind, lang, world, clock, ms, flying, placesRef, onPl
       if (unlit.current >= 10000) setFailed(true);
     }, 1000);
     return () => { clearInterval(t); sub.remove(); };
-  }, [up, failed, onHome]);
+  }, [up, failed, seen]);
   const hourAt = (t: number) => { if (clock) return hourOf(clock, t); const d = new Date(t); return d.getHours() + d.getMinutes() / 60; };
   const hour = hourAt(ms);
   // before the page has measured its own contrast: day glass from 8 to 16, smoked otherwise
@@ -286,12 +294,17 @@ function Page({ shown, undoKind, lang, world, clock, ms, flying, placesRef, onPl
   // so the result names the place the page lands on); coming back, it holds still while what covered it moves away,
   // and starts drawing after, so that motion runs at the screen's full rate (measured 14 Dec: with the picture drawing,
   // only 4 in 10 frames of the home's motion were on time at 120 Hz; with it still, all but a few)
-  const covered = usePictureCovered();
-  const seen = onHome && !covered;
+  // (after a melt under a cover, the picture draws a second more, so the page has drawn the new place before it stops)
+  const wasFlying = useRef(false);
   useEffect(() => {
     const p = placesRef.current;
+    const after = wasFlying.current && !flying;
+    wasFlying.current = flying;
     if (seen) p?.hold(HOLD_MS); // held first, so no frame starts between the two
-    p?.pause(!seen && !flying);
+    if (seen || flying) { p?.pause(false); return; }
+    if (!after) { p?.pause(true); return; }
+    const t = setTimeout(() => p?.pause(true), 1000);
+    return () => clearTimeout(t);
   }, [seen, flying, placesRef]);
   // on his data the page keeps its own place and the real clock; the sample day sets both
   const minute = clock ? Math.floor(minutes(clock, ms)) : -1;

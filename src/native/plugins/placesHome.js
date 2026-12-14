@@ -1065,7 +1065,7 @@ window.__melt = async (ms, wait) => {
   // a shader compile that held the page past the deadline counts as late too: the home has landed without it by then
   flyPending = false; window.__avenMeltTo = null;
   if (!ok || (wait && performance.now() - t0 > wait)) return false;
-  if (window.__avenBusy) window.__avenBusy(ms + 500);   // the melt is drawn at the screen's full rate
+  if (window.__avenBusy) window.__avenBusy(ms * 0.85 + 6000);   // the melt and the pulse after it, at the screen's full rate
   state.fly = { start: performance.now(), to, ms };
   state.pulseStart = performance.now() + ms * 0.85;
   state.clearUntil = performance.now() + 45000;   // after a workout the weather breaks for you

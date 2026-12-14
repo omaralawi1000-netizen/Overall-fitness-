@@ -35,8 +35,8 @@ export interface PlacesHandle {
   /** Which place (by its prefix, e.g. 'ba', 'ci'), which hour to draw (decimal hours; null = the real clock), and where
    *  on Earth its sun stands (latitude and longitude). */
   scene: (s: { place?: string; hour?: number | null; lat?: number; lon?: number }) => void;
-  /** Melt to the journey's next place in MELT_MS, as finishing a workout does. */
-  fly: () => void;
+  /** Melt to the journey's next place in MELT_MS, as finishing a workout does, once it has loaded (at most `wait` ms). */
+  fly: (wait: number) => void;
   /** One place on or back. */
   step: (by: 1 | -1) => void;
   /** Stop or restart the page's drawing (stopped while a tab covers the home). */
@@ -151,9 +151,14 @@ export const pictureCover = (name: string, on: boolean) => {
   coverSeen.forEach((l) => l());
 };
 export const usePictureCovered = () => useSyncExternalStore((l) => { coverSeen.add(l); return () => coverSeen.delete(l); }, () => covers.size > 0);
-/** A finger anywhere on the app (App.tsx, the tab bar's drag): the home holds its picture still while it is down. */
+/** A finger anywhere on the app (App.tsx) or dragging the tab bar: the home holds its picture still while any is down
+ *  (the drag is told apart, since the gesture taking over cancels the app's own touch while the finger stays down). */
 let onTouch: ((down: boolean) => void) | null = null;
-export const pictureTouch = (down: boolean) => onTouch?.(down);
+const fingers = new Set<string>();
+export const pictureTouch = (from: 'app' | 'tabs', down: boolean) => {
+  if (down) fingers.add(from); else fingers.delete(from);
+  onTouch?.(fingers.size > 0);
+};
 export const listenPictureTouch = (f: ((down: boolean) => void) | null) => { onTouch = f; };
 
 const busy = (ms: number) => `window.__avenBusy && window.__avenBusy(${ms});`;
@@ -178,7 +183,7 @@ export const Places = forwardRef<PlacesHandle, {
       frost: (y) => change('frost', `window.__frost && window.__frost(${y == null ? 'null' : y});`),
       scene: (s) => change(`scene:${Object.keys(s).sort().join()}`, `window.__scene && window.__scene(${JSON.stringify(s)});`),
       // the page draws the melt at full rate once the next place is ready (it calls __avenBusy itself)
-      fly: () => run(`window.__melt(${MELT_MS}, ${FLY_WAIT_MS});`),
+      fly: (wait) => run(`window.__melt(${MELT_MS}, ${Math.round(wait)});`),
       step: (by) => run(`${busy(BUSY_MS)} window.__step && window.__step(${by});`),
       pause: (p) => {
         paused.current = p;
