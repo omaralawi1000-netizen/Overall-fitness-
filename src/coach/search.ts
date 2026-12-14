@@ -357,7 +357,13 @@ export function unsupportedNumbers(answer: string, o: { passages: Passage[]; sai
     const own = text.slice(...sentence(x.at));
     const base = [...pass.filter((b) => backs(b.kind, x.kind, true)), ...energy, ...[...sheet, ...saidNums.filter((b) => (b.kind !== 'bare' || x.kind === 'bare' || !b.counted.length || mentions(own, b.counted)) && (!('at' in b) || b.kind !== 'weight' || x.amount || mentions(own, weighs(b as { at: number; n: number }))))].map((b) => ({ ...b, bases, units: baseUnits, serves: [] as number[] }))]
       .filter((b) => backs(b.kind, x.kind) && !(x.kind === 'weight' && measures(b) && b.vol !== x.vol)).map((b) => ({ ...b, v: inGrams(b) }));
-    const scaled = base.flatMap((b) => [...b.serves.map((c) => b.v / c), ...countsFor(x.at, 'src' in b && typeof b.src === 'string' ? b.src : '').flatMap(({ k, u }) => [...(u === 'any' ? [b.v * k, b.v / k, ...b.serves.map((c) => (b.v / c) * k)] : []), ...b.bases.flatMap((w, i) => (fits(b.units[i] ?? 'any', u) ? [(b.v * k) / w] : []))])]);
+    // a figure for several pieces divides to one piece only where the sentence counts no other number of them: "Two eggs
+    // contain 72 kcal" from 144 kcal per two eggs is wrong; "one egg has 72 kcal" is sound; and a figure the source gives
+    // for a count of pieces scales by the answer's count only through one piece, never times or over it whole (Codex round 90)
+    const [ca, cb] = sentence(x.at);
+    const onePiece = (src: string) => /(?<![\p{L}\d])(?:one|each|per|en|et|hver|1)\s+\p{L}/iu.test(text.slice(ca, cb))
+      || !mine.some((m) => m.at >= ca && m.at < cb && m.k !== 1 && (!m.of || mentions(src, m.of)));
+    const scaled = base.flatMap((b) => [...(onePiece('src' in b && typeof b.src === 'string' ? b.src : '') ? b.serves.map((c) => b.v / c) : []), ...countsFor(x.at, 'src' in b && typeof b.src === 'string' ? b.src : '').flatMap(({ k, u }) => [...(u === 'any' ? (b.serves.length ? b.serves.map((c) => (b.v / c) * k) : [b.v * k, b.v / k]) : []), ...b.bases.flatMap((w, i) => (fits(b.units[i] ?? 'any', u) ? [(b.v * k) / w] : []))])]);
     // a weight matches within the precision it is written to, never by rounding to hundredths of a gram: 4000 µg is no
     // 10 µg (Codex round 65)
     const same = (v: number) => (x.kind === 'weight' || ((x.kind === 'kj' || x.kind === 'kcal') && !Number.isInteger(v)) ? Math.abs(v - xv) <= xstep / 2 + 1e-12 : r(v) === r(xv));

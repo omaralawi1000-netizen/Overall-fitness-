@@ -1535,3 +1535,14 @@ describe('Codex round 89', () => {
     expect(unsupportedNumbers('Take 2 g of caffeine daily [1].', { said: 'Look up the caffeine maintenance dose.', sheet: [], passages: p })).toEqual([2]);
   });
 });
+
+describe('Codex round 90', () => {
+  it('a figure for several pieces divides to one piece only for one piece', () => {
+    const t = { said: '', sheet: [], passages: [{ n: 1, url: 'a', title: '', text: 'Two eggs contain 144 kcal and 12 g protein.' }] };
+    expect(unsupportedNumbers('Two eggs contain 72 kcal and 6 g protein [1].', t).sort()).toEqual([6, 72]);
+    expect(unsupportedNumbers('Two eggs contain 144 kcal and 12 g protein [1].', t)).toEqual([]);
+    expect(unsupportedNumbers('One egg has 72 kcal and 6 g protein [1].', t)).toEqual([]);
+    expect(unsupportedNumbers('Two eggs have 144 kcal, so one egg has 72 kcal [1].', t)).toEqual([]);
+    expect(unsupportedNumbers('Three eggs have 216 kcal [1].', t)).toEqual([]);
+  });
+});
