@@ -1087,3 +1087,11 @@ describe('Codex round 54', () => {
     expect(logBacked({ kcal: 61, protein: 10, amount: 100, unit: 'g', food: 'skyr' }, t)).toBe(true);
   });
 });
+
+describe('Codex round 55', () => {
+  it('a weighed serving converts to grams in the answer too', () => {
+    const t = { said: 'How much is 100 g of egg?', sheet: [], passages: [{ n: 1, url: 'a', title: '', text: 'One egg (50 g) contains 72 kcal and 6 g protein.' }] };
+    expect(unsupportedNumbers('100 g of egg has 144 kcal and 12 g protein [1].', t)).toEqual([]);
+    expect(unsupportedNumbers('100 g of egg has 160 kcal and 15 g protein [1].', t)).toEqual([160, 15]);
+  });
+});

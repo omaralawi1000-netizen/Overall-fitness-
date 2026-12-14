@@ -212,7 +212,17 @@ export function unsupportedNumbers(answer: string, o: { passages: Passage[]; sai
   // with each figure the count of pieces or portions its source gives it for ("per 2 pieces"), so "one piece has 62 kcal"
   // from 124 kcal per 2 pieces is sound arithmetic, as logBacked already takes it (Codex round 47)
   // each in its own table column: "per 2 pieces | per 1 piece" never halves the 1-piece column (Codex round 51)
-  const pass = o.passages.flatMap((p) => { const ws = withBases(p.text); return ws.map((x) => ({ ...x, serves: (['piece', 'portion'] as const).map((u) => servingsAt(p.text, x.at, u, columnAt(p.text, ws, x))).filter((c): c is number => typeof c === 'number' && c > 1) })); });
+// and a serving with its weight ("One egg (50 g) contains 72 kcal") is a weight basis too: 100 g of egg is 144 kcal, as
+  // logBacked already takes it (Codex round 55)
+  const pass = o.passages.flatMap((p) => {
+    const ws = withBases(p.text);
+    return ws.map((x) => {
+      const col = columnAt(p.text, ws, x);
+      const units = (['piece', 'portion'] as const).map((u) => ({ c: servingsAt(p.text, x.at, u, col), w: servingWeight(p.text, x.at, u, col) }));
+      const weighed = units.flatMap(({ c, w }) => (typeof c === 'number' && c > 0 && w ? [c * w.g] : []));
+      return { ...x, bases: [...x.bases, ...weighed], serves: units.map(({ c }) => c).filter((c): c is number => typeof c === 'number' && c > 1) };
+    });
+  });
   const saidNums = [...measured(o.said), ...wordNumbers(o.said).map((n) => ({ n, v: n, kind: 'bare' as Kind }))];
   const sheet = o.sheet.map((n) => ({ n, v: n, kind: 'bare' as Kind }));
   const said = saidNums.map((x) => x.n);
