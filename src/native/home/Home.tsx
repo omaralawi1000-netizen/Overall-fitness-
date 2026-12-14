@@ -208,8 +208,16 @@ function Page({ shown, undoKind, lang, world, clock, ms, flying, placesRef, onPl
   const [up, setUp] = useState(false);
   const [failed, setFailed] = useState(false);
   // a page that never lights (no WebGL on this phone) falls back to the still picture, so the ink always has its sky
-  // (counted only while the home is in front: under a tab the page is paused on purpose)
-  useEffect(() => { if (up || failed || !onHome) return; const t = setTimeout(() => setFailed(true), 10000); return () => clearTimeout(t); }, [up, failed, onHome]);
+  // (10 s counted only while the home is in front and the app open: under a tab or away the page waits on purpose)
+  const unlit = useRef(0);
+  useEffect(() => {
+    if (up || failed || !onHome) return;
+    const t = setInterval(() => {
+      if (AppState.currentState !== 'active') return;
+      if (++unlit.current >= 10) setFailed(true);
+    }, 1000);
+    return () => clearInterval(t);
+  }, [up, failed, onHome]);
   const hour = hourOf(clock, ms);
   // before the page has measured its own contrast: day glass from 8 to 16, smoked otherwise
   const [pageTone, setPageTone] = useState<Tone | null>(null);
