@@ -241,11 +241,13 @@ async function clientRoute(k, q, shared) {
   while (r.stop === 'tool_use' && r.tool) {
     const query = String(r.tool.input?.query ?? '').slice(0, 200);
     queries.push(query);
-    const tf = Date.now();
+    // the search's own charge (Brave, Gemini) is part of this route's turn cost, like Claude's server search (Codex, PR #176)
+    const tf = Date.now(), beforeFind = spent;
     let ps = [];
     let err = '';
     try { ps = await FIND[k](query, langOf(q.text), q.text, r.tool.input?.fresh === true); } catch (e) { err = String(e.message ?? e); if (/hard stop/.test(err)) throw e; errors.push(err); }
     findMs += Date.now() - tf;
+    usd += spent - beforeFind;
     searches++;
     const start = passages.length;
     passages.push(...ps);

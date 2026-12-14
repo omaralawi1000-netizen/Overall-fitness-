@@ -231,7 +231,12 @@ export function unsupportedNumbers(answer: string, o: { passages: Passage[]; sai
  * cups and other units keep the answer check (unsupportedNumbers).
  */
 export function logBacked(a: { kcal: number; protein: number; amount: number; unit: string }, o: { passages: Passage[]; said: string; sheet: number[] }): boolean {
-  if (!/^(?:g|ml)$/.test(a.unit)) return !unsupportedNumbers(`${a.kcal} kcal and ${a.protein} g protein in ${a.amount} ${a.unit}`, o).some((n) => n === a.kcal || n === a.protein);
+  // pieces, cups and portions keep the answer check, but per source too: one page (or his words) backs both figures
+  if (!/^(?:g|ml)$/.test(a.unit)) {
+    const line = `${a.kcal} kcal and ${a.protein} g protein in ${a.amount} ${a.unit}`;
+    const backedBy = (passages: Passage[]) => !unsupportedNumbers(line, { ...o, passages }).some((n) => n === a.kcal || n === a.protein);
+    return backedBy([]) || o.passages.some((p) => backedBy([p]));
+  }
   // each passage figure scales from the weight it is given for (withBases), so a "500 g pot" can't stand in for "per 100 g";
   // calories and protein must come from one source (or his own words), so two foods' figures can't make up a third
   // (Codex, PR #176: skyr's 10 g protein with peanut butter's 637 kcal)

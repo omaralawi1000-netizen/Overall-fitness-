@@ -538,12 +538,14 @@ passages in his turn, as the app does; Claude's own search plain and with thinki
 
 | Route | First words of the answer | Whole | Cost a search turn |
 |---|---|---|---|
-| a2: Brave as built | 2.7 s | 6.6 s | $0.021 |
-| e: Brave deep budget | 2.8 s | 6.7 s | $0.042 |
-| b2: Brave + 2 full pages | 3.1 s | 7.1 s | $0.022 |
+| a2: Brave as built | 2.7 s | 6.6 s | $0.026 |
+| e: Brave deep budget | 2.8 s | 6.7 s | $0.047 |
+| b2: Brave + 2 full pages | 3.1 s | 7.1 s | $0.028 |
 | c: Claude's own search | 5.8 s (all at once) | 5.8 s | $0.046 |
 | c2: same, thinking off | 6.3 s (all at once; a "Let me check..." line at 0.7 s) | 6.4 s | $0.046 |
 | d: Gemini search + Sonnet | not run yet (see below) | | |
+
+Brave costs include Brave's own $0.005 a request. The harness left it out of the Brave routes until Codex caught it (14 Dec); the numbers here add it back (route cost + $0.005 per search). Claude's own search always included its $0.01.
 
 - **When to search: right 23 of 23 in run 1 and 12 of 12 here, on every route.**
 - **Speed:** the Brave routes start the answer in under 3 s and write it as it comes. Claude's own search gives the whole
@@ -562,11 +564,11 @@ passages in his turn, as the app does; Claude's own search plain and with thinki
   `fresh2/` ($0.36 + $0.08): squat record 341 kg (2024) → 355.5 kg (2025), then 356 kg (Jan 2026, with its date);
   WADA 2026 list → the 2027 list (approved Sept 2026, in force 1 Jan 2027); "next DM" → says the 2026 DM was 7-8 Nov and
   no 2027 date is out; Worlds 2027, gym price and creatine unchanged or better. Same speed (first words 2.7 s vs 3.2 s)
-  and cost ($0.022 vs $0.020). The web Coach page's relay drops `freshness` until it is redeployed (`deploy.bat`, needs
+  and cost (about $0.027 vs $0.025 with Brave's charge; f sometimes makes a second Brave request). The web Coach page's relay drops `freshness` until it is redeployed (`deploy.bat`, needs
   his double-click: wrangler isn't on the PC); dates and the second pass work without it.
 - **Verdict (Claude, 8/10), provisional until Google is tested:** Brave stays the one route; research questions get the
   `deep` pass (the Coach marks it, or his words ask for research, studies or evidence). Full pages (b) are dropped: slower
-  and not better. Claude's own search stays dropped: twice the cost, slower first words, numbers that can't be checked.
+  and not better. Claude's own search stays dropped: nearly twice the cost, slower first words, numbers that can't be checked.
 - **Gemini, two steps on the PC:** (1) double-click `tools/coach/gemini-key.bat` and paste a Gemini key from a project
   that has credit (the one on the PC answered 402, "prepayment credits are depleted"); (2) double-click
   `tools/coach/gemini-test.bat` (12 questions next to a2, about $0.40, hard stop $0.60; results in `gemini/`). If Gemini
