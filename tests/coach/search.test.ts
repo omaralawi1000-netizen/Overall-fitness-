@@ -1263,3 +1263,16 @@ describe('Codex round 68', () => {
     expect(unsupportedNumbers('Take 10 µg of vitamin D with breakfast at 07.30 [1].', t)).toEqual([]);
   });
 });
+
+describe('Codex round 69', () => {
+  it('mcg, ug and μg are micrograms', () => {
+    const t = { said: '', sheet: [], passages: [{ n: 1, url: 'a', title: '', text: 'Vitamin D dose: 10 µg per day.' }] };
+    expect(unsupportedNumbers('Take 2000 mcg of vitamin D daily [1].', t)).toEqual([2000]);
+    expect(unsupportedNumbers('Take 2000 ug of vitamin D daily [1].', t)).toEqual([2000]);
+    expect(unsupportedNumbers('Take 10 mcg of vitamin D daily [1].', t)).toEqual([]);
+    expect(unsupportedNumbers('Take 10 μg of vitamin D daily [1].', t)).toEqual([]);
+    const m = { said: '', sheet: [], passages: [{ n: 1, url: 'a', title: '', text: 'Vitamin D dose: 10 mcg per day.' }] };
+    expect(unsupportedNumbers('Take 0.01 mg of vitamin D daily [1].', m)).toEqual([]);
+    expect(unsupportedNumbers('Take 10 mg of vitamin D daily [1].', m)).toEqual([10]);
+  });
+});

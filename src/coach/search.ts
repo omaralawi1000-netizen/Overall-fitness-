@@ -202,7 +202,7 @@ export function unsupportedNumbers(answer: string, o: { passages: Passage[]; sai
   const undated = datesIn(answer).filter((d) => known.some((k) => k.m === d.m && k.d === d.d && (!k.y || !d.y || k.y === d.y)))
     .reduceRight((t, d) => t.slice(0, d.at) + ' '.repeat(d.len) + t.slice(d.at + d.len), answer);
   // a clock time ("at 7.30") is no figure, but a measurement in any unit stays: "50.00 mg" is a dose (Codex round 68)
-  const text = undated.replace(/\[\d{1,3}\]/g, ' ').replace(/(?<![\d.,])\d{1,2}[:.]\d{2}(?![\d.,]*\d)(?!\s*(?:mg|µg|mcg|g|grams?|ml|dl|cl|l|kg|kilos?|kcal|kj|kalorie\w*|calories|liters?|litres?|%)(?!\p{L}))/gu, ' ');
+  const text = undated.replace(/\[\d{1,3}\]/g, ' ').replace(/(?<![\d.,])\d{1,2}[:.]\d{2}(?![\d.,]*\d)(?!\s*(?:mg|µg|μg|mcg|ug|g|grams?|ml|dl|cl|l|kg|kilos?|kcal|kj|kalorie\w*|calories|liters?|litres?|%)(?!\p{L}))/gu, ' ');
   const wordNumbers = (s: string) => {
     const words = [...s.toLowerCase().matchAll(/\p{L}+|\d+/gu)].map((m) => m[0]);
     const danish = (s.toLowerCase().match(DANISH_WORDS) ?? []).length >= 2;
@@ -656,7 +656,7 @@ const unitOf = (w: { vol: boolean }): Unit => (w.vol ? 'ml' : 'g');
  *  "25 g." is not (Codex, PR #176) */
 /** a supplement or a daily dose is advice that needs a source, never a free amount: "Take 50 g of creatine daily" (Codex
  *  round 61) */
-const SUPPLEMENT = /^\s*(?:mg|µg|g|grams?|ml)\s+(?:(?:of|af)\s+)?(?:creatine|kreatin|caffeine|koffein|beta[\s-]?alanin\w*|citrullin\w*|vitamin\w*|omega|fish\s+oil|fiskeolie|magnesium|zinc|zink|iron|jern|calcium|kalk|melatonin|ashwagandha|electrolytes?|elektrolytter|sodium bicarbonate|natron|nitrate|nitrat|hmb|bcaa\w*|eaa\w*|glutamin\w*|leucin\w*|taurin\w*)(?![\p{L}])/iu;
+const SUPPLEMENT = /^\s*(?:mg|µg|μg|mcg|ug|g|grams?|ml)\s+(?:(?:of|af)\s+)?(?:creatine|kreatin|caffeine|koffein|beta[\s-]?alanin\w*|citrullin\w*|vitamin\w*|omega|fish\s+oil|fiskeolie|magnesium|zinc|zink|iron|jern|calcium|kalk|melatonin|ashwagandha|electrolytes?|elektrolytter|sodium bicarbonate|natron|nitrate|nitrat|hmb|bcaa\w*|eaa\w*|glutamin\w*|leucin\w*|taurin\w*)(?![\p{L}])/iu;
 // a dose, a supplement or "take": "Eat 100 g of oats a day" stays the Coach's own food suggestion
 const DOSE = /(?<![\p{L}])(?:doses?|dosis|dosering|supplement\w*|tilskud\w*|take|taking|tag)(?![\p{L}])/iu;
 const isDose = (t: string, at: number, after: string): boolean => {
@@ -674,7 +674,7 @@ function measured(t: string): { n: number; v: number; kind: Kind; grams: number;
     if (n === undefined) return [];
     const before = t.slice(Math.max(0, m.index! - 40), m.index!);
     const after = t.slice(m.index! + m[0].length);
-    const unit = /^\s*(?:mg|µg|g|gram\w*|ml|dl|l|kg)(?!\p{L})/iu.exec(after);
+    const unit = /^\s*(?:mg|µg|μg|mcg|ug|g|gram\w*|ml|dl|l|kg)(?!\p{L})/iu.exec(after);
     let label: RegExpExecArray | null = null;
     // in a table the row's label names the nutrient for every cell: "Protein | 10 g | 25 g" (Codex round 66)
     const rowLabel = () => {
@@ -692,7 +692,8 @@ function measured(t: string): { n: number; v: number; kind: Kind; grams: number;
               : (label = BASIS_BEFORE.test(before) ? null : NUTRIENT_BEFORE.exec(before)) ? `n:${nutrientName(label[0])}` : 'bare';
     const year = Number.isInteger(n) && n >= 1900 && n <= 2100 && kind === 'bare';
     // a weight in grams or ml whatever unit it came in, so "per 1 kg" scales from 1,000 g (Codex, PR #176)
-    const per = /^\s*(kg|l|dl|mg|µg)(?!\p{L})/iu.exec(after)?.[1].toLowerCase();
+    // "mcg", "ug" and the Greek μ are micrograms too (Codex round 69)
+    const per = /^\s*(kg|l|dl|mg|µg|μg|mcg|ug)(?!\p{L})/iu.exec(after)?.[1].toLowerCase().replace(/^(?:μg|mcg|ug)$/, 'µg');
     const grams = per === 'kg' || per === 'l' ? n * 1000 : per === 'dl' ? n * 100 : per === 'mg' ? n / 1000 : per === 'µg' ? n / 1e6 : n;
     // v is what figures are compared by: a nutrient in grams whatever unit it came in ("10000 mg protein" is 10 g; Codex,
     // PR #176), anything else as written
