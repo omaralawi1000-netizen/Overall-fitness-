@@ -257,7 +257,10 @@ export function logBacked(a: { kcal: number; protein: number; amount: number; un
       // a figure given for a piece or portion with no weight ("One egg contains 72 kcal") is no figure for grams
       // (Codex round 33)
       if (weighed) return (x.perWeight || servingsAt(text, x.at, 'piece') === undefined) && x.bases.some((b, i) => fitsUnit(x.units[i], a.unit) && close((x.v * a.amount) / b, value));
-      const count = servingsAt(text, x.at, a.unit);
+      // its column in a table row: the n-th figure of its kind sits under the heading's n-th serving (Codex round 37)
+      const [l0, l1] = [text.lastIndexOf('\n', x.at - 1), (text.indexOf('\n', x.at) + 1 || text.length + 1) - 1];
+      const col = [...new Set(pass.filter((y) => y.kind === x.kind && y.at > l0 && y.at < l1).map((y) => y.at))].indexOf(x.at);
+      const count = servingsAt(text, x.at, a.unit, col);
       if (count === null) return false;
       if (count) return close((x.v * a.amount) / count, value);
       if (x.perWeight) return pg !== undefined && x.bases.some((b, i) => fitsUnit(x.units[i], pgUnit) && close((x.v * a.amount * pg) / b, value));
@@ -304,7 +307,7 @@ const SERVING = new RegExp(`(?<![\\p{L}\\p{N}])(\\d+(?:[.,]\\d+)?|one|an?|two|th
  * A number: that many of the logged unit. null: the source names servings, but none in the logged unit (no match).
  * undefined: it names none.
  */
-function servingsAt(text: string, at: number, unit: string): number | null | undefined {
+function servingsAt(text: string, at: number, unit: string, col = 0): number | null | undefined {
   const start = Math.max(-1, ...[...text.slice(0, at).matchAll(/[!?\n]|\.(?!\d)/g)].map((m) => m.index!));
   const end = text.slice(at).search(/[!?\n]|\.(?!\d)/);
   const sentence = text.slice(start + 1, end < 0 ? text.length : at + end);
@@ -314,8 +317,11 @@ function servingsAt(text: string, at: number, unit: string): number | null | und
   const ms = found.length ? found : above ? [...above.matchAll(SERVING)] : [];
   if (!ms.length) return undefined;
   const want = new RegExp(`^(?:${unit === 'piece' ? PIECE_WORDS : PORTION_WORDS})$`, 'iu');
-  const m = ms.find((x) => want.test(x[2]));
-  if (!m) return null;
+  // a heading with several columns ("per 2 pieces | per 1 piece", "per 100 g | per 2 pieces"): the figure's own column
+  // decides, so the 1-piece column is never scaled as 2 (Codex round 37)
+  const cols = found.length || !above ? [] : [...ms.map((x) => ({ at: x.index!, m: x as RegExpMatchArray | undefined })), ...[...above.matchAll(/(?:per|pr\.?|pro|\/)\s*\d+(?:[.,]\d+)?\s*(?:g|ml)(?![\p{L}])/giu)].map((x) => ({ at: x.index!, m: undefined }))].sort((p, q) => p.at - q.at);
+  const m = cols.length > 1 ? cols[col]?.m : ms.find((x) => want.test(x[2]));
+  if (!m || !want.test(m[2])) return null;
   const n = COUNT_WORDS[m[1].toLowerCase()] ?? Number(m[1].replace(',', '.'));
   return n > 0 ? n : 1;
 }

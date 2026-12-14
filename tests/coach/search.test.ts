@@ -166,6 +166,15 @@ describe('every web figure is checked against the passages', () => {
     expect(logBacked({ kcal: 824, protein: 0, amount: 100, unit: 'ml' }, oil)).toBe(true);
     expect(logBacked({ kcal: 824, protein: 0, amount: 1, unit: 'portion' }, { ...oil, said: 'log one 100 g portion of olive oil' })).toBe(false);
     expect(logBacked({ kcal: 824, protein: 0, amount: 1, unit: 'portion' }, { ...oil, said: 'log one 100 ml portion of olive oil' })).toBe(true);
+    // several serving columns: each figure takes its own column's count (Codex round 37)
+    const cols = { said: '', sheet: [], passages: [{ n: 1, url: 'a', title: '', text: 'Nutrition per 2 pieces | per 1 piece\nEnergy | 124 kcal | 62 kcal\nProtein | 8 g protein | 4 g protein' }] };
+    expect(logBacked({ kcal: 31, protein: 2, amount: 1, unit: 'piece' }, cols)).toBe(false);
+    expect(logBacked({ kcal: 62, protein: 4, amount: 1, unit: 'piece' }, cols)).toBe(true);
+    expect(logBacked({ kcal: 124, protein: 8, amount: 2, unit: 'piece' }, cols)).toBe(true);
+    const mixed = { said: '', sheet: [], passages: [{ n: 1, url: 'a', title: '', text: 'Nutrition per 100 g | per 2 pieces\nEnergy | 250 kcal | 124 kcal\nProtein | 16 g protein | 8 g protein' }] };
+    expect(logBacked({ kcal: 125, protein: 8, amount: 1, unit: 'piece' }, mixed)).toBe(false);
+    expect(logBacked({ kcal: 62, protein: 4, amount: 1, unit: 'piece' }, mixed)).toBe(true);
+    expect(logBacked({ kcal: 250, protein: 16, amount: 100, unit: 'g' }, mixed)).toBe(true);
     // energy given only in kJ backs the kcal worked out from it (Codex round 28)
     const kj = { said: '', sheet: [], passages: [{ n: 1, url: 'a', title: '', text: 'Skyr: 255 kJ and 10 g protein per 100 g.' }] };
     expect(logBacked({ kcal: 61, protein: 10, amount: 100, unit: 'g' }, kj)).toBe(true);
