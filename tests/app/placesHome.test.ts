@@ -40,6 +40,7 @@ const STUB = [
   "  loadTex('sky_mw_eq.jpg', 'linear').then(t => { mwTex = t; }, () => {}); loadTex('sky_stars.png', 'nearest');",
   '  inkSunEl = sp.el;',
   'let orbitTex = null; let fixed = null;',
+  "  if (!mwTex) { try { mwTex = await loadTex('sky_mw_eq.jpg', 'linear'); } catch (e) {} }",
 ].join('\n');
 
 describe('places home patch', () => {
@@ -47,12 +48,13 @@ describe('places home patch', () => {
     const out = patchPlaces(STUB);
     expect(out).toContain('if (gap < 250 && !window.__avenSlow) {');
     expect(out).toContain('if (state.fly || window.__avenNext) want(dest)');
-    expect(out).toContain('keepOnly(window.__avenNext || flyPending || fixed ? [atNow, dest, drawnAt] : [atNow, drawnAt]);');
+    expect(out).toContain('keepOnly(window.__avenNext || fixed ? [atNow, dest, drawnAt] : window.__avenMeltTo != null ? [atNow, drawnAt, window.__avenMeltTo] : [atNow, drawnAt]);');
     expect(out).toContain('gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, gl.RED, gl.UNSIGNED_BYTE, img);');
     expect(out).toContain("else gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img);");
     expect(out).not.toContain("loadTex('sky_mw_eq.jpg', 'linear').then(t => { mwTex = t; }, () => {}); loadTex('sky_stars");
     expect(out).toContain('if (!fixed && sp.el < -10 && !mwTex && !mwLoading)');
-    expect(out).toContain('let mwLoading = false;');
+    expect(out).toContain('let mwLoading = null; const mwLoad = () =>');
+    expect(out).toContain('if (!mwTex) { try { await mwLoad(); } catch (e) {} }');
   });
 
   it('adds the number, the frost and their page API', () => {
@@ -117,7 +119,7 @@ describe('places home patch', () => {
 
   it("gives the home a 1.5 s melt and leaves the page's own flight as it was", () => {
     const out = patchPlaces(STUB);
-    expect(out).toContain('window.__melt = async ms =>');
+    expect(out).toContain('window.__melt = async (ms, wait) =>');
     expect(out).toContain('(state.fly.ms || FLIGHT_MS)');
     // a melt is only the melt: no climb (uFly), no orbit; a flight without ms keeps the page's own timing
     expect(out).toContain("f('uFly', meltOnly ? 0 : fly);");

@@ -38,6 +38,8 @@ import { FLY_WAIT_MS, MELT_MS, Places, type NumPart, type NumRect, type PlacesHa
 /** The frames are drawn on a 384 × 832 phone; the frost starts at these heights (DESIGN.md 9, the planned frames). */
 const FRAME_H = 832;
 const FROST = { pill: { light: 640, dark: 600 }, none: 90 };
+/** A workout's flight to the next place: where from, when it began, where the page says it landed. */
+interface Flight { from: string | null; start: number; landed?: string }
 /** How long the picture holds still after a touch or a return to the home, while the motion on top settles. */
 const HOLD_MS = 600;
 /** The ink over the place, and its glow of the opposite colour (DESIGN.md 4). */
@@ -122,7 +124,7 @@ export function Home() {
   }, []);
 
   const placesRef = useRef<PlacesHandle>(null);
-  const flight = useRef<{ from: string | null; start: number; landed?: string } | null>(null);
+  const flight = useRef<Flight | null>(null);
   const [place, setPlace] = useState<string | null>(null);
   const land = useCallback((name: string | null) => {
     if (!flight.current) return;
@@ -134,11 +136,13 @@ export function Home() {
   // A workout ends: the UI fades out (0.25 s), the place melts to the next one (1.5 s), then the result rises with the new
   // skyline and the line fades in (DESIGN.md 9.4).
   const startFlight = useCallback(() => {
-    flight.current = { from: place, start: Date.now() };
+    const f: Flight = { from: place, start: Date.now() };
+    flight.current = f;
     setFlying(true);
     setTimeout(() => placesRef.current?.fly(), 250);
-    // only if the page never says the place changed: after the longest wait for the next place, its melt and a margin
-    setTimeout(() => land(flight.current?.landed ?? place), 250 + FLY_WAIT_MS + MELT_MS + 1000);
+    // only if the page never says the place changed (the next place didn't load in time): after the page's longest wait,
+    // the melt and a margin, and only for this flight
+    setTimeout(() => { if (flight.current === f) land(f.landed ?? place); }, 250 + FLY_WAIT_MS + MELT_MS + 1000);
   }, [land, place]);
   const onPlace = useCallback((name: string) => {
     setPlace(name);
@@ -328,11 +332,11 @@ function Page({ shown, undoKind, lang, world, clock, ms, flying, placesRef, onPl
 
   // while a workout is on, the journey's next place is kept loaded, so finishing it melts there at once
   const inWorkout = !!shown.pill && 'workoutId' in shown.pill.cmd;
-  // (and a while after: the last set ends the workout a moment before the melt asks for the place)
+  // (and 2 s after: the last set ends the workout 0.25 s before the melt asks for the place, which the page then keeps)
   useEffect(() => {
     if (!up) return;
     if (inWorkout) { placesRef.current?.next(true); return; }
-    const t = setTimeout(() => placesRef.current?.next(false), 15000);
+    const t = setTimeout(() => placesRef.current?.next(false), 2000);
     return () => clearTimeout(t);
   }, [up, inWorkout, placesRef]);
 

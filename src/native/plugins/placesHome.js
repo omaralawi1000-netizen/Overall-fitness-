@@ -61,6 +61,7 @@ const ANCHORS = {
   keepNext: '  if (!state.fly) keepOnly([atNow, dest, drawnAt]);',
   upload: '      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img);',
   mwStart: "  loadTex('sky_mw_eq.jpg', 'linear').then(t => { mwTex = t; }, () => {}); ",
+  mwSet: "  if (!mwTex) { try { mwTex = await loadTex('sky_mw_eq.jpg', 'linear'); } catch (e) {} }",
   sunEl: '  inkSunEl = sp.el;',
   vars: 'let orbitTex = null; let fixed = null;',
 };
@@ -1050,15 +1051,18 @@ window.__scene = o => {
   if (N) { N.free = true; N.due = 0; N.fast = performance.now() + 1500; }   // a new scene: read at once, the ink chosen afresh
   return { at: state.at, place: PLACES[state.at || 0].name, prefix: PLACES[state.at || 0].prefix };
 };
-// \`__melt(ms)\`: a workout ended; the place melts to the next one of the journey in \`ms\` (the next place is loaded
-// first, as for the page's own flight). Resolves false when a flight is already on its way or the place won't load.
-window.__melt = async ms => {
+// \`__melt(ms, wait)\`: a workout ended; the place melts to the next one of the journey in \`ms\` (the next place is loaded
+// first, as for the page's own flight, for at most \`wait\` ms). Resolves false when a flight is already on its way or the
+// place won't load in time. While it waits, the place it waits for is kept (\`__avenMeltTo\`, read by the frame).
+window.__melt = async (ms, wait) => {
   if (state.fly || flyPending) return false;
   const to = ((state.at || 0) + 1) % PLACES.length;
   state.sessions++; state.week++; setFar();
-  flyPending = true;
-  try { await Promise.all([want(to), progsWait(progFor(PLACES[to], false), progFor(PLACES[to]))]); } catch (e) { flyPending = false; return false; }
-  flyPending = false;
+  flyPending = true; window.__avenMeltTo = to;
+  const late = new Promise((_, no) => setTimeout(no, wait || 1e9));
+  try { await Promise.race([Promise.all([want(to), progsWait(progFor(PLACES[to], false), progFor(PLACES[to]))]), late]); }
+  catch (e) { flyPending = false; window.__avenMeltTo = null; return false; }
+  flyPending = false; window.__avenMeltTo = null;
   state.fly = { start: performance.now(), to, ms };
   state.pulseStart = performance.now() + ms * 0.85;
   state.clearUntil = performance.now() + 45000;   // after a workout the weather breaks for you
@@ -1122,18 +1126,21 @@ function patchPlaces(html) {
     .replace(ANCHORS.gaps, () => '  if (gap < 250 && !window.__avenSlow) {')
     // memory (14 Dec): the next place of the journey is loaded only while a workout is on (the home sets __avenNext),
     // since only finishing one flies there (__melt still loads it first if it is not ready); otherwise it is freed, but
-    // never while a melt waits for it (flyPending) or in a test frame
+    // never while a melt waits for its place (__avenMeltTo) or in a test frame
     .replace(ANCHORS.wantNext, () => '  want(atNow).catch(() => {}); if (state.fly || window.__avenNext) want(dest).catch(() => {});')
-    .replace(ANCHORS.keepNext, () => '  if (!state.fly) keepOnly(window.__avenNext || flyPending || fixed ? [atNow, dest, drawnAt] : [atNow, drawnAt]);')
+    .replace(ANCHORS.keepNext, () => '  if (!state.fly) keepOnly(window.__avenNext || fixed ? [atNow, dest, drawnAt] : window.__avenMeltTo != null ? [atNow, drawnAt, window.__avenMeltTo] : [atNow, drawnAt]);')
     // each place's depth is read in one channel only (.r): kept as one channel, a quarter of the memory
     .replace(ANCHORS.upload, () => "      if (/_depth\\.jpg$/.test(url)) gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, gl.RED, gl.UNSIGNED_BYTE, img);\n      else"
       + ANCHORS.upload.replace(/^ +/, ' '))
     // the Milky Way (its 4096 px picture) shows only in deep night (sun below -13): loaded from -10, freed above -6
     // (test frames load it themselves, in __set)
     .replace(ANCHORS.mwStart, () => '')
-    .replace(ANCHORS.sunEl, () => ANCHORS.sunEl + '\n  if (!fixed && sp.el < -10 && !mwTex && !mwLoading) { mwLoading = true; loadTex(\'sky_mw_eq.jpg\', \'linear\').then(t => { mwTex = t; mwLoading = false; }, () => { mwLoading = false; }); }'
+    .replace(ANCHORS.sunEl, () => ANCHORS.sunEl + '\n  if (!fixed && sp.el < -10 && !mwTex && !mwLoading) mwLoad().catch(() => {});'
       + '\n  else if (!fixed && sp.el > -6 && mwTex && !mwLoading) { gl.deleteTexture(mwTex.t); mwTex = null; }')
-    .replace(ANCHORS.vars, () => ANCHORS.vars + ' let mwLoading = false;');
+    // one load at a time, shared by the frame and the test frames (__set)
+    .replace(ANCHORS.mwSet, () => '  if (!mwTex) { try { await mwLoad(); } catch (e) {} }')
+    .replace(ANCHORS.vars, () => ANCHORS.vars + " let mwLoading = null; const mwLoad = () => mwLoading || (mwLoading = loadTex('sky_mw_eq.jpg', 'linear')"
+      + '.then(t => { mwLoading = null; if (mwTex) gl.deleteTexture(t.t); else mwTex = t; return mwTex; }, e => { mwLoading = null; throw e; }));');
 }
 
 module.exports = { patchPlaces };

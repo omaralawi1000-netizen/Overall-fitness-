@@ -70,14 +70,21 @@ const HIDE_UI = `(function () {
   var rest = 1000 / ${REST_FPS}, busyUntil = ${BUSY_MS}, holdUntil = 0, last = 0;
   window.__avenPaused = false;
   window.__avenSlow = false;
-  var run = function (cb) { return raf(function (t) { last = performance.now(); cb(t); }); };
+  // a frame already asked of the browser looks again when it comes: a hold or a pause started since still stops it
+  var stopped = function (now) { return window.__avenPaused || (now < holdUntil && now >= busyUntil); };
+  var run = function (cb) {
+    return raf(function (t) {
+      if (stopped(performance.now())) { held.push(cb); return; }
+      last = performance.now(); cb(t);
+    });
+  };
   var wake = function () {
     var w = held.concat(waiting.map(function (x) { clearTimeout(x.id); return x.cb; })); held = []; waiting = [];
     w.forEach(function (cb) { window.requestAnimationFrame(cb); });
   };
   window.requestAnimationFrame = function (cb) {
     var now = performance.now();
-    if (window.__avenPaused || (now < holdUntil && now >= busyUntil)) { held.push(cb); return 0; }
+    if (stopped(now)) { held.push(cb); return 0; }
     if (now < busyUntil) { window.__avenSlow = false; return run(cb); }
     window.__avenSlow = true;
     var wait = last + rest - now - 4;
@@ -90,6 +97,7 @@ const HIDE_UI = `(function () {
   // a change made while the picture was stopped gets its full-rate time when it starts again
   var owed = 0;
   window.__avenPause = function (p) {
+    if (p && !window.__avenPaused) owed = Math.max(owed, busyUntil - performance.now());   // the change it was drawing
     window.__avenPaused = p;
     if (!p && owed) { busyUntil = Math.max(busyUntil, performance.now() + owed); owed = 0; }
     if (!p) wake();
@@ -148,7 +156,7 @@ export const Places = forwardRef<PlacesHandle, {
       frost: (y) => run(`${busy(BUSY_MS)} window.__frost && window.__frost(${y == null ? 'null' : y});`),
       scene: (s) => run(`${busy(BUSY_MS)} window.__scene && window.__scene(${JSON.stringify(s)});`),
       // the melt waits for the next place to load before it starts: full rate until it is surely over
-      fly: () => run(`${busy(MELT_MS + FLY_WAIT_MS)} window.__melt(${MELT_MS});`),
+      fly: () => run(`${busy(MELT_MS + FLY_WAIT_MS)} window.__melt(${MELT_MS}, ${FLY_WAIT_MS});`),
       step: (by) => run(`${busy(BUSY_MS)} window.__step && window.__step(${by});`),
       pause: (p) => run(`window.__avenPause && window.__avenPause(${p});`),
       hold: (ms) => run(`window.__avenHold && window.__avenHold(${ms});`),
