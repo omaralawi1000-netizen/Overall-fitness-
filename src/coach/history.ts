@@ -19,8 +19,8 @@ export interface Past { id: string; role: string; text: string; at: number; more
 type Live = Past & { a?: object }
 
 const INDEX = 'a2:coach.hist';
-/** chunks live under a generation `g` (0 = the first), so a restore can write a whole new set and switch only when it is complete */
-const chunkKey = (g: number, i: number) => (g ? `a2:coach.hist.g${g}.${i}` : `a2:coach.hist.${i}`);
+/** chunks live under a generation `g` (0 = the first, then a name each restore makes up), so a restore can write a whole new set and switch only when it is complete */
+const chunkKey = (g: number | string, i: number) => (g ? `a2:coach.hist.g${g}.${i}` : `a2:coach.hist.${i}`);
 const CHUNK = 200;
 
 const slim = (m: Live): Past => {
@@ -29,10 +29,10 @@ const slim = (m: Live): Past => {
 };
 const valid = (m: unknown): m is Live => !!m && typeof m === 'object' && typeof (m as Past).id === 'string' && typeof (m as Past).role === 'string' && typeof (m as Past).text === 'string' && Number.isFinite((m as Past).at);
 const rows = (v: unknown): Past[] => (Array.isArray(v) ? v.filter(valid).map(slim) : []);
-const idx = (k: Kept): { n: number; g: number } => {
+const idx = (k: Kept): { n: number; g: number | string } => {
   const x = k.get<{ n?: unknown; g?: unknown }>(INDEX, {}) ?? {};
   const ok = (v: unknown) => typeof v === 'number' && v >= 0 && Number.isInteger(v);
-  return { n: ok(x.n) ? (x.n as number) : 0, g: ok(x.g) ? (x.g as number) : 0 };
+  return { n: ok(x.n) ? (x.n as number) : 0, g: ok(x.g) ? (x.g as number) : typeof x.g === 'string' && /^[a-z0-9]{1,40}$/.test(x.g) ? x.g : 0 };
 };
 const saved = (r: boolean | void) => r !== false;
 
@@ -91,7 +91,8 @@ export function mergeIn(k: Kept, incoming: readonly Past[], live: readonly Live[
   if (!fresh.length) return 0;
   const all = merged(mine, fresh);
   // a whole new set of chunks first; the index moves to it only when every one is saved, so a full phone or a kill leaves the old history as it was
-  const g = old.g + 1;
+  // every restore stages under its own name, so two tabs restoring at once never touch each other's chunks
+  const g = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
   const n = Math.ceil(all.length / CHUNK);
   const written: number[] = [];
   const undo = () => { for (const i of written) k.put(chunkKey(g, i), []); return null; }; // give the staged space back
