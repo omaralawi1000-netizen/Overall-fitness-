@@ -555,6 +555,15 @@ passages in his turn, as the app does; Claude's own search plain and with thinki
   over 12 (e 5 wins, a2 3, 4 ties). My own earlier, non-blind read (e better on 4, worse on none) leaned the same way.
 - **What the judge found matters more than the route:** every route sometimes gave an old item as current (a 2025 squat
   record missed, the 2026 WADA list when the 2027 one was out, a Danish championship that had passed given as "next").
+- **Fresh facts, built 14 Dec (55e7598, 4fe8ee4):** today's date in the search note; Brave's page dates now reach the
+  Coach (they sat in `sources[url].age` and were never read); a question about something that changes asks Brave for the
+  last year only; one more pass with the year when the best source is still over a year old; the Coach names how recent
+  its source is and looks for next year's edition of a yearly list. Before (a2) and after (f), same run, `fresh/` and
+  `fresh2/` ($0.36 + $0.08): squat record 341 kg (2024) → 355.5 kg (2025), then 356 kg (Jan 2026, with its date);
+  WADA 2026 list → the 2027 list (approved Sept 2026, in force 1 Jan 2027); "next DM" → says the 2026 DM was 7-8 Nov and
+  no 2027 date is out; Worlds 2027, gym price and creatine unchanged or better. Same speed (first words 2.7 s vs 3.2 s)
+  and cost ($0.022 vs $0.020). The web Coach page's relay drops `freshness` until it is redeployed (`deploy.bat`, needs
+  his double-click: wrangler isn't on the PC); dates and the second pass work without it.
 - **Verdict (Claude, 8/10), provisional until Google is tested:** Brave stays the one route; research questions get the
   `deep` pass (the Coach marks it, or his words ask for research, studies or evidence). Full pages (b) are dropped: slower
   and not better. Claude's own search stays dropped: twice the cost, slower first words, numbers that can't be checked.
