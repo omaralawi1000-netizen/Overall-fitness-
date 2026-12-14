@@ -41,8 +41,10 @@ export function archive(k: Kept, msgs: readonly Live[]): boolean {
   if (!msgs.length) return true;
   const { n, g } = idx(k);
   const last = n ? rows(k.get<unknown>(chunkKey(g, n - 1), [])) : [];
-  const before = n > 1 ? rows(k.get<unknown>(chunkKey(g, n - 2), [])) : [];
-  const have = new Set([...before, ...last].map((m) => m.id));
+  // a replay can only overlap the newest chunks: as many as the batch could span, and two at least
+  const back = Math.min(n, Math.max(2, Math.ceil(msgs.length / CHUNK) + 1));
+  const have = new Set<string>();
+  for (let i = n - back; i < n; i++) for (const m of i === n - 1 ? last : rows(k.get<unknown>(chunkKey(g, i), []))) have.add(m.id);
   const add = msgs.filter((m) => !have.has(m.id)).map(slim);
   if (!add.length) return true;
   let i = n ? n - 1 : 0;
@@ -86,6 +88,9 @@ export function mergeIn(k: Kept, incoming: readonly Past[], live: readonly Live[
   // a whole new set of chunks first; the index moves to it only when every one is saved, so a full phone or a kill leaves the old history as it was
   const old = idx(k);
   const g = old.g + 1;
+  // another tab may archive while this runs (no lock exists): if the newest chunk or the index moved since `all` was read, stop and let the person run it again
+  const tip = () => JSON.stringify([k.get<unknown>(INDEX, null), old.n ? k.get<unknown>(chunkKey(old.g, old.n - 1), null) : null]);
+  const seen = tip();
   const n = Math.ceil(all.length / CHUNK);
   const written: number[] = [];
   const undo = () => { for (const i of written) k.put(chunkKey(g, i), []); return null; }; // give the staged space back
@@ -93,7 +98,7 @@ export function mergeIn(k: Kept, incoming: readonly Past[], live: readonly Live[
     if (!saved(k.put(chunkKey(g, i), all.slice(i * CHUNK, (i + 1) * CHUNK)))) { written.push(i); return undo(); }
     written.push(i);
   }
-  if (!saved(k.put(INDEX, { v: 1, n, g }))) return undo();
+  if (tip() !== seen || !saved(k.put(INDEX, { v: 1, n, g }))) return undo();
   for (let i = 0; i < old.n; i++) k.put(chunkKey(old.g, i), []); // the old set is no longer read: empty it to give the space back
   return fresh.length;
 }
