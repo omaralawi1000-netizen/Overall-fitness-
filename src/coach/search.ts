@@ -174,10 +174,18 @@ const COUNTED = /^(?:portions?|servings?|cups?|pots?|pieces?|eggs?|slices?|scoop
 const QUANTITY_LEAD = /^(?:the|a|an|en|et|den|det)$/u;
 const MULTIPLIER = /^(?:half|halv|double|dobbelt|both|begge)$/u;
 /** words that say nothing about what a count counts */
-const FILLER = /^(?:of|af|the|a|an|en|et|den|det|de|for|til|med|with|and|og|in|i|at|på|per|my|min|mine|mit|from|fra|is|are|er|that|som|g|kg|mg|µg|ml|dl|cl|l)$/u;
+const FILLER = /^(?:of|af|the|a|an|en|et|den|det|de|for|til|med|with|and|og|in|i|at|på|per|my|min|mine|mit|from|fra|is|are|er|var|was|be|that|som|g|kg|mg|µg|ml|dl|cl|l|each|every|hver|about|around|roughly|cirka|ca|omkring|have|has|had|take|eat|ate|drink|you|your|du|din|dit|spis|tag|drik|have|har|it|its|this|these|those|they|them)$/u;
 const stem = (w: string) => (w.length > 3 ? w.replace(/(?:es|er|s|e)$/u, '') : w);
 /** the words a count in his message counts: "two eggs for breakfast" counts eggs and breakfast, never caffeine */
 const countedAfter = (s: string, end: number): string[] => (s.slice(end).toLowerCase().match(/\p{L}+/gu) ?? []).slice(0, 4).filter((w) => !FILLER.test(w)).slice(0, 3).map(stem);
+/** the words a size in an answer sizes, on both sides in its own sentence: "Each pot is 200 g", "200 g of skyr" */
+const sizedAround = (s: string, at: number, end: number): string[] => {
+  const start = Math.max(-1, ...[...s.slice(0, at).matchAll(/[!?\n]|\.(?!\d)/g)].map((m) => m.index!));
+  const stop = s.slice(end).search(/[!?\n]|\.(?!\d)/);
+  const before = (s.slice(start + 1, at).toLowerCase().match(/\p{L}+/gu) ?? []).filter((w) => !FILLER.test(w)).slice(-2);
+  const after = (s.slice(end, stop < 0 ? s.length : end + stop).toLowerCase().match(/\p{L}+/gu) ?? []).slice(0, 4).filter((w) => !FILLER.test(w)).slice(0, 2);
+  return [...before, ...after].map(stem);
+};
 const mentions = (text: string, words: string[]) => {
   const has = new Set((text.toLowerCase().match(/\p{L}+/gu) ?? []).map(stem));
   return words.some((w) => has.has(w));
@@ -274,7 +282,9 @@ export function unsupportedNumbers(answer: string, o: { passages: Passage[]; sai
     ...[...text.matchAll(/(?<![\d.,])(\d{1,2})\s+(\p{L}+)/gu)].filter((m) => COUNTED.test(m[2].toLowerCase())).map((m) => ({ k: Number(m[1]), u: 'any' as Unit, at: m.index! }))];
   // the answer's own amounts of a food only in grams and ml: "a 0.5 kg serving" scales like 500 g, and "2 kg" is never
   // 2 g; a record of "520 kg" is no amount and backs nothing (Codex rounds 60 and 74)
-  const sizes = measured(text).filter((x) => x.amount).map((x) => ({ k: x.grams, u: unitIn(x) }));
+  // and each scales only figures about what it sizes, by the figure's sentence or its source: "200 g of skyr with
+  // breakfast" never backs 200 g of caffeine (Codex round 84)
+  const sizes = measured(text).filter((x) => x.amount).map((x) => ({ k: x.grams, u: unitIn(x), about: sizedAround(text, x.at, x.at + String(x.n).length + 1) }));
   const sentence = (at: number) => {
     const start = Math.max(-1, ...[...text.slice(0, at).matchAll(/[!?\n]|\.(?!\d)/g)].map((m) => m.index!));
     const end = text.slice(at).search(/[!?\n]|\.(?!\d)/);
@@ -284,7 +294,7 @@ export function unsupportedNumbers(answer: string, o: { passages: Passage[]; sai
   const countsFor = (at: number, src: string) => {
     const [a, b] = sentence(at);
     const about = `${text.slice(a, b)} ${src}`;
-    const single = [...his.filter((h) => !h.about?.length || mentions(about, h.about)), ...sizes, ...mine.filter((m) => m.at >= a && m.at < b)].filter((x) => x.k > 0);
+    const single = [...[...his, ...sizes].filter((h) => !h.about?.length || mentions(about, h.about)), ...mine.filter((m) => m.at >= a && m.at < b)].filter((x) => x.k > 0);
     return [...single, ...single.filter((x) => x.u === 'any' && Number.isInteger(x.k) && x.k <= 10).flatMap((x) => single.filter((j) => j.k >= 10).map((j) => ({ k: x.k * j.k, u: j.u })))];
   };
   // a figure is given per some weight ("per 100 g", "per 200 g", a "200 g" pot): scaling divides by that weight, the one
@@ -301,12 +311,14 @@ export function unsupportedNumbers(answer: string, o: { passages: Passage[]; sai
     const measures = (b: { kind: Kind }): b is { kind: Kind; vol: boolean } => (b.kind === 'weight' || b.kind.startsWith('n:')) && 'vol' in b;
     const inGrams = (b: { v: number; kind: Kind }) => (x.kind === 'weight' && b.kind === 'weight' && 'grams' in b && typeof b.grams === 'number' ? b.grams : b.v);
     const [xv, xstep] = x.kind === 'weight' && x.n ? [x.grams, (x.step * x.grams) / x.n] : [x.v, x.step];
-    const base = [...pass.filter((b) => backs(b.kind, x.kind, true)), ...[...sheet, ...saidNums].map((b) => ({ ...b, bases, units: baseUnits, serves: [] as number[] }))]
+    // energy in kJ or kcal backs the other converted (1 kcal = 4.184 kJ), never a serving weight (Codex round 84)
+    const energy = x.kind === 'kj' || x.kind === 'kcal' ? pass.filter((b) => b.kind === (x.kind === 'kj' ? 'kcal' : 'kj')).map((b) => ({ ...b, kind: x.kind, v: x.kind === 'kj' ? b.v * 4.184 : b.v / 4.184 })) : [];
+    const base = [...pass.filter((b) => backs(b.kind, x.kind, true)), ...energy, ...[...sheet, ...saidNums].map((b) => ({ ...b, bases, units: baseUnits, serves: [] as number[] }))]
       .filter((b) => backs(b.kind, x.kind) && !(x.kind === 'weight' && measures(b) && b.vol !== x.vol)).map((b) => ({ ...b, v: inGrams(b) }));
     const scaled = base.flatMap((b) => [...b.serves.map((c) => b.v / c), ...countsFor(x.at, 'src' in b && typeof b.src === 'string' ? b.src : '').flatMap(({ k, u }) => [...(u === 'any' ? [b.v * k, b.v / k, ...b.serves.map((c) => (b.v / c) * k)] : []), ...b.bases.flatMap((w, i) => (fits(b.units[i] ?? 'any', u) ? [(b.v * k) / w] : []))])]);
     // a weight matches within the precision it is written to, never by rounding to hundredths of a gram: 4000 µg is no
     // 10 µg (Codex round 65)
-    const same = (v: number) => (x.kind === 'weight' ? Math.abs(v - xv) <= xstep / 2 + 1e-12 : r(v) === r(xv));
+    const same = (v: number) => (x.kind === 'weight' || ((x.kind === 'kj' || x.kind === 'kcal') && !Number.isInteger(v)) ? Math.abs(v - xv) <= xstep / 2 + 1e-12 : r(v) === r(xv));
     if (x.amount || base.some((b) => same(b.v)) || near(xv, xstep, scaled)) ok.add(x);
   }
   // a sum or a difference of two figures the answer shows, each already backed and measuring the same thing: twice, so
@@ -625,7 +637,7 @@ type Kind = 'kcal' | 'kj' | 'weight' | 'other' | 'bare' | 'iu' | `n:${string}`;
 const backs = (from: Kind, to: Kind, web = false) => (to === 'kcal' || to.startsWith('n:') ? from === to || (from === 'bare' && !web)
   : to === 'weight' ? from === 'weight' || from.startsWith('n:') || (from === 'bare' && !web)
     // a percentage only from a percentage: a 200 mg dose never backs "200% better" (Codex round 80)
-    : to === 'other' || to === 'iu' ? from === to || (from === 'bare' && !web) : true);
+    : to === 'other' || to === 'iu' || to === 'kj' ? from === to || (from === 'bare' && !web) : true);
 /** which figures a sum or difference may combine: calories with calories, a nutrient with itself or with grams
  *  ("215 g target − 40 g protein = 175 g"), never two different nutrients */
 const joins = (a: Kind, x: Kind) => a === x || a === 'bare' || x === 'bare'

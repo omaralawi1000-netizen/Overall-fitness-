@@ -1440,3 +1440,20 @@ describe('Codex round 83', () => {
     expect(asksToSearch('Search my food log for skyr.')).toBe(false);
   });
 });
+
+describe('Codex round 84', () => {
+  it('a food size in the answer scales only figures about that food', () => {
+    const t = { said: '', sheet: [], passages: [{ n: 1, url: 'a', title: '', text: 'Caffeine maintenance dose: 200 mg per day.' }] };
+    expect(unsupportedNumbers('Have 200 g of skyr with breakfast. Take 200 g of caffeine daily [1].', t)).toEqual([200]);
+    const k = { said: '', sheet: [], passages: [{ n: 1, url: 'a', title: 'Skyr', text: 'Skyr: 61 kcal per 100 g.' }] };
+    expect(unsupportedNumbers('Each pot is 200 g. Two pots come to 244 kcal [1].', k)).toEqual([]);
+    expect(unsupportedNumbers('Have 200 g of skyr. That is 122 kcal [1].', k)).toEqual([]);
+  });
+  it('kJ is backed by energy only, converted from kcal', () => {
+    const t = { said: '', sheet: [], passages: [{ n: 1, url: 'a', title: '', text: 'Skyr: 61 kcal and 10 g protein per 100 g.' }] };
+    expect(unsupportedNumbers('Skyr has 100 kJ per 100 g [1].', t)).toEqual([100]);
+    expect(unsupportedNumbers('Skyr has 255 kJ per 100 g [1].', t)).toEqual([]);
+    const j = { said: '', sheet: [], passages: [{ n: 1, url: 'a', title: '', text: 'Skyr: 255 kJ per 100 g.' }] };
+    expect(unsupportedNumbers('Skyr has 61 kcal per 100 g [1].', j)).toEqual([]);
+  });
+});
