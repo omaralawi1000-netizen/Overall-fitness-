@@ -227,24 +227,20 @@ export function unsupportedNumbers(answer: string, o: { passages: Passage[]; sai
 /**
  * A food log's kcal and protein from the web, checked for its amount (Codex, PR #176): a figure from the passages scaled
  * from the weight it is given for ("per 200 g", "per 100 g", a "200 g" pot) to the amount logged, so 122 kcal per 200 g
- * logs 61 kcal for 100 g, and an unscaled per-100 g figure doesn't pass for 200 g. A figure he gave himself passes. Pieces,
- * cups and other units keep the answer check (unsupportedNumbers).
+ * logs 61 kcal for 100 g, and an unscaled per-100 g figure doesn't pass for 200 g. Pieces, cups and portions: a figure the
+ * source gives for one, times the count logged, so two 124 kcal portions log 248 kcal. Calories and protein come from one
+ * source (two foods' figures can't make up a third), or from his own words.
  */
 export function logBacked(a: { kcal: number; protein: number; amount: number; unit: string }, o: { passages: Passage[]; said: string; sheet: number[] }): boolean {
-  // pieces, cups and portions keep the answer check, but per source too: one page (or his words) backs both figures
-  if (!/^(?:g|ml)$/.test(a.unit)) {
-    const line = `${a.kcal} kcal and ${a.protein} g protein in ${a.amount} ${a.unit}`;
-    const backedBy = (passages: Passage[]) => !unsupportedNumbers(line, { ...o, passages }).some((n) => n === a.kcal || n === a.protein);
-    return backedBy([]) || o.passages.some((p) => backedBy([p]));
-  }
-  // each passage figure scales from the weight it is given for (withBases), so a "500 g pot" can't stand in for "per 100 g";
-  // calories and protein must come from one source (or his own words), so two foods' figures can't make up a third
-  // (Codex, PR #176: skyr's 10 g protein with peanut butter's 637 kcal)
   const said = measured(o.said);
   const his = (value: number, kind: Kind) => said.some((x) => x.v === value && backs(x.kind, kind));
-  const from = (pass: ReturnType<typeof withBases>) => (value: number, kind: Kind) => his(value, kind)
-    || pass.filter((x) => backs(x.kind, kind, true)).some((x) => x.bases.some((b) => Math.abs((x.v * a.amount) / b - value) <= 0.5 + 1e-9));
   if (his(a.kcal, 'kcal') && his(a.protein, 'n:protein')) return true;
+  const close = (v: number, value: number) => Math.abs(v - value) <= 0.5 + 1e-9;
+  // grams and ml scale from the weight each figure is given for (withBases), so a "500 g pot" can't stand in for "per
+  // 100 g"; any other unit scales by the count (Codex, PR #176)
+  const weighed = /^(?:g|ml)$/.test(a.unit);
+  const from = (pass: ReturnType<typeof withBases>) => (value: number, kind: Kind) => his(value, kind)
+    || pass.filter((x) => backs(x.kind, kind, true)).some((x) => weighed ? x.bases.some((b) => close((x.v * a.amount) / b, value)) : close(x.v * a.amount, value));
   return o.passages.some((p) => { const fits = from(withBases(p.text)); return fits(a.kcal, 'kcal') && fits(a.protein, 'n:protein'); });
 }
 

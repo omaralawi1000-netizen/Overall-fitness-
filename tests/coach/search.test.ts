@@ -121,6 +121,11 @@ describe('every web figure is checked against the passages', () => {
     const perKg = { ...per200, passages: [{ n: 1, url: 'u', title: '', text: '610 kcal and 100 g protein per 1 kg' }] };
     expect(unsupportedNumbers('100 g has 61 kcal and 10 g protein [1].', perKg)).toEqual([]);
     expect(logBacked({ kcal: 61, protein: 10, amount: 100, unit: 'g' }, perKg)).toBe(true);
+    // two portions are twice one portion's figures (Codex round 26)
+    const portion = { said: '', sheet: [], passages: [{ n: 1, url: 'a', title: '', text: 'One portion (200 g) contains 124 kcal and 20 g protein.' }] };
+    expect(logBacked({ kcal: 124, protein: 20, amount: 2, unit: 'portion' }, portion)).toBe(false);
+    expect(logBacked({ kcal: 248, protein: 40, amount: 2, unit: 'portion' }, portion)).toBe(true);
+    expect(logBacked({ kcal: 124, protein: 20, amount: 1, unit: 'portion' }, portion)).toBe(true);
     // two tables on one page: each row keeps its own heading's basis (Codex round 25)
     const tables = { said: '', sheet: [], passages: [{ n: 1, url: 'a', title: '', text: 'Nutrition per 100 g\nEnergy: 61 kcal\nProtein: 10 g\nNutrition per 200 g serving\nEnergy: 122 kcal\nProtein: 20 g' }] };
     expect(logBacked({ kcal: 122, protein: 20, amount: 100, unit: 'g' }, tables)).toBe(false);
