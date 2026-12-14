@@ -256,7 +256,15 @@ export function logBacked(a: { kcal: number; protein: number; amount: number; un
     return (value: number, kind: Kind): Set<number> => (his(value, kind) ? ANY : new Set(pass.filter((x) => backs(x.kind, kind, true)).filter((x) => {
       // a figure given for a piece or portion with no weight ("One egg contains 72 kcal") is no figure for grams
       // (Codex round 33)
-      if (weighed) return (x.perWeight || servingsAt(text, x.at, 'piece') === undefined) && x.bases.some((b, i) => fitsUnit(x.units[i], a.unit) && close((x.v * a.amount) / b, value));
+      if (weighed) {
+        if (x.perWeight || servingsAt(text, x.at, 'piece') === undefined) return x.bases.some((b, i) => fitsUnit(x.units[i], a.unit) && close((x.v * a.amount) / b, value));
+        // a serving with its weight ("One egg (50 g) contains 72 kcal") converts to grams; without one it can't (Codex
+        // round 41)
+        return (['piece', 'portion'] as const).some((u) => {
+          const c = servingsAt(text, x.at, u), w = servingWeight(text, x.at, u);
+          return typeof c === 'number' && w !== undefined && fitsUnit(w.unit as Unit, a.unit) && close((x.v / c / w.g) * a.amount, value);
+        });
+      }
       // its column in a table row: the n-th figure of its kind sits under the heading's n-th serving (Codex round 37)
       const [l0, l1] = [text.lastIndexOf('\n', x.at - 1), (text.indexOf('\n', x.at) + 1 || text.length + 1) - 1];
       const col = [...new Set(pass.filter((y) => y.kind === x.kind && y.at > l0 && y.at < l1).map((y) => y.at))].indexOf(x.at);

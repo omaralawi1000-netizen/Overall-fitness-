@@ -150,6 +150,11 @@ describe('every web figure is checked against the passages', () => {
     const egg = { said: '', sheet: [], passages: [{ n: 1, url: 'a', title: '', text: 'One egg contains 72 kcal and 6 g protein.' }] };
     expect(logBacked({ kcal: 72, protein: 6, amount: 100, unit: 'g' }, egg)).toBe(false);
     expect(logBacked({ kcal: 72, protein: 6, amount: 1, unit: 'piece' }, egg)).toBe(true);
+    // with the serving's weight it converts (Codex round 41)
+    const egg50 = { said: '', sheet: [], passages: [{ n: 1, url: 'a', title: '', text: 'One egg (50 g) contains 72 kcal and 6 g protein.' }] };
+    expect(logBacked({ kcal: 144, protein: 12, amount: 100, unit: 'g' }, egg50)).toBe(true);
+    expect(logBacked({ kcal: 72, protein: 6, amount: 100, unit: 'g' }, egg50)).toBe(false);
+    expect(logBacked({ kcal: 72, protein: 6, amount: 1, unit: 'piece' }, egg50)).toBe(true);
     expect(logBacked({ kcal: 124, protein: 8, amount: 100, unit: 'g' }, head)).toBe(false);
     const eggPer100 = { said: '', sheet: [], passages: [{ n: 1, url: 'a', title: '', text: 'One egg is about 50 g. Eggs have 143 kcal and 12.6 g protein per 100 g.' }] };
     expect(logBacked({ kcal: 143, protein: 12.6, amount: 100, unit: 'g' }, eggPer100)).toBe(true);
