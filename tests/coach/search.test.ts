@@ -1078,3 +1078,12 @@ describe('Codex round 53', () => {
     expect(unsupportedNumbers('100 g has 300 kcal and 20 g protein [1]. One piece has 62 kcal and 4 g protein [1].', t)).toEqual([]);
   });
 });
+
+describe('Codex round 54', () => {
+  it('a weighed serving after another food\'s per-100 g line is per that serving', () => {
+    const t = { said: '', sheet: [], passages: [{ n: 1, url: 'a', title: '', text: 'Skyr: 61 kcal and 10 g protein per 100 g.\nOne egg (50 g) contains 72 kcal and 6 g protein.' }] };
+    expect(logBacked({ kcal: 144, protein: 12, amount: 100, unit: 'g', food: 'egg' }, t)).toBe(true);
+    expect(logBacked({ kcal: 72, protein: 6, amount: 100, unit: 'g', food: 'egg' }, t)).toBe(false);
+    expect(logBacked({ kcal: 61, protein: 10, amount: 100, unit: 'g', food: 'skyr' }, t)).toBe(true);
+  });
+});

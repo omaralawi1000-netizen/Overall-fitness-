@@ -533,6 +533,9 @@ function withBases(t: string): (ReturnType<typeof measured>[number] & { bases: n
     const [a, b] = sentence(x.at);
     const own = weights.filter((w) => w.at > a && w.at < b && isPer(w));
     if (own.length) return { ...x, bases: own.map((w) => w.grams), units: own.map(unitOf), perWeight: true };
+    // a figure whose own sentence names its serving ("One egg (50 g) contains 72 kcal") is per that serving, never per
+    // the "per 100 g" another food's sentence or line gives, before it or after it (Codex rounds 42 and 54)
+    if ([...t.slice(a + 1, b).matchAll(SERVING)].length) return { ...x, bases: [], units: [], perWeight: false };
     // a table row takes the basis of the heading above it, not every heading on the page: "per 100 g" rows can't be read
     // as the "per 200 g serving" rows further down (Codex, PR #176). A heading line with two columns keeps both.
     const above = weights.filter((w) => isPer(w) && w.at < x.at).at(-1);
@@ -558,9 +561,6 @@ function withBases(t: string): (ReturnType<typeof measured>[number] & { bases: n
       }
       return { ...x, bases: heads, units: hu, perWeight: true };
     }
-    // a figure whose own sentence names its serving ("One egg (50 g) contains 72 kcal") is per that serving, never per
-    // the "per 100 g" another food's sentence gives (Codex round 42)
-    if ([...t.slice(a + 1, b).matchAll(SERVING)].length) return { ...x, bases: [], units: [], perWeight: false };
     return { ...x, bases: fallback, units: fallUnits, perWeight: pagePer.length > 0 };
   }).flatMap((x) => (x.kind === 'kj' ? [x, { ...x, kind: 'kcal' as Kind, v: x.v / KJ_PER_KCAL }] : [x]));
 }
