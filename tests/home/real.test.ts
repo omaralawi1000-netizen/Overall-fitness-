@@ -148,6 +148,14 @@ describe('the home on his own data', () => {
     expect(home({ ...f, seen: {}, visit: 'v1' } as Facts).pill).toBeUndefined();
   });
 
+  it('an unknown amount today keeps the day unknown even when its meal counts on the day before', () => {
+    const snacks = [3, 5, 8, 10].map((d, i) => food(`sn${i}`, at(d + 1, 0, 15), 'snack', 'Skyr', 20));
+    const f = realFacts([settings, ...snacks, food('l', at(17, 12), 'lunch', 'Chicken', 25), food('x', at(17, 16), 'snack', 'Cake', undefined)], at(17, 19), TZ);
+    expect(f.food.unknown).toContain('snack');
+    const h = home({ ...f, seen: { [`ask:${THU}`]: 'v1' }, visit: 'v2' } as Facts);
+    expect(h.num).toBeUndefined();
+  });
+
   it('counts the food day from his day-start hour: a 01:00 snack still belongs to the day before', () => {
     const f = realFacts([settings, food('n', at(18, 1), 'snack', 'Skyr', 20)], at(18, 2), TZ).food;
     expect(f.logged).toEqual(['snack']);

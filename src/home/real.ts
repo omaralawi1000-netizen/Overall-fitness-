@@ -162,6 +162,15 @@ export function realDay(all: AnyRecord[], nowMs: number, tz: string): Omit<Out, 
     const st = stateOf(slot, athleteDayOf(calToday, slot));
     if (st) ({ logged, unknown, skipped })[st].push(slot);
   }
+  // a food without a protein value on today's athlete day makes the day's amount unknown, whichever calendar
+  // occurrence its meal settles: no total or gap is claimed over it (Codex)
+  for (const f of foods) {
+    if (dayOf(f) !== today || f.nutrients.protein !== undefined) continue;
+    const slot = slotOf(f);
+    if (unknown.includes(slot)) continue;
+    for (const list of [logged, skipped]) { const i = list.indexOf(slot); if (i >= 0) list.splice(i, 1); }
+    unknown.push(slot);
+  }
   const calTomorrow = addDays(calToday, 1);
   const tomorrowSettled = SLOTS.filter((slot) => stateOf(slot, athleteDayOf(calTomorrow, slot)) !== undefined);
   const proteinLogged = round1(foods.filter((f) => dayOf(f) === today).reduce((a, f) => a + (f.nutrients.protein ?? 0), 0));
