@@ -5,17 +5,20 @@
  * - The brain: send.ts (route → brains.ts → live checks with one retry → checked actions with Undo), calling Claude from
  *   the phone with the key the person pasted (claude-web.ts). The key is stored on this phone only.
  * - Thumbs: every answer can be rated; a thumbs-down keeps the whole turn and is exported as a file for the exam.
+ * - Web search (docs/coach/MODELS-AND-SEARCH.md §4, route B): on once a Brave Search key is added in Settings. Brave sends
+ *   no CORS headers, so the page reaches it through a small relay that only forwards (tools/search-relay/README.md).
  */
 import { Engine } from '../engine/engine';
 import { deviceTz } from '../engine/time';
 import { dryRun, mapOld, readOldBackup, readOldLocal, runImport } from '../engine/importOld';
 import { keepWhenUseful } from '../engine/storage';
 import { apply, check } from '../coach/actions';
-import type { CoachTurn, Offer } from '../coach/coach';
+import { withoutOfferLine, type CoachTurn, type Offer } from '../coach/coach';
 import { renderFacts } from '../coach/facts';
 import { claudeAsk } from '../coach/claude-web';
 import { feedbackFile, feedbackName, FEEDBACK_KEY, rate, type Rating } from '../coach/feedback';
 import { more, newTalk, send, type Answer, type Talk } from '../coach/send';
+import { braveSearch, siteOf, type Passage } from '../coach/search';
 import { newId } from '../engine/util';
 
 // ── storage (a2: only, every read and write guarded) ──
@@ -23,7 +26,11 @@ const get = <T>(k: string, d: T): T => { try { const v = localStorage.getItem(k)
 const put = (k: string, v: unknown) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* full or blocked: the talk still works this session */ } };
 /** the language is shared with the app's own page, which keeps it as plain text ('da' / 'en'), not JSON */
 const langPick = (): string => { try { return localStorage.getItem('a2:lang') ?? ''; } catch { return ''; } };
-const K = { key: 'a2:coach.key', talk: 'a2:coach.talk', msgs: 'a2:coach.msgs', spend: 'a2:coach.spend', aven: 'a2:coach.aven', sent: 'a2:coach.exported' };
+const K = { key: 'a2:coach.key', talk: 'a2:coach.talk', msgs: 'a2:coach.msgs', spend: 'a2:coach.spend', aven: 'a2:coach.aven', sent: 'a2:coach.exported', brave: 'a2:coach.brave', searches: 'a2:coach.searches' };
+/** the relay that passes the page's searches on to Brave with the key from this phone (tools/search-relay/); stores nothing */
+const SEARCH_RELAY = 'https://aven-search.omaralawi1000.workers.dev';
+/** searches the Coach may start on its own a day (plan §4); the ones he asks for never count */
+const COACH_SEARCHES_A_DAY = 10;
 
 // ── words ──
 const T = {
@@ -41,6 +48,9 @@ const T = {
     whyP: 'What was wrong? (optional)', thanks: 'Saved. It becomes a test case.', thanksUp: 'Thanks.', retry: 'Try again', noKey: 'Add your Claude key first.',
     fbS: '{n} · {d} thumbs-down · {x} not sent yet', r1: '1 rating', rN: '{n} ratings', fbNone: 'No ratings yet', spendS: '${u} · {n} answers', exported: 'Saved {n} ratings to a file.', menu: 'Settings',
     send: 'Send', cleared: 'New conversation started.', failedApply: "That change couldn't be made.", imported: 'Your Aven data is in.', fileBad: "That file isn't an old Aven backup. Nothing changed.",
+    searching: 'Searching: {q}', searchingMore: 'Not clear yet, searching: {q}', webH: 'Web search', webOn: 'On · {n} searches this month', webOn1: 'On · 1 search this month', webOff: 'Add a Brave Search key to turn it on', add: 'Add',
+    braveT: 'Add your Brave Search key', braveP: "With it the Coach looks things up on the web when you ask, or when it plainly can't know. Only the search words go to Brave, never your data. The key stays on this phone.",
+    braveIn: 'BSA…', braveBad: "That doesn't look like a Brave Search key.", braveSet: 'Web search is on.', sources: 'Sources',
   },
   da: {
     title: 'Coach', morning: 'Godmorgen', afternoon: 'God eftermiddag', evening: 'God aften', night: 'Sent oppe', bigWait: 'Et større spørgsmål. Jeg tænker det igennem, cirka et halvt minut.', stillWait: 'Stadig i gang. Planer tager længst.', settings: 'Indstillinger', keyH: 'Din Claude-nøgle', change: 'Skift', dataH: 'Dine Aven-data', refresh: 'Opdatér', fileH: 'Fra en backupfil',
@@ -56,6 +66,9 @@ const T = {
     whyP: 'Hvad var galt? (valgfrit)', thanks: 'Gemt. Det bliver en testcase.', thanksUp: 'Tak.', retry: 'Prøv igen', noKey: 'Tilføj din Claude-nøgle først.',
     fbS: '{n} · {d} tommel ned · {x} ikke sendt endnu', r1: '1 vurdering', rN: '{n} vurderinger', fbNone: 'Ingen vurderinger endnu', spendS: '${u} · {n} svar', exported: '{n} vurderinger gemt i en fil.', menu: 'Indstillinger',
     send: 'Send', cleared: 'Ny samtale startet.', failedApply: 'Den ændring kunne ikke laves.', imported: 'Dine Aven-data er hentet.', fileBad: 'Filen er ikke en backup fra gamle Aven. Intet er ændret.',
+    searching: 'Søger: {q}', searchingMore: 'Ikke klart endnu, søger: {q}', webH: 'Websøgning', webOn: 'Slået til · {n} søgninger denne måned', webOn1: 'Slået til · 1 søgning denne måned', webOff: 'Tilføj en Brave Search-nøgle for at slå den til', add: 'Tilføj',
+    braveT: 'Tilføj din Brave Search-nøgle', braveP: 'Med den slår Coachen ting op på nettet, når du beder om det, eller når den tydeligvis ikke kan vide det. Kun søgeordene sendes til Brave, aldrig dine data. Nøglen bliver på telefonen.',
+    braveIn: 'BSA…', braveBad: 'Det ligner ikke en Brave Search-nøgle.', braveSet: 'Websøgning er slået til.', sources: 'Kilder',
   },
 };
 type Key = keyof typeof T.en;
@@ -88,6 +101,10 @@ interface Shown2 {
   offer?: Offer & { applied?: boolean };
   sources?: string[]; more?: string; slips: Answer['slips']; retried: boolean; fellBack: boolean; usd: number; ms: number;
   thumb?: 'up' | 'down';
+  /** what the answer looked up: the queries and the sources it named, by their number in the text */
+  web?: { q: string[]; src: { n: number; url: string }[]; p?: Passage[]; lo?: number[] };
+  /** the food database entries the answer read (for a thumbs-down) */
+  fd?: string[];
 }
 interface Msg { id: string; role: 'me' | 'co'; text: string; at: number; a?: Shown2 }
 let talk: Talk = get<Talk>(K.talk, newTalk());
@@ -103,6 +120,8 @@ const same = (x: unknown, y: unknown): boolean => {
 const keep = () => {
   const cut = msgs.length - 80;
   if (cut > 0) { msgs.slice(0, cut).forEach((m) => log.querySelector(`[data-id="${m.id}"]`)?.remove()); msgs = msgs.slice(cut); }
+  // the web passages and food entries behind an answer (for a thumbs-down) are kept on the 20 newest messages only: storage stays small
+  msgs.slice(0, -20).forEach((m) => { if (m.a?.web?.p) delete m.a.web.p; if (m.a?.fd) delete m.a.fd; });
   put(K.talk, talk); put(K.msgs, msgs);
 };
 
@@ -110,6 +129,18 @@ let e: Engine;
 const now = () => Date.now();
 const tz = () => deviceTz();
 const ask = claudeAsk(() => get<string>(K.key, ''), { lang: () => LANG });
+const searcher = braveSearch({ base: SEARCH_RELAY, key: () => get<string>(K.brave, '') });
+/** this month's searches, and today's that the Coach started itself (its daily cap) */
+const today = () => new Date().toISOString().slice(0, 10);
+const searches = () => { const s = get<{ m: string; n: number; d: string; coach: number }>(K.searches, { m: '', n: 0, d: '', coach: 0 }); return { m: s.m === today().slice(0, 7) ? s : { ...s, m: today().slice(0, 7), n: 0 }, d: s.d === today() ? s.coach : 0 }; };
+function countSearches(n: number, coach: boolean) {
+  const s = searches();
+  put(K.searches, { m: s.m.m, n: s.m.n + n, d: today(), coach: s.d + (coach ? n : 0) });
+}
+/** [3] in an answer: a small number that matches its source below */
+const cites = (html: string) => html.replace(/\[(\d{1,3})\]/g, '<sup class="cite">$1</sup>');
+/** "100 g [1]." reads "100 g¹.": the mark sits on the word before it */
+const tight = (text: string) => text.replace(/[ \t]+(\[\d{1,3}\])/g, '$1');
 
 // ── the greeting: the time of day and their name, if the data has one ──
 function hello() {
@@ -145,7 +176,7 @@ async function bringAven(data: unknown = readOldLocal()): Promise<string | null>
 }
 
 // ── drawing ──
-function stripDid(text: string, did: number) { return did ? text.replace(/\n\n(?:Did in the app|Gjort i appen): [^\n]*$/, '') : text; }
+function stripDid(text: string, did: number) { const x = tight(text); return did ? x.replace(/\n\n(?:Did in the app|Gjort i appen): [^\n]*$/, '') : x; }
 function drawMe(m: Msg, anim = true) {
   const el = document.createElement('div');
   el.className = 'msg me'; el.textContent = m.text; el.dataset.id = m.id;
@@ -155,7 +186,7 @@ function drawMe(m: Msg, anim = true) {
 /** the answer's words, each in its own span with its place, so it can arrive word by word (whitespace kept as it is) */
 function words2(text: string) {
   let i = 0;
-  return text.split(/(\s+)/).map((p) => (/^\s*$/.test(p) ? esc(p) : `<span class="w" style="--i:${Math.min(i++, 50)}">${esc(p)}</span>`)).join('');
+  return text.split(/(\s+)/).map((p) => (/^\s*$/.test(p) ? esc(p) : `<span class="w" style="--i:${Math.min(i++, 50)}">${cites(esc(p))}</span>`)).join('');
 }
 const fresh = new Set<string>();
 function drawCo(m: Msg, anim = true) {
@@ -163,9 +194,12 @@ function drawCo(m: Msg, anim = true) {
   const el = document.createElement('div');
   el.className = 'msg co'; el.dataset.id = m.id;
   fresh.delete(m.id);
+  // once Apply was tapped, the line saying nothing has changed yet is gone
+  const body = a.offer?.applied ? withoutOfferLine(stripDid(m.text, a.did.length)) : stripDid(m.text, a.did.length);
   const did = a.did.map((d) => `<div class="did${d.undone ? ' undone' : ''}${d.fresh ? ' new' : ''}"><i>${ICON.check}</i><span>${esc(d.label)}</span></div>`).join('');
-  const src = (a.sources ?? []).map((s) => `<span class="src">${esc(s)}</span>`).join('');
-  el.innerHTML = `<div class="card"><div class="txt">${fresh.has(m.id) ? words2(stripDid(m.text, a.did.length)) : esc(stripDid(m.text, a.did.length))}</div>${did}${src}${a.more ? `<div class="more">${esc(a.more)}</div>` : ''}</div>
+  const src = (a.sources ?? []).map((s) => `<span class="src">${esc(s)}</span>`).join('')
+    + (a.web?.src ?? []).map((s) => `<a class="src web" href="${esc(s.url)}" target="_blank" rel="noopener noreferrer"><b>${s.n}</b>${esc(siteOf(s.url))}</a>`).join('');
+  el.innerHTML = `<div class="card"><div class="txt">${fresh.has(m.id) ? words2(body) : cites(esc(body))}</div>${did}${src}${a.more ? `<div class="more">${esc(a.more)}</div>` : ''}</div>
     <div class="tools">
       ${a.did.filter((d) => !d.undone).map((d) => `<button class="tbtn" data-undo="${esc(d.actionId)}">${t('undo')}</button>`).join('')}
       ${a.offer && !a.offer.applied ? `<button class="tbtn solid" data-apply>${t('apply')}: ${esc(a.offer.label)}</button>` : ''}
@@ -207,6 +241,18 @@ function keyCard(after?: () => void) {
     if (after) { el.remove(); after(); } else welcome();
   });
 }
+/** the Brave Search key, like the Claude key: pasted once, kept on this phone, sent only (through the relay) to Brave */
+function braveCard() {
+  const el = drawNote(`<form class="setup"><h3>${t('braveT')}</h3><p>${t('braveP')}</p><input type="password" autocomplete="off" spellcheck="false" placeholder="${t('braveIn')}" aria-label="${t('webH')}"><p class="err" hidden></p><div><button class="tbtn solid">${t('save')}</button></div></form>`);
+  el.querySelector('.card')!.classList.remove('note');
+  const f = el.querySelector('form')!, inp = f.querySelector('input')!, err = f.querySelector<HTMLElement>('.err')!;
+  f.addEventListener('submit', (ev) => {
+    ev.preventDefault();
+    const k = inp.value.trim();
+    if (!/^[\w-]{20,}$/.test(k) || k.startsWith('sk-')) { err.textContent = t('braveBad'); err.hidden = false; return; }
+    put(K.brave, k); inp.value = ''; paintSheet(); el.remove(); toast(t('braveSet'));
+  });
+}
 function avenCard() {
   const el = drawNote(`<div class="setup"><h3>${t('avenT')}</h3><p>${t('avenP')}</p><div><button class="tbtn solid" data-aven>${t('avenGo')}</button> <button class="tbtn" data-skip>${t('skip')}</button></div></div>`);
   el.querySelector('.card')!.classList.remove('note');
@@ -235,10 +281,44 @@ async function talkTo(text: string, again?: HTMLElement) {
     sm.textContent = t('bigWait'); sm.hidden = false; toBottom();
     still = window.setTimeout(() => { sm.style.opacity = '0'; setTimeout(() => { sm.textContent = t('stillWait'); sm.style.opacity = '1'; }, 300); }, 15000);
   };
+  // the answer as it arrives: its own card under a new id, which the finished answer then takes over in place
+  const id = newId('c');
+  let live: HTMLElement | null = null, liveText = '', liveWords = 0;
+  const onSay = (said: string) => {
+    const say = tight(said);
+    if (!live) {
+      clearTimeout(still); wait.remove();
+      live = document.createElement('div'); live.className = 'msg co'; live.dataset.id = id;
+      live.innerHTML = '<div class="card"><div class="txt"></div></div>';
+      log.append(live); rise(live);
+    }
+    const box = live.querySelector<HTMLElement>('.txt')!;
+    if (!say.startsWith(liveText)) { box.innerHTML = cites(esc(say)); liveWords = say.split(/(\s+)/).length; liveText = say; return; }
+    const parts = say.split(/(\s+)/);
+    let i = 0;
+    box.insertAdjacentHTML('beforeend', parts.slice(liveWords).map((x) => (/^\s*$/.test(x) ? esc(x) : `<span class="w" style="--i:${Math.min(i++, 30)}">${cites(esc(x))}</span>`)).join(''));
+    liveWords = parts.length; liveText = say;
+    toBottom();
+  };
+  const brave = !!SEARCH_RELAY && !!get<string>(K.brave, '');
+  let searched = 0;
+  const onSearch = (q: string, by: 'person' | 'coach') => {
+    countSearches(1, by === 'coach');
+    if (live) return;
+    const sm = wait.querySelector<HTMLElement>('small')!;
+    clearTimeout(still);
+    sm.textContent = t(searched++ ? 'searchingMore' : 'searching', { q }); sm.hidden = false; sm.style.opacity = '1'; toBottom();
+  };
   let r: Awaited<ReturnType<typeof send>>;
-  try { r = await send(e, talk, text, { ask, now: now(), tz: tz(), lang: LANG, onTier }); } catch { r = { ok: false, error: LANG === 'da' ? 'Noget gik galt. Prøv igen.' : 'Something went wrong. Try again.', usd: 0 }; }
+  try {
+    r = await send(e, talk, text, { ask, now: now(), tz: tz(), lang: LANG, onTier, onSay,
+      ...(brave ? { search: { searcher, coachLeft: () => Math.max(0, COACH_SEARCHES_A_DAY - searches().d), onSearch } } : {}),
+      // the food database loads only when a food question comes (it is large)
+      foods: async (name, f) => (await import('../food/for-coach')).lookupFoods(name, f) });
+  } catch { r = { ok: false, error: LANG === 'da' ? 'Noget gik galt. Prøv igen.' : 'Something went wrong. Try again.', usd: 0 }; }
   clearTimeout(still);
   wait.remove();
+  if (!r.ok) (live as HTMLElement | null)?.remove();
   busy = false; go.disabled = false;
   if (!r.ok) {
     spend(r.usd, 0);
@@ -249,16 +329,18 @@ async function talkTo(text: string, again?: HTMLElement) {
   }
   const a = r.answer;
   spend(a.usd, 1);
-  const m: Msg = { id: newId('c'), role: 'co', text: a.shown.text, at: now(), a: {
+  const m: Msg = { id, role: 'co', text: a.shown.text, at: now(), a: {
     tier: a.tier, model: a.model, said: text, earlier, facts: renderFacts(a.sheet),
     did: a.shown.did.map((d) => ({ actionId: d.actionId, label: d.label })), ...(a.shown.offers[0] ? { offer: a.shown.offers[0] } : {}),
     ...(a.shown.sources?.length ? { sources: a.shown.sources.map((s) => s.topic) } : {}),
     slips: a.slips, retried: a.retried, fellBack: a.fellBack, usd: a.usd, ms: a.ms,
+    ...(a.web ? { web: { q: a.web.queries, src: a.web.sources.map((p) => ({ n: p.n, url: p.url })), p: a.web.passages, ...(a.web.leftOut.length ? { lo: a.web.leftOut } : {}) } } : {}),
+    ...(a.foods?.length ? { fd: a.foods } : {}),
   } };
   const prev = last?.id;
   last = { id: m.id, answer: a };
   msgs.push(m); keep();
-  fresh.add(m.id);
+  if (!live) fresh.add(m.id);
   if (prev) redraw(prev); // its More button goes
   // an offer the person accepted in words is done: retire its Apply button so a tap can't apply it twice (Codex, PR #144)
   for (const o of offered) {
@@ -323,7 +405,7 @@ log.addEventListener('click', async (ev) => {
 function saveRating(m: Msg, thumb: 'up' | 'down', note?: string) {
   const a = m.a!;
   const r: Rating = { id: m.id, at: m.at, thumb, ...(note ? { note } : {}), lang: LANG, tier: a.tier, model: a.model, earlier: a.earlier, said: a.said, answer: m.text,
-    did: a.did.map((d) => d.label), offered: a.offer ? [a.offer.label] : [], ...(a.more ? { more: a.more } : {}), slips: a.slips, retried: a.retried, fellBack: a.fellBack, facts: a.facts, usd: a.usd, ms: a.ms };
+    did: a.did.map((d) => d.label), offered: a.offer ? [a.offer.label] : [], ...(a.more ? { more: a.more } : {}), slips: a.slips, retried: a.retried, fellBack: a.fellBack, facts: a.facts, usd: a.usd, ms: a.ms, ...(a.web?.p ? { web: { queries: a.web.q, passages: a.web.p } } : {}), ...(a.fd?.length ? { foods: a.fd } : {}) };
   put(FEEDBACK_KEY, rate(get<Rating[]>(FEEDBACK_KEY, []), r));
   paintSheet();
 }
@@ -347,6 +429,9 @@ $('#bar').addEventListener('submit', (ev) => { ev.preventDefault(); const v = sa
 // ── settings ──
 function paintSheet() {
   $('#keyS').textContent = get<string>(K.key, '') ? t('keySet') : t('keyNone');
+  const on = !!get<string>(K.brave, '');
+  $('#webS').textContent = on ? (searches().m.n === 1 ? t('webOn1') : t('webOn', { n: searches().m.n })) : t('webOff');
+  $('#webB').textContent = on ? t('change') : t('add');
   const list = get<Rating[]>(FEEDBACK_KEY, []);
   const sent = get<number>(K.sent, 0);
   $('#fbS').textContent = list.length ? t('fbS', { n: list.length === 1 ? t('r1') : t('rN', { n: list.length }), d: list.filter((r) => r.thumb === 'down').length, x: list.filter((r) => r.at > sent).length }) : t('fbNone');
@@ -375,6 +460,7 @@ function closeSheet() {
 $('#menuB').addEventListener('click', openSheet);
 scrim.addEventListener('click', closeSheet);
 $('#keyB').addEventListener('click', () => { closeSheet(); keyCard(() => toast(t('keySet'))); toBottom(); });
+$('#webB').addEventListener('click', () => { closeSheet(); braveCard(); toBottom(); });
 $('#impB').addEventListener('click', async () => { const s = await bringAven(); toast(s ?? t('avenNone')); });
 $<HTMLInputElement>('#fileI').addEventListener('change', async (ev) => {
   const f = (ev.target as HTMLInputElement).files?.[0];

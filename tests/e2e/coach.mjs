@@ -17,7 +17,7 @@ const srv = http.createServer(async (q, r) => {
 const base = `http://localhost:${srv.address().port}/coach.html`;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-const browser = await pw.chromium.launch();
+const browser = await pw.chromium.launch(process.env.PW_CHROMIUM ? { executablePath: process.env.PW_CHROMIUM } : {});
 const ctx = await browser.newContext({ viewport: { width: 384, height: 832 }, deviceScaleFactor: shots ? 2 : 1, hasTouch: true, isMobile: true, locale: 'en-GB' });
 const p = await ctx.newPage();
 const errs = [];
@@ -35,7 +35,15 @@ await p.route('https://api.anthropic.com/**', async (route) => {
   sent.push({ body, key: headers['x-api-key'] });
   const last = body.messages.at(-1).content;
   let r;
-  if (/make me a training plan/.test(last)) { await new Promise((res) => setTimeout(res, 1500)); r = reply('Three full-body days: Monday, Wednesday, Friday.'); }
+  if (/wrestling Worlds/.test(last)) {
+    // web search: the answer streams as server-sent events, naming its source
+    const json = JSON.stringify({ say: 'The 2027 Worlds are in Las Vegas, 11 to 19 September [1]. Plan your peak for early September.', actions: [], show: 'none', sources: [] });
+    const ev = [{ type: 'message_start', message: { usage: { input_tokens: 4000, output_tokens: 0 } } }, { type: 'content_block_start', index: 0, content_block: { type: 'text', text: '' } },
+      ...json.match(/.{1,9}/gs).map((text) => ({ type: 'content_block_delta', index: 0, delta: { type: 'text_delta', text } })), { type: 'content_block_stop', index: 0 }, { type: 'message_delta', delta: { stop_reason: 'end_turn' }, usage: { output_tokens: 90 } }];
+    await route.fulfill({ status: 200, contentType: 'text/event-stream', body: ev.map((e) => `event: x\ndata: ${JSON.stringify(e)}\n\n`).join('') });
+    return;
+  }
+  else if (/make me a training plan/.test(last)) { await new Promise((res) => setTimeout(res, 1500)); r = reply('Three full-body days: Monday, Wednesday, Friday.'); }
   else if (/tapped More/.test(last)) r = reply('Spread it over the morning, a glass with each meal.');
   else if (/water/.test(last)) r = reply('Logged 500 ml of water. Keep sipping through the day.', [{ how: 'do', name: 'log_water', ml: 500 }]);
   else if (/yes please/.test(last)) r = reply('Done: it is now 190 g.', [{ how: 'do', name: 'set_target', key: 'protein', value: 190 }]);
@@ -111,6 +119,8 @@ await shot('5-offer');
 await p.click('[data-apply]');
 await p.waitForSelector('[data-apply]', { state: 'detached' });
 check('Apply runs the offered change', await p.isVisible('.did >> text=185'));
+// the tick stays beside its line, never on a row of its own (13 Dec preview run)
+check('the tick sits beside the logged line', await p.$eval('.did', (d) => Math.abs(d.querySelector('i').getBoundingClientRect().top - d.querySelector('span').getBoundingClientRect().top) < 8));
 
 // 6a. an offer accepted in words retires its Apply button, so it can't be applied twice (Codex, PR #144)
 await p.fill('#say', 'push protein higher?');
@@ -167,6 +177,37 @@ await p.reload();
 await p.waitForSelector('.msg.co [data-thumb]');
 check('the talk is still there after a reload', (await p.locator('.msg.me').count()) === 8);
 check('the key never reaches the page text', !(await p.content()).includes('sk-ant-test'));
+
+// 8b. web search: the Brave key in Settings, the search line, the streamed answer, the numbered source (a non-food
+// question: a food's figures come from the food database, never from this search; Codex, PR #176)
+const searchedFor = [];
+await p.route('https://aven-search.omaralawi1000.workers.dev/**', async (route) => {
+  searchedFor.push({ url: route.request().url(), key: route.request().headers()['x-subscription-token'] });
+  await new Promise((res) => setTimeout(res, 700));
+  await route.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify({ grounding: { generic: [{ url: 'https://uww.org/events/worlds-2027', title: 'Senior World Championships 2027', snippets: ['The 2027 Senior World Championships are in Las Vegas, 11-19 September 2027.'] }] } }) });
+});
+await p.click('#menuB'); await sleep(500);
+check('Settings says how to turn web search on', /Brave Search key/.test(await p.textContent('#webS')));
+await p.click('#webB');
+await p.waitForSelector('text=Add your Brave Search key');
+await p.fill('.setup input', 'BSAtest0123456789abcdefghij');
+await p.click('.setup .solid');
+await p.fill('#say', 'Look up when the 2027 wrestling Worlds are.');
+await p.click('#go');
+await p.waitForSelector('text=Searching: when the 2027 wrestling Worlds are');
+await shot('8-searching');
+check('the search line shows what it looks up', true);
+await p.waitForSelector('a.src.web');
+await sleep(700);
+await shot('9-searched');
+const lastCo = p.locator('.msg.co').last();
+check('the streamed answer shows with its source number and a link to the source', (await lastCo.locator('sup.cite').count()) === 1 && (await lastCo.locator('a.src.web').getAttribute('href')) === 'https://uww.org/events/worlds-2027' && /uww\.org/.test(await lastCo.locator('a.src.web').textContent()));
+check('the relay got the query, Denmark and the key from this phone', searchedFor.length === 1 && /q=when\+the\+2027\+wrestling/.test(searchedFor[0].url) && /country=DK/.test(searchedFor[0].url) && searchedFor[0].key === 'BSAtest0123456789abcdefghij', searchedFor);
+check('Claude got the passages fenced and the search tool', /<untrusted source="web">[\s\S]*uww\.org/.test(String(sent.at(-1).body.messages.at(-1).content)) && sent.at(-1).body.tools?.[0]?.name === 'search' && sent.at(-1).body.stream === true);
+await p.click('#menuB'); await sleep(500);
+check('Settings counts the search', /On · 1 search this month/.test(await p.textContent('#webS')), await p.textContent('#webS'));
+await p.click('#scrim', { position: { x: 20, y: 20 } });
+check('the Brave key never reaches the page text', !(await p.content()).includes('BSAtest'));
 
 // 9. Danish
 await p.click('#menuB'); await sleep(500);

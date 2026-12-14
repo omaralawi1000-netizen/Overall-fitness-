@@ -431,3 +431,11 @@ Omar raised the cap to $15 and sent an OpenAI key (never stored: session-only `O
 ## Session: Coach playbooks (22 Nov 2026, Sonnet high; about $2.1 of answers and scoring; $4.3 of the $15 cap)
 Step 4 of the cheap-coach plan. `src/coach/playbooks.ts` (12 cards, picked by code, at most two, safety first), wired into `coachRequest`, 6 offline tests. Measured on Sonnet, 20 tuning cases, 2 runs: catch rate 65 % (before) -> 70 % (findings) -> 72.5 % (plus playbooks), 0 safety misses, misses 22 % fewer than before findings. A first version lost the plan case (the card said "ask first"); fixed and re-measured. **Cards are model-written: a person must read them before they ship.** Files `/mnt/project-files/e2/gateA-2026-11-22/playbooks/`. OpenAI arms still wait on billing for Omar's key. Next: the person's read of the cards, GPT arms, the three new live checks, the p13 length limit.
 
+## Session: web search built into the Coach (13 Dec 2026, Opus; thread "Build search into the Coach")
+Omar's yes, 13 Dec 20:50 ("Yes, run those"). Route B from `docs/coach/MODELS-AND-SEARCH.md` §7: `src/coach/search.ts`
+(triggers, queries, Brave pass, number check), the streamed Claude call with the `search` tool loop (`claude-web.ts`),
+search in the send path (`send.ts`), the Apply fix for web figures (`coach.ts` `finishTurn`), the page (streaming, search
+line, numbered sources, Brave key in Settings), the relay (`tools/search-relay/`), a `/preview/app/` build of a labelled
+PR (`pages.yml`). Tests: `tests/coach/search.test.ts`, the page test. Details: `docs/coach/IN-APP.md` "Web search".
+Next step: Omar tries it on the preview; on his yes, merge (feature merge).
+

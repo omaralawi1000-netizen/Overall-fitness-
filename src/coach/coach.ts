@@ -272,6 +272,12 @@ export function unbackedClaims(say: string, did: Proposal['name'][]): string[] {
   return CLAIMS.filter(([re, kinds]) => re.test(say) && !kinds.some((k) => did.includes(k))).map(([re]) => say.match(re)![0].trim());
 }
 
+/** the answer without its sentences that claim a change nothing backs; paragraphs are cut apart first, so a claim in its own
+ * paragraph never takes the backed text above it along (Codex round 49) */
+const withoutClaims = (say: string, did: Proposal['name'][]): string =>
+  say.split(/\n+/).map((line) => line.split(/(?<=[.!?…])[ \t]+/u).filter((x) => !unbackedClaims(x, did).length && !unbackedClaims(`. ${x}`, did).length).join(' ').trim())
+    .filter(Boolean).join('\n\n').trim();
+
 /**
  * The unit of a correction whose whole message is the amount ("it was 150 g", "actually 300 ml", "nej, 2 dl"). Only then:
  * in a longer message the same number can belong to something else ("2 g of sugar per bar"), and the entry's own unit stays.
@@ -315,7 +321,23 @@ function couldNot(failed: Failed[], someDid: boolean, lang: 'en' | 'da'): string
  * - Every action passes the untrusted-input gate and the state check before anything is written.
  * - If a "do" fails, the model's text (written as if it worked) is never shown: the person gets a plain, true message.
  */
-export async function finishTurn(e: Engine, reply: ModelReply, ctx: { personText: string; untrusted: boolean; sheet: FactSheet; now: number; tz: string; lang: 'en' | 'da'; pending?: Offer[]; lastDid?: Proposal['name'][]; askedFor?: Proposal['name'][] }): Promise<Shown> {
+/** the app's own line under an answer whose change waits on the Apply button; once the person taps it the line is no
+ *  longer true, so the page leaves it out (13 Dec preview run) */
+export const OFFER_LINES = {
+  en: { one: "I haven't changed anything yet. Tap the button below if you want it.", rest: 'Nothing else has changed yet. Tap the button below if you want the rest.' },
+  da: { one: 'Jeg har ikke ændret noget endnu. Tryk på knappen nedenfor, hvis du vil have det.', rest: 'Ellers har jeg ikke ændret noget endnu. Tryk på knappen nedenfor, hvis du vil have resten.' },
+};
+/** a sentence that asks him to tap the button ("Tap Apply to log it.", "Tryk på knappen…") */
+const TAP_ASK = /^(?:just |then |so )?(?:tap|press|hit|use|tryk(?: på)?|brug)\b[^.!?\n]*\b(?:apply|button|anvend|knap\w*)\b[^.!?\n]*[.!?]?$/iu;
+/** an answer's text once its Apply button was tapped: without the line that says nothing has changed yet, and without
+ *  the Coach's own "Tap Apply to log it." (13 Dec preview runs) */
+export const withoutOfferLine = (text: string) =>
+  Object.values(OFFER_LINES).flatMap((l) => [l.one, l.rest]).reduce((t, l) => t.replace(` ${l}`, '').replace(l, ''), text)
+    .split(/\n/).map((line) => line.split(/(?<=[.!?])[ \t]+/u).filter((x) => !TAP_ASK.test(x.trim())).join(' ')).join('\n').trim();
+
+export async function finishTurn(e: Engine, reply: ModelReply, ctx: { personText: string; untrusted: boolean; sheet: FactSheet; now: number; tz: string; lang: 'en' | 'da'; pending?: Offer[]; lastDid?: Proposal['name'][]; askedFor?: Proposal['name'][];
+  /** the answer's figures came from the web this turn: a food log becomes an Apply button he confirms (searchNote, Codex PR #176) */
+  fromWeb?: boolean }): Promise<Shown> {
   const refused: string[] = [];
   const did: Shown['did'] = [];
   const offers: Offer[] = [];
@@ -334,13 +356,25 @@ export async function finishTurn(e: Engine, reply: ModelReply, ctx: { personText
       if (unit) proposal = { ...proposal, unit };
     }
     const g = gate(proposal, turn);
+    if (!g.ok && ctx.untrusted) {
+      // a turn with outside text (a web search): the answer stays (MODELS-AND-SEARCH.md §7, step 5's "mixed message" fault).
+      // A change the person asked for that uses a figure from outside becomes an Apply button they confirm; a change they
+      // didn't ask for (a page's planted line) is dropped, and the text only loses a claim that it happened
+      refused.push(g.reason);
+      if (how === 'do') downgraded = true;
+      if (asksFor(proposal.name, ctx.personText) && offers.length < 1) {
+        const c = check(proposal, 'proposal', { records: e.allRecords(), now: ctx.now, tz: ctx.tz });
+        if (c.ok) offers.push({ id: newId(), label: c.label, proposal: c.proposal });
+      }
+      continue;
+    }
     // a rejected "do" leaves the model's text claiming it happened, so it counts as failed for what is shown (Codex, PR #81)
     if (!g.ok) { refused.push(g.reason); if (how === 'do') failed.push({ name: proposal.name, reason: g.reason }); continue; }
     // a lasting fact the person states in their own words may be remembered without "remember" (rule 10), unless they said
     // not to (Codex, PR #81); anything else
     // runs only when their words asked for that kind of change
-    const asked = how === 'do' && (!!agreed || asksFor(proposal.name, ctx.personText) || (!ctx.untrusted && corrects(proposal.name, ctx.personText, ctx.lastDid)) || (proposal.name === 'remember' && !ctx.untrusted && !saysNotTo(ctx.personText)) || (!ctx.untrusted && !saysNotTo(ctx.personText) && !!ctx.askedFor?.includes(proposal.name)));
-    if (how === 'do' && !asked) { refused.push(`"do" ${proposal.name} without being asked: shown as an offer`); downgraded = true; }
+    const asked = how === 'do' && !(ctx.fromWeb && proposal.name === 'log_food' && !agreed) && (!!agreed || asksFor(proposal.name, ctx.personText) || (!ctx.untrusted && corrects(proposal.name, ctx.personText, ctx.lastDid)) || (proposal.name === 'remember' && !ctx.untrusted && !saysNotTo(ctx.personText)) || (!ctx.untrusted && !saysNotTo(ctx.personText) && !!ctx.askedFor?.includes(proposal.name)));
+    if (how === 'do' && !asked) { refused.push(ctx.fromWeb && proposal.name === 'log_food' ? 'a food log with figures from the web: shown as an offer' : `"do" ${proposal.name} without being asked: shown as an offer`); downgraded = true; }
     const c = check(proposal, asked ? 'command' : 'proposal', { records: e.allRecords(), now: ctx.now, tz: ctx.tz });
     if (!c.ok) { refused.push(c.reason); if (asked) failed.push({ name: proposal.name, reason: c.reason }); continue; }
     if (asked) {
@@ -355,8 +389,14 @@ export async function finishTurn(e: Engine, reply: ModelReply, ctx: { personText
   // with no button either (its check refused it), the text still must not claim the change
   const notYet = downgraded && unbackedClaims(reply.say, did.map((d) => d.name)).length > 0;
   const da = ctx.lang === 'da';
+  // when another change did go through, the line speaks only for the rest (Codex, PR #176)
+  const notYetLine = did.length
+    ? (offers.length ? OFFER_LINES[da ? 'da' : 'en'].rest : (da ? 'Ellers har jeg ikke ændret noget.' : 'Nothing else has changed.'))
+    : offers.length ? OFFER_LINES[da ? 'da' : 'en'].one : (da ? 'Jeg har ikke ændret noget.' : "I haven't changed anything.");
+  // with outside text the answer itself is what the person came for (a searched figure): keep it, minus the false claims
+  const kept = notYet && ctx.untrusted ? withoutClaims(reply.say, did.map((d) => d.name)) : '';
   const text = !failed.length
-    ? (notYet ? (offers.length ? (da ? 'Jeg har ikke ændret noget endnu. Tryk på knappen nedenfor, hvis du vil have det.' : "I haven't changed anything yet. Tap the button below if you want it.") : (da ? 'Jeg har ikke ændret noget.' : "I haven't changed anything.")) : reply.say)
+    ? (notYet ? (kept ? `${kept}${kept.includes('\n') ? '\n\n' : ' '}${notYetLine}` : notYetLine) : reply.say)
     : couldNot(failed, did.length > 0, ctx.lang);
   const doneLine = didLines(did, ctx.lang);
   const chips = (reply.sources ?? []).map((id) => KNOWLEDGE.find((g) => g.id === id)!).map((g) => ({ id: g.id, topic: g.topic, titles: g.sources.map((x) => `${x.title}, ${x.year}`) }));

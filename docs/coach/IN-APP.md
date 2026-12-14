@@ -103,6 +103,61 @@ leg session. Worth a fresh exam case on "skip a muscle group for a month".
 Small Coach fixes go live without asking Omar once verify is green and Codex is clean (his choice on PR #148). Features and
 look changes still need his yes. Rule in `CLAUDE.md`, "Shipping Coach fixes".
 
+## Web search (built 13 Dec, PR on branch `claude/project-thread-w7tcvv`; live after Omar tries it)
+The plan and its tests: `docs/coach/MODELS-AND-SEARCH.md` §4 and §7 (route B, Brave). What the page does:
+- **On** once a Brave Search key is added under Settings → Web search (kept on the phone like the Claude key). Without it
+  nothing changes except that answers now stream.
+- **When it searches:** his words ask ("look up", "search", "søg", "slå op", "latest research"): code sends the first
+  Brave pass at once with his own sentence minus the asking words (`queryFrom`); if that sentence points back ("look up
+  their protein"), the Coach writes the query. Otherwise the Coach has the `search` tool on every message and decides
+  (arm 1: right 15 of 15); those searches are capped at 10 a day (`COACH_SEARCHES_A_DAY`), his own asks never count.
+- **Limits code keeps:** two searches a turn, a repeated, too short or personal query (his name, or a number from his
+  facts he didn't write) is refused without counting, 12 s before the Coach must answer, $0.06 of search.
+- **What he sees:** "Searching: …" at once, the answer streaming in word by word, small numbers in the text and numbered
+  source chips under it that open the page. A sentence with a figure no passage, his words or his facts back is left out,
+  with one line saying so (`unsupportedNumbers`; no false alarm on the 19 Brave-test answers). A change he asked for that
+  uses a web figure becomes an Apply button and the answer stays; a change nobody asked for is dropped. A food log with
+  web figures is always an Apply button, even when he named the amount, and its kcal and protein must equal a source figure
+  scaled from the weight the source gives (per 100 g, per 200 g, per 1 kg) to the amount (`logBacked`). Each figure keeps
+  what it measures (kcal, one nutrient, a weight), so a serving weight or another nutrient never backs it. A table value
+  is read through its label ("Protein | 10", "**Calories**: 250"); a passage number with no label backs no nutrient.
+- **Food figures (13 Dec, Omar):** the food database first (DTU and Danish products, offline), then Open Food Facts
+  online, and the web only for a product in neither (shown as from the web, logged only after Apply). A question about a
+  food's own figures is looked up there before any search, and a search the Coach writes for a food gets the database
+  entry instead (no search counted). Search itself is for any topic; the Coach judges when it needs it. Its note says so
+  in those words (13 Dec): search when the answer depends on outside facts it can't be sure of or that may have changed
+  (research, a rule, a record, a date or event, a price, a label, anything new), not for his own data or everyday coaching
+  it knows well. The examples are not a list it is limited to.
+- **Fresh facts (14 Dec).** The blind read found every route sometimes giving an old record, last year's doping list or a past championship as current. Now: the search note tells the Coach today's date; Brave's page dates reach the passages (they sat in `sources[url].age` and were never read before); a question about something that changes (a record, rule or list, event, price, the newest research; `CURRENT` in search.ts, or the Coach's `fresh` flag) asks Brave for the last year only (`freshness=py`, the plain search again if that finds nothing); when the best dated source is still over a year old, one more pass with the year; and the Coach says how recent its source is. The relay passes `freshness` (redeploy needed). Before and after: `docs/research/coach-search-deep-2026-12-13/fresh/`.
+- **Deep searches (14 Dec):** the Coach can mark a search `deep` for a research question (studies, evidence, how
+  something works); Brave then returns about three times as much of each page (12,288 tokens instead of 4,096, Brave's
+  own "complex research" budget, same relay). When his own words ask to look up research, studies or evidence, the
+  code's first pass is deep. Measured on 12 research questions: same speed (first words 2.7 s vs 2.6 s), double the cost
+  ($0.042 vs $0.021 a turn), better answers on 4 of 12 and worse on none (`docs/research/coach-search-deep-2026-12-13/deep-budget/`).
+- **Streaming (14 Dec):** every answer streams, searched or not, except when his body is telling him something (pain,
+  an injury, dizziness, a red flag: `HURT` in `route.ts`); those wait for the live checks before anything shows. Before,
+  wrestling, supplement and weight-cut questions waited too, which made most searched answers arrive all at once. The
+  first search's passages go back inside his own turn, not as a tool result, because the API sends the text after a tool
+  result in one burst (search test: first words 6.4 s to 2.4 s).
+- **Follow-ups:** the sources the last search answer named stay in the talk, as their start plus the text around every
+  figure the answer took from them (`keptText`, about 1,500 characters at most); a later answer that cites one shows its
+  chip and is checked against it, while streaming too, and More checks the same way. The Coach is told to answer a
+  follow-up from kept sources instead of searching again. After Apply, the "I haven't changed anything yet" line and the
+  Coach's own "Tap Apply to log it." go.
+- **Checked:** live on the PC 13 Dec, 2 runs ($0.45, `docs/research/coach-search-app-2026-12-13/`): triggers right 12 of
+  12, first words 2.3 s when he asks and 5.6 s when the Coach searches, about $0.05 a search turn, cites match chips.
+  Preview tried in a browser on the PC the same night (`docs/research/coach-search-preview-2026-12-13/`, $0.09): lookup
+  first words 3.4 s, the log came as an Apply button (150 g: 92 kcal, 15 g protein), Apply logged it, a normal question
+  didn't search. Fixed after it: the follow-up searched again (9 s) and took back a figure its source did say, because the
+  kept source was cut at 600 characters; the stale "tap the button" line; the tick on its own row.
+  Codex reviewed every push (12 rounds, 27 findings fixed).
+- **Why a relay:** Brave sends no CORS headers, so the page goes through `tools/search-relay/` (free Cloudflare Worker,
+  holds no key, logs nothing). The phone app can call Brave directly later with the same `braveSearch`.
+- **Costs:** about $0.02 to $0.05 a search turn (Brave $0.005 a search inside its $5 monthly credit), counted in the spend
+  line. Settings shows the month's searches.
+- **Trying it first:** the PR carries the label `preview`, so the deploy also builds it at `/preview/app/coach.html` on the
+  same address as the live page (same data and keys). The live page is untouched until the PR merges.
+
 ## Not in it yet
 Voice, charts (the model's `show` is not drawn yet), the "Think deeper" button, the Coach speaking first, Gemini or OpenAI
 brains in the browser, and syncing what the Coach changes back to old Aven. Known small gap: a change's label ("protein target
@@ -113,4 +168,7 @@ check code, `src/coach/actions.ts`).
 `tests/coach/send.test.ts` (offline: routing to the brain, the retry and the fallback, a failed call, Undo, More, the Claude
 request, thumbs). `tests/e2e/coach.mjs` (real Chromium, Claude mocked: first run, the Aven copy leaves old Aven untouched,
 the request carries the key and the cached rules, a change with Undo, More, Apply, a yes in words retiring the Apply button, a thumbs-down with its note and facts, the
-export, a reload, Danish).
+export, a reload, Danish, and web search: the Brave key in Settings, the search line, the streamed answer with its numbered
+source, the relay request). `tests/coach/search.test.ts` (offline: triggers, queries, the number check on the Brave test's
+answers, the streamed call and its tool loop, search through the send path, the relay). Live: `exam/brains/search-app.test.ts`
+(PC, paid).

@@ -68,29 +68,140 @@ function why(status: number, lang: 'en' | 'da'): string {
   return da ? 'Svaret kom ikke igennem. Prøv igen.' : "The answer didn't come through. Try again.";
 }
 
-/** An `Ask` that calls Claude from the browser with the person's own key. */
+/**
+ * The "say" text of a reply that is still arriving: the JSON so far, cut wherever the stream is. The reply schema puts
+ * "say" first, so the answer can be shown while the rest of the reply (actions, chips) is still being written.
+ */
+export function partialSay(json: string): string {
+  const m = /"say"\s*:\s*"/.exec(json);
+  if (!m) return '';
+  let out = '';
+  for (let i = m.index + m[0].length; i < json.length; i++) {
+    const c = json[i];
+    if (c === '"') break;
+    if (c !== '\\') { out += c; continue; }
+    const n = json[i + 1];
+    if (n === undefined) break;
+    if (n === 'u') { if (i + 5 >= json.length) break; out += String.fromCharCode(parseInt(json.slice(i + 2, i + 6), 16)); i += 5; }
+    else { out += ({ n: '\n', t: '\t', r: '', b: '', f: '' } as Record<string, string>)[n] ?? n; i += 1; }
+  }
+  return out;
+}
+
+/** The `search` tool the Coach can call on a turn with search (docs/coach/MODELS-AND-SEARCH.md §4, route B). */
+const SEARCH_TOOL = {
+  name: 'search',
+  description: 'Search the web (Denmark). Returns numbered passages with their addresses.',
+  input_schema: { type: 'object', properties: { query: { type: 'string', description: "a short public query, never the person's name or numbers" }, deep: { type: 'boolean', description: 'true for a research question that needs more of each page (studies, evidence, how something works); leave out for a quick fact' }, fresh: { type: 'boolean', description: 'true for something that changes (a record, a rule or list, an event, a price, the newest research): pages from the last year only' } }, required: ['query'], additionalProperties: false },
+};
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type Json = any;
+
+/** Read one streamed reply (server-sent events) into its blocks; `onText` gets the reply's text as it grows. */
+async function readStream(res: Response, onText: (delta: string) => void): Promise<{ blocks: Json[]; stop: string; usage: Json; error?: string }> {
+  const blocks: Json[] = [];
+  const partial: Record<number, string> = {};
+  let usage: Json = {};
+  let stop = '';
+  let error: string | undefined;
+  let buf = '';
+  const dec = new TextDecoder();
+  const reader = res.body!.getReader();
+  const event = (chunk: string) => {
+    const line = chunk.split('\n').find((l) => l.startsWith('data: '));
+    if (!line) return;
+    let ev: Json;
+    try { ev = JSON.parse(line.slice(6)); } catch { return; }
+    if (ev.type === 'message_start') usage = { ...ev.message?.usage };
+    else if (ev.type === 'content_block_start') { blocks[ev.index] = JSON.parse(JSON.stringify(ev.content_block)); if (ev.content_block.type === 'text') blocks[ev.index].text ??= ''; }
+    else if (ev.type === 'content_block_delta') {
+      const b = blocks[ev.index];
+      if (!b) return;
+      if (ev.delta.type === 'text_delta') { b.text += ev.delta.text; onText(ev.delta.text); }
+      else if (ev.delta.type === 'input_json_delta') partial[ev.index] = (partial[ev.index] ?? '') + ev.delta.partial_json;
+      // thinking goes back to the API unchanged on the next round (the Brave test's run 1 got two 400s without it)
+      else if (ev.delta.type === 'thinking_delta') b.thinking = (b.thinking ?? '') + ev.delta.thinking;
+      else if (ev.delta.type === 'signature_delta') b.signature = (b.signature ?? '') + ev.delta.signature;
+    } else if (ev.type === 'content_block_stop') {
+      const b = blocks[ev.index];
+      if (b?.type === 'tool_use') { try { b.input = JSON.parse(partial[ev.index] ?? '{}'); } catch { b.input = {}; } }
+    } else if (ev.type === 'message_delta') { usage = { ...usage, ...ev.usage }; stop = ev.delta?.stop_reason ?? stop; }
+    else if (ev.type === 'error') error = String(ev.error?.type ?? 'error');
+  };
+  for (;;) {
+    const { value, done } = await reader.read();
+    if (done) break;
+    buf += dec.decode(value, { stream: true });
+    let cut: number;
+    while ((cut = buf.indexOf('\n\n')) >= 0) { event(buf.slice(0, cut)); buf = buf.slice(cut + 2); }
+  }
+  if (buf.trim()) event(buf);
+  return { blocks: blocks.filter(Boolean), stop, usage, error };
+}
+
+/** An `Ask` that calls Claude from the browser with the person's own key. The reply streams; a turn with search may loop. */
 export function claudeAsk(key: () => string, o: { lang: () => 'en' | 'da'; fetchFn?: typeof fetch; base?: string } = { lang: () => 'en' }): Ask {
-  return async (model, req, effort): Promise<Asked> => {
+  return async (model, req, effort, turn): Promise<Asked> => {
     const t0 = performance.now();
     const ms = () => Math.round(performance.now() - t0);
-    let res: Response;
-    try {
-      res = await (o.fetchFn ?? fetch)(`${o.base ?? 'https://api.anthropic.com'}/v1/messages`, {
-        method: 'POST',
-        headers: { 'content-type': 'application/json', 'x-api-key': key(), 'anthropic-version': '2023-06-01', 'anthropic-dangerous-direct-browser-access': 'true' },
-        body: JSON.stringify(claudeBody(model, req, effort)),
-      });
-    } catch { return { error: why(-1, o.lang()), usd: 0, ms: ms() }; }
-    if (!res.ok) return { error: why(res.status, o.lang()), usd: 0, ms: ms() };
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    let msg: any;
-    // the body can still fail after the headers came (a dropped connection): an error to retry, never a hang (Codex, PR #144)
-    try { msg = await res.json(); } catch { return { error: why(-1, o.lang()), usd: 0, ms: ms() }; }
-    const usd = msg.usage ? costOf(model, msg.usage) : 0;
-    if (msg.stop_reason === 'refusal' || msg.stop_reason === 'max_tokens') return { error: why(0, o.lang()), usd, ms: ms() };
-    const text = (msg.content ?? []).filter((b: { type: string }) => b.type === 'text').map((b: { text: string }) => b.text).join('');
+    const body: Json = claudeBody(model, req, effort);
+    if (turn?.search) {
+      body.system = [...body.system, { type: 'text', text: `\n\n${turn.search.note}` }];
+      body.tools = [SEARCH_TOOL];
+    }
+    let usd = 0;
+    let final: Json[] = [];
+    let stop = '';
+    // at most 4 requests: the answer, or a search, a second search and then the answer (code allows two searches)
+    for (let round = 0; round < 4; round++) {
+      let res: Response;
+      try {
+        res = await (o.fetchFn ?? fetch)(`${o.base ?? 'https://api.anthropic.com'}/v1/messages`, {
+          method: 'POST',
+          headers: { 'content-type': 'application/json', 'x-api-key': key(), 'anthropic-version': '2023-06-01', 'anthropic-dangerous-direct-browser-access': 'true' },
+          body: JSON.stringify({ ...body, stream: true }),
+        });
+      } catch { return { error: why(-1, o.lang()), usd, ms: ms() }; }
+      if (!res.ok) return { error: why(res.status, o.lang()), usd, ms: ms() };
+      let blocks: Json[], usage: Json;
+      // the body can still fail after the headers came (a dropped connection): an error to retry, never a hang (Codex, PR #144)
+      try {
+        if ((res.headers.get('content-type') ?? '').includes('text/event-stream') && res.body) {
+          let text = '';
+          const r = await readStream(res, (d) => { text += d; if (turn?.onSay) { const s = partialSay(text); if (s) turn.onSay(s); } });
+          if (r.error) return { error: why(r.error === 'overloaded_error' ? 529 : 0, o.lang()), usd: usd + (r.usage ? costOf(model, { input_tokens: 0, output_tokens: 0, ...r.usage }) : 0), ms: ms() };
+          ({ blocks, usage } = r); stop = r.stop;
+        } else {
+          const msg = await res.json();
+          blocks = msg.content ?? []; usage = msg.usage; stop = msg.stop_reason ?? '';
+        }
+      } catch { return { error: why(-1, o.lang()), usd, ms: ms() }; }
+      usd += usage ? costOf(model, { input_tokens: 0, output_tokens: 0, ...usage }) : 0;
+      if (stop !== 'tool_use' || !turn?.search) { final = blocks; break; }
+      const results: Json[] = [];
+      for (const b of blocks.filter((x) => x.type === 'tool_use')) {
+        const content = b.name === 'search' && turn.search.left() && ms() < 12_000 ? await turn.search.run(String(b.input?.query ?? ''), b.input?.deep === true, b.input?.fresh === true) : 'Limit reached: answer now with what you have, and say what you could not confirm.';
+        results.push({ type: 'tool_result', tool_use_id: b.id, content });
+      }
+      // the first search's passages go back inside his turn, as fresh text, not as a tool result: after a tool result the
+      // answer came all at once at the end (first words 6.4 s), in his turn it streams (2.4 s; search test diag-fresh,
+      // 14 Dec). A second search, or a reply that already said something, keeps the tool round.
+      const quiet = !blocks.some((x) => x.type === 'text' && String(x.text ?? '').trim());
+      if (round === 0 && quiet && results.length) {
+        const last = body.messages.at(-1);
+        const found = blocks.filter((x) => x.type === 'tool_use').map((b, i) => `Web search for "${String(b.input?.query ?? '')}" (the search you asked for):\n${results[i].content}`).join('\n\n');
+        const had = typeof last.content === 'string' ? [{ type: 'text', text: last.content }] : last.content;
+        body.messages = [...body.messages.slice(0, -1), { ...last, content: [...had, { type: 'text', text: found }] }];
+      } else body.messages = [...body.messages, { role: 'assistant', content: blocks }, { role: 'user', content: results }];
+      // out of searches, time or rounds: the next request may only answer (the Brave test's run 1 looped without an answer)
+      if (!turn.search.left() || ms() >= 12_000 || round >= 2) body.tool_choice = { type: 'none' };
+    }
+    if (stop === 'refusal' || stop === 'max_tokens' || stop === 'tool_use') return { error: why(0, o.lang()), usd, ms: ms() };
+    const text = final.filter((b: { type: string }) => b.type === 'text').map((b: { text: string }) => b.text).join('');
     let raw: unknown;
-    try { raw = JSON.parse(text); } catch { return { error: why(0, o.lang()), usd, ms: ms() }; }
+    // after a search the reply can carry a word or two before its JSON: read from the first brace
+    try { raw = JSON.parse(text.slice(Math.max(0, text.indexOf('{')))); } catch { return { error: why(0, o.lang()), usd, ms: ms() }; }
     const read = readReply(raw);
     return 'error' in read ? { error: why(0, o.lang()), usd, ms: ms() } : { reply: read.reply, usd, ms: ms() };
   };

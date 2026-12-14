@@ -310,4 +310,13 @@ describe('thumbs', () => {
     expect(feedbackFile(list, new Date('2026-12-01T12:00:00Z'))).toMatchObject({ app: 'aven2', what: 'coach-feedback', ratings: list });
     expect(toCase(list[0])).toMatchObject({ turns: ['a', 'c'], earlierAnswers: ['b'], facts: 'FACTS', rejectedAnswer: 'd', whyBad: 'too vague' });
   });
+  it('a searched answer keeps its queries and passages in the case, so a wrong figure can be replayed (Codex, PR #176)', () => {
+    const web = { queries: ['arla skyr protein'], passages: [{ n: 1, url: 'https://arla.dk', title: 'Skyr', text: '10 g protein per 100 g' }] };
+    expect(toCase({ ...r('x2', 'down'), web })).toMatchObject({ web });
+    expect(toCase(r('x3', 'down'))).not.toHaveProperty('web');
+    // a database-backed answer keeps the entry the Coach read (Codex round 49)
+    const foods = ['AVEN FOOD DATABASE for "Arla skyr": Arla skyr, per 100 g: 65 kcal, 11 g protein'];
+    expect(toCase({ ...r('x4', 'down'), foods })).toMatchObject({ foods });
+    expect(toCase(r('x5', 'down'))).not.toHaveProperty('foods');
+  });
 });
