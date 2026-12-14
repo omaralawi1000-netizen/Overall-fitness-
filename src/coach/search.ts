@@ -216,7 +216,7 @@ export function unsupportedNumbers(answer: string, o: { passages: Passage[]; sai
   const undated = datesIn(answer).filter((d) => known.some((k) => k.m === d.m && k.d === d.d && (!k.y || !d.y || k.y === d.y)))
     .reduceRight((t, d) => t.slice(0, d.at) + ' '.repeat(d.len) + t.slice(d.at + d.len), answer);
   // a clock time ("at 7.30") is no figure, but a measurement in any unit, in any case, stays: "50.00 mg" or "50.00 MG" is a dose (Codex rounds 68 and 71)
-  const text = undated.replace(/\[\d{1,3}\]/g, ' ').replace(/(?<![\d.,])\d{1,2}[:.]\d{2}(?![\d.,]*\d)(?!\s*(?:mg|µg|μg|mcg|ug|g|grams?|ml|dl|cl|l|kg|kilos?|kcal|kj|kalorie\w*|calories|liters?|litres?|milli\p{L}*|micro\p{L}*|mikro\p{L}*|kilo\p{L}*|deci\p{L}*|centi\p{L}*|%)(?!\p{L}))/giu, ' ');
+  const text = undated.replace(/\[\d{1,3}\]/g, ' ').replace(/(?<![\d.,])\d{1,2}[:.]\d{2}(?![\d.,]*\d)(?!\s*(?:mg|µg|μg|mcg|ug|g|grams?|ml|dl|cl|l|kg|kilos?|kcal|kj|kalorie\w*|calories|liters?|litres?|milli\p{L}*|micro\p{L}*|mikro\p{L}*|kilo\p{L}*|deci\p{L}*|centi\p{L}*|iu|ie|%)(?!\p{L}))/giu, ' ');
   const wordNumbers = (s: string) => {
     const hits = [...s.toLowerCase().matchAll(/\p{L}+|\d+/gu)];
     const words = hits.map((m) => m[0]);
@@ -612,7 +612,7 @@ export function keptText(passage: string, answer: string, cap = 1500): string {
 }
 
 /** what a figure measures; `n:protein`, `n:fat`… keep each nutrient apart, so fat can't back protein (Codex, PR #176) */
-type Kind = 'kcal' | 'kj' | 'weight' | 'other' | 'bare' | `n:${string}`;
+type Kind = 'kcal' | 'kj' | 'weight' | 'other' | 'bare' | 'iu' | `n:${string}`;
 /** which figures can back a figure: calories only from calories, grams of a nutrient only from grams of that same
  *  nutrient, never from a serving weight. A table value is read through its label ("Protein | 10" is protein); a number
  *  in a passage with no label is no nutrient evidence ("Product number 250" is no 250 kcal; Codex, PR #176). His own
@@ -622,7 +622,7 @@ type Kind = 'kcal' | 'kj' | 'weight' | 'other' | 'bare' | `n:${string}`;
 const backs = (from: Kind, to: Kind, web = false) => (to === 'kcal' || to.startsWith('n:') ? from === to || (from === 'bare' && !web)
   : to === 'weight' ? from === 'weight' || from.startsWith('n:') || (from === 'bare' && !web)
     // a percentage only from a percentage: a 200 mg dose never backs "200% better" (Codex round 80)
-    : to === 'other' ? from === 'other' || (from === 'bare' && !web) : true);
+    : to === 'other' || to === 'iu' ? from === to || (from === 'bare' && !web) : true);
 /** which figures a sum or difference may combine: calories with calories, a nutrient with itself or with grams
  *  ("215 g target − 40 g protein = 175 g"), never two different nutrients */
 const joins = (a: Kind, x: Kind) => a === x || a === 'bare' || x === 'bare'
@@ -746,6 +746,8 @@ function measured(t: string): { n: number; v: number; kind: Kind; grams: number;
       : /^\s*kj\b/iu.test(after) ? 'kj'
         : unit ? (named ? `n:${nutrientName(named[0].replace(/^\s*(?:of\s+)?/iu, ''))}` : 'weight')
           : /^\s*%/u.test(after) ? 'other'
+            // international units are a dose of their own: never a year, never mass (Codex round 81)
+            : /^\s*(?:iu|i\.u\.|ie)(?!\p{L})/iu.test(after) ? 'iu'
             : KCAL_BEFORE.test(before) ? 'kcal'
               : (label = BASIS_BEFORE.test(before) ? null : NUTRIENT_BEFORE.exec(before)) ? `n:${nutrientName(label[0])}` : 'bare';
     const year = Number.isInteger(n) && n >= 1900 && n <= 2100 && kind === 'bare';

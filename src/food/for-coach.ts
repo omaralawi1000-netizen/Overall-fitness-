@@ -67,10 +67,12 @@ function hasKind(ws: string[], [en, da]: [string[], string[]]): boolean {
   return ws.some((w) => en.some((e) => w === e || w === `${e}s`)
     || da.some((d) => w === d || (w.length >= d.length + 4 && w.endsWith(d))));
 }
+/** a drink by its own name: "tea" asks for the ready-to-drink tea, never the dried leaves (Codex round 81) */
+const DRINKS = /^(?:teas?|te|coffees?|kaffe|cocoa|kakao|cola|sodas?|sodavand|lemonade|limonade|saftevand|milks?|maelk|kefir|beers?|ol|wines?|vin|waters?|vand|espresso|latte|cappuccino|kombucha)$/u;
 function sameKind(asked: string, f: Food): boolean {
   const said = wordsOf(asked);
   const has = wordsOf(`${f.name} ${f.nameEn ?? ''}`);
-  return KINDS.every((k) => !hasKind(has, k) || hasKind(said, k));
+  return KINDS.every((k) => !hasKind(has, k) || hasKind(said, k) || (k === KINDS[1] && said.some((w) => DRINKS.test(w))));
 }
 /**
  * The food he named, not its words the other way round: a database name "Chocolate, milk" is milk chocolate (head word

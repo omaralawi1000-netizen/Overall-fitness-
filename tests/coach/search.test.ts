@@ -1414,3 +1414,11 @@ describe('Codex round 80', () => {
     expect(unsupportedNumbers('Caffeine improves performance by about 3% [1].', k)).toEqual([]);
   });
 });
+
+describe('Codex round 81', () => {
+  it('an IU dose needs an IU figure behind it and is never a year', () => {
+    const t = { said: '', sheet: [], passages: [{ n: 1, url: 'a', title: '', text: 'Vitamin D maintenance dose: 400 IU per day.' }] };
+    expect(unsupportedNumbers('Take 2000 IU of vitamin D daily [1].', t)).toEqual([2000]);
+    expect(unsupportedNumbers('Take 400 IU of vitamin D daily [1].', t)).toEqual([]);
+  });
+});

@@ -27,8 +27,9 @@ const NUTRIENT = new RegExp(`${W0}(?:protein|kcal|calories?|kalorie\\w*|energi|e
 const KNOWLEDGE = new RegExp(`${W0}(?:research|stud(?:y|ies)|evidence|meta-?analys\\w*|forskning\\w*|undersøgelse\\w*|per kg|pr\\.? kg|/kg|intake|indtag\\w*|should i|do i need|how much should|hvor meget skal|hvor meget bør|bør jeg|skal jeg|recommend\\w*|anbefal\\w*|timing|deficit|underskud|surplus|overskud|bulk\\w*|cut(?:ting)?|my (?:target|goal)s?|mit mål|mine mål)${W1}`, 'iu');
 
 /** a question about his own log ("How much protein have I eaten today?"): his fact sheet answers it, no food to look up.
- *  Only when the sentence ends there, so "jeg har spist 200 g skyr, hvor meget protein er der i?" still looks skyr up */
-const OWN_LOG = new RegExp(`${W0}(?:(?:have|did)\\s+i|i(?:'ve|\\s+have)|har\\s+jeg|jeg\\s+har)\\s+(?:(?:had|got|get|eaten|eat|ate|logged|tracked|left|remaining|spist|fået|logget|indtaget|tilbage)\\s*)+(?:(?:so\\s+far|today|this\\s+week|yesterday|in\\s+total|indtil\\s+videre|i\\s+dag|i\\s+går|denne\\s+uge|i\\s+alt)\\s*)?(?=[.!?]|$)`, 'iu');
+ *  Only when the sentence ends there, so "jeg har spist 200 g skyr, hvor meget protein er der i?" still looks skyr up;
+ *  a meal, a time or company may close it: "did I eat at lunch with Jonas?" goes to no food lookup (Codex round 81) */
+const OWN_LOG = new RegExp(`${W0}(?:(?:have|did)\\s+i|i(?:'ve|\\s+have)|har\\s+jeg|jeg\\s+har)\\s+(?:(?:had|got|get|eaten|eat|ate|logged|tracked|left|remaining|spist|fået|logget|indtaget|tilbage)\\s*)+(?:(?:so\\s+far|today|this\\s+week|yesterday|in\\s+total|indtil\\s+videre|i\\s+dag|i\\s+går|denne\\s+uge|i\\s+alt|(?:this|last)\\s+(?:morning|evening|night)|i\\s+(?:morges|aftes)|(?:at|for|to|in|til|ved|i|om)\\s+(?:the\\s+)?(?:breakfast|lunch|dinner|supper|snack|morgenmad(?:en)?|frokost(?:en)?|aftensmad(?:en)?|middag(?:en)?|mellemmåltid(?:et)?))\\s*)*(?:(?:with|med)\\s+[^.!?\\d]{1,40})?(?=[.!?]|$)`, 'iu');
 
 /** Is this a question about a food's or product's own figures ("protein in Arla Skyr", "kalorier i en Snickers")? */
 export const asksFoodFigures = (text: string): boolean => NUTRIENT.test(text) && !KNOWLEDGE.test(text) && !OWN_LOG.test(text);

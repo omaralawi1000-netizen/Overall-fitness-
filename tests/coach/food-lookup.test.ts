@@ -316,3 +316,18 @@ describe('Codex round 56', () => {
     expect(renderFoods('Barebells', [bar])).toMatch(/per 100 g: 363 kcal[^\n]*; serving: [^\n]*55g[^\n]*\(from the pack\)/);
   });
 });
+
+describe('Codex round 81', () => {
+  it('a question about his own meals is no food lookup', () => {
+    expect(asksFoodFigures('How much protein did I eat at lunch with Jonas?')).toBe(false);
+    expect(asksFoodFigures('How much protein did I eat for breakfast?')).toBe(false);
+    expect(asksFoodFigures('Hvor meget protein har jeg spist til frokost i dag?')).toBe(false);
+    expect(asksFoodFigures('jeg har spist 200 g skyr, hvor meget protein er der i?')).toBe(true);
+    expect(asksFoodFigures('How much protein is in Arla skyr?')).toBe(true);
+  });
+  it('tea and coffee keep their ready-to-drink entries', async () => {
+    expect((await lookupFoods('tea', { offlineOnly: true })).map((f) => f.name)).toContain('Te, drikkeklar, uspec.');
+    expect((await lookupFoods('te', { offlineOnly: true }))[0].name).toMatch(/drikkeklar/i);
+    expect((await lookupFoods('coffee', { offlineOnly: true }))[0].name).toMatch(/^Kaffe, drikkeklar/);
+  });
+});
