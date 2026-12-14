@@ -202,7 +202,7 @@ export function unsupportedNumbers(answer: string, o: { passages: Passage[]; sai
   const undated = datesIn(answer).filter((d) => known.some((k) => k.m === d.m && k.d === d.d && (!k.y || !d.y || k.y === d.y)))
     .reduceRight((t, d) => t.slice(0, d.at) + ' '.repeat(d.len) + t.slice(d.at + d.len), answer);
   // a clock time ("at 7.30") is no figure, but a measurement in any unit, in any case, stays: "50.00 mg" or "50.00 MG" is a dose (Codex rounds 68 and 71)
-  const text = undated.replace(/\[\d{1,3}\]/g, ' ').replace(/(?<![\d.,])\d{1,2}[:.]\d{2}(?![\d.,]*\d)(?!\s*(?:mg|µg|μg|mcg|ug|g|grams?|ml|dl|cl|l|kg|kilos?|kcal|kj|kalorie\w*|calories|liters?|litres?|%)(?!\p{L}))/giu, ' ');
+  const text = undated.replace(/\[\d{1,3}\]/g, ' ').replace(/(?<![\d.,])\d{1,2}[:.]\d{2}(?![\d.,]*\d)(?!\s*(?:mg|µg|μg|mcg|ug|g|grams?|ml|dl|cl|l|kg|kilos?|kcal|kj|kalorie\w*|calories|liters?|litres?|milli\p{L}*|micro\p{L}*|mikro\p{L}*|kilo\p{L}*|deci\p{L}*|centi\p{L}*|%)(?!\p{L}))/giu, ' ');
   const wordNumbers = (s: string) => {
     const words = [...s.toLowerCase().matchAll(/\p{L}+|\d+/gu)].map((m) => m[0]);
     const danish = (s.toLowerCase().match(DANISH_WORDS) ?? []).length >= 2;
@@ -669,12 +669,23 @@ const isDose = (t: string, at: number, after: string): boolean => {
 
 const AMOUNT_OF_FOOD = /^\s*(?:g|grams?|ml|kg|kilos?|dl|l|lit(?:er|re)s?)\s+(?:(?:of|af)\s+)?(?!(?:per|pr|pro|each|a|an|i|in)\b)\p{L}/iu;
 
+/** a unit spelled out reads as its short form: "2000 milligrams" is 2000 mg, "1 kilo" is 1 kg (Codex round 72) */
+const SPELLED: [RegExp, string][] = [
+  [/^(?:milligram(?:s|mer)?|milligramme?s?)$/i, 'mg'], [/^(?:microgram(?:s|mer)?|mikrogram(?:mer)?|microgramme?s?)$/i, 'µg'],
+  [/^(?:kilo(?:gram(?:s|mer)?|grammes?)?|kilos)$/i, 'kg'], [/^millilit(?:er|re)s?$/i, 'ml'], [/^decilit(?:er|re)s?$/i, 'dl'],
+  [/^centilit(?:er|re)s?$/i, 'cl'], [/^lit(?:er|re)s?$/i, 'l'],
+];
+const shortUnit = (after: string) => after.replace(/^(\s*)(\p{L}+)/u, (w, sp: string, u: string) => {
+  const hit = SPELLED.find(([re]) => re.test(u));
+  return hit ? sp + hit[1] : w;
+});
+
 function measured(t: string): { n: number; v: number; kind: Kind; grams: number; vol: boolean; amount: boolean; dose: boolean; decimal: boolean; places: number; year: boolean; at: number }[] {
   return [...t.matchAll(/\d[\d.,]*/g)].flatMap((m) => {
     const [n] = numbersIn(m[0]);
     if (n === undefined) return [];
     const before = t.slice(Math.max(0, m.index! - 40), m.index!);
-    const after = t.slice(m.index! + m[0].length);
+    const after = shortUnit(t.slice(m.index! + m[0].length));
     const unit = /^\s*(?:mg|µg|μg|mcg|ug|g|gram\w*|ml|dl|l|kg)(?!\p{L})/iu.exec(after);
     let label: RegExpExecArray | null = null;
     // in a table the row's label names the nutrient for every cell: "Protein | 10 g | 25 g" (Codex round 66)

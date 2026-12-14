@@ -1294,3 +1294,16 @@ describe('Codex round 71', () => {
     expect(unsupportedNumbers('Take 10.00 MCG of vitamin D daily [1].', t)).toEqual([]);
   });
 });
+
+describe('Codex round 72', () => {
+  it('spelled-out units are the same units', () => {
+    const t = { said: '', sheet: [], passages: [{ n: 1, url: 'a', title: '', text: 'Caffeine dose: 200 mg per day.' }] };
+    expect(unsupportedNumbers('Take 2000 milligrams of caffeine daily [1].', t)).toEqual([2000]);
+    expect(unsupportedNumbers('Take 200 milligrams of caffeine daily [1].', t)).toEqual([]);
+    expect(unsupportedNumbers('Take 2000 micrograms of caffeine daily [1].', t)).toEqual([2000]);
+    expect(unsupportedNumbers('Take 0.20 grams of caffeine daily [1].', t)).toEqual([]);
+    expect(unsupportedNumbers('Take 20.00 milligrams of caffeine daily [1].', t)).toEqual([20]);
+    const k = { said: '', sheet: [], passages: [{ n: 1, url: 'a', title: '', text: 'Skyr: 61 kcal per 100 g.' }] };
+    expect(unsupportedNumbers('1 kilogram of skyr is 610 kcal [1].', k)).toEqual([]);
+  });
+});
