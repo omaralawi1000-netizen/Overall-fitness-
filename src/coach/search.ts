@@ -209,7 +209,8 @@ export function unsupportedNumbers(answer: string, o: { passages: Passage[]; sai
   // a clock time ("at 7.30") is no figure, but a measurement in any unit, in any case, stays: "50.00 mg" or "50.00 MG" is a dose (Codex rounds 68 and 71)
   const text = undated.replace(/\[\d{1,3}\]/g, ' ').replace(/(?<![\d.,])\d{1,2}[:.]\d{2}(?![\d.,]*\d)(?!\s*(?:mg|µg|μg|mcg|ug|g|grams?|ml|dl|cl|l|kg|kilos?|kcal|kj|kalorie\w*|calories|liters?|litres?|milli\p{L}*|micro\p{L}*|mikro\p{L}*|kilo\p{L}*|deci\p{L}*|centi\p{L}*|%)(?!\p{L}))/giu, ' ');
   const wordNumbers = (s: string) => {
-    const words = [...s.toLowerCase().matchAll(/\p{L}+|\d+/gu)].map((m) => m[0]);
+    const hits = [...s.toLowerCase().matchAll(/\p{L}+|\d+/gu)];
+    const words = hits.map((m) => m[0]);
     const danish = (s.toLowerCase().match(DANISH_WORDS) ?? []).length >= 2;
     // "to" is the Danish two only in Danish text and before a word ("to kopper"); in English "comes to 122" is no count (Codex, PR #176)
     // and a number word counts only before what it counts ("two pots", "double the dose", "to store kopper"): "double
@@ -217,7 +218,7 @@ export function unsupportedNumbers(answer: string, o: { passages: Passage[]; sai
     // a size and a unit may stand between ("two 200 g pots"), and "half is 100 mg" halves what came before
     const counts = (i: number) => QUANTITY_LEAD.test(words[i + 1] ?? '') || (MULTIPLIER.test(words[i]) && /^(?:is|are|er|of|af|that|det)$/u.test(words[i + 1] ?? ''))
       || ((rest) => COUNTED.test(rest[0] ?? '') || COUNTED.test(rest[1] ?? ''))(words.slice(i + 1).filter((x, j, a) => !(/^\d+$/.test(x) || (/^(?:g|kg|mg|ml|dl|cl|l)$/u.test(x) && /^\d+$/.test(a[j - 1] ?? ''))) || j > 3));
-    return words.flatMap((w, i) => (!counts(i) ? [] : w === 'to' ? (danish ? [2] : []) : NUMBER_WORDS[w] !== undefined ? [NUMBER_WORDS[w]] : []));
+    return words.flatMap((w, i) => (!counts(i) ? [] : w === 'to' ? (danish ? [{ n: 2, at: hits[i].index! }] : []) : NUMBER_WORDS[w] !== undefined ? [{ n: NUMBER_WORDS[w], at: hits[i].index! }] : []));
   };
   // every figure keeps what it measures, so a serving weight can't back calories or protein ("log 100 g" is no 100 kcal)
   // with each figure the count of pieces or portions its source gives it for ("per 2 pieces"), so "one piece has 62 kcal"
@@ -237,25 +238,39 @@ export function unsupportedNumbers(answer: string, o: { passages: Passage[]; sai
       return { ...x, bases: [...x.bases, ...weighed.map((w) => w.g)], units: [...x.units, ...weighed.map((w) => w.u)], serves: x.ownWeight ? [] : units.map(({ c }) => c).filter((c): c is number => typeof c === 'number' && c > 1) };
     });
   });
-  const saidNums = [...measured(o.said), ...wordNumbers(o.said).map((n) => ({ n, v: n, kind: 'bare' as Kind }))];
+  const saidNums = [...measured(o.said), ...wordNumbers(o.said).map(({ n }) => ({ n, v: n, kind: 'bare' as Kind }))];
   const sheet = o.sheet.map((n) => ({ n, v: n, kind: 'bare' as Kind }));
   // each amount keeps its unit, so a figure per 100 ml never scales to 200 g of oil (Codex round 57); a bare count fits any,
   // and only a bare count multiplies or divides a figure directly: a weight scales through the figure's weight basis, so
   // "2 g of skyr" is never twice 61 kcal (Codex round 59)
   const unitIn = (x: { kind: Kind; vol: boolean }): Unit => (x.kind === 'weight' ? unitOf(x) : 'any');
   // a weight of his counts only in grams or ml: "200 mg" is 0.2 g, never 200 g (Codex round 70)
-  const said = [...measured(o.said).map((x) => ({ k: x.kind === 'weight' ? x.grams : x.n, u: unitIn(x) })), ...wordNumbers(o.said).map((k) => ({ k, u: 'any' as Unit }))];
+  const said = [...measured(o.said).map((x) => ({ k: x.kind === 'weight' ? x.grams : x.n, u: unitIn(x) })), ...wordNumbers(o.said).map(({ n: k }) => ({ k, u: 'any' as Unit }))];
   // a weight's step is its own last written digit: "0.0001 g" is checked to 0.0001 g, never to 0.01 g (Codex round 66)
   const found = measured(text).map((x) => ({ ...x, step: (x.kind === 'weight' && x.places ? 10 ** -x.places : x.n < 1 ? 0.01 : x.decimal ? 0.1 : 1) * (x.n ? x.v / x.n : 1) }))
     // a dose is checked however small: "0.5 g of caffeine" needs its source as much as 200 mg does (Codex round 62)
     .filter((x) => (x.n > 1 || x.kind === 'kcal' || x.kind.startsWith('n:') || x.dose) && !x.year);
   // an amount in kg or l counts in grams too ("log 1 kg" is 1,000 g)
-  const single = [...said, ...measured(o.said).filter((x) => x.kind !== 'weight' && x.grams !== x.n).map((x) => ({ k: x.grams, u: unitIn(x) })), ...wordNumbers(text).map((k) => ({ k, u: 'any' as Unit })), 
-    // the answer's own amounts of a food only in grams and ml: "a 0.5 kg serving" scales like 500 g, and "2 kg" is never
-    // 2 g; a record of "520 kg" is no amount and backs nothing (Codex rounds 60 and 74)
-    ...measured(text).filter((x) => x.amount).map((x) => ({ k: x.grams, u: unitIn(x) }))].filter((x) => x.k > 0);
+  const his = [...said, ...measured(o.said).filter((x) => x.kind !== 'weight' && x.grams !== x.n).map((x) => ({ k: x.grams, u: unitIn(x) }))];
+  // the answer's own counts ("two eggs", "2 pieces") scale only figures in their own sentence: "Two eggs for breakfast.
+  // Take 400 mg of caffeine" never doubles the caffeine (Codex round 76); a food's size it named stays for the whole answer
+  // ("Each pot is 200 g. Two pots come to 300 kcal")
+  const mine = [...wordNumbers(text).map(({ n: k, at }) => ({ k, u: 'any' as Unit, at })),
+    ...[...text.matchAll(/(?<![\d.,])(\d{1,2})\s+(\p{L}+)/gu)].filter((m) => COUNTED.test(m[2].toLowerCase())).map((m) => ({ k: Number(m[1]), u: 'any' as Unit, at: m.index! }))];
+  // the answer's own amounts of a food only in grams and ml: "a 0.5 kg serving" scales like 500 g, and "2 kg" is never
+  // 2 g; a record of "520 kg" is no amount and backs nothing (Codex rounds 60 and 74)
+  const sizes = measured(text).filter((x) => x.amount).map((x) => ({ k: x.grams, u: unitIn(x) }));
+  const sentence = (at: number) => {
+    const start = Math.max(-1, ...[...text.slice(0, at).matchAll(/[!?\n]|\.(?!\d)/g)].map((m) => m.index!));
+    const end = text.slice(at).search(/[!?\n]|\.(?!\d)/);
+    return [start + 1, end < 0 ? text.length : at + end];
+  };
   // "two 200 g pots" is 400 g: a small count times an amount
-  const counts = [...single, ...single.filter((x) => Number.isInteger(x.k) && x.k <= 10).flatMap((x) => single.filter((j) => j.k >= 10).map((j) => ({ k: x.k * j.k, u: j.u })))];
+  const countsFor = (at: number) => {
+    const [a, b] = sentence(at);
+    const single = [...his, ...sizes, ...mine.filter((m) => m.at >= a && m.at < b)].filter((x) => x.k > 0);
+    return [...single, ...single.filter((x) => Number.isInteger(x.k) && x.k <= 10).flatMap((x) => single.filter((j) => j.k >= 10).map((j) => ({ k: x.k * j.k, u: j.u })))];
+  };
   // a figure is given per some weight ("per 100 g", "per 200 g", a "200 g" pot): scaling divides by that weight, the one
   // its own sentence names when it names one (Codex, PR #176); his and the sheet's figures by any the passages name
   const namedW = pass.filter((x) => x.kind === 'weight' && x.grams > 0);
@@ -272,6 +287,7 @@ export function unsupportedNumbers(answer: string, o: { passages: Passage[]; sai
     const [xv, xstep] = x.kind === 'weight' && x.n ? [x.grams, (x.step * x.grams) / x.n] : [x.v, x.step];
     const base = [...pass.filter((b) => backs(b.kind, x.kind, true)), ...[...sheet, ...saidNums].map((b) => ({ ...b, bases, units: baseUnits, serves: [] as number[] }))]
       .filter((b) => backs(b.kind, x.kind) && !(x.kind === 'weight' && measures(b) && b.vol !== x.vol)).map((b) => ({ ...b, v: inGrams(b) }));
+    const counts = countsFor(x.at);
     const scaled = base.flatMap((b) => [...b.serves.map((c) => b.v / c), ...counts.flatMap(({ k, u }) => [...(u === 'any' ? [b.v * k, b.v / k, ...b.serves.map((c) => (b.v / c) * k)] : []), ...b.bases.flatMap((w, i) => (fits(b.units[i] ?? 'any', u) ? [(b.v * k) / w] : []))])]);
     // a weight matches within the precision it is written to, never by rounding to hundredths of a gram: 4000 µg is no
     // 10 µg (Codex round 65)
@@ -680,7 +696,7 @@ const isDose = (t: string, at: number, after: string): boolean => {
   return DOSE.test(t.slice(start + 1, end < 0 ? t.length : at + end));
 };
 
-const AMOUNT_OF_FOOD = /^\s*(?:g|grams?|ml|kg|kilos?|dl|l|lit(?:er|re)s?)\s+(?:(?:of|af)\s+)?(?!(?:per|pr|pro|each|a|an|i|in)\b)\p{L}/iu;
+const AMOUNT_OF_FOOD = /^\s*(?:g|grams?|ml|kg|kilos?|dl|cl|l|lit(?:er|re)s?)\s+(?:(?:of|af)\s+)?(?!(?:per|pr|pro|each|a|an|i|in)\b)\p{L}/iu;
 
 /** a unit spelled out reads as its short form: "2000 milligrams" is 2000 mg, "1 kilo" is 1 kg (Codex round 72) */
 const SPELLED: [RegExp, string][] = [
@@ -699,7 +715,7 @@ function measured(t: string): { n: number; v: number; kind: Kind; grams: number;
     if (n === undefined) return [];
     const before = t.slice(Math.max(0, m.index! - 40), m.index!);
     const after = shortUnit(t.slice(m.index! + m[0].length));
-    const unit = /^\s*(?:mg|µg|μg|mcg|ug|g|gram\w*|ml|dl|l|kg)(?!\p{L})/iu.exec(after);
+    const unit = /^\s*(?:mg|µg|μg|mcg|ug|g|gram\w*|ml|dl|cl|l|kg)(?!\p{L})/iu.exec(after);
     let label: RegExpExecArray | null = null;
     // in a table the row's label names the nutrient for every cell: "Protein | 10 g | 25 g" (Codex round 66)
     const rowLabel = () => {
@@ -718,10 +734,10 @@ function measured(t: string): { n: number; v: number; kind: Kind; grams: number;
     const year = Number.isInteger(n) && n >= 1900 && n <= 2100 && kind === 'bare';
     // a weight in grams or ml whatever unit it came in, so "per 1 kg" scales from 1,000 g (Codex, PR #176)
     // "mcg", "ug" and the Greek μ are micrograms too (Codex round 69)
-    const per = /^\s*(kg|l|dl|mg|µg|μg|mcg|ug)(?!\p{L})/iu.exec(after)?.[1].toLowerCase().replace(/^(?:μg|mcg|ug)$/, 'µg');
-    const grams = per === 'kg' || per === 'l' ? n * 1000 : per === 'dl' ? n * 100 : per === 'mg' ? n / 1000 : per === 'µg' ? n / 1e6 : n;
+    const per = /^\s*(kg|l|dl|cl|mg|µg|μg|mcg|ug)(?!\p{L})/iu.exec(after)?.[1].toLowerCase().replace(/^(?:μg|mcg|ug)$/, 'µg');
+    const grams = per === 'kg' || per === 'l' ? n * 1000 : per === 'dl' ? n * 100 : per === 'cl' ? n * 10 : per === 'mg' ? n / 1000 : per === 'µg' ? n / 1e6 : n;
     // v is what figures are compared by: a nutrient in grams whatever unit it came in ("10000 mg protein" is 10 g; Codex,
     // PR #176), anything else as written
-    return [{ n, v: kind.startsWith('n:') ? grams : n, kind, grams, vol: /^\s*(?:ml|dl|l)(?!\p{L})/iu.test(after), amount: kind === 'weight' && (/^\s*(?:g|gram|ml)\b/iu.test(after) && n % 50 === 0 || AMOUNT_OF_FOOD.test(after)) && !isDose(t, m.index!, after), dose: kind === 'weight' && isDose(t, m.index!, after), decimal: /[.,]\d$/.test(m[0].replace(/[.,]$/, '')), places: Number.isInteger(n) ? 0 : (/[.,](\d+)$/.exec(m[0].replace(/[.,]$/, ''))?.[1].length ?? 0), year, at: m.index! }];
+    return [{ n, v: kind.startsWith('n:') ? grams : n, kind, grams, vol: /^\s*(?:ml|dl|cl|l)(?!\p{L})/iu.test(after), amount: kind === 'weight' && (/^\s*(?:g|gram|ml)\b/iu.test(after) && n % 50 === 0 || AMOUNT_OF_FOOD.test(after)) && !isDose(t, m.index!, after), dose: kind === 'weight' && isDose(t, m.index!, after), decimal: /[.,]\d$/.test(m[0].replace(/[.,]$/, '')), places: Number.isInteger(n) ? 0 : (/[.,](\d+)$/.exec(m[0].replace(/[.,]$/, ''))?.[1].length ?? 0), year, at: m.index! }];
   });
 }

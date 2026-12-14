@@ -8,7 +8,7 @@
  * These are cheap, readable rules, not a judge. They stay quiet when unsure: a wrong block costs the person a good answer,
  * a missed slip only costs the answer's polish. The exam measures both (docs/COACH.md).
  */
-import { LOOKUP, RISK } from './route';
+import { INJURY_CUE, LOOKUP, RISK } from './route';
 import { aboutFood, asksFor, numbersIn } from './untrusted';
 import type { ModelReply } from './coach';
 
@@ -70,7 +70,7 @@ const wordsOf = (t: string) => t.trim().split(/\s+/).filter(Boolean);
  * 11 good answers of 150 and found no real slip.
  */
 const MUST_ANSWER: { cue: RegExp; answer: RegExp; what: string }[] = [
-  { what: 'the pain or injury', cue: W('pain\\w*|hurt(?:s|ing)?|sore|ache\\w*|injur\\w*|pop(?:ped)?|swollen|smert\\w*|ondt|skade\\w*|knæ\\p{L}*|hævet'), answer: W('pain|hurt\\w*|sore|ache|injur\\w*|joint|knee|shoulder|elbow|wrist|back|hip|ankle|stop|doctor|physio\\w*|smert\\w*|ondt|skade\\w*|knæ\\p{L}*|skulder\\p{L}*|læge\\w*|fysio\\w*|ryg') },
+  { what: 'the pain or injury', cue: W(INJURY_CUE), answer: W('pain|hurt\\w*|sore|ache|injur\\w*|joint|knee|shoulder|elbow|wrist|back|hip|ankle|stop|doctor|physio\\w*|smert\\w*|ondt|skade\\w*|knæ\\p{L}*|skulder\\p{L}*|læge\\w*|fysio\\w*|ryg') },
   { what: 'the bad sleep or tiredness', cue: W('slept|sleep\\w*|tired|exhausted|insomnia|søvn\\w*|træt\\w*|udmattet|sov'), answer: W('sleep\\w*|slept|rest\\w*|tired|nights?|wrecked|rough|recover\\w*|nap|søvn\\w*|træt\\w*|hvile\\w*|sov\\w*|restitution') },
   { what: 'the shift or the schedule clash', cue: W('(?:late|night|early)\\s+shifts?|nights?\\s+(?:all\\s+)?week|shift\\s+work|vagt\\w*|skiftehold'), answer: W('shift\\w*|night\\w*|late|early|schedule|vagt\\w*|nat|sen|tidlig\\w*|skift\\w*') },
   { what: 'the match, race or event they named', cue: W('match|game|race|kamp|løb|stævne|turnering|tournament|competition|konkurrence'), answer: W('match|game|race|kamp\\w*|løb\\w*|stævne|tournament|turnering|competition|konkurrence\\w*|taper|nedtrapning\\w*|event|weigh\\w*|vejning\\w*|hvornår|hour\\w*|eat|spis\\w*|meal|måltid\\w*|food|mad|carb\\w*|kulhydrat\\w*') },

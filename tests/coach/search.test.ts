@@ -1344,3 +1344,22 @@ describe('Codex round 75', () => {
     expect(unsupportedNumbers('Fire up your day: skyr has 244 kcal per 100 g [1].', k)).toEqual([244]);
   });
 });
+
+describe('Codex round 76', () => {
+  it('centilitres are millilitres', () => {
+    const t = { said: '', sheet: [], passages: [{ n: 1, url: 'a', title: '', text: 'Milk: 46 kcal and 3.5 g protein per 100 ml.' }] };
+    expect(unsupportedNumbers('25 cl of milk has 115 kcal and 8.75 g protein [1].', t)).toEqual([]);
+    expect(unsupportedNumbers('25 cl of milk has 11.5 kcal [1].', t)).toEqual([11.5]);
+  });
+  it("a count scales only figures in its own sentence", () => {
+    const t = { said: '', sheet: [], passages: [{ n: 1, url: 'a', title: '', text: 'Caffeine dose: 200 mg per day.' }] };
+    expect(unsupportedNumbers('Two eggs for breakfast. Take 400 mg of caffeine daily [1].', t)).toEqual([400]);
+    const k = { said: '', sheet: [], passages: [{ n: 1, url: 'a', title: '', text: 'Skyr: 61 kcal per 100 g.' }] };
+    expect(unsupportedNumbers('Two 100 g pots of skyr are 122 kcal [1].', k)).toEqual([]);
+  });
+  it('a pop holds the answer for the live checks', async () => {
+    const { HURT } = await import('../../src/coach/route');
+    expect(HURT.test('I heard a pop during my last squat. What now?')).toBe(true);
+    expect(HURT.test('Mit knæ knækkede i squat')).toBe(true);
+  });
+});
