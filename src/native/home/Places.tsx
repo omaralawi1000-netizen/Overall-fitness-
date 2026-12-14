@@ -35,8 +35,9 @@ export interface PlacesHandle {
   /** Which place (by its prefix, e.g. 'ba', 'ci'), which hour to draw (decimal hours; null = the real clock), and where
    *  on Earth its sun stands (latitude and longitude). */
   scene: (s: { place?: string; hour?: number | null; lat?: number; lon?: number }) => void;
-  /** Melt to the journey's next place in MELT_MS, as finishing a workout does, once it has loaded (at most `wait` ms). */
-  fly: (wait: number) => void;
+  /** Melt to the journey's next place in MELT_MS, as finishing a workout does, once it has loaded, if that is by `by`
+   *  (ms since 1970). The page answers with onMelted or onStay. */
+  fly: (by: number) => void;
   /** One place on or back. */
   step: (by: 1 | -1) => void;
   /** Stop or restart the page's drawing (stopped while a tab covers the home). */
@@ -165,10 +166,10 @@ const busy = (ms: number) => `window.__avenBusy && window.__avenBusy(${ms});`;
 const call = (js: string) => `(function () { try { ${js} } catch (e) {} })(); true;`;
 
 export const Places = forwardRef<PlacesHandle, {
-  onReady: () => void; onTone: (t: Tone) => void; onPlace: (name: string) => void; onStay: () => void; onFail: () => void;
+  onReady: () => void; onTone: (t: Tone) => void; onPlace: (name: string) => void; onMelted: (to: string) => void; onStay: () => void; onFail: () => void;
   onNum: (rect: NumRect | null) => void; onNumTone: (t: Tone) => void;
 }>(
-  function Places({ onReady, onTone, onPlace, onStay, onFail, onNum, onNumTone }, ref) {
+  function Places({ onReady, onTone, onPlace, onMelted, onStay, onFail, onNum, onNumTone }, ref) {
     const web = useRef<WebView>(null);
     const run = (js: string) => web.current?.injectJavaScript(call(js));
     // a change to the picture made while it is stopped waits for it to start again (its animations run on the page's
@@ -183,7 +184,13 @@ export const Places = forwardRef<PlacesHandle, {
       frost: (y) => change('frost', `window.__frost && window.__frost(${y == null ? 'null' : y});`),
       scene: (s) => change(`scene:${Object.keys(s).sort().join()}`, `window.__scene && window.__scene(${JSON.stringify(s)});`),
       // the page draws the melt at full rate once the next place is ready (it calls __avenBusy itself)
-      fly: (wait) => run(`window.__melt(${MELT_MS}, ${Math.round(wait)}).then(function (ok) { if (!ok) window.ReactNativeWebView.postMessage('{"stay":true}'); });`),
+      // one injection: the melt names its place before the next one stops being wanted, so no frame between frees it.
+      // \`by\`: the time (ms since 1970) the melt must start by, counted on the page, which may run this late
+      fly: (by) => run(`var post = function (m) { window.ReactNativeWebView.postMessage(JSON.stringify(m)); };
+        var w = ${Math.round(by)} - Date.now();
+        if (w > 0) window.__melt(${MELT_MS}, w).then(function (to) { post(to ? { melted: to } : { stay: true }); });
+        else post({ stay: true });
+        window.__avenNext = false;`),
       step: (by) => run(`${busy(BUSY_MS)} window.__step && window.__step(${by});`),
       pause: (p) => {
         paused.current = p;
@@ -206,9 +213,10 @@ export const Places = forwardRef<PlacesHandle, {
         injectedJavaScript={WATCH}
         onMessage={(e: WebViewMessageEvent) => {
           try {
-            const m = JSON.parse(e.nativeEvent.data) as { ready?: boolean; ink?: Tone; place?: string; stay?: boolean; numRect?: NumRect | null; numInk?: 'dark' | 'light' };
+            const m = JSON.parse(e.nativeEvent.data) as { ready?: boolean; ink?: Tone; place?: string; melted?: string; stay?: boolean; numRect?: NumRect | null; numInk?: 'dark' | 'light' };
             if (m.ready) onReady();
             if (m.place) onPlace(m.place);
+            if (m.melted) onMelted(m.melted);
             if (m.stay) onStay();
             if (m.ink) onTone(m.ink);
             if ('numRect' in m) onNum(m.numRect ?? null);

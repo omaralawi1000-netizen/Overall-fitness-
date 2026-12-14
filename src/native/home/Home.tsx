@@ -142,16 +142,24 @@ export function Home() {
     // the melt names the place it waits for; the next one after that isn't wanted any more. The page waits for that
     // place only as long as is left of the flight's wait (timers can come late, after the app was away)
     setTimeout(() => {
-      const left = FLY_WAIT_MS - (Date.now() - f.start - 250);
-      placesRef.current?.next(false);
-      if (flight.current !== f) return;
-      if (left > 0) placesRef.current?.fly(left); else land(f.from);
+      const p = placesRef.current;
+      if (flight.current !== f) { p?.next(false); return; }
+      // no picture (it failed and the still one shows): nothing to melt, the result rises at once
+      if (!p) { land(f.from); return; }
+      p.fly(f.start + 250 + FLY_WAIT_MS);
     }, 250);
-    // the page says where it landed (onPlace) or that it stays (onStay); this is only for a page that says nothing
+    // the page says where it melts to (onMelted) or that it stays (onStay); this is only for a page that says nothing
     setTimeout(() => { if (flight.current === f) land(f.landed ?? f.from); }, 30000);
   }, [land, place]);
   // the next place didn't load in time (or a flight was already on its way): the result rises over the same place
   const onStay = useCallback(() => { const f = flight.current; if (f && !f.landed) land(f.from); }, [land]);
+  // the melt began: the result rises when it is over, even if the name shown doesn't change (the place it melts to was
+  // already standing in for one still loading)
+  const onMelted = useCallback((to: string) => {
+    const f = flight.current;
+    if (!f) return;
+    setTimeout(() => { if (flight.current === f) land(f.landed ?? to); }, MELT_MS);
+  }, [land]);
   const onPlace = useCallback((name: string) => {
     setPlace(name);
     const f = flight.current;
@@ -238,16 +246,16 @@ export function Home() {
   };
 
   return (
-    <Page shown={shown} undoKind={shown.undo ? undos.current.get(shown.undo)?.kind : undefined} lang={lang} world={world} clock={real ? null : clock} ms={ms} flying={flying} placesRef={placesRef} onPlace={onPlace} onStay={onStay}
+    <Page shown={shown} undoKind={shown.undo ? undos.current.get(shown.undo)?.kind : undefined} lang={lang} world={world} clock={real ? null : clock} ms={ms} flying={flying} placesRef={placesRef} onPlace={onPlace} onMelted={onMelted} onStay={onStay}
       onPress={press} onUndo={doUndo} onNext={() => moveTo(at + 1 >= MOMENTS.length ? -1 : at + 1)}
       onLang={() => setShownLang(lang === 'en' ? 'da' : 'en')} />
   );
 }
 
-function Page({ shown, undoKind, lang, world, clock, ms, flying, placesRef, onPlace, onStay, onPress, onUndo, onNext, onLang }: {
+function Page({ shown, undoKind, lang, world, clock, ms, flying, placesRef, onPlace, onMelted, onStay, onPress, onUndo, onNext, onLang }: {
   /** clock: the sample day's, or null on his data (the phone's own time and the page's own place) */
   shown: Shown; undoKind?: Pill['cmd']['kind']; lang: Lang; world: World; clock: Clock | null; ms: number; flying: boolean;
-  placesRef: React.RefObject<PlacesHandle | null>; onPlace: (name: string) => void; onStay: () => void;
+  placesRef: React.RefObject<PlacesHandle | null>; onPlace: (name: string) => void; onMelted: (to: string) => void; onStay: () => void;
   onPress: (p: Pill, logged: boolean, undo?: string) => void; onUndo: (txn: string) => void; onNext: () => void; onLang: () => void;
 }) {
   const insets = useSafeAreaInsets();
@@ -362,16 +370,18 @@ function Page({ shown, undoKind, lang, world, clock, ms, flying, placesRef, onPl
   // a finger on the app holds the picture still (at most 10 s, should the lift never come), and it stays still while
   // what the touch set moving settles
   useEffect(() => {
+    // (not before the picture is lit: its first frame must not wait on a finger)
+    if (!up) return;
     listenPictureTouch((down) => placesRef.current?.hold(down ? 10000 : HOLD_MS));
     return () => listenPictureTouch(null);
-  }, [placesRef]);
+  }, [up, placesRef]);
   return (
     <View style={{ flex: 1, backgroundColor: '#0b1020' }}>
       {onHome && <StatusBar style={tone === 'light' ? 'dark' : 'light'} />}
       {failed ? (
         <Image source={WALLPAPERS[tone === 'light' ? 'day' : 'evening'].sharp} resizeMode="cover" style={{ position: 'absolute', left: 0, top: 0, width, height }} />
       ) : (
-        <Places ref={placesRef} onReady={() => setUp(true)} onTone={setPageTone} onPlace={onPlace} onStay={onStay} onFail={() => setFailed(true)}
+        <Places ref={placesRef} onReady={() => setUp(true)} onTone={setPageTone} onPlace={onPlace} onMelted={onMelted} onStay={onStay} onFail={() => setFailed(true)}
           onNum={setNumRect} onNumTone={() => {}} />
       )}
       {/* white ink over a bright patch of sky needs help: a soft dark wash behind the top rows, only after dusk */}

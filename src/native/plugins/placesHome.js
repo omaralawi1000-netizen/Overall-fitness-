@@ -1053,7 +1053,8 @@ window.__scene = o => {
 };
 // \`__melt(ms, wait)\`: a workout ended; the place melts to the next one of the journey in \`ms\` (the next place is loaded
 // first, as for the page's own flight, for at most \`wait\` ms). Resolves false when a flight is already on its way or the
-// place won't load in time. While it waits, the place it waits for is kept (\`__avenMeltTo\`, read by the frame).
+// place won't load in time, else the name of the place it melts to. While it waits, the place it waits for is kept
+// (\`__avenMeltTo\`, read by the frame).
 window.__melt = async (ms, wait) => {
   if (state.fly || flyPending) return false;
   const to = ((state.at || 0) + 1) % PLACES.length;
@@ -1070,7 +1071,7 @@ window.__melt = async (ms, wait) => {
   state.pulseStart = performance.now() + ms * 0.85;
   state.clearUntil = performance.now() + 45000;   // after a workout the weather breaks for you
   try { localStorage.setItem('aven-journey3', JSON.stringify({ sessions: state.sessions, week: state.week, at: to })); } catch (e) {}
-  return true;
+  return PLACES[to].name;
 };
 window.__step = by => {
   if (state.fly) return;
