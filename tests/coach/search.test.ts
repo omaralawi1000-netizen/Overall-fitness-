@@ -1070,3 +1070,11 @@ describe('Codex round 51', () => {
     for (const m of ['My knee is swollen after squats.', 'My ankle is swelling', 'Mit knæ er hævet']) expect(HURT.test(m), m).toBe(true);
   });
 });
+
+describe('Codex round 53', () => {
+  it('rows under a weight heading are per that weight, not per the serving heading above it', () => {
+    const t = { said: '', sheet: [], passages: [{ n: 1, url: 'a', title: '', text: 'Nutrition per 2 pieces\nEnergy: 124 kcal\nProtein: 8 g\nNutrition per 100 g\nEnergy: 300 kcal\nProtein: 20 g' }] };
+    expect(unsupportedNumbers('100 g has 150 kcal and 10 g protein [1].', t)).toEqual([150, 10]);
+    expect(unsupportedNumbers('100 g has 300 kcal and 20 g protein [1]. One piece has 62 kcal and 4 g protein [1].', t)).toEqual([]);
+  });
+});

@@ -403,8 +403,20 @@ function servingWeight(text: string, at: number, unit: string, col = 0): { g: nu
   };
   const own = read(sentence);
   if (own) return own;
-  const above = text.slice(0, start + 1).split('\n').reverse().find((line) => new RegExp(SERVING.source, 'iu').test(line) || new RegExp(`\\d\\s*(?:g|ml)\\s+(?:${PIECE_WORDS}|${PORTION_WORDS})(?![\\p{L}])`, 'iu').test(line));
+  const above = headingAbove(text, start, true);
   return above ? read(above, true) : undefined;
+}
+
+const WEIGHT_HEAD = /(?:per|pr\.?|pro|\/)\s*\d+(?:[.,]\d+)?\s*(?:g|ml)(?![\p{L}])/iu;
+/**
+ * The nearest line above a figure's sentence that names a serving ("Nutrition per 2 pieces"), a "200 g portion" too when
+ * `weighed`. A nearer heading that gives only a weight ("Nutrition per 100 g") ends the serving's rows: then none (Codex
+ * round 53).
+ */
+function headingAbove(text: string, start: number, weighed = false): string | undefined {
+  const serving = (line: string) => new RegExp(SERVING.source, 'iu').test(line) || (weighed && new RegExp(`\\d\\s*(?:g|ml)\\s+(?:${PIECE_WORDS}|${PORTION_WORDS})(?![\\p{L}])`, 'iu').test(line));
+  const line = text.slice(0, start + 1).split('\n').reverse().find((l) => serving(l) || WEIGHT_HEAD.test(l));
+  return line && serving(line) ? line : undefined;
 }
 
 /**
@@ -418,7 +430,8 @@ function servingsAt(text: string, at: number, unit: string, col = 0): number | n
   const end = text.slice(at).search(/[!?\n]|\.(?!\d)/);
   const sentence = text.slice(start + 1, end < 0 ? text.length : at + end);
   // no serving in its own sentence: the nearest line above that names one (a table heading)
-  const above = text.slice(0, start + 1).split('\n').reverse().find((line) => new RegExp(SERVING.source, 'iu').test(line));
+  // a weight heading in between ("Nutrition per 100 g") ends the serving heading's rows (Codex round 53)
+  const above = headingAbove(text, start);
   const found = [...sentence.matchAll(SERVING)];
   const ms = found.length ? found : above ? [...above.matchAll(SERVING)] : [];
   if (!ms.length) return undefined;
