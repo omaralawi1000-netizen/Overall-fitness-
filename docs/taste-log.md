@@ -69,6 +69,16 @@ Asked whether design threads should keep using it, Omar said: "No, delete that."
 
 ## Entries
 
+### 21 Dec 2026: the home, "your day rises and sets" (moving sketch, waiting for his verdict)
+Asked (Omar, 21 Dec): "No, man. I think there's many of the designs I approved, but we can make it much better with this new model." Then: "Remember to make it as beautiful as you can. So it's fucking amazing." And on the look: it should not be Apple inspired, "but should be take all the good things from all the good".
+Kept from what he picked or liked: the live Places wallpaper, the number behind the land, light glass by day and smoked glass after dusk, tab bar with buttons, a short line top left, one pill with one thing to do.
+New: one moment at a time (morning, lunch, training, dinner, night). The number stands in the scene, so the water mirrors it and the land hides its foot. Dragging sideways moves the real sun and light; this moment's number sets and the next rises digit by digit. On opening, the light runs from the morning to now while the number rises. Touching the water sends rings; the pill's button sends one too. Coach stretches out of its button. Finishing a workout flies to the next place.
+Checked: design-judge 6, motion-judge 6 (first round, before fixes); GPT 7, 7.5, 7.5, 7.5 (last round: first impression 8.5, motion idea 9, words 6.5). Claude 8. Four of GPT's last five points were fixed after its last look, so that version has no outside score.
+Not taken from GPT's last round: a faint number in the city's water. Buildings fill that water, so only scraps of the number show and they read as dirt.
+Not known: how smooth it is and how it feels on a real phone.
+Page (private): https://claude.ai/artifact/RJukdxnd4ptUntokHuyULk. Files: shared folder `aven2/home-rises-2026-12-21/`.
+Verdict: none yet. Nothing goes into the app before his yes.
+
 ### 2 Dec 2026: what was wrong, and the next direction (question pop-up)
 Picked in a question pop-up after both "alive" builds were deleted (option wording the AI's, the choice his):
 - What was wrong with the set → rest screen: all four options, "Photo + boxes again", "Too dark and murky", "Nothing to look at", "Cheap type".
