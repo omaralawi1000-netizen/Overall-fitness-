@@ -10,6 +10,7 @@ import { backupName, exportBackup } from '../../engine/backup';
 import { bringIn, readBackupFile, type BackupPlan } from '../../engine/backupFile';
 import { bringInCoach, phoneExtras } from './backupExtras';
 import { backUpNow } from './autoBackup';
+import { driveCopies } from './driveBackup';
 import { deviceTz } from '../../engine/time';
 
 /** Null when Omar closed the picker. */
@@ -41,6 +42,6 @@ export async function bringInAll(e: Engine, plan: Extract<BackupPlan, { ok: true
   const note = plan.kind === 'aven2' && (r.status === 'saved' || r.status === 'noop') ? bringInCoach(plan.backup.extras) : undefined;
   // a big import changes a lot at once: the automatic backup (when on) takes a fresh copy now, instead of keeping
   // only this morning's copy from before it until tomorrow (Codex, 13 Dec). Never throws; off stays off.
-  if (r.status === 'saved') void backUpNow(true);
+  if (r.status === 'saved') { void backUpNow(true); void driveCopies.backUpNow('force'); }
   return { r, note };
 }

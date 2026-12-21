@@ -8,6 +8,8 @@ import { readBackupFile, type BackupPlan } from '../../../engine/backupFile';
 import { appEngine } from '../../data/db';
 import { bringInAll, pickBackup, shareBackup } from '../../data/backups';
 import { pickBackupFolder, readCopy, setAutoBackup, useAutoBackupState, type Copy } from '../../data/autoBackup';
+import { driveCopies, useDriveState } from '../../data/driveBackup';
+import { DRIVE_FOLDER, DRIVE_SAYS, type DriveCopy, type DriveProblem } from '../../../engine/driveBackup';
 import { folderLabel } from '../../../engine/autoBackup';
 import { dayKeyAt, deviceTz } from '../../../engine/time';
 import { Press } from '../../ui/Press';
@@ -55,6 +57,11 @@ export function DataCard() {
   const undo = () => { if (e && undoId) e.undo(undoId).then((r) => settle([r.status === 'saved' ? 'Taken back. Your data is as it was before.' : `Couldn't take it back (${r.status}).`]), (err) => { settle([]); fail(err); }); };
   // a saved automatic copy goes through the same steps as a file picked by hand: what would change first, then "Bring it in"
   const fromCopy = (c: Copy) => { if (e) choose(async () => readBackupFile(e, await readCopy(c), { now: Date.now(), tz: deviceTz() })); };
+  const fromDrive = (c: DriveCopy) => {
+    if (!e) return;
+    choose(async () => readBackupFile(e, await driveCopies.read(c.id), { now: Date.now(), tz: deviceTz() }));
+    setLines(['Getting the copy from Google Drive…']);
+  };
   const save = () => { if (e) shareBackup(e).then((n) => settle([`Backup made with ${n} records. Pick where to keep it (Drive or Files is best).`]), fail); };
 
   return (
@@ -74,7 +81,67 @@ export function DataCard() {
       )}
       {undoId && <Press label="Undo" onPress={undo} style={[styles.button, styles.quiet]}><Text style={[styles.buttonText, { color: look.ink.ink }]}>Undo</Text></Press>}
       {lines.map((l, i) => <Text key={i} style={styles.small}>{l}</Text>)}
+      <DriveRow onBring={fromDrive} />
       <AutoBackupRow onBring={fromCopy} />
+    </View>
+  );
+}
+
+/** "today at 14:05", "2026-12-03 at 09:12" */
+function when(ms: number) {
+  const d = dayKeyAt(ms, deviceTz());
+  return `${d === dayKeyAt(Date.now(), deviceTz()) ? 'today' : d} at ${new Date(ms).toTimeString().slice(0, 5)}`;
+}
+
+/** The copy in his own Google Drive: connect it, see that it works, and bring any phone's copy back (src/native/data/driveBackup.ts). */
+function DriveRow({ onBring }: { onBring: (c: DriveCopy) => void }) {
+  const look = useLook();
+  const styles = sheet(look.ink.ink, look.ink.soft, look.ink.button, look.ink.buttonInk, look.ink.track);
+  const s = useDriveState();
+  const [doing, setDoing] = useState('');
+  const [list, setList] = useState<DriveCopy[] | null>(null);
+  const [note, setNote] = useState('');
+  const run = (what: string, job: () => Promise<void>) => {
+    if (doing) return;
+    setDoing(what); setNote('');
+    job().catch((err: { problem?: DriveProblem }) => setNote(DRIVE_SAYS[err.problem ?? 'drive'])).finally(() => setDoing(''));
+  };
+  const load = async () => {
+    const all = await driveCopies.copies();
+    setList(all);
+    if (!all.length) setNote('No copies in your Drive yet.');
+  };
+  const connect = () => run('Connecting…', async () => {
+    await driveCopies.connect();
+    // what is already there first: on a new phone that is what he came for
+    await load();
+    setDoing('Saving a copy…');
+    await driveCopies.backUpNow('force');
+    await load();
+  });
+  const again = s.on && (s.problem === 'signin' || s.problem === 'scope' || s.problem === 'setup');
+  return (
+    <View style={{ gap: 6, marginTop: 14 }}>
+      <Text style={styles.label}>Google Drive: {s.on ? 'on' : 'off'}</Text>
+      <Text style={styles.small}>{!s.on
+        ? 'Connect it and a copy goes to your own Drive by itself, so your data is safe even if this phone is gone. On a new phone, connect to get it back.'
+        : s.at ? `Last copy ${when(s.at)}, in "${DRIVE_FOLDER}"${s.account ? ` (${s.account})` : ''}.` : `Connected${s.account ? ` to ${s.account}` : ''}. No copy yet.`}</Text>
+      {!!(note || s.problem) && <Text style={[styles.small, { color: '#B3261E' }]}>{note || `${DRIVE_SAYS[s.problem!]}${s.detail ? ` (${s.detail.slice(0, 120)})` : ''}`}</Text>}
+      {!!doing && <Text style={styles.small}>{doing}</Text>}
+      {!s.on || again
+        ? <Press label="Connect Google Drive" onPress={connect} style={[styles.button, styles.alone]}><Text style={styles.buttonText}>{again ? 'Connect again' : 'Connect Google Drive'}</Text></Press>
+        : (
+          <View style={{ flexDirection: 'row', gap: 10 }}>
+            <Press label="Save a copy to Google Drive now" onPress={() => run('Saving a copy…', async () => { await driveCopies.backUpNow('force'); if (list) await load(); })} style={styles.button}><Text style={styles.buttonText}>Copy now</Text></Press>
+            <Press label="Show the copies in Google Drive" onPress={() => run('Looking in your Drive…', load)} style={styles.button}><Text style={styles.buttonText}>Bring one back</Text></Press>
+          </View>
+        )}
+      {s.on && <Press label="Turn off Google Drive" onPress={() => { driveCopies.turnOff(); setList(null); setNote(''); }} style={[styles.button, styles.alone, styles.quiet]}><Text style={[styles.buttonText, { color: look.ink.ink }]}>Turn off</Text></Press>}
+      {!!list?.length && <Text style={[styles.small, { marginTop: 6 }]}>Copies in your Drive. Tap one to see what it would bring back:</Text>}
+      {list?.map((c) => {
+        const what = `${c.device} · ${when(c.at)} · ${c.live} records${c.bad ? ' · may be damaged' : ''}`;
+        return <Press key={c.id} label={`Bring back the copy from ${what}`} onPress={() => onBring(c)} style={styles.copy}><Text style={styles.copyText}>{what}</Text></Press>;
+      })}
     </View>
   );
 }
@@ -84,16 +151,14 @@ function AutoBackupRow({ onBring }: { onBring: (c: Copy) => void }) {
   const look = useLook();
   const styles = sheet(look.ink.ink, look.ink.soft, look.ink.button, look.ink.buttonInk, look.ink.track);
   const a = useAutoBackupState();
-  const today = dayKeyAt(Date.now(), deviceTz());
-  const when = (ms: number) => { const d = dayKeyAt(ms, deviceTz()); return `${d === today ? 'today' : d} at ${new Date(ms).toTimeString().slice(0, 5)}`; };
   const list = [...a.copies].sort((x, y) => y.at - x.at);
   return (
     <View style={{ gap: 6, marginTop: 14 }}>
-      <Text style={styles.label}>Automatic backup: {a.on ? 'on, once a day' : 'off'}</Text>
+      <Text style={styles.label}>Copies on this phone: {a.on ? 'on, once a day' : 'off'}</Text>
       <Text style={styles.small}>{a.at ? `Last copy ${when(a.at)}, ${a.to ?? 'inside the app'}.` : 'No copy yet. The first is made a few seconds after the app opens with your data in it.'}</Text>
       <Text style={styles.small}>{a.folder
         ? `Copies go to ${folderLabel(a.folder)}. The last 7 are kept, and the one with the most records.`
-        : 'Kept inside the app until you pick a folder. Pick one so a copy is safe even if the app is removed.'}</Text>
+        : 'Kept inside the app until you pick a folder. Pick one so a copy stays even if the app is removed.'}</Text>
       {!!a.problem && <Text style={[styles.small, { color: '#B3261E' }]}>{a.problem}</Text>}
       <View style={{ flexDirection: 'row', gap: 10 }}>
         <Press label={a.folder ? 'Change folder' : 'Pick a folder'} onPress={() => void pickBackupFolder()} style={styles.button}>
@@ -119,6 +184,7 @@ const sheet = (ink: string, soft: string, button: string, buttonInk: string, tra
   copy: { minHeight: 44, borderRadius: 22, paddingHorizontal: 16, backgroundColor: track, justifyContent: 'center' },
   copyText: { ...TYPE.small, color: ink },
   button: { flex: 1, height: 48, borderRadius: 24, backgroundColor: button, alignItems: 'center', justifyContent: 'center' },
+  alone: { flex: 0 },
   quiet: { backgroundColor: track },
   buttonText: { ...TYPE.label, fontSize: 15, color: buttonInk },
 });

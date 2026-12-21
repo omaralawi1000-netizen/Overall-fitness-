@@ -12,6 +12,7 @@ import { Home } from './home/Home';
 import { pictureTouch } from './home/Places';
 import { CoachLayer } from './coach/CoachScreen';
 import { useAutoBackup } from './data/autoBackup';
+import { useDriveBackup } from './data/driveBackup';
 import { useCoreRecord } from './data/coreRecord';
 import { useProofRunner } from './data/proofRunner';
 import { goBack, provide, push, useNav, type Tab } from './nav';
@@ -36,6 +37,8 @@ const SCREENS: Record<Tab, () => ReactNode> = {
 export default function App() {
   // a copy of the data once a day, a few seconds after the app opens (src/native/data/autoBackup.ts)
   useAutoBackup();
+  // and one in his own Google Drive, once he has connected it (src/native/data/driveBackup.ts)
+  useDriveBackup();
   // the live workout's lines from the native core go into history on every open (src/native/data/coreRecord.ts)
   useCoreRecord();
   // test builds only: the emulator rehearsals' backup steps (src/native/data/proofRunner.ts)
