@@ -29,7 +29,9 @@ const API = 'https://www.googleapis.com';
 export type DriveProblem =
   | 'signin' | 'cancelled' | 'scope' | 'setup' | 'noplay' | 'offline' | 'apioff' | 'full' | 'busy' | 'mismatch' | 'gone' | 'badcopy' | 'drive' | 'phone';
 export class DriveError extends Error {
-  constructor(public problem: DriveProblem, public detail = '') { super(detail || problem); }
+  constructor(public problem: DriveProblem, public detail = '') {
+    super(`${DRIVE_SAYS[problem].replace(/ It tries again by itself\.$/, '').replace(/\.$/, '')}${detail ? ` (${detail})` : ''}`);
+  }
 }
 
 /** What went wrong, for the card. */

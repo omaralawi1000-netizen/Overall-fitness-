@@ -1,5 +1,8 @@
 # Progress
 
+## Session: the backup in Google Drive, paused half-way (21 Dec 2026; Opus 5.6)
+- Written and tested against a stand-in Google; never compiled for Android or run on a phone. Paused because the design comes first; it is needed before Aven 2 becomes Omar's daily app. Branch `claude/project-thread-4dp01c`. What it does, what is and isn't checked, and the next step: `docs/native-app.md` "The copy in Google Drive".
+
 ## Session 1: repo setup (27 Oct 2026)
 Done:
 - docs/BRIEF.md saved word for word.
