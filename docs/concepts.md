@@ -1,5 +1,19 @@
 # Concepts (Checkpoint 2, step 8)
 
+## Set G: the Train screen, polished (22 Dec 2026)
+
+Omar's ask, 22 Dec, on the fuller Train ("a step in the right direction, but it needs a lot of polish"): ask Codex and Antigravity too. Each worked alone at extra high on the pictures, Food and his words, then both attacked all points and the Train thread's nine positions with names hidden, and later looked once more at the new version. **Proposals only: nothing here is approved by Omar.** What was drawn and chosen: `docs/train-screen.md` on the branch of "Design the train section".
+
+- **Both agree:** the week stands in the page at 304 points as in Food, and the three numbers on top go. Five whole exercises show instead of three and a half. Names stay under the days; light discs with blue equipment on the exercise rows only.
+- **Saved workouts** sit behind the button, called "Workouts", not "Other". Scrolled past the exercises, the big Start bar becomes a small Start in the header.
+- **Honest numbers:** today's planned weight never stands on the strength line. "New best" only when it is one: 82.5 kg for 6 is less than 80 kg for 8, so "Heaviest bench so far". An average leaves out weeks with a missing session. After a workout the rows show today's reps.
+- **Muscles:** the goal comes from his own plan. With one leg day a week a goal of 14 sets can never be reached, and legs would look short for ever.
+- **"Last 7 days" needs one meaning in Train and Health.** Push comes once a week, so on Push morning chest is 10 or 0, depending on whether today counts. Proposal: the seven days before today, moving on by one day when today's workout is done.
+- **Odd days:** soft buttons on rest days and before practice; one short question for a day not logged; the second training of a day as its own row with its own tick; "Suggested weights, change any of them" in the first week, and no empty charts; a sick week can be paused and leaves the average alone.
+- **They disagreed on:** last time's reps in the row. Both changed sides once. Middle way: only where he missed the target last time ("3 sets of 10, last 10, 9, 8").
+- **Dropped:** muscles shaded by percent (tested by the Train thread, not understood), a bar instead of the names under the days, the plan as a dotted step on the strength line (Claude).
+- Scores for the new version (beauty, calm, information): Codex 8.8, 8.5, 8.7; Antigravity 8, 8, 8. Food, the bar: 9.5, 9.3, 9.2 and 9, 9, 9. Stills only, not on a phone.
+
 ## Set F: the live workout, between too minimal and too cluttered (22 Dec 2026)
 
 Omar's ask, 22 Dec 20:14, after the workout in Food's layout ("way too cluttered"): discuss it with Codex and Antigravity too. Each worked alone at extra high on those pictures and on his words, then both attacked all three designs with names hidden. **Proposals only: nothing here is approved by Omar.** They had not seen the calm version (20:32), which came while they worked. His words and the pictures: `docs/taste-log.md` on the branch of "Design the workout screen".
