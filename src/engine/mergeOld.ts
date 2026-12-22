@@ -10,7 +10,7 @@
  * `base` isn't stored on the records: it is read back from the import actions in the log, so imports made before this
  * existed count too.
  */
-import { CHECKED, type Action, type ActivityType, type AnyRecord, type Change, type Kind, type Plan, type Routine, type RoutineItem, type Settings } from './model';
+import { CHECKED, type Action, type Activity, type ActivityType, type AnyRecord, type Change, type Kind, type Plan, type Routine, type RoutineItem, type Settings } from './model';
 import { SETTINGS, defaultSettings, shown, type SettingKey, type SettingValue } from './settings';
 import { exerciseInfo } from './training';
 import { deepEqual } from './util';
@@ -36,6 +36,8 @@ export function content(kind: Kind, r: object): Fields {
 /** What is noted of it (`Action.old`): also a memory card's start date, so a card whose date they changed isn't deleted along. */
 export const noted = (kind: Kind, r: Fields): Fields => ({ ...content(kind, r), ...(kind === 'memory' && r.validFrom !== undefined ? { validFrom: r.validFrom } : {}) });
 export const sameContent = (kind: Kind, a: object, b: object) => deepEqual(content(kind, a), content(kind, b));
+/** Still what old Aven said (`base`)? A note's start date is only looked at when it was noted. */
+export const asOldSaid = (base: Fields, r: AnyRecord) => sameContent(r.kind, base, r) && (r.kind !== 'memory' || base.validFrom === undefined || base.validFrom === r.validFrom);
 
 /** Kinds whose time is when it really happened, so never after the file they are in was made. */
 const TIMED: Kind[] = ['session', 'set', 'food', 'water', 'bodyweight', 'activity', 'memory'];
@@ -60,6 +62,13 @@ export interface Known {
   /** when the newest old-Aven data brought in here was saved over there */
   saved?: SavedAt;
 }
+/** Old Aven's names for a sport. */
+export const ACT: Record<string, ActivityType> = { wrestling: 'wrestling', run: 'run', walk: 'walk', cycle: 'cycle', swim: 'swim', row: 'row', hike: 'hike', mobility: 'mobility', stairs: 'stairs', warmup: 'warmup', recovery: 'recovery' };
+/** What an activity is, also one from before 22 Dec, when some kinds came in as "other" with the kind as its name. */
+export const sportOf = (a: Activity): Pick<Activity, 'type' | 'name'> => (a.type === 'other' && a.name && Object.hasOwn(ACT, a.name) ? { type: ACT[a.name] } : { type: a.type, name: a.name });
+/** Two activities are the same one, whatever id old Aven gave them, when this is. */
+export const activityKey = (a: Activity) => [sportOf(a).type, sportOf(a).name ?? '', a.at, a.startAt ?? '', a.durationSec].join('|');
+
 /** A record an import wrote and nothing has touched since still carries that import's stamp (newId('i')). */
 const IMPORT_STAMP = /^i0[0-9a-z]{8,}$/;
 export const importWrote = (r: AnyRecord) => !!r.stamp && IMPORT_STAMP.test(r.stamp);
@@ -313,6 +322,8 @@ const settingKept = (k: string, mine: unknown, other: unknown, who: string, c: N
  * it did (`dated`; one an import brought: when old Aven saved it). A settings record starts out full of defaults
  * (`settings.start`, the Coach's first target), so having a value doesn't mean they chose it.
  */
+/** One phone's settings: when each was picked, when it last changed, and when old Aven was last read there. */
+type SettingsOn = ReturnType<typeof settingsLog> & { saved?: SavedAt };
 export function settingsLog(actions: Action[]): { chosen: Map<string, number>; dated: Map<string, number> } {
   const chosen = new Map<string, number>(), dated = new Map<string, number>(), byId = new Map(actions.map((a) => [a.id, a]));
   /** an Undo may have had to leave the settings as they were */
@@ -356,14 +367,17 @@ function mergeSettings(base: Fields | undefined, mine: Settings, old: Settings, 
  * Settings from a backup onto a phone that has its own (backup.ts). A setting only one side really set wins; one both
  * set goes to the later change of that very setting. So a new phone's untouched settings never beat the ones in the file, nor the other way round.
  */
-export function restoreSettings(mine: Settings, file: Settings, dated: { mine: Map<string, number>; file: Map<string, number> }, c: Named): Merged & { from: string[]; agreed: string[] } {
+export function restoreSettings(mine: Settings, file: Settings, on: { mine: SettingsOn; file: SettingsOn }, c: Named): Merged & { from: string[]; agreed: string[] } {
   const d = flat(defaultSettings()), m = flat(mine), f = flat(file), agreed: string[] = [], set: Fields = {}, out: Merged = { set, took: [], kept: [], clash: false };
   // one that was cleared is in neither, but has a date
-  for (const k of new Set([...Object.keys(m), ...Object.keys(f), ...dated.mine.keys(), ...dated.file.keys()])) {
+  for (const k of new Set([...Object.keys(m), ...Object.keys(f), ...on.mine.dated.keys(), ...on.file.dated.keys()])) {
     if (deepEqual(m[k], f[k])) { agreed.push(k); continue; }
-    const [x, y] = [dated.mine.get(k), dated.file.get(k)], here = x !== undefined || !deepEqual(m[k], d[k]), there = y !== undefined || !deepEqual(f[k], d[k]);
+    const [x, y] = [on.mine.dated.get(k), on.file.dated.get(k)], here = x !== undefined || !deepEqual(m[k], d[k]), there = y !== undefined || !deepEqual(f[k], d[k]);
     const later = x === undefined && y === undefined ? file.updatedAt > mine.updatedAt : (y ?? 0) > (x ?? 0);
-    if (there && (!here || later)) { set[k] = f[k]; out.took.push(settingTook(k, m[k], f[k], c)); }
+    // both only have what old Aven said, which can be nothing: the later read counts
+    const read = !on.mine.chosen.has(k) && !on.file.chosen.has(k) && on.mine.saved && on.file.saved ? comparedTo(on.file.saved, on.mine.saved) : 'unsure';
+    if (read === 'older') continue;
+    if (read === 'newer' || (there && (!here || later))) { set[k] = f[k]; out.took.push(settingTook(k, m[k], f[k], c)); }
     else if (there) out.kept.push(settingKept(k, m[k], f[k], 'the backup', c));
   }
   return { ...out, set: unflat(mine as unknown as Fields, set), from: Object.keys(set), agreed };

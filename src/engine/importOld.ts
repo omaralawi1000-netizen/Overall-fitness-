@@ -19,7 +19,7 @@ import { dayKeyAt, isDayKey, wallClock } from './time';
 import { deepEqual, newId } from './util';
 import { summarise, countKinds } from './backup';
 import { capped, nameList, nameRecord, partList } from './import-words';
-import { comparedTo, dayName, deletedBy, knownFrom, mergeOld, newestIn, noted, planned, sameContent, settingsLog, type Fields, type MergeContext, type SavedAt } from './mergeOld';
+import { ACT, activityKey, asOldSaid, comparedTo, dayName, deletedBy, knownFrom, mergeOld, newestIn, noted, planned, sameContent, settingsLog, sportOf, type Fields, type MergeContext, type SavedAt } from './mergeOld';
 import { dayMoves } from './settings';
 import { exerciseInfo } from './training';
 
@@ -116,9 +116,6 @@ export function readOldLocal(ls: Pick<Storage, 'getItem'> | undefined = globalTh
 }
 
 const TOPIC: Record<string, MemoryTopic> = { goal: 'goal', preference: 'preference', health: 'health', schedule: 'about', gear: 'about', food: 'preference', other: 'about' };
-const ACT: Record<string, ActivityType> = { wrestling: 'wrestling', run: 'run', walk: 'walk', cycle: 'cycle', swim: 'swim', row: 'row', hike: 'hike', mobility: 'mobility', stairs: 'stairs', warmup: 'warmup', recovery: 'recovery' };
-/** What an activity is, also one from before 22 Dec, when some kinds came in as "other" with the kind as its name. */
-const sportOf = (a: Activity): Pick<Activity, 'type' | 'name'> => (a.type === 'other' && a.name && Object.hasOwn(ACT, a.name) ? { type: ACT[a.name] } : { type: a.type, name: a.name });
 const SRC: Record<string, FoodDataSource> = { reference: 'reference', off: 'off', usda: 'reference', custom: 'custom', recipe: 'recipe', quick: 'quick' };
 const NUTRIENTS = ['kcal', 'protein', 'carbs', 'fat', 'fibre', 'sugar', 'satFat', 'sodium'] as const;
 
@@ -428,7 +425,6 @@ const OLD_MEMORY_MAX = 60;
  * - The pairing recurses: thousands of exact look-alikes would be slow and could run out of stack (real files have none).
  */
 function sameActivities(stored: AnyRecord[], undos: ReadonlySet<string>, incoming: AnyRecord[]): { records: AnyRecord[]; claimed: Set<string>; own: Set<string> } {
-  const key = (a: Activity) => [sportOf(a).type, sportOf(a).name ?? '', a.at, a.startAt ?? '', a.durationSec].join('|');
   const cmp = (x: string, y: string) => (x < y ? -1 : x > y ? 1 : 0);
   const all = new Map(stored.map((r) => [r.id, r]));
   const state = (id: string) => { const d = all.get(id)?.deleted; return !d ? 0 : undos.has(d.by) ? 2 : 1; };
@@ -452,9 +448,9 @@ function sameActivities(stored: AnyRecord[], undos: ReadonlySet<string>, incomin
   }
 
   // by key, between imported records nothing claimed and the activities still open: augmenting paths (Kuhn's algorithm)
-  for (const r of stored) if (r.kind === 'activity' && r.id.startsWith('old:activity:') && !claimed.has(r.id)) add(byKey, key(r), r.id);
+  for (const r of stored) if (r.kind === 'activity' && r.id.startsWith('old:activity:') && !claimed.has(r.id)) add(byKey, activityKey(r), r.id);
   const open = acts.filter((c) => !to.has(c));
-  const fits = new Map(open.map((c) => [c, rank(c.flatMap((a) => byKey.get(key(a)) ?? [])).filter((id) => !!(all.get(id) as Activity).hcId !== hasHc(c))]));
+  const fits = new Map(open.map((c) => [c, rank(c.flatMap((a) => byKey.get(activityKey(a)) ?? [])).filter((id) => !!(all.get(id) as Activity).hcId !== hasHc(c))]));
   const holder = new Map<string, Activity[]>();
   const pair = (c: Activity[], seen: Set<string>): boolean => {
     for (const id of fits.get(c)!) {
@@ -565,10 +561,10 @@ function decide(stored: AnyRecord[], actions: Action[], m: Mapped, o: { revive: 
   /** a part of a workout (or of an exercise in it) that was deleted here has nowhere to go */
   const homeless = (r: AnyRecord) => (r.kind === 'slot' || r.kind === 'set') && [r.sessionId, ...(r.kind === 'set' ? [r.slotId] : [])].some((id) => here.has(id) && !live(id) && !absent(id));
   for (const r of incoming) if (absent(r.id) && !homeless(r)) added.push(r);
+  const adding = new Set(added.map((r) => r.id)), back: AnyRecord[] = [];
   // an exercise of their own that they deleted here is needed again when what comes in was done with it
-  const need = new Set(added.flatMap(uses)), back = incoming.filter((r) => r.kind === 'exercise' && need.has(r.id) && here.has(r.id) && !live(r.id) && !absent(r.id));
-  added.push(...back);
-  const adding = new Set(added.map((r) => r.id));
+  const bringBack = (ids: string[]) => { for (const id of ids) { const r = theirs.get(id); if (r?.kind === 'exercise' && here.has(id) && !live(id) && !adding.has(id)) { back.push(r); added.push(r); adding.add(id); } } };
+  bringBack(added.flatMap(uses));
 
   const names = new Map([...here, ...theirs]);
   const c: MergeContext = { records: names, gone: (id) => byPerson(id) && !adding.has(id), chosen: settingsLog(actions).chosen, today: '', asOf: m.saved.from };
@@ -576,7 +572,7 @@ function decide(stored: AnyRecord[], actions: Action[], m: Mapped, o: { revive: 
   const hour = (r: AnyRecord | undefined) => (r?.kind === 'settings' && !r.deleted ? r.dayStartHour : 0), mineNow = live('settings'), theirsNow = theirs.get('settings');
   const comes = mineNow && theirsNow && !addOnly && !m.doubt.has('settings') ? mergeOld(known.base(mineNow), mineNow, theirsNow, c).set.dayStartHour : undefined;
   c.today = dayKeyAt(o.now, o.tz, typeof comes === 'number' ? comes : hour(adding.has('settings') ? theirsNow : mineNow));
-  const untouched = (r: AnyRecord) => { const b = known.base(r); return !!b && sameContent(r.kind, b, r) && (r.kind !== 'memory' || b.validFrom === undefined || b.validFrom === r.validFrom); };
+  const untouched = (r: AnyRecord) => { const b = known.base(r); return !!b && asOldSaid(b, r); };
   const partsHere = new Map<string, AnyRecord[]>();
   for (const r of stored) if ((r.kind === 'slot' || r.kind === 'set') && !r.deleted) partsHere.set(r.sessionId, [...(partsHere.get(r.sessionId) ?? []), r]);
   /** what may not come into a workout: another exercise over a set they did here, or a set under one they deleted, or one they corrected under another */
@@ -607,6 +603,9 @@ function decide(stored: AnyRecord[], actions: Action[], m: Mapped, o: { revive: 
     remember(r, x.set);
   }
 
+  const sure = back.length;
+  for (const u of updates) { const had = uses(u.r); bringBack(uses({ ...u.r, ...u.set } as AnyRecord).filter((id) => !had.includes(id))); }
+  for (const r of back.slice(sure)) { deletedHere--; const i = stay.findIndex((x) => x.id === r.id); if (i >= 0) stay.splice(i, 1); }
   // a part of a workout stays on the day the workout keeps here, and a set doesn't take what was done with another exercise
   const slotNow = (id: string) => { const u = updates.find((x) => x.r.id === id); return u ? { ...u.r, ...u.set } as AnyRecord : live(id); };
   for (const u of [...updates]) {
