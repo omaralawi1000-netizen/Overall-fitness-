@@ -18,7 +18,7 @@ import { mergeDecimals, mergeNumberWords, tokens } from '../engine/parse/words';
 import { dayKeyAt, diffDays } from '../engine/time';
 import { pickOf, scale, measure } from '../food/log';
 import { isNamed } from '../food/search';
-import { foodAnywhere, isKindOf, readSurely } from '../food/sure';
+import { bareCount, foodAnywhere, isKindOf, readSurely } from '../food/sure';
 import type { Food } from '../food/types';
 import { activityInput, type Meal, type Proposal } from './actions';
 import type { ModelReply, Offer } from './coach';
@@ -83,7 +83,9 @@ const CLAUSE = new RegExp(`\\s*[.;\\n]+\\s+|\\s*(?:,|,?\\s+(?:and|og|then|så|ba
 
 const PART_OF_DAY = whole("this morning|i morges|her til morgen|earlier today|tidligere i dag|this afternoon|i eftermiddags?|i formiddags?|just now|right now|lige nu|now|nu|lige|just|already|allerede", 'giu');
 /** A day said by its distance from today. */
-const NAMED_DAY = whole('today|yesterday|last night|this morning|i dag|i går|i aftes|i nat|i morges');
+const NAMED_DAY = whole('today|tomorrow|yesterday|last night|this morning|i dag|i morgen|i går|i aftes|i nat|i morges');
+/** Between midnight and the hour the app's day starts, "yesterday" and "tomorrow" are a day off from the app's today. */
+export const dayInDoubt = (c: LocalContext, text: string) => dayKeyAt(c.now, c.tz, 0) !== c.today && NAMED_DAY.test(text);
 const MORNING = whole('this morning|i morges|her til morgen');
 const ABOUT = whole('about|around|roughly|approximately|approx\\.?|ca\\.?|cirka|circa|omkring|sådan cirka', 'giu');
 const MEAL: [RegExp, Meal][] = [['breakfast', 'breakfast|morgenmad|morgenmaden'], ['lunch', 'lunch|frokost|frokosten'], ['dinner', 'dinner|supper|aftensmad|aftensmaden'], ['snack', 'snack|a snack|mellemmåltid|et mellemmåltid']]
@@ -112,7 +114,9 @@ function readPart(raw: string, c: LocalContext, records: AnyRecord[], command: b
   const day = when.day;
   let t = when.withoutDate, meal: Meal | undefined = MORNING.test(t) ? 'breakfast' : undefined;
   t = t.replace(PART_OF_DAY, ' ').replace(/\s+/g, ' ').trim().replace(/^[\s,:]+|[\s,]+$/gu, '');
-  for (const [re, m] of MEAL) if (re.test(t)) { t = t.replace(re, ' ').trim(); meal = m; }
+  let named = 0;
+  for (const [re, m] of MEAL) if (re.test(t)) { t = t.replace(re, ' ').trim(); meal = m; named++; }
+  if (named > 1) return; // "breakfast: 2 eggs and 200 g skyr for lunch"
   if (/^(?:drink|drik|eat|spis)\s/iu.test(t)) return; // an order to somebody, or a plan: not a report
   const about = t.replace(ABOUT, ' ').replace(/\s+/g, ' ').trim();
   const roughly = about !== t;
@@ -218,12 +222,13 @@ const NUTRIENT = /^(?:protein|proteins|carbs?|carbohydrates?|kulhydrat(?:er)?|fa
 function askBack(c: LocalContext, part: Part, acts: Act[], day: string, said = ''): ModelReply | undefined {
   const u = part.unclear![0];
   const alone = part.unclear!.length === 1;
-  const pick = (row: FoodRow, foods: Food[], grams?: true): Pick<ModelReply, 'pick'> => (alone ? { pick: { actions: acts, row, foods: foods.map((f) => f.id), ...(grams ? { grams } : {}), ...(part.meal ? { meal: part.meal } : {}), day, said } } : {});
+  const pick = (row: FoodRow, foods: Food[], grams?: true): Pick<ModelReply, 'pick'> => ({ pick: { actions: acts, row, foods: foods.map((f) => f.id), ...(grams ? { grams } : {}), ...(part.meal ? { meal: part.meal } : {}), day, said } });
   // "I had a bad day" is not a food nobody knows
   if (u.ask === 'which' && u.row.dim === 'count' && !u.foods.some((f) => isKindOf(f, u.row.query))) return;
   if (u.ask === 'unknown' && u.row.dim === 'count') return;
   // "30 g protein" is a number out of a day, not a food
   if ((u.ask === 'which' || u.ask === 'unknown') && NUTRIENT.test(u.row.query.trim())) return;
+  if (!alone && (u.ask === 'which' || u.ask === 'grams')) return say(c, 'More than one of those needs a question, so nothing is logged yet. Say one food at a time.', 'Jeg er i tvivl om mere end én af dem, så der er ikke logget noget endnu. Sig én ting ad gangen.');
   if (u.ask === 'which') {
     // two with the same numbers are no choice
     const foods = u.foods.filter((f, i, all) => all.findIndex((g) => g.per100.kcal === f.per100.kcal && g.per100.protein === f.per100.protein) === i).slice(0, 3);
@@ -258,7 +263,7 @@ function answerPick(c: LocalContext, text: string, records: AnyRecord[]): ModelR
     if (fits.length !== 1) return;
     food = fits[0];
     const p = pickOf(open.row, food, []);
-    if (!p.qty) return askBack(c, { acts: [], unclear: [{ ask: 'grams', row: open.row, foods: [food] }], ...(open.meal ? { meal: open.meal } : {}) }, open.actions, open.day, open.said);
+    if (!p.qty || bareCount(p, food)) return askBack(c, { acts: [], unclear: [{ ask: 'grams', row: open.row, foods: [food] }], ...(open.meal ? { meal: open.meal } : {}) }, open.actions, open.day, open.said);
     qty = p.qty; estimated = p.estimated;
   }
   if (!food || !qty) return;
@@ -278,8 +283,7 @@ export function localLog(c: LocalContext, text: string): ModelReply | undefined 
   if (answered) return answered;
   const r = report(text);
   if (!r) return;
-  // between midnight and the hour the app's day starts, "last night" is not the day before the app's today
-  if (dayKeyAt(c.now, c.tz, 0) !== c.today && NAMED_DAY.test(r.body)) return;
+  if (dayInDoubt(c, r.body)) return;
   // "150 g" or "2 eggs" right after a question of the Coach's answers that question, unless they said it was eaten
   const previous = c.talk.convo.at(-1);
   if (!r.command && !c.noKey && !EATEN.test(r.body) && !bodyReading(r.body) && (c.talk.askedAmount || (previous?.role === 'coach' && /\?/u.test(previous.text)))) return;
@@ -306,6 +310,8 @@ export function localLog(c: LocalContext, text: string): ModelReply | undefined 
   const acts = parts.flatMap((p) => p.acts);
   const unclear = parts.flatMap((p) => p.unclear ?? []);
   const day = parts[0].day ?? c.today;
+  // a day's total is worked out for water only; any other "in total" would be added on top
+  if (total.test(r.body) && (unclear.length || acts.some((a) => a.name !== 'log_water'))) return;
   if (unclear.length) {
     const u = unclear[0];
     if (u.ask === 'kilos') {
@@ -361,19 +367,19 @@ const KINDS: [RegExp, AnyRecord['kind'][]][] = [
 const MEAL_NAMES: [RegExp, Meal][] = [[whole('breakfast|morgenmad|morgenmaden'), 'breakfast'], [whole('lunch|frokost|frokosten'), 'lunch'], [whole('dinner|supper|aftensmad|aftensmaden'), 'dinner'], [whole('snack|mellemmåltid|mellemmåltidet'), 'snack']];
 /** Changes nobody made on purpose: they never stand in the way of "undo". */
 const BACKGROUND = /^(?:undo|coach\.checkInClaim|import\.|restore\.|rest\.)/u;
-/** Does this change fit everything that was said about it: the kind, the meal, the day and the name? */
-const touches = (c: LocalContext, records: AnyRecord[], a: Action, words: string): boolean => {
+/** Which changes fit everything that was said: the kind, the meal, the day and the name. Nothing when it names no entry. */
+const fitting = (c: LocalContext, records: AnyRecord[], words: string): ((ch: Action['changes'][number]) => boolean) | undefined => {
   const when = logDate(words, c.today);
-  if (!when.day) return false;
+  if (!when.day || dayInDoubt(c, words)) return;
   const meal = MEAL_NAMES.find(([re]) => re.test(when.withoutDate))?.[1];
   const kinds = KINDS.filter(([re]) => re.test(when.withoutDate)).flatMap(([, k]) => k);
   let rest = when.withoutDate.replace(whole('the|my|last|min|mit|den|det|sidste|from|fra|for|til', 'giu'), ' ');
   for (const [re] of [...KINDS, ...MEAL_NAMES]) rest = rest.replace(re, ' ');
   const said = tokens(rest);
-  if (!kinds.length && !said.length) return false;
+  if (!kinds.length && !said.length) return;
   // Danish puts "the" on the end: "skyren", "brydningen"
   const same = (x: string, w: string) => x === w || (w.length >= 5 && w.length - x.length <= 3 && w.length > x.length && w.startsWith(x) && /^(?:e?n|e?t|ne|erne|er)$/u.test(w.slice(x.length)));
-  return a.changes.some((ch) => {
+  return (ch) => {
     if (kinds.length && !kinds.includes(ch.kind)) return false;
     const now = records.find((r) => r.id === ch.id);
     if (when.explicit && (!now || dayOf(now, records) !== when.day)) return false;
@@ -383,7 +389,7 @@ const touches = (c: LocalContext, records: AnyRecord[], a: Action, words: string
     const type = ch.after.type as Activity['type'] | undefined;
     const own = tokens([ch.after.name, ch.after.brand, ...(type && ch.kind === 'activity' ? Object.values(ACTIVITY_NAMES[type]) : [])].filter(Boolean).join(' '));
     return said.every((w) => own.some((x) => same(x, w)));
-  });
+  };
 };
 
 /** "undo", "fortryd vandet": the newest change. At once when it was made here in the chat, asked first when it wasn't. */
@@ -395,17 +401,21 @@ export function localUndo(c: LocalContext, text: string): ModelReply | undefined
   const open = c.e.actions().filter((a) => !a.undoes && !a.undoneBy && a.source !== 'system' && !BACKGROUND.test(a.type));
   if (any && open[0] && open[0].id === c.talk.lastLoggedSet?.actionId) return; // the set it just logged (set-log.ts)
   const records = c.e.allRecords();
-  const last = any ? open[0] : open.find((a) => touches(c, records, a, what));
+  const fits = any ? undefined : fitting(c, records, what);
+  const last = any ? open[0] : fits && open.find((a) => a.changes.some(fits));
   if (!last) return any ? say(c, 'There’s nothing to undo.', 'Der er ikke noget at fortryde.') : undefined;
   const started = dayStart(records);
+  // "delete the skyr" after its amount was corrected means the skyr, not the correction
+  if (/^(?:delete|remove|slet|fjern)/iu.test(text.trim()) && last.changes.some((ch) => ch.before)) return;
   const today = dayKeyAt(last.at, last.tz, started) === c.today;
-  if (last.source === 'coach' && today) {
+  // eggs and skyr logged in one go come back in one go: that is shown first
+  if (last.source === 'coach' && today && (!fits || last.changes.every(fits))) {
     // one message can have logged two things ("500 ml vand og 200 g skyr"): "undo" takes the message back
     const turn = any ? /^(.+\.action\.)\d+$/u.exec(last.id)?.[1] : undefined;
     const all = turn ? open.filter((a) => a.id.startsWith(turn)) : [last];
     return say(c, 'Undone.', 'Fortrudt.', all.map((a) => ({ how: 'do', name: 'undo_last', actionId: a.id, what: a.label })));
   }
   const when = today ? '' : ` (${dayText(dayKeyAt(last.at, last.tz, started), c.lang)})`;
-  return say(c, `The newest change${any ? '' : ' like that'} wasn’t made here: “${last.label}”${when}. Undo it?`, `Den nyeste ændring${any ? '' : ' af den slags'} blev ikke lavet her: “${last.label}”${when}. Skal den fortrydes?`,
+  return say(c, `Undo “${last.label}”${when}?`, `Skal “${last.label}”${when} fortrydes?`,
     [{ how: 'offer', name: 'undo_last', actionId: last.id, what: last.label }]);
 }

@@ -44,10 +44,15 @@ const WHO = /(?<!\p{L})(?:i|i['’]ve|we|jeg|vi|har|have)(?!\p{L})/iu;
 /** "I had", "I trained", "var til": with one of these a sport's name is a thing that was done. */
 const DONE = w('had|did|done|went|been|trained|trænede|trænet|var til|været til|lavede|logged');
 
+/** "I have wrestling for 90 minutes today" is on the calendar; "I have wrestled" was done. */
+const HAVE = /(?<!\p{L})(?:i|we|jeg|vi)\s+(?:have|got|har)(?!\p{L})/iu;
+const HAVE_DONE = /(?<!\p{L})(?:(?:have|just|already|also)\s+run|wrestled|ran|jogged|walked|cycled|biked|swam|swum|rowed|hiked|stretched|boxed|climbed|done|been|had|trained|played|finished|brydet|løbet|jogget|gået|cyklet|svømmet|roet|vandret|strakt|bokset|klatret|haft|trænet|været|lavet|spillet|gjort)(?!\p{L})/iu;
+
 const N = '(\\d+(?:\\.\\d+)?)';
 const PRE = '(?:(?:in|for|på|i|of|af|om)\\s+)?';
 
 export function readSport(text: string, lang: 'en' | 'da' = 'en'): SportRead | null {
+  if (HAVE.test(text) && !HAVE_DONE.test(text)) return null;
   let t = mergeDecimals(mergeNumberWords(text.toLowerCase().split(/\s+/)).join(' ')).replace(/(\d),(\d)/g, '$1.$2');
   // a number word counts only in front of its unit: "ten minutes", never the "to" in "went to wrestling"
   t = t.replace(/(?<![\p{L}\p{N}])(\p{L}+)(?=\s+(?:hours?|hrs?|timers?|min|mins|minutes?|minutters?|km|kilometers?|kilometer|rounds?|runder|miles?)(?![\p{L}]))/gu, (x) => (x in NUMBER_WORDS ? String(NUMBER_WORDS[x]) : x));

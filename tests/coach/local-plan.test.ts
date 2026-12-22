@@ -73,7 +73,7 @@ describe('start a workout in words', () => {
     expect(open()).toEqual([]);
   });
 
-  it.each(['start a diet', 'start wrestling', 'start timer', 'start legs tomorrow', 'when should I start legs?', 'start creatine'])('leaves "%s" to the Coach', async (text) => {
+  it.each(['start a diet', 'start wrestling', 'start timer', 'start legs tomorrow', 'when should I start legs?', 'start creatine', 'start over', 'start fra bunden'])('leaves "%s" to the Coach', async (text) => {
     const { say, open } = await week();
     const r = await say(text);
     expect([r.coach, r.did.length, open().length]).toEqual([true, 0, 0]);
@@ -84,6 +84,7 @@ describe('move a planned day in words', () => {
   it.each([
     ['move pull to thursday', 'en', 'Pull', WED, THU], ['flyt ben til lørdag', 'da', 'Legs', FRI, SAT], ['move legs from friday to saturday', 'en', 'Legs', FRI, SAT],
     ['ryk onsdagens pull til på torsdag', 'da', 'Pull', WED, THU], ['move the push workout i missed yesterday to today', 'en', 'Push A', MON, TODAY],
+    ['move the push I missed on Monday to Saturday', 'en', 'Push A', MON, SAT], ['flyt mit missede push pas til i dag', 'da', 'Push A', MON, TODAY],
     ['flyt pull til i dag', 'da', 'Pull', WED, TODAY], ['move push to today', 'en', 'Push A', MON, TODAY], ['flyt brydning fra torsdag til lørdag', 'da', 'wrestling', THU, SAT],
   ] as const)('%s', async (text, lang, what, from, to) => {
     const { say, on, all } = await week();

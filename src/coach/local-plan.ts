@@ -4,7 +4,7 @@
  * leaves the sentence to the Coach. Notes: docs/coach/IN-APP.md "Without a key".
  */
 import type { ActivityType, AnyRecord, Routine } from '../engine/model';
-import { diffDays } from '../engine/time';
+import { diffDays, weekdayOf } from '../engine/time';
 import { routineList } from '../engine/training';
 import { baseId, dayPlan, move, notLogged, weekPlan, type PlannedItem } from '../engine/week';
 import { SPORT_WORDS } from '../engine/week-words';
@@ -12,13 +12,13 @@ import { openDrafts } from '../engine/workout';
 import { check, type Proposal } from './actions';
 import type { ModelReply } from './coach';
 import { comingDays } from './command-scope';
-import { dayText, say, type LocalContext } from './local-log';
+import { dayInDoubt, dayText, say, type LocalContext } from './local-log';
 
 const LEAD = "(?:(?:hey|hi|hej|ok|okay|alright|coach|please|venligst|lige|can you|could you|kan du|vil du)[\\s,]+)*";
 const START = new RegExp(`^${LEAD}(?:start|begin|begynd|fire up|kick off|(?:i['’]m |i am )?starting|jeg starter)(?:\\s+(.+?))?[.!?\\s]*$`, 'iu');
 const MOVE = new RegExp(`^${LEAD}(?:move|reschedule|shift|bump|flyt|ryk|skub)\\s+(.+?)[.!?\\s]*$`, 'iu');
 /** Words around the name of a workout. "a" only in front: at the end it is Push A. */
-const AROUND = /(?<![\p{L}\p{N}])(?:my|the|min|mit|den|det|dagens|workout|routine|rutine|rutinen|right|for me|session|training|træning|træningen|pas|passet|day|dag|now|nu|please|tak|missed|missede|denne uge|i denne uge|this week|thanks|cheers|with|med|på|on|['’]?s|to|til|from|fra|over)(?![\p{L}\p{N}])/giu;
+const AROUND = /(?<![\p{L}\p{N}])(?:my|the|min|mit|den|det|dagens|workout|routine|rutine|rutinen|right|for me|session|training|træning|træningen|pas|passet|day|dag|now|nu|please|tak|denne uge|i denne uge|this week|thanks|cheers|with|med|på|on|['’]?s|to|til|from|fra|over)(?![\p{L}\p{N}])/giu;
 /** The same workout in the other language, or as people say it. */
 const SAME = ['legs leg ben bendag', 'push pres', 'pull træk', 'chest bryst', 'back ryg', 'shoulders shoulder skuldre skulder', 'arms arm arme', 'upper overkrop', 'lower underkrop', 'full fuld hel', 'body krop'].map((x) => x.split(' '));
 const one = (w: string) => SAME.find((s) => s.includes(w))?.[0] ?? w;
@@ -42,6 +42,7 @@ function start(c: LocalContext, records: AnyRecord[], what: string): ModelReply 
   const text = what.replace(/(?<![\p{L}])(?:today['’]?s?|i dag)(?![\p{L}])/giu, ' ');
   const said = nameWords(text);
   if (/[^\p{L}\p{N}\s&+'’-]/u.test(text) || said.length > 4) return;
+  if (/(?<!\p{L})(?:over|from|fra|to|til)(?!\p{L})/iu.test(what)) return; // "start over", "start fra bunden"
   const planned = todays(records, c.today)[0];
   const fits = said.length ? named(records, said, c.today) : planned ? [planned] : [];
   const routine = fits.length === 1 ? fits[0] : fits.find((r) => r.id === planned?.id);
@@ -65,15 +66,21 @@ function start(c: LocalContext, records: AnyRecord[], what: string): ModelReply 
 /** "wrestling", "brydning", "brydetræning" → the sport, when that is all that was said. */
 const sportOf = (said: string[]) => (Object.keys(SPORT_WORDS) as ActivityType[]).find((t) => [...words(`${SPORT_WORDS[t].en} ${SPORT_WORDS[t].da}`), ...(t === 'wrestling' ? ['brydetræning'] : t === 'run' ? ['running', 'løbetur'] : [])].includes(said.join(' ')));
 
+/** "the push I missed on Monday", "mit missede pas" */
+const MISSED = /(?<!\p{L})(?:(?:i|jeg) )?(?:missed|skipped|missede|sprang over)(?!\p{L})/iu;
+
 function moveDay(c: LocalContext, records: AnyRecord[], what: string): ModelReply | undefined {
   // "onsdagens pull til på torsdag" is "pull fra onsdag til torsdag"
   const plain = what.replace(/(?<!\p{L})(?:that |den |det )?(\p{L}+dag)ens\s+(.+?)(?=\s+til(?!\p{L}))/iu, '$2 fra $1').replace(/(?<!\p{L})til på(?!\p{L})/giu, 'til')
-    .replace(/(?<!\p{L})(?:i|jeg) (?:missed|skipped|missede|sprang over)(?!\p{L})/iu, ' ');
+    .replace(MISSED, ' ');
   const when = comingDays(plain, c.today);
   if (!when || !when.days.length || when.days.length > 2 || !/(?:^|\s)(?:to|til)\s/iu.test(when.rest + ' ')) return;
   // "to Tuesday from Thursday": the days are read in the order from, to
   if (when.days.length === 2 && /(?:^|\s)(?:to|til)\s.*\s(?:from|fra)\s/iu.test(plain)) return;
-  const to = when.days.at(-1)!;
+  const missed = MISSED.test(what);
+  // the new day is read by itself after a missed one, which lies behind today
+  const to = missed ? comingDays(/.*(?:^|\s)(?:to|til)\s+(.+)$/iu.exec(plain)?.[1] ?? '', c.today)?.days[0] : when.days.at(-1);
+  if (!to || dayInDoubt(c, what)) return;
   const said = nameWords(when.rest);
   if (said.length > 4 || /\d/u.test(said.join(''))) return;
   const sport = said.length ? sportOf(said) : undefined;
@@ -84,9 +91,9 @@ function moveDay(c: LocalContext, records: AnyRecord[], what: string): ModelRepl
   // the days it is on: a week back when nothing is logged for it, and the next two weeks
   const all = [...notLogged(records, c.today), ...weekPlan(records, c.today, c.today, 15).flatMap((d) => d.items)].filter((i) => is(i) && open(i));
   const near = all.filter((i) => i.day !== to);
-  const from = when.days.length === 2 ? near.filter((i) => i.day === when.days[0]) : [];
-  if (from.length > 1) return;
-  const item = when.days.length === 2 ? from[0] : said.length
+  const from = missed ? near.filter((i) => i.state === 'notLogged' && (when.days.length < 2 || weekdayOf(i.day) === weekdayOf(when.days[0]))) : when.days.length === 2 ? near.filter((i) => i.day === when.days[0]) : [];
+  if (from.length > 1 || (missed && !from.length)) return;
+  const item = missed || when.days.length === 2 ? from[0] : said.length
     ? near.map((i) => ({ i, away: Math.abs(diffDays(i.day, c.today)) })).sort((a, b) => a.away - b.away || (a.i.day < b.i.day ? -1 : 1))[0]?.i
     : near.find((i) => i.day === c.today);
   const da = c.lang === 'da';
@@ -110,7 +117,7 @@ function moveDay(c: LocalContext, records: AnyRecord[], what: string): ModelRepl
   if (!check(p, 'command', { records, now: c.now, tz: c.tz, lang: c.lang }).ok) return;
   // another one is just as near the new day, and no word about which: it shows the days before it moves anything
   const away = (i: PlannedItem) => Math.abs(diffDays(i.day, to));
-  if (when.days.length < 2 && near.some((i) => i !== item && away(i) <= away(item))) {
+  if (!missed && when.days.length < 2 && near.some((i) => i !== item && away(i) <= away(item))) {
     return say(c, `Move ${title} from ${dayText(item.day, 'en')} to ${dayText(to, 'en')}?`, `Skal ${title} flyttes fra ${dayText(item.day, 'da')} til ${dayText(to, 'da')}?`, [{ how: 'offer', ...p }]);
   }
   return say(c, 'Moved.', 'Flyttet.', [{ how: 'do', ...p }]);

@@ -107,7 +107,7 @@ describe('what it leaves alone', () => {
     'jeg spiste ikke 200 g skyr', 'hvis jeg spiser 200 g skyr', 'drink 500 ml water', 'my wife ate 200 g skyr', 'I had a bad day', 'jeg spiser 200 g skyr hver dag',
     'goal 90 kg', 'wrestling tomorrow', 'wrestling', 'brydning i morgen 90 min', '100 g chicken', 'I had pizza', '200 g laks', '2 skyr', '10000 ml water', '5000 g skyr', 'maybe 200 g skyr',
     'no, 250 g skyr', 'nej, 2 æg', 'actually 250 ml water', 'it was 500 ml water', '30 g protein', '200 g skyr last week', 'I weigh about 94', '100 kg bench', 'jeg har ondt i ryggen', 'start a diet',
-    'I ate 200 g skyr or 300 g skyr', 'more than 500 ml water', 'I have to run 5 km', 'I swam 50 m', 'ate 2 eggs in 1998', 'move my bedtime to 22', 'brød med ost', '100 g brød', 'jeg har spist brød', 'to brød', 'to løb', 'et løb', 'jeg åd et brød', 'gik', 'en gåtur', '80 kg protein powder'])('%s', async (text) => {
+    'I ate 200 g skyr or 300 g skyr', 'more than 500 ml water', 'I have to run 5 km', 'I have wrestling practice for 90 minutes today', 'jeg har brydning i 90 minutter i dag', 'I ate 200 g skyr in total today', 'breakfast: 2 eggs and 200 g skyr for lunch', 'I swam 50 m', 'ate 2 eggs in 1998', 'move my bedtime to 22', 'brød med ost', '100 g brød', 'jeg har spist brød', 'to brød', 'to løb', 'et løb', 'jeg åd et brød', 'gik', 'en gåtur', '80 kg protein powder'])('%s', async (text) => {
     const { say, of } = await setup({ seed: [weighed(94)] });
     const r = await say(text);
     expect(r.did, r.text).toEqual([]);
@@ -230,6 +230,17 @@ describe('undo in words', () => {
     expect((await say('undo lunch')).did).toEqual([]);
   });
 
+  it('shows the whole change first when only a part of it was named, and never “deletes” by undoing a correction', async () => {
+    const { e, say, of } = await setup();
+    await say('2 eggs and 200 g skyr');
+    const r = await say('undo the skyr');
+    expect([r.did.length, r.offers.length, of('food').length]).toEqual([0, 1, 2]);
+    expect(r.text).toMatch(/Undo “.*skyr/i);
+    const id = of('food')[1].id;
+    await e.commit({ type: 'coach.fix_food', label: 'x', source: 'coach', ops: [{ op: 'update', id, set: { grams: 100 } }] });
+    expect((await say('delete the last food')).coach).toBe(true);
+  });
+
   it('asks first when the newest change was a tap, or not today', async () => {
     const { e, c, say, of } = await setup();
     await e.commit({ type: 'water.log', label: 'Logged 250 ml water', source: 'tap', ops: [water('t', 250, TODAY)] });
@@ -262,6 +273,8 @@ describe('after midnight, before the app’s day starts', () => {
     await e.commit({ type: 's', label: 's', source: 'system', ops: [rec({ id: 'settings', kind: 'settings', language: 'en', dayStartHour: 4, weekStart: 1, units: { weight: 'kg', distance: 'km', length: 'cm' }, restDefaultSec: 120, targets: {} })] });
     c.set(Date.parse('2026-11-03T01:00:00+01:00'));
     expect((await say('I ran 20 minutes last night')).coach).toBe(true);
+    await say('500 ml water');
+    expect((await say('undo yesterday’s water')).did).toEqual([]);
     await say('200 g skyr');
     expect(of('food')).toMatchObject([{ day: TODAY }]);
   });
@@ -289,6 +302,13 @@ describe('without a key', () => {
     const r = await say('1');
     expect(of('bodyweight')).toHaveLength(1);
     expect(r.did).toEqual([]);
+  });
+
+  it('shows no numbered list it could not take an answer to', async () => {
+    const { say, of } = await setup({ noKey: true });
+    expect((await say('100 g chicken and 100 g cheese')).text).toMatch(/one food at a time/);
+    expect((await say('1')).did).toEqual([]);
+    expect(of('food')).toEqual([]);
   });
 
   it('a number with a question mark is no answer', async () => {
