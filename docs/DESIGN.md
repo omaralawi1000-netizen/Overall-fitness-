@@ -486,26 +486,48 @@ cutout in front of the digits' foot. No box, panel or blur behind them, ever: th
   (`rgba(255,255,255,.10)`); title left, value right.
 - The live workout shows in one place only: the pill above the bar. Train never adds its own "back to your workout" card.
 
-### 10.1 Health: three layouts to pick from (PROPOSED 22 Dec, waits for Omar's pick)
-Omar, 22 Dec 14:05, on this and the other new sketches: "too minimal and too unique ... put the things in front of you ... a little more
-normal, like other apps, but of course in a better way". 14:06: "there's so much information with the health section ... you have to be
-prepared for that". 14:11, his idea: pictures to pick from first, motion after. So "under the surface" (10.1b) is not the layout any more.
-Pictures and source: `aven2/health-options-2026-12-22/` in the shared folder, built on the shared parts (`aven2/you-normal-2026-12-22/`).
-Same place, look and sample numbers in all three; only the way the numbers are organised differs.
+### 10.1 Health, with the Coach in it (PROPOSED 22 Dec evening, waits for Omar's yes)
+Omar, 22 Dec 14:58, on the three layouts before it (list, tiles, bar): no pick, leans to tiles, the list "too cluttered". And the main point: the
+Coach has to be "very, very relevant" here. Open Health and it "summarizes the whole thing, how it's been"; open sleep, "a short message for me";
+open fitness, "how my cardio have been and what I've been doing"; "recommendations and concise things".
+Pictures, source, every message and the function behind it: `aven2/health-coach-2026-12-22/` in the shared folder. Food's sister: the same open
+place on top, the sheet starts at 304 of 892, the same glass, the same bars.
 
-- **A, one list.** What stands out today is the standing number and gets the chart; every other number is one row in one scrolling list
-  (name, how it compares or how old it is, a mini chart, the value). The rows never change order, only the top does.
-- **B, tiles.** Sleep, Heart, Steps, Weight each a tile with its own chart, plus one tile More. All on one screen, never scrolls. A tap opens
-  that part's page. Claude's and GPT's pick (GPT 8.7, A 8.1, C 7.2, before small fixes; Claude 8.5, 8, 7.5).
-- **C, bar on top.** A floating bar with the parts and their values; one part at a time fills the screen, with Night, Week, Month, Year.
+**The overview**
+- **The Coach's words stand in the open place**, where Food has its number: one sentence that stands alone (28), a smaller one under it (17).
+  Codex and Gemini wanted a card; tried both, and the card left the sky empty and pushed the week behind the bar. GPT Astra picked the sky, blind.
+- **Mist behind the words**, made from the place's own glass and only as strong as they need for 4.6 to 1: none over a clear sky, up to 0.7 in
+  front of a mountain or the forest. Dark words on light mist or white on dark mist, whichever needs less.
+- **Four tiles** (sleep, heart, fitness, weight): name, value, one line. No charts in them, because
+- **the week is one card** under them: sleep, heart, training and steps, one column a day, today marked. Codex's idea; nothing is drawn twice.
+- **One floating bar with one thing to do now** ("In bed by 23:00 / You wrestle tomorrow / Remind me"). It never repeats the message.
+- Scrolled: weight curve to the goal, steps, blood oxygen, body fat, waist, photos, all measurements. A new kind of data becomes a row there.
 
-**Same in all three**
-- The main screen has a fixed shape. A new kind of data becomes a row on its family's page and in "All numbers", never a new tile or tab.
-- Every number opens the same kind of page: month, 3 months, year, all; the trend, the single measurements, and Log.
-- A value says how it compares with your usual, or its date if it isn't from today. A day without a record is a dashed stub with "No record".
-- Only the page title and the big number stand on the picture (3 to 1 or more). All other text is on frost, 4.5 to 1 over all 13 places
-  at 8, 12, 16 and 23. Open: in A the title falls to 2.9 at sunset over the bridge and the barley; move the picture less there.
-- Colours: sleep violet, heart red, steps blue, weight in ink (blue would say training).
+**Sleep and Fitness**: the number stands in the place (7 h 40, 2 h 45), the Coach's short message is the first thing on the sheet, then what it is
+built on. Heart, Weight and Steps follow the same shape, not drawn yet.
+
+**What the Coach may say**
+1. Never read a tile out loud: give the cause, join two things, say where it is heading, or say what to do.
+2. Order: something out of the ordinary today, two things that belong together, a goal that is off, a change over weeks, a win, then "as usual".
+3. The right comparison stands in the sentence (57 against 56 after wrestling, not against 51).
+4. A missing night is "No record", never zero and never the headline. The bar asks for it: "Roughly when did you sleep?".
+5. On an ordinary day it says so in one line. No readiness score, never "ready", never advice to train lighter.
+6. From about 18:00 it turns to the night ahead. "As usual" only about what is known at that hour.
+7. Code picks the message and fills in the numbers. Without an AI key these exact words show; with one, the Coach may reword, never add a number.
+
+**What the app still lacks for it** (the rest is in `src/health/`, PR #195, and `src/progress/`, PR #193): "no easy cardio in 4 weeks with two hard
+practices a week" with its reason from a playbook; a trend for cardio fitness, which is only a stored number today; the evening switch; the
+reminder; a bedtime guess typed by hand on the first day; one small glass picture per place and hour.
+
+**Same as in the three layouts**
+- Every number opens the same kind of page: week, month, year; the trend, the single measurements, and Log.
+- A value says how it compares with your usual, or its date if it isn't from today. No record is two small dashes in every row of the week.
+- All other text is on frost, 4.5 to 1 over all 13 places at 8, 12, 16 and 23 (measured).
+- Colours: sleep violet, heart red, cardio and steps blue, lifting grey, weight in ink.
+
+**Scores:** GPT Astra 7, 7, 7.5 over three rounds (overview 7, sleep 8, fitness 8, ordinary day 8, no night 8, evening 8, first day 6), before two last fixes.
+Weakest: island lagoon and cloud spill, where a mountain stands right behind the words. Not on a phone yet, no motion yet, and Health is fuller than Food.
+The three layouts before it: `aven2/health-options-2026-12-22/`.
 
 **What the apps do today (searched 22 Dec).** Shortcuts with values on top, one headline, one block per family with the number against
 your own average, one place with all data, a page per number:

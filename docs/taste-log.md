@@ -75,6 +75,11 @@ Asked whether design threads should keep using it, Omar said: "No, delete that."
 
 ## Entries
 
+### 22 Dec 2026: Health with the Coach in it (still pictures): SENT 17:50, NO VERDICT YET
+One version after his words of 14:58 (next entry): the Coach's summary in the sky where Food has its number, four tiles, the whole week as one card, one thing to do in the floating bar; Sleep and Fitness open with a short message. Also an ordinary day, a day with no night, an evening and a friend's first day. Files: `aven2/health-coach-2026-12-22/`. Rules: `docs/DESIGN.md` 10.1.
+**Who came up with what:** summary in the sky: the coordinator asked to try it, Claude and GPT picked it (GPT blind). Codex and Gemini wanted a card. The week as one card: Codex. Gemini wanted a chart in every tile; drawn, but then sleep, heart and steps stood there twice. GPT Astra 7.5; Claude 8.5, a guess.
+Learned: words on a photo need a measured mist, not a stronger shadow; a small dashed box for "no record" reads as a very short night; a message that repeats a tile is worth nothing, so write the cause or the next step.
+
 ### 22 Dec 2026: Health, three layouts (still pictures): NO PICK (his words 14:58)
 "The health section, I feel like it can be a much better. I don't know which one to pick ... The middle one, tiles. They look minimal, but and the last one also looks fine. I don't really like the first one. Looks too cluttered ... or maybe the first one can be good if it has nice animation, but it still needs to be organized very well."
 **The Coach in Health, new and the main point:** "the coach also has to be ... very relevant ... It has to give me recommendations and concise things ... if I click on the health, it summarizes the whole thing, how it's been ... if I click on sleep, it has maybe a short message for me, and if I click on maybe fitness itself, how my cardio have been and what I've been doing, it has a short message for me."
