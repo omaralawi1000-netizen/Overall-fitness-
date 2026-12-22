@@ -67,6 +67,13 @@ What Omar switches on, on the watch:
 
 The PC was paired on 9 Dec, so no code should be needed. If it is: Wireless debugging → "Pair new device" shows it.
 
+## For whoever builds the watch sync: what a night has to save
+The code is in draft PR 195 (branch `claude/project-thread-brd6wj`), not on main yet.
+- One record per sleep session, never a day's total. Old Aven kept a total with only the longest session's times, so a night in two pieces can't be told from a night and a nap.
+- Two optional fields on each sleep record: `stageList` (the stages in order, each with `stage`, `at` in ms and `min`) and `avgHr`.
+- `nightFromStages` (sleep.ts in the health folder) works out the minutes and stage totals from the stages. `asleepAverage` (heart.ts, same folder) works out the average heart rate.
+- If the watch gives only a start and an end, leave the minutes out. Then the app knows it is time in bed, not measured sleep.
+
 ## Still to test
 1. Is last night's sleep in Health Connect in the morning, without opening Samsung Health?
 2. One strength and one wrestling session on the watch: what arrives, under which type, and when.
