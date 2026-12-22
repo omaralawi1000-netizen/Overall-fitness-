@@ -28,7 +28,7 @@ Omar judges everything on his phone. Anything only the phone can show (blur, ban
 7. **Calm but expressive motion that can be caught mid-gesture:** interruptible, velocity carried over, no restart from zero.
 
 ## 4. Motion tests
-- One shared set of springs, defined in DESIGN.md once it exists. The springs themselves are new. New one-off timings are a defect unless DESIGN.md allows them.
+- One shared set of springs, in `docs/MOTION.md` section 2 (the home's own scene: DESIGN.md 0.6). New one-off timings are a defect unless one of the two allows them. Run the check in MOTION.md section 8.
 - Off-screen animation is paused.
 - Seamless settle: the last moving frame and the first still frame are the same picture.
 - Browser-driven motion (Omar, 1 Nov): everything that moves on its own runs in the browser's compositor, through CSS transitions, the Web Animations API (springs sampled into keyframes or `linear()`), or Motion's hardware-accelerated springs, so it reaches 120 Hz. Never a script loop that sets a style every frame (`requestAnimationFrame`) for anything that moves: on his phone, Chrome runs those at about 60 fps (LESSONS 6). The only exception is direct tracking: while a finger drags something, it follows the finger, and the moment the finger lets go, a browser-driven spring takes over with the finger's speed. An interrupted animation hands its current position and speed to the next one.
@@ -42,7 +42,7 @@ Omar judges everything on his phone. Anything only the phone can show (blur, ban
 - Judges flag rings behind glass (→ needs phone), backgrounds drawn without dithering behind glass, and D over moving content.
 
 ## 5. Signature moments
-These get the most care, and each has its own motion spec in DESIGN.md:
+These get the most care. What they look like: `docs/MOTION.md` section 6 (the Coach's wait for Omar):
 - the Coach listening and answering
 - ticking a set
 - the rest timer

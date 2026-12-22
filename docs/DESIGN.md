@@ -97,9 +97,9 @@ What it does not need to copy: the five moments, the swipe through the day, the 
 - Five small dots over the pill are the day's moments; the chosen one is a short bar.
 - The number's left edge is 24. Its base line belongs to each place (0.7).
 
-### 0.6 Motion
-Everything that moves is a spring (critically damped unless named), read at its live value, so it can be caught and
-turned round at any moment. Seconds = the spring's response.
+### 0.6 Motion of the home's own scene
+**How everything in Aven moves is in `docs/MOTION.md`: springs, press, swipes, opening and closing, tabs, buzz, less motion.**
+Below is only what belongs to the home's scene. Seconds = the spring's response, no overshoot unless named.
 
 | What | Value |
 |---|---|
@@ -111,12 +111,9 @@ turned round at any moment. Seconds = the spring's response.
 | Words changing hands between moments | 0.30, halfway, so there is always something to read; they drift 16 px with the finger |
 | New words in place | word by word, 32 ms apart, 420 ms, from 5 px blur and 5 px down, `cubic-bezier(.2,.7,.2,1)`; the old line fades in 160 ms |
 | Pill content changing | old lifts 7 px and fades in 180 ms, new rises 7 px in 300 ms |
-| Press | down 0.16, back 0.34; buttons scale to .955 in 120 ms |
 | Tapping the button that does the thing | the pill gives a small push (spring 0.34, damping 0.55) and one ring runs out over the water |
-| Chosen tab | a lens slides under it: 0.36, damping 0.86, stretching a little with speed |
 | Another tab | the place frosts (up to 26 px blur) 0.45, the number sinks 0.6; back: 0.8 |
 | Coach (placeholder) | bar shrinks to a Home button while Coach stretches to an ask bar: 0.44 / 0.38 out, 0.38 / 0.42 back. Near each other the two glasses join like drops and let go |
-| Haptics | 5 ms passing a moment, 8 undo, 12 log, 14 start, 20 finish |
 | Doing nothing for 20 s | it drifts back to now, 0.8 |
 
 - **Opening (3.4 s, once):** the light runs from the morning (or from when he last looked) to now, slow while the sun is
@@ -127,6 +124,7 @@ turned round at any moment. Seconds = the spring's response.
   number rises with what he just did. The pill stays the whole way.
 - **Rings on water:** a ring where he touches, a wake where he draws, a wider one from the button; gone after 4 s.
 - **Reduced motion:** no opening, no sliding digits, no drift: the same states crossfade; rings at a third.
+- The chosen tab's lens stretches a little with speed.
 - Every screen refresh while something moves, 60 a second at rest.
 
 ### 0.7 The number in each place
@@ -393,9 +391,8 @@ Rules behind the table:
   make it flicker. The bar and the pill sit on Android's real insets (gesture bar or three buttons).
 
 ### 9.4 Motion (his "the motion seamless")
-*Values: 0.6 wins. What each change means, below, still holds.*
+*Values: `docs/MOTION.md`, and 0.6 for the scene. This is only what each change means.*
 
-Springs are `calm` (0.38 s, no overshoot) unless named. Everything can be caught mid-motion; nothing restarts from zero.
 - **A story changes:** the old line lifts 6 px and fades; the new line rises 8 px into place. A slot that stays the same
   doesn't move.
 - **The number** rises from behind the skyline and leaves by sinking behind it. A changed value rolls only the digits
@@ -410,8 +407,6 @@ Springs are `calm` (0.38 s, no overshoot) unless named. Everything can be caught
 - **A workout ends:** the UI fades out (0.25 s), the place melts to the next one in 1.5 s under one continuous sky (same
   clock, same light, only the land changes), then the result number rises behind the new skyline and the line fades in.
   Opening the app in the middle of that lands on the finished state; nothing replays.
-- **Press:** 0.97 on the next frame, back in 150 ms.
-- **Reduced motion:** every move becomes a crossfade with the same end state; the number appears in place.
 
 ### 9.5 Sizes that can't break
 - Largest system text: the line scales up to 1.3×, the layout is measured at both ends of the font range, and a line
@@ -533,16 +528,7 @@ cutout in front of the digits' foot. No box, panel or blur behind them, ever: th
 - Words come from the Coach's language: no developer words ("records", "Lab") anywhere he can see.
 
 ## 12. Motion
-*For the home and anything drawn in its look, 0.6 is the table. The springs below are the app's current ones.*
-
-Springs are the ones in `src/motion/tokens.ts`: `calm` 0.38 s for anything that moves, `sheet` 0.35, `push` 0.42,
-`quick` 0.22, `reward` for records only; press scale 0.97 on the next frame, release 150 ms. New one-off timings are a
-defect. The home's motion is section 9.4.
-- **Tab switch:** the bar's selected pill slides with `calm`; the new page slides 24 px and fades in over the same place
-  (the blurred place itself never moves or flashes). No dimmed old page on top.
-- **Big number change:** digits roll (numbers have weight), never a hard swap.
-- **Title collapse:** follows the scroll exactly; the top bar's glass fades in as content reaches it.
-- Signature moments (TASTE.md section 5) each get their own spec here when they are built.
+In `docs/MOTION.md`, for the whole app. The home's own scene is in 0.6, what each change on Home means in 9.4.
 
 ## 13. The remake list, settled
 From docs/native-app.md "State on 6 Dec evening" (branch `claude/project-thread-uqsbg8`):
@@ -554,7 +540,7 @@ From docs/native-app.md "State on 6 Dec evening" (branch `claude/project-thread-
 - "2,474" and "2 474", "≥ 126" → section 11.
 - A different picture on every screen → section 2.
 - Page titles colliding with content → section 10.
-- Tab cross-fade with the old page on top → section 12.
+- Tab cross-fade with the old page on top → `docs/MOTION.md` section 3.
 - No buttons in the bar → section 7 (four tabs + Coach).
 - Home brief contradicting itself, one number three times, mixed framings, place name in the date line, brief not top
   left → section 9.

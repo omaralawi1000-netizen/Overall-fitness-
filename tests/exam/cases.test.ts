@@ -9,6 +9,7 @@ import { CASES, nowOf } from '../../exam/v2/cases';
 import { records, TZ } from '../../exam/v2/people';
 import { codeChecks, runCase } from '../../exam/v2/run-case';
 import { CallError, Ledger, type GeminiReply } from '../../exam/providers';
+import './lasting-prices';
 
 const ledger = () => new Ledger(join(mkdtempSync(join(tmpdir(), 'cases-')), 'l.jsonl'), 1);
 const reply = (x: unknown) => (): GeminiReply => ({ candidates: [{ content: { parts: [{ text: JSON.stringify(x) }] } }], usage: { inTokens: 1, cachedTokens: 0, outTokens: 1, searches: 0 }, usd: 0 });
