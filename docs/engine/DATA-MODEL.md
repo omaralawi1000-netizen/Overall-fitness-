@@ -165,7 +165,7 @@ was changed since (undo the setting first, or delete the entry).
 
 ## 4. Every change goes through one action log
 - An **action** is one thing the person (or the Coach, or an import) did: `{ id, at, tz, source, type, label, changes,
-  undoes?, undoneBy?, group?, seq?, saved?, addsOnly?, old?, auto?, picked? }` (the last five only on imports and restores, §8). `label` is plain words ("Ticked set 2 of Bench press: 8 × 80 kg").
+  undoes?, undoneBy?, group?, seq?, saved?, addsOnly?, old?, auto?, picked?, dated? }` (the last six only on imports and restores, §8). `label` is plain words ("Ticked set 2 of Bench press: 8 × 80 kg").
 - **Order**: by time, then `seq` (a counter saved with each action in its own transaction), then id. So two actions in
   the same millisecond keep the order they were saved in, and "undo the last one" is always the last one.
 - `changes` lists every record it touched, with only the fields that changed: `before` and `after`. A new record has no
@@ -259,14 +259,14 @@ everyday step reads are counted and must not grow with history.
   The checksum is SHA-256 over the content, so a damaged or cut-off file is caught before anything is touched. Records
   and actions are read in one transaction, so a save landing meanwhile is either wholly in the file or not at all.
 - **Restore** reads the file and shows a preview first ("found 214 workouts, 1,302 foods; 12 newer than on this phone"),
-  then offers **merge** (same id: the newer `updatedAt` wins, listed; something deleted on the phone stays deleted) or
+  then offers **merge** (same id: what a person changed beats what an import only copied, however late that import was; of two copies the later read of old Aven counts; otherwise the newer `updatedAt` wins; listed; something deleted on the phone stays deleted) or
   **replace** (the phone becomes the backup). Either one is a single action with Undo, after a last-known-good copy. A
   damaged file, a wrong file or a half-finished restore changes nothing.
 - **Settings and the week in a merge** (22 Dec 2026). A new phone makes both records at once, so by date alone its empty ones
   beat the file's. Now each setting is decided by itself: one that only one side really set wins (picked by hand, or not
   the default); one both set goes to the later pick. A week with nothing in it loses to one with something. The preview
   names what comes in and what was kept.
-- A restore also carries along what old Aven last said (`Action.old`, `saved`) and which settings were picked by hand (`picked`), so importing from old Aven on the new phone
+- A restore also carries along what old Aven last said (`Action.old`, `saved`) and which settings were picked by hand (`picked`) and when each last changed (`dated`), so importing from old Aven on the new phone
   still knows which changes are the person's own.
 
 ## 8. Import from old Aven
