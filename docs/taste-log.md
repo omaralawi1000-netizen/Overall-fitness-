@@ -69,12 +69,19 @@ Asked whether design threads should keep using it, Omar said: "No, delete that."
 
 ## Entries
 
+### 22 Dec 2026 · Train: he likes the layouts, wants more character, icons and a much better week
+On the three stills, 14:54: "it needs to be a little more unique or creative, or not that, but maybe some icons or something like that ... the little of everything, it has some useful information. Maybe that's a scroll away
+... it's not because I don't like them. I like this actually. It's not bad. Maybe, your week is better being implemented in a better way". 14:58: "The week can look much better ... It can also have some icons, fitness icons ... in a very good way".
+On the night glass, 15:15: "it looks very dark. I want it to be a little like see-through blur ... but like not too much because we have to see the things ... it should be on every scene."
+- **Reading:** familiar is right, plain is not. The icons must carry meaning (what kind of day, which movement), and the week should be the thing you remember.
+- **Next:** one joined screen, the week as columns with drawn figures: `docs/train-screen.md`. Sent 17:43 (Claude 8.5, GPT 8), his answer is open.
+
 ### 22 Dec 2026 · Train: one giant word was too minimal and too unique; three familiar layouts instead
 A moving sketch with the day's word standing in his live place and the rest behind swipes. His words, 14:05: "I think you made it too minimal. Too minimal and too unique, actually ...
 the training screen, it's too minimal ... the home screen can only, of course, has to be minimal, but everything else also has to, you know, put the things in front of you". 14:09: "still very very
 beautiful and organized and user friendly, but not this minimal ... We can still have floating bars". 14:11: "you have some pictures to decide from, then we pick and maybe tweak."
 - **Reading:** useful things must be visible and labelled without knowing a gesture. Swipes may only be extras. The place, the frost and the motion were not the problem.
-- **Next:** three stills, today first (8.3), the week (8.8, Claude's and GPT's pick) and an overview (8.4): `docs/train-screen.md`. His pick is open.
+- **Next:** three stills, today first (8.3), the week (8.8, Claude's and GPT's pick) and an overview (8.4): `docs/train-screen.md`. His answer is in the entry above.
 
 ### 2 Dec 2026: what was wrong, and the next direction (question pop-up)
 Picked in a question pop-up after both "alive" builds were deleted (option wording the AI's, the choice his):

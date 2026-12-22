@@ -1,7 +1,7 @@
 # The Train screen
 
-Drawn 22 Dec 2026. **Three layouts are with Omar; his pick is open.** No app code before his yes, and no motion before his pick.
-Pictures and source: shared folder `aven2/train-layouts-2026-12-22/` (README there). Shared parts: `aven2/you-normal-2026-12-22/kit/`.
+Drawn 22 Dec 2026. **One screen that joins the three layouts was sent to Omar at 17:43; no yes yet.** No app code and no motion before his yes.
+Pictures, figures and source: shared folder `aven2/train-layouts-2026-12-22/joined/` (README there); the three first layouts are one folder up. Shared parts: `aven2/you-normal-2026-12-22/kit/`.
 
 ## Why it changed
 The first sketch (22 Dec, night) showed one giant word over the live place and hid the rest behind swipes. His words: "the training screen, it's too minimal ...
@@ -14,6 +14,20 @@ Too minimal and too unique ... put the things in front of you ... A normal perso
   estimated one-rep max, volume, sets per muscle, the whole history.
 - Sources: App Store listings of Hevy, Strong, Fitbod, Boostcamp, MacroFactor Workouts, Ladder, Alpha Progression, Nike Training Club; help.macrofactorapp.com
   (articles 276, 288, 322); hevyapp.com/features/gym-routines; help.fitbod.me (editing workouts); boostcamp.app/compare/workout-tracking.
+
+## The joined screen (22 Dec, 17:43)
+His words on the three layouts, 14:54: "I like this actually. It's not bad", but "a little more unique or creative ... maybe some icons", the overview "a scroll away", the week "implemented in a better way".
+14:58: "The week can look much better ... fitness icons ... in a very good way".
+
+- **Same positions as Food** (the screen he is happy with): title, big word, page edge and bars, so nothing jumps between tabs.
+- **The week is the page's own edge**, rising as seven columns in front of the place. Height = minutes. Blue with a tick = logged, dark (white at night) = today, pale = to come, dashed "?" = not logged, never a zero.
+  Every day has a drawn figure and the workout's name. Two trainings = two figures in one column. With larger phone text only today keeps its name.
+- **Under it today's exercises:** a figure per movement, sets, last time, today's target on the right. "Up from" only when the weight goes up. Then Start and Other; after a saved workout View workout and Another.
+- **One scroll down:** his workouts, strength, sets in the last 7 days against his plan, and the month with the same figures. The 7 days are the full days before today until today's workout is saved.
+- **Drawn too:** rest day, wrestling day, two trainings, done, a day not logged (asks, never assumes), a friend's first day, long names, Danish, larger text.
+- **Checked:** 13 places at four times of day and 16 pictures in rain, snow and fog. Text on the page and bars never under 4.6 to 1 (6 by day).
+- **Scores:** GPT Astra 8 for the top, 7 scrolled, 8 at night, with Food at 9 beside it, before the four weakest figures were redrawn. Claude 8.5.
+  It chose the columns over round badges ("not close"). Weakest: the scrolled part, and the beech forest, where the big word is faint. Never on a phone.
 
 ## The three layouts
 Same sample data, same place, same look. Scores out of 10: Claude / GPT Astra (second round, stills only, never on a phone).
@@ -46,5 +60,4 @@ Why B: the home already starts today's workout, so Train earns its tab by showin
 
 ## Checked, and still open
 - Checked: 9,412 texts over all 13 places at four hours, lowest contrast 5.25 to 1. Long names and nine-exercise workouts fit, with names shortened by "…".
-- Open: the big word needs its own height in each place (in the forest it must stand in front of the trees). A way to other weeks from B. Very long workout names lose too much in the Today bar.
-- Open: wrestling day, rest day, day not logged, no workouts yet (a friend's first week), and the exercise page. Drawn after his pick.
+- Open: the exercise page, a way to other weeks, moving a training to another day. Drawn after his yes, then the moving version.
