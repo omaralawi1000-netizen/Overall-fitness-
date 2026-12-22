@@ -216,6 +216,17 @@ describe('whatever the model asks', () => {
   it('gives the weekdays, so last Tuesday is never worked out', () => {
     expect(lookNote(TODAY)).toMatch(/Today is Tuesday 2026-12-22\..*Monday 2026-12-21.*Tuesday 2026-12-15.*Tuesday 2026-12-08/);
   });
+  it('today is in FACTS already: a look at it says so, an older day does not', () => {
+    const l = log(); food(l, TODAY, 'Skyr', 180); food(l, '2026-12-15', 'Skyr', 180);
+    expect(look(l, { what: 'food', from: TODAY, to: TODAY })).toMatch(/^Today's food.*in FACTS too, each with its id[\s\S]*Skyr/);
+    expect(look(l, { what: 'food', from: '2026-12-15', to: TODAY })).not.toMatch(/FACTS too/);
+  });
+  it('a refusal and the words it was asked with are no figures either', () => {
+    const l = log(); food(l, '2026-12-15', 'Skyr', 180);
+    expect(lookedKcal(look(l, { what: 'food', words: '860 kcal' }))).not.toContain(860);
+    const no = look(l, { what: 'food', from: '913 kcal' });
+    expect([...lookedNumbers(no), ...lookedKcal(no)]).toEqual([]);
+  });
   it('dates and clock times are no figures', () => {
     expect(lookedNumbers('Tuesday 2026-12-15: 880 kcal, 23:00 to 06:30, 82.5 kg')).toEqual([880, 82.5]);
     // nor are the words it was asked with, and calories burned are no food
@@ -405,5 +416,53 @@ describe('the calls to Claude', () => {
     expect(long.bodies).toHaveLength(5);
     expect(long.bodies[4].tool_choice).toEqual({ type: 'none' });
     expect(long.r.error).toBeTruthy();
+  });
+});
+
+describe('what GPT found in its second read (22 Dec)', () => {
+  const session = (l: Log, id: string, day: string, name: string, state = 'finished') => {
+    l.put({ id, kind: 'session', day, at: at(day), name, state, events: [], pausedMs: 0, startedAt: at(day), ...(state === 'finished' ? { endedAt: at(day) + 3600_000 } : {}) } as never);
+    l.put({ id: `${id}x`, kind: 'slot', day, at: at(day), sessionId: id, exerciseId: 'bench-press', order: 0 } as never);
+    l.put({ id: `${id}s`, kind: 'set', day, at: at(day), sessionId: id, slotId: `${id}x`, order: 0, type: 'working', done: { kg: 80, reps: 5, at: at(day) } } as never);
+  };
+  it('a look for one routine never says the other days have nothing', () => {
+    const l = log(); session(l, 'a', '2026-12-14', 'Push'); session(l, 'b', '2026-12-15', 'Pull');
+    const s = look(l, { what: 'training', from: '2026-12-14', to: '2026-12-15', words: 'Push' });
+    expect(s).toMatch(/Only what matches is counted here/);
+    expect(s).not.toMatch(/nothing is logged/);
+  });
+  it('a workout never finished is named, not counted, and not "nothing logged"', () => {
+    const l = log(); session(l, 'a', '2026-12-21', 'Push', 'active');
+    expect(look(l, { what: 'training', from: '2026-12-21', to: '2026-12-21' })).toMatch(/nothing finished[\s\S]*Not finished, so not counted: Push on Monday 2026-12-21, 1 set logged/);
+    session(l, 'b', '2026-12-14', 'Pull');
+    expect(look(l, { what: 'training', from: '2026-12-14', to: '2026-12-21' })).toMatch(/1 workout and[\s\S]*Not finished, so not counted: Push/);
+  });
+  it('a plan asked about up to a day is the weeks before that day, not the year 2000', () => {
+    expect(look(log(), { what: 'plan', to: '2026-09-30' })).toMatch(/PLAN, \w+ 2026-08-20 to \w+ 2026-09-30\./);
+  });
+  it('the first night of the log is the real first one, whatever stretch is asked for', () => {
+    const l = log();
+    for (const day of ['2026-05-10', '2026-06-10']) l.put({ kind: 'sleep', day, at: at(day, '07:00'), start: at(plus(day, -1), '23:00'), end: at(day, '07:00'), minutes: 460, source: 'watch' } as never);
+    expect(look(l, { what: 'health', from: '2026-06-01', to: '2026-06-30' })).not.toMatch(/starts on/);
+  });
+  it('two brands of the same food are two foods', () => {
+    const l = log();
+    for (let i = 1; i <= 7; i++) food(l, plus(TODAY, -i), 'Skyr', i === 1 ? 300 : 180, 10, { brand: i === 1 ? 'B' : 'A' });
+    const often = /Logged most often.*/.exec(look(l, { what: 'food', from: '2026-12-10' }))![0];
+    expect(often).toMatch(/6 times Skyr.*180 kcal/);
+    expect(often).not.toMatch(/300 kcal/);
+  });
+  it('a short forgotten note, and what it said before, stay forgotten', () => {
+    const l = log();
+    l.put({ kind: 'memory', text: 'I am bi', was: [{ text: 'I am on it', at: at('2026-11-01') }], topic: 'about', scope: 'standing', validFrom: '2026-11-04', lastSeen: at('2026-11-04'), origin: 'said', deleted: { at: at(TODAY), by: 'x' } } as never);
+    const talks = () => [{ id: '1', role: 'me' as const, text: 'By the way, I am bi.', at: at('2026-11-04') }, { id: '2', role: 'me' as const, text: 'And I am on it!', at: at('2026-11-04') }, { id: '3', role: 'me' as const, text: 'What about legs?', at: at('2026-12-04') }];
+    const s = look(l, { what: 'talks' }, { talks });
+    expect(s).toContain('What about legs?');
+    expect(s).not.toMatch(/am bi|on it/);
+  });
+  it('"you averaged" is an average too, and a heart rate never backs a weight', () => {
+    expect(quotesWithheld('You averaged 860 kcal.', [860], [860])).toBe(true);
+    const slips = (say: string, numbers: number[]) => findSlips(say, { personText: 'how am I doing?', sheetNumbers: [], looked: { numbers, kcal: [] } }).map((x) => x.id);
+    expect(slips('You weigh 110 kg against 80 bpm, so you lost 30 kg.', [110, 80])).toContain('invented-number');
   });
 });

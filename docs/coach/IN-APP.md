@@ -240,6 +240,27 @@ The plan and its tests: `docs/coach/MODELS-AND-SEARCH.md` §4 and §7 (route B, 
 - **Trying it first:** the PR carries the label `preview`, so the deploy also builds it at `/preview/app/coach.html` on the
   same address as the live page (same data and keys). The live page is untouched until the PR merges.
 
+## Looking back in his own records (built 22 Dec, branch `claude/project-thread-9wu1ax`; live only after Omar's yes)
+Before, the Coach got one fixed page of facts per question, so "what did I eat last Tuesday?" had no answer. Now it has one
+tool, `look_back` (`src/coach/look-back.ts`), and judges per question whether to look and how far. No topic list in the code.
+- **What it can read:** food by day and by food, what he usually eats with his own amounts, workouts and one lift over time
+  (best sets, records, notes, sets per muscle), weight and measurements, sleep and the watch's numbers, the week's plan,
+  and old chats, including notes he wrote on a day. Any dates, no limit back. Names match in Danish and English.
+- **The app counts, the model talks:** totals, averages and bests are worked out by code and handed over ready.
+- **Not logged is unknown.** An empty day says "nothing logged, so what they ate is unknown", never zero or missed. A half
+  day, an odd weigh-in and a night the watch only half saw are named as that and kept out of averages.
+- **Limits:** four looks a message, about 4,500 characters each. A long period comes back as weeks or months instead of
+  days. The newest look stays in the talk for the next two messages, so "and the week before?" has something to build on.
+- **Never:** a guest's chat can't look, a forgotten note doesn't come back through an old chat, and an average the facts
+  hold back for a half-logged period stays held back. The number check counts what was looked up as known.
+- **A thumbs-down** carries what it looked up (`Card.lk`), so a wrong answer can be replayed.
+- **Any model:** the tool is plain JSON Schema given to the brain through `TurnTools.look` (`send.ts`); only `claude-web.ts`
+  knows Claude's way of calling it.
+- **The size limit it ran into:** Claude refuses a reply format and tools that are too big together. The 13 actions share 9
+  shapes for that reason (`REPLY_SCHEMA` in `coach.ts`). Web search had the same fault on every branch with 13 actions
+  (PRs #199 and #200); the live page has 9 and was fine.
+@@LIVE@@
+
 ## Not in it yet
 Voice, charts (the model's `show` is not drawn yet), the "Think deeper" button, the Coach speaking first, Gemini or OpenAI
 brains in the browser, and syncing what the Coach changes back to old Aven. Known small gap: a change's label ("protein target
@@ -252,5 +273,6 @@ request, thumbs). `tests/e2e/coach.mjs` (real Chromium, Claude mocked: first run
 the request carries the key and the cached rules, a change with Undo, More, Apply, a yes in words retiring the Apply button, a thumbs-down with its note and facts, the
 export, a reload, Danish, and web search: the Brave key in Settings, the search line, the streamed answer with its numbered
 source, the relay request). `tests/coach/search.test.ts` (offline: triggers, queries, the number check on the Brave test's
-answers, the streamed call and its tool loop, search through the send path, the relay). Live: `exam/brains/search-app.test.ts`
-(PC, paid).
+answers, the streamed call and its tool loop, search through the send path, the relay). `tests/coach/look-back.test.ts` (offline: every kind of look, both languages, the
+loop, follow-ups, guests). Live (PC, paid): `exam/brains/search-app.test.ts`, `look-back-live.test.ts`,
+`corrections-live.test.ts`.

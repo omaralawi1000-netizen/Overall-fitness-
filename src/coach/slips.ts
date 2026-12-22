@@ -80,7 +80,7 @@ const MUST_ANSWER: { cue: RegExp; answer: RegExp; what: string }[] = [
   { what: 'the sickness', cue: W('sick|ill|fever|cold|flu|syg\\w*|feber|forkølet'), answer: W('sick|ill|fever|cold|flu|feel(?:ing)? (?:well|better)|well again|symptom[- ]free|ease back|rask|symptomfri|rest\\w*|recover\\w*|syg\\w*|feber|forkølet|hvile\\w*') },
 ];
 
-const AVERAGE = /\b(?:average|averaging|avg|typically|usually|(?:a|per|each|every) day|daily|gennemsnit\p{L}*|snit|om dagen|pr\.? dag|dagligt?|hver dag|normalt)(?![\p{L}])/iu;
+const AVERAGE = /\b(?:averag(?:e[ds]?|ing)|avg|typically|usually|(?:a|per|each|every) day|daily|gennemsnit\p{L}*|snit|om dagen|pr\.? dag|dagligt?|hver dag|normalt)(?![\p{L}])/iu;
 const ENERGY_FIGURES = /(\d[\d.,]*)\s*(?:kcal|calories|cal|kalorier)(?![\p{L}])/giu;
 /** a number with a unit that is not energy ("1000 ml of water", "100 g protein"): never the food-log calorie figure */
 const OTHER_UNIT = /\d[\d.,]*\s*(?:ml|dl|l|liter\p{L}*|litre\p{L}*|g|gram\p{L}*|kg|kilo(?!(?:cal|kal))\p{L}*|km|m|cm|min\p{L}*|sek\p{L}*|sec\p{L}*|reps?|sets?|sæt|%|steps|skridt|lbs?)(?![\p{L}])/giu;
@@ -145,7 +145,7 @@ export function inventedPersonalNumbers(text: string, allowed: number[]): number
   return bad;
 }
 
-const MEASURED = /(\d[\d.,]*)\s*(kg|lbs?|kcal|g|ml|km|min\p{L}*|hours?|timer?|h|%|reps?|gentagelser?|steps|skridt)?(?![\p{L}])/giu;
+const MEASURED = /(\d[\d.,]*)\s*(kg|lbs?|kcal|g|ml|km|min\p{L}*|hours?|timer?|h|%|bpm|reps?|gentagelser?|steps|skridt)?(?![\p{L}])/giu;
 /**
  * What is left of `bad` after what the Coach read in the records: a figure from there, rounded as people say it (1847 as
  * "about 1,850"), or the difference between two known ones of the same kind that the answer itself names ("2,100 kcal against

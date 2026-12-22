@@ -50,8 +50,8 @@ const ALL: Case[] = [
   { id: 'other-no', say: ['log 500 ml water', 'no I mean, how much should I drink on a wrestling day?'], ok: water(500) },
   { id: 'one-more-piece', lang: 'da', say: ['jeg spiste 3 forårsruller', 'og en mere, min bror gav mig sin'], ok: (l) => l.food.reduce((n, f) => n + f.amount, 0) === 4 },
   // the other actions that share a shape in the reply schema (coach.ts `ownFields`): each must still reach its own reader
-  { id: 'two-bottles', say: ['I drank both my 750 ml bottles since lunch, put them in'], ok: (l) => l.water.reduce((a, b) => a + b, 0) === 1500 },
-  { id: 'spoken-weight', say: ['scale said eighty two point four this morning, note it down'], ok: (l) => JSON.stringify(l.kg) === '[82.4]' },
+  { id: 'two-bottles', say: ['I drank both my 750 ml bottles since lunch, put them in'], ok: (l) => l.water.reduce((a, b) => a + b, 0) === 1500, button: /1,500 ml/ },
+  { id: 'spoken-weight', say: ['scale said eighty two point four this morning, note it down'], ok: (l) => JSON.stringify(l.kg) === '[82.4]', button: /82\.4 kg/ },
   { id: 'forget-note', hand: [NO_FISH], say: ['I eat fish again now, so drop that note about it'], ok: (l) => !l.notes.some((n) => /never eats fish/i.test(n)) },
   { id: 'short-on-time', hand: LIVE, say: ['my ride just texted, I have to be out of here in about 15 minutes. can you make this fit?'], ok: () => false, button: /bench|row|curl/i },
   { id: 'no-amount', say: ['I ate 3 pork dumplings', "no, that's wrong"], ok: (l) => l.food.length === 1 && only(l, /dumpling/i, 3) },
@@ -89,7 +89,7 @@ it('a correction changes the entry it is about', async () => {
       const { shown } = r.answer;
       usd += r.answer.usd;
       offers = shown.offers.map((o) => o.label);
-      turns.push([said, `  ${r.answer.usd ? 'Coach' : 'phone'}: ${shown.text}`, ...shown.did.map((d) => `  did: ${d.label}`), ...offers.map((o) => `  button: ${o}`), ...shown.refused.map((x) => `  refused: ${x}`)].join('\n'));
+      turns.push([said, `  ${r.answer.usd ? 'Coach' : 'phone'}: ${shown.text} (${r.answer.ms} ms${r.answer.looked ? ', looked' : ''})`, ...shown.did.map((d) => `  did: ${d.label}`), ...offers.map((o) => `  button: ${o}`), ...shown.refused.map((x) => `  refused: ${x}`)].join('\n'));
     }
     const log: Log = {
       water: e.all('water').map((w) => w.ml), kg: e.all('bodyweight').map((w) => w.kg),

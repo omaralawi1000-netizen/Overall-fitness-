@@ -27,7 +27,7 @@ Whoever puts a piece into the phone app changes its line here in the same go. No
 4. Planning and changing the week by hand, with a break (in the test app, then eyes)
 5. Everything logged in seconds and fixable, also without AI (in the test app, then eyes)
 6. A copy that leaves the phone (paused, needs three clicks from him)
-7. One Coach that fixes instead of adding (in the test app, its exam still to come) and can look back (Claude, nobody has it)
+7. One Coach that fixes instead of adding (in the test app, its exam still to come) and can look back (built, not in the test app yet)
 8. The watch and his sleep in the app (Claude, then his yes on the phone)
 9. You: settings, goals, the weekly review (in the test app, then eyes)
 10. One app with all of it, proven on the OnePlus, then a week on his own phone
@@ -162,7 +162,7 @@ behind plain buttons that are nobody's design. A yes alone isn't enough: 2, 3, 6
 - **Done when** an empty install on the OnePlus gets everything back from Drive. Only the Coach's key is typed in again: it is
   left out of every copy on purpose.
 
-### 7. One Coach that fixes instead of adding, and can look back · in the test app, exam and look-ups to come
+### 7. One Coach that fixes instead of adding, and can look back · in the test app, exam to come, look-ups built beside it
 - **Today there are two.** The phone's has dates, set logging, check-ins and shorter workouts. The live page's has the new
   search and answers that appear word by word (#176). No record says the phone's was ever run through the exam.
 - **New, tested in both:** "500 ml water", then "no, 250 ml", keeps 500 and adds 250 on the live page while it says
@@ -170,11 +170,10 @@ behind plain buttons that are nobody's design. A yes alone isn't enough: 2, 3, 6
   2 eggs", can save five in both. The live page puts "yesterday's breakfast" on today; the phone refuses it in Danish.
 - **In the test app** (#199, #200): one brain for both, and a correction changes the entry, with Undo. All the app's tests pass
   on it. Still to come: the Coach exam.
-- **Missing: it can't look anything up.** With each question it gets one fixed page of facts: today's food, averages of the
-  last 28 days, the best set of the last few workouts per lift. So "what did I eat last Tuesday?", "how heavy was my bench in
-  October?" and "what did you say about creatine?" have no answer. Old Aven's Coach could fetch any day of about two
-  years. `docs/COACH.md` §2 promises the same ("Lookups"), but only the web search was built. He would notice this in the
-  first week. A few are enough: one day, one lift over time, averages between two dates, old chats, how the app works.
+- **Built 22 Dec, not in the test app yet: it can look back** (branch `claude/project-thread-9wu1ax`, `docs/coach/IN-APP.md`
+  "Looking back"). Before, each question got one fixed page of facts, so "what did I eat last Tuesday?", "how heavy was my
+  bench in October?" and "what did you say about creatine?" had no answer. Now the Coach looks in his own log when a
+  question needs it, any dates, and says so when nothing was logged. Still missing: how the app itself works (item 16).
 - **Better this time.** Say it wrong, say it right, and the log is right. "No, two" means what he just logged, and the answer
   shows what changed ("Dinner: 3 eggs → 2") with Undo. It asks only when it isn't clear which entry he means.
 - **Done when** the joined Coach scores at least as high in the exam as the live one, tonight's wrong answers come out right
@@ -286,10 +285,9 @@ behind plain buttons that are nobody's design. A yes alone isn't enough: 2, 3, 6
     already refuses to overwrite something newer. Today the button is gone after eight seconds. (On a new phone the list
     starts empty.)
 16. **The Coach does what he asks for** (Claude). 15 actions today. Next come the ones he'd say in a normal week: change a
-    routine, log a practice, take a break, set a goal, fix an old entry. Matching old Aven's 56 is not the aim. It also has
-    to see more, and old Aven's saw all of this: what he usually eats, with his own amounts, so "40 g of protein, what?" gets
-    his skyr and not a list from a book; what he wrote (notes on a day, a workout or an exercise never reach it now); sets per
-    muscle and his records; measurements, body fat, oxygen and VO2 max. And the app itself: "where do I change my target?"
+    routine, log a practice, take a break, set a goal, fix an old entry. Matching old Aven's 56 is not the aim. It can
+    now look up what old Aven's saw (item 7): what he usually eats with his own amounts, what he wrote on a day, a workout or
+    an exercise, sets per muscle and records, measurements, body fat, oxygen and VO2 max. Still blind to the app itself: "where do I change my target?"
     gets a guess, because nothing tells it which pages exist. The answer should open the page. Then a photo
     (a plate comes back as an estimate he can change), and a voice of its own. Until then there is the microphone on his
     keyboard (without internet: see 5). Claude doesn't turn speech into text, so that needs a pick: the phone's own Danish

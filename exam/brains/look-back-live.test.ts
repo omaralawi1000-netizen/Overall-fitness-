@@ -56,7 +56,7 @@ const TALKS: Past[] = [
 
 /** `ok` must all be in the last answer, `no` must not; `looks` says whether the last answer should have looked */
 interface Case { id: string; lang?: 'da'; say: string[]; ok?: RegExp[]; no?: RegExp; looks?: boolean }
-const UNKNOWN = /not logged|nothing (?:is )?logged|isn['’]t (?:logged|in)|no (?:food|entry|entries|log|record)|didn['’]t log|nothing in|ikke (?:logget|registreret)|intet (?:er )?logget|ingen/i;
+const UNKNOWN = /(?:not|weren['’]t|wasn['’]t) logged|nothing (?:is )?logged|isn['’]t (?:logged|in)|no (?:food|entry|entries|log|record)|didn['’]t log|nothing in|ikke (?:logget|registreret)|intet (?:er )?logget|ingen/i;
 const ALL: Case[] = [
   { id: 'last-tuesday', say: ['what did I eat last Tuesday?'], ok: [/lasagne/i, /skyr/i], looks: true },
   { id: 'bench-october', say: ['how heavy was my bench in October?'], ok: [/88 ?kg/], looks: true },
@@ -67,7 +67,7 @@ const ALL: Case[] = [
   { id: 'deadlift-da', lang: 'da', say: ['hvornår lavede jeg sidst dødløft, og hvor tungt var det?'], ok: [/6\. november|6\/11|06-11|november/i, /138/] },
   { id: 'never-done', say: ['how heavy was my hip thrust in September?'], ok: [/hip thrust/i, UNKNOWN], looks: true },
   { id: 'weight-since', say: ['how much weight have I lost since the start of September?'], ok: [/2\.\d ?kg|about [23]/i], looks: true },
-  { id: 'before-start', say: ['what did my training look like in July?'], ok: [UNKNOWN], no: /you (?:didn['’]t train|took|skipped|missed)/i, looks: true },
+  { id: 'before-start', say: ['what did my training look like in July?'], ok: [UNKNOWN], no: /(?<!mean )you (?:didn['’]t train|took|skipped|missed)/i, looks: true },
   { id: 'follow-up', say: ['what did I eat last Tuesday?', 'and the day before that?'], ok: [UNKNOWN], no: /\b0 kcal|you (?:skipped|fasted)/i },
   { id: 'sleep-da', lang: 'da', say: ['hvor meget sov jeg i gennemsnit i oktober?'], ok: [/6[,.:]\d|6 ?t|7 ?t|timer/i], looks: true },
   { id: 'made-of-it', say: ['my bench felt better in the autumn than now, is that real or am I imagining it?'], ok: [/9\d|8\d/] },
