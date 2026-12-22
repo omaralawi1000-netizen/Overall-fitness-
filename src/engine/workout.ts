@@ -29,9 +29,10 @@ export function startSession(o: { now: number; day: string; name: string; routin
 }
 
 /** A planned workout begins. */
-export function beginPlanned(s: Session, now: number): Op[] {
+export function beginPlanned(s: Session, now: number, day: string): Op[] {
   if (s.state !== 'planned') return [];
-  return [{ op: 'update', id: s.id, set: { state: 'active', startedAt: now, events: ev(s, 'start', now) } }];
+  // it now belongs to the day it is done (`plannedDay` keeps what was planned)
+  return [{ op: 'update', id: s.id, set: { state: 'active', day, startedAt: now, events: ev(s, 'start', now) } }];
 }
 
 export function pauseSession(s: Session, now: number): Op[] {

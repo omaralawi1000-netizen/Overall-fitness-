@@ -193,7 +193,8 @@ export async function changeSetting(e: Engine, key: SettingKey, value: unknown, 
  */
 export async function undoSetting(e: Engine, actionId: string) {
   const first = await e.undo(actionId);
-  const settings = liveSettings(e.allRecords())?.id;
-  if (first.status !== 'conflict' || first.conflicts!.some((c) => c.id === settings)) return first;
+  // deleted records too: a settings record removed since is still a conflict on the setting itself
+  const settings = new Set(e.all('settings', true).map((s) => s.id));
+  if (first.status !== 'conflict' || first.conflicts!.some((c) => settings.has(c.id))) return first;
   return e.undo(actionId, { skipConflicts: true });
 }
