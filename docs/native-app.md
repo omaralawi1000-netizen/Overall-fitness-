@@ -778,7 +778,12 @@ Sound and place:
 19. Music over headphones, then the speaker: it dips, the tone is heard, it comes back.
 20. Still on the table, unplugged, screen off, three rests of 3 min in a row: each within 1 s.
 
-## The ordinary Thursday on the OnePlus (written 22 Dec 2026, not done yet)
+## The ordinary Thursday on the OnePlus (written 22 Dec 2026, mostly done the same evening)
+**Result, 22 Dec, `3d8f892`:** nothing lost, doubled or moved. Rows 3 (his voice), 5 (the locked phone) and 9 (restart) were not run; they
+come with the lock-screen steps, in one sitting with Omar. Smoothness, sound and buzz were not judged. What looked wrong was in the words
+and counts, fixed after it (`docs/PROGRESS.md`). Two steps below asked for things the app doesn't show and are corrected: old weigh-ins and
+water are under You → Your log, not on the home or the Food page.
+
 One day of his on a real phone, about 35 minutes. The same day passed by itself on GitHub's emulator (above; 22 Dec, `3d8f892`, 28 of 28); this is
 for what an emulator can't tell: the real keyboard, a really locked phone in a pocket, OnePlus's own rules, and how it feels.
 **Made-up data only, in the test app (`dev.aven2.test`), never in Aven 2 itself.** Only after the coordinator says the phone is
@@ -796,14 +801,14 @@ free. It leaves the phone's clock alone, so "today" is the real day.
 
 | # | Do | It must show |
 |---|---|---|
-| 1 | You (top right) → Bring in a backup → the file → read the list → Bring it in | "Brought in: …", then old workouts under Recent in Train and the last weigh-in on the home |
-| 2 | Flight mode on, Wi-Fi off. Coach button: type "60 g oats and 200 g skyr", then "500 ml water", then "no, 250 ml" | Each answered at once. The last says water went from 500 to 250. Food shows 374 kcal and 32 g protein, water 250 ml |
+| 1 | You (top right) → Bring in a backup → the file → read the list → Bring it in | "Brought in: …", then old workouts under Recent in Train. The last weigh-in is on its own day in You → Your log (the home doesn't show weight) |
+| 2 | Flight mode on, Wi-Fi off. Coach button: type "60 g oats and 200 g skyr", then "500 ml water", then "no, 250 ml" | Each answered at once. The last says water went from 500 to 250. Food shows 374 kcal and 32 g protein; You → Your log shows water 250 ml (not on the Food page) |
 | 3 | Say the same breakfast with the keyboard's microphone, still in flight mode, then Undo | Whether the keyboard writes it without internet (not known yet), and Undo leaves the 374 as it was |
 | 4 | Flight mode off. Train → Push → Start. Say yes to notifications. Log three sets | "3/9" on the workout, a rest counting down after each |
 | 5 | Lock the phone right after a set. Turn the screen on without unlocking and tap Done there, then screen off, in a pocket, wait the rest out | **The running workout with its countdown shows on the lock screen** (stock Android 16 hid it until 22 Dec; fixed, but only seen on the emulator), and Done starts the next rest. A tone and a buzz at its end. Unlock: the same workout, one set more, none twice |
 | 6 | Install the second build over the first, in the middle of the workout. Open the app | "Open the workout" is there, with every set logged so far. No set twice |
 | 7 | Log the rest, hold to finish | The summary with 9 sets. Train says "Push done" |
-| 8 | Food → Add food → "300 g boiled potatoes and 180 g salmon" → Log all 2. Tap the salmon, drag 180 to 150, Save | Both on the list, the day's number drops when the salmon is saved |
+| 8 | Food → Add food → "300 g boiled potatoes and 180 g salmon" → Log all 2. Tap the salmon, drag 180 to 150, Save | Both on the list, the day's number drops when the salmon is saved, and the note says "180 g → 150 g" |
 | 9 | Restart the phone. Open the app | Home, Food, Train and You → Your log all say the same as before |
 | 10 | You → each row, Train → Your week and Change your routines, Health → Sleep and recovery | Each page opens. Change one thing on Your week, then Undo it |
 | 11 | You → Save a backup → Files | The file is kept: it is compared with the day on the PC |

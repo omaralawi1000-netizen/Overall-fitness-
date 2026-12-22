@@ -539,6 +539,9 @@ export class Draft {
 
 const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 const dayName = (day: string) => DAYS[weekdayOf(day)];
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+/** "Wednesday 23 Dec", as a note on the screen says it */
+const dated = (day: string) => `${dayName(day)} ${Number(day.slice(8))} ${MONTHS[Number(day.slice(5, 7)) - 1]}`;
 const named = (i: PlannedItem) => i.routine?.name ?? (i.sport![0].toUpperCase() + i.sport!.slice(1));
 /** The same workout, still to do on a day (`not`: another one than this). */
 const has = (d: Draft, day: string, r: Routine, not?: string) => d.day(day).items.find((i) => i.routine && i.key !== not && baseId(i.routine) === baseId(r) && !settled(i));
@@ -585,7 +588,7 @@ export function setDay(records: AnyRecord[], o: { today: string; day: string; ro
   // a rotation has nothing on a coming day yet: say that nothing goes there
   if (!routine && d.p.mode === 'rotation' && !d.p.cleared.includes(o.day)) d.p.cleared.push(o.day);
   if (!routine) d.p.extras = d.p.extras.filter((x) => !(x.date === o.day && x.routineId));
-  return d.done('plan.set', `${dayName(o.day)} ${o.day}: ${says}`, was ? { displaced: { routineId: baseId(was.routine!) } } : {});
+  return d.done('plan.set', `${dated(o.day)}: ${says}`, was ? { displaced: { routineId: baseId(was.routine!) } } : {});
 }
 
 /**
@@ -632,7 +635,7 @@ export function skip(records: AnyRecord[], o: { today: string; day: string; key:
   if (!i) return no('notPlanned');
   if (settled(i)) return no('done');
   takeOff(d, i);
-  return d.done('plan.skip', `Skipped ${named(i)} on ${dayName(o.day)} ${o.day}`);
+  return d.done('plan.skip', `Skipped ${named(i)} on ${dated(o.day)}`);
 }
 
 /** "I didn't train that day": what was planned and not logged is answered, so nothing asks about it again. */
@@ -641,7 +644,7 @@ export function didNotTrain(records: AnyRecord[], o: { today: string; day: strin
   const p = d.day(o.day);
   if (o.day > o.today || !p.items.some((i) => i.state === 'notLogged' || i.state === 'planned')) return no('nothing');
   d.p.notTrained.push(o.day);
-  return d.done('plan.notTrained', `No training on ${dayName(o.day)} ${o.day}`);
+  return d.done('plan.notTrained', `No training on ${dated(o.day)}`);
 }
 
 /**
@@ -669,7 +672,7 @@ export function resume(records: AnyRecord[], o: { today: string; day?: string })
   const over = new Set([p]);
   for (let x: Pause | undefined = p; x; x = d.p.pauses.find((y) => x!.to && y.from === addDays(x!.to, 1))) over.add(x);
   d.p.pauses = d.p.pauses.flatMap((x) => (!over.has(x) ? [x] : x.from >= day ? [] : [{ ...x, to: addDays(day, -1) }]));
-  return d.done('plan.resume', `Back from ${day}`);
+  return d.done('plan.resume', `Back from ${dated(day)}`);
 }
 
 /** One more session on a day, beside what is there: a workout, or a sport. On a free day a workout is simply that day's. */
@@ -686,7 +689,7 @@ export function addExtra(records: AnyRecord[], o: { today: string; day: string; 
     if (items.some((i) => i.key === 'main')) d.p.extras.push({ id: newId('px'), date: o.day, routineId: routine.id });
     else d.place(o.day, { routine });
     d.setApart(true);
-    return d.done('plan.extra', `Added ${routine.name} on ${dayName(o.day)} ${o.day}`);
+    return d.done('plan.extra', `Added ${routine.name} on ${dated(o.day)}`);
   }
   if (!o.sport) return no('missing');
   if (items.some((i) => i.sport === o.sport && !settled(i) && i.time === o.time)) return no('already');
@@ -697,7 +700,7 @@ export function addExtra(records: AnyRecord[], o: { today: string; day: string; 
   if (off && (d.p.activities[wd] ?? []).includes(o.sport) && (o.time === undefined || o.time === usual) && !d.p.extras.some((x) => x.activity === o.sport && x.originDate === o.day)) d.p.sportOff = d.p.sportOff.filter((x) => !(x.date === o.day && x.type === o.sport));
   else d.p.extras.push({ id: newId('px'), date: o.day, activity: o.sport, ...(o.time ? { time: o.time } : {}) });
   d.setApart(true);
-  return d.done('plan.extra', `Added ${o.sport} on ${dayName(o.day)} ${o.day}`);
+  return d.done('plan.extra', `Added ${o.sport} on ${dated(o.day)}`);
 }
 
 // ── moving ───────────────────────────────────────────────
@@ -749,7 +752,7 @@ function moveLift(d: Draft, i: PlannedItem, o: { to: string; clash?: Clash }): E
   }
   const traded = clash === 'swap' ? { displaced: { routineId: baseId(there!.routine!), to: i.day } } : clash === 'replace' ? { displaced: { routineId: baseId(there!.routine!) } } : {};
   const shares = d.day(o.to).items.filter((x) => x.kind === 'sport' || (clash === 'both' && x.key === 'main'));
-  return d.done('plan.move', `Moved ${named(i)} from ${dayName(i.day)} to ${dayName(o.to)} ${o.to}`, { ...traded, ...(shares.length ? { shares } : {}) });
+  return d.done('plan.move', `Moved ${named(i)} from ${dayName(i.day)} to ${dated(o.to)}`, { ...traded, ...(shares.length ? { shares } : {}) });
 }
 
 /** The date of a weekday in the week a day is in. */
@@ -920,7 +923,7 @@ function moveSport(d: Draft, i: PlannedItem, o: { to: string; scope: Scope; clas
       if (twin) return no('already', { by: twin });
       if (x || y) { d.swap(i.day, o.to); if (y) displaced = { routineId: baseId(y.routine!), to: i.day }; }
     }
-    return d.done('plan.move', `Moved ${sport} from ${dayName(i.day)} to ${dayName(o.to)} ${o.to}`, { ...shares(o.to), ...(displaced ? { displaced } : {}) });
+    return d.done('plan.move', `Moved ${sport} from ${dayName(i.day)} to ${dated(o.to)}`, { ...shares(o.to), ...(displaced ? { displaced } : {}) });
   }
 
   // one added by itself on a date is not the week's, even when the week has that sport the same day
@@ -1024,7 +1027,7 @@ export function swapDays(records: AnyRecord[], o: { today: string; a: string; b:
   const twin = tradeTwin(d, x, o.a, y, o.b);
   if (twin) return no('already', { by: twin });
   d.swap(o.a, o.b);
-  return d.done('plan.swap', `Swapped ${dayName(o.a)} ${o.a} and ${dayName(o.b)} ${o.b}`);
+  return d.done('plan.swap', `Swapped ${dated(o.a)} and ${dated(o.b)}`);
 }
 
 // ── sports, rotation, the whole week ─────────────────────
@@ -1058,7 +1061,7 @@ export function setSportTime(records: AnyRecord[], o: { today: string; day: stri
   const i = d.item(o.day, o.key);
   if (!i || i.kind !== 'sport') return no('notPlanned');
   const time = o.time ?? undefined;
-  const says = `${i.sport} on ${dayName(o.day)} ${o.day} at ${time ?? 'no set time'}`;
+  const says = `${i.sport} on ${dated(o.day)} at ${time ?? 'no set time'}`;
   const home = weekdayOf(i.originDay ?? i.day);
   if (o.scope === 'weekly' && i.from !== 'extra' && (d.p.activities[home] ?? []).includes(i.sport!)) {
     d.keepPast();

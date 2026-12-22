@@ -56,6 +56,22 @@ describe('the day', () => {
     expect(amountLabel({ portion: { amount: 1, unit: 'portion', label: '1 skive' } })).toBe('1 skive');
     expect(amountLabel({ portion: { amount: 330, unit: 'ml' } })).toBe('330 ml');
   });
+
+  it('a food kept under its Danish name is shown in the app’s language; one named by hand keeps its name', () => {
+    const rows = (o: Partial<FoodLog>) => dayView([food('2026-12-06', o)], '2026-12-06').meals[0].rows[0];
+    expect(rows({ name: 'Skyr, 0.2 % fedt' }).name).toBe('Skyr, 0.2 % fat');
+    expect(rows({ name: 'My skyr' }).name).toBe('My skyr');
+    const egg = { foodRef: 'dtu:1663', portion: { amount: 2, unit: 'portion' as const, label: '1 æg ~55 g' } };
+    expect([amountLabel(egg), amountLabel(egg, 'da')]).toEqual(['2 × 1 egg ~55 g', '2 × 1 æg ~55 g']);
+  });
+
+  it('never says "at least 0": a number some food lacks is unknown until the rest adds up to something', () => {
+    const fat = (...own: (number | undefined)[]) => dayView(own.map((v) => food('2026-12-06', { nutrients: { kcal: 90, ...(v === undefined ? {} : { fat: v }) } })), '2026-12-06').macros[2].figure;
+    expect(figureText(fat(undefined, 0.4))).toBe('–');
+    expect(fat(undefined, 12)).toMatchObject({ value: 12, gap: true });
+    expect(fat(0, 0).value).toBe(0); // known to be none, not unknown
+    expect(fat(0, 0).gap).toBeUndefined();
+  });
 });
 
 describe('the week strip and titles', () => {

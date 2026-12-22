@@ -282,6 +282,7 @@ describe('setting, skipping, adding', () => {
   it('skips one part of a day only', async () => {
     const w = await week();
     await w.did(addExtra(w.all(), { today: TUE, day: WED, sport: 'run' }));
+    expect(skip(w.all(), { today: TUE, day: WED, key: 'main' })).toMatchObject({ label: 'Skipped Pull on Wednesday 23 Dec' });
     const undo = await w.did(skip(w.all(), { today: TUE, day: WED, key: 'main' }));
     expect([w.at(WED), w.at(WED2)]).toEqual(['run', 'pull']);
     await undo();

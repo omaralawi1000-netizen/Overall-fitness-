@@ -40,7 +40,7 @@ describe('logging through the engine', () => {
     const { e, idb, name, c } = await fresh();
     c.set(at);
     const a = action(logFoods([{ food: skyr, qty: { amount: 200, unit: 'g' } }, { food: egg, qty: { amount: 2, unit: 'portion', portionId: 'p0' } }], when));
-    expect(a.label).toBe('Logged 200 g Skyr, 0.2 % fedt and 2 × 1 æg ~55 g Æg, høne, frilands høns, rå');
+    expect(a.label).toBe('Logged 200 g Skyr, 0.2 % fat and 2 × 1 egg ~55 g Eggs, chicken, free-range (outdoor) hens, raw');
     expect((await e.run(a).result).status).toBe('saved');
     e.close?.();
     const again = await Engine.open({ idb, name, now: c.now, tz: () => TZ });
@@ -81,6 +81,19 @@ describe('logging through the engine', () => {
     if ('error' in sw) throw new Error(sw.error);
     await e.run(sw.action).result;
     expect(foods(e)[0]).toMatchObject({ foodRef: 'dtu:33', grams: 200 });
+  });
+
+  it('says what changed: the amount for the same food, the food for a swap', async () => {
+    const { e } = await fresh();
+    await e.run(action(logFoods([{ food: skyr, qty: { amount: 180, unit: 'g' } }], when))).result;
+    const rec = foods(e)[0], label = (r: FoodLog, ch: Parameters<typeof changeFood>[1]) => action(changeFood(r, ch)).label;
+    expect(label(rec, { qty: { amount: 150, unit: 'g' } })).toBe('Changed Skyr, 0.2 % fat: 180 g → 150 g');
+    // a food the library doesn't have is rebuilt from the log and handed over with the new amount: still no swap
+    const own = { ...rec, name: 'Salmon', foodRef: undefined };
+    expect(label(own, { qty: { amount: 150, unit: 'g' }, food: { ...skyr, id: 'log:x', name: 'Salmon', nameEn: undefined } })).toBe('Changed Salmon: 180 g → 150 g');
+    expect(label(rec, { qty: { amount: 180, unit: 'g' }, meal: 'snack' })).toBe('Changed Skyr, 0.2 % fat');
+    expect(label(rec, { food: milk })).toMatch(/^Changed Skyr, 0.2 % fat → /);
+    expect(label(rec, { qty: { amount: 2, unit: 'portion', portionId: 'p0' }, food: egg })).toMatch(/→ Eggs, chicken/);
   });
 
   it('scales a logged food that is no longer in the library', async () => {

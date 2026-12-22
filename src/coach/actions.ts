@@ -17,7 +17,7 @@ import { activityWords, fixActivity, logActivity, type ActivityDetails } from '.
 import type { Activity, ActivityType, AnyRecord, Bodyweight, FoodLog, MemoryCard, MemoryTopic, Plan, Portion, QuietCheckInTopic, Routine, Settings, Source, Water } from '../engine/model';
 import { itemFoods } from '../food/items';
 import { foodRecord, measure, scale, type Quantity } from '../food/log';
-import { foodById } from '../food/library';
+import { foodName, loggedName } from '../food/library';
 import { fatFits, saidFat, searchFoods } from '../food/search';
 import { foodAnywhere } from '../food/sure';
 import type { Food } from '../food/types';
@@ -270,7 +270,7 @@ export function check(p: Proposal, mode: Mode, o: { records: AnyRecord[]; now: n
         if (record.nutrients.kcal === undefined) return { ok: false, reason: 'that food has no calories' };
         ops.push({ op: 'create', record });
         kcal += record.nutrients.kcal; protein = protein === undefined || record.nutrients.protein === undefined ? undefined : protein + record.nutrients.protein;
-        const name = (!da && food.nameEn) || food.name, about = da ? 'ca. ' : 'about ';
+        const name = foodName(food, da ? 'da' : 'en'), about = da ? 'ca. ' : 'about ';
         parts.push(record.portion.unit === 'portion'
           ? `${fmt(record.portion.amount)} × ${name} (${about}${fmt(record.grams ?? record.ml ?? 0)} ${record.grams !== undefined ? 'g' : 'ml'})`
           : `${it.estimated ? about : ''}${fmt(record.portion.amount)} ${record.portion.unit} ${name}`);
@@ -572,8 +572,7 @@ export function check(p: Proposal, mode: Mode, o: { records: AnyRecord[]; now: n
   }
 }
 
-/** the app's own foods are saved under their Danish name; in English they are shown in English */
-const shownName = (f: FoodLog, da: boolean) => (!da && f.foodRef && foodById(f.foodRef)?.nameEn) || f.name;
+const shownName = (f: FoodLog, da: boolean) => loggedName(f, da ? 'da' : 'en');
 
 /** ", 6 rounds, hard": what was said about a practice beyond its length */
 function feltWords(p: Pick<ActivityDetails, 'rounds' | 'intensity'>, da: boolean): string {

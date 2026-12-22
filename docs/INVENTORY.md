@@ -12,7 +12,7 @@ Whoever puts a piece into the phone app changes its line here in the same go. No
 **How to read it**
 - *The phone app* is the newest Android code: `claude/home-oneplus-fixes` at 3737211. *The live page* is `main`.
 - The steps, never mixed: *logic ready* (written and tested on its own branch, no screen calls it), then *in the test app*
-  (built into one app with a plain button, PR #200; run on GitHub's emulator, never on a phone), then *on the OnePlus*, then
+  (built into one app with a plain button, PR #200; run on GitHub's emulator, most of it on the OnePlus), then *on the OnePlus*, then
   *passed on his S26*. Only the last means done.
 - **Claude**: can be finished without Omar. **Eyes**: needs his eyes or a yes. **Hands**: needs something only he can do.
 - **New**: in no earlier plan or list.
@@ -40,8 +40,8 @@ behind plain buttons that are nobody's design. A yes alone isn't enough: 2, 3, 6
 1. **One app out of tonight's branches (10).** Joined in PR #200 with plain buttons, the locked workout (2) too.
 2. **First milestone: one ordinary Thursday on the OnePlus.** Bring in his old data. Type breakfast in flight mode. Train with
    the phone locked. Correct dinner. Install a newer version over it in the middle of the workout. Restart. Everything is
-   still there and every number is right. Plain buttons are fine. **It passed on GitHub's emulator on 22 Dec (28 of 28, made-up data).**
-   Next are the steps for the OnePlus (`docs/native-app.md`, "The ordinary Thursday on the OnePlus"). It is also the rehearsal for moving day.
+   still there and every number is right. Plain buttons are fine. **It passed on GitHub's emulator on 22 Dec (28 of 28, made-up data), and on the OnePlus the same evening nothing was lost,
+   doubled or moved.** Still to do there: his voice, the locked phone and a restart (`docs/native-app.md`, "The ordinary Thursday on the OnePlus"). It is also the rehearsal for moving day.
 3. **At the same time, also free to start** (Claude, nobody has them yet): the reader for the watch's data (8), targets by
    date (9, before moving day, or the old ones have nowhere to go), first numbers, a spending limit and delete everything
    (9), a memory per exercise (13), full Danish with a switch (23), real place and
@@ -243,9 +243,9 @@ behind plain buttons that are nobody's design. A yes alone isn't enough: 2, 3, 6
 ### 10. One app with all of it, proven · Claude, then hands
 - **Today.** Tonight's work is one app in PR #200 (branch `claude/project-thread-jh9bwa`), with a plain button for each part
   that had none. GitHub builds it and
-  taps through the whole ordinary Thursday (passed 22 Dec, 28 of 28). Not on a phone yet, and nothing of it is on `main`.
+  taps through the whole ordinary Thursday (passed 22 Dec, 28 of 28). Most of it ran on the OnePlus too; nothing of it is on `main`.
 - **Missing.**
-  - The ordinary Thursday on the OnePlus.
+  - The rest of the ordinary Thursday on the OnePlus: his voice, the locked phone, a restart.
   - The problem log (#194) is in it, with You → Send a report. It has to be on from the first day, so a crash in the switch week leaves a trace.
   - **New: how a fix reaches his phone.** Every version goes from his PC today. In the switch week a fix has to arrive the
     same day, also with the PC off. Claude's pick: Google Play's internal testing, a private channel for up to 100 invited

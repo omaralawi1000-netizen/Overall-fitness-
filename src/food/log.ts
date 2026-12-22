@@ -14,7 +14,7 @@ import { parseFood, rowQuantity, type FoodRow, type Quantity } from '../engine/p
 import { dayKeyAt, wallClock } from '../engine/time';
 import { newId } from '../engine/util';
 import { repeatTapsOf } from '../engine/planned-meals';
-import { foodById } from './library';
+import { foodById, foodName, loggedName, loggedPortion } from './library';
 import { fatFits, saidFat, searchFoods, type SearchOptions } from './search';
 import type { Food } from './types';
 
@@ -93,7 +93,7 @@ export function foodRecord(item: LogItem, w: When): { record: NewRecord } | { er
 }
 
 const fmt = (n: number) => String(Math.round(n * 10) / 10);
-const amountText = (p: Portion) => (p.unit === 'portion' ? `${fmt(p.amount)} × ${p.label ?? 'portion'}` : `${fmt(p.amount)} ${p.unit}`);
+const amountText = (r: Pick<FoodLog, 'portion' | 'foodRef'>) => (r.portion.unit === 'portion' ? `${fmt(r.portion.amount)} × ${loggedPortion(r) ?? 'portion'}` : `${fmt(r.portion.amount)} ${r.portion.unit}`);
 const listText = (parts: string[]) => (parts.length < 2 ? parts.join('') : `${parts.slice(0, -1).join(', ')} and ${parts.at(-1)}`);
 
 /** One action that logs one or more foods together ("200 g skyr og to æg" is one Undo). */
@@ -105,7 +105,7 @@ export function logFoods(items: LogItem[], w: When): { action: ActionInput } | {
     const r = foodRecord(it, w);
     if ('error' in r) return r;
     ops.push({ op: 'create', record: r.record });
-    parts.push(`${amountText((r.record as FoodLog).portion)} ${it.food.name}`);
+    parts.push(`${amountText(r.record as FoodLog)} ${foodName(it.food)}`);
   }
   return { action: { type: 'food.log', label: `Logged ${listText(parts)}`, ...(w.source ? { source: w.source } : {}), ops } };
 }
@@ -138,7 +138,10 @@ export function changeFood(rec: FoodLog, ch: { qty?: Quantity; food?: Food; meal
     } else return { error: `can't change ${rec.name} to that amount` };
   }
   if (!Object.keys(set).length) return { error: 'nothing to change' };
-  const what = ch.food ? `${rec.name} → ${ch.food.name}` : ch.qty ? `${rec.name}: ${amountText(rec.portion)} → ${amountText(set.portion as Portion)}` : rec.name;
+  // the sheet passes the food along with a new amount when it had to rebuild it from the log: the same food is no swap
+  const was = loggedName(rec), swapped = ch.food && ch.food.id !== rec.foodRef && foodName(ch.food) !== was;
+  const from = amountText(rec), to = amountText({ ...rec, ...set } as FoodLog);
+  const what = swapped ? `${was} → ${foodName(ch.food!)}` : from !== to ? `${was}: ${from} → ${to}` : was;
   return { action: { type: 'food.change', label: `Changed ${what}`, ops: [{ op: 'update', id: rec.id, set }] } };
 }
 
@@ -146,7 +149,7 @@ export function changeFood(rec: FoodLog, ch: { qty?: Quantity; food?: Food; meal
 export function removeFoods(recs: FoodLog[]): ActionInput {
   // an old planned meal shown once also takes the repeat taps it stands for, so nothing older surfaces in its place
   const ids = [...new Set(recs.flatMap((r) => [r.id, ...repeatTapsOf(r)]))];
-  return { type: 'food.remove', label: `Removed ${listText(recs.map((r) => r.name))}`, ops: ids.map((id) => ({ op: 'delete', id }) as Op) };
+  return { type: 'food.remove', label: `Removed ${listText(recs.map((r) => loggedName(r)))}`, ops: ids.map((id) => ({ op: 'delete', id }) as Op) };
 }
 
 // ── From words ──────────────────────────────────────────────

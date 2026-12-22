@@ -15,7 +15,7 @@ import { addDays } from '../../../engine/time';
 import { copyFoods, dayTitle, dayView, figureText, markComplete, todayKey, weekStrip, type DayView, type MealView } from '../../../food/day';
 import { saveMeal } from '../../../food/items';
 import { defaultMeal, removeFoods } from '../../../food/log';
-import { FOOD_CREDITS } from '../../../food/library';
+import { FOOD_CREDITS, loggedName } from '../../../food/library';
 import { projection, rubberBand, rubberBandSlope } from '../../../motion/physics';
 import { springs } from '../../../motion/tokens';
 import { Press } from '../../ui/Press';
@@ -69,7 +69,7 @@ export function FoodScreen() {
   const edit = (rec: FoodLog) => {
     const found = foodOfLog(rec, records);
     if (found) openAddFood({ meal: rec.meal, day, first: { kind: 'edit', rec, ...found } });
-    else said(`${rec.name} can't be changed here: it was logged without grams`);
+    else said(`${loggedName(rec)} can't be changed here: it was logged without grams`);
   };
 
   // ── changing day: the page follows the finger, carries on at its speed, and the next day comes in at that speed ──

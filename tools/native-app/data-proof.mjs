@@ -693,7 +693,10 @@ function thursday() {
     picture('4-summary');
     const seen = words();
     tap('Done');
-    return { ok: !!done, detail: seen.slice(0, 25) };
+    toTabs('Train');
+    const left = find(/^Wrestling is still on today/, 15); // the plan's Thursday sport, as Home and Your week have it
+    picture('4-train-after');
+    return { ok: !!done && !!left, detail: { summary: seen.slice(0, 25), train: words().slice(0, 12) } };
   });
 
   // 5. dinner, then the correction
@@ -724,6 +727,7 @@ function thursday() {
     const now = Number(dial().text);
     picture('5-correcting');
     tap('Save');
+    picture('5-corrected'); // the note says "180 g → 150 g"
     return { ok: first === 180 && now === 150, detail: { first, now } };
   });
 

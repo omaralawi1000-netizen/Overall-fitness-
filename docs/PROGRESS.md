@@ -39,7 +39,15 @@
   the food ruler's tall marks stood at 105 and 155 g; now at 50, 100 and 150.
 - **22 Dec, 19:28 UTC (`3d8f892`, run 51139446433): the whole Thursday passed, 28 of 28**, with start-up 9 of 9 and the lock screen 17 of 17.
   Made-up data, on an emulator. It doesn't say how it feels, or what a real keyboard, real flight mode and OnePlus's own rules do.
-- Next: the same day on the OnePlus, about 35 minutes (`docs/native-app.md` "The ordinary Thursday on the OnePlus"), when the phone is free. Nothing goes to main.
+- 22 Dec, evening: **the same day on the OnePlus** (`3d8f892`): nothing lost, doubled or moved. Not run yet: his voice, the locked phone, the restart.
+  Fixed after it, words and counts only, no look changed:
+  - A changed amount says "Salmon: 180 g → 150 g", not "Salmon → Salmon". Notes about the week say "Wednesday 23 Dec", not 2026-12-23.
+  - Train names a sport that is on today (it said "Rest day" while Home waited for Wrestling), also after the workout is done.
+  - A routine counts its warm-ups in "9 sets", as the workout does; the Weekly review says "Working sets", which leaves them out on purpose.
+  - Fat "≥ 0 g" is "–" now: nothing known yet. It came from the made-up foods having no carbs or fat; they do now.
+  - Foods and portions are shown in the app's language; they stay saved under their Danish name.
+- Left alone: lists showing through the bottom bar and the Add food bar. That is look; the new designs replace it.
+- Next: the lock-screen steps, his voice and the restart, in one sitting with him, on the build the OnePlus has now. Nothing goes to main.
 
 ## Session: old Aven's data arrives complete on the day he switches, logic only (22 Dec 2026; branch `claude/project-thread-o07w0h`, on PR 190 and the week branch `claude/project-thread-t2hs6o`)
 - Two faults, both real, both fixed: importing old Aven a second time never updated anything that was already here (his 3 and 13 Dec imports would have left his plan weeks old), and a backup restored onto a new phone lost its settings to the phone's empty ones.

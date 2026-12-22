@@ -8,6 +8,8 @@ import type { FoodItem, Nutrients } from '../../../engine/model';
 import type { LogItem } from '../../../food/log';
 import type { OwnFoodInput } from '../../../food/items';
 import { preview } from '../../../food/day';
+import { foodName, portionName } from '../../../food/library';
+import { APP_LANG } from '../../lang';
 import { springs } from '../../../motion/tokens';
 import { Press } from '../../ui/Press';
 import { Button, Chip, SwipeRow } from './parts';
@@ -103,9 +105,9 @@ export function Recipe({ look, draft, setDraft, onAddIngredient, onSave }: {
         const pv = preview(it.food, it.qty);
         return (
           <Animated.View key={`${it.food.id}:${i}`} layout={LinearTransition.springify().stiffness(springs.calm.stiffness).damping(springs.calm.damping)} exiting={FadeOut.duration(160)}>
-            <SwipeRow label={it.food.name} danger={look.danger} onPress={() => {}} onRemove={() => setDraft((d) => ({ ...d, items: d.items.filter((_, j) => j !== i) }))}>
+            <SwipeRow label={foodName(it.food, APP_LANG)} danger={look.danger} onPress={() => {}} onRemove={() => setDraft((d) => ({ ...d, items: d.items.filter((_, j) => j !== i) }))}>
               <View style={styles.ing}>
-                <Text numberOfLines={1} style={[styles.ingName, { color: ink.ink }]}>{it.food.name}</Text>
+                <Text numberOfLines={1} style={[styles.ingName, { color: ink.ink }]}>{foodName(it.food, APP_LANG)}</Text>
                 <Text style={[styles.ingSub, { color: ink.soft }]}>{qtyLabel(it)} · {pv?.nutrients.kcal !== undefined ? `${Math.round(pv.nutrients.kcal)} kcal` : '?'}</Text>
               </View>
             </SwipeRow>
@@ -131,7 +133,7 @@ function qtyLabel(it: LogItem) {
   const q = it.qty;
   if (q.unit !== 'portion') return `${q.amount} ${q.unit}`;
   const p = it.food.portions.find((x) => x.id === q.portionId);
-  return `${q.amount} × ${p?.labelDa ?? p?.label ?? 'portion'}`;
+  return `${q.amount} × ${p ? portionName(p, APP_LANG) : 'portion'}`;
 }
 
 const styles = StyleSheet.create({

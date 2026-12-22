@@ -150,7 +150,7 @@ export function ReviewPage() {
           { key: 'w', label: L('Workouts', 'Træninger'), sub: r.plan ? [`${r.plan.done} ${L('of', 'af')} ${r.plan.planned} ${L('planned done', 'planlagte lavet')}`, r.plan.notLogged ? `${r.plan.notLogged} ${L('not logged', 'ikke logget')}` : ''].filter(Boolean).join(' · ') : usual(r.usual?.workouts, n1), value: String(w.workouts.length) },
           { key: 'p', label: L('Sport', 'Sport'), value: String(w.practices.length) },
           { key: 'm', label: L('Time', 'Tid'), value: counted(w.minutes, lengthText) },
-          { key: 's', label: L('Sets', 'Sæt'), sub: usual(r.usual?.sets, n0), value: counted(w.sets, n0) },
+          { key: 's', label: L('Working sets', 'Arbejdssæt'), sub: usual(r.usual?.sets, n0), value: counted(w.sets, n0) },
           { key: 'k', label: L('Lifted', 'Løftet'), sub: usual(r.usual?.kilos, (n) => tonnage(n, d.unit, d.lang)), value: counted(w.kilos, (n) => tonnage(n, d.unit, d.lang)) },
           { key: 'r', label: L('New bests', 'Nye rekorder'), sub: w.records.length ? [...new Set(w.records.map((x) => exerciseName(t.info(x.exerciseId), d.lang)))].join(', ') : undefined, value: String(w.records.length) },
           { key: 'st', label: L('Weeks in a row', 'Uger i træk'), sub: L(`with ${r.streak.target} sessions or more`, `med ${r.streak.target} pas eller flere`), value: String(r.streak.weeks) },

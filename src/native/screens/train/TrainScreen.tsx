@@ -8,6 +8,7 @@ import Animated, { FadeIn, FadeOut, LinearTransition } from 'react-native-reanim
 import type { Routine, Session } from '../../../engine/model';
 import { dayKeyAt, diffDays } from '../../../engine/time';
 import { exerciseInfo, exerciseName, lastDone, routineFor, routineList, tally } from '../../../engine/training';
+import { plannedPractices } from '../../../engine/logActivity';
 import { elapsedMs, sessionDay } from '../../../engine/workout';
 import { Icon } from '../../ui/Icon';
 import { Press } from '../../ui/Press';
@@ -15,7 +16,7 @@ import { Card, Screen, Section } from '../../ui/Screen';
 import { SIZE, TYPE, useLook, type Look } from '../../ui/theme';
 import { push } from '../../nav';
 import { Rows } from '../plain/kit';
-import { openPastWorkout } from '../plain/Log';
+import { openPastWorkout, sportName } from '../plain/Log';
 import { L } from '../plain/say';
 import { WeekPage } from '../plain/Week';
 import { WorkoutPage } from '../plain/Workout';
@@ -56,7 +57,8 @@ function RoutineCard({ r, d, look, open, onToggle, hero }: { r: Routine; d: Trai
   const C = useC();
   const s = useStyles(mk, C);
   const names = r.items.map((it) => exerciseName(exerciseInfo(it.exerciseId, d.records), d.lang));
-  const sets = r.items.reduce((n, it) => n + it.workingSets, 0);
+  // every set to do, the warm-ups too: the same number the workout counts
+  const sets = r.items.reduce((n, it) => n + it.warmupSets + it.workingSets, 0);
   const ink = { color: look.ink.ink }, soft = { color: look.ink.soft };
   return (
     <Animated.View layout={layout}>
@@ -75,7 +77,7 @@ function RoutineCard({ r, d, look, open, onToggle, hero }: { r: Routine; d: Trai
               {r.items.map((it, i) => (
                 <View key={it.id} style={s.exRow}>
                   <Text style={[s.exName, ink]} numberOfLines={1}>{names[i]}</Text>
-                  <Text style={[s.exSets, NUM, soft]}>{it.workingSets} × {it.repMin === it.repMax ? it.repMin : `${it.repMin}–${it.repMax}`}</Text>
+                  <Text style={[s.exSets, NUM, soft]}>{it.warmupSets ? `${it.warmupSets} ${L('warm-up', 'opvarmning')} + ` : ''}{it.workingSets} × {it.repMin === it.repMax ? it.repMin : `${it.repMin}–${it.repMax}`}</Text>
                 </View>
               ))}
             </View>
@@ -106,6 +108,9 @@ export function TrainScreen() {
   const doneToday = latest && sessionDay(latest, d.dayStart) === d.today ? recent[0] : null;
   const planned = useMemo(() => routineFor(d.records, d.today), [d.records, d.today]);
   const today = doneToday ? null : planned;
+  // a day with only a sport on it is no rest day: the home and Your week say the sport too
+  const sports = useMemo(() => plannedPractices(d.records, d.today), [d.records, d.today]);
+  const left = sports.filter((p) => !p.loggedId), names = (l: typeof sports) => l.map((p) => sportName(p.type)).join(', ');
   const routines = useMemo(() => routineList(d.records).filter((r) => r.id !== today?.id), [d.records, today]);
   const ink = { color: look.ink.ink }, soft = { color: look.ink.soft };
 
@@ -117,15 +122,17 @@ export function TrainScreen() {
         <Card>
           <Text style={[s.kicker, { color: C.goText }]}>{t(d.lang, 'today')}</Text>
           <Text style={[s.cardName, ink]}>{t(d.lang, 'doneToday', { x: doneToday.session.name })}</Text>
-          <Text style={[s.cardMeta, soft]}>{nSets(doneToday.totals.done, d.lang)} · {tonnage(doneToday.totals.volumeKg, d.unit, d.lang)}. {t(d.lang, 'doneTodayBody')}</Text>
+          <Text style={[s.cardMeta, soft]}>{nSets(doneToday.totals.done, d.lang)} · {tonnage(doneToday.totals.volumeKg, d.unit, d.lang)}. {left.length ? t(d.lang, 'sportLeft', { x: names(left) }) : t(d.lang, 'doneTodayBody')}</Text>
         </Card>
       ) : today ? (
         <RoutineCard r={today} d={d} look={look} open hero onToggle={() => {}} />
       ) : (
         <Card>
           <Text style={[s.kicker, { color: C.goText }]}>{t(d.lang, 'today')}</Text>
-          <Text style={[s.cardName, ink]}>{t(d.lang, 'restDay')}</Text>
-          <Text style={[s.cardMeta, soft]}>{t(d.lang, 'restDayBody')}</Text>
+          <Text style={[s.cardName, ink]}>{sports.length
+            ? t(d.lang, left.length ? 'sportToday' : 'sportDone', { x: names(left.length ? left : sports) })
+            : t(d.lang, 'restDay')}</Text>
+          <Text style={[s.cardMeta, soft]}>{t(d.lang, sports.length ? 'sportTodayBody' : 'restDayBody')}</Text>
         </Card>
       )}
 

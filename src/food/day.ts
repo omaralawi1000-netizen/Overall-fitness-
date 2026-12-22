@@ -11,6 +11,7 @@ import type { NewRecord } from '../engine/plan';
 import { addDays, dayKeyAt, startOfWeek, weekdayOf } from '../engine/time';
 import { newId } from '../engine/util';
 import { foodByDay, nutrientState, type DayFood } from './totals';
+import { loggedName, loggedPortion } from './library';
 import { measure, scale, type Quantity } from './log';
 import type { Food } from './types';
 
@@ -39,15 +40,17 @@ const fig = (d: DayFood, k: NutrientKey, goal?: number): Figure => {
   const trust = nutrientState(d, k);
   return { value: d.sum[k] ?? (trust === 'whole' ? 0 : null), trust, ...(goal ? { goal } : {}), ...(d.entries && d.missing.includes(k) ? { gap: true } : {}) };
 };
+/** "≥ 0 g" says nothing: when some food has no value and the rest rounds to 0, it is not known */
+const known = (f: Figure): Figure => (f.gap && f.value !== null && Math.round(f.value) === 0 ? { ...f, value: null, trust: 'unknown' } : f);
 const live = <T extends AnyRecord>(records: AnyRecord[], kind: T['kind']) => records.filter((r): r is T => r.kind === kind && !r.deleted);
 export const settingsOf = (records: AnyRecord[]) => live<Settings>(records, 'settings')[0];
 
 const n1 = (v: number) => String(Math.round(v * 10) / 10).replace(/\.0$/, '');
 /** "150 g", "2 × 1 æg ~55 g", "330 ml" */
-export function amountLabel(r: Pick<FoodLog, 'portion' | 'grams'>): string {
+export function amountLabel(r: Pick<FoodLog, 'portion' | 'grams' | 'foodRef'>, lang: 'en' | 'da' = 'en'): string {
   const p = r.portion;
   if (p.unit === 'portion' || p.unit === 'piece') {
-    const label = p.label ?? (p.unit === 'piece' ? 'piece' : 'portion');
+    const label = loggedPortion(r, lang) ?? (p.unit === 'piece' ? 'piece' : 'portion');
     return p.amount === 1 ? label : `${n1(p.amount)} × ${label}`;
   }
   return `${n1(p.amount)} ${p.unit}`;
@@ -67,12 +70,12 @@ export function dayView(records: AnyRecord[], day: string): DayView {
     return {
       meal, name: mealName(meal),
       kcal: { value: foods.length ? Math.round(total) : null, trust: !foods.length ? 'unknown' : missing ? 'atLeast' : 'whole' },
-      rows: foods.map((f) => ({ id: f.id, name: f.name, ...(f.brand ? { brand: f.brand } : {}), amount: amountLabel(f), kcal: f.nutrients.kcal ?? null, estimated: f.estimated, rec: f })),
+      rows: foods.map((f) => ({ id: f.id, name: loggedName(f), ...(f.brand ? { brand: f.brand } : {}), amount: amountLabel(f), kcal: f.nutrients.kcal ?? null, estimated: f.estimated, rec: f })),
     };
   });
   return {
     day, status: d.status, kcal, estimated: d.estimated, meals,
-    macros: (['protein', 'carbs', 'fat'] as const).map((key) => ({ key, label: key === 'protein' ? 'Protein' : key === 'carbs' ? 'Carbs' : 'Fat', figure: fig(d, key, t[key]) })),
+    macros: (['protein', 'carbs', 'fat'] as const).map((key) => ({ key, label: key === 'protein' ? 'Protein' : key === 'carbs' ? 'Carbs' : 'Fat', figure: known(fig(d, key, t[key])) })),
     line: dayLine(d, kcal),
   };
 }
@@ -133,7 +136,7 @@ export function copyFoods(recs: FoodLog[], to: { day: string; meal?: string }, w
     const { id: _id, v: _v, rev: _rev, createdAt: _c, updatedAt: _u, source: _s, deleted: _d, stamp: _st, ...rest } = r as FoodLog & { deleted?: boolean };
     return { op: 'create' as const, record: { ...rest, id: newId('f'), at: w.at, tz: w.tz, day: to.day, meal: to.meal ?? r.meal } as NewRecord };
   });
-  const what = recs.length === 1 ? recs[0].name : `${recs.length} foods`;
+  const what = recs.length === 1 ? loggedName(recs[0]) : `${recs.length} foods`;
   return { type: 'food.copy', label: `Copied ${what}`, ops };
 }
 

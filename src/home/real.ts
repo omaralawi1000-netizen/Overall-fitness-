@@ -17,6 +17,7 @@ import { SPORT_WORDS } from '../engine/week-words';
 import { momentOn } from '../engine/when';
 import { elapsedMs, openDrafts, restLeftMs, sessionDay, setsOf } from '../engine/workout';
 import { amountLabel } from '../food/day';
+import { loggedName } from '../food/library';
 import type { Facts } from './story';
 
 type Out = Omit<Facts, 'seen' | 'visit'>;
@@ -145,7 +146,7 @@ export function realDay(all: AnyRecord[], nowMs: number, tz: string): Omit<Out, 
     if (best) {
       const m = best.last;
       usual.push({ slot, at: best.at, timesIn14Days: best.times, ref: m.id,
-        meal: { name: same(m.name), portion: same(amountLabel(m)), protein: Math.round(m.nutrients.protein!) } });
+        meal: { name: { en: loggedName(m, 'en'), da: loggedName(m, 'da') }, portion: { en: amountLabel(m, 'en'), da: amountLabel(m, 'da') }, protein: Math.round(m.nutrients.protein!) } });
     }
   }
 
