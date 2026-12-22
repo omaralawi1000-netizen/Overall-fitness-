@@ -694,7 +694,7 @@ function thursday() {
     const seen = words();
     tap('Done');
     toTabs('Train');
-    const left = find(/^Wrestling is still on today/, 15); // the plan's Thursday sport, as Home and Your week have it
+    const left = find(/Wrestling is still on today/, 15); // the plan's Thursday sport, as Home and Your week have it
     picture('4-train-after');
     return { ok: !!done && !!left, detail: { summary: seen.slice(0, 25), train: words().slice(0, 12) } };
   });
@@ -727,8 +727,9 @@ function thursday() {
     const now = Number(dial().text);
     picture('5-correcting');
     tap('Save');
-    picture('5-corrected'); // the note says "180 g → 150 g"
-    return { ok: first === 180 && now === 150, detail: { first, now } };
+    const note = find(/180 g → 150 g/, 5)?.text; // gone again after a moment, so only written down
+    picture('5-corrected');
+    return { ok: first === 180 && now === 150, detail: { first, now, note } };
   });
 
   // every number of the day, from the whole copy

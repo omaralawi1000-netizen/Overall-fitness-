@@ -147,8 +147,10 @@ export function ReviewPage() {
       <Stepper text={from === thisWeek ? L('This week so far', 'Denne uge indtil nu') : `${dateText(w.from)} – ${dateText(w.to)}`} onBack={() => setFrom(addDays(w.from, -7))} onNext={from < thisWeek ? () => setFrom(next) : undefined} />
       <Section title={L('Training', 'Træning')}>
         <Rows items={[
-          { key: 'w', label: L('Workouts', 'Træninger'), sub: r.plan ? [`${r.plan.done} ${L('of', 'af')} ${r.plan.planned} ${L('planned done', 'planlagte lavet')}`, r.plan.notLogged ? `${r.plan.notLogged} ${L('not logged', 'ikke logget')}` : ''].filter(Boolean).join(' · ') : usual(r.usual?.workouts, n1), value: String(w.workouts.length) },
+          { key: 'w', label: L('Workouts', 'Træninger'), sub: usual(r.usual?.workouts, n1), value: String(w.workouts.length) },
           { key: 'p', label: L('Sport', 'Sport'), value: String(w.practices.length) },
+          // the plan holds workouts and sports, so it is a line of its own
+          ...(r.plan ? [{ key: 'pl', label: L('Done from your plan', 'Lavet af din plan'), sub: r.plan.notLogged ? `${r.plan.notLogged} ${L('not logged', 'ikke logget')}` : undefined, value: `${r.plan.done} ${L('of', 'af')} ${r.plan.planned}` }] : []),
           { key: 'm', label: L('Time', 'Tid'), value: counted(w.minutes, lengthText) },
           { key: 's', label: L('Working sets', 'Arbejdssæt'), sub: usual(r.usual?.sets, n0), value: counted(w.sets, n0) },
           { key: 'k', label: L('Lifted', 'Løftet'), sub: usual(r.usual?.kilos, (n) => tonnage(n, d.unit, d.lang)), value: counted(w.kilos, (n) => tonnage(n, d.unit, d.lang)) },

@@ -46,6 +46,9 @@
   - A routine counts its warm-ups in "9 sets", as the workout does; the Weekly review says "Working sets", which leaves them out on purpose.
   - Fat "≥ 0 g" is "–" now: nothing known yet. It came from the made-up foods having no carbs or fat; they do now.
   - Foods and portions are shown in the app's language; they stay saved under their Danish name.
+  - The Weekly review's "1 of 2 planned done" stood under Workouts but counts sports too; it has its own line now.
+- 22 Dec, 21:34 UTC (`0a8651e`): 27 of 28 on the emulator, every fix seen on the pictures. The one was the test itself, looking for "Wrestling is
+  still on today" at the start of a line that begins with the sets.
 - Left alone: lists showing through the bottom bar and the Add food bar. That is look; the new designs replace it.
 - Next: the lock-screen steps, his voice and the restart, in one sitting with him, on the build the OnePlus has now. Nothing goes to main.
 
