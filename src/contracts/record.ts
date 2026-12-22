@@ -37,10 +37,11 @@ export async function lastRecorded(e: Engine, lines: readonly JournalLine[]): Pr
 const NOTES = 'core.recorded';
 const notes = async (e: Engine) => new Map(Object.entries((await e.meta<Record<string, number>>(NOTES)) ?? {}));
 
-/** The highest line number of this workout that history has an action for, so a core that lost its own count goes on after it. */
-export function highestLine(e: Engine, workoutId: string): number {
+/** The highest line number history knows of for this workout, so a core that lost its own count goes on after it. */
+export async function highestLine(e: Engine, workoutId: string): Promise<number> {
   const mine = `journal:${workoutId}:`;
-  return e.actions().reduce((n, a) => (a.id.startsWith(mine) ? Math.max(n, Number(a.id.slice(mine.length)) || 0) : n), 0);
+  const noted = (await notes(e)).get(workoutId) ?? 0;
+  return e.actions().reduce((n, a) => (a.id.startsWith(mine) ? Math.max(n, Number(a.id.slice(mine.length)) || 0) : n), noted);
 }
 
 /**
@@ -100,6 +101,7 @@ export async function recordJournal(e: Engine, lines: readonly JournalLine[], o:
       if (line.seq <= last) continue;
       // a gap means a line is missing: stop this workout, never record past it (a take-over may number on from further)
       if (line.seq !== last + 1 && line.command !== 'workout.adopt') { parked = { seq: line.seq, why: `line ${last + 1} is missing` }; break; }
+      if (silent(line)) { last = line.seq; continue; }
       const did = await recordLine(e, line, o);
       if (did.why) { parked = { seq: line.seq, why: did.why, ...(did.retry ? { retry: true as const } : {}) }; break; }
       quiet ||= !!did.quiet;
@@ -110,6 +112,9 @@ export async function recordJournal(e: Engine, lines: readonly JournalLine[], o:
   }
   return out;
 }
+
+/** Lines that say nothing new to history: a take-over or a closing repeats what history said, the rest timer's are its own. */
+const silent = (l: JournalLine) => ['workout.adopt', 'rest.alarm', 'rest.alerted'].includes(l.command) || l.effect.ended === 'closed';
 
 /** Record one line: why it could not be recorded, or whether it changed nothing in history. */
 async function recordLine(e: Engine, line: JournalLine, o: { tz: string; dayStartHour?: number }): Promise<{ why?: string; retry?: true; quiet?: true }> {
@@ -175,8 +180,6 @@ export function toOps(line: JournalLine, records: AnyRecord[], o: { tz: string; 
     return startSession({ id: line.workoutId, now: line.atWall, day: dayKeyAt(line.atWall, o.tz, o.dayStartHour ?? 0), name: ef.title ?? 'Workout', ...(ef.routineId ? { routineId: ef.routineId } : {}), slots: slotsOf(ef.sets ?? []) }).ops;
   }
   if (!session || session.kind !== 'session') return 'the workout is not in history';
-  // A take-over says what history said already.
-  if (line.command === 'workout.adopt' || line.command === 'rest.alarm' || line.command === 'rest.alerted') return [];
   const set = ef.setId ? (byId.get(ef.setId) as WorkSet | undefined) : undefined;
   if (ef.setId && (!set || set.kind !== 'set')) return `set ${ef.setId} is not in history`;
   const open = !session.deleted && (session.state === 'active' || session.state === 'paused');
@@ -186,7 +189,7 @@ export function toOps(line: JournalLine, records: AnyRecord[], o: { tz: string; 
       if (set!.done && !set!.deleted) return [];
       // taken out in the app in the same moment: he did it, so it stays, with its exercise
       const slot = byId.get(set!.slotId);
-      return [...(open && session.state === 'paused' ? resumeSession(session, line.atWall) : []),
+      return [...(open && session.state === 'paused' && (session.pausedAt ?? 0) <= line.atWall ? resumeSession(session, line.atWall) : []),
         ...(slot?.deleted ? [{ op: 'update' as const, id: slot.id, set: { deleted: null } }] : []),
         { op: 'update', id: set!.id, set: { done: done(ef.logged!), skipped: null, deleted: null } }, ...restOps()];
     }
@@ -196,9 +199,9 @@ export function toOps(line: JournalLine, records: AnyRecord[], o: { tz: string; 
     case 'rest.skip':
       return restOps();
     case 'workout.pause':
-      return [...pauseSession(session, line.atWall), ...restOps()];
+      return outdated() ? [] : [...pauseSession(session, line.atWall), ...restOps()];
     case 'workout.resume':
-      return [...resumeSession(session, line.atWall), ...restOps()];
+      return outdated() ? [] : [...resumeSession(session, line.atWall), ...restOps()];
     case 'undo.last':
       if (ef.undid === 'set.done') return [...untickSet(session, set!), ...restOps()];
       if (ef.undid === 'set.adjust') return [{ op: 'update', id: set!.id, set: { planned: planned(set!.planned, ef.plan!) } }];
@@ -208,7 +211,7 @@ export function toOps(line: JournalLine, records: AnyRecord[], o: { tz: string; 
     case 'workout.edit':
       return edited(syncSets(session, ef.sets ?? [], records));
     case 'workout.finish':
-      if (!open || ef.ended === 'closed') return [];
+      if (!open) return [];
       return ef.ended === 'discarded' ? discardSession(session, line.atWall) : ef.end === 'lastSet' ? finishAtLastSet(records, session) : finishSession(session, line.atWall);
     case 'clock.moved':
       // set: every time moves with it, the rest's too; restarted: only the rest was timed again
@@ -217,10 +220,14 @@ export function toOps(line: JournalLine, records: AnyRecord[], o: { tz: string; 
   return `no rule for ${line.command}`;
 
   function edited(ops: Op[] | string): Op[] | string { return typeof ops === 'string' ? ops : [...ops, ...restOps()]; }
-  /** The rest as this line left it, if it changed it. A set ticked in the app after this line has a rest of its own. */
+  /** He went on in the app after this line: ticked another set, paused or carried on there. That stands. */
+  function outdated(): boolean {
+    const at = Math.max(line.atWall, ef.logged?.atWall ?? 0);
+    return session!.events.some((x) => x.at > at) || records.some((r) => r.kind === 'set' && !r.deleted && r.id !== ef.setId && r.sessionId === line.workoutId && !!r.done && r.done.at > at);
+  }
+  /** The rest as this line left it, if it changed it. */
   function restOps(): Op[] {
-    if (ef.rest === undefined || !open) return [];
-    if (records.some((r) => r.kind === 'set' && !r.deleted && r.id !== ef.setId && r.sessionId === line.workoutId && r.done && r.done.at > Math.max(line.atWall, ef.logged?.atWall ?? 0))) return [];
+    if (ef.rest === undefined || !open || outdated()) return [];
     return ef.rest || session!.rest ? [{ op: 'update', id: session!.id, set: { rest: ef.rest ? restOf(ef.rest, line.command === 'set.done' ? undefined : session!.rest) : null } }] : [];
   }
 }

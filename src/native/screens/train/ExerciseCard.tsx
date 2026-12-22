@@ -26,20 +26,6 @@ export interface RowView {
 
 const springTransition = LinearTransition.springify().stiffness(M.calm.stiffness).damping(M.calm.damping).mass(M.calm.mass);
 
-/** Whether these numbers are enough to log a set of this kind (else a tick opens the pad to ask for them). */
-export function canLog(lt: LogType, v: Omit<SetDone, 'at'>): boolean {
-  return lt === 'weightReps' || lt === 'assisted' ? v.kg !== undefined && v.reps !== undefined
-    : lt === 'bodyweightReps' ? v.reps !== undefined : lt === 'duration' ? v.durationSec !== undefined : v.distanceM !== undefined;
-}
-
-const MEASURES = ['kg', 'reps', 'durationSec', 'distanceM'];
-/** Only the numbers this kind of exercise logs (a plank's planned reps never reach its saved set), blanks left out, so a
- *  cleared number is gone from what is saved (never a key holding undefined, which some stores keep). */
-export function onlyFor<T extends object>(lt: LogType, v: T): T {
-  const keep = lt === 'duration' ? ['durationSec'] : lt === 'distance' ? ['distanceM', 'durationSec'] : ['kg', 'reps'];
-  return Object.fromEntries(Object.entries(v).filter(([k, x]) => x !== undefined && (!MEASURES.includes(k) || keep.includes(k)))) as T;
-}
-
 export function cellText(lt: LogType, v: Omit<SetDone, 'at'>, unit: WeightUnit, lang: Lang): [string, string][] {
   if (lt === 'duration') return [[v.durationSec === undefined ? '–' : String(v.durationSec), t(lang, 'sec')]];
   if (lt === 'distance') return [[v.distanceM === undefined ? '–' : fmtNum(v.distanceM / 1000, lang, 2), 'km'], [v.durationSec === undefined ? '–' : String(v.durationSec), t(lang, 'sec')]];

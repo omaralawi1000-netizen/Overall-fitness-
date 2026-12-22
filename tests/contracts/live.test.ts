@@ -1,0 +1,384 @@
+import type { IDBFactory } from 'fake-indexeddb';
+import { afterEach, describe, expect, it } from 'vitest';
+import { nextSet as coreNext, readLine, ReferenceCore, type CoreAnswer, type JournalLine } from '../../src/contracts/journal';
+import { handover, liveSync, openWorkout, same, type CorePort } from '../../src/contracts/live';
+import type { Engine } from '../../src/engine/engine';
+import type { Session, WorkSet } from '../../src/engine/model';
+import type { Op } from '../../src/engine/plan';
+import { nextSet, removeExercise, swapExercise } from '../../src/engine/training';
+import { addSet, adjustRest, discardSession, finishSession, pauseSession, resumeSession, setsOf, skipRest, skipSet, startSession, tickSet, untickSet } from '../../src/engine/workout';
+import { clock, diskFull, fresh, TZ } from '../engine/helpers';
+
+const open: Engine[] = [];
+afterEach(() => { open.splice(0).forEach((e) => e.close()); });
+const START = Date.parse('2026-12-22T17:00:00+01:00');
+
+/** The phone's own part, played by the reference core: it lives on when the app is killed, and counts its own time since boot. */
+class Phone {
+  core = new ReferenceCore();
+  marked = new Map<string, number>();
+  /** runs just before the core reads a request from the app: a tap on the lock screen in that very moment */
+  meanwhile: (() => void) | null = null;
+  /** the app is gone at this step: before the core got it, or after it did and before the app heard back */
+  dies: { at: 'send' | 'sent' | 'recorded' | 'marked'; left: number } | null = null;
+  sent: string[] = [];
+  private n = 0;
+  constructor(readonly c: ReturnType<typeof clock>, public bootWall = START - 5_000_000, public boot = 7) {}
+  get mono() { return this.c.now() - this.bootWall; }
+  private stamp() { return { atWall: this.c.now(), atMono: this.mono, boot: this.boot }; }
+  get lines(): JournalLine[] { return this.core.lines.filter((l) => l.seq > (this.marked.get(l.workoutId) ?? 0)); }
+  held = () => ({ state: this.core.state && structuredClone(this.core.state), lines: this.lines.map((l) => { const r = readLine(JSON.parse(JSON.stringify(l))); if (!r.ok) throw new Error('unreadable'); return r.value; }), unreadable: 0 });
+  /** A button on the locked phone, drawn from what the core holds. */
+  lock(command: string, params: Record<string, unknown> = {}): CoreAnswer {
+    const s = this.core.state!;
+    return this.core.handle({ requestId: `lock${this.n++}`, command, source: 'lock', workoutId: s.workoutId, forRev: s.rev, params, ...this.stamp() });
+  }
+  lockDone() { const id = coreNext(this.core.state!.sets)!.id; return { id, answer: this.lock('set.done', { setId: id }) }; }
+  /** What Core.kt does first when the clock was set or the phone restarted. */
+  moved() { const s = this.core.state!; return this.core.handle({ requestId: `clock${this.n++}`, command: 'clock.moved', source: 'system', workoutId: s.workoutId, forRev: 0, params: {}, ...this.stamp() }); }
+  private step(at: NonNullable<Phone['dies']>['at']) { if (this.dies?.at === at && this.dies.left-- <= 0) { this.dies = null; throw new Error(`killed at ${at}`); } }
+  port: CorePort = {
+    look: async () => this.held(),
+    send: async (request) => {
+      this.step('send');
+      const m = this.meanwhile; this.meanwhile = null; m?.();
+      this.sent.push(request.command);
+      const answer = this.core.handle({ ...request, ...this.stamp() });
+      this.step('sent');
+      return { answer, ...this.held() };
+    },
+    recorded: async (workoutId, through) => {
+      this.step('recorded');
+      this.marked.set(workoutId, Math.max(through, this.marked.get(workoutId) ?? 0));
+      this.step('marked');
+    },
+  };
+}
+
+/** Aven on that phone: the saved data and the hand-over. `restart` is a kill and opening it again. */
+class App {
+  e!: Engine; live!: ReturnType<typeof liveSync>; faults: string[] = [];
+  constructor(readonly phone: Phone, readonly c: ReturnType<typeof clock>, private idb: IDBFactory, private name: string) {}
+  static async on(phone: Phone, c: ReturnType<typeof clock>) { const f = await fresh({ c }); f.e.close(); const a = new App(phone, c, f.idb, f.name); await a.restart(); return a; }
+  async restart() {
+    this.e?.close();
+    this.e = (await fresh({ idb: this.idb, name: this.name, c: this.c })).e;
+    open.push(this.e);
+    this.live = liveSync(this.e, this.phone.port, { tz: () => TZ, lang: 'en', now: this.c.now, fault: (w) => this.faults.push(w) });
+    await this.live.sync(true);
+  }
+  async do(ops: Op[]) { const r = await this.e.run({ type: 't', label: 't', ops }).result; await this.live.sync(); return r; }
+  get s() { return openWorkout(this.e.allRecords()) as Session; }
+  session(id = 'w1') { return this.e.get<'session'>(id) as Session; }
+  set(id: string) { return this.e.get<'set'>(id) as WorkSet; }
+  start(id = 'w1') { return this.do(startSession({ id, now: this.c.now(), day: '2026-12-22', name: 'Push', slots: [
+    { id: `${id}a`, exerciseId: 'bench-press', restSec: 120, sets: [{ id: `${id}a1`, type: 'warmup', planned: { kg: 40, reps: 10 } }, { id: `${id}a2`, planned: { kg: 80, reps: 8 } }, { id: `${id}a3`, planned: { kg: 80, reps: 8 } }] },
+    { id: `${id}b`, exerciseId: 'plank', restSec: 60, sets: [{ id: `${id}b1`, planned: { durationSec: 45, reps: 8 } }] }] }).ops); }
+  tick(id: string, done: Omit<WorkSet['done'] & object, 'at'> = { kg: 80, reps: 8 }) { return this.do(tickSet({ session: this.s, set: this.set(id), done, now: this.c.now(), restSec: 120 })); }
+  /** The two say the same, nothing is left to record, and nothing went wrong. */
+  agree() {
+    expect(this.faults).toEqual([]);
+    expect(this.phone.lines).toEqual([]);
+    const s = this.s, st = this.phone.core.state;
+    if (!s) { expect(st?.status).not.toBe('running'); return; }
+    const want = handover(this.e.allRecords(), s, 'en');
+    expect(st && same(st, want), JSON.stringify([st, want])).toBe(true);
+    expect(coreNext(st!.sets)?.id).toBe(nextSet(this.e.allRecords(), s.id)?.set.id);
+  }
+}
+async function both() { const c = clock(START), phone = new Phone(c), app = await App.on(phone, c); await app.start(); return { c, phone, app }; }
+const doneIds = (a: App, id = 'w1') => setsOf(a.e.allRecords(), id).flatMap((g) => g.sets.filter((s) => s.done).map((s) => s.id));
+
+describe('the open workout on the phone\'s own part', () => {
+  it('a workout started in the app is on the lock screen, with the numbers a tick would log', async () => {
+    const { phone, app } = await both();
+    app.agree();
+    expect(phone.core.state).toMatchObject({ workoutId: 'w1', title: 'Push', status: 'running', unit: 'kg', lang: 'en', rest: null });
+    expect(phone.core.state!.sets.map((s) => [s.id, s.plan])).toEqual([['w1a1', { kg: 40, reps: 10 }], ['w1a2', { kg: 80, reps: 8 }], ['w1a3', { kg: 80, reps: 8 }], ['w1b1', { durationSec: 45 }]]);
+  });
+
+  it('every change in the app reaches it, and nothing is sent when nothing changed', async () => {
+    const { c, phone, app } = await both();
+    await app.tick('w1a1', { kg: 40, reps: 10 });
+    app.agree();
+    expect(phone.core.state!.rest).toMatchObject({ afterSetId: 'w1a1', totalSec: 120, phase: 'running' });
+    c.tick(5000);
+    const steps: (() => Op[])[] = [
+      () => adjustRest(app.s, -15, c.now()), () => adjustRest(app.s, 30, c.now()), () => pauseSession(app.s, c.now()), () => resumeSession(app.s, c.now()), () => skipRest(app.s),
+      () => skipSet(app.set('w1a2')), () => untickSet(app.s, app.set('w1a1')), () => addSet({ slot: app.e.get<'slot'>('w1b')!, sets: app.e.all('set'), planned: { durationSec: 30 }, id: 'extra' }),
+      () => swapExercise({ session: app.s, records: app.e.allRecords(), slot: app.e.get<'slot'>('w1b')!, exerciseId: 'barbell-row' }), () => removeExercise({ session: app.s, records: app.e.allRecords(), slot: app.e.get<'slot'>('w1a')! }),
+    ];
+    for (const s of steps) { await app.do(s()); c.tick(3000); app.agree(); }
+    const n = phone.sent.length;
+    await app.live.sync(); await app.live.sync(true);
+    expect(phone.sent.length).toBe(n);
+  });
+
+  it('Undo in the app is followed like any other change', async () => {
+    const { phone, app } = await both();
+    const { id, result } = app.e.run({ type: 't', label: 't', ops: tickSet({ session: app.s, set: app.set('w1a1'), done: { kg: 40, reps: 10 }, now: app.c.now(), restSec: 120 }) });
+    await result; await app.live.sync();
+    await app.e.undo(id); await app.live.sync();
+    app.agree();
+    expect(phone.core.state!.rest).toBeNull();
+    expect(coreNext(phone.core.state!.sets)!.id).toBe('w1a1');
+  });
+
+  it('Done, +30 and Skip with the app killed are in history when it opens, once', async () => {
+    const { c, phone, app } = await both();
+    expect(phone.lockDone().answer.status).toBe('accepted');
+    c.tick(10_000); phone.lock('rest.add', { sec: 30 });
+    c.tick(140_000); phone.lock('rest.skip');
+    c.tick(1000); phone.lockDone();
+    await app.restart();
+    app.agree();
+    expect(app.set('w1a1').done).toMatchObject({ kg: 40, reps: 10, at: START });
+    expect(app.set('w1a2').done).toMatchObject({ kg: 80, reps: 8 });
+    expect(app.s.rest).toMatchObject({ afterSetId: 'w1a2', totalSec: 120 });
+    await app.restart();
+    app.agree();
+    expect(doneIds(app)).toEqual(['w1a1', 'w1a2']);
+  });
+
+  it.each(['send', 'sent', 'recorded', 'marked'] as const)('killed at "%s": after opening again every set is there once, and both agree', async (at) => {
+    for (const left of [0, 1]) {
+      const { c, phone, app } = await both();
+      phone.lockDone();
+      phone.dies = { at, left };
+      await app.live.sync(true);
+      await app.tick('w1a2').catch(() => undefined);
+      app.faults = [];
+      c.tick(4000);
+      await app.restart();
+      app.agree();
+      expect(doneIds(app)).toEqual(['w1a1', 'w1a2']);
+    }
+  });
+
+  it('the same set ticked on the lock screen and in the app in one moment is one set, with what he typed in the app', async () => {
+    const { phone, app } = await both();
+    phone.meanwhile = () => { expect(phone.lockDone()).toMatchObject({ id: 'w1a1', answer: { status: 'accepted' } }); };
+    await app.tick('w1a1', { kg: 42.5, reps: 9 });
+    app.agree();
+    expect(app.set('w1a1').done).toMatchObject({ kg: 42.5, reps: 9 });
+    expect(doneIds(app)).toEqual(['w1a1']);
+    expect(coreNext(phone.core.state!.sets)!.id).toBe('w1a2');
+    // and unticking it keeps it unticked
+    await app.do(untickSet(app.s, app.set('w1a1')));
+    await app.restart();
+    expect(doneIds(app)).toEqual([]);
+    app.agree();
+  });
+
+  it('two different sets in one moment, one here and one there: both are kept', async () => {
+    const { phone, app } = await both();
+    phone.meanwhile = () => { phone.lockDone(); };
+    await app.tick('w1a3');
+    app.agree();
+    expect(doneIds(app)).toEqual(['w1a1', 'w1a3']);
+  });
+
+  it('an exercise taken out in the app while its set was done on the lock screen comes back with that set', async () => {
+    const { phone, app } = await both();
+    phone.meanwhile = () => { phone.lockDone(); };
+    await app.do(removeExercise({ session: app.s, records: app.e.allRecords(), slot: app.e.get<'slot'>('w1a')! }));
+    app.agree();
+    expect(doneIds(app)).toEqual(['w1a1']);
+    expect(setsOf(app.e.allRecords(), 'w1')[0].sets.map((s) => s.id)).toEqual(['w1a1']);
+  });
+
+  it('swapped in the app while the old exercise\'s set was done on the lock screen: nothing is lost', async () => {
+    const { phone, app } = await both();
+    await app.tick('w1a1', { kg: 40, reps: 10 });
+    phone.meanwhile = () => { phone.lockDone(); };
+    await app.do(swapExercise({ session: app.s, records: app.e.allRecords(), slot: app.e.get<'slot'>('w1a')!, exerciseId: 'dumbbell-bench-press', id: 'new' }));
+    app.agree();
+    expect(app.set('w1a2')).toMatchObject({ done: { kg: 80, reps: 8 }, slotId: 'w1a' });
+  });
+
+  it('finished or thrown away in the app, the lock screen lets go; an Undo of it brings it back', async () => {
+    for (const end of [finishSession, discardSession]) {
+      const { phone, app } = await both();
+      await app.tick('w1a1');
+      const { id, result } = app.e.run({ type: 't', label: 't', ops: end(app.s, app.c.now()) });
+      await result; await app.live.sync();
+      expect(phone.core.state).toMatchObject({ status: 'finished', rest: null });
+      app.agree();
+      await app.e.undo(id); await app.live.sync();
+      expect(phone.core.state!.status).toBe('running');
+      app.agree();
+      // lines go on from where they were, so nothing new can pass for something recorded
+      phone.lockDone(); await app.restart();
+      app.agree();
+      expect(doneIds(app)).toEqual(['w1a1', 'w1a2']);
+    }
+  });
+
+  it('a set ticked on the lock screen just as he finishes in the app counts, and the workout stays finished', async () => {
+    const { phone, app } = await both();
+    phone.meanwhile = () => { phone.lockDone(); };
+    await app.do(finishSession(app.s, app.c.now()));
+    app.agree();
+    expect(app.session().state).toBe('finished');
+    expect(app.session().rest).toBeUndefined();
+    expect(doneIds(app)).toEqual(['w1a1']);
+  });
+
+  it('a workout already open when the app is updated is taken over as it stands, its rest too', async () => {
+    const c = clock(START), empty = new Phone(c), app = await App.on(empty, c);
+    empty.port.look = async () => { throw new Error('no core yet'); };
+    await app.start(); await app.tick('w1a1', { kg: 40, reps: 10 });
+    c.tick(30_000);
+    const phone = new Phone(c);
+    (app as { phone: Phone }).phone = phone; app.faults = [];
+    await app.restart();
+    app.agree();
+    expect(phone.core.state!.rest).toMatchObject({ phase: 'running', endsAtWall: START + 120_000 });
+  });
+
+  it('a workout forgotten yesterday is not put on the lock screen; it comes back when he carries on', async () => {
+    const c = clock(START), old = new Phone(c), app = await App.on(old, c);
+    await app.start(); await app.tick('w1a1');
+    c.tick(20 * 3_600_000);
+    const phone = new Phone(c);
+    (app as { phone: Phone }).phone = phone;
+    await app.restart();
+    expect(phone.core.state).toBeNull();
+    await app.tick('w1a2');
+    app.agree();
+    expect(phone.core.state!.status).toBe('running');
+  });
+
+  it('the core lost its own data: it goes on after the numbers history knows, so a new Done is never taken for an old one', async () => {
+    const { c, phone, app } = await both();
+    phone.lockDone(); await app.live.sync(true);
+    phone.lockDone(); await app.live.sync(true);
+    phone.core = new ReferenceCore(); phone.marked.clear();
+    c.tick(5000);
+    await app.restart();
+    app.agree();
+    phone.lockDone();
+    await app.restart();
+    app.agree();
+    expect(doneIds(app)).toEqual(['w1a1', 'w1a2', 'w1a3']);
+  });
+
+  it('two workouts open (an old bug, a restored backup): the lock screen has the one the app shows', async () => {
+    const { c, phone, app } = await both();
+    c.tick(60_000);
+    await app.start('w2');
+    expect(phone.core.state).toMatchObject({ workoutId: 'w2', status: 'running' });
+    app.agree();
+  });
+
+  it('a full phone: the lock screen\'s set waits in the core, nothing is handed over on top of it, and it is saved later', async () => {
+    const { phone, app } = await both();
+    phone.lockDone();
+    const n = phone.sent.length;
+    const back = await diskFull();
+    await app.live.sync(true);
+    back();
+    expect(app.faults.length).toBeGreaterThan(0);
+    expect(phone.sent.length).toBe(n);
+    expect(phone.lines.length).toBe(1);
+    app.faults = [];
+    await app.live.sync(true);
+    app.agree();
+    expect(doneIds(app)).toEqual(['w1a1']);
+  });
+
+  it('a change in the app that could not be saved is taken back, and the core never hears of it', async () => {
+    const { phone, app } = await both();
+    const back = await diskFull((store) => store === 'records');
+    const r = await app.tick('w1a1');
+    back();
+    expect(r.status).toBe('failed');
+    app.agree();
+    expect(coreNext(phone.core.state!.sets)!.id).toBe('w1a1');
+  });
+
+  it('a newer core than this app: nothing is recorded and nothing is told', async () => {
+    const { phone, app } = await both();
+    phone.port.look = async () => ({ ...phone.held(), unreadable: 1 });
+    const n = phone.sent.length;
+    await app.live.sync(true);
+    expect(phone.sent.length).toBe(n);
+    expect(app.faults).toEqual([expect.stringContaining('update Aven')]);
+  });
+
+  it.each([3_600_000, -3_600_000])('the clock is set %i ms in a rest: the rest keeps its length, the workout too, and the set stands where it was', async (jump) => {
+    const { c, phone, app } = await both();
+    phone.lockDone();
+    c.tick(20_000);
+    const mono = phone.mono, left = phone.core.state!.rest!.endsAtMono - mono;
+    phone.bootWall += jump; c.tick(jump);
+    expect(phone.moved().status).toBe('accepted');
+    await app.restart();
+    app.agree();
+    expect(phone.core.state!.rest!.endsAtMono - phone.mono).toBe(left);
+    expect(app.s.rest!.endsAt - c.now()).toBe(left);
+    expect(c.now() - app.s.startedAt!).toBe(20_000);
+    expect(app.set('w1a1').done!.at).toBe(app.s.startedAt);
+  });
+
+  it('the phone restarts in a rest: it goes on with what is left, and the next Done is recorded', async () => {
+    const { c, phone, app } = await both();
+    phone.lockDone();
+    c.tick(50_000);
+    phone.bootWall = c.now() - 8000; phone.boot++;
+    phone.moved();
+    expect(phone.core.state!.rest!.endsAtMono - phone.mono).toBe(70_000);
+    phone.lockDone();
+    await app.restart();
+    app.agree();
+    expect(doneIds(app)).toEqual(['w1a1', 'w1a2']);
+  });
+
+  it('numbers the core would refuse stay in history and never keep the workout off the lock screen', async () => {
+    const { phone, app } = await both();
+    await app.do([{ op: 'update', id: 'w1a2', set: { planned: { kg: 4000, reps: 8 } } }, { op: 'update', id: 'w1', set: { name: `  ${'x'.repeat(200)}` } }]);
+    app.agree();
+    expect(phone.core.state!.sets[1].plan).toEqual({ reps: 8 });
+    await app.tick('w1a2', { kg: 4000, reps: 8 });
+    app.agree();
+    expect(app.set('w1a2').done).toMatchObject({ kg: 4000, reps: 8 });
+  });
+
+  it('a set whose weight isn\'t known has nothing to log on the lock screen', async () => {
+    const { phone, app } = await both();
+    await app.do([{ op: 'update', id: 'w1a1', set: { planned: { repMin: 8, repMax: 12 } } }]);
+    expect(phone.core.state!.sets[0].plan).toEqual({});
+    expect(phone.lockDone().answer).toMatchObject({ status: 'refused', reason: 'nothing_to_log' });
+  });
+
+  it('a hundred workouts of taps here, taps there, kills and restarts: no set is ever lost, doubled or unticked by itself', async () => {
+    let seed = 20261222;
+    const rnd = (n: number) => { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return (seed >> 8) % n; };
+    for (let w = 0; w < 100; w++) {
+      const { c, phone, app } = await both();
+      const did = new Set<string>();
+      for (let k = 0; k < 14 && app.s; k++) {
+        c.tick(1000 + rnd(90_000));
+        const lockTap = () => { if (phone.core.state?.status !== 'running' || !coreNext(phone.core.state.sets)) return; const { id, answer } = phone.lockDone(); if (answer.status === 'accepted') did.add(id); };
+        const todo = setsOf(app.e.allRecords(), 'w1').flatMap((g) => g.sets.filter((s) => !s.done));
+        const ticked = setsOf(app.e.allRecords(), 'w1').flatMap((g) => g.sets.filter((s) => s.done));
+        if (rnd(4) === 0) phone.meanwhile = lockTap;
+        if (rnd(5) === 0) phone.dies = { at: (['send', 'sent', 'recorded', 'marked'] as const)[rnd(4)], left: rnd(2) };
+        switch (rnd(9)) {
+          case 0: case 1: lockTap(); if (rnd(2)) await app.live.sync(true); break;
+          case 2: case 3: if (todo.length) { const t = todo[rnd(todo.length)]; did.add(t.id); await app.tick(t.id); } break;
+          case 4: if (phone.core.state?.rest) phone.lock(rnd(2) ? 'rest.skip' : 'rest.add', {}); break;
+          case 5: await app.do(app.s.state === 'paused' ? resumeSession(app.s, c.now()) : pauseSession(app.s, c.now())); break;
+          case 6: if (phone.core.state?.status === 'running') phone.lock(phone.core.state.paused ? 'workout.resume' : 'workout.pause'); break;
+          case 7: if (ticked.length && !phone.lines.length && !phone.meanwhile) { did.delete(ticked[0].id); await app.do(untickSet(app.s, ticked[0])); } break;
+          case 8: await app.restart(); break;
+        }
+      }
+      phone.dies = null; phone.meanwhile = null;
+      await app.restart(); app.faults = [];
+      await app.live.sync(true);
+      app.agree();
+      expect(doneIds(app).sort(), `workout ${w}`).toEqual([...did].sort());
+    }
+  });
+});
