@@ -75,7 +75,13 @@ Asked whether design threads should keep using it, Omar said: "No, delete that."
 
 ## Entries
 
-### 22 Dec 2026: Health, three layouts to pick from (still pictures): SENT 14:29, WAITING FOR HIS PICK
+### 22 Dec 2026: Health, three layouts (still pictures): NO PICK (his words 14:58)
+"The health section, I feel like it can be a much better. I don't know which one to pick ... The middle one, tiles. They look minimal, but and the last one also looks fine. I don't really like the first one. Looks too cluttered ... or maybe the first one can be good if it has nice animation, but it still needs to be organized very well."
+**The Coach in Health, new and the main point:** "the coach also has to be ... very relevant ... It has to give me recommendations and concise things ... if I click on the health, it summarizes the whole thing, how it's been ... if I click on sleep, it has maybe a short message for me, and if I click on maybe fitness itself, how my cardio have been and what I've been doing, it has a short message for me."
+He asked for a brainstorm with Gemini (in Antigravity) and Codex. It runs on his PC; one new version is drawn after it. Claude's own idea, the example messages and the logic each one needs: `aven2/health-coach-2026-12-22/`.
+Reading (Claude's): tiles stay, the list goes, and one plain message leads every Health page.
+
+What was sent at 14:29:
 His idea (14:11): "You make some different pictures of food, train, and health, so I have something to pick between ... it's better than we make something with animation that takes a long time than you know you have some pictures to decide from, then we pick and maybe tweak."
 A: one list. B: tiles, everything on one screen. C: a bar on top, one part at a time. Files: `aven2/health-options-2026-12-22/`. Rules and sources: `docs/DESIGN.md` 10.1.
 Claude's pick is B, a guess: it answers most in five seconds and looks most like the apps people know; the tiles cover most of the place. GPT Astra also picks B (8.7, A 8.1, C 7.2). Against it: the looks he turned down in November were boxes on a photo too, and A keeps the standing number he loves on the home. He was told both.
