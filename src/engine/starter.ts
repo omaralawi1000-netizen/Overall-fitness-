@@ -112,7 +112,7 @@ export function pickDays(n: number, sports: StarterAnswers['sports'] = []): numb
   const sore = legSports(sports), used = templates(n);
   const busy = new Set(sports.filter((s) => s.sport !== 'walk' && s.sport !== 'mobility').map((s) => s.weekday));
   let best: number[] = [], low = Infinity;
-  // every choice of days, Monday first: the fewest shared days, then the fewest in a row, then legs off the day before a sport that needs them, then the earliest in the week
+  // every choice of days, Monday first: the fewest shared days, then the fewest in a row; after that a free Sunday counts as much as two leg days off the day before a sport that needs them, a free Saturday as one; then the earliest in the week
   for (let mask = 1; mask < 128; mask++) {
     const days = [0, 1, 2, 3, 4, 5, 6].filter((d) => mask & (1 << d));
     if (days.length !== n) continue;

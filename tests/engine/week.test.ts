@@ -5,10 +5,11 @@ import type { ActivityType, AnyRecord, Plan } from '../../src/engine/model';
 import type { NewRecord } from '../../src/engine/plan';
 import { finishSession, startSession } from '../../src/engine/workout';
 import {
-  addExtra, after, didNotTrain, type DayPlan, doInstead, type Edit, importedWeek, move, nextInRotation, notLogged, pause, type PlannedItem, type Refused, resume, routineFor, setDay, setRotation, setSport, setSportTime, setWeek, skip, swapDays, dayPlan, weekPlan, whichOne,
+  addExtra, caughtUp, after, didNotTrain, type DayPlan, doInstead, type Edit, importedWeek, move, nextInRotation, notLogged, pause, type PlannedItem, type Refused, resume, routineFor, setDay, setRotation, setSport, setSportTime, setWeek, skip, swapDays, dayPlan, weekPlan, whichOne,
 } from '../../src/engine/week';
 import { deleteRoutine, editRoutine } from '../../src/engine/routines';
 import { addDays } from '../../src/engine/time';
+import { consequence } from '../../src/engine/week-words';
 import { clock, fresh } from './helpers';
 
 const open: Engine[] = [];
@@ -37,7 +38,7 @@ async function week(today = TUE, withPlan = true) {
   /** Does it, checks that the preview said the same, and gives back an Undo that must restore the week exactly. */
   const did = async (r: Edit | Refused) => {
     if (!r.ok) throw new Error(`refused: ${r.why}`);
-    const before = show(all(), day.today), preview = show(after(all(), r), day.today);
+    const before = show(all(), day.today), preview = show(after(all(), r, day.today), day.today);
     const { action } = await e.commit({ type: r.type, label: r.label, ops: r.ops });
     expect(show(all(), day.today)).toEqual(preview);
     return async () => { expect((await e.undo(action!.id)).status).toBe('saved'); expect(show(all(), day.today)).toEqual(before); };
@@ -375,13 +376,13 @@ describe('corners the outside check found', () => {
     await w.did(r);
     expect([w.at(TUE), w.at(SAT), w.at('2027-01-02')]).toEqual(['arms done + wrestling@17:00', 'rest', 'arms']);
   });
-  it('the first new day already has something put there by hand: both are on it', async () => {
+  it('the first new day already has something put there by hand: this week stays, the next has it', async () => {
     const w = await week(TUE);
     await w.did(setDay(w.all(), { today: TUE, day: WED, routineId: null, scope: 'weekly' }));
     await w.did(setDay(w.all(), { today: TUE, day: TUE, routineId: 'arms', scope: 'once' }));
     await w.did(setDay(w.all(), { today: TUE, day: WED, routineId: 'pull', scope: 'once' }));
     await w.did(go(w, TUE, WED, { scope: 'weekly' }));
-    expect([w.at(TUE), w.at(WED), w.at(WED2)]).toEqual(['wrestling@17:00', 'pull + arms', 'arms']);
+    expect([w.at(TUE), w.at(WED), w.at(WED2)]).toEqual(['arms + wrestling@17:00', 'pull', 'arms']);
   });
   it('taking the place of a workout every week also does so in weeks changed by hand', async () => {
     const w = await week(TUE);
@@ -547,6 +548,386 @@ describe('corners the outside check found', () => {
     if (!r.ok) throw new Error(r.why);
     expect((await w.e.commit(r)).status).not.toBe('saved');
   });
+  it('a one-off set for a weekday that is over this week stays, and the series starts next week', async () => {
+    const w = await week(WED);
+    await w.did(setDay(w.all(), { today: WED, day: SAT, routineId: 'arms', scope: 'once' }));
+    await w.did(go(w, SAT, TUE2, { scope: 'weekly' }));
+    expect([w.at(SAT), w.at(TUE2), w.at('2027-01-02')]).toEqual(['arms', 'arms + wrestling@17:00', 'rest']);
+    await w.did(addExtra(w.all(), { today: WED, day: FRI, sport: 'run' }));
+    await w.did(go(w, FRI, MON2, { scope: 'weekly', key: dayPlan(w.all(), FRI, WED).items[1].key }));
+    expect([w.at(FRI), w.at(MON2), w.at(FRI2)]).toEqual(['legs + run', 'push + run', 'legs']);
+  });
+  it('a workout the Coach made for one day is no routine to repeat', async () => {
+    const w = await week(TUE);
+    await w.e.commit({ type: 't', label: 't', ops: [{ op: 'create', record: { id: 'one', kind: 'routine', name: 'One', items, oneOff: WED } as NewRecord }] });
+    expect(why(go(w, WED, SAT, { scope: 'weekly' }))).toBe('missing');
+  });
+  it('a one-day workout from before there was a plan can be moved, skipped and replaced', async () => {
+    const one = async () => { const w = await week(TUE, false); await w.e.commit({ type: 't', label: 't', ops: [{ op: 'create', record: { id: 'one', kind: 'routine', name: 'One', items, oneOff: WED } as NewRecord }] }); return w; };
+    const w = await one();
+    const undo = await w.did(go(w, WED, FRI));
+    expect([w.at(WED), w.at(FRI)]).toEqual(['none', 'one']);
+    await undo();
+    expect(w.at(WED)).toBe('one');
+    await w.did(skip(w.all(), { today: TUE, day: WED, key: 'main' }));
+    expect(w.at(WED)).toBe('none');
+    const v = await one();
+    await v.did(addExtra(v.all(), { today: TUE, day: TUE, sport: 'run' }));
+    expect(v.at(WED)).toBe('one');
+    await v.did(setDay(v.all(), { today: TUE, day: WED, routineId: 'legs', scope: 'once' }));
+    expect(v.at(WED)).toBe('legs');
+  });
+  it('the week\'s own one beside another goes along when it changes weekday again', async () => {
+    const w = await week(TUE);
+    await w.did(setDay(w.all(), { today: TUE, day: TUE2, routineId: 'legs', scope: 'once' }));
+    await w.did(go(w, MON2, TUE2, { scope: 'weekly' }));
+    expect(w.at(TUE2)).toBe('legs + push + wrestling@17:00');
+    await w.did(go(w, '2027-01-05', SAT, { scope: 'weekly' }));
+    expect([w.at(TUE2), w.at('2027-01-02'), w.at('2027-01-05'), w.at('2027-01-09')]).toEqual(['legs + wrestling@17:00', 'push', 'wrestling@17:00', 'push']);
+  });
+  it('a later week that has the same workout there by hand is not given two', async () => {
+    const w = await week(TUE);
+    await w.did(setDay(w.all(), { today: TUE, day: '2027-01-02', routineId: 'pull', scope: 'once' }));
+    await w.did(go(w, WED, SAT, { scope: 'weekly' }));
+    expect([w.at(SAT), w.at(WED2), w.at('2027-01-02')]).toEqual(['pull', 'pull', 'pull']);
+  });
+  it('no lifting on a day whose other workout is running is refused', async () => {
+    const w = await week(WED);
+    await w.did(addExtra(w.all(), { today: WED, day: WED, routineId: 'arms' }));
+    await w.train(WED, 'arms', false);
+    expect(why(setDay(w.all(), { today: WED, day: WED, routineId: null, scope: 'once' }))).toBe('done');
+  });
+  it('Legs instead of Pull never makes two of either', async () => {
+    const w = await week(WED);
+    await w.did(addExtra(w.all(), { today: WED, day: WED, routineId: 'arms' }));
+    const undo = await w.did(doInstead(w.all(), { today: WED, day: WED, routineId: 'arms' }));
+    expect(w.at(WED)).toBe('arms');
+    await undo();
+    // on Friday it stands beside Legs: Pull takes that place
+    await w.did(skip(w.all(), { today: WED, day: WED, key: dayPlan(w.all(), WED, WED).items[1].key }));
+    await w.did(addExtra(w.all(), { today: WED, day: FRI, routineId: 'arms' }));
+    const r = doInstead(w.all(), { today: WED, day: WED, routineId: 'arms' });
+    expect(r).toMatchObject({ displaced: { routineId: 'pull', to: FRI } });
+    await w.did(r);
+    expect([w.at(WED), w.at(FRI)]).toEqual(['arms', 'legs + pull']);
+  });
+  it('moving or trading onto a day that has the same workout beside its main one is refused', async () => {
+    const w = await week(TUE);
+    await w.did(addExtra(w.all(), { today: TUE, day: FRI, routineId: 'pull' }));
+    expect(why(go(w, WED, FRI, { clash: 'both' }))).toBe('already');
+    expect(why(swapDays(w.all(), { today: TUE, a: WED, b: FRI, scope: 'once' }))).toBe('already');
+  });
+  it('a run set by hand at the same time is not doubled by the series', async () => {
+    const w = await week(MON);
+    await w.did(setSport(w.all(), { today: MON, weekday: 2, sport: 'run', on: true, time: '07:00' }));
+    for (const day of [THU, THU2]) await w.did(addExtra(w.all(), { today: MON, day, sport: 'run', time: '07:00' }));
+    const r = go(w, TUE, THU, { scope: 'weekly', key: 'sport:run' });
+    expect(r).toMatchObject({ startsOn: THU2 });
+    await w.did(r);
+    const runs = (d: string) => dayPlan(w.all(), d, MON).items.filter((i) => i.sport === 'run').length;
+    expect([TUE, THU, TUE2, THU2, '2027-01-05', '2027-01-07'].map(runs)).toEqual([1, 1, 1, 1, 0, 1]);
+  });
+  it('another time once goes along when the sport changes weekday', async () => {
+    const w = await week(MON);
+    await w.did(setSport(w.all(), { today: MON, weekday: 2, sport: 'run', on: true, time: '07:00' }));
+    for (const day of [TUE, TUE2]) await w.did(setSportTime(w.all(), { today: MON, day, key: 'sport:run', time: '09:00', scope: 'once' }));
+    await w.did(go(w, TUE, THU, { scope: 'weekly', key: dayPlan(w.all(), TUE, MON).items.find((i) => i.sport === 'run')!.key }));
+    const runs = (d: string) => dayPlan(w.all(), d, MON).items.filter((i) => i.sport === 'run').map((i) => i.time).join();
+    expect([TUE, THU, TUE2, THU2, '2027-01-07'].map(runs)).toEqual(['', '09:00', '', '09:00', '07:00']);
+  });
+  it('Monday\'s Pull done on Tuesday is not planned again when its weekday changes', async () => {
+    const w = await week(WED);
+    await w.train(TUE, 'push');
+    const r = go(w, MON, THU, { scope: 'weekly' });
+    expect(r).toMatchObject({ startsOn: THU2 });
+    await w.did(r);
+    expect([w.at(THU), w.at(THU2)]).toEqual(['wrestling', 'push + wrestling']);
+  });
+  it('wrestling trades days when both have the same workout', async () => {
+    const w = await week(MON);
+    await w.did(setWeek(w.all(), { today: MON, weekly: { 2: 'pull', 3: null, 4: 'pull' }, activities: { 2: ['wrestling'] } }));
+    await w.did(go(w, TUE, THU, { scope: 'weekly', clash: 'swap', key: 'sport:wrestling' }));
+    expect([w.at(TUE), w.at(THU)]).toEqual(['pull', 'pull + wrestling@17:00']);
+  });
+  it('of two runs on a day, the one done is the one nearest in time', async () => {
+    const w = await week(TUE);
+    await w.did(setSport(w.all(), { today: TUE, weekday: 2, sport: 'run', on: true, time: '18:00' }));
+    await w.did(addExtra(w.all(), { today: TUE, day: TUE, sport: 'run', time: '07:00' }));
+    await w.e.commit({ type: 't', label: 't', ops: [{ op: 'create', record: { id: 'r', kind: 'activity', type: 'run', durationSec: 1800, day: TUE, tz: 'Europe/Copenhagen', startAt: Date.parse(`${TUE}T07:20:00+01:00`) } as NewRecord }] });
+    expect(w.at(TUE)).toBe('wrestling@17:00 + run@18:00 + run@07:00 done');
+    // a run after midnight belongs to the evening, where the day starts at four
+    const v = await week(TUE);
+    await v.did(setSport(v.all(), { today: TUE, weekday: 2, sport: 'run', on: true, time: '08:00' }));
+    await v.did(addExtra(v.all(), { today: TUE, day: TUE, sport: 'run', time: '23:55' }));
+    await v.e.commit({ type: 't', label: 't', ops: [{ op: 'create', record: { id: 'settings', kind: 'settings', language: 'en', dayStartHour: 4, weekStart: 1, units: { weight: 'kg', distance: 'km', length: 'cm' }, restDefaultSec: 120, targets: {} } as NewRecord }, { op: 'create', record: { id: 'r', kind: 'activity', type: 'run', durationSec: 1800, day: TUE, tz: 'Europe/Copenhagen', startAt: Date.parse(`${WED}T00:05:00+01:00`) } as NewRecord }] });
+    expect(v.at(TUE)).toBe('wrestling@17:00 + run@08:00 + run@23:55 done');
+  });
+  it('a first time for a sport, the last routine deleted, and leaving a rotation change nothing that has been', async () => {
+    const w = await week(WED);
+    await w.did(setSport(w.all(), { today: WED, weekday: 1, sport: 'run', on: true }));
+    const v = await week(WED);
+    await put(v, 'plan', { sportTimes: {} });
+    await v.did(setSportTime(v.all(), { today: WED, day: TUE2, key: 'sport:wrestling', time: '18:00', scope: 'weekly' }));
+    expect([v.at(TUE), v.at(TUE2)]).toEqual(['wrestling notLogged', 'wrestling@18:00']);
+    await put(v, 'plan', { weekly: { 1: 'push' }, activities: {}, earlier: [] });
+    await v.did(deleteRoutine(v.all(), { today: WED, id: 'push' }));
+    expect(v.at(TUE)).toBe('rest');
+    const x = await week(TUE);
+    await x.did(setRotation(x.all(), { today: TUE, now: x.c.now(), order: ['push', 'pull'] }));
+    await x.train(TUE, 'push');
+    await x.did(setWeek(x.all(), { today: THU, weekly: { 1: 'legs' } }));
+    expect(routineFor(x.all(), TUE)?.id).toBe('push');
+  });
+  it('the next in a rotation follows the last one finished, not the last one begun', async () => {
+    const w = await week(TUE);
+    await w.did(setRotation(w.all(), { today: TUE, now: w.c.now(), order: ['push', 'pull', 'legs'] }));
+    const a = await w.train(TUE, 'push', false, '12:00');
+    await w.train(TUE, 'pull', true, '13:00');
+    await w.e.commit({ type: 't', label: 't', ops: finishSession(w.e.get<'session'>(a.id)!, Date.parse(`${TUE}T16:00:00+01:00`)) });
+    expect(nextInRotation(w.all())?.id).toBe('pull');
+  });
+  it('two done late answer for two planned, whichever way they pair up', async () => {
+    const w = await week(THU);
+    await put(w, 'plan', { weekly: { 1: 'pull', 5: 'pull' }, activities: {} });
+    await w.train('2026-12-20', 'pull');
+    await w.train(THU, 'pull');
+    const { open: left, done } = caughtUp(w.all(), THU);
+    expect([left.map((i) => i.day), done.map((x) => x.item.day).sort()]).toEqual([[], ['2026-12-18', MON]]);
+  });
+  it('a break inside a break: the sentence says when it is really over', async () => {
+    const w = await week(MON);
+    await w.did(pause(w.all(), { today: MON, from: MON, to: SUN, reason: 'holiday' }));
+    const r = pause(w.all(), { today: MON, from: WED, to: THU, reason: 'sick' });
+    expect(consequence(w.all(), r as Edit, MON)!.en).toBe('Nothing is planned from Wednesday until Monday 28 December');
+  });
+  it('a one-off made weekly is in its own week once, also when the first new day is in a break', async () => {
+    for (const what of [{ routineId: 'arms' }, { sport: 'run' as const }]) {
+      const w = await week(MON);
+      await w.did(addExtra(w.all(), { today: MON, day: TUE2, ...what }));
+      await w.did(pause(w.all(), { today: MON, from: SAT, to: SAT }));
+      const key = dayPlan(w.all(), TUE2, MON).items.find((i) => i.sport === 'run' || i.routine)!.key;
+      const r = go(w, TUE2, SAT, { scope: 'weekly', key });
+      expect(r).toMatchObject({ startsOn: '2027-01-02' });
+      await w.did(r);
+      const name = what.sport ?? 'arms';
+      expect([w.at(SAT), w.at(TUE2), w.at('2027-01-02')]).toEqual(['paused', 'wrestling@17:00', name]);
+    }
+  });
+  it('one of the same there already: that week stays, and it starts the week after', async () => {
+    const w = await week(MON);
+    for (const day of [TUE, SAT]) await w.did(setDay(w.all(), { today: MON, day, routineId: 'arms', scope: 'once' }));
+    const r = go(w, TUE, SAT, { scope: 'weekly' });
+    expect(r).toMatchObject({ startsOn: '2027-01-02' });
+    await w.did(r);
+    expect([w.at(TUE), w.at(SAT), w.at('2027-01-02')]).toEqual(['arms + wrestling@17:00', 'arms', 'arms']);
+  });
+  it('a later week\'s own version stays that week\'s when the workout becomes weekly', async () => {
+    const w = await week(MON);
+    await w.did(setDay(w.all(), { today: MON, day: TUE2, routineId: 'arms', scope: 'once' }));
+    await w.did(editRoutine(w.all(), { today: MON, id: 'arms', only: TUE2, edits: [{ do: 'set', itemId: 'i1', to: { workingSets: 1 } }] }));
+    await w.did(go(w, TUE2, SAT, { scope: 'weekly' }));
+    expect([SAT, TUE2, '2027-01-02'].map((d) => dayPlan(w.all(), d, MON).items.map((i) => i.routine?.items[0].workingSets ?? i.sport).join())).toEqual(['3', 'wrestling', '1']);
+  });
+  it('replacing a workout for good leaves a week whole that has the new one there by hand', async () => {
+    const w = await week(MON);
+    await w.did(addExtra(w.all(), { today: MON, day: FRI2, routineId: 'push' }));
+    await w.did(go(w, MON, FRI, { scope: 'weekly', clash: 'replace' }));
+    expect([w.at(MON), w.at(FRI), w.at(MON2), w.at(FRI2), w.at('2027-01-08')]).toEqual(['rest', 'push', 'push', 'legs + push', 'push']);
+  });
+  it('a break taken back shows the week as it was', async () => {
+    const w = await week(MON);
+    await w.did(pause(w.all(), { today: MON, from: TUE, to: TUE }));
+    await w.did(go(w, TUE2, SAT, { scope: 'weekly', key: 'sport:wrestling' }));
+    await w.did(resume(w.all(), { today: MON }));
+    expect([w.at(TUE), w.at(SAT), w.at(TUE2), w.at('2027-01-02')]).toEqual(['wrestling@17:00', 'rest', 'rest', 'wrestling@17:00']);
+  });
+  it('a sport new to the week and the workout it trades with start in the same week', async () => {
+    const w = await week(THU);
+    await w.did(setWeek(w.all(), { today: THU, weekly: { 2: 'arms', 3: null, 5: null }, activities: {} }));
+    await w.train(WED, 'arms');
+    await w.did(addExtra(w.all(), { today: THU, day: FRI, sport: 'run' }));
+    const r = go(w, FRI, TUE2, { scope: 'weekly', clash: 'swap', key: dayPlan(w.all(), FRI, THU).items[0].key });
+    expect(r).toMatchObject({ startsOn: TUE2 });
+    await w.did(r);
+    expect([w.at(FRI), w.at(TUE2), w.at(FRI2)]).toEqual(['run', 'run', 'arms']);
+  });
+  it('a time for one date does not become the usual one', async () => {
+    const w = await week(TUE);
+    await w.did(setSportTime(w.all(), { today: TUE, day: THU, key: 'sport:wrestling', time: '19:00', scope: 'once' }));
+    await w.did(go(w, THU, SAT, { scope: 'weekly', key: dayPlan(w.all(), THU, TUE).items[0].key }));
+    expect([w.at(SAT), w.at('2027-01-02')]).toEqual(['wrestling@19:00', 'wrestling']);
+  });
+  it('one that was done on another day has nothing left to move', async () => {
+    const w = await week(WED);
+    await w.train(TUE, 'push');
+    expect(why(go(w, MON, SAT))).toBe('done');
+    await w.sport(MON, 'wrestling');
+    expect(why(go(w, TUE, SAT, { key: 'sport:wrestling' }))).toBe('done');
+  });
+  it('Legs instead of Pull when today\'s Legs is done already is refused', async () => {
+    const w = await week(WED);
+    await w.did(addExtra(w.all(), { today: WED, day: WED, routineId: 'legs' }));
+    await w.train(WED, 'legs');
+    expect(why(doInstead(w.all(), { today: WED, day: WED, routineId: 'legs' }))).toBe('done');
+  });
+  it('a new usual time leaves today\'s run that is done as it was', async () => {
+    const w = await week(TUE);
+    await w.sport(TUE, 'wrestling');
+    await w.did(setSport(w.all(), { today: TUE, weekday: 2, sport: 'wrestling', on: true, time: '19:00' }));
+    expect([w.at(TUE), w.at(TUE2)]).toEqual(['wrestling@17:00 done', 'wrestling@19:00']);
+    const r = setSportTime(w.all(), { today: TUE, day: TUE2, key: 'sport:wrestling', time: '20:00', scope: 'weekly' });
+    expect(r).toMatchObject({ label: 'wrestling on Tuesdays at 20:00' });
+    await w.did(r);
+    expect([w.at(TUE), w.at(TUE2)]).toEqual(['wrestling@17:00 done', 'wrestling@20:00']);
+  });
+  it('older data: two workouts made for one day, and one from before the plan', async () => {
+    const w = await week(TUE, false);
+    const one = (id: string, on: string) => ({ op: 'create' as const, record: { id, kind: 'routine', name: id, items, oneOff: on } as NewRecord });
+    await w.e.commit({ type: 't', label: 't', ops: [one('a', WED), one('b', WED)] });
+    expect(w.at(WED)).toBe('a');
+    const x = await week(TUE, false);
+    await x.e.commit({ type: 't', label: 't', ops: [one('a', WED), one('b', WED)] });
+    await x.did(setSport(x.all(), { today: TUE, weekday: 5, sport: 'run', on: true }));
+    expect(x.at(WED)).toBe('a');
+    await w.did(skip(w.all(), { today: TUE, day: WED, key: 'main' }));
+    expect(w.at(WED)).toBe('none');
+    const v = await week(TUE, false);
+    await v.e.commit({ type: 't', label: 't', ops: [one('a', MON)] });
+    await v.did(setWeek(v.all(), { today: TUE, weekly: { 3: 'pull' }, activities: { 1: ['wrestling'] } }));
+    await put(v, 'plan', { earlier: null });
+    expect([v.at(MON), v.at(MON2)]).toEqual(['a notLogged', 'wrestling']);
+  });
+  it('trades across two weeks, then weekly ones: every session still once', async () => {
+    const w = await week(MON), today = MON;
+    const count = () => weekPlan(w.all(), MON, MON, 14).flatMap((d) => d.items.map((i) => i.routine?.id ?? i.sport!)).sort();
+    const was = count();
+    for (const step of [
+      () => swapDays(w.all(), { today, a: THU, b: FRI, scope: 'once' }), () => swapDays(w.all(), { today, a: MON2, b: THU, scope: 'once' }), () => swapDays(w.all(), { today, a: TUE, b: FRI2, scope: 'weekly' }),
+      () => go(w, TUE2, MON, { scope: 'weekly', clash: 'swap' }), () => go(w, MON2, MON, { clash: 'both' }),
+    ]) { const r = step(); if (r.ok) await w.did(r); expect(count()).toEqual(was); }
+  });
+  it('a make-up from last week made weekly lands on its new day', async () => {
+    const w = await week(MON);
+    await w.did(setDay(w.all(), { today: MON, day: WED, routineId: null, scope: 'once' }));
+    await w.did(go(w, '2026-12-16', THU));
+    await w.did(go(w, THU, SAT, { scope: 'weekly' }));
+    expect([w.at(WED), w.at(THU), w.at(SAT)]).toEqual(['rest', 'wrestling', 'pull']);
+  });
+  it('later weeks with one there by hand are not given a second by a new weekly one', async () => {
+    const w = await week(MON);
+    for (const day of [TUE, FRI2]) for (const x of [{ sport: 'run' as const, time: '07:00' }, { routineId: 'arms' }]) await w.did(addExtra(w.all(), { today: MON, day, ...x }));
+    const key = (what: string) => dayPlan(w.all(), TUE, MON).items.find((i) => (i.sport ?? i.routine!.id) === what)!.key;
+    await w.did(go(w, TUE, FRI, { scope: 'weekly', key: key('run') }));
+    await w.did(go(w, TUE, FRI, { scope: 'weekly', clash: 'replace', key: key('arms') }));
+    expect([w.at(TUE), w.at(FRI), w.at(FRI2), w.at('2027-01-08')]).toEqual(['wrestling@17:00', 'arms + run@07:00', 'legs + arms + run@07:00', 'arms + run@07:00']);
+  });
+  it('a week that can\'t trade its sport doesn\'t trade its workout either', async () => {
+    const w = await week(MON);
+    await w.did(addExtra(w.all(), { today: MON, day: WED2, sport: 'wrestling', time: '17:00' }));
+    await w.did(go(w, TUE, WED, { scope: 'weekly', clash: 'swap', key: 'sport:wrestling' }));
+    expect([w.at(TUE), w.at(WED), w.at(TUE2), w.at(WED2)]).toEqual(['pull', 'wrestling@17:00', 'wrestling@17:00', 'pull + wrestling@17:00']);
+  });
+  it('a run done today at that time keeps the weekly one from being today\'s too', async () => {
+    const w = await week(TUE);
+    await w.did(setSport(w.all(), { today: TUE, weekday: 6, sport: 'run', on: true, time: '08:00' }));
+    await w.did(addExtra(w.all(), { today: TUE, day: TUE, sport: 'run', time: '08:00' }));
+    await w.sport(TUE, 'run');
+    const r = go(w, SAT, TUE2, { scope: 'weekly', key: 'sport:run' });
+    expect(r).toMatchObject({ startsOn: TUE2 });
+    await w.did(r);
+    expect([w.at(TUE), w.at(SAT)]).toEqual(['wrestling@17:00 + run@08:00 done', 'run@08:00']);
+  });
+  it('a break taken back never shows one workout twice', async () => {
+    const w = await week(MON);
+    await w.did(addExtra(w.all(), { today: MON, day: THU2, routineId: 'pull' }));
+    await w.did(pause(w.all(), { today: MON, from: THU2, to: THU2 }));
+    await w.did(go(w, WED, THU, { scope: 'weekly' }));
+    await w.did(resume(w.all(), { today: MON, day: THU2 }));
+    expect([w.at(THU), w.at(WED2), w.at(THU2)]).toEqual(['pull + wrestling', 'pull', 'pull + wrestling']);
+  });
+  it('trading by way of a sport, or choosing what already stands beside, makes no second one', async () => {
+    const w = await week(MON);
+    await w.did(addExtra(w.all(), { today: MON, day: FRI, routineId: 'pull' }));
+    await w.did(addExtra(w.all(), { today: MON, day: FRI, sport: 'run' }));
+    expect(why(go(w, FRI, WED, { clash: 'swap', key: dayPlan(w.all(), FRI, MON).items.find((i) => i.sport)!.key }))).toBe('already');
+    await w.did(setDay(w.all(), { today: MON, day: FRI, routineId: 'pull', scope: 'once' }));
+    expect(w.at(FRI)).toBe('pull + run');
+    const v = await week(MON);
+    await v.did(addExtra(v.all(), { today: MON, day: FRI, routineId: 'pull' }));
+    await v.did(setDay(v.all(), { today: MON, day: FRI, routineId: 'pull', scope: 'weekly' }));
+    expect(v.at(FRI)).toBe('pull');
+  });
+  it('no lifting stays no lifting on a coming rotation day that had something set', async () => {
+    const w = await week(MON);
+    await w.did(setRotation(w.all(), { today: MON, now: w.c.now(), order: ['push', 'pull'] }));
+    await w.did(setDay(w.all(), { today: MON, day: WED, routineId: 'legs', scope: 'once' }));
+    await w.did(setDay(w.all(), { today: MON, day: WED, routineId: null, scope: 'once' }));
+    expect(brief(dayPlan(w.all(), WED, WED))).toBe('open');
+  });
+  it('a change to another day leaves a second workout planned for today alone', async () => {
+    const w = await week(MON);
+    await w.train(MON, 'push');
+    await w.did(addExtra(w.all(), { today: MON, day: MON, routineId: 'push' }));
+    await w.did(setDay(w.all(), { today: MON, day: THU, routineId: 'arms', scope: 'weekly' }));
+    expect(w.at(MON)).toBe('push done + push');
+  });
+  it('one done in the morning doesn\'t settle what is planned for later that day', async () => {
+    const w = await week(SAT);
+    await w.train(SAT, 'push');
+    const undo = await w.did(addExtra(w.all(), { today: SAT, day: SAT, routineId: 'legs' }));
+    expect(dayPlan(w.all(), SAT, SAT)).toMatchObject({ state: 'planned', items: [{ state: 'planned' }], unplanned: [expect.any(String)] });
+    await undo();
+    // nor one moved to today, nor a second of the same
+    await w.did(go(w, FRI2, SAT));
+    expect(w.at(SAT)).toBe('legs');
+    await w.did(addExtra(w.all(), { today: SAT, day: SAT, routineId: 'push' }));
+    expect(w.at(SAT)).toBe('legs + push');
+    await w.train(SAT, 'legs', true, '18:00');
+    expect(w.at(SAT)).toBe('legs done + push');
+  });
+  it('one done sooner this week stays done when its weekday changes', async () => {
+    const w = await week(THU);
+    await w.train(WED, 'pull');
+    await w.train(THU, 'legs');
+    const r = go(w, FRI, SUN, { scope: 'weekly' });
+    expect(r).toMatchObject({ startsOn: '2027-01-03' });
+    await w.did(r);
+    expect([w.at(FRI), w.at(SUN), w.at(FRI2), w.at('2027-01-03')]).toEqual(['legs', 'rest', 'rest', 'legs']);
+    // once is a choice for that day, so it still goes
+    expect(why(go(w, FRI, SAT))).toBe('ok');
+  });
+  it('a workout taken off its weekday for good takes the versions made for one day along', async () => {
+    const w = await week(TUE), own = () => editRoutine(w.all(), { today: TUE, id: 'legs', only: FRI2, edits: [{ do: 'set', itemId: 'i1', to: { workingSets: 5 } }] });
+    await w.did(own());
+    await w.did(addExtra(w.all(), { today: TUE, day: TUE, routineId: 'arms' }));
+    const back = await w.did(go(w, TUE, FRI, { scope: 'weekly', clash: 'replace' }));
+    expect([w.at(FRI), w.at(FRI2)]).toEqual(['arms', 'arms']);
+    await back();
+    await w.did(setDay(w.all(), { today: TUE, day: FRI, routineId: 'arms', scope: 'weekly' }));
+    expect([w.at(FRI), w.at(FRI2)]).toEqual(['arms', 'arms']);
+  });
+  it('a new weekly workout waits a week when its day was filled by hand', async () => {
+    const w = await week(MON);
+    await w.did(setDay(w.all(), { today: MON, day: SAT, routineId: 'push', scope: 'once' }));
+    await w.did(addExtra(w.all(), { today: MON, day: TUE, routineId: 'arms' }));
+    await w.did(go(w, TUE, SAT, { scope: 'weekly' }));
+    expect([w.at(TUE), w.at(SAT), w.at('2027-01-02')]).toEqual(['arms + wrestling@17:00', 'push', 'arms']);
+  });
+  it('two traded, one skipped: it isn\'t back when the other leaves', async () => {
+    for (const drop of ['skip', 'replace', 'set'] as const) for (const scope of ['once', 'weekly'] as const) {
+      const w = await week(MON), t = { today: MON };
+      await w.did(swapDays(w.all(), { ...t, a: WED2, b: FRI2, scope: 'once' }));
+      await w.did(drop === 'skip' ? skip(w.all(), { ...t, day: FRI2, key: 'main' }) : drop === 'set' ? setDay(w.all(), { ...t, day: FRI2, routineId: 'arms', scope: 'once' }) : go(w, MON2, FRI2, { clash: 'replace' }));
+      await w.did(scope === 'once' ? go(w, WED2, TUE2) : go(w, WED2, MON, { scope, clash: 'swap' }));
+      expect(weekPlan(w.all(), MON2, MON, 7).flatMap((d) => d.items.map((i) => i.routine?.id))).not.toContain('pull');
+    }
+  });
+  it('a deleted routine in a past day can\'t be planned again', async () => {
+    const w = await week(THU);
+    await w.did(deleteRoutine(w.all(), { today: THU, id: 'pull' }));
+    expect(why(go(w, WED, FRI, { clash: 'replace' }))).toBe('missing');
+    expect(w.at(FRI)).toBe('legs');
+  });
   it('a walk on a rest day leaves it a rest day', async () => {
     const w = await week(SAT);
     await w.sport(SAT, 'walk');
@@ -566,7 +947,8 @@ it('an import that brings a new week or rotation keeps what earlier weeks had', 
 });
 
 it('any run of changes keeps every session, skip and one-day change once, previews truthfully, and undoes back to the start', async () => {
-  const key = fc.constantFrom('main', 'sport:wrestling');
+  // which of the day's: its workout, its sport, or one beside them
+  const key = fc.constantFrom(0, 0, 1, 1, 2, 3);
   const day = fc.integer({ min: 0, max: 13 });
   const scope = fc.constantFrom('once' as const, 'weekly' as const);
   const step = fc.oneof(
@@ -575,6 +957,8 @@ it('any run of changes keeps every session, skip and one-day change once, previe
     { weight: 1, arbitrary: fc.record({ do: fc.constant('train' as const), day }) },
     { weight: 1, arbitrary: fc.record({ do: fc.constant('skip' as const), day, key }) },
     { weight: 1, arbitrary: fc.record({ do: fc.constant('edit' as const), day }) },
+    { weight: 2, arbitrary: fc.record({ do: fc.constant('add' as const), day, what: fc.constantFrom({ routineId: 'pull' }, { routineId: 'legs' }, { routineId: 'arms' }, { routineId: 'arms' }, { sport: 'run' as const, time: '07:00' }, { sport: 'run' as const, time: '07:00' }, { sport: 'wrestling' as const, time: '17:00' }, { sport: 'wrestling' as const, time: '19:00' }) }) },
+    { weight: 1, arbitrary: fc.record({ do: fc.constant('time' as const), day }) },
   );
   await fc.assert(fc.asyncProperty(fc.constantFrom(MON, TUE, THU, SUN), fc.array(step, { minLength: 1, maxLength: 6 }), async (today, steps) => {
     const w = await week(today);
@@ -583,24 +967,45 @@ it('any run of changes keeps every session, skip and one-day change once, previe
     const id = (i: PlannedItem) => i.sport ?? (i.routine!.basedOn ?? i.routine!.id);
     const planned = twoWeeks().map(id);
     let edited = 0;
+    /** what is added by itself and then made weekly */
+    const series: string[] = [];
     const undos: (() => Promise<void>)[] = [];
     for (const s of steps) {
       const on = dates[s.day];
       if (s.do === 'train') { if (undos.length) continue; const r = routineFor(w.all(), on); if (r && on <= today) await w.train(on, r.id); continue; }
-      const it = dayPlan(w.all(), on, today).items.find((i) => i.key === ('key' in s ? s.key : 'main'));
-      const r = s.do === 'move' ? move(w.all(), { today, day: on, key: s.key, to: dates[s.to], scope: s.scope, clash: s.scope === 'weekly' ? 'swap' : s.clash })
+      const its = dayPlan(w.all(), on, today).items;
+      const it = 'key' in s ? (s.key > 1 ? its[s.key] : its.find((i) => i.key === (s.key ? 'sport:wrestling' : 'main'))) : its.find((i) => (s.do === 'time' ? i.sport : i.key === 'main'));
+      const starts = 'key' in s && s.do === 'move' && s.scope === 'weekly' && !!it && (it.from === 'extra' || it.from === 'set' || (it.from === 'moved' && ['arms', 'run'].includes(id(it)) && !series.includes(id(it))));
+      if ('key' in s && (!it || (starts && (!['arms', 'run'].includes(id(it)) || series.includes(id(it)))))) continue;
+      const before = twoWeeks().map(id);
+      const r = s.do === 'move' ? move(w.all(), { today, day: on, key: it!.key, to: dates[s.to], scope: s.scope, clash: s.scope === 'weekly' ? 'swap' : s.clash })
         : s.do === 'swap' ? swapDays(w.all(), { today, a: on, b: dates[s.to], scope: s.scope })
-        : s.do === 'skip' ? skip(w.all(), { today, day: on, key: s.key })
+        : s.do === 'skip' ? skip(w.all(), { today, day: on, key: it!.key })
+        : s.do === 'add' ? addExtra(w.all(), { today, day: on, ...s.what })
+        : s.do === 'time' ? (it && !its.some((i) => i.sport && i.time === '19:00') ? setSportTime(w.all(), { today, day: on, key: it.key, time: '19:00', scope: 'once' }) : null)
         : it ? editRoutine(w.all(), { today, id: it.routine!.id, only: on, edits: [{ do: 'set', itemId: 'i1', to: { workingSets: 4 + undos.length } }] }) : null;
       if (!r?.ok) continue;
       undos.push(await w.did(r));
       if (s.do === 'skip') { planned.splice(planned.indexOf(id(it!)), 1); if (it!.onlyToday) edited--; }
       if (s.do === 'edit' && !it!.onlyToday) edited++;
+      if (s.do === 'add') planned.push(s.what.routineId ?? s.what.sport!);
+      // a trade of weekdays makes one that stood there by itself weekly too
+      const made = starts ? id(it!) : s.do === 'swap' && s.scope === 'weekly' && !series.includes('arms') && Object.values(w.plan().weekly).includes('arms') ? 'arms' : undefined;
+      if (made) {
+        const what = made, n = (xs: string[]) => xs.filter((x) => x === what).length;
+        series.push(what);
+        // every week has it from now on, and no week lost one it had
+        expect(n(twoWeeks().map(id))).toBeGreaterThanOrEqual(n(before));
+        planned.push(...Array<string>(n(twoWeeks().map(id)) - n(before)).fill(what));
+      }
       // four weeks from now everything still happens exactly once
-      expect(weekPlan(w.all(), '2027-01-18', today).flatMap((d) => d.items.map(id)).sort()).toEqual(['legs', 'pull', 'push', 'wrestling', 'wrestling']);
+      expect(weekPlan(w.all(), '2027-01-18', today).flatMap((d) => d.items.map(id)).sort()).toEqual([...series, 'legs', 'pull', 'push', 'wrestling', 'wrestling'].sort());
       // and in these two weeks nothing is lost, doubled, or back after it was skipped
       expect(twoWeeks().map(id).sort()).toEqual([...planned].sort());
       expect(twoWeeks().filter((i) => i.onlyToday)).toHaveLength(edited);
+      // never the same workout to do twice on a day, or one sport twice at the same time (one done and one more to do is fine)
+      const same = twoWeeks().filter((i) => i.state !== 'done').map((i) => `${i.day} ${id(i)} ${i.sport ? i.time : ''}`);
+      expect(same.filter((x, k) => same.indexOf(x) !== k)).toEqual([]);
     }
     for (const u of undos.reverse()) await u();
     w.e.close();
