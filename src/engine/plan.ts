@@ -4,7 +4,7 @@
  * one database transaction.
  */
 import { ENGINE_FIELDS, KINDS, SCHEMA, SOURCES, type AnyRecord, type Change, type Action, type Kind, type Settings, type Source } from './model';
-import { isDayKey } from './time';
+import { isClock, isDayKey } from './time';
 import { deepEqual } from './util';
 
 /** A record as a caller hands it in: the engine fills version, revision and bookkeeping times. */
@@ -57,8 +57,10 @@ const optional = (o: Record<string, unknown>, keys: string[], valid: (v: unknown
 function validGoal(v: unknown): boolean {
   return dictionary(v) && ['weight', 'lift', 'other'].includes(String(v.metric)) && isDayKey(v.startDate) &&
     optional(v, ['target', 'reps', 'start'], number) && optional(v, ['by', 'endedOn'], isDayKey) &&
-    optional(v, ['plan'], text) && (v.status === undefined || v.status === 'done' || v.status === 'dropped');
+    optional(v, ['plan'], text) && (v.status === undefined || v.status === 'done' || v.status === 'dropped') &&
+    (v.weekly === undefined || ['lifting', 'sport', 'any'].includes(String(v.weekly)));
 }
+const validFocus = (v: unknown) => dictionary(v) && isDayKey(v.week) && string(v.kind) && number(v.target) && optional(v, ['exerciseId', 'muscle', 'goalId'], string);
 
 function validCheckIn(v: unknown): boolean {
   return dictionary(v) && (v.after === 'workout' || v.after === 'wrestling') &&
@@ -66,6 +68,19 @@ function validCheckIn(v: unknown): boolean {
     optional(v, ['claimUntil'], number) && (v.nextStart === undefined || typeof v.nextStart === 'boolean') &&
     (v.excludeSessions === undefined || strings(v.excludeSessions)) &&
     (v.outcome === undefined || (dictionary(v.outcome) && text(v.outcome.text) && number(v.outcome.at)));
+}
+
+/** The plan's later fields (22 Dec): extra sessions, sports off or at a time, breaks, and the weeks before a change. */
+function validPlanDetails(o: Record<string, unknown>): boolean {
+  const list = (v: unknown, valid: (x: Record<string, unknown>) => boolean) => v === undefined || (Array.isArray(v) && v.every((x) => dictionary(x) && valid(x)));
+  const times = (v: unknown) => v === undefined || (dictionary(v) && Object.values(v).every((x) => dictionary(x) && Object.values(x).every(isClock)));
+  return (o.notTrained === undefined || (Array.isArray(o.notTrained) && o.notTrained.every(isDayKey))) &&
+    list(o.extras, (x) => string(x.id) && isDayKey(x.date) && (string(x.routineId) !== string(x.activity)) && optional(x, ['time'], isClock) && optional(x, ['originDate'], isDayKey)) &&
+    list(o.pauses, (x) => string(x.id) && isDayKey(x.from) && optional(x, ['to'], isDayKey) && optional(x, ['reason'], string)) &&
+    list(o.sportOff, (x) => isDayKey(x.date) && string(x.type)) &&
+    times(o.sportTimes) &&
+    list(o.earlier, (x) => isDayKey(x.until) && (x.mode === 'weekly' || x.mode === 'rotation') && dictionary(x.weekly) &&
+      Object.values(x.weekly).every((v) => v === null || string(v)) && dictionary(x.activities) && Object.values(x.activities).every(strings) && times(x.sportTimes));
 }
 
 /** Plain checks a record must pass before it is written (also used on restore and import). Returns the problem, or null. */
@@ -118,23 +133,25 @@ export function checkRecord(r: unknown): string | null {
     case 'routine':
       if (!string(o.name) || !Array.isArray(o.items) || !o.items.every((v) => dictionary(v) && string(v.id) && string(v.exerciseId) &&
         optional(v, ['warmupSets', 'workingSets', 'repMin', 'repMax', 'restSec', 'targetDurationSec', 'targetDistanceM'], number) &&
-        optional(v, ['note', 'supersetGroup'], text))) return 'bad routine';
+        optional(v, ['note', 'supersetGroup'], text)) || !optional(o, ['basedOn'], string)) return 'bad routine';
       break;
     case 'plan':
       if (!dictionary(o.weekly) || !Object.values(o.weekly).every((v) => v === null || string(v)) ||
-        !dictionary(o.rotation) || !strings(o.rotation.order) || !optional(o.rotation, ['pointer', 'perWeek'], number) || !strings(o.cleared) ||
+        !dictionary(o.rotation) || !strings(o.rotation.order) || !optional(o.rotation, ['pointer', 'perWeek', 'since'], number) || !strings(o.cleared) ||
         !dictionary(o.activities) || !Object.values(o.activities).every(strings) || !Array.isArray(o.overrides) ||
         !o.overrides.every((v) => dictionary(v) && isDayKey(v.date) && string(v.routineId) && optional(v, ['originDate'], isDayKey))) return 'bad plan';
+      if (!validPlanDetails(o)) return 'bad plan';
       break;
     case 'memory':
       if (!string(o.text) || !isDayKey(o.validFrom) || !number(o.lastSeen) ||
         (o.exerciseIds !== undefined && !strings(o.exerciseIds)) || !optional(o, ['reviewAt', 'validUntil'], isDayKey) ||
         (o.was !== undefined && !(Array.isArray(o.was) && o.was.every((v) => dictionary(v) && text(v.text) && number(v.at)))) ||
-        (o.goal !== undefined && !validGoal(o.goal))) return 'bad memory note';
+        (o.goal !== undefined && !validGoal(o.goal)) || (o.focus !== undefined && !validFocus(o.focus))) return 'bad memory note';
       break;
     case 'settings':
       if ((o.body !== undefined && !(dictionary(o.body) && optional(o.body, ['birthYear', 'heightCm', 'goalWeightKg'], number) && optional(o.body, ['sex'], string))) ||
-        !dictionary(o.units) || !optional(o.units, ['weight', 'distance', 'length'], text) || !numbers(o.targets) || !number(o.dayStartHour) || !number(o.weekStart) || (o.name !== undefined && typeof o.name !== 'string')) return 'bad settings';
+        !dictionary(o.units) || !optional(o.units, ['weight', 'distance', 'length'], text) || !numbers(o.targets) || !number(o.dayStartHour) || !number(o.weekStart) || (o.name !== undefined && typeof o.name !== 'string') ||
+        (o.weightSteps !== undefined && !(numbers(o.weightSteps) && Object.values(o.weightSteps as object).every((n) => n > 0)))) return 'bad settings';
       break;
     case 'coachItem': if (!string(o.stage) || typeof o.text !== 'string' || (o.checkIn !== undefined && !validCheckIn(o.checkIn))) return 'bad coach item'; break;
     case 'water': if (!number(o.ml)) return 'bad water amount'; break;

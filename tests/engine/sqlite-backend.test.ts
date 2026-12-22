@@ -38,4 +38,6 @@ await import('../app/store.test');
 await import('./history-reads.test');
 await import('./log.test');
 await import('./log-workout.test');
+await import('./week.test');
+await import('./routines.test');
 await import('../contracts/record.test');

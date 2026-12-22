@@ -211,7 +211,7 @@ export interface DayLoad { onDay: string[]; dayBefore: string[]; dayAfter: strin
 function loadOn(s: FactSheet, day: string): string[] {
   const p = s.training.plan;
   if (p.note) return []; // a rotation plan has no fixed week
-  const sport = (Object.entries(p.sportDays).find(([name]) => DAYS.indexOf(name) === weekdayOf(day))?.[1] ?? []).filter((t) => !EASY.has(t));
+  const sport = (p.sportOn?.[day] ?? Object.entries(p.sportDays).find(([name]) => DAYS.indexOf(name) === weekdayOf(day))?.[1] ?? []).filter((t) => !EASY.has(t));
   const gap = diffDays(day, s.now.day);
   let lifts: string[];
   if (gap === 0) lifts = p.today ? [p.today] : [];

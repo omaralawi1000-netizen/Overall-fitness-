@@ -91,6 +91,11 @@ re-syncs and hands out new ids, so a later backup can be matched to what is alre
 **`routine`** and **`plan`**: the plan. A routine is `{ name, items: [{ id, exerciseId, warmupSets, workingSets, repMin,
 repMax, restSec, supersetGroup?, note? }] }`. The plan is one record (`id: plan`) with the weekly days, rotation, one-off
 moves and sport days (old Aven's `Schedule`). A multi-step plan edit is one action, so it lands whole or not at all.
+Added 22 Dec, all optional, so older data reads as before (rules in `docs/week.md`): on a routine `basedOn` (a one-day copy,
+with `oneOff`, of that routine); on the plan `extras` (`{ id, date, routineId | activity, time?, originDate? }`, a session
+on one date beside the planned one, or a sport moved there), `sportOff` (`{ date, type }`), `sportTimes` (weekday → sport →
+"17:00"), `pauses` (`{ id, from, to?, reason? }`), `notTrained` (days they said they didn't train), `earlier` (the repeating
+week and its sport times as they were up to a day) and `rotation.since` (`pointer` is the next one as of then).
 
 ### Food and body
 **`food`**: one logged food.
@@ -137,8 +142,10 @@ arm, thigh, neck), `cm` (+ `entered` when typed in inches). All three: `dateOnly
 - `validFrom` (day), `validUntil?` (day; temporary things end by themselves), `lastSeen` (when it was last confirmed
   by data or by the person), `reviewAt?`.
 - `origin`: `said` (they told it), `agreed` (they said yes to it), `learned` (computed from data, shown apart).
-- `exerciseIds?` (a sore shoulder shows next to the lifts it touches), `goal?` (numbers and pace, old Aven's `GoalPlan`),
-  `was?` (earlier wordings, newest first).
+- `exerciseIds?` (a sore shoulder shows next to the lifts it touches), `goal?` (numbers and pace, old Aven's `GoalPlan`;
+  `weekly?` = the target is so many sessions a week: `lifting`, `sport` or `any`), `focus?` (one thing picked in the weekly
+  review for the week that starts on `week`: `kind`, `target`, and the lift, muscle or goal it is about; see
+  `docs/progress-numbers.md`), `was?` (earlier wordings, newest first).
 
 **`coachItem`**: one thing on the Coach's ladder. `stage`: `observation` → `recommendation` → `proposal` → `accepted`
 or `undone` (plus `dismissed` and `expired`, so silence and "no" are learned from too). `text`, `builtFrom` (the facts
