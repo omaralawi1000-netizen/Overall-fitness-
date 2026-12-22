@@ -278,6 +278,12 @@ describe('moving the start of the day', () => {
     expect(sessionDay(e.get('p') as Session, 0)).toBe('2026-12-14');
   });
 
+  it('leaves a workout that has not started on the day it is planned for', async () => {
+    const { e } = await fresh();
+    await put(e, { op: 'create', record: { id: 'p', kind: 'session', at: at('2026-12-22T10:00:00'), day: '2026-12-24', plannedDay: '2026-12-24', name: 'Legs', state: 'planned', events: [], pausedMs: 0 } as NewRecord });
+    expect(sessionDay(e.get('p') as Session)).toBe('2026-12-24');
+  });
+
   it('moves a workout started tonight even when it was made earlier', async () => {
     const { e } = await fresh({ c: night() });
     await put(e, { op: 'create', record: { id: 'w', kind: 'session', at: at('2026-11-02T14:00:00'), startedAt: at('2026-11-03T00:30:00'), day: '2026-11-03', name: 'Push', state: 'active', events: [], pausedMs: 0 } as NewRecord });
