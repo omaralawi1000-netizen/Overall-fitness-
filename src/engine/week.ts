@@ -260,7 +260,8 @@ function dayOf(l: Look, day: string, today: string, plan = l.plan): DayPlan {
   for (const i of lifts) take(i, began.find((s) => free(s) && (s.routineId === i.routine!.id || s.routineId === baseId(i.routine!))), (s) => (s.state === 'active' || s.state === 'paused' ? 'now' : 'done'));
   for (const i of lifts) if (i.state === 'planned') take(i, began.find(free), () => 'instead');
   const tick = (i: PlannedItem, a: Activity | undefined) => { if (a && i.state === 'planned' && sports.includes(a)) { sports.splice(sports.indexOf(a), 1); i.state = 'done'; i.by = a.id; } };
-  // of two runs on one day, the one nearest in time to the one that was done
+  for (const i of items) if (i.sport) tick(i, sports.find((a) => a.type === i.sport && a.plannedAs === occurrenceId(i)));
+  // of two runs on one day they didn't pick from, the one nearest in time to the one that was done
   const into = (h: number, min: number) => ((h - l.dayStart + 24) % 24) * 60 + min;
   const minutes = (a: Activity) => { const c = wallClock(a.startAt!, a.tz); return into(c.h, c.min); };
   for (const { i, a } of items.flatMap((i) => (i.sport && i.time ? sports.filter((a) => free(a) && a.type === i.sport && a.startAt !== undefined).map((a) => ({ i, a, gap: Math.abs(minutes(a) - into(Number(i.time!.slice(0, 2)), Number(i.time!.slice(3)))) })) : [])).sort((x, y) => x.gap - y.gap)) tick(i, a);

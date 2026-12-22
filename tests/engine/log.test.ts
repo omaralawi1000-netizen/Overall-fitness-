@@ -314,6 +314,18 @@ describe('sport', () => {
     const s = await save(e, logWorkout(ctx(e, NOW), { routineId: 'copy' }));
     expect(get<Session>(e, s.id).routineId).toBe('push');
   });
+  it('of two runs planned on one day, the one tapped is done, with no time said (Codex, PR #199)', async () => {
+    const { e } = await at();
+    await e.commit({ type: 't', label: 't', ops: [{ op: 'create', record: { id: 'plan', kind: 'plan', mode: 'weekly', weekly: {}, rotation: { order: [], pointer: 0, perWeek: 3 }, overrides: [], cleared: [], activities: { 1: ['run'] }, sportTimes: { 1: { run: '08:00' } },
+      extras: [{ id: 'x1', date: '2026-12-21', activity: 'run', time: '18:00' }] } as unknown as NewRecord }] });
+    const [, evening] = plannedPractices(e.allRecords(), '2026-12-21');
+    expect(evening.id).toBe('activity:2026-12-21:run:x1');
+    const s = await save(e, logPractice(ctx(e, NOW), evening.id));
+    expect(plannedPractices(e.allRecords(), '2026-12-21').map((p) => p.loggedId)).toEqual([undefined, s.id]);
+    // changed to another sport, it is no longer that run
+    await save(e, fixActivity(ctx(e, NOW), s.id, { type: 'walk' }));
+    expect(plannedPractices(e.allRecords(), '2026-12-21').map((p) => p.loggedId)).toEqual([undefined, undefined]);
+  });
   it('one tap logs the practice the home shows', async () => {
     const { e } = await at();
     await e.commit({ type: 't', label: 't', ops: [{ op: 'create', record: { id: 'plan', kind: 'plan', mode: 'weekly', weekly: {}, rotation: { order: [], pointer: 0, perWeek: 3 }, overrides: [], cleared: [], activities: { 1: ['wrestling'] } } as unknown as NewRecord },

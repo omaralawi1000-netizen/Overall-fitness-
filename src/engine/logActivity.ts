@@ -35,7 +35,7 @@ export interface ActivityDetails {
 
 const LIMITS = { minutes: [1, 1440], rounds: [1, 100], intensity: [1, 3], kcal: [1, 20_000], avgHr: [25, 250], maxHr: [25, 250] } as const;
 const WHOLE = ['rounds', 'intensity'];
-const DETAILS = ['name', 'durationSec', 'distanceM', 'rounds', 'intensity', 'kcal', 'avgHr', 'maxHr'] as const;
+const DETAILS = ['name', 'durationSec', 'distanceM', 'rounds', 'intensity', 'kcal', 'avgHr', 'maxHr', 'plannedAs'] as const;
 
 /** The details as record fields: null = take it off, absent = not said. */
 function fields(c: LogCtx, o: ActivityDetails): { set: Record<string, unknown> } | Refused {
@@ -67,7 +67,7 @@ const said = (c: LogCtx, a: Pick<Activity, 'type' | 'name' | 'durationSec' | 'di
 };
 
 /** Log a practice, a run or any other sport. */
-export function logActivity(c: LogCtx, o: ActivityDetails & { type: ActivityType; when?: When } & Once): Logged {
+export function logActivity(c: LogCtx, o: ActivityDetails & { type: ActivityType; when?: When; plannedAs?: string } & Once): Logged {
   const f = fields(c, o);
   if ('why' in f) return f;
   const known = Object.fromEntries(Object.entries(f.set).filter(([, v]) => v !== null)) as Partial<Activity>;
@@ -77,7 +77,7 @@ export function logActivity(c: LogCtx, o: ActivityDetails & { type: ActivityType
   // they said when it began: it has to be over by now
   if (m.known === 'clock' && m.at + (known.durationSec ?? 0) * 1000 > c.now) return no('future');
   const id = `ac${o.key ?? newId()}`;
-  const record = { id, kind: 'activity', type: o.type, at: m.at, tz: c.tz, day: m.day, ...(m.known === 'clock' ? { startAt: m.at } : {}), ...known } as NewRecord;
+  const record = { id, kind: 'activity', type: o.type, at: m.at, tz: c.tz, day: m.day, ...(m.known === 'clock' ? { startAt: m.at } : {}), ...(o.plannedAs ? { plannedAs: o.plannedAs } : {}), ...known } as NewRecord;
   return { ok: true, id, action: { id: `log.${id}`, type: 'activity.log', label: `${words(c)('Logged', 'Loggede')} ${said(c, record as Activity)}`, ops: [{ op: 'create', record }] } };
 }
 
@@ -156,5 +156,5 @@ export function logPractice(c: LogCtx, practiceId: string, o: ActivityDetails & 
   const m = /^activity:(\d{4}-\d{2}-\d{2}):([a-z]+)(?::.+)?$/.exec(practiceId);
   if (!m || !Object.hasOwn(ACTIVITY_NAMES, m[2])) return no('missing');
   const { start, ...rest } = o;
-  return logActivity(c, { ...rest, type: m[2] as ActivityType, when: { day: m[1], ...(start ? { start } : {}) } });
+  return logActivity(c, { ...rest, type: m[2] as ActivityType, plannedAs: practiceId, when: { day: m[1], ...(start ? { start } : {}) } });
 }

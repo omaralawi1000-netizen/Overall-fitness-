@@ -57,6 +57,25 @@ describe('a correction changes the entry, on the phone and with no key', () => {
     expect(c.asked()).toBe(0);
   });
 
+  for (const [first, then, kg] of [
+    ['I weigh 180 lb', ['no, 179', 'no, 178'], [81.2, 80.7]], ['I weigh 180 pounds', ['no, 179', 'wait, 81.5 kg', 'no, 81.2'], [81.2, 81.5, 81.2]],
+  ] as const) it(`the unit stays through several corrections: ${[first, ...then].join(' → ')} (Codex, PR #199)`, async () => {
+    const c = await chat();
+    await c.tell(first);
+    for (const [i, t] of then.entries()) { await c.tell(t); expect(c.kg()).toEqual([kg[i]]); }
+    expect(c.asked()).toBe(0);
+  });
+  it('and glasses stay glasses: "two glasses of water", "no, 3", "no, 4"', async () => {
+    const c = await chat();
+    for (const t of ['two glasses of water', 'no, 3', 'no, 4']) await c.tell(t);
+    expect(c.ml()).toEqual([1000]);
+  });
+  it.each([[['ran 3 miles', 'no, 4', 'no, 5'], 8047], [['ran 5 km', 'no, 6', 'no, 7'], 7000], [['swam 1500 meters', 'no, 2000'], 2000]] as const)('a distance keeps its unit: %j', async (said, m) => {
+    const c = await chat();
+    for (const t of said) await c.tell(t);
+    expect((c.f.e.all('activity') as unknown as { distanceM: number }[]).map((a) => a.distanceM)).toEqual([m]);
+  });
+
   it('food: "no, 2 blinis", "nej, 2", and the eaten figures follow', async () => {
     for (const then of ['no, 2 blinis', 'no, 2', 'nope, two of them', 'actually it was 2 blinis', 'nej, to']) {
       const c = await chat();

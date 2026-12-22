@@ -130,6 +130,14 @@ describe('progression (ported from old Aven suggestProgression)', () => {
     const s = suggest(exerciseInfo('pull-up', []), performances(g.all(), 'pull-up'), { min: 8, max: 12 });
     expect(s.sets.map((x) => x.reps)).toEqual([9, 7]);
   });
+  it('assisted: a newer log with only the reps does not lose the known help (Codex, PR #199)', async () => {
+    const g = await gym();
+    await g.workout({ ex: { 'assisted-pull-up': [[40, 8]] } });
+    const id = await g.workout({ ex: { 'assisted-pull-up': [[40, 9]] } });
+    const [set] = setsOf(g.all(), id)[0].sets;
+    await g.put([{ op: 'update', id: set.id, set: { done: { reps: 9, at: set.done!.at } } }]);
+    expect(suggest(exerciseInfo('assisted-pull-up', []), performances(g.all(), 'assisted-pull-up'), { min: 8, max: 12 }).sets).toEqual([{ reps: 9, kg: 40 }]);
+  });
 });
 
 describe('starting a routine', () => {

@@ -133,19 +133,28 @@ function reweigh(entry: FoodLog, body: string): Extract<Proposal, { name: 'fix_f
   }
 }
 
+/** The unit he gave this entry, through a chain of corrections: "180 lb", "no, 179", "no, 178" is pounds all the way.
+ * `before` is what he said, newest first; the message before the first correction is the log itself. */
+function unitSaid(before: readonly string[], unit: RegExp): string | undefined {
+  for (const text of before) {
+    const found = unit.exec(text)?.[1];
+    if (found || !corrected(text)) return found;
+  }
+}
+
 /** "no, 250" takes the unit of what was said before: "2 glasses of water" then "no, 3" is three glasses. */
-function water(body: string, before: string): number | undefined {
+function water(body: string, before: readonly string[]): number | undefined {
   const plain = body.replace(/\s*(?:(?:of|af)\s+)?(?:water|vand)$/iu, '').trim();
-  const unit = /(?<![\p{L}])(ml|cl|dl|l|lit(?:er|re)s?|glass(?:es)?|glas|bottles?|flasker?)(?![\p{L}])/iu.exec(before)?.[1];
+  const unit = unitSaid(before, /(?<![\p{L}])(ml|cl|dl|l|lit(?:er|re)s?|glass(?:es)?|glas|bottles?|flasker?)(?![\p{L}])/iu);
   const read = readWater(`${plain} water`) ?? (/^[\d.,]+$/u.test(plain) || plain.toLowerCase() in NUMBER_WORDS ? readWater(`${plain} ${unit ?? 'ml'} water`) : null);
   return read && 'ml' in read ? Math.round(read.ml) : undefined;
 }
 
 type Practice = NonNullable<Extract<Proposal, { name: 'fix_log' }>['practice']>;
 /** "no, 60 minutes", "nej, det var 4 km", "no, it was football": what was said about the practice, and nothing else. */
-function practice(entry: Activity, body: string, lang: 'en' | 'da'): Practice | undefined {
+function practice(entry: Activity, body: string, before: readonly string[], lang: 'en' | 'da'): Practice | undefined {
   // a bare number is in the one unit the entry has
-  const unit = !/^\d+(?:[.,]\d+)?$/u.test(body) ? '' : entry.durationSec && !entry.distanceM ? ' min' : entry.distanceM && !entry.durationSec ? ' km' : undefined;
+  const unit = !/^\d+(?:[.,]\d+)?$/u.test(body) ? '' : entry.durationSec && !entry.distanceM ? ' min' : entry.distanceM && !entry.durationSec ? ` ${unitSaid(before, /(?<!\p{L})(km|k|kilomet(?:er|re)s?|met(?:er|re)s?|mi|miles?)(?!\p{L})/iu) ?? 'km'}` : undefined;
   if (unit === undefined) return;
   const own = readSport(`did ${body}`, lang);
   const read = own ?? readSport(`did wrestling ${body}${unit}`, lang);
@@ -156,8 +165,8 @@ function practice(entry: Activity, body: string, lang: 'en' | 'da'): Practice | 
   return own || Object.keys(said).length ? said : undefined;
 }
 
-/** A plain correction of what was just logged, read on the phone. Undefined when it is anything else. */
-export function correctionReply(e: Engine, actionIds: readonly string[] | undefined, before: string, text: string, today: string, lang: 'en' | 'da'): ModelReply | undefined {
+/** A plain correction of what was just logged, read on the phone; `before` is what he said earlier, newest first. Undefined when it is anything else. */
+export function correctionReply(e: Engine, actionIds: readonly string[] | undefined, before: readonly string[], text: string, today: string, lang: 'en' | 'da'): ModelReply | undefined {
   const last = justLogged(e, actionIds);
   if (!last.length) return;
   const read = corrected(text);
@@ -198,7 +207,7 @@ export function correctionReply(e: Engine, actionIds: readonly string[] | undefi
     if (ml !== undefined) return already(drinks[0], ml, drinks[0].ml) ?? done([{ name: 'fix_log', entryId: drinks[0].id, amount: ml, ...on }]);
   }
   if (practices.length === 1 && last.length === 1) {
-    const said = practice(practices[0], body, lang);
+    const said = practice(practices[0], body, before, lang);
     if (said) {
       const p = practices[0], { type, minutes: m, distance: d, rounds: n, intensity: f } = said;
       const same = (!day || day === p.day) && !type && (!m || m * 60 === p.durationSec) && (!d || Math.round(displayToM(d.value, d.unit ?? 'km')) === p.distanceM) && (!n || n === p.rounds) && (!f || f === p.intensity);
@@ -207,7 +216,8 @@ export function correctionReply(e: Engine, actionIds: readonly string[] | undefi
   }
   if (weights.length === 1 && last.length === 1) {
     const plain = body.replace(/^(?:my |min )?(?:body ?)?(?:weight|vægt)\s+/iu, '');
-    const kg = readBodyweight(`weight ${plain}${/^[\d.,]+$/u.test(plain) && /(?<![\p{L}])(?:lbs?|pounds?)(?![\p{L}])/iu.test(before) ? ' lb' : ''}`);
+    const unit = /^[\d.,]+$/u.test(plain) ? unitSaid(before, /(?<![\p{L}])(kg|kilos?|lbs?|pounds?)(?![\p{L}])/iu) : undefined;
+    const kg = readBodyweight(`weight ${plain}${unit ? ` ${unit}` : ''}`);
     if (kg && 'kg' in kg) {
       const amount = Math.round(kg.kg * 10) / 10;
       return already(weights[0], amount, weights[0].kg) ?? done([{ name: 'fix_log', entryId: weights[0].id, amount, ...on }]);

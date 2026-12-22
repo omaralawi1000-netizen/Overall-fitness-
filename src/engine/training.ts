@@ -151,7 +151,7 @@ const fullEnough = (p: Performance) => { const done = p.sets.filter(countable).l
 /** Does it say what was lifted, held or covered in the first working set? */
 const tells = (t: LogType, p: Performance) => {
   const d = p.sets.find(countable)!.done!;
-  return t === 'duration' ? d.durationSec !== undefined : t === 'distance' ? d.distanceM !== undefined : d.reps !== undefined && (t !== 'weightReps' || d.kg !== undefined);
+  return t === 'duration' ? d.durationSec !== undefined : t === 'distance' ? d.distanceM !== undefined : d.reps !== undefined && ((t !== 'weightReps' && t !== 'assisted') || d.kg !== undefined);
 };
 const same = (a?: number, b?: number) => Math.abs((a ?? 0) - (b ?? 0)) < 1e-6;
 const round = (kg: number) => Math.round(kg * 1000) / 1000;

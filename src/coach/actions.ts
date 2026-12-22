@@ -444,7 +444,10 @@ export function check(p: Proposal, mode: Mode, o: { records: AnyRecord[]; now: n
       if (!(fromOverride?.originDate && fromOverride.originDate !== p.from)) cleared = [...cleared, p.from];
       overrides = [...overrides, { date: p.to, routineId: moving, originDate: fromOverride?.originDate ?? p.from }];
       const label = `${da ? 'flyttede' : 'moved'} ${name} ${dayName(p.from, da)} → ${dayName(p.to, da)}${replaced ? ` (${da ? 'i stedet for' : 'instead of'} ${routines.get(replaced) ?? replaced})` : ''}`;
-      return ok(mode === 'proposal' || !!replaced, label, [{ op: 'update', id: plan.id, ifRev: plan.rev, set: { overrides, cleared } }], planScope(plan, [p.from, p.to]));
+      // a one-day version goes along, so it can still be put back to the usual one (Codex, PR #199)
+      const copy = o.records.find((r): r is Routine => r.kind === 'routine' && r.id === moving && !!r.oneOff);
+      return ok(mode === 'proposal' || !!replaced, label, [{ op: 'update', id: plan.id, ifRev: plan.rev, set: { overrides, cleared } },
+        ...(copy ? [{ op: 'update' as const, id: copy.id, ifRev: copy.rev, set: { oneOff: p.to } }] : [])], planScope(plan, [p.from, p.to]));
     }
     case 'skip_sessions': {
       const plan = o.records.find((r): r is Plan => r.kind === 'plan' && !r.deleted);
