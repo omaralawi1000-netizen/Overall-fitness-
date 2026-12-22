@@ -171,6 +171,20 @@ At rest it is the same screen. Values: `aven2/home-rises-max-2026-12-22/` (`src/
   a meal that is due or a running workout comes first; with no routines at all it says "Workout" and Choose.
 - **Calories left** take the big number's place once the day's protein is reached. Never both at once, no second number.
 
+### 0.13 Widgets on a swipe up (moving sketch, his verdict is open)
+Values: `aven2/home-swipe-up-2026-12-22/src/widgets.js`. Home only.
+- **Rest is untouched.** Nothing on Home shows that they exist, except one sentence and a small tug of the glass the first time.
+- **One piece of glass.** The pill stretches 1:1 with the finger and parts once there is room below it (at about two
+  thirds of the way, with a small buzz). On the way down it joins before the lower two get thin. It never tears.
+- **A thing appears only when it has room.** Name and value come together; bars and line unfold in the space between them.
+- **A page grows out of its widget**, sideways first and then up, so its outline never gets steps. The bars, the line
+  and the five training figures travel into the page; nothing is swapped. Closing runs the same way back.
+- **The number stays sharp.** The land goes soft from the bottom up behind the widgets. The number is lifted onto the
+  glass edge when the glass would cover it, and sinks behind a page.
+- **Every gesture has a plain way too:** the Home tab opens and closes them, a page has an x, and what can be held is said once.
+- **At most three, and none repeats the big number.** Your week always stays; the two small ones can be sleep, weight,
+  calories, steps or cardio, never the same one twice.
+
 ## 1. The idea
 His place is the screen. On the home, one story at a time is told by at most three things: a line at the top left (the
 why), one number standing in the place behind the skyline, and one pill at the bottom (the thing to do). Each comes only

@@ -75,12 +75,19 @@ Asked whether design threads should keep using it, Omar said: "No, delete that."
 
 ## Entries
 
-### 22 Dec 2026, 20:22: widgets when he swipes up on Home: DRAWN, HIS ANSWER IS OPEN
+### 22 Dec 2026, 21:39: the widgets on a swipe up, MOVING: HE ASKED FOR IT, NO VERDICT ON THE RESULT YET
+Omar, on the second drawing: "What do you think of the idea itself? Oh my god, bruh. We can always swap the widgets. Okay, make it move. But remember, I want it to be excellent animation so I don't feel like it's bad. Okay? Please."
+That is a yes to a moving sketch in a copy. It is not a yes to the look and not a yes to building it in the app.
+Built: Home at rest is the same picture as "Aven home 3", pixel for pixel. The glass of the pill follows his finger up and parts into three. A tapped widget grows into its page and comes home the same way. A held one slides sideways to show calories, steps or cardio instead. How it moves: `docs/DESIGN.md` 0.13.
+GPT (Astra, high), first look: 8.8 (at rest 9.5, pages 9, swipe 9, page opening 8.5, swap 8, clear for a normal person 8). Fixed after it: holding a widget is now said once in words, a value and its name come together, the week's words come sooner, a label that touched the weight line is gone.
+Page (private): https://claude.ai/artifact/R2zwJKwNNSYrMZpeXKBXma. Files: shared folder `aven2/home-swipe-up-2026-12-22/`.
+
+### 22 Dec 2026, 20:22: widgets when he swipes up on Home: DRAWN, then "make it move" (entry above)
 Omar: "Don't you think it should be like bars? I don't know what it's called. Like widgets on the home screen when I swipe up, at least. I don't know how it just looks a little cluttered, especially it for the home screen. I'm just asking you."
 It is about Home only; don't apply it to other screens. Which version looked cluttered to him isn't known yet. In every version so far a swipe up does nothing.
 Drawn: the first view unchanged; on a swipe up the pill grows into three widgets (his week with the training figures he likes, last night's sleep as his place at night, weight as one line). At most four, and none may repeat the number or the sentence. Sent with a yes / no / "something else is cluttered" question. Files: shared folder `aven2/home-widgets-2026-12-22/`.
 21:23, on the first drawing: "Would the widgets always be like this, or should I swipe up?... I'm very confused, and I don't like that widget. It doesn't really show anything... we can always swap the widgets, I guess. But that sleep widget, I don't like that... should there be like gradient blur, or what should there be? Also, like, how should it interact? I don't really know."
-Second drawing, his answer open: the photo in the sleep widget is gone, it shows the last seven nights as bars. Claude's answer to his questions, not his yet: Home always opens calm, the widgets come only on a swipe up and follow the finger, the same three every time, hold one to swap it, tap = its page, swipe down closes; in the morning the big number already is his sleep; the background goes from sharp to soft behind them.
+Second drawing: the photo in the sleep widget is gone, it shows the last seven nights as bars. Claude's answer to his questions, not his yet: Home always opens calm, the widgets come only on a swipe up and follow the finger, the same three every time, hold one to swap it, tap = its page, swipe down closes; in the morning the big number already is his sleep; the background goes from sharp to soft behind them.
 Lesson: a widget has to show something he can read, a pretty picture is not enough.
 
 ### 22 Dec 2026, evening: "Aven home 3", the same home made lighter and cleaner: NO VERDICT YET
