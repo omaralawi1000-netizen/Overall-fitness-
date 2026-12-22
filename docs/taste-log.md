@@ -69,6 +69,15 @@ Asked whether design threads should keep using it, Omar said: "No, delete that."
 
 ## Entries
 
+### 22 Dec 2026 · Food: the glass that fills with your day, too unusual; three familiar layouts instead
+A moving sketch where the day's food falls into a tall glass over his live place (GPT 7.6 and 7.3). His words, 14:05: "the food screen is like, it's very unique and,
+you know, it's fine and it's like, I was like impressed with the animations and everything, but it's like too far off from, too far off from something you would expect ...
+A normal person can understand ... Still be good and have amazing animations, but it still needs to be a little more normal, like other apps, but of course in a better way."
+14:06: be ready for a lot of information, and for 13 places by day and night. 14:09: look at normal calorie apps first; "We can still have floating bars". 14:11: "it's better than we
+make something with animation that takes a long time than you know you have some pictures to decide from, then we pick and maybe tweak."
+- **Reading:** the look and the motion are liked, the arrangement was wrong. A main screen may only surprise in how it looks and moves, never in where things are.
+- **Next:** three stills to pick from, A (day in order), B (next meal first), C (numbers first): `docs/food-screen.md`. His pick is open.
+
 ### 2 Dec 2026: what was wrong, and the next direction (question pop-up)
 Picked in a question pop-up after both "alive" builds were deleted (option wording the AI's, the choice his):
 - What was wrong with the set → rest screen: all four options, "Photo + boxes again", "Too dark and murky", "Nothing to look at", "Cheap type".
