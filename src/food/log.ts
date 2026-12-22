@@ -156,7 +156,7 @@ const SURE = 0.75;
 /** Two different foods this close are a toss-up: asked, not picked. */
 const TIE = 0.02;
 /** Different enough to matter: calories per 100 more than 15 % apart (or unknown). Two packs of 8-12 % mince are not. */
-const differs = (a: Food, b: Food) => {
+export const differs = (a: Food, b: Food) => {
   const x = a.per100.kcal, y = b.per100.kcal;
   return x === undefined || y === undefined || Math.abs(x - y) > 0.15 * Math.max(x, y);
 };
@@ -186,6 +186,15 @@ export interface FoodPick {
 }
 export interface Reading { picks: FoodPick[]; unread: string[]; meal?: Meal }
 
+/** This row as this food: how much of it that is, or that it needs grams. */
+export function pickOf(row: FoodRow, food: Food, alternatives: Food[]): FoodPick {
+  const q = rowQuantity(row, food);
+  if (!q.qty) return { row, food, estimated: false, alternatives, problem: 'needsGrams' };
+  // millilitres of a drink with a known density: keep them as said, not as "1.5 glasses"
+  if (row.dim === 'ml' && food.density && food.basis === 'g') return { row, food, qty: { amount: row.amount, unit: 'ml' }, estimated: false, alternatives };
+  return { row, food, qty: q.qty, estimated: q.estimated, alternatives };
+}
+
 /** What was said or typed, read into foods and amounts. Nothing is logged here. */
 export function readFood(text: string, o: Pick<SearchOptions, 'boost' | 'foods' | 'extra'> = {}): Reading {
   const u = understand(text);
@@ -206,11 +215,7 @@ export function readFood(text: string, o: Pick<SearchOptions, 'boost' | 'foods' 
     const other = cookedOrRaw(row.query, best.food, hits.slice(1).map((h) => h.food));
     if (other) return { row, estimated: false, alternatives: [best.food, other, ...hits.slice(1).map((h) => h.food).filter((f) => f !== other)], problem: 'unsure' };
     if (best.score < SURE || tie || (fat !== undefined && fatFits(best.food.name, fat) === false)) return { row, estimated: false, alternatives: hits.map((h) => h.food), problem: 'unsure' };
-    const q = rowQuantity(row, best.food);
-    if (!q.qty) return { row, food: best.food, estimated: false, alternatives, problem: 'needsGrams' };
-    // millilitres of a drink with a known density: keep them as said, not as "1.5 glasses"
-    if (row.dim === 'ml' && best.food.density && best.food.basis === 'g') return { row, food: best.food, qty: { amount: row.amount, unit: 'ml' }, estimated: false, alternatives };
-    return { row, food: best.food, qty: q.qty, estimated: q.estimated, alternatives };
+    return pickOf(row, best.food, alternatives);
   });
   return { picks, unread: u.kind === 'ask' ? (u.unread ?? []) : [], ...(food.meal ? { meal: food.meal } : {}) };
 }

@@ -7,7 +7,7 @@
 import type { Engine } from '../engine/engine';
 import { dayKeyAt } from '../engine/time';
 import { newId } from '../engine/util';
-import { apply, check, savedReceipt } from './actions';
+import { apply, check, savedReceipt, type Proposal } from './actions';
 import { hasCheckInPermission, retainedWithdrawalText, takeDueCheckIn } from './check-in';
 import { accepts, type Chart, type CoachTurn, type Offer } from './coach';
 import { renderFacts } from './facts';
@@ -27,7 +27,8 @@ export const CHAT_KEYS = { talk: 'a2:coach.talk', msgs: 'a2:coach.msgs', spend: 
 /** An answer as kept on screen and between opens: what it said, did and offered, and what a thumbs-down case needs. */
 export interface Card {
   tier: Answer['tier']; model: string; said: string; earlier: CoachTurn[]; facts: string;
-  did: { actionId: string; label: string; undone?: boolean; fresh?: boolean }[];
+  /** `undoes`: this line took back that earlier change ("undo" in words), so its own Undo brings it back */
+  did: { actionId: string; label: string; undone?: boolean; fresh?: boolean; undoes?: string }[];
   offer?: Offer & { applied?: boolean };
   show?: Chart;
   sources?: string[];
@@ -64,6 +65,8 @@ export interface ChatOptions {
   lang: () => 'en' | 'da';
   tz: () => string;
   now?: () => number;
+  /** false: no AI to ask, so the phone answers what it can itself (local-log.ts). Left out: there is one. */
+  hasKey?: () => boolean;
   /** messages dropped from the kept talk (the oldest past 80), so the screen drops them too and no button points at one (Codex, PR #144) */
   onPrune?: (ids: string[]) => void;
 }
@@ -109,6 +112,15 @@ export function coachChat(o: ChatOptions) {
     return dayKeyAt(now(), o.tz(), e.all('settings')[0]?.dayStartHour ?? 0);
   };
 
+  /** An earlier change was taken back (or brought back) by another line: its own line shows it. Returns the messages it is on. */
+  const markUndone = (actionId: string, undone: boolean): string[] => msgs.flatMap((m) => {
+    const d = m.a?.did.find((x) => x.actionId === actionId);
+    if (!d || !!d.undone === undone) return [];
+    if (undone) d.undone = true; else delete d.undone;
+    return [m.id];
+  });
+  const undoes = (p: Proposal) => (p.name === 'undo_last' || p.name === 'undo_set_log' ? { undoes: p.actionId } : {});
+
   /** Undo one change an answer made: `undone`, `changed` when it was changed since (the newer change is kept, and the
    * screen says so: Codex, 13 Dec), `failed` when the save failed, or `none` (already undone, or not this card's). */
   const undoDetailed = (id: string, actionId: string): Promise<'undone' | 'changed' | 'failed' | 'none'> =>
@@ -119,6 +131,7 @@ export function coachChat(o: ChatOptions) {
       if (r.status === 'conflict') return 'changed' as const;
       if (r.status !== 'saved') return 'failed' as const;
       d.undone = true;
+      if (d.undoes) markUndone(d.undoes, false);
       refreshMemoryContext(talk, o.engine(), todayKey());
       keep();
       return 'undone' as const;
@@ -139,7 +152,8 @@ export function coachChat(o: ChatOptions) {
         : { failed: c.reason };
       if (!('did' in r)) return { ok: false as const, reason: r.failed };
       a.offer.applied = true;
-      a.did.push({ actionId: r.did.actionId, label: r.did.label, fresh: true });
+      a.did.push({ actionId: r.did.actionId, label: r.did.label, fresh: true, ...undoes(a.offer.proposal) });
+      if ('actionId' in a.offer.proposal) markUndone(a.offer.proposal.actionId, true);
       // matched by the offer itself, not by `last` (which a reload clears): a later "yes" must never apply it twice (Codex, PR #144)
       if (talk.pending.some((x) => x.id === a.offer!.id)) {
         talk.pending = [];
@@ -172,6 +186,7 @@ export function coachChat(o: ChatOptions) {
       r = await send(o.engine(), talk, text, {
         ask: o.ask, now: now(), tz: o.tz(), lang, onTier,
         requestId, signal: controller.signal,
+        ...(o.hasKey && !o.hasKey() ? { noKey: true } : {}),
         ...(opts.forceTier ? { forceTier: opts.forceTier } : {}),
       });
     } catch {
@@ -194,7 +209,7 @@ export function coachChat(o: ChatOptions) {
       a: {
         tier: a.tier, model: a.model, said: a.transient ? retainedWithdrawalText(text) : text,
         earlier: a.transient ? [] : earlier, facts: a.transient ? '' : renderFacts(a.sheet),
-        did: a.shown.did.map((d) => ({ actionId: d.actionId, label: d.label })),
+        did: a.shown.did.map((d) => ({ actionId: d.actionId, label: d.label, ...undoes(d.proposal) })),
         ...(a.shown.offers[0] ? { offer: a.shown.offers[0] } : {}),
         ...(a.shown.show ? { show: a.shown.show } : {}),
         ...(a.shown.sources?.length ? { sources: a.shown.sources.map((s) => s.topic) } : {}),
@@ -208,6 +223,7 @@ export function coachChat(o: ChatOptions) {
     if (last) redraw.add(last.id); // its More button goes
     last = a.transient ? null : { id: m.id, answer: a };
     if (a.transient && pendingMe) pendingMe.transient = true;
+    for (const d of m.a!.did) if (d.undoes) for (const id of markUndone(d.undoes, true)) redraw.add(id);
     msgs.push(m);
     keep();
     // an offer the person accepted in words is done: retire its Apply button so a tap can't apply it twice (Codex, PR #144)
@@ -231,11 +247,11 @@ export function coachChat(o: ChatOptions) {
       return !!c && !!c.said && !c.transient && c.model !== 'on-device' && !c.did.length && (c.fellBack || c.tier !== 'big');
     },
 
-    /** Whether this message can be answered locally on-device with no API key (e.g. set log, short workout, water/weight). */
+    /** Whether this message can be answered locally on-device with no API key (food, water, weight, sport, a set, start or move a workout, undo). */
     canAnswerLocally(text: string): boolean {
       const e = o.engine();
       const lang = turnLanguage(text, o.lang(), talk.convo);
-      return !!localCoachReply(e, talk, text, now(), lang, todayKey());
+      return !!localCoachReply(e, talk, text, now(), lang, { today: todayKey(), tz: o.tz(), noKey: !!o.hasKey && !o.hasKey() });
     },
 
     /** Cancel an in-flight model call. */
