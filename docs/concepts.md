@@ -1,8 +1,43 @@
 # Concepts (Checkpoint 2, step 8)
 
+## Set E: second brainstorm, Health, Food and Train (22 Dec 2026)
+
+Omar's ask, 22 Dec: brainstorm these three with Codex and Antigravity at extra high. Each worked alone on the newest sketches without being told our own answers, then both judged the mixed ideas with names hidden. Claude's own ideas were written first, but after reading our answer for Health and Train, so its agreement there counts for little. **Proposals only: nothing here was built, tested or approved by Omar.** The sketches and what he picked live with the three design threads (`docs/DESIGN.md` 10.1, `docs/food-screen.md`, `docs/train-screen.md` on their branches).
+
+### E1. Health: the Coach on top, equal tiles, one week
+- **Both judges agree:** the tiles (B) are the base. The big sleep block leaves the top, because more than half the mornings have no night. In its place a frosted card with the Coach's summary: two sentences, one button at most. Under it equal tiles that never move or change size: Sleep, Heart, Steps, Fitness, then Weight full width.
+- An ordinary day gets one calm line on the overview ("Your sleep, heart rate and weight are close to your usual."). Topic pages may stay silent. A missing night is never the Coach's news; the tile says "No record".
+- The week: sleep length, heart dots over the usual band, training, steps, all lined up by day. A finger lights one whole day. Missing is dashed, typed is striped, and the average says how many nights it stands on.
+- **Track this** (Codex, winner for both): the Coach offers to follow a hint up ("57 and 58 after wrestling, 51 on the other nine"), counts quietly and comes back with an answer, also when that is "not enough nights yet". Ends after about four weeks, two at a time. A new feature: needs Omar's yes.
+- **They disagree on:** a small chart in every tile (Antigravity, Claude) or only in Weight (Codex); the week as a card under the tiles (Antigravity, Claude) or its own screen (Codex); tappable words in the message (Claude, Codex) or not (Antigravity). Middle way for the last: a tap on the card opens the topic with its nights lit in the chart.
+- Time ranges fit the topic: nobody has a night of weight. Steps at 10:20 are never set against a whole day.
+- Risk: a card that only repeats the tiles is ignored within a week.
+
+### E2. Food: say what a meal does to the day, and log only what changed
+- The layout stays. The version he picked (calories and protein per meal) beat the one with more numbers, for both, on sight. Carry over: water with one tap.
+- For who wants the rest: tap the Carbs bar and every meal's protein figure turns into carbs (Codex).
+- Under the usual dinner: "Leaves 598 kcal · protein done".
+- **Log only what changed** (Codex) merged with **the live usual row** (Antigravity): one tap logs the usual; a second line ("Log without banana, 448 kcal") only when he did that at least twice in the last seven; a tap opens the row in place, and changing a weight shows the day's numbers move before anything is saved. Undo.
+- A banana in two taps: a Log button right beside it. Log commits now, plus builds a meal.
+- They disagree on swiping between three usual meals: Antigravity yes, Codex and Claude no (hidden).
+- Motion: the suggestion becomes the meal. The ring closes, the food gets its colour, the big number rolls down.
+
+### E3. Train: the columns, calmer, and figures that move
+- Without any explanation both read the columns' height as minutes. Both were unsure whether blue is "done" or only "past", so finished days get a small tick.
+- **No agreement on the shape.** With names hidden Antigravity and Claude chose the columns, calmer: heights between about 58 and 92, rest a low stub, only figure, day and minutes, the workout's name just for the chosen day. Codex wants seven equal round buttons on the edge where the photo becomes the sheet. That is the fallback if the columns feel busy. The ridge is out for all.
+- Two trainings in one day need their own sign from the start: he lifts and wrestles.
+- Icons, tested without words: machine row, cable face pull and dead hang can't be read. Draw the movement, not the equipment. Both dropped real photos (iron is grey and repeats) and muscle pictures (a Pull day lights the same back every time).
+- Moving a workout: tap Move, the free days light up, the figure travels there. On a taken day: swap, do both, or cancel. Dragging later, if at all.
+- Scrolled down: one way to begin instead of four, wrestling counted too, and rest days that don't look like missed ones.
+
+### Dropped
+- Coach words straight on the photo (Claude, Codex): too much shading over 13 places. A sleep tile that grows on good nights (Antigravity): things below would jump.
+- Dragging the bowl bigger and the whole usual day waiting as dashed bowls (Claude): nice once, tiring daily.
+- The week as a loaded bar (Claude; not judged): hides which day.
+
 ## Set D: three-way brainstorm (22 Dec 2026)
 
-Omar's ask, 21 Dec: brainstorm with Codex, Antigravity and Claude at extra high effort, for "truly something unbelievable" on the home and the workout. Each wrote 5 home and 5 workout ideas before seeing the others'. Claude cut the 30 to 13 finalists, and Codex and Antigravity judged those with the names hidden. **Proposals only: nothing here was built, tested or seen by Omar.** They build on the home he loved (https://claude.ai/artifact/RJukdxnd4ptUntokHuyULk); its rules are in `docs/DESIGN.md` section 0 on branch `claude/project-thread-iod8cl`.
+Omar's ask, 21 Dec: brainstorm with Codex, Antigravity and Claude at extra high effort, for "truly something unbelievable" on the home and the workout. Each wrote 5 home and 5 workout ideas before seeing the others'. Claude cut the 30 to 13 finalists, and Codex and Antigravity judged those with the names hidden. **Proposals only: nothing here was built or tested, and Omar hasn't chosen any of it.** They build on the home he loved (https://claude.ai/artifact/RJukdxnd4ptUntokHuyULk); its rules are in `docs/DESIGN.md` section 0 on branch `claude/project-thread-iod8cl`.
 
 ### D1. Home: the number goes with you and comes back
 First place from both judges. The first half came from all three; bringing the result home is Codex's.
