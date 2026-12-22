@@ -5,9 +5,10 @@ import { bringIn, readBackupFile } from '../../src/engine/backupFile';
 import { dayLog, logMeasurements, logWater, type LogCtx, type Logged } from '../../src/engine/log';
 import { logActivity } from '../../src/engine/logActivity';
 import { addExerciseTo, addSetTo, correctExercise, deleteWorkout, draftWorkout, finishWorkout, fixSet, fixWorkout, logWorkout, markNotDone, removeExerciseFrom, removeSet } from '../../src/engine/logWorkout';
-import type { AnyRecord, Session, SetDone, Slot, WorkSet } from '../../src/engine/model';
+import type { AnyRecord, Routine, Session, SetDone, Slot, WorkSet } from '../../src/engine/model';
 import type { NewRecord, Op } from '../../src/engine/plan';
-import { exerciseInfo, lastTime, newBest, performances, suggest, summarize } from '../../src/engine/training';
+import { CATALOG } from '../../src/engine/data/exercises';
+import { exerciseInfo, gainOnLast, lastTime, newBest, performances, startRoutine, suggest, summarize } from '../../src/engine/training';
 import { abandonSession, elapsedMs, finishSession, forgotten, pauseSession, sessionDay, setsOf, startSession, tickSet, trainedSec } from '../../src/engine/workout';
 import { renderTraining, trainingFacts } from '../../src/coach/training-facts';
 import { realDay } from '../../src/home/real';
@@ -99,6 +100,29 @@ describe('a workout from last week', () => {
     const mid = await save(e, logWorkout(ctx(e), { name: 'Push', when: { day: '2026-12-10' }, exercises: [{ exerciseId: 'bench-press', sets: [{ kg: 80, reps: 10 }] }] }));
     expect(summarize(e.allRecords(), mid.id, 0).vsLast).toEqual({ volumeKg: 700, sets: 1 });
   });
+  it('a best is judged by what came before it, and kilos only against kilos that are known', async () => {
+    const { e } = await at();
+    const push = (day: string, sets: { kg?: number; reps: number }[]) => save(e, logWorkout(ctx(e), { name: 'Push', when: { day }, exercises: [{ exerciseId: 'bench-press', sets }] }));
+    await push('2026-12-01', [{ kg: 70, reps: 8 }]);
+    await push('2026-12-20', [{ kg: 90, reps: 8 }]);
+    const mid = await push('2026-12-10', [{ kg: 80, reps: 8 }]);
+    expect(summarize(e.allRecords(), mid.id, 0).records[0]).toMatchObject({ kind: 'kg', value: 80, previous: 70 });
+    await push('2026-12-11', [{ reps: 8 }]);
+    const next = await push('2026-12-12', [{ kg: 70, reps: 8 }]);
+    const sum = summarize(e.allRecords(), next.id, 0);
+    expect(sum.vsLast).toBeUndefined();
+    expect(sum.headline.key).toBe('nth');
+    expect(gainOnLast('weightReps', { kg: 80, reps: 8 }, { reps: 8 })).toBeNull();
+    expect(newBest('weightReps', { kg: 90, reps: 8 }, [{ kg: 100 }, { kg: 70, reps: 8 }])).toBeNull();
+  });
+  it('a hold logged without its time still lets the next workout start', async () => {
+    const { e } = await at();
+    const plank = CATALOG.find((x) => x.logType === 'duration')!.id;
+    await save(e, logWorkout(ctx(e), { when: { day: '2026-12-15' }, exercises: [{ exerciseId: plank, sets: [{ reps: 1 }] }] }));
+    await run(e, [{ op: 'create', record: { id: 'r1', kind: 'routine', name: 'Core', items: [{ id: 'i', exerciseId: plank, warmupSets: 0, workingSets: 2, repMin: 1, repMax: 1, restSec: 60 }] } as NewRecord }]);
+    await run(e, startRoutine({ routine: get<Routine>(e, 'r1'), records: e.allRecords(), now: NOW, day: '2026-12-21' }).ops);
+    expect(e.all('session').some((s) => s.state === 'active')).toBe(true);
+  });
   it('refuses what makes no sense, and a double tap saves once', async () => {
     const { e } = await at();
     const day = '2026-12-15';
@@ -185,7 +209,7 @@ describe('fixing a finished workout', () => {
     await andBack(e, fixSet(ctx(e), 'b1', { kg: 82.5 }), () => expect(done(e, 'b1')).toEqual({ kg: 82.5, reps: 8, at: t0 + 10 * MIN }));
     await andBack(e, fixSet(ctx(e), 'b1', { kg: 180, unit: 'lb' }), () => expect(done(e, 'b1')).toMatchObject({ kg: 81.65, entered: { value: 180, unit: 'lb' } }));
     await andBack(e, fixSet(ctx(e), 'b1', { kg: null }), () => expect(done(e, 'b1')).toEqual({ reps: 8, at: t0 + 10 * MIN }));
-    await andBack(e, fixSet(ctx(e), 'b3', { kg: 80, reps: 6 }), () => expect(done(e, 'b3')).toEqual({ kg: 80, reps: 6, at: t0 + 60 * MIN }));
+    await andBack(e, fixSet(ctx(e), 'b3', { kg: 80, reps: 6 }), () => expect(done(e, 'b3')).toEqual({ kg: 80, reps: 6, at: t0 + 20 * MIN }));
     await andBack(e, fixSet(ctx(e), 'b1', { type: 'warmup' }), () => expect(get<WorkSet>(e, 'b1').type).toBe('warmup'));
     expect(fixSet(ctx(e), 'b1', { kg: 80, reps: 8 })).toEqual({ ok: false, why: 'same' });
     expect(fixSet(ctx(e), 'b1', { kg: null, reps: null })).toEqual({ ok: false, why: 'empty', field: 'set' });
@@ -251,6 +275,49 @@ describe('fixing a finished workout', () => {
     expect(trainedSec(get(e, 's'))).toBe(930 * 60);
     await save(e, fixWorkout(ctx(e), 's', { end: 'lastSet' }));
     expect(trainedSec(get(e, 's'))).toBe(1200);
+  });
+  it('a set remembered later does not keep the night in it', async () => {
+    const { e } = await at();
+    const t0 = await lifted(e);
+    await run(e, finishSession(get(e, 's'), t0 + 930 * MIN));
+    await save(e, addSetTo(ctx(e), 'b', { kg: 60, reps: 12 }));
+    await save(e, fixWorkout(ctx(e), 's', { end: 'lastSet' }));
+    expect(trainedSec(get(e, 's'))).toBe(1200);
+  });
+  it('the length counts training, not the pause inside it', async () => {
+    const { e } = await at();
+    const t0 = await lifted(e);
+    const w = get(e, 's');
+    await run(e, [{ op: 'update', id: 's', set: { state: 'finished', endedAt: t0 + 60 * MIN, pausedMs: 15 * MIN, rest: null,
+      events: [...w.events, { type: 'pause', at: t0 + 25 * MIN }, { type: 'resume', at: t0 + 40 * MIN }, { type: 'finish', at: t0 + 60 * MIN }] } }]);
+    expect(fixWorkout(ctx(e), 's', { minutes: 45 })).toEqual({ ok: false, why: 'same' });
+    await andBack(e, fixWorkout(ctx(e), 's', { minutes: 60 }), () => { expect(trainedSec(get(e, 's'))).toBe(3600); expect(get(e, 's').endedAt).toBe(t0 + 75 * MIN); });
+    await andBack(e, fixWorkout(ctx(e), 's', { minutes: 22 }), () => expect(get(e, 's')).toMatchObject({ endedAt: t0 + 22 * MIN, pausedMs: 0 }));
+    // shorter than the last tick: no set is left after the end, so ending at the last set can't make it long again
+    await save(e, fixWorkout(ctx(e), 's', { minutes: 15 }));
+    expect(done(e, 'b2').at).toBe(t0 + 15 * MIN);
+    expect(fixWorkout(ctx(e), 's', { end: 'lastSet' })).toEqual({ ok: false, why: 'same' });
+  });
+  it('a move that puts a set ahead of now is refused, and everything moves with the workout', async () => {
+    const { e } = await at();
+    const t0 = await lifted(e);
+    await run(e, finishSession(get(e, 's'), t0 + 60 * MIN));
+    await save(e, fixWorkout(ctx(e), 's', { minutes: null }));
+    expect(fixWorkout(ctx(e), 's', { when: { day: '2026-12-21', start: { h: 17, min: 50 } } })).toEqual({ ok: false, why: 'future' });
+    await save(e, fixWorkout(ctx(e), 's', { when: { day: '2026-12-10' } }));
+const old = await save(e, logWorkout(ctx(e), { when: { day: '2026-12-15' }, exercises: [{ exerciseId: 'bench-press', sets: bench3 }] }));
+    await save(e, fixWorkout(ctx(e), old.id, { when: { day: '2026-12-08' } }));
+    expect(e.allRecords().filter((r) => (r.kind === 'set' || r.kind === 'slot') && r.sessionId === old.id).map((r) => r.at)).toEqual(Array(4).fill(ms('2026-12-08T12:00:00+01:00')));
+  });
+  it('two Finish taps save one finish; two corrections at once never undo each other', async () => {
+    const { e } = await at();
+    const t0 = await lifted(e);
+    const [a, b] = [finishWorkout(ctx(e, t0 + 60 * MIN), 's'), finishWorkout(ctx(e, t0 + 61 * MIN), 's')];
+    await save(e, a); if (b.ok) await e.commit(b.action);
+    expect(get(e, 's').endedAt).toBe(t0 + 60 * MIN);
+    const [kg, reps] = [fixSet(ctx(e), 'b1', { kg: 85 }), fixSet(ctx(e), 'b1', { reps: 9 })];
+    await save(e, kg); if (reps.ok) await e.commit(reps.action).catch(() => undefined);
+    expect(done(e, 'b1')).toMatchObject({ kg: 85, reps: 8 });
   });
   it('one left unfinished was a real workout', async () => {
     const { e } = await at();

@@ -99,9 +99,11 @@ export function newBest(logType: LogType, now: Omit<SetDone, 'at'>, prior: Omit<
   if (logType === 'weightReps') { if (now.kg === undefined) return null; prior = prior.filter((p) => p.kg !== undefined); }
   const w = now.kg ?? 0, r = now.reps ?? 0;
   if (!r) return null;
-  if (logType === 'assisted') { const most = Math.max(0, ...prior.map((p) => p.reps ?? 0)); return most > 0 && r > most ? { kind: 'reps', kg: w, reps: r } : null; }
+  if (logType === 'assisted') { const most = Math.max(0, ...prior.map((p) => p.reps ?? 0)); return most > 0 && r > most ? { kind: 'reps', ...(now.kg !== undefined ? { kg: w } : {}), reps: r } : null; }
   const atLeast = prior.filter((p) => (p.kg ?? 0) >= w - 1e-6 && p.reps);
   if (atLeast.length) return r > Math.max(...atLeast.map((p) => p.reps ?? 0)) ? { kind: 'reps', kg: w, reps: r } : null;
+  // heavier was done before, reps not known: not the heaviest ever
+  if (prior.some((p) => (p.kg ?? 0) >= w - 1e-6)) return null;
   if (w > 0 && prior.some((p) => p.reps)) return { kind: 'kg', kg: w, reps: r };
   return null;
 }
@@ -122,6 +124,7 @@ export function gainOnLast(logType: LogType, now: Omit<SetDone, 'at'>, prev: Omi
   if (!prev) return null;
   if (logType === 'duration') return (now.durationSec ?? 0) > (prev.durationSec ?? Infinity) ? { durationSec: (now.durationSec ?? 0) - (prev.durationSec ?? 0) } : null;
   if (logType === 'distance') return (now.distanceM ?? 0) > (prev.distanceM ?? Infinity) ? { distanceM: (now.distanceM ?? 0) - (prev.distanceM ?? 0) } : null;
+  if ((logType === 'weightReps' || logType === 'assisted') && (now.kg === undefined || prev.kg === undefined)) return null;
   const w = now.kg ?? 0, r = now.reps ?? 0, pw = prev.kg ?? 0, pr = prev.reps ?? 0;
   if (!r || !pr) return null;
   if (logType === 'assisted') return w < pw - 1e-6 && r >= pr ? { kg: w - pw } : Math.abs(w - pw) < 1e-6 && r > pr ? { reps: r - pr } : null;
@@ -162,9 +165,9 @@ export function suggest(x: ExerciseInfo, past: Performance[], range: { min: numb
   const told = enough.filter((p) => tells(x.logType, p));
   const ok = told.length ? told : enough;
   const work = ok[0]?.sets.filter(countable).map((s) => s.done!) ?? [];
-  if (!work.length) return { kind: 'first', sets: [{ repMin: range.min, repMax: range.max }] };
-  if (x.logType === 'duration') return { kind: 'hold', sets: work.map((d) => ({ durationSec: d.durationSec })) };
-  if (x.logType === 'distance') return { kind: 'hold', sets: work.map((d) => ({ distanceM: d.distanceM })) };
+  if (!work.length || (!told.length && (x.logType === 'duration' || x.logType === 'distance'))) return { kind: 'first', sets: [{ repMin: range.min, repMax: range.max }] };
+  if (x.logType === 'duration') return { kind: 'hold', sets: work.map((d) => (d.durationSec === undefined ? {} : { durationSec: d.durationSec })) };
+  if (x.logType === 'distance') return { kind: 'hold', sets: work.map((d) => (d.distanceM === undefined ? {} : { distanceM: d.distanceM })) };
   if (x.logType !== 'weightReps') return { kind: 'add-reps', sets: work.map((d) => ({ reps: Math.max(1, (d.reps ?? 0) + 1), ...(d.kg !== undefined ? { kg: d.kg } : {}) })) };
   const r1 = work[0].reps ?? 0;
   if (r1 >= range.max) return { kind: 'add-weight', sets: work.map((d) => ({ reps: range.min, ...(d.kg !== undefined ? { kg: round(d.kg + incrementFor(x)) } : {}) })) };
@@ -395,6 +398,9 @@ export interface Summary {
  */
 export function summarize(records: AnyRecord[], sessionId: string, durationMs: number): Summary {
   const session = records.find((r) => r.id === sessionId) as Session;
+  // one logged afterwards is compared with what came before its own day, not with what he has done since
+  const endOf = (s: Session) => s.endedAt ?? (s.state === 'finished' ? s.startedAt ?? s.at : Number.MAX_SAFE_INTEGER);
+  const end = endOf(session);
   const groups = setsOf(records, sessionId);
   const exercises: Summary['exercises'] = [];
   const recs: Record_[] = [];
@@ -410,7 +416,7 @@ export function summarize(records: AnyRecord[], sessionId: string, durationMs: n
     const score = (d: SetDone) => (lt === 'duration' ? d.durationSec ?? 0 : lt === 'distance' ? d.distanceM ?? 0 : epley(d.kg ?? 0, d.reps ?? 0));
     const best = [...work].sort((a, b) => score(b.done!) - score(a.done!) || (b.done!.reps ?? 0) - (a.done!.reps ?? 0))[0]?.done;
     exercises.push({ exerciseId: g.slot.exerciseId, sets: done.length, ...(best ? { best: { kg: best.kg, reps: best.reps, durationSec: best.durationSec, distanceM: best.distanceM } } : {}) });
-    const prior = performances(records, g.slot.exerciseId, sessionId).flatMap((p) => p.sets.filter(countable).map((s) => s.done!));
+    const prior = performances(records, g.slot.exerciseId, sessionId).filter((p) => endOf(p.session) < end).flatMap((p) => p.sets.filter(countable).map((s) => s.done!));
     if (!prior.length || !work.length) continue;
     const before = bestsOf(prior);
     const x = exerciseInfo(g.slot.exerciseId, records);
@@ -433,17 +439,19 @@ export function summarize(records: AnyRecord[], sessionId: string, durationMs: n
   const shown = recs.filter((r) => !(r.kind === 'e1rm' && recs.some((k) => k.exerciseId === r.exerciseId && k.kind === 'kg')))
     .sort((a, b) => order.indexOf(a.kind) - order.indexOf(b.kind));
 
-  const end = session.endedAt ?? (session.state === 'finished' ? session.startedAt ?? session.at : Number.MAX_SAFE_INTEGER);
-  const prior = records.filter((r): r is Session => r.kind === 'session' && !r.deleted && r.state === 'finished' && r.id !== sessionId && (r.endedAt ?? r.at) < end);
+  const prior = records.filter((r): r is Session => r.kind === 'session' && !r.deleted && r.state === 'finished' && r.id !== sessionId && endOf(r) < end);
   const key = (s: Session) => (session.routineId ? s.routineId === session.routineId : s.name.trim().toLowerCase() === session.name.trim().toLowerCase());
-  const like = prior.filter(key).sort((a, b) => (b.endedAt ?? b.at) - (a.endedAt ?? a.at));
+  const like = prior.filter(key).sort((a, b) => endOf(b) - endOf(a));
+  // kilos can be compared only when both are known in full: a lift logged without its sets or weights isn't 0 kg
+  const whole = (id: string) => { const all = setsOf(records, id); return all.length > 0 && all.every((g) => g.sets.length > 0 && (exerciseInfo(g.slot.exerciseId, records).logType !== 'weightReps' || g.sets.every((s) => !s.done || (s.done.kg !== undefined && s.done.reps !== undefined)))); };
+  const known = whole(sessionId);
   const volOf = (id: string) => tally(records, id);
   let vsLast: Summary['vsLast'];
-  if (like.length) { const t = volOf(like[0].id); vsLast = { volumeKg: t.volumeKg, sets: t.done }; }
+  if (like.length && known && whole(like[0].id)) { const t = volOf(like[0].id); vsLast = { volumeKg: t.volumeKg, sets: t.done }; }
 
   let headline: Summary['headline'];
   if (shown.length) headline = { key: 'record', exerciseId: shown[0].exerciseId, kind: shown[0].kind };
-  else if (volumeKg > 0 && like.length >= 2 && like.every((s) => volumeKg > volOf(s.id).volumeKg)) headline = { key: 'biggest' };
+  else if (volumeKg > 0 && known && like.length >= 2 && like.every((s) => whole(s.id) && volumeKg > volOf(s.id).volumeKg)) headline = { key: 'biggest' };
   else if (vsLast && volumeKg - vsLast.volumeKg >= 1) headline = { key: 'more', moreKg: volumeKg - vsLast.volumeKg };
   else {
     const month = (session.day ?? '').slice(0, 7);

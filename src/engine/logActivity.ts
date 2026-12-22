@@ -3,7 +3,7 @@
  * Saying only the sport is enough ("I wrestled today"): the length, time and effort then stay unknown. log.ts has the
  * rules every function here follows; docs/engine/LOGGING.md has them in plain words.
  */
-import { change, changed, dayOfRecord, dayStartOf, find, no, restart, settingsIn, whenIn, within, words, type LogCtx, type Logged, type Once, type Refused } from './log';
+import { change, changed, dayOfRecord, dayStartOf, find, no, restart, settingsIn, whenIn, within, words, type LogCtx, type Logged, type Once, type Refused, type WhenFix } from './log';
 import type { Activity, ActivityType, AnyRecord, Plan } from './model';
 import type { NewRecord, Op } from './plan';
 import { weekdayOf } from './time';
@@ -81,7 +81,7 @@ export function logActivity(c: LogCtx, o: ActivityDetails & { type: ActivityType
 }
 
 /** Change a logged practice. A new day keeps its clock time; `when.start: null` makes the time unknown. */
-export function fixActivity(c: LogCtx, id: string, o: ActivityDetails & { type?: ActivityType; when?: { day?: string; start?: Clock | null } }): Logged {
+export function fixActivity(c: LogCtx, id: string, o: ActivityDetails & { type?: ActivityType; when?: WhenFix }): Logged {
   const rec = find(c, id, 'activity');
   if (!rec) return no('missing');
   const f = fields(c, o);
@@ -101,18 +101,17 @@ export function fixActivity(c: LogCtx, id: string, o: ActivityDetails & { type?:
 
 const SLACK = 15 * 60_000;
 /**
- * The record that looks like the same practice as this one: the same sport on the same day, and their times meet (give or
- * take 15 minutes). When one of them has no time, it is the same only if the watch measured one and the person typed the
+ * The record that looks like the same practice as this one: the same sport on the same day, and their times meet or they began
+ * within 15 minutes. When one of them has no time, it is the same only if the watch measured one and the person typed the
  * other: two typed ones are two practices. Never merge on this alone: ask, then `addToActivity`.
  */
 export function samePractice(records: AnyRecord[], a: Activity): Activity | undefined {
   const dayStart = settingsIn(records)?.dayStartHour ?? 0, day = dayOfRecord(a, dayStart);
-  const span = (x: Activity) => [x.startAt! - SLACK, x.startAt! + (x.durationSec ?? 0) * 1000] as const;
+  const end = (x: Activity) => x.startAt! + (x.durationSec ?? 0) * 1000, watch = (x: Activity) => !!x.hcId || x.source === 'watch';
   return records.filter((b): b is Activity => b.kind === 'activity' && !b.deleted && b.id !== a.id && b.type === a.type && dayOfRecord(b, dayStart) === day)
     .filter((b) => {
-      if (a.startAt === undefined || b.startAt === undefined) return !!a.hcId !== !!b.hcId;
-      const [a0, a1] = span(a), [b0, b1] = span(b);
-      return a0 <= b1 && b0 <= a1;
+      if (a.startAt === undefined || b.startAt === undefined) return watch(a) !== watch(b);
+      return Math.abs(a.startAt - b.startAt) <= SLACK || (a.startAt < end(b) && b.startAt < end(a));
     })
     .sort((x, y) => Math.abs((x.startAt ?? x.at) - (a.startAt ?? a.at)) - Math.abs((y.startAt ?? y.at) - (a.startAt ?? a.at)))[0];
 }
@@ -129,10 +128,12 @@ export function addToActivity(c: LogCtx, id: string, o: ActivityDetails, instead
   if ('why' in f) return f;
   const theirs = ['rounds', 'intensity', 'note', 'name'];
   const { note, ...rest } = Object.fromEntries(Object.entries(f.set).filter(([k, v]) => v !== null && (theirs.includes(k) || rec[k as keyof Activity] === undefined)));
-  const set = changed(rec, { ...rest, note: note === undefined || rec.note?.includes(note as string) ? undefined : rec.note ? `${rec.note}\n${note as string}` : note });
+  const set = changed(rec, { ...rest, note: note === undefined || rec.note?.split('\n').includes(note as string) ? undefined : rec.note ? `${rec.note}\n${note as string}` : note });
+  const after = { ...rec, ...set } as Activity;
+  if ('durationSec' in set && after.startAt !== undefined && after.startAt + after.durationSec! * 1000 > c.now) return no('future');
   const ops: Op[] = Object.keys(set).length ? [{ op: 'update', id, set }] : [];
   if (instead !== undefined) ops.push({ op: 'delete', id: instead });
-  return change(id, 'activity.add', `${words(c)('Added to', 'Tilføjede til')} ${said(c, { ...rec, ...set })}`, ops);
+  return change(id, 'activity.add', `${words(c)('Added to', 'Tilføjede til')} ${said(c, after)}`, ops);
 }
 
 // ── a planned practice ───────────────────────────────────
