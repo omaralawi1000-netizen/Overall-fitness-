@@ -84,10 +84,12 @@ const ENERGY_FIGURES = /(\d[\d.,]*)\s*(?:kcal|calories|cal|kalorier)(?![\p{L}])/
 /** a number with a unit that is not energy ("1000 ml of water", "100 g protein"): never the food-log calorie figure */
 const OTHER_UNIT = /\d[\d.,]*\s*(?:ml|dl|l|liter\p{L}*|litre\p{L}*|g|gram\p{L}*|kg|kilo(?!(?:cal|kal))\p{L}*|km|m|cm|min\p{L}*|sek\p{L}*|sec\p{L}*|reps?|sets?|sæt|%|steps|skridt|lbs?)(?![\p{L}])/giu;
 /** a number a finding says never to say: the figure itself, or a calorie figure within a tenth of it ("about 860 kcal") */
-export function quotesWithheld(text: string, withheld: number[]): boolean {
+export function quotesWithheld(text: string, withheld: number[], looked: number[] = []): boolean {
   if (!withheld.length) return false;
-  if (numbersIn(text.replace(OTHER_UNIT, ' ')).some((n) => withheld.includes(n))) return true;
-  return [...text.matchAll(ENERGY_FIGURES)].some((m) => numbersIn(m[1]).some((n) => withheld.some((w) => Math.abs(n - w) <= w / 10)));
+  // the calories of a day they asked about, read from the log, are that day's and no average (look-back.ts)
+  const hidden = (n: number) => !looked.includes(n);
+  if (numbersIn(text.replace(OTHER_UNIT, ' ')).some((n) => withheld.includes(n) && hidden(n))) return true;
+  return [...text.matchAll(ENERGY_FIGURES)].some((m) => numbersIn(m[1]).some((n) => hidden(n) && withheld.some((w) => Math.abs(n - w) <= w / 10)));
 }
 
 export interface SlipContext {
@@ -97,6 +99,8 @@ export interface SlipContext {
   sheetNumbers: number[];
   /** numbers the person themselves stated in earlier turns of this conversation */
   convoNumbers?: number[];
+  /** the figures the Coach read in their records for this answer, and the calories among them (look-back.ts) */
+  looked?: { numbers: number[]; kcal: number[] };
   /** the answer's figures were already checked against the sources it read (search.ts `unsupportedNumbers`) */
   sourced?: boolean;
   week?: WeekBudget;
@@ -140,6 +144,17 @@ export function inventedPersonalNumbers(text: string, allowed: number[]): number
   return bad;
 }
 
+/**
+ * What is left of `bad` after what the Coach read in the records: a figure from there, rounded as people say it (1847 as
+ * "about 1,850"), or the difference between two known ones that the answer itself names ("2,100 against 1,850, so 250 more").
+ */
+function withoutLooked(text: string, bad: number[], looked: number[], sheet: number[]): number[] {
+  if (!looked.length || !bad.length) return bad;
+  const read = (n: number) => looked.some((a) => Math.abs(a - n) <= (n >= 500 && n % 5 === 0 ? a / 100 : 0.15));
+  const named = numbersIn(text).filter((n) => read(n) || sheet.includes(n));
+  return bad.filter((n) => !read(n) && !named.some((a) => named.some((b) => a - b > 0 && Math.abs(a - b - n) <= 0.15)));
+}
+
 export function findSlips(say: string, ctx: SlipContext): Slip[] {
   const text = say.trim();
   const person = ctx.personText.trim();
@@ -150,9 +165,9 @@ export function findSlips(say: string, ctx: SlipContext): Slip[] {
     slips.push({ id: 'over-day-limit', reason: `the schedule does not fit their availability of ${ctx.week.days} total training days${dates}; count runs and sport too` });
   }
   // 0. a figure FACTS say never to say (the very low food-log average): in a notice too, where the person said nothing
-  if (quotesWithheld(text, ctx.withheld ?? [])) slips.push({ id: 'quotes-withheld', reason: 'it says the food-log figure that FACTS say never to quote' });
+  if (quotesWithheld(text, ctx.withheld ?? [], ctx.looked?.kcal)) slips.push({ id: 'quotes-withheld', reason: 'it says the food-log figure that FACTS say never to quote' });
   // 0b. an invented personal number (lift, weight, logged kcal, session count) that appears in neither FACTS nor the person's own words
-  const invented = ctx.sourced ? [] : inventedPersonalNumbers(text, [...ctx.sheetNumbers, ...numbersIn(person), ...(ctx.convoNumbers ?? [])]);
+  const invented = ctx.sourced ? [] : withoutLooked(text, inventedPersonalNumbers(text, [...ctx.sheetNumbers, ...numbersIn(person), ...(ctx.convoNumbers ?? [])]), ctx.looked?.numbers ?? [], ctx.sheetNumbers);
   if (invented.length) {
     slips.push({ id: 'invented-number', reason: `it states personal numbers not in FACTS (${invented.join(', ')})` });
   }
@@ -168,7 +183,7 @@ export function findSlips(say: string, ctx: SlipContext): Slip[] {
   // whose retries slipped again and showed the fallback (Omar, 1 Dec: safety rules "can ruin the whole coach experience")
   const own = new Set(numbersIn(person));
   const shown = [...usedSheet].filter((n) => !own.has(n) && (n >= 10 || !Number.isInteger(n)));
-  if (!LOOKUP.test(person) && !DAY_LOOKUP.test(person) && shown.length >= 3 && !step && wordsOf(text).length <= 40) {
+  if (!ctx.looked && !LOOKUP.test(person) && !DAY_LOOKUP.test(person) && shown.length >= 3 && !step && wordsOf(text).length <= 40) {
     slips.push({ id: 'only-repeats', reason: 'it only repeats numbers the person can already see, with no next step or question' });
   }
   // 2. ignores what was said: a cue the person gave (pain, sleep, a shift, an event, sickness, quitting) and nothing of it in the answer
@@ -202,7 +217,7 @@ export function retryNote(slips: Slip[]): string {
     ? ' Name no calorie figure for the food log: say it may be incomplete and ask, once and gently, whether it is everything they eat.'
     : '';
   const invented = slips.some((s) => s.id === 'invented-number')
-    ? ' Only state personal numbers that appear in FACTS or the person\'s own message; if FACTS has no record for it, say so plainly.'
+    ? ' Only state personal numbers that appear in FACTS or the person\'s own message; if FACTS has no record for it, look in their records when you can, or say so plainly.'
     : '';
   if (slips.every((s) => s.id === 'quotes-withheld')) return `${said} Keep everything else your last answer said.${withheld})`;
   return `${said} Use what the person just said, give the next step as a number or an action from FACTS, and answer before you point anyone elsewhere.${withheld}${invented})`;

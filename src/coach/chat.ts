@@ -11,7 +11,7 @@ import { apply, check, savedReceipt, type Proposal } from './actions';
 import { hasCheckInPermission, retainedWithdrawalText, takeDueCheckIn } from './check-in';
 import { accepts, withoutOfferLine, type Chart, type CoachTurn, type Offer } from './coach';
 import { renderFacts } from './facts';
-import { archive } from './history';
+import { archive, everything } from './history';
 import { FEEDBACK_KEY, rate, type Rating } from './feedback';
 import { turnLanguage } from './language';
 import { asGuest, privateTurn } from './privacy';
@@ -40,6 +40,8 @@ export interface Card {
   web?: { q: string[]; src: { n: number; url: string }[]; p?: Passage[]; lo?: number[] };
   /** the food database entries the answer read (for a thumbs-down) */
   fd?: string[];
+  /** what the answer read in their records (for a thumbs-down) */
+  lk?: string;
   more?: string; slips: Answer['slips']; retried: boolean; fellBack: boolean; usd: number; ms: number;
   lang?: 'en' | 'da';
   transient?: true;
@@ -119,7 +121,7 @@ export function coachChat(o: ChatOptions) {
     // older messages go to the history first (history.ts); if that can't be saved they stay, never lost
     if (cut > 0 && archive(o.kept, msgs.slice(0, cut).filter((m) => !m.transient))) { o.onPrune?.(msgs.slice(0, cut).map((m) => m.id)); msgs = msgs.slice(cut); }
     // the pages and food entries behind an answer (for a thumbs-down) stay on the 20 newest messages only: storage stays small
-    msgs.slice(0, -20).forEach((m) => { if (m.a?.web?.p) delete m.a.web.p; if (m.a?.fd) delete m.a.fd; });
+    msgs.slice(0, -20).forEach((m) => { if (m.a?.web?.p) delete m.a.web.p; if (m.a?.fd) delete m.a.fd; if (m.a?.lk) delete m.a.lk; });
     o.kept.put(CHAT_KEYS.talk, talk);
     o.kept.put(CHAT_KEYS.msgs, persistMsgs());
   };
@@ -232,6 +234,8 @@ export function coachChat(o: ChatOptions) {
         ...(opts.onSay ? { onSay: opts.onSay } : {}),
         ...(o.search?.on() ? { search: { searcher: o.search.searcher, coachLeft: () => Math.max(0, COACH_SEARCHES_A_DAY - searches().coachToday), onSearch: (q: string, by: 'person' | 'coach') => { countSearch(by === 'coach'); opts.onSearch?.(q); } } } : {}),
         ...(o.foods ? { foods: o.foods } : {}),
+        // everything the two of them ever said, for "what did you say about creatine?"; not this message, nor private ones
+        talks: () => everything(o.kept, msgs.filter((m) => !m.transient && m.id !== requestId)),
       });
     } catch {
       r = { ok: false, error: lang === 'da' ? 'Noget gik galt. Prøv igen.' : 'Something went wrong. Try again.', usd: 0 };
@@ -259,6 +263,7 @@ export function coachChat(o: ChatOptions) {
         ...(a.shown.sources?.length ? { sources: a.shown.sources.map((s) => s.topic) } : {}),
         ...(a.web ? { web: { q: a.web.queries, src: a.web.sources.map((p) => ({ n: p.n, url: p.url })), ...(a.transient ? {} : { p: a.web.passages }), ...(a.web.leftOut.length ? { lo: a.web.leftOut } : {}) } } : {}),
         ...(a.foods?.length && !a.transient ? { fd: a.foods } : {}),
+        ...(a.looked && !a.transient ? { lk: a.looked } : {}),
         ...(a.lang ? { lang: a.lang } : {}),
         ...(a.transient ? { transient: true as const } : {}),
         slips: a.slips, retried: a.retried, fellBack: a.fellBack, usd: a.usd, ms: a.ms,
@@ -493,7 +498,7 @@ export function coachChat(o: ChatOptions) {
       a.thumb = thumb; keep();
       const r: Rating = { id: m.id, at: m.at, thumb, ...(note ? { note } : {}), lang: o.lang(), tier: a.tier, model: a.model, earlier: a.earlier, said: a.said, answer: m.text,
         did: a.did.map((d) => d.label), offered: a.offer ? [a.offer.label] : [], ...(a.more ? { more: a.more } : {}), slips: a.slips, retried: a.retried, fellBack: a.fellBack, facts: a.facts, usd: a.usd, ms: a.ms,
-        ...(a.web?.p ? { web: { queries: a.web.q, passages: a.web.p } } : {}), ...(a.fd?.length ? { foods: a.fd } : {}) };
+        ...(a.web?.p ? { web: { queries: a.web.q, passages: a.web.p } } : {}), ...(a.fd?.length ? { foods: a.fd } : {}), ...(a.lk ? { looked: a.lk } : {}) };
       o.kept.put(FEEDBACK_KEY, rate(o.kept.get<Rating[]>(FEEDBACK_KEY, []), r));
     },
 

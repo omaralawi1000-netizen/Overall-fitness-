@@ -154,9 +154,12 @@ export interface CoachTurn {
   text: string;
   /** a pasted page, a scanned label, product data or a tool result that came with this turn */
   untrusted?: { source: UntrustedSource; text: string };
+  /** what the Coach read in their own records for this turn (look-back.ts), so a retry, More and the next question still have it */
+  looked?: string;
   /** the app opens the Coach without a message (a notice moment: "morning, before Pull"); the Coach may speak first */
   notice?: string;
 }
+export const LOOKED_HEAD = "(What you looked up in their records for this message; it counts as FACTS:)";
 export interface CoachRequest { language?: 'en' | 'da'; system: string; turns: { role: 'user' | 'model'; text: string }[]; schema: typeof REPLY_SCHEMA }
 
 /** Build the request: rules + this person's facts + the knowledge pack, then the conversation. */
@@ -190,7 +193,7 @@ export function coachRequest(sheet: FactSheet, convo: CoachTurn[], o: { voice?: 
   const system = [o.rules ?? rulesFor(o.tier), `KNOWLEDGE (general guidelines; cite with "sources", never in the text):\n${renderKnowledge()}`, `FACTS (computed by the app, the only numbers you may use):\n${renderFacts(factsFor(sheet, convo), convo.at(-1)?.text)}`, ...(budget ? [budgetNote(budget, sheet.training.plan.sportDays)] : []), ...(cards.length ? [`${head}\n${renderPlaybooks(cards, { lean: o.leanCards })}`] : [])].join('\n\n');
   const turns = convo.map((t, i) => ({
     role: t.role === 'person' ? ('user' as const) : ('model' as const),
-    text: [t.notice ? `(No message from the person. The app asks you to speak first: ${t.notice}. Say something only if FACTS hold something worth their attention right now; otherwise reply with "say": "-" and no actions. At most two sentences. A blank training or food log alone gives no reason to interrupt. If another fact warrants a check-in, use what the person actually recorded or said. Ask about missing information only when it changes the decision. For an ordinary visit, silence is fine.)` : t.text, t.untrusted ? fence(t.untrusted.text, t.untrusted.source) : '', i === convo.length - 1 && t.role === 'person' && o.voice ? '(voice: true)' : '']
+    text: [t.notice ? `(No message from the person. The app asks you to speak first: ${t.notice}. Say something only if FACTS hold something worth their attention right now; otherwise reply with "say": "-" and no actions. At most two sentences. A blank training or food log alone gives no reason to interrupt. If another fact warrants a check-in, use what the person actually recorded or said. Ask about missing information only when it changes the decision. For an ordinary visit, silence is fine.)` : t.text, t.looked ? `${LOOKED_HEAD}\n${t.looked}` : '', t.untrusted ? fence(t.untrusted.text, t.untrusted.source) : '', i === convo.length - 1 && t.role === 'person' && o.voice ? '(voice: true)' : '']
       .filter(Boolean)
       .join('\n\n'),
   }));
