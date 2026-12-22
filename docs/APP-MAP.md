@@ -5,30 +5,36 @@ Made 22 Dec 2026 after Omar asked: "how is the app going to be structured, organ
 
 - Tap-through version (grey on purpose, private to Omar): https://claude.ai/artifact/WsYLa6PDChW9XkD8eM4nK9
 - Its files: shared folder `aven2/app-map-2026-12-22/page/` (`screens.js` is the data, with what each screen shows, what leaves by itself, what an empty one says, and the Coach's part).
-- Status: proposed by Claude. Omar has not reviewed it yet.
+- Status: second version, proposed by Claude. Omar saw the first (56 screens, 7.5) and set the bar (22 Dec, 01:28 his time): "I want it to be at least a 9 out of 10. I don't get why you also have to use logic and make sense of it. You get what I mean? So it's good user experience. And it of course has to look very, very beautiful. no clutter, But still very good. You know what I mean? But it's still a very good app." He has not reviewed the second yet. The first is kept in `page-v1/`.
 
 ## How you move
 
 - **Four tabs**: Home, Train, Food, Health. The Coach button sits beside them. "You" is top right on every tab.
 - **Pages** slide over a tab. **Sheets** are for quick things and close themselves, with Undo. **The workout** covers the whole app.
-- **One pill at the bottom**, never two: the next thing to do. A running workout takes it on every screen.
+- **One pill at the bottom**, never two. Its button does the next thing. Tapping its **name** opens something else to pick, everywhere. A running workout takes it on every screen ("Resume").
 - **Swiping sideways on Home** moves through the day, never between tabs.
 
 ## The workout's ways in and out
 
 - In: Start on Home, in Train or on a routine (straight in, no stop on the way), the lock screen, the running pill, and opening Aven mid-workout, which opens the workout (the test build opens Home with a small bar; change that).
-- Out: pull down and it becomes the pill everywhere. Finish (after the last set, or Finish early on the set screen) goes to the summary, and from there Home flies to the next place.
-- On the lock screen, "Skip rest" only ends the rest. Only "Set done" records a set.
+- Out: pull down and it becomes the pill everywhere. Finish sits in the workout's header and goes to the summary, and from there Home flies to the next place. "Not finished yet" goes back in.
+- **The set and the rest are one screen** that changes by itself. Swap and all exercises are on it in both states. Tapping the exercise's name opens its page (how to do it, note, history); tapping the number opens the pad.
+- Sets already done can be fixed during the workout ("Done so far"), not only after.
+- The lock screen and the watch show exactly the phone's state: the rest, or the set with Done. Skipping the rest never records a set.
 - Wrestling has its own running screen: a clock, rounds, End. What the watch recorded and what was typed become one practice.
 
 ## Rules that hold it together
 
 - **Everything lives in one place.** Strength in Train, weight in Health, targets in You. Other screens link there. "Your week in review" (in You, offered on Home on Sundays) is the only page where it all meets. There is no separate Progress page: between sets you want that lift's history, not a dashboard. GPT chose the same.
-- **Planning, logging and fixing never look the same.** The button says which: Save the plan, Log it, Save the change. A shared picker names its task ("Add to Pull", "Replace the row", "Add to the recipe").
+- **Every change says how far it goes**: this set, just today, only this Monday or every Monday. A short day never changes the routine. Doing Legs today says "Pull moves to Wednesday" before the tap.
+- **Planning, logging and fixing never look the same.** A shared picker names its task ("Add to Pull", "Replace the row", "Add to the recipe").
 - **A reminder can expire, a record can't.** Home stops asking about lunch or Friday's Push, but either can still be added a week later from Food or All sessions.
-- **Not logged is unknown**, never "didn't eat" or zero. No night from the watch, no score.
+- **Not logged is unknown**, never "didn't eat" or zero. A day with a missing or unsure meal shows what is known and stays out of averages, until he says "that was everything". Logging an old workout shows last time's numbers but never saves them as done unless he says it was the same.
+- **Each session is done on its own.** A morning run doesn't finish Pull.
+- **Everything can be fixed or deleted later**: sets, sessions, meals, weigh-ins, sleep, recipes, watch matches.
+- **No night from the watch, no score.**
 - **A missed session shows in Train only**, as one row.
-- **Nothing is asked on day one that can wait.** The watch is asked for in Health, notifications at the first workout.
+- **Nothing is asked on day one that can wait.** The watch is asked for in Health, notifications at the first workout. Day one is one question screen and a week.
 - **It works without a watch, internet or AI.** Only the Coach's own answers and food photos wait.
 
 ## The Coach: open on purpose
@@ -37,81 +43,83 @@ Omar, 22 Dec 2026 (00:57 his time): "The coach, I want to wait for the coach bec
 
 So the Coach is not one more screen on this map. For every screen, `screens.js` lists what it could know, say and do there. Its form, look and place wait for him. Don't design it until he says so.
 
-## Every screen (56)
+## Every screen (36)
 
 ### Home: What matters right now?
-- **Home** (tab). One look tells you what matters now, and one button does it. Swipe sideways to look back or ahead through the day.
+- **Home** (tab). One sentence, one number, one button. Tap the button to do it, or its name to do something else.
 
 ### Train: What am I training, and am I getting stronger?
-- **Train** (tab). Today’s session first. Your week, your routines and your strength underneath, on one page with no tabs inside the tab.
-- **Your week** (page). Which day is what: lifting, wrestling, rest. Hold a day and drag it to move it.
-- **Plan a day** (sheet). What, when, and does it repeat. Your own routines and sports are the choices. This only plans, it never logs.
-- **Missed session** (sheet). One missed session, three honest answers.
-- **Log an earlier session** (page). You trained but didn’t tick. Pick the day and routine, your last weights are filled in, change what was different.
-- **One exercise in a routine** (sheet). The plan for this lift: sets, reps, starting weight, rest. Its history is one tap further.
-- **A routine** (page). What’s in it. Tap a lift to change its sets, reps and weight. No separate edit screen.
-- **All exercises** (page). Find any exercise by name or muscle, or make your own.
-- **An exercise** (page). Everything about one lift: is it going up, what’s your best, how to do it.
-- **How to do it** (sheet). The movement, three cues, the muscles.
+- **Train** (tab). Your week on top: tap any day, swipe for last week or next. Then your strength, your routines and what you’ve done.
+- **A day** (sheet). Tap any day. Today: do something else, and see what it does to your week before you tap. Every list here holds the routines you made yourself. Ahead of you: what’s planned, and change it, once or every week. Behind you: what you did, and log it.
+- **A routine** (page). What’s in it. Opened from today, changes are for today only. Opened from your routines, they’re for every time. The title says which.
+- **An exercise** (page). One lift: how to do it, is it going up, what’s next. Also a tap away in the middle of a set.
+- **Pick an exercise** (sheet). One list for the whole app. The top line says what a tap does: open it, add it, or swap to it.
+- **A session** (page). One lifting session, practice or run, on any day. Tap anything to fix it. Logging an old one is the same page: from a planned day it knows the lifts, otherwise it first asks what you did. It never fills in numbers you didn’t say.
 - **All sessions** (page). Everything you’ve trained, newest first. Lifting, wrestling and runs in one list.
-- **A practice or run** (page). One wrestling practice, run or match. From the watch, by hand, or both joined into one.
-- **Log a practice or run** (sheet). Wrestling, a run, football, anything. Three taps.
-- **A finished workout** (page). Look back, fix a wrong set, do it again.
 
 ### The workout: What do I lift next?
-- **The set** (full screen). The exercise, the weight, the reps, and Done. Nothing else fights for your eyes.
-- **The rest** (full screen). The countdown, and what comes next. Goes on by itself.
-- **Change weight or reps** (sheet). Big number, plus and minus, or type it. Shows which plates to load.
-- **All exercises** (page). The whole workout as a list: every set, add, move, jump ahead.
-- **This exercise** (sheet). Everything you’d want to change about one exercise, in one place.
-- **Pick an exercise** (sheet). One picker for the whole app. The button says what your tap will do: add to Pull, add to this workout, or replace the row.
-- **Wrestling, running now** (full screen). Practice has no sets. So: a clock, a round button, and End.
-- **Finished** (full screen). One true headline, then what you did. Then it flies you to the next place on Home.
+- **The workout** (full screen). One screen. Lift, tap Done, and it turns into your rest by itself. Then back.
+- **Change the numbers** (sheet). The one place to change a lift’s numbers: this set, the plan, or an old session.
+- **All exercises** (sheet). The whole workout. Tap one to jump to it, or a finished one to fix its sets.
+- **Finished** (full screen). One true headline. Then it flies you to the next place on Home.
+- **Practice or run** (full screen). Wrestling has no sets. So: a clock, a round button, and End. A run shows time and distance instead.
 
 ### Food: What have I eaten, and what is left?
-- **Food** (tab). What’s left today, then the day meal by meal. Swipe the date for other days.
-- **Add food** (sheet). What you usually eat right now is already on top. One tap logs it. Making a recipe, the same list adds to the recipe instead.
-- **How much** (sheet). Your last amount is filled in. Change it or just log.
-- **Scan** (sheet). Point at the barcode. Works without internet for Danish products.
-- **Photo of a plate** (sheet). A guess from a picture, always shown as a guess you can change.
-- **Just numbers** (sheet). You know the calories and nothing else. Fine.
-- **A meal you haven’t logged** (sheet). The truth in one tap: the usual, something else, skipped, or not sure.
-- **A logged meal** (sheet). What was in it, one row per food. Change one thing without touching the rest.
-- **Food this week** (page). Seven days against your goal. Days you didn’t log are gaps, not zeros.
-- **Your foods and recipes** (page). Your own foods, saved meals and recipes. From Add food a tap eats it. From the Food page a tap edits it.
-- **Make a food or recipe** (sheet). Name, numbers from the pack, done. A recipe is a list of foods.
+- **Food** (tab). What’s left, then the day meal by meal. Tap a meal to log it, or to fix it.
+- **Add food** (sheet). What you usually eat at this hour is on top, one tap. Or type and pick from the matches, or point the camera. Typing works without AI.
+- **Camera** (sheet). Point it at a barcode or a plate. It works out which. Barcodes work without internet.
+- **How much** (sheet). Your last amount is filled in. Change it, or just log.
+- **A logged meal** (sheet). What was in it. Tap one food to fix it.
+- **New food or recipe** (sheet). Type what the pack says, or photograph the label. A barcode you just scanned is remembered with it.
+- **Last 7 days** (page). Seven days against your goal. A day counts when its three meals are logged or skipped, or you said “that’s everything”. A meal you weren’t sure about leaves the day out. The rest are gaps, not zeros, and it says which.
 
 ### Health: How is my body doing?
-- **Health** (tab). How rested you are, what that means for today, then sleep, heart, movement and weight.
-- **How rested you are** (page). What the number is made of, so you can trust it or disagree.
-- **Sleep** (page). Last night, your normal, and your bedtime.
-- **Heart** (page). Resting heart rate and how it’s moving.
-- **Steps and movement** (page). Steps, distance, calories burned.
-- **Weight and body** (page). The trend, not today’s jump. Measurements and photos live here too.
+- **Health** (tab). How rested you are and why, on one page. The button adds your weight, and goes once you’ve done it today.
+- **Sleep** (page). Last night, and your normal. From the weekly review it opens on that week.
+- **Heart or steps** (page). One number from your watch, your normal, and how it’s moving.
+- **Weight and body** (page). The trend, not today’s jump. Waist and photos live here too, once you use them.
 - **Add weight** (sheet). Last weight filled in. Nudge and save.
-- **Progress photos** (page). Two photos side by side. They never leave the phone.
-- **Your watch** (sheet). Before: one sentence why, then Android asks. After: is it sending, and what to do if it isn’t.
+- **Your watch** (sheet). Off: one sentence why, then Android asks. On: what it last sent of each thing. Late and never are two different things: the second opens the watch app’s sharing setting.
 
 ### You: Where am I going, and how is the app set up?
-- **You** (page). The long view: your goals, your weeks, and the few settings. The round button at the top right of every tab.
-- **Goals and targets** (page). A number, a date, and whether you’re on pace. Daily calories and protein come from here.
+- **You** (page). The long view: where you’re going, your week, and the few settings. Top right on every tab.
+- **Goal or daily numbers** (sheet). A number and a date. Your daily protein and calories stand on their own: with a goal they’re worked out, without one you type them.
 - **Your week in review** (page). Training, food, sleep and weight on one page. The only place they all meet. Home offers it on Sundays.
-- **Things you’ve told it** (page). What the Coach remembers, in plain sentences. Change or delete any of it.
-- **Settings** (page). Few, on one page.
-- **Your data and backup** (page). Is it safe, and how do I get it back.
+- **What it knows about you** (page). What you’ve told it, in plain sentences. Change or delete any of it.
+- **Settings and backup** (page). Few, on one page. Is my data safe, and how do I get it back.
 
-### First day: Who are you, and what do you want?
-- **Hello** (full screen). Name, and what you want. Two questions, not a form.
-- **Your days** (full screen). Which days, which sport, where you train.
+### First day: What do you want, and when can you train?
+- **Hello** (full screen). What you want, and which days. One screen, a few taps, no typing.
 - **Your first week** (full screen). Here’s a week. Change it or go.
 
 ### Outside the app: Can I do it without opening Aven?
-- **Lock screen, resting** (outside the app). The rest counts down on the locked phone. Tick the set without unlocking.
-- **On your wrist** (outside the app). Rest, Done, and change the weight. The phone stays in charge.
-- **A message from Aven** (outside the app). Rare. Tapping it lands on the thing it’s about, not on Home.
-- **On your phone’s home screen** (outside the app). Today’s number and one button.
+- **Lock screen** (outside the app). Shows exactly what the workout shows. First the rest, then the set with Done, without unlocking.
+- **On your wrist** (outside the app). Shows exactly what the phone shows: the rest, or the set with Done.
+- **A message** (outside the app). Rare. It says one thing and can do it right there.
+
+## Everyday things, in taps
+
+- Log your usual lunch: 1
+- Start today’s workout: 1
+- Tick a set: 1
+- Eat something else: 2 (was 3)
+- Swap a taken machine: 2 (was 3)
+- Do Legs today instead: 2 (was 5)
+- Leave early: 2
+- Add your weight: 3 (was 4)
+- Log Friday’s session: 4
+- Scan a yoghurt: 4
+
+## Days walked (18)
+
+A normal training day; You want Legs, not Pull; The machine is taken; Mid-workout, phone locked; A shake in the middle of a workout; Only 25 minutes; You ticked the wrong number; You have to leave early; A wrestling day; You ate something else; You forgot dinner yesterday; You trained but didn’t log it; Practice moves to Wednesdays; A run before Pull; A week with nothing logged; The watch is late; A friend’s first day; No internet, no AI. What each one broke is on the page.
 
 ## Honest score
 
-Claude 7.5. GPT (`gpt-6.2-astra`, high) 7.4 in all three rounds, with five new faults each time; all 15 are fixed, the last five after its final score, so they are unscored. GPT's answers: shared folder `aven2/app-map-2026-12-22/r1.txt` to `r3.txt`.
-Biggest weakness: the Coach is the heart of the app and isn't designed, so parts of this can move when it is. Nobody has lived with it on a phone, and Health has never run on real watch data.
+Claude 8.5. Not the 9 he asked for.
+
+GPT (`gpt-6.2-astra`, high), two ways:
+- **Blind, old map against new, both orders, two rounds:** new 8.7, 8.7, 8.6, 8.6; old 8.0, 7.8, 7.9, 7.5. It picked the new one every time, for a tired lifter and for less clutter. A few small points from the last round were fixed after it, unscored.
+- **Hunting only for the five worst faults:** 7.3 to 7.7 over eleven reads. It finds five more each time, and most were real, so nearly all were fixed (about 40). This number barely moves because the question asks for faults.
+
+What holds it back from 9, in GPT's words and mine: whether a tired person finds the pill's name, and lands back on the right set, "cannot be settled on paper". The Coach isn't designed, and Health has never run on real watch data. Answers: shared folder `aven2/app-map-2026-12-22/` (`r4.txt` to `r11.txt`, `ab1.txt`, `ab2.txt`).
