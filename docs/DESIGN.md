@@ -196,6 +196,11 @@ Values: `aven2/home-swipe-up-2026-12-22/src/widgets.js`. Home only.
 - **Every gesture has a plain way too:** the Home tab opens and closes them, a page has an x, and what can be held is said once.
 - **At most three, and none repeats the big number.** Your week always stays; the two small ones can be sleep, weight,
   calories, steps or cardio, never the same one twice.
+- **After midnight the words follow the calendar.** The day you lived until 05:00 is "yesterday" from 00:00: "Today" in
+  Your week moves on, calories and steps say which day they belong to, and nothing claims a goal for a day that is over.
+  Two sessions on one day: the second shows its time instead of a second "Today". A sentence names a time only for today.
+- **Home always comes back on now.** Left open for hours, it opens on the moment it is, never on the one it was left at,
+  and a new day starts clean.
 
 ## 1. The idea
 His place is the screen. On the home, one story at a time is told by at most three things: a line at the top left (the
