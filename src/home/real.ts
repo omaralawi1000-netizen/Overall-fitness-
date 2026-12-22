@@ -14,6 +14,7 @@ import { addDays, dayKeyAt, diffDays, wallClock } from '../engine/time';
 import { exerciseInfo, nextSet, performancesByExercise, countable, valuesFor } from '../engine/training';
 import { occurrenceId, weekPlan } from '../engine/week';
 import { SPORT_WORDS } from '../engine/week-words';
+import { momentOn } from '../engine/when';
 import { elapsedMs, openDrafts, restLeftMs, sessionDay, setsOf } from '../engine/workout';
 import { amountLabel } from '../food/day';
 import type { Facts } from './story';
@@ -86,11 +87,15 @@ export function realDay(all: AnyRecord[], nowMs: number, tz: string): Omit<Out, 
 
   // ── planned workouts: today and the week ahead ──
   // week.ts knows what a day has: moved, extra and skipped sessions, sports at their time, breaks, and a workout started
-  // that day settling it (no "not logged" over one he did, on its athlete day, as Train counts it; Codex)
-  const sessions: Out['sessions'] = weekPlan(records, calToday, calToday, AHEAD + 1).flatMap(({ day, items }) => items.flatMap((i) => {
-    if (i.state === 'off') return [];
-    const [h, m] = (i.time ?? '0:0').split(':').map(Number);
-    return [{ id: occurrenceId(i), name: i.routine ? named(i.routine.name) : SPORT_WORDS[i.sport!], at: dayT(day) + h * 60 + m, ...(i.time ? {} : { anytime: true }),
+  // that day settling it (no "not logged" over one he did, on its athlete day, as Train counts it; Codex). A time before
+  // the day-start hour is that night, on the next calendar day, as logging places it (Codex)
+  const athleteDay = dayKeyAt(nowMs, tz, dayStart);
+  const ahead = diffDays(calToday, athleteDay) + AHEAD + 1;
+  const sessions: Out['sessions'] = weekPlan(records, athleteDay, athleteDay, ahead).flatMap(({ day, items }) => items.flatMap((i) => {
+    const [h, min] = (i.time ?? '0:0').split(':').map(Number);
+    const at = i.time ? tOf(momentOn(day, { h, min }, tz, dayStart)) : dayT(day);
+    if (i.state === 'off' || at < dayT(calToday)) return [];
+    return [{ id: occurrenceId(i), name: i.routine ? named(i.routine.name) : SPORT_WORDS[i.sport!], at, ...(i.time ? {} : { anytime: true }),
       exercises: i.routine?.items.length || undefined, done: i.state !== 'planned' || undefined }];
   }));
 
