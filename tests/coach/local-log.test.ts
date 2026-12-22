@@ -243,6 +243,8 @@ describe('a number that looks wrong is asked about', () => {
     ['For breakfast I ate 2 eggs and had 200 g skyr', ['breakfast', 'breakfast']], ['This morning I drank 500 ml water and ate 2 eggs', ['breakfast']], ['This morning I ran 5 km and ate 2 eggs', ['breakfast']],
     ['til frokost spiste jeg 2 æg og fik 200 g skyr', ['lunch', 'lunch']], ['for breakfast I ate 2 eggs and had 200 g skyr for lunch', ['breakfast', 'lunch']],
     ['for breakfast I ate 2 eggs and had 200 g skyr just now', ['breakfast', 'dinner']],
+    ['For breakfast I ate 2 eggs. I had 200 g skyr. For lunch I had 200 g skyr', ['breakfast', 'breakfast', 'lunch']],
+    ['For breakfast I ate 2 eggs. For lunch I had 200 g skyr. I ate 1 banana', []],
     // breakfast or now? the Coach asks
     ['I ate 2 eggs for breakfast and had 200 g skyr', []], ['I ate 2 eggs and had 200 g skyr for breakfast', []],
   ])('the meal said first holds for what follows, at 18:00: %s', async (text, meals) => {

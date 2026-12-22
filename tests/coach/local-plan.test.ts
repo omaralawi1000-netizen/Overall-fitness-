@@ -119,6 +119,17 @@ describe('move a planned day in words', () => {
     expect((await say('undo')).did).toHaveLength(1);
     expect(on(TODAY)).toEqual(['Pull']);
   });
+  it('an old button never moves the workout that came next in line since', async () => {
+    const { e, say } = await week();
+    await e.commit({ type: 't', label: 't', source: 'system', ops: [{ op: 'update', id: 'plan', set: { mode: 'rotation', rotation: { order: ['Push A', 'Pull', 'Legs'], pointer: 0, perWeek: 7 }, activities: {}, overrides: [{ date: WED, routineId: 'Legs' }] } }] });
+    const r = await say('move today’s workout to tomorrow');
+    expect(r.offers[0]?.proposal, r.text).toMatchObject({ name: 'move_planned', clash: 'swap' });
+    await e.commit({ type: 't', label: 't', source: 'system', ops: [{ op: 'update', id: 'plan', set: { rotation: { order: ['Push A', 'Pull', 'Legs'], pointer: 1, perWeek: 7 } } }] });
+    const was = e.all('plan')[0];
+    expect((await say('yes')).did).toEqual([]);
+    expect(e.all('plan')[0]).toEqual(was);
+  });
+
   it('asks before two workouts trade days', async () => {
     const { say, on, all } = await week();
     const before = all();

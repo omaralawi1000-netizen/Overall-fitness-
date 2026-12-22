@@ -329,6 +329,17 @@ describe('fixing a finished workout', () => {
     expect((await e.commit(late.action)).status).toBe('failed');
     expect(state(e)).toEqual(was);
   });
+  it('a pause saved in another tab is not written over by an older Finish', async () => {
+    const { e } = await at();
+    const t0 = await lifted(e), c = ctx(e, t0 + 60 * MIN);
+    await run(e, pauseSession(get(e, 's'), t0 + 25 * MIN));
+    await run(e, [{ op: 'update', id: 's', set: { state: 'active', pausedAt: null, pausedMs: 20 * MIN, events: [...get(e, 's').events, { type: 'resume', at: t0 + 45 * MIN }] } }]);
+    const old = finishWorkout(c, 's');
+    if (!old.ok) throw new Error(old.why);
+    expect((await e.commit(old.action)).status).toBe('failed');
+    await save(e, finishWorkout(ctx(e, t0 + 60 * MIN), 's'));
+    expect(trainedSec(get(e, 's'))).toBe(40 * 60);
+  });
   it('the length, the start, the name and the note', async () => {
     const { e, t0 } = await finished();
     await andBack(e, fixWorkout(ctx(e), 's', { minutes: 75 }), () => expect(get(e, 's').endedAt).toBe(t0 + 75 * MIN));
