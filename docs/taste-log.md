@@ -69,6 +69,11 @@ Asked whether design threads should keep using it, Omar said: "No, delete that."
 
 ## Entries
 
+### 22 Dec 2026 · Train: he asks for different designs as pictures
+On the polished fifth round, 22:38, without a word on that round itself: "Give me a couple of images. Like, give me a couple of, different designs."
+- **Reading:** polishing one page is not getting him to a yes; he picks from pictures that differ. The fifth round is neither liked nor rejected.
+- **Next:** three designs that differ in idea, not in detail: the gym, the body, the cards (`docs/train-screen.md`). Sent 23:12, Claude's pick is the cards. His pick is open.
+
 ### 22 Dec 2026 · Train: a step in the right direction, needs a lot of polish
 On the fourth round, 20:52: "This is a step in the right direction, but it needs a lot of polish. You need to polish some things. Just think of everything that would look better, and some information that should be there,
 or some information that should not be there, that's just clutter. Think of everything. Think very hard, and also discuss with anti-gravity and codex."

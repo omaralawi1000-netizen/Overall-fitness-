@@ -1,7 +1,7 @@
 # The Train screen
 
-Drawn 22 Dec 2026. **The fifth round, polished with Gemini, Codex and GPT, was sent to Omar on 22 Dec at 21:17, corrected pictures the same evening; no yes yet.** No app code and no motion before his yes.
-Pictures, source and the newest figures: shared folder `aven2/train-layouts-2026-12-22/polished/` (README there). Beside it `fuller/` (fourth round), `strip/` (third) and `joined/` (second); the three first layouts are one folder up. Shared parts: `aven2/you-normal-2026-12-22/kit/`.
+Drawn 22 Dec 2026. **Open: three different designs, sent to Omar on 22 Dec at 23:12 after he asked for "different designs"; no pick yet.** The fifth round (21:17) got no verdict of its own. No app code and no motion before his yes.
+Pictures, source and the newest figures: shared folder `aven2/train-layouts-2026-12-22/polished/` (README there); the three new designs in `different/` beside it. Also there: `fuller/` (fourth round), `strip/` (third) and `joined/` (second); the three first layouts are one folder up. Shared parts: `aven2/you-normal-2026-12-22/kit/`.
 
 ## Why it changed
 The first sketch (22 Dec, night) showed one giant word over the live place and hid the rest behind swipes. His words: "the training screen, it's too minimal ...
@@ -15,7 +15,21 @@ Too minimal and too unique ... put the things in front of you ... A normal perso
 - Sources: App Store listings of Hevy, Strong, Fitbod, Boostcamp, MacroFactor Workouts, Ladder, Alpha Progression, Nike Training Club; help.macrofactorapp.com
   (articles 276, 288, 322); hevyapp.com/features/gym-routines; help.fitbod.me (editing workouts); boostcamp.app/compare/workout-tracking.
 
-## The screen now: fifth round (22 Dec, evening)
+## Three different designs (22 Dec, 23:12): the open question
+His words on the fifth round, 22:38: "Give me a couple of images. Like, give me a couple of, different designs." All three show the same Tuesday Push with the same numbers and keep the rules of the fifth round (names, count rules, one filled button, the opened day filled and today a ring).
+
+| Design | What is in front | Holds it back | Claude | GPT Astra, blind |
+|---|---|---|---|---|
+| A, the gym | A sunny hall in his city, today's bar loaded for 82.5 kg, tall letters standing in the room. Exercises as tiles. The workout's gym floor could start here. | The word and the rack compete; four of seven exercises; the week needs a scroll; every workout needs its own hall | 8 | 6.9 to 7.3 |
+| B, the body | A glass body, today's muscles blue, sets per muscle beside it. The scroll shows front and back with the sets of the last 7 days. | The face draws the eye and feels clinical; the week needs a scroll | 7.5 | 7.1 to 7.3 |
+| C, the cards (Claude's pick) | One glass card per day with real equipment, five exercises and Start; the week in a strip under it. The card opens to the whole workout. | The most ordinary shape; two bars at the bottom; every kind of day needs its own object | 8.5 | 7.9 to 8.3, first in both orders |
+
+- The fifth round stood in the same blind test before the last fixes: 7.5 and 7.8, second after the cards.
+- **Tried and dropped:** the figures as thick 3D glass on the cards. GPT called them a plastic toy twice, and "toys" is on his no list. Real equipment took their place; the figures stay small in the week.
+- Never seen on a phone, day only, no motion, sample numbers. Text on the first views measured between 5.3 and 8 to 1 where checked by hand; the full check over 13 places comes after his pick.
+- **After his pick:** the other kinds of day (legs, wrestling, rest, finished), night, all 13 places, then the open points at the bottom of this file. The two he doesn't pick are deleted.
+
+## The fifth round (22 Dec, 21:17): polished, no verdict
 His words on the fourth, 20:52: "This is a step in the right direction, but it needs a lot of polish ... some information that should be there, or some information that should not be there, that's just clutter. Think of everything. Think very hard, and also discuss with anti-gravity and codex."
 
 - **Same shape as Food:** the place, the big word, then one page from 304 points. The week is the first thing on that page, so nothing floats in front of the land and five whole exercises fit above Start.
