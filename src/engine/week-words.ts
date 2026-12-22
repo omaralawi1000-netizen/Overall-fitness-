@@ -5,7 +5,7 @@
 import type { ActivityType, AnyRecord, Plan } from './model';
 import { addDays, diffDays, weekdayOf } from './time';
 import type { Words } from './routines';
-import { after, baseId, dayPlan, type Edit, type PlannedItem, weekOf, weekPlan } from './week';
+import { after, baseId, dayPlan, type Edit, pauseOn, type PlannedItem, weekOf, weekPlan } from './week';
 
 export const SPORT_WORDS: Record<ActivityType, Words> = {
   wrestling: { en: 'Wrestling', da: 'Brydning' }, run: { en: 'Run', da: 'Løb' }, walk: { en: 'Walk', da: 'Gåtur' },
@@ -65,7 +65,9 @@ export function consequence(records: AnyRecord[], edit: Edit, today: string): Wo
     case 'plan.pause': {
       const before = new Set(was?.pauses?.map((p) => p.id));
       const p = now!.pauses!.find((x) => !before.has(x.id))!;
-      const back = p.to && addDays(p.to, 1);
+      // another break may follow straight on
+      let back = p.to && addDays(p.to, 1);
+      for (let x = back && pauseOn(now!.pauses, back); x; x = back && pauseOn(now!.pauses, back)) back = x.to && addDays(x.to, 1);
       const start = p.from > today ? p.from : null;
       return both((l) => (l === 'en' ? `Nothing is planned${start ? ` from ${dayWord(start, today, l)}` : ''} until ${back ? dayWord(back, today, l) : 'you say you are back'}`
         : `Intet er planlagt${start ? ` fra ${dayWord(start, today, l)}` : ''}${back ? ` før ${dayWord(back, today, l)}` : ', før du siger, du er tilbage'}`));
