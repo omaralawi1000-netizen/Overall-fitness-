@@ -171,14 +171,26 @@ At rest it is the same screen. Values: `aven2/home-rises-max-2026-12-22/` (`src/
   a meal that is due or a running workout comes first; with no routines at all it says "Workout" and Choose.
 - **Calories left** take the big number's place once the day's protein is reached. Never both at once, no second number.
 
-### 0.13 Widgets on a swipe up (moving sketch, his verdict is open)
+### 0.13 Widgets on a swipe up (moving sketch: "very fucking good", polished after it, 22 Dec)
 Values: `aven2/home-swipe-up-2026-12-22/src/widgets.js`. Home only.
 - **Rest is untouched.** Nothing on Home shows that they exist, except one sentence and a small tug of the glass the first time.
 - **One piece of glass.** The pill stretches 1:1 with the finger and parts once there is room below it (at about two
   thirds of the way, with a small buzz). On the way down it joins before the lower two get thin. It never tears.
 - **A thing appears only when it has room.** Name and value come together; bars and line unfold in the space between them.
-- **A page grows out of its widget**, sideways first and then up, so its outline never gets steps. The bars, the line
-  and the five training figures travel into the page; nothing is swapped. Closing runs the same way back.
+- **A page grows out of its widget in one movement.** All four edges run on one spring value (0.46 open, 0.40 close).
+  Never sideways first and then up: he felt that as "two different movements". The growing widget is drawn as a sheet
+  of its own above its neighbours, with its own edge and shadow, and they fade out in the first third, words and glass
+  together. That is also what keeps the outline free of steps. The bars, the line and the five training figures travel
+  into the page; nothing is swapped. Closing runs the same way back.
+- **Touch and hold.** It gives 2.4 px at once, rises a little from 0.17 s, and at 0.45 s it is his: 6.5 px larger, 5 px
+  higher, a shadow on the others, a buzz of 16 (spring 0.36 / 0.72). The others lose 42 % of their glass and 62 % of
+  their words. It slides 1:1 and leans up to 11 px. What goes and what comes overlap, so there is always something to
+  read, and both melt away at the edge of the glass, never cut off. When the new one lands, the widget is set down half
+  way and the others wake up; 1.1 s later it is over. The Swap button on a page does the same thing.
+- **A flick always goes its own way** (over 450 px a second), else the nearer end. Thrown home (0.36 / 0.78) it lands 2
+  to 6 px past its place and comes back. Tapped, it never passes its place.
+- **Even before fast.** A phone that misses a third of the frames at full speed gets a steady 60 from then on, and
+  remembers it for three days. Fewer pixels only if 60 does not hold either, and only while nothing moves.
 - **The number stays sharp.** The land goes soft from the bottom up behind the widgets. The number is lifted onto the
   glass edge when the glass would cover it, and sinks behind a page.
 - **Every gesture has a plain way too:** the Home tab opens and closes them, a page has an x, and what can be held is said once.

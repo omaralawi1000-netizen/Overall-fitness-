@@ -75,7 +75,15 @@ Asked whether design threads should keep using it, Omar said: "No, delete that."
 
 ## Entries
 
-### 22 Dec 2026, 21:39: the widgets on a swipe up, MOVING: HE ASKED FOR IT, NO VERDICT ON THE RESULT YET
+### 22 Dec 2026, 23:35: the moving widgets on Home: "VERY FUCKING GOOD", WITH TWO THINGS TO POLISH
+Sent 23:27 (version `0c08`). **His words: "It is very fucking good, actually. It needs a little polish, like the movements. It's kind of awkward sometimes. Like it's two different movements, like to the side then up. You get what I mean? When the widget expands, and also when I touch and hold, it can be a little better animation and a little better look."** Not a yes to building it in the app. About Home only.
+
+- **Reading:** the opening really was two movements. It went sideways first and then up to hide steps in the outline, a fix for a drawing problem that he felt as a fault. A workaround you can feel is not a fix.
+- **Done the same night** (version `ecaa`): all four edges run on one value; the growing widget is a sheet of its own above the others, which fade out. Hold: gives under the finger, then lifts off with a shadow while the others step back; the numbers slide over with soft edges and can be read all the way; the others wake up as the new one lands. A swipe down lands softly, 2 to 6 px past its place.
+- **Scores:** GPT Astra (high) on the version he judged: 8.8, 8.5, 8.5. On the polished one against it, from film strips: opening 9 against 5, closing 9 against 6, touch and hold 8 against 6. Those were taken before its last three fixes.
+- **OnePlus** (version `b8eb`): every widget opened, all edges at the same share of the way in 25 of 25 moves, late frames on opening 1.7 to 2.3 % (before 3.4 to 6.7 %). The first swipe up was uneven (12.9 %) and changing sharpness cost a stop of 66 to 92 ms at rest. Both changed since, not measured again yet.
+
+### 22 Dec 2026, 21:39: the widgets on a swipe up, MOVING: HE ASKED FOR IT (verdict above)
 Omar, on the second drawing: "What do you think of the idea itself? Oh my god, bruh. We can always swap the widgets. Okay, make it move. But remember, I want it to be excellent animation so I don't feel like it's bad. Okay? Please."
 That is a yes to a moving sketch in a copy. It is not a yes to the look and not a yes to building it in the app.
 Built: Home at rest is the same picture as "Aven home 3", pixel for pixel. The glass of the pill follows his finger up and parts into three. A tapped widget grows into its page and comes home the same way. A held one slides sideways to show calories, steps or cardio instead. How it moves: `docs/DESIGN.md` 0.13.
