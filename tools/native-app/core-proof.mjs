@@ -57,6 +57,7 @@ function notification() {
 
 /** The screen as the UI test tool sees it: the clickable things with their text and centre. */
 function screen() {
+  sh('rm -f /sdcard/aven-ui.xml'); // a dump that fails must not leave the last one to be read
   sh('uiautomator dump /sdcard/aven-ui.xml');
   const xml = sh('cat /sdcard/aven-ui.xml');
   return [...xml.matchAll(/<node [^>]*?text="([^"]*)"[^>]*?content-desc="([^"]*)"[^>]*?bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/g)]
@@ -71,21 +72,35 @@ function tapText(label) {
 
 /**
  * Tap a notification button without unlocking. Android 17's lock screen may show notifications only as icons in a pill;
- * tapping the pill, or pulling down from the top, opens the shade over the lock screen, where the buttons are.
+ * tapping the pill, or pulling down from the top, opens the shade over the lock screen, where the buttons are. Android 16
+ * keeps a quiet notification folded, so its Expand arrow comes first. A picture is kept of every try that didn't find it.
  */
 function tapOnLockScreen(label) {
   const tries = [
     () => {},
     () => { const pill = screen().find((n) => /Aven 2 notification/.test(n.text)); if (pill) sh(`input tap ${pill.x} ${pill.y}`); },
     () => sh('input swipe 540 30 540 1600 300'),
+    () => { sh('cmd statusbar collapse'); sleep(1000); sh('cmd statusbar expand-notifications'); },
   ];
-  for (const open of tries) {
+  for (const [i, open] of tries.entries()) {
     open();
     sleep(1500);
     if (tapText(label)) return true;
+    for (let k = 0; k < 4; k++) { // other apps' notifications may be folded too
+      const arrow = screen().find((n) => /^expand$/i.test(n.text));
+      if (!arrow) break;
+      sh(`input tap ${arrow.x} ${arrow.y}`);
+      sleep(1500);
+      if (tapText(label)) return true;
+    }
+    mkdirSync(OUT, { recursive: true });
+    writeFileSync(join(OUT, `core-proof-lock-${i + 1}.png`), spawnSync(ADB, ['-s', serial, 'exec-out', 'screencap -p'], { maxBuffer: 64 << 20 }).stdout);
+    console.log(`      try ${i + 1}, no ${label}: ${JSON.stringify(screen().map((n) => n.text).filter(Boolean))}`);
   }
   return false;
 }
+/** Live Updates came with Android 16's December 2025 update (36.1). */
+const hasLiveUpdates = () => Number(sh('getprop ro.build.version.sdk_full') || sh('getprop ro.build.version.sdk')) >= 36.1;
 
 const SETS = [
   { id: 's1', slotId: 'x0', exerciseId: 'bench-press', exercise: 'Bench press', type: 'working', plan: { kg: 60, reps: 8 }, restSec: 20 },
@@ -140,7 +155,7 @@ function s1a() {
   const s = state();
   check('S1a', 'set 1 saved by the core, revision 2', s.sets[0].done && s.rev === 2, { rev: s.rev, done: s.sets[0].done });
   const after = notification();
-  check('S1a', 'the notification shows the next set and its rest counting down, on the lock screen', after && after.title?.includes('set 2') && after.chronometer && after.countdown && after.actions.includes('+30') && after.lockScreen && after.promoted, after);
+  check('S1a', 'the notification shows the next set and its rest counting down, on the lock screen', after && after.title?.includes('set 2') && after.chronometer && after.countdown && after.actions.includes('+30') && after.lockScreen && (after.promoted || !hasLiveUpdates()), after);
   check('S1a', 'still no JavaScript: the tap ran in the core alone', !procs().app, procs());
   // the revision-1 Done tapped again (a double tap, a stale shade): the same request id, so the first answer, nothing moves
   const old = door('tapDrawn', '1/done');
