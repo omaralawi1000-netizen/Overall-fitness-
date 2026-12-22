@@ -473,7 +473,8 @@ function sameActivities(stored: AnyRecord[], undos: ReadonlySet<string>, incomin
     const hc = !a.hcId && t ? (all.get(t) as Activity | undefined)?.hcId : undefined;
     const r = (t && t !== a.id) || hc ? { ...a, id: t ?? a.id, ...(hc ? { hcId: hc } : {}) } : a;
     if (!out.has(r.id)) out.set(r.id, r);
-    if (r.id === a.id) own.add(r.id);
+    // a new id for the same Health Connect activity is still that activity
+    if (r.id === a.id || (a.hcId && (all.get(r.id) as Activity | undefined)?.hcId === a.hcId)) own.add(r.id);
   }
   for (const id of holder.keys()) claimed.add(id);
   return { records: [...incoming.filter((r) => r.kind !== 'activity'), ...out.values()], claimed, own };
@@ -592,6 +593,8 @@ function decide(stored: AnyRecord[], actions: Action[], m: Mapped, o: { revive: 
       updates.push({ r: mine, set: { type: r.type, name: null } }); changed.push(mine); // the same one under another id
       continue;
     }
+    // the same one under a new id: known by its Health Connect id from now on, also once its times are corrected here
+    if (!addOnly && mine.kind === 'activity' && r.kind === 'activity' && !own.has(r.id) && r.hcId && !mine.hcId && mine.source === 'import') updates.push({ r: mine, set: { hcId: r.hcId } });
     if (addOnly || m.doubt.has(r.id) || (r.kind === 'activity' && !own.has(r.id))) { already++; if (reset && !m.doubt.has(r.id)) remember(r); continue; }
     const x = mergeOld(known.base(mine), mine, r, c), not = wrong(mine, x.set);
     if (not) { delete x.set[not]; x.clash = true; }
