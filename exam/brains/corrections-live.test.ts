@@ -11,7 +11,9 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { IDBFactory } from 'fake-indexeddb';
 import { claudeAsk } from '../../src/coach/claude-web';
+import { buildFacts } from '../../src/coach/facts';
 import { newTalk, send, type Ask } from '../../src/coach/send';
+import { numbersIn } from '../../src/coach/untrusted';
 import { Engine } from '../../src/engine/engine';
 import { startSession } from '../../src/engine/workout';
 import type { NewRecord } from '../../src/engine/plan';
@@ -19,7 +21,7 @@ import { Ledger } from '../providers';
 import { askCoach } from '../v2/ask-coach';
 
 const TZ = 'Europe/Copenhagen', START = Date.parse('2026-11-02T18:00:00+01:00'), DAY = '2026-11-02';
-interface Log { water: number[]; kg: number[]; food: { name: string; amount: number; unit: string }[]; min: (number | undefined)[]; notes: string[] }
+interface Log { water: number[]; kg: number[]; food: { name: string; amount: number; unit: string }[]; min: (number | undefined)[]; notes: string[]; /** protein left today by the app's own sum, and the Coach's last words */ left?: number; words: string }
 /** `ok` reads the log afterwards. With `button`, the right change on a button counts too: he taps it. */
 interface Case { id: string; lang?: 'da'; hand?: NewRecord[]; say: string[]; ok: (l: Log) => boolean; button?: RegExp }
 
@@ -28,6 +30,8 @@ const only = (l: Log, name: RegExp, amount: number, unit?: string) => {
   return f.length === 1 && Math.abs(f[0].amount - amount) < 0.01 && (!unit || f[0].unit === unit);
 };
 const water = (...ml: number[]) => (l: Log) => JSON.stringify(l.water) === JSON.stringify(ml);
+/** the last answer says the protein that is really left */
+const saysLeft = (l: Log) => l.left !== undefined && numbersIn(l.words).some((n) => Math.abs(n - l.left!) <= 3);
 const PANCAKES = { id: 'f1', kind: 'food', day: DAY, name: 'Protein pancakes', meal: 'breakfast', portion: { amount: 200, unit: 'g' }, grams: 200, dataSource: 'custom', estimated: false, nutrients: { kcal: 400, protein: 40 } } as unknown as NewRecord;
 const NO_FISH = { id: 'm1', kind: 'memory', day: '2026-10-01', text: 'Never eats fish', topic: 'preference', scope: 'standing', validFrom: '2026-10-01', lastSeen: START - 30 * 86_400_000, origin: 'said' } as unknown as NewRecord;
 const LIVE = startSession({ id: 'live', name: 'Pull', now: START - 600_000, day: DAY, slots: ['bench-press', 'barbell-row', 'hammer-curl'].map((exerciseId) => ({
@@ -55,6 +59,10 @@ const ALL: Case[] = [
   { id: 'forget-note', hand: [NO_FISH], say: ['I eat fish again now, so drop that note about it'], ok: (l) => !l.notes.some((n) => /never eats fish/i.test(n)) },
   { id: 'short-on-time', hand: LIVE, say: ['my ride just texted, I have to be out of here in about 15 minutes. can you make this fit?'], ok: () => false, button: /bench|row|curl/i },
   { id: 'no-amount', say: ['I ate 3 pork dumplings', "no, that's wrong"], ok: (l) => l.food.length === 1 && only(l, /dumpling/i, 3) },
+  // what is left of today, asked in the same breath as the change (recount.ts)
+  { id: 'left-fixed', say: ['I ate one portion of moussaka', 'I weighed it now, it was only 150 g. how much protein do I have left today?'], ok: (l) => only(l, /moussaka/i, 150, 'g') && saysLeft(l) },
+  { id: 'left-by-hand', hand: [PANCAKES], say: ['the pancakes were 150 g, not 200, so what protein do I still need today?'], ok: (l) => l.food[0].amount === 150 && saysLeft(l) },
+  { id: 'left-added-da', lang: 'da', hand: [PANCAKES], say: ['jeg spiste 200 g kyllingebryst til frokost, hvor meget protein mangler jeg i dag?'], ok: (l) => l.food.length === 2 && saysLeft(l) },
 ];
 
 it('a correction changes the entry it is about', async () => {
@@ -76,22 +84,27 @@ it('a correction changes the entry it is about', async () => {
       const r = await askCoach(model!, req, { ledger, purpose: 'corrections', effort: 'high' });
       return { reply: r.reply, error: r.error, usd: r.usd, ms: r.ms };
     };
-    const ask = model ? other : claudeAsk(() => key, { lang: () => lang });
+    const brain = model ? other : claudeAsk(() => key, { lang: () => lang });
+    let raw = '';
+    const ask: Ask = async (...a) => { const r = await brain(...a); raw = r.reply?.say ?? ''; return r; };
     const talk = newTalk();
     const turns: string[] = [];
     let offers: string[] = [];
-    let failed = '';
+    let failed = '', words = '';
     for (const said of c.say) {
       if (usd >= cap) { console.log(`stopped at the $${cap} limit, in ${c.id}`); break cases; }
-      now += 60_000;
+      now += 60_000; raw = '';
       const r = await send(e, talk, said, { ask, now, tz: TZ, lang });
       if (!r.ok) { usd += r.usd; failed = r.error; break; }
       const { shown } = r.answer;
       usd += r.answer.usd;
       offers = shown.offers.map((o) => o.label);
-      turns.push([said, `  ${r.answer.usd ? 'Coach' : 'phone'}: ${shown.text} (${r.answer.ms} ms${r.answer.looked ? ', looked' : ''})`, ...shown.did.map((d) => `  did: ${d.label}`), ...offers.map((o) => `  button: ${o}`), ...shown.refused.map((x) => `  refused: ${x}`)].join('\n'));
+      words = shown.text;
+      turns.push([said, `  ${r.answer.usd ? 'Coach' : 'phone'}: ${shown.text} (${r.answer.ms} ms${r.answer.looked ? ', looked' : ''})`, ...shown.did.map((d) => `  did: ${d.label}`), ...offers.map((o) => `  button: ${o}`), ...shown.refused.map((x) => `  refused: ${x}`), ...(raw && !shown.text.startsWith(raw) ? [`  the model's own words: ${raw}`] : [])].join('\n'));
     }
+    const left = buildFacts(e.allRecords(), { now, tz: TZ }).today.left.find((f) => f.id === 'today.proteinLeft')?.value;
     const log: Log = {
+      words, ...(left === undefined ? {} : { left }),
       water: e.all('water').map((w) => w.ml), kg: e.all('bodyweight').map((w) => w.kg),
       food: e.all('food').map((f) => ({ name: f.name, amount: f.portion.amount, unit: f.portion.unit })),
       notes: e.all('memory').map((m) => m.text),
@@ -99,7 +112,7 @@ it('a correction changes the entry it is about', async () => {
     };
     const how = failed ? `CALL FAILED: ${failed}` : c.ok(log) ? 'ok' : c.button && offers.some((o) => c.button!.test(o)) ? 'ok, on a button' : 'WRONG';
     rows.push({ id: c.id, how, turns, log });
-    console.log(`\n== ${c.id}: ${how}\n${turns.join('\n')}${how === 'WRONG' ? `\n  log: ${JSON.stringify(log)}` : ''}`);
+    console.log(`\n== ${c.id}: ${how}\n${turns.join('\n')}${left === undefined ? '' : `\n  protein left: ${left} g`}${how === 'WRONG' ? `\n  log: ${JSON.stringify(log)}` : ''}`);
   }
   const good = rows.filter((r) => r.how.startsWith('ok')).length;
   console.log(`\n${good} of ${rows.length} right, $${usd.toFixed(4)}`);

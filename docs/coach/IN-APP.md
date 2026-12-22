@@ -263,9 +263,12 @@ tool, `look_back` (`src/coach/look-back.ts`), and judges per question whether to
   16 of 16 look-back questions and 19 of 19 corrections right, about 2 to 6 s an answer. The first runs were slow on small
   corrections (up to 15 s, five calls), because the model kept looking at today. Now the tool is described as for earlier
   days, and a second look at today, or the same look again, ends the looking (nine slow messages: 78 s to 34 s).
-- **Seen in those runs, still there:** after changing an entry it can say "145 g protein left" counted from before its own
-  change (it should be 160); "put them in" and "note it down" give a button instead of doing it (`asksFor`); the estimate
-  for "3 pork dumplings" moves between 120 and 360 kcal from one time to the next.
+- **What is left of today after a change** (`src/coach/recount.ts`): the model writes its words and the change in one go, so
+  its facts are from before the change. In one of those runs it said "145 g of protein left" after a correction that made it
+  160. Now the app counts again from the saved entries and replaces a total or "left" figure that no longer fits (food, water
+  and targets; Danish and English). A plan, a what-if or another day stays as written.
+- **Seen in those runs, still there:** "put them in" and "note it down" give a button instead of doing it (`asksFor`); the
+  estimate for "3 pork dumplings" moves between 120 and 360 kcal from one time to the next.
 - **GPT Astra** read the code twice (24 findings, both times 4 of 10); the real ones are fixed, except two left on purpose: a note he wrote on
   a day or a workout stays findable after he asks the Coach to forget a memory (he deletes it in the log), and a
   thumbs-down keeps what the answer had read, as it already keeps the facts.
