@@ -5,7 +5,8 @@
 - A later import now brings over what old Aven changed or deleted since the last one and keeps what he changed here; the report names both. Rules: `docs/engine/DATA-MODEL.md` §8 "Importing again", §7 for restores. Undo of an import no longer takes a workout from under a set he added to it.
 - No screen changed. For the data card (`src/native/screens/you/DataCard.tsx`), when it is next designed: Undo should call `undoBringIn` and show its lines, and the result's `said` can be shown after bringing in (the "one app" thread, branch `claude/project-thread-jh9bwa`, wires both).
 - His own weight jump per exercise now comes over (`Settings.weightSteps`; the strength thread reads it), and stairs, warm-ups and recovery are no longer "other".
-- Next: try his real 2 Nov, 3 Dec and 13 Dec files in order, on the PC where they are (`tests/engine/real-old-files.test.ts`, counts only), then once more on the day he switches.
+- His real files on the PC (22 Dec, counts only): 2 Nov brings 2,083 records, 3 Dec then 43 more; nothing damaged, Undo exact. The 3 Dec file is a tenth of the size, and that showed a fault in his phone's order (3 Dec, 2 Nov, fresh): the fresh one would have looked like old Aven started over, and new targets stayed out. Fixed.
+- Next: the same test in that order (3 Dec, then 2 Nov), then a fresh file on the day he switches. The 13 Dec file isn't on the PC; no real file has yet brought a changed target or week.
 - Still no place in Aven 2, so not brought over (said in the report): target history, daily notes, weekly reviews, progress photos, dictation choices, training goal and equipment.
 
 ## Session: every setting changeable, logic only (22 Dec 2026; branch `claude/project-thread-q1e0n5`, from `3737211`)

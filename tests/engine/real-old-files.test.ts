@@ -1,6 +1,7 @@
 /**
- * Omar's own old Aven backups, brought in one after another, on the computer that has them: the files are read where they
- * are and only counts are printed. Skipped everywhere else.
+ * Omar's own old Aven backups, brought in one after another in the order given, on the computer that has them: the files
+ * are read where they are and only counts are printed. Skipped everywhere else. Run it oldest first, and again in the
+ * order his phone gets them.
  *   A2_OLD_FILES="C:/…/aven-backup-2026-11-02.json;C:/…/aven-backup-2026-12-03.json" npx vitest run --silent=false tests/engine/real-old-files.test.ts
  */
 import { existsSync, readFileSync } from 'node:fs';
@@ -23,7 +24,7 @@ describe.skipIf(!FILES.length)('the real files', () => {
       const r = await bringIn(e, p);
       expect(r.status).toBe(p.writes ? 'saved' : 'noop');
       for (const ch of r.action?.changes ?? []) { const k = `${ch.kind} ${!ch.before ? 'new' : ch.after.deleted ? 'removed' : 'changed'}`; kinds[k] = (kinds[k] ?? 0) + 1; }
-      console.log(`file ${n + 1}:`, JSON.stringify({ toAdd, toUpdate, toRemove, already, deletedHere, kinds, lines: p.report.said.map((l) => l.split(':')[0]) }));
+      console.log(`file ${n + 1}:`, JSON.stringify({ toAdd, toUpdate, toRemove, already, deletedHere, kinds, lines: p.report.said.map((l) => l.split(':')[0]), notBrought: p.report.skipped.map((x) => `${x.count} × ${x.what}`), inPart: p.report.skipped.find((x) => x.what.includes('in part'))?.count ?? 0 }));
       expect((await read()).writes).toBe(0);
       if (!r.action) continue;
       const after = state(e);
@@ -33,5 +34,5 @@ describe.skipIf(!FILES.length)('the real files', () => {
       expect(state(e).filter((x) => !x.deleted)).toEqual(after.filter((x) => !x.deleted));
     }
     e.close();
-  });
+  }, 300_000); // thousands of records, several times over
 });
