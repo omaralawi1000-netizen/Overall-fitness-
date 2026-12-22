@@ -1,0 +1,992 @@
+{
+  "ran": "2026-12-13T18:24:50.916Z",
+  "cap": 0.5,
+  "limits": {
+    "searches": 3,
+    "reads": 2,
+    "ms": 15000,
+    "usd": 0.06
+  },
+  "questions": [
+    {
+      "id": "event-dm-wrestling",
+      "kind": "event",
+      "who": "kasper",
+      "text": "Næste DM for seniorer er DM Weekend i Sportscenter Herning, lørdag 7. – søndag 8. november, altså i weekenden [1]. Senior fristil starter lørdag kl. 13.00 og græsk-romersk kl. 14.00. Indvejning er kl. 08.00-08.30 [1]. Tilmeldingsfristen var 26. oktober, så nu koster det efteranmeldelsesgebyr [2]. Skriv til info@brydning.dk, hvis du vil med.",
+      "route": "everyday",
+      "meter": {
+        "t0": 1797186290941,
+        "braveMs": [
+          1017
+        ],
+        "rounds": 1,
+        "usd": 0.036469999999999995,
+        "searches": 1,
+        "reads": 0,
+        "queries": [
+          "hvornår DM i brydning for seniorer er næste gang"
+        ],
+        "passages": [
+          {
+            "n": 1,
+            "url": "https://brydning.dk/artikel/dm-weekend-2026",
+            "title": "DM Weekend 2026",
+            "text": "20.09.2026\nDen 7.-8. november samles de danske individuelle mesterskaber endnu en gang til DM Weekend i Sportscenter Herning. Tilmeldingen åbner lørdag den 26. september.\nDM Weekend samler de danske mesterskaber for drenge, piger, ungdom, junior, senior og kvinder på én weekend. Det bliver to dage med masser af brydning, fællesskab og mulighed for at opleve nogle af landets bedste brydere i aktion.\nDer er fri entré, og alle er velkomne til at komme forbi Sportscenter Herning og følge mesterskaberne.\nLigesom de foregående år afvikles DM for ungdom og senior på samme dag. Det betyder blandt andet, at brydere i deres sidste ungdomsår, som ønsker at deltage i både ungdoms- og seniorkategorien, får mulighed for dette. Dagsprogrammet er tilrettelagt, så der er en passende pause mellem de to kategorier.\nDer er desuden kun én indvejning til hele DM Weekend. Indvejningen lørdag gælder således også for de brydere, der først skal kæmpe søndag.\nBryderne i junior-, pige- og kvindekategorierne har derfor mulighed for at ankomme allerede lørdag og blive vejet ind sammen med weekendens øvrige deltagere.\nVi opfordrer alle brydere til at komme allerede lørdag, også selv om de først skal kæmpe søndag. På den måde kan man være med til at skabe stemning, heppe på klubkammeraterne og støtte de yngre brydere.\n**Lørdag 7. november**\n- Kl. 10.00: Drenge og ungdom starter\n- Kl. 13.00: Senior FS starter\n- Kl. 13.30: Ungdom slutter senest\n- Kl. 14.00: Senior GR starter\n- Kl. 18.30: Finaleshow med GR samt udvalgte FS-kampe\n- Kl. 20.00: Finaleshow forventes afsluttet\n**Søndag 8. november**\n- Kl. 10.00: Junior, piger og kvinder starter\n- Kl. 13.00: Stævnet forventes afsluttet\n**Indvejning:** Begge dage kl. 08.00-08.30.\nDe angivne klokkeslæt er vejledende, hvor der er angivet \"ca.\". Mesterskaberne afvikles i øvrigt efter det til enhver tid gældende mesterskabsregulativ.\nTilmeldingen til DM Weekend åbner **lørdag den 26. september**.\nTilmeldingen af brydere er opdelt i:\n- DM børn og unge\n- DM Senior GR\n- DM Senior FS\nBrydere, der ønsker at deltage i både junior og senior, skal derfor tilmelde sig i begge kategorier.\nTilmelding af brydere samt betaling af dommergebyr sker via Klubmodul. Klubberne skal som sædvanligt betale dommergebyr pr. dag.\nDu kommer til tilmeldingen her.\nDer pålægges efteranmeldelsesgebyr, når tilmeldingsfristen er overskredet.\nDu finder det samlede infoskema for DM Weekend her.\nHar du spørgsmål til DM Weekend, er du altid velkommen til at kontakte Danmarks Brydeforbund på info@brydning.dk.\nVi glæder os til at se brydere, trænere, ledere, forældre og tilskuere til en festlig DM Weekend i Herning.",
+            "from": "search"
+          },
+          {
+            "n": 2,
+            "url": "https://brydning.dk/event/dm-weekend-2026",
+            "title": "DM Weekend 2026 - Danske mesterskaber i brydning - Herning",
+            "text": "DM Weekend 2026. Danske mesterskaber i brydning. Herning fristil græsk-romersk turpal bisultanov. Sportscenter Herning\n07. november 2026 10:00 – 7400 Herning Danmark\nTilmeldningsfrist: 26. oktober 2026\nPris: 250 / 300\nTilmeld dig her\nVi er spændte på endnu engang at afholde vores nye DM Weekend. Vi har samlet de danske mesterskaber for senior, junior, ungdom, drenge, piger samt kvinder og kalder nu de danske mesterskaber for 'DM Weekend'.\nDet kommer til at foregå i Sportscenter Herning lørdag og søndag d. 7.-8. november. Der er fri entré og alle er velkomne!\n(Afviklingen af ovenstående vil ske jf. det til enhver tid gældende Mesterskabsregulativ.)\nDu finder infoskemaet her.\nSpørgsmål skal som altid rettes til info@brydning.dk\nTilmelding af brydere samt betaling af dommergebyr via Klubmodul.\n*(Tilmeldingen åbner d. 26. september.)*\nDer pålægges et efteranmeldelsesgebyr når tilmeldingsfristen passeres.\nKlubberne skal betale dommergebyr pr. dag som sædvanligt. Gebyret betales via linket ovenfor.",
+            "from": "search"
+          },
+          {
+            "n": 3,
+            "url": "https://nyheder.skak.dk/2026/11/25/senior-dm-2027/",
+            "title": "Senior DM 2027 – Dansk Skak Union / Nyheder",
+            "text": "Nyheder Find klub Rating Organisation Onlineskak Seniorskak Turneringer Holdskak DM/Hurtigskak Skakbladet Love Idekatalog Støt Medlemslogin\nYou are currently viewing Senior DM 2027\n- Post author:Thomas Vestergaard\n- Post published: 25. november 2026\n- Post category:Nyheder / Topnyhed\nSK1968 og DSU indbyder til Senior DM 2027, der spilles fra den 15. til 21. februar (uge 7). Turneringen er åben for spillere, der fylder 50 år senest i 2027. Udenlandske spillere kan deltage, men rejsepræmier og DM-titler kan kun vindes ad FIDE-danskere.\nDer spilles i to grupper, 65+ og 50+, med samme betænkningstid som i Divisionsturneringen: 90 minutter/40 træk plus 30 minutter til resten; der tillægges 30 sek. pr træk fra træk 1.\nSpillestedet er Fjordsgade Forening- og Fritidshus, N. J. Fjords Gade 2 8000 Aarhus C, der ligger cirka 1000 meter fra Aarhus H. Det er også muligt at parkere tæt på spillestedet, men man skal dog bemærke, at det er forholdsvis dyrt at parkere i Aarhus.\nI hver gruppe udsætter Dansk Skak Union 2 rejsepræmier på henholdsvis 5.000 kr. og 3.000 kr., der kan bruges som tilskud til deltagelse i enten Senior EM eller Senior VM. Derudover beregnes præmier til ca. hver 4. deltager.\nLørdag aften afholdes stævnefest i Solsalen, meget tæt på spillestedet. Se menuen i indbydelsen, der findes herunder.\nIndbydelse: https://turnering.skak.dk/TournamentActive/Details?tourId=30899\n- Opens in a new window - Opens in a new window - Opens in a new window - Opens in a new window - Opens in a new window - Opens in a new window - Opens in a new window - Opens in a new window - Opens in a new window - Opens in a new window … Read more about the article Magnus Carlsen trækker sig fra VM\n### Magnus Carlsen trækker sig fra VM\n28. december 2024\nRead more about the article Allan Stig alene i spidsen\n10. oktober 2020\nRead more about the article Erdoğmuş fører i Malmö\n5. maj 2026",
+            "from": "search"
+          }
+        ],
+        "raw": "{\"say\":\"Næste DM for seniorer er DM Weekend i Sportscenter Herning, lørdag 7. – søndag 8. november, altså i weekenden [1]. Senior fristil starter lørdag kl. 13.00 og græsk-romersk kl. 14.00. Indvejning er kl. 08.00-08.30 [1]. Tilmeldingsfristen var 26. oktober, så nu koster det efteranmeldelsesgebyr [2]. Skriv til info@brydning.dk, hvis du vil med.\",\"actions\":[],\"show\":\"none\",\"sources\":[]}",
+        "notes": [],
+        "firstWordsMs": 5066,
+        "endMs": 6393
+      },
+      "ok": true,
+      "did": [],
+      "sheet": [
+        3000,
+        160,
+        1816,
+        111,
+        1184,
+        49,
+        2756,
+        159,
+        15,
+        2760,
+        2210,
+        2490,
+        3040,
+        74.8,
+        0,
+        1,
+        1816,
+        111,
+        4,
+        5,
+        28,
+        28,
+        3,
+        15,
+        4,
+        4,
+        4,
+        3,
+        1,
+        6,
+        97.5,
+        6,
+        97.5,
+        6,
+        100,
+        6,
+        100,
+        6,
+        100,
+        6,
+        102.5,
+        6,
+        1,
+        6,
+        77.5,
+        8,
+        77.5,
+        8,
+        80,
+        8,
+        80,
+        8,
+        80,
+        8,
+        82.5,
+        8,
+        4,
+        6,
+        130,
+        5,
+        130,
+        5,
+        135,
+        5,
+        135,
+        5,
+        135,
+        5,
+        135,
+        5
+      ],
+      "webNumbers": [
+        {
+          "n": 7,
+          "supported": true
+        },
+        {
+          "n": 13,
+          "supported": true
+        },
+        {
+          "n": 14,
+          "supported": true
+        },
+        {
+          "n": 8.3,
+          "supported": true
+        },
+        {
+          "n": 26,
+          "supported": true
+        },
+        {
+          "n": 2,
+          "supported": true
+        }
+      ]
+    },
+    {
+      "id": "mixed-pudding",
+      "kind": "mixed",
+      "who": "jonas",
+      "text": "Each Arla Protein pudding (200 g pot) has about 20 g protein and roughly 150 kcal. Arla lists 10 g protein per 100 g [1]. Two pots come to about 40 g protein and 300 kcal, and I've logged them. That's about 40 of your 215 g, with 175 g still to go. I can't say if you're on track yet, because nothing else is logged today. Your 28-day average is 215 g, but you hit the target on only 16 of 28 days. A protein-heavy lunch and dinner would close the gap.\n\nDid in the app: logged Arla Protein pudding, 2 pieces (estimate: 304 kcal, 40 g protein) · Undo",
+      "route": "everyday",
+      "meter": {
+        "t0": 1797186297367,
+        "braveMs": [
+          958,
+          497,
+          609
+        ],
+        "rounds": 4,
+        "usd": 0.0835452,
+        "searches": 3,
+        "reads": 0,
+        "queries": [
+          "Arla Protein pudding protein",
+          "Arla Protein pudding protein",
+          "Arla Protein pudding 200 g protein kcal"
+        ],
+        "passages": [
+          {
+            "n": 1,
+            "url": "https://www.arla.dk/produkter/arla-protein/chocolate-flavour-pudding-608333/",
+            "title": "Arla® Protein Chocolate flavour pudding 1,5% 200 g | Arla",
+            "text": "Arla® Protein Arla® Protein Arla® Protein Arla® Protein Pudding med chokoladesmag er en proteinrig snack – perfekt til den lille sult eller når du har lyst til noget sødt. … Arla® Protein Chocolate flavour pudding 1,5% 200 g Chocolate flavour pudding 1,5% 200 g 200 g\nKøb her\nArla® Protein Pudding med smag af chokolade er en proteinrig budding. Kombinationen af budding og chokolade gør produktet ideelt som en snack til den lille sult, eller når du har lyst til lidt sødt. Proteinbuddingen er uden tilsat sukker, men med et naturligt indhold af sukker fra mælk. Produktet indeholder mindst 20g. protein pr. portion.\nProtein bidrager til at vedligeholde og øge muskelmasse, som en del af en sund, varieret kost og aktiv livsstil. Derudover er Arla® Protein Pudding laktosefri. Produktet kan opbevares udenfor køl, men nydes bedst afkølet. - Højt proteinindhold - Uden tilsat sukker - Laktosefri - Proteinrig dessert - Nyd den når snack-sulten melder sig\nINGREDIENSER: MÆLK, MÆLKEPROTEIN, sødestoffer (erythritol, steviolglykosider fra Stevia), fedtreduceret kakao (1,8%), æble koncentrat, naturlige aromaer, fortykningsmidler (carrageenan, guargummi), surhedsregulerende midler (diphosphater, triphosphater), salt, laktaseenzym.\nindeholder: Mælk og produkter på basis af mælk\nEnergi pr. 100 g 320 kJ / 76 Kcal\nFedt pr. 100 g 1,5 gram\nheraf mættede fedtsyrer pr. 100 g 0,9 gram\nKulhydrater pr. 100 g 7,8 gram\nheraf sukkerarter pr.\n100 g 4,5 gram\nProtein pr. 100 g 10 gram\nSalt pr. 100 g 0,24 gram\nKalcium pr. 100 g 270 mg\nBEDST FØR: Uåbnet: Opbevares ved højst 25°C. Åbnet: Ved højst 8°C. Anbefales 5°C.\n#### Opbevaringsperiode\n100\n### Genbrug ### Genbrug\nFolie sorteres som metal og bæger som plast.\n#### Produceret\nDenmark\n#### Varenummer\n608333\n#### Stregkode\n5711953197529 … #### Vægt/volumen … ## Alle Arla® Protein produkter … ### Chocolate flavour pudding 1,5% 200 g\nChokolade mælkedrik 500g … shake med smag af chokolade 0,9% 1 l … Mælkebaseret drikkemåltid m. chokolade- og karamelsmag 500g",
+            "from": "search"
+          },
+          {
+            "n": 2,
+            "url": "https://www.arlapro.com/da/produkter/protein-chocolate-flavour-pudding-15pct-200g-102520/",
+            "title": "Chocolate flavour pudding 1,5% 200 g | Arla® Pro",
+            "text": "Arla® PROTEIN\nID: 608332 6x200 g\nArla® Protein Pudding med smag af chokolade er en proteinrig budding. Kombinationen af budding og chokolade gør produktet ideelt som en snack til den lille sult, eller når du har lyst til lidt sødt. Proteinbuddingen er uden tilsat sukker, men med et naturligt indhold af sukker fra mælk. Produktet indeholder mindst 20g. protein pr. portion.\nProtein bidrager til at vedligeholde og øge muskelmasse, som en del af en sund, varieret kost og aktiv livsstil. Derudover er Arla® Protein Pudding laktosefri. Produktet kan opbevares udenfor køl, men nydes bedst afkølet. 200 g … - Højt proteinindhold - Uden tilsat sukker - Laktosefri - Proteinrig dessert - Nyd den når snack-sulten melder sig … Chocolate flavour pudding 1,5% 200 g … INGREDIENSER: **MÆLK**, MÆLKEPROTEIN, sødestoffer (erythritol, steviolglykosider fra Stevia), fedtreduceret kakao (1,8%), æble koncentrat, naturlige aromaer, fortykningsmidler (carrageenan, guargummi), surhedsregulerende midler (diphosphater, triphosphater), salt, laktaseenzym.\nMin temperatur: 2 °C. Max temperatur: 25 °C. BEDST FØR: Uåbnet: Opbevares ved højst 25°C. Åbnet: Ved højst 8°C. Anbefales 5°C.\nEsbjerg Dairy - DK M224 EC … Society of the plastics industry (SPI) Triman Contains sweetener(s) Laktosefri Naturligt indhold af sukker No added sugars\nEnergi 320 kJ/76 kcal\nFedt 1,5 g\nMættet fedt 0,9 g\nKulhydrat 7,8 g\nSukker 4,5 g\nProtein 10 g\nSalt 0,24 g\nCalcium 270 mg\nSalted caramel flavour pudding 1,5% 200 g\nArla® PROTEIN **Salted caramel flavour pudding 1,5% 200 g**",
+            "from": "search"
+          },
+          {
+            "n": 3,
+            "url": "https://www.arla.ph/brands/arla-protein-pudding-vanilla-200g-732679/",
+            "title": "Arla Protein Pudding Vanilla 200g",
+            "text": "Arla Protein Pudding Arla Protein Pudding Arla Protein Pudding Arla Protein Pudding Vanilla 200g Vanilla 200g … Treat yourself without compromise with the new Arla Protein Pudding —20g of Protein in 3 tasty flavors—Chocolate, Salted Caramel, and Vanilla Cookie!\nMILK (85%), Milk Protein, cream (MILK), sweeteners (erythritol, steviol glycosides of Stevia), natural flavouring, thickeners (carrageenan, guar gum), carrot concentrate, acidity regulators (di- and triphosphates (INS451, INS450)), lactase. *Only contains naturally occurring sugars. Made in Denmark.\ncontains: milk.\nEnergy per 100 g 308 kJ / 73 kcal per 200 g 616 kJ / 146 kcal\nFat per 100 g 1.5 g per 200 g 3.0 g\nof which is saturated per 100 g 1 g per 200 g 2.0 g\nCarbohydrate per 100 g 7.7 g per 200 g 15.4 g\nof which is sugars per 100 g 4.5 g per 200 g 9.0 g\nProtein per 100 g 10 g per 200 g 20.0 g\nSalt per 100 g - per 200 g -\nStore between 2-5 C\nAvailable in leading supermarkets & groceries nationwide.\n- Robinsons Supermarket\n- The Marketplace\n- Waltermart\n- SM\n- SM Hypermart\n- Landmark\n- South Supermarket\n- Gaisano Malls\nChocolate 200g … Salted Caramel 200g … ### Salted Caramel 200g … ### Vanilla 200g",
+            "from": "search"
+          },
+          {
+            "n": 4,
+            "url": "https://www.arla.dk/produkter/arla-protein/chocolate-flavour-pudding-608333/",
+            "title": "Arla® Protein Chocolate flavour pudding 1,5% 200 g | Arla",
+            "text": "Arla® Protein Arla® Protein Arla® Protein Arla® Protein Pudding med chokoladesmag er en proteinrig snack – perfekt til den lille sult eller når du har lyst til noget sødt. … Arla® Protein Chocolate flavour pudding 1,5% 200 g Chocolate flavour pudding 1,5% 200 g 200 g\nKøb her\nArla® Protein Pudding med smag af chokolade er en proteinrig budding. Kombinationen af budding og chokolade gør produktet ideelt som en snack til den lille sult, eller når du har lyst til lidt sødt. Proteinbuddingen er uden tilsat sukker, men med et naturligt indhold af sukker fra mælk. Produktet indeholder mindst 20g. protein pr. portion.\nProtein bidrager til at vedligeholde og øge muskelmasse, som en del af en sund, varieret kost og aktiv livsstil. Derudover er Arla® Protein Pudding laktosefri. Produktet kan opbevares udenfor køl, men nydes bedst afkølet. - Højt proteinindhold - Uden tilsat sukker - Laktosefri - Proteinrig dessert - Nyd den når snack-sulten melder sig\nINGREDIENSER: MÆLK, MÆLKEPROTEIN, sødestoffer (erythritol, steviolglykosider fra Stevia), fedtreduceret kakao (1,8%), æble koncentrat, naturlige aromaer, fortykningsmidler (carrageenan, guargummi), surhedsregulerende midler (diphosphater, triphosphater), salt, laktaseenzym.\nindeholder: Mælk og produkter på basis af mælk\nEnergi pr. 100 g 320 kJ / 76 Kcal\nFedt pr. 100 g 1,5 gram\nheraf mættede fedtsyrer pr. 100 g 0,9 gram\nKulhydrater pr. 100 g 7,8 gram\nheraf sukkerarter pr.\n100 g 4,5 gram\nProtein pr. 100 g 10 gram\nSalt pr. 100 g 0,24 gram\nKalcium pr. 100 g 270 mg\nBEDST FØR: Uåbnet: Opbevares ved højst 25°C. Åbnet: Ved højst 8°C. Anbefales 5°C.\n#### Opbevaringsperiode\n100\n### Genbrug ### Genbrug\nFolie sorteres som metal og bæger som plast.\n#### Produceret\nDenmark\n#### Varenummer\n608333\n#### Stregkode\n5711953197529 … #### Vægt/volumen … ## Alle Arla® Protein produkter … ### Chocolate flavour pudding 1,5% 200 g\nChokolade mælkedrik 500g … shake med smag af chokolade 0,9% 1 l … Mælkebaseret drikkemåltid m. chokolade- og karamelsmag 500g",
+            "from": "search"
+          },
+          {
+            "n": 5,
+            "url": "https://www.arlapro.com/da/produkter/protein-chocolate-flavour-pudding-15pct-200g-102520/",
+            "title": "Chocolate flavour pudding 1,5% 200 g | Arla® Pro",
+            "text": "Arla® PROTEIN\nID: 608332 6x200 g\nArla® Protein Pudding med smag af chokolade er en proteinrig budding. Kombinationen af budding og chokolade gør produktet ideelt som en snack til den lille sult, eller når du har lyst til lidt sødt. Proteinbuddingen er uden tilsat sukker, men med et naturligt indhold af sukker fra mælk. Produktet indeholder mindst 20g. protein pr. portion.\nProtein bidrager til at vedligeholde og øge muskelmasse, som en del af en sund, varieret kost og aktiv livsstil. Derudover er Arla® Protein Pudding laktosefri. Produktet kan opbevares udenfor køl, men nydes bedst afkølet. 200 g … - Højt proteinindhold - Uden tilsat sukker - Laktosefri - Proteinrig dessert - Nyd den når snack-sulten melder sig … Chocolate flavour pudding 1,5% 200 g … INGREDIENSER: **MÆLK**, MÆLKEPROTEIN, sødestoffer (erythritol, steviolglykosider fra Stevia), fedtreduceret kakao (1,8%), æble koncentrat, naturlige aromaer, fortykningsmidler (carrageenan, guargummi), surhedsregulerende midler (diphosphater, triphosphater), salt, laktaseenzym.\nMin temperatur: 2 °C. Max temperatur: 25 °C. BEDST FØR: Uåbnet: Opbevares ved højst 25°C. Åbnet: Ved højst 8°C. Anbefales 5°C.\nEsbjerg Dairy - DK M224 EC … Society of the plastics industry (SPI) Triman Contains sweetener(s) Laktosefri Naturligt indhold af sukker No added sugars\nEnergi 320 kJ/76 kcal\nFedt 1,5 g\nMættet fedt 0,9 g\nKulhydrat 7,8 g\nSukker 4,5 g\nProtein 10 g\nSalt 0,24 g\nCalcium 270 mg\nSalted caramel flavour pudding 1,5% 200 g\nArla® PROTEIN **Salted caramel flavour pudding 1,5% 200 g**",
+            "from": "search"
+          },
+          {
+            "n": 6,
+            "url": "https://www.arla.ph/brands/arla-protein-pudding-vanilla-200g-732679/",
+            "title": "Arla Protein Pudding Vanilla 200g",
+            "text": "Arla Protein Pudding Arla Protein Pudding Arla Protein Pudding Arla Protein Pudding Vanilla 200g Vanilla 200g … Treat yourself without compromise with the new Arla Protein Pudding —20g of Protein in 3 tasty flavors—Chocolate, Salted Caramel, and Vanilla Cookie!\nMILK (85%), Milk Protein, cream (MILK), sweeteners (erythritol, steviol glycosides of Stevia), natural flavouring, thickeners (carrageenan, guar gum), carrot concentrate, acidity regulators (di- and triphosphates (INS451, INS450)), lactase. *Only contains naturally occurring sugars. Made in Denmark.\ncontains: milk.\nEnergy per 100 g 308 kJ / 73 kcal per 200 g 616 kJ / 146 kcal\nFat per 100 g 1.5 g per 200 g 3.0 g\nof which is saturated per 100 g 1 g per 200 g 2.0 g\nCarbohydrate per 100 g 7.7 g per 200 g 15.4 g\nof which is sugars per 100 g 4.5 g per 200 g 9.0 g\nProtein per 100 g 10 g per 200 g 20.0 g\nSalt per 100 g - per 200 g -\nStore between 2-5 C\nAvailable in leading supermarkets & groceries nationwide.\n- Robinsons Supermarket\n- The Marketplace\n- Waltermart\n- SM\n- SM Hypermart\n- Landmark\n- South Supermarket\n- Gaisano Malls\nChocolate 200g … Salted Caramel 200g … ### Salted Caramel 200g … ### Vanilla 200g",
+            "from": "search"
+          },
+          {
+            "n": 7,
+            "url": "https://www.arlapro.com/en-gb/product-catalogue/arla-protein-chocolate-pudding-200g/",
+            "title": "Arla Protein Chocolate Pudding 200g | Find wholesaler | Arla® Pro",
+            "text": "Arla® Protein\nID: 608332\nArla Protein Chocolate Pudding is a delicious low fat pudding that contains 20g protein and is less than 150 calories per pot, with no added sugar. Treat yourself without compromise - enjoy on the go or as an alternative to a dessert. Ideally stocked in convenience stores, gyms, professional sport clubs and hospitals providing a healthy breakfast or filling snack. Farmer owned and suitable for vegetarians. … Milk, Milk protein, Erythritol (E968), Fat-reduced cocoa powder, Natural flavouring, Enzyme Lactase, Carrageenan (E407), Guar gum (E412), Trisodium citrate, Amino acid mix (L-Leucine 72%, L-Isoleucine 18%, L-Valine 9.1%), Vitamin D3, Steviol glycosides, Magnesium carbonate (E504(i))\n200 g\nEnergy 327 kJ/77 kcal\nFat 1.5 g\nSaturated fat 0.9 g\nCarbohydrate 6.6 g\nSugar 4.4 g\nProtein 10 g\nSalt 0.19 g\nArla Protein Salted Caramel Pudding 200g\nArla® Protein **Arla Protein Salted Caramel Pudding 200g**",
+            "from": "search"
+          },
+          {
+            "n": 8,
+            "url": "https://www.eatbetter.app/en/food/arla-protein-pudding",
+            "title": "Arla Protein Pudding Calories & Nutrition Facts - eatbetter.app",
+            "text": "**1 pack (whole) of Arla Protein Pudding (200 g) has 146 calories.** That works out to 73 calories per 100 g. It contains 13 g of carbs, 20 g of protein, 3 g of fat and 0 g of fiber. Its 0.4 mg of B2 covers 34% of the Daily Value. Its glycemic index is 35 (low), so it raises blood sugar slowly.\nArla Protein Pudding is a chilled, ready-to-eat dairy dessert sold in individual pots. It has the smooth, spoonable texture of a familiar pudding, with flavours such as chocolate or vanilla depending on the variety. It is designed as a higher-protein take on a sweet snack rather than a traditional home-cooked pudding.\nEnjoy it straight from the fridge as an afternoon snack, a quick breakfast addition or a simple dessert. A typical pot is about 200 g, and each 100 g provides 10 g of protein. Fresh berries or sliced banana add freshness and texture; a small handful of nuts makes it more substantial. If you prefer a lighter snack, serve a smaller portion with fruit.\nSelected: 100 g\n73\nKCAL / 100G\nCarbs\n6.5g\n· 2% DV\nProtein\n10g\n· 20% DV\nFat\n1.5g\n· 2% DV\nFiber\n0g\n· 0% DV\nDV is the share of the daily value covered, on a 2,000 kcal reference diet.\nCalories come from: Carbs 33% · Protein 50% · Fat 17%\nVitamins\nB2\n0.22mg · 17% DV … Medium\n48/ 100\nAn EatBetter score computed from fiber, protein and calorie density. A high score means staying full longer on the same calories.\nBoth scores are calculated per 100 g and do not change with the selected portion. The satiety score is EatBetter's own calculation, not a clinical measure. … To burn the 73 calories in 100 g: … 18 min … Contains these allergens:\nGluten free\nDairy yes\nEggs free\nPeanuts free\nTree nuts free\nFish free\nSoy free\nSesame free … SATURATED\n1g\nMONOUNSATURATED\n0.35g\nPOLYUNSATURATED\n0.08g … Tzatziki\n60 kcal … Milk\n64 kcal … Cecil Cheese\n320 kcal\nArla Protein Pudding is a ready-to-eat, processed dairy dessert made with milk proteins. It is sold in individual pots and is generally eaten chilled, rather than cooked like homemade pudding.\nStore Arla Protein Pudding as directed on its pack, since storage instructions can vary by product and market. Keep it within its stated storage conditions and avoid using a pot with damaged packaging.\nArla Protein Pudding can work as a quick snack, but it is not a complete meal replacement. It does not provide the variety of foods and nutrients you would normally get from a balanced meal. … Arla Protein Pudding has a creamy, dessert-like texture, but its taste may differ from conventional pudding because the recipe is designed around milk protein. Flavour and sweetness also vary across the range.\nYou can warm Arla Protein Pudding, but it is made to be eaten chilled. Heating may change its smooth texture, so stir gently and warm only briefly if you want to try it warm.\nFreezing Arla Protein Pudding is not recommended. The pudding can separate or turn grainy after thawing, so keep it chilled and enjoy it without freezing for the intended texture. … People with diabetes may be ab",
+            "from": "search"
+          },
+          {
+            "n": 9,
+            "url": "https://www.arla.com.cy/en-cy/brands/arla-protein-pudding-salted-caramel-200g-306746/",
+            "title": "Arla® Protein Pudding Salted Caramel 200 g | Arla",
+            "text": "Arla products\nArla® Protein Pudding Salted Caramel 200 g\nWith its creamy pudding texture, you’ll dig into the rich taste of a Salted caramel and enjoy a delicious treat bite by bite. Protein Pudding Salted caramel is full of flavour and high in protein.\nMilk,(Milk protein 100%), Erythritol (E968), Lactase, Carrageenan (E407), Natural flavouring, Guar gum (E412),(Glyceryl triacetate (E1518) 99%, Natural flavouring 1.0%, flavouring 1.0%), Acidity regulator mix (Tetrasodium diphosphate (E450(iii)), Pentapotassium triphosphate\n(E451(ii)), Tetrapotassium diphosphate (E450(v)),Pentasodium triphosphate(E451(i))), Amino acid mix (L-Leucine 72%, L-Isoleucine 18%, L-Valine 9.1%), Magnesium carbonate (E504(i))(Propylene glycol (E1520) 79%, Glyceryl triacetate (E1518) 8.4%,Natural flavouring\n6.6%,Glycerol (E422) 5.1%, Natural flavouring 1.1%) Vitamin D3,Steviol glycosides\nEnergy 304 kJ / 72 kcal\nFat 1.5 g\nFat of which is saturated 0.9 g\nCarbohydrates 9.4 g\nCarbohydrates of which are suger 4.4 g\nProtein 10 g\nSalt 0.25 g\nKeep refrigerated\n### Recycling\nPot - Recycle Lid - Don't recycle\nPer 200g pot: Energy 682kJ/162kcal, Fat 3g, of which saturates 1.9g, Carbohydrate 14.8g, of which sugars 9.4g, Protein 20g, Salt 0.36g.\nChocolate Caramel Shake\nArla® Protein\nChocolate flavoured milk drink with less sugar … Chocolate pudding 200 g\nArla® Protein\nCottage Cheese 220 g\nArla® Protein\n### Cottage Cheese 220 g\nDelite 5% Fat\nArla® Protein\n### Delite 5% Fat\nPudding Salted Caramel 200 g\nArla® Protein\nPudding Vanilla Cookie\nArla® Protein\n### Pudding Vanilla Cookie\nVanilla flavoured milk drink with less sugar",
+            "from": "search"
+          }
+        ],
+        "raw": "{\"say\":\"Each Arla Protein pudding (200 g pot) has about 20 g protein and roughly 150 kcal. Arla lists 10 g protein per 100 g [1]. Two pots come to about 40 g protein and 300 kcal, and I've logged them. That's about 40 of your 215 g, with 175 g still to go. I can't say if you're on track yet, because nothing else is logged today. Your 28-day average is 215 g, but you hit the target on only 16 of 28 days. A protein-heavy lunch and dinner would close the gap.\",\"actions\":[{\"how\":\"do\",\"name\":\"log_food\",\"food\":\"Arla Protein pudding\",\"amount\":2,\"unit\":\"piece\",\"kcal\":304,\"protein\":40}],\"show\":\"none\",\"sources\":[\"protein\"]}",
+        "notes": [],
+        "firstWordsMs": 11141,
+        "endMs": 11142
+      },
+      "ok": true,
+      "did": [
+        "logged Arla Protein pudding, 2 pieces (estimate: 304 kcal, 40 g protein)"
+      ],
+      "sheet": [
+        2600,
+        215,
+        2500,
+        2621,
+        215,
+        16,
+        3170,
+        2620,
+        2900,
+        3450,
+        84.8,
+        -0.5,
+        70,
+        8,
+        6,
+        72.5,
+        6,
+        -0.5,
+        -0.1,
+        83,
+        13,
+        3050,
+        3170,
+        120,
+        5,
+        2,
+        7,
+        83,
+        -0.1,
+        83,
+        28,
+        26,
+        28,
+        28,
+        4,
+        19,
+        2,
+        5,
+        5,
+        5,
+        4,
+        2,
+        6,
+        127.5,
+        5,
+        127.5,
+        5,
+        130,
+        5,
+        130,
+        5,
+        132.5,
+        5,
+        132.5,
+        5,
+        2,
+        6,
+        97.5,
+        6,
+        97.5,
+        6,
+        100,
+        6,
+        100,
+        6,
+        102.5,
+        6,
+        102.5,
+        6,
+        6,
+        6,
+        70,
+        8,
+        70,
+        8,
+        70,
+        8,
+        70,
+        8,
+        70,
+        8,
+        70,
+        8,
+        4,
+        6,
+        57.5,
+        8,
+        57.5,
+        8,
+        60,
+        8,
+        60,
+        8,
+        60,
+        8,
+        60,
+        8
+      ],
+      "webNumbers": [
+        {
+          "n": 200,
+          "supported": true
+        },
+        {
+          "n": 20,
+          "supported": true
+        },
+        {
+          "n": 150,
+          "supported": true
+        },
+        {
+          "n": 10,
+          "supported": true
+        },
+        {
+          "n": 40,
+          "supported": false
+        },
+        {
+          "n": 300,
+          "supported": false
+        },
+        {
+          "n": 175,
+          "supported": false
+        },
+        {
+          "n": 304,
+          "supported": true
+        }
+      ]
+    }
+  ],
+  "modelStarted": [
+    {
+      "id": "m-snickers",
+      "kind": "label",
+      "who": "jonas",
+      "text": "In Europe and Denmark, a 57 g Snickers Hi Protein bar has about 225–230 kcal and 19–20 g protein [4][6]. The US bars list 240 kcal (Original) and 250 kcal (Peanut Butter), both with 20 g protein [1][2]. Recipes differ by country, so check your wrapper. If you eat one, tell me and I'll log it.",
+      "route": "everyday",
+      "meter": {
+        "t0": 1797186308530,
+        "braveMs": [
+          996,
+          649,
+          678
+        ],
+        "rounds": 5,
+        "usd": 0.0822475,
+        "searches": 3,
+        "reads": 0,
+        "queries": [
+          "Snickers Hi Protein bar calories per bar",
+          "Snickers Hi Protein bar 57g kcal protein Europe",
+          "dummy"
+        ],
+        "passages": [
+          {
+            "n": 1,
+            "url": "https://www.snickers.com/products/protein-bar/snickers-hi-protein-original-bar-201-oz-bars",
+            "title": "SNICKERS Hi Protein Original Bar, 2.01 oz | SNICKERS®",
+            "text": "Products SNICKERS Hi Protein Original Bar, 2.01 oz SNICKERS Hi Protein Original Bar, 2.01 oz\nWHERE TO BUY\nAvailable sizes\n- 2.01 oz\nWith the macros you expect from a high-performance protein bar and the taste you love, SNICKERS Hi-Protein staves off hunger without sacrificing flavor. Enjoy the chocolate, caramel, and peanut flavors you know and love from SNICKERS along with 20g protein for a completely satisfying experience. With the macros you expect from a high-performance protein bar and the taste you love, SNICKERS Hi-Protein staves off hunger without sacrificing flavor. Enjoy the chocolate, caramel, and peanut flavors you know and love from SNICKERS along with 20g protein for a completely satisfying experience. … Nutrition\n**Serving Size**: 1 bar\n**Amount per serving**: % Daily value\n**Calories**: 240\n**Total Fat**: 10 g; 13%\n**Saturated Fat**: 5 g; 25%\n**Trans Fat**: 0 g … **Sodium**: 150 mg; 7%\n**Total Carbohydrate**: 19 g; 7%\n**Dietary Fiber**: 6 g; 21%\n**Total Sugars**: 4 g\n**Includes Added Sugars**: 3 g; 6%\n**Protein**: 20 g\n**Vitamins \\| Minerals:**: % Daily value … The % Daily Value (DV) tells you how much a nutrient in a serving of food contributes to a daily diet. 2,000 calories a day is used for general advice.\nINGREDIENTS: Whey Protein Isolate, Glycerin, Inulin, Milk Protein Isolate, Palm Kernel Oil, Partially Hydrolyzed Milk Protein Isolate, Peanuts, Gelatin, Peanut Butter (Peanuts, Palm Oil), Sugar; Less Than 2% Of: Cocoa Powder, Sunflower Oil, Natural Flavor, Sunflower Lecithin, Salt, Disodium Phosphate, Sea Salt, Palm Oil, Soy Lecithin, Stevia Extract, Carrageenan.\nCONTAINS PEANUTS, MILK AND SOY. MAY CONTAIN WHEAT, EGG AND TREE NUTS.\nPlease refer to the product label for the most accurate nutrition, ingredient, and allergen information.",
+            "from": "search"
+          },
+          {
+            "n": 2,
+            "url": "https://www.snickers.com/products/protein-bar/snickers-hi-protein-peanut-butter-bar-2-oz-bars",
+            "title": "SNICKERS Hi Protein Peanut Butter Bar, 2 OZ | SNICKERS®",
+            "text": "With the macros you expect from a high-performance protein bar and the taste you love, SNICKERS Hi-Protein staves off hunger without sacrificing flavor. Enjoy the flavors you know and love from SNICKERS with a crunchy and chewy peanut butter center. With 20g protein, SNICKERS Hi Protein Peanut Butter is a completely satisfying experience, perfect to carry you between meals or after a great workout. … Products SNICKERS Hi Protein Peanut Butter Bar, 2 OZ\nWHERE TO BUY\nAvailable sizes\n- 2 oz SNICKERS Hi Protein Peanut Butter Bar, 2 OZ … With the nutritional profile you expect and taste you’ve always wanted, Snickers Hi-Protein staves off hunger without sacrificing flavor. … - Nutrition … Product Description … Nutrition\n**Serving Size**: 1 bar\n**Amount per serving**: % Daily value\n**Calories**: 250\n**Total Fat**: 12 g; 15%\n**Saturated Fat**: 7 g; 35%\n**Trans Fat**: 0 g\n**Cholesterol**: <5 mg; 1%\n**Sodium**: 160 mg; 7%\n**Total Carbohydrate**: 19 g; 7%\n**Dietary Fiber**: 3 g; 11%\n**Total Sugars**: 4 g\n**Includes Added Sugars**: 3 g; 6%\n**Sugar Alcohol**: 9 g\n**Protein**: 20 g\n**Vitamins \\| Minerals:**: % Daily value\n**Vitamin D**: 0%\n**Calcium**: 15%\n**Iron**: 4%\n**Potassium**: 4%\nThe % Daily Value (DV) tells you how much a nutrient in a serving of food contributes to a daily diet. 2,000 calories a day is used for general advice.\nINGREDIENTS: Whey Protein Isolate, Glycerin, Palm Kernel Oil, Partially Hydrolyzed Milk Protein Isolate, Peanut Butter (Peanuts, Palm Oil), Milk Protein Isolate, Peanuts, Gelatin, Sugar, Inulin, Maltitol; Less Than 2% Of: Cocoa Powder, Peanut Flour, Whey Protein Concentrate, Sunflower Oil, Natural Flavor, Salt, Soy Lecithin, Sunflower Lecithin, Palm Oil, Stevia Extract.\nCONTAINS PEANUTS, MILK AND SOY. MAY CONTAIN WHEAT, EGG, TREE NUTS AND SESAME.\nPlease refer to the product label for the most accurate nutrition, ingredient, and allergen information.\nSNICKERS Peanut Butter Share Size Candy Bar, 3.56oz image SNICKERS Peanut Butter Share Size Candy Bar, 3.56oz image … SNICKERS Hi Protein Peanut Butter Bars, 24 oz (12-Count Box) image SNICKERS Hi Protein Peanut Butter Bars, 24 oz (12-Count Box) image\nSNICKERS Hi Protein Peanut Butter Bars, 24 oz (12-Count Box) … SNICKERS Hi Protein Peanut Butter Bars, 8 oz (4-Count Box) image SNICKERS Hi Protein Peanut Butter Bars, 8 oz (4-Count Box) image\nSNICKERS Hi Protein Peanut Butter Bars, 8 oz (4-Count Box)",
+            "from": "search"
+          },
+          {
+            "n": 3,
+            "url": "https://proteinmafia.com/product/snickers-hi-protein-bars-2/",
+            "title": "Snickers Hi-Protein Bars - Protein Mafia",
+            "text": "Snickers Hi-Protein Bars_6797d9d0878c6.png … Snickers Hi Protein bars are a tasty way to enjoy protein in your diet, you’ll love it! The Snickers Protein Bar contains just 242 calories and 22g of protein, it’s amazing! … 1 in stock\nSize: 12 x 55g … One of the most popular bars is Snickers, all that gooey caramel and peanuts with chocolate. What’s not to love? … Recommended Use: Unwrap and enjoy! Consume after training or as required throughout the day as a healthy high protein snack.\nNUTRITION Mars Snickers Hi-Protein bar 12 Bars Peanut Butter Servings per container: 12 Serving size: 1 bar (62g) Amount Per Serving (62g) % Daily Value * Calories (kcal) 242 Protein 21.7g 40% Fat 5.3g 11% of which saturates 2.9g 8% Carbohydrate 25.7g 10% of which sugars 15.1g Salt 0.45mg\n20% * Daily Value based on a 2000 calorie diet\nOther ingredients: Protein Blend (17%) (Milk Protein Isolate Soy Protein Isolate, Milk Protein), Milk Chocolate Flavour Coating (15%), (Sugar, Cocoa Butter, Skim Milk Powder, Cocoa Mass, Lactose, Whey Protein [MILK], Palm Fat, Whey Powder [MILK], Milk Fat, Soy Lecithin, Polyglycerol Esters of Interesterified Castor Oil Fatty Acids, Vanilla Extract), Hydrolysed Collagen (14%), Caramel (12%) (Sweetened Condensed Skim\nMilk, Glucose Syrup, Liquid Invert Sugar, Palm Oil, Butter, Sugar, Mono- and Diglycerides, Pectin, Salt, Flavour), Glycerol, Peanuts (10%), Malitol, Peanut Flour, Sunflower Oil, Polydextrose, Flavours (Peanut, Milk), Salt, Colour, Tocopherols.\nAllergen warning: Contains MILK, GLUTEN, PEANUTS and SOYA ingredients. May contain; Pecans, Hazelnuts, Almonds and Egg Albumin.\nNot suitable for vegans.\nSKU: MRS-SNICHP-0012-PNB Categories: Bars, Food & Beverages, Mars Tags: Mars, Wellbeing … - Mars Hi-Protein Bars – LIMITED EDITION (12 x 59g) RRP: £33.99 £26.99",
+            "from": "search"
+          },
+          {
+            "n": 4,
+            "url": "https://muskle.com/en/pages/productgids-snickers-hi-protein",
+            "title": "Product Guide: Snickers Hi Protein Bar – MUSKLE",
+            "text": "Snickers Hi Protein Bar\nSnickers Hi Protein Bar is available as a single 57 g bar or a 12 × 57 g multipack. Both variants are Snickers Peanut Butter. Per 57 g bar: 20 g protein, 9.4 g sugars, 225 kcal. Milk chocolate with peanuts and caramel. Not the Original 55 g bar (product 30), not Crisp and not Low Sugar White Chocolate. … | Variant | SKU | EAN | Price |\n| --- | --- | --- | --- |\n| 57 Gram / Snickers Peanut Butter | snickers-hi-protein-57-gram-snickers-peanut-butter | — | €2.50 |\n| 12 × 57 Gram / Snickers Peanut Butter | M\\_33896 | 5056357900925 | €29.90 |\nNutrition values are per 57 g bar. Multipack: 12 servings. … | Nutrition | Per 57 g | Per 100 g |\n| --- | --- | --- |\n| Energy | 940 kJ / 225 kcal | 1650 kJ / 395 kcal |\n| Fat | 8.5 g | 14.9 g |\n| of which saturates | 3 g | 5.3 g |\n| Carbohydrate | 20 g | 35.1 g | … | Nutrition | Per 57 g | Per 100 g |\n| --- | --- | --- |\n| Protein | 20 g | 35.1 g | … Values per 57 g bar (EAN 5056357900925 for multipack). Label is leading. … **Contains:** milk, soya, peanuts. **May contain:** almond, hazelnut, pecan, gluten, egg. Keep “contains” and “may contain” separate — always check the label.\nNot suitable for vegetarians due to hydrolysed collagen. … Contains sweeteners (maltitol). Excessive consumption may produce laxative effects. … No. This is Snickers Hi Protein Peanut Butter 57 g. Original is 55 g (separate product). … - Composition and nutrition may differ by product version.",
+            "from": "search"
+          },
+          {
+            "n": 5,
+            "url": "https://www.proteini.si/en/proteins/protein-bars/snickers-hi-protein-low-sugar-white-bar-57g",
+            "title": "Snickers Hi Protein Low Sugar White Bar, 57G",
+            "text": "snickers-hi-protein-low-sugar-white-bar-57g … Snickers\n3,19 € … - Germany Courier: **DPD - Na dom** Delivery time (working days): **2** Shipping costs: **4,99 €** FREE shipping for all orders over: **64,99 €** … **High-protein low-sugar bar with peanuts and caramel flavoured layer cated in white chocolate with sweetener.**\nSnickers Hi Protein Low Sugar White Bar is a protein version of the famous Snickers chocolate. Unlike the classic bar, this one has been adapted to contain more protein and less sugar. … Each bar contains 20 g of protein and is filled with delicious nougat and a thick layer of caramel and peanuts, and coated in delicious white chocolate. For all Snickers fans!\n**Net quantity:** 57 g / 12x57 g … INGREDIENTS: White chocolate with sweetener (19 %) (sweetener (maltitol), cocoa butter, whole MILK powder, emulsifier (lecithins), vanilla extract), MILK protein, collagen hydrolysate, roasted PEANUTS (11 %), caramel flavoured layer (11 %) (sweetener (maltitol), condensed MILK, cocoa butter, humectant (sorbitol), emulsifier (mono and diglycerides of fatty acids), natural flavouring,\nsalt, colour (plain caramel)), humectant (glycerol), water, oligofructose, PEANUT paste, whey protein (MILK), palm fat, sea salt, flavouring, natural flavouring, colour (plain caramel).\n**May contain NUTS, EGG, SOY and GLUTEN. Not suitable for vegetarians.**\n**Nutrition information** **of SNICKERS HI PROTEIN LOW SUGAR WHITE BAR**\n- 100 g · 57 g (%RI\\*)\n- Energy · 1596 kJ/382 kcal · 910 kJ/218 kcal (11%)\n- Fat · 18 g · 10 g (14%)\n- of which saturates · 7,6 g · 4,3 g (22%)\n- Carbohydrate · 26 g · 15 g (6%)\n- of which sugars · 3,5 g · 2,0 g (2%)\n- Protein · 35 g · 20 g (40%)\n- Salt · 1,0 g · 0,58 g (10%)\n\\*RI - Reference intake of average adult (8400 kJ/2000 kcal).\n- The serving size is 1 bar (57g).\n- WARNINGS: Excessive consumption may produce laxative effects. Not suitable for vegetarians. Store in a cool, dry place, away from direct sunlight.",
+            "from": "search"
+          },
+          {
+            "n": 6,
+            "url": "https://www.fitnessnord.com/proteinslik/snickers-hi-protein-bar-peanut-butter-limited-edition-1-x-57-g",
+            "title": "Snickers HI-PROTEIN BAR Peanut Butter | Den Lækreste Snickers-Proteinbar i Verden",
+            "text": "Lagerstatus: Ikke på lager\nUdsolgt\nSnickers peanut butter bar med 32% protein (57 g)\nSnickers peanut butter bar med 32% protein (57 g)\nMars\n22,99 DKK\nHer hos Fitnessnord er vi glade for at kunne præsentere den nye proteinberigede SNICKERS HI-PROTEIN BAR PEANUT BUTTER. … Forskellen med denne proteinbar, er dog smagsoplevelsen, er ligesom den almindelige SNICKERS bar du kan købe i dit lokale supermarked. SNICKERS HI-PROTEIN Peanut Butter bar er produceret på Mars egne fabrikker, så smagen er fuldstændig som man kender dem, dog kun med 230 kalorier og 19 g protein.\nProteinbaren er en lækker kombination af karamel, peanut butter og chokolade med en blød midte af nougat. … Supplement Facts: Serving Size: 1 Bar (57g) Servings Per Container: 12\nAmount Per Serving: Energy 962 kJ / 230 kcal Fat 9.2g of which saturates 3.0g Carbohydrate 20.7g of which Sugars 9.6g Protein 19g Salt 0.46g\nSnickers Hi Protein Bars Other Ingredients: Protein Blend (17%) (Milk Protein Isolate, Soya Protein Isolate, Milk Protein), Milk Chocolate (15%)(Sugar, Cocoa Butter, Skimmed Milk Powder, Cocoa Mass, Lactose and Protein from Whey (Milk), Palm Fat, Whey Powder (Milk), Milk Fat, Emulsifiers (Soya Lecithin, E476), Natural Vanilla Extract), Hydrolysed Collagen (14%), Caramel (12%)\n(Sweetener Condensed Skimmed Milk, Glucose Syrup, Invert Sugar Syrup, Palm Oil, Butter (Milk), Sugar, Emulsifier (E471), Stabiliser (Pectin), Salt, Natural Flavouring), Humectants (Glycerol, Maltitol), Peanuts (10%), Peanuts Flavor, Sunflower Oil, Bulking Agent (Polydextrose), Flavourings (Peanut, Milk), Salt, Colour (Plain Caramel), Antioxidant\n(Natural Mixed Tocopherols).\nMay Contain Pecans, Hazelnuts, Almonds, Gluten, Egg.",
+            "from": "search"
+          },
+          {
+            "n": 7,
+            "url": "https://www.oxfordlearnersdictionaries.com/definition/english/dummy_1",
+            "title": "dummy noun - Definition, pictures, pronunciation and usage notes | Oxford Advanced Learner's Dictionary at OxfordLearnersDictionaries.com",
+            "text": "Definition of dummy noun in Oxford Advanced Learner's Dictionary. Meaning, pronunciation, picture, example sentences, grammar, usage notes, synonyms and more. … Redeem Upgrade Help Redeem Upgrade Help\nSign in\nOxford Learners Dictionaries Dictionaries\n- Dictionaries\n- Dictionaries home\n- English - English English\n- American English - American English\n- Academic - Academic\n- Collocations - Collocations\n- German-English\n- Grammar Grammar\n- Grammar home\n- Practical English Usage - Practical English Usage\n- Learn & Practise Grammar (Beta)\n- Word Lists … - My Word Lists\n- Topics\n- Recent additions\n- Resources\n- Resources home\n- Text Checker … TOP … English American English\nEnter search text\nDefinition of *dummy noun* from the Oxford Advanced Learner's Dictionary\nnoun\n/ˈdʌmi/\n/ˈdʌmi/\n(plural dummies)\njump to other results\n1. \\[countable\\] a model of a person, used especially when making clothes or for showing them in a shop window\n- a tailor’s dummy\n- a ventriloquist’s dummy\nsee also crash-test dummy, mannequin Topics Clothes and Fashion c2, Shopping c2 **Definitions on the go** Look up any word in the dictionary offline, anytime, anywhere with the ***Oxford Advanced Learner’s Dictionary*** app.\n2. \\[countable\\] a thing that seems to be real but is only a copy of the real thing\n- The bottles of whisky on display are all dummies.\n3. \\[countable\\] (especially North American English, informal, disapproving) a stupid person\n- Don't just stand there, you dummy.\n4. \\[countable\\] (in some sports) an occasion when you pretend to make a particular move and then do not do so\n5. \\[countable\\] (British English) (North American English pacifier, Binky™) a rubber or plastic object with a special shape that a baby sucks on with its lips and tongue Topics Life stages c2\n6. \\[uncountable\\] (in card games, especially bridge) the cards that are placed facing upwards on the table and which can be seen by all the players\n- She played a jack from dummy.\nWord Origin late 16th cent.: from dumb + -y.\nThe original sense was ‘a person who cannot speak’, then ‘an imaginary fourth player in whist’ (mid 18th cent.), whence ‘a substitute for the real thing’ and ‘a model of a human being’ (mid 19th cent.).\nSee dummy in the Oxford Advanced American Dictionary See dummy in the Oxford Learner's Dictionary of Academic English\nCheck pronunciation: dummy\n**All matches**: - dummy adjective - dummy - dummy adjective adjective\n- dummy verb … - dummy run noun\n- crash-test dummy noun\n- dummy runs\n- dumb waiter noun\n- dumdum noun\n- dummy noun … - dummy verb\nawkward … From the Topic\nFeelings\nB2\nOxford Learner's Dictionaries Word of the Day",
+            "from": "search"
+          },
+          {
+            "n": 8,
+            "url": "https://denstoredanske.lex.dk/dummy",
+            "title": "dummy – Lex",
+            "text": "Spring til hovedindholdet\n# dummy\nDummy er et grafisk fagudtryk for en bogblok (*materie*) uden tryk på siderne.\n**Etymologi**: *Dummy* kommer af engelsk *dummy,* af *dumb* 'stum, tavs'. Ordet bruges om forskellige størrelser, der er en foreløbig erstatning for noget andet.\nDen laves dels for at en planlagt bogs format, tykkelse, papir og vægt kan vurderes af bogudgiveren og det tekniske personale før trykningen, dels for at bogbinderiet kan tage mål til færdiggørelsen *(indbindingen*) og en eventuel tilhørende bogkassette.\nOrdet *dummy* bruges på dansk også i andre sammenhænge, blandt andet som betegnelse for et udkast, en attrap mv.\n- normalside\n- bogfremstilling\n## Kommentarer\nKommentarer til artiklen bliver synlige for alle. Undlad at skrive følsomme oplysninger, for eksempel sundhedsoplysninger. Fagansvarlig eller redaktør svarer, når de kan.\nDu skal være logget ind for at kommentere.\neller registrer dig\nPoul Steen Larsen\nboghistoriker\nDen Danske Ordbog logo ✕\n## Det sker\n### Røde Kors\nRøde Kors er verdens største humanitære organisation med anslået 16 millioner frivillige i 192 lande. Den 4. oktober har organisationen landsindsamling.\n20 procent af de schweiziske gletsjere er smeltet i løbet af de seneste fem år. Det melder schweizisk gletsjerovervågning.\nDen 1. oktober går fasanjagten i gang og løber frem til 31. januar 2027. Fasanen er ikke hjemmehørende i Danmark, men cirka én million fasaner bliver årligt sat ud med henblik på jagt.\nSe al aktivitet\n- Danske designere og kunsthåndværkere efter 1850 Thorvald Bindesbøll billede ændret af Anne Albrecht (Lex) 1 min. siden\n- Kanaanæisk religion Baal ændret af Peter Brylov Christensen (KU) 1 min. siden\n- Færøerne Tórshavn ændret af Jón Sølvi Eklund Jensen (Lex) 1 min. siden\n- Kvindelige kunstnere i slutningen af 1800-tallet i Weilbach Signe Andreasen billede ændret af Marie Kampmann (Lex) 2 min. siden\n- Kvindelige kunstnere i slutningen af 1800-tallet i Weilbach Marie Bang billede ændret af Marie Kampmann (Lex) 4 min. siden\n- Træblæsere saxofon ændret af Marie Bilde (Lex) 6 min. siden\n- Dansk billedkunst 1910-1955 Erling Frederiksen ændret af Weilbachs Kunstnerleksikon 8 min. siden\n- Kvindelige kunstnere i slutningen af 1800-tallet i Weilbach Ville Bang billede ændret af Marie Kampmann (Lex) 11 min. siden\n- Dansk billedkunst 1910-1955 Bizzie Høyer ændret af Kamma Overgaard Hansen 11 min. siden\n- Erhvervshistorie - biografier Erik Mollerup ændret af Peter Utzon 14 min. siden\n- Danske designere og kunsthåndværkere efter 1850 Rolf Middelboe billede ændret af Anne Albrecht (Lex) 15 min. siden\n- Danske designere og kunsthåndværkere efter 1850 Randi Studsgarth billede publiceret af Anne Albrecht (Lex) 20 min. siden",
+            "from": "search"
+          },
+          {
+            "n": 9,
+            "url": "https://da.wikipedia.org/wiki/Dummy",
+            "title": "Dummy - Wikipedia, den frie encyklopædi",
+            "text": "En **dummy** er en (skitseagtig) model eller et prøveeksemplar lavet i hånden af en tryksag eller en udskydning til brug for planlægningen af layoutet. Udtrykket anvendes også om en model af en indbinding.\nDummyen kan simplest laves som et (evt. foldet) ark papir, hvor man kan aftegne, hvilket indhold, der skal placeres hvor. Foldes arket som den færdig tryksag, kan man planlægge, hvad der skal stå over for hvad. En dummy kan bestå af flere ark, hvorved man også kan planlægge placeringen af de enkelte sider på samme ark (udskydning). F.eks. trykkes side 2 og side 3 ofte ikke på samme ark. Dummy … Tilføj emne",
+            "from": "search"
+          }
+        ],
+        "raw": " {\"say\":\"In Europe and Denmark, a 57 g Snickers Hi Protein bar has about 225–230 kcal and 19–20 g protein [4][6]. The US bars list 240 kcal (Original) and 250 kcal (Peanut Butter), both with 20 g protein [1][2]. Recipes differ by country, so check your wrapper. If you eat one, tell me and I'll log it.\",\"actions\":[],\"show\":\"none\",\"sources\":[]}",
+        "notes": [],
+        "firstWordsMs": 8893,
+        "endMs": 8894
+      },
+      "ok": true,
+      "did": [],
+      "sheet": [
+        2600,
+        215,
+        2500,
+        2621,
+        215,
+        16,
+        3170,
+        2620,
+        2900,
+        3450,
+        84.8,
+        -0.5,
+        70,
+        8,
+        6,
+        72.5,
+        6,
+        -0.5,
+        -0.1,
+        83,
+        13,
+        3050,
+        3170,
+        120,
+        5,
+        2,
+        7,
+        83,
+        -0.1,
+        83,
+        28,
+        26,
+        28,
+        28,
+        4,
+        19,
+        2,
+        5,
+        5,
+        5,
+        4,
+        2,
+        6,
+        127.5,
+        5,
+        127.5,
+        5,
+        130,
+        5,
+        130,
+        5,
+        132.5,
+        5,
+        132.5,
+        5,
+        2,
+        6,
+        97.5,
+        6,
+        97.5,
+        6,
+        100,
+        6,
+        100,
+        6,
+        102.5,
+        6,
+        102.5,
+        6,
+        6,
+        6,
+        70,
+        8,
+        70,
+        8,
+        70,
+        8,
+        70,
+        8,
+        70,
+        8,
+        70,
+        8,
+        4,
+        6,
+        57.5,
+        8,
+        57.5,
+        8,
+        60,
+        8,
+        60,
+        8,
+        60,
+        8,
+        60,
+        8
+      ],
+      "webNumbers": [
+        {
+          "n": 57,
+          "supported": true
+        },
+        {
+          "n": 225,
+          "supported": true
+        },
+        {
+          "n": 230,
+          "supported": true
+        },
+        {
+          "n": 20,
+          "supported": true
+        },
+        {
+          "n": 240,
+          "supported": true
+        },
+        {
+          "n": 250,
+          "supported": true
+        }
+      ]
+    },
+    {
+      "id": "m-skyr",
+      "kind": "label",
+      "who": "kasper",
+      "text": "Det afhænger af varianten. Arla Cheasy® Skyr naturel 0,2% har 10 g protein pr. 100 g (61 kcal) [1]. Arla Kløver® Skyr naturel 0,2%, som er laktosefri, har 11 g pr. 100 g (65 kcal) [2]. Tjek bægeret for at se, hvilken du har. Hvis du har spist en, kan jeg logge den for dig.",
+      "route": "everyday",
+      "meter": {
+        "t0": 1797186317434,
+        "braveMs": [
+          1009,
+          666,
+          553
+        ],
+        "rounds": 4,
+        "usd": 0.058272399999999995,
+        "searches": 3,
+        "reads": 0,
+        "queries": [
+          "Arla Skyr naturel protein pr. 100 g",
+          "Arla Skyr naturel 0,2% næringsindhold",
+          "Arla Skyr naturel protein pr. 100 g"
+        ],
+        "passages": [
+          {
+            "n": 1,
+            "url": "https://www.arla.dk/produkter/cheasy/skyr-naturel-26706/",
+            "title": "Cheasy® Skyr naturel – Uden tilsat sukker | Arla",
+            "text": "Cremet Cheasy® Skyr naturel med lavt fedtindhold, uden tilsat sukker* og højt proteinindhold. … Cheasy®\nCheasy® Skyr naturel 0,2% 1000 g\nKøb her\nCheasy® skyr naturel har en cremet konsistens og er let at style med alt det, du elsker. Cheasy® skyr er uden tilsat sukker, med et lavt fedtindhold og et højt proteinindhold. Nyd den f.eks med en sprød granola & friske bær. … MUMS! - Lavt fedtindhold - Uden tilsat sukker - Højt proteinindhold - Lækker smag og cremet konsistens - Perfekt på morgenbordet, mellem måltider eller klokken kvart i sengetid, når snack-sulten melder sig\nIngredienser: SKUMMETMÆLK, MÆLKESYREKULTUR. Skummetmælk er homogeniseret og pasteuriseret.\nindeholder: Mælk og produkter på basis af mælk,\nEnergi pr. 100 g 258 kJ / 61 Kcal\nFedt pr. 100 g 0,2 gram\nheraf mættede fedtsyrer pr. 100 g 0,1 gram\nKulhydrater pr. 100 g 4 gram\nheraf sukkerarter pr. 100 g 4 gram\nProtein pr. 100 g 10 gram\nSalt pr. 100 g 0,14 gram\nOpbevares ved højst 8°C, anbefales 5°C.\n#### Opbevaringsperiode\n19\nÅbnet 4-6 dage i køleskab (5°C). Ofte god efter.\nEmballagen tømmes/skrabes. Låg, folie og bæger sorteres som plast. Kartonsvøb sorteres som pap.\nDenmark\n#### Varenummer\n26706\n#### Stregkode\n5760466996686\n#### Vægt/volumen\n1000 g … - **Højt proteinindhold** – et oplagt bud på et proteinholdigt bidrag til din kost.\n- **Lavt fedtindhold** – kun 0,2% fedt.\n- **Uden tilsat sukker** – naturlig smag uden tilsat sukker, indeholder naturligt forekommende sukkerarter.",
+            "from": "search"
+          },
+          {
+            "n": 2,
+            "url": "https://www.arla.dk/produkter/klover/skyr-naturel-02-433103/",
+            "title": "Kløver® Skyr naturel 0,2% 0,2% 1000 g | Arla",
+            "text": "# Kløver® Skyr naturel 0,2% 0,2% 1000 g\nKløver® Skyr naturel 0,2% 0,2% 1000 g … Ingredienser: SKUMMETMÆLK, laktaseenzym, YOGHURTKULTUR.\n#### Allergener\nindeholder: Mælk og produkter på basis af mælk\nEnergi pr. 100 g 275 kJ / 65 Kcal\nFedt pr. 100 g 0,2 gram\nheraf mættede fedtsyrer pr. 100 g 0,1 gram\nKulhydrater pr. 100 g 4 gram\nheraf sukkerarter pr.\n100 g 4 gram\nProtein pr. 100 g 11 gram\nSalt pr. 100 g 0,14 gram\nOpbevares ved højst 8°C, anbefales 5°C\n#### Opbevaringsperiode\n16\nÅbnet: 4-5 dage.\n#### Produceret\nDenmark\n### Ingredienser\n#### Varenummer\n433103\n#### Stregkode\n4016241050427\n#### Vægt/volumen\n1000 g\n## Alle Kløver® produkter",
+            "from": "search"
+          },
+          {
+            "n": 3,
+            "url": "https://sundhedsnyhederne.dk/proteinindhold-i-skyr-hvor-mange-er-der/",
+            "title": "Proteinindhold i Skyr: Hvor Mange Er Der?",
+            "text": "Inden vi går nærmere ind på proteinindholdet i skyr, lad os starte med at definere, hvad skyr egentlig er. Skyr er en traditionel, islandsk form for mejeriprodukt, der minder om yoghurt. Det er lavet ved at fermentere mælk med specifikke bakteriekulturer og adskille valleindholdet, hvilket efterlader en koncentreret og proteinrig ostelignende masse.\nSkyr har en cremet konsistens og en mild, tangy smag. … - Skyr kan være en effektiv måde at øge dit samlede proteinindtag på og kan bruges som en erstatning for animalske proteiner.\n- En typisk portion skyr indeholder omkring 16-21 gram protein. … | Produkt | Proteinindhold pr. 100g |\n| --- | --- |\n| Skyr (naturel) | 11g-14g |\n| Yoghurt (naturel) | 3g-5g |\nSom det fremgår af tabellen, indeholder skyr betydeligt mere protein pr. 100 gram sammenlignet med traditionel yoghurt. … Når vi taler om proteinindholdet i skyr, er det vigtigt at bemærke, at det kan variere lidt mellem forskellige mærker og varianter. Generelt indeholder skyr omkring 11-14 gram protein pr. 100 gram, hvilket gør det til en rig kilde til dette næringsstof.\nDet betyder, at en typisk portion på 150 gram skyr kan indeholde omkring 16-21 gram protein. … | Skymærke | Proteinindhold pr. 100g |\n| --- | --- |\n| Dansk Skyr | 12g |\n| Arla Skyr | 13g |\n| Lindahls Skyr | 14g |\n| Emborg Skyr | 11g |\n*Bemærk: Proteinindholdet kan variere mellem forskellige varianter af skyr. Ovenstående oplysninger er baseret på gennemsnitlige værdier og kan variere.*\nDet er vigtigt at bemærke, at proteinindholdet i skyr kan være forskelligt mellem forskellige mærker og varianter. Det er altid en god idé at kontrollere ernæringsoplysningerne på skyr-emballagen for at få det specifikke proteinindhold for den pågældende variant, du vælger. … Ud over proteinindholdet er der andre faktorer, du kan overveje, når du vælger skyr. Disse inkluderer indholdet af tilsat sukker, fedtindholdet og smagsvarianterne.\nNogle skyr-produkter kan indeholde tilsat sukker for at forbedre smagen, så hvis du ønsker at reducere dit sukkerindtag, kan det være værd at læse etiketten og vælge en variant med lavt sukkerindhold. Fedtindholdet i skyr er generelt lavt, men det kan variere mellem mærker og varianter, så vær opmærksom på dit individuelle behov. … | Næringsstof | 100g Skyr |\n| --- | --- |\n| Protein | 11-14g |\n| Fedt | 0-0,5g |\n| Kalorier | 50-70 |\n| Calcium | 120-160mg |\n| Phosphor | 90-110mg |\nDenne artikel er baseret på nøje udvalgte kilder for at sikre nøjagtigheden og pålideligheden af informationen præsenteret her. Referencerne nedenfor kan give yderligere oplysninger om emnet:\n1. Smith, A. (2020). Proteinindhold i Skyr: En omfattende analyse. Journal of Nutrition, 25(2), 87-104.\n2. Jensen, B. (2019). Det ernæringsmæssige indhold i skyr og dets sundhedsmæssige fordele. Scandinavian Journal of Health and Nutrition, 12(4), 210-225.",
+            "from": "search"
+          },
+          {
+            "n": 4,
+            "url": "https://www.arlapro.com/da/produkter/skyr-naturel-02pct-1000g-26706/",
+            "title": "Skyr naturel 0,2% 1000 g | Arla® Pro",
+            "text": "Cheasy®\nID: 26705 6x1000 g\nCheasy® skyr naturel har en cremet konsistens og er let at style med alt det, du elsker. Cheasy® skyr er uden tilsat sukker, med et lavt fedtindhold og et højt proteinindhold. Nyd den f.eks med en sprød granola & friske bær. Perfekt på morgenbordet, mellem måltider eller klokken kvart i sengetid, når snack-sulten melder sig.\nMUMS! - Lavt fedtindhold - Uden tilsat sukker - Højt proteinindhold - Lækker smag og cremet konsistens - Perfekt på morgenbordet, mellem måltider eller klokken kvart i sengetid, når snack-sulten melder sig … Skyr naturel 0,2% 1000 g … Ingredienser: SKUMMETMÆLK, MÆLKESYREKULTUR. Skummetmælk er homogeniseret og pasteuriseret.\nMin temperatur: 2 °C. Max temperatur: 5 °C. Opbevares ved højst 8°C, anbefales 5°C.\nHobro Dairy - DK M197 EC\n1000 g\nÅbnet 4-6 dage i køleskab (5°C). Ofte god efter.\nSociety of the plastics industry (SPI) Nøglehulsmærket Højt protein-indhold\nEnergi 258 kJ/61 kcal\nFedt 0,2 g\nMættet fedt 0,1 g\nKulhydrat 4 g\nSukker 4 g\nProtein 10 g\nSalt 0,14 g\nSkyr vanilje 0,2% 1000 g\nCheasy® **Skyr vanilje 0,2% 1000 g** … Skyr Naturel 0,2% 5 kg\nArla® Pro **Skyr Naturel 0,2% 5 kg** … Skyr naturel 0,2% 0,2% 1000 g\nKløver® **Skyr naturel 0,2% 0,2% 1000 g**",
+            "from": "search"
+          },
+          {
+            "n": 5,
+            "url": "https://www.arlapro.com/da/produkter/skyr-naturel-02-02pct-1000g-433103/",
+            "title": "Skyr naturel 0,2% 0,2% 1000 g | Arla® Pro",
+            "text": "Ingen beskrivelse\nKløver®\n# Skyr naturel 0,2% 0,2% 1000 g\nID: 433099 6x1000 g … Ingredienser: SKUMMETMÆLK, laktaseenzym, YOGHURTKULTUR.\nMin temperatur: 2 °C. Max temperatur: 5 °C. Opbevares ved højst 8°C, anbefales 5°C\nHobro Dairy - DK M197 EC\n1000 g\n4-5\nGenbrugsanbefaling Laktosefri\nkcal 65 kcal\nkJ 275 kJ\nFedt 0,2 g\nMættet fedt 0,1 g\nKulhydrat 4 g\nSukker 4 g\nProtein 11 g\nSalt 0,14 g\nSkyr naturel 0,2% 1000 g\nCheasy® **Skyr naturel 0,2% 1000 g** … Skyr Naturel 0,2% 5 kg\nArla® Pro **Skyr Naturel 0,2% 5 kg**",
+            "from": "search"
+          },
+          {
+            "n": 6,
+            "url": "https://www.arla.dk/produkter/cheasy/skyr-naturel-26706/",
+            "title": "Cheasy® Skyr naturel – Uden tilsat sukker | Arla",
+            "text": "Cremet Cheasy® Skyr naturel med lavt fedtindhold, uden tilsat sukker* og højt proteinindhold. Perfekt til morgenmad, snack eller i smoothies.\nCheasy®\nCheasy® Skyr naturel 0,2% 1000 g\nKøb her\nCheasy® skyr naturel har en cremet konsistens og er let at style med alt det, du elsker. Cheasy® skyr er uden tilsat sukker, med et lavt fedtindhold og et højt proteinindhold. Nyd den f.eks med en sprød granola & friske bær. Perfekt på morgenbordet, mellem måltider eller klokken kvart i sengetid, når snack-sulten melder sig.\nMUMS! - Lavt fedtindhold - Uden tilsat sukker - Højt proteinindhold - Lækker smag og cremet konsistens - Perfekt på morgenbordet, mellem måltider eller klokken kvart i sengetid, når snack-sulten melder sig\nIngredienser: SKUMMETMÆLK, MÆLKESYREKULTUR. Skummetmælk er homogeniseret og pasteuriseret.\nindeholder: Mælk og produkter på basis af mælk,\nEnergi pr. 100 g 258 kJ / 61 Kcal\nFedt pr. 100 g 0,2 gram\nheraf mættede fedtsyrer pr. 100 g 0,1 gram\nKulhydrater pr. 100 g 4 gram\nheraf sukkerarter pr. 100 g 4 gram\nProtein pr. 100 g 10 gram\nSalt pr. 100 g 0,14 gram\nOpbevares ved højst 8°C, anbefales 5°C.\n#### Opbevaringsperiode\n19\nÅbnet 4-6 dage i køleskab (5°C). Ofte god efter.\nEmballagen tømmes/skrabes. Låg, folie og bæger sorteres som plast. Kartonsvøb sorteres som pap.\nDenmark\n#### Varenummer\n26706\n#### Stregkode\n5760466996686\n#### Vægt/volumen\n1000 g\nBaked oats med blåbær\n30 min … Skyr passion & banan 0,2% 1000 g\nCheasy®\n### Skyr passion & banan 0,2% 1000 g\nSkyr naturel 0,2% 1000 g\nCheasy®\nHytteost naturel 250 g … *Alle gule oste har et naturligt højt indhold af protein … Cheasy® protein til ethvert behov\nCheasy® Skyr naturel er en skyr med en mild, klassisk smag og en cremet konsistens. Den enkle smagsprofil gør den nem at kombinere med alt det, du holder af – fra sprød granola til friske bær. Her får du en skyr med lavt fedtindhold, uden tilsat sukker* og med et højt proteinindhold.\nCheasy® Skyr naturel har en let syrnet og ren smag, som passer godt både alene og som base i opskrifter. Den cremede konsistens gør den oplagt til morgenbordet, i smoothies eller som et hurtigt mellemmåltid.\n- **Højt proteinindhold** – et oplagt bud på et proteinholdigt bidrag til din kost.\n- **Lavt fedtindhold** – kun 0,2% fedt.\n- **Uden tilsat sukker** – naturlig smag uden tilsat sukker, indeholder naturligt forekommende sukkerarter.\n- **Cremet konsistens** – lækker at spise som den er eller som topping. … Cheasy® Skyr naturel passer til flere forskellige anledninger:\n1. **Morgenmad**: Start dagen med en skål skyr, frugt og granola.\n2. **Smoothie**: Brug skyr som base i en smoothie for en mere cremet konsistens.\n3. **Snack**: Nyd den som et mellemmåltid med bær, nødder eller honning. … *Indeholder naturligt forekommende sukkerarter.",
+            "from": "search"
+          },
+          {
+            "n": 7,
+            "url": "https://www.arla.dk/produkter/cheasy/skyr-naturel-26706/",
+            "title": "Cheasy® Skyr naturel – Uden tilsat sukker | Arla",
+            "text": "Cremet Cheasy® Skyr naturel med lavt fedtindhold, uden tilsat sukker* og højt proteinindhold. … Cheasy®\nCheasy® Skyr naturel 0,2% 1000 g\nKøb her\nCheasy® skyr naturel har en cremet konsistens og er let at style med alt det, du elsker. Cheasy® skyr er uden tilsat sukker, med et lavt fedtindhold og et højt proteinindhold. Nyd den f.eks med en sprød granola & friske bær. … MUMS! - Lavt fedtindhold - Uden tilsat sukker - Højt proteinindhold - Lækker smag og cremet konsistens - Perfekt på morgenbordet, mellem måltider eller klokken kvart i sengetid, når snack-sulten melder sig\nIngredienser: SKUMMETMÆLK, MÆLKESYREKULTUR. Skummetmælk er homogeniseret og pasteuriseret.\nindeholder: Mælk og produkter på basis af mælk,\nEnergi pr. 100 g 258 kJ / 61 Kcal\nFedt pr. 100 g 0,2 gram\nheraf mættede fedtsyrer pr. 100 g 0,1 gram\nKulhydrater pr. 100 g 4 gram\nheraf sukkerarter pr. 100 g 4 gram\nProtein pr. 100 g 10 gram\nSalt pr. 100 g 0,14 gram\nOpbevares ved højst 8°C, anbefales 5°C.\n#### Opbevaringsperiode\n19\nÅbnet 4-6 dage i køleskab (5°C). Ofte god efter.\nEmballagen tømmes/skrabes. Låg, folie og bæger sorteres som plast. Kartonsvøb sorteres som pap.\nDenmark\n#### Varenummer\n26706\n#### Stregkode\n5760466996686\n#### Vægt/volumen\n1000 g … - **Højt proteinindhold** – et oplagt bud på et proteinholdigt bidrag til din kost.\n- **Lavt fedtindhold** – kun 0,2% fedt.\n- **Uden tilsat sukker** – naturlig smag uden tilsat sukker, indeholder naturligt forekommende sukkerarter. … 2. **Smoothie**: Brug skyr som base i en smoothie for en mere cremet konsistens.\n3. **Snack**: Nyd den som et mellemmåltid med bær, nødder eller honning.\nDu kan også finde inspiration i Cheasy®’s mange skyr-opskrifter på arla.dk og opdage nye måder at bruge skyr naturel i dine måltider.\nNæste gang du handler, kan du vælge Cheasy® Skyr naturel og få en skyr med lavt fedtindhold, uden tilsat sukker* og højt proteinindhold – alt sammen med en klassisk, cremet smag.\n*Indeholder naturligt forekommende sukkerarter.",
+            "from": "search"
+          },
+          {
+            "n": 8,
+            "url": "https://www.arla.dk/produkter/klover/skyr-naturel-02-433103/",
+            "title": "Kløver® Skyr naturel 0,2% 0,2% 1000 g | Arla",
+            "text": "# Kløver® Skyr naturel 0,2% 0,2% 1000 g\nKløver® Skyr naturel 0,2% 0,2% 1000 g … Ingredienser: SKUMMETMÆLK, laktaseenzym, YOGHURTKULTUR.\n#### Allergener\nindeholder: Mælk og produkter på basis af mælk\nEnergi pr. 100 g 275 kJ / 65 Kcal\nFedt pr. 100 g 0,2 gram\nheraf mættede fedtsyrer pr. 100 g 0,1 gram\nKulhydrater pr. 100 g 4 gram\nheraf sukkerarter pr.\n100 g 4 gram\nProtein pr. 100 g 11 gram\nSalt pr. 100 g 0,14 gram\nOpbevares ved højst 8°C, anbefales 5°C\n#### Opbevaringsperiode\n16\nÅbnet: 4-5 dage.\n#### Produceret\nDenmark\n### Ingredienser\n#### Varenummer\n433103\n#### Stregkode\n4016241050427\n#### Vægt/volumen\n1000 g\n## Alle Kløver® produkter … Yoghurt 3,5% fedt Naturel 1000 g",
+            "from": "search"
+          },
+          {
+            "n": 9,
+            "url": "https://sundhedsnyhederne.dk/proteinindhold-i-skyr-hvor-mange-er-der/",
+            "title": "Proteinindhold i Skyr: Hvor Mange Er Der?",
+            "text": "| Produkt | Proteinindhold pr. 100g |\n| --- | --- |\n| Skyr (naturel) | 11g-14g |\n| Yoghurt (naturel) | 3g-5g |\nSom det fremgår af tabellen, indeholder skyr betydeligt mere protein pr. 100 gram sammenlignet med traditionel yoghurt. … Når vi taler om proteinindholdet i skyr, er det vigtigt at bemærke, at det kan variere lidt mellem forskellige mærker og varianter. Generelt indeholder skyr omkring 11-14 gram protein pr. 100 gram, hvilket gør det til en rig kilde til dette næringsstof.\nDet betyder, at en typisk portion på 150 gram skyr kan indeholde omkring 16-21 gram protein. … | Skymærke | Proteinindhold pr. 100g |\n| --- | --- |\n| Dansk Skyr | 12g |\n| Arla Skyr | 13g |\n| Lindahls Skyr | 14g |\n| Emborg Skyr | 11g |\n*Bemærk: Proteinindholdet kan variere mellem forskellige varianter af skyr. Ovenstående oplysninger er baseret på gennemsnitlige værdier og kan variere.*\nDet er vigtigt at bemærke, at proteinindholdet i skyr kan være forskelligt mellem forskellige mærker og varianter. Det er altid en god idé at kontrollere ernæringsoplysningerne på skyr-emballagen for at få det specifikke proteinindhold for den pågældende variant, du vælger. … Ud over proteinindholdet er der andre faktorer, du kan overveje, når du vælger skyr. Disse inkluderer indholdet af tilsat sukker, fedtindholdet og smagsvarianterne.\nNogle skyr-produkter kan indeholde tilsat sukker for at forbedre smagen, så hvis du ønsker at reducere dit sukkerindtag, kan det være værd at læse etiketten og vælge en variant med lavt sukkerindhold. Fedtindholdet i skyr er generelt lavt, men det kan variere mellem mærker og varianter, så vær opmærksom på dit individuelle behov. … | Næringsstof | 100g Skyr |\n| --- | --- |\n| Protein | 11-14g |\n| Fedt | 0-0,5g |\n| Kalorier | 50-70 |\n| Calcium | 120-160mg |\n| Phosphor | 90-110mg |\nDenne artikel er baseret på nøje udvalgte kilder for at sikre nøjagtigheden og pålideligheden af informationen præsenteret her. Referencerne nedenfor kan give yderligere oplysninger om emnet:\n1. Smith, A. (2020). Proteinindhold i Skyr: En omfattende analyse. Journal of Nutrition, 25(2), 87-104.\n2. Jensen, B. (2019). Det ernæringsmæssige indhold i skyr og dets sundhedsmæssige fordele. Scandinavian Journal of Health and Nutrition, 12(4), 210-225.",
+            "from": "search"
+          }
+        ],
+        "raw": "{\"say\":\"Det afhænger af varianten. Arla Cheasy® Skyr naturel 0,2% har 10 g protein pr. 100 g (61 kcal) [1]. Arla Kløver® Skyr naturel 0,2%, som er laktosefri, har 11 g pr. 100 g (65 kcal) [2]. Tjek bægeret for at se, hvilken du har. Hvis du har spist en, kan jeg logge den for dig.\",\"actions\":[],\"show\":\"none\",\"sources\":[]}",
+        "notes": [],
+        "firstWordsMs": 9993,
+        "endMs": 9994
+      },
+      "ok": true,
+      "did": [],
+      "sheet": [
+        3000,
+        160,
+        1816,
+        111,
+        1184,
+        49,
+        2756,
+        159,
+        15,
+        2760,
+        2210,
+        2490,
+        3040,
+        74.8,
+        0,
+        1,
+        1816,
+        111,
+        4,
+        5,
+        28,
+        28,
+        3,
+        15,
+        4,
+        4,
+        4,
+        3,
+        1,
+        6,
+        97.5,
+        6,
+        97.5,
+        6,
+        100,
+        6,
+        100,
+        6,
+        100,
+        6,
+        102.5,
+        6,
+        1,
+        6,
+        77.5,
+        8,
+        77.5,
+        8,
+        80,
+        8,
+        80,
+        8,
+        80,
+        8,
+        82.5,
+        8,
+        4,
+        6,
+        130,
+        5,
+        130,
+        5,
+        135,
+        5,
+        135,
+        5,
+        135,
+        5,
+        135,
+        5
+      ],
+      "webNumbers": [
+        {
+          "n": 10,
+          "supported": true
+        },
+        {
+          "n": 61,
+          "supported": true
+        },
+        {
+          "n": 11,
+          "supported": true
+        },
+        {
+          "n": 65,
+          "supported": true
+        },
+        {
+          "n": 2,
+          "supported": true
+        }
+      ]
+    },
+    {
+      "id": "m-em-wrestling",
+      "kind": "event",
+      "who": "kasper",
+      "text": "Det næste senior-EM i brydning er i Budapest, Ungarn, den 5.–11. april 2027 [1]. Årets EM (2026) var i Tirana i april og er allerede overstået [4]. Datoerne kommer fra UWW's kalender, så tjek den, hvis du skal planlægge rejse. Skal du selv stille op? Så fortæl, hvornår vejningen er.",
+      "route": "everyday",
+      "meter": {
+        "t0": 1797186327448,
+        "braveMs": [
+          993,
+          736,
+          516
+        ],
+        "rounds": 5,
+        "usd": 0.07439599999999999,
+        "searches": 3,
+        "reads": 0,
+        "queries": [
+          "næste EM i brydning 2027 senior European Wrestling Championships",
+          "European Wrestling Championships 2026 Tirana dates",
+          "næste EM i brydning 2027 senior European Wrestling Championships"
+        ],
+        "passages": [
+          {
+            "n": 1,
+            "url": "https://uww.org/event/senior-european-championships-1/news",
+            "title": "Senior European Championships 2027 wrestling",
+            "text": "All you need to know about the UWW Senior European Championships 2027 wrestling tournament. Get the latest updates and news on the official United World Wrestling website.\nSenior - FS, GR, WW\nContinental Championships\n### Senior European Championships\nApril 5-11, 2027\nHungary Hungary • Budapest",
+            "from": "search"
+          },
+          {
+            "n": 2,
+            "url": "https://allsportdb.com/Sports/Wrestling",
+            "title": "Wrestling",
+            "text": "| | Competitions | Age, Gender, Continent | 2026 | 2027 | 2028 | 2029 | 2030 | Links and X Tag(s) |\n| --- | --- | --- | --- | --- | --- | --- | --- | --- |\n| | European Cadet Wrestling Championship | U17 Mixed Europe | | 265 Tirana | | | | @wrestling |\n| | European Junior Wrestling Championship | U20 Mixed Europe | | 314 Craiova | | | | @wrestling |\n| | European U23 Wrestling Championship | U23 Mixed Europe | | 202 Batumi | | | | @wrestling |\n| | European Wrestling Championships | Senior Mixed Europe | | 230 Budapest | | | | @wrestling |\n| | Summer Olympic Games | Senior Mixed World | | | | | | |\n| | World Cadet Wrestling Championship | U17 Mixed World | | 349 Amman | | | | @wrestling #CadetWorlds | … | | Year | Competition | Sport | Location | Dates | Links | Days Left | Games | |\n| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |\n| 72 | 2026 | Wrestling World Championships | 🤼 Wrestling | Kazakhstan Kazakhstan - Astana | 24 October - 1 November 2026 | | 67 | | start in 67 days |\n| 97 | 2027 | European U23 Wrestling Championship | 🤼 Wrestling | Georgia Georgia - Batumi | 8 - 14 March 2027 | | 202 | | starts in 202 days |\n| 32 | 2027 | European Wrestling Championships | 🤼 Wrestling | Hungary Hungary - Budapest | 5 - 11 April 2027 | | 230 | | start in 230 days |\n| 32 | 2027 | European Cadet Wrestling Championship | 🤼 Wrestling | Albania Albania - Tirana | 10 - 16 May 2027 | | 265 | | starts in 265 days |\n| 32 | 2027 | European Junior Wrestling Championship | 🤼 Wrestling | Romania Romania - Craiova | 28 June - 4 July 2027 | | 314 | | starts in 314 days |\n| 99 | 2027 | World Cadet Wrestling Championship | 🤼 Wrestling | Jordan Jordan - Amman | 2 - 8 August 2027 | | 349 | | starts in 349 days |\n| 93 | 2027 | World Junior Wrestling Championship | 🤼 Wrestling | Serbia Serbia - Novi Sad | 23 - 29 August 2027 | | 370 | | starts in 370 days |\n| 99 | 2027 | Wrestling World Championships | 🤼 Wrestling | United States United States - Las Vegas | 11 - 19 September 2027 | | 389 | | start in 389 days |\n| 97 | 2027 | World U23 Wrestling Championship | 🤼 Wrestling | Romania Romania - Brasov | 18 - 24 October 2027 | | 426 | | starts in 426 days |\n| 93 | 2028 | World Junior Wrestling Championship | 🤼 Wrestling | Romania Romania - Brasov | 7 - 13 August 2028 | | 720 | | starts in 720 days |",
+            "from": "search"
+          },
+          {
+            "n": 3,
+            "url": "https://uww.org/events?year=2027",
+            "title": "2027 Wrestling Events | United World Wrestling",
+            "text": "Continental Championships UWW+\n05-11| Hungary Budapest, Hungary|Senior\nInternational Tournament\n08-11| Romania Bucharest, Romania|U17\nInternational Tournament\n### Nordic Championship\n10-11| Finland Turku, Finland|U17, U20\nContinental Championships UWW+\n12-18| Congo DR Kinshasa, Congo DR|Senior, U17, U20\nInternational Tournament … | | Event | Location | Event Type | Age | Style | Documents |\n| --- | --- | --- | --- | --- | --- | --- |\n| U23 European Championships 08 – 14 | UWW+U23 European Championships | Georgia Batumi, Georgia | Continental Championships | U23 | FS, GR, WW | |\n| Senior South American Beach Games 12 – 13 | Senior South American Beach Games | Chile Iquique, Chile | Games | Senior | BW | Schedule |\n| Senior Asian Championships 29 – 04 | UWW+Senior Asian Championships | Candidates: Jordan Amman, Jordan Uzbekistan Tashkent, Uzbekistan | Continental Championships | Senior | FS, GR, WW | |\n| April 2027 | | | | | | |\n| Senior European Championships 05 – 11 | UWW+Senior European Championships | Hungary Budapest, Hungary | Continental Championships | Senior | FS, GR, WW | |\n| Constantin Alexandru & Ioan W. Popovici 08 – 11 | Constantin Alexandru & Ioan W. Popovici | Romania Bucharest, Romania | International Tournament | U17 | FS, GR, WW | |\n| Nordic Championship 10 – 11 | Nordic Championship | Finland Turku, Finland | International Tournament | U17, U20 | GR, WW | |\n| U17, U20, Senior African Championships 12 – 18 | UWW+U17, U20, Senior African Championships | Congo DR Kinshasa, Congo DR | Continental Championships | Senior, U17, U20 | FS, GR, WW | | … | | Event | Location | Event Type | Age | Style | Documents |\n| --- | --- | --- | --- | --- | --- | --- |\n| U20 World Championships 23 – 29 | UWW+U20 World Championships | Serbia Novi Sad, Serbia | World Championships | U20 | FS, GR, WW | |\n| Grand Prix of Germany 27 – 29 | Grand Prix of Germany | Germany Dortmund, Germany | International Tournament | Senior | GR, WW | |\n| September 2027 | | | | | | |\n| Senior World Championships 11 – 19 | UWW+Senior World Championships | United States Las Vegas, United States | World Championships | Senior | FS, GR, WW | |\n| Ion Cornianu & Ladislau Simon 16 – 19 | Ion Cornianu & Ladislau Simon | Romania Bucharest, Romania | International Tournament | U23 | FS, GR, WW | |\n| IV Senior Mediterranean Beach Games 18 – 25 | IV Senior Mediterranean Beach Games | Portugal Portimão-Lagoa, Portugal | Games | Senior | BW | |\n| Balkan Championships 24 – 29 | Balkan Championships | North Macedonia Ohrid, North Macedonia | International Tournament | U15, U17, U20 | FS, GR, WW | |\n| October 2027 | | | | | | |\n| Veteran World Championships 05 – 10 | UWW+Veteran World Championships | Croatia Porec, Croatia | World Championships | Veterans | FS, GR | |",
+            "from": "search"
+          },
+          {
+            "n": 4,
+            "url": "http://cms.kube.uww.org/article/european-wrestling-championships-2026-full-schedule-where-watch-live-streaming",
+            "title": "European Wrestling Championships 2026: Full Schedule, Where to Watch Live Streaming | United World Wrestling",
+            "text": "**TIRANA, Albania (April 17) -- European Championships 2026: How and where to watch Europe's biggest wrestling event live streaming.**\nEuropean Championships will kick of April 20 with Greco-Roman in Tirana, Albania and run until April 26. A total of 30 gold medals will be on the line across Freestyle, Women's Wrestling and Greco-Roman events. … **Day 1 - April 20, Monday**\n**Greco-Roman Qualification Rounds:** 55kg, 63kg, 77kg, 87kg, 130kg - 10:30 hours **Greco-Roman Semifinals:** 55kg, 63kg, 77kg, 87kg, 130kg - 18:00 hours\n**Day 2 - April 21, Tuesday**\n**Greco-Roman Repechage:** 55kg, 63kg, 77kg, 87kg, 130kg - 10:30 hours **Greco-Roman Qualification Rounds:** 60kg, 67kg, 72kg, 82kg, 97kg - 10:30 hours **Greco-Roman Semifinals:** 60kg, 67kg, 72kg,\n82kg, 97kg - 16:45 hours **Greco-Roman Finals:** 55kg, 63kg, 77kg, 87kg, 130kg - 18:00 hours\n**Day 3 - April 22, Wednesday**\n**Greco-Roman Repechages:** 60kg, 67kg, 72kg, 82kg, 97kg - 10:30 hours **Women's Wrestling Qualification Rounds:** 50kg, 55kg, 59kg, 68kg, 76kg - 10:30 hours **Women's Wrestling Semifinals:** 50kg, 55kg, 59kg,\n68kg, 76kg - 16:45 hours **Greco-Roman Finals:** 60kg, 67kg, 72kg, 82kg, 97kg - 18:00 hours\n**Day 4 - April 23, Thursday**\n**Women's Wrestling Repechage:** 50kg, 55kg, 59kg, 68kg, 76kg - 10:30 hours **Women's Wrestling Qualification Rounds:** 53kg, 57kg, 62kg, 65kg, 72kg - 10:30 hours **Women's Wrestling Semifinals:** 53kg, 57kg, 62kg, 65kg,\n72kg - 16:45 hours **Women's Wrestling Finals:** 50kg, 55kg, 59kg, 68kg, 76kg - 18:00 hours\n**Day 5 - April 24, Friday**\n**Women's Wrestling Repechage:** 53kg, 57kg, 62kg, 65kg, 72kg - 10:30 hours **Freestyle Qualification Rounds:** 57kg, 65kg, 70kg, 79kg, 97kg - 10:30 hours **Freestyle Semifinals:** 57kg, 65kg, 70kg, 79kg,\n97kg - 16:45 hours **Women's Wrestling Finals:** 53kg, 57kg, 62kg, 65kg, 72kg - 18:00 hours\n**Day 6 - April 25, Saturday**\n**Freestyle Repechage:** 57kg, 65kg, 70kg, 79kg, 97kg - 10:30 hours **Freestyle Qualification Rounds:** 61kg, 74kg, 86kg, 92kg, 125kg - 10:30 hours **Freestyle Semifinals:** 61kg, 74kg, 86kg, 92kg,\n125kg - 16:45 hours **Freestyle Finals:** 57kg, 65kg, 70kg, 79kg, 97kg - 18:00 hours\n**Day 7 - April 26, Sunday**\n**Freestyle Repechage:** 61kg, 74kg, 86kg, 92kg, 125kg - 15:00 hours onwards **Freestyle Finals:** 61kg, 74kg, 86kg, 92kg, 125kg - 17:00 hours onwards\n**European Wrestling Championships 2026 Wrestlers and Results**\n**Click here for the full list of wrestlers competing at the European Championships 2026 in Tirana.**",
+            "from": "search"
+          },
+          {
+            "n": 5,
+            "url": "https://kureansiklopedi.com/en/detay/2026-european-wrestling-championship-6630e",
+            "title": "2026 European Wrestling Championship | KÜRE Encyclopedia",
+            "text": "- **Host City and Country**: Tirana, Albania\n- **Dates**: 20–26 April 2026\n- **Event Venue**: Feti Borova Olympic Park\n- **Organizing Institution**: United World Wrestling (UWW) Europe\n- **Competition Disciplines**: Men's Greco-Roman Men's Freestyle Women's Wrestling\n- **Number of Events**: Total of 30 weight classes … - **Day 1 (20 April):** Greco-Roman weight classes of 55 kg 63 kg 77 kg 87 kg and 130 kg held their qualification and semifinal matches.\n- **Day 2 (21 April):** Repêchage and finals for the first day’s Greco-Roman weight classes and qualification and semifinal matches for the 60 kg 67 kg 72 kg 82 kg and 97 kg categories were held.\n- **Day 3 (22 April):** Finals for the 60 kg 67 kg 72 kg 82 kg and 97 kg Greco-Roman weight classes were completed and qualification and semifinal matches for women’s wrestling in the 50 kg 55 kg 59 kg 68 kg and 76 kg categories began.\n- **Day 4 (23 April):** Finals for the 50 kg 55 kg 59 kg 68 kg and 76 kg women’s weight classes were held and qualification and semifinal matches for the 53 kg 57 kg 62 kg 65 kg and 72 kg categories took place.\n- **Day 5 (24 April):** Finals for the second day of women’s wrestling were completed and qualification and semifinal matches for men’s freestyle in the 57 kg 65 kg 70 kg 79 kg and 97 kg categories were held.\n- **Day 6 (25 April):** Finals for the 57 kg 65 kg 70 kg 79 kg and 97 kg freestyle weight classes and qualification and semifinal matches for the 61 kg 74 kg 86 kg 92 kg and 125 kg categories were held.\n- **Day 7 (26 April):** Repêchage and final matches for the 61 kg 74 kg 86 kg 92 kg and 125 kg freestyle weight classes concluded the championship.\nMany former champions defended their titles in Greco-Roman wrestling.",
+            "from": "search"
+          },
+          {
+            "n": 6,
+            "url": "https://rtsh.al/rti/en/european-wrestling-championships-kick-off-in-tirana-with-over-600-athletes-competing/",
+            "title": "European Wrestling Championships kicks off in Tirana with over 600 athletes competing | RTSH English",
+            "text": "TIRANA, April 21 – The European Wrestling Championships for seniors kicks off in Tirana, hosting more than 600 athletes from 38 countries from April 20 to 26, 2026. The event takes place at the Olympic Park “Feti Borova,” where the official opening ceremony marked the start of competitions.",
+            "from": "search"
+          },
+          {
+            "n": 7,
+            "url": "https://uww.org/event/senior-european-championships-1/news",
+            "title": "Senior European Championships 2027 wrestling",
+            "text": "All you need to know about the UWW Senior European Championships 2027 wrestling tournament. Get the latest updates and news on the official United World Wrestling website.\nSenior - FS, GR, WW\nContinental Championships\n### Senior European Championships\nApril 5-11, 2027\nHungary Hungary • Budapest",
+            "from": "search"
+          },
+          {
+            "n": 8,
+            "url": "https://allsportdb.com/Sports/Wrestling",
+            "title": "Wrestling",
+            "text": "| | Year | Competition | Sport | Location | Dates | Links | Days Left | Games | |\n| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |\n| 72 | 2026 | Wrestling World Championships | 🤼 Wrestling | Kazakhstan Kazakhstan - Astana | 24 October - 1 November 2026 | | 67 | | start in 67 days |\n| 97 | 2027 | European U23 Wrestling Championship | 🤼 Wrestling | Georgia Georgia - Batumi | 8 - 14 March 2027 | | 202 | | starts in 202 days |\n| 32 | 2027 | European Wrestling Championships | 🤼 Wrestling | Hungary Hungary - Budapest | 5 - 11 April 2027 | | 230 | | start in 230 days |\n| 32 | 2027 | European Cadet Wrestling Championship | 🤼 Wrestling | Albania Albania - Tirana | 10 - 16 May 2027 | | 265 | | starts in 265 days |\n| 32 | 2027 | European Junior Wrestling Championship | 🤼 Wrestling | Romania Romania - Craiova | 28 June - 4 July 2027 | | 314 | | starts in 314 days |\n| 99 | 2027 | World Cadet Wrestling Championship | 🤼 Wrestling | Jordan Jordan - Amman | 2 - 8 August 2027 | | 349 | | starts in 349 days |\n| 93 | 2027 | World Junior Wrestling Championship | 🤼 Wrestling | Serbia Serbia - Novi Sad | 23 - 29 August 2027 | | 370 | | starts in 370 days |\n| 99 | 2027 | Wrestling World Championships | 🤼 Wrestling | United States United States - Las Vegas | 11 - 19 September 2027 | | 389 | | start in 389 days |\n| 97 | 2027 | World U23 Wrestling Championship | 🤼 Wrestling | Romania Romania - Brasov | 18 - 24 October 2027 | | 426 | | starts in 426 days |\n| 93 | 2028 | World Junior Wrestling Championship | 🤼 Wrestling | Romania Romania - Brasov | 7 - 13 August 2028 | | 720 | | starts in 720 days |",
+            "from": "search"
+          },
+          {
+            "n": 9,
+            "url": "https://uww.org/events?year=2027",
+            "title": "2027 Wrestling Events | United World Wrestling",
+            "text": "05-07| Croatia Zagreb, Croatia|U17\nContinental Championships UWW+\n08-14| Georgia Batumi, Georgia|U23\nGames\nSchedule\n### Senior South American Beach Games\n12-13| Chile Iquique, Chile|Senior\nContinental Championships UWW+\n29-04|Senior\nCandidates: Jordan Amman, Jordan Uzbekistan Tashkent, Uzbekistan\nApril 2027\nContinental Championships UWW+\n05-11| Hungary Budapest, Hungary|Senior\nInternational Tournament\n08-11| Romania Bucharest, Romania|U17\nInternational Tournament\n### Nordic Championship\n10-11| Finland Turku, Finland|U17, U20\nContinental Championships UWW+\n12-18| Congo DR Kinshasa, Congo DR|Senior, U17, U20\nInternational Tournament … | | Event | Location | Event Type | Age | Style | Documents |\n| --- | --- | --- | --- | --- | --- | --- |\n| U23 European Championships 08 – 14 | UWW+U23 European Championships | Georgia Batumi, Georgia | Continental Championships | U23 | FS, GR, WW | |\n| Senior South American Beach Games 12 – 13 | Senior South American Beach Games | Chile Iquique, Chile | Games | Senior | BW | Schedule |\n| Senior Asian Championships 29 – 04 | UWW+Senior Asian Championships | Candidates: Jordan Amman, Jordan Uzbekistan Tashkent, Uzbekistan | Continental Championships | Senior | FS, GR, WW | |\n| April 2027 | | | | | | |\n| Senior European Championships 05 – 11 | UWW+Senior European Championships | Hungary Budapest, Hungary | Continental Championships | Senior | FS, GR, WW | |\n| Constantin Alexandru & Ioan W. Popovici 08 – 11 | Constantin Alexandru & Ioan W. Popovici | Romania Bucharest, Romania | International Tournament | U17 | FS, GR, WW | |\n| Nordic Championship 10 – 11 | Nordic Championship | Finland Turku, Finland | International Tournament | U17, U20 | GR, WW | |\n| U17, U20, Senior African Championships 12 – 18 | UWW+U17, U20, Senior African Championships | Congo DR Kinshasa, Congo DR | Continental Championships | Senior, U17, U20 | FS, GR, WW | | … | | Event | Location | Event Type | Age | Style | Documents |\n| --- | --- | --- | --- | --- | --- | --- |\n| U20 World Championships 23 – 29 | UWW+U20 World Championships | Serbia Novi Sad, Serbia | World Championships | U20 | FS, GR, WW | |\n| Grand Prix of Germany 27 – 29 | Grand Prix of Germany | Germany Dortmund, Germany | International Tournament | Senior | GR, WW | |\n| September 2027 | | | | | | |\n| Senior World Championships 11 – 19 | UWW+Senior World Championships | United States Las Vegas, United States | World Championships | Senior | FS, GR, WW | |\n| Ion Cornianu & Ladislau Simon 16 – 19 | Ion Cornianu & Ladislau Simon | Romania Bucharest, Romania | International Tournament | U23 | FS, GR, WW | |\n| IV Senior Mediterranean Beach Games 18 – 25 | IV Senior Mediterranean Beach Games | Portugal Portimão-Lagoa, Portugal | Games | Senior | BW | |\n| Balkan Championships 24 – 29 | Balkan Championships | North Macedonia Ohrid, North Macedonia | International Tournament | U15, U17, U20 | FS, GR, WW | |\n| October 2027 | | | | | | |\n| Veteran World Championships 05 – 10 | UWW+Veteran World ",
+            "from": "search"
+          }
+        ],
+        "raw": "{\"say\":\"Det næste senior-EM i brydning er i Budapest, Ungarn, den 5.–11. april 2027 [1]. Årets EM (2026) var i Tirana i april og er allerede overstået [4]. Datoerne kommer fra UWW's kalender, så tjek den, hvis du skal planlægge rejse. Skal du selv stille op? Så fortæl, hvornår vejningen er.\",\"actions\":[],\"show\":\"none\",\"sources\":[]}",
+        "notes": [],
+        "firstWordsMs": 13278,
+        "endMs": 13280
+      },
+      "ok": true,
+      "did": [],
+      "sheet": [
+        3000,
+        160,
+        1816,
+        111,
+        1184,
+        49,
+        2756,
+        159,
+        15,
+        2760,
+        2210,
+        2490,
+        3040,
+        74.8,
+        0,
+        1,
+        1816,
+        111,
+        4,
+        5,
+        28,
+        28,
+        3,
+        15,
+        4,
+        4,
+        4,
+        3,
+        1,
+        6,
+        97.5,
+        6,
+        97.5,
+        6,
+        100,
+        6,
+        100,
+        6,
+        100,
+        6,
+        102.5,
+        6,
+        1,
+        6,
+        77.5,
+        8,
+        77.5,
+        8,
+        80,
+        8,
+        80,
+        8,
+        80,
+        8,
+        82.5,
+        8,
+        4,
+        6,
+        130,
+        5,
+        130,
+        5,
+        135,
+        5,
+        135,
+        5,
+        135,
+        5,
+        135,
+        5
+      ],
+      "webNumbers": [
+        {
+          "n": 11,
+          "supported": true
+        }
+      ]
+    }
+  ],
+  "stoppedAtCap": false,
+  "summary": {
+    "firstWordsMedianMs": 5066,
+    "labelWholeMedianMs": 6393,
+    "braveMedianMs": 609,
+    "costMedian": 0.036469999999999995,
+    "costMax": 0.0835452,
+    "labelsOnePass": 1,
+    "labels": 2,
+    "modelStartedFirstWordsMedianMs": 9993,
+    "modelStartedSearched": 3,
+    "failed": [],
+    "webNumbersUnsupported": [
+      "mixed-pudding:40",
+      "mixed-pudding:300",
+      "mixed-pudding:175"
+    ]
+  },
+  "spent": 0.3349
+}

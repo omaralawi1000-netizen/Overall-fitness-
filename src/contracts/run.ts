@@ -7,18 +7,37 @@
  */
 import { apply, check, readProposal, type Proposal } from '../coach/actions';
 import type { Engine } from '../engine/engine';
+import { ACTIVITY_NAMES } from '../engine/logActivity';
 import { readRequest, SURFACE_SOURCE, type CommandAnswer } from './commands';
 
 /**
  * Actions the AI's reader has no branch for, because a model never proposes them: logging a set by words (the target
  * and revision come from his workout) and quieting a topic (his own ask). Their checked parameters are the proposal.
  */
-export const LOCAL_ONLY: ReadonlySet<string> = new Set(['log_set', 'undo_set_log', 'quiet_check_ins']);
+export const LOCAL_ONLY: ReadonlySet<string> = new Set(['log_set', 'undo_set_log', 'quiet_check_ins', 'log_foods', 'log_activity', 'start_workout', 'move_planned', 'undo_last']);
 
 /** Optional fields a command may carry that the AI's reader never reads (a model may not set them). */
 const READER_SKIPS: Readonly<Record<string, readonly string[]>> = {
   check_in: ['nextStart'], close_check_in: ['outcome'], log_water: ['day'], log_weight: ['day'], log_food: ['day', 'countWord', 'recipeYield'],
 };
+
+/** The checked parameters as the phone's own proposal, where the two are shaped differently. */
+function localProposal(e: Engine, name: string, p: Record<string, unknown>): Proposal | { error: string } {
+  if (name === 'log_foods') {
+    const { foodId, amount, unit, portionId, estimated, ...rest } = p;
+    return { ...rest, name, items: [{ foodId, qty: { amount, unit, ...(portionId ? { portionId } : {}) }, ...(estimated ? { estimated } : {}) }] } as Proposal;
+  }
+  if (name === 'log_activity') {
+    const { distanceM, ...rest } = p;
+    if (!Object.hasOwn(ACTIVITY_NAMES, String(p.type))) return { error: `unknown sport ${String(p.type)}` };
+    return { ...rest, name, ...(distanceM === undefined ? {} : { distance: { value: Number(distanceM) / 1000, unit: 'km' } }) } as Proposal;
+  }
+  if (name === 'undo_last') {
+    const what = e.actions().find((a) => a.id === p.actionId)?.label;
+    return what ? { name, actionId: String(p.actionId), what } : { error: 'no such change' };
+  }
+  return { ...p, name } as Proposal;
+}
 
 export async function runEngineCommand(e: Engine, raw: unknown, o: { now: number; tz: string }): Promise<CommandAnswer> {
   const r = readRequest(raw);
@@ -31,7 +50,7 @@ export async function runEngineCommand(e: Engine, raw: unknown, o: { now: number
   const first = await e.storedChange(r.request.requestId);
   if (first) return { status: 'accepted', actionId: first.action.id, label: first.action.label };
   const local = LOCAL_ONLY.has(r.spec.coach);
-  const read = local ? { ...r.request.params, name: r.spec.coach } as Proposal : readProposal({ ...r.request.params, name: r.spec.coach });
+  const read = local ? localProposal(e, r.spec.coach, r.request.params) : readProposal({ ...r.request.params, name: r.spec.coach });
   if ('error' in read) return { status: 'refused', reason: read.error };
   // The Coach's reader leaves out a few optional fields the AI may not set (a past day, a check-in's outcome). Only
   // those are carried over from the checked parameters; a field the reader normalised away on purpose (plan.skip's

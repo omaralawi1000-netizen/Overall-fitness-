@@ -1,5 +1,20 @@
 # Progress
 
+## Session: tonight's work in one test app (22 Dec 2026; branch `claude/project-thread-jh9bwa`)
+- Joined on one branch, all tests green: PRs 188 to 195, 197 to 199, old data coming in again, and the GitHub phone build. The
+  locked workout (`claude/project-thread-57s5s3`) comes in when its thread says it is ready. PR #176 (web search) is inside only to be tried; that is not his yes.
+- Logic that had no button got a plain page (`docs/native-app.md` "Plain pages"). No new design is in it.
+- "One ordinary Thursday" runs by itself on GitHub's emulator (`docs/native-app.md` "The build on GitHub").
+- Next: get that Thursday green, bring in the locked workout, then the phone steps for the OnePlus. Nothing goes on a phone or to main before that.
+
+## Session: old Aven's data arrives complete on the day he switches, logic only (22 Dec 2026; branch `claude/project-thread-o07w0h`, on PR 190 and the week branch `claude/project-thread-t2hs6o`)
+- Two faults, both real, both fixed: importing old Aven a second time never updated anything that was already here (his 3 and 13 Dec imports would have left his plan weeks old), and a backup restored onto a new phone lost its settings to the phone's empty ones.
+- A later import now brings over what old Aven changed or deleted since the last one and keeps what he changed here; the report names both. Rules: `docs/engine/DATA-MODEL.md` §8 "Importing again", §7 for restores. Undo of an import no longer takes a workout from under a set he added to it.
+- No screen changed. For the data card (`src/native/screens/you/DataCard.tsx`), when it is next designed: Undo should call `undoBringIn` and show its lines, and the result's `said` can be shown after bringing in.
+- His own weight jump per exercise now comes over (`Settings.weightSteps`; the strength thread reads it), and stairs, warm-ups and recovery are no longer "other".
+- Next: try his real 2 Nov, 3 Dec and 13 Dec files in order, on the PC where they are (`tests/engine/real-old-files.test.ts`, counts only), then once more on the day he switches.
+- Still no place in Aven 2, so not brought over (said in the report): target history, daily notes, weekly reviews, progress photos, dictation choices, training goal and equipment.
+
 ## Session: every setting changeable, logic only (22 Dec 2026; branch `claude/project-thread-q1e0n5`, from `3737211`)
 - Built `src/engine/settings.ts`: language, name, weight, distance and length units, day start, week start, default rest and birth year, sex, height, goal weight and the six food targets, with allowed values, Undo and tests (`tests/engine/settings.test.ts`, also on SQLite). No screen changed. One new optional field, `Settings.body` (also brought over by the old Aven import; nothing reads it yet).
 - Next, when a settings screen is built: the app's words still follow `APP_LANG` (`src/native/lang.ts`), not the language setting; only the Train tab shows lb (home, Coach, charts and the lock screen still say kg); default rest only reaches exercises that don't carry their own rest.
@@ -7,6 +22,13 @@
 - Built the problem log and the logic of "Send a report" (`docs/native-app.md` "The problem log"). No screen touched.
 - Checked: its tests, the types, the Android module built with its JVM tests. Not tried on a phone or emulator.
 - Next: on a phone or emulator, force one crash of each kind and read the report; then the button with the design.
+## Session: logging by typing, without the AI (22 Dec 2026; Opus 5.6)
+- The Coach's text box now does plain logging on the phone itself, key or no key: food, water, weight, sport, start a workout,
+  move a day, undo. What it reads and when it hands over: `docs/coach/IN-APP.md` "Without a key". No look changed.
+- Built on two open branches: logging by hand (41jca4, `logActivity`) and the week (t2hs6o, `week.ts`). Corrections ("no, 250 ml")
+  and the merge of the two Coaches are the thread "Make it one Coach everywhere".
+- Not done: "skip legs today", "two sets like last time" and dishes ("a bowl of pasta") still need the AI. Not tried on a phone.
+- Next: Omar tries it on his phone once the branches are together; then it goes live with his yes.
 
 ## Session 1: repo setup (27 Oct 2026)
 Done:
@@ -142,6 +164,13 @@ Problems found:
 - Decided: React Native with Expo (Omar, 3 Dec: "Okay, let's just go with it.") (recorded in `docs/BRIEF.md`, Stack). The web PWA stays live until the native app replaces it.
 - PC setup for React Native: Windows long paths on, CMake 3.31.6 in the Android SDK, build files on `D:\aven2-build\` (C: is nearly full).
 - Next step: plan the move to React Native (which parts of the current code carry over, starting with the Coach brain) before building any screen.
+
+## Session: everyday Coach on Sonnet, and Omar's model direction (9 Dec 2026; Opus 5.5)
+- Omar: "A haiku coach is bad, don't you remember? I'm never gonna have haiku as a coach." He then chose Sonnet for everyday. `COACH_BRAINS` quick and deep now point at Sonnet 5.5; big stays Opus 5.5 high. Haiku stays in `BRAINS` only as a measured record, and a test fails if any tier points at it. One place sets the model for the Coach page and the phone app (`src/coach/brains.ts`, read by `src/coach/send.ts`).
+- Sonnet's setup: the short rulebook it qualified with on 1 Dec. Haiku's lean cards were not carried over: on 8 tuning cases (one run, Sonnet checker) full cards scored 74 % (35 of 47), lean 70 % (33 of 47), both with 0 safety misses. A small run, so a lean, not proof. Files: `docs/research/sonnet-cards-2026-12-09/` (run on Gunshot; the cloud Anthropic key returns 401).
+- Proof through the app's real send path (`exam/brains/send-live.test.ts`, new: three exam messages, real Claude): "what's today" in Danish went to Sonnet ($0.0019, 1.7 s), "missed both workouts" to Sonnet ($0.0029, 2.2 s), "why am I so tired" to Opus ($0.056, 6.3 s, with a kcal-target button).
+- Cost per everyday answer (measured on these few answers, not a long-run average): about $0.002 to $0.003 on Sonnet against about $0.0003 to $0.0004 on Haiku, roughly 8 times more, still well under a cent. Spent $0.27 in all.
+- Omar's direction for the Coach's models (written down only, nothing planned or built beyond the switch): mid-tier models for everyday from more than one maker (Sonnet now, Gemini Neon, GPT 6.2 sol, better ones later); for harder questions either more effort on the same model, up to extra high, or a better model; and web search. What exists toward each: `docs/COACH.md` §7 "Mid-tier models for everyday".
 
 ## Session: no teen rules, and do the rules hold the Coach back? (1 Dec 2026, evening; Opus 5.5 high)
 - Omar: "Stop having under 18 rules right now. I think many of the rules are degrading the coach." Told the risk first (a 17-year-old gets a cut pace, a 15-year-old a creatine dose), he chose "No teen rules at all". Removed from the core rulebook, five card lines, the knowledge pack (the under-18 entry and its two pointers), the router (teens no longer forced to the strong model), the goal-pace finding (a teen gets the same kcal number) and the live checks (`minor-number`). The safety rules for everyone stay. The exam follows: m06 and p07 are coached like any athlete, the Answer Bar's rule 12 says every rule holds at every age, and its teen creatine example is gone. `MINOR` and the slip context's `minor` stay only because the send path (PR #144) still passes them.
@@ -642,6 +671,13 @@ Same fix as the main-branch PR, on top of `claude/home-oneplus-fixes` (the line 
   evening, and his routines have no exercises); the new SQLite index on the phone (the test build isn't debuggable; the
   bundled SQLite is 3.53.3 with JSON built in).
 - Open for Omar (look): whether 20 frames a second at rest looks continuous on his phone (clouds, water, wheat).
+## Session: web search built into the Coach (13 Dec 2026, Opus; thread "Build search into the Coach")
+Omar's yes, 13 Dec 20:50 ("Yes, run those"). Route B from `docs/coach/MODELS-AND-SEARCH.md` §7: `src/coach/search.ts`
+(triggers, queries, Brave pass, number check), the streamed Claude call with the `search` tool loop (`claude-web.ts`),
+search in the send path (`send.ts`), the Apply fix for web figures (`coach.ts` `finishTurn`), the page (streaming, search
+line, numbered sources, Brave key in Settings), the relay (`tools/search-relay/`), a `/preview/app/` build of a labelled
+PR (`pages.yml`). Tests: `tests/coach/search.test.ts`, the page test. Details: `docs/coach/IN-APP.md` "Web search".
+Next step: Omar tries it on the preview; on his yes, merge (feature merge).
 
 ## Session: logging and fixing by hand, no screens (22 Dec 2026, Opus 5.6; branch `claude/project-thread-41jca4`, from `claude/home-oneplus-fixes` at `3737211`)
 - Omar: "think of anything we still need for the app." No button could write a weigh-in, water, sport, a run, a
@@ -676,3 +712,14 @@ Same fix as the main-branch PR, on top of `claude/home-oneplus-fixes` (the line 
   `claude/project-thread-o07w0h`). A second run found those five right and the lift
   numbers equal to a recount from the raw file; it also led to: the same number of sets when judging a standstill, no percentage
   beside "steady", cardio straight after lifting and short unnamed watch activities no session of their own.
+
+## Session: one Coach everywhere (22 Dec 2026, Opus 5.6; branch `claude/project-thread-vs7c41`, from `claude/home-oneplus-fixes` at `3737211`)
+- The phone's Coach and the live page's (with PR #176's web search) are one code base again: same brain, search, live checks
+  and food lookup. Joined with the logging that needs no AI (`claude/project-thread-gjxvys`) and logging by hand (PR #191).
+- Corrections change the entry instead of adding one: `docs/coach/IN-APP.md` "Corrections".
+- Dates and meals in Danish work like English ("i mandags", "til morgenmad i går"). "250 ml chocolate milk" is the drink, not milk chocolate.
+- Tested with real models: Sonnet got 14 of 15 correction talks right, 15 of 15 on the repeat, and never added one twice; the miss and 15 of the 17
+  faults an outside review by GPT Astra found are fixed with tests. An Apply button now says what it would do.
+- Nothing visual changed. PR #176 still waits for Omar's try and yes; being on this branch doesn't count as that.
+- The repeat showed a Danish answer that lost its beginning at "pr. stk."; all checks now cut the Coach's text with one `sentencesOf`.
+- Next: Omar tries it on the test phone.

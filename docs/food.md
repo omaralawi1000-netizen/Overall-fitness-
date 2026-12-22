@@ -35,6 +35,9 @@ log it, so a later database update never changes your history. "200 g skyr og to
 (`src/engine/parse/food.ts`) and then to the best food for each part. Amounts that are guessed (one banana, two eggs)
 are marked as estimates.
 
+Said to the Coach there is no list to pick from, so `src/food/sure.ts` is stricter: the words must be a food's whole name and
+not differ much between the foods they could mean; otherwise the Coach asks (`docs/coach/IN-APP.md` "Without a key").
+
 ### Totals
 For a day and for each meal: the sums, and for every nutrient whether it's a full total or only "at least" (some food
 had no value), whether estimates went in, and whether the day is marked complete. **A logged day is never assumed to

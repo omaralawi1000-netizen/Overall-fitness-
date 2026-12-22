@@ -100,7 +100,8 @@ things) arrive as a **preview** first, and nothing happens until you tap Apply.
 and 6"), common foods with an amount ("200 g skyr og to æg"), water and weight are read by a small parser on the phone
 and logged on the next frame, with the same card and Undo, online or offline, key or no key. Only what the parser can't
 read with confidence (a dish, a photo, a vague "a bowl of pasta") goes to the AI, and then as an estimate to review.
-The AI is for real coaching: questions, plans, patterns, changes. The parser has its own tests (Danish and English, the
+Connected to the Coach's text box on 22 Dec, with sport, "start push", "move pull to Thursday" and "undo": what it reads and
+when it hands over is in `docs/coach/IN-APP.md` "Without a key". The AI is for real coaching: questions, plans, patterns, changes. The parser has its own tests (Danish and English, the
 dictation slips in LESSONS.md) and the exam's logging conversations (3, 4, 5) must pass through it.
 
 Build notes: one pure action layer (validate → apply → undo, each tested) replaces `agent.ts` executors. Hard limits
@@ -202,18 +203,40 @@ Build notes: the old 6-step form (`Onboarding.tsx`) and `starter.ts` become the 
 
 ## 7. Models and keys
 - **The person's own key**, typed in Settings, stays on the phone, never in code, commits, logs or backups.
-- **Gemini first**, OpenAI optional. Groq optional for the best Danish
+- (Early plan, 27 Oct; today the phone Coach calls only Claude, see below.) **Gemini first**, OpenAI optional. Groq optional for the best Danish
   speech-to-text.
-- **A small model routes**, a bigger one thinks only when it helps (old router kept), so a friend's free tier lasts.
-- **Cheap models first** (Omar, 12 Nov): the app runs mainly on a cheap model with the provider switchable; a big
-  model (Opus or Fable) only for rare, huge questions. Details and steps: §8 "Cheap models first".
+- (Early plan; today code routes, `src/coach/route.ts`, before any model call.) **A small model routes**, a bigger one thinks only when it helps (old router kept), so a friend's free tier lasts.
+- **Mid-tier models for everyday** (Omar, 9 Dec 2026; replaces "cheap models first" below for the everyday brain). His
+  words: "A haiku coach is bad, don't you remember? I'm never gonna have haiku as a coach." Then: "my every day will be
+  Sonnet and everything like that. You know, I'm also gonna use the mid-tier models. That's my goal. Like Gemini Neon and
+  GPT 6.2 sol, and better models in the future also. Basically mid tier for every day but also we have two options. We
+  raise the effort on the first models or on questions or some questions or to an extra high or upgrade the model to a
+  better model for those situations. There's also going to be a web search in there." (dictated; "Sonic" read as Sonnet,
+  "GBT 6.2 sol" as GPT 6.2 sol). Written down only; nothing beyond the Sonnet switch is planned or built.
+  - Everyday on a mid-tier model, from more than one maker (Sonnet now; Gemini Neon, GPT 6.2 sol, better ones as they come).
+    Today: everyday runs on Sonnet 5.5 (`COACH_BRAINS` quick and deep, 9 Dec). Haiku is on no tier and never will be.
+    `brains.ts` already knows three makers (`providerOf`: anthropic, openai, google) and the exam can run and qualify
+    Gemini and GPT models (`exam/providers.ts` has both adapters and prices for `gemini-4-neon` and `gpt-6.2-sol`). Missing:
+    the phone only calls Claude (`src/coach/claude-web.ts`); there is no Gemini or OpenAI call in the app, and neither
+    Neon nor GPT 6.2 sol is a qualified brain (Neon was measured once on 22 Nov: 73 % with the stack, level with Sonnet,
+    $0.083 a reply, 27 s median; GPT 6.2 sol has only been a judge).
+  - Harder questions, route 1, more effort on the same model, up to extra high. Today: each brain has one fixed effort
+    (`Brain.effort`), and the type allows only low, medium and high; there is no extra high and no way to raise effort
+    for some questions only.
+  - Harder questions, route 2, a better model for those situations. Today: this exists as the big tier. The router
+    (`src/coach/route.ts`) sends a plan, a cut, a competition or a why across weeks to Opus 5.5 at high effort.
+  - Web search. Today: not in the app. The exam's price table has search fees, and the 12 Nov plan said the cheap model
+    never searches (search loops cost money, seconds and mistakes); his 9 Dec words replace that for the Coach he wants.
+- **Cheap models first** (Omar, 12 Nov; for the everyday brain replaced by the line above on 9 Dec): the app runs mainly on
+  a cheap model with the provider switchable; a big model (Opus or Fable) only for rare, huge questions. Details and
+  steps: §8 "Cheap models first".
 - **The brain is swappable** (Omar, 1 Dec): every model the Coach may run on is a brain in `src/coach/brains.ts`, and
   `COACH_BRAINS` there names the one per route tier. A new model is qualified by one exam command before it is used.
   How: §8 "Switching the brain".
 - **Living Coach merged with two things kept as on main (6 Dec 2026).** The Living Coach branch (`living-coach-s1`) came
   into the app's base with everything else it brought (memory, check-ins, logging by date, the receipt rows, charts,
   Think deeper, keyless local answers), except two settings, set back to what main has:
-  - **Brains:** Haiku 5.5 for everyday and deep questions, Opus 5.5 for big ones (the branch had moved deep to Sonnet).
+  - **Brains:** as on main that day; since 9 Dec everyday and deep questions run on Sonnet 5.5, never Haiku (Omar), and big ones on Opus 5.5.
   - **Rules:** the Safety section as on main. No added fixed red-flags rule, and no automatic on-phone emergency reply
     or red-flag retry from that branch, after Omar on 1 Dec: "It's almost like a safety coach now... This is ruining the
     coach". Guarded by `tests/coach/sprint1-blockers.test.ts` and `tests/coach/send.test.ts`.
@@ -1196,7 +1219,8 @@ From the 1 Nov blank-page notes (spec defects found then; no fixes yet unless ma
 4. **Reminder expiry.** Promises without a date never end. On a PWA, messages only show when the app opens, so last
    night's evening nudge could appear the next morning. Each message needs an expiry. Open.
 5. **No-key fallback.** §6 covers onboarding without a key and §4 computed notes, but nothing says what happens when
-   someone with no key types "why is my row stuck?" into the chat, or when a key runs out mid-day. Open.
+   someone with no key types "why is my row stuck?" into the chat, or when a key runs out mid-day. Plain logging works
+   without one since 22 Dec (`docs/coach/IN-APP.md` "Without a key"); a real question gets the key card. The rest is open.
 6. **Web text is data, never instructions.** §2 adds web search and lookups with no rule that outside text (web pages,
    food labels, recipe or photo text) can never trigger an action, write memory or change a target. Open (tech scan,
    "Prompt-injection rule: outside text can never act").

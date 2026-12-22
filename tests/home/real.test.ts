@@ -67,6 +67,18 @@ describe('the home on his own data', () => {
     expect(s.anytime).toBeUndefined();
   });
 
+  it('a sport at 01:30 with a day that starts at 04:00 is that night, not the night before', () => {
+    const late = { ...(weekly as AnyRecord & { kind: 'plan' }), weekly: {}, activities: { 4: ['wrestling' as const] }, sportTimes: { 4: { wrestling: '01:30' } } };
+    const on = (ms: number, more: AnyRecord[] = []) => realFacts([settings, late, ...more], ms, TZ).sessions.filter((x) => x.id === 'activity:2026-12-17:wrestling');
+    const night = W + 4 * 1440 + 90;
+    expect(on(at(17, 10))).toMatchObject([{ at: night }]);
+    expect(on(at(17, 10))[0].done).toBeUndefined();
+    // after midnight it is still ahead, and one logged then settles it
+    expect(on(at(18, 0, 30))).toMatchObject([{ at: night }]);
+    expect(on(at(18, 0, 30))[0].done).toBeUndefined();
+    expect(on(at(18, 3), [base('a1', 'activity', at(18, 1, 30), { type: 'wrestling', durationSec: 3600, day: '2026-12-17' })])).toMatchObject([{ at: night, done: true }]);
+  });
+
   it('says once after 21:00 that no Pull was logged, and in the small hours only names it', () => {
     const records = [settings, pull, legs, weekly, food('b', at(17, 8), 'breakfast', 'Oats', 15)];
     expect(story(records, at(17, 21, 30)).h).toMatchObject({ story: 'missed', line: 'No Pull logged today.' });
@@ -164,7 +176,7 @@ describe('the home on his own data', () => {
   it("a sport day's Start opens Train: the home logs no wrestling it can't measure", () => {
     const h = story([settings, pull, legs, weekly, food('b', at(15, 8), 'breakfast', 'Oats', 15)], at(15, 10)).h;
     expect(h.pill).toMatchObject({ title: 'Wrestling', button: 'Start' });
-    expect(honest(h, 'en').pill!.button).toBe('Open');
+    expect(honest(h, 'en').pill!.button).toBe('Log');
     expect(honest({ story: 'quiet' as const }, 'en')).toEqual({ story: 'quiet' });
   });
 

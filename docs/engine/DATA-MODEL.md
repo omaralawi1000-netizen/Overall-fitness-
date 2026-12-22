@@ -165,13 +165,14 @@ is shown and typed; stored kg, m and cm never change. Undoing one unit or one ta
 Not settings yet, added with the feature that reads them: bar and plates, keep screen on, effort scale, rest sound and
 vibration, meal names, quick water amounts, allowed notifications and quiet hours, reduced motion, a Coach spend limit.
 An exercise's own rest, weight step and notes are not settings: they need their own record.
-An old Aven import keeps a phone's existing settings record, so these facts come in only on a phone without one.
+An import from old Aven and a restore put settings together one by one (§7, §8), so a setting picked here is never lost to
+a default, nor the other way round.
 Known limit: after a day-start change that moved tonight's entries, Undo of one of those entries' own logging says it
 was changed since (undo the setting first, or delete the entry).
 
 ## 4. Every change goes through one action log
 - An **action** is one thing the person (or the Coach, or an import) did: `{ id, at, tz, source, type, label, changes,
-  undoes?, undoneBy?, group?, seq? }`. `label` is plain words ("Ticked set 2 of Bench press: 8 × 80 kg").
+  undoes?, undoneBy?, group?, seq?, saved?, addsOnly?, old?, auto?, picked? }` (the last five only on imports and restores, §8). `label` is plain words ("Ticked set 2 of Bench press: 8 × 80 kg").
 - **Order**: by time, then `seq` (a counter saved with each action in its own transaction), then id. So two actions in
   the same millisecond keep the order they were saved in, and "undo the last one" is always the last one.
 - `changes` lists every record it touched, with only the fields that changed: `before` and `after`. A new record has no
@@ -268,6 +269,12 @@ everyday step reads are counted and must not grow with history.
   then offers **merge** (same id: the newer `updatedAt` wins, listed; something deleted on the phone stays deleted) or
   **replace** (the phone becomes the backup). Either one is a single action with Undo, after a last-known-good copy. A
   damaged file, a wrong file or a half-finished restore changes nothing.
+- **Settings and the week in a merge** (22 Dec 2026). A new phone makes both records at once, so by date alone its empty ones
+  beat the file's. Now each setting is decided by itself: one that only one side really set wins (picked by hand, or not
+  the default); one both set goes to the later pick. A week with nothing in it loses to one with something. The preview
+  names what comes in and what was kept.
+- A restore also carries along what old Aven last said (`Action.old`, `saved`) and which settings were picked by hand (`picked`), so importing from old Aven on the new phone
+  still knows which changes are the person's own.
 
 ## 8. Import from old Aven
 - **Sources**: old Aven's backup file, or the one-tap copy, which reads old Aven's saved data (`aven.v1`) on the same site.
@@ -277,15 +284,57 @@ everyday step reads are counted and must not grow with history.
 - **What comes over**: workouts (sessions → session, slot and set records; ticked sets become `done`, the routine's targets
   become `planned`), custom exercises, routines and the plan, logged food (with its frozen numbers, estimate flag, quick
   entries), own foods, recipes and saved meals (→ `foodItem`; logged foods that came from one point at it), water, bodyweight, measurements, activities (wrestling and the rest), steps and health days, memory notes
-  (→ memory cards, goals kept), and settings (language, day start, week start, units, rest, targets).
+  (→ memory cards, goals kept), and settings (language, day start, week start, units, rest, targets, and his own weight jump per exercise as `weightSteps`).
+  Stairs, warm-ups and recovery come over as what they are; earlier imports, which filed them under "other", are corrected.
 - **Skipped, with the reason in the report**: a workout still running in old Aven ("finish it there first"),
-  remembered dictation choices and weight jumps (they come with the Food and Workout phases;
-  importing again then adds them without duplicates), heavy-day catch-ups and target history (Coach phase), weekly
+  remembered dictation choices (they come with the Food phase; importing again then adds them without duplicates), heavy-day catch-ups and target history (Coach phase), weekly
   reviews, daily notes, progress photos and the Coach chat archive (Progress and Coach phases), and demo data.
-- **Never duplicates**: ids come from the old ids. A record already here is left alone; one the person deleted here stays
+- **Never duplicates**: ids come from the old ids. A record already here is brought up to date (next section); one the person deleted here stays
   deleted; one an Undo took back (Undo of the import itself) comes back when the person imports again. The automatic
   import on every open (Coach page) leaves an Undo alone. Old Aven makes every id unique; if a hand-edited file repeats
   a set id within a workout, the repeat gets its exercise in the id and the first keeps the plain id.
 - **One action**: the whole import is one action, so one Undo takes it all back (records edited since are listed and
-  left alone unless the person says otherwise).
+  left alone unless the person says otherwise). Undo of an import or a restore also leaves what something newer needs: the
+  whole workout when a set was added to it, an exercise a routine made since uses, a routine that is on the plan
+  (`plan.ts` `heldBack`). The plain `engine.undo` stops and changes nothing then; `undoBringIn` (`backupFile.ts`) takes back
+  the rest and says what stayed. **Screens should call `undoBringIn`** (the data card still calls `engine.undo`).
 - Old records keep their own day; their time zone is the phone's at import time (old Aven didn't store one).
+
+### Importing again (22 Dec 2026; `mergeOld.ts`, `importOld.ts` `decide`)
+Old Aven stays the daily app until the switch, so every later import brings this phone up to date. For each value there are
+three versions: what old Aven said at the last import, what is here now, and what old Aven says now.
+
+| Changed since the last import | What happens |
+|---|---|
+| only in old Aven | it comes in |
+| only here | yours stays, nothing is said |
+| in both | yours stays, and the report says what old Aven has. Said once, not again at every import |
+| deleted here | stays deleted, also when old Aven changed it since (the report says so) |
+| deleted in old Aven, untouched here | goes here too, and Undo brings it back |
+| deleted in old Aven, but changed or used here | stays, and the report says so. A workout goes or stays whole |
+
+- **What old Aven said last time** is read back from the import actions in the log, so imports made before this existed count
+  too. An import notes on its action only what its changes don't already say (`old`), and when the data was saved
+  (`saved`, from–to, because a file without a date is only known to be at least as new as the newest thing in it). An import that
+  changes nothing leaves a hidden `import.checked` entry, so a conflict is said once. What the import that runs by itself reads
+  is marked `auto`: it never brings back what he took back with Undo, one he starts does.
+- Values that only make sense together are one value: a food's amount and its numbers, a set's weight and reps, a rep range,
+  the rotation's order and whose turn it is. The rest goes field by field: each setting, each weekday, each date, each
+  exercise in a routine and each number of it. Fields only Aven 2 has are never touched.
+- A new week from old Aven keeps the old one for the days before today (`week.ts` `importedWeek`). A plan day isn't pointed at
+  a routine that was deleted here.
+- **An older file than the last one** only adds what isn't here (`addsOnly`). When it can't be told which is newer, it is treated the same way and said.
+- **Never read as deleted**: a list that is missing or damaged, a damaged or still running workout, and the
+  Coach's memory once old Aven's list is full (it then drops its oldest itself). More than 5 and over 20% of a list
+  gone at once is kept, and said. More than half of everything gone means old Aven was set up from new: only new things come in, and that is said once.
+- **Today's steps**: a health day's numbers follow the later file, so the half day of an earlier export is filled up.
+- **Power lost halfway**: it is one transaction, so nothing is written, and the same file can be brought in again.
+- The report (`said`) and the write come from the same function; the write runs it again inside its transaction, so a change
+  made after the preview counts, and what it says afterwards is what it did.
+- The import that runs by itself (Coach page) keeps at most one last-known-good copy a day, so it doesn't push out older ones.
+- Known limits: a routine or week brought in by a restore made before 22 Dec, then changed here, counts as yours whole; a changed
+  start date on a memory card isn't remembered across a restore to a new phone; past days are moved for a new day start only
+  when the file brings that new day start here, not the other way round.
+- Tests: `tests/engine/reimport.test.ts` and `reimport-edges.test.ts` (each row above, imports from before this, new phones, power loss, random histories
+  in both apps), also on SQLite. Not yet tried on Omar's real files: `tests/engine/real-old-files.test.ts` does
+  that on the PC where they are, and prints counts only.

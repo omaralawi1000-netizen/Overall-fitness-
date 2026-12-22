@@ -13,7 +13,7 @@ Code: `src/engine/week.ts` (the week), `week-words.ts` (what a change will do, a
 
 ## A day
 - A day has at most one main workout, any number of extra sessions, and its sports. Each is done on its own: a run in the
-  morning does not tick off Pull.
+  morning does not tick off Pull. Of two runs planned on one day, the one done is the one nearest in time.
 - `state` says the day in one word: `now`, `planned` (something is still ahead), `done`, `other` (trained, but not what
   was planned), `off` (they said they didn't train), `notLogged`, or why it is free: `rest`, `open` (a flexible
   rotation, any day will do), `paused` (a break), `none` (no plan at all, which is not a rest day).
@@ -21,7 +21,8 @@ Code: `src/engine/week.ts` (the week), `week-words.ts` (what a change will do, a
   logged later wins over it.
 - Before the plan was made there was no plan, so nothing is ever open on those days. Changing the repeating week never
   changes what earlier weeks had (`earlier` on the plan), and a routine deleted later is still in the weeks that had it.
-- One done within three days of its day, or later that week (Monday's Pull on Tuesday), is not asked about.
+- One done within three days of its day, or later that week (Monday's Pull on Tuesday), is not asked about. Each workout
+  answers for one planned day; `caughtUp` says which.
 - A walk is listed and leaves a rest day a rest day.
 
 ## Moving, once or every week
@@ -38,7 +39,10 @@ Code: `src/engine/week.ts` (the week), `week-words.ts` (what a change will do, a
 - Later weeks that were changed by hand keep their change: moved stays moved, skipped stays skipped, and a day's own copy
   goes along with its session.
 - A guest that leaves a day gives it back as it was: a workout skipped there stays skipped.
-- What is done or under way never moves.
+- What is done or under way never moves. A date that has the same workout, or the same sport at the same time, by hand is
+  never given a second one by a weekly move: that week stays whole as it was. A week moves whole or not at all.
+- A time set for one date goes along when that sport changes weekday.
+- A workout the Coach made for one day can't be every week (`missing`): copy it first, then it is a routine.
 
 ## Breaks
 `pause` from a day to a day, or until they say they are back, with a reason (ill, holiday, injury, other). It may start in
@@ -57,7 +61,8 @@ round again. `nextInRotation` is the one after everything done so far; `routineF
   and goes with its day. A workout from it counts as the routine's.
 - **Every time:** the routine changes. Asked from a day's own copy, both change.
 - `workoutChanges` lists what a workout did differently from its routine (swapped, left out, added, sets, warm-ups, rest,
-  order), each with the edits that would keep it. Sets skipped or cut to save time are not a change.
+  order), each with the edits that would keep it. Sets skipped or cut to save time are not a change, and neither is what
+  was already for that day only.
 - `shorten(routine, minutes)`: two sets of each big lift first, then their other sets, then the small exercises. A minute
   less never brings anything back.
 - Two routines never have one name: the second Pull is "Pull 2". `suggestName` offers one from what is in it.
@@ -72,7 +77,7 @@ change once sets are done (60 seconds would become 60 kilos). It can't be delete
 `buildStarter` takes a goal, days (which, or how many), experience, equipment, sports and minutes, and gives routines and a
 week to look at. `saveStarter` saves it as one action beside the routines already there. No AI: 1 to 3 days full body, 4
 upper and lower, 5 or 6 push, pull, legs. Days picked for them stay off sport days, and leg days off the day before
-wrestling or running where the week allows. It is a conventional place to begin, ported from old Aven, not a tailored plan.
+wrestling or running where the week allows and it doesn't cost a free Sunday. It is a conventional place to begin, ported from old Aven, not a tailored plan.
 
 ## Not included
 - Supersets: they are kept, and `shorten` keeps them whole, but nothing makes one yet.

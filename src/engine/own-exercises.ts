@@ -35,9 +35,9 @@ export function exerciseNamed(records: AnyRecord[], name: string, notId?: string
 
 /**
  * A new exercise. A name that is taken answers `exists` with that exercise's id. One made before under this name and
- * deleted comes back with its history instead of starting over, when it is logged the same way.
+ * deleted comes back with its history instead of starting over, when it is logged the same way (never for `fresh`).
  */
-export function createExercise(records: AnyRecord[], f: ExerciseFields): (Edit & { id: string }) | Refused {
+export function createExercise(records: AnyRecord[], f: ExerciseFields, fresh = false): (Edit & { id: string }) | Refused {
   const name = f.name.trim().slice(0, 60);
   if (!name) return no('noName');
   const taken = exerciseNamed(records, name) ?? (f.nameDa?.trim() ? exerciseNamed(records, f.nameDa) : undefined);
@@ -45,7 +45,7 @@ export function createExercise(records: AnyRecord[], f: ExerciseFields): (Edit &
   if (!f.muscles.length || f.muscles.some((m) => !MUSCLES.includes(m))) return no('missing');
   const logType = f.logType ?? 'weightReps';
   const made = { name, muscles: [...new Set(f.muscles)], equipment: [...new Set(f.equipment)], logType, ...(f.nameDa?.trim() ? { nameDa: f.nameDa.trim() } : {}), ...(f.equipment[0] ? { variant: { equipment: f.equipment[0] } } : {}) };
-  const before = records.find((r): r is CustomExercise => r.kind === 'exercise' && !!r.deleted && same(r.name, name) && r.logType === logType);
+  const before = fresh ? undefined : records.find((r): r is CustomExercise => r.kind === 'exercise' && !!r.deleted && same(r.name, name) && r.logType === logType);
   const id = before?.id ?? newId('e');
   return { ok: true, id, type: 'exercise.create', label: `Made ${name}`, ops: [before ? { op: 'update', id, set: { nameDa: null, variant: null, ...made, deleted: null }, ifRev: before.rev } : { op: 'create', record: { id, kind: 'exercise', family: id, ...made } as NewRecord }] };
 }
@@ -56,7 +56,7 @@ export function copyExercise(records: AnyRecord[], o: { id: string; name?: strin
   const x = exerciseInfo(o.id, records);
   // a deleted one keeps its name here: a copy starts its own history and never brings back an older one's
   const taken = new Set([...CATALOG.map((c) => c.name), ...records.flatMap((r) => (r.kind === 'exercise' ? [r.name] : []))].map((n) => n.trim().toLowerCase()));
-  return createExercise(records, { name: o.name ?? freeName(x.name, taken), muscles: x.muscles, equipment: x.equipment, logType: x.logType });
+  return createExercise(records, { name: o.name ?? freeName(x.name, taken), muscles: x.muscles, equipment: x.equipment, logType: x.logType }, true);
 }
 
 /** Change one of your own. How it is logged can't change once sets of it are done: 60 seconds would turn into 60 kilos. */

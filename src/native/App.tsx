@@ -25,6 +25,7 @@ import { TrainScreen, WorkoutLayer } from './screens/train';
 import { FoodScreen } from './screens/food';
 import { HealthScreen } from './screens/health';
 import { YouScreen } from './screens/you';
+import { openWeight } from './screens/plain/Log';
 
 const SCREENS: Record<Tab, () => ReactNode> = {
   home: () => <Home />,
@@ -41,7 +42,7 @@ export default function App() {
   // test builds only: the emulator rehearsals' backup steps (src/native/data/proofRunner.ts)
   useProofRunner();
   // You is a page pushed over whatever shows (the glyph at the home's top right), not a tab (DESIGN.md 7)
-  useEffect(() => provide({ openYou: () => push(() => <YouScreen back />) }), []);
+  useEffect(() => provide({ openYou: () => push(() => <YouScreen back />), weighIn: () => void openWeight() }), []);
   useEffect(() => {
     const sub = BackHandler.addEventListener('hardwareBackPress', goBack);
     return () => sub.remove();

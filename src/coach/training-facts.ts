@@ -198,29 +198,22 @@ export function trainingFacts(records: AnyRecord[], o: TrainingWindow): Training
   const routines = new Map(live<Routine>(records, 'routine').map((r) => [r.id, r.name]));
   const plan = live<Plan>(records, 'plan')[0];
   const out: TrainingFacts['plan'] = { next: [], sportDays: {} };
+  // to the Sunday that ends next week (weeks start on Monday): 7 more days from a Sunday, 13 from a Monday
+  const days = weekPlan(records, today, today, ((7 - weekdayOf(today)) % 7) + 8);
+  // a rotation's next one has no date: the note has it
+  for (const [n, { day, items }] of days.entries()) for (const i of items) if (i.routine && i.from !== 'rotation') {
+    if (!n) out.today = [out.today, i.routine.name].filter(Boolean).join(' and ');
+    else (n <= 7 ? out.next : (out.later ??= [])).push({ day: `${day} (${DAYS[weekdayOf(day)]})`, routine: i.routine.name });
+  }
   if (plan) {
     if (plan.mode === 'rotation') out.note = `rotation plan: ${plan.rotation.order.flatMap((id) => routines.get(id) ?? []).join(' → ')}, ${plan.rotation.perWeek} a week; next is ${nextInRotation(records)?.name ?? 'unknown'}`;
-    else {
-      const t = routineOn(plan, today);
-      if (t) out.today = routines.get(t) ?? t;
-      // to the Sunday that ends next week (weeks start on Monday): 7 more days from a Sunday, 13 from a Monday
-      const lastDay = ((7 - weekdayOf(today)) % 7) + 7;
-      for (let i = 1; i <= lastDay; i++) {
-        const d = addDays(today, i);
-        const r = routineOn(plan, d);
-        if (r) (i <= 7 ? out.next : (out.later ??= [])).push({ day: `${d} (${DAYS[weekdayOf(d)]})`, routine: routines.get(r) ?? r });
-      }
-    }
     for (const [wd, types] of Object.entries(plan.activities)) if (types.length) out.sportDays[DAYS[Number(wd)]] = types;
-    // what differs from the week on its date: a sport moved, skipped or added once, a second workout on a day
-    const at = (d: string) => `${d} (${DAYS[weekdayOf(d)]})`;
-    for (const { day, items, pause } of weekPlan(records, today, today, 8)) {
+    // what differs from the week on its date: a sport moved, skipped or added once
+    for (const { day, items, pause } of days) {
       out.pause ??= pause;
       const sports = items.flatMap((i) => (i.sport ? [i.sport] : [])), usual = plan.activities[weekdayOf(day)] ?? [];
       if ([...sports].sort().join() !== [...usual].sort().join()) (out.sportOn ??= {})[day] = sports;
-      for (const i of items) if (i.routine && i.key !== 'main') { if (day === today) out.today = [out.today, i.routine.name].filter(Boolean).join(' and '); else out.next.push({ day: at(day), routine: i.routine.name }); }
     }
-    out.next.sort((a, b) => (a.day < b.day ? -1 : a.day > b.day ? 1 : 0));
     const said = plan.notTrained?.filter((d) => d <= today && diffDays(today, d) < 7);
     if (said?.length) out.notTrained = said;
   }

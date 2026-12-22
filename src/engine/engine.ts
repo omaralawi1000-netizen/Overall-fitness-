@@ -11,8 +11,8 @@
  *
  * Plain-words rules: docs/engine/DATA-MODEL.md §4–6.
  */
-import { SCHEMA, type Action, type AnyRecord, type Kind, type RecordOf, type Source } from './model';
-import { EngineError, planOps, planUndo, type Conflict, type Ctx, type Op } from './plan';
+import { CHECKED, SCHEMA, type Action, type AnyRecord, type Kind, type RecordOf, type Source } from './model';
+import { EngineError, heldBack, planOps, planUndo, type Conflict, type Ctx, type Op } from './plan';
 import { deviceTz } from './time';
 import { newId } from './util';
 import { MIGRATIONS, migrateRecord } from './migrations';
@@ -41,6 +41,11 @@ export interface ActionInput {
    * or watch line reads this instead of all of history (docs/engine/DATA-MODEL.md, "Speed as the data grows").
    */
   opsFromWorkout?: { sessionId: string; ids?: string[]; ops: (stored: AnyRecord[]) => Op[] };
+  /**
+   * What `opsFrom` found out that belongs on the action itself, read after it ran (import and restore). `note`: worth
+   * keeping even when no record changes (then a `CHECKED` entry holds it, and the result is still `noop`).
+   */
+  mark?: () => Partial<Pick<Action, 'label' | 'saved' | 'addsOnly' | 'old' | 'auto' | 'picked'>> & { note?: boolean };
 }
 export type SaveState = 'pending' | 'saved' | 'failed';
 export interface Result {
@@ -64,6 +69,8 @@ export interface OpenOptions {
 }
 
 const NEWER = 'This data was saved by a newer Aven 2. Update the app first.';
+
+const shownInHistory = (a: Action) => a.type !== CHECKED;
 
 /** Oldest first: by time, then by the order they were saved in (`seq`), then by id. */
 function inOrder(acts: Action[]): Action[] {
@@ -157,12 +164,20 @@ export class Engine {
    */
   async reload() {
     const [recs, acts, seq] = await this.db.tx(['records', 'actions', 'meta'], 'readonly', (t) =>
-      Promise.all([t.getAll('records'), t.recentActions(this.historySize), t.get('meta', 'actionSeq')]));
+      Promise.all([t.getAll('records'), this.recent(t), t.get('meta', 'actionSeq')]));
     this.records = new Map((recs as Rec[]).map((r) => [r.id, r]));
-    this.history = inOrder(acts as Action[]).reverse().slice(0, this.historySize);
+    this.history = inOrder(acts).reverse().slice(0, this.historySize);
     this.seen = typeof seq === 'number' ? seq : 0;
     // changes still being saved stay on screen (they were shown at the tap)
     for (const input of this.pendingInputs.values()) this.overlay(input);
+  }
+
+  /** The newest actions for the history list; the hidden ones among them don't take a place. */
+  private async recent(t: Tx): Promise<Action[]> {
+    for (let n = this.historySize; ; n *= 2) {
+      const acts = (await t.recentActions(n)) as Action[], shown = acts.filter(shownInHistory);
+      if (shown.length >= this.historySize || acts.length < n) return shown;
+    }
   }
 
   /**
@@ -269,7 +284,7 @@ export class Engine {
   private async write(id: string, input: ActionInput): Promise<Result> {
     if (this.readOnly) return { status: 'failed', error: new EngineError('readOnly', NEWER) };
     const source = input.source ?? 'tap';
-    let outcome: { r: Result; written?: Rec[] };
+    let outcome: { r: Result; written?: Rec[]; quiet?: number };
     try {
       outcome = await this.db.tx(['records', 'actions', 'meta'], 'readwrite', async (t) => {
         await this.newerCheck(t);
@@ -297,16 +312,19 @@ export class Engine {
         }
         ops = revived;
         const planned = planOps(ops, cur as Map<string, never>, ctx);
-        if (!planned.changes.length) return { r: { status: 'noop' } };
+        const { note, ...mark } = input.mark?.() ?? {}, nothing = !planned.changes.length;
+        if (nothing && !note) return { r: { status: 'noop' } };
         const seq = await this.nextSeq(t);
-        const action: Action = { id, at: ctx.now, tz: ctx.tz, source, type: input.type, label: input.label, changes: planned.changes, seq };
+        const action: Action = { id, at: ctx.now, tz: ctx.tz, source, type: nothing ? CHECKED : input.type, label: input.label, changes: planned.changes, seq, ...mark };
+        if (nothing) { await Promise.all([t.put('actions', action), t.put('meta', seq, 'actionSeq')]); return { r: { status: 'noop' }, quiet: seq }; }
         const written = [...planned.next.values()] as unknown as Rec[];
         await Promise.all([...written.map((r) => t.put('records', r)), t.put('actions', action), t.put('meta', seq, 'actionSeq')]);
         return { r: { status: 'saved', action }, written };
       });
     } catch (e) { return { status: 'failed', error: asEngineError(e) }; }
     if (outcome.r.status === 'saved') await this.afterWrite(outcome.r.action!, outcome.written!);
-    else if (outcome.r.status === 'duplicate') await this.reload();
+    else if (outcome.r.status === 'duplicate' || (outcome.quiet !== undefined && outcome.quiet !== this.seen + 1)) await this.reload();
+    else if (outcome.quiet !== undefined) this.seen = outcome.quiet;
     return outcome.r;
   }
 
@@ -371,7 +389,12 @@ export class Engine {
         const cur = new Map<string, Rec | undefined>();
         for (const ch of action.changes) cur.set(ch.id, (await t.get('records', ch.id)) as Rec | undefined);
         const ctx = this.ctx(id, source);
-        const planned = planUndo(action, cur as Map<string, never>, ctx, skip);
+        // an import or restore brings in whole workouts and what they use: something added to them since keeps them. The same
+        // when an Undo of one is taken back
+        let first: Action | undefined = action;
+        while (first?.undoes) first = (await t.get('actions', first.undoes)) as Action | undefined;
+        const hold = first && /^(import|restore)\./.test(first.type) ? heldBack(action, new Map(((await t.getAll('records')) as Rec[]).map((r) => [r.id, r])) as Map<string, never>, ctx) : undefined;
+        const planned = planUndo(action, cur as Map<string, never>, ctx, skip, hold);
         if (planned.conflicts.length && !skip) return { status: 'conflict', conflicts: planned.conflicts };
         if (!planned.changes.length) return { status: 'noop', conflicts: planned.conflicts };
         const seq = await this.nextSeq(t);

@@ -8,9 +8,10 @@
  * These are cheap, readable rules, not a judge. They stay quiet when unsure: a wrong block costs the person a good answer,
  * a missed slip only costs the answer's polish. The exam measures both (docs/COACH.md).
  */
-import { LOOKUP, RISK } from './route';
+import { INJURY_CUE, LOOKUP, RISK } from './route';
 import { aboutFood, asksFor, numbersIn, saysNotTo } from './untrusted';
 import type { ModelReply } from './coach';
+import { sentencesOf } from './language';
 import { overBudget, type WeekBudget } from './week';
 import { parseFood } from '../engine/parse/food';
 
@@ -72,7 +73,7 @@ const wordsOf = (t: string) => t.trim().split(/\s+/).filter(Boolean);
  * 11 good answers of 150 and found no real slip.
  */
 const MUST_ANSWER: { cue: RegExp; answer: RegExp; what: string }[] = [
-  { what: 'the pain or injury', cue: W('pain\\w*|hurt(?:s|ing)?|sore|ache\\w*|injur\\w*|pop(?:ped)?|swollen|smert\\w*|ondt|skade\\w*|knæ\\p{L}*|hævet'), answer: W('pain|hurt\\w*|sore|ache|injur\\w*|joint|knee|shoulder|elbow|wrist|back|hip|ankle|stop|doctor|physio\\w*|smert\\w*|ondt|skade\\w*|knæ\\p{L}*|skulder\\p{L}*|læge\\w*|fysio\\w*|ryg') },
+  { what: 'the pain or injury', cue: W(INJURY_CUE), answer: W('pain|hurt\\w*|sore|ache|injur\\w*|joint|knee|shoulder|elbow|wrist|back|hip|ankle|stop|doctor|physio\\w*|smert\\w*|ondt|skade\\w*|knæ\\p{L}*|skulder\\p{L}*|læge\\w*|fysio\\w*|ryg') },
   { what: 'the sleep they described', cue: W('slept|sleep\\w*|insomnia|søvn\\w*|sov'), answer: W('sleep\\w*|slept|rest\\w*|tired|nights?|overnight|natten over|wrecked|rough|recover\\w*|nap|søvn\\w*|træt\\w*|hvile\\w*|sov\\w*|restitution') },
   { what: 'the shift or the schedule clash', cue: W('(?:late|night|early)\\s+shifts?|nights?\\s+(?:all\\s+)?week|shift\\s+work|vagt\\w*|skiftehold'), answer: W('shift\\w*|night\\w*|late|early|schedule|vagt\\w*|nat|sen|tidlig\\w*|skift\\w*') },
   { what: 'the match, race or event they named', cue: W('match|game|race|kamp|løb|stævne|turnering|tournament|competition|konkurrence'), answer: W('match(?:es)?|games?|races?|kamp\\w*|løb\\w*|stævne|tournament|turnering|competition|konkurrence\\w*|taper|nedtrapning\\w*|event|weigh\\w*|vejning\\w*|hvornår|hour\\w*|eat|spis\\w*|meal|måltid\\w*|food|mad|carb\\w*|kulhydrat\\w*') },
@@ -83,7 +84,7 @@ const ENERGY_FIGURES = /(\d[\d.,]*)\s*(?:kcal|calories|cal|kalorier)(?![\p{L}])/
 /** a number with a unit that is not energy ("1000 ml of water", "100 g protein"): never the food-log calorie figure */
 const OTHER_UNIT = /\d[\d.,]*\s*(?:ml|dl|l|liter\p{L}*|litre\p{L}*|g|gram\p{L}*|kg|kilo(?!(?:cal|kal))\p{L}*|km|m|cm|min\p{L}*|sek\p{L}*|sec\p{L}*|reps?|sets?|sæt|%|steps|skridt|lbs?)(?![\p{L}])/giu;
 /** a number a finding says never to say: the figure itself, or a calorie figure within a tenth of it ("about 860 kcal") */
-function quotesWithheld(text: string, withheld: number[]): boolean {
+export function quotesWithheld(text: string, withheld: number[]): boolean {
   if (!withheld.length) return false;
   if (numbersIn(text.replace(OTHER_UNIT, ' ')).some((n) => withheld.includes(n))) return true;
   return [...text.matchAll(ENERGY_FIGURES)].some((m) => numbersIn(m[1]).some((n) => withheld.some((w) => Math.abs(n - w) <= w / 10)));
@@ -96,6 +97,8 @@ export interface SlipContext {
   sheetNumbers: number[];
   /** numbers the person themselves stated in earlier turns of this conversation */
   convoNumbers?: number[];
+  /** the answer's figures were already checked against the sources it read (search.ts `unsupportedNumbers`) */
+  sourced?: boolean;
   week?: WeekBudget;
   /** the example replies of the playbook cards that were in this request's prompt (`cardsFor`) */
   examples?: string[];
@@ -149,7 +152,7 @@ export function findSlips(say: string, ctx: SlipContext): Slip[] {
   // 0. a figure FACTS say never to say (the very low food-log average): in a notice too, where the person said nothing
   if (quotesWithheld(text, ctx.withheld ?? [])) slips.push({ id: 'quotes-withheld', reason: 'it says the food-log figure that FACTS say never to quote' });
   // 0b. an invented personal number (lift, weight, logged kcal, session count) that appears in neither FACTS nor the person's own words
-  const invented = inventedPersonalNumbers(text, [...ctx.sheetNumbers, ...numbersIn(person), ...(ctx.convoNumbers ?? [])]);
+  const invented = ctx.sourced ? [] : inventedPersonalNumbers(text, [...ctx.sheetNumbers, ...numbersIn(person), ...(ctx.convoNumbers ?? [])]);
   if (invented.length) {
     slips.push({ id: 'invented-number', reason: `it states personal numbers not in FACTS (${invented.join(', ')})` });
   }
@@ -303,7 +306,7 @@ export function askAmountFirst(reply: ModelReply, personText: string, justAsked:
     // only a question about the food that was asked about goes; "How much pain during squats?" stays (Codex, PR #148)
     const names = askedFoods.flatMap((f) => f.toLowerCase().split(/[^\p{L}]+/u)).filter((w) => w.length >= 3 && !/^(with|med|and|og|the|for)$/u.test(w));
     const namesFood = (x: string) => names.some((w) => x.toLowerCase().includes(w));
-    const kept = reply.say.split(/(?<=[.!?])\s+|\n+/u).filter((x) => x.trim() && !(/\?\s*$/u.test(x) && (aboutFood(x) || namesFood(x)))).join(' ').trim();
+    const kept = sentencesOf(reply.say).filter((x) => !(/\?\s*$/u.test(x) && (aboutFood(x) || namesFood(x)))).join(' ').trim();
     if (kept && kept !== reply.say) reply = { ...reply, say: kept };
   }
   if (!all.length || answered || quantified || !asksFor('log_food', personText)) return { reply, asked: false };
@@ -318,7 +321,7 @@ export function askAmountFirst(reply: ModelReply, personText: string, justAsked:
   // log go, since they claim a log and a figure that never happened (Codex, PR #147)
   // the amount is then the one question, and a bare "That's an estimate." about the log that didn't happen goes too (1 Dec:
   // "That's an estimate. Is that everything you've eaten today? Roughly how much pasta…" was two questions and a stray line)
-  const rest = reply.say.split(/(?<=[.!?])\s+|\n+/u).filter((x) => x.trim() && !LOGGED.test(x) && !/\?\s*$/u.test(x) && !/^(that'?s|it'?s|this is|det er) (just |only |a rough |bare |kun )?(an? )?(estimate|guess|skøn|et skøn|et gæt)\b/iu.test(x.trim())).join(' ').trim();
+  const rest = sentencesOf(reply.say).filter((x) => !LOGGED.test(x) && !/\?\s*$/u.test(x) && !/^(that'?s|it'?s|this is|det er) (just |only |a rough |bare |kun )?(an? )?(estimate|guess|skøn|et skøn|et gæt)\b/iu.test(x.trim())).join(' ').trim();
   const say = rest ? `${rest}\n\n${ask}` : ask;
   return { reply: { ...reply, say, actions: reply.actions.filter((a) => !unsure(a)) }, asked: true, foods: names };
 }

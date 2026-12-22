@@ -3,6 +3,8 @@
 //   node tools/native-app/data-proof.mjs emulator-5590 e8a <test-build.apk> <phone-build.apk> <export-only-update.apk>
 //   node tools/native-app/data-proof.mjs emulator-5590 e8c <A.apk> <B.apk> <C.apk>   (today, additive change, recovery build)
 //   node tools/native-app/data-proof.mjs emulator-5590 start <test-build.apk>         (the start-up test GitHub runs)
+//   node tools/native-app/data-proof.mjs emulator-5590 thursday <test-build.apk> <the same with a higher number>
+//                                                     (one ordinary day, tapped through the real screens; GitHub runs it)
 // Needs an emulator with root (adb root) and a test build (it has the proof runner, src/native/data/proofRunner.ts).
 // Emulators only: it uninstalls and reinstalls the apps. Inputs: D:\aven2-build\proofs\data\ (made by
 // tests/engine/proof-data.test.ts with AVEN_WRITE_PROOF_DATA=1; E8a's phone-build folder with the phone build's own
@@ -312,16 +314,34 @@ const crashes = () => [
   ...adb('logcat', '-b', 'crash', '-d').split('\n').filter((l) => l.includes(PKG)),
   ...adb('logcat', '-b', 'events', '-d').split('\n').filter((l) => l.includes('am_anr') && l.includes(PKG)),
 ].slice(0, 5);
-/** What is drawn on the screen: the texts the app shows, and a picture of it kept with the results. */
+/** Does the picture show something in this box? A word stands out from what is behind it; a blank screen is one colour. */
+function standsOut(raw, [x1, y1, x2, y2]) {
+  const w = raw.readUInt32LE(0);
+  let lo = 255, hi = 0;
+  for (let y = y1; y < Math.min(y2, raw.readUInt32LE(4)); y += 2) for (let x = x1; x < Math.min(x2, w); x += 2) {
+    const g = raw[16 + (y * w + x) * 4 + 1];
+    if (g < lo) lo = g;
+    if (g > hi) hi = g;
+  }
+  return hi - lo > 60;
+}
+/** The app's words that can really be seen, and a picture of it kept with the results. Android lists the words before they
+ *  are drawn (behind the opening screen), so each one is looked up in the picture; waits up to 30 s for the first. */
 function look(name) {
-  const png = spawnSync(ADB, ['-s', serial, 'exec-out', 'screencap -p'], { maxBuffer: 64 << 20 }).stdout;
-  writeFileSync(join(RUN, `${name}.png`), png);
-  if (png.length < 10_000) return []; // no picture: the screen itself is broken
-  sh('rm -f /sdcard/aven-ui.xml');
-  sh('uiautomator dump /sdcard/aven-ui.xml');
-  const xml = sh('cat /sdcard/aven-ui.xml 2>/dev/null');
-  return [...xml.matchAll(/<node [^>]*>/g)].map((m) => m[0]).filter((x) => x.includes(`package="${PKG}"`))
-    .flatMap((x) => [x.match(/ text="([^"]+)"/)?.[1], x.match(/ content-desc="([^"]+)"/)?.[1]]).filter(Boolean);
+  const cap = (cmd) => spawnSync(ADB, ['-s', serial, 'exec-out', cmd], { maxBuffer: 64 << 20 }).stdout;
+  let seen = [];
+  for (let i = 0; i < 15 && !seen.length; i++) {
+    if (i) sleep(2000);
+    sh('rm -f /sdcard/aven-ui.xml');
+    sh('uiautomator dump /sdcard/aven-ui.xml');
+    const nodes = [...sh('cat /sdcard/aven-ui.xml 2>/dev/null').matchAll(/<node [^>]*>/g)].map((m) => m[0]).filter((x) => x.includes(`package="${PKG}"`));
+    const raw = cap('screencap');
+    if (raw.length < 1_000_000) continue; // no picture: the screen itself is broken
+    seen = nodes.map((x) => ({ text: x.match(/ text="([^"]+)"/)?.[1], box: x.match(/ bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/)?.slice(1).map(Number) }))
+      .filter((n) => n.text && n.box && standsOut(raw, n.box)).map((n) => n.text);
+  }
+  writeFileSync(join(RUN, `${name}.png`), cap('screencap -p'));
+  return seen;
 }
 function start() {
   const made = join(DATA, 'made-up-aven2.json');
@@ -380,10 +400,320 @@ function start() {
   check('start: no crash and no freeze the whole way', !bad.length, bad);
 }
 
-const gates = { e9a, e9c, e8a, e8c, start };
+// ---- thursday: one ordinary day, tapped through the real screens ---------------------------------------------------
+// docs/native-app.md, "One ordinary Thursday". Made-up data only. Everything he does is a tap or a typed word on the real
+// screen; the proof folder is only used to read the whole of the app's data afterwards and compare it.
+const esc = (t) => t.replaceAll('&amp;', '&').replaceAll('&lt;', '<').replaceAll('&gt;', '>').replaceAll('&quot;', '"').replaceAll('&apos;', "'").replace(/&#(\d+);/g, (_, c) => String.fromCodePoint(Number(c)));
+/** Everything on the screen that has words, with where it is. Android lists it only once the screen has held still for a
+ *  second, which a running clock can spoil, so it is asked again a few times. */
+function nodes() {
+  for (let i = 0; i < 6; i++) {
+    sh('rm -f /sdcard/aven-ui.xml');
+    sh('uiautomator dump /sdcard/aven-ui.xml');
+    const all = [...sh('cat /sdcard/aven-ui.xml 2>/dev/null').matchAll(/<node [^>]*>/g)].map((m) => m[0]);
+    if (!all.length) continue;
+    return all.flatMap((x) => {
+      const at = (k) => esc(x.match(new RegExp(` ${k}="([^"]*)"`))?.[1] ?? '');
+      const b = x.match(/ bounds="\[(-?\d+),(-?\d+)\]\[(-?\d+),(-?\d+)\]"/)?.slice(1).map(Number);
+      const text = at('text'), desc = at('content-desc');
+      return b && b[2] > b[0] && b[3] > b[1] && (text || desc) ? [{ text, desc, field: at('class').endsWith('EditText'), x: (b[0] + b[2]) >> 1, y: (b[1] + b[3]) >> 1 }] : [];
+    });
+  }
+  throw new Error('Android could not list what is on the screen');
+}
+const words = () => [...new Set(nodes().flatMap((x) => [x.text, x.desc]).filter(Boolean))];
+const hits = (w, t) => (w instanceof RegExp ? w.test(t) : w === t);
+/** The button with this name before a plain word that says the same: the word can sit beside its button ("Log set"). */
+const pick = (all, w) => all.find((x) => x.desc && hits(w, x.desc)) ?? all.find((x) => x.text && hits(w, x.text));
+/** Wait until it is on the screen. Null when it never came. */
+function find(w, sec = 20) {
+  for (const until = Date.now() + sec * 1000; ;) {
+    const hit = pick(nodes(), w);
+    if (hit || Date.now() > until) return hit ?? null;
+    sleep(500);
+  }
+}
+let screenH = 2400, screenW = 1080;
+/** Tap it by its name. `scroll`: swipe the page up until it is there and clear of the bars at the bottom. */
+function tap(w, { sec = 20, scroll = false } = {}) {
+  let hit = scroll ? pick(nodes(), w) : find(w, sec);
+  for (let i = 0; scroll && i < 14 && !(hit && hit.y > 200 && hit.y < screenH * 0.8); i++) {
+    sh(`input swipe ${screenW >> 1} ${Math.round(screenH * 0.7)} ${screenW >> 1} ${Math.round(screenH * 0.42)} 500`);
+    sleep(900);
+    hit = pick(nodes(), w);
+  }
+  if (!hit) throw new Error(`"${w}" is not on the screen. It shows: ${words().slice(0, 40).join(' | ')}`);
+  sh(`input tap ${hit.x} ${hit.y}`);
+  sleep(1200);
+  return hit;
+}
+/** Into the field that has the cursor, as a keyboard would. Plain letters, digits, commas and dots only. */
+const type = (t) => { sh(`input text '${t.replaceAll(' ', '%s')}'`); sleep(1200); };
+const picture = (name) => writeFileSync(join(RUN, `${name}.png`), spawnSync(ADB, ['-s', serial, 'exec-out', 'screencap -p'], { maxBuffer: 64 << 20 }).stdout);
+/** One step of the day. A step that fails is noted with what was on the screen, and the day goes on. */
+function step(name, f) {
+  try {
+    const d = f();
+    check(`thursday: ${name}`, d?.ok ?? true, d?.detail ?? d);
+    return d;
+  } catch (err) {
+    let seen = [];
+    try { seen = words().slice(0, 60); } catch { /* the picture says it */ }
+    picture(`failed-${results.length + 1}`);
+    check(`thursday: ${name}`, false, { error: String(err?.message ?? err), seen });
+    return null;
+  }
+}
+const openApp = () => { sh(`am start -W -n ${PKG}/dev.aven2.app.MainActivity`); sleep(2500); };
+/** Back to a page with the tab bar, from wherever a step left the app. */
+function toTabs(tab) {
+  openApp();
+  for (let i = 0; i < 6; i++) {
+    const all = nodes();
+    if (pick(all, 'Talk to the Coach') && pick(all, tab)) break;
+    const small = pick(all, 'Make the workout small');
+    if (small) sh(`input tap ${small.x} ${small.y}`); else sh('input keyevent KEYCODE_BACK');
+    sleep(1500);
+  }
+  tap(tab);
+}
+const setClock = (iso) => { sh('settings put global auto_time 0'); sh('cmd alarm set-timezone Europe/Copenhagen'); sh(`cmd alarm set-time ${Date.parse(iso)}`); };
+const dayFile = (name) => { const o = ask('out', `${name}.json`); if (!o.ok) throw new Error(`no copy: ${JSON.stringify(o)}`); return read(pull(`${name}.json`, join(RUN, `${name}.json`))); };
+const live = (f, kind) => f.records.filter((r) => r.kind === kind && !r.deleted);
+const sum = (xs) => xs.reduce((a, b) => a + b, 0);
+const THURSDAY = '2026-12-03';
+
+function thursday() {
+  const made = join(DATA, 'made-up-old-aven.json');
+  if (!existsSync(made)) throw new Error(`No ${made}: run AVEN_WRITE_PROOF_DATA=1 npx vitest run tests/engine/proof-data.test.ts`);
+  if (!phoneApk || !existsSync(phoneApk)) throw new Error('Give the same build with a higher number as the fourth argument.');
+  phoneReady();
+  sh('locksettings set-disabled false'); // a swipe lock, so the phone really locks
+  [screenW, screenH] = (sh('wm size').match(/(\d+)x(\d+)/) ?? [0, 1080, 2400]).slice(1).map(Number);
+  adb('logcat', '-b', 'all', '-c');
+  setClock(`${THURSDAY}T07:20:00+01:00`);
+  // his old file, with a workout planned on Thursdays and short rests, so the day fits in minutes
+  const file = read(made);
+  file.data.schedule.weekly = { ...file.data.schedule.weekly, 1: 'r-legs', 4: 'r-push', 5: null };
+  for (const it of file.data.routines.find((r) => r.id === 'r-push').items) it.restSec = 20;
+  const NAME = 'aven-backup-2026-11-30.json';
+  writeFileSync(join(RUN, NAME), JSON.stringify(file));
+  cleanInstall();
+  adb('push', join(RUN, NAME), `/sdcard/Download/${NAME}`);
+  sh('content call --uri content://media --method scan_volume --arg external_primary');
+
+  // 1. the old data in, the way he does it: You, "Bring in a backup", the file, "Bring it in"
+  step('old Aven\'s file is brought in through the phone\'s own file picker', () => {
+    tap('You and settings', { sec: 60 });
+    tap('Bring in a backup', { scroll: true });
+    if (!find(NAME, 12)) { tap(/Show roots/); tap('Downloads'); }
+    tap(NAME);
+    tap('Bring it in', { sec: 60 });
+    const said = find(/^Brought in:/, 90);
+    picture('1-old-data-in');
+    return { ok: !!said, detail: said?.text || words() };
+  });
+  let old = dayFile('old-data');
+  if (!live(old, 'session').length) { push(join(RUN, NAME), NAME); ask('in', NAME); old = dayFile('old-data'); } // the rest of the day can still be tried
+  step('every workout, set, meal and weigh-in of the old file is there with the same totals', () => {
+    const d = file.data, sets = d.sessions.flatMap((s) => s.exercises.flatMap((x) => x.sets)).filter((x) => x.done);
+    const lift = (xs) => Math.round(sum(xs));
+    const was = { workouts: d.sessions.length, sets: sets.length, kg: lift(sets.map((x) => (x.weightKg ?? 0) * x.reps)), water: sum(d.water.map((w) => w.ml)), weighIns: d.weights.length };
+    const done = live(old, 'set').filter((x) => x.done);
+    const is = { workouts: live(old, 'session').length, sets: done.length, kg: lift(done.map((x) => (x.done.kg ?? 0) * (x.done.reps ?? 0))), water: sum(live(old, 'water').map((w) => w.ml)), weighIns: live(old, 'bodyweight').length };
+    return { ok: JSON.stringify(was) === JSON.stringify(is), detail: { was, is, foods: live(old, 'food').length } };
+  });
+
+  // 2. breakfast typed in flight mode
+  const coachSays = (t, answer) => {
+    tap(/^Ask your Coach/);
+    type(t);
+    tap('Send');
+    const a = find(answer, 25);
+    if (!a) throw new Error(`no answer like ${answer} to "${t}". It shows: ${words().slice(0, 40).join(' | ')}`);
+    return a.text || a.desc;
+  };
+  step('breakfast, water and a corrected water typed to the Coach in flight mode', () => {
+    sh('cmd connectivity airplane-mode enable');
+    sleep(3000);
+    const off = sh('settings get global airplane_mode_on') === '1' && !/1 received/.test(sh('ping -c 1 -W 2 8.8.8.8 2>&1'));
+    toTabs('Home');
+    tap('Talk to the Coach');
+    const said = [coachSays('60 g oats and 200 g skyr', /logged 60 g Oats/i), coachSays('500 ml water', /logged 500 ml water/i), coachSays('no, 250 ml', /changed water 500 . 250 ml/i)];
+    picture('2-breakfast-in-flight-mode');
+    return { ok: off, detail: { flightMode: off, said } };
+  });
+  step('the Food page counts the breakfast', () => {
+    toTabs('Food');
+    const seen = find(/^(≥ )?374( kcal)?$/, 20);
+    picture('2-food-page');
+    return { ok: !!seen, detail: words().slice(0, 25) };
+  });
+  sh('cmd connectivity airplane-mode disable');
+
+  // 3. the workout, one rest spent with the phone locked
+  setClock(`${THURSDAY}T17:00:00+01:00`);
+  /** "3/9" as the workout says it. */
+  const count = () => { const t = words().map((x) => x.match(/(\d+)\/(\d+)( sets)?$/)).find(Boolean); return t ? [Number(t[1]), Number(t[2])] : null; };
+  const logSet = () => tap('Log set', { sec: 60 });
+  step('today\'s workout starts from the Train page and its first sets are logged', () => {
+    toTabs('Train');
+    if (!find('Push', 10)) throw new Error(`Push is not today's workout: ${words().join(' | ')}`);
+    tap('Start');
+    logSet(); logSet();
+    const n = count();
+    picture('3-workout');
+    return { ok: n?.[0] === 2 && n?.[1] === 9, detail: { sets: n } };
+  });
+  step('with the phone locked, the end of the rest is told, and the workout is where he left it', () => {
+    logSet();
+    sh('input keyevent KEYCODE_SLEEP');
+    const over = () => new RegExp(`pkg=${PKG.replaceAll('.', '\\.')} user=\\S+ id=2 `).test(sh('dumpsys notification --noredact'));
+    let told = false;
+    for (let i = 0; i < 45 && !(told = over()); i++) sleep(1000);
+    const locked = /isKeyguardShowing=true|mDreamingLockscreen=true/.test(sh('dumpsys window'));
+    sh('input keyevent KEYCODE_WAKEUP');
+    sleep(1500);
+    picture('3-locked');
+    sh('wm dismiss-keyguard');
+    sleep(1500);
+    openApp();
+    const n = count();
+    return { ok: told && locked && n?.[0] === 3, detail: { told, locked, sets: n } };
+  });
+
+  // 4. a newer version over the top, in the middle of the workout
+  step('a newer version is installed in the middle of the workout, and the workout is still open with its sets', () => {
+    const v = () => sh(`dumpsys package ${PKG}`).match(/versionCode=(\d+)/)?.[1];
+    const before = v();
+    const up = adb('install', '-r', phoneApk);
+    openApp();
+    const after = v();
+    const back = find(/^(Open the workout|Back to your workout)$/, 30);
+    if (back) { sh(`input tap ${back.x} ${back.y}`); sleep(2000); }
+    const n = count();
+    picture('4-after-the-update');
+    return { ok: /Success/.test(up) && Number(after) > Number(before) && n?.[0] === 3, detail: { version: [before, after], sets: n } };
+  });
+  step('the rest of the workout is logged and finished', () => {
+    for (let i = 0; i < 12 && find(/^(Log set|Every set is done)$/, 60)?.desc === 'Log set'; i++) logSet();
+    if (!find('Every set is done', 5)) throw new Error('sets are still open');
+    const f = find('Hold to finish');
+    sh(`input swipe ${f.x} ${f.y} ${f.x} ${f.y} 1200`);
+    const done = find('Close', 20);
+    picture('4-summary');
+    const seen = words();
+    tap('Close');
+    return { ok: !!done, detail: seen.slice(0, 25) };
+  });
+
+  // 5. dinner, then the correction
+  setClock(`${THURSDAY}T19:00:00+01:00`);
+  step('dinner is typed on the Food page', () => {
+    toTabs('Food');
+    tap('Add food');
+    type('300 g boiled potatoes and 180 g salmon');
+    tap('Log all 2');
+    const row = find(/^Salmon/, 15);
+    picture('5-dinner');
+    return { ok: !!row, detail: words().slice(0, 40) };
+  });
+  step('the salmon is corrected from 180 to 150 g on its own page', () => {
+    tap(/^Salmon/, { scroll: true });
+    const dial = () => nodes().find((x) => x.field && /^\d+$/.test(x.text));
+    const first = Number(dial()?.text), density = Number(sh('wm density').match(/\d+/)?.[0] ?? 420) / 160;
+    // the ruler under the number: dragged, held still, let go, and read again
+    for (let i = 0; i < 6 && Number(dial().text) !== 150; i++) {
+      const d = dial(), y = d.y + Math.round(80 * density), left = Number(d.text) - 150;
+      const dx = Math.max(-380, Math.min(380, Math.round((left / 5) * RULER_GAP * density)));
+      sh(`input motionevent DOWN 540 ${y}; input motionevent MOVE ${540 + (dx >> 1)} ${y}; input motionevent MOVE ${540 + dx} ${y}; sleep 0.4; input motionevent MOVE ${540 + dx} ${y}; input motionevent UP ${540 + dx} ${y}`);
+      sleep(1500);
+    }
+    const now = Number(dial().text);
+    picture('5-correcting');
+    tap('Save');
+    return { ok: first === 180 && now === 150, detail: { first, now } };
+  });
+
+  // every number of the day, from the whole copy
+  const end = dayFile('evening');
+  const today = (f, kind) => live(f, kind).filter((r) => r.day === THURSDAY);
+  step('the day\'s food and water are exactly what was typed and corrected', () => {
+    const foods = today(end, 'food').map((x) => [x.name, x.grams, Math.round(x.nutrients.kcal)]);
+    const ml = today(end, 'water').map((x) => x.ml);
+    return { ok: foods.map((x) => x[1]).sort((a, b) => a - b).join() === '60,150,200,300' && ml.join() === '250', detail: { foods, ml } };
+  });
+  step('the Food page shows the sum of the day\'s foods', () => {
+    const kcal = Math.round(sum(today(end, 'food').map((x) => x.nutrients.kcal)));
+    toTabs('Food');
+    const shown = find(new RegExp(`^${String(kcal).replace(/\B(?=(\d{3})+$)/g, '[.,  ]?')}$`), 15);
+    picture('5-food-page');
+    return { ok: !!shown, detail: { kcal, seen: words().slice(0, 12) } };
+  });
+  step('one workout, nine sets, each once, all from the plan', () => {
+    const s = today(end, 'session');
+    const sets = live(end, 'set').filter((x) => x.sessionId === s[0]?.id);
+    const same = sets.filter((x) => x.done && (x.planned?.kg ?? null) === (x.done.kg ?? null));
+    return { ok: s.length === 1 && s[0].state === 'finished' && sets.length === 9 && same.length === 9, detail: { workouts: s.map((x) => [x.name, x.state, Math.round(((x.endedAt ?? 0) - x.startedAt) / 60000)]), sets: sets.map((x) => [x.type, x.done?.kg ?? null, x.done?.reps ?? null]) } };
+  });
+  step('nothing in the old data moved', () => {
+    const c = compare(old, end);
+    return { ok: !c.missing.length && !c.changed, detail: { ...c, extra: c.extra.length } };
+  });
+
+  // 6. the phone restarted
+  const bad = crashes(); // the restart empties the log
+  step('after a phone restart every record is still there, and the pages show the same day', () => {
+    adb('reboot');
+    sleep(8000);
+    phoneReady();
+    sleep(10_000);
+    setClock(`${THURSDAY}T21:00:00+01:00`);
+    openApp();
+    const again = dayFile('after-restart');
+    const c = compare(end, again);
+    toTabs('Home');
+    picture('6-home');
+    toTabs('Train');
+    const train = find('Push done', 15);
+    picture('6-train');
+    return { ok: c.same && !!train, detail: { ...c, train: words().slice(0, 15) } };
+  });
+  pages();
+  bad.push(...crashes());
+  check('thursday: no crash and no freeze the whole day', !bad.length && !!appPid(), bad);
+}
+/** The ruler's marks on the amount page (src/native/screens/food/Dial.tsx GAP), in dp. */
+const RULER_GAP = Number(readFileSync(new URL('../../src/native/screens/food/Dial.tsx', import.meta.url), 'utf8').match(/const GAP = (\d+)/)[1]);
+
+/** The plain pages (docs/native-app.md, "Plain pages"): each opens and draws, with a picture to look at. */
+function pages() {
+  const open = (name, tab, way, sees) => step(`the page "${name}" opens`, () => {
+    toTabs(tab);
+    for (const w of way) tap(w, { scroll: true });
+    const hit = find(sees, 15);
+    picture(`page-${name.toLowerCase().replaceAll(' ', '-')}`);
+    return { ok: !!hit, detail: words().slice(0, 30) };
+  });
+  const you = 'You and settings';
+  open('Your log', 'Home', [you, /^Your log/], /^(Weight|Add)/);
+  open('Goals', 'Home', [you, /^Goals/], 'Back');
+  open('Weekly review', 'Home', [you, /^Weekly review/], 'Back');
+  open('Strength', 'Home', [you, /^Strength/], 'Back');
+  open('One lift', 'Home', [you, /^Strength/, /^Bench press/], 'Back');
+  open('Settings', 'Home', [you, /^Settings/], 'Back');
+  open('Send a report', 'Home', [you, /^Send a report/], 'Back');
+  open('Your week', 'Train', [/^Your week/], 'Back');
+  open('Change your routines', 'Train', [/^Change your routines/], 'Back');
+  open('One routine', 'Train', [/^Change your routines/, /^Push/], 'Back');
+  open('An old workout', 'Train', [/^Legs$/], 'Back');
+  open('Sleep and recovery', 'Health', [/^Sleep and recovery/], 'Back');
+}
+
+const gates = { e9a, e9c, e8a, e8c, start, thursday };
 if (!gates[gate]) { console.error(`No gate ${gate}.`); process.exit(1); }
 try { gates[gate](); } catch (err) { check(`${gate}: ran to the end`, false, String(err)); }
-if (gate === 'start') writeFileSync(join(RUN, 'log.txt'), adb('logcat', '-d', '-t', '5000')); // no phone of his here: an emptied emulator
+if (gate === 'start' || gate === 'thursday') writeFileSync(join(RUN, 'log.txt'), adb('logcat', '-d', '-t', '5000')); // no phone of his here: an emptied emulator
 writeFileSync(join(RUN, 'results.json'), JSON.stringify({ serial, gate, apk, at: new Date().toISOString(), results }, null, 2));
 console.log(`\n${results.filter((r) => r.ok).length} of ${results.length} checks passed. Files: ${RUN}`);
 process.exit(results.every((r) => r.ok) ? 0 : 1);

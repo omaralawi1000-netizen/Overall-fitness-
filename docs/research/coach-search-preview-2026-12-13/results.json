@@ -1,0 +1,43 @@
+{
+  "ran": "2026-12-13T23:45:14.146Z",
+  "url": "https://omaralawi1000-netizen.github.io/Overall-fitness-/preview/app/coach.html",
+  "rows": [
+    {
+      "text": "Look up the protein in Arla Skyr",
+      "searched": null,
+      "searchLineMs": null,
+      "firstWordsMs": 2351,
+      "wholeMs": 2700,
+      "answer": "Arla skyr, from the app's food database: 11 g protein per 100 g, with 65 kcal. A typical 150 g pot gives about 16.5 g protein. Tell me how much you eat and I'll log it.",
+      "chips": [],
+      "apply": [],
+      "did": []
+    },
+    {
+      "text": "log 150 g of it",
+      "searched": null,
+      "searchLineMs": null,
+      "firstWordsMs": 1805,
+      "wholeMs": 1805,
+      "answer": "Logged 150 g of Arla skyr: about 98 kcal and 16.5 g protein.",
+      "chips": [],
+      "apply": [],
+      "did": [
+        "logged Arla skyr, 150 g (estimate: 98 kcal, 17 g protein)"
+      ]
+    },
+    {
+      "text": "How should I warm up before heavy squats?",
+      "searched": null,
+      "searchLineMs": null,
+      "firstWordsMs": 2340,
+      "wholeMs": 3075,
+      "answer": "Start with 5 minutes of easy cardio, then a few dynamic moves: bodyweight squats, hip openers, leg swings. Then ramp up with the bar: empty bar for 8–10 reps, then about 50% for 5, 70% for 3, 85% for 1–2, then your working weight. Rest 1–2 minutes between ramp sets. Keep warm-up sets crisp, never close to failure.",
+      "chips": [],
+      "apply": [],
+      "did": []
+    }
+  ],
+  "spend": "{\"m\":\"2026-12\",\"usd\":0.027478700000000002,\"n\":3}",
+  "web": []
+}

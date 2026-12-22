@@ -323,6 +323,19 @@ export interface Action {
   label: string;
   changes: Change[];
   receiptStates?: ReceiptState[];
+  /** an import from old Aven, or a restore that carries one along: when that data was saved over there (mergeOld.ts `SavedAt`) */
+  saved?: { from: number; to: number; local?: true };
+  /** an import that only added what was missing (an older file, or one that can't be dated): it says nothing about what is newest */
+  addsOnly?: true;
+  /**
+   * What old Aven said about a record where that isn't what the record says after this action: the person's own change was
+   * kept, or old Aven had deleted it (`deleted: true`). null: not known. The next import compares with it (mergeOld.ts).
+   */
+  old?: Record<string, Record<string, unknown> | null>;
+  /** the import ran by itself, not started by the person, and `old` says something */
+  auto?: true;
+  /** a restore: when the settings it brought were picked by the person on the phone the file is from, by flat key ("targets.kcal") */
+  picked?: Record<string, number>;
   /** this action is the Undo of that one */
   undoes?: string;
   /** that action undid this one */
@@ -333,6 +346,9 @@ export interface Action {
    */
   seq?: number;
 }
+
+/** The type of the entry an import leaves when it changed nothing here but learned something (`saved`, `old`). The history doesn't show it. */
+export const CHECKED = 'import.checked';
 
 /** Fields of the envelope the engine owns: callers never set them in a patch. */
 export const ENGINE_FIELDS = ['id', 'kind', 'v', 'createdAt', 'updatedAt', 'rev', 'stamp'] as const;

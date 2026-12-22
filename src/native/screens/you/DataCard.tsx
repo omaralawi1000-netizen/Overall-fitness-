@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { TYPE, useLook } from '../../ui/theme';
 import type { Engine } from '../../../engine/engine';
-import { readBackupFile, type BackupPlan } from '../../../engine/backupFile';
+import { readBackupFile, undoBringIn, type BackupPlan } from '../../../engine/backupFile';
 import { appEngine } from '../../data/db';
 import { bringInAll, pickBackup, shareBackup } from '../../data/backups';
 import { pickBackupFolder, readCopy, setAutoBackup, useAutoBackupState, type Copy } from '../../data/autoBackup';
@@ -47,12 +47,14 @@ export function DataCard() {
     if (!e || !plan) return;
     setPlan(null);
     bringInAll(e, plan).then(({ r, note }) => {
-      const also = note ? [note] : [];
+      // what it really did (the preview said what it would do), then the Coach's note
+      const also = [...(r.said ?? []), ...(note ? [note] : [])];
       if (r.status === 'saved') settle([`Brought in: ${r.action?.label ?? ''}`, ...also], r.action!.id);
       else settle([r.status === 'noop' ? 'Nothing new to bring in.' : `Not saved (${r.error?.message ?? r.status}).`, ...also]);
     }, (err) => { settle([]); fail(err); });
   };
-  const undo = () => { if (e && undoId) e.undo(undoId).then((r) => settle([r.status === 'saved' ? 'Taken back. Your data is as it was before.' : `Couldn't take it back (${r.status}).`]), (err) => { settle([]); fail(err); }); };
+  // takes back what it can and names what stayed because he changed it since; the plain undo would stop instead
+  const undo = () => { if (e && undoId) undoBringIn(e, undoId).then((u) => settle(u.lines), (err) => { settle([]); fail(err); }); };
   // a saved automatic copy goes through the same steps as a file picked by hand: what would change first, then "Bring it in"
   const fromCopy = (c: Copy) => { if (e) choose(async () => readBackupFile(e, await readCopy(c), { now: Date.now(), tz: deviceTz() })); };
   const save = () => { if (e) shareBackup(e).then((n) => settle([`Backup made with ${n} records. Pick where to keep it (Drive or Files is best).`]), fail); };

@@ -204,8 +204,8 @@ describe('the home writes his real data', () => {
     expect(honest(pill({ kind: 'skipRest', workoutId: 'w', afterSetId: 's' }, 'Skip'), 'en').pill!.button).toBe('Skip');
     expect(honest(pill({ kind: 'start', sessionId: 'plan:2026-11-02:r' }, 'Start'), 'en').pill!.button).toBe('Start');
     expect(honest(pill({ kind: 'logMeal', day: 0, slot: 'lunch', meal: 'x', portion: '', protein: 1, ref: 'f' }, 'Log'), 'en').pill!.button).toBe('Log');
-    // a sport day, ending a workout, a paused one, a meal with nothing to copy: the screen does it
-    expect(honest(pill({ kind: 'start', sessionId: 'activity:2026-11-02:wrestling' }, 'Start'), 'en').pill!.button).toBe('Open');
+    // a sport day opens its own sheet; ending a workout, a paused one, a meal with nothing to copy: the screen does it
+    expect(honest(pill({ kind: 'start', sessionId: 'activity:2026-11-02:wrestling' }, 'Start'), 'en').pill!.button).toBe('Log');
     expect(honest(pill({ kind: 'end', workoutId: 'w' }, 'End'), 'da').pill!.button).toBe('Åbn');
     expect(honest(pill({ kind: 'open', workoutId: 'w' }, 'Open'), 'en').pill!.button).toBe('Open');
     expect(honest(pill({ kind: 'logMeal', day: 0, slot: 'lunch', meal: 'x', portion: '', protein: 1 }, 'Log'), 'en').pill!.button).toBe('Open');

@@ -54,7 +54,8 @@ export function fromOff(p: Record<string, unknown>): Food | null {
   put('sodium', sodiumG !== undefined ? sodiumG * 1000 : undefined, 1);
   if (per100.kcal === undefined) return null;
   const q = text(p.quantity);
-  const liquid = /\b(ml|cl|dl|l)\b/i.test(q) && !/\bg\b|kg/i.test(q);
+  // "500ml" and "1L" too: the unit may sit right on the number (Codex round 51)
+  const liquid = /(?<!\p{L})(?:ml|cl|dl|l)(?!\p{L})/iu.test(q) && !/(?<!\p{L})k?g(?!\p{L})/iu.test(q);
   const f: Food = { id: `off:${code}`, name, source: 'product', barcode: code, basis: liquid ? 'ml' : 'g', per100, portions: [] };
   const brand = brandName(p.brands);
   if (brand) f.brand = brand;

@@ -43,16 +43,19 @@ const t = readTraining(records, { now, tz });   // read once per change, then as
   "Stood still for three workouts" means set 1 and the sets together, the same number of sets each time. The step is their own for that exercise
   (`settings.weightSteps`, kg per exercise id, from old Aven's weight jumps) or else 2 kg for dumbbells and 2.5 kg.
 - **Records** are the finish screen's own rules, replayed in order, so a workout typed in later takes its place in time.
-  The first time a lift is done is a starting point, never a record.
+  The first time a lift is done is a starting point, never a record. A weight written without its reps is no record, but it
+  is what the next one has to beat. Two workouts on one day are compared only when both have a time.
 - **A light week** (a deload) is told from the lifting: two workouts or more, and either the lifts at 90 % or less of the six
   weeks before, or 65 % or less of the usual sets with hardly any planned set left open. It never counts as getting weaker.
-  Two such weeks in a row are the new level, so a real drop does show. "What they were" is the middle of the weeks' bests.
+  Two such weeks in a row are the new level, so a real drop does show (a break of two weeks between them starts the count again). "What they were" is the middle of the weeks' bests.
 - Runs and machines are compared by distance or time only; pace is not looked at.
 
 ## A week
 - **Planned against done** comes from the week plan (`src/engine/week.ts`): done also when it was moved, done up to three
-  days beside its day or later that week, or another workout took its place. What is left is `notLogged`, or `off` when they said they didn't. Null when
-  there was no plan that week. A flexible rotation is held against how many a week. A break owes nothing.
+  days beside its day or later that week, or another workout took its place (one workout is one
+  session: a late Push on Pull's day leaves the Pull open). What is left is `notLogged`, or `off` when they said they didn't. Null when
+  there was no plan that week. A flexible rotation is held against how many a week, without the workout that
+  did a set day, this week's or last week's. A break owes nothing.
 - A workout counts on the day it started. A practice typed and recorded by the watch is one (`practicesOf`). Walks, warm-ups,
   stretching and recovery are kept apart (`easy`), and so are bike rides and unnamed activities under 15 minutes that only the
   watch recorded (`lightOnly`). Cardio the watch saw start within 20 minutes after lifting is the end of that workout (`partOf`):
@@ -60,7 +63,8 @@ const t = readTraining(records, { now, tz });   // read once per change, then as
   (rowing, a run) is part of that workout; wrestling, a swim and a hike never are.
 - Kilos are weight × reps, warm-ups included, as on the finish screen, but without the help of an assisted machine (the finish
   screen still counts that help). `unloadedSets` says how many sets had no kilos to count, so "0 kg" never stands alone.
-- Muscle sets: 1 for the main muscle, ½ for each other one. Cardio is left out. An exercise with no muscle is `unsorted`.
+- Muscle sets: 1 for the main muscle, ½ for each other one. Cardio is left out. An exercise with no muscle is `unsorted`,
+  and then the others are at least that many.
 - Kinds: `first`, `empty`, `back` (two weeks or more without training before it), `light`, `normal`. Usual = the mean of up to 4
   ordinary weeks among the 8 before (the very first one is left out), null until there are 2. Compare only a finished week with it.
 - Weeks in a row = 2 sessions or more, workouts and sport alike. The running week never breaks it, a break he set is stepped

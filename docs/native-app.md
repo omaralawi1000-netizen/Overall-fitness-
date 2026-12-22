@@ -153,6 +153,18 @@ Omar, 6 Dec: "Can't you just build the whole app? ... I don't want to keep corre
 - `ui/theme.ts`: every colour, type size, radius and bar fill for pages outside the home; today it points at the home's first finish. `ui/Icon.tsx`: line icons drawn by `tools/native-app/icons.mjs`. `ui/haptics.ts`: the phone's ticks (expo-haptics).
 - Not yet: the tab bar is a frosted fill, not a live blur, because it also floats over the home's WebView, which must never sit inside a blur.
 
+## Plain pages (22 Dec 2026)
+`src/native/screens/plain/`: the parts that worked underneath but had no button, in today's plain style, so they can be
+tried before their design exists. **Not a design, and not approved by Omar as one.** Each later gets replaced by its own
+screen; the logic stays where it is (`src/engine/`, `src/progress/`, `src/health/`), and these files only call it.
+- Under You: Your log (log or fix anything by hand, any day), Goals, Weekly review, Strength (and one page per lift),
+  Settings, Send a report. In Train: Your week, Change your routines, an old workout (tap it under Recent), Log a workout
+  you did. In Health: Sleep and recovery. A planned sport on the home opens its log.
+- `kit.tsx`: rows, buttons, forms and menus. Every change goes through `save` there: one saved action, a note with Undo,
+  and the reason in words when it can't be done. `say.ts`: every word in both languages, and reading a typed date or time.
+- To swap one: replace the import where it is opened (`screens/you/index.tsx`, `train/TrainScreen.tsx`,
+  `health/index.tsx`, `App.tsx`) and delete the file. Nothing else knows about them.
+
 ## Stage 0, checkpoint 1: pinned versions, signed builds, the phone's build (6 Dec 2026)
 Omar approved Stage 0 of the master plan (`docs/MASTER-PLAN.md`, PR #163) on 6 Dec, 21:37. Checkpoint 1 is "ground":
 the exact commit, the tool versions checked against Expo's own list, one repeatable signed build, and what is on his
@@ -260,6 +272,19 @@ runs the start-up test on an Android 16 emulator (his OnePlus's version). It nev
 **The start-up test** (`data-proof.mjs <emulator> start <test-build.apk>`; it also runs on the PC): the app opens and
 draws its home; ten weeks of made-up data go in; then every record is compared after the app is stopped and opened,
 killed right after a save, updated over the top, and after the phone itself restarts; no crash or freeze on the way.
+"Draws its home" means its words can be seen in the picture: Android lists them while the opening screen still covers them.
+
+**Then S1a** (`core-proof.mjs`): Done tapped on the locked phone, with the app itself not running. Its first run here found
+a real crash: on the first Android 16 (36.0) the call that asks for a Live Update doesn't exist, and it took the workout's
+core down. `Surfaces.promote` asks for it only from 36.1 (same fix as PR #192).
+
+**One ordinary Thursday** (`data-proof.mjs <emulator> thursday <test-build.apk> <the same, one version up>`): one day of
+his, tapped and typed on the real screens, with made-up data and the phone's clock set to Thursday 3 December. Old Aven's
+file in through the phone's own file picker; breakfast and a corrected water typed to the Coach in flight mode; the
+planned workout, with one rest spent on a locked phone; a newer version installed in the middle of it; dinner typed and
+the salmon corrected; the phone restarted. Then the whole of the app's data is read and compared: the old data unmoved,
+each food, set and glass there once with the right number, and the pages showing the same sums. At the end every plain
+page is opened once. A step that fails keeps a picture and the words that were on the screen, and the day goes on.
 
 **Use it on another branch:** merge `claude/project-thread-5ct3a3` into it (or cherry-pick), then push. The result shows
 on the commit as "phone-build". Pictures, the checks and the emulator's log are on the run's page for 7 days as

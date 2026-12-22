@@ -7,9 +7,9 @@
 import type { Engine } from '../engine/engine';
 import { dayKeyAt } from '../engine/time';
 import { newId } from '../engine/util';
-import { apply, check, savedReceipt } from './actions';
+import { apply, check, savedReceipt, type Proposal } from './actions';
 import { hasCheckInPermission, retainedWithdrawalText, takeDueCheckIn } from './check-in';
-import { accepts, type Chart, type CoachTurn, type Offer } from './coach';
+import { accepts, withoutOfferLine, type Chart, type CoachTurn, type Offer } from './coach';
 import { renderFacts } from './facts';
 import { archive } from './history';
 import { FEEDBACK_KEY, rate, type Rating } from './feedback';
@@ -17,21 +17,29 @@ import { turnLanguage } from './language';
 import { asGuest, privateTurn } from './privacy';
 import type { Tier } from './route';
 import { localCoachReply, more, newTalk, refreshMemoryContext, send, type Answer, type Ask, type Talk } from './send';
-import type { WebSource } from './web-research';
+import type { FoodLookup } from './food-lookup';
+import type { Passage, Searcher } from './search';
 
 /** Small saved values: the web page's localStorage, the phone's own key-value store. Reads never throw. */
 export interface Kept { get<T>(k: string, d: T): T; put(k: string, v: unknown): void }
 
-export const CHAT_KEYS = { talk: 'a2:coach.talk', msgs: 'a2:coach.msgs', spend: 'a2:coach.spend', sent: 'a2:coach.exported' } as const;
+export const CHAT_KEYS = { talk: 'a2:coach.talk', msgs: 'a2:coach.msgs', spend: 'a2:coach.spend', sent: 'a2:coach.exported', searches: 'a2:coach.searches' } as const;
+
+/** searches the Coach may start on its own a day (docs/coach/MODELS-AND-SEARCH.md §4); the ones the person asks for never count */
+export const COACH_SEARCHES_A_DAY = 10;
 
 /** An answer as kept on screen and between opens: what it said, did and offered, and what a thumbs-down case needs. */
 export interface Card {
   tier: Answer['tier']; model: string; said: string; earlier: CoachTurn[]; facts: string;
-  did: { actionId: string; label: string; undone?: boolean; fresh?: boolean }[];
+  /** `undoes`: this line took back that earlier change ("undo" in words), so its own Undo brings it back */
+  did: { actionId: string; label: string; undone?: boolean; fresh?: boolean; undoes?: string }[];
   offer?: Offer & { applied?: boolean };
   show?: Chart;
   sources?: string[];
-  webSources?: WebSource[];
+  /** what the answer looked up: the queries, the sources it named by their number in the text, and what it read (for a thumbs-down) */
+  web?: { q: string[]; src: { n: number; url: string }[]; p?: Passage[]; lo?: number[] };
+  /** the food database entries the answer read (for a thumbs-down) */
+  fd?: string[];
   more?: string; slips: Answer['slips']; retried: boolean; fellBack: boolean; usd: number; ms: number;
   lang?: 'en' | 'da';
   transient?: true;
@@ -47,6 +55,16 @@ export interface Msg {
   transient?: true;
   waiting?: { offerId?: string; private?: true };
 }
+
+/**
+ * An answer's words as a screen draws them: without the "Did in the app" line (the rows below say it), without the "nothing
+ * has changed yet" line once its Apply was tapped, and with each [n] tight on the word before it ("100 g[1].").
+ */
+export function cardText(m: Msg): string {
+  const text = m.a?.did.length ? m.text.replace(/(?:^|\n\n)(?:Did in the app|Gjort i appen): [^\n]*$/, '') : m.text;
+  return tightCites(m.a?.offer?.applied ? withoutOfferLine(text) : text);
+}
+export const tightCites = (text: string) => text.replace(/[ \t]+(\[\d{1,3}\])/g, '$1');
 
 /** the same change, field by field (key order ignored): a different change of the same kind must not retire an offer (Codex, PR #144) */
 export function same(x: unknown, y: unknown): boolean {
@@ -64,10 +82,23 @@ export interface ChatOptions {
   lang: () => 'en' | 'da';
   tz: () => string;
   now?: () => number;
+  /** web search (search.ts): used only while `on()`, so a key added later works at once */
+  search?: { searcher: Searcher; on: () => boolean };
+  /** the food database: a food's figures come from here before any web search */
+  foods?: FoodLookup;
+  /** false: no AI to ask, so the phone answers what it can itself (local-log.ts). Left out: there is one. */
+  hasKey?: () => boolean;
   /** messages dropped from the kept talk (the oldest past 80), so the screen drops them too and no button points at one (Codex, PR #144) */
   onPrune?: (ids: string[]) => void;
 }
 
+/** What a screen can show while an answer is on its way. */
+export interface Live {
+  /** the id the finished answer gets, for a screen that already draws it while it arrives */
+  id?: string;
+  onSay?: (say: string) => void;
+  onSearch?: (query: string) => void;
+}
 export type Answered = { ok: true; msg: Msg; redraw: string[] } | { ok: false; error: string };
 export type Applied = { ok: true } | { ok: false; reason: string };
 
@@ -87,6 +118,8 @@ export function coachChat(o: ChatOptions) {
     const cut = msgs.length - KEEP;
     // older messages go to the history first (history.ts); if that can't be saved they stay, never lost
     if (cut > 0 && archive(o.kept, msgs.slice(0, cut).filter((m) => !m.transient))) { o.onPrune?.(msgs.slice(0, cut).map((m) => m.id)); msgs = msgs.slice(cut); }
+    // the pages and food entries behind an answer (for a thumbs-down) stay on the 20 newest messages only: storage stays small
+    msgs.slice(0, -20).forEach((m) => { if (m.a?.web?.p) delete m.a.web.p; if (m.a?.fd) delete m.a.fd; });
     o.kept.put(CHAT_KEYS.talk, talk);
     o.kept.put(CHAT_KEYS.msgs, persistMsgs());
   };
@@ -96,6 +129,16 @@ export function coachChat(o: ChatOptions) {
     const s = o.kept.get<{ m: string; usd: number; n: number }>(CHAT_KEYS.spend, { m: month(), usd: 0, n: 0 });
     const cur = s.m === month() ? s : { m: month(), usd: 0, n: 0 };
     o.kept.put(CHAT_KEYS.spend, { m: month(), usd: cur.usd + usd, n: cur.n + n });
+  };
+  /** this month's searches, and how many the Coach started itself today (its daily cap) */
+  const day = () => new Date(now()).toISOString().slice(0, 10);
+  const searches = () => {
+    const s = o.kept.get<{ m: string; n: number; d: string; coach: number }>(CHAT_KEYS.searches, { m: '', n: 0, d: '', coach: 0 });
+    return { month: s.m === month() ? s.n : 0, coachToday: s.d === day() ? s.coach : 0 };
+  };
+  const countSearch = (byCoach: boolean) => {
+    const s = searches();
+    o.kept.put(CHAT_KEYS.searches, { m: month(), n: s.month + 1, d: day(), coach: s.coachToday + (byCoach ? 1 : 0) });
   };
   /** runs one tap's work on a message unless another is still running on it */
   const once = async <R>(id: string, none: R, f: () => Promise<R>): Promise<R> => {
@@ -109,6 +152,15 @@ export function coachChat(o: ChatOptions) {
     return dayKeyAt(now(), o.tz(), e.all('settings')[0]?.dayStartHour ?? 0);
   };
 
+  /** An earlier change was taken back (or brought back) by another line: its own line shows it. Returns the messages it is on. */
+  const markUndone = (actionId: string, undone: boolean): string[] => msgs.flatMap((m) => {
+    const d = m.a?.did.find((x) => x.actionId === actionId);
+    if (!d || !!d.undone === undone) return [];
+    if (undone) d.undone = true; else delete d.undone;
+    return [m.id];
+  });
+  const undoes = (p: Proposal) => (p.name === 'undo_last' || p.name === 'undo_set_log' ? { undoes: p.actionId } : {});
+
   /** Undo one change an answer made: `undone`, `changed` when it was changed since (the newer change is kept, and the
    * screen says so: Codex, 13 Dec), `failed` when the save failed, or `none` (already undone, or not this card's). */
   const undoDetailed = (id: string, actionId: string): Promise<'undone' | 'changed' | 'failed' | 'none'> =>
@@ -119,6 +171,7 @@ export function coachChat(o: ChatOptions) {
       if (r.status === 'conflict') return 'changed' as const;
       if (r.status !== 'saved') return 'failed' as const;
       d.undone = true;
+      if (d.undoes) markUndone(d.undoes, false);
       refreshMemoryContext(talk, o.engine(), todayKey());
       keep();
       return 'undone' as const;
@@ -139,11 +192,13 @@ export function coachChat(o: ChatOptions) {
         : { failed: c.reason };
       if (!('did' in r)) return { ok: false as const, reason: r.failed };
       a.offer.applied = true;
-      a.did.push({ actionId: r.did.actionId, label: r.did.label, fresh: true });
+      a.did.push({ actionId: r.did.actionId, label: r.did.label, fresh: true, ...undoes(a.offer.proposal) });
+      if ('actionId' in a.offer.proposal) markUndone(a.offer.proposal.actionId, true);
       // matched by the offer itself, not by `last` (which a reload clears): a later "yes" must never apply it twice (Codex, PR #144)
       if (talk.pending.some((x) => x.id === a.offer!.id)) {
         talk.pending = [];
         talk.lastDid = [a.offer.proposal.name];
+        talk.lastActions = [r.did.actionId];
         const lt = talk.convo.at(-1);
         if (lt?.role === 'coach') lt.text += lang === 'da' ? '\n\n(Personen trykkede Anvend.)' : '\n\n(The person tapped Apply.)';
       }
@@ -155,7 +210,7 @@ export function coachChat(o: ChatOptions) {
   const runAnswer = async (
     text: string,
     onTier?: (tier: Tier, model: string) => void,
-    opts: { forceTier?: Tier; requestId?: string } = {},
+    opts: { forceTier?: Tier; requestId?: string } & Live = {},
   ): Promise<Answered> => {
     busy = true;
     const controller = new AbortController();
@@ -172,7 +227,11 @@ export function coachChat(o: ChatOptions) {
       r = await send(o.engine(), talk, text, {
         ask: o.ask, now: now(), tz: o.tz(), lang, onTier,
         requestId, signal: controller.signal,
+        ...(o.hasKey && !o.hasKey() ? { noKey: true } : {}),
         ...(opts.forceTier ? { forceTier: opts.forceTier } : {}),
+        ...(opts.onSay ? { onSay: opts.onSay } : {}),
+        ...(o.search?.on() ? { search: { searcher: o.search.searcher, coachLeft: () => Math.max(0, COACH_SEARCHES_A_DAY - searches().coachToday), onSearch: (q: string, by: 'person' | 'coach') => { countSearch(by === 'coach'); opts.onSearch?.(q); } } } : {}),
+        ...(o.foods ? { foods: o.foods } : {}),
       });
     } catch {
       r = { ok: false, error: lang === 'da' ? 'Noget gik galt. Prøv igen.' : 'Something went wrong. Try again.', usd: 0 };
@@ -189,16 +248,17 @@ export function coachChat(o: ChatOptions) {
     const a = r.answer;
     spend(a.usd, 1);
     const m: Msg = {
-      id: newId('c'), role: 'co', text: a.shown.text, at: now(),
+      id: opts.id ?? newId('c'), role: 'co', text: a.shown.text, at: now(),
       ...(a.transient ? { transient: true as const } : {}),
       a: {
         tier: a.tier, model: a.model, said: a.transient ? retainedWithdrawalText(text) : text,
         earlier: a.transient ? [] : earlier, facts: a.transient ? '' : renderFacts(a.sheet),
-        did: a.shown.did.map((d) => ({ actionId: d.actionId, label: d.label })),
+        did: a.shown.did.map((d) => ({ actionId: d.actionId, label: d.label, ...undoes(d.proposal) })),
         ...(a.shown.offers[0] ? { offer: a.shown.offers[0] } : {}),
         ...(a.shown.show ? { show: a.shown.show } : {}),
         ...(a.shown.sources?.length ? { sources: a.shown.sources.map((s) => s.topic) } : {}),
-        ...(a.webSources?.length ? { webSources: a.webSources } : {}),
+        ...(a.web ? { web: { q: a.web.queries, src: a.web.sources.map((p) => ({ n: p.n, url: p.url })), ...(a.transient ? {} : { p: a.web.passages }), ...(a.web.leftOut.length ? { lo: a.web.leftOut } : {}) } } : {}),
+        ...(a.foods?.length && !a.transient ? { fd: a.foods } : {}),
         ...(a.lang ? { lang: a.lang } : {}),
         ...(a.transient ? { transient: true as const } : {}),
         slips: a.slips, retried: a.retried, fellBack: a.fellBack, usd: a.usd, ms: a.ms,
@@ -208,6 +268,7 @@ export function coachChat(o: ChatOptions) {
     if (last) redraw.add(last.id); // its More button goes
     last = a.transient ? null : { id: m.id, answer: a };
     if (a.transient && pendingMe) pendingMe.transient = true;
+    for (const d of m.a!.did) if (d.undoes) for (const id of markUndone(d.undoes, true)) redraw.add(id);
     msgs.push(m);
     keep();
     // an offer the person accepted in words is done: retire its Apply button so a tap can't apply it twice (Codex, PR #144)
@@ -231,11 +292,11 @@ export function coachChat(o: ChatOptions) {
       return !!c && !!c.said && !c.transient && c.model !== 'on-device' && !c.did.length && (c.fellBack || c.tier !== 'big');
     },
 
-    /** Whether this message can be answered locally on-device with no API key (e.g. set log, short workout, water/weight). */
+    /** Whether this message can be answered locally on-device with no API key (food, water, weight, sport, a set, start or move a workout, undo). */
     canAnswerLocally(text: string): boolean {
       const e = o.engine();
       const lang = turnLanguage(text, o.lang(), talk.convo);
-      return !!localCoachReply(e, talk, text, now(), lang, todayKey());
+      return !!localCoachReply(e, talk, text, now(), lang, { today: todayKey(), tz: o.tz(), noKey: !!o.hasKey && !o.hasKey() });
     },
 
     /** Cancel an in-flight model call. */
@@ -259,8 +320,8 @@ export function coachChat(o: ChatOptions) {
      * The Coach's answer to `text` (send.ts: route → brain → checks → actions with Undo). `redraw` lists earlier answers
      * that changed: the one that loses its More button, and any whose Apply the person accepted in words.
      */
-    answer(text: string, onTier?: (tier: Tier, model: string) => void): Promise<Answered> {
-      return runAnswer(text, onTier);
+    answer(text: string, onTier?: (tier: Tier, model: string) => void, live: Live = {}): Promise<Answered> {
+      return runAnswer(text, onTier, live);
     },
 
     /**
@@ -295,7 +356,7 @@ export function coachChat(o: ChatOptions) {
         const a = card(id);
         if (!a || !last || last.id !== id || a.more) return { ok: false as const, error: '' };
         const x = await more(talk, last.answer, {
-          ask: o.ask, lang: o.lang(),
+          ask: o.ask, lang: last.answer.lang ?? o.lang(),
           current: { engine: o.engine(), now: now(), tz: o.tz() },
         });
         spend(x.usd, 0);
@@ -318,6 +379,7 @@ export function coachChat(o: ChatOptions) {
         const question: Msg = { id: item.id, role: 'checkIn', text: item.text, at: now() };
         last = null;
         talk.lastDid = [];
+        delete talk.lastActions;
         talk.convo = [...talk.convo, { role: 'coach' as const, text: item.text }].slice(-24);
         msgs.push(question);
         keep();
@@ -340,6 +402,7 @@ export function coachChat(o: ChatOptions) {
       const m: Msg = { id: newId('lead'), role: 'lead', text: t, at: now() };
       last = null;
       talk.lastDid = [];
+        delete talk.lastActions;
       talk.convo = [...talk.convo, { role: 'coach' as const, text: t }].slice(-24);
       msgs.push(m);
       keep();
@@ -390,6 +453,14 @@ export function coachChat(o: ChatOptions) {
           };
           msgs.push(rec);
           added.push(rec);
+          // "no, 250 ml" is about this change now, not the one before it
+          if (talk.repliedTo !== interrupted.id) {
+            talk.convo = [...talk.convo, { role: 'person', text: interrupted.text }, { role: 'coach', text: did.map((d) => d.label).join('; ') }];
+            talk.pending = [];
+            talk.lastDid = matches.filter((a) => did.some((d) => d.actionId === a.id)).map((a) => a.type.replace(/^coach\./u, '') as Proposal['name']);
+            talk.lastActions = did.map((d) => d.actionId);
+            delete talk.askedAmount;
+          }
         }
       }
       // 2. Offer whose Apply committed to DB right before the screen closed
@@ -405,6 +476,7 @@ export function coachChat(o: ChatOptions) {
           if (talk.pending.some((x) => x.id === offer.id)) {
             talk.pending = [];
             talk.lastDid = [offer.proposal.name];
+            talk.lastActions = [offer.id];
           }
           changed = true;
         }
@@ -420,7 +492,8 @@ export function coachChat(o: ChatOptions) {
       if (!m || !a || a.transient) return;
       a.thumb = thumb; keep();
       const r: Rating = { id: m.id, at: m.at, thumb, ...(note ? { note } : {}), lang: o.lang(), tier: a.tier, model: a.model, earlier: a.earlier, said: a.said, answer: m.text,
-        did: a.did.map((d) => d.label), offered: a.offer ? [a.offer.label] : [], ...(a.more ? { more: a.more } : {}), slips: a.slips, retried: a.retried, fellBack: a.fellBack, facts: a.facts, usd: a.usd, ms: a.ms };
+        did: a.did.map((d) => d.label), offered: a.offer ? [a.offer.label] : [], ...(a.more ? { more: a.more } : {}), slips: a.slips, retried: a.retried, fellBack: a.fellBack, facts: a.facts, usd: a.usd, ms: a.ms,
+        ...(a.web?.p ? { web: { queries: a.web.q, passages: a.web.p } } : {}), ...(a.fd?.length ? { foods: a.fd } : {}) };
       o.kept.put(FEEDBACK_KEY, rate(o.kept.get<Rating[]>(FEEDBACK_KEY, []), r));
     },
 
@@ -439,6 +512,7 @@ export function coachChat(o: ChatOptions) {
       const sent = o.kept.get<number>(CHAT_KEYS.sent, 0);
       return {
         usd: s.m === month() ? s.usd : 0, answers: s.m === month() ? s.n : 0,
+        searches: searches().month,
         ratings, down: ratings.filter((r) => r.thumb === 'down').length, unsent: ratings.filter((r) => r.at > sent).length,
       };
     },
