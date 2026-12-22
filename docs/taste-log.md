@@ -69,6 +69,13 @@ Asked whether design threads should keep using it, Omar said: "No, delete that."
 
 ## Entries
 
+### 23 Dec 2026 · Train: the gym, redrawn for push, legs and night
+Sent 00:01, no verdict yet. Asked: does it still look as nice as the first one?
+- **Before it, 23:31, on the plans for the gym:** "Does those actually make sense? Would it look better and would it make more sense?" Answer: a room per kind of day, light that follows the day and a calmer PUSH, yes; walking in on Start waits for motion; other places behind the window wait.
+- **23:39, asked for the way forward:** "I just wanted to think very hard and you know do whatever you think. Like really, should we brainstorm together or should you bring anti-gravity and the others? To judge with you ... or should we all try again with different layouts, again with different pictures, or what do you think?" Answer: no new layouts; make the gym as good as possible, then let the others pick it apart.
+- **Lesson:** outside judges found real faults in a finished picture (poles into the sky, one hidden exercise, an arrow without a size) and disagreed on taste: Codex liked the night best, Antigravity least. Take the faults, not the taste.
+- Scores and rules: `docs/train-screen.md`.
+
 ### 22 Dec 2026 · Train: he asks for different designs as pictures
 On the polished fifth round, 22:38, without a word on that round itself: "Give me a couple of images. Like, give me a couple of, different designs."
 - **Reading:** polishing one page is not getting him to a yes; he picks from pictures that differ. The fifth round is neither liked nor rejected.

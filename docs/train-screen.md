@@ -1,7 +1,7 @@
 # The Train screen
 
-Drawn 22 Dec 2026. **Open: three different designs, sent to Omar on 22 Dec at 23:12 after he asked for "different designs". He likes the gym best, for the room itself (23:15 and 23:26). Still talking, no go to redraw yet.** The fifth round (21:17) got no verdict of its own. No app code and no motion before his yes.
-Pictures, source and the newest figures: shared folder `aven2/train-layouts-2026-12-22/polished/` (README there); the three new designs in `different/` beside it. Also there: `fuller/` (fourth round), `strip/` (third) and `joined/` (second); the three first layouts are one folder up. Shared parts: `aven2/you-normal-2026-12-22/kit/`.
+Drawn 22 Dec 2026. **Open: the gym, redrawn for three kinds of moment (push day, leg day, push at night), sent to Omar on 23 Dec at 00:01. No verdict yet.** He picked the gym for the room itself (23:15 and 23:26) and at 23:39 said "do whatever you think". No app code and no motion before his yes.
+Pictures, source and the newest figures: shared folder `aven2/train-layouts-2026-12-22/polished/` (README there); the three different designs in `different/`, **the redrawn gym and the newest 32 figures in `gym/`**. Also there: `fuller/` (fourth round), `strip/` (third) and `joined/` (second); the three first layouts are one folder up. Shared parts: `aven2/you-normal-2026-12-22/kit/`.
 
 ## Why it changed
 The first sketch (22 Dec, night) showed one giant word over the live place and hid the rest behind swipes. His words: "the training screen, it's too minimal ...
@@ -15,7 +15,18 @@ Too minimal and too unique ... put the things in front of you ... A normal perso
 - Sources: App Store listings of Hevy, Strong, Fitbod, Boostcamp, MacroFactor Workouts, Ladder, Alpha Progression, Nike Training Club; help.macrofactorapp.com
   (articles 276, 288, 322); hevyapp.com/features/gym-routines; help.fitbod.me (editing workouts); boostcamp.app/compare/workout-tracking.
 
-## Three different designs (22 Dec, 23:12): the open question
+## The gym, redrawn (23 Dec, 00:01): the open question
+- **The room sets itself up for the day.** One room, built once in 3D; only the equipment and the word change. Push: bench. Legs: squat rack. The real weight of the first lift is on the bar. Still to build: pull, wrestling (mat), rest, upper body, cardio.
+- **The light follows the day.** Same window, his city at that hour. At night the lamps are on, and the glass takes a clean blue tint so it never goes brown.
+- **The word steps back.** A little shorter than before, its two gaps meet the rack's posts, thin clouds fade behind it. One wide window with a beam high up and no posts: posts in line with the rack looked like poles into the sky (Codex and Antigravity both).
+- **The whole workout is in view.** Up to eight exercises in slim boxes; nine or more show seven and "2 more". An odd last one takes the whole width. The sheet starts 26 points higher than in the first gym.
+- **In a box:** figure without a circle, name, weight in ink, only the increase in blue with its size ("↑ 2.5"), sets × reps to the right. No room for all of it: the size of the increase goes first. Long names get a short form in the library ("Incline press"), never "…".
+- **Checked:** lowest text contrast 5.6 to 1 (night, blue on a box). Not checked: a phone, 360 points wide, the 13 places, the real app's data.
+- **Scores.** GPT Astra blind against the first gym, both orders: 7.9 and 8.0 against 7.3 and 7.4 overall; on beauty alone they are about equal (7.7 and 7.6 against 7.4 and 7.8). Codex 7.3, 6.6 and 7.7, Antigravity 6, 5 and 4 for push, legs and night, both on the round before the fixes. Claude 8.6.
+- **Weakest:** the bar and the rack still cross the word (every judge); 82.5 and 87.5 kg look the same on the bar, because the small plates hide behind the big ones.
+- **Said no to:** one list instead of boxes (seven rows do not fit), no moon, a blue Start at night (every screen has the white one).
+
+## Three different designs (22 Dec, 23:12): he took the gym
 His words on the fifth round, 22:38: "Give me a couple of images. Like, give me a couple of, different designs." All three show the same Tuesday Push with the same numbers and keep the rules of the fifth round (names, count rules, one filled button, the opened day filled and today a ring).
 
 | Design | What is in front | Holds it back | Claude | GPT Astra, blind |
