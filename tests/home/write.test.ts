@@ -57,6 +57,22 @@ describe('the home writes his real data', () => {
     expect(writeFor(cmd, f.e.allRecords(), t, TZ).ok).toBe(true);
   });
 
+  it('an extra round of a workout already done today has its own Start (Codex)', async () => {
+    const f = await day();
+    await f.e.commit({ type: 't', label: 't', ops: [
+      { op: 'create', record: { id: 'am', kind: 'session', day: '2026-11-02', at: at(2, 7), tz: TZ, name: 'Push', routineId: 'r-push', state: 'finished', startedAt: at(2, 7), endedAt: at(2, 8), events: [], pausedMs: 0 } as NewRecord },
+      { op: 'update', id: 'plan', set: { extras: [{ id: 'px1', date: '2026-11-02', routineId: 'r-push' }] } },
+    ] });
+    const cmd = story(f, at(2, 10)).pill!.cmd;
+    expect(cmd).toEqual({ kind: 'start', sessionId: 'plan:2026-11-02:r-push:px1' });
+    const w = writeFor(cmd, f.e.allRecords(), at(2, 10), TZ);
+    expect(w.ok).toBe(true);
+    await f.e.commit(action(w));
+    expect(openDrafts(f.e.allRecords())).toMatchObject([{ routineId: 'r-push', state: 'active' }]);
+    // the first one stays done
+    expect(writeFor({ kind: 'start', sessionId: 'plan:2026-11-02:r-push' }, f.e.allRecords().filter((r) => r.kind !== 'session' || r.id === 'am'), at(2, 10), TZ)).toEqual({ ok: false, why: 'done' });
+  });
+
   it('a Start tapped while an Undo is still bringing a thrown-away workout back waits for it: never two workouts', async () => {
     const f = await day();
     const t = at(2, 10);

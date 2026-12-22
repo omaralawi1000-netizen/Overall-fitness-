@@ -644,3 +644,7 @@ Same fix as the main-branch PR, on top of `claude/home-oneplus-fixes` (the line 
   compared at one body weight, a goal done a day late is still reached, and after a light week plus weeks away the start is 90 %
   of the last normal workout.
 - Next: a design calls these; the Coach reads goals from here too (it still can't judge a lift goal).
+- Run read only on his real backups on the PC (22 Dec): nothing crashed, five answers were wrong and are fixed. Short watch
+  rides counted as sport; "log all food" was a no where nobody knows; a lift could be up and standing still at once; rowing
+  inside a workout counted twice; his own weight jump was ignored (`settings.weightSteps`; the import fills it on
+  `claude/project-thread-o07w0h`). Not run on them again since the fixes.

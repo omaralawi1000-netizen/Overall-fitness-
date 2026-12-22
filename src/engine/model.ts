@@ -292,6 +292,8 @@ export interface Settings extends Envelope {
   units: { weight: 'kg' | 'lb'; distance: 'km' | 'mi'; length: 'cm' | 'in' };
   restDefaultSec: number;
   targets: { kcal?: number; protein?: number; carbs?: number; fat?: number; fibre?: number; waterMl?: number };
+  /** their own weight jump per exercise id, in kg; without one the standard step counts (`incrementFor`) */
+  weightSteps?: Record<string, number>;
   name?: string;
 }
 

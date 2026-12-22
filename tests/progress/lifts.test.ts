@@ -1,3 +1,4 @@
+import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { summarize } from '../../src/engine/training';
 import { liftRecords, liftSessions, liftStatus, lightWeeks, nextTarget, recordsBetween, repBests, standout, strength } from '../../src/progress/lifts';
@@ -64,6 +65,27 @@ describe('a lift over time', () => {
     const mixed = new Log('2026-11-30');
     [[100, 5], [80, 9], [100, 5], [80, 10], [100, 5], [80, 11], [100, 5], [80, 12]].forEach((s, i) => mixed.workout(plus(MON, i * 4), { 'bench-press': [s as [number, number]] }));
     expect(liftStatus(mixed.read(), 'bench-press').trend).not.toBe('stuck');
+  });
+
+  it('a heavier weight with the reps starting over is not stuck (weight up, reps back to the bottom)', () => {
+    const l = new Log('2026-11-12');
+    // 12 reps at 60 is a better estimate than 8 to 10 at 62.5, for four workouts and three weeks
+    [[60, 10], [60, 11], [60, 12], [62.5, 8], [62.5, 8], [62.5, 9], [62.5, 9]].forEach((s, i) => l.workout(plus(MON, i * 6), { 'bench-press': [s as [number, number]] }));
+    expect(liftStatus(l.read(), 'bench-press')).toMatchObject({ trend: expect.stringMatching(/up|steady/), since: 4 });
+  });
+
+  it('never says two opposite things: up while the next target says it stood still, or stuck while the weight goes up', () => {
+    let up = 0, stuck = 0;
+    fc.assert(fc.property(fc.array(fc.record({ kg: fc.integer({ min: 0, max: 5 }), reps: fc.array(fc.integer({ min: 5, max: 13 }), { minLength: 1, maxLength: 3 }), gap: fc.integer({ min: 2, max: 8 }) }), { minLength: 4, maxLength: 14 }), (days) => {
+      const l = new Log('2027-03-01');
+      let day = MON;
+      for (const d of days) { l.workout(day, { 'bench-press': d.reps.map((n) => [60 + d.kg * 2.5, n] as [number, number]) }); day = plus(day, d.gap); }
+      const t = l.read(plus(day, 1)), { trend } = liftStatus(t, 'bench-press'), { kind } = nextTarget(t, 'bench-press');
+      if (trend === 'up') { up++; expect(kind).not.toBe('stalled'); }
+      if (trend === 'stuck') { stuck++; expect(kind).not.toBe('add-weight'); }
+    }), { numRuns: 400, seed: 22 });
+    // both happened, so the rule was really tried
+    expect(Math.min(up, stuck)).toBeGreaterThan(10);
   });
 
   it('one great day is not the level everything is held against', () => {

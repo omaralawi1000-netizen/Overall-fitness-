@@ -72,6 +72,7 @@ function moved(c: LogCtx, rec: Bodyweight | Water | Measurement, w: WhenFix | un
   const dayStart = dayStartOf(c), was = dayOfRecord(rec, dayStart);
   if (!w || (w.start === undefined && (w.day === undefined || w.day === was))) return {};
   const day = w.day ?? was;
+  if (!w.start && day === was && rec.dateOnly) return {};
   const p = placeOn(day, w.start ?? undefined, rec.tz, { now: c.now, dayStart });
   if ('why' in p) return no(p.why);
   return { at: p.at, day, dateOnly: w.start ? null : true, ...(rec.kind === 'bodyweight' ? { dateOnlyOrder: null } : {}) };
@@ -212,6 +213,16 @@ export function restart(c: LogCtx, rec: { tz: string }, startAt: number | undefi
   return at > c.now ? no('future') : { at, day, ...(clock ? { startAt: at } : {}) };
 }
 
+/**
+ * How long it took, said afterwards. Logged on the spot, its day was the day of the tap; now that the length is known it
+ * is the day it began, just as when both are said at once: 90 minutes added to a practice logged at 00:20 is yesterday's.
+ */
+export function dayBegan(c: LogCtx, rec: AnyRecord & { durationSec?: number }, was: string, sec: number | null | undefined, w?: WhenFix): { at: number; day: string; startAt?: undefined } | undefined {
+  if (sec == null || w?.day !== undefined || w?.start !== undefined || Math.abs(rec.createdAt - rec.at) >= 60_000) return undefined;
+  const day = (s = 0) => dayKeyAt(rec.at - s * 1000, rec.tz, dayStartOf(c));
+  return day(rec.durationSec) === was && day(sec) !== was ? { at: rec.at, day: day(sec) } : undefined;
+}
+
 // ── what is on a day ─────────────────────────────────────
 
 export interface DayLog { workouts: Session[]; activities: Activity[]; weighIns: Bodyweight[]; water: Water[]; measurements: Measurement[] }
@@ -224,4 +235,38 @@ export function dayLog(records: AnyRecord[], day: string): DayLog {
     && (r.kind === 'session' ? r.state !== 'planned' && r.state !== 'discarded' && sessionDay(r, dayStart) === day : dayOfRecord(r, dayStart) === day))
     .sort((a, b) => began(a) - began(b) || a.createdAt - b.createdAt);
   return { workouts: on('session'), activities: on('activity'), weighIns: on('bodyweight'), water: on('water'), measurements: on('measurement') };
+}
+
+// ── the watch and the person logging the same practice ───
+
+export const byWatch = (a: Activity) => !!a.hcId || a.source === 'watch';
+const SLACK = 15 * 60_000;
+/**
+ * Two records of one sport on one day that look like the same practice: their times meet or they began within 15 minutes.
+ * When one of them has no time, only if the watch measured one and the person typed the other: two typed ones are two practices.
+ */
+export function sameTime(a: Activity, b: Activity): boolean {
+  const end = (x: Activity) => x.startAt! + (x.durationSec ?? 0) * 1000;
+  if (a.startAt === undefined || b.startAt === undefined) return byWatch(a) !== byWatch(b);
+  return Math.abs(a.startAt - b.startAt) <= SLACK || (a.startAt < end(b) && b.startAt < end(a));
+}
+/** The records of one day as practices: each once, however many records there are of it (typed and recorded by the watch). */
+export function practicesOf(list: Activity[]): Activity[][] {
+  const groups: Activity[][] = [], same = (a: Activity, b: Activity) => a.type === b.type && sameTime(a, b);
+  // timed ones first, so a practice typed without a time joins one of them and never glues two together
+  for (const a of [...list].sort((x, y) => (x.startAt ?? Infinity) - (y.startAt ?? Infinity) || x.at - y.at)) {
+    const home = groups.find((g) => (a.startAt === undefined ? g.every((b) => same(a, b)) : g.some((b) => same(a, b))));
+    if (home) home.push(a); else groups.push([a]);
+  }
+  return groups;
+}
+const SHORT_RIDE_SEC = 15 * 60;
+/** Getting from one place to another: a bike ride under 15 minutes that only the watch recorded. One the person logged is a ride. */
+export const gettingAbout = (practice: Activity[]) => practice.every((a) => a.type === 'cycle' && byWatch(a) && a.durationSec !== undefined && a.durationSec < SHORT_RIDE_SEC);
+
+/** The record that looks like the same practice as this one (`sameTime`). Never merge on this alone: ask, then `addToActivity`. */
+export function samePractice(records: AnyRecord[], a: Activity): Activity | undefined {
+  const dayStart = settingsIn(records)?.dayStartHour ?? 0, day = dayOfRecord(a, dayStart);
+  return records.filter((b): b is Activity => b.kind === 'activity' && !b.deleted && b.id !== a.id && b.type === a.type && dayOfRecord(b, dayStart) === day && sameTime(a, b))
+    .sort((x, y) => Math.abs((x.startAt ?? x.at) - (a.startAt ?? a.at)) - Math.abs((y.startAt ?? y.at) - (a.startAt ?? a.at)))[0];
 }

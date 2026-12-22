@@ -97,7 +97,8 @@ export function endAfter(s: Session, sec: number): { endedAt: number; pausedMs: 
 }
 /** Where a workout really ended: its last ticked set; with none, the last sign of him. */
 export const lastSetAt = (records: AnyRecord[], s: Session) => {
-  const at = tickedAt(records, s.id);
+  // in a workout that is over, only the ticks inside it
+  const at = tickedAt(records, s.id).filter((t) => s.endedAt === undefined || (t <= s.endedAt && t >= (s.startedAt ?? 0)));
   return at.length ? Math.max(s.startedAt ?? 0, ...at) : lastSign(records, s);
 };
 /** Finish a workout at its last ticked set instead of now, so a night on the kitchen table isn't training. */

@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import type { Engine } from '../../src/engine/engine';
-import type { AnyRecord, Plan, Routine, Session, WorkSet } from '../../src/engine/model';
+import type { AnyRecord, Plan, Routine, Session, Settings, WorkSet } from '../../src/engine/model';
 import type { NewRecord, Op } from '../../src/engine/plan';
 import {
   addExercise, exerciseInfo, lastTime, moveExercise, newBest, nextSet, performances, performancesByExercise, priorFor, removeExercise, routineFor, routineList,
@@ -97,6 +97,21 @@ describe('progression (ported from old Aven suggestProgression)', () => {
     const g = await gym();
     for (const r of [9, 9, 8, 9]) await g.workout({ ex: { 'bench-press': [[80, r]] } });
     expect(suggest(bench(), performances(g.all(), 'bench-press'), { min: 8, max: 12 }).kind).toBe('stalled');
+  });
+
+  it('set 1 standing still while the later sets grow is not stalled', async () => {
+    const g = await gym();
+    for (const r of [6, 7, 8, 9]) await g.workout({ ex: { 'bench-press': [[80, 9], [80, r]] } });
+    expect(suggest(bench(), performances(g.all(), 'bench-press'), { min: 6, max: 12 }).kind).toBe('add-reps');
+  });
+
+  it('their own weight jump for an exercise is used in place of the standard one', async () => {
+    const g = await gym();
+    await g.workout({ ex: { 'bench-press': [[80, 12]] } });
+    const next = (id: string, kg?: number) => suggest(exerciseInfo(id, kg ? [{ kind: 'settings', id: 'settings', weightSteps: { 'bench-press': kg } } as unknown as Settings] : []), performances(g.all(), 'bench-press'), { min: 8, max: 12 }).sets[0].kg;
+    expect(next('bench-press')).toBe(82.5);
+    expect(next('bench-press', 1.25)).toBe(81.25);
+    expect(next('back-squat', 1.25)).toBe(82.5);
   });
 
   it('first time: the rep range only', () => {

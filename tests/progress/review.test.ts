@@ -83,7 +83,11 @@ describe('what to work on', () => {
     l.settings({ targets: { protein: 150 } });
     for (let i = 0; i < 5; i++) eat(l, plus(MON, i), 100, false);
     expect(foodWeek(l.read(), MON)).toMatchObject({ daysLogged: 5, daysComplete: 0, proteinDays: { hit: 0, missed: 0, unknown: 7 } });
-    expect(kinds(l, MON)).toEqual(['logFood']);
+    // food on most days: nobody knows it wasn't everything, so there is nothing to ask for (Omar's own weeks, 22 Dec)
+    expect(kinds(l, MON)).toEqual([]);
+    const few = new Log(plus(w(0), 6));
+    for (let i = 0; i < 3; i++) eat(few, plus(MON, i), 100, false);
+    expect(kinds(few, MON)).toEqual(['logFood']);
     const whole = new Log(plus(w(0), 6));
     whole.settings({ targets: { protein: 150 } });
     for (let i = 0; i < 5; i++) eat(whole, plus(MON, i), i ? 100 : 148);
@@ -141,10 +145,17 @@ describe('did it happen?', () => {
     expect(didItHappen(sport.read(), { week: MON, kind: 'muscle', muscle: 'chest', target: 6 })).toEqual({ outcome: 'notLogged' });
   });
 
-  it('with nothing picked, last week is held against what the week before it called for', () => {
+  it('with nothing picked, last week is held against nothing', () => {
     const l = new Log(plus(w(6), 6));
     steady(l, 7);
-    expect(weekResults(l.read(), w(6))).toEqual([{ focus: { week: w(6), kind: 'keep', target: 2 }, outcome: 'yes', now: 2, chosen: false }]);
+    expect(weekResults(l.read(), w(6))).toEqual([]);
+  });
+  it('"log everything you eat": yes only when marked, no only when days are empty, else nobody knows', () => {
+    const focus: WeekFocus = { week: MON, kind: 'logFood', target: 4 };
+    const after = (marked: number, logged: number) => { const l = new Log(plus(w(1), 6)); for (let i = 0; i < logged; i++) eat(l, plus(MON, i), 100, i < marked); return didItHappen(l.read(), focus); };
+    expect(after(0, 7)).toEqual({ outcome: 'unknown', now: 7 });
+    expect(after(4, 7)).toEqual({ outcome: 'yes', now: 7 });
+    expect(after(0, 2)).toEqual({ outcome: 'no', now: 2 });
   });
 });
 
@@ -158,7 +169,7 @@ describe('picking what to work on', () => {
     const beat: WeekFocus = { week: w(1), kind: 'beat', exerciseId: 'bench-press', target: 1 }, keep: WeekFocus = { week: w(1), kind: 'keep', target: 2 };
     await e.commit(pickFocus(t(), w(1), [{ focus: beat, text: 'Beat your best set in Bench press' }, { focus: keep, text: 'Keep going' }], 'x'));
     c.tick(86_400_000);
-    expect(weekResults(t(), w(1)).map((r) => [r.focus.kind, r.outcome, r.chosen])).toEqual([['beat', 'running', true], ['keep', 'running', true]]);
+    expect(weekResults(t(), w(1)).map((r) => [r.focus.kind, r.outcome, r.text])).toEqual([['beat', 'running', 'Beat your best set in Bench press'], ['keep', 'running', 'Keep going']]);
     const goal: WeekFocus = { week: w(1), kind: 'protein', target: 150 };
     await e.commit(pickFocus(t(), w(1), [{ focus: goal, text: '150 g' }], 'x'));
     await e.commit(pickFocus(t(), w(1), [{ focus: { ...goal, target: 120 }, text: '120 g' }], 'x'));

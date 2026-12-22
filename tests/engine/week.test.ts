@@ -86,6 +86,25 @@ describe('reading the week', () => {
     await w.train(WED, 'pull', false);
     expect(dayPlan(w.all(), WED, WED)).toMatchObject({ state: 'now', items: [{ state: 'now' }] });
   });
+  it('a short bike ride from the watch neither fills a rest day nor does a planned one', async () => {
+    const w = await week(SAT);
+    const ride = (id: string, o: object) => w.e.commit({ type: 't', label: 't', ops: [{ op: 'create', record: { id, kind: 'activity', type: 'cycle', day: SAT, at: Date.parse(`${SAT}T08:00:00+01:00`), hcId: id, ...o } as NewRecord }] });
+    await ride('a', { durationSec: 400 });
+    expect(dayPlan(w.all(), SAT, SAT)).toMatchObject({ state: 'rest', unplanned: [] });
+    await ride('b', { durationSec: 3600, startAt: Date.parse(`${SAT}T09:00:00+01:00`) });
+    expect(dayPlan(w.all(), SAT, SAT)).toMatchObject({ state: 'done', unplanned: ['b'] });
+  });
+  it('a practice typed and recorded by the watch settles one planned practice, not two (Codex)', async () => {
+    const w = await week(SAT);
+    const t = Date.parse(`${WED}T17:00:00+01:00`);
+    const sport = (id: string, o: object) => ({ op: 'create' as const, record: { id, kind: 'activity', type: 'wrestling', day: WED, at: t, ...o } as NewRecord });
+    await w.e.commit({ type: 't', label: 't', ops: [sport('typed', {}), sport('watch', { startAt: t, durationSec: 5400, hcId: 'h1' })] });
+    // Tuesday and Thursday were planned; he went once, on Wednesday
+    expect(notLogged(w.all(), SAT).filter((i) => i.sport && i.day >= MON).map((i) => i.day)).toEqual([TUE]);
+    // two typed ones are two practices
+    await w.e.commit({ type: 't', label: 't', ops: [sport('second', {})] });
+    expect(notLogged(w.all(), SAT).filter((i) => i.sport && i.day >= MON)).toEqual([]);
+  });
   it('one done a day later is not open, and "I didn\'t train" ends the question', async () => {
     const w = await week(FRI);
     await w.train(TUE, 'push');
