@@ -17,20 +17,24 @@
 //
 // Folders: the build in AVEN_BUILD_DIR (default D:\aven2-build\signed), keys in AVEN_KEY_DIR
 // (default %USERPROFILE%\.aven2-keys). Neither is ever inside the repository. Passwords are never printed.
+// It also runs on Linux (GitHub's machines, docs/native-app.md "The build on GitHub"): the same steps, with the build
+// in ~/aven2-build/signed and Gradle's own folder unless the variables say otherwise.
 import { execFileSync, spawnSync } from 'node:child_process';
 import { createHash, randomBytes } from 'node:crypto';
-import { appendFileSync, copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { appendFileSync, copyFileSync, cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const REPO = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
-const BUILD = process.env.AVEN_BUILD_DIR || 'D:\\aven2-build\\signed';
+const WIN = process.platform === 'win32';
+const BUILD = process.env.AVEN_BUILD_DIR || (WIN ? 'D:\\aven2-build\\signed' : join(homedir(), 'aven2-build', 'signed'));
 const KEYS = process.env.AVEN_KEY_DIR || join(homedir(), '.aven2-keys');
 const SDK = process.env.ANDROID_HOME || join(process.env.LOCALAPPDATA || '', 'Android', 'Sdk');
 const BUILD_TOOLS = join(SDK, 'build-tools', '37.0.0');
-const ADB = join(SDK, 'platform-tools', 'adb.exe');
-const GRADLE_HOME = process.env.GRADLE_USER_HOME || 'D:\\aven2-build\\gradle-home';
+const ADB = join(SDK, 'platform-tools', WIN ? 'adb.exe' : 'adb');
+const GRADLE_HOME = process.env.GRADLE_USER_HOME || (WIN ? 'D:\\aven2-build\\gradle-home' : join(homedir(), '.gradle'));
+const AAPT2 = join(BUILD_TOOLS, WIN ? 'aapt2.exe' : 'aapt2');
 // What the app shares with the rest of the repo, in the same folder layout (the same list as run.bat).
 const SOURCES = ['src/native', 'src/motion', 'src/engine', 'src/coach', 'src/food', 'src/home', 'src/contracts'];
 // The public key in the React Native template that Expo's prebuild signs release builds with today.
@@ -130,9 +134,22 @@ rmSync(join(fresh, 'source.tar'));
 // (both rebuilt below when needed). robocopy exits 0-7 when it worked, 8 and up on failure.
 // The generated project is excluded by its full path: excluding every folder named "android" also dropped the core
 // module's own android folder (src/native/modules/aven-core/android).
-const mirror = spawnSync('robocopy', [join(fresh, 'src'), join(BUILD, 'src'), '/mir', '/xd', 'node_modules', join(BUILD, 'src', 'native', 'android'), join(BUILD, 'src', 'native', '.expo'), '/njh', '/njs', '/nfl', '/ndl', '/np'], { encoding: 'utf8' });
-if (mirror.status === null || mirror.status >= 8) fail(`Copying the source failed (robocopy ${mirror.status}).
+if (WIN) {
+  const mirror = spawnSync('robocopy', [join(fresh, 'src'), join(BUILD, 'src'), '/mir', '/xd', 'node_modules', join(BUILD, 'src', 'native', 'android'), join(BUILD, 'src', 'native', '.expo'), '/njh', '/njs', '/nfl', '/ndl', '/np'], { encoding: 'utf8' });
+  if (mirror.status === null || mirror.status >= 8) fail(`Copying the source failed (robocopy ${mirror.status}).
 ${mirror.stdout}`);
+} else {
+  const kept = ['node_modules', 'android', '.expo'].map((d) => join(BUILD, 'src', 'native', d));
+  const clear = (dir) => {
+    if (!existsSync(dir)) return;
+    for (const f of readdirSync(dir).map((n) => join(dir, n))) {
+      if (f === join(BUILD, 'src', 'native')) clear(f);
+      else if (!kept.includes(f)) rmSync(f, { recursive: true, force: true });
+    }
+  };
+  clear(join(BUILD, 'src'));
+  cpSync(join(fresh, 'src'), join(BUILD, 'src'), { recursive: true });
+}
 rmSync(fresh, { recursive: true, force: true });
 const app = join(BUILD, 'src', 'native');
 const lock = readFileSync(join(app, 'package-lock.json'));
@@ -194,13 +211,13 @@ if (testDoor) appendFileSync(join(android, 'gradle.properties'), '\n# Test build
 say(`Building the release app and running the workout core's rule tests (Gradle)${testDoor ? ', with the test door' : ''}...`);
 // Four workers: with every core busy, Skia's C++ ran the PC out of memory beside the emulators (6 Dec).
 // No daemon: a daemon left running holds files in node_modules open, and other threads share the Gradle cache.
-run(join(android, 'gradlew.bat'), ['--console=plain', '-q', '--no-daemon', '--max-workers=4', `-PreactNativeArchitectures=${abi}`, ':app:assembleRelease', ...(hasCore ? [':aven-core:testDebugUnitTest'] : [])],
-  { cwd: android, shell: true, what: 'Gradle build', env: { GRADLE_USER_HOME: GRADLE_HOME, EXPO_PUBLIC_AVEN_PROOF: proof ? '1' : '0' } });
+run(join(android, WIN ? 'gradlew.bat' : 'gradlew'), [...(WIN ? [] : ['--init-script', join(REPO, 'tools', 'native-app', 'mirror.init.gradle')]), '--console=plain', '-q', '--no-daemon', '--max-workers=4', `-PreactNativeArchitectures=${abi}`, ':app:assembleRelease', ...(hasCore ? [':aven-core:testDebugUnitTest'] : [])],
+  { cwd: android, shell: WIN, what: 'Gradle build', env: { GRADLE_USER_HOME: GRADLE_HOME, EXPO_PUBLIC_AVEN_PROOF: proof ? '1' : '0' } });
 const builtApk = join(android, 'app', 'build', 'outputs', 'apk', 'release', 'app-release.apk');
 if (!existsSync(builtApk)) fail('Gradle finished but there is no app-release.apk.');
 
 // ---- 7. verify what was built: signature, id, version, backup settings --------------------------------------
-const certs = out(join(BUILD_TOOLS, 'apksigner.bat'), ['verify', '--verbose', '--print-certs', builtApk], { shell: true, what: 'apksigner verify' });
+const certs = out(join(BUILD_TOOLS, WIN ? 'apksigner.bat' : 'apksigner'), ['verify', '--verbose', '--print-certs', builtApk], { shell: WIN, what: 'apksigner verify' });
 // apksigner names the signer by scheme ("V2 Signer: certificate ...") or as "Signer #1"; one signer is expected.
 if (!/Number of signers: 1$/m.test(certs)) fail(`Expected exactly one signer:
 ${certs}`);
@@ -210,17 +227,17 @@ const schemes = [...certs.matchAll(/Verified using (v[\d.]+) scheme \(.*?\): tru
 if (!certSha) fail(`apksigner did not report a certificate:\n${certs}`);
 let expected;
 if (profile.storeFile) {
-  const der = execFileSync('keytool', ['-exportcert', '-keystore', profile.storeFile.replaceAll('/', '\\'), '-alias', profile.keyAlias, '-storepass', profile.storePassword]);
+  const der = execFileSync('keytool', ['-exportcert', '-keystore', WIN ? profile.storeFile.replaceAll('/', '\\') : profile.storeFile, '-alias', profile.keyAlias, '-storepass', profile.storePassword]);
   expected = sha256(der);
 } else {
   expected = sha256(execFileSync('keytool', ['-exportcert', '-keystore', join(android, 'app', 'debug.keystore'), '-alias', 'androiddebugkey', '-storepass', 'android']));
 }
 if (certSha !== expected) fail(`Signed with the wrong key: ${certSha}, expected ${expected}.`);
-const badging = out(join(BUILD_TOOLS, 'aapt2.exe'), ['dump', 'badging', builtApk], { what: 'aapt2 badging' });
+const badging = out(AAPT2, ['dump', 'badging', builtApk], { what: 'aapt2 badging' });
 const pkg = badging.match(/package: name='([^']+)' versionCode='(\d+)' versionName='([^']*)'/) || [];
 if (pkg[1] !== profile.appId) fail(`The app id is ${pkg[1]}, expected ${profile.appId}.`);
 const sdkLevels = { min: (badging.match(/minSdkVersion:'(\d+)'/) || [])[1], target: (badging.match(/targetSdkVersion:'(\d+)'/) || [])[1] };
-const manifest = out(join(BUILD_TOOLS, 'aapt2.exe'), ['dump', 'xmltree', '--file', 'AndroidManifest.xml', builtApk], { what: 'aapt2 xmltree' });
+const manifest = out(AAPT2, ['dump', 'xmltree', '--file', 'AndroidManifest.xml', builtApk], { what: 'aapt2 xmltree' });
 const attr = (name) => { const m = manifest.match(new RegExp(`android:${name}\\(0x[0-9a-f]+\\)=(\\S+)`)); return m ? m[1] : null; };
 const backup = { allowBackup: attr('allowBackup'), fullBackupContent: attr('fullBackupContent'), dataExtractionRules: attr('dataExtractionRules') };
 

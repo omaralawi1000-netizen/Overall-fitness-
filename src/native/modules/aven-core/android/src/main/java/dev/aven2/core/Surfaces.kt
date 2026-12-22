@@ -23,7 +23,8 @@ import org.json.JSONObject
 object Surfaces {
   const val WORKOUT = 1
   private const val ALERT = 2
-  private const val CH_WORKOUT = "aven.workout"
+  /** Android keeps a channel as first made, so a change to it needs a new id (the first, "aven.workout", was a quiet one). */
+  const val CH_WORKOUT = "aven.workout.2"
   private const val CH_ALERT = "aven.rest-over"
   private const val CH_ALERT_ALARM = "aven.rest-over.alarm"
 
@@ -33,7 +34,12 @@ object Surfaces {
   fun channels(context: Context) {
     val nm = context.getSystemService(NotificationManager::class.java)
     if (nm.getNotificationChannel(CH_WORKOUT) == null) nm.createNotificationChannel(
-      NotificationChannel(CH_WORKOUT, "Workout", NotificationManager.IMPORTANCE_LOW).apply { setShowBadge(false); lockscreenVisibility = Notification.VISIBILITY_PUBLIC })
+      // Normal importance with no sound or buzz: Android 16 leaves every quiet (low) notification off the lock screen
+      // unless its owner has turned "show silent notifications" on, and the workout must be there.
+      NotificationChannel(CH_WORKOUT, "Workout", NotificationManager.IMPORTANCE_DEFAULT).apply {
+        setShowBadge(false); lockscreenVisibility = Notification.VISIBILITY_PUBLIC; setSound(null, null); enableVibration(false)
+      })
+    nm.deleteNotificationChannel("aven.workout")
     if (nm.getNotificationChannel(CH_ALERT) == null) nm.createNotificationChannel(
       NotificationChannel(CH_ALERT, "Rest over", NotificationManager.IMPORTANCE_HIGH).apply {
         lockscreenVisibility = Notification.VISIBILITY_PUBLIC
@@ -61,7 +67,13 @@ object Surfaces {
     WorkoutService.ensure(context, state)
   }
 
-  private fun openApp(context: Context): PendingIntent? =
+  /** Ask for a Live Update. Android has this from 16's December 2025 update (36.1); on the first 16 the call isn't there
+   *  and would crash the core. */
+  fun promote(b: Notification.Builder) {
+    if (Build.VERSION.SDK_INT >= 36 && Build.VERSION.SDK_INT_FULL >= Build.VERSION_CODES_FULL.BAKLAVA_1) b.setRequestPromotedOngoing(true)
+  }
+
+  fun openApp(context: Context): PendingIntent? =
     context.packageManager.getLaunchIntentForPackage(context.packageName)?.let { PendingIntent.getActivity(context, 0, it, PendingIntent.FLAG_IMMUTABLE) }
 
   /**
@@ -123,7 +135,7 @@ object Surfaces {
       b.addAction(button(context, state, "add30", "+30"))
       b.addAction(button(context, state, "skip", "Skip"))
     }
-    if (Build.VERSION.SDK_INT >= 36) b.setRequestPromotedOngoing(true)
+    promote(b)
     return b.build()
   }
 
