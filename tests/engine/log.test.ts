@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vitest';
 import type { Engine } from '../../src/engine/engine';
 import { fixMeasurement, fixWater, fixWeight, logMeasurements, logWater, logWeight, removeEntry, type LogCtx, type Logged } from '../../src/engine/log';
 import { activityWords, addToActivity, fixActivity, logActivity, logPractice, plannedPractices, samePractice } from '../../src/engine/logActivity';
-import type { Activity, Bodyweight, Measurement, Water } from '../../src/engine/model';
+import { logWorkout } from '../../src/engine/logWorkout';
+import { move } from '../../src/engine/week';
+import type { Activity, Bodyweight, Measurement, Session, Water } from '../../src/engine/model';
 import type { NewRecord } from '../../src/engine/plan';
 import { momentOn, placeOn, resolveWhen } from '../../src/engine/when';
 import { recordedWeighIns, latestWeighIn } from '../../src/engine/bodyweight';
@@ -272,6 +274,23 @@ describe('sport', () => {
     expect(get<Activity>(e, mine.id)).toMatchObject({ rounds: 6 });
     expect(get<Activity>(e, mine.id).deleted).toBeUndefined();
     expect(get<Activity>(e, 'w1').rounds).toBeUndefined();
+  });
+  it('the practices of a day are the moved ones, not the usual week’s', async () => {
+    const { e } = await at();
+    await e.commit({ type: 't', label: 't', ops: [{ op: 'create', record: { id: 'plan', kind: 'plan', mode: 'weekly', weekly: {}, rotation: { order: [], pointer: 0, perWeek: 3 }, overrides: [], cleared: [], activities: { 2: ['wrestling'] } } as unknown as NewRecord }] });
+    const m = move(e.allRecords(), { today: '2026-12-21', day: '2026-12-22', key: 'sport:wrestling', to: '2026-12-23', scope: 'once' });
+    if (!m.ok) throw new Error(m.why);
+    await e.commit({ type: m.type, label: m.label, ops: m.ops });
+    expect(plannedPractices(e.allRecords(), '2026-12-22')).toEqual([]);
+    const [p] = plannedPractices(e.allRecords(), '2026-12-23');
+    const s = await save(e, logPractice(ctx(e, ms('2026-12-23T20:00:00+01:00')), p.id));
+    expect(plannedPractices(e.allRecords(), '2026-12-23')[0].loggedId).toBe(s.id);
+  });
+  it('a workout logged from a one-day version counts for the routine it came from', async () => {
+    const { e } = await at();
+    await e.commit({ type: 't', label: 't', ops: [{ op: 'create', record: { id: 'copy', kind: 'routine', name: 'Push', items: [], basedOn: 'push', oneOff: '2026-12-21' } as unknown as NewRecord }] });
+    const s = await save(e, logWorkout(ctx(e, NOW), { routineId: 'copy' }));
+    expect(get<Session>(e, s.id).routineId).toBe('push');
   });
   it('one tap logs the practice the home shows', async () => {
     const { e } = await at();
