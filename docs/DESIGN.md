@@ -188,6 +188,17 @@ for the home.
 11. **Every page is drawn over the cloud spill at noon (nearly white) and the dunes or the forest at night (darkest)**
     before he sees it, and measured with `kit/check.cjs`.
 
+**Before Omar sees any screen** (his words, 22 Dec 15:16: "it should be on every scene. There's like 13 scenes ... Make sure to always, think of everything."). Look with your eyes first, measure after: a night sheet passed every measurement and still looked like solid navy to him.
+1. Every place, every light: all 13, morning, noon, sunset, night and bad weather, side by side. The place shines through the glass, and it is beautiful, not only readable. Name the weakest one.
+2. Every kind of day: empty, messy, very full, over a goal, something not logged, sick, a friend's first day.
+3. Every word is true at that moment, the numbers add up, and they match the other screens.
+4. Long Danish words, big numbers, a number with a dot (the dot stays above the land), larger phone text.
+5. One finish: no line icon next to real pictures. The same thing has the same icon and colour everywhere.
+6. Nothing jumps: title, number, sheet and bars stand where the other screens have them.
+7. Scrolled to the end, too.
+8. A normal person gets it in five seconds, and only things you can tap look tappable.
+9. Nothing is called smooth before it has run on a phone.
+
 ## 1. The idea
 His place is the screen. On the home, one story at a time is told by at most three things: a line at the top left (the
 why), one number standing in the place behind the skyline, and one pill at the bottom (the thing to do). Each comes only
