@@ -73,39 +73,42 @@ the red for taking something away are still the workout's own placeholders.
   estimate), each exercise's best set in its own measure (a run's km and time, a hold's seconds).
 
 ## When the phone is locked (22 Dec 2026)
-The rest's end is said by the phone, not by the app's screen, so it comes with the phone locked, in another app or with
-Aven swiped away. **The saved workout stays the one truth.** Every time it changes, the app tells the phone which rest is
-running (`src/engine/phoneRest.ts` works out what to tell, `data/restAlert.ts` tells it, `modules/aven-core` `Rest.kt` waits and
-rings). The phone only waits for that end time and rings: it writes nothing into the workout, so the two can't disagree.
+The open workout is on the lock screen, and can be done from there: **Done**, **+30** and **Skip** during a rest, **Done**
+between rests, **Resume** when it is paused. It works with Aven closed, because the phone's own part of Aven (the core,
+`src/native/modules/aven-core`) runs beside the app and saves the tap itself. Aven puts it into history as soon as it runs.
+Who saves what, and why a set can't be lost or counted twice: `docs/contracts.md`, "Who saves what".
 
 | What happens | What the phone does |
 |---|---|
-| A set with a rest after it is ticked | A countdown with the next set on the lock screen, and an exact alarm at the end |
-| −15 or +15 | The same rest gets a new alarm, then the old one is cancelled. −15 with less than that left ends it: the tone |
-| Skip, unticking the set that started it, pause, finish, throw away | The alarm and the countdown go; nothing rings. Undo and Resume bring back what is left |
-| The next set is ticked early | Its rest replaces the one running |
-| Rest over, phone locked or another app open | "Rest over" with the next set, a tone and a long buzz. It counts up, goes when he is back in Aven, and after three minutes by itself |
+| A workout is open | Its name, the next exercise, "Set 2 · 80 kg × 8". The numbers are the ones a tick in Aven would log |
+| Done on the lock screen | That set is saved with the numbers shown and its rest starts. Two quick taps log one set: the second belongs to a set that is already done |
+| The next set has no numbers yet | No Done, but "Open Aven": a set is never logged with a guess |
+| +30, Skip | The rest gets longer, or ends. The old alarm goes, nothing rings twice |
+| Anything changed in Aven (tick, untick, −15, swap, add, delete, move, pause, Undo, finish) | The lock screen follows at once. A button drawn before the change does nothing any more |
+| The same set done in Aven and on the lock screen | One set. What was typed in Aven stays |
+| Rest over, phone locked or another app open | "Rest over" with the next set and a Done, a tone and a long buzz. It goes when the workout moves on, when he is back in Aven, or after three minutes |
 | Rest over with Aven open in front of him | The tone only; the screen already says Go and taps his finger |
-| Aven swiped away or its memory taken by Android | The alarm still comes: it lives in the phone's own process, not in the app's |
-| Force stop in the phone's settings | Android itself silences the app until he opens it. Then a rest still running is told again; one just over (20 s) rings; an older one stays quiet |
-| The phone restarts during a rest | After the first unlock the alarm is set again. Over by then: it rings only if that was under 20 seconds ago |
+| Aven swiped away, or its memory taken by Android, in the middle of a set | Everything keeps working: the workout lives in the phone's own process |
+| That process killed too | Android starts it again, or the alarm does; what was saved is all still there. The button's line, the state and the answer are saved in one step |
+| Force stop in the phone's settings | Android itself silences the app until he opens it. Then the workout is back; a rest just over (20 s) rings, an older one stays quiet |
+| The phone restarts | After the first unlock the workout is back, with its rest and its alarm |
+| The clock is set or wrong | The rest is as long as it was |
 | The alarm comes late | It still rings up to three minutes late, as long as the screen would say Go; after that never |
-| Notifications switched off | No message, but still the buzz. Android asks when a workout is open and stops asking after two noes. While they are off, a short note with "Turn on" says so, at most once each time Aven starts. Only "Rest over" switched off in the phone's settings: nothing, as he chose |
-| Vibrate | The tone still sounds, on the alarm volume (as in old Aven), and it buzzes |
-| Silent | Still buzzes. If the alarm volume lets the tone through is up to the phone |
-| Do Not Disturb | Comes through if he lets alarms through, which is Android's normal setting |
-| Music | Dips for the tone and carries on |
+| Aven is updated in the middle of a workout | The workout stays open and comes back on the lock screen |
+| No sign of him for two hours | It leaves the lock screen, nothing is closed. The next change in Aven brings it back |
+| Two workouts open (old data) | The one started last is on the lock screen |
+| Notifications switched off | No buttons and no message, but still the buzz. Android asks when a workout is open and stops asking after two noes. While they are off, a short note with "Turn on" says so, at most once each time Aven starts. Only "Rest over" switched off in the phone's settings: nothing, as he chose |
+| Vibrate, silent, Do Not Disturb, music | Vibrate: the tone still sounds, on the alarm volume (as in old Aven), and it buzzes. Silent: still buzzes; the tone is up to the phone. Do Not Disturb: comes through if he lets alarms through, Android's normal setting. Music dips for the tone and carries on |
 
-- **The sound and look are placeholders:** the phone's own notification tone, old Aven's buzz, Android's plain
-  notification. The look, the sound and buttons on it (Done, +30, Skip) are Omar's to choose.
-- **No buttons yet, on purpose.** A Done on the lock screen has to log a set with the app closed. That is the native
-  core's own job (`docs/native-app.md`, Stage 0) and comes when the workout itself moves onto the core.
+- **The look and sound are placeholders:** Android's plain notification, the phone's own notification tone, old Aven's
+  buzz. They are Omar's to choose; the words and buttons are in `Surfaces.kt` and `Words.kt`.
 - **The alarm icon** shows in the status bar during a rest, because it is a real alarm clock: the one kind that came on
   time on both his phones (`docs/native-app.md`, "The evening slot"). So the phone's "next alarm" is Aven's during a
   rest, unless his own comes sooner; a home screen that shows his next alarm must leave Aven's own out (tapping it opens Aven).
-- A change the phone could not save rings by what the screen showed, not by what the save took back. Android 9 and older
-  get no alert.
-- What is tested and what still needs the phone: `docs/native-app.md`, "Rest alerts in the real workout".
+- **Changing the weight or the reps** is not on the lock screen: Done logs what it shows. A wrong number is put right in Aven.
+- Android 9 and older get no lock-screen workout and no alert.
+- A new workout screen calls the functions in `docs/engine/LOGGING.md`, "The running workout"; the lock screen follows by itself.
+- What is tested and what still needs the phone: `docs/native-app.md`, "The workout on the lock screen".
 
 ## Motion rules followed
 Gestures follow the finger, carry its speed and settle on a spring (`src/motion/physics.ts`: projection, rubber band).

@@ -38,7 +38,7 @@ const ADB = join(SDK, 'platform-tools', WIN ? 'adb.exe' : 'adb');
 const GRADLE_HOME = process.env.GRADLE_USER_HOME || (WIN ? 'D:\\aven2-build\\gradle-home' : join(homedir(), '.gradle'));
 const AAPT2 = join(BUILD_TOOLS, WIN ? 'aapt2.exe' : 'aapt2');
 // What the app shares with the rest of the repo, in the same folder layout (the same list as run.bat).
-const SOURCES = ['src/native', 'src/motion', 'src/engine', 'src/coach', 'src/food', 'src/home', 'src/contracts'];
+const SOURCES = ['src/native', 'src/motion', 'src/engine', 'src/coach', 'src/food', 'src/home', 'src/contracts', 'src/health', 'src/progress'];
 // The public key in the React Native template that Expo's prebuild signs release builds with today.
 const SAMPLE = { appId: 'dev.aven2.app', storeFile: null };
 

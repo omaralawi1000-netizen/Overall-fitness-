@@ -1,6 +1,6 @@
 # Logging and fixing by hand
 
-What any screen, the Coach or a widget calls to write or fix something outside the running workout. No design here.
+What any screen, the Coach or a widget calls to write or fix something, and to run a workout. No design here.
 Code: `src/engine/log.ts` (weight, water, measurements, what is on a day), `src/engine/logActivity.ts` (sport),
 `src/engine/logWorkout.ts` (workouts), `src/engine/when.ts` (the day and the time). Tests: `tests/engine/log.test.ts`,
 `tests/engine/log-workout.test.ts`.
@@ -62,7 +62,25 @@ resume. (Two hours is Claude's choice, one number in the code.) Home, the Coach 
 07:30 the next morning), any other ends now. A forgotten one with nothing ticked answers `empty`: offer to throw it away, or to say how long it was (`{ minutes: 45 }`, still one step and one Undo). An action made from records that have changed since comes back from `commit` as `failed` with nothing written: read the records again and ask once more.
 A night already saved as training: `fixWorkout(c, id, { end: 'lastSet' })`.
 
+## The running workout
+One function per tap, in `src/engine/liveWorkout.ts` (tests `tests/engine/live-workout.test.ts`), called the same way as above.
+**A new workout screen needs only these.** Nothing about the lock screen has to be called: it follows every saved change by itself.
+
+| Tap | Call |
+|---|---|
+| tick a set, as shown or with typed numbers | `doneSet(c, setId, typed?)`; `best` says it is a new best; `empty` means ask for the numbers |
+| untick; type numbers | `undoneSet(c, setId)`; `changeSet(c, setId, typed)` |
+| add a set, take one out, warm-up or working | `moreSets(c, slotId)`, `dropSet(c, setId)`, `setKind(c, setId, type)` |
+| add, swap, remove, move an exercise | `addExercise`, `swapExercise`, `removeExercise`, `moveExercise` |
+| the exercise's rest time | `restTime(c, slotId, bySec)` |
+| −15, +15, +30, Skip | `adjustRest(c, id, sec)`, `skipRest(c, id)` |
+| pause, resume, rename, throw away | `pauseWorkout`, `resumeWorkout`, `renameWorkout`, `discardWorkout` |
+| finish | `finishWorkout` in `logWorkout.ts`, as below |
+
+The workout can change by itself while a screen shows it (a Done on the lock screen), so read it from the records, never from
+what was tapped.
+
 ## Not here
-- The running workout: `workout.ts` and `training.ts`. These functions answer `open` for it.
+- `logWorkout.ts` answers `open` for a workout that is still running: use the functions above.
 - Moving a rotation on after a workout logged for a past day: that belongs to the plan.
 - A running clock for a practice. Nothing keeps one alive today; only finished practices are logged.

@@ -710,47 +710,62 @@ the core module.
   `forgetProblems()` empties the log.
 - **Not covered:** a failed Coach answer (shown on screen already), and the watch app. Not yet tried on a phone or
   emulator.
-## Rest alerts in the real workout (22 Dec 2026, no phone used)
-The phone's own timer, proven in Stage 0, now follows the workout screen's rest: how it behaves in every case is in
-`docs/workout.md`, "When the phone is locked". It is a follower, not the core taking over the workout: no journal lines, no
-buttons. The core can't be fed the screen's changes after the fact (it refuses ticks out of order and knows no pause or
-−15), and recording its lines too would log every set twice.
+## The workout on the lock screen (22 Dec 2026, no phone used)
+The real workout now runs on the core proven in Stage 0, so Done, +30 and Skip work on the lock screen. How it behaves in every
+case: `docs/workout.md`, "When the phone is locked". Who saves what: `docs/contracts.md`. It replaces the first version of the
+rest alert, which only followed the screen. This is what the plan calls Stage 1; Omar has approved Stage 0 in writing, not
+Stage 1, so it is work on a branch until he says so.
 
-**Decided:** the `clock` kind of alarm is now the default for both the core and this (the evening slot's evidence: `idle`
-came minutes late or never on the still, unplugged OnePlus). The alarm-volume sound is used, so a phone on vibrate is heard.
+**Decided:** the `clock` kind of alarm is the default (the evening slot's evidence: `idle` came minutes late or never on the
+still, unplugged OnePlus). The rest-over sounds on the alarm volume, so a phone on vibrate is heard.
 
 | | State |
 |---|---|
-| Phone side (Kotlin) | **Compiled** with the Android 17 SDK, in the real and the test-door build; the app's merged manifest holds the service. No full app file was built here |
-| Its rules (`RestRulesTest`) and its alarms, notifications and service calls on a pretend Android (`RestPhoneTest`, Robolectric) | **Tested**, 29 cases, on the computer. The rules also run on GitHub (`tools/native-ci`); `RestPhoneTest` needs the phone build: `gradlew :aven-core:testDebugUnitTest` |
-| App side (`phone-rest.test.ts`), types, the Android bundle | **Tested** |
-| Waking on time, sound, buzz, music, lock screen, Samsung's and OnePlus's own rules | **Not tested** for this code. The pieces under it are proven on both phones (the evening slot), this wiring is not |
+| The rules: TypeScript and Kotlin give the same answer | **Tested**: the hand-written cases and random runs (`core-traces.test.ts`, `RulesTest`); GitHub runs both |
+| The hand-over (`live.test.ts`) | **Tested**: 20 cases (two taps at once, a wiped core, a full phone, an update, a restart) and 100 random workouts of taps on both sides, kills and restarts on every run, 6,000 once; no set lost, doubled or unticked by itself |
+| The Android side on a pretend Android (`CorePhoneTest`, Robolectric, 28 cases): `gradlew :aven-core:testDebugUnitTest` | **Tested** on the computer: two taps, kills, restart in a rest, the clock set, late alarms, forgotten workouts, notifications off |
+| The app with it, built whole and run on an Android emulator | Runs on GitHub (`phone-build`): see `docs/PROGRESS.md` |
+| Any real phone or watch: waking on time, sound, buzz, music, Samsung's and OnePlus's own rules | **Not tested** for this code. The pieces under it are proven on both phones (the evening slot), this wiring is not |
 
-Found on the way: asking Android for a Live Update crashed the core on the first Android 16 (the call came with 36.1). Fixed
-for the core's own notification too (`Surfaces.promote`).
+**On GitHub's emulator** (`phone-build.yml`, on every push): `core-proof.mjs <emulator> s1a` does it on the locked phone with Aven
+killed: Done, +30, Skip and Done again by tapping the notification's own buttons, an old button refused, then Aven opened:
+each set in history once. After that a Done with Aven only in the background reaches history without opening it. "One ordinary
+Thursday" spends one rest of the real screen's workout locked. By hand, on any emulator: `s1b` (kills, restart), `s1c`
+(killed at each step of saving), `w1` (the watch's path), `w2` (the alert and its Done).
 
+**The phone test, in order (OnePlus, about 30 minutes, when it is free; ask before the S26).** A separate test build, never
+Aven 2 itself; remove an older test build first (Android keeps its old buzz). `adb logcat -s AvenCore` shows each line the core
+saves. Start a workout of three exercises, one of them never done before, rest 60 s. After each step, look in Aven that every
+set is there **once, with the right numbers**: that is what fails the test at once, whatever else works.
 
-**The phone test, in order (OnePlus, about 25 minutes, after the design thread is done with it; ask before the S26).** Use a
-separate test build, never Aven 2 itself, and remove an older test build first (Android keeps its old buzz): the core's logcat lines need nothing else (`adb logcat -s AvenCore`). Start a workout with a
-rest time of 60 s and write down, for each line, what was heard, felt and seen, and the log's "asked Android to alert" time
-against the rest's end.
-1. Install it plainly, without `-g` and with no permission given over adb: that is the way it reaches him. First workout:
-   Android's question appears. Say no: the note with "Turn on" shows, and leads to the setting. Turn them on.
-2. Tick a set, lock, put it in a pocket, wait. Countdown on the lock screen; tone and buzz at zero, within 1 s.
-3. Unlock into Aven: "Rest over" goes. Turn the screen on without unlocking instead: it stays.
-4. Tick, +15, lock: rings once, at the new end. Tick, −15, lock: the same. Tick, Skip, lock: silence, no countdown left.
-5. Tick set 1, then set 2 after 20 s, lock: one ring, 60 s after set 2.
-6. Tick, pause, lock for 90 s: silence. Resume, lock: rings when the rest that was left is over.
-7. Stay in Aven, screen on, through zero: the tone once, no banner, the screen says Go.
-8. Open another app during a rest: a banner with the tone.
-9. Tick, swipe Aven away in recent apps, lock: rings. The same with `adb shell am kill <app id>`.
-10. Tick, Active apps, Stop: note what happens (Samsung and OnePlus differ), then open Aven: no late ring if over 20 s.
-11. Tick with a 5 min rest, restart the phone, unlock: the countdown is back and it rings on time.
-12. Notifications off for Aven, tick, lock: a buzz only. Back on.
-13. Ringer on vibrate, then silent, then Do Not Disturb, one rest each: heard and felt as the table says.
-14. Music over headphones, then over the speaker: it dips, the tone is heard, it comes back.
-15. Still on the table, unplugged, screen off, three rests of 3 min in a row: each within 1 s.
-16. Discard the workout: nothing left in the shade, no alarm icon (`adb shell dumpsys alarm | grep rest`).
+Buttons, on the locked phone:
+1. Install it plainly, without `-g`. First workout: Android's question appears. Say no: the note with "Turn on" shows and
+   leads to the setting. Turn them on. The workout shows on the lock screen with the next set's weight and reps.
+2. Lock. **Done**, twice as fast as you can: one set, its rest starts. **+30**: half a minute more. **Skip**: the rest is gone, silence.
+3. Swipe Aven away, lock, wait a minute. **Done** again. Open Aven: the set is there.
+4. Done on the lock screen, let the rest run out: tone and buzz at zero, within 1 s. **Done** on that alert logs the next set.
+5. Go on until the exercise never done before is next: "Open Aven" instead of Done.
+6. Two taps at once: Aven open beside the notification shade, tick the set and press Done in the shade together. One set.
+
+What Aven changes, seen on the lock screen each time:
+7. Tick two sets out of order; untick one; −15; swap the exercise; add one; delete a set; move one up. Then Undo.
+8. Pause, lock for 90 s: silence. **Resume** on the lock screen: it rings when the rest that was left is over.
+9. Unlock into Aven during "Rest over": it goes. Turn the screen on without unlocking instead: it stays.
+
+The hard ones:
+10. Done, then at once `adb shell am kill <app id>` and `adb shell am crash <app id>`: the set is there, the rest rings.
+11. Active apps, Stop, in a rest: note what happens (Samsung and OnePlus differ), then open Aven: nothing lost, no late ring if over 20 s.
+12. A 5 min rest, restart the phone, unlock: workout and countdown are back, it rings on time. Done works before Aven is opened.
+13. In a rest, set the clock an hour ahead, then back to automatic: the rest is as long as it was.
+14. Install a newer test build over it in the middle of a workout: the workout is still open, on the lock screen too.
+15. Leave a workout alone for over two hours: gone from the lock screen, still open in Aven. Tick a set: it is back.
+16. Finish on the screen, and discard another: nothing left in the shade, no alarm icon (`adb shell dumpsys alarm | grep dev.aven2`).
+
+Sound and place:
+17. In Aven, screen on, through zero: the tone once, no banner. Another app open: a banner with the tone.
+18. Notifications off, one rest: a buzz only. Ringer on vibrate, then silent, then Do Not Disturb: as the table says.
+19. Music over headphones, then the speaker: it dips, the tone is heard, it comes back.
+20. Still on the table, unplugged, screen off, three rests of 3 min in a row: each within 1 s.
 
 ## Stages
 1. **Foundation (done 3 Dec, this branch).** The Expo app, the motion module with tests, `Press`, `Glass`, `Sheet`, `FrameMeter`, the placeholder screen, the double-click build.
