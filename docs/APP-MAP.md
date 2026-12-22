@@ -11,15 +11,15 @@ Made 22 Dec 2026 after Omar asked: "how is the app going to be structured, organ
 
 - **Four tabs**: Home, Train, Food, Health. The Coach button sits beside them. "You" is top right on every tab.
 - **Pages** slide over a tab. **Sheets** are for quick things and close themselves, with Undo. **The workout** covers the whole app.
-- **One pill at the bottom**, never two. Its button does the next thing. Tapping its **name** opens something else to pick, everywhere. A running workout takes it on every screen ("Resume").
+- **One pill at the bottom**, never two. Its button does the next thing. Tapping its **name** opens something else to pick, everywhere except inside the workout. A running workout takes it on every screen ("Resume").
 - **Swiping sideways on Home** moves through the day, never between tabs.
 
 ## The workout's ways in and out
 
 - In: Start on Home, in Train or on a routine (straight in, no stop on the way), the lock screen, the running pill, and opening Aven mid-workout, which opens the workout (the test build opens Home with a small bar; change that).
 - Out: pull down and it becomes the pill everywhere. Finish sits in the workout's header and goes to the summary, and from there Home flies to the next place. "Not finished yet" goes back in.
-- **The set and the rest are one screen** that changes by itself. Swap and all exercises are on it in both states. Tapping the exercise's name opens its page (how to do it, note, history); tapping the number opens the pad.
-- Sets already done can be fixed during the workout ("Done so far"), not only after.
+- **The set and the rest are one screen** that changes by itself. Only the lift, the number and Done (or Skip) are on it; the rest also has plus, minus and Undo. Tapping the number opens the pad. Tapping the lift's **name** opens one sheet: this lift first (its done sets to fix, the likeliest swap one tap away, its page with how to do it, note and history), then the others to jump to. Agreed with the workout design thread, 22 Dec.
+- **Inside the workout the whole pill is Done or Skip**, so a tired thumb can't miss. Pulling down is a gesture (and Android's back), not a button.
 - The lock screen and the watch show exactly the phone's state: the rest, or the set with Done. Skipping the rest never records a set.
 - Wrestling has its own running screen: a clock, rounds, End. What the watch recorded and what was typed become one practice.
 
@@ -58,9 +58,9 @@ So the Coach is not one more screen on this map. For every screen, `screens.js` 
 - **All sessions** (page). Everything you’ve trained, newest first. Lifting, wrestling and runs in one list.
 
 ### The workout: What do I lift next?
-- **The workout** (full screen). One screen. Lift, tap Done, and it turns into your rest by itself. Then back.
+- **The workout** (full screen). One screen: the lift, the number, Done. It turns into your rest by itself. Everything else is behind the lift’s name.
 - **Change the numbers** (sheet). The one place to change a lift’s numbers: this set, the plan, or an old session.
-- **All exercises** (sheet). The whole workout. Tap one to jump to it, or a finished one to fix its sets.
+- **This lift and the rest** (sheet). Tap the lift’s name. This lift first: swap it, fix a set, see how to do it. The others are below, one tap to jump.
 - **Finished** (full screen). One true headline. Then it flies you to the next place on Home.
 - **Practice or run** (full screen). Wrestling has no sets. So: a clock, a round button, and End. A run shows time and distance instead.
 
@@ -119,7 +119,7 @@ A normal training day; You want Legs, not Pull; The machine is taken; Mid-workou
 Claude 8.5. Not the 9 he asked for.
 
 GPT (`gpt-6.2-astra`, high), two ways:
-- **Blind, old map against new, both orders, two rounds:** new 8.7, 8.7, 8.6, 8.6; old 8.0, 7.8, 7.9, 7.5. It picked the new one every time, for a tired lifter and for less clutter. A few small points from the last round were fixed after it, unscored.
+- **Blind, old map against new, both orders, two rounds:** new 8.7, 8.7, 8.6, 8.6; old 8.0, 7.8, 7.9, 7.5. It picked the new one every time, for a tired lifter and for less clutter. A few small points from the last round were fixed after it, unscored. So was moving Swap off the set screen and behind the lift's name, which GPT had liked on the screen; it is still two taps for the likeliest swap.
 - **Hunting only for the five worst faults:** 7.3 to 7.7 over eleven reads. It finds five more each time, and most were real, so nearly all were fixed (about 40). This number barely moves because the question asks for faults.
 
 What holds it back from 9, in GPT's words and mine: whether a tired person finds the pill's name, and lands back on the right set, "cannot be settled on paper". The Coach isn't designed, and Health has never run on real watch data. Answers: shared folder `aven2/app-map-2026-12-22/` (`r4.txt` to `r11.txt`, `ab1.txt`, `ab2.txt`).
