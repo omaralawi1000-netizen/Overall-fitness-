@@ -28,7 +28,7 @@ Read this first to find anything. Then open only the file for the topic you're w
 - `docs/design-round-2026-11-01.md`: the final design round's decision (rules triaged, Coach ladder, navigation, two directions, PWA limits). Wins over the design bar.
 - `docs/keepers.md`: ideas Omar explicitly approved after prototypes (only his yes adds one).
 - `docs/DESIGN.md`: the design rules. Section 0 is the home look he loved (22 Dec) with its exact type, glass, colour and motion values; read it before drawing any screen.
-- `docs/MOTION.md`: how everything moves, for every screen: the one set of springs, what each movement does, swipes, buzz, the six moments that are Aven, and a check to run on your own screen. Read it before anything moves.
+- `docs/MOTION.md`: how everything moves, for every screen: the one set of springs, what each movement does, swipes, buzz, the five moments that are Aven, and a check to run on your own screen. Read it before anything moves.
 - `docs/taste-log.md`: every test, prototype and rejection with his reasons, in his words. Keepers = approved ideas to build from; the log = the whole history, noes included. Read it before every design round.
 - `docs/research/design-bar-2026-11-01.md`: the design bar.
 - `docs/research/taste-2026-11-01.md`: what Omar loves in old Aven (seven reviewers, two rounds) and the taste test link.
