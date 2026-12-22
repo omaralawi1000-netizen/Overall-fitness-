@@ -527,6 +527,24 @@ above the pill say where you are; a tap or a drag goes there. No cards, no score
 11. A goal date only with 4 weigh-ins over 2 weeks and a pace of 0.1 kg a week or more in the right direction.
 12. "Nothing stands out" is never written as "you're ready". No readiness number, and never advice to train lighter.
 
+**How the rest of the app hangs on it (decided 22 Dec with the app map's thread; not drawn in the sketch yet)**
+- **Ways in.** The Health tab opens the depth that has something to say today. Everything else names its depth: Home's sleep number
+  always opens last night, "Weigh in" in You opens Weight with the ruler out and goes back to You after Save. Only Home dives; from any
+  other page you arrive at the depth itself, without passing the others.
+- **From the weekly review** it opens on that week: Night on the week's last recorded night, Weight with that week lit on the trend.
+  The top left names the week, the pill's button goes back to the review. A week without a record gets no link. Nights go back as far
+  as there are records (the sketch stops at nine).
+- **Fixing old records** sits behind the pill's name, as everywhere in the app. On Night: this night's times, delete it, add a night, then
+  all nights. On Weight: all weigh-ins, newest first; a tap opens the same ruler on that day, with Delete. Always with Undo. A record
+  that was deleted stays away when the watch syncs again.
+- **Waist and photos** are rows in Weight's sheet, first as "Add waist or a photo". Each opens its own page: the big number never turns
+  from kilos into centimetres. Those pages are not designed.
+- **The watch** lives in the list behind the top left: turn it on, what came last of each kind, and "Never came" for a kind that never
+  did, which opens Samsung Health's sharing setting. Late and never are different words.
+- **No watch.** A depth with nothing in it isn't there: Night needs one night (measured or typed), Heart needs seven, Weight is always
+  there. With only Weight, Health goes straight to it, the three words are gone and the top left says "Connect your watch". A night can
+  still be typed from that list. After two weeks without any night, the tab opens on Weight and Night waits above it.
+
 **Touch and motion**
 - White button: it does something. Quiet button: it only shows, hides, goes back or undoes.
 - One dive carries everything. The home's number sets behind the land before Health's rises. Every movement can be caught by a
