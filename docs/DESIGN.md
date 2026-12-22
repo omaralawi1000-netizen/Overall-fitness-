@@ -523,10 +523,31 @@ Codex looked at it, sent 21:51. The strip is Claude's and Codex's pick, Gemini w
   and how hard, 1 to 10; the next morning one tap: fresh, a bit tired, very tired. Skipping is fine and never counts as easy or fresh. Half an hour is
   better than right away, and it holds up less well for grappling than for striking ([combat sports, a conference paper](https://www.atlantis-press.com/article/125991672.pdf));
   10 minutes gave the same answer in eight boxers ([JSSM 2014](https://jssm.org/jssm-13-59.xml-Fulltext)). `Activity.intensity` is 1 to 3 today: it needs 1 to 10, and a place for the tiredness.
-- **Proposed to him 22 Dec 23:00, not agreed, nothing drawn:** sort Health by time (today, this week, over time); Sleep as a fixed wide widget with seven nights
-  (GPT Astra: the big number is enough); "Your week" out, since Train has the training; one plus at the top for weight, sleep and practice; calmer light behind
-  charts; widget charts on one line; "2 practices" instead of two figures; a missing night named under its day, not in the chart.
 - Idea, not drawn (Codex and Gemini): one mark in the day for sick, sore or away, so an odd week explains itself on every page.
+
+**Sorted by time (drawn 22 Dec, sent 23:23, NO VERDICT YET; where it differs from "The overview" below, this is the newer one)**
+Pictures and source: `aven2/health-by-time-2026-12-22/`. The first look at other apps he asked for (23:02):
+- Everyone puts a short summary first and slow things elsewhere: Apple's new Health has Insights and a separate Longevity tab
+  ([MacRumors](https://macrumors.com/guide/ios-27-health-app-new-features)); Oura shows today's scores and one highlight that changes with the hour
+  ([Oura](https://ouraring.com/blog/new-oura-app-experience/)); Samsung an Energy Score with tips
+  ([Samsung](https://news.samsung.com/us/samsung-health-app-evolves-with-ai-powered-proactive-intelligence-to-help-users-stay-ahead-of-their-health/)).
+  Google's long Coach texts were hated and are being cut, with more numbers in view ([PhoneArena](https://www.phonearena.com/news/google-scrambles-to-fix-google-health-launch-issues-after-fitbit-users-revolt_id180685)).
+- Most lead with a score. Aven doesn't: the watch misses nights. It says it in words ("A good night, an hour more than usual").
+The screen, top to bottom:
+- **The number in the place is what you just finished, always measured:** the night in the morning, the day's steps from 18:00. A missed night: the week's
+  average from the recorded nights, and it says from how many. No watch: steps all day. Never a guess in the big type (a forecast for tonight was drawn and dropped).
+- **The Coach's sentence, then one card with one question**, gone once answered: "How tired are you?" the morning after practice, "How hard was wrestling?" after it
+  (1 to 10 in two rows, minutes filled in, one tap logs it), "When did you sleep?" after a missed night, a bedtime reminder in the evening. It replaces the floating bar.
+- **Last 7 days:** Sleep wide with seven nights and hours, then Cardio and Steps, always the same seven columns, today last. **Last 8 weeks:** Weight and Heart as
+  lines. Bars are days, lines are the long run. "Your week" is gone. Last row "All measurements".
+- **The wide widget and the big number are about the same thing,** so without a watch the wide one is Steps, Sleep says "No nights yet", and Heart isn't there.
+- **Missing** is a word under its day and an empty column, never a mark that looks like data. Only a night or practice that can be added now gets a dashed plus.
+- **One plus at the top** (the calendar is gone): Weight, Sleep, Cardio, Measurements, Photo, each with when it was last done. Weight opens on the last one, slide or type, Save.
+  A typed night opens on his usual times, counts as a guess and stays out of the average.
+- **Sports and days are asked, never built in** (his words: "this is not just for me"). The app asks after a sport at the end of its usual time.
+- Cardio without heart rate: sessions with "8 of 10" and how tired next day, then what that adds up to ("The hardest ones leave you very tired, after 3 of 4").
+  Heart: 8 weeks on nights without wrestling, then the 14 nights with practice marked. No advice to train lighter.
+- Open: gym days under the nights (GPT asked for them all six times; Claude left them to Train), and an evening nudge to charge the watch after two missed nights in a row (not drawn).
 
 **The overview**
 - **Last night's sleep stands in the place** ("7 40, min asleep last night"); a tap opens Sleep. No night recorded: the number the Coach talks about

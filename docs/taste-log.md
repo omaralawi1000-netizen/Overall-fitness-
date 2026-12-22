@@ -75,6 +75,11 @@ Asked whether design threads should keep using it, Omar said: "No, delete that."
 
 ## Entries
 
+### 22 Dec 2026: Health sorted by time (still pictures): SENT 23:23, NO VERDICT YET
+His words at 23:02, before it: "Remember, this is not just for me, for the app. I'm gonna try it for my friends." First thing in the morning: "Maybe a summary is something ... search what other apps are doing. It's usually a summary, I think, and how good it is." Missed nights: "it's probably charging". Weight: "I type in myself". And: "make sure to use logic and make sense of everything", "bring up the organization. You know what to do."
+Read as: go ahead with new pictures of the six changes of 22:59. He can still stop it.
+Scores: GPT Astra blind, both orders, 7.9 and 8.3 against 7.0 and 7.1 for the screen of 21:00 he called good. Claude 8.3. Weakest: Heart and Weight need a swipe now, and gym days are no longer beside the nights.
+
 ### 22 Dec 2026: Health, 22:55: "ATTENTION TO DETAIL AND ORGANIZATION"
 "I do not wear my watch when I wrestle ... If you remind me to input how much I've wrestled and how hard it was and how much fatigue I'm feeling maybe the day after ... I said health, yes, can look better, but it's mostly attention to detail and organization. And I'm trying to push you to find more ways to make it better ... please keep asking me questions."
 Answer 23:00: a list of six changes to talk through (`docs/DESIGN.md` 10.1, "Proposed"), nothing redrawn. Claude's score then: look 8.5, organization 7.
