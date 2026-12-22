@@ -10,8 +10,8 @@ On the clips he hearted: "Take it with a grain of salt ... Some of the animation
 **Status.** The moving home is the only motion he has said he loves. The numbers here are Claude's, taken from that home
 and from Apple's rules. The formulas and the opening, catching, swiping and
 number moves pass in a browser at both sizes (section 7). Omar felt the four moves of `touch/` on his own phone on 22 Dec:
-"Very good, very good. It needs still a lot of polish." His next words became rules 7 and 11. On the OnePlus they ran at 60; the
-version with the new landings has not been felt or measured yet.
+"Very good, very good. It needs still a lot of polish." His next words became rules 7 and 11. The version with the new landings
+ran at 60 on the OnePlus, throws and late catches too; he has not judged it yet.
 
 ## 1. The rules
 1. **Answer the finger at once.** Something shows on touch down, on the next frame. The action happens on lift.
@@ -62,7 +62,8 @@ Response = how quick it feels, in seconds. Damping 1 = no overshoot. Mass is alw
 - Finger down: small buttons shrink to .955, tiles to about .98, rows only light up.
 - On lift the page is drawn exactly on top of the tile (same place, size, corners, colour) and the tile hides in that same
   frame. One value from 0 to 1 drives everything.
-- It gets wide first (done by about half way), then tall. That keeps the outline clean.
+- **All four edges run on the same value,** so it is one movement. Wide first and then tall felt to him like "two different movements,
+  like to the side then up" (Home, 22 Dec). Draw the growing tile as its own sheet above its neighbours; they fade out in the first third.
 - What both have (number, picture, bars, line) travels across. Other old text is gone by 25 %. New text comes between
   35 % and 80 %, so the card is never empty: something he knows is always on its way.
 - New text hangs from the thing that travels and moves with it. If it stands still and waits, the number runs over it.
@@ -71,11 +72,11 @@ Response = how quick it feels, in seconds. Damping 1 = no overshoot. Mass is alw
 
 **Tap a plain text row or a setting:** the page slides in from the right and goes back to the right. Same two springs.
 
-**Glass that splits (a small menu out of a round button).** One value from 0 to 1, spring .74 / 1 open and .46 / 1 back.
+**Glass that splits (a small menu out of a round button).** One value from 0 to 1, spring .62 / 1 open and .44 / 1 back.
 To 0.56 a drop rises out of the button and a neck holds them together, thinner and thinner. At 0.56 it lets go: both halves
-get a small jolt (.42 / .42, a few px) and one buzz of 5. From 0.5 the drop opens, wide first, then tall. The rows come from
-the button's side, one by one, from 0.66. The glass is clear while it moves and frosts as it lands. Back is the same film
-backwards. Only for a round button that opens a short menu; never for a page.
+get a small jolt (.42 / .42, a few px) and one buzz of 5. From 0.5 the drop opens to all sides at once. The rows come from
+the button's side, one by one, from 0.66. The glass is clear while it moves and frosts as it lands. Closed with a tap, back is the same film
+backwards. Thrown down, it gets narrow and falls into the button as one piece, and the button takes the bounce. Only for a round button that opens a short menu; never for a page.
 
 **Sheet:** comes from the bottom, or out of the button that opened it. It follows a finger down 1:1 from anywhere that
 isn't scrolling. A list longer than its sheet scrolls first and then takes the sheet along in the same pull. Pulled past its top it gives a little (rubber band, section 4).
@@ -186,6 +187,8 @@ keeps its own code and only takes the numbers.
   second after a flick (seen on our own phones). In a list, a sideways swipe uses `pan-y pinch-zoom` instead. More phone facts: `aven2/shared-speed-2026-12-22/FIXES-22-DEC.md` in the shared folder.
 - In a shader, read a picture with `textureLod` when it happens inside an `if` or a loop. With plain `texture` the OnePlus drew thin white
   boxes around every digit; a normal computer shows nothing wrong.
+- Never a list of single floats (`uniform float a[12]`) read inside a loop: on the OnePlus the values came back far too big. Use a list of
+  `vec4` and read `.x`. Both faults only show on the phone, so look at a sharp screenshot from the OnePlus, not only at the numbers.
 - Never cut a spring off at 0 or 1 to hide the overshoot. Either let it pass, or hand the speed on (section 3, landing).
 - A label that changes twice quickly must end on the last word: remember what it should say, not only what it says now.
 - A spring may switch something off only when it has really stopped, or the last frame jumps.
