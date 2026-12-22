@@ -61,7 +61,9 @@ function ask(action, file, extra = {}) {
     const t = sh(`cat ${proofDir()}/result.json 2>/dev/null`);
     if (t.startsWith('{')) { const r = JSON.parse(t); if (r.id === id) return r; }
   }
-  throw new Error(`no answer to ${action} ${file}`);
+  // what the phone was doing instead: a picture, the page in front, and what Android holds against the app
+  writeFileSync(join(RUN, `no-answer-${file || action}.png`), spawnSync(ADB, ['-s', serial, 'exec-out', 'screencap -p'], { maxBuffer: 64 << 20 }).stdout);
+  throw new Error(`no answer to ${action} ${file}. Aven: ${appPid() || 'not running'}. In front: ${sh('dumpsys activity activities | grep -m1 -i resumed')}. Held against it: ${crashes().join(' | ') || 'nothing'}`);
 }
 function cleanInstall(file = apk) {
   if (!file || !existsSync(file)) throw new Error(`No build at ${file}.`);
@@ -309,6 +311,8 @@ function phoneReady() {
   for (let i = 0; i < 180 && sh('getprop sys.boot_completed') !== '1'; i++) sleep(1000);
   if (sh('whoami') !== 'root') { adb('root'); sleep(3000); adb('wait-for-device'); }
   sh('settings put global hide_error_dialogs 1'); // "Pixel Launcher isn't responding" would lie over Aven; Aven's own crashes are read from the log
+  // Android's own start-up work first: on GitHub's machine it leaves no room for an app for a minute or so
+  for (let i = 0; i < 40 && Number(sh('cat /proc/loadavg').split(' ')[0]) > 6; i++) sleep(3000);
   sh('input keyevent KEYCODE_WAKEUP');
   sh('wm dismiss-keyguard');
 }
@@ -516,7 +520,16 @@ function toTabs(tab) {
   }
   tap(tab);
 }
-const setClock = (iso) => { sh('settings put global auto_time 0'); sh('cmd alarm set-timezone Europe/Copenhagen'); sh(`cmd alarm set-time ${Date.parse(iso)}`); };
+/** The phone's clock. Looked at again after a while: a phone just started can still take the time from the network. */
+function setClock(iso) {
+  const off = () => Math.abs(Number(sh('date +%s')) - Date.parse(iso) / 1000) > 60;
+  for (let i = 0; i < 5; i++) {
+    sh('settings put global auto_time 0'); sh('cmd alarm set-timezone Europe/Copenhagen'); sh(`cmd alarm set-time ${Date.parse(iso)}`);
+    sleep(4000);
+    if (!off()) return;
+  }
+  throw new Error(`the phone's clock can't be set: it says ${sh('date')}`);
+}
 const dayFile = (name) => { const o = ask('out', `${name}.json`); if (!o.ok) throw new Error(`no copy: ${JSON.stringify(o)}`); return read(pull(`${name}.json`, join(RUN, `${name}.json`))); };
 const live = (f, kind) => f.records.filter((r) => r.kind === kind && !r.deleted);
 const sum = (xs) => xs.reduce((a, b) => a + b, 0);
@@ -685,7 +698,8 @@ function thursday() {
   });
   step('the salmon is corrected from 180 to 150 g on its own page', () => {
     tap(/^Salmon/, { scroll: true });
-    const dial = () => nodes().find((x) => x.field && /^\d+$/.test(x.text));
+    // the page behind the sheet is listed too, and first: the amount is the first number under the sheet's own "grams"
+    const dial = () => { const all = nodes(), from = all.map((x) => x.text).lastIndexOf('grams'); return all.slice(from).find((x) => x.field && /^\d+$/.test(x.text)); };
     const first = Number(dial()?.text), density = Number(sh('wm density').match(/\d+/)?.[0] ?? 420) / 160;
     // the ruler under the number: dragged, held still, let go, and read again
     for (let i = 0; i < 6 && Number(dial().text) !== 150; i++) {

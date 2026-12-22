@@ -134,9 +134,9 @@ jobs:
             sudo dmesg | grep -iE "out of memory|oom|killed process|segfault|trap" | tail -5 || true
           done
           exit 1
-      - name: The end of each test phone's log
+      - name: Each test phone's log
         if: always()
-        run: for f in "$RUNNER_TEMP"/phone-*.log; do tail -n 4000 "$f" > "$f.txt"; done; free -m
+        run: gzip -9 "$RUNNER_TEMP"/phone-*.log; ls -l "$RUNNER_TEMP"/phone-*.gz; free -m
       - name: Keep the results (pictures, checks, log; not the app)
         if: always()
         uses: actions/upload-artifact@v4
@@ -150,6 +150,6 @@ jobs:
             ${{ runner.temp }}/aven-proofs/data-proof-*/log.txt
             ${{ runner.temp }}/aven-proofs/data-proof-*/*.png
             ${{ runner.temp }}/emulator-*.log
-            ${{ runner.temp }}/phone-*.log.txt
+            ${{ runner.temp }}/phone-*.log.gz
           retention-days: 7
           if-no-files-found: ignore
