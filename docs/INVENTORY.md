@@ -305,6 +305,14 @@ behind plain buttons that are nobody's design. A yes alone isn't enough: 2, 3, 6
     (a plate comes back as an estimate he can change), and a voice of its own. Until then there is the microphone on his
     keyboard (without internet: see 5). Claude doesn't turn speech into text, so that needs a pick: the phone's own Danish
     first, a paid one if it's poor.
+    - **Exercise swaps (Omar, 22 Dec):** "many exercises are actually good for a swap right now... it's like training the same thing", and "I can
+      just ask it, is it a good idea to swap this for this, and what should I swap it for?" So: the Coach spots exercises in the week that
+      train the same thing, answers that question with one pick and the reason, and makes the swap with one tap and Undo.
+      *There already:* a swap in a routine that keeps sets, reps and rest (`editRoutine`, `do: 'swap'`, `src/engine/routines.ts`) and one in the
+      running workout (`src/engine/liveWorkout.ts`), both with Undo; muscles and equipment per exercise; sets per muscle
+      (`src/progress/read.ts`); how each lift moves; and the Coach can look his routines up (item 7).
+      *Missing:* the kind of movement per exercise (flat, incline, fly: today two presses are both only "chest"), so code can say which ones
+      really overlap; what overlaps across the whole planned week; a list of good stand-ins; and a Coach action that swaps (it has none).
 17. **The Coach looks ahead and looks back, quietly** (Claude, eyes). One line on the home, one after a workout, one on
     Sunday. The part worth the most: every change it makes keeps its reason and what it expected, and weeks later the Coach
     compares. "You finished both shorter sessions; the sick Thursday didn't count." It says "too early" or "can't tell" when
@@ -332,6 +340,11 @@ behind plain buttons that are nobody's design. A yes alone isn't enough: 2, 3, 6
     `src/engine/starter.ts` takes the days), the sports he already does, skip for each question, and all of it again later. Old
     Aven also kept his goal, experience and equipment; the new plan forgets them, so the Coach never hears of them. Each
     permission is asked where it's first needed, not all at the start.
+    **Omar, 22 Dec:** his goal is "something the coach should ask you when you start using the app", so the Coach's talk asks for the goal
+    (stronger, bigger, leaner), the sports with their days and times, and the program he follows now.
+    *There already:* the questions (`docs/COACH.md` §6), goals as memory the Coach reads, sports with days and times in the week, routines,
+    and a starter week from the same answers. *Missing:* the talk itself, one place that saves all its answers (`onboard_profile` and
+    `set_goal` are planned, not built), and reading in a program he types or photographs instead of building it by hand.
 22. **It looks like an app** (eyes). **New:** there is no icon, launch picture, notification icon or version number yet.
 23. **Danish all the way** (Claude, then a Danish reader). The app is fixed to English and doesn't listen to the language
     setting. About 60 texts and the camera question have no Danish.
