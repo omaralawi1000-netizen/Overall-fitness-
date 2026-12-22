@@ -157,7 +157,10 @@ export function checkRecord(r: unknown): string | null {
     case 'water': if (!number(o.ml)) return 'bad water amount'; break;
     case 'bodyweight': if (!number(o.kg) || !optional(o, ['entered'], validEntered)) return 'bad bodyweight'; break;
     case 'measurement': if (!number(o.cm) || !string(o.part) || !optional(o, ['entered'], validEntered)) return 'bad measurement'; break;
-    case 'sleep': if (!number(o.start) || !number(o.end)) return 'bad sleep'; break;
+    case 'sleep':
+      if (!number(o.start) || !number(o.end) || !optional(o, ['avgHr'], number) ||
+        (o.stageList !== undefined && !(Array.isArray(o.stageList) && o.stageList.every((v) => dictionary(v) && string(v.stage) && number(v.at) && number(v.min))))) return 'bad sleep';
+      break;
     case 'healthDay':
       for (const k of ['steps', 'activeKcal', 'totalKcal', 'distanceM', 'floors', 'restHr', 'hrv', 'spo2', 'respRate', 'vo2max', 'weightKg', 'bodyFat', 'leanKg', 'bmr', 'sleepMin', 'deepMin', 'remMin', 'lightMin', 'awakeMin', 'sleepStart', 'sleepEnd'])
         if (o[k] !== undefined && !number(o[k])) return 'bad health reading';

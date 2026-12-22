@@ -37,6 +37,15 @@ Problems found:
   build on GitHub".
 - Also fixed on this branch: the exam's expired price date (main's #187, ported) and `verify-rules`, red since 14 Dec
   because Maven Central turned GitHub's machines away.
+## Session: the numbers behind sleep and recovery (22 Dec 2026, night; Opus 5.6; branch claude/project-thread-brd6wj)
+- Built `src/health/` with tests, no screens: last night, normal, week and sleep score; heart rate asleep; steps; what stands
+  out today; rest since each muscle was trained; whether short sleep shows in the lifts. Rules and studies: `docs/health.md`.
+- Decided (Claude): no readiness score, the data cannot carry one. `Sleep` records got `stageList` and `avgHr`. Training comes from
+  `readTraining` (`src/progress/read.ts`).
+- Run twice on his real backups on the PC (morning): the wrong answers from old data are fixed, results in `docs/health.md` "Honest limits".
+- Not yet: the watch sync has to save the two new fields.
+- Next: the health design draws on these; then the screens and the sync call them.
+
 ## Session: routines and the week, the logic (22 Dec 2026; Opus 5.6)
 - Omar: "think of anything we still need for the app". This is the logic under routines and the week, with no screens:
   making, copying, changing and deleting routines and own exercises; "only today" or "every time"; moving, swapping,
