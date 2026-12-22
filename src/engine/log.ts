@@ -213,6 +213,16 @@ export function restart(c: LogCtx, rec: { tz: string }, startAt: number | undefi
   return at > c.now ? no('future') : { at, day, ...(clock ? { startAt: at } : {}) };
 }
 
+/**
+ * How long it took, said afterwards. Logged on the spot, its day was the day of the tap; now that the length is known it
+ * is the day it began, just as when both are said at once: 90 minutes added to a practice logged at 00:20 is yesterday's.
+ */
+export function dayBegan(c: LogCtx, rec: AnyRecord & { durationSec?: number }, was: string, sec: number | undefined): { at: number; day: string; startAt?: undefined } | undefined {
+  if (sec === undefined || Math.abs(rec.createdAt - rec.at) >= 60_000) return undefined;
+  const day = (s = 0) => dayKeyAt(rec.at - s * 1000, rec.tz, dayStartOf(c));
+  return day(rec.durationSec) === was && day(sec) !== was ? { at: rec.at, day: day(sec) } : undefined;
+}
+
 // ── what is on a day ─────────────────────────────────────
 
 export interface DayLog { workouts: Session[]; activities: Activity[]; weighIns: Bodyweight[]; water: Water[]; measurements: Measurement[] }

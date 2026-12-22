@@ -59,7 +59,7 @@ if (r.ok) engine.run(r.action); else show(r.why); // r.field says which box
 One rule, `forgotten(records, session, now)` in `workout.ts`: two hours without a start, a ticked set, a pause or a
 resume. (Two hours is Claude's choice, one number in the code.) Home, the Coach and the lock screen should all ask it. It closes nothing by itself.
 `finishWorkout(c, id)` is what Finish should call: a forgotten workout ends at its last ticked set (16:00 to 16:50, not to
-07:30 the next morning), any other ends now. A forgotten one with nothing ticked answers `empty`: offer to throw it away, or to say how long it was (`{ minutes: 45 }`, still one step and one Undo).
+07:30 the next morning), any other ends now. A forgotten one with nothing ticked answers `empty`: offer to throw it away, or to say how long it was (`{ minutes: 45 }`, still one step and one Undo). An action made from records that have changed since comes back from `commit` as `failed` with nothing written: read the records again and ask once more.
 A night already saved as training: `fixWorkout(c, id, { end: 'lastSet' })`.
 
 ## Not here

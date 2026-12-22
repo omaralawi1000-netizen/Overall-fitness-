@@ -15,7 +15,7 @@ const at = (now = NOW) => fresh({ c: clock(now) });
 const ctx = (e: Engine, now: number, lang?: 'da'): LogCtx => ({ records: e.allRecords(), now, tz: TZ, lang });
 async function save(e: Engine, r: Logged): Promise<{ id: string; undo: string }> {
   if (!r.ok) throw new Error(`refused: ${r.why} ${r.field ?? ''}`);
-  await e.commit(r.action);
+  expect((await e.commit(r.action)).status).not.toBe('failed');
   return { id: r.id, undo: e.actions()[0].id };
 }
 const get = <T>(e: Engine, id: string) => e.allRecords().find((r) => r.id === id) as T;
@@ -260,6 +260,18 @@ describe('sport', () => {
     const night = ms('2026-12-22T00:20:00+01:00');
     const old = await save(e, logActivity(ctx(e, NOW), { type: 'wrestling', minutes: 90, when: { day: '2026-12-20' } }));
     expect(fixActivity(ctx(e, night), old.id, { when: { day: '2026-12-22' } })).toEqual({ ok: false, why: 'future' });
+  });
+  it('a merge made on an old copy never throws a correction away', async () => {
+    const { e } = await at();
+    await e.commit({ type: 't', label: 't', ops: [{ op: 'create', record: watch() }] });
+    const mine = await save(e, logActivity(ctx(e, NOW), { type: 'wrestling', rounds: 4 }));
+    const merge = addToActivity(ctx(e, NOW), 'w1', {}, mine.id);
+    await save(e, fixActivity(ctx(e, NOW), mine.id, { rounds: 6 }));
+    if (!merge.ok) throw new Error(merge.why);
+    expect((await e.commit(merge.action)).status).toBe('failed');
+    expect(get<Activity>(e, mine.id)).toMatchObject({ rounds: 6 });
+    expect(get<Activity>(e, mine.id).deleted).toBeUndefined();
+    expect(get<Activity>(e, 'w1').rounds).toBeUndefined();
   });
   it('one tap logs the practice the home shows', async () => {
     const { e } = await at();
