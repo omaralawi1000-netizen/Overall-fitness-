@@ -20,7 +20,8 @@ Problems found:
   out today; rest since each muscle was trained; whether short sleep shows in the lifts. Rules and studies: `docs/health.md`.
 - Decided (Claude): no readiness score, the data cannot carry one. `Sleep` records got `stageList` and `avgHr`. Training comes from
   `readTraining` (`src/progress/read.ts`).
-- Not yet: run on his real data; the watch sync has to save the two new fields.
+- Run on his real backups on the PC (morning): four wrong answers from old data found and fixed, not run again since.
+- Not yet: the watch sync has to save the two new fields.
 - Next: the health design draws on these; then the screens and the sync call them.
 
 ## Session: routines and the week, the logic (22 Dec 2026; Opus 5.6)

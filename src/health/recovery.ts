@@ -36,6 +36,8 @@ const PULSE_OVER = 7;
 const HRV_SHARE = 0.75;
 const BIG_WEEK = 1.5;
 const BIG_WEEK_EXTRA = 60;
+/** Under two hours a usual week is more often a log that had just begun than how somebody trains. */
+const USUAL_WEEK_FROM = 120;
 const WEEKS_BACK = 8;
 const WEEKS_NEEDED = 4;
 const HARD_SPORT_MIN = 30;
@@ -72,12 +74,17 @@ export function bodyNow(t: Training): BodyNow {
   else if (hrv.now <= hrv.usual * HRV_SHARE) notes.push({ why: 'hrv', ms: hrv.now, usual: hrv.usual });
 
   // training goes by the app's day, which a late evening still belongs to
-  const week = (i: number) => addUp(trainingDays(t, addDays(t.today, -7 * i - 6), addDays(t.today, -7 * i)).map((d) => d.minutes));
-  // a week with nothing in it may be a week nobody logged, and one with a length missing was longer than it says
-  const weeks = Array.from({ length: WEEKS_BACK }, (_, i) => week(i + 1)).filter((w) => w.trust === 'whole').map((w) => w.value!);
-  const now = week(0), minutes = now.value ?? 0, usual = weeks.length >= WEEKS_NEEDED ? Math.round(quantile(weeks, 0.5)) : undefined;
+  const week = (i: number) => {
+    const ds = trainingDays(t, addDays(t.today, -7 * i - 6), addDays(t.today, -7 * i));
+    return { ...addUp(ds.map((d) => d.minutes)), lifting: ds.some((d) => d.workouts.length), sport: ds.some((d) => d.practices.length) };
+  };
+  const now = week(0), minutes = now.value ?? 0;
+  // a week with nothing in it may be a week nobody logged, one with a length missing was longer than it says, and one
+  // without the lifting (or sport) this week has may be from before that was logged
+  const weeks = Array.from({ length: WEEKS_BACK }, (_, i) => week(i + 1)).filter((w) => w.trust === 'whole' && (w.lifting || !now.lifting) && (w.sport || !now.sport)).map((w) => w.value!);
+  const middle = weeks.length >= WEEKS_NEEDED ? quantile(weeks, 0.5) : 0, usual = middle >= USUAL_WEEK_FROM ? middle : undefined;
   if (usual !== undefined && minutes >= usual * BIG_WEEK && minutes - usual >= BIG_WEEK_EXTRA) {
-    notes.push({ why: 'bigWeek', minutes, ...(now.trust === 'atLeast' ? { atLeast: true as const } : {}), usual, weeks: weeks.length });
+    notes.push({ why: 'bigWeek', minutes, ...(now.trust === 'atLeast' ? { atLeast: true as const } : {}), usual: Math.round(usual), weeks: weeks.length });
   } else if (usual === undefined || now.trust !== 'whole') notChecked.push('week');
   const hard = hardSport(t).filter((p) => p.hard && p.day >= addDays(t.today, -1) && (p.minutes.value ?? HARD_SPORT_MIN) >= HARD_SPORT_MIN).at(-1);
   if (hard) notes.push({ why: 'hardSport', type: hard.type, ...(hard.name ? { name: hard.name } : {}), day: hard.day, ...(hard.minutes.value !== null ? { minutes: hard.minutes.value } : {}) });

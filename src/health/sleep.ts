@@ -28,7 +28,8 @@ export interface Night {
   /** average heart rate while asleep */
   avgHr?: number;
   napMin?: number;
-  /** old Aven's day totals hold the naps too, and can't be taken apart */
+  /** old Aven kept a day's total but only the times of its longest sleep. The rest was a nap or more of the night, nothing
+   * says which: `start` and `end` are that one piece, never a bedtime to show */
   napsInside?: true;
   /** the length is only from falling asleep to getting up, for the night itself or for a nap beside a measured night: nobody
    * measured how much of it was awake, so `minutes` is the most it can have been */
@@ -149,9 +150,9 @@ function untangle(blocks: Block[]): { kept: Block[] } | { conflict: [number, num
 }
 
 /** Does it touch the hours nearly everybody sleeps (midnight to six)? */
-function inTheNight(b: Block): boolean {
+function inTheNight(b: Pick<Block, 'start' | 'end' | 'tz'>): boolean {
   for (let t = b.start; t < b.end; t += 30 * MIN) if (wallClock(t, b.tz).h < 6) return true;
-  return false;
+  return wallClock(b.end - 1, b.tz).h < 6;
 }
 
 function dayFromBlocks(day: string, blocks: Block[]): LastNight {
@@ -193,9 +194,9 @@ function dayFromBlocks(day: string, blocks: Block[]): LastNight {
 function dayFromTotal(h: HealthDay, c: HealthClock): LastNight | undefined {
   const minutes = h.sleepMin;
   if (minutes === undefined || !(minutes > 0) || minutes > LONGEST_MIN) return undefined;
-  if (minutes < WHOLE_NIGHT_MIN) return { state: 'partial', recordedMin: minutes };
   const { sleepStart: start, sleepEnd: end } = h;
   const timed = start !== undefined && end !== undefined && end > start && end <= c.now;
+  if (minutes < WHOLE_NIGHT_MIN) return timed && !inTheNight({ start, end, tz: h.tz ?? c.tz }) ? { state: 'missing', napMin: minutes } : { state: 'partial', recordedMin: minutes };
   const stages = stagesOf(h);
   return { state: 'known', night: {
     day: h.day!, tz: h.tz ?? c.tz, minutes, ...(timed ? { start, end } : {}), ...(h.awakeMin !== undefined ? { awakeMin: h.awakeMin } : {}), ...(stages ? { stages } : {}),
@@ -247,7 +248,7 @@ const nightsIn = (days: Map<string, LastNight>, from: string, to: string): Night
  */
 export function nightUnder(n: Night, limit: number): { under: boolean | 'unknown'; minutes: number } {
   const atMost = n.napsInside || n.fromTimes === 'night';
-  const minutes = n.napsInside && n.start !== undefined && n.end !== undefined ? Math.round((n.end - n.start) / MIN) : n.minutes - (n.napMin ?? 0);
+  const minutes = n.minutes - (n.napMin ?? 0);
   return { under: minutes < limit || (atMost ? 'unknown' : false), minutes };
 }
 
@@ -262,7 +263,7 @@ function usualTime(times: number[]): number {
   return (Math.round(around + quantile(times.map((m) => turn(around, m)), 0.5)) + 2 * HALF_DAY) % (2 * HALF_DAY);
 }
 type Timed = Night & { start: number; end: number };
-const timedOf = (nights: Night[]) => nights.filter((n): n is Timed => n.start !== undefined && n.end !== undefined);
+const timedOf = (nights: Night[]) => nights.filter((n): n is Timed => n.start !== undefined && n.end !== undefined && !n.napsInside);
 
 function normalOf(nights: Night[]): SleepNormal | undefined {
   if (nights.length < NORMAL_NIGHTS) return undefined;

@@ -51,8 +51,10 @@ One of five answers: `known`, `notYet` (it may still come: until an hour after t
   It was at most that, so it gets no score and is left out of the averages, but under 5 hours in bed is still a short night. Times the person
   typed are taken at their word.
 - Naps count in the day's total (and so in the score and the week) and are also given apart. A nap never makes a short night long: the
-  notes about short nights look at the night alone. A nap that arrives, however long, never replaces a total that was already there. Old Aven's day totals can't be taken apart (`napsInside`); their night was at most as long as
-  from falling asleep to getting up.
+  notes about short nights look at the night alone. A nap that arrives, however long, never replaces a total that was already there. Old Aven kept a day's whole total but only the
+  times of its longest sleep. When the total is longer than those times (`napsInside`), the rest was a nap or more of the night, and nothing
+  says which. So such a night is only called short when the whole total is under the line, and its times never count as a
+  bedtime: don't show them as one, and don't draw them.
 - The usual night needs 7 nights from the last 60 days, the week's average 3 nights of the 7. Always shown with how many nights it stands on.
 
 ### The sleep score (Aven's own estimate)
@@ -79,7 +81,7 @@ others, so say "no hard sport logged".
 | `shortNights` | last night and the one before both under 6 hours |
 | `sleepingHeart`, `restHr` | 7 beats or more over the usual (7 values) |
 | `hrv` | a quarter or more under the usual (7 values) |
-| `bigWeek` | the last 7 days at least 1.5 times, and an hour more than, the middle one of at least 4 earlier weeks. `atLeast`: a training of unknown length comes on top |
+| `bigWeek` | the last 7 days at least 1.5 times, and an hour more than, the middle one of at least 4 earlier weeks, which is two hours or more. Only weeks with the same kinds logged count (lifting, sport), so starting to log is no big week. `atLeast`: a training of unknown length comes on top |
 | `hardSport` | hard sport of half an hour or more, or of unknown length, yesterday or today |
 
 `clear` means a night is known and nothing measured stands out. It never means "ready". `unknown` means no night and
@@ -118,8 +120,11 @@ On `sleep`: `minutes`, the stage totals, `stageList` (the stages in order) and `
 their stages can't be drawn over time.
 
 ## Honest limits
-- Not yet run on Omar's real data; the tests use made-up records.
+- Run once on Omar's real backups, on his PC, read only (22 Dec). Nothing crashed, and four things were wrong and are fixed: old
+  day totals made false short nights and a false bedtime, starting to log looked like a big week, and an old daytime nap looked like
+  a piece of the night. Not run again since. That run read all times as winter time.
 - Which people log hard training decides much of `bigWeek` and `hardSport`. What isn't logged isn't seen.
-- Checked by GPT (gpt-6.2-astra, high) on 22 Dec: four rounds, 4, 5, 5 and 6 out of 10. Its findings were fixed after each round, the last
-  five after its last look, so the 6 is from before those. One was not followed: it wanted a session's comparison days to have a known night too. They only set how strong the person was that week, and with so few nights it would leave almost nothing.
+- Checked by GPT (gpt-6.2-astra, high) on 22 Dec: five rounds, 4, 5, 5, 6 and 7 out of 10, the last one after the run on
+  real data. Its findings were fixed after each round. Two were not followed. It wanted a sport-only week never held against weeks with
+  sport and lifting: they are full weeks, so more minutes than those is still a bigger week. And it wanted a session's comparison days to have a known night too. They only set how strong the person was that week, and with so few nights it would leave almost nothing.
 - `docs/PROGRESS.md` has the state and the next step.

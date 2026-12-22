@@ -328,6 +328,23 @@ describe('nights that are easy to get wrong', () => {
     expect(s).toMatchObject({ lastNight: { state: 'known', night: { day: '2026-12-09' } }, latest: { ageDays: 0 }, week: { nights: 7 } });
   });
 
+  it('takes no bedtime from the longest piece of an old day total', () => {
+    const old = (i: number) => { const d = addDays(TODAY, -i); return healthDay(d, { sleepMin: 480, sleepStart: at(d, '02:00'), sleepEnd: at(d, '06:00') }); };
+    const s = sleepNow([...Array.from({ length: 10 }, (_, i) => old(i + 8)), ...before(7, '23:00', '07:00'), old(0)], clock());
+    expect(s.normal).toMatchObject({ nights: 17, bed: 23 * 60, wake: 7 * 60 });
+    expect(s.score!.unchecked).toContain('time');
+    const only = sleepNow(Array.from({ length: 10 }, (_, i) => old(i)), clock()).normal!;
+    expect(only.minutes).toBe(480);
+    expect(only).not.toHaveProperty('bed');
+  });
+
+  it('takes an old daytime nap for a nap, and an old piece of the night for a piece', () => {
+    const old = (from: string, to: string) => sleepNow([healthDay(TODAY, { sleepMin: 90, sleepStart: at(TODAY, from), sleepEnd: at(TODAY, to) })], clock('18:00')).lastNight;
+    expect(old('14:00', '15:30')).toEqual({ state: 'missing', napMin: 90 });
+    expect(sleepNow([healthDay(TODAY, { sleepMin: 20, sleepStart: at('2026-12-09', '23:50'), sleepEnd: at(TODAY, '00:10') })], clock()).lastNight).toEqual({ state: 'partial', recordedMin: 20 });
+    expect(old('03:00', '04:30')).toEqual({ state: 'partial', recordedMin: 90 });
+  });
+
   it('gives a night the day of the source that counts, not of the one set aside', () => {
     const own = night('2026-12-09', '19:00', '23:45', { source: 'tap' });
     const watch = { ...own, id: 'watch', source: 'watch' as const, end: at(TODAY, '00:15'), minutes: 315 };

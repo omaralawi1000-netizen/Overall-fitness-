@@ -78,6 +78,19 @@ describe('the body today', () => {
     expect(r.notes).toEqual([]);
   });
 
+  it('takes starting to log for no big week', () => {
+    const week = (i: number, minutes: number) => activity(addDays(TODAY, -(7 * i + 2)), '17:00', minutes, { intensity: 2 });
+    // an hour a week is too little logged to be a usual week
+    const little = body([good(), ...[1, 2, 3, 4].map((i) => week(i, 60)), week(0, 240)]);
+    expect(little.notes).toEqual([]);
+    expect(little.notChecked).toContain('week');
+    expect(body([good(), week(0, 180), week(1, 119), week(2, 119), week(3, 120), week(4, 120)]).notes).toEqual([]);
+    // sport was logged all along, lifting only since this week
+    const lifting = body([good(), ...[1, 2, 3, 4, 5].map((i) => week(i, 150)), week(0, 150), ...workout('2026-12-07', '15:00', 90, BENCH), ...workout('2026-12-09', '15:00', 90, BENCH)]);
+    expect(lifting.notes).toEqual([]);
+    expect(lifting.notChecked).toContain('week');
+  });
+
   it('says at least when the big week has a training of unknown length in it, and leaves the week open under the line', () => {
     const weeks = Array.from({ length: 4 }, (_, i) => activity(addDays(TODAY, -(7 * (i + 1) + 2)), '17:00', 120, { intensity: 2 }));
     const now = (minutes: number) => [activity('2026-12-06', '17:00', minutes, { intensity: 2 }), activity('2026-12-08', '17:00', 0, { intensity: 2 })];
@@ -103,8 +116,14 @@ describe('the body today', () => {
     expect(body([inBed('03:00')]).notes).toEqual([{ why: 'shortNight', minutes: 240 }]);
   });
 
-  it('sees a short night inside a day total that holds a nap', () => {
-    expect(body([healthDay(TODAY, { sleepMin: 480, sleepStart: at(TODAY, '03:00'), sleepEnd: at(TODAY, '07:00') })]).notes).toEqual([{ why: 'shortNight', minutes: 240 }]);
+  it('calls no night short when a day total says more than its longest sleep', () => {
+    // old Aven kept the whole total but only the times of the longest piece: the rest was a nap or more of the night
+    const old = (day: string, sleepMin: number) => healthDay(day, { sleepMin, sleepStart: at(day, '03:00'), sleepEnd: at(day, '07:00') });
+    expect(body([old(TODAY, 480), old('2026-12-09', 480)])).toMatchObject({ state: 'unknown', notes: [] });
+    expect(body([old(TODAY, 480)]).notChecked).toContain('night');
+    // the whole total under the line leaves no doubt
+    expect(body([old(TODAY, 270)]).notes).toEqual([{ why: 'shortNight', minutes: 270 }]);
+    expect(body([old(TODAY, 340), old('2026-12-09', 330)]).notes).toEqual([{ why: 'shortNights', minutes: [330, 340] }]);
   });
 
   it('names hard sport whose length is not known, without a length', () => {

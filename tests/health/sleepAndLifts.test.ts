@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import type { AnyRecord } from '../../src/engine/model';
-import { addDays } from '../../src/engine/time';
+import { addDays, dayKeyAt } from '../../src/engine/time';
 import { withinPeriods } from '../../src/health/compare';
 import { sleepAndLifts } from '../../src/health/sleepAndLifts';
-import { TODAY, night, read, workout } from './made';
+import { TODAY, TZ, healthDay, night, read, workout } from './made';
 
 /** `n` bench days, two days apart. `kg(i)` the day's best, `short(i)` a night of 5 h, `known(i)` whether the night arrived. */
 function days(n: number, kg: (i: number) => number, short: (i: number) => boolean, known: (i: number) => boolean = () => true): AnyRecord[] {
@@ -67,6 +67,13 @@ describe('does short sleep show in your lifts', () => {
     const each = plan.flatMap(([n, kg, from]) => Array.from({ length: n }, () => [kg, from] as const));
     const rs = each.flatMap(([kg, from], i) => { const day = addDays(TODAY, 2 * (i - 31)); return [...workout(day, '10:00', 60, { 'bench-press': [[kg, 1]] }), ...(from ? [night(day, from, '07:00')] : [])]; });
     expect(sleepAndLifts(read(rs)).found).not.toBe('lower');
+  });
+
+  it('counts an old day total only when the total itself is short', () => {
+    const old = (sleepMin: number) => days(24, () => 100, third, third).map((r) => (r.kind === 'sleep' ? healthDay(dayKeyAt(r.end, TZ), { sleepMin, sleepStart: r.end - 4 * 3600_000, sleepEnd: r.end }) : r));
+    expect(sleepAndLifts(read(old(480)))).toMatchObject({ shortDays: 0, otherDays: 0 });
+    expect(sleepAndLifts(read(old(330)))).toMatchObject({ otherDays: 0 });
+    expect(sleepAndLifts(read(old(330))).shortDays).toBeGreaterThan(0);
   });
 
   it('leaves out a workout nobody knows the time of', () => {
