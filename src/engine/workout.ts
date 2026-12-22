@@ -7,7 +7,7 @@
  */
 import type { AnyRecord, Rest, Session, SessionState, SetDone, SetPlan, Slot, WorkSet } from './model';
 import type { NewRecord, Op } from './plan';
-import { dayKeyAt } from './time';
+import { addDays, dayKeyAt, MAX_DAY_START, wallClock } from './time';
 import { deepEqual, newId } from './util';
 
 const ev = (s: Session, type: Session['events'][number]['type'], at: number) => [...s.events, { type, at }];
@@ -29,9 +29,10 @@ export function startSession(o: { now: number; day: string; name: string; routin
 }
 
 /** A planned workout begins. */
-export function beginPlanned(s: Session, now: number): Op[] {
+export function beginPlanned(s: Session, now: number, day: string): Op[] {
   if (s.state !== 'planned') return [];
-  return [{ op: 'update', id: s.id, set: { state: 'active', startedAt: now, events: ev(s, 'start', now) } }];
+  // it now belongs to the day it is done (`plannedDay` keeps what was planned)
+  return [{ op: 'update', id: s.id, set: { state: 'active', day, startedAt: now, events: ev(s, 'start', now) } }];
 }
 
 export function pauseSession(s: Session, now: number): Op[] {
@@ -143,9 +144,16 @@ export function setsOf(records: AnyRecord[], sessionId: string): { slot: Slot; s
 }
 
 /** The day a workout counts on: the day it started (before his day-start hour that is still the day before), on every
- * screen alike, so one that runs past midnight is done on the same day on Home and Train (Codex, 13 Dec). */
+ * screen alike, so one that runs past midnight is done on the same day on Home and Train (Codex, 13 Dec). Only for a
+ * start in the small hours does the day start matter, and there the day decided then stands: changing the setting later
+ * never moves an old workout. */
 export function sessionDay(s: Session, dayStart = 0): string {
-  return dayKeyAt(s.startedAt ?? s.endedAt ?? s.at, s.tz, dayStart);
+  // one that hasn't started belongs to the day it is for, not the day it was written down
+  if (s.startedAt === undefined && s.day) return s.day;
+  const at = s.startedAt ?? s.endedAt ?? s.at;
+  const date = dayKeyAt(at, s.tz);
+  const kept = wallClock(at, s.tz).h < MAX_DAY_START && (s.day === date || s.day === addDays(date, -1));
+  return kept ? s.day! : dayKeyAt(at, s.tz, dayStart);
 }
 
 /** The number the workout screen shows on a set: working sets count 1, 2, 3 among the sets still shown for that
