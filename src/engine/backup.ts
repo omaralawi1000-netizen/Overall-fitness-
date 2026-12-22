@@ -7,10 +7,11 @@
  *   transaction, one Undo), after a last-known-good copy. A wrong, newer, damaged or half file changes nothing.
  */
 import { asEngineError, type Engine, type Result } from './engine';
-import { SCHEMA, type Action, type AnyRecord, type Kind } from './model';
+import { SCHEMA, type Action, type AnyRecord, type Kind, type Plan, type Settings } from './model';
 import { checkRecord, type Op } from './plan';
 import { canonicalJson, deepEqual, newId, sha256 } from './util';
 import { migrateRecord } from './migrations';
+import { chosenHere, content, emptyPlan, knownFrom, restoreSettings, sameContent, untouchedImport, type Fields } from './mergeOld';
 
 export interface BackupFile {
   app: 'a2-backup';
@@ -128,6 +129,8 @@ export interface Preview {
   /** on this phone but not in the file: replace deletes them (softly, with Undo) */
   onlyOnPhone: number;
   exportedAt: string;
+  /** settings that come in from the file, and ones kept over a different one in it, in words */
+  settings: { took: string[]; kept: string[] };
 }
 
 const WORDS: Partial<Record<Kind, [string, string]>> = {
@@ -144,13 +147,34 @@ export function summarise(counts: Partial<Record<Kind, number>>): string {
 
 const same = (a: AnyRecord, b: AnyRecord) => deepEqual({ ...a, rev: 0 }, { ...b, rev: 0 });
 
-export function previewRestore(e: Engine, b: BackupFile): Preview {
-  const p: Preview = { found: countKinds(b.records), summary: summarise(countKinds(b.records)), newHere: 0, same: 0, newerInFile: 0, newerOnPhone: 0, deletedOnPhone: 0, onlyOnPhone: 0, exportedAt: b.exportedAt };
+/**
+ * The settings and the plan are one record each, and a new phone makes its own at once: compared by when they were last
+ * touched, those empty ones would beat the file's (22 Dec). So settings are put together one by one (mergeOld.ts
+ * `restoreSettings`), and a plan with nothing in it loses to one with something. A phone that has deleted either takes the file's.
+ */
+function restoreOne(cur: AnyRecord | undefined, r: AnyRecord, mine: Action[], file: Action[]): { op?: Op; took: string[]; kept: string[] } | undefined {
+  const nothing = { took: [], kept: [] };
+  if ((r.kind !== 'settings' && r.kind !== 'plan') || !cur) return undefined;
+  if (r.deleted) return nothing;
+  if (cur.deleted) return { op: { op: 'put', record: r, when: 'always' }, ...nothing };
+  if (r.kind === 'settings') {
+    const x = restoreSettings(cur as Settings, r, { mine: chosenHere(mine), file: chosenHere(file) });
+    return { ...(Object.keys(x.set).length ? { op: { op: 'update', id: cur.id, set: x.set } } : {}), took: x.took, kept: x.kept };
+  }
+  if (emptyPlan(r)) return nothing;
+  return emptyPlan(cur as Plan) ? { op: { op: 'put', record: r, when: 'always' }, ...nothing } : undefined;
+}
+
+/** `actions`: this phone's log, whole when the caller has it, so settings picked long ago still count as picked. */
+export function previewRestore(e: Engine, b: BackupFile, actions: Action[] = e.actions()): Preview {
+  const p: Preview = { settings: { took: [], kept: [] }, found: countKinds(b.records), summary: summarise(countKinds(b.records)), newHere: 0, same: 0, newerInFile: 0, newerOnPhone: 0, deletedOnPhone: 0, onlyOnPhone: 0, exportedAt: b.exportedAt };
   const inFile = new Set<string>();
   for (const r of b.records) {
     inFile.add(r.id);
-    const cur = e.get(r.id);
+    const cur = e.get(r.id), one = restoreOne(cur, r, actions, b.actions);
+    if (one && r.kind === 'settings') p.settings = { took: one.took, kept: one.kept };
     if (!cur) p.newHere++;
+    else if (one) { if (one.op) p.newerInFile++; else if (r.deleted || one.kept.length) p.newerOnPhone++; else p.same++; }
     else if (same(cur, r)) p.same++;
     else if (cur.deleted && !r.deleted) p.deletedOnPhone++;
     else if (r.updatedAt > cur.updatedAt) p.newerInFile++;
@@ -165,16 +189,42 @@ export function previewRestore(e: Engine, b: BackupFile): Preview {
  * this screen's copy): merge writes what is new or newer and keeps phone deletes; replace makes the phone the file (the engine
  * deletes everything else, read from the database in the same transaction, so a record another tab just added goes too).
  */
-export function restoreOps(b: BackupFile, mode: 'merge' | 'replace'): Op[] {
-  return b.records.map((record) => ({ op: 'put', record, when: mode === 'merge' ? 'newer' : 'always' }));
+export function restoreOps(b: BackupFile, mode: 'merge' | 'replace', stored: AnyRecord[] = [], actions: Action[] = []): Op[] {
+  if (mode === 'replace') return b.records.map((record) => ({ op: 'put', record, when: 'always' }));
+  const here = new Map(stored.map((r) => [r.id, r]));
+  return b.records.flatMap((record): Op[] => {
+    const one = restoreOne(here.get(record.id), record, actions, b.actions);
+    return one ? (one.op ? [one.op] : []) : [{ op: 'put', record, when: 'newer' }];
+  });
+}
+
+/**
+ * What old Aven said, taken along with the records from the file, so the next import from old Aven still knows which
+ * changes are the person's own (Action.old). A merge notes it for the records it brings in, and where this phone knows nothing.
+ */
+function carried(b: BackupFile, mode: 'merge' | 'replace', stored: AnyRecord[], actions: Action[]): Partial<Pick<Action, 'asOf' | 'old'>> {
+  const file = knownFrom(b.actions, true), mine = knownFrom(actions, true), here = new Map(stored.map((r) => [r.id, r]));
+  const old: Record<string, Fields> = {};
+  for (const r of b.records) {
+    const f = file.logged(r.id), cur = here.get(r.id), logged = mode === 'merge' ? mine.logged(r.id) : undefined;
+    const whole = mode === 'replace' || !cur || (!cur.deleted && r.updatedAt > cur.updatedAt && r.kind !== 'settings');
+    const want = whole ? f : logged ?? f;
+    if (!want) continue;
+    // the next import finds it by itself: in this phone's log, or by the stamp of a copy nobody touched
+    const found = logged ?? (whole ? untouchedImport(r) : cur && untouchedImport(cur));
+    if (!found || !!found.deleted !== !!want.deleted || !sameContent(r.kind, found, want)) old[r.id] = { ...content(r.kind, want), ...(want.deleted ? { deleted: true } : {}) };
+  }
+  const asOf = Math.max(file.asOf ?? 0, mode === 'merge' ? mine.asOf ?? 0 : 0);
+  return { ...(asOf ? { asOf } : {}), ...(Object.keys(old).length ? { old } : {}) };
 }
 
 /** Restore as one action, after a last-known-good copy. Returns the engine's result (one Undo takes it all back). */
 export async function restore(e: Engine, b: BackupFile, mode: 'merge' | 'replace', actionId = newId('r')): Promise<Result> {
-  const ops = restoreOps(b, mode);
   // the date is only a label: a file without one still restores (Codex, 3 Dec: it threw here, after the snapshot)
   const day = typeof b.exportedAt === 'string' ? b.exportedAt.slice(0, 10) : 'an unknown day';
   try { await e.snapshot(`before restoring a backup from ${day} (${mode})`); } catch (err) { return { status: 'failed', error: asEngineError(err) }; }
-  return e.commit({ id: actionId, type: `restore.${mode}`, label: `Restored a backup from ${day} (${mode === 'merge' ? 'merged' : 'replaced'}): ${summarise(countKinds(b.records))}`, source: 'import', ops, deleteOthers: mode === 'replace' });
+  let extra: ReturnType<typeof carried> = {};
+  return e.commit({ id: actionId, type: `restore.${mode}`, label: `Restored a backup from ${day} (${mode === 'merge' ? 'merged' : 'replaced'}): ${summarise(countKinds(b.records))}`, source: 'import', ops: [], deleteOthers: mode === 'replace',
+    opsFrom: (stored, actions) => { extra = carried(b, mode, stored, actions); return restoreOps(b, mode, stored, actions); }, mark: () => extra });
 }
 

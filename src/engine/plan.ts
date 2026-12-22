@@ -278,9 +278,10 @@ export interface Conflict { id: string; field: string; expected: unknown; actual
 /**
  * The Undo of `action`, given the records now. Undo puts back only the fields the action changed, and only if each still
  * holds the value the action left; anything changed since is a conflict. A record the action created is soft-deleted.
- * With `skipConflicts`, records with a conflict are left alone and the rest is undone.
+ * With `skipConflicts`, records with a conflict are left alone and the rest is undone. `hold`: records it must leave
+ * because something that stays needs them (`heldBack`).
  */
-export function planUndo(action: Action, current: Map<string, Rec | undefined>, ctx: Ctx, skipConflicts = false): Planned & { conflicts: Conflict[] } {
+export function planUndo(action: Action, current: Map<string, Rec | undefined>, ctx: Ctx, skipConflicts = false, hold?: ReadonlySet<string>): Planned & { conflicts: Conflict[] } {
   if (action.undoneBy) throw new EngineError('alreadyUndone', 'already undone');
   const conflicts: Conflict[] = [];
   const ops: Op[] = [];
@@ -300,6 +301,7 @@ export function planUndo(action: Action, current: Map<string, Rec | undefined>, 
       continue;
     }
     if (!cur) { mine.push({ id: ch.id, field: '*', expected: 'exists', actual: 'missing' }); }
+    else if (hold?.has(ch.id)) { mine.push({ id: ch.id, field: '*', expected: 'unused', actual: 'used' }); }
     else if (cur.deleted && !('deleted' in ch.after)) { mine.push({ id: ch.id, field: 'deleted', expected: null, actual: cur.deleted }); }
     else {
       // Undoing a creation also stops when a field was added since (a set created empty, then ticked as done).
@@ -331,3 +333,33 @@ export function planUndo(action: Action, current: Map<string, Rec | undefined>, 
   if (conflicts.length && !skipConflicts) return { changes: [], next: new Map(), conflicts };
   return { ...planOps(ops, current, ctx), conflicts };
 }
+
+/**
+ * What undoing an import or a restore may not take away, because something that stays needs it: the exercise of a workout
+ * or routine made since, a routine on the plan, and a whole workout as soon as any part of it stays.
+ */
+export function heldBack(action: Action, records: Map<string, Rec>, ctx: Ctx): Set<string> {
+  const hold = new Set<string>();
+  const touched = new Map(action.changes.map((c) => [c.id, records.get(c.id)]));
+  for (;;) {
+    const { next } = planUndo(action, touched, ctx, true, hold);
+    const going = new Set([...next.values()].filter((r) => r.deleted && !records.get(r.id)?.deleted).map((r) => r.id));
+    const before = hold.size;
+    if (!going.size) return hold;
+    const need = (id: unknown) => { if (typeof id === 'string' && going.has(id)) hold.add(id); };
+    const workouts = new Set<unknown>();
+    for (const was of records.values()) {
+      const r = next.get(was.id) ?? was;
+      if (r.deleted) continue;
+      if (r.kind === 'session') workouts.add(r.id);
+      if (r.kind === 'slot' || r.kind === 'set') workouts.add(r.sessionId);
+      if (r.kind === 'slot') need(r.exerciseId);
+      if (r.kind === 'memory') for (const id of (r.exerciseIds as string[] | undefined) ?? []) need(id);
+      if (r.kind === 'routine') for (const i of r.items as { exerciseId: string }[]) need(i.exerciseId);
+      if (r.kind === 'plan') for (const id of going) if (records.get(id)?.kind === 'routine' && planUses(r, id)) hold.add(id);
+    }
+    for (const id of going) { const r = records.get(id)!; if (workouts.has(r.kind === 'session' ? r.id : r.kind === 'slot' || r.kind === 'set' ? r.sessionId : undefined)) hold.add(id); }
+    if (hold.size === before) return hold;
+  }
+}
+const planUses = (p: Record<string, unknown>, id: string) => [p.weekly, p.rotation, p.overrides, p.extras].some((x) => JSON.stringify(x ?? null).includes(JSON.stringify(id)));

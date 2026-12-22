@@ -108,7 +108,7 @@ export function readSetting(records: readonly AnyRecord[], key: SettingKey): Set
   return SETTINGS[key].get(liveSettings(records) ?? defaultSettings());
 }
 
-const shown = (key: SettingKey, v: SettingValue, da: boolean) =>
+export const shown = (key: SettingKey, v: SettingValue, da: boolean) =>
   v === null ? '–' : key === 'weekStart' ? (v === 1 ? (da ? 'mandag' : 'Monday') : (da ? 'søndag' : 'Sunday'))
     : key === 'heightCm' ? `${v} cm` : key === 'goalWeightKg' ? `${v} kg`
     : key === 'dayStartHour' ? `${String(v).padStart(2, '0')}:00` : key === 'restSeconds' ? `${v} s`
@@ -121,7 +121,7 @@ const DATED = ['food', 'water', 'bodyweight', 'measurement', 'activity', 'dayNot
  * meals and workout stay on the screen they were on, and nothing is left dated in the future. Everything older keeps its
  * day; a record that had none gets the one it was shown on. Nothing is added or removed, only `day` is written.
  */
-function dayMoves(records: AnyRecord[], o: { now: number; tz: string; from: number; to: number }): Op[] {
+export function dayMoves(records: AnyRecord[], o: { now: number; tz: string; from: number; to: number }): Op[] {
   const today = dayKeyAt(o.now, o.tz, o.from), next = dayKeyAt(o.now, o.tz, o.to);
   const live = records.filter((r) => !r.deleted && DATED.includes(r.kind));
   // a workout happens when it starts, however long before that it was made

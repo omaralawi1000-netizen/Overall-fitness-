@@ -303,6 +303,13 @@ export interface Action {
   label: string;
   changes: Change[];
   receiptStates?: ReceiptState[];
+  /** an import from old Aven, or a restore that carries one along: when that data was saved over there */
+  asOf?: number;
+  /**
+   * What old Aven said about a record where that isn't what the record says after this action: the person's own change was
+   * kept, or old Aven had deleted it (`deleted: true`). The next import compares with it (mergeOld.ts).
+   */
+  old?: Record<string, Record<string, unknown>>;
   /** this action is the Undo of that one */
   undoes?: string;
   /** that action undid this one */

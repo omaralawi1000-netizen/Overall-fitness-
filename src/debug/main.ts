@@ -161,24 +161,25 @@ async function onRestore(mode: 'merge' | 'replace' | 'cancel') {
 // ── import from old Aven ──────────────────────────────────
 
 let pendingImport: Report | null = null;
-async function showReport(data: unknown, photos = 0, chat = 0) {
-  const m = mapOld(data, { now: Date.now(), tz: deviceTz(), photos, chat });
+async function showReport(data: unknown, asOf: number | undefined, photos = 0, chat = 0) {
+  const m = mapOld(data, { now: Date.now(), tz: deviceTz(), asOf, photos, chat });
   const r = await dryRun(e, m, { revive: true });
   pendingImport = r;
   $('import').innerHTML = `<p><b>Dry run (nothing written yet).</b> Old Aven holds ${esc(r.summary)}.</p>
-    <p>Will add <b>${r.toAdd}</b>; already here ${r.already}; deleted here by you before (stays deleted) ${r.deletedHere}.</p>
+    <p>Will add <b>${r.toAdd}</b>, change <b>${r.toUpdate}</b> and remove <b>${r.toRemove}</b>; already up to date ${r.already}; deleted here by you before (stays deleted) ${r.deletedHere}.</p>
+    ${r.said.length ? `<ul>${r.said.map((l) => `<li>${esc(l)}</li>`).join('')}</ul>` : ''}
     ${r.skipped.length ? `<p>Not brought over:</p><ul>${r.skipped.map((s) => `<li>${s.count} × ${esc(s.what)}: <span class="muted">${esc(s.why)}</span></li>`).join('')}</ul>` : ''}
-    <div class="row">${r.toAdd ? '<button data-i="go">Import now (one Undo takes it back)</button>' : ''}<button data-i="cancel">Close</button></div>`;
+    <div class="row">${r.writes ? '<button data-i="go">Import now (one Undo takes it back)</button>' : ''}<button data-i="cancel">Close</button></div>`;
 }
 async function onImportLocal() {
   const data = readOldLocal();
   if (!data) { $('import').innerHTML = '<p class="bad">No old Aven data found on this phone in this browser.</p>'; return; }
-  await showReport(data);
+  await showReport(data, Date.now());
 }
 async function onImportFile(f: File) {
   const r = readOldBackup(await f.text());
   if (!r.ok) { $('import').innerHTML = `<p class="bad">${esc(r.detail)} Nothing was changed.</p>`; return; }
-  await showReport(r.data, r.photos, r.chat);
+  await showReport(r.data, r.asOf, r.photos, r.chat);
 }
 async function onImport(go: boolean) {
   const r = pendingImport;

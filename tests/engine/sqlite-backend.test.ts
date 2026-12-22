@@ -33,6 +33,7 @@ await import('./engine.test');
 await import('./settings.test');
 await import('./workout.test');
 await import('./backup-import.test');
+await import('./reimport.test');
 await import('./backup-file.test');
 await import('../app/store.test');
 await import('./history-reads.test');

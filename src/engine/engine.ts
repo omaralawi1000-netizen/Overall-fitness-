@@ -12,7 +12,7 @@
  * Plain-words rules: docs/engine/DATA-MODEL.md §4–6.
  */
 import { SCHEMA, type Action, type AnyRecord, type Kind, type RecordOf, type Source } from './model';
-import { EngineError, planOps, planUndo, type Conflict, type Ctx, type Op } from './plan';
+import { EngineError, heldBack, planOps, planUndo, type Conflict, type Ctx, type Op } from './plan';
 import { deviceTz } from './time';
 import { newId } from './util';
 import { MIGRATIONS, migrateRecord } from './migrations';
@@ -41,6 +41,8 @@ export interface ActionInput {
    * or watch line reads this instead of all of history (docs/engine/DATA-MODEL.md, "Speed as the data grows").
    */
   opsFromWorkout?: { sessionId: string; ids?: string[]; ops: (stored: AnyRecord[]) => Op[] };
+  /** What `opsFrom` found out that belongs on the action itself, read after it ran (import and restore). */
+  mark?: () => Partial<Pick<Action, 'label' | 'asOf' | 'old'>>;
 }
 export type SaveState = 'pending' | 'saved' | 'failed';
 export interface Result {
@@ -299,7 +301,7 @@ export class Engine {
         const planned = planOps(ops, cur as Map<string, never>, ctx);
         if (!planned.changes.length) return { r: { status: 'noop' } };
         const seq = await this.nextSeq(t);
-        const action: Action = { id, at: ctx.now, tz: ctx.tz, source, type: input.type, label: input.label, changes: planned.changes, seq };
+        const action: Action = { id, at: ctx.now, tz: ctx.tz, source, type: input.type, label: input.label, changes: planned.changes, seq, ...input.mark?.() };
         const written = [...planned.next.values()] as unknown as Rec[];
         await Promise.all([...written.map((r) => t.put('records', r)), t.put('actions', action), t.put('meta', seq, 'actionSeq')]);
         return { r: { status: 'saved', action }, written };
@@ -371,7 +373,9 @@ export class Engine {
         const cur = new Map<string, Rec | undefined>();
         for (const ch of action.changes) cur.set(ch.id, (await t.get('records', ch.id)) as Rec | undefined);
         const ctx = this.ctx(id, source);
-        const planned = planUndo(action, cur as Map<string, never>, ctx, skip);
+        // an import or restore brings in whole workouts and what they use: something added to them since keeps them
+        const hold = /^(import|restore)\./.test(action.type) ? heldBack(action, new Map(((await t.getAll('records')) as Rec[]).map((r) => [r.id, r])) as Map<string, never>, ctx) : undefined;
+        const planned = planUndo(action, cur as Map<string, never>, ctx, skip, hold);
         if (planned.conflicts.length && !skip) return { status: 'conflict', conflicts: planned.conflicts };
         if (!planned.changes.length) return { status: 'noop', conflicts: planned.conflicts };
         const seq = await this.nextSeq(t);
