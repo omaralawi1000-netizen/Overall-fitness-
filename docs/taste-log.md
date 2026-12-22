@@ -75,6 +75,12 @@ Asked whether design threads should keep using it, Omar said: "No, delete that."
 
 ## Entries
 
+### 23 Dec 2026, 00:56: the polished widgets on Home: "YES, LOOKS VERY GOOD"
+On version `222e`. **His words: "Yes, looks very good. Do you have any uniqueness to add? Like, do you have any more things to add? Do you have any suggestions, or should we just go with this? I mean, we can polish to the end of time, and new models will come. And I know that. I just, I feel like there are things there can be better. Maybe the background moving away. No. Actually, damn, bro. I don't know."** About Home only.
+
+- A yes to the look. Not a go for the app build: he asked whether to go with it.
+- Claude's answer, not his decision yet: go with this and stop adding. Home in the test app with his real data first; after that try the place moving back a little on a swipe up (his own half idea), out again if it isn't clearly better or costs smoothness.
+
 ### 22 Dec 2026, 23:35: the moving widgets on Home: "VERY FUCKING GOOD", WITH TWO THINGS TO POLISH
 Sent 23:27 (version `0c08`). **His words: "It is very fucking good, actually. It needs a little polish, like the movements. It's kind of awkward sometimes. Like it's two different movements, like to the side then up. You get what I mean? When the widget expands, and also when I touch and hold, it can be a little better animation and a little better look."** Not a yes to building it in the app. About Home only.
 
