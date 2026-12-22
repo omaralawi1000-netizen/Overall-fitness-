@@ -1,6 +1,8 @@
 package dev.aven2.core
 
 import android.content.Context
+import android.content.Intent
+import android.database.sqlite.SQLiteException
 import android.os.Process
 import android.os.SystemClock
 import org.json.JSONObject
@@ -11,16 +13,31 @@ import org.json.JSONObject
  * plan's (MASTER-PLAN.md 2.2): arm the new alarm beside the old one, save the line, state and answer in one
  * transaction, cancel the old alarm, then redraw the notification. A crash anywhere leaves at least the alarm that
  * matches what is saved, and `repair` puts the rest right on the next way back in.
+ *
+ * Who saves what: a tap in Aven is saved in history first and handed to the core whole (`workout.adopt`); a tap on the lock
+ * screen or the watch is saved here first, as a line, and recorded into history from it (docs/contracts.md).
  */
 object Core {
   @Volatile private var store: Store? = null
   /** Set only when the test build's door is in the manifest: crash points work only then. */
   @Volatile var doorOpen = false
 
+  /** Told to the app's process: something was tapped outside it, and there are lines to record (AvenCoreModule). */
+  const val SAVED = "dev.aven2.core.SAVED"
+  const val SERVICE_RESTARTED = "service restarted"
+  /** A rest whose own alarm came late is still worth saying while the workout screen also says "Go" (RestBar.tsx, OVER_MS). */
+  const val OVER_MS = 180_000L
+  /** The ordinary clock drifts a little against the time since boot; more than this and somebody set it. */
+  private const val CLOCK_MOVED_MS = 2_000L
+  /** Without a sign of him for this long a workout is forgotten (engine/workout.ts, FORGOTTEN_AFTER_MS) and leaves the lock screen. */
+  private const val FORGOTTEN_MS = 2 * 3_600_000L
+
   fun store(context: Context): Store = store ?: synchronized(this) { store ?: Store(context.applicationContext).also { store = it } }
 
   fun mono() = SystemClock.elapsedRealtime()
-  fun wall() = System.currentTimeMillis()
+  fun wall() = wallNow()
+  /** A test sets the clock with this. */
+  internal var wallNow: () -> Long = System::currentTimeMillis
 
   fun log(context: Context, what: String) {
     store(context).log(wall(), mono(), what)
@@ -40,16 +57,25 @@ object Core {
     Process.killProcess(Process.myPid())
   }
 
+  /**
+   * For what nobody waits for (a button, an alarm, a timer): a full phone must not stop the core. Nothing half is saved, the
+   * notification keeps showing what is, and the next way back in tries again. False: it wasn't saved.
+   */
+  fun safely(what: String, run: () -> Unit): Boolean =
+    try { run(); true } catch (e: SQLiteException) { android.util.Log.e("AvenCore", "$what could not be saved", e); false }
+
   /** One request, from anywhere. Fills in the phone's clocks when the sender left them out. */
   @Synchronized
   fun handle(context: Context, request: JSONObject): JSONObject {
     val s = store(context)
-    if (!request.has("atMono")) request.put("atMono", mono())
-    if (!request.has("atWall")) request.put("atWall", wall())
     val id = request.opt("requestId") as? String
     if (!id.isNullOrEmpty()) s.answer(id)?.let { return it }
+    if (!request.has("atMono") && !request.has("atWall")) checkClock(context)
+    if (!request.has("atMono")) request.put("atMono", mono())
+    if (!request.has("atWall")) request.put("atWall", wall())
+    if (!request.has("boot")) request.put("boot", boot(context))
     val before = s.state()
-    val d = Rules.decide(before, request)
+    val d = Rules.decide(before, request, s.lastSeq(request.optString("workoutId")))
     val answer = Rules.answer(d, before)
     if (d is Rules.Decision.Refused) {
       s.save(id, answer, null, null, wall())
@@ -60,36 +86,69 @@ object Core {
     val effect = d.line.getJSONObject("effect")
     val command = d.line.getString("command")
     crash(context, "before-arm:$command")
-    effect.optJSONObject("arm")?.let { Alarms.arm(context, it.getString("ticket"), Rules.num(it.get("atMono"))!!.toLong(), Rules.num(it.get("atWall"))!!.toLong()) }
+    effect.optJSONObject("arm")?.let { Alarms.arm(context, it.getString("ticket"), Rules.num(it.get("atMono"))!!.toLong()) }
     crash(context, "after-arm:$command")
-    s.save(id, answer, d.line, d.state, wall())
-    if (s.meta("boot") != boot(context)) s.setMeta("boot", boot(context))
+    val touched = if (d.line.getString("source") != "system") wall() else effect.opt("shiftMs")?.let { touched(context) + Rules.num(it)!!.toLong() }
+    try {
+      s.save(id, answer, d.line, d.state, wall(), touched)
+    } catch (e: SQLiteException) {
+      effect.optJSONObject("arm")?.getString("ticket")?.takeIf { it != before?.optJSONObject("rest")?.optString("ticket") }?.let { Alarms.cancel(context, it) }
+      throw e
+    }
     log(context, "line ${d.line.getString("workoutId")}:${d.line.getLong("seq")} rev ${d.state.getLong("rev")} $command from ${d.line.getString("source")} ($id)")
     crash(context, "after-save:$command")
     (effect.opt("cancel") as? String)?.let { Alarms.cancel(context, it) }
     crash(context, "after-cancel:$command")
-    Surfaces.show(context, d.state)
+    if (d.state.getLong("rev") != before?.optLong("rev")) Ring.clear(context) // the alert's button was for the workout as it was
+    WorkoutService.sync(context)
     crash(context, "after-notify:$command")
+    if (command !in OWN) context.sendBroadcast(Intent(SAVED).setPackage(context.packageName))
     return answer
   }
 
-  /**
-   * A rest's alarm (or the service's own timer) went off: end the rest, then ask Android to sound and buzz, then cross
-   * "owed" off. Each is its own saved step, so a crash in between is found and finished by `repair`.
-   */
-  fun restOver(context: Context, ticket: String, by: String) {
-    val workoutId = store(context).state()?.optString("workoutId") ?: return
-    val at = mono()
-    val a = handle(context, systemRequest("$by:$ticket:$at", "rest.alarm", workoutId, JSONObject().put("ticket", ticket), at))
-    if (a.getString("status") == "accepted") alert(context, ticket, workoutId)
+  /** Lines the app has nothing to do for: its own hand-over, and the alarm's. (A workout it closed comes back in the answer.) */
+  private val OWN = setOf("workout.adopt", "rest.alarm", "rest.alerted")
+
+  /** The clock was set, or the phone restarted: say so first, so every time kept is in the clock of now (journal.ts, `clock.moved`). */
+  private fun checkClock(context: Context) {
+    val state = store(context).state()?.takeIf { it.getString("status") == "running" } ?: return
+    val was = state.getJSONObject("clock")
+    val at = mono(); val wall = wall()
+    if (Rules.num(was.opt("boot")) == boot(context).toDouble() && Math.abs(wall - at - Rules.num(was.get("offset"))!!) <= CLOCK_MOVED_MS) return
+    handle(context, systemRequest("clock:${boot(context)}:$at", "clock.moved", state.getString("workoutId"), JSONObject()).put("atMono", at).put("atWall", wall))
   }
 
-  private fun alert(context: Context, ticket: String, workoutId: String) {
-    crash(context, "before-ask")
-    Surfaces.alert(context, store(context).state())
-    log(context, "asked Android to alert for $ticket")
-    crash(context, "after-ask")
-    handle(context, systemRequest("alerted:$ticket", "rest.alerted", workoutId, JSONObject().put("ticket", ticket).put("how", "asked"), mono()))
+  private fun touched(context: Context) = store(context).meta("touched")?.toLongOrNull() ?: 0L
+
+  /** How long until the open workout counts as forgotten. */
+  fun untilForgotten(context: Context) = (touched(context) + FORGOTTEN_MS - wall()).coerceAtLeast(0)
+
+  /** The workout to show: open, and not forgotten. */
+  fun open(context: Context): JSONObject? = store(context).state()?.takeIf { it.getString("status") == "running" && untilForgotten(context) > 0 }
+
+  /**
+   * A rest's alarm (or the service's own timer) went off: end the rest, then ask Android to sound and buzz, then cross
+   * "owed" off. Each is its own saved step, so a crash in between is found and finished by `repair`. One found over later
+   * than `lateMs` is ended without a sound.
+   */
+  @Synchronized
+  fun restOver(context: Context, ticket: String, by: String, lateMs: Long = OVER_MS) {
+    val workoutId = store(context).state()?.optString("workoutId") ?: return
+    val a = handle(context, systemRequest("$by:$ticket:${mono()}", "rest.alarm", workoutId, JSONObject().put("ticket", ticket)))
+    if (a.getString("status") == "accepted") alert(context, ticket, workoutId, lateMs)
+  }
+
+  private fun alert(context: Context, ticket: String, workoutId: String, lateMs: Long) {
+    val state = store(context).state() ?: return
+    val overMs = mono() - Rules.num(state.getJSONObject("rest").get("endsAtMono"))!!.toLong()
+    val how = if (overMs <= lateMs) "asked" else "quiet"
+    if (how == "asked") {
+      crash(context, "before-ask")
+      Ring.over(context, state)
+      log(context, "asked Android to alert for $ticket")
+      crash(context, "after-ask")
+    } else log(context, "alert for $ticket too late ($overMs ms), left quiet")
+    handle(context, systemRequest("alerted:$ticket", "rest.alerted", workoutId, JSONObject().put("ticket", ticket).put("how", how)))
     autoNext(context, workoutId)
   }
 
@@ -104,8 +163,7 @@ object Core {
     val left = s.meta("autoNext")?.toIntOrNull() ?: return
     if (left <= 0) return
     val state = s.state() ?: return
-    val sets = state.getJSONArray("sets")
-    val set = (0 until sets.length()).map { sets.getJSONObject(it) }.firstOrNull { !it.has("done") } ?: return
+    val set = Rules.nextSet(Rules.setsOf(state)) ?: return
     s.setMeta("autoNext", (left - 1).toString())
     log(context, "auto Done for ${set.getString("id")} ($left left)")
     handle(context, JSONObject().put("requestId", "auto:$workoutId:${set.getString("id")}").put("command", "set.done")
@@ -113,41 +171,32 @@ object Core {
       .put("params", JSONObject().put("setId", set.getString("id"))))
   }
 
-  private fun systemRequest(id: String, command: String, workoutId: String, params: JSONObject, atMono: Long) =
-    JSONObject().put("requestId", id).put("command", command).put("source", "system").put("workoutId", workoutId).put("forRev", 0)
-      .put("atMono", atMono).put("atWall", wall()).put("params", params)
+  private fun systemRequest(id: String, command: String, workoutId: String, params: JSONObject) =
+    JSONObject().put("requestId", id).put("command", command).put("source", "system").put("workoutId", workoutId).put("forRev", 0).put("params", params)
 
   /**
-   * Every way back in (the service starting, the app opening, a button, an alarm): compare the saved state with what
-   * is armed and shown, and put it right (journal.ts `repair`). Same boot only; after a restart see `afterBoot`.
+   * Every way back in (the service starting, the app opening, a button, an alarm, the phone starting, the clock set):
+   * compare the saved state with what is armed and shown, and put it right (journal.ts `repair`).
    */
   @Synchronized
   fun repair(context: Context, why: String) {
-    val s = store(context)
-    val state = s.state()
-    val now = mono()
-    if (state != null && s.meta("boot") != boot(context)) { afterBoot(context); return }
-    when (val r = Rules.repair(state, now.toDouble())) {
+    checkClock(context)
+    val state = store(context).state()
+    // Android started the service again after a kill: that is the rest's own timer coming late, not an accident
+    val lateMs = if (why == SERVICE_RESTARTED) OVER_MS else Rules.LATE_ALERT_MS.toLong()
+    when (val r = Rules.repair(state, mono().toDouble())) {
       is Rules.Repair.Nothing -> Unit
-      is Rules.Repair.Arm -> if (!Alarms.isArmed(context, r.ticket)) { Alarms.arm(context, r.ticket, r.atMono.toLong(), r.atWall.toLong()); log(context, "repair ($why): armed ${r.ticket} again") }
-      is Rules.Repair.Alarm -> { log(context, "repair ($why): rest ${r.ticket} ran out unrecorded"); restOver(context, r.ticket, "repair") }
-      is Rules.Repair.Alert -> { log(context, "repair ($why): alert for ${r.ticket} still owed"); alert(context, r.ticket, state!!.getString("workoutId")) }
-      is Rules.Repair.Quiet -> {
-        log(context, "repair ($why): alert for ${r.ticket} too late (${r.overForMs.toLong()} ms), left quiet")
-        handle(context, systemRequest("quiet:${r.ticket}", "rest.alerted", state!!.getString("workoutId"), JSONObject().put("ticket", r.ticket).put("how", "quiet"), now))
+      is Rules.Repair.Arm -> {
+        if (!Alarms.isArmed(context, r.ticket)) log(context, "repair ($why): ${r.ticket} is not armed")
+        Alarms.arm(context, r.ticket, r.atMono.toLong()) // the same alarm if it is still there
       }
+      is Rules.Repair.Alarm -> { log(context, "repair ($why): rest ${r.ticket} ran out unrecorded"); restOver(context, r.ticket, "repair", lateMs) }
+      is Rules.Repair.Alert -> { log(context, "repair ($why): alert for ${r.ticket} still owed"); alert(context, r.ticket, state!!.getString("workoutId"), lateMs) }
+      is Rules.Repair.Quiet -> alert(context, r.ticket, state!!.getString("workoutId"), lateMs)
     }
-    Surfaces.show(context, s.state())
+    WorkoutService.sync(context)
   }
 
   /** Which run of the phone this is: the time-since-boot clock only means something within one. */
-  fun boot(context: Context): String = android.provider.Settings.Global.getInt(context.contentResolver, android.provider.Settings.Global.BOOT_COUNT, -1).toString()
-
-  /** After a phone restart the time-since-boot clock starts again, so saved rests can't be timed: show it paused. */
-  fun afterBoot(context: Context) {
-    val state = store(context).state() ?: return
-    if (state.getString("status") != "running") return
-    log(context, "phone restarted during workout ${state.getString("workoutId")}")
-    Surfaces.paused(context, state)
-  }
+  fun boot(context: Context): Int = android.provider.Settings.Global.getInt(context.contentResolver, android.provider.Settings.Global.BOOT_COUNT, -1)
 }

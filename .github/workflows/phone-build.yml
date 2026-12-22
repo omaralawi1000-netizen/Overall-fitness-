@@ -113,6 +113,13 @@ jobs:
           adb -s emulator-5554 uninstall dev.aven2.test || true
           adb -s emulator-5554 install "$RUNNER_TEMP/aven-test.apk"
           node tools/native-app/core-proof.mjs emulator-5554 s1a || { adb -s emulator-5554 logcat -b crash -d | tail -40; exit 1; }
+      - name: What the machine and the emulator say (only after a failure)
+        if: failure()
+        run: |
+          pgrep -a qemu-system | cut -c1-80 || echo "the emulator is gone"
+          free -m; df -h / | tail -1; ps axo rss,comm --sort=-rss | head -6
+          sudo dmesg | grep -iE "out of memory|oom|killed process|segfault" | tail -10 || true
+          tail -30 "$RUNNER_TEMP/emulator.log"
       - name: Keep the results (pictures, checks, log; not the app)
         if: always()
         uses: actions/upload-artifact@v4
@@ -128,36 +135,3 @@ jobs:
             ${{ runner.temp }}/emulator.log
           retention-days: 7
           if-no-files-found: ignore
-  # Temporary (22 Dec): the emulator goes away the moment flight mode is on. This finds out why without a 17 minute build.
-  flight:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 20
-    env:
-      IMAGE: system-images;android-36;google_apis;x86_64
-    steps:
-      - run: |
-          export ANDROID_AVD_HOME="$RUNNER_TEMP/avd" PATH="$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"
-          yes | sdkmanager --licenses > /dev/null || true
-          sdkmanager emulator "$IMAGE" > /dev/null
-          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules > /dev/null
-          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
-          mkdir -p "$ANDROID_AVD_HOME"
-          echo no | avdmanager create avd --force --name aven --package "$IMAGE" --device pixel_7
-          boot() {
-            nohup emulator -avd aven -port 5554 -no-window -no-audio -no-boot-anim -no-snapshot -no-metrics -gpu swiftshader -memory 4096 -cores 4 > "$RUNNER_TEMP/emulator$1.log" 2>&1 &
-            timeout 300 adb -s emulator-5554 wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done'
-          }
-          state() { echo "--- $1: $(adb devices | sed -n 2p) | emulator running: $(pgrep -c qemu-system || true) | answers: $(timeout 8 adb -s emulator-5554 shell echo yes 2>&1 | head -1)"; }
-          boot 1; emulator -version | head -1; state "booted"
-          adb -s emulator-5554 shell 'getprop | grep -i adb; ip -br addr'
-          echo "== wifi and mobile data off"
-          adb -s emulator-5554 shell 'svc wifi disable; svc data disable' || true
-          for i in 1 2 3; do sleep 5; state "$((i*5)) s"; done
-          timeout 8 adb -s emulator-5554 shell 'ping -c 1 -W 2 8.8.8.8' || true
-          timeout 8 adb -s emulator-5554 shell 'svc wifi enable; svc data enable' || true
-          sleep 10; state "back on"
-          echo "== flight mode"
-          timeout 20 adb -s emulator-5554 shell 'cmd connectivity airplane-mode enable' || true
-          for i in 1 2 3 4 5 6; do sleep 5; state "$((i*5)) s"; done
-          adb reconnect offline || true; adb kill-server; adb start-server; sleep 5; state "adb started again"
-          tail -40 "$RUNNER_TEMP/emulator1.log"

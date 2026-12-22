@@ -88,18 +88,21 @@ describe('recording the journal into history', () => {
     expect(view(e)).toEqual(view(once));
   });
 
-  it('without the core mark, a later pass would stop at a gap that is not there (the stall of 10 Dec)', async () => {
+  it('a later pass, with only the lines after it, never stops at a gap that is not there (the stall of 10 Dec)', async () => {
     const e = await eng();
     const lines = workout();
     await recordJournal(e, lines.slice(0, 2), { tz: TZ });
-    expect((await recordJournal(e, lines.slice(2), { tz: TZ })).w1.parked).toBeDefined();
-    expect(await recordJournal(e, lines.slice(2), { tz: TZ, after: recordedBefore(lines.slice(2)) })).toEqual({ w1: { through: lines.length } });
+    expect(await recordJournal(e, lines.slice(2), { tz: TZ })).toEqual({ w1: { through: lines.length } });
+    const other = await eng(); // a phone whose history came from a backup: the note is not in it, the core's mark is
+    await recordJournal(other, lines.slice(0, 2), { tz: TZ });
+    await other.setMeta('core.recorded', {});
+    expect(await recordJournal(other, lines.slice(2), { tz: TZ, after: recordedBefore(lines.slice(2)) })).toEqual({ w1: { through: lines.length } });
   });
 
   it('a line this app cannot read stops its workout there: the line after it is neither recorded nor marked', () => {
     const lines = workout();
     const other = { ...lines[3], workoutId: 'w2', seq: 1 };
-    const newer = { ...lines[2], format: 2 };
+    const newer = { ...lines[2], format: 3 };
     expect(readUnrecorded([newer, lines[3], other], readLine)).toEqual({ lines: [other], unreadable: 1 });
     expect(readUnrecorded([lines[2], { broken: true }, other], readLine)).toEqual({ lines: [], unreadable: 1 });
     expect(readUnrecorded([{ workoutId: 'w1' }, lines[3], other], readLine)).toEqual({ lines: [other], unreadable: 1 });

@@ -36,13 +36,18 @@ object Alarms {
   /** Before Android 12 every app may; after it, the manifest's permissions. */
   fun canExact(context: Context) = Build.VERSION.SDK_INT < 31 || context.getSystemService(AlarmManager::class.java).canScheduleExactAlarms()
 
-  fun arm(context: Context, ticket: String, atMono: Long, atWall: Long) {
+  fun arm(context: Context, ticket: String, atMono: Long) {
     val mode = mode(context)
     if (mode == AWAKE) { Core.log(context, "alarm $ticket: keep-awake mode, the service's timer ends it"); return }
     val am = context.getSystemService(AlarmManager::class.java)
-    if (!canExact(context)) { Core.log(context, "alarm $ticket: exact alarms not allowed, the service's timer ends it"); return }
     val pi = pending(context, ticket, PendingIntent.FLAG_UPDATE_CURRENT)
-    if (mode == CLOCK) am.setAlarmClock(AlarmManager.AlarmClockInfo(atWall, Surfaces.openApp(context)), pi)
+    if (!canExact(context)) { // the service's timer ends it; this one, less exact, is for when there is no service
+      am.setAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME_WAKEUP, atMono, pi)
+      Core.log(context, "alarm $ticket: exact alarms not allowed, the service's timer ends it")
+      return
+    }
+    // an alarm clock goes by the ordinary clock: the time it shows right now, whatever it showed when the rest began
+    if (mode == CLOCK) am.setAlarmClock(AlarmManager.AlarmClockInfo(Core.wall() + atMono - Core.mono(), Surfaces.openApp(context)), pi)
     else am.setExactAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME_WAKEUP, atMono, pi)
     Core.log(context, "alarm $ticket armed ($mode) for mono $atMono")
   }

@@ -165,20 +165,23 @@ function e9c() {
   sh(`am start -W -n ${PKG}/dev.aven2.app.MainActivity`);
   sleep(6000);
   const rec = logLines('[aven-core] recorded').at(-1) ?? '';
-  check('E9c: the start and set 1 went into history on open', /"through":2/.test(rec), rec.slice(rec.indexOf('{')).slice(0, 300));
+  check('E9c: the start and set 1 went into history on open', /"through":[2-9]/.test(rec), rec.slice(rec.indexOf('{')).slice(0, 300));
   push(join(RUN, 'request.json'), 'hold-recording'); // any file: while it is there, a test build leaves lines unrecorded
-  door(req('set.done', { setId: sets[1].id }, 2));
+  // the app took the workout into history and handed it back as its own, so the revision and the lines have moved on
+  const core = (method) => JSON.parse(sh(`content call --uri content://${TEST}.coretest --method ${method}`).match(/json=([\s\S]*)\}\]\s*$/)[1]);
+  const at = core('state').seq;
+  door(req('set.done', { setId: sets[1].id }, core('state').rev));
   const out1 = ask('out', 'full-1.json');
   const f1 = read(pull('full-1.json', join(RUN, 'full-1.json')));
   check('E9c: the file carries the Coach store, all four keys', out1.ok && sameCoach(f1.extras?.coach, f1.extras?.coach).keys.length === 4, out1.coachKeys);
-  check('E9c: the file carries the held line, with history at line 2', f1.extras?.journal?.lines?.length >= 1 && f1.extras?.journal?.after?.[w] === 2, { lines: f1.extras?.journal?.lines?.length, after: f1.extras?.journal?.after });
+  check('E9c: the file carries the held line, with history just before it', f1.extras?.journal?.lines?.length >= 1 && f1.extras?.journal?.after?.[w] === at, { lines: f1.extras?.journal?.lines?.length, after: f1.extras?.journal?.after });
   check('E9c: every kind of record is in the file', ['session', 'slot', 'set', 'exercise', 'activity', 'routine', 'plan', 'food', 'dayNote', 'water', 'bodyweight', 'measurement', 'sleep', 'healthDay', 'memory', 'coachItem', 'settings', 'foodItem'].every((k) => f1.counts[k] > 0), f1.counts);
   // a clean install takes it in
   cleanInstall();
   push(join(RUN, 'full-1.json'), 'full-1.json');
   const back = ask('in', 'full-1.json');
   check('E9c: the file comes in on a clean install; the Coach conversation comes back', back.ok && /came back/.test(back.note ?? ''), back);
-  check('E9c: the held line is replayed into history, after where history stood', back.journal?.[w]?.through === 3, back.journal);
+  check('E9c: the held line is replayed into history, after where history stood', back.journal?.[w]?.through === at + 1, back.journal);
   const out2 = ask('out', 'full-2.json');
   const f2 = read(pull('full-2.json', join(RUN, 'full-2.json')));
   const c = compare(f1, f2, ['updatedAt']);
@@ -572,7 +575,7 @@ function thursday() {
     picture('3-workout');
     return { ok: n?.[0] === 2 && n?.[1] === 9, detail: { sets: n } };
   });
-  step('with the phone locked, the rest shows on the lock screen, its end is told, and the workout is where he left it', () => {
+  step('with the phone locked, the rest shows on the lock screen, Done there logs a set, the next rest\'s end is told, and the workout is where he left it', () => {
     logSet();
     sh('input keyevent KEYCODE_SLEEP');
     sleep(1000);
@@ -582,6 +585,11 @@ function thursday() {
     let seen = [];
     try { seen = words(); } catch { /* the countdown never held still: the picture says it */ }
     const shown = seen.some((x) => /^Rest( over)?$/.test(x));
+    // the next set, done without unlocking; a folded notification shows its buttons after Expand
+    const press = (t) => { let all = []; try { all = nodes(); } catch { return false; } const b = all.find((x) => t.test(x.text) || t.test(x.desc)); if (b) { sh(`input tap ${b.x} ${b.y}`); sleep(1500); } return !!b; };
+    let done = press(/^done$/i);
+    for (let i = 0; i < 4 && !done && press(/^expand$/i); i++) done = press(/^done$/i);
+    picture('3-lock-screen-done');
     sh('input keyevent KEYCODE_SLEEP');
     const over = () => new RegExp(`pkg=${PKG.replaceAll('.', '\\.')} user=\\S+ id=2 `).test(sh('dumpsys notification --noredact'));
     let told = false;
@@ -594,7 +602,7 @@ function thursday() {
     sleep(1500);
     openApp();
     const n = count();
-    return { ok: told && locked && shown && n?.[0] === 3, detail: { shown, told, locked, sets: n, ...(shown ? {} : { lockScreen: seen.slice(0, 20) }) } };
+    return { ok: told && locked && shown && done && n?.[0] === 4, detail: { shown, done, told, locked, sets: n, ...(shown && done ? {} : { lockScreen: seen.slice(0, 20) }) } };
   });
 
   // 4. a newer version over the top, in the middle of the workout
@@ -608,7 +616,7 @@ function thursday() {
     if (back) { sh(`input tap ${back.x} ${back.y}`); sleep(2000); }
     const n = count();
     picture('4-after-the-update');
-    return { ok: /Success/.test(up) && Number(after) > Number(before) && n?.[0] === 3, detail: { version: [before, after], sets: n } };
+    return { ok: /Success/.test(up) && Number(after) > Number(before) && n?.[0] === 4, detail: { version: [before, after], sets: n } };
   });
   step('the rest of the workout is logged and finished', () => {
     for (let i = 0; i < 12 && find(/^(Log set|Every set is done)$/, 60)?.desc === 'Log set'; i++) logSet();

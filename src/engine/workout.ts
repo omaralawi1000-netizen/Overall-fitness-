@@ -155,11 +155,13 @@ export function restLeftMs(rest: Rest | undefined, now: number): number | null {
   if (!rest) return null;
   return rest.pausedLeftMs !== undefined ? rest.pausedLeftMs : rest.endsAt - now;
 }
-/** −15 / +15: the end moves; it never goes before now. */
+/** −15 / +15: the end moves; it never goes before now. Longer once it is over: from now, as the lock screen's +30 does. */
 export function adjustRest(s: Session, deltaSec: number, now: number): Op[] {
   if (!s.rest) return [];
-  if (s.rest.pausedLeftMs !== undefined) return [{ op: 'update', id: s.id, set: { rest: { ...s.rest, pausedLeftMs: Math.max(0, s.rest.pausedLeftMs + deltaSec * 1000) } } }];
-  return [{ op: 'update', id: s.id, set: { rest: { ...s.rest, endsAt: Math.max(now, s.rest.endsAt + deltaSec * 1000), totalSec: Math.max(0, s.rest.totalSec + deltaSec) } } }];
+  const totalSec = Math.max(0, s.rest.totalSec + deltaSec);
+  if (s.rest.pausedLeftMs !== undefined) return [{ op: 'update', id: s.id, set: { rest: { ...s.rest, totalSec, pausedLeftMs: Math.max(0, s.rest.pausedLeftMs + deltaSec * 1000) } } }];
+  const from = deltaSec > 0 ? Math.max(now, s.rest.endsAt) : s.rest.endsAt;
+  return [{ op: 'update', id: s.id, set: { rest: { ...s.rest, totalSec, endsAt: Math.max(now, from + deltaSec * 1000) } } }];
 }
 export function skipRest(s: Session): Op[] { return s.rest ? [{ op: 'update', id: s.id, set: { rest: null } }] : []; }
 

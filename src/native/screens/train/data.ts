@@ -2,8 +2,8 @@
 // as one engine action (so Undo works on each, through the app's note with Undo), and starting a workout from anywhere.
 import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import type { Engine } from '../../../engine/engine';
+import type { LogCtx, Logged } from '../../../engine/log';
 import type { AnyRecord, Session, Settings } from '../../../engine/model';
-import type { Op } from '../../../engine/plan';
 import { dayKeyAt, deviceTz } from '../../../engine/time';
 import { routineFor, startEmpty, startRoutine } from '../../../engine/training';
 import { openDrafts } from '../../../engine/workout';
@@ -67,14 +67,18 @@ export function useNow(ms = 1000): number {
 
 // ── changes and Undo ─────────────────────────────────────
 
+/** His data at the moment of the tap (never what the screen drew a moment ago), for the functions in engine/liveWorkout.ts. */
+export const atTap = (): LogCtx => ({ records: engine?.allRecords() ?? [], now: Date.now(), tz: deviceTz() });
+
 /**
  * One change, saved as one action. The screen shows it at once (the engine's tap path). `undo` shows the app's note with Undo,
- * for changes that take something away.
+ * for changes that take something away. Something that can't be done any more (it changed since it was drawn) does nothing.
  */
-export function act(type: string, label: string, ops: Op[], undo?: string, failed?: () => void): string | null {
-  if (!engine || !ops.length) return null;
-  const { id, result } = engine.run({ type, label, ops, source: 'tap' });
-  if (failed) void result.then((r) => { if (r.status === 'failed') failed(); });
+export function act(r: Logged, undo?: string, failed?: () => void): string | null {
+  if (!engine || !r.ok) return null;
+  const { type, label } = r.action;
+  const { id, result } = engine.run({ ...r.action, source: 'tap' });
+  if (failed) void result.then((x) => { if (x.status === 'failed') failed(); });
   else sayIfNotSaved(engine, id, result, label);
   // a thrown-away workout comes back only while no other one is open (never two at once)
   if (undo) toast(undo, () => { if (type === 'session.discard' && engine && openDrafts(engine.allRecords()).length) return; void engine?.undo(id); }, 'Undo', { key: id });

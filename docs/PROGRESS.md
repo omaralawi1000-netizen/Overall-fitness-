@@ -1,5 +1,13 @@
 # Progress
 
+## Session: the real workout on the lock screen, no look changed (22 Dec 2026; branch `claude/project-thread-57s5s3`, on `claude/project-thread-jh9bwa`)
+- Done, +30, Skip and Resume work on the real workout's lock-screen notification with Aven closed; the rest-over has a Done too. It replaces the rest follower of PR 192.
+- **Built differently from the plan:** a tap in Aven is saved in history first and handed to the phone's core whole; only a tap outside Aven is saved in the core first (`docs/contracts.md` "Who saves what"). The plan has the core own every tap. This way a set can't wait on, or be lost between, two programs.
+- The new workout screen calls one function per tap (`docs/engine/LOGGING.md` "The running workout"); the lock screen follows by itself.
+- The plan calls this Stage 1. Omar has approved only Stage 0 in writing, so nothing goes to main without his yes.
+- Checked and not checked: the table in `docs/native-app.md` "The workout on the lock screen". No phone was used.
+- Next: the 20-step phone test there, on the OnePlus. Then the watch app, whose taps go in by the same door (`Wrist.kt`).
+
 ## Session: tonight's work in one test app (22 Dec 2026; branch `claude/project-thread-jh9bwa`)
 - Joined on one branch, all tests green: PRs 188 to 195, 197 to 199, old data coming in again, and the GitHub phone build. The
   locked workout (`claude/project-thread-57s5s3`) comes in when its thread says it is ready. PR #176 (web search) is inside only to be tried; that is not his yes.

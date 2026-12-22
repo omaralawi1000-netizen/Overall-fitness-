@@ -34,8 +34,8 @@ describe('the one list of commands', () => {
 
   it('the live-workout commands are the core\'s alone (every one has a case in journal-cases.json, checked there)', () => {
     for (const c of COMMANDS.filter((x) => x.owner === 'core')) expect(c.coach, c.name).toBeUndefined();
-    expect(COMMANDS.filter((x) => x.owner === 'core').map((c) => c.name)).toEqual(['workout.start', 'set.done', 'set.adjust', 'rest.add', 'rest.skip',
-      'undo.last', 'workout.edit', 'workout.finish', 'rest.alarm', 'rest.alerted']);
+    expect(COMMANDS.filter((x) => x.owner === 'core').map((c) => c.name)).toEqual(['workout.start', 'workout.adopt', 'set.done', 'set.adjust', 'rest.add', 'rest.skip',
+      'workout.pause', 'workout.resume', 'undo.last', 'workout.edit', 'workout.finish', 'rest.alarm', 'rest.alerted', 'clock.moved']);
   });
 
   it('only the system can say a rest is over', () => {
