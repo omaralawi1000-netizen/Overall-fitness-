@@ -69,6 +69,13 @@ Asked whether design threads should keep using it, Omar said: "No, delete that."
 
 ## Entries
 
+### 22 Dec 2026 · Train: one giant word was too minimal and too unique; three familiar layouts instead
+A moving sketch with the day's word standing in his live place and the rest behind swipes. His words, 14:05: "I think you made it too minimal. Too minimal and too unique, actually ...
+the training screen, it's too minimal ... the home screen can only, of course, has to be minimal, but everything else also has to, you know, put the things in front of you". 14:09: "still very very
+beautiful and organized and user friendly, but not this minimal ... We can still have floating bars". 14:11: "you have some pictures to decide from, then we pick and maybe tweak."
+- **Reading:** useful things must be visible and labelled without knowing a gesture. Swipes may only be extras. The place, the frost and the motion were not the problem.
+- **Next:** three stills, today first (8.3), the week (8.8, Claude's and GPT's pick) and an overview (8.4): `docs/train-screen.md`. His pick is open.
+
 ### 2 Dec 2026: what was wrong, and the next direction (question pop-up)
 Picked in a question pop-up after both "alive" builds were deleted (option wording the AI's, the choice his):
 - What was wrong with the set → rest screen: all four options, "Photo + boxes again", "Too dark and murky", "Nothing to look at", "Cheap type".
