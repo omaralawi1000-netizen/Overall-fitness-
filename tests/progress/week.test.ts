@@ -64,6 +64,30 @@ describe('a week in numbers', () => {
     expect(week(l.read()).practices).toHaveLength(4);
   });
 
+  it('cardio straight after lifting is the end of that workout: its minutes count, a second session it is not', () => {
+    const l = new Log('2026-10-11');
+    const id = l.workout('2026-10-06', { 'bench-press': [[80, 8]] }); // 17:00 to 18:00
+    l.practice('2026-10-06', { type: 'run', startAt: at('2026-10-06', '18:15'), durationSec: 1500, hcId: 'after' });
+    const w = week(l.read());
+    expect(w).toMatchObject({ practices: [], easy: [{ partOf: id }], minutes: { value: 85, trust: 'whole' } });
+    expect(trainingDays(l.read(), MON, '2026-10-11')[0].minutes.value).toBe(85);
+    // the walk or the short ride home adds nothing
+    for (const type of ['walk', 'cycle'] as const) l.practice('2026-10-06', { type, startAt: at('2026-10-06', '18:02'), durationSec: 600, hcId: type });
+    expect(week(l.read()).minutes.value).toBe(85);
+    // later the same evening, or written down by him, it is its own
+    l.practice('2026-10-06', { type: 'row', startAt: at('2026-10-06', '18:25'), durationSec: 1500, hcId: 'late' });
+    l.practice('2026-10-06', { type: 'swim', startAt: at('2026-10-06', '18:10'), durationSec: 1500, hcId: 'swim' });
+    l.practice('2026-10-06', { type: 'cycle', startAt: at('2026-10-06', '18:10'), durationSec: 600 });
+    expect(week(l.read()).practices.map((p) => p.type).sort()).toEqual(['cycle', 'row', 'swim']);
+  });
+
+  it('something short the watch could not name is light; with a name, or longer, it is a session', () => {
+    const l = new Log('2026-10-11');
+    const add = (h: string, min: number, name?: string) => l.practice('2026-10-06', { type: 'other', startAt: at('2026-10-06', h), durationSec: min * 60, hcId: h, ...(name ? { name } : {}) });
+    add('08:00', 12); add('09:00', 12, 'other'); add('10:00', 12, 'HIIT'); add('11:00', 20);
+    expect(week(l.read()).practices.map((p) => [p.name, p.minutes.value])).toEqual([['HIIT', 12], [undefined, 20]]);
+  });
+
   it('what the watch recorded inside a lifting workout is part of it; wrestling, and a workout left running, are not', () => {
     const l = new Log('2026-10-11');
     l.workout('2026-10-06', { 'bench-press': [[80, 8]] });
@@ -133,7 +157,9 @@ describe('a week in numbers', () => {
     const t = l.read(), days = trainingDays(t, MON, '2026-10-11');
     expect(days.map((d) => [d.day, d.minutes.value])).toEqual([['2026-10-06', 120], ['2026-10-09', 60]]);
     expect(days[0].muscles.sets).toEqual({ chest: 1, triceps: 0.5, shoulders: 0.5 });
-    expect(muscleSets(t, t.workouts).unsorted).toBe(2);
+    expect(muscleSets(t, t.workouts)).toMatchObject({ unsorted: 2, trust: 'atLeast' });
+    expect(muscleSets(t, t.workouts.slice(0, 1)).trust).toBe('whole');
+    expect(muscleSets(t, t.workouts.slice(1)).trust).toBe('unknown');
   });
 });
 

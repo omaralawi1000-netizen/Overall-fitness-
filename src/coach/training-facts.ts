@@ -2,11 +2,11 @@
  * Training facts for the Coach's fact sheet: the plan for today and the next week, how each lift has moved, sessions per
  * week, and sleep. Code computes every number; the AI only explains them (Answer Bar rule 4).
  */
-import type { Activity, AnyRecord, CustomExercise, HealthDay, Plan, Routine, Session, SetPlan, SetDone, Sleep, WorkSet, Slot } from '../engine/model';
+import type { Activity, AnyRecord, CustomExercise, HealthDay, Pause, Plan, Routine, Session, SetPlan, SetDone, Sleep, WorkSet, Slot } from '../engine/model';
 import { openDrafts, setsOf, shownNumber } from '../engine/workout';
 import { CATALOG_BY_ID } from '../engine/data/exercises';
 import { addDays, dayKeyAt, diffDays, wallClock, weekdayOf } from '../engine/time';
-import { pauseOn, routineFor, weekOn, weekPlan } from '../engine/week';
+import { nextInRotation, pauseOn, weekOn, weekPlan } from '../engine/week';
 
 export interface LiftFact {
   exercise: string;
@@ -67,9 +67,11 @@ const e1rm = (kg: number, reps: number) => kg * (1 + reps / 30);
 
 /** which routine a day has: a break or cleared → none, an override → its routine, else the weekly plan (rotation plans: unknown) */
 export function routineOn(plan: Plan, day: string): string | null | undefined {
-  if (pauseOn(plan.pauses, day) || plan.cleared.includes(day)) return null;
+  if (pauseOn(plan.pauses, day)) return null;
+  // one put on a day whose own workout is off: it is there
   const o = plan.overrides.find((x) => x.date === day);
   if (o) return o.routineId;
+  if (plan.cleared.includes(day)) return null;
   const week = weekOn(plan, day);
   return week.mode === 'weekly' ? week.weekly[weekdayOf(day)] ?? null : undefined;
 }
@@ -197,28 +199,22 @@ export function trainingFacts(records: AnyRecord[], o: TrainingWindow): Training
   const plan = live<Plan>(records, 'plan')[0];
   const out: TrainingFacts['plan'] = { next: [], sportDays: {} };
   if (plan) {
-    if (plan.mode === 'rotation') out.note = `rotation plan: ${plan.rotation.order.map((id) => routines.get(id) ?? id).join(' → ')}, ${plan.rotation.perWeek} a week; next is ${routineFor(records, today)?.name ?? 'unknown'}`;
-    else {
-      const t = routineOn(plan, today);
-      if (t) out.today = routines.get(t) ?? t;
-      // to the Sunday that ends next week (weeks start on Monday): 7 more days from a Sunday, 13 from a Monday
-      const lastDay = ((7 - weekdayOf(today)) % 7) + 7;
-      for (let i = 1; i <= lastDay; i++) {
-        const d = addDays(today, i);
-        const r = routineOn(plan, d);
-        if (r) (i <= 7 ? out.next : (out.later ??= [])).push({ day: `${d} (${DAYS[weekdayOf(d)]})`, routine: routines.get(r) ?? r });
-      }
+    if (plan.mode === 'rotation') out.note = `rotation plan: ${plan.rotation.order.flatMap((id) => routines.get(id) ?? []).join(' → ')}, ${plan.rotation.perWeek} a week; next is ${nextInRotation(records)?.name ?? 'unknown'}`;
+    // to the Sunday that ends next week (weeks start on Monday): 7 more days from a Sunday, 13 from a Monday
+    const at = (d: string) => `${d} (${DAYS[weekdayOf(d)]})`;
+    const days = weekPlan(records, today, today, ((7 - weekdayOf(today)) % 7) + 8);
+    // a rotation's next one has no date: the note has it
+    for (const [n, { day, items }] of days.entries()) for (const i of items) if (i.routine && i.from !== 'rotation') {
+      if (!n) out.today = [out.today, i.routine.name].filter(Boolean).join(' and ');
+      else (n <= 7 ? out.next : (out.later ??= [])).push({ day: at(day), routine: i.routine.name });
     }
     for (const [wd, types] of Object.entries(plan.activities)) if (types.length) out.sportDays[DAYS[Number(wd)]] = types;
-    // what differs from the week on its date: a sport moved, skipped or added once, a second workout on a day
-    const at = (d: string) => `${d} (${DAYS[weekdayOf(d)]})`;
-    for (const { day, items, pause } of weekPlan(records, today, today, 8)) {
-      if (pause) { out.pause ??= pause; continue; }
+    // what differs from the week on its date: a sport moved, skipped or added once
+    for (const { day, items, pause } of days.slice(0, 8)) {
+      out.pause ??= pause;
       const sports = items.flatMap((i) => (i.sport ? [i.sport] : [])), usual = plan.activities[weekdayOf(day)] ?? [];
       if ([...sports].sort().join() !== [...usual].sort().join()) (out.sportOn ??= {})[day] = sports;
-      for (const i of items) if (i.routine && i.key !== 'main') { if (day === today) out.today = [out.today, i.routine.name].filter(Boolean).join(' and '); else out.next.push({ day: at(day), routine: i.routine.name }); }
     }
-    out.next.sort((a, b) => (a.day < b.day ? -1 : a.day > b.day ? 1 : 0));
     const said = plan.notTrained?.filter((d) => d <= today && diffDays(today, d) < 7);
     if (said?.length) out.notTrained = said;
   }
@@ -353,7 +349,8 @@ export function renderTraining(t: TrainingFacts, question?: string): string[] {
   if (t.plan.later?.length) out.push(`- later, to the end of next week: ${t.plan.later.map((n) => `${n.day} ${n.routine}`).join(', ')}`);
   const sport = Object.entries(t.plan.sportDays);
   if (sport.length) out.push(`- sport days: ${sport.map(([d, ts]) => `${d} ${ts.join('+')}`).join(', ')}`);
-  if (t.plan.sportOn) out.push(`- sport on these dates only: ${Object.entries(t.plan.sportOn).map(([d, ts]) => `${d} (${DAYS[weekdayOf(d)]}) ${ts.join('+') || 'none'}`).join(', ')}`);
+  const dated = Object.entries(t.plan.sportOn ?? {}).filter(([d, ts]) => ts.length || !t.plan.pause || !pauseOn([{ id: '', ...t.plan.pause } as Pause], d));
+  if (dated.length) out.push(`- sport on these dates only: ${dated.map(([d, ts]) => `${d} (${DAYS[weekdayOf(d)]}) ${ts.join('+') || 'none'}`).join(', ')}`);
   if (t.plan.notTrained) out.push(`- said they did not train on: ${t.plan.notTrained.join(', ')}`);
   out.push(`FINISHED SESSIONS LOGGED PER WEEK (oldest first): ${t.weeks.join(', ')}. A blank date means training is unknown. Use what the person reports; ask only when the answer changes the advice.`);
   if (t.recordedSessions.length) out.push('- finished sessions logged in the last 7 days: ' + t.recordedSessions.map((s) => `${s.day} ${s.name}`).join(', '));

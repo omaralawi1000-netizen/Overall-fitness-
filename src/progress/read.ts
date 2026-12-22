@@ -8,7 +8,7 @@ import { epley, exerciseInfo, countable, type ExerciseInfo } from '../engine/tra
 import type { Activity, ActivityType, AnyRecord, Bodyweight, Session, SetDone, Slot, WorkSet } from '../engine/model';
 import { addDays, dayKeyAt, startOfWeek } from '../engine/time';
 import { recordedWeighIns, trustedWeights } from '../engine/bodyweight';
-import { byWatch, gettingAbout, practicesOf } from '../engine/log';
+import { byWatch, lightOnly, practicesOf } from '../engine/log';
 import { sessionDay, trainedSec } from '../engine/workout';
 import { settingsOf, type Trust } from '../food/day';
 
@@ -34,6 +34,8 @@ export interface Workout {
   day: string;
   /** for ordering only: when only the day is known this is that day's noon, never a time to show */
   at: number;
+  /** its time is known, not only its day */
+  timed: boolean;
   routineId?: string;
   plannedDay?: string;
   /** how long it took; unknown when nobody said, or when it was plainly left running (over 5 hours) */
@@ -53,7 +55,7 @@ export interface Workout {
 }
 
 /** One practice, once, however many records there are of it (typed and recorded by the watch). */
-export interface Practice { ids: string[]; type: ActivityType; name?: string; day: string; startAt?: number; minutes: Count; sport: boolean }
+export interface Practice { ids: string[]; type: ActivityType; name?: string; day: string; startAt?: number; minutes: Count; /** counts as a session */ sport: boolean; /** cardio straight after this workout: the end of it, no session of its own, but its minutes count */ partOf?: string }
 
 export interface Training {
   records: AnyRecord[];
@@ -77,11 +79,13 @@ export interface Training {
   weight?: Bodyweight;
 }
 
-/** Kept and shown, not counted as training; nor is a short bike ride only the watch knows of (`gettingAbout`). */
+/** Kept and shown, not counted as training; nor is what only the watch knows of and is too little (`lightOnly`). */
 const EASY: readonly ActivityType[] = ['walk', 'warmup', 'recovery', 'mobility'];
 /** Never part of a lifting workout, whatever the times say. */
 const APART: readonly ActivityType[] = ['wrestling', 'swim', 'hike'];
 const LEFT_RUNNING_SEC = 5 * 3600;
+/** Cardio that starts this soon after the last set belongs to the workout. */
+const AFTER_MS = 20 * 60_000;
 
 const push = <K, V>(m: Map<K, V[]>, k: K, v: V) => { const l = m.get(k); if (l) l.push(v); else m.set(k, [v]); };
 
@@ -98,7 +102,7 @@ function readWorkouts(records: AnyRecord[], dayStart: number, info: (id: string)
   return sessions.map((s): Workout => {
     const sec = trainedSec(s) ?? 0;
     const w: Workout = {
-      id: s.id, name: s.name, day: sessionDay(s, dayStart), at: s.startedAt ?? s.endedAt ?? s.at,
+      id: s.id, name: s.name, day: sessionDay(s, dayStart), at: s.startedAt ?? s.endedAt ?? s.at, timed: (s.startedAt ?? s.endedAt) !== undefined,
       ...(s.routineId ? { routineId: s.routineId } : {}), ...(s.plannedDay ? { plannedDay: s.plannedDay } : {}),
       minutes: count(Math.round(sec / 60), sec > 0 && (s.startedAt === undefined || sec <= LEFT_RUNNING_SEC) ? 'whole' : 'unknown'),
       lifts: [], blank: [], sets: count(0, 'unknown'), kilos: count(0, 'unknown'), unloadedSets: 0, setsPlannedDone: 0, setsLeft: 0,
@@ -149,21 +153,24 @@ function practiceMinutes(group: Activity[]): Count {
 
 function readPractices(records: AnyRecord[], o: { dayStart: number; today: string; now: number }, workouts: Session[]): Practice[] {
   const byDay = new Map<string, Activity[]>();
+  const timed = workouts.filter((w) => w.startedAt !== undefined && w.endedAt !== undefined && w.endedAt - w.startedAt <= LEFT_RUNNING_SEC * 1000);
+  const inGym = (a: Activity) => byWatch(a) && !APART.includes(a.type) && a.startAt !== undefined;
   for (const r of records) {
     if (r.kind !== 'activity' || r.deleted || (r.startAt ?? 0) > o.now) continue;
     const day = r.day ?? dayKeyAt(r.startAt ?? r.at, r.tz, o.dayStart);
     if (day > o.today) continue;
-    // what the watch recorded inside a workout logged here is part of that workout, not a session of its own
-    const end = r.startAt !== undefined ? r.startAt + (r.durationSec ?? 0) * 1000 : 0;
-    if (byWatch(r) && !APART.includes(r.type) && r.startAt !== undefined && workouts.some((w) => w.startedAt !== undefined && w.endedAt !== undefined && w.endedAt - w.startedAt <= LEFT_RUNNING_SEC * 1000 &&
-      Math.min(end, w.endedAt) - Math.max(r.startAt!, w.startedAt) > (end - r.startAt!) / 2)) continue;
+    // what the watch recorded inside a workout logged here is that workout, already counted
+    const end = (r.startAt ?? 0) + (r.durationSec ?? 0) * 1000;
+    if (inGym(r) && timed.some((w) => Math.min(end, w.endedAt!) - Math.max(r.startAt!, w.startedAt!) > (end - r.startAt!) / 2)) continue;
     push(byDay, day, r);
   }
   const out: Practice[] = [];
   for (const [day, list] of byDay) {
     for (const g of practicesOf(list)) {
       const startAt = g.find((a) => a.startAt !== undefined)?.startAt, name = g.find((a) => a.name)?.name;
-      out.push({ ids: g.map((a) => a.id), type: g[0].type, ...(name ? { name } : {}), day, ...(startAt !== undefined ? { startAt } : {}), minutes: practiceMinutes(g), sport: !EASY.includes(g[0].type) && !gettingAbout(g) });
+      const training = !EASY.includes(g[0].type) && !lightOnly(g);
+      const after = training && g.every(inGym) ? timed.find((w) => startAt! >= w.startedAt! && startAt! - w.endedAt! <= AFTER_MS) : undefined;
+      out.push({ ids: g.map((a) => a.id), type: g[0].type, ...(name ? { name } : {}), day, ...(startAt !== undefined ? { startAt } : {}), minutes: practiceMinutes(g), sport: training && !after, ...(after ? { partOf: after.id } : {}) });
     }
   }
   return out.sort((a, b) => a.day.localeCompare(b.day) || (a.startAt ?? 0) - (b.startAt ?? 0));
@@ -202,7 +209,9 @@ export function muscleSets(t: Training, workouts: Workout[]): MuscleSets {
     if (!known.length) { unsorted += l.sets.length; continue; }
     known.forEach((m, i) => { sets[m] = (sets[m] ?? 0) + l.sets.length * (i ? 0.5 : 1); });
   }
-  return { sets, unsorted, trust: workouts.length ? addUp(workouts.map((w) => w.sets)).trust : 'unknown' };
+  const { trust } = addUp(workouts.map((w) => w.sets));
+  // a set nobody knows the muscle of may have been for any of them
+  return { sets, unsorted, trust: !unsorted ? trust : Object.keys(sets).length ? 'atLeast' : 'unknown' };
 }
 
 export interface TrainingDay { day: string; workouts: Workout[]; practices: Practice[]; minutes: Count; muscles: MuscleSets }
@@ -216,7 +225,7 @@ export function trainingDays(t: Training, from: string, to: string): TrainingDay
   for (const w of t.workouts) if (w.day >= from && w.day <= to) on(w.day).workouts.push(w);
   for (const p of t.practices) if (p.sport && p.day >= from && p.day <= to) on(p.day).practices.push(p);
   return [...days].sort((a, b) => a[0].localeCompare(b[0])).map(([day, d]) => ({ day, ...d,
-    minutes: addUp([...d.workouts, ...d.practices].map((x) => x.minutes)), muscles: muscleSets(t, d.workouts) }));
+    minutes: addUp([...d.workouts, ...d.practices, ...t.practices.filter((p) => p.partOf && p.day === day)].map((x) => x.minutes)), muscles: muscleSets(t, d.workouts) }));
 }
 
 // ── how good a set is ────────────────────────────────────

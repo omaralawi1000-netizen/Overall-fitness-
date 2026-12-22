@@ -73,13 +73,14 @@ function validCheckIn(v: unknown): boolean {
 /** The plan's later fields (22 Dec): extra sessions, sports off or at a time, breaks, and the weeks before a change. */
 function validPlanDetails(o: Record<string, unknown>): boolean {
   const list = (v: unknown, valid: (x: Record<string, unknown>) => boolean) => v === undefined || (Array.isArray(v) && v.every((x) => dictionary(x) && valid(x)));
+  const times = (v: unknown) => v === undefined || (dictionary(v) && Object.values(v).every((x) => dictionary(x) && Object.values(x).every(isClock)));
   return (o.notTrained === undefined || (Array.isArray(o.notTrained) && o.notTrained.every(isDayKey))) &&
     list(o.extras, (x) => string(x.id) && isDayKey(x.date) && (string(x.routineId) !== string(x.activity)) && optional(x, ['time'], isClock) && optional(x, ['originDate'], isDayKey)) &&
     list(o.pauses, (x) => string(x.id) && isDayKey(x.from) && optional(x, ['to'], isDayKey) && optional(x, ['reason'], string)) &&
     list(o.sportOff, (x) => isDayKey(x.date) && string(x.type)) &&
-    (o.sportTimes === undefined || (dictionary(o.sportTimes) && Object.values(o.sportTimes).every((v) => dictionary(v) && Object.values(v).every(isClock)))) &&
+    times(o.sportTimes) &&
     list(o.earlier, (x) => isDayKey(x.until) && (x.mode === 'weekly' || x.mode === 'rotation') && dictionary(x.weekly) &&
-      Object.values(x.weekly).every((v) => v === null || string(v)) && dictionary(x.activities) && Object.values(x.activities).every(strings));
+      Object.values(x.weekly).every((v) => v === null || string(v)) && dictionary(x.activities) && Object.values(x.activities).every(strings) && times(x.sportTimes));
 }
 
 /** Plain checks a record must pass before it is written (also used on restore and import). Returns the problem, or null. */

@@ -1,7 +1,7 @@
 /** What was planned in a week and how much of it is known to be done (docs/progress-numbers.md). The plan itself is engine/week.ts. */
 import { addDays, diffDays } from '../engine/time';
 import type { Plan } from '../engine/model';
-import { notLogged, weekOn, weekPlan, type PlannedItem } from '../engine/week';
+import { caughtUp, weekOn, weekPlan, type PlannedItem } from '../engine/week';
 import { ACTIVITY_NAMES } from '../engine/logActivity';
 import { weekEnd, type Training } from './read';
 
@@ -33,17 +33,23 @@ export function planned(t: Training, from: string): Planned | null {
   const items = days.flatMap((d) => d.items).filter((i) => i.from !== 'rotation'), is = (...s: PlannedItem['state'][]) => items.filter((i) => s.includes(i.state)).length;
   // read a few days on, so a workout just after the week can settle its last days, and one that settles next week's can't
   const end = [addDays(to, 4), t.today].sort()[0];
-  const open = end > from ? notLogged(t.records, end, diffDays(end, from)).filter((i) => i.day <= to) : [];
+  const later = (week: string, last: string) => (last > week ? caughtUp(t.records, last, diffDays(last, week)) : { open: [], done: [] });
+  const mine = later(from, end);
+  // what a workout caught up on, this week's and what was left of the week before
+  const caught = [...mine.done, ...later(addDays(from, -7), [addDays(from, 3), t.today].sort()[0]).done.filter((x) => x.item.day < from)].map((x) => x.by);
+  // one workout is one session: the one it took the place of is still open when it caught up on its own
+  const twice = items.filter((i) => i.state === 'instead' && caught.includes(i.by!)), still = twice.filter((i) => i.day >= t.today).length;
+  const open = [...mine.open.filter((i) => i.day <= to), ...twice.filter((i) => i.day < t.today)].sort((a, b) => b.day.localeCompare(a.day));
   const out: Planned = {
-    planned: items.length, done: items.length - is('planned', 'now', 'off') - open.length, toDo: is('planned', 'now'), off: is('off'), notLogged: open.length,
+    planned: items.length, done: items.length - is('planned', 'now', 'off') - still - open.length, toDo: is('planned', 'now') + still, off: is('off'), notLogged: open.length,
     names: open.map((i) => (i.routine ? { en: i.routine.name, da: i.routine.name } : ACTIVITY_NAMES[i.sport!])), paused,
   };
   // a flexible rotation names no days, only how many a week: its workouts are counted instead
   const flexible = had.filter((d) => weekOn(plan, d.day).mode === 'rotation').length;
   if (!flexible) return out;
   // the ones that did a session set on a day are counted there
-  const settled = items.filter((i) => i.kind === 'lift' && ['done', 'instead', 'notLogged'].includes(i.state)).length - open.filter((i) => i.kind === 'lift').length;
-  const did = Math.max(0, t.workouts.filter((w) => w.day >= from && w.day <= to).length - settled);
+  const settled = new Set([...items.map((i) => i.by), ...caught]);
+  const did = t.workouts.filter((w) => w.day >= from && w.day <= to && !settled.has(w.id)).length;
   // a week with a break in it, or one the rotation began in the middle of, owes nothing beyond what was done
   const lifts = paused || flexible < 7 ? did : Math.max(did, plan.rotation.perWeek);
   const left = lifts - did;

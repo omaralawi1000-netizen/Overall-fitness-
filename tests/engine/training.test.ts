@@ -105,6 +105,12 @@ describe('progression (ported from old Aven suggestProgression)', () => {
     expect(suggest(bench(), performances(g.all(), 'bench-press'), { min: 6, max: 12 }).kind).toBe('add-reps');
   });
 
+  it('one more set than usual does not hide a standstill', async () => {
+    const g = await gym();
+    for (const sets of [2, 2, 2, 3]) await g.workout({ ex: { 'bench-press': Array(sets).fill([80, 9]) } });
+    expect(suggest(bench(), performances(g.all(), 'bench-press'), { min: 6, max: 12 }).kind).toBe('stalled');
+  });
+
   it('their own weight jump for an exercise is used in place of the standard one', async () => {
     const g = await gym();
     await g.workout({ ex: { 'bench-press': [[80, 12]] } });

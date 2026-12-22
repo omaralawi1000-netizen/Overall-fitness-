@@ -241,32 +241,38 @@ export function dayLog(records: AnyRecord[], day: string): DayLog {
 
 export const byWatch = (a: Activity) => !!a.hcId || a.source === 'watch';
 const SLACK = 15 * 60_000;
+/** What an activity without a type of its own is ("football"); undefined when it has one, or nobody named it. */
+const sportName = (a: Activity) => { const n = a.name?.trim().toLowerCase(); return a.type === 'other' && n && n !== 'other' ? n : undefined; };
 /**
- * Two records of one sport on one day that look like the same practice: their times meet or they began within 15 minutes.
+ * Two records of one day that look like the same practice: the same sport (football is not yoga; one the watch couldn't name
+ * can be either), and their times meet or they began within 15 minutes.
  * When one of them has no time, only if the watch measured one and the person typed the other: two typed ones are two practices.
  */
-export function sameTime(a: Activity, b: Activity): boolean {
+function sameOne(a: Activity, b: Activity): boolean {
+  const x = sportName(a), y = sportName(b);
+  if (a.type !== b.type || (x && y && x !== y)) return false;
   const end = (x: Activity) => x.startAt! + (x.durationSec ?? 0) * 1000;
   if (a.startAt === undefined || b.startAt === undefined) return byWatch(a) !== byWatch(b);
   return Math.abs(a.startAt - b.startAt) <= SLACK || (a.startAt < end(b) && b.startAt < end(a));
 }
 /** The records of one day as practices: each once, however many records there are of it (typed and recorded by the watch). */
 export function practicesOf(list: Activity[]): Activity[][] {
-  const groups: Activity[][] = [], same = (a: Activity, b: Activity) => a.type === b.type && sameTime(a, b);
+  const groups: Activity[][] = [];
   // timed ones first, so a practice typed without a time joins one of them and never glues two together
   for (const a of [...list].sort((x, y) => (x.startAt ?? Infinity) - (y.startAt ?? Infinity) || x.at - y.at)) {
-    const home = groups.find((g) => (a.startAt === undefined ? g.every((b) => same(a, b)) : g.some((b) => same(a, b))));
+    const home = groups.find((g) => (a.startAt === undefined ? g.every((b) => sameOne(a, b)) : g.some((b) => sameOne(a, b))));
     if (home) home.push(a); else groups.push([a]);
   }
   return groups;
 }
-const SHORT_RIDE_SEC = 15 * 60;
-/** Getting from one place to another: a bike ride under 15 minutes that only the watch recorded. One the person logged is a ride. */
-export const gettingAbout = (practice: Activity[]) => practice.every((a) => a.type === 'cycle' && byWatch(a) && a.durationSec !== undefined && a.durationSec < SHORT_RIDE_SEC);
+const SHORT_SEC = 15 * 60;
+/** Too little to be a session: under 15 minutes that only the watch recorded, of a bike ride (getting about) or of something it
+ *  couldn't name (an import names that "other"). What the person logged counts, however short. */
+export const lightOnly = (practice: Activity[]) => practice.every((a) => byWatch(a) && a.durationSec !== undefined && a.durationSec < SHORT_SEC && (a.type === 'cycle' || (a.type === 'other' && (!a.name || a.name === 'other'))));
 
-/** The record that looks like the same practice as this one (`sameTime`). Never merge on this alone: ask, then `addToActivity`. */
+/** The record that looks like the same practice as this one (`sameOne`). Never merge on this alone: ask, then `addToActivity`. */
 export function samePractice(records: AnyRecord[], a: Activity): Activity | undefined {
   const dayStart = settingsIn(records)?.dayStartHour ?? 0, day = dayOfRecord(a, dayStart);
-  return records.filter((b): b is Activity => b.kind === 'activity' && !b.deleted && b.id !== a.id && b.type === a.type && dayOfRecord(b, dayStart) === day && sameTime(a, b))
+  return records.filter((b): b is Activity => b.kind === 'activity' && !b.deleted && b.id !== a.id && dayOfRecord(b, dayStart) === day && sameOne(a, b))
     .sort((x, y) => Math.abs((x.startAt ?? x.at) - (a.startAt ?? a.at)) - Math.abs((y.startAt ?? y.at) - (a.startAt ?? a.at)))[0];
 }

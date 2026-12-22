@@ -205,15 +205,16 @@ export function suggest(x: ExerciseInfo, past: Performance[], range: { min: numb
   const r1 = work[0].reps ?? 0;
   if (r1 >= range.max && work.every((d) => d.reps === undefined || d.reps >= range.min)) return { kind: 'add-weight', sets: work.map((d) => ({ reps: range.min, ...(d.kg !== undefined ? { kg: round(d.kg + incrementFor(x)) } : {}) })) };
   const sets = work.map((d) => ({ reps: Math.min(range.max, Math.max(1, (d.reps ?? range.min - 1) + 1)), ...(d.kg !== undefined ? { kg: d.kg } : {}) }));
-  const run: { first: number; all: number }[] = [];
+  const run: SetDone[][] = [];
   for (const p of ok) {
     const done = p.sets.filter(countable).map((s) => s.done!);
     if (!same(done[0].kg, work[0].kg)) break;
-    // all sets together, as many as last time: more reps in the later ones is progress too
-    run.push({ first: done[0].reps ?? 0, all: done.slice(0, work.length).reduce((s, d) => s + (same(d.kg, work[0].kg) ? d.reps ?? 0 : 0), 0) });
+    run.push(done);
   }
-  const noBetter = (k: 'first' | 'all') => Math.max(run[0][k], run[1][k], run[2][k]) <= run[3][k];
-  if (work[0].kg !== undefined && run.length >= 4 && noBetter('first') && noBetter('all')) return { kind: 'stalled', sets };
+  const four = run.slice(0, 4), fewest = Math.min(...four.map((d) => d.length));
+  // more reps in the later sets is progress too; one more set than before isn't, so the same number of sets is compared
+  const noBetter = (sets: number) => { const [a, b, c, before] = four.map((d) => d.slice(0, sets).reduce((s, x) => s + (same(x.kg, work[0].kg) ? x.reps ?? 0 : 0), 0)); return Math.max(a, b, c) <= before; };
+  if (work[0].kg !== undefined && four.length === 4 && noBetter(1) && noBetter(fewest)) return { kind: 'stalled', sets };
   if (r1 < range.min) return { kind: 'hold', sets };
   return { kind: 'add-reps', sets };
 }
@@ -269,8 +270,9 @@ export function startRoutine(o: { routine: Routine; records: AnyRecord[]; now: n
   const history = performancesByExercise(o.records, o.routine.items.map((it) => it.exerciseId));
   const slots = o.routine.items.map((it) => {
     const x = exerciseInfo(it.exerciseId, o.records);
-    const range = { min: it.repMin, max: Math.max(it.repMin, it.repMax) };
-    const sets = plannedSets(x, history.get(it.exerciseId) ?? [], it.warmupSets, Math.max(1, it.workingSets), range, o.now);
+    // an older routine may lack a number
+    const min = it.repMin ?? it.repMax ?? 8, range = { min, max: Math.max(min, it.repMax ?? 12) };
+    const sets = plannedSets(x, history.get(it.exerciseId) ?? [], it.warmupSets ?? 0, Math.max(1, it.workingSets ?? 3), range, o.now);
     if (it.targetDurationSec) for (const s of sets) if (s.type === 'working') s.planned = { ...s.planned, durationSec: s.planned?.durationSec ?? it.targetDurationSec };
     if (it.targetDistanceM) for (const s of sets) if (s.type === 'working') s.planned = { ...s.planned, distanceM: s.planned?.distanceM ?? it.targetDistanceM };
     return { exerciseId: it.exerciseId, sets, restSec: it.restSec ?? o.restDefaultSec };
