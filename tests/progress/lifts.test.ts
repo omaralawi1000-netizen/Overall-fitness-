@@ -35,10 +35,12 @@ describe('a lift over time', () => {
     expect(s.changePct).toBeCloseTo(8.6, 0);
   });
 
-  it('stuck after 3 sessions and 2 weeks without a better best set; not while the other sets still grow', () => {
+  it('stuck after 4 sessions and 3 weeks without a better best set; not while the other sets still grow', () => {
     const stuck = new Log('2026-11-01');
-    twice(stuck, 'bench-press', [[80, 6], [80, 7], [80, 8], [80, 8], [80, 7], [80, 8], [80, 8], [80, 8]]);
-    expect(liftStatus(stuck.read(), 'bench-press').trend).toBe('stuck');
+    twice(stuck, 'bench-press', [[80, 6], [80, 7], [80, 8], [80, 8], [80, 7], [80, 8], [80, 8], [80, 8], [80, 8]]);
+    expect(liftStatus(stuck.read('2026-10-30'), 'bench-press').trend).not.toBe('stuck');
+    twice(stuck, 'bench-press', [[80, 8]], '2026-11-02');
+    expect(liftStatus(stuck.read('2026-11-03'), 'bench-press').trend).toBe('stuck');
     const growing = new Log('2026-11-01');
     [[8, 6, 5], [8, 6, 5], [8, 7, 6], [8, 7, 7], [8, 8, 7], [8, 8, 8]].forEach((r, i) => growing.workout(plus(MON, i * 4), { 'bench-press': r.map((n) => [80, n] as [number, number]) }));
     expect(liftStatus(growing.read(), 'bench-press').trend).toBe('steady');
@@ -50,6 +52,24 @@ describe('a lift over time', () => {
     expect(liftStatus(l.read('2026-10-20'), 'bench-press').trend).not.toBe('down');
     twice(l, 'bench-press', [[72.5, 8], [72.5, 8], [72.5, 7]], '2026-10-26');
     expect(liftStatus(l.read('2026-11-05'), 'bench-press').trend).toBe('down');
+  });
+
+  it('heavy and light days in turn are not a wall, and a light day is not a drop', () => {
+    const l = new Log('2026-11-30');
+    [[100, 5], [75, 5], [100, 5], [80, 5]].forEach((s, i) => l.workout(plus(MON, i * 7), { 'bench-press': [s as [number, number]] }));
+    expect(liftStatus(l.read('2026-10-27'), 'bench-press').trend).toBe('early');
+    [[100, 6], [80, 6], [102.5, 5], [80, 7]].forEach((s, i) => l.workout(plus(MON, 28 + i * 7), { 'bench-press': [s as [number, number]] }));
+    expect(liftStatus(l.read(), 'bench-press').trend).toBe('up');
+    // no new best on the heavy day, but the lighter day keeps growing
+    const mixed = new Log('2026-11-30');
+    [[100, 5], [80, 9], [100, 5], [80, 10], [100, 5], [80, 11], [100, 5], [80, 12]].forEach((s, i) => mixed.workout(plus(MON, i * 4), { 'bench-press': [s as [number, number]] }));
+    expect(liftStatus(mixed.read(), 'bench-press').trend).not.toBe('stuck');
+  });
+
+  it('one great day is not the level everything is held against', () => {
+    const l = new Log('2026-11-30');
+    [[95, 5], [95, 5], [100, 5], [95, 5], [95, 5], [95, 5]].forEach((s, i) => l.workout(plus(MON, i * 4), { 'bench-press': [s as [number, number]] }));
+    expect(liftStatus(l.read('2026-10-28'), 'bench-press').trend).not.toBe('down');
   });
 
   it('three weeks away starts over: back, not weaker', () => {
@@ -144,6 +164,26 @@ describe('light weeks', () => {
     weeks(back, 5);
     for (const d of [0, 2, 4]) back.workout(plus(MON, 56 + d), lifts(0.8));
     expect(lightWeeks(back.read()).size).toBe(0);
+  });
+});
+
+describe('light weeks, part two', () => {
+  const bench = (l: Log, week: number, s: [number, number]) => { for (const d of [0, 3]) l.workout(plus(MON, week * 7 + d), { 'bench-press': [s, s, s] }); };
+  it('one lift is enough when it is all they do; a lower weight that lasts is a real drop', () => {
+    const l = new Log('2026-12-06');
+    for (let i = 0; i < 4; i++) bench(l, i, [100, 5]);
+    bench(l, 4, [80, 5]);
+    expect([...lightWeeks(l.read())]).toEqual([plus(MON, 28)]);
+    expect(liftStatus(l.read(), 'bench-press').trend).not.toBe('down');
+    bench(l, 5, [80, 5]);
+    expect(lightWeeks(l.read()).size).toBe(0);
+    expect(liftStatus(l.read(), 'bench-press').trend).toBe('down');
+  });
+  it('an assisted set with no help written is unknown, not done without help', () => {
+    const l = new Log('2026-10-20');
+    l.workout('2026-10-06', { 'assisted-pull-up': [[20, 6]] });
+    l.workout('2026-10-08', { 'assisted-pull-up': [{ reps: 6 }] });
+    expect(liftSessions(l.read(), 'assisted-pull-up').map((x) => x.best?.kg)).toEqual([20, undefined]);
   });
 });
 

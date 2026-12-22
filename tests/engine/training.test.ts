@@ -389,6 +389,12 @@ describe('a light week, a bad day and weeks away', () => {
     expect(suggest(bench(), performances(g.all(), 'bench-press'), range, g.c.now() + 3 * DAY)).toEqual({ kind: 'add-reps', sets: [{ reps: 7, kg: 90 }] });
   });
 
+  it('the weight goes up only when no set fell out of the range', async () => {
+    const g = await gym();
+    await g.workout({ ex: { 'bench-press': [[60, 12], [60, 8], [60, 6]] } });
+    expect(suggest(bench(), performances(g.all(), 'bench-press'), { min: 8, max: 12 })).toEqual({ kind: 'add-reps', sets: [{ reps: 12, kg: 60 }, { reps: 9, kg: 60 }, { reps: 7, kg: 60 }] });
+  });
+
   it('heavy and higher-rep days in turn are not a dip, and pull-ups ease in with the same reps', async () => {
     const g = await gym();
     for (const s of [[100, 5], [80, 10], [100, 5], [80, 10]] as Done[]) await g.workout({ ex: { 'bench-press': [s], 'pull-up': [[0, 8]] } });

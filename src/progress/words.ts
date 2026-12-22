@@ -38,11 +38,11 @@ export function focusLine(t: Training, f: WeekFocus, s: Say): string {
 
 const EN_WHY = {
   noNumber: 'No number on it yet.', noStart: 'Where it started isn’t known.', noWeighIn: 'No weigh-in yet.', fewWeighIns: 'It takes 6 weigh-ins over 2 weeks to see a trend.', newGoal: 'Too new to say.',
-  neverDone: 'Not done yet.', fewSessions: 'It takes 4 sessions over 2 weeks to see a trend.', break: 'Back after a break, so it starts over.', highReps: 'It takes a set of 12 reps or fewer to estimate it.', notMoving: 'Not moving right now.', daysGone: 'Not enough days left this week.',
+  neverDone: 'Not logged yet.', fewSessions: 'It takes 4 sessions over 2 weeks to see a trend.', break: 'Back after a break, so it starts over.', highReps: 'It takes a set of 12 reps or fewer to estimate it.', notMoving: 'Not moving right now.', daysGone: 'Not enough days left this week.',
 } as const;
 const DA_WHY: Record<keyof typeof EN_WHY, string> = {
   noNumber: 'Der er intet tal på endnu.', noStart: 'Udgangspunktet kendes ikke.', noWeighIn: 'Ingen vejning endnu.', fewWeighIns: 'Det kræver 6 vejninger over 2 uger at se en retning.', newGoal: 'For nyt til at sige noget.',
-  neverDone: 'Ikke prøvet endnu.', fewSessions: 'Det kræver 4 pas over 2 uger at se en retning.', break: 'Tilbage efter en pause, så den starter forfra.', highReps: 'Det kræver et sæt på højst 12 gentagelser at regne det ud.', notMoving: 'Står stille lige nu.', daysGone: 'Der er ikke dage nok tilbage i ugen.',
+  neverDone: 'Ikke logget endnu.', fewSessions: 'Det kræver 4 pas over 2 uger at se en retning.', break: 'Tilbage efter en pause, så den starter forfra.', highReps: 'Det kræver et sæt på højst 12 gentagelser at regne det ud.', notMoving: 'Står stille lige nu.', daysGone: 'Der er ikke dage nok tilbage i ugen.',
 };
 const PACE: Record<GoalView['pace'], [string, string]> = {
   done: ['Done.', 'Nået.'], dropped: ['Let go.', 'Droppet.'], reached: ['Reached.', 'Nået.'], ready: ['You should have it. Go and try.', 'Du burde have den. Prøv.'],
@@ -67,7 +67,7 @@ export const targetLine = (x: Suggestion, lang: Lang) => TARGET[x.kind][lang ===
 /** The best thing about a workout ("New best in Bench press: 85 kg"). */
 export function standoutLine(t: Training, x: Standout, s: Say): string {
   const da = s.lang === 'da';
-  if (x.kind === 'back') return da ? `Første pas i ${num(x.days, s)} dage` : `First session in ${num(x.days, s)} days`;
+  if (x.kind === 'back') return da ? `Første loggede pas i ${num(x.days, s)} dage` : `First logged session in ${num(x.days, s)} days`;
   if (x.kind === 'moreKilos') return da ? `${load(x.kilos, s)} mere end sidst` : `${load(x.kilos, s)} more than last time`;
   if (x.kind === 'moreReps') return da ? `${num(x.reps, s)} ${x.reps === 1 ? 'gentagelse' : 'gentagelser'} mere i ${lift(t, x.exerciseId, s)}` : `${num(x.reps, s)} more ${x.reps === 1 ? 'rep' : 'reps'} in ${lift(t, x.exerciseId, s)}`;
   const { kind, value, exerciseId } = x.record, name = lift(t, exerciseId, s);

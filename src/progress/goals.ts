@@ -57,10 +57,11 @@ const r2 = (n: number) => Math.round(n * 100) / 100;
 /** A new weight goal isn't judged in its first two weeks: the trend is still mostly from before it. */
 const NEW_DAYS = 14;
 
-/** Goals now, oldest first: not ended by date and not in the future. Reached and dropped ones only with `all`. */
-export function goalCards(t: Training, o: { all?: boolean } = {}): MemoryCard[] {
+/** Goals open on a day (today by default), oldest first, also one closed since. Every goal there ever was with `all`. */
+export function goalCards(t: Training, o: { all?: boolean; asOf?: string } = {}): MemoryCard[] {
+  const day = o.asOf ?? t.today;
   return t.records.filter((r): r is MemoryCard => r.kind === 'memory' && !r.deleted && r.topic === 'goal' &&
-    (o.all || (!r.goal?.status && r.validFrom <= t.today && !(r.validUntil && r.validUntil < t.today))))
+    (o.all || ((!r.goal?.status || (!!r.goal.endedOn && r.goal.endedOn > day)) && (r.goal?.startDate ?? r.validFrom) <= day && !(r.validUntil && r.validUntil < day))))
     .sort((a, b) => (a.goal?.startDate ?? a.validFrom).localeCompare(b.goal?.startDate ?? b.validFrom) || a.createdAt - b.createdAt);
 }
 
@@ -87,6 +88,7 @@ function worth(t: Training, m: Measure, s: DoneSet, g: Pick<GoalPlan, 'target' |
   if (m === 'weight') return s.kg && s.reps && s.reps <= Math.max(12, reps) ? epley(s.kg, s.reps) / epley(1, reps) : 0;
   if (!s.reps) return 0;
   const load = g.target ?? 0;
+  if (m === 'assisted' && s.kg === undefined) return 0;
   if ((s.kg ?? 0) === load) return s.reps;
   return Math.max(0, (score(m, s, bodyKg(t)) / Math.max(1, bodyKg(t) + (m === 'assisted' ? -load : load)) - 1) * 30);
 }
@@ -178,8 +180,8 @@ function weeklyGoal(t: Training, base: GoalView, g: GoalPlan, asOf: string): Goa
   const v: GoalView = { ...base, kind: 'weekly', unit: 'sessions', target, now, percent: Math.min(100, Math.round((now / target) * 100)), weeksHit: { hit: past.filter(Boolean).length, of: past.length } };
   if (g.by && g.by < asOf) return { ...v, pace: 'datePassed' };
   if (now >= target) return { ...v, pace: 'reached' };
-  // one session a day is what's still possible; today counts unless something is already logged today
-  const left = diffDays(weekEnd(from), asOf) + (days.includes(asOf) ? 0 : 1);
+  // one more a day is what's still possible, today too
+  const left = diffDays(weekEnd(from), asOf) + 1;
   return target - now <= left ? { ...v, pace: 'onPace' } : { ...v, pace: 'behind', why: 'daysGone' };
 }
 
@@ -192,11 +194,11 @@ export function goalView(t: Training, card: MemoryCard, asOf = t.today): GoalVie
     : g.weekly && g.target > 0 ? weeklyGoal(t, open, g, asOf)
       : g.metric === 'weight' ? weightGoal(t, open, g, asOf)
         : g.metric === 'lift' && exerciseId ? liftGoal(t, open, g, exerciseId, asOf) : base;
-  if (!g?.status) return v;
+  if (!g?.status || (g.endedOn && g.endedOn > asOf)) return v;
   const { why: _ended, ...rest } = v;
   return { ...rest, pace: g.status };
 }
-export const goals = (t: Training, asOf = t.today) => goalCards(t).map((c) => goalView(t, c, asOf));
+export const goals = (t: Training, asOf = t.today) => goalCards(t, { asOf }).map((c) => goalView(t, c, asOf));
 
 // ── saving ───────────────────────────────────────────────
 

@@ -104,15 +104,15 @@ describe('a week in numbers', () => {
 
 describe('what is usual', () => {
   const push = { 'bench-press': [[80, 8], [80, 8], [80, 8], [80, 8]] as [number, number][] };
-  it('waits for two weeks, then ignores empty weeks', () => {
+  it('waits for two weeks after the first one, then ignores empty weeks', () => {
     const l = new Log('2026-11-08');
-    for (const d of [0, 2, 7, 9, 11]) l.workout(plus(MON, d), push);
+    for (const d of [-7, 0, 2, 7, 9, 11]) l.workout(plus(MON, d), push);
     expect(usualWeek(l.read(), plus(MON, 7))).toBeNull();
     expect(usualWeek(l.read(), plus(MON, 28))).toMatchObject({ weeks: 2, workouts: 2.5, sets: 10, muscles: { chest: 10 } });
   });
   it('leaves out weeks whose sets are not all written, for the sets only', () => {
     const l = new Log('2026-11-08');
-    for (const d of [0, 7, 14]) l.workout(plus(MON, d), push);
+    for (const d of [-7, 0, 7, 14]) l.workout(plus(MON, d), push);
     l.workout(plus(MON, 16), {});
     const u = usualWeek(l.read(), plus(MON, 21))!;
     expect(u).toMatchObject({ weeks: 3, sets: 4 });

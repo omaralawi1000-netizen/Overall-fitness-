@@ -127,6 +127,17 @@ describe('did it happen?', () => {
     expect(didItHappen(l.read(), protein).outcome).toBe('yes');
   });
 
+  it('sets nobody planned don’t hide planned ones left open; a first time and an unknown week prove nothing', () => {
+    const l = new Log(w(1));
+    l.workout(MON, { 'bench-press': [null, null, null], 'lat-pulldown': Array(30).fill([50, 10]) });
+    for (const r of l.records) if (r.kind === 'set' && r.done) delete (r as { planned?: unknown }).planned;
+    expect(didItHappen(l.read(), { week: MON, kind: 'finishSets', target: 90 })).toEqual({ outcome: 'no', now: 0 });
+    expect(didItHappen(l.read(), { week: MON, kind: 'beat', exerciseId: 'lat-pulldown', target: 1 }).outcome).toBe('unknown');
+    const sport = new Log(w(1));
+    sport.practice(MON);
+    expect(didItHappen(sport.read(), { week: MON, kind: 'muscle', muscle: 'chest', target: 6 })).toEqual({ outcome: 'notLogged' });
+  });
+
   it('with nothing picked, last week is held against what the week before it called for', () => {
     const l = new Log(plus(w(6), 6));
     steady(l, 7);
@@ -145,12 +156,17 @@ describe('picking what to work on', () => {
     await e.commit(pickFocus(t(), w(1), [{ focus: beat, text: 'Beat your best set in Bench press' }, { focus: keep, text: 'Keep going' }], 'x'));
     c.tick(86_400_000);
     expect(weekResults(t(), w(1)).map((r) => [r.focus.kind, r.outcome, r.chosen])).toEqual([['beat', 'running', true], ['keep', 'running', true]]);
+    const goal: WeekFocus = { week: w(1), kind: 'protein', target: 150 };
+    await e.commit(pickFocus(t(), w(1), [{ focus: goal, text: '150 g' }], 'x'));
+    await e.commit(pickFocus(t(), w(1), [{ focus: { ...goal, target: 120 }, text: '120 g' }], 'x'));
+    expect(weekResults(t(), w(1)).map((r) => [r.focus.target, r.text])).toEqual([[120, '120 g']]);
+    await e.commit(pickFocus(t(), w(1), [{ focus: beat, text: 'Beat your best set in Bench press' }, { focus: keep, text: 'Keep going' }], 'x'));
     const changed = await e.commit(pickFocus(t(), w(1), [{ focus: keep, text: 'Keep going' }], 'x'));
     expect(changed.action!.changes).toHaveLength(1);
     expect(weekResults(t(), w(1))).toHaveLength(1);
     await e.undo(changed.action!.id);
     expect(weekResults(t(), w(1))).toHaveLength(2);
-    expect(e.all('memory')[0]).toMatchObject({ topic: 'promise', scope: 'oneOff', validFrom: w(1), validUntil: plus(w(1), 6), origin: 'agreed' });
+    expect(e.all('memory').find((m) => m.focus?.kind === 'beat')).toMatchObject({ topic: 'promise', scope: 'oneOff', validFrom: w(1), validUntil: plus(w(1), 6), origin: 'agreed' });
   });
 });
 

@@ -7,7 +7,7 @@ import type { MemoryCard, WeekFocus } from '../engine/model';
 import type { NewRecord, Op } from '../engine/plan';
 import { weightTrend, type WeightTrend } from '../engine/bodyweight';
 import { addDays, diffDays, startOfWeek, wallClock } from '../engine/time';
-import { newId } from '../engine/util';
+import { deepEqual, newId } from '../engine/util';
 import { average, foodByDay, nutrientState, type Average, type DayFood } from '../food/totals';
 import { settingsOf } from '../food/day';
 import { goals, type GoalView } from './goals';
@@ -57,8 +57,8 @@ export interface Priority {
   now?: number;
   /** what the number is held against, when that isn't the target itself (the usual sets of a muscle, the planned sessions) */
   usual?: number;
-  /** sessions: the names of the planned ones nothing was logged for */
-  names?: string[];
+  /** sessions: the planned ones nothing was logged for */
+  names?: Planned['names'];
 }
 const FOOD_DAYS = 4;
 
@@ -69,17 +69,19 @@ const FOOD_DAYS = 4;
  */
 export function priorities(t: Training, from: string): Priority[] {
   const next = addDays(from, 7), to = weekEnd(from), asOf = to < t.today ? to : t.today;
-  const w = week(t, from), usual = usualWeek(t, from), plan = planned(t, from), food = foodWeek(t, from);
+  const w = week(t, from), usual = usualWeek(t, from), plan = planned(t, from), ahead = planned(t, next), food = foodWeek(t, from);
   const out: { score: number; p: Priority }[] = [];
   const add = (score: number, f: Omit<WeekFocus, 'week'>, more: Omit<Priority, 'focus'> = {}) => out.push({ score, p: { focus: { week: next, ...f }, ...more } });
   const sessions = w.workouts.length + w.practices.length, judged = w.kind === 'normal';
+  // a break next week: nothing to train for
+  const resting = !!ahead?.paused && !ahead.planned;
 
-  if (plan?.notLogged.length) add(60 + 10 * plan.notLogged.length, { kind: 'sessions', target: plan.planned }, { now: plan.done, names: plan.notLogged });
-  else if (!plan && usual && w.kind !== 'light' && w.workouts.length <= usual.workouts - 1) add(60, { kind: 'sessions', target: Math.max(1, Math.round(usual.workouts)) }, { now: w.workouts.length, usual: usual.workouts });
-  const fewSessions = out.length > 0;
+  const short = plan && !resting ? plan.notLogged + plan.off : 0;
+  if (short) add(100 + short, { kind: 'sessions', target: ahead?.planned || plan!.planned }, { now: plan!.done, usual: plan!.planned, ...(plan!.names.length ? { names: plan!.names } : {}) });
+  const fewSessions = short > 0 || (!!usual && w.workouts.length <= usual.workouts - 1);
 
-  if (judged) {
-    if (w.setsLeft >= 3 && w.sets.trust === 'whole') add(55 + Math.min(20, 2 * w.setsLeft), { kind: 'finishSets', target: 90 }, { now: Math.round((w.sets.value! / (w.sets.value! + w.setsLeft)) * 100) });
+  if (judged && !resting) {
+    if (w.setsLeft >= 3 && w.sets.trust === 'whole') add(55 + Math.min(14, w.setsLeft), { kind: 'finishSets', target: 90 }, { now: Math.round((w.setsPlannedDone / (w.setsPlannedDone + w.setsLeft)) * 100) });
     // a lift with a goal that isn't getting there comes before one that is only stuck
     const lagging = goals(t, asOf).find((g) => g.kind === 'lift' && ['behind', 'stuck', 'down'].includes(g.pace));
     const stuck = strength(t, asOf).lifts.find((l) => l.status.trend === 'stuck');
@@ -93,7 +95,7 @@ export function priorities(t: Training, from: string): Priority[] {
   }
   if (food.proteinGoal && food.protein?.basis === 'complete' && food.protein.value < food.proteinGoal * 0.9) add(55 + Math.min(15, Math.round((1 - food.protein.value / food.proteinGoal) * 50)), { kind: 'protein', target: food.proteinGoal }, { now: Math.round(food.protein.value) });
   if (food.daysLogged && food.daysComplete < FOOD_DAYS) add(40, { kind: 'logFood', target: FOOD_DAYS }, { now: food.daysComplete });
-  if (!out.length && sessions) add(10, { kind: 'keep', target: sessions }, { now: sessions });
+  if (!out.length && sessions && !resting) add(10, { kind: 'keep', target: sessions }, { now: sessions });
   return out.sort((a, b) => b.score - a.score).slice(0, 3).map((x) => x.p);
 }
 
@@ -111,24 +113,29 @@ export function didItHappen(t: Training, f: WeekFocus): { outcome: Outcome; now?
   const judge = (now: number | undefined, yes: boolean, not: Outcome): { outcome: Outcome; now?: number } => ({ outcome: yes ? 'yes' : over ? not : 'running', ...(now !== undefined ? { now } : {}) });
   const unsure = (trust: string): Outcome => (!w.workouts.length ? 'notLogged' : trust === 'whole' ? 'no' : 'unknown');
   switch (f.kind) {
-    case 'sessions': case 'keep': {
-      const plan = planned(t, f.week), n = f.kind === 'sessions' && plan ? plan.done : w.workouts.length + w.practices.length;
+    case 'sessions': {
+      const plan = planned(t, f.week);
+      // no plan any more: nothing to hold it against
+      return plan ? judge(plan.done, plan.done >= Math.min(f.target, plan.planned) && plan.planned > 0, plan.notLogged ? 'notLogged' : plan.off ? 'no' : 'unknown') : judge(undefined, false, 'unknown');
+    }
+    case 'keep': {
+      const n = w.workouts.length + w.practices.length;
       return judge(n, n >= f.target, 'notLogged');
     }
     case 'finishSets': {
-      const all = (w.sets.value ?? 0) + w.setsLeft, share = all ? Math.round(((w.sets.value ?? 0) / all) * 100) : undefined;
+      const all = w.setsPlannedDone + w.setsLeft, share = all ? (w.setsPlannedDone / all) * 100 : undefined, now = share === undefined ? undefined : Math.round(share);
       // half a week at 100 % isn't there yet
-      return over ? judge(share, w.sets.trust === 'whole' && share! >= f.target, unsure(w.sets.trust)) : judge(share, false, 'running');
+      return over ? judge(now, w.sets.trust === 'whole' && share !== undefined && share >= f.target, share === undefined && w.workouts.length ? 'unknown' : unsure(w.sets.trust)) : judge(now, false, 'running');
     }
     case 'beat': {
       const all = liftSessions(t, f.exerciseId!, w.to), inWeek = all.filter((x) => x.day >= w.from);
       const before = Math.max(0, ...all.filter((x) => x.day < w.from && diffDays(w.from, x.day) <= 56).map((x) => x.score));
       const top = Math.max(0, ...inWeek.map((x) => x.score));
-      return judge(undefined, before > 0 && top > before + 1e-9, !inWeek.length ? 'notLogged' : top ? 'no' : 'unknown');
+      return judge(undefined, before > 0 && top > before + 1e-9, !inWeek.length ? 'notLogged' : top && before ? 'no' : 'unknown');
     }
     case 'muscle': {
       const n = w.muscles.sets[f.muscle as Muscle] ?? 0;
-      return judge(n, n >= f.target, unsure(w.muscles.trust));
+      return judge(w.muscles.trust === 'unknown' ? undefined : n, n >= f.target, unsure(w.muscles.trust));
     }
     case 'protein': {
       const { protein } = foodWeek(t, f.week);
@@ -156,10 +163,14 @@ export function pickFocus(t: Training, from: string, picks: { focus: WeekFocus; 
   const same = (a: WeekFocus, b: WeekFocus) => a.kind === b.kind && a.exerciseId === b.exerciseId && a.muscle === b.muscle;
   const old = picked(t, from);
   const ops: Op[] = old.filter((c) => !picks.some((p) => same(p.focus, c.focus))).map((c) => ({ op: 'delete', id: c.id }));
-  for (const p of picks) if (!old.some((c) => same(p.focus, c.focus))) ops.push({ op: 'create', record: {
-    id: newId('m'), kind: 'memory', day: t.today, text: p.text, topic: 'promise', scope: 'oneOff', validFrom: from, validUntil: weekEnd(from), lastSeen: t.now, origin: 'agreed',
-    ...(p.focus.exerciseId ? { exerciseIds: [p.focus.exerciseId] } : {}), focus: { ...p.focus, week: from },
-  } as NewRecord });
+  for (const p of picks) {
+    const focus = { ...p.focus, week: from }, had = old.find((c) => same(focus, c.focus));
+    if (had) { if (had.text !== p.text || !deepEqual(had.focus, focus)) ops.push({ op: 'update', id: had.id, set: { text: p.text, focus, lastSeen: t.now } }); continue; }
+    ops.push({ op: 'create', record: {
+      id: newId('m'), kind: 'memory', day: t.today, text: p.text, topic: 'promise', scope: 'oneOff', validFrom: from, validUntil: weekEnd(from), lastSeen: t.now, origin: 'agreed',
+      ...(p.focus.exerciseId ? { exerciseIds: [p.focus.exerciseId] } : {}), focus,
+    } as NewRecord });
+  }
   return { type: 'week.focus', label, ops };
 }
 

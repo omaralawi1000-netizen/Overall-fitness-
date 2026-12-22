@@ -172,6 +172,15 @@ describe('saving goals', () => {
     expect(goals(t()).find((g) => g.id === 'g2')).toMatchObject({ kind: 'words', text: 'Make weight' });
   });
 
+  it('a week looked back on shows the goals it had, not the ones since', () => {
+    const l = new Log('2026-10-12');
+    l.workout('2026-10-06', { 'bench-press': [[80, 5]] });
+    const old = save(l, bench(), '2026-10-06'), later = save(l, bench({ text: 'New' }), '2026-10-12');
+    old.goal = { ...old.goal!, status: 'dropped', endedOn: '2026-10-12' };
+    expect(goals(l.read(), '2026-10-11').map((g) => [g.text, g.pace])).toEqual([['Bench 100', 'early']]);
+    expect(goals(l.read()).map((g) => g.id)).toEqual([later.id]);
+  });
+
   it('something else to measure starts today; a new number for the same thing does not', () => {
     const l = new Log('2026-11-01');
     l.workout('2026-10-04', { 'bench-press': [[80, 5]], 'pull-up': [{ reps: 8 }] });

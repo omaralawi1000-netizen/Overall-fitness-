@@ -31,25 +31,32 @@ const t = readTraining(records, { now, tz });   // read once per change, then as
 - **Best set** is by the lift's own measure: weight and reps (estimated one-rep max), reps (bodyweight, with added weight
   counted), least help (assisted), time, distance. The estimate is shown only from sets of 12 reps or fewer.
 - **Direction** looks at the last 8 weeks and needs 4 sessions over 2 weeks. Up = more than 1 % from the first two sessions to
-  the last two. Stuck = no better best set for 3 sessions and 2 weeks (or the Coach's own rule, `isStuck`), unless the sets
-  together reached more reps than ever. Down = three sessions in a row under 96 % of the best. After 3 weeks away it starts over.
+  the last two. Stuck = no better best set for 4 sessions and 3 weeks (or the Coach's own rule, `isStuck`), unless a lighter
+  weight or the sets together reached more reps than ever. Down = three sessions in a row under 95 % of what the three before
+  them were usually at. One light day between heavy ones is left out. After 3 weeks away it starts over.
+- Bodyweight lifts are compared at one body weight, today's: the same pull-ups while losing weight read as steady, not weaker.
 - **What to aim for next** (`suggest` in `src/engine/training.ts`, which the live workout uses too): as before, and new on 22
   Dec: one bad day or a light week of up to eight days (set 1 at 90 % or less) is looked past, back to the sets before it; after 3
-  weeks away the weight starts 10 % lower, after 8 weeks 20 % lower. `targetLine` says why in one line.
+  weeks away the weight starts 10 % lower than the last normal workout, after 8 weeks 20 %. And the weight goes up only when
+  set 1 reached the top of the range and no other set fell under the bottom of it. `targetLine` says why in one line.
 - **Records** are the finish screen's own rules, replayed in order, so a workout typed in later takes its place in time.
   The first time a lift is done is a starting point, never a record.
 - **A light week** (a deload) is told from the lifting: two workouts or more, and either the lifts at 90 % or less of the six
   weeks before, or 65 % or less of the usual sets with hardly any planned set left open. It never counts as getting weaker.
+  Two such weeks in a row are the new level, so a real drop does show.
 - Runs and machines are compared by distance or time only; pace is not looked at.
 
 ## A week
+- **Planned against done** comes from the week plan (`src/engine/week.ts`): done also when it was moved, done a day or three
+  beside its day, or another workout took its place. What is left is `notLogged`, or `off` when they said they didn't. Null when
+  there was no plan that week. A flexible rotation is held against how many a week. A break owes nothing.
 - A workout counts on the day it started. A practice typed and recorded by the watch is one (`samePractice`). Walks, warm-ups,
   stretching and recovery are kept apart (`easy`). The watch's own copy of a workout logged here is that workout.
 - Kilos are weight × reps, warm-ups included, as on the finish screen, but without the help of an assisted machine (the finish
   screen still counts that help). `unloadedSets` says how many sets had no kilos to count, so "0 kg" never stands alone.
 - Muscle sets: 1 for the main muscle, ½ for each other one. Cardio is left out. An exercise with no muscle is `unsorted`.
 - Kinds: `first`, `empty`, `back` (two weeks or more without training before it), `light`, `normal`. Usual = the mean of up to 4
-  ordinary weeks among the 8 before, null until there are 2. Compare only a finished week with it.
+  ordinary weeks among the 8 before (the very first one is left out), null until there are 2. Compare only a finished week with it.
 - Weeks in a row = 2 sessions or more, workouts and sport alike. The running week never breaks it, a break he set is stepped
   over, and "kept of the last 12" stays when a week is empty.
 - A workout left running over 5 hours has no known length.
@@ -59,7 +66,7 @@ A goal is a memory card with `goal` (as before, so the Coach reads it). New opti
 (`lifting`, `sport`, `any`) for so many sessions a week. Goals saved only as words keep working and can get a number later.
 - **Lift:** kilos at the goal's own reps, reps at a load, seconds or metres. `reached` only by a real set; `ready` when the
   estimate is there. Against its date: ahead (1.3 × the needed rate or more), on pace (¾ or more), behind. No verdict before 4
-  sessions over 2 weeks, or just after a break.
+  sessions over 2 weeks, or just after a break. Done a day after its date is still `reached`, with the day (`reachedOn`).
 - **Weight:** judged by the same function as the Coach (`judgeWeightGoal` in `src/engine/bodyweight.ts`, moved out of
   `src/coach/facts.ts` unchanged), except that the first two weeks say "too early" here.
 - Where it started is saved with the goal. A new number or date keeps the start; something else to measure starts today.
@@ -67,7 +74,8 @@ A goal is a memory card with `goal` (as before, so the Coach reads it). New opti
 ## The weekly review
 Due from noon on the week's last day and all of the next day. Up to three things for next week, best first: planned sessions
 nothing was logged for, a lift with a goal that isn't getting there or a stuck lift, planned sets left open, protein (only from
-whole days), a muscle that dropped to under half of usual, logging food. With none of them: keep going. A light week, a first
+whole days), a muscle that dropped to under half of usual, logging food. With none of them: keep going. Before a week off
+there is nothing to train for, so only food can come up. A light week, a first
 week and the first days back judge no lift, set or muscle.
 
 What he picks is saved for its week as a memory card with the new optional field `focus`, so the Coach sees it too. A week

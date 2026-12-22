@@ -172,8 +172,8 @@ function dip(ok: Performance[]): number {
 
 /**
  * What to aim for today, from the last workout where at least half the planned working sets were done (a cut-short day
- * says little). Set 1 reached the top of the rep range last time: every set gets one weight step, reps back to the
- * bottom. Otherwise the same weight per set and one more rep than last time (never above the top). Set 1 below the bottom
+ * says little). Set 1 reached the top of the rep range last time and no set fell below it: every set gets one weight step,
+ * reps back to the bottom. Otherwise the same weight per set and one more rep than last time (never above the top). Set 1 below the bottom
  * of the range: hold the weight. Set 1 not better in three workouts at one weight: stalled (still asks one more rep).
  * Other log types: one more rep, or the same time or distance.
  * A light week or one bad day is looked past: the same sets as before it. After three weeks or more away (`now` = when this
@@ -197,7 +197,7 @@ export function suggest(x: ExerciseInfo, past: Performance[], range: { min: numb
   if (dipped) return { kind: 'again', sets: asBefore() };
   if (x.logType !== 'weightReps') return { kind: 'add-reps', sets: work.map((d) => ({ reps: Math.max(1, (d.reps ?? 0) + 1), ...(d.kg !== undefined ? { kg: d.kg } : {}) })) };
   const r1 = work[0].reps ?? 0;
-  if (r1 >= range.max) return { kind: 'add-weight', sets: work.map((d) => ({ reps: range.min, ...(d.kg !== undefined ? { kg: round(d.kg + incrementFor(x)) } : {}) })) };
+  if (r1 >= range.max && work.every((d) => d.reps === undefined || d.reps >= range.min)) return { kind: 'add-weight', sets: work.map((d) => ({ reps: range.min, ...(d.kg !== undefined ? { kg: round(d.kg + incrementFor(x)) } : {}) })) };
   const sets = work.map((d) => ({ reps: Math.min(range.max, Math.max(1, (d.reps ?? range.min - 1) + 1)), ...(d.kg !== undefined ? { kg: d.kg } : {}) }));
   const run: number[] = [];
   for (const p of ok) {
