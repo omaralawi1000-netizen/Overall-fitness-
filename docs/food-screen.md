@@ -60,7 +60,9 @@ Private page: https://claude.ai/artifact/9taR9UsELLYFJjKFiG6Lcr. Source: `aven2/
 - **An opened meal** has no empty top: picture, name and total stand side by side under the slim header. Change an amount and the pieces in the bowl change with it.
 - **Barcode, camera, voice** grow out of their own buttons and what they find flies into the bowl. They are samples: a sketch can't use the phone's camera or microphone, and the page says so.
 - **Water** and **Last 7 days** are two tiles that open into their own pages. In the week a finger slides over the days. A day without food says "Not logged" and is left out of the average.
-- **The bars are clear frost.** He asked (20:17): "Is it permanent blue? Because I want it to be kind of blur." The colour came from the night sky and from a tint on the bar. The tint is gone and the colour coming through is taken down a quarter.
+- **The bars are clear glass over a soft blur** (third round). Taking the colour down a quarter, the answer to "Is it permanent blue?", made them look gray ("why is the navigation bar gray?"), and the strip of place-coloured glass under them looked blue ("why is it blue under there?"). Now the glass keeps the colour behind it (`blur(12px) saturate(1.2) brightness(1.18)`, 5 to 10% white) and the strip is three layers of blur that grow towards the edge (2, 6, 18 px) with a weak tint of the place, so words stay readable. The same under the title, behind a row that waits above the bars, and at the foot of an opened page.
+- **Openings are a drawer** (third round). What stands above the thing you touched goes out over the top edge, what stands below goes out at the bottom, at full strength, and the new page comes to light between them. Fading the day out first left an empty page for a tenth of a second. A page thrown down lands with a small bounce, as the motion guide asks (`aven2/motion-2026-12-22/MOTION.md`).
+- **A trap:** a box with a mask, or with opacity under 1, round a blurred layer switches the blur off. Fade the layers, never the box.
 - **Add food:** one tap picks a food with the amount from last time, plus and minus change it before you log.
 - **The next action is always in reach.** On a short phone (360 × 708, 412 × 780) the usual meal's row would sit under the floating bars, so it waits just above them on its own glass and goes back to its place when you scroll there. After Log it stays 2.6 seconds so the bowl is seen, then the bar shows Undo. Every screen with floating bars should be tried at 360 × 708.
 - **After any log** the page returns to the top, so the number change is seen.
@@ -72,7 +74,8 @@ Private page: https://claude.ai/artifact/9taR9UsELLYFJjKFiG6Lcr. Source: `aven2/
   - Log, Undo, plus and minus stood still for 70 to 150 ms while a bowl was drawn. The drawing now runs beside the page in a worker, and a bowl's falling pieces come as one picture instead of 18.
   - A sentence from the home lay over "Today" for a moment after Log. The home no longer plays anything while Food is open.
 - **Second round, checked** in a browser: every button at 412 × 892 and 360 × 708 with the sums read back, closing half way, reduced motion, and every text over the 13 places. GPT Astra, blind, both orders: 8.0 and 8.1 for looks (7.1 and 7.2 before), motion 8.4 (7.0 and 6.9 before).
-- **Open:** smoothness, blur and touch feel on a phone.
+- **Third round, checked** in a browser: the bottom of the page in all 13 places at 12, 18:30 and 23, every opening and closing, swipes, fast taps, undo, and turning round half way, at 412 × 892 and 360 × 708. All the faults the OnePlus found in the second round are fixed there.
+- **Open:** smoothness, blur and touch feel on a phone. The new blur has five more layers than before and has not been measured on one.
 
 ## Rules for the numbers
 - Every food is rounded to a whole number first, then added, so all the sums on a screen can be checked by hand.

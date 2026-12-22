@@ -69,6 +69,11 @@ Asked whether design threads should keep using it, Omar said: "No, delete that."
 
 ## Entries
 
+### 23 Dec 2026, just after midnight · Food: verdict on the second round
+Omar's words, 00:07: "Yo, why is the navigation bar gray? And why is it blue under there? Under them. Under them. Should we have like a slight blur? Navigation blur? Like all the way at the bottom? Or should it just be softly shadow? You get what I mean when I say this? And also the animations need a lot of work."
+- **Reading:** glass that takes the colour out of what is behind it looks gray, not clear. A strip in one colour under floating bars looks like a mistake. Blur was their own first idea, shadow the second.
+- **Done after, sent 00:50, no answer yet:** the bars keep the colour behind them; the strip is gone and the page goes softly out of focus down to the edge, the same at the top; an opening pushes the rest of the day apart like a drawer instead of fading it out; a page thrown down lands with a small bounce. Claude: 8.7, not on a phone yet. `docs/food-screen.md`.
+
 ### 22 Dec 2026, late evening · Food: first verdict on the moving version
 Omar's words, 20:17, with a picture of the opened Snacks page: "I mean, the animation still needs a lot of work, and also the look. Like, when I click on this, I really like that it pops up on a big thing, but it has to be seamless. Every animation has to be seamless and connected, like Apple does. You get what I mean? Very, very polished."
 - On the bar: "I feel like the add food thing. Is it permanent blue? Because I want it to be kind of blur. I mean, I can see there's a blur behind it, but it's kind of blue."
