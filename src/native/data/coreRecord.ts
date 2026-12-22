@@ -10,6 +10,7 @@ import * as core from '../modules/aven-core';
 import { recordedBefore, recordJournal, type Recorded } from '../../contracts/record';
 import { deviceTz } from '../../engine/time';
 import { appEngine } from './db';
+import { noteProblem } from './problems';
 
 let running: Promise<Recorded> | null = null;
 let startedAt = 0;
@@ -64,7 +65,10 @@ export function useCoreRecord() {
   useEffect(() => {
     const go = (why: string) => {
       trace(`asked to record: ${why}`);
-      void recordCore().catch((err) => console.warn(`[aven-core] recording failed: ${String(err)}`));
+      void recordCore().catch((err) => {
+        console.warn(`[aven-core] recording failed: ${String(err)}`);
+        noteProblem('live-workout', err);
+      });
     };
     go('opened');
     const sub = AppState.addEventListener('change', (s) => { if (s === 'active') go('back in front'); });

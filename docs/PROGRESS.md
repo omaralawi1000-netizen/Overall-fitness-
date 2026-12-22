@@ -1,5 +1,10 @@
 # Progress
 
+## Session: a log when the app fails (22 Dec 2026, night; Sonnet 5.6)
+- Built the problem log and the logic of "Send a report" (`docs/native-app.md` "The problem log"). No screen touched.
+- Checked: its tests, the types, the Android module built with its JVM tests. Not tried on a phone or emulator.
+- Next: on a phone or emulator, force one crash of each kind and read the report; then the button with the design.
+
 ## Session 1: repo setup (27 Oct 2026)
 Done:
 - docs/BRIEF.md saved word for word.

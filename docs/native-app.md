@@ -637,6 +637,24 @@ apps. I drive everything over Wi-Fi debugging; he never runs anything.
    and action), and S1a proved an old revision's button is refused. The wrist version is in the slot list.
 5. W0, W1, W3, W12, W13: listed above.
 
+## The problem log (22 Dec)
+
+So a crash leaves a trace. Rules in `src/engine/problemLog.ts` (tests `tests/engine/problem-log.test.ts`), the app's side
+in `src/native/data/problems.ts`, Android's in `ProblemLog.kt`, `ProblemRules.kt` (JVM tests) and `ProblemSetup.kt` of
+the core module.
+
+- **Caught:** errors no code handled, a screen that crashes, failed background tasks, Java crashes in the app's and the
+  workout core's process, and what Android says ended them (freeze, crash outside Java, no memory; Android 11+). Also the
+  quiet failures: opening the data, a save, the backup, recording the live workout.
+- **Never kept:** an error's message. Only the kind of error, a label from a fixed list, a code of a known shape, and
+  function, file and line. Everything is cleaned again when a report is made.
+- **Stays on the phone:** in the no-backup folder, at most 40 entries of 4 KB, a repeat only counts up.
+- **Send a report:** `prepareReport()` gives the text for him to read, `sendReport()` opens Android's share sheet with
+  that text. Nothing is sent by itself. No screen calls them yet: the button's place and look come with the design.
+  `forgetProblems()` empties the log.
+- **Not covered:** a failed Coach answer (shown on screen already), and the watch app. Not yet tried on a phone or
+  emulator.
+
 ## Stages
 1. **Foundation (done 3 Dec, this branch).** The Expo app, the motion module with tests, `Press`, `Glass`, `Sheet`, `FrameMeter`, the placeholder screen, the double-click build.
 2. **Data and offline saving (in progress, 3 Dec).** Done so far:
