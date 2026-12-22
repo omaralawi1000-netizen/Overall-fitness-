@@ -119,6 +119,7 @@ jobs:
           path: |
             ${{ runner.temp }}/aven-proofs/build/*.json
             ${{ runner.temp }}/aven-proofs/core-proof-*.json
+            ${{ runner.temp }}/aven-proofs/core-proof-*.png
             ${{ runner.temp }}/aven-proofs/data-proof-*/results.json
             ${{ runner.temp }}/aven-proofs/data-proof-*/log.txt
             ${{ runner.temp }}/aven-proofs/data-proof-*/*.png
