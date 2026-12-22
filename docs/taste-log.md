@@ -81,6 +81,10 @@ Asked whether design threads should keep using it, Omar said: "No, delete that."
 
 ## Entries
 
+### 22 Dec 2026, 20:10: training figures in the week on You: YES, and even better if possible
+Asked: figures like Train's, or photos of the places. "Yes, figures like train, they look good, but I'm just asking. I mean, if they're in the app, I'm completely fine with that. They look good. But if you can maybe make it better, tweak them so they look even better, that would be excellent."
+Reading: a yes to the figures in the app and a wish for a finer drawing (the Train thread redraws the one shared set). Not a yes to You or Train as whole screens. When an idea of ours needs explaining (photos of places) and a plain picture doesn't, he takes the plain picture.
+
 ### 22 Dec 2026, 15:04 to 15:16: Food's arrangement, and the glass at night
 Liked: Food as "your day in order". "The food section is very not bad. I actually like it a lot. Maybe shift the large number a little more on top because there's a little more space ... And of course, I will be able to scroll down, right, for more information ... I'm very happy with the food section."
 Then on the evening picture: "Maybe under the scenes, when it's night in the city, it looks very dark. I want it to be a little like see-through blur ... A little like the one, the light one". "but it should be on every scene. There's like 13 scenes you have to think." "Make sure to always, think of everything."
