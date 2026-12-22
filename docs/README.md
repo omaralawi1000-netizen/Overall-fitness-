@@ -79,6 +79,7 @@ Lives in the project's shared folder under `aven2/`. Not in git.
 - `aven2/motion-library/`: the motion library's clips, frame sheets and per-source notes (`_brief.md` explains them). Phone page: https://claude.ai/artifact/5qeq9tDy2qe2fmJsyWVNHg
 - `aven2/design-inspiration-2026-11-02/`: 33 design stills with `notes.md`.
 - `aven2/home-rises-LOVED-2026-12-22/`: **the home sketch he loves, frozen. Never change it.** Page, sources, tools; rules taken from it in `docs/DESIGN.md` section 0.
+- `aven2/workout-normal-2026-12-22/`: the workout screen as still pictures in Food's layout (`README.md`, `pictures/`, `src/`), and `findings.md`, how six apps lay out this screen. Entry in `taste-log.md`.
 - `aven2/workout-grip-2026-12-22/`: the moving workout sketch "the grip" (page, source, `build.py`, test tools, frames, GPT's reviews). It builds on a copy of the home sketch. Entry in `taste-log.md`. The version he saw first is kept untouched in `aven2/workout-grip-v1-SEEN-2026-12-22/`.
 - `aven2/workout-grip-v2-2026-12-22/`: version 2 of that sketch, one camera shot (page, source, `build.py`, tools, film strips, GPT's reviews). `aven2/workout-grip-v2-test/` is the same page with a self-running phone test. `aven2/shared-speed-2026-12-22/`: the shared changes that make the home and workout sketches lighter to draw.
 - `aven2/home-rises-2026-12-21/`: the moving home sketch "your day rises and sets": the page, its sources, test tools and GPT's reviews. Entry in `taste-log.md`.

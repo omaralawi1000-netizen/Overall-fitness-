@@ -75,6 +75,14 @@ Asked whether design threads should keep using it, Omar said: "No, delete that."
 
 ## Entries
 
+### 22 Dec 2026: the workout in Food's layout (still pictures): SENT 17:47, NO ANSWER YET
+Drawn after he settled Food ("I'm very happy with the food section", 22 Dec 15:04, big number a little higher, scroll for more), to match it. Pictures, README and source: `aven2/workout-normal-2026-12-22/` in the shared folder. Everything below is Claude's design and reading, not his words.
+- **Same bones as Food:** the big number in his place (the weight, or the time left in the rest), the real lift standing on the sheet's edge, one sheet that scrolls, one floating bar. No tab bar during a workout.
+- **On the sheet, in front of him:** which exercise and why today's weight, his sets beside last time's, the set he is on opened with two big steppers and the plates per side, what comes after, and the next exercise. Further down: the rest of the workout, what is done, the totals so far.
+- **Exercise rows and figures are Train's,** so an exercise looks the same before and during the workout.
+- **What the outside check changed (GPT Astra, high):** a first version had a row of eight unnamed icons on top and a table row for every coming set. It scored 8 for beauty and 6 for clarity, blind, against 9 and 8 for this one and 9 and 9 for Food. An icon without its name is a code; sets that are all the same need one line, not three.
+- **Weakest:** the rail bridge, where the bar lies on the same line as the bridge. Never on a phone. No motion yet: that waits for his yes.
+
 ### 22 Dec 2026: the workout, "the grip", version 2 (moving sketch): TOO MINIMAL AND TOO UNIQUE; look and motion are good
 **Verdict (Omar, 22 Dec 14:05, on all the new sketches together): "Listen, it all looks good, okay? But I think you made it too minimal. Too minimal and too unique, actually. I know we have to make our own thing, but you know, the training screen, it's too minimal. ... the home screen can only, of course, has to be minimal, but everything else also has to, you know, put the things in front of you ... It can also, it has to be also, you know, something you can understand. You get what I mean? A normal person can understand. ... Still be good and have amazing animations, but it still needs to be a little more normal, like other apps, but of course in a better way, of course."**
 **Then (14:06): "there's so much information with the health section. ... you have to be prepared for that. And also the other things, you get what I mean. And like there's 13 scenes with 13, like so many different like night and day, and you get what I mean. And have you thought of that?"**
