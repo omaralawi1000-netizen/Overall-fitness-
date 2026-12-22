@@ -116,7 +116,9 @@ averages skip days not marked complete, or say they're partial.
 arm, thigh, neck), `cm`.
 
 ### Health (for the watch later)
-**`sleep`**: one night or nap. `start`, `end` (ms), `minutes?`, `deepMin?`, `remMin?`, `lightMin?`, `awakeMin?`.
+**`sleep`**: one night or nap. `start`, `end` (ms), `minutes?`, `deepMin?`, `remMin?`, `lightMin?`, `awakeMin?`,
+`stageList?` (the stages in order: `stage` awake, light, deep, rem or asleep, `at` ms, `min`), `avgHr?` (average heart rate
+asleep, only from enough readings; rules in `docs/health.md`).
 **`healthDay`** (`id: health:<day>`): the watch's numbers for a day, every one optional: `steps?`, `activeKcal?`,
 `restHr?`, `hrv?`, `spo2?`, `respRate?`, `vo2max?`, `bodyFat?`, and so on. A missing night or number is simply absent.
 

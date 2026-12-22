@@ -199,7 +199,15 @@ export interface Measurement extends Envelope { kind: 'measurement'; part: 'wais
 
 // ── Health ────────────────────────────────────────────────
 
-export interface Sleep extends Envelope { kind: 'sleep'; start: number; end: number; minutes?: number; deepMin?: number; remMin?: number; lightMin?: number; awakeMin?: number }
+/** One stretch of a night. `asleep` = the source didn't say which stage. */
+export interface SleepStage { stage: 'awake' | 'light' | 'deep' | 'rem' | 'asleep'; at: number; min: number }
+export interface Sleep extends Envelope {
+  kind: 'sleep'; start: number; end: number; minutes?: number; deepMin?: number; remMin?: number; lightMin?: number; awakeMin?: number;
+  /** the stages in order, when the source gives them; the minutes above are their sums */
+  stageList?: SleepStage[];
+  /** average heart rate while asleep, only from enough readings (`asleepAverage` in src/health/heart.ts) */
+  avgHr?: number;
+}
 export interface HealthDay extends Envelope {
   kind: 'healthDay';
   steps?: number; activeKcal?: number; totalKcal?: number; distanceM?: number; floors?: number;

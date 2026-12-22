@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { trainingFacts } from '../../src/coach/training-facts';
 import type { AnyRecord } from '../../src/engine/model';
 import { addDays, dayKeyAt } from '../../src/engine/time';
-import { sleepNow } from '../../src/health/sleep';
+import { nightFromStages, sleepNow } from '../../src/health/sleep';
 import { TODAY, TZ, at, before, clock, healthDay, night } from './made';
 
 const now = (records: AnyRecord[], time = '12:00') => sleepNow(records, clock(time));
@@ -225,5 +225,28 @@ describe('the sleep score', () => {
   it('says what it could not check', () => {
     expect(score([night(TODAY, '23:00', '07:00')])!.unchecked).toEqual(['awake', 'time']);
     expect(score([night(TODAY, '23:00', '07:00', { awakeMin: 10 }), ...before(7, '23:00', '07:00')])!.unchecked).toEqual([]);
+  });
+});
+
+describe('a night with its stages in order', () => {
+  const min = (time: string) => at(TODAY, time);
+  const stages = [
+    { stage: 'awake' as const, at: min('00:00'), min: 10 }, { stage: 'light' as const, at: min('00:10'), min: 120 }, { stage: 'deep' as const, at: min('02:10'), min: 80 },
+    { stage: 'rem' as const, at: min('03:30'), min: 90 }, { stage: 'asleep' as const, at: min('05:00'), min: 60 },
+  ];
+
+  it('adds the stages up to the totals the record keeps', () => {
+    expect(nightFromStages(stages)).toEqual({ minutes: 350, awakeMin: 10, lightMin: 120, deepMin: 80, remMin: 90, stageList: stages });
+  });
+
+  it('hands the stages on in order, over the pieces of a broken night', () => {
+    const second = [{ stage: 'light' as const, at: min('07:00'), min: 60 }];
+    const s = now([night(TODAY, '07:00', '08:00', nightFromStages(second)), night(TODAY, '00:00', '06:00', nightFromStages(stages))]);
+    expect(s.lastNight).toMatchObject({ night: { minutes: 410, awakeMin: 70, stageList: [...stages, ...second] } });
+  });
+
+  it('gives no order when a piece came without one', () => {
+    const s = now([night(TODAY, '07:00', '08:00'), night(TODAY, '00:00', '06:00', nightFromStages(stages))]);
+    expect(s.lastNight).not.toHaveProperty('night.stageList');
   });
 });

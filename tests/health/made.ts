@@ -1,4 +1,4 @@
-import type { Activity, AnyRecord, HealthDay, Sleep } from '../../src/engine/model';
+import type { Activity, AnyRecord, HealthDay, Session, Sleep, Slot, WorkSet } from '../../src/engine/model';
 import { addDays } from '../../src/engine/time';
 
 /** Made-up records for the health tests. Winter dates, so Copenhagen is UTC+1 throughout. */
@@ -23,3 +23,13 @@ export const activity = (day: string, time: string, minutes: number, more: Parti
 /** The same night on each of the `count` days before today, newest first. */
 export const before = (count: number, from: string, to: string, first = 1): AnyRecord[] =>
   Array.from({ length: count }, (_, i) => night(addDays(TODAY, -(i + first)), from, to));
+
+/** A finished workout: each exercise with its working sets as [kg, reps]. */
+export function workout(day: string, time: string, minutes: number, lifts: Record<string, [kg: number, reps: number][]>, more: Partial<Session> = {}): AnyRecord[] {
+  const startedAt = at(day, time), endedAt = startedAt + minutes * 60_000;
+  const session: Session = { ...env(startedAt), day, kind: 'session', name: 'Push', state: 'finished', events: [], startedAt, endedAt, pausedMs: 0, ...more };
+  return [session, ...Object.entries(lifts).flatMap(([exerciseId, sets], order): AnyRecord[] => {
+    const slot: Slot = { ...env(startedAt), kind: 'slot', sessionId: session.id, exerciseId, order };
+    return [slot, ...sets.map(([kg, reps], i): WorkSet => ({ ...env(endedAt), kind: 'set', sessionId: session.id, slotId: slot.id, order: i, type: 'working', done: { kg, reps, at: endedAt } }))];
+  })];
+}
