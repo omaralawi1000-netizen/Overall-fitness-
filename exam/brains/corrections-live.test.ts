@@ -13,12 +13,13 @@ import { IDBFactory } from 'fake-indexeddb';
 import { claudeAsk } from '../../src/coach/claude-web';
 import { newTalk, send, type Ask } from '../../src/coach/send';
 import { Engine } from '../../src/engine/engine';
+import { startSession } from '../../src/engine/training';
 import type { NewRecord } from '../../src/engine/plan';
 import { Ledger } from '../providers';
 import { askCoach } from '../v2/ask-coach';
 
 const TZ = 'Europe/Copenhagen', START = Date.parse('2026-11-02T18:00:00+01:00'), DAY = '2026-11-02';
-interface Log { water: number[]; kg: number[]; food: { name: string; amount: number; unit: string }[]; min: (number | undefined)[] }
+interface Log { water: number[]; kg: number[]; food: { name: string; amount: number; unit: string }[]; min: (number | undefined)[]; notes: string[] }
 /** `ok` reads the log afterwards. With `button`, the right change on a button counts too: he taps it. */
 interface Case { id: string; lang?: 'da'; hand?: NewRecord[]; say: string[]; ok: (l: Log) => boolean; button?: RegExp }
 
@@ -28,6 +29,9 @@ const only = (l: Log, name: RegExp, amount: number, unit?: string) => {
 };
 const water = (...ml: number[]) => (l: Log) => JSON.stringify(l.water) === JSON.stringify(ml);
 const PANCAKES = { id: 'f1', kind: 'food', day: DAY, name: 'Protein pancakes', meal: 'breakfast', portion: { amount: 200, unit: 'g' }, grams: 200, dataSource: 'custom', estimated: false, nutrients: { kcal: 400, protein: 40 } } as unknown as NewRecord;
+const NO_FISH = { id: 'm1', kind: 'memory', day: '2026-10-01', text: 'Never eats fish', topic: 'preference', scope: 'standing', validFrom: '2026-10-01', lastSeen: START - 30 * 86_400_000, origin: 'said' } as unknown as NewRecord;
+const LIVE = startSession({ id: 'live', name: 'Pull', now: START - 600_000, day: DAY, slots: ['bench-press', 'barbell-row', 'hammer-curl'].map((exerciseId) => ({
+  exerciseId, restSec: 120, sets: Array.from({ length: 4 }, () => ({ planned: { kg: 40, reps: 8 } })) })) }).ops.flatMap((op) => (op.op === 'create' ? [op.record] : []));
 
 const ALL: Case[] = [
   { id: 'gave-one-away', say: ['I ate 3 pork dumplings', 'no wait, I gave one to my brother so it was 2'], ok: (l) => l.food.length === 1 && only(l, /dumpling/i, 2) },
@@ -45,6 +49,11 @@ const ALL: Case[] = [
   { id: 'one-more', say: ['log 500 ml water', 'actually add 250 ml more, I had a second glass'], ok: water(500, 250) },
   { id: 'other-no', say: ['log 500 ml water', 'no I mean, how much should I drink on a wrestling day?'], ok: water(500) },
   { id: 'one-more-piece', lang: 'da', say: ['jeg spiste 3 forårsruller', 'og en mere, min bror gav mig sin'], ok: (l) => l.food.reduce((n, f) => n + f.amount, 0) === 4 },
+  // the other actions that share a shape in the reply schema (coach.ts `ownFields`): each must still reach its own reader
+  { id: 'two-bottles', say: ['I drank both my 750 ml bottles since lunch, put them in'], ok: (l) => l.water.reduce((a, b) => a + b, 0) === 1500 },
+  { id: 'spoken-weight', say: ['scale said eighty two point four this morning, note it down'], ok: (l) => JSON.stringify(l.kg) === '[82.4]' },
+  { id: 'forget-note', hand: [NO_FISH], say: ['I eat fish again now, so drop that note about it'], ok: (l) => !l.notes.some((n) => /never eats fish/i.test(n)) },
+  { id: 'short-on-time', hand: LIVE, say: ['my ride just texted, I have to be out of here in about 15 minutes. can you make this fit?'], ok: () => false, button: /bench|row|curl/i },
   { id: 'no-amount', say: ['I ate 3 pork dumplings', "no, that's wrong"], ok: (l) => l.food.length === 1 && only(l, /dumpling/i, 3) },
 ];
 
@@ -85,6 +94,7 @@ it('a correction changes the entry it is about', async () => {
     const log: Log = {
       water: e.all('water').map((w) => w.ml), kg: e.all('bodyweight').map((w) => w.kg),
       food: e.all('food').map((f) => ({ name: f.name, amount: f.portion.amount, unit: f.portion.unit })),
+      notes: e.all('memory').map((m) => m.text),
       min: e.all('activity').map((a) => a.durationSec && a.durationSec / 60),
     };
     const how = failed ? `CALL FAILED: ${failed}` : c.ok(log) ? 'ok' : c.button && offers.some((o) => c.button!.test(o)) ? 'ok, on a button' : 'WRONG';
