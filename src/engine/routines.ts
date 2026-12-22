@@ -43,13 +43,14 @@ const timed = (t: LogType) => t === 'duration' || t === 'distance';
 export function newItem(records: AnyRecord[], exerciseId: string, set: ItemNumbers = {}): RoutineItem {
   const known = records.filter((r): r is Routine => r.kind === 'routine' && !r.deleted).sort((a, b) => b.updatedAt - a.updatedAt)
     .flatMap((r) => r.items).find((i) => i.exerciseId === exerciseId);
-  if (known) { const { supersetGroup: _s, note: _n, ...same } = known; return withNumbers({ ...same, id: newId('ri') }, set); }
   const x = exerciseInfo(exerciseId, records);
   const last = performances(records, exerciseId)[0]?.sets.filter(countable).length;
   const big = BIG.has(CATALOG_BY_ID.get(exerciseId)?.movement ?? '');
   const base: RoutineItem = timed(x.logType)
     ? { id: newId('ri'), exerciseId, warmupSets: 0, workingSets: last ?? 1, repMin: 1, repMax: 1, restSec: 60, ...(x.logType === 'duration' ? { targetDurationSec: 40 } : {}) }
     : { id: newId('ri'), exerciseId, warmupSets: 0, workingSets: last ?? 3, ...(big ? { repMin: 6, repMax: 10, restSec: 150 } : { repMin: 10, repMax: 15, restSec: 90 }) };
+  // an older routine may lack a number
+  if (known) { const { supersetGroup: _s, note: _n, ...same } = known; for (const [k, v] of Object.entries(same)) if (v !== undefined) Object.assign(base, { [k]: v }); base.id = newId('ri'); }
   return withNumbers(base, set);
 }
 
@@ -123,7 +124,7 @@ export function editRoutine(records: AnyRecord[], o: { today: string; id: string
     const body = run(bodyOf(r));
     if (!body) return no('missing');
     // two routines never share a name, after a rename either
-    const name = body.name === r.name ? r.name : freeName(body.name, names(records, baseId(r)));
+    const name = o.edits.some((e) => e.do === 'rename') ? freeName(body.name, names(records, baseId(r))) : r.name;
     const ops: Op[] = [{ op: 'update', id: r.id, set: { ...fields(body), name }, ifRev: r.rev }];
     const base = r.basedOn ? live(records, r.basedOn) : undefined;
     // what was only in today's copy (an exercise added for today) has nothing to change in the routine
@@ -238,7 +239,10 @@ export interface WorkoutChange {
 export function workoutChanges(records: AnyRecord[], sessionId: string): { routineId: string; changes: WorkoutChange[] } | null {
   const s = records.find((r): r is Session => r.kind === 'session' && r.id === sessionId);
   const r = s?.routineId ? live(records, s.routineId) : undefined;
-  if (!r) return null;
+  if (!s || !r) return null;
+  // begun from a one-day copy: only what the workout itself changed counts, not what was already for that day only
+  const plan = records.find((x): x is Routine => x.kind === 'routine' && !x.deleted && x.basedOn === r.id && x.oneOff !== undefined && (x.oneOff === s.day || x.oneOff === s.plannedDay)) ?? r;
+  const usual = new Map(r.items.map((i) => [i.id, i]));
   const slots = setsOf(records, sessionId).map((g) => {
     // targets cut to save time today are still in the plan of the exercise
     const all = records.filter((x): x is WorkSet => x.kind === 'set' && x.slotId === g.slot.id && !x.deleted);
@@ -246,32 +250,44 @@ export function workoutChanges(records: AnyRecord[], sessionId: string): { routi
   });
   const cut = new Set(records.filter((x): x is WorkSet => x.kind === 'set' && x.sessionId === sessionId && !x.deleted && !!x.trimmed).map((x) => x.slotId));
   const hidden = new Set(records.flatMap((x) => (x.kind === 'slot' && !x.deleted && cut.has(x.id) && !slots.some((g) => g.slot.id === x.id) ? [x.exerciseId] : [])));
-  const left = [...r.items];
+  const left = [...plan.items];
   for (const g of slots) { const k = left.findIndex((i) => i.exerciseId === g.slot.exerciseId); if (k >= 0) g.item = left.splice(k, 1)[0]; }
   const changes: WorkoutChange[] = [];
   const muscle = (id: string) => exerciseInfo(id, records).muscles[0];
   // out and in for the same muscle is a swap
   for (const g of slots) if (!g.item) {
     const k = left.findIndex((i) => !hidden.has(i.exerciseId) && muscle(i.exerciseId) !== undefined && muscle(i.exerciseId) === muscle(g.slot.exerciseId));
-    if (k < 0) continue;
-    g.item = left.splice(k, 1)[0];
-    changes.push({ what: 'swapped', exerciseId: g.slot.exerciseId, instead: g.item.exerciseId, edits: [{ do: 'swap', itemId: g.item.id, exerciseId: g.slot.exerciseId }] });
+    if (k >= 0) g.item = left.splice(k, 1)[0];
   }
-  for (const i of left) if (!hidden.has(i.exerciseId)) changes.push({ what: 'left out', exerciseId: i.exerciseId, edits: [{ do: 'remove', itemId: i.id }] });
+  // so is one swapped in its place for another muscle: the slots a workout starts with are numbered as its routine (`startSession`)
+  for (const g of slots) if (!g.item) {
+    const k = left.findIndex((i) => g.slot.id === `${s.id}.x${plan.items.indexOf(i)}`);
+    if (k >= 0) g.item = left.splice(k, 1)[0];
+  }
+  for (const g of slots) {
+    const mine = g.item && usual.get(g.item.id);
+    if (mine && g.item!.exerciseId !== g.slot.exerciseId && mine.exerciseId !== g.slot.exerciseId) changes.push({ what: 'swapped', exerciseId: g.slot.exerciseId, instead: mine.exerciseId, edits: [{ do: 'swap', itemId: mine.id, exerciseId: g.slot.exerciseId }] });
+  }
+  for (const i of left) if (!hidden.has(i.exerciseId) && usual.has(i.id)) changes.push({ what: 'left out', exerciseId: i.exerciseId, edits: [{ do: 'remove', itemId: i.id }] });
   const added: WorkoutChange[] = [];
   for (const [at, g] of slots.entries()) {
     if (!g.item) {
+      // left out for that day only, and done after all
+      if (r.items.some((i) => i.exerciseId === g.slot.exerciseId && !plan.items.some((p) => p.id === i.id))) continue;
       const planned = records.find((x): x is WorkSet => x.kind === 'set' && x.slotId === g.slot.id && x.type === 'working')?.planned;
       added.push({ what: 'added', exerciseId: g.slot.exerciseId, edits: [{ do: 'add', exerciseId: g.slot.exerciseId, at, item: { workingSets: Math.max(1, g.work), warmupSets: g.warm, repMin: planned?.repMin, repMax: planned?.repMax, restSec: g.slot.restSec } }] });
       continue;
     }
-    const diff = (what: 'sets' | 'warm-ups' | 'rest', field: keyof ItemNumbers, was: number, now: number | undefined) => { if (now !== undefined && now !== was) changes.push({ what, exerciseId: g.slot.exerciseId, was, now, edits: [{ do: 'set', itemId: g.item!.id, to: { [field]: now } }] }); };
-    if (g.work > 0) diff('sets', 'workingSets', Math.max(1, g.item.workingSets), g.work);
-    diff('warm-ups', 'warmupSets', g.item.warmupSets, g.warm);
-    diff('rest', 'restSec', g.item.restSec, g.slot.restSec);
+    const mine = usual.get(g.item.id), asked = g.item;
+    // another exercise, or one more, for that day only: its numbers say nothing about the routine's
+    if (!mine || (mine !== asked && mine.exerciseId !== asked.exerciseId)) continue;
+    const diff = (what: 'sets' | 'warm-ups' | 'rest', field: 'workingSets' | 'warmupSets' | 'restSec', usually: number | undefined, now: number | undefined) => { const was = mine[field] ?? usually; if (now !== undefined && was !== undefined && now !== was && now !== (asked[field] ?? usually)) changes.push({ what, exerciseId: g.slot.exerciseId, was, now, edits: [{ do: 'set', itemId: g.item!.id, to: { [field]: now } }] }); };
+    if (g.work > 0) diff('sets', 'workingSets', 3, g.work);
+    diff('warm-ups', 'warmupSets', 0, g.warm);
+    diff('rest', 'restSec', undefined, g.slot.restSec);
   }
-  const did = slots.flatMap((g) => (g.item ? [g.item.id] : []));
-  const was = r.items.filter((i) => did.includes(i.id)).map((i) => i.id);
+  const did = slots.flatMap((g) => (g.item && usual.has(g.item.id) ? [g.item.id] : []));
+  const was = plan.items.filter((i) => did.includes(i.id)).map((i) => i.id);
   if (did.join() !== was.join()) changes.push({ what: 'order', edits: did.map((itemId, to) => ({ do: 'move', itemId, to })) });
   // last, each into its place among the others
   return { routineId: r.id, changes: [...changes, ...added] };
