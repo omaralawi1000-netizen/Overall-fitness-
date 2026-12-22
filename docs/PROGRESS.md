@@ -5,7 +5,11 @@
 - **Built differently from the plan:** a tap in Aven is saved in history first and handed to the phone's core whole; only a tap outside Aven is saved in the core first (`docs/contracts.md` "Who saves what"). The plan has the core own every tap. This way a set can't wait on, or be lost between, two programs.
 - The new workout screen calls one function per tap (`docs/engine/LOGGING.md` "The running workout"); the lock screen follows by itself.
 - The plan calls this Stage 1. Omar has approved only Stage 0 in writing, so nothing goes to main without his yes.
-- Checked and not checked: the table in `docs/native-app.md` "The workout on the lock screen". No phone was used.
+- Checked and not checked: the table in `docs/native-app.md` "The workout on the lock screen". No phone was used. On GitHub's emulator (22 Dec, `4d7e166`) all 17
+  lock-screen checks passed. Two runs before it failed on +30 and Skip only because the test couldn't read a running countdown.
+- Outside checks: Codex found 3 rare faults, GPT Astra 3 more in the fixes (an exercise swapped in Aven in the same seconds as a
+  lock-screen Done). All fixed, each with a test that failed first. **Accepted:** a clock set by hand in the same moment as a tap can
+  leave that set's time off by the change (the set itself stays), and an Undo on the watch right after a swap can leave an empty set.
 - Next: the 20-step phone test there, on the OnePlus. Then the watch app, whose taps go in by the same door (`Wrist.kt`).
 
 ## Session: tonight's work in one test app (22 Dec 2026; branch `claude/project-thread-jh9bwa`)
