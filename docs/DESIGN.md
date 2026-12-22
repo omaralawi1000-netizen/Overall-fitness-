@@ -486,7 +486,43 @@ cutout in front of the digits' foot. No box, panel or blur behind them, ever: th
   (`rgba(255,255,255,.10)`); title left, value right.
 - The live workout shows in one place only: the pill above the bar. Train never adds its own "back to your workout" card.
 
-### 10.1 Health: under the surface (PROPOSED 22 Dec, Omar has not judged it)
+### 10.1 Health: three layouts to pick from (PROPOSED 22 Dec, waits for Omar's pick)
+Omar, 22 Dec 14:05, on this and the other new sketches: "too minimal and too unique ... put the things in front of you ... a little more
+normal, like other apps, but of course in a better way". 14:06: "there's so much information with the health section ... you have to be
+prepared for that". 14:11, his idea: pictures to pick from first, motion after. So "under the surface" (10.1b) is not the layout any more.
+Pictures and source: `aven2/health-options-2026-12-22/` in the shared folder, built on the shared parts (`aven2/you-normal-2026-12-22/`).
+Same place, look and sample numbers in all three; only the way the numbers are organised differs.
+
+- **A, one list.** What stands out today is the standing number and gets the chart; every other number is one row in one scrolling list
+  (name, how it compares or how old it is, a mini chart, the value). The rows never change order, only the top does.
+- **B, tiles.** Sleep, Heart, Steps, Weight each a tile with its own chart, plus one tile More. All on one screen, never scrolls. A tap opens
+  that part's page. Claude's and GPT's pick (GPT 8.7, A 8.1, C 7.2, before small fixes; Claude 8.5, 8, 7.5).
+- **C, bar on top.** A floating bar with the parts and their values; one part at a time fills the screen, with Night, Week, Month, Year.
+
+**Same in all three**
+- The main screen has a fixed shape. A new kind of data becomes a row on its family's page and in "All numbers", never a new tile or tab.
+- Every number opens the same kind of page: month, 3 months, year, all; the trend, the single measurements, and Log.
+- A value says how it compares with your usual, or its date if it isn't from today. A day without a record is a dashed stub with "No record".
+- Only the page title and the big number stand on the picture (3 to 1 or more). All other text is on frost, 4.5 to 1 over all 13 places
+  at 8, 12, 16 and 23. Open: in A the title falls to 2.9 at sunset over the bridge and the barley; move the picture less there.
+- Colours: sleep violet, heart red, steps blue, weight in ink (blue would say training).
+
+**What the apps do today (searched 22 Dec).** Shortcuts with values on top, one headline, one block per family with the number against
+your own average, one place with all data, a page per number:
+[Apple](https://9to5mac.com/2026/09/16/ios-27-2-introduces-apple-health-app-overhaul-heres-whats-new/),
+[Samsung](https://www.androidauthority.com/samsung-health-app-2026-update-hands-on-3679261/) (disliked: a card on top you can't remove, buried
+buttons), [Oura](https://ouraring.com/blog/new-oura-app-experience/) (went from five tabs to three),
+[Google](https://support.google.com/fitbit/answer/17068213?hl=en-AU), [WHOOP](https://www.whoop.com/us/en/thelocker/the-all-new-whoop-home-screen/).
+
+**From old Aven.** Kept: sleep stages and times against your usual, heart rate asleep, steps, weight with trend and goal pace, weigh-ins for
+earlier days, six measurements, private photos, body scan, cardio fitness, blood oxygen, watch workouts, the 24-hour day view, hold a
+number to ask the Coach. Better: history and age on every number, unknown is never zero, a night can be added or corrected. New: All numbers,
+hours since each muscle was trained, short sleep against your lifts. Dropped: readiness score (his call, 16 Oct), total calories burned,
+route map, food written to Health Connect. Resting heart rate, HRV, breathing, skin temperature and floors get a row only when they arrive.
+
+The rules for missing data and "How the rest of the app hangs on it" in 10.1b still hold where they are not about water and depths.
+
+### 10.1b Health: under the surface (22 Dec; layout dropped, "too minimal and too unique"; its data rules stay)
 The moving version: https://claude.ai/artifact/SQka2pQzb5HcNPAMv2WyPB, its source `aven2/health-under-the-surface-2026-12-22/`
 in the shared folder. It uses section 0 (type, glass, ink, springs) and replaces the title and grouped rows above for this tab.
 

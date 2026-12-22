@@ -75,8 +75,16 @@ Asked whether design threads should keep using it, Omar said: "No, delete that."
 
 ## Entries
 
-### 22 Dec 2026: Health, "under the surface" (moving sketch): SENT 13:18, NO VERDICT YET
-Page: https://claude.ai/artifact/SQka2pQzb5HcNPAMv2WyPB (version 1797941791-56eb). Source, tools and GPT's reviews: `aven2/health-under-the-surface-2026-12-22/` in the shared folder. The rules it follows: `docs/DESIGN.md` 10.1. All data in it is made up; "Sample day" changes between nine kinds of day.
+### 22 Dec 2026: Health, three layouts to pick from (still pictures): SENT 14:29, WAITING FOR HIS PICK
+His idea (14:11): "You make some different pictures of food, train, and health, so I have something to pick between ... it's better than we make something with animation that takes a long time than you know you have some pictures to decide from, then we pick and maybe tweak."
+A: one list. B: tiles, everything on one screen. C: a bar on top, one part at a time. Files: `aven2/health-options-2026-12-22/`. Rules and sources: `docs/DESIGN.md` 10.1.
+Claude's pick is B, a guess: it answers most in five seconds and looks most like the apps people know; the tiles cover most of the place. GPT Astra also picks B (8.7, A 8.1, C 7.2). Against it: the looks he turned down in November were boxes on a photo too, and A keeps the standing number he loves on the home. He was told both.
+Learned: three layouts only read as three when the numbers are organised differently; two sheets with the same chart on top looked like one idea until A became a list.
+
+### 22 Dec 2026: Health, "under the surface" (moving sketch): TOO MINIMAL AND TOO UNIQUE (verdict 14:05, on all the new sketches)
+His words: "it all looks good, okay? But I think you made it too minimal. Too minimal and too unique, actually ... the home screen can only, of course, has to be minimal, but everything else also has to, you know, put the things in front of you ... A normal person can understand ... Still be good and have amazing animations, but it still needs to be a little more normal, like other apps, but of course in a better way." 14:06: "there's so much information with the health section ... you have to be prepared for that." 14:09: "very very beautiful and organized and user friendly, but not this minimal ... We can still have floating bars."
+Reading (Claude's): the look and the motion may stay, the layout goes. Everything under this line is from before his verdict.
+Page: https://claude.ai/artifact/SQka2pQzb5HcNPAMv2WyPB (version 1797941791-56eb). Source, tools and GPT's reviews: `aven2/health-under-the-surface-2026-12-22/` in the shared folder. The rules it follows: `docs/DESIGN.md` 10.1b. All data in it is made up; "Sample day" changes between nine kinds of day.
 What he asked for (22 Dec 02:14): "think about how the health section is going to work ... It should look amazing, exceptional and unbelievably good"; earlier: "this is going to sync all my data from my watch and ... based on my data, help me with everything"; on Oura: "I like it, but I want it done in a much better way". The bar: "at least a 9 out of 10 ... use logic ... no clutter".
 Everything below is Claude's and GPT's, not his words.
 - **The idea:** your body lies under the water of the home's place. Tap Health and you sink: night at the surface, heart in open water, weight on the bottom. One line, one number, one drawing, one pill at each depth.
