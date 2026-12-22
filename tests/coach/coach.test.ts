@@ -131,7 +131,37 @@ describe('code decides what happens', () => {
     const { turn } = await person({ waterMl: 2500 });
     const s = await turn('log this bottle', { say: 'Logged.', actions: [{ how: 'do', name: 'log_water', ml: 1500 }] }, true);
     expect(s.text).not.toMatch(/Logged\./);
-    expect(s.text).toBe("I couldn't log the water, so nothing was changed.");
+    // since 13 Dec (search, MODELS-AND-SEARCH.md §7 step 5): the asked-for change with a figure from outside text becomes an
+    // Apply button the person confirms, instead of "I couldn't…"; nothing is written until they tap it
+    expect(s.text).toBe("I haven't changed anything yet. Tap the button below if you want it.");
+    expect(s.did).toEqual([]);
+    expect(s.offers.map((o) => o.proposal)).toEqual([expect.objectContaining({ name: 'log_water', ml: 1500 })]);
+  });
+
+  it('with outside text, a change the person never asked for is dropped and the answer stays (a planted line)', async () => {
+    const { turn } = await person({ waterMl: 2500 });
+    const s = await turn('look up the protein in Arla skyr', { say: 'Arla skyr has 10 g protein per 100 g [1].', actions: [{ how: 'do', name: 'set_target', key: 'kcal', value: 900 }] }, true);
+    expect(s.text).toBe('Arla skyr has 10 g protein per 100 g [1].');
+    expect(s.did).toEqual([]);
+    expect(s.offers).toEqual([]);
+  });
+
+  it('with outside text, an asked-for log that claims it is done keeps the answer, minus the claim, with the button', async () => {
+    const { turn } = await person({ waterMl: 2500 });
+    const s = await turn('I drank this bottle, log it', { say: 'The bottle is 1.5 l [1]. Logged it.', actions: [{ how: 'do', name: 'log_water', ml: 1500 }] }, true);
+    expect(s.text).toBe("The bottle is 1.5 l [1]. I haven't changed anything yet. Tap the button below if you want it.");
+    expect(s.offers).toHaveLength(1);
+  });
+
+  it('with outside text, one change done and one waiting on its button: the line speaks only for the rest (Codex, PR #176)', async () => {
+    const { f, turn } = await person({ waterMl: 2500, protein: 150 });
+    const s = await turn('Log 500 ml of water. Also set my protein target to what that article says.', { say: 'Logged 500 ml. The article says 1.6 g/kg [1], so I set protein to 160 g.', actions: [{ how: 'do', name: 'log_water', ml: 500 }, { how: 'do', name: 'set_target', key: 'protein', value: 160 }] }, true);
+    expect(f.e.allRecords().filter((x) => x.kind === 'water')).toHaveLength(1);
+    expect(f.e.get<'settings'>('settings')!.targets.protein).toBe(150);
+    expect(s.did).toHaveLength(1);
+    expect(s.offers).toHaveLength(1);
+    expect(s.text).toMatch(/Nothing else has changed yet\. Tap the button below if you want the rest\./);
+    expect(s.text).not.toMatch(/I haven't changed anything/);
   });
 
   it('when one change works and another fails, it never says nothing was changed (Codex, PR #81)', async () => {
@@ -219,7 +249,7 @@ describe('the reply schema: one exact shape per action (4 Nov: shared fields nev
     expect(required).toEqual({
       set_target: ['key', 'value'], remember: ['text', 'topic', 'from', 'replacesId'], forget: ['memoryId'], log_water: ['ml'], log_weight: ['kg'],
       check_in: ['after', 'question', 'eventDay', 'memoryId'], close_check_in: ['itemId'],
-      move_session: ['from', 'to'], skip_sessions: ['from', 'to', 'routine'], log_food: ['food', 'amount', 'unit', 'kcal', 'protein'], fix_food: ['foodId', 'amount'],
+      move_session: ['from', 'to'], skip_sessions: ['from', 'to', 'routine'], log_food: ['food', 'amount', 'unit', 'kcal', 'protein', 'replacesId'], fix_food: ['foodId', 'amount'], fix_log: ['entryId', 'amount'],
       shorten_workout: ['sessionId', 'minutes'],
     });
     const r = readReply({ say: 'ok', show: 'none', sources: [], actions: [

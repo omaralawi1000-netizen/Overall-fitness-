@@ -113,6 +113,7 @@ export const COMMANDS: readonly CommandSpec[] = [
   { name: 'workout.start_routine', owner: 'engine', undo: 'engine', from: ENGINE, coach: 'start_workout', says: 'Start one of his workouts now.', params: { routineId: id } },
   { name: 'change.undo', owner: 'engine', undo: 'engine', from: ENGINE, coach: 'undo_last', says: 'Take back an earlier change by its action id.', params: { actionId: id } },
   { name: 'food.fix', owner: 'engine', undo: 'engine', from: ENGINE, coach: 'fix_food', says: 'Correct the amount of one of today\'s foods; code scales its numbers.', params: { foodId: id, amount: n(0.1, 3000) } },
+  { name: 'log.fix', owner: 'engine', undo: 'engine', from: ENGINE, coach: 'fix_log', says: 'Correct the amount of a water log or a weigh-in.', params: { entryId: id, amount: n(1, 6000) } },
   { name: 'set.log', owner: 'engine', undo: 'engine', from: ['coach', 'voice'], coach: 'log_set', says: 'Log or correct a set by words, outside a workout the core is running.',
     params: { sessionId: id, setId: id, setRev: n(0, 1e9, true), reps: LIMITS.reps, kg: opt(LIMITS.kg), correct: opt({ t: 'bool' }) } },
   { name: 'set.undo_log', owner: 'engine', undo: 'none', from: ['coach', 'voice'], coach: 'undo_set_log', says: 'Undo a set the Coach just logged by words.',

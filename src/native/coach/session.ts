@@ -11,7 +11,8 @@ import { demoAsk } from '../../coach/selfCheck';
 import type { Kept } from '../../coach/chat';
 import { appEngine } from '../data/db';
 import { throwaway } from '../data/selfTest';
-import { currentKey, kept, loadKey } from './kept';
+import { braveSearch } from '../../coach/search';
+import { currentBraveKey, currentKey, kept, loadKeys } from './kept';
 import { APP_LANG, type Lang } from '../lang';
 
 /** Words only the phone needs; the rest are the web page's (CHAT_WORDS). */
@@ -68,11 +69,16 @@ const making: Record<'real' | 'demo', Promise<Session> | null> = { real: null, d
 export function coachSession(demo = false): Promise<Session> {
   const k = demo ? 'demo' : 'real';
   const p = (making[k] ??= (async () => {
-    const engine = demo ? await throwaway('a2-coachdemo.db', 'a2.coachdemo') : (await Promise.all([appEngine(), loadKey()]))[0];
+    const engine = demo ? await throwaway('a2-coachdemo.db', 'a2.coachdemo') : (await Promise.all([appEngine(), loadKeys()]))[0];
     // the app's one language, so the Coach never answers in a different one from the page around it
     const lang: Lang = APP_LANG;
     const hasKey = () => demo || !!currentKey();
-    const chat = coachChat({ engine: () => engine, hasKey, kept: demo ? memoryKept() : kept, ask: demo ? demoAsk() : claudeAsk(currentKey, { lang: () => lang }), lang: () => lang, tz: deviceTz });
+    const chat = coachChat({ engine: () => engine, hasKey, kept: demo ? memoryKept() : kept, ask: demo ? demoAsk() : claudeAsk(currentKey, { lang: () => lang }), lang: () => lang, tz: deviceTz,
+      // the app reaches Brave directly (the web page needs the relay); the preview never leaves the phone
+      ...(demo ? {} : {
+        search: { searcher: braveSearch({ base: 'https://api.search.brave.com', key: currentBraveKey }), on: () => !!currentBraveKey() },
+        foods: async (name: string, f?: { offlineOnly?: boolean }) => (await import('../../food/for-coach')).lookupFoods(name, f),
+      }) });
     return {
       chat, engine, demo,
       hasKey,

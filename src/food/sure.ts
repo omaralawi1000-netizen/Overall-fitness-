@@ -9,7 +9,7 @@ import { foodById } from './library';
 import { differs, measure, pickOf, readFood, type FoodPick, type Reading } from './log';
 import type { FoodRow } from '../engine/parse/food';
 import { boostFromLog, logOnlyFoods, usualFoods } from './recent';
-import { isNamed } from './search';
+import { isNamed, notTurned } from './search';
 import type { Food } from './types';
 
 /** Words that are one food in the library and as often another at the table: porridge or dry oats, crisps or chips, any
@@ -63,7 +63,7 @@ function surely(p: FoodPick, times: Map<string, number>): FoodPick {
   const said = p.row.query;
   const all = [...(p.food ? [p.food] : []), ...p.alternatives];
   const ask = (): FoodPick => ({ row: p.row, estimated: false, alternatives: all, problem: 'unsure' });
-  const ranked = all.filter((f) => isNamed(f, said) || ((times.get(f.id) ?? 0) >= USUAL && isKindOf(f, said))).map((f) => ({ f, r: rank(f, said, times) }));
+  const ranked = all.filter((f) => notTurned(said, f)).filter((f) => isNamed(f, said) || ((times.get(f.id) ?? 0) >= USUAL && isKindOf(f, said))).map((f) => ({ f, r: rank(f, said, times) }));
   const top = Math.min(9, ...ranked.map((x) => x.r));
   const best = ranked.filter((x) => x.r === top).map((x) => x.f);
   const food = best[0];

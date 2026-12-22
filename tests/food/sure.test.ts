@@ -19,6 +19,10 @@ describe('food that is logged without a list to pick from', () => {
     expect(read(text)[0].problem).toBe('unsure');
   });
 
+  it('chocolate milk is the drink, never milk chocolate (22 Dec: 250 ml became 1,406 kcal)', () => {
+    expect(read('250 ml chocolate milk')[0]).toMatchObject({ name: 'Kakaomælk', problem: undefined });
+  });
+
   it('"2 skyr" is not two decilitres', () => { expect(read('2 skyr')[0].problem).toBeDefined(); });
 
   it('what you log yourself settles which one a word means', () => {

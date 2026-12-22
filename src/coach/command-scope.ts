@@ -5,7 +5,7 @@ import { addDays, dayKeyAt, diffDays, isDayKey, startOfWeek, weekdayOf } from '.
 import type { AnyRecord, FoodLog, Plan, Routine, Settings } from '../engine/model';
 import type { Proposal, TargetKey } from './actions';
 import { routineOn } from './training-facts';
-import { numbersIn, requestedMeasurements } from './untrusted';
+import { millilitres, numbersIn, requestedMeasurements } from './untrusted';
 
 export type ScopeDecision = 'allow' | 'preview' | 'mismatch' | 'recurring' | 'ambiguous-food' | 'recipe-mismatch' | 'unclear-portion';
 const mealNames = { breakfast: ['breakfast', 'morgenmad'], lunch: ['lunch', 'frokost'], dinner: ['dinner', 'aftensmad'], snack: ['snack', 'mellemmåltid'] } as const;
@@ -224,7 +224,7 @@ function foodScope(p: Extract<Proposal, { name: 'log_food' | 'fix_food' }>, text
       return Math.abs(entry.portion.amount * ratio - p.amount) < 0.00001 ? 'allow' : 'mismatch';
     }
   }
-  const body = text.replace(dates, '').replace(/^(?:.*?\b(?:log|record|add|track|ate|had|spiste|fik|registrer|tilføj)\s+|(?:no|actually|nej|faktisk)[, ]+)/iu, '')
+  const body = text.replace(dates, '').replace(/^(?:.*?\b(?:log|record|add|track|ate|had|drank|drak|spiste|fik|registrer|tilføj)\s+(?:jeg\s+)?|(?:no|actually|nej|faktisk)[, ]+)/iu, '')
     .replace(/\b(?:that |som )?(?:I|jeg) (?:just |lige )?(?:ate|spiste)\b/giu, '').replace(/\b(?:at|til|for) (?:lunch|dinner|breakfast|snack|frokost|aftensmad|morgenmad)\b/giu, '').replace(/[.!?]$/u, '').trim();
   const rows = parseFood(body).rows;
   const matches = rows.filter((row) => sameFood(row.query, name));
@@ -232,6 +232,9 @@ function foodScope(p: Extract<Proposal, { name: 'log_food' | 'fix_food' }>, text
   if (matches.length) return matches.some((row) => row.amount === p.amount && (row.dim === unit || row.dim === 'count' && (unit === 'piece' || unit === 'portion'))) ? 'allow' : 'mismatch';
   // The portion gate also recognizes a singular definite item or a half the speaker just ate.
   const words = foodWords(name);
+  // "log 150 g of it": the talk says which food, his words say how much
+  const it = p.name === 'log_food' ? /^(\d+(?:[.,]\d+)?)\s*(g|ml)\s+(?:of|af)\s+(?:it|that|this|den|det|dette)$/iu.exec(body.replace(/[,;]?\s*(?:and |og |with |med )?\d+(?:[.,]\d+)?\s*(?:kcal|calories|kalorier|g (?:of )?protein)(?!\p{L})/giu, '').trim()) : null;
+  if (it) return numbersIn(it[1])[0] === p.amount && it[2].toLowerCase() === unit ? 'allow' : 'mismatch';
   if (!words.length || !words.every((w) => foodWords(body).includes(w))) return 'mismatch';
   if (p.name === 'log_food' && p.unit === 'piece') {
     if (/\b(?:the half|halvdelen)\b/iu.test(text)) return p.amount === 0.5 ? 'allow' : 'mismatch';
@@ -348,6 +351,9 @@ export function commandScope(p: Proposal, text: string, today: string, records: 
       return measures.some((measure) => (measure.name === 'log_water' && p.name === 'log_water' && measure.ml === p.ml) ||
         (measure.name === 'log_weight' && p.name === 'log_weight' && measure.kg === p.kg)) ? 'allow' : 'mismatch';
     }
+    // the only water or weigh-in today that this can mean, with an amount he said; anything else shows the button first
+    case 'fix_log': return p.amount !== undefined && (numbersIn(text).includes(p.amount) || millilitres(text).includes(p.amount)) &&
+      records.filter((r) => !r.deleted && r.kind === records.find((x) => x.id === p.entryId)?.kind && r.day === today).length === 1 ? 'allow' : 'preview';
     default: return 'allow';
   }
 }

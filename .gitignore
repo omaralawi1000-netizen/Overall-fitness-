@@ -13,3 +13,5 @@ __pycache__/
 tools/native-ci/build/
 tools/native-ci/.gradle/
 tools/native-ci/.kotlin/
+tools/search-relay/deployed.txt
+tools/search-relay/.wrangler/

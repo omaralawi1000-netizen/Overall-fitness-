@@ -5,6 +5,7 @@
  * project folder, never into git (the repo is public).
  */
 import type { CoachTurn } from './coach';
+import type { Passage } from './search';
 import type { Tier } from './route';
 import type { SlipId } from './slips';
 
@@ -32,6 +33,10 @@ export interface Rating {
   fellBack: boolean;
   /** the fact sheet the answer was built from, as the model read it */
   facts: string;
+  /** a searched answer: its queries and every passage the Coach read, numbered as it read them (Codex, PR #176) */
+  web?: { queries: string[]; passages: Passage[] };
+  /** the food database entries the Coach read for this answer (Codex round 49) */
+  foods?: string[];
   usd: number;
   ms: number;
 }
@@ -64,6 +69,8 @@ export function toCase(r: Rating) {
     turns: [...r.earlier.filter((t) => t.role === 'person').map((t) => t.text), r.said],
     earlierAnswers: r.earlier.filter((t) => t.role === 'coach').map((t) => t.text),
     facts: r.facts,
+    ...(r.web ? { web: r.web } : {}),
+    ...(r.foods?.length ? { foods: r.foods } : {}),
     rejectedAnswer: r.answer,
     whyBad: r.note ?? '',
     mustHave: [] as string[],

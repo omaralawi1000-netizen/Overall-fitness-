@@ -6,17 +6,18 @@
  * The same request goes to Gemini Flash, Claude Sonnet or the exam's opponent: `coachRequest` builds a neutral
  * {system, turns, schema}, and each provider adapter sends it its own way.
  */
+import { fixScope, justLogged, maybeTwice, moreOf } from './corrections';
 import { askLogDate, logDate } from './log-date';
 import { commandScope, groundTargetStatements, namedMeal, requestedRecipe } from './command-scope';
 import type { AnyRecord, Plan } from '../engine/model';
 import type { Engine } from '../engine/engine';
-import { expiredMemoryQuestion, apply, check, didLines, localOnly, readProposal, savedReceipt, type Did, type PlanScope, type Proposal, type TargetScope, type WorkoutScope } from './actions';
+import { expiredMemoryQuestion, apply, check, didLines, localOnly, readProposal, savedReceipt, type Checked, type Did, type FoodUnit, type PlanScope, type Proposal, type TargetScope, type WorkoutScope } from './actions';
 import type { Tier } from './route';
 import { renderFacts, sheetNumbers, type FactSheet } from './facts';
 import { KNOWLEDGE, renderKnowledge, type Guideline } from './knowledge';
 import { LEAN_PLAYBOOK_HEAD, PLAYBOOK_HEAD, pickForConversation, renderPlaybooks, type Playbook } from './playbooks';
 import { privateTurn } from './privacy';
-import { aboutFood, asksFor, corrects, fence, gate, checkInReport, saysNotTo, type UntrustedSource } from './untrusted';
+import { aboutFood, asksFor, corrects, fence, gate, checkInReport, hintsAt, numbersIn, saysNotTo, type UntrustedSource } from './untrusted';
 import { deepEqual, newId } from '../engine/util';
 import { budgetNote, weekBudget } from './week';
 import { invitesQuietTopics } from './check-in';
@@ -62,7 +63,7 @@ const ACTING_RULES = `Acting:
 - If one change would clearly help, offer it: add the action with "offer" and ask in one short question. At most one offer. Never ask "Want me to…?" about a change without that offer in actions: the question needs its Apply button.
 - If the person says yes to the change you offered last turn, add that same action with "do".
 - Remember a personal fact the person wants carried forward. To correct it, pass the matching memory's id in replacesId. For a temporary exception keep their standing note and save a separate dated note. Leave passing remarks and facts about someone else out of personal memory.
-- Food the person says they ate: log_food with your estimate for that amount (it is stored and shown as an estimate). A correction to one of today's entries: fix_food with its id and the new amount only; the app recalculates.
+- Food the person says they ate: log_food with your estimate for that amount (it is stored and shown as an estimate). A correction to one of today's entries: fix_food with its id and the new amount only; the app recalculates. A correction to today's water, weigh-in or practice: fix_log with its id and the new ml, kg or minutes. The wrong food, or an amount fix_food can't scale: log_food with the wrong entry's id in replacesId. Never log a correction as a new entry.
 - Moving a planned session: move_session with the planned day and the new day (dates from PLAN). It moves that one week only.
 - An athlete short on time in a live workout can preview shorten_workout. Use the open session id and the minutes they actually have. The preview names the remaining sets, includes rest and setup time, and waits for their approval.
 - Skipping planned sessions ("no legs for a month", "skip Thursday"): skip_sessions with the first and last day, and the routine name from PLAN ("all" when every session goes). Up to six weeks ahead; Undo brings them back.
@@ -96,7 +97,7 @@ export const LIGHT_RULES = [
   ACTING_RULES, SHOWING_RULES, SAFETY_RULES, UNTRUSTED_RULE, VOICE_RULE,
 ].join('\n\n');
 
-/** the fallback prompt for a route tier when no brain is named: quick and deep keep the full rulebook (it helps the weaker models), big gets the light one. The app passes rulesForTier/leanCardsForTier from brains.ts instead, which put Haiku on the short rulebook and lean cards (1 Dec). */
+/** the fallback prompt for a route tier when no brain is named: quick and deep keep the full rulebook (it helps the weaker models), big gets the light one. The app passes rulesForTier/leanCardsForTier from brains.ts instead, which put each tier's brain on its own rulebook and cards (since 9 Dec: Sonnet everyday, short rulebook, full cards). */
 export const rulesFor = (tier: Tier | undefined): string => (tier === 'big' ? LIGHT_RULES : COACH_RULES);
 
 /** one exact shape per action: every field it needs is required, so no model has to guess which shared field means what */
@@ -133,8 +134,9 @@ export const REPLY_SCHEMA = {
           action('log_weight', { kg: { type: 'number' } }, ['kg']),
           action('move_session', { from: DAY('the planned day'), to: DAY('the new day') }, ['from', 'to']),
           action('skip_sessions', { from: DAY('the first day'), to: DAY('the last day'), routine: { type: 'string', description: 'the routine name in PLAN to skip, or "all" to skip everything planned' } }, ['from', 'to', 'routine']),
-          action('log_food', { food: { type: 'string', description: 'what was eaten, in their words' }, amount: { type: 'number', description: 'how much, in unit' }, unit: { type: 'string', enum: ['g', 'ml', 'piece', 'portion'] }, kcal: { type: 'number', description: 'your estimate for that amount' }, protein: { type: 'number', description: 'your estimate for that amount, g' } }, ['food', 'amount', 'unit', 'kcal', 'protein']),
+          action('log_food', { food: { type: 'string', description: 'what was eaten, in their words' }, amount: { type: 'number', description: 'how much, in unit' }, unit: { type: 'string', enum: ['g', 'ml', 'piece', 'portion'] }, kcal: { type: 'number', description: 'your estimate for that amount' }, protein: { type: 'number', description: 'your estimate for that amount, g' }, replacesId: { type: 'string', description: "the id from today's entries when this food takes the place of a wrong one, otherwise empty" } }, ['food', 'amount', 'unit', 'kcal', 'protein', 'replacesId']),
           action('fix_food', { foodId: { type: 'string', description: "the id from today's entries in FACTS" }, amount: { type: 'number', description: 'the corrected amount, same unit' } }, ['foodId', 'amount']),
+          action('fix_log', { entryId: { type: 'string', description: "the id from today's water, weigh-ins and practices in FACTS" }, amount: { type: 'number', description: 'the corrected ml, kg or minutes' } }, ['entryId', 'amount']),
         ],
       },
     },
@@ -267,21 +269,21 @@ const CLAIMS: [RegExp, Proposal['name'][]][] = [
   [PROMISES_CHECK_IN, ['check_in']],
   [/(?:\b(?:experiment|check-in) (?:stopped|closed|cancelled|canceled)\b|\bwe['’]ll leave (?:the|that|this) (?:[\p{L}-]+ ){0,3}experiment there\b|\bforsøget er (?:afsluttet|stoppet)\b)/iu, ['close_check_in', 'quiet_check_ins']],
   [/\b(?:I(?:['’]ve| have)? (?:shortened|trimmed) (?:it|the|your|this)|(?:jeg har|har jeg) (?:forkortet|afkortet) (?:passet|dit|resten))\b/iu, ['shorten_workout']],
-  [/\b(?:I(?:['’]ve| have)? (?:set|changed|updated|raised|lowered|increased|decreased)|(?:jeg har|har jeg) (?:sat|ændret|opdateret|hævet|sænket))\b|(?:^|[.!?]\s+|\b(?:done|ok|okay|klart|færdig),\s*)(?:set|changed|updated|raised|lowered|increased|decreased) (?:it|your|that|the)\b/im, ['set_target', 'fix_food', 'move_session']],
-  [/\b(?:I(?:['’]ve| have)? logged|(?:jeg har|har jeg) logget)\b|(?:^|[.!?]\s+|\b(?:done|ok|okay|klart|færdig),\s*)logged (?:it|your|that)\b/im, ['log_water', 'log_weight', 'log_food', 'fix_food', 'log_foods', 'log_activity']],
+  [/\b(?:I(?:['’]ve| have)? (?:set|changed|updated|raised|lowered|increased|decreased)|(?:jeg har|har jeg) (?:sat|ændret|opdateret|hævet|sænket))\b|(?:^|[.!?]\s+|\b(?:done|ok|okay|klart|færdig),\s*)(?:set|changed|updated|raised|lowered|increased|decreased) (?:it|your|that|the)\b/im, ['set_target', 'fix_food', 'fix_log', 'move_session']],
+  [/\b(?:I(?:['’]ve| have)? logged|(?:jeg har|har jeg) logget)\b|(?:^|[.!?]\s+|\b(?:done|ok|okay|klart|færdig),\s*)logged (?:it|your|that)\b/im, ['log_water', 'log_weight', 'log_food', 'fix_food', 'fix_log', 'log_foods', 'log_activity']],
   [/\b(?:I(?:['’]ve| have)? (?:saved|noted|added)|(?:jeg har|har jeg) (?:gemt|noteret|tilføjet))\b|(?:^|[.!?]\s+|\b(?:done|ok|okay|klart|færdig),\s*)saved (?:it|your|that)\b/im, ['remember', 'log_water', 'log_weight', 'log_food']],
   [/\b(?:I(?:['’]ve| have)? (?:removed|deleted|forgot|forgotten|dropped)|(?:jeg har|har jeg) (?:slettet|fjernet|glemt))\b/im, ['forget']],
   [/\b(?:I(?:['’]ve| have)? (?:moved|rescheduled)|(?:jeg har|har jeg) flyttet)\b|(?:^|[.!?]\s+|\b(?:done|ok|okay|klart|færdig),\s*)moved (?:it|your|that|the)\b/im, ['move_session', 'move_planned']],
-  [/\b(?:I(?:['’]ve| have)? (?:corrected|fixed)|(?:jeg har|har jeg) rettet)\b/im, ['fix_food']],
+  [/\b(?:I(?:['’]ve| have)? (?:corrected|fixed)|(?:jeg har|har jeg) rettet)\b/im, ['fix_food', 'fix_log']],
   // a sentence that opens with what was done, or a passive "er logget": the 4 Nov speed run showed "Moved Pull to
   // Sunday instead." and "Done: Full body A moves to Tuesday" with nothing moved
   [/(?:^|[.!?]\s+)(?:moved|flyttede|flyttet)\b/im, ['move_session', 'move_planned']],
-  [opener('logged|logget|loggede', 'logget|logged'), ['log_water', 'log_weight', 'log_food', 'fix_food', 'log_foods', 'log_activity']],
-  [/(?:^|[.!?]\s+)(?:set|updated|changed|raised|lowered|sat|ændret|opdateret|hævet|sænket)\b(?! (?:a|an|up)\b)/im, ['set_target', 'fix_food', 'move_session']],
+  [opener('logged|logget|loggede', 'logget|logged'), ['log_water', 'log_weight', 'log_food', 'fix_food', 'fix_log', 'log_foods', 'log_activity']],
+  [/(?:^|[.!?]\s+)(?:set|updated|changed|raised|lowered|sat|ændret|opdateret|hævet|sænket)\b(?! (?:a|an|up)\b)/im, ['set_target', 'fix_food', 'fix_log', 'move_session']],
   [opener('saved|noted|gemt|noteret', 'gemt|noteret'), ['remember', 'log_water', 'log_weight', 'log_food']],
   [/(?:^|[.!?]\s+)(?:removed|deleted|slettet|fjernet)\b/im, ['forget']],
-  [/(?:^|[.!?]\s+)(?:fixed|corrected|rettet)\b/im, ['fix_food']],
-  [/(?:^|[.!?]\s+)(?:done|all set|gjort|klaret)\s*[,:.!–—-]/im, ['set_target', 'remember', 'forget', 'log_water', 'log_weight', 'move_session', 'skip_sessions', 'log_food', 'fix_food', 'log_foods', 'log_activity']],
+  [/(?:^|[.!?]\s+)(?:fixed|corrected|rettet)\b/im, ['fix_food', 'fix_log']],
+  [/(?:^|[.!?]\s+)(?:done|all set|gjort|klaret)\s*[,:.!–—-]/im, ['set_target', 'remember', 'forget', 'log_water', 'log_weight', 'move_session', 'skip_sessions', 'log_food', 'fix_food', 'fix_log', 'log_foods', 'log_activity']],
   [/\b(?:I(?:['’]ve| have)? (?:skipped|cancelled|canceled|cleared)|(?:jeg har|har jeg) (?:sprunget|aflyst|fjernet passe))\b|(?:^|[.!?]\s+)(?:skipped|cancelled|canceled|aflyst)\b/im, ['skip_sessions']],
   // the Coach cannot swap or start anything, so these are never backed
   [/\b(?:I(?:['’]ve| have)? (?:swapped|started)|(?:jeg har|har jeg) (?:byttet|startet))\b/im, []],
@@ -289,6 +291,31 @@ const CLAIMS: [RegExp, Proposal['name'][]][] = [
 /** claims in `say` that no action in `did` backs: a "moved your workout" next to a memory write still counts (Codex, PR #81) */
 export function unbackedClaims(say: string, did: Proposal['name'][]): string[] {
   return CLAIMS.filter(([re, kinds]) => re.test(say.replace(/\b(also|additionally|også)\s+/giu, '')) && !kinds.some((k) => did.includes(k))).map(([re]) => say.replace(/\b(also|additionally|også)\s+/giu, '').match(re)![0].trim());
+}
+
+/** between two sentences on a line; "ca. 480 kcal" is one */
+const NEXT_SENTENCE = /(?<=[.!?…])(?<!(?<!\p{L})(?:ca|dvs|f\.eks|bl\.a|approx|e\.g|i\.e|vs)\.)[ \t]+/iu;
+/** the answer without its sentences that claim a change nothing backs; paragraphs are cut apart first, so a claim in its own
+ * paragraph never takes the backed text above it along (Codex round 49) */
+const withoutClaims = (say: string, did: Proposal['name'][]): string =>
+  say.split(/\n+/).map((line) => line.split(NEXT_SENTENCE).filter((x) => !unbackedClaims(x, did).length && !unbackedClaims(`. ${x}`, did).length).join(' ').trim())
+    .filter(Boolean).join('\n\n').trim();
+
+/** a total counted as if the change had happened: "Så er det 4: ca. 400 kcal", "You have 2,200 kcal left", "That brings you to 750 ml" */
+const TALLY = /(?<!\p{L})(?:total|left|remaining|brings|makes|altogether|in all|so far|now|you(?:['’]re| are) at|tilbage|i alt|samlet|så er det|det giver|giver det|nu|hidtil|indtil nu|du er på)(?!\p{L})/iu;
+const withoutTally = (say: string): string =>
+  say.split(/\n+/).map((line) => line.split(NEXT_SENTENCE).filter((x) => !(TALLY.test(x) && /\d/u.test(x))).join(' ').trim()).filter(Boolean).join('\n\n');
+
+/**
+ * The unit of a correction whose whole message is the amount ("it was 150 g", "actually 300 ml", "nej, 2 dl"). Only then:
+ * in a longer message the same number can belong to something else ("2 g of sugar per bar"), and the entry's own unit stays.
+ */
+const AMOUNT_ONLY = /^\s*(?:(?:no|nope|actually|wait|sorry|nej|faktisk|vent)[\s,.!:–-]*)?(?:(?:it|that) was|det var)?\s*(?:about|like|ca\.?|cirka)?\s*(\d[\d.,]*)\s*(g|grams?|gram|ml|millilit(?:er|re)s?|kg|dl|cl|l|lit(?:er|re)s?|portions?|portioner|pieces?|stk\.?|styk)\s*[.!]?\s*$/iu;
+function unitSaid(text: string, amount: number): FoodUnit | 'other' | undefined {
+  const m = AMOUNT_ONLY.exec(text);
+  if (!m || !numbersIn(m[1]).some((n) => Math.abs(n - amount) < 0.05)) return undefined;
+  const u = m[2].toLowerCase();
+  return u === 'ml' || u.startsWith('milli') ? 'ml' : u.startsWith('g') ? 'g' : u.startsWith('portion') ? 'portion' : /^(?:piece|stk|styk)/.test(u) ? 'piece' : 'other';
 }
 
 /** a reply that only accepts what was offered: "ja, gør det", "yes, do it", "ok please" */
@@ -329,7 +356,7 @@ const COULD_NOT: Record<Proposal['name'], [string, string]> = {
   check_in: ['save that check-in', 'gemme opfølgningen'], close_check_in: ['close that check-in', 'afslutte opfølgningen'],
   set_target: ['change that target', 'ændre målet'], remember: ['save that note', 'gemme noten'], forget: ['remove that note', 'slette noten'],
   log_water: ['log the water', 'logge vandet'], log_weight: ['log the weight', 'logge vægten'], move_session: ['move that session', 'flytte passet'], skip_sessions: ['skip those sessions', 'springe passene over'],
-  log_food: ['log that food', 'logge maden'], fix_food: ['fix that entry', 'rette posten'],
+  log_food: ['log that food', 'logge maden'], fix_food: ['fix that entry', 'rette posten'], fix_log: ['fix that entry', 'rette posten'],
 };
 /** "kcal target 900 is outside 1200–5000": the one reason the person needs to hear, since they asked for that number */
 const OUT_OF_RANGE = /target (\d+) is outside (\d+)–(\d+)/;
@@ -350,9 +377,9 @@ function couldNot(failed: Failed[], someDid: boolean, lang: 'en' | 'da'): string
   if (!someDid && failed.some(f => f.reason === 'recipe-mismatch')) return da
     ? 'Jeg har ikke logget retten. Har du et næringsskøn for én af opskriftens portioner?'
     : 'I haven’t logged the recipe. Do you have a nutrition estimate for one serving?';
-  if (!someDid && failed.some(f => f.name === 'fix_food' && f.reason === 'the proposed change does not match your request')) return da
-    ? 'Jeg har ikke ændret madposten. Hvilken post og mængde skal der stå?'
-    : 'I haven’t changed the food entry. Which entry and amount should I use?';
+  if (!someDid && failed.some(f => (f.name === 'fix_food' || f.name === 'fix_log') && f.reason === 'the proposed change does not match your request')) return da
+    ? 'Jeg har ikke ændret noget. Hvilken post og mængde skal der stå?'
+    : 'I haven’t changed anything. Which entry and amount should I use?';
   if (!someDid && failed.some((f) => f.reason === 'that target changed')) return da
     ? 'Det mål har ændret sig siden forslaget. Spørg igen, hvis du stadig vil ændre det.'
     : 'That target changed since that offer. Ask again if you still want to change it.';
@@ -373,18 +400,40 @@ function couldNot(failed: Failed[], someDid: boolean, lang: 'en' | 'da'): string
   return da ? `Jeg kunne ikke ${what}, så intet er ændret.${why}` : `I couldn't ${what}, so nothing was changed.${why}`;
 }
 
+/** the app's own line under an answer whose change waits on the Apply button; once the person taps it the line is no
+ *  longer true, so the page leaves it out (13 Dec preview run) */
+export const OFFER_LINES = {
+  en: { one: "I haven't changed anything yet. Tap the button below if you want it.", rest: 'Nothing else has changed yet. Tap the button below if you want the rest.' },
+  da: { one: 'Jeg har ikke ændret noget endnu. Tryk på knappen nedenfor, hvis du vil have det.', rest: 'Ellers har jeg ikke ændret noget endnu. Tryk på knappen nedenfor, hvis du vil have resten.' },
+};
+/** a sentence that asks him to tap the button ("Tap Apply to log it.", "Tryk på knappen…") */
+const TAP_ASK = /^(?:just |then |so )?(?:tap|press|hit|use|tryk(?: på)?|brug)\b[^.!?\n]*\b(?:apply|button|anvend|knap\w*)\b[^.!?\n]*[.!?]?$/iu;
+/** an answer's text once its Apply button was tapped: without the line that says nothing has changed yet, and without
+ *  the Coach's own "Tap Apply to log it." (13 Dec preview runs) */
+export const withoutOfferLine = (text: string) =>
+  Object.values(OFFER_LINES).flatMap((l) => [l.one, l.rest]).reduce((t, l) => t.replace(` ${l}`, '').replace(l, ''), text)
+    .split(/\n/).map((line) => line.split(/(?<=[.!?])[ \t]+/u).filter((x) => !TAP_ASK.test(x.trim())).join(' ')).join('\n').trim();
+
 /**
  * Turn a model's reply into what the person sees. Code decides:
  * - "do" runs only when the person's own words asked for that kind of change (`asksFor`); otherwise it becomes an offer.
  * - Every action passes the untrusted-input gate and the state check before anything is written.
  * - If a "do" fails, the model's text (written as if it worked) is never shown: the person gets a plain, true message.
  */
-export async function finishTurn(e: Engine, reply: ModelReply, ctx: { requestRecords?: AnyRecord[]; portionDay?: string | null; lastMove?: { to: string; actionId: string }; personText: string; untrusted: boolean; sheet: FactSheet; now: number; tz: string; lang: 'en' | 'da'; pending?: Offer[]; lastDid?: Proposal['name'][]; askedFor?: Proposal['name'][]; answeredId?: string; requestId?: string; local?: boolean }): Promise<Shown> {
+export async function finishTurn(e: Engine, reply: ModelReply, ctx: { requestRecords?: AnyRecord[]; portionDay?: string | null; lastMove?: { to: string; actionId: string }; personText: string; untrusted: boolean; sheet: FactSheet; now: number; tz: string; lang: 'en' | 'da'; pending?: Offer[]; lastDid?: Proposal['name'][]; /** the changes the Coach's last turn made, by action id: what "no, 250 ml" is about */ lastActions?: string[]; askedFor?: Proposal['name'][]; answeredId?: string; requestId?: string; local?: boolean;
+  /** the answer's figures came from the web this turn: a food log becomes an Apply button he confirms (searchNote, Codex PR #176) */
+  fromWeb?: boolean }): Promise<Shown> {
   const refused: string[] = [];
   const did: Shown['did'] = [];
   const offers: Offer[] = [];
   const failed: Failed[] = [...(reply.brokenDo ?? [])];
   const turn = { userText: ctx.personText, untrusted: ctx.untrusted, sheet: sheetNumbers(ctx.sheet, ctx.personText) };
+  const last = justLogged(e, ctx.lastActions);
+  // a "do" dropped with no button in its place: the answer must not say it happened
+  let dropped = false;
+  /** a change he may have meant now waits on its button: the text can't count it in yet */
+  let waiting = false;
+  const offerOf = (c: Extract<Checked, { ok: true }>): Offer => ({ id: newId(), label: c.label, proposal: c.proposal, ...(c.targetScope ? { targetScope: c.targetScope } : {}), ...(c.foodRev !== undefined ? { foodRev: c.foodRev } : {}), ...(c.planScope ? { planScope: c.planScope } : {}), ...(c.memoryRev !== undefined ? { memoryRev: c.memoryRev } : {}), ...(c.workoutScope ? { workoutScope: c.workoutScope } : {}), ...(c.checkInPermission ? { checkInPermission: c.checkInPermission } : {}) });
   // the person said yes to an Apply button from the last turn in words: that exact change is what they agreed to (Codex, PR #81)
   const accepted = !ctx.untrusted && ACCEPT.test(ctx.personText) ? (ctx.pending ?? []) : [];
   // a reply made on the phone (local-log.ts, set-log.ts) was read from the person's own words, amount and day included
@@ -439,13 +488,31 @@ export async function finishTurn(e: Engine, reply: ModelReply, ctx: { requestRec
         refused.push('the log date is unclear'); failed.push({ name: proposal.name, reason: 'the log date is unclear' }); continue;
       }
       commandText = when.withoutDate;
-      proposal = { ...proposal, day };
+      const wrong = proposal.name === 'log_food' && proposal.replaces ? e.get<'food'>(proposal.replaces) : undefined;
+      proposal = { ...proposal, day: (when.explicit ? undefined : wrong?.day) ?? day };
       if (proposal.name === 'log_food' && !agreed) {
         const meal = namedMeal(ctx.personText);
         if (meal) proposal = { ...proposal, meal };
       }
     }
+    // the unit the person said the corrected amount in (offers too, so Apply carries it); the phone's own reader sets it itself
+    if (!agreed && !local && proposal.name === 'fix_food') {
+      const unit = unitSaid(ctx.personText, proposal.amount);
+      if (unit) proposal = { ...proposal, unit };
+    }
     const g = gate(proposal, turn);
+    if (!g.ok && ctx.untrusted) {
+      // a turn with outside text (a web search): the answer stays (MODELS-AND-SEARCH.md §7, step 5's "mixed message" fault).
+      // A change the person asked for that uses a figure from outside becomes an Apply button they confirm; a change they
+      // didn't ask for (a page's planted line) is dropped, and the text only loses a claim that it happened
+      refused.push(g.reason);
+      if (how === 'do') dropped = true;
+      if (hintsAt(proposal.name, ctx.personText) && offers.length < 1) {
+        const c = check(proposal, 'proposal', { records: e.allRecords(), now: ctx.now, tz: ctx.tz, lang: ctx.lang });
+        if (c.ok) offers.push(offerOf(c));
+      }
+      continue;
+    }
     // a rejected "do" leaves the model's text claiming it happened, so it counts as failed for what is shown (Codex, PR #81)
     if (!g.ok) { refused.push(g.reason); if (how === 'do') failed.push({ name: proposal.name, reason: g.reason }); continue; }
     // a lasting fact the person states in their own words may be remembered without "remember" (rule 10), unless they said
@@ -481,19 +548,28 @@ export async function finishTurn(e: Engine, reply: ModelReply, ctx: { requestRec
     const amountAnswer = !ctx.untrusted && !saysNotTo(ctx.personText) && !!ctx.askedFor?.includes(proposal.name);
     const requested = asksFor(proposal.name, commandText) || corrects(proposal.name, ctx.personText, ctx.lastDid);
     const recipe = proposal.name === 'log_food' && !agreed ? requestedRecipe(ctx.personText) : undefined;
-    const scope = agreed || amountAnswer || local ? 'allow' : commandScope(proposal, commandText, ctx.sheet.now.day, records, movedTo, recipe);
+    const plain = agreed || amountAnswer || local ? 'allow' : commandScope(proposal, commandText, ctx.sheet.now.day, records, movedTo, recipe);
+    // the model named the entry by its id: judged by the amount in his words, since a correction rarely names the food again
+    const open = plain === 'mismatch' || plain === 'preview';
+    const fix = agreed || amountAnswer || local ? undefined : fixScope(proposal, last, ctx.personText, records, ctx.sheet.now.day);
+    const more = open && moreOf(proposal, last, ctx.personText);
+    // the id a fix names is judged by fixScope alone: it also knows the day he said
+    const scope = (open || proposal.name === 'fix_log' ? fix : undefined) ?? (more ? 'allow' : !agreed && !amountAnswer && !local && maybeTwice(proposal, last, ctx.personText) ? 'preview' : plain);
     if (scope === 'ambiguous-food' || scope === 'recipe-mismatch' || scope === 'unclear-portion') {
       refused.push(scope); failed.push({ name: proposal.name, reason: scope }); continue;
     }
     if (scope === 'allow' && recipe && proposal.name === 'log_food') proposal = { ...proposal, food: recipe.dish, recipeYield: recipe.total };
-    if (scope === 'recurring' || (how === 'do' && requested && scope === 'mismatch')) {
+    // figures from the web wait on the Apply button whatever the page calls the food ("Arla Skyr Naturel" for "that skyr")
+    const webLog = !!ctx.fromWeb && proposal.name === 'log_food' && !agreed;
+    if (webLog) proposal = { ...(proposal as Extract<Proposal, { name: 'log_food' }>), sourced: true };
+    if (scope === 'recurring' || (how === 'do' && requested && scope === 'mismatch' && !webLog)) {
       const reason = scope === 'recurring' ? 'recurring schedule' : 'the proposed change does not match your request';
       refused.push(reason); failed.push({ name: proposal.name, reason }); continue;
     }
-    const asked = how === 'do' && scope === 'allow' && (!!agreed || local || reported || asksFor(proposal.name, commandText) || (!ctx.untrusted && corrects(proposal.name, ctx.personText, ctx.lastDid)) || (proposal.name === 'remember' && !ctx.untrusted && !saysNotTo(ctx.personText)) || (!ctx.untrusted && !saysNotTo(ctx.personText) && !!ctx.askedFor?.includes(proposal.name)));
-    if (how === 'do' && !asked) refused.push(`"do" ${proposal.name} without being asked: shown as an offer`);
+    const asked = how === 'do' && scope === 'allow' && !webLog && (!!agreed || local || reported || ((fix === 'allow' || more) && !ctx.untrusted) || asksFor(proposal.name, commandText) || (!ctx.untrusted && corrects(proposal.name, ctx.personText, ctx.lastDid)) || (proposal.name === 'remember' && !ctx.untrusted && !saysNotTo(ctx.personText)) || (!ctx.untrusted && !saysNotTo(ctx.personText) && !!ctx.askedFor?.includes(proposal.name)));
+    if (how === 'do' && !asked) refused.push(webLog ? 'a food log with figures from the web: shown as an offer' : `"do" ${proposal.name} without being asked: shown as an offer`);
     const c = check(proposal, asked ? 'command' : 'proposal', { records: e.allRecords(), now: ctx.now, tz: ctx.tz, lang: ctx.lang });
-    if (!c.ok) { refused.push(c.reason); if (asked || expiredMemoryQuestion(c.reason, ctx.lang)) failed.push({ name: proposal.name, reason: c.reason }); continue; }
+    if (!c.ok) { refused.push(c.reason); if (how === 'do' && !asked) dropped = true; if (asked || expiredMemoryQuestion(c.reason, ctx.lang)) failed.push({ name: proposal.name, reason: c.reason }); continue; }
     if (ctx.requestRecords && !agreed && (c.planScope || c.foodRev !== undefined)) {
       const original = check(proposal, c.mode, { records, now: ctx.now, tz: ctx.tz, lang: ctx.lang });
       if (!original.ok || original.foodRev !== c.foodRev || !deepEqual(original.planScope, c.planScope)) {
@@ -507,7 +583,8 @@ export async function finishTurn(e: Engine, reply: ModelReply, ctx: { requestRec
       if ('did' in r) did.push({ ...r.did, name: proposal.name, proposal: c.proposal });
       else { refused.push(r.failed); failed.push({ name: proposal.name, reason: r.failed }); }
     } else if (offers.length < 1) {
-      offers.push({ id: newId(), label: c.label, proposal: c.proposal, ...(c.targetScope ? { targetScope: c.targetScope } : {}), ...(c.foodRev !== undefined ? { foodRev: c.foodRev } : {}), ...(c.planScope ? { planScope: c.planScope } : {}), ...(c.memoryRev !== undefined ? { memoryRev: c.memoryRev } : {}), ...(c.workoutScope ? { workoutScope: c.workoutScope } : {}), ...(c.checkInPermission ? { checkInPermission: c.checkInPermission } : {}) });
+      offers.push(offerOf(c));
+      if (how === 'do') waiting = true;
     }
     else refused.push('more than one offer: kept the first');
   }
@@ -515,17 +592,17 @@ export async function finishTurn(e: Engine, reply: ModelReply, ctx: { requestRec
   // a "do" that became an Apply button: the text must not say it already happened (Codex, PR #81)
   let text = reply.say;
   const completed = did.map((d) => d.name);
+  const da = ctx.lang === 'da';
   const sentences = text.split(/(?<=[.!?])\s+|\n+/u);
   const personalClaim = sentences.some((part) => /^(?:I\b|jeg har\b|har jeg\b)/iu.test(part.trim()) && unbackedClaims(part, completed).length);
   if (failed.length) text = couldNot(failed, did.length > 0, ctx.lang);
-  else if (unbackedClaims(text, completed).length && (personalClaim || offers.length || accepts(ctx.personText) ||
+  else if (waiting || unbackedClaims(text, completed).length && (personalClaim || dropped || offers.length || accepts(ctx.personText) ||
       sentences.some((part) => /\b(?:now|lige nu)\b/iu.test(part) && unbackedClaims(part, completed).length) ||
       CLAIMS.some(([re, kinds]) => re.test(text) && kinds.some((kind) => asksFor(kind, ctx.personText))))) {
     // Keep useful coaching sentences when the model also claims an unverified write.
-    const advice = sentences.filter((part) => !unbackedClaims(part, completed).length).join(' ');
-    const da = ctx.lang === 'da';
-    let receipt = offers.length && !did.length
-      ? (da ? 'Jeg har ikke ændret noget endnu. Tryk på knappen nedenfor, hvis du vil have det.' : "I haven't changed anything yet. Tap the button below if you want it.")
+    const advice = withoutClaims(waiting ? withoutTally(text) : text, completed);
+    let receipt = offers.length
+      ? OFFER_LINES[da ? 'da' : 'en'][did.length ? 'rest' : 'one']
       : did.length ? '' : (da ? 'Jeg har ikke gemt nogen ændring.' : "I haven't saved a change.");
     // A read-only follow-up can refer to an earlier write. Quote its actual receipt when it still holds.
     if (personalClaim && !did.length && !offers.length && ctx.lastDid?.length) {
@@ -534,10 +611,10 @@ export async function finishTurn(e: Engine, reply: ModelReply, ctx: { requestRec
       const saved = previous && await savedReceipt(e, previous.id);
       if (saved && 'did' in saved) receipt = (da ? 'Tidligere gemt: ' : 'Previously saved: ') + saved.did.label + '.';
     }
-    text = [advice, receipt].filter(Boolean).join(' ');
+    text = [advice, receipt].filter(Boolean).join(advice.includes('\n') ? '\n\n' : ' ');
   }
   // Only the stored receipt may name the changed amount, food or session. Preserve independent coaching advice.
-  if (did.length && !failed.length) text = text.split(/(?<=[.!?])\s+|\n+/u).filter((part) => !unbackedClaims(part, []).length).join(' ');
+  if (did.length && !failed.length) text = withoutClaims(text, []);
   if (!failed.length) text = groundTargetStatements(text, ctx.sheet.person.targets, did.map(d => d.proposal), ctx.personText, ctx.lang);
   const doneLine = didLines(did, ctx.lang);
   const chips = (reply.sources ?? []).map((id) => KNOWLEDGE.find((g) => g.id === id)!).map((g) => ({ id: g.id, topic: g.topic, titles: g.sources.map((x) => `${x.title}, ${x.year}`) }));
