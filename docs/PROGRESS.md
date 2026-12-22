@@ -3,6 +3,10 @@
 ## Session: every setting changeable, logic only (22 Dec 2026; branch `claude/project-thread-q1e0n5`, from `3737211`)
 - Built `src/engine/settings.ts`: language, name, weight, distance and length units, day start, week start, default rest and birth year, sex, height, goal weight and the six food targets, with allowed values, Undo and tests (`tests/engine/settings.test.ts`, also on SQLite). No screen changed. One new optional field, `Settings.body` (also brought over by the old Aven import; nothing reads it yet).
 - Next, when a settings screen is built: the app's words still follow `APP_LANG` (`src/native/lang.ts`), not the language setting; only the Train tab shows lb (home, Coach, charts and the lock screen still say kg); default rest only reaches exercises that don't carry their own rest.
+## Session: a log when the app fails (22 Dec 2026, night; Sonnet 5.6)
+- Built the problem log and the logic of "Send a report" (`docs/native-app.md` "The problem log"). No screen touched.
+- Checked: its tests, the types, the Android module built with its JVM tests. Not tried on a phone or emulator.
+- Next: on a phone or emulator, force one crash of each kind and read the report; then the button with the design.
 
 ## Session 1: repo setup (27 Oct 2026)
 Done:

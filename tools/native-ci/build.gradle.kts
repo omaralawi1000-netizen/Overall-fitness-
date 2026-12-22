@@ -11,7 +11,7 @@ repositories { mavenCentral() }
 val core = layout.projectDirectory.dir("../../src/native/modules/aven-core/android/src")
 
 sourceSets {
-  main { kotlin.setSrcDirs(listOf(core.dir("main/java"))); kotlin.include("**/Rules.kt") }
+  main { kotlin.setSrcDirs(listOf(core.dir("main/java"))); kotlin.include("**/Rules.kt", "**/ProblemRules.kt") }
   test {
     kotlin.setSrcDirs(listOf(core.dir("test/java")))
     resources.setSrcDirs(listOf(core.dir("test/resources")))
