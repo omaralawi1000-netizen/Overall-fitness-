@@ -75,8 +75,10 @@ Asked whether design threads should keep using it, Omar said: "No, delete that."
 
 ## Entries
 
-### 22 Dec 2026: the workout, "the grip" (moving sketch): SENT, NO VERDICT YET
+### 22 Dec 2026: the workout, "the grip", version 1 (moving sketch): RIGHT DIRECTION, NOT THERE YET
 Page: https://claude.ai/artifact/QRLtyd5MWaqJoCTCisFVrD. Source and tools: `aven2/workout-grip-2026-12-22/` in the shared folder.
+**Verdict (Omar, 22 Dec 02:14): "Good upgrade. The workout screen can be much better. The animations can be so much better, and the overall thing can be so much better. Work on it. Keep working on it until you have achieved so many things. This is a step in the right direction, But the workout part still needs to be a part of the app. It's actually a very good way you've done it, also with the animations, But the animations still need some work. They need to be exceptional. ... The workout screen needs a little more... you know what I mean? But it still needs to feel like a part of the app."**
+Reading: keep the idea (the grip, work and rest look different), rebuild the motion, put more of the place and of real iron in it, no extra buttons. That exact version is kept in `aven2/workout-grip-v1-SEEN-2026-12-22/`.
 What he asked for: "a whole separate thing but it still needs to feel a part of the app"; "something that resembles fitness, like the plates, but something better", also on machines and cables; "very beautiful but still practical"; and the bar, 22 Dec 01:28: "at least a 9 out of 10 ... use logic and make sense of it ... good user experience ... very, very beautiful. no clutter".
 - **The idea:** the thing you hold, so close it fills the screen, with the number standing behind it. Barbell, pull-up bar, machine handle, dumbbell and cable rope sit on one long rail. The home's 65 stays on screen and becomes the weight.
 - **Work and rest look different from across the room.** Working: steel sharp, place blurred. Done: the bar goes down (a pull-up bar goes up), the place opens and the rest time stands in it. The bar comes back for the last 10 seconds.
