@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createHash } from 'node:crypto';
 import { priceOf, realToday, costOf, estimate, Ledger, SpendCapError, CallError, toJsonSchema, toClaude, schemaSize, splitSystem, callBatch, batchWorstUsd, batchSizeFor, pendingBatches, planBatches, geminiInlined, call, PRICES, type GeminiBody, type GeminiReply } from '../../exam/providers';
+import './lasting-prices';
 
 // a Gemini model whose price never runs out: the batch tests are about batching, so they must not break the day a real
 // price reaches its "until" date (gemini-4-argon's did on 30 Nov 2026 and failed six tests)
@@ -29,8 +30,13 @@ const fake = (text = '{"reply":"ok","actions":[]}'): GeminiReply => ({ candidate
 
 describe('prices fail closed', () => {
   it('refuses a model with no price', () => expect(() => priceOf('gemini-9-mystery')).toThrow(SpendCapError));
-  it('refuses a price past its checked date', () => expect(() => priceOf('gemini-4-argon', '2026-12-01')).toThrow(/check it again/));
-  it('accepts a price on its last day', () => expect(priceOf('gemini-4-argon', '2026-11-30').in).toBe(2));
+  it('refuses a price past its checked date, and accepts it on its last day', () => {
+    PRICES['test-dated'] = { in: 2, out: 10, cacheRead: 0.1, search: 0, until: '2026-11-30' };
+    try {
+      expect(() => priceOf('test-dated', '2026-12-01')).toThrow(/check it again/);
+      expect(priceOf('test-dated', '2026-11-30').in).toBe(2);
+    } finally { delete PRICES['test-dated']; }
+  });
   it('checks the date by the real clock, not the faked conversation date (Codex, PR #66)', () => {
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(new Date('2026-10-01T00:00:00Z'));
