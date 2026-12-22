@@ -44,15 +44,16 @@ const t = readTraining(records, { now, tz });   // read once per change, then as
   (`settings.weightSteps`, kg per exercise id, from old Aven's weight jumps) or else 2 kg for dumbbells and 2.5 kg.
 - **Records** are the finish screen's own rules, replayed in order, so a workout typed in later takes its place in time.
   The first time a lift is done is a starting point, never a record. A weight written without its reps is no record, but it
-  is what the next one has to beat.
+  is what the next one has to beat. Two workouts on one day are compared only when both have a time.
 - **A light week** (a deload) is told from the lifting: two workouts or more, and either the lifts at 90 % or less of the six
   weeks before, or 65 % or less of the usual sets with hardly any planned set left open. It never counts as getting weaker.
-  Two such weeks in a row are the new level, so a real drop does show. "What they were" is the middle of the weeks' bests.
+  Two such weeks in a row are the new level, so a real drop does show (a break of two weeks between them starts the count again). "What they were" is the middle of the weeks' bests.
 - Runs and machines are compared by distance or time only; pace is not looked at.
 
 ## A week
 - **Planned against done** comes from the week plan (`src/engine/week.ts`): done also when it was moved, done up to three
-  days beside its day or later that week, or another workout took its place. What is left is `notLogged`, or `off` when they said they didn't. Null when
+  days beside its day or later that week, or another workout took its place (one workout is one
+  session: a late Push on Pull's day leaves the Pull open). What is left is `notLogged`, or `off` when they said they didn't. Null when
   there was no plan that week. A flexible rotation is held against how many a week, without the workout that
   did a set day, this week's or last week's. A break owes nothing.
 - A workout counts on the day it started. A practice typed and recorded by the watch is one (`practicesOf`). Walks, warm-ups,

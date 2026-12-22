@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Engine } from '../../src/engine/engine';
-import { fixMeasurement, fixWater, fixWeight, logMeasurements, logWater, logWeight, removeEntry, samePractice, type LogCtx, type Logged } from '../../src/engine/log';
+import { fixMeasurement, fixWater, fixWeight, logMeasurements, logWater, logWeight, practicesOf, removeEntry, samePractice, type LogCtx, type Logged } from '../../src/engine/log';
 import { activityWords, addToActivity, fixActivity, logActivity, logPractice, plannedPractices } from '../../src/engine/logActivity';
 import type { Activity, Bodyweight, Measurement, Water } from '../../src/engine/model';
 import type { NewRecord } from '../../src/engine/plan';
@@ -238,6 +238,18 @@ describe('sport', () => {
     // straight after one another is not the same one
     const n = await save(e, logActivity(ctx(e, NOW), { type: 'wrestling', minutes: 20, when: { start: { h: 17, min: 35 } } }));
     expect(samePractice(e.allRecords(), get<Activity>(e, n.id))).toBeUndefined();
+  });
+  it('football is not the yoga the watch has; a practice it could not name can be', async () => {
+    const { e } = await at();
+    await e.commit({ type: 't', label: 't', ops: [{ op: 'create', record: watch({ type: 'other', name: 'Yoga' }) }] });
+    const a = await save(e, logActivity(ctx(e, NOW), { type: 'other', name: 'Football' }));
+    const football = () => get<Activity>(e, a.id), list = () => e.all('activity') as Activity[];
+    expect(samePractice(e.allRecords(), football())).toBeUndefined();
+    expect(practicesOf(list())).toHaveLength(2);
+    await e.commit({ type: 't', label: 't', ops: [{ op: 'create', record: watch({ id: 'w2', type: 'other', name: 'football' }) }] });
+    expect(samePractice(e.allRecords(), football())!.id).toBe('w2');
+    const other = { ...get<Activity>(e, 'w1'), name: 'other' };
+    expect(practicesOf([other, football()])).toHaveLength(1);
   });
   it('adding to a practice keeps its rules and every word', async () => {
     const { e } = await at();

@@ -34,6 +34,8 @@ export interface Workout {
   day: string;
   /** for ordering only: when only the day is known this is that day's noon, never a time to show */
   at: number;
+  /** its time is known, not only its day */
+  timed: boolean;
   routineId?: string;
   plannedDay?: string;
   /** how long it took; unknown when nobody said, or when it was plainly left running (over 5 hours) */
@@ -100,7 +102,7 @@ function readWorkouts(records: AnyRecord[], dayStart: number, info: (id: string)
   return sessions.map((s): Workout => {
     const sec = trainedSec(s) ?? 0;
     const w: Workout = {
-      id: s.id, name: s.name, day: sessionDay(s, dayStart), at: s.startedAt ?? s.endedAt ?? s.at,
+      id: s.id, name: s.name, day: sessionDay(s, dayStart), at: s.startedAt ?? s.endedAt ?? s.at, timed: (s.startedAt ?? s.endedAt) !== undefined,
       ...(s.routineId ? { routineId: s.routineId } : {}), ...(s.plannedDay ? { plannedDay: s.plannedDay } : {}),
       minutes: count(Math.round(sec / 60), sec > 0 && (s.startedAt === undefined || sec <= LEFT_RUNNING_SEC) ? 'whole' : 'unknown'),
       lifts: [], blank: [], sets: count(0, 'unknown'), kilos: count(0, 'unknown'), unloadedSets: 0, setsPlannedDone: 0, setsLeft: 0,

@@ -182,6 +182,50 @@ describe('routines', () => {
     expect(workoutChanges(g.all(), id)!.changes).toEqual([]);
   });
 
+  it('one swapped in its place for another muscle is a swap', async () => {
+    const g = await gym();
+    const id = await g.start('pull', WED);
+    await g.run(swapExercise({ session: g.e.get<'session'>(id)!, records: g.all(), slot: setsOf(g.all(), id)[2].slot, exerciseId: 'plank' }));
+    await g.tickAll(id);
+    await g.finish(id);
+    expect(workoutChanges(g.all(), id)!.changes.map((c) => [c.what, c.exerciseId, c.instead])).toEqual([['swapped', 'plank', 'db-curl']]);
+  });
+  it('what was already for that day only is not offered to keep', async () => {
+    const g = await gym();
+    await g.did(editRoutine(g.all(), { today: TUE, id: 'pull', only: WED, edits: [{ do: 'set', itemId: 'a', to: { workingSets: 2 } }, { do: 'swap', itemId: 'b', exerciseId: 'pull-up' }, { do: 'remove', itemId: 'c' }, { do: 'add', exerciseId: 'plank' }] }));
+    const id = await g.start(routineFor(g.all(), WED)!.id, WED);
+    await g.run(addSet({ slot: setsOf(g.all(), id)[1].slot, sets: setsOf(g.all(), id)[1].sets }));
+    await g.tickAll(id);
+    await g.finish(id);
+    expect(workoutChanges(g.all(), id)!.changes).toEqual([]);
+    const curl = await gym();
+    await curl.did(editRoutine(curl.all(), { today: TUE, id: 'pull', only: WED, edits: [{ do: 'set', itemId: 'a', to: { workingSets: 2 } }] }));
+    const s = await curl.start(routineFor(curl.all(), WED)!.id, WED);
+    for (let n = 0; n < 3; n++) { const x = setsOf(curl.all(), s)[0]; await curl.run(addSet({ slot: x.slot, sets: x.sets })); }
+    expect(workoutChanges(curl.all(), s)!.changes.map((c) => [c.what, c.was, c.now])).toEqual([['sets', 3, 5]]);
+  });
+  it('an older routine without its numbers still gives a workout with sets', async () => {
+    const g = await gym();
+    const { workingSets: _w, repMin: _r, ...bare } = it1('z', 'plank');
+    await g.run([{ op: 'create', record: { id: 'old', kind: 'routine', name: 'Old', items: [bare] } as unknown as NewRecord }]);
+    expect(newItem(g.all(), 'plank')).toMatchObject({ workingSets: 1, repMin: 1, restSec: 120 });
+    const id = await g.start('old', WED);
+    expect(setsOf(g.all(), id)[0].sets).toHaveLength(3);
+  });
+  it('a name kept from the day\'s own copy is still not given to two routines', async () => {
+    const g = await gym();
+    await g.did(editRoutine(g.all(), { today: TUE, id: 'pull', only: WED, edits: [{ do: 'rename', name: 'Push' }] }));
+    await g.did(editRoutine(g.all(), { today: TUE, id: routineFor(g.all(), WED)!.id, edits: [{ do: 'rename', name: 'Push' }] }));
+    expect(g.routine('pull')!.name).toBe('Push 2');
+  });
+  it('a copy with the name of a deleted exercise starts its own history', async () => {
+    const g = await gym();
+    const a = await g.did(copyExercise(g.all(), { id: 'db-curl', name: 'Tempo curl' }));
+    await g.did(deleteExercise(g.all(), { id: a.id }));
+    const b = await g.did(copyExercise(g.all(), { id: 'barbell-curl', name: 'Tempo curl' }));
+    expect(b.id).not.toBe(a.id);
+  });
+
   it('a plain workout changes nothing, and any workout can become a routine', async () => {
     const g = await gym();
     const id = await g.start('pull', WED);
