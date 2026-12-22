@@ -81,8 +81,8 @@ describe('writes match the request and its original state', () => {
   it('binds amounts and foods, keeps yesterday and preserves an offer applied the next day', async () => {
     const f = await setup();
     const food = { how: 'do', name:'log_food', food:'eggs', amount:2, unit:'piece', kcal:140, protein:12 } as const;
-    for (const bad of [{ ...food, amount: 3 }, { ...food, food:'pears' }]) expect((await run(f, 'I ate 2 eggs yesterday.', [bad])).shown.did).toHaveLength(0);
-    expect((await run(f, 'I ate 2 eggs yesterday.', [food])).shown.did).toHaveLength(1);
+    for (const bad of [{ ...food, amount: 3 }, { ...food, food:'pears' }]) expect((await run(f, 'I ate 2 eggs yesterday, before work.', [bad])).shown.did).toHaveLength(0);
+    expect((await run(f, 'I ate 2 eggs yesterday, before work.', [food])).shown.did).toHaveLength(1);
     const answer = await run(f, 'Could a banana work before training?', [{ ...food, how:'offer', food:'banana', amount:1 }]);
     const offer = answer.shown.offers[0]; f.c.tick(86400e3);
     const c = check(offer.proposal,'command',{...options(f),records:f.e.allRecords()}); if (!c.ok) throw Error(c.reason);
@@ -195,7 +195,7 @@ describe('writes match the request and its original state', () => {
   });
   it('preserves the routine that was named before the provider returned', async () => {
     const f = await setup();
-    const result = await send(f.e,newTalk(),'Move Thursday’s Pull to Friday.',{ ...options(f), ask: async() => {
+    const result = await send(f.e,newTalk(),'Could you move Thursday’s Pull to Friday, I’m busy.',{ ...options(f), ask: async() => {
       const plan = f.e.all('plan')[0]; const legs = f.e.all('routine').find(r => r.name === 'Legs')!;
       await f.e.commit({ type:'edit', label:'edit', ops:[{op:'update',id:plan.id,set:{ weekly:{...plan.weekly,4:legs.id} }}] });
       return { reply:{say:'I moved Pull to Friday.',actions:[{how:'do',name:'move_session',from:'2026-11-05',to:'2026-11-06'}]},usd:0,ms:0 };

@@ -1,5 +1,13 @@
 # Progress
 
+## Session: logging by typing, without the AI (22 Dec 2026; Opus 5.6)
+- The Coach's text box now does plain logging on the phone itself, key or no key: food, water, weight, sport, start a workout,
+  move a day, undo. What it reads and when it hands over: `docs/coach/IN-APP.md` "Without a key". No look changed.
+- Built on two open branches: logging by hand (41jca4, `logActivity`) and the week (t2hs6o, `week.ts`). Corrections ("no, 250 ml")
+  and the merge of the two Coaches are the thread "Make it one Coach everywhere".
+- Not done: "skip legs today", "two sets like last time" and dishes ("a bowl of pasta") still need the AI. Not tried on a phone.
+- Next: Omar tries it on his phone once the branches are together; then it goes live with his yes.
+
 ## Session 1: repo setup (27 Oct 2026)
 Done:
 - docs/BRIEF.md saved word for word.

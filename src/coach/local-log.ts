@@ -59,7 +59,8 @@ function report(text: string): { body: string; command: boolean } | undefined {
   if (command) t = t.slice(command[0].length);
   t = t.replace(/[?!.\s]+$/u, '');
   for (let was = ''; was !== t;) { was = t; t = t.replace(END, '').replace(/[!.\s,]+$/u, ''); }
-  if (!t || NOT_A_REPORT.test(t)) return;
+  // "it was 500 ml water" corrects something; it isn't a new glass
+  if (!t || NOT_A_REPORT.test(t) || /^(?:it|that|this|det|den)\s+(?:was|is|var|er)(?!\p{L})/iu.test(t)) return;
   return { body: t, command: !!command };
 }
 
@@ -196,7 +197,7 @@ function tooMuch(act: Act, records: AnyRecord[], now: number): boolean {
 
 // ── answers ──────────────────────────────────────────────
 
-export const say = (c: LocalContext, en: string, da: string, actions: Act[] = []): ModelReply => ({ say: c.lang === 'da' ? da : en, actions });
+export const say = (c: LocalContext, en: string, da: string, actions: Act[] = []): ModelReply => ({ say: (c.lang === 'da' ? da : en).replace(/(?<!\.)\.\.(?!\.)/gu, '.'), actions });
 const done = (c: LocalContext, actions: Act[]) => say(c, 'Logged.', 'Logget.', actions);
 
 const NUTRIENT = /^(?:protein|proteins|carbs?|carbohydrates?|kulhydrat(?:er)?|fat|fedt|fibre|fiber|kcal|calories|kalorier|sugar|sukker)$/iu;
@@ -241,7 +242,7 @@ function answerPick(c: LocalContext, text: string, records: AnyRecord[]): ModelR
     if (fits.length !== 1) return;
     food = fits[0];
     const p = pickOf(open.row, food, []);
-    if (!p.qty) return { ...askBack(c, { acts: [], unclear: [{ ask: 'grams', row: open.row, foods: [food] }], ...(open.meal ? { meal: open.meal } : {}) }, open.actions, open.day) };
+    if (!p.qty) return askBack(c, { acts: [], unclear: [{ ask: 'grams', row: open.row, foods: [food] }], ...(open.meal ? { meal: open.meal } : {}) }, open.actions, open.day);
     qty = p.qty; estimated = p.estimated;
   }
   if (!food || !qty) return;
@@ -263,7 +264,7 @@ export function localLog(c: LocalContext, text: string): ModelReply | undefined 
   if (!r) return;
   // "150 g" or "2 eggs" right after a question of the Coach's answers that question, unless they said it was eaten
   const previous = c.talk.convo.at(-1);
-  if (!r.command && !c.noKey && !EATEN.test(r.body) && (c.talk.askedAmount || (previous?.role === 'coach' && /\?/u.test(previous.text)))) return;
+  if (!r.command && !c.noKey && !EATEN.test(r.body) && !bodyReading(r.body) && (c.talk.askedAmount || (previous?.role === 'coach' && /\?/u.test(previous.text)))) return;
   const total = whole('in total|altogether|i alt|in all');
   const body = r.body.replace(total, ' ').replace(/\s+/g, ' ').trim();
   let parts = [readPart(body, c, records, r.command)];
@@ -317,7 +318,7 @@ export function localLog(c: LocalContext, text: string): ModelReply | undefined 
 
 const YES = /^\s*(?:(?:ja|jo|jep|yes|yeah|yep|ok|okay|sure|klart|gerne|fint|correct|right|rigtigt|det er det|it is|that['’]s right|det er rigtigt|do it|gør det|go ahead|log it|log det|please|tak)(?![\p{L}])[\s,.!]*)+$/iu;
 const NO = /^\s*(?:no|nope|nej|niks)(?![\p{L}])[\s,.!]*(?:thanks|thank you|tak|ellers tak|don['’]t|lad være)?[\s.!]*$/iu;
-const OURS: Proposal['name'][] = ['log_water', 'log_weight', 'undo_last', 'move_session', 'start_workout'];
+const OURS: Proposal['name'][] = ['log_water', 'log_weight', 'undo_last', 'move_session', 'move_planned', 'start_workout'];
 /** "yes" or "no" to a change the phone itself put on a button (any button, when there is no key). */
 export function localYesNo(c: LocalContext, text: string): ModelReply | undefined {
   const offer = c.talk.pending.length === 1 ? c.talk.pending[0] : undefined;

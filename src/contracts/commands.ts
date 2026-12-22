@@ -96,6 +96,8 @@ export const COMMANDS: readonly CommandSpec[] = [
   { name: 'water.log', owner: 'engine', undo: 'engine', from: ENGINE, coach: 'log_water', says: 'Log water.', params: { ml: n(1, 6000), day: opt(day) } },
   { name: 'weight.log', owner: 'engine', undo: 'engine', from: ENGINE, coach: 'log_weight', says: 'Log a weigh-in.', params: { kg: n(20, 400), day: opt(day) } },
   { name: 'plan.move', owner: 'engine', undo: 'engine', from: ENGINE, coach: 'move_session', says: 'Move the session planned on one day to another, this week only.', params: { from: day, to: day } },
+  { name: 'plan.move_item', owner: 'engine', undo: 'engine', from: ENGINE, coach: 'move_planned', says: 'Move one planned session or sport to another day, or let two days trade.',
+    params: { day, key: { t: 'text', max: 60 }, to: day, clash: opt({ t: 'one', of: ['swap'] }) } },
   { name: 'plan.skip', owner: 'engine', undo: 'engine', from: ENGINE, coach: 'skip_sessions', says: 'Skip planned sessions between two days, all or one routine\'s.',
     params: { from: day, to: day, routine: opt({ t: 'text', max: 60 }) } },
   { name: 'food.log_estimate', owner: 'engine', undo: 'engine', from: ['coach', 'voice'], coach: 'log_food', says: 'Log a food he said he ate, from an estimate, shown as an estimate.',

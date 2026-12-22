@@ -33,7 +33,7 @@ const ASK_FOR: Record<Proposal['name'], RegExp> = {
   forget: words('forget|delete|remove|drop|glem|glemme|slet|slette|fjern|fjerne'),
   undo_set_log: /(?!)/u,
   log_set: /(?!)/u, // these run only from the phone's own readers (actions.ts LocalProposal)
-  log_foods: /(?!)/u, log_activity: /(?!)/u, start_workout: /(?!)/u, undo_last: /(?!)/u,
+  log_foods: /(?!)/u, log_activity: /(?!)/u, start_workout: /(?!)/u, move_planned: /(?!)/u, undo_last: /(?!)/u,
   shorten_workout: words('shorten|trim|forkort|kort ned'),
   check_in: /(?:^\s*|[,;.!?]\s*|\band\s+|\bog\s+)(?:(?:please|can you|will you|could you|vil du|kan du|gerne)\s+)*(?:ask me|remind me|(?:check in|follow up)(?: (?:with|on) me|(?: just)?(?: once)? after)|spørg(?:e)? mig|mind(?:e)? mig om|følg(?:e)? op)\b/iu,
   quiet_check_ins: words("don[’']?t ask me about|do not ask me about|stop asking me about|never ask me about|spørg mig ikke|spørg mig aldrig|lad være med at spørge mig"),
@@ -174,7 +174,7 @@ const proposalNumbers = (p: Proposal): number[] => {
     case 'remember': return numbersIn(p.text);
     case 'forget': return [];
     case 'undo_set_log':
-    case 'log_foods': case 'log_activity': case 'start_workout': case 'undo_last': return []; // never from a model
+    case 'log_foods': case 'log_activity': case 'start_workout': case 'move_planned': case 'undo_last': return []; // never from a model
     case 'log_set': return p.kg === undefined ? [p.reps] : [p.kg, p.reps];
     case 'shorten_workout': return [p.minutes];
     case 'move_session': return [];

@@ -3,31 +3,34 @@
  * It acts only when the workout and the day are certain and nothing else would be pushed aside; otherwise it asks, or
  * leaves the sentence to the Coach. Notes: docs/coach/IN-APP.md "Without a key".
  */
-import type { AnyRecord, Plan, Routine } from '../engine/model';
-import { tokens } from '../engine/parse/words';
-import { addDays } from '../engine/time';
-import { routineFor, routineList } from '../engine/training';
+import type { ActivityType, AnyRecord, Routine } from '../engine/model';
+import { diffDays } from '../engine/time';
+import { routineList } from '../engine/training';
+import { baseId, dayPlan, move, notLogged, weekPlan, type PlannedItem } from '../engine/week';
+import { SPORT_WORDS } from '../engine/week-words';
 import { openDrafts } from '../engine/workout';
 import { check, type Proposal } from './actions';
 import type { ModelReply } from './coach';
 import { comingDays } from './command-scope';
 import { dayText, say, type LocalContext } from './local-log';
-import { routineOn } from './training-facts';
 
 const LEAD = "(?:(?:hey|hi|hej|ok|okay|coach|please|venligst|lige|can you|could you|kan du|vil du)[\\s,]+)*";
 const START = new RegExp(`^${LEAD}(?:start|begin|begynd|(?:i['’]m |i am )?starting|jeg starter)(?:\\s+(.+?))?[.!?\\s]*$`, 'iu');
 const MOVE = new RegExp(`^${LEAD}(?:move|reschedule|flyt|ryk)\\s+(.+?)[.!?\\s]*$`, 'iu');
-/** Words around the name of a workout. */
-const AROUND = /(?<![\p{L}\p{N}])(?:my|the|a|an|min|mit|den|det|dagens|en|et|workout|session|training|træning|træningen|pas|passet|day|dag|now|nu|please|tak|with|med|på|on|['’]?s|to|til|from|fra|over)(?![\p{L}\p{N}])/giu;
+/** Words around the name of a workout. "a" only in front: at the end it is Push A. */
+const AROUND = /(?<![\p{L}\p{N}])(?:my|the|min|mit|den|det|dagens|workout|session|training|træning|træningen|pas|passet|day|dag|now|nu|please|tak|with|med|på|on|['’]?s|to|til|from|fra|over)(?![\p{L}\p{N}])/giu;
 /** The same workout in the other language, or as people say it. */
 const SAME = ['legs leg ben bendag', 'push pres', 'pull træk', 'chest bryst', 'back ryg', 'shoulders shoulder skuldre skulder', 'arms arm arme', 'upper overkrop', 'lower underkrop', 'full fuld hel', 'body krop'].map((x) => x.split(' '));
 const one = (w: string) => SAME.find((s) => s.includes(w))?.[0] ?? w;
-const nameWords = (s: string) => tokens(s.replace(AROUND, ' ').replace(/helkrop/giu, 'full body')).map(one);
+const words = (s: string) => s.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [];
+const nameWords = (s: string) => words(s.replace(/^\s*(?:an?|en|et)\s+(?=\S)/iu, '').replace(AROUND, ' ').replace(/helkrop/giu, 'full body')).map(one);
 
+const todays = (records: AnyRecord[], today: string): Routine[] => dayPlan(records, today, today).items.flatMap((i) => i.routine ?? []);
 /** The workouts a name can mean: the whole name first, else every one that contains it ("push" is Push A or Push B). */
 function named(records: AnyRecord[], said: string[], today: string): Routine[] {
-  const oneOff = routineFor(records, today);
-  const all = [...routineList(records), ...(oneOff?.oneOff ? [oneOff] : [])];
+  // today's own version of a workout ("Push, without the shoulder press") stands in for it
+  const own = todays(records, today), all = routineList(records).map((r) => own.find((x) => baseId(x) === r.id) ?? r);
+  all.push(...own.filter((r) => !all.includes(r)));
   const exact = all.filter((r) => nameWords(r.name).join(' ') === said.join(' '));
   return exact.length ? exact : all.filter((r) => { const own = nameWords(r.name); return said.every((w) => own.includes(w)); });
 }
@@ -39,7 +42,7 @@ function start(c: LocalContext, records: AnyRecord[], what: string): ModelReply 
   const text = what.replace(/(?<![\p{L}])(?:today['’]?s?|i dag)(?![\p{L}])/giu, ' ');
   const said = nameWords(text);
   if (/[^\p{L}\p{N}\s&+'’-]/u.test(text) || said.length > 4) return;
-  const planned = routineFor(records, c.today);
+  const planned = todays(records, c.today)[0];
   const fits = said.length ? named(records, said, c.today) : planned ? [planned] : [];
   const routine = fits.length === 1 ? fits[0] : fits.find((r) => r.id === planned?.id);
   if (!routine) {
@@ -59,33 +62,49 @@ function start(c: LocalContext, records: AnyRecord[], what: string): ModelReply 
     : say(c, `${routine.name} is running. It’s open in Train.`, `${routine.name} er i gang. Den er åben under Træn.`, [{ how: 'do', ...p }]);
 }
 
-function move(c: LocalContext, records: AnyRecord[], what: string): ModelReply | undefined {
+/** "wrestling", "brydning", "brydetræning" → the sport, when that is all that was said. */
+const sportOf = (said: string[]) => (Object.keys(SPORT_WORDS) as ActivityType[]).find((t) => [...words(`${SPORT_WORDS[t].en} ${SPORT_WORDS[t].da}`), ...(t === 'wrestling' ? ['brydetræning'] : t === 'run' ? ['running', 'løbetur'] : [])].includes(said.join(' ')));
+
+function moveDay(c: LocalContext, records: AnyRecord[], what: string): ModelReply | undefined {
   const when = comingDays(what, c.today);
-  if (!when || !when.days.length || when.days.length > 2) return;
-  const plan = records.find((r): r is Plan => r.kind === 'plan' && !r.deleted);
-  if (plan?.mode !== 'weekly') return;
+  if (!when || !when.days.length || when.days.length > 2 || !/(?:^|\s)(?:to|til)\s/iu.test(when.rest + ' ')) return;
   const to = when.days.at(-1)!;
-  if (!/(?:^|\s)(?:to|til)\s/iu.test(when.rest + ' ')) return;
-  const said = nameWords(when.rest.replace(/['’]s(?![\p{L}])/gu, ' '));
+  const said = nameWords(when.rest);
   if (said.length > 4 || /\d/u.test(said.join(''))) return;
-  const fits = said.length ? named(records, said, c.today) : [];
-  if (said.length && !fits.length) return;
-  const has = (d: string) => { const r = routineOn(plan, d); return !!r && (!said.length || fits.some((f) => f.id === r)); };
-  const next = Array.from({ length: 14 }, (_, i) => addDays(c.today, i)).filter((d) => has(d) && d !== to);
-  const from = when.days.length === 2 ? when.days[0] : said.length ? next[0] : c.today;
-  const title = said.length ? fits[0].name : c.lang === 'da' ? 'En træning' : 'A workout';
-  if (!from || !has(from)) return c.noKey ? say(c, `${title} isn’t planned ${from ? 'that day' : 'in the next two weeks'}, so nothing was moved.`, `${title} er ikke planlagt ${from ? 'den dag' : 'de næste to uger'}, så der er ikke flyttet noget.`) : undefined;
-  const p: Proposal = { name: 'move_session', from, to };
-  const checked = check(p, 'command', { records, now: c.now, tz: c.tz, lang: c.lang });
-  if (!checked.ok) return;
-  const other = routineOn(plan, to), name = records.find((r): r is Routine => r.kind === 'routine' && r.id === routineOn(plan, from))?.name ?? title;
-  if (other) {
-    const there = records.find((r): r is Routine => r.kind === 'routine' && r.id === other)?.name ?? other;
-    return say(c, `${there} is already on ${dayText(to, 'en')}. Put ${name} there instead?`, `${there} ligger allerede ${dayText(to, 'da')}. Skal ${name} ligge der i stedet?`, [{ how: 'offer', ...p }]);
+  const sport = said.length ? sportOf(said) : undefined;
+  const fits = said.length && !sport ? named(records, said, c.today) : [];
+  if (said.length && !sport && !fits.length) return;
+  const is = (i: PlannedItem) => (sport ? i.sport === sport : !!i.routine && (!said.length || fits.some((r) => baseId(r) === baseId(i.routine!))));
+  const open = (i: PlannedItem) => i.state === 'planned' || i.state === 'notLogged';
+  // the days it is on: a week back when nothing is logged for it, and the next two weeks
+  const all = [...notLogged(records, c.today), ...weekPlan(records, c.today, c.today, 15).flatMap((d) => d.items)].filter((i) => is(i) && open(i));
+  const near = all.filter((i) => i.day !== to);
+  const item = when.days.length === 2 ? near.find((i) => i.day === when.days[0]) : said.length
+    ? near.map((i) => ({ i, away: Math.abs(diffDays(i.day, c.today)) })).sort((a, b) => a.away - b.away || (a.i.day < b.i.day ? -1 : 1))[0]?.i
+    : near.find((i) => i.day === c.today);
+  const da = c.lang === 'da';
+  const title = item?.routine?.name ?? (sport ? SPORT_WORDS[sport][c.lang] : fits[0]?.name);
+  if (title && when.days.length < 2 && all.some((i) => i.day === to)) return say(c, `${title} is already on ${dayText(to, 'en')}.`, `${title} ligger allerede ${dayText(to, 'da')}.`);
+  if (!item || !title) {
+    if (!c.noKey) return;
+    const from = when.days.length === 2 ? when.days[0] : c.today;
+    return title && when.days.length < 2
+      ? say(c, `${title} isn’t planned in the next two weeks, so there is nothing to move.`, `${title} er ikke planlagt de næste to uger, så der er ikke noget at flytte.`)
+      : say(c, `${title ?? 'No workout'} ${title ? 'isn’t' : 'is'} planned on ${dayText(from, 'en')}, so there is nothing to move.`, `Der er ikke planlagt ${title ?? 'nogen træning'} ${dayText(from, 'da')}, så der er ikke noget at flytte.`);
   }
-  // the same workout twice in the coming week, and no word about which: it shows the days before it moves anything
-  if (when.days.length < 2 && said.length && next.filter((d) => d < addDays(c.today, 7)).length > 1) {
-    return say(c, `Move ${name} from ${dayText(from, 'en')} to ${dayText(to, 'en')}?`, `Skal ${name} flyttes fra ${dayText(from, 'da')} til ${dayText(to, 'da')}?`, [{ how: 'offer', ...p }]);
+  const edit = move(records, { today: c.today, day: item.day, key: item.key, to, scope: 'once' });
+  if (!edit.ok && edit.why === 'taken') {
+    const there = edit.by?.routine?.name ?? (da ? 'En anden træning' : 'Another workout');
+    if (!edit.choices?.includes('swap')) return say(c, `${there} is already on ${dayText(to, 'en')}, so nothing was moved. Pick a free day.`, `${there} ligger allerede ${dayText(to, 'da')}, så der er ikke flyttet noget. Vælg en fri dag.`);
+    return say(c, `${there} is already on ${dayText(to, 'en')}. Shall they trade days?`, `${there} ligger allerede ${dayText(to, 'da')}. Skal de bytte dag?`, [{ how: 'offer', name: 'move_planned', day: item.day, key: item.key, to, clash: 'swap' }]);
+  }
+  if (!edit.ok) return;
+  const p: Proposal = item.key === 'main' && item.day >= c.today ? { name: 'move_session', from: item.day, to } : { name: 'move_planned', day: item.day, key: item.key, to };
+  if (!check(p, 'command', { records, now: c.now, tz: c.tz, lang: c.lang }).ok) return;
+  // another one is just as near the new day, and no word about which: it shows the days before it moves anything
+  const away = (i: PlannedItem) => Math.abs(diffDays(i.day, to));
+  if (when.days.length < 2 && near.some((i) => i !== item && away(i) <= away(item))) {
+    return say(c, `Move ${title} from ${dayText(item.day, 'en')} to ${dayText(to, 'en')}?`, `Skal ${title} flyttes fra ${dayText(item.day, 'da')} til ${dayText(to, 'da')}?`, [{ how: 'offer', ...p }]);
   }
   return say(c, 'Moved.', 'Flyttet.', [{ how: 'do', ...p }]);
 }
@@ -97,5 +116,5 @@ export function localPlan(c: LocalContext, text: string): ModelReply | undefined
   const s = START.exec(t);
   if (s) return start(c, c.e.allRecords(), s[1] ?? '');
   const m = MOVE.exec(t);
-  return m ? move(c, c.e.allRecords(), m[1]) : undefined;
+  return m ? moveDay(c, c.e.allRecords(), m[1]) : undefined;
 }

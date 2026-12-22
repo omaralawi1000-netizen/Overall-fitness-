@@ -100,7 +100,8 @@ things) arrive as a **preview** first, and nothing happens until you tap Apply.
 and 6"), common foods with an amount ("200 g skyr og to æg"), water and weight are read by a small parser on the phone
 and logged on the next frame, with the same card and Undo, online or offline, key or no key. Only what the parser can't
 read with confidence (a dish, a photo, a vague "a bowl of pasta") goes to the AI, and then as an estimate to review.
-The AI is for real coaching: questions, plans, patterns, changes. The parser has its own tests (Danish and English, the
+Connected to the Coach's text box on 22 Dec, with sport, "start push", "move pull to Thursday" and "undo": what it reads and
+when it hands over is in `docs/coach/IN-APP.md` "Without a key". The AI is for real coaching: questions, plans, patterns, changes. The parser has its own tests (Danish and English, the
 dictation slips in LESSONS.md) and the exam's logging conversations (3, 4, 5) must pass through it.
 
 Build notes: one pure action layer (validate → apply → undo, each tested) replaces `agent.ts` executors. Hard limits
@@ -1196,7 +1197,8 @@ From the 1 Nov blank-page notes (spec defects found then; no fixes yet unless ma
 4. **Reminder expiry.** Promises without a date never end. On a PWA, messages only show when the app opens, so last
    night's evening nudge could appear the next morning. Each message needs an expiry. Open.
 5. **No-key fallback.** §6 covers onboarding without a key and §4 computed notes, but nothing says what happens when
-   someone with no key types "why is my row stuck?" into the chat, or when a key runs out mid-day. Open.
+   someone with no key types "why is my row stuck?" into the chat, or when a key runs out mid-day. Plain logging works
+   without one since 22 Dec (`docs/coach/IN-APP.md` "Without a key"); a real question gets the key card. The rest is open.
 6. **Web text is data, never instructions.** §2 adds web search and lookups with no rule that outside text (web pages,
    food labels, recipe or photo text) can never trigger an action, write memory or change a target. Open (tech scan,
    "Prompt-injection rule: outside text can never act").

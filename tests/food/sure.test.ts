@@ -1,0 +1,37 @@
+import { describe, expect, it } from 'vitest';
+import type { AnyRecord } from '../../src/engine/model';
+import { measure } from '../../src/food/log';
+import { foodAnywhere, readSurely } from '../../src/food/sure';
+
+const NOW = Date.parse('2026-11-02T10:00:00+01:00');
+const read = (text: string, records: AnyRecord[] = []) => readSurely(`I ate ${text}`, records, NOW).picks.map((p) => ({ name: p.food?.name, grams: p.food && p.qty && measure(p.food, p.qty)?.basisAmount, problem: p.problem }));
+
+describe('food that is logged without a list to pick from', () => {
+  it.each([['200 g skyr', 200], ['2 æg', 110], ['2 eggs', 110], ['250 g hytteost', 250], ['a banana', undefined], ['en banan', undefined], ['150 g cottage cheese', 150]] as const)('is certain of %s', (text, grams) => {
+    const [p, ...more] = read(text);
+    expect(more).toEqual([]);
+    expect(p.problem, p.name).toBeUndefined();
+    if (grams) expect(p.grams).toBe(grams); else expect(p.grams).toBeGreaterThan(80);
+  });
+
+  // raw or cooked, dry or made, which kind: each differs a lot in calories
+  it.each(['100 g chicken', '200 g laks', '100 g rice', '80 g havregrød', '1 pizza', '1 cola', '50 g ost', '1 protein bar', '200 g oksekød', '100 g pasta'])('has a doubt about %s', (text) => {
+    expect(read(text)[0].problem).toBe('unsure');
+  });
+
+  it('"2 skyr" is not two decilitres', () => { expect(read('2 skyr')[0].problem).toBeDefined(); });
+
+  it('what you log yourself settles which one a word means', () => {
+    const cooked = readSurely('I ate 200 g ris', [], NOW).picks[0].alternatives.find((f) => /kogt/iu.test(f.name))!;
+    expect(cooked).toBeDefined();
+    const log = (n: number) => Array.from({ length: n }, (_, i) => ({ id: `f${i}`, kind: 'food', day: '2026-11-01', at: NOW - 86_400_000, meal: 'dinner', name: cooked.name, foodRef: cooked.id, grams: 200, nutrients: { kcal: 260 }, dataSource: 'reference', estimated: false })) as unknown as AnyRecord[];
+    expect(read('200 g ris', log(1))[0].problem).toBe('unsure');
+    expect(read('200 g ris', log(4))[0]).toMatchObject({ name: cooked.name, problem: undefined });
+  });
+
+  it('finds a food again by its id', () => {
+    const f = readSurely('I ate 200 g skyr', [], NOW).picks[0].food!;
+    expect(foodAnywhere(f.id, [], NOW)?.name).toBe(f.name);
+    expect(foodAnywhere('nope', [], NOW)).toBeUndefined();
+  });
+});

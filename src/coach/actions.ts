@@ -26,6 +26,8 @@ import { CHECK_IN_WINDOW, dismissibleCheckIns, openCheckIns, quietId, quietPermi
 import { checkedSetLog, type SetLog, type SetUndo } from './set-log';
 import { workoutFinish } from './short-workout';
 import { startRoutine } from '../engine/training';
+import { dayPlan, move } from '../engine/week';
+import { SPORT_WORDS } from '../engine/week-words';
 import { openDrafts, sessionDay } from '../engine/workout';
 import { deepEqual, newId } from '../engine/util';
 
@@ -46,9 +48,11 @@ export type LocalProposal =
   /** `day` only when it was named; `title` is the name of a sport without a type of its own */
   | { name: 'log_activity'; type: ActivityType; title?: string; minutes?: number; distance?: { value: number; unit: 'km' | 'mi' }; rounds?: number; intensity?: 1 | 2 | 3; start?: { h: number; min: number }; day?: string }
   | { name: 'start_workout'; routineId: string }
+  /** what `move_session` can't: a day that has passed, a sport, two days that trade (week.ts). `key` names it on its day */
+  | { name: 'move_planned'; day: string; key: string; to: string; clash?: 'swap' }
   /** take back one earlier change; `what` is its own line in the history */
   | { name: 'undo_last'; actionId: string; what: string };
-const LOCAL_ONLY: readonly string[] = ['log_set', 'undo_set_log', 'log_foods', 'log_activity', 'start_workout', 'undo_last'] satisfies LocalProposal['name'][];
+const LOCAL_ONLY: readonly string[] = ['log_set', 'undo_set_log', 'log_foods', 'log_activity', 'start_workout', 'move_planned', 'undo_last'] satisfies LocalProposal['name'][];
 export const localOnly = (p: Proposal): p is LocalProposal => LOCAL_ONLY.includes(p.name);
 
 export type Proposal =
@@ -274,6 +278,16 @@ export function check(p: Proposal, mode: Mode, o: { records: AnyRecord[]; now: n
       const trained = o.records.some((r) => r.kind === 'session' && !r.deleted && r.state !== 'planned' && r.state !== 'discarded' && sessionDay(r, settings?.dayStartHour ?? 0) === day);
       const { ops } = startRoutine({ routine, records: o.records, now: o.now, day, restDefaultSec: settings?.restDefaultSec });
       return ok(mode === 'proposal' || trained, `${da ? 'startede' : 'started'} ${routine.name}`, ops);
+    }
+    case 'move_planned': {
+      const plan = o.records.find((r): r is Plan => r.kind === 'plan' && !r.deleted);
+      const item = dayPlan(o.records, p.day, day).items.find((i) => i.key === p.key);
+      const edit = move(o.records, { today: day, day: p.day, key: p.key, to: p.to, scope: 'once', ...(p.clash ? { clash: p.clash } : {}) });
+      if (!plan || !item || !edit.ok) return { ok: false, reason: `it could not be moved (${edit.ok ? 'notPlanned' : edit.why})` };
+      const at = (d: string) => dayName(d, da), lang = da ? 'da' : 'en';
+      const other = edit.displaced && o.records.find((r) => r.id === edit.displaced!.routineId);
+      const label = `${da ? 'flyttede' : 'moved'} ${item.routine?.name ?? SPORT_WORDS[item.sport!][lang]} ${at(p.day)} → ${at(p.to)}${other?.kind === 'routine' && edit.displaced?.to ? `, ${other.name} → ${at(edit.displaced.to)}` : ''}`;
+      return ok(mode === 'proposal', label, edit.ops, planScope(plan, [p.day, p.to]));
     }
     case 'undo_last': return ok(false, `${da ? 'fortrød' : 'undid'}: ${p.what}`, []);
     case 'log_set': {
@@ -529,6 +543,7 @@ function verify(c: Extract<Checked, { ok: true }>, e: Engine): boolean {
     case 'forget': return !!r && !!r.deleted;
     case 'undo_set_log':
     case 'undo_last': return false; // verified using the Undo receipt in apply
+    case 'move_planned': return c.ops.every((x) => { const r = x.op === 'update' ? e.get(x.id) as unknown as Record<string, unknown> : undefined; return !!r && x.op === 'update' && Object.entries(x.set).every(([k, v]) => deepEqual(r[k] ?? null, v ?? null)); });
     case 'log_foods':
     case 'log_activity': return c.ops.every((x) => { const made = x.op === 'create' && e.get(x.record.id as string); return !!made && !made.deleted; });
     case 'start_workout': return c.ops.some((x) => { const made = x.op === 'create' ? e.get(x.record.id as string) : undefined; return made?.kind === 'session' && !made.deleted && made.state === 'active' && made.routineId === p.routineId; });
