@@ -23,6 +23,15 @@ describe('average heart rate asleep, from the watch\'s readings', () => {
   });
 });
 
+describe('awake in the middle of the night', () => {
+  it('leaves out the readings from lying awake', () => {
+    const start = at('2026-12-09', '23:00'), H = 3600_000;
+    const stageList = [{ stage: 'asleep' as const, at: start, min: 240 }, { stage: 'awake' as const, at: start + 4 * H, min: 60 }, { stage: 'asleep' as const, at: start + 5 * H, min: 180 }];
+    const readings = Array.from({ length: 48 }, (_, i) => ({ at: start + i * 600_000, bpm: i >= 24 && i < 30 ? 114 : 50 }));
+    expect(asleepAverage(readings, start, start + 8 * H, stageList)).toBe(50);
+  });
+});
+
 describe('sleeping heart rate over the nights', () => {
   const nights = (count: number, bpm: (i: number) => number, first = 0) => Array.from({ length: count }, (_, i) => night(addDays(TODAY, -(i + first)), '23:00', '07:00', { avgHr: bpm(i) }));
 
@@ -37,6 +46,13 @@ describe('sleeping heart rate over the nights', () => {
     expect(sleepingHeart(read([...records, ...hard(4)])).afterHardSport).toBeUndefined();
     expect(sleepingHeart(read([...records, ...hard(5)])).afterHardSport).toMatchObject({ bpm: 56, nights: 5, others: 9, clear: true });
     expect(sleepingHeart(read([...nights(14, (i) => (i % 2 ? 50 : 52)), ...hard(6)])).afterHardSport).toMatchObject({ bpm: 52, otherBpm: 50, clear: false });
+  });
+
+  it('goes by what came before falling asleep, not by the date', () => {
+    // sleeps from five in the afternoon to one, wrestles at two in the night, every other day
+    const rs = Array.from({ length: 14 }, (_, i) => night(addDays(TODAY, -i), '17:00', '01:00', { avgHr: i % 2 ? 50 : 56 }));
+    const sport = Array.from({ length: 7 }, (_, i) => activity(addDays(TODAY, -(2 * i + 1)), '02:00', 90, { intensity: 3, day: addDays(TODAY, -(2 * i + 2)) }));
+    expect(sleepingHeart(read([...rs, ...sport])).afterHardSport).toMatchObject({ bpm: 56, otherBpm: 50 });
   });
 
   it('leaves nights after sport of unknown effort out of both sides', () => {

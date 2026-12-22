@@ -47,9 +47,11 @@ One of five answers: `known`, `notYet` (it may still come: until an hour after t
 - What the person typed wins over the watch. Then a source with stages, then the longest. Nothing is counted twice.
 - Under three hours, or under five hours and ending three hours before the usual time to get up, reads as a watch that
   stopped (`partial`), unless the person typed it.
-- Without a total, the time asleep comes from the stages. With only a from and a to, the length is that whole stretch, marked `fromTimes`: say "in bed", not "asleep".
+- Without a total, the time asleep comes from the stages. With only a from and a to, the length is that whole stretch, marked `fromTimes` (`night`, or `nap` for a nap beside a measured night): say "in bed", not "asleep".
+  It was at most that, so it gets no score and is left out of the averages, but under 5 hours in bed is still a short night. Times the person
+  typed are taken at their word.
 - Naps count in the day's total (and so in the score and the week) and are also given apart. A nap never makes a short night long: the
-  notes about short nights look at the night alone. A nap that arrives never replaces a total that was already there. Old Aven's day totals can't be taken apart (`napsInside`); their night was at most as long as
+  notes about short nights look at the night alone. A nap that arrives, however long, never replaces a total that was already there. Old Aven's day totals can't be taken apart (`napsInside`); their night was at most as long as
   from falling asleep to getting up.
 - The usual night needs 7 nights from the last 60 days, the week's average 3 nights of the 7. Always shown with how many nights it stands on.
 
@@ -64,9 +66,10 @@ average ([Lee 2025](https://doi.org/10.5664/jcsm.11460)). No good study of stage
 The weights are a judgement, not from a study.
 
 ### Heart rate asleep
-A night counts with at least 20 readings spread over three quarters of its hours; each hour weighs the same. The usual needs 7 nights.
-Nights after a day with hard sport are compared with nights after no sport or easy sport, from 5 against 7. A night after sport of unknown
-effort is in neither. `clear` needs 3 beats and more than the nights jump by themselves. Sport nobody logged can hide among the
+A night counts with at least 20 readings spread over three quarters of its hours; each hour weighs the same. With the stages, lying awake is
+left out; without them it is the average from falling asleep to getting up. The usual needs 7 nights.
+Nights after a day with hard sport are compared with nights after no sport or easy sport, from 5 against 7. What came before a night goes by the clock (up to 18 hours
+before falling asleep), or by the date when there is no time. A night after sport of unknown effort is in neither. `clear` needs 3 beats and more than the nights jump by themselves. Sport nobody logged can hide among the
 others, so say "no hard sport logged".
 
 ### What stands out today
@@ -99,14 +102,16 @@ only cut short, not lost, the drop wasn't clearly different from nothing ([Crave
 People differ, so Aven looks at the person's own workouts. Each lift's best set of the day (as an estimated one-rep max) is
 held against the line between the nearest sessions of the same lift before and after, leaving out those known to follow a short
 night, so steady progress is not taken for sleep. Workouts after under 6 hours are then set against those after a longer known
-night. The night is the one that ended last before the workout began, at most 18 hours earlier; a workout with only a day is not used. It answers from 8 days of each kind, and says `lower` only when the gap is
-at least 1% and bigger than these days differ by themselves. It shows that two things go together, not that one causes the other.
+night. The night is the one that ended last before the workout began, at most 18 hours earlier; when that one is only partly known, or the
+workout has only a day, it is not used. Short and longer nights are compared inside the same four weeks, so one strong month doesn't decide it, and then the
+four-week stretches with each other. It answers from 8 days of each kind in 4 such stretches, and says `lower` only when the gap is at
+least 1% and bigger than the stretches differ among themselves, and no single stretch makes more than half of it. It shows that two things go together, not that one causes the other.
 `liftDays` says how many days there were in all, so the screen can say "from 24 of your 90 lifting days".
 
-Tried on 2,000 made-up lifters (a year, three workouts a week, under half the nights known): with no real
-effect it said `lower` for 3 to 4 in 100; a real drop of 4% was found in 92 of 100, one of 2% in half. That is how it does on made-up
-logs, not a promise for one person: neighbouring workouts lean on the same reference sessions. So `nothingClear` never means
-"sleep doesn't matter for you". Asked again every week, a false `lower` gets likelier, so ask it once a month at most.
+Tried on 2,400 made-up lifters (a year, three workouts a week, under half the nights known): with no real effect it said
+`lower` for 1 to 4 in 100, also when form swings hard for weeks; a real drop of 4% was found in 81 of 100, one of 2% in 31. That is how it does on
+made-up logs, not a promise for one person. So `nothingClear` never means "sleep doesn't matter for you". Asked again every week, a false
+`lower` gets likelier, so ask it once a month at most.
 
 ## What the watch sync has to save
 On `sleep`: `minutes`, the stage totals, `stageList` (the stages in order) and `avgHr`. Nights from before that have only totals, so
@@ -115,6 +120,6 @@ their stages can't be drawn over time.
 ## Honest limits
 - Not yet run on Omar's real data; the tests use made-up records.
 - Which people log hard training decides much of `bigWeek` and `hardSport`. What isn't logged isn't seen.
-- Checked by GPT (gpt-6.2-astra, high) on 22 Dec: SCORE. It wanted a session's comparison days to have a known night too. Not
-  followed: they only set how strong the person was that week, and with so few nights it would leave almost nothing.
+- Checked by GPT (gpt-6.2-astra, high) on 22 Dec: four rounds, 4, 5, 5 and 6 out of 10. Its findings were fixed after each round, the last
+  five after its last look, so the 6 is from before those. One was not followed: it wanted a session's comparison days to have a known night too. They only set how strong the person was that week, and with so few nights it would leave almost nothing.
 - `docs/PROGRESS.md` has the state and the next step.

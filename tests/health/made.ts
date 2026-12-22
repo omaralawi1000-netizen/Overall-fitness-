@@ -15,10 +15,10 @@ export const read = (records: AnyRecord[], time = '12:00') => readTraining(recor
 let n = 0;
 const env = (ms: number) => ({ id: `r${n++}`, v: 1, at: ms, tz: TZ, source: 'watch' as const, createdAt: ms, updatedAt: ms, rev: 1 });
 
-/** A night that ended on `day`. `from` later than `to` on the clock means it began the evening before. */
+/** A night the watch measured, ending on `day`; `minutes: undefined` leaves only its times. `from` later than `to` on the clock means it began the evening before. */
 export function night(day: string, from: string, to: string, more: Partial<Sleep> = {}): Sleep {
   const start = at(from > to ? addDays(day, -1) : day, from), end = at(day, to);
-  return { ...env(end), kind: 'sleep', start, end, ...more };
+  return { ...env(end), kind: 'sleep', start, end, minutes: Math.round((end - start) / 60_000) - (more.awakeMin ?? 0), ...more };
 }
 export const healthDay = (day: string, more: Partial<HealthDay>): HealthDay => ({ ...env(at(day, '12:00')), kind: 'healthDay', day, ...more });
 export const activity = (day: string, time: string, minutes: number, more: Partial<Activity> = {}): Activity =>

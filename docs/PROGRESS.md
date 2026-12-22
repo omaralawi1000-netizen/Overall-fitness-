@@ -18,7 +18,8 @@ Problems found:
 ## Session: the numbers behind sleep and recovery (22 Dec 2026, night; Opus 5.6; branch claude/project-thread-brd6wj)
 - Built `src/health/` with tests, no screens: last night, normal, week and sleep score; heart rate asleep; steps; what stands
   out today; rest since each muscle was trained; whether short sleep shows in the lifts. Rules and studies: `docs/health.md`.
-- Decided (Claude): no readiness score, the data can't carry one. `Sleep` records got `stageList` and `avgHr`.
+- Decided (Claude): no readiness score, the data cannot carry one. `Sleep` records got `stageList` and `avgHr`. Training comes from
+  `readTraining` (`src/progress/read.ts`).
 - Not yet: run on his real data; the watch sync has to save the two new fields.
 - Next: the health design draws on these; then the screens and the sync call them.
 

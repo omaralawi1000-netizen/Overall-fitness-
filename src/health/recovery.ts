@@ -8,7 +8,7 @@ import { addDays } from '../engine/time';
 import { addUp, trainingDays, type Training } from '../progress/read';
 import { clockTimes, hardSport } from './training';
 import { sleepingHeart, USUAL_FROM } from './heart';
-import { knownNights, live, nightMinutes, quantile } from './sleep';
+import { knownNights, live, nightUnder, quantile } from './sleep';
 
 export type BodyNote =
   | { why: 'shortNight'; minutes: number }
@@ -45,11 +45,13 @@ export function bodyNow(t: Training): BodyNow {
   const { today, nights: known } = knownNights(t.records, t);
 
   // the night itself: a nap later in the day doesn't make a short night longer
-  const nights = new Map(known.map((n) => [n.day, nightMinutes(n)]));
-  const last = nights.get(today), prior = nights.get(addDays(today, -1));
-  if (last === undefined) notChecked.push('night');
-  else if (prior !== undefined && last < SHORT_TWICE && prior < SHORT_TWICE) notes.push({ why: 'shortNights', minutes: [prior, last] });
-  else if (last < SHORT_NIGHT) notes.push({ why: 'shortNight', minutes: last });
+  const [prior, last] = [addDays(today, -1), today].map((d) => known.find((n) => n.day === d));
+  const short = (n: typeof last, limit: number) => (n ? nightUnder(n, limit) : { under: 'unknown' as const, minutes: 0 });
+  const [a, b] = [short(prior, SHORT_TWICE), short(last, SHORT_TWICE)], veryShort = short(last, SHORT_NIGHT).under;
+  if (a.under === true && b.under === true) notes.push({ why: 'shortNights', minutes: [a.minutes, b.minutes] });
+  else if (veryShort === true) notes.push({ why: 'shortNight', minutes: b.minutes });
+  const checked = notes.length > 0 || veryShort === false;
+  if (!checked) notChecked.push('night');
 
   const heart = sleepingHeart(t);
   const asleep = heart.nights.find((n) => n.day === today)?.bpm;
@@ -80,7 +82,7 @@ export function bodyNow(t: Training): BodyNow {
   const hard = hardSport(t).filter((p) => p.hard && p.day >= addDays(t.today, -1) && (p.minutes.value ?? HARD_SPORT_MIN) >= HARD_SPORT_MIN).at(-1);
   if (hard) notes.push({ why: 'hardSport', type: hard.type, ...(hard.name ? { name: hard.name } : {}), day: hard.day, ...(hard.minutes.value !== null ? { minutes: hard.minutes.value } : {}) });
 
-  return { state: notes.length ? 'notable' : last === undefined ? 'unknown' : 'clear', notes, notChecked };
+  return { state: notes.length ? 'notable' : checked ? 'clear' : 'unknown', notes, notChecked };
 }
 
 export interface MuscleRest {
@@ -116,8 +118,8 @@ export function muscleRest(t: Training): MuscleRest[] {
       const last = Math.max(...worked.flatMap((w) => w.lifts.filter((l) => t.info(l.exerciseId).muscles.includes(muscle)).flatMap((l) => l.sets.map((s) => s.at))));
       const hours = Math.max(0, (t.now - last) / HOUR);
       const timed = worked.every((w) => times.has(w.id));
-      // a day without a time stands at noon, so it can be half a day either way
-      const usualTime = timed || band(hours - 12) === band(hours + 12) ? { usualTime: band(hours) } : {};
+      // a day without a time stands at noon, and it may run until the day starts next morning, on a day of 25 hours
+      const usualTime = timed || band(hours - 20) === band(hours + 13) ? { usualTime: band(hours) } : {};
       out.set(muscle, { muscle, day: d.day, ...(timed ? { hoursAgo: Math.floor(hours) } : { dayOnly: true as const }), sets, ...usualTime, estimate: true, hours });
     }
   }

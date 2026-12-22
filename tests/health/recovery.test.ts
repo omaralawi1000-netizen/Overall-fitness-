@@ -94,6 +94,15 @@ describe('the body today', () => {
     expect(body([good(), ...weeks, activity('2026-12-08', '17:00', 0, { intensity: 2 })]).notChecked).toContain('week');
   });
 
+  it('cannot call a night fine when only its time in bed is known, but can call it short', () => {
+    const inBed = (from: string) => night(TODAY, from, '07:00', { minutes: undefined });
+    expect(body([inBed('23:00')])).toMatchObject({ state: 'unknown', notes: [] });
+    expect(body([inBed('23:00')]).notChecked).toContain('night');
+    // five and a half hours in bed can still be under five asleep
+    expect(body([inBed('01:30')])).toMatchObject({ state: 'unknown', notes: [] });
+    expect(body([inBed('03:00')]).notes).toEqual([{ why: 'shortNight', minutes: 240 }]);
+  });
+
   it('sees a short night inside a day total that holds a nap', () => {
     expect(body([healthDay(TODAY, { sleepMin: 480, sleepStart: at(TODAY, '03:00'), sleepEnd: at(TODAY, '07:00') })]).notes).toEqual([{ why: 'shortNight', minutes: 240 }]);
   });
@@ -139,7 +148,7 @@ describe('rest since each muscle was trained', () => {
     const r = rest(workout('2026-12-08', '12:00', 0, BENCH, { startedAt: undefined, endedAt: undefined }));
     expect(r.chest).toMatchObject({ day: '2026-12-08', dayOnly: true });
     expect(r.chest).not.toHaveProperty('hoursAgo');
-    // on the seventh it can be 60 hours or 84, so neither about now nor passed
+    // on the seventh it can be 60 hours or 84, so neither about now nor passed (and a day may start at four)
     const at7 = (day: string) => rest(workout(day, '12:00', 0, BENCH, { startedAt: undefined, endedAt: undefined })).chest;
     expect(at7('2026-12-07')).not.toHaveProperty('usualTime');
     expect(at7('2026-12-06').usualTime).toBe('passed');

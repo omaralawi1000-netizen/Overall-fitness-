@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { AnyRecord } from '../../src/engine/model';
 import { addDays } from '../../src/engine/time';
+import { withinPeriods } from '../../src/health/compare';
 import { sleepAndLifts } from '../../src/health/sleepAndLifts';
 import { TODAY, night, read, workout } from './made';
 
@@ -18,23 +19,24 @@ const wobble = (i: number) => [0, 0.8, -0.7, 0.4, -0.3, 0.9, -0.8][i % 7];
 
 describe('does short sleep show in your lifts', () => {
   it('sees a drop that is really there, while the lift climbs', () => {
-    const r = sleepAndLifts(read(days(36, (i) => 100 - i * 0.3 + wobble(i) - (third(i) ? 5 : 0), third)));
-    expect(r).toMatchObject({ found: 'lower', shortDays: 11, otherDays: 20 });
-    expect(r.found === 'lower' && r.percent).toBeCloseTo(-5, 0);
+    const r = sleepAndLifts(read(days(60, (i) => 100 - i * 0.3 + wobble(i) - (third(i) ? 5 : 0), third)));
+    expect(r).toMatchObject({ found: 'lower', shortDays: 19, otherDays: 36 });
+    // five kilos off a lift of about ninety
+    expect(r.found === 'lower' && r.percent).toBeCloseTo(-5.5, 1);
   });
 
   it('says there is no clear difference when there is none', () => {
-    const r = sleepAndLifts(read(days(36, (i) => 100 - i * 0.3 + wobble(i), third)));
-    expect(r).toMatchObject({ found: 'nothingClear', shortDays: 11, otherDays: 20 });
+    const r = sleepAndLifts(read(days(60, (i) => 100 - i * 0.3 + wobble(i), third)));
+    expect(r).toMatchObject({ found: 'nothingClear', shortDays: 19, otherDays: 36 });
   });
 
   it('is not fooled by getting stronger while nights get shorter', () => {
     // short nights only in the newer half, and the lift climbs the whole time
-    expect(sleepAndLifts(read(days(40, (i) => 120 - i + wobble(i), (i) => i < 24 && i % 2 === 0)))).toMatchObject({ found: 'nothingClear' });
+    expect(sleepAndLifts(read(days(100, (i) => 160 - i * 0.6 + wobble(i), (i) => i < 60 && i % 2 === 0)))).toMatchObject({ found: 'nothingClear' });
   });
 
   it('does not make something of a drop under one percent', () => {
-    expect(sleepAndLifts(read(days(36, (i) => 100 - (third(i) ? 0.7 : 0), third)))).toMatchObject({ found: 'nothingClear', percent: -0.7 });
+    expect(sleepAndLifts(read(days(60, (i) => 100 - (third(i) ? 0.7 : 0), third)))).toMatchObject({ found: 'nothingClear', percent: -0.7 });
   });
 
   it('does not tie a workout after midnight to the night that came after it', () => {
@@ -53,6 +55,20 @@ describe('does short sleep show in your lifts', () => {
     expect(sleepAndLifts(read(rs))).toMatchObject({ shortDays: 1, otherDays: 0 });
   });
 
+  it('does not reach back past a night that is only partly known', () => {
+    const bench = (day: string) => workout(day, '10:00', 60, { 'bench-press': [[100, 1]] });
+    const rs = ['2026-12-01', '2026-12-03', '2026-12-06', '2026-12-08', '2026-12-10'].flatMap(bench);
+    expect(sleepAndLifts(read([...rs, night('2026-12-05', '15:00', '23:00'), night('2026-12-06', '04:00', '06:00')]))).toMatchObject({ shortDays: 0, otherDays: 0 });
+  });
+
+  it('compares short nights only with others from the same weeks', () => {
+    // eight short nights in one strong stretch and eight long ones in another, every one of those lifts the same
+    const plan: [number, number, string?][] = [[4, 105], [8, 100, '02:00'], [4, 105], [4, 100], [8, 100, '23:00'], [4, 100]];
+    const each = plan.flatMap(([n, kg, from]) => Array.from({ length: n }, () => [kg, from] as const));
+    const rs = each.flatMap(([kg, from], i) => { const day = addDays(TODAY, 2 * (i - 31)); return [...workout(day, '10:00', 60, { 'bench-press': [[kg, 1]] }), ...(from ? [night(day, from, '07:00')] : [])]; });
+    expect(sleepAndLifts(read(rs)).found).not.toBe('lower');
+  });
+
   it('leaves out a workout nobody knows the time of', () => {
     const rs = days(36, () => 100, third).map((r) => (r.kind === 'session' ? { ...r, startedAt: undefined, endedAt: undefined } : r));
     expect(sleepAndLifts(read(rs))).toMatchObject({ shortDays: 0, otherDays: 0, liftDays: 36 });
@@ -65,14 +81,17 @@ describe('does short sleep show in your lifts', () => {
     expect(sleepAndLifts(read(rs))).toMatchObject({ found: 'nothingClear', shortDays: 8, otherDays: 8 });
   });
 
-  it('calls nothing lower that a few bad days alone could make', () => {
-    const bad = (i: number) => (i >= 7 && i <= 9 ? 96 : i >= 2 && i <= 6 ? 99.8 : 100);
-    expect(sleepAndLifts(read(days(20, bad, (i) => i >= 2 && i <= 9)))).toMatchObject({ found: 'nothingClear' });
+  it('calls nothing lower that one bad month alone could make', () => {
+    // one stretch with many short nights and a deep drop, and nothing at all in the others
+    expect(withinPeriods([[Array(12).fill(-5), Array(12).fill(0)], [[0], [0]], [[0], [0]], [[0], [0]]]).steady).toBe(false);
+    expect(withinPeriods([[[-4], [0]], [[-5], [0]], [[-6], [0]], [[-5], [0]]]).steady).toBe(true);
+    // short nights all along, and the lift only drops in the newest four weeks
+    expect(sleepAndLifts(read(days(60, (i) => 100 - (third(i) && i < 14 ? 6 : 0), third)))).toMatchObject({ found: 'nothingClear' });
   });
 
   it('waits for eight days of each kind', () => {
-    expect(sleepAndLifts(read(days(24, (i) => 100 - (third(i) ? 10 : 0), third)))).toEqual({ found: 'tooFew', shortDays: 7, otherDays: 12, liftDays: 24, needed: 8 });
-    expect(sleepAndLifts(read([]))).toEqual({ found: 'tooFew', shortDays: 0, otherDays: 0, liftDays: 0, needed: 8 });
+    expect(sleepAndLifts(read(days(24, (i) => 100 - (third(i) ? 10 : 0), third)))).toEqual({ found: 'tooFew', shortDays: 7, otherDays: 12, liftDays: 24, needed: 8, months: 2, monthsNeeded: 4 });
+    expect(sleepAndLifts(read([]))).toEqual({ found: 'tooFew', shortDays: 0, otherDays: 0, liftDays: 0, needed: 8, months: 0, monthsNeeded: 4 });
   });
 
   it('leaves out days whose night is not known', () => {
