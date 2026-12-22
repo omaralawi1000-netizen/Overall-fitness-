@@ -259,6 +259,75 @@ describe('own exercises', () => {
   });
 });
 
+describe('corners the outside check found', () => {
+  it('only today, twice: the second change can name what the first one added, and nothing slips past done', async () => {
+    const g = await gym();
+    await g.did(editRoutine(g.all(), { today: TUE, id: 'pull', only: WED, edits: [{ do: 'add', exerciseId: 'hammer-curl' }] }));
+    const copy = routineFor(g.all(), WED)!, itemId = copy.items.at(-1)!.id;
+    await g.did(editRoutine(g.all(), { today: TUE, id: 'pull', only: WED, edits: [{ do: 'set', itemId, to: { workingSets: 5 } }] }));
+    expect(routineFor(g.all(), WED)!.items.at(-1)).toMatchObject({ exerciseId: 'hammer-curl', workingSets: 5 });
+    await g.finish(await g.start(copy.id, WED));
+    expect(why(editRoutine(g.all(), { today: WED, id: copy.id, only: WED, edits: [{ do: 'remove', itemId }] }))).toBe('done');
+  });
+  it('two routines never get one name: after a rename, or from a starter plan with the same name twice', async () => {
+    const g = await gym();
+    await g.did(editRoutine(g.all(), { today: TUE, id: 'push', edits: [{ do: 'rename', name: 'pull' }] }));
+    expect(g.routine('push')!.name).toBe('pull 2');
+    const r = { items: [it1('x', 'back-squat')], minutes: 9 };
+    await g.did(saveStarter(g.all(), { today: TUE, starter: { routines: [{ name: 'Pull', ...r }, { name: 'Pull', ...r }], weekly: { 1: 0, 2: 1 }, sports: [] } }));
+    expect(routineList(g.all()).map((x) => x.name).sort()).toEqual(['Pull', 'Pull 3', 'Pull 4', 'pull 2']);
+  });
+  it('an exercise added in the middle of a workout is kept in its place', async () => {
+    const g = await gym();
+    const id = await g.start('pull', WED);
+    const [row] = setsOf(g.all(), id);
+    await g.run(addExercise({ session: g.e.get<'session'>(id)!, records: g.all(), exerciseId: 'plank', id: 'new' }));
+    const slots = () => setsOf(g.all(), id).map((x) => x.slot);
+    await g.run([{ op: 'update', id: 'new', set: { order: row.slot.order - 1 } }, { op: 'update', id: slots().find((s) => s.exerciseId === 'db-curl')!.id, set: { order: row.slot.order - 0.5 } }]);
+    await g.tickAll(id);
+    await g.finish(id);
+    const { changes } = workoutChanges(g.all(), id)!;
+    expect(changes.map((c) => c.what)).toEqual(['order', 'added']);
+    await g.did(editRoutine(g.all(), { today: WED, id: 'pull', edits: changes.flatMap((c) => c.edits) }));
+    expect(g.routine('pull')!.items.map((i) => i.exerciseId)).toEqual(['plank', 'db-curl', 'barbell-row', 'lat-pulldown']);
+  });
+  it('a timed exercise in the place of another keeps its warm-ups; an older routine without numbers still has minutes', async () => {
+    const g = await gym();
+    await g.did(editRoutine(g.all(), { today: TUE, id: 'pull', edits: [{ do: 'set', itemId: 'c', to: { warmupSets: 2 } }, { do: 'swap', itemId: 'c', exerciseId: 'plank' }] }));
+    expect(g.routine('pull')!.items[2]).toMatchObject({ exerciseId: 'plank', warmupSets: 2, workingSets: 3, restSec: 60 });
+    const { restSec: _r, warmupSets: _w, ...old } = it1('o', 'barbell-row');
+    const items = [old as RoutineItem, it1('b', 'db-curl')];
+    expect(minutesOf({ items })).toBeGreaterThan(5);
+    expect(shorten({ items }, 5).out).toHaveLength(1);
+  });
+  it('own exercises: a copy never brings back an older one, Danish names are taken too, and a new start leaves nothing behind', async () => {
+    const g = await gym();
+    const copy = await g.did(copyExercise(g.all(), { id: 'bench-press' }));
+    await g.did(deleteExercise(g.all(), { id: copy.id }));
+    expect((await g.did(copyExercise(g.all(), { id: 'bench-press' }))).id).not.toBe(copy.id);
+    const x = { name: 'Odd lift', nameDa: 'Skævt løft', muscles: ['back'], equipment: ['barbell' as const] };
+    const a = await g.did(createExercise(g.all(), x));
+    expect(createExercise(g.all(), { ...x, name: 'Another' })).toMatchObject({ why: 'exists', id: a.id });
+    expect(editExercise(g.all(), { id: a.id, set: { nameDa: CATALOG_BY_ID.get('bench-press')!.nameDa } })).toMatchObject({ why: 'exists', id: 'bench-press' });
+    await g.did(deleteExercise(g.all(), { id: a.id }));
+    await g.did(createExercise(g.all(), { name: 'Odd lift', muscles: ['back'], equipment: [] }));
+    const back = g.all().find((r) => r.id === a.id) as CustomExercise;
+    expect([back.nameDa, back.variant]).toEqual([undefined, undefined]);
+  });
+  it('one day a week with full-body legs is not the day before wrestling', () => {
+    expect(pickDays(1, [{ weekday: 2, sport: 'wrestling' }])).toEqual([3]);
+  });
+  it('says a far-off move and a moved run as moves', async () => {
+    const g = await gym();
+    const far = '2027-02-06';
+    const r = move(g.all(), { today: TUE, day: WED, key: 'main', to: far, scope: 'once' });
+    expect(consequence(g.all(), r as Edit, TUE)?.en).toBe('Pull moves to Saturday 6 February');
+    await g.did(addExtra(g.all(), { today: TUE, day: TUE, sport: 'run' }));
+    const key = dayPlan(g.all(), TUE, TUE).items.find((i) => i.sport === 'run')!.key;
+    expect(consequence(g.all(), move(g.all(), { today: TUE, day: TUE, key, to: THU, scope: 'once' }) as Edit, TUE)?.en).toBe('Run moves to Thursday');
+  });
+});
+
 describe('the starter plan', () => {
   it('any answers give a full week of real exercises on the right days', () => {
     const days = fc.oneof(fc.integer({ min: 1, max: 6 }), fc.uniqueArray(fc.integer({ min: 0, max: 6 }), { minLength: 1, maxLength: 6 }));
