@@ -265,6 +265,10 @@ killed right after a save, updated over the top, and after the phone itself rest
 **Then S1a** (`core-proof.mjs`): Done tapped on the locked phone, with the app itself not running. Its first run here found
 a real crash: on the first Android 16 (36.0) the call that asks for a Live Update doesn't exist, and it took the workout's
 core down. `Surfaces.promote` asks for it only from 36.1 (same fix as PR #192).
+It also found that the workout wasn't on Android 16's lock screen at all: stock Android 16 hides every low-importance
+notification there unless the phone's owner turns "show silent notifications" on (Android's own code,
+`KeyguardNotificationVisibilityProvider`). The workout's channel is now normal importance with no sound and no buzz, under a
+new id. Seen on stock Android only; OxygenOS and One UI have their own lock screens.
 
 **Use it on another branch:** merge `claude/project-thread-5ct3a3` into it (or cherry-pick), then push. The result shows
 on the commit as "phone-build". Pictures, the checks and the emulator's log are on the run's page for 7 days as
