@@ -56,8 +56,10 @@ const optional = (o: Record<string, unknown>, keys: string[], valid: (v: unknown
 function validGoal(v: unknown): boolean {
   return dictionary(v) && ['weight', 'lift', 'other'].includes(String(v.metric)) && isDayKey(v.startDate) &&
     optional(v, ['target', 'reps', 'start'], number) && optional(v, ['by', 'endedOn'], isDayKey) &&
-    optional(v, ['plan'], text) && (v.status === undefined || v.status === 'done' || v.status === 'dropped');
+    optional(v, ['plan'], text) && (v.status === undefined || v.status === 'done' || v.status === 'dropped') &&
+    (v.weekly === undefined || ['lifting', 'sport', 'any'].includes(String(v.weekly)));
 }
+const validFocus = (v: unknown) => dictionary(v) && isDayKey(v.week) && string(v.kind) && number(v.target) && optional(v, ['exerciseId', 'muscle', 'goalId'], string);
 
 function validCheckIn(v: unknown): boolean {
   return dictionary(v) && (v.after === 'workout' || v.after === 'wrestling') &&
@@ -129,7 +131,7 @@ export function checkRecord(r: unknown): string | null {
       if (!string(o.text) || !isDayKey(o.validFrom) || !number(o.lastSeen) ||
         (o.exerciseIds !== undefined && !strings(o.exerciseIds)) || !optional(o, ['reviewAt', 'validUntil'], isDayKey) ||
         (o.was !== undefined && !(Array.isArray(o.was) && o.was.every((v) => dictionary(v) && text(v.text) && number(v.at)))) ||
-        (o.goal !== undefined && !validGoal(o.goal))) return 'bad memory note';
+        (o.goal !== undefined && !validGoal(o.goal)) || (o.focus !== undefined && !validFocus(o.focus))) return 'bad memory note';
       break;
     case 'settings':
       if (!dictionary(o.units) || !optional(o.units, ['weight', 'distance', 'length'], text) || !numbers(o.targets) || !number(o.dayStartHour) || !number(o.weekStart) || (o.name !== undefined && typeof o.name !== 'string')) return 'bad settings';

@@ -211,7 +211,12 @@ export interface HealthDay extends Envelope {
 // ── The Coach ─────────────────────────────────────────────
 
 export type MemoryTopic = 'about' | 'goal' | 'promise' | 'preference' | 'health' | 'life';
-export interface GoalPlan { metric: 'weight' | 'lift' | 'other'; target?: number; reps?: number; by?: string; startDate: string; start?: number; status?: 'done' | 'dropped'; endedOn?: string; plan?: string }
+export interface GoalPlan { metric: 'weight' | 'lift' | 'other'; target?: number; reps?: number; by?: string; startDate: string; start?: number; status?: 'done' | 'dropped'; endedOn?: string; plan?: string;
+  /** a number of sessions every week (`target`), and which kind counts; the metric stays 'other', which older builds know */
+  weekly?: 'lifting' | 'sport' | 'any' }
+export type FocusKind = 'sessions' | 'finishSets' | 'beat' | 'muscle' | 'protein' | 'logFood' | 'keep';
+/** What to do and the number that says whether it happened: sessions, share of planned sets, sets for a muscle, grams, days. */
+export interface WeekFocus { week: string; kind: FocusKind; target: number; exerciseId?: string; muscle?: string; goalId?: string }
 export interface MemoryCard extends Envelope {
   kind: 'memory';
   text: string;
@@ -224,6 +229,8 @@ export interface MemoryCard extends Envelope {
   origin: 'said' | 'agreed' | 'learned';
   exerciseIds?: string[];
   goal?: GoalPlan;
+  /** One thing picked in the weekly review to work on in the week that starts on `week` (src/progress/review.ts). */
+  focus?: WeekFocus;
   /** Earlier standing schedule whose end date follows this scheduled replacement. */
   previousScheduleId?: string;
   was?: { text: string; at: number }[];
