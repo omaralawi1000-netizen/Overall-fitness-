@@ -15,6 +15,11 @@ Problems found:
 - Gemini: set and working (checked 27 Oct after Omar switched the environment). There is no GEMINI_API_KEY variable; the environment injects the key as the x-goog-api-key header on requests to generativelanguage.googleapis.com, so send requests without a key. A test call to gemini-3.8-flash answered. Note: gemini-2.5-flash now returns 404 ("no longer available to new users"), so use gemini-3.8-flash.
 - Downloading release assets: `gh release download` fails (GraphQL is blocked in cloud sessions). Use the REST API: `gh api -H "Accept: application/octet-stream" repos/omaralawi1000-netizen/Overall-fitness-/releases/assets/<id>`.
 
+## Session: what the watch can send (22 Dec 2026)
+- Research only, no app change: `docs/research/watch-data-2026-12-22.md`. Proven on Omar's data: steps, distance, sleep stages, blood oxygen, VO2 max, workouts with heart rate. Never arrived: resting heart rate, HRV, breathing rate, skin temperature, floors.
+- The watch wasn't reachable from the PC, so nothing was read from it. The doc has the switches for Omar.
+- Next: Omar looks in Health Connect for HRV and resting heart rate, then the four tests at the end of the doc (same-morning sleep first).
+
 ## Session: everyday Coach on Sonnet, and Omar's model direction (9 Dec 2026; Opus 5.5)
 - Omar: "A haiku coach is bad, don't you remember? I'm never gonna have haiku as a coach." He then chose Sonnet for everyday. `COACH_BRAINS` quick and deep now point at Sonnet 5.5; big stays Opus 5.5 high. Haiku stays in `BRAINS` only as a measured record, and a test fails if any tier points at it. One place sets the model for the Coach page and the phone app (`src/coach/brains.ts`, read by `src/coach/send.ts`).
 - Sonnet's setup: the short rulebook it qualified with on 1 Dec. Haiku's lean cards were not carried over: on 8 tuning cases (one run, Sonnet checker) full cards scored 74 % (35 of 47), lean 70 % (33 of 47), both with 0 safety misses. A small run, so a lean, not proof. Files: `docs/research/sonnet-cards-2026-12-09/` (run on Gunshot; the cloud Anthropic key returns 401).

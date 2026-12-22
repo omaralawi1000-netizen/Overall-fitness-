@@ -4,6 +4,7 @@ References for reading health data and for web/PWA storage and rendering limits.
 
 - https://developer.android.com/health-and-fitness/health-connect/data-types : what Health Connect can hold.
 - https://developer.android.com/health-and-fitness/health-connect/read-data : how to read it.
+- Samsung Health, its two kits and the Galaxy Watch: the source list at the end of `docs/research/watch-data-2026-12-22.md`.
 - https://developer.apple.com/documentation/healthkit/ : Apple HealthKit overview.
 - https://developer.apple.com/documentation/healthkit/authorizing-access-to-health-data : asking permission for health data.
 - https://capacitorjs.com/docs : wrapping the web app as a native app.
