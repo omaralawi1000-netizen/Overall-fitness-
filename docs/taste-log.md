@@ -75,8 +75,14 @@ Asked whether design threads should keep using it, Omar said: "No, delete that."
 
 ## Entries
 
-### 22 Dec 2026: Health with the Coach in it (still pictures): SENT 17:50, NO VERDICT YET
-One version after his words of 14:58 (next entry): the Coach's summary in the sky where Food has its number, four tiles, the whole week as one card, one thing to do in the floating bar; Sleep and Fitness open with a short message. Also an ordinary day, a day with no night, an evening and a friend's first day. Files: `aven2/health-coach-2026-12-22/`. Rules: `docs/DESIGN.md` 10.1.
+### 22 Dec 2026: Health with the Coach in it, second round (still pictures): SENT IN THE EVENING, NO VERDICT YET
+Drawn while he was out ("you can do whatever you want, whatever you think", 18:26), before he had seen the 17:50 pictures. It replaces them.
+Last night's number stands in the place as on Food, Train and You; the Coach's words moved from the sky to the top of the glass; four tiles; the week lost its box. Files: `aven2/health-coach-2026-12-22/`. Rules: `docs/DESIGN.md` 10.1.
+Both changes are Claude's, after laying it next to Food. GPT Astra, blind: the new one, 8 against 7; the set 8 of 10.
+Learned: "fuller than Food" was not too much information but no number to land on and too many boxes; words that must be read every day belong on the glass, not on a photo.
+
+### 22 Dec 2026: Health with the Coach in it, first round (still pictures): SENT 17:50, REPLACED BEFORE HE SAW IT
+One version after his words of 14:58 (next entry): the Coach's summary in the sky where Food has its number, four tiles, the whole week as one card, one thing to do in the floating bar; Sleep and Fitness open with a short message. Also an ordinary day, a day with no night, an evening and a friend's first day. Files: `aven2/health-coach-2026-12-22/round-1/`.
 **Who came up with what:** summary in the sky: the coordinator asked to try it, Claude and GPT picked it (GPT blind). Codex and Gemini wanted a card. The week as one card: Codex. Gemini wanted a chart in every tile; drawn, but then sleep, heart and steps stood there twice. GPT Astra 7.5; Claude 8.5, a guess.
 Learned: words on a photo need a measured mist, not a stronger shadow; a small dashed box for "no record" reads as a very short night; a message that repeats a tile is worth nothing, so write the cause or the next step.
 

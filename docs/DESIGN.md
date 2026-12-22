@@ -490,27 +490,29 @@ cutout in front of the digits' foot. No box, panel or blur behind them, ever: th
 Omar, 22 Dec 14:58, on the three layouts before it (list, tiles, bar): no pick, leans to tiles, the list "too cluttered". And the main point: the
 Coach has to be "very, very relevant" here. Open Health and it "summarizes the whole thing, how it's been"; open sleep, "a short message for me";
 open fitness, "how my cardio have been and what I've been doing"; "recommendations and concise things".
-Pictures, source, every message and the function behind it: `aven2/health-coach-2026-12-22/` in the shared folder. Food's sister: the same open
-place on top, the sheet starts at 304 of 892, the same glass, the same bars.
+Pictures, source, every message and the function behind it: `aven2/health-coach-2026-12-22/` in the shared folder (second round, 18:45; the first is in
+`round-1/`). A sister of Food, Train and You: one number standing in the place, the sheet from 304 of 892, the same glass, the same bars.
 
 **The overview**
-- **The Coach's words stand in the open place**, where Food has its number: one sentence that stands alone (28), a smaller one under it (17).
-  Codex and Gemini wanted a card; tried both, and the card left the sky empty and pushed the week behind the bar. GPT Astra picked the sky, blind.
-- **Mist behind the words**, made from the place's own glass and only as strong as they need for 4.6 to 1: none over a clear sky, up to 0.7 in
-  front of a mountain or the forest. Dark words on light mist or white on dark mist, whichever needs less.
-- **Four tiles** (sleep, heart, fitness, weight): name, value, one line. No charts in them, because
-- **the week is one card** under them: sleep, heart, training and steps, one column a day, today marked. Codex's idea; nothing is drawn twice.
+- **Last night's sleep stands in the place** ("7 40, min asleep last night"); a tap opens Sleep. No night recorded: the number the Coach talks about
+  (weight). First day: steps, the one thing the phone already knows. The number in the place never stands on a tile as well.
+- **The Coach's words come first on the glass**: one sentence (21), one smaller (16), never more than three lines, and always room for three, so the
+  tiles stand still from day to day. Round 1 had them in the sky, over a mist: hard to read over island lagoon and cloud spill, and no number to land on.
+- **Four tiles**: heart, fitness, weight, steps. Name, value, and the comparison that explains it: "Usually 56 after wrestling", not "Usually 51".
+- **Your week** has no box: sleep, heart, training and steps, one column a day, today marked (Codex's idea). The first screen ends on its sleep row.
 - **One floating bar with one thing to do now** ("In bed by 23:00 / You wrestle tomorrow / Remind me"). It never repeats the message.
-- Scrolled: weight curve to the goal, steps, blood oxygen, body fat, waist, photos, all measurements. A new kind of data becomes a row there.
+- Scrolled: weight curve to the goal, blood oxygen, body fat, waist, photos, all measurements. A new kind of data becomes a row there.
+- A heart dot is red only after wrestling; every other night is grey. Cardio is blue and lifting grey, with a key where minutes are shown.
 
 **Sleep and Fitness**: the number stands in the place (7 h 40, 2 h 45), the Coach's short message is the first thing on the sheet, then what it is
-built on. Heart, Weight and Steps follow the same shape, not drawn yet.
+built on. From the overview to Sleep the number stays and the sheet changes. Heart, Weight and Steps follow the same shape, not drawn yet.
 
 **What the Coach may say**
 1. Never read a tile out loud: give the cause, join two things, say where it is heading, or say what to do.
 2. Order: something out of the ordinary today, two things that belong together, a goal that is off, a change over weeks, a win, then "as usual".
-3. The right comparison stands in the sentence (57 against 56 after wrestling, not against 51).
-4. A missing night is "No record", never zero and never the headline. The bar asks for it: "Roughly when did you sleep?".
+3. The right comparison stands next to the number (57 against 56 after wrestling, not against 51).
+4. A missing night is never zero and never the headline. It is told once, in the bar, which asks for it; the tiles show the last known value, greyed,
+   as "Night before last".
 5. On an ordinary day it says so in one line. No readiness score, never "ready", never advice to train lighter.
 6. From about 18:00 it turns to the night ahead. "As usual" only about what is known at that hour.
 7. Code picks the message and fills in the numbers. Without an AI key these exact words show; with one, the Coach may reword, never add a number.
@@ -525,8 +527,9 @@ reminder; a bedtime guess typed by hand on the first day; one small glass pictur
 - All other text is on frost, 4.5 to 1 over all 13 places at 8, 12, 16 and 23 (measured).
 - Colours: sleep violet, heart red, cardio and steps blue, lifting grey, weight in ink.
 
-**Scores:** GPT Astra 7, 7, 7.5 over three rounds (overview 7, sleep 8, fitness 8, ordinary day 8, no night 8, evening 8, first day 6), before two last fixes.
-Weakest: island lagoon and cloud spill, where a mountain stands right behind the words. Not on a phone yet, no motion yet, and Health is fuller than Food.
+**Scores:** GPT Astra, blind, second round against the first: the second, 8 against 7. The whole set: 7.7, then 8 after fixes (overview 8, sleep 8.5,
+fitness 7.5, ordinary day 8, no night 8.5, evening 8.5, first day 7). Its last three points are fixed since and not judged again. Round 1 had 7.5.
+Weakest: beech forest by day, where the white number fades into the bright fog, as on every screen with a standing number. Not on a phone, no motion.
 The three layouts before it: `aven2/health-options-2026-12-22/`.
 
 **What the apps do today (searched 22 Dec).** Shortcuts with values on top, one headline, one block per family with the number against
