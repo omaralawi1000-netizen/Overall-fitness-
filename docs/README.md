@@ -42,6 +42,7 @@ Read this first to find anything. Then open only the file for the topic you're w
 - `tests/repo/layout.test.ts`: the filing check inside `npm run verify`. Fails if a file lands outside the allowed top-level folders, a video, zip or file over 2 MB is committed, a doc, page or tool folder is missing from this map, or this map points at a path that doesn't exist. Rules: "Filing" in `CLAUDE.md`.
 
 ## Research
+- `docs/research/backend-gaps-2026-12-14.md`: what the back end hasn't thought of (14 Dec): four ranked gaps (a backup that leaves the phone, data growth, the Coach's 80-message cut, a record of what goes wrong), two relay holes, what was checked and dismissed, score.
 - `docs/research/tech-scan-2026-11-01.md`: pricing, voice, memory, motion, food data. Its links aren't repeated in `sources/`.
 - `docs/research/blind-pairs-reviews-2026-12-01.md`: three outside AIs (Codex, Gemini, Fable) judge the 6 blind pairs of 22 Nov in full: winner per pair, better replies, each coach's habits, and what is wrong with the test. What was changed because of it: `docs/COACH.md` §8.
 - `docs/research/blind-panel-2026-12-01.md`: the same three judge 22 pairs of the 1 Dec exam answers blind (before against the fixed cards, and copied answers against their retries), with the key and each verdict in full; the exact packet they read is `blind-panel-2026-12-01-packet.md`. What was changed because of it: `docs/COACH.md` §8.
