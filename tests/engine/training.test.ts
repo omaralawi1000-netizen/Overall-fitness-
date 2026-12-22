@@ -158,6 +158,15 @@ describe('starting a routine', () => {
     expect(g.e.get<'session'>(id)).toMatchObject({ name: 'Push', routineId: 'r1', state: 'active' });
   });
 
+  it('takes along the note on an exercise and the pair it belongs to', async () => {
+    const g = await gym();
+    const [a, b] = routine.items;
+    const r: Routine = { ...routine, items: [{ ...a, note: 'Seat 4', supersetGroup: 'A' }, { ...b, supersetGroup: 'A' }, { ...b, id: 'i3', exerciseId: 'barbell-row' }] };
+    const { id, ops } = startRoutine({ routine: r, records: g.all(), now: g.c.now(), day: '2026-11-20' });
+    await g.put(ops);
+    expect(setsOf(g.all(), id).map(({ slot }) => [slot.note, slot.supersetGroup])).toEqual([['Seat 4', 'A'], [undefined, 'A'], [undefined, undefined]]);
+  });
+
   it('added weight on a bodyweight move warms up too; an assisted move never ramps its help down', async () => {
     const g = await gym();
     await g.workout({ ex: { 'pull-up': [[20, 8], [20, 8]] } });

@@ -278,7 +278,7 @@ export function startRoutine(o: { routine: Routine; records: AnyRecord[]; now: n
     const sets = plannedSets(x, history.get(it.exerciseId) ?? [], it.warmupSets ?? 0, Math.max(1, it.workingSets ?? SETS), range, o.now);
     if (it.targetDurationSec) for (const s of sets) if (s.type === 'working') s.planned = { ...s.planned, durationSec: s.planned?.durationSec ?? it.targetDurationSec };
     if (it.targetDistanceM) for (const s of sets) if (s.type === 'working') s.planned = { ...s.planned, distanceM: s.planned?.distanceM ?? it.targetDistanceM };
-    return { exerciseId: it.exerciseId, sets, restSec: it.restSec ?? o.restDefaultSec };
+    return { exerciseId: it.exerciseId, note: it.note, supersetGroup: it.supersetGroup, sets, restSec: it.restSec ?? o.restDefaultSec };
   });
   return startSession({ now: o.now, day: o.day, name: o.routine.name, routineId: baseId(o.routine), slots });
 }
