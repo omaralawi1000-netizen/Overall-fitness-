@@ -22,6 +22,10 @@ Problems found:
   build on GitHub".
 - Also fixed on this branch: the exam's expired price date (main's #187, ported) and `verify-rules`, red since 14 Dec
   because Maven Central turned GitHub's machines away.
+- First full green run: bf35b27, 07:38 UTC (start-up 9 of 9, Done from the lock screen 11 of 11). Getting there it found
+  two real faults on Android 16, both fixed here in `Surfaces.kt`: the workout's core crashed when it drew its
+  notification (36.0 only), and the workout never showed on the lock screen (quiet notifications are hidden there).
+- Not checked: his OnePlus and S26, whose lock screens are their own.
 
 ## Session: the number's readability, rounds 2 to 4 (9 Dec 2026, day; Opus 5.5): parked by Omar
 - Omar, 16:56: "I don't know why you're doing this. This is the design. It's not for now." The home's number work is parked
