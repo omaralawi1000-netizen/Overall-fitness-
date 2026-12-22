@@ -1,0 +1,139 @@
+import { describe, expect, it } from 'vitest';
+import { muscleSets, trainingDays } from '../../src/progress/read';
+import { streak, usualWeek, week } from '../../src/progress/week';
+import { at, Log, plus } from './log';
+
+const MON = '2026-10-05';
+const HOUR = 3_600_000;
+
+describe('a week in numbers', () => {
+  it('nothing logged is unknown, never zero', () => {
+    const l = new Log('2026-10-14');
+    const w = week(l.read());
+    expect(w).toMatchObject({ kind: 'empty', state: 'running', sets: { value: null, trust: 'unknown' }, kilos: { value: null }, minutes: { value: null }, days: [], records: [] });
+    expect(usualWeek(l.read())).toBeNull();
+    expect(streak(l.read())).toEqual({ weeks: 0, target: 2, thisWeek: 0, kept: 0, of: 0 });
+  });
+
+  it('adds up a first week: sets, kilos with warm-ups, muscles at 1 and ½', () => {
+    const l = new Log('2026-10-11');
+    l.workout('2026-10-06', { 'bench-press': [[80, 8], [80, 8], null] }, { warmups: [[40, 10]] });
+    l.practice('2026-10-08', { startAt: at('2026-10-08', '18:00'), durationSec: 5400 });
+    const w = week(l.read());
+    expect(w).toMatchObject({ kind: 'first', from: MON, to: '2026-10-11', sets: { value: 2, trust: 'whole' }, kilos: { value: 1680, trust: 'whole' }, setsLeft: 1, minutes: { value: 150, trust: 'whole' } });
+    expect(w.days).toEqual(['2026-10-06', '2026-10-08']);
+    expect(w.muscles.sets).toEqual({ chest: 2, triceps: 1, shoulders: 1 });
+  });
+
+  it('says how far a number can be trusted when a workout or a lift has nothing written', () => {
+    const l = new Log('2026-10-11');
+    l.workout('2026-10-06', { 'bench-press': [[80, 8]] });
+    l.workout('2026-10-07', {}, { dayOnly: true });
+    expect(week(l.read())).toMatchObject({ sets: { value: 1, trust: 'atLeast' }, kilos: { value: 640, trust: 'atLeast' }, minutes: { value: 60, trust: 'atLeast' } });
+    const blank = new Log('2026-10-11');
+    blank.workout('2026-10-06', { 'bench-press': [[80, 8]], 'back-squat': 'blank' });
+    expect(week(blank.read()).sets).toEqual({ value: 1, trust: 'atLeast' });
+    const only = new Log('2026-10-11');
+    only.workout('2026-10-06', { 'back-squat': 'blank' });
+    expect(week(only.read())).toMatchObject({ kind: 'first', sets: { value: null, trust: 'unknown' }, kilos: { value: null } });
+    const noKg = new Log('2026-10-11');
+    noKg.workout('2026-10-06', { 'bench-press': [[80, 8], { reps: 8 }] });
+    expect(week(noKg.read())).toMatchObject({ sets: { value: 2, trust: 'whole' }, kilos: { value: 640, trust: 'atLeast' } });
+  });
+
+  it('a pull-up day has no kilos to count and says so; the help of a machine is not lifted', () => {
+    const l = new Log('2026-10-11');
+    l.workout('2026-10-06', { 'pull-up': [{ reps: 8 }, { reps: 8 }, { reps: 8, kg: 10 }], 'assisted-dip': [[30, 10]] });
+    expect(week(l.read())).toMatchObject({ kilos: { value: 80, trust: 'whole' }, unloadedSets: 3, sets: { value: 4 } });
+  });
+
+  it('a workout plainly left running has no known length', () => {
+    const l = new Log('2026-10-11');
+    l.workout('2026-10-06', { 'bench-press': [[80, 8]] }, { min: 14 * 60 });
+    expect(week(l.read()).minutes).toEqual({ value: null, trust: 'unknown' });
+  });
+
+  it('counts a practice once when it was typed and the watch had it too, and two real ones twice', () => {
+    const l = new Log('2026-10-11');
+    const start = at('2026-10-06', '18:00');
+    l.practice('2026-10-06', { startAt: start, durationSec: 5400, hcId: 'a', source: 'watch' });
+    l.practice('2026-10-06', { startAt: start + 10 * 60_000, durationSec: 4800 });
+    l.practice('2026-10-07', { durationSec: 3600 });
+    l.practice('2026-10-07', { startAt: at('2026-10-07', '18:00'), durationSec: 5000, hcId: 'b', source: 'watch' });
+    l.practice('2026-10-08', { startAt: at('2026-10-08', '09:00'), durationSec: 3600 });
+    l.practice('2026-10-08', { startAt: at('2026-10-08', '18:00'), durationSec: 3600 });
+    const w = week(l.read());
+    expect(w.practices.map((p) => [p.day, p.minutes.value, p.ids.length])).toEqual([['2026-10-06', 90, 2], ['2026-10-07', 83, 2], ['2026-10-08', 60, 1], ['2026-10-08', 60, 1]]);
+  });
+
+  it('a practice of unknown length counts as a practice, a walk does not, and the watch’s copy of a workout is that workout', () => {
+    const l = new Log('2026-10-11');
+    l.workout('2026-10-06', { 'bench-press': [[80, 8]] });
+    l.practice('2026-10-06', { type: 'other', name: 'Strength training', startAt: at('2026-10-06') - HOUR / 12, durationSec: 4000, hcId: 'c' });
+    l.practice('2026-10-07');
+    l.practice('2026-10-08', { type: 'walk', durationSec: 3600 });
+    const w = week(l.read());
+    expect(w.practices).toHaveLength(1);
+    expect(w.easy).toHaveLength(1);
+    expect(w.minutes).toEqual({ value: 60, trust: 'atLeast' });
+    expect(w.days).toEqual(['2026-10-06', '2026-10-07']);
+  });
+
+  it('a workout after midnight belongs to the evening before, and the week can start on Sunday', () => {
+    const l = new Log('2026-10-12');
+    l.settings();
+    l.workout('2026-10-12', { 'bench-press': [[80, 8]] }, { time: '01:30' });
+    expect(week(l.read(), '2026-10-11').workouts).toHaveLength(1);
+    const s = new Log('2026-10-12');
+    s.settings({ weekStart: 0 });
+    expect(week(s.read())).toMatchObject({ from: '2026-10-11', to: '2026-10-17' });
+  });
+
+  it('days and muscles for the recovery numbers', () => {
+    const l = new Log('2026-10-11');
+    l.workout('2026-10-06', { 'bench-press': [[80, 8]], treadmill: [{ distanceM: 3000 }] });
+    l.practice('2026-10-06', { durationSec: 3600 });
+    l.put({ id: 'own', kind: 'exercise', name: 'My thing', family: 'own', muscles: [], equipment: [], logType: 'weightReps' });
+    l.workout('2026-10-09', { own: [[20, 10], [20, 10]] });
+    const t = l.read(), days = trainingDays(t, MON, '2026-10-11');
+    expect(days.map((d) => [d.day, d.minutes.value])).toEqual([['2026-10-06', 120], ['2026-10-09', 60]]);
+    expect(days[0].muscles.sets).toEqual({ chest: 1, triceps: 0.5, shoulders: 0.5 });
+    expect(muscleSets(t, t.workouts).unsorted).toBe(2);
+  });
+});
+
+describe('what is usual', () => {
+  const push = { 'bench-press': [[80, 8], [80, 8], [80, 8], [80, 8]] as [number, number][] };
+  it('waits for two weeks, then ignores empty weeks', () => {
+    const l = new Log('2026-11-08');
+    for (const d of [0, 2, 7, 9, 11]) l.workout(plus(MON, d), push);
+    expect(usualWeek(l.read(), plus(MON, 7))).toBeNull();
+    expect(usualWeek(l.read(), plus(MON, 28))).toMatchObject({ weeks: 2, workouts: 2.5, sets: 10, muscles: { chest: 10 } });
+  });
+  it('leaves out weeks whose sets are not all written, for the sets only', () => {
+    const l = new Log('2026-11-08');
+    for (const d of [0, 7, 14]) l.workout(plus(MON, d), push);
+    l.workout(plus(MON, 16), {});
+    const u = usualWeek(l.read(), plus(MON, 21))!;
+    expect(u).toMatchObject({ weeks: 3, sets: 4 });
+    expect(u.workouts).toBeCloseTo(1.3);
+  });
+  it('the first training after two weeks away is a week back, not a normal one', () => {
+    const l = new Log('2026-11-08');
+    for (const d of [0, 2, 7, 9, 28]) l.workout(plus(MON, d), push);
+    expect(week(l.read(), plus(MON, 28)).kind).toBe('back');
+    expect(week(l.read(), plus(MON, 21)).kind).toBe('empty');
+  });
+});
+
+describe('weeks in a row', () => {
+  it('the running week never breaks it, a break shows in weeks kept, and wrestling counts', () => {
+    const l = new Log('2026-11-10');
+    for (const w of [0, 1, 2, 4]) { l.workout(plus(MON, w * 7), {}); l.practice(plus(MON, w * 7 + 2), { durationSec: 3600 }); }
+    expect(streak(l.read('2026-11-09'))).toEqual({ weeks: 1, target: 2, thisWeek: 0, kept: 4, of: 5 });
+    l.workout('2026-11-09', {}); l.workout('2026-11-10', {});
+    expect(streak(l.read())).toMatchObject({ weeks: 2, thisWeek: 2 });
+    // a holiday week that was set as a break is stepped over
+    expect(streak(l.read(), { paused: (w) => w === plus(MON, 21) })).toMatchObject({ weeks: 5, kept: 4, of: 4 });
+  });
+});

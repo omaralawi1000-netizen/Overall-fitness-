@@ -179,12 +179,13 @@ export interface LiftStatus {
   since?: number;
 }
 
-/** The same best weight, but more reps in the sets around it: that is progress, not a wall. */
+/** No better best set, but in the last three sessions the sets together reached more reps at that weight than ever before,
+ *  with the same number of sets: that is progress, not a wall. */
 function otherSetsGrew(run: LiftSession[]): boolean {
-  const last = run.at(-1)!, before = run[Math.max(0, run.length - 1 - STUCK_SESSIONS)];
-  if (last.sets.length < 2 || last.sets.length !== before.sets.length || last.best?.kg !== before.best?.kg) return false;
-  const total = (x: LiftSession) => x.sets.reduce((s, y) => s + (y.reps ?? 0), 0);
-  return last.sets.every((s, i) => (s.kg ?? 0) >= (before.sets[i].kg ?? 0) && (s.reps ?? 0) >= (before.sets[i].reps ?? 0)) && total(last) > total(before);
+  const last = run.at(-1)!, kg = last.best!.kg ?? 0;
+  const reps = (xs: LiftSession[]) => xs.filter((x) => x.sets.length === last.sets.length).map((x) => x.sets.reduce((s, y) => s + ((y.kg ?? 0) >= kg ? y.reps ?? 0 : 0), 0));
+  const before = reps(run.slice(0, -STUCK_SESSIONS));
+  return last.sets.length > 1 && before.length > 0 && Math.max(...reps(run.slice(-STUCK_SESSIONS))) > Math.max(...before);
 }
 
 export function liftStatus(t: Training, exerciseId: string, asOf = t.today): LiftStatus {

@@ -119,7 +119,8 @@ function liftGoal(t: Training, base: GoalView, g: GoalPlan, exerciseId: string, 
   if (last.length) {
     v.now = r1(Math.max(...last.map((p) => p.v)));
     v.estimated = loaded || byReps;
-    const pct = percentOf(v.start, v.now, target);
+    // stronger than the goal when it was set (it can be a way back to it): there is no road from there to here to measure
+    const pct = v.now >= target ? 100 : (v.start ?? 0) < target ? percentOf(v.start, v.now, target) : undefined;
     if (pct !== undefined) v.percent = Math.min(99, pct);
   }
   const now = v.now ?? 0;

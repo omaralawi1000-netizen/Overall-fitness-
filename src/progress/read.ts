@@ -8,7 +8,8 @@ import { epley, exerciseInfo, countable, type ExerciseInfo } from '../engine/tra
 import type { Activity, ActivityType, AnyRecord, Bodyweight, Session, SetDone, Slot, WorkSet } from '../engine/model';
 import { addDays, dayKeyAt, startOfWeek } from '../engine/time';
 import { recordedWeighIns, trustedWeights } from '../engine/bodyweight';
-import { elapsedMs, sessionDay } from '../engine/workout';
+import { samePractice } from '../engine/logActivity';
+import { sessionDay, trainedSec } from '../engine/workout';
 import { settingsOf, type Trust } from '../food/day';
 
 export const MUSCLES = ['chest', 'back', 'shoulders', 'biceps', 'triceps', 'forearms', 'quads', 'hamstrings', 'glutes', 'calves', 'core'] as const;
@@ -78,7 +79,6 @@ export interface Training {
 /** Practice that counts as training. A walk, a warm-up, stretching or recovery is kept and shown, not counted. */
 const EASY: readonly ActivityType[] = ['walk', 'warmup', 'recovery', 'mobility'];
 const LEFT_RUNNING_SEC = 5 * 3600;
-const SLACK_MS = 15 * 60_000;
 
 const push = <K, V>(m: Map<K, V[]>, k: K, v: V) => { const l = m.get(k); if (l) l.push(v); else m.set(k, [v]); };
 
@@ -93,13 +93,11 @@ function readWorkouts(records: AnyRecord[], dayStart: number, info: (id: string)
     else if (r.kind === 'set' && (!r.trimmed || r.done)) push(sets, r.slotId, r);
   }
   return sessions.map((s): Workout => {
-    // `durationSec`: the length of a workout logged afterwards with no start time ("Let the app log anything" writes it)
-    const said = (s as { durationSec?: number }).durationSec;
-    const sec = said ?? (s.startedAt !== undefined && s.endedAt !== undefined ? elapsedMs(s, s.endedAt) / 1000 : 0);
+    const sec = trainedSec(s) ?? 0;
     const w: Workout = {
       id: s.id, name: s.name, day: sessionDay(s, dayStart), at: s.startedAt ?? s.endedAt ?? s.at,
       ...(s.routineId ? { routineId: s.routineId } : {}), ...(s.plannedDay ? { plannedDay: s.plannedDay } : {}),
-      minutes: count(Math.round(sec / 60), sec > 0 && (said !== undefined || sec <= LEFT_RUNNING_SEC) ? 'whole' : 'unknown'),
+      minutes: count(Math.round(sec / 60), sec > 0 && (s.startedAt === undefined || sec <= LEFT_RUNNING_SEC) ? 'whole' : 'unknown'),
       lifts: [], blank: [], sets: count(0, 'unknown'), kilos: count(0, 'unknown'), unloadedSets: 0, setsLeft: 0,
     };
     let working = 0, kilos = 0, ticked = 0, missing = false;
@@ -131,44 +129,36 @@ function readWorkouts(records: AnyRecord[], dayStart: number, info: (id: string)
   }).sort((a, b) => a.day.localeCompare(b.day) || a.at - b.at || a.id.localeCompare(b.id));
 }
 
-/** The same practice: same day and type, and the times overlap (15 minutes of slack) or one has no start time. */
-function samePractice(a: Activity, b: Activity): boolean {
-  if (a.type !== b.type) return false;
-  if (a.startAt === undefined || b.startAt === undefined) return a.startAt !== b.startAt;
-  const end = (x: Activity) => x.startAt! + (x.durationSec || 0) * 1000;
-  return a.startAt <= end(b) + SLACK_MS && b.startAt <= end(a) + SLACK_MS;
-}
-
 /** Minutes covered by the records that have a start, or the longest one said, whichever is more. */
 function practiceMinutes(group: Activity[]): Count {
   let covered = 0, end = -Infinity;
   for (const a of group.filter((x) => x.startAt !== undefined).sort((x, y) => x.startAt! - y.startAt!)) {
-    const stop = a.startAt! + (a.durationSec || 0) * 1000;
+    const stop = a.startAt! + (a.durationSec ?? 0) * 1000;
     covered += Math.max(0, stop - Math.max(a.startAt!, end));
     end = Math.max(end, stop);
   }
-  const sec = Math.max(covered / 1000, ...group.map((a) => a.durationSec || 0));
+  const sec = Math.max(covered / 1000, ...group.map((a) => a.durationSec ?? 0));
   return count(Math.round(sec / 60), sec > 0 ? 'whole' : 'unknown');
 }
 
 function readPractices(records: AnyRecord[], o: { dayStart: number; today: string; now: number }, workouts: Session[]): Practice[] {
-  const byDay = new Map<string, Activity[]>();
+  const byDay = new Map<string, Activity[]>(), settings = records.filter((r) => r.kind === 'settings');
   for (const r of records) {
     if (r.kind !== 'activity' || r.deleted || (r.startAt ?? 0) > o.now) continue;
     const day = r.day ?? dayKeyAt(r.startAt ?? r.at, r.tz, o.dayStart);
     if (day > o.today) continue;
     // the watch's own record of a workout logged here is that workout, not a second one
-    const end = r.startAt !== undefined ? r.startAt + (r.durationSec || 0) * 1000 : 0;
+    const end = r.startAt !== undefined ? r.startAt + (r.durationSec ?? 0) * 1000 : 0;
     if (r.type === 'other' && r.startAt !== undefined && workouts.some((w) => w.startedAt !== undefined && w.endedAt !== undefined &&
       Math.min(end, w.endedAt) - Math.max(r.startAt!, w.startedAt) > (end - r.startAt!) / 2)) continue;
     push(byDay, day, r);
   }
   const out: Practice[] = [];
   for (const [day, list] of byDay) {
-    const groups: Activity[][] = [];
+    const groups: Activity[][] = [], same = (a: Activity, b: Activity) => !!samePractice([b, ...settings], a);
     // timed ones first, so a practice typed without a time joins one of them and never glues two together
     for (const a of list.sort((x, y) => (x.startAt ?? Infinity) - (y.startAt ?? Infinity) || x.at - y.at)) {
-      const home = groups.find((g) => (a.startAt === undefined ? g.every((b) => samePractice(a, b)) : g.some((b) => samePractice(a, b))));
+      const home = groups.find((g) => (a.startAt === undefined ? g.every((b) => same(a, b)) : g.some((b) => same(a, b))));
       if (home) home.push(a); else groups.push([a]);
     }
     for (const g of groups) {
