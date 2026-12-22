@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { newTalk, send } from '../../src/coach/send';
 import type { Engine } from '../../src/engine/engine';
 import type { Op } from '../../src/engine/plan';
+import { editRoutine } from '../../src/engine/routines';
 import { dayPlan, weekPlan } from '../../src/engine/week';
 import { finishSession } from '../../src/engine/workout';
 import { clock, fresh, TZ } from '../engine/helpers';
@@ -48,6 +49,16 @@ describe('start a workout in words', () => {
     expect((await say('start')).text).toMatch(/Which workout/);
     expect(open()).toEqual([]);
     expect((await say('start push a')).did).toHaveLength(1);
+  });
+
+  it('starts today’s own version of a workout, with its receipt', async () => {
+    const { e, c, say, open } = await week();
+    c.set(Date.parse(`${WED}T10:00:00+01:00`));
+    const r = editRoutine(e.allRecords(), { today: WED, id: 'Pull', only: WED, edits: [{ do: 'add', exerciseId: 'bench-press' }] });
+    if (!r.ok) throw new Error(r.why);
+    await e.commit({ type: r.type, label: r.label, source: 'tap', ops: r.ops });
+    expect((await say('start pull')).did).toHaveLength(1);
+    expect(open()).toMatchObject([{ routineId: 'Pull' }]);
   });
 
   it('starts nothing over an open workout, and undo takes the start back', async () => {

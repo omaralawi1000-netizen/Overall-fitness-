@@ -622,7 +622,8 @@ function verify(c: Extract<Checked, { ok: true }>, e: Engine): boolean {
     case 'move_planned': return c.ops.every((x) => { const r = x.op === 'update' ? e.get(x.id) as unknown as Record<string, unknown> : undefined; return !!r && x.op === 'update' && Object.entries(x.set).every(([k, v]) => deepEqual(r[k] ?? null, v ?? null)); });
     case 'log_foods':
     case 'log_activity': return c.ops.every((x) => { const made = x.op === 'create' && e.get(x.record.id as string); return !!made && !made.deleted; });
-    case 'start_workout': return c.ops.some((x) => { const made = x.op === 'create' ? e.get(x.record.id as string) : undefined; return made?.kind === 'session' && !made.deleted && made.state === 'active' && made.routineId === p.routineId; });
+    // a one-day version of a routine starts under the routine it was made from
+    case 'start_workout': return c.ops.some((x) => { const made = x.op === 'create' ? e.get(x.record.id as string) : undefined; return made?.kind === 'session' && !made.deleted && made.state === 'active' && x.op === 'create' && made.routineId === (x.record as { routineId?: string }).routineId; });
     case 'log_set': {
       const set = e.get<'set'>(p.setId);
       return !!set && !set.deleted && set.done?.kg === p.kg && set.done?.reps === p.reps && !set.skipped;
