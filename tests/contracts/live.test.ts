@@ -232,6 +232,58 @@ describe('the open workout on the phone\'s own part', () => {
     expect(setsOf(app.e.allRecords(), 'w1').map((g) => [g.slot.exerciseId, g.sets.map((s) => !!s.done)])).toEqual([['plank', [true]], ['barbell-row', [false]]]);
   });
 
+  it('the new exercise keeps the plan it got with the swap, when the set it had was done on the old one', async () => {
+    const { phone, app } = await both();
+    await app.do(removeExercise({ session: app.s, records: app.e.allRecords(), slot: app.e.get<'slot'>('w1a')! }));
+    phone.meanwhile = () => { phone.lockDone(); };
+    const swap = swapExercise({ session: app.s, records: app.e.allRecords(), slot: app.e.get<'slot'>('w1b')!, exerciseId: 'barbell-row' });
+    await app.do(swap);
+    const plan = swap.flatMap((o) => (o.op === 'update' && o.id === 'w1b1' ? [o.set.planned] : []))[0];
+    expect(plan).toMatchObject({ repMin: 8, repMax: 12 });
+    expect(setsOf(app.e.allRecords(), 'w1')[1].sets[0].planned).toEqual(plan);
+  });
+
+  it('swapped and ticked in the app before its set on the old exercise was read from the lock screen: both sets are kept', async () => {
+    const { c, phone, app } = await both();
+    phone.lockDone();
+    c.tick(2000);
+    // both saved before the app gets to the lock screen's set
+    await app.e.run({ type: 't', label: 't', ops: swapExercise({ session: app.s, records: app.e.allRecords(), slot: app.e.get<'slot'>('w1a')!, exerciseId: 'dumbbell-bench-press' }) }).result;
+    await app.tick('w1a1', { kg: 30, reps: 12 });
+    app.agree();
+    expect(setsOf(app.e.allRecords(), 'w1').map((g) => [g.slot.exerciseId, g.sets.map((s) => s.done && [s.done.kg, s.done.reps, s.done.at])])).toEqual([
+      ['bench-press', [[40, 10, START]]], ['dumbbell-bench-press', [[30, 12, START + 2000], undefined, undefined]], ['plank', [undefined]]]);
+    await app.restart();
+    app.agree();
+    expect(doneIds(app)).toHaveLength(2);
+  });
+
+  it('swapped, then the new exercise taken out, before its set on the old one was read: only what he did comes back', async () => {
+    const { phone, app } = await both();
+    await app.do(removeExercise({ session: app.s, records: app.e.allRecords(), slot: app.e.get<'slot'>('w1a')! }));
+    phone.lockDone();
+    const slot = () => app.e.get<'slot'>('w1b')!;
+    await app.e.run({ type: 't', label: 't', ops: swapExercise({ session: app.s, records: app.e.allRecords(), slot: slot(), exerciseId: 'barbell-row' }) }).result;
+    await app.do(removeExercise({ session: app.s, records: app.e.allRecords(), slot: slot() }));
+    app.agree();
+    expect(setsOf(app.e.allRecords(), 'w1').map((g) => [g.slot.exerciseId, g.sets.map((s) => !!s.done)])).toEqual([['plank', [true]]]);
+  });
+
+  it('the same swap race again after he took the first one out: still recorded, and the lock screen goes on', async () => {
+    const { phone, app } = await both();
+    const swap = async (exerciseId: string, lock: boolean) => {
+      if (lock) phone.meanwhile = () => { phone.lockDone(); };
+      await app.do(swapExercise({ session: app.s, records: app.e.allRecords(), slot: app.e.get<'slot'>('w1a')!, exerciseId }));
+      app.agree();
+    };
+    await swap('dumbbell-bench-press', true);
+    await app.do(removeExercise({ session: app.s, records: app.e.allRecords(), slot: setsOf(app.e.allRecords(), 'w1')[0].slot }));
+    await swap('bench-press', false);
+    await app.do([{ op: 'update', id: 'w1a2', set: { planned: { kg: 80, reps: 8 } } }]); // a set with no known weight has no Done
+    await swap('barbell-row', true);
+    expect(setsOf(app.e.allRecords(), 'w1').map((g) => [g.slot.exerciseId, g.sets.filter((s) => s.done).length])).toEqual([['bench-press', 1], ['barbell-row', 0], ['plank', 0]]);
+  });
+
   it('finished or thrown away in the app, the lock screen lets go; an Undo of it brings it back', async () => {
     for (const end of [finishSession, discardSession]) {
       const { phone, app } = await both();

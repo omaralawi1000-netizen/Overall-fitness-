@@ -198,14 +198,16 @@ export function toOps(line: JournalLine, records: AnyRecord[], o: { tz: string; 
   const open = !session.deleted && (session.state === 'active' || session.state === 'paused');
   switch (line.command) {
     case 'set.done': {
-      // ticked in the app as well, in the same moment: it is one set, and what he typed there stays
-      if (set!.done && !set!.deleted) return [];
+      const slot = byId.get(set!.slotId) as Slot | undefined;
+      const swapped = !!slot && !!ef.exerciseId && ef.exerciseId !== slot.exerciseId;
+      // ticked in the app as well, in the same moment: it is one set, and what he typed there stays. On the exercise he had
+      // swapped it for: he did both
+      if (set!.done && !set!.deleted) return swapped ? backOnItsOwn(session, records, slot, set!, line) : [];
       // taken out in the app in the same moment: he did it, so it stays, with its exercise
-      const slot = byId.get(set!.slotId);
       return [...(open && session.state === 'paused' && (session.pausedAt ?? 0) <= line.atWall ? resumeSession(session, line.atWall) : []),
-        ...(slot?.deleted ? [{ op: 'update' as const, id: slot.id, set: { deleted: null } }] : []),
+        ...(slot?.deleted && !swapped ? [{ op: 'update' as const, id: slot.id, set: { deleted: null } }] : []),
         { op: 'update', id: set!.id, set: { done: done(ef.logged!), skipped: null, deleted: null } },
-        ...(slot?.kind === 'slot' && ef.exerciseId && ef.exerciseId !== slot.exerciseId ? backOnItsOwn(session, records, slot, set!, ef.exerciseId) : []), ...restOps()];
+        ...(swapped ? backOnItsOwn(session, records, slot, set!, line) : []), ...restOps()];
     }
     case 'set.adjust':
       return [{ op: 'update', id: set!.id, set: { planned: planned(set!.planned, ef.plan!) } }];
@@ -254,18 +256,22 @@ function restOf(r: CoreRest, was: Rest | undefined): Rest {
 /**
  * He swapped the exercise in the app in the same moment, and the set was done on the one before it: it goes back to that
  * one, in a slot of its own just before the new exercise, as a swap after a done set leaves it (training.ts `swapExercise`).
+ * New ids end in the line's number: short, the same when it is read again, and never those of something he took out.
  */
-function backOnItsOwn(session: Session, records: AnyRecord[], slot: Slot, set: WorkSet, exerciseId: string): Op[] {
-  const id = `${slot.id}.${exerciseId}`;
+function backOnItsOwn(session: Session, records: AnyRecord[], slot: Slot, set: WorkSet, line: JournalLine): Op[] {
+  const exerciseId = line.effect.exerciseId!;
   const mine = records.filter((r): r is Slot | WorkSet => (r.kind === 'slot' || r.kind === 'set') && r.sessionId === session.id && !r.deleted);
-  const there = mine.some((r) => r.id === id);
+  const there = mine.find((r) => r.kind === 'slot' && r.exerciseId === exerciseId && r.id.startsWith(`${slot.id}.`));
+  const id = there?.id ?? `${slot.id}.l${line.seq}`;
   const inSlot = (slotId: string) => mine.filter((r) => r.kind === 'set' && r.slotId === slotId && r.id !== set.id).length;
+  const another = (slotId: string, order: number, rest: Partial<WorkSet>): Op => ({ op: 'create', record: { id: `${set.id}.l${line.seq}`, kind: 'set', day: session.day, sessionId: session.id, slotId, order, type: set.type, ...rest } as NewRecord });
   return [
     ...(there ? [] : [...mine.flatMap((r): Op[] => (r.kind === 'slot' && r.order >= slot.order ? [{ op: 'update', id: r.id, set: { order: r.order + 1 } }] : [])),
       { op: 'create' as const, record: { id, kind: 'slot', day: session.day, sessionId: session.id, exerciseId, order: slot.order, ...(slot.restSec !== undefined ? { restSec: slot.restSec } : {}) } as NewRecord }]),
-    // what was planned since is for the new exercise
-    { op: 'update', id: set.id, set: { slotId: id, order: inSlot(id), planned: null } },
-    ...(inSlot(slot.id) ? [] : [{ op: 'create' as const, record: { id: `${set.id}.next`, kind: 'set', day: session.day, sessionId: session.id, slotId: slot.id, order: 0, type: 'working' } as NewRecord }]),
+    ...(set.done && !set.deleted ? [another(id, inSlot(id), { done: done(line.effect.logged!) })] : [
+      // what was planned since is for the new exercise, which still has one to do unless he took it out
+      { op: 'update' as const, id: set.id, set: { slotId: id, order: inSlot(id), planned: null } },
+      ...(slot.deleted || inSlot(slot.id) ? [] : [another(slot.id, 0, set.planned ? { planned: set.planned } : {})])]),
   ];
 }
 

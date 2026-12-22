@@ -58,7 +58,12 @@ function notification() {
 /** The screen as the UI test tool sees it: the clickable things with their text and centre. */
 function screen() {
   sh('rm -f /sdcard/aven-ui.xml'); // a dump that fails must not leave the last one to be read
+  // Android lists only a screen that stands still for a second, which a countdown never does: it stops while it is read
+  door('still', '1');
+  sleep(1000);
   sh('uiautomator dump /sdcard/aven-ui.xml');
+  door('still', '0');
+  sleep(500);
   const xml = sh('cat /sdcard/aven-ui.xml');
   return [...xml.matchAll(/<node [^>]*?text="([^"]*)"[^>]*?content-desc="([^"]*)"[^>]*?bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/g)]
     .map((m) => ({ text: m[1] || m[2], x: (Number(m[3]) + Number(m[5])) >> 1, y: (Number(m[4]) + Number(m[6])) >> 1 }));

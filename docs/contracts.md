@@ -92,6 +92,7 @@ first.** A lost or doubled set is the worst thing that can happen, and this way 
   noted in the problem log. It holds back its own workout while that is the open one, never another. Nothing repairs it by itself.
 - **Swapped in Aven in the same moment as a Done on the lock screen:** the line says which exercise the set was done on
   (`exerciseId`). If the slot holds another one by then, the set gets a slot of its own for the old exercise, just before the new one.
+  Ticked on the new exercise as well: he did both, so both are kept. The new exercise keeps the plan it got with the swap.
 - **Swapping, adding, deleting, reordering, −15 and ticking out of order** need no command of their own: they reach the core
   as the list after the change. The lock screen itself can only do the next set, so its buttons stay simple.
 - **A set the phone cannot log by itself** (no weight known yet) has an empty plan; the lock screen says "Open Aven".
