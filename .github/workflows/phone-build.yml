@@ -88,6 +88,8 @@ jobs:
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
           mkdir -p "$ANDROID_AVD_HOME"
           echo no | avdmanager create avd --force --name aven --package "$IMAGE" --device pixel_7
+          sed -i "/^disk.dataPartition.size/d" "$ANDROID_AVD_HOME/aven.avd/config.ini"
+          echo "disk.dataPartition.size=6G" >> "$ANDROID_AVD_HOME/aven.avd/config.ini"
           nohup emulator -avd aven -port 5554 -no-window -no-audio -no-boot-anim -no-snapshot -no-metrics \
             -gpu swiftshader_indirect -memory 4096 -cores 4 > "$RUNNER_TEMP/emulator.log" 2>&1 &
           timeout 420 adb -s emulator-5554 wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done' \
