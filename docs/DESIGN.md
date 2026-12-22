@@ -525,7 +525,22 @@ Codex looked at it, sent 21:51. The strip is Claude's and Codex's pick, Gemini w
   10 minutes gave the same answer in eight boxers ([JSSM 2014](https://jssm.org/jssm-13-59.xml-Fulltext)). Three words fit `Activity.intensity` as it is (1 to 3); only the tiredness next day still needs a place.
 - Idea, not drawn (Codex and Gemini): one mark in the day for sick, sore or away, so an odd week explains itself on every page.
 
-**Sorted by time (drawn 22 Dec, sent 23:23, NO VERDICT YET; where it differs from "The overview" below, this is the newer one)**
+**Last night first (drawn 22 Dec, after his words of 23:46, NO VERDICT YET; the newest one, it wins over "Sorted by time" below)**
+Pictures and source: `aven2/health-now-first-2026-12-22/`.
+- **The front shows now, a tap shows why, further down is how it has been.** His words: "When I wake up, I want to see the insights ... I see the whole last 7 days at one site ... it doesn't really make sense."
+  So no titles by time any more; every tile says its own time (last night, today, last 7 days).
+- **Sleep tile:** the shape of last night with the times in bed and up, and one sentence ("A calm night. Awake 12 min, usually 23"). No table of stages on the front: GPT called it maths,
+  twice. A missed night: the seven nights stand there instead. Then Heart and Steps, Cardio and Weight, All measurements. The order never changes with the hour.
+- **Sleep page:** last night with its stages, "What stood out" (three things, each against his usual), Tonight with one button and its reason, then the last 7 nights and the early nights.
+- **Everything you add sits in one bar at the thumb,** like Add food: Add, and weight, sleep, cardio in one tap. The plus at the top is gone. What opens grows out of that bar
+  and always stands at the same height, just above the tabs.
+- **A list over the page: a little blur and a little dark** (2 px and a fifth darker), both. No blur at all was wrong ("I didn't say it should be gone").
+- **Typing a weight or a night:** the page's glass sinks, the whole place opens, and the big number in the landscape is the one under the thumb. The card holds only the control and Save.
+  From his library: Family's one sheet that changes its content and height, and the plus that opens out of itself (Not Boring).
+- **A soft colour in the top corner of each tile** (his idea): sleep violet, heart rose, steps teal, cardio blue, weight sand. It follows into the page. Steps got its own teal so it isn't mixed up with cardio.
+- GPT disagrees: it wants the number inside the card, one bar less at the bottom, and titles over the tiles.
+
+**Sorted by time (drawn 22 Dec, sent 23:23, his answers of 23:38 and 23:46 changed it, see above)**
 Pictures and source: `aven2/health-by-time-2026-12-22/`. The first look at other apps he asked for (23:02):
 - Everyone puts a short summary first and slow things elsewhere: Apple's new Health has Insights and a separate Longevity tab
   ([MacRumors](https://macrumors.com/guide/ios-27-health-app-new-features)); Oura shows today's scores and one highlight that changes with the hour

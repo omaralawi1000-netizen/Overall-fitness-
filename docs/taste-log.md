@@ -75,6 +75,11 @@ Asked whether design threads should keep using it, Omar said: "No, delete that."
 
 ## Entries
 
+### 22 Dec 2026: Health, 23:46: A LITTLE BLUR, FINGER LEVEL, SLEEP INSIGHTS, A COLOUR IN THE CORNER
+"I didn't say it should be gone ... the weight doesn't really make sense. Why are different screens at different heights? ... it has to be at finger level, but it still has to be smooth and seamless." "Maybe a little blur and a [little] blacked out. What is best for this?" "Can we actually make it more better and more unique and like 100 times better? Like, do you have an example? In my library, maybe."
+On Sleep: "I want to see my sleep insights ... I see the whole last 7 days at one site ... When I wake up, I want to see the insights, and I click, then I see that it doesn't really make sense." On colour: "Each [tile] should have a little gradient, like heart is a little pink or red, and sleep is ... at the top corner, a little purple, and the steps or cardio ... its different gradient. What do you think yourself?"
+Redrawn the same night: `aven2/health-now-first-2026-12-22/`, rules in `docs/DESIGN.md` 10.1 "Last night first". No verdict yet. Lesson: "a little too much" means less, not none.
+
 ### 22 Dec 2026: Health sorted by time, his first words (23:38): LESS BLUR, EXPAND, THREE WORDS
 "A little too much blur on one of the screens. The tap the plus and [weight] and what [night] I missed. And make sure it's like more like expands and seamless. Very, very good." On effort: "Really a 10 out of 10. I just need like how hard was wrestling ... maybe three different things or something is best." And: "what do you need from me right now?"
 "Very, very good" can be praise or the wish for how it should move, so the order of the screen still counts as NOT approved. Redrawn the same evening: `aven2/health-by-time-2026-12-22/second/`.
