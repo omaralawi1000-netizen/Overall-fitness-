@@ -52,6 +52,16 @@ So the Coach is not one more screen on this map. Every screen below lists what i
   - Coach: knows Your whole day: sleep, plan, food, how last week went. Could say: The one sentence at the top. That is already the Coach talking. Could do: Move a session, change dinner, or answer you right there.
 
 ### Train: What am I training, and am I getting stronger?
+
+**Proposed change, 22 Dec (the Train design thread's sketch; it is with Omar, no verdict yet, and the grey map still shows the old version):** https://claude.ai/artifact/Hc3QkhTrR7guv4DQF3NVM4. The write-up will be `docs/TRAIN.md` on branch `claude/project-thread-1x8qb1` (not there yet).
+- Train is one place, not a page with sections. Sideways is another day, back or ahead. Swipe up to look down at that day's workout, swipe down to look up at strength.
+- Looking down shows the exercises, the minutes (pull 55 down to 25 and sets fall away), and all his workouts by name in week order, each with the day it stands on. Tapping one only shows it. One button puts it on this day, says what moves, and has Undo. A plus at the end makes a new workout.
+- It would replace "A day", "A routine" and "All sessions" below.
+- A day with nothing logged asks "Did you train?" with "I rested" and "Log it". It never says skipped.
+- Search, top right, finds an exercise and opens its strength line.
+- Not solved in the sketch: renaming a workout, supersets, a long list of old sessions, and wrestling as an extra on a lifting day.
+- To settle before those three pages go: does a change count once or every week (practice moves to Wednesdays); does a change to the exercises or minutes count today or always; where a logged session is fixed or deleted; how to reach a session from months ago; and an extra run or practice that leaves the lifting where it was.
+
 - **Train** (tab). Your week on top: tap any day, swipe for last week or next. Then your strength, your routines and what you’ve done.
   - Leaves by itself: A session you didn’t log waits here for a week, then the row goes. Each session is done on its own: after a morning run, Start still says Pull. When all of today is done, Start goes.
   - When empty: No routines yet: “New routine”, and Start opens an empty workout.
