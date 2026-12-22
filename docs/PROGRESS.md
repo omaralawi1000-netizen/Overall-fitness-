@@ -9,11 +9,13 @@
 - Next: the 20-step phone test there, on the OnePlus. Then the watch app, whose taps go in by the same door (`Wrist.kt`).
 
 ## Session: tonight's work in one test app (22 Dec 2026; branch `claude/project-thread-jh9bwa`)
-- Joined on one branch, all tests green: PRs 188 to 195, 197 to 199, old data coming in again, and the GitHub phone build. The
-  locked workout (`claude/project-thread-57s5s3`) comes in when its thread says it is ready. PR #176 (web search) is inside only to be tried; that is not his yes.
+- Joined on one branch, all tests green: PRs 188 to 195, 197 to 199 and 201 (the locked workout, in place of 192), old data coming in again, and the GitHub phone build.
+  PR #176 (web search) is inside only to be tried; that is not his yes.
 - Logic that had no button got a plain page (`docs/native-app.md` "Plain pages"). No new design is in it.
 - "One ordinary Thursday" runs by itself on GitHub's emulator (`docs/native-app.md` "The build on GitHub").
-- Next: get that Thursday green, bring in the locked workout, then the phone steps for the OnePlus. Nothing goes on a phone or to main before that.
+- 22 Dec, 11:30 UTC: the old data comes in with every total right; then the emulator itself dies when flight mode goes on after a
+  restart, so the rest of the day hasn't run yet. #201 changes that step to cut only Aven's internet.
+- Next: get that Thursday green, then the phone steps for the OnePlus. Nothing goes on a phone or to main before that.
 
 ## Session: old Aven's data arrives complete on the day he switches, logic only (22 Dec 2026; branch `claude/project-thread-o07w0h`, on PR 190 and the week branch `claude/project-thread-t2hs6o`)
 - Two faults, both real, both fixed: importing old Aven a second time never updated anything that was already here (his 3 and 13 Dec imports would have left his plan weeks old), and a backup restored onto a new phone lost its settings to the phone's empty ones.

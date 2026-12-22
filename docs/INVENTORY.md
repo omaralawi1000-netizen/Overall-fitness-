@@ -36,12 +36,11 @@ behind plain buttons that are nobody's design. A yes alone isn't enough: 2, 3, 6
 
 **The order of work** (the one answer to "what's next?"):
 
-1. **One app out of tonight's branches (10).** Joined in PR #200 with plain buttons, all but the locked workout (2).
+1. **One app out of tonight's branches (10).** Joined in PR #200 with plain buttons, the locked workout (2) too.
 2. **First milestone: one ordinary Thursday on the OnePlus.** Bring in his old data. Type breakfast in flight mode. Train with
    the phone locked. Correct dinner. Install a newer version over it in the middle of the workout. Restart. Everything is
    still there and every number is right. Plain buttons are fine. It is written as a test that GitHub's emulator taps through,
-   and as steps for the OnePlus (`docs/native-app.md`, "The ordinary Thursday on the OnePlus"). The lock-screen part of item 2
-   is still being written. It is also the rehearsal for moving day.
+   and as steps for the OnePlus (`docs/native-app.md`, "The ordinary Thursday on the OnePlus"). It is also the rehearsal for moving day.
 3. **At the same time, also free to start** (Claude, nobody has them yet): the reader for the watch's data (8), targets by
    date (9, before moving day, or the old ones have nowhere to go), first numbers, a spending limit and delete everything
    (9), a memory per exercise (13), full Danish with a switch (23), real place and weather (18).
@@ -78,13 +77,12 @@ behind plain buttons that are nobody's design. A yes alone isn't enough: 2, 3, 6
 ### 2. A workout that runs with the phone in his pocket · Claude, then hands
 - **Today.** Every tap is saved at once, so a closed app or a restart loses nothing. Number pad, swap with the right weight
   for the new exercise, warm-ups, next weights, new bests and the summary work.
-- **In the test app** (#192, #200): a countdown on the lock screen, a rest alert he hears over his music and feels, also after he
-  swiped Aven away, and the question for permission that the app never asked. After Android's "Force stop" nothing can
+- **In the test app** (#201, #200): the workout on the lock screen with its countdown, Done, +30 and Skip there, also after he
+  swiped Aven away; a rest alert he hears over his music and feels; and the question for permission that the app never asked. After Android's "Force stop" nothing can
   ring until Aven is opened again.
 - **Missing.**
-  - **Done, +30 and Skip on the lock screen.** Old Aven has them. The part of the app that keeps running with the screen
-    locked (the core) can do it, proven on both his phones on 9 December. The real workout doesn't use it yet, and it knows
-    no pause, no −15 and no set ticked out of order. The biggest open job in the back end, being written now.
+  - A real phone. It has only run on a computer's pretend Android. The steps are in `docs/native-app.md`, "The workout on the
+    lock screen". The plan calls this Stage 1, and he has only said yes to Stage 0: nothing goes live before he says so.
   - The screen goes dark in the middle of a set. Old Aven kept it on.
   - A "try the alert" button. Samsung can mute an app without saying so, and he should hear that at home, not after his first
     heavy set.
@@ -199,7 +197,7 @@ behind plain buttons that are nobody's design. A yes alone isn't enough: 2, 3, 6
 - **Today.** Tonight's work is one app in PR #200 (branch `claude/project-thread-jh9bwa`), with a plain button for each part
   that had none. GitHub builds it and starts it. Not on a phone yet, and nothing of it is on `main`.
 - **Missing.**
-  - The locked workout (2) joined in, then the ordinary Thursday on the OnePlus.
+  - The ordinary Thursday, first through on GitHub's emulator, then on the OnePlus.
   - The problem log (#194) is in it, with You → Send a report. It has to be on from the first day, so a crash in the switch week leaves a trace.
   - **New: how a fix reaches his phone.** Every version goes from his PC today. In the switch week a fix has to arrive the
     same day, also with the PC off. Claude's pick: Google Play's internal testing, a private channel for up to 100 invited
@@ -300,7 +298,7 @@ spreadsheet, weight written to Health Connect.
 | The new numbers were only tried on made-up data | Run twice on his real backups this morning, read only. First nine wrong answers, eight of them fixed; the fixes held, and the few small ones the second run found are fixed too (#193, #195) | The ninth comes with the import | Yes |
 | Targets have no history | Open. The import skips the old ones | Item 9 | Yes |
 | Nothing reads the watch's data | Open | Item 8 | Yes, then his yes to Android |
-| The phone never rang with the screen locked, and never asked if it may | In the test app, #192 | The phone test in its `docs/native-app.md` | OnePlus yes, S26 is his |
+| The phone never rang with the screen locked, and never asked if it may | In the test app, #201 | The phone test in its `docs/native-app.md` | OnePlus yes, S26 is his |
 | Next weight after an unusual week | In the test app, #193 | The OnePlus | Yes |
 | Food search by name failed at times | Fixed, in the test app (#189) | The OnePlus | Yes |
 | Danish products are from October | One snapshot, nothing renews it | Renew it with a release now and then, his own scanned foods first | Yes |
