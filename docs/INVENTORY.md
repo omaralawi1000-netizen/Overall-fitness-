@@ -156,9 +156,10 @@ behind plain buttons that are nobody's design. A yes alone isn't enough: 2, 3, 6
   goal (`src/engine/bodyweight.ts`), but nobody tells him. For food there is no check: old Aven noticed one item above 1,500
   kcal, five times his usual amount, and the same thing twice within two minutes. One quiet "82 or 72?", never a stop.
 - **Missing too (Omar, 22 Dec): a reminder after wrestling.** He doesn't wear the watch there, so he types how long it was and how
-  hard, and maybe how tired he is the day after. For whoever builds it: an activity's `intensity` (`src/engine/model.ts`) goes 1 to 3 and
-  has to go 1 to 10, and the next morning's tiredness (fresh, a bit tired, very tired) has no place yet. A skipped answer stays
-  unknown, never easy or fresh. Timing and sources: `docs/DESIGN.md` 10.1 on branch `claude/project-thread-fl5czk`.
+  hard, and maybe how tired he is the day after. For whoever builds it: he didn't want a 1 to 10 scale. The Health design asks in three
+  words (not seen or approved by him yet): Easy, Normal or Hard after practice, which fit an activity's `intensity` as it is (1 to 3,
+  `src/engine/model.ts`), and Fresh, A bit tired or Very tired the next morning, which has no place in the data yet. A skipped answer
+  stays unknown, never easy or fresh. Timing and sources: `docs/DESIGN.md` 10.1 on branch `claude/project-thread-fl5czk`.
 - **Better this time.** A practice in ten seconds, and the watch's copy joins it later instead of doubling it. What he
   doesn't say stays unknown, never zero.
 - **Not known yet:** whether the microphone on his keyboard understands Danish without internet. Two minutes on his S26. If
