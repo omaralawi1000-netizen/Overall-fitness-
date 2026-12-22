@@ -149,7 +149,10 @@ async function readStream(res: Response, onText: (delta: string) => void): Promi
   return { blocks: blocks.filter(Boolean), stop, usage, error };
 }
 
-/** An `Ask` that calls Claude from the browser with the person's own key. The reply streams; a turn with search may loop. */
+/** no new search after this long, and no new look: a look costs only the round, a search its own wait too */
+const SEARCH_MS = 12_000, LOOK_MS = 35_000;
+
+/** An `Ask` that calls Claude from the browser with the person's own key. The reply streams; a turn with tools may loop. */
 export function claudeAsk(key: () => string, o: { lang: () => 'en' | 'da'; fetchFn?: typeof fetch; base?: string } = { lang: () => 'en' }): Ask {
   return async (model, req, effort, turn): Promise<Asked> => {
     const t0 = performance.now();
@@ -159,21 +162,27 @@ export function claudeAsk(key: () => string, o: { lang: () => 'en' | 'da'; fetch
     const cancel = () => controller.abort();
     turn?.signal?.addEventListener('abort', cancel, { once: true });
     if (turn?.signal?.aborted) cancel();
-    const deadline = setTimeout(cancel, 60_000);
+    let deadline = setTimeout(cancel, 60_000);
     const lost = () => (controller.signal.aborted
       ? (o.lang() === 'da' ? 'Svaret tog for lang tid eller blev afbrudt. Prøv igen.' : 'The reply timed out or was interrupted. Try again.')
       : why(-1, o.lang()));
     try {
     const body: Json = claudeBody(model, req, effort);
-    if (turn?.search) {
-      body.system = [...body.system, { type: 'text', text: `\n\n${turn.search.note}` }];
-      body.tools = [SEARCH_TOOL];
+    const look = turn?.look, search = turn?.search;
+    // their records first: that tool is there on every message, so the cached start of the prompt stays the same
+    if (look || search) {
+      body.system = [...body.system, { type: 'text', text: [look?.note, search?.note].filter(Boolean).map((n) => `\n\n${n}`).join('') }];
+      body.tools = [...(look ? [look.tool] : []), ...(search ? [SEARCH_TOOL] : [])];
     }
+    const mayLook = () => !!look?.left() && ms() < LOOK_MS, maySearch = () => !!search?.left() && ms() < SEARCH_MS;
+    let inTurn = true;
     let usd = 0;
     let final: Json[] = [];
     let stop = '';
-    // at most 4 requests: the answer, or a search, a second search and then the answer (code allows two searches)
-    for (let round = 0; round < 4; round++) {
+    // at most 4 requests: the answer, or a search, a second search and then the answer (code allows two searches); one more
+    // when the records can be read too
+    const rounds = look ? 5 : 4;
+    for (let round = 0; round < rounds; round++) {
       let res: Response;
       try {
         res = await (o.fetchFn ?? fetch)(`${o.base ?? 'https://api.anthropic.com'}/v1/messages`, {
@@ -197,24 +206,33 @@ export function claudeAsk(key: () => string, o: { lang: () => 'en' | 'da'; fetch
         }
       } catch { return { error: lost(), usd, ms: ms() }; }
       usd += usage ? costOf(model, { input_tokens: 0, output_tokens: 0, ...usage }) : 0;
-      if (stop !== 'tool_use' || !turn?.search) { final = blocks; break; }
+      if (stop !== 'tool_use' || !(look || search)) { final = blocks; break; }
       const results: Json[] = [];
-      for (const b of blocks.filter((x) => x.type === 'tool_use')) {
-        const content = b.name === 'search' && turn.search.left() && ms() < 12_000 ? await turn.search.run(String(b.input?.query ?? ''), b.input?.deep === true, b.input?.fresh === true) : 'Limit reached: answer now with what you have, and say what you could not confirm.';
+      let served = false;
+      const uses = blocks.filter((x) => x.type === 'tool_use');
+      for (const b of uses) {
+        const mine = !!look && b.name === look.tool.name && mayLook(), web = !!search && b.name === 'search' && maySearch();
+        served ||= mine || web;
+        const content = mine ? look.run(b.input)
+          : web ? await search.run(String(b.input?.query ?? ''), b.input?.deep === true, b.input?.fresh === true)
+            : 'Limit reached: answer now with what you have, and say what you could not confirm.';
         results.push({ type: 'tool_result', tool_use_id: b.id, content });
       }
       // the first search's passages go back inside his turn, as fresh text, not as a tool result: after a tool result the
       // answer came all at once at the end (first words 6.4 s), in his turn it streams (2.4 s; search test diag-fresh,
-      // 14 Dec). A second search, or a reply that already said something, keeps the tool round.
+      // 14 Dec). A second search, or a reply that already said something, keeps the tool round. Looks in the records go the
+      // same way, a second one too
       const quiet = !blocks.some((x) => x.type === 'text' && String(x.text ?? '').trim());
-      if (round === 0 && quiet && results.length) {
+      if (inTurn && quiet && results.length && (round === 0 || uses.every((b) => b.name === look?.tool.name))) {
         const last = body.messages.at(-1);
-        const found = blocks.filter((x) => x.type === 'tool_use').map((b, i) => `Web search for "${String(b.input?.query ?? '')}" (the search you asked for):\n${results[i].content}`).join('\n\n');
+        const found = uses.map((b, i) => `${b.name === 'search' ? `Web search for "${String(b.input?.query ?? '')}" (the search you asked for)` : `Their records, ${JSON.stringify(b.input)} (the look you asked for)`}:\n${results[i].content}`).join('\n\n');
         const had = typeof last.content === 'string' ? [{ type: 'text', text: last.content }] : last.content;
         body.messages = [...body.messages.slice(0, -1), { ...last, content: [...had, { type: 'text', text: found }] }];
-      } else body.messages = [...body.messages, { role: 'assistant', content: blocks }, { role: 'user', content: results }];
-      // out of searches, time or rounds: the next request may only answer (the Brave test's run 1 looped without an answer)
-      if (!turn.search.left() || ms() >= 12_000 || round >= 2) body.tool_choice = { type: 'none' };
+      } else { inTurn = false; body.messages = [...body.messages, { role: 'assistant', content: blocks }, { role: 'user', content: results }]; }
+      // out of searches, looks, time or rounds, or asking only for what is used up: the next request may only answer (the Brave test's run 1 looped without an answer)
+      if (!served || !(mayLook() || maySearch()) || round >= rounds - 2) body.tool_choice = { type: 'none' };
+      // a look is instant but the answer after it is a whole new one: it gets its own time
+      if (uses.some((b) => b.name === look?.tool.name)) { clearTimeout(deadline); deadline = setTimeout(cancel, 60_000); }
     }
     if (stop === 'refusal' || stop === 'max_tokens' || stop === 'tool_use') return { error: why(0, o.lang()), usd, ms: ms() };
     const text = final.filter((b: { type: string }) => b.type === 'text').map((b: { text: string }) => b.text).join('');

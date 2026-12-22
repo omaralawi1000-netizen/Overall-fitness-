@@ -37,6 +37,8 @@ export interface Rating {
   web?: { queries: string[]; passages: Passage[] };
   /** the food database entries the Coach read for this answer (Codex round 49) */
   foods?: string[];
+  /** what the Coach read in their records for this answer (look-back.ts) */
+  looked?: string;
   usd: number;
   ms: number;
 }
@@ -71,6 +73,7 @@ export function toCase(r: Rating) {
     facts: r.facts,
     ...(r.web ? { web: r.web } : {}),
     ...(r.foods?.length ? { foods: r.foods } : {}),
+    ...(r.looked ? { looked: r.looked } : {}),
     rejectedAnswer: r.answer,
     whyBad: r.note ?? '',
     mustHave: [] as string[],

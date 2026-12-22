@@ -101,10 +101,10 @@ export const LIGHT_RULES = [
 /** the fallback prompt for a route tier when no brain is named: quick and deep keep the full rulebook (it helps the weaker models), big gets the light one. The app passes rulesForTier/leanCardsForTier from brains.ts instead, which put each tier's brain on its own rulebook and cards (since 9 Dec: Sonnet everyday, short rulebook, full cards). */
 export const rulesFor = (tier: Tier | undefined): string => (tier === 'big' ? LIGHT_RULES : COACH_RULES);
 
-/** one exact shape per action: every field it needs is required, so no model has to guess which shared field means what */
-const action = (name: string, properties: Record<string, unknown>, required: string[]) => ({
+/** one exact shape per kind of action: every field it needs is required, so no model has to guess which shared field means what */
+const action = (names: string | string[], properties: Record<string, unknown>, required: string[]) => ({
   type: 'object',
-  properties: { how: { type: 'string', enum: ['do', 'offer'] }, name: { type: 'string', enum: [name] }, ...properties },
+  properties: { how: { type: 'string', enum: ['do', 'offer'] }, name: { type: 'string', enum: [names].flat() }, ...properties },
   required: ['how', 'name', ...required],
   // Gemini writes properties in alphabetical order unless told: the action's name first, then its fields (Claude ignores it)
   propertyOrdering: ['how', 'name', ...Object.keys(properties)],
@@ -115,6 +115,9 @@ const DAY = (what: string) => ({ type: 'string', description: `${what}, YYYY-MM-
  * with one flat item of 11 shared optional fields ("value" meant ml, kg or an amount) never logged a food on any model,
  * and Flash ran out of tokens on most food turns. Claude compiles the schema into a grammar and pays for every optional
  * field (19 timed out every call), so this one has a single optional field and one union.
+ * The number of variants counts too: with a tool beside it (search, look_back) Claude refused 12 and 13 variants outright
+ * ("compiled grammar is too large", 22 Dec) and took 10. So actions that need the same fields share a variant, and
+ * `ownFields` gives each its own field names back. A new action joins a variant, or gets one real call with both tools first.
  */
 export const REPLY_SCHEMA = {
   type: 'object',
@@ -127,17 +130,13 @@ export const REPLY_SCHEMA = {
         anyOf: [
           action('set_target', { key: { type: 'string', enum: ['kcal', 'protein', 'carbs', 'fat', 'fibre', 'waterMl'] }, value: { type: 'number', description: 'the new target' } }, ['key', 'value']),
           action('remember', { text: { type: 'string', description: 'the note in their words, under 200 characters' }, topic: { type: 'string', enum: ['about', 'goal', 'promise', 'preference', 'health', 'life'] }, from: { type: 'string', description: 'first applicable local date YYYY-MM-DD for a dated event or trip, empty for an existing fact. For a single-day event use the event day for from and until. Never infer an event date from a goal deadline.' }, replacesId: { type: 'string', description: 'existing memory id for a correction, empty string for a new note' }, until: DAY('for a one-off only: last day this version holds') }, ['text', 'topic', 'from', 'replacesId']),
-          action('forget', { memoryId: { type: 'string', description: 'the memory id from FACTS' } }, ['memoryId']),
-          action('shorten_workout', { sessionId: { type: 'string', description: 'the OPEN WORKOUT session id' }, minutes: { type: 'integer', description: 'the minutes the athlete has left' } }, ['sessionId', 'minutes']),
+          action(['forget', 'close_check_in'], { id: { type: 'string', description: 'forget: the memory id from FACTS. close_check_in: the matching requested check-in id from FACTS' } }, ['id']),
           action('check_in', { after: { type: 'string', enum: ['workout', 'wrestling'] }, question: { type: 'string', description: 'the single question they asked for, in their language' }, eventDay: { type: 'string', description: 'YYYY-MM-DD if they specified a day, otherwise empty' }, memoryId: { type: 'string', description: 'id of the current memory this depends on, otherwise empty' } }, ['after', 'question', 'eventDay', 'memoryId']),
-          action('close_check_in', { itemId: { type: 'string', description: 'the matching requested check-in id from FACTS' } }, ['itemId']),
-          action('log_water', { ml: { type: 'number' } }, ['ml']),
-          action('log_weight', { kg: { type: 'number' } }, ['kg']),
+          action(['log_water', 'log_weight'], { amount: { type: 'number', description: 'log_water: ml. log_weight: kg' } }, ['amount']),
           action('move_session', { from: DAY('the planned day'), to: DAY('the new day') }, ['from', 'to']),
           action('skip_sessions', { from: DAY('the first day'), to: DAY('the last day'), routine: { type: 'string', description: 'the routine name in PLAN to skip, or "all" to skip everything planned' } }, ['from', 'to', 'routine']),
           action('log_food', { food: { type: 'string', description: 'what was eaten, in their words' }, amount: { type: 'number', description: 'how much, in unit' }, unit: { type: 'string', enum: ['g', 'ml', 'piece', 'portion'] }, kcal: { type: 'number', description: 'your estimate for that amount' }, protein: { type: 'number', description: 'your estimate for that amount, g' }, replacesId: { type: 'string', description: "the id from today's entries when this food takes the place of a wrong one, otherwise empty" } }, ['food', 'amount', 'unit', 'kcal', 'protein', 'replacesId']),
-          action('fix_food', { foodId: { type: 'string', description: "the id from today's entries in FACTS" }, amount: { type: 'number', description: 'the corrected amount, same unit' } }, ['foodId', 'amount']),
-          action('fix_log', { entryId: { type: 'string', description: "the id from today's water, weigh-ins and practices in FACTS" }, amount: { type: 'number', description: 'the corrected ml, kg or minutes' } }, ['entryId', 'amount']),
+          action(['fix_food', 'fix_log', 'shorten_workout'], { id: { type: 'string', description: "fix_food: the id from today's entries in FACTS. fix_log: the id from today's water, weigh-ins and practices in FACTS. shorten_workout: the OPEN WORKOUT session id" }, amount: { type: 'number', description: 'fix_food: the corrected amount, same unit. fix_log: the corrected ml, kg or minutes. shorten_workout: the whole minutes the athlete has left' } }, ['id', 'amount']),
         ],
       },
     },
@@ -154,9 +153,12 @@ export interface CoachTurn {
   text: string;
   /** a pasted page, a scanned label, product data or a tool result that came with this turn */
   untrusted?: { source: UntrustedSource; text: string };
+  /** what the Coach read in their own records for this turn (look-back.ts), so a retry, More and the next question still have it */
+  looked?: string;
   /** the app opens the Coach without a message (a notice moment: "morning, before Pull"); the Coach may speak first */
   notice?: string;
 }
+export const LOOKED_HEAD = "(What you looked up in their records for this message; it counts as FACTS:)";
 export interface CoachRequest { language?: 'en' | 'da'; system: string; turns: { role: 'user' | 'model'; text: string }[]; schema: typeof REPLY_SCHEMA }
 
 /** Build the request: rules + this person's facts + the knowledge pack, then the conversation. */
@@ -190,7 +192,7 @@ export function coachRequest(sheet: FactSheet, convo: CoachTurn[], o: { voice?: 
   const system = [o.rules ?? rulesFor(o.tier), `KNOWLEDGE (general guidelines; cite with "sources", never in the text):\n${renderKnowledge()}`, `FACTS (computed by the app, the only numbers you may use):\n${renderFacts(factsFor(sheet, convo), convo.at(-1)?.text)}`, ...(budget ? [budgetNote(budget, sheet.training.plan.sportDays)] : []), ...(cards.length ? [`${head}\n${renderPlaybooks(cards, { lean: o.leanCards })}`] : [])].join('\n\n');
   const turns = convo.map((t, i) => ({
     role: t.role === 'person' ? ('user' as const) : ('model' as const),
-    text: [t.notice ? `(No message from the person. The app asks you to speak first: ${t.notice}. Say something only if FACTS hold something worth their attention right now; otherwise reply with "say": "-" and no actions. At most two sentences. A blank training or food log alone gives no reason to interrupt. If another fact warrants a check-in, use what the person actually recorded or said. Ask about missing information only when it changes the decision. For an ordinary visit, silence is fine.)` : t.text, t.untrusted ? fence(t.untrusted.text, t.untrusted.source) : '', i === convo.length - 1 && t.role === 'person' && o.voice ? '(voice: true)' : '']
+    text: [t.notice ? `(No message from the person. The app asks you to speak first: ${t.notice}. Say something only if FACTS hold something worth their attention right now; otherwise reply with "say": "-" and no actions. At most two sentences. A blank training or food log alone gives no reason to interrupt. If another fact warrants a check-in, use what the person actually recorded or said. Ask about missing information only when it changes the decision. For an ordinary visit, silence is fine.)` : t.text, t.looked ? `${LOOKED_HEAD}\n${t.looked}` : '', t.untrusted ? fence(t.untrusted.text, t.untrusted.source) : '', i === convo.length - 1 && t.role === 'person' && o.voice ? '(voice: true)' : '']
       .filter(Boolean)
       .join('\n\n'),
   }));
@@ -218,6 +220,17 @@ export interface ModelReply {
   pick?: OpenPick;
 }
 
+/** what the shared `id` and `amount` of the reply schema are called on each action (actions.ts) */
+const OWN_FIELDS: Record<string, { id?: string; amount?: string }> = {
+  forget: { id: 'memoryId' }, close_check_in: { id: 'itemId' }, fix_food: { id: 'foodId' }, fix_log: { id: 'entryId' },
+  shorten_workout: { id: 'sessionId', amount: 'minutes' }, log_water: { amount: 'ml' }, log_weight: { amount: 'kg' },
+};
+function ownFields(a: unknown): unknown {
+  const o = a as Record<string, unknown> | null;
+  const own = OWN_FIELDS[String(o?.name)];
+  return own ? { ...o, ...(own.id && o?.id !== undefined ? { [own.id]: o.id } : {}), ...(own.amount && o?.amount !== undefined ? { [own.amount]: o.amount } : {}) } : a;
+}
+
 /** Read a model's JSON reply. A broken action is dropped with a reason; a reply with no text is an error. */
 export function readReply(raw: unknown): { reply: ModelReply; dropped: string[] } | { error: string } {
   if (!raw || typeof raw !== 'object') return { error: 'reply is not an object' };
@@ -228,7 +241,7 @@ export function readReply(raw: unknown): { reply: ModelReply; dropped: string[] 
   const actions: ModelReply['actions'] = [];
   for (const a of Array.isArray(o.actions) ? o.actions : []) {
     const how = (a as { how?: unknown })?.how;
-    const p = readProposal(a);
+    const p = readProposal(ownFields(a));
     if ('error' in p) { dropped.push(p.error); if (how === 'do') brokenDo.push({ name: String((a as { name?: unknown })?.name), reason: p.error }); }
     else if (how !== 'do' && how !== 'offer') dropped.push(`unknown how ${String(how)}`);
     else actions.push({ how, ...p });

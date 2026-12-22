@@ -27,26 +27,39 @@ import { askLogDate, logDate } from './log-date';
 import { checkInReport, exactMeasurement, fence, numbersIn, type UntrustedSource } from './untrusted';
 import { asGuest, hasLegacyPrivateTurn, privateTurn } from './privacy';
 import { foodTurn, askedFoodsIn, guard, quotesWithheld, remainingPortion, type OpenPortion, type SlipId } from './slips';
+import { LOOK_BACK_TOOL, LOOK_LIMITS, lookBack, lookedKcal, lookedNumbers, lookNote, looksAtToday, type ToolSpec } from './look-back';
+import type { Past } from './history';
 import { asksFoodFigures, foodNamesFrom, renderFoods, type FoodLookup } from './food-lookup';
 import { asksToSearch, citedIn, CURRENT, staleSources, keptText, logBacked, queryFrom, refuseQuery, refusesSearch, renderPassages, renumberCites, SEARCH_LIMITS, SEARCH_USD, unsupportedNumbers, type Found, type Passage, type Searcher } from './search';
 
 /** One model call. `usd` and `ms` are what it cost and took; no `reply` means it failed and `error` says why. */
 export interface Asked { reply?: ModelReply; error?: string; usd: number; ms: number }
 export type Ask = (model: string, req: CoachRequest, effort: Effort, turn?: TurnTools) => Promise<Asked>;
-/** What one turn may use beyond the plain answer: the answer as it arrives, and web search. */
+/** What one turn may use beyond the plain answer: the answer as it arrives, a look in their own records, and web search. */
 export interface TurnTools {
   /** the person tapped Stop */
   signal?: AbortSignal;
   /** the answer's words so far, each time more arrive */
   onSay?: (say: string) => void;
+  /** their own records (look-back.ts): `run` does one look, at once and on the phone, and returns what the Coach reads */
+  look?: { tool: ToolSpec; note: string; run: (input: unknown) => string; left: () => boolean };
   /** web search on this turn: `run` does one search and returns what the Coach reads; `left` says whether one more may go */
   search?: { note: string; run: (query: string, deep?: boolean, fresh?: boolean) => Promise<string>; left: () => boolean };
 }
 /** What a turn found on the web: shown as numbered sources under the answer. */
 export interface WebUse { by: 'person' | 'coach'; queries: string[]; searches: number; sources: Passage[]; leftOut: number[]; failed?: string; /** searches that asked for more of each page */ deep?: number; /** every passage the Coach read, as numbered then: a thumbs-down replays the turn from them */ passages: Passage[] }
 
-/** Bound replayed conversation by both turns and characters. The current request is supplied separately. */
-export function recentConvo(turns: CoachTurn[]): CoachTurn[] {
+/** what stays of an older look: the talk goes on, and what the records say may have changed since */
+const LOOKED_BEFORE = 'You looked in their records here. Look again if you need the details.';
+/** The newest look stays whole while the next message can still be about it (More, "and the week before?"); older ones shrink to a line. */
+function withLatestLook(turns: CoachTurn[]): CoachTurn[] {
+  const people = turns.flatMap((t, i) => (t.role === 'person' ? [i] : [])).slice(-2);
+  const keep = people.filter((i) => turns[i].looked).at(-1);
+  return turns.map((t, i) => (t.looked && i !== keep ? { ...t, looked: LOOKED_BEFORE } : t));
+}
+/** Bound replayed conversation by both turns and characters. The current request is supplied separately. A look has its own bound (LOOK_LIMITS). */
+export function recentConvo(all: CoachTurn[]): CoachTurn[] {
+  const turns = withLatestLook(all);
   const selected: CoachTurn[] = [];
   let remaining = 18_000;
   for (let i = turns.length - 1; i >= 0 && selected.length < 24; i--) {
@@ -251,6 +264,8 @@ export interface Answer {
   web?: WebUse;
   /** the food database entries the Coach read this turn, as it read them: a thumbs-down replays the turn from them (Codex round 49) */
   foods?: string[];
+  /** what the Coach read in their records for this answer (look-back.ts) */
+  looked?: string;
 }
 export type Sent = { ok: true; answer: Answer } | { ok: false; error: string; usd: number };
 
@@ -287,6 +302,8 @@ export interface SendOptions {
   search?: { searcher: Searcher; coachLeft: () => number; onSearch?: (query: string, by: 'person' | 'coach') => void };
   /** the food database (then Open Food Facts online): a food's figures come from here before any web search */
   foods?: FoodLookup;
+  /** their old conversations, oldest first and without this message, for a question about what was said before (look-back.ts) */
+  talks?: () => Past[];
 }
 
 /**
@@ -312,11 +329,14 @@ export function aboutKept(food: string, kept: Passage[]): boolean {
   return kept.some((p) => { const t = `${p.title} ${p.text.slice(0, 300)}`.toLowerCase(); return words.every((w) => t.includes(stem(w))); });
 }
 
-/** what the live checks need about one turn: the person's words, the snapshot's numbers, the cards in the prompt */
-const checkContext = (text: string, before: CoachTurn[], sheet: FactSheet) => ({
+/** what the Coach read in their records, on this turn and on the kept earlier one */
+const lookedIn = (turns: CoachTurn[], now?: string) => [...turns.flatMap((t) => (t.looked && t.looked !== LOOKED_BEFORE ? [t.looked] : [])), ...(now ? [now] : [])].join('\n\n');
+/** what the live checks need about one turn: the person's words, the snapshot's numbers, the cards in the prompt, what was read in the records */
+const checkContext = (text: string, before: CoachTurn[], sheet: FactSheet, looked: string) => ({
   personText: text,
   sheetNumbers: sheetNumbers(sheet, text),
   convoNumbers: before.filter((t) => t.role === 'person').flatMap((t) => numbersIn(t.text)),
+  ...(looked ? { looked: { numbers: lookedNumbers(looked), kcal: lookedKcal(looked) } } : {}),
   week: weekBudget([...before, { role: 'person', text }]),
   examples: cardsFor([...before, { role: 'person', text }]).map((p) => p.example),
   withheld: withheldNumbers(sheet),
@@ -361,8 +381,31 @@ export async function send(e: Engine, talk: Talk, text: string, o: SendOptions):
   const before = recentConvo(guest ? guestChats.get(talk) ?? [] : talk.convo);
   const lang = turnLanguage(text, o.lang, before);
   const local = o.attachment || o.notice || o.forceTier ? undefined : localCoachReply(e, talk, text, o.now, lang, { today: sheet.now.day, tz: o.tz, noKey: o.noKey });
-  const nums = sheetNumbers(sheet);
   let usd = 0, ms = 0;
+
+  // ── their own records: the Coach judges whether FACTS are enough (look-back.ts) ──
+  // never a guest, who has no claim on them, nor when the app speaks first: that is about today
+  const looks: string[] = [], lookedFor = new Set<string>();
+  const recordsRead = () => looks.join('\n\n');
+  const lookRoom = () => LOOK_LIMITS.turnChars - recordsRead().length;
+  // a second look at today, or the same look again, brings nothing new: then it answers (22 Dec: "add 250 ml more" took five calls)
+  let sawToday = false, lookedOut = false;
+  const look: TurnTools['look'] = guest || local || o.notice ? undefined : {
+    tool: LOOK_BACK_TOOL, note: lookNote(sheet.now.day),
+    left: () => !lookedOut && lookedFor.size < LOOK_LIMITS.looks && lookRoom() > 1000,
+    run: (input) => {
+      const key = JSON.stringify(input);
+      const todayOnly = looksAtToday(input, sheet.now.day);
+      if (lookedFor.has(key) || (todayOnly && sawToday)) { lookedOut = true; return lookedFor.has(key) ? 'You already looked at exactly that: it is above. Answer now.' : 'All of today is in FACTS. Answer now.'; }
+      sawToday ||= todayOnly;
+      lookedFor.add(key);
+      const found = lookBack(requestRecords, input, { now: o.now, tz: o.tz, lang, ...(o.talks ? { talks: o.talks } : {}), withhold: withheldNumbers(sheet) }, Math.min(LOOK_LIMITS.chars, lookRoom()));
+      looks.push(found);
+      return found;
+    },
+  };
+  /** every figure of theirs the answer may use: the fact sheet's, and what was read in the records */
+  const nums = () => [...sheetNumbers(sheet), ...lookedNumbers(lookedIn(before, recordsRead()))];
 
   // ── web search: his words ask, or the Coach may judge (the daily cap allows it) ──
   // never on a reply the phone made itself, nor on words he asked to keep out of history
@@ -419,7 +462,7 @@ export async function send(e: Engine, talk: Talk, text: string, o: SendOptions):
     if (requests >= coachAllowed) return 'Limit reached: answer from the passages you have.';
     searchFrom ??= Date.now();
     if (timeLeft() <= 0) return 'Time limit reached: answer from the passages you have.';
-    const no = refuseQuery(query, { done: web.queries, name: sheet.person.name, sheet: nums, said: text });
+    const no = refuseQuery(query, { done: web.queries, name: sheet.person.name, sheet: nums(), said: text });
     if (no === 'already searched') return 'Already searched: the passages above are everything for that query. Answer now, or search once with a different query.';
     if (no) return `Not searched (${no}). Search only for the general outside fact, in a few public words.`;
     // a food's figures: the food database first, the web only for a food it doesn't have
@@ -475,7 +518,7 @@ export async function send(e: Engine, talk: Talk, text: string, o: SendOptions):
   const withFoods = () => (dbNotes.length ? `${text}\n\n${dbNotes.join('\n\n')}` : text);
   // a page he pasted and a page the search found can both come with one message
   const extra = (web?: CoachTurn['untrusted']): CoachTurn['untrusted'] | undefined => (o.attachment && web ? { source: web.source, text: `${o.attachment.text}\n\n${web.text}` } : web ?? o.attachment);
-  const personTurn = (web?: CoachTurn['untrusted']): CoachTurn => { const u = extra(web); return { role: 'person', text: withFoods(), ...(u ? { untrusted: u } : {}), ...(o.notice ? { notice: o.notice } : {}) }; };
+  const personTurn = (web?: CoachTurn['untrusted']): CoachTurn => { const u = extra(web); return { role: 'person', text: withFoods(), ...(looks.length ? { looked: recordsRead() } : {}), ...(u ? { untrusted: u } : {}), ...(o.notice ? { notice: o.notice } : {}) }; };
   let convo: CoachTurn[] = [...before, personTurn(outside && { source: outside.source, text: outside.text })];
   const opts = { voice: o.voice, rules: brainRules(brain), leanCards: brain.cards === 'lean' };
   const request = () => {
@@ -515,10 +558,10 @@ export async function send(e: Engine, talk: Talk, text: string, o: SendOptions):
     // a follow-up with kept sources holds a figure the kept sources don't back until the answer ends, even before a [n]
     // comes: a later "See [1]." would reject it, and it must never have shown (Codex round 82)
     const ev = withDb(web?.searches ? [...retained, ...web.passages] : retained.length ? retained : undefined);
-    const shown = sentencesOf(s, false).filter((x) => !quotesWithheld(x, unquotable) && !unbackedClaims(x, []).length && (!ev || !unsupportedNumbers(x, { passages: ev, said: text, sheet: nums }).length));
+    const shown = sentencesOf(s, false).filter((x) => !quotesWithheld(x, unquotable, lookedKcal(lookedIn(before, recordsRead()))) && !unbackedClaims(x, []).length && (!ev || !unsupportedNumbers(x, { passages: ev, said: text, sheet: nums() }).length));
     if (shown.length) o.onSay!(cites ? renumberCites(shown.join(' '), has, keepNums()).text : shown.join(' '));
   });
-  const tools: TurnTools = { ...(o.signal ? { signal: o.signal } : {}), ...(onSay ? { onSay } : {}), ...(web ? { search: { note: searchNote(asked, !!first, sheet.now.day), run: runSearch, left: () => web.searches < SEARCH_LIMITS.searches && requests < coachAllowed && usd < SEARCH_LIMITS.usd && (searchFrom === undefined || timeLeft() > 0) } } : {}) };
+  const tools: TurnTools = { ...(o.signal ? { signal: o.signal } : {}), ...(onSay ? { onSay } : {}), ...(look ? { look } : {}), ...(web ? { search: { note: searchNote(asked, !!first, sheet.now.day), run: runSearch, left: () => web.searches < SEARCH_LIMITS.searches && requests < coachAllowed && usd < SEARCH_LIMITS.usd && (searchFrom === undefined || timeLeft() > 0) } } : {}) };
   const dbAtAsk = dbNotes.length;
   const first1: Asked = local ? { reply: local, usd: 0, ms: 0 } : await o.ask(brain.model, req, effort, tools);
   usd += first1.usd; ms += first1.ms;
@@ -533,9 +576,10 @@ export async function send(e: Engine, talk: Talk, text: string, o: SendOptions):
   if (web && searched && (!first || web.queries.length > 1)) {
     convo = [...before, personTurn({ source: 'web', text: `Web search (${web.queries.map((q) => `"${q}"`).join(', ')}). These are the sources' figures, not facts about the person.\n${renderPassages(web.passages)}` })];
     req = request();
-  } else if (dbNotes.length > dbAtAsk) {
-    // a food the Coach looked up with its tool joins his turn too, so a retry still has the database's figures (Codex, PR #176)
-    convo = [...convo.slice(0, -1), { ...convo.at(-1)!, text: withFoods() }];
+  } else if (dbNotes.length > dbAtAsk || looks.length) {
+    // a food the Coach looked up with its tool joins his turn too, so a retry still has the database's figures (Codex, PR #176);
+    // so does what it read in their records
+    convo = [...convo.slice(0, -1), { ...convo.at(-1)!, text: withFoods(), ...(looks.length ? { looked: recordsRead() } : {}) }];
     req = request();
   }
   const untrusted = untrustedBefore || searched || foodOutside;
@@ -554,21 +598,27 @@ export async function send(e: Engine, talk: Talk, text: string, o: SendOptions):
   // preview run 3: "log 150 g of it" was logged straight away), unless he gave the calories himself
   const keptLog = (r: ModelReply) => !searched && retained.length > 0 && r.actions.some((a) => a.name === 'log_food'
     && !numbersIn(text).includes(a.kcal) && logBacked(a, { passages: retained, said: '', sheet: [] }));
-  const check = (r: ModelReply, ev: Passage[]): ModelReply => backed({ ...r, say: withoutUnbacked(r.say, unsupportedNumbers(r.say, { passages: ev, said: text, sheet: nums }), lang) }, ev, text, nums, lang);
+  const check = (r: ModelReply, ev: Passage[]): ModelReply => backed({ ...r, say: withoutUnbacked(r.say, unsupportedNumbers(r.say, { passages: ev, said: text, sheet: nums() }), lang) }, ev, text, nums(), lang);
   const ev1 = evidence(reply);
   if (ev1) {
-    if (web) web.leftOut = unsupportedNumbers(reply.say, { passages: ev1, said: text, sheet: nums });
+    if (web) web.leftOut = unsupportedNumbers(reply.say, { passages: ev1, said: text, sheet: nums() });
     reply = check(reply, ev1);
   }
   let retryFailed: string | undefined;
-  const ctx = checkContext(text, before, sheet);
+  const ctx = { ...checkContext(text, before, sheet, lookedIn(before, recordsRead())), ...(ev1 ? { sourced: true } : {}) };
   let retryReply: ModelReply | undefined;
   // the retry is the same request with the reason on its last turn, so the playbook cards stay (as in the exam); a turn that
-  // searched keeps its passages and doesn't search again. An answer checked against its sources isn't asked where its figures
+  // searched keeps its passages and doesn't search again, but may still look in their records. An answer checked against its sources isn't asked where its figures
   // come from a second time
-  const g = local ? { retried: false, fellBack: false, slips: [], say: reply.say } : await guard(reply.say, ev1 ? { ...ctx, sourced: true } : ctx, lang, async (note) => {
-    const again = await o.ask(brain.model, { ...req, turns: req.turns.map((x, i) => (i === req.turns.length - 1 ? { ...x, text: `${x.text}\n\n${note}` } : x)) }, effort, o.signal ? { signal: o.signal } : undefined);
+  const g = local ? { retried: false, fellBack: false, slips: [], say: reply.say } : await guard(reply.say, ctx, lang, async (note) => {
+    const read = looks.length;
+    const again = await o.ask(brain.model, { ...req, turns: req.turns.map((x, i) => (i === req.turns.length - 1 ? { ...x, text: `${x.text}\n\n${note}` } : x)) }, effort, { ...(o.signal ? { signal: o.signal } : {}), ...(look ? { look } : {}) });
     usd += again.usd; ms += again.ms;
+    // a figure of theirs it had made up, looked up this time: the check and the kept turn know it too
+    if (looks.length > read) {
+      ctx.looked = checkContext(text, before, sheet, lookedIn(before, recordsRead())).looked;
+      convo = [...convo.slice(0, -1), { ...convo.at(-1)!, looked: recordsRead() }];
+    }
     if (again.reply) { const ev = evidence(again.reply) ?? ev1; retryReply = ev ? check(again.reply, ev) : again.reply; }
     else retryFailed = again.error ?? 'no reply';
     return retryReply?.say ?? reply.say;
@@ -656,7 +706,7 @@ export async function send(e: Engine, talk: Talk, text: string, o: SendOptions):
     : !searched && cited.length ? { by: 'coach', queries: [], searches: 0, sources: cited, leftOut: [], passages: withDb(retained)! } : undefined;
   talk.repliedTo = o.requestId;
   refreshMemoryContext(talk, e, sheet.now.day);
-  return { ok: true, answer: { lang, shown, tier, model: local ? 'on-device' : brain.model, sheet, memoryContext: usedMemory, slips: g.slips.map((s) => s.id), retried: g.retried, fellBack: g.fellBack, usd, ms, ...(webOut ? { web: webOut } : {}), ...(dbNotes.length ? { foods: [...dbNotes] } : {}) } };
+  return { ok: true, answer: { lang, shown, tier, model: local ? 'on-device' : brain.model, sheet, memoryContext: usedMemory, slips: g.slips.map((s) => s.id), retried: g.retried, fellBack: g.fellBack, usd, ms, ...(webOut ? { web: webOut } : {}), ...(dbNotes.length ? { foods: [...dbNotes] } : {}), ...(looks.length ? { looked: recordsRead() } : {}) } };
 }
 
 /**
@@ -694,7 +744,7 @@ export async function more(talk: Talk, last: Answer, o: Pick<SendOptions, 'ask' 
   req.language = o.lang;
   const asked = before.at(-1)?.role === 'person' ? before.at(-1)!.text : '';
   // More on a searched answer passes the same figure check against that answer's passages (Codex, PR #176)
-  const nums = sheetNumbers(last.sheet);
+  const looked = lookedIn(before), nums = [...sheetNumbers(last.sheet), ...lookedNumbers(looked)];
   const fix = (r: ModelReply): ModelReply => (last.web ? backed({ ...r, say: withoutUnbacked(r.say, unsupportedNumbers(r.say, { passages: last.web.passages, said: asked, sheet: nums }), o.lang) }, last.web.passages, asked, nums, o.lang) : r);
   const stop = o.signal ? { signal: o.signal } : undefined;
   const got = await o.ask(brain.model, req, effort, stop);
@@ -704,7 +754,7 @@ export async function more(talk: Talk, last: Answer, o: Pick<SendOptions, 'ask' 
   const first = { ...got, reply: fix(got.reply) };
   let usd = first.usd, ms = first.ms;
   let retryFailed: string | undefined;
-  const ctx = checkContext(asked, before.slice(0, -1), last.sheet);
+  const ctx = checkContext(asked, before.slice(0, -1), last.sheet, looked);
   const g = await guard(first.reply.say, last.web ? { ...ctx, sourced: true } : ctx, o.lang, async (note) => {
     const again = await o.ask(brain.model, { ...req, turns: req.turns.map((x, i) => (i === req.turns.length - 1 ? { ...x, text: `${x.text}\n\n${note}` } : x)) }, effort, stop);
     usd += again.usd; ms += again.ms;

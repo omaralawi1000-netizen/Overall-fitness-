@@ -74,7 +74,8 @@ MacroFactor or something." Omar: "We should not have it now or plan it now. It's
 - **Data trust**: unfinished days, odd entries and odd weigh-ins are flagged, never counted silently.
 
 **Lookups:** when the fact sheet isn't enough, the AI asks the app for more (food log, a lift's history, past
-conversations, the handbook, the web) and gets real data back, up to 3 rounds per answer.
+conversations, the handbook, the web) and gets real data back, up to 3 rounds per answer. Built 22 Dec for his own records
+and old chats (up to 4 looks an answer); the handbook, how the app itself works, is still to come (`docs/coach/IN-APP.md`).
 
 **The internet:** web search with sources shown as tappable chips, for facts the data can't hold (recipes, a new study,
 "is this supplement safe"). General knowledge is kept apart from your data, and never used to make claims about you.
