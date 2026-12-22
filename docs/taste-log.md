@@ -75,6 +75,16 @@ Asked whether design threads should keep using it, Omar said: "No, delete that."
 
 ## Entries
 
+### 22 Dec 2026, 23:48: the gym floor at eye height, with machines and dead hangs (still pictures): NO VERDICT YET
+**His words (23:06): "the gym can look so much better also. Like the it can be a little more creative and look much better with the timer and I mean it looks very good actually."** (23:17): "how would you do it with every weight? Because there's a thousands of exercises... what's the best quality, but it doesn't take like you know a month or something." **(23:20): "what about dead hangs and everything, where you could have a timer? ... if I wanna, do exercises for, for wrestling, I just ask the coach ... barbell should face the vertical, not horizontal like it is right now. But should we redesign it so weight machines can also be there? Or should we ... make it move into another area from the weight stack machines ... chest press or something. Do you have a better idea ... Damn, this is hard."**
+Four pictures, README and source: `aven2/workout-floor-2026-12-22/eye-view-2026-12-22/` in the shared folder. Claude's design on his idea.
+- **The bar upright, his idea:** you stand at its end at eye height, so the plates face you and can be read. Claude recommends it. GPT Astra, blind in both orders, picked whichever came first: a tie.
+- **One layout for all equipment:** the thing in the middle, weight left, reps right. The app draws equipment, not exercises: about eight setups, and one weight stack for every machine and cable, in another spot on the same floor. The small figure shows the movement.
+- **Weight stack:** the pin goes to the weight, the plates above it lift on Log set.
+- **Dead hang and other holds:** 3 seconds to grab the bar, then the clock counts up; the light climbs to "Last time" and "Best" and turns gold past it. One tap to stop, the time can be corrected after.
+- **The break:** the time is the shadow of numbers on the window; when the whole bar is in the sun, the break is over.
+- Claude 9 as pictures. GPT's fault hunt gave 6 to 7 for beauty and 4 to 8 for clarity before five faults were fixed (which set on the button, a tick on the set just logged, "Old best" once passed, a darker time, a wider gap between kg and reps). Weakest: evening, night, dumbbells, kettlebell and band not drawn, and a hang counts the reach for the phone.
+
 ### 22 Dec 2026, 22:38: the gym floor, moving: NO VERDICT YET
 Private page: https://claude.ai/artifact/UFmVRL41nkMxgDAtSVZZ8B. Page, sources and README: `aven2/workout-floor-2026-12-22/` in the shared folder (`page/`, `src/moving/`). Claude's design, on his "I like the gym floor. Just it has to have excellent animation and also use logic."
 - **Start and finish:** you look down from the field to the floor and the loaded bar rolls in; at the end you look up again and the summary rises.
