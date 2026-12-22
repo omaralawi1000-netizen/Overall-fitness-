@@ -86,13 +86,15 @@ object ProblemLog {
         val kind = when (x.reason) {
           ApplicationExitInfo.REASON_ANR -> "anr"
           ApplicationExitInfo.REASON_CRASH_NATIVE -> "native-crash"
-          ApplicationExitInfo.REASON_CRASH -> if (crashNoted(context, where, x.timestamp)) continue else "crash"
-          ApplicationExitInfo.REASON_LOW_MEMORY -> if (inUse) "low-memory" else continue
-          ApplicationExitInfo.REASON_SIGNALED -> if (inUse) "killed" else continue
+          ApplicationExitInfo.REASON_CRASH -> if (crashNoted(context, where, x.timestamp)) null else "crash"
+          ApplicationExitInfo.REASON_LOW_MEMORY -> if (inUse) "low-memory" else null
+          ApplicationExitInfo.REASON_SIGNALED -> if (inUse) "killed" else null
           ApplicationExitInfo.REASON_EXCESSIVE_RESOURCE_USAGE -> "too-heavy"
           ApplicationExitInfo.REASON_INITIALIZATION_FAILURE -> "failed-to-start"
-          else -> continue
+          else -> null
         }
+        // looked at and not a fault (or already written down): never looked at again
+        if (kind == null) { reached = x.timestamp; continue }
         // only a freeze's trace is text; a crash outside Java leaves a binary one, which is left alone
         val frames = if (kind != "anr") emptyList() else try {
           x.traceInputStream?.bufferedReader()?.use { ProblemRules.mainFrames(it.lineSequence()) } ?: emptyList()

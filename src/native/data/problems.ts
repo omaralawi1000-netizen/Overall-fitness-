@@ -48,7 +48,10 @@ export function prepareReport(): Report | null {
   }
 }
 
-/** The folder for the files handed to the share sheet; a new file each time, so an app given an older one never sees a newer. */
+/**
+ * The folder for the file handed to the share sheet: only the newest is kept, under a new name each time, so an app
+ * given an older one never sees a newer report.
+ */
 const sharing = () => new Directory(Paths.cache, 'problem-reports');
 
 /**
@@ -58,6 +61,7 @@ const sharing = () => new Directory(Paths.cache, 'problem-reports');
 export async function sendReport(report: Report): Promise<boolean> {
   try {
     const dir = sharing();
+    if (dir.exists) dir.delete();
     dir.create({ intermediates: true, idempotent: true });
     const file = new File(dir, `aven2-problem-report-${Date.now()}.txt`);
     await file.write(report.text);

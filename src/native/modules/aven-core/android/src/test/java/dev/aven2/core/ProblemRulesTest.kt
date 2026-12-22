@@ -27,6 +27,10 @@ class ProblemRulesTest {
     assertFalse(ProblemRules.thrown(failure("my knee hurts"), "android", "error", 1).toString().contains("knee"))
   }
 
+  @Test fun aMadeUpFileNameIsNotKept() {
+    assertEquals("a.B.c (Unknown Source)", ProblemRules.frame("a.B", "c", "/sdcard/knee 82kg.txt", 3))
+  }
+
   @Test fun aRepeatCountsUpInOneFile() {
     val a = ProblemRules.thrown(failure("a"), "android", "crash", 10)
     val b = ProblemRules.thrown(failure("b"), "android", "crash", 20)

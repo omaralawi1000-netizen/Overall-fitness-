@@ -14,6 +14,8 @@
 
 export const MAX_ENTRIES = 40;
 export const MAX_CHARS = 4000;
+/** No more of a stack than this is looked at, so a huge one can't stall the app. */
+const MAX_STACK = 20_000;
 const MAX_FRAMES = 20;
 /** The same problem again within this long is only counted in memory, so an error on every frame costs no writing. */
 export const QUIET_MS = 5000;
@@ -55,6 +57,10 @@ const LABELS: [RegExp, string][] = [
 ];
 const WHATS = new Set(LABELS.map(([, label]) => label));
 const NAME = /^(?=.{1,120}$)(?:[a-z_][\w$]*\.)*(?:[A-Za-z_$][\w$]*)?(?:Error|Exception)$/;
+/** The app's own errors are named from this list: a name is text anyone can set. */
+const THROWN = new Set(['Error', 'TypeError', 'RangeError', 'ReferenceError', 'SyntaxError', 'URIError', 'EvalError', 'AggregateError', 'InternalError', 'EngineError', 'SyntheticError', 'CodedError']);
+/** Where the app's JavaScript runs from. A line of a stack that names any other file is not a place in this app. */
+const BUNDLE = /\((?:index\.android\.bundle|index\.bundle|InternalBytecode\.js|native)[:)]/;
 const CODE = /^(?:ERR_[A-Z0-9_]{1,60}|SQLITE_[A-Z_]{1,40}|E[A-Z]{2,30})$/;
 const FILES = /^(?:index\.android\.bundle|index\.bundle|InternalBytecode\.js|native|Native Method|Unknown Source|[\w.-]{1,80}\.(?:js|jsx|ts|tsx|kt|java))$/;
 const FRAME = /^\s*(?:at\s+)?(?:((?:bound )?[\w$.<>?-]{1,120}) )?\((?:address at )?([^()]+?)(?::(\d{1,7}))?(?::(\d{1,9}))?\)\s*$|^\s*at\s+()(?:address at )?([^()\s]+?):(\d{1,7}):(\d{1,9})\s*$/;
@@ -77,11 +83,12 @@ function framesOf(stack: string, message: string): string[] {
   if (i >= 0) s = s.slice(i + message.length);
   // the stack opens with words that are not the message of now (it was changed after): none of it can be trusted
   else if (/^[\w$.]*: ./.test(s)) return [];
+  if (s.length > MAX_STACK) s = s.slice(0, s.lastIndexOf('\n', MAX_STACK));
   const lines = s.split('\n').filter((l) => l.trim() && !/^\s*\.\.\. skipping/.test(l));
   const out: string[] = [];
   for (let k = lines.length - 1; k >= 0; k--) {
     const f = cleanFrame(lines[k]);
-    if (!f) break;
+    if (!f || !BUNDLE.test(f)) break;
     out.unshift(f);
   }
   return out.slice(0, MAX_FRAMES);
@@ -96,7 +103,7 @@ export function describe(thrown: unknown): Pick<Entry, 'name' | 'what' | 'code' 
     const e = thrown as { name?: unknown; message?: unknown; code?: unknown; stack?: unknown };
     // each read once: what is checked is what is kept
     const message = str(e.message), thrownName = str(e.name), thrownCode = str(e.code), stack = str(e.stack);
-    const name = NAME.test(thrownName) ? thrownName : 'Error';
+    const name = THROWN.has(thrownName) ? thrownName : 'Error';
     const code = CODE.test(thrownCode) ? thrownCode : undefined;
     const what = LABELS.find(([re]) => re.test(message) || re.test(code ?? ''))?.[1];
     return { name, what, code, frames: framesOf(stack, message) };
@@ -154,12 +161,15 @@ export function readEntries(store: ProblemStore): { file: string; entry: Entry }
   return out.sort((a, b) => b.entry.last - a.entry.last);
 }
 
-/** Removes what is over the limit (oldest first) and anything that is no entry. */
+/**
+ * Removes what is over the limit (oldest first) and anything that is no entry. If any file can't be read this time,
+ * nothing is removed: a failed look must not pass for an empty folder.
+ */
 function prune(store: ProblemStore) {
   const files = store.list();
   if (files.length <= MAX_ENTRIES) return;
-  const keep = new Set(readEntries(store).slice(0, MAX_ENTRIES).map((x) => x.file));
-  for (const file of files) if (!keep.has(file)) store.remove(file);
+  const found = files.map((file) => ({ file, last: cleanEntry(store.read(file))?.last ?? 0 }));
+  found.sort((a, b) => b.last - a.last).forEach(({ file, last }, i) => { if (!last || i >= MAX_ENTRIES) store.remove(file); });
 }
 
 export function problemLog(store: ProblemStore, now: () => number) {

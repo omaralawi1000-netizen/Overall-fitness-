@@ -13,7 +13,8 @@ import org.json.JSONObject
  */
 open class CoreProvider : ContentProvider() {
   override fun onCreate(): Boolean {
-    context?.let { ProblemLog.watch(it, "workout-core") }
+    // whatever goes wrong with the log, the workout's process still starts
+    try { context?.let { ProblemLog.watch(it, "workout-core") } } catch (_: Throwable) { }
     return true
   }
 

@@ -64,7 +64,31 @@ group('nothing he typed, logged or keeps secret gets in', () => {
     expect(cleanFrame('    at /home/x/problemLog.ts:4:5')).toBe('(problemLog.ts:4:5)');
     expect(cleanFrame('dev.aven2.core.Core.handle (Core.kt:72)')).toBe('dev.aven2.core.Core.handle (Core.kt:72)');
     expect(cleanFrame('android.os.MessageQueue.nativePollOnce (Native Method)')).toBe('android.os.MessageQueue.nativePollOnce (Native Method)');
-    expect(describe(new Error('boom')).frames.length).toBeGreaterThan(0);
+    expect(describe(hermes('boom')).frames.length).toBe(3);
+  });
+});
+
+group('only what is really from this app', () => {
+  it('takes no frame from a message that was cut short, and no invented error name', () => {
+    const e = new Error('save failed');
+    e.stack = 'Error: save failed\n    at save (weight-82kg.js:1:1)';
+    e.name = 'Weight82kgError';
+    expect(describe(e)).toMatchObject({ name: 'Error', frames: [] });
+  });
+  it('does not let a huge stack through', () => {
+    const e = new Error('x');
+    e.stack = `Error: x\n${'    at f (address at index.android.bundle:1:1)\n'.repeat(100_000)}`;
+    expect(describe(e).frames.length).toBe(20);
+  });
+  it('removes nothing when a file cannot be read while tidying', () => {
+    const s = memory(), now = clock();
+    const log = problemLog(s, now);
+    for (let i = 0; i < MAX_ENTRIES; i++) { now.pass(1000); log.note('error', 'anywhere', hermes('x', `f${i}`)); }
+    const read = s.read;
+    s.read = (f) => { if (s.files.size > MAX_ENTRIES) throw new Error('busy'); return read(f); };
+    now.pass(1000);
+    log.note('error', 'anywhere', hermes('x', 'last'));
+    expect(s.files.size).toBe(MAX_ENTRIES + 1);
   });
 });
 
@@ -96,7 +120,7 @@ group('bounded', () => {
     expect(all(s)).toContain(`f${MAX_ENTRIES + 14} `);
     expect(all(s)).not.toContain('f0 ');
     const deep = new Error('x');
-    deep.stack = `Error: x\n${Array.from({ length: 200 }, (_, i) => `    at ${'n'.repeat(120)} (file${i}.js:1:1)`).join('\n')}`;
+    deep.stack = `Error: x\n${Array.from({ length: 200 }, (_, i) => `    at ${'n'.repeat(120)} (index.android.bundle:1:${i})`).join('\n')}`;
     log.note('error', 'anywhere', deep);
     for (const text of s.files.values()) expect(text.length).toBeLessThanOrEqual(MAX_CHARS);
   });

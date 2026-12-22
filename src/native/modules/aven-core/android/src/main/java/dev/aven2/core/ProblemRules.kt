@@ -12,6 +12,7 @@ object ProblemRules {
   const val MAX_ENTRIES = 40
   const val MAX_FRAMES = 20
   const val MAX_CHARS = 4000
+  private val SOURCE = Regex("""[\w.-]{1,80}\.(kt|java)""")
 
   /** The entry as saved: frames go from the far end until it fits. */
   fun text(e: JSONObject): String {
@@ -25,7 +26,9 @@ object ProblemRules {
   }
 
   fun frame(className: String, method: String, file: String?, line: Int): String {
-    val at = if (file == null) "Unknown Source" else if (line > 0) "$file:$line" else file
+    // a file name is set by whoever made the error: only the shape of a source file is kept
+    val source = file?.takeIf { SOURCE.matches(it) }
+    val at = if (source == null) "Unknown Source" else if (line > 0) "$source:$line" else source
     return "${"$className.$method".takeLast(120)} ($at)"
   }
 
