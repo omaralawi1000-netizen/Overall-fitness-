@@ -1,5 +1,11 @@
 # Progress
 
+## Session: the Coach looks back in his own log (22 Dec 2026; branch `claude/project-thread-9wu1ax`, on `claude/project-thread-jh9bwa`)
+- "What did I eat last Tuesday?", "how heavy was my bench in October?", "what did you say about creatine?" now have an answer, or an honest "that isn't logged", in Danish and English. The Coach judges when to look; no topic list. Its look is untouched.
+- Found on the way: Claude refused every message that carried a tool (web search too) once the Coach had 13 actions, because the reply format was too big. The actions share 9 shapes now. PRs #199 and #200 have the fault until this is in; the live page never had it.
+- Checked: `docs/coach/IN-APP.md` "Looking back in his own records". Not tried on a phone.
+- Next: into the test app, then his try and his yes. After it: the Coach knowing how the app itself works (`docs/INVENTORY.md` item 16).
+
 ## Session: the real workout on the lock screen, no look changed (22 Dec 2026; branch `claude/project-thread-57s5s3`, on `claude/project-thread-jh9bwa`)
 - Done, +30, Skip and Resume work on the real workout's lock-screen notification with Aven closed; the rest-over has a Done too. It replaces the rest follower of PR 192.
 - **Built differently from the plan:** a tap in Aven is saved in history first and handed to the phone's core whole; only a tap outside Aven is saved in the core first (`docs/contracts.md` "Who saves what"). The plan has the core own every tap. This way a set can't wait on, or be lost between, two programs.

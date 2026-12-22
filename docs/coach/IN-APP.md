@@ -259,7 +259,12 @@ tool, `look_back` (`src/coach/look-back.ts`), and judges per question whether to
 - **The size limit it ran into:** Claude refuses a reply format and tools that are too big together. The 13 actions share 9
   shapes for that reason (`REPLY_SCHEMA` in `coach.ts`). Web search had the same fault on every branch with 13 actions
   (PRs #199 and #200); the live page has 9 and was fine.
-@@LIVE@@
+- **Checked with the real model** (Sonnet 5.5, on the PC, 22 Dec, a made-up person with four months of logs): 16 of 16
+  look-back questions answered right by reading them (the script's word check said 14; two checks were too strict), 1.1 to
+  6.5 s, $0.18. It looked when it had to and not for "how much protein is left today?" or a general question. GPT Astra read
+  the code twice (24 findings, both times 4 of 10); the real ones are fixed, except two left on purpose: a note he wrote on
+  a day or a workout stays findable after he asks the Coach to forget a memory (he deletes it in the log), and a
+  thumbs-down keeps what the answer had read, as it already keeps the facts.
 
 ## Not in it yet
 Voice, charts (the model's `show` is not drawn yet), the "Think deeper" button, the Coach speaking first, Gemini or OpenAI
