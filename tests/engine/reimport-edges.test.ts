@@ -1157,6 +1157,89 @@ describe('two phones side by side (the third outside review)', () => {
     expect(settings(b.e).targets.kcal).toBe(2400);
   });
 
+  it('a week he made himself on one phone isn\'t replaced by one the other phone copied later', async () => {
+    const a = await eng(), b = await eng();
+    const mine = { ...WEEK, activities: { 4: ['wrestling'] }, pauses: [{ id: 'p1', from: '2026-12-20', to: '2026-12-27' }] };
+    await make(b.e, mine);
+    a.c.tick(86_400_000); b.c.tick(86_400_000); await bring(a.e, old());
+    const f = await asFile(a.e), p = previewRestore(b.e, f, await b.e.allActions());
+    await restore(b.e, f, 'merge');
+    expect(plan(b.e)).toMatchObject({ activities: mine.activities, pauses: mine.pauses });
+    expect(p.settings.kept.join()).toMatch(/your week/);
+    // and the other way round it comes in, and says so
+    const back = await readBackupFile(a.e, JSON.stringify(await exportBackup(b.e)), { now: a.c.now(), tz: TZ });
+    expect(back.lines.join('\n')).toMatch(/Your week/);
+    await restore(a.e, await asFile(b.e), 'merge');
+    expect(plan(a.e)).toMatchObject({ activities: mine.activities, pauses: mine.pauses });
+  });
+
+  it('something he corrected on one phone stays when old Aven\'s delete arrives through the other', async () => {
+    const { a, b, tick, merge } = await pair();
+    await edit(b, 'old:food:e1', { grams: 250 });
+    tick(); await bring(a, old((d) => { d.entries.shift(); }), DAY2);
+    expect(a.get('old:food:e1')!.deleted).toBeTruthy();
+    await merge();
+    expect(b.get('old:food:e1')!.deleted).toBeUndefined();
+  });
+
+  it('a backup from before a merge, picked by mistake, doesn\'t bring the older name back', async () => {
+    const a = await eng(), b = await eng();
+    await bring(b.e, old((d) => { d.exercises[0].name = 'Bridge'; }), DAY2);
+    a.c.tick(2 * 86_400_000); await bring(a.e, old());
+    const before = await asFile(a.e);
+    await restore(a.e, await asFile(b.e), 'merge');
+    expect(a.e.get<'exercise'>('old:exercise:custom-1')!.name).toBe('Bridge');
+    await restore(a.e, before, 'merge');
+    expect(a.e.get<'exercise'>('old:exercise:custom-1')!.name).toBe('Bridge');
+  });
+
+  it('a set corrected in old Aven isn\'t credited to the exercise he put it under here', async () => {
+    const { b } = await pair();
+    await edit(b, BENCH, { exerciseId: 'incline-bench-press' });
+    const heavier = old((d) => { d.sessions[0].exercises[0].sets[1].weightKg = 90; });
+    const { said } = await bring(b, heavier, DAY2);
+    expect(b.get<'set'>('old:set:ses1:s2')!.done!.kg).toBe(80);
+    expect(said).toMatch(/Kept yours/);
+    expect((await bring(b, heavier, DAY3)).r.status).toBe('noop');
+  });
+
+  it('an exercise he deleted here comes back when a new workout in old Aven used it', async () => {
+    const { b } = await pair(old((d) => { d.sessions[0].exercises.pop(); d.routines[0].items.pop(); }));
+    await drop(b, 'old:exercise:custom-1');
+    const { said, r } = await bring(b, old((d) => { d.routines[0].items.pop(); }), DAY2);
+    expect(b.get('old:exercise:custom-1')!.deleted).toBeUndefined();
+    expect(b.get('old:set:ses1:s4')).toBeTruthy();
+    expect(said).toMatch(/Deleted here, but back.*Neck bridge/);
+    await undoBringIn(b, r.action!.id);
+    expect(b.get('old:exercise:custom-1')!.deleted).toBeTruthy();
+  });
+
+  it('a name set after an Undo doesn\'t keep the other settings out when he imports again', async () => {
+    const { e } = await eng();
+    const { r } = await bring(e, old());
+    await undoBringIn(e, r.action!.id);
+    await changeSetting(e, 'name', 'Jon');
+    await bring(e, old());
+    expect(settings(e)).toMatchObject({ name: 'Jon', dayStartHour: 4, targets: { kcal: 2600 } });
+  });
+
+  it('a workout that keeps its day here keeps its parts there', async () => {
+    const { b } = await pair();
+    await edit(b, SES, { endedAt: Date.parse('2026-10-30T17:30:00+01:00') });
+    await bring(b, old((d) => { d.sessions[0].date = '2026-10-29'; }), DAY2);
+    const day = b.get(SES)!.day;
+    for (const r of b.allRecords()) if ((r.kind === 'slot' || r.kind === 'set') && r.sessionId === SES) expect(r.day).toBe(day);
+  });
+
+  it('an Undo doesn\'t move a set he corrected since back under another exercise', async () => {
+    const { b } = await pair();
+    const { r } = await bring(b, old((d) => { const [x, y] = d.sessions[0].exercises; y.sets.push(x.sets.splice(1, 1)[0]); }), DAY2);
+    expect(b.get<'set'>('old:set:ses1:s2')!.slotId).toBe('old:slot:ses1:x2');
+    await edit(b, 'old:set:ses1:s2', { done: { reps: 11, at: 1 } });
+    await undoBringIn(b, r.action!.id);
+    expect(b.get<'set'>('old:set:ses1:s2')).toMatchObject({ slotId: 'old:slot:ses1:x2', done: { reps: 11 } });
+  });
+
   it('at random: whatever both phones and old Aven did, nothing hangs loose, the preview is right, and twice is once', { timeout: 60_000 }, async () => {
     const X2 = 'old:slot:ses1:x2', SETS = ['old:set:ses1:s1', 'old:set:ses1:s2', 'old:set:ses1:s4'], R = 'old:routine:r1';
     const there: ((d: Any) => void)[] = [

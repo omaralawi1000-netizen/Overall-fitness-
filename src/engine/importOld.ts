@@ -565,6 +565,9 @@ function decide(stored: AnyRecord[], actions: Action[], m: Mapped, o: { revive: 
   /** a part of a workout (or of an exercise in it) that was deleted here has nowhere to go */
   const homeless = (r: AnyRecord) => (r.kind === 'slot' || r.kind === 'set') && [r.sessionId, ...(r.kind === 'set' ? [r.slotId] : [])].some((id) => here.has(id) && !live(id) && !absent(id));
   for (const r of incoming) if (absent(r.id) && !homeless(r)) added.push(r);
+  // an exercise of their own that they deleted here is needed again when what comes in was done with it
+  const need = new Set(added.flatMap(uses)), back = incoming.filter((r) => r.kind === 'exercise' && need.has(r.id) && here.has(r.id) && !live(r.id) && !absent(r.id));
+  added.push(...back);
   const adding = new Set(added.map((r) => r.id));
 
   const names = new Map([...here, ...theirs]);
@@ -602,6 +605,22 @@ function decide(stored: AnyRecord[], actions: Action[], m: Mapped, o: { revive: 
     if (wrote) { updates.push({ r: mine, set: x.set }); if (single(r)) took.push(...x.took); else { changed.push(mine); if (x.took.length) details.set(mine.id, x.took[0]); } } else already++;
     if (x.clash) { if (x.kept.length) kept.push(...x.kept.map((t) => (single(r) ? t : `${nameRecord(mine, names)}: ${t}`))); else clashed.push(mine); }
     remember(r, x.set);
+  }
+
+  // a part of a workout stays on the day the workout keeps here, and a set doesn't take what was done with another exercise
+  const slotNow = (id: string) => { const u = updates.find((x) => x.r.id === id); return u ? { ...u.r, ...u.set } as AnyRecord : live(id); };
+  for (const u of [...updates]) {
+    const is = theirs.get(u.r.id);
+    if (is?.kind !== 'slot' && is?.kind !== 'set') continue;
+    const set = { ...u.set };
+    if (set.day !== undefined && set.day !== slotNow(is.sessionId)?.day) delete set.day;
+    if (is.kind === 'set' && 'done' in set) {
+      const at = slotNow((set.slotId as string | undefined) ?? (u.r as WorkSet).slotId), from = theirs.get(is.slotId);
+      if (at?.kind === 'slot' && from?.kind === 'slot' && at.exerciseId !== from.exerciseId) { for (const k of Object.keys(set)) if (k !== 'day') delete set[k]; clashed.push(u.r); }
+    }
+    if (Object.keys(set).length === Object.keys(u.set).length) continue;
+    u.set = set; remember(is, set);
+    if (!Object.keys(set).length) { updates.splice(updates.indexOf(u), 1); if (changed.includes(u.r)) changed.splice(changed.indexOf(u.r), 1); already++; }
   }
 
   // a new set goes on the day its workout has here; under an exercise that is another one here it has no place
@@ -669,6 +688,7 @@ function decide(stored: AnyRecord[], actions: Action[], m: Mapped, o: { revive: 
     ...(older ? [`${age === 'older' ? 'This file is older than the one you brought in last.' : 'This file doesn\'t say when it was saved, or was saved around the same time as the one you brought in last, so Aven can\'t tell which is newer.'} It only adds what is missing here and changes nothing.`] : []),
     ...(reset ? ['Old Aven looks like it started over: most of what came from it before is gone there. Everything here stays, and only new things come in.'] : []),
     ...(fresh.length ? [`New: ${fresh.join(', ')}.`] : []),
+    ...(back.length ? [`Deleted here, but back because a workout or routine that comes in uses it: ${listed(back)}`] : []),
     ...capped(took, 12).map((t) => `Changed: ${t}`), ...(changed.length ? [`Changed: ${nameList(changed, names, details)}`] : []),
     ...(removed.size ? [`Deleted in old Aven, so it goes here too: ${[...(less.length < removed.size ? [listed([...removed.values()].filter((r) => !less.includes(r)))] : []), ...partList(less, names, 'from')].join(', ')}`] : []),
     ...capped(kept, 8).map((t) => `Kept yours: ${t}`), ...(clashed.length ? [`Kept yours: ${listed(clashed)}`] : []),

@@ -352,6 +352,9 @@ export function heldBack(action: Action, records: Map<string, Rec>, ctx: Ctx, si
   // sets done under an exercise that this action put in another's place belong to it
   const sets = [...records.values()].filter((r) => r.kind === 'set' && !r.deleted && since.has(r.id));
   for (const c of action.changes) if (c.kind === 'slot' && c.before && c.after.exerciseId !== undefined && sets.some((r) => r.slotId === c.id)) hold.add(c.id);
+  // nor does a set they changed since go back under another exercise
+  const exercise = (id: unknown) => records.get(id as string)?.exerciseId;
+  for (const c of action.changes) if (c.kind === 'set' && c.before?.slotId && c.after.slotId && since.has(c.id) && exercise(c.before.slotId) !== exercise(c.after.slotId)) hold.add(c.id);
   // nor may a workout go back to another day without a set added to it since
   for (const c of action.changes) if (c.kind === 'session' && c.before?.day && c.after.day && sets.some((r) => r.sessionId === c.id && !touched.has(r.id))) {
     for (const x of action.changes) if (x.id === c.id || records.get(x.id)?.sessionId === c.id) hold.add(x.id);

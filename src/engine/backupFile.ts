@@ -54,8 +54,9 @@ export async function readBackupFile(e: Engine, text: string, o: { now: number; 
     ok: true, kind: 'aven2', writes, backup: p.backup,
     lines: [
       `An Aven 2 backup from ${madeAt(v.exportedAt, o.tz)} with ${v.summary}.`,
-      `Will add ${v.newHere}, update ${v.newerInFile} that are newer in the file and remove ${v.removed.length}. The same: ${v.same}. Newer on this phone, kept: ${v.newerOnPhone}. Deleted on this phone, stays deleted: ${v.deletedOnPhone}.`,
+      `Will add ${v.newHere}, update ${v.newerInFile} to what the file has and remove ${v.removed.length}. The same: ${v.same}. Kept as on this phone: ${v.newerOnPhone}. Deleted on this phone, stays deleted: ${v.deletedOnPhone}.`,
       ...(v.removed.length ? [`Deleted in the backup, so it goes here too: ${nameList(v.removed, new Map(e.allRecords().map((r) => [r.id, r])))}.`] : []),
+      ...(v.week ? ['Your week: the one in the backup comes in for the one you have here.'] : []),
       ...v.settings.took.map((t) => `Your settings: ${t}`), ...v.settings.kept.map((t) => `Kept yours: ${t}`),
       ...(p.backup.extras?.coach && Object.keys(p.backup.extras.coach).length ? ['It also holds the Coach conversation, which comes back only if this phone has none yet.'] : []),
       ...(journal.length ? [`It also holds ${journal.length} step${journal.length === 1 ? '' : 's'} of a workout not yet in history; they go in after the file.`] : []),
