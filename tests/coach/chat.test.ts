@@ -132,6 +132,18 @@ describe('the conversation a screen draws', () => {
     expect(r.msg.a!.did).toHaveLength(1);
   });
 
+  it('after the app closed mid-answer, "no, 250 ml" is about the change that was saved last', async () => {
+    const s = await setup([]);
+    s.chat.mine('log 300 ml water');
+    await s.chat.answer('log 300 ml water');
+    const cut = s.chat.mine('log 500 ml water');
+    await s.f.e.commit({ id: `${cut.id}.action.0`, type: 'coach.log_water', label: 'logged 500 ml water', source: 'coach', ops: [{ op: 'create', record: { id: 'w500', kind: 'water', day: '2026-11-02', ml: 500 } as NewRecord }] });
+    expect(await s.chat.recoverPending()).toHaveLength(1);
+    s.chat.mine('no, 250 ml');
+    await s.chat.answer('no, 250 ml');
+    expect(s.f.e.all('water').map((w) => w.ml)).toEqual([300, 250]);
+  });
+
   it('Undo after you changed the same thing by hand keeps your change and says why (Codex, 13 Dec)', async () => {
     const s = await setup([say('Logged 500 ml.', [{ how: 'do', name: 'log_water', ml: 500 }])]);
     s.chat.mine('log 500 ml water');

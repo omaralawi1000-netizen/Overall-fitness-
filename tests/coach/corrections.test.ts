@@ -1,6 +1,7 @@
 /** "No, 250 ml" right after a log changes that entry. It never adds a second one (22 Dec: both Coaches added). */
 import { describe, expect, it } from 'vitest';
 import { newTalk, send, type Ask, type Talk } from '../../src/coach/send';
+import { offerLabel } from '../../src/coach/words';
 import type { ModelReply } from '../../src/coach/coach';
 import type { NewRecord } from '../../src/engine/plan';
 import { fresh, TZ } from '../engine/helpers';
@@ -264,6 +265,92 @@ describe('said plainly, so it is done at once with Undo, no button', () => {
   });
 });
 
+describe('found by the outside review of 22 December', () => {
+  const at = (entryId: string, amount: number): Do => ({ how: 'do', name: 'fix_log', entryId, amount });
+  it('"please" corrects nothing: a new glass is added', async () => {
+    const c = await chat();
+    await c.tell('log 500 ml water');
+    await c.tell('250 ml water, please');
+    expect(c.ml()).toEqual([500, 250]);
+    await c.tell('no, 300 ml please');
+    expect(c.ml()).toEqual([500, 300]);
+  });
+  it('oat milk is another food than milk: the Coach replaces it', async () => {
+    const c = await chat();
+    await c.tell('I drank 200 ml milk');
+    const milk = c.foods();
+    await c.tell('No, 150 ml of oat milk', say('Okay.'));
+    expect([c.asked(), c.foods()]).toEqual([1, milk]);
+  });
+  it('"no, 250 ml" after milk and water fits both: a button, no guess', async () => {
+    const c = await chat();
+    await c.tell('200 ml milk and 500 ml water');
+    expect([c.f.e.all('food').length, c.ml()]).toEqual([1, [500]]);
+    const r = await c.tell('No, 250 ml', say('Fixed.', [at(c.f.e.all('water')[0].id, 250)]));
+    expect(c.ml()).toEqual([500]);
+    expect(r?.offers.map((o) => o.label)).toEqual(['changed water 500 → 250 ml']);
+  });
+  it('the food he says it was not is replaced, not left as it is', async () => {
+    const c = await chat();
+    await c.tell('I had 250 ml oat milk', say('Logged.', [food('oat milk', 250, 'ml', 110)]));
+    await c.tell('No, 250 ml milk, not oat milk', say('Changed.', [{ ...food('milk', 250, 'ml', 120), replaces: c.f.e.all('food')[0].id } as Do]));
+    expect(c.foods()).toHaveLength(1);
+    expect(c.foods()[0]).toMatch(/^250 ml milk/);
+  });
+  it('"one more" after two foods shows a button; "one more egg" does not', async () => {
+    const c = await chat();
+    await c.tell('I ate 3 eggs and 2 bananas');
+    const [egg] = c.f.e.all('food');
+    const r = await c.tell('one more', say('Okay.', [{ how: 'do', name: 'fix_food', foodId: egg.id, amount: 4 }]));
+    expect([c.f.e.all('food').map((x) => x.portion.amount), r?.offers.length]).toEqual([[3, 2], 1]);
+    const d = await chat();
+    await d.tell('I ate 3 eggs and 2 bananas');
+    await d.tell('one more egg', say('Okay.', [{ how: 'do', name: 'fix_food', foodId: d.f.e.all('food')[0].id, amount: 4 }]));
+    expect(d.f.e.all('food').map((x) => x.portion.amount)).toEqual([4, 2]);
+  });
+  it("yesterday's water never changes today's", async () => {
+    const c = await chat();
+    await c.tell('log 500 ml water');
+    await c.tell('how is my week?', say('Fine.'));
+    await c.tell("change yesterday's water to 250 ml", say('Changed.', [at(c.f.e.all('water')[0].id, 250)]));
+    expect(c.ml()).toEqual([500]);
+  });
+  it('the food put in place of a wrong one keeps its meal and day', async () => {
+    const c = await chat();
+    await c.tell('Yesterday at lunch I had 100 g of blinis', say('Logged.', [food('blinis', 100, 'g', 200)]));
+    await c.tell('No, it was 100 g of toast', say('Changed.', [{ ...food('toast', 100, 'g', 250), replaces: c.f.e.all('food')[0].id } as Do]));
+    expect(c.f.e.all('food').map((x) => [x.name, x.day, x.meal])).toEqual([['toast', '2026-11-01', 'lunch']]);
+  });
+  it('a weigh-in corrected in pounds', async () => {
+    const c = await chat();
+    await c.tell('log 82.4 kg bodyweight');
+    await c.tell('how is my week?', say('Fine.'));
+    await c.tell("change today's weigh-in to 176 lb", say('Changed.', [at(c.f.e.all('bodyweight')[0].id, 79.8)]));
+    expect(c.kg()).toEqual([79.8]);
+  });
+});
+
+describe('found by Sonnet in the live run of 22 December', () => {
+  it('"one more" as the same entry made bigger', async () => {
+    const c = await chat('da');
+    await c.tell('jeg spiste 3 forårsruller', say('Logget.', [food('forårsruller', 3, 'piece', 360)]));
+    const id = c.f.e.all('food')[0].id;
+    await c.tell('og en mere, min bror gav mig sin', say('Så er det 4.', [{ how: 'do', name: 'fix_food', foodId: id, amount: 4 }]));
+    expect(c.foods()).toEqual(['4 piece forårsruller: 480']);
+    await c.tell('en mere', say('Så er det 7.', [{ how: 'do', name: 'fix_food', foodId: id, amount: 7 }]));
+    expect(c.foods()).toEqual(['4 piece forårsruller: 480']);
+  });
+  it('a change that waits on its button is never counted as done in the text, nor on the button', async () => {
+    const c = await chat('da');
+    await c.tell('jeg spiste 3 forårsruller', say('Logget.', [food('forårsruller', 3, 'piece', 360)]));
+    await c.tell('hvordan går ugen?', say('Fint.'));
+    const r = await c.tell('gør dem til fire', say('Så er det 4 forårsruller: ca. 480 kcal og 12 g protein. Du har stadig ca. 2.200 kcal tilbage i dag. Ris er en god kulhydratkilde før brydning.', [{ how: 'do', name: 'fix_food', foodId: c.f.e.all('food')[0].id, amount: 4 }]));
+    expect(c.foods()).toEqual(['3 piece forårsruller: 360']);
+    expect(r?.text).toBe('Ris er en god kulhydratkilde før brydning. Jeg har ikke ændret noget endnu. Tryk på knappen nedenfor, hvis du vil have det.');
+    expect(offerLabel(r!.offers[0].label, 'da')).toBe('Ret forårsruller 3 → 4 stk.');
+  });
+});
+
 /** wordings that broke the 13 December attempt (aven2/coach-slips-2026-12-13): the phone must leave each to the model */
 describe('the phone never answers these itself', () => {
   for (const text of ['Wait, 250 ml more', 'Wait, add 250 ml for my second glass', 'Actually, add 250 ml to that', 'Wait, I forgot my second glass of water, 250 ml',
@@ -305,7 +392,7 @@ describe('what the phone logged itself is corrected on the phone too (no AI in a
     const c = await chat();
     await c.tell('wrestling 90 minutes');
     const r = await c.tell('no, 60 minutes');
-    expect(r?.did[0].label).toBe('changed wrestling, 60 min');
+    expect(r?.did[0].label).toBe('changed wrestling, 60 min (was 90 min)');
     await c.tell('no, it was yesterday');
     await c.tell('no, it was hard');
     await c.tell('no, 45');

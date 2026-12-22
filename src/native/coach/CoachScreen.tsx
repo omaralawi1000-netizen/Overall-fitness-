@@ -20,7 +20,7 @@ import { looksLikeClaudeKey } from '../../coach/claude-web';
 import { dismissibleCheckIns } from '../../coach/check-in';
 import { feedbackFile, feedbackName } from '../../coach/feedback';
 import { looksLikeBraveKey, publicLink, siteOf } from '../../coach/search';
-import { dataCounts, greeting } from '../../coach/words';
+import { dataCounts, greeting, offerLabel } from '../../coach/words';
 import { memoryPeriod } from '../../engine/derived';
 import { dayKeyAt, deviceTz } from '../../engine/time';
 import { Glass, GlassBackdrop } from '../ui/Glass';
@@ -420,7 +420,7 @@ function Answer({ m, s, ink, fill, t, rise, canMore, canThinkDeeper, moreOn, why
       )}
       <Rise on={rise} delay={after + 60} style={st.tools}>
         {a.did.filter((d) => !d.undone).map((d) => <Pill key={d.actionId} label={t('undo')} ink={ink} onPress={() => on.undo(m, d.actionId)} />)}
-        {a.offer && !a.offer.applied && <Pill solid label={`${t('apply')}: ${a.offer.label}`} ink={ink} onPress={() => on.apply(m)} />}
+        {a.offer && !a.offer.applied && <Pill solid label={offerLabel(a.offer.label, a.lang ?? s.lang())} ink={ink} onPress={() => on.apply(m)} />}
         {canThinkDeeper && (
           <Pill solid={a.fellBack} label={t('thinkDeeper')} ink={ink} onPress={() => on.thinkDeeper(m)} />
         )}

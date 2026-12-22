@@ -39,6 +39,18 @@ export type ChatWord = keyof typeof CHAT_WORDS.en;
 /** `{name}` in a phrase replaced by its value */
 export const fill = (s: string, v: Record<string, string | number> = {}) => s.replace(/\{(\w+)\}/g, (_, n) => String(v[n] ?? ''));
 
+/** what an offered change would do, from the label it gets once done: "changed water 500 → 250 ml" is "Change water …" until he taps */
+const TO_DO: [RegExp, string][] = [
+  [/^logged /u, 'Log '], [/^changed /u, 'Change '], [/^moved /u, 'Move '], [/^skipped /u, 'Skip '], [/^started /u, 'Start '], [/^undid: /u, 'Undo: '],
+  [/^remembered /u, 'Remember '], [/^updated /u, 'Update '], [/^forgot /u, 'Forget '], [/^closed /u, 'Close '],
+  [/^loggede /u, 'Log '], [/^rettede /u, 'Ret '], [/^flyttede /u, 'Flyt '], [/^sprang over /u, 'Spring over '], [/^startede /u, 'Start '], [/^fortrød: /u, 'Fortryd: '],
+  [/^huskede /u, 'Husk '], [/^glemte /u, 'Glem '], [/^afsluttede /u, 'Afslut '],
+];
+export function offerLabel(label: string, lang: 'en' | 'da'): string {
+  const found = TO_DO.find(([re]) => re.test(label));
+  return found ? label.replace(found[0], found[1]) : `${CHAT_WORDS[lang].apply}: ${label}`;
+}
+
 /** The greeting: the time of day, and the first name in the data if there is one. */
 export function greeting(lang: 'en' | 'da', hour: number, fullName?: string) {
   const w = CHAT_WORDS[lang];

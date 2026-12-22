@@ -17,7 +17,7 @@ import { cardText, coachChat, tightCites, type Msg } from '../coach/chat';
 import { claudeAsk, looksLikeClaudeKey } from '../coach/claude-web';
 import { feedbackFile, feedbackName } from '../coach/feedback';
 import { braveSearch, looksLikeBraveKey, publicLink, siteOf } from '../coach/search';
-import { CHAT_WORDS, dataCounts, fill, greeting } from '../coach/words';
+import { CHAT_WORDS, dataCounts, fill, greeting, offerLabel } from '../coach/words';
 import { newId } from '../engine/util';
 
 // ── storage (a2: only, every read and write guarded) ──
@@ -145,7 +145,7 @@ function drawCo(m: Msg, anim = true) {
   el.innerHTML = `<div class="card"><div class="txt">${isFresh ? words2(cardText(m)) : cites(esc(cardText(m)))}</div>${did}${src}${a.more ? `<div class="more">${esc(a.more)}</div>` : ''}</div>
     <div class="tools">
       ${a.did.filter((d) => !d.undone).map((d) => `<button class="tbtn" data-undo="${esc(d.actionId)}">${t('undo')}</button>`).join('')}
-      ${a.offer && !a.offer.applied ? `<button class="tbtn solid" data-apply>${t('apply')}: ${esc(a.offer.label)}</button>` : ''}
+      ${a.offer && !a.offer.applied ? `<button class="tbtn solid" data-apply>${esc(offerLabel(a.offer.label, a.lang ?? LANG))}</button>` : ''}
       ${chat.canMore(m.id) ? `<button class="tbtn" data-more>${t('more')}</button>` : ''}
       <span class="th"><button class="thumb" data-thumb="up" aria-label="${t('good')}" aria-pressed="${a.thumb === 'up'}">${ICON.thumb}</button>
       <button class="thumb dn" data-thumb="down" aria-label="${t('bad')}" aria-pressed="${a.thumb === 'down'}">${ICON.thumb}</button></span>

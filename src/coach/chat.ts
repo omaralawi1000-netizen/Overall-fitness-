@@ -356,7 +356,7 @@ export function coachChat(o: ChatOptions) {
         const a = card(id);
         if (!a || !last || last.id !== id || a.more) return { ok: false as const, error: '' };
         const x = await more(talk, last.answer, {
-          ask: o.ask, lang: o.lang(),
+          ask: o.ask, lang: last.answer.lang ?? o.lang(),
           current: { engine: o.engine(), now: now(), tz: o.tz() },
         });
         spend(x.usd, 0);
@@ -453,6 +453,14 @@ export function coachChat(o: ChatOptions) {
           };
           msgs.push(rec);
           added.push(rec);
+          // "no, 250 ml" is about this change now, not the one before it
+          if (talk.repliedTo !== interrupted.id) {
+            talk.convo = [...talk.convo, { role: 'person', text: interrupted.text }, { role: 'coach', text: did.map((d) => d.label).join('; ') }];
+            talk.pending = [];
+            talk.lastDid = matches.filter((a) => did.some((d) => d.actionId === a.id)).map((a) => a.type.replace(/^coach\./u, '') as Proposal['name']);
+            talk.lastActions = did.map((d) => d.actionId);
+            delete talk.askedAmount;
+          }
         }
       }
       // 2. Offer whose Apply committed to DB right before the screen closed

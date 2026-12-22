@@ -293,11 +293,18 @@ export function unbackedClaims(say: string, did: Proposal['name'][]): string[] {
   return CLAIMS.filter(([re, kinds]) => re.test(say.replace(/\b(also|additionally|også)\s+/giu, '')) && !kinds.some((k) => did.includes(k))).map(([re]) => say.replace(/\b(also|additionally|også)\s+/giu, '').match(re)![0].trim());
 }
 
+/** between two sentences on a line; "ca. 480 kcal" is one */
+const NEXT_SENTENCE = /(?<=[.!?…])(?<!(?<!\p{L})(?:ca|dvs|f\.eks|bl\.a|approx|e\.g|i\.e|vs)\.)[ \t]+/iu;
 /** the answer without its sentences that claim a change nothing backs; paragraphs are cut apart first, so a claim in its own
  * paragraph never takes the backed text above it along (Codex round 49) */
 const withoutClaims = (say: string, did: Proposal['name'][]): string =>
-  say.split(/\n+/).map((line) => line.split(/(?<=[.!?…])[ \t]+/u).filter((x) => !unbackedClaims(x, did).length && !unbackedClaims(`. ${x}`, did).length).join(' ').trim())
+  say.split(/\n+/).map((line) => line.split(NEXT_SENTENCE).filter((x) => !unbackedClaims(x, did).length && !unbackedClaims(`. ${x}`, did).length).join(' ').trim())
     .filter(Boolean).join('\n\n').trim();
+
+/** a total counted as if the change had happened: "Så er det 4: ca. 400 kcal", "You have 2,200 kcal left", "That brings you to 750 ml" */
+const TALLY = /(?<!\p{L})(?:total|left|remaining|brings|makes|altogether|in all|so far|now|you(?:['’]re| are) at|tilbage|i alt|samlet|så er det|det giver|giver det|nu|hidtil|indtil nu|du er på)(?!\p{L})/iu;
+const withoutTally = (say: string): string =>
+  say.split(/\n+/).map((line) => line.split(NEXT_SENTENCE).filter((x) => !(TALLY.test(x) && /\d/u.test(x))).join(' ').trim()).filter(Boolean).join('\n\n');
 
 /**
  * The unit of a correction whose whole message is the amount ("it was 150 g", "actually 300 ml", "nej, 2 dl"). Only then:
@@ -424,6 +431,8 @@ export async function finishTurn(e: Engine, reply: ModelReply, ctx: { requestRec
   const last = justLogged(e, ctx.lastActions);
   // a "do" dropped with no button in its place: the answer must not say it happened
   let dropped = false;
+  /** a change he may have meant now waits on its button: the text can't count it in yet */
+  let waiting = false;
   const offerOf = (c: Extract<Checked, { ok: true }>): Offer => ({ id: newId(), label: c.label, proposal: c.proposal, ...(c.targetScope ? { targetScope: c.targetScope } : {}), ...(c.foodRev !== undefined ? { foodRev: c.foodRev } : {}), ...(c.planScope ? { planScope: c.planScope } : {}), ...(c.memoryRev !== undefined ? { memoryRev: c.memoryRev } : {}), ...(c.workoutScope ? { workoutScope: c.workoutScope } : {}), ...(c.checkInPermission ? { checkInPermission: c.checkInPermission } : {}) });
   // the person said yes to an Apply button from the last turn in words: that exact change is what they agreed to (Codex, PR #81)
   const accepted = !ctx.untrusted && ACCEPT.test(ctx.personText) ? (ctx.pending ?? []) : [];
@@ -544,7 +553,8 @@ export async function finishTurn(e: Engine, reply: ModelReply, ctx: { requestRec
     const open = plain === 'mismatch' || plain === 'preview';
     const fix = agreed || amountAnswer || local ? undefined : fixScope(proposal, last, ctx.personText, records, ctx.sheet.now.day);
     const more = open && moreOf(proposal, last, ctx.personText);
-    const scope = (open ? fix : undefined) ?? (more ? 'allow' : !agreed && !amountAnswer && !local && maybeTwice(proposal, last, ctx.personText) ? 'preview' : plain);
+    // the id a fix names is judged by fixScope alone: it also knows the day he said
+    const scope = (open || proposal.name === 'fix_log' ? fix : undefined) ?? (more ? 'allow' : !agreed && !amountAnswer && !local && maybeTwice(proposal, last, ctx.personText) ? 'preview' : plain);
     if (scope === 'ambiguous-food' || scope === 'recipe-mismatch' || scope === 'unclear-portion') {
       refused.push(scope); failed.push({ name: proposal.name, reason: scope }); continue;
     }
@@ -574,6 +584,7 @@ export async function finishTurn(e: Engine, reply: ModelReply, ctx: { requestRec
       else { refused.push(r.failed); failed.push({ name: proposal.name, reason: r.failed }); }
     } else if (offers.length < 1) {
       offers.push(offerOf(c));
+      if (how === 'do') waiting = true;
     }
     else refused.push('more than one offer: kept the first');
   }
@@ -585,11 +596,11 @@ export async function finishTurn(e: Engine, reply: ModelReply, ctx: { requestRec
   const sentences = text.split(/(?<=[.!?])\s+|\n+/u);
   const personalClaim = sentences.some((part) => /^(?:I\b|jeg har\b|har jeg\b)/iu.test(part.trim()) && unbackedClaims(part, completed).length);
   if (failed.length) text = couldNot(failed, did.length > 0, ctx.lang);
-  else if (unbackedClaims(text, completed).length && (personalClaim || dropped || offers.length || accepts(ctx.personText) ||
+  else if (waiting || unbackedClaims(text, completed).length && (personalClaim || dropped || offers.length || accepts(ctx.personText) ||
       sentences.some((part) => /\b(?:now|lige nu)\b/iu.test(part) && unbackedClaims(part, completed).length) ||
       CLAIMS.some(([re, kinds]) => re.test(text) && kinds.some((kind) => asksFor(kind, ctx.personText))))) {
     // Keep useful coaching sentences when the model also claims an unverified write.
-    const advice = withoutClaims(text, completed);
+    const advice = withoutClaims(waiting ? withoutTally(text) : text, completed);
     let receipt = offers.length
       ? OFFER_LINES[da ? 'da' : 'en'][did.length ? 'rest' : 'one']
       : did.length ? '' : (da ? 'Jeg har ikke gemt nogen ændring.' : "I haven't saved a change.");
