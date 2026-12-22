@@ -15,6 +15,16 @@ Problems found:
 - Gemini: set and working (checked 27 Oct after Omar switched the environment). There is no GEMINI_API_KEY variable; the environment injects the key as the x-goog-api-key header on requests to generativelanguage.googleapis.com, so send requests without a key. A test call to gemini-3.8-flash answered. Note: gemini-2.5-flash now returns 404 ("no longer available to new users"), so use gemini-3.8-flash.
 - Downloading release assets: `gh release download` fails (GraphQL is blocked in cloud sessions). Use the REST API: `gh api -H "Accept: application/octet-stream" repos/omaralawi1000-netizen/Overall-fitness-/releases/assets/<id>`.
 
+## Session: the numbers behind sleep and recovery (22 Dec 2026, night; Opus 5.6; branch claude/project-thread-brd6wj)
+- Built `src/health/` with tests, no screens: last night, normal, week and sleep score; heart rate asleep; steps; what stands
+  out today; rest since each muscle was trained; whether short sleep shows in the lifts. Rules and studies: `docs/health.md`.
+- Decided (Claude): no readiness score, the data cannot carry one. `Sleep` records got `stageList` and `avgHr`. Training comes from
+  `readTraining` (`src/progress/read.ts`).
+- Run twice on his real backups on the PC (morning): the wrong answers from old data are fixed, results in `docs/health.md` "Honest limits".
+- A night the person types is a guess (the watch's record replaces it) or a correction (it stays): `typedAs`, `docs/health.md`.
+- Not yet: the watch sync has to save the two new fields.
+- Next: the health design draws on these; then the screens and the sync call them.
+
 ## Session: routines and the week, the logic (22 Dec 2026; Opus 5.6)
 - Omar: "think of anything we still need for the app". This is the logic under routines and the week, with no screens:
   making, copying, changing and deleting routines and own exercises; "only today" or "every time"; moving, swapping,
