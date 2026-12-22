@@ -128,8 +128,13 @@ async function recordLine(e: Engine, line: JournalLine, o: { tz: string; dayStar
   const id = lineActionId(line);
   const source = SURFACE_SOURCE[line.source];
   try {
-    // the Undo of a Done that changed nothing here (he had ticked the set in the app too) takes nothing back either
-    if (line.effect.undid === 'set.done' && !(await e.storedChange(lineActionId({ workoutId: line.workoutId, seq: line.effect.undoes! })))) return { quiet: true };
+    // an Undo takes back only the Done it was for: not one typed in the app before it (that Done changed nothing here), nor
+    // one ticked anew after it
+    if (line.effect.undid === 'set.done') {
+      const was = await e.storedChange(lineActionId({ workoutId: line.workoutId, seq: line.effect.undoes! }));
+      const at = (r: unknown) => (r as { done?: SetDone } | undefined)?.done?.at;
+      if (at(was?.action.changes.find((c) => c.id === line.effect.setId)?.after) !== at(e.get(line.effect.setId!))) return { quiet: true };
+    }
     // Worked out inside the write, from what is saved: never from the screen's copy, which can show a change still
     // being saved (and maybe failing) as if it were in history. Only this workout's records are read (toOps needs no
     // other), so recording a line costs the same with two months of history or ten years.

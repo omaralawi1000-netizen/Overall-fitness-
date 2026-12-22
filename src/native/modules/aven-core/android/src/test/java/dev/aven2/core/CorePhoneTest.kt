@@ -258,6 +258,16 @@ class CorePhoneTest {
     s.destroy()
   }
 
+  @Test fun `an alert left behind by a kill goes on the next way back in, one that still counts stays`() {
+    adopt(); val s = service(); tap(shown()!!, "Done"); alarm()
+    val left = alert()!!
+    Core.repair(app, "app"); settle(); assertNotNull(alert())
+    tap(shown()!!, "Done"); assertNull(alert())
+    notifications.notify(Surfaces.ALERT, left) // killed before it was taken away
+    Core.repair(app, "app"); settle(); assertNull(alert())
+    s.destroy()
+  }
+
   @Test fun `in Aven, no notification over the screen`() {
     adopt(); val s = service(); tap(shown()!!, "Done")
     inAven(true); alarm()

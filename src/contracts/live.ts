@@ -141,7 +141,7 @@ export function liveSync(e: Engine, port: CorePort, o: LiveOptions) {
       // nothing else up. Its lines are kept.
       if (openWorkout(e.allRecords())?.id === workoutId) ok = false;
     }
-    h.lines = [];
+    h.lines = h.lines.filter((l) => l.seq > done[l.workoutId].through); // what is stuck is tried again the next time
     return ok;
   }
 
