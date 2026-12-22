@@ -499,8 +499,15 @@ that came after it (20:49; his words and the scores in `taste-log.md`). What the
 - Nothing is shown twice on the first screen, and every number says what it means in a few words ("Usually 56 after wrestling"). A number that is still
   growing is held against the same time of day ("Usually 2900 by now"), never against a whole day.
 - The week is two rows: how he slept, what he trained. A night without data says "No record".
-- Tapping a widget opens a full screen, not a pop-up: the big number in the place, a short message, one picture, one insight, at most one button.
-  Later the widget grows into that screen without a cut ("seamless"); no motion before his yes to the layout.
+- Tapping a widget opens a full screen, not a pop-up. Later the widget grows into that screen without a cut ("seamless"); no motion before his yes to the layout.
+
+**Inside a widget** (`aven2/health-inside-2026-12-22/`; he found the big place there "a lot of wasted space", 21:06; the strip is Claude's pick, open)
+- A thin strip of the place (to 140 of 892) with the title, then the number on the glass, the Coach's short message, the first picture. Swiping up slides the place
+  away. Tall land stands lower in the strip, so the title reads against sky.
+- Order: today or last night, then the insight that explains the message, then the longer view, then rows that open more ("All nights"). At most three charts a page;
+  what hasn't changed is one row with its number, not a chart.
+- Every page ties health to training once: sleep to the lifts, heart to wrestling and lifting, weight to strength, cardio to easy and hard.
+- "Fitness" is called "Cardio" on the widget and the page. At most one floating button: Remind me, Log, Add; none on Heart and Steps.
 
 **The overview**
 - **Last night's sleep stands in the place** ("7 40, min asleep last night"); a tap opens Sleep. No night recorded: the number the Coach talks about

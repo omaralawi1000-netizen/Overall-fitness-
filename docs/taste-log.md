@@ -75,7 +75,14 @@ Asked whether design threads should keep using it, Omar said: "No, delete that."
 
 ## Entries
 
-### 22 Dec 2026: Health, fourth round, the last one polished (still pictures): SENT 21:00, NO VERDICT YET
+### 22 Dec 2026: Health, the pages behind the widgets with a thin strip (still pictures): SENT 21:09 AND 21:15, NO VERDICT YET
+Asked for in the entry below. Cardio drawn three ways: the big place as before, a thin strip of it, no wallpaper. Then all five pages with the strip, each opened and swiped up. "Fitness" is called "Cardio", his word. Files: `aven2/health-inside-2026-12-22/`. Rules: `docs/DESIGN.md` 10.1.
+The strip is Claude's and GPT's pick (blind, both orders: 33 and 34 of 40, no wallpaper 32 and 32, the big place 27 and 31), not his yes yet. Weakest: Steps (5 before a chart was taken out), and calm (6).
+
+### 22 Dec 2026: Health, fourth round, the last one polished (still pictures): "REALLY, IT LOOKS GOOD", TOO MUCH WASTED SPACE INSIDE
+**His words, 21:06, on the full screens:** "Do you think that looks good, or should we have, it full screen with, the wallpaper not showing? ... It doesn't really look that bad. It's just there's a lot of wasted space ... Or, I mean, really, it looks good. But can you swipe up when you also to get more information? For example, you click on the [cardio] and then swipe up. Can you do that? And what do you think this needs also?" He also asked for Gemini Neon's and Codex's opinion at extra high.
+Reading: the main Health screen stands. Inside a widget he is there to read, so the space goes to the insights.
+Sent 21:00.
 The second round's layout, kept: the number in the place, the Coach's words, four widgets, the week, one floating bar. New: a small picture in every widget, a week you can read without a legend (sleep and training, day by day), and a full screen behind every widget with a short message and one insight. Files: `aven2/health-polished-2026-12-22/`. Rules: `docs/DESIGN.md` 10.1.
 GPT Astra, blind, two orders: 8.2 and 8.2, the version he liked better 7.6 and 7.7. A little less calm than before. Weakest: the bedtime bar covers most of the week until he swipes up.
 
