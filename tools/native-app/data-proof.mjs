@@ -444,14 +444,19 @@ function find(w, sec = 20) {
   }
 }
 let screenH = 2400, screenW = 1080;
-/** Tap it by its name. `scroll`: swipe the page up until it is there and clear of the bars at the bottom. `by`: which of several. */
-function tap(w, { sec = 20, scroll = false, by = pick } = {}) {
-  let hit = scroll ? by(nodes(), w) : find(w, sec);
-  for (let i = 0; scroll && i < 14 && !(hit && hit.y > 200 && hit.y < screenH * 0.8); i++) {
+/** Swipe the page up until it is there and clear of the bars at the bottom. */
+function scrollTo(w, by = pick) {
+  let hit = by(nodes(), w);
+  for (let i = 0; i < 14 && !(hit && hit.y > 200 && hit.y < screenH * 0.8); i++) {
     sh(`input swipe ${screenW >> 1} ${Math.round(screenH * 0.7)} ${screenW >> 1} ${Math.round(screenH * 0.42)} 500`);
     sleep(900);
     hit = by(nodes(), w);
   }
+  return hit;
+}
+/** Tap it by its name. `scroll`: swipe the page up until it is there and clear of the bars at the bottom. `by`: which of several. */
+function tap(w, { sec = 20, scroll = false, by = pick } = {}) {
+  const hit = scroll ? scrollTo(w, by) : find(w, sec);
   if (!hit) throw new Error(`"${w}" is not on the screen. It shows: ${words().slice(0, 40).join(' | ')}`);
   console.log(`      ${new Date().toISOString().slice(11, 19)} tap ${w}`); // the last one before a dead emulator is the place to look
   sh(`input tap ${hit.x} ${hit.y}`);
@@ -698,7 +703,7 @@ function thursday() {
     tap('Add food');
     type('300 g boiled potatoes and 180 g salmon');
     tap('Log all 2');
-    const row = find(/^Salmon/, 15);
+    const row = scrollTo(/^Salmon/); // dinner is below the day's other meals
     picture('5-dinner');
     return { ok: !!row, detail: words().slice(0, 40) };
   });
@@ -710,8 +715,10 @@ function thursday() {
     // the ruler under the number: dragged, held still, let go, and read again
     for (let i = 0; i < 6 && Number(dial().text) !== 150; i++) {
       const d = dial(), y = d.y + Math.round(80 * density), left = Number(d.text) - 150;
-      const dx = Math.max(-380, Math.min(380, Math.round((left / 5) * RULER_GAP * density)));
-      sh(`input motionevent DOWN 540 ${y}; input motionevent MOVE ${540 + (dx >> 1)} ${y}; input motionevent MOVE ${540 + dx} ${y}; sleep 0.4; input motionevent MOVE ${540 + dx} ${y}; input motionevent UP ${540 + dx} ${y}`);
+      // the ruler starts counting where the first move ends, so that one is only a nudge
+      const nudge = Math.round(Math.sign(left) * 8 * density);
+      const dx = nudge + Math.max(-380, Math.min(380, Math.round((left / 5) * RULER_GAP * density)));
+      sh(`input motionevent DOWN 540 ${y}; input motionevent MOVE ${540 + nudge} ${y}; input motionevent MOVE ${540 + dx} ${y}; sleep 0.4; input motionevent MOVE ${540 + dx} ${y}; input motionevent UP ${540 + dx} ${y}`);
       sleep(1500);
     }
     const now = Number(dial().text);
