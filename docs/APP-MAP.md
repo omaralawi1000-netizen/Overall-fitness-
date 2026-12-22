@@ -140,7 +140,7 @@ So the Coach is not one more screen on this map. Every screen below lists what i
 - Steps have no page. They show where they explain the weight, and in that list.
 - No readiness or "how rested" score.
 - No record of last night: the screen says so and offers "Add last night yourself". The watch's record replaces that guess if it comes later.
-- To hold when it's built: Home's sleep number lands on Night, and Weigh in from You lands on Weight. The weekly review opens sleep and weight for that same week. Old weigh-ins and nights can still be fixed, and waist, photos and the watch's connection keep a place.
+- How the rest of the app hangs on it (jumps in, the weekly review, fixing old records, waist and photos, the watch, no watch): the same section 10.1, one place for those rules. The waist and photo pages aren't designed yet.
 
 - **Health** (tab). How rested you are and why, on one page. The button adds your weight, and goes once you’ve done it today.
   - Leaves by itself: A row with no source doesn’t show. No number at all until there are 7 nights to compare with.
