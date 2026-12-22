@@ -99,7 +99,7 @@ describe('recording the journal into history', () => {
   it('a line this app cannot read stops its workout there: the line after it is neither recorded nor marked', () => {
     const lines = workout();
     const other = { ...lines[3], workoutId: 'w2', seq: 1 };
-    const newer = { ...lines[2], format: 2 };
+    const newer = { ...lines[2], format: 3 };
     expect(readUnrecorded([newer, lines[3], other], readLine)).toEqual({ lines: [other], unreadable: 1 });
     expect(readUnrecorded([lines[2], { broken: true }, other], readLine)).toEqual({ lines: [], unreadable: 1 });
     expect(readUnrecorded([{ workoutId: 'w1' }, lines[3], other], readLine)).toEqual({ lines: [other], unreadable: 1 });

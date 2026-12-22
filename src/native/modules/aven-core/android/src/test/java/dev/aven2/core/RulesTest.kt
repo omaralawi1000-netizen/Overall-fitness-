@@ -21,7 +21,8 @@ class RulesTest {
     fun handle(request: Any?): JSONObject {
       val id = (request as? JSONObject)?.opt("requestId") as? String
       if (id != null) answers[id]?.let { return it }
-      val d = Rules.decide(state, request)
+      val workoutId = (request as? JSONObject)?.opt("workoutId")
+      val d = Rules.decide(state, request, lines.filter { it.getString("workoutId") == workoutId }.maxOfOrNull { it.getLong("seq") } ?: 0L)
       val a = Rules.answer(d, state)
       // the detail is for people, not part of the contract; kept aside for failure messages
       lastDetail = a.remove("detail") as? String
@@ -73,18 +74,19 @@ class RulesTest {
         if (x.has("rev")) assertEquals(at, x.getLong("rev"), s.getLong("rev"))
         if (x.has("seq")) assertEquals(at, x.getLong("seq"), a.getLong("seq"))
         if (x.has("next")) {
-          val sets = s.getJSONArray("sets")
-          val next = (0 until sets.length()).map { sets.getJSONObject(it) }.firstOrNull { !it.has("done") }?.getString("id")
+          val next = Rules.nextSet(Rules.setsOf(s))?.getString("id")
           assertEquals(at, x.opt("next").takeUnless { it == JSONObject.NULL }, next)
         }
         if (x.has("rest")) {
           if (x.isNull("rest")) assertTrue(at, s.isNull("rest"))
           else assertTrue(at, matches(tree(x.get("rest")), tree(s.get("rest"))))
         }
+        if (x.has("paused")) assertEquals(at, x.getBoolean("paused"), s.has("paused"))
         if (x.has("finished")) assertEquals(at, x.getBoolean("finished"), s.getString("status") == "finished")
         val line = if (core.lines.size > before) core.lines.last() else null
         val effect = line?.getJSONObject("effect")
         if (x.has("logged")) assertTrue(at, matches(tree(x.get("logged")), tree(effect?.opt("logged"))))
+        if (x.has("shift")) assertEquals(at, tree(x.get("shift")), tree(effect?.opt("shiftMs")))
         if (x.has("arm")) assertEquals(at, x.opt("arm").takeUnless { it == JSONObject.NULL }, effect?.optJSONObject("arm")?.getString("ticket"))
         if (x.has("cancel")) assertEquals(at, x.opt("cancel").takeUnless { it == JSONObject.NULL }, effect?.opt("cancel") as? String)
       }
