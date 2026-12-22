@@ -1,7 +1,7 @@
 # The Train screen
 
-Drawn 22 Dec 2026. **One screen that joins the three layouts was sent to Omar at 17:43 and again, improved, at 19:00; no yes yet.** No app code and no motion before his yes.
-Pictures, figures and source: shared folder `aven2/train-layouts-2026-12-22/joined/` (README there); the three first layouts are one folder up. Shared parts: `aven2/you-normal-2026-12-22/kit/`.
+Drawn 22 Dec 2026. **The third round, with the week as one strip of glass, was sent to Omar at 20:38; no yes yet.** No app code and no motion before his yes.
+Pictures and source: shared folder `aven2/train-layouts-2026-12-22/strip/` (README there). The round before it and the figures: `joined/` beside it; the three first layouts are one folder up. Shared parts: `aven2/you-normal-2026-12-22/kit/`.
 
 ## Why it changed
 The first sketch (22 Dec, night) showed one giant word over the live place and hid the rest behind swipes. His words: "the training screen, it's too minimal ...
@@ -15,7 +15,26 @@ Too minimal and too unique ... put the things in front of you ... A normal perso
 - Sources: App Store listings of Hevy, Strong, Fitbod, Boostcamp, MacroFactor Workouts, Ladder, Alpha Progression, Nike Training Club; help.macrofactorapp.com
   (articles 276, 288, 322); hevyapp.com/features/gym-routines; help.fitbod.me (editing workouts); boostcamp.app/compare/workout-tracking.
 
-## The joined screen (22 Dec, second round 19:00)
+## The screen now: third round (22 Dec, 20:38)
+His words: "it has to be good information and not just clutter" (20:28); "my week ... doesn't really look that good ... the right information you need, and not too much but not too little,
+and you can always scroll to see more ... it's in pop-ups if there is more" (20:30); "if you think they should go, you have a better vision in mind, do it" (20:32, about the columns).
+
+- **Rule: every piece answers one question, once.** Top: what do I do now. One scroll down: am I getting stronger, and what needs more. Everything else opens from something with a name.
+- **The week is one strip of frosted glass floating in the place:** seven figures with the day under them. Dark circle (white at night) = today, blue with a tick = logged, grey = to come, dashed "?" = not logged, a dot = before he started.
+  Two trainings = two figures in one longer pill. The names of the workouts and the minutes are in the pop-up.
+- **Tap a day:** the dark circle moves to it, the word Today stays bold, and a card opens under the strip: name, day, time, exercises with weights, "Move to another day" and "Change". Wrestling shows last time and what to do before.
+- **Tap an exercise:** target, one sentence on why the weight goes up, rest between sets, change since October, "How to do it" and "Swap".
+- **Strength:** one sentence ("Bench press is up 7.5 kg since October") and its line; tap for all main lifts.
+- **Muscles:** one sentence that matches the picture ("Upper body is done, legs and core to go"): solid blue = done, pale = to go. Beside it only what is behind and when it comes next. Tap for sets per muscle.
+- **Moved:** the month to History, the saved workouts to "Your workouts" and Other, last time's reps to the exercise, minutes and names of days to the day.
+- **Cut:** "Today's plan", the set total, "Push 60 min" while scrolled, rows that repeated the week.
+- **Pop-ups** are one frosted card, 12 px from the edges, over the same page out of focus. The page never moves behind it.
+- **Checked:** 13 places by day and by night, rain, snow, fog; text on the page and bars never under 4.5 to 1. Rest, wrestling, two trainings, done, not logged, first day.
+- **Scores:** GPT Astra blind. The strip against the columns and against cleaner columns, three orders: first every time (beauty 9 against 7 and 5 to 6).
+  The whole screen against the second round, both orders: 9 for beauty, calm, information and clarity, against 8, 6, 8 and 7. After that the muscle sentence, the picked day and the bench text were changed on its advice, not scored again. Claude 9.
+- **Weakest:** a day shows only a figure, so the name takes a tap. GPT wants short names under the days; left out because seven more words bring the clutter back. Never on a phone, no motion.
+
+## The second round (19:00): the week as columns
 His words on the three layouts, 14:54: "I like this actually. It's not bad", but "a little more unique or creative ... maybe some icons", the overview "a scroll away", the week "implemented in a better way".
 14:58: "The week can look much better ... fitness icons ... in a very good way".
 
