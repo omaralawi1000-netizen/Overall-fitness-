@@ -1,7 +1,7 @@
 # The Train screen
 
-Drawn 22 Dec 2026. **The third round, with the week as one strip of glass, was sent to Omar at 20:38; no yes yet.** No app code and no motion before his yes.
-Pictures and source: shared folder `aven2/train-layouts-2026-12-22/strip/` (README there). The round before it and the figures: `joined/` beside it; the three first layouts are one folder up. Shared parts: `aven2/you-normal-2026-12-22/kit/`.
+Drawn 22 Dec 2026. **The fourth round, fuller, was sent to Omar at 20:48; no yes yet.** No app code and no motion before his yes.
+Pictures and source: shared folder `aven2/train-layouts-2026-12-22/fuller/` (README there). Beside it `strip/` (third round) and `joined/` (second round and the figures); the three first layouts are one folder up. Shared parts: `aven2/you-normal-2026-12-22/kit/`.
 
 ## Why it changed
 The first sketch (22 Dec, night) showed one giant word over the live place and hid the rest behind swipes. His words: "the training screen, it's too minimal ...
@@ -15,7 +15,22 @@ Too minimal and too unique ... put the things in front of you ... A normal perso
 - Sources: App Store listings of Hevy, Strong, Fitbod, Boostcamp, MacroFactor Workouts, Ladder, Alpha Progression, Nike Training Club; help.macrofactorapp.com
   (articles 276, 288, 322); hevyapp.com/features/gym-routines; help.fitbod.me (editing workouts); boostcamp.app/compare/workout-tracking.
 
-## The screen now: third round (22 Dec, 20:38)
+## The screen now: fourth round (22 Dec, 20:48)
+His words on the third round, 20:42: "No, not really. This is maybe too minimal. But I like that, when you click on a workout, it expands seamlessly ... It's really not bad. But when I scroll down, maybe it's a little too minimal."
+Measured against Food, which he is happy with: Food shows numbers with bars, rows that say something, and two or three full blocks per screen. The third round had one line, one body and two links.
+
+- **The week** stays a strip of glass in the place, but every day has a circle, its day and its workout's name. Only today (or the day he tapped) is filled; a logged day is pale blue with a tick.
+- **Three numbers under it,** like Food's: Lifting 0 of 4, Wrestling 1 of 2, This week 1.5 of 7 h, each with a bar. A day not logged makes the numbers it touches "?" instead of zero. Hidden on a friend's first day.
+- **Exercises** say what he did last time again ("3 sets, last time 10, 9, 8"); the target is on the right.
+- **One scroll down:** Strength (today's main lift large with its line, the other three as numbers) and Muscles (the body, and all six with sets and a bar).
+- **Two scrolls down:** the last 8 weeks (solid = lifting, lighter = wrestling, pale = to come, dashed = not logged), History as his last three sessions, and his workouts. The month opens from History.
+- **Pop-ups** as in the third round; he likes that a workout opens out of the day he taps. That movement is for the moving version.
+- **Scores:** GPT Astra blind, Food beside it, both orders: picked over the second and third round both times. Right amount of information 8.5 to 9 (third 7 to 7.5, second 5 to 6), beauty 8 to 8.5 (third 9), calm 7.5 to 8 (third 9), belongs with Food 9.
+  For the week alone, both orders: strip plus numbers first, the week inside the page second, strip without numbers third. Claude 8.8.
+- **Weakest:** more to read, so a little less calm than the third. GPT would drop last time's reps and show only the muscles that are behind. Kept, because he just called less "too minimal". Never on a phone, no motion.
+- **Checked:** 13 places with rain, snow and fog, by day and at night in eight of them; text on the page and bars never under 4.5 to 1. Rest, wrestling, two trainings, done, not logged, first day.
+
+## The third round (20:38): too thin
 His words: "it has to be good information and not just clutter" (20:28); "my week ... doesn't really look that good ... the right information you need, and not too much but not too little,
 and you can always scroll to see more ... it's in pop-ups if there is more" (20:30); "if you think they should go, you have a better vision in mind, do it" (20:32, about the columns).
 

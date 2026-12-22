@@ -69,12 +69,18 @@ Asked whether design threads should keep using it, Omar said: "No, delete that."
 
 ## Entries
 
+### 22 Dec 2026 · Train: the glass strip is "maybe too minimal", the workout that opens is liked
+On the third round, 20:42: "No, not really. This is maybe too minimal. But I like that, when you click on a workout, it expands seamlessly. But we're not working on animations right now. I mean, it's not bad. It's really not bad.
+But when I scroll down, maybe it's a little too minimal. What do you think yourself?"
+- **Reading:** the look is right, the amount is not. Calm scores high with a judge and still says too little to him. Food is the measure for how much belongs on a screen.
+- **Next:** names and three numbers for the week, a fuller scroll, sent 20:48 (Claude 8.8, GPT picked it blind both times): `docs/train-screen.md`. His answer is open.
+
 ### 22 Dec 2026 · Train: the week as columns didn't look good; good information, not clutter
 20:28: "you also have to be logical and make sense ... it has to be good information and not just clutter." 20:30: "my week, it doesn't really, I don't know what to say about it. It doesn't really look that good.
 Do you have a better thing in mind that would look very good and, doesn't look cluttered ... there's the right information you need, and not too much but not too little, and you can always scroll to see more ... And it's in pop-ups if there is more".
 When Claude wrote that the columns go: "I didn't say they have to go. I already told you." Then 20:32: "if you think they should go, you have a better vision in mind, do it."
 - **Reading:** three layers: what you need now, a scroll for how it is going, a pop-up for the details. Never put a decision in his mouth.
-- **Next:** the week as one strip of glass with seven figures, sent 20:38 (Claude 9, GPT 9 blind against 6 to 8 for the round before): `docs/train-screen.md`. His answer is open.
+- **Next:** the week as one strip of glass with seven figures, sent 20:38 (Claude 9, GPT 9 blind against 6 to 8 for the round before): `docs/train-screen.md`. His answer is in the entry above.
 
 ### 22 Dec 2026 · The training figures: he likes them, wants them even better
 Asked if You may use Train's drawn figures, 20:10: "Yes, figures like train, they look good, but I'm just asking. I mean, if they're in the app, I'm completely fine with that. They look good.
