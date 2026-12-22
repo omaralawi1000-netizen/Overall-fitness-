@@ -47,7 +47,8 @@ export interface Workout {
   kilos: Count;
   /** ticked working sets with no kilos to count by nature: bodyweight, assisted, timed. "0 kg" alone would mislead. */
   unloadedSets: number;
-  /** planned working sets left unticked */
+  /** planned working sets ticked, and left unticked */
+  setsPlannedDone: number;
   setsLeft: number;
 }
 
@@ -98,7 +99,7 @@ function readWorkouts(records: AnyRecord[], dayStart: number, info: (id: string)
       id: s.id, name: s.name, day: sessionDay(s, dayStart), at: s.startedAt ?? s.endedAt ?? s.at,
       ...(s.routineId ? { routineId: s.routineId } : {}), ...(s.plannedDay ? { plannedDay: s.plannedDay } : {}),
       minutes: count(Math.round(sec / 60), sec > 0 && (s.startedAt === undefined || sec <= LEFT_RUNNING_SEC) ? 'whole' : 'unknown'),
-      lifts: [], blank: [], sets: count(0, 'unknown'), kilos: count(0, 'unknown'), unloadedSets: 0, setsLeft: 0,
+      lifts: [], blank: [], sets: count(0, 'unknown'), kilos: count(0, 'unknown'), unloadedSets: 0, setsPlannedDone: 0, setsLeft: 0,
     };
     let working = 0, kilos = 0, ticked = 0, missing = false;
     const lifts = new Map<string, LiftEntry>();
@@ -115,6 +116,7 @@ function readWorkouts(records: AnyRecord[], dayStart: number, info: (id: string)
         if (logType !== 'assisted') kilos += (kg ?? 0) * (reps ?? 0);
         if (!countable(x)) continue;
         working++;
+        if (x.planned) w.setsPlannedDone++;
         const entry = lifts.get(slot.exerciseId) ?? { exerciseId: slot.exerciseId, workout: w, sets: [] };
         entry.sets.push({ ...x.done, id: x.id });
         lifts.set(slot.exerciseId, entry);
@@ -124,7 +126,8 @@ function readWorkouts(records: AnyRecord[], dayStart: number, info: (id: string)
     const trust: Trust = !ticked ? 'unknown' : w.blank.length ? 'atLeast' : 'whole';
     w.lifts = [...lifts.values()];
     w.sets = count(working, trust);
-    w.kilos = count(kilos, trust === 'whole' && missing ? 'atLeast' : trust);
+    // weights left out of every set are not "at least 0 kg"
+    w.kilos = count(kilos, !missing ? trust : kilos ? 'atLeast' : 'unknown');
     return w;
   }).sort((a, b) => a.day.localeCompare(b.day) || a.at - b.at || a.id.localeCompare(b.id));
 }
@@ -149,7 +152,7 @@ function readPractices(records: AnyRecord[], o: { dayStart: number; today: strin
     if (day > o.today) continue;
     // the watch's own record of a workout logged here is that workout, not a second one
     const end = r.startAt !== undefined ? r.startAt + (r.durationSec ?? 0) * 1000 : 0;
-    if (r.type === 'other' && r.startAt !== undefined && workouts.some((w) => w.startedAt !== undefined && w.endedAt !== undefined &&
+    if (r.hcId && r.type === 'other' && r.startAt !== undefined && workouts.some((w) => w.startedAt !== undefined && w.endedAt !== undefined &&
       Math.min(end, w.endedAt) - Math.max(r.startAt!, w.startedAt) > (end - r.startAt!) / 2)) continue;
     push(byDay, day, r);
   }
@@ -227,10 +230,10 @@ export function measureOf(t: Training, exerciseId: string): Measure {
   const { logType } = t.info(exerciseId);
   if (logType === 'duration') return 'time';
   if (logType === 'distance') return 'distance';
-  if (logType === 'assisted') return 'assisted';
   if (logType === 'bodyweightReps') return 'reps';
-  // a weighted exercise only ever done with no weight written is compared by its reps
-  return t.byLift.get(exerciseId)?.some((e) => e.sets.some((s) => s.kg)) ? 'weight' : 'reps';
+  // with no weight (or help) ever written it is compared by its reps
+  if (!t.byLift.get(exerciseId)?.some((e) => e.sets.some((s) => (logType === 'assisted' ? s.kg !== undefined : s.kg)))) return 'reps';
+  return logType === 'assisted' ? 'assisted' : 'weight';
 }
 
 /** Body weight stands in the score of bodyweight and assisted lifts, so 8 reps with +10 kg beat 8 without. With no
@@ -243,6 +246,8 @@ export function score(measure: Measure, s: Pick<SetDone, 'kg' | 'reps' | 'durati
   if (measure === 'distance') return s.distanceM ?? 0;
   if (!s.reps) return 0;
   if (measure === 'weight') return s.kg ? epley(s.kg, s.reps) : 0;
+  // help nobody wrote down is not no help
+  if (measure === 'assisted' && s.kg === undefined) return 0;
   return epley(Math.max(1, body + (measure === 'assisted' ? -(s.kg ?? 0) : s.kg ?? 0)), s.reps);
 }
 

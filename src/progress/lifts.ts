@@ -12,8 +12,8 @@ import { bodyKg, measureOf, score, weekEnd, type DoneSet, type LiftEntry, type M
 const E1RM_REPS = 12;
 /** A trend looks at the last 8 weeks, and starts again after 3 weeks away from the lift. */
 const WINDOW_DAYS = 56, AWAY_DAYS = 21;
-/** A trend needs 4 sessions over 2 weeks; "stuck" needs 3 sessions and 2 weeks without a better best set. */
-const MIN_SESSIONS = 4, MIN_DAYS = 14, STUCK_SESSIONS = 3;
+/** A trend needs 4 sessions over 2 weeks; "stuck" needs 4 sessions and 3 weeks without a better best set. */
+const MIN_SESSIONS = 4, MIN_DAYS = 14, STUCK_SESSIONS = 4, STUCK_DAYS = 21;
 const r1 = (n: number) => Math.round(n * 10) / 10;
 const median = (ns: number[]) => { const s = [...ns].sort((a, b) => a - b), m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; };
 
@@ -129,7 +129,9 @@ const lightCache = new WeakMap<Training, Set<string>>();
  * The weeks taken lighter on purpose (a deload), by the day they start on. Told from the lifting itself: at least two
  * workouts with their sets written, no two-week break before them, and either the lifts at 90 % or less of what they were
  * in the six weeks before, or 65 % or less of the usual sets in a workout with hardly any planned set left open (a workout
- * cut short leaves them open). A light week never counts as getting weaker.
+ * cut short leaves them open). Two such weeks in a row are the level now, not a light one: a real drop must show.
+ * "What they were" is the middle of each week's best, so one great day doesn't make the next week light. A light
+ * week never counts as getting weaker.
  */
 export function lightWeeks(t: Training): Set<string> {
   const had = lightCache.get(t);
@@ -138,24 +140,33 @@ export function lightWeeks(t: Training): Set<string> {
   const byWeek = new Map<string, Workout[]>();
   for (const w of t.workouts) { const k = t.weekOf(w.day); (byWeek.get(k) ?? byWeek.set(k, []).get(k)!).push(w); }
   const perWorkout: number[] = []; // sets in a workout, one number per ordinary week, oldest first
-  let lastDay: string | undefined;
+  let lastDay: string | undefined, lowBefore: string | undefined;
   for (const [from, workouts] of byWeek) {
     const mine = workouts.filter((w) => w.sets.trust === 'whole');
     const afterBreak = lastDay !== undefined && diffDays(workouts[0].day, lastDay) >= 14;
     lastDay = workouts.at(-1)!.day;
-    if (mine.length >= 2 && !afterBreak) {
-      const ratios: number[] = [];
-      for (const id of new Set(mine.flatMap((w) => w.lifts.map((l) => l.exerciseId)))) {
+    if (mine.length) {
+      const ratios: number[] = [], ids = new Set(mine.flatMap((w) => w.lifts.map((l) => l.exerciseId)));
+      for (const id of ids) {
         const all = liftSessions(t, id, weekEnd(from)).filter((x) => x.score > 0);
         const now = all.filter((x) => x.day >= from), before = all.filter((x) => x.day < from && diffDays(from, x.day) <= 42 && !light.has(t.weekOf(x.day)));
-        if (now.length && before.length >= 2) ratios.push(Math.max(...now.map((x) => x.score)) / Math.max(...before.map((x) => x.score)));
+        if (!now.length || before.length < 2) continue;
+        const bests = new Map<string, number>();
+        for (const x of before) bests.set(t.weekOf(x.day), Math.max(x.score, bests.get(t.weekOf(x.day)) ?? 0));
+        ratios.push(Math.max(...now.map((x) => x.score)) / median([...bests.values()]));
       }
       const sets = mine.reduce((s, w) => s + w.sets.value!, 0), left = mine.reduce((s, w) => s + w.setsLeft, 0);
       const usual = perWorkout.slice(-4);
       const fewer = usual.length >= 2 && sets / mine.length <= 0.65 * (usual.reduce((s, n) => s + n, 0) / usual.length) && left <= 0.25 * (sets + left);
-      if ((ratios.length >= 2 && median(ratios) <= 0.9) || fewer) { light.add(from); continue; }
+      // one lift alone can be a bad day at it, unless it is all they do
+      if ((ratios.length >= Math.min(2, ids.size) && ratios.length && median(ratios) <= 0.9) || fewer) {
+        // a single workout is too little to say either
+        if (mine.length >= 2) { if (lowBefore) light.delete(lowBefore); else if (!afterBreak) light.add(from); }
+        lowBefore = from;
+        if (light.has(from)) continue;
+      } else lowBefore = undefined;
+      perWorkout.push(sets / mine.length);
     }
-    if (mine.length) perWorkout.push(mine.reduce((s, w) => s + w.sets.value!, 0) / mine.length);
   }
   lightCache.set(t, light);
   return light;
@@ -165,12 +176,12 @@ export function lightWeeks(t: Training): Set<string> {
 
 /**
  * none: never done. away: not done in the last 8 weeks. back: just back after 3 weeks or more away from it. early: too few
- * sessions to say. up, steady, down: over the sessions since. stuck: no better best set for 2 weeks and 3 sessions.
+ * sessions to say. up, steady, down: over the sessions since. stuck: no better best set for 3 weeks and 4 sessions.
  */
 export type LiftTrend = 'none' | 'away' | 'back' | 'early' | 'up' | 'steady' | 'stuck' | 'down';
 export interface LiftStatus {
   trend: LiftTrend;
-  /** the sessions it was worked out from, oldest first, light weeks left out */
+  /** the sessions it was worked out from, oldest first, light weeks and light days left out */
   sessions: LiftSession[];
   /** percent from the first two sessions to the last two; only with a trend, and absent for a lift with nothing to compare */
   changePct?: number;
@@ -179,11 +190,19 @@ export interface LiftStatus {
   since?: number;
 }
 
-/** No better best set, but in the last three sessions the sets together reached more reps at that weight than ever before,
- *  with the same number of sets: that is progress, not a wall. */
-function otherSetsGrew(run: LiftSession[]): boolean {
+/** A light day between heavy ones, or one bad day: 90 % or less of the session before it, and of the one after it if there
+ *  is one. It is no step back, so it is left out of the direction. A lower level that lasts is kept. */
+const lightDay = (x: LiftSession, i: number, all: LiftSession[]) => i > 0 && x.score <= all[i - 1].score * 0.9 && (i === all.length - 1 || x.score <= all[i + 1].score * 0.9);
+
+/** No better best set, but progress all the same: lately more reps than ever at a weight done before, or the sets together
+ *  reached more reps at the last weight than ever, with the same number of sets. */
+function otherSetsGrew(run: LiftSession[], assisted: boolean): boolean {
+  const asHard = (a: DoneSet, kg: number) => (assisted ? a.kg !== undefined && a.kg <= kg : (a.kg ?? 0) >= kg);
+  const early = run.slice(0, -STUCK_SESSIONS).flatMap((x) => x.sets);
+  const better = (s: DoneSet) => early.some((e) => e.kg === s.kg) && (s.reps ?? 0) > Math.max(...early.filter((e) => asHard(e, s.kg ?? 0)).map((e) => e.reps ?? 0));
+  if (run.slice(-STUCK_SESSIONS).some((x) => x.sets.some(better))) return true;
   const last = run.at(-1)!, kg = last.best!.kg ?? 0;
-  const reps = (xs: LiftSession[]) => xs.filter((x) => x.sets.length === last.sets.length).map((x) => x.sets.reduce((s, y) => s + ((y.kg ?? 0) >= kg ? y.reps ?? 0 : 0), 0));
+  const reps = (xs: LiftSession[]) => xs.filter((x) => x.sets.length === last.sets.length).map((x) => x.sets.reduce((s, y) => s + (asHard(y, kg) ? y.reps ?? 0 : 0), 0));
   const before = reps(run.slice(0, -STUCK_SESSIONS));
   return last.sets.length > 1 && before.length > 0 && Math.max(...reps(run.slice(-STUCK_SESSIONS))) > Math.max(...before);
 }
@@ -196,7 +215,7 @@ export function liftStatus(t: Training, exerciseId: string, asOf = t.today): Lif
   let from = 0;
   all.forEach((x, i) => { if (i && diffDays(x.day, all[i - 1].day) >= AWAY_DAYS) from = i; });
   const light = lightWeeks(t);
-  const run = all.slice(from).filter((x) => x.score > 0 && diffDays(asOf, x.day) < WINDOW_DAYS && !light.has(t.weekOf(x.day)));
+  const run = all.slice(from).filter((x) => x.score > 0 && diffDays(asOf, x.day) < WINDOW_DAYS && !light.has(t.weekOf(x.day))).filter((x, i, xs) => !lightDay(x, i, xs));
   if (run.length < MIN_SESSIONS || diffDays(run.at(-1)!.day, run[0].day) < MIN_DAYS) return { trend: from ? 'back' : 'early', sessions: run };
 
   const top = (xs: LiftSession[]) => Math.max(...xs.map((x) => x.score));
@@ -205,10 +224,11 @@ export function liftStatus(t: Training, exerciseId: string, asOf = t.today): Lif
   const best = run[at], since = run.length - 1 - at, last = run.at(-1)!;
   let same = 1;
   while (same < run.length && run[run.length - 1 - same].best!.kg === last.best!.kg && run[run.length - 1 - same].best!.reps === last.best!.reps) same++;
-  const lastThree = run.slice(-3);
-  const down = lastThree.every((x) => x.score < best.score * 0.96) && diffDays(last.day, lastThree[0].day) >= 7;
-  const wall = (since >= STUCK_SESSIONS && diffDays(last.day, best.day) >= MIN_DAYS) || (last.best!.reps !== undefined && isStuck(last.best!.reps, same));
-  const trend = down ? 'down' : wall && !otherSetsGrew(run) ? 'stuck' : change > 0.01 ? 'up' : 'steady';
+  // held against the usual level before them, not against one great day
+  const lastThree = run.slice(-3), usual = run.slice(-6, -3);
+  const down = usual.length >= 2 && lastThree.every((x) => x.score < median(usual.map((u) => u.score)) * 0.95) && diffDays(last.day, lastThree[0].day) >= 7;
+  const wall = (since >= STUCK_SESSIONS && diffDays(last.day, best.day) >= STUCK_DAYS) || (last.best!.reps !== undefined && isStuck(last.best!.reps, same));
+  const trend = down ? 'down' : wall && !otherSetsGrew(run, t.info(exerciseId).logType === 'assisted') ? 'stuck' : change > 0.01 ? 'up' : 'steady';
   return { trend, sessions: run, changePct: r1(change * 100), best, since };
 }
 
@@ -237,7 +257,7 @@ export function nextTarget(t: Training, exerciseId: string): Suggestion {
   const routines = t.records.filter((r): r is Routine => r.kind === 'routine' && !r.deleted && r.items.some((i) => i.exerciseId === exerciseId));
   const item = (routines.find((r) => r.id === last) ?? routines[0])?.items.find((i) => i.exerciseId === exerciseId);
   const range = item ? { min: item.repMin, max: Math.max(item.repMin, item.repMax) } : { min: 8, max: 12 };
-  return suggest(t.info(exerciseId), performances(t.records, exerciseId), range);
+  return suggest(t.info(exerciseId), performances(t.records, exerciseId), range, t.now);
 }
 
 // ── the one good thing about a workout ───────────────────

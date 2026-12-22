@@ -18,6 +18,33 @@ function session(day: string, sets: [string, number, number][], state = 'finishe
   })];
 }
 
+const plan = (extra: Record<string, unknown>) => [
+  ...['Push', 'Pull'].map((name) => ({ ...env('routine', '2026-10-01', { name, items: [] }), id: name.toLowerCase() })),
+  { ...env('plan', '2026-10-01', { mode: 'weekly', weekly: { 3: 'pull', 5: 'push' }, rotation: { order: [], pointer: 0, perWeek: 3 }, overrides: [], cleared: [], activities: { 2: ['wrestling'] }, ...extra }), id: 'plan' },
+] as AnyRecord[];
+
+describe('the plan on the sheet', () => {
+  const sheet = (records: AnyRecord[]) => renderFacts(buildFacts(records, { now: NOW, tz: TZ }));
+  it('a break: nothing planned in it, and it is not a gap', () => {
+    const s = sheet(plan({ pauses: [{ id: 'z', from: '2026-11-02', to: '2026-11-05', reason: 'sick' }] }));
+    expect(s).toContain('on a break from the plan (sick): 2026-11-02 to 2026-11-05');
+    expect(s).not.toContain('2026-11-04 (Wednesday): Pull');
+    expect(s).toContain('2026-11-06 (Friday): Push');
+  });
+  it('wrestling moved to Wednesday this week, and a second workout on Friday', () => {
+    const s = sheet(plan({ sportOff: [{ date: '2026-11-03', type: 'wrestling' }], extras: [{ id: 'x', date: '2026-11-04', activity: 'wrestling', originDate: '2026-11-03' }, { id: 'y', date: '2026-11-06', routineId: 'pull' }] }));
+    expect(s).toContain('sport on these dates only: 2026-11-03 (Tuesday) none, 2026-11-04 (Wednesday) wrestling');
+    expect(s).toMatch(/2026-11-06 \(Friday\): Push[\s\S]*2026-11-06 \(Friday\): Pull/);
+    expect(sheet(plan({}))).not.toContain('these dates only');
+  });
+  it('a flexible rotation moves on by itself', () => {
+    const p = plan({ mode: 'rotation', rotation: { order: ['push', 'pull'], pointer: 0, perWeek: 3 } });
+    expect(sheet(p)).toContain('next is Push');
+    const [s] = session('2026-11-02', []);
+    expect(sheet([...p, { ...s, routineId: 'push', endedAt: at('2026-11-02', '18') } as AnyRecord])).toContain('next is Pull');
+  });
+});
+
 describe('training facts', () => {
   it('remembers performed sets from an unfinished workout without counting it as finished', () => {
     const sheet = buildFacts(session('2026-11-02', [['bench-press', 73.5, 9]], 'abandoned'), { now: NOW, tz: TZ });

@@ -127,17 +127,41 @@ export interface Activity extends Envelope {
 }
 
 export interface RoutineItem { id: string; exerciseId: string; warmupSets: number; workingSets: number; repMin: number; repMax: number; restSec: number; supersetGroup?: string; note?: string; targetDurationSec?: number; targetDistanceM?: number }
-export interface Routine extends Envelope { kind: 'routine'; name: string; items: RoutineItem[]; note?: string; oneOff?: string }
+export interface Routine extends Envelope {
+  kind: 'routine'; name: string; items: RoutineItem[]; note?: string;
+  /** made for this one day only (YYYY-MM-DD): never listed, gone from the plan after it */
+  oneOff?: string;
+  /** a one-day copy of this routine ("only today"): a workout from it counts as that routine's */
+  basedOn?: string;
+}
+/** A session on one date beside the planned one, or a sport moved there: exactly one of `routineId` and `activity`. */
+export interface PlanExtra { id: string; date: string; routineId?: string; activity?: ActivityType; time?: string; originDate?: string }
+export type PauseReason = 'sick' | 'holiday' | 'injury' | 'other';
+/** A break from the plan, first and last day included; no `to` = until they are back. What was planned in it is hidden, not deleted. */
+export interface Pause { id: string; from: string; to?: string; reason?: PauseReason }
+/** The repeating week as it was up to and including `until`, so changing the week never rewrites what was planned before. */
+export interface EarlierWeek { until: string; mode: 'weekly' | 'rotation'; weekly: Record<number, string | null>; activities: Record<number, ActivityType[]> }
 export interface Plan extends Envelope {
   kind: 'plan';
   mode: 'weekly' | 'rotation';
   /** 0 = Sunday … 6 = Saturday → routine id */
   weekly: Record<number, string | null>;
-  rotation: { order: string[]; pointer: number; perWeek: number };
+  /** `pointer` is the next one as of `since` (ms; absent: the plan's own `at`); workouts finished after it move it on (week.ts) */
+  rotation: { order: string[]; pointer: number; perWeek: number; since?: number };
   overrides: { date: string; routineId: string; originDate?: string }[];
   cleared: string[];
   /** sport days: weekday → activity types */
   activities: Record<number, ActivityType[]>;
+  /** usual start of a weekday's sport, "17:00" on the phone's clock */
+  sportTimes?: Record<number, Partial<Record<ActivityType, string>>>;
+  extras?: PlanExtra[];
+  /** a weekday's sport that is off on one date */
+  sportOff?: { date: string; type: ActivityType }[];
+  pauses?: Pause[];
+  /** days they said they didn't train: answered, where a day with nothing logged is only unknown */
+  notTrained?: string[];
+  /** oldest first */
+  earlier?: EarlierWeek[];
 }
 
 // ── Food and body ─────────────────────────────────────────

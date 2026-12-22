@@ -29,7 +29,8 @@ export interface Week {
   kilos: Count;
   unloadedSets: number;
   muscles: MuscleSets;
-  /** planned working sets left unticked in the workouts that were done */
+  /** planned working sets ticked, and left unticked, in the workouts that were done */
+  setsPlannedDone: number;
   setsLeft: number;
   records: RecordBroken[];
 }
@@ -50,7 +51,7 @@ export function week(t: Training, day = t.today): Week {
     sets: workouts.length ? addUp(workouts.map((w) => w.sets)) : nothing,
     kilos: workouts.length ? addUp(workouts.map((w) => w.kilos)) : nothing,
     unloadedSets: workouts.reduce((s, w) => s + w.unloadedSets, 0),
-    muscles: muscleSets(t, workouts), setsLeft: workouts.reduce((s, w) => s + w.setsLeft, 0), records: recordsBetween(t, from, to),
+    muscles: muscleSets(t, workouts), setsPlannedDone: workouts.reduce((s, w) => s + w.setsPlannedDone, 0), setsLeft: workouts.reduce((s, w) => s + w.setsLeft, 0), records: recordsBetween(t, from, to),
   };
 }
 
@@ -71,7 +72,7 @@ export function usualWeek(t: Training, day = t.today): Usual | null {
   const from = t.weekOf(day), weeks: Week[] = [];
   for (let i = 1; i <= 8 && weeks.length < 4; i++) {
     const w = week(t, addDays(from, -7 * i));
-    if (w.workouts.length && w.kind !== 'light' && w.kind !== 'back' && !(w.kind === 'first' && t.weekOf(t.firstDay!) !== t.firstDay)) weeks.push(w);
+    if (w.workouts.length && w.kind === 'normal') weeks.push(w);
   }
   if (weeks.length < 2) return null;
   const mean = (xs: number[]) => Math.round((xs.reduce((s, x) => s + x, 0) / xs.length) * 10) / 10;

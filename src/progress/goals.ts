@@ -57,10 +57,11 @@ const r2 = (n: number) => Math.round(n * 100) / 100;
 /** A new weight goal isn't judged in its first two weeks: the trend is still mostly from before it. */
 const NEW_DAYS = 14;
 
-/** Goals now, oldest first: not ended by date and not in the future. Reached and dropped ones only with `all`. */
-export function goalCards(t: Training, o: { all?: boolean } = {}): MemoryCard[] {
+/** Goals open on a day (today by default), oldest first, also one closed since. Every goal there ever was with `all`. */
+export function goalCards(t: Training, o: { all?: boolean; asOf?: string } = {}): MemoryCard[] {
+  const day = o.asOf ?? t.today;
   return t.records.filter((r): r is MemoryCard => r.kind === 'memory' && !r.deleted && r.topic === 'goal' &&
-    (o.all || (!r.goal?.status && r.validFrom <= t.today && !(r.validUntil && r.validUntil < t.today))))
+    (o.all || ((!r.goal?.status || (!!r.goal.endedOn && r.goal.endedOn > day)) && r.validFrom <= day && !(r.validUntil && r.validUntil < day))))
     .sort((a, b) => (a.goal?.startDate ?? a.validFrom).localeCompare(b.goal?.startDate ?? b.validFrom) || a.createdAt - b.createdAt);
 }
 
@@ -87,6 +88,7 @@ function worth(t: Training, m: Measure, s: DoneSet, g: Pick<GoalPlan, 'target' |
   if (m === 'weight') return s.kg && s.reps && s.reps <= Math.max(12, reps) ? epley(s.kg, s.reps) / epley(1, reps) : 0;
   if (!s.reps) return 0;
   const load = g.target ?? 0;
+  if (m === 'assisted' && s.kg === undefined) return 0;
   if ((s.kg ?? 0) === load) return s.reps;
   return Math.max(0, (score(m, s, bodyKg(t)) / Math.max(1, bodyKg(t) + (m === 'assisted' ? -load : load)) - 1) * 30);
 }
@@ -100,9 +102,14 @@ function does(m: Measure, s: DoneSet, g: Pick<GoalPlan, 'target' | 'reps'>): boo
 }
 const best = (t: Training, m: Measure, sets: DoneSet[], g: Pick<GoalPlan, 'target' | 'reps'>) => Math.max(0, ...sets.map((s) => worth(t, m, s, g)));
 
+/** A weighted lift is measured in kilos, and an assisted one by its help, even before either was ever written down. */
+const goalMeasure = (t: Training, exerciseId: string): Measure => {
+  const { logType } = t.info(exerciseId);
+  return logType === 'weightReps' ? 'weight' : logType === 'assisted' ? 'assisted' : measureOf(t, exerciseId);
+};
+
 function liftGoal(t: Training, base: GoalView, g: GoalPlan, exerciseId: string, asOf: string): GoalView {
-  // a weighted lift is measured in kilos even before it was ever done
-  const info = t.info(exerciseId), m = info.logType === 'weightReps' ? 'weight' : measureOf(t, exerciseId);
+  const m = goalMeasure(t, exerciseId);
   const loaded = m === 'weight', byReps = m === 'reps' || m === 'assisted';
   const target = byReps ? g.reps ?? 1 : g.target!;
   const v: GoalView = { ...base, kind: 'lift', exerciseId, unit: loaded ? 'kg' : m === 'time' ? 'sec' : m === 'distance' ? 'm' : 'reps', target, ...(loaded ? { reps: g.reps ?? 1 } : {}), ...(byReps ? { load: g.target ?? 0 } : {}) };
@@ -178,8 +185,8 @@ function weeklyGoal(t: Training, base: GoalView, g: GoalPlan, asOf: string): Goa
   const v: GoalView = { ...base, kind: 'weekly', unit: 'sessions', target, now, percent: Math.min(100, Math.round((now / target) * 100)), weeksHit: { hit: past.filter(Boolean).length, of: past.length } };
   if (g.by && g.by < asOf) return { ...v, pace: 'datePassed' };
   if (now >= target) return { ...v, pace: 'reached' };
-  // one session a day is what's still possible; today counts unless something is already logged today
-  const left = diffDays(weekEnd(from), asOf) + (days.includes(asOf) ? 0 : 1);
+  // one more a day is what's still possible, today too
+  const left = diffDays(weekEnd(from), asOf) + 1;
   return target - now <= left ? { ...v, pace: 'onPace' } : { ...v, pace: 'behind', why: 'daysGone' };
 }
 
@@ -188,15 +195,16 @@ export function goalView(t: Training, card: MemoryCard, asOf = t.today): GoalVie
   const g = card.goal, base: GoalView = { id: card.id, text: card.text, kind: 'words', pace: 'cantJudge', why: 'noNumber', ...(g?.by ? { by: g.by, daysLeft: diffDays(g.by, asOf) } : {}) };
   const { why: _why, ...open } = base;
   const exerciseId = card.exerciseIds?.[0];
-  const v = !g || g.target === undefined ? base
+  // before it got its number (or its new one) it was only words
+  const v = !g || g.target === undefined || g.startDate > asOf ? base
     : g.weekly && g.target > 0 ? weeklyGoal(t, open, g, asOf)
       : g.metric === 'weight' ? weightGoal(t, open, g, asOf)
         : g.metric === 'lift' && exerciseId ? liftGoal(t, open, g, exerciseId, asOf) : base;
-  if (!g?.status) return v;
+  if (!g?.status || (g.endedOn && g.endedOn > asOf)) return v;
   const { why: _ended, ...rest } = v;
   return { ...rest, pace: g.status };
 }
-export const goals = (t: Training, asOf = t.today) => goalCards(t).map((c) => goalView(t, c, asOf));
+export const goals = (t: Training, asOf = t.today) => goalCards(t, { asOf }).map((c) => goalView(t, c, asOf));
 
 // ── saving ───────────────────────────────────────────────
 
@@ -231,7 +239,7 @@ export function goalProblem(t: Training, g: GoalInput): GoalProblem | null {
 function startOf(t: Training, g: GoalPlan, exerciseId?: string): number | undefined {
   if (g.metric === 'weight') return t.weight?.day && diffDays(t.today, t.weight.day) <= 14 ? t.weight.kg : nearestWeighIn(t.weights, t.today)?.kg;
   if (g.metric !== 'lift' || !exerciseId) return undefined;
-  const weighted = t.info(exerciseId).logType === 'weightReps', m = weighted ? 'weight' : measureOf(t, exerciseId);
+  const weighted = t.info(exerciseId).logType === 'weightReps', m = goalMeasure(t, exerciseId);
   const sets = liftSessions(t, exerciseId).filter((x) => diffDays(t.today, x.day) <= 42).flatMap((x) => x.sets);
   const v = best(t, m, sets, g) * (weighted ? epley(1, g.reps ?? 1) : 1);
   return v > 0 ? r1(v) : undefined;

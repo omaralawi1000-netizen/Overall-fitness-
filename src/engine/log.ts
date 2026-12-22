@@ -7,12 +7,13 @@
  * into a sentence, and nothing is written. What the person didn't say stays out of the record: unknown, never zero.
  */
 import type { ActionInput } from './engine';
-import type { Activity, AnyRecord, Bodyweight, Measurement, Settings, Water } from './model';
+import type { Activity, AnyRecord, Bodyweight, Measurement, Session, Settings, Water } from './model';
 import type { NewRecord, Op } from './plan';
 import { dayKeyAt, wallClock } from './time';
 import { cmToDisplay, displayToCm, displayToKg, fmtNum, kgToDisplay, type LengthUnit, type WeightUnit } from './units';
-import { newId } from './util';
+import { deepEqual, newId } from './util';
 import { placeOn, resolveWhen, type Clock, type Moment, type When, type WhenProblem } from './when';
+import { sessionDay } from './workout';
 
 export interface LogCtx {
   /** engine.allRecords() at the tap */
@@ -43,7 +44,7 @@ export const no = (why: Why, field?: string): Refused => ({ ok: false, why, ...(
 export const words = (c: LogCtx) => (en: string, da: string) => (c.lang === 'da' ? da : en);
 export const settingsIn = (records: AnyRecord[]) => records.find((r): r is Settings => r.kind === 'settings' && !r.deleted);
 export const dayStartOf = (c: LogCtx) => settingsIn(c.records)?.dayStartHour ?? 0;
-export const dayOfRecord = (r: AnyRecord, dayStart: number) => r.day ?? dayKeyAt(r.at, r.tz, dayStart);
+export const dayOfRecord = (r: AnyRecord, dayStart: number) => r.day ?? dayKeyAt((r.kind === 'activity' ? r.startAt : undefined) ?? r.at, r.tz, dayStart);
 export const within = (v: number, min: number, max: number) => Number.isFinite(v) && v >= min && v <= max;
 export const whenIn = (c: LogCtx, w: When = {}, lengthSec?: number) => resolveWhen(w, { now: c.now, tz: c.tz, dayStart: dayStartOf(c), lengthSec });
 
@@ -58,17 +59,20 @@ export function change(id: string, type: string, label: string, ops: Op[]): Logg
 /** The fields of `set` that differ from the record (null = take the field off). */
 export function changed<R extends object>(rec: R, set: Record<string, unknown>): Record<string, unknown> {
   const cur = rec as Record<string, unknown>;
-  return Object.fromEntries(Object.entries(set).filter(([k, v]) => v !== undefined && JSON.stringify(cur[k] ?? null) !== JSON.stringify(v)));
+  return Object.fromEntries(Object.entries(set).filter(([k, v]) => v !== undefined && !deepEqual(cur[k] ?? null, v)));
 }
 
 const place = (c: LogCtx, m: Moment) => ({ at: m.at, tz: c.tz, day: m.day, ...(m.known === 'day' ? { dateOnly: true as const } : {}) });
 
+/** When, in a fix. `start: null`: the time isn't known after all. */
+export interface WhenFix { day?: string; start?: Clock | null }
+
 /** Move an entry to another day or time. A new day without a time makes the time unknown: it was never said for that day. */
-function moved(c: LogCtx, rec: Bodyweight | Water | Measurement, w: When | undefined): Record<string, unknown> | Refused {
+function moved(c: LogCtx, rec: Bodyweight | Water | Measurement, w: WhenFix | undefined): Record<string, unknown> | Refused {
   const dayStart = dayStartOf(c), was = dayOfRecord(rec, dayStart);
-  if (!w || (!w.start && (w.day === undefined || w.day === was))) return {};
+  if (!w || (w.start === undefined && (w.day === undefined || w.day === was))) return {};
   const day = w.day ?? was;
-  const p = placeOn(day, w.start, rec.tz, { now: c.now, tz: c.tz, dayStart });
+  const p = placeOn(day, w.start ?? undefined, rec.tz, { now: c.now, dayStart });
   if ('why' in p) return no(p.why);
   return { at: p.at, day, dateOnly: w.start ? null : true, ...(rec.kind === 'bodyweight' ? { dateOnlyOrder: null } : {}) };
 }
@@ -102,7 +106,7 @@ export function logWeight(c: LogCtx, o: { value: number; unit?: WeightUnit; when
   return { ok: true, id, action: { id: `log.${id}`, type: 'weight.log', label: `${words(c)('Weighed', 'Vejede')} ${kgWords(c, w.kg, w.entered)}`, ops: [{ op: 'create', record }] } };
 }
 
-export function fixWeight(c: LogCtx, id: string, o: { value?: number; unit?: WeightUnit; when?: When }): Logged {
+export function fixWeight(c: LogCtx, id: string, o: { value?: number; unit?: WeightUnit; when?: WhenFix }): Logged {
   const rec = find(c, id, 'bodyweight');
   if (!rec) return no('missing');
   const w = o.value === undefined ? undefined : bodyKg(c, o.value, o.unit);
@@ -125,7 +129,7 @@ export function logWater(c: LogCtx, o: { ml: number; when?: When } & Once): Logg
   return { ok: true, id, action: { id: `log.${id}`, type: 'water.log', label: `${words(c)('Water', 'Vand')} ${fmtNum(ml, c.lang ?? 'en', 0)} ml`, ops: [{ op: 'create', record: { id, kind: 'water', ml, ...place(c, m) } as NewRecord }] } };
 }
 
-export function fixWater(c: LogCtx, id: string, o: { ml?: number; when?: When }): Logged {
+export function fixWater(c: LogCtx, id: string, o: { ml?: number; when?: WhenFix }): Logged {
   const rec = find(c, id, 'water');
   if (!rec) return no('missing');
   if (o.ml !== undefined && !goodMl(o.ml)) return no('badNumber', 'ml');
@@ -169,7 +173,7 @@ export function logMeasurements(c: LogCtx, o: { values: Partial<Record<BodyPart,
   return { ok: true, id: `${id}.${given[0]}`, action: { id: `log.${id}`, type: 'measurement.log', label: said.join(', '), ops } };
 }
 
-export function fixMeasurement(c: LogCtx, id: string, o: { value?: number; unit?: LengthUnit; when?: When }): Logged {
+export function fixMeasurement(c: LogCtx, id: string, o: { value?: number; unit?: LengthUnit; when?: WhenFix }): Logged {
   const rec = find(c, id, 'measurement');
   if (!rec) return no('missing');
   const r = o.value === undefined ? undefined : readCm(c, o.value, o.unit);
@@ -197,10 +201,27 @@ export function removeEntry(c: LogCtx, id: string): Logged {
  * time when that is known. `start: null`: the start isn't known after all. Undefined: nothing said about when.
  */
 export function restart(c: LogCtx, rec: { tz: string }, startAt: number | undefined, was: string,
-  w: { day?: string; start?: Clock | null } | undefined): { at: number; day: string; startAt?: number } | Refused | undefined {
+  w: WhenFix | undefined): { at: number; day: string; startAt?: number } | Refused | undefined {
   if (!w || (w.start === undefined && (w.day === undefined || w.day === was))) return undefined;
   const day = w.day ?? was;
   const clock = w.start === undefined ? (startAt === undefined ? undefined : wallClock(startAt, rec.tz)) : w.start ?? undefined;
-  const p = placeOn(day, clock, rec.tz, { now: c.now, tz: c.tz, dayStart: dayStartOf(c) });
-  return 'why' in p ? no(p.why) : { at: p.at, day, ...(clock ? { startAt: p.at } : {}) };
+  const p = placeOn(day, clock, rec.tz, { now: c.now, dayStart: dayStartOf(c) });
+  if ('why' in p) return no(p.why);
+  // the same time on another day is the same to the second
+  const at = p.at + (w.start === undefined && startAt !== undefined ? startAt % 60_000 : 0);
+  return at > c.now ? no('future') : { at, day, ...(clock ? { startAt: at } : {}) };
+}
+
+// ── what is on a day ─────────────────────────────────────
+
+export interface DayLog { workouts: Session[]; activities: Activity[]; weighIns: Bodyweight[]; water: Water[]; measurements: Measurement[] }
+const began = (r: AnyRecord) => (r.kind === 'session' ? r.startedAt : r.kind === 'activity' ? r.startAt : undefined) ?? r.at;
+/** Everything of these logged on a day, in the order it happened: what a day's page lists and offers to fix. An empty
+ *  list means nothing was logged, never that nothing was done. */
+export function dayLog(records: AnyRecord[], day: string): DayLog {
+  const dayStart = settingsIn(records)?.dayStartHour ?? 0;
+  const on = <K extends AnyRecord['kind']>(kind: K) => records.filter((r): r is Extract<AnyRecord, { kind: K }> => r.kind === kind && !r.deleted
+    && (r.kind === 'session' ? r.state !== 'planned' && r.state !== 'discarded' && sessionDay(r, dayStart) === day : dayOfRecord(r, dayStart) === day))
+    .sort((a, b) => began(a) - began(b) || a.createdAt - b.createdAt);
+  return { workouts: on('session'), activities: on('activity'), weighIns: on('bodyweight'), water: on('water'), measurements: on('measurement') };
 }
