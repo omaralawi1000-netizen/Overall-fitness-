@@ -779,13 +779,13 @@ Sound and place:
 20. Still on the table, unplugged, screen off, three rests of 3 min in a row: each within 1 s.
 
 ## The ordinary Thursday on the OnePlus (written 22 Dec 2026, not done yet)
-One day of his on a real phone, about 35 minutes. The same day already runs by itself on GitHub's emulator (above); this is
+One day of his on a real phone, about 35 minutes. The same day passed by itself on GitHub's emulator (above; 22 Dec, `3d8f892`, 28 of 28); this is
 for what an emulator can't tell: the real keyboard, a really locked phone in a pocket, OnePlus's own rules, and how it feels.
 **Made-up data only, in the test app (`dev.aven2.test`), never in Aven 2 itself.** Only after the coordinator says the phone is
 free. It leaves the phone's clock alone, so "today" is the real day.
 
 **Get ready (on the PC, nothing on the phone yet)**
-1. Check out the commit named in PR #200, then `AVEN_WRITE_PROOF_DATA=1 npx vitest run tests/engine/proof-data.test.ts`: it
+1. Check out the newest commit of PR #200 whose "phone-build" is green, then `AVEN_WRITE_PROOF_DATA=1 npx vitest run tests/engine/proof-data.test.ts`: it
    writes the made-up old-Aven file (`made-up-old-aven.json` in the proofs folder's `data`).
 2. `node tools/native-app/build-signed.mjs --profile test --abi arm64-v8a --and-newer`: two builds of the same app, the second
    one version up. Keep both; the second is for step 6.

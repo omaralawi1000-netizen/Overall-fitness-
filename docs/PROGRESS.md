@@ -37,7 +37,9 @@
 - 22 Dec, 18:41 UTC (`efa434b`): 27 of 28. The salmon goes from 180 to 150 g and every record of the day is right. The last one looked for the
   day's sum while the page was still scrolled down to dinner (374 + 573 on the picture is the 947 saved). Seen on that picture and fixed:
   the food ruler's tall marks stood at 105 and 155 g; now at 50, 100 and 150.
-- Next: get that Thursday green, then the phone steps for the OnePlus. Nothing goes on a phone or to main before that.
+- **22 Dec, 19:28 UTC (`3d8f892`, run 51139446433): the whole Thursday passed, 28 of 28**, with start-up 9 of 9 and the lock screen 17 of 17.
+  Made-up data, on an emulator. It doesn't say how it feels, or what a real keyboard, real flight mode and OnePlus's own rules do.
+- Next: the same day on the OnePlus, about 35 minutes (`docs/native-app.md` "The ordinary Thursday on the OnePlus"), when the phone is free. Nothing goes to main.
 
 ## Session: old Aven's data arrives complete on the day he switches, logic only (22 Dec 2026; branch `claude/project-thread-o07w0h`, on PR 190 and the week branch `claude/project-thread-t2hs6o`)
 - Two faults, both real, both fixed: importing old Aven a second time never updated anything that was already here (his 3 and 13 Dec imports would have left his plan weeks old), and a backup restored onto a new phone lost its settings to the phone's empty ones.
