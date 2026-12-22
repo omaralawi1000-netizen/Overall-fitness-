@@ -2,10 +2,11 @@
  * Training facts for the Coach's fact sheet: the plan for today and the next week, how each lift has moved, sessions per
  * week, and sleep. Code computes every number; the AI only explains them (Answer Bar rule 4).
  */
-import type { Activity, AnyRecord, CustomExercise, HealthDay, Plan, Routine, Session, SetPlan, SetDone, Sleep, WorkSet, Slot } from '../engine/model';
+import type { Activity, AnyRecord, CustomExercise, HealthDay, Pause, Plan, Routine, Session, SetPlan, SetDone, Sleep, WorkSet, Slot } from '../engine/model';
 import { openDrafts, setsOf, shownNumber, sessionDay } from '../engine/workout';
 import { CATALOG_BY_ID } from '../engine/data/exercises';
 import { addDays, dayKeyAt, diffDays, wallClock, weekdayOf } from '../engine/time';
+import { nextInRotation, pauseOn, weekOn, weekPlan } from '../engine/week';
 
 export interface LiftFact {
   exercise: string;
@@ -32,7 +33,13 @@ interface OpenWorkout {
 export interface TrainingFacts {
   /** next: the 7 days after today (the week the findings count); later: from the 8th day to the end of next week (Sunday),
    *  so "next week" is visible on any weekday (1 Dec, gate o05: on a Tuesday, exam week showed only its Monday) */
-  plan: { today?: string; next: { day: string; routine: string }[]; later?: { day: string; routine: string }[]; sportDays: Record<string, string[]>; note?: string };
+  plan: { today?: string; next: { day: string; routine: string }[]; later?: { day: string; routine: string }[]; sportDays: Record<string, string[]>; note?: string;
+    /** dates in the next 7 days whose sport differs from the week's (moved, skipped or added once), and what they have */
+    sportOn?: Record<string, string[]>;
+    /** a break from the plan, now or in the next 7 days */
+    pause?: { from: string; to?: string; reason?: string };
+    /** days of the last 7 they said they didn't train */
+    notTrained?: string[] };
   lifts: LiftFact[];
   lastSets: { name: string; exerciseId: string; sessionId: string; day: string; start: number; unfinished?: boolean; sets: WorkSet[] }[];
   assistedLifts: { exercise: string; sets: LiftFact['best'] }[];
@@ -58,12 +65,15 @@ export const isStuck = (reps: number, sameInARow: number): boolean => sameInARow
 export const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 const e1rm = (kg: number, reps: number) => kg * (1 + reps / 30);
 
-/** which routine a day has: cleared → none, an override → its routine, else the weekly plan (rotation plans: unknown) */
+/** which routine a day has: a break or cleared → none, an override → its routine, else the weekly plan (rotation plans: unknown) */
 export function routineOn(plan: Plan, day: string): string | null | undefined {
-  if (plan.cleared.includes(day)) return null;
+  if (pauseOn(plan.pauses, day)) return null;
+  // one put on a day whose own workout is off: it is there
   const o = plan.overrides.find((x) => x.date === day);
   if (o) return o.routineId;
-  return plan.mode === 'weekly' ? plan.weekly[weekdayOf(day)] ?? null : undefined;
+  if (plan.cleared.includes(day)) return null;
+  const week = weekOn(plan, day);
+  return week.mode === 'weekly' ? week.weekly[weekdayOf(day)] ?? null : undefined;
 }
 
 interface SleepInterval { start: number; end: number; minutes: number; source: string; tz: string }
@@ -188,20 +198,24 @@ export function trainingFacts(records: AnyRecord[], o: TrainingWindow): Training
   const routines = new Map(live<Routine>(records, 'routine').map((r) => [r.id, r.name]));
   const plan = live<Plan>(records, 'plan')[0];
   const out: TrainingFacts['plan'] = { next: [], sportDays: {} };
+  // to the Sunday that ends next week (weeks start on Monday): 7 more days from a Sunday, 13 from a Monday
+  const days = weekPlan(records, today, today, ((7 - weekdayOf(today)) % 7) + 8);
+  // a rotation's next one has no date: the note has it
+  for (const [n, { day, items }] of days.entries()) for (const i of items) if (i.routine && i.from !== 'rotation') {
+    if (!n) out.today = [out.today, i.routine.name].filter(Boolean).join(' and ');
+    else (n <= 7 ? out.next : (out.later ??= [])).push({ day: `${day} (${DAYS[weekdayOf(day)]})`, routine: i.routine.name });
+  }
   if (plan) {
-    if (plan.mode === 'rotation') out.note = `rotation plan: ${plan.rotation.order.map((id) => routines.get(id) ?? id).join(' → ')}, ${plan.rotation.perWeek} a week; next is ${routines.get(plan.rotation.order[plan.rotation.pointer]) ?? 'unknown'}`;
-    else {
-      const t = routineOn(plan, today);
-      if (t) out.today = routines.get(t) ?? t;
-      // to the Sunday that ends next week (weeks start on Monday): 7 more days from a Sunday, 13 from a Monday
-      const lastDay = ((7 - weekdayOf(today)) % 7) + 7;
-      for (let i = 1; i <= lastDay; i++) {
-        const d = addDays(today, i);
-        const r = routineOn(plan, d);
-        if (r) (i <= 7 ? out.next : (out.later ??= [])).push({ day: `${d} (${DAYS[weekdayOf(d)]})`, routine: routines.get(r) ?? r });
-      }
-    }
+    if (plan.mode === 'rotation') out.note = `rotation plan: ${plan.rotation.order.flatMap((id) => routines.get(id) ?? []).join(' → ')}, ${plan.rotation.perWeek} a week; next is ${nextInRotation(records)?.name ?? 'unknown'}`;
     for (const [wd, types] of Object.entries(plan.activities)) if (types.length) out.sportDays[DAYS[Number(wd)]] = types;
+    // what differs from the week on its date: a sport moved, skipped or added once
+    for (const { day, items, pause } of days) {
+      out.pause ??= pause;
+      const sports = items.flatMap((i) => (i.sport ? [i.sport] : [])), usual = plan.activities[weekdayOf(day)] ?? [];
+      if ([...sports].sort().join() !== [...usual].sort().join()) (out.sportOn ??= {})[day] = sports;
+    }
+    const said = plan.notTrained?.filter((d) => d <= today && diffDays(today, d) < 7);
+    if (said?.length) out.notTrained = said;
   }
 
   // ── lifts ──
@@ -210,7 +224,8 @@ export function trainingFacts(records: AnyRecord[], o: TrainingWindow): Training
   // two sessions on one day are ordered by when they started, never by record order (Codex, PR #81)
   const startOf = new Map(sessions.map((s) => [s.id, s.startedAt ?? s.at]));
   const slots = new Map(live<Slot>(records, 'slot').map((s) => [s.id, s]));
-  const custom = new Map(live<CustomExercise>(records, 'exercise').map((e) => [e.id, e.name]));
+  // a deleted exercise of their own keeps its name in the workouts it was done in
+  const custom = new Map(records.filter((r): r is CustomExercise => r.kind === 'exercise').map((e) => [e.id, e.name]));
   // The workout page may leave more than one draft open. Give each its date and state, without choosing one for the athlete.
   const openWorkouts = openDrafts(records).filter((s) => (s.startedAt ?? s.at) <= o.now).map((s) => ({
     id: s.id, name: s.name, day: sessionDay(s, dayStart), state: s.state,
@@ -326,11 +341,15 @@ const asksHeart = (question = '') => /heart|pulse|puls|hrv|rhr|bpm|recovery|read
 export function renderTraining(t: TrainingFacts, question?: string): string[] {
   const out: string[] = [];
   out.push(`PLAN: today ${t.plan.today ?? (t.plan.note ? 'see rotation' : 'no lifting session on file')}`);
+  if (t.plan.pause) out.push(`- on a break from the plan${t.plan.pause.reason ? ` (${t.plan.pause.reason})` : ''}: ${t.plan.pause.from} to ${t.plan.pause.to ?? 'when they say they are back'}; nothing is planned in it and nothing in it was missed`);
   if (t.plan.note) out.push(`- ${t.plan.note}`);
   for (const n of t.plan.next) out.push(`- ${n.day}: ${n.routine}`);
   if (t.plan.later?.length) out.push(`- later, to the end of next week: ${t.plan.later.map((n) => `${n.day} ${n.routine}`).join(', ')}`);
   const sport = Object.entries(t.plan.sportDays);
   if (sport.length) out.push(`- sport days: ${sport.map(([d, ts]) => `${d} ${ts.join('+')}`).join(', ')}`);
+  const dated = Object.entries(t.plan.sportOn ?? {}).filter(([d, ts]) => ts.length || !t.plan.pause || !pauseOn([{ id: '', ...t.plan.pause } as Pause], d));
+  if (dated.length) out.push(`- sport on these dates only: ${dated.map(([d, ts]) => `${d} (${DAYS[weekdayOf(d)]}) ${ts.join('+') || 'none'}`).join(', ')}`);
+  if (t.plan.notTrained) out.push(`- said they did not train on: ${t.plan.notTrained.join(', ')}`);
   out.push(`FINISHED SESSIONS LOGGED PER WEEK (oldest first): ${t.weeks.join(', ')}. A blank date means training is unknown. Use what the person reports; ask only when the answer changes the advice.`);
   if (t.recordedSessions.length) out.push('- finished sessions logged in the last 7 days: ' + t.recordedSessions.map((s) => `${s.day} ${s.name}`).join(', '));
   for (const w of t.openWorkouts) {

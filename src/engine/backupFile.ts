@@ -5,6 +5,7 @@
  * deliberate choice. Used by the phone app (src/native/data/backups.ts).
  */
 import type { Engine, Result } from './engine';
+import { nameList } from './import-words';
 import { parseBackup, previewRestore, restore, type BackupFile } from './backup';
 import { dryRun, mapOld, readOldBackup, runImport, type Report } from './importOld';
 import { wallClock } from './time';
@@ -28,10 +29,14 @@ export type BackupPlan =
 export async function readBackupFile(e: Engine, text: string, o: { now: number; tz: string }): Promise<BackupPlan> {
   const old = readOldBackup(text);
   if (old.ok) {
-    const r = await dryRun(e, mapOld(old.data, { now: o.now, tz: o.tz, photos: old.photos, chat: old.chat }), { revive: true });
-    const lines = [`An old Aven backup with ${r.summary}.`, `Will add ${r.toAdd}. Already here: ${r.already}. Deleted here before, stays deleted: ${r.deletedHere}.`];
+    const r = await dryRun(e, mapOld(old.data, { now: o.now, tz: o.tz, asOf: old.asOf, photos: old.photos, chat: old.chat }), { revive: true });
+    const lines = [
+      `An old Aven backup with ${r.summary}. Saved ${old.asOf ? madeAt(new Date(old.asOf).toISOString(), o.tz) : 'at an unknown time'}.`,
+      `Will add ${r.toAdd}, change ${r.toUpdate} and remove ${r.toRemove}. Already up to date: ${r.already}. Deleted here before, stays deleted: ${r.deletedHere}.`,
+      ...r.said,
+    ];
     for (const s of r.skipped) lines.push(`Not brought over: ${s.count} × ${s.what}. ${s.why}`);
-    return { ok: true, kind: 'oldAven', lines, writes: r.toAdd, report: r };
+    return { ok: true, kind: 'oldAven', lines, writes: r.writes, report: r };
   }
   const p = await parseBackup(text);
   if (!p.ok) {
@@ -39,8 +44,8 @@ export async function readBackupFile(e: Engine, text: string, o: { now: number; 
     const detail = p.problem === 'oldAven' ? old.detail : p.detail;
     return { ok: false, lines: [`${detail} Nothing was changed.`] };
   }
-  const v = previewRestore(e, p.backup);
-  const writes = v.newHere + v.newerInFile;
+  const v = previewRestore(e, p.backup, await e.allActions());
+  const { writes } = v;
   // a recovery file: the live workout's lines its history didn't hold yet, recorded once the file is in
   const raw = p.backup.extras?.journal;
   const read = (raw?.lines ?? []).map(readLine);
@@ -49,7 +54,12 @@ export async function readBackupFile(e: Engine, text: string, o: { now: number; 
     ok: true, kind: 'aven2', writes, backup: p.backup,
     lines: [
       `An Aven 2 backup from ${madeAt(v.exportedAt, o.tz)} with ${v.summary}.`,
-      `Will add ${v.newHere} and update ${v.newerInFile} that are newer in the file. The same: ${v.same}. Newer on this phone, kept: ${v.newerOnPhone}. Deleted on this phone, stays deleted: ${v.deletedOnPhone}.`,
+      `Will add ${v.newHere}, update ${v.newerInFile} to what the file has and remove ${v.removed.length}. The same: ${v.same}. Kept as on this phone: ${v.newerOnPhone}. Deleted on this phone, stays deleted: ${v.deletedOnPhone}.`,
+      ...(v.removed.length ? [`Deleted in the backup, so it goes here too: ${nameList(v.removed, new Map(e.allRecords().map((r) => [r.id, r])))}.`] : []),
+      ...(v.back.length ? [`Deleted here, but back because something that comes in uses it: ${nameList(v.back, new Map())}.`] : []),
+      ...(v.both.length ? [`Changed on both phones, so the later change counts: ${nameList(v.both, new Map(e.allRecords().map((r) => [r.id, r])))}.`] : []),
+      ...(v.week ? ['Your week: the one in the backup comes in for the one you have here.'] : []),
+      ...v.settings.took.map((t) => `Your settings: ${t}`), ...v.settings.kept.map((t) => `Kept yours: ${t}`),
       ...(p.backup.extras?.coach && Object.keys(p.backup.extras.coach).length ? ['It also holds the Coach conversation, which comes back only if this phone has none yet.'] : []),
       ...(journal.length ? [`It also holds ${journal.length} step${journal.length === 1 ? '' : 's'} of a workout not yet in history; they go in after the file.`] : []),
       ...(read.length > journal.length ? [`${read.length - journal.length} workout step${read.length - journal.length === 1 ? '' : 's'} in the file need a newer Aven 2 and stay out.`] : []),
@@ -62,9 +72,22 @@ export async function readBackupFile(e: Engine, text: string, o: { now: number; 
  * Write what `readBackupFile` showed. Re-decided inside the write, so anything that changed meanwhile is respected. A
  * recovery file's workout lines are then recorded from where the file's history stood (`journal`: how far each got).
  */
-export async function bringIn(e: Engine, plan: Extract<BackupPlan, { ok: true }>): Promise<Result & { journal?: Recorded }> {
+export async function bringIn(e: Engine, plan: Extract<BackupPlan, { ok: true }>): Promise<Result & { journal?: Recorded; said?: string[] }> {
   if (plan.kind === 'oldAven') return runImport(e, plan.report);
   const r = await restore(e, plan.backup, 'merge');
   if (!plan.journal || (r.status !== 'saved' && r.status !== 'noop')) return r;
   return { ...r, journal: await recordJournal(e, plan.journal.lines, { tz: plan.journal.tz, after: plan.journal.after }) };
+}
+
+/**
+ * Take an import or a restore back, as far as it can go without losing anything made since: what the person changed, and
+ * whatever that hangs on (the whole workout of a set they added, the exercise of a routine they made), stays, and the
+ * lines name it. The plain `engine.undo` stops instead when there is anything like that.
+ */
+export async function undoBringIn(e: Engine, actionId: string): Promise<{ r: Result; lines: string[] }> {
+  const r = await e.undo(actionId, { skipConflicts: true });
+  if (r.status === 'failed') return { r, lines: [r.error!.message] };
+  const records = new Map(e.allRecords().map((x) => [x.id, x]));
+  const stayed = [...new Set((r.conflicts ?? []).map((c) => c.id))].flatMap((id) => { const x = records.get(id); return x && !x.deleted ? [x] : []; });
+  return { r, lines: [r.status === 'saved' ? 'Taken back.' : 'There was nothing to take back.', ...(stayed.length ? [`These stayed, because you changed or used them since: ${nameList(stayed, records)}.`] : [])] };
 }

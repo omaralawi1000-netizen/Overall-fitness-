@@ -1,5 +1,14 @@
 # Progress
 
+## Session: old Aven's data arrives complete on the day he switches, logic only (22 Dec 2026; branch `claude/project-thread-o07w0h`, on PR 190 and the week branch `claude/project-thread-t2hs6o`)
+- Two faults, both real, both fixed: importing old Aven a second time never updated anything that was already here (his 3 and 13 Dec imports would have left his plan weeks old), and a backup restored onto a new phone lost its settings to the phone's empty ones.
+- A later import now brings over what old Aven changed or deleted since the last one and keeps what he changed here; the report names both. Rules: `docs/engine/DATA-MODEL.md` §8 "Importing again", §7 for restores. Undo of an import no longer takes a workout from under a set he added to it.
+- No screen changed. For the data card (`src/native/screens/you/DataCard.tsx`), when it is next designed: Undo should call `undoBringIn` and show its lines, and the result's `said` can be shown after bringing in (the "one app" thread, branch `claude/project-thread-jh9bwa`, wires both).
+- His own weight jump per exercise now comes over (`Settings.weightSteps`; the strength thread reads it), and stairs, warm-ups and recovery are no longer "other".
+- His real files on the PC (22 Dec, counts only): 2 Nov brings 2,083 records, 3 Dec then 43 more; nothing damaged, Undo exact. The 3 Dec file is a tenth of the size, and that showed a fault in his phone's order (3 Dec, 2 Nov, fresh): the fresh one would have looked like old Aven started over, and new targets stayed out. Fixed.
+- Next: the same test in that order (3 Dec, then 2 Nov), then a fresh file on the day he switches. The 13 Dec file isn't on the PC; no real file has yet brought a changed target or week.
+- Still no place in Aven 2, so not brought over (said in the report): target history, daily notes, weekly reviews, progress photos, dictation choices, training goal and equipment.
+
 ## Session: every setting changeable, logic only (22 Dec 2026; branch `claude/project-thread-q1e0n5`, from `3737211`)
 - Built `src/engine/settings.ts`: language, name, weight, distance and length units, day start, week start, default rest and birth year, sex, height, goal weight and the six food targets, with allowed values, Undo and tests (`tests/engine/settings.test.ts`, also on SQLite). No screen changed. One new optional field, `Settings.body` (also brought over by the old Aven import; nothing reads it yet).
 - Next, when a settings screen is built: the app's words still follow `APP_LANG` (`src/native/lang.ts`), not the language setting; only the Train tab shows lb (home, Coach, charts and the lock screen still say kg); default rest only reaches exercises that don't carry their own rest.
@@ -18,6 +27,17 @@ Done:
 Problems found:
 - Gemini: set and working (checked 27 Oct after Omar switched the environment). There is no GEMINI_API_KEY variable; the environment injects the key as the x-goog-api-key header on requests to generativelanguage.googleapis.com, so send requests without a key. A test call to gemini-3.8-flash answered. Note: gemini-2.5-flash now returns 404 ("no longer available to new users"), so use gemini-3.8-flash.
 - Downloading release assets: `gh release download` fails (GraphQL is blocked in cloud sessions). Use the REST API: `gh api -H "Accept: application/octet-stream" repos/omaralawi1000-netizen/Overall-fitness-/releases/assets/<id>`.
+
+## Session: routines and the week, the logic (22 Dec 2026; Opus 5.6)
+- Omar: "think of anything we still need for the app". This is the logic under routines and the week, with no screens:
+  making, copying, changing and deleting routines and own exercises; "only today" or "every time"; moving, swapping,
+  skipping and adding sessions once or every week; sports with a time; breaks; a starter plan without AI. Rules and how to
+  call it: `docs/week.md`. Branch `claude/project-thread-t2hs6o`, on the home-oneplus-fixes line.
+- Fixed on the way: a flexible rotation never moved on after a workout; Home and Train could disagree on what is next; a
+  deleted own exercise lost its name in the Coach's history.
+- Checks: thousands of random runs of moves and swaps lose or double no workout, each preview matches what happens, and
+  every Undo gives back the week as it was.
+- Next: the Train design calls these functions once Omar likes it; then the Coach's own commands for breaks and extras.
 
 ## Session: the number's readability, rounds 2 to 4 (9 Dec 2026, day; Opus 5.5): parked by Omar
 - Omar, 16:56: "I don't know why you're doing this. This is the design. It's not for now." The home's number work is parked

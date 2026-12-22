@@ -124,17 +124,43 @@ export interface Activity extends Envelope {
 }
 
 export interface RoutineItem { id: string; exerciseId: string; warmupSets: number; workingSets: number; repMin: number; repMax: number; restSec: number; supersetGroup?: string; note?: string; targetDurationSec?: number; targetDistanceM?: number }
-export interface Routine extends Envelope { kind: 'routine'; name: string; items: RoutineItem[]; note?: string; oneOff?: string }
+export interface Routine extends Envelope {
+  kind: 'routine'; name: string; items: RoutineItem[]; note?: string;
+  /** made for this one day only (YYYY-MM-DD): never listed, gone from the plan after it */
+  oneOff?: string;
+  /** a one-day copy of this routine ("only today"): a workout from it counts as that routine's */
+  basedOn?: string;
+}
+/** A session on one date beside the planned one, or a sport moved there: exactly one of `routineId` and `activity`. */
+export interface PlanExtra { id: string; date: string; routineId?: string; activity?: ActivityType; time?: string; originDate?: string }
+export type PauseReason = 'sick' | 'holiday' | 'injury' | 'other';
+/** A break from the plan, first and last day included; no `to` = until they are back. What was planned in it is hidden, not deleted. */
+export interface Pause { id: string; from: string; to?: string; reason?: PauseReason }
+/** The repeating week as it was up to and including `until`, so changing the week never rewrites what was planned before. */
+export interface EarlierWeek { until: string; mode: 'weekly' | 'rotation'; weekly: Record<number, string | null>; activities: Record<number, ActivityType[]>; sportTimes?: Plan['sportTimes'] }
 export interface Plan extends Envelope {
   kind: 'plan';
   mode: 'weekly' | 'rotation';
   /** 0 = Sunday … 6 = Saturday → routine id */
   weekly: Record<number, string | null>;
-  rotation: { order: string[]; pointer: number; perWeek: number };
+  /** `pointer` is the next one as of `since` (ms; absent: the plan's own `at`); workouts finished after it move it on (week.ts). A routine deleted since keeps its place and is passed over */
+  rotation: { order: string[]; pointer: number; perWeek: number; since?: number };
   overrides: { date: string; routineId: string; originDate?: string }[];
   cleared: string[];
   /** sport days: weekday → activity types */
   activities: Record<number, ActivityType[]>;
+  /** usual start of a weekday's sport, "17:00" on the phone's clock */
+  sportTimes?: Record<number, Partial<Record<ActivityType, string>>>;
+  extras?: PlanExtra[];
+  /** a weekday's sport that is off on one date */
+  sportOff?: { date: string; type: ActivityType }[];
+  pauses?: Pause[];
+  /** days they said they didn't train: answered, where a day with nothing logged is only unknown */
+  notTrained?: string[];
+  /** workouts and sports done before something else was planned for that same day: they don't settle it */
+  apart?: string[];
+  /** oldest first */
+  earlier?: EarlierWeek[];
 }
 
 // ── Food and body ─────────────────────────────────────────
@@ -250,6 +276,8 @@ export interface Settings extends Envelope {
   units: { weight: 'kg' | 'lb'; distance: 'km' | 'mi'; length: 'cm' | 'in' };
   restDefaultSec: number;
   targets: { kcal?: number; protein?: number; carbs?: number; fat?: number; fibre?: number; waterMl?: number };
+  /** The person's own weight jump, in kg by exercise id, where they set one. */
+  weightSteps?: Record<string, number>;
   name?: string;
   /** About the person, all optional. Stored in cm and kg, whatever the display units. */
   body?: { birthYear?: number; sex?: 'male' | 'female'; heightCm?: number; goalWeightKg?: number };
@@ -279,6 +307,21 @@ export interface Action {
   label: string;
   changes: Change[];
   receiptStates?: ReceiptState[];
+  /** an import from old Aven, or a restore that carries one along: when that data was saved over there (mergeOld.ts `SavedAt`) */
+  saved?: { from: number; to: number; local?: true };
+  /** an import that only added what was missing (an older file, or one that can't be dated): it says nothing about what is newest */
+  addsOnly?: true;
+  /**
+   * What old Aven said about a record where that isn't what the record says after this action: the person's own change was
+   * kept, or old Aven had deleted it (`deleted: true`). null: not known. The next import compares with it (mergeOld.ts).
+   */
+  old?: Record<string, Record<string, unknown> | null>;
+  /** the import ran by itself, not started by the person, and `old` says something */
+  auto?: true;
+  /** a restore: when the settings it brought were picked by the person on the phone the file is from, by flat key ("targets.kcal") */
+  picked?: Record<string, number>;
+  /** a restore: when the settings it brought last changed over there, picked or not, by flat key */
+  dated?: Record<string, number>;
   /** this action is the Undo of that one */
   undoes?: string;
   /** that action undid this one */
@@ -289,6 +332,9 @@ export interface Action {
    */
   seq?: number;
 }
+
+/** The type of the entry an import leaves when it changed nothing here but learned something (`saved`, `old`). The history doesn't show it. */
+export const CHECKED = 'import.checked';
 
 /** Fields of the envelope the engine owns: callers never set them in a patch. */
 export const ENGINE_FIELDS = ['id', 'kind', 'v', 'createdAt', 'updatedAt', 'rev', 'stamp'] as const;
