@@ -6,11 +6,13 @@
  * every step has Undo. Rules in plain words: docs/workout.md.
  */
 import { CATALOG_BY_ID } from './data/exercises';
-import type { AnyRecord, CustomExercise, Equipment, LogType, Plan, Routine, Session, SetDone, SetPlan, Slot, WorkSet } from './model';
+import type { AnyRecord, CustomExercise, Equipment, LogType, Routine, Session, SetDone, SetPlan, Slot, WorkSet } from './model';
 import type { NewRecord, Op } from './plan';
-import { weekdayOf } from './time';
 import { newId } from './util';
+import { baseId, routineFor } from './week';
 import { setsOf, startSession } from './workout';
+
+export { routineFor };
 
 // ── exercises ────────────────────────────────────────────
 
@@ -180,24 +182,6 @@ export function suggest(x: ExerciseInfo, past: Performance[], range: { min: numb
 
 // ── today's routine ──────────────────────────────────────
 
-/**
- * The routine planned for a day: a one-off move for that date, else nothing if the day was cleared, else the weekday's
- * routine (weekly) or the next in the rotation. Only routines that still exist count.
- */
-export function routineFor(records: AnyRecord[], day: string): Routine | null {
-  const routines = new Map(records.filter((r): r is Routine => r.kind === 'routine' && !r.deleted).map((r) => [r.id, r]));
-  const plan = records.find((r): r is Plan => r.kind === 'plan' && !r.deleted);
-  const oneOff = [...routines.values()].find((r) => r.oneOff === day);
-  if (oneOff) return oneOff;
-  if (!plan) return null;
-  const moved = plan.overrides.find((o) => o.date === day);
-  if (moved) return routines.get(moved.routineId) ?? null;
-  if (plan.cleared.includes(day)) return null;
-  if (plan.mode === 'weekly') { const id = plan.weekly[weekdayOf(day)]; return id ? routines.get(id) ?? null : null; }
-  const order = plan.rotation.order.filter((id) => routines.has(id));
-  return order.length ? routines.get(order[plan.rotation.pointer % order.length]) ?? null : null;
-}
-
 /** Routines to start from, most recently done first, then the rest by name. One-offs the Coach made are left out. */
 export function routineList(records: AnyRecord[]): Routine[] {
   const last = new Map<string, number>();
@@ -206,8 +190,10 @@ export function routineList(records: AnyRecord[]): Routine[] {
     .sort((a, b) => (last.get(b.id) ?? 0) - (last.get(a.id) ?? 0) || a.name.localeCompare(b.name));
 }
 
-/** The routine's last finished workout, if any: the one that started last (its day is workout.ts `sessionDay`). */
-export function lastDone(records: AnyRecord[], routineId: string): Session | undefined {
+/** The routine's last finished workout, if any: the one that started last (its day is workout.ts `sessionDay`). A one-day
+ *  copy answers for its routine. */
+export function lastDone(records: AnyRecord[], id: string): Session | undefined {
+  const routineId = records.find((r): r is Routine => r.kind === 'routine' && r.id === id)?.basedOn ?? id;
   let last: Session | undefined;
   const t = (s: Session) => s.startedAt ?? s.endedAt ?? s.at;
   for (const r of records) if (r.kind === 'session' && !r.deleted && r.state === 'finished' && r.routineId === routineId && (!last || t(r) > t(last))) last = r;
@@ -240,7 +226,7 @@ function plannedSets(x: ExerciseInfo, past: Performance[], warmups: number, work
   return sets;
 }
 
-/** A workout from a routine, every set aimed at today's suggestion. */
+/** A workout from a routine, every set aimed at today's suggestion. From a one-day copy it counts as the routine's own. */
 export function startRoutine(o: { routine: Routine; records: AnyRecord[]; now: number; day: string; restDefaultSec?: number }): { id: string; ops: Op[] } {
   const history = performancesByExercise(o.records, o.routine.items.map((it) => it.exerciseId));
   const slots = o.routine.items.map((it) => {
@@ -251,7 +237,7 @@ export function startRoutine(o: { routine: Routine; records: AnyRecord[]; now: n
     if (it.targetDistanceM) for (const s of sets) if (s.type === 'working') s.planned = { ...s.planned, distanceM: s.planned?.distanceM ?? it.targetDistanceM };
     return { exerciseId: it.exerciseId, sets, restSec: it.restSec ?? o.restDefaultSec };
   });
-  return startSession({ now: o.now, day: o.day, name: o.routine.name, routineId: o.routine.id, slots });
+  return startSession({ now: o.now, day: o.day, name: o.routine.name, routineId: baseId(o.routine), slots });
 }
 
 /** An empty workout. */

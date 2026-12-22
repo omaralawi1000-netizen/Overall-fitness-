@@ -62,12 +62,12 @@ export function readSport(text: string, lang: 'en' | 'da' = 'en'): SportRead | n
   };
   const min = (v: number) => { out.minutes = Math.round(v); };
   const timed = () => out.minutes !== undefined;
-  take(`${PRE}${N}\\s*(?:hours?|hrs?|h|timers?|times?|t)\\s*(?:(?:and|og)\\s*)?(\\d{1,2})(?:\\s*(?:min(?:s|ute|utes|ut|utter)?|m))?`, ([h, m]) => (Number(m) < 60 ? Number(h) * 60 + Number(m) : undefined), min, timed);
+  take(`${PRE}${N}\\s*(?:hours?|hrs?|h|timers?|time|t)\\s*(?:(?:and|og)\\s*)?(\\d{1,2})(?:\\s*(?:min(?:s|ute|utes|ut|utter)?|m))?`, ([h, m]) => (Number(m) < 60 ? Number(h) * 60 + Number(m) : undefined), min, timed);
   take(`${PRE}(?:an hour and a half|halvanden times?|en time og en halv|1 time og en halv)`, () => 90, min, timed);
   take(`${PRE}(?:half an hour|a half hour|half hour|en halv times?|halv times?)`, () => 30, min, timed);
   take(`${PRE}(?:three quarters of an hour|trekvart time|trekvarter)`, () => 45, min, timed);
   take(`${PRE}(?:an hour|a hour|en times?)`, () => 60, min, timed);
-  take(`${PRE}${N}\\s*(?:hours?|hrs?|h|timers?|times?|t)`, ([h]) => Number(h) * 60, min, timed);
+  take(`${PRE}${N}\\s*(?:hours?|hrs?|h|timers?|time|t)`, ([h]) => Number(h) * 60, min, timed);
   take(`${PRE}${N}\\s*(?:minutes?|minutters?|minuts?|mins?|min\\.|m(?=\\s*$))`, ([m]) => Number(m), min, timed);
   take(`${PRE}${N}\\s*(?:km|k|kilometers?|kilometres?)`, ([v]) => Number(v), (v) => { out.distance = { value: v, unit: 'km' }; }, () => !!out.distance);
   take(`${PRE}${N}\\s*(?:miles?|mi)`, ([v]) => Number(v), (v) => { out.distance = { value: v, unit: 'mi' }; }, () => !!out.distance);
