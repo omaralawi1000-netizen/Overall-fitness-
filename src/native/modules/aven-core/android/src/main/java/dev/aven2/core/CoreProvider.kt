@@ -2,6 +2,7 @@ package dev.aven2.core
 
 import android.content.ContentProvider
 import android.content.ContentValues
+import android.content.Context
 import android.database.Cursor
 import android.net.Uri
 import android.os.Bundle
@@ -33,9 +34,20 @@ open class CoreProvider : ContentProvider() {
       "state" -> Core.store(c).state()
       "unrecorded" -> Core.store(c).unrecorded()
       "lines" -> Core.store(c).lines(arg ?: "")
-      "recorded" -> JSONObject(arg ?: "{}").let { JSONObject().put("marked", Core.store(c).markRecorded(it.getString("workoutId"), it.getLong("through"))) }
+      // the app's three (src/contracts/live.ts, CorePort): look, tell and recorded
+      "look" -> {
+        Core.repair(c, arg ?: "app")
+        if (Ring.inFront(c)) Ring.clear(c) // back in Aven he sees for himself that the rest is over
+        held(c)
+      }
+      "tell" -> Core.handle(c, JSONObject(arg ?: "{}")).let { held(c).put("answer", it) }
+      "recorded" -> JSONObject(arg ?: "{}").let {
+        val s = Core.store(c)
+        val marked = s.markRecorded(it.getString("workoutId"), it.getLong("through"))
+        s.tidy(s.state()?.takeIf { x -> x.getString("status") == "running" }?.getString("workoutId"), Core.wall())
+        JSONObject().put("marked", marked)
+      }
       "repair" -> { Core.repair(c, arg ?: "app"); Core.store(c).state() }
-      "rest" -> { Rest.follow(c, arg?.let { RestRules.read(JSONObject(it)) }); null }
       "log" -> Core.store(c).logSince(arg?.toLongOrNull() ?: 0)
       "wake" -> {
         if (arg != null) Core.store(c).setMeta("wake", arg)
@@ -45,6 +57,9 @@ open class CoreProvider : ContentProvider() {
     }
     return Bundle().apply { putString("json", out?.toString()) }
   }
+
+  /** What the core has: its workout, and the lines history hasn't been given yet. */
+  private fun held(c: Context) = Core.store(c).let { JSONObject().put("state", it.state() ?: JSONObject.NULL).put("lines", it.unrecorded()) }
 
   /** Methods only the test door adds. */
   protected open fun extra(method: String, arg: String?): Bundle? = null
@@ -75,8 +90,6 @@ class TestDoor : CoreProvider() {
       "autoNext" -> { Core.store(c).setMeta("autoNext", arg); JSONObject().put("autoNext", arg ?: JSONObject.NULL) }
       // the watch proving step: one watch message, exactly as the Data Layer listener hands it to the core
       "wrist" -> Wrist.handle(c, JSONObject(arg ?: "{}"))
-      // his phone slot: try the rest-over alert as {"sound":"notification"|"alarm","done":true|false} (see Surfaces.alert)
-      "alertTry" -> { Core.store(c).setMeta("alertTry", arg); JSONObject().put("alertTry", arg ?: JSONObject.NULL) }
       // tap a real button drawn at an earlier revision ("rev/action"), exactly as the notification would send it
       "tapDrawn" -> JSONObject().put("sent", Surfaces.drawn[arg]?.let { it.send(); true } ?: false)
       else -> return null

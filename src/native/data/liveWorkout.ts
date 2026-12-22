@@ -1,0 +1,76 @@
+/**
+ * The open workout on the lock screen (docs/workout.md, "When the phone is locked"): keeps the phone's own part, the
+ * workout core, in step with the saved workout. What is tapped in Aven is saved first and handed over; what is tapped on
+ * the lock screen or the watch is saved there first and recorded into history from here. The rules of that, and how
+ * nothing is ever lost or counted twice, are src/contracts/live.ts; this only says when.
+ */
+import { useEffect } from 'react';
+import { AppState, Linking, PermissionsAndroid, Platform } from 'react-native';
+import { File, Paths } from 'expo-file-system';
+import { liveSync, openWorkout, type CorePort } from '../../contracts/live';
+import type { Engine } from '../../engine/engine';
+import { deviceTz } from '../../engine/time';
+import { APP_LANG } from '../lang';
+import * as core from '../modules/aven-core';
+import { toast } from '../nav';
+import { t } from '../screens/train/words';
+import { appEngine } from './db';
+import { noteProblem } from './problems';
+
+const fault = (why: string) => {
+  console.warn(`[aven-core] ${why}`);
+  noteProblem('live-workout', new Error(why));
+};
+
+/** At the app's root, once. Nothing is said before the saved workouts are open: "no workout" must never be a guess. */
+export function useLiveWorkout() {
+  useEffect(() => {
+    if (!core.available) return; // before Android 10
+    let gone = false;
+    let e: Engine | null = null;
+    let soon = false;
+    let stop: (() => void) | undefined;
+    let sync = (_look: boolean) => {};
+    void appEngine().then((opened) => {
+      if (gone) return;
+      e = opened;
+      const live = liveSync(opened, core.isTestBuild() ? traced(opened) : core, { tz: deviceTz, lang: APP_LANG, now: Date.now, fault });
+      sync = (look) => { if (!held()) void live.sync(look); };
+      // once for a burst of changes, and in the same breath as the tap: React Native's timers stop when the screen locks
+      stop = opened.subscribe(() => { if (!soon) { soon = true; queueMicrotask(() => { soon = false; if (!gone) sync(false); void askOnce(opened); }); } });
+      sync(true);
+      void askOnce(opened);
+    }, (why) => fault(`waiting for the saved workouts: ${String(why)}`));
+    const taps = core.onSaved(() => sync(true));
+    const front = AppState.addEventListener('change', (s) => { if (s === 'active' && e) { sync(true); void askOnce(e); } });
+    return () => { gone = true; stop?.(); taps.remove(); front.remove(); };
+  }, []);
+}
+
+let asked = false;
+/** Android's own question, may Aven send notifications, asked when a workout is open: that is when the answer matters.
+ *  Android itself stops asking after two refusals. Without them a locked phone only buzzes, and a short note says so, at
+ *  most once each time Aven starts. */
+async function askOnce(e: Engine) {
+  if (asked || AppState.currentState !== 'active' || Platform.OS !== 'android' || Platform.Version < 33) return;
+  if (!openWorkout(e.allRecords())) return;
+  asked = true;
+  const answer = await PermissionsAndroid.request(PermissionsAndroid.PERMISSIONS.POST_NOTIFICATIONS).catch(() => null);
+  if (answer && answer !== PermissionsAndroid.RESULTS.GRANTED) toast(t(APP_LANG, 'alertsOff'), () => void Linking.openSettings(), t(APP_LANG, 'turnOn'));
+}
+
+/** Rehearsal builds only: E9c's deliberately blocked line stays unrecorded while this file is there (data-proof.mjs). */
+const held = () => process.env.EXPO_PUBLIC_AVEN_PROOF === '1' && new File(Paths.document, 'proof', 'hold-recording').exists;
+
+/** Test builds: what went into history, in the log, for the proofs to compare with the core's journal (core-proof.mjs). */
+const traced = (e: Engine): CorePort => ({
+  ...core,
+  async recorded(workoutId, through) {
+    await core.recorded(workoutId, through);
+    const all = e.allRecords();
+    const session = all.find((r) => r.id === workoutId) as { state?: string } | undefined;
+    const sets = all.filter((r) => r.kind === 'set' && !r.deleted && (r as { sessionId?: string }).sessionId === workoutId)
+      .map((r) => { const s = r as unknown as { id: string; slotId: string; order: number; done?: unknown }; return { id: s.id, slotId: s.slotId, order: s.order, done: s.done ?? null }; });
+    console.log(`[aven-core] recorded ${JSON.stringify({ done: { [workoutId]: { through } }, history: [{ id: workoutId, state: session?.state ?? null, sets }] })}`);
+  },
+});

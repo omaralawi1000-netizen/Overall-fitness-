@@ -34,7 +34,12 @@ class Store(context: Context) : SQLiteOpenHelper(context, "aven-core.db", null, 
     else writableDatabase.insertWithOnConflict("meta", null, ContentValues().apply { put("k", k); put("v", v) }, SQLiteDatabase.CONFLICT_REPLACE)
   }
 
-  fun state(): JSONObject? = meta("state")?.let { JSONObject(it) }
+  /** The saved workout. One in an older format (a test build's) is let go: history has what mattered, and hands it over again. */
+  fun state(): JSONObject? = meta("state")?.let { JSONObject(it) }?.takeIf { it.optInt("format") >= Rules.JOURNAL_FORMAT }
+
+  /** The last line this workout has here (0: none), so its numbers are never used twice. */
+  fun lastSeq(workoutId: String): Long =
+    readableDatabase.rawQuery("SELECT MAX(seq) FROM lines WHERE workout_id=?", arrayOf(workoutId)).use { if (it.moveToFirst()) it.getLong(0) else 0 }
 
   fun answer(requestId: String): JSONObject? =
     readableDatabase.rawQuery("SELECT answer FROM answers WHERE request_id=?", arrayOf(requestId)).use { if (it.moveToFirst()) JSONObject(it.getString(0)) else null }
@@ -76,6 +81,18 @@ class Store(context: Context) : SQLiteOpenHelper(context, "aven-core.db", null, 
   fun markRecorded(workoutId: String, through: Long): Int {
     val v = ContentValues().apply { put("recorded", 1) }
     return writableDatabase.update("lines", v, "workout_id=? AND seq<=? AND recorded=0", arrayOf(workoutId, through.toString()))
+  }
+
+  /**
+   * Let go of what nobody needs any more: a workout that is over and wholly in history (all but its last line, which keeps
+   * its numbering), old answers, and the older part of the log.
+   */
+  fun tidy(running: String?, now: Long) {
+    val db = writableDatabase
+    db.execSQL("DELETE FROM lines WHERE workout_id<>? AND workout_id NOT IN (SELECT workout_id FROM lines WHERE recorded=0) " +
+      "AND seq<(SELECT MAX(seq) FROM lines l WHERE l.workout_id=lines.workout_id)", arrayOf(running ?: ""))
+    db.delete("answers", "at_wall<?", arrayOf((now - 7 * 86_400_000L).toString()))
+    db.execSQL("DELETE FROM log WHERE id<=(SELECT MAX(id) FROM log)-5000")
   }
 
   fun log(atWall: Long, atMono: Long, what: String) {

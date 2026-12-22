@@ -17,6 +17,7 @@ class CoreReceiver : BroadcastReceiver() {
           "done" -> "set.done" to JSONObject().put("setId", intent.getStringExtra("setId"))
           "add30" -> "rest.add" to JSONObject().put("sec", 30)
           "skip" -> "rest.skip" to JSONObject()
+          "resume" -> "workout.resume" to JSONObject()
           else -> return
         }
         // the same drawn button tapped twice carries the same id, so it gets the first answer
@@ -29,7 +30,6 @@ class CoreReceiver : BroadcastReceiver() {
       ALARM -> {
         val ticket = intent.getStringExtra("ticket") ?: return
         Alarms.fired(context, ticket)
-        if (RestRules.owns(ticket)) { Rest.fired(context, ticket, "alarm"); return }
         Core.log(context, "alarm $ticket went off")
         Core.restOver(context, ticket, "alarm")
         Core.repair(context, "alarm")
@@ -44,18 +44,17 @@ class CoreReceiver : BroadcastReceiver() {
 }
 
 /**
- * A phone restart, or the app updated over the top: ways back in. "Boot completed" also arrives without a restart
- * (seen on his phone right after the app's data was cleared), so it goes through `repair`, which compares the boot
- * count and holds the core's lock, rather than straight to the paused notice.
+ * A phone restart, the app updated over the top, the clock set: ways back in. "Boot completed" also arrives without a
+ * restart (seen on his phone right after the app's data was cleared); `repair` compares the boot count and the clocks.
  */
 class BootReceiver : BroadcastReceiver() {
   override fun onReceive(context: Context, intent: Intent) {
     val why = when (intent.action) {
       Intent.ACTION_BOOT_COMPLETED -> "phone started"
       Intent.ACTION_MY_PACKAGE_REPLACED -> "app updated"
+      Intent.ACTION_TIME_CHANGED -> "clock set"
       else -> return
     }
     Core.repair(context, why)
-    Rest.wake(context, why)
   }
 }

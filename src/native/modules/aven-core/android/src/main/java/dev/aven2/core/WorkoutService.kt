@@ -9,61 +9,84 @@ import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
 import android.os.PowerManager
-import org.json.JSONObject
 
 /**
  * The foreground service of Android's "health" type, from Start to Finish (MASTER-PLAN.md 3.1). It keeps the core's
  * process alive, carries the workout's notification, and runs its own timer for the running rest: whichever of the
- * alarm and this timer comes first ends the rest, the other is refused by ticket. In keep-awake mode it also holds the
- * processor awake during a rest, since no alarm is armed then.
+ * alarm and this timer comes first ends the rest, the other is refused by ticket. When no exact alarm can be armed it also
+ * holds the processor awake during a rest.
+ *
+ * Android kills an app that asks for a foreground service and stops it before it has shown its notification. So nothing
+ * ever stops it from outside: it always shows itself first, then looks at the saved workout, and leaves if there is none.
  *
  * START_STICKY: if Android kills the process, it may start the service again with no intent; that is a way back in,
- * and the core repairs from its saved state. Whether and when that happens per kind of kill is what S1b measures.
+ * and the core repairs from its saved state.
  */
 class WorkoutService : Service() {
-  private val handler = Handler(Looper.getMainLooper())
   private var timerTicket: String? = null
+  private var lastStart = 0
   private var wake: PowerManager.WakeLock? = null
-  private val timer = Runnable { timerTicket?.let { t -> timerTicket = null; Core.restOver(this, t, "timer") } }
+  private val timer = Runnable { timerTicket?.let { t -> timerTicket = null; Core.restOver(this, t, "timer"); update() } }
+  private val forget = Runnable { update() }
 
   override fun onBind(intent: Intent?): IBinder? = null
 
   override fun onCreate() {
     super.onCreate()
-    instance = this
     Core.log(this, "service created")
   }
 
   override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-    val state = Core.store(this).state()
-    if (state == null || state.getString("status") != "running") {
-      Core.log(this, "service started with no running workout: stopping")
-      stopSelf()
+    try {
+      val n = Core.open(this)?.let { Surfaces.build(this, it) } ?: Surfaces.leaving(this)
+      startForeground(Surfaces.WORKOUT, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_HEALTH)
+    } catch (e: Exception) {
+      Core.log(this, "service could not show itself: ${e.javaClass.simpleName}: ${e.message}") // the alarm is armed all the same
+      ProblemLog.note(this, e, "workout-core")
+      stopSelf(startId)
       return START_NOT_STICKY
     }
-    startForeground(Surfaces.WORKOUT, Surfaces.build(this, state), ServiceInfo.FOREGROUND_SERVICE_TYPE_HEALTH)
+    instance = this
+    lastStart = startId
     if (intent == null) {
       Core.log(this, "service restarted by Android")
-      Core.repair(this, "service restarted")
-    } else update(state)
+      Core.repair(this, Core.SERVICE_RESTARTED)
+    }
+    update()
     return START_STICKY
   }
 
-  /** Redraw the notification and set the timer for the running rest. */
-  fun update(state: JSONObject) {
+  /** Match the saved workout: draw it and time its rest, or go. */
+  private fun update() {
+    val state = Core.open(this) ?: run { leave(); return }
     getSystemService(NotificationManager::class.java).notify(Surfaces.WORKOUT, Surfaces.build(this, state))
-    val rest = state.optJSONObject("rest")
-    val ticket = if (rest != null && rest.getString("phase") == "running") rest.getString("ticket") else null
-    if (ticket == timerTicket) return
-    handler.removeCallbacks(timer)
+    main.removeCallbacks(forget)
+    main.postDelayed(forget, Core.untilForgotten(this))
+    val rest = state.optJSONObject("rest")?.takeIf { it.getString("phase") == "running" }
+    val ticket = rest?.getString("ticket")
+    if (ticket != null && ticket == timerTicket) return
+    main.removeCallbacks(timer)
+    release()
     timerTicket = ticket
-    if (ticket == null) { release(); return }
-    val wait = (Rules.num(rest!!.get("endsAtMono"))!!.toLong() - Core.mono()).coerceAtLeast(0)
-    if (Alarms.mode(this) == Alarms.AWAKE) {
-      release()
-      wake = getSystemService(PowerManager::class.java).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "aven:rest").also { it.acquire(wait + 30_000) }
-    }
-    handler.postDelayed(timer, wait)
+    rest ?: return
+    val wait = (Rules.num(rest.get("endsAtMono"))!!.toLong() - Core.mono()).coerceAtLeast(0)
+    if (!Alarms.usable(this)) wake = getSystemService(PowerManager::class.java).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "aven:rest").also { it.acquire(wait + 30_000) }
+    main.postDelayed(timer, wait)
+  }
+
+  private fun leave() {
+    stopTimers()
+    instance = null
+    stopForeground(STOP_FOREGROUND_REMOVE)
+    // a start asked for meanwhile keeps the service, and comes in through onStartCommand
+    stopSelf(lastStart)
+  }
+
+  private fun stopTimers() {
+    main.removeCallbacks(timer)
+    main.removeCallbacks(forget)
+    timerTicket = null
+    release()
   }
 
   private fun release() {
@@ -72,24 +95,30 @@ class WorkoutService : Service() {
   }
 
   override fun onDestroy() {
-    handler.removeCallbacks(timer)
-    release()
-    instance = null
+    stopTimers()
+    if (instance === this) instance = null
     Core.log(this, "service stopped")
     super.onDestroy()
   }
 
   companion object {
-    @Volatile private var instance: WorkoutService? = null
+    private val main = Handler(Looper.getMainLooper())
+    private var instance: WorkoutService? = null
 
-    /** The service is running and showing this state; start it if it isn't (logged if Android refuses). */
-    fun ensure(context: Context, state: JSONObject) {
-      instance?.let { s -> Handler(Looper.getMainLooper()).post { s.update(state) }; return }
-      try {
-        context.startForegroundService(Intent(context, WorkoutService::class.java))
-      } catch (e: Exception) {
-        Core.log(context, "service could not start: ${e.javaClass.simpleName}: ${e.message}")
-        ProblemLog.note(context, e, "workout-core")
+    /** Make what is shown match the saved workout: started, redrawn or gone. */
+    fun sync(context: Context) {
+      val app = context.applicationContext
+      main.post {
+        instance?.let { it.update(); return@post }
+        val nm = app.getSystemService(NotificationManager::class.java)
+        val state = Core.open(app) ?: run { nm.cancel(Surfaces.WORKOUT); return@post }
+        try {
+          app.startForegroundService(Intent(app, WorkoutService::class.java))
+        } catch (e: Exception) {
+          Core.log(app, "service could not start: ${e.javaClass.simpleName}: ${e.message}")
+          ProblemLog.note(app, e, "workout-core")
+          nm.notify(Surfaces.WORKOUT, Surfaces.build(app, state)) // the buttons work without the service
+        }
       }
     }
   }
