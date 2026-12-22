@@ -1,7 +1,7 @@
 # What Aven 2 still needs: the one list
 
 From the first open to a friend installing it, ranked by what matters most for Omar using it every day.
-Checked against the code in the night of 22 December 2026 (state at 07:30, his time).
+Checked against the code in the night of 22 December 2026 (state at 07:45, his time).
 
 **This is the only list.** It replaces the feature inventory of 27 October that stood in this file, `FEATURES-PLAN.md`
 (PR #163), `everything-list-2026-12-06.md` in the shared folder, and the "what is missing" parts of PRs #163, #166, #170
@@ -161,8 +161,8 @@ press it on. A yes alone isn't enough: 2, 3, 6 and 10 have to pass on a phone. N
 - **Today.** The Health tab shows three rows, filled only by old Aven's import. Nothing in the app reads Android's Health
   Connect yet.
 - **Logic ready** (#195, `docs/health.md` there): last night, his normal, heart rate asleep, steps, what stands out, rest per
-  muscle, sleep against lifts. Tried this morning on his real history: nothing crashed, four answers were wrong (full nights
-  called short, for one). Fixed, and a second run on his history is going.
+  muscle, sleep against lifts. Tried twice this morning on his real history: four answers were wrong the first time (full
+  nights called short, for one), the fixes held the second time, and one more (a long nap taken for the night) is fixed too.
 - **Missing.** The reader itself: records kept by their own ids, late, changed and deleted ones, the practice the watch
   recorded matched to the one he typed (and split again when that was wrong), and nothing that old Aven wrote there itself,
   or his weigh-ins come in twice. Then his yes to Android's question. Enough for the switch: last night, steps and the
@@ -181,7 +181,8 @@ press it on. A yes alone isn't enough: 2, 3, 6 and 10 have to pass on a phone. N
 - **Today.** You holds the backup and a page for building. No settings, no goals, no history.
 - **Logic ready:** every setting with Undo (#190); goals with a pace, new bests, week totals, sets per muscle and the
   weekly review (#193, `docs/progress-numbers.md` there). Tried on his real history: five answers were wrong (a few minutes
-  of moving counted as a training session, for one). Four are fixed, the last comes with the import (3).
+  of moving counted as a training session, for one). Four are fixed and held in a second run, the last comes with the
+  import (3).
 - **Missing.** The screens (being drawn). Plus four things nobody has built:
   - Targets kept by date, so a new calorie goal doesn't rewrite how last month looks. Old Aven had this.
   - **New:** the first daily calories and protein worked out from height, weight, age and goal.
@@ -296,7 +297,7 @@ spreadsheet, weight written to Health Connect.
 | Importing again changes nothing | Logic ready, `claude/project-thread-o07w0h` | Goes in with item 10 | Yes |
 | An empty new phone beats the backup | Logic ready, same branch | Goes in with item 10 | Yes |
 | Corrections add instead of fix | Logic ready in the joined Coach, `claude/project-thread-vs7c41` | Its full check, exam and outside review | Yes |
-| The new numbers were only tried on made-up data | Run on his real backups this morning, read only: nine wrong answers, eight fixed (#193, #195) | The ninth comes with the import; the same run again | Yes, with the PC on |
+| The new numbers were only tried on made-up data | Run twice on his real backups this morning, read only. First nine wrong answers, eight of them fixed; the fixes held, and the few small ones the second run found are fixed too (#193, #195) | The ninth comes with the import | Yes |
 | Targets have no history | Open. The import skips the old ones | Item 9 | Yes |
 | Nothing reads the watch's data | Open | Item 8 | Yes, then his yes to Android |
 | The phone never rang with the screen locked, and never asked if it may | Logic ready, #192 | The phone test in its `docs/native-app.md` | OnePlus yes, S26 is his |
