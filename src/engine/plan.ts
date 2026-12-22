@@ -20,7 +20,7 @@ export type Op =
   /**
    * restore and import only: write a whole record as given (checked), keeping its own times; the revision goes up.
    * Decided against the database inside the transaction: `absent` writes only a record that isn't there (import);
-   * `newer` also replaces a live one that is older (merge; something deleted here stays deleted); `always` (replace).
+   * `always` also replaces the one here (a restore, which has already weighed the two: backup.ts `fileWins`).
    * `revive` (import): a record that an Undo removed counts as absent, so importing again after an Undo brings it back;
    * one the person deleted stays deleted. The engine decides it inside the transaction, from the deleting action.
    */
@@ -376,6 +376,16 @@ export function heldBack(action: Action, records: Map<string, Rec>, ctx: Ctx, si
     // a workout that stays on its new day keeps its parts there
     for (const c of action.changes) if (c.kind === 'session' && c.before?.day && c.after.day && !next.has(c.id)) {
       for (const x of action.changes) if (x.after.day && records.get(x.id)?.sessionId === c.id) hold.add(x.id);
+    }
+    // and one with a part that stays on it stays with that part
+    const as = (id: string) => next.get(id) ?? records.get(id);
+    for (const c of action.changes) if (c.kind === 'session' && c.before?.day && c.after.day && next.has(c.id)) {
+      const days = action.changes.filter((x) => x.after.day && records.get(x.id)?.sessionId === c.id);
+      if (days.some((x) => !as(x.id)!.deleted && as(x.id)!.day === c.after.day)) for (const x of [c, ...days]) hold.add(x.id);
+    }
+    // an exercise that stays another one keeps what was done with it
+    for (const c of action.changes) if (c.kind === 'slot' && c.before && c.after.exerciseId !== undefined && !next.has(c.id)) {
+      for (const x of action.changes) if (x.kind === 'set' && x.before?.done && records.get(x.id)?.slotId === c.id) hold.add(x.id);
     }
     // a part of a workout, or an exercise, they deleted since has nowhere to come back to
     const there = (id: unknown) => { const r = next.get(id as string) ?? records.get(id as string); return !!r && !r.deleted; };

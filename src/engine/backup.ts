@@ -7,11 +7,11 @@
  *   transaction, one Undo), after a last-known-good copy. A wrong, newer, damaged or half file changes nothing.
  */
 import { asEngineError, type Engine, type Result } from './engine';
-import { SCHEMA, type Action, type AnyRecord, type Kind, type Plan, type Settings } from './model';
+import { SCHEMA, type Action, type Activity, type AnyRecord, type Kind, type Plan, type Settings } from './model';
 import { BOOK, checkRecord, uses, type Op } from './plan';
 import { canonicalJson, deepEqual, newId, sha256 } from './util';
 import { migrateRecord } from './migrations';
-import { blankPlan, comparedTo, deletedBy, importWrote, knownFrom, latest, noted, planned, restoreSettings, sameContent, settingsBase, settingsLog, WEEKDAY } from './mergeOld';
+import { activityKey, asOldSaid, blankPlan, comparedTo, deletedBy, importWrote, knownFrom, latest, noted, planned, restoreSettings, sameContent, settingsBase, settingsLog, WEEKDAY } from './mergeOld';
 import { dayMoves } from './settings';
 import { dayKeyAt } from './time';
 import { nameList } from './import-words';
@@ -184,8 +184,8 @@ function fileWins(r: AnyRecord, cur: AnyRecord, s: Sides): boolean {
   const whose = (x: AnyRecord, known: Known, types: Map<string, string>) => {
     const by = x.deleted ? deletedBy(x, types) : undefined, base = known.base(x);
     if (by) return by === 'person' ? 'own' : by === 'import' ? 'copy' : 'unsure';
-    if (!base || base.deleted) return x.source === 'import' ? 'unsure' : 'own';
-    return !sameContent(x.kind, base, x) ? 'own' : importWrote(x) ? 'copy' : 'unsure';
+    if (!base) return x.source === 'import' ? 'unsure' : 'own';
+    return !asOldSaid(base, x) ? 'own' : importWrote(x) && !base.deleted ? 'copy' : 'unsure';
   };
   const mine = whose(cur, s.old.mine, s.types), theirs = whose(r, s.old.file, s.fileTypes), read = s.old.file.saved;
   if (mine === 'copy' && theirs === 'copy' && read) { const age = comparedTo(read, s.old.mine.saved); if (age !== 'unsure') return age === 'newer'; }
@@ -205,7 +205,7 @@ function restoreOne(r: AnyRecord, s: Sides): One | undefined {
   if (r.deleted) return deletedBy(r, s.fileTypes) === 'person' ? undefined : nothing;
   if (cur.deleted) return deletedBy(cur, s.types) === 'person' ? undefined : { op: { op: 'put', record: r, when: 'always' }, ...nothing };
   if (r.kind === 'settings') {
-    const x = restoreSettings(cur as Settings, r, { mine: settingsLog(s.mine).dated, file: settingsLog(s.file).dated }, { records: s.here });
+    const x = restoreSettings(cur as Settings, r, { mine: { ...settingsLog(s.mine), saved: s.old.mine.saved }, file: { ...settingsLog(s.file), saved: s.old.file.saved } }, { records: s.here });
     return { ...(x.from.length ? { op: { op: 'update', id: cur.id, set: x.set } } : {}), took: x.took, kept: x.kept, from: x.from, agreed: x.agreed };
   }
   if (blankPlan(r, s.file)) return nothing;
@@ -218,7 +218,8 @@ function restoreOne(r: AnyRecord, s: Sides): One | undefined {
 interface Plans { ops: Op[]; one: Map<string, One>; after: Map<string, AnyRecord>; kept: AnyRecord[]; gone: AnyRecord[]; /** the week, where it named a routine deleted here */ notes: string[] }
 
 /** `actions`: this phone's whole log (`allActions`), so settings picked long ago still count as picked. */
-export function previewRestore(e: Engine, b: BackupFile, actions: Action[]): Preview {
+export function previewRestore(e: Engine, file: BackupFile, actions: Action[]): Preview {
+  const b = aligned(file, e.allRecords());
   const p: Preview = { settings: { took: [], kept: [] }, found: countKinds(b.records), summary: summarise(countKinds(b.records)), newHere: 0, same: 0, newerInFile: 0, removed: [], week: false, writes: 0, newerOnPhone: 0, deletedOnPhone: 0, onlyOnPhone: 0, exportedAt: b.exportedAt };
   const stored = e.allRecords(), { ops, one, after, kept, gone, notes } = mergePlans(b, stored, actions, e.moment());
   const inFile = new Set(b.records.map((r) => r.id)), held = new Set(kept.map((r) => r.id)), written = new Set(ops.map((x) => (x.op === 'put' ? x.record.id : (x as { id: string }).id)));
@@ -252,8 +253,29 @@ export function previewRestore(e: Engine, b: BackupFile, actions: Action[]): Pre
 function restoreOps(b: BackupFile, mode: 'merge' | 'replace', stored: AnyRecord[], actions: Action[], at: { now: number; tz: string }): Op[] {
   return mode === 'replace' ? b.records.map((record) => ({ op: 'put', record, when: 'always' })) : mergePlans(b, stored, actions, at).ops;
 }
-function mergePlans(b: BackupFile, stored: AnyRecord[], actions: Action[], at: { now: number; tz: string }): Plans {
-  const s = sides(b, stored, actions), one = new Map<string, One>(), ops = new Map<string, Op>(), after = new Map(s.here);
+/**
+ * Old Aven gave its watch activities new ids when it read them again, so two phones can hold the same one under two. The
+ * file's then goes by the id it has here, in its records and in its log.
+ */
+function aligned(b: BackupFile, stored: AnyRecord[]): BackupFile {
+  const imported = (r: AnyRecord): r is Activity => r.kind === 'activity' && r.id.startsWith('old:activity:');
+  const here = new Set(stored.map((r) => r.id)), inFile = new Set(b.records.map((r) => r.id)), to = new Map<string, string>();
+  const strangers = b.records.filter(imported).filter((r) => !here.has(r.id));
+  if (!strangers.length) return b;
+  const free = stored.filter(imported).filter((r) => !inFile.has(r.id)).sort((x, y) => Number(!!x.deleted) - Number(!!y.deleted) || (x.id < y.id ? -1 : 1));
+  for (const pass of [(x: Activity, y: Activity) => !!x.hcId && x.hcId === y.hcId, (x: Activity, y: Activity) => !(x.hcId && y.hcId) && activityKey(x) === activityKey(y)]) {
+    for (const r of strangers) if (!to.has(r.id)) { const i = free.findIndex((x) => pass(x, r)); if (i >= 0) to.set(r.id, free.splice(i, 1)[0].id); }
+  }
+  if (!to.size) return b;
+  const id = (x: string) => to.get(x) ?? x, inside = <T extends object>(x: T): T => ('id' in x && typeof x.id === 'string' ? { ...x, id: id(x.id) } : x);
+  return { ...b, records: b.records.map((r) => (to.has(r.id) ? { ...r, id: id(r.id) } : r)),
+    actions: b.actions.map((a) => (!a.changes.some((ch) => to.has(ch.id)) && !Object.keys(a.old ?? {}).some((k) => to.has(k)) ? a
+      : { ...a, changes: a.changes.map((ch) => (to.has(ch.id) ? { ...ch, id: id(ch.id), after: inside(ch.after), ...(ch.before ? { before: inside(ch.before) } : {}) } : ch)),
+        ...(a.old ? { old: Object.fromEntries(Object.entries(a.old).map(([k, v]) => [id(k), v])) } : {}) })) };
+}
+
+function mergePlans(file0: BackupFile, stored: AnyRecord[], actions: Action[], at: { now: number; tz: string }): Plans {
+  const b = aligned(file0, stored), s = sides(b, stored, actions), one = new Map<string, One>(), ops = new Map<string, Op>(), after = new Map(s.here);
   for (const record of b.records) {
     const x = restoreOne(record, s), cur = s.here.get(record.id);
     if (x) one.set(record.id, x);
@@ -277,6 +299,9 @@ function mergePlans(b: BackupFile, stored: AnyRecord[], actions: Action[], at: {
   for (const [id, op] of [...ops]) {
     const r = after.get(id), there = r?.kind === 'set' && !r.deleted ? file.get(r.slotId) : undefined, is = there && after.get(there.id);
     if (op.op !== 'put' || there?.kind !== 'slot' || is?.kind !== 'slot' || there.deleted || is.deleted || there.exerciseId === is.exerciseId) continue;
+    // so does an exercise they corrected here
+    const said = s.old.mine.base(is)?.exerciseId;
+    if (said !== undefined && said !== is.exerciseId) { drop(id); continue; }
     if (stored.some((x) => x.kind === 'set' && x.slotId === is.id && !x.deleted && !(file.get(x.id) && same(file.get(x.id)!, x)))) { drop(id); continue; }
     ops.set(is.id, { op: 'update', id: is.id, set: { exerciseId: there.exerciseId } });
     after.set(is.id, { ...is, exerciseId: there.exerciseId });
@@ -328,8 +353,8 @@ function mergePlans(b: BackupFile, stored: AnyRecord[], actions: Action[], at: {
  * (so the next import from old Aven still knows which changes are the person's own; wherever reading the changes back,
  * mergeOld.ts `knownFrom`, would give something else), when that was, and which settings the person had picked.
  */
-function carried(b: BackupFile, mode: 'merge' | 'replace', stored: AnyRecord[], actions: Action[]): Pick<Action, 'saved' | 'old' | 'picked' | 'dated'> & { note: boolean } {
-  const s = sides(b, stored, actions), { file, mine } = s.old;
+function carried(file0: BackupFile, mode: 'merge' | 'replace', stored: AnyRecord[], actions: Action[]): Pick<Action, 'saved' | 'old' | 'picked' | 'dated'> & { note: boolean } {
+  const b = mode === 'merge' ? aligned(file0, stored) : file0, s = sides(b, stored, actions), { file, mine } = s.old;
   const old: NonNullable<Action['old']> = {}, picked: Record<string, number> = {}, dated: Record<string, number> = {}, here = settingsLog(actions), there = settingsLog(b.actions);
   for (const r of b.records) {
     const cur = s.here.get(r.id), one = mode === 'merge' ? restoreOne(r, s) : undefined;
