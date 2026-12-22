@@ -10,6 +10,7 @@ import android.media.AudioFocusRequest
 import android.media.AudioManager
 import android.media.Ringtone
 import android.media.RingtoneManager
+import android.net.Uri
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
@@ -90,11 +91,18 @@ object Rest {
   private fun ring(context: Context, rest: JSONObject) {
     Surfaces.restChannels(context)
     val allowed = manager(context).areNotificationsEnabled()
-    if (allowed && manager(context).getNotificationChannel(Surfaces.CH_ALERT_ALARM)?.importance == NotificationManager.IMPORTANCE_NONE) {
+    val alert = manager(context).getNotificationChannel(Surfaces.CH_ALERT_ALARM)
+    if (allowed && alert.importance == NotificationManager.IMPORTANCE_NONE) {
       Core.log(context, "rest over: he switched just this alert off") // his choice in the phone's settings: no tone, no buzz
       return
     }
-    if (inFront(context)) { Core.log(context, "rest over: in Aven, tone only"); tone(context.applicationContext); return }
+    if (inFront(context)) {
+      // the sound he has on this alert in the phone's settings, if any
+      val sound = alert.sound.takeIf { alert.importance >= NotificationManager.IMPORTANCE_DEFAULT }
+      Core.log(context, "rest over: in Aven, ${if (sound == null) "no sound" else "tone only"}")
+      if (sound != null) tone(context.applicationContext, sound)
+      return
+    }
     manager(context).notify(OVER, overNotification(context, rest))
     val silent = context.getSystemService(AudioManager::class.java).ringerMode == AudioManager.RINGER_MODE_SILENT
     // the two cases where Android leaves out a notification's buzz
@@ -111,12 +119,12 @@ object Rest {
 
   private var playing: Ringtone? = null // kept until the next one: a tone nobody holds can stop halfway
 
-  private fun tone(context: Context) {
+  private fun tone(context: Context, uri: Uri) {
     val attributes = AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build()
     val audio = context.getSystemService(AudioManager::class.java)
     val focus = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK).setAudioAttributes(attributes).build()
     try {
-      val sound = RingtoneManager.getRingtone(context, RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)) ?: return
+      val sound = RingtoneManager.getRingtone(context, uri) ?: return
       sound.audioAttributes = attributes
       audio.requestAudioFocus(focus)
       playing?.stop()

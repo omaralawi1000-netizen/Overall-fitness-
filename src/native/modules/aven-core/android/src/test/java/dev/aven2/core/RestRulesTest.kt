@@ -73,7 +73,11 @@ class RestRulesTest {
   @Test fun `minus 15 past the end ends the rest there, and one that is over already stays over`() {
     val step = RestRules.follow(waiting(), asked(start + 5_000), start + 5_100)
     assertEquals(Act.RING, step.act)
-    assertEquals(Act.QUIET, RestRules.follow(step.rest, asked(start + 4_000), start + 6_000).act)
+    assertEquals(Act.QUIET, RestRules.follow(step.rest, asked(start + 5_200), start + 5_250).act)
+  }
+
+  @Test fun `a rest with next to nothing left still rings if its end passes on the way`() {
+    assertEquals(Act.RING, RestRules.follow(null, asked(start + 500), start + 600).act)
   }
 
   @Test fun `a rest first told of when it is long over stays quiet`() {

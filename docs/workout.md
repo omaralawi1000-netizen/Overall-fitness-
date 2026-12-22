@@ -75,7 +75,7 @@ the red for taking something away are still the workout's own placeholders.
 ## When the phone is locked (22 Dec 2026)
 The rest's end is said by the phone, not by the app's screen, so it comes with the phone locked, in another app or with
 Aven swiped away. **The saved workout stays the one truth.** Every time it changes, the app tells the phone which rest is
-running (`phoneRest.ts` works out what to tell, `data/restAlert.ts` tells it, `modules/aven-core` `Rest.kt` waits and
+running (`src/engine/phoneRest.ts` works out what to tell, `data/restAlert.ts` tells it, `modules/aven-core` `Rest.kt` waits and
 rings). The phone only waits for that end time and rings: it writes nothing into the workout, so the two can't disagree.
 
 | What happens | What the phone does |

@@ -1,8 +1,8 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import type { Engine } from '../../src/engine/engine';
+import { restTeller, runningRest } from '../../src/engine/phoneRest';
 import { setRest } from '../../src/engine/training';
 import { adjustRest, discardSession, finishSession, pauseSession, resumeSession, setsOf, skipRest, startSession, tickSet, untickSet } from '../../src/engine/workout';
-import { phoneRest, restTeller, type PhoneRest } from '../../src/native/screens/train/phoneRest';
 import { fresh } from './helpers';
 
 const open: Engine[] = [];
@@ -19,7 +19,7 @@ async function workout() {
   const set = (i: number) => setsOf(f.e.allRecords(), id)[0].sets[i];
   const go = (o: ReturnType<typeof skipRest>) => f.e.commit({ type: 'test', label: 'test', ops: o });
   const tick = (i: number) => go(tickSet({ session: s(), set: set(i), done: planned, now: f.c.now(), restSec: 120 }));
-  const told = () => phoneRest(f.e.allRecords(), 'en');
+  const told = () => runningRest(f.e.allRecords());
   return { ...f, id, s, set, go, tick, told };
 }
 
@@ -29,7 +29,7 @@ describe('what the phone is told about the rest', () => {
     expect(w.told()).toBeNull();
     const now = w.c.now();
     await w.tick(0);
-    expect(w.told()).toMatchObject({ endsAt: w.s().rest!.endsAt, title: 'Rest', over: 'Rest over', next: 'Barbell Bench Press · Set 1 · 80 kg × 8' });
+    expect(w.told()).toMatchObject({ endsAt: w.s().rest!.endsAt, unit: 'kg', next: { exercise: { name: 'Barbell Bench Press' }, set: { id: w.set(1).id }, number: 1, values: { kg: 80, reps: 8 } } });
     expect(w.told()!.endsAt - now).toBe(120_000);
   });
 
@@ -51,7 +51,7 @@ describe('what the phone is told about the rest', () => {
     await w.tick(1);
     expect(w.told()!.id).not.toBe(first.id);
     expect(w.told()!.endsAt).toBe(first.endsAt + 40_000);
-    expect(w.told()!.next).toBe('Barbell Bench Press · Set 2 · 80 kg × 8');
+    expect(w.told()!.next).toMatchObject({ set: { id: w.set(2).id }, number: 2 });
   });
 
   it('skip, untick, finish and throw away all leave nothing to ring; Undo brings the rest back', async () => {
@@ -84,6 +84,16 @@ describe('what the phone is told about the rest', () => {
     expect(Math.abs(w.told()!.endsAt - now - 90_000)).toBeLessThan(1_000);
   });
 
+  it('paused after it was over, resuming does not say it again', async () => {
+    const w = await workout();
+    await w.tick(0);
+    w.c.tick(125_000);
+    await w.go(pauseSession(w.s(), w.c.now()));
+    w.c.tick(60_000);
+    await w.go(resumeSession(w.s(), w.c.now()));
+    expect(w.told()).toBeNull();
+  });
+
   it('a changed rest length for later sets leaves the running one alone', async () => {
     const w = await workout();
     await w.tick(0);
@@ -92,21 +102,21 @@ describe('what the phone is told about the rest', () => {
     expect(w.told()).toEqual(first);
   });
 
-  it('after the last set it says so, in Danish too', async () => {
+  it('after the last set there is a rest, and no next set', async () => {
     const w = await workout();
     for (const i of [0, 1, 2]) await w.tick(i);
-    expect(phoneRest(w.e.allRecords(), 'da')).toMatchObject({ title: 'Pause', over: 'Pausen er slut', next: expect.not.stringContaining('undefined') });
-    expect(w.told()!.next).not.toContain('Set');
+    expect(w.told()).toMatchObject({ next: null });
   });
 });
 
 describe('telling the phone', () => {
-  const rest = (endsAt: number): PhoneRest => ({ id: 'a', endsAt, title: 'Rest', over: 'Rest over', next: '' });
+  const rest = (endsAt: number) => ({ endsAt });
+  type Told = ReturnType<typeof rest>;
   const settle = () => new Promise((r) => { setTimeout(r, 0); });
 
   it('sends "no rest" at the start, skips repeats, and sends again when asked', async () => {
     const sent: (number | null)[] = [];
-    const t = restTeller(async (r) => { sent.push(r?.endsAt ?? null); }, () => {});
+    const t = restTeller<Told>(async (r) => { sent.push(r?.endsAt ?? null); }, () => {});
     t.tell(null); await settle();
     t.tell(rest(1)); await settle();
     t.tell(rest(1)); await settle();
@@ -118,7 +128,7 @@ describe('telling the phone', () => {
   it('one at a time, and the last word wins', async () => {
     const sent: (number | null)[] = [];
     let free = () => {};
-    const t = restTeller((r) => { sent.push(r?.endsAt ?? null); return new Promise<void>((ok) => { free = ok; }); }, () => {});
+    const t = restTeller<Told>((r) => { sent.push(r?.endsAt ?? null); return new Promise<void>((ok) => { free = ok; }); }, () => {});
     t.tell(rest(1)); t.tell(rest(2)); t.tell(null);
     expect(sent).toEqual([1]);
     free(); await settle(); free(); await settle();
@@ -128,7 +138,7 @@ describe('telling the phone', () => {
   it('a send that fails is tried again at once, then with the next change, never forever', async () => {
     let calls = 0, broken = true;
     const why: unknown[] = [];
-    const t = restTeller(async () => { calls++; if (broken) throw new Error('gone'); }, (w) => why.push(w));
+    const t = restTeller<Told>(async () => { calls++; if (broken) throw new Error('gone'); }, (w) => why.push(w));
     t.tell(rest(1)); await settle();
     expect([calls, why.length]).toEqual([2, 2]);
     broken = false;
@@ -139,7 +149,7 @@ describe('telling the phone', () => {
   it('a skip after a good send still gets its second try, and then it stops', async () => {
     const sent: (number | null)[] = [];
     let ok = () => {};
-    const t = restTeller((r) => { sent.push(r?.endsAt ?? null); return r ? new Promise<void>((y) => { ok = y; }) : Promise.reject(new Error('gone')); }, () => {});
+    const t = restTeller<Told>((r) => { sent.push(r?.endsAt ?? null); return r ? new Promise<void>((y) => { ok = y; }) : Promise.reject(new Error('gone')); }, () => {});
     t.tell(rest(1)); t.tell(rest(2)); ok(); await settle();
     t.tell(null); ok(); await settle();
     expect(sent).toEqual([1, 2, null, null]);
@@ -148,7 +158,7 @@ describe('telling the phone', () => {
   it('a skip while a failing send is retried still gets out', async () => {
     const sent: (number | null)[] = [];
     let fail = () => {};
-    const t = restTeller((r) => { sent.push(r?.endsAt ?? null); return r ? new Promise<void>((_, no) => { fail = () => no(new Error('gone')); }) : Promise.resolve(); }, () => {});
+    const t = restTeller<Told>((r) => { sent.push(r?.endsAt ?? null); return r ? new Promise<void>((_, no) => { fail = () => no(new Error('gone')); }) : Promise.resolve(); }, () => {});
     t.tell(rest(1)); fail(); await settle();
     t.tell(null); fail(); await settle();
     expect(sent).toEqual([1, 1, null]);

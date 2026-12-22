@@ -649,7 +649,7 @@ came minutes late or never on the still, unplugged OnePlus). The alarm-volume so
 | | State |
 |---|---|
 | Phone side (Kotlin) | **Compiled** with the Android 17 SDK, in the real and the test-door build; the app's merged manifest holds the service. No full app file was built here |
-| Its rules (`RestRulesTest`) and its alarms, notifications and service calls on a pretend Android (`RestPhoneTest`, Robolectric) | **Tested**, 28 cases, on the computer. The rules also run on GitHub (`tools/native-ci`); `RestPhoneTest` needs the phone build: `gradlew :aven-core:testDebugUnitTest` |
+| Its rules (`RestRulesTest`) and its alarms, notifications and service calls on a pretend Android (`RestPhoneTest`, Robolectric) | **Tested**, 29 cases, on the computer. The rules also run on GitHub (`tools/native-ci`); `RestPhoneTest` needs the phone build: `gradlew :aven-core:testDebugUnitTest` |
 | App side (`phone-rest.test.ts`), types, the Android bundle | **Tested** |
 | Waking on time, sound, buzz, music, lock screen, Samsung's and OnePlus's own rules | **Not tested** for this code. The pieces under it are proven on both phones (the evening slot), this wiring is not |
 
