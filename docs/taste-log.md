@@ -75,11 +75,18 @@ Asked whether design threads should keep using it, Omar said: "No, delete that."
 
 ## Entries
 
-### 22 Dec 2026, 23:59: the gym floor smaller, every number once (still picture): NO VERDICT YET
+### 23 Dec 2026, 00:05: only the set you're on (still picture): NO VERDICT YET
+**His words on the picture below (22 Dec 23:59): "It's mostly one swipe away with the other things. I do not need to know what's coming next ... The second set I only need, not the next three sets. Do you have a better look for this? ... I really don't know what to do."**
+- Picture: `aven2/workout-floor-2026-12-22/eye-view-2026-12-22/6-this-set-only.jpg` (your set, the break, swipe up). The floor fills the screen and carries the only two numbers he needs: weight and reps, painted big in front of the bar, minus and plus under each. One button. The other sets and the next exercises are one swipe up.
+- In the break the time takes the numbers' place, so nothing else jumps.
+- Checked: 102.5 and 7.5 fit with narrower digits. Claude 8.5; weakest: the top half is still mostly there for the look.
+- Rule: while lifting, show only the set he is on.
+
+### 22 Dec 2026, 23:59: the gym floor smaller, every number once (still picture): "THE SECOND SET I ONLY NEED, NOT THE NEXT THREE"
 **His words on the four pictures below (23:53): "I freaking meant upright because barber roll is upright, bro. That's the only thing. And how do you see this? Is this like extra clutter? ... I understand that I mainly have this for aesthetics. Like, no one needs, this to look at. Oh my god."** (23:54): "I just said that it's mostly clutter. I understand that ... It is mostly clutter ... But it still looks fine. Should we not have something in there, or should we have?" (23:56): "Pretty sure I also made something like that. In another chat artifact, just in another style. And you know the text, the 65 and what do you think we should do right now?"
 - Reading: one sentence about which way the bar points was turned into a whole new view; too much. The equipment is there for the look, and that is fine, but it may not repeat what is below it.
 - Picture: `aven2/workout-floor-2026-12-22/eye-view-2026-12-22/5-numbers-once.jpg`. The floor is a strip on top (240 of 892), no numbers painted on it; weight and reps are big once, in the row where you change them; three next exercises fit. In the break the floor opens to the whole screen with the time.
-- The older one he means is probably "Plate" (2 Nov, https://claude.ai/artifact/7GPxZ7wunE9Hu1AtfhWzb8, a guess): bar on top, weight only in the controls.
+- The older design he meant is not "Plate". He made it in a separate session outside this project and calls it "a little irrelevant": don't look for it.
 - Rule: a number is big once, in the place where you change it.
 
 ### 22 Dec 2026, 23:48: the gym floor at eye height, with machines and dead hangs (still pictures): "MOSTLY CLUTTER ... BUT IT STILL LOOKS FINE"
