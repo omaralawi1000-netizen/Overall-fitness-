@@ -41,6 +41,41 @@ describe('a week in numbers', () => {
     expect(week(noKg.read())).toMatchObject({ sets: { value: 2, trust: 'whole' }, kilos: { value: 640, trust: 'atLeast' } });
   });
 
+  it('a weighted pull-up without its reps leaves the kilos at least that many (Codex)', () => {
+    const l = new Log('2026-10-11');
+    l.workout('2026-10-06', { 'bench-press': [[80, 8]], 'pull-up': [{ kg: 10 }] });
+    expect(week(l.read()).kilos).toEqual({ value: 640, trust: 'atLeast' });
+  });
+
+  it('short bike rides from the watch are getting about, not sport; one he logs himself or a longer one is', () => {
+    const l = new Log('2026-10-11');
+    const ride = (h: string, min: number | undefined, o: object = {}) => l.practice('2026-10-06', { type: 'cycle', startAt: at('2026-10-06', h), ...(min ? { durationSec: min * 60 } : {}), hcId: h, source: 'watch', ...o });
+    for (const h of ['07:00', '08:00', '09:00', '10:00', '11:00']) ride(h, 6);
+    ride('12:00', 40);
+    const w = week(l.read());
+    expect(w.practices.map((p) => p.minutes.value)).toEqual([40]);
+    expect(w.easy).toHaveLength(5);
+    // the watch gave no length: not known to be short
+    ride('13:00', undefined);
+    l.practice('2026-10-07', { type: 'cycle', durationSec: 600 });
+    // a short one he wrote about himself too
+    ride('15:00', 8);
+    l.practice('2026-10-06', { type: 'cycle', startAt: at('2026-10-06', '15:00'), note: 'hill sprints' });
+    expect(week(l.read()).practices).toHaveLength(4);
+  });
+
+  it('what the watch recorded inside a lifting workout is part of it; wrestling, and a workout left running, are not', () => {
+    const l = new Log('2026-10-11');
+    l.workout('2026-10-06', { 'bench-press': [[80, 8]] });
+    l.practice('2026-10-06', { type: 'row', startAt: at('2026-10-06', '17:05'), durationSec: 600, hcId: 'r' });
+    expect(week(l.read()).practices).toEqual([]);
+    l.practice('2026-10-06', { type: 'wrestling', startAt: at('2026-10-06', '17:20'), durationSec: 1200, hcId: 'w' });
+    l.practice('2026-10-06', { type: 'row', startAt: at('2026-10-06', '19:30'), durationSec: 600, hcId: 'r2' });
+    l.workout('2026-10-08', { 'bench-press': [[80, 8]] }, { time: '08:00', min: 600 });
+    l.practice('2026-10-08', { type: 'run', startAt: at('2026-10-08', '15:00'), durationSec: 1800, hcId: 'run' });
+    expect(week(l.read()).practices.map((p) => p.type)).toEqual(['wrestling', 'row', 'run']);
+  });
+
   it('a pull-up day has no kilos to count and says so; the help of a machine is not lifted', () => {
     const l = new Log('2026-10-11');
     l.workout('2026-10-06', { 'pull-up': [{ reps: 8 }, { reps: 8 }, { reps: 8, kg: 10 }], 'assisted-dip': [[30, 10]] });

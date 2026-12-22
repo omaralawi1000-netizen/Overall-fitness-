@@ -96,7 +96,7 @@ export function priorities(t: Training, from: string): Priority[] {
     const drop = (Object.entries(usual.muscles) as [Muscle, number][]).map(([m, n]) => ({ m, n, now: w.muscles.sets[m] ?? 0 })).filter((x) => x.n >= 3 && x.now < x.n / 2).sort((a, b) => (b.n - b.now) - (a.n - a.now))[0];
     if (drop) add({ kind: 'muscle', muscle: drop.m, target: Math.max(1, Math.round(drop.n * 0.8)) }, { now: drop.now, usual: drop.n });
   }
-  if (food.daysLogged && food.daysComplete < FOOD_DAYS) add({ kind: 'logFood', target: FOOD_DAYS }, { now: food.daysComplete });
+  if (food.daysLogged && food.daysLogged < FOOD_DAYS) add({ kind: 'logFood', target: FOOD_DAYS }, { now: food.daysLogged });
   if (!out.length && sessions && !resting) add({ kind: 'keep', target: sessions }, { now: sessions });
   return out.slice(0, 3);
 }
@@ -105,7 +105,7 @@ export function priorities(t: Training, from: string): Priority[] {
 
 /** yes. no: known not to have. notLogged: nothing says it did, and that is all that is known. running: the week isn't over. unknown: can't tell. */
 export type Outcome = 'yes' | 'no' | 'notLogged' | 'running' | 'unknown';
-export interface FocusResult { focus: WeekFocus; outcome: Outcome; now?: number; /** picked by the person; otherwise what the review would have said */ chosen: boolean; cardId?: string; text?: string }
+export interface FocusResult { focus: WeekFocus; outcome: Outcome; now?: number; cardId: string; text: string }
 
 /** Did it happen in the week it was for? A number that can only grow says "yes" as soon as it's there, and "no" never early. */
 export function didItHappen(t: Training, f: WeekFocus): { outcome: Outcome; now?: number } {
@@ -145,19 +145,18 @@ export function didItHappen(t: Training, f: WeekFocus): { outcome: Outcome; now?
       return !protein ? judge(undefined, false, 'notLogged') : over ? judge(Math.round(protein.value), protein.days >= 3 && protein.value >= f.target * 0.9, protein.days >= 3 && protein.basis === 'complete' ? 'no' : 'unknown') : judge(Math.round(protein.value), false, 'running');
     }
     case 'logFood': {
-      const n = foodWeek(t, f.week).daysComplete;
-      return judge(n, n >= f.target, 'no');
+      // a day with food on it that isn't marked complete may well be all of it: only days with nothing at all are a no
+      const food = foodWeek(t, f.week);
+      return judge(food.daysLogged, food.daysComplete >= f.target, food.daysLogged < f.target ? 'no' : 'unknown');
     }
   }
 }
 
 const picked = (t: Training, from: string) => t.records.filter((r): r is MemoryCard & { focus: WeekFocus } => r.kind === 'memory' && !r.deleted && r.focus?.week === from);
 
-/** What was meant to happen in a week, and whether it did: the things the person picked, else what the week before called for. */
+/** What the person picked for a week, and whether it happened. With nothing picked there is nothing to hold it against. */
 export function weekResults(t: Training, from: string): FocusResult[] {
-  const cards = picked(t, from);
-  if (cards.length) return cards.map((c) => ({ focus: c.focus, ...didItHappen(t, c.focus), chosen: true, cardId: c.id, text: c.text }));
-  return priorities(t, addDays(from, -7)).map((p) => ({ focus: p.focus, ...didItHappen(t, p.focus), chosen: false }));
+  return picked(t, from).map((c) => ({ focus: c.focus, ...didItHappen(t, c.focus), cardId: c.id, text: c.text }));
 }
 
 /** Keep what the person picked for a week (their yes to it), in place of anything picked for it before. The Coach sees it too. */
@@ -189,7 +188,7 @@ export interface Review {
   /** kilos of body weight a week, from the last 4 weeks */
   weight?: WeightTrend;
   goals: GoalView[];
-  /** what this week was meant to bring, and whether it did */
+  /** what they picked for this week, and whether it happened; empty when nothing was picked */
   results: FocusResult[];
   /** what to work on in the next one */
   next: Priority[];

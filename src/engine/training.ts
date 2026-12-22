@@ -6,7 +6,7 @@
  * every step has Undo. Rules in plain words: docs/workout.md.
  */
 import { CATALOG_BY_ID } from './data/exercises';
-import type { AnyRecord, CustomExercise, Equipment, LogType, Routine, Session, SetDone, SetPlan, Slot, WorkSet } from './model';
+import type { AnyRecord, CustomExercise, Equipment, LogType, Routine, Session, SetDone, SetPlan, Settings, Slot, WorkSet } from './model';
 import type { NewRecord, Op } from './plan';
 import { newId } from './util';
 import { baseId, routineFor } from './week';
@@ -16,15 +16,17 @@ export { routineFor };
 
 // ── exercises ────────────────────────────────────────────
 
-export interface ExerciseInfo { id: string; name: string; nameDa?: string; logType: LogType; equipment: Equipment[]; muscles: string[]; custom: boolean }
+export interface ExerciseInfo { id: string; name: string; nameDa?: string; logType: LogType; equipment: Equipment[]; muscles: string[]; custom: boolean; /** their own weight jump for it, in kg */ stepKg?: number }
 
 /** A catalogue exercise or one of your own; an id nobody knows still gets a readable name (never a crash). */
 export function exerciseInfo(id: string, records: AnyRecord[] | Map<string, AnyRecord>): ExerciseInfo {
+  const settings = (records instanceof Map ? records.get('settings') : records.find((r) => r.kind === 'settings')) as Settings | undefined;
+  const stepKg = settings?.weightSteps?.[id], step = stepKg ? { stepKg } : {};
   const c = CATALOG_BY_ID.get(id);
-  if (c) return { id, name: c.name, nameDa: c.nameDa, logType: c.logType, equipment: c.equipment, muscles: c.muscles, custom: false };
+  if (c) return { id, name: c.name, nameDa: c.nameDa, logType: c.logType, equipment: c.equipment, muscles: c.muscles, custom: false, ...step };
   const own = (records instanceof Map ? records.get(id) : records.find((r) => r.id === id)) as CustomExercise | undefined;
-  if (own && own.kind === 'exercise') return { id, name: own.name, nameDa: own.nameDa, logType: own.logType, equipment: own.equipment, muscles: own.muscles, custom: true };
-  return { id, name: id.replace(/^old:exercise:/, '').replace(/[-_]/g, ' '), logType: 'weightReps', equipment: [], muscles: [], custom: false };
+  if (own && own.kind === 'exercise') return { id, name: own.name, nameDa: own.nameDa, logType: own.logType, equipment: own.equipment, muscles: own.muscles, custom: true, ...step };
+  return { id, name: id.replace(/^old:exercise:/, '').replace(/[-_]/g, ' '), logType: 'weightReps', equipment: [], muscles: [], custom: false, ...step };
 }
 export const exerciseName = (x: ExerciseInfo, lang: 'en' | 'da') => (lang === 'da' && x.nameDa ? x.nameDa : x.name);
 
@@ -136,8 +138,8 @@ export function gainOnLast(logType: LogType, now: Omit<SetDone, 'at'>, prev: Omi
 
 // ── progression ──────────────────────────────────────────
 
-/** One step of weight: 2 kg for dumbbells (the jump between pairs), else 2.5 kg. */
-export const incrementFor = (x: Pick<ExerciseInfo, 'equipment'>) => (x.equipment.includes('dumbbell') ? 2 : 2.5);
+/** One step of weight: their own for this exercise, else 2 kg for dumbbells (the jump between pairs), else 2.5 kg. */
+export const incrementFor = (x: Pick<ExerciseInfo, 'equipment' | 'stepKg'>) => x.stepKg ?? (x.equipment.includes('dumbbell') ? 2 : 2.5);
 
 export interface Suggestion {
   /** again: back to the weights from before a light week or one bad day. ease: lighter, after three weeks or more away. */
@@ -178,7 +180,7 @@ function dip(ok: Performance[]): number {
  * What to aim for today, from the last workout where at least half the planned working sets were done (a cut-short day
  * says little). Set 1 reached the top of the rep range last time and no set fell below it: every set gets one weight step,
  * reps back to the bottom. Otherwise the same weight per set and one more rep than last time (never above the top). Set 1 below the bottom
- * of the range: hold the weight. Set 1 not better in three workouts at one weight: stalled (still asks one more rep).
+ * of the range: hold the weight. Not better in three workouts at one weight, in set 1 or in the sets together: stalled (still asks one more rep).
  * Other log types: one more rep, or the same time or distance.
  * A light week or one bad day is looked past: the same sets as before it. After three weeks or more away (`now` = when this
  * workout starts) it is the last weight less 10 or 20 %, for no more reps than last time.
@@ -203,13 +205,15 @@ export function suggest(x: ExerciseInfo, past: Performance[], range: { min: numb
   const r1 = work[0].reps ?? 0;
   if (r1 >= range.max && work.every((d) => d.reps === undefined || d.reps >= range.min)) return { kind: 'add-weight', sets: work.map((d) => ({ reps: range.min, ...(d.kg !== undefined ? { kg: round(d.kg + incrementFor(x)) } : {}) })) };
   const sets = work.map((d) => ({ reps: Math.min(range.max, Math.max(1, (d.reps ?? range.min - 1) + 1)), ...(d.kg !== undefined ? { kg: d.kg } : {}) }));
-  const run: number[] = [];
+  const run: { first: number; all: number }[] = [];
   for (const p of ok) {
-    const s1 = p.sets.find(countable)?.done;
-    if (!s1 || !same(s1.kg, work[0].kg)) break;
-    run.push(s1.reps ?? 0);
+    const done = p.sets.filter(countable).map((s) => s.done!);
+    if (!same(done[0].kg, work[0].kg)) break;
+    // all sets together, as many as last time: more reps in the later ones is progress too
+    run.push({ first: done[0].reps ?? 0, all: done.slice(0, work.length).reduce((s, d) => s + (same(d.kg, work[0].kg) ? d.reps ?? 0 : 0), 0) });
   }
-  if (work[0].kg !== undefined && run.length >= 4 && Math.max(run[0], run[1], run[2]) <= run[3]) return { kind: 'stalled', sets };
+  const noBetter = (k: 'first' | 'all') => Math.max(run[0][k], run[1][k], run[2][k]) <= run[3][k];
+  if (work[0].kg !== undefined && run.length >= 4 && noBetter('first') && noBetter('all')) return { kind: 'stalled', sets };
   if (r1 < range.min) return { kind: 'hold', sets };
   return { kind: 'add-reps', sets };
 }

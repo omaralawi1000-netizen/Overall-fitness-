@@ -13,6 +13,7 @@ import type { NewRecord, Op } from './plan';
 import { exerciseInfo, exerciseName, performances } from './training';
 import type { WeightUnit } from './units';
 import { newId } from './util';
+import { baseId } from './week';
 import { fits, type When } from './when';
 import { endAfter, finishAtLastSet, finishSession, forgotten, lastSetAt, pausedUntil, sessionDay, setsOf, trainedSec } from './workout';
 
@@ -89,7 +90,8 @@ export function logWorkout(c: LogCtx, o: { name?: string; routineId?: string; pl
   const session = { id, kind: 'session', name, state: 'finished', at: m.at, tz: c.tz, day: m.day, pausedMs: 0,
     events: [...(started ? [{ type: 'start', at: m.at }] : []), ...(endedAt !== undefined ? [{ type: 'finish', at: endedAt }] : [])],
     ...(started ? { startedAt: m.at, ...(endedAt !== undefined ? { endedAt } : {}) } : sec !== undefined ? { durationSec: sec } : {}),
-    ...(routine ? { routineId: routine.id } : {}), ...(o.plannedDay ? { plannedDay: o.plannedDay } : {}), ...(note ? { note } : {}) } as NewRecord;
+    // a one-day copy counts as the routine it was made from, as when it is started
+    ...(routine ? { routineId: baseId(routine) } : {}), ...(o.plannedDay ? { plannedDay: o.plannedDay } : {}), ...(note ? { note } : {}) } as NewRecord;
   const ops: Op[] = [{ op: 'create', record: session }];
   for (const [i, x] of (o.exercises ?? []).entries()) {
     const s = slotOps(c, x, { sessionId: id, slotId: `${id}.x${i}`, order: i, day: m.day, at: m.at, tz: c.tz, doneAt: endedAt ?? m.at });

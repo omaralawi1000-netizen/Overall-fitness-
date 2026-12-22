@@ -6,6 +6,7 @@
  * A day has at most one main workout, any number of extra sessions, and its sports. Rules in plain words: docs/week.md.
  */
 import type { Activity, ActivityType, AnyRecord, EarlierWeek, Pause, PauseReason, Plan, PlanExtra, Routine, Session, Settings } from './model';
+import { dayOfRecord, gettingAbout, practicesOf } from './log';
 import { planOps, type NewRecord, type Op } from './plan';
 import { addDays, dayKeyAt, diffDays, isClock, startOfWeek, weekdayOf } from './time';
 import { deepEqual, newId } from './util';
@@ -170,6 +171,9 @@ export interface PlannedItem {
   /** the workout or activity that did it */
   by?: string;
 }
+/** The name of one planned thing on its day, for the home and the logging sheet: an extra one has its own, beside the day's own. */
+export const occurrenceId = (i: PlannedItem) => `${i.routine ? `plan:${i.day}:${i.routine.id}` : `activity:${i.day}:${i.sport}`}${i.key === 'main' || i.key.startsWith('sport:') ? '' : `:${i.key}`}`;
+
 export interface DayPlan {
   day: string;
   /**
@@ -217,7 +221,8 @@ function dayOf(l: Look, day: string, today: string, plan = l.plan): DayPlan {
   const items = itemsOn(l, day, today, p);
   const began = l.sessions.filter((s) => s.state !== 'planned' && s.state !== 'discarded' && (s.startedAt !== undefined || s.state === 'finished') && sessionDay(s, l.dayStart) === day)
     .sort((a, b) => (a.startedAt ?? a.at) - (b.startedAt ?? b.at));
-  const sports = l.activities.filter((a) => (a.day ?? dayKeyAt(a.at, a.tz, l.dayStart)) === day);
+  // one practice settles one planned one, also when it was typed and the watch recorded it too; a short ride settles none
+  const sports = practicesOf(l.activities.filter((a) => dayOfRecord(a, l.dayStart) === day)).filter((p) => !gettingAbout(p)).map((p) => p[0]);
   const lifts = items.filter((i) => i.kind === 'lift');
   // each session is done on its own: first the workouts of the very routine, then any other settles what is left
   const take = (i: PlannedItem, s: Session | undefined, state: (s: Session) => PlannedItem['state']) => { if (!s) return; began.splice(began.indexOf(s), 1); i.state = state(s); i.by = s.id; };
@@ -266,7 +271,7 @@ export function notLogged(records: AnyRecord[], today: string, days = 7): Planne
     if (i.state !== 'notLogged') continue;
     const near = (day: string) => day >= addDays(d.day, -3) && (day <= addDays(d.day, 3) || startOfWeek(day, l.weekStart) === startOfWeek(d.day, l.weekStart));
     const cover = i.kind === 'lift' ? l.sessions.find((s) => spare.has(s.id) && s.state === 'finished' && s.routineId === baseId(i.routine!) && near(sessionDay(s, l.dayStart)))
-      : l.activities.find((a) => spare.has(a.id) && a.type === i.sport && near(a.day ?? dayKeyAt(a.at, a.tz, l.dayStart)));
+      : l.activities.find((a) => spare.has(a.id) && a.type === i.sport && near(dayOfRecord(a, l.dayStart)));
     if (cover) spare.delete(cover.id);
     else out.push(i);
   }

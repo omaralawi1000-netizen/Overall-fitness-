@@ -12,7 +12,7 @@ import type { AnyRecord, FoodLog, Session as Workout, Settings } from '../engine
 import { dailyFoods } from '../engine/planned-meals';
 import { addDays, dayKeyAt, diffDays, wallClock } from '../engine/time';
 import { exerciseInfo, nextSet, performancesByExercise, countable, valuesFor } from '../engine/training';
-import { weekPlan } from '../engine/week';
+import { occurrenceId, weekPlan } from '../engine/week';
 import { SPORT_WORDS } from '../engine/week-words';
 import { elapsedMs, openDrafts, restLeftMs, sessionDay, setsOf } from '../engine/workout';
 import { amountLabel } from '../food/day';
@@ -89,10 +89,8 @@ export function realDay(all: AnyRecord[], nowMs: number, tz: string): Omit<Out, 
   // that day settling it (no "not logged" over one he did, on its athlete day, as Train counts it; Codex)
   const sessions: Out['sessions'] = weekPlan(records, calToday, calToday, AHEAD + 1).flatMap(({ day, items }) => items.flatMap((i) => {
     if (i.state === 'off') return [];
-    const own = i.key === 'main' || i.key.startsWith('sport:');
-    const id = i.routine ? `plan:${day}:${i.routine.id}` : `activity:${day}:${i.sport}${own ? '' : `:${i.key}`}`;
     const [h, m] = (i.time ?? '0:0').split(':').map(Number);
-    return [{ id, name: i.routine ? named(i.routine.name) : SPORT_WORDS[i.sport!], at: dayT(day) + h * 60 + m, ...(i.time ? {} : { anytime: true }),
+    return [{ id: occurrenceId(i), name: i.routine ? named(i.routine.name) : SPORT_WORDS[i.sport!], at: dayT(day) + h * 60 + m, ...(i.time ? {} : { anytime: true }),
       exercises: i.routine?.items.length || undefined, done: i.state !== 'planned' || undefined }];
   }));
 

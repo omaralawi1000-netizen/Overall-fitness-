@@ -3,9 +3,10 @@
  * how many go up, and which records fell in a week. Rules in plain words: docs/progress-numbers.md.
  */
 import { isStuck } from '../coach/training-facts';
-import { epley, performances, suggest, type Record_, type Suggestion } from '../engine/training';
+import { epley, performancesByExercise, suggest, type Performance, type Record_, type Suggestion } from '../engine/training';
 import type { Routine } from '../engine/model';
 import { diffDays } from '../engine/time';
+import { sessionDay } from '../engine/workout';
 import { bodyKg, measureOf, score, weekEnd, type DoneSet, type LiftEntry, type Measure, type Training, type Workout } from './read';
 
 /** Estimates come only from sets of 12 reps or fewer: above that the formula flatters (as in engine/training.ts). */
@@ -194,13 +195,16 @@ export interface LiftStatus {
  *  is one. It is no step back, so it is left out of the direction. A lower level that lasts is kept. */
 const lightDay = (x: LiftSession, i: number, all: LiftSession[]) => i > 0 && x.score <= all[i - 1].score * 0.9 && (i === all.length - 1 || x.score <= all[i + 1].score * 0.9);
 
-/** No better best set, but progress all the same: lately more reps than ever at a weight done before, or the sets together
- *  reached more reps at the last weight than ever, with the same number of sets. */
+/** No better best set, but progress all the same: lately a heavier weight than before (the reps start over at the bottom of
+ *  the range, so the best set by its estimate comes weeks later), more reps than ever at a weight done before, or the sets
+ *  together reached more reps at the last weight than ever, with the same number of sets. */
 function otherSetsGrew(run: LiftSession[], assisted: boolean): boolean {
   const asHard = (a: DoneSet, kg: number) => (assisted ? a.kg !== undefined && a.kg <= kg : (a.kg ?? 0) >= kg);
   const early = run.slice(0, -STUCK_SESSIONS).flatMap((x) => x.sets);
   const better = (s: DoneSet) => early.some((e) => e.kg === s.kg) && (s.reps ?? 0) > Math.max(...early.filter((e) => asHard(e, s.kg ?? 0)).map((e) => e.reps ?? 0));
   if (run.slice(-STUCK_SESSIONS).some((x) => x.sets.some(better))) return true;
+  const load = (x: LiftSession) => (assisted ? -(x.best!.kg ?? Infinity) : x.best!.kg ?? 0), old = run.slice(0, -STUCK_SESSIONS);
+  if (old.length && run.slice(-STUCK_SESSIONS).some((x) => load(x) > Math.max(...old.map(load)) && x.score >= Math.max(...old.map((o) => o.score)) * 0.85)) return true;
   const last = run.at(-1)!, kg = last.best!.kg ?? 0;
   const reps = (xs: LiftSession[]) => xs.filter((x) => x.sets.length === last.sets.length).map((x) => x.sets.reduce((s, y) => s + (asHard(y, kg) ? y.reps ?? 0 : 0), 0));
   const before = reps(run.slice(0, -STUCK_SESSIONS));
@@ -228,7 +232,9 @@ export function liftStatus(t: Training, exerciseId: string, asOf = t.today): Lif
   const lastThree = run.slice(-3), usual = run.slice(-6, -3);
   const down = usual.length >= 2 && lastThree.every((x) => x.score < median(usual.map((u) => u.score)) * 0.95) && diffDays(last.day, lastThree[0].day) >= 7;
   const wall = (since >= STUCK_SESSIONS && diffDays(last.day, best.day) >= STUCK_DAYS) || (last.best!.reps !== undefined && isStuck(last.best!.reps, same));
-  const trend = down ? 'down' : wall && !otherSetsGrew(run, t.info(exerciseId).logType === 'assisted') ? 'stuck' : change > 0.01 ? 'up' : 'steady';
+  // never against what the next workout asks for: going up while it says it stood still, or stuck while the weight goes up
+  const next = suggestion(t, exerciseId, asOf).kind;
+  const trend = down ? 'down' : wall && next !== 'add-weight' && !otherSetsGrew(run, t.info(exerciseId).logType === 'assisted') ? 'stuck' : change > 0.01 && next !== 'stalled' ? 'up' : 'steady';
   return { trend, sessions: run, changePct: r1(change * 100), best, since };
 }
 
@@ -251,14 +257,17 @@ export function strength(t: Training, asOf = t.today): Strength {
 
 // ── what to aim for next ─────────────────────────────────
 
-/** What the next workout will ask for on this lift: the same rule the live workout starts with, in its routine's rep range. */
-export function nextTarget(t: Training, exerciseId: string): Suggestion {
+const pastCache = new WeakMap<Training, Map<string, Performance[]>>();
+function suggestion(t: Training, exerciseId: string, asOf: string, now?: number): Suggestion {
+  const past = pastCache.get(t) ?? pastCache.set(t, performancesByExercise(t.records, [...t.byLift.keys()])).get(t)!;
   const last = t.byLift.get(exerciseId)?.at(-1)?.workout.routineId;
   const routines = t.records.filter((r): r is Routine => r.kind === 'routine' && !r.deleted && r.items.some((i) => i.exerciseId === exerciseId));
   const item = (routines.find((r) => r.id === last) ?? routines[0])?.items.find((i) => i.exerciseId === exerciseId);
   const range = item ? { min: item.repMin, max: Math.max(item.repMin, item.repMax) } : { min: 8, max: 12 };
-  return suggest(t.info(exerciseId), performances(t.records, exerciseId), range, t.now);
+  return suggest(t.info(exerciseId), (past.get(exerciseId) ?? []).filter((p) => sessionDay(p.session, t.dayStart) <= asOf), range, now);
 }
+/** What the next workout will ask for on this lift: the same rule the live workout starts with, in its routine's rep range. */
+export const nextTarget = (t: Training, exerciseId: string) => suggestion(t, exerciseId, t.today, t.now);
 
 // ── the one good thing about a workout ───────────────────
 

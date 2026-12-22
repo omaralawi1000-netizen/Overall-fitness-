@@ -4,6 +4,7 @@ import type { Engine } from '../../src/engine/engine';
 import { CATALOG, CATALOG_BY_ID } from '../../src/engine/data/exercises';
 import type { AnyRecord, CustomExercise, Routine, RoutineItem } from '../../src/engine/model';
 import type { NewRecord } from '../../src/engine/plan';
+import { logWorkout } from '../../src/engine/logWorkout';
 import { copyExercise, createExercise, deleteExercise, editExercise, MUSCLES, routinesWith } from '../../src/engine/own-exercises';
 import {
   copyRoutine, createRoutine, deleteRoutine, editRoutine, minutesOf, MUSCLE_WORDS, newItem, resetDay, routineFromWorkout, shorten, suggestName, weekdaysOf, workoutChanges,
@@ -90,6 +91,9 @@ describe('routines', () => {
     const copy = routineFor(g.all(), WED)!;
     expect(copy).toMatchObject({ name: 'Pull', basedOn: 'pull', oneOff: WED });
     expect(copy.items).toHaveLength(2);
+    // logged by hand it counts for the routine itself, as when it is started (Codex)
+    const byHand = logWorkout({ records: g.all(), now: Date.parse(`${WED}T20:00:00+01:00`), tz: 'Europe/Copenhagen' }, { routineId: copy.id, exercises: [] });
+    expect(byHand.ok && byHand.action.ops[0]).toMatchObject({ record: { kind: 'session', routineId: 'pull' } });
     expect(g.routine('pull')!.items).toHaveLength(3);
     expect(routineFor(g.all(), WED2)!.id).toBe('pull');
     expect(routineList(g.all()).map((x) => x.id).sort()).toEqual(['pull', 'push']);
