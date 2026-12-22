@@ -14,6 +14,8 @@
   <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
   <uses-permission android:name="android.permission.VIBRATE" />
   <application>
+    <!-- the problem log in the app's process; it provides nothing and nothing outside can reach it -->
+    <provider android:name="dev.aven2.core.ProblemStart" android:authorities="${applicationId}.problems" android:exported="false" />
     <service android:name="dev.aven2.core.WorkoutService" android:process=":core" android:exported="false" android:foregroundServiceType="health" />
     <receiver android:name="dev.aven2.core.CoreReceiver" android:process=":core" android:exported="false" />
     <receiver android:name="dev.aven2.core.BootReceiver" android:process=":core" android:exported="true">

@@ -6,11 +6,12 @@ import { DB_NAME, Engine, type Result } from '../../engine/engine';
 import { forgetNote, toast } from '../nav';
 import { sqliteStore } from '../../engine/sqlite';
 import { openSql } from './expoSql';
+import { noteProblem } from './problems';
 
 let opening: Promise<Engine> | null = null;
 export function appEngine(): Promise<Engine> {
   const p = (opening ??= (async () => Engine.open({ name: DB_NAME, store: await sqliteStore(await openSql('aven2.db'), DB_NAME) }))());
-  p.catch(() => { opening = null; });
+  p.catch((err) => { opening = null; noteProblem('database', err); });
   return p;
 }
 
@@ -19,6 +20,7 @@ export function appEngine(): Promise<Engine> {
  * the change back; this says so, with Try again (same action id, so it can never land twice). Never silent (Codex, 13 Dec).
  */
 export function sayIfNotSaved(e: Engine, id: string, result: Promise<Result>, label: string): void {
+  void result.then((r) => { if (r.status === 'failed') noteProblem('saving', r.error); }, () => undefined);
   e.watchSave(id, result, (tryAgain) => {
     forgetNote(id);
     toast(`Couldn't save: ${label}. Your phone may be out of space.`, () => {

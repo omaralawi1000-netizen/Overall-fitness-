@@ -89,6 +89,7 @@ class WorkoutService : Service() {
         context.startForegroundService(Intent(context, WorkoutService::class.java))
       } catch (e: Exception) {
         Core.log(context, "service could not start: ${e.javaClass.simpleName}: ${e.message}")
+        ProblemLog.note(context, e, "workout-core")
       }
     }
   }
