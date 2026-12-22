@@ -24,7 +24,7 @@ export type Op =
    * `revive` (import): a record that an Undo removed counts as absent, so importing again after an Undo brings it back;
    * one the person deleted stays deleted. The engine decides it inside the transaction, from the deleting action.
    */
-  | { op: 'put'; record: AnyRecord; when: 'absent' | 'newer' | 'always'; revive?: boolean };
+  | { op: 'put'; record: AnyRecord; when: 'absent' | 'always'; revive?: boolean };
 
 export interface Ctx { actionId: string; now: number; tz: string; source: Source }
 type Rec = Record<string, unknown> & { id: string; kind: Kind; rev: number };
@@ -196,7 +196,6 @@ export function planOps(ops: Op[], current: Map<string, Rec | undefined>, ctx: C
       for (const k of Object.keys(r)) if (r[k] === undefined) delete r[k];
       const cur = get(r.id);
       if (cur && op.when === 'absent') continue;
-      if (cur && op.when === 'newer' && (cur.deleted || !((r.updatedAt as number) > (cur.updatedAt as number)))) continue;
       // a copy keeps the stamp of the state it copies (derived.ts); a record without one gets this write's
       // an import reviving a record an Undo took back keeps the time it was first created, since Undo never puts
       // bookkeeping back; a restore writes the backup's record as it is (Codex, 3 Dec)
@@ -351,14 +350,17 @@ export function planUndo(action: Action, current: Map<string, Rec | undefined>, 
 /**
  * What undoing an import or a restore may not take away, because something that stays needs it: the exercise of a workout
  * or routine made since, a routine on the plan or in a workout still to do, and all of a workout it brought as soon as
- * any part of it stays.
+ * any part of it stays. `since`: the records something later touched.
  */
-export function heldBack(action: Action, records: Map<string, Rec>, ctx: Ctx): Set<string> {
+export function heldBack(action: Action, records: Map<string, Rec>, ctx: Ctx, since: ReadonlySet<string>): Set<string> {
   const hold = new Set<string>();
   const touched = new Map(action.changes.map((c) => [c.id, records.get(c.id)]));
   // sets done under an exercise that this action put in another's place belong to it
-  const sets = [...records.values()].filter((r) => r.kind === 'set' && !r.deleted && (r.updatedAt as number) > action.at);
+  const sets = [...records.values()].filter((r) => r.kind === 'set' && !r.deleted && since.has(r.id));
   for (const c of action.changes) if (c.kind === 'slot' && c.before && c.after.exerciseId !== undefined && sets.some((r) => r.slotId === c.id)) hold.add(c.id);
+  // nor does a set they changed since go back under another exercise
+  const exercise = (id: unknown) => records.get(id as string)?.exerciseId;
+  for (const c of action.changes) if (c.kind === 'set' && c.before?.slotId && c.after.slotId && since.has(c.id) && exercise(c.before.slotId) !== exercise(c.after.slotId)) hold.add(c.id);
   // nor may a workout go back to another day without a set added to it since
   for (const c of action.changes) if (c.kind === 'session' && c.before?.day && c.after.day && sets.some((r) => r.sessionId === c.id && !touched.has(r.id))) {
     for (const x of action.changes) if (x.id === c.id || records.get(x.id)?.sessionId === c.id) hold.add(x.id);
@@ -371,9 +373,16 @@ export function heldBack(action: Action, records: Map<string, Rec>, ctx: Ctx): S
     const before = hold.size;
     // a new day start that stays keeps what moved with it
     if (newDay && ![...next.values()].some((r) => r.kind === 'settings')) for (const c of action.changes) if (Object.keys(c.after).join() === 'day') hold.add(c.id);
-    // a part of a workout they deleted since has nowhere to come back to
+    // a workout that stays on its new day keeps its parts there
+    for (const c of action.changes) if (c.kind === 'session' && c.before?.day && c.after.day && !next.has(c.id)) {
+      for (const x of action.changes) if (x.after.day && records.get(x.id)?.sessionId === c.id) hold.add(x.id);
+    }
+    // a part of a workout, or an exercise, they deleted since has nowhere to come back to
     const there = (id: unknown) => { const r = next.get(id as string) ?? records.get(id as string); return !!r && !r.deleted; };
-    for (const r of next.values()) if ((r.kind === 'slot' || r.kind === 'set') && !r.deleted && records.get(r.id)?.deleted && !(there(r.sessionId) && (r.kind === 'slot' || there(r.slotId)))) hold.add(r.id);
+    for (const r of next.values()) if ((r.kind === 'slot' || r.kind === 'set') && !r.deleted && (records.get(r.id)?.deleted || r.slotId !== records.get(r.id)?.slotId) && !(there(r.sessionId) && (r.kind === 'slot' || there(r.slotId)))) hold.add(r.id);
+    // nor does the week go back to a routine they deleted since
+    const week = next.get('plan'), is = records.get('plan');
+    if (week && !week.deleted) for (const r of records.values()) if (r.kind === 'routine' && !there(r.id) && planUses(week, r.id) && !(is && planUses(is, r.id))) hold.add('plan');
     if (!going.size && hold.size === before) return hold;
     const need = (id: unknown) => { if (typeof id === 'string' && going.has(id)) hold.add(id); };
     for (const was of records.values()) {

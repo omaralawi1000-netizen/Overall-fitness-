@@ -21,6 +21,7 @@ import { summarise, countKinds } from './backup';
 import { capped, nameList, nameRecord, partList } from './import-words';
 import { comparedTo, dayName, deletedBy, knownFrom, mergeOld, newestIn, noted, planned, sameContent, settingsLog, type Fields, type MergeContext, type SavedAt } from './mergeOld';
 import { dayMoves } from './settings';
+import { exerciseInfo } from './training';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 type Any = any;
@@ -564,6 +565,9 @@ function decide(stored: AnyRecord[], actions: Action[], m: Mapped, o: { revive: 
   /** a part of a workout (or of an exercise in it) that was deleted here has nowhere to go */
   const homeless = (r: AnyRecord) => (r.kind === 'slot' || r.kind === 'set') && [r.sessionId, ...(r.kind === 'set' ? [r.slotId] : [])].some((id) => here.has(id) && !live(id) && !absent(id));
   for (const r of incoming) if (absent(r.id) && !homeless(r)) added.push(r);
+  // an exercise of their own that they deleted here is needed again when what comes in was done with it
+  const need = new Set(added.flatMap(uses)), back = incoming.filter((r) => r.kind === 'exercise' && need.has(r.id) && here.has(r.id) && !live(r.id) && !absent(r.id));
+  added.push(...back);
   const adding = new Set(added.map((r) => r.id));
 
   const names = new Map([...here, ...theirs]);
@@ -602,6 +606,36 @@ function decide(stored: AnyRecord[], actions: Action[], m: Mapped, o: { revive: 
     if (x.clash) { if (x.kept.length) kept.push(...x.kept.map((t) => (single(r) ? t : `${nameRecord(mine, names)}: ${t}`))); else clashed.push(mine); }
     remember(r, x.set);
   }
+
+  // a part of a workout stays on the day the workout keeps here, and a set doesn't take what was done with another exercise
+  const slotNow = (id: string) => { const u = updates.find((x) => x.r.id === id); return u ? { ...u.r, ...u.set } as AnyRecord : live(id); };
+  for (const u of [...updates]) {
+    const is = theirs.get(u.r.id);
+    if (is?.kind !== 'slot' && is?.kind !== 'set') continue;
+    const set = { ...u.set };
+    if (set.day !== undefined && set.day !== slotNow(is.sessionId)?.day) delete set.day;
+    if (is.kind === 'set' && 'done' in set) {
+      const at = slotNow((set.slotId as string | undefined) ?? (u.r as WorkSet).slotId), from = theirs.get(is.slotId);
+      if (at?.kind === 'slot' && from?.kind === 'slot' && at.exerciseId !== from.exerciseId) { for (const k of Object.keys(set)) if (k !== 'day') delete set[k]; clashed.push(u.r); }
+    }
+    if (Object.keys(set).length === Object.keys(u.set).length) continue;
+    u.set = set; remember(is, set);
+    if (!Object.keys(set).length) { updates.splice(updates.indexOf(u), 1); if (changed.includes(u.r)) changed.splice(changed.indexOf(u.r), 1); already++; }
+  }
+
+  // a new set goes on the day its workout has here; under an exercise that is another one here it has no place
+  const becomes = new Map(updates.map((u) => [u.r.id, { ...u.r, ...u.set } as AnyRecord]));
+  const out = new Map<string, AnyRecord[]>();
+  for (const [i, r] of [...added.entries()].reverse()) {
+    if (r.kind !== 'slot' && r.kind !== 'set') continue;
+    const day = (becomes.get(r.sessionId) ?? live(r.sessionId))?.day;
+    if (!adding.has(r.sessionId) && day && day !== r.day && r.day === theirs.get(r.sessionId)?.day) { added[i] = { ...r, day }; remember(r); }
+    const slot = r.kind === 'set' && !adding.has(r.slotId) ? becomes.get(r.slotId) ?? live(r.slotId) : undefined, is = r.kind === 'set' ? theirs.get(r.slotId) : undefined;
+    if (slot?.kind !== 'slot' || is?.kind !== 'slot' || slot.exerciseId === is.exerciseId) continue;
+    added.splice(i, 1); adding.delete(r.id);
+    if (!known.tells(r, {})) { remember(r); out.set(is.id, [...(out.get(is.id) ?? []), r]); }
+  }
+  for (const [id, rs] of out) { const s = theirs.get(id) as Slot; kept.push(`${nameRecord(s, names)}: ${rs.length} ${rs.length === 1 ? 'set' : 'sets'} of ${exerciseInfo(s.exerciseId, names).name} ${rs.length === 1 ? 'stays' : 'stay'} out, because that exercise is ${exerciseInfo((live(id) as Slot).exerciseId, names).name} here`); }
 
   // gone from old Aven since the last import
   const now = new Map(stored.map((r) => [r.id, r]));
@@ -654,6 +688,7 @@ function decide(stored: AnyRecord[], actions: Action[], m: Mapped, o: { revive: 
     ...(older ? [`${age === 'older' ? 'This file is older than the one you brought in last.' : 'This file doesn\'t say when it was saved, or was saved around the same time as the one you brought in last, so Aven can\'t tell which is newer.'} It only adds what is missing here and changes nothing.`] : []),
     ...(reset ? ['Old Aven looks like it started over: most of what came from it before is gone there. Everything here stays, and only new things come in.'] : []),
     ...(fresh.length ? [`New: ${fresh.join(', ')}.`] : []),
+    ...(back.length ? [`Deleted here, but back because a workout or routine that comes in uses it: ${listed(back)}`] : []),
     ...capped(took, 12).map((t) => `Changed: ${t}`), ...(changed.length ? [`Changed: ${nameList(changed, names, details)}`] : []),
     ...(removed.size ? [`Deleted in old Aven, so it goes here too: ${[...(less.length < removed.size ? [listed([...removed.values()].filter((r) => !less.includes(r)))] : []), ...partList(less, names, 'from')].join(', ')}`] : []),
     ...capped(kept, 8).map((t) => `Kept yours: ${t}`), ...(clashed.length ? [`Kept yours: ${listed(clashed)}`] : []),

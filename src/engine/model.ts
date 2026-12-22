@@ -338,6 +338,8 @@ export interface Action {
   auto?: true;
   /** a restore: when the settings it brought were picked by the person on the phone the file is from, by flat key ("targets.kcal") */
   picked?: Record<string, number>;
+  /** a restore: when the settings it brought last changed over there, picked or not, by flat key */
+  dated?: Record<string, number>;
   /** this action is the Undo of that one */
   undoes?: string;
   /** that action undid this one */

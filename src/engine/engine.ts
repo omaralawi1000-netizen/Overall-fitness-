@@ -45,7 +45,7 @@ export interface ActionInput {
    * What `opsFrom` found out that belongs on the action itself, read after it ran (import and restore). `note`: worth
    * keeping even when no record changes (then a `CHECKED` entry holds it, and the result is still `noop`).
    */
-  mark?: () => Partial<Pick<Action, 'label' | 'saved' | 'addsOnly' | 'old' | 'auto' | 'picked'>> & { note?: boolean };
+  mark?: () => Partial<Pick<Action, 'label' | 'saved' | 'addsOnly' | 'old' | 'auto' | 'picked' | 'dated'>> & { note?: boolean };
 }
 export type SaveState = 'pending' | 'saved' | 'failed';
 export interface Result {
@@ -393,7 +393,12 @@ export class Engine {
         // when an Undo of one is taken back
         let first: Action | undefined = action;
         while (first?.undoes) first = (await t.get('actions', first.undoes)) as Action | undefined;
-        const hold = first && /^(import|restore)\./.test(first.type) ? heldBack(action, new Map(((await t.getAll('records')) as Rec[]).map((r) => [r.id, r])) as Map<string, never>, ctx) : undefined;
+        let hold: Set<string> | undefined;
+        if (first && /^(import|restore)\./.test(first.type)) {
+          const [all, log] = await Promise.all([t.getAll('records') as Promise<Rec[]>, t.getAll('actions') as Promise<Action[]>]);
+          const since = new Set(log.filter((a) => (a.seq ?? -1) > (action.seq ?? -1)).flatMap((a) => a.changes.map((ch) => ch.id)));
+          hold = heldBack(action, new Map(all.map((r) => [r.id, r])) as Map<string, never>, ctx, since);
+        }
         const planned = planUndo(action, cur as Map<string, never>, ctx, skip, hold);
         if (planned.conflicts.length && !skip) return { status: 'conflict', conflicts: planned.conflicts };
         if (!planned.changes.length) return { status: 'noop', conflicts: planned.conflicts };

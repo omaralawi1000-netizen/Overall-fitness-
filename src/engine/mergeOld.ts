@@ -62,7 +62,8 @@ export interface Known {
 }
 /** A record an import wrote and nothing has touched since still carries that import's stamp (newId('i')). */
 const IMPORT_STAMP = /^i0[0-9a-z]{8,}$/;
-const untouchedImport = (r: AnyRecord): Fields | undefined => (r.source === 'import' && !!r.stamp && IMPORT_STAMP.test(r.stamp) ? content(r.kind, r) : undefined);
+export const importWrote = (r: AnyRecord) => !!r.stamp && IMPORT_STAMP.test(r.stamp);
+const untouchedImport = (r: AnyRecord): Fields | undefined => (r.source === 'import' && importWrote(r) ? content(r.kind, r) : undefined);
 const overlay = (was: Fields | undefined, set: Fields): Fields => {
   const out = { ...was };
   for (const [k, v] of Object.entries(set)) if (v === null || v === undefined) delete out[k]; else out[k] = v;
@@ -330,8 +331,9 @@ export function settingsLog(actions: Action[]): { chosen: Map<string, number>; d
         else { chosen.set(k, a.at); dated.set(k, a.at); }
       }
     }
-    // a restore brings along what was picked on the phone the file is from
-    if (restored || a.type === CHECKED) for (const [k, at] of Object.entries(a.picked ?? {})) { chosen.set(k, at); dated.set(k, at); }
+    // a restore brings along what was picked on the phone the file is from, and when the rest last changed there
+    if (restored || a.type === CHECKED) for (const [k, at] of Object.entries(a.dated ?? {})) dated.set(k, at);
+    if (restored || a.type === CHECKED) for (const [k, at] of Object.entries(a.picked ?? {})) { chosen.set(k, at); if (!(k in (a.dated ?? {}))) dated.set(k, at); }
   }
   return { chosen, dated };
 }
@@ -375,7 +377,7 @@ export function settingsBase(mine: Settings, file: Settings, base: { mine?: Fiel
   if (!base.mine && !base.file) return undefined;
   const m = flat(mine), f = flat(file), mb = base.mine && flat(base.mine), fb = base.file && flat(base.file), out: Fields = {};
   for (const k of new Set([...Object.keys(mb ?? {}), ...Object.keys(fb ?? {})])) {
-    const v = from.includes(k) ? fb?.[k] : mb ? mb[k] : deepEqual(m[k], f[k]) || m[k] === undefined ? fb![k] : undefined;
+    const v = from.includes(k) ? (fb ?? mb!)[k] : mb ? mb[k] : deepEqual(m[k], f[k]) || m[k] === undefined ? fb![k] : undefined;
     if (v !== undefined) out[k] = v;
   }
   return unflat({}, out);
@@ -383,7 +385,7 @@ export function settingsBase(mine: Settings, file: Settings, base: { mine?: Fiel
 
 // ── the plan ──────────────────────────────────────────────
 
-const WEEKDAY = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+export const WEEKDAY = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 const MONTH = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 export const dayName = (day: string) => `${Number(day.slice(8))} ${MONTH[Number(day.slice(5, 7)) - 1]}`;
 type Week = Pick<Plan, 'mode' | 'weekly' | 'rotation' | 'overrides' | 'cleared' | 'activities'>;
