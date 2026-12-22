@@ -75,7 +75,7 @@ Asked whether design threads should keep using it, Omar said: "No, delete that."
 
 ## Entries
 
-### 22 Dec 2026: Health, third round, three to pick from (still pictures): SENT 20:55, NO PICK YET
+### 22 Dec 2026: Health, third round, three to pick from (still pictures): SENT ABOUT 20:40, NO PICK YET
 He asked for it at 20:25 (next entry), and at 20:34, passing on what he had written about Train's week: "it doesn't have to look cluttered, but looks very good. The right information you need, but not just clutter. For sake of being clutter and filling the screen ... not too much but not too little, and you can always scroll to see more ... it's in pop-ups if there is more."
 1 **Your night**: last night as one picture of his own place, then a small picture for each number. 2 **Your day in order**: built like the Food screen he picked, four rows with a round picture, what it means and the number. 3 **One thing at a time**: four tabs, swipe sideways. In all three, tapping something opens a pop-up with the rest. Files: `aven2/health-three-2026-12-22/`.
 All three are Claude's. GPT Astra, blind, two orders: 2 got 8.4 and 8.2, 3 got 8.0 and 7.8, 1 got 7.6 and 7.0, the version he had 7.2 and 7.5. Claude and GPT both pick 2; that is a guess, not his yes. Weakest in 2: the round icons for heart and weight are plainer than Food's photos.
