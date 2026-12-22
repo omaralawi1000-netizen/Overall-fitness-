@@ -58,6 +58,19 @@ describe('planned against done', () => {
     expect(planned(r.read(), MON)).toMatchObject({ done: 1 });
   });
 
+  it('done late in the place of another, a workout is one of the two, and the other is still open', () => {
+    const l = planLog({ activities: {} });
+    l.workout(WED, bench, { routineId: 'push' });
+    expect(planned(l.read(WED), MON)).toMatchObject({ planned: 3, done: 1, toDo: 2, notLogged: 0 });
+    expect(planned(l.read(FRI, '09:00'), MON)).toMatchObject({ planned: 3, done: 1, toDo: 1, notLogged: 1, names: [{ en: 'Pull' }] });
+    // the same across two weeks
+    const late = planLog({ activities: {}, weekly: { 0: null, 1: 'pull', 2: null, 3: null, 4: null, 5: 'push', 6: null } });
+    late.workout(NEXT, bench, { routineId: 'push' });
+    const t = late.read(plus(NEXT, 7));
+    expect(planned(t, MON)).toMatchObject({ planned: 2, done: 1 });
+    expect(planned(t, NEXT)).toMatchObject({ planned: 2, done: 0, notLogged: 2 });
+  });
+
   it('a flexible rotation is held against how many a week, not against days', () => {
     const l = planLog({ mode: 'rotation', rotation: { order: ['push', 'pull', 'legs'], pointer: 0, perWeek: 3 }, activities: {} });
     l.workout(MON, bench, { routineId: 'push' });

@@ -172,6 +172,20 @@ describe('records', () => {
   });
 });
 
+describe('two workouts on one day', () => {
+  const two = (dayOnly: boolean) => {
+    const l = new Log('2026-10-30');
+    l.workout(MON, { 'bench-press': [[80, 5]] }, { dayOnly, time: '08:00' });
+    l.workout(MON, { 'bench-press': [[90, 5]] }, { dayOnly, time: '18:00' });
+    const t = l.read();
+    return t.workouts.map((w) => ({ mine: recordsBetween(t, MON, MON).filter((r) => r.workoutId === w.id).length, screen: summarize(l.records, w.id, 0).records.length, out: standout(t, w.id) }));
+  };
+  it('are compared only when their times are known', () => {
+    expect(two(true)).toEqual([{ mine: 0, screen: 0, out: null }, { mine: 0, screen: 0, out: null }]);
+    expect(two(false)).toMatchObject([{ mine: 0, screen: 0 }, { mine: 1, screen: 1, out: { kind: 'record' } }]);
+  });
+});
+
 describe('light weeks', () => {
   const lifts = (k: number, sets = 4) => ({ 'bench-press': Array(sets).fill([80 * k, 8]), 'back-squat': Array(sets).fill([100 * k, 8]), 'seated-cable-row': Array(sets).fill([60 * k, 10]) });
   const weeks = (l: Log, n: number) => { for (let i = 0; i < n; i++) for (const d of [0, 2, 4]) l.workout(plus(MON, i * 7 + d), lifts(1 + i * 0.01)); };
@@ -200,6 +214,13 @@ describe('light weeks', () => {
     weeks(back, 5);
     for (const d of [0, 2, 4]) back.workout(plus(MON, 56 + d), lifts(0.8));
     expect(lightWeeks(back.read()).size).toBe(0);
+  });
+
+  it('starting again low after a break does not undo the light week before it', () => {
+    const l = new Log('2026-12-13');
+    weeks(l, 5);
+    for (const w of [5, 9]) for (const d of [0, 2, 4]) l.workout(plus(MON, w * 7 + d), lifts(0.8));
+    expect([...lightWeeks(l.read())]).toEqual([plus(MON, 35)]);
   });
 });
 
