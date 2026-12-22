@@ -62,6 +62,7 @@ describe('which day it belongs to', () => {
     expect(momentOn('2026-10-25', { h: 2, min: 30 }, TZ)).toBe(ms('2026-10-25T02:30:00+02:00'));
     // said without a day, it is the last time the clock said so
     expect(resolveWhen({ start: { h: 2, min: 30 } }, o('2026-10-25T02:40:00+01:00'))).toMatchObject({ at: ms('2026-10-25T02:30:00+01:00') });
+    expect(resolveWhen({ start: { h: 2, min: 30 } }, o('2026-10-26T01:00:00+01:00'))).toMatchObject({ at: ms('2026-10-25T02:30:00+01:00') });
     expect(resolveWhen({ start: { h: 2, min: 30 } }, o('2026-10-25T02:40:00+02:00'))).toMatchObject({ at: ms('2026-10-25T02:30:00+02:00') });
     expect(momentOn('2026-10-25', { h: 12, min: 0 }, TZ)).toBe(ms('2026-10-25T12:00:00+01:00'));
   });
@@ -244,6 +245,11 @@ describe('sport', () => {
     expect(addToActivity(ctx(e, NOW), 'w1', { minutes: 90 })).toEqual({ ok: false, why: 'future' });
     await save(e, addToActivity(ctx(e, NOW), 'w1', { note: 'pain' }));
     expect(get<Activity>(e, 'w1').note).toBe('no pain\npain');
+    expect(addToActivity(ctx(e, NOW), 'w1', { note: 'no pain\npain' })).toEqual({ ok: false, why: 'same' });
+    // what the typed one already said comes along, not only what is said now
+    const mine = await save(e, logActivity(ctx(e, NOW), { type: 'wrestling', intensity: 2, minutes: 25, note: 'left knee sore' }));
+    await save(e, addToActivity(ctx(e, NOW), 'w1', { rounds: 5 }, mine.id));
+    expect(get<Activity>(e, 'w1')).toMatchObject({ intensity: 2, rounds: 5, durationSec: 1500, note: 'no pain\npain\nleft knee sore' });
   });
   it('one tap logs the practice the home shows', async () => {
     const { e } = await at();

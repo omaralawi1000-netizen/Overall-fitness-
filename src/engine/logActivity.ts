@@ -35,6 +35,7 @@ export interface ActivityDetails {
 
 const LIMITS = { minutes: [1, 1440], rounds: [1, 100], intensity: [1, 3], kcal: [1, 20_000], avgHr: [25, 250], maxHr: [25, 250] } as const;
 const WHOLE = ['rounds', 'intensity'];
+const DETAILS = ['name', 'durationSec', 'distanceM', 'rounds', 'intensity', 'kcal', 'avgHr', 'maxHr', 'note'] as const;
 
 /** The details as record fields: null = take it off, absent = not said. */
 function fields(c: LogCtx, o: ActivityDetails): { set: Record<string, unknown> } | Refused {
@@ -123,12 +124,15 @@ export function samePractice(records: AnyRecord[], a: Activity): Activity | unde
  */
 export function addToActivity(c: LogCtx, id: string, o: ActivityDetails, instead?: string): Logged {
   const rec = find(c, id, 'activity');
-  if (!rec || (instead !== undefined && (instead === id || !find(c, instead, 'activity')))) return no('missing');
+  const typed = instead === undefined ? undefined : find(c, instead, 'activity');
+  if (!rec || instead === id || (instead !== undefined && !typed)) return no('missing');
   const f = fields(c, o);
   if ('why' in f) return f;
+  // what they had already written on the record that goes comes along
+  const all: Record<string, unknown> = { ...Object.fromEntries(DETAILS.flatMap((k) => (typed?.[k] === undefined ? [] : [[k, typed[k]]]))), ...f.set };
   const theirs = ['rounds', 'intensity', 'note', 'name'];
-  const { note, ...rest } = Object.fromEntries(Object.entries(f.set).filter(([k, v]) => v !== null && (theirs.includes(k) || rec[k as keyof Activity] === undefined)));
-  const set = changed(rec, { ...rest, note: note === undefined || rec.note?.split('\n').includes(note as string) ? undefined : rec.note ? `${rec.note}\n${note as string}` : note });
+  const { note, ...rest } = Object.fromEntries(Object.entries(all).filter(([k, v]) => v !== null && (theirs.includes(k) || rec[k as keyof Activity] === undefined)));
+  const set = changed(rec, { ...rest, note: note === undefined || `\n${rec.note ?? ''}\n`.includes(`\n${note as string}\n`) ? undefined : rec.note ? `${rec.note}\n${note as string}` : note });
   const after = { ...rec, ...set } as Activity;
   if ('durationSec' in set && after.startAt !== undefined && after.startAt + after.durationSec! * 1000 > c.now) return no('future');
   const ops: Op[] = Object.keys(set).length ? [{ op: 'update', id, set }] : [];

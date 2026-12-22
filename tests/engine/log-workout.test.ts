@@ -9,7 +9,7 @@ import type { AnyRecord, Routine, Session, SetDone, Slot, WorkSet } from '../../
 import type { NewRecord, Op } from '../../src/engine/plan';
 import { CATALOG } from '../../src/engine/data/exercises';
 import { exerciseInfo, gainOnLast, lastTime, newBest, performances, startRoutine, suggest, summarize } from '../../src/engine/training';
-import { abandonSession, elapsedMs, finishSession, forgotten, pauseSession, sessionDay, setsOf, startSession, tickSet, trainedSec } from '../../src/engine/workout';
+import { abandonSession, beginPlanned, elapsedMs, finishSession, forgotten, pauseSession, sessionDay, setsOf, startSession, tickSet, trainedSec } from '../../src/engine/workout';
 import { renderTraining, trainingFacts } from '../../src/coach/training-facts';
 import { realDay } from '../../src/home/real';
 import { homeNumbers } from '../../src/home/numbers';
@@ -114,6 +114,7 @@ describe('a workout from last week', () => {
     expect(sum.headline.key).toBe('nth');
     expect(gainOnLast('weightReps', { kg: 80, reps: 8 }, { reps: 8 })).toBeNull();
     expect(newBest('weightReps', { kg: 90, reps: 8 }, [{ kg: 100 }, { kg: 70, reps: 8 }])).toBeNull();
+    expect(newBest('weightReps', { kg: 90, reps: 8 }, [{ kg: 80 }])).toMatchObject({ kind: 'kg' });
   });
   it('a hold logged without its time still lets the next workout start', async () => {
     const { e } = await at();
@@ -283,6 +284,42 @@ describe('fixing a finished workout', () => {
     await save(e, addSetTo(ctx(e), 'b', { kg: 60, reps: 12 }));
     await save(e, fixWorkout(ctx(e), 's', { end: 'lastSet' }));
     expect(trainedSec(get(e, 's'))).toBe(1200);
+  });
+  it('nothing ticked before he went home: his remembered sets do not say when he stopped', async () => {
+    const { e } = await at();
+    const t0 = ms('2026-12-20T16:00:00+01:00');
+    await run(e, startSession({ now: t0, day: '2026-12-20', name: 'Push', id: 's' }).ops);
+    expect(finishWorkout(ctx(e), 's', 'lastSet')).toEqual({ ok: false, why: 'empty' });
+    await run(e, finishSession(get(e, 's'), t0 + 930 * MIN));
+    await save(e, addExerciseTo(ctx(e), 's', { exerciseId: 'bench-press', sets: bench3 }));
+    expect(fixWorkout(ctx(e), 's', { end: 'lastSet' })).toEqual({ ok: false, why: 'empty' });
+    await save(e, fixWorkout(ctx(e), 's', { minutes: 55 }));
+    expect(trainedSec(get(e, 's'))).toBe(55 * 60);
+  });
+  it('what is added to a workout planned for another day lands on the day it was done', async () => {
+    const { e } = await at();
+    await run(e, startSession({ now: ms('2026-12-19T12:00:00+01:00'), day: '2026-12-19', name: 'Push', id: 's', planned: true, slots: [{ id: 'b', exerciseId: 'bench-press', sets: [] }] }).ops);
+    await run(e, beginPlanned(get(e, 's'), ms('2026-12-20T16:00:00+01:00')));
+    await run(e, finishSession(get(e, 's'), ms('2026-12-20T17:00:00+01:00')));
+    const a = await save(e, addSetTo(ctx(e), 'b', { kg: 80, reps: 8 })), b = await save(e, addExerciseTo(ctx(e), 's', { exerciseId: 'pull-up', sets: [] }));
+    expect([get<WorkSet>(e, a.id).day, get<Slot>(e, b.id).day]).toEqual(['2026-12-20', '2026-12-20']);
+  });
+  it('finished while paused, then given its length: the pause is not in it', async () => {
+    const { e } = await at();
+    const t0 = await lifted(e);
+    await run(e, pauseSession(get(e, 's'), t0 + 22 * MIN));
+    await run(e, finishSession(get(e, 's'), t0 + 60 * MIN));
+    await save(e, fixWorkout(ctx(e), 's', { minutes: 30 }));
+    expect(get(e, 's').events.map((x) => x.type)).toEqual(['start', 'finish']);
+    expect(trainedSec(get(e, 's'))).toBe(1800);
+  });
+  it('a move made on an old copy never puts an old number back', async () => {
+    const { e } = await finished();
+    const move = fixWorkout(ctx(e), 's', { when: { day: '2026-12-18' } });
+    await save(e, fixSet(ctx(e), 'b1', { reps: 9 }));
+    if (move.ok) await e.commit(move.action).catch(() => undefined);
+    expect(done(e, 'b1').reps).toBe(9);
+    expect(get(e, 's').day).toBe('2026-12-20');
   });
   it('the length counts training, not the pause inside it', async () => {
     const { e } = await at();
