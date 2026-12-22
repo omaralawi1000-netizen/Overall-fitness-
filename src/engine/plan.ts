@@ -259,6 +259,8 @@ export function planOps(ops: Op[], current: Map<string, Rec | undefined>, ctx: C
     const rec = setFields(cur, after, ctx);
     const bad = checkRecord(rec);
     if (bad) throw new EngineError('invalid', `${op.id}: ${bad}`);
+    // one that is back is written down whole, for the same reason as in `put`
+    if (cur.deleted && !rec.deleted) for (const k of Object.keys(rec)) if (!BOOK.includes(k) && !(k in after)) { before[k] = structuredClone(cur[k]); after[k] = structuredClone(rec[k]); }
     next.set(rec.id, rec);
     note(rec.id, rec.kind, before, after);
   }
@@ -308,10 +310,11 @@ export function planUndo(action: Action, current: Map<string, Rec | undefined>, 
     else {
       // Undoing a creation also stops when a field was added since (a set created empty, then ticked as done), and so does
       // undoing a record written over a deleted one (it says its id: planOps `put`)
-      const fields = (ch.before && ch.after.id === undefined ? Object.keys(ch.after) : [...new Set([...Object.keys(ch.after), ...Object.keys(cur), 'deleted'])])
+      const whole = !ch.before || ch.after.id !== undefined;
+      const fields = (!whole ? Object.keys(ch.after) : [...new Set([...Object.keys(ch.after), ...Object.keys(cur), 'deleted'])])
         .filter((k) => !(ENGINE_FIELDS as readonly string[]).includes(k));
       for (const f of fields) {
-        const keys = changedKeys(ch, f);
+        const keys = whole ? undefined : changedKeys(ch, f);
         if (keys) {
           const saved = ch.after[f] as Record<string, unknown>;
           const actual = (cur[f] ?? {}) as Record<string, unknown>;
@@ -345,12 +348,18 @@ export function planUndo(action: Action, current: Map<string, Rec | undefined>, 
 export function heldBack(action: Action, records: Map<string, Rec>, ctx: Ctx): Set<string> {
   const hold = new Set<string>();
   const touched = new Map(action.changes.map((c) => [c.id, records.get(c.id)]));
+  // sets done under an exercise that this action put in another's place belong to it
+  const sets = [...records.values()].filter((r) => r.kind === 'set' && !r.deleted && (r.updatedAt as number) > action.at);
+  for (const c of action.changes) if (c.kind === 'slot' && c.before && c.after.exerciseId !== undefined && sets.some((r) => r.slotId === c.id)) hold.add(c.id);
+  const newDay = action.changes.some((c) => c.kind === 'settings' && c.after.dayStartHour !== undefined);
   const brought = new Set(action.changes.filter((c) => c.kind === 'session' && (!c.before || c.before.deleted)).map((c) => c.id));
   for (;;) {
     const { next } = planUndo(action, touched, ctx, true, hold);
     const going = new Set([...next.values()].filter((r) => r.deleted && !records.get(r.id)?.deleted).map((r) => r.id));
     const before = hold.size;
-    if (!going.size) return hold;
+    // a new day start that stays keeps what moved with it
+    if (newDay && ![...next.values()].some((r) => r.kind === 'settings')) for (const c of action.changes) if (Object.keys(c.after).join() === 'day') hold.add(c.id);
+    if (!going.size && hold.size === before) return hold;
     const need = (id: unknown) => { if (typeof id === 'string' && going.has(id)) hold.add(id); };
     for (const was of records.values()) {
       const r = next.get(was.id) ?? was;
@@ -372,7 +381,7 @@ export function uses(r: AnyRecord): string[] {
     case 'set': return [r.sessionId, r.slotId];
     case 'session': return r.routineId && ['planned', 'active', 'paused'].includes(r.state) ? [r.routineId] : [];
     case 'routine': return [...r.items.map((i) => i.exerciseId), ...(r.basedOn ? [r.basedOn] : [])];
-    case 'memory': return r.exerciseIds ?? [];
+    case 'memory': return [...(r.exerciseIds ?? []), ...(r.previousScheduleId ? [r.previousScheduleId] : [])];
     default: return [];
   }
 }

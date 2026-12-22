@@ -33,6 +33,8 @@ export function content(kind: Kind, r: object): Fields {
   for (const [k, v] of Object.entries(r)) if (counts(kind, k) && v !== undefined && v !== null) out[k] = v;
   return out;
 }
+/** What is noted of it (`Action.old`): also a memory card's start date, so a card whose date they changed isn't deleted along. */
+export const noted = (kind: Kind, r: Fields): Fields => ({ ...content(kind, r), ...(kind === 'memory' && r.validFrom !== undefined ? { validFrom: r.validFrom } : {}) });
 export const sameContent = (kind: Kind, a: object, b: object) => deepEqual(content(kind, a), content(kind, b));
 
 /** Kinds whose time is when it really happened, so never after the file they are in was made. */
@@ -99,6 +101,9 @@ function minusUndone(id: string, live: Fields | undefined, all: Fields | undefin
   return joined(id, out);
 }
 
+/** In the order they were saved: the database gives them by id. Actions from before 3 Dec have no number and come first. */
+const asSaved = (actions: Action[]) => [...actions].sort((x, y) => (x.seq ?? -1) - (y.seq ?? -1) || x.at - y.at);
+
 /**
  * Read back from the log, in the order things were saved. `started`: the person started this import. Then what they took
  * back with Undo doesn't count, so it comes in again; for the import that runs by itself it does, so their Undo stands.
@@ -107,22 +112,27 @@ function minusUndone(id: string, live: Fields | undefined, all: Fields | undefin
 export function knownFrom(actions: Action[], started: boolean): Known {
   const live: Log<Fields> = new Map(), all: Log<Fields> = new Map(), dates: Log<SavedAt> = new Map(), allDates: Log<SavedAt> = new Map();
   const steps = new Map<string, Step>();
-  // actions from before 3 Dec have no number and come first
-  for (const a of [...actions].sort((x, y) => (x.seq ?? -1) - (y.seq ?? -1) || x.at - y.at)) {
+  for (const a of asSaved(actions)) {
     const step: Step = { live: new Map(), all: new Map(), dates: new Map(), allDates: new Map(), changed: new Set(a.changes.map((ch) => ch.id)), restored: a.type === 'restore.merge' || a.type === 'restore.replace' };
     const undone = a.undoes ? steps.get(a.undoes) : undefined;
     if (undone) {
       step.restored = undone.restored;
       const back = (log: Log<Fields>, was: Turn<Fields>, turn: Turn<Fields>) => { for (const [id, t] of was) if (!undone.changed.has(id) || step.changed.has(id)) put(log, turn, id, takeBack(id, log.get(id), t)); };
       const backDates = (log: Log<SavedAt>, was: Turn<SavedAt>, turn: Turn<SavedAt>) => { for (const [id, [d]] of was) put(log, turn, id, d); };
-      back(live, undone.live, step.live); backDates(dates, undone.dates, step.dates);
-      if (undone.restored) { back(all, undone.all, step.all); backDates(allDates, undone.allDates, step.allDates); }
+      // what it had to leave is still as new as it was
+      const whole = [...undone.changed].every((id) => step.changed.has(id));
+      back(live, undone.live, step.live); if (whole) backDates(dates, undone.dates, step.dates);
+      if (undone.restored) { back(all, undone.all, step.all); if (whole) backDates(allDates, undone.allDates, step.allDates); }
     } else if (step.restored || a.type === 'import.oldAven' || a.type === CHECKED) {
       const say = (id: string, next: (was: Fields | undefined) => Fields | undefined) => { put(live, step.live, id, next(live.get(id))); put(all, step.all, id, next(all.get(id))); };
       // what a restore put on this phone for the first time is as old Aven said it, unless it says otherwise (backup.ts
       // `carried`). A restore from before this could not, so it says nothing
       if (step.restored && a.old) { for (const ch of a.changes) if (!ch.before && ch.after.source === 'import') say(ch.id, () => alive(ch.after)); }
-      if (!step.restored) for (const ch of a.changes) say(ch.id, (was) => (ch.after.deleted ? { ...was, deleted: true } : alive(overlay(isWhole(ch) ? undefined : alive(was), ch.after))));
+      if (!step.restored) for (const ch of a.changes) {
+        // before 22 Dec one brought back after an Undo only noted what was different from the first time
+        const first = ch.before?.deleted ? all.get(ch.id) : undefined;
+        say(ch.id, (was) => (ch.after.deleted ? { ...was, deleted: true } : alive(overlay(isWhole(ch) ? undefined : alive(was ?? first), ch.after))));
+      }
       for (const [id, f] of Object.entries(a.old ?? {})) {
         const was = (log: Log<Fields>, turn: Turn<Fields>) => (turn.has(id) ? turn.get(id)![0] : log.get(id)); // before this action's own changes
         if (a.auto && f) put(live, step.live, id, minusUndone(id, was(live, step.live), was(all, step.all), f));
@@ -160,7 +170,7 @@ export function latest(ds: (SavedAt | undefined)[]): SavedAt | undefined {
 }
 /** Is this data newer than what came in before, older, or can't that be said? Nothing before, or the same moment: newer. */
 export const comparedTo = (d: SavedAt, before: SavedAt | undefined): 'newer' | 'older' | 'unsure' =>
-  !before || d.from >= before.to || (d.local && before.local) ? 'newer' : d.to < before.from ? 'older' : 'unsure';
+  !before || d.from >= before.to || (d.local && before.local && d.to >= before.to) ? 'newer' : d.to < before.from ? 'older' : 'unsure';
 
 /**
  * Who deleted a record: the person, an Undo, an earlier import (old Aven had deleted it), or a restore that made the phone
@@ -303,7 +313,7 @@ const settingKept = (k: string, mine: unknown, other: unknown, who: string, c: N
  */
 export function chosenHere(actions: Action[]): Map<string, number> {
   const out = new Map<string, number>();
-  for (const a of actions) {
+  for (const a of asSaved(actions)) {
     // a restore brings along what was picked on the phone the file is from
     if ((a.type.startsWith('restore.') || a.type === CHECKED) && !a.undoneBy) { if (a.type === 'restore.replace') out.clear(); for (const [k, at] of Object.entries(a.picked ?? {})) out.set(k, at); }
     if (a.undoneBy || a.type === 'undo' || a.type === 'settings.start' || a.type === 'import.oldAven' || a.type.startsWith('restore.')) continue;
@@ -336,7 +346,8 @@ function mergeSettings(base: Fields | undefined, mine: Settings, old: Settings, 
  */
 export function restoreSettings(mine: Settings, file: Settings, picked: { mine: Map<string, number>; file: Map<string, number> }, c: Named): Merged & { from: string[]; agreed: string[] } {
   const d = flat(defaultSettings()), m = flat(mine), f = flat(file), agreed: string[] = [], set: Fields = {}, out: Merged = { set, took: [], kept: [], clash: false };
-  for (const k of new Set([...Object.keys(m), ...Object.keys(f)])) {
+  // one cleared on purpose is in neither, but was picked
+  for (const k of new Set([...Object.keys(m), ...Object.keys(f), ...picked.mine.keys(), ...picked.file.keys()])) {
     if (deepEqual(m[k], f[k])) { agreed.push(k); continue; }
     const here = picked.mine.has(k) || !deepEqual(m[k], d[k]), there = picked.file.has(k) || !deepEqual(f[k], d[k]);
     const later = (picked.file.get(k) ?? file.updatedAt) > (picked.mine.get(k) ?? mine.updatedAt);
@@ -511,8 +522,8 @@ function mergeRoutine(b: Routine, mine: Routine, old: Routine, c: MergeContext):
   const ids = lead.items.map((i) => i.id).filter((id) => items.has(id));
   rest.items.forEach((x, n) => {
     if (!items.has(x.id) || ids.includes(x.id)) return;
-    const before = rest.items.slice(0, n).reverse().find((y) => ids.includes(y.id));
-    ids.splice(before ? ids.indexOf(before.id) + 1 : n === 0 ? 0 : ids.length, 0, x.id);
+    const before = rest.items.slice(0, n).reverse().find((y) => ids.includes(y.id)), after = rest.items.slice(n + 1).find((y) => ids.includes(y.id));
+    ids.splice(before ? ids.indexOf(before.id) + 1 : after ? ids.indexOf(after.id) : ids.length, 0, x.id);
   });
   const next = ids.map((id) => items.get(id)!);
   if (!deepEqual(next, mine.items)) out.set.items = next;

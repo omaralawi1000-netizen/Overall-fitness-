@@ -8,11 +8,12 @@
  */
 import { asEngineError, type Engine, type Result } from './engine';
 import { SCHEMA, type Action, type AnyRecord, type Kind, type Plan, type Settings } from './model';
-import { checkRecord, type Op } from './plan';
+import { checkRecord, uses, type Op } from './plan';
 import { canonicalJson, deepEqual, newId, sha256 } from './util';
 import { migrateRecord } from './migrations';
-import { blankPlan, chosenHere, content, deletedBy, knownFrom, latest, restoreSettings, sameContent, settingsBase } from './mergeOld';
+import { blankPlan, chosenHere, deletedBy, knownFrom, latest, noted, restoreSettings, sameContent, settingsBase } from './mergeOld';
 import { dayMoves } from './settings';
+import { nameList } from './import-words';
 
 export interface BackupFile {
   app: 'a2-backup';
@@ -182,25 +183,29 @@ function restoreOne(r: AnyRecord, s: Sides): One | undefined {
   }
   if (blankPlan(r, s.file)) return nothing;
   if (blankPlan(cur as Plan, s.mine)) return { op: { op: 'put', record: r, when: 'always' }, ...nothing };
-  return r.updatedAt > cur.updatedAt || sameContent('plan', r, cur) ? undefined : { took: [], kept: ['your week, which you changed after this backup was made'] };
+  return r.updatedAt > cur.updatedAt || sameContent('plan', r, cur) ? undefined : { took: [], kept: ['your week, which you changed later than the one in the backup'] };
 }
+
+/** A restore's operations as they will land on this phone: what is written, and what it kept though the file had deleted it. */
+interface Plans { ops: Op[]; one: Map<string, One>; after: Map<string, AnyRecord>; kept: AnyRecord[] }
 
 /** `actions`: this phone's whole log (`allActions`), so settings picked long ago still count as picked. */
 export function previewRestore(e: Engine, b: BackupFile, actions: Action[]): Preview {
   const p: Preview = { settings: { took: [], kept: [] }, found: countKinds(b.records), summary: summarise(countKinds(b.records)), newHere: 0, same: 0, newerInFile: 0, newerOnPhone: 0, deletedOnPhone: 0, onlyOnPhone: 0, exportedAt: b.exportedAt };
-  const inFile = new Set<string>(), s = sides(b, e.allRecords(), actions);
+  const stored = e.allRecords(), { ops, one, after, kept } = mergePlans(b, stored, actions, e.moment());
+  const inFile = new Set(b.records.map((r) => r.id)), held = new Set(kept.map((r) => r.id)), written = new Set(ops.map((x) => (x.op === 'put' ? x.record.id : (x as { id: string }).id)));
+  for (const id of written) if (e.get(id)) p.newerInFile++; else p.newHere++;
+  for (const x of one.values()) { p.settings.took.push(...x.took); p.settings.kept.push(...x.kept); }
+  if (kept.length) p.settings.kept.push(`${nameList(kept, after)}, deleted in the backup but used on this phone since`);
   for (const r of b.records) {
-    inFile.add(r.id);
-    const cur = e.get(r.id), one = restoreOne(r, s);
-    if (one) { p.settings.took.push(...one.took); p.settings.kept.push(...one.kept); }
-    if (!cur) p.newHere++;
-    else if (one) { if (one.op) p.newerInFile++; else if (r.deleted || one.kept.length) p.newerOnPhone++; else p.same++; }
-    else if (same(cur, r)) p.same++;
+    const cur = e.get(r.id);
+    if (!cur || written.has(r.id)) continue;
+    if (same(cur, r) || (one.has(r.id) && !r.deleted && !cur.deleted && sameContent(r.kind, r, cur))) p.same++;
     else if (cur.deleted && !r.deleted) p.deletedOnPhone++;
-    else if (r.updatedAt > cur.updatedAt) p.newerInFile++;
-    else p.newerOnPhone++;
+    else if (held.has(r.id) || one.has(r.id) || r.updatedAt <= cur.updatedAt) p.newerOnPhone++;
+    else p.same++;
   }
-  for (const r of e.allRecords()) if (!inFile.has(r.id) && !r.deleted) p.onlyOnPhone++;
+  for (const r of stored) if (!inFile.has(r.id) && !r.deleted) p.onlyOnPhone++;
   return p;
 }
 
@@ -210,22 +215,30 @@ export function previewRestore(e: Engine, b: BackupFile, actions: Action[]): Pre
  * deletes everything else, read from the database in the same transaction, so a record another tab just added goes too).
  */
 function restoreOps(b: BackupFile, mode: 'merge' | 'replace', stored: AnyRecord[], actions: Action[], at: { now: number; tz: string }): Op[] {
-  if (mode === 'replace') return b.records.map((record) => ({ op: 'put', record, when: 'always' }));
-  const s = sides(b, stored, actions);
-  const ops = b.records.flatMap((record): Op[] => {
-    const one = restoreOne(record, s);
-    return one ? (one.op ? [one.op] : []) : [{ op: 'put', record, when: 'newer' }];
-  });
-  return [...ops, ...tonight(b, stored, ops, at)];
+  return mode === 'replace' ? b.records.map((record) => ({ op: 'put', record, when: 'always' })) : mergePlans(b, stored, actions, at).ops;
 }
-/** A day start that comes in with the settings moves tonight's own things here with it, like changing it by hand does. */
-function tonight(b: BackupFile, stored: AnyRecord[], ops: Op[], at: { now: number; tz: string }): Op[] {
-  const mine = stored.find((r) => r.id === 'settings' && !r.deleted) as Settings | undefined, op = ops.find((o) => (o.op === 'put' ? o.record.id : o.op === 'update' ? o.id : '') === 'settings');
-  const to = op?.op === 'put' ? (op.record as Settings).dayStartHour : op?.op === 'update' ? op.set.dayStartHour : undefined, from = mine?.dayStartHour ?? 0;
-  if (typeof to !== 'number' || to === from) return [];
-  const file = new Map(b.records.map((r) => [r.id, r]));
-  const lands = (r: AnyRecord) => { const f = file.get(r.id); return !!f && f.updatedAt > r.updatedAt; };
-  return dayMoves(stored.filter((r) => !lands(r)), { ...at, from, to });
+function mergePlans(b: BackupFile, stored: AnyRecord[], actions: Action[], at: { now: number; tz: string }): Plans {
+  const s = sides(b, stored, actions), one = new Map<string, One>(), ops = new Map<string, Op>(), after = new Map(s.here);
+  for (const record of b.records) {
+    const x = restoreOne(record, s), cur = s.here.get(record.id);
+    if (x) one.set(record.id, x);
+    const op: Op | undefined = x ? x.op : !cur || (!cur.deleted && record.updatedAt > cur.updatedAt && !same(cur, record)) ? { op: 'put', record, when: 'newer' } : undefined;
+    if (!op) continue;
+    ops.set(record.id, op);
+    after.set(record.id, op.op === 'update' ? { ...cur!, ...op.set } as AnyRecord : record);
+  }
+  // what the other phone deleted stays when something here that stays needs it; a workout goes or stays whole
+  const kept: AnyRecord[] = [], going = new Set([...ops.keys()].filter((id) => after.get(id)!.deleted && s.here.get(id) && !s.here.get(id)!.deleted));
+  const stay = (id: string) => { if (!going.delete(id)) return false; ops.delete(id); after.set(id, s.here.get(id)!); kept.push(s.here.get(id)!); return true; };
+  for (let more = going.size > 0; more;) {
+    more = false;
+    for (const r of after.values()) if (!r.deleted) for (const id of uses(r)) more = stay(id) || more;
+    for (const id of [...going]) { const r = s.here.get(id)!; if ((r.kind === 'slot' || r.kind === 'set') && kept.some((k) => k.id === r.sessionId)) more = stay(id) || more; }
+  }
+  // a day start that comes in with the settings moves tonight's own things here with it, like changing it by hand does
+  const hour = (r: AnyRecord | undefined) => (r?.kind === 'settings' && !r.deleted ? r.dayStartHour : 0), from = hour(s.here.get('settings')), to = hour(after.get('settings'));
+  const moves = from === to ? [] : dayMoves([...after.values()], { ...at, from, to, stay: (id) => ops.has(id) });
+  return { ops: [...ops.values(), ...moves], one, after, kept };
 }
 
 /**
@@ -239,11 +252,12 @@ function carried(b: BackupFile, mode: 'merge' | 'replace', stored: AnyRecord[], 
   for (const r of b.records) {
     const cur = s.here.get(r.id), one = mode === 'merge' ? restoreOne(r, s) : undefined;
     const whole = mode === 'replace' || !cur || (one ? one.op?.op === 'put' : !cur.deleted && r.updatedAt > cur.updatedAt);
-    const want = whole ? file.base(r) : one?.from && cur ? settingsBase(cur as Settings, r as Settings, { mine: mine.base(cur), file: file.base(r) }, one.from) : mine.base(cur!) ?? file.base(r);
     if (r.kind === 'settings' && !r.deleted) for (const [k, t] of chosenHere(b.actions)) if (whole || one?.from?.includes(k) || (one?.agreed?.includes(k) && t > (chosen.get(k) ?? 0))) picked[k] = t;
-    const read = cur ? mine.logged(r.id) : r.source === 'import' ? content(r.kind, r) : undefined;
+    // a setting picked over there is weighed against what old Aven had said over there
+    const want = whole ? file.base(r) : one?.from && cur ? settingsBase(cur as Settings, r as Settings, { mine: mine.base(cur), file: file.base(r) }, [...one.from, ...Object.keys(picked)]) : mine.base(cur!) ?? file.base(r);
+    const read = cur ? mine.logged(r.id) : r.source === 'import' ? noted(r.kind, r as unknown as Record<string, unknown>) : undefined;
     if (!want && !read) continue;
-    if (!want || !read || !!want.deleted !== !!read.deleted || !sameContent(r.kind, want, read)) old[r.id] = want ? { ...content(r.kind, want), ...(want.deleted ? { deleted: true } : {}) } : null;
+    if (!want || !read || !!want.deleted !== !!read.deleted || !sameContent(r.kind, want, read) || (want.validFrom ?? read.validFrom) !== read.validFrom) old[r.id] = want ? { ...noted(r.kind, want), ...(want.deleted ? { deleted: true } : {}) } : null;
   }
   const at = latest(mode === 'merge' ? [file.saved, mine.saved] : [file.saved]);
   // worth keeping even when the records are all the same already

@@ -18,8 +18,8 @@ import { checkRecord, uses, type Op } from './plan';
 import { dayKeyAt, isDayKey, wallClock } from './time';
 import { deepEqual, newId } from './util';
 import { summarise, countKinds } from './backup';
-import { capped, nameList, nameRecord } from './import-words';
-import { chosenHere, comparedTo, content, dayName, deletedBy, knownFrom, mergeOld, newestIn, planned, sameContent, type Fields, type MergeContext, type SavedAt } from './mergeOld';
+import { capped, nameList, nameRecord, partList } from './import-words';
+import { chosenHere, comparedTo, dayName, deletedBy, knownFrom, mergeOld, newestIn, noted, planned, sameContent, type Fields, type MergeContext, type SavedAt } from './mergeOld';
 import { dayMoves } from './settings';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -80,7 +80,7 @@ function reader() {
     num: (x: unknown): x is number => fits(x, typeof x === 'number' && Number.isFinite(x)),
     str: (x: unknown): x is string => fits(x, typeof x === 'string') && x !== '',
     dayKey: (x: unknown): x is string => fits(x, x === '' || isDayKey(x)) && x !== '',
-    obj: (x: unknown): Any => (fits(x, typeof x === 'object') && x ? x : {}),
+    obj: (x: unknown): Any => (fits(x, typeof x === 'object' && !Array.isArray(x)) && x ? x : {}),
     arr: (x: unknown): Any[] => (fits(x, Array.isArray(x)) ? (x as Any[]) : []),
     /** always there in old Aven */
     must: <T>(x: T): T => { note(x === undefined || x === null); return x; },
@@ -153,7 +153,7 @@ export function mapOld(data: Any, o: { now: number; tz: string; asOf?: number; l
   const push = (r: AnyRecord, what: string) => {
     if (odd()) doubt.add(r.id);
     if (checkRecord(r)) { bad(what); if (r.kind === 'slot' || r.kind === 'set') unsure.add(r.sessionId); }
-    else if (ids.has(r.id)) twice.set(what, (twice.get(what) ?? 0) + 1);
+    else if (ids.has(r.id)) { twice.set(what, (twice.get(what) ?? 0) + 1); if (r.kind === 'session') unsure.add(r.id); }
     else { ids.add(r.id); out.push(r); }
   };
 
@@ -308,20 +308,21 @@ export function mapOld(data: Any, o: { now: number; tz: string; asOf?: number; l
   // the Coach's memory
   for (const m of each(data.memory)) {
     if (!str(m?.id) || !str(m.text) || !num(m.at)) { bad('memory notes'); continue; }
-    const g = m.goal;
+    const g = m.goal, cardExercises = readable(arr(m.exerciseIds), str), was = readable(arr(m.was), (w) => str(w?.text) && num(w.at));
     const goal = g && typeof g === 'object' && ['weight', 'lift', 'other'].includes(g.metric) && dayKey(g.startDate) ? {
       metric: g.metric, startDate: g.startDate, ...(num(g.target) ? { target: g.target } : {}), ...(num(g.reps) ? { reps: g.reps } : {}), ...(dayKey(g.by) ? { by: g.by } : {}),
       ...(num(g.start) ? { start: g.start } : {}), ...(['done', 'dropped'].includes(g.status) ? { status: g.status } : {}), ...(dayKey(g.endedOn) ? { endedOn: g.endedOn } : {}), ...(str(g.plan) ? { plan: g.plan } : {}) } : undefined;
     push({ ...env(`old:memory:${m.id}`, m.at, dayKeyAt(m.at, o.tz)), kind: 'memory', text: m.text.trim(), topic: TOPIC[m.kind] ?? 'about', scope: 'standing',
       validFrom: dayKeyAt(m.at, o.tz), ...(dayKey(m.until) ? { validUntil: m.until } : {}), lastSeen: num(m.updatedAt) ? m.updatedAt : m.at, origin: 'said',
-      ...(Array.isArray(m.exerciseIds) && m.exerciseIds.length ? { exerciseIds: m.exerciseIds.filter(str).map(exId) } : {}), ...(goal ? { goal } : {}),
-      ...(Array.isArray(m.was) && m.was.length ? { was: m.was.filter((w: Any) => str(w?.text) && num(w.at)).map((w: Any) => ({ text: w.text, at: w.at })) } : {}) } as MemoryCard, 'memory notes');
+      ...(cardExercises.length ? { exerciseIds: cardExercises.map(exId) } : {}), ...(goal ? { goal } : {}),
+      ...(was.length ? { was: was.map((w: Any) => ({ text: w.text, at: w.at })) } : {}) } as MemoryCard, 'memory notes');
   }
 
   // routines and the plan
   for (const r of each(data.routines)) {
     if (!str(r?.id) || !str(r.name)) { bad('routines'); continue; }
-    const items = readable(arr(must(r.items)), (i) => str(i?.id) && str(i.exerciseId)).map((i: Any) => ({ id: i.id, exerciseId: exId(i.exerciseId), warmupSets: num(i.warmupSets) ? i.warmupSets : 0,
+    const once = new Set<string>();
+    const items = readable(arr(must(r.items)), (i) => str(i?.id) && str(i.exerciseId) && !once.has(i.id) && !!once.add(i.id)).map((i: Any) => ({ id: i.id, exerciseId: exId(i.exerciseId), warmupSets: num(i.warmupSets) ? i.warmupSets : 0,
       workingSets: num(i.workingSets) ? i.workingSets : 3, repMin: num(i.repMin) ? i.repMin : 8, repMax: num(i.repMax) ? i.repMax : 12, restSec: num(i.restSec) ? i.restSec : 120,
       ...(str(i.supersetGroup) ? { supersetGroup: i.supersetGroup } : {}), ...(str(i.note) ? { note: i.note } : {}), ...(num(i.targetDurationSec) ? { targetDurationSec: i.targetDurationSec } : {}), ...(num(i.targetDistanceM) ? { targetDistanceM: i.targetDistanceM } : {}) }));
     const at = num(r.createdAt) ? r.createdAt : o.now;
@@ -335,7 +336,7 @@ export function mapOld(data: Any, o: { now: number; tz: string; asOf?: number; l
     const weekly: Record<number, string | null> = {};
     for (let d = 0; d < 7; d++) weekly[d] = rid(week[d]);
     const activities: Record<number, ActivityType[]> = {};
-    for (let d = 0; d < 7; d++) { const l = arr(sports[d]).map((k: string) => ACT[k]).filter(Boolean); if (l.length) activities[d] = l; }
+    for (let d = 0; d < 7; d++) { const l = arr(sports[d]).filter(str).map((k: string) => ACT[k]).filter(Boolean); if (l.length) activities[d] = l; }
     push({ ...env('plan', o.now, undefined), kind: 'plan', mode: sc.mode === 'rotation' ? 'rotation' : 'weekly', weekly,
       rotation: { order: readable(arr(must(turn.order)), str).map((x: string) => `old:routine:${x}`), pointer: num(turn.pointer) ? turn.pointer : 0, perWeek: num(turn.perWeek) ? turn.perWeek : 3 },
       overrides: readable(arr(must(sc.overrides)), (x) => dayKey(x?.date) && str(x.routineId)).map((x: Any) => ({ date: x.date, routineId: `old:routine:${x.routineId}`, ...(dayKey(x.originDate) ? { originDate: x.originDate } : {}) })),
@@ -535,7 +536,9 @@ function decide(stored: AnyRecord[], actions: Action[], m: Mapped, o: { revive: 
   const age = comparedTo(m.saved, known.saved), older = age !== 'newer';
   const before = new Map<string, AnyRecord[]>();
   for (const r of stored) { const p = !r.deleted && prefixOf(r.id), b = p ? known.base(r) : undefined; if (p && b && !b.deleted) before.set(p, [...(before.get(p) ?? []), r]); }
-  const missing = new Map([...before].filter(([p]) => m.whole.includes(p)).map(([p, rs]) => [p, rs.filter((r) => !inFile(r.id))]));
+  // nor can the Coach's memory say what was deleted once it has been full: what old Aven dropped then is still known here
+  const wasFull = stored.filter((r) => { const b = r.id.startsWith('old:memory:') ? known.base(r) : undefined; return b && !b.deleted; }).length >= OLD_MEMORY_MAX;
+  const missing = new Map([...before].filter(([p]) => m.whole.includes(p) && !(p === 'old:memory:' && wasFull)).map(([p, rs]) => [p, rs.filter((r) => !inFile(r.id))]));
   const lasting = [...before.keys()].filter((p) => p !== 'old:activity:' && p !== 'old:memory:');
   const total = (x: Map<string, AnyRecord[]>) => lasting.reduce((t, p) => t + (x.get(p)?.length ?? 0), 0);
   const reset = !older && total(missing) >= 3 && total(missing) * 2 > total(before);
@@ -549,7 +552,9 @@ function decide(stored: AnyRecord[], actions: Action[], m: Mapped, o: { revive: 
   const single = (r: AnyRecord) => r.kind === 'settings' || r.kind === 'plan' || r.kind === 'routine';
   /** note what old Aven says when the log wouldn't give it back (Action.old) */
   const remember = (r: AnyRecord, set: Fields = {}) => {
-    if (!known.tells(r, set)) old[r.id] = content(r.kind, r);
+    // a watch day's columns come from two lists: one that isn't in this file is still what it was
+    const says = r.kind === 'healthDay' ? { ...known.logged(r.id), ...r } as AnyRecord : r;
+    if (!known.tells(says, set)) old[r.id] = noted(r.kind, says as unknown as Fields);
   };
 
   // new, or back
@@ -561,8 +566,18 @@ function decide(stored: AnyRecord[], actions: Action[], m: Mapped, o: { revive: 
   const adding = new Set(added.map((r) => r.id));
 
   const names = new Map([...here, ...theirs]);
-  const start = (theirs.get('settings') ?? live('settings')) as Settings | undefined;
-  const c: MergeContext = { records: names, gone: (id) => byPerson(id) && !adding.has(id), chosen: chosenHere(actions), today: dayKeyAt(o.now, o.tz, start?.dayStartHour ?? 0), asOf: m.saved.from };
+  const c: MergeContext = { records: names, gone: (id) => byPerson(id) && !adding.has(id), chosen: chosenHere(actions), today: '', asOf: m.saved.from };
+  // today, by the day start that counts once this is in
+  const hour = (r: AnyRecord | undefined) => (r?.kind === 'settings' && !r.deleted ? r.dayStartHour : 0), mineNow = live('settings'), theirsNow = theirs.get('settings');
+  const comes = mineNow && theirsNow && !addOnly && !m.doubt.has('settings') ? mergeOld(known.base(mineNow), mineNow, theirsNow, c).set.dayStartHour : undefined;
+  c.today = dayKeyAt(o.now, o.tz, typeof comes === 'number' ? comes : hour(adding.has('settings') ? theirsNow : mineNow));
+  const untouched = (r: AnyRecord) => { const b = known.base(r); return !!b && sameContent(r.kind, b, r) && (r.kind !== 'memory' || b.validFrom === undefined || b.validFrom === r.validFrom); };
+  const partsHere = new Map<string, AnyRecord[]>();
+  for (const r of stored) if ((r.kind === 'slot' || r.kind === 'set') && !r.deleted) partsHere.set(r.sessionId, [...(partsHere.get(r.sessionId) ?? []), r]);
+  /** what may not come into a workout: another exercise over a set they did here, or a set under an exercise they deleted */
+  const wrong = (r: AnyRecord, set: Fields) => (r.kind === 'slot' && 'exerciseId' in set && (partsHere.get(r.sessionId) ?? []).some((x) => x.kind === 'set' && x.slotId === r.id && !untouched(x)) ? 'exerciseId'
+    : r.kind === 'set' && typeof set.slotId === 'string' && !live(set.slotId) && !adding.has(set.slotId) ? 'slotId' : undefined);
+  const follow: Op[] = [];
   for (const r of incoming) {
     if (adding.has(r.id)) continue;
     const mine = live(r.id);
@@ -577,7 +592,10 @@ function decide(stored: AnyRecord[], actions: Action[], m: Mapped, o: { revive: 
       continue;
     }
     if (addOnly || m.doubt.has(r.id) || (r.kind === 'activity' && !own.has(r.id))) { already++; if (reset && !m.doubt.has(r.id)) remember(r); continue; }
-    const x = mergeOld(known.base(mine), mine, r, c);
+    const x = mergeOld(known.base(mine), mine, r, c), not = wrong(mine, x.set);
+    if (not) { delete x.set[not]; x.clash = true; }
+    // a set they added goes with its workout to another day
+    if (mine.kind === 'session' && typeof x.set.day === 'string') for (const p of partsHere.get(mine.id) ?? []) if (p.day === mine.day && !inFile(p.id)) follow.push({ op: 'update', id: p.id, set: { day: x.set.day } });
     const wrote = Object.keys(x.set).length > 0;
     if (wrote) { updates.push({ r: mine, set: x.set }); if (single(r)) took.push(...x.took); else { changed.push(mine); if (x.took.length) details.set(mine.id, x.took[0]); } } else already++;
     if (x.clash) { if (x.kept.length) kept.push(...x.kept.map((t) => (single(r) ? t : `${nameRecord(mine, names)}: ${t}`))); else clashed.push(mine); }
@@ -589,18 +607,17 @@ function decide(stored: AnyRecord[], actions: Action[], m: Mapped, o: { revive: 
   for (const r of added) now.set(r.id, r);
   for (const u of updates) now.set(u.r.id, { ...u.r, ...u.set } as AnyRecord);
   const many: string[] = [];
-  const untouched = (r: AnyRecord) => { const b = known.base(r); return !!b && sameContent(r.kind, b, r) && (r.kind !== 'memory' || b.validFrom === undefined || b.validFrom === r.validFrom); };
-  const keep = (r: AnyRecord, say = true) => { old[r.id] = { ...content(r.kind, known.base(r)!), deleted: true }; if (say) clashed.push(r); };
+  const keep = (r: AnyRecord, say = true) => { old[r.id] = { ...noted(r.kind, known.base(r)!), deleted: true }; if (say) clashed.push(r); };
   if (reset) for (const gone of missing.values()) for (const r of gone) keep(r, false);
   if (!addOnly) {
     const parts = new Map<string, AnyRecord[]>();
     for (const r of now.values()) if ((r.kind === 'slot' || r.kind === 'set') && !r.deleted) parts.set(r.sessionId, [...(parts.get(r.sessionId) ?? []), r]);
     const drop = (r: AnyRecord) => removed.set(r.id, r);
-    const routinesAndExercises: AnyRecord[] = [];
+    const maybeUsed: AnyRecord[] = [];
     for (const [p, gone] of missing) {
       if (gone.length > MANY(before.get(p)!.length)) { many.push(summarise(countKinds(gone))); for (const r of gone) keep(r, false); continue; }
       for (const r of gone) {
-        if (p === 'old:routine:' || p === 'old:exercise:') routinesAndExercises.push(r);
+        if (p === 'old:routine:' || p === 'old:exercise:' || p === 'old:memory:') maybeUsed.push(r);
         else if (p === 'old:session:') { const all = [r, ...(parts.get(r.id) ?? [])]; if (all.every(untouched)) all.forEach(drop); else keep(r); }
         else if (untouched(r)) drop(r); else keep(r);
       }
@@ -615,26 +632,29 @@ function decide(stored: AnyRecord[], actions: Action[], m: Mapped, o: { revive: 
     // a routine the plan still names stays, and so does an exercise that something still uses; exercises last
     const left = () => [...now.values()].filter((r) => !r.deleted && !removed.has(r.id));
     const week = left().find((r) => r.kind === 'plan') as Plan | undefined, used = () => new Set(left().flatMap(uses)), needed = used();
-    for (const r of routinesAndExercises) if (r.kind === 'routine') { if (untouched(r) && !needed.has(r.id) && !(week && planned(week, r.id, c.today))) drop(r); else keep(r); }
+    for (const r of maybeUsed) if (r.kind !== 'exercise') { if (untouched(r) && !needed.has(r.id) && !(week && planned(week, r.id, c.today))) drop(r); else keep(r); }
     const after = used();
-    for (const r of routinesAndExercises) if (r.kind === 'exercise') { if (untouched(r) && !after.has(r.id)) drop(r); else keep(r, false); }
+    for (const r of maybeUsed) if (r.kind === 'exercise') { if (untouched(r) && !after.has(r.id)) drop(r); else keep(r, false); }
   }
 
   // a new day start moves tonight's own records with it, the same way changing it by hand does (settings.ts); what is in the
   // file already has its day from old Aven
-  const from = (live('settings') as Settings | undefined)?.dayStartHour ?? 0, to = (now.get('settings') as Settings | undefined)?.dayStartHour ?? 0;
-  const moves = from === to ? [] : dayMoves([...now.values()].filter((r) => !removed.has(r.id)), { now: o.now, tz: o.tz, from, to, stay: inFile });
-  const moved = moves.flatMap((x) => { const r = x.op === 'update' ? here.get(x.id) : undefined; return r?.day ? [r] : []; });
+  const from = hour(mineNow), to = hour(now.get('settings')), following = new Set(follow.map((x) => (x as { id: string }).id));
+  const night = from === to ? [] : dayMoves([...now.values()].filter((r) => !removed.has(r.id)), { now: o.now, tz: o.tz, from, to, stay: (id) => inFile(id) || following.has(id) });
+  const moves = [...follow, ...night], moved = night.flatMap((x) => { const r = x.op === 'update' ? here.get(x.id) : undefined; return r?.day ? [r] : []; });
 
   const has = (kind: Kind, l: AnyRecord[]) => l.some((r) => r.kind === kind);
-  const fresh = [...(added.some((r) => !['settings', 'plan', 'slot'].includes(r.kind)) ? [summarise(countKinds(added))] : []), ...(has('plan', added) ? ['your week'] : []), ...(has('settings', added) ? ['your settings'] : [])];
+  // a set or an exercise of a workout that is here already, or that stays, is said as that
+  const partOf = (stays: boolean) => (r: AnyRecord) => (r.kind === 'slot' || r.kind === 'set') && !!live(r.sessionId) && (stays ? !removed.has(r.sessionId) : !adding.has(r.sessionId));
+  const more = added.filter(partOf(false)), wholes = added.filter((r) => !more.includes(r)), less = [...removed.values()].filter(partOf(true));
+  const fresh = [...(wholes.some((r) => !['settings', 'plan', 'slot'].includes(r.kind)) ? [summarise(countKinds(wholes))] : []), ...partList(more, names, 'in'), ...(has('plan', added) ? ['your week'] : []), ...(has('settings', added) ? ['your settings'] : [])];
   const listed = (rs: AnyRecord[]) => nameList(rs, names);
   const said = [
     ...(older ? [`${age === 'older' ? 'This file is older than the one you brought in last.' : 'This file doesn\'t say when it was saved, or was saved around the same time as the one you brought in last, so Aven can\'t tell which is newer.'} It only adds what is missing here and changes nothing.`] : []),
     ...(reset ? ['Old Aven looks like it started over: most of what came from it before is gone there. Everything here stays, and only new things come in.'] : []),
     ...(fresh.length ? [`New: ${fresh.join(', ')}.`] : []),
     ...capped(took, 12).map((t) => `Changed: ${t}`), ...(changed.length ? [`Changed: ${nameList(changed, names, details)}`] : []),
-    ...(removed.size ? [`Deleted in old Aven, so it goes here too: ${listed([...removed.values()])}`] : []),
+    ...(removed.size ? [`Deleted in old Aven, so it goes here too: ${[...(less.length < removed.size ? [listed([...removed.values()].filter((r) => !less.includes(r)))] : []), ...partList(less, names, 'from')].join(', ')}`] : []),
     ...capped(kept, 8).map((t) => `Kept yours: ${t}`), ...(clashed.length ? [`Kept yours: ${listed(clashed)}`] : []),
     ...(stay.length ? [`You deleted it here, so it stays deleted: ${listed(stay)}`] : []),
     ...(moved.length ? [`Moved to ${dayName(dayKeyAt(o.now, o.tz, to))} with the new day start: ${listed(moved)}`] : []),
@@ -642,8 +662,9 @@ function decide(stored: AnyRecord[], actions: Action[], m: Mapped, o: { revive: 
   ];
   const parts = [...fresh, ...(updates.length + moves.length ? [`${updates.length + moves.length} changed`] : []), ...(removed.size ? [`${removed.size} removed`] : [])];
   // when nothing here changes it is only worth an entry if it says something new: another word from old Aven, or, asked for
-  // by the person, a later date
-  const note = Object.keys(old).length > 0 || (!older && o.revive && (known.saved === undefined || m.saved.to > known.saved.to));
+  // by the person, a later date (once a day for the one that runs by itself)
+  const later = known.saved === undefined ? Infinity : m.saved.to - known.saved.to;
+  const note = Object.keys(old).length > 0 || (!older && (o.revive ? later > 0 : later >= 86_400_000));
   return {
     note, mark: { ...(older ? { addsOnly: true } : { saved: m.saved }), ...(Object.keys(old).length ? { old, ...(o.revive ? {} : { auto: true }) } : {}) },
     ops: [

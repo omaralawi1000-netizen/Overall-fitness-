@@ -164,12 +164,20 @@ export class Engine {
    */
   async reload() {
     const [recs, acts, seq] = await this.db.tx(['records', 'actions', 'meta'], 'readonly', (t) =>
-      Promise.all([t.getAll('records'), t.recentActions(this.historySize), t.get('meta', 'actionSeq')]));
+      Promise.all([t.getAll('records'), this.recent(t), t.get('meta', 'actionSeq')]));
     this.records = new Map((recs as Rec[]).map((r) => [r.id, r]));
-    this.history = inOrder((acts as Action[]).filter(shownInHistory)).reverse().slice(0, this.historySize);
+    this.history = inOrder(acts).reverse().slice(0, this.historySize);
     this.seen = typeof seq === 'number' ? seq : 0;
     // changes still being saved stay on screen (they were shown at the tap)
     for (const input of this.pendingInputs.values()) this.overlay(input);
+  }
+
+  /** The newest actions for the history list; the hidden ones among them don't take a place. */
+  private async recent(t: Tx): Promise<Action[]> {
+    for (let n = this.historySize; ; n *= 2) {
+      const acts = (await t.recentActions(n)) as Action[], shown = acts.filter(shownInHistory);
+      if (shown.length >= this.historySize || acts.length < n) return shown;
+    }
   }
 
   /**

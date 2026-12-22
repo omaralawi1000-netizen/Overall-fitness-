@@ -174,7 +174,7 @@ export async function changeSetting(e: Engine, key: SettingKey, value: unknown, 
   const made = await e.commit({ type: 'settings.start', label: 'Settings', source, ops: [], opsFrom: (all): Op[] => {
     if (liveSettings(all)) return [];
     const gone = all.find((r) => r.kind === 'settings');
-    return gone ? [{ op: 'update', id: gone.id, set: { deleted: null, name: null, body: null, ...defaultSettings() } }]
+    return gone ? [{ op: 'update', id: gone.id, set: { deleted: null, name: null, body: null, weightSteps: null, ...defaultSettings() } }]
       : [{ op: 'create', record: { id: 'settings', kind: 'settings', ...defaultSettings() } as NewRecord }];
   } });
   if (made.status === 'failed') return { ok: false, reason: made.error!.message };
