@@ -42,6 +42,17 @@ describe('the plan on the sheet', () => {
     expect(sheet(p)).toContain('next is Push');
     const [s] = session('2026-11-02', []);
     expect(sheet([...p, { ...s, routineId: 'push', endedAt: at('2026-11-02', '18') } as AnyRecord])).toContain('next is Pull');
+    // the one just done today is never "next"
+    const [t] = session('2026-11-03', []);
+    expect(sheet([...p, { ...t, startedAt: at('2026-11-03', '13'), routineId: 'push', endedAt: at('2026-11-03', '14') } as AnyRecord])).toContain('next is Pull');
+  });
+  it('wrestling in a break loads nothing', () => {
+    const f = buildFacts(plan({ pauses: [{ id: 'z', from: '2026-11-03', to: '2026-11-03' }] }), { now: NOW, tz: TZ });
+    expect(f.training.plan.sportOn).toEqual({ '2026-11-03': [] });
+    expect(renderFacts(f)).not.toContain('these dates only');
+  });
+  it('a workout put on a day whose own is off is there', () => {
+    expect(sheet(plan({ overrides: [{ date: '2026-11-04', routineId: 'push', originDate: '2026-11-06' }], cleared: ['2026-11-04', '2026-11-06'] }))).toContain('2026-11-04 (Wednesday): Push');
   });
 });
 
