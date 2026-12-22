@@ -8,7 +8,7 @@ import type { AnyRecord, FoodLog, Session, Settings, WorkSet, Slot as WorkSlot }
 import { dailyFoods } from '../engine/planned-meals';
 import { dayKeyAt } from '../engine/time';
 import { exerciseInfo, startRoutine } from '../engine/training';
-import { dayPlan } from '../engine/week';
+import { dayPlan, occurrenceId } from '../engine/week';
 import { openDrafts, resumeSession, skipRest, tickSet } from '../engine/workout';
 import { copyFoods } from '../food/day';
 import type { Command } from './present';
@@ -60,14 +60,14 @@ export function writeFor(cmd: Command, all: AnyRecord[], nowMs: number, tz: stri
 
   switch (cmd.kind) {
     case 'start': {
-      // plan:<athlete day>:<routine id>, offered only on its own day
-      const m = /^plan:(\d{4}-\d{2}-\d{2}):(.+)$/.exec(cmd.sessionId);
+      // plan:<athlete day>:<routine id>, and an extra one's key behind it (`occurrenceId`), offered only on its own day
+      const m = /^plan:(\d{4}-\d{2}-\d{2}):/.exec(cmd.sessionId);
       if (!m) return no('stale');
-      const [, day, routineId] = m;
+      const [, day] = m;
       if (day !== today) return no('stale');
       // never two workouts at once; one started today (in Train, or a moment ago) settles its place in the plan
       if (open.length) return no('busy');
-      const item = dayPlan(records, day, today).items.find((i) => i.routine?.id === routineId);
+      const item = dayPlan(records, day, today).items.find((i) => occurrenceId(i) === cmd.sessionId);
       if (!item) return no('stale');
       if (item.state !== 'planned') return no('done');
       const routine = item.routine!;

@@ -137,13 +137,13 @@ export type PauseReason = 'sick' | 'holiday' | 'injury' | 'other';
 /** A break from the plan, first and last day included; no `to` = until they are back. What was planned in it is hidden, not deleted. */
 export interface Pause { id: string; from: string; to?: string; reason?: PauseReason }
 /** The repeating week as it was up to and including `until`, so changing the week never rewrites what was planned before. */
-export interface EarlierWeek { until: string; mode: 'weekly' | 'rotation'; weekly: Record<number, string | null>; activities: Record<number, ActivityType[]> }
+export interface EarlierWeek { until: string; mode: 'weekly' | 'rotation'; weekly: Record<number, string | null>; activities: Record<number, ActivityType[]>; sportTimes?: Plan['sportTimes'] }
 export interface Plan extends Envelope {
   kind: 'plan';
   mode: 'weekly' | 'rotation';
   /** 0 = Sunday … 6 = Saturday → routine id */
   weekly: Record<number, string | null>;
-  /** `pointer` is the next one as of `since` (ms; absent: the plan's own `at`); workouts finished after it move it on (week.ts) */
+  /** `pointer` is the next one as of `since` (ms; absent: the plan's own `at`); workouts finished after it move it on (week.ts). A routine deleted since keeps its place and is passed over */
   rotation: { order: string[]; pointer: number; perWeek: number; since?: number };
   overrides: { date: string; routineId: string; originDate?: string }[];
   cleared: string[];
