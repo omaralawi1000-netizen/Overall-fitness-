@@ -4,7 +4,7 @@
  * one database transaction.
  */
 import { ENGINE_FIELDS, KINDS, SCHEMA, SOURCES, type AnyRecord, type Change, type Action, type Kind, type Settings, type Source } from './model';
-import { isDayKey } from './time';
+import { isClock, isDayKey } from './time';
 import { deepEqual } from './util';
 
 /** A record as a caller hands it in: the engine fills version, revision and bookkeeping times. */
@@ -67,6 +67,18 @@ function validCheckIn(v: unknown): boolean {
     (v.outcome === undefined || (dictionary(v.outcome) && text(v.outcome.text) && number(v.outcome.at)));
 }
 
+/** The plan's later fields (22 Dec): extra sessions, sports off or at a time, breaks, and the weeks before a change. */
+function validPlanDetails(o: Record<string, unknown>): boolean {
+  const list = (v: unknown, valid: (x: Record<string, unknown>) => boolean) => v === undefined || (Array.isArray(v) && v.every((x) => dictionary(x) && valid(x)));
+  return (o.notTrained === undefined || (Array.isArray(o.notTrained) && o.notTrained.every(isDayKey))) &&
+    list(o.extras, (x) => string(x.id) && isDayKey(x.date) && (string(x.routineId) !== string(x.activity)) && optional(x, ['time'], isClock) && optional(x, ['originDate'], isDayKey)) &&
+    list(o.pauses, (x) => string(x.id) && isDayKey(x.from) && optional(x, ['to'], isDayKey) && optional(x, ['reason'], string)) &&
+    list(o.sportOff, (x) => isDayKey(x.date) && string(x.type)) &&
+    (o.sportTimes === undefined || (dictionary(o.sportTimes) && Object.values(o.sportTimes).every((v) => dictionary(v) && Object.values(v).every(isClock)))) &&
+    list(o.earlier, (x) => isDayKey(x.until) && (x.mode === 'weekly' || x.mode === 'rotation') && dictionary(x.weekly) &&
+      Object.values(x.weekly).every((v) => v === null || string(v)) && dictionary(x.activities) && Object.values(x.activities).every(strings));
+}
+
 /** Plain checks a record must pass before it is written (also used on restore and import). Returns the problem, or null. */
 const validTimeZones = new Set<string>();
 export function checkRecord(r: unknown): string | null {
@@ -117,13 +129,14 @@ export function checkRecord(r: unknown): string | null {
     case 'routine':
       if (!string(o.name) || !Array.isArray(o.items) || !o.items.every((v) => dictionary(v) && string(v.id) && string(v.exerciseId) &&
         optional(v, ['warmupSets', 'workingSets', 'repMin', 'repMax', 'restSec', 'targetDurationSec', 'targetDistanceM'], number) &&
-        optional(v, ['note', 'supersetGroup'], text))) return 'bad routine';
+        optional(v, ['note', 'supersetGroup'], text)) || !optional(o, ['basedOn'], string)) return 'bad routine';
       break;
     case 'plan':
       if (!dictionary(o.weekly) || !Object.values(o.weekly).every((v) => v === null || string(v)) ||
-        !dictionary(o.rotation) || !strings(o.rotation.order) || !optional(o.rotation, ['pointer', 'perWeek'], number) || !strings(o.cleared) ||
+        !dictionary(o.rotation) || !strings(o.rotation.order) || !optional(o.rotation, ['pointer', 'perWeek', 'since'], number) || !strings(o.cleared) ||
         !dictionary(o.activities) || !Object.values(o.activities).every(strings) || !Array.isArray(o.overrides) ||
         !o.overrides.every((v) => dictionary(v) && isDayKey(v.date) && string(v.routineId) && optional(v, ['originDate'], isDayKey))) return 'bad plan';
+      if (!validPlanDetails(o)) return 'bad plan';
       break;
     case 'memory':
       if (!string(o.text) || !isDayKey(o.validFrom) || !number(o.lastSeen) ||
