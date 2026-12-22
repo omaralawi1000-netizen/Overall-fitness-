@@ -215,6 +215,43 @@ describe('a number that looks wrong is asked about', () => {
     expect(b.of('activity')).toHaveLength(1);
   });
 
+  it('a second run said on Monday and confirmed on Tuesday is on Monday, by the button or in words', async () => {
+    const seed = [rec({ id: 'hc', kind: 'activity', type: 'run', day: TODAY, startAt: Date.parse('2026-11-02T07:00:00+01:00'), durationSec: 1200, distanceM: 3000, hcId: 'x' })];
+    const { c, say, of } = await setup({ seed });
+    const r = await say('I ran 5 km');
+    expect(r.offers[0].proposal).toMatchObject({ name: 'log_activity', day: TODAY });
+    c.tick(24 * 3600_000);
+    expect((await say('yes')).did).toHaveLength(1);
+    expect(of('activity').map((x) => x.day)).toEqual([TODAY, TODAY]);
+  });
+
+  it('a practice waiting for a food question keeps its day too', async () => {
+    const { c, say, of } = await setup({ noKey: true });
+    expect((await say('I ran 5 km and ate skyr')).did).toEqual([]);
+    c.tick(24 * 3600_000);
+    expect((await say('200 g')).did).toHaveLength(2);
+    expect([of('activity')[0].day, of('food')[0].day]).toEqual([TODAY, TODAY]);
+  });
+
+  it.each(['I ran -5 km', 'I ran -30 minutes', 'jeg løb −5 km', '-500 ml water', '-200 g skyr'])('a minus is a slip, never the amount without it: %s', async (text) => {
+    const { say, of } = await setup();
+    expect((await say(text)).did).toEqual([]);
+    expect([of('activity'), of('water'), of('food')]).toEqual([[], [], []]);
+  });
+
+  it.each([
+    ['For breakfast I ate 2 eggs and had 200 g skyr', ['breakfast', 'breakfast']], ['This morning I drank 500 ml water and ate 2 eggs', ['breakfast']], ['This morning I ran 5 km and ate 2 eggs', ['breakfast']],
+    ['til frokost spiste jeg 2 æg og fik 200 g skyr', ['lunch', 'lunch']], ['for breakfast I ate 2 eggs and had 200 g skyr for lunch', ['breakfast', 'lunch']],
+    ['for breakfast I ate 2 eggs and had 200 g skyr just now', ['breakfast', 'dinner']],
+    // breakfast or now? the Coach asks
+    ['I ate 2 eggs for breakfast and had 200 g skyr', []], ['I ate 2 eggs and had 200 g skyr for breakfast', []],
+  ])('the meal said first holds for what follows, at 18:00: %s', async (text, meals) => {
+    const { c, say, of } = await setup();
+    c.tick(8 * 3600_000);
+    await say(text, /jeg/.test(text) ? 'da' : 'en');
+    expect(of('food').map((f) => f.meal)).toEqual(meals);
+  });
+
   it('football is not the yoga the watch has, and is the football it has, in either language', async () => {
     const yoga = { kind: 'activity', type: 'other', day: YESTERDAY, startAt: Date.parse('2026-11-01T18:00:00+01:00'), durationSec: 1800, hcId: 'x' };
     const a = await setup({ seed: [rec({ ...yoga, id: 'y', name: 'Yoga' })] });
