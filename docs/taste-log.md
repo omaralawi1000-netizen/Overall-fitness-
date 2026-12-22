@@ -70,7 +70,9 @@ Asked whether design threads should keep using it, Omar said: "No, delete that."
 ## Entries
 
 ### 23 Dec 2026 · Train: the gym, redrawn for push, legs and night
-Sent 00:01, no verdict yet. Asked: does it still look as nice as the first one?
+Sent 00:01. Asked: does it still look as nice as the first one?
+- **His answer, 00:52:** "Yes, it looks nice, but it's still the borders. Why the hell is it purple also behind that when it isn't purple?" And 00:53, with a crop of the night sheet: "I think you get what I mean, right?"
+- **Reading:** the room stays. Thin light lines round boxes, sheets and bars are out. Glass must take its colour from what is really behind it; a tint borrowed from the sky over a wooden floor looks wrong to him at once. Fixed in all three, sent 00:58.
 - **Before it, 23:31, on the plans for the gym:** "Does those actually make sense? Would it look better and would it make more sense?" Answer: a room per kind of day, light that follows the day and a calmer PUSH, yes; walking in on Start waits for motion; other places behind the window wait.
 - **23:39, asked for the way forward:** "I just wanted to think very hard and you know do whatever you think. Like really, should we brainstorm together or should you bring anti-gravity and the others? To judge with you ... or should we all try again with different layouts, again with different pictures, or what do you think?" Answer: no new layouts; make the gym as good as possible, then let the others pick it apart.
 - **Lesson:** outside judges found real faults in a finished picture (poles into the sky, one hidden exercise, an arrow without a size) and disagreed on taste: Codex liked the night best, Antigravity least. Take the faults, not the taste.
