@@ -69,6 +69,15 @@ Asked whether design threads should keep using it, Omar said: "No, delete that."
 
 ## Entries
 
+### 22 Dec 2026 · Food: "Your day in order" picked
+Three stills on a card. His pick, 14:52: "Damn, the A is very very good, but no, I can't but feel the numbers. It's very minimal, and I feel like no. Let's go with your day in order."
+- 15:04: "The food section is very not bad. I actually like it a lot. Maybe shift the large number a little more on top because there's a little more space, of course, in a good way. And of course, I will be able to scroll down, right, for more information ... But I'm very happy with the food section."
+- 15:06: "When you move the number of a little, you also have to move the page of a little so it aligns like it does now ... it's the little detail we have to focus on."
+- 15:06, on the bowls: "I really like the bowls you've been doing for breakfast, lunch, and everything. But we can't do that for every food, can we?" 15:07: "maybe we can find another way we can do something that looks like amazing and not like too hard at the same time."
+- 15:15, on the night city: "it looks very dark. I want it to be a little like see-through blur ... but like not too much because we have to see the things ... A little like the one, the light one, and make the protein bar before wrestling. I think they could look a little better." Then: "but it should be on every scene. There's like 13 scenes you have to think. Do you have you thought of everything?"
+- **Reading:** first main screen after the home that he is happy with. A normal arrangement plus real food photos plus the live place is the recipe. A dark lid over the place at night is wrong everywhere, so the glass is now made from the place itself.
+- **Done after:** number and page higher, one see-through glass for all 13 places, bowls that build themselves from real photos, sums checked by a script. Sent 17:35 (bowls) and 17:50 (a messy day, the usual dinner opened, Add food). No answer yet. `docs/food-screen.md`.
+
 ### 22 Dec 2026 · Food: the glass that fills with your day, too unusual; three familiar layouts instead
 A moving sketch where the day's food falls into a tall glass over his live place (GPT 7.6 and 7.3). His words, 14:05: "the food screen is like, it's very unique and,
 you know, it's fine and it's like, I was like impressed with the animations and everything, but it's like too far off from, too far off from something you would expect ...
@@ -76,7 +85,7 @@ A normal person can understand ... Still be good and have amazing animations, bu
 14:06: be ready for a lot of information, and for 13 places by day and night. 14:09: look at normal calorie apps first; "We can still have floating bars". 14:11: "it's better than we
 make something with animation that takes a long time than you know you have some pictures to decide from, then we pick and maybe tweak."
 - **Reading:** the look and the motion are liked, the arrangement was wrong. A main screen may only surprise in how it looks and moves, never in where things are.
-- **Next:** three stills to pick from, A (day in order), B (next meal first), C (numbers first): `docs/food-screen.md`. His pick is open.
+- **Next:** three stills to pick from, A (day in order), B (next meal first), C (numbers first): `docs/food-screen.md`. He picked A, see above.
 
 ### 2 Dec 2026: what was wrong, and the next direction (question pop-up)
 Picked in a question pop-up after both "alive" builds were deleted (option wording the AI's, the choice his):
