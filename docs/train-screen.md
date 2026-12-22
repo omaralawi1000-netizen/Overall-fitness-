@@ -1,6 +1,6 @@
 # The Train screen
 
-Drawn 22 Dec 2026. **The fifth round, polished with Gemini, Codex and GPT, was sent to Omar on 22 Dec in the evening; no yes yet.** No app code and no motion before his yes.
+Drawn 22 Dec 2026. **The fifth round, polished with Gemini, Codex and GPT, was sent to Omar on 22 Dec at 21:17, corrected pictures the same evening; no yes yet.** No app code and no motion before his yes.
 Pictures, source and the newest figures: shared folder `aven2/train-layouts-2026-12-22/polished/` (README there). Beside it `fuller/` (fourth round), `strip/` (third) and `joined/` (second); the three first layouts are one folder up. Shared parts: `aven2/you-normal-2026-12-22/kit/`.
 
 ## Why it changed
@@ -23,9 +23,10 @@ His words on the fourth, 20:52: "This is a step in the right direction, but it n
 - **An exercise says one thing on each side:** left the sets ("4 sets of 6"), right the weight ("82.5 kg", "28 kg each" for dumbbells and cables). Blue "2.5 kg" with an arrow only when the weight goes up.
 - **Tap an exercise:** change today's weight with minus and plus, one sentence on why, the steps since October with today's as dots, warm-up, rest, "How to do it", "Swap".
 - **Tap a day:** its exercises with sets and weights, "Swap with today" (the two days change places) and "Change day". Wrestling: last time, what to do before, "Skip this week". A done day says how it went. A long workout scrolls inside the card, the buttons stay.
-- **Workouts,** the round button beside Start, is the one list of his workouts, with New, Wrestling, Empty and Log past.
+- **Workouts,** the round button beside Start, is the one list of his workouts, today's first, with New workout, Wrestling, Start empty and Log past. Log past has one sign everywhere (a clock turning back); the calendar at the top is only for the weeks.
 - **On the scroll** Start moves into the header as "Push, 60 min, Start", which gives the charts 80 points. Order: Strength, Muscles, Last 8 weeks, History.
-  Strength shows only what he has lifted, as steps with the weight on each. Muscles: full blue = enough sets, pale = on the way; "4 of 6" only where something is short, a tick where it is enough. It counts the last seven days, not the calendar week, so a planned day is never nagged about.
+  Strength shows only what he has lifted, as steps with the weight on each. Muscles: full blue = enough sets, pale = on the way; "10 of 14" only where something is short, a tick where it is enough. It counts the last seven days, not the calendar week, so a planned day is never nagged about.
+- **Two trainings in one day:** wrestling is its own row above the exercises ("Today at 15:00, 90 min"), so he can open and log it.
 - **One filled button, only when there is something to start.** Rest, wrestling and a finished day have glass buttons. A friend's first day shows no empty charts.
 - **After the workout** every row says what he did and how it compares ("2 reps more", "Same as last time").
 - **Out:** the three week numbers (the ticks say it), the glass strip, the discs behind every day, "Your workouts" on the page (same list as the button), "13 of 12", the "to come" bars, "Legs + shoulders" beside "Legs" for the same workout, "New best on bench" (80 x 8 is the better set by estimate, so it says "Heaviest bench so far").
@@ -37,6 +38,15 @@ His words on the fourth, 20:52: "This is a step in the right direction, but it n
 - **Scores:** GPT Astra blind, whole screen against the fourth round, both orders: the fifth both times. Beauty 9, calm 8.5 to 9, right amount 8.5 to 9, clarity 9, belongs with Food 9 to 9.5. The fourth in the same runs: 8.5, 7.5, 7.5 to 8, 7.5, 8.5 to 9. Claude 9.
 - **Weakest:** the exercise rows are lean; if he misses last time there, it goes back (`?rw=l`). Never on a phone, no motion, the weights and history are samples.
 - **Checked:** 13 places by day and by night, with rain, snow and fog: text on the page and bars never under 4.5 to 1. The three words beside the big word lie on the picture and are weak in the island lagoon and the snowy forest (shadow helps). Rest, wrestling, two trainings, finished, not logged, first day, eight exercises, a two-line name, and a phone as short as 708 points.
+- **How the numbers are counted (GPT recounted all of it across the pictures at 21:37 and it adds up; the second look had found sums that did not):**
+  - *Sets per muscle:* a set counts once, for the muscle the exercise is mainly for, so he can count it after himself. (`muscleSets` gives helpers half a set; this screen needs the main muscle only.) Face pull = shoulders, hanging hold = arms, plank = core.
+  - *The goal ("of 14")* is what his own week gives that muscle, so it can always be reached. Short means he skipped something, never that the app wants more.
+  - *Last 7 days* = the seven full days before today; once today's workout is saved the window moves on by one day. On a Push day chest is then the same before and after, never zero in the morning.
+  - *Hours a week:* a week with a day he didn't log is left out of the average, because not logged is not zero.
+  - *Strength* moves the day after: on Wednesday and Friday it shows Tuesday's 82.5 kg.
+- **The second look (Gemini and Codex, 21:20; new Train 8 and 8.8, the fourth round 6 and 7.8, Food 9 and 9.5):** it found the sums above, "New" beside "Empty", the word touching the edge of the round button, one sign for two things, and a neck workout of 5 and of 20 minutes. All fixed.
+  Codex now wanted last time's reps in a row where he fell short; Gemini and GPT did not. Drawn in both places and tested blind in two orders: the plain row 9 for calm and reading, the others 6 to 7. Left out.
+- **The big word and the place:** what stands in front, stands in front whole. In the city the letter S crossed the tall tower; now the tower covers it, by day, at sunset and by night. The moving version must do the same.
 - **Rules for the build:** only the latest unlogged day asks, older ones stay dashed without a question. "Pause this week" (sick, holiday) lives in Adjust: no questions, left out of the average. Phones narrower than 400 points scale the page.
 
 ## The fourth round (20:48): right direction, needed polish

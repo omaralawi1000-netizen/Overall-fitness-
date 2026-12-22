@@ -73,7 +73,7 @@ Asked whether design threads should keep using it, Omar said: "No, delete that."
 On the fourth round, 20:52: "This is a step in the right direction, but it needs a lot of polish. You need to polish some things. Just think of everything that would look better, and some information that should be there,
 or some information that should not be there, that's just clutter. Think of everything. Think very hard, and also discuss with anti-gravity and codex."
 - **Reading:** the amount is about right; now every word and line has to earn its place. He wants other models to argue before he sees it.
-- **Next:** the fifth round, after points from Gemini, Codex and GPT (Claude 9, GPT blind 9 against 8 for the fourth): `docs/train-screen.md`. His answer is open.
+- **Next:** the fifth round, after points from Gemini, Codex and GPT (Claude 9, GPT blind 9 against 8 for the fourth): `docs/train-screen.md`. Sent 21:17, corrected the same evening after a second look found numbers that didn't add up. His answer is open.
 
 ### 22 Dec 2026 · Train: the glass strip is "maybe too minimal", the workout that opens is liked
 On the third round, 20:42: "No, not really. This is maybe too minimal. But I like that, when you click on a workout, it expands seamlessly. But we're not working on animations right now. I mean, it's not bad. It's really not bad.
