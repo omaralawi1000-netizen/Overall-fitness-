@@ -347,11 +347,16 @@ export function unsupportedNumbers(answer: string, o: { passages: Passage[]; sai
     return [start + 1, end < 0 ? text.length : at + end];
   };
   // "two 200 g pots" is 400 g: a small count times an amount
+  // worked out once a sentence and page: a page has dozens of figures, and this runs on every update while an answer streams
+  const counted = new Map<string, { k: number; u: Unit }[]>();
   const countsFor = (at: number, src: string) => {
-    const [a, b] = sentence(at);
+    const [a, b] = sentence(at), key = `${a} ${src}`, known = counted.get(key);
+    if (known) return known;
     const about = `${text.slice(a, b)} ${src}`;
     const single = [...[...his, ...sizes].filter((h) => !h.about?.length || mentions(about, h.about)), ...mine.filter((m) => m.at >= a && m.at < b && (!m.of || mentions(src, m.of)))].filter((x) => x.k > 0);
-    return [...single, ...single.filter((x) => x.u === 'any' && Number.isInteger(x.k) && x.k <= 10).flatMap((x) => single.filter((j) => j.k >= 10).map((j) => ({ k: x.k * j.k, u: j.u })))];
+    const all = [...single, ...single.filter((x) => x.u === 'any' && Number.isInteger(x.k) && x.k <= 10).flatMap((x) => single.filter((j) => j.k >= 10).map((j) => ({ k: x.k * j.k, u: j.u })))];
+    counted.set(key, all);
+    return all;
   };
   // a figure is given per some weight ("per 100 g", "per 200 g", a "200 g" pot): scaling divides by that weight, the one
   // its own sentence names when it names one (Codex, PR #176); his and the sheet's figures by any the passages name
@@ -635,13 +640,15 @@ function servingWeight(text: string, at: number, unit: string, col = 0): { g: nu
 }
 
 const WEIGHT_HEAD = /(?:per|pr\.?|pro|\/)\s*\d+(?:[.,]\d+)?\s*(?:g|ml)(?![\p{L}])/iu;
+const NAMES_SERVING = new RegExp(SERVING.source, 'iu');
+const WEIGHED_SERVING = new RegExp(`\\d\\s*(?:g|ml)\\s+(?:${PIECE_WORDS}|${PORTION_WORDS})(?![\\p{L}])`, 'iu');
 /**
  * The nearest line above a figure's sentence that names a serving ("Nutrition per 2 pieces"), a "200 g portion" too when
  * `weighed`. A nearer heading that gives only a weight ("Nutrition per 100 g") ends the serving's rows: then none (Codex
  * round 53).
  */
 function headingAbove(text: string, start: number, weighed = false): string | undefined {
-  const serving = (line: string) => new RegExp(SERVING.source, 'iu').test(line) || (weighed && new RegExp(`\\d\\s*(?:g|ml)\\s+(?:${PIECE_WORDS}|${PORTION_WORDS})(?![\\p{L}])`, 'iu').test(line));
+  const serving = (line: string) => NAMES_SERVING.test(line) || (weighed && WEIGHED_SERVING.test(line));
   const line = text.slice(0, start + 1).split('\n').reverse().find((l) => serving(l) || WEIGHT_HEAD.test(l));
   return line && serving(line) ? line : undefined;
 }
