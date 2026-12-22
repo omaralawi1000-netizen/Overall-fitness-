@@ -252,6 +252,8 @@ object Rules {
       val held = state?.takeIf { it.getString("status") == "running" }
       if (held != null && held.getString("workoutId") != workoutId) return refused("already_running")
       if (q.forRev != (held?.getLong("rev") ?: 0L).toDouble()) return refused("stale")
+      // its times are still the old clock's: the next Done here would be put after them, up to that far off
+      if (held != null && held.optLong("clockSetAt") > num(p.get("afterSeq"))!!) return refused("stale", "the clock was set")
       readSets(p.get("sets"))?.let { return refused("bad_value", it) }
       val seq = maxOf(if (state != null && state.getString("workoutId") == workoutId) state.getLong("seq") else 0L, pastSeq, num(p.get("afterSeq"))!!.toLong()) + 1
       val paused = p.opt("paused") == true
@@ -292,11 +294,12 @@ object Rules {
         val shift = num(clock.get("offset"))!! - num(was.get("offset"))!!
         if (shift == 0.0) return refused("no_change")
         fun move(sets: JSONArray) { for (x in objects(sets)) x.optJSONObject("done")?.let { it.put("atWall", n(num(it.get("atWall"))!! + shift)) } }
+        next.put("clockSetAt", seq + 1)
         move(next.getJSONArray("sets"))
         for (u in objects(next.getJSONArray("undo"))) if (u.getString("command") == "workout.edit") move(u.getJSONArray("was"))
         val moved = next.optJSONObject("rest")
         moved?.put("endsAtWall", n(num(moved.get("endsAtWall"))!! + shift))
-        val effect = JSONObject().put("shiftMs", n(shift))
+        val effect = JSONObject().put("shiftMs", n(shift)).put("sets", copy(next.getJSONArray("sets"))).also(next, "paused")
         if (moved != null) effect.put("rest", copy(moved))
         return accept(next, q, effect.armOf(moved))
       }
@@ -366,7 +369,7 @@ object Rules {
           .put("ticket", ticketFor(workoutId, rev)).put("phase", "running") else null
         base.put("rest", orNull(newRest)).remove("paused")
         base.put("undo", undone(JSONObject().put("setId", id).also(set, "out")))
-        val effect = JSONObject().put("setId", id).put("logged", copy(done)).put("rest", orNull(newRest))
+        val effect = JSONObject().put("setId", id).put("exerciseId", set.getString("exerciseId")).put("logged", copy(done)).put("rest", orNull(newRest))
         if (paused) effect.put("resumed", true)
         return accept(base, q, effect.armOf(newRest).cancelOf(rest))
       }

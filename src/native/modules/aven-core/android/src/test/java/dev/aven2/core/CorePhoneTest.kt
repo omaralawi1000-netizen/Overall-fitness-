@@ -152,6 +152,21 @@ class CorePhoneTest {
     s.destroy()
   }
 
+  @Test fun `the rest counts down, and a proof reading the screen finds the same buttons on a clock standing still`() {
+    adopt(); val s = service()
+    tap(shown()!!, "Done")
+    val counting = shown()!!
+    assertTrue(counting.extras.getBoolean(Notification.EXTRA_SHOW_CHRONOMETER))
+    val door = Robolectric.setupContentProvider(TestDoor::class.java)
+    try {
+      door.call("still", "1", null); settle()
+      assertFalse(shown()!!.extras.getBoolean(Notification.EXTRA_SHOW_CHRONOMETER)); assertEquals(labels(counting), labels(shown()!!))
+      door.call("still", "0", null); settle()
+      assertTrue(shown()!!.extras.getBoolean(Notification.EXTRA_SHOW_CHRONOMETER))
+    } finally { Surfaces.still = false; Core.doorOpen = false }
+    s.destroy()
+  }
+
   @Test fun `two taps on one button log one set`() {
     adopt(); val s = service()
     val done = shown()!!.actions.first { it.title == "Done" }.actionIntent

@@ -58,7 +58,12 @@ function notification() {
 /** The screen as the UI test tool sees it: the clickable things with their text and centre. */
 function screen() {
   sh('rm -f /sdcard/aven-ui.xml'); // a dump that fails must not leave the last one to be read
+  // Android lists only a screen that stands still for a second, which a countdown never does: it stops while it is read
+  door('still', '1');
+  sleep(1000);
   sh('uiautomator dump /sdcard/aven-ui.xml');
+  door('still', '0');
+  sleep(500);
   const xml = sh('cat /sdcard/aven-ui.xml');
   return [...xml.matchAll(/<node [^>]*?text="([^"]*)"[^>]*?content-desc="([^"]*)"[^>]*?bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/g)]
     .map((m) => ({ text: m[1] || m[2], x: (Number(m[3]) + Number(m[5])) >> 1, y: (Number(m[4]) + Number(m[6])) >> 1 }));
@@ -147,7 +152,7 @@ function s1a() {
   sh(`am start -W -n ${PKG}/dev.aven2.app.MainActivity`);
   sleep(4000);
   const w = `s1a-${Date.now()}`;
-  const a = begin(w);
+  const a = begin(w, SETS.map((x) => ({ ...x, restSec: 900 }))); // finding +30 and Skip on the screen takes minutes on GitHub's machine
   check('S1a', 'the core starts the workout', a.status === 'accepted', a);
   const r = rev();
   check('S1a', 'the open app took it into history and handed it over as its own', door('lines', w).some((l) => l.command === 'workout.adopt') && state().lang === 'en', { rev: r, lines: door('lines', w).map((l) => l.command) });
