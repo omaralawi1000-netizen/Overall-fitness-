@@ -77,6 +77,14 @@ behind plain buttons that are nobody's design. A yes alone isn't enough: 2, 3, 6
     nothing to tap. A day with nothing planned is called a rest day.
   - On a day without a plan the home offers nothing to start. Old Aven had his workouts and "Wrestling" there, one tap each.
   - Its only food number is protein. The calories he has left, the first thing on old Aven's home, are nowhere on it.
+- **Decided for those last two** by the thread that draws the home (22 December). Not built, and he hasn't seen it:
+  - The pill that is already there shows his next routine ("Push", "last done Thursday") with Start. Tapping the words opens
+    Train, with Wrestling and the other routines. No routines yet: "Workout" with Choose, which opens Train. A running workout
+    and a meal that is due go first. No Start on a rest day in his week, or in a break: `dayPlan` in `src/engine/week.ts`
+    already tells those (`rest`, `paused`) from a day that is open (`open`, `none`).
+  - The big number shows the goal that is still open: protein until it's reached, then "640 kcal left today" in the same
+    place, never both. Both side by side are on Food. If calories are his main goal they come first, which needs a setting
+    that doesn't exist yet. As with protein now: no number when he ate something of unknown size.
 - **Done when** he has said yes to each screen on his phone, a stranger finds Start workout and Log food within five
   seconds, and the home holds 60 on the OnePlus and 120 while he swipes on his S26, without getting hot.
 
@@ -121,12 +129,12 @@ behind plain buttons that are nobody's design. A yes alone isn't enough: 2, 3, 6
 - **Today.** Routines and days only arrive by import. The Coach can move, skip or shorten a workout. No button can add a
   routine or change a day, and a rotation never moves on.
 - **In the test app**, under Train → Your week and Change your routines (#198, `docs/week.md`): make, copy and change routines, own exercises, a day with a workout,
-  extras and a sport at their own times, move, swap, skip, a starter week without AI. A rotation follows what he did.
-- **Missing.** Its real screens, with exercises dragged into order as in old Aven (today: Move up, Move down). Written, but no
-  button calls it: choosing a flexible order with how many workouts a week, and after a workout that went differently, "keep
-  this in Push" or "save as a new one". Not written: putting two exercises together in a routine.
-- **A fault to fix first:** the note on an exercise and a pair from old Aven are saved in the routine, but lost when the
-  workout starts (`startRoutine` in `src/engine/training.ts`). He would type "seat on 4" and never see it again.
+  extras and a sport at their own times, move, swap, skip, a starter week without AI. Workouts in turn on any day, with how
+  many a week; next follows what he did. Under an old workout: keep what went differently in its routine, or save it as a new one.
+- **Missing.** Its real screens, with exercises dragged into order as in old Aven (today: Move up, Move down). Not
+  written: putting two exercises together in a routine.
+- **Fixed 22 Dec:** the note on an exercise and a pair from old Aven were lost when the workout started. They now come along,
+  and the note shows on the finished workout's page. The workout screen itself doesn't show either yet.
 - **Better this time.** Lifting and wrestling live in one week. A change for one day happens at once, with Undo. A change for
   every week shows the new week first. **New:** a break for a sick week, a holiday or a sore shoulder: nothing counts as
   missed, and nothing nags.
@@ -410,7 +418,7 @@ screen by screen. By now all of them have had it. It found about 40 missing deta
 - Wrong today: the workout after it's finished (1).
 - Logic ready: water, week strip, missed workouts and moving them, sets per muscle, new bests, weight and its trend (4, 5, 9).
 - Missing: usual foods in one tap (5), how long a workout takes, its muscles, and the next one with what to beat (4); calories
-  left, and something to start on a day without a plan (1).
+  left, and something to start on a day without a plan (how is decided in 1).
 - Folded into the Coach's line: Coach pin, briefing, health line, training reminder, notes and nudges, daily insights,
   week in review (17).
 
@@ -434,7 +442,7 @@ screen by screen. By now all of them have had it. It found about 40 missing deta
 - Logic ready: make, copy and order routines, own exercises, fixed days, rotation, one-off days kept out of the list, sport
   days, missed ones, sport and cardio with rounds and effort, starter plan (4, 5), weight step per lift (13).
 - Missing: screens for all of that, picking several exercises at once, the muscles of each routine on its row, dragging into
-  order, making a pair, a button for the flexible order (4); full history (5); only what his equipment allows, by kind of
+  order, making a pair (4); full history (5); only what his equipment allows, by kind of
   equipment and movement (12); exercise page with chart and steps, muscle map (13).
 
 **Food** (looked at twice)
