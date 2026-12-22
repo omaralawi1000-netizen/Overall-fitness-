@@ -75,6 +75,19 @@ Asked whether design threads should keep using it, Omar said: "No, delete that."
 
 ## Entries
 
+### 22 Dec 2026: the workout, "the grip" (moving sketch): SENT, NO VERDICT YET
+Page: https://claude.ai/artifact/QRLtyd5MWaqJoCTCisFVrD. Source and tools: `aven2/workout-grip-2026-12-22/` in the shared folder.
+What he asked for: "a whole separate thing but it still needs to feel a part of the app"; "something that resembles fitness, like the plates, but something better", also on machines and cables; "very beautiful but still practical"; and the bar, 22 Dec 01:28: "at least a 9 out of 10 ... use logic and make sense of it ... good user experience ... very, very beautiful. no clutter".
+- **The idea:** the thing you hold, so close it fills the screen, with the number standing behind it. Barbell, pull-up bar, machine handle, dumbbell and cable rope sit on one long rail. The home's 65 stays on screen and becomes the weight.
+- **Work and rest look different from across the room.** Working: steel sharp, place blurred. Done: the bar goes down (a pull-up bar goes up), the place opens and the rest time stands in it. The bar comes back for the last 10 seconds.
+- **Set:** one tap on Done. Weight and reps read as one line, 67.5 × 8. Roll the steel or use + and −. Dumbbells say "kg each".
+- **Finish:** hold, then the minutes fly to the next place and become the home's number.
+
+Scores (GPT Astra, high): 8.7, then after five fixes 9.1 from the same judge and 8.7 from a fresh one. Fixed after that and not scored again: bigger + and −, a slanted stroke on the steel can't change the exercise, the timed hang says how long. Claude: 8.9.
+What holds it back: correcting a number with a tired thumb still takes aim; smoothness, blur and touch have never been felt on a phone.
+Left out on purpose: the Coach's look, swapping an exercise, notes, the lock screen, wrestling, Danish text.
+Learned while building: two numbers of the same size read as two displays, not one set; a decimal point behind the steel turns 67.5 into 675; a rest screen has to look different, not only say "rest"; a pill that changes meaning must ignore a tired second tap for half a second.
+
 ### 21 to 22 Dec 2026: the home, "your day rises and sets" (moving sketch): HE LOVES IT
 Asked (Omar, 21 Dec): "No, man. I think there's many of the designs I approved, but we can make it much better with this new model." Then: "Remember to make it as beautiful as you can. So it's fucking amazing." And on the look: it should not be Apple inspired, "but should be take all the good things from all the good".
 Kept from what he picked or liked: the live Places wallpaper, the number behind the land, light glass by day and smoked glass after dusk, tab bar with buttons, a short line top left, one pill with one thing to do.
