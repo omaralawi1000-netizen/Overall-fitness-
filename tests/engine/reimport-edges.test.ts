@@ -1317,18 +1317,47 @@ describe('two phones side by side (the third outside review)', () => {
     expect(new Set(b.allRecords().filter((x) => x.id === SES || ((x.kind === 'slot' || x.kind === 'set') && x.sessionId === SES)).map((x) => x.day)).size).toBe(1);
   });
 
-  it('two changes to the same food, one on each phone, both stay', async () => {
-    for (const first of ['a', 'b'] as const) {
-      const { a, b, tick, merge } = await pair();
-      const portion = (e: Engine) => edit(e, 'old:food:e1', { grams: 250, nutrients: { kcal: 158, protein: 27.5 } }), note = (e: Engine) => edit(e, 'old:food:e1', { note: 'with berries' });
-      await (first === 'a' ? note(a) : portion(b)); tick(); await (first === 'a' ? portion(b) : note(a));
-      const { p } = await merge();
-      expect(b.get('old:food:e1')).toMatchObject({ grams: 250, nutrients: { kcal: 158 }, note: 'with berries' });
-      expect(p.writes).toBe(1);
-      await restore(a, await asFile(b), 'merge');
-      expect(a.get('old:food:e1')).toMatchObject({ grams: 250, nutrients: { kcal: 158 }, note: 'with berries' });
-      expect((await merge()).r.status).toBe('noop');
-    }
+  it('something changed on both phones goes to the later change, whole, and is named', async () => {
+    const { a, b, tick, merge } = await pair();
+    await edit(b, 'old:food:e1', { grams: 250 }); tick(); await edit(a, 'old:food:e1', { note: 'with berries' });
+    const { p } = await merge();
+    expect(b.get('old:food:e1')).toMatchObject({ grams: 200, note: 'with berries' });
+    expect(p.both.map((r) => r.id)).toEqual(['old:food:e1']);
+    const lines = async (e: Engine, from: Engine) => { const x = await readBackupFile(e, JSON.stringify(await exportBackup(from)), { now: e.moment().now, tz: TZ }); return x.lines.join('\n'); };
+    await edit(b, 'old:food:e1', { note: 'plain' });
+    expect(await lines(b, a)).toMatch(/Changed on both phones.*Skyr/);
+  });
+
+  it('a backup merged twice doesn\'t put back what he cleared in between', async () => {
+    const { a, b, tick } = await pair();
+    await edit(a, 'old:food:e1', { grams: 250, note: 'with berries' });
+    const f = await asFile(a);
+    tick(); await restore(b, f, 'merge'); tick();
+    await edit(b, 'old:food:e1', { note: null });
+    await restore(b, f, 'merge');
+    expect(b.get('old:food:e1')).toMatchObject({ grams: 250 }); expect((b.get('old:food:e1') as Any).note).toBeUndefined();
+  });
+
+  it('a set that only moved with the day start is no change of his', async () => {
+    const late = old((d) => { const x = d.sessions[0]; x.date = '2026-11-02'; x.startedAt = Date.parse('2026-11-02T00:10:00+01:00'); x.endedAt = x.startedAt + 600_000; d.settings.dayStartHour = 0; });
+    const now = Date.parse('2026-11-02T00:40:00+01:00'), a = await eng({ c: clock(now) }), b = await eng({ c: clock(now) });
+    await bring(a.e, late, '2026-11-01T23:30:00.000Z'); await bring(b.e, late, '2026-11-01T23:30:00.000Z');
+    a.c.tick(60_000); await edit(a.e, 'old:set:ses1:s2', { done: { kg: 80, reps: 10, at: 1 } });
+    b.c.tick(120_000); await changeSetting(b.e, 'dayStartHour', 4);
+    expect(b.e.get('old:set:ses1:s2')!.day).toBe('2026-11-01');
+    await restore(a.e, await asFile(b.e), 'merge');
+    expect(a.e.get<'set'>('old:set:ses1:s2')).toMatchObject({ day: '2026-11-01', done: { reps: 10 } });
+  });
+
+  it('an import taken back on one phone leaves no delete on the other', async () => {
+    const a = await eng(), b = await eng();
+    const { r } = await bring(a.e, old());
+    a.c.tick(60_000); await undoBringIn(a.e, r.action!.id);
+    b.c.tick(120_000); await restore(b.e, await asFile(a.e), 'merge');
+    expect(b.e.get('old:water:w1')).toBeUndefined();
+    a.c.tick(60_000); await bring(a.e, old());
+    b.c.tick(120_000); await restore(b.e, await asFile(a.e), 'merge');
+    expect(b.e.get('old:water:w1')).toBeTruthy(); expect(b.e.get('old:water:w1')!.deleted).toBeUndefined();
   });
 
   it('a watch activity with a new id in old Aven still gets corrected', async () => {

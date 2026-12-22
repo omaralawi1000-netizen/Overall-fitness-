@@ -71,7 +71,7 @@ export const activityKey = (a: Activity) => [sportOf(a).type, sportOf(a).name ??
 
 /** A record an import wrote and nothing has touched since still carries that import's stamp (newId('i')). */
 const IMPORT_STAMP = /^i0[0-9a-z]{8,}$/;
-export const importWrote = (r: AnyRecord) => !!r.stamp && IMPORT_STAMP.test(r.stamp);
+export const importWrote = (r: { stamp?: string }) => !!r.stamp && IMPORT_STAMP.test(r.stamp);
 const untouchedImport = (r: AnyRecord): Fields | undefined => (r.source === 'import' && importWrote(r) ? content(r.kind, r) : undefined);
 const overlay = (was: Fields | undefined, set: Fields): Fields => {
   const out = { ...was };
