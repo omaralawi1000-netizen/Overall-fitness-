@@ -8,6 +8,7 @@
  */
 import type { ActionInput } from './engine';
 import type { Activity, AnyRecord, Bodyweight, Measurement, Session, Settings, Water } from './model';
+import { readSport } from './parse/sport';
 import type { NewRecord, Op } from './plan';
 import { dayKeyAt, wallClock } from './time';
 import { cmToDisplay, displayToCm, displayToKg, fmtNum, kgToDisplay, type LengthUnit, type WeightUnit } from './units';
@@ -241,8 +242,8 @@ export function dayLog(records: AnyRecord[], day: string): DayLog {
 
 export const byWatch = (a: Activity) => !!a.hcId || a.source === 'watch';
 const SLACK = 15 * 60_000;
-/** What an activity without a type of its own is ("football"); undefined when it has one, or nobody named it. */
-const sportName = (a: Activity) => { const n = a.name?.trim().toLowerCase(); return a.type === 'other' && n && n !== 'other' ? n : undefined; };
+/** The sport of an "other" by its name, the same in both languages ("Fodbold" is "Football"). */
+const sportName = (a: Activity) => { const n = a.name?.trim().toLowerCase(); return a.type !== 'other' || !n || n === 'other' ? undefined : readSport(`${n} 1 min`)?.name?.toLowerCase() ?? n; };
 /**
  * Two records of one day that look like the same practice: the same sport (football is not yoga; one the watch couldn't name
  * can be either), and their times meet or they began within 15 minutes.

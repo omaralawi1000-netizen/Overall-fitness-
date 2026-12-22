@@ -199,6 +199,14 @@ describe('a number that looks wrong is asked about', () => {
     expect(r.text).toMatch(/watch already has/);
     expect(of('activity')).toHaveLength(1);
   });
+
+  it('football is not the yoga the watch has, and is the football it has, in either language', async () => {
+    const yoga = { kind: 'activity', type: 'other', day: YESTERDAY, startAt: Date.parse('2026-11-01T18:00:00+01:00'), durationSec: 1800, hcId: 'x' };
+    const a = await setup({ seed: [rec({ ...yoga, id: 'y', name: 'Yoga' })] });
+    expect((await a.say('football 60 minutes yesterday')).did).toHaveLength(1);
+    const b = await setup({ seed: [rec({ ...yoga, id: 'f', name: 'Football' })] });
+    expect((await b.say('fodbold 60 minutter i går', 'da')).text).toMatch(/Dit ur har den allerede/);
+  });
 });
 
 describe('undo in words', () => {
