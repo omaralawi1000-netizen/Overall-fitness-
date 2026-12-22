@@ -2,7 +2,8 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { newTalk, send } from '../../src/coach/send';
 import type { Engine } from '../../src/engine/engine';
 import type { Op } from '../../src/engine/plan';
-import { editRoutine } from '../../src/engine/routines';
+import { apply, check } from '../../src/coach/actions';
+import { editRoutine, resetDay } from '../../src/engine/routines';
 import { dayPlan, weekPlan } from '../../src/engine/week';
 import { finishSession } from '../../src/engine/workout';
 import { clock, fresh, TZ } from '../engine/helpers';
@@ -117,6 +118,22 @@ describe('move a planned day in words', () => {
     expect([on(TODAY), on(THU)]).toEqual([[], ['Pull']]);
     expect((await say('undo')).did).toHaveLength(1);
     expect(on(TODAY)).toEqual(['Pull']);
+  });
+  it.each(['by the phone', 'by the Coach'])('a version made for one day goes along and can still be put back, moved %s (Codex, PR #199)', async (by) => {
+    const { e, c, say, on } = await week();
+    c.set(Date.parse(`${WED}T10:00:00+01:00`));
+    const r = editRoutine(e.allRecords(), { today: WED, id: 'Pull', only: WED, edits: [{ do: 'add', exerciseId: 'bench-press' }] });
+    if (!r.ok) throw new Error(r.why);
+    await e.commit({ type: r.type, label: r.label, source: 'tap', ops: r.ops });
+    if (by === 'by the phone') expect((await say('move pull from today to Thursday')).did).toHaveLength(1);
+    else {
+      const o = { now: c.now(), tz: TZ, lang: 'en' as const }, m = check({ name: 'move_session', from: WED, to: THU }, 'command', { ...o, records: e.allRecords() });
+      if (!m.ok) throw new Error(m.reason);
+      expect(await apply(e, m, 'm1', o)).toHaveProperty('did');
+    }
+    expect([on(WED), on(THU)]).toEqual([[], expect.arrayContaining(['Pull'])]);
+    const back = resetDay(e.allRecords(), { today: WED, id: e.all('routine').find((x) => x.basedOn === 'Pull')!.id });
+    expect(back.ok, JSON.stringify(back)).toBe(true);
   });
   it('asks before two workouts trade days', async () => {
     const { say, on, all } = await week();
