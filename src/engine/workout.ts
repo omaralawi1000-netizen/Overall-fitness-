@@ -72,7 +72,7 @@ export function lastSign(records: AnyRecord[], s: Session): number {
  * this. It never closes anything by itself; it says "offer to finish it" and where Finish ends it (`finishAtLastSet`).
  */
 export function forgotten(records: AnyRecord[], s: Session, now: number): boolean {
-  return (s.state === 'active' || s.state === 'paused') && now - lastSign(records, s) > FORGOTTEN_AFTER_MS;
+  return (s.state === 'active' || s.state === 'paused') && now - lastSign(records, s) >= FORGOTTEN_AFTER_MS;
 }
 /** Paused time up to a moment inside the workout, from its events (one without them: what it counted). */
 export function pausedUntil(s: Session, t: number): number {
@@ -84,9 +84,21 @@ export function pausedUntil(s: Session, t: number): number {
   }
   return ms + (since === undefined ? 0 : Math.max(0, t - since));
 }
+/** When a workout with this start and these pauses had been trained for so long, and the paused time inside it. A pause
+ *  he never came back from isn't one: he was done. */
+export function endAfter(s: Session, sec: number): { endedAt: number; pausedMs: number } {
+  let pausedMs = s.events.some((e) => e.type === 'pause') ? 0 : s.pausedMs;
+  const end = () => s.startedAt! + pausedMs + sec * 1000;
+  s.events.forEach((e, i) => {
+    const back = s.events[i + 1];
+    if (e.type === 'pause' && back?.type === 'resume' && e.at < end()) pausedMs += back.at - e.at;
+  });
+  return { endedAt: end(), pausedMs };
+}
 /** Where a workout really ended: its last ticked set; with none, the last sign of him. */
 export const lastSetAt = (records: AnyRecord[], s: Session) => {
-  const at = tickedAt(records, s.id);
+  // in a workout that is over, only the ticks inside it
+  const at = tickedAt(records, s.id).filter((t) => s.endedAt === undefined || (t <= s.endedAt && t >= (s.startedAt ?? 0)));
   return at.length ? Math.max(s.startedAt ?? 0, ...at) : lastSign(records, s);
 };
 /** Finish a workout at its last ticked set instead of now, so a night on the kitchen table isn't training. */

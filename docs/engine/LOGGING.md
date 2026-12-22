@@ -27,8 +27,9 @@ if (r.ok) engine.run(r.action); else show(r.why); // r.field says which box
    - A past day without a time: only the day is known. `at` is that day's noon so it sorts, and is **never shown as a
      time**: weigh-ins, water and measurements carry `dateOnly`; workouts and sport have no `startedAt` / `startAt`.
    - Nothing can be logged ahead of now, or before it is over.
+   - A fix goes by the clock and the days of the place where it happened.
 3. **A fix changes only what was fixed.** A new day keeps the clock time (also over a clock change) and moves the sets
-   with it; a new start keeps the length. Weigh-ins, water and measurements moved to another day lose their time.
+   with it; a new start keeps the length. A length is time trained, so pauses inside it stay pauses. Weigh-ins, water and measurements moved to another day lose their time.
 4. **Units**: what was typed is kept beside the stored kg or cm (`entered`); the default is the person's own unit.
 
 ## What there is
@@ -44,21 +45,21 @@ if (r.ok) engine.run(r.action); else show(r.why); // r.field says which box
 
 - `dayLog(records, day)`: everything of these on one day, for a day's page.
 - `draftWorkout(records, { routineId, day })`: a sheet for a past day, each exercise with what was done the time before
-  that day, ready to hand back as "same as last time". A hint until it is taken.
+  that day, ready to hand back as "same as last time" (not how hard it felt: that is new each time). A hint until it is taken.
 - **The planned practice.** The home's sport card has the id `activity:<day>:<sport>`; `logPractice(c, id, details?)` logs
   exactly that, so its button must call this and not open Train, where nothing can be done. `plannedPractices(records,
   day)` says which are logged and what the last one was like.
 - **The watch and the person logged the same practice**: `samePractice(records, activity)` finds the likely twin (same
-  sport and day, times within 15 minutes; without a time, only a watch record and a typed one). Ask, then
+  sport and day, times that overlap or start within 15 minutes; without a time, only a watch record and a typed one). Ask, then
   `addToActivity(c, watchId, details, typedId)` puts the effort, rounds and words on the watch's record. What the watch
-  measured stays.
+  measured stays, and what the typed one already said comes along.
 - `correctExercise` keeps the numbers, so it refuses an exercise that is counted another way (`measure`).
 
 ## A workout left open
 One rule, `forgotten(records, session, now)` in `workout.ts`: two hours without a start, a ticked set, a pause or a
-resume. Home, the Coach and the lock screen should all ask it. It closes nothing by itself.
+resume. (Two hours is Claude's choice, one number in the code.) Home, the Coach and the lock screen should all ask it. It closes nothing by itself.
 `finishWorkout(c, id)` is what Finish should call: a forgotten workout ends at its last ticked set (16:00 to 16:50, not to
-07:30 the next morning), any other ends now. With nothing ticked it answers `empty`: offer to throw it away.
+07:30 the next morning), any other ends now. A forgotten one with nothing ticked answers `empty`: offer to throw it away, or to say how long it was (`{ minutes: 45 }`, still one step and one Undo). An action made from records that have changed since comes back from `commit` as `failed` with nothing written: read the records again and ask once more.
 A night already saved as training: `fixWorkout(c, id, { end: 'lastSet' })`.
 
 ## Not here

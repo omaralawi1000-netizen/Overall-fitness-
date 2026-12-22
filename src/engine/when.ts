@@ -35,6 +35,10 @@ export function momentOn(day: string, c: Clock, tz: string, dayStart = 0): numbe
 /** Where a record with only a day sorts: its noon, or now when that is still ahead. */
 export const noonOf = (day: string, tz: string, now: number) => Math.min(now, momentOn(day, { h: 12, min: 0 }, tz));
 
+/** Can something this long have begun on that day and be over by now? */
+export const fits = (day: string, lengthSec: number | undefined, tz: string, o: { now: number; dayStart: number }) =>
+  o.now - (lengthSec ?? 0) * 1000 >= momentOn(day, { h: o.dayStart, min: 0 }, tz, o.dayStart);
+
 /**
  * What they said about when → a moment and its day, or why it can't be. `lengthSec`: how long the thing took. A practice
  * just over counts on the day it began, so 90 minutes logged at 00:20 is the day before's.
@@ -45,24 +49,31 @@ export function resolveWhen(w: When, o: { now: number; tz: string; dayStart: num
   if (w.day !== undefined && !isDayKey(w.day)) return { why: 'badDay' };
   if (w.day !== undefined && w.day > today) return { why: 'future' };
   if (w.start) {
-    const on = (day: string): Moment => ({ at: momentOn(day, w.start!, o.tz, o.dayStart), day, known: 'clock' });
+    const { h, min } = w.start;
+    const on = (day: string): Moment => {
+      const at = momentOn(day, w.start!, o.tz, o.dayStart), again = at + HOUR, c = wallClock(again, o.tz);
+      // the hour that happens twice in October: with no day said, the later one, if it has been
+      return { at: w.day === undefined && again <= o.now && c.h === h && c.min === min ? again : at, day, known: 'clock' };
+    };
     const said = on(w.day ?? today);
     if (said.at <= o.now) return said;
     return w.day === undefined ? on(addDays(today, -1)) : { why: 'future' };
   }
   if (w.day === undefined) return { at: o.now, day: dayKeyAt(o.now - (o.lengthSec ?? 0) * 1000, o.tz, o.dayStart), known: 'now' };
+  // a practice that long can't have begun on a day this young
+  if (w.day === today && !fits(today, o.lengthSec, o.tz, o)) return { why: 'future' };
   if (w.day === today) return { at: o.now, day: today, known: 'now' };
   return { at: noonOf(w.day, o.tz, o.now), day: w.day, known: 'day' };
 }
 
 /**
  * A fix: the same record on another day or at another time, on the clock where it happened (a record keeps its own time
- * zone, so a workout from a trip stays on that trip's clock). No clock time: only the day is known.
+ * zone, so a workout from a trip stays on that trip's clock and days). No clock time: only the day is known.
  */
-export function placeOn(day: string, clock: Clock | undefined, tz: string, o: { now: number; tz: string; dayStart: number }): { at: number } | { why: WhenProblem } {
+export function placeOn(day: string, clock: Clock | undefined, tz: string, o: { now: number; dayStart: number }): { at: number } | { why: WhenProblem } {
   if (clock && !goodClock(clock)) return { why: 'badTime' };
   if (!isDayKey(day)) return { why: 'badDay' };
-  if (day > dayKeyAt(o.now, tz, o.dayStart) && day > dayKeyAt(o.now, o.tz, o.dayStart)) return { why: 'future' };
+  if (day > dayKeyAt(o.now, tz, o.dayStart)) return { why: 'future' };
   const at = clock ? momentOn(day, clock, tz, o.dayStart) : noonOf(day, tz, o.now);
   return at > o.now ? { why: 'future' } : { at };
 }

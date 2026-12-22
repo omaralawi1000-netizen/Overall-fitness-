@@ -4,7 +4,7 @@ import { fixMeasurement, fixWater, fixWeight, logMeasurements, logWater, logWeig
 import { activityWords, addToActivity, fixActivity, logActivity, logPractice, plannedPractices, samePractice } from '../../src/engine/logActivity';
 import type { Activity, Bodyweight, Measurement, Water } from '../../src/engine/model';
 import type { NewRecord } from '../../src/engine/plan';
-import { momentOn, resolveWhen } from '../../src/engine/when';
+import { momentOn, placeOn, resolveWhen } from '../../src/engine/when';
 import { recordedWeighIns, latestWeighIn } from '../../src/engine/bodyweight';
 import { trainingFacts, renderTraining } from '../../src/coach/training-facts';
 import { fresh, TZ, clock } from './helpers';
@@ -15,7 +15,7 @@ const at = (now = NOW) => fresh({ c: clock(now) });
 const ctx = (e: Engine, now: number, lang?: 'da'): LogCtx => ({ records: e.allRecords(), now, tz: TZ, lang });
 async function save(e: Engine, r: Logged): Promise<{ id: string; undo: string }> {
   if (!r.ok) throw new Error(`refused: ${r.why} ${r.field ?? ''}`);
-  await e.commit(r.action);
+  expect((await e.commit(r.action)).status).not.toBe('failed');
   return { id: r.id, undo: e.actions()[0].id };
 }
 const get = <T>(e: Engine, id: string) => e.allRecords().find((r) => r.id === id) as T;
@@ -47,12 +47,23 @@ describe('which day it belongs to', () => {
     expect(resolveWhen({ day: '2026-02-30' }, now)).toEqual({ why: 'badDay' });
     expect(resolveWhen({ start: { h: 24, min: 0 } }, now)).toEqual({ why: 'badTime' });
   });
+  it('90 minutes do not fit in a day that is 20 minutes old', () => {
+    expect(resolveWhen({ day: '2026-12-22' }, { ...o('2026-12-22T00:20:00+01:00'), lengthSec: 5400 })).toEqual({ why: 'future' });
+  });
+  it('a fix on a trip goes by the days there', () => {
+    // 22 Dec in Tokyo, still the 21st in Los Angeles
+    expect(placeOn('2026-12-22', undefined, 'America/Los_Angeles', { now: ms('2026-12-21T18:00:00Z'), dayStart: 0 })).toEqual({ why: 'future' });
+  });
   it('the nights the clock changes', () => {
     // 29 Mar 2026: 02:00 to 03:00 does not exist; 25 Oct: 02:00 to 03:00 happens twice (the first is taken)
     expect(momentOn('2026-03-29', { h: 12, min: 0 }, TZ)).toBe(ms('2026-03-29T12:00:00+02:00'));
     expect(momentOn('2026-03-28', { h: 23, min: 0 }, TZ)).toBe(ms('2026-03-28T23:00:00+01:00'));
     expect([ms('2026-03-29T01:30:00+01:00'), ms('2026-03-29T03:30:00+02:00')]).toContain(momentOn('2026-03-29', { h: 2, min: 30 }, TZ));
     expect(momentOn('2026-10-25', { h: 2, min: 30 }, TZ)).toBe(ms('2026-10-25T02:30:00+02:00'));
+    // said without a day, it is the last time the clock said so
+    expect(resolveWhen({ start: { h: 2, min: 30 } }, o('2026-10-25T02:40:00+01:00'))).toMatchObject({ at: ms('2026-10-25T02:30:00+01:00') });
+    expect(resolveWhen({ start: { h: 2, min: 30 } }, o('2026-10-26T01:00:00+01:00'))).toMatchObject({ at: ms('2026-10-25T02:30:00+01:00') });
+    expect(resolveWhen({ start: { h: 2, min: 30 } }, o('2026-10-25T02:40:00+02:00'))).toMatchObject({ at: ms('2026-10-25T02:30:00+02:00') });
     expect(momentOn('2026-10-25', { h: 12, min: 0 }, TZ)).toBe(ms('2026-10-25T12:00:00+01:00'));
   });
 });
@@ -103,6 +114,8 @@ describe('weight', () => {
     const { rev: _r, updatedAt: _u, stamp: _s, ...now } = get<Bodyweight>(e, s.id), { rev: _r2, updatedAt: _u2, stamp: _s2, ...then } = was;
     expect(now).toEqual(then);
     expect(fixWeight(ctx(e, NOW), s.id, { value: 49.4 })).toEqual({ ok: false, why: 'same' });
+    await save(e, fixWeight(ctx(e, NOW), s.id, { when: { start: null } }));
+    expect(get<Bodyweight>(e, s.id)).toMatchObject({ day: '2026-12-21', dateOnly: true });
     const g = await save(e, fixWeight(ctx(e, NOW), s.id, { when: { day: '2026-12-10' } }));
     expect(get<Bodyweight>(e, g.id)).toMatchObject({ day: '2026-12-10', dateOnly: true });
   });
@@ -222,6 +235,43 @@ describe('sport', () => {
     expect(samePractice(e.allRecords(), get<Activity>(e, a.id))!.id).toBe('w1');
     const m = await save(e, logActivity(ctx(e, NOW), { type: 'wrestling', minutes: 60, when: { start: { h: 9, min: 0 } } }));
     expect(samePractice(e.allRecords(), get<Activity>(e, m.id))).toBeUndefined();
+    // straight after one another is not the same one
+    const n = await save(e, logActivity(ctx(e, NOW), { type: 'wrestling', minutes: 20, when: { start: { h: 17, min: 35 } } }));
+    expect(samePractice(e.allRecords(), get<Activity>(e, n.id))).toBeUndefined();
+  });
+  it('adding to a practice keeps its rules and every word', async () => {
+    const { e } = await at();
+    await e.commit({ type: 't', label: 't', ops: [{ op: 'create', record: watch({ startAt: ms('2026-12-21T17:30:00+01:00'), durationSec: undefined, note: 'no pain' }) }] });
+    expect(addToActivity(ctx(e, NOW), 'w1', { minutes: 90 })).toEqual({ ok: false, why: 'future' });
+    await save(e, addToActivity(ctx(e, NOW), 'w1', { note: 'pain' }));
+    expect(get<Activity>(e, 'w1').note).toBe('no pain\npain');
+    expect(addToActivity(ctx(e, NOW), 'w1', { note: 'no pain\npain' })).toEqual({ ok: false, why: 'same' });
+    // what the typed one already said comes along, not only what is said now
+    const mine = await save(e, logActivity(ctx(e, NOW), { type: 'wrestling', intensity: 2, minutes: 25, note: 'left knee sore' }));
+    await save(e, addToActivity(ctx(e, NOW), 'w1', { rounds: 5, note: 'cut short' }, mine.id));
+    expect(get<Activity>(e, 'w1')).toMatchObject({ intensity: 2, rounds: 5, durationSec: 1500, note: 'no pain\npain\nleft knee sore\ncut short' });
+  });
+  it('the time he typed goes to a watch record that has none, and a move has to fit the day', async () => {
+    const { e } = await at();
+    await e.commit({ type: 't', label: 't', ops: [{ op: 'create', record: watch({ startAt: undefined, durationSec: 3600 }) }] });
+    const mine = await save(e, logActivity(ctx(e, NOW), { type: 'wrestling', when: { start: { h: 7, min: 15 } } }));
+    await save(e, addToActivity(ctx(e, NOW), 'w1', {}, mine.id));
+    expect(get<Activity>(e, 'w1')).toMatchObject({ startAt: ms('2026-12-21T07:15:00+01:00'), durationSec: 3600 });
+    const night = ms('2026-12-22T00:20:00+01:00');
+    const old = await save(e, logActivity(ctx(e, NOW), { type: 'wrestling', minutes: 90, when: { day: '2026-12-20' } }));
+    expect(fixActivity(ctx(e, night), old.id, { when: { day: '2026-12-22' } })).toEqual({ ok: false, why: 'future' });
+  });
+  it('a merge made on an old copy never throws a correction away', async () => {
+    const { e } = await at();
+    await e.commit({ type: 't', label: 't', ops: [{ op: 'create', record: watch() }] });
+    const mine = await save(e, logActivity(ctx(e, NOW), { type: 'wrestling', rounds: 4 }));
+    const merge = addToActivity(ctx(e, NOW), 'w1', {}, mine.id);
+    await save(e, fixActivity(ctx(e, NOW), mine.id, { rounds: 6 }));
+    if (!merge.ok) throw new Error(merge.why);
+    expect((await e.commit(merge.action)).status).toBe('failed');
+    expect(get<Activity>(e, mine.id)).toMatchObject({ rounds: 6 });
+    expect(get<Activity>(e, mine.id).deleted).toBeUndefined();
+    expect(get<Activity>(e, 'w1').rounds).toBeUndefined();
   });
   it('one tap logs the practice the home shows', async () => {
     const { e } = await at();
