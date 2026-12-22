@@ -105,7 +105,10 @@ await p.click('[data-undo]');
 await sleep(400);
 check('Undo takes it back', (await water()) === w0 && (await p.isVisible('.did.undone')));
 
-// 5. More under the newest answer
+// 5. More under the newest answer (the phone's own log above needs none)
+check('a log made on the phone has no More', (await p.locator('[data-more]').count()) === 0);
+await p.fill('#say', 'what should I focus on this week?');
+await p.click('#go');
 await p.click('[data-more]');
 await p.waitForSelector('.card .more');
 check('More unfolds under the answer', (await p.textContent('.card .more')).includes('Spread it'));
@@ -140,7 +143,7 @@ await p.waitForFunction(() => document.querySelectorAll('[data-apply]').length =
 await sleep(900);
 await p.fill('#say', 'yes please');
 await p.click('#go');
-await p.waitForSelector('text=it is now 190 g');
+await p.waitForSelector('.did >> text=→ 190'); // the receipt, not the Coach's own words, says it
 await sleep(300);
 check('a yes in words retires that offer\'s Apply button', (await p.locator('[data-apply]').count()) === 1);
 
@@ -155,13 +158,13 @@ check('the request for it went to the big brain', sent.at(-1).body.model === 'cl
 await sleep(900);
 
 // 7. thumbs-down keeps the whole turn
-await p.locator('.msg.co').filter({ hasText: 'protein target' }).locator('[data-thumb=down]').click();
+await p.locator('.msg.co').filter({ hasText: 'under your protein target' }).locator('[data-thumb=down]').click();
 await p.waitForSelector('.why input');
 await p.fill('.why input', 'too vague');
 await shot('6-why');
 await p.click('.why .solid');
 const fb = await p.evaluate(() => JSON.parse(localStorage.getItem('a2:coach.feedback')));
-check('the thumbs-down is saved with its note, message and facts', fb.length === 1 && fb[0].thumb === 'down' && fb[0].note === 'too vague' && fb[0].said === 'how is my protein?' && /FACTS|Targets|target/i.test(fb[0].facts) && fb[0].earlier.length === 4 && fb[0].said === 'how is my protein?', { n: fb.length });
+check('the thumbs-down is saved with its note, message and facts', fb.length === 1 && fb[0].thumb === 'down' && fb[0].note === 'too vague' && fb[0].said === 'how is my protein?' && /FACTS|Targets|target/i.test(fb[0].facts) && fb[0].earlier.length === 6 && fb[0].said === 'how is my protein?', { n: fb.length });
 
 // 8. settings, export, and the talk survives a reload
 await p.click('#menuB');
@@ -175,7 +178,7 @@ check('one tap exports the ratings as a file', /^aven2-coach-feedback-\d{4}-\d\d
 await p.click('#scrim', { position: { x: 20, y: 20 } });
 await p.reload();
 await p.waitForSelector('.msg.co [data-thumb]');
-check('the talk is still there after a reload', (await p.locator('.msg.me').count()) === 8);
+check('the talk is still there after a reload', (await p.locator('.msg.me').count()) === 9);
 check('the key never reaches the page text', !(await p.content()).includes('sk-ant-test'));
 
 // 8b. web search: the Brave key in Settings, the search line, the streamed answer, the numbered source (a non-food
@@ -202,7 +205,7 @@ await sleep(700);
 await shot('9-searched');
 const lastCo = p.locator('.msg.co').last();
 check('the streamed answer shows with its source number and a link to the source', (await lastCo.locator('sup.cite').count()) === 1 && (await lastCo.locator('a.src.web').getAttribute('href')) === 'https://uww.org/events/worlds-2027' && /uww\.org/.test(await lastCo.locator('a.src.web').textContent()));
-check('the relay got the query, Denmark and the key from this phone', searchedFor.length === 1 && /q=when\+the\+2027\+wrestling/.test(searchedFor[0].url) && /country=DK/.test(searchedFor[0].url) && searchedFor[0].key === 'BSAtest0123456789abcdefghij', searchedFor);
+check('the relay got the query, Denmark and the key from this phone', searchedFor.length === 1 && /q=when(?:\+|%20)the(?:\+|%20)2027/.test(searchedFor[0].url) && /country=DK/.test(searchedFor[0].url) && searchedFor[0].key === 'BSAtest0123456789abcdefghij', searchedFor);
 check('Claude got the passages fenced and the search tool', /<untrusted source="web">[\s\S]*uww\.org/.test(String(sent.at(-1).body.messages.at(-1).content)) && sent.at(-1).body.tools?.[0]?.name === 'search' && sent.at(-1).body.stream === true);
 await p.click('#menuB'); await sleep(500);
 check('Settings counts the search', /On · 1 search this month/.test(await p.textContent('#webS')), await p.textContent('#webS'));

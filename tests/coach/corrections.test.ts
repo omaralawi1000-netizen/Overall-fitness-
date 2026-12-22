@@ -308,6 +308,34 @@ describe('found by the outside review of 22 December', () => {
     await d.tell('one more egg', say('Okay.', [{ how: 'do', name: 'fix_food', foodId: d.f.e.all('food')[0].id, amount: 4 }]));
     expect(d.f.e.all('food').map((x) => x.portion.amount)).toEqual([4, 2]);
   });
+  it('"1,000 g" and "1.500 ml" are a thousand and more, never 1', async () => {
+    const c = await chat();
+    await c.tell('I ate 800 g skyr');
+    await c.tell('no, 1,000 g of skyr');
+    await c.tell('no, 1.200 g');
+    expect(c.f.e.all('food').map((x) => x.portion.amount)).toEqual([1200]);
+    await c.tell('log 500 ml water');
+    await c.tell('no, 1,000 ml');
+    await c.tell('no, 1.500 ml');
+    await c.tell('no, 1,2 l');
+    expect(c.ml()).toEqual([1200]);
+  });
+  it('"not the apple, one banana" leaves the bananas to the Coach', async () => {
+    const c = await chat();
+    await c.tell('I ate 2 bananas and an apple');
+    await c.tell('Not the apple, make it one banana instead', say('Okay.'));
+    expect([c.asked(), c.f.e.all('food').map((x) => x.portion.amount)]).toEqual([1, [2, 1]]);
+  });
+  it('the water he had with a sandwich, and litres in words', async () => {
+    const c = await chat();
+    await c.tell('I ate a blini', say('Logged.', [food('blini', 1, 'piece', 80)]));
+    await c.tell('log 1 litre water');
+    await c.tell('Change the water I had with my blini to 300 ml', say('Changed.', [at(c.f.e.all('water')[0].id, 300)]));
+    expect(c.ml()).toEqual([300]);
+    await c.tell('how is my week?', say('Fine.'));
+    await c.tell('Change my water entry to two litres', say('Changed.', [at(c.f.e.all('water')[0].id, 2000)]));
+    expect(c.ml()).toEqual([2000]);
+  });
   it("yesterday's water never changes today's", async () => {
     const c = await chat();
     await c.tell('log 500 ml water');

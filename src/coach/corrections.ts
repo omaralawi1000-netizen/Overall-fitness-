@@ -71,7 +71,7 @@ const UNIT: [RegExp, 'g' | 'ml' | 'count', number][] = [
 interface Said { amount: number; unit?: 'g' | 'ml' | 'count'; food: string }
 /** "2 eggs", "to æg", "150 g", "1,5 portion", "two of them": one amount, and the food's name when it was said. */
 function amountSaid(body: string): Said | undefined {
-  const words = mergeNumberWords(body.replace(/(\d),(\d)/gu, '$1.$2').replace(/^(?:about|around|roughly|like|ca\.?|cirka|omkring)\s+/iu, '').split(/\s+/u), true);
+  const words = mergeNumberWords(body.replace(/\d[\d.,]*\d/gu, (n) => String(numbersIn(n)[0])).replace(/^(?:about|around|roughly|like|ca\.?|cirka|omkring)\s+/iu, '').split(/\s+/u), true);
   const glued = /^(\d+(?:\.\d+)?)(\p{L}+)$/u.exec(words[0] ?? '');
   const [first, ...rest] = glued ? [glued[1], glued[2], ...words.slice(1)] : words;
   const amount = NUMBER_WORDS[(first ?? '').toLowerCase()] ?? (/^\d+(?:\.\d+)?$/u.test(first ?? '') ? Number(first) : NaN);
@@ -180,9 +180,9 @@ export function correctionReply(e: Engine, actionIds: readonly string[] | undefi
   if (unclear(last, body)) return;
   if (foods.length) {
     const named = said?.food ? foods.filter((f) => names(said.food, f)) : foods;
-    // "250 ml milk, not oat milk": the entry is the food he says it wasn't, so the Coach replaces it
+    // "250 ml milk, not oat milk", "not the apple, one banana": another food takes its place, which is the Coach's to do
     const wrong = read.not?.replace(/^[\d.,]+\s*(?:g|ml|dl|cl|l)?(?!\p{L})\s*/iu, '');
-    if (said?.food && wrong && nameWords(wrong).join(' ') !== nameWords(said.food).join(' ') && named.some((f) => names(wrong, f))) return;
+    if (said?.food && wrong && nameWords(wrong).join(' ') !== nameWords(said.food).join(' ')) return;
     // "10 g of butter" after peanut butter, with butter logged earlier: that is the butter, for the model to find
     if (said?.food && named.length === 1 && nameWords(said.food).join(' ') !== nameWords(named[0].name).join(' ') &&
       e.all('food').some((f) => f.id !== named[0].id && nameWords(f.name).join(' ') === nameWords(said.food).join(' '))) return;
@@ -224,7 +224,10 @@ const told = (text: string) => !/\?/u.test(text) && !ADVICE.test(text) && !saysN
 /** words about something already logged: "it was only 150 g", "the water I logged was really 250", "ret vandet til 250" */
 const ABOUT_OLD = new RegExp(String.raw`(?<![\p{L}\p{N}])(?:was|were|logged|really|actually|only|should|change|set|update|fix|correct|make|wrong|not|no|instead|var|loggede|logget|egentlig|faktisk|kun|skulle|ret|ændr|sæt|opdater|lav|forkert|ikke|nej)${E}`, 'iu');
 /** every amount in his words, spoken numbers and volumes in ml included */
-const amounts = (text: string): number[] => [...numbersIn(text), ...millilitres(text), ...mergeNumberWords(text.toLowerCase().split(/[^\p{L}\d.,]+/u), true).map((w) => NUMBER_WORDS[w] ?? Number(w.replace(',', '.')))];
+const amounts = (text: string): number[] => {
+  const spoken = mergeNumberWords(text.toLowerCase().split(/[^\p{L}\d.,]+/u), true).map((w) => NUMBER_WORDS[w] ?? w).join(' ');
+  return [text, spoken].flatMap((t) => [...numbersIn(t), ...millilitres(t)]);
+};
 /** "176 lb" in kg, rounded as a weigh-in is */
 const inKg = (text: string): number[] => [...text.matchAll(/(\d+(?:[.,]\d+)?)\s*(?:lbs?|pounds?|pund)(?!\p{L})/giu)].map((m) => Math.round(Number(m[1].replace(',', '.')) * 4.5359237) / 10);
 const among = (said: number[], n: number) => said.some((x) => Math.abs(x - n) < 0.05);
@@ -277,7 +280,7 @@ export function fixScope(p: Proposal, last: Entry[], text: string, records: AnyR
   // his words name another entry than the one the model picked
   const words = nameWords(text);
   const named = (r: AnyRecord) => r.kind === 'food' && (nameWords(r.name).every((w) => words.includes(w)) || (!!r.foodRef && words.some((w) => sameFood(w, r))));
-  if (!named(chosen) && records.some((r) => !r.deleted && r.id !== id && r.kind === 'food' && r.day === chosen.day && named(r))) return 'mismatch';
+  if (chosen.kind === 'food' && !named(chosen) && records.some((r) => !r.deleted && r.id !== id && r.kind === 'food' && r.day === chosen.day && named(r))) return 'mismatch';
   if (!sure && p.amount !== undefined) return 'preview';
   return read || (about && (just || ((when.explicit || chosen.day === today) && onlyOne(chosen, text, records)))) ? 'allow' : 'preview';
 }

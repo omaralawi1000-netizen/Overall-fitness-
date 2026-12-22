@@ -650,4 +650,7 @@ Next step: Omar tries it on the preview; on his yes, merge (feature merge).
   and food lookup. Joined with the logging that needs no AI (`claude/project-thread-gjxvys`) and logging by hand (PR #191).
 - Corrections change the entry instead of adding one: `docs/coach/IN-APP.md` "Corrections".
 - Dates and meals in Danish work like English ("i mandags", "til morgenmad i går"). "250 ml chocolate milk" is the drink, not milk chocolate.
+- Tested with real models: Sonnet got 14 of 15 correction talks right and never added one twice; the miss and 15 of the 17
+  faults an outside review by GPT Astra found are fixed with tests. An Apply button now says what it would do.
 - Nothing visual changed. PR #176 still waits for Omar's try and yes; being on this branch doesn't count as that.
+- Next: the Sonnet run once more on the PC (the cloud's Claude key is refused), then Omar tries it on the test phone.

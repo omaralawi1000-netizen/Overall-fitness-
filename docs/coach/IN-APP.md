@@ -70,10 +70,14 @@ water, weigh-ins and practices, Danish and English, one Undo each. Code: `src/co
   250 ml more", "og en mere"). A question changes nothing, and two entries that could both be meant show the button first.
   A "no" answered with a new log of the same food shows the button too, so nothing is counted twice unseen. An amount he
   never said changes nothing.
+- **A change waiting on its button** reads as a wish, not as done: "Change water 500 → 250 ml" (`offerLabel` in `words.ts`),
+  and the text loses any total that already counts it ("that makes 4, 2,200 kcal left").
 - **Checked with a real model:** `exam/brains/corrections-live.test.ts`, 15 short talks through the app's own send path,
-  scored by code from the log. 22 Dec with GPT Astra standing in: every entry right, but 4 plainly said changes sat behind a
-  button; the rule above came from that. Sonnet, the app's own everyday brain, has not run it yet: the cloud's Claude key is
-  refused (401), so it needs the PC.
+  scored by code from the log, one run each. 22 Dec: Sonnet 14 of 15 on the PC ($0.11), no entry ever added twice; the miss
+  ("og en mere" as 3 → 4) is fixed with a test. GPT Astra stood in before that ($0.89 in three runs) and showed four plainly
+  said changes stuck behind a button. Outside review by Astra, three rounds ($1.62): 17 findings, 15 fixed with tests. Left
+  alone: the model can't move an entry to another day (the phone does, "no, that was yesterday"), and an offer the Coach
+  words itself keeps its own totals.
 
 ## Thumbs, and from a thumbs-down to a test case
 - Every answer has 👍 and 👎. A 👎 asks "What was wrong?" (optional) and keeps the whole turn: the earlier talk, the message,
