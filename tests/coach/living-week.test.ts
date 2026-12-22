@@ -43,7 +43,7 @@ describe('a week in the phone Coach', () => {
         expect(requests[0].system).toMatch(/blank date means training is unknown/i);
         expect(e.all('session')).toHaveLength(0);
         const result = await send(e, talk, 'Move Thursday Pull to Friday.', options());
-        expect(result.ok && result.answer.shown.did.map((action) => action.name)).toEqual(['move_session']);
+        expect(result.ok && result.answer.shown.did.map((action) => action.name)).toEqual(['move_planned']);
         savedTalk = JSON.stringify(talk);
       } finally {
         e.close();
@@ -57,7 +57,7 @@ describe('a week in the phone Coach', () => {
         expect(requests.at(-1)?.turns.some((turn) => turn.text.includes(account))).toBe(true);
         expect(reopened.e.all('session')).toHaveLength(0);
         expect(reopened.e.all('set')).toHaveLength(0);
-        expect(reopened.e.actions().filter((action) => action.type === 'coach.move_session')).toHaveLength(1);
+        expect(reopened.e.actions().filter((action) => action.type === 'coach.move_planned')).toHaveLength(1);
       } finally {
         reopened.e.close();
       }

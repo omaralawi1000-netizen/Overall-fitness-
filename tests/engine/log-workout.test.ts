@@ -216,6 +216,15 @@ describe('fixing a finished workout', () => {
     expect(fixSet(ctx(e), 'b1', { kg: null, reps: null })).toEqual({ ok: false, why: 'empty', field: 'set' });
     expect(fixSet(ctx(e), 'b1', { reps: 8.5 })).toMatchObject({ field: 'reps' });
   });
+  it('nothing made from an old picture of the set is written', async () => {
+    const { e } = await at();
+    const w = await save(e, logWorkout(ctx(e), { name: 'Push', when: { day: '2026-12-15' }, exercises: [{ exerciseId: 'bench-press', sets: bench3 }] }));
+    const old = ctx(e), { slot, sets } = setsOf(old.records, w.id)[0];
+    await save(e, fixSet(old, sets[0].id, { kg: 90, reps: 5 }));
+    const now = state(e);
+    for (const r of [removeSet(old, sets[0].id), markNotDone(old, sets[0].id), removeExerciseFrom(old, slot.id), deleteWorkout(old, w.id)]) expect((await e.commit((r as Extract<Logged, { ok: true }>).action)).status).toBe('failed');
+    expect(state(e)).toEqual(now);
+  });
   it('a set too few, one too many, one ticked by mistake', async () => {
     const { e } = await finished();
     await andBack(e, addSetTo(ctx(e), 'b', { kg: 60, reps: 15 }), () => expect(setsOf(e.allRecords(), 's')[0].sets.at(-1)!.done).toMatchObject({ kg: 60, reps: 15 }));

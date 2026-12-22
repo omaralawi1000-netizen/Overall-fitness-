@@ -15,6 +15,7 @@ if (r.ok) engine.run(r.action); else show(r.why); // r.field says which box
 - `key: newId()`, made when the sheet opens, makes a double tap on Save save once. Leave it out for a "+ glass" button.
 - `why` is a word, never a sentence: `future`, `badDay`, `badTime`, `badNumber`, `empty`, `missing`, `same` (nothing would
   change), `open` (still running), `measure`, `unknownExercise`, `name`. The screen writes the sentence.
+- A fix or a delete made from records that have changed since comes back from `commit` as `failed` and writes nothing.
 - In a fix, a field left out stays as it is and `null` takes it back to unknown.
 
 ## The rules

@@ -98,7 +98,7 @@ export function fixActivity(c: LogCtx, id: string, o: ActivityDetails & { type?:
   if (now.type === 'other' && !now.name) return no('name');
   if (('startAt' in set || 'durationSec' in set) && now.startAt !== undefined && now.startAt + (now.durationSec ?? 0) * 1000 > c.now) return no('future');
   if ((w || 'durationSec' in set) && now.startAt === undefined && !fits(w?.day ?? was, now.durationSec, rec.tz, { now: c.now, dayStart: dayStartOf(c) })) return no('future');
-  return change(id, 'activity.fix', `${words(c)('Changed', 'Rettede')} ${said(c, now)}`, Object.keys(set).length ? [{ op: 'update', id, set }] : []);
+  return change(id, 'activity.fix', `${words(c)('Changed', 'Rettede')} ${said(c, now)}`, Object.keys(set).length ? [{ op: 'update', id, set, ifRev: rec.rev }] : []);
 }
 
 // ── the watch and the person logging the same practice ───

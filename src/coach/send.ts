@@ -348,8 +348,8 @@ export async function send(e: Engine, talk: Talk, text: string, o: SendOptions):
   talk.history = [...talk.history, tier].slice(-24);
   talk.pending = shown.offers;
   talk.lastDid = shown.did.map((d) => d.name);
-  const moved = shown.did.find((d) => d.proposal.name === 'move_session');
-  if (moved?.proposal.name === 'move_session') talk.lastMove = { to: moved.proposal.to, actionId: moved.actionId };
+  const moved = shown.did.find((d) => d.proposal.name === 'move_session' || (d.proposal.name === 'move_planned' && d.proposal.key === 'main'));
+  if (moved?.proposal.name === 'move_session' || moved?.proposal.name === 'move_planned') talk.lastMove = { to: moved.proposal.to, actionId: moved.actionId };
   else delete talk.lastMove;
   const receipt = shown.did.find(d => d.proposal.name === 'log_set');
   const logged = receipt?.proposal;

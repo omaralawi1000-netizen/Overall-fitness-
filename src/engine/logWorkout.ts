@@ -209,7 +209,7 @@ export function removeSet(c: LogCtx, setId: string): Logged {
   if (!set || !x) return no('missing');
   if ('why' in x) return x;
   if (!x.sets.some((s) => s.id !== setId && (s.done || !s.trimmed))) return removeExerciseFrom(c, x.slot.id);
-  return fixed(c, setId, x.slot.exerciseId, [{ op: 'delete', id: setId }]);
+  return fixed(c, setId, x.slot.exerciseId, [{ op: 'delete', id: setId, ifRev: set.rev }]);
 }
 
 /** A set ticked by mistake: not done. One written down afterwards has nothing left to say, so it goes; one that was on
@@ -220,7 +220,7 @@ export function markNotDone(c: LogCtx, setId: string): Logged {
   if (!set || !x) return no('missing');
   if ('why' in x) return x;
   if (!set.done) return no('same');
-  return set.planned || set.createdAt < set.done.at ? fixed(c, setId, x.slot.exerciseId, [{ op: 'update', id: setId, set: { done: null } }]) : removeSet(c, setId);
+  return set.planned || set.createdAt < set.done.at ? fixed(c, setId, x.slot.exerciseId, [{ op: 'update', id: setId, set: { done: null }, ifRev: set.rev }]) : removeSet(c, setId);
 }
 
 const REPS: LogType[] = ['weightReps', 'bodyweightReps'];
@@ -236,8 +236,8 @@ export function correctExercise(c: LogCtx, slotId: string, exerciseId: string): 
   const [was, is] = [x.slot.exerciseId, exerciseId].map((id) => exerciseInfo(id, c.records).logType);
   if (was !== is && x.sets.some((s) => s.done) && !(REPS.includes(was) && REPS.includes(is) && x.sets.every((s) => s.done?.kg === undefined))) return no('measure');
   // the plan was for the other exercise
-  const plans = x.sets.filter((s) => s.planned).map((s): Op => ({ op: 'update', id: s.id, set: { planned: null } }));
-  return fixed(c, slotId, exerciseId, [{ op: 'update', id: slotId, set: { exerciseId } }, ...plans]);
+  const plans = x.sets.filter((s) => s.planned).map((s): Op => ({ op: 'update', id: s.id, set: { planned: null }, ifRev: s.rev }));
+  return fixed(c, slotId, exerciseId, [{ op: 'update', id: slotId, set: { exerciseId }, ifRev: x.slot.rev }, ...plans]);
 }
 
 /** An exercise that was done and isn't there. No sets: done, but nobody knows how much. */
@@ -255,7 +255,7 @@ export function addExerciseTo(c: LogCtx, sessionId: string, x: ExerciseInput & O
 export function removeExerciseFrom(c: LogCtx, slotId: string): Logged {
   const x = overSlot(c, slotId);
   if ('why' in x) return x;
-  return fixed(c, slotId, x.slot.exerciseId, [{ op: 'delete', id: slotId }, ...x.sets.map((s): Op => ({ op: 'delete', id: s.id }))]);
+  return fixed(c, slotId, x.slot.exerciseId, [{ op: 'delete', id: slotId, ifRev: x.slot.rev }, ...x.sets.map((s): Op => ({ op: 'delete', id: s.id, ifRev: s.rev }))]);
 }
 
 /**
@@ -338,5 +338,5 @@ export function deleteWorkout(c: LogCtx, id: string): Logged {
   const s = over(c, id);
   if ('why' in s) return s;
   const inside = c.records.filter((r) => (r.kind === 'slot' || r.kind === 'set') && r.sessionId === id && !r.deleted);
-  return change(id, 'session.delete', `${words(c)('Deleted', 'Slettede')} ${s.name}`, [{ op: 'delete', id }, ...inside.map((r): Op => ({ op: 'delete', id: r.id }))]);
+  return change(id, 'session.delete', `${words(c)('Deleted', 'Slettede')} ${s.name}`, [{ op: 'delete', id, ifRev: s.rev }, ...inside.map((r): Op => ({ op: 'delete', id: r.id, ifRev: r.rev }))]);
 }

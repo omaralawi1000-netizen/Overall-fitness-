@@ -142,10 +142,11 @@ export function checkInReport(text: string, question: string, justAsked = false)
 }
 
 /** "no wait, Sunday", "nej, søndag", "actually make it 1,800": a correction of the change just made asks for the same kind
- * of change again, so it counts only right after that action was done (Codex, PR #82) */
+ * of change again, so it counts only right after that action was done (Codex, PR #82). A move made on the phone itself
+ * (`move_planned`) is corrected with the Coach's own `move_session`. */
 const CORRECTION = words('no|nope|wait|actually|instead|rather|nej|vent|faktisk|hellere|i stedet');
 export const corrects = (name: Proposal['name'], text: string, lastDid: Proposal['name'][] = []) =>
-  lastDid.includes(name) && !saysNotTo(text) && !ADVICE.test(text) && CORRECTION.test(text);
+  (lastDid.includes(name) || (name === 'move_session' && lastDid.includes('move_planned'))) && !saysNotTo(text) && !ADVICE.test(text) && CORRECTION.test(text);
 
 /** "0.5 l", "2 dl", "33 cl" also as millilitres: a water log is proposed in ml (Codex, PR #73) */
 const VOLUME = /(\d[\d.,]*)\s*(l|liters?|litres?|liter|dl|cl)(?![\p{L}\p{N}_])/giu;

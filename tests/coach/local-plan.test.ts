@@ -2,7 +2,8 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { newTalk, send } from '../../src/coach/send';
 import type { Engine } from '../../src/engine/engine';
 import type { Op } from '../../src/engine/plan';
-import { editRoutine } from '../../src/engine/routines';
+import type { ModelReply } from '../../src/coach/coach';
+import { editRoutine, resetDay } from '../../src/engine/routines';
 import { dayPlan, weekPlan } from '../../src/engine/week';
 import { finishSession } from '../../src/engine/workout';
 import { clock, fresh, TZ } from '../engine/helpers';
@@ -12,7 +13,7 @@ const MON = '2026-12-21', TODAY = '2026-12-22', WED = '2026-12-23', THU = '2026-
 const engines: Engine[] = [];
 afterEach(() => engines.splice(0).forEach((e) => e.close()));
 
-async function week(noKey = false) {
+async function week(noKey = false, answer?: ModelReply) {
   const c = clock(Date.parse('2026-12-01T10:00:00+01:00'));
   const { e } = await fresh({ c }); engines.push(e);
   const items = [{ id: 'i1', exerciseId: 'bench-press', warmupSets: 0, workingSets: 3, repMin: 6, repMax: 10, restSec: 120 }];
@@ -25,7 +26,7 @@ async function week(noKey = false) {
   let asked = 0;
   const say = async (text: string, lang: 'en' | 'da' = 'en') => {
     const before = asked;
-    const r = await send(e, talk, text, { now: c.now(), tz: TZ, lang, noKey, requestId: `r${c.now()}`, ask: async () => { asked++; return { error: 'the Coach', usd: 0, ms: 0 }; } });
+    const r = await send(e, talk, text, { now: c.now(), tz: TZ, lang, noKey, requestId: `r${c.now()}`, ask: async () => { asked++; return { ...(answer ? { reply: answer } : { error: 'the Coach' }), usd: 0, ms: 0 }; } });
     c.tick(60_000);
     const shown = r.ok ? r.answer.shown : { text: '', did: [], offers: [] };
     return { ...shown, coach: asked > before, labels: shown.did.map((d) => d.label) };
@@ -108,6 +109,16 @@ describe('move a planned day in words', () => {
     expect(all()).toEqual(before);
   });
 
+  it('moves today’s workout of a rotation too (Codex, PR #199)', async () => {
+    const { e, say, on } = await week();
+    await e.commit({ type: 't', label: 't', source: 'system', ops: [{ op: 'update', id: 'plan', set: { mode: 'rotation', rotation: { order: ['Pull', 'Legs'], pointer: 0, perWeek: 3 }, activities: {} } }] });
+    expect(on(TODAY)).toEqual(['Pull']);
+    const r = await say('move pull from today to Thursday');
+    expect([r.did.length, r.offers.length, r.coach]).toEqual([1, 0, false]);
+    expect([on(TODAY), on(THU)]).toEqual([[], ['Pull']]);
+    expect((await say('undo')).did).toHaveLength(1);
+    expect(on(TODAY)).toEqual(['Pull']);
+  });
   it('asks before two workouts trade days', async () => {
     const { say, on, all } = await week();
     const before = all();
@@ -133,6 +144,27 @@ describe('move a planned day in words', () => {
     c.set(Date.parse('2026-12-28T10:00:00+01:00'));
     await say('move this week’s legs to tuesday');
     expect([on('2026-12-29').includes('Legs'), on('2027-01-01').includes('Legs')]).toEqual([true, false]);
+  });
+
+  it('today’s own version goes along and can still be put back', async () => {
+    const { e, c, say, on } = await week();
+    c.set(Date.parse(`${WED}T10:00:00+01:00`));
+    const r = editRoutine(e.allRecords(), { today: WED, id: 'Pull', only: WED, edits: [{ do: 'add', exerciseId: 'bench-press' }] });
+    if (!r.ok) throw new Error(r.why);
+    await e.commit({ type: r.type, label: r.label, source: 'tap', ops: r.ops });
+    expect((await say('move pull to thursday')).did).toHaveLength(1);
+    expect(on(THU)).toContain('Pull');
+    const copy = e.all('routine').find((x) => x.basedOn === 'Pull')!;
+    expect(copy.oneOff).toBe(THU);
+    expect(resetDay(e.allRecords(), { today: WED, id: copy.id }).ok).toBe(true);
+  });
+
+  it('“no, Saturday” right after goes to the Coach, who moves the one just moved', async () => {
+    const { say, on } = await week(false, { say: 'Moved to Saturday.', actions: [{ how: 'do', name: 'move_session', from: THU, to: SAT }] });
+    expect((await say('move pull to thursday')).coach).toBe(false);
+    const r = await say('no, saturday');
+    expect([r.coach, r.did.length]).toEqual([true, 1]);
+    expect([on(THU).includes('Pull'), on(SAT).includes('Pull')]).toEqual([false, true]);
   });
 
   it('puts it beside today’s when today’s is already done', async () => {
