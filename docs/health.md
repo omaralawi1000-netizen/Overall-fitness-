@@ -50,12 +50,15 @@ One of five answers: `known`, `notYet` (it may still come: until an hour after t
 - Without a total, the time asleep comes from the stages. With only a from and a to, the length is that whole stretch, marked `fromTimes` (`night`, or `nap` for a nap beside a measured night): say "in bed", not "asleep".
   It was at most that, so it gets no score and is left out of the averages, but under 5 hours in bed is still a short night. Times the person
   typed are taken at their word.
+- A sleep outside midnight to six is a nap when it is under three hours, or under five and begun between noon and six in the evening.
+  Begun in the morning or evening it counts as the night from three hours: that is more often a late or early night than a nap, though the data can't prove it.
 - Naps count in the day's total (and so in the score and the week) and are also given apart. A nap never makes a short night long: the
   notes about short nights look at the night alone. A nap that arrives, however long, never replaces a total that was already there. Old Aven kept a day's whole total but only the
   times of its longest sleep. When the total is longer than those times (`napsInside`), the rest was a nap or more of the night, and nothing
   says which. So such a night is only called short when the whole total is under the line, and its times never count as a
   bedtime: don't show them as one, and don't draw them.
-- The usual night needs 7 nights from the last 60 days, the week's average 3 nights of the 7. Always shown with how many nights it stands on.
+- The usual night needs 7 nights from the last 60 days, the week's average 3 nights of the 7. Always shown with how many nights it stands on: `nights` for the length,
+  `timedNights` (often fewer) for bedtime and getting up.
 
 ### The sleep score (Aven's own estimate)
 Starts at 100. Each hour short of the need (8 hours, can be set) costs 20 points, so 7 hours gives 80 and never 100
@@ -120,9 +123,11 @@ On `sleep`: `minutes`, the stage totals, `stageList` (the stages in order) and `
 their stages can't be drawn over time.
 
 ## Honest limits
-- Run once on Omar's real backups, on his PC, read only (22 Dec). Nothing crashed, and four things were wrong and are fixed: old
-  day totals made false short nights and a false bedtime, starting to log looked like a big week, and an old daytime nap looked like
-  a piece of the night. Not run again since. That run read all times as winter time.
+- Run twice on Omar's real backups, on his PC, read only (22 Dec). The first run found false short nights, a false bedtime and false big
+  weeks from old data; the second confirmed the fixes and found one afternoon sleep read as a short night, fixed since with a test. A hand
+  count of `muscleRest` agreed. Whether each `hardSport` is true was not checked.
+- `bigWeek` stays silent until there are 4 comparable weeks: on that data 19 of 269 evenings could be judged. That is on purpose. A looser
+  rule would have named 5 weeks nobody could vouch for.
 - Which people log hard training decides much of `bigWeek` and `hardSport`. What isn't logged isn't seen.
 - Checked by GPT (gpt-6.2-astra, high) on 22 Dec: five rounds, 4, 5, 5, 6 and 7 out of 10, the last one after the run on
   real data. Its findings were fixed after each round. Two were not followed. It wanted a sport-only week never held against weeks with

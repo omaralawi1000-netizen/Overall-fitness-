@@ -20,7 +20,7 @@ Problems found:
   out today; rest since each muscle was trained; whether short sleep shows in the lifts. Rules and studies: `docs/health.md`.
 - Decided (Claude): no readiness score, the data cannot carry one. `Sleep` records got `stageList` and `avgHr`. Training comes from
   `readTraining` (`src/progress/read.ts`).
-- Run on his real backups on the PC (morning): four wrong answers from old data found and fixed, not run again since.
+- Run twice on his real backups on the PC (morning): the wrong answers from old data are fixed, results in `docs/health.md` "Honest limits".
 - Not yet: the watch sync has to save the two new fields.
 - Next: the health design draws on these; then the screens and the sync call them.
 

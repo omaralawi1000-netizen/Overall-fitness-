@@ -331,11 +331,12 @@ describe('nights that are easy to get wrong', () => {
   it('takes no bedtime from the longest piece of an old day total', () => {
     const old = (i: number) => { const d = addDays(TODAY, -i); return healthDay(d, { sleepMin: 480, sleepStart: at(d, '02:00'), sleepEnd: at(d, '06:00') }); };
     const s = sleepNow([...Array.from({ length: 10 }, (_, i) => old(i + 8)), ...before(7, '23:00', '07:00'), old(0)], clock());
-    expect(s.normal).toMatchObject({ nights: 17, bed: 23 * 60, wake: 7 * 60 });
+    expect(s.normal).toMatchObject({ nights: 17, bed: 23 * 60, wake: 7 * 60, timedNights: 7 });
     expect(s.score!.unchecked).toContain('time');
     const only = sleepNow(Array.from({ length: 10 }, (_, i) => old(i)), clock()).normal!;
     expect(only.minutes).toBe(480);
     expect(only).not.toHaveProperty('bed');
+    expect(only).not.toHaveProperty('timedNights');
   });
 
   it('takes an old daytime nap for a nap, and an old piece of the night for a piece', () => {
@@ -343,6 +344,21 @@ describe('nights that are easy to get wrong', () => {
     expect(old('14:00', '15:30')).toEqual({ state: 'missing', napMin: 90 });
     expect(sleepNow([healthDay(TODAY, { sleepMin: 20, sleepStart: at('2026-12-09', '23:50'), sleepEnd: at(TODAY, '00:10') })], clock()).lastNight).toEqual({ state: 'partial', recordedMin: 20 });
     expect(old('03:00', '04:30')).toEqual({ state: 'partial', recordedMin: 90 });
+  });
+
+  it('takes one long afternoon sleep for a nap, whoever wrote it', () => {
+    const old = (from: string, to: string, sleepMin: number) => sleepNow([healthDay(TODAY, { sleepMin, sleepStart: at(TODAY, from), sleepEnd: at(TODAY, to) })], clock('22:00'));
+    expect(old('14:00', '17:30', 205).lastNight).toEqual({ state: 'missing', napMin: 205 });
+    expect(old('14:00', '17:30', 205)).not.toHaveProperty('score');
+    expect(sleepNow([night(TODAY, '14:00', '17:30')], clock('22:00')).lastNight).toEqual({ state: 'missing', napMin: 210 });
+    // begun in the morning it is more likely a late night, and five hours is no nap
+    expect(old('06:30', '10:00', 205).lastNight).toMatchObject({ state: 'known', night: { minutes: 205 } });
+    expect(old('13:00', '20:00', 400).lastNight).toMatchObject({ state: 'known', night: { minutes: 400 } });
+  });
+
+  it('keeps a piece of the night a piece when the nap after it was longer', () => {
+    expect(sleepNow([night(TODAY, '01:00', '02:30'), night(TODAY, '14:00', '17:30')], clock('22:00')).lastNight).toEqual({ state: 'partial', recordedMin: 90 });
+    expect(sleepNow([night(TODAY, '03:00', '06:15'), night(TODAY, '14:00', '17:30')], clock('22:00')).lastNight).toMatchObject({ state: 'known', night: { minutes: 405, napMin: 210, end: at(TODAY, '06:15') } });
   });
 
   it('gives a night the day of the source that counts, not of the one set aside', () => {

@@ -55,6 +55,8 @@ export interface SleepNormal {
   /** minutes after midnight */
   bed?: number;
   wake?: number;
+  /** how many nights `bed` and `wake` stand on: often fewer than `nights`, so say this one beside them */
+  timedNights?: number;
   nights: number;
   from: string;
   to: string;
@@ -155,6 +157,15 @@ function inTheNight(b: Pick<Block, 'start' | 'end' | 'tz'>): boolean {
   return wallClock(b.end - 1, b.tz).h < 6;
 }
 
+/**
+ * A sleep outside midnight to six is a nap under three hours, and under five when it began in the afternoon. Begun after six
+ * in the morning it is more often a late night, and begun in the evening an early one, so from three hours those count.
+ */
+function isNap(b: Pick<Block, 'start' | 'end' | 'tz'>, minutes: number): boolean {
+  const { h } = wallClock(b.start, b.tz);
+  return !inTheNight(b) && minutes < (h >= 12 && h < 18 ? CUT_SHORT_UNDER : WHOLE_NIGHT_MIN);
+}
+
 function dayFromBlocks(day: string, blocks: Block[]): LastNight {
   const u = untangle(blocks);
   if ('conflict' in u) return { state: 'conflict', minutes: u.conflict };
@@ -165,12 +176,11 @@ function dayFromBlocks(day: string, blocks: Block[]): LastNight {
     else groups.push([b]);
   }
   const asleep = (g: Block[]) => sum(g.map((b) => b.minutes));
-  const main = groups.reduce((a, g) => (asleep(g) > asleep(a) ? g : a));
+  const nights = groups.filter((g) => !isNap({ start: g[0].start, end: g.at(-1)!.end, tz: g[0].tz }, asleep(g)));
   const total = Math.round(sum(groups.map(asleep)));
-  const byNight = main.some(inTheNight);
-  if (asleep(main) < WHOLE_NIGHT_MIN && !(byNight && main.some((b) => b.own))) {
-    return byNight ? { state: 'partial', recordedMin: total } : { state: 'missing', napMin: total };
-  }
+  if (!nights.length) return { state: 'missing', napMin: total };
+  const main = nights.reduce((a, g) => (asleep(g) > asleep(a) ? g : a));
+  if (asleep(main) < WHOLE_NIGHT_MIN && !main.some((b) => b.own)) return { state: 'partial', recordedMin: Math.round(sum(nights.map(asleep))) };
   const start = main[0].start, end = main.at(-1)!.end;
   const gaps = sum(main.slice(1).map((b, i) => (b.start - main[i].end) / MIN));
   const seenAwake = main.map((b) => b.awakeMin).filter((x) => x !== undefined);
@@ -196,11 +206,13 @@ function dayFromTotal(h: HealthDay, c: HealthClock): LastNight | undefined {
   if (minutes === undefined || !(minutes > 0) || minutes > LONGEST_MIN) return undefined;
   const { sleepStart: start, sleepEnd: end } = h;
   const timed = start !== undefined && end !== undefined && end > start && end <= c.now;
-  if (minutes < WHOLE_NIGHT_MIN) return timed && !inTheNight({ start, end, tz: h.tz ?? c.tz }) ? { state: 'missing', napMin: minutes } : { state: 'partial', recordedMin: minutes };
+  const pieces = timed && minutes > (end - start) / MIN + 1;
+  if (timed && !(pieces && minutes >= WHOLE_NIGHT_MIN) && isNap({ start, end, tz: h.tz ?? c.tz }, minutes)) return { state: 'missing', napMin: minutes };
+  if (minutes < WHOLE_NIGHT_MIN) return { state: 'partial', recordedMin: minutes };
   const stages = stagesOf(h);
   return { state: 'known', night: {
     day: h.day!, tz: h.tz ?? c.tz, minutes, ...(timed ? { start, end } : {}), ...(h.awakeMin !== undefined ? { awakeMin: h.awakeMin } : {}), ...(stages ? { stages } : {}),
-    ...(timed && minutes > (end - start) / MIN + 1 ? { napsInside: true as const } : {}),
+    ...(pieces ? { napsInside: true as const } : {}),
   } };
 }
 
@@ -271,7 +283,7 @@ function normalOf(nights: Night[]): SleepNormal | undefined {
   const timed = timedOf(nights);
   return {
     minutes: Math.round(quantile(mins, 0.5)), low: Math.round(quantile(mins, 0.25)), high: Math.round(quantile(mins, 0.75)),
-    ...(timed.length >= NORMAL_NIGHTS ? { bed: usualTime(timed.map((n) => clockMin(n.start, n.tz))), wake: usualTime(timed.map((n) => clockMin(n.end, n.tz))) } : {}),
+    ...(timed.length >= NORMAL_NIGHTS ? { bed: usualTime(timed.map((n) => clockMin(n.start, n.tz))), wake: usualTime(timed.map((n) => clockMin(n.end, n.tz))), timedNights: timed.length } : {}),
     nights: nights.length, from: nights[0].day, to: nights.at(-1)!.day,
   };
 }
