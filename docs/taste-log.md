@@ -75,6 +75,20 @@ Asked whether design threads should keep using it, Omar said: "No, delete that."
 
 ## Entries
 
+### 22 Dec 2026: Health, "under the surface" (moving sketch): SENT 13:18, NO VERDICT YET
+Page: https://claude.ai/artifact/SQka2pQzb5HcNPAMv2WyPB (version 1797941791-56eb). Source, tools and GPT's reviews: `aven2/health-under-the-surface-2026-12-22/` in the shared folder. The rules it follows: `docs/DESIGN.md` 10.1. All data in it is made up; "Sample day" changes between nine kinds of day.
+What he asked for (22 Dec 02:14): "think about how the health section is going to work ... It should look amazing, exceptional and unbelievably good"; earlier: "this is going to sync all my data from my watch and ... based on my data, help me with everything"; on Oura: "I like it, but I want it done in a much better way". The bar: "at least a 9 out of 10 ... use logic ... no clutter".
+Everything below is Claude's and GPT's, not his words.
+- **The idea:** your body lies under the water of the home's place. Tap Health and you sink: night at the surface, heart in open water, weight on the bottom. One line, one number, one drawing, one pill at each depth.
+- **The night is a line in the water:** deep sleep is deep, awake is at the surface. A finger along it turns the sky into the sky at that minute.
+- **Missing data is the main case, not the exception.** Fewer than half his days have a night. Then the sky and the water stay empty, and one tap adds the night as a guess; the watch's record replaces it if it comes.
+- **No readiness score,** because resting heart rate and HRV never arrive.
+
+Scores (GPT Astra, high, each time with fresh eyes): 7.8, 8.0, 8.4, 8.5, **8.6** (beauty 9.3, originality 9.5, motion 9.1 from film strips, clarity 8.0, use with a thumb 8.1). Design judge 8; its 17 points were worked in. Motion judge 7 ("the dive itself is 9-level"); its ten points were fixed after that and not scored again. Two last changes came after GPT's 8.6: awake drawn right at the surface, and clearer words on a morning without a record.
+What holds it back: under his 9; never run on a real phone, so smoothness, heat and touch are unknown; no real watch data has been through it.
+Not taken from GPT: finer reading of the line by pulling the finger down (a hidden trick nobody needs yet), and other wording for heart rate after wrestling.
+Learned: judges hunt for five new faults every round, so the score crawls; the useful question is which screen he will see most. Two frames of "the same night" must use the same place, or a judge reads it as a jump. Small text on bright water looked fine and measured 2.5 to 3.5 to 1, so measure it.
+
 ### 22 Dec 2026: the workout, "the grip", version 2 (moving sketch): SENT 13:10, NO VERDICT YET
 Page: https://claude.ai/artifact/Csg3nbWQDrQs4vvBrstmmT ("Aven workout 2"). Source, tools and film strips: `aven2/workout-grip-v2-2026-12-22/` in the shared folder. A test build that runs through every movement by itself and measures it: `aven2/workout-grip-v2-test/`.
 Everything below is Claude's reading of his verdict on version 1, not his words.

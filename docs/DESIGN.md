@@ -486,6 +486,59 @@ cutout in front of the digits' foot. No box, panel or blur behind them, ever: th
   (`rgba(255,255,255,.10)`); title left, value right.
 - The live workout shows in one place only: the pill above the bar. Train never adds its own "back to your workout" card.
 
+### 10.1 Health: under the surface (PROPOSED 22 Dec, Omar has not judged it)
+The moving version: https://claude.ai/artifact/SQka2pQzb5HcNPAMv2WyPB, its source `aven2/health-under-the-surface-2026-12-22/`
+in the shared folder. It uses section 0 (type, glass, ink, springs) and replaces the title and grouped rows above for this tab.
+
+**The idea.** Your body lies under the surface of the place you already see on Home. Tap Health and the camera sinks: the
+land and the sun stay, the water rises. Three depths, always in this order: **Night** (at the surface), **Heart** (in open
+water), **Weight** (on the bottom). One depth fills the screen: one line, one number, one drawing, one pill. The three words
+above the pill say where you are; a tap or a drag goes there. No cards, no score, no dashboard.
+
+**What each depth shows**
+- **Night:** hours slept stand in the sky like the home's number. Under the water one line shows how deep you slept, minute
+  by minute. Awake is always *at* the surface and moves with it, however short it was. A finger along the line turns the
+  sky into the sky at that minute; a tap in the water shows the hours per stage. The arrow at the top left goes to older nights.
+- **Heart:** heart rate asleep, one light per recorded night over the last 30. Only last night's light is big. The pill can
+  show the nights after wrestling.
+- **Weight:** the trend, the pace and the goal. If it goes the wrong way, the line says so and the pill offers the one thing
+  that changed in the same weeks (steps in the sample), as something that happened together, never as the cause.
+- **The top left** always says where the big number comes from and how old it is. A tap there lists what came in last.
+
+**Rules for missing data (they come before the look)**
+1. Unknown is empty water and no number in the sky. Never zero, never "no sleep", never a bad score.
+2. A morning without a record is the common one: a night arrives on fewer than half the days. The screen says so in one line,
+   and the pill lets you add the night. Early in the morning the phone can't tell "not here yet" from "no record", so the
+   words must not promise that it will come ("No sleep record for last night").
+3. No depth nobody measured. A typed night gets two lights at the surface with their times and a soft light between them, no
+   line, and the number says "your guess". A night with only a from and a to says "in bed", not "asleep"; no score, and it
+   stays out of the averages.
+4. A night typed because none came is a guess: the watch's own record replaces it when it arrives, and the screen says so. A night
+   typed to correct a record that was already there wins over the watch.
+5. A record that stops halfway stays on screen; only the missing end is asked for.
+6. Nights whose naps are mixed in (`napsInside`) show hours only: no times, no line.
+7. An afternoon sleep under five hours, begun between 12 and 18, is a nap: last night is still missing then.
+8. "Nothing from your watch since..." needs every kind of data to be old, not only sleep. Then the pill opens Samsung Health first;
+   if nothing new comes, it offers to add the night.
+9. "Your usual" needs 7 nights. Averages say how many nights they stand on, bedtime from `normal.timedNights`. "Higher
+   after wrestling" needs 5 such nights, 7 others and 3 beats between them, always with the count; else "no clear difference yet".
+10. Heart rate asleep starts empty on the day the sync starts. Under 7 nights the Heart depth isn't there at all, and Night leads
+    straight to Weight.
+11. A goal date only with 4 weigh-ins over 2 weeks and a pace of 0.1 kg a week or more in the right direction.
+12. "Nothing stands out" is never written as "you're ready". No readiness number, and never advice to train lighter.
+
+**Touch and motion**
+- White button: it does something. Quiet button: it only shows, hides, goes back or undoes.
+- One dive carries everything. The home's number sets behind the land before Health's rises. Every movement can be caught by a
+  finger halfway and turned round. A depth you only pass says nothing.
+- The night draws itself once, in under a second, both times standing from the start. After that it is simply there.
+- Where the finger meets a moment awake, one ring runs along the waterline with a soft tick. Never for a guess.
+- "Slide along the line" shows on the first measured night and leaves for good after the first slide.
+- Reduced motion: no camera; the water closes and opens on the next depth.
+- Small text needs 4.5:1 on the real picture in daylight (`tools/contrast.cjs` beside the source); where it fails, the water gets
+  darker there, never a box.
+- The Coach button and ask bar are the home's placeholders; its look waits for Omar.
+
 ## 11. Numbers and words
 - One formatter for every number, by app language: English "1,460", Danish "1.460". Never a space as separator.
 - Units after a no-break space: "45 g", "54 bpm", "78.4 kg" (Danish "78,4 kg"). "%" directly after the number.
