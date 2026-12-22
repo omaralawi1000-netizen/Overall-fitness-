@@ -1,6 +1,6 @@
 # The Train screen
 
-Drawn 22 Dec 2026. **Open: the gym, redrawn for three kinds of moment (push day, leg day, push at night), sent to Omar on 23 Dec at 00:01. "Yes, it looks nice" (00:52), but the thin borders and the purple glass were wrong; both fixed and sent again 00:58, no answer on the fix yet.** That is a yes to how the gym looks, not to motion or an app build. He picked the gym for the room itself (23:15 and 23:26) and at 23:39 said "do whatever you think". No app code and no motion before his yes.
+Drawn 22 Dec 2026. **Open: the gym, redrawn for three kinds of moment (push day, leg day, push at night), sent to Omar on 23 Dec at 00:01. "Yes, it looks nice" (00:52), but the thin borders and the purple glass were wrong; both fixed and sent again 00:54, no answer on the fix yet.** That is a yes to how the gym looks, not to motion or an app build. He picked the gym for the room itself (23:15 and 23:26) and at 23:39 said "do whatever you think". No app code and no motion before his yes.
 Pictures, source and the newest figures: shared folder `aven2/train-layouts-2026-12-22/polished/` (README there); the three different designs in `different/`, **the redrawn gym and the newest 32 figures in `gym/`**. Also there: `fuller/` (fourth round), `strip/` (third) and `joined/` (second); the three first layouts are one folder up. Shared parts: `aven2/you-normal-2026-12-22/kit/`.
 
 ## Why it changed
