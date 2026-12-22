@@ -34,6 +34,9 @@
   correction didn't run; the picture after the update shows the workout right, the test read it a moment too early.
 - 22 Dec, 17:54 UTC (`60ab9fd`): 24 of 28. Finish and dinner go through too, and every sum on the page matches what is saved. The four
   left come from the test's finger: it pulled the salmon's ruler to 155 g, not 150, and looked for dinner without scrolling down.
+- 22 Dec, 18:41 UTC (`efa434b`): 27 of 28. The salmon goes from 180 to 150 g and every record of the day is right. The last one looked for the
+  day's sum while the page was still scrolled down to dinner (374 + 573 on the picture is the 947 saved). Seen on that picture and fixed:
+  the food ruler's tall marks stood at 105 and 155 g; now at 50, 100 and 150.
 - Next: get that Thursday green, then the phone steps for the OnePlus. Nothing goes on a phone or to main before that.
 
 ## Session: old Aven's data arrives complete on the day he switches, logic only (22 Dec 2026; branch `claude/project-thread-o07w0h`, on PR 190 and the week branch `claude/project-thread-t2hs6o`)

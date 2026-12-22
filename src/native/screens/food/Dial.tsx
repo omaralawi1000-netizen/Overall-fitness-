@@ -117,8 +117,10 @@ export function Dial({ dial, value, unitLabel, onChange, ink, accent }: {
   // a window of marks a little wider than the screen, slid by the remainder of a major period, so it never ends
   const period = GAP * MAJOR;
   const count = Math.ceil(width / GAP) + MAJOR * 2 + 1;
+  // the tall marks stand on round amounts (50, 100, 150 g), also when the dial starts at 5
+  const from = Math.round(min / step) * GAP;
   const marks = useAnimatedStyle(() => {
-    const p = pos.value;
+    const p = pos.value + from;
     const r = ((p % period) + period) % period;
     return { transform: [{ translateX: -r }] };
   });

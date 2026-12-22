@@ -739,6 +739,7 @@ function thursday() {
   step('the Food page shows the sum of the day\'s foods', () => {
     const kcal = Math.round(sum(today(end, 'food').map((x) => x.nutrients.kcal)));
     toTabs('Food');
+    for (let i = 0; i < 3; i++) { sh(`input swipe ${screenW >> 1} ${Math.round(screenH * 0.35)} ${screenW >> 1} ${Math.round(screenH * 0.75)} 200`); sleep(800); } // back up: the page stays where the salmon was
     const shown = find(new RegExp(`^${String(kcal).replace(/\B(?=(\d{3})+$)/g, '[.,  ]?')}$`), 15);
     picture('5-food-page');
     return { ok: !!shown, detail: { kcal, seen: words().slice(0, 12) } };
