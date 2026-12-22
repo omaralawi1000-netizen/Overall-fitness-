@@ -75,6 +75,12 @@ Asked whether design threads should keep using it, Omar said: "No, delete that."
 
 ## Entries
 
+### 22 Dec 2026: Health, his words on the whole section (22:42 to 22:46): "CAN BE A LITTLE BETTER", TALK FIRST
+22:42: "Showing the wallpaper a little with the big number, and when I swipe up, I can see more details. And then when I also tap, I can see the individual things ... Should it be full screen or at one tap? ... what makes the most logic sense and look good?" Told him: it is like that; one tap, full screen, thin strip (Claude's pick).
+22:46: "Don't be lazy, okay? ... there's always things to improve. Like, the animations can be so much better and more seamless ... how Apple is, of course it's not for everything ... I feel like it can look better ... What about sleep? Like, doesn't it need to have a [permanent] section, or should we just have so we can customize all of it and make them resizable, or maybe, or not? That would maybe too much work ... What do you think of the overall organization, the overall, look and feel?" The animations are meant for the whole app (`docs/MOTION.md`, its own thread).
+22:46, right after: **"No, I want to talk first before you start improving anything after you've read it."** So nothing is redrawn before he has answered.
+Suggested to him, not agreed: Sleep gets a fixed wide widget with seven nights; hold a widget to move, hide or swap it, sizes small and wide, no free resizing; the week stops repeating sleep; the floating bar stops covering it; more depth in the widgets; next a version he can touch.
+
 ### 22 Dec 2026: Health, the pages behind the widgets again, after Gemini Neon and Codex (still pictures): SENT 21:51, NO VERDICT YET
 He asked for their opinion at extra high (21:06, entry below). Both: swiping up is right, less on the pages helps most, no floating bar inside, each thing once, numbers that can't be misread. They gave the pages before 8.7 to 6.3 (Codex) and 7.8 to 6.5 (Gemini), Cardio and Steps lowest. They disagree on the wallpaper: Codex a thin strip, Gemini none (8 of 10 sure). Files: `aven2/health-inside-2-2026-12-22/`. Rules: `docs/DESIGN.md` 10.1.
 GPT Astra, blind, both orders: 8.6 and 8.7, the pages before 7.8 and 8.0. Weakest: Cardio and Heart, 8 to 8.5. Asked him two things: strip or no wallpaper, and whether he wears the watch when he wrestles.
