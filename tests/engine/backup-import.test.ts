@@ -238,7 +238,7 @@ describe('import from old Aven', () => {
     expect((byId.get('old:food:e2') as { nutrients: Record<string, number> }).nutrients.protein).toBeUndefined(); // unknown stays unknown
     expect(byId.get('old:food:e3')).toMatchObject({ dataSource: 'quick' });
     expect(byId.get('old:activity:a1')).toMatchObject({ type: 'wrestling', rounds: 6, intensity: 3 });
-    expect(byId.get('old:activity:a2')).toMatchObject({ type: 'other', name: 'stairs' });
+    expect(byId.get('old:activity:a2')).toMatchObject({ type: 'stairs' });
     expect(byId.get('health:2026-10-30')).toMatchObject({ steps: 9120, restHr: 52, sleepMin: 410 });
     expect((byId.get('health:2026-10-31') as { steps?: number }).steps).toBeUndefined(); // a missing watch number is missing
     expect(byId.get('old:memory:mem1')).toMatchObject({ topic: 'health', validUntil: '2026-10-31', exerciseIds: ['bench-press'], origin: 'said' });

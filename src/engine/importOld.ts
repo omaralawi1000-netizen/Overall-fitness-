@@ -115,7 +115,9 @@ export function readOldLocal(ls: Pick<Storage, 'getItem'> | undefined = globalTh
 }
 
 const TOPIC: Record<string, MemoryTopic> = { goal: 'goal', preference: 'preference', health: 'health', schedule: 'about', gear: 'about', food: 'preference', other: 'about' };
-const ACT: Record<string, ActivityType> = { wrestling: 'wrestling', run: 'run', walk: 'walk', cycle: 'cycle', swim: 'swim', row: 'row', hike: 'hike', mobility: 'mobility' };
+const ACT: Record<string, ActivityType> = { wrestling: 'wrestling', run: 'run', walk: 'walk', cycle: 'cycle', swim: 'swim', row: 'row', hike: 'hike', mobility: 'mobility', stairs: 'stairs', warmup: 'warmup', recovery: 'recovery' };
+/** What an activity is, also one from before 22 Dec, when some kinds came in as "other" with the kind as its name. */
+const sportOf = (a: Activity): Pick<Activity, 'type' | 'name'> => (a.type === 'other' && a.name && Object.hasOwn(ACT, a.name) ? { type: ACT[a.name] } : { type: a.type, name: a.name });
 const SRC: Record<string, FoodDataSource> = { reference: 'reference', off: 'off', usda: 'reference', custom: 'custom', recipe: 'recipe', quick: 'quick' };
 const NUTRIENTS = ['kcal', 'protein', 'carbs', 'fat', 'fibre', 'sugar', 'satFat', 'sodium'] as const;
 
@@ -424,7 +426,7 @@ const OLD_MEMORY_MAX = 60;
  * - The pairing recurses: thousands of exact look-alikes would be slow and could run out of stack (real files have none).
  */
 function sameActivities(stored: AnyRecord[], undos: ReadonlySet<string>, incoming: AnyRecord[]): { records: AnyRecord[]; claimed: Set<string>; own: Set<string> } {
-  const key = (a: Activity) => [a.type, a.name ?? '', a.at, a.startAt ?? '', a.durationSec].join('|');
+  const key = (a: Activity) => [sportOf(a).type, sportOf(a).name ?? '', a.at, a.startAt ?? '', a.durationSec].join('|');
   const cmp = (x: string, y: string) => (x < y ? -1 : x > y ? 1 : 0);
   const all = new Map(stored.map((r) => [r.id, r]));
   const state = (id: string) => { const d = all.get(id)?.deleted; return !d ? 0 : undos.has(d.by) ? 2 : 1; };
@@ -568,6 +570,10 @@ function decide(stored: AnyRecord[], actions: Action[], m: Mapped, o: { revive: 
       deletedHere++;
       const b = here.has(r.id) ? known.base(here.get(r.id)!) : undefined;
       if (!addOnly && b && byPerson(r.id) && !sameContent(r.kind, b, r)) { stay.push(r); remember(r); }
+      continue;
+    }
+    if (!addOnly && mine.kind === 'activity' && r.kind === 'activity' && !own.has(r.id) && mine.source === 'import' && sportOf(mine).type !== mine.type && sportOf(mine).type === r.type) {
+      updates.push({ r: mine, set: { type: r.type, name: null } }); changed.push(mine); // the same one under another id
       continue;
     }
     if (addOnly || m.doubt.has(r.id) || (r.kind === 'activity' && !own.has(r.id))) { already++; if (reset && !m.doubt.has(r.id)) remember(r); continue; }

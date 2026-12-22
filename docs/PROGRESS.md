@@ -4,8 +4,9 @@
 - Two faults, both real, both fixed: importing old Aven a second time never updated anything that was already here (his 3 and 13 Dec imports would have left his plan weeks old), and a backup restored onto a new phone lost its settings to the phone's empty ones.
 - A later import now brings over what old Aven changed or deleted since the last one and keeps what he changed here; the report names both. Rules: `docs/engine/DATA-MODEL.md` §8 "Importing again", §7 for restores. Undo of an import no longer takes a workout from under a set he added to it.
 - No screen changed. For the data card (`src/native/screens/you/DataCard.tsx`), when it is next designed: Undo should call `undoBringIn` and show its lines, and the result's `said` can be shown after bringing in.
-- Next: try his real 2 Nov, 3 Dec and 13 Dec files in order, on the PC where they are (counts only), then once more on the day he switches.
-- Still no place in Aven 2, so not brought over (said in the report): weight jumps per exercise, target history, daily notes, weekly reviews, progress photos, dictation choices, training goal and equipment.
+- His own weight jump per exercise now comes over (`Settings.weightSteps`; the strength thread reads it), and stairs, warm-ups and recovery are no longer "other".
+- Next: try his real 2 Nov, 3 Dec and 13 Dec files in order, on the PC where they are (`tests/engine/real-old-files.test.ts`, counts only), then once more on the day he switches.
+- Still no place in Aven 2, so not brought over (said in the report): target history, daily notes, weekly reviews, progress photos, dictation choices, training goal and equipment.
 
 ## Session: every setting changeable, logic only (22 Dec 2026; branch `claude/project-thread-q1e0n5`, from `3737211`)
 - Built `src/engine/settings.ts`: language, name, weight, distance and length units, day start, week start, default rest and birth year, sex, height, goal weight and the six food targets, with allowed values, Undo and tests (`tests/engine/settings.test.ts`, also on SQLite). No screen changed. One new optional field, `Settings.body` (also brought over by the old Aven import; nothing reads it yet).

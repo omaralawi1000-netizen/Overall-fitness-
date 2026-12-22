@@ -589,4 +589,57 @@ describe('random histories in both apps', () => {
       }
     }), { numRuns: 60 });
   });
+
+  it('with Undos long after, files out of order or without a date, and phones in between: his own changes stay, everything else follows old Aven', { timeout: 60_000 }, async () => {
+    const FOODS = Array.from({ length: 10 }, (_, i) => `f${i}`), KEYS = [...FOODS, 'kcal', 'protein', 'bench-press', 'dips'];
+    const GONE = FOODS.slice(0, 4); // few enough to be believed when they are gone there
+    const file = (w: World) => old((d) => {
+      const x = d.entries[0];
+      d.entries = FOODS.filter((f) => w[f] !== null).map((f) => ({ ...x, id: f, qty: { amount: w[f], unit: 'g' }, base: w[f], nutrients: { kcal: w[f] } }));
+      d.settings.goals = { kcal: w.kcal, protein: w.protein }; d.increments = { 'bench-press': w['bench-press'], dips: w.dips };
+    });
+    const read = (e: Engine): World => ({
+      ...Object.fromEntries(FOODS.map((f) => { const r = e.get<'food'>(`old:food:${f}`); return [f, r && !r.deleted ? r.grams! : null]; })),
+      kcal: settings(e)?.targets.kcal ?? null, protein: settings(e)?.targets.protein ?? null, 'bench-press': settings(e)?.weightSteps?.['bench-press'] ?? null, dips: settings(e)?.weightSteps?.dips ?? null,
+    });
+    const step = fc.oneof(
+      { weight: 5, arbitrary: fc.record({ do: fc.constantFrom('here' as const, 'there' as const), key: fc.constantFrom(...KEYS), v: fc.option(fc.integer({ min: 1, max: 90 }), { freq: 5 }), n: fc.constant(0) }) },
+      { weight: 4, arbitrary: fc.record({ do: fc.constantFrom('import' as const, 'import' as const, 'older' as const, 'undated' as const, 'undo' as const, 'auto' as const, 'merged' as const, 'replaced' as const), key: fc.constant(''), v: fc.constant(null), n: fc.nat(5) }) });
+    await fc.assert(fc.asyncProperty(fc.array(step, { minLength: 4, maxLength: 18 }), async (steps) => {
+      let { e, c } = await eng();
+      const w: World = Object.fromEntries(KEYS.map((k, i) => [k, 200 + 2 * i])), his: World = {}, files: { d: Any; at: string }[] = [];
+      let imports: string[] = [];
+      const bringNow = async () => { const f = { d: file(w), at: new Date(c.now()).toISOString() }; files.push(f); const { r } = await bring(e, f.d, f.at); if (r.action) imports.push(r.action.id); };
+      await bringNow();
+      for (const s of steps) {
+        c.tick(60_000);
+        // even numbers are old Aven's, odd ones his here
+        if (s.do === 'there') { if (s.v === null ? GONE.includes(s.key) : w[s.key] !== null) w[s.key] = s.v === null ? null : 200 + 2 * s.v; }
+        else if (s.do === 'here') {
+          const id = `old:food:${s.key}`, v = s.v === null ? null : 201 + 2 * s.v, now = settings(e);
+          if (FOODS.includes(s.key)) { const r = e.get(id); if (!r || r.deleted) continue; await (v === null ? e.commit({ type: 'x', label: 'x', ops: [{ op: 'delete', id }] }) : edit(e, id, { grams: v, portion: { amount: v, unit: 'g' }, nutrients: { kcal: v } })); }
+          else if (v === null) continue;
+          else await edit(e, 'settings', s.key === 'kcal' || s.key === 'protein' ? { targets: { ...now.targets, [s.key]: v } } : { weightSteps: { ...now.weightSteps, [s.key]: v } });
+          his[s.key] = v;
+        } else if (s.do === 'import') await bringNow();
+        else if (s.do === 'older') { const f = files[s.n % files.length]; await bring(e, f.d, f.at); }
+        else if (s.do === 'undated') { const { r } = await bring(e, file(w), null); if (r.action) imports.push(r.action.id); }
+        else if (s.do === 'auto') await runImport(e, await dryRun(e, mapOld(file(w), { now: c.now(), tz: TZ, asOf: c.now() })));
+        else if (s.do === 'undo') { if (imports.length > 1) await undoBringIn(e, imports.splice(1 + (s.n % (imports.length - 1)), 1)[0]); } // the first one stays: what he changed hangs on it
+        else {
+          const p = await parseBackup(JSON.stringify(await exportBackup(e)));
+          if (!p.ok) throw new Error(p.detail);
+          const mine = read(e);
+          ({ e, c } = await eng({ c: clock(c.now() + 1000) })); imports = [''];
+          if (s.do === 'merged') await changeSetting(e, 'name', 'Jonas');
+          await restore(e, p.backup, s.do === 'merged' ? 'merge' : 'replace');
+          expect(read(e)).toEqual(mine);
+        }
+        expect(read(e)).toMatchObject(his);
+      }
+      c.tick(60_000);
+      await bringNow();
+      expect(read(e)).toEqual({ ...w, ...his });
+    }), { numRuns: 60 });
+  });
 });

@@ -425,3 +425,41 @@ describe('backups between phones', () => {
     expect(settings(small).units.weight).toBe('kg');
   });
 });
+
+describe('things old Aven has that didn\'t come over right before', () => {
+  it('his own weight jump per exercise comes in, follows a later change, and his own change here stays', async () => {
+    const { e } = await eng();
+    const steps = (x: Any) => old((d) => { d.increments = x; });
+    await bring(e, steps({ 'bench-press': 1.25, 'custom-1': 5 }));
+    expect(settings(e).weightSteps).toEqual({ 'bench-press': 1.25, 'old:exercise:custom-1': 5 });
+    await edit(e, 'settings', { weightSteps: { ...settings(e).weightSteps, 'bench-press': 2 } });
+    const { said, r } = await bring(e, steps({ 'bench-press': 1, 'custom-1': 2.5, dips: 5 }), DAY2);
+    expect(settings(e).weightSteps).toEqual({ 'bench-press': 2, 'old:exercise:custom-1': 2.5, dips: 5 });
+    expect(said).toMatch(/Weight step for Neck bridge: 5 → 2.5 kg/);
+    expect(said).toMatch(/Kept yours: Weight step for .*bench press 2 kg \(old Aven says 1 kg\)/i);
+    await undoBringIn(e, r.action!.id);
+    expect(settings(e).weightSteps).toEqual({ 'bench-press': 2, 'old:exercise:custom-1': 5 });
+  });
+
+  it('a phone that brought old Aven in before weight jumps came over gets them now', async () => {
+    const { e, c } = await eng();
+    const early = mapOld(old(), { now: c.now(), tz: TZ }).records.map((r) => { const x = structuredClone(r) as Any; delete x.weightSteps; return x as AnyRecord; });
+    await e.commit({ type: 'import.oldAven', label: 'x', source: 'import', ops: early.map((record) => ({ op: 'put', record, when: 'absent' })) });
+    c.tick(86_400_000);
+    await bring(e, old(), new Date(c.now()).toISOString());
+    expect(settings(e).weightSteps).toEqual({ 'bench-press': 2.5 });
+  });
+
+  it('stairs, a warm-up and recovery are what they are, also when they came in as "other" before, and never twice', async () => {
+    const { e, c } = await eng();
+    const kinds = ['stairs', 'warmup', 'recovery'];
+    const acts = (id: string, hc: boolean) => old((d) => { d.activities = kinds.map((kind, i) => ({ id: `${id}${i}`, kind, date: '2026-10-29', durationSec: 600, at: Date.parse('2026-10-29T12:00:00Z') + i, ...(hc ? { hcId: `H${i}` } : {}) })); });
+    const early = mapOld(acts('a', false), { now: c.now(), tz: TZ }).records.map((r): AnyRecord => (r.kind === 'activity' ? { ...r, type: 'other', name: r.type } : r));
+    await e.commit({ type: 'import.oldAven', label: 'x', source: 'import', ops: early.map((record) => ({ op: 'put', record, when: 'absent' })) });
+    c.tick(86_400_000);
+    await bring(e, acts('b', true), new Date(c.now()).toISOString()); // old Aven set up again: new ids
+    expect(e.all('activity').map((a) => [a.type, a.name])).toEqual(kinds.map((k) => [k, undefined]));
+    c.tick(86_400_000);
+    expect((await bring(e, acts('a', true), new Date(c.now()).toISOString())).plan.writes).toBe(0);
+  });
+});

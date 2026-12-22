@@ -74,14 +74,29 @@ type Turn<T> = Map<string, [was: T | undefined, is: T | undefined]>;
 interface Step { live: Turn<Fields>; all: Turn<Fields>; dates: Turn<SavedAt>; allDates: Turn<SavedAt>; changed: Set<string>; restored: boolean }
 const put = <T>(log: Log<T>, turn: Turn<T>, id: string, is: T | undefined) => { turn.set(id, [turn.has(id) ? turn.get(id)![0] : log.get(id), is]); log.set(id, is); };
 
+/** A record's fields, for the settings one by one: what is compared and taken back separately. */
+const units = (id: string, x: Fields): Fields => (id === 'settings' ? { ...Object.fromEntries(Object.entries(x).filter(([k]) => !SHARED.includes(k))), ...flat(x) } : { ...x });
+const joined = (id: string, u: Fields): Fields => { const f = Object.fromEntries(Object.entries(u).filter(([, v]) => v !== undefined && v !== null)); return id === 'settings' ? unflat({}, f) : f; };
+const alike = (a: unknown, b: unknown) => deepEqual(a ?? null, b ?? null);
+
 /** `cur` without what one action made of it. Later changes to other fields stay. */
 function takeBack(id: string, cur: Fields | undefined, [was, is]: [Fields | undefined, Fields | undefined]): Fields | undefined {
-  if (cur === is || deepEqual(cur ?? null, is ?? null)) return was;
+  if (alike(cur, is)) return was;
   if (!cur || !was || !is) return cur;
-  const f = (x: Fields) => (id === 'settings' ? { ...x, ...Object.fromEntries(SHARED.map((k) => [k, undefined])), ...flat(x) } : x);
-  const c = { ...f(cur) }, w = f(was), i = f(is);
-  for (const k of new Set([...Object.keys(w), ...Object.keys(i)])) if (!deepEqual(w[k] ?? null, i[k] ?? null) && deepEqual(c[k] ?? null, i[k] ?? null)) c[k] = w[k];
-  return id === 'settings' ? unflat({}, Object.fromEntries(Object.entries(c).filter(([, v]) => v !== undefined))) : c;
+  const c = units(id, cur), w = units(id, was), i = units(id, is);
+  for (const k of new Set([...Object.keys(w), ...Object.keys(i)])) if (!alike(w[k], i[k]) && alike(c[k], i[k])) c[k] = w[k];
+  return joined(id, c);
+}
+/**
+ * What old Aven says now, `is`, for an import the person starts, when the one that runs by itself read it: a field they
+ * took back with Undo keeps what it was before (`live`, against `all`), so starting one still brings it in again.
+ */
+function minusUndone(id: string, live: Fields | undefined, all: Fields | undefined, is: Fields): Fields | undefined {
+  if (alike(live, all)) return is;
+  if (!live || is.deleted) return live;
+  const l = units(id, live), a = units(id, all ?? {}), out = units(id, is);
+  for (const k of new Set([...Object.keys(l), ...Object.keys(a)])) if (!alike(l[k], a[k])) out[k] = l[k];
+  return joined(id, out);
 }
 
 /**
@@ -108,8 +123,12 @@ export function knownFrom(actions: Action[], started: boolean): Known {
       // `carried`). A restore from before this could not, so it says nothing
       if (step.restored && a.old) { for (const ch of a.changes) if (!ch.before && ch.after.source === 'import') say(ch.id, () => alive(ch.after)); }
       if (!step.restored) for (const ch of a.changes) say(ch.id, (was) => (ch.after.deleted ? { ...was, deleted: true } : alive(overlay(isWhole(ch) ? undefined : alive(was), ch.after))));
-      // the import that runs by itself compared with what the person took back too, which one they start must not
-      for (const [id, f] of Object.entries(a.old ?? {})) { if (a.auto) put(all, step.all, id, f ?? undefined); else say(id, () => f ?? undefined); }
+      for (const [id, f] of Object.entries(a.old ?? {})) {
+        const was = (log: Log<Fields>, turn: Turn<Fields>) => (turn.has(id) ? turn.get(id)![0] : log.get(id)); // before this action's own changes
+        if (a.auto && f) put(live, step.live, id, minusUndone(id, was(live, step.live), was(all, step.all), f));
+        else put(live, step.live, id, f ?? undefined);
+        put(all, step.all, id, f ?? undefined);
+      }
       const date = (d: SavedAt | undefined) => { put(dates, step.dates, a.id, d); put(allDates, step.allDates, a.id, d); };
       if (a.type === 'restore.replace') for (const id of [...allDates.keys()]) { put(dates, step.dates, id, undefined); put(allDates, step.allDates, id, undefined); }
       // one from before this was noted: no earlier than the newest thing in it, no later than the import itself
@@ -123,7 +142,11 @@ export function knownFrom(actions: Action[], started: boolean): Known {
   return {
     logged, ...(newest ? { saved: newest } : {}),
     base: (r) => logged(r.id) ?? untouchedImport(r),
-    tells: (r, set) => (started ? [live, all] : [all]).every((log) => { const was = log.get(r.id); return !!was && !was.deleted && sameContent(r.kind, overlay(was, set), r); }),
+    tells: (r, set) => {
+      const l = live.get(r.id), a = all.get(r.id), is = r as unknown as Fields, then = started ? is : minusUndone(r.id, l, a, is);
+      const gives = (was: Fields | undefined, f: Fields | undefined) => !!was && !was.deleted && !!f && sameContent(r.kind, overlay(was, set), f);
+      return gives(a, is) && (gives(l, then) || (!l && !then && !Object.keys(set).length));
+    },
   };
 }
 /** A change that says the whole record: a new one, or one written over a deleted one (plan.ts). */
