@@ -170,6 +170,33 @@ export function queryVariants(q: string): string[] {
   return [...out];
 }
 
+/** The words said are the whole of one of the food's names ("skyr", "cooked rice", "Arla Skyr"), not just a part of one. */
+export function isNamed(food: Food, said: string): boolean {
+  const { toks, fold } = field(searchQuery(said));
+  const e = entry(food);
+  return toks.length > 0 && ([...e.fields, ...e.words].some((f) => f.toks.length === toks.length && toks.every((t) => f.toks.some((x) => same(x, t))))
+    || (fold.length >= 6 && e.joined.includes(glue(fold))));
+}
+
+/**
+ * The food he named, not its words the other way round: a database name "Chocolate, milk" is milk chocolate (head word
+ * first, what kind after the comma), so "chocolate milk" (a drink: head word last) is never it (Codex round 43). Only
+ * names with a comma are read so; a name is turned round when his head word is only a qualifier there and its head word
+ * only a qualifier in his words.
+ */
+export function notTurned(asked: string, f: Food): boolean {
+  const said = tokens(asked.replace(/\d+(?:[.,]\d+)?\s*%/g, ' ')).filter((t) => /\p{L}/u.test(t));
+  if (said.length < 2) return true;
+  const head = said.at(-1)!, rest = said.slice(0, -1);
+  return [f.name, f.nameEn ?? ''].every((n) => {
+    const [first, ...after] = n.split(',');
+    if (!after.length) return true;
+    const own = tokens(first), qual = tokens(after.join(' '));
+    const its = own.at(-1);
+    return !(its && its !== head && !own.includes(head) && qual.includes(head) && rest.includes(its));
+  });
+}
+
 export interface Hit { food: Food; score: number }
 export interface SearchOptions {
   limit?: number;

@@ -5,16 +5,19 @@
  * - The brain: the conversation in chat.ts, shared with the phone app (send.ts: route → brains.ts → live checks with one
  *   retry → checked actions with Undo), calling Claude from the phone with the key the person pasted (claude-web.ts). The
  *   key is stored on this phone only. This file only draws it.
+ * - Web search (docs/coach/MODELS-AND-SEARCH.md §4, route B): on once a Brave Search key is added in Settings. Brave sends
+ *   no CORS headers, so the page reaches it through a small relay that only forwards (tools/search-relay/README.md).
  * - Thumbs: every answer can be rated; a thumbs-down keeps the whole turn and is exported as a file for the exam.
  */
 import { Engine } from '../engine/engine';
 import { deviceTz } from '../engine/time';
 import { dryRun, mapOld, readOldBackup, readOldLocal, runImport } from '../engine/importOld';
 import { keepWhenUseful } from '../engine/storage';
-import { coachChat, type Msg } from '../coach/chat';
+import { cardText, coachChat, tightCites, type Msg } from '../coach/chat';
 import { claudeAsk, looksLikeClaudeKey } from '../coach/claude-web';
 import { feedbackFile, feedbackName } from '../coach/feedback';
-import { CHAT_WORDS, dataCounts, fill, greeting } from '../coach/words';
+import { braveSearch, looksLikeBraveKey, publicLink, siteOf } from '../coach/search';
+import { CHAT_WORDS, dataCounts, fill, greeting, offerLabel } from '../coach/words';
 import { newId } from '../engine/util';
 
 // ── storage (a2: only, every read and write guarded) ──
@@ -22,7 +25,9 @@ const get = <T>(k: string, d: T): T => { try { const v = localStorage.getItem(k)
 const put = (k: string, v: unknown): boolean => { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { return false; /* full or blocked: the talk still works this session */ } };
 /** the language is shared with the app's own page, which keeps it as plain text ('da' / 'en'), not JSON */
 const langPick = (): string => { try { return localStorage.getItem('a2:lang') ?? ''; } catch { return ''; } };
-const K = { key: 'a2:coach.key', aven: 'a2:coach.aven' };
+const K = { key: 'a2:coach.key', aven: 'a2:coach.aven', brave: 'a2:coach.brave' };
+/** the relay that passes the page's searches on to Brave with the key from this phone (tools/search-relay/); stores nothing */
+const SEARCH_RELAY = 'https://aven-search.omaralawi1000.workers.dev';
 
 // ── words ──
 const T = {
@@ -33,6 +38,9 @@ const T = {
     avenGo: 'Copy my Aven data in', avenNone: "No old Aven data on this phone. Use a backup file in Settings, or just start talking.", skip: 'Not now',
     brought: 'Your Aven log is in.', upToDate: 'Up to date.', updated: 'updated {t}', menu: 'Settings',
     imported: 'Your Aven data is in.', importFailed: "Your Aven data couldn't be brought in. Nothing changed.", fileBad: "That file isn't an old Aven backup. Nothing changed.",
+    searching: 'Searching: {q}', searchingMore: 'Not clear yet, searching: {q}', webH: 'Web search', webOn: 'On · {n} searches this month', webOn1: 'On · 1 search this month', webOff: 'Add a Brave Search key to turn it on', add: 'Add',
+    braveT: 'Add your Brave Search key', braveP: "With it the Coach looks things up on the web when you ask, or when it plainly can't know. Only the search words go to Brave, never your data. The key stays on this phone.",
+    braveIn: 'BSA…', braveBad: "That doesn't look like a Brave Search key.", braveSet: 'Web search is on.',
   },
   da: {
     ...CHAT_WORDS.da, dataH: 'Dine Aven-data', refresh: 'Opdatér', fileH: 'Fra en backupfil',
@@ -41,6 +49,9 @@ const T = {
     avenGo: 'Kopiér mine Aven-data ind', avenNone: 'Ingen data fra gamle Aven på telefonen. Brug en backupfil under Indstillinger, eller begynd bare at skrive.', skip: 'Ikke nu',
     brought: 'Din Aven-log er hentet.', upToDate: 'Allerede opdateret.', updated: 'opdateret {t}', menu: 'Indstillinger',
     imported: 'Dine Aven-data er hentet.', importFailed: 'Dine Aven-data kunne ikke hentes ind. Intet er ændret.', fileBad: 'Filen er ikke en backup fra gamle Aven. Intet er ændret.',
+    searching: 'Søger: {q}', searchingMore: 'Ikke klart endnu, søger: {q}', webH: 'Websøgning', webOn: 'Slået til · {n} søgninger denne måned', webOn1: 'Slået til · 1 søgning denne måned', webOff: 'Tilføj en Brave Search-nøgle for at slå den til', add: 'Tilføj',
+    braveT: 'Tilføj din Brave Search-nøgle', braveP: 'Med den slår Coachen ting op på nettet, når du beder om det, eller når den tydeligvis ikke kan vide det. Kun søgeordene sendes til Brave, aldrig dine data. Nøglen bliver på telefonen.',
+    braveIn: 'BSA…', braveBad: 'Det ligner ikke en Brave Search-nøgle.', braveSet: 'Websøgning er slået til.',
   },
 };
 type Key = keyof typeof T.en;
@@ -72,7 +83,11 @@ const now = () => Date.now();
 const tz = () => deviceTz();
 const ask = claudeAsk(() => get<string>(K.key, ''), { lang: () => LANG });
 // pruned cards leave the page too, so no button on screen points at a message that is no longer kept (Codex, PR #144)
-const chat = coachChat({ engine: () => e, kept: { get, put }, ask, lang: () => LANG, tz, onPrune: (ids) => ids.forEach((id) => log.querySelector(`[data-id="${id}"]`)?.remove()) });
+const chat = coachChat({ engine: () => e, hasKey: () => !!get<string>(K.key, ''), kept: { get, put }, ask,
+  search: { searcher: braveSearch({ base: SEARCH_RELAY, key: () => get<string>(K.brave, '') }), on: () => !!get<string>(K.brave, '') },
+  // the food database loads only when a food question comes (it is large)
+  foods: async (name, f) => (await import('../food/for-coach')).lookupFoods(name, f),
+  lang: () => LANG, tz, onPrune: (ids) => ids.forEach((id) => log.querySelector(`[data-id="${id}"]`)?.remove()) });
 
 // ── the greeting: the time of day and their name, if the data has one ──
 function hello() {
@@ -105,7 +120,8 @@ async function bringAven(data: unknown = readOldLocal(), o: { auto?: boolean } =
 }
 
 // ── drawing ──
-function stripDid(text: string, did: number) { return did ? text.replace(/\n\n(?:Did in the app|Gjort i appen): [^\n]*$/, '') : text; }
+/** [3] in an answer: a small number that matches its source below */
+const cites = (html: string) => html.replace(/\[(\d{1,3})\]/g, '<sup class="cite">$1</sup>');
 function drawMe(m: Msg, anim = true) {
   const el = document.createElement('div');
   el.className = 'msg me'; el.textContent = m.text; el.dataset.id = m.id;
@@ -115,7 +131,7 @@ function drawMe(m: Msg, anim = true) {
 /** the answer's words, each in its own span with its place, so it can arrive word by word (whitespace kept as it is) */
 function words2(text: string) {
   let i = 0;
-  return text.split(/(\s+)/).map((p) => (/^\s*$/.test(p) ? esc(p) : `<span class="w" style="--i:${Math.min(i++, 50)}">${esc(p)}</span>`)).join('');
+  return text.split(/(\s+)/).map((p) => (/^\s*$/.test(p) ? esc(p) : `<span class="w" style="--i:${Math.min(i++, 50)}">${cites(esc(p))}</span>`)).join('');
 }
 const fresh = new Set<string>();
 function drawCo(m: Msg, anim = true) {
@@ -124,11 +140,12 @@ function drawCo(m: Msg, anim = true) {
   el.className = 'msg co'; el.dataset.id = m.id;
   const isFresh = fresh.delete(m.id);
   const did = a.did.map((d) => `<div class="did${d.undone ? ' undone' : ''}${d.fresh ? ' new' : ''}"><i>${ICON.check}</i><span>${esc(d.label)}</span></div>`).join('');
-  const src = (a.sources ?? []).map((s) => `<span class="src">${esc(s)}</span>`).join('');
-  el.innerHTML = `<div class="card"><div class="txt">${isFresh ? words2(stripDid(m.text, a.did.length)) : esc(stripDid(m.text, a.did.length))}</div>${did}${src}${a.more ? `<div class="more">${esc(a.more)}</div>` : ''}</div>
+  const src = (a.sources ?? []).map((s) => `<span class="src">${esc(s)}</span>`).join('')
+    + (a.web?.src ?? []).filter((s) => publicLink(s.url)).map((s) => `<a class="src web" href="${esc(s.url)}" target="_blank" rel="noopener noreferrer"><b>${s.n}</b>${esc(siteOf(s.url))}</a>`).join('');
+  el.innerHTML = `<div class="card"><div class="txt">${isFresh ? words2(cardText(m)) : cites(esc(cardText(m)))}</div>${did}${src}${a.more ? `<div class="more">${esc(a.more)}</div>` : ''}</div>
     <div class="tools">
       ${a.did.filter((d) => !d.undone).map((d) => `<button class="tbtn" data-undo="${esc(d.actionId)}">${t('undo')}</button>`).join('')}
-      ${a.offer && !a.offer.applied ? `<button class="tbtn solid" data-apply>${t('apply')}: ${esc(a.offer.label)}</button>` : ''}
+      ${a.offer && !a.offer.applied ? `<button class="tbtn solid" data-apply>${esc(offerLabel(a.offer.label, a.lang ?? LANG))}</button>` : ''}
       ${chat.canMore(m.id) ? `<button class="tbtn" data-more>${t('more')}</button>` : ''}
       <span class="th"><button class="thumb" data-thumb="up" aria-label="${t('good')}" aria-pressed="${a.thumb === 'up'}">${ICON.thumb}</button>
       <button class="thumb dn" data-thumb="down" aria-label="${t('bad')}" aria-pressed="${a.thumb === 'down'}">${ICON.thumb}</button></span>
@@ -146,6 +163,8 @@ function drawNote(html: string, id = newId('n')) {
   return el;
 }
 const redraw = (id: string) => { const m = chat.msgs.find((x) => x.id === id); if (m?.a) drawCo(m); };
+/** the message, and those whose line it took back or brought back */
+const redrawWith = (m: Msg) => { const back = m.a!.did.flatMap((d) => d.undoes ?? []); for (const x of chat.msgs) if (x.id === m.id || x.a?.did.some((d) => back.includes(d.actionId))) redraw(x.id); };
 
 // ── first run ──
 function welcome() {
@@ -167,6 +186,18 @@ function keyCard(after?: () => void) {
     if (after) { el.remove(); after(); } else welcome();
   });
 }
+/** the Brave Search key, like the Claude key: pasted once, kept on this phone, sent only (through the relay) to Brave */
+function braveCard() {
+  const el = drawNote(`<form class="setup"><h3>${t('braveT')}</h3><p>${t('braveP')}</p><input type="password" autocomplete="off" spellcheck="false" placeholder="${t('braveIn')}" aria-label="${t('webH')}"><p class="err" hidden></p><div><button class="tbtn solid">${t('save')}</button></div></form>`);
+  el.querySelector('.card')!.classList.remove('note');
+  const f = el.querySelector('form')!, inp = f.querySelector('input')!, err = f.querySelector<HTMLElement>('.err')!;
+  f.addEventListener('submit', (ev) => {
+    ev.preventDefault();
+    const k = inp.value.trim();
+    if (!looksLikeBraveKey(k)) { err.textContent = t('braveBad'); err.hidden = false; return; }
+    put(K.brave, k); inp.value = ''; paintSheet(); el.remove(); toast(t('braveSet'));
+  });
+}
 function avenCard() {
   const el = drawNote(`<div class="setup"><h3>${t('avenT')}</h3><p>${t('avenP')}</p><div><button class="tbtn solid" data-aven>${t('avenGo')}</button> <button class="tbtn" data-skip>${t('skip')}</button></div></div>`);
   el.querySelector('.card')!.classList.remove('note');
@@ -177,7 +208,7 @@ function avenCard() {
 // ── talking ──
 async function talkTo(text: string, again?: HTMLElement) {
   if (chat.busy) return;
-  if (!get<string>(K.key, '')) { keyCard(() => talkTo(text)); toBottom(); return; }
+  if (!get<string>(K.key, '') && !chat.canAnswerLocally(text)) { keyCard(() => talkTo(text)); toBottom(); return; }
   go.disabled = true;
   if (!chat.msgs.length) log.innerHTML = '';
   if (again) again.remove();
@@ -192,9 +223,36 @@ async function talkTo(text: string, again?: HTMLElement) {
     sm.textContent = t('bigWait'); sm.hidden = false; toBottom();
     still = window.setTimeout(() => { sm.style.opacity = '0'; setTimeout(() => { sm.textContent = t('stillWait'); sm.style.opacity = '1'; }, 300); }, 15000);
   };
-  const r = await chat.answer(text, onTier);
+  // the answer as it arrives: its own card under a new id, which the finished answer then takes over in place
+  const id = newId('c');
+  let live: HTMLElement | null = null, liveText = '', liveWords = 0;
+  const onSay = (said: string) => {
+    const say = tightCites(said);
+    if (!live) {
+      clearTimeout(still); wait.remove();
+      live = document.createElement('div'); live.className = 'msg co'; live.dataset.id = id;
+      live.innerHTML = '<div class="card"><div class="txt"></div></div>';
+      log.append(live); rise(live);
+    }
+    const box = live.querySelector<HTMLElement>('.txt')!;
+    if (!say.startsWith(liveText)) { box.innerHTML = cites(esc(say)); liveWords = say.split(/(\s+)/).length; liveText = say; return; }
+    const parts = say.split(/(\s+)/);
+    let i = 0;
+    box.insertAdjacentHTML('beforeend', parts.slice(liveWords).map((x) => (/^\s*$/.test(x) ? esc(x) : `<span class="w" style="--i:${Math.min(i++, 30)}">${cites(esc(x))}</span>`)).join(''));
+    liveWords = parts.length; liveText = say;
+    toBottom();
+  };
+  let searched = 0;
+  const onSearch = (q: string) => {
+    if (live) return;
+    const sm = wait.querySelector<HTMLElement>('small')!;
+    clearTimeout(still);
+    sm.textContent = t(searched++ ? 'searchingMore' : 'searching', { q }); sm.hidden = false; sm.style.opacity = '1'; toBottom();
+  };
+  const r = await chat.answer(text, onTier, { id, onSay, onSearch });
   clearTimeout(still);
   wait.remove();
+  if (!r.ok) (live as HTMLElement | null)?.remove();
   go.disabled = false;
   if (!r.ok) {
     const n = drawNote(`<span class="err">${esc(r.error)}</span> <button class="tbtn" data-retry>${t('retry')}</button>`);
@@ -202,7 +260,7 @@ async function talkTo(text: string, again?: HTMLElement) {
     toBottom();
     return;
   }
-  fresh.add(r.msg.id);
+  if (!live) fresh.add(r.msg.id);
   r.redraw.forEach(redraw); // the last answer's More button goes; an Apply accepted in words retires
   drawCo(r.msg); toBottom();
   if (r.msg.a!.did.length) dataLine();
@@ -219,11 +277,11 @@ log.addEventListener('click', async (ev) => {
   const a = m.a;
   if (b.dataset.undo) {
     const r = await chat.undoDetailed(m.id, b.dataset.undo);
-    if (r === 'undone') { toast(t('undone')); redraw(m.id); dataLine(); } else if (r !== 'none') toast(t(r === 'changed' ? 'undoChanged' : 'undoFailed'));
+    if (r === 'undone') { toast(t('undone')); redrawWith(m); dataLine(); } else if (r !== 'none') toast(t(r === 'changed' ? 'undoChanged' : 'undoFailed'));
     return;
   }
   if (b.hasAttribute('data-apply') && a.offer && !a.offer.applied) {
-    if (await chat.apply(m.id)) { redraw(m.id); dataLine(); } else toast(t('failedApply'));
+    if (await chat.apply(m.id)) { redrawWith(m); dataLine(); } else toast(t('failedApply'));
     return;
   }
   if (b.hasAttribute('data-more') && chat.canMore(m.id)) {
@@ -260,6 +318,9 @@ $('#bar').addEventListener('submit', (ev) => { ev.preventDefault(); const v = sa
 function paintSheet() {
   $('#keyS').textContent = get<string>(K.key, '') ? t('keySet') : t('keyNone');
   const s = chat.summary();
+  const web = !!get<string>(K.brave, '');
+  $('#webS').textContent = web ? (s.searches === 1 ? t('webOn1') : t('webOn', { n: s.searches })) : t('webOff');
+  $('#webB').textContent = web ? t('change') : t('add');
   const n = s.ratings.length;
   $('#fbS').textContent = n ? t('fbS', { n: n === 1 ? t('r1') : t('rN', { n }), d: s.down, x: s.unsent }) : t('fbNone');
   $<HTMLButtonElement>('#fbB').disabled = !n;
@@ -285,6 +346,7 @@ function closeSheet() {
 $('#menuB').addEventListener('click', openSheet);
 scrim.addEventListener('click', closeSheet);
 $('#keyB').addEventListener('click', () => { closeSheet(); keyCard(() => toast(t('keySet'))); toBottom(); });
+$('#webB').addEventListener('click', () => { closeSheet(); braveCard(); toBottom(); });
 $('#impB').addEventListener('click', async () => { const s = await bringAven(); toast(s ?? t('avenNone')); });
 $<HTMLInputElement>('#fileI').addEventListener('change', async (ev) => {
   const f = (ev.target as HTMLInputElement).files?.[0];

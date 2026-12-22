@@ -1,0 +1,9 @@
+# Cloudflare Worker for the Coach's search relay (README.md). Free plan: 100,000 requests a day.
+name = "aven-search"
+main = "worker.js"
+compatibility_date = "2026-12-01"
+workers_dev = true
+
+# no request logs: the search words stay between the phone, this relay and Brave
+[observability]
+enabled = false

@@ -57,6 +57,19 @@ describe('the home writes his real data', () => {
     expect(writeFor(cmd, f.e.allRecords(), t, TZ).ok).toBe(true);
   });
 
+  it('Push again the same day, added beside the one already done: Start starts that one', async () => {
+    const f = await day();
+    const t = at(2, 10);
+    await f.e.commit({ type: 't', label: 't', ops: [
+      { op: 'create', record: { id: 's', kind: 'session', name: 'Push', routineId: 'r-push', state: 'finished', startedAt: at(2, 7), endedAt: at(2, 8), pausedMs: 0, events: [] } as NewRecord },
+      { op: 'update', id: 'plan', set: { extras: [{ id: 'px1', date: '2026-11-02', routineId: 'r-push' }] } },
+    ] });
+    const ids = facts(f, t).sessions.filter((s) => s.id.startsWith('plan:2026-11-02')).map((s) => [s.id, !!s.done]);
+    expect(ids).toEqual([['plan:2026-11-02:r-push', true], ['plan:2026-11-02:r-push:px1', false]]);
+    const start = (sessionId: string) => writeFor({ kind: 'start', sessionId } as never, f.e.allRecords(), t, TZ);
+    expect([start(ids[0][0] as string), start(ids[1][0] as string).ok]).toEqual([{ ok: false, why: 'done' }, true]);
+  });
+
   it('a Start tapped while an Undo is still bringing a thrown-away workout back waits for it: never two workouts', async () => {
     const f = await day();
     const t = at(2, 10);

@@ -6,11 +6,13 @@
  * every step has Undo. Rules in plain words: docs/workout.md.
  */
 import { CATALOG_BY_ID } from './data/exercises';
-import type { AnyRecord, CustomExercise, Equipment, LogType, Plan, Routine, Session, SetDone, SetPlan, Slot, WorkSet } from './model';
+import type { AnyRecord, CustomExercise, Equipment, LogType, Routine, Session, SetDone, SetPlan, Slot, WorkSet } from './model';
 import type { NewRecord, Op } from './plan';
-import { weekdayOf } from './time';
 import { newId } from './util';
+import { baseId, routineFor } from './week';
 import { setsOf, startSession } from './workout';
+
+export { routineFor };
 
 // ── exercises ────────────────────────────────────────────
 
@@ -74,7 +76,8 @@ export interface Bests { kg: number; e1rm: number; reps: number; durationSec: nu
 export function bestsOf(sets: Pick<SetDone, 'kg' | 'reps' | 'durationSec' | 'distanceM'>[]): Bests {
   const b: Bests = { kg: 0, e1rm: 0, reps: 0, durationSec: 0, distanceM: 0 };
   for (const s of sets) {
-    if (s.kg && s.reps) { b.kg = Math.max(b.kg, s.kg); if (s.reps <= 12) b.e1rm = Math.max(b.e1rm, epley(s.kg, s.reps)); }
+    if (s.kg) b.kg = Math.max(b.kg, s.kg);
+    if (s.kg && s.reps && s.reps <= 12) b.e1rm = Math.max(b.e1rm, epley(s.kg, s.reps));
     if (s.reps) b.reps = Math.max(b.reps, s.reps);
     if (s.durationSec) b.durationSec = Math.max(b.durationSec, s.durationSec);
     if (s.distanceM) b.distanceM = Math.max(b.distanceM, s.distanceM);
@@ -93,12 +96,16 @@ export function newBest(logType: LogType, now: Omit<SetDone, 'at'>, prior: Omit<
   if (!prior.length) return null;
   if (logType === 'duration') { const b = Math.max(0, ...prior.map((p) => p.durationSec ?? 0)); return b > 0 && (now.durationSec ?? 0) > b ? { kind: 'duration', durationSec: now.durationSec } : null; }
   if (logType === 'distance') { const b = Math.max(0, ...prior.map((p) => p.distanceM ?? 0)); return b > 0 && (now.distanceM ?? 0) > b ? { kind: 'distance', distanceM: now.distanceM } : null; }
+  // a weight that isn't known is neither beaten nor a best
+  if (logType === 'weightReps') { if (now.kg === undefined) return null; prior = prior.filter((p) => p.kg !== undefined); }
   const w = now.kg ?? 0, r = now.reps ?? 0;
   if (!r) return null;
-  if (logType === 'assisted') { const most = Math.max(0, ...prior.map((p) => p.reps ?? 0)); return most > 0 && r > most ? { kind: 'reps', kg: w, reps: r } : null; }
+  if (logType === 'assisted') { const most = Math.max(0, ...prior.map((p) => p.reps ?? 0)); return most > 0 && r > most ? { kind: 'reps', ...(now.kg !== undefined ? { kg: w } : {}), reps: r } : null; }
   const atLeast = prior.filter((p) => (p.kg ?? 0) >= w - 1e-6 && p.reps);
   if (atLeast.length) return r > Math.max(...atLeast.map((p) => p.reps ?? 0)) ? { kind: 'reps', kg: w, reps: r } : null;
-  if (w > 0 && prior.some((p) => p.reps)) return { kind: 'kg', kg: w, reps: r };
+  // heavier was done before, reps not known: not the heaviest ever
+  if (prior.some((p) => (p.kg ?? 0) >= w - 1e-6)) return null;
+  if (w > 0 && prior.some((p) => p.reps || p.kg)) return { kind: 'kg', kg: w, reps: r };
   return null;
 }
 
@@ -118,6 +125,7 @@ export function gainOnLast(logType: LogType, now: Omit<SetDone, 'at'>, prev: Omi
   if (!prev) return null;
   if (logType === 'duration') return (now.durationSec ?? 0) > (prev.durationSec ?? Infinity) ? { durationSec: (now.durationSec ?? 0) - (prev.durationSec ?? 0) } : null;
   if (logType === 'distance') return (now.distanceM ?? 0) > (prev.distanceM ?? Infinity) ? { distanceM: (now.distanceM ?? 0) - (prev.distanceM ?? 0) } : null;
+  if ((logType === 'weightReps' || logType === 'assisted') && (now.kg === undefined || prev.kg === undefined)) return null;
   const w = now.kg ?? 0, r = now.reps ?? 0, pw = prev.kg ?? 0, pr = prev.reps ?? 0;
   if (!r || !pr) return null;
   if (logType === 'assisted') return w < pw - 1e-6 && r >= pr ? { kg: w - pw } : Math.abs(w - pw) < 1e-6 && r > pr ? { reps: r - pr } : null;
@@ -137,6 +145,11 @@ export interface Suggestion {
   sets: SetPlan[];
 }
 const fullEnough = (p: Performance) => { const done = p.sets.filter(countable).length; return done * 2 >= p.sets.filter((s) => s.type === 'working').length; };
+/** Does it say what was lifted, held or covered in the first working set? */
+const tells = (t: LogType, p: Performance) => {
+  const d = p.sets.find(countable)!.done!;
+  return t === 'duration' ? d.durationSec !== undefined : t === 'distance' ? d.distanceM !== undefined : d.reps !== undefined && ((t !== 'weightReps' && t !== 'assisted') || d.kg !== undefined);
+};
 const same = (a?: number, b?: number) => Math.abs((a ?? 0) - (b ?? 0)) < 1e-6;
 const round = (kg: number) => Math.round(kg * 1000) / 1000;
 
@@ -148,11 +161,14 @@ const round = (kg: number) => Math.round(kg * 1000) / 1000;
  * Other log types: one more rep, or the same time or distance.
  */
 export function suggest(x: ExerciseInfo, past: Performance[], range: { min: number; max: number }): Suggestion {
-  const ok = past.filter(fullEnough);
+  const enough = past.filter(fullEnough);
+  // one logged from memory without its numbers says nothing about today: the last one with numbers does
+  const told = enough.filter((p) => tells(x.logType, p));
+  const ok = told.length ? told : enough;
   const work = ok[0]?.sets.filter(countable).map((s) => s.done!) ?? [];
-  if (!work.length) return { kind: 'first', sets: [{ repMin: range.min, repMax: range.max }] };
-  if (x.logType === 'duration') return { kind: 'hold', sets: work.map((d) => ({ durationSec: d.durationSec })) };
-  if (x.logType === 'distance') return { kind: 'hold', sets: work.map((d) => ({ distanceM: d.distanceM })) };
+  if (!work.length || (!told.length && (x.logType === 'duration' || x.logType === 'distance'))) return { kind: 'first', sets: [{ repMin: range.min, repMax: range.max }] };
+  if (x.logType === 'duration') return { kind: 'hold', sets: work.map((d) => (d.durationSec === undefined ? {} : { durationSec: d.durationSec })) };
+  if (x.logType === 'distance') return { kind: 'hold', sets: work.map((d) => (d.distanceM === undefined ? {} : { distanceM: d.distanceM })) };
   if (x.logType !== 'weightReps') return { kind: 'add-reps', sets: work.map((d) => ({ reps: Math.max(1, (d.reps ?? 0) + 1), ...(d.kg !== undefined ? { kg: d.kg } : {}) })) };
   const r1 = work[0].reps ?? 0;
   if (r1 >= range.max) return { kind: 'add-weight', sets: work.map((d) => ({ reps: range.min, ...(d.kg !== undefined ? { kg: round(d.kg + incrementFor(x)) } : {}) })) };
@@ -163,30 +179,12 @@ export function suggest(x: ExerciseInfo, past: Performance[], range: { min: numb
     if (!s1 || !same(s1.kg, work[0].kg)) break;
     run.push(s1.reps ?? 0);
   }
-  if (run.length >= 4 && Math.max(run[0], run[1], run[2]) <= run[3]) return { kind: 'stalled', sets };
+  if (work[0].kg !== undefined && run.length >= 4 && Math.max(run[0], run[1], run[2]) <= run[3]) return { kind: 'stalled', sets };
   if (r1 < range.min) return { kind: 'hold', sets };
   return { kind: 'add-reps', sets };
 }
 
 // ── today's routine ──────────────────────────────────────
-
-/**
- * The routine planned for a day: a one-off move for that date, else nothing if the day was cleared, else the weekday's
- * routine (weekly) or the next in the rotation. Only routines that still exist count.
- */
-export function routineFor(records: AnyRecord[], day: string): Routine | null {
-  const routines = new Map(records.filter((r): r is Routine => r.kind === 'routine' && !r.deleted).map((r) => [r.id, r]));
-  const plan = records.find((r): r is Plan => r.kind === 'plan' && !r.deleted);
-  const oneOff = [...routines.values()].find((r) => r.oneOff === day);
-  if (oneOff) return oneOff;
-  if (!plan) return null;
-  const moved = plan.overrides.find((o) => o.date === day);
-  if (moved) return routines.get(moved.routineId) ?? null;
-  if (plan.cleared.includes(day)) return null;
-  if (plan.mode === 'weekly') { const id = plan.weekly[weekdayOf(day)]; return id ? routines.get(id) ?? null : null; }
-  const order = plan.rotation.order.filter((id) => routines.has(id));
-  return order.length ? routines.get(order[plan.rotation.pointer % order.length]) ?? null : null;
-}
 
 /** Routines to start from, most recently done first, then the rest by name. One-offs the Coach made are left out. */
 export function routineList(records: AnyRecord[]): Routine[] {
@@ -196,8 +194,10 @@ export function routineList(records: AnyRecord[]): Routine[] {
     .sort((a, b) => (last.get(b.id) ?? 0) - (last.get(a.id) ?? 0) || a.name.localeCompare(b.name));
 }
 
-/** The routine's last finished workout, if any: the one that started last (its day is workout.ts `sessionDay`). */
-export function lastDone(records: AnyRecord[], routineId: string): Session | undefined {
+/** The routine's last finished workout, if any: the one that started last (its day is workout.ts `sessionDay`). A one-day
+ *  copy answers for its routine. */
+export function lastDone(records: AnyRecord[], id: string): Session | undefined {
+  const routineId = records.find((r): r is Routine => r.kind === 'routine' && r.id === id)?.basedOn ?? id;
   let last: Session | undefined;
   const t = (s: Session) => s.startedAt ?? s.endedAt ?? s.at;
   for (const r of records) if (r.kind === 'session' && !r.deleted && r.state === 'finished' && r.routineId === routineId && (!last || t(r) > t(last))) last = r;
@@ -230,18 +230,22 @@ function plannedSets(x: ExerciseInfo, past: Performance[], warmups: number, work
   return sets;
 }
 
-/** A workout from a routine, every set aimed at today's suggestion. */
+/** What an older routine without a number of sets gets. */
+export const SETS = 3;
+
+/** A workout from a routine, every set aimed at today's suggestion. From a one-day copy it counts as the routine's own. */
 export function startRoutine(o: { routine: Routine; records: AnyRecord[]; now: number; day: string; restDefaultSec?: number }): { id: string; ops: Op[] } {
   const history = performancesByExercise(o.records, o.routine.items.map((it) => it.exerciseId));
   const slots = o.routine.items.map((it) => {
     const x = exerciseInfo(it.exerciseId, o.records);
-    const range = { min: it.repMin, max: Math.max(it.repMin, it.repMax) };
-    const sets = plannedSets(x, history.get(it.exerciseId) ?? [], it.warmupSets, Math.max(1, it.workingSets), range);
+    // an older routine may lack a number
+    const min = it.repMin ?? it.repMax ?? 8, range = { min, max: Math.max(min, it.repMax ?? 12) };
+    const sets = plannedSets(x, history.get(it.exerciseId) ?? [], it.warmupSets ?? 0, Math.max(1, it.workingSets ?? SETS), range);
     if (it.targetDurationSec) for (const s of sets) if (s.type === 'working') s.planned = { ...s.planned, durationSec: s.planned?.durationSec ?? it.targetDurationSec };
     if (it.targetDistanceM) for (const s of sets) if (s.type === 'working') s.planned = { ...s.planned, distanceM: s.planned?.distanceM ?? it.targetDistanceM };
     return { exerciseId: it.exerciseId, sets, restSec: it.restSec ?? o.restDefaultSec };
   });
-  return startSession({ now: o.now, day: o.day, name: o.routine.name, routineId: o.routine.id, slots });
+  return startSession({ now: o.now, day: o.day, name: o.routine.name, routineId: baseId(o.routine), slots });
 }
 
 /** An empty workout. */
@@ -399,6 +403,11 @@ export interface Summary {
  */
 export function summarize(records: AnyRecord[], sessionId: string, durationMs: number): Summary {
   const session = records.find((r) => r.id === sessionId) as Session;
+  // one logged afterwards is compared with what came before its own day, not with what he has done since
+  const endOf = (s: Session) => s.endedAt ?? (s.state === 'finished' ? s.startedAt ?? s.at : Number.MAX_SAFE_INTEGER);
+  const timed = (s: Session) => s.startedAt !== undefined || s.endedAt !== undefined;
+  // one with only a day comes before the days after it; within a day nobody knows
+  const earlier = (s: Session) => (timed(s) && timed(session) ? endOf(s) < endOf(session) : (s.day ?? '') < (session.day ?? ''));
   const groups = setsOf(records, sessionId);
   const exercises: Summary['exercises'] = [];
   const recs: Record_[] = [];
@@ -414,7 +423,7 @@ export function summarize(records: AnyRecord[], sessionId: string, durationMs: n
     const score = (d: SetDone) => (lt === 'duration' ? d.durationSec ?? 0 : lt === 'distance' ? d.distanceM ?? 0 : epley(d.kg ?? 0, d.reps ?? 0));
     const best = [...work].sort((a, b) => score(b.done!) - score(a.done!) || (b.done!.reps ?? 0) - (a.done!.reps ?? 0))[0]?.done;
     exercises.push({ exerciseId: g.slot.exerciseId, sets: done.length, ...(best ? { best: { kg: best.kg, reps: best.reps, durationSec: best.durationSec, distanceM: best.distanceM } } : {}) });
-    const prior = performances(records, g.slot.exerciseId, sessionId).flatMap((p) => p.sets.filter(countable).map((s) => s.done!));
+    const prior = performances(records, g.slot.exerciseId, sessionId).filter((p) => earlier(p.session)).flatMap((p) => p.sets.filter(countable).map((s) => s.done!));
     if (!prior.length || !work.length) continue;
     const before = bestsOf(prior);
     const x = exerciseInfo(g.slot.exerciseId, records);
@@ -437,17 +446,19 @@ export function summarize(records: AnyRecord[], sessionId: string, durationMs: n
   const shown = recs.filter((r) => !(r.kind === 'e1rm' && recs.some((k) => k.exerciseId === r.exerciseId && k.kind === 'kg')))
     .sort((a, b) => order.indexOf(a.kind) - order.indexOf(b.kind));
 
-  const end = session.endedAt ?? Number.MAX_SAFE_INTEGER;
-  const prior = records.filter((r): r is Session => r.kind === 'session' && !r.deleted && r.state === 'finished' && r.id !== sessionId && (r.endedAt ?? r.at) < end);
+  const prior = records.filter((r): r is Session => r.kind === 'session' && !r.deleted && r.state === 'finished' && r.id !== sessionId && earlier(r));
   const key = (s: Session) => (session.routineId ? s.routineId === session.routineId : s.name.trim().toLowerCase() === session.name.trim().toLowerCase());
-  const like = prior.filter(key).sort((a, b) => (b.endedAt ?? b.at) - (a.endedAt ?? a.at));
+  const like = prior.filter(key).sort((a, b) => endOf(b) - endOf(a));
+  // kilos can be compared only when both are known in full: a lift logged without its sets or weights isn't 0 kg
+  const whole = (id: string) => { const all = setsOf(records, id); return all.length > 0 && all.every((g) => g.sets.length > 0 && (exerciseInfo(g.slot.exerciseId, records).logType !== 'weightReps' || g.sets.every((s) => !s.done || (s.done.kg !== undefined && s.done.reps !== undefined)))); };
+  const known = whole(sessionId);
   const volOf = (id: string) => tally(records, id);
   let vsLast: Summary['vsLast'];
-  if (like.length) { const t = volOf(like[0].id); vsLast = { volumeKg: t.volumeKg, sets: t.done }; }
+  if (like.length && known && whole(like[0].id)) { const t = volOf(like[0].id); vsLast = { volumeKg: t.volumeKg, sets: t.done }; }
 
   let headline: Summary['headline'];
   if (shown.length) headline = { key: 'record', exerciseId: shown[0].exerciseId, kind: shown[0].kind };
-  else if (volumeKg > 0 && like.length >= 2 && like.every((s) => volumeKg > volOf(s.id).volumeKg)) headline = { key: 'biggest' };
+  else if (volumeKg > 0 && known && like.length >= 2 && like.every((s) => whole(s.id) && volumeKg > volOf(s.id).volumeKg)) headline = { key: 'biggest' };
   else if (vsLast && volumeKg - vsLast.volumeKg >= 1) headline = { key: 'more', moreKg: volumeKg - vsLast.volumeKg };
   else {
     const month = (session.day ?? '').slice(0, 7);

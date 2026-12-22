@@ -1,9 +1,9 @@
 // Online lookup and your usual foods (docs/food.md, stage 4). No real network: Open Food Facts is faked.
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { AnyRecord } from '../../src/engine/model';
 import { foodById } from '../../src/food/library';
 import { servingLabels } from '../../src/food/library';
-import { fromOff, lookupBarcode, offAlcohol, plausible, searchOnline, type Fetch } from '../../src/food/online';
+import { fromOff, lookupBarcode, offAlcohol, plausible, searchOnline, searchQuery, TIMEOUT_MS, type Fetch } from '../../src/food/online';
 import { foodRecord } from '../../src/food/log';
 import { boostFromLog, logOnlyFoods, usualFoods } from '../../src/food/recent';
 import { searchFoods } from '../../src/food/search';
@@ -14,6 +14,8 @@ const fake = (status: number, body: unknown): { f: Fetch; urls: string[] } => {
   const urls: string[] = [];
   return { urls, f: async (url) => { urls.push(url); return { status, json: async () => body }; } };
 };
+
+const asked = (url: string) => new URL(url).searchParams.get('q')!;
 
 describe('Open Food Facts', () => {
   it('reads a product: name, brand, per 100 g, salt as sodium, the pack serving', () => {
@@ -55,14 +57,62 @@ describe('Open Food Facts', () => {
   });
 
   it('searches Danish products first, then anywhere, and keeps under the rate limit', async () => {
-    const t = fake(200, { products: [nutella] });
+    const t = fake(200, { hits: [nutella] });
     const r = await searchOnline('nutella', { fetch: t.f, now: () => 0 });
     expect(r.foods.map((f) => f.name)).toEqual(['Nutella']);
-    expect(t.urls[0]).toContain('cc=dk');
-    const empty = fake(200, { products: [] });
+    expect(asked(t.urls[0])).toContain('countries:"en:denmark"');
+    expect(t.urls[0]).toContain('https://search.openfoodfacts.org/search?q=');
+    const empty = fake(200, { hits: [] });
     for (let i = 0; i < 4; i++) await searchOnline(`x${i}`, { fetch: empty.f, now: () => 1000 });
+    expect(asked(empty.urls[1])).not.toContain('countries');
     expect((await searchOnline('more', { fetch: empty.f, now: () => 2000 })).status).toBe('busy');
     expect((await searchOnline('later', { fetch: empty.f, now: () => 120_000 })).status).toBe('notFound');
+  });
+
+  it('reads a search hit: brand ids, a Danish name when the main one is missing', () => {
+    const hit = { code: '5705830615015', product_name: null, product_name_da: 'Skyr naturel', brands: ['xx:rema-1000', 'xx:R'], nutriments: { 'energy-kcal_100g': 65 } };
+    expect(fromOff(hit)).toMatchObject({ name: 'Skyr naturel', brand: 'Rema 1000' });
+    expect(fromOff({ ...hit, brands: ['xx:Løgismose'] })?.brand).toBe('Løgismose');
+    expect(fromOff({ ...hit, brands: null })?.brand).toBeUndefined();
+    expect(fromOff({ ...hit, product_name_da: 'Ben &amp; Jerry&#39;s', brands: ['xx:ben-jerry-s'] })).toMatchObject({ name: "Ben & Jerry's", brand: "Ben Jerry's" });
+  });
+
+  it('quotes what was typed, and tries each word and pair as the brand', () => {
+    expect(searchQuery('cheasy skyr')).toContain('(brands:("xx:cheasy" OR "xx:Cheasy") AND "skyr")');
+    expect(searchQuery('rema 1000 skyr')).toContain('"xx:rema-1000"');
+    // punctuation in a brand is a hyphen in its id
+    expect(searchQuery("Ben & Jerry's cookie dough")).toMatch(/"xx:ben-jerry-s"\) AND "cookie" AND "dough"/);
+    expect(searchQuery("m&m's peanut")).toContain('"xx:m-m-s"');
+    expect(searchQuery('kærgården')).toBe('(("kærgården") OR brands:("xx:kærgården" OR "xx:Kærgården"))');
+    // query syntax typed by accident stays inside the quotes
+    expect(searchQuery('cocio: (12%) AND "øl" \\ -')).toMatch(/^\(\("cocio:" AND "\(12%\)" AND "AND" AND "øl"\) OR /);
+    expect(searchQuery(' ?! - ')).toBeNull();
+    expect(searchQuery('æg')).not.toBeNull();
+  });
+
+  it('says plainly when name search is refused, answers nonsense, is offline or too slow', async () => {
+    let t = 10_000_000;
+    const ask = (f: Fetch, signal?: AbortSignal) => searchOnline('skyr', { fetch: f, now: () => (t += 61_000), ...(signal ? { signal } : {}) });
+    for (const s of [429, 500, 502, 503]) expect((await ask(fake(s, {}).f)).status).toBe('busy');
+    expect((await ask(fake(400, { errors: [] }).f)).status).toBe('failed');
+    expect((await ask(async () => ({ status: 200, json: async () => { throw new SyntaxError('<html>'); } }))).status).toBe('failed');
+    expect((await ask(async () => { throw new TypeError('Network request failed'); })).status).toBe('offline');
+    expect((await ask(fake(200, { hits: [], timed_out: true }).f)).status).toBe('busy');
+    const hang: Fetch = (_url, init) => new Promise((_done, fail) => init!.signal!.addEventListener('abort', () => fail(Object.assign(new Error('stopped'), { name: 'AbortError' }))));
+    const ctl = new AbortController();
+    const stopped = ask(hang, ctl.signal);
+    ctl.abort();
+    expect((await stopped).status).toBe('failed');
+    vi.useFakeTimers();
+    try {
+      const slow = ask(hang);
+      const code = lookupBarcode('5701234567890', { fetch: hang });
+      await vi.advanceTimersByTimeAsync(TIMEOUT_MS);
+      expect((await slow).status).toBe('failed');
+      expect((await code).status).toBe('failed');
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
 
