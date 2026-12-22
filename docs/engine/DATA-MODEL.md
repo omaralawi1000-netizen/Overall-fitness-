@@ -14,7 +14,7 @@ Whatever it is (a set, a meal, a memory card), a record has:
 | `v` | The schema version it was written with. |
 | `at` | When it happened, in milliseconds since 1970 (UTC). |
 | `tz` | The phone's time zone when it happened (`Europe/Copenhagen`). With `at` it gives the exact local time. |
-| `day` | The day it belongs to (`2026-11-02`), worked out with the person's day start when logged, or chosen by them ("log into yesterday"). Changing the day start later never moves old records. |
+| `day` | The day it belongs to (`2026-11-02`), worked out with the person's day start when logged, or chosen by them ("log into yesterday"). Changing the day start later never moves old records (only tonight's, §2). |
 | `source` | Who made it: `tap`, `voice`, `coach`, `import`, `watch` or `system`. |
 | `createdAt`, `updatedAt` | Bookkeeping times. |
 | `rev` | Goes up by one on every change. |
@@ -33,6 +33,10 @@ didn't record, reps not typed yet. Sums over unknowns say "at least". No code fi
 - `at` + `tz` is the truth; `day` is decided once, when the record is made.
 - **Day start.** The person sets when their day starts (0–6 o'clock). With a 04:00 start, a snack at 01:30 belongs to
   yesterday (ported from old Aven's `dates.ts`/`derive.ts`, now time-zone aware).
+- **Changing the day start** between midnight and the old or new start moves "today". What happened in those hours moves
+  with it (food, water, weight, a workout with its sets), so nothing vanishes from the screen or sits in the future. A
+  planned workout stays. A "day complete" mark follows its food only when none stays behind. Older days never move, and a
+  record without a `day` gets the one it was shown on. Nothing is added or removed, and Undo puts the days back.
 - **Logging into yesterday** the next morning sets `day` to yesterday and keeps `at` as the real time it was logged.
 - **Corrections recalculate.** Nothing stores a total that could go stale without saying so: day totals are computed from
   the records when asked; anything that is stored (a summary) lists its `builtFrom` and counts as stale when a source
@@ -139,7 +143,17 @@ real Undo).
 ### Settings
 **`settings`** (one record, `id: settings`): `language` (`en`, `da`), `dayStartHour` (0–6), `weekStart` (0 Sunday, 1
 Monday), display units (`kg`/`lb`, `km`/`mi`, `cm`/`in`), `restDefaultSec`, food targets (`kcal?`, `protein?`, …,
-`waterMl`). Keys for AI services are never in data, backups or logs: they live in their own storage key (`a2.keys`, later).
+`waterMl`), `name?`, and `body?` (`birthYear`, `sex`, `heightCm`, `goalWeightKg`; all optional). Keys for AI services are never in data, backups or logs: they live in their own storage key (`a2.keys`, later).
+
+Every setting is changed through one table, `src/engine/settings.ts` (`SETTINGS`: allowed values and labels), by
+`changeSetting` and `undoSetting`, so a settings screen and the Coach share the same rules. Units only change how a number
+is shown and typed; stored kg, m and cm never change. Undoing one unit or one target leaves the others alone.
+Not settings yet, added with the feature that reads them: bar and plates, keep screen on, effort scale, rest sound and
+vibration, meal names, quick water amounts, allowed notifications and quiet hours, reduced motion, a Coach spend limit.
+An exercise's own rest, weight step and notes are not settings: they need their own record.
+An old Aven import keeps a phone's existing settings record, so these facts come in only on a phone without one.
+Known limit: after a day-start change that moved tonight's entries, Undo of one of those entries' own logging says it
+was changed since (undo the setting first, or delete the entry).
 
 ## 4. Every change goes through one action log
 - An **action** is one thing the person (or the Coach, or an import) did: `{ id, at, tz, source, type, label, changes,

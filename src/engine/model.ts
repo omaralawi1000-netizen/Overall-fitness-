@@ -251,6 +251,8 @@ export interface Settings extends Envelope {
   restDefaultSec: number;
   targets: { kcal?: number; protein?: number; carbs?: number; fat?: number; fibre?: number; waterMl?: number };
   name?: string;
+  /** About the person, all optional. Stored in cm and kg, whatever the display units. */
+  body?: { birthYear?: number; sex?: 'male' | 'female'; heightCm?: number; goalWeightKg?: number };
 }
 
 export type AnyRecord = Session | Slot | WorkSet | CustomExercise | Activity | Routine | Plan | FoodLog | DayNote | Water | Bodyweight

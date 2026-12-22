@@ -132,7 +132,8 @@ export function checkRecord(r: unknown): string | null {
         (o.goal !== undefined && !validGoal(o.goal))) return 'bad memory note';
       break;
     case 'settings':
-      if (!dictionary(o.units) || !optional(o.units, ['weight', 'distance', 'length'], text) || !numbers(o.targets) || !number(o.dayStartHour) || !number(o.weekStart) || (o.name !== undefined && typeof o.name !== 'string')) return 'bad settings';
+      if ((o.body !== undefined && !(dictionary(o.body) && optional(o.body, ['birthYear', 'heightCm', 'goalWeightKg'], number) && optional(o.body, ['sex'], string))) ||
+        !dictionary(o.units) || !optional(o.units, ['weight', 'distance', 'length'], text) || !numbers(o.targets) || !number(o.dayStartHour) || !number(o.weekStart) || (o.name !== undefined && typeof o.name !== 'string')) return 'bad settings';
       break;
     case 'coachItem': if (!string(o.stage) || typeof o.text !== 'string' || (o.checkIn !== undefined && !validCheckIn(o.checkIn))) return 'bad coach item'; break;
     case 'water': if (!number(o.ml)) return 'bad water amount'; break;
@@ -249,11 +250,13 @@ export function planOps(ops: Op[], current: Map<string, Rec | undefined>, ctx: C
   return { changes: order.map((id) => byId.get(id)!), next };
 }
 
-/** Settings stores targets together. A change to one target only owns that key for verification and Undo. */
-export function changedTargetKeys(change: Change): string[] | undefined {
-  if (change.kind !== 'settings' || !change.before?.targets || !change.after.targets) return;
-  const before = change.before.targets as Record<string, number>;
-  const after = change.after.targets as Record<string, number>;
+/** Fields of Settings that hold several settings each: a change to one only owns that key, for verification and Undo. */
+const SHARED = ['targets', 'units', 'body'];
+export function changedKeys(change: Change, field: string): string[] | undefined {
+  // a field the record didn't have yet (`body`) reads as empty
+  if (change.kind !== 'settings' || !SHARED.includes(field) || !change.before || !(field in change.before) || !change.after[field]) return;
+  const before = (change.before[field] ?? {}) as Record<string, unknown>;
+  const after = change.after[field] as Record<string, unknown>;
   return [...new Set([...Object.keys(before), ...Object.keys(after)])].filter((key) => before[key] !== after[key]);
 }
 
@@ -290,23 +293,24 @@ export function planUndo(action: Action, current: Map<string, Rec | undefined>, 
       const fields = (ch.before ? Object.keys(ch.after) : [...new Set([...Object.keys(ch.after), ...Object.keys(cur), 'deleted'])])
         .filter((k) => !(ENGINE_FIELDS as readonly string[]).includes(k));
       for (const f of fields) {
-        const keys = f === 'targets' ? changedTargetKeys(ch) : undefined;
+        const keys = changedKeys(ch, f);
         if (keys) {
-          const saved = ch.after.targets as Record<string, number>;
-          const actual = cur.targets as Record<string, number>;
-          for (const key of keys) if (actual[key] !== saved[key]) mine.push({ id: ch.id, field: 'targets.' + key, expected: saved[key], actual: actual[key] });
+          const saved = ch.after[f] as Record<string, unknown>;
+          const actual = cur[f] as Record<string, unknown>;
+          for (const key of keys) if (actual[key] !== saved[key]) mine.push({ id: ch.id, field: `${f}.${key}`, expected: saved[key], actual: actual[key] });
         } else if (!deepEqual(cur[f] ?? null, ch.after[f] ?? null)) mine.push({ id: ch.id, field: f, expected: ch.after[f] ?? null, actual: cur[f] ?? null });
       }
     }
     if (mine.length) { conflicts.push(...mine); continue; }
     // engine bookkeeping (version, created time) is never put back by Undo: it describes the record, not the change
     const back = ch.before ? Object.fromEntries(Object.entries(ch.before).filter(([k]) => !(ENGINE_FIELDS as readonly string[]).includes(k))) : null;
-    const keys = changedTargetKeys(ch);
-    if (back && cur && keys) {
-      const prior = back.targets as Record<string, number>;
-      const targets = { ...(cur.targets as Record<string, number>) };
-      for (const key of keys) { if (key in prior) targets[key] = prior[key]; else delete targets[key]; }
-      back.targets = targets;
+    for (const field of back && cur ? SHARED : []) {
+      const keys = changedKeys(ch, field);
+      if (!keys) continue;
+      const prior = (back![field] ?? {}) as Record<string, unknown>;
+      const merged = { ...(cur![field] as Record<string, unknown>) };
+      for (const key of keys) { if (key in prior) merged[key] = prior[key]; else delete merged[key]; }
+      back![field] = merged;
     }
     if (back && !Object.keys(back).length) continue;
     ops.push(back ? { op: 'update', id: ch.id, set: back } : { op: 'delete', id: ch.id });

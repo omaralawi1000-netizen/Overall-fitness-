@@ -18,17 +18,15 @@ import { measure, scale } from '../food/log';
 import { fatFits, saidFat, searchFoods } from '../food/search';
 import type { Food } from '../food/types';
 import { routineOn } from './training-facts';
-import { changedTargetKeys, type NewRecord, type Op } from '../engine/plan';
+import { changedKeys, type NewRecord, type Op } from '../engine/plan';
+import { defaultSettings, TARGET_NAME, TARGET_RANGE, TARGET_UNIT, type TargetKey } from '../engine/settings';
 import { addDays, dayKeyAt, diffDays, isDayKey } from '../engine/time';
 import { CHECK_IN_WINDOW, dismissibleCheckIns, openCheckIns, quietId, quietPermission } from './check-in';
 import { checkedSetLog, type SetLog, type SetUndo } from './set-log';
 import { workoutFinish } from './short-workout';
 import { deepEqual, newId } from '../engine/util';
 
-export type TargetKey = 'kcal' | 'protein' | 'carbs' | 'fat' | 'fibre' | 'waterMl';
-const TARGET_UNIT: Record<TargetKey, string> = { kcal: 'kcal', protein: 'g', carbs: 'g', fat: 'g', fibre: 'g', waterMl: 'ml' };
-/** sane ranges; kcal below 1,200 is never set by the Coach (Answer Bar rule 12: very low intake gets care, not a plan) */
-const TARGET_RANGE: Record<TargetKey, [number, number]> = { kcal: [1200, 6000], protein: [20, 400], carbs: [20, 900], fat: [20, 300], fibre: [5, 100], waterMl: [500, 6000] };
+export type { TargetKey };
 const TOPICS: readonly MemoryTopic[] = ['about', 'goal', 'promise', 'preference', 'health', 'life'];
 
 export type Proposal =
@@ -114,9 +112,6 @@ export interface Did { actionId: string; label: string; undo: true; foodId?: str
 const isNum = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
 const str = (v: unknown, max: number) => typeof v === 'string' && v.trim().length >= 2 && v.trim().length <= max ? v.trim() : null;
 const fmtIn = (da: boolean) => (n: number) => n.toLocaleString(da ? 'da-DK' : 'en-GB');
-/** what a target is called in a label, in the person's language (a Danish reply never shows "remembered" or "3,000") */
-const TARGET_NAME: Record<TargetKey, [string, string]> = { kcal: ['kcal target', 'kaloriemål'], protein: ['protein target', 'proteinmål'], carbs: ['carbs target', 'kulhydratmål'], fat: ['fat target', 'fedtmål'], fibre: ['fibre target', 'fibermål'], waterMl: ['water target', 'vandmål'] };
-
 /** Turn whatever the AI sent into a typed proposal, or say what's wrong with it. Never guesses a missing value. */
 export function readProposal(raw: unknown): Proposal | { error: string } {
   if (!raw || typeof raw !== 'object') return { error: 'not an object' };
@@ -207,7 +202,7 @@ export function check(p: Proposal, mode: Mode, o: { records: AnyRecord[]; now: n
         ? [{ op: 'update', id: settings.id, set: {}, target: { key: p.key, before, value: p.value } }]
         : gone
           ? [{ op: 'update', id: gone.id, ifRev: gone.rev, set: { deleted: null, targets: { [p.key]: p.value } } }]
-          : [{ op: 'create', record: { id: 'settings', kind: 'settings', language: 'en', dayStartHour: 0, weekStart: 1, units: { weight: 'kg', distance: 'km', length: 'cm' }, restDefaultSec: 120, targets: { [p.key]: p.value } } as NewRecord }];
+          : [{ op: 'create', record: { id: 'settings', kind: 'settings', ...defaultSettings(), targets: { [p.key]: p.value } } as NewRecord }];
       return { ok: true, proposal: p, mode, preview: mode === 'proposal', label, ops, targetScope: { key: p.key, before: before ?? null } };
     }
     case 'undo_set_log': {
@@ -501,7 +496,7 @@ export async function savedReceipt(e: Engine, actionId: string): Promise<{ did: 
       return !!r && !r.deleted && Object.entries(ch.after.targets as Record<string, number>).every(([key, value]) => (r.targets as Record<string, number>)[key] === value);
     }
     return !!r && !!r.deleted === !!ch.after.deleted && Object.entries(ch.after).every(([k, v]) => {
-      const keys = k === 'targets' ? changedTargetKeys(ch) : undefined;
+      const keys = k === 'targets' ? changedKeys(ch, k) : undefined;
       return keys ? keys.every((key) => (r.targets as Settings['targets'])[key as TargetKey] === (v as Settings['targets'])[key as TargetKey]) : deepEqual(r[k] ?? null, v ?? null);
     });
   });
