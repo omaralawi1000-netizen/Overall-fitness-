@@ -4,7 +4,7 @@ import type { AnyRecord, FoodLog, Settings, WorkSet } from '../../src/engine/mod
 import type { NewRecord, Op } from '../../src/engine/plan';
 import { changeSetting, readSetting, SETTING_KEYS, undoSetting, type SettingKey } from '../../src/engine/settings';
 import { dayKeyAt, startOfWeek } from '../../src/engine/time';
-import { sessionDay } from '../../src/engine/workout';
+import { beginPlanned, sessionDay } from '../../src/engine/workout';
 import type { Session } from '../../src/engine/model';
 import { foodByDay } from '../../src/food/totals';
 import { clock, fresh, TZ } from './helpers';
@@ -141,6 +141,17 @@ describe('Undo after the field has gone', () => {
   });
 });
 
+describe('Undo after the settings record was deleted', () => {
+  it('is a conflict, and moves no meal', async () => {
+    const { e } = await fresh({ c: night() });
+    await put(e, food('late', '2026-11-03T00:40:00'));
+    const r = await set(e, 'dayStartHour', 4);
+    await put(e, { op: 'delete', id: 'settings' });
+    expect((await undoSetting(e, r.actionId)).status).toBe('conflict');
+    expect(e.get('late')!.day).toBe('2026-11-02');
+  });
+});
+
 describe('units never change what was lifted', () => {
   it('keeps every stored number exactly, there and back', async () => {
     const { e } = await fresh();
@@ -257,6 +268,20 @@ describe('moving the start of the day', () => {
     const days = () => ['old', 'tonight'].map((id) => sessionDay(e.get(id) as Session, settings(e)?.dayStartHour ?? 0));
     await set(e, 'dayStartHour', 4);
     expect(days()).toEqual(['2026-11-01', '2026-11-02']);
+  });
+
+  it('counts a planned workout on the day it was really begun', async () => {
+    const { e } = await fresh();
+    await put(e, { op: 'create', record: { id: 'p', kind: 'session', at: at('2026-12-13T12:00:00'), day: '2026-12-13', plannedDay: '2026-12-13', name: 'Legs', state: 'planned', events: [], pausedMs: 0 } as NewRecord });
+    const t = at('2026-12-14T01:30:00');
+    await put(e, ...beginPlanned(e.get('p') as Session, t, dayKeyAt(t, TZ, 0)));
+    expect(sessionDay(e.get('p') as Session, 0)).toBe('2026-12-14');
+  });
+
+  it('leaves a workout that has not started on the day it is planned for', async () => {
+    const { e } = await fresh();
+    await put(e, { op: 'create', record: { id: 'p', kind: 'session', at: at('2026-12-22T10:00:00'), day: '2026-12-24', plannedDay: '2026-12-24', name: 'Legs', state: 'planned', events: [], pausedMs: 0 } as NewRecord });
+    expect(sessionDay(e.get('p') as Session)).toBe('2026-12-24');
   });
 
   it('moves a workout started tonight even when it was made earlier', async () => {

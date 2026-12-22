@@ -148,7 +148,7 @@ export function toOps(line: JournalLine, records: AnyRecord[], o: { tz: string; 
     // A workout planned ahead in history becomes the running one: started now, with the sets the core started with.
     if (session?.state === 'planned') {
       const synced = syncSets(session, ef.sets ?? [], records);
-      return typeof synced === 'string' ? synced : [...beginPlanned(session, line.atWall), ...synced];
+      return typeof synced === 'string' ? synced : [...beginPlanned(session, line.atWall, dayKeyAt(line.atWall, o.tz, o.dayStartHour ?? 0)), ...synced];
     }
     if (session) return [];
     return startSession({ id: line.workoutId, now: line.atWall, day: dayKeyAt(line.atWall, o.tz, o.dayStartHour ?? 0), name: ef.title ?? 'Workout', ...(ef.routineId ? { routineId: ef.routineId } : {}), slots: slotsOf(ef.sets ?? []) }).ops;
