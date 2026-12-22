@@ -69,6 +69,12 @@ Asked whether design threads should keep using it, Omar said: "No, delete that."
 
 ## Entries
 
+### 22 Dec 2026, evening · Food: the moving version, no verdict yet
+Omar's words, 18:26: "I come home in about like hour and a half, 2 hours. So you can do whatever you want, whatever you think."
+- **Reading:** a free hand for the evening's work, not a yes to the look, the bowls or the glass (sent 17:26 to 17:50, still unanswered), and not a yes to an app build.
+- **Made with it:** the picked layout as a page you can touch, sent 19:23, updated 19:40. GPT Astra, blind: looks 8.8, clarity 8.2, motion 8.3. What it does, what was checked and what wasn't: `docs/food-screen.md`.
+- **Learned while making it:** at 360 × 708 the Log button lay behind the floating bars, and a tap there would have hit Coach. A picture at one phone size hides that. Try every screen at 360 × 708.
+
 ### 22 Dec 2026 · Food: "Your day in order" picked
 Three stills on a card. His pick, 14:52: "Damn, the A is very very good, but no, I can't but feel the numbers. It's very minimal, and I feel like no. Let's go with your day in order."
 - 15:04: "The food section is very not bad. I actually like it a lot. Maybe shift the large number a little more on top because there's a little more space, of course, in a good way. And of course, I will be able to scroll down, right, for more information ... But I'm very happy with the food section."

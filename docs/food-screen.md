@@ -1,7 +1,7 @@
 # The Food screen
 
-Started 22 Dec 2026, thread "Design the food section". **Picked by Omar on 22 Dec, 14:52: A, "Your day in order"**, as still pictures. Nothing
-moves yet and nothing is in the app: the moving version comes after his yes to the finished pictures, the app after another yes. The logic it
+Started 22 Dec 2026, thread "Design the food section". **Picked by Omar on 22 Dec, 14:52: A, "Your day in order"**, as still pictures. On 22 Dec at 18:26 Omar gave a free hand
+for the evening, so the **moving version** exists as a private page to try on the phone (below). No verdict yet, and nothing is in the app: that needs another yes. The logic it
 stands on is `docs/INVENTORY.md` (PR #196) and `src/food/` (PRs #154, #155). His words in full: `docs/taste-log.md`, 22 Dec.
 
 ## What he asked for (22 Dec, his words)
@@ -52,6 +52,19 @@ His words are in quotes. Everything else is Claude's decision, open to his no.
 - **Over the goal:** a full bar and "129 kcal over", no red, no scolding.
 - **Later, one tap away:** a tap on carbs or fat turns the figure on each meal into that one; Undo after every log (8 s); typing grams; one tap to yesterday.
 
+## The moving version (22 Dec, evening)
+Private page: https://claude.ai/artifact/9taR9UsELLYFJjKFiG6Lcr. Source: `aven2/food-moving-2026-12-22/` (README first). Made on the loved home's live place, all 13 places, day and night, rain and snow. All of it is Claude's proposal.
+- **Log:** the row you tapped becomes the meal in its place, the foods fall into its bowl one kind at a time, the big number rolls down behind the land, the three bars fill. Undo waits 8 seconds after every change and runs the same way back.
+- **Scroll:** the place and the number slide away into the slim header; it settles either at rest or fully up, never halfway.
+- **Open a meal:** the round picture grows into the big bowl; closing goes back the same way. Change an amount and the pieces in the bowl change with it.
+- **Add food:** one tap picks a food with the amount from last time, plus and minus change it before you log.
+- **The next action is always in reach.** On a short phone (360 × 708, 412 × 780) the usual meal's row would sit under the floating bars, so it waits just above them on its own glass and goes back to its place when you scroll there. After Log it stays 2.6 seconds so the bowl is seen, then the bar shows Undo. Every screen with floating bars should be tried at 360 × 708.
+- **After any log** the page returns to the top, so the number change is seen.
+- Not in it yet: typing to search, other days, voice, barcode, photo, Just calories, Eating out, My meals, notes, moving or copying a meal.
+- **Checked** in a browser at 412 × 892, 412 × 780, 384 × 832 and 360 × 708: log, undo, edit, tray, remove, with the sums read back. 360 × 640 works too, but breakfast needs a small scroll there. Reduced motion becomes fades. GPT Astra, blind, on films of it
+  before its faults were fixed: looks 8.8, clarity 8.2, motion 8.3. Two of its faults were left on purpose: the coming dinner stands in the list of eaten meals (it is pale and has a Log button), and Undo takes Add food's place for 8 seconds.
+- **Not checked:** any real phone. Smoothness, blur and touch feel are open.
+
 ## Rules for the numbers
 - Every food is rounded to a whole number first, then added, so all the sums on a screen can be checked by hand.
 - No comma in four digits ("1210"), a comma from 10,000. Limits say "max".
@@ -68,7 +81,7 @@ He asked (14:06): "I really like the bowls you've been doing ... But we can't do
 - Text on the glass over all 13 places, day and night: worst 4.5 to 1 (wanted 4.5). Colour bars: worst 2.9 (wanted 3).
 - Looked at by eye, English and Danish names. GPT Astra on the finished stills, before its faults were
   fixed: messy day 9, evening 8.5, opened meal 8.5, afternoon 8, morning 8, Add food 7.5, opened dinner 7, scrolled 7. Claude after the fixes: 8.8.
-- **Not checked:** phone text one size larger, anything on a real phone, motion.
+- **Not checked:** phone text one size larger, anything on a real phone.
 
 ## The three layouts he picked from
 | | On top | GPT, blind |
@@ -78,9 +91,9 @@ He asked (14:06): "I really like the bowls you've been doing ... But we can't do
 | **C, numbers first** | How am I doing? | 8.3 |
 
 ## Files
-Shared folder `aven2/food-day-2026-12-22/`: `day2/` (the finished pictures and what makes them, README first), `bowls/` (the bowl maker, coverage, photo ids),
+Shared folder `aven2/food-moving-2026-12-22/`: the moving version. `aven2/food-day-2026-12-22/`: `day2/` (the finished pictures and what makes them, README first), `bowls/` (the bowl maker, coverage, photo ids),
 `glass/`, `higher/`. The three layouts: `aven2/food-options-2026-12-22/`. The first idea, a glass that fills with the day: `aven2/food-bowl-2026-12-22/`.
-Before the moving version: the fixes in `aven2/shared-speed-2026-12-22/FIXES-22-DEC.md`.
+The moving version has the shared fixes from `aven2/shared-speed-2026-12-22/FIXES-22-DEC.md`.
 
 **Photo credits (Unsplash License):** chicken Natalia Gusakova; minced beef Tomoyo S; rice, oats and beans Łukasz Rawa; green beans I Baihaqi;
 potatoes Jossuha Théophile; broccoli Bozhin Karaivanov, Miles Peacock and
