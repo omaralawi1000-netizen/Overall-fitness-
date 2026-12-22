@@ -21,6 +21,7 @@ import { summarise, countKinds } from './backup';
 import { capped, nameList, nameRecord, partList } from './import-words';
 import { comparedTo, dayName, deletedBy, knownFrom, mergeOld, newestIn, noted, planned, sameContent, settingsLog, type Fields, type MergeContext, type SavedAt } from './mergeOld';
 import { dayMoves } from './settings';
+import { exerciseInfo } from './training';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 type Any = any;
@@ -602,6 +603,20 @@ function decide(stored: AnyRecord[], actions: Action[], m: Mapped, o: { revive: 
     if (x.clash) { if (x.kept.length) kept.push(...x.kept.map((t) => (single(r) ? t : `${nameRecord(mine, names)}: ${t}`))); else clashed.push(mine); }
     remember(r, x.set);
   }
+
+  // a new set goes on the day its workout has here; under an exercise that is another one here it has no place
+  const becomes = new Map(updates.map((u) => [u.r.id, { ...u.r, ...u.set } as AnyRecord]));
+  const out = new Map<string, AnyRecord[]>();
+  for (const [i, r] of [...added.entries()].reverse()) {
+    if (r.kind !== 'slot' && r.kind !== 'set') continue;
+    const day = (becomes.get(r.sessionId) ?? live(r.sessionId))?.day;
+    if (!adding.has(r.sessionId) && day && day !== r.day && r.day === theirs.get(r.sessionId)?.day) added[i] = { ...r, day };
+    const slot = r.kind === 'set' && !adding.has(r.slotId) ? becomes.get(r.slotId) ?? live(r.slotId) : undefined, is = r.kind === 'set' ? theirs.get(r.slotId) : undefined;
+    if (slot?.kind !== 'slot' || is?.kind !== 'slot' || slot.exerciseId === is.exerciseId || !wrong(slot, { exerciseId: is.exerciseId })) continue;
+    added.splice(i, 1); adding.delete(r.id);
+    if (!known.tells(r, {})) { remember(r); out.set(is.id, [...(out.get(is.id) ?? []), r]); }
+  }
+  for (const [id, rs] of out) { const s = theirs.get(id) as Slot; kept.push(`${nameRecord(s, names)}: ${rs.length} ${rs.length === 1 ? 'set' : 'sets'} of ${exerciseInfo(s.exerciseId, names).name} ${rs.length === 1 ? 'stays' : 'stay'} out, because your own sets are under ${exerciseInfo((live(id) as Slot).exerciseId, names).name} there`); }
 
   // gone from old Aven since the last import
   const now = new Map(stored.map((r) => [r.id, r]));

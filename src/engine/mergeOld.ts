@@ -330,7 +330,8 @@ export function settingsLog(actions: Action[]): { chosen: Map<string, number>; d
         else { chosen.set(k, a.at); dated.set(k, a.at); }
       }
     }
-    // a restore brings along what was picked on the phone the file is from
+    // a restore brings along what was picked on the phone the file is from, and when the rest last changed there
+    if (restored || a.type === CHECKED) for (const [k, at] of Object.entries(a.dated ?? {})) dated.set(k, at);
     if (restored || a.type === CHECKED) for (const [k, at] of Object.entries(a.picked ?? {})) { chosen.set(k, at); dated.set(k, at); }
   }
   return { chosen, dated };
@@ -383,7 +384,7 @@ export function settingsBase(mine: Settings, file: Settings, base: { mine?: Fiel
 
 // ── the plan ──────────────────────────────────────────────
 
-const WEEKDAY = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+export const WEEKDAY = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 const MONTH = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 export const dayName = (day: string) => `${Number(day.slice(8))} ${MONTH[Number(day.slice(5, 7)) - 1]}`;
 type Week = Pick<Plan, 'mode' | 'weekly' | 'rotation' | 'overrides' | 'cleared' | 'activities'>;
