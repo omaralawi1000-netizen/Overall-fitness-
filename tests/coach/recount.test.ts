@@ -75,9 +75,9 @@ it('a food, a glass and a new target count as well', async () => {
 });
 it('nothing left: the sentence goes, the rest stays', async () => {
   const p = await person();
-  const feast: Do = { how: 'do', name: 'log_food', food: 'blinis', amount: 40, unit: 'piece', kcal: 2700, protein: 180 };
+  const feast: Do = { how: 'do', name: 'log_food', food: 'blinis', amount: 4, unit: 'piece', kcal: 2100, protein: 180 };
   await p.tell('I ate 375 g moussaka', 'Good.', [moussaka]);
-  const text = await p.tell('I ate 40 blinis', 'Big one. You have 2,000 kcal left. Sleep well tonight.', [feast]);
+  const text = await p.tell('I ate 4 blinis', 'Big one. You have 2,000 kcal left. Sleep well tonight.', [feast]);
   expect(text).toMatch(/Big one\. Sleep well tonight\./);
   expect(text).not.toMatch(/left/);
 });
