@@ -1,5 +1,21 @@
 # Concepts (Checkpoint 2, step 8)
 
+## Set H: the pages behind the Health widgets (22 Dec 2026)
+
+Omar's ask, 22 Dec 21:06: keep the wallpaper on those pages or not ("a lot of wasted space", but "really, it looks good"), swipe up for more, and what Health still needs. Codex and Antigravity each worked alone at extra high on the first pages, then both attacked the five new ones with each other's and Claude's points beside them, names hidden. **Proposals only: nothing here is approved by Omar.** What was drawn and chosen: the branch of "Design the health section".
+
+- **No agreement on the wallpaper:** Codex the strip of about 140 points, Antigravity none (8 of 10 sure), Claude the strip. It goes away on the first swipe in any case. Neither wants the big place back, and both prefer the dark number in the page. Omar decides.
+- **Both agree, less on each page:** no floating bar on any of the five (Food keeps its own, because food is logged all day); the number stays in the header after swiping up; each thing is said once.
+- **First under the message:** Sleep, when you slept, then the stages (it also works on a morning without a night). Cardio, the wrestling sessions (Codex, Claude) or week by week (Antigravity), never the big grey lifting bars. Heart and Weight are right.
+- **Out as filler:** the row with kilos down, kilos to go and weeks; "A usual day" and weekdays against weekends in Steps; the fitness level while there are no runs (his kind of watch makes it from a run of about ten minutes); sleep against lifts while there is no difference.
+- **A small difference is words, not two bars:** "35 minutes longer", with the number of nights on each side.
+- **Heart rate in wrestling is only there if the watch is on the wrist.** Easy, moderate and hard show only then, low on the page. Without it: minutes and how hard it felt. Open question for Omar.
+- **Still missing:** each page on an ordinary morning without a night (last recorded night with its date, and a way to type one in); a mark for sick, sore or away in the calendar's day.
+- **Numbers must fit across screens:** lifts next to weight are the same sets as in Train, and "last 7 days" means the same in both.
+- **They disagree on:** food next to weight, one line (Antigravity) or behind a tap (Codex); sleep stages behind a tap (Antigravity) or under the week (Codex, Claude).
+- **Dropped:** a place of 190 to 216 points with a tall number (all three, before seeing the strip); an "Ask Coach about this" row (Antigravity), the button is always there; cropped bars (Antigravity).
+- Scores: Codex Weight 8.7, Sleep and Heart 8, Steps 7.3, Cardio 6.3; Antigravity Sleep and Weight 7.8, Heart 7.5, Cardio 6.8, Steps 6.5.
+
 ## Set G: the Train screen, polished (22 Dec 2026)
 
 Omar's ask, 22 Dec, on the fuller Train ("a step in the right direction, but it needs a lot of polish"): ask Codex and Antigravity too. Each worked alone at extra high on the pictures, Food and his words, then both attacked all points and the Train thread's nine positions with names hidden, and later looked once more at the new version. **Proposals only: nothing here is approved by Omar.** What was drawn and chosen: `docs/train-screen.md` on the branch of "Design the train section".
