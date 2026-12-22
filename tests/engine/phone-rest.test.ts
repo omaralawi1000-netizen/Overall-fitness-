@@ -84,6 +84,16 @@ describe('what the phone is told about the rest', () => {
     expect(Math.abs(w.told()!.endsAt - now - 90_000)).toBeLessThan(1_000);
   });
 
+  it('paused after it was over, resuming does not say it again', async () => {
+    const w = await workout();
+    await w.tick(0);
+    w.c.tick(125_000);
+    await w.go(pauseSession(w.s(), w.c.now()));
+    w.c.tick(60_000);
+    await w.go(resumeSession(w.s(), w.c.now()));
+    expect(w.told()).toBeNull();
+  });
+
   it('a changed rest length for later sets leaves the running one alone', async () => {
     const w = await workout();
     await w.tick(0);

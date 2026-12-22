@@ -24,6 +24,8 @@ export function runningRest(records: AnyRecord[]): RunningRest | null {
   const session = openDrafts(records).sort((a, b) => (b.startedAt ?? 0) - (a.startedAt ?? 0))[0];
   const rest = session?.rest;
   if (!rest || session.state === 'paused' || rest.pausedLeftMs !== undefined) return null;
+  // paused once it was over: resuming puts its end at that very moment, and it has been said already
+  if (session.events.some((x) => x.type === 'resume' && x.at === rest.endsAt)) return null;
   return {
     id: `${session.id}/${rest.afterSetId ?? ''}/${rest.startedAt}`,
     endsAt: Math.round(rest.endsAt),

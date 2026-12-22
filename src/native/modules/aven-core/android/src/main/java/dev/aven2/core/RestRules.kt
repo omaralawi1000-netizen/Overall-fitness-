@@ -48,8 +48,9 @@ object RestRules {
     }
     // the running rest, moved (−15 may end it), is never lost on the way here; any other that was over well before the app
     // told of it was seen on the screen, and is never a late surprise
-    val moved = running(saved) && saved!!.getString("id") == asked.getString("id")
-    return due(phase(asked, "running"), now, if (moved) LATE_MS else ON_THE_WAY_MS)
+    val same = saved != null && saved.getString("id") == asked.getString("id")
+    if (same && !running(saved) && asked.getLong("endsAt") <= now) return Step(phase(asked, "over"), Act.QUIET) // −15 twice
+    return due(phase(asked, "running"), now, if (same) LATE_MS else ON_THE_WAY_MS)
   }
 
   /** Its alarm or timer went off, or a way back in found it: is it over, and is that still worth a sound? */
