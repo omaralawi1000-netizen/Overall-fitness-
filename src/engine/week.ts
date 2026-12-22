@@ -260,7 +260,9 @@ function dayOf(l: Look, day: string, today: string, plan = l.plan): DayPlan {
   for (const i of lifts) take(i, began.find((s) => free(s) && (s.routineId === i.routine!.id || s.routineId === baseId(i.routine!))), (s) => (s.state === 'active' || s.state === 'paused' ? 'now' : 'done'));
   for (const i of lifts) if (i.state === 'planned') take(i, began.find(free), () => 'instead');
   const tick = (i: PlannedItem, a: Activity | undefined) => { if (a && i.state === 'planned' && sports.includes(a)) { sports.splice(sports.indexOf(a), 1); i.state = 'done'; i.by = a.id; } };
-  for (const i of items) if (i.sport) tick(i, sports.find((a) => a.type === i.sport && a.plannedAs === occurrenceId(i)));
+  // the week's own practice is the same one when a change to the week set it down as today's extra
+  const picked = (i: PlannedItem, a: Activity) => a.type === i.sport && !!a.plannedAs && (a.plannedAs === occurrenceId(i) || (i.from === 'week' && a.plannedAs === occurrenceId({ ...i, key: `sport:${i.sport}` })));
+  for (const i of items) if (i.sport) tick(i, sports.find((a) => picked(i, a)));
   // of two runs on one day they didn't pick from, the one nearest in time to the one that was done
   const into = (h: number, min: number) => ((h - l.dayStart + 24) % 24) * 60 + min;
   const minutes = (a: Activity) => { const c = wallClock(a.startAt!, a.tz); return into(c.h, c.min); };

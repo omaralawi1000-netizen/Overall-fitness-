@@ -51,9 +51,12 @@ const OLD_FIRST = /^(?:not|ikke)\s+[^,;.]{1,40}?(?:,\s*(?:but|men|it was|det var
 /** one more, not another amount for the same one */
 const MORE = new RegExp(String.raw`(?<![\p{L}\p{N}])(?:more|another|extra|also|too|as well|plus|again|mere|endnu|også|ekstra|oveni|igen|en til|et til)${E}`, 'iu');
 
+/** "-250 ml" is no amount anyone had: never read as 250 */
+const MINUS = /(?<!\S)[-−–]\d/u;
+
 /** What is left of a correction once "no", "it was" and "not 500" are gone; undefined when the message corrects nothing. */
 function corrected(text: string): { body: string; strong: boolean; not?: string } | undefined {
-  if (/\?/u.test(text) || MORE.test(text) || ADVICE.test(text) || saysNotTo(text)) return;
+  if (/\?/u.test(text) || MORE.test(text) || ADVICE.test(text) || saysNotTo(text) || MINUS.test(text)) return;
   const strong = STRONG.test(text) || NOT_OLD.test(text) || OLD_FIRST.test(text) || STRONG_TAIL.test(text);
   if (!strong && !SOFT.test(text)) return;
   const body = text.replace(LEAD, '').replace(OLD_FIRST, '').replace(LEAD, '').replace(TAIL, '').replace(NOT_OLD, '')
@@ -230,7 +233,7 @@ const isFix = (p: Proposal): p is Extract<Proposal, { name: 'fix_log' | 'fix_foo
 const changes = (p: Proposal): string | undefined => p.name === 'fix_log' ? p.entryId : p.name === 'fix_food' ? p.foodId : p.name === 'log_food' ? p.replaces : undefined;
 
 /** he tells the app something: not a question, not a what-if, not a "don't" */
-const told = (text: string) => !/\?/u.test(text) && !ADVICE.test(text) && !saysNotTo(text);
+const told = (text: string) => !/\?/u.test(text) && !ADVICE.test(text) && !saysNotTo(text) && !MINUS.test(text);
 /** words about something already logged: "it was only 150 g", "the water I logged was really 250", "ret vandet til 250" */
 const ABOUT_OLD = new RegExp(String.raw`(?<![\p{L}\p{N}])(?:was|were|logged|really|actually|only|should|change|set|update|fix|correct|make|wrong|not|no|instead|var|loggede|logget|egentlig|faktisk|kun|skulle|ret|ændr|sæt|opdater|lav|forkert|ikke|nej)${E}`, 'iu');
 /** every amount in his words, spoken numbers and volumes in ml included */

@@ -120,17 +120,6 @@ describe('move a planned day in words', () => {
     expect((await say('undo')).did).toHaveLength(1);
     expect(on(TODAY)).toEqual(['Pull']);
   });
-  it('an old button never moves the workout that came next in line since', async () => {
-    const { e, say } = await week();
-    await e.commit({ type: 't', label: 't', source: 'system', ops: [{ op: 'update', id: 'plan', set: { mode: 'rotation', rotation: { order: ['Push A', 'Pull', 'Legs'], pointer: 0, perWeek: 7 }, activities: {}, overrides: [{ date: WED, routineId: 'Legs' }] } }] });
-    const r = await say('move today’s workout to tomorrow');
-    expect(r.offers[0]?.proposal, r.text).toMatchObject({ name: 'move_planned', clash: 'swap' });
-    await e.commit({ type: 't', label: 't', source: 'system', ops: [{ op: 'update', id: 'plan', set: { rotation: { order: ['Push A', 'Pull', 'Legs'], pointer: 1, perWeek: 7 } } }] });
-    const was = e.all('plan')[0];
-    expect((await say('yes')).did).toEqual([]);
-    expect(e.all('plan')[0]).toEqual(was);
-  });
-
   it.each(['by the phone', 'by the Coach'])('a version made for one day goes along and can still be put back, moved %s (Codex, PR #199)', async (by) => {
     const { e, c, say, on } = await week();
     c.set(Date.parse(`${WED}T10:00:00+01:00`));
@@ -147,6 +136,17 @@ describe('move a planned day in words', () => {
     const back = resetDay(e.allRecords(), { today: WED, id: e.all('routine').find((x) => x.basedOn === 'Pull')!.id });
     expect(back.ok, JSON.stringify(back)).toBe(true);
   });
+  it('an old button never moves the workout that came next in line since', async () => {
+    const { e, say } = await week();
+    await e.commit({ type: 't', label: 't', source: 'system', ops: [{ op: 'update', id: 'plan', set: { mode: 'rotation', rotation: { order: ['Push A', 'Pull', 'Legs'], pointer: 0, perWeek: 7 }, activities: {}, overrides: [{ date: WED, routineId: 'Legs' }] } }] });
+    const r = await say('move today’s workout to tomorrow');
+    expect(r.offers[0]?.proposal, r.text).toMatchObject({ name: 'move_planned', clash: 'swap' });
+    await e.commit({ type: 't', label: 't', source: 'system', ops: [{ op: 'update', id: 'plan', set: { rotation: { order: ['Push A', 'Pull', 'Legs'], pointer: 1, perWeek: 7 } } }] });
+    const was = e.all('plan')[0];
+    expect((await say('yes')).did).toEqual([]);
+    expect(e.all('plan')[0]).toEqual(was);
+  });
+
   it('asks before two workouts trade days', async () => {
     const { say, on, all } = await week();
     const before = all();
