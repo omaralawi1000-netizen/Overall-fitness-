@@ -136,8 +136,8 @@ describe('which file is newer', () => {
     const { said } = await bring(e, edited(small(2222)), DAY2);
     expect(settings(e).targets.kcal).not.toBe(2222);
     expect(said).toMatch(/started over/);
-    expect(said).toMatch(/Kept yours: .*\(old Aven says 2222 kcal\)/);
-    expect(said).toMatch(/Kept yours: your week/);
+    // one line, however much a fresh old Aven has different
+    expect(said.split('\n').filter((l) => /^Kept yours|^Different in old Aven/.test(l))).toEqual(['Different in old Aven now, but kept as it is here: Kcal target, your week.']);
     expect((await bring(e, edited(small(2222)), DAY2)).plan.writes).toBe(0);
     // changed there again: which of the two they go by can't be told, so it is said again and never silent
     expect((await bring(e, edited(small(2300)), DAY3)).said).toMatch(/Kept yours: .*\(old Aven says 2300 kcal\)/);

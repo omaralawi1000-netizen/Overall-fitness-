@@ -353,6 +353,9 @@ export function settingsLog(actions: Action[]): { chosen: Map<string, number>; d
   return { chosen, dated };
 }
 
+/** The names of the settings that aren't the same in the two. */
+export const settingsApart = (a: Settings, b: Settings, c: Named): string[] => { const x = flat(a), y = flat(b); return [...new Set([...Object.keys(x), ...Object.keys(y)])].filter((k) => !deepEqual(x[k], y[k])).map((k) => settingLabel(k, c)); };
+
 function mergeSettings(base: Fields | undefined, mine: Settings, old: Settings, c: MergeContext): Merged {
   // settings made here before old Aven ever came in: only what the person really picked counts as theirs. Ones that came
   // from it, with what it said then not known: whatever differs is theirs
