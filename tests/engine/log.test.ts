@@ -248,8 +248,18 @@ describe('sport', () => {
     expect(addToActivity(ctx(e, NOW), 'w1', { note: 'no pain\npain' })).toEqual({ ok: false, why: 'same' });
     // what the typed one already said comes along, not only what is said now
     const mine = await save(e, logActivity(ctx(e, NOW), { type: 'wrestling', intensity: 2, minutes: 25, note: 'left knee sore' }));
-    await save(e, addToActivity(ctx(e, NOW), 'w1', { rounds: 5 }, mine.id));
-    expect(get<Activity>(e, 'w1')).toMatchObject({ intensity: 2, rounds: 5, durationSec: 1500, note: 'no pain\npain\nleft knee sore' });
+    await save(e, addToActivity(ctx(e, NOW), 'w1', { rounds: 5, note: 'cut short' }, mine.id));
+    expect(get<Activity>(e, 'w1')).toMatchObject({ intensity: 2, rounds: 5, durationSec: 1500, note: 'no pain\npain\nleft knee sore\ncut short' });
+  });
+  it('the time he typed goes to a watch record that has none, and a move has to fit the day', async () => {
+    const { e } = await at();
+    await e.commit({ type: 't', label: 't', ops: [{ op: 'create', record: watch({ startAt: undefined, durationSec: 3600 }) }] });
+    const mine = await save(e, logActivity(ctx(e, NOW), { type: 'wrestling', when: { start: { h: 7, min: 15 } } }));
+    await save(e, addToActivity(ctx(e, NOW), 'w1', {}, mine.id));
+    expect(get<Activity>(e, 'w1')).toMatchObject({ startAt: ms('2026-12-21T07:15:00+01:00'), durationSec: 3600 });
+    const night = ms('2026-12-22T00:20:00+01:00');
+    const old = await save(e, logActivity(ctx(e, NOW), { type: 'wrestling', minutes: 90, when: { day: '2026-12-20' } }));
+    expect(fixActivity(ctx(e, night), old.id, { when: { day: '2026-12-22' } })).toEqual({ ok: false, why: 'future' });
   });
   it('one tap logs the practice the home shows', async () => {
     const { e } = await at();

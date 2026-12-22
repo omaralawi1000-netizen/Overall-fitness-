@@ -264,6 +264,7 @@ describe('fixing a finished workout', () => {
       expect(get(e, 's')).toMatchObject({ durationSec: 3600, day: '2026-12-20', events: [] });
       expect(get(e, 's').startedAt).toBeUndefined();
       expect(sessionDay(get(e, 's'))).toBe('2026-12-20');
+      expect(done(e, 'b1').at).toBe(t0 + 10 * MIN); // he did tick it then
     });
     await andBack(e, fixWorkout(ctx(e), 's', { name: ' Push A ', note: 'felt heavy' }), () => expect(get(e, 's')).toMatchObject({ name: 'Push A', note: 'felt heavy', endedAt: t0 + 60 * MIN }));
     expect(fixWorkout(ctx(e), 's', { name: ' ' })).toMatchObject({ why: 'empty' });
@@ -289,7 +290,11 @@ describe('fixing a finished workout', () => {
     const { e } = await at();
     const t0 = ms('2026-12-20T16:00:00+01:00');
     await run(e, startSession({ now: t0, day: '2026-12-20', name: 'Push', id: 's' }).ops);
-    expect(finishWorkout(ctx(e), 's', 'lastSet')).toEqual({ ok: false, why: 'empty' });
+    expect(finishWorkout(ctx(e), 's', { end: 'lastSet' })).toEqual({ ok: false, why: 'empty' });
+    await andBack(e, finishWorkout(ctx(e), 's', { minutes: 45 }), () => {
+      expect(get(e, 's')).toMatchObject({ state: 'finished', endedAt: t0 + 45 * MIN });
+      expect(get(e, 's').events.map((x) => x.type)).toEqual(['start', 'finish']);
+    });
     await run(e, finishSession(get(e, 's'), t0 + 930 * MIN));
     await save(e, addExerciseTo(ctx(e), 's', { exerciseId: 'bench-press', sets: bench3 }));
     expect(fixWorkout(ctx(e), 's', { end: 'lastSet' })).toEqual({ ok: false, why: 'empty' });
@@ -355,6 +360,15 @@ const old = await save(e, logWorkout(ctx(e), { when: { day: '2026-12-15' }, exer
     const [kg, reps] = [fixSet(ctx(e), 'b1', { kg: 85 }), fixSet(ctx(e), 'b1', { reps: 9 })];
     await save(e, kg); if (reps.ok) await e.commit(reps.action).catch(() => undefined);
     expect(done(e, 'b1')).toMatchObject({ kg: 85, reps: 8 });
+  });
+  it('a paused one can be finished with the length he says', async () => {
+    const { e } = await at();
+    const t0 = await lifted(e);
+    await run(e, pauseSession(get(e, 's'), t0 + 22 * MIN));
+    await save(e, finishWorkout(ctx(e), 's', { minutes: 40 }));
+    expect(get(e, 's')).toMatchObject({ state: 'finished', endedAt: t0 + 40 * MIN, pausedMs: 0 });
+    for (const k of ['pausedAt', 'rest'] as const) expect(get(e, 's')[k]).toBeUndefined();
+    expect(trainedSec(get(e, 's'))).toBe(2400);
   });
   it('one left unfinished was a real workout', async () => {
     const { e } = await at();
