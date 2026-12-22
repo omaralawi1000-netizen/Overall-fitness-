@@ -33,8 +33,6 @@ export type Param =
   | { t: 'bool' }
   /** a whole list of workout sets (journal.ts `CoreSet[]`), checked by journal.ts */
   | { t: 'sets' }
-  /** the engine's own operations for a change it worked out: the core never reads them, it hands them back on the line */
-  | { t: 'ops' }
   /** the rest a workout taken over is in (journal.ts `workout.adopt`) */
   | { t: 'rest' };
 type P = Param & { optional?: true };
@@ -61,22 +59,20 @@ const PEOPLE: readonly Surface[] = ['screen', 'lock', 'watch', 'coach', 'voice']
 const ENGINE: readonly Surface[] = ['screen', 'coach', 'voice'];
 
 /** The sane-number limits the core checks itself (MASTER-PLAN.md §2.2: "is the number sane"). */
-export const LIMITS = { kg: n(0, 1000), reps: n(1, 500, true), durationSec: n(1, 86_400, true), distanceM: n(0, 1_000_000), restAddSec: n(-600, 600, true), rpe: n(0, 10), rir: n(0, 20) } as const;
+export const LIMITS = { kg: n(0, 1000), reps: n(1, 500, true), durationSec: n(1, 86_400, true), distanceM: n(0, 1_000_000), restAddSec: n(-600, 600, true) } as const;
 
 const NUMBERS: Record<string, P> = { kg: opt(LIMITS.kg), reps: opt(LIMITS.reps), durationSec: opt(LIMITS.durationSec), distanceM: opt(LIMITS.distanceM) };
-/** Plain words for the history list, written by the sender; without it the engine's own words for the command. */
-const label: P = opt({ t: 'text', max: 200 });
 /** What the lock screen's words are written in. */
 const words: Record<string, P> = { lang: opt({ t: 'one', of: ['en', 'da'] }), unit: opt({ t: 'one', of: ['kg', 'lb'] }) };
 
 export const COMMANDS: readonly CommandSpec[] = [
   // ── the live workout: the native core decides (journal.ts) ──
   { name: 'workout.start', owner: 'core', undo: 'none', from: ['screen', 'coach', 'voice'], says: 'Start a workout: the engine prepares the id and the sets, the core takes it over.',
-    params: { title: { t: 'text', min: 1, max: 80 }, routineId: opt(id), sets: { t: 'sets' }, ops: opt({ t: 'ops' }), label, ...words } },
-  { name: 'workout.adopt', owner: 'core', undo: 'none', from: ['screen'], says: 'Take over a workout that is open in history as it stands there: one started before an update, one brought back by Undo or a backup.',
+    params: { title: { t: 'text', min: 1, max: 80 }, routineId: opt(id), sets: { t: 'sets' }, ...words } },
+  { name: 'workout.adopt', owner: 'core', undo: 'none', from: ['screen'], says: 'Take the open workout as history has it now: after every change made in the app, an Undo, an update or a restart.',
     params: { title: { t: 'text', min: 1, max: 80 }, routineId: opt(id), sets: { t: 'sets' }, rest: opt({ t: 'rest' }), paused: opt({ t: 'bool' }), afterSeq: n(0, 1e9, true), ...words } },
   { name: 'set.done', owner: 'core', undo: 'undo.last', from: PEOPLE, says: 'Log a set, with these numbers or as planned, and start its rest. The lock screen and the watch log only the next one.',
-    params: { setId: id, ...NUMBERS, rpe: opt(LIMITS.rpe), rir: opt(LIMITS.rir), label } },
+    params: { setId: id, ...NUMBERS } },
   { name: 'set.adjust', owner: 'core', undo: 'undo.last', from: PEOPLE, says: 'Change the next set\'s weight, reps, time or distance before it is done.',
     params: { setId: id, ...NUMBERS } },
   { name: 'rest.add', owner: 'core', undo: 'none', from: PEOPLE, says: 'Make the rest longer (+30) or shorter (−15).',
@@ -85,10 +81,10 @@ export const COMMANDS: readonly CommandSpec[] = [
   { name: 'workout.pause', owner: 'core', undo: 'none', from: PEOPLE, says: 'Pause the workout; its rest stands still.', params: {} },
   { name: 'workout.resume', owner: 'core', undo: 'none', from: PEOPLE, says: 'Carry on with a paused workout.', params: {} },
   { name: 'undo.last', owner: 'core', undo: 'none', from: PEOPLE, says: 'Undo the last set logged, change or edit of the running workout.', params: {} },
-  { name: 'workout.edit', owner: 'core', undo: 'undo.last', from: ['screen', 'coach', 'voice'], says: 'Swap, add, delete, reorder, untick or change sets: the engine works out the new list, the core commits it.',
-    params: { sets: { t: 'sets' }, title: opt({ t: 'text', min: 1, max: 80 }), ops: opt({ t: 'ops' }), undoes: opt(n(1, 1e9, true)), label } },
+  { name: 'workout.edit', owner: 'core', undo: 'undo.last', from: ['screen', 'coach', 'voice'], says: 'Swap, add, delete or reorder sets: the engine works out the new list, the core commits it.',
+    params: { sets: { t: 'sets' } } },
   { name: 'workout.finish', owner: 'core', undo: 'none', from: PEOPLE, says: 'Finish the workout or throw it away; the core lets go of it.',
-    params: { how: opt({ t: 'one', of: ['finished', 'discarded', 'closed'] }), end: opt({ t: 'one', of: ['now', 'lastSet'] }), label } },
+    params: { how: opt({ t: 'one', of: ['finished', 'discarded', 'closed'] }), end: opt({ t: 'one', of: ['now', 'lastSet'] }) } },
   { name: 'rest.alarm', owner: 'core', undo: 'none', from: ['system'], says: 'An alarm or the service timer says a rest may be over.',
     params: { ticket: id } },
   { name: 'rest.alerted', owner: 'core', undo: 'none', from: ['system'], says: 'The rest-over alert was asked of Android, or left quiet because it is too late.',
@@ -158,7 +154,6 @@ function readParam(p: Param, v: unknown): string | undefined {
     case 'one': return typeof v === 'string' && p.of.includes(v) ? undefined : `one of ${p.of.join(', ')}`;
     case 'bool': return typeof v === 'boolean' ? undefined : 'true or false';
     case 'sets': return Array.isArray(v) ? undefined : 'a list of sets';
-    case 'ops': return Array.isArray(v) && v.every((o) => o && typeof o === 'object' && typeof (o as { op?: unknown }).op === 'string') ? undefined : 'a list of operations';
     case 'rest': return readRest(v);
   }
 }

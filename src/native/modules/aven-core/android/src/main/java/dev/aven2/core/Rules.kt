@@ -15,6 +15,7 @@ import org.json.JSONObject
 object Rules {
   const val JOURNAL_FORMAT = 2
   const val LATE_ALERT_MS = 20_000.0
+  const val SAME_REST_MS = 1500.0
   /** How many changes `undo.last` can walk back. */
   private const val UNDO_KEPT = 20
   private const val MAX_SAFE = 9_007_199_254_740_991.0
@@ -24,7 +25,7 @@ object Rules {
   class Lim(val min: Double, val max: Double, val int: Boolean)
   val LIMITS = mapOf(
     "kg" to Lim(0.0, 1000.0, false), "reps" to Lim(1.0, 500.0, true), "durationSec" to Lim(1.0, 86_400.0, true),
-    "distanceM" to Lim(0.0, 1_000_000.0, false), "restAddSec" to Lim(-600.0, 600.0, true), "rpe" to Lim(0.0, 10.0, false), "rir" to Lim(0.0, 20.0, false),
+    "distanceM" to Lim(0.0, 1_000_000.0, false), "restAddSec" to Lim(-600.0, 600.0, true),
   )
 
   private val SURFACES = setOf("screen", "lock", "watch", "coach", "voice", "system")
@@ -38,8 +39,6 @@ object Rules {
     class One(val of: Set<String>, o: Boolean = false) : P(o)
     class Bool(o: Boolean = false) : P(o)
     class Sets(o: Boolean = false) : P(o)
-    /** the engine's own operations: never read here, handed back on the line */
-    class Ops(o: Boolean = false) : P(o)
     class Rest(o: Boolean = false) : P(o)
   }
 
@@ -48,23 +47,22 @@ object Rules {
   private fun lim(k: String) = LIMITS.getValue(k)
   private val NUMBERS: Map<String, P> = NUMBER_KEYS.associateWith { P.Num(lim(it), true) }
   private val TITLE = P.Text(1, 80)
-  private val LABEL = "label" to P.Text(0, 200, true)
   private val WORDS: Map<String, P> = mapOf("lang" to P.One(setOf("en", "da"), true), "unit" to P.One(setOf("kg", "lb"), true))
   private val SEQ = Lim(0.0, 1e9, true)
 
   private val SPECS: Map<String, Spec> = mapOf(
-    "workout.start" to Spec(PLANNERS, mapOf("title" to TITLE, "routineId" to P.Id(true), "sets" to P.Sets(), "ops" to P.Ops(true), LABEL) + WORDS),
+    "workout.start" to Spec(PLANNERS, mapOf("title" to TITLE, "routineId" to P.Id(true), "sets" to P.Sets()) + WORDS),
     "workout.adopt" to Spec(setOf("screen"), mapOf("title" to TITLE, "routineId" to P.Id(true), "sets" to P.Sets(), "rest" to P.Rest(true),
       "paused" to P.Bool(true), "afterSeq" to P.Num(SEQ)) + WORDS),
-    "set.done" to Spec(PEOPLE, mapOf<String, P>("setId" to P.Id()) + NUMBERS + mapOf("rpe" to P.Num(lim("rpe"), true), "rir" to P.Num(lim("rir"), true), LABEL)),
+    "set.done" to Spec(PEOPLE, mapOf<String, P>("setId" to P.Id()) + NUMBERS),
     "set.adjust" to Spec(PEOPLE, mapOf<String, P>("setId" to P.Id()) + NUMBERS),
     "rest.add" to Spec(PEOPLE, mapOf("sec" to P.Num(lim("restAddSec")))),
     "rest.skip" to Spec(PEOPLE, emptyMap()),
     "workout.pause" to Spec(PEOPLE, emptyMap()),
     "workout.resume" to Spec(PEOPLE, emptyMap()),
     "undo.last" to Spec(PEOPLE, emptyMap()),
-    "workout.edit" to Spec(PLANNERS, mapOf("sets" to P.Sets(), "title" to P.Text(1, 80, true), "ops" to P.Ops(true), "undoes" to P.Num(Lim(1.0, 1e9, true), true), LABEL)),
-    "workout.finish" to Spec(PEOPLE, mapOf("how" to P.One(setOf("finished", "discarded", "closed"), true), "end" to P.One(setOf("now", "lastSet"), true), LABEL)),
+    "workout.edit" to Spec(PLANNERS, mapOf("sets" to P.Sets())),
+    "workout.finish" to Spec(PEOPLE, mapOf("how" to P.One(setOf("finished", "discarded", "closed"), true), "end" to P.One(setOf("now", "lastSet"), true))),
     "clock.moved" to Spec(setOf("system"), emptyMap()),
     "rest.alarm" to Spec(setOf("system"), mapOf("ticket" to P.Id())),
     "rest.alerted" to Spec(setOf("system"), mapOf("ticket" to P.Id(), "how" to P.One(setOf("asked", "quiet")))),
@@ -100,7 +98,6 @@ object Rules {
     is P.One -> if (v is String && v in p.of) null else "one of ${p.of.joinToString()}"
     is P.Bool -> if (v is Boolean) null else "true or false"
     is P.Sets -> if (v is JSONArray) null else "a list of sets"
-    is P.Ops -> if (v is JSONArray && (0 until v.length()).all { (v.opt(it) as? JSONObject)?.opt("op") is String }) null else "a list of operations"
     is P.Rest -> readRest(v)
   }
 
@@ -245,11 +242,11 @@ object Rules {
       next.put("rev", 1).put("seq", 1).put("status", "running").put("sets", copy(sets)).put("rest", JSONObject.NULL).put("undo", JSONArray())
         .put("clock", clock).also(p, "lang", "unit")
       val effect = JSONObject().put("sets", copy(sets)).put("title", next.getString("title"))
-      effect.also(next, "routineId").also(p, "ops", "label")
+      effect.also(next, "routineId")
       return accept(next, q, effect)
     }
 
-    // Taking over a workout as history has it: its lines are numbered on from the last one anyone knows of (journal.ts).
+    // The open workout as history has it now; a rest that is still the same one is left alone (journal.ts says why).
     if (q.command == "workout.adopt") {
       val held = state?.takeIf { it.getString("status") == "running" }
       if (held != null && held.getString("workoutId") != workoutId) return refused("already_running")
@@ -257,7 +254,11 @@ object Rules {
       readSets(p.get("sets"))?.let { return refused("bad_value", it) }
       val seq = maxOf(if (state != null && state.getString("workoutId") == workoutId) state.getLong("seq") else 0L, pastSeq, num(p.get("afterSeq"))!!.toLong()) + 1
       val paused = p.opt("paused") == true
-      val rest = p.optJSONObject("rest")?.let { given ->
+      val given = p.optJSONObject("rest")
+      val running = held?.optJSONObject("rest")?.takeIf { !paused && phase(it) != "paused" }
+      val kept = given != null && running != null && running.getString("afterSetId") == given.getString("afterSetId") && num(running.get("totalSec")) == num(given.get("totalSec")) &&
+        Math.abs(num(running.get("endsAtWall"))!! - num(given.get("endsAtWall"))!!) < SAME_REST_MS
+      val rest = if (kept) running else given?.let {
         val total = num(given.get("totalSec"))!!
         val left = minOf(total * 1000, if (paused) num(given.opt("leftMs")) ?: 0.0 else num(given.get("endsAtWall"))!! - atWall)
         JSONObject().put("afterSetId", given.getString("afterSetId")).put("totalSec", n(total)).put("endsAtMono", n(atMono + left))
@@ -268,8 +269,8 @@ object Rules {
         .also(p, "routineId").put("rev", seq).put("seq", seq).put("status", "running").put("sets", copy(p.getJSONArray("sets")))
         .put("rest", orNull(rest)).put("undo", JSONArray()).put("clock", clock).also(p, "lang", "unit")
       if (paused) next.put("paused", true)
-      return accept(next, q, JSONObject().put("sets", copy(p.getJSONArray("sets"))).put("title", p.getString("title")).put("rest", orNull(rest))
-        .armOf(rest).cancelOf(held?.optJSONObject("rest")))
+      val effect = JSONObject().put("rest", orNull(rest))
+      return accept(next, q, if (kept) effect else effect.armOf(rest).cancelOf(held?.optJSONObject("rest")))
     }
 
     state ?: return refused("no_workout")
@@ -361,9 +362,9 @@ object Rules {
           .put("ticket", ticketFor(workoutId, rev)).put("phase", "running") else null
         base.put("rest", orNull(newRest)).remove("paused")
         base.put("undo", undone(JSONObject().put("setId", id).also(set, "out")))
-        val effect = JSONObject().put("setId", id).put("logged", copy(done).also(p, "rpe", "rir")).put("rest", orNull(newRest))
+        val effect = JSONObject().put("setId", id).put("logged", copy(done)).put("rest", orNull(newRest))
         if (paused) effect.put("resumed", true)
-        return accept(base, q, effect.armOf(newRest).cancelOf(rest).also(p, "label"))
+        return accept(base, q, effect.armOf(newRest).cancelOf(rest))
       }
       "set.adjust" -> {
         val set = nextSet(sets)
@@ -438,8 +439,8 @@ object Rules {
           }
           else -> {
             val was = last.getJSONArray("was")
-            base.put("sets", copy(was)).also(last, "title")
-            return accept(base, q, restAfter(effect.put("sets", copy(was)).also(last, "title")))
+            base.put("sets", copy(was))
+            return accept(base, q, restAfter(effect.put("sets", copy(was))))
           }
         }
       }
@@ -447,18 +448,13 @@ object Rules {
         readSets(p.get("sets"))?.let { return refused("bad_value", it) }
         val list = p.getJSONArray("sets")
         base.put("sets", copy(list))
-        val renamed = p.has("title") && p.getString("title") != state.getString("title")
-        val entry = JSONObject().put("was", copy(state.getJSONArray("sets")))
-        val effect = JSONObject().put("sets", copy(list)).also(p, "ops", "label", "undoes")
-        if (renamed) { base.put("title", p.getString("title")); entry.put("title", state.getString("title")); effect.put("title", p.getString("title")) }
-        // his own Undo of an earlier change starts the list of undos again (journal.ts says why)
-        base.put("undo", if (p.has("undoes")) JSONArray() else undone(entry))
-        return accept(base, q, restAfter(effect))
+        base.put("undo", undone(JSONObject().put("was", copy(state.getJSONArray("sets")))))
+        return accept(base, q, restAfter(JSONObject().put("sets", copy(list))))
       }
       "workout.finish" -> {
         base.put("status", "finished").put("rest", JSONObject.NULL).put("undo", JSONArray()).remove("paused")
         return accept(base, q, JSONObject().put("rest", JSONObject.NULL).put("ended", p.optString("how", "finished")).put("end", p.optString("end", "now"))
-          .cancelOf(rest).also(p, "label"))
+          .cancelOf(rest))
       }
     }
     return refused("invalid", "no rule for ${q.command}")

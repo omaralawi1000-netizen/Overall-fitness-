@@ -10,13 +10,13 @@
  * is recorded out of order and nothing is quietly dropped.
  */
 import type { Engine } from '../engine/engine';
-import type { AnyRecord, Session, SetDone, SetPlan, Slot, WorkSet } from '../engine/model';
+import type { AnyRecord, Rest, Session, SetDone, SetPlan, Slot, WorkSet } from '../engine/model';
 import type { NewRecord, Op } from '../engine/plan';
 import { dayKeyAt } from '../engine/time';
 import { deepEqual } from '../engine/util';
-import { beginPlanned, finishSession, skipRest, startSession, tickSet, untickSet } from '../engine/workout';
+import { beginPlanned, discardSession, finishAtLastSet, finishSession, pauseSession, resumeSession, startSession, untickSet } from '../engine/workout';
 import { SURFACE_SOURCE } from './commands';
-import type { CoreSet, JournalLine, Numbers } from './journal';
+import type { CoreRest, CoreSet, JournalLine, Numbers } from './journal';
 
 export const lineActionId = (line: Pick<JournalLine, 'workoutId' | 'seq'>) => `journal:${line.workoutId}:${line.seq}`;
 
@@ -25,8 +25,22 @@ export const lineActionId = (line: Pick<JournalLine, 'workoutId' | 'seq'>) => `j
  * database itself, never from the recent-history list kept in memory.
  */
 export async function lastRecorded(e: Engine, lines: readonly JournalLine[]): Promise<number> {
-  for (const line of [...lines].sort((a, b) => b.seq - a.seq)) if (await e.storedChange(lineActionId(line))) return line.seq;
-  return 0;
+  const noted = lines.length ? (await notes(e)).get(lines[0].workoutId) ?? 0 : 0;
+  for (const line of [...lines].sort((a, b) => b.seq - a.seq)) if (line.seq > noted && await e.storedChange(lineActionId(line))) return line.seq;
+  return noted;
+}
+
+/**
+ * How far the lines that changed nothing were read (a Done for a set he had ticked in the app too): they leave no action,
+ * and read again after he unticks that set they would tick it once more.
+ */
+const NOTES = 'core.recorded';
+const notes = async (e: Engine) => new Map(Object.entries((await e.meta<Record<string, number>>(NOTES)) ?? {}));
+
+/** The highest line number of this workout that history has an action for, so a core that lost its own count goes on after it. */
+export function highestLine(e: Engine, workoutId: string): number {
+  const mine = `journal:${workoutId}:`;
+  return e.actions().reduce((n, a) => (a.id.startsWith(mine) ? Math.max(n, Number(a.id.slice(mine.length)) || 0) : n), 0);
 }
 
 /**
@@ -64,7 +78,7 @@ export function readUnrecorded(raws: readonly unknown[], read: (raw: unknown) =>
 }
 
 /** Per workout: the last line now in history, and the line that stopped it, if one did. */
-export type Recorded = Record<string, { through: number; parked?: { seq: number; why: string } }>;
+export type Recorded = Record<string, { through: number; parked?: { seq: number; why: string; /** the phone couldn't save it (full): the same line may well save next time */ retry?: true } }>;
 
 /**
  * Record every line after the last one recorded, in order. A line that fails (or a missing line) stops that workout
@@ -80,22 +94,25 @@ export async function recordJournal(e: Engine, lines: readonly JournalLine[], o:
     // `after`: the line a restored recovery file's history already holds (written into the file at its cut-off). A
     // restore brings back the records, not the journal's own actions, so on a clean install this is the starting point.
     let last = Math.max(await lastRecorded(e, sorted), o.after && Object.hasOwn(o.after, workoutId) ? o.after[workoutId] : 0);
-    let parked: { seq: number; why: string } | undefined;
+    let parked: Recorded[string]['parked'];
+    let quiet = false;
     for (const line of sorted) {
       if (line.seq <= last) continue;
-      // a gap means a line is missing: stop this workout, never record past it
-      if (line.seq !== last + 1) { parked = { seq: line.seq, why: `line ${last + 1} is missing` }; break; }
-      const why = await recordLine(e, line, o);
-      if (why) { parked = { seq: line.seq, why }; break; }
+      // a gap means a line is missing: stop this workout, never record past it (a take-over may number on from further)
+      if (line.seq !== last + 1 && line.command !== 'workout.adopt') { parked = { seq: line.seq, why: `line ${last + 1} is missing` }; break; }
+      const did = await recordLine(e, line, o);
+      if (did.why) { parked = { seq: line.seq, why: did.why, ...(did.retry ? { retry: true as const } : {}) }; break; }
+      quiet ||= !!did.quiet;
       last = line.seq;
     }
+    if (quiet) await e.setMeta(NOTES, Object.fromEntries([...(await notes(e)), [workoutId, last]].slice(-10)));
     out[workoutId] = parked ? { through: last, parked } : { through: last };
   }
   return out;
 }
 
-/** Record one line. Returns why it could not be recorded, or nothing when it is in history (or was already). */
-async function recordLine(e: Engine, line: JournalLine, o: { tz: string; dayStartHour?: number }): Promise<string | undefined> {
+/** Record one line: why it could not be recorded, or whether it changed nothing in history. */
+async function recordLine(e: Engine, line: JournalLine, o: { tz: string; dayStartHour?: number }): Promise<{ why?: string; retry?: true; quiet?: true }> {
   const id = lineActionId(line);
   const source = SURFACE_SOURCE[line.source];
   try {
@@ -110,16 +127,20 @@ async function recordLine(e: Engine, line: JournalLine, o: { tz: string; dayStar
     };
     const ids = line.effect.setId ? [line.effect.setId] : [];
     const r = await e.commit({ id, type: `journal.${line.command}`, label: label(line), source, ops: [], opsFromWorkout: { sessionId: line.workoutId, ids, ops } });
-    if (why) return why;
-    return r.status === 'saved' || r.status === 'duplicate' || r.status === 'noop' ? undefined : (r.error?.message ?? r.status);
+    if (why) return { why };
+    if (r.status === 'saved' || r.status === 'duplicate') return {};
+    if (r.status === 'noop') return line.effect.setId ? { quiet: true } : {};
+    return { why: r.error?.message ?? r.status, ...(r.error && ['full', 'storage'].includes(r.error.code) ? { retry: true } : {}) };
   } catch (err) {
-    return err instanceof Error ? err.message : String(err);
+    return { why: err instanceof Error ? err.message : String(err) };
   }
 }
 
 function label(line: JournalLine): string {
   const what: Record<string, string> = { 'workout.start': 'Started the workout', 'set.done': 'Logged a set', 'set.adjust': 'Changed the next set',
-    'rest.add': 'Longer rest', 'rest.skip': 'Skipped the rest', 'undo.last': 'Undid the last change', 'workout.edit': 'Edited the workout', 'workout.finish': 'Finished the workout' };
+    'rest.add': 'Changed the rest', 'rest.skip': 'Skipped the rest', 'undo.last': 'Undid the last change', 'workout.edit': 'Edited the workout',
+    'workout.finish': line.effect.ended === 'discarded' ? 'Threw the workout away' : 'Finished the workout', 'workout.pause': 'Paused the workout', 'workout.resume': 'Resumed the workout',
+    'clock.moved': 'The phone\'s clock was set' };
   return what[line.command] ?? line.command;
 }
 
@@ -154,32 +175,74 @@ export function toOps(line: JournalLine, records: AnyRecord[], o: { tz: string; 
     return startSession({ id: line.workoutId, now: line.atWall, day: dayKeyAt(line.atWall, o.tz, o.dayStartHour ?? 0), name: ef.title ?? 'Workout', ...(ef.routineId ? { routineId: ef.routineId } : {}), slots: slotsOf(ef.sets ?? []) }).ops;
   }
   if (!session || session.kind !== 'session') return 'the workout is not in history';
+  // A take-over says what history said already.
+  if (line.command === 'workout.adopt' || line.command === 'rest.alarm' || line.command === 'rest.alerted') return [];
   const set = ef.setId ? (byId.get(ef.setId) as WorkSet | undefined) : undefined;
-  if (ef.setId && (!set || set.kind !== 'set' || set.deleted)) return `set ${ef.setId} is not in history`;
+  if (ef.setId && (!set || set.kind !== 'set')) return `set ${ef.setId} is not in history`;
+  const open = !session.deleted && (session.state === 'active' || session.state === 'paused');
   switch (line.command) {
-    case 'set.done':
-      return tickSet({ session, set: set!, done: done(ef.logged!), now: line.atWall, restSec: ef.rest ? ef.rest.totalSec : undefined });
+    case 'set.done': {
+      // ticked in the app as well, in the same moment: it is one set, and what he typed there stays
+      if (set!.done && !set!.deleted) return [];
+      // taken out in the app in the same moment: he did it, so it stays, with its exercise
+      const slot = byId.get(set!.slotId);
+      return [...(open && session.state === 'paused' ? resumeSession(session, line.atWall) : []),
+        ...(slot?.deleted ? [{ op: 'update' as const, id: slot.id, set: { deleted: null } }] : []),
+        { op: 'update', id: set!.id, set: { done: done(ef.logged!), skipped: null, deleted: null } }, ...restOps()];
+    }
     case 'set.adjust':
       return [{ op: 'update', id: set!.id, set: { planned: planned(set!.planned, ef.plan!) } }];
     case 'rest.add':
-      return ef.rest ? [{ op: 'update', id: session.id, set: { rest: { startedAt: ef.rest.endsAtWall - ef.rest.totalSec * 1000, endsAt: ef.rest.endsAtWall, totalSec: ef.rest.totalSec, afterSetId: ef.rest.afterSetId } } }] : [];
     case 'rest.skip':
-      return skipRest(session);
+      return restOps();
+    case 'workout.pause':
+      return [...pauseSession(session, line.atWall), ...restOps()];
+    case 'workout.resume':
+      return [...resumeSession(session, line.atWall), ...restOps()];
     case 'undo.last':
-      if (ef.undid === 'set.done') return untickSet(session, set!);
+      if (ef.undid === 'set.done') return [...untickSet(session, set!), ...restOps()];
       if (ef.undid === 'set.adjust') return [{ op: 'update', id: set!.id, set: { planned: planned(set!.planned, ef.plan!) } }];
       // the undo of an edit carries the whole list as it was: history is made to match it, bringing back what the edit removed
-      if (ef.undid === 'workout.edit') return syncSets(session, ef.sets ?? [], records);
+      if (ef.undid === 'workout.edit') return edited(syncSets(session, ef.sets ?? [], records));
       return 'unknown undo';
     case 'workout.edit':
-      return syncSets(session, ef.sets ?? [], records);
+      return edited(syncSets(session, ef.sets ?? [], records));
     case 'workout.finish':
-      return finishSession(session, line.atWall);
-    case 'rest.alarm':
-    case 'rest.alerted':
-      return [];
+      if (!open || ef.ended === 'closed') return [];
+      return ef.ended === 'discarded' ? discardSession(session, line.atWall) : ef.end === 'lastSet' ? finishAtLastSet(records, session) : finishSession(session, line.atWall);
+    case 'clock.moved':
+      // set: every time moves with it, the rest's too; restarted: only the rest was timed again
+      return ef.shiftMs ? (open ? shifted(session, records, ef.shiftMs, o.dayStartHour ?? 0) : []) : restOps();
   }
   return `no rule for ${line.command}`;
+
+  function edited(ops: Op[] | string): Op[] | string { return typeof ops === 'string' ? ops : [...ops, ...restOps()]; }
+  /** The rest as this line left it, if it changed it. A set ticked in the app after this line has a rest of its own. */
+  function restOps(): Op[] {
+    if (ef.rest === undefined || !open) return [];
+    if (records.some((r) => r.kind === 'set' && !r.deleted && r.id !== ef.setId && r.sessionId === line.workoutId && r.done && r.done.at > Math.max(line.atWall, ef.logged?.atWall ?? 0))) return [];
+    return ef.rest || session!.rest ? [{ op: 'update', id: session!.id, set: { rest: ef.rest ? restOf(ef.rest, line.command === 'set.done' ? undefined : session!.rest) : null } }] : [];
+  }
+}
+
+function restOf(r: CoreRest, was: Rest | undefined): Rest {
+  return { startedAt: was?.afterSetId === r.afterSetId ? was!.startedAt : r.endsAtWall - r.totalSec * 1000, endsAt: r.endsAtWall, totalSec: r.totalSec, afterSetId: r.afterSetId,
+    ...(r.phase === 'paused' ? { pausedLeftMs: r.leftMs ?? 0 } : {}) };
+}
+
+/** The phone's clock was put right in the middle of a workout: its times move with it, so its length stays what it was. */
+function shifted(session: Session, records: AnyRecord[], ms: number, dayStartHour: number): Op[] {
+  const start = session.startedAt;
+  const day = start !== undefined && session.day === dayKeyAt(start, session.tz, dayStartHour) ? dayKeyAt(start + ms, session.tz, dayStartHour) : session.day;
+  const mine = records.filter((r): r is Slot | WorkSet => (r.kind === 'slot' || r.kind === 'set') && r.sessionId === session.id && !r.deleted);
+  return [
+    { op: 'update', id: session.id, set: { at: session.at + ms, events: session.events.map((e) => ({ ...e, at: e.at + ms })), ...(start !== undefined ? { startedAt: start + ms } : {}),
+      ...(session.pausedAt !== undefined ? { pausedAt: session.pausedAt + ms } : {}), ...(session.rest ? { rest: { ...session.rest, startedAt: session.rest.startedAt + ms, endsAt: session.rest.endsAt + ms } } : {}), ...(day !== session.day ? { day } : {}) } },
+    ...mine.flatMap((r): Op[] => {
+      const set = { ...(day !== session.day ? { day } : {}), ...(r.kind === 'set' && r.done ? { done: { ...r.done, at: r.done.at + ms } } : {}) };
+      return Object.keys(set).length ? [{ op: 'update', id: r.id, set }] : [];
+    }),
+  ];
 }
 
 function slotsOf(sets: CoreSet[]) {
@@ -210,10 +273,11 @@ function syncSets(session: Session, target: CoreSet[], records: AnyRecord[]): Op
   for (const slotId of slotOrder) {
     for (const [j, s] of target.filter((x) => x.slotId === slotId).entries()) {
       const set = byId.get(s.id) as WorkSet | undefined;
-      const want = { slotId, order: j, type: s.type, planned: planned(set?.planned, s.plan), ...(s.done ? { done: done(s.done) } : {}) };
+      const want = { slotId, order: j, type: s.type, planned: planned(set?.planned, s.plan), ...(s.done && !set?.done ? { done: done(s.done) } : {}) };
       if (!set) { ops.push({ op: 'create', record: { id: s.id, kind: 'set', day: session.day, sessionId: session.id, ...want } as NewRecord }); continue; }
       const change = diff(set, want);
       if (!s.done && set.done) change.done = null;
+      if (!!s.out !== !!set.skipped) change.skipped = s.out ?? null;
       if (set.deleted) change.deleted = null;
       if (Object.keys(change).length) ops.push({ op: 'update', id: s.id, set: change });
     }

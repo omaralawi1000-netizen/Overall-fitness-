@@ -62,14 +62,14 @@ function makeTrace(seed: number): { steps: Step[]; state: unknown } {
     let source = pick(['screen', 'lock', 'watch', 'coach', 'voice']);
     switch (command) {
       case 'workout.start': params = { title: pick(['Push', ' ', 'Legs']), ...(r() < 0.5 ? { routineId: 'r1' } : {}), sets: r() < 0.9 ? SETS : [SETS[0], SETS[2], SETS[1]] }; source = pick(['screen', 'coach', 'lock']); break;
-      case 'set.done': params = { setId: r() < 0.7 ? next?.id ?? 's1' : pick(['s1', 's2', 's3', 's4', 'zz']), ...(r() < 0.4 ? { kg: pick([85, 82.5, -1]), reps: pick([5, 6]), ...(r() < 0.5 ? { rpe: pick([8, 8.5, 11]) } : {}), ...(r() < 0.3 ? { rir: 2, label: 'Ticked a set' } : {}) } : {}) }; break;
+      case 'set.done': params = { setId: r() < 0.7 ? next?.id ?? 's1' : pick(['s1', 's2', 's3', 's4', 'zz']), ...(r() < 0.4 ? { kg: pick([85, 82.5, -1]), reps: pick([5, 6]) } : {}) }; break;
       case 'set.adjust': params = { setId: r() < 0.85 ? next?.id ?? 's1' : 's4', ...(r() < 0.6 ? { kg: pick([82.5, 0, 1000, 1000.5, -1, 60]) } : {}), ...(r() < 0.4 ? { reps: pick([8, 0, 2.5, 500]) } : {}), ...(r() < 0.2 ? { durationSec: 45 } : {}) }; break;
       case 'rest.add': params = { sec: pick([30, 30, -15, -15, -60, 0, 601, 15.5]) }; break;
       case 'workout.edit': {
-        const kind = pick(['drop', 'reorder', 'bad', 'same', 'done', 'undone', 'out', 'rename']);
+        const kind = pick(['drop', 'reorder', 'bad', 'same', 'done', 'undone', 'out']);
         const list = structuredClone(sets);
         const strip = ({ done: _done, ...x }: CoreSet): CoreSet => x;
-        params = { ...(kind === 'rename' ? { title: pick(['Push', 'Heavy push', '']), label: 'Renamed' } : {}), ...(r() < 0.3 ? { ops: [{ op: 'update', id: 's1', set: { planned: { kg: 60.5 } } }] } : {}), ...(r() < 0.15 ? { undoes: 2 } : {}),
+        params = {
           sets: kind === 'undone' ? list.map((s) => (r() < 0.5 ? strip(s) : s)) : kind === 'out' ? list.map((s, j) => (j === 1 ? { ...s, out: r() < 0.9 } : s)) : kind === 'drop' ? list.filter((_, j) => j !== list.length - 1) : kind === 'reorder' ? [...list.slice(2, 3), ...list.slice(0, 2), ...list.slice(3)]
           : kind === 'bad' ? [...list, list[0]] : kind === 'done' ? list.map((s, j) => (j === 0 ? { ...s, done: { kg: 1, atWall: wall } } : s)) : list };
         source = pick(['screen', 'voice', 'watch']);
@@ -78,7 +78,7 @@ function makeTrace(seed: number): { steps: Step[]; state: unknown } {
       case 'rest.alarm': params = { ticket: r() < 0.8 ? ticket ?? 'none' : `${workout}#1` }; source = r() < 0.9 ? 'system' : 'lock'; break;
       case 'rest.alerted': params = { ticket: ticket ?? 'none', how: pick(['asked', 'quiet', 'loud']) }; source = 'system'; break;
       case 'workout.adopt': params = { title: 'Taken over', afterSeq: pick([0, 0, 40]), sets: sets.map((s, j) => (j < 2 ? { ...s, done: { ...s.plan, atWall: wall - 60_000 + j } } : s)), ...(r() < 0.3 ? { lang: 'da', unit: pick(['lb', 'stone']) } : {}),
-        ...(r() < 0.3 ? { paused: true } : {}), ...(r() < 0.6 ? { rest: { afterSetId: 's2', totalSec: 90, endsAtWall: wall + pick([30_000, -5_000, 9_000_000]), ...(r() < 0.4 ? { leftMs: pick([20_000.5, 0]) } : {}) } } : {}) };
+        ...(r() < 0.3 ? { paused: true } : {}), ...(st?.rest && r() < 0.4 ? { rest: { afterSetId: st.rest.afterSetId, totalSec: st.rest.totalSec, endsAtWall: st.rest.endsAtWall + pick([0, 400, 1500]) } } : r() < 0.6 ? { rest: { afterSetId: 's2', totalSec: 90, endsAtWall: wall + pick([30_000, -5_000, 9_000_000]), ...(r() < 0.4 ? { leftMs: pick([20_000.5, 0]) } : {}) } } : {}) };
         source = r() < 0.9 ? 'screen' : 'lock'; break;
       case 'workout.finish': params = r() < 0.5 ? {} : { how: pick(['finished', 'discarded', 'closed', 'gone']), ...(r() < 0.5 ? { end: 'lastSet' } : {}) }; break;
       case 'clock.moved': source = 'system'; if (r() < 0.6) wall += pick([3_600_000, -7_200_000, 2500]); else if (r() < 0.8) { boot++; mono = 20_000 + Math.floor(r() * 90_000); } break;

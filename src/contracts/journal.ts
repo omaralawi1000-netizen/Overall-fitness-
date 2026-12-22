@@ -18,10 +18,12 @@
 import { BY_NAME, LIMITS, readRequest, type CommandRequest } from './commands';
 import { readFormat, type Read } from './format';
 
-/** 2 (22 Dec): sets left out, a paused workout, the clocks, the engine's own operations on a line. Format 1 is still read. */
+/** 2 (22 Dec): sets left out, a paused workout, the clocks. Format 1 is still read. */
 export const JOURNAL_FORMAT = 2;
 /** After this long past a rest's end, a rest-over alert that is still owed is no longer sounded (§2.2). */
 export const LATE_ALERT_MS = 20_000;
+/** Two ends of a rest closer than this are the same rest: history and the core each round their clocks. */
+export const SAME_REST_MS = 1500;
 
 export interface Numbers { kg?: number; reps?: number; durationSec?: number; distanceM?: number }
 /** How many changes `undo.last` can walk back. */
@@ -63,7 +65,7 @@ export interface CoreRest {
 type UndoEntry =
   | { seq: number; command: 'set.done'; setId: string; out?: true }
   | { seq: number; command: 'set.adjust'; setId: string; was: Numbers }
-  | { seq: number; command: 'workout.edit'; was: CoreSet[]; title?: string };
+  | { seq: number; command: 'workout.edit'; was: CoreSet[] };
 
 /** The core's saved state. The lock screen, the wrist and the workout screen are drawn from this and only this. */
 export interface CoreState {
@@ -92,21 +94,17 @@ export interface CoreState {
 export interface Effect {
   setId?: string;
   /** set.done: the numbers logged */
-  logged?: Numbers & { atWall: number; rpe?: number; rir?: number };
+  logged?: Numbers & { atWall: number };
   /** set.done: the workout was paused and carries on with it */
   resumed?: true;
   /** set.adjust, and the undo of one: the set's plan after this line */
   plan?: Numbers;
   /** workout.start, workout.edit, and the undo of an edit: the whole list after this line */
   sets?: CoreSet[];
-  /** start and edit: the engine's own operations behind the change, exactly as it handed them in */
-  ops?: Record<string, unknown>[];
-  /** the sender's words for the history list */
-  label?: string;
-  /** workout.start: the name and routine the engine prepared; an edit that renamed the workout, and its undo */
+  /** workout.start: the name and routine the engine prepared */
   title?: string;
   routineId?: string;
-  /** undo.last, and an edit that is his Undo of a line: the line it reverts; undo.last also says what kind that was */
+  /** undo.last: the line it reverts, and what kind that was */
   undoes?: number;
   undid?: UndoEntry['command'];
   /** the rest after this line, when this line changed it (null: no rest any more) */
@@ -231,8 +229,6 @@ export function decide(state: CoreState | null, raw: unknown, pastSeq = 0): Deci
   const workoutId = q.workoutId!, atMono = q.atMono!, atWall = q.atWall;
   const clock = { offset: atWall - atMono, ...(q.boot !== undefined ? { boot: q.boot } : {}) };
   const words = { ...(p.lang ? { lang: p.lang as 'en' | 'da' } : {}), ...(p.unit ? { unit: p.unit as 'kg' | 'lb' } : {}) };
-  const label = p.label ? { label: p.label as string } : {};
-  const ops = p.ops ? { ops: clone(p.ops) as Record<string, unknown>[] } : {};
 
   if (q.command === 'workout.start') {
     if (state && state.status === 'running') return { ok: false, refused: 'already_running' };
@@ -243,11 +239,13 @@ export function decide(state: CoreState | null, raw: unknown, pastSeq = 0): Deci
     if (sets.sets.some((s) => s.done)) return { ok: false, refused: 'bad_value', detail: 'a new workout has no sets done' };
     const next: CoreState = { kind: 'aven.workout-core', format: JOURNAL_FORMAT, workoutId, title: p.title as string,
       ...(p.routineId ? { routineId: p.routineId as string } : {}), rev: 1, seq: 1, status: 'running', sets: clone(sets.sets), rest: null, undo: [], clock, ...words };
-    return accept(next, q, { sets: clone(sets.sets), title: next.title, ...(next.routineId ? { routineId: next.routineId } : {}), ...ops, ...label });
+    return accept(next, q, { sets: clone(sets.sets), title: next.title, ...(next.routineId ? { routineId: next.routineId } : {}) });
   }
 
-  // Taking over a workout as history has it. Its lines are numbered on from the last one anyone knows of, so a new line
-  // can never carry the number of one history already holds, and its revision is that number: no old button fits it.
+  // The open workout as history has it now. History holds every line already, so what it says is newer than the state here
+  // (a line it hasn't seen raised the revision, and then this is refused as stale). Its lines are numbered on from the last
+  // one anyone knows of, so a new line can never carry the number of one history already holds, and its revision is that
+  // number: no old button fits it. A rest that is still the same one is left alone, so its alarm rings once, on time.
   if (q.command === 'workout.adopt') {
     const held = state?.status === 'running' ? state : null;
     if (held && held.workoutId !== workoutId) return { ok: false, refused: 'already_running' };
@@ -257,8 +255,10 @@ export function decide(state: CoreState | null, raw: unknown, pastSeq = 0): Deci
     const seq = Math.max(state?.workoutId === workoutId ? state.seq : 0, pastSeq, p.afterSeq as number) + 1;
     const given = p.rest as { afterSetId: string; totalSec: number; endsAtWall: number; leftMs?: number } | undefined;
     const paused = p.paused === true;
-    let rest: CoreRest | null = null;
-    if (given) {
+    const running = !paused && held?.rest && held.rest.phase !== 'paused' ? held.rest : null;
+    const kept = !!given && !!running && running.afterSetId === given.afterSetId && running.totalSec === given.totalSec && Math.abs(running.endsAtWall - given.endsAtWall) < SAME_REST_MS;
+    let rest: CoreRest | null = kept ? running : null;
+    if (given && !kept) {
       const most = given.totalSec * 1000;
       const left = Math.min(most, paused ? given.leftMs ?? 0 : given.endsAtWall - atWall);
       const { afterSetId, totalSec } = given;
@@ -268,7 +268,7 @@ export function decide(state: CoreState | null, raw: unknown, pastSeq = 0): Deci
     const next: CoreState = { kind: 'aven.workout-core', format: JOURNAL_FORMAT, workoutId, title: p.title as string,
       ...(p.routineId ? { routineId: p.routineId as string } : {}), rev: seq, seq, status: 'running', sets: clone(sets.sets), rest, undo: [],
       ...(paused ? { paused: true as const } : {}), clock, ...words };
-    return accept(next, q, { sets: clone(sets.sets), title: next.title, rest, ...armOf(rest), ...cancelOf(held?.rest ?? null) });
+    return accept(next, q, { rest, ...(kept ? {} : { ...armOf(rest), ...cancelOf(held?.rest ?? null) }) });
   }
 
   if (!state) return { ok: false, refused: 'no_workout' };
@@ -348,8 +348,8 @@ export function decide(state: CoreState | null, raw: unknown, pastSeq = 0): Deci
       base.rest = rest;
       delete base.paused;
       base.undo = undone({ seq: base.seq, command: 'set.done', setId: set.id, ...(set.out ? { out: true as const } : {}) });
-      return accept(base, q, { setId: set.id, logged: { ...done, ...(p.rpe !== undefined ? { rpe: p.rpe as number } : {}), ...(p.rir !== undefined ? { rir: p.rir as number } : {}) },
-        ...(state.paused ? { resumed: true as const } : {}), rest, ...armOf(rest), ...cancelOf(state.rest), ...label });
+      return accept(base, q, { setId: set.id, logged: { ...done },
+        ...(state.paused ? { resumed: true as const } : {}), rest, ...armOf(rest), ...cancelOf(state.rest) });
     }
     case 'set.adjust': {
       const set = nextSet(state.sets);
@@ -415,26 +415,21 @@ export function decide(state: CoreState | null, raw: unknown, pastSeq = 0): Deci
         return accept(base, q, { undoes: last.seq, undid: last.command, setId: last.setId, plan: clone(last.was) });
       }
       base.sets = clone(last.was);
-      if (last.title !== undefined) base.title = last.title;
-      return accept(base, q, { undoes: last.seq, undid: last.command, sets: clone(last.was), ...(last.title !== undefined ? { title: last.title } : {}), ...restAfter(base.sets) });
+      return accept(base, q, { undoes: last.seq, undid: last.command, sets: clone(last.was), ...restAfter(base.sets) });
     }
     case 'workout.edit': {
       const sets = readSets(p.sets);
       if (!sets.ok) return { ok: false, refused: 'bad_value', detail: sets.error };
       base.sets = clone(sets.sets);
-      const title = p.title !== undefined && p.title !== state.title ? (p.title as string) : undefined;
-      if (title !== undefined) base.title = title;
-      // His own Undo of an earlier change: what the list of undos holds was worked out with that change in place, so
-      // walking on from here could bring it back. The list starts again.
-      base.undo = p.undoes !== undefined ? [] : undone({ seq: base.seq, command: 'workout.edit', was: clone(state.sets), ...(title !== undefined ? { title: state.title } : {}) });
-      return accept(base, q, { sets: clone(sets.sets), ...(title !== undefined ? { title } : {}), ...ops, ...label, ...(p.undoes !== undefined ? { undoes: p.undoes as number } : {}), ...restAfter(base.sets) });
+      base.undo = undone({ seq: base.seq, command: 'workout.edit', was: clone(state.sets) });
+      return accept(base, q, { sets: clone(sets.sets), ...restAfter(base.sets) });
     }
     case 'workout.finish': {
       base.status = 'finished';
       base.rest = null;
       base.undo = [];
       delete base.paused;
-      return accept(base, q, { rest: null, ended: (p.how as Effect['ended']) ?? 'finished', end: (p.end as Effect['end']) ?? 'now', ...cancelOf(state.rest), ...label });
+      return accept(base, q, { rest: null, ended: (p.how as Effect['ended']) ?? 'finished', end: (p.end as Effect['end']) ?? 'now', ...cancelOf(state.rest) });
     }
   }
   return { ok: false, refused: 'invalid', detail: `no rule for ${q.command}` };
