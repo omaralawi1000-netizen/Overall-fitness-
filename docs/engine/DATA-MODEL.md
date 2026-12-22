@@ -333,7 +333,7 @@ three versions: what old Aven said at the last import, what is here now, and wha
 - **Never read as deleted**: a list that is missing or damaged, a damaged or still running workout, and the
   Coach's memory once old Aven's list has been full (it then drops its oldest itself). More than 5 and over 20% of a list
   gone at once is kept, and said. More than half of everything gone means old Aven was set up from new: only new things come in, and that is said once,
-  with the targets, week and routines that differ there. A setting changed there after that is said again, not taken: whose it is can't be told.
+  with one line naming the settings, week and routines that differ there. A setting changed there after that is said again, not taken: whose it is can't be told.
 - **Today's steps**: a health day's numbers follow the later file, so the half day of an earlier export is filled up.
 - **Power lost halfway**: it is one transaction, so nothing is written, and the same file can be brought in again.
 - The report (`said`) and the write come from the same function; the write runs it again inside its transaction, so a change
