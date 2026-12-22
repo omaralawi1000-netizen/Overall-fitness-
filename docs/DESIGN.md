@@ -147,6 +147,47 @@ step aside from the number and its label.
   through the whole day, also after midnight.
 - Open on his phone: smoothness at 120 Hz, banding in the night sky, touch feel. It has only been seen in a browser.
 
+### 0.10 Every screen except the home: full and familiar (Claude's proposal, 22 Dec, no yes yet)
+Why, in his words (22 Dec, 14:05): "I think you made it too minimal. Too minimal and too unique, actually. ... the home
+screen can only, of course, has to be minimal, but everything else also has to, you know, put the things in front of you
+... it has to be also, you know, something you can understand. ... A normal person can understand. ... Still be good and
+have amazing animations, but it still needs to be a little more normal, like other apps, but of course in a better way."
+And: "there's so much information with the health section ... you have to be prepared for that. ... there's 13 scenes",
+"we can still have floating bars and everything like that on top of the screen."
+Parts to copy, with the exact values: `aven2/you-normal-2026-12-22/kit/` in the shared folder. Everything below is
+Claude's reading. Where 0.1 (one thing at a time, no panel, no accent colour) says something else, 0.1 now only holds
+for the home.
+
+1. **A stranger understands the screen at first glance.** A page title, headings, rows with the value on the right, plain
+   buttons with a verb. Everything can be reached by scrolling and tapping. Dragging, pulling and holding are extras,
+   and nothing depends on them.
+2. **The same place carries it.** His live place and its light stay behind every screen, so it is one app. The big tall
+   number appears at most once on a page.
+3. **Three ways to hold a lot, all in the same frost.** A sheet that scrolls up over the place, a few large panels (at
+   most five on a page, each about one thing), or the whole screen frosted for lists, search and settings. Panels are
+   large and full of use, never a grid of small boxes on a photo, which is the look he turned down on 1 and 2 Dec.
+4. **Only the page title and the big number stand on the picture.** Measured over 13 places at four hours: text on frost
+   never falls under 5.4 to 1 (the limit is 4.5), small text straight on the picture falls to 1.4 at sunset. What the
+   number means is said in a whole sentence on the frost right under it.
+5. **Frost:** the place blurred 36 px, saturation 1.5, under 80 % `(240,246,255)` by day and 76 % `(15,23,54)` at night.
+   Floating bars the same with 24 px. In the app the blur is one ready-made blurred copy of the place, not live blur
+   while something scrolls.
+6. **Type:** page title 28/34, 600. First sentence 20/26, 500. Heading 20/25, 600 (17/22 in a panel). Row 16/21, 500.
+   Value 17/22, 600. Second line and notes 13.5/18, 500. Chart labels 12/14. Nothing smaller except the bar's words.
+   Three numbers side by side at most.
+7. **Rows** are at least 60 high (50 in a tight list). A chevron only on a row that opens something. A value that changes
+   on the spot has − and + or a switch in the row.
+8. **Colour means one thing everywhere:** blue training, green food and protein, gold carbs and energy, red-orange fat
+   and heart, violet sleep. Day `#2563EB #0E8A6A #B97700 #D2502F #7C4FD8`, night `#5F97F5 #2FA985 #C98C24 #EA6C54
+   #9D7BF2`. Checked for colour blindness and contrast. Text is always ink, never coloured. Never colour alone: a word
+   or number stands beside it. Buttons stay ink, one filled button on a page.
+9. **Charts** are thin and say one thing. Today is at full strength, other days at half. The goal is a dotted line. An
+   estimate is a dotted continuation. **A day without data is a hollow stub, never a zero, and a note says why.**
+10. **The four tabs and the Coach button are on every page.** No tab gets a bar of its own. Under the bars the content
+    fades out, so text never collides with them.
+11. **Every page is drawn over the cloud spill at noon (nearly white) and the dunes or the forest at night (darkest)**
+    before he sees it, and measured with `kit/check.cjs`.
+
 ## 1. The idea
 His place is the screen. On the home, one story at a time is told by at most three things: a line at the top left (the
 why), one number standing in the place behind the skyline, and one pill at the bottom (the thing to do). Each comes only

@@ -10,7 +10,13 @@ Every test, prototype and rejection, newest first: what Omar picked, what he rej
 ## RETIRED (9 Nov 2026, 21:58): the "old Aven ingredients" look
 Asked whether design threads should keep using it, Omar said: "No, delete that." The look (near-black room, one soft glow, clear glass, italic serif names, thin numbers, one orange thing to tap, the orb) is **not his taste anymore and not a rule**. Never feed it to a design thread, a judge or a prototype brief. Everything below that praises it is history only. Italic serif titles, which he picked in the taste test, are not part of this retirement; they stand or fall on his latest words.
 
-## What it suggests now (22 Dec 2026, after the home he loves)
+## What it suggests now (22 Dec 2026, after he called the other screens too minimal)
+- **Minimal is for the home only.** Every other screen puts its information in front of him, in a layout other apps have taught people, drawn better. A gesture may be a shortcut, never the only way.
+- **Different is only good when it is understood.** The food screen impressed him and still missed: "too far off from something you would expect".
+- **Still pictures before motion, and more than one to pick from.** He asked for that himself (14:11): animation takes long, a picture is quick to choose from.
+- **Think in real amounts:** a screen full of data, over all 13 places, day and night.
+
+## What it suggested before that (22 Dec 2026, after the home he loves)
 - **What won: his real place, one big number that stands in it, and time he can move with his finger.** The light moving through the day did it, not more parts. Three small things of text, glass only where he taps.
 - **Three months of noes had one thing in common that this one drops:** boxes or an object laid on a background. Here the number and the light belong to the picture.
 - **Other screens take the likeness, not the layout** (`docs/DESIGN.md` 0.1): one big thing in the scene, tall digits, the same glass and springs, motion that means something.
@@ -75,8 +81,10 @@ Asked whether design threads should keep using it, Omar said: "No, delete that."
 
 ## Entries
 
-### 22 Dec 2026: You, your goal, the weekly review and settings (moving sketch): SENT, NO VERDICT YET
+### 22 Dec 2026: You, your goal, the weekly review and settings (moving sketch): GOOD, BUT TOO MINIMAL AND TOO UNIQUE
 Page: https://claude.ai/artifact/BRNn5sEaVF7Q9ThFcCtiQy ("Aven, you and your week"). Source, tools, film strips and GPT's reviews: `aven2/you-week-2026-12-22/` in the shared folder. All of it is Claude's choice, not his words; all numbers are samples.
+**Verdict (Omar, 22 Dec 14:05, on all the new screens; he didn't name You): "it all looks good, okay? But I think you made it too minimal. Too minimal and too unique, actually. ... the home screen can only, of course, has to be minimal, but everything else also has to, you know, put the things in front of you ... the food screen is like, it's very unique and, you know, it's fine ... I was like impressed with the animations and everything, but it's like too far off from something you would expect. ... A normal person can understand. ... Still be good and have amazing animations, but it still needs to be a little more normal, like other apps, but of course in a better way."** At 14:06 and 14:09: "there's so much information with the health section ... you have to be prepared for that. ... there's 13 scenes ... have you thought of that?" and "We can still have floating bars and everything like that on top of the screen."
+Reading: the place, the light, the big number and the motion stay. The one-thing-per-page layout, You's own bar and everything hidden behind a drag go. The new shared rules are `docs/DESIGN.md` 0.10. He picks between still pictures first (14:11), motion comes after.
 - **One gesture, three lengths of time.** On Home a sideways drag moves through the day. In the week it moves from Sunday afternoon into the night before Monday. In the goal it moves through the whole season, drawn as one morning.
 - **The goal** stands far off in the mist at the other shore, small, with "goal" over it; today's number stands large in the water. The mist belongs to the goal only and thins as he gets closer. On the day he weighs in at it, the far number comes forward and takes the place of his own, the mist lifts, and two rows ask what now: stay there, or pick what's next. A lift goal has its own place (cliffs).
 - **The week** plays by itself once (about 7 seconds, a touch ends it) and lands on one sentence. Five pages: sessions, best lift, protein, sleep, weight. Each compares with the three weeks before when he taps the number.
