@@ -128,7 +128,9 @@ export function searchQuery(query: string): string | null {
   for (let size = 1; size <= 2; size++) {
     for (let at = 0; at + size <= words.length; at++) {
       const part = words.slice(at, at + size).map((w) => w.toLowerCase());
-      const forms = [part, part.map(capital)].flatMap((f) => [f.join('-'), f.join(' ')]);
+      // their ids turn punctuation into hyphens: "Ben & Jerry's" is "ben-jerry-s", "M&M's" is "m-m-s"
+      const slug = part.join(' ').replace(/[ '’&.+/-]+/g, '-').replace(/^-|-$/g, '');
+      const forms = [part, part.map(capital)].flatMap((f) => [f.join('-'), f.join(' ')]).concat(slug);
       const brand = `brands:(${[...new Set(forms)].map((f) => `"xx:${f}"`).join(' OR ')})`;
       const rest = [...words.slice(0, at), ...words.slice(at + size)];
       either.push(rest.length ? `(${brand} AND ${all(rest)})` : brand);

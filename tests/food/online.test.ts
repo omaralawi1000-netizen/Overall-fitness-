@@ -80,6 +80,9 @@ describe('Open Food Facts', () => {
   it('quotes what was typed, and tries each word and pair as the brand', () => {
     expect(searchQuery('cheasy skyr')).toContain('(brands:("xx:cheasy" OR "xx:Cheasy") AND "skyr")');
     expect(searchQuery('rema 1000 skyr')).toContain('"xx:rema-1000"');
+    // punctuation in a brand is a hyphen in its id
+    expect(searchQuery("Ben & Jerry's cookie dough")).toMatch(/"xx:ben-jerry-s"\) AND "cookie" AND "dough"/);
+    expect(searchQuery("m&m's peanut")).toContain('"xx:m-m-s"');
     expect(searchQuery('kærgården')).toBe('(("kærgården") OR brands:("xx:kærgården" OR "xx:Kærgården"))');
     // query syntax typed by accident stays inside the quotes
     expect(searchQuery('cocio: (12%) AND "øl" \\ -')).toMatch(/^\(\("cocio:" AND "\(12%\)" AND "AND" AND "øl"\) OR /);
