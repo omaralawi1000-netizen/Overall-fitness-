@@ -526,19 +526,22 @@ Codex looked at it, sent 21:51. The strip is Claude's and Codex's pick, Gemini w
 - Idea, not drawn (Codex and Gemini): one mark in the day for sick, sore or away, so an odd week explains itself on every page.
 
 **Last night first (drawn 22 Dec, after his words of 23:46, NO VERDICT YET; the newest one, it wins over "Sorted by time" below)**
-Pictures and source: `aven2/health-now-first-2026-12-22/`.
+Pictures and source: `aven2/health-now-first-2026-12-22/` (`second/` is newest).
 - **The front shows now, a tap shows why, further down is how it has been.** His words: "When I wake up, I want to see the insights ... I see the whole last 7 days at one site ... it doesn't really make sense."
   So no titles by time any more; every tile says its own time (last night, today, last 7 days).
-- **Sleep tile:** the shape of last night with the times in bed and up, and one sentence ("A calm night. Awake 12 min, usually 23"). No table of stages on the front: GPT called it maths,
-  twice. A missed night: the seven nights stand there instead. Then Heart and Steps, Cardio and Weight, All measurements. The order never changes with the hour.
-- **Sleep page:** last night with its stages, "What stood out" (three things, each against his usual), Tonight with one button and its reason, then the last 7 nights and the early nights.
-- **Everything you add sits in one bar at the thumb,** like Add food: Add, and weight, sleep, cardio in one tap. The plus at the top is gone. What opens grows out of that bar
+- **Sleep tile (polished 23 Dec, 00:25):** last night as one capsule from night blue to morning pink with the times in it, his usual night in grey under it, and one sentence ("Awake only 12 min, half your usual").
+  The stages stand on Sleep's page only: a front that shows the same chart as the page is the mistake he named. It is the same capsule he drags when a night is missing. A missed night: the seven nights stand there instead.
+- **The question comes after the news.** In the morning Sleep stands first, then "How tired are you?". When something is missing, or in the evening, the question comes first. Then Heart and Steps, Cardio and Weight, All measurements.
+- **The past is grey, now has the colour.** In every small chart only the mark he reads is coloured. Steps show yesterday until the day has got going.
+- **Sleep page:** the stages, "During the night" (only what the front didn't say: deep sleep, heart), Tonight with one button and its reason, then the last 7 nights and the early nights.
+- **Everything you add sits in one bar at the thumb,** like Add food: Add, and Weight and Cardio written out, in one tap. A round plus was drawn next to it: it covers today's steps and costs a tap (GPT prefers the bar too). The plus at the top is gone. What opens grows out of that bar
   and always stands at the same height, just above the tabs.
-- **A list over the page: a little blur and a little dark** (2 px and a fifth darker), both. No blur at all was wrong ("I didn't say it should be gone").
+- **A list over the page: a little blur and a little dark** (2 px and a fifth darker, in blue, never grey), both. His words, 23 Dec 00:02: "I actually like that." No blur at all was wrong ("I didn't say it should be gone").
 - **Typing a weight or a night:** the page's glass sinks, the whole place opens, and the big number in the landscape is the one under the thumb. The card holds only the control and Save.
   From his library: Family's one sheet that changes its content and height, and the plus that opens out of itself (Not Boring).
-- **A soft colour in the top corner of each tile** (his idea): sleep violet, heart rose, steps teal, cardio blue, weight sand. It follows into the page. Steps got its own teal so it isn't mixed up with cardio.
-- GPT disagrees: it wants the number inside the card, one bar less at the bottom, and titles over the tiles.
+- **A light in the corner of each tile** (his idea; made better on 23 Dec after "Can it be better?"): sleep violet, heart rose, steps teal, cardio blue, weight sand. It comes from the icon, is strongest there, turns a little in colour on its way,
+  is caught by the edge of the glass and leaves at the opposite corner. All five have the same lightness and strength. A tile with nothing from last night has no light. On Sleep's page it follows along.
+- GPT disagrees: it wants the number inside the card, Add at the top instead of a bar at the bottom, and "7 h 40 min" on one line in the sky.
 
 **Sorted by time (drawn 22 Dec, sent 23:23, his answers of 23:38 and 23:46 changed it, see above)**
 Pictures and source: `aven2/health-by-time-2026-12-22/`. The first look at other apps he asked for (23:02):

@@ -75,6 +75,10 @@ Asked whether design threads should keep using it, Omar said: "No, delete that."
 
 ## Entries
 
+### 23 Dec 2026: Health, 00:01 to 00:03: LIKES THE ADD LIST, WANTS POLISH AND A BETTER GRADIENT
+On "last night first": "What do you think of it yourself? Is it better or worse? ... is it cluttered? ... Please be 100% honest." Then: "I actually like that ... add list blur in a dark. It just needs a little polish." And: "what do you think of the gradient itself? ... Can it be better ... don't forget to use logic and actually think through ... Does this make sense?"
+Polished the same night: `aven2/health-now-first-2026-12-22/second/`. No verdict on the whole screen yet. Lesson: the 23:55 front showed the same sleep chart as the page behind it, the very mistake he had just named; check a fix against his own words before sending.
+
 ### 22 Dec 2026: Health, 23:46: A LITTLE BLUR, FINGER LEVEL, SLEEP INSIGHTS, A COLOUR IN THE CORNER
 "I didn't say it should be gone ... the weight doesn't really make sense. Why are different screens at different heights? ... it has to be at finger level, but it still has to be smooth and seamless." "Maybe a little blur and a [little] blacked out. What is best for this?" "Can we actually make it more better and more unique and like 100 times better? Like, do you have an example? In my library, maybe."
 On Sleep: "I want to see my sleep insights ... I see the whole last 7 days at one site ... When I wake up, I want to see the insights, and I click, then I see that it doesn't really make sense." On colour: "Each [tile] should have a little gradient, like heart is a little pink or red, and sleep is ... at the top corner, a little purple, and the steps or cardio ... its different gradient. What do you think yourself?"
