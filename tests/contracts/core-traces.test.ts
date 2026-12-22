@@ -78,7 +78,7 @@ function makeTrace(seed: number): { steps: Step[]; state: unknown } {
       case 'rest.alarm': params = { ticket: r() < 0.8 ? ticket ?? 'none' : `${workout}#1` }; source = r() < 0.9 ? 'system' : 'lock'; break;
       case 'rest.alerted': params = { ticket: ticket ?? 'none', how: pick(['asked', 'quiet', 'loud']) }; source = 'system'; break;
       case 'workout.adopt': params = { title: 'Taken over', afterSeq: pick([0, 0, 40]), sets: sets.map((s, j) => (j < 2 ? { ...s, done: { ...s.plan, atWall: wall - 60_000 + j } } : s)), ...(r() < 0.3 ? { lang: 'da', unit: pick(['lb', 'stone']) } : {}),
-        ...(r() < 0.3 ? { paused: true } : {}), ...(st?.rest && r() < 0.4 ? { rest: { afterSetId: st.rest.afterSetId, totalSec: st.rest.totalSec, endsAtWall: st.rest.endsAtWall + pick([0, 400, 1500]) } } : r() < 0.6 ? { rest: { afterSetId: 's2', totalSec: 90, endsAtWall: wall + pick([30_000, -5_000, 9_000_000]), ...(r() < 0.4 ? { leftMs: pick([20_000.5, 0]) } : {}) } } : {}) };
+        ...(r() < 0.3 ? { paused: true } : {}), ...(st?.rest && r() < 0.4 ? { rest: { afterSetId: st.rest.afterSetId, totalSec: st.rest.totalSec, endsAtWall: st.rest.endsAtWall + pick([0, 400, 1500]) } } : r() < 0.6 ? { rest: { afterSetId: 's2', totalSec: 90, endsAtWall: wall + pick([30_000, -5_000, 9_000_000, -800]), ...(r() < 0.4 ? { leftMs: pick([20_000.5, 0]) } : {}) } } : {}) };
         source = r() < 0.9 ? 'screen' : 'lock'; break;
       case 'workout.finish': params = r() < 0.5 ? {} : { how: pick(['finished', 'discarded', 'closed', 'gone']), ...(r() < 0.5 ? { end: 'lastSet' } : {}) }; break;
       case 'clock.moved': source = 'system'; if (r() < 0.6) wall += pick([3_600_000, -7_200_000, 2500]); else if (r() < 0.8) { boot++; mono = 20_000 + Math.floor(r() * 90_000); } break;

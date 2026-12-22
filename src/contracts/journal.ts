@@ -22,6 +22,8 @@ import { readFormat, type Read } from './format';
 export const JOURNAL_FORMAT = 2;
 /** After this long past a rest's end, a rest-over alert that is still owed is no longer sounded (§2.2). */
 export const LATE_ALERT_MS = 20_000;
+/** A rest handed over that ended this shortly before still rings (−15 that ended it, a tick on its way here); one that ended longer ago was seen on the screen. */
+export const JUST_OVER_MS = 2000;
 /** Two ends of a rest closer than this are the same rest: history and the core each round their clocks. */
 export const SAME_REST_MS = 1500;
 
@@ -262,8 +264,9 @@ export function decide(state: CoreState | null, raw: unknown, pastSeq = 0): Deci
       const most = given.totalSec * 1000;
       const left = Math.min(most, paused ? given.leftMs ?? 0 : given.endsAtWall - atWall);
       const { afterSetId, totalSec } = given;
+      const heard = held?.rest?.afterSetId === afterSetId && held.rest.phase !== 'running';
       rest = { afterSetId, totalSec, endsAtMono: atMono + left, endsAtWall: atWall + left, ticket: ticketFor(workoutId, seq),
-        ...(paused ? { phase: 'paused' as const, leftMs: left } : { phase: left > 0 ? 'running' as const : 'settled' as const }) };
+        ...(paused ? { phase: 'paused' as const, leftMs: left } : { phase: left > 0 || (!heard && -left <= JUST_OVER_MS) ? 'running' as const : 'settled' as const }) };
     }
     const next: CoreState = { kind: 'aven.workout-core', format: JOURNAL_FORMAT, workoutId, title: p.title as string,
       ...(p.routineId ? { routineId: p.routineId as string } : {}), rev: seq, seq, status: 'running', sets: clone(sets.sets), rest, undo: [],

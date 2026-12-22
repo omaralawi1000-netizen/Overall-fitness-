@@ -15,6 +15,7 @@ import org.json.JSONObject
 object Rules {
   const val JOURNAL_FORMAT = 2
   const val LATE_ALERT_MS = 20_000.0
+  const val JUST_OVER_MS = 2000.0
   const val SAME_REST_MS = 1500.0
   /** How many changes `undo.last` can walk back. */
   private const val UNDO_KEPT = 20
@@ -260,10 +261,12 @@ object Rules {
         Math.abs(num(running.get("endsAtWall"))!! - num(given.get("endsAtWall"))!!) < SAME_REST_MS
       val rest = if (kept) running else given?.let {
         val total = num(given.get("totalSec"))!!
+        val before = held?.optJSONObject("rest")
+        val heard = before != null && before.getString("afterSetId") == given.getString("afterSetId") && phase(before) != "running"
         val left = minOf(total * 1000, if (paused) num(given.opt("leftMs")) ?: 0.0 else num(given.get("endsAtWall"))!! - atWall)
         JSONObject().put("afterSetId", given.getString("afterSetId")).put("totalSec", n(total)).put("endsAtMono", n(atMono + left))
           .put("endsAtWall", n(atWall + left)).put("ticket", ticketFor(workoutId, seq))
-          .also { o -> if (paused) o.put("phase", "paused").put("leftMs", n(left)) else o.put("phase", if (left > 0) "running" else "settled") }
+          .also { o -> if (paused) o.put("phase", "paused").put("leftMs", n(left)) else o.put("phase", if (left > 0 || (!heard && -left <= JUST_OVER_MS)) "running" else "settled") }
       }
       val next = JSONObject().put("kind", "aven.workout-core").put("format", JOURNAL_FORMAT).put("workoutId", workoutId).put("title", p.getString("title"))
         .also(p, "routineId").put("rev", seq).put("seq", seq).put("status", "running").put("sets", copy(p.getJSONArray("sets")))
