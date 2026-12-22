@@ -600,3 +600,8 @@ Same fix as the main-branch PR, on top of `claude/home-oneplus-fixes` (the line 
   evening, and his routines have no exercises); the new SQLite index on the phone (the test build isn't debuggable; the
   bundled SQLite is 3.53.3 with JSON built in).
 - Open for Omar (look): whether 20 frames a second at rest looks continuous on his phone (clouds, water, wheat).
+
+## Session: food search by name (22 Dec 2026, Sonnet; branch `claude/project-thread-k4hvwx`, on `claude/home-oneplus-fixes` at `3737211`)
+- The old name-search address was refusing searches (503). Moved to Open Food Facts' search service, kept brand + food
+  searches working, added a 10 s give-up. No screen touched. Details: `docs/food.md` "Name search moved".
+- Not checked on a phone. Next: a phone build with it, and "Look online" tried there once.
