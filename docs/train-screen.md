@@ -1,7 +1,7 @@
 # The Train screen
 
-Drawn 22 Dec 2026. **The fourth round, fuller, was sent to Omar at 20:48; no yes yet.** No app code and no motion before his yes.
-Pictures and source: shared folder `aven2/train-layouts-2026-12-22/fuller/` (README there). Beside it `strip/` (third round) and `joined/` (second round and the figures); the three first layouts are one folder up. Shared parts: `aven2/you-normal-2026-12-22/kit/`.
+Drawn 22 Dec 2026. **The fifth round, polished with Gemini, Codex and GPT, was sent to Omar on 22 Dec in the evening; no yes yet.** No app code and no motion before his yes.
+Pictures, source and the newest figures: shared folder `aven2/train-layouts-2026-12-22/polished/` (README there). Beside it `fuller/` (fourth round), `strip/` (third) and `joined/` (second); the three first layouts are one folder up. Shared parts: `aven2/you-normal-2026-12-22/kit/`.
 
 ## Why it changed
 The first sketch (22 Dec, night) showed one giant word over the live place and hid the rest behind swipes. His words: "the training screen, it's too minimal ...
@@ -15,20 +15,33 @@ Too minimal and too unique ... put the things in front of you ... A normal perso
 - Sources: App Store listings of Hevy, Strong, Fitbod, Boostcamp, MacroFactor Workouts, Ladder, Alpha Progression, Nike Training Club; help.macrofactorapp.com
   (articles 276, 288, 322); hevyapp.com/features/gym-routines; help.fitbod.me (editing workouts); boostcamp.app/compare/workout-tracking.
 
-## The screen now: fourth round (22 Dec, 20:48)
-His words on the third round, 20:42: "No, not really. This is maybe too minimal. But I like that, when you click on a workout, it expands seamlessly ... It's really not bad. But when I scroll down, maybe it's a little too minimal."
-Measured against Food, which he is happy with: Food shows numbers with bars, rows that say something, and two or three full blocks per screen. The third round had one line, one body and two links.
+## The screen now: fifth round (22 Dec, evening)
+His words on the fourth, 20:52: "This is a step in the right direction, but it needs a lot of polish ... some information that should be there, or some information that should not be there, that's just clutter. Think of everything. Think very hard, and also discuss with anti-gravity and codex."
 
-- **The week** stays a strip of glass in the place, but every day has a circle, its day and its workout's name. Only today (or the day he tapped) is filled; a logged day is pale blue with a tick.
-- **Three numbers under it,** like Food's: Lifting 0 of 4, Wrestling 1 of 2, This week 1.5 of 7 h, each with a bar. A day not logged makes the numbers it touches "?" instead of zero. Hidden on a friend's first day.
-- **Exercises** say what he did last time again ("3 sets, last time 10, 9, 8"); the target is on the right.
-- **One scroll down:** Strength (today's main lift large with its line, the other three as numbers) and Muscles (the body, and all six with sets and a bar).
-- **Two scrolls down:** the last 8 weeks (solid = lifting, lighter = wrestling, pale = to come, dashed = not logged), History as his last three sessions, and his workouts. The month opens from History.
-- **Pop-ups** as in the third round; he likes that a workout opens out of the day he taps. That movement is for the moving version.
-- **Scores:** GPT Astra blind, Food beside it, both orders: picked over the second and third round both times. Right amount of information 8.5 to 9 (third 7 to 7.5, second 5 to 6), beauty 8 to 8.5 (third 9), calm 7.5 to 8 (third 9), belongs with Food 9.
-  For the week alone, both orders: strip plus numbers first, the week inside the page second, strip without numbers third. Claude 8.8.
-- **Weakest:** more to read, so a little less calm than the third. GPT would drop last time's reps and show only the muscles that are behind. Kept, because he just called less "too minimal". Never on a phone, no motion.
-- **Checked:** 13 places with rain, snow and fog, by day and at night in eight of them; text on the page and bars never under 4.5 to 1. Rest, wrestling, two trainings, done, not logged, first day.
+- **Same shape as Food:** the place, the big word, then one page from 304 points. The week is the first thing on that page, so nothing floats in front of the land and five whole exercises fit above Start.
+- **The week:** seven figures with day and workout. Only today has a filled circle. Logged = blue with a tick, not logged = dashed "?", two trainings = a small "+1". When another day is open, that day is filled and today keeps a ring.
+- **An exercise says one thing on each side:** left the sets ("4 sets of 6"), right the weight ("82.5 kg", "28 kg each" for dumbbells and cables). Blue "2.5 kg" with an arrow only when the weight goes up.
+- **Tap an exercise:** change today's weight with minus and plus, one sentence on why, the steps since October with today's as dots, warm-up, rest, "How to do it", "Swap".
+- **Tap a day:** its exercises with sets and weights, "Swap with today" (the two days change places) and "Change day". Wrestling: last time, what to do before, "Skip this week". A done day says how it went. A long workout scrolls inside the card, the buttons stay.
+- **Workouts,** the round button beside Start, is the one list of his workouts, with New, Wrestling, Empty and Log past.
+- **On the scroll** Start moves into the header as "Push, 60 min, Start", which gives the charts 80 points. Order: Strength, Muscles, Last 8 weeks, History.
+  Strength shows only what he has lifted, as steps with the weight on each. Muscles: full blue = enough sets, pale = on the way; "4 of 6" only where something is short, a tick where it is enough. It counts the last seven days, not the calendar week, so a planned day is never nagged about.
+- **One filled button, only when there is something to start.** Rest, wrestling and a finished day have glass buttons. A friend's first day shows no empty charts.
+- **After the workout** every row says what he did and how it compares ("2 reps more", "Same as last time").
+- **Out:** the three week numbers (the ticks say it), the glass strip, the discs behind every day, "Your workouts" on the page (same list as the button), "13 of 12", the "to come" bars, "Legs + shoulders" beside "Legs" for the same workout, "New best on bench" (80 x 8 is the better set by estimate, so it says "Heaviest bench so far").
+
+**Who said what**
+- Gemini and Codex, each alone and then on each other (brainstorm thread, both extra high): numbers off, week on the page, no discs, one list called Workouts, small Start in the header, change today's weight, glass buttons on rest days, wrong figures. All taken.
+- They disagreed on the row. Gemini: last time stays in it. Codex and GPT: sets, weight and the change. Codex's is drawn; last time is one tap away and at the top of Strength.
+- **Claude against them:** they wanted only the number of sets per muscle, no goal; GPT wants the goal on every muscle. Drawn: the goal only where something is short. Codex and GPT want one line that counts the week ("1 of 2 wrestling"). Left out, because the ticks say it and it costs a line.
+- **Scores:** GPT Astra blind, whole screen against the fourth round, both orders: the fifth both times. Beauty 9, calm 8.5 to 9, right amount 8.5 to 9, clarity 9, belongs with Food 9 to 9.5. The fourth in the same runs: 8.5, 7.5, 7.5 to 8, 7.5, 8.5 to 9. Claude 9.
+- **Weakest:** the exercise rows are lean; if he misses last time there, it goes back (`?rw=l`). Never on a phone, no motion, the weights and history are samples.
+- **Checked:** 13 places by day and by night, with rain, snow and fog: text on the page and bars never under 4.5 to 1. The three words beside the big word lie on the picture and are weak in the island lagoon and the snowy forest (shadow helps). Rest, wrestling, two trainings, finished, not logged, first day, eight exercises, a two-line name, and a phone as short as 708 points.
+- **Rules for the build:** only the latest unlogged day asks, older ones stay dashed without a question. "Pause this week" (sick, holiday) lives in Adjust: no questions, left out of the average. Phones narrower than 400 points scale the page.
+
+## The fourth round (20:48): right direction, needed polish
+A glass strip with seven circles, three numbers with bars under it (Lifting 0 of 4, Wrestling 1 of 2, 1.5 of 7 h), exercises with last time, and two scrolls. GPT picked it blind over the second and third round; Claude 8.8.
+What was wrong with it: the numbers repeated the ticks, strip plus page hid the land and left three and a half exercises, grey discs, two lists of the same workouts, charts without a scale.
 
 ## The third round (20:38): too thin
 His words: "it has to be good information and not just clutter" (20:28); "my week ... doesn't really look that good ... the right information you need, and not too much but not too little,
@@ -73,17 +86,19 @@ His words on the three layouts, 14:54: "I like this actually. It's not bad", but
 
 ## The training figures (one set for Train, You, Health and the workout)
 His words, 22 Dec 20:10, on seeing them on You: "Yes, figures like train, they look good ... if they're in the app, I'm completely fine with that ... if you can maybe make it better, tweak them so they look even better, that would be excellent."
-A yes to the figures, not to the Train screen. All 21 were redrawn at 20:30; he has not judged the new ones yet.
+A yes to the figures, not to the Train screen. All 21 were redrawn at 20:30, and seven more came with the fifth round; he has not judged the new ones yet.
 
-- **File:** `joined/figures.js` (and single SVGs in `joined/figures/`), 24 x 24, one filled shape in the text colour. The days (push, pull, legs, upper) reuse an exercise. Old set: `joined/older/sent-18-54/`.
-- **One person, 21 poses.** They are generated from one body with fixed proportions (`joined/src/tools/figures/`), so a new exercise is a new pose, never a separate drawing.
+- **File:** `polished/figures/figures.js` (newest, 28 figures; `joined/figures.js` is the set before it), 24 x 24, one filled shape in the text colour. The days (push, pull, legs, upper) reuse an exercise. Old set: `joined/older/sent-18-54/`.
+- **One person, 28 poses.** They are generated from one body with fixed proportions (`polished/figures/tools/`), so a new exercise is a new pose, never a separate drawing.
 - **Two strengths:** the person full, the equipment and the other wrestler at 60 %. The eye finds the person first, also at 22 px.
 - **Gaps:** a thin gap where a limb crosses equipment, none where a hand holds it. With a gap at the hand the bar fell apart into dashes.
 - **Rest** is a lounger with a parasol: without the parasol GPT read it as a bench crunch, twice.
 - **Smallest size:** 22 px. Smaller than 20 px: a dot.
 - **Checked:** GPT Astra blind, old against new in both orders: clearly the new set (small 8.5 against 7 to 7.5). Naming them at 24 px without words: 21 of 21, before 20. Claude 8.8.
   After the comparison: thinner cables, the deadlift's knees, the parasol, and a pull-up that hangs under the bar (at 27 px it had read as standing with the arms out). Named again after that: 21 of 21. Weakest: face pull and pushdown lean on their name. Never on a phone.
-- **Still to draw:** leg press, leg curl, leg extension, push-up, dip, hip thrust, calf raise, walk, swim.
+- **The figure holds what the exercise is done with:** barbell and dumbbell versions are separate figures. New: overhead press, dumbbell incline, dumbbell bench, goblet squat, Romanian deadlift, carry (neck and grip), push-up; the lunge got its dumbbell.
+  GPT named nine of ten without words; carry was read as a shrug and face pull was a guess, so those two lean on their name.
+- **Still to draw:** leg press, leg curl, leg extension, dip, hip thrust, calf raise, walk, swim.
 
 ## The three layouts
 Same sample data, same place, same look. Scores out of 10: Claude / GPT Astra (second round, stills only, never on a phone).
