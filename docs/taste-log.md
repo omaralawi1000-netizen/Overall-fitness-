@@ -75,6 +75,10 @@ Asked whether design threads should keep using it, Omar said: "No, delete that."
 
 ## Entries
 
+### 23 Dec 2026, 00:56: the four movements, version with landings: "THEY FEEL GOOD NOW"
+His words: "Yes, they feel good now. It's just the button can be a little faster, for example. But that's only it. But you don't need that to do that here, for example. But just so you know that."
+Reading: a yes to how these four move, not to a look or an app build. Buttons must react quicker on the real screens; new numbers are in `MOTION.md` section 2.
+
 ### 22 Dec 2026, 23:40: four movements to touch (`aven2/motion-2026-12-22/touch/`): "VERY GOOD", BUT STIFF WHEN SWIPED DOWN
 His words, 23:40: "Even 4 movements, insane. Very good, very good. It needs still a lot of polish, um, but it's very, very good. Not bad."
 23:42, on his own phone: "the fundamentals are very, very good in my opinion. But they can be better. A little. Some of them are stiff. ... maybe the one needs to be a little faster. And when I log a set, it needs to feel better, feel more alive. ... When I press the X, it feels fine. But when I swipe it down, it just, it's supposed to bounce a little. It doesn't feel alive. With the, icons." Then: "That's just an example."

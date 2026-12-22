@@ -11,7 +11,9 @@ On the clips he hearted: "Take it with a grain of salt ... Some of the animation
 and from Apple's rules. The formulas and the opening, catching, swiping and
 number moves pass in a browser at both sizes (section 7). Omar felt the four moves of `touch/` on his own phone on 22 Dec:
 "Very good, very good. It needs still a lot of polish." His next words became rules 7 and 11. The version with the new landings
-ran at 60 on the OnePlus, throws and late catches too; he has not judged it yet.
+ran at 60 on the OnePlus, and he said on 23 Dec: "Yes, they feel good now. It's just the button can be a little faster."
+So buttons got quicker numbers here (`button`, and the menu out of a button at .54). Those numbers are Claude's reading, not felt yet;
+the `touch/` page keeps the old ones, he said it needn't change.
 
 ## 1. The rules
 1. **Answer the finger at once.** Something shows on touch down, on the next frame. The action happens on lift.
@@ -36,14 +38,15 @@ Response = how quick it feels, in seconds. Damping 1 = no overshoot. Mass is alw
 | Name | Use it for | Response / damping | Stiffness / damping | within 10 % | within 1 % |
 |---|---|---|---|---|---|
 | `press` | finger down on a button | .16 / 1 | 1542 / 78.5 | 0.10 s | 0.17 s |
-| `release` | finger up again, for large things; a small button uses `bounce` | .34 / 1 | 341.5 / 37.0 | 0.21 s | 0.36 s |
+| `release` | finger up again, for large things; a small button uses `button` | .34 / 1 | 341.5 / 37.0 | 0.21 s | 0.36 s |
 | `small` | icons, ticks, lifting a tile, words changing hands | .30 / 1 | 438.6 / 41.9 | 0.19 s | 0.32 s |
 | `move` | **the default:** rows, bars, tabs, a sheet changing height | .38 / 1 | 273.4 / 33.1 | 0.24 s | 0.40 s |
 | `open` | a tile, card or sheet opening | .46 / 1 | 186.6 / 27.3 | 0.29 s | 0.49 s |
 | `close` | the same thing going back | .40 / 1 | 246.7 / 31.4 | 0.25 s | 0.42 s |
 | `flick` | open or close **after a flick** | .40 / .82 | 246.7 / 25.8 | 0.20 s | 0.38 s |
 | `thrown` | going back **after any swipe or throw**; ends in a landing | .36 / .78 | 304.6 / 27.2 | | |
-| `bounce` | the landing: a seat, a pressed button let go, small hops | .34 / .48 | 341.5 / 17.7 | | |
+| `button` | a small button let go: quicker than a landing (his words, 23 Dec) | .26 / .55 | 584.0 / 26.6 | | |
+| `bounce` | the landing: a seat, small hops | .34 / .48 | 341.5 / 17.7 | | |
 | `lens` | the glass lens under the chosen tab | .36 / .86 | 304.6 / 30.0 | 0.19 s | 0.26 s |
 | `number` | digits of a changed value | .62 / 1 | 102.7 / 20.3 | 0.38 s | 0.66 s |
 | `number`, workout | the weight you lift: quicker, and it stretches a little at the top | .46 / .70 | 186.6 / 19.1 | | |
@@ -75,7 +78,7 @@ Response = how quick it feels, in seconds. Damping 1 = no overshoot. Mass is alw
 
 **Tap a plain text row or a setting:** the page slides in from the right and goes back to the right. Same two springs.
 
-**Glass that splits (a small menu out of a round button).** One value from 0 to 1, spring .62 / 1 open and .44 / 1 back.
+**Glass that splits (a small menu out of a round button).** One value from 0 to 1, spring .54 / 1 open and .40 / 1 back.
 To 0.56 a drop rises out of the button and a neck holds them together, thinner and thinner. At 0.56 it lets go: both halves
 get a small jolt (.42 / .42, a few px) and one buzz of 5. From 0.5 the drop opens to all sides at once. The rows come from
 the button's side, one by one, from 0.66. The glass is clear while it moves and frosts as it lands. Closed with a tap, back is the same film
