@@ -3,7 +3,7 @@ import type { Engine } from '../../src/engine/engine';
 import { fixMeasurement, fixWater, fixWeight, logMeasurements, logWater, logWeight, removeEntry, type LogCtx, type Logged } from '../../src/engine/log';
 import { activityWords, addToActivity, fixActivity, logActivity, logPractice, plannedPractices, samePractice } from '../../src/engine/logActivity';
 import { logWorkout } from '../../src/engine/logWorkout';
-import { move } from '../../src/engine/week';
+import { dayPlan, move, setSportTime } from '../../src/engine/week';
 import type { Activity, Bodyweight, Measurement, Session, Water } from '../../src/engine/model';
 import type { NewRecord } from '../../src/engine/plan';
 import { momentOn, placeOn, resolveWhen } from '../../src/engine/when';
@@ -313,6 +313,16 @@ describe('sport', () => {
     // changed to another sport, it is no longer that run
     await save(e, fixActivity(ctx(e, NOW), s.id, { type: 'walk' }));
     expect(plannedPractices(e.allRecords(), '2026-12-21').map((p) => p.loggedId)).toEqual([undefined, undefined]);
+  });
+  it('and it stays that run when the usual time changes after it (Codex, PR #199)', async () => {
+    const { e } = await at();
+    await e.commit({ type: 't', label: 't', ops: [{ op: 'create', record: { id: 'plan', kind: 'plan', mode: 'weekly', weekly: {}, rotation: { order: [], pointer: 0, perWeek: 3 }, overrides: [], cleared: [], activities: { 1: ['run'] }, sportTimes: { 1: { run: '08:00' } },
+      extras: [{ id: 'x1', date: '2026-12-21', activity: 'run', time: '18:00' }] } as unknown as NewRecord }] });
+    const s = await save(e, logPractice(ctx(e, NOW), 'activity:2026-12-21:run'));
+    const later = setSportTime(e.allRecords(), { today: '2026-12-21', day: '2026-12-21', key: 'sport:run', time: '07:00', scope: 'weekly' });
+    if (!later.ok) throw new Error(later.why);
+    await e.commit({ type: later.type, label: later.label, ops: later.ops });
+    expect(Object.fromEntries(dayPlan(e.allRecords(), '2026-12-21', '2026-12-21').items.map((i) => [i.time, i.by]))).toEqual({ '08:00': s.id, '18:00': undefined });
   });
   it('one tap logs the practice the home shows', async () => {
     const { e } = await at();

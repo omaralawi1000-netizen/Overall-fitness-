@@ -437,6 +437,16 @@ describe('the phone never answers these itself', () => {
     expect(c.asked()).toBe(1);
     expect(c.ml()).toEqual([500]);
   });
+  it.each([['log 500 ml water', 'no, -250 ml', { name: 'fix_log', amount: 250 }], ['log 82.4 kg bodyweight', 'no, -81 kg', { name: 'fix_log', amount: 81 }], ['I ate 100 g oats', 'nej, −80 g', { name: 'fix_food', amount: 80 }]] as const)('a minus is never read as a plain amount: %s, %s (Codex, PR #199)', async (first, then, fix) => {
+    const c = await chat();
+    await c.tell(first);
+    const rev = () => ['water', 'bodyweight', 'food'].flatMap((k) => c.f.e.all(k as 'water')).map((r) => [r.id, r.rev]);
+    const [[id]] = rev(), was = rev();
+    const r = await c.tell(then, say('Changed.', [{ how: 'do', ...fix, ...(fix.name === 'fix_food' ? { foodId: id } : { entryId: id }) } as Do]));
+    expect(c.asked()).toBe(1);
+    expect(r?.did).toEqual([]);
+    expect(rev()).toEqual(was);
+  });
   it('another food, the same words in another order, or an answer to a question', async () => {
     const c = await chat();
     await c.tell('I drank 250 ml chocolate milk');
