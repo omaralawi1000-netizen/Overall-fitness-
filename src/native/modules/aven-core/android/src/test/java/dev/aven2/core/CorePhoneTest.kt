@@ -144,6 +144,14 @@ class CorePhoneTest {
     s.destroy()
   }
 
+  @Test fun `the workout's notification makes no sound, and is of a kind Android 16 leaves on the lock screen`() {
+    adopt(); val s = service()
+    val channel = notifications.getNotificationChannel(shown()!!.channelId)
+    assertEquals(NotificationManager.IMPORTANCE_DEFAULT, channel.importance); assertNull(channel.sound); assertFalse(channel.shouldVibrate())
+    assertEquals(Notification.VISIBILITY_PUBLIC, channel.lockscreenVisibility)
+    s.destroy()
+  }
+
   @Test fun `two taps on one button log one set`() {
     adopt(); val s = service()
     val done = shown()!!.actions.first { it.title == "Done" }.actionIntent

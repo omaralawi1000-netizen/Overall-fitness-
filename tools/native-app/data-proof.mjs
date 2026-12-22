@@ -522,7 +522,7 @@ function thursday() {
   step('every workout, set, meal and weigh-in of the old file is there with the same totals', () => {
     const d = file.data, sets = d.sessions.flatMap((s) => s.exercises.flatMap((x) => x.sets)).filter((x) => x.done);
     const lift = (xs) => Math.round(sum(xs));
-    // the file has a broken meal and the same meal twice on purpose: each real one counts once
+    // the file has a broken meal on purpose (no real date): it stays out
     const meals = [...new Map(d.entries.filter((x) => x.nutrients && /^\d{4}-/.test(x.date)).map((x) => [x.id, x])).values()];
     const list = (xs) => xs.map((x) => x.join(' ')).sort().join(', ');
     const was = { workouts: d.sessions.length, sets: sets.length, kg: lift(sets.map((x) => (x.weightKg ?? 0) * x.reps)), reps: sum(sets.map((x) => x.reps ?? 0)), water: sum(d.water.map((w) => w.ml)),
@@ -575,8 +575,16 @@ function thursday() {
     picture('3-workout');
     return { ok: n?.[0] === 2 && n?.[1] === 9, detail: { sets: n } };
   });
-  step('with the phone locked, the end of the rest is told, and the workout is where he left it', () => {
+  step('with the phone locked, the rest shows on the lock screen, its end is told, and the workout is where he left it', () => {
     logSet();
+    sh('input keyevent KEYCODE_SLEEP');
+    sleep(1000);
+    sh('input keyevent KEYCODE_WAKEUP'); // a look at the lock screen, not unlocked
+    sleep(1000);
+    picture('3-lock-screen');
+    let seen = [];
+    try { seen = words(); } catch { /* the countdown never held still: the picture says it */ }
+    const shown = seen.some((x) => /^Rest( over)?$/.test(x));
     sh('input keyevent KEYCODE_SLEEP');
     const over = () => new RegExp(`pkg=${PKG.replaceAll('.', '\\.')} user=\\S+ id=2 `).test(sh('dumpsys notification --noredact'));
     let told = false;
@@ -589,7 +597,7 @@ function thursday() {
     sleep(1500);
     openApp();
     const n = count();
-    return { ok: told && locked && n?.[0] === 3, detail: { told, locked, sets: n } };
+    return { ok: told && locked && shown && n?.[0] === 3, detail: { shown, told, locked, sets: n, ...(shown ? {} : { lockScreen: seen.slice(0, 20) }) } };
   });
 
   // 4. a newer version over the top, in the middle of the workout

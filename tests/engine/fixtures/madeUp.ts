@@ -48,7 +48,7 @@ export function madeUpOldAven(base: () => Record<string, unknown>) {
       const f = foods[Math.floor(r() * foods.length)];
       const g = Math.round(f[6] * (0.8 + r() * 0.5));
       const at = ms + ({ breakfast: 7.5, lunch: 12.5, dinner: 18.5, snacks: 15.5 } as Record<string, number>)[meal] * 3600_000;
-      entries.push({ id: `e${n++}`, date, mealId: meal, at, snap: { name: f[0], source: f[1], basis: 'g', per100: { kcal: f[2], protein: f[3], carbs: f[4], fat: f[5] }, portions: [] },
+      entries.push({ id: `me${n++}`, date, mealId: meal, at, snap: { name: f[0], source: f[1], basis: 'g', per100: { kcal: f[2], protein: f[3], carbs: f[4], fat: f[5] }, portions: [] },
         qty: { amount: g, unit: 'g' }, base: g, nutrients: { kcal: Math.round((f[2] * g) / 100), protein: Math.round((f[3] * g) / 10) / 10 } });
     }
     for (let w = 0; w < 3 + Math.floor(r() * 3); w++) water.push({ id: `w${n++}`, date, ml: 500, at: ms + (9 + w * 3) * 3600_000 });

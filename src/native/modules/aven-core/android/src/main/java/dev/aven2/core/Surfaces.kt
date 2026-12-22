@@ -22,7 +22,8 @@ import org.json.JSONObject
 object Surfaces {
   const val WORKOUT = 1
   const val ALERT = 2
-  const val CH_WORKOUT = "aven.workout"
+  /** Android keeps a channel as first made, so a change to it needs a new id (the first, "aven.workout", was a quiet one). */
+  const val CH_WORKOUT = "aven.workout.2"
   /** On the alarm volume, which is heard with the phone on vibrate too. Android keeps a channel's sound and buzz as first made; new ones need a new id. */
   const val CH_ALERT = "aven.rest-over.alarm"
 
@@ -35,7 +36,12 @@ object Surfaces {
   fun channels(context: Context) {
     val nm = context.getSystemService(NotificationManager::class.java)
     if (nm.getNotificationChannel(CH_WORKOUT) == null) nm.createNotificationChannel(
-      NotificationChannel(CH_WORKOUT, "Workout", NotificationManager.IMPORTANCE_LOW).apply { setShowBadge(false); lockscreenVisibility = Notification.VISIBILITY_PUBLIC })
+      // Normal importance with no sound or buzz: Android 16 leaves every quiet (low) notification off the lock screen
+      // unless its owner has turned "show silent notifications" on, and the workout must be there.
+      NotificationChannel(CH_WORKOUT, "Workout", NotificationManager.IMPORTANCE_DEFAULT).apply {
+        setShowBadge(false); lockscreenVisibility = Notification.VISIBILITY_PUBLIC; setSound(null, null); enableVibration(false)
+      })
+    nm.deleteNotificationChannel("aven.workout")
     if (nm.getNotificationChannel(CH_ALERT) == null) nm.createNotificationChannel(NotificationChannel(CH_ALERT, "Rest over", NotificationManager.IMPORTANCE_HIGH).apply {
       lockscreenVisibility = Notification.VISIBILITY_PUBLIC
       enableVibration(true)
