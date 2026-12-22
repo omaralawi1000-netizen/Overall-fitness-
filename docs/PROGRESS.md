@@ -17,7 +17,7 @@ Problems found:
 
 ## Session: the phone app builds on GitHub (22 Dec 2026, night; Opus 5.6)
 - Until now only the PC could compile the app. PR #188 (draft, on top of `claude/home-oneplus-fixes`) adds a GitHub check
-  for phone branches: the real Android build plus a start-up test on an Android 17 emulator (opens, survives a stop, a
+  for phone branches: the real Android build plus a start-up test on an Android 16 emulator (opens, survives a stop, a
   kill, an update and a phone restart, keeps every record). How it works and how to use it: `docs/native-app.md` "The
   build on GitHub".
 - Also fixed on this branch: the exam's expired price date (main's #187, ported) and `verify-rules`, red since 14 Dec

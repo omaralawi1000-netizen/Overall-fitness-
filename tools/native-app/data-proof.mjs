@@ -316,6 +316,7 @@ const crashes = () => [
 function look(name) {
   const png = spawnSync(ADB, ['-s', serial, 'exec-out', 'screencap -p'], { maxBuffer: 64 << 20 }).stdout;
   writeFileSync(join(RUN, `${name}.png`), png);
+  if (png.length < 10_000) return []; // no picture: the screen itself is broken
   sh('rm -f /sdcard/aven-ui.xml');
   sh('uiautomator dump /sdcard/aven-ui.xml');
   const xml = sh('cat /sdcard/aven-ui.xml 2>/dev/null');

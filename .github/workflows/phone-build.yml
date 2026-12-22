@@ -30,41 +30,90 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  # TEMPORARY: which emulator graphics setting survives being looked at (surfaceflinger aborts on the first one)
-  probe:
+  phone-build:
     runs-on: ubuntu-24.04
-    timeout-minutes: 12
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - { api: '37.0', gpu: swiftshader }
-          - { api: '37.0', gpu: swangle }
-          - { api: '37.0', gpu: lavapipe }
-          - { api: '37.0', gpu: host }
-          - { api: '37.0', gpu: swiftshader, extra: '-feature -GLDMA,-GLDirectMem' }
-          - { api: '37.2', gpu: swiftshader }
-          - { api: '36', gpu: swiftshader }
+    timeout-minutes: 75
     env:
-      ANDROID_AVD_HOME: ${{ github.workspace }}/avd
-      IMAGE: system-images;android-${{ matrix.api }};google_apis;x86_64
+      CI: "1"
+      EXPO_NO_TELEMETRY: "1"
+      # Android 16, like his OnePlus. The Android 17 images (37.0 and 37.2) crash their own screen system on machines with
+      # no graphics card, whatever the -gpu setting ("hasReadColorBufferDma", tried 22 Dec); 36 held in the same trial.
+      IMAGE: system-images;android-36;google_apis;x86_64
     steps:
-      - run: |
-          export PATH=$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$ANDROID_HOME/cmdline-tools/latest/bin:$PATH
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            src/native/package-lock.json
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - name: Folders outside the repo
+        run: |
+          df -h / | tail -1
+          {
+            echo "AVEN_BUILD_DIR=$RUNNER_TEMP/aven-build"
+            echo "AVEN_KEY_DIR=$RUNNER_TEMP/aven-key"
+            echo "AVEN_PROOF_DIR=$RUNNER_TEMP/aven-proofs"
+            echo "ANDROID_AVD_HOME=$RUNNER_TEMP/avd"
+          } >> "$GITHUB_ENV"
+          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+          echo "$ANDROID_HOME/emulator" >> "$GITHUB_PATH"
+          echo "$ANDROID_HOME/cmdline-tools/latest/bin" >> "$GITHUB_PATH"
+      - name: Android tools (the versions docs/native-app.md pins)
+        run: |
           yes | sdkmanager --licenses > /dev/null || true
-          sdkmanager emulator "$IMAGE" > /dev/null
-          sudo chmod 666 /dev/kvm
+          sdkmanager "platforms;android-37.0" "build-tools;37.0.0" "ndk;27.1.12297006" "cmake;3.31.6" emulator "$IMAGE" > /dev/null
+      - name: Made-up data for the test
+        env:
+          AVEN_WRITE_PROOF_DATA: "1"
+        run: |
+          npm ci --no-audit --no-fund
+          npx vitest run tests/engine/proof-data.test.ts
+      - name: Build the app, signed with a key made here and thrown away
+        run: |
+          node tools/native-app/build-signed.mjs --make-test-key
+          node tools/native-app/build-signed.mjs --profile test --abi x86_64 --as-built
+          mv "$AVEN_BUILD_DIR"/out/*.apk "$RUNNER_TEMP/aven-test.apk"
+          mkdir -p "$AVEN_PROOF_DIR/build" && cp "$AVEN_BUILD_DIR"/out/*.json "$AVEN_PROOF_DIR/build/"
+          rm -rf "$AVEN_BUILD_DIR" "$AVEN_KEY_DIR"
+          df -h / | tail -1
+      - name: Start the emulator (Android 16)
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules > /dev/null
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
           mkdir -p "$ANDROID_AVD_HOME"
           echo no | avdmanager create avd --force --name aven --package "$IMAGE" --device pixel_7
           sed -i "/^disk.dataPartition.size/d" "$ANDROID_AVD_HOME/aven.avd/config.ini"
           echo "disk.dataPartition.size=6G" >> "$ANDROID_AVD_HOME/aven.avd/config.ini"
-          nohup emulator -avd aven -port 5554 -no-window -no-audio -no-boot-anim -no-snapshot -no-metrics -gpu ${{ matrix.gpu }} ${{ matrix.extra }} -memory 4096 -cores 4 > emulator.log 2>&1 &
-          s=$(date +%s)
-          timeout 300 adb wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done' || echo NOBOOT
-          echo "booted in $(( $(date +%s) - s )) s"
-          look() { adb shell input keyevent KEYCODE_HOME; sleep 2; adb exec-out screencap -p > s.png; adb shell uiautomator dump /sdcard/x.xml; adb shell am start -W -a android.settings.SETTINGS | grep Total; sleep 2; adb shell input swipe 540 1800 540 500 300; adb exec-out screencap -p > t.png; adb shell input keyevent KEYCODE_APP_SWITCH; sleep 2; }
-          sf0=$(adb shell pidof surfaceflinger); ss0=$(adb shell pidof system_server)
-          for i in 1 2 3 4 5 6; do look || true; done
-          echo "RESULT api ${{ matrix.api }} gpu ${{ matrix.gpu }} ${{ matrix.extra }}: surfaceflinger $sf0 -> $(adb shell pidof surfaceflinger), system_server $ss0 -> $(adb shell pidof system_server); $(stat -c %s s.png t.png | tr '\n' ' ')"
-          adb logcat -b crash -d | grep -E "Fatal signal|Abort message|FATAL" | head
-          grep -iE "gpu|render|vulkan" emulator.log | head -12
+          nohup emulator -avd aven -port 5554 -no-window -no-audio -no-boot-anim -no-snapshot -no-metrics \
+            -gpu swiftshader -memory 4096 -cores 4 > "$RUNNER_TEMP/emulator.log" 2>&1 &
+          timeout 420 adb -s emulator-5554 wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done' \
+            || { tail -50 "$RUNNER_TEMP/emulator.log"; exit 1; }
+      - name: Start-up test
+        run: node tools/native-app/data-proof.mjs emulator-5554 start "$RUNNER_TEMP/aven-test.apk"
+      - name: Done from the lock screen (S1a)
+        if: success() || failure()
+        continue-on-error: true
+        run: |
+          adb -s emulator-5554 install -r "$RUNNER_TEMP/aven-test.apk"
+          node tools/native-app/core-proof.mjs emulator-5554 s1a
+      - name: Keep the results (pictures, checks, log; not the app)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: phone-build-results
+          path: |
+            ${{ runner.temp }}/aven-proofs/build/*.json
+            ${{ runner.temp }}/aven-proofs/core-proof-*.json
+            ${{ runner.temp }}/aven-proofs/data-proof-*/results.json
+            ${{ runner.temp }}/aven-proofs/data-proof-*/log.txt
+            ${{ runner.temp }}/aven-proofs/data-proof-*/*.png
+          retention-days: 7
+          if-no-files-found: ignore

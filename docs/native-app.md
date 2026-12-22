@@ -254,7 +254,7 @@ Found on the way:
 ### The build on GitHub (22 Dec 2026)
 `.github/workflows/phone-build.yml` (the file is Omar's yes, 22 Dec). On a push to any branch but main that changes the
 app, a GitHub machine builds that commit with the same script as the PC (`build-signed.mjs`, test profile, x86_64) and
-runs the start-up test on an Android 17 emulator. It never touches main or the public site, and it is separate from
+runs the start-up test on an Android 16 emulator (his OnePlus's version). It never touches main or the public site, and it is separate from
 `verify.yml`, so a red phone build doesn't hide a green `verify`.
 
 **The start-up test** (`data-proof.mjs <emulator> start <test-build.apk>`; it also runs on the PC): the app opens and
@@ -273,6 +273,10 @@ real signing key here. GitHub's standard machines are free and unlimited for pub
 **Not covered:** smoothness, blur, touch, Samsung's and OnePlus's own rules, and the Places wallpaper (its pictures are not
 in the repo, so this build shows the stand-in sky). Expo's version check is skipped (`--as-built`): it compares with
 Expo's list of the day, which would turn an untouched branch red; the PC build still runs it.
+
+**Why not Android 17, his S26's version:** its emulator images (37.0 and 37.2) crash their own screen system whenever the
+screen is read on a machine with no graphics card. Tried 22 Dec with every software setting (`swiftshader`, `swangle`,
+`lavapipe`); Android 16 held in the same trial. Android 17 stays with the PC's emulator and his phone.
 
 **Downloads:** Maven Central refused GitHub's shared machines ("429 Too Many Requests"; it had turned `verify-rules` red
 since 14 Dec). Both builds now look in Google's copy of it first (`tools/native-app/mirror.init.gradle`,
