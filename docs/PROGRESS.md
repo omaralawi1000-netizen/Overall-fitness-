@@ -28,6 +28,10 @@
   `swangle` holds.
 - 22 Dec, 14:10 UTC: breakfast, water and the corrected water go through without internet, and the Food page counts them. The
   workout starts and logs, but the test phone couldn't read the workout's ticking clocks; test builds now slow them on request.
+- 22 Dec, 17:11 UTC (`57a5535`): start-up 9 of 9, lock screen 17 of 17. The Thursday's workout ran through: the old plan's Push,
+  Done on the locked phone, a newer version installed at 4 of 9 sets and still open there, nine sets saved once each, and
+  nothing old moved. 23 of 28 checks: the test looked for the wrong button on the summary ("Done", not "Close"), so dinner and its
+  correction didn't run; the picture after the update shows the workout right, the test read it a moment too early.
 - Next: get that Thursday green, then the phone steps for the OnePlus. Nothing goes on a phone or to main before that.
 
 ## Session: old Aven's data arrives complete on the day he switches, logic only (22 Dec 2026; branch `claude/project-thread-o07w0h`, on PR 190 and the week branch `claude/project-thread-t2hs6o`)

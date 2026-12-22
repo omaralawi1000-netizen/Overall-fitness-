@@ -616,7 +616,13 @@ function thursday() {
   // 3. the workout, one rest spent with the phone locked
   setClock(`${THURSDAY}T17:00:00+01:00`);
   /** "3/9" as the workout says it. */
-  const count = () => { const t = words().map((x) => x.match(/(\d+)\/(\d+)( sets)?$/)).find(Boolean); return t ? [Number(t[1]), Number(t[2])] : null; };
+  // "4/9 sets" on the workout, waited for: after an update the page is still coming up while the home is already readable
+  const count = () => {
+    for (const until = Date.now() + 30_000; ; sleep(1000)) {
+      const t = words().map((x) => x.match(/(\d+)\/(\d+)( sets)?$/)).find(Boolean);
+      if (t || Date.now() > until) return t ? [Number(t[1]), Number(t[2])] : null;
+    }
+  };
   const logSet = () => tap('Log set', { sec: 60 });
   step('today\'s workout starts from the Train page and its first sets are logged', () => {
     toTabs('Train');
@@ -678,10 +684,10 @@ function thursday() {
     if (!find('Every set is done', 5)) throw new Error('sets are still open');
     const f = find('Hold to finish');
     sh(`input swipe ${f.x} ${f.y} ${f.x} ${f.y} 1200`);
-    const done = find('Close', 20);
+    const done = find('Done', 20); // the summary's own button; the home behind it is listed too
     picture('4-summary');
     const seen = words();
-    tap('Close');
+    tap('Done');
     return { ok: !!done, detail: seen.slice(0, 25) };
   });
 
