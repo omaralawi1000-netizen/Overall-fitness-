@@ -65,9 +65,15 @@ water, weigh-ins and practices, Danish and English, one Undo each. Code: `src/co
 - **Everything else goes to the Coach**, which names the entry by its id from the fact sheet (`fix_food`; `fix_log` for ml, kg
   or minutes; `log_food` with `replacesId` when the food itself was wrong). Code never guesses from free text which entry was meant:
   that failed eight outside reviews on 13 Dec (PR #171).
-- **What runs at once:** a change to the entry just saved, with an amount he said himself. An older entry, or one logged by
-  hand, shows its button first. A "no" answered with a new log of the same food shows the button too, so nothing is counted
-  twice unseen. An amount he never said changes nothing.
+- **What runs at once, with Undo:** an amount he said himself, on the entry just saved or on the only entry his words can
+  mean ("the water I logged was really 250 ml", messages later or logged by hand), and one more of what was just saved ("add
+  250 ml more", "og en mere"). A question changes nothing, and two entries that could both be meant show the button first.
+  A "no" answered with a new log of the same food shows the button too, so nothing is counted twice unseen. An amount he
+  never said changes nothing.
+- **Checked with a real model:** `exam/brains/corrections-live.test.ts`, 15 short talks through the app's own send path,
+  scored by code from the log. 22 Dec with GPT Astra standing in: every entry right, but 4 plainly said changes sat behind a
+  button; the rule above came from that. Sonnet, the app's own everyday brain, has not run it yet: the cloud's Claude key is
+  refused (401), so it needs the PC.
 
 ## Thumbs, and from a thumbs-down to a test case
 - Every answer has 👍 and 👎. A 👎 asks "What was wrong?" (optional) and keeps the whole turn: the earlier talk, the message,

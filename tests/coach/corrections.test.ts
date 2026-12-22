@@ -26,6 +26,8 @@ async function chat(lang: 'en' | 'da' = 'en') {
     ml: () => live('water').map((w) => w.ml), kg: () => live('bodyweight').map((w) => w.kg),
     foods: () => live('food').map((x) => `${x.portion.amount} ${x.portion.unit} ${x.name}: ${x.nutrients.kcal}`), days: (k: 'water' | 'bodyweight' | 'food') => live(k).map((x) => x.day) };
 }
+/** a food the phone's list doesn't have, so the model logs it; gives its id */
+const blinis = async (c: Awaited<ReturnType<typeof chat>>) => { await c.tell('I ate 3 blinis', say('Logged.', [food('blinis', 3, 'piece', 240)])); return c.f.e.all('food').at(-1)!.id; };
 
 describe('a correction changes the entry, on the phone and with no key', () => {
   for (const [first, then, ml] of [
@@ -152,7 +154,6 @@ describe('what is no correction is left alone', () => {
 });
 
 describe('anything longer goes to the model, which names the entry by its id', () => {
-  const blinis = async (c: Awaited<ReturnType<typeof chat>>) => { await c.tell('I ate 3 blinis', say('Logged.', [food('blinis', 3, 'piece', 240)])); return c.f.e.all('food').at(-1)!.id; };
   it('the entry just saved changes at once', async () => {
     const c = await chat();
     await c.tell('log 500 ml water');
@@ -216,6 +217,50 @@ describe('anything longer goes to the model, which names the entry by its id', (
     await c.tell('log 1 toast', say('Logged.', [food('toast', 1, 'piece', 90)]));
     await c.tell('no, the toast was really 2 for me', say('Fixed.', [{ how: 'do', name: 'fix_food', foodId: id, amount: 2 }]));
     expect(c.foods()).toEqual(['3 piece blinis: 240', '1 piece toast: 90']);
+  });
+});
+
+/** each of these came back as a button in the live run of 22 December (exam/brains/corrections-live.test.ts), though he had plainly said it */
+describe('said plainly, so it is done at once with Undo, no button', () => {
+  const fix = (entryId: string, amount: number): Do => ({ how: 'do', name: 'fix_log', entryId, amount });
+  it('one more glass, or one more piece, of what was just logged', async () => {
+    const c = await chat();
+    await c.tell('log 500 ml water');
+    await c.tell('actually add 250 ml more, I had a second glass', say('Added.', [{ how: 'do', name: 'log_water', ml: 250 }]));
+    expect(c.ml()).toEqual([500, 250]);
+    await blinis(c);
+    await c.tell('I had one more of them', say('Added.', [food('blinis', 1, 'piece', 80)]));
+    expect(c.foods()).toEqual(['3 piece blinis: 240', '1 piece blinis: 80']);
+  });
+  it('a Danish plural is the same food: 3 forårsruller, then en forårsrulle', async () => {
+    const c = await chat('da');
+    await c.tell('jeg spiste 3 forårsruller', say('Logget.', [food('forårsruller', 3, 'piece', 360)]));
+    await c.tell('og en mere, min bror gav mig sin', say('Logget.', [food('forårsrulle', 1, 'piece', 120)]));
+    expect(c.foods()).toEqual(['3 piece forårsruller: 360', '1 piece forårsrulle: 120']);
+  });
+  it('the only water, weigh-in or food his words can mean, messages later or logged by hand', async () => {
+    const c = await chat();
+    await c.tell('log 500 ml water');
+    await c.tell('how is my week?', say('Fine.'));
+    await c.tell('the water I logged was really 250 ml', say('Fixed.', [fix(c.f.e.all('water')[0].id, 250)]));
+    expect(c.ml()).toEqual([250]);
+    const id = await blinis(c);
+    await c.tell('how is my week?', say('Fine.'));
+    await c.tell('the blinis I logged were 2, not 3', say('Fixed.', [{ how: 'do', name: 'fix_food', foodId: id, amount: 2 }]));
+    expect(c.foods()).toEqual(['2 piece blinis: 160']);
+  });
+  it('a weighed amount in place of the guess just logged', async () => {
+    const c = await chat();
+    await c.tell('I ate one portion of moussaka', say('Logged.', [food('moussaka', 1, 'portion', 450)]));
+    await c.tell('I weighed it now, it was only 150 g', say('Changed.', [{ ...food('moussaka', 150, 'g', 225), replaces: c.f.e.all('food')[0].id } as Do]));
+    expect(c.foods()).toEqual(['150 g moussaka: 225']);
+  });
+  for (const text of ['was the water 250 ml?', 'should I change the water to 250 ml?', "don't change the water to 250 ml", 'I drank 250 ml water', 'what if the water was 250 ml']) it(`but not "${text}"`, async () => {
+    const c = await chat();
+    await c.tell('log 500 ml water');
+    await c.tell('how is my week?', say('Fine.'));
+    await c.tell(text, say('Okay.', [fix(c.f.e.all('water')[0].id, 250)]));
+    expect(c.ml()[0]).toBe(500);
   });
 });
 

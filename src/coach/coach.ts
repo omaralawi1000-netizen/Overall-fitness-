@@ -6,7 +6,7 @@
  * The same request goes to Gemini Flash, Claude Sonnet or the exam's opponent: `coachRequest` builds a neutral
  * {system, turns, schema}, and each provider adapter sends it its own way.
  */
-import { fixScope, justLogged, maybeTwice } from './corrections';
+import { fixScope, justLogged, maybeTwice, moreOf } from './corrections';
 import { askLogDate, logDate } from './log-date';
 import { commandScope, groundTargetStatements, namedMeal, requestedRecipe } from './command-scope';
 import type { AnyRecord, Plan } from '../engine/model';
@@ -541,8 +541,10 @@ export async function finishTurn(e: Engine, reply: ModelReply, ctx: { requestRec
     const recipe = proposal.name === 'log_food' && !agreed ? requestedRecipe(ctx.personText) : undefined;
     const plain = agreed || amountAnswer || local ? 'allow' : commandScope(proposal, commandText, ctx.sheet.now.day, records, movedTo, recipe);
     // the model named the entry by its id: judged by the amount in his words, since a correction rarely names the food again
-    const fix = plain === 'mismatch' || plain === 'preview' ? fixScope(proposal, last, ctx.personText, records, ctx.sheet.now.day) : undefined;
-    const scope = fix ?? (!agreed && !amountAnswer && !local && maybeTwice(proposal, last, ctx.personText) ? 'preview' : plain);
+    const open = plain === 'mismatch' || plain === 'preview';
+    const fix = agreed || amountAnswer || local ? undefined : fixScope(proposal, last, ctx.personText, records, ctx.sheet.now.day);
+    const more = open && moreOf(proposal, last, ctx.personText);
+    const scope = (open ? fix : undefined) ?? (more ? 'allow' : !agreed && !amountAnswer && !local && maybeTwice(proposal, last, ctx.personText) ? 'preview' : plain);
     if (scope === 'ambiguous-food' || scope === 'recipe-mismatch' || scope === 'unclear-portion') {
       refused.push(scope); failed.push({ name: proposal.name, reason: scope }); continue;
     }
@@ -554,7 +556,7 @@ export async function finishTurn(e: Engine, reply: ModelReply, ctx: { requestRec
       const reason = scope === 'recurring' ? 'recurring schedule' : 'the proposed change does not match your request';
       refused.push(reason); failed.push({ name: proposal.name, reason }); continue;
     }
-    const asked = how === 'do' && scope === 'allow' && !webLog && (!!agreed || local || reported || (fix === 'allow' && !ctx.untrusted) || asksFor(proposal.name, commandText) || (!ctx.untrusted && corrects(proposal.name, ctx.personText, ctx.lastDid)) || (proposal.name === 'remember' && !ctx.untrusted && !saysNotTo(ctx.personText)) || (!ctx.untrusted && !saysNotTo(ctx.personText) && !!ctx.askedFor?.includes(proposal.name)));
+    const asked = how === 'do' && scope === 'allow' && !webLog && (!!agreed || local || reported || ((fix === 'allow' || more) && !ctx.untrusted) || asksFor(proposal.name, commandText) || (!ctx.untrusted && corrects(proposal.name, ctx.personText, ctx.lastDid)) || (proposal.name === 'remember' && !ctx.untrusted && !saysNotTo(ctx.personText)) || (!ctx.untrusted && !saysNotTo(ctx.personText) && !!ctx.askedFor?.includes(proposal.name)));
     if (how === 'do' && !asked) refused.push(webLog ? 'a food log with figures from the web: shown as an offer' : `"do" ${proposal.name} without being asked: shown as an offer`);
     const c = check(proposal, asked ? 'command' : 'proposal', { records: e.allRecords(), now: ctx.now, tz: ctx.tz, lang: ctx.lang });
     if (!c.ok) { refused.push(c.reason); if (how === 'do' && !asked) dropped = true; if (asked || expiredMemoryQuestion(c.reason, ctx.lang)) failed.push({ name: proposal.name, reason: c.reason }); continue; }

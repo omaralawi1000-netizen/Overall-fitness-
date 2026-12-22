@@ -22,7 +22,7 @@ import { HURT, route, type Tier } from './route';
 import { weekBudget } from './week';
 import { turnLanguage, type CoachLanguage } from './language';
 import { understand } from '../engine/parse';
-import { correctionReply } from './corrections';
+import { correctionReply, justLogged, moreOf } from './corrections';
 import { askLogDate, logDate } from './log-date';
 import { checkInReport, exactMeasurement, fence, numbersIn, type UntrustedSource } from './untrusted';
 import { asGuest, hasLegacyPrivateTurn, privateTurn } from './privacy';
@@ -603,7 +603,9 @@ export async function send(e: Engine, talk: Talk, text: string, o: SendOptions):
     reply = { ...reply, actions: [...reply.actions.filter(a => a.name !== 'close_check_in'), { how: 'do', name: 'close_check_in', itemId: answered[0].id }] };
   }
   const previousQuestion = talk.askedAmount ? talk.openPortion?.foods ?? askedFoodsIn(talk.convo.at(-1)?.text) : [];
-  const amount = local ? { reply, asked: false, answered: false, open: undefined } : foodTurn(reply, text, lang, sheet.now.day, talk.openPortion, previousQuestion,
+  // "one more of them" says how much of what
+  const more = reply.actions.some((a) => a.name === 'log_food' && moreOf(a, justLogged(e, talk.lastActions), text));
+  const amount = local || more ? { reply, asked: false, answered: false, open: undefined } : foodTurn(reply, text, lang, sheet.now.day, talk.openPortion, previousQuestion,
     !untrusted && accepts(text) && talk.pending.some((x) => x.proposal.name === 'log_food'));
   reply = amount.reply;
   if (amount.asked && amount.open) amount.open.mealDay = mealDay(text, sheet.now.day) ?? null;
