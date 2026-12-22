@@ -102,10 +102,12 @@ export function same(state: CoreState, want: Handover): boolean {
 function toTell(state: CoreState | null, records: AnyRecord[], o: LiveOptions): Pick<CommandRequest, 'command' | 'workoutId' | 'forRev'> & { params: Record<string, unknown> } | null {
   const open = openWorkout(records);
   const running = state?.status === 'running' ? state : null;
-  if (running && running.workoutId !== open?.id) return { command: 'workout.finish', workoutId: running.workoutId, forRev: running.rev, params: { how: 'closed' } };
+  const close = (s: CoreState) => ({ command: 'workout.finish' as const, workoutId: s.workoutId, forRev: s.rev, params: { how: 'closed' } });
+  if (running && running.workoutId !== open?.id) return close(running);
   if (!open) return null;
-  // left open and forgotten: it is offered to be finished on the home, and comes to the lock screen again when he carries on
-  if (forgotten(records, open, o.now())) return null;
+  // left open and forgotten: off the lock screen, so no old button works; the home offers to finish it, and it comes back
+  // when he carries on
+  if (forgotten(records, open, o.now())) return running ? close(running) : null;
   const want = handover(records, open, o.lang);
   if (running && same(running, want)) return null;
   return { command: 'workout.adopt', workoutId: want.workoutId, forRev: running?.rev ?? 0, params: { ...want.params } };
@@ -137,9 +139,9 @@ export function liveSync(e: Engine, port: CorePort, o: LiveOptions) {
       o.fault(`line ${r.parked.seq} of ${workoutId} is not in history: ${r.parked.why}`);
       // only the open workout waits for it: one that is over, or not in history at all (a backup was put back), holds
       // nothing else up. Its lines are kept.
-      if (r.parked.retry || openWorkout(e.allRecords())?.id === workoutId) ok = false;
+      if (openWorkout(e.allRecords())?.id === workoutId) ok = false;
     }
-    h.lines = [];
+    h.lines = h.lines.filter((l) => l.seq > done[l.workoutId].through); // what is stuck is tried again the next time
     return ok;
   }
 

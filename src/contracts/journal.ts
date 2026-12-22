@@ -264,7 +264,8 @@ export function decide(state: CoreState | null, raw: unknown, pastSeq = 0): Deci
       const most = given.totalSec * 1000;
       const left = Math.min(most, paused ? given.leftMs ?? 0 : given.endsAtWall - atWall);
       const { afterSetId, totalSec } = given;
-      const heard = held?.rest?.afterSetId === afterSetId && held.rest.phase !== 'running';
+      const was = held?.rest?.afterSetId === afterSetId ? held.rest : undefined;
+      const heard = !!was && was.phase !== 'running' && !(was.phase === 'paused' && was.leftMs! > 0);
       rest = { afterSetId, totalSec, endsAtMono: atMono + left, endsAtWall: atWall + left, ticket: ticketFor(workoutId, seq),
         ...(paused ? { phase: 'paused' as const, leftMs: left } : { phase: left > 0 || (!heard && -left <= JUST_OVER_MS) ? 'running' as const : 'settled' as const }) };
     }
@@ -375,7 +376,7 @@ export function decide(state: CoreState | null, raw: unknown, pastSeq = 0): Deci
       }
       if (rest.phase !== 'running' && sec < 0) return { ok: false, refused: 'no_rest', detail: 'already over' };
       // longer: from its end, or from now once it is over; shorter: never before now (then its alarm goes off at once)
-      const from = rest.phase === 'running' ? rest.endsAtMono : Math.max(rest.endsAtMono, atMono);
+      const from = sec > 0 ? Math.max(rest.endsAtMono, atMono) : rest.endsAtMono;
       const endsAtMono = Math.max(atMono, from + sec * 1000);
       const moved: CoreRest = { ...rest, totalSec, endsAtMono, endsAtWall: rest.endsAtWall + (endsAtMono - rest.endsAtMono), ticket: ticketFor(workoutId, rev), phase: 'running' };
       base.rest = moved;

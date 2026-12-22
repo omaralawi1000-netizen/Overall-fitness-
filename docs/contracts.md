@@ -88,6 +88,8 @@ first.** A lost or doubled set is the worst thing that can happen, and this way 
   once is one set, with what was typed in Aven. A line read twice is recorded once (`lastRecorded`, `highestLine`).
 - **Taken out in Aven, done on the lock screen, in the same moment:** he did it, so the set and its exercise come back.
 - A core that was wiped, or a phone with a restored backup, starts from history: `afterSeq` keeps its line numbers going up.
+- **A line history can't take** (an older backup put back in the middle of a workout: the set isn't there) is kept in the core and
+  noted in the problem log. It holds back its own workout while that is the open one, never another. Nothing repairs it by itself.
 - **Swapping, adding, deleting, reordering, −15 and ticking out of order** need no command of their own: they reach the core
   as the list after the change. The lock screen itself can only do the next set, so its buttons stay simple.
 - **A set the phone cannot log by itself** (no weight known yet) has an empty plan; the lock screen says "Open Aven".

@@ -311,15 +311,58 @@ describe('the open workout on the phone\'s own part', () => {
     app.agree();
   });
 
-  it('a workout forgotten while the core still has it is not put back on the lock screen by a small change', async () => {
+  it('a workout forgotten while the core still has it leaves the lock screen, and a small change doesn\'t bring it back', async () => {
     const { c, phone, app } = await both();
     c.tick(3 * 3_600_000);
-    const n = phone.sent.length;
     await app.do([{ op: 'update', id: 'w1', set: { name: 'Push day' } }]);
-    expect(phone.sent.length).toBe(n);
+    expect(phone.core.state!.status).not.toBe('running'); // its buttons do nothing any more
+    expect(app.s.state).toBe('active');
     await app.tick('w1a1');
     app.agree();
     expect(phone.core.state!.title).toBe('Push day');
+  });
+
+  it('done and undone on the watch, and typed in the app before either was read: what he typed stays', async () => {
+    const { phone, app } = await both();
+    phone.lockDone(); phone.lock('undo.last');
+    await app.e.run({ type: 't', label: 't', ops: tickSet({ session: app.s, set: app.set('w1a1'), done: { kg: 42.5, reps: 9 }, now: app.c.now(), restSec: 120 }) }).result;
+    await app.live.sync(true);
+    app.agree();
+    expect(app.set('w1a1').done).toMatchObject({ kg: 42.5, reps: 9 });
+    // and an Undo there of a set that did go into history still takes it back
+    phone.lockDone(); await app.live.sync(true);
+    expect(doneIds(app)).toEqual(['w1a1', 'w1a2']);
+    phone.lock('undo.last'); await app.live.sync(true);
+    app.agree();
+  });
+
+  it('undone on the watch, but unticked and ticked again in the app before that was read: the new tick stays', async () => {
+    const { c, phone, app } = await both();
+    phone.lockDone(); await app.live.sync(true);
+    phone.lockDone(); await app.live.sync(true);
+    phone.core.state!.undo = [{ seq: 3, command: 'set.done', setId: 'w1a2' }]; // as if the hand-over kept what the watch can undo
+    phone.lock('undo.last');
+    c.tick(4000);
+    for (const ops of [() => untickSet(app.s, app.set('w1a2')), () => tickSet({ session: app.s, set: app.set('w1a2'), done: { kg: 85, reps: 5 }, now: c.now(), restSec: 120 })]) await app.e.run({ type: 't', label: 't', ops: ops() }).result;
+    await app.live.sync(true);
+    app.agree();
+    expect(app.set('w1a2').done).toMatchObject({ kg: 85, reps: 5 });
+  });
+
+  it('a Done that could not be saved, a finish, and the finish undone: the Done is saved before the workout is handed over again', async () => {
+    const { c, phone, app } = await both();
+    const line = phone.lockDone();
+    const real = app.e.commit.bind(app.e);
+    app.e.commit = (async (a: { id?: string }) => a.id?.startsWith('journal:') ? { status: 'failed', error: { code: 'full', message: 'full' } } : real(a as never)) as never;
+    await app.live.sync(true);
+    const { id, result } = app.e.run({ type: 't', label: 't', ops: finishSession(app.s, c.now()) });
+    await result; await app.live.sync();
+    app.e.commit = real as never; app.faults = [];
+    await app.e.undo(id);
+    phone.sent = []; await app.live.sync();
+    expect(phone.sent).toHaveLength(1); // not first without it, then again with it
+    app.agree();
+    expect(doneIds(app)).toContain(line.id);
   });
 
   it('two workouts open (an old bug, a restored backup): the lock screen has the one the app shows', async () => {

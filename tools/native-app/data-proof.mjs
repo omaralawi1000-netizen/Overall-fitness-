@@ -584,7 +584,7 @@ function thursday() {
     picture('3-lock-screen');
     let seen = [];
     try { seen = words(); } catch { /* the countdown never held still: the picture says it */ }
-    const shown = seen.some((x) => /^Rest( over)?$/.test(x));
+    const shown = seen.some((x) => /^Rest( over)?$|^Set \d+ · /.test(x));
     // the next set, done without unlocking; a folded notification shows its buttons after Expand
     const press = (t) => { let all = []; try { all = nodes(); } catch { return false; } const b = all.find((x) => t.test(x.text) || t.test(x.desc)); if (b) { sh(`input tap ${b.x} ${b.y}`); sleep(1500); } return !!b; };
     let done = press(/^done$/i);

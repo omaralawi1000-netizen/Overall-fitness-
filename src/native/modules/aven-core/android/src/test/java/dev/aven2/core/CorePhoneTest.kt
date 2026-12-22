@@ -144,6 +144,14 @@ class CorePhoneTest {
     s.destroy()
   }
 
+  @Test fun `the workout's notification makes no sound, and is of a kind Android 16 leaves on the lock screen`() {
+    adopt(); val s = service()
+    val channel = notifications.getNotificationChannel(shown()!!.channelId)
+    assertEquals(NotificationManager.IMPORTANCE_DEFAULT, channel.importance); assertNull(channel.sound); assertFalse(channel.shouldVibrate())
+    assertEquals(Notification.VISIBILITY_PUBLIC, channel.lockscreenVisibility)
+    s.destroy()
+  }
+
   @Test fun `two taps on one button log one set`() {
     adopt(); val s = service()
     val done = shown()!!.actions.first { it.title == "Done" }.actionIntent
@@ -187,6 +195,14 @@ class CorePhoneTest {
     assertEquals("Set 1 · 80 kg × 8", text(shown()!!)); assertEquals(1, alarms().size)
     assertEquals(1, lines().count { it.getString("command") == "set.done" })
     s.destroy()
+  }
+
+  @Test fun `killed right after saving a hand-over, the same one asked again still puts the workout on the lock screen`() {
+    adopt()
+    while (shadowOf(app).nextStartedService != null) Unit
+    die(); notifications.cancelAll(); asked--
+    assertEquals("accepted", adopt().getJSONObject("answer").getString("status")); assertEquals(1L, state().getLong("seq"))
+    assertNotNull(shadowOf(app).nextStartedService)
   }
 
   @Test fun `a set without numbers opens Aven instead of a Done that can't be logged`() {
@@ -247,6 +263,16 @@ class CorePhoneTest {
     adopt(); val s = service()
     tap(shown()!!, "Done"); alarm(); tap(alert()!!, "Done")
     assertNull(alert()); assertEquals("running", rest()!!.getString("phase")); assertEquals("Set 2 · 82.5 kg × 8", text(shown()!!))
+    s.destroy()
+  }
+
+  @Test fun `an alert left behind by a kill goes on the next way back in, one that still counts stays`() {
+    adopt(); val s = service(); tap(shown()!!, "Done"); alarm()
+    val left = alert()!!
+    Core.repair(app, "app"); settle(); assertNotNull(alert())
+    tap(shown()!!, "Done"); assertNull(alert())
+    notifications.notify(Surfaces.ALERT, left) // killed before it was taken away
+    Core.repair(app, "app"); settle(); assertNull(alert())
     s.destroy()
   }
 

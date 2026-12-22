@@ -726,8 +726,8 @@ still, unplugged OnePlus). The rest-over sounds on the alarm volume, so a phone 
 | | State |
 |---|---|
 | The rules: TypeScript and Kotlin give the same answer | **Tested**: the hand-written cases and random runs (`core-traces.test.ts`, `RulesTest`); GitHub runs both |
-| The hand-over (`live.test.ts`) | **Tested**: 20 cases (two taps at once, a wiped core, a full phone, an update, a restart) and 100 random workouts of taps on both sides, kills and restarts on every run, 6,000 once; no set lost, doubled or unticked by itself |
-| The Android side on a pretend Android (`CorePhoneTest`, Robolectric, 28 cases): `gradlew :aven-core:testDebugUnitTest` | **Tested** on the computer: two taps, kills, restart in a rest, the clock set, late alarms, forgotten workouts, notifications off |
+| The hand-over (`live.test.ts`) | **Tested**: 35 cases (two taps at once, a wiped core, a full phone, an update, a restart) and 100 random workouts of taps on both sides, kills and restarts on every run, 6,000 once; no set lost, doubled or unticked by itself |
+| The Android side on a pretend Android (`CorePhoneTest`, Robolectric, 33 cases): `gradlew :aven-core:testDebugUnitTest` | **Tested** on the computer: two taps, kills, restart in a rest, the clock set, late alarms, forgotten workouts, notifications off |
 | The app with it, built whole and run on an Android emulator | Runs on GitHub (`phone-build`): see `docs/PROGRESS.md` |
 | Any real phone or watch: waking on time, sound, buzz, music, Samsung's and OnePlus's own rules | **Not tested** for this code. The pieces under it are proven on both phones (the evening slot), this wiring is not |
 

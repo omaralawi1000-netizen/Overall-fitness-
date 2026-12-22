@@ -36,11 +36,13 @@ export async function lastRecorded(e: Engine, lines: readonly JournalLine[]): Pr
  * once more; and only the newest actions are in memory, so a core that lost its data would be given old numbers again.
  */
 const NOTES = 'core.recorded';
+/** Workouts it is kept for: one can be opened again long after. */
+const NOTED = 200;
 const notes = async (e: Engine) => new Map(Object.entries((await e.meta<Record<string, number>>(NOTES)) ?? {}));
 async function note(e: Engine, workoutId: string, through: number) {
   const now = await notes(e);
-  now.delete(workoutId); // the newest last: ten workouts are kept
-  await e.setMeta(NOTES, Object.fromEntries([...now, [workoutId, through]].slice(-10)));
+  now.delete(workoutId); // the newest last
+  await e.setMeta(NOTES, Object.fromEntries([...now, [workoutId, through]].slice(-NOTED)));
 }
 
 /** The highest line number history knows of for this workout, so a core that lost its own count goes on after it. */
@@ -85,7 +87,7 @@ export function readUnrecorded(raws: readonly unknown[], read: (raw: unknown) =>
 }
 
 /** Per workout: the last line now in history, and the line that stopped it, if one did. */
-export type Recorded = Record<string, { through: number; parked?: { seq: number; why: string; /** the phone couldn't save it (full): the same line may well save next time */ retry?: true } }>;
+export type Recorded = Record<string, { through: number; parked?: { seq: number; why: string } }>;
 
 /**
  * Record every line after the last one recorded, in order. A line that fails (or a missing line) stops that workout
@@ -108,7 +110,7 @@ export async function recordJournal(e: Engine, lines: readonly JournalLine[], o:
       if (line.seq !== last + 1 && line.command !== 'workout.adopt') { parked = { seq: line.seq, why: `line ${last + 1} is missing` }; break; }
       if (silent(line)) { last = line.seq; continue; }
       const did = await recordLine(e, line, o);
-      if (did.why) { parked = { seq: line.seq, why: did.why, ...(did.retry ? { retry: true as const } : {}) }; break; }
+      if (did.why) { parked = { seq: line.seq, why: did.why }; break; }
       last = line.seq;
       if (did.quiet) await note(e, workoutId, last);
     }
@@ -122,10 +124,17 @@ export async function recordJournal(e: Engine, lines: readonly JournalLine[], o:
 const silent = (l: JournalLine) => ['workout.adopt', 'rest.alarm', 'rest.alerted'].includes(l.command) || l.effect.ended === 'closed';
 
 /** Record one line: why it could not be recorded, or whether it changed nothing in history. */
-async function recordLine(e: Engine, line: JournalLine, o: { tz: string; dayStartHour?: number }): Promise<{ why?: string; retry?: true; quiet?: true }> {
+async function recordLine(e: Engine, line: JournalLine, o: { tz: string; dayStartHour?: number }): Promise<{ why?: string; quiet?: true }> {
   const id = lineActionId(line);
   const source = SURFACE_SOURCE[line.source];
   try {
+    // an Undo takes back only the Done it was for: not one typed in the app before it (that Done changed nothing here), nor
+    // one ticked anew after it
+    if (line.effect.undid === 'set.done') {
+      const was = await e.storedChange(lineActionId({ workoutId: line.workoutId, seq: line.effect.undoes! }));
+      const at = (r: unknown) => (r as { done?: SetDone } | undefined)?.done?.at;
+      if (at(was?.action.changes.find((c) => c.id === line.effect.setId)?.after) !== at(e.get(line.effect.setId!))) return { quiet: true };
+    }
     // Worked out inside the write, from what is saved: never from the screen's copy, which can show a change still
     // being saved (and maybe failing) as if it were in history. Only this workout's records are read (toOps needs no
     // other), so recording a line costs the same with two months of history or ten years.
@@ -140,7 +149,7 @@ async function recordLine(e: Engine, line: JournalLine, o: { tz: string; dayStar
     if (why) return { why };
     if (r.status === 'saved' || r.status === 'duplicate') return {};
     if (r.status === 'noop') return line.effect.setId ? { quiet: true } : {};
-    return { why: r.error?.message ?? r.status, ...(r.error && ['full', 'storage'].includes(r.error.code) ? { retry: true } : {}) };
+    return { why: r.error?.message ?? r.status };
   } catch (err) {
     return { why: err instanceof Error ? err.message : String(err) };
   }
