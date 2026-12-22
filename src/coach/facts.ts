@@ -140,7 +140,7 @@ export function buildFacts(records: AnyRecord[], o: { now: number; tz: string })
       const note = !todayComplete ? 'logged so far; the day is not finished' : !sure ? `some foods today have no ${k} value` : confidence === 'estimate' ? 'includes estimated foods' : undefined;
       todayFood.push({ id: `today.${k}`, value: Math.round(todaySum[k]), unit, confidence, ...(note ? { note } : {}) });
       const t = targets[k as keyof typeof targets];
-      if (typeof t === 'number') left.push({ id: `today.${k}Left`, value: Math.round(t - todaySum[k]), unit, confidence, note: 'target minus what is logged so far' });
+      if (typeof t === 'number') left.push({ id: `today.${k}Left`, value: Math.round(t - todaySum[k]), unit, confidence, note: 'target minus what is logged so far, before any change you make now' });
     }
   }
 

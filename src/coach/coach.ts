@@ -8,12 +8,13 @@
  */
 import { fixScope, justLogged, maybeTwice, moreOf } from './corrections';
 import { askLogDate, logDate } from './log-date';
+import { recountToday } from './recount';
 import { commandScope, groundTargetStatements, namedMeal, requestedRecipe } from './command-scope';
 import type { AnyRecord, Plan } from '../engine/model';
 import type { Engine } from '../engine/engine';
 import { expiredMemoryQuestion, apply, check, didLines, localOnly, readProposal, savedReceipt, type Checked, type Did, type FoodUnit, type PlanScope, type Proposal, type TargetScope, type WorkoutScope } from './actions';
 import type { Tier } from './route';
-import { renderFacts, sheetNumbers, type FactSheet } from './facts';
+import { buildFacts, renderFacts, sheetNumbers, type FactSheet } from './facts';
 import { KNOWLEDGE, renderKnowledge, type Guideline } from './knowledge';
 import { LEAN_PLAYBOOK_HEAD, PLAYBOOK_HEAD, pickForConversation, renderPlaybooks, type Playbook } from './playbooks';
 import { privateTurn } from './privacy';
@@ -314,7 +315,7 @@ const withoutClaims = (say: string, did: Proposal['name'][]): string =>
     .filter(Boolean).join('\n\n').trim();
 
 /** a total counted as if the change had happened: "Så er det 4: ca. 400 kcal", "You have 2,200 kcal left", "That brings you to 750 ml" */
-const TALLY = /(?<!\p{L})(?:total|left|remaining|brings|makes|altogether|in all|so far|now|you(?:['’]re| are) at|tilbage|i alt|samlet|så er det|det giver|giver det|nu|hidtil|indtil nu|du er på)(?!\p{L})/iu;
+const TALLY = /(?<!\p{L})(?:total|left|remaining|leaves|leaving|still need|brings|makes|altogether|in all|so far|now|you(?:['’]re| are) at|tilbage|mangler|i alt|samlet|så er det|det giver|giver det|nu|hidtil|indtil nu|du er på)(?!\p{L})/iu;
 const withoutTally = (say: string): string =>
   say.split(/\n+/).map((line) => sentencesOf(line).filter((x) => !(TALLY.test(x) && /\d/u.test(x))).join(' ').trim()).filter(Boolean).join('\n\n');
 
@@ -628,6 +629,7 @@ export async function finishTurn(e: Engine, reply: ModelReply, ctx: { requestRec
   // Only the stored receipt may name the changed amount, food or session. Preserve independent coaching advice.
   if (did.length && !failed.length) text = withoutClaims(text, []);
   if (!failed.length) text = groundTargetStatements(text, ctx.sheet.person.targets, did.map(d => d.proposal), ctx.personText, ctx.lang);
+  if (did.length && !failed.length) text = recountToday(text, ctx.sheet, buildFacts(e.allRecords(), { now: ctx.now, tz: ctx.tz }), ctx.lang);
   const doneLine = didLines(did, ctx.lang);
   const chips = (reply.sources ?? []).map((id) => KNOWLEDGE.find((g) => g.id === id)!).map((g) => ({ id: g.id, topic: g.topic, titles: g.sources.map((x) => `${x.title}, ${x.year}`) }));
   return { text: [text, doneLine].filter(Boolean).join('\n\n'), did, offers, ...(reply.show && !failed.length ? { show: reply.show } : {}), ...(chips.length && !failed.length ? { sources: chips } : {}), refused };
