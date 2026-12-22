@@ -81,8 +81,8 @@ describe('writes match the request and its original state', () => {
   it('binds amounts and foods, keeps yesterday and preserves an offer applied the next day', async () => {
     const f = await setup();
     const food = { how: 'do', name:'log_food', food:'eggs', amount:2, unit:'piece', kcal:140, protein:12 } as const;
-    for (const bad of [{ ...food, amount: 3 }, { ...food, food:'pears' }]) expect((await run(f, 'I ate 2 eggs yesterday, before work.', [bad])).shown.did).toHaveLength(0);
-    expect((await run(f, 'I ate 2 eggs yesterday, before work.', [food])).shown.did).toHaveLength(1);
+    for (const bad of [{ ...food, amount: 3 }, { ...food, food:'pears' }]) expect((await run(f, 'I ate 2 eggs yesterday, straight from the pan.', [bad])).shown.did).toHaveLength(0);
+    expect((await run(f, 'I ate 2 eggs yesterday, straight from the pan.', [food])).shown.did).toHaveLength(1);
     const answer = await run(f, 'Could a banana work before training?', [{ ...food, how:'offer', food:'banana', amount:1 }]);
     const offer = answer.shown.offers[0]; f.c.tick(86400e3);
     const c = check(offer.proposal,'command',{...options(f),records:f.e.allRecords()}); if (!c.ok) throw Error(c.reason);

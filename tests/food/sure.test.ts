@@ -29,6 +29,11 @@ describe('food that is logged without a list to pick from', () => {
     expect(read('200 g ris', log(4))[0]).toMatchObject({ name: cooked.name, problem: undefined });
   });
 
+  it('asks when two of your own share a name and calories but not the protein', () => {
+    const own = (id: string, protein: number) => ({ id, kind: 'foodItem', type: 'own', name: 'Mix', basis: 'g', per100: { kcal: 100, protein }, portions: [] }) as unknown as AnyRecord;
+    expect(read('100 g mix', [own('a', 0), own('b', 20)])[0].problem).toBe('unsure');
+  });
+
   it('finds a food again by its id', () => {
     const f = readSurely('I ate 200 g skyr', [], NOW).picks[0].food!;
     expect(foodAnywhere(f.id, [], NOW)?.name).toBe(f.name);

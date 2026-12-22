@@ -40,6 +40,9 @@ function rank(f: Food, said: string, times: Map<string, number>): number {
   return f.source === 'official' && isNamed({ ...f, name: '', nameEn: undefined }, said) ? 1 : 2;
 }
 
+/** Two foods of your own can share a name and the calories and still not be the same food. */
+const otherProtein = (a: Food, b: Food) => Math.abs((a.per100.protein ?? 0) - (b.per100.protein ?? 0)) > 5;
+
 function surely(p: FoodPick, times: Map<string, number>): FoodPick {
   if (p.problem === 'notFound') return p;
   const said = p.row.query;
@@ -49,7 +52,7 @@ function surely(p: FoodPick, times: Map<string, number>): FoodPick {
   const top = Math.min(9, ...ranked.map((x) => x.r));
   const best = ranked.filter((x) => x.r === top).map((x) => x.f);
   const food = best[0];
-  if (!food || top === 9 || best.some((f) => differs(f, food))) return ask();
+  if (!food || top === 9 || best.some((f) => differs(f, food) || otherProtein(f, food))) return ask();
   if (top && (TWO_FOODS.test(said.trim()) || (uncooked(food) && !SAYS_RAW.test(said)) || (/\smed\s/iu.test(food.name) && !/\s(?:med|with)\s/iu.test(said)))) return ask();
   const pick = pickOf(p.row, food, all.filter((f) => f !== food));
   // "2 skyr" is not two decilitres of it: a bare count needs the food itself as the portion ("1 egg"), or a can or a cup

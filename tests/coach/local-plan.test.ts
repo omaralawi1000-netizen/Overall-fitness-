@@ -3,6 +3,7 @@ import { newTalk, send } from '../../src/coach/send';
 import type { Engine } from '../../src/engine/engine';
 import type { Op } from '../../src/engine/plan';
 import { dayPlan, weekPlan } from '../../src/engine/week';
+import { finishSession } from '../../src/engine/workout';
 import { clock, fresh, TZ } from '../engine/helpers';
 
 // Tuesday 22 December 2026. Push A Monday (missed yesterday), Pull Wednesday, Legs Friday; wrestling Tuesday and Thursday.
@@ -34,7 +35,7 @@ async function week(noKey = false) {
 }
 
 describe('start a workout in words', () => {
-  it.each([['start pull', 'en', 'Pull'], ['start legs please', 'en', 'Legs'], ['start bendag', 'da', 'Legs'], ['hey coach, start push b', 'en', 'Push B'], ['begynd min pull træning', 'da', 'Pull']] as const)('%s', async (text, lang, name) => {
+  it.each([['start pull', 'en', 'Pull'], ['start legs please', 'en', 'Legs'], ['start bendag', 'da', 'Legs'], ['hey coach, start push b', 'en', 'Push B'], ['begynd min pull træning', 'da', 'Pull'], ['sæt mit pull pas i gang nu tak', 'da', 'Pull']] as const)('%s', async (text, lang, name) => {
     const { say, open } = await week();
     const r = await say(text, lang);
     expect(r.did, r.text).toHaveLength(1);
@@ -59,6 +60,19 @@ describe('start a workout in words', () => {
     expect(open()).toEqual([]);
   });
 
+  it('an old offer starts nothing when the workout or the day is another one', async () => {
+    const { e, c, say, open } = await week();
+    await say('start pull');
+    await e.commit({ type: 'session.finish', label: 'f', source: 'tap', ops: finishSession(open()[0], c.now()) });
+    expect((await say('start legs')).offers).toHaveLength(1);
+    await e.commit({ type: 'routine.edit', label: 'r', source: 'tap', ops: [{ op: 'update', id: 'Legs', set: { name: 'Arms' } }] });
+    expect((await say('yes')).did).toEqual([]);
+    expect((await say('start pull')).offers).toHaveLength(1);
+    c.tick(86_400_000);
+    expect((await say('yes')).did).toEqual([]);
+    expect(open()).toEqual([]);
+  });
+
   it.each(['start a diet', 'start wrestling', 'start timer', 'start legs tomorrow', 'when should I start legs?', 'start creatine'])('leaves "%s" to the Coach', async (text) => {
     const { say, open } = await week();
     const r = await say(text);
@@ -69,6 +83,7 @@ describe('start a workout in words', () => {
 describe('move a planned day in words', () => {
   it.each([
     ['move pull to thursday', 'en', 'Pull', WED, THU], ['flyt ben til lørdag', 'da', 'Legs', FRI, SAT], ['move legs from friday to saturday', 'en', 'Legs', FRI, SAT],
+    ['ryk onsdagens pull til på torsdag', 'da', 'Pull', WED, THU], ['move the push workout i missed yesterday to today', 'en', 'Push A', MON, TODAY],
     ['flyt pull til i dag', 'da', 'Pull', WED, TODAY], ['move push to today', 'en', 'Push A', MON, TODAY], ['flyt brydning fra torsdag til lørdag', 'da', 'wrestling', THU, SAT],
   ] as const)('%s', async (text, lang, what, from, to) => {
     const { say, on, all } = await week();
@@ -90,6 +105,15 @@ describe('move a planned day in words', () => {
     expect(all()).toEqual(before);
     expect((await say('ja', 'da')).did).toHaveLength(1);
     expect([on(WED), on(FRI)]).toEqual([['Legs'], ['Pull']]);
+  });
+
+  it('does not turn "to Saturday from Friday" round, or call one workout by another’s day', async () => {
+    const { say, all } = await week();
+    const before = all();
+    expect((await say('move legs to saturday from friday')).coach).toBe(true);
+    expect(all()).toEqual(before);
+    const r = await say('move legs to wednesday');
+    expect(r.text).toMatch(/Pull is already on/);
   });
 
   it('asks which day when two are just as near', async () => {
