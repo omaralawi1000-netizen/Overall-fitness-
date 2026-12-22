@@ -56,14 +56,23 @@ His words are in quotes. Everything else is Claude's decision, open to his no.
 Private page: https://claude.ai/artifact/9taR9UsELLYFJjKFiG6Lcr. Source: `aven2/food-moving-2026-12-22/` (README first). Made on the loved home's live place, all 13 places, day and night, rain and snow. All of it is Claude's proposal.
 - **Log:** the row you tapped becomes the meal in its place, the foods fall into its bowl one kind at a time, the big number rolls down behind the land, the three bars fill. Undo waits 8 seconds after every change and runs the same way back.
 - **Scroll:** the place and the number slide away into the slim header; it settles either at rest or fully up, never halfway.
-- **Open a meal:** the round picture grows into the big bowl; closing goes back the same way. Change an amount and the pieces in the bowl change with it.
+- **One move for everything that opens** (his words, 20:17: "Every animation has to be seamless and connected, like Apple does"). What you tap is what grows: a meal, Add food, the usual dinner, water, last 7 days, barcode, camera, voice. It goes back the same way, a finger can pull an opened page down, and a move can be turned round half way.
+- **An opened meal** has no empty top: picture, name and total stand side by side under the slim header. Change an amount and the pieces in the bowl change with it.
+- **Barcode, camera, voice** grow out of their own buttons and what they find flies into the bowl. They are samples: a sketch can't use the phone's camera or microphone, and the page says so.
+- **Water** and **Last 7 days** are two tiles that open into their own pages. In the week a finger slides over the days. A day without food says "Not logged" and is left out of the average.
+- **The bars are clear frost.** He asked (20:17): "Is it permanent blue? Because I want it to be kind of blur." The colour came from the night sky and from a tint on the bar. The tint is gone and the colour coming through is taken down a quarter.
 - **Add food:** one tap picks a food with the amount from last time, plus and minus change it before you log.
 - **The next action is always in reach.** On a short phone (360 × 708, 412 × 780) the usual meal's row would sit under the floating bars, so it waits just above them on its own glass and goes back to its place when you scroll there. After Log it stays 2.6 seconds so the bowl is seen, then the bar shows Undo. Every screen with floating bars should be tried at 360 × 708.
 - **After any log** the page returns to the top, so the number change is seen.
-- Not in it yet: typing to search, other days, voice, barcode, photo, Just calories, Eating out, My meals, notes, moving or copying a meal.
+- Not in it yet: typing to search, other days, Just calories, Eating out, My meals, notes, moving or copying a meal.
 - **Checked** in a browser at 412 × 892, 412 × 780, 384 × 832 and 360 × 708: log, undo, edit, tray, remove, with the sums read back. 360 × 640 works too, but breakfast needs a small scroll there. Reduced motion becomes fades. GPT Astra, blind, on films of it
   before its faults were fixed: looks 8.8, clarity 8.2, motion 8.3. Two of its faults were left on purpose: the coming dinner stands in the list of eaten meals (it is pale and has a Log button), and Undo takes Add food's place for 8 seconds.
-- **Not checked:** any real phone. Smoothness, blur and touch feel are open.
+- **The OnePlus ran the first version** (22 Dec, 21:05) and showed three faults. The fixes have not been on a phone yet:
+  - The bowl turned far too bright a second after opening. The phone's graphics chip dropped the shading. The bowls are now drawn by the processor.
+  - Log, Undo, plus and minus stood still for 70 to 150 ms while a bowl was drawn. The drawing now runs beside the page in a worker, and a bowl's falling pieces come as one picture instead of 18.
+  - A sentence from the home lay over "Today" for a moment after Log. The home no longer plays anything while Food is open.
+- **Second round, checked** in a browser: every button at 412 × 892 and 360 × 708 with the sums read back, closing half way, reduced motion, and every text over the 13 places. GPT Astra, blind, both orders: 8.0 and 8.1 for looks (7.1 and 7.2 before), motion 8.4 (7.0 and 6.9 before).
+- **Open:** smoothness, blur and touch feel on a phone.
 
 ## Rules for the numbers
 - Every food is rounded to a whole number first, then added, so all the sums on a screen can be checked by hand.

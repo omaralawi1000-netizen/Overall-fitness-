@@ -69,7 +69,16 @@ Asked whether design threads should keep using it, Omar said: "No, delete that."
 
 ## Entries
 
-### 22 Dec 2026, evening · Food: the moving version, no verdict yet
+### 22 Dec 2026, late evening · Food: first verdict on the moving version
+Omar's words, 20:17, with a picture of the opened Snacks page: "I mean, the animation still needs a lot of work, and also the look. Like, when I click on this, I really like that it pops up on a big thing, but it has to be seamless. Every animation has to be seamless and connected, like Apple does. You get what I mean? Very, very polished."
+- On the bar: "I feel like the add food thing. Is it permanent blue? Because I want it to be kind of blur. I mean, I can see there's a blur behind it, but it's kind of blue."
+- On an opened meal: "there's too much dead space at the top there."
+- On the rest: "This is a very good start. So also, can you how can you organize it and make the water maybe better? And how can you organize it even better and make it even better in your opinion? All of this."
+- 20:35: "Remember, think of everything on that page that could be better. Better animations and seamlessness, like the QR code, the camera, everything. It has to be fucking amazing, like godly."
+- **Reading:** growing into a big page is liked; two pictures swapping is not. The thing he taps has to be the thing that moves. "Blur" means frost without a colour of its own. A very good start is not a yes to the look, and not a yes to an app build.
+- **Done after, sent 21:39, no answer yet:** one move for every opening, clear frost on the bars, no empty top, water and the last 7 days as their own pages, barcode, camera and voice as samples. GPT Astra, blind, both orders: 8.0 and 8.1 for looks against 7.1 and 7.2 before; motion 8.4 against 7.0 and 6.9. Claude: 8.4. `docs/food-screen.md`.
+
+### 22 Dec 2026, evening · Food: the moving version, as first sent
 Omar's words, 18:26: "I come home in about like hour and a half, 2 hours. So you can do whatever you want, whatever you think."
 - **Reading:** a free hand for the evening's work, not a yes to the look, the bowls or the glass (sent 17:26 to 17:50, still unanswered), and not a yes to an app build.
 - **Made with it:** the picked layout as a page you can touch, sent 19:23, updated 19:40. GPT Astra, blind: looks 8.8, clarity 8.2, motion 8.3. What it does, what was checked and what wasn't: `docs/food-screen.md`.
