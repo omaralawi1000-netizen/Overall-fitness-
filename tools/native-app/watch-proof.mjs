@@ -256,13 +256,15 @@ async function linkProof() {
   const w = `wrist-${Date.now()}`;
   const started = phoneDoor('send', JSON.stringify({ requestId: `start-${w}`, command: 'workout.start', source: 'screen', workoutId: w, forRev: 0, params: { title: 'Push', sets: SETS } }));
   check('the phone core starts a workout', started.status === 'accepted', started);
+  await sleep(4000); // an open app takes it into history and hands it back as its own, which moves the revision on
+  const r = phoneDoor('state').rev;
   await sh(`run-as ${PKG} rm -f files/log.jsonl`);
   await sh(`am force-stop ${PKG}`);
   await sh('input keyevent KEYCODE_WAKEUP');
   let from = 0;
   await sh(`am start -n ${PKG}/dev.aven2.watchtest.MainActivity`);
   const first = await waitAnswer(from, (a) => a.state?.workoutId === w);
-  check('the watch gets the phone\'s workout (set 1 of 4, revision 1)', first?.state?.rev === 1 && first.state.next?.setId === 's1', first);
+  check('the watch gets the phone\'s workout (set 1 of 4)', first?.state?.rev === r && first.state.next?.setId === 's1', first);
 
   // 1. Done on the watch's screen, once
   from = (await log()).length;
@@ -270,7 +272,7 @@ async function linkProof() {
   if (at) await sh(`input tap ${at[0]} ${at[1]}`);
   const a1 = await waitAnswer(from, (a) => a.answer);
   const p1 = phoneDoor('state');
-  check('Done on the watch: the core records set 1 once and starts the rest', a1?.answer?.status === 'accepted' && p1.rev === 2 && p1.rest?.phase === 'running' && doneCount(w, 's1') === 1,
+  check('Done on the watch: the core records set 1 once and starts the rest', a1?.answer?.status === 'accepted' && p1.rev === r + 1 && p1.rest?.phase === 'running' && doneCount(w, 's1') === 1,
     { tapped: at, answer: a1?.answer, phoneRev: p1.rev, rest: p1.rest?.phase });
   check('the watch shows the new rest (the phone\'s end time)', a1?.state?.rest?.phase === 'running' && a1.state.rest.endsAtWall === p1.rest?.endsAtWall && a1.state.next?.setId === 's2', a1?.state);
   const line = phoneDoor('lines', w).find((l) => l.command === 'set.done');
@@ -280,7 +282,7 @@ async function linkProof() {
   from = (await log()).length;
   await linkCmd('link-dup');
   const a2 = await waitAnswer(from, (a) => a.answer);
-  check('the same Done again counts once', a2 && phoneDoor('state').rev === 2 && doneCount(w, 's1') === 1 && doneCount(w, 's2') === 0, a2?.answer);
+  check('the same Done again counts once', a2 && phoneDoor('state').rev === r + 1 && doneCount(w, 's1') === 1 && doneCount(w, 's2') === 0, a2?.answer);
 
   // 3. Offline then back, nothing changed meanwhile: the held Done goes through once
   await linkCmd('link-offline', '--ez on true');
@@ -289,10 +291,10 @@ async function linkProof() {
   await linkCmd('link-done');
   await sleep(8000);
   const heldRev = phoneDoor('state').rev;
-  check('offline: the Done waits on the watch, the phone unchanged', heldRev === 2 && (await log()).slice(from).some((l) => l.ev === 'link.held'), { phoneRev: heldRev });
+  check('offline: the Done waits on the watch, the phone unchanged', heldRev === r + 1 && (await log()).slice(from).some((l) => l.ev === 'link.held'), { phoneRev: heldRev });
   await linkCmd('link-offline', '--ez on false');
   const a3 = await waitAnswer(from, (a) => a.answer);
-  check('back online: the held Done is recorded once (set 2)', a3?.answer?.status === 'accepted' && phoneDoor('state').rev === 3 && doneCount(w, 's2') === 1 && a3.stillPending === 0, a3);
+  check('back online: the held Done is recorded once (set 2)', a3?.answer?.status === 'accepted' && phoneDoor('state').rev === r + 2 && doneCount(w, 's2') === 1 && a3.stillPending === 0, a3);
 
   // 4. Offline, and set 3 is done on the phone meanwhile: the watch's held Done is stale and refused
   await linkCmd('link-offline', '--ez on true');
@@ -300,12 +302,12 @@ async function linkProof() {
   from = (await log()).length;
   await linkCmd('link-done');
   await sleep(3000);
-  const onPhone = phoneDoor('send', JSON.stringify({ requestId: `lock-${w}-3`, command: 'set.done', source: 'lock', workoutId: w, forRev: 3, params: { setId: 's3' } }));
+  const onPhone = phoneDoor('send', JSON.stringify({ requestId: `lock-${w}-3`, command: 'set.done', source: 'lock', workoutId: w, forRev: r + 2, params: { setId: 's3' } }));
   await linkCmd('link-offline', '--ez on false');
   const a4 = await waitAnswer(from, (a) => a.answer);
   check('a Done made stale while offline is refused; set 3 counted once', onPhone.status === 'accepted' && a4?.answer?.status === 'refused' && a4.answer.reason === 'stale' && doneCount(w, 's3') === 1 && doneCount(w, 's4') === 0,
     { onPhone, answer: a4?.answer });
-  check('the watch then shows the phone\'s workout as it is (revision 4, set 4 next)', a4?.state?.rev === 4 && a4.state.next?.setId === 's4', a4?.state);
+  check('the watch then shows the phone\'s workout as it is (set 4 next)', a4?.state?.rev === r + 3 && a4.state.next?.setId === 's4', a4?.state);
 
   phoneDoor('send', JSON.stringify({ requestId: `finish-${w}`, command: 'workout.finish', source: 'screen', workoutId: w, forRev: phoneDoor('state').rev, params: {} }));
   const file = save('link', { checks, phoneLines: phoneDoor('lines', w), log: await log() });

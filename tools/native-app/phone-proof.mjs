@@ -5,9 +5,8 @@
 //   node tools/native-app/phone-proof.mjs <serial> install <test.apk>
 //   node tools/native-app/phone-proof.mjs <serial> run <idle|clock|awake> <normal|deep-idle|unplugged> [rests, e.g. 60,90,120]
 //   node tools/native-app/phone-proof.mjs <serial> p1            the lock screen: what shows, which buttons work locked
-//   node tools/native-app/phone-proof.mjs <serial> rest <sec> [notification|alarm] [done]   a workout for V1 and S1b by hand; the
-//                                                     rest-over's sound stream, and a Done on the alert
-//   AVEN_WATCH=<watch> node tools/native-app/phone-proof.mjs <serial> wrist [notification|alarm]   W1, W3, a wrist Done, a superseded one
+//   node tools/native-app/phone-proof.mjs <serial> rest <sec>    a workout for V1 and S1b by hand
+//   AVEN_WATCH=<watch> node tools/native-app/phone-proof.mjs <serial> wrist   W1, W3, a wrist Done, a superseded one
 //   node tools/native-app/phone-proof.mjs <serial> check         timings, processes and the notification of the last workout
 //   node tools/native-app/phone-proof.mjs <serial> force-stop    S1b's force stop, by script
 //   node tools/native-app/phone-proof.mjs <serial> night [sec]   unattended: clock and awake, a 31-min rest, S1e if unplugged
@@ -98,7 +97,7 @@ function startWorkout(tag, rests, autoNext, keep = false) {
   const a = send(w, 'workout.start', { title: 'Test workout', sets: setsFor(rests) }, 0);
   if (a.status !== 'accepted') throw new Error(`start: ${JSON.stringify(a)}`);
   door('autoNext', String(autoNext));
-  sleep(1500);
+  sleep(4000); // the open app takes it into history and hands it back as its own, which moves the revision on
   sh('input keyevent KEYCODE_HOME');
   sleep(1500);
   sh(`am kill ${PKG}`); // the app's process (its JavaScript) goes; the core's, holding the workout service, stays
@@ -156,7 +155,7 @@ function run(method, condition, restsArg = '60,90,120,60,90,120', mode = '') {
   if (condition === 'unplugged' && before.charging) throw new Error('The phone is charging: S1e needs it off the charger.');
   door('wake', method);
   const w = startWorkout(`run-${method}-${condition}`, rests, rests.length - 1, keep);
-  const d = send(w, 'set.done', { setId: 's1' }, 1);
+  const d = send(w, 'set.done', { setId: 's1' }, door('state').rev);
   if (d.status !== 'accepted') throw new Error(`Done: ${JSON.stringify(d)}`);
   sh('input keyevent KEYCODE_SLEEP');
   let faked = false;
@@ -257,15 +256,15 @@ function notification() {
     lockScreen: /\bvis=PUBLIC\b/.test(block), countdown: /android\.chronometerCountDown=Boolean \(true\)/.test(block),
   };
 }
-/** Our notification's rows in the shade: from its title to just below its buttons. */
+/** Our notification's rows in the shade: from above its set line to just below its buttons. */
 function ours(nodes) {
-  const title = nodes.find((x) => /^Test \d+ · set \d+ of \d+$/.test(x.text));
+  const title = nodes.find((x) => /^Set \d+ · /.test(x.text));
   const done = nodes.find((x) => x.text === 'Done');
-  return title && done ? [title.top - 60, done.bottom + 40] : null;
+  return title && done ? [title.top - 120, done.bottom + 40] : null;
 }
 function p1() {
   const w = startWorkout('p1', [90, 90, 90], 0);
-  send(w, 'set.done', { setId: 's1' }, 1);
+  send(w, 'set.done', { setId: 's1' }, door('state').rev);
   sleep(1500);
   sh('input keyevent KEYCODE_SLEEP');
   sleep(2500);
@@ -279,7 +278,7 @@ function p1() {
   const lock = screen();
   const bar = lock.filter((x) => x.top > 2600 && x.text && !/%|until full|Lock screen|Collapsed/.test(x.text));
   note('the Now Bar holds (bottom of the lock screen)', bar.map((x) => x.text));
-  const nowBar = bar.some((x) => /Test \d|Rest|set \d/.test(x.text));
+  const nowBar = bar.some((x) => /Test \d|Rest|Set \d/.test(x.text));
   note('the workout is in the Now Bar', nowBar);
   const shots = [shot('now-bar', 2600, 3120)];
   // the shade over the lock screen, where the buttons are
@@ -315,20 +314,18 @@ function p1() {
 }
 
 // ---- by hand: V1 and S1b's Samsung cases --------------------------------------------------------------------------------
-/** sound: notification | alarm (the rest-over's stream, to feel both on vibrate); done: a Done on the rest-over alert. */
-function rest(sec = '60', sound = 'notification', done = '') {
+function rest(sec = '60') {
   const w = startWorkout('hand', [Number(sec), Number(sec), Number(sec)], 0);
-  door('alertTry', JSON.stringify({ sound, done: done === 'done' }));
   sh(`am start -W -n ${PKG}/dev.aven2.app.MainActivity`);
   sleep(3000);
   sh('input keyevent KEYCODE_HOME');
   sleep(1000);
   sh(`am kill ${PKG}`);
   sleep(1000);
-  note('workout started; the app\'s process killed, the core\'s kept', { workout: w, alert: { sound, done: done === 'done' }, ...procs() });
+  note('workout started; the app\'s process killed, the core\'s kept', { workout: w, ...procs() });
 }
 
-// ---- the rest-over's two sound streams, read from the phone's own records, and the alert's Done on the locked phone ----
+// ---- the rest-over's sound and buzz, read from the phone's own records, and the alert's Done on the locked phone ----
 /** This phone's vibrations for the test app since a wall time: [{ at, usage, ms }]. */
 function vibrations(sinceWall) {
   const day = new Date(sinceWall);
@@ -344,14 +341,13 @@ function sounds() {
   const ringer = (sh('dumpsys audio').match(/mode \(internal\) = (\w+)/) || [])[1];
   note('his ringer mode (read, never changed)', ringer);
   const w = startWorkout('sounds', [30, 30, 30], 0);
-  door('alertTry', JSON.stringify({ sound: 'notification', done: true }));
   const t0 = wallNow();
-  send(w, 'set.done', { setId: 's1' }, 1, 'lock');
+  send(w, 'set.done', { setId: 's1' }, door('state').rev, 'lock');
   sh('input keyevent KEYCODE_SLEEP');
   const a1 = waitAlert(w, 1, 60_000);
   sleep(4000);
   const v1 = vibrations(a1?.atWall ?? t0);
-  check('rest-over 1 (notification sound): asked on time and the phone buzzed', a1 && v1.length > 0, { ringer, asked: a1?.what, vibrations: v1 });
+  check('rest-over 1: asked on time and the phone buzzed', a1 && v1.length > 0, { ringer, asked: a1?.what, vibrations: v1 });
   // its Done, tapped in the shade over the lock screen
   const before = door('state').rev;
   let done = null, lockedAtTap = null, seen = [];
@@ -373,14 +369,12 @@ function sounds() {
   check('the Rest over alert\'s Done records set 2 once, with the phone locked', done && s.rev === before + 1 && s2.length === 1 && locked && s.rest?.phase === 'running',
     { found: !!done, rev: [before, s.rev], set2: s2.map((l) => l.source), locked });
   sh('cmd statusbar collapse');
-  door('alertTry', JSON.stringify({ sound: 'alarm', done: true }));
   sh('input keyevent KEYCODE_SLEEP');
   const a2 = waitAlert(w, 2, 60_000);
   sleep(4000);
   const v2 = vibrations(a2?.atWall ?? t0).filter((v) => v.at >= (a2?.atWall ?? 0) - 2000);
-  check('rest-over 2 (alarm sound): asked on time and the phone buzzed', a2 && v2.length > 0, { asked: a2?.what, vibrations: v2 });
-  note('the two buzzes as the phone played them', { notification: v1.map((v) => v.usage), alarm: v2.map((v) => v.usage) });
-  door('alertTry', '{}');
+  check('rest-over 2: asked on time and the phone buzzed', a2 && v2.length > 0, { asked: a2?.what, vibrations: v2 });
+  note('the two buzzes as the phone played them', [v1, v2].map((v) => v.map((x) => x.usage)));
   send(w, 'workout.finish', {}, door('state').rev);
   save('sounds', { workout: w, ringer, log: door('log', '0') });
 }
@@ -391,7 +385,7 @@ function samsungWay(way) {
   const w = startWorkout(`s1b-${way}`, [40, 40], 0);
   sh(`am start -W -n ${PKG}/dev.aven2.app.MainActivity`); // the test app on top, so its card is the one in front
   sleep(3000);
-  const d = send(w, 'set.done', { setId: 's1' }, 1);
+  const d = send(w, 'set.done', { setId: 's1' }, door('state').rev);
   if (d.status !== 'accepted') throw new Error(`Done: ${JSON.stringify(d)}`);
   const doneAt = Date.now();
   let acted = false, detail = {};
@@ -451,7 +445,7 @@ const WATCH = process.env.AVEN_WATCH;
 const wsh = (cmd) => spawnSync(ADB, ['-s', WATCH, 'shell', cmd], { encoding: 'utf8', timeout: 30_000 }).stdout || '';
 function onWatch() {
   const d = wsh('dumpsys notification --noredact');
-  return d.split(/\n\s{4}NotificationRecord\(/).filter((b) => /Rest over|Test workout|Test \d · set/.test(b)).map((b) => ({
+  return d.split(/\n\s{4}NotificationRecord\(/).filter((b) => /Rest over|Test workout|Set \d+ · /.test(b)).map((b) => ({
     pkg: (b.match(/pkg=(\S+)/) || [])[1], title: (b.match(/android\.title=String \(([^)]*)\)/) || [])[1],
     actions: [...b.matchAll(/\[\d+\] "([^"]+)" ->/g)].map((m) => m[1]), postedWall: Number((b.match(/when=(\d+)/) || [])[1]) || null,
   }));
@@ -468,11 +462,10 @@ function watchTap(label) {
   return true;
 }
 const wallNow = () => Number(sh('date +%s%3N'));
-function wristGate(sound = 'notification') {
+function wristGate() {
   if (!WATCH) throw new Error('Set AVEN_WATCH to the watch\'s adb serial.');
   const w = startWorkout('wrist', [40, 40, 40], 0);
-  door('alertTry', JSON.stringify({ sound, done: true }));
-  const n = send(w, 'set.done', { setId: 's1' }, 1);
+  const n = send(w, 'set.done', { setId: 's1' }, door('state').rev);
   sleep(4000);
   note('W1: the test app\'s notifications on the watch during the rest (the workout one is not expected)', onWatch());
   // W3: when the rest-over reaches the wrist, against when the phone asked
@@ -497,7 +490,7 @@ function wristGate(sound = 'notification') {
   const refused = door('log', '0').some((x) => /refused set\.done/.test(x.what) && /stale/.test(x.what));
   check('a superseded wrist Done (set 3 already done on the phone) is refused; set 3 once, set 4 untouched', tapped2 && s3 === 1 && s4 === 0 && refused, { tapped2, s3, s4, refused });
   send(w, 'workout.finish', {}, door('state').rev);
-  save('wrist', { workout: w, sound, first: n, log: door('log', '0') });
+  save('wrist', { workout: w, first: n, log: door('log', '0') });
 }
 function checkLast() {
   const w = readFileSync(LAST, 'utf8').trim();
@@ -510,7 +503,7 @@ function checkLast() {
 }
 function forceStop() {
   const w = startWorkout('force-stop', [40, 40], 0);
-  send(w, 'set.done', { setId: 's1' }, 1);
+  send(w, 'set.done', { setId: 's1' }, door('state').rev);
   sleep(2000);
   sh(`am force-stop ${PKG}`);
   sleep(1000);
