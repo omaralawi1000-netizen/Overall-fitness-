@@ -27,7 +27,7 @@ import { askLogDate, logDate } from './log-date';
 import { checkInReport, exactMeasurement, fence, numbersIn, type UntrustedSource } from './untrusted';
 import { asGuest, hasLegacyPrivateTurn, privateTurn } from './privacy';
 import { foodTurn, askedFoodsIn, guard, quotesWithheld, remainingPortion, type OpenPortion, type SlipId } from './slips';
-import { LOOK_BACK_TOOL, LOOK_LIMITS, lookBack, lookedKcal, lookedNumbers, lookNote, type ToolSpec } from './look-back';
+import { LOOK_BACK_TOOL, LOOK_LIMITS, lookBack, lookedKcal, lookedNumbers, lookNote, looksAtToday, type ToolSpec } from './look-back';
 import type { Past } from './history';
 import { asksFoodFigures, foodNamesFrom, renderFoods, type FoodLookup } from './food-lookup';
 import { asksToSearch, citedIn, CURRENT, staleSources, keptText, logBacked, queryFrom, refuseQuery, refusesSearch, renderPassages, renumberCites, SEARCH_LIMITS, SEARCH_USD, unsupportedNumbers, type Found, type Passage, type Searcher } from './search';
@@ -388,12 +388,16 @@ export async function send(e: Engine, talk: Talk, text: string, o: SendOptions):
   const looks: string[] = [], lookedFor = new Set<string>();
   const recordsRead = () => looks.join('\n\n');
   const lookRoom = () => LOOK_LIMITS.turnChars - recordsRead().length;
+  // a second look at today, or the same look again, brings nothing new: then it answers (22 Dec: "add 250 ml more" took five calls)
+  let sawToday = false, lookedOut = false;
   const look: TurnTools['look'] = guest || local || o.notice ? undefined : {
     tool: LOOK_BACK_TOOL, note: lookNote(sheet.now.day),
-    left: () => lookedFor.size < LOOK_LIMITS.looks && lookRoom() > 1000,
+    left: () => !lookedOut && lookedFor.size < LOOK_LIMITS.looks && lookRoom() > 1000,
     run: (input) => {
       const key = JSON.stringify(input);
-      if (lookedFor.has(key)) return 'You already looked at exactly that: it is above.';
+      const todayOnly = looksAtToday(input, sheet.now.day);
+      if (lookedFor.has(key) || (todayOnly && sawToday)) { lookedOut = true; return lookedFor.has(key) ? 'You already looked at exactly that: it is above. Answer now.' : 'All of today is in FACTS. Answer now.'; }
+      sawToday ||= todayOnly;
       lookedFor.add(key);
       const found = lookBack(requestRecords, input, { now: o.now, tz: o.tz, lang, ...(o.talks ? { talks: o.talks } : {}), withhold: withheldNumbers(sheet) }, Math.min(LOOK_LIMITS.chars, lookRoom()));
       looks.push(found);

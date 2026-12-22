@@ -337,13 +337,31 @@ describe('in an answer', () => {
     let left: boolean[] = [], again = '';
     const ask: Ask = async (_m, _r, _e, tools) => {
       const l = tools!.look!;
-      l.run(AUG); again = l.run(AUG);
-      left = Array.from({ length: LOOK_LIMITS.looks }, (_, i) => { const x = l.left(); l.run({ ...AUG, to: `2026-08-1${i + 2}` }); return x; });
+      left = Array.from({ length: LOOK_LIMITS.looks + 1 }, (_, i) => { const x = l.left(); l.run({ ...AUG, to: `2026-08-1${i + 2}` }); return x; });
+      again = l.run({ ...AUG, to: '2026-08-12' });
       return { reply: say('You had lasagne.'), usd: 0, ms: 1 };
     };
     await send(f.e, newTalk(), 'what did I eat in August?', { ask, now: f.c.now(), tz: ETZ, lang: 'en' });
     expect(again).toMatch(/already looked/);
-    expect(left.at(-1)).toBe(false);
+    expect(left).toEqual([...Array(LOOK_LIMITS.looks).fill(true), false]);
+  });
+  it('a second look at today, or the same look again, ends the looking; today and then an older day does not', async () => {
+    const run = async (...inputs: Record<string, string>[]) => {
+      const f = await person(); let left = true;
+      const ask: Ask = async (_m, r, _e, tools) => {
+        const today = /Today is \w+ (\S+)\./.exec(tools!.look!.note)![1];
+        for (const i of inputs) tools!.look!.run({ what: 'food', words: '', ...i, from: i.from ?? today, to: i.to ?? today });
+        left = tools!.look!.left();
+        return { reply: say('Added 250 ml.'), usd: 0, ms: r ? 1 : 0 };
+      };
+      await send(f.e, newTalk(), 'actually add 250 ml more, I had a second glass', { ask, now: f.c.now(), tz: ETZ, lang: 'en' });
+      return left;
+    };
+    expect(await run({ words: 'water' })).toBe(true);
+    expect(await run({ words: 'water' }, {})).toBe(false);
+    expect(await run(AUG, AUG)).toBe(false);
+    expect(await run({}, AUG)).toBe(true);
+    expect(await run({}, { what: 'health' })).toBe(true);
   });
 
   it('the long talk keeps its turns: a look has its own bound', () => {
@@ -420,6 +438,11 @@ describe('the calls to Claude', () => {
 });
 
 describe('what GPT found in its second read (22 Dec)', () => {
+  it('weeks over more than one month carry the months too', () => {
+    const l = log(); for (let d = '2026-10-01'; d <= '2026-11-30'; d = plus(d, 1)) food(l, d, 'Mad', d < '2026-11-01' ? 2000 : 2400, d < '2026-11-01' ? 140 : 160);
+    const s = look(l, { what: 'food', from: '2026-10-01', to: '2026-11-30' });
+    expect(s).toMatch(/Week from[\s\S]*By month:\nOctober 2026: .*140 g protein[\s\S]*November 2026: .*160 g protein/);
+  });
   const session = (l: Log, id: string, day: string, name: string, state = 'finished') => {
     l.put({ id, kind: 'session', day, at: at(day), name, state, events: [], pausedMs: 0, startedAt: at(day), ...(state === 'finished' ? { endedAt: at(day) + 3600_000 } : {}) } as never);
     l.put({ id: `${id}x`, kind: 'slot', day, at: at(day), sessionId: id, exerciseId: 'bench-press', order: 0 } as never);

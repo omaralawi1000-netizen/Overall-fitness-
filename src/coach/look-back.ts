@@ -39,8 +39,8 @@ export interface ToolSpec { name: string; description: string; input_schema: obj
 export const LOOK_BACK_TOOL: ToolSpec = {
   name: 'look_back',
   description: [
-    "Look in the person's own records in the app, as far back as they go: what they ate, workouts and every set, sport, body weight, measurements, sleep and watch data, the plan and routines, earlier talks with you and notes.",
-    "FACTS already hold today, the last 28 days' averages and the recent lifts. Look when a good answer needs something of theirs that FACTS don't hold: another day, an earlier month, a comparison, one food or one lift over time, what they usually eat, something said before. You judge whether to look, at what and how far back; look before you say that you can't see it. Several looks at once are fine. Don't look for general advice or for what FACTS already say.",
+    "Look in the person's own records of earlier days, as far back as they go: what they ate, workouts and every set, sport, body weight, measurements, sleep and watch data, the plan and routines, earlier talks with you and notes.",
+    "FACTS already hold today (every entry, with its id), the last 28 days' averages and the recent lifts: logging or correcting something of today needs no look. Look when a good answer needs something of theirs that FACTS don't hold: another day, an earlier month, a comparison, one food or one lift over time, what they usually eat, something said before. You judge whether to look, at what and how far back; look before you say that you can't see it, or that something is the only one, the first or the last: FACTS show only the latest. Several looks at once are fine. Don't look for general advice or for what FACTS already say.",
     'What comes back counts as FACTS, so its numbers can be used. Averages, changes and bests are already worked out: use them as they are and never add up the lists yourself.',
     "Nothing logged means unknown: never zero, never skipped, never missed. Say plainly that it isn't logged. A day not marked complete is what they logged, maybe not all they ate; say so when it matters. Your actions log on today only, so never offer to add something to an older day.",
     'Names are as they were logged, in Danish or English. If a word finds nothing, try the other language or a wider stretch once, then say that it isn\'t in the log.',
@@ -52,7 +52,7 @@ export const LOOK_BACK_TOOL: ToolSpec = {
     type: 'object',
     properties: {
       what: { type: 'string', description: `which records, one or more of: food (with water), training (workouts, lifts, sport), body (weight, measurements), health (sleep, steps, heart rate), plan (what was or is planned, routines), talks (what you two said, notes); "" for everything logged on those days` },
-      from: { type: 'string', description: 'first day, YYYY-MM-DD; "" for as far back as it goes' },
+      from: { type: 'string', description: 'first day, before today, YYYY-MM-DD; "" for as far back as it goes' },
       to: { type: 'string', description: 'last day, YYYY-MM-DD, the same as from for one day; "" for up to today' },
       words: { type: 'string', description: 'only what matches: a lift ("bench press"), a food ("skyr"), a sport, a routine, a meal, a muscle, or what was talked about ("creatine"); "" for all of it' },
     },
@@ -115,14 +115,16 @@ function fit(s: Section, room: number): string {
   return [head, ...(out.length ? ['(Only the newest: look at a shorter stretch for the rest.)', ...out] : [])].join('\n');
 }
 
-/** The same days week by week, then month by month. */
+/** The same days week by week (with the months, when there are several), then month by month. */
 function grouped(days: string[], weekStart: 0 | 1, line: (label: string, days: string[]) => string): string[][] {
   const by = (key: (d: string) => string, label: (k: string) => string) => {
     const m = new Map<string, string[]>();
     for (const d of days) (m.get(key(d)) ?? m.set(key(d), []).get(key(d))!).push(d);
     return [...m].map(([k, ds]) => line(label(k), ds));
   };
-  return [by((d) => startOfWeek(d, weekStart), (k) => `Week from ${dated(k)}`), by((d) => d.slice(0, 7), (k) => `${MONTHS[Number(k.slice(5, 7)) - 1]} ${k.slice(0, 4)}`)];
+  const weeks = by((d) => startOfWeek(d, weekStart), (k) => `Week from ${dated(k)}`), months = by((d) => d.slice(0, 7), (k) => `${MONTHS[Number(k.slice(5, 7)) - 1]} ${k.slice(0, 4)}`);
+  // "more in November than in October?": the months stand beside the weeks, or the model works them out itself
+  return [months.length > 1 ? [...weeks, 'By month:', ...months] : weeks, months];
 }
 
 /** Which of the days have nothing, by name when they are few. */
@@ -500,9 +502,15 @@ export function lookBack(records: AnyRecord[], input: unknown, env: LookEnv, roo
   let left = room;
   [...sections].sort((a, b) => size(a) - size(b)).forEach((x, i, all) => { const text = fit(x, Math.floor(left / (all.length - i)) - 2); out.set(x, text); left -= text.length + 2; });
   // the live run of 22 Dec looked up "today" before a small correction, up to four times over (10 to 15 s)
-  const known = from === today && kinds.every((x) => x === 'food' || x === 'training' || x === 'body') ? "Today's food, water, weigh-in and practices are in FACTS too, each with its id: act on them now, without another look.\n\n" : '';
+  const known = looksAtToday(input, today) && !kinds.includes('health') ? "Today's food, water, weigh-in and practices are in FACTS too, each with its id: act on them now, without another look.\n\n" : '';
   return known + sections.map((x) => out.get(x)!).join('\n\n');
 }
+
+/** A look at nothing but today's log: FACTS hold that already (sleep and the watch they don't). */
+export const looksAtToday = (input: unknown, today: string): boolean => {
+  const o = (input && typeof input === 'object' ? input : {}) as Record<string, unknown>;
+  return o.from === today && (o.to === today || !o.to) && !/plan|talks|health/.test(String(o.what ?? ''));
+};
 
 /** What the model is told with the message itself: which day is which, so "last Tuesday" is never worked out. */
 export function lookNote(today: string): string {

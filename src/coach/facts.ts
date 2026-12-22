@@ -191,7 +191,7 @@ export function buildFacts(records: AnyRecord[], o: { now: number; tz: string })
   const measured = weightTrend(byDay, today);
   let trend: Fact | undefined;
   if (measured) trend = { id: 'weight.trend', value: measured.kgPerWeek, unit: 'kg/week', confidence: 'measured', note: `${measured.days} weigh-ins, ${measured.from} to ${measured.to}` };
-  else trust.push(`No weight trend yet: it ${KCAL_FLOOR_NOTE} (has ${recent.length}).`);
+  else trust.push(`No weight trend yet: it ${KCAL_FLOOR_NOTE} (has ${recent.length} in the last 28 days).`);
   if (odd.length) trust.push(`Odd weigh-in${odd.length > 1 ? 's' : ''} left out: ${odd.map((w) => `${w.kg} kg on ${dayOf(w, dayStart)}`).join(', ')}.`);
 
   // ── maintenance: what intake would hold weight steady, from complete days and the trend over the same weeks ──
