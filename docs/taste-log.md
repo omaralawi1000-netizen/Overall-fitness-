@@ -75,7 +75,19 @@ Asked whether design threads should keep using it, Omar said: "No, delete that."
 
 ## Entries
 
-### 22 Dec 2026: the calm workout, one set at a time (still pictures): SENT 20:35, NO ANSWER YET
+### 22 Dec 2026: three workout screens from scratch (still pictures): SENT, NO ANSWER YET
+Drawn after his words on the calm version (next entry). Pictures, README and source: `aven2/workout-three-2026-12-22/` in the shared folder. Everything below is Claude's design and reading, not his words.
+- **1, the gym floor:** a loaded bar on a lifting platform seen from above, today's weight painted on the wood, four set tiles below.
+- **2, the glass bar:** a steel bar with one glass plate per set (blue = done, clear = now, frosted = to come), then weight and reps large with their own minus and plus.
+- **3, the list:** every set and every exercise in order, the set he is on open.
+- **In all three:** last time, all sets, the next exercises, one Log set button. The rest goes behind the three dots.
+- **Outside check (GPT Astra, high, blind, two runs in opposite order):** 1 and 2 each came first once, and both beat the calm version on "looks like a workout" (9 against 6).
+- **Weakest:** 1 is the darkest screen in the app and needs a picture per kind of equipment; 2 has to be learned once (a plate is a set, not a weight); 3 is the most ordinary. Never on a phone, no motion yet.
+
+### 22 Dec 2026: the calm workout, one set at a time (still pictures): DOESN'T LOOK LIKE A WORKOUT
+**Verdict (Omar, 22 Dec 20:43 to 20:53): "we drop the the workout, the scenes in the workout screen for something else? I'm just asking." "This is not about clutter. It doesn't really look like workout." "And remember, it doesn't have to be too minimal. You also need to see the things you need to see. You get what I mean? Because it's a gym." "Try making something from scratch. Don't look at what I liked. Just make it feel like the app, but a different thing." "and doesn't need to look like a real gym. Maybe you misunderstood me, but just keep going. Maybe you can design some different versions."**
+Reading: his landscape on top made it a second Home with a barbell in it. The first glance has to say workout. He did not ask for a photo of a gym.
+
 Drawn after "way too cluttered" (next entry). Pictures, README and source: `aven2/workout-calm-2026-12-22/` in the shared folder. Everything below is Claude's design and reading, not his words.
 - **Only the set he is on:** the exercise with last time's set, the weight, the reps, one Log set button. Two quiet lines open the rest: "Set 2 of 4" (all sets) and "Next exercise" (the whole workout).
 - **Behind the three dots:** swap, rest time, note, how to do it. Tapping the weight opens the plates per side and a keypad.
