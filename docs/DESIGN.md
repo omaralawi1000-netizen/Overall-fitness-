@@ -514,8 +514,11 @@ above the pill say where you are; a tap or a drag goes there. No cards, no score
    line, and the number says "your guess". A night with only a from and a to says "in bed", not "asleep"; no score, and it
    stays out of the averages.
 4. A night typed because none came is a guess: the watch's own record replaces it when it arrives, and the screen says so. A night
-   typed to correct a record that was already there wins over the watch.
-5. A record that stops halfway stays on screen; only the missing end is asked for.
+   typed to correct a record that was already there wins over the watch. Only a whole record replaces a guess, never a piece of the
+   night or a nap. A guess has no score and stays out of the averages. Correcting starts from the record's own times, never an empty
+   form (times that miss the record would count as a second sleep). A corrected night shows its hours and times, no line and no heart
+   rate: those belong to the watch's times. The code for this is `typedAs` in `src/health/` (`docs/health.md`).
+5. A record that stops halfway stays on screen; only the missing end is asked for and saved, as a guess.
 6. Nights whose naps are mixed in (`napsInside`) show hours only: no times, no line.
 7. An afternoon sleep under five hours, begun between 12 and 18, is a nap: last night is still missing then.
 8. "Nothing from your watch since..." needs every kind of data to be old, not only sleep. Then the pill opens Samsung Health first;
