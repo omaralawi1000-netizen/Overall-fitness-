@@ -108,6 +108,16 @@ describe('move a planned day in words', () => {
     expect(all()).toEqual(before);
   });
 
+  it('moves today’s workout of a rotation too (Codex, PR #199)', async () => {
+    const { e, say, on } = await week();
+    await e.commit({ type: 't', label: 't', source: 'system', ops: [{ op: 'update', id: 'plan', set: { mode: 'rotation', rotation: { order: ['Pull', 'Legs'], pointer: 0, perWeek: 3 }, activities: {} } }] });
+    expect(on(TODAY)).toEqual(['Pull']);
+    const r = await say('move pull from today to Thursday');
+    expect([r.did.length, r.offers.length, r.coach]).toEqual([1, 0, false]);
+    expect([on(TODAY), on(THU)]).toEqual([[], ['Pull']]);
+    expect((await say('undo')).did).toHaveLength(1);
+    expect(on(TODAY)).toEqual(['Pull']);
+  });
   it('asks before two workouts trade days', async () => {
     const { say, on, all } = await week();
     const before = all();

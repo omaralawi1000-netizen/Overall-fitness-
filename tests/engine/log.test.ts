@@ -226,6 +226,16 @@ describe('sport', () => {
     expect(e.all('activity')).toHaveLength(3);
     expect(get<Activity>(e, 'w1').intensity).toBeUndefined();
   });
+  it('a fix or a delete made from an old picture of the entry writes nothing', async () => {
+    const { e } = await at();
+    const [w, kg, waist, run] = [await save(e, logWater(ctx(e, NOW), { ml: 500 })), await save(e, logWeight(ctx(e, NOW), { value: 82 })),
+      await save(e, logMeasurements(ctx(e, NOW), { values: { waist: 80 } })), await save(e, logActivity(ctx(e, NOW), { type: 'run', minutes: 30 }))];
+    const old = ctx(e, NOW);
+    for (const r of [fixWater(old, w.id, { ml: 750 }), fixWeight(old, kg.id, { value: 83 }), fixMeasurement(old, waist.id, { value: 81 }), fixActivity(old, run.id, { minutes: 40 })]) await save(e, r);
+    const late = [fixWater(old, w.id, { ml: 250 }), fixWeight(old, kg.id, { value: 84 }), fixMeasurement(old, waist.id, { value: 82 }), fixActivity(old, run.id, { minutes: 50 }), ...[w, kg, waist, run].map((x) => removeEntry(old, x.id))];
+    for (const r of late) expect((await e.commit((r as Extract<Logged, { ok: true }>).action)).status).toBe('failed');
+    expect([get<Water>(e, w.id).ml, get<Bodyweight>(e, kg.id).kg, get<Measurement>(e, waist.id).cm, get<Activity>(e, run.id).durationSec]).toEqual([750, 83, 81, 2400]);
+  });
   it('two typed practices on one day are two, and an evening one is not the morning one', async () => {
     const { e } = await at();
     const a = await save(e, logActivity(ctx(e, NOW), { type: 'wrestling' }));

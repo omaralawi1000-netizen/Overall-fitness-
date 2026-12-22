@@ -116,8 +116,10 @@ function moveDay(c: LocalContext, records: AnyRecord[], what: string): ModelRepl
     return say(c, `${there} is already on ${dayText(to, 'en')}. Shall they trade days?`, `${there} ligger allerede ${dayText(to, 'da')}. Skal de bytte dag?`, [{ how: 'offer', name: 'move_planned', day: item.day, key: item.key, to, clash: 'swap' }]);
   }
   if (!edit.ok) return;
-  const p: Proposal = item.key === 'main' && item.day >= c.today ? { name: 'move_session', from: item.day, to } : { name: 'move_planned', day: item.day, key: item.key, to };
-  if (!check(p, 'command', { records, now: c.now, tz: c.tz, lang: c.lang }).ok) return;
+  // `move_session` knows only a plan by weekday; a rotation's day goes the week's way (Codex, PR #199)
+  const ways: Proposal[] = [...(item.key === 'main' && item.day >= c.today ? [{ name: 'move_session' as const, from: item.day, to }] : []), { name: 'move_planned', day: item.day, key: item.key, to }];
+  const p = ways.find((x) => check(x, 'command', { records, now: c.now, tz: c.tz, lang: c.lang }).ok);
+  if (!p) return;
   // another one is just as near the new day, and no word about which: it shows the days before it moves anything
   const away = (i: PlannedItem) => Math.abs(diffDays(i.day, to));
   if (!missed && when.days.length < 2 && near.some((i) => i !== item && away(i) <= away(item))) {

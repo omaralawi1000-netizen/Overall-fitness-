@@ -200,6 +200,21 @@ describe('a number that looks wrong is asked about', () => {
     expect(of('activity')).toHaveLength(1);
   });
 
+  it.each([['en', 'I ran 5 km', 'yes', 'no'], ['da', 'jeg løb 5 km', 'ja', 'nej']] as const)('another run than the one the watch has is asked about, never dropped (%s)', async (lang, text, yes, no) => {
+    const seed = [rec({ id: 'hc', kind: 'activity', type: 'run', day: TODAY, startAt: Date.parse('2026-11-02T07:00:00+01:00'), durationSec: 1200, distanceM: 3000, hcId: 'x' })];
+    const a = await setup({ seed });
+    const r = await a.say(text, lang);
+    expect([r.did.length, r.offers.length, r.coach]).toEqual([0, 1, false]);
+    expect(r.text).toMatch(/Was yours another one\?$|Var din en anden\?$/);
+    const y = await a.say(yes, lang);
+    expect([y.did.length, y.coach]).toEqual([1, false]);
+    expect(a.of('activity').map((x) => x.distanceM).sort()).toEqual([3000, 5000]);
+    const b = await setup({ seed });
+    await b.say(text, lang);
+    expect((await b.say(no, lang)).did).toEqual([]);
+    expect(b.of('activity')).toHaveLength(1);
+  });
+
   it('football is not the yoga the watch has, and is the football it has, in either language', async () => {
     const yoga = { kind: 'activity', type: 'other', day: YESTERDAY, startAt: Date.parse('2026-11-01T18:00:00+01:00'), durationSec: 1800, hcId: 'x' };
     const a = await setup({ seed: [rec({ ...yoga, id: 'y', name: 'Yoga' })] });

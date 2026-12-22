@@ -116,7 +116,7 @@ export function fixWeight(c: LogCtx, id: string, o: { value?: number; unit?: Wei
   if ('why' in m) return m as Refused;
   const set = changed(rec, { ...(w ?? {}), ...m });
   const label = `${words(c)('Changed the weigh-in to', 'Rettede vejningen til')} ${w ? kgWords(c, w.kg, w.entered) : kgWords(c, rec.kg, rec.entered)}`;
-  return change(id, 'weight.fix', label, Object.keys(set).length ? [{ op: 'update', id, set }] : []);
+  return change(id, 'weight.fix', label, Object.keys(set).length ? [{ op: 'update', id, set, ifRev: rec.rev }] : []);
 }
 
 // ── water ────────────────────────────────────────────────
@@ -138,7 +138,7 @@ export function fixWater(c: LogCtx, id: string, o: { ml?: number; when?: WhenFix
   if ('why' in m) return m as Refused;
   const ml = o.ml === undefined ? rec.ml : Math.round(o.ml);
   const set = changed(rec, { ml, ...m });
-  return change(id, 'water.fix', `${words(c)('Changed the water to', 'Rettede vandet til')} ${fmtNum(ml, c.lang ?? 'en', 0)} ml`, Object.keys(set).length ? [{ op: 'update', id, set }] : []);
+  return change(id, 'water.fix', `${words(c)('Changed the water to', 'Rettede vandet til')} ${fmtNum(ml, c.lang ?? 'en', 0)} ml`, Object.keys(set).length ? [{ op: 'update', id, set, ifRev: rec.rev }] : []);
 }
 
 // ── body measurements ────────────────────────────────────
@@ -183,7 +183,7 @@ export function fixMeasurement(c: LogCtx, id: string, o: { value?: number; unit?
   if ('why' in m) return m as Refused;
   const set = changed(rec, { ...(r ?? {}), ...m });
   const label = `${words(c)(`Changed ${BODY_PARTS[rec.part].en.toLowerCase()} to`, `Rettede ${BODY_PARTS[rec.part].da.toLowerCase()} til`)} ${cmWords(c, r ?? rec)}`;
-  return change(id, 'measurement.fix', label, Object.keys(set).length ? [{ op: 'update', id, set }] : []);
+  return change(id, 'measurement.fix', label, Object.keys(set).length ? [{ op: 'update', id, set, ifRev: rec.rev }] : []);
 }
 
 // ── taking one away ──────────────────────────────────────
@@ -194,7 +194,7 @@ export function removeEntry(c: LogCtx, id: string): Logged {
     && (x.kind === 'bodyweight' || x.kind === 'water' || x.kind === 'measurement' || x.kind === 'activity'));
   if (!r) return no('missing');
   const what = { bodyweight: ['the weigh-in', 'vejningen'], water: ['the water', 'vandet'], measurement: ['the measurement', 'målet'], activity: ['the activity', 'aktiviteten'] }[r.kind];
-  return change(id, `${r.kind === 'bodyweight' ? 'weight' : r.kind}.delete`, words(c)(`Deleted ${what[0]}`, `Slettede ${what[1]}`), [{ op: 'delete', id }]);
+  return change(id, `${r.kind === 'bodyweight' ? 'weight' : r.kind}.delete`, words(c)(`Deleted ${what[0]}`, `Slettede ${what[1]}`), [{ op: 'delete', id, ifRev: r.rev }]);
 }
 
 /**
