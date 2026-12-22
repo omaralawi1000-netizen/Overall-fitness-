@@ -1,6 +1,6 @@
 # The Train screen
 
-Drawn 22 Dec 2026. **Open: three different designs, sent to Omar on 22 Dec at 23:12 after he asked for "different designs"; no pick yet.** The fifth round (21:17) got no verdict of its own. No app code and no motion before his yes.
+Drawn 22 Dec 2026. **Open: three different designs, sent to Omar on 22 Dec at 23:12 after he asked for "different designs". He likes the gym best, for the room itself (23:15 and 23:26). Still talking, no go to redraw yet.** The fifth round (21:17) got no verdict of its own. No app code and no motion before his yes.
 Pictures, source and the newest figures: shared folder `aven2/train-layouts-2026-12-22/polished/` (README there); the three new designs in `different/` beside it. Also there: `fuller/` (fourth round), `strip/` (third) and `joined/` (second); the three first layouts are one folder up. Shared parts: `aven2/you-normal-2026-12-22/kit/`.
 
 ## Why it changed

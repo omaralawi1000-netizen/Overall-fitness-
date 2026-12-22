@@ -75,6 +75,9 @@ On the polished fifth round, 22:38, without a word on that round itself: "Give m
 - **Next:** three designs that differ in idea, not in detail: the gym, the body, the cards (`docs/train-screen.md`). Sent 23:12, Claude's pick is the cards.
 - **His answer, 23:15:** "I want to talk with you. I really like the bench one, the A one. Why do you like most ... the cards. And how did you go from all of a whole different design? ... I mean, I like it. It's not bad. I just want to talk right now."
   The gym leads. He wants to talk before anything is redrawn, so nothing changes until he says so.
+- **23:26:** "No, it just looks so nice. It's not really about the exercise late under it. It's like the thing. But what do you think? Maybe it should be pushed a little more up, so there's a little more information, or maybe it's actually fine. I can always scroll up. What do you have any suggestions to make it 1,000 times better?"
+- **Reading:** the room itself is what he likes, so it keeps its size. Proposed, not agreed: slimmer boxes so six exercises fit; Start walks into the room and looks down at the workout's gym floor; the room sets itself up for each kind of day;
+  the light follows the day, with his places behind the window; a calmer PUSH.
 
 ### 22 Dec 2026 · Train: a step in the right direction, needs a lot of polish
 On the fourth round, 20:52: "This is a step in the right direction, but it needs a lot of polish. You need to polish some things. Just think of everything that would look better, and some information that should be there,
