@@ -12,10 +12,12 @@
  */
 import type { Engine } from '../engine/engine';
 import { readPlannedMeal } from '../engine/planned-meals';
-import type { AnyRecord, FoodLog, MemoryCard, MemoryTopic, Plan, Portion, QuietCheckInTopic, Routine, Settings, Source } from '../engine/model';
+import { logActivity } from '../engine/logActivity';
+import type { ActivityType, AnyRecord, FoodLog, MemoryCard, MemoryTopic, Plan, Portion, QuietCheckInTopic, Routine, Settings, Source } from '../engine/model';
 import { itemFoods } from '../food/items';
-import { measure, scale } from '../food/log';
+import { foodRecord, measure, scale, type Quantity } from '../food/log';
 import { fatFits, saidFat, searchFoods } from '../food/search';
+import { foodAnywhere } from '../food/sure';
 import type { Food } from '../food/types';
 import { routineOn } from './training-facts';
 import { changedTargetKeys, type NewRecord, type Op } from '../engine/plan';
@@ -23,6 +25,8 @@ import { addDays, dayKeyAt, diffDays, isDayKey } from '../engine/time';
 import { CHECK_IN_WINDOW, dismissibleCheckIns, openCheckIns, quietId, quietPermission } from './check-in';
 import { checkedSetLog, type SetLog, type SetUndo } from './set-log';
 import { workoutFinish } from './short-workout';
+import { startRoutine } from '../engine/training';
+import { openDrafts, sessionDay } from '../engine/workout';
 import { deepEqual, newId } from '../engine/util';
 
 export type TargetKey = 'kcal' | 'protein' | 'carbs' | 'fat' | 'fibre' | 'waterMl';
@@ -31,8 +35,24 @@ const TARGET_UNIT: Record<TargetKey, string> = { kcal: 'kcal', protein: 'g', car
 const TARGET_RANGE: Record<TargetKey, [number, number]> = { kcal: [1200, 6000], protein: [20, 400], carbs: [20, 900], fat: [20, 300], fibre: [5, 100], waterMl: [500, 6000] };
 const TOPICS: readonly MemoryTopic[] = ['about', 'goal', 'promise', 'preference', 'health', 'life'];
 
-export type Proposal =
+/**
+ * What the phone reads itself, without an AI (local-log.ts, local-plan.ts). A model can't propose these: `readProposal`
+ * doesn't know them, and `finishTurn` runs them only for a reply made on the phone.
+ */
+export type LocalProposal =
   | SetLog | SetUndo
+  /** foods from the app's own list, by id, with the amount as said */
+  | { name: 'log_foods'; items: { foodId: string; qty: Quantity; estimated?: true }[]; meal?: Meal; day?: string }
+  /** `day` only when it was named; `title` is the name of a sport without a type of its own */
+  | { name: 'log_activity'; type: ActivityType; title?: string; minutes?: number; distance?: { value: number; unit: 'km' | 'mi' }; rounds?: number; intensity?: 1 | 2 | 3; start?: { h: number; min: number }; day?: string }
+  | { name: 'start_workout'; routineId: string }
+  /** take back one earlier change; `what` is its own line in the history */
+  | { name: 'undo_last'; actionId: string; what: string };
+const LOCAL_ONLY: readonly string[] = ['log_set', 'undo_set_log', 'log_foods', 'log_activity', 'start_workout', 'undo_last'] satisfies LocalProposal['name'][];
+export const localOnly = (p: Proposal): p is LocalProposal => LOCAL_ONLY.includes(p.name);
+
+export type Proposal =
+  | LocalProposal
   | { name: 'set_target'; key: TargetKey; value: number }
   | { name: 'remember'; text: string; topic: MemoryTopic; from?: string; until?: string; replacesId?: string; historical?: true }
   | { name: 'forget'; memoryId: string }
@@ -216,6 +236,46 @@ export function check(p: Proposal, mode: Mode, o: { records: AnyRecord[]; now: n
         ? ok(false, da ? 'Fortryd sættet' : 'Undo set entry', [])
         : { ok: false, reason: 'that set has changed' };
     }
+    case 'log_foods': {
+      const foodDay = p.day ?? day;
+      if (!isDayKey(foodDay) || foodDay > day) return { ok: false, reason: 'the meal date is unclear' };
+      const boundMeal: Meal | undefined = p.meal ?? (foodDay === day ? mealAt(o.now, o.tz) : undefined);
+      const ops: Op[] = [], parts: string[] = [];
+      let kcal = 0, protein = 0;
+      for (const it of p.items) {
+        const food = foodAnywhere(it.foodId, o.records, o.now);
+        const made = food && foodRecord({ food, qty: it.qty, meal: boundMeal ?? 'other', estimated: it.estimated }, { at: o.now, tz: o.tz });
+        if (!made || 'error' in made) return { ok: false, reason: 'that food is not in the list' };
+        const record = { ...made.record, day: foodDay } as NewRecord & FoodLog;
+        // a day's calories with a hole in them would read as true
+        if (record.nutrients.kcal === undefined) return { ok: false, reason: 'that food has no calories' };
+        ops.push({ op: 'create', record });
+        kcal += record.nutrients.kcal; protein += record.nutrients.protein ?? 0;
+        const name = (!da && food.nameEn) || food.name, about = da ? 'ca. ' : 'about ';
+        parts.push(record.portion.unit === 'portion'
+          ? `${fmt(record.portion.amount)} × ${name} (${about}${fmt(record.grams ?? record.ml ?? 0)} ${record.grams !== undefined ? 'g' : 'ml'})`
+          : `${it.estimated ? about : ''}${fmt(record.portion.amount)} ${record.portion.unit} ${name}`);
+      }
+      if (!ops.length) return { ok: false, reason: 'no food to log' };
+      return ok(false, `${da ? 'loggede' : 'logged'} ${parts.join(' + ')} · ${fmt(Math.round(kcal))} kcal, ${fmt(Math.round(protein))} g protein${foodDay === day ? '' : ' · ' + dayName(foodDay, da)}`,
+        ops, undefined, { ...p, day: foodDay, ...(boundMeal ? { meal: boundMeal } : {}) });
+    }
+    case 'log_activity': {
+      const made = logActivity({ records: o.records, now: o.now, tz: o.tz, lang: da ? 'da' : 'en' }, activityInput(p));
+      if (!made.ok) return { ok: false, reason: `the practice could not be placed (${made.why})` };
+      const intensity = p.intensity && (da ? ['roligt', 'hårdt', 'alt hvad jeg havde'] : ['easy', 'hard', 'all out'])[p.intensity - 1];
+      const label = [made.action.label, p.rounds && `${p.rounds} ${da ? (p.rounds === 1 ? 'runde' : 'runder') : p.rounds === 1 ? 'round' : 'rounds'}`, intensity].filter(Boolean).join(', ');
+      return ok(false, label[0].toLowerCase() + label.slice(1) + (p.day && p.day !== day ? ' · ' + dayName(p.day, da) : ''), made.action.ops ?? []);
+    }
+    case 'start_workout': {
+      const routine = o.records.find((r): r is Routine => r.kind === 'routine' && !r.deleted && r.id === p.routineId);
+      if (!routine?.items.length) return { ok: false, reason: 'no such workout' };
+      if (openDrafts(o.records).length) return { ok: false, reason: 'a workout is already open' };
+      const trained = o.records.some((r) => r.kind === 'session' && !r.deleted && r.state !== 'planned' && r.state !== 'discarded' && sessionDay(r, settings?.dayStartHour ?? 0) === day);
+      const { ops } = startRoutine({ routine, records: o.records, now: o.now, day, restDefaultSec: settings?.restDefaultSec });
+      return ok(mode === 'proposal' || trained, `${da ? 'startede' : 'started'} ${routine.name}`, ops);
+    }
+    case 'undo_last': return ok(false, `${da ? 'fortrød' : 'undid'}: ${p.what}`, []);
     case 'log_set': {
       const result = checkedSetLog(o.records, p, o.now, da);
       return result ? ok(false, result.label, result.ops) : { ok: false, reason: 'that set has changed' };
@@ -431,6 +491,12 @@ export function check(p: Proposal, mode: Mode, o: { records: AnyRecord[]; now: n
   }
 }
 
+/** The proposal in the engine's words: `title` is the practice's own name (`name` is the action's). */
+export function activityInput(p: Extract<Proposal, { name: 'log_activity' }>): Parameters<typeof logActivity>[1] {
+  const { name: _action, title, day, start, ...rest } = p;
+  return { ...rest, ...(title ? { name: title } : {}), ...(day || start ? { when: { ...(day ? { day } : {}), ...(start ? { start } : {}) } } : {}) };
+}
+
 const DAY_NAMES: [string[], string[]] = [['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'], ['søn', 'man', 'tir', 'ons', 'tor', 'fre', 'lør']];
 const MONTHS: [string[], string[]] = [['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'], ['jan.', 'feb.', 'mar.', 'apr.', 'maj', 'jun.', 'jul.', 'aug.', 'sep.', 'okt.', 'nov.', 'dec.']];
 const weekdayOf = (d: string) => new Date(`${d}T12:00:00Z`).getUTCDay();
@@ -461,7 +527,11 @@ function verify(c: Extract<Checked, { ok: true }>, e: Engine): boolean {
       return !(old?.op === 'update' && old.set.validUntil) || e.get<'memory'>(old.id)?.validUntil === old.set.validUntil;
     }
     case 'forget': return !!r && !!r.deleted;
-    case 'undo_set_log': return false; // verified using the Undo receipt in apply
+    case 'undo_set_log':
+    case 'undo_last': return false; // verified using the Undo receipt in apply
+    case 'log_foods':
+    case 'log_activity': return c.ops.every((x) => { const made = x.op === 'create' && e.get(x.record.id as string); return !!made && !made.deleted; });
+    case 'start_workout': return c.ops.some((x) => { const made = x.op === 'create' ? e.get(x.record.id as string) : undefined; return made?.kind === 'session' && !made.deleted && made.state === 'active' && made.routineId === p.routineId; });
     case 'log_set': {
       const set = e.get<'set'>(p.setId);
       return !!set && !set.deleted && set.done?.kg === p.kg && set.done?.reps === p.reps && !set.skipped;
@@ -533,6 +603,12 @@ export async function apply(e: Engine, c: Extract<Checked, { ok: true }>, action
     const undone = await e.undo(p.actionId, { id: actionId, source: o.source ?? 'coach' });
     if (undone.status !== 'saved' && undone.status !== 'duplicate') return { failed: 'that set has changed' };
     return (await savedReceipt(e, actionId)) ?? { failed: 'the change is not there after saving' };
+  }
+  if (fresh.proposal.name === 'undo_last') {
+    const undone = await e.undo(fresh.proposal.actionId, { id: actionId, source: o.source ?? 'coach' });
+    if (undone.status !== 'saved' && undone.status !== 'duplicate') return { failed: undone.status === 'conflict' ? 'it changed since' : 'it could not be undone' };
+    const receipt = await savedReceipt(e, actionId);
+    return receipt && 'did' in receipt ? { did: { ...receipt.did, label: fresh.label } } : receipt ?? { failed: 'the change is not there after saving' };
   }
   // An old offer without a saved scope cannot identify the original state. Reject stale edits cleanly.
   if (!deepEqual((offer ?? c).targetScope, fresh.targetScope)) return { failed: 'that target changed' };

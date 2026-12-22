@@ -71,10 +71,11 @@ export function coachSession(demo = false): Promise<Session> {
     const engine = demo ? await throwaway('a2-coachdemo.db', 'a2.coachdemo') : (await Promise.all([appEngine(), loadKey()]))[0];
     // the app's one language, so the Coach never answers in a different one from the page around it
     const lang: Lang = APP_LANG;
-    const chat = coachChat({ engine: () => engine, kept: demo ? memoryKept() : kept, ask: demo ? demoAsk() : claudeAsk(currentKey, { lang: () => lang }), lang: () => lang, tz: deviceTz });
+    const hasKey = () => demo || !!currentKey();
+    const chat = coachChat({ engine: () => engine, hasKey, kept: demo ? memoryKept() : kept, ask: demo ? demoAsk() : claudeAsk(currentKey, { lang: () => lang }), lang: () => lang, tz: deviceTz });
     return {
       chat, engine, demo,
-      hasKey: () => demo || !!currentKey(),
+      hasKey,
       lang: () => lang,
       t: (k, v) => fill(T[lang][k], v),
     };
