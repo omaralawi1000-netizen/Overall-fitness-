@@ -5,6 +5,7 @@
  */
 import { change, changed, dayBegan, dayOfRecord, dayStartOf, find, no, restart, settingsIn, whenIn, within, words, type LogCtx, type Logged, type Once, type Refused, type WhenFix } from './log';
 import type { Activity, ActivityType, AnyRecord, Plan } from './model';
+import { readSport } from './parse/sport';
 import type { NewRecord, Op } from './plan';
 import { weekdayOf } from './time';
 import { displayToM, fmtNum, mToDisplay, type DistanceUnit } from './units';
@@ -103,6 +104,8 @@ export function fixActivity(c: LogCtx, id: string, o: ActivityDetails & { type?:
 // ── the watch and the person logging the same practice ───
 
 const SLACK = 15 * 60_000;
+/** The sport of an "other" by its name, the same in both languages ("Fodbold" is "Football"). */
+const sportName = (a: Activity) => { const n = a.name?.trim().toLowerCase(); return a.type !== 'other' || !n || n === 'other' ? undefined : readSport(`${n} 1 min`)?.name ?? n; };
 /**
  * The record that looks like the same practice as this one: the same sport on the same day, and their times meet or they began
  * within 15 minutes. When one of them has no time, it is the same only if the watch measured one and the person typed the
@@ -112,6 +115,8 @@ export function samePractice(records: AnyRecord[], a: Activity): Activity | unde
   const dayStart = settingsIn(records)?.dayStartHour ?? 0, day = dayOfRecord(a, dayStart);
   const end = (x: Activity) => x.startAt! + (x.durationSec ?? 0) * 1000, watch = (x: Activity) => !!x.hcId || x.source === 'watch';
   return records.filter((b): b is Activity => b.kind === 'activity' && !b.deleted && b.id !== a.id && b.type === a.type && dayOfRecord(b, dayStart) === day)
+    // football is not the yoga the watch has; one the watch couldn't name can be either
+    .filter((b) => { const x = sportName(a), y = sportName(b); return !x || !y || x === y; })
     .filter((b) => {
       if (a.startAt === undefined || b.startAt === undefined) return watch(a) !== watch(b);
       return Math.abs(a.startAt - b.startAt) <= SLACK || (a.startAt < end(b) && b.startAt < end(a));
