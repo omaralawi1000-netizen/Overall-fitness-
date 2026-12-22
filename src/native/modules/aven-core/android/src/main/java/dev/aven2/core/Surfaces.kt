@@ -61,7 +61,13 @@ object Surfaces {
     WorkoutService.ensure(context, state)
   }
 
-  private fun openApp(context: Context): PendingIntent? =
+  /** Ask for a Live Update. Android has this from 16's December 2025 update (36.1); on the first 16 the call isn't there
+   *  and would crash the core. */
+  fun promote(b: Notification.Builder) {
+    if (Build.VERSION.SDK_INT >= 36 && Build.VERSION.SDK_INT_FULL >= Build.VERSION_CODES_FULL.BAKLAVA_1) b.setRequestPromotedOngoing(true)
+  }
+
+  fun openApp(context: Context): PendingIntent? =
     context.packageManager.getLaunchIntentForPackage(context.packageName)?.let { PendingIntent.getActivity(context, 0, it, PendingIntent.FLAG_IMMUTABLE) }
 
   /**
@@ -123,7 +129,7 @@ object Surfaces {
       b.addAction(button(context, state, "add30", "+30"))
       b.addAction(button(context, state, "skip", "Skip"))
     }
-    if (Build.VERSION.SDK_INT >= 36) b.setRequestPromotedOngoing(true)
+    promote(b)
     return b.build()
   }
 

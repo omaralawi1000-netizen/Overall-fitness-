@@ -102,10 +102,9 @@ jobs:
         run: node tools/native-app/data-proof.mjs emulator-5554 start "$RUNNER_TEMP/aven-test.apk"
       - name: Done from the lock screen (S1a)
         if: success() || failure()
-        continue-on-error: true
         run: |
           adb -s emulator-5554 install -r "$RUNNER_TEMP/aven-test.apk"
-          node tools/native-app/core-proof.mjs emulator-5554 s1a
+          node tools/native-app/core-proof.mjs emulator-5554 s1a || { adb -s emulator-5554 logcat -b crash -d | tail -40; exit 1; }
       - name: Keep the results (pictures, checks, log; not the app)
         if: always()
         uses: actions/upload-artifact@v4

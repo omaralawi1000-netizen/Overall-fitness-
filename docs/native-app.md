@@ -260,6 +260,11 @@ runs the start-up test on an Android 16 emulator (his OnePlus's version). It nev
 **The start-up test** (`data-proof.mjs <emulator> start <test-build.apk>`; it also runs on the PC): the app opens and
 draws its home; ten weeks of made-up data go in; then every record is compared after the app is stopped and opened,
 killed right after a save, updated over the top, and after the phone itself restarts; no crash or freeze on the way.
+"Draws its home" means its words can be seen in the picture: Android lists them while the opening screen still covers them.
+
+**Then S1a** (`core-proof.mjs`): Done tapped on the locked phone, with the app itself not running. Its first run here found
+a real crash: on the first Android 16 (36.0) the call that asks for a Live Update doesn't exist, and it took the workout's
+core down. `Surfaces.promote` asks for it only from 36.1 (same fix as PR #192).
 
 **Use it on another branch:** merge `claude/project-thread-5ct3a3` into it (or cherry-pick), then push. The result shows
 on the commit as "phone-build". Pictures, the checks and the emulator's log are on the run's page for 7 days as
