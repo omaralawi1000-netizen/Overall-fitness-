@@ -92,16 +92,17 @@ function dataLine(at?: number) {
   $('#dataS').textContent = s;
 }
 /** copy old Aven in (one way). Returns what came over, or null when this phone has no old Aven data. */
-async function bringAven(data: unknown = readOldLocal(), o: { auto?: boolean; asOf?: number } = { asOf: now() }): Promise<string | null> {
+async function bringAven(data: unknown = readOldLocal(), o: { auto?: boolean; local?: boolean; asOf?: number } = { local: true }): Promise<string | null> {
   if (!data) return null;
   // asked for by the person: what an Undo took back comes in again; the automatic one on open leaves an Undo alone
-  const r = await dryRun(e, mapOld(data, { now: now(), tz: tz(), asOf: o.asOf }), { revive: !o.auto });
-  if (r.writes && (await runImport(e, r)).status === 'failed') return t('importFailed');
+  const r = await dryRun(e, mapOld(data, { now: now(), tz: tz(), asOf: o.asOf, local: o.local }), { revive: !o.auto });
+  const done = await runImport(e, r);
+  if (done.status === 'failed') return t('importFailed');
   put(K.aven, '1');
   followDataLang();
   void keepWhenUseful(e);
   dataLine(now());
-  return r.writes ? t('brought') : t('upToDate');
+  return done.status === 'saved' ? t('brought') : t('upToDate');
 }
 
 // ── drawing ──
@@ -327,6 +328,6 @@ Engine.open().then(async (eng) => {
   const visible = chat.visibleMsgs();
   if (visible.length) { visible.forEach((m) => (m.role === 'me' ? drawMe(m, false) : m.role === 'checkIn' || m.role === 'lead' ? drawNote(esc(m.text), m.id) : drawCo(m, false))); toBottom(false); } else welcome();
   // new workouts and food from old Aven come in on every open, once the person said yes
-  if (get<string>(K.aven, '') === '1') void bringAven(undefined, { auto: true, asOf: now() }).then(() => dataLine(now()));
+  if (get<string>(K.aven, '') === '1') void bringAven(undefined, { auto: true, local: true }).then(() => dataLine(now()));
   if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('./sw.js').catch(() => {});
 }).catch(() => { drawNote(`<span class="err">${t('openFailed')}</span>`); });

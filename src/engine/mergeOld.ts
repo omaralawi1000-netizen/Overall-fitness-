@@ -10,7 +10,7 @@
  * `base` isn't stored on the records: it is read back from the import actions in the log, so imports made before this
  * existed count too.
  */
-import type { Action, ActivityType, AnyRecord, Kind, Plan, Routine, RoutineItem, Settings } from './model';
+import { CHECKED, type Action, type ActivityType, type AnyRecord, type Change, type Kind, type Plan, type Routine, type RoutineItem, type Settings } from './model';
 import { SETTINGS, defaultSettings, shown, type SettingKey, type SettingValue } from './settings';
 import { exerciseInfo } from './training';
 import { deepEqual } from './util';
@@ -42,13 +42,21 @@ export const newestIn = (rs: { kind: Kind; at?: unknown }[]) => rs.reduce((t, r)
 
 // ── what old Aven said last time ──────────────────────────
 
+/**
+ * When old-Aven data was saved over there: some time from `from` to `to`, the same moment for a file that says when.
+ * `local`: read from old Aven on this phone, so a later reading is always the newer one.
+ */
+export interface SavedAt { from: number; to: number; local?: true }
+
 /** What old Aven last said about a record; `deleted: true` when it no longer had it. */
 export interface Known {
   base: (r: AnyRecord) => Fields | undefined;
-  /** the same as the log alone gives it, for working out what this import has to note down (`Action.old`) */
+  /** the same as the log alone gives it */
   logged: (id: string) => Fields | undefined;
+  /** would the log give back what old Aven says about it now, after a change of these fields? If not, the action has to say it (`Action.old`) */
+  tells: (r: AnyRecord, set: Fields) => boolean;
   /** when the newest old-Aven data brought in here was saved over there */
-  asOf?: number;
+  saved?: SavedAt;
 }
 /** A record an import wrote and nothing has touched since still carries that import's stamp (newId('i')). */
 const IMPORT_STAMP = /^i0[0-9a-z]{8,}$/;
@@ -58,38 +66,86 @@ const overlay = (was: Fields | undefined, set: Fields): Fields => {
   for (const [k, v] of Object.entries(set)) if (v === null || v === undefined) delete out[k]; else out[k] = v;
   return out;
 };
+const alive = (f: Fields | undefined): Fields => { const { deleted: _d, ...is } = f ?? {}; return is; };
+
+/** Values by id, and what each action made of them, so its Undo can be followed too. */
+type Log<T> = Map<string, T | undefined>;
+type Turn<T> = Map<string, [was: T | undefined, is: T | undefined]>;
+interface Step { live: Turn<Fields>; all: Turn<Fields>; dates: Turn<SavedAt>; allDates: Turn<SavedAt>; changed: Set<string>; restored: boolean }
+const put = <T>(log: Log<T>, turn: Turn<T>, id: string, is: T | undefined) => { turn.set(id, [turn.has(id) ? turn.get(id)![0] : log.get(id), is]); log.set(id, is); };
+
+/** `cur` without what one action made of it. Later changes to other fields stay. */
+function takeBack(id: string, cur: Fields | undefined, [was, is]: [Fields | undefined, Fields | undefined]): Fields | undefined {
+  if (cur === is || deepEqual(cur ?? null, is ?? null)) return was;
+  if (!cur || !was || !is) return cur;
+  const f = (x: Fields) => (id === 'settings' ? { ...x, ...Object.fromEntries(SHARED.map((k) => [k, undefined])), ...flat(x) } : x);
+  const c = { ...f(cur) }, w = f(was), i = f(is);
+  for (const k of new Set([...Object.keys(w), ...Object.keys(i)])) if (!deepEqual(w[k] ?? null, i[k] ?? null) && deepEqual(c[k] ?? null, i[k] ?? null)) c[k] = w[k];
+  return id === 'settings' ? unflat({}, Object.fromEntries(Object.entries(c).filter(([, v]) => v !== undefined))) : c;
+}
 
 /**
- * Read back from the log. `started`: the person started this import. Then an import they took back with Undo doesn't
- * count, so what it brought comes in again; for the import that runs by itself it does count, so their Undo stands.
+ * Read back from the log, in the order things were saved. `started`: the person started this import. Then what they took
+ * back with Undo doesn't count, so it comes in again; for the import that runs by itself it does, so their Undo stands.
+ * An Undo that had to leave something (it was changed since) leaves what old Aven said about that too.
  */
 export function knownFrom(actions: Action[], started: boolean): Known {
-  const live = new Map<string, Fields>(), all = new Map<string, Fields>();
-  let liveAt = 0, allAt = 0;
-  // the order they were saved in; actions from before 3 Dec have no number and come first
+  const live: Log<Fields> = new Map(), all: Log<Fields> = new Map(), dates: Log<SavedAt> = new Map(), allDates: Log<SavedAt> = new Map();
+  const steps = new Map<string, Step>();
+  // actions from before 3 Dec have no number and come first
   for (const a of [...actions].sort((x, y) => (x.seq ?? -1) - (y.seq ?? -1) || x.at - y.at)) {
-    const restored = a.type === 'restore.merge' || a.type === 'restore.replace';
-    if (a.type !== 'import.oldAven' && !(restored && !a.undoneBy)) continue;
-    const say = (id: string, f: Fields | null) => { if (f) all.set(id, f); else all.delete(id); if (a.undoneBy) return; if (f) live.set(id, f); else live.delete(id); };
-    // what a restore put on this phone for the first time is as old Aven said it, unless it says otherwise (backup.ts
-    // `carried`). A restore from before this could not, so it says nothing
-    if (restored && a.old) for (const ch of a.changes) if (!ch.before && ch.after.source === 'import') { const { deleted: _d, ...is } = ch.after; say(ch.id, is); }
-    if (a.type === 'restore.replace') liveAt = allAt = 0;
-    if (!restored) for (const ch of a.changes) {
-      if (ch.after.deleted) say(ch.id, { ...all.get(ch.id), deleted: true });
-      else { const { deleted: _d, ...was } = all.get(ch.id) ?? {}; say(ch.id, ch.before ? overlay(was, ch.after) : ch.after); }
-    }
-    for (const [id, f] of Object.entries(a.old ?? {})) say(id, f);
-    const at = a.asOf ?? (restored ? 0 : Math.min(a.at, newestIn(a.changes.filter((c) => !c.before).map((c) => ({ kind: c.kind, at: c.after.at })))));
-    allAt = Math.max(allAt, at);
-    if (!a.undoneBy) liveAt = Math.max(liveAt, at);
+    const step: Step = { live: new Map(), all: new Map(), dates: new Map(), allDates: new Map(), changed: new Set(a.changes.map((ch) => ch.id)), restored: a.type === 'restore.merge' || a.type === 'restore.replace' };
+    const undone = a.undoes ? steps.get(a.undoes) : undefined;
+    if (undone) {
+      step.restored = undone.restored;
+      const back = (log: Log<Fields>, was: Turn<Fields>, turn: Turn<Fields>) => { for (const [id, t] of was) if (!undone.changed.has(id) || step.changed.has(id)) put(log, turn, id, takeBack(id, log.get(id), t)); };
+      const backDates = (log: Log<SavedAt>, was: Turn<SavedAt>, turn: Turn<SavedAt>) => { for (const [id, [d]] of was) put(log, turn, id, d); };
+      back(live, undone.live, step.live); backDates(dates, undone.dates, step.dates);
+      if (undone.restored) { back(all, undone.all, step.all); backDates(allDates, undone.allDates, step.allDates); }
+    } else if (step.restored || a.type === 'import.oldAven' || a.type === CHECKED) {
+      const say = (id: string, next: (was: Fields | undefined) => Fields | undefined) => { put(live, step.live, id, next(live.get(id))); put(all, step.all, id, next(all.get(id))); };
+      // what a restore put on this phone for the first time is as old Aven said it, unless it says otherwise (backup.ts
+      // `carried`). A restore from before this could not, so it says nothing
+      if (step.restored && a.old) { for (const ch of a.changes) if (!ch.before && ch.after.source === 'import') say(ch.id, () => alive(ch.after)); }
+      if (!step.restored) for (const ch of a.changes) say(ch.id, (was) => (ch.after.deleted ? { ...was, deleted: true } : alive(overlay(isWhole(ch) ? undefined : alive(was), ch.after))));
+      // the import that runs by itself compared with what the person took back too, which one they start must not
+      for (const [id, f] of Object.entries(a.old ?? {})) { if (a.auto) put(all, step.all, id, f ?? undefined); else say(id, () => f ?? undefined); }
+      const date = (d: SavedAt | undefined) => { put(dates, step.dates, a.id, d); put(allDates, step.allDates, a.id, d); };
+      if (a.type === 'restore.replace') for (const id of [...allDates.keys()]) { put(dates, step.dates, id, undefined); put(allDates, step.allDates, id, undefined); }
+      // one from before this was noted: no earlier than the newest thing in it, no later than the import itself
+      if (a.saved) date(a.saved);
+      else if (a.type === 'import.oldAven' && !a.addsOnly) date({ from: Math.min(a.at, newestIn(a.changes.filter((c) => !c.before).map((c) => ({ kind: c.kind, at: c.after.at })))), to: a.at });
+    } else continue;
+    steps.set(a.id, step);
   }
-  const logged = (id: string) => (started ? live.get(id) ?? all.get(id) : all.get(id));
-  const asOf = started ? liveAt : allAt;
+  const logged = (id: string) => (started ? live : all).get(id);
+  const newest = latest([...(started ? dates : allDates).values()]);
   return {
-    logged, ...(asOf ? { asOf } : {}),
+    logged, ...(newest ? { saved: newest } : {}),
     base: (r) => logged(r.id) ?? untouchedImport(r),
+    tells: (r, set) => (started ? [live, all] : [all]).every((log) => { const was = log.get(r.id); return !!was && !was.deleted && sameContent(r.kind, overlay(was, set), r); }),
   };
+}
+/** A change that says the whole record: a new one, or one written over a deleted one (plan.ts). */
+const isWhole = (ch: Change) => !ch.before || ch.after.id !== undefined;
+
+/** Several at once: known up to the latest of them. */
+export function latest(ds: (SavedAt | undefined)[]): SavedAt | undefined {
+  let out: SavedAt | undefined;
+  for (const d of ds) if (d) { const top = !out || d.to >= out.to ? d : out; out = { from: Math.max(out?.from ?? 0, d.from), to: top.to, ...(top.local ? { local: true } : {}) }; }
+  return out;
+}
+/** Is this data newer than what came in before, older, or can't that be said? Nothing before, or the same moment: newer. */
+export const comparedTo = (d: SavedAt, before: SavedAt | undefined): 'newer' | 'older' | 'unsure' =>
+  !before || d.from >= before.to || (d.local && before.local) ? 'newer' : d.to < before.from ? 'older' : 'unsure';
+
+/**
+ * Who deleted a record: the person, an Undo, an earlier import (old Aven had deleted it), or a restore that made the phone
+ * its file. Only the person's own delete always stands. An action another phone wrote is told by how its id starts.
+ */
+export function deletedBy(r: AnyRecord, types: ReadonlyMap<string, string>): 'person' | 'undo' | 'import' | 'replace' {
+  const by = r.deleted!.by, type = types.get(by) ?? (/^u0/.test(by) ? 'undo' : /^i0/.test(by) ? 'import.oldAven' : /^r0/.test(by) ? 'restore.replace' : '');
+  return type === 'undo' ? 'undo' : type === 'import.oldAven' ? 'import' : type === 'restore.replace' ? 'replace' : 'person';
 }
 
 // ── putting the two together ──────────────────────────────
@@ -143,14 +199,17 @@ export interface MergeContext {
 }
 
 export function mergeOld(base: Fields | undefined, mine: AnyRecord, old: AnyRecord, c: MergeContext): Merged {
-  if (mine.kind === 'settings') return mergeSettings(base, mine, old as Settings, c.chosen);
+  if (mine.kind === 'settings') return mergeSettings(base, mine, old as Settings, c);
   if (mine.kind === 'plan') return mergePlan(base as Partial<Plan> | undefined, mine, old as Plan, c);
   if (mine.kind === 'routine' && base) return mergeRoutine(base as unknown as Routine, mine, old as Routine, c);
   const { kind } = mine, m = content(kind, mine), o = content(kind, old), out: Merged = { set: {}, took: [], kept: [], clash: false };
   if (kind === 'healthDay') {
     for (const [k, v] of Object.entries(o)) {
       const s = side(base?.[k], m[k], v);
-      if (s === 'old' || (s === 'clash' && GROWS.includes(k) && (v as number) > (m[k] as number))) out.set[k] = v;
+      // a total that only grew on here is no choice of theirs: the larger one is the day so far
+      const grew = GROWS.includes(k) && (base?.[k] === undefined || (m[k] as number) >= (base[k] as number));
+      if (s === 'old' || (s === 'clash' && grew && (v as number) > (m[k] as number))) out.set[k] = v;
+      else if (s === 'clash' && !grew) out.clash = true;
     }
     return out;
   }
@@ -159,8 +218,8 @@ export function mergeOld(base: Fields | undefined, mine: AnyRecord, old: AnyReco
   const b = content(kind, base);
   // a food logged before own foods came over (3 Dec) points at old Aven's id for it: only a better link, not a change
   if (kind === 'food' && typeof o.foodRef === 'string' && o.foodRef.startsWith('old:foodItem:') && b.foodRef === o.foodRef.replace('old:foodItem:', 'old:')) {
-    if (m.foodRef === b.foodRef) out.set.foodRef = o.foodRef;
-    b.foodRef = m.foodRef = o.foodRef;
+    if (m.foodRef === b.foodRef) out.set.foodRef = m.foodRef = o.foodRef;
+    b.foodRef = o.foodRef;
   }
   const groups = [...(TOGETHER[kind] ?? [])];
   for (const k of new Set([...Object.keys(b), ...Object.keys(o)])) if (!groups.some((g) => g.includes(k))) groups.push([k]);
@@ -182,7 +241,9 @@ const said = (kind: Kind, mine: Fields, old: Fields) => { const a = amount(kind,
 
 // ── settings ──────────────────────────────────────────────
 
-const SHARED = ['targets', 'units', 'body'];
+const SHARED = ['targets', 'units', 'body', 'weightSteps'];
+/** "targets.kcal" → targets, kcal (an exercise's own id may hold a dot itself) */
+const split = (key: string): [string, string] => { const i = key.indexOf('.'); return i < 0 ? [key, ''] : [key.slice(0, i), key.slice(i + 1)]; };
 /** Settings as one flat list: { language, 'targets.kcal', 'units.weight', … } */
 function flat(s: object): Fields {
   const out: Fields = {};
@@ -195,7 +256,7 @@ function flat(s: object): Fields {
 function unflat(mine: Fields, set: Fields): Fields {
   const out: Fields = {};
   for (const [key, v] of Object.entries(set)) {
-    const [k, x] = key.split('.');
+    const [k, x] = split(key);
     if (!x) { out[k] = v ?? null; continue; }
     const f = (out[k] ??= { ...(mine[k] as object) }) as Fields;
     if (v === undefined) delete f[x]; else f[x] = v;
@@ -203,13 +264,15 @@ function unflat(mine: Fields, set: Fields): Fields {
   return out;
 }
 const KEY: Record<string, SettingKey> = { restDefaultSec: 'restSeconds', 'units.weight': 'weightUnit', 'units.distance': 'distanceUnit', 'units.length': 'lengthUnit' };
-const keyOf = (flatKey: string) => KEY[flatKey] ?? (flatKey.split('.').pop() as SettingKey);
-const settingLabel = (k: string) => (Object.hasOwn(SETTINGS, keyOf(k)) ? SETTINGS[keyOf(k)].label[0] : k);
-const settingWord = (k: string, v: unknown) => (v === undefined || v === null ? 'not set' : Object.hasOwn(SETTINGS, keyOf(k)) ? shown(keyOf(k), v as SettingValue, false) : JSON.stringify(v));
+type Named = Pick<MergeContext, 'records'>;
+const keyOf = (flatKey: string) => KEY[flatKey] ?? ((split(flatKey)[1] || flatKey) as SettingKey);
+const isStep = (k: string) => k.startsWith('weightSteps.');
+const settingLabel = (k: string, c: Named) => (isStep(k) ? `Weight step for ${exerciseInfo(split(k)[1], c.records).name}` : Object.hasOwn(SETTINGS, keyOf(k)) ? SETTINGS[keyOf(k)].label[0] : k);
+const settingWord = (k: string, v: unknown) => (v === undefined || v === null ? 'not set' : isStep(k) ? `${num(v)} kg` : Object.hasOwn(SETTINGS, keyOf(k)) ? shown(keyOf(k), v as SettingValue, false) : JSON.stringify(v));
 /** "2600 → 2400 kcal": the unit once when both have it */
 const arrow = (a: string, b: string) => { const u = / \D+$/.exec(a)?.[0]; return u && b.endsWith(u) ? `${a.slice(0, -u.length)} → ${b}` : `${a} → ${b}`; };
-const settingTook = (k: string, from: unknown, to: unknown) => `${settingLabel(k)}: ${arrow(settingWord(k, from), settingWord(k, to))}`;
-const settingKept = (k: string, mine: unknown, other: unknown, who: string) => `${settingLabel(k)} ${settingWord(k, mine)} (${who} says ${settingWord(k, other)})`;
+const settingTook = (k: string, from: unknown, to: unknown, c: Named) => `${settingLabel(k, c)}: ${arrow(settingWord(k, from), settingWord(k, to))}`;
+const settingKept = (k: string, mine: unknown, other: unknown, who: string, c: Named) => `${settingLabel(k, c)} ${settingWord(k, mine)} (${who} says ${settingWord(k, other)})`;
 
 /**
  * The settings the person picked on this phone, and when, by flat key. A settings record starts out full of defaults
@@ -218,6 +281,8 @@ const settingKept = (k: string, mine: unknown, other: unknown, who: string) => `
 export function chosenHere(actions: Action[]): Map<string, number> {
   const out = new Map<string, number>();
   for (const a of actions) {
+    // a restore brings along what was picked on the phone the file is from
+    if ((a.type.startsWith('restore.') || a.type === CHECKED) && !a.undoneBy) { if (a.type === 'restore.replace') out.clear(); for (const [k, at] of Object.entries(a.picked ?? {})) out.set(k, at); }
     if (a.undoneBy || a.type === 'undo' || a.type === 'settings.start' || a.type === 'import.oldAven' || a.type.startsWith('restore.')) continue;
     for (const ch of a.changes) {
       if (ch.kind !== 'settings' || ch.after.deleted) continue;
@@ -228,16 +293,16 @@ export function chosenHere(actions: Action[]): Map<string, number> {
   return out;
 }
 
-function mergeSettings(base: Fields | undefined, mine: Settings, old: Settings, chosen: Map<string, number>): Merged {
+function mergeSettings(base: Fields | undefined, mine: Settings, old: Settings, c: MergeContext): Merged {
   // settings made here before old Aven ever came in: only what the person really picked counts as theirs. Ones that came
   // from it, with what it said then not known: whatever differs is theirs
   const m = flat(mine), o = flat(old), lost = !base && mine.source === 'import';
   const b = lost ? Object.fromEntries(Object.keys({ ...m, ...o }).map((k) => [k, NaN])) : flat(base ?? defaultSettings()), set: Fields = {}, out: Merged = { set, took: [], kept: [], clash: false };
   for (const k of new Set([...Object.keys(b), ...Object.keys(o)])) {
     let s = side(b[k], m[k], o[k]);
-    if (!base && s !== 'same' && chosen.has(k)) s = 'clash';
-    if (s === 'old') { set[k] = o[k]; out.took.push(settingTook(k, m[k], o[k])); }
-    if (s === 'clash') { out.clash = true; out.kept.push(settingKept(k, m[k], o[k], 'old Aven')); }
+    if (!base && s !== 'same' && c.chosen.has(k)) s = 'clash';
+    if (s === 'old') { set[k] = o[k]; out.took.push(settingTook(k, m[k], o[k], c)); }
+    if (s === 'clash') { out.clash = true; out.kept.push(settingKept(k, m[k], o[k], 'old Aven', c)); }
   }
   return { ...out, set: unflat(mine as unknown as Fields, set) };
 }
@@ -246,16 +311,29 @@ function mergeSettings(base: Fields | undefined, mine: Settings, old: Settings, 
  * Settings from a backup onto a phone that has its own (backup.ts). A setting only one side really set wins; one both
  * set goes to the later pick. So a new phone's untouched settings never beat the ones in the file, nor the other way round.
  */
-export function restoreSettings(mine: Settings, file: Settings, picked: { mine: Map<string, number>; file: Map<string, number> }): Merged {
-  const d = flat(defaultSettings()), m = flat(mine), f = flat(file), set: Fields = {}, out: Merged = { set, took: [], kept: [], clash: false };
+export function restoreSettings(mine: Settings, file: Settings, picked: { mine: Map<string, number>; file: Map<string, number> }, c: Named): Merged & { from: string[]; agreed: string[] } {
+  const d = flat(defaultSettings()), m = flat(mine), f = flat(file), agreed: string[] = [], set: Fields = {}, out: Merged = { set, took: [], kept: [], clash: false };
   for (const k of new Set([...Object.keys(m), ...Object.keys(f)])) {
-    if (deepEqual(m[k], f[k])) continue;
+    if (deepEqual(m[k], f[k])) { agreed.push(k); continue; }
     const here = picked.mine.has(k) || !deepEqual(m[k], d[k]), there = picked.file.has(k) || !deepEqual(f[k], d[k]);
     const later = (picked.file.get(k) ?? file.updatedAt) > (picked.mine.get(k) ?? mine.updatedAt);
-    if (there && (!here || later)) { set[k] = f[k]; out.took.push(settingTook(k, m[k], f[k])); }
-    else if (there) out.kept.push(settingKept(k, m[k], f[k], 'the backup'));
+    if (there && (!here || later)) { set[k] = f[k]; out.took.push(settingTook(k, m[k], f[k], c)); }
+    else if (there) out.kept.push(settingKept(k, m[k], f[k], 'the backup', c));
   }
-  return { ...out, set: unflat(mine as unknown as Fields, set) };
+  return { ...out, set: unflat(mine as unknown as Fields, set), from: Object.keys(set), agreed };
+}
+/**
+ * What old Aven said about settings put together from two phones (`from`: the keys the file's phone gave): each key as
+ * the phone it came from knew it. One neither knew is left out, so whatever is there counts as the person's.
+ */
+export function settingsBase(mine: Settings, file: Settings, base: { mine?: Fields; file?: Fields }, from: string[]): Fields | undefined {
+  if (!base.mine && !base.file) return undefined;
+  const m = flat(mine), f = flat(file), mb = base.mine && flat(base.mine), fb = base.file && flat(base.file), out: Fields = {};
+  for (const k of new Set([...Object.keys(mb ?? {}), ...Object.keys(fb ?? {})])) {
+    const v = from.includes(k) ? fb?.[k] : mb ? mb[k] : deepEqual(m[k], f[k]) ? fb![k] : undefined;
+    if (v !== undefined) out[k] = v;
+  }
+  return unflat({}, out);
 }
 
 // ── the plan ──────────────────────────────────────────────
@@ -266,9 +344,14 @@ export const dayName = (day: string) => `${Number(day.slice(8))} ${MONTH[Number(
 type Week = Pick<Plan, 'mode' | 'weekly' | 'rotation' | 'overrides' | 'cleared' | 'activities'>;
 const EMPTY: Week = { mode: 'weekly', weekly: { 0: null, 1: null, 2: null, 3: null, 4: null, 5: null, 6: null }, rotation: { order: [], pointer: 0, perWeek: 3 }, overrides: [], cleared: [], activities: {} };
 
-/** A plan nobody has put anything in. */
-export const emptyPlan = (p: Plan) => Object.entries(content('plan', p)).every(([k, v]) => k === 'mode' || k === 'earlier'
-  || (k === 'rotation' ? !(v as Plan['rotation']).order.length : Object.values(v as object).every((x) => x === null || (Array.isArray(x) && !x.length))));
+/**
+ * A week nobody ever set: as it starts out, and nothing in the log (the whole one) says it was ever different. A week the
+ * person emptied is their choice, not this.
+ */
+export function blankPlan(p: Plan, actions: Action[]): boolean {
+  const bare = (x: object) => { const w = { ...EMPTY, ...content('plan', x) }; return deepEqual(Object.fromEntries(Object.entries(w).filter(([k, v]) => k in EMPTY || !Array.isArray(v) || v.length)), EMPTY); };
+  return bare(p) && actions.every((a) => !!a.undoneBy || a.type === 'undo' || a.changes.every((ch) => ch.id !== p.id || bare(ch.after)));
+}
 
 /** Does the plan still need this routine: a coming day, the repeating week, the rotation? (Weeks gone by don't hold it, like deleting one here.) */
 export const planned = (p: Plan, id: string, today: string) => Object.values(p.weekly).includes(id) || p.rotation.order.includes(id)
@@ -377,7 +460,7 @@ function mergeRoutine(b: Routine, mine: Routine, old: Routine, c: MergeContext):
     }
     if (!w || w.exerciseId !== i.exerciseId || w.exerciseId !== o.exerciseId) { // another exercise in its place: its numbers go with it
       const s = side(w, i, o);
-      items.set(i.id, s === 'old' ? { ...i, ...o } : i);
+      items.set(i.id, s === 'old' ? o : i);
       if (s === 'old') took(`${ex(i)} → ${ex(o)}`);
       if (s === 'clash') kept(`${ex(i)} (old Aven has ${ex(o)})`);
       continue;

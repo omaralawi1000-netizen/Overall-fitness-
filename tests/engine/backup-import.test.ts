@@ -68,7 +68,7 @@ describe('backup and restore', () => {
     c.tick(1000);
     await e.commit({ type: 'x', label: 'x', ops: [{ op: 'update', id: 'a', set: { ml: 10 } }, { op: 'delete', id: 'b' }, { op: 'delete', id: 'c' }] });
     await e.commit({ type: 'x', label: 'x', ops: [water('d', 4)] });
-    const p = previewRestore(e, file);
+    const p = previewRestore(e, file, await e.allActions());
     expect(p).toMatchObject({ summary: '3 waters', newHere: 0, newerOnPhone: 1, deletedOnPhone: 2, onlyOnPhone: 1 });
     const r = await restore(e, file, 'merge');
     expect(r.status).toBe('noop'); // nothing in the file is newer than the phone
@@ -588,7 +588,7 @@ describe('import from old Aven', () => {
     await b.e.commit({ type: 'x', label: 'x', ops: [water('w', 500)] });
     expect((await restore(b.e, file, 'replace')).status).toBe('saved');
     expect(b.e.get('w')!.createdAt).toBe(file.records.find((r) => r.id === 'w')!.createdAt);
-    expect(previewRestore(b.e, file)).toMatchObject({ same: 1, newerOnPhone: 0 });
+    expect(previewRestore(b.e, file, await b.e.allActions())).toMatchObject({ same: 1, newerOnPhone: 0 });
   });
 
   it('importing again after Undo brings it all back; what the person deleted stays deleted (found by Codex, 3 Dec)', async () => {

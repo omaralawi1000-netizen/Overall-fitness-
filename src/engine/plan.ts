@@ -146,7 +146,8 @@ export function checkRecord(r: unknown): string | null {
       break;
     case 'settings':
       if ((o.body !== undefined && !(dictionary(o.body) && optional(o.body, ['birthYear', 'heightCm', 'goalWeightKg'], number) && optional(o.body, ['sex'], string))) ||
-        !dictionary(o.units) || !optional(o.units, ['weight', 'distance', 'length'], text) || !numbers(o.targets) || !number(o.dayStartHour) || !number(o.weekStart) || (o.name !== undefined && typeof o.name !== 'string')) return 'bad settings';
+        !dictionary(o.units) || !optional(o.units, ['weight', 'distance', 'length'], text) || !numbers(o.targets) || !number(o.dayStartHour) || !number(o.weekStart) ||
+        (o.weightSteps !== undefined && !(numbers(o.weightSteps) && Object.values(o.weightSteps as object).every((v) => v > 0))) || (o.name !== undefined && typeof o.name !== 'string')) return 'bad settings';
       break;
     case 'coachItem': if (!string(o.stage) || typeof o.text !== 'string' || (o.checkIn !== undefined && !validCheckIn(o.checkIn))) return 'bad coach item'; break;
     case 'water': if (!number(o.ml)) return 'bad water amount'; break;
@@ -197,14 +198,14 @@ export function planOps(ops: Op[], current: Map<string, Rec | undefined>, ctx: C
       if (bad) throw new EngineError('invalid', `${r.id}: ${bad}`);
       if (cur && cur.kind !== rec.kind) throw new EngineError('invalid', `${r.id}: kind changes`);
       const before: Record<string, unknown> = {}, after: Record<string, unknown> = {};
-      for (const k of new Set([...Object.keys(rec), ...Object.keys(cur ?? {})])) {
-        if (BOOK.includes(k)) continue;
-        if (cur && deepEqual(cur[k] ?? null, rec[k] ?? null)) continue;
+      const keys = [...new Set([...Object.keys(rec), ...Object.keys(cur ?? {})])].filter((k) => !BOOK.includes(k));
+      const differs = keys.filter((k) => !cur || !deepEqual(cur[k] ?? null, rec[k] ?? null));
+      if (cur && !differs.length) continue;
+      // one that was deleted is written down whole, like a new one: its Undo hides it again, so it has to see any later change
+      for (const k of cur?.deleted && !rec.deleted ? keys : differs) {
         if (cur) before[k] = cur[k] === undefined ? null : structuredClone(cur[k]);
         after[k] = rec[k] === undefined ? null : structuredClone(rec[k]);
       }
-      if (cur && !Object.keys(after).length) continue;
-
       next.set(rec.id, rec);
       note(rec.id, rec.kind, cur ? before : undefined, after);
       continue;
@@ -264,7 +265,7 @@ export function planOps(ops: Op[], current: Map<string, Rec | undefined>, ctx: C
 }
 
 /** Fields of Settings that hold several settings each: a change to one only owns that key, for verification and Undo. */
-const SHARED = ['targets', 'units', 'body'];
+const SHARED = ['targets', 'units', 'body', 'weightSteps'];
 export function changedKeys(change: Change, field: string): string[] | undefined {
   // a field the record didn't have yet (`body`) reads as empty
   if (change.kind !== 'settings' || !SHARED.includes(field) || !change.before || !(field in change.before) || !change.after[field]) return;
@@ -304,8 +305,9 @@ export function planUndo(action: Action, current: Map<string, Rec | undefined>, 
     else if (hold?.has(ch.id)) { mine.push({ id: ch.id, field: '*', expected: 'unused', actual: 'used' }); }
     else if (cur.deleted && !('deleted' in ch.after)) { mine.push({ id: ch.id, field: 'deleted', expected: null, actual: cur.deleted }); }
     else {
-      // Undoing a creation also stops when a field was added since (a set created empty, then ticked as done).
-      const fields = (ch.before ? Object.keys(ch.after) : [...new Set([...Object.keys(ch.after), ...Object.keys(cur), 'deleted'])])
+      // Undoing a creation also stops when a field was added since (a set created empty, then ticked as done), and so does
+      // undoing a record written over a deleted one (it says its id: planOps `put`)
+      const fields = (ch.before && ch.after.id === undefined ? Object.keys(ch.after) : [...new Set([...Object.keys(ch.after), ...Object.keys(cur), 'deleted'])])
         .filter((k) => !(ENGINE_FIELDS as readonly string[]).includes(k));
       for (const f of fields) {
         const keys = changedKeys(ch, f);
@@ -336,30 +338,41 @@ export function planUndo(action: Action, current: Map<string, Rec | undefined>, 
 
 /**
  * What undoing an import or a restore may not take away, because something that stays needs it: the exercise of a workout
- * or routine made since, a routine on the plan, and a whole workout as soon as any part of it stays.
+ * or routine made since, a routine on the plan or in a workout still to do, and all of a workout it brought as soon as
+ * any part of it stays.
  */
 export function heldBack(action: Action, records: Map<string, Rec>, ctx: Ctx): Set<string> {
   const hold = new Set<string>();
   const touched = new Map(action.changes.map((c) => [c.id, records.get(c.id)]));
+  const brought = new Set(action.changes.filter((c) => c.kind === 'session' && (!c.before || c.before.deleted)).map((c) => c.id));
   for (;;) {
     const { next } = planUndo(action, touched, ctx, true, hold);
     const going = new Set([...next.values()].filter((r) => r.deleted && !records.get(r.id)?.deleted).map((r) => r.id));
     const before = hold.size;
     if (!going.size) return hold;
     const need = (id: unknown) => { if (typeof id === 'string' && going.has(id)) hold.add(id); };
-    const workouts = new Set<unknown>();
     for (const was of records.values()) {
       const r = next.get(was.id) ?? was;
       if (r.deleted) continue;
-      if (r.kind === 'session') workouts.add(r.id);
-      if (r.kind === 'slot' || r.kind === 'set') workouts.add(r.sessionId);
-      if (r.kind === 'slot') need(r.exerciseId);
-      if (r.kind === 'memory') for (const id of (r.exerciseIds as string[] | undefined) ?? []) need(id);
-      if (r.kind === 'routine') for (const i of r.items as { exerciseId: string }[]) need(i.exerciseId);
+      for (const id of uses(r as unknown as AnyRecord)) need(id);
       if (r.kind === 'plan') for (const id of going) if (records.get(id)?.kind === 'routine' && planUses(r, id)) hold.add(id);
     }
-    for (const id of going) { const r = records.get(id)!; if (workouts.has(r.kind === 'session' ? r.id : r.kind === 'slot' || r.kind === 'set' ? r.sessionId : undefined)) hold.add(id); }
+    for (const id of going) { const r = records.get(id)!; if ((r.kind === 'slot' || r.kind === 'set') && brought.has(r.sessionId as string) && !going.has(r.sessionId as string)) hold.add(id); }
     if (hold.size === before) return hold;
+  }
+}
+/**
+ * The records this one can't do without (the plan's routines apart, since how far back they count differs: `planned`). A
+ * finished workout keeps its own name, and food its own numbers, so neither needs what it was made from.
+ */
+export function uses(r: AnyRecord): string[] {
+  switch (r.kind) {
+    case 'slot': return [r.sessionId, r.exerciseId];
+    case 'set': return [r.sessionId, r.slotId];
+    case 'session': return r.routineId && ['planned', 'active', 'paused'].includes(r.state) ? [r.routineId] : [];
+    case 'routine': return [...r.items.map((i) => i.exerciseId), ...(r.basedOn ? [r.basedOn] : [])];
+    case 'memory': return r.exerciseIds ?? [];
+    default: return [];
   }
 }
 const planUses = (p: Record<string, unknown>, id: string) => [p.weekly, p.rotation, p.overrides, p.extras].some((x) => JSON.stringify(x ?? null).includes(JSON.stringify(id)));

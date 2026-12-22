@@ -14,12 +14,12 @@
 import { asEngineError, type Engine, type Result } from './engine';
 import { SCHEMA, type Activity, type ActivityType, type AnyRecord, type Bodyweight, type CustomExercise, type FoodDataSource, type FoodItem, type FoodLog, type FoodPart, type HealthDay, type Kind, type MemoryCard,
   type MemoryTopic, type Measurement, type Nutrients, type Plan, type Routine, type Session, type Settings, type Slot, type Water, type WorkSet, type Equipment, type LogType, type Action } from './model';
-import { checkRecord, type Op } from './plan';
+import { checkRecord, uses, type Op } from './plan';
 import { dayKeyAt, isDayKey, wallClock } from './time';
 import { deepEqual, newId } from './util';
 import { summarise, countKinds } from './backup';
 import { capped, nameList, nameRecord } from './import-words';
-import { chosenHere, content, knownFrom, mergeOld, newestIn, planned, sameContent, type Fields, type MergeContext } from './mergeOld';
+import { chosenHere, comparedTo, content, dayName, deletedBy, knownFrom, mergeOld, newestIn, planned, sameContent, type Fields, type MergeContext, type SavedAt } from './mergeOld';
 import { dayMoves } from './settings';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -29,16 +29,18 @@ export interface Skipped { what: string; count: number; why: string }
 export interface Mapped {
   records: AnyRecord[];
   skipped: Skipped[];
-  /** when this data was saved in old Aven: the file's date, else the newest thing in it */
-  asOf: number;
+  /** when this data was saved in old Aven: the file's date, else some time from the newest thing in it to now */
+  saved: SavedAt;
   /**
    * What a record that isn't in the data means. `whole`: the id prefixes whose lists are complete, so one that is gone was
    * deleted there. `seen`: ids that are in the data but don't come over (damaged, a workout still running). `unsure`:
-   * workouts whose exercises or sets can't all be read.
+   * workouts whose exercises or sets can't all be read. `doubt`: records that could only be read in part: they come in as
+   * far as they go, but change nothing that is here.
    */
   whole: string[];
   seen: Set<string>;
   unsure: Set<string>;
+  doubt: Set<string>;
 }
 export interface Report {
   /** what old Aven's data held that comes over, by kind */
@@ -65,9 +67,28 @@ export interface Report {
   revive: boolean;
 }
 
-const num = (x: unknown): x is number => typeof x === 'number' && Number.isFinite(x);
-const str = (x: unknown): x is string => typeof x === 'string' && x.length > 0;
-const arr = (x: unknown): Any[] => (Array.isArray(x) ? x : []);
+/**
+ * Reads old Aven's values one at a time. `odd()`: was something there that isn't what it should be (or missing where old
+ * Aven always has it) since it was last asked? So a record read in part is known as one.
+ */
+function reader() {
+  let found = false;
+  const note = (bad: boolean) => { if (bad) found = true; };
+  const fits = (x: unknown, ok: boolean) => { note(!ok && x !== undefined && x !== null); return ok; };
+  return {
+    odd: () => { const was = found; found = false; return was; },
+    num: (x: unknown): x is number => fits(x, typeof x === 'number' && Number.isFinite(x)),
+    str: (x: unknown): x is string => fits(x, typeof x === 'string') && x !== '',
+    dayKey: (x: unknown): x is string => fits(x, x === '' || isDayKey(x)) && x !== '',
+    obj: (x: unknown): Any => (fits(x, typeof x === 'object') && x ? x : {}),
+    arr: (x: unknown): Any[] => (fits(x, Array.isArray(x)) ? (x as Any[]) : []),
+    /** always there in old Aven */
+    must: <T>(x: T): T => { note(x === undefined || x === null); return x; },
+    /** the ones that can be read */
+    readable: (l: Any[], ok: (x: Any) => boolean): Any[] => { const good = l.filter(ok); note(good.length < l.length); return good; },
+  };
+}
+const list = (x: unknown): Any[] => (Array.isArray(x) ? x : []);
 
 /** Old Aven's backup file text → its data, or why not. */
 export function readOldBackup(text: string): { ok: true; data: Any; photos: number; chat: number; asOf?: number } | { ok: false; detail: string } {
@@ -76,7 +97,7 @@ export function readOldBackup(text: string): { ok: true; data: Any; photos: numb
   if (j?.app === 'a2-backup') return { ok: false, detail: 'This is an Aven 2 backup. Use "Restore" instead.' };
   if (j?.app !== 'aven' || !j.data || typeof j.data !== 'object') return { ok: false, detail: 'This is not an old Aven backup.' };
   if (typeof j.v !== 'number' || j.v > 1) return { ok: false, detail: `This old Aven backup has a format Aven 2 doesn't know yet (v${j.v}).` };
-  const asOf = str(j.exportedAt) ? Date.parse(j.exportedAt) : NaN;
+  const asOf = typeof j.exportedAt === 'string' ? Date.parse(j.exportedAt) : NaN;
   return { ok: true, data: j.data, ...(asOf > 0 ? { asOf } : {}), photos: j.photos && typeof j.photos === 'object' ? Object.keys(j.photos).length : 0, chat: Array.isArray(j.chat) ? j.chat.length : 0 };
 }
 
@@ -100,14 +121,16 @@ const NUTRIENTS = ['kcal', 'protein', 'carbs', 'fat', 'fibre', 'sugar', 'satFat'
 
 /**
  * Old Aven's data → Aven 2 records, plus what was skipped and why. Pure: `now` and `tz` are given (the time zone is the
- * phone's at import time; old Aven didn't store one). `asOf`: when the data was saved, if known.
+ * phone's at import time; old Aven didn't store one). `asOf`: when the data was saved, if known. `local`: it is old Aven's
+ * own data on this phone, read just now.
  */
-export function mapOld(data: Any, o: { now: number; tz: string; asOf?: number; photos?: number; chat?: number }): Mapped {
+export function mapOld(data: Any, o: { now: number; tz: string; asOf?: number; local?: boolean; photos?: number; chat?: number }): Mapped {
+  const { odd, num, str, dayKey, obj, arr, must, readable } = reader();
   const out: AnyRecord[] = [];
   const skipped: Skipped[] = [];
   const skip = (what: string, count: number, why: string) => { if (count > 0) skipped.push({ what, count, why }); };
   const damaged = new Map<string, number>();
-  const bad = (what: string) => damaged.set(what, (damaged.get(what) ?? 0) + 1);
+  const bad = (what: string) => { odd(); damaged.set(what, (damaged.get(what) ?? 0) + 1); };
   const env = (id: string, at: number, day: string | undefined) => ({ id, v: SCHEMA, at, tz: o.tz, ...(day ? { day } : {}), source: 'import' as const, createdAt: at, updatedAt: at, rev: 1 });
   /** a day's noon, for old records that only had a day */
   const noon = (day: string) => {
@@ -122,8 +145,11 @@ export function mapOld(data: Any, o: { now: number; tz: string; asOf?: number; p
   // an id twice in one file (only a hand-edited or damaged file: old Aven makes every id unique) keeps the first and says
   // so, so the preview and the write count the same (Codex, 3 Dec)
   const ids = new Set<string>(), twice = new Map<string, number>();
-  const unsure = new Set<string>();
+  const unsure = new Set<string>(), doubt = new Set<string>();
+  /** each one of a list, with nothing left over from the one before */
+  const each = function* (x: unknown) { for (const y of list(x)) { odd(); yield y; } };
   const push = (r: AnyRecord, what: string) => {
+    if (odd()) doubt.add(r.id);
     if (checkRecord(r)) { bad(what); if (r.kind === 'slot' || r.kind === 'set') unsure.add(r.sessionId); }
     else if (ids.has(r.id)) twice.set(what, (twice.get(what) ?? 0) + 1);
     else { ids.add(r.id); out.push(r); }
@@ -131,7 +157,7 @@ export function mapOld(data: Any, o: { now: number; tz: string; asOf?: number; p
 
   // custom exercises: their ids change (old:exercise:…), so routines and workouts are pointed at the new ids
   const customIds = new Map<string, string>();
-  for (const x of arr(data.exercises)) {
+  for (const x of each(data.exercises)) {
     if (!str(x?.id) || !str(x?.name)) { bad('custom exercises'); continue; }
     const id = `old:exercise:${x.id}`;
     customIds.set(x.id, id);
@@ -144,28 +170,30 @@ export function mapOld(data: Any, o: { now: number; tz: string; asOf?: number; p
   // workouts
   let running = 0;
   if (data.active && typeof data.active === 'object') { running++; unsure.add(`old:session:${data.active.id}`); }
-  for (const s of arr(data.sessions)) {
-    if (!str(s?.id) || !num(s.startedAt) || !isDayKey(s.date)) { bad('workouts'); if (str(s?.id)) unsure.add(`old:session:${s.id}`); continue; }
+  for (const s of each(data.sessions)) {
+    if (!str(s?.id) || !num(s.startedAt) || !dayKey(s.date)) { bad('workouts'); if (str(s?.id)) unsure.add(`old:session:${s.id}`); continue; }
     const sid = `old:session:${s.id}`;
     if (s.status !== 'done') { running++; unsure.add(sid); continue; }
     if (!Array.isArray(s.exercises)) unsure.add(sid);
     const ended = num(s.endedAt) ? s.endedAt : s.startedAt;
     push({ ...env(sid, s.startedAt, s.date), kind: 'session', name: str(s.name) ? s.name : 'Workout', state: 'finished',
       events: [{ type: 'start', at: s.startedAt }, { type: 'finish', at: ended }], startedAt: s.startedAt, endedAt: ended, pausedMs: num(s.pausedMs) ? s.pausedMs : 0,
-      ...(str(s.routineId) ? { routineId: `old:routine:${s.routineId}` } : {}), ...(isDayKey(s.plannedDate) ? { plannedDay: s.plannedDate } : {}), ...(str(s.note) ? { note: s.note } : {}) } as Session, 'workouts');
+      ...(str(s.routineId) ? { routineId: `old:routine:${s.routineId}` } : {}), ...(dayKey(s.plannedDate) ? { plannedDay: s.plannedDate } : {}), ...(str(s.note) ? { note: s.note } : {}) } as Session, 'workouts');
     // Old Aven makes every id unique (uid: time, counter, random), so this only matters for a hand-edited file. If two
     // exercises in it share set ids, the first keeps the plain id (so an earlier import still matches and nothing
     // doubles) and a repeat gets its exercise in the id too, instead of overwriting the first (found by Codex, 3 Dec).
     // Reordering such a file between two imports can still double those sets; not worth matching stored ids for.
     const seen = new Set<string>();
-    const unique = (plain: string, longer: string) => { const id = seen.has(plain) ? longer : plain; seen.add(id); return id; };
-    arr(s.exercises).forEach((x: Any, i: number) => {
+    const unique = (plain: string, longer: string) => { const twin = seen.has(plain), id = twin ? longer : plain; if (twin) unsure.add(sid); seen.add(id); return id; };
+    list(s.exercises).forEach((x: Any, i: number) => {
+      odd();
       if (!str(x?.id) || !str(x.exerciseId)) { bad('workout exercises'); unsure.add(sid); return; }
       const slotId = unique(`old:slot:${s.id}:${x.id}`, `old:slot:${s.id}:${x.id}:${i}`);
       push({ ...env(slotId, s.startedAt, s.date), kind: 'slot', sessionId: sid, exerciseId: exId(x.exerciseId), order: i,
         ...(str(x.note) ? { note: x.note } : {}), ...(num(x.restSec) ? { restSec: x.restSec } : {}), ...(str(x.supersetGroup) ? { supersetGroup: x.supersetGroup } : {}) } as Slot, 'workout exercises');
       if (!Array.isArray(x.sets)) unsure.add(sid);
-      arr(x.sets).forEach((t: Any, j: number) => {
+      list(x.sets).forEach((t: Any, j: number) => {
+        odd();
         if (!str(t?.id)) { bad('sets'); unsure.add(sid); return; }
         const vals = { ...(num(t.weightKg) ? { kg: t.weightKg } : {}), ...(num(t.reps) ? { reps: t.reps } : {}), ...(num(t.durationSec) ? { durationSec: t.durationSec } : {}), ...(num(t.distanceM) ? { distanceM: t.distanceM } : {}) };
         const target = t.target && typeof t.target === 'object' ? { ...(num(t.target.repMin) ? { repMin: t.target.repMin } : {}), ...(num(t.target.repMax) ? { repMax: t.target.repMax } : {}), ...(num(t.target.weightKg) ? { kg: t.target.weightKg } : {}) } : undefined;
@@ -197,10 +225,10 @@ export function mapOld(data: Any, o: { now: number; tz: string; asOf?: number; p
       ...(str(snap.brand) ? { brand: snap.brand } : {}), portion, ...(amount !== undefined ? { [sizeKey]: amount } : {}),
       ...(p && p.verified === false ? { estimated: true } : {}), nutrients };
   };
-  const ownFoods = arr(data.foods).filter((x: Any) => x?.source !== 'recipe'); // a recipe's food comes from the recipe itself
+  const ownFoods = list(data.foods).filter((x: Any) => x?.source !== 'recipe'); // a recipe's food comes from the recipe itself
   for (const x of ownFoods) if (str(x?.id)) itemIds.set(x.id, `old:foodItem:${x.id}`);
-  for (const r of arr(data.recipes)) if (str(r?.id)) itemIds.set(`recipe:${r.id}`, `old:foodItem:recipe:${r.id}`);
-  for (const x of ownFoods) {
+  for (const r of each(data.recipes)) if (str(r?.id)) itemIds.set(`recipe:${r.id}`, `old:foodItem:recipe:${r.id}`);
+  for (const x of each(ownFoods)) {
     const per100 = per100Of(x?.per100);
     if (!str(x?.id) || !str(x.name) || per100.kcal === undefined) { bad('own foods'); continue; }
     const at = num(x.createdAt) ? x.createdAt : o.now;
@@ -210,14 +238,14 @@ export function mapOld(data: Any, o: { now: number; tz: string; asOf?: number; p
       basis: x.basis === 'ml' ? 'ml' : 'g', per100, ...(num(x.density) && x.density > 0 ? { density: x.density } : {}), ...(portions.length ? { portions } : {}),
       ...(str(x.brand) ? { brand: x.brand } : {}), ...(str(x.barcode) ? { barcode: x.barcode } : {}), ...(words.length ? { words } : {}), ...(str(x.note) ? { note: x.note } : {}) } as FoodItem, 'own foods');
   }
-  for (const r of arr(data.recipes)) {
+  for (const r of each(data.recipes)) {
     const parts = arr(r?.ingredients).map((i: Any) => part(i?.snap, i?.qty, i?.base, undefined));
     if (!str(r?.id) || !str(r.name) || !parts.length || parts.some((p) => !p)) { bad('recipes'); continue; }
     const at = num(r.createdAt) ? r.createdAt : o.now;
     push({ ...env(itemIds.get(`recipe:${r.id}`)!, at, undefined), updatedAt: num(r.updatedAt) ? r.updatedAt : at, kind: 'foodItem', type: 'recipe', name: r.name, parts: parts as FoodPart[],
       servings: num(r.servings) && r.servings > 0 ? r.servings : 1, ...(num(r.totalWeightG) && r.totalWeightG > 0 ? { cookedGrams: r.totalWeightG } : {}) } as FoodItem, 'recipes');
   }
-  for (const m of arr(data.savedMeals)) {
+  for (const m of each(data.savedMeals)) {
     const parts = arr(m?.items).map((i: Any) => part(i?.snap, i?.qty, undefined, i?.nutrients));
     if (!str(m?.id) || !str(m.name) || !parts.length || parts.some((p) => !p)) { bad('saved meals'); continue; }
     const at = num(m.createdAt) ? m.createdAt : o.now;
@@ -225,9 +253,9 @@ export function mapOld(data: Any, o: { now: number; tz: string; asOf?: number; p
   }
 
   // food
-  for (const f of arr(data.entries)) {
+  for (const f of each(data.entries)) {
     const snap = f?.snap, qty = f?.qty;
-    if (!str(f?.id) || !isDayKey(f.date) || !num(f.at) || !snap || !str(snap.name) || !qty || !num(qty.amount)) { bad('food'); continue; }
+    if (!str(f?.id) || !dayKey(f.date) || !num(f.at) || !snap || !str(snap.name) || !qty || !num(qty.amount)) { bad('food'); continue; }
     const nutrients: Nutrients = {};
     for (const k of NUTRIENTS) if (num(f.nutrients?.[k])) nutrients[k] = f.nutrients[k];
     const portion = qty.unit === 'g' || qty.unit === 'ml' ? { amount: qty.amount, unit: qty.unit }
@@ -238,22 +266,22 @@ export function mapOld(data: Any, o: { now: number; tz: string; asOf?: number; p
       estimated: !!f.estimated, nutrients, ...(str(snap.brand) ? { brand: snap.brand } : {}), ...(str(f.note) ? { note: f.note } : {}) } as FoodLog, 'food');
   }
 
-  for (const w of arr(data.water)) {
-    if (!str(w?.id) || !isDayKey(w.date) || !num(w.ml) || !num(w.at)) { bad('water'); continue; }
+  for (const w of each(data.water)) {
+    if (!str(w?.id) || !dayKey(w.date) || !num(w.ml) || !num(w.at)) { bad('water'); continue; }
     push({ ...env(`old:water:${w.id}`, w.at, w.date), kind: 'water', ml: w.ml } as Water, 'water');
   }
-  for (const w of arr(data.weights)) {
-    if (!str(w?.id) || !isDayKey(w.date) || !num(w.kg) || !num(w.at)) { bad('weigh-ins'); continue; }
+  for (const w of each(data.weights)) {
+    if (!str(w?.id) || !dayKey(w.date) || !num(w.kg) || !num(w.at)) { bad('weigh-ins'); continue; }
     push({ ...env(`old:bodyweight:${w.id}`, w.at, w.date), kind: 'bodyweight', kg: w.kg } as Bodyweight, 'weigh-ins');
   }
   let noTime = 0;
-  for (const m of arr(data.measurements)) {
-    if (!str(m?.id) || !isDayKey(m.date) || !num(m.cm) || !str(m.kind)) { bad('measurements'); continue; }
+  for (const m of each(data.measurements)) {
+    if (!str(m?.id) || !dayKey(m.date) || !num(m.cm) || !str(m.kind)) { bad('measurements'); continue; }
     noTime++;
     push({ ...env(`old:measurement:${m.id}`, noon(m.date), m.date), kind: 'measurement', part: m.kind, cm: m.cm } as Measurement, 'measurements');
   }
-  for (const a of arr(data.activities)) {
-    if (!str(a?.id) || !isDayKey(a.date) || !num(a.durationSec) || !num(a.at)) { bad('activities'); continue; }
+  for (const a of each(data.activities)) {
+    if (!str(a?.id) || !dayKey(a.date) || !num(a.durationSec) || !num(a.at)) { bad('activities'); continue; }
     const type = ACT[a.kind] ?? 'other';
     push({ ...env(`old:activity:${a.id}`, a.at, a.date), kind: 'activity', type, durationSec: a.durationSec,
       ...(num(a.startAt) ? { startAt: a.startAt } : {}), ...(num(a.distanceM) ? { distanceM: a.distanceM } : {}), ...(num(a.rounds) ? { rounds: a.rounds } : {}),
@@ -262,75 +290,80 @@ export function mapOld(data: Any, o: { now: number; tz: string; asOf?: number; p
   }
 
   // the watch: steps and the rest of each day, one health day per date
-  const days = new Map<string, Record<string, number>>();
-  for (const s of arr(data.steps)) { if (!isDayKey(s?.date) || !num(s.count)) { bad('step days'); continue; } days.set(s.date, { ...days.get(s.date), steps: s.count }); }
+  const days = new Map<string, Record<string, number>>(), partly = new Set<string>();
+  for (const s of each(data.steps)) { if (!dayKey(s?.date) || !num(s.count)) { bad('step days'); continue; } days.set(s.date, { ...days.get(s.date), steps: s.count }); }
   const HKEYS = ['activeKcal', 'totalKcal', 'distanceM', 'floors', 'restHr', 'hrv', 'spo2', 'respRate', 'vo2max', 'weightKg', 'bodyFat', 'leanKg', 'bmr', 'sleepMin', 'deepMin', 'remMin', 'lightMin', 'awakeMin', 'sleepStart', 'sleepEnd'];
-  for (const h of arr(data.health)) {
-    if (!isDayKey(h?.date)) { bad('health days'); continue; }
+  for (const h of each(data.health)) {
+    if (!dayKey(h?.date)) { bad('health days'); continue; }
     const v: Record<string, number> = { ...days.get(h.date) };
     for (const k of HKEYS) if (num(h[k])) v[k] = h[k];
     days.set(h.date, v);
+    if (odd()) partly.add(`health:${h.date}`);
   }
+  for (const id of partly) doubt.add(id);
   for (const [day, v] of days) push({ ...env(`health:${day}`, noon(day), day), kind: 'healthDay', ...v } as HealthDay, 'health days');
 
   // the Coach's memory
-  for (const m of arr(data.memory)) {
+  for (const m of each(data.memory)) {
     if (!str(m?.id) || !str(m.text) || !num(m.at)) { bad('memory notes'); continue; }
     const g = m.goal;
-    const goal = g && typeof g === 'object' && ['weight', 'lift', 'other'].includes(g.metric) && isDayKey(g.startDate) ? {
-      metric: g.metric, startDate: g.startDate, ...(num(g.target) ? { target: g.target } : {}), ...(num(g.reps) ? { reps: g.reps } : {}), ...(isDayKey(g.by) ? { by: g.by } : {}),
-      ...(num(g.start) ? { start: g.start } : {}), ...(['done', 'dropped'].includes(g.status) ? { status: g.status } : {}), ...(isDayKey(g.endedOn) ? { endedOn: g.endedOn } : {}), ...(str(g.plan) ? { plan: g.plan } : {}) } : undefined;
+    const goal = g && typeof g === 'object' && ['weight', 'lift', 'other'].includes(g.metric) && dayKey(g.startDate) ? {
+      metric: g.metric, startDate: g.startDate, ...(num(g.target) ? { target: g.target } : {}), ...(num(g.reps) ? { reps: g.reps } : {}), ...(dayKey(g.by) ? { by: g.by } : {}),
+      ...(num(g.start) ? { start: g.start } : {}), ...(['done', 'dropped'].includes(g.status) ? { status: g.status } : {}), ...(dayKey(g.endedOn) ? { endedOn: g.endedOn } : {}), ...(str(g.plan) ? { plan: g.plan } : {}) } : undefined;
     push({ ...env(`old:memory:${m.id}`, m.at, dayKeyAt(m.at, o.tz)), kind: 'memory', text: m.text.trim(), topic: TOPIC[m.kind] ?? 'about', scope: 'standing',
-      validFrom: dayKeyAt(m.at, o.tz), ...(isDayKey(m.until) ? { validUntil: m.until } : {}), lastSeen: num(m.updatedAt) ? m.updatedAt : m.at, origin: 'said',
+      validFrom: dayKeyAt(m.at, o.tz), ...(dayKey(m.until) ? { validUntil: m.until } : {}), lastSeen: num(m.updatedAt) ? m.updatedAt : m.at, origin: 'said',
       ...(Array.isArray(m.exerciseIds) && m.exerciseIds.length ? { exerciseIds: m.exerciseIds.filter(str).map(exId) } : {}), ...(goal ? { goal } : {}),
       ...(Array.isArray(m.was) && m.was.length ? { was: m.was.filter((w: Any) => str(w?.text) && num(w.at)).map((w: Any) => ({ text: w.text, at: w.at })) } : {}) } as MemoryCard, 'memory notes');
   }
 
   // routines and the plan
-  for (const r of arr(data.routines)) {
+  for (const r of each(data.routines)) {
     if (!str(r?.id) || !str(r.name)) { bad('routines'); continue; }
-    const items = arr(r.items).filter((i: Any) => str(i?.id) && str(i.exerciseId)).map((i: Any) => ({ id: i.id, exerciseId: exId(i.exerciseId), warmupSets: num(i.warmupSets) ? i.warmupSets : 0,
+    const items = readable(arr(must(r.items)), (i) => str(i?.id) && str(i.exerciseId)).map((i: Any) => ({ id: i.id, exerciseId: exId(i.exerciseId), warmupSets: num(i.warmupSets) ? i.warmupSets : 0,
       workingSets: num(i.workingSets) ? i.workingSets : 3, repMin: num(i.repMin) ? i.repMin : 8, repMax: num(i.repMax) ? i.repMax : 12, restSec: num(i.restSec) ? i.restSec : 120,
       ...(str(i.supersetGroup) ? { supersetGroup: i.supersetGroup } : {}), ...(str(i.note) ? { note: i.note } : {}), ...(num(i.targetDurationSec) ? { targetDurationSec: i.targetDurationSec } : {}), ...(num(i.targetDistanceM) ? { targetDistanceM: i.targetDistanceM } : {}) }));
     const at = num(r.createdAt) ? r.createdAt : o.now;
-    push({ ...env(`old:routine:${r.id}`, at, undefined), updatedAt: num(r.updatedAt) ? r.updatedAt : at, kind: 'routine', name: r.name, items, ...(str(r.note) ? { note: r.note } : {}), ...(isDayKey(r.oneOff) ? { oneOff: r.oneOff } : {}) } as Routine, 'routines');
+    push({ ...env(`old:routine:${r.id}`, at, undefined), updatedAt: num(r.updatedAt) ? r.updatedAt : at, kind: 'routine', name: r.name, items, ...(str(r.note) ? { note: r.note } : {}), ...(dayKey(r.oneOff) ? { oneOff: r.oneOff } : {}) } as Routine, 'routines');
   }
   const sc = data.schedule;
   if (sc && typeof sc === 'object') {
+    odd();
     const rid = (x: unknown) => (str(x) ? `old:routine:${x}` : null);
+    const week = obj(must(sc.weekly)), sports = obj(sc.activities), turn = obj(must(sc.rotation));
     const weekly: Record<number, string | null> = {};
-    for (let d = 0; d < 7; d++) weekly[d] = rid(sc.weekly?.[d]);
+    for (let d = 0; d < 7; d++) weekly[d] = rid(week[d]);
     const activities: Record<number, ActivityType[]> = {};
-    for (let d = 0; d < 7; d++) { const l = arr(sc.activities?.[d]).map((k: string) => ACT[k]).filter(Boolean); if (l.length) activities[d] = l; }
+    for (let d = 0; d < 7; d++) { const l = arr(sports[d]).map((k: string) => ACT[k]).filter(Boolean); if (l.length) activities[d] = l; }
     push({ ...env('plan', o.now, undefined), kind: 'plan', mode: sc.mode === 'rotation' ? 'rotation' : 'weekly', weekly,
-      rotation: { order: arr(sc.rotation?.order).filter(str).map((x: string) => `old:routine:${x}`), pointer: num(sc.rotation?.pointer) ? sc.rotation.pointer : 0, perWeek: num(sc.rotation?.perWeek) ? sc.rotation.perWeek : 3 },
-      overrides: arr(sc.overrides).filter((x: Any) => isDayKey(x?.date) && str(x.routineId)).map((x: Any) => ({ date: x.date, routineId: `old:routine:${x.routineId}`, ...(isDayKey(x.originDate) ? { originDate: x.originDate } : {}) })),
-      cleared: arr(sc.cleared).filter(isDayKey), activities } as Plan, 'plan');
+      rotation: { order: readable(arr(must(turn.order)), str).map((x: string) => `old:routine:${x}`), pointer: num(turn.pointer) ? turn.pointer : 0, perWeek: num(turn.perWeek) ? turn.perWeek : 3 },
+      overrides: readable(arr(must(sc.overrides)), (x) => dayKey(x?.date) && str(x.routineId)).map((x: Any) => ({ date: x.date, routineId: `old:routine:${x.routineId}`, ...(dayKey(x.originDate) ? { originDate: x.originDate } : {}) })),
+      cleared: readable(arr(must(sc.cleared)), dayKey), activities } as Plan, 'plan');
   }
 
   // settings
   const st = data.settings;
   if (st && typeof st === 'object') {
-    const g = st.goals ?? {};
+    odd();
+    const g = obj(must(st.goals)), units = obj(must(st.units)), b = obj(st.body);
     const targets: Settings['targets'] = {};
     for (const k of ['kcal', 'protein', 'carbs', 'fat', 'fibre', 'waterMl'] as const) if (num(g[k])) targets[k] = g[k];
-    const b = st.body ?? {};
     const body = {
       ...(num(b.birthYear) ? { birthYear: b.birthYear } : {}), ...(b.sex === 'male' || b.sex === 'female' ? { sex: b.sex } : {}),
       ...(num(b.heightCm) ? { heightCm: b.heightCm } : {}), ...(num(b.goalWeightKg) ? { goalWeightKg: b.goalWeightKg } : {}),
     };
-    push({ ...env('settings', o.now, undefined), kind: 'settings', ...(Object.keys(body).length ? { body } : {}), language: st.language === 'da' ? 'da' : 'en',
+    // the person's own weight jump per exercise
+    const weightSteps = Object.fromEntries(Object.entries(obj(data.increments)).filter(([, kg]) => num(kg) && kg > 0).map(([id, kg]) => [exId(id), kg]));
+    push({ ...env('settings', o.now, undefined), kind: 'settings', ...(Object.keys(weightSteps).length ? { weightSteps } : {}), ...(Object.keys(body).length ? { body } : {}), language: st.language === 'da' ? 'da' : 'en',
       dayStartHour: num(st.dayStartHour) && st.dayStartHour >= 0 && st.dayStartHour <= 6 ? st.dayStartHour : 0, weekStart: st.weekStart === 0 ? 0 : 1,
-      units: { weight: st.units?.weight === 'lb' ? 'lb' : 'kg', distance: st.units?.distance === 'mi' ? 'mi' : 'km', length: st.units?.length === 'in' ? 'in' : 'cm' },
+      units: { weight: units.weight === 'lb' ? 'lb' : 'kg', distance: units.distance === 'mi' ? 'mi' : 'km', length: units.length === 'in' ? 'in' : 'cm' },
       restDefaultSec: num(st.restDefaultSec) ? st.restDefaultSec : 120, targets, ...(str(st.name) ? { name: st.name } : {}) } as Settings, 'settings');
   }
 
   // what doesn't come over yet, and why
-  const n = (k: string) => arr(data[k]).length;
+  const n = (k: string) => list(data[k]).length;
   const keys = (k: string) => (data[k] && typeof data[k] === 'object' && !Array.isArray(data[k]) ? Object.keys(data[k]).length : 0);
   const LATER = 'Comes with the Food phase. Importing again then adds it, without doubling anything.';
   skip('remembered dictation choices', keys('choices'), LATER);
-  skip('per-exercise weight jumps', keys('increments'), 'Comes with the Workout phase. Importing again then adds them.');
   skip('training goal, experience, equipment and days', data.settings?.profile ? 1 : 0, 'Aven 2 has no place for them yet. They stay safe in old Aven.');
   skip('heavy-day catch-ups', n('catchUps'), 'The Coach phase decides these again from your food log.');
   skip('target history', n('targets'), 'Comes with the Food phase (judging each day against its own target). Your current targets did come over.');
@@ -343,15 +376,19 @@ export function mapOld(data: Any, o: { now: number; tz: string; asOf?: number; p
   for (const [what, count] of damaged) skip(`damaged ${what}`, count, 'Missing or broken fields in old Aven\'s data; left out rather than guessed.');
   for (const [what, count] of twice) skip(`repeated ${what}`, count, 'Two items in the file share one id; the first was kept.');
 
-  // a list that isn't there, or holds an item without an id, can't say what was deleted; nor can the Coach's memory once
+  skip('things that could only be read in part', doubt.size, 'What could be read comes in where it is new. Nothing that is already here changes because of them.');
+
+  // a list that isn't there, or holds an item without an id or with the same one twice, can't say what was deleted; nor can the Coach's memory once
   // it is full, since old Aven then drops its oldest by itself
   const whole: string[] = [], seen = new Set<string>(unsure);
   for (const [k, prefix] of LISTS) {
     const l = k === 'foods' ? (Array.isArray(data.foods) ? ownFoods : undefined) : data[k];
-    if (Array.isArray(l) && l.every((x: Any) => str(x?.id)) && !(k === 'memory' && l.length >= OLD_MEMORY_MAX)) whole.push(prefix);
-    for (const x of arr(l)) if (str(x?.id)) seen.add(prefix + x.id);
+    if (Array.isArray(l) && l.every((x: Any) => str(x?.id)) && new Set(l.map((x: Any) => x.id)).size === l.length && !(k === 'memory' && l.length >= OLD_MEMORY_MAX)) whole.push(prefix);
+    for (const x of list(l)) if (str(x?.id)) seen.add(prefix + x.id);
   }
-  return { records: out, skipped, asOf: Math.min(o.asOf ?? newestIn(out), o.now), whole, seen, unsure };
+  // a phone whose clock ran ahead must not shut out every later file
+  const at = Math.min(o.asOf ?? newestIn(out), o.now), saved: SavedAt = o.local ? { from: at, to: o.now, local: true } : { from: at, to: o.asOf === undefined ? o.now : at };
+  return { records: out, skipped, saved, whole, seen, unsure, doubt };
 }
 /** Old Aven's lists, and what the ids of what comes from them start with (the longer prefixes first, see `prefixOf`). */
 const LISTS = [['exercises', 'old:exercise:'], ['sessions', 'old:session:'], ['routines', 'old:routine:'], ['recipes', 'old:foodItem:recipe:'], ['savedMeals', 'old:foodItem:meal:'], ['foods', 'old:foodItem:'],
@@ -427,10 +464,11 @@ function sameActivities(stored: AnyRecord[], undos: ReadonlySet<string>, incomin
   for (const c of open) pair(c, new Set());
   for (const [id, c] of holder) to.set(c, id);
 
-  // the copy with the smallest id is written (only a new or revived record is), under the matched id when there is one
+  // the copy that is here under its own id can change it; else the one with the smallest id is written (only a new or
+  // revived record is), under the matched id when there is one
   const out = new Map<string, AnyRecord>(), own = new Set<string>();
   for (const c of acts) {
-    const t = to.get(c), a = [...c].sort((x, y) => cmp(x.id, y.id))[0];
+    const t = to.get(c), a = c.find((x) => x.id === t) ?? [...c].sort((x, y) => cmp(x.id, y.id))[0];
     // a record here keeps its Health Connect id when a copy without one brings it back (Codex, 3 Dec, fifth round)
     const hc = !a.hcId && t ? (all.get(t) as Activity | undefined)?.hcId : undefined;
     const r = (t && t !== a.id) || hc ? { ...a, id: t ?? a.id, ...(hc ? { hcId: hc } : {}) } : a;
@@ -445,15 +483,24 @@ function sameActivities(stored: AnyRecord[], undos: ReadonlySet<string>, incomin
 const undoIds = (actions: Action[]) => new Set(actions.filter((a) => a.type === 'undo').map((a) => a.id));
 
 /**
- * Who deleted a record: the person, an Undo, an earlier import (old Aven had deleted it), or a restore that made the phone
- * its file. Only the person's own delete always stands. An action another phone wrote is told by how its id starts.
+ * An exercise or food of his own that old Aven's data names but doesn't hold (deleted there, or that list is damaged) is
+ * still the one that came over before.
  */
-function deletedBy(r: AnyRecord, types: Map<string, string>): 'person' | 'undo' | 'import' | 'replace' {
-  const by = r.deleted!.by, type = types.get(by) ?? (/^u0/.test(by) ? 'undo' : /^i0/.test(by) ? 'import.oldAven' : /^r0/.test(by) ? 'restore.replace' : '');
-  return type === 'undo' ? 'undo' : type === 'import.oldAven' ? 'import' : type === 'restore.replace' ? 'replace' : 'person';
+function relinked(r: AnyRecord, here: ReadonlyMap<string, AnyRecord>): AnyRecord {
+  const ex = (id: string) => (here.has(`old:exercise:${id}`) ? `old:exercise:${id}` : id);
+  const food = <T extends { foodRef?: string }>(x: T): T => { const own = x.foodRef?.replace(/^old:(?!foodItem:)/, 'old:foodItem:'); return own && own !== x.foodRef && here.has(own) ? { ...x, foodRef: own } : x; };
+  switch (r.kind) {
+    case 'slot': return { ...r, exerciseId: ex(r.exerciseId) };
+    case 'routine': return { ...r, items: r.items.map((i) => ({ ...i, exerciseId: ex(i.exerciseId) })) };
+    case 'memory': return r.exerciseIds ? { ...r, exerciseIds: r.exerciseIds.map(ex) } : r;
+    case 'settings': return r.weightSteps ? { ...r, weightSteps: Object.fromEntries(Object.entries(r.weightSteps).map(([id, kg]) => [ex(id), kg])) } : r;
+    case 'food': return food(r);
+    case 'foodItem': return r.parts ? { ...r, parts: r.parts.map(food) } : r;
+    default: return r;
+  }
 }
 
-interface Decision { ops: Op[]; old: Record<string, Fields>; toAdd: number; toUpdate: number; toRemove: number; already: number; deletedHere: number; added: AnyRecord[]; said: string[]; summary: string; found: Report['found'] }
+interface Decision { ops: Op[]; mark: Pick<Action, 'saved' | 'addsOnly' | 'old' | 'auto'>; /** nothing to write, but something to remember */ note: boolean; toAdd: number; toUpdate: number; toRemove: number; already: number; deletedHere: number; added: AnyRecord[]; said: string[]; summary: string; found: Report['found'] }
 
 /** More gone from one list than this, and it is kept: a file with half a list missing looks the same as a big clean-up. */
 const MANY = (n: number) => Math.max(5, n * 0.2);
@@ -466,22 +513,24 @@ const MANY = (n: number) => Math.max(5, n * 0.2);
 function decide(stored: AnyRecord[], actions: Action[], m: Mapped, o: { revive: boolean; now: number; tz: string }): Decision {
   const types = new Map(actions.map((a) => [a.id, a.type]));
   const known = knownFrom(actions, o.revive);
-  const { records: matched, claimed, own } = sameActivities(stored, undoIds(actions), m.records);
+  const here = new Map(stored.map((r) => [r.id, r]));
+  const { records: matched, claimed, own } = sameActivities(stored, undoIds(actions), m.records.map((r) => relinked(r, here)));
   // whose turn it is in the rotation was right when old Aven saved it (or at the import that first said so): week.ts
   const incoming = matched.map((r) => {
     if (r.kind !== 'plan') return r;
     const was = known.logged(r.id)?.rotation as Plan['rotation'] | undefined;
-    const since = was && was.pointer === r.rotation.pointer && deepEqual(was.order, r.rotation.order) ? was.since : m.asOf;
+    const since = was && was.pointer === r.rotation.pointer && deepEqual(was.order, r.rotation.order) ? was.since : m.saved.from;
     return since === undefined ? r : { ...r, rotation: { ...r.rotation, since } };
   });
-  const here = new Map(stored.map((r) => [r.id, r])), theirs = new Map(incoming.map((r) => [r.id, r]));
+  const theirs = new Map(incoming.map((r) => [r.id, r]));
   const live = (id: string) => { const r = here.get(id); return r && !r.deleted ? r : undefined; };
   const byPerson = (id: string) => { const r = here.get(id); return !!r?.deleted && deletedBy(r, types) === 'person'; };
   const inFile = (id: string) => theirs.has(id) || m.seen.has(id) || claimed.has(id);
 
-  // An older file than the last one only adds what isn't here: it can't say what is newer. A file that lost more than half
-  // of what came over before is old Aven set up from new (or another one): it adds too, and changes nothing.
-  const older = known.asOf !== undefined && m.asOf < known.asOf;
+  // An older file than the last one, or one that may be, only adds what isn't here: it can't say what is newer. A file that lost more than half
+  // of what came over before is old Aven set up from new (or another one): it adds too, and changes nothing. What it says is
+  // noted, so from the next file on it is simply what old Aven said last.
+  const age = comparedTo(m.saved, known.saved), older = age !== 'newer';
   const before = new Map<string, AnyRecord[]>();
   for (const r of stored) { const p = !r.deleted && prefixOf(r.id), b = p ? known.base(r) : undefined; if (p && b && !b.deleted) before.set(p, [...(before.get(p) ?? []), r]); }
   const missing = new Map([...before].filter(([p]) => m.whole.includes(p)).map(([p, rs]) => [p, rs.filter((r) => !inFile(r.id))]));
@@ -498,8 +547,7 @@ function decide(stored: AnyRecord[], actions: Action[], m: Mapped, o: { revive: 
   const single = (r: AnyRecord) => r.kind === 'settings' || r.kind === 'plan' || r.kind === 'routine';
   /** note what old Aven says when the log wouldn't give it back (Action.old) */
   const remember = (r: AnyRecord, set: Fields = {}) => {
-    const logged = known.logged(r.id), after = { ...logged, ...set };
-    if (!logged || logged.deleted || !sameContent(r.kind, after, r)) old[r.id] = content(r.kind, r);
+    if (!known.tells(r, set)) old[r.id] = content(r.kind, r);
   };
 
   // new, or back
@@ -512,7 +560,7 @@ function decide(stored: AnyRecord[], actions: Action[], m: Mapped, o: { revive: 
 
   const names = new Map([...here, ...theirs]);
   const start = (theirs.get('settings') ?? live('settings')) as Settings | undefined;
-  const c: MergeContext = { records: names, gone: (id) => byPerson(id) && !adding.has(id), chosen: chosenHere(actions), today: dayKeyAt(o.now, o.tz, start?.dayStartHour ?? 0), asOf: m.asOf };
+  const c: MergeContext = { records: names, gone: (id) => byPerson(id) && !adding.has(id), chosen: chosenHere(actions), today: dayKeyAt(o.now, o.tz, start?.dayStartHour ?? 0), asOf: m.saved.from };
   for (const r of incoming) {
     if (adding.has(r.id)) continue;
     const mine = live(r.id);
@@ -522,7 +570,7 @@ function decide(stored: AnyRecord[], actions: Action[], m: Mapped, o: { revive: 
       if (!addOnly && b && byPerson(r.id) && !sameContent(r.kind, b, r)) { stay.push(r); remember(r); }
       continue;
     }
-    if (addOnly || (r.kind === 'activity' && !own.has(r.id))) { already++; continue; }
+    if (addOnly || m.doubt.has(r.id) || (r.kind === 'activity' && !own.has(r.id))) { already++; if (reset && !m.doubt.has(r.id)) remember(r); continue; }
     const x = mergeOld(known.base(mine), mine, r, c);
     const wrote = Object.keys(x.set).length > 0;
     if (wrote) { updates.push({ r: mine, set: x.set }); if (single(r)) took.push(...x.took); else { changed.push(mine); if (x.took.length) details.set(mine.id, x.took[0]); } } else already++;
@@ -535,15 +583,16 @@ function decide(stored: AnyRecord[], actions: Action[], m: Mapped, o: { revive: 
   for (const r of added) now.set(r.id, r);
   for (const u of updates) now.set(u.r.id, { ...u.r, ...u.set } as AnyRecord);
   const many: string[] = [];
-  const untouched = (r: AnyRecord) => { const b = known.base(r); return !!b && sameContent(r.kind, { ...b, deleted: undefined }, r); };
+  const untouched = (r: AnyRecord) => { const b = known.base(r); return !!b && sameContent(r.kind, b, r) && (r.kind !== 'memory' || b.validFrom === undefined || b.validFrom === r.validFrom); };
   const keep = (r: AnyRecord, say = true) => { old[r.id] = { ...content(r.kind, known.base(r)!), deleted: true }; if (say) clashed.push(r); };
+  if (reset) for (const gone of missing.values()) for (const r of gone) keep(r, false);
   if (!addOnly) {
     const parts = new Map<string, AnyRecord[]>();
     for (const r of now.values()) if ((r.kind === 'slot' || r.kind === 'set') && !r.deleted) parts.set(r.sessionId, [...(parts.get(r.sessionId) ?? []), r]);
     const drop = (r: AnyRecord) => removed.set(r.id, r);
     const routinesAndExercises: AnyRecord[] = [];
     for (const [p, gone] of missing) {
-      if (gone.length > MANY(before.get(p)!.length)) { many.push(summarise(countKinds(gone))); continue; }
+      if (gone.length > MANY(before.get(p)!.length)) { many.push(summarise(countKinds(gone))); for (const r of gone) keep(r, false); continue; }
       for (const r of gone) {
         if (p === 'old:routine:' || p === 'old:exercise:') routinesAndExercises.push(r);
         else if (p === 'old:session:') { const all = [r, ...(parts.get(r.id) ?? [])]; if (all.every(untouched)) all.forEach(drop); else keep(r); }
@@ -559,37 +608,44 @@ function decide(stored: AnyRecord[], actions: Action[], m: Mapped, o: { revive: 
     }
     // a routine the plan still names stays, and so does an exercise that something still uses; exercises last
     const left = () => [...now.values()].filter((r) => !r.deleted && !removed.has(r.id));
-    const week = left().find((r) => r.kind === 'plan') as Plan | undefined;
-    for (const r of routinesAndExercises) if (r.kind === 'routine') { if (untouched(r) && !(week && planned(week, r.id, c.today))) drop(r); else keep(r); }
-    const used = new Set(left().flatMap((r) => (r.kind === 'slot' ? [r.exerciseId] : r.kind === 'routine' ? r.items.map((i) => i.exerciseId) : r.kind === 'memory' ? r.exerciseIds ?? [] : [])));
-    for (const r of routinesAndExercises) if (r.kind === 'exercise') { if (untouched(r) && !used.has(r.id)) drop(r); else keep(r, false); }
+    const week = left().find((r) => r.kind === 'plan') as Plan | undefined, used = () => new Set(left().flatMap(uses)), needed = used();
+    for (const r of routinesAndExercises) if (r.kind === 'routine') { if (untouched(r) && !needed.has(r.id) && !(week && planned(week, r.id, c.today))) drop(r); else keep(r); }
+    const after = used();
+    for (const r of routinesAndExercises) if (r.kind === 'exercise') { if (untouched(r) && !after.has(r.id)) drop(r); else keep(r, false); }
   }
 
-  // a new day start moves tonight's own records with it, the same way changing it by hand does (settings.ts)
-  const mineSettings = live('settings') as Settings | undefined, hour = updates.find((u) => u.r.id === 'settings')?.set.dayStartHour as number | undefined;
-  const moves = mineSettings && hour !== undefined ? dayMoves(stored, { now: o.now, tz: o.tz, from: mineSettings.dayStartHour, to: hour }).filter((x) => x.op === 'update' && !inFile(x.id) && !removed.has(x.id)) : [];
+  // a new day start moves tonight's own records with it, the same way changing it by hand does (settings.ts); what is in the
+  // file already has its day from old Aven
+  const from = (live('settings') as Settings | undefined)?.dayStartHour ?? 0, to = (now.get('settings') as Settings | undefined)?.dayStartHour ?? 0;
+  const moves = from === to ? [] : dayMoves([...now.values()].filter((r) => !removed.has(r.id)), { now: o.now, tz: o.tz, from, to, stay: inFile });
+  const moved = moves.flatMap((x) => { const r = x.op === 'update' ? here.get(x.id) : undefined; return r?.day ? [r] : []; });
 
   const has = (kind: Kind, l: AnyRecord[]) => l.some((r) => r.kind === kind);
   const fresh = [...(added.some((r) => !['settings', 'plan', 'slot'].includes(r.kind)) ? [summarise(countKinds(added))] : []), ...(has('plan', added) ? ['your week'] : []), ...(has('settings', added) ? ['your settings'] : [])];
-  const list = (rs: AnyRecord[]) => nameList(rs, names);
+  const listed = (rs: AnyRecord[]) => nameList(rs, names);
   const said = [
-    ...(older ? ['This file is older than the one you brought in last. It only adds what is missing here and changes nothing.'] : []),
+    ...(older ? [`${age === 'older' ? 'This file is older than the one you brought in last.' : 'This file doesn\'t say when it was saved, or was saved around the same time as the one you brought in last, so Aven can\'t tell which is newer.'} It only adds what is missing here and changes nothing.`] : []),
     ...(reset ? ['Old Aven looks like it started over: most of what came from it before is gone there. Everything here stays, and only new things come in.'] : []),
     ...(fresh.length ? [`New: ${fresh.join(', ')}.`] : []),
     ...capped(took, 12).map((t) => `Changed: ${t}`), ...(changed.length ? [`Changed: ${nameList(changed, names, details)}`] : []),
-    ...(removed.size ? [`Deleted in old Aven, so it goes here too: ${list([...removed.values()])}`] : []),
-    ...capped(kept, 8).map((t) => `Kept yours: ${t}`), ...(clashed.length ? [`Kept yours: ${list(clashed)}`] : []),
-    ...(stay.length ? [`You deleted it here, so it stays deleted: ${list(stay)}`] : []),
+    ...(removed.size ? [`Deleted in old Aven, so it goes here too: ${listed([...removed.values()])}`] : []),
+    ...capped(kept, 8).map((t) => `Kept yours: ${t}`), ...(clashed.length ? [`Kept yours: ${listed(clashed)}`] : []),
+    ...(stay.length ? [`You deleted it here, so it stays deleted: ${listed(stay)}`] : []),
+    ...(moved.length ? [`Moved to ${dayName(dayKeyAt(o.now, o.tz, to))} with the new day start: ${listed(moved)}`] : []),
     ...many.map((t) => `Gone from old Aven but kept here, because it is a lot at once: ${t}`),
   ];
-  const parts = [...fresh, ...(updates.length ? [`${updates.length} changed`] : []), ...(removed.size ? [`${removed.size} removed`] : [])];
+  const parts = [...fresh, ...(updates.length + moves.length ? [`${updates.length + moves.length} changed`] : []), ...(removed.size ? [`${removed.size} removed`] : [])];
+  // when nothing here changes it is only worth an entry if it says something new: another word from old Aven, or, asked for
+  // by the person, a later date
+  const note = Object.keys(old).length > 0 || (!older && o.revive && (known.saved === undefined || m.saved.to > known.saved.to));
   return {
+    note, mark: { ...(older ? { addsOnly: true } : { saved: m.saved }), ...(Object.keys(old).length ? { old, ...(o.revive ? {} : { auto: true }) } : {}) },
     ops: [
       ...added.map((record): Op => (here.has(record.id) ? { op: 'put', record, when: 'always', revive: true } : { op: 'put', record, when: 'absent' })),
       ...updates.map(({ r, set }): Op => ({ op: 'update', id: r.id, set })), ...moves,
       ...[...removed.keys()].map((id): Op => ({ op: 'delete', id })),
     ],
-    old, added, toAdd: added.length, toUpdate: updates.length, toRemove: removed.size, already, deletedHere, said, summary: parts.join(', '), found: countKinds(incoming),
+    added, toAdd: added.length, toUpdate: updates.length + moves.length, toRemove: removed.size, already, deletedHere, said, summary: parts.join(', '), found: countKinds(incoming),
   };
 }
 
@@ -618,15 +674,15 @@ export async function runImport(e: Engine, report: Report, actionId = newId('i')
   try {
     const { records, actions } = await e.stored(), { now, tz } = e.moment();
     const d = decide(records, actions, mapped, { revive, now, tz });
-    if (!d.ops.length) return { status: 'noop', said: d.said };
+    if (!d.ops.length && !d.note) return { status: 'noop', said: d.said };
     // the import that runs by itself keeps at most one copy a day, for the same reason
-    if (revive || !actions.some((a) => a.type === 'import.oldAven' && !a.undoneBy && now - a.at < 86_400_000)) await e.snapshot('before importing from old Aven');
+    if (d.ops.length && (revive || !actions.some((a) => a.type === 'import.oldAven' && !a.undoneBy && now - a.at < 86_400_000))) await e.snapshot('before importing from old Aven');
   } catch (err) { return { status: 'failed', error: asEngineError(err) }; }
   let d: Decision | undefined;
   const r = await e.commit({
     id: actionId, type: 'import.oldAven', label: 'Imported from old Aven', source: 'import', ops: [],
     opsFrom: (stored, actions) => (d = decide(stored, actions, mapped, { revive, ...e.moment() })).ops,
-    mark: () => ({ label: `Imported from old Aven: ${d!.summary}`, asOf: mapped.asOf, ...(Object.keys(d!.old).length ? { old: d!.old } : {}) }),
+    mark: () => ({ label: `Imported from old Aven: ${d!.summary || 'nothing new'}`, note: d!.note, ...d!.mark }),
   });
   return d ? { ...r, said: d.said } : r;
 }

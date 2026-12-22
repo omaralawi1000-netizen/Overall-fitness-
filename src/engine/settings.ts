@@ -120,14 +120,15 @@ const DATED = ['food', 'water', 'bodyweight', 'measurement', 'activity', 'dayNot
  * A later or earlier day start moves "today". What happened between midnight and the two starts goes with it, so tonight's
  * meals and workout stay on the screen they were on, and nothing is left dated in the future. Everything older keeps its
  * day; a record that had none gets the one it was shown on. Nothing is added or removed, only `day` is written.
+ * `stay`: records that already have the day the new start gives them (they came in with it).
  */
-export function dayMoves(records: AnyRecord[], o: { now: number; tz: string; from: number; to: number }): Op[] {
+export function dayMoves(records: AnyRecord[], o: { now: number; tz: string; from: number; to: number; stay?: (id: string) => boolean }): Op[] {
   const today = dayKeyAt(o.now, o.tz, o.from), next = dayKeyAt(o.now, o.tz, o.to);
   const live = records.filter((r) => !r.deleted && DATED.includes(r.kind));
   // a workout happens when it starts, however long before that it was made
   const when = (r: AnyRecord) => (r.kind === 'session' ? r.startedAt ?? r.at : r.at);
   const dayOf = (r: AnyRecord) => r.day ?? dayKeyAt(when(r), r.tz, o.from);
-  const tonight = (r: AnyRecord) => today !== next && dayOf(r) === today &&
+  const tonight = (r: AnyRecord) => today !== next && !o.stay?.(r.id) && dayOf(r) === today &&
     dayKeyAt(when(r), r.tz, o.from) === today && dayKeyAt(when(r), r.tz, o.to) === next;
   const moved = new Set<string>();
   const foods = live.filter((r): r is FoodLog => r.kind === 'food');
@@ -149,6 +150,7 @@ export function dayMoves(records: AnyRecord[], o: { now: number; tz: string; fro
   }
   return live.flatMap((r): Op[] => {
     const day = moved.has(r.id) ? next : dayOf(r);
+    if (o.stay?.(r.id)) return [];
     return day === r.day ? [] : [{ op: 'update', id: r.id, set: { day } }];
   });
 }

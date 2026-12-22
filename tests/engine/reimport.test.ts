@@ -8,37 +8,15 @@ import { exportBackup, parseBackup, previewRestore, restore } from '../../src/en
 import { bringIn, readBackupFile, undoBringIn } from '../../src/engine/backupFile';
 import { Engine } from '../../src/engine/engine';
 import { dryRun, mapOld, runImport } from '../../src/engine/importOld';
-import type { AnyRecord, Plan, Routine, Settings } from '../../src/engine/model';
+import type { AnyRecord } from '../../src/engine/model';
 import type { NewRecord } from '../../src/engine/plan';
 import { changeSetting } from '../../src/engine/settings';
 import { clock, diskFull, fresh, TZ, water } from './helpers';
-import { oldData } from './fixtures/oldBackup';
+import { bring, contents, DAY1, DAY2, DAY3, edit, old, plan, push, settings, text, type Any } from './fixtures/bring';
 
 const open: Engine[] = [];
 afterEach(() => { open.splice(0).forEach((e) => e.close()); });
 async function eng(o: Parameters<typeof fresh>[0] = {}) { const f = await fresh(o); open.push(f.e); return f; }
-
-/* eslint-disable @typescript-eslint/no-explicit-any */
-type Any = any;
-const DAY1 = '2026-11-01T12:00:00.000Z', DAY2 = '2026-11-02T08:00:00.000Z', DAY3 = '2026-11-02T08:30:00.000Z';
-/** old Aven's data after he changed something there */
-const old = (change: (d: Any) => void = () => {}): Any => { const d = oldData(); change(d); return d; };
-const text = (d: Any, exportedAt: string | null = DAY1) => JSON.stringify({ app: 'aven', v: 1, ...(exportedAt ? { exportedAt } : {}), data: d });
-
-/** pick the file, read what it says, bring it in */
-async function bring(e: Engine, d: Any, exportedAt: string | null = DAY1) {
-  const plan = await readBackupFile(e, text(d, exportedAt), { now: e.moment().now, tz: TZ });
-  if (!plan.ok) throw new Error(plan.lines.join(' '));
-  const before = e.allRecords().length;
-  expect(e.allRecords()).toHaveLength(before);
-  const r = await bringIn(e, plan);
-  return { plan, r, said: plan.lines.join('\n') };
-}
-const plan = (e: Engine) => e.get<'plan'>('plan') as Plan;
-const settings = (e: Engine) => e.get<'settings'>('settings') as Settings;
-const push = (e: Engine) => e.get<'routine'>('old:routine:r1') as Routine;
-const edit = (e: Engine, id: string, set: Record<string, unknown>) => e.commit({ type: 'x', label: 'x', ops: [{ op: 'update', id, set }] });
-const contents = (rs: AnyRecord[]) => rs.map((r) => { const { rev: _r, updatedAt: _u, stamp: _s, ...x } = r; return x; }).sort((a, b) => (a.id < b.id ? -1 : 1));
 
 describe('a later file from old Aven brings the phone up to date', () => {
   it('changed targets, a new training day, a routine with more sets and a corrected food all come in', async () => {
@@ -93,7 +71,7 @@ describe('a later file from old Aven brings the phone up to date', () => {
     const m = mapOld(old(), { now: c.now(), tz: TZ });
     const early = m.records.map((x) => { const y = structuredClone(x) as Any; if (y.kind === 'settings') delete y.body; if (y.kind === 'activity') delete y.hcId; return y as AnyRecord; });
     await e.commit({ id: 'i00early0000001', type: 'import.oldAven', label: 'x', source: 'import', ops: early.map((record) => ({ op: 'put', record, when: 'absent' })) });
-    expect(e.actions()[0]).not.toHaveProperty('asOf');
+    expect(e.actions()[0]).not.toHaveProperty('saved');
     c.tick(86_400_000 * 3);
     await bring(e, old((d) => { d.settings.goals.kcal = 2400; d.schedule.weekly[5] = 'r1'; }), '2026-11-05T08:00:00.000Z');
     expect(settings(e)).toMatchObject({ targets: { kcal: 2400 }, body: { heightCm: 181 } });
@@ -436,7 +414,7 @@ describe('a backup restored onto a new phone', () => {
     const b = await eng({ c: clock(a.c.now() + 86_400_000) });
     await changeSetting(b.e, 'language', 'en'); await changeSetting(b.e, 'weightUnit', 'lb'); // touched while looking around
     await b.e.commit({ type: 'x', label: 'x', ops: [{ op: 'create', record: { id: 'plan', kind: 'plan', mode: 'weekly', weekly: { 0: null, 1: null, 2: null, 3: null, 4: null, 5: null, 6: null }, rotation: { order: [], pointer: 0, perWeek: 3 }, overrides: [], cleared: [], activities: {} } as NewRecord }] });
-    const p = previewRestore(b.e, file);
+    const p = previewRestore(b.e, file, await b.e.allActions());
     expect(p.newerOnPhone).toBe(0);
     expect(p.newerInFile).toBe(2);
     const r = await restore(b.e, file, 'merge');
@@ -594,11 +572,9 @@ describe('random histories in both apps', () => {
           if (s.do === 'importAndUndo' && r.action) {
             expect((await undoBringIn(e, r.action.id)).lines).toEqual(['Taken back.']);
             expect(contents(e.allRecords())).toEqual(all);
-          } else if (r.action) base = { ...w };
-          else if (KEYS.some((k) => base[k] !== w[k] && mine[k] !== w[k])) return; // a clash with nothing else to write isn't noted: it is said again
-          else base = { ...w };
+          } else base = { ...w };
         } else if (s.do === 'olderFile') {
-          if (!e.actions().some((a) => a.type === 'import.oldAven' && !a.undoneBy && a.asOf! > Date.parse(first.at))) continue;
+          if (!e.actions().some((a) => a.type === 'import.oldAven' && !a.undoneBy && !a.addsOnly && a.saved!.from > Date.parse(first.at))) continue;
           const mine = read(e);
           await bring(e, first.d, first.at);
           expect(read(e)).toEqual(mine); // everything in the first file has been here, so there is nothing it can add

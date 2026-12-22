@@ -144,7 +144,7 @@ async function onRestoreFile(f: File) {
   const p = await parseBackup(await f.text());
   if (!p.ok) { $('restore').innerHTML = `<p class="bad">${esc(p.detail)} Nothing was changed.</p>`; return; }
   pendingRestore = p.backup;
-  const v = previewRestore(e, p.backup);
+  const v = previewRestore(e, p.backup, await e.allActions());
   $('restore').innerHTML = `<p>Found ${esc(v.summary)} (saved ${esc(v.exportedAt.slice(0, 16).replace('T', ' '))}).</p>
     <p class="muted">Compared with this phone: ${v.newHere} new, ${v.same} the same, ${v.newerInFile} newer in the file, ${v.newerOnPhone} newer on the phone, ${v.deletedOnPhone} deleted on the phone, ${v.onlyOnPhone} only on the phone.</p>
     <div class="row"><button data-r="merge">Merge (keep newer, keep deletes)</button><button data-r="replace">Replace (phone = file)</button><button data-r="cancel">Cancel</button></div>`;
@@ -161,8 +161,8 @@ async function onRestore(mode: 'merge' | 'replace' | 'cancel') {
 // ── import from old Aven ──────────────────────────────────
 
 let pendingImport: Report | null = null;
-async function showReport(data: unknown, asOf: number | undefined, photos = 0, chat = 0) {
-  const m = mapOld(data, { now: Date.now(), tz: deviceTz(), asOf, photos, chat });
+async function showReport(data: unknown, o: { asOf?: number; local?: boolean; photos?: number; chat?: number }) {
+  const m = mapOld(data, { now: Date.now(), tz: deviceTz(), ...o });
   const r = await dryRun(e, m, { revive: true });
   pendingImport = r;
   $('import').innerHTML = `<p><b>Dry run (nothing written yet).</b> Old Aven holds ${esc(r.summary)}.</p>
@@ -174,12 +174,12 @@ async function showReport(data: unknown, asOf: number | undefined, photos = 0, c
 async function onImportLocal() {
   const data = readOldLocal();
   if (!data) { $('import').innerHTML = '<p class="bad">No old Aven data found on this phone in this browser.</p>'; return; }
-  await showReport(data, Date.now());
+  await showReport(data, { local: true });
 }
 async function onImportFile(f: File) {
   const r = readOldBackup(await f.text());
   if (!r.ok) { $('import').innerHTML = `<p class="bad">${esc(r.detail)} Nothing was changed.</p>`; return; }
-  await showReport(r.data, r.asOf, r.photos, r.chat);
+  await showReport(r.data, r);
 }
 async function onImport(go: boolean) {
   const r = pendingImport;
