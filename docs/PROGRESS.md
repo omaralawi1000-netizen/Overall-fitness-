@@ -49,6 +49,10 @@
   - The Weekly review's "1 of 2 planned done" stood under Workouts but counts sports too; it has its own line now.
 - 22 Dec, 21:34 UTC (`0a8651e`): 27 of 28 on the emulator, every fix seen on the pictures. The one was the test itself, looking for "Wrestling is
   still on today" at the start of a line that begins with the sets.
+- 22 Dec, lock-screen steps on the OnePlus (`3d8f892`): 5, 6, 7, 10 and 17 done, no set lost or doubled. One drawing fault: Done in the shade and
+  the same set's tick in Aven right after left its circle empty, though the set was saved. The tap was about the set as drawn before the
+  shade's Done, the circle had already filled, so the press emptied it. `Check.tsx` now draws from the same moment as the tap and compares
+  itself with the data after every press. Not seen on a phone yet: repeat step 6 with the next build.
 - Left alone: lists showing through the bottom bar and the Add food bar. That is look; the new designs replace it.
 - Next: the lock-screen steps, his voice and the restart, in one sitting with him, on the build the OnePlus has now. Nothing goes to main.
 
