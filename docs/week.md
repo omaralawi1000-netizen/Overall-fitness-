@@ -40,7 +40,7 @@ Code: `src/engine/week.ts` (the week), `week-words.ts` (what a change will do, a
   goes along with its session.
 - A guest that leaves a day gives it back as it was: a workout skipped there stays skipped.
 - What is done or under way never moves. A date that has the same workout, or the same sport at the same time, by hand is
-  never given a second one by a weekly move: that week stays as it was.
+  never given a second one by a weekly move: that week stays whole as it was. A week moves whole or not at all.
 - A time set for one date goes along when that sport changes weekday.
 - A workout the Coach made for one day can't be every week (`missing`): copy it first, then it is a routine.
 
