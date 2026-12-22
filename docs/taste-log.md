@@ -75,7 +75,14 @@ Asked whether design threads should keep using it, Omar said: "No, delete that."
 
 ## Entries
 
-### 22 Dec 2026, 23:48: the gym floor at eye height, with machines and dead hangs (still pictures): NO VERDICT YET
+### 22 Dec 2026, 23:59: the gym floor smaller, every number once (still picture): NO VERDICT YET
+**His words on the four pictures below (23:53): "I freaking meant upright because barber roll is upright, bro. That's the only thing. And how do you see this? Is this like extra clutter? ... I understand that I mainly have this for aesthetics. Like, no one needs, this to look at. Oh my god."** (23:54): "I just said that it's mostly clutter. I understand that ... It is mostly clutter ... But it still looks fine. Should we not have something in there, or should we have?" (23:56): "Pretty sure I also made something like that. In another chat artifact, just in another style. And you know the text, the 65 and what do you think we should do right now?"
+- Reading: one sentence about which way the bar points was turned into a whole new view; too much. The equipment is there for the look, and that is fine, but it may not repeat what is below it.
+- Picture: `aven2/workout-floor-2026-12-22/eye-view-2026-12-22/5-numbers-once.jpg`. The floor is a strip on top (240 of 892), no numbers painted on it; weight and reps are big once, in the row where you change them; three next exercises fit. In the break the floor opens to the whole screen with the time.
+- The older one he means is probably "Plate" (2 Nov, https://claude.ai/artifact/7GPxZ7wunE9Hu1AtfhWzb8, a guess): bar on top, weight only in the controls.
+- Rule: a number is big once, in the place where you change it.
+
+### 22 Dec 2026, 23:48: the gym floor at eye height, with machines and dead hangs (still pictures): "MOSTLY CLUTTER ... BUT IT STILL LOOKS FINE"
 **His words (23:06): "the gym can look so much better also. Like the it can be a little more creative and look much better with the timer and I mean it looks very good actually."** (23:17): "how would you do it with every weight? Because there's a thousands of exercises... what's the best quality, but it doesn't take like you know a month or something." **(23:20): "what about dead hangs and everything, where you could have a timer? ... if I wanna, do exercises for, for wrestling, I just ask the coach ... barbell should face the vertical, not horizontal like it is right now. But should we redesign it so weight machines can also be there? Or should we ... make it move into another area from the weight stack machines ... chest press or something. Do you have a better idea ... Damn, this is hard."**
 Four pictures, README and source: `aven2/workout-floor-2026-12-22/eye-view-2026-12-22/` in the shared folder. Claude's design on his idea.
 - **The bar upright, his idea:** you stand at its end at eye height, so the plates face you and can be read. Claude recommends it. GPT Astra, blind in both orders, picked whichever came first: a tie.
