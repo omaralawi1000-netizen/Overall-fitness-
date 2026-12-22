@@ -75,6 +75,21 @@ Asked whether design threads should keep using it, Omar said: "No, delete that."
 
 ## Entries
 
+### 22 Dec 2026: the workout, "the grip", version 2 (moving sketch): SENT 13:10, NO VERDICT YET
+Page: https://claude.ai/artifact/Csg3nbWQDrQs4vvBrstmmT ("Aven workout 2"). Source, tools and film strips: `aven2/workout-grip-v2-2026-12-22/` in the shared folder. A test build that runs through every movement by itself and measures it: `aven2/workout-grip-v2-test/`.
+Everything below is Claude's reading of his verdict on version 1, not his words.
+- **One camera shot instead of screens.** Start: the loaded barbell drops onto the water in front of the home's 65, rings run out, and you go down into the grip. Done: you are thrown back out, the exact bar you loaded lands, and the rest time rises behind the mountain. The end of the rest walks you back in.
+- **Part of the app:** the same place, the same standing number and the same bar at the bottom as the home. While a workout runs, the lift stays lying on the water at home.
+- **Six real things:** barbell, pull-up bar, machine handle, dumbbells, cable rope and a timed hang, each lit by the place it stands in.
+- **Tired thumbs:** two wide controls (kg, reps) with a big minus and plus; hold to go faster. Rolling the steel still works.
+- **A new best:** a ring of real light runs out over the water and the rest time rises in gold.
+- **Finish:** one short step to your best lift of the day, its number in gold, then you fly home with it.
+- **One beat:** the button, the words and the number change at the same moment.
+
+Scores (GPT Astra, high, strict prompt): 8.3, then 8.2 from two fresh judges. Then old and new side by side for a judge that didn't know which was which: **new 8.7, old 8.5**; motion 8.8 against 8.3; use with tired hands 8.8 against 8.1. It preferred the old, quieter start (by 1) and finish (by 2). After that the finish became one short step, and Done now waits until the number is up; not scored again. About $0.70.
+What holds it back: under his 9; never run on a real phone, so smoothness, blur and touch are unknown.
+Learned: a control that changes before the big number does makes the whole screen feel loose; a walk past every lift at the finish is a parade, one step says the same; judge old against new blind, since scores from different prompts can't be compared.
+
 ### 22 Dec 2026: the workout, "the grip", version 1 (moving sketch): RIGHT DIRECTION, NOT THERE YET
 Page: https://claude.ai/artifact/QRLtyd5MWaqJoCTCisFVrD. Source and tools: `aven2/workout-grip-2026-12-22/` in the shared folder.
 **Verdict (Omar, 22 Dec 02:14): "Good upgrade. The workout screen can be much better. The animations can be so much better, and the overall thing can be so much better. Work on it. Keep working on it until you have achieved so many things. This is a step in the right direction, But the workout part still needs to be a part of the app. It's actually a very good way you've done it, also with the animations, But the animations still need some work. They need to be exceptional. ... The workout screen needs a little more... you know what I mean? But it still needs to feel like a part of the app."**
