@@ -87,6 +87,7 @@ Page: https://claude.ai/artifact/BRNn5sEaVF7Q9ThFcCtiQy ("Aven, you and your wee
 
 Scores (GPT Astra, high, strict prompt): 7.9, 8.0, 8.0. Beside the home he loves, for a judge that wasn't told which one he loves: **home 9.1, this 8.3**. design-judge about 8.2, motion-judge 6.1, both before the fixes. After the last score two of its faults were fixed (the word "goal" over the far number, Monday's number rising at once). Claude: 8.4. About $1.20.
 What holds it back: under his 9; never on a real phone, so smoothness, blur and touch are unknown; settings is calm but the least special part; planning 40 g of protein gets nearly as big a moment as reaching a goal.
+Not in the sketch, needed in the build (from the app map, PR 186): Food's "Your daily numbers" opens Daily targets inside Settings directly, and × goes back to Food. Each week page also opens its own details for that same week (sessions, protein, sleep, weight). Proposed: a tap on the sentence opens them, since a tap on the number already shows the weeks before.
 Learned: something that isn't planned yet shouldn't be on the page; making it appear is the reward. A second number on the screen needs its name. A rough week reads kinder with what it costs than with comfort. The same strict prompt always finds eight more faults and barely moves; a side by side with something he loves says more.
 
 ### 22 Dec 2026: the workout, "the grip", version 2 (moving sketch): SENT 13:10, NO VERDICT YET
