@@ -79,6 +79,7 @@ Lives in the project's shared folder under `aven2/`. Not in git.
 - `aven2/motion-library/`: the motion library's clips, frame sheets and per-source notes (`_brief.md` explains them). Phone page: https://claude.ai/artifact/5qeq9tDy2qe2fmJsyWVNHg
 - `aven2/design-inspiration-2026-11-02/`: 33 design stills with `notes.md`.
 - `aven2/home-rises-LOVED-2026-12-22/`: **the home sketch he loves, frozen. Never change it.** Page, sources, tools; rules taken from it in `docs/DESIGN.md` section 0.
+- `aven2/home-rises-2026-12-22/`: "Aven home 2", the loved home with the earlier numbers, the travelling weight and all 13 places; waits for his verdict. Page, sources (`edit2.py`, `edit3.py`, `patches.py`, `gen.py`), touch tests, frames. Entry in `taste-log.md`.
 - `aven2/home-rises-2026-12-21/`: the moving home sketch "your day rises and sets": the page, its sources, test tools and GPT's reviews. Entry in `taste-log.md`.
 - `aven2/research/aven2-tech-scan.html`: the tech scan as a page.
 - `aven2/2026-11-01-blank-page.md` and `aven2/2026-11-01-best-six.md`: the blank-page ideas and the best six.

@@ -6,6 +6,8 @@ can do that, but fucking good work." It is the first home look he loves. So: kee
 What he saw is a sketch in a browser; it goes into the app only after his yes to a build on his phone.
 - The page: https://claude.ai/artifact/RJukdxnd4ptUntokHuyULk. The exact version, frozen, with its source:
   `aven2/home-rises-LOVED-2026-12-22/` in the shared folder (never change it).
+- A better version waits for his verdict (22 Dec 02:24, `taste-log.md`): https://claude.ai/artifact/MoHKox8eXubaBXmPLxoMRu.
+  Until he says yes, section 0 describes the loved version only.
 - **Section 0 is the look he loved, with the values read out of its code. Where an older section says something else,
   section 0 wins** (sections 1 to 14 come from the December plan and were never approved as a look; their logic for
   which story shows, section 9.3, still holds).

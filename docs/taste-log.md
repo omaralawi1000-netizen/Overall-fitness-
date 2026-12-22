@@ -75,6 +75,13 @@ Asked whether design threads should keep using it, Omar said: "No, delete that."
 
 ## Entries
 
+### 22 Dec 2026, 02:24: "Aven home 2", the loved home made better: SENT, NO VERDICT YET
+Asked (00:59): "You can also brainstorm with codecs and anti-gravity and view itself at extra high... Like truly something unbelievable." Then (01:28): "I want it to be at least a 9 out of 10... use logic and make sense of it... good user experience. And it of course has to look very, very beautiful. no clutter, But still very good."
+What changed (all picked by Claude and GPT, none by him): at rest nothing. Tap the number or pull the water down and the last three numbers rise out of it, each with its date. On Finish the lifted weight stays while the haze changes the place. All 13 places. The full opening plays once a day.
+Scores: GPT 9.1, then 9.2 after fixes (the loved version 7.5). Design judge 8.3 and motion judge 7.5, both before the fixes and not run again. Claude 9. Weakness: never on a real phone.
+What the judges cost us and taught: five earlier numbers became three (the far two were decoration); a number must never change into another measure when he asks about it; a date belongs on top of its number, never where the screen can cut it.
+Page (private): https://claude.ai/artifact/MoHKox8eXubaBXmPLxoMRu. Files: shared folder `aven2/home-rises-2026-12-22/`.
+
 ### 21 to 22 Dec 2026: the home, "your day rises and sets" (moving sketch): HE LOVES IT
 Asked (Omar, 21 Dec): "No, man. I think there's many of the designs I approved, but we can make it much better with this new model." Then: "Remember to make it as beautiful as you can. So it's fucking amazing." And on the look: it should not be Apple inspired, "but should be take all the good things from all the good".
 Kept from what he picked or liked: the live Places wallpaper, the number behind the land, light glass by day and smoked glass after dusk, tab bar with buttons, a short line top left, one pill with one thing to do.
