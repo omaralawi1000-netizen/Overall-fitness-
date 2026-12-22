@@ -315,7 +315,7 @@ const withoutClaims = (say: string, did: Proposal['name'][]): string =>
     .filter(Boolean).join('\n\n').trim();
 
 /** a total counted as if the change had happened: "Så er det 4: ca. 400 kcal", "You have 2,200 kcal left", "That brings you to 750 ml" */
-const TALLY = /(?<!\p{L})(?:total|left|remaining|brings|makes|altogether|in all|so far|now|you(?:['’]re| are) at|tilbage|i alt|samlet|så er det|det giver|giver det|nu|hidtil|indtil nu|du er på)(?!\p{L})/iu;
+const TALLY = /(?<!\p{L})(?:total|left|remaining|leaves|leaving|still need|brings|makes|altogether|in all|so far|now|you(?:['’]re| are) at|tilbage|mangler|i alt|samlet|så er det|det giver|giver det|nu|hidtil|indtil nu|du er på)(?!\p{L})/iu;
 const withoutTally = (say: string): string =>
   say.split(/\n+/).map((line) => sentencesOf(line).filter((x) => !(TALLY.test(x) && /\d/u.test(x))).join(' ').trim()).filter(Boolean).join('\n\n');
 

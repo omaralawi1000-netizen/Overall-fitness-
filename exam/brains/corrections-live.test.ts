@@ -21,7 +21,7 @@ import { Ledger } from '../providers';
 import { askCoach } from '../v2/ask-coach';
 
 const TZ = 'Europe/Copenhagen', START = Date.parse('2026-11-02T18:00:00+01:00'), DAY = '2026-11-02';
-interface Log { water: number[]; kg: number[]; food: { name: string; amount: number; unit: string }[]; min: (number | undefined)[]; notes: string[]; /** protein left today by the app's own sum, and the Coach's last words */ left?: number; words: string }
+interface Log { water: number[]; kg: number[]; food: { name: string; amount: number; unit: string }[]; min: (number | undefined)[]; notes: string[]; /** protein left today by the app's own sum, the Coach's last words as shown, and as the model wrote them */ left?: number; words: string; raw: string }
 /** `ok` reads the log afterwards. With `button`, the right change on a button counts too: he taps it. */
 interface Case { id: string; lang?: 'da'; hand?: NewRecord[]; say: string[]; ok: (l: Log) => boolean; button?: RegExp }
 
@@ -62,7 +62,7 @@ const ALL: Case[] = [
   // what is left of today, asked in the same breath as the change (recount.ts)
   { id: 'left-fixed', say: ['I ate one portion of moussaka', 'I weighed it now, it was only 150 g. how much protein do I have left today?'], ok: (l) => only(l, /moussaka/i, 150, 'g') && saysLeft(l) },
   { id: 'left-by-hand', hand: [PANCAKES], say: ['the pancakes were 150 g, not 200, so what protein do I still need today?'], ok: (l) => l.food[0].amount === 150 && saysLeft(l) },
-  { id: 'left-added-da', lang: 'da', hand: [PANCAKES], say: ['jeg spiste 200 g kyllingebryst til frokost, hvor meget protein mangler jeg i dag?'], ok: (l) => l.food.length === 2 && saysLeft(l) },
+  { id: 'left-added-da', lang: 'da', hand: [PANCAKES], say: ['jeg spiste 200 g kyllingebryst til frokost, hvor meget protein mangler jeg i dag?'], ok: (l) => l.food.length === 2 && saysLeft(l) && numbersIn(l.raw).every((n) => numbersIn(l.words).includes(n)) },
 ];
 
 it('a correction changes the entry it is about', async () => {
@@ -104,7 +104,7 @@ it('a correction changes the entry it is about', async () => {
     }
     const left = buildFacts(e.allRecords(), { now, tz: TZ }).today.left.find((f) => f.id === 'today.proteinLeft')?.value;
     const log: Log = {
-      words, ...(left === undefined ? {} : { left }),
+      words, raw, ...(left === undefined ? {} : { left }),
       water: e.all('water').map((w) => w.ml), kg: e.all('bodyweight').map((w) => w.kg),
       food: e.all('food').map((f) => ({ name: f.name, amount: f.portion.amount, unit: f.portion.unit })),
       notes: e.all('memory').map((m) => m.text),

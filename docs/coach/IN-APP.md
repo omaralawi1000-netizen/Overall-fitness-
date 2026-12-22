@@ -265,8 +265,11 @@ tool, `look_back` (`src/coach/look-back.ts`), and judges per question whether to
   days, and a second look at today, or the same look again, ends the looking (nine slow messages: 78 s to 34 s).
 - **What is left of today after a change** (`src/coach/recount.ts`): the model writes its words and the change in one go, so
   its facts are from before the change. In one of those runs it said "145 g of protein left" after a correction that made it
-  160. Now the app counts again from the saved entries and replaces a total or "left" figure that no longer fits (food, water
-  and targets; Danish and English). A plan, a what-if or another day stays as written.
+  160. Now the app counts again from the saved entries and replaces that old count, said as today's total or what is left (food,
+  water and targets; Danish and English). Only the old count: the first version checked every figure, and the live run caught
+  it changing the right number in a what-if ("Var de 200 g rå, … så mangler du ca. 84 g") to today's.
+- **A correction that goes on to ask** ("it was only 150 g. How much protein is left?") is done at once; the question takes
+  nothing back (`statement` in `corrections.ts`). "Is that right?" still gives a button.
 - **Seen in those runs, still there:** "put them in" and "note it down" give a button instead of doing it (`asksFor`); the
   estimate for "3 pork dumplings" moves between 120 and 360 kcal from one time to the next.
 - **GPT Astra** read the code twice (24 findings, both times 4 of 10); the real ones are fixed, except two left on purpose: a note he wrote on

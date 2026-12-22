@@ -34,6 +34,12 @@ async function corrected(words: string, lang: 'en' | 'da' = 'en') {
 }
 
 describe('after a correction', () => {
+  it('a what-if in Danish keeps its own sum (live, 22 Dec)', async () => {
+    const said = 'Så mangler du cirka 160 g protein i dag. Var de 150 g vægt som rå, er det nærmere 6 g protein, og så mangler du ca. 164 g.';
+    expect(await corrected(said, 'da')).toContain(said);
+    const only = 'Var de 150 g vægt som rå, er det nærmere 6 g protein, og så mangler du ca. 164 g.';
+    expect(await corrected(only, 'da')).toContain(only);
+  });
   it.each([
     ['You have around 145 g of protein left today.', 'You have around 160 g of protein left today.'],
     ['You have 145 g protein to go, so make dinner a big one.', 'You have 160 g protein to go'],
@@ -44,8 +50,6 @@ describe('after a correction', () => {
     ["You're at 500 kcal so far.", "You're at 200 kcal so far."],
     ['That brings you to 25 g protein.', 'brings you to 10 g protein.'],
     ['You have 145 g of protein left for dinner and a snack.', 'You have 160 g of protein left for dinner and a snack.'],
-    // its own sum, but a wrong one
-    ['You have 135 g of protein left.', 'You have 160 g of protein left.'],
   ])('%s', async (said, shown) => expect(await corrected(said)).toContain(shown));
   it.each([
     ['Du har cirka 145 g protein tilbage i dag.', 'Du har cirka 160 g protein tilbage i dag.'],
@@ -53,7 +57,9 @@ describe('after a correction', () => {
     ['Du har 2.000 kcal tilbage.', 'Du har 2.300 kcal tilbage.'],
   ])('%s', async (said, shown) => expect(await corrected(said, 'da')).toContain(shown));
   it.each([
-    'You have 160 g of protein left today.', 'You have about 2,310 kcal left.', 'Aim for 40 g of protein at dinner.',
+    'You have 160 g of protein left today.', 'It was 145 g of protein left, now you have 160 g of protein left.',
+    // another figure is the model's own case, not the old count (live, 22 Dec)
+    'You have 100 g of protein left.', 'You have 160 g protein left. Was it the big plate? Then you have 145 g protein left.', 'You have about 2,310 kcal left.', 'Aim for 40 g of protein at dinner.',
     'Your target is 170 g protein a day.', 'If you eat 60 g at dinner, you would have 100 g protein left.', 'Yesterday you were 145 g protein short.',
     'You still need 50 g protein at dinner.', 'Have 30 g protein to go with your rice.',
     'You have 45 minutes left before training.', 'A 145 g chicken breast covers a lot of it.',
@@ -69,8 +75,9 @@ it('a food, a glass and a new target count as well', async () => {
 });
 it('nothing left: the sentence goes, the rest stays', async () => {
   const p = await person();
-  const feast: Do = { how: 'do', name: 'log_food', food: 'moussaka', amount: 2000, unit: 'g', kcal: 2700, protein: 180 };
-  const text = await p.tell('I ate 2000 g moussaka', 'Big one. You have 100 kcal left. Sleep well tonight.', [feast]);
+  const feast: Do = { how: 'do', name: 'log_food', food: 'blinis', amount: 40, unit: 'piece', kcal: 2700, protein: 180 };
+  await p.tell('I ate 375 g moussaka', 'Good.', [moussaka]);
+  const text = await p.tell('I ate 40 blinis', 'Big one. You have 2,000 kcal left. Sleep well tonight.', [feast]);
   expect(text).toMatch(/Big one\. Sleep well tonight\./);
   expect(text).not.toMatch(/left/);
 });

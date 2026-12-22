@@ -1,8 +1,9 @@
 /**
  * What is left of today, after the change the answer makes. The model writes its words and the change in one go, so its FACTS
  * are from before the change: on 22 Dec it set a moussaka from 25 g protein to 10 and said "around 145 g of protein left"
- * (it was 160). The app has the entries, so the app does the sum: a figure given as today's total or what is left that no
- * longer fits is replaced. Everything else in the answer stays as it was.
+ * (it was 160). The app has the entries, so the app does the sum. Only that slip is mended: the count from before the change,
+ * said as today's total or what is left. Any other figure stays: checked against today's count, "Var de 200 g rå, … så mangler
+ * du ca. 84 g" (right, for its own case) became today's 68 in a live run the same day.
  */
 import type { TargetKey } from './actions';
 import type { FactSheet } from './facts';
@@ -25,9 +26,6 @@ const TOTAL_BEFORE = new RegExp(`(?<!\\p{L})(?:(?:you(?:['’]re| are)|(?:brings
 /** another day, a plan or a what-if: not what is left now. "After that change" is now. */
 const NOT_NOW = /(?<!\p{L})(?:if|would|could|you['’]d|yesterday|tomorrow|(?:this|last|next|per|a|each|every) (?:week|day|meal)|(?:after|before) (?:your |the |a )?(?:breakfast|lunch|dinner|training|practice|workout|snack)|hvis|ville|kunne|i går|i morgen|om (?:dagen|ugen)|denne uge|sidste uge|pr\.? (?:dag|måltid)|(?:efter|før|inden) (?:morgenmad\p{L}*|frokost\p{L}*|aftensmad\p{L}*|træning\p{L}*))(?!\p{L})/iu;
 
-/** a part of the day: "you still need 40 g at dinner" is his plan, so there only the old figure itself is replaced */
-const MEAL = /(?<!\p{L})(?:breakfast|lunch|dinner|snack|meal|morgenmad|frokost|aftensmad|mellemmåltid|måltid)/iu;
-
 interface Count { total?: number; left?: number; target?: number }
 function countsOf(s: FactSheet): Record<TargetKey, Count> {
   return Object.fromEntries(KEYS.map((k) => {
@@ -36,43 +34,47 @@ function countsOf(s: FactSheet): Record<TargetKey, Count> {
     return [k, { target, total, left: target !== undefined && total !== undefined ? target - total : undefined }];
   })) as Record<TargetKey, Count>;
 }
-/** close enough to be the same figure said the way people say it ("about 1,200" for 1,186) */
-const near = (n: number, real: number, k: TargetKey) => Math.abs(n - real) <= (k === 'kcal' || k === 'waterMl' ? 25 : 2.5);
+/** the same figure, said the way people say it: 1,186 as "about 1,200", 143 as "about 145" */
+const is = (n: number, real: number) => n === Math.round(real) || [5, 10, 50, 100].some((step) => real >= step * 10 && n === Math.round(real / step) * step);
 
-export function recountToday(text: string, before: FactSheet, after: FactSheet, lang: 'en' | 'da'): string {
-  const was = countsOf(before), is = countsOf(after);
-  const moved = KEYS.filter((k) => was[k].total !== is[k].total || was[k].target !== is[k].target);
-  if (!moved.length) return text;
-  let out = text;
-  for (const s of sentencesOf(text)) {
-    const fixed = recountSentence(s, was, is, moved, lang);
-    if (fixed !== s) out = out.replace(s, () => fixed);
-  }
-  return out.replace(/[ \t]{2,}/g, ' ').replace(/\n{3,}/g, '\n\n').trim();
-}
-
-function recountSentence(s: string, was: Record<TargetKey, Count>, is: Record<TargetKey, Count>, moved: TargetKey[], lang: 'en' | 'da'): string {
-  if (NOT_NOW.test(s)) return s;
+interface Figure { at: number; digits: string; n: number; key: TargetKey; kind: 'left' | 'total' }
+/** the amounts a sentence gives as today's total or as what is left of today */
+function figuresIn(s: string): Figure[] {
   const named = KEYS.filter((k) => new RegExp(`(?<!\\p{L})(?:${NUTRIENT[k]})(?!\\p{L})`, 'iu').test(s));
   const found = [...s.matchAll(AMOUNT)].map((m) => ({ at: m.index, end: m.index + m[0].length, digits: m[1], unit: m[2].toLowerCase(), nutrient: m[3] }));
-  let out = '', from = 0;
+  const out: Figure[] = [];
   for (let i = 0; i < found.length;) {
     let last = i;
     while (last + 1 < found.length && JOIN.test(s.slice(found[last].end, found[last + 1].at))) last++;
     const pre = s.slice(i ? found[i - 1].end : 0, found[i].at), post = s.slice(found[last].end, found[last + 1]?.at);
     const kind = LEFT_AFTER.test(post) || LEFT_BEFORE.test(pre) ? 'left' : TOTAL_AFTER.test(post) || TOTAL_BEFORE.test(pre) ? 'total' : undefined;
-    for (const f of found.slice(i, last + 1)) {
-      const key = /^(?:kcal|cal|kal)/.test(f.unit) ? 'kcal' : f.unit === 'ml' ? 'waterMl'
-        : f.nutrient ? KEYS.find((k) => new RegExp(`^(?:${NUTRIENT[k]})$`, 'iu').test(f.nutrient)) : named.length === 1 ? named[0] : undefined;
-      if (!kind || !key || !moved.includes(key)) continue;
-      const real = is[key][kind], old = was[key][kind], n = numbersIn(f.digits)[0];
-      if (real === undefined || n === real || (kind === 'total' && n === is[key].target) || (n !== old && (near(n, real, key) || MEAL.test(s)))) continue;
-      // nothing left, or over it: the sentence was about an amount that isn't there
-      if (real <= 0) return '';
-      out += s.slice(from, f.at) + Math.round(real).toLocaleString(lang === 'da' ? 'da-DK' : 'en-GB');
-      from = f.at + f.digits.length;
+    for (const { at, digits, unit, nutrient } of found.slice(i, last + 1)) {
+      const key = /^(?:kcal|cal|kal)/.test(unit) ? 'kcal' : unit === 'ml' ? 'waterMl'
+        : nutrient ? KEYS.find((k) => new RegExp(`^(?:${NUTRIENT[k]})$`, 'iu').test(nutrient)) : named.length === 1 ? named[0] : undefined;
+      if (kind && key) out.push({ at, digits, n: numbersIn(digits)[0], key, kind });
     }
     i = last + 1;
   }
-  return out + s.slice(from);
+  return out;
+}
+
+export function recountToday(text: string, before: FactSheet, after: FactSheet, lang: 'en' | 'da'): string {
+  const was = countsOf(before), now = countsOf(after);
+  const sentences = sentencesOf(text).map((s) => ({ s, figures: figuresIn(s) }));
+  // an answer that has the new count somewhere did its own sum: "it was 145 g left, now 160"
+  const knows = (key: TargetKey, kind: Figure['kind']) => sentences.some(({ figures }) => figures.some((f) => f.key === key && f.kind === kind && is(f.n, now[key][kind] ?? NaN)));
+  let out = text;
+  for (const { s, figures } of sentences) {
+    if (NOT_NOW.test(s)) continue;
+    const stale = figures.filter(({ n, key, kind }) => {
+      const old = was[key][kind], real = now[key][kind];
+      return old !== undefined && real !== undefined && old !== real && n !== now[key].target && is(n, old) && !is(n, real) && !knows(key, kind);
+    });
+    if (!stale.length) continue;
+    // nothing left, or over it: the sentence was about an amount that isn't there
+    const fixed = stale.some((f) => now[f.key][f.kind]! <= 0) ? '' : stale.reduceRight((t, f) =>
+      t.slice(0, f.at) + Math.round(now[f.key][f.kind]!).toLocaleString(lang === 'da' ? 'da-DK' : 'en-GB') + t.slice(f.at + f.digits.length), s);
+    out = out.replace(s, () => fixed);
+  }
+  return out === text ? text : out.replace(/[ \t]{2,}/g, ' ').replace(/\n{3,}/g, '\n\n').trim();
 }

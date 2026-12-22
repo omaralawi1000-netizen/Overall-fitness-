@@ -234,6 +234,13 @@ const changes = (p: Proposal): string | undefined => p.name === 'fix_log' ? p.en
 
 /** he tells the app something: not a question, not a what-if, not a "don't" */
 const told = (text: string) => !/\?/u.test(text) && !ADVICE.test(text) && !saysNotTo(text) && !MINUS.test(text);
+/** "it was only 150 g. How much protein is left?" states the change and then asks: the question takes nothing back. Only one
+ * that starts with what or how much does: "it was 150 g. Is that right?" is still in doubt. */
+const ASKS_ON = /^(?:(?:so|and|then|now|ok|så|og|nu)[ ,]+)*(?:how (?:much|many)|what(?! if)|hvor (?:meget|mange)|hvad(?! hvis| nu hvis))(?!\p{L})[^?]*\?$/iu;
+const statement = (text: string): string => {
+  const parts = text.trim().split(/(?<=[.!?])\s+|\n+/u), kept = parts.filter((x) => !ASKS_ON.test(x));
+  return kept.length ? kept.join(' ') : text;
+};
 /** words about something already logged: "it was only 150 g", "the water I logged was really 250", "ret vandet til 250" */
 const ABOUT_OLD = new RegExp(String.raw`(?<![\p{L}\p{N}])(?:was|were|logged|really|actually|only|should|change|set|update|fix|correct|make|wrong|not|no|instead|var|loggede|logget|egentlig|faktisk|kun|skulle|ret|ændr|sæt|opdater|lav|forkert|ikke|nej)${E}`, 'iu');
 /** every amount in his words, spoken numbers and volumes in ml included */
@@ -265,7 +272,8 @@ const clear = (chosen: Entry, last: Entry[], text: string) => last.length === 1 
  * be the entry the Coach just saved or the only one his words can mean. Otherwise the button shows first. Undefined when
  * the proposal changes no entry.
  */
-export function fixScope(p: Proposal, last: Entry[], text: string, records: AnyRecord[], today: string): 'allow' | 'preview' | 'mismatch' | undefined {
+export function fixScope(p: Proposal, last: Entry[], words: string, records: AnyRecord[], today: string): 'allow' | 'preview' | 'mismatch' | undefined {
+  const text = statement(words);
   const id = changes(p);
   if (!id) return;
   const chosen = records.find((r): r is Entry => r.id === id && !r.deleted && isEntry(r));
@@ -291,8 +299,8 @@ export function fixScope(p: Proposal, last: Entry[], text: string, records: AnyR
   const when = logDate(text, today);
   if (when.explicit && when.day !== chosen.day) return 'mismatch';
   // his words name another entry than the one the model picked
-  const words = nameWords(text);
-  const named = (r: AnyRecord) => r.kind === 'food' && (nameWords(r.name).every((w) => words.includes(w)) || (!!r.foodRef && words.some((w) => sameFood(w, r))));
+  const spoken = nameWords(text);
+  const named = (r: AnyRecord) => r.kind === 'food' && (nameWords(r.name).every((w) => spoken.includes(w)) || (!!r.foodRef && spoken.some((w) => sameFood(w, r))));
   if (chosen.kind === 'food' && !named(chosen) && records.some((r) => !r.deleted && r.id !== id && r.kind === 'food' && r.day === chosen.day && named(r))) return 'mismatch';
   if (!sure && p.amount !== undefined) return 'preview';
   return read || (about && (just || ((when.explicit || chosen.day === today) && onlyOne(chosen, text, records)))) ? 'allow' : 'preview';

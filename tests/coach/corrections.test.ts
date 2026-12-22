@@ -285,6 +285,23 @@ describe('said plainly, so it is done at once with Undo, no button', () => {
   });
 });
 
+describe('a correction that goes on to ask something is still a correction (live, 22 December)', () => {
+  const portion = async (text: string, words = 'Changed.') => {
+    const c = await chat();
+    await c.tell('I ate one portion of moussaka', say('Logged.', [food('moussaka', 1, 'portion', 450, 25)]));
+    const r = await c.tell(text, say(words, [{ ...food('moussaka', 150, 'g', 225, 12), replaces: c.f.e.all('food')[0].id } as Do]));
+    return { foods: c.foods(), offers: r!.offers.length, text: r!.text };
+  };
+  it.each(['I weighed it now, it was only 150 g. how much protein do I have left today?', 'it was only 150 g. So what should I eat tonight?',
+    'I weighed it, it was only 150 g.\nHow many calories is that?'])('done at once: %s', async (text) =>
+    expect(await portion(text)).toMatchObject({ foods: ['150 g moussaka: 225'], offers: 0 }));
+  it.each(['it was only 150 g. Is that right?', 'was it only 150 g? how much protein would that be?', 'what if it was only 150 g?', 'it was only 150 g, or what?'])('still in doubt, so a button: %s', async (text) =>
+    expect(await portion(text)).toMatchObject({ foods: ['1 portion moussaka: 450'], offers: 1 }));
+  it('and while it waits on the button, no count as if it had happened', async () => {
+    expect((await portion('it was only 150 g. Is that right?', 'That leaves about 158 g of protein for today. Aim for a big dinner.')).text).toMatch(/^Aim for a big dinner/);
+  });
+});
+
 describe('found by the outside review of 22 December', () => {
   const at = (entryId: string, amount: number): Do => ({ how: 'do', name: 'fix_log', entryId, amount });
   it('"please" corrects nothing: a new glass is added', async () => {
