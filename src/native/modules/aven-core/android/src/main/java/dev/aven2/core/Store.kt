@@ -44,8 +44,8 @@ class Store(context: Context) : SQLiteOpenHelper(context, "aven-core.db", null, 
   fun answer(requestId: String): JSONObject? =
     readableDatabase.rawQuery("SELECT answer FROM answers WHERE request_id=?", arrayOf(requestId)).use { if (it.moveToFirst()) JSONObject(it.getString(0)) else null }
 
-  /** One step: the answer, and for an accepted request its line and the new state. */
-  fun save(requestId: String?, answer: JSONObject, line: JSONObject?, state: JSONObject?, atWall: Long) {
+  /** One step: the answer, and for an accepted request its line, the new state and the last sign of him. */
+  fun save(requestId: String?, answer: JSONObject, line: JSONObject?, state: JSONObject?, atWall: Long, touched: Long? = null) {
     val db = writableDatabase
     db.beginTransaction()
     try {
@@ -54,6 +54,7 @@ class Store(context: Context) : SQLiteOpenHelper(context, "aven-core.db", null, 
           put("workout_id", line.getString("workoutId")); put("seq", line.getLong("seq")); put("line", line.toString())
         })
         db.insertWithOnConflict("meta", null, ContentValues().apply { put("k", "state"); put("v", state.toString()) }, SQLiteDatabase.CONFLICT_REPLACE)
+        if (touched != null) setMeta("touched", touched.toString())
       }
       if (!requestId.isNullOrEmpty()) db.insertOrThrow("answers", null, ContentValues().apply {
         put("request_id", requestId); put("answer", answer.toString()); put("at_wall", atWall)

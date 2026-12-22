@@ -40,8 +40,12 @@ object Alarms {
     val mode = mode(context)
     if (mode == AWAKE) { Core.log(context, "alarm $ticket: keep-awake mode, the service's timer ends it"); return }
     val am = context.getSystemService(AlarmManager::class.java)
-    if (!canExact(context)) { Core.log(context, "alarm $ticket: exact alarms not allowed, the service's timer ends it"); return }
     val pi = pending(context, ticket, PendingIntent.FLAG_UPDATE_CURRENT)
+    if (!canExact(context)) { // the service's timer ends it; this one, less exact, is for when there is no service
+      am.setAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME_WAKEUP, atMono, pi)
+      Core.log(context, "alarm $ticket: exact alarms not allowed, the service's timer ends it")
+      return
+    }
     // an alarm clock goes by the ordinary clock: the time it shows right now, whatever it showed when the rest began
     if (mode == CLOCK) am.setAlarmClock(AlarmManager.AlarmClockInfo(Core.wall() + atMono - Core.mono(), Surfaces.openApp(context)), pi)
     else am.setExactAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME_WAKEUP, atMono, pi)

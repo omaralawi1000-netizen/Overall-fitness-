@@ -305,7 +305,7 @@ class CorePhoneTest {
   @Test fun `with no exact alarm, the service's own timer rings`() {
     ShadowAlarmManager.setCanScheduleExactAlarms(false)
     adopt(); val s = service(); tap(shown()!!, "Done")
-    assertEquals(0, alarms().size)
+    assertEquals("a second way to wake, less exact", listOf(null), alarms().map { it.alarmClockInfo })
     shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(121))
     assertNotNull(alert())
     s.destroy()
@@ -369,6 +369,32 @@ class CorePhoneTest {
     val s = service(); val shadow = shadowOf(s.get())
     assertEquals(Surfaces.WORKOUT, shadow.lastForegroundNotificationId); assertTrue(shadow.isForegroundStopped && shadow.isStoppedBySelf)
     s.destroy()
+  }
+
+  // ── a full phone ──
+
+  /** From now on nothing more can be written to that table, as on a full phone. */
+  private fun full(table: String, only: String = "1") = Core.store(app).writableDatabase.execSQL("CREATE TRIGGER full BEFORE INSERT ON $table WHEN $only BEGIN SELECT RAISE(ABORT, 'database or disk is full'); END")
+  private fun room() = Core.store(app).writableDatabase.execSQL("DROP TRIGGER full")
+
+  @Test fun `a tap that can't be saved changes nothing, breaks nothing, and works again once there is room`() {
+    adopt(); val s = service(); full("lines")
+    tap(shown()!!, "Done")
+    assertEquals("Warm-up · 40 kg × 8", text(shown()!!)); assertEquals(listOf("Done"), labels(shown()!!)); assertEquals("no alarm for a rest that isn't", 0, alarms().size)
+    room(); tap(shown()!!, "Done")
+    assertEquals("Set 1 · 80 kg × 8", text(shown()!!)); assertEquals(1, alarms().size)
+    full("lines"); shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(121)) // the rest's end can't be saved either
+    assertEquals("Set 1 · 80 kg × 8", text(shown()!!))
+    room(); call("look"); settle()
+    assertEquals("owed or settled, never stuck", false, rest()!!.getString("phase") == "running")
+    s.destroy()
+  }
+
+  @Test fun `the last sign of him is saved with the workout or not at all`() {
+    full("meta", "NEW.k='touched'")
+    try { adopt() } catch (e: android.database.sqlite.SQLiteException) { settle() }
+    room(); adopt()
+    assertNotNull("not taken for a forgotten one", Core.open(app))
   }
 
   @Test fun `a workout wholly in history is let go, all but its last number`() {

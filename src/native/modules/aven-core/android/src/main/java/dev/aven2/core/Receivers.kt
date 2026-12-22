@@ -7,7 +7,9 @@ import org.json.JSONObject
 
 /** The notification's buttons and the rests' alarms, both handled in the core's process with no JavaScript. */
 class CoreReceiver : BroadcastReceiver() {
-  override fun onReceive(context: Context, intent: Intent) {
+  override fun onReceive(context: Context, intent: Intent) { Core.safely("${intent.action}") { received(context, intent) } }
+
+  private fun received(context: Context, intent: Intent) {
     when (intent.action) {
       BUTTON -> {
         val workoutId = intent.getStringExtra("workoutId") ?: return
@@ -55,6 +57,6 @@ class BootReceiver : BroadcastReceiver() {
       Intent.ACTION_TIME_CHANGED -> "clock set"
       else -> return
     }
-    Core.repair(context, why)
+    Core.safely(why) { Core.repair(context, why) }
   }
 }

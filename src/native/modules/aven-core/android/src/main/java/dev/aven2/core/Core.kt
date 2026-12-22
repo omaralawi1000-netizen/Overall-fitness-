@@ -2,6 +2,7 @@ package dev.aven2.core
 
 import android.content.Context
 import android.content.Intent
+import android.database.sqlite.SQLiteException
 import android.os.Process
 import android.os.SystemClock
 import org.json.JSONObject
@@ -56,6 +57,13 @@ object Core {
     Process.killProcess(Process.myPid())
   }
 
+  /**
+   * For what nobody waits for (a button, an alarm, a timer): a full phone must not stop the core. Nothing half is saved, the
+   * notification keeps showing what is, and the next way back in tries again. False: it wasn't saved.
+   */
+  fun safely(what: String, run: () -> Unit): Boolean =
+    try { run(); true } catch (e: SQLiteException) { android.util.Log.e("AvenCore", "$what could not be saved", e); false }
+
   /** One request, from anywhere. Fills in the phone's clocks when the sender left them out. */
   @Synchronized
   fun handle(context: Context, request: JSONObject): JSONObject {
@@ -80,9 +88,13 @@ object Core {
     crash(context, "before-arm:$command")
     effect.optJSONObject("arm")?.let { Alarms.arm(context, it.getString("ticket"), Rules.num(it.get("atMono"))!!.toLong()) }
     crash(context, "after-arm:$command")
-    s.save(id, answer, d.line, d.state, wall())
-    if (d.line.getString("source") != "system") s.setMeta("touched", wall().toString())
-    else effect.opt("shiftMs")?.let { by -> s.setMeta("touched", (touched(context) + Rules.num(by)!!.toLong()).toString()) }
+    val touched = if (d.line.getString("source") != "system") wall() else effect.opt("shiftMs")?.let { touched(context) + Rules.num(it)!!.toLong() }
+    try {
+      s.save(id, answer, d.line, d.state, wall(), touched)
+    } catch (e: SQLiteException) {
+      effect.optJSONObject("arm")?.getString("ticket")?.takeIf { it != before?.optJSONObject("rest")?.optString("ticket") }?.let { Alarms.cancel(context, it) }
+      throw e
+    }
     log(context, "line ${d.line.getString("workoutId")}:${d.line.getLong("seq")} rev ${d.state.getLong("rev")} $command from ${d.line.getString("source")} ($id)")
     crash(context, "after-save:$command")
     (effect.opt("cancel") as? String)?.let { Alarms.cancel(context, it) }

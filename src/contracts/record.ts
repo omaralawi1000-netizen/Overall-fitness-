@@ -31,11 +31,17 @@ export async function lastRecorded(e: Engine, lines: readonly JournalLine[]): Pr
 }
 
 /**
- * How far the lines that changed nothing were read (a Done for a set he had ticked in the app too): they leave no action,
- * and read again after he unticks that set they would tick it once more.
+ * How far each workout's lines were read. The lines' own actions say it too, but not all of it: one that changed nothing (a
+ * Done for a set he had ticked in the app too) leaves no action, and read again after he unticks that set it would tick it
+ * once more; and only the newest actions are in memory, so a core that lost its data would be given old numbers again.
  */
 const NOTES = 'core.recorded';
 const notes = async (e: Engine) => new Map(Object.entries((await e.meta<Record<string, number>>(NOTES)) ?? {}));
+async function note(e: Engine, workoutId: string, through: number) {
+  const now = await notes(e);
+  now.delete(workoutId); // the newest last: ten workouts are kept
+  await e.setMeta(NOTES, Object.fromEntries([...now, [workoutId, through]].slice(-10)));
+}
 
 /** The highest line number history knows of for this workout, so a core that lost its own count goes on after it. */
 export async function highestLine(e: Engine, workoutId: string): Promise<number> {
@@ -96,7 +102,6 @@ export async function recordJournal(e: Engine, lines: readonly JournalLine[], o:
     // restore brings back the records, not the journal's own actions, so on a clean install this is the starting point.
     let last = Math.max(await lastRecorded(e, sorted), o.after && Object.hasOwn(o.after, workoutId) ? o.after[workoutId] : 0);
     let parked: Recorded[string]['parked'];
-    let quiet = false;
     for (const line of sorted) {
       if (line.seq <= last) continue;
       // a gap means a line is missing: stop this workout, never record past it (a take-over may number on from further)
@@ -104,10 +109,10 @@ export async function recordJournal(e: Engine, lines: readonly JournalLine[], o:
       if (silent(line)) { last = line.seq; continue; }
       const did = await recordLine(e, line, o);
       if (did.why) { parked = { seq: line.seq, why: did.why, ...(did.retry ? { retry: true as const } : {}) }; break; }
-      quiet ||= !!did.quiet;
       last = line.seq;
+      if (did.quiet) await note(e, workoutId, last);
     }
-    if (quiet) await e.setMeta(NOTES, Object.fromEntries([...(await notes(e)), [workoutId, last]].slice(-10)));
+    if (last > ((await notes(e)).get(workoutId) ?? 0)) await note(e, workoutId, last);
     out[workoutId] = parked ? { through: last, parked } : { through: last };
   }
   return out;

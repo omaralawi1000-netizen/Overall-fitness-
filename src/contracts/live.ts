@@ -73,7 +73,8 @@ export function handover(records: AnyRecord[], session: Session, lang: 'en' | 'd
   const paused = session.state === 'paused';
   const r = session.rest;
   const after = sets.find((s) => s.id === r?.afterSetId && s.done) ?? sets.filter((s) => s.done).sort((a, b) => b.done!.atWall - a.done!.atWall)[0];
-  const rest = r && after ? { afterSetId: after.id, totalSec: Math.min(86_400, r.totalSec), endsAtWall: r.endsAt,
+  // nothing left to rest for after the last set: the lock screen starts none there either, and nothing should ring
+  const rest = r && after && nextSet(sets) ? { afterSetId: after.id, totalSec: Math.min(86_400, r.totalSec), endsAtWall: r.endsAt,
     ...(paused ? { leftMs: Math.min(86_400_000, r.pausedLeftMs ?? Math.max(0, r.endsAt - (session.pausedAt ?? r.endsAt))) } : {}) } : undefined;
   return { workoutId: session.id, params: { title: session.name.trim().slice(0, 80) || (lang === 'da' ? 'Træning' : 'Workout'), ...(session.routineId ? { routineId: session.routineId } : {}), sets,
     ...(rest ? { rest } : {}), ...(paused ? { paused: true as const } : {}), lang, unit: settings?.units.weight ?? 'kg' } };
@@ -104,7 +105,7 @@ function toTell(state: CoreState | null, records: AnyRecord[], o: LiveOptions): 
   if (running && running.workoutId !== open?.id) return { command: 'workout.finish', workoutId: running.workoutId, forRev: running.rev, params: { how: 'closed' } };
   if (!open) return null;
   // left open and forgotten: it is offered to be finished on the home, and comes to the lock screen again when he carries on
-  if (!running && forgotten(records, open, o.now())) return null;
+  if (forgotten(records, open, o.now())) return null;
   const want = handover(records, open, o.lang);
   if (running && same(running, want)) return null;
   return { command: 'workout.adopt', workoutId: want.workoutId, forRev: running?.rev ?? 0, params: { ...want.params } };
@@ -134,8 +135,9 @@ export function liveSync(e: Engine, port: CorePort, o: LiveOptions) {
       if (r.through > 0) await port.recorded(workoutId, r.through);
       if (!r.parked) continue;
       o.fault(`line ${r.parked.seq} of ${workoutId} is not in history: ${r.parked.why}`);
-      // a workout that isn't in history at all (a backup was put back) can't be waited for; its lines are kept
-      if (r.parked.retry || e.get(workoutId)) ok = false;
+      // only the open workout waits for it: one that is over, or not in history at all (a backup was put back), holds
+      // nothing else up. Its lines are kept.
+      if (r.parked.retry || openWorkout(e.allRecords())?.id === workoutId) ok = false;
     }
     h.lines = [];
     return ok;

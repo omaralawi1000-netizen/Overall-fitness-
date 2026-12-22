@@ -26,7 +26,7 @@ class WorkoutService : Service() {
   private var timerTicket: String? = null
   private var lastStart = 0
   private var wake: PowerManager.WakeLock? = null
-  private val timer = Runnable { timerTicket?.let { t -> timerTicket = null; Core.restOver(this, t, "timer"); update() } }
+  private val timer = Runnable { restOver() }
   private val forget = Runnable { update() }
 
   override fun onBind(intent: Intent?): IBinder? = null
@@ -50,10 +50,16 @@ class WorkoutService : Service() {
     lastStart = startId
     if (intent == null) {
       Core.log(this, "service restarted by Android")
-      Core.repair(this, Core.SERVICE_RESTARTED)
+      Core.safely("putting it right") { Core.repair(this, Core.SERVICE_RESTARTED) }
     }
     update()
     return START_STICKY
+  }
+
+  private fun restOver() {
+    val ticket = timerTicket ?: return
+    if (Core.safely("the rest's end") { Core.restOver(this, ticket, "timer") }) { timerTicket = null; update() }
+    else main.postDelayed(timer, 5_000) // a full phone: once more in a moment
   }
 
   /** Match the saved workout: draw it and time its rest, or go. */

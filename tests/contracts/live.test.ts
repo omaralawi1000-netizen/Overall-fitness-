@@ -275,6 +275,53 @@ describe('the open workout on the phone\'s own part', () => {
     expect(doneIds(app)).toEqual(['w1a1', 'w1a2', 'w1a3']);
   });
 
+  it('the same long after, when those old lines are no longer in the history kept in memory', async () => {
+    const { phone, app } = await both();
+    phone.lockDone(); await app.live.sync(true);
+    for (let i = 0; i < 320; i++) await app.e.run({ type: 't', label: 't', ops: [{ op: 'update', id: 'w1', set: { name: `Push ${i}` } }] }).result;
+    await app.restart();
+    phone.core = new ReferenceCore(); phone.marked.clear();
+    await app.restart();
+    phone.lockDone();
+    await app.restart();
+    app.agree();
+    expect(doneIds(app)).toEqual(['w1a1', 'w1a2']);
+  });
+
+  it('a line that can never be recorded holds back its own workout only, and is kept', async () => {
+    const { c, phone, app } = await both();
+    phone.lock('set.done', { setId: 'w1a1' });
+    phone.core.lines.find((l) => l.command === 'set.done')!.effect.setId = 'gone';
+    await app.live.sync(true);
+    expect(app.faults.join()).toContain('gone');
+    await app.do(finishSession(app.s, c.now()));
+    await app.start('w2');
+    expect(phone.core.state).toMatchObject({ workoutId: 'w2', status: 'running' });
+    expect(phone.lines.map((l) => l.workoutId)).toContain('w1');
+  });
+
+  it('after the last set there is no rest to ring for; a set added to it brings the rest back', async () => {
+    const { phone, app } = await both();
+    for (const id of ['w1a1', 'w1a2', 'w1a3', 'w1b1']) await app.tick(id);
+    expect(app.s.rest).toBeTruthy();
+    expect(phone.core.state!.rest).toBeNull();
+    app.agree();
+    await app.do(addSet({ slot: app.e.get<'slot'>('w1b')!, sets: app.e.all('set'), planned: { durationSec: 30 }, id: 'extra' }));
+    expect(phone.core.state!.rest).toMatchObject({ afterSetId: 'w1b1', phase: 'running' });
+    app.agree();
+  });
+
+  it('a workout forgotten while the core still has it is not put back on the lock screen by a small change', async () => {
+    const { c, phone, app } = await both();
+    c.tick(3 * 3_600_000);
+    const n = phone.sent.length;
+    await app.do([{ op: 'update', id: 'w1', set: { name: 'Push day' } }]);
+    expect(phone.sent.length).toBe(n);
+    await app.tick('w1a1');
+    app.agree();
+    expect(phone.core.state!.title).toBe('Push day');
+  });
+
   it('two workouts open (an old bug, a restored backup): the lock screen has the one the app shows', async () => {
     const { c, phone, app } = await both();
     c.tick(60_000);
