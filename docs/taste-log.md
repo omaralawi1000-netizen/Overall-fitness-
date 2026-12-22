@@ -81,6 +81,11 @@ Asked whether design threads should keep using it, Omar said: "No, delete that."
 
 ## Entries
 
+### 22 Dec 2026, 20:22: the full screens (Train, Health, You): A LITTLE CLUTTERED, MAYBE WIDGETS
+"What do you think yourself when you look at them? Don't you think it should be like bars? I don't know what it's called. Like widgets on the home screen when I swipe up, at least. I don't know how it just looks a little cluttered, especially it for the home screen. I'm just asking you."
+Answered: fewer things before the swipe, then at most four calm widgets that open into the full page. Train is drawn first, You follows.
+Reading: "put the things in front of you" (14:05) did not mean everything on one long page. The middle is few things, each clear, the rest one tap away.
+
 ### 22 Dec 2026, 20:10: training figures in the week on You: YES, and even better if possible
 Asked: figures like Train's, or photos of the places. "Yes, figures like train, they look good, but I'm just asking. I mean, if they're in the app, I'm completely fine with that. They look good. But if you can maybe make it better, tweak them so they look even better, that would be excellent."
 Reading: a yes to the figures in the app and a wish for a finer drawing (the Train thread redraws the one shared set). Not a yes to You or Train as whole screens. When an idea of ours needs explaining (photos of places) and a plain picture doesn't, he takes the plain picture.
