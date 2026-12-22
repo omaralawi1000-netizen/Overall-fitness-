@@ -6,6 +6,7 @@ import { coachRequest } from '../../src/coach/coach';
 import { buildFacts } from '../../src/coach/facts';
 import { askCoach, GEMINI_THINKING, toBody } from '../../exam/v2/ask-coach';
 import { Ledger, toClaude, type GeminiBody } from '../../exam/providers';
+import './lasting-prices';
 
 const sheet = buildFacts([], { now: Date.UTC(2026, 10, 3, 12), tz: 'Europe/Copenhagen' });
 const req = coachRequest(sheet, [{ role: 'person', text: 'log 500 ml water' }]);
