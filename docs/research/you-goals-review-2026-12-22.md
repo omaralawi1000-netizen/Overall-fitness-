@@ -40,7 +40,7 @@ assessment), help.hevyapp.com and its App Store text, App Store pictures of Stra
 
 **New:** goals for a lift, for how often and for sleep, next to weight. Each week against his own normal. Several goals at once. The bars of the last twelve weeks as the way into every review.
 
-**Dropped:** eight colour palettes, nine backgrounds and the glow (the 13 places do that job), choosing what Today shows, the high refresh switch, the stutter recorder and test tools (hidden, for building only), and You's own bottom bar from the first sketch.
+**Dropped:** eight colour palettes, nine backgrounds and the glow (the 13 places do that job; Omar, 22 Dec, on colour themes: "No, I don't think so"), choosing what Today shows, the high refresh switch, the stutter recorder and test tools (hidden, for building only), and You's own bottom bar from the first sketch.
 
 **Lives somewhere else, You only links to it:** the weight chart, measurements and photos in Health, lift history in Train, the food diary in Food.
 

@@ -180,7 +180,7 @@ for the home.
 8. **Colour means one thing everywhere:** blue training, green food and protein, gold carbs and energy, red-orange fat
    and heart, violet sleep. Day `#2563EB #0E8A6A #B97700 #D2502F #7C4FD8`, night `#5F97F5 #2FA985 #C98C24 #EA6C54
    #9D7BF2`. Checked for colour blindness and contrast. Text is always ink, never coloured. Never colour alone: a word
-   or number stands beside it. Buttons stay ink, one filled button on a page.
+   or number stands beside it. Body weight is drawn in ink, since blue means training. Buttons stay ink, one filled button on a page.
 9. **Charts** are thin and say one thing. Today is at full strength, other days at half. The goal is a dotted line. An
    estimate is a dotted continuation. **A day without data is a hollow stub, never a zero, and a note says why.**
 10. **The four tabs and the Coach button are on every page.** No tab gets a bar of its own. Under the bars the content
