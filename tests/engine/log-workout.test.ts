@@ -301,7 +301,7 @@ describe('fixing a finished workout', () => {
     const { e } = await at();
     const plan = ms('2026-12-20T09:00:00+01:00'), t0 = ms('2026-12-20T16:00:00+01:00');
     await run(e, startSession({ now: plan, day: '2026-12-20', name: 'Push', id: 's', planned: true }).ops);
-    await run(e, beginPlanned(get(e, 's'), t0));
+    await run(e, beginPlanned(get(e, 's'), t0, '2026-12-20'));
     await run(e, finishSession(get(e, 's'), t0 + 60 * MIN));
     const { events } = get(e, 's');
     await save(e, fixWorkout(ctx(e), 's', { when: { start: { h: 15, min: 30 } } }));
@@ -369,7 +369,7 @@ describe('fixing a finished workout', () => {
   it('what is added to a workout planned for another day lands on the day it was done', async () => {
     const { e } = await at();
     await run(e, startSession({ now: ms('2026-12-19T12:00:00+01:00'), day: '2026-12-19', name: 'Push', id: 's', planned: true, slots: [{ id: 'b', exerciseId: 'bench-press', sets: [] }] }).ops);
-    await run(e, beginPlanned(get(e, 's'), ms('2026-12-20T16:00:00+01:00')));
+    await run(e, beginPlanned(get(e, 's'), ms('2026-12-20T16:00:00+01:00'), '2026-12-20'));
     await run(e, finishSession(get(e, 's'), ms('2026-12-20T17:00:00+01:00')));
     const a = await save(e, addSetTo(ctx(e), 'b', { kg: 80, reps: 8 })), b = await save(e, addExerciseTo(ctx(e), 's', { exerciseId: 'pull-up', sets: [] }));
     expect([get<WorkSet>(e, a.id).day, get<Slot>(e, b.id).day]).toEqual(['2026-12-20', '2026-12-20']);

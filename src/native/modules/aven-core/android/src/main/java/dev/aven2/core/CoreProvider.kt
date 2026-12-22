@@ -12,9 +12,21 @@ import org.json.JSONObject
  * (`ContentResolver.call`). Not exported, so only Aven itself can reach it. Answers carry JSON text under "json".
  */
 open class CoreProvider : ContentProvider() {
-  override fun onCreate() = true
+  override fun onCreate(): Boolean {
+    // whatever goes wrong with the log, the workout's process still starts
+    try { context?.let { ProblemLog.watch(it, "workout-core") } } catch (_: Throwable) { }
+    return true
+  }
 
-  override fun call(method: String, arg: String?, extras: Bundle?): Bundle? {
+  override fun call(method: String, arg: String?, extras: Bundle?): Bundle? = try {
+    answer(method, arg)
+  } catch (t: Throwable) {
+    // the caller gets the failure as before; here it is only written down
+    context?.let { ProblemLog.note(it, t, "workout-core") }
+    throw t
+  }
+
+  private fun answer(method: String, arg: String?): Bundle? {
     val c = context!!
     val out: Any? = when (method) {
       "send" -> Core.handle(c, JSONObject(arg ?: "{}"))
@@ -51,7 +63,7 @@ open class CoreProvider : ContentProvider() {
 class TestDoor : CoreProvider() {
   override fun onCreate(): Boolean {
     Core.doorOpen = true
-    return true
+    return super.onCreate()
   }
 
   override fun extra(method: String, arg: String?): Bundle? {

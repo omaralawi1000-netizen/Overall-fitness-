@@ -1,5 +1,13 @@
 # Progress
 
+## Session: every setting changeable, logic only (22 Dec 2026; branch `claude/project-thread-q1e0n5`, from `3737211`)
+- Built `src/engine/settings.ts`: language, name, weight, distance and length units, day start, week start, default rest and birth year, sex, height, goal weight and the six food targets, with allowed values, Undo and tests (`tests/engine/settings.test.ts`, also on SQLite). No screen changed. One new optional field, `Settings.body` (also brought over by the old Aven import; nothing reads it yet).
+- Next, when a settings screen is built: the app's words still follow `APP_LANG` (`src/native/lang.ts`), not the language setting; only the Train tab shows lb (home, Coach, charts and the lock screen still say kg); default rest only reaches exercises that don't carry their own rest.
+## Session: a log when the app fails (22 Dec 2026, night; Sonnet 5.6)
+- Built the problem log and the logic of "Send a report" (`docs/native-app.md` "The problem log"). No screen touched.
+- Checked: its tests, the types, the Android module built with its JVM tests. Not tried on a phone or emulator.
+- Next: on a phone or emulator, force one crash of each kind and read the report; then the button with the design.
+
 ## Session 1: repo setup (27 Oct 2026)
 Done:
 - docs/BRIEF.md saved word for word.
@@ -22,6 +30,32 @@ Problems found:
 - Compiled and tested without a phone; not felt on one. **Next step:** the phone test in `docs/native-app.md` "Rest alerts
   in the real workout", on the OnePlus. Then Omar's choices: the alert's look and sound, and Done / +30 / Skip on it, which
   come with the workout moving onto the core.
+## Session: the phone app builds on GitHub (22 Dec 2026, night; Opus 5.6)
+- Until now only the PC could compile the app. PR #188 (draft, on top of `claude/home-oneplus-fixes`) adds a GitHub check
+  for phone branches: the real Android build plus a start-up test on an Android 16 emulator (opens, survives a stop, a
+  kill, an update and a phone restart, keeps every record). How it works and how to use it: `docs/native-app.md` "The
+  build on GitHub".
+- Also fixed on this branch: the exam's expired price date (main's #187, ported) and `verify-rules`, red since 14 Dec
+  because Maven Central turned GitHub's machines away.
+## Session: the numbers behind sleep and recovery (22 Dec 2026, night; Opus 5.6; branch claude/project-thread-brd6wj)
+- Built `src/health/` with tests, no screens: last night, normal, week and sleep score; heart rate asleep; steps; what stands
+  out today; rest since each muscle was trained; whether short sleep shows in the lifts. Rules and studies: `docs/health.md`.
+- Decided (Claude): no readiness score, the data cannot carry one. `Sleep` records got `stageList` and `avgHr`. Training comes from
+  `readTraining` (`src/progress/read.ts`).
+- Run twice on his real backups on the PC (morning): the wrong answers from old data are fixed, results in `docs/health.md` "Honest limits".
+- Not yet: the watch sync has to save the two new fields.
+- Next: the health design draws on these; then the screens and the sync call them.
+
+## Session: routines and the week, the logic (22 Dec 2026; Opus 5.6)
+- Omar: "think of anything we still need for the app". This is the logic under routines and the week, with no screens:
+  making, copying, changing and deleting routines and own exercises; "only today" or "every time"; moving, swapping,
+  skipping and adding sessions once or every week; sports with a time; breaks; a starter plan without AI. Rules and how to
+  call it: `docs/week.md`. Branch `claude/project-thread-t2hs6o`, on the home-oneplus-fixes line.
+- Fixed on the way: a flexible rotation never moved on after a workout; Home and Train could disagree on what is next; a
+  deleted own exercise lost its name in the Coach's history.
+- Checks: thousands of random runs of moves and swaps lose or double no workout, each preview matches what happens, and
+  every Undo gives back the week as it was.
+- Next: the Train design calls these functions once Omar likes it; then the Coach's own commands for breaks and extras.
 
 ## Session: the number's readability, rounds 2 to 4 (9 Dec 2026, day; Opus 5.5): parked by Omar
 - Omar, 16:56: "I don't know why you're doing this. This is the design. It's not for now." The home's number work is parked
@@ -619,3 +653,26 @@ Same fix as the main-branch PR, on top of `claude/home-oneplus-fixes` (the line 
   time's aim (a workout logged without its weights no longer wipes it), a new best against an unknown weight.
 - Next, for whoever builds the screens: the home's sport card must call `logPractice` (today it opens Train, where nothing
   can be done); Finish must call `finishWorkout`; home, Coach and lock screen must ask `forgotten`.
+## Session: food search by name (22 Dec 2026, Sonnet; branch `claude/project-thread-k4hvwx`, on `claude/home-oneplus-fixes` at `3737211`)
+- The old name-search address was refusing searches (503). Moved to Open Food Facts' search service, kept brand + food
+  searches working, added a 10 s give-up. No screen touched. Details: `docs/food.md` "Name search moved".
+- Not checked on a phone. Next: a phone build with it, and "Look online" tried there once.
+
+## Session: the numbers behind Train, goals and the weekly review, no screens (22 Dec 2026, Opus 5.6; branch `claude/project-thread-3ry10q`, from `claude/home-oneplus-fixes` at `3737211`)
+- New `src/progress/`: history, records and direction per lift, sets per muscle, week totals, weeks in a row, goals with a
+  number and a pace (saved with Undo), planned against done, the week's priorities and whether last week's happened, and short
+  lines in English and Danish. Rules and which function to call: `docs/progress-numbers.md`. Tests `tests/progress/`.
+- The live workout's next target (`suggest`) now looks past a light week or one bad day, starts lower after three weeks away,
+  and adds weight only when no set fell under the range.
+- The weight-goal judging moved from `src/coach/facts.ts` to `src/engine/bodyweight.ts`, so the Coach and the goal page agree.
+- Contains the branches `claude/project-thread-41jca4` (logging by hand) and `claude/project-thread-t2hs6o` (the week plan).
+- GPT Astra high checked it twice: 5/10, then 6/10 before the last fixes. We disagree on three things, kept on purpose: pull-ups are
+  compared at one body weight, a goal done a day late is still reached, and after a light week plus weeks away the start is 90 %
+  of the last normal workout.
+- Next: a design calls these; the Coach reads goals from here too (it still can't judge a lift goal).
+- Run read only on his real backups on the PC (22 Dec): nothing crashed, five answers were wrong and are fixed. Short watch
+  rides counted as sport; "log all food" was a no where nobody knows; a lift could be up and standing still at once; rowing
+  inside a workout counted twice; his own weight jump was ignored (`settings.weightSteps`; the import fills it on
+  `claude/project-thread-o07w0h`). A second run found those five right and the lift
+  numbers equal to a recount from the raw file; it also led to: the same number of sets when judging a standstill, no percentage
+  beside "steady", cardio straight after lifting and short unnamed watch activities no session of their own.

@@ -14,7 +14,7 @@ Whatever it is (a set, a meal, a memory card), a record has:
 | `v` | The schema version it was written with. |
 | `at` | When it happened, in milliseconds since 1970 (UTC). |
 | `tz` | The phone's time zone when it happened (`Europe/Copenhagen`). With `at` it gives the exact local time. |
-| `day` | The day it belongs to (`2026-11-02`), worked out with the person's day start when logged, or chosen by them ("log into yesterday"). Changing the day start later never moves old records. |
+| `day` | The day it belongs to (`2026-11-02`), worked out with the person's day start when logged, or chosen by them ("log into yesterday"). Changing the day start later never moves old records (only tonight's, §2). |
 | `source` | Who made it: `tap`, `voice`, `coach`, `import`, `watch` or `system`. |
 | `createdAt`, `updatedAt` | Bookkeeping times. |
 | `rev` | Goes up by one on every change. |
@@ -33,6 +33,11 @@ didn't record, reps not typed yet. Sums over unknowns say "at least". No code fi
 - `at` + `tz` is the truth; `day` is decided once, when the record is made.
 - **Day start.** The person sets when their day starts (0–6 o'clock). With a 04:00 start, a snack at 01:30 belongs to
   yesterday (ported from old Aven's `dates.ts`/`derive.ts`, now time-zone aware).
+- **Changing the day start** between midnight and the old or new start moves "today". What happened in those hours moves
+  with it (food, water, weight, a workout with its sets), so nothing vanishes from the screen or sits in the future. A
+  planned workout stays. A "day complete" mark follows its food only when none stays behind. Older days never move, and a
+  record without a `day` gets the one it was shown on. Every screen reads a workout's day through `sessionDay`, which
+  keeps the day decided at the time for a start before 06:00. Nothing is added or removed, and Undo puts the days back.
 - **Logging into yesterday** the next morning sets `day` to yesterday and keeps `at` as the real time it was logged.
 - **A past day without a time** (logged by hand): `at` is that day's noon, only so it sorts. It is never shown as a time.
   `dateOnly` marks it on weigh-ins, water and measurements; a workout or practice has no `startedAt` / `startAt`. Rules
@@ -86,6 +91,11 @@ re-syncs and hands out new ids, so a later backup can be matched to what is alre
 **`routine`** and **`plan`**: the plan. A routine is `{ name, items: [{ id, exerciseId, warmupSets, workingSets, repMin,
 repMax, restSec, supersetGroup?, note? }] }`. The plan is one record (`id: plan`) with the weekly days, rotation, one-off
 moves and sport days (old Aven's `Schedule`). A multi-step plan edit is one action, so it lands whole or not at all.
+Added 22 Dec, all optional, so older data reads as before (rules in `docs/week.md`): on a routine `basedOn` (a one-day copy,
+with `oneOff`, of that routine); on the plan `extras` (`{ id, date, routineId | activity, time?, originDate? }`, a session
+on one date beside the planned one, or a sport moved there), `sportOff` (`{ date, type }`), `sportTimes` (weekday → sport →
+"17:00"), `pauses` (`{ id, from, to?, reason? }`), `notTrained` (days they said they didn't train), `earlier` (the repeating
+week and its sport times as they were up to a day) and `rotation.since` (`pointer` is the next one as of then).
 
 ### Food and body
 **`food`**: one logged food.
@@ -120,7 +130,9 @@ averages skip days not marked complete, or say they're partial.
 arm, thigh, neck), `cm` (+ `entered` when typed in inches). All three: `dateOnly?` when only the day is known.
 
 ### Health (for the watch later)
-**`sleep`**: one night or nap. `start`, `end` (ms), `minutes?`, `deepMin?`, `remMin?`, `lightMin?`, `awakeMin?`.
+**`sleep`**: one night or nap. `start`, `end` (ms), `minutes?`, `deepMin?`, `remMin?`, `lightMin?`, `awakeMin?`,
+`stageList?` (the stages in order: `stage` awake, light, deep, rem or asleep, `at` ms, `min`), `avgHr?` (average heart rate
+asleep, only from enough readings; rules in `docs/health.md`).
 **`healthDay`** (`id: health:<day>`): the watch's numbers for a day, every one optional: `steps?`, `activeKcal?`,
 `restHr?`, `hrv?`, `spo2?`, `respRate?`, `vo2max?`, `bodyFat?`, and so on. A missing night or number is simply absent.
 
@@ -132,8 +144,10 @@ arm, thigh, neck), `cm` (+ `entered` when typed in inches). All three: `dateOnly
 - `validFrom` (day), `validUntil?` (day; temporary things end by themselves), `lastSeen` (when it was last confirmed
   by data or by the person), `reviewAt?`.
 - `origin`: `said` (they told it), `agreed` (they said yes to it), `learned` (computed from data, shown apart).
-- `exerciseIds?` (a sore shoulder shows next to the lifts it touches), `goal?` (numbers and pace, old Aven's `GoalPlan`),
-  `was?` (earlier wordings, newest first).
+- `exerciseIds?` (a sore shoulder shows next to the lifts it touches), `goal?` (numbers and pace, old Aven's `GoalPlan`;
+  `weekly?` = the target is so many sessions a week: `lifting`, `sport` or `any`), `focus?` (one thing picked in the weekly
+  review for the week that starts on `week`: `kind`, `target`, and the lift, muscle or goal it is about; see
+  `docs/progress-numbers.md`), `was?` (earlier wordings, newest first).
 
 **`coachItem`**: one thing on the Coach's ladder. `stage`: `observation` → `recommendation` → `proposal` → `accepted`
 or `undone` (plus `dismissed` and `expired`, so silence and "no" are learned from too). `text`, `builtFrom` (the facts
@@ -143,7 +157,17 @@ real Undo).
 ### Settings
 **`settings`** (one record, `id: settings`): `language` (`en`, `da`), `dayStartHour` (0–6), `weekStart` (0 Sunday, 1
 Monday), display units (`kg`/`lb`, `km`/`mi`, `cm`/`in`), `restDefaultSec`, food targets (`kcal?`, `protein?`, …,
-`waterMl`). Keys for AI services are never in data, backups or logs: they live in their own storage key (`a2.keys`, later).
+`waterMl`), `name?`, and `body?` (`birthYear`, `sex`, `heightCm`, `goalWeightKg`; all optional). Keys for AI services are never in data, backups or logs: they live in their own storage key (`a2.keys`, later).
+
+Every setting is changed through one table, `src/engine/settings.ts` (`SETTINGS`: allowed values and labels), by
+`changeSetting` and `undoSetting`, so a settings screen and the Coach share the same rules. Units only change how a number
+is shown and typed; stored kg, m and cm never change. Undoing one unit or one target leaves the others alone.
+Not settings yet, added with the feature that reads them: bar and plates, keep screen on, effort scale, rest sound and
+vibration, meal names, quick water amounts, allowed notifications and quiet hours, reduced motion, a Coach spend limit.
+An exercise's own rest, weight step and notes are not settings: they need their own record.
+An old Aven import keeps a phone's existing settings record, so these facts come in only on a phone without one.
+Known limit: after a day-start change that moved tonight's entries, Undo of one of those entries' own logging says it
+was changed since (undo the setting first, or delete the entry).
 
 ## 4. Every change goes through one action log
 - An **action** is one thing the person (or the Coach, or an import) did: `{ id, at, tz, source, type, label, changes,

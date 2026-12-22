@@ -286,7 +286,12 @@ export function mapOld(data: Any, o: { now: number; tz: string; photos?: number;
     const g = st.goals ?? {};
     const targets: Settings['targets'] = {};
     for (const k of ['kcal', 'protein', 'carbs', 'fat', 'fibre', 'waterMl'] as const) if (num(g[k])) targets[k] = g[k];
-    push({ ...env('settings', o.now, undefined), kind: 'settings', language: st.language === 'da' ? 'da' : 'en',
+    const b = st.body ?? {};
+    const body = {
+      ...(num(b.birthYear) ? { birthYear: b.birthYear } : {}), ...(b.sex === 'male' || b.sex === 'female' ? { sex: b.sex } : {}),
+      ...(num(b.heightCm) ? { heightCm: b.heightCm } : {}), ...(num(b.goalWeightKg) ? { goalWeightKg: b.goalWeightKg } : {}),
+    };
+    push({ ...env('settings', o.now, undefined), kind: 'settings', ...(Object.keys(body).length ? { body } : {}), language: st.language === 'da' ? 'da' : 'en',
       dayStartHour: num(st.dayStartHour) && st.dayStartHour >= 0 && st.dayStartHour <= 6 ? st.dayStartHour : 0, weekStart: st.weekStart === 0 ? 0 : 1,
       units: { weight: st.units?.weight === 'lb' ? 'lb' : 'kg', distance: st.units?.distance === 'mi' ? 'mi' : 'km', length: st.units?.length === 'in' ? 'in' : 'cm' },
       restDefaultSec: num(st.restDefaultSec) ? st.restDefaultSec : 120, targets, ...(str(st.name) ? { name: st.name } : {}) } as Settings, 'settings');
@@ -298,6 +303,7 @@ export function mapOld(data: Any, o: { now: number; tz: string; photos?: number;
   const LATER = 'Comes with the Food phase. Importing again then adds it, without doubling anything.';
   skip('remembered dictation choices', keys('choices'), LATER);
   skip('per-exercise weight jumps', keys('increments'), 'Comes with the Workout phase. Importing again then adds them.');
+  skip('training goal, experience, equipment and days', data.settings?.profile ? 1 : 0, 'Aven 2 has no place for them yet. They stay safe in old Aven.');
   skip('heavy-day catch-ups', n('catchUps'), 'The Coach phase decides these again from your food log.');
   skip('target history', n('targets'), 'Comes with the Food phase (judging each day against its own target). Your current targets did come over.');
   skip('weekly reviews', n('reviews'), 'Comes with the Coach phase.');

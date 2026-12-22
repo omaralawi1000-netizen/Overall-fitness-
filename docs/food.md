@@ -75,7 +75,7 @@ Coach can't add up differently; its tests and outputs are unchanged.
 
 ### Stage 4, first half (3 Dec): barcode, online lookup, your usual foods
 - `src/food/online.ts`: a barcode is looked up in the offline pack first, then on Open Food Facts (free, no key).
-  Name search online only when the offline search has nothing: Danish products first, then anywhere, at most 8 a
+  Name search online only when you tap "Look online": Danish products first, then anywhere, at most 8 requests a
   minute (their limit is about 10). Crowd data whose calories don't match its own macros is left out. Results say
   plainly: found, not found, busy, or no internet. The fetch is passed in, so tests never touch the network.
 - `src/food/recent.ts`: your usual foods come from your own log (no new storage): what you eat often and lately gets a
@@ -117,6 +117,20 @@ that already saves on the phone. **Biggest weakness: portions and store products
 "one slice", so everyday amounts still rest on old Aven's typical sizes; and only 3,660 Danish products have calories in
 Open Food Facts, so many Netto, Rema and Lidl own brands won't be found until you scan or add them. Nothing here has run
 on the phone yet.
+
+### Name search moved to Open Food Facts' search service (22 Dec)
+The old address (`world.openfoodfacts.org/cgi/search.pl`) turned searches away with a 503 ("account needed"): 4 of 7
+in the first check, 3 of 7 spaced 7 s apart in the second. Their API docs send full-text search to Search-a-licious
+(`search.openfoodfacts.org`), which answered every time. Barcodes stay on the product API. Only the typed words and
+the generic app name are sent.
+- The service doesn't look in the brand when the other words are in the product's name ("cheasy skyr" and "schulstad
+  rugbrød" found nothing), so `searchQuery()` also tries each word, and each pair, as the brand. Every typed word is
+  quoted, so brackets, colons and "AND" are just text.
+- A request gives up after 10 s. Refused (429, 5xx) says busy; a sign-in page or another non-answer says it failed.
+- Checked against the real service: skyr, rugbrød, mælk, æg, leverpostej, kærgården, koldskål, brand + food and more.
+  Like the old address it doesn't read "rugbrod" as "rugbrød"; the app's own foods (searched first) do.
+- Not known: the service states no rate limit, so the old cap of 8 a minute stays. Their docs also ask apps that use
+  the API to fill in a short usage form; do that before a release.
 
 ## The screens (6 Dec)
 Omar, 6 Dec: build the whole app without him correcting each piece, split over threads; "The whole motion is just bad...

@@ -122,6 +122,9 @@ export class Engine {
 
   // ── reading ─────────────────────────────────────────────
 
+  /** The engine's own "now" and time zone (the phone's), for decisions that depend on what day it is. */
+  moment(): { now: number; tz: string } { return { now: this.now(), tz: this.tz() }; }
+
   get<K extends Kind = Kind>(id: string): RecordOf<K> | undefined { return this.records.get(id) as RecordOf<K> | undefined; }
   /** Live records of a kind (deleted ones left out unless asked for). */
   all<K extends Kind>(kind: K, includeDeleted = false): RecordOf<K>[] {

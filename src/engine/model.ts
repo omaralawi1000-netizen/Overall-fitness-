@@ -127,17 +127,41 @@ export interface Activity extends Envelope {
 }
 
 export interface RoutineItem { id: string; exerciseId: string; warmupSets: number; workingSets: number; repMin: number; repMax: number; restSec: number; supersetGroup?: string; note?: string; targetDurationSec?: number; targetDistanceM?: number }
-export interface Routine extends Envelope { kind: 'routine'; name: string; items: RoutineItem[]; note?: string; oneOff?: string }
+export interface Routine extends Envelope {
+  kind: 'routine'; name: string; items: RoutineItem[]; note?: string;
+  /** made for this one day only (YYYY-MM-DD): never listed, gone from the plan after it */
+  oneOff?: string;
+  /** a one-day copy of this routine ("only today"): a workout from it counts as that routine's */
+  basedOn?: string;
+}
+/** A session on one date beside the planned one, or a sport moved there: exactly one of `routineId` and `activity`. */
+export interface PlanExtra { id: string; date: string; routineId?: string; activity?: ActivityType; time?: string; originDate?: string }
+export type PauseReason = 'sick' | 'holiday' | 'injury' | 'other';
+/** A break from the plan, first and last day included; no `to` = until they are back. What was planned in it is hidden, not deleted. */
+export interface Pause { id: string; from: string; to?: string; reason?: PauseReason }
+/** The repeating week as it was up to and including `until`, so changing the week never rewrites what was planned before. */
+export interface EarlierWeek { until: string; mode: 'weekly' | 'rotation'; weekly: Record<number, string | null>; activities: Record<number, ActivityType[]>; sportTimes?: Plan['sportTimes'] }
 export interface Plan extends Envelope {
   kind: 'plan';
   mode: 'weekly' | 'rotation';
   /** 0 = Sunday … 6 = Saturday → routine id */
   weekly: Record<number, string | null>;
-  rotation: { order: string[]; pointer: number; perWeek: number };
+  /** `pointer` is the next one as of `since` (ms; absent: the plan's own `at`); workouts finished after it move it on (week.ts). A routine deleted since keeps its place and is passed over */
+  rotation: { order: string[]; pointer: number; perWeek: number; since?: number };
   overrides: { date: string; routineId: string; originDate?: string }[];
   cleared: string[];
   /** sport days: weekday → activity types */
   activities: Record<number, ActivityType[]>;
+  /** usual start of a weekday's sport, "17:00" on the phone's clock */
+  sportTimes?: Record<number, Partial<Record<ActivityType, string>>>;
+  extras?: PlanExtra[];
+  /** a weekday's sport that is off on one date */
+  sportOff?: { date: string; type: ActivityType }[];
+  pauses?: Pause[];
+  /** days they said they didn't train: answered, where a day with nothing logged is only unknown */
+  notTrained?: string[];
+  /** oldest first */
+  earlier?: EarlierWeek[];
 }
 
 // ── Food and body ─────────────────────────────────────────
@@ -202,7 +226,15 @@ export interface Measurement extends Envelope { kind: 'measurement'; part: 'wais
 
 // ── Health ────────────────────────────────────────────────
 
-export interface Sleep extends Envelope { kind: 'sleep'; start: number; end: number; minutes?: number; deepMin?: number; remMin?: number; lightMin?: number; awakeMin?: number }
+/** One stretch of a night. `asleep` = the source didn't say which stage. */
+export interface SleepStage { stage: 'awake' | 'light' | 'deep' | 'rem' | 'asleep'; at: number; min: number }
+export interface Sleep extends Envelope {
+  kind: 'sleep'; start: number; end: number; minutes?: number; deepMin?: number; remMin?: number; lightMin?: number; awakeMin?: number;
+  /** the stages in order, when the source gives them; the minutes above are their sums */
+  stageList?: SleepStage[];
+  /** average heart rate while asleep, only from enough readings (`asleepAverage` in src/health/heart.ts) */
+  avgHr?: number;
+}
 export interface HealthDay extends Envelope {
   kind: 'healthDay';
   steps?: number; activeKcal?: number; totalKcal?: number; distanceM?: number; floors?: number;
@@ -214,7 +246,12 @@ export interface HealthDay extends Envelope {
 // ── The Coach ─────────────────────────────────────────────
 
 export type MemoryTopic = 'about' | 'goal' | 'promise' | 'preference' | 'health' | 'life';
-export interface GoalPlan { metric: 'weight' | 'lift' | 'other'; target?: number; reps?: number; by?: string; startDate: string; start?: number; status?: 'done' | 'dropped'; endedOn?: string; plan?: string }
+export interface GoalPlan { metric: 'weight' | 'lift' | 'other'; target?: number; reps?: number; by?: string; startDate: string; start?: number; status?: 'done' | 'dropped'; endedOn?: string; plan?: string;
+  /** a number of sessions every week (`target`), and which kind counts; the metric stays 'other', which older builds know */
+  weekly?: 'lifting' | 'sport' | 'any' }
+export type FocusKind = 'sessions' | 'finishSets' | 'beat' | 'muscle' | 'protein' | 'logFood' | 'keep';
+/** What to do and the number that says whether it happened: sessions, share of planned sets, sets for a muscle, grams, days. */
+export interface WeekFocus { week: string; kind: FocusKind; target: number; exerciseId?: string; muscle?: string; goalId?: string }
 export interface MemoryCard extends Envelope {
   kind: 'memory';
   text: string;
@@ -227,6 +264,8 @@ export interface MemoryCard extends Envelope {
   origin: 'said' | 'agreed' | 'learned';
   exerciseIds?: string[];
   goal?: GoalPlan;
+  /** One thing picked in the weekly review to work on in the week that starts on `week` (src/progress/review.ts). */
+  focus?: WeekFocus;
   /** Earlier standing schedule whose end date follows this scheduled replacement. */
   previousScheduleId?: string;
   was?: { text: string; at: number }[];
@@ -253,7 +292,11 @@ export interface Settings extends Envelope {
   units: { weight: 'kg' | 'lb'; distance: 'km' | 'mi'; length: 'cm' | 'in' };
   restDefaultSec: number;
   targets: { kcal?: number; protein?: number; carbs?: number; fat?: number; fibre?: number; waterMl?: number };
+  /** their own weight jump per exercise id, in kg; without one the standard step counts (`incrementFor`) */
+  weightSteps?: Record<string, number>;
   name?: string;
+  /** About the person, all optional. Stored in cm and kg, whatever the display units. */
+  body?: { birthYear?: number; sex?: 'male' | 'female'; heightCm?: number; goalWeightKg?: number };
 }
 
 export type AnyRecord = Session | Slot | WorkSet | CustomExercise | Activity | Routine | Plan | FoodLog | DayNote | Water | Bodyweight

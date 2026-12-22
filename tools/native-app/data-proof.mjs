@@ -2,6 +2,7 @@
 //   node tools/native-app/data-proof.mjs emulator-5590 e9a|e9c <test-build.apk>
 //   node tools/native-app/data-proof.mjs emulator-5590 e8a <test-build.apk> <phone-build.apk> <export-only-update.apk>
 //   node tools/native-app/data-proof.mjs emulator-5590 e8c <A.apk> <B.apk> <C.apk>   (today, additive change, recovery build)
+//   node tools/native-app/data-proof.mjs emulator-5590 start <test-build.apk>         (the start-up test GitHub runs)
 // Needs an emulator with root (adb root) and a test build (it has the proof runner, src/native/data/proofRunner.ts).
 // Emulators only: it uninstalls and reinstalls the apps. Inputs: D:\aven2-build\proofs\data\ (made by
 // tests/engine/proof-data.test.ts with AVEN_WRITE_PROOF_DATA=1; E8a's phone-build folder with the phone build's own
@@ -12,7 +13,7 @@ import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 
 const SDK = process.env.ANDROID_HOME || join(process.env.LOCALAPPDATA || '', 'Android', 'Sdk');
-const ADB = join(SDK, 'platform-tools', 'adb.exe');
+const ADB = join(SDK, 'platform-tools', process.platform === 'win32' ? 'adb.exe' : 'adb');
 const TEST = 'dev.aven2.test';
 const PHONE = 'dev.aven2.app';
 let PKG = TEST;
@@ -296,9 +297,93 @@ function e8c() {
   check('E8c: the file from before the change restores on C, everything up to the file', back.ok && c.same, c);
 }
 
-const gates = { e9a, e9c, e8a, e8c };
+// ---- start: the app opens, survives being stopped and a phone restart, and keeps what was saved --------------------
+/** Root again after a phone restart, and the phone awake with nothing over the app. */
+function phoneReady() {
+  adb('wait-for-device');
+  for (let i = 0; i < 180 && sh('getprop sys.boot_completed') !== '1'; i++) sleep(1000);
+  if (sh('whoami') !== 'root') { adb('root'); sleep(3000); adb('wait-for-device'); }
+  sh('input keyevent KEYCODE_WAKEUP');
+  sh('wm dismiss-keyguard');
+}
+const appPid = () => sh(`pidof ${PKG}`);
+/** Crashes and freezes Android holds against the app (its own crash log, and "isn't responding"). */
+const crashes = () => [
+  ...adb('logcat', '-b', 'crash', '-d').split('\n').filter((l) => l.includes(PKG)),
+  ...adb('logcat', '-b', 'events', '-d').split('\n').filter((l) => l.includes('am_anr') && l.includes(PKG)),
+].slice(0, 5);
+/** What is drawn on the screen: the texts the app shows, and a picture of it kept with the results. */
+function look(name) {
+  const png = spawnSync(ADB, ['-s', serial, 'exec-out', 'screencap -p'], { maxBuffer: 64 << 20 }).stdout;
+  writeFileSync(join(RUN, `${name}.png`), png);
+  if (png.length < 10_000) return []; // no picture: the screen itself is broken
+  sh('rm -f /sdcard/aven-ui.xml');
+  sh('uiautomator dump /sdcard/aven-ui.xml');
+  const xml = sh('cat /sdcard/aven-ui.xml 2>/dev/null');
+  return [...xml.matchAll(/<node [^>]*>/g)].map((m) => m[0]).filter((x) => x.includes(`package="${PKG}"`))
+    .flatMap((x) => [x.match(/ text="([^"]+)"/)?.[1], x.match(/ content-desc="([^"]+)"/)?.[1]]).filter(Boolean);
+}
+function start() {
+  const made = join(DATA, 'made-up-aven2.json');
+  if (!existsSync(made)) throw new Error(`No ${made}: run AVEN_WRITE_PROOF_DATA=1 npx vitest run tests/engine/proof-data.test.ts`);
+  phoneReady();
+  adb('logcat', '-b', 'all', '-c');
+  /** Save everything out and compare it with what the app held before. */
+  const same = (name, before) => {
+    const o = ask('out', `${name}.json`);
+    const after = read(pull(`${name}.json`, join(RUN, `${name}.json`)));
+    return { ok: o.ok && compare(before, after).same, detail: compare(before, after) };
+  };
+  // 1. it opens and draws its home
+  cleanInstall();
+  const texts = look('1-first-open');
+  check('start: the app opens and draws its home', !!appPid() && texts.length > 0, { texts: texts.slice(0, 12) });
+  // 2. it takes data in and hands all of it back
+  push(made, 'made-up.json');
+  const setup = ask('in', 'made-up.json');
+  check('start: ten weeks of made-up data saved', setup.ok && setup.writes === read(made).records.length, setup);
+  ask('out', 'saved.json');
+  const saved = read(pull('saved.json', join(RUN, 'saved.json')));
+  check('start: the app holds every record', saved.records.length === read(made).records.length, { records: saved.records.length });
+  // 3. stopped and opened again
+  sh(`am force-stop ${PKG}`);
+  sleep(1500);
+  const gone = !appPid();
+  const a = same('after-stop', saved);
+  check('start: stopped and opened again, every record is still there', gone && a.ok, { gone, ...a.detail });
+  // 4. killed the moment a save is answered (Android taking the memory back): the save stays
+  const water = saved.records.find((x) => x.kind === 'water' && !x.deleted);
+  const ed = ask('edit', '', { target: water.id, set: { ml: 777 } });
+  sh(`kill -9 ${appPid()}`);
+  ask('out', 'after-kill.json');
+  const killed = read(pull('after-kill.json', join(RUN, 'after-kill.json')));
+  const k = compare(saved, killed);
+  check('start: killed right after a save, the save is there and nothing else moved', ed.ok && k.changed === 1 && !k.missing.length && !k.extra.length
+    && killed.records.find((x) => x.id === water.id)?.ml === 777, { edit: ed, ...k });
+  // 5. the same build installed over the top, as an update
+  const up = adb('install', '-r', apk);
+  const u = same('after-update', killed);
+  check('start: an update over the top keeps every record', /Success/.test(up) && u.ok, { install: up.trim().split('\n').at(-1), ...u.detail });
+  const before = crashes(); // the restart empties the log
+  // 6. the whole phone restarted
+  adb('reboot');
+  sleep(8000);
+  phoneReady();
+  sleep(10_000); // Android's own start-up work
+  sh(`am start -W -n ${PKG}/dev.aven2.app.MainActivity`);
+  sleep(5000);
+  const p = same('after-restart', killed);
+  check('start: after a phone restart the app opens with every record', !!appPid() && p.ok, p.detail);
+  const last = look('2-after-restart');
+  check('start: and draws its home again', last.length > 0, { texts: last.slice(0, 12) });
+  const bad = [...before, ...crashes()];
+  check('start: no crash and no freeze the whole way', !bad.length, bad);
+}
+
+const gates = { e9a, e9c, e8a, e8c, start };
 if (!gates[gate]) { console.error(`No gate ${gate}.`); process.exit(1); }
 try { gates[gate](); } catch (err) { check(`${gate}: ran to the end`, false, String(err)); }
+if (gate === 'start') writeFileSync(join(RUN, 'log.txt'), adb('logcat', '-d', '-t', '5000')); // no phone of his here: an emptied emulator
 writeFileSync(join(RUN, 'results.json'), JSON.stringify({ serial, gate, apk, at: new Date().toISOString(), results }, null, 2));
 console.log(`\n${results.filter((r) => r.ok).length} of ${results.length} checks passed. Files: ${RUN}`);
 process.exit(results.every((r) => r.ok) ? 0 : 1);

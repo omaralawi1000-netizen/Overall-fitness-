@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Engine } from '../../src/engine/engine';
-import { fixMeasurement, fixWater, fixWeight, logMeasurements, logWater, logWeight, removeEntry, type LogCtx, type Logged } from '../../src/engine/log';
-import { activityWords, addToActivity, fixActivity, logActivity, logPractice, plannedPractices, samePractice } from '../../src/engine/logActivity';
+import { fixMeasurement, fixWater, fixWeight, logMeasurements, logWater, logWeight, removeEntry, samePractice, type LogCtx, type Logged } from '../../src/engine/log';
+import { activityWords, addToActivity, fixActivity, logActivity, logPractice, plannedPractices } from '../../src/engine/logActivity';
 import type { Activity, Bodyweight, Measurement, Water } from '../../src/engine/model';
 import type { NewRecord } from '../../src/engine/plan';
 import { momentOn, placeOn, resolveWhen } from '../../src/engine/when';
@@ -285,5 +285,19 @@ describe('sport', () => {
     expect(plannedPractices(e.allRecords(), '2026-12-21')[0].loggedId).toBe(s.id);
     expect(plannedPractices(e.allRecords(), '2026-12-22')).toEqual([]);
     expect(logPractice(ctx(e, NOW), 'activity:2026-12-21:chess')).toEqual({ ok: false, why: 'missing' });
+  });
+  it('the practices to log are the week as it was changed: moved, skipped, in a break, and an extra one (Codex)', async () => {
+    const { e } = await at();
+    const plan = (o: object) => ({ id: 'plan', kind: 'plan', mode: 'weekly', weekly: {}, rotation: { order: [], pointer: 0, perWeek: 3 }, overrides: [], cleared: [], activities: { 1: ['wrestling'] }, ...o }) as unknown as NewRecord;
+    await e.commit({ type: 't', label: 't', ops: [{ op: 'create', record: plan({ extras: [{ id: 'px1', date: '2026-12-21', activity: 'run' }, { id: 'px2', date: '2026-12-22', activity: 'wrestling' }], sportOff: [{ date: '2026-12-21', type: 'wrestling' }] }) }] });
+    const on = (day: string) => plannedPractices(e.allRecords(), day);
+    expect(on('2026-12-21').map((p) => p.id)).toEqual(['activity:2026-12-21:run:px1']);
+    expect(on('2026-12-22').map((p) => p.type)).toEqual(['wrestling']);
+    const s = await save(e, logPractice(ctx(e, NOW), 'activity:2026-12-21:run:px1'));
+    expect(get<Activity>(e, s.id)).toMatchObject({ type: 'run', day: '2026-12-21' });
+    expect(on('2026-12-21')[0].loggedId).toBe(s.id);
+    await e.commit({ type: 't', label: 't', ops: [{ op: 'update', id: 'plan', set: { pauses: [{ id: 'z', from: '2026-12-22', to: '2026-12-29', reason: 'sick' }] } }] });
+    expect(on('2026-12-22')).toEqual([]);
+    expect(on('2026-12-28')).toEqual([]);
   });
 });

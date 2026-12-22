@@ -245,6 +245,7 @@ describe('import from old Aven', () => {
     expect(byId.get('old:memory:mem2')).toMatchObject({ topic: 'goal', goal: { metric: 'weight', target: 80 } });
     expect(byId.get('plan')).toMatchObject({ weekly: { 1: 'old:routine:r1' }, activities: { 2: ['wrestling'] } });
     expect(byId.get('settings')).toMatchObject({ language: 'da', dayStartHour: 4, restDefaultSec: 150, targets: { kcal: 2600, protein: 170, waterMl: 2500 } });
+    expect(byId.get('settings')).toMatchObject({ body: { birthYear: 2000, heightCm: 181, goalWeightKg: 82 } });
     const why = Object.fromEntries(m.skipped.map((s) => [s.what, s.count]));
     expect(why).toMatchObject({ 'workout still running in old Aven': 1, 'progress photos': 1, 'Coach chat messages': 1, 'damaged food': 1, 'remembered dictation choices': 1,
       'damaged own foods': 1, 'damaged saved meals': 1 });

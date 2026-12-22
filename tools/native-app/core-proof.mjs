@@ -7,7 +7,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 const SDK = process.env.ANDROID_HOME || join(process.env.LOCALAPPDATA || '', 'Android', 'Sdk');
-const ADB = join(SDK, 'platform-tools', 'adb.exe');
+const ADB = join(SDK, 'platform-tools', process.platform === 'win32' ? 'adb.exe' : 'adb');
 const PKG = 'dev.aven2.test';
 const [serial, gate = 'all'] = process.argv.slice(2);
 if (!/^emulator-\d+$/.test(serial || '')) { console.error('Give an emulator serial (emulator-NNNN): this clears the test app and kills its processes.'); process.exit(1); }

@@ -6,12 +6,10 @@ plugins {
   kotlin("jvm") version "2.0.21"
 }
 
-repositories { mavenCentral() }
-
 val core = layout.projectDirectory.dir("../../src/native/modules/aven-core/android/src")
 
 sourceSets {
-  main { kotlin.setSrcDirs(listOf(core.dir("main/java"))); kotlin.include("**/Rules.kt", "**/RestRules.kt") }
+  main { kotlin.setSrcDirs(listOf(core.dir("main/java"))); kotlin.include("**/Rules.kt", "**/ProblemRules.kt", "**/RestRules.kt") }
   test {
     kotlin.setSrcDirs(listOf(core.dir("test/java")))
     kotlin.exclude("**/RestPhoneTest.kt") // needs the Android build

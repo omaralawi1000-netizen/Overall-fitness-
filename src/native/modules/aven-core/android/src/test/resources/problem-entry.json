@@ -1,0 +1,1 @@
+{"t":1800000000000,"last":1800000000000,"n":1,"kind":"crash","where":"workout-core","name":"java.lang.IllegalStateException","frames":["dev.aven2.core.Core.handle (Core.kt:72)","dev.aven2.core.CoreReceiver.onReceive (Receivers.kt:28)"]}
