@@ -90,6 +90,8 @@ first.** A lost or doubled set is the worst thing that can happen, and this way 
 - A core that was wiped, or a phone with a restored backup, starts from history: `afterSeq` keeps its line numbers going up.
 - **A line history can't take** (an older backup put back in the middle of a workout: the set isn't there) is kept in the core and
   noted in the problem log. It holds back its own workout while that is the open one, never another. Nothing repairs it by itself.
+- **Swapped in Aven in the same moment as a Done on the lock screen:** the line says which exercise the set was done on
+  (`exerciseId`). If the slot holds another one by then, the set gets a slot of its own for the old exercise, just before the new one.
 - **Swapping, adding, deleting, reordering, −15 and ticking out of order** need no command of their own: they reach the core
   as the list after the change. The lock screen itself can only do the next set, so its buttons stay simple.
 - **A set the phone cannot log by itself** (no weight known yet) has an empty plan; the lock screen says "Open Aven".
@@ -101,6 +103,9 @@ and `clock` on the state, `lang` and `unit`. Format 1 lines are still read. An o
 When either changed (a restart, or the clock set by hand; another time zone changes neither), `clock.moved` puts every time in the state
 right before anything else is decided. A restart keeps the rest's end by the wall clock; a clock set by hand keeps it by the
 time since start, so the rest is as long as it was.
+The line says which times the core had (`sets`, `paused`), because history may hold newer ones by then: a set he ticked in Aven
+after the clock was set is right already and is left alone. Until that line is in history, a hand-over is refused as stale
+(`clockSetAt`): its times would still be the old clock's.
 
 ## 3. The day snapshot
 

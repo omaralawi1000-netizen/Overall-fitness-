@@ -130,16 +130,15 @@ async function recordLine(e: Engine, line: JournalLine, o: { tz: string; dayStar
   try {
     // an Undo takes back only the Done it was for: not one typed in the app before it (that Done changed nothing here), nor
     // one ticked anew after it
-    if (line.effect.undid === 'set.done') {
-      const was = await e.storedChange(lineActionId({ workoutId: line.workoutId, seq: line.effect.undoes! }));
-      const at = (r: unknown) => (r as { done?: SetDone } | undefined)?.done?.at;
-      if (at(was?.action.changes.find((c) => c.id === line.effect.setId)?.after) !== at(e.get(line.effect.setId!))) return { quiet: true };
-    }
+    const at = (r: unknown) => (r as { done?: SetDone } | undefined)?.done?.at;
+    const undoes = line.effect.undid === 'set.done' ? await e.storedChange(lineActionId({ workoutId: line.workoutId, seq: line.effect.undoes! })) : undefined;
+    const its = at(undoes?.action.changes.find((c) => c.id === line.effect.setId)?.after);
     // Worked out inside the write, from what is saved: never from the screen's copy, which can show a change still
     // being saved (and maybe failing) as if it were in history. Only this workout's records are read (toOps needs no
     // other), so recording a line costs the same with two months of history or ten years.
     let why: string | undefined;
     const ops = (stored: AnyRecord[]) => {
+      if (line.effect.undid === 'set.done' && at(stored.find((r) => r.id === line.effect.setId)) !== its) return [];
       const out = toOps(line, stored, o);
       if (typeof out === 'string') { why = out; return []; }
       return out;
@@ -205,7 +204,8 @@ export function toOps(line: JournalLine, records: AnyRecord[], o: { tz: string; 
       const slot = byId.get(set!.slotId);
       return [...(open && session.state === 'paused' && (session.pausedAt ?? 0) <= line.atWall ? resumeSession(session, line.atWall) : []),
         ...(slot?.deleted ? [{ op: 'update' as const, id: slot.id, set: { deleted: null } }] : []),
-        { op: 'update', id: set!.id, set: { done: done(ef.logged!), skipped: null, deleted: null } }, ...restOps()];
+        { op: 'update', id: set!.id, set: { done: done(ef.logged!), skipped: null, deleted: null } },
+        ...(slot?.kind === 'slot' && ef.exerciseId && ef.exerciseId !== slot.exerciseId ? backOnItsOwn(session, records, slot, set!, ef.exerciseId) : []), ...restOps()];
     }
     case 'set.adjust':
       return [{ op: 'update', id: set!.id, set: { planned: planned(set!.planned, ef.plan!) } }];
@@ -229,7 +229,7 @@ export function toOps(line: JournalLine, records: AnyRecord[], o: { tz: string; 
       return ef.ended === 'discarded' ? discardSession(session, line.atWall) : ef.end === 'lastSet' ? finishAtLastSet(records, session) : finishSession(session, line.atWall);
     case 'clock.moved':
       // set: every time moves with it, the rest's too; restarted: only the rest was timed again
-      return ef.shiftMs ? (open ? shifted(session, records, ef.shiftMs, o.dayStartHour ?? 0) : []) : restOps();
+      return ef.shiftMs ? (open ? shifted(session, records, line, o.dayStartHour ?? 0) : []) : restOps();
   }
   return `no rule for ${line.command}`;
 
@@ -251,17 +251,52 @@ function restOf(r: CoreRest, was: Rest | undefined): Rest {
     ...(r.phase === 'paused' ? { pausedLeftMs: r.leftMs ?? 0 } : {}) };
 }
 
-/** The phone's clock was put right in the middle of a workout: its times move with it, so its length stays what it was. */
-function shifted(session: Session, records: AnyRecord[], ms: number, dayStartHour: number): Op[] {
-  const start = session.startedAt;
-  const day = start !== undefined && session.day === dayKeyAt(start, session.tz, dayStartHour) ? dayKeyAt(start + ms, session.tz, dayStartHour) : session.day;
+/**
+ * He swapped the exercise in the app in the same moment, and the set was done on the one before it: it goes back to that
+ * one, in a slot of its own just before the new exercise, as a swap after a done set leaves it (training.ts `swapExercise`).
+ */
+function backOnItsOwn(session: Session, records: AnyRecord[], slot: Slot, set: WorkSet, exerciseId: string): Op[] {
+  const id = `${slot.id}.${exerciseId}`;
   const mine = records.filter((r): r is Slot | WorkSet => (r.kind === 'slot' || r.kind === 'set') && r.sessionId === session.id && !r.deleted);
+  const there = mine.some((r) => r.id === id);
+  const inSlot = (slotId: string) => mine.filter((r) => r.kind === 'set' && r.slotId === slotId && r.id !== set.id).length;
   return [
-    { op: 'update', id: session.id, set: { at: session.at + ms, events: session.events.map((e) => ({ ...e, at: e.at + ms })), ...(start !== undefined ? { startedAt: start + ms } : {}),
-      ...(session.pausedAt !== undefined ? { pausedAt: session.pausedAt + ms } : {}), ...(session.rest ? { rest: { ...session.rest, startedAt: session.rest.startedAt + ms, endsAt: session.rest.endsAt + ms } } : {}), ...(day !== session.day ? { day } : {}) } },
-    ...mine.flatMap((r): Op[] => {
-      const set = { ...(day !== session.day ? { day } : {}), ...(r.kind === 'set' && r.done ? { done: { ...r.done, at: r.done.at + ms } } : {}) };
-      return Object.keys(set).length ? [{ op: 'update', id: r.id, set }] : [];
+    ...(there ? [] : [...mine.flatMap((r): Op[] => (r.kind === 'slot' && r.order >= slot.order ? [{ op: 'update', id: r.id, set: { order: r.order + 1 } }] : [])),
+      { op: 'create' as const, record: { id, kind: 'slot', day: session.day, sessionId: session.id, exerciseId, order: slot.order, ...(slot.restSec !== undefined ? { restSec: slot.restSec } : {}) } as NewRecord }]),
+    // what was planned since is for the new exercise
+    { op: 'update', id: set.id, set: { slotId: id, order: inSlot(id), planned: null } },
+    ...(inSlot(slot.id) ? [] : [{ op: 'create' as const, record: { id: `${set.id}.next`, kind: 'set', day: session.day, sessionId: session.id, slotId: slot.id, order: 0, type: 'working' } as NewRecord }]),
+  ];
+}
+
+/**
+ * The phone's clock was put right in the middle of a workout: its times move with it, so its length stays what it was. What
+ * he did in the app since then is in the new clock already and stays. The core says what it had: those times are the old
+ * clock's. Set forward, the times say it too: the old clock never got further than this.
+ */
+function shifted(session: Session, records: AnyRecord[], line: JournalLine, dayStartHour: number): Op[] {
+  const ms = line.effect.shiftMs!, start = session.startedAt;
+  const had = new Map((line.effect.sets ?? []).map((s) => [s.id, s.done && s.done.atWall - ms]));
+  const setBefore = (s: WorkSet) => had.get(s.id) === s.done!.at || (ms > 0 && s.done!.at <= line.atWall - ms);
+  // pauses are in order, and the last one before it left the workout paused or running, as the core had it
+  const back = session.events.findIndex((e, i) => (ms > 0 && e.at > line.atWall - ms) || e.at < (session.events[i - 1]?.at ?? start ?? session.at));
+  const most = back < 0 ? session.events.length : back;
+  let old = most;
+  while (old > 0 && (session.events[old - 1].type === 'pause') !== !!line.effect.paused) old--;
+  old ||= most;
+  const events = session.events.map((e, i) => (i < old ? { ...e, at: e.at + ms } : e));
+  const mine = records.filter((r): r is Slot | WorkSet => (r.kind === 'slot' || r.kind === 'set') && r.sessionId === session.id && !r.deleted);
+  const pausedNow = session.events.slice(old).some((e) => e.at === session.pausedAt);
+  const pausedAt = session.pausedAt === undefined || pausedNow ? session.pausedAt : session.pausedAt + ms;
+  const r = session.rest, after = r && mine.find((x) => x.id === r.afterSetId);
+  const rest = r && (after?.kind === 'set' && after.done ? setBefore(after) : ms < 0 || r.startedAt <= line.atWall - ms)
+    ? { ...r, startedAt: r.startedAt + ms, endsAt: r.endsAt + ms, ...(pausedNow && r.pausedLeftMs !== undefined ? { pausedLeftMs: Math.max(0, r.endsAt + ms - pausedAt!) } : {}) } : r;
+  const day = start !== undefined && session.day === dayKeyAt(start, session.tz, dayStartHour) ? dayKeyAt(start + ms, session.tz, dayStartHour) : session.day;
+  return [
+    { op: 'update', id: session.id, set: { at: session.at + ms, events, ...(start !== undefined ? { startedAt: start + ms } : {}), ...(pausedAt !== undefined ? { pausedAt } : {}), ...(rest ? { rest } : {}), ...(day !== session.day ? { day } : {}) } },
+    ...mine.flatMap((x): Op[] => {
+      const set = { ...(day !== session.day ? { day } : {}), ...(x.kind === 'set' && x.done && setBefore(x) ? { done: { ...x.done, at: x.done.at + ms } } : {}) };
+      return Object.keys(set).length ? [{ op: 'update', id: x.id, set }] : [];
     }),
   ];
 }
