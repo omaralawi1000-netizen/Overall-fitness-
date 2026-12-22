@@ -32,10 +32,14 @@ export interface Night {
    * says which: `start` and `end` are that one piece, never a bedtime to show */
   napsInside?: true;
   /** the length is only from falling asleep to getting up, for the night itself or for a nap beside a measured night: nobody
-   * measured how much of it was awake, so `minutes` is the most it can have been */
+   * measured how much of it was awake, so `minutes` is the most it can have been. Always there on a guess */
   fromTimes?: 'night' | 'nap';
   /** the person wrote it down or corrected it */
   own?: true;
+  /** what the person wrote is a guess, because the watch had no record of this night; say "your guess" */
+  guess?: true;
+  /** the watch's record came later and took the place of the person's guess: say so once */
+  replacedGuess?: true;
 }
 export type LastNight =
   | { state: 'known'; night: Night }
@@ -101,7 +105,7 @@ const MIN = 60_000;
 const CUT_SHORT_UNDER = 300;
 const CUT_SHORT_BEFORE = 180;
 
-interface Block { start: number; end: number; minutes: number; awakeMin?: number; stages?: Night['stages']; stageList?: SleepStage[]; avgHr?: number; tz: string; own: boolean; fromTimes: boolean }
+interface Block { start: number; end: number; minutes: number; awakeMin?: number; stages?: Night['stages']; stageList?: SleepStage[]; avgHr?: number; tz: string; own: boolean; guess: boolean; fromTimes: boolean }
 
 export const live = <T extends AnyRecord>(rs: AnyRecord[], kind: T['kind']) => rs.filter((r): r is T => r.kind === kind && !r.deleted);
 export const sum = (xs: number[]) => xs.reduce((a, b) => a + b, 0);
@@ -129,11 +133,11 @@ function blockOf(s: Sleep, c: HealthClock): Block | undefined {
   const awakeMin = s.awakeMin ?? up, minutes = s.minutes ?? counted ?? elapsed - (awakeMin ?? 0);
   const own = s.source === 'tap' || s.source === 'voice' || s.source === 'coach';
   if (!(elapsed > 0) || elapsed > LONGEST_MIN || s.end > c.now || !(minutes > 0) || minutes > elapsed + 1) return undefined;
-  return { start: s.start, end: s.end, minutes, awakeMin, stages: stagesOf(s), stageList: s.stageList, avgHr: s.avgHr, tz: s.tz ?? c.tz, own, fromTimes: s.minutes === undefined && awakeMin === undefined && !own };
+  return { start: s.start, end: s.end, minutes, awakeMin, stages: stagesOf(s), stageList: s.stageList, avgHr: s.avgHr, tz: s.tz ?? c.tz, own, guess: own && s.typed === 'guess', fromTimes: s.minutes === undefined && awakeMin === undefined && !own };
 }
 
 /** The same sleep written by two sources is counted once: the person first, then a source that saw the stages, then the longest. */
-function untangle(blocks: Block[]): { kept: Block[] } | { conflict: [number, number] } {
+function settle(blocks: Block[]): { kept: Block[] } | { conflict: [number, number] } {
   const rank = (b: Block) => (b.own ? 2 : 0) + (b.stages ? 1 : 0);
   const kept: Block[] = [], rivals = new Map<Block, Block[]>();
   for (const b of [...blocks].sort((x, y) => rank(y) - rank(x) || y.minutes - x.minutes)) {
@@ -149,6 +153,23 @@ function untangle(blocks: Block[]): { kept: Block[] } | { conflict: [number, num
     if (Math.abs(k.minutes - least) > AGREE_WITHIN && Math.abs(k.minutes - inTurn) > AGREE_WITHIN) return { conflict: [Math.round(least), Math.round(k.minutes)] };
   }
   return { kept: kept.sort((a, b) => a.start - b.start) };
+}
+
+const overlap = (a: Pick<Block, 'start' | 'end'>, b: Pick<Block, 'start' | 'end'>) => a.start < b.end && a.end > b.start;
+
+/** What the watch has of a sleep the person typed: nothing or only a piece of it, a whole record, or records that disagree. */
+function watchHas(typed: Pick<Block, 'start' | 'end'>, blocks: Block[]): 'no' | 'yes' | 'conflict' {
+  const u = settle(blocks.filter((b) => !b.own && overlap(b, typed)));
+  if ('conflict' in u) return 'conflict';
+  if (!u.kept.length) return 'no';
+  const minutes = sum(u.kept.map((b) => b.minutes)), missedEnd = (typed.end - u.kept.at(-1)!.end) / MIN;
+  const piece = (typed.end - typed.start) / MIN >= WHOLE_NIGHT_MIN && (minutes < WHOLE_NIGHT_MIN || (minutes < CUT_SHORT_UNDER && missedEnd >= CUT_SHORT_BEFORE));
+  return piece ? 'no' : 'yes';
+}
+
+/** The same sleep counted once, after a guess has given way to the watch's own record. */
+function untangle(blocks: Block[]) {
+  return settle(blocks.filter((b) => !b.guess || watchHas(b, blocks) !== 'yes'));
 }
 
 /** Does it touch the hours nearly everybody sleeps (midnight to six)? */
@@ -195,8 +216,10 @@ function dayFromBlocks(day: string, blocks: Block[]): LastNight {
     // over half of the night's sleep, or it isn't the night's average
     ...(asleep(beating) > asleep(main) / 2 ? { avgHr: Math.round(sum(beating.map((b) => b.avgHr! * b.minutes)) / asleep(beating)) } : {}),
     ...(nap > 0 ? { napMin: nap } : {}),
-    ...(main.some((b) => b.fromTimes) ? { fromTimes: 'night' as const } : u.kept.some((b) => b.fromTimes) ? { fromTimes: 'nap' as const } : {}),
+    ...(main.some((b) => b.fromTimes || b.guess) ? { fromTimes: 'night' as const } : u.kept.some((b) => b.fromTimes) ? { fromTimes: 'nap' as const } : {}),
     ...(main.some((b) => b.own) ? { own: true as const } : {}),
+    ...(main.some((b) => b.guess) ? { guess: true as const } : {}),
+    ...(blocks.some((b) => b.guess && !u.kept.includes(b) && main.some((m) => overlap(m, b))) ? { replacedGuess: true as const } : {}),
   } };
 }
 
@@ -214,6 +237,24 @@ function dayFromTotal(h: HealthDay, c: HealthClock): LastNight | undefined {
     day: h.day!, tz: h.tz ?? c.tz, minutes, ...(timed ? { start, end } : {}), ...(h.awakeMin !== undefined ? { awakeMin: h.awakeMin } : {}), ...(stages ? { stages } : {}),
     ...(pieces ? { napsInside: true as const } : {}),
   } };
+}
+
+/** Is none of this the night a day's total stands for, but a sleep beside it? */
+const besideTotal = (night: Night, bs: Pick<Block, 'start' | 'end' | 'tz'>[]) =>
+  !bs.some((b) => (night.start !== undefined ? overlap(b, { start: night.start, end: night.end! }) : inTheNight(b)));
+
+/**
+ * What to save as `typed` on a sleep the person types: a correction when the watch has a record of that same sleep, a guess
+ * when it has none or only a piece. Ask it again each time they change it.
+ */
+export function typedAs(records: AnyRecord[], sleep: { start: number; end: number }, c: HealthClock): 'guess' | 'correction' {
+  if (watchHas(sleep, live<Sleep>(records, 'sleep').flatMap((s) => blockOf(s, c) ?? [])) !== 'no') return 'correction';
+  const day = dayKeyAt(sleep.end, c.tz);
+  const known = live<HealthDay>(records, 'healthDay').some((h) => {
+    const total = h.day === day ? dayFromTotal(h, c) : undefined;
+    return total?.state === 'known' && !besideTotal(total.night, [{ ...sleep, tz: c.tz }]);
+  });
+  return known ? 'correction' : 'guess';
 }
 
 /** What is known about the sleep of each day, from `from` to `to`. A day with nothing at all isn't in it. */
@@ -240,8 +281,9 @@ function sleepByDay(records: AnyRecord[], c: HealthClock, from: string, to: stri
   for (const [day, bs] of blocks) {
     const got = dayFromBlocks(day, bs), total = out.get(day);
     // a nap or a piece says less than a total that is already there, also a long nap beside the night the total knows
-    const beside = total?.state === 'known' && !bs.some((b) => (total.night.start !== undefined ? b.start < total.night.end! && b.end > total.night.start : inTheNight(b)));
-    if (total?.state !== 'known' || !(beside || got.state === 'missing' || got.state === 'partial')) out.set(day, got);
+    const beside = total?.state === 'known' && besideTotal(total.night, bs);
+    if (total?.state === 'known' && !beside && got.state === 'known' && got.night.guess) out.set(day, { state: 'known', night: { ...total.night, replacedGuess: true } });
+    else if (total?.state !== 'known' || !(beside || got.state === 'missing' || got.state === 'partial')) out.set(day, got);
   }
   return out;
 }

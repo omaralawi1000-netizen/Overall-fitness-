@@ -21,6 +21,7 @@ Problems found:
 - Decided (Claude): no readiness score, the data cannot carry one. `Sleep` records got `stageList` and `avgHr`. Training comes from
   `readTraining` (`src/progress/read.ts`).
 - Run twice on his real backups on the PC (morning): the wrong answers from old data are fixed, results in `docs/health.md` "Honest limits".
+- A night the person types is a guess (the watch's record replaces it) or a correction (it stays): `typedAs`, `docs/health.md`.
 - Not yet: the watch sync has to save the two new fields.
 - Next: the health design draws on these; then the screens and the sync call them.
 

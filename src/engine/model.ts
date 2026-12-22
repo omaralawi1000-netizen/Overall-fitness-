@@ -234,6 +234,8 @@ export interface Sleep extends Envelope {
   stageList?: SleepStage[];
   /** average heart rate while asleep, only from enough readings (`asleepAverage` in src/health/heart.ts) */
   avgHr?: number;
+  /** a night typed by the person, set when it is saved with `typedAs` (src/health/sleep.ts): a `guess` gives way to the watch's own record, a `correction` never does. Absent: a correction */
+  typed?: 'guess' | 'correction';
 }
 export interface HealthDay extends Envelope {
   kind: 'healthDay';

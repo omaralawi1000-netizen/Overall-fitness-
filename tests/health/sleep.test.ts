@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { trainingFacts } from '../../src/coach/training-facts';
 import type { AnyRecord } from '../../src/engine/model';
 import { addDays, dayKeyAt } from '../../src/engine/time';
-import { nightFromStages, sleepNow } from '../../src/health/sleep';
+import { nightFromStages, sleepNow, typedAs } from '../../src/health/sleep';
 import { TODAY, TZ, at, before, clock, healthDay, night } from './made';
 
 const now = (records: AnyRecord[], time = '12:00') => sleepNow(records, clock(time));
@@ -377,5 +377,73 @@ describe('nights that are easy to get wrong', () => {
   it('is not talked out of a conflict by the same piece written twice', () => {
     const half = night(TODAY, '03:00', '07:00');
     expect(sleepNow([night(TODAY, '23:00', '07:00'), half, { ...half, id: 'again' }], clock()).lastNight).toEqual({ state: 'conflict', minutes: [240, 480] });
+  });
+});
+
+describe('a night the person typed', () => {
+  const guess = (from: string, to: string, more = {}) => night(TODAY, from, to, { minutes: undefined, source: 'tap', typed: 'guess', ...more });
+  const correction = (from: string, to: string) => night(TODAY, from, to, { minutes: undefined, source: 'tap', typed: 'correction' });
+  const last = (...records: AnyRecord[]) => sleepNow(records, clock('16:00')).lastNight;
+
+  it('shows a guess as a guess: at most that long, no score, not in the averages', () => {
+    const s = sleepNow([guess('23:00', '07:00')], clock());
+    expect(s.lastNight).toMatchObject({ state: 'known', night: { minutes: 480, own: true, guess: true, fromTimes: 'night' } });
+    expect(s).not.toHaveProperty('score');
+    expect(s.week.nights).toBe(0);
+  });
+  it('lets the watch replace a guess when its record comes, and says so', () => {
+    const got = last(guess('23:00', '07:00'), night(TODAY, '23:40', '06:30', { awakeMin: 20 }));
+    expect(got).toMatchObject({ state: 'known', night: { minutes: 390, start: at('2026-12-09', '23:40'), replacedGuess: true } });
+    expect(got).not.toHaveProperty('night.own');
+    expect(got).not.toHaveProperty('night.guess');
+    expect(sleepNow([guess('23:00', '07:00'), night(TODAY, '23:40', '06:30')], clock())).toHaveProperty('score');
+  });
+  it('lets a night in pieces and an old day total replace a guess too', () => {
+    expect(last(guess('23:00', '07:00'), night(TODAY, '23:30', '02:00'), night(TODAY, '02:30', '06:30'))).toMatchObject({ night: { minutes: 390, awakeMin: 30, replacedGuess: true } });
+    expect(last(guess('23:00', '07:00'), healthDay(TODAY, { sleepMin: 400 }))).toMatchObject({ night: { minutes: 400, replacedGuess: true } });
+  });
+  it('keeps the guess when the watch has only a piece of the night, or two records that disagree', () => {
+    for (const piece of [night(TODAY, '02:00', '04:00'), night(TODAY, '23:10', '03:30')]) expect(last(guess('23:00', '07:00'), piece)).toMatchObject({ night: { minutes: 480, guess: true } });
+    expect(last(guess('23:00', '07:00'), night(TODAY, '23:00', '06:50'), night(TODAY, '02:00', '06:50'))).toMatchObject({ night: { minutes: 480, guess: true } });
+  });
+  it('takes a real short night over the guess', () => {
+    expect(last(guess('23:00', '07:00'), night(TODAY, '02:30', '06:45'))).toMatchObject({ night: { minutes: 255, replacedGuess: true } });
+  });
+  it('keeps the guess for the night when the watch saw only a nap, and the watch for a nap that was guessed', () => {
+    expect(last(guess('23:00', '07:00'), night(TODAY, '14:00', '14:40'))).toMatchObject({ night: { minutes: 520, napMin: 40, guess: true } });
+    const napped = last(night(TODAY, '23:00', '06:00'), guess('14:00', '15:00'), night(TODAY, '14:10', '14:40'));
+    expect(napped).toMatchObject({ night: { minutes: 450, napMin: 30 } });
+    expect(napped).not.toHaveProperty('night.replacedGuess');
+    // a guessed nap doesn't make the measured night beside it a guess
+    const beside = sleepNow([night(TODAY, '23:00', '06:00'), guess('14:00', '15:00')], clock('16:00'));
+    expect(beside).toMatchObject({ lastNight: { night: { minutes: 480, napMin: 60 } }, score: { day: TODAY } });
+    expect(beside).not.toHaveProperty('lastNight.night.guess');
+  });
+  it('fills in the end the watch missed, until the whole record comes', () => {
+    const end = guess('03:00', '07:00');
+    expect(last(night(TODAY, '23:00', '03:00'), end)).toMatchObject({ night: { minutes: 480, guess: true, fromTimes: 'night' } });
+    expect(last(night(TODAY, '23:00', '06:40'), end)).toMatchObject({ night: { minutes: 460, replacedGuess: true } });
+  });
+  it('keeps a correction over the watch, also when it syncs again, and over an old day total', () => {
+    const watch = night(TODAY, '23:00', '09:00');
+    for (const records of [[watch], [{ ...watch, id: 'again', updatedAt: watch.updatedAt + 9e6 }], [healthDay(TODAY, { sleepMin: 600 })]]) {
+      const got = last(correction('23:00', '07:00'), ...records);
+      expect(got).toMatchObject({ night: { minutes: 480, own: true } });
+      expect(got).not.toHaveProperty('night.guess');
+    }
+  });
+
+  it('is a guess when nothing came, and a correction when a record was there', () => {
+    const typed = { start: at('2026-12-09', '23:00'), end: at(TODAY, '07:00') }, as = (...records: AnyRecord[]) => typedAs(records, typed, clock('16:00'));
+    expect(as()).toBe('guess');
+    expect(as(night(TODAY, '23:30', '08:30'))).toBe('correction');
+    expect(as(healthDay(TODAY, { sleepMin: 600 }))).toBe('correction');
+    expect(as(night(TODAY, '23:00', '06:50'), night(TODAY, '02:00', '06:50'))).toBe('correction');
+    // a nap, another night, a piece, an earlier guess or a deleted record is no record of this night
+    expect(as(night(TODAY, '14:00', '14:40'), night('2026-12-09', '23:00', '07:00'))).toBe('guess');
+    expect(as(night(TODAY, '23:10', '03:30'))).toBe('guess');
+    expect(as(guess('23:30', '06:00'))).toBe('guess');
+    expect(as(night(TODAY, '23:30', '08:30', { deleted: { at: 1, by: 'a' } }))).toBe('guess');
+    expect(as(healthDay(TODAY, { sleepMin: 60, sleepStart: at(TODAY, '14:00'), sleepEnd: at(TODAY, '15:00') }))).toBe('guess');
   });
 });

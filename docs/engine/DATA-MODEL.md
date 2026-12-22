@@ -127,7 +127,8 @@ arm, thigh, neck), `cm` (+ `entered` when typed in inches). All three: `dateOnly
 ### Health (for the watch later)
 **`sleep`**: one night or nap. `start`, `end` (ms), `minutes?`, `deepMin?`, `remMin?`, `lightMin?`, `awakeMin?`,
 `stageList?` (the stages in order: `stage` awake, light, deep, rem or asleep, `at` ms, `min`), `avgHr?` (average heart rate
-asleep, only from enough readings; rules in `docs/health.md`).
+asleep, only from enough readings; rules in `docs/health.md`), `typed?` (`guess` or `correction`, only on a night the person
+typed: a guess gives way to the watch's record, a correction doesn't).
 **`healthDay`** (`id: health:<day>`): the watch's numbers for a day, every one optional: `steps?`, `activeKcal?`,
 `restHr?`, `hrv?`, `spo2?`, `respRate?`, `vo2max?`, `bodyFat?`, and so on. A missing night or number is simply absent.
 

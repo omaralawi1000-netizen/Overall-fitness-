@@ -44,12 +44,19 @@ One of five answers: `known`, `notYet` (it may still come: until an hour after t
 - A night belongs to the calendar day it ended on, in the time zone it was slept in. Pieces with under two hours between
   them are one night, also across midnight; the time between counts as awake. Somebody up at 03:45 sees that night right
   away, even when their day starts at four.
-- What the person typed wins over the watch. Then a source with stages, then the longest. Nothing is counted twice.
+- A night the person typed is one of two things, saved as `typed` on the record (`typedAs` says which at that moment):
+  - a `guess`, typed because the watch had nothing or only a piece. It shows as "your guess", with no score and outside the averages. The
+    watch's own record takes its place when it comes (`replacedGuess`: the screen says so). A record that is only a piece, or two that
+    disagree, don't replace it;
+  - a `correction`, typed while there was a record. It wins over the watch, also when the watch syncs again. No mark counts as this one.
+  Both are about the sleep they overlap: a guessed nap says nothing about the night, and a correction that doesn't touch the watch's times
+  at all is a second sleep, so a screen that corrects a night starts from the record's own times.
+- Then a source with stages, then the longest. Nothing is counted twice.
 - Under three hours, or under five hours and ending three hours before the usual time to get up, reads as a watch that
   stopped (`partial`), unless the person typed it.
 - Without a total, the time asleep comes from the stages. With only a from and a to, the length is that whole stretch, marked `fromTimes` (`night`, or `nap` for a nap beside a measured night): say "in bed", not "asleep".
-  It was at most that, so it gets no score and is left out of the averages, but under 5 hours in bed is still a short night. Times the person
-  typed are taken at their word.
+  It was at most that, so it gets no score and is left out of the averages, but under 5 hours in bed is still a short night. A correction
+  the person typed is taken at its word.
 - A sleep outside midnight to six is a nap when it is under three hours, or under five and begun between noon and six in the evening.
   Begun in the morning or evening it counts as the night from three hours: that is more often a late or early night than a nap, though the data can't prove it.
 - Naps count in the day's total (and so in the score and the week) and are also given apart. A nap never makes a short night long: the
