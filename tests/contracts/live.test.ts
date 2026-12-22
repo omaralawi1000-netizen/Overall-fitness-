@@ -170,6 +170,19 @@ describe('the open workout on the phone\'s own part', () => {
     app.agree();
   });
 
+  it('killed right after such a double tick was read, then unticked: reading it again does not tick it once more', async () => {
+    const { phone, app } = await both();
+    phone.meanwhile = () => { phone.lockDone(); };
+    phone.dies = { at: 'recorded', left: 0 };
+    await app.tick('w1a1', { kg: 42.5, reps: 9 });
+    expect(phone.lines.length).toBeGreaterThan(0);
+    app.faults = [];
+    await app.e.run({ type: 't', label: 't', ops: untickSet(app.s, app.set('w1a1')) }).result;
+    await app.restart();
+    app.agree();
+    expect(doneIds(app)).toEqual([]);
+  });
+
   it('two different sets in one moment, one here and one there: both are kept', async () => {
     const { phone, app } = await both();
     phone.meanwhile = () => { phone.lockDone(); };
@@ -289,11 +302,15 @@ describe('the open workout on the phone\'s own part', () => {
 
   it('a change in the app that could not be saved is taken back, and the core never hears of it', async () => {
     const { phone, app } = await both();
+    const n = phone.sent.length;
     const back = await diskFull((store) => store === 'records');
-    const r = await app.tick('w1a1');
+    const { result } = app.e.run({ type: 't', label: 't', ops: tickSet({ session: app.s, set: app.set('w1a1'), done: { kg: 40, reps: 10 }, now: app.c.now() }) });
+    await app.live.sync(); // asked while the tick is on the screen and not saved yet
+    const r = await result;
     back();
     expect(r.status).toBe('failed');
     app.agree();
+    expect(phone.sent.length).toBe(n);
     expect(coreNext(phone.core.state!.sets)!.id).toBe('w1a1');
   });
 
