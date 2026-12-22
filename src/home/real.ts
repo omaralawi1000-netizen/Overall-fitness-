@@ -5,13 +5,16 @@
  *
  * Missing data is not truth (his rule, 2 Dec): a meal not logged is unknown, never zero; a food without a protein value
  * makes that meal's amount unknown, so the home claims no total or gap that day. What there is no data for stays out:
- * no sleep, wake, alarm, bedtime or fixed points (work, class) yet, so those stories don't show. His plan has days, not
- * hours, so a planned workout is `anytime` that day, never given a time he didn't set.
+ * no sleep, wake, alarm, bedtime or fixed points (work, class) yet, so those stories don't show. A plan has days, not
+ * hours, so what is planned is `anytime` that day, unless a sport has its time in the plan.
  */
-import type { Activity, ActivityType, AnyRecord, FoodLog, Session as Workout, Settings } from '../engine/model';
+import type { AnyRecord, FoodLog, Session as Workout, Settings } from '../engine/model';
 import { dailyFoods } from '../engine/planned-meals';
 import { addDays, dayKeyAt, diffDays, wallClock } from '../engine/time';
-import { exerciseInfo, nextSet, performancesByExercise, countable, routineFor, valuesFor } from '../engine/training';
+import { exerciseInfo, nextSet, performancesByExercise, countable, valuesFor } from '../engine/training';
+import { occurrenceId, weekPlan } from '../engine/week';
+import { SPORT_WORDS } from '../engine/week-words';
+import { momentOn } from '../engine/when';
 import { elapsedMs, openDrafts, restLeftMs, sessionDay, setsOf } from '../engine/workout';
 import { amountLabel } from '../food/day';
 import type { Facts } from './story';
@@ -25,13 +28,6 @@ const USUAL = { days: 14, times: 4, near: 60 } as const;
 const AHEAD = 7;
 /** A Monday: story.ts's day 0 (weekday = day % 7). */
 const EPOCH = '2024-01-01';
-
-const ACTIVITY: Record<ActivityType, { en: string; da: string }> = {
-  wrestling: { en: 'Wrestling', da: 'Brydning' }, run: { en: 'Run', da: 'Løb' }, walk: { en: 'Walk', da: 'Gåtur' },
-  cycle: { en: 'Cycling', da: 'Cykling' }, swim: { en: 'Swim', da: 'Svømning' }, row: { en: 'Rowing', da: 'Roning' },
-  hike: { en: 'Hike', da: 'Vandretur' }, mobility: { en: 'Mobility', da: 'Mobilitet' }, stairs: { en: 'Stairs', da: 'Trapper' },
-  warmup: { en: 'Warm-up', da: 'Opvarmning' }, recovery: { en: 'Recovery', da: 'Restitution' }, other: { en: 'Activity', da: 'Aktivitet' },
-};
 
 const same = (s: string) => ({ en: s, da: s });
 /** A workout's name as he wrote it; one he left blank is called what it is. */
@@ -87,40 +83,30 @@ export function realDay(all: AnyRecord[], nowMs: number, tz: string): Omit<Out, 
   const now = tOf(nowMs);
 
   const workouts = records.filter((r): r is Workout => r.kind === 'session');
-  const activities = records.filter((r): r is Activity => r.kind === 'activity');
   const dayOf = (r: AnyRecord) => r.day ?? dayKeyAt(r.at, r.tz, dayStart);
 
   // ── planned workouts: today and the week ahead ──
-  const plan = records.find((r) => r.kind === 'plan');
-  const sessions: Out['sessions'] = [];
-  for (let i = 0; i <= AHEAD; i++) {
-    const key = addDays(calToday, i);
-    // a rotation only says what is next, not which day: later days count only when a workout was moved onto them
-    const fixedDay = !plan || plan.mode === 'weekly' || plan.overrides.some((o) => o.date === key)
-      || records.some((r) => r.kind === 'routine' && r.oneOff === key);
-    const routine = i === 0 || fixedDay ? routineFor(records, key) : null;
-    // a workout started that day (finished, open, or stopped early) settles it: no "not logged" over one he did
-    // on its athlete day, as Train counts it: a 01:00 workout before a 04:00 day start is the day before's (Codex)
-    const tried = workouts.some((w) => w.state !== 'planned' && w.state !== 'discarded' && w.startedAt !== undefined
-      && sessionDay(w, dayStart) === key);
-    if (routine) {
-      sessions.push({ id: `plan:${key}:${routine.id}`, name: named(routine.name), at: dayT(key), anytime: true,
-        exercises: routine.items.length || undefined, done: tried || undefined });
-    }
-    for (const type of plan?.activities[new Date(`${key}T12:00:00Z`).getUTCDay()] ?? []) {
-      const did = activities.some((a) => a.type === type && dayOf(a) === key);
-      sessions.push({ id: `activity:${key}:${type}`, name: ACTIVITY[type], at: dayT(key), anytime: true, done: did || undefined });
-    }
-  }
+  // week.ts knows what a day has: moved, extra and skipped sessions, sports at their time, breaks, and a workout started
+  // that day settling it (no "not logged" over one he did, on its athlete day, as Train counts it; Codex). A time before
+  // the day-start hour is that night, on the next calendar day, as logging places it (Codex)
+  const athleteDay = dayKeyAt(nowMs, tz, dayStart);
+  const ahead = diffDays(calToday, athleteDay) + AHEAD + 1;
+  const sessions: Out['sessions'] = weekPlan(records, athleteDay, athleteDay, ahead).flatMap(({ day, items }) => items.flatMap((i) => {
+    const [h, min] = (i.time ?? '0:0').split(':').map(Number);
+    const at = i.time ? tOf(momentOn(day, { h, min }, tz, dayStart)) : dayT(day);
+    if (i.state === 'off' || at < dayT(calToday)) return [];
+    return [{ id: occurrenceId(i), name: i.routine ? named(i.routine.name) : SPORT_WORDS[i.sport!], at, ...(i.time ? {} : { anytime: true }),
+      exercises: i.routine?.items.length || undefined, done: i.state !== 'planned' || undefined }];
+  }));
 
   // ── a workout just finished today ──
   const fin = workouts.filter((w) => w.state === 'finished' && w.endedAt !== undefined && dayKeyAt(w.endedAt, w.tz) === calToday)
     .sort((a, b) => b.endedAt! - a.endedAt!)[0];
   const finished: Out['finished'] = fin ? { id: fin.id, name: named(fin.name), endedAt: tOf(fin.endedAt!) } : undefined;
   // his most recent finished workout on any day, for the quiet home's last true thing
-  const lastW = workouts.filter((w) => w.state === 'finished' && w.endedAt !== undefined && w.endedAt <= nowMs)
-    .sort((a, b) => b.endedAt! - a.endedAt!)[0];
-  const lastWorkout = lastW ? { name: named(lastW.name), endedAt: tOf(lastW.endedAt!) } : undefined;
+  const endOf = (w: Workout) => w.endedAt ?? w.startedAt ?? w.at;
+  const lastW = workouts.filter((w) => w.state === 'finished' && endOf(w) <= nowMs).sort((a, b) => endOf(b) - endOf(a))[0];
+  const lastWorkout = lastW ? { name: named(lastW.name), endedAt: lastW.endedAt ?? lastW.startedAt ? tOf(endOf(lastW)) : Math.min(now, dayT(sessionDay(lastW, dayStart)) + 720) } : undefined;
 
   // ── food: his usual meals, then today's meals and tomorrow's already settled ──
   const foods = dailyFoods(records.filter((r): r is FoodLog => r.kind === 'food'), dayOf);
@@ -207,8 +193,8 @@ export function realDay(all: AnyRecord[], nowMs: number, tz: string): Omit<Out, 
   // days with anything he logged or did; 0 = the very first open
   const days = new Set<string>();
   for (const r of records) {
-    if (r.kind === 'food' || r.kind === 'activity' || r.kind === 'bodyweight' || r.kind === 'water') days.add(dayOf(r));
-    else if (r.kind === 'session' && r.startedAt !== undefined && r.state !== 'discarded') days.add(sessionDay(r, dayStart));
+    if (r.kind === 'food' || r.kind === 'activity' || r.kind === 'bodyweight' || r.kind === 'water' || r.kind === 'measurement') days.add(dayOf(r));
+    else if (r.kind === 'session' && r.state !== 'planned' && r.state !== 'discarded') days.add(sessionDay(r, dayStart));
   }
 
   return {

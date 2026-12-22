@@ -147,8 +147,8 @@ describe('the conversation a screen draws', () => {
   it('Apply makes the offered change once, even on a double tap, and a later "yes" can\'t make it again', async () => {
     const water = { name: 'log_water' as const, ml: 500 };
     const s = await setup([say('Want me to log 500 ml?', [{ how: 'offer', ...water }]), say('Done.', [{ how: 'do', ...water }])]);
-    s.chat.mine('I drank a bottle of water');
-    const r = await s.chat.answer('I drank a bottle of water');
+    s.chat.mine('I drank my bottle on the way home');
+    const r = await s.chat.answer('I drank my bottle on the way home');
     if (!r.ok) throw new Error(r.error);
     expect(r.msg.a!.offer?.label).toBeTruthy();
     const [one, two] = await Promise.all([s.chat.apply(r.msg.id), s.chat.apply(r.msg.id)]);
@@ -162,8 +162,8 @@ describe('the conversation a screen draws', () => {
   it('a "yes" in words retires the Apply button it accepted, and the last answer loses its More', async () => {
     const water = { name: 'log_water' as const, ml: 500 };
     const s = await setup([say('Want me to log 500 ml?', [{ how: 'offer', ...water }]), say('Logged 500 ml.', [{ how: 'do', ...water }])]);
-    s.chat.mine('I drank a bottle of water');
-    const first = await s.chat.answer('I drank a bottle of water');
+    s.chat.mine('I drank my bottle on the way home');
+    const first = await s.chat.answer('I drank my bottle on the way home');
     if (!first.ok) throw new Error(first.error);
     s.chat.mine('yes');
     const r = await s.chat.answer('yes');
@@ -171,7 +171,7 @@ describe('the conversation a screen draws', () => {
     expect(r.redraw).toEqual([first.msg.id]);
     expect(first.msg.a!.offer!.applied).toBe(true);
     expect(s.chat.canMore(first.msg.id)).toBe(false);
-    expect(s.chat.canMore(r.msg.id)).toBe(true);
+    expect(s.chat.canMore(r.msg.id)).toBe(false); // the phone answered the yes itself, so there is nothing more to ask for
     expect(await s.chat.apply(first.msg.id)).toBe(false);
     expect(s.f.e.all('water')).toHaveLength(1);
   });

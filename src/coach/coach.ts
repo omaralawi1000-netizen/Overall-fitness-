@@ -10,7 +10,7 @@ import { askLogDate, logDate } from './log-date';
 import { commandScope, groundTargetStatements, namedMeal, requestedRecipe } from './command-scope';
 import type { AnyRecord, Plan } from '../engine/model';
 import type { Engine } from '../engine/engine';
-import { expiredMemoryQuestion, apply, check, didLines, readProposal, savedReceipt, type Did, type PlanScope, type Proposal, type TargetScope, type WorkoutScope } from './actions';
+import { expiredMemoryQuestion, apply, check, didLines, localOnly, readProposal, savedReceipt, type Did, type PlanScope, type Proposal, type TargetScope, type WorkoutScope } from './actions';
 import type { Tier } from './route';
 import { renderFacts, sheetNumbers, type FactSheet } from './facts';
 import { KNOWLEDGE, renderKnowledge, type Guideline } from './knowledge';
@@ -20,6 +20,7 @@ import { aboutFood, asksFor, corrects, fence, gate, checkInReport, saysNotTo, ty
 import { deepEqual, newId } from '../engine/util';
 import { budgetNote, weekBudget } from './week';
 import { invitesQuietTopics } from './check-in';
+import type { OpenPick } from './local-log';
 
 /** the charts the app can draw from the fact sheet; the model picks one by name, never writes chart code (rule 3) */
 export const CHARTS = ['weight-trend', 'kcal-days', 'protein-days', 'sessions-weeks', 'lift-progress'] as const;
@@ -210,6 +211,8 @@ export interface ModelReply {
   say: string; actions: ({ how: 'do' | 'offer' } & Proposal)[]; show?: Chart; sources?: Guideline['id'][];
   /** "do" actions dropped as broken: the text may claim them, so they count as failed when shown (Codex, PR #81) */
   brokenDo?: Failed[];
+  /** the phone asked which food it was: what the answer completes (local-log.ts) */
+  pick?: OpenPick;
 }
 
 /** Read a model's JSON reply. A broken action is dropped with a reason; a reply with no text is an error. */
@@ -265,20 +268,20 @@ const CLAIMS: [RegExp, Proposal['name'][]][] = [
   [/(?:\b(?:experiment|check-in) (?:stopped|closed|cancelled|canceled)\b|\bwe['’]ll leave (?:the|that|this) (?:[\p{L}-]+ ){0,3}experiment there\b|\bforsøget er (?:afsluttet|stoppet)\b)/iu, ['close_check_in', 'quiet_check_ins']],
   [/\b(?:I(?:['’]ve| have)? (?:shortened|trimmed) (?:it|the|your|this)|(?:jeg har|har jeg) (?:forkortet|afkortet) (?:passet|dit|resten))\b/iu, ['shorten_workout']],
   [/\b(?:I(?:['’]ve| have)? (?:set|changed|updated|raised|lowered|increased|decreased)|(?:jeg har|har jeg) (?:sat|ændret|opdateret|hævet|sænket))\b|(?:^|[.!?]\s+|\b(?:done|ok|okay|klart|færdig),\s*)(?:set|changed|updated|raised|lowered|increased|decreased) (?:it|your|that|the)\b/im, ['set_target', 'fix_food', 'move_session']],
-  [/\b(?:I(?:['’]ve| have)? logged|(?:jeg har|har jeg) logget)\b|(?:^|[.!?]\s+|\b(?:done|ok|okay|klart|færdig),\s*)logged (?:it|your|that)\b/im, ['log_water', 'log_weight', 'log_food', 'fix_food']],
+  [/\b(?:I(?:['’]ve| have)? logged|(?:jeg har|har jeg) logget)\b|(?:^|[.!?]\s+|\b(?:done|ok|okay|klart|færdig),\s*)logged (?:it|your|that)\b/im, ['log_water', 'log_weight', 'log_food', 'fix_food', 'log_foods', 'log_activity']],
   [/\b(?:I(?:['’]ve| have)? (?:saved|noted|added)|(?:jeg har|har jeg) (?:gemt|noteret|tilføjet))\b|(?:^|[.!?]\s+|\b(?:done|ok|okay|klart|færdig),\s*)saved (?:it|your|that)\b/im, ['remember', 'log_water', 'log_weight', 'log_food']],
   [/\b(?:I(?:['’]ve| have)? (?:removed|deleted|forgot|forgotten|dropped)|(?:jeg har|har jeg) (?:slettet|fjernet|glemt))\b/im, ['forget']],
-  [/\b(?:I(?:['’]ve| have)? (?:moved|rescheduled)|(?:jeg har|har jeg) flyttet)\b|(?:^|[.!?]\s+|\b(?:done|ok|okay|klart|færdig),\s*)moved (?:it|your|that|the)\b/im, ['move_session']],
+  [/\b(?:I(?:['’]ve| have)? (?:moved|rescheduled)|(?:jeg har|har jeg) flyttet)\b|(?:^|[.!?]\s+|\b(?:done|ok|okay|klart|færdig),\s*)moved (?:it|your|that|the)\b/im, ['move_session', 'move_planned']],
   [/\b(?:I(?:['’]ve| have)? (?:corrected|fixed)|(?:jeg har|har jeg) rettet)\b/im, ['fix_food']],
   // a sentence that opens with what was done, or a passive "er logget": the 4 Nov speed run showed "Moved Pull to
   // Sunday instead." and "Done: Full body A moves to Tuesday" with nothing moved
-  [/(?:^|[.!?]\s+)(?:moved|flyttede|flyttet)\b/im, ['move_session']],
-  [opener('logged|logget|loggede', 'logget|logged'), ['log_water', 'log_weight', 'log_food', 'fix_food']],
+  [/(?:^|[.!?]\s+)(?:moved|flyttede|flyttet)\b/im, ['move_session', 'move_planned']],
+  [opener('logged|logget|loggede', 'logget|logged'), ['log_water', 'log_weight', 'log_food', 'fix_food', 'log_foods', 'log_activity']],
   [/(?:^|[.!?]\s+)(?:set|updated|changed|raised|lowered|sat|ændret|opdateret|hævet|sænket)\b(?! (?:a|an|up)\b)/im, ['set_target', 'fix_food', 'move_session']],
   [opener('saved|noted|gemt|noteret', 'gemt|noteret'), ['remember', 'log_water', 'log_weight', 'log_food']],
   [/(?:^|[.!?]\s+)(?:removed|deleted|slettet|fjernet)\b/im, ['forget']],
   [/(?:^|[.!?]\s+)(?:fixed|corrected|rettet)\b/im, ['fix_food']],
-  [/(?:^|[.!?]\s+)(?:done|all set|gjort|klaret)\s*[,:.!–—-]/im, ['set_target', 'remember', 'forget', 'log_water', 'log_weight', 'move_session', 'skip_sessions', 'log_food', 'fix_food']],
+  [/(?:^|[.!?]\s+)(?:done|all set|gjort|klaret)\s*[,:.!–—-]/im, ['set_target', 'remember', 'forget', 'log_water', 'log_weight', 'move_session', 'skip_sessions', 'log_food', 'fix_food', 'log_foods', 'log_activity']],
   [/\b(?:I(?:['’]ve| have)? (?:skipped|cancelled|canceled|cleared)|(?:jeg har|har jeg) (?:sprunget|aflyst|fjernet passe))\b|(?:^|[.!?]\s+)(?:skipped|cancelled|canceled|aflyst)\b/im, ['skip_sessions']],
   // the Coach cannot swap or start anything, so these are never backed
   [/\b(?:I(?:['’]ve| have)? (?:swapped|started)|(?:jeg har|har jeg) (?:byttet|startet))\b/im, []],
@@ -318,6 +321,8 @@ export interface Failed { name: string; reason: string }
 /** what the person is told they couldn't have, in their words: never a validation message, never English in a Danish reply */
 const COULD_NOT: Record<Proposal['name'], [string, string]> = {
   undo_set_log: ['undo that set', 'fortryde sættet'],
+  undo_last: ['undo that', 'fortryde det'], start_workout: ['start that workout', 'starte træningen'], move_planned: ['move that', 'flytte det'],
+  log_foods: ['log that food', 'logge maden'], log_activity: ['log that practice', 'logge træningen'],
   log_set: ['save that set', 'gemme sættet'],
   shorten_workout: ['shorten the remaining workout', 'forkorte resten af passet'],
   quiet_check_ins: ['turn off check-ins for that topic', 'slå opfølgninger om emnet fra'],
@@ -357,6 +362,12 @@ function couldNot(failed: Failed[], someDid: boolean, lang: 'en' | 'da'): string
   if (!someDid && failed.some((f) => f.reason === 'recurring schedule')) return da
     ? 'Du kan ændre din faste ugeplan i planen. Hvilket enkelt pas vil du flytte eller springe over her?'
     : 'You can edit your recurring schedule in your plan. Which individual session would you like to move or skip here?';
+  if (!someDid && failed.some((f) => f.reason === 'it changed since')) return da
+    ? 'Det er ændret siden, så jeg har ladet det være. Ret det der, hvor det står.'
+    : 'That changed since, so I left it alone. Edit it where it stands.';
+  if (!someDid && failed.some((f) => f.reason === 'a workout is already open')) return da
+    ? 'Du har allerede en træning i gang. Afslut den først.'
+    : 'You already have a workout going. Finish that one first.';
   const why = range ? (da ? ` ${fmt(range[1])} ligger uden for det, jeg kan sætte (${fmt(range[2])}–${fmt(range[3])}).` : ` ${fmt(range[1])} is outside what I can set (${fmt(range[2])}–${fmt(range[3])}).`) : '';
   if (someDid) return da ? `Kun en del lykkedes: jeg kunne ikke ${what}.${why} Det, der blev ændret, står nedenfor.` : `Only part of that went through: I couldn't ${what}.${why} What did change is below.`;
   return da ? `Jeg kunne ikke ${what}, så intet er ændret.${why}` : `I couldn't ${what}, so nothing was changed.${why}`;
@@ -368,7 +379,7 @@ function couldNot(failed: Failed[], someDid: boolean, lang: 'en' | 'da'): string
  * - Every action passes the untrusted-input gate and the state check before anything is written.
  * - If a "do" fails, the model's text (written as if it worked) is never shown: the person gets a plain, true message.
  */
-export async function finishTurn(e: Engine, reply: ModelReply, ctx: { requestRecords?: AnyRecord[]; portionDay?: string | null; lastMove?: { to: string; actionId: string }; personText: string; untrusted: boolean; sheet: FactSheet; now: number; tz: string; lang: 'en' | 'da'; pending?: Offer[]; lastDid?: Proposal['name'][]; askedFor?: Proposal['name'][]; answeredId?: string; requestId?: string }): Promise<Shown> {
+export async function finishTurn(e: Engine, reply: ModelReply, ctx: { requestRecords?: AnyRecord[]; portionDay?: string | null; lastMove?: { to: string; actionId: string }; personText: string; untrusted: boolean; sheet: FactSheet; now: number; tz: string; lang: 'en' | 'da'; pending?: Offer[]; lastDid?: Proposal['name'][]; askedFor?: Proposal['name'][]; answeredId?: string; requestId?: string; local?: boolean }): Promise<Shown> {
   const refused: string[] = [];
   const did: Shown['did'] = [];
   const offers: Offer[] = [];
@@ -376,12 +387,14 @@ export async function finishTurn(e: Engine, reply: ModelReply, ctx: { requestRec
   const turn = { userText: ctx.personText, untrusted: ctx.untrusted, sheet: sheetNumbers(ctx.sheet, ctx.personText) };
   // the person said yes to an Apply button from the last turn in words: that exact change is what they agreed to (Codex, PR #81)
   const accepted = !ctx.untrusted && ACCEPT.test(ctx.personText) ? (ctx.pending ?? []) : [];
+  // a reply made on the phone (local-log.ts, set-log.ts) was read from the person's own words, amount and day included
+  const local = !!ctx.local && !ctx.untrusted;
   for (const [index, a] of reply.actions.entries()) {
     const { how, ...p } = a;
-    const agreed = how === 'do' ? accepted.find((o) => o.proposal.name === p.name) : undefined;
+    const agreed = how === 'do' ? accepted.find((o) => o.proposal.name === p.name) ?? (local ? ctx.pending?.find((o) => deepEqual(o.proposal, p)) : undefined) : undefined;
     let proposal = agreed ? agreed.proposal : (p as Proposal);
-    if ((proposal.name === 'log_set' || proposal.name === 'undo_set_log') && (ctx.untrusted || !ctx.askedFor?.includes(proposal.name))) {
-      refused.push('no local set command'); failed.push({ name: 'log_set', reason: 'no local set command' }); continue;
+    if (localOnly(proposal) && !local) {
+      refused.push('only the phone itself can do that'); failed.push({ name: proposal.name, reason: 'only the phone itself can do that' }); continue;
     }
     if (!agreed && proposal.name === 'remember') {
       // A provider cannot turn an already-ended current note into a historical entry.
@@ -410,7 +423,8 @@ export async function finishTurn(e: Engine, reply: ModelReply, ctx: { requestRec
     let commandText = ctx.personText;
     if (proposal.name === 'log_food' || proposal.name === 'log_weight' || proposal.name === 'log_water') {
       let when = logDate(ctx.personText, ctx.sheet.now.day);
-      if (when.explicit && !agreed) {
+      const given = agreed || (local && proposal.day);
+      if (when.explicit && !given) {
         // Keep dates attached to their own command when a message also discusses another day.
         const clauses = ctx.personText.split(/;\s*|[.!?]\s+(?=[A-ZÆØÅ])|\s+(?:and|og)\s+(?=(?:log|record|add|registrer|tilføj|how|what|when|should|hvordan|hvad|hvornår|skal)\b)/u);
         if (clauses.length > 1) {
@@ -420,7 +434,7 @@ export async function finishTurn(e: Engine, reply: ModelReply, ctx: { requestRec
         }
       }
       const portionDay = proposal.name === 'log_food' ? ctx.portionDay : undefined;
-      const day = agreed ? proposal.day : portionDay !== undefined && !when.explicit ? portionDay : when.day;
+      const day = given ? proposal.day : portionDay !== undefined && !when.explicit ? portionDay : when.day;
       if (!day) {
         refused.push('the log date is unclear'); failed.push({ name: proposal.name, reason: 'the log date is unclear' }); continue;
       }
@@ -467,7 +481,7 @@ export async function finishTurn(e: Engine, reply: ModelReply, ctx: { requestRec
     const amountAnswer = !ctx.untrusted && !saysNotTo(ctx.personText) && !!ctx.askedFor?.includes(proposal.name);
     const requested = asksFor(proposal.name, commandText) || corrects(proposal.name, ctx.personText, ctx.lastDid);
     const recipe = proposal.name === 'log_food' && !agreed ? requestedRecipe(ctx.personText) : undefined;
-    const scope = agreed || amountAnswer ? 'allow' : commandScope(proposal, commandText, ctx.sheet.now.day, records, movedTo, recipe);
+    const scope = agreed || amountAnswer || local ? 'allow' : commandScope(proposal, commandText, ctx.sheet.now.day, records, movedTo, recipe);
     if (scope === 'ambiguous-food' || scope === 'recipe-mismatch' || scope === 'unclear-portion') {
       refused.push(scope); failed.push({ name: proposal.name, reason: scope }); continue;
     }
@@ -476,7 +490,7 @@ export async function finishTurn(e: Engine, reply: ModelReply, ctx: { requestRec
       const reason = scope === 'recurring' ? 'recurring schedule' : 'the proposed change does not match your request';
       refused.push(reason); failed.push({ name: proposal.name, reason }); continue;
     }
-    const asked = how === 'do' && scope === 'allow' && (!!agreed || reported || asksFor(proposal.name, commandText) || (!ctx.untrusted && corrects(proposal.name, ctx.personText, ctx.lastDid)) || (proposal.name === 'remember' && !ctx.untrusted && !saysNotTo(ctx.personText)) || (!ctx.untrusted && !saysNotTo(ctx.personText) && !!ctx.askedFor?.includes(proposal.name)));
+    const asked = how === 'do' && scope === 'allow' && (!!agreed || local || reported || asksFor(proposal.name, commandText) || (!ctx.untrusted && corrects(proposal.name, ctx.personText, ctx.lastDid)) || (proposal.name === 'remember' && !ctx.untrusted && !saysNotTo(ctx.personText)) || (!ctx.untrusted && !saysNotTo(ctx.personText) && !!ctx.askedFor?.includes(proposal.name)));
     if (how === 'do' && !asked) refused.push(`"do" ${proposal.name} without being asked: shown as an offer`);
     const c = check(proposal, asked ? 'command' : 'proposal', { records: e.allRecords(), now: ctx.now, tz: ctx.tz, lang: ctx.lang });
     if (!c.ok) { refused.push(c.reason); if (asked || expiredMemoryQuestion(c.reason, ctx.lang)) failed.push({ name: proposal.name, reason: c.reason }); continue; }

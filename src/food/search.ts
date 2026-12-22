@@ -170,6 +170,14 @@ export function queryVariants(q: string): string[] {
   return [...out];
 }
 
+/** The words said are the whole of one of the food's names ("skyr", "cooked rice", "Arla Skyr"), not just a part of one. */
+export function isNamed(food: Food, said: string): boolean {
+  const { toks, fold } = field(searchQuery(said));
+  const e = entry(food);
+  return toks.length > 0 && ([...e.fields, ...e.words].some((f) => f.toks.length === toks.length && toks.every((t) => f.toks.some((x) => same(x, t))))
+    || (fold.length >= 6 && e.joined.includes(glue(fold))));
+}
+
 export interface Hit { food: Food; score: number }
 export interface SearchOptions {
   limit?: number;

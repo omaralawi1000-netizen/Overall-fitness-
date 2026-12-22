@@ -32,7 +32,8 @@ const ASK_FOR: Record<Proposal['name'], RegExp> = {
   remember: words('remember|note|save|keep in mind|husk|huske|gem|gemme|skriv|skrive'),
   forget: words('forget|delete|remove|drop|glem|glemme|slet|slette|fjern|fjerne'),
   undo_set_log: /(?!)/u,
-  log_set: /(?!)/u, // enabled only by the local set reader
+  log_set: /(?!)/u, // these run only from the phone's own readers (actions.ts LocalProposal)
+  log_foods: /(?!)/u, log_activity: /(?!)/u, start_workout: /(?!)/u, move_planned: /(?!)/u, undo_last: /(?!)/u,
   shorten_workout: words('shorten|trim|forkort|kort ned'),
   check_in: /(?:^\s*|[,;.!?]\s*|\band\s+|\bog\s+)(?:(?:please|can you|will you|could you|vil du|kan du|gerne)\s+)*(?:ask me|remind me|(?:check in|follow up)(?: (?:with|on) me|(?: just)?(?: once)? after)|spørg(?:e)? mig|mind(?:e)? mig om|følg(?:e)? op)\b/iu,
   quiet_check_ins: words("don[’']?t ask me about|do not ask me about|stop asking me about|never ask me about|spørg mig ikke|spørg mig aldrig|lad være med at spørge mig"),
@@ -59,7 +60,7 @@ const LOG_COMMAND = /^\s*(?:(?:please|can you|could you|will you|kan du|vil du)\
 const MEASURE = String.raw`\d+(?:[.,]\d+)?\s*(?:kg|kilograms?|kilos?|lb[s]?|pounds?)`;
 const TRAILING_WEIGHT = new RegExp(`^(${MEASURE})\\s+(?:(?:as|som)\\s+)?(?:my |min )?(?:body\\s?weight|weigh[- ]in|weight|kropsvægt|vægt)[.!?]?$`, 'iu');
 
-function bodyReading(text: string) {
+export function bodyReading(text: string) {
   const flipped = text.replace(TRAILING_WEIGHT, 'bodyweight $1').replace(/^(?:(my (?:body ?)?weight|min (?:krops)?vægt))\s+(?:as|som|til)\s+/iu, '$1 ');
   return readBodyweight(flipped);
 }
@@ -141,10 +142,11 @@ export function checkInReport(text: string, question: string, justAsked = false)
 }
 
 /** "no wait, Sunday", "nej, søndag", "actually make it 1,800": a correction of the change just made asks for the same kind
- * of change again, so it counts only right after that action was done (Codex, PR #82) */
+ * of change again, so it counts only right after that action was done (Codex, PR #82). A move made on the phone itself
+ * (`move_planned`) is corrected with the Coach's own `move_session`. */
 const CORRECTION = words('no|nope|wait|actually|instead|rather|nej|vent|faktisk|hellere|i stedet');
 export const corrects = (name: Proposal['name'], text: string, lastDid: Proposal['name'][] = []) =>
-  lastDid.includes(name) && !saysNotTo(text) && !ADVICE.test(text) && CORRECTION.test(text);
+  (lastDid.includes(name) || (name === 'move_session' && lastDid.includes('move_planned'))) && !saysNotTo(text) && !ADVICE.test(text) && CORRECTION.test(text);
 
 /** "0.5 l", "2 dl", "33 cl" also as millilitres: a water log is proposed in ml (Codex, PR #73) */
 const VOLUME = /(\d[\d.,]*)\s*(l|liters?|litres?|liter|dl|cl)(?![\p{L}\p{N}_])/giu;
@@ -172,7 +174,8 @@ const proposalNumbers = (p: Proposal): number[] => {
     case 'log_weight': return [p.kg];
     case 'remember': return numbersIn(p.text);
     case 'forget': return [];
-    case 'undo_set_log': return [];
+    case 'undo_set_log':
+    case 'log_foods': case 'log_activity': case 'start_workout': case 'move_planned': case 'undo_last': return []; // never from a model
     case 'log_set': return p.kg === undefined ? [p.reps] : [p.kg, p.reps];
     case 'shorten_workout': return [p.minutes];
     case 'move_session': return [];
