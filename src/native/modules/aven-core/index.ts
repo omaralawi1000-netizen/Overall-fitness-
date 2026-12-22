@@ -7,7 +7,6 @@ import { requireNativeModule } from 'expo-modules-core';
 import type { CommandRequest } from '../../../contracts/commands';
 import { readLine, readState, type CoreAnswer, type CoreState } from '../../../contracts/journal';
 import { readUnrecorded } from '../../../contracts/record';
-import type { PhoneRest } from '../../screens/train/phoneRest';
 
 const native = requireNativeModule<{ call(method: string, arg: string | null): string | null; followRest(rest: string | null): Promise<void>; isTestBuild(): boolean }>('AvenCore');
 
@@ -36,6 +35,8 @@ export const markRecorded = (workoutId: string, through: number) => call('record
 /** A way back in: the core compares its alarms and notification with what it saved, and puts them right. */
 export const repair = (why: string) => call('repair', why);
 
+/** One rest as the phone is told it (RestRules.kt reads it): when it ends, and its alert's words. */
+export interface PhoneRest { id: string; endsAt: number; title: string; over: string; next: string }
 /** Tell the phone which rest is running (null: none), so it can say when it is over with the app locked or closed. */
 export const followRest = (rest: PhoneRest | null) => native.followRest(rest && JSON.stringify(rest));
 

@@ -14,6 +14,8 @@ object RestRules {
   const val LATE_MS = 20_000L
   /** Its own alarm came late: still worth saying while the workout screen also says "Go" (RestBar.tsx, OVER_MS). */
   const val OVER_MS = 180_000L
+  /** A new rest whose end passed between the tap and here. */
+  private const val ON_THE_WAY_MS = 2_000L
   /** A timer may land a hair before the clock says so. */
   private const val HAIR_MS = 50L
   private const val TICKET = "rest|"
@@ -44,10 +46,10 @@ object RestRules {
       val fresh = JSONObject(asked.toString()).put("phase", saved.optString("phase")) // the next set's words may have changed
       return due(fresh, now, LATE_MS)
     }
-    // the rest that is running, moved: −15 may end it, or its new end may pass on the way here
-    if (saved != null && running(saved) && saved.getString("id") == asked.getString("id")) return due(phase(asked, "running"), now, LATE_MS)
-    // any other rest already over when the app first tells of it was seen on the screen: never a late surprise
-    return if (asked.getLong("endsAt") > now) Step(phase(asked, "running"), Act.WAIT) else Step(phase(asked, "over"), Act.QUIET)
+    // the running rest, moved (−15 may end it), is never lost on the way here; any other that was over well before the app
+    // told of it was seen on the screen, and is never a late surprise
+    val moved = running(saved) && saved!!.getString("id") == asked.getString("id")
+    return due(phase(asked, "running"), now, if (moved) LATE_MS else ON_THE_WAY_MS)
   }
 
   /** Its alarm or timer went off, or a way back in found it: is it over, and is that still worth a sound? */
