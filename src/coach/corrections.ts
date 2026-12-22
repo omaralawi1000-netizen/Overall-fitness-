@@ -8,15 +8,19 @@
  *   (PR #171). `fixScope` decides whether the change runs at once or shows its button first.
  */
 import type { Engine } from '../engine/engine';
-import type { AnyRecord, Bodyweight, FoodLog, Water } from '../engine/model';
+import type { Activity, AnyRecord, Bodyweight, FoodLog, Water } from '../engine/model';
 import { readBodyweight, readWater } from '../engine/parse/body';
+import { understand } from '../engine/parse';
+import { readSport } from '../engine/parse/sport';
 import { mergeNumberWords, NUMBER_WORDS, tokens } from '../engine/parse/words';
-import type { Proposal } from './actions';
+import { isEntry, type Entry, type Proposal } from './actions';
 import type { ModelReply } from './coach';
+import { displayToM } from '../engine/units';
+import { foodById } from '../food/library';
+import { measure, pickOf } from '../food/log';
+import { isKindOf } from '../food/sure';
 import { logDate } from './log-date';
 import { ADVICE, millilitres, numbersIn, saysNotTo } from './untrusted';
-
-export type Entry = Water | Bodyweight | FoodLog;
 
 /** The live entries the Coach's last turn wrote or changed. An undone change leaves nothing to correct. */
 export function justLogged(e: Engine, actionIds: readonly string[] = []): Entry[] {
@@ -26,7 +30,7 @@ export function justLogged(e: Engine, actionIds: readonly string[] = []): Entry[
     if (!action || action.undoneBy) continue;
     for (const { id: record } of action.changes) {
       const r = e.get(record);
-      if (r && !r.deleted && (r.kind === 'water' || r.kind === 'bodyweight' || r.kind === 'food')) seen.set(r.id, r);
+      if (r && !r.deleted && isEntry(r)) seen.set(r.id, r);
     }
   }
   return [...seen.values()];
@@ -83,6 +87,12 @@ function sameName(said: string, name: string): boolean {
   return a.length > 2 && b.length > 2 && (a.includes(b) || b.includes(a));
 }
 
+/** The app's own list has a food in both languages: "eggs" is "Æg, høne, frilands høns, rå", "banana" is "Banan, rå". */
+function sameFood(said: string, entry: FoodLog): boolean {
+  const listed = entry.foodRef ? foodById(entry.foodRef) : undefined;
+  return sameName(said, entry.name) || (!!listed && (sameName(said, listed.nameEn ?? '') || (nameWords(said).length === 1 && isKindOf(listed, said))));
+}
+
 /** the amount in the unit the entry can be scaled by, or undefined when it can't be told ("2" for 200 g) */
 function forFood(entry: FoodLog, said: Said): Extract<Proposal, { name: 'fix_food' }> | undefined {
   const { amount: old, unit } = entry.portion;
@@ -93,12 +103,41 @@ function forFood(entry: FoodLog, said: Said): Extract<Proposal, { name: 'fix_foo
   return said.unit === unit || (said.unit === 'g' ? entry.grams : entry.ml) ? { ...fix, unit: said.unit } : undefined;
 }
 
+/** "no, 3 cups", "nej, 3 skiver", "no, 80 g": the food in the app's list knows what its cup or slice weighs. */
+function reweigh(entry: FoodLog, body: string): Extract<Proposal, { name: 'fix_food' }> | undefined {
+  const food = entry.foodRef ? foodById(entry.foodRef) : undefined;
+  if (!food) return;
+  for (const [text, named] of [[body, true], [`${body} skyr`, false]] as const) {
+    const u = understand(`I ate ${text}`);
+    if (u.kind !== 'food' || u.rows.length !== 1 || !(named ? sameFood(u.rows[0].query, entry) : u.rows[0].query === 'skyr')) continue;
+    const qty = pickOf(u.rows[0], food, []).qty, m = qty && measure(food, qty);
+    if (!m) return;
+    if (m.portion.unit === entry.portion.unit && m.portion.label === entry.portion.label) return { name: 'fix_food', foodId: entry.id, amount: m.portion.amount };
+    return entry.grams && m.grams ? { name: 'fix_food', foodId: entry.id, amount: m.grams, unit: 'g' } : entry.ml && m.ml ? { name: 'fix_food', foodId: entry.id, amount: m.ml, unit: 'ml' } : undefined;
+  }
+}
+
 /** "no, 250" takes the unit of what was said before: "2 glasses of water" then "no, 3" is three glasses. */
 function water(body: string, before: string): number | undefined {
   const plain = body.replace(/\s*(?:(?:of|af)\s+)?(?:water|vand)$/iu, '').trim();
   const unit = /(?<![\p{L}])(ml|cl|dl|l|lit(?:er|re)s?|glass(?:es)?|glas|bottles?|flasker?)(?![\p{L}])/iu.exec(before)?.[1];
   const read = readWater(`${plain} water`) ?? (/^[\d.,]+$/u.test(plain) || plain.toLowerCase() in NUMBER_WORDS ? readWater(`${plain} ${unit ?? 'ml'} water`) : null);
   return read && 'ml' in read ? Math.round(read.ml) : undefined;
+}
+
+type Practice = NonNullable<Extract<Proposal, { name: 'fix_log' }>['practice']>;
+/** "no, 60 minutes", "nej, det var 4 km", "no, it was football": what was said about the practice, and nothing else. */
+function practice(entry: Activity, body: string, lang: 'en' | 'da'): Practice | undefined {
+  // a bare number is in the one unit the entry has
+  const unit = !/^\d+(?:[.,]\d+)?$/u.test(body) ? '' : entry.durationSec && !entry.distanceM ? ' min' : entry.distanceM && !entry.durationSec ? ' km' : undefined;
+  if (unit === undefined) return;
+  const own = readSport(`did ${body}`, lang);
+  const read = own ?? readSport(`did wrestling ${body}${unit}`, lang);
+  if (!read || read.rest || read.start) return;
+  const { type, name, minutes, distance, rounds, intensity } = read;
+  const other = own && (type !== entry.type || (type === 'other' && name !== entry.name));
+  const said = { ...(other ? { type, name: name ?? null } : {}), ...(minutes ? { minutes } : {}), ...(distance ? { distance } : {}), ...(rounds ? { rounds } : {}), ...(intensity ? { intensity } : {}) };
+  return own || Object.keys(said).length ? said : undefined;
 }
 
 /** A plain correction of what was just logged, read on the phone. Undefined when it is anything else. */
@@ -120,9 +159,10 @@ export function correctionReply(e: Engine, actionIds: readonly string[] | undefi
   const drinks = last.filter((r): r is Water => r.kind === 'water');
   const weights = last.filter((r): r is Bodyweight => r.kind === 'bodyweight');
   const foods = last.filter((r): r is FoodLog => r.kind === 'food');
+  const practices = last.filter((r): r is Activity => r.kind === 'activity');
   const said = amountSaid(body);
   if (foods.length) {
-    const named = said?.food ? foods.filter((f) => sameName(said.food, f.name)) : foods;
+    const named = said?.food ? foods.filter((f) => sameFood(said.food, f)) : foods;
     // "10 g of butter" after peanut butter, with butter logged earlier: that is the butter, for the model to find
     if (said?.food && named.length === 1 && nameWords(said.food).join(' ') !== nameWords(named[0].name).join(' ') &&
       e.all('food').some((f) => f.id !== named[0].id && nameWords(f.name).join(' ') === nameWords(said.food).join(' '))) return;
@@ -131,9 +171,19 @@ export function correctionReply(e: Engine, actionIds: readonly string[] | undefi
       if (fix) return already(named[0], fix.amount, fix.unit && fix.unit !== named[0].portion.unit ? NaN : named[0].portion.amount) ?? done([fix]);
     }
   }
+  const again = day ? [] : foods.flatMap((f) => reweigh(f, body) ?? []);
+  if (again.length === 1) return done(again);
   if (drinks.length === 1 && (!foods.length || /(?:water|vand)$/iu.test(body))) {
     const ml = water(body, before);
     if (ml !== undefined) return already(drinks[0], ml, drinks[0].ml) ?? done([{ name: 'fix_log', entryId: drinks[0].id, amount: ml, ...on }]);
+  }
+  if (practices.length === 1 && last.length === 1) {
+    const said = practice(practices[0], body, lang);
+    if (said) {
+      const p = practices[0], { type, minutes: m, distance: d, rounds: n, intensity: f } = said;
+      const same = (!day || day === p.day) && !type && (!m || m * 60 === p.durationSec) && (!d || Math.round(displayToM(d.value, d.unit ?? 'km')) === p.distanceM) && (!n || n === p.rounds) && (!f || f === p.intensity);
+      return same ? already(p, 0, 0) : done([{ name: 'fix_log', entryId: p.id, practice: said, ...on }]);
+    }
   }
   if (weights.length === 1 && last.length === 1) {
     const plain = body.replace(/^(?:my |min )?(?:body ?)?(?:weight|vægt)\s+/iu, '');
@@ -156,26 +206,27 @@ const changes = (p: Proposal): string | undefined => p.name === 'fix_log' ? p.en
 export function fixScope(p: Proposal, last: Entry[], text: string, records: AnyRecord[], today: string): 'allow' | 'preview' | 'mismatch' | undefined {
   const id = changes(p);
   if (!id) return;
-  const chosen = records.find((r): r is Entry => r.id === id && !r.deleted && (r.kind === 'water' || r.kind === 'bodyweight' || r.kind === 'food'));
+  const chosen = records.find((r): r is Entry => r.id === id && !r.deleted && isEntry(r));
   if (!chosen) return 'preview';
   const read = last.some((r) => r.id === id) ? corrected(text) : undefined;
-  const said = [...numbersIn(text), ...millilitres(text), ...mergeNumberWords(text.toLowerCase().split(/[^\p{L}\d.,]+/u), true).map((w) => NUMBER_WORDS[w] ?? Number(w.replace(',', '.')))];
+  const said = [...numbersIn(text), ...millilitres(text), ...mergeNumberWords(text.toLowerCase().split(/[^\p{L}\d.,]+/u), true).map((w) => NUMBER_WORDS[w] ?? Number(w.replace(',', '.'))),
+    ...(chosen.kind === 'activity' ? [readSport(`did wrestling ${text}`)?.minutes ?? NaN] : [])];
   const his = (n: number) => said.some((x) => Math.abs(x - n) < 0.05);
   if (p.name === 'log_food') {
     if (chosen.kind !== 'food' || !read?.strong) return 'preview';
     const named = nameWords(p.food).some((w) => nameWords(read.body).includes(w));
-    return (named || sameName(p.food, chosen.name)) && (his(p.amount) || (p.amount === chosen.portion.amount && p.unit === chosen.portion.unit)) ? 'allow' : 'preview';
+    return (named || sameFood(p.food, chosen)) && (his(p.amount) || (p.amount === chosen.portion.amount && p.unit === chosen.portion.unit)) ? 'allow' : 'preview';
   }
   if (!isFix(p) || (p.amount !== undefined && !his(p.amount))) return 'mismatch';
   const when = logDate(text, today);
   if (when.explicit && when.day !== chosen.day) return 'mismatch';
   // his words name another entry than the one the model picked
   const words = nameWords(text);
-  const names = (r: AnyRecord) => r.kind === 'food' && nameWords(r.name).every((w) => words.includes(w));
+  const names = (r: AnyRecord) => r.kind === 'food' && (nameWords(r.name).every((w) => words.includes(w)) || (!!r.foodRef && words.some((w) => sameFood(w, r))));
   if (!names(chosen) && records.some((r) => !r.deleted && r.id !== id && r.kind === 'food' && r.day === chosen.day && names(r))) return 'mismatch';
   return read ? 'allow' : 'preview';
 }
 
 /** "No, …" about a food the last turn saved, answered with a new log of that food: he decides with the button, so it is never counted twice unseen. */
 export const maybeTwice = (p: Proposal, last: Entry[], text: string): boolean =>
-  p.name === 'log_food' && !p.replaces && !!corrected(text) && last.some((r) => r.kind === 'food' && sameName(p.food, r.name));
+  p.name === 'log_food' && !p.replaces && !!corrected(text) && last.some((r) => r.kind === 'food' && sameFood(p.food, r));

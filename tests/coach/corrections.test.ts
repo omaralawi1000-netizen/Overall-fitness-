@@ -53,12 +53,12 @@ describe('a correction changes the entry, on the phone and with no key', () => {
     expect(c.asked()).toBe(0);
   });
 
-  it('food: "no, 2 eggs", "nej, 2", and the eaten figures follow', async () => {
-    for (const then of ['no, 2 eggs', 'no, 2', 'nope, two of them', 'actually it was 2 eggs', 'nej, to']) {
+  it('food: "no, 2 blinis", "nej, 2", and the eaten figures follow', async () => {
+    for (const then of ['no, 2 blinis', 'no, 2', 'nope, two of them', 'actually it was 2 blinis', 'nej, to']) {
       const c = await chat();
-      await c.tell('I ate 3 eggs', say('Logged.', [food('eggs', 3, 'piece', 240)]));
+      await c.tell('I ate 3 blinis', say('Logged.', [food('blinis', 3, 'piece', 240)]));
       const r = await c.tell(then);
-      expect(c.foods(), then).toEqual(['2 piece eggs: 160']);
+      expect(c.foods(), then).toEqual(['2 piece blinis: 160']);
       expect(r?.did[0].name).toBe('fix_food');
       expect(c.asked()).toBe(1);
     }
@@ -66,9 +66,9 @@ describe('a correction changes the entry, on the phone and with no key', () => {
 
   it('two foods in one message: the named one changes, the other stays', async () => {
     const c = await chat();
-    await c.tell('log 3 eggs and 200 g oats', say('Logged.', [food('eggs', 3, 'piece', 240), food('oats', 200, 'g', 740, 26)]));
-    await c.tell('no, 2 eggs');
-    expect(c.foods()[0]).toBe('2 piece eggs: 160');
+    await c.tell('log 3 blinis and 200 g oats', say('Logged.', [food('blinis', 3, 'piece', 240), food('oats', 200, 'g', 740, 26)]));
+    await c.tell('no, 2 blinis');
+    expect(c.foods()[0]).toBe('2 piece blinis: 160');
     expect(c.foods()).toHaveLength(2);
   });
 
@@ -97,9 +97,9 @@ describe('a correction changes the entry, on the phone and with no key', () => {
     expect(c.days('water')).toEqual(['2026-11-01']);
     expect(c.ml()).toEqual([500]);
     expect(r?.did[0].label).toBe('changed water 500 ml → Sun 1 Nov');
-    await c.tell('I ate 3 eggs yesterday', say('Logged.', [food('eggs', 3, 'piece', 240)]));
-    await c.tell('no, 2 eggs');
-    expect(c.foods()).toEqual(['2 piece eggs: 160']);
+    await c.tell('I ate 3 blinis yesterday', say('Logged.', [food('blinis', 3, 'piece', 240)]));
+    await c.tell('no, 2 blinis');
+    expect(c.foods()).toEqual(['2 piece blinis: 160']);
     expect(c.days('food')).toEqual(['2026-11-01']);
   });
 
@@ -152,16 +152,16 @@ describe('what is no correction is left alone', () => {
 });
 
 describe('anything longer goes to the model, which names the entry by its id', () => {
-  const eggs = async (c: Awaited<ReturnType<typeof chat>>) => { await c.tell('I ate 3 eggs', say('Logged.', [food('eggs', 3, 'piece', 240)])); return c.f.e.all('food').at(-1)!.id; };
+  const blinis = async (c: Awaited<ReturnType<typeof chat>>) => { await c.tell('I ate 3 blinis', say('Logged.', [food('blinis', 3, 'piece', 240)])); return c.f.e.all('food').at(-1)!.id; };
   it('the entry just saved changes at once', async () => {
     const c = await chat();
     await c.tell('log 500 ml water');
     const id = c.f.e.all('water')[0].id;
     await c.tell('no I think it was closer to 250 ml', say('Fixed.', [{ how: 'do', name: 'fix_log', entryId: id, amount: 250 }]));
     expect(c.ml()).toEqual([250]);
-    const f = await eggs(c);
-    await c.tell('no wait, I gave one away so 2 eggs', say('Fixed.', [{ how: 'do', name: 'fix_food', foodId: f, amount: 2 }]));
-    expect(c.foods()).toEqual(['2 piece eggs: 160']);
+    const f = await blinis(c);
+    await c.tell('no wait, I gave one away so 2 blinis', say('Fixed.', [{ how: 'do', name: 'fix_food', foodId: f, amount: 2 }]));
+    expect(c.foods()).toEqual(['2 piece blinis: 160']);
   });
   it('another food takes the place of the wrong one, in one change with one Undo', async () => {
     const c = await chat();
@@ -184,11 +184,11 @@ describe('anything longer goes to the model, which names the entry by its id', (
     expect(c.foods()).toHaveLength(1);
     expect(c.foods()[0]).toMatch(/^200 g lasagne/);
   });
-  it('"no, 2 eggs and a toast" changes the eggs and adds the toast', async () => {
+  it('"no, 2 blinis and a toast" changes the blinis and adds the toast', async () => {
     const c = await chat();
-    const id = await eggs(c);
-    await c.tell('no, 2 eggs and 1 toast', say('Done.', [{ how: 'do', name: 'fix_food', foodId: id, amount: 2 }, food('toast', 1, 'piece', 90)]));
-    expect(c.foods()).toEqual(['2 piece eggs: 160', '1 piece toast: 90']);
+    const id = await blinis(c);
+    await c.tell('no, 2 blinis and 1 toast', say('Done.', [{ how: 'do', name: 'fix_food', foodId: id, amount: 2 }, food('toast', 1, 'piece', 90)]));
+    expect(c.foods()).toEqual(['2 piece blinis: 160', '1 piece toast: 90']);
   });
   it('messages later, or logged by hand: the button shows first and does the right thing', async () => {
     const c = await chat();
@@ -202,20 +202,20 @@ describe('anything longer goes to the model, which names the entry by its id', (
   });
   it('a model that logs again instead never counts it twice unseen', async () => {
     const c = await chat();
-    await eggs(c);
-    const r = await c.tell('no wait, I gave one away so 2 eggs', say('Logged 2 eggs.', [food('eggs', 2, 'piece', 150)]));
-    expect(c.foods()).toEqual(['3 piece eggs: 240']);
+    await blinis(c);
+    const r = await c.tell('no wait, I gave one away so 2 blinis', say('Logged 2 blinis.', [food('blinis', 2, 'piece', 150)]));
+    expect(c.foods()).toEqual(['3 piece blinis: 240']);
     expect(r?.offers).toHaveLength(1);
     expect(r?.text).toMatch(/haven't changed anything yet/);
   });
   it('an amount he never said, or the wrong entry, changes nothing', async () => {
     const c = await chat();
-    const id = await eggs(c);
+    const id = await blinis(c);
     await c.tell('no, that is wrong', say('Fixed.', [{ how: 'do', name: 'fix_food', foodId: id, amount: 2 }]));
-    expect(c.foods()).toEqual(['3 piece eggs: 240']);
+    expect(c.foods()).toEqual(['3 piece blinis: 240']);
     await c.tell('log 1 toast', say('Logged.', [food('toast', 1, 'piece', 90)]));
     await c.tell('no, the toast was really 2 for me', say('Fixed.', [{ how: 'do', name: 'fix_food', foodId: id, amount: 2 }]));
-    expect(c.foods()).toEqual(['3 piece eggs: 240', '1 piece toast: 90']);
+    expect(c.foods()).toEqual(['3 piece blinis: 240', '1 piece toast: 90']);
   });
 });
 
@@ -232,11 +232,55 @@ describe('the phone never answers these itself', () => {
   });
   it('another food, the same words in another order, or an answer to a question', async () => {
     const c = await chat();
-    await c.tell('I drank 250 ml chocolate milk', say('Logged.', [food('chocolate milk', 250, 'ml', 200)]));
+    await c.tell('I drank 250 ml chocolate milk');
     await c.tell('Wait, 20 g milk chocolate', say('Okay.'));
-    await c.tell('I ate 50 g oats', say('Logged the oats. How much yogurt?', [food('oats', 50, 'g', 190)]));
+    await c.tell('I ate 50 g oats and some yogurt', say('Logged the oats. How much yogurt?', [food('oats', 50, 'g', 190)]));
     await c.tell('Actually, 150 g', say('Okay.'));
     expect(c.f.e.all('food').map((x) => x.portion.amount)).toEqual([250, 50]);
+  });
+});
+
+describe('what the phone logged itself is corrected on the phone too (no AI in any of these)', () => {
+  for (const [lang, first, then, left] of [
+    ['en', 'I ate 3 eggs', ['no, 2 eggs'], ['2 portion 151']], ['da', '3 æg', ['nej, to'], ['2 portion 151']],
+    ['en', '200 g skyr and 2 eggs', ['no, 3 eggs'], ['200 g 140', '3 portion 227']], ['da', '200 g skyr', ['nej, 150 g'], ['150 g 105']],
+    ['da', 'et glas mælk', ['nej, to glas'], ['2 portion 198']], ['en', '2 cups of coffee', ['no, 3 cups', 'no, one'], ['1 portion 2']],
+    ['da', '2 skiver rugbrød', ['nej, 3 skiver'], ['3 portion 284']], ['en', '1 dl oats', ['no, 2 dl', 'no, 40 g'], ['1 portion 146']],
+    ['en', '500 ml water and 200 g skyr', ['no, 250 ml water'], ['200 g 140', '250 ml']],
+    ['en', 'two glasses of water', ['no, 3'], ['750 ml']],
+  ] as const) it(`${first} → ${then.join(' → ')}`, async () => {
+    const c = await chat(lang);
+    await c.tell(first);
+    for (const t of then) await c.tell(t);
+    expect([...c.f.e.all('food').map((x) => `${x.portion.amount} ${x.portion.unit} ${x.nutrients.kcal}`), ...c.ml().map((x) => `${x} ml`)]).toEqual(left);
+    expect(c.asked()).toBe(0);
+  });
+  it('a practice: its length, distance, day, effort and which sport it was; the rest stays', async () => {
+    const now = (c: Awaited<ReturnType<typeof chat>>) => c.f.e.all('activity').map((a) => [a.name ?? a.type, a.durationSec && a.durationSec / 60, a.distanceM, a.intensity, a.day]);
+    const c = await chat();
+    await c.tell('wrestling 90 minutes');
+    const r = await c.tell('no, 60 minutes');
+    expect(r?.did[0].label).toBe('changed wrestling, 60 min');
+    await c.tell('no, it was yesterday');
+    await c.tell('no, it was hard');
+    await c.tell('no, 45');
+    expect(now(c)).toEqual([['wrestling', 45, undefined, 2, '2026-11-01']]);
+    await c.tell('nope, it was football');
+    expect(now(c)).toEqual([['Football', 45, undefined, 2, '2026-11-01']]);
+    const d = await chat('da');
+    await d.tell('løb 5 km på 28 min');
+    await d.tell('nej, 4 km');
+    await d.tell('nej det var 30 min');
+    expect(now(d)).toEqual([['run', 30, 4000, undefined, '2026-11-02']]);
+    expect(c.asked() + d.asked()).toBe(0);
+  });
+  it('a longer one goes to the model, which finds the practice by its id on the fact sheet', async () => {
+    const c = await chat();
+    await c.tell('wrestling 90 minutes');
+    const id = c.f.e.all('activity')[0].id;
+    await c.tell('no I think it was closer to an hour', say('Fixed.', [{ how: 'do', name: 'fix_log', entryId: id, amount: 60 }]));
+    expect(c.f.e.all('activity')[0].durationSec).toBe(3600);
+    expect(c.asked()).toBe(1);
   });
 });
 

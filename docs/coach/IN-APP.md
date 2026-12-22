@@ -30,6 +30,45 @@ api.anthropic.com, never written to code, commits, logs, backups or the feedback
 are typed into Settings and stay on the phone"). **A public release needs a small server instead** that holds the key and
 limits each user's spend; a key in a public page is everyone's key.
 
+## Without a key
+Omar, 27 Oct: normal logging is instant and never waits on the AI. The Coach's text box reads these on the phone (22 Dec),
+key or no key, in Danish or English, with the same receipt and Undo as any other change:
+
+| Said | What happens |
+|---|---|
+| "200 g skyr", "i morges fik jeg 2 æg og 200 g skyr" | logs the food, on the day and meal that were named |
+| "500 ml water", "to glas vand" | logs water; "2 litres today" on top of what is logged offers only the rest |
+| "I weigh 94.4", "vejede 94,2 i morges" | logs the weight; more than 5 kg from the last one asks first |
+| "wrestling 90 minutes", "løb 5 km på 28 min i går" | logs the practice; one the watch already has is not logged twice |
+| "start push" | starts it, today's own version if there is one; "start" with nothing planned asks which |
+| "move pull to Thursday", "flyt brydning fra torsdag til lørdag" | moves it that once; on a taken day it offers to swap |
+| "undo", "fortryd vandet" | takes back the Coach's newest message, or the thing named |
+
+- **It acts only when it is certain** (`src/coach/local-log.ts`, `local-plan.ts`). Every word has to be understood, or the
+  whole sentence goes to the Coach as before: a question, a plan, a "not", "maybe", "or", somebody else's meal, a second
+  thing it can't read. "Chicken" (raw or cooked?), "pizza" and "cola" are not certain; `src/food/sure.ts` decides, and what
+  you log often settles it. A bare "150 g" right after a question of the Coach's is the answer to it, not a new log.
+- **Undo in words** acts at once on what the Coach did today. A change made by a tap, or on another day, is shown first.
+  Something changed since is left alone. "yes" and "no" to the phone's own questions need no AI either.
+- **With no key** it asks the short question that settles it (which chicken, how many grams) instead of showing the key card.
+  Anything that needs thinking still gets the card, which says what works without a key.
+- **A model can't use these actions** (`log_foods`, `log_activity`, `start_workout`, `move_planned`, `undo_last`): its reader
+  refuses them, so its schema, prompt and exam scores are unchanged.
+
+## Corrections
+"500 ml water", then "no, 250 ml" changes that entry; it never adds a second one (22 Dec; both Coaches added before). Food,
+water, weigh-ins and practices, Danish and English, one Undo each. Code: `src/coach/corrections.ts`.
+
+- **Read on the phone, key or no key:** only when the whole message is one plain correction of what the Coach saved in the
+  turn just before: "no, 2 eggs", "nej, to glas", "250 ml, not 500", "no, that was yesterday", "no, 60 minutes", "no, it was
+  football". The food list knows what its cup or slice weighs, so "no, 3 slices" gets the right figures.
+- **Everything else goes to the Coach**, which names the entry by its id from the fact sheet (`fix_food`; `fix_log` for ml, kg
+  or minutes; `log_food` with `replacesId` when the food itself was wrong). Code never guesses from free text which entry was meant:
+  that failed eight outside reviews on 13 Dec (PR #171).
+- **What runs at once:** a change to the entry just saved, with an amount he said himself. An older entry, or one logged by
+  hand, shows its button first. A "no" answered with a new log of the same food shows the button too, so nothing is counted
+  twice unseen. An amount he never said changes nothing.
+
 ## Thumbs, and from a thumbs-down to a test case
 - Every answer has 👍 and 👎. A 👎 asks "What was wrong?" (optional) and keeps the whole turn: the earlier talk, the message,
   the fact sheet the model read, the answer, what it did and offered, the brain, the live-check result, cost and time
@@ -41,7 +80,8 @@ limits each user's spend; a key in a public page is everyone's key.
   and score on them at once.
 
 ## Cost
-Measured 1 Dec on a made-up person (`p05`): an everyday answer on Haiku about $0.0002 and 1–2 s; a "big" question (a plan)
+Everyday answers run on Sonnet since 9 Dec (never Haiku: Omar), about $0.002 to $0.003 each; big questions on Opus.
+Measured 1 Dec, before that, on a made-up person (`p05`): an everyday answer on Haiku about $0.0002 and 1–2 s; a "big" question (a plan)
 on Fable at high effort $0.11 and 28 s (the qualification measured $0.063 and 12 s on average). Settings shows the month's
 spend.
 
@@ -179,7 +219,9 @@ The plan and its tests: `docs/coach/MODELS-AND-SEARCH.md` §4 and §7 (route B, 
   kept source was cut at 600 characters; the stale "tap the button" line; the tick on its own row.
   Codex reviewed every push (12 rounds, 27 findings fixed).
 - **Why a relay:** Brave sends no CORS headers, so the page goes through `tools/search-relay/` (free Cloudflare Worker,
-  holds no key, logs nothing). The phone app can call Brave directly later with the same `braveSearch`.
+  holds no key, logs nothing). **The phone app calls Brave directly** (22 Dec): paste a Brave key (it starts with BSA) in the
+  Coach's own key field, beside the Claude key. There the answer appears when it is whole; words arriving one by one waits for
+  the Coach's look, which Omar decides.
 - **Costs:** about $0.02 to $0.05 a search turn (Brave $0.005 a search inside its $5 monthly credit), counted in the spend
   line. Settings shows the month's searches.
 - **Trying it first:** the PR carries the label `preview`, so the deploy also builds it at `/preview/app/coach.html` on the

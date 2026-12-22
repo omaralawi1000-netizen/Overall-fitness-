@@ -4,7 +4,7 @@
  * only when a food question comes, since the database is large.
  */
 import type { FoodFact } from '../coach/food-lookup';
-import { fatFits, saidFat, searchFoods } from './search';
+import { fatFits, notTurned, saidFat, searchFoods } from './search';
 import { searchOnline } from './online';
 import type { Food } from './types';
 import { sfold, tokens } from '../engine/parse/words';
@@ -74,25 +74,6 @@ function sameKind(asked: string, f: Food): boolean {
   const has = wordsOf(`${f.name} ${f.nameEn ?? ''}`);
   return KINDS.every((k) => !hasKind(has, k) || hasKind(said, k) || (k === KINDS[1] && said.some((w) => DRINKS.test(w))));
 }
-/**
- * The food he named, not its words the other way round: a database name "Chocolate, milk" is milk chocolate (head word
- * first, what kind after the comma), so "chocolate milk" (a drink: head word last) is never it (Codex round 43). Only
- * names with a comma are read so; a name is turned round when his head word is only a qualifier there and its head word
- * only a qualifier in his words.
- */
-function notTurned(asked: string, f: Food): boolean {
-  const said = tokens(asked.replace(/\d+(?:[.,]\d+)?\s*%/g, ' ')).filter((t) => /\p{L}/u.test(t));
-  if (said.length < 2) return true;
-  const head = said.at(-1)!, rest = said.slice(0, -1);
-  return [f.name, f.nameEn ?? ''].every((n) => {
-    const [first, ...after] = n.split(',');
-    if (!after.length) return true;
-    const own = tokens(first), qual = tokens(after.join(' '));
-    const its = own.at(-1);
-    return !(its && its !== head && !own.includes(head) && qual.includes(head) && rest.includes(its));
-  });
-}
-
 /** a name that joins two things ("salt and vinegar chips", "oats and milk"): a match must join them too, so two foods
  *  are never one "oat milk" (Codex round 56) */
 const JOINED = /(?<![\p{L}])(?:and|og|with|med)(?![\p{L}])|[&+]/iu;

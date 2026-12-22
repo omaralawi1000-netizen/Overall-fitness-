@@ -13,7 +13,7 @@ import { readRequest, SURFACE_SOURCE, type CommandAnswer } from './commands';
  * Actions the AI's reader has no branch for, because a model never proposes them: logging a set by words (the target
  * and revision come from his workout) and quieting a topic (his own ask). Their checked parameters are the proposal.
  */
-export const LOCAL_ONLY: ReadonlySet<string> = new Set(['log_set', 'undo_set_log', 'quiet_check_ins']);
+export const LOCAL_ONLY: ReadonlySet<string> = new Set(['log_set', 'undo_set_log', 'quiet_check_ins', 'log_foods', 'log_activity', 'start_workout', 'move_planned', 'undo_last']);
 
 /** Optional fields a command may carry that the AI's reader never reads (a model may not set them). */
 const READER_SKIPS: Readonly<Record<string, readonly string[]>> = {

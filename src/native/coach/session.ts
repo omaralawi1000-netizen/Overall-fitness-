@@ -72,7 +72,8 @@ export function coachSession(demo = false): Promise<Session> {
     const engine = demo ? await throwaway('a2-coachdemo.db', 'a2.coachdemo') : (await Promise.all([appEngine(), loadKeys()]))[0];
     // the app's one language, so the Coach never answers in a different one from the page around it
     const lang: Lang = APP_LANG;
-    const chat = coachChat({ engine: () => engine, kept: demo ? memoryKept() : kept, ask: demo ? demoAsk() : claudeAsk(currentKey, { lang: () => lang }), lang: () => lang, tz: deviceTz,
+    const hasKey = () => demo || !!currentKey();
+    const chat = coachChat({ engine: () => engine, hasKey, kept: demo ? memoryKept() : kept, ask: demo ? demoAsk() : claudeAsk(currentKey, { lang: () => lang }), lang: () => lang, tz: deviceTz,
       // the app reaches Brave directly (the web page needs the relay); the preview never leaves the phone
       ...(demo ? {} : {
         search: { searcher: braveSearch({ base: 'https://api.search.brave.com', key: currentBraveKey }), on: () => !!currentBraveKey() },
@@ -80,7 +81,7 @@ export function coachSession(demo = false): Promise<Session> {
       }) });
     return {
       chat, engine, demo,
-      hasKey: () => demo || !!currentKey(),
+      hasKey,
       lang: () => lang,
       t: (k, v) => fill(T[lang][k], v),
     };

@@ -1,5 +1,13 @@
 # Progress
 
+## Session: logging by typing, without the AI (22 Dec 2026; Opus 5.6)
+- The Coach's text box now does plain logging on the phone itself, key or no key: food, water, weight, sport, start a workout,
+  move a day, undo. What it reads and when it hands over: `docs/coach/IN-APP.md` "Without a key". No look changed.
+- Built on two open branches: logging by hand (41jca4, `logActivity`) and the week (t2hs6o, `week.ts`). Corrections ("no, 250 ml")
+  and the merge of the two Coaches are the thread "Make it one Coach everywhere".
+- Not done: "skip legs today", "two sets like last time" and dishes ("a bowl of pasta") still need the AI. Not tried on a phone.
+- Next: Omar tries it on his phone once the branches are together; then it goes live with his yes.
+
 ## Session 1: repo setup (27 Oct 2026)
 Done:
 - docs/BRIEF.md saved word for word.
@@ -14,6 +22,17 @@ Done:
 Problems found:
 - Gemini: set and working (checked 27 Oct after Omar switched the environment). There is no GEMINI_API_KEY variable; the environment injects the key as the x-goog-api-key header on requests to generativelanguage.googleapis.com, so send requests without a key. A test call to gemini-3.8-flash answered. Note: gemini-2.5-flash now returns 404 ("no longer available to new users"), so use gemini-3.8-flash.
 - Downloading release assets: `gh release download` fails (GraphQL is blocked in cloud sessions). Use the REST API: `gh api -H "Accept: application/octet-stream" repos/omaralawi1000-netizen/Overall-fitness-/releases/assets/<id>`.
+
+## Session: routines and the week, the logic (22 Dec 2026; Opus 5.6)
+- Omar: "think of anything we still need for the app". This is the logic under routines and the week, with no screens:
+  making, copying, changing and deleting routines and own exercises; "only today" or "every time"; moving, swapping,
+  skipping and adding sessions once or every week; sports with a time; breaks; a starter plan without AI. Rules and how to
+  call it: `docs/week.md`. Branch `claude/project-thread-t2hs6o`, on the home-oneplus-fixes line.
+- Fixed on the way: a flexible rotation never moved on after a workout; Home and Train could disagree on what is next; a
+  deleted own exercise lost its name in the Coach's history.
+- Checks: thousands of random runs of moves and swaps lose or double no workout, each preview matches what happens, and
+  every Undo gives back the week as it was.
+- Next: the Train design calls these functions once Omar likes it; then the Coach's own commands for breaks and extras.
 
 ## Session: the number's readability, rounds 2 to 4 (9 Dec 2026, day; Opus 5.5): parked by Omar
 - Omar, 16:56: "I don't know why you're doing this. This is the design. It's not for now." The home's number work is parked
@@ -615,3 +634,20 @@ line, numbered sources, Brave key in Settings), the relay (`tools/search-relay/`
 PR (`pages.yml`). Tests: `tests/coach/search.test.ts`, the page test. Details: `docs/coach/IN-APP.md` "Web search".
 Next step: Omar tries it on the preview; on his yes, merge (feature merge).
 
+## Session: logging and fixing by hand, no screens (22 Dec 2026, Opus 5.6; branch `claude/project-thread-41jca4`, from `claude/home-oneplus-fixes` at `3737211`)
+- Omar: "think of anything we still need for the app." No button could write a weigh-in, water, sport, a run, a
+  measurement or a past workout, or fix a finished one; only the Coach could log weight and water.
+- Built as functions any design can call, each one action with Undo: `docs/engine/LOGGING.md`. What isn't said stays
+  unknown; nothing in the saved data had to change (new fields are optional, no new schema version).
+- One rule for a workout left open (two hours without a sign of him), and a finish that ends at the last ticked set.
+- Readers fixed so such records count: week strip, home's last workout, the Coach's facts ("length not logged"), next
+  time's aim (a workout logged without its weights no longer wipes it), a new best against an unknown weight.
+- Next, for whoever builds the screens: the home's sport card must call `logPractice` (today it opens Train, where nothing
+  can be done); Finish must call `finishWorkout`; home, Coach and lock screen must ask `forgotten`.
+
+## Session: one Coach everywhere (22 Dec 2026, Opus 5.6; branch `claude/project-thread-vs7c41`, from `claude/home-oneplus-fixes` at `3737211`)
+- The phone's Coach and the live page's (with PR #176's web search) are one code base again: same brain, search, live checks
+  and food lookup. Joined with the logging that needs no AI (`claude/project-thread-gjxvys`) and logging by hand (PR #191).
+- Corrections change the entry instead of adding one: `docs/coach/IN-APP.md` "Corrections".
+- Dates and meals in Danish work like English ("i mandags", "til morgenmad i går"). "250 ml chocolate milk" is the drink, not milk chocolate.
+- Nothing visual changed. PR #176 still waits for Omar's try and yes; being on this branch doesn't count as that.

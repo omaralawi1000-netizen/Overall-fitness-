@@ -83,7 +83,7 @@ const now = () => Date.now();
 const tz = () => deviceTz();
 const ask = claudeAsk(() => get<string>(K.key, ''), { lang: () => LANG });
 // pruned cards leave the page too, so no button on screen points at a message that is no longer kept (Codex, PR #144)
-const chat = coachChat({ engine: () => e, kept: { get, put }, ask,
+const chat = coachChat({ engine: () => e, hasKey: () => !!get<string>(K.key, ''), kept: { get, put }, ask,
   search: { searcher: braveSearch({ base: SEARCH_RELAY, key: () => get<string>(K.brave, '') }), on: () => !!get<string>(K.brave, '') },
   // the food database loads only when a food question comes (it is large)
   foods: async (name, f) => (await import('../food/for-coach')).lookupFoods(name, f),
@@ -163,6 +163,8 @@ function drawNote(html: string, id = newId('n')) {
   return el;
 }
 const redraw = (id: string) => { const m = chat.msgs.find((x) => x.id === id); if (m?.a) drawCo(m); };
+/** the message, and those whose line it took back or brought back */
+const redrawWith = (m: Msg) => { const back = m.a!.did.flatMap((d) => d.undoes ?? []); for (const x of chat.msgs) if (x.id === m.id || x.a?.did.some((d) => back.includes(d.actionId))) redraw(x.id); };
 
 // ── first run ──
 function welcome() {
@@ -206,7 +208,7 @@ function avenCard() {
 // ── talking ──
 async function talkTo(text: string, again?: HTMLElement) {
   if (chat.busy) return;
-  if (!get<string>(K.key, '')) { keyCard(() => talkTo(text)); toBottom(); return; }
+  if (!get<string>(K.key, '') && !chat.canAnswerLocally(text)) { keyCard(() => talkTo(text)); toBottom(); return; }
   go.disabled = true;
   if (!chat.msgs.length) log.innerHTML = '';
   if (again) again.remove();
@@ -275,11 +277,11 @@ log.addEventListener('click', async (ev) => {
   const a = m.a;
   if (b.dataset.undo) {
     const r = await chat.undoDetailed(m.id, b.dataset.undo);
-    if (r === 'undone') { toast(t('undone')); redraw(m.id); dataLine(); } else if (r !== 'none') toast(t(r === 'changed' ? 'undoChanged' : 'undoFailed'));
+    if (r === 'undone') { toast(t('undone')); redrawWith(m); dataLine(); } else if (r !== 'none') toast(t(r === 'changed' ? 'undoChanged' : 'undoFailed'));
     return;
   }
   if (b.hasAttribute('data-apply') && a.offer && !a.offer.applied) {
-    if (await chat.apply(m.id)) { redraw(m.id); dataLine(); } else toast(t('failedApply'));
+    if (await chat.apply(m.id)) { redrawWith(m); dataLine(); } else toast(t('failedApply'));
     return;
   }
   if (b.hasAttribute('data-more') && chat.canMore(m.id)) {

@@ -16,6 +16,7 @@ export function namedMeal(text: string) {
 }
 const dates = /\b\d{4}-\d\d-\d\d\b|\b(?:yesterday|last night|today|tomorrow|i går|i aftes|i dag|i morgen|monday|tuesday|wednesday|thursday|friday|saturday|sunday|mandag|tirsdag|onsdag|torsdag|fredag|lørdag|søndag)\b/giu;
 const weekdays = ['sunday søndag', 'monday mandag', 'tuesday tirsdag', 'wednesday onsdag', 'thursday torsdag', 'friday fredag', 'saturday lørdag'];
+const NEXT_WEEKDAY = /\b(?:next|næste) (?:monday|tuesday|wednesday|thursday|friday|saturday|sunday|mandag|tirsdag|onsdag|torsdag|fredag|lørdag|søndag)\b/iu;
 const norm = (s: string) => s.normalize('NFKC').toLowerCase().trim();
 const recurring = /\b(?:from now on|every (?:week|monday|tuesday|wednesday|thursday|friday|saturday|sunday)|each week|every single|permanently|weekly routine|fremover|fra nu af|hver (?:uge|mandag|tirsdag|onsdag|torsdag|fredag|lørdag|søndag)|permanent)\b/iu;
 
@@ -44,6 +45,14 @@ function mentionedDays(text: string, today: string, direction: 'future' | 'past'
     anchor = addDays(base, distance);
     return anchor;
   });
+}
+
+/** The coming days a sentence names, in the order said, and what is left without them. Nothing for "next Monday": it
+ * means this week's to some and the week after to others. */
+export function comingDays(text: string, today: string): { days: string[]; rest: string } | undefined {
+  if (NEXT_WEEKDAY.test(text)) return;
+  const absolute = absoluteOffsets(text, today);
+  return { days: mentionedDays(absolute, today, 'future', true), rest: absolute.replace(dates, ' ') };
 }
 
 /** Only an unambiguous date in the meal clause can move a food log off the current day. */
@@ -270,7 +279,7 @@ function calendarScope(p: Extract<Proposal, { name: 'skip_sessions' | 'move_sess
   const wordsOf = (t: string) => t.replace(/['’]s\b/gu, ' ').replace(/[^\p{L} ]/gu, ' ').split(/\s+/u).filter(Boolean);
   const unknown = wordsOf(leftover).some((word) => !PLAIN.test(word));
   if (p.name === 'move_session') {
-    if (/\b(?:next|næste) (?:monday|tuesday|wednesday|thursday|friday|saturday|sunday|mandag|tirsdag|onsdag|torsdag|fredag|lørdag|søndag)\b/iu.test(text)) return 'preview';
+    if (NEXT_WEEKDAY.test(text)) return 'preview';
     if (days.length > 2 || !days.length) return 'preview';
     if (p.to !== days.at(-1)) return 'mismatch';
     if (days.length === 2 && p.from !== days[0]) return 'mismatch';

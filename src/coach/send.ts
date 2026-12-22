@@ -5,6 +5,8 @@
  *   the live checks with one retry (slips.ts) → actions run, checked and undoable (finishTurn).
  * The model call is passed in (`Ask`), so the same path runs on any provider, in the browser and in tests.
  */
+import { localLog, localUndo, localYesNo, weightQuestion, type OpenPick } from './local-log';
+import { localPlan } from './local-plan';
 import { localSetReply, type SetContext } from './set-log';
 import { dismissibleCheckIns, retainedWithdrawalText, withdrawalReply } from './check-in';
 import type { Engine } from '../engine/engine';
@@ -72,6 +74,8 @@ export interface Talk extends SetContext {
   /** the last answer asked how much food it was: the next food log is what the person asked for (askAmountFirst) */
   askedAmount?: boolean;
   openPortion?: OpenPortion;
+  /** the last answer was the phone's own "which one was it?" (only without a key) */
+  openPick?: OpenPick;
   /** Versions of replaced or forgotten notes when this provider conversation was built. */
   memoryContext?: string;
   guest?: boolean;
@@ -191,8 +195,9 @@ export function localWorkoutReply(e: Engine, talk: Talk, text: string, now: numb
 }
 
 /** The page uses this same read-only decision before asking for a provider key. */
-export function localCoachReply(e: Engine, talk: Talk, text: string, now: number, lang: CoachLanguage, today = dayKeyAt(now, deviceTz(), e.all('settings')[0]?.dayStartHour ?? 0)): ModelReply | undefined {
+export function localCoachReply(e: Engine, talk: Talk, text: string, now: number, lang: CoachLanguage, o: { today?: string; tz?: string; noKey?: boolean } = {}): ModelReply | undefined {
   if (asGuest(text, talk.guest)) return;
+  const tz = o.tz ?? deviceTz(), today = o.today ?? dayKeyAt(now, tz, e.all('settings')[0]?.dayStartHour ?? 0);
   if (privateTurn(text)) return talk.untrusted ? undefined : withdrawalReply(e.allRecords(), text, now);
   const records = e.allRecords();
   const previous = talk.convo.at(-1);
@@ -210,14 +215,18 @@ export function localCoachReply(e: Engine, talk: Talk, text: string, now: number
   if (!when.day && (measurement || (/^(?:(?:please|venligst) )?(?:log|record|registrer)\s/iu.test(when.withoutDate) && understand(when.withoutDate).kind === 'food'))) {
     return { say: askLogDate(lang === 'da'), actions: [] };
   }
+  const odd = !talk.untrusted && measurement?.name === 'log_weight' && when.day ? weightQuestion(records, measurement.kg, when.day, lang) : undefined;
+  if (odd) return odd;
   if (measurement && when.day) return { say: lang === 'da' ? 'Logget.' : 'Logged.', actions: [{ how: 'do', ...measurement, day: when.day }] };
   // his own words about the entry just made, so a page in the talk changes nothing here
   // an amount after a question or an offer answers that, so the model reads it
   const correction = talk.askedAmount || talk.pending.length || (previous?.role === 'coach' && /\?/u.test(previous.text)) ? undefined : correctionReply(e, talk.lastActions, talk.convo.filter((t) => t.role === 'person').at(-1)?.text ?? '', text, today, lang);
   if (correction) return correction;
   const withdrawal = talk.untrusted ? undefined : withdrawalReply(records, text, now);
-  return withdrawal ?? localWorkoutReply(e, talk, text, now, lang)
-    ?? (!talk.untrusted ? localSetReply(records, talk, text, now, lang === 'da') : undefined);
+  const first = withdrawal ?? localWorkoutReply(e, talk, text, now, lang);
+  if (first || talk.untrusted) return first;
+  const c = { e, talk, now, tz, lang, today, noKey: !!o.noKey };
+  return localYesNo(c, text) ?? localUndo(c, text) ?? localPlan(c, text) ?? localLog(c, text) ?? localSetReply(records, talk, text, now, lang === 'da');
 }
 
 export interface Answer {
@@ -251,6 +260,8 @@ export interface SendOptions {
   attachment?: CoachTurn['untrusted'];
   notice?: string;
   requestId?: string;
+  /** no key: the phone asks back itself where a short question settles it (local-log.ts) */
+  noKey?: boolean;
   signal?: AbortSignal;
   /** which model per tier and the qualified list: brains.ts by default; tests pass their own */
   brains?: Record<Tier, string>;
@@ -351,7 +362,7 @@ export async function send(e: Engine, talk: Talk, text: string, o: SendOptions):
   const usedMemory = talk.memoryContext;
   const before = recentConvo(guest ? guestChats.get(talk) ?? [] : talk.convo);
   const lang = turnLanguage(text, o.lang, before);
-  const local = o.attachment || o.notice || o.forceTier ? undefined : localCoachReply(e, talk, text, o.now, lang, sheet.now.day);
+  const local = o.attachment || o.notice || o.forceTier ? undefined : localCoachReply(e, talk, text, o.now, lang, { today: sheet.now.day, tz: o.tz, noKey: o.noKey });
   const nums = sheetNumbers(sheet);
   let usd = 0, ms = 0;
 
@@ -592,13 +603,14 @@ export async function send(e: Engine, talk: Talk, text: string, o: SendOptions):
     reply = { ...reply, actions: [...reply.actions.filter(a => a.name !== 'close_check_in'), { how: 'do', name: 'close_check_in', itemId: answered[0].id }] };
   }
   const previousQuestion = talk.askedAmount ? talk.openPortion?.foods ?? askedFoodsIn(talk.convo.at(-1)?.text) : [];
-  const amount = foodTurn(reply, text, lang, sheet.now.day, talk.openPortion, previousQuestion,
+  const amount = local ? { reply, asked: false, answered: false, open: undefined } : foodTurn(reply, text, lang, sheet.now.day, talk.openPortion, previousQuestion,
     !untrusted && accepts(text) && talk.pending.some((x) => x.proposal.name === 'log_food'));
   reply = amount.reply;
   if (amount.asked && amount.open) amount.open.mealDay = mealDay(text, sheet.now.day) ?? null;
-  const shown = await finishTurn(e, reply, { requestRecords, ...(amount.answered && talk.openPortion?.mealDay !== undefined ? { portionDay: talk.openPortion.mealDay } : {}), requestId: o.requestId, personText: text, untrusted, fromWeb: !!evidence(reply) || keptLog(reply), sheet, now: o.now, tz: o.tz, lang, pending: talk.pending, lastDid: talk.lastDid, lastActions: talk.lastActions, lastMove: talk.lastMove, answeredId: answered && answered.length === 1 ? answered[0].id : undefined, ...(local?.actions.some(a => ['log_set', 'undo_set_log', 'fix_food', 'fix_log'].includes(a.name)) ? { askedFor: local.actions.map(a => a.name) } : amount.answered ? { askedFor: ['log_food' as const] } : {}) });
-  const report = !talk.untrusted && trainingReport(text, sheet.now.day);
+  const shown = await finishTurn(e, reply, { requestRecords, ...(amount.answered && talk.openPortion?.mealDay !== undefined ? { portionDay: talk.openPortion.mealDay } : {}), requestId: o.requestId, personText: text, untrusted, fromWeb: !!evidence(reply) || keptLog(reply), sheet, now: o.now, tz: o.tz, lang, pending: talk.pending, lastDid: talk.lastDid, lastActions: talk.lastActions, lastMove: talk.lastMove, answeredId: answered && answered.length === 1 ? answered[0].id : undefined, ...(local ? { local: true } : amount.answered ? { askedFor: ['log_food' as const] } : {}) });
+  const report = !talk.untrusted && !shown.did.some((d) => d.name === 'log_activity') && trainingReport(text, sheet.now.day);
   if (report) talk.trainingReports = [...(talk.trainingReports ?? []).filter((r) => r.day !== report.day || r.activity !== report.activity), report].slice(-7);
+  if (local?.pick) talk.openPick = local.pick; else delete talk.openPick;
   // only the named sources stay in the talk, not every passage
   const cited = cite(shown);
   if (web) web.sources = searched ? cited : [];
@@ -622,7 +634,7 @@ export async function send(e: Engine, talk: Talk, text: string, o: SendOptions):
     // Bind corrections to the saved revision. Keep a second number-only message off the next row.
     talk.lastLoggedSet = { id: logged.setId, rev: logged.setRev + 1, actionId: receipt!.actionId };
     talk.windowSet = talk.lastLoggedSet;
-  } else if (shown.did.some(d => d.name === 'undo_set_log')) {
+  } else if (shown.did.some(({ proposal: p }) => p.name === 'undo_set_log' || (p.name === 'undo_last' && p.actionId === talk.lastLoggedSet?.actionId))) {
     if (talk.lastLoggedSet) {
       const row = e.get<'set'>(talk.lastLoggedSet.id);
       if (row && !row.done) talk.windowSet = { id: row.id, rev: row.rev };
