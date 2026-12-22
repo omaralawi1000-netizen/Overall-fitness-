@@ -600,3 +600,14 @@ Same fix as the main-branch PR, on top of `claude/home-oneplus-fixes` (the line 
   evening, and his routines have no exercises); the new SQLite index on the phone (the test build isn't debuggable; the
   bundled SQLite is 3.53.3 with JSON built in).
 - Open for Omar (look): whether 20 frames a second at rest looks continuous on his phone (clouds, water, wheat).
+
+## Session: logging and fixing by hand, no screens (22 Dec 2026, Opus 5.6; branch `claude/project-thread-41jca4`, from `claude/home-oneplus-fixes` at `3737211`)
+- Omar: "think of anything we still need for the app." No button could write a weigh-in, water, sport, a run, a
+  measurement or a past workout, or fix a finished one; only the Coach could log weight and water.
+- Built as functions any design can call, each one action with Undo: `docs/engine/LOGGING.md`. What isn't said stays
+  unknown; nothing in the saved data had to change (new fields are optional, no new schema version).
+- One rule for a workout left open (two hours without a sign of him), and a finish that ends at the last ticked set.
+- Readers fixed so such records count: week strip, home's last workout, the Coach's facts ("length not logged"), next
+  time's aim (a workout logged without its weights no longer wipes it), a new best against an unknown weight.
+- Next, for whoever builds the screens: the home's sport card must call `logPractice` (today it opens Train, where nothing
+  can be done); Finish must call `finishWorkout`; home, Coach and lock screen must ask `forgotten`.

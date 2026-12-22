@@ -7,12 +7,13 @@
  * into a sentence, and nothing is written. What the person didn't say stays out of the record: unknown, never zero.
  */
 import type { ActionInput } from './engine';
-import type { Activity, AnyRecord, Bodyweight, Measurement, Settings, Water } from './model';
+import type { Activity, AnyRecord, Bodyweight, Measurement, Session, Settings, Water } from './model';
 import type { NewRecord, Op } from './plan';
 import { dayKeyAt, wallClock } from './time';
 import { cmToDisplay, displayToCm, displayToKg, fmtNum, kgToDisplay, type LengthUnit, type WeightUnit } from './units';
-import { newId } from './util';
+import { deepEqual, newId } from './util';
 import { placeOn, resolveWhen, type Clock, type Moment, type When, type WhenProblem } from './when';
+import { sessionDay } from './workout';
 
 export interface LogCtx {
   /** engine.allRecords() at the tap */
@@ -58,7 +59,7 @@ export function change(id: string, type: string, label: string, ops: Op[]): Logg
 /** The fields of `set` that differ from the record (null = take the field off). */
 export function changed<R extends object>(rec: R, set: Record<string, unknown>): Record<string, unknown> {
   const cur = rec as Record<string, unknown>;
-  return Object.fromEntries(Object.entries(set).filter(([k, v]) => v !== undefined && JSON.stringify(cur[k] ?? null) !== JSON.stringify(v)));
+  return Object.fromEntries(Object.entries(set).filter(([k, v]) => v !== undefined && !deepEqual(cur[k] ?? null, v)));
 }
 
 const place = (c: LogCtx, m: Moment) => ({ at: m.at, tz: c.tz, day: m.day, ...(m.known === 'day' ? { dateOnly: true as const } : {}) });
@@ -203,4 +204,17 @@ export function restart(c: LogCtx, rec: { tz: string }, startAt: number | undefi
   const clock = w.start === undefined ? (startAt === undefined ? undefined : wallClock(startAt, rec.tz)) : w.start ?? undefined;
   const p = placeOn(day, clock, rec.tz, { now: c.now, tz: c.tz, dayStart: dayStartOf(c) });
   return 'why' in p ? no(p.why) : { at: p.at, day, ...(clock ? { startAt: p.at } : {}) };
+}
+
+// ── what is on a day ─────────────────────────────────────
+
+export interface DayLog { workouts: Session[]; activities: Activity[]; weighIns: Bodyweight[]; water: Water[]; measurements: Measurement[] }
+/** Everything of these logged on a day, in the order it happened: what a day's page lists and offers to fix. An empty
+ *  list means nothing was logged, never that nothing was done. */
+export function dayLog(records: AnyRecord[], day: string): DayLog {
+  const dayStart = settingsIn(records)?.dayStartHour ?? 0;
+  const on = <K extends AnyRecord['kind']>(kind: K) => records.filter((r): r is Extract<AnyRecord, { kind: K }> => r.kind === kind && !r.deleted
+    && (r.kind === 'session' ? r.state !== 'planned' && r.state !== 'discarded' && sessionDay(r, dayStart) === day : dayOfRecord(r, dayStart) === day))
+    .sort((a, b) => a.at - b.at || a.createdAt - b.createdAt);
+  return { workouts: on('session'), activities: on('activity'), weighIns: on('bodyweight'), water: on('water'), measurements: on('measurement') };
 }
