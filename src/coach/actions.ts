@@ -302,7 +302,10 @@ export function check(p: Proposal, mode: Mode, o: { records: AnyRecord[]; now: n
       const at = (d: string) => dayName(d, da), lang = da ? 'da' : 'en';
       const other = edit.displaced && o.records.find((r) => r.id === edit.displaced!.routineId);
       const label = `${da ? 'flyttede' : 'moved'} ${item.routine?.name ?? SPORT_WORDS[item.sport!][lang]} ${at(p.day)} → ${at(p.to)}${other?.kind === 'routine' && edit.displaced?.to ? `, ${other.name} → ${at(edit.displaced.to)}` : ''}`;
-      return ok(mode === 'proposal', label, edit.ops, planScope(plan, [p.day, p.to]));
+      // the workout each day really has: a rotation's next one can change while the button waits (Codex)
+      const scope = planScope(plan, [p.day, p.to]);
+      const main = (d: string) => dayPlan(o.records, d, day).items.find((i) => i.key === 'main')?.routine?.id ?? null;
+      return ok(mode === 'proposal', label, edit.ops, { ...scope, days: scope.days.map((d) => ({ ...d, routine: main(d.date) })) });
     }
     case 'undo_last': return ok(false, `${da ? 'fortrød' : 'undid'}: ${p.what}`, []);
     case 'log_set': {

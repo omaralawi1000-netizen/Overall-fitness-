@@ -39,7 +39,7 @@ key or no key, in Danish or English, with the same receipt and Undo as any other
 | "200 g skyr", "i morges fik jeg 2 æg og 200 g skyr" | logs the food, on the day and meal that were named |
 | "500 ml water", "to glas vand" | logs water; "2 litres today" on top of what is logged offers only the rest |
 | "I weigh 94.4", "vejede 94,2 i morges" | logs the weight; more than 5 kg from the last one asks first |
-| "wrestling 90 minutes", "løb 5 km på 28 min i går" | logs the practice; one the watch already has is not logged twice |
+| "wrestling 90 minutes", "løb 5 km på 28 min i går" | logs the practice; when the watch already has one like it, it asks if yours was another |
 | "start push" | starts it, today's own version if there is one; "start" with nothing planned asks which |
 | "move pull to Thursday", "flyt brydning fra torsdag til lørdag" | moves it that once; on a taken day it offers to swap |
 | "undo", "fortryd vandet" | takes back the Coach's newest message, or the thing named |

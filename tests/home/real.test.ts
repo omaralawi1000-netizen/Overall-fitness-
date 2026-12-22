@@ -99,6 +99,13 @@ describe('the home on his own data', () => {
     expect(f.sessions.map((s) => s.id)).toEqual(['plan:2026-12-17:r-pull']);
   });
 
+  it('a practice before the day-start hour is that night: ahead at 23:00, and still there after midnight', () => {
+    const late = { ...weekly, weekly: {}, activities: { 1: ['wrestling'] }, sportTimes: { 1: { wrestling: '01:00' } } } as AnyRecord;
+    const monday = (ms: number) => realFacts([settings, late], ms, TZ).sessions.filter((s) => s.id.includes('2026-12-14'));
+    for (const ms of [at(14, 23), at(15, 0, 30)]) expect(monday(ms), String(ms)).toMatchObject([{ at: W + 1440 + 60 }]);
+    expect(monday(at(15, 0, 30))[0].done).toBeUndefined();
+  });
+
   it('a sport day is a session of its own, settled by a logged activity', () => {
     const tue = at(15, 10);
     expect(story([settings, weekly, food('b', at(15, 8), 'breakfast', 'Oats', 15)], tue).h.pill).toMatchObject({ title: 'Wrestling', button: 'Start' });

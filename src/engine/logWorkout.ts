@@ -157,8 +157,8 @@ export function finishWorkout(c: LogCtx, id: string, { end, minutes }: { end?: '
   const at = end ?? (left ? 'lastSet' : 'now');
   if (at === 'lastSet' && !setsOf(c.records, id).some((g) => g.sets.some((x) => x.done))) return no('empty');
   const ops = at === 'lastSet' ? finishAtLastSet(c.records, s) : finishSession(s, c.now);
-  // a second tap finds it finished and changes nothing
-  for (const op of ops) if (op.op === 'update') op.ifMatches = { state: s.state };
+  // a second tap finds it finished and changes nothing; a pause saved since is never written over (Codex)
+  for (const op of ops) if (op.op === 'update') { op.ifMatches = { state: s.state }; op.ifRev = s.rev; }
   return change(id, 'session.finish', `${words(c)('Finished', 'Afsluttede')} ${s.name}`, ops);
 }
 
