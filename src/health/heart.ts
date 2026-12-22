@@ -1,8 +1,9 @@
 /** Heart rate while asleep: the one heart number the watch can carry over the nights. Rules: docs/health.md. */
-import type { AnyRecord } from '../engine/model';
 import { addDays } from '../engine/time';
-import { knownNights, quantile, sum, type HealthClock } from './sleep';
-import { trained } from './training';
+import type { Training } from '../progress/read';
+import { apart } from './compare';
+import { hardSport } from './training';
+import { knownNights, quantile, sum } from './sleep';
 
 const HOUR = 3600_000;
 const READINGS = 20;
@@ -28,21 +29,29 @@ export interface SleepingHeart {
   nights: { day: string; bpm: number }[];
   /** the middle of the nights before today, from seven of them */
   usual?: number;
-  /** nights after a day with hard sport against all others. `clear`: at least 3 beats apart */
+  /**
+   * The middle of the nights after a day with hard sport, and of those after a day with no sport or easy sport. A night
+   * after sport of unknown effort is in neither. `clear`: 3 beats apart or more, and more than the nights jump by themselves.
+   */
   afterHardSport?: { bpm: number; nights: number; otherBpm: number; others: number; clear: boolean };
 }
 
-export function sleepingHeart(records: AnyRecord[], c: HealthClock): SleepingHeart {
-  const nights = knownNights(records, c).flatMap((n) => (n.avgHr !== undefined ? [{ day: n.day, bpm: n.avgHr }] : []));
-  if (!nights.length) return { nights };
-  const middle = (ns: typeof nights) => Math.round(quantile(ns.map((n) => n.bpm), 0.5));
-  const earlier = nights.filter((n) => n.day < c.today);
-  const hardDays = new Set(trained(records, c, addDays(nights[0].day, -1)).filter((t) => t.sport && t.hard).map((t) => t.day));
-  const after = nights.filter((n) => hardDays.has(addDays(n.day, -1))), others = nights.filter((n) => !hardDays.has(addDays(n.day, -1)));
+export function sleepingHeart(t: Training): SleepingHeart {
+  const { today, nights: known } = knownNights(t.records, t);
+  const nights = known.flatMap((n) => (n.avgHr !== undefined ? [{ day: n.day, bpm: n.avgHr }] : []));
+  const middle = (xs: number[]) => Math.round(quantile(xs, 0.5));
+  const earlier = nights.filter((n) => n.day < today).map((n) => n.bpm);
+  const hard = new Set<string>(), unsure = new Set<string>();
+  for (const p of hardSport(t)) if (p.hard) hard.add(p.day); else if (p.hard === undefined) unsure.add(p.day);
+  const after = nights.filter((n) => hard.has(addDays(n.day, -1))).map((n) => n.bpm);
+  const others = nights.filter((n) => !hard.has(addDays(n.day, -1)) && !unsure.has(addDays(n.day, -1))).map((n) => n.bpm);
+  const compare = () => {
+    const { by, margin } = apart(after, others);
+    return { bpm: middle(after), nights: after.length, otherBpm: middle(others), others: others.length, clear: Math.abs(middle(after) - middle(others)) >= CLEAR_BPM && Math.abs(by) > margin };
+  };
   return {
     nights,
     ...(earlier.length >= USUAL_FROM ? { usual: middle(earlier) } : {}),
-    ...(after.length >= AFTER_SPORT_NIGHTS && others.length >= USUAL_FROM
-      ? { afterHardSport: { bpm: middle(after), nights: after.length, otherBpm: middle(others), others: others.length, clear: Math.abs(middle(after) - middle(others)) >= CLEAR_BPM } } : {}),
+    ...(after.length >= AFTER_SPORT_NIGHTS && others.length >= USUAL_FROM ? { afterHardSport: compare() } : {}),
   };
 }

@@ -14,7 +14,9 @@ export interface StepsNow {
 
 export function stepsNow(records: AnyRecord[], c: HealthClock): StepsNow {
   const byDay = new Map<string, number>();
-  for (const h of live<HealthDay>(records, 'healthDay').sort((a, b) => a.updatedAt - b.updatedAt)) if (h.day && h.steps) byDay.set(h.day, h.steps);
+  for (const h of live<HealthDay>(records, 'healthDay').sort((a, b) => a.updatedAt - b.updatedAt)) if (h.day && h.steps !== undefined) byDay.set(h.day, h.steps);
+  // the watch and old Aven write nothing as zero; nobody takes no step at all in a day
+  for (const [day, steps] of byDay) if (!(steps > 0)) byDay.delete(day);
   const between = (from: number, to: number) => [...byDay].filter(([d]) => d >= addDays(c.today, -from) && d <= addDays(c.today, -to)).map(([day, steps]) => ({ day, steps })).sort((a, b) => a.day.localeCompare(b.day));
   const middle = (ds: { steps: number }[], least: number) => (ds.length >= least ? { steps: Math.round(quantile(ds.map((d) => d.steps), 0.5)), days: ds.length } : undefined);
   const today = byDay.get(c.today), usual = middle(between(14, 1), 7), earlier = middle(between(56, 15), 14);

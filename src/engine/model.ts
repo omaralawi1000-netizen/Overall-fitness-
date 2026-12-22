@@ -59,6 +59,8 @@ export interface Session extends Envelope {
   endedAt?: number;
   pausedMs: number;
   pausedAt?: number;
+  /** how long it took, for one logged afterwards without a start time; with a start, the times say it */
+  durationSec?: number;
   rest?: Rest;
   note?: string;
 }
@@ -109,7 +111,8 @@ export type ActivityType = 'wrestling' | 'run' | 'walk' | 'cycle' | 'swim' | 'ro
 export interface Activity extends Envelope {
   kind: 'activity';
   type: ActivityType;
-  durationSec: number;
+  /** absent = not known ("I wrestled today") */
+  durationSec?: number;
   startAt?: number;
   distanceM?: number;
   rounds?: number;
@@ -193,9 +196,9 @@ export interface FoodItem extends Envelope {
   note?: string;
 }
 export interface DayNote extends Envelope { kind: 'dayNote'; foodComplete?: boolean; note?: string }
-export interface Water extends Envelope { kind: 'water'; ml: number }
+export interface Water extends Envelope { kind: 'water'; ml: number; dateOnly?: true }
 export interface Bodyweight extends Envelope { kind: 'bodyweight'; kg: number; entered?: Entered; dateOnly?: true; dateOnlyOrder?: number }
-export interface Measurement extends Envelope { kind: 'measurement'; part: 'waist' | 'chest' | 'hips' | 'arm' | 'thigh' | 'neck'; cm: number }
+export interface Measurement extends Envelope { kind: 'measurement'; part: 'waist' | 'chest' | 'hips' | 'arm' | 'thigh' | 'neck'; cm: number; entered?: Entered; dateOnly?: true }
 
 // ── Health ────────────────────────────────────────────────
 
@@ -219,7 +222,12 @@ export interface HealthDay extends Envelope {
 // ── The Coach ─────────────────────────────────────────────
 
 export type MemoryTopic = 'about' | 'goal' | 'promise' | 'preference' | 'health' | 'life';
-export interface GoalPlan { metric: 'weight' | 'lift' | 'other'; target?: number; reps?: number; by?: string; startDate: string; start?: number; status?: 'done' | 'dropped'; endedOn?: string; plan?: string }
+export interface GoalPlan { metric: 'weight' | 'lift' | 'other'; target?: number; reps?: number; by?: string; startDate: string; start?: number; status?: 'done' | 'dropped'; endedOn?: string; plan?: string;
+  /** a number of sessions every week (`target`), and which kind counts; the metric stays 'other', which older builds know */
+  weekly?: 'lifting' | 'sport' | 'any' }
+export type FocusKind = 'sessions' | 'finishSets' | 'beat' | 'muscle' | 'protein' | 'logFood' | 'keep';
+/** What to do and the number that says whether it happened: sessions, share of planned sets, sets for a muscle, grams, days. */
+export interface WeekFocus { week: string; kind: FocusKind; target: number; exerciseId?: string; muscle?: string; goalId?: string }
 export interface MemoryCard extends Envelope {
   kind: 'memory';
   text: string;
@@ -232,6 +240,8 @@ export interface MemoryCard extends Envelope {
   origin: 'said' | 'agreed' | 'learned';
   exerciseIds?: string[];
   goal?: GoalPlan;
+  /** One thing picked in the weekly review to work on in the week that starts on `week` (src/progress/review.ts). */
+  focus?: WeekFocus;
   /** Earlier standing schedule whose end date follows this scheduled replacement. */
   previousScheduleId?: string;
   was?: { text: string; at: number }[];

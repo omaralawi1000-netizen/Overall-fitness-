@@ -250,3 +250,60 @@ describe('a night with its stages in order', () => {
     expect(s.lastNight).not.toHaveProperty('night.stageList');
   });
 });
+
+describe('nights that are easy to get wrong', () => {
+  it('has the night of somebody up before their day starts', () => {
+    // the day starts at four, so at 03:50 the app still says yesterday
+    const early = { today: '2026-12-09', now: at(TODAY, '03:50'), tz: TZ };
+    const s = sleepNow([night(TODAY, '20:00', '03:45')], early);
+    expect(s).toMatchObject({ lastNight: { state: 'known', night: { day: TODAY, minutes: 465 } }, latest: { ageDays: 0 }, week: { nights: 1, to: TODAY } });
+    // still up at one: the last night is the one before
+    expect(sleepNow([night('2026-12-09', '23:00', '07:00')], { ...early, now: at(TODAY, '01:00') }).lastNight).toMatchObject({ state: 'known', night: { day: '2026-12-09' } });
+  });
+
+  it('joins a night written in pieces on both sides of midnight', () => {
+    const s = sleepNow([night('2026-12-09', '20:00', '23:30'), night(TODAY, '00:15', '04:00')], clock());
+    expect(s).toMatchObject({ lastNight: { state: 'known', night: { day: TODAY, minutes: 435, awakeMin: 45 } }, week: { nights: 1 } });
+  });
+
+  it('keeps a known total when only a nap arrives', () => {
+    const s = sleepNow([healthDay(TODAY, { sleepMin: 480 }), night(TODAY, '14:00', '15:00')], clock('16:00'));
+    expect(s.lastNight).toMatchObject({ state: 'known', night: { minutes: 480 } });
+  });
+
+  it('keeps the usual times when somebody travels', () => {
+    const home = before(7, '23:00', '07:00');
+    // 23:00 to 07:00 in New York
+    const there = { ...night(TODAY, '05:00', '13:00'), tz: 'America/New_York' };
+    const s = sleepNow([...home, there], { today: TODAY, now: at(TODAY, '15:00'), tz: 'America/New_York' });
+    expect(s.normal).toMatchObject({ bed: 23 * 60, wake: 7 * 60 });
+    expect(s.score).toMatchObject({ points: 100, off: [] });
+  });
+
+  it('reads the time asleep from the stages when there is no total', () => {
+    const at0 = at('2026-12-09', '23:00');
+    const stageList = [{ stage: 'light' as const, at: at0, min: 180 }, { stage: 'awake' as const, at: at0 + 180 * 60_000, min: 120 }, { stage: 'asleep' as const, at: at0 + 300 * 60_000, min: 180 }];
+    expect(sleepNow([night(TODAY, '23:00', '07:00', { stageList })], clock()).lastNight).toMatchObject({ night: { minutes: 360, awakeMin: 120 } });
+  });
+
+  it('says when the length is only from falling asleep to getting up', () => {
+    expect(sleepNow([night(TODAY, '23:00', '07:00')], clock()).lastNight).toMatchObject({ night: { minutes: 480, fromTimes: true } });
+    expect(sleepNow([night(TODAY, '23:00', '07:00', { awakeMin: 20 })], clock()).lastNight).not.toMatchObject({ night: { fromTimes: true } });
+  });
+
+  it('takes a nap somebody typed as a nap, not as the night', () => {
+    const nap = night(TODAY, '14:00', '14:45', { source: 'tap' });
+    expect(sleepNow([healthDay(TODAY, { sleepMin: 480 }), nap], clock('15:00')).lastNight).toMatchObject({ state: 'known', night: { minutes: 480 } });
+    expect(sleepNow([nap], clock('15:00')).lastNight).toEqual({ state: 'missing', napMin: 45 });
+  });
+
+  it('shows two sources that disagree also before the day starts', () => {
+    const rs = [night('2026-12-09', '23:00', '07:00'), night(TODAY, '20:00', '03:45'), night(TODAY, '23:00', '03:45')];
+    expect(sleepNow(rs, { today: '2026-12-09', now: at(TODAY, '03:50'), tz: TZ })).toMatchObject({ lastNight: { state: 'conflict', minutes: [285, 465] }, latest: { ageDays: 1 } });
+  });
+
+  it('is not talked out of a conflict by the same piece written twice', () => {
+    const half = night(TODAY, '03:00', '07:00');
+    expect(sleepNow([night(TODAY, '23:00', '07:00'), half, { ...half, id: 'again' }], clock()).lastNight).toEqual({ state: 'conflict', minutes: [240, 480] });
+  });
+});

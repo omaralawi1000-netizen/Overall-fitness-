@@ -1,5 +1,6 @@
 import type { Activity, AnyRecord, HealthDay, Session, Sleep, Slot, WorkSet } from '../../src/engine/model';
 import { addDays } from '../../src/engine/time';
+import { readTraining } from '../../src/progress/read';
 
 /** Made-up records for the health tests. Winter dates, so Copenhagen is UTC+1 throughout. */
 export const TZ = 'Europe/Copenhagen';
@@ -7,6 +8,9 @@ export const TODAY = '2026-12-10';
 /** A local time on a day in December ("2026-12-10", "07:00") as ms. */
 export const at = (day: string, time: string) => Date.parse(`${day}T${time}:00+01:00`);
 export const clock = (time = '12:00', day = TODAY) => ({ today: day, now: at(day, time), tz: TZ });
+
+/** Everything trained, read once, as the screens will do it. */
+export const read = (records: AnyRecord[], time = '12:00') => readTraining(records, { now: at(TODAY, time), tz: TZ });
 
 let n = 0;
 const env = (ms: number) => ({ id: `r${n++}`, v: 1, at: ms, tz: TZ, source: 'watch' as const, createdAt: ms, updatedAt: ms, rev: 1 });

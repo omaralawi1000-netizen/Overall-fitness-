@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { asleepAverage, sleepingHeart } from '../../src/health/heart';
 import { addDays } from '../../src/engine/time';
-import { TODAY, activity, at, clock, night } from './made';
+import { TODAY, activity, at, night, read } from './made';
 
 describe('average heart rate asleep, from the watch\'s readings', () => {
   const start = at('2026-12-09', '23:00'), end = at(TODAY, '07:00');
@@ -27,15 +27,26 @@ describe('sleeping heart rate over the nights', () => {
   const nights = (count: number, bpm: (i: number) => number, first = 0) => Array.from({ length: count }, (_, i) => night(addDays(TODAY, -(i + first)), '23:00', '07:00', { avgHr: bpm(i) }));
 
   it('lists the nights that have one, with the usual only after seven', () => {
-    expect(sleepingHeart([...nights(3, () => 50), night('2026-12-05', '23:00', '07:00')], clock())).toEqual({ nights: [{ day: '2026-12-08', bpm: 50 }, { day: '2026-12-09', bpm: 50 }, { day: TODAY, bpm: 50 }] });
-    expect(sleepingHeart(nights(8, (i) => 50 + i), clock()).usual).toBe(54);
+    expect(sleepingHeart(read([...nights(3, () => 50), night('2026-12-05', '23:00', '07:00')]))).toEqual({ nights: [{ day: '2026-12-08', bpm: 50 }, { day: '2026-12-09', bpm: 50 }, { day: TODAY, bpm: 50 }] });
+    expect(sleepingHeart(read(nights(8, (i) => 50 + i))).usual).toBe(54);
   });
 
   it('compares nights after hard sport with the others once there are five and seven', () => {
     const hard = (n: number) => Array.from({ length: n }, (_, i) => activity(addDays(TODAY, -(2 * i + 1)), '17:00', 90, { intensity: 3 }));
     const records = nights(14, (i) => (i % 2 ? 50 : 56));
-    expect(sleepingHeart([...records, ...hard(4)], clock()).afterHardSport).toBeUndefined();
-    expect(sleepingHeart([...records, ...hard(5)], clock()).afterHardSport).toMatchObject({ bpm: 56, nights: 5, others: 9, clear: true });
-    expect(sleepingHeart([...nights(14, (i) => (i % 2 ? 50 : 52)), ...hard(6)], clock()).afterHardSport).toMatchObject({ bpm: 52, otherBpm: 50, clear: false });
+    expect(sleepingHeart(read([...records, ...hard(4)])).afterHardSport).toBeUndefined();
+    expect(sleepingHeart(read([...records, ...hard(5)])).afterHardSport).toMatchObject({ bpm: 56, nights: 5, others: 9, clear: true });
+    expect(sleepingHeart(read([...nights(14, (i) => (i % 2 ? 50 : 52)), ...hard(6)])).afterHardSport).toMatchObject({ bpm: 52, otherBpm: 50, clear: false });
+  });
+
+  it('leaves nights after sport of unknown effort out of both sides', () => {
+    const sport = (n: number, more: object) => Array.from({ length: n }, (_, i) => activity(addDays(TODAY, -(i + 1 + ('intensity' in more ? 0 : 5))), '17:00', 90, more));
+    expect(sleepingHeart(read([...nights(12, (i) => (i < 5 ? 53 : 50)), ...sport(5, { intensity: 3 }), ...sport(7, {})])).afterHardSport).toBeUndefined();
+  });
+
+  it('calls no difference clear when the nights themselves jump more than that', () => {
+    const hard = Array.from({ length: 5 }, (_, i) => activity(addDays(TODAY, -(2 * i + 1)), '17:00', 90, { intensity: 3 }));
+    const jumpy = nights(14, (i) => (i % 2 ? 50 : 54) + [8, -8, 6, -6, 0, 7, -7][i % 7]);
+    expect(sleepingHeart(read([...jumpy, ...hard])).afterHardSport).toMatchObject({ clear: false });
   });
 });

@@ -2,51 +2,67 @@
  * Does a short night show in your own lifts? In studies the drop is small and mostly in the legs, and people differ, so
  * this looks at the person's own workouts instead of assuming it, and says so when there is nothing to see (docs/health.md).
  */
-import type { AnyRecord, Slot } from '../engine/model';
-import { bestsOf, countable, exerciseInfo, performancesByExercise } from '../engine/training';
-import { sessionDay } from '../engine/workout';
-import { knownNights, live, quantile, sum, type HealthClock } from './sleep';
+import { addDays } from '../engine/time';
+import { bestsOf } from '../engine/training';
+import { measureOf, type Training } from '../progress/read';
+import { apart } from './compare';
+import { knownNights, nightMinutes, quantile, sum } from './sleep';
+import { clockTimes } from './training';
 
+/** `liftDays`: all days with such a lift in the last year. The rest of them had no known night, or too little around them. */
+interface Counts { shortDays: number; otherDays: number; liftDays: number }
 export type SleepAndLifts =
-  | { found: 'tooFew'; shortDays: number; otherDays: number; needed: number }
-  /** `percent` is the difference in estimated one-rep max, `from`/`to` the range it most likely lies in */
-  | { found: 'lower' | 'nothingClear'; percent: number; from: number; to: number; shortDays: number; otherDays: number };
+  | Counts & { found: 'tooFew'; needed: number }
+  /** `percent`: how much lower or higher the lifts were after short nights, as estimated one-rep max */
+  | Counts & { found: 'lower' | 'nothingClear'; percent: number };
 
 const SHORT_MIN = 360;
 const NEEDED = 8;
 const DAYS_BACK = 365;
 /**
- * Each lift is held against the nearest sessions on both sides, so getting stronger doesn't count as sleep. Sessions
- * after a short night are never held against, or the drop would look bigger than it is.
+ * Each lift is held against the line between the nearest sessions before it and after it, so getting stronger doesn't
+ * count as sleep. Sessions known to follow a short night are never held against, or the drop would look bigger than it is.
  */
 const NEIGHBOURS = 4;
 const EACH_SIDE = 2;
-const SPREADS = 2.1;
 const WORTH_NAMING = -1;
+/** A workout longer than this after getting up has another night in between that nobody recorded. */
+const AWAKE_MS = 18 * 3600_000;
 
-export function sleepAndLifts(records: AnyRecord[], c: HealthClock): SleepAndLifts {
-  const known = knownNights(records, c, DAYS_BACK);
-  const nights = new Map(known.map((n) => [n.day, n.minutes - (n.napMin ?? 0)])), wokeAt = new Map(known.map((n) => [n.day, n.end ?? 0]));
-  const byId = new Map(records.map((r) => [r.id, r]));
-  const lifts = [...new Set(live<Slot>(records, 'slot').map((s) => s.exerciseId))].filter((id) => exerciseInfo(id, byId).logType === 'weightReps');
-  const byDay = new Map<string, number[]>();
-  for (const past of performancesByExercise(records, lifts).values()) {
-    const best = past.map((p) => ({ day: sessionDay(p.session), at: p.session.startedAt, e1rm: bestsOf(p.sets.filter(countable).map((s) => s.done!)).e1rm })).filter((b) => b.e1rm > 0);
-    const shortOn = (day: string) => (nights.get(day) ?? SHORT_MIN) < SHORT_MIN;
-    best.forEach((b, i) => {
-      const near = best.slice(0, i).filter((x) => !shortOn(x.day)).slice(-NEIGHBOURS), next = best.slice(i + 1).filter((x) => !shortOn(x.day)).slice(0, NEIGHBOURS);
-      const enough = Math.min(near.length, next.length) >= EACH_SIDE;
-      // a workout after midnight comes before that day's night, not after it
-      if (enough && nights.has(b.day) && (b.at ?? Infinity) >= wokeAt.get(b.day)!) byDay.set(b.day, [...(byDay.get(b.day) ?? []), (b.e1rm / quantile([...near, ...next].map((x) => x.e1rm), 0.5) - 1) * 100]);
+export function sleepAndLifts(t: Training): SleepAndLifts {
+  const nights = knownNights(t.records, t, DAYS_BACK).nights.flatMap((n) => (n.end !== undefined ? [{ day: n.day, end: n.end, short: nightMinutes(n) < SHORT_MIN }] : []));
+  const times = clockTimes(t), from = addDays(t.today, -DAYS_BACK);
+  const nightBefore = (id: string) => {
+    const at = times.get(id);
+    return at === undefined ? undefined : nights.filter((n) => n.end <= at && at - n.end <= AWAKE_MS).at(-1);
+  };
+  const before = new Map(t.workouts.filter((w) => w.day >= from).map((w) => [w.id, nightBefore(w.id)]));
+  const byNight = new Map<string, { short: boolean; off: number[] }>(), liftDays = new Set<string>();
+  for (const [id, entries] of t.byLift) {
+    if (measureOf(t, id) !== 'weight') continue;
+    const best = new Map<string, { at: number; e1rm: number; night?: (typeof nights)[number] }>();
+    for (const { workout: w, sets } of entries) {
+      const { e1rm } = bestsOf(sets);
+      if (w.day >= from && e1rm > (best.get(w.day)?.e1rm ?? 0)) best.set(w.day, { at: w.at, e1rm, night: before.get(w.id) });
+    }
+    const days = [...best.values()];
+    for (const day of best.keys()) liftDays.add(day);
+    const middle = (xs: typeof days) => ({ at: quantile(xs.map((x) => x.at), 0.5), e1rm: quantile(xs.map((x) => x.e1rm), 0.5) });
+    days.forEach((b, i) => {
+      const rested = (xs: typeof days) => xs.filter((x) => !x.night?.short);
+      const sooner = rested(days.slice(0, i)).slice(-NEIGHBOURS), later = rested(days.slice(i + 1)).slice(0, NEIGHBOURS);
+      if (!b.night || Math.min(sooner.length, later.length) < EACH_SIDE) return;
+      const a = middle(sooner), z = middle(later);
+      const expected = a.e1rm + ((z.e1rm - a.e1rm) * (b.at - a.at)) / (z.at - a.at);
+      const of = byNight.get(b.night.day) ?? { short: b.night.short, off: [] };
+      of.off.push((b.e1rm / expected - 1) * 100);
+      byNight.set(b.night.day, of);
     });
   }
-  const mean = (xs: number[]) => sum(xs) / xs.length;
-  const days = [...byDay].map(([day, diffs]) => ({ short: nights.get(day)! < SHORT_MIN, diff: mean(diffs) }));
-  const short = days.filter((d) => d.short).map((d) => d.diff), other = days.filter((d) => !d.short).map((d) => d.diff);
-  const counts = { shortDays: short.length, otherDays: other.length };
+  const off = (short: boolean) => [...byNight.values()].filter((n) => n.short === short).map((n) => sum(n.off) / n.off.length);
+  const short = off(true), other = off(false);
+  const counts = { shortDays: short.length, otherDays: other.length, liftDays: liftDays.size };
   if (short.length < NEEDED || other.length < NEEDED) return { found: 'tooFew', ...counts, needed: NEEDED };
-  const spread = (xs: number[]) => sum(xs.map((x) => (x - mean(xs)) ** 2)) / (xs.length - 1) / xs.length;
-  const percent = mean(short) - mean(other), margin = SPREADS * Math.sqrt(spread(short) + spread(other));
-  const one = (x: number) => Math.round(x * 10) / 10;
-  return { found: percent + margin < 0 && percent <= WORTH_NAMING ? 'lower' : 'nothingClear', percent: one(percent), from: one(percent - margin), to: one(percent + margin), ...counts };
+  const { by, margin } = apart(short, other);
+  return { found: by + margin < 0 && by <= WORTH_NAMING ? 'lower' : 'nothingClear', percent: Math.round(by * 10) / 10, ...counts };
 }

@@ -50,14 +50,17 @@ const string = (v: unknown): v is string => typeof v === 'string' && v.length > 
 const strings = (v: unknown) => Array.isArray(v) && v.every(string);
 const numbers = (v: unknown) => dictionary(v) && Object.values(v).every(number);
 const text = (v: unknown) => typeof v === 'string';
+const validEntered = (v: unknown) => dictionary(v) && number(v.value) && string(v.unit);
 const optional = (o: Record<string, unknown>, keys: string[], valid: (v: unknown) => boolean) =>
   keys.every((key) => o[key] === undefined || valid(o[key]));
 
 function validGoal(v: unknown): boolean {
   return dictionary(v) && ['weight', 'lift', 'other'].includes(String(v.metric)) && isDayKey(v.startDate) &&
     optional(v, ['target', 'reps', 'start'], number) && optional(v, ['by', 'endedOn'], isDayKey) &&
-    optional(v, ['plan'], text) && (v.status === undefined || v.status === 'done' || v.status === 'dropped');
+    optional(v, ['plan'], text) && (v.status === undefined || v.status === 'done' || v.status === 'dropped') &&
+    (v.weekly === undefined || ['lifting', 'sport', 'any'].includes(String(v.weekly)));
 }
+const validFocus = (v: unknown) => dictionary(v) && isDayKey(v.week) && string(v.kind) && number(v.target) && optional(v, ['exerciseId', 'muscle', 'goalId'], string);
 
 function validCheckIn(v: unknown): boolean {
   return dictionary(v) && (v.after === 'workout' || v.after === 'wrestling') &&
@@ -97,7 +100,7 @@ export function checkRecord(r: unknown): string | null {
       break;
     case 'session':
       if (!string(o.name) || !['planned', 'active', 'paused', 'finished', 'abandoned', 'discarded'].includes(String(o.state)) ||
-        !number(o.pausedMs) || !Array.isArray(o.events) || !o.events.every((v) => dictionary(v) && string(v.type) && number(v.at))) return 'bad workout';
+        !number(o.pausedMs) || !Array.isArray(o.events) || !o.events.every((v) => dictionary(v) && string(v.type) && number(v.at)) || !optional(o, ['durationSec'], number)) return 'bad workout';
       if (o.rest !== undefined && !(dictionary(o.rest) && number(o.rest.startedAt) && number(o.rest.endsAt) && number(o.rest.totalSec) &&
         optional(o.rest, ['afterSetId'], text) && optional(o.rest, ['pausedLeftMs'], number))) return 'bad rest timer';
       break;
@@ -108,7 +111,7 @@ export function checkRecord(r: unknown): string | null {
       if (!string(o.sessionId) || !string(o.slotId) || !number(o.order) || !['working', 'warmup'].includes(String(o.type)) ||
         (o.planned !== undefined && !numbers(o.planned)) ||
         (o.done !== undefined && !(dictionary(o.done) && number(o.done.at) &&
-          Object.entries(o.done).every(([k, v]) => k === 'entered' ? dictionary(v) && number(v.value) && string(v.unit) : number(v))))) return 'bad set';
+          Object.entries(o.done).every(([k, v]) => k === 'entered' ? validEntered(v) : number(v))))) return 'bad set';
       break;
     case 'exercise':
       if (!string(o.name) || !strings(o.muscles) || !strings(o.equipment) || !optional(o, ['nameDa', 'family', 'logType'], text) ||
@@ -129,24 +132,24 @@ export function checkRecord(r: unknown): string | null {
       if (!string(o.text) || !isDayKey(o.validFrom) || !number(o.lastSeen) ||
         (o.exerciseIds !== undefined && !strings(o.exerciseIds)) || !optional(o, ['reviewAt', 'validUntil'], isDayKey) ||
         (o.was !== undefined && !(Array.isArray(o.was) && o.was.every((v) => dictionary(v) && text(v.text) && number(v.at)))) ||
-        (o.goal !== undefined && !validGoal(o.goal))) return 'bad memory note';
+        (o.goal !== undefined && !validGoal(o.goal)) || (o.focus !== undefined && !validFocus(o.focus))) return 'bad memory note';
       break;
     case 'settings':
       if (!dictionary(o.units) || !optional(o.units, ['weight', 'distance', 'length'], text) || !numbers(o.targets) || !number(o.dayStartHour) || !number(o.weekStart) || (o.name !== undefined && typeof o.name !== 'string')) return 'bad settings';
       break;
     case 'coachItem': if (!string(o.stage) || typeof o.text !== 'string' || (o.checkIn !== undefined && !validCheckIn(o.checkIn))) return 'bad coach item'; break;
     case 'water': if (!number(o.ml)) return 'bad water amount'; break;
-    case 'bodyweight': if (!number(o.kg) || (o.entered !== undefined && !(dictionary(o.entered) && number(o.entered.value) && string(o.entered.unit)))) return 'bad bodyweight'; break;
-    case 'measurement': if (!number(o.cm) || !string(o.part)) return 'bad measurement'; break;
+    case 'bodyweight': if (!number(o.kg) || !optional(o, ['entered'], validEntered)) return 'bad bodyweight'; break;
+    case 'measurement': if (!number(o.cm) || !string(o.part) || !optional(o, ['entered'], validEntered)) return 'bad measurement'; break;
     case 'sleep':
-      if (!number(o.start) || !number(o.end) || (o.avgHr !== undefined && !number(o.avgHr)) ||
+      if (!number(o.start) || !number(o.end) || !optional(o, ['avgHr'], number) ||
         (o.stageList !== undefined && !(Array.isArray(o.stageList) && o.stageList.every((v) => dictionary(v) && string(v.stage) && number(v.at) && number(v.min))))) return 'bad sleep';
       break;
     case 'healthDay':
       for (const k of ['steps', 'activeKcal', 'totalKcal', 'distanceM', 'floors', 'restHr', 'hrv', 'spo2', 'respRate', 'vo2max', 'weightKg', 'bodyFat', 'leanKg', 'bmr', 'sleepMin', 'deepMin', 'remMin', 'lightMin', 'awakeMin', 'sleepStart', 'sleepEnd'])
         if (o[k] !== undefined && !number(o[k])) return 'bad health reading';
       break;
-    case 'activity': if (!number(o.durationSec) || !string(o.type)) return 'bad activity'; break;
+    case 'activity': if (!optional(o, ['durationSec'], number) || !string(o.type)) return 'bad activity'; break;
   }
   return null;
 }

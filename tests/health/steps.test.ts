@@ -21,3 +21,7 @@ it('needs seven days for a usual and fourteen for the weeks before', () => {
   expect(stepsNow([...days(7, () => 8000), ...days(13, () => 5000, 15)], clock())).toMatchObject({ usual: { days: 7 } });
   expect(stepsNow([...days(7, () => 8000), ...days(13, () => 5000, 15)], clock()).before).toBeUndefined();
 });
+it('drops a count that was corrected to nothing', () => {
+  const old = healthDay(TODAY, { steps: 900 });
+  expect(stepsNow([{ ...old, id: 'b', steps: 0, updatedAt: old.updatedAt + 1 } as typeof old, old], clock())).not.toHaveProperty('today');
+});

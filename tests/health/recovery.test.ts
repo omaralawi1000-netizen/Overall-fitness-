@@ -1,55 +1,30 @@
 import { describe, expect, it } from 'vitest';
 import type { AnyRecord } from '../../src/engine/model';
 import { addDays } from '../../src/engine/time';
+import { hardSport } from '../../src/health/training';
 import { bodyNow, muscleRest } from '../../src/health/recovery';
-import { trained } from '../../src/health/training';
-import { TODAY, activity, at, before, clock, healthDay, night, workout } from './made';
+import { TODAY, activity, at, before, healthDay, night, read, workout } from './made';
 
 const BENCH: Record<string, [number, number][]> = { 'bench-press': [[80, 8], [80, 8], [80, 7]] };
 const good = () => night(TODAY, '23:00', '07:00');
-const body = (records: AnyRecord[]) => bodyNow(records, clock());
+const body = (records: AnyRecord[]) => bodyNow(read(records));
 
-describe('what was trained', () => {
-  const list = (records: AnyRecord[]) => trained(records, clock(), '2026-12-01');
+describe('was the sport hard', () => {
+  const day9 = (records: AnyRecord[]) => hardSport(read(records)).find((p) => p.day === '2026-12-09')?.hard;
 
-  it('lists workouts and sport with their length, oldest first', () => {
-    expect(list([activity('2026-12-09', '17:00', 90, { intensity: 3 }), ...workout('2026-12-08', '15:00', 60, BENCH)])).toMatchObject([
-      { sport: false, day: '2026-12-08', minutes: 60 }, { sport: true, type: 'wrestling', day: '2026-12-09', minutes: 90, hard: true },
-    ]);
-  });
-
-  it('counts a practice the watch saw and the person typed once', () => {
-    const watch = activity('2026-12-09', '17:05', 80, { avgHr: 150 });
-    expect(list([watch, activity('2026-12-09', '17:00', 90, { intensity: 3, source: 'tap' })])).toMatchObject([{ minutes: 90, hard: true }]);
-    expect(list([watch, activity('2026-12-09', '12:00', 90, { startAt: undefined, source: 'tap' })])).toHaveLength(1);
-  });
-
-  it('counts the watch\'s copy of a workout once, and two practices on one day twice', () => {
-    expect(list([...workout('2026-12-08', '15:00', 60, BENCH), activity('2026-12-08', '15:02', 57, { type: 'other' })])).toMatchObject([{ sport: false, minutes: 60 }]);
-    expect(list([activity('2026-12-08', '08:00', 60), activity('2026-12-08', '18:00', 60)])).toHaveLength(2);
-    expect(list([activity('2026-12-08', '08:00', 0, { source: 'tap' }), activity('2026-12-08', '18:00', 60)])).toHaveLength(2);
-  });
-
-  it('leaves out planned, running and thrown-away workouts and cuts one left open overnight to three hours', () => {
-    expect(list([...workout('2026-12-08', '15:00', 60, BENCH, { state: 'discarded' }), ...workout('2026-12-09', '15:00', 60, BENCH, { state: 'active' })])).toEqual([]);
-    expect(list(workout('2026-12-08', '15:00', 900, BENCH))[0].minutes).toBe(180);
-  });
-
-  it('keeps training whose length nobody knows, without a length', () => {
-    const old = workout('2026-12-08', '12:00', 60, BENCH, { startedAt: undefined, endedAt: undefined });
-    expect(list(old)).toEqual([{ sport: false, name: 'Push', day: '2026-12-08' }]);
-    expect(list([activity('2026-12-09', '17:00', 0, { intensity: 3 })])).toMatchObject([{ day: '2026-12-09', hard: true }]);
-    expect(list([activity('2026-12-09', '17:00', 0)])[0]).not.toHaveProperty('minutes');
-  });
-
-  it('knows a hard practice by its pulse, against the highest the person has reached', () => {
+  it('knows it by the pulse, against the highest the person has reached', () => {
     const easy = Array.from({ length: 10 }, (_, i) => activity(addDays(TODAY, -(i + 12)), '17:00', 60, { avgHr: 120, maxHr: 190 }));
-    const all = (avgHr: number, more = {}) => list([...easy, activity('2026-12-09', '17:00', 60, { avgHr, maxHr: 180, ...more })])[0].hard;
-    expect(all(155)).toBe(true);
-    expect(all(140)).toBe(false);
+    const of = (avgHr: number, more = {}) => day9([...easy, activity('2026-12-09', '17:00', 60, { avgHr, maxHr: 180, ...more })]);
+    expect(of(155)).toBe(true);
+    expect(of(140)).toBe(false);
     // what the person said wins
-    expect(all(155, { intensity: 1 })).toBe(false);
-    expect(list([activity('2026-12-09', '17:00', 60, { avgHr: 180, maxHr: 190 })])[0].hard).toBeUndefined();
+    expect(of(155, { intensity: 1 })).toBe(false);
+    expect(day9([activity('2026-12-09', '17:00', 60, { avgHr: 180, maxHr: 190 })])).toBeUndefined();
+  });
+
+  it('takes the effort the person typed for a practice the watch saw too', () => {
+    const watch = activity('2026-12-09', '17:05', 80, { hcId: 'w1' }), typed = activity('2026-12-09', '12:00', 90, { startAt: undefined, source: 'tap', intensity: 3 });
+    expect(hardSport(read([watch, typed]))).toMatchObject([{ hard: true }]);
   });
 });
 
@@ -103,6 +78,26 @@ describe('the body today', () => {
     expect(r.notes).toEqual([]);
   });
 
+  it('says at least when the big week has a training of unknown length in it, and leaves the week open under the line', () => {
+    const weeks = Array.from({ length: 4 }, (_, i) => activity(addDays(TODAY, -(7 * (i + 1) + 2)), '17:00', 120, { intensity: 2 }));
+    const now = (minutes: number) => [activity('2026-12-06', '17:00', minutes, { intensity: 2 }), activity('2026-12-08', '17:00', 0, { intensity: 2 })];
+    expect(body([good(), ...weeks, ...now(200)]).notes).toEqual([{ why: 'bigWeek', minutes: 200, atLeast: true, usual: 120, weeks: 4 }]);
+    expect(body([good(), ...weeks, ...now(100)]).notChecked).toContain('week');
+  });
+
+  it('names a short night also after a long nap', () => {
+    expect(body([night(TODAY, '03:00', '07:00'), night(TODAY, '09:30', '11:30')]).notes).toEqual([{ why: 'shortNight', minutes: 240 }]);
+  });
+
+  it('has not checked the week when nothing in it has a length', () => {
+    const weeks = Array.from({ length: 4 }, (_, i) => activity(addDays(TODAY, -(7 * (i + 1) + 2)), '17:00', 120, { intensity: 2 }));
+    expect(body([good(), ...weeks, activity('2026-12-08', '17:00', 0, { intensity: 2 })]).notChecked).toContain('week');
+  });
+
+  it('sees a short night inside a day total that holds a nap', () => {
+    expect(body([healthDay(TODAY, { sleepMin: 480, sleepStart: at(TODAY, '03:00'), sleepEnd: at(TODAY, '07:00') })]).notes).toEqual([{ why: 'shortNight', minutes: 240 }]);
+  });
+
   it('names hard sport whose length is not known, without a length', () => {
     expect(body([good(), activity('2026-12-09', '17:00', 0, { intensity: 3 })]).notes).toEqual([{ why: 'hardSport', type: 'wrestling', day: '2026-12-09' }]);
   });
@@ -122,17 +117,17 @@ describe('the body today', () => {
 });
 
 describe('rest since each muscle was trained', () => {
-  const rest = (records: AnyRecord[], time = '12:00') => Object.fromEntries(muscleRest(records, clock(time)).map((m) => [m.muscle, m]));
+  const rest = (records: AnyRecord[], time = '12:00') => Object.fromEntries(muscleRest(read(records, time)).map((m) => [m.muscle, m]));
 
-  it('gives the hours, the sets and a guess at when the strength is back', () => {
+  it('gives the hours, the sets and whether the usual time has passed', () => {
     const r = rest(workout('2026-12-09', '11:00', 60, BENCH));
-    expect(r.chest).toMatchObject({ day: '2026-12-09', hoursAgo: 24, sets: 3, guess: 'recovering', estimate: true, backFrom: at('2026-12-11', '12:00'), backTo: at('2026-12-12', '12:00') });
-    // triceps only helped
+    expect(r.chest).toEqual({ muscle: 'chest', day: '2026-12-09', hoursAgo: 24, sets: 3, usualTime: 'notYet', estimate: true });
+    // three sets of bench are one and a half for the triceps
     expect(r).not.toHaveProperty('triceps');
   });
 
-  it.each([['2026-12-08', 'recovering', '11:59'], ['2026-12-08', 'maybe', '12:01'], ['2026-12-07', 'back', '12:01']])('chest from %s reads %s at %3$s', (day, guess, time) => {
-    expect(rest(workout(day, '11:00', 60, BENCH), time).chest.guess).toBe(guess);
+  it.each([['2026-12-08', 'notYet', '11:59'], ['2026-12-08', 'aboutNow', '12:01'], ['2026-12-07', 'passed', '12:01']])('chest from %s reads %s at %3$s', (day, usualTime, time) => {
+    expect(rest(workout(day, '11:00', 60, BENCH), time).chest.usualTime).toBe(usualTime);
   });
 
   it('starts from the last day with three working sets', () => {
@@ -140,11 +135,17 @@ describe('rest since each muscle was trained', () => {
     expect(r.chest.day).toBe('2026-12-07');
   });
 
-  it('counts the sets of a workout that was broken off', () => {
-    expect(rest(workout('2026-12-09', '11:00', 60, BENCH, { state: 'abandoned' })).chest.sets).toBe(3);
+  it('knows only the day of a workout written down later without a time', () => {
+    const r = rest(workout('2026-12-08', '12:00', 0, BENCH, { startedAt: undefined, endedAt: undefined }));
+    expect(r.chest).toMatchObject({ day: '2026-12-08', dayOnly: true });
+    expect(r.chest).not.toHaveProperty('hoursAgo');
+    // on the seventh it can be 60 hours or 84, so neither about now nor passed
+    const at7 = (day: string) => rest(workout(day, '12:00', 0, BENCH, { startedAt: undefined, endedAt: undefined })).chest;
+    expect(at7('2026-12-07')).not.toHaveProperty('usualTime');
+    expect(at7('2026-12-06').usualTime).toBe('passed');
   });
 
   it('is empty for somebody who has not trained for two weeks', () => {
-    expect(muscleRest(workout('2026-11-20', '11:00', 60, BENCH), clock())).toEqual([]);
+    expect(rest(workout('2026-11-20', '11:00', 60, BENCH))).toEqual({});
   });
 });

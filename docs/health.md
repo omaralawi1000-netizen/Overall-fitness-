@@ -31,19 +31,26 @@ What exists instead: `bodyNow`, the facts that stand out today, each with its ow
 | Does anything stand out today | `bodyNow` in `src/health/recovery.ts` | `clear`, `notable` or `unknown`, with notes |
 | Rest since each muscle was trained | `muscleRest` in `src/health/recovery.ts` | hours, sets and a guess |
 | Does short sleep show in your lifts | `sleepAndLifts` in `src/health/sleepAndLifts.ts` | `lower`, `nothingClear` or `tooFew` |
-| What was trained, each practice once | `trained` in `src/health/training.ts` | used by the ones above |
+| Which practices were hard | `hardSport` in `src/health/training.ts` | every practice, with hard, not hard or unknown |
 
-All take the records and a clock (`today`, `now`, time zone) and change nothing. For the watch sync there are two helpers:
+`sleepNow` and `stepsNow` take the records and a clock (`today`, `now`, time zone). The others take what `readTraining`
+(`src/progress/read.ts`, the strength numbers) has read once, so training is counted in one place. Nothing here changes
+data. For the watch sync there are two helpers:
 `nightFromStages` (a night's minutes from its stages in order) and `asleepAverage` (its average heart rate).
 
 ### Last night
 One of five answers: `known`, `notYet` (it may still come: until an hour after the usual time to get up), `missing`,
 `partial` (the watch only has a piece) and `conflict` (two equal sources more than 30 minutes apart).
-- A night belongs to the calendar day it ended on. Pieces with under two hours between them are one night; the time between counts as awake.
+- A night belongs to the calendar day it ended on, in the time zone it was slept in. Pieces with under two hours between
+  them are one night, also across midnight; the time between counts as awake. Somebody up at 03:45 sees that night right
+  away, even when their day starts at four.
 - What the person typed wins over the watch. Then a source with stages, then the longest. Nothing is counted twice.
 - Under three hours, or under five hours and ending three hours before the usual time to get up, reads as a watch that
   stopped (`partial`), unless the person typed it.
-- Naps count in the day's total and are also given apart. Old Aven's day totals can't be taken apart (`napsInside`).
+- Without a total, the time asleep comes from the stages. With only a from and a to, the length is that whole stretch, marked `fromTimes`: say "in bed", not "asleep".
+- Naps count in the day's total (and so in the score and the week) and are also given apart. A nap never makes a short night long: the
+  notes about short nights look at the night alone. A nap that arrives never replaces a total that was already there. Old Aven's day totals can't be taken apart (`napsInside`); their night was at most as long as
+  from falling asleep to getting up.
 - The usual night needs 7 nights from the last 60 days, the week's average 3 nights of the 7. Always shown with how many nights it stands on.
 
 ### The sleep score (Aven's own estimate)
@@ -58,7 +65,9 @@ The weights are a judgement, not from a study.
 
 ### Heart rate asleep
 A night counts with at least 20 readings spread over three quarters of its hours; each hour weighs the same. The usual needs 7 nights.
-Nights after hard sport are compared with the others from 5 against 7, and called clearly different from 3 beats.
+Nights after a day with hard sport are compared with nights after no sport or easy sport, from 5 against 7. A night after sport of unknown
+effort is in neither. `clear` needs 3 beats and more than the nights jump by themselves. Sport nobody logged can hide among the
+others, so say "no hard sport logged".
 
 ### What stands out today
 | Note | When |
@@ -67,8 +76,8 @@ Nights after hard sport are compared with the others from 5 against 7, and calle
 | `shortNights` | last night and the one before both under 6 hours |
 | `sleepingHeart`, `restHr` | 7 beats or more over the usual (7 values) |
 | `hrv` | a quarter or more under the usual (7 values) |
-| `bigWeek` | the last 7 days at least 1.5 times, and an hour more than, the middle one of at least 4 earlier weeks |
-| `hardSport` | hard sport of half an hour or more, yesterday or today |
+| `bigWeek` | the last 7 days at least 1.5 times, and an hour more than, the middle one of at least 4 earlier weeks. `atLeast`: a training of unknown length comes on top |
+| `hardSport` | hard sport of half an hour or more, or of unknown length, yesterday or today |
 
 `clear` means a night is known and nothing measured stands out. It never means "ready". `unknown` means no night and
 nothing else to name. `notChecked` says what was missing. Sport is hard when the person said so, or when its
@@ -76,20 +85,28 @@ average pulse was at least 80% of the highest they reach (from 10 activities wit
 were agreed with Omar on 19 Oct; the others are judgements.
 
 ### Rest since each muscle was trained
-Counts from the last day with at least three working sets where the muscle is the main one: `recovering` under 48
-hours, `maybe` to 72, then `back`. In studies strength is back after one to three days, later after sets to failure
-([Morán-Navarro 2017](https://pubmed.ncbi.nlm.nih.gov/28965198/), [Goulart 2021](https://pubmed.ncbi.nlm.nih.gov/32594858/),
-[Belcher 2019](https://pubmed.ncbi.nlm.nih.gov/30779596/)), sometimes four
-([Ferreira 2017](https://pubmed.ncbi.nlm.nih.gov/28595855/)). It is a rule of thumb about time, the same for everybody, so
-never draw it as a percentage or a filling muscle. Sport isn't in it: wrestling tires muscles, but nothing says which.
+Hours since the last day with at least three working sets for the muscle, counted as in the strength numbers (1 for the main muscle, a
+half for the others). When only the day is known there are no hours (`dayOnly`), and no `usualTime` when it could be either. `usualTime` says whether the time
+strength usually needs has passed: `notYet` under 48 hours, `aboutNow` to 72, then `passed`. In studies strength is back after one to
+three days, later after sets to failure ([Morán-Navarro 2017](https://pubmed.ncbi.nlm.nih.gov/28965198/),
+[Goulart 2021](https://pubmed.ncbi.nlm.nih.gov/32594858/), [Belcher 2019](https://pubmed.ncbi.nlm.nih.gov/30779596/)), sometimes four
+([Ferreira 2017](https://pubmed.ncbi.nlm.nih.gov/28595855/)). It is time that passed, the same for everybody, never how recovered this
+person is: don't draw it as a percentage or a filling muscle. Sport isn't in it: wrestling tires muscles, but nothing says which.
 
 ### Does short sleep show in your lifts
 A bad night costs little strength on average: one review puts 6 hours or less at about 3% off, but for a night that was
 only cut short, not lost, the drop wasn't clearly different from nothing ([Craven 2022](https://pmc.ncbi.nlm.nih.gov/articles/PMC9584849/)).
 People differ, so Aven looks at the person's own workouts. Each lift's best set of the day (as an estimated one-rep max) is
-held against the nearest sessions of the same lift before and after, leaving out those after short nights. Days after under 6
-hours are then set against the rest. It answers from 8 days of each kind, and says `lower` only when the gap is
-at least 1% and bigger than chance would explain. It shows that two things go together, not that one causes the other.
+held against the line between the nearest sessions of the same lift before and after, leaving out those known to follow a short
+night, so steady progress is not taken for sleep. Workouts after under 6 hours are then set against those after a longer known
+night. The night is the one that ended last before the workout began, at most 18 hours earlier; a workout with only a day is not used. It answers from 8 days of each kind, and says `lower` only when the gap is
+at least 1% and bigger than these days differ by themselves. It shows that two things go together, not that one causes the other.
+`liftDays` says how many days there were in all, so the screen can say "from 24 of your 90 lifting days".
+
+Tried on 2,000 made-up lifters (a year, three workouts a week, under half the nights known): with no real
+effect it said `lower` for 3 to 4 in 100; a real drop of 4% was found in 92 of 100, one of 2% in half. That is how it does on made-up
+logs, not a promise for one person: neighbouring workouts lean on the same reference sessions. So `nothingClear` never means
+"sleep doesn't matter for you". Asked again every week, a false `lower` gets likelier, so ask it once a month at most.
 
 ## What the watch sync has to save
 On `sleep`: `minutes`, the stage totals, `stageList` (the stages in order) and `avgHr`. Nights from before that have only totals, so
@@ -98,4 +115,6 @@ their stages can't be drawn over time.
 ## Honest limits
 - Not yet run on Omar's real data; the tests use made-up records.
 - Which people log hard training decides much of `bigWeek` and `hardSport`. What isn't logged isn't seen.
+- Checked by GPT (gpt-6.2-astra, high) on 22 Dec: SCORE. It wanted a session's comparison days to have a known night too. Not
+  followed: they only set how strong the person was that week, and with so few nights it would leave almost nothing.
 - `docs/PROGRESS.md` has the state and the next step.

@@ -3,13 +3,12 @@
  * night on fewer than half the days and no resting heart rate or HRV, one number would be made up (docs/health.md).
  * `clear` means nothing measured stands out, never "ready". Nothing here says to train less.
  */
-import type { ActivityType, AnyRecord, HealthDay, Session, Slot, WorkSet } from '../engine/model';
+import type { ActivityType, HealthDay } from '../engine/model';
 import { addDays } from '../engine/time';
-import { countable, exerciseInfo } from '../engine/training';
-import { sessionDay } from '../engine/workout';
+import { addUp, trainingDays, type Training } from '../progress/read';
+import { clockTimes, hardSport } from './training';
 import { sleepingHeart, USUAL_FROM } from './heart';
-import { knownNights, live, quantile, sum, type HealthClock } from './sleep';
-import { trained } from './training';
+import { knownNights, live, nightMinutes, quantile } from './sleep';
 
 export type BodyNote =
   | { why: 'shortNight'; minutes: number }
@@ -18,7 +17,8 @@ export type BodyNote =
   | { why: 'sleepingHeart' | 'restHr'; bpm: number; usual: number }
   | { why: 'hrv'; ms: number; usual: number }
   /** the last seven days against the middle one of the weeks before with training in them */
-  | { why: 'bigWeek'; minutes: number; usual: number; weeks: number }
+  | { why: 'bigWeek'; minutes: number; atLeast?: true; usual: number; weeks: number }
+  /** no `minutes`: how long it took isn't known, so say hard sport and nothing about its length */
   | { why: 'hardSport'; type: ActivityType; name?: string; day: string; minutes?: number };
 export type BodyCheck = 'night' | 'sleepingHeart' | 'restHr' | 'hrv' | 'week';
 export interface BodyNow {
@@ -40,26 +40,27 @@ const WEEKS_BACK = 8;
 const WEEKS_NEEDED = 4;
 const HARD_SPORT_MIN = 30;
 
-export function bodyNow(records: AnyRecord[], c: HealthClock): BodyNow {
-  const yesterday = addDays(c.today, -1);
+export function bodyNow(t: Training): BodyNow {
   const notes: BodyNote[] = [], notChecked: BodyCheck[] = [];
+  const { today, nights: known } = knownNights(t.records, t);
 
-  const nights = new Map(knownNights(records, c).map((n) => [n.day, n.minutes]));
-  const last = nights.get(c.today), prior = nights.get(yesterday);
+  // the night itself: a nap later in the day doesn't make a short night longer
+  const nights = new Map(known.map((n) => [n.day, nightMinutes(n)]));
+  const last = nights.get(today), prior = nights.get(addDays(today, -1));
   if (last === undefined) notChecked.push('night');
   else if (prior !== undefined && last < SHORT_TWICE && prior < SHORT_TWICE) notes.push({ why: 'shortNights', minutes: [prior, last] });
   else if (last < SHORT_NIGHT) notes.push({ why: 'shortNight', minutes: last });
 
-  const heart = sleepingHeart(records, c);
-  const asleep = heart.nights.find((n) => n.day === c.today)?.bpm;
+  const heart = sleepingHeart(t);
+  const asleep = heart.nights.find((n) => n.day === today)?.bpm;
   if (asleep === undefined || heart.usual === undefined) notChecked.push('sleepingHeart');
   else if (asleep - heart.usual >= PULSE_OVER) notes.push({ why: 'sleepingHeart', bpm: asleep, usual: heart.usual });
 
-  const days = live<HealthDay>(records, 'healthDay').filter((h) => h.day && h.day <= c.today && h.day >= addDays(c.today, -60)).sort((a, b) => a.updatedAt - b.updatedAt);
+  const days = live<HealthDay>(t.records, 'healthDay').filter((h) => h.day && h.day <= today && h.day >= addDays(today, -60)).sort((a, b) => a.updatedAt - b.updatedAt);
   const against = (key: 'restHr' | 'hrv') => {
     const by = new Map(days.flatMap((h) => (h[key] ? [[h.day!, h[key]!] as const] : [])));
-    const now = by.get(c.today);
-    by.delete(c.today);
+    const now = by.get(today);
+    by.delete(today);
     return now !== undefined && by.size >= USUAL_FROM ? { now: Math.round(now), usual: Math.round(quantile([...by.values()], 0.5)) } : undefined;
   };
   const rest = against('restHr'), hrv = against('hrv');
@@ -68,59 +69,57 @@ export function bodyNow(records: AnyRecord[], c: HealthClock): BodyNow {
   if (!hrv) notChecked.push('hrv');
   else if (hrv.now <= hrv.usual * HRV_SHARE) notes.push({ why: 'hrv', ms: hrv.now, usual: hrv.usual });
 
-  const all = trained(records, c, addDays(c.today, -(7 * (WEEKS_BACK + 1) - 1)));
-  const week = (i: number) => all.filter((t) => t.day > addDays(c.today, -7 * (i + 1)) && t.day <= addDays(c.today, -7 * i)).map((t) => t.minutes);
+  // training goes by the app's day, which a late evening still belongs to
+  const week = (i: number) => addUp(trainingDays(t, addDays(t.today, -7 * i - 6), addDays(t.today, -7 * i)).map((d) => d.minutes));
   // a week with nothing in it may be a week nobody logged, and one with a length missing was longer than it says
-  const weeks = Array.from({ length: WEEKS_BACK }, (_, i) => week(i + 1)).filter((w) => w.length && !w.includes(undefined)).map((w) => sum(w as number[]));
-  if (weeks.length < WEEKS_NEEDED) notChecked.push('week');
-  else {
-    const now = sum(week(0).map((m) => m ?? 0)), usual = Math.round(quantile(weeks, 0.5));
-    if (now >= usual * BIG_WEEK && now - usual >= BIG_WEEK_EXTRA) notes.push({ why: 'bigWeek', minutes: now, usual, weeks: weeks.length });
-  }
-  const hard = all.filter((t) => t.sport && t.hard && t.day >= yesterday && (t.minutes ?? HARD_SPORT_MIN) >= HARD_SPORT_MIN).at(-1);
-  if (hard) notes.push({ why: 'hardSport', type: hard.type!, ...(hard.name ? { name: hard.name } : {}), day: hard.day, ...(hard.minutes !== undefined ? { minutes: hard.minutes } : {}) });
+  const weeks = Array.from({ length: WEEKS_BACK }, (_, i) => week(i + 1)).filter((w) => w.trust === 'whole').map((w) => w.value!);
+  const now = week(0), minutes = now.value ?? 0, usual = weeks.length >= WEEKS_NEEDED ? Math.round(quantile(weeks, 0.5)) : undefined;
+  if (usual !== undefined && minutes >= usual * BIG_WEEK && minutes - usual >= BIG_WEEK_EXTRA) {
+    notes.push({ why: 'bigWeek', minutes, ...(now.trust === 'atLeast' ? { atLeast: true as const } : {}), usual, weeks: weeks.length });
+  } else if (usual === undefined || now.trust !== 'whole') notChecked.push('week');
+  const hard = hardSport(t).filter((p) => p.hard && p.day >= addDays(t.today, -1) && (p.minutes.value ?? HARD_SPORT_MIN) >= HARD_SPORT_MIN).at(-1);
+  if (hard) notes.push({ why: 'hardSport', type: hard.type, ...(hard.name ? { name: hard.name } : {}), day: hard.day, ...(hard.minutes.value !== null ? { minutes: hard.minutes.value } : {}) });
 
   return { state: notes.length ? 'notable' : last === undefined ? 'unknown' : 'clear', notes, notChecked };
 }
 
 export interface MuscleRest {
   muscle: string;
+  /** the last day with three working sets or more for it */
   day: string;
-  hoursAgo: number;
-  /** working sets that day of exercises where it is the main muscle */
+  /** since the last of those sets; absent when only the day is known */
+  hoursAgo?: number;
+  dayOnly?: true;
+  /** that day, counted as everywhere: 1 for the main muscle, a half for each other one */
   sets: number;
-  /** strength is usually back two to three days after hard sets; before, between and after that */
-  guess: 'recovering' | 'maybe' | 'back';
-  backFrom: number;
-  backTo: number;
+  /** strength is usually back two to three days after hard sets: that time is not here yet, about now, or passed.
+   * Absent when only the day is known and it could be either */
+  usualTime?: 'notYet' | 'aboutNow' | 'passed';
   estimate: true;
 }
 
 const HOUR = 3600_000;
 const REST_DAYS_BACK = 14;
 const HARD_SETS = 3;
+const band = (hours: number) => (hours < 48 ? 'notYet' as const : hours < 72 ? 'aboutNow' as const : 'passed' as const);
 
 /**
- * How long since each muscle last had three working sets or more in a day, shortest rest first. Only lifting: sport tires
- * muscles too, but nothing tells which. An own exercise without muscles isn't in it.
+ * How long since each muscle had real work, shortest first. Only lifting: sport tires muscles too, but nothing tells which.
+ * It is time that passed, never how recovered somebody is.
  */
-export function muscleRest(records: AnyRecord[], c: HealthClock): MuscleRest[] {
-  const sessions = new Set(live<Session>(records, 'session').filter((s) => (s.state === 'finished' || s.state === 'abandoned') && s.at > c.now - (REST_DAYS_BACK + 1) * 24 * HOUR).map((s) => s.id));
-  const byId = new Map(records.map((r) => [r.id, r]));
-  const main = new Map(live<Slot>(records, 'slot').filter((s) => sessions.has(s.sessionId)).map((s) => [s.id, exerciseInfo(s.exerciseId, byId).muscles[0]]));
-  const seen = new Map<string, { last: number; sets: number }>();
-  for (const s of live<WorkSet>(records, 'set')) {
-    const muscle = main.get(s.slotId);
-    if (!muscle || !countable(s) || s.done!.at > c.now) continue;
-    const key = `${muscle}|${sessionDay(byId.get(s.sessionId) as Session)}`, had = seen.get(key);
-    seen.set(key, { last: Math.max(had?.last ?? 0, s.done!.at), sets: (had?.sets ?? 0) + 1 });
+export function muscleRest(t: Training): MuscleRest[] {
+  const out = new Map<string, MuscleRest & { hours: number }>(), times = clockTimes(t);
+  for (const d of trainingDays(t, addDays(t.today, -REST_DAYS_BACK), t.today).reverse()) {
+    for (const [muscle, sets] of Object.entries(d.muscles.sets)) {
+      if (sets < HARD_SETS || out.has(muscle)) continue;
+      const worked = d.workouts.filter((w) => w.lifts.some((l) => t.info(l.exerciseId).muscles.includes(muscle)));
+      const last = Math.max(...worked.flatMap((w) => w.lifts.filter((l) => t.info(l.exerciseId).muscles.includes(muscle)).flatMap((l) => l.sets.map((s) => s.at))));
+      const hours = Math.max(0, (t.now - last) / HOUR);
+      const timed = worked.every((w) => times.has(w.id));
+      // a day without a time stands at noon, so it can be half a day either way
+      const usualTime = timed || band(hours - 12) === band(hours + 12) ? { usualTime: band(hours) } : {};
+      out.set(muscle, { muscle, day: d.day, ...(timed ? { hoursAgo: Math.floor(hours) } : { dayOnly: true as const }), sets, ...usualTime, estimate: true, hours });
+    }
   }
-  const out = new Map<string, MuscleRest>();
-  for (const [key, { last, sets }] of seen) {
-    const [muscle, day] = key.split('|');
-    const hours = (c.now - last) / HOUR;
-    if (sets < HARD_SETS || hours > REST_DAYS_BACK * 24 || (out.get(muscle)?.hoursAgo ?? Infinity) <= hours) continue;
-    out.set(muscle, { muscle, day, hoursAgo: Math.floor(hours), sets, guess: hours < 48 ? 'recovering' : hours < 72 ? 'maybe' : 'back', backFrom: last + 48 * HOUR, backTo: last + 72 * HOUR, estimate: true });
-  }
-  return [...out.values()].sort((a, b) => a.hoursAgo - b.hoursAgo);
+  return [...out.values()].sort((a, b) => a.hours - b.hours).map(({ hours: _, ...m }) => m);
 }

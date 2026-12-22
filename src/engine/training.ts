@@ -93,6 +93,8 @@ export function newBest(logType: LogType, now: Omit<SetDone, 'at'>, prior: Omit<
   if (!prior.length) return null;
   if (logType === 'duration') { const b = Math.max(0, ...prior.map((p) => p.durationSec ?? 0)); return b > 0 && (now.durationSec ?? 0) > b ? { kind: 'duration', durationSec: now.durationSec } : null; }
   if (logType === 'distance') { const b = Math.max(0, ...prior.map((p) => p.distanceM ?? 0)); return b > 0 && (now.distanceM ?? 0) > b ? { kind: 'distance', distanceM: now.distanceM } : null; }
+  // a weight that isn't known is neither beaten nor a best
+  if (logType === 'weightReps') { if (now.kg === undefined) return null; prior = prior.filter((p) => p.kg !== undefined); }
   const w = now.kg ?? 0, r = now.reps ?? 0;
   if (!r) return null;
   if (logType === 'assisted') { const most = Math.max(0, ...prior.map((p) => p.reps ?? 0)); return most > 0 && r > most ? { kind: 'reps', kg: w, reps: r } : null; }
@@ -137,6 +139,11 @@ export interface Suggestion {
   sets: SetPlan[];
 }
 const fullEnough = (p: Performance) => { const done = p.sets.filter(countable).length; return done * 2 >= p.sets.filter((s) => s.type === 'working').length; };
+/** Does it say what was lifted, held or covered in the first working set? */
+const tells = (t: LogType, p: Performance) => {
+  const d = p.sets.find(countable)!.done!;
+  return t === 'duration' ? d.durationSec !== undefined : t === 'distance' ? d.distanceM !== undefined : d.reps !== undefined && (t !== 'weightReps' || d.kg !== undefined);
+};
 const same = (a?: number, b?: number) => Math.abs((a ?? 0) - (b ?? 0)) < 1e-6;
 const round = (kg: number) => Math.round(kg * 1000) / 1000;
 
@@ -148,7 +155,10 @@ const round = (kg: number) => Math.round(kg * 1000) / 1000;
  * Other log types: one more rep, or the same time or distance.
  */
 export function suggest(x: ExerciseInfo, past: Performance[], range: { min: number; max: number }): Suggestion {
-  const ok = past.filter(fullEnough);
+  const enough = past.filter(fullEnough);
+  // one logged from memory without its numbers says nothing about today: the last one with numbers does
+  const told = enough.filter((p) => tells(x.logType, p));
+  const ok = told.length ? told : enough;
   const work = ok[0]?.sets.filter(countable).map((s) => s.done!) ?? [];
   if (!work.length) return { kind: 'first', sets: [{ repMin: range.min, repMax: range.max }] };
   if (x.logType === 'duration') return { kind: 'hold', sets: work.map((d) => ({ durationSec: d.durationSec })) };
@@ -437,7 +447,7 @@ export function summarize(records: AnyRecord[], sessionId: string, durationMs: n
   const shown = recs.filter((r) => !(r.kind === 'e1rm' && recs.some((k) => k.exerciseId === r.exerciseId && k.kind === 'kg')))
     .sort((a, b) => order.indexOf(a.kind) - order.indexOf(b.kind));
 
-  const end = session.endedAt ?? Number.MAX_SAFE_INTEGER;
+  const end = session.endedAt ?? (session.state === 'finished' ? session.startedAt ?? session.at : Number.MAX_SAFE_INTEGER);
   const prior = records.filter((r): r is Session => r.kind === 'session' && !r.deleted && r.state === 'finished' && r.id !== sessionId && (r.endedAt ?? r.at) < end);
   const key = (s: Session) => (session.routineId ? s.routineId === session.routineId : s.name.trim().toLowerCase() === session.name.trim().toLowerCase());
   const like = prior.filter(key).sort((a, b) => (b.endedAt ?? b.at) - (a.endedAt ?? a.at));
