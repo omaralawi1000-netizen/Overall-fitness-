@@ -81,7 +81,8 @@ Lives in the project's shared folder under `aven2/`. Not in git.
 - `aven2/home-rises-LOVED-2026-12-22/`: **the home sketch he loves, frozen. Never change it.** Page, sources, tools; rules taken from it in `docs/DESIGN.md` section 0.
 - `aven2/workout-grip-2026-12-22/`: the moving workout sketch "the grip" (page, source, `build.py`, test tools, frames, GPT's reviews). It builds on a copy of the home sketch. Entry in `taste-log.md`. The version he saw first is kept untouched in `aven2/workout-grip-v1-SEEN-2026-12-22/`.
 - `aven2/workout-grip-v2-2026-12-22/`: version 2 of that sketch, one camera shot (page, source, `build.py`, tools, film strips, GPT's reviews). `aven2/workout-grip-v2-test/` is the same page with a self-running phone test. `aven2/shared-speed-2026-12-22/`: the shared changes that make the home and workout sketches lighter to draw.
-- `aven2/health-three-2026-12-22/`: the three newest Health screens and their pop-ups, waiting for Omar's pick (pictures, source on top of the next folder's page, GPT's reviews).
+- `aven2/health-polished-2026-12-22/`: the newest Health screen, the one Omar liked better, polished, with a full screen behind every widget. No verdict yet (pictures, source, GPT's reviews).
+- `aven2/health-three-2026-12-22/`: three other Health screens with pop-ups, rejected (pictures, source on top of the next folder's page, GPT's reviews).
 - `aven2/health-coach-2026-12-22/`: Health with the Coach in it: pictures, every example message with the function behind it, the page they are drawn with, GPT's reviews. Rules in `docs/DESIGN.md` 10.1.
 - `aven2/health-options-2026-12-22/`: the three still layouts before that (A list, B tiles, C bar), no pick.
 - `aven2/health-under-the-surface-2026-12-22/`: the moving Health sketch "under the surface" (page, source, `build.py`, test tools, GPT's reviews). It builds on a copy of the home sketch. Rules in `docs/DESIGN.md` 10.1b, entry in `taste-log.md`.

@@ -75,7 +75,14 @@ Asked whether design threads should keep using it, Omar said: "No, delete that."
 
 ## Entries
 
-### 22 Dec 2026: Health, third round, three to pick from (still pictures): SENT ABOUT 20:40, NO PICK YET
+### 22 Dec 2026: Health, fourth round, the last one polished (still pictures): SENT 21:00, NO VERDICT YET
+The second round's layout, kept: the number in the place, the Coach's words, four widgets, the week, one floating bar. New: a small picture in every widget, a week you can read without a legend (sleep and training, day by day), and a full screen behind every widget with a short message and one insight. Files: `aven2/health-polished-2026-12-22/`. Rules: `docs/DESIGN.md` 10.1.
+GPT Astra, blind, two orders: 8.2 and 8.2, the version he liked better 7.6 and 7.7. A little less calm than before. Weakest: the bedtime bar covers most of the week until he swipes up.
+
+### 22 Dec 2026: Health, third round, three to pick from (still pictures): REJECTED, "THE LAST ONE WAS BETTER"
+**His words, 20:49:** "I don't really like the new one. I think the last one was actually better ... I don't really like this one. The sleep widget there. When you open it, I don't know. I think the last one was better. Not gonna lie. You know, we just have to make it a lot better if we can. You know, just polish."
+**On tapping a widget:** "I can already tell you how the animations are. I want it to be seamless. You know, I don't know if we should have pop-ups for the things. For example, if I tap on the ... steps widget ... it maybe comes full screen, or maybe just expands into ... so I can see insights, and also I can do that with weight, sleep, and, you know, cardio, and also everything else. Um, but that's animation, so that's not now."
+Learned: GPT had these at up to 8.4 and the one he prefers at 7.2 to 7.5, so its score did not match his eye. When he says "not bad, make it better", polish that one; don't bring three others.
 He asked for it at 20:25 (next entry), and at 20:34, passing on what he had written about Train's week: "it doesn't have to look cluttered, but looks very good. The right information you need, but not just clutter. For sake of being clutter and filling the screen ... not too much but not too little, and you can always scroll to see more ... it's in pop-ups if there is more."
 1 **Your night**: last night as one picture of his own place, then a small picture for each number. 2 **Your day in order**: built like the Food screen he picked, four rows with a round picture, what it means and the number. 3 **One thing at a time**: four tabs, swipe sideways. In all three, tapping something opens a pop-up with the rest. Files: `aven2/health-three-2026-12-22/`.
 All three are Claude's. GPT Astra, blind, two orders: 2 got 8.4 and 8.2, 3 got 8.0 and 7.8, 1 got 7.6 and 7.0, the version he had 7.2 and 7.5. Claude and GPT both pick 2; that is a guess, not his yes. Weakest in 2: the round icons for heart and weight are plainer than Food's photos.
