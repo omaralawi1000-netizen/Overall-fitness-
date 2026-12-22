@@ -263,6 +263,7 @@ object Rules {
         val total = num(given.get("totalSec"))!!
         val before = held?.optJSONObject("rest")
         val heard = before != null && before.getString("afterSetId") == given.getString("afterSetId") && phase(before) != "running"
+          && !(phase(before) == "paused" && num(before.get("leftMs"))!! > 0)
         val left = minOf(total * 1000, if (paused) num(given.opt("leftMs")) ?: 0.0 else num(given.get("endsAtWall"))!! - atWall)
         JSONObject().put("afterSetId", given.getString("afterSetId")).put("totalSec", n(total)).put("endsAtMono", n(atMono + left))
           .put("endsAtWall", n(atWall + left)).put("ticket", ticketFor(workoutId, seq))
@@ -395,7 +396,7 @@ object Rules {
         if (phase(rest) != "running" && sec < 0) return refused("no_rest", "already over")
         // longer: from its end, or from now once it is over; shorter: never before now (then its alarm goes off at once)
         val was = num(rest.get("endsAtMono"))!!
-        val ends = maxOf(atMono, (if (phase(rest) == "running") was else maxOf(was, atMono)) + sec * 1000)
+        val ends = maxOf(atMono, (if (sec > 0) maxOf(was, atMono) else was) + sec * 1000)
         moved.put("endsAtMono", n(ends)).put("endsAtWall", n(num(rest.get("endsAtWall"))!! + (ends - was)))
           .put("ticket", ticketFor(workoutId, rev)).put("phase", "running")
         base.put("rest", moved)

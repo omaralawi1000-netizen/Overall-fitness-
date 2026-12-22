@@ -189,6 +189,14 @@ class CorePhoneTest {
     s.destroy()
   }
 
+  @Test fun `killed right after saving a hand-over, the same one asked again still puts the workout on the lock screen`() {
+    adopt()
+    while (shadowOf(app).nextStartedService != null) Unit
+    die(); notifications.cancelAll(); asked--
+    assertEquals("accepted", adopt().getJSONObject("answer").getString("status")); assertEquals(1L, state().getLong("seq"))
+    assertNotNull(shadowOf(app).nextStartedService)
+  }
+
   @Test fun `a set without numbers opens Aven instead of a Done that can't be logged`() {
     adopt(sets = JSONArray().put(set("s1", "x0", "Pull-up", null))); val s = service()
     assertEquals(listOf("Open Aven"), labels(shown()!!)); assertEquals("Set 1", text(shown()!!))

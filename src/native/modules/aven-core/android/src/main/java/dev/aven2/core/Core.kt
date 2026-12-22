@@ -69,7 +69,7 @@ object Core {
   fun handle(context: Context, request: JSONObject): JSONObject {
     val s = store(context)
     val id = request.opt("requestId") as? String
-    if (!id.isNullOrEmpty()) s.answer(id)?.let { return it }
+    if (!id.isNullOrEmpty()) s.answer(id)?.let { WorkoutService.sync(context); return it } // stopped right after saving it, what is shown may lag
     if (!request.has("atMono") && !request.has("atWall")) checkClock(context)
     if (!request.has("atMono")) request.put("atMono", mono())
     if (!request.has("atWall")) request.put("atWall", wall())

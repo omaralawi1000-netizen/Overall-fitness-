@@ -311,15 +311,29 @@ describe('the open workout on the phone\'s own part', () => {
     app.agree();
   });
 
-  it('a workout forgotten while the core still has it is not put back on the lock screen by a small change', async () => {
+  it('a workout forgotten while the core still has it leaves the lock screen, and a small change doesn\'t bring it back', async () => {
     const { c, phone, app } = await both();
     c.tick(3 * 3_600_000);
-    const n = phone.sent.length;
     await app.do([{ op: 'update', id: 'w1', set: { name: 'Push day' } }]);
-    expect(phone.sent.length).toBe(n);
+    expect(phone.core.state!.status).not.toBe('running'); // its buttons do nothing any more
+    expect(app.s.state).toBe('active');
     await app.tick('w1a1');
     app.agree();
     expect(phone.core.state!.title).toBe('Push day');
+  });
+
+  it('done and undone on the watch, and typed in the app before either was read: what he typed stays', async () => {
+    const { phone, app } = await both();
+    phone.lockDone(); phone.lock('undo.last');
+    await app.e.run({ type: 't', label: 't', ops: tickSet({ session: app.s, set: app.set('w1a1'), done: { kg: 42.5, reps: 9 }, now: app.c.now(), restSec: 120 }) }).result;
+    await app.live.sync(true);
+    app.agree();
+    expect(app.set('w1a1').done).toMatchObject({ kg: 42.5, reps: 9 });
+    // and an Undo there of a set that did go into history still takes it back
+    phone.lockDone(); await app.live.sync(true);
+    expect(doneIds(app)).toEqual(['w1a1', 'w1a2']);
+    phone.lock('undo.last'); await app.live.sync(true);
+    app.agree();
   });
 
   it('two workouts open (an old bug, a restored backup): the lock screen has the one the app shows', async () => {

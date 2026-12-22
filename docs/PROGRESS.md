@@ -57,9 +57,8 @@ Problems found:
 - The workout screen's rest now goes to the phone's own timer, so its end is heard and felt with the phone locked or Aven
   closed. No screen looks different. Behaviour in every case: `docs/workout.md` "When the phone is locked".
 - The core's default alarm is now the `clock` kind (the 9 Dec evidence).
-- Compiled and tested without a phone; not felt on one. **Next step:** the phone test in `docs/native-app.md` "Rest alerts
-  in the real workout", on the OnePlus. Then Omar's choices: the alert's look and sound, and Done / +30 / Skip on it, which
-  come with the workout moving onto the core.
+- Compiled and tested without a phone; not felt on one. Replaced the same night: the workout itself moved onto the
+  phone's core (the session at the top about the lock screen), with its own phone test.
 ## Session: the phone app builds on GitHub (22 Dec 2026, night; Opus 5.6)
 - Until now only the PC could compile the app. PR #188 (draft, on top of `claude/home-oneplus-fixes`) adds a GitHub check
   for phone branches: the real Android build plus a start-up test on an Android 16 emulator (opens, survives a stop, a
