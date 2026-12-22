@@ -117,7 +117,7 @@ describe('records', () => {
 });
 
 describe('light weeks', () => {
-  const lifts = (k: number, sets = 4) => ({ 'bench-press': Array(sets).fill([80 * k, 8]), 'back-squat': Array(sets).fill([100 * k, 8]), 'cable-row': Array(sets).fill([60 * k, 10]) });
+  const lifts = (k: number, sets = 4) => ({ 'bench-press': Array(sets).fill([80 * k, 8]), 'back-squat': Array(sets).fill([100 * k, 8]), 'seated-cable-row': Array(sets).fill([60 * k, 10]) });
   const weeks = (l: Log, n: number) => { for (let i = 0; i < n; i++) for (const d of [0, 2, 4]) l.workout(plus(MON, i * 7 + d), lifts(1 + i * 0.01)); };
 
   it('lighter weights, or far fewer sets, make a light week that never reads as getting weaker', () => {
@@ -134,7 +134,7 @@ describe('light weeks', () => {
   it('workouts cut short, one bad day and a lighter week after a break are not a light week on purpose', () => {
     const cut = new Log('2026-11-15');
     weeks(cut, 5);
-    for (const d of [0, 2, 4]) cut.workout(plus(MON, 35 + d), { 'bench-press': [[84, 8], [84, 8], null, null], 'back-squat': [[105, 8], [105, 8], null, null], 'cable-row': [null, null, null, null] });
+    for (const d of [0, 2, 4]) cut.workout(plus(MON, 35 + d), { 'bench-press': [[84, 8], [84, 8], null, null], 'back-squat': [[105, 8], [105, 8], null, null], 'seated-cable-row': [null, null, null, null] });
     expect(lightWeeks(cut.read()).size).toBe(0);
     const once = new Log('2026-11-15');
     weeks(once, 5);

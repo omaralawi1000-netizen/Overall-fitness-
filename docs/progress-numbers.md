@@ -1,0 +1,79 @@
+# The numbers behind Train, goals and the weekly review
+
+Code: `src/progress/`. Tests: `tests/progress/`. Built 22 Dec 2026, no screens: any design calls these functions.
+
+**The one rule.** What is logged is what is known, never all that happened. Every number that can be unknown carries a
+trust: `whole`, `atLeast` (something wasn't written down) or `unknown` (then there is no number, not a 0). Nothing here says
+"missed": the app knows a session wasn't logged, not that it didn't happen.
+
+## How to call it
+```ts
+const t = readTraining(records, { now, tz });   // read once per change, then ask as often as you like
+```
+| You want | Call | In |
+|---|---|---|
+| a lift's history, best sets, estimate | `liftSessions(t, id)` | `lifts.ts` |
+| going up, steady, stuck, down | `liftStatus(t, id)` | `lifts.ts` |
+| all lifts at a glance | `strength(t)` | `lifts.ts` |
+| standing records, best kilos per rep count | `liftRecords(t, id)`, `repBests(t, id)` | `lifts.ts` |
+| records that fell in some days | `recordsBetween(t, from, to)` | `lifts.ts` |
+| what the next workout will ask for | `nextTarget(t, id)` | `lifts.ts` |
+| the one best thing about a workout | `standout(t, workoutId)` | `lifts.ts` |
+| a week's totals; what is usual | `week(t, day)`, `usualWeek(t, day)` | `week.ts` |
+| weeks in a row | `streak(t)` | `week.ts` |
+| training per day, sets per muscle | `trainingDays(t, from, to)`, `muscleSets(t, workouts)` | `read.ts` |
+| planned against done | `planned(t, from)` | `planned.ts` |
+| goals | `goals(t)`, `goalView(t, card)`, `goalProblem`, `addGoal`, `changeGoal`, `endGoal`, `removeGoal` | `goals.ts` |
+| the weekly review | `reviewDue(t)`, `review(t, day)`, `pickFocus` | `review.ts` |
+| a plain line, English and Danish | `focusLine`, `paceLine`, `standoutLine`, `targetLine` | `words.ts` |
+
+## Lifts
+- **Best set** is by the lift's own measure: weight and reps (estimated one-rep max), reps (bodyweight, with added weight
+  counted), least help (assisted), time, distance. The estimate is shown only from sets of 12 reps or fewer.
+- **Direction** looks at the last 8 weeks and needs 4 sessions over 2 weeks. Up = more than 1 % from the first two sessions to
+  the last two. Stuck = no better best set for 3 sessions and 2 weeks (or the Coach's own rule, `isStuck`), unless the sets
+  together reached more reps than ever. Down = three sessions in a row under 96 % of the best. After 3 weeks away it starts over.
+- **What to aim for next** (`suggest` in `src/engine/training.ts`, which the live workout uses too): as before, and new on 22
+  Dec: one bad day or a light week of up to eight days (set 1 at 90 % or less) is looked past, back to the sets before it; after 3
+  weeks away the weight starts 10 % lower, after 8 weeks 20 % lower. `targetLine` says why in one line.
+- **Records** are the finish screen's own rules, replayed in order, so a workout typed in later takes its place in time.
+  The first time a lift is done is a starting point, never a record.
+- **A light week** (a deload) is told from the lifting: two workouts or more, and either the lifts at 90 % or less of the six
+  weeks before, or 65 % or less of the usual sets with hardly any planned set left open. It never counts as getting weaker.
+- Runs and machines are compared by distance or time only; pace is not looked at.
+
+## A week
+- A workout counts on the day it started. A practice typed and recorded by the watch is one (`samePractice`). Walks, warm-ups,
+  stretching and recovery are kept apart (`easy`). The watch's own copy of a workout logged here is that workout.
+- Kilos are weight × reps, warm-ups included, as on the finish screen, but without the help of an assisted machine (the finish
+  screen still counts that help). `unloadedSets` says how many sets had no kilos to count, so "0 kg" never stands alone.
+- Muscle sets: 1 for the main muscle, ½ for each other one. Cardio is left out. An exercise with no muscle is `unsorted`.
+- Kinds: `first`, `empty`, `back` (two weeks or more without training before it), `light`, `normal`. Usual = the mean of up to 4
+  ordinary weeks among the 8 before, null until there are 2. Compare only a finished week with it.
+- Weeks in a row = 2 sessions or more, workouts and sport alike. The running week never breaks it, a break he set is stepped
+  over, and "kept of the last 12" stays when a week is empty.
+- A workout left running over 5 hours has no known length.
+
+## Goals
+A goal is a memory card with `goal` (as before, so the Coach reads it). New optional field: `goal.weekly`
+(`lifting`, `sport`, `any`) for so many sessions a week. Goals saved only as words keep working and can get a number later.
+- **Lift:** kilos at the goal's own reps, reps at a load, seconds or metres. `reached` only by a real set; `ready` when the
+  estimate is there. Against its date: ahead (1.3 × the needed rate or more), on pace (¾ or more), behind. No verdict before 4
+  sessions over 2 weeks, or just after a break.
+- **Weight:** judged by the same function as the Coach (`judgeWeightGoal` in `src/engine/bodyweight.ts`, moved out of
+  `src/coach/facts.ts` unchanged), except that the first two weeks say "too early" here.
+- Where it started is saved with the goal. A new number or date keeps the start; something else to measure starts today.
+
+## The weekly review
+Due from noon on the week's last day and all of the next day. Up to three things for next week, best first: planned sessions
+nothing was logged for, a lift with a goal that isn't getting there or a stuck lift, planned sets left open, protein (only from
+whole days), a muscle that dropped to under half of usual, logging food. With none of them: keep going. A light week, a first
+week and the first days back judge no lift, set or muscle.
+
+What he picks is saved for its week as a memory card with the new optional field `focus`, so the Coach sees it too. A week
+later each one is `yes`, `no` (known), `notLogged`, `running` or `unknown`. With nothing picked, the review holds the week
+against what the week before called for.
+
+## Not in here
+Calories burned per lift, recovery percentages or a readiness score: nothing measured supports them. Sleep comes from
+`src/health/`. The daily calories and protein worked out from a goal are not built.

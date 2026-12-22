@@ -237,7 +237,7 @@ export function nextTarget(t: Training, exerciseId: string): Suggestion {
   const routines = t.records.filter((r): r is Routine => r.kind === 'routine' && !r.deleted && r.items.some((i) => i.exerciseId === exerciseId));
   const item = (routines.find((r) => r.id === last) ?? routines[0])?.items.find((i) => i.exerciseId === exerciseId);
   const range = item ? { min: item.repMin, max: Math.max(item.repMin, item.repMax) } : { min: 8, max: 12 };
-  return suggest(t.info(exerciseId), performances(t.records, exerciseId), range);
+  return suggest(t.info(exerciseId), performances(t.records, exerciseId), range, t.now);
 }
 
 // ── the one good thing about a workout ───────────────────

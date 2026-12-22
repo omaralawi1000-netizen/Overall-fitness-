@@ -356,3 +356,43 @@ describe('the summary', () => {
     expect(performances(g.all(), 'bench-press')).toEqual([]);
   });
 });
+
+describe('a light week, a bad day and weeks away', () => {
+  const range = { min: 5, max: 8 };
+  const after = async (last: Record<string, Done[]>[], o: { away?: number } = {}) => {
+    const g = await gym();
+    for (let i = 0; i < 3; i++) await g.workout({ ex: { 'bench-press': [[100, 6 + i], [100, 6]] } });
+    for (const ex of last) await g.workout({ ex });
+    return suggest(bench(), performances(g.all(), 'bench-press'), range, g.c.now() + (o.away ?? 2) * DAY);
+  };
+  const light = { 'bench-press': [[60, 5], [60, 5]] as Done[] };
+
+  it('goes back to the weight from before a light week or one bad day', async () => {
+    for (const last of [[light], [light, light], [{ 'bench-press': [[90, 4], [90, 3]] as Done[] }]]) {
+      expect(await after(last)).toEqual({ kind: 'again', sets: [{ reps: 8, kg: 100 }, { reps: 6, kg: 100 }] });
+    }
+  });
+
+  it('a lower weight kept up for more than a week is the weight now', async () => {
+    const s = await after([light, light, light, light, light, light]);
+    expect(s.sets).toEqual([{ reps: 6, kg: 60 }, { reps: 6, kg: 60 }]);
+  });
+
+  it('eases in 10 % lighter after three weeks away and 20 % after eight, then builds from there', async () => {
+    expect(await after([], { away: 35 })).toEqual({ kind: 'ease', sets: [{ reps: 8, kg: 90 }, { reps: 6, kg: 90 }] });
+    expect(await after([], { away: 60 })).toMatchObject({ kind: 'ease', sets: [{ kg: 80 }, { kg: 80 }] });
+    expect((await after([], { away: 20 })).kind).toBe('add-weight');
+    const g = await gym();
+    for (let i = 0; i < 3; i++) await g.workout({ ex: { 'bench-press': [[100, 6]] } });
+    g.c.tick(35 * DAY);
+    await g.workout({ ex: { 'bench-press': [[90, 6]] } });
+    expect(suggest(bench(), performances(g.all(), 'bench-press'), range, g.c.now() + 3 * DAY)).toEqual({ kind: 'add-reps', sets: [{ reps: 7, kg: 90 }] });
+  });
+
+  it('heavy and higher-rep days in turn are not a dip, and pull-ups ease in with the same reps', async () => {
+    const g = await gym();
+    for (const s of [[100, 5], [80, 10], [100, 5], [80, 10]] as Done[]) await g.workout({ ex: { 'bench-press': [s], 'pull-up': [[0, 8]] } });
+    expect(suggest(bench(), performances(g.all(), 'bench-press'), { min: 8, max: 12 }, g.c.now()).kind).toBe('add-reps');
+    expect(suggest(exerciseInfo('pull-up', []), performances(g.all(), 'pull-up'), range, g.c.now() + 30 * DAY)).toEqual({ kind: 'ease', sets: [{ reps: 8, kg: 0 }] });
+  });
+});

@@ -134,7 +134,8 @@ export function gainOnLast(logType: LogType, now: Omit<SetDone, 'at'>, prev: Omi
 export const incrementFor = (x: Pick<ExerciseInfo, 'equipment'>) => (x.equipment.includes('dumbbell') ? 2 : 2.5);
 
 export interface Suggestion {
-  kind: 'first' | 'add-weight' | 'add-reps' | 'hold' | 'stalled';
+  /** again: back to the weights from before a light week or one bad day. ease: lighter, after three weeks or more away. */
+  kind: 'first' | 'add-weight' | 'add-reps' | 'hold' | 'stalled' | 'again' | 'ease';
   /** one target per working set; a set past the list uses the last one */
   sets: SetPlan[];
 }
@@ -147,22 +148,51 @@ const tells = (t: LogType, p: Performance) => {
 const same = (a?: number, b?: number) => Math.abs((a ?? 0) - (b ?? 0)) < 1e-6;
 const round = (kg: number) => Math.round(kg * 1000) / 1000;
 
+const endOf = (p: Performance) => p.session.endedAt ?? p.session.startedAt ?? p.session.at;
+const DAY_MS = 86_400_000;
+/** Away from a lift this long: start 10 % lighter, 20 % after eight weeks. */
+const AWAY_DAYS = 21, LONG_AWAY_DAYS = 56;
+
+/**
+ * How many of the newest workouts of a weighted lift were a dip to look past: a light week or a bad day. Set 1 at 90 % or
+ * less of what it was in the (up to three) workouts before, inside eight days, with at least two workouts before it. A
+ * lower weight kept up longer than that is the weight now, and so is the first one after weeks away.
+ */
+function dip(ok: Performance[]): number {
+  const power = ok.slice(0, 6).map((p) => { const d = p.sets.find(countable)?.done; return d?.kg && d.reps ? epley(d.kg, d.reps) : 0; });
+  for (let k = 1; k <= 3 && k + 2 <= power.length; k++) {
+    if (endOf(ok[0]) - endOf(ok[k - 1]) > 8 * DAY_MS || endOf(ok[k - 1]) - endOf(ok[k]) >= AWAY_DAYS * DAY_MS) return 0;
+    const before = power.slice(k, k + 3).sort((x, y) => x - y), usual = before[before.length >> 1];
+    if (power.slice(0, k).every((v) => v > 0 && v <= usual * 0.9) && power[k] > usual * 0.9) return k;
+  }
+  return 0;
+}
+
 /**
  * What to aim for today, from the last workout where at least half the planned working sets were done (a cut-short day
  * says little). Set 1 reached the top of the rep range last time: every set gets one weight step, reps back to the
  * bottom. Otherwise the same weight per set and one more rep than last time (never above the top). Set 1 below the bottom
  * of the range: hold the weight. Set 1 not better in three workouts at one weight: stalled (still asks one more rep).
  * Other log types: one more rep, or the same time or distance.
+ * A light week or one bad day is looked past: the same sets as before it. After three weeks or more away (`now` = when this
+ * workout starts) it is the last weight less 10 or 20 %, for no more reps than last time.
  */
-export function suggest(x: ExerciseInfo, past: Performance[], range: { min: number; max: number }): Suggestion {
+export function suggest(x: ExerciseInfo, past: Performance[], range: { min: number; max: number }, now?: number): Suggestion {
   const enough = past.filter(fullEnough);
   // one logged from memory without its numbers says nothing about today: the last one with numbers does
   const told = enough.filter((p) => tells(x.logType, p));
-  const ok = told.length ? told : enough;
+  const all = told.length ? told : enough, away = now !== undefined && all.length ? (now - endOf(all[0])) / DAY_MS : 0;
+  const dipped = x.logType === 'weightReps' ? dip(all) : 0, ok = all.slice(dipped);
   const work = ok[0]?.sets.filter(countable).map((s) => s.done!) ?? [];
   if (!work.length) return { kind: 'first', sets: [{ repMin: range.min, repMax: range.max }] };
   if (x.logType === 'duration') return { kind: 'hold', sets: work.map((d) => ({ durationSec: d.durationSec })) };
   if (x.logType === 'distance') return { kind: 'hold', sets: work.map((d) => ({ distanceM: d.distanceM })) };
+  const asBefore = () => work.map((d) => ({ reps: Math.max(1, d.reps ?? range.min), ...(d.kg !== undefined ? { kg: d.kg } : {}) }));
+  if (away >= AWAY_DAYS) {
+    const less = x.logType === 'weightReps' ? (away >= LONG_AWAY_DAYS ? 0.8 : 0.9) : 1, step = incrementFor(x);
+    return { kind: 'ease', sets: asBefore().map((p) => (p.kg && less < 1 ? { reps: Math.min(range.max, p.reps), kg: Math.max(Math.min(p.kg, step), round(Math.floor((p.kg * less) / step + 1e-6) * step)) } : p)) };
+  }
+  if (dipped) return { kind: 'again', sets: asBefore() };
   if (x.logType !== 'weightReps') return { kind: 'add-reps', sets: work.map((d) => ({ reps: Math.max(1, (d.reps ?? 0) + 1), ...(d.kg !== undefined ? { kg: d.kg } : {}) })) };
   const r1 = work[0].reps ?? 0;
   if (r1 >= range.max) return { kind: 'add-weight', sets: work.map((d) => ({ reps: range.min, ...(d.kg !== undefined ? { kg: round(d.kg + incrementFor(x)) } : {}) })) };
@@ -226,8 +256,8 @@ export function warmupPlan(workKg: number | undefined, i: number, n: number): Se
 }
 
 /** Sets for one exercise: warm-ups, then working sets aimed at today's suggestion. */
-function plannedSets(x: ExerciseInfo, past: Performance[], warmups: number, working: number, range: { min: number; max: number }) {
-  const sug = suggest(x, past, range);
+function plannedSets(x: ExerciseInfo, past: Performance[], warmups: number, working: number, range: { min: number; max: number }, now: number) {
+  const sug = suggest(x, past, range, now);
   const sets: { type: 'warmup' | 'working'; planned?: SetPlan }[] = [];
   // only a load climbs (a lift, or added weight on a bodyweight move): an assisted exercise's kilos help, so less of them
   // would be harder, not lighter
@@ -246,7 +276,7 @@ export function startRoutine(o: { routine: Routine; records: AnyRecord[]; now: n
   const slots = o.routine.items.map((it) => {
     const x = exerciseInfo(it.exerciseId, o.records);
     const range = { min: it.repMin, max: Math.max(it.repMin, it.repMax) };
-    const sets = plannedSets(x, history.get(it.exerciseId) ?? [], it.warmupSets, Math.max(1, it.workingSets), range);
+    const sets = plannedSets(x, history.get(it.exerciseId) ?? [], it.warmupSets, Math.max(1, it.workingSets), range, o.now);
     if (it.targetDurationSec) for (const s of sets) if (s.type === 'working') s.planned = { ...s.planned, durationSec: s.planned?.durationSec ?? it.targetDurationSec };
     if (it.targetDistanceM) for (const s of sets) if (s.type === 'working') s.planned = { ...s.planned, distanceM: s.planned?.distanceM ?? it.targetDistanceM };
     return { exerciseId: it.exerciseId, sets, restSec: it.restSec ?? o.restDefaultSec };
@@ -267,7 +297,7 @@ export function addExercise(o: { session: Session; records: AnyRecord[]; exercis
   const x = exerciseInfo(o.exerciseId, o.records);
   const past = performances(o.records, o.exerciseId, o.session.id);
   const working = Math.min(8, Math.max(1, past[0]?.sets.filter((s) => s.type === 'working').length ?? 3));
-  const sets = plannedSets(x, past, 0, working, { min: 8, max: 12 });
+  const sets = plannedSets(x, past, 0, working, { min: 8, max: 12 }, o.session.startedAt ?? o.session.at);
   const day = o.session.day!;
   const ops: Op[] = [{ op: 'create', record: { id: slotId, kind: 'slot', day, sessionId: o.session.id, exerciseId: o.exerciseId, order, ...(o.restSec !== undefined ? { restSec: o.restSec } : {}) } as NewRecord }];
   sets.forEach((s, j) => ops.push({ op: 'create', record: { id: `${slotId}.s${j}`, kind: 'set', day, sessionId: o.session.id, slotId, order: j, type: s.type, ...(s.planned ? { planned: s.planned } : {}) } as NewRecord }));
@@ -287,7 +317,7 @@ export function swapExercise(o: { session: Session; records: AnyRecord[]; slot: 
   const x = exerciseInfo(o.exerciseId, o.records);
   const working = todo.filter((s) => s.type === 'working');
   const range = { min: working[0]?.planned?.repMin ?? 8, max: working[0]?.planned?.repMax ?? 12 };
-  const sug = suggest(x, performances(o.records, o.exerciseId, o.session.id), range);
+  const sug = suggest(x, performances(o.records, o.exerciseId, o.session.id), range, o.session.startedAt ?? o.session.at);
   const aim = (i: number): SetPlan => ({ repMin: range.min, repMax: range.max, ...sug.sets[Math.min(i, sug.sets.length - 1)] });
   const ops: Op[] = [];
   const doneAny = sets.some((s) => s.done);

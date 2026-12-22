@@ -12,7 +12,7 @@ the red for taking something away are still the workout's own placeholders.
 
 ## Where things are
 - Logic, no screen: `src/engine/training.ts` (tests `tests/engine/training.test.ts`), on top of the session, slot and set
-  records in `src/engine/workout.ts`. Last time, new bests, the suggestion for today (ported from old Aven), today's
+  records in `src/engine/workout.ts`. Last time, new bests, the suggestion for today (ported from old Aven; it looks past a light week or a bad day and eases in after weeks away: `docs/progress-numbers.md`), today's
   routine from the plan, starting a routine or an empty workout, add, swap, remove and move an exercise, the next set,
   the tally and the summary.
 - Screens: `src/native/screens/train/`. `index.ts` exports `TrainScreen` (the tab), `WorkoutLayer` (drawn over the whole

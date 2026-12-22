@@ -1,0 +1,78 @@
+/**
+ * Short plain lines for the things that need saying: what to work on, how a goal is going, the best thing about a
+ * workout. English and Danish. They say what is known: a session nobody logged is "not logged", never "missed".
+ */
+import { exerciseName, type Suggestion } from '../engine/training';
+import type { WeekFocus } from '../engine/model';
+import { fmtNum, kgToDisplay } from '../engine/units';
+import type { GoalView } from './goals';
+import type { Standout } from './lifts';
+import type { Muscle, Training } from './read';
+
+export type Lang = 'en' | 'da';
+export interface Say { lang: Lang; unit: 'kg' | 'lb' }
+
+const MUSCLE: Record<Muscle, [en: string, da: string]> = {
+  chest: ['chest', 'bryst'], back: ['back', 'ryg'], shoulders: ['shoulders', 'skuldre'], biceps: ['biceps', 'biceps'], triceps: ['triceps', 'triceps'], forearms: ['forearms', 'underarme'],
+  quads: ['quads', 'forlår'], hamstrings: ['hamstrings', 'baglår'], glutes: ['glutes', 'baller'], calves: ['calves', 'lægge'], core: ['core', 'mave'],
+};
+export const muscleName = (m: Muscle, lang: Lang) => MUSCLE[m][lang === 'da' ? 1 : 0];
+
+const num = (n: number, s: Say) => fmtNum(n, s.lang);
+const load = (kg: number, s: Say) => `${fmtNum(kgToDisplay(kg, s.unit), s.lang, 2)} ${s.unit}`;
+const lift = (t: Training, id: string, s: Say) => exerciseName(t.info(id), s.lang);
+
+/** One thing to work on, as a line to pick and to keep ("Beat your best set in Bench press"). */
+export function focusLine(t: Training, f: WeekFocus, s: Say): string {
+  const da = s.lang === 'da', n = num(f.target, s);
+  switch (f.kind) {
+    case 'sessions': return da ? `Få alle ${n} planlagte pas med` : `Get all ${n} planned sessions in`;
+    case 'finishSets': return da ? 'Lav de sæt, du har planlagt' : 'Finish the sets you planned';
+    case 'beat': return da ? `Slå dit bedste sæt i ${lift(t, f.exerciseId!, s)}` : `Beat your best set in ${lift(t, f.exerciseId!, s)}`;
+    case 'muscle': return da ? `Mindst ${n} sæt for ${muscleName(f.muscle as Muscle, 'da')}` : `At least ${n} sets for ${muscleName(f.muscle as Muscle, 'en')}`;
+    case 'protein': return da ? `${n} g protein om dagen` : `${n} g of protein a day`;
+    case 'logFood': return da ? `Log al maden ${n} dage` : `Log everything you eat on ${n} days`;
+    case 'keep': return f.target === 1 ? (da ? 'Bliv ved: ét pas igen' : 'Keep going: one session again') : da ? `Bliv ved: ${n} pas igen` : `Keep going: ${n} sessions again`;
+  }
+}
+
+const EN_WHY = {
+  noNumber: 'No number on it yet.', noStart: 'Where it started isn’t known.', noWeighIn: 'No weigh-in yet.', fewWeighIns: 'It takes 6 weigh-ins over 2 weeks to see a trend.', newGoal: 'Too new to say.',
+  neverDone: 'Not done yet.', fewSessions: 'It takes 4 sessions over 2 weeks to see a trend.', break: 'Back after a break, so it starts over.', highReps: 'It takes a set of 12 reps or fewer to estimate it.', notMoving: 'Not moving right now.', daysGone: 'Not enough days left this week.',
+} as const;
+const DA_WHY: Record<keyof typeof EN_WHY, string> = {
+  noNumber: 'Der er intet tal på endnu.', noStart: 'Udgangspunktet kendes ikke.', noWeighIn: 'Ingen vejning endnu.', fewWeighIns: 'Det kræver 6 vejninger over 2 uger at se en retning.', newGoal: 'For nyt til at sige noget.',
+  neverDone: 'Ikke prøvet endnu.', fewSessions: 'Det kræver 4 pas over 2 uger at se en retning.', break: 'Tilbage efter en pause, så den starter forfra.', highReps: 'Det kræver et sæt på højst 12 gentagelser at regne det ud.', notMoving: 'Står stille lige nu.', daysGone: 'Der er ikke dage nok tilbage i ugen.',
+};
+const PACE: Record<GoalView['pace'], [string, string]> = {
+  done: ['Done.', 'Nået.'], dropped: ['Let go.', 'Droppet.'], reached: ['Reached.', 'Nået.'], ready: ['You should have it. Go and try.', 'Du burde have den. Prøv.'],
+  onPace: ['On pace.', 'På vej.'], ahead: ['Ahead of plan.', 'Foran planen.'], behind: ['Behind plan.', 'Bagud.'], stuck: ['Stuck for now.', 'Står i stampe lige nu.'], down: ['Going down lately.', 'Gået ned på det sidste.'],
+  early: ['Too early to say.', 'For tidligt at sige.'], noDate: ['On the way.', 'På vej.'], datePassed: ['The date has passed.', 'Datoen er passeret.'], cantJudge: ['Can’t say yet.', 'Kan ikke siges endnu.'],
+};
+/** How a goal is going, in one short line: the reason when it can't be judged, else the pace. */
+export const paceLine = (g: GoalView, lang: Lang) => (g.why ? (lang === 'da' ? DA_WHY : EN_WHY)[g.why] : PACE[g.pace][lang === 'da' ? 1 : 0]);
+
+const TARGET: Record<Suggestion['kind'], [string, string]> = {
+  first: ['First time: find a weight that fits', 'Første gang: find en vægt, der passer'],
+  'add-weight': ['You reached the top of the range, so the weight goes up', 'Du nåede toppen, så vægten går op'],
+  'add-reps': ['Same as last time, one more rep', 'Som sidst, én gentagelse mere'],
+  hold: ['Same as last time', 'Som sidst'],
+  stalled: ['It has stood still for three workouts. One more rep today', 'Den har stået stille i tre pas. Én gentagelse mere i dag'],
+  again: ['Last time was lighter, so back to the weight from before', 'Sidst var lettere, så tilbage til vægten fra før'],
+  ease: ['It has been a while, so start easier', 'Det er et stykke tid siden, så start lettere'],
+};
+/** Why the next workout asks for what it asks for, in one short line. */
+export const targetLine = (x: Suggestion, lang: Lang) => TARGET[x.kind][lang === 'da' ? 1 : 0];
+
+/** The best thing about a workout ("New best in Bench press: 85 kg"). */
+export function standoutLine(t: Training, x: Standout, s: Say): string {
+  const da = s.lang === 'da';
+  if (x.kind === 'back') return da ? `Første pas i ${num(x.days, s)} dage` : `First session in ${num(x.days, s)} days`;
+  if (x.kind === 'moreKilos') return da ? `${load(x.kilos, s)} mere end sidst` : `${load(x.kilos, s)} more than last time`;
+  if (x.kind === 'moreReps') return da ? `${num(x.reps, s)} ${x.reps === 1 ? 'gentagelse' : 'gentagelser'} mere i ${lift(t, x.exerciseId, s)}` : `${num(x.reps, s)} more ${x.reps === 1 ? 'rep' : 'reps'} in ${lift(t, x.exerciseId, s)}`;
+  const { kind, value, exerciseId } = x.record, name = lift(t, exerciseId, s);
+  const what = kind === 'kg' ? load(value, s) : kind === 'reps' ? `${num(value, s)} reps` : kind === 'duration' ? `${num(Math.floor(value / 60), s)}:${String(Math.round(value % 60)).padStart(2, '0')}` : `${fmtNum(value / 1000, s.lang, 2)} km`;
+  // an estimate isn't something that was lifted, so it isn't given as a number that was
+  if (kind === 'e1rm') return da ? `Dit stærkeste sæt i ${name}` : `Your strongest set in ${name}`;
+  return da ? `Ny rekord i ${name}: ${what}` : `New best in ${name}: ${what}`;
+}

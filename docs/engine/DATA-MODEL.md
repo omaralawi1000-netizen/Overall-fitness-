@@ -128,8 +128,10 @@ arm, thigh, neck), `cm`.
 - `validFrom` (day), `validUntil?` (day; temporary things end by themselves), `lastSeen` (when it was last confirmed
   by data or by the person), `reviewAt?`.
 - `origin`: `said` (they told it), `agreed` (they said yes to it), `learned` (computed from data, shown apart).
-- `exerciseIds?` (a sore shoulder shows next to the lifts it touches), `goal?` (numbers and pace, old Aven's `GoalPlan`),
-  `was?` (earlier wordings, newest first).
+- `exerciseIds?` (a sore shoulder shows next to the lifts it touches), `goal?` (numbers and pace, old Aven's `GoalPlan`;
+  `weekly?` = the target is so many sessions a week: `lifting`, `sport` or `any`), `focus?` (one thing picked in the weekly
+  review for the week that starts on `week`: `kind`, `target`, and the lift, muscle or goal it is about; see
+  `docs/progress-numbers.md`), `was?` (earlier wordings, newest first).
 
 **`coachItem`**: one thing on the Coach's ladder. `stage`: `observation` → `recommendation` → `proposal` → `accepted`
 or `undone` (plus `dismissed` and `expired`, so silence and "no" are learned from too). `text`, `builtFrom` (the facts
