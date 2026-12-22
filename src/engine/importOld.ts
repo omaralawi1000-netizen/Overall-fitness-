@@ -610,13 +610,13 @@ function decide(stored: AnyRecord[], actions: Action[], m: Mapped, o: { revive: 
   for (const [i, r] of [...added.entries()].reverse()) {
     if (r.kind !== 'slot' && r.kind !== 'set') continue;
     const day = (becomes.get(r.sessionId) ?? live(r.sessionId))?.day;
-    if (!adding.has(r.sessionId) && day && day !== r.day && r.day === theirs.get(r.sessionId)?.day) added[i] = { ...r, day };
+    if (!adding.has(r.sessionId) && day && day !== r.day && r.day === theirs.get(r.sessionId)?.day) { added[i] = { ...r, day }; remember(r); }
     const slot = r.kind === 'set' && !adding.has(r.slotId) ? becomes.get(r.slotId) ?? live(r.slotId) : undefined, is = r.kind === 'set' ? theirs.get(r.slotId) : undefined;
-    if (slot?.kind !== 'slot' || is?.kind !== 'slot' || slot.exerciseId === is.exerciseId || !wrong(slot, { exerciseId: is.exerciseId })) continue;
+    if (slot?.kind !== 'slot' || is?.kind !== 'slot' || slot.exerciseId === is.exerciseId) continue;
     added.splice(i, 1); adding.delete(r.id);
     if (!known.tells(r, {})) { remember(r); out.set(is.id, [...(out.get(is.id) ?? []), r]); }
   }
-  for (const [id, rs] of out) { const s = theirs.get(id) as Slot; kept.push(`${nameRecord(s, names)}: ${rs.length} ${rs.length === 1 ? 'set' : 'sets'} of ${exerciseInfo(s.exerciseId, names).name} ${rs.length === 1 ? 'stays' : 'stay'} out, because your own sets are under ${exerciseInfo((live(id) as Slot).exerciseId, names).name} there`); }
+  for (const [id, rs] of out) { const s = theirs.get(id) as Slot; kept.push(`${nameRecord(s, names)}: ${rs.length} ${rs.length === 1 ? 'set' : 'sets'} of ${exerciseInfo(s.exerciseId, names).name} ${rs.length === 1 ? 'stays' : 'stay'} out, because that exercise is ${exerciseInfo((live(id) as Slot).exerciseId, names).name} here`); }
 
   // gone from old Aven since the last import
   const now = new Map(stored.map((r) => [r.id, r]));

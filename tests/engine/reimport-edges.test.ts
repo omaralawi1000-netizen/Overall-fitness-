@@ -1084,6 +1084,79 @@ describe('two phones side by side (the third outside review)', () => {
     expect(b.get<'slot'>(BENCH)!.exerciseId).toBe('dips');
   });
 
+  it('what he changed on one phone beats the same old import on the other, however late that one was', async () => {
+    const a = await eng(), b = await eng();
+    await bring(a.e, old());
+    a.c.tick(60_000); await edit(a.e, 'old:exercise:custom-1', { name: 'Bridge' });
+    b.c.tick(86_400_000); await bring(b.e, old());
+    await restore(a.e, await asFile(b.e), 'merge');
+    expect(a.e.get<'exercise'>('old:exercise:custom-1')!.name).toBe('Bridge');
+    await restore(b.e, await asFile(a.e), 'merge');
+    expect(b.e.get<'exercise'>('old:exercise:custom-1')!.name).toBe('Bridge');
+  });
+
+  it('something corrected in old Aven comes over through the other phone, and an older word doesn\'t go back', async () => {
+    const a = await eng(), b = await eng();
+    await bring(a.e, w1(250));
+    await bring(b.e, w1(500), DAY2);
+    const early = await asFile(a.e);
+    const f = await asFile(b.e);
+    expect(previewRestore(a.e, f, await a.e.allActions()).newerInFile).toBe(1);
+    await restore(a.e, f, 'merge'); await restore(b.e, early, 'merge');
+    for (const e of [a.e, b.e]) expect(e.get<'water'>('old:water:w1')!.ml).toBe(500);
+    await bring(a.e, w1(600), DAY3);
+    expect(a.e.get<'water'>('old:water:w1')!.ml).toBe(600);
+  });
+
+  it('a target cleared on the other phone doesn\'t come back with the next import', async () => {
+    const a = await eng(), b = await eng();
+    await bring(b.e, old());
+    a.c.tick(60_000); await changeSetting(a.e, 'protein', 150); await changeSetting(a.e, 'protein', null);
+    await restore(b.e, await asFile(a.e), 'merge');
+    expect(settings(b.e).targets.protein).toBeUndefined();
+    await bring(b.e, old(), DAY2);
+    expect(settings(b.e).targets.protein).toBeUndefined();
+  });
+
+  it('a new set isn\'t credited to the exercise he corrected here', async () => {
+    const { b } = await pair();
+    await edit(b, BENCH, { exerciseId: 'dips' });
+    const { said } = await bring(b, old((d) => { d.sessions[0].exercises[0].sets.push({ id: 's9', type: 'working', reps: 9, done: true }); }), DAY2);
+    expect(b.all('set').some((x) => x.id === 'old:set:ses1:s9')).toBe(false);
+    expect(said).toMatch(/1 set of .*bench press stays out/i);
+  });
+
+  it('a new set follows the day the workout has here, from a backup and when the same file comes in twice', async () => {
+    const move = (e: Engine) => e.commit({ type: 'x', label: 'x', ops: e.allRecords().filter((r) => r.id === SES || ((r.kind === 'slot' || r.kind === 'set') && r.sessionId === SES)).map((r) => ({ op: 'update', id: r.id, set: { day: '2026-10-28' } })) });
+    const { a, b, merge } = await pair();
+    await move(b); await make(a, mySet());
+    await merge();
+    expect(b.get('mine')!.day).toBe('2026-10-28');
+    const more = old((d) => { d.sessions[0].exercises[0].sets.push({ id: 's9', type: 'working', reps: 9, done: true }); });
+    await bring(b, more, DAY2); await bring(b, more, DAY3);
+    expect(b.get('old:set:ses1:s9')!.day).toBe('2026-10-28');
+  });
+
+  it('an Undo doesn\'t put a routine he deleted since back on the week', async () => {
+    const on = (id: string) => old((d) => { d.routines.push({ ...d.routines[0], id: 'r2', name: 'Pull' }, { ...d.routines[0], id: 'r3', name: 'Legs' }); d.schedule.overrides = [{ date: '2026-11-20', routineId: id }]; });
+    const { e } = await eng();
+    await bring(e, on('r2'));
+    const { r } = await bring(e, on('r3'), DAY2);
+    await drop(e, 'old:routine:r2');
+    await undoBringIn(e, r.action!.id);
+    expect(plan(e).overrides.map((x) => x.routineId)).toEqual(['old:routine:r3']);
+  });
+
+  it('a target picked once and changed by old Aven since counts from that change', async () => {
+    const a = await eng(), b = await eng();
+    await changeSetting(a.e, 'kcal', 2200);
+    const at = async (n: number) => { a.c.tick(60_000); await bring(a.e, kcal(n), new Date(a.c.now()).toISOString()); return asFile(a.e); };
+    await at(2200); const wed = await at(2300), thu = await at(2400);
+    b.c.tick(600_000);
+    await restore(b.e, thu, 'merge'); await restore(b.e, wed, 'merge');
+    expect(settings(b.e).targets.kcal).toBe(2400);
+  });
+
   it('at random: whatever both phones and old Aven did, nothing hangs loose, the preview is right, and twice is once', { timeout: 60_000 }, async () => {
     const X2 = 'old:slot:ses1:x2', SETS = ['old:set:ses1:s1', 'old:set:ses1:s2', 'old:set:ses1:s4'], R = 'old:routine:r1';
     const there: ((d: Any) => void)[] = [

@@ -332,7 +332,7 @@ export function settingsLog(actions: Action[]): { chosen: Map<string, number>; d
     }
     // a restore brings along what was picked on the phone the file is from, and when the rest last changed there
     if (restored || a.type === CHECKED) for (const [k, at] of Object.entries(a.dated ?? {})) dated.set(k, at);
-    if (restored || a.type === CHECKED) for (const [k, at] of Object.entries(a.picked ?? {})) { chosen.set(k, at); dated.set(k, at); }
+    if (restored || a.type === CHECKED) for (const [k, at] of Object.entries(a.picked ?? {})) { chosen.set(k, at); if (!(k in (a.dated ?? {}))) dated.set(k, at); }
   }
   return { chosen, dated };
 }
@@ -376,7 +376,7 @@ export function settingsBase(mine: Settings, file: Settings, base: { mine?: Fiel
   if (!base.mine && !base.file) return undefined;
   const m = flat(mine), f = flat(file), mb = base.mine && flat(base.mine), fb = base.file && flat(base.file), out: Fields = {};
   for (const k of new Set([...Object.keys(mb ?? {}), ...Object.keys(fb ?? {})])) {
-    const v = from.includes(k) ? fb?.[k] : mb ? mb[k] : deepEqual(m[k], f[k]) || m[k] === undefined ? fb![k] : undefined;
+    const v = from.includes(k) ? (fb ?? mb!)[k] : mb ? mb[k] : deepEqual(m[k], f[k]) || m[k] === undefined ? fb![k] : undefined;
     if (v !== undefined) out[k] = v;
   }
   return unflat({}, out);

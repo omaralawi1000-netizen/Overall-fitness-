@@ -11,7 +11,7 @@ import { SCHEMA, type Action, type AnyRecord, type Kind, type Plan, type Setting
 import { BOOK, checkRecord, uses, type Op } from './plan';
 import { canonicalJson, deepEqual, newId, sha256 } from './util';
 import { migrateRecord } from './migrations';
-import { blankPlan, deletedBy, knownFrom, latest, noted, planned, restoreSettings, sameContent, settingsBase, settingsLog, WEEKDAY } from './mergeOld';
+import { blankPlan, comparedTo, deletedBy, knownFrom, latest, noted, planned, restoreSettings, sameContent, settingsBase, settingsLog, WEEKDAY } from './mergeOld';
 import { dayMoves } from './settings';
 import { dayKeyAt } from './time';
 import { nameList } from './import-words';
@@ -168,9 +168,29 @@ const same = (a: AnyRecord, b: AnyRecord) => { const plain = (r: AnyRecord) => O
 
 interface One { op?: Op; took: string[]; kept: string[]; /** settings: the keys the file's phone gave, and the ones both had the same */ from?: string[]; agreed?: string[] }
 /** Both sides of a restore: the records and the whole log of this phone, and the file's. */
-interface Sides { here: Map<string, AnyRecord>; mine: Action[]; file: Action[]; types: Map<string, string>; fileTypes: Map<string, string> }
+interface Sides { here: Map<string, AnyRecord>; mine: Action[]; file: Action[]; types: Map<string, string>; fileTypes: Map<string, string>; old: { mine: Said; file: Said } }
+/** What old Aven had said about each record on one phone, and the kind of action that wrote it last there. */
+interface Said { known: ReturnType<typeof knownFrom>; wrote: Map<string, string> }
 const typesOf = (actions: Action[]) => new Map(actions.map((a) => [a.id, a.type]));
-const sides = (b: BackupFile, stored: AnyRecord[], actions: Action[]): Sides => ({ here: new Map(stored.map((r) => [r.id, r])), mine: actions, file: b.actions, types: typesOf(actions), fileTypes: typesOf(b.actions) });
+const saidOn = (actions: Action[]): Said => ({ known: knownFrom(actions, true), wrote: new Map([...actions].sort((x, y) => (x.seq ?? 0) - (y.seq ?? 0)).flatMap((a) => a.changes.map((ch) => [ch.id, a.type] as const))) });
+const sides = (b: BackupFile, stored: AnyRecord[], actions: Action[]): Sides => ({ here: new Map(stored.map((r) => [r.id, r])), mine: actions, file: b.actions, types: typesOf(actions), fileTypes: typesOf(b.actions), old: { mine: saidOn(actions), file: saidOn(b.actions) } });
+
+/**
+ * Does the file's version of a record come in? What a person changed beats what an import only copied, however late that
+ * import was, and of two copies the later read of old Aven counts. Otherwise the one touched last.
+ */
+function fileWins(r: AnyRecord, cur: AnyRecord, s: Sides): boolean {
+  if (cur.deleted || same(cur, r)) return false;
+  const whose = (x: AnyRecord, said: Said, types: Map<string, string>) => {
+    const base = said.known.base(x);
+    if (x.deleted) return deletedBy(x, types) === 'person' ? 'own' : 'unsure';
+    return !base || base.deleted ? 'unsure' : !sameContent(x.kind, base, x) ? 'own' : said.wrote.get(x.id) === 'import.oldAven' ? 'copy' : 'unsure';
+  };
+  const mine = whose(cur, s.old.mine, s.types), theirs = whose(r, s.old.file, s.fileTypes), read = s.old.file.known.saved;
+  if (mine === 'copy' && theirs === 'copy' && read) { const age = comparedTo(read, s.old.mine.known.saved); if (age !== 'unsure') return age === 'newer'; }
+  if (mine === 'own' && theirs === 'copy') return false;
+  return (mine === 'copy' && theirs === 'own') || r.updatedAt > cur.updatedAt;
+}
 
 /**
  * The settings and the plan are one record each, and a new phone makes its own at once: compared by when they were last
@@ -189,7 +209,7 @@ function restoreOne(r: AnyRecord, s: Sides): One | undefined {
   }
   if (blankPlan(r, s.file)) return nothing;
   if (blankPlan(cur as Plan, s.mine)) return { op: { op: 'put', record: r, when: 'always' }, ...nothing };
-  return r.updatedAt > cur.updatedAt || sameContent('plan', r, cur) ? undefined : { took: [], kept: ['your week, which you changed later than the one in the backup'] };
+  return fileWins(r, cur, s) || sameContent('plan', r, cur) ? undefined : { took: [], kept: ['your week, as you have it here, not the one in the backup'] };
 }
 
 /** A restore's operations as they will land on this phone: what is written, what it kept though the file had it
@@ -215,7 +235,7 @@ export function previewRestore(e: Engine, b: BackupFile, actions: Action[]): Pre
     if (!cur || written.has(r.id)) continue;
     if (same(cur, r) || (one.has(r.id) && !r.deleted && !cur.deleted && sameContent(r.kind, r, cur))) p.same++;
     else if (cur.deleted && !r.deleted) p.deletedOnPhone++;
-    else if (held.has(r.id) || one.has(r.id) || r.updatedAt <= cur.updatedAt) p.newerOnPhone++;
+    else if (held.has(r.id) || one.has(r.id) || !cur.deleted || r.updatedAt <= cur.updatedAt) p.newerOnPhone++;
     else p.same++;
   }
   for (const r of stored) if (!inFile.has(r.id) && !r.deleted) p.onlyOnPhone++;
@@ -235,7 +255,7 @@ function mergePlans(b: BackupFile, stored: AnyRecord[], actions: Action[], at: {
   for (const record of b.records) {
     const x = restoreOne(record, s), cur = s.here.get(record.id);
     if (x) one.set(record.id, x);
-    const op: Op | undefined = x ? x.op : !cur || (!cur.deleted && record.updatedAt > cur.updatedAt && !same(cur, record)) ? { op: 'put', record, when: 'newer' } : undefined;
+    const op: Op | undefined = x ? x.op : !cur || fileWins(record, cur, s) ? { op: 'put', record, when: 'always' } : undefined;
     if (!op) continue;
     ops.set(record.id, op);
     after.set(record.id, op.op === 'update' ? { ...cur!, ...op.set } as AnyRecord : record);
@@ -283,7 +303,15 @@ function mergePlans(b: BackupFile, stored: AnyRecord[], actions: Action[], at: {
       p.weekly[d] = mine; changed = true;
     }
     for (const k of ['overrides', 'extras'] as const) if (p[k]?.some((x) => dead(x.routineId))) { Object.assign(p, { [k]: p[k]!.filter((x) => !dead(x.routineId)) }); changed = true; }
-    if (changed) { ops.set('plan', { ...week, record: p as Plan }); after.set('plan', p as Plan); }
+    if (changed && cur && !cur.deleted && sameContent('plan', cur, p as Plan)) { ops.delete('plan'); after.set('plan', cur); }
+    else if (changed) { ops.set('plan', { ...week, record: p as Plan }); after.set('plan', p as Plan); }
+  }
+  // one that comes in goes on the day its workout has here
+  for (const [id, op] of [...ops]) {
+    const x = part(after.get(id)), was = x && file.get(x.sessionId)?.day, is = x && after.get(x.sessionId)?.day;
+    if (op.op !== 'put' || !x || x.deleted || !is || was !== x.day || is === x.day) continue;
+    const r = { ...x, day: is }, cur = s.here.get(id);
+    if (cur && same(cur, r)) { ops.delete(id); after.set(id, cur); } else { ops.set(id, { ...op, record: r }); after.set(id, r); }
   }
   // a set added here goes with its workout to another day
   const along = [...after.values()].flatMap((r): Op[] => { const x = part(r), was = x && s.here.get(x.sessionId), is = x && after.get(x.sessionId);
@@ -299,11 +327,11 @@ function mergePlans(b: BackupFile, stored: AnyRecord[], actions: Action[], at: {
  * mergeOld.ts `knownFrom`, would give something else), when that was, and which settings the person had picked.
  */
 function carried(b: BackupFile, mode: 'merge' | 'replace', stored: AnyRecord[], actions: Action[]): Pick<Action, 'saved' | 'old' | 'picked' | 'dated'> & { note: boolean } {
-  const file = knownFrom(b.actions, true), mine = knownFrom(actions, true), s = sides(b, stored, actions);
+  const s = sides(b, stored, actions), file = s.old.file.known, mine = s.old.mine.known;
   const old: NonNullable<Action['old']> = {}, picked: Record<string, number> = {}, dated: Record<string, number> = {}, here = settingsLog(actions), there = settingsLog(b.actions);
   for (const r of b.records) {
     const cur = s.here.get(r.id), one = mode === 'merge' ? restoreOne(r, s) : undefined;
-    const whole = mode === 'replace' || !cur || (one ? one.op?.op === 'put' : !cur.deleted && r.updatedAt > cur.updatedAt);
+    const whole = mode === 'replace' || !cur || (one ? one.op?.op === 'put' : fileWins(r, cur, s));
     if (r.kind === 'settings' && !r.deleted) {
       const carry = (from: Map<string, number>, mine: Map<string, number>, to: Record<string, number>) => { for (const [k, t] of from) if (whole || one?.from?.includes(k) || (one?.agreed?.includes(k) && t > (mine.get(k) ?? 0))) to[k] = t; };
       carry(there.chosen, here.chosen, picked); carry(there.dated, here.dated, dated);

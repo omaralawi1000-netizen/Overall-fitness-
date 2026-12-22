@@ -24,7 +24,7 @@ export type Op =
    * `revive` (import): a record that an Undo removed counts as absent, so importing again after an Undo brings it back;
    * one the person deleted stays deleted. The engine decides it inside the transaction, from the deleting action.
    */
-  | { op: 'put'; record: AnyRecord; when: 'absent' | 'newer' | 'always'; revive?: boolean };
+  | { op: 'put'; record: AnyRecord; when: 'absent' | 'always'; revive?: boolean };
 
 export interface Ctx { actionId: string; now: number; tz: string; source: Source }
 type Rec = Record<string, unknown> & { id: string; kind: Kind; rev: number };
@@ -190,7 +190,6 @@ export function planOps(ops: Op[], current: Map<string, Rec | undefined>, ctx: C
       for (const k of Object.keys(r)) if (r[k] === undefined) delete r[k];
       const cur = get(r.id);
       if (cur && op.when === 'absent') continue;
-      if (cur && op.when === 'newer' && (cur.deleted || !((r.updatedAt as number) > (cur.updatedAt as number)))) continue;
       // a copy keeps the stamp of the state it copies (derived.ts); a record without one gets this write's
       // an import reviving a record an Undo took back keeps the time it was first created, since Undo never puts
       // bookkeeping back; a restore writes the backup's record as it is (Codex, 3 Dec)
@@ -372,6 +371,9 @@ export function heldBack(action: Action, records: Map<string, Rec>, ctx: Ctx, si
     // a part of a workout, or an exercise, they deleted since has nowhere to come back to
     const there = (id: unknown) => { const r = next.get(id as string) ?? records.get(id as string); return !!r && !r.deleted; };
     for (const r of next.values()) if ((r.kind === 'slot' || r.kind === 'set') && !r.deleted && (records.get(r.id)?.deleted || r.slotId !== records.get(r.id)?.slotId) && !(there(r.sessionId) && (r.kind === 'slot' || there(r.slotId)))) hold.add(r.id);
+    // nor does the week go back to a routine they deleted since
+    const week = next.get('plan'), is = records.get('plan');
+    if (week && !week.deleted) for (const r of records.values()) if (r.kind === 'routine' && !there(r.id) && planUses(week, r.id) && !(is && planUses(is, r.id))) hold.add('plan');
     if (!going.size && hold.size === before) return hold;
     const need = (id: unknown) => { if (typeof id === 'string' && going.has(id)) hold.add(id); };
     for (const was of records.values()) {
