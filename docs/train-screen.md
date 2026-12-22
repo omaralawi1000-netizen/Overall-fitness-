@@ -34,8 +34,22 @@ His words on the three layouts, 14:54: "I like this actually. It's not bad", but
 - **The places:** in the beech forest the mist now deepens from the word up, and the sun only melts into the letters right beside it, so a long word stays whole
   (`joined/src/tools/shader-changes.diff`, only in Train's own copy of the shader).
 - **Scores, second round:** GPT Astra blind, both orders, against the 17:43 version: top 8.5 against 8 (slight), scrolled 8.5 against 7.5 (clear). Beside Food (9) the top still gets 8. Claude 8.7.
-  Weakest: the figures at their smallest size. Never on a phone, no motion.
+  Weakest: the figures at their smallest size (redrawn since, see below). Never on a phone, no motion.
 - **Tried and dropped:** the scroll in two calmer steps, a large calendar first. It lost to the one-screen overview in both orders (7 to 7.5 against 8.5).
+
+## The training figures (one set for Train, You, Health and the workout)
+His words, 22 Dec 20:10, on seeing them on You: "Yes, figures like train, they look good ... if they're in the app, I'm completely fine with that ... if you can maybe make it better, tweak them so they look even better, that would be excellent."
+A yes to the figures, not to the Train screen. All 21 were redrawn at 20:30; he has not judged the new ones yet.
+
+- **File:** `joined/figures.js` (and single SVGs in `joined/figures/`), 24 x 24, one filled shape in the text colour. The days (push, pull, legs, upper) reuse an exercise. Old set: `joined/older/sent-18-54/`.
+- **One person, 21 poses.** They are generated from one body with fixed proportions (`joined/src/tools/figures/`), so a new exercise is a new pose, never a separate drawing.
+- **Two strengths:** the person full, the equipment and the other wrestler at 60 %. The eye finds the person first, also at 22 px.
+- **Gaps:** a thin gap where a limb crosses equipment, none where a hand holds it. With a gap at the hand the bar fell apart into dashes.
+- **Rest** is a lounger with a parasol: without the parasol GPT read it as a bench crunch, twice.
+- **Smallest size:** 22 px. Smaller than 20 px: a dot.
+- **Checked:** GPT Astra blind, old against new in both orders: clearly the new set (small 8.5 against 7 to 7.5). Naming them at 24 px without words: 21 of 21, before 20. Claude 8.8.
+  After that only small touch-ups (thinner cables, the deadlift's knees, the parasol). Weakest: face pull and pushdown lean on their name. Never on a phone.
+- **Still to draw:** leg press, leg curl, leg extension, push-up, dip, hip thrust, calf raise, walk, swim.
 
 ## The three layouts
 Same sample data, same place, same look. Scores out of 10: Claude / GPT Astra (second round, stills only, never on a phone).

@@ -69,6 +69,12 @@ Asked whether design threads should keep using it, Omar said: "No, delete that."
 
 ## Entries
 
+### 22 Dec 2026 · The training figures: he likes them, wants them even better
+Asked if You may use Train's drawn figures, 20:10: "Yes, figures like train, they look good, but I'm just asking. I mean, if they're in the app, I'm completely fine with that. They look good.
+But if you can maybe make it better, tweak them so they look even better, that would be excellent."
+- **Reading:** a yes to drawn figures in the whole app, one set. Not a yes to the Train or You screen.
+- **Next:** all 21 redrawn as one person with real body shapes, equipment softer; old and new sent side by side 20:30 (Claude 8.8, GPT clearly for the new set, blind). Rules: `docs/train-screen.md`. His answer is open.
+
 ### 22 Dec 2026 · Train: he likes the layouts, wants more character, icons and a much better week
 On the three stills, 14:54: "it needs to be a little more unique or creative, or not that, but maybe some icons or something like that ... the little of everything, it has some useful information. Maybe that's a scroll away
 ... it's not because I don't like them. I like this actually. It's not bad. Maybe, your week is better being implemented in a better way". 14:58: "The week can look much better ... It can also have some icons, fitness icons ... in a very good way".
