@@ -308,6 +308,7 @@ function phoneReady() {
   adb('wait-for-device');
   for (let i = 0; i < 180 && sh('getprop sys.boot_completed') !== '1'; i++) sleep(1000);
   if (sh('whoami') !== 'root') { adb('root'); sleep(3000); adb('wait-for-device'); }
+  sh('settings put global hide_error_dialogs 1'); // "Pixel Launcher isn't responding" would lie over Aven; Aven's own crashes are read from the log
   sh('input keyevent KEYCODE_WAKEUP');
   sh('wm dismiss-keyguard');
 }
