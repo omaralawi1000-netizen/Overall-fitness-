@@ -519,7 +519,7 @@ function thursday() {
   step('every workout, set, meal and weigh-in of the old file is there with the same totals', () => {
     const d = file.data, sets = d.sessions.flatMap((s) => s.exercises.flatMap((x) => x.sets)).filter((x) => x.done);
     const lift = (xs) => Math.round(sum(xs));
-    // the file has a broken meal and the same meal twice on purpose: each real one counts once
+    // the file has a broken meal on purpose (no real date): it stays out
     const meals = [...new Map(d.entries.filter((x) => x.nutrients && /^\d{4}-/.test(x.date)).map((x) => [x.id, x])).values()];
     const list = (xs) => xs.map((x) => x.join(' ')).sort().join(', ');
     const was = { workouts: d.sessions.length, sets: sets.length, kg: lift(sets.map((x) => (x.weightKg ?? 0) * x.reps)), reps: sum(sets.map((x) => x.reps ?? 0)), water: sum(d.water.map((w) => w.ml)),
