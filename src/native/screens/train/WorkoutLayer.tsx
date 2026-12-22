@@ -14,13 +14,18 @@ import { GestureDetector, ScrollView, usePanGesture } from 'react-native-gesture
 import { pictureCover, pictureTouch } from '../../home/Places';
 import { scheduleOnRN } from 'react-native-worklets';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import type { LogType, Session, Slot, WorkSet } from '../../../engine/model';
+import type { Session, Slot, WorkSet } from '../../../engine/model';
 import {
-  addExercise, bestsOf, countable, exerciseInfo, exerciseName, gainOnLast, moveExercise, newBest, nextSet, performances, performancesByExercise, priorFor, removeExercise,
-  rename, setRest, setType, shownSets, suggest, summarize, swapExercise, tally, deleteSet, type ExerciseInfo, type Summary as Sum,
+  addExercise, adjustRest, changeSet, discardWorkout, doneSet, dropSet, moreSets, moveExercise, pauseWorkout, removeExercise, renameWorkout, restTime,
+  resumeWorkout, setKind, skipRest, swapExercise, undoneSet,
+} from '../../../engine/liveWorkout';
+import { finishWorkout } from '../../../engine/logWorkout';
+import {
+  bestsOf, countable, exerciseInfo, exerciseName, gainOnLast, nextSet, performances, performancesByExercise, shownSets, suggest, summarize, tally,
+  type ExerciseInfo, type Summary as Sum,
 } from '../../../engine/training';
 import { fmtNum, kgToDisplay } from '../../../engine/units';
-import { addSet, adjustRest, discardSession, elapsedMs, finishSession, pauseSession, restLeftMs, resumeSession, setsOf, skipRest, tickSet, untickSet } from '../../../engine/workout';
+import { elapsedMs, restLeftMs, setsOf } from '../../../engine/workout';
 import { nearestSnap, rubberClamp, rubberClampSlope } from '../../../motion/physics';
 import { Icon } from '../../ui/Icon';
 import { Press } from '../../ui/Press';
@@ -28,8 +33,8 @@ import { INK, WALLPAPERS } from '../../home/look';
 import { Backdrop } from '../../ui/Screen';
 import { DATA, SIZE, useBarLook, useLook, type Ink } from '../../ui/theme';
 import { provide, setMini, toast } from '../../nav';
-import { act, beginWorkout, onLayer, useNow, useTrain } from './data';
-import { canLog, ExerciseCard, onlyFor, type RowView } from './ExerciseCard';
+import { act, atTap, beginWorkout, onLayer, useNow, useTrain } from './data';
+import { ExerciseCard, type RowView } from './ExerciseCard';
 import { haptic } from '../../ui/haptics';
 import { HoldButton } from './HoldButton';
 import { Focus } from './Focus';
@@ -267,33 +272,18 @@ export function WorkoutLayer() {
   const name = (x: ExerciseInfo) => exerciseName(x, lang);
   const cardOf = (setId: string) => view?.cards.find((c) => c.sets.some((s) => s.id === setId));
 
-  const logSet = (set: WorkSet, typed: Values = {}) => {
-    if (!session || !view) return;
-    const c = cardOf(set.id);
-    if (!c) return;
-    const row = c.rows.find((r) => r.set.id === set.id)!;
-    const values = onlyFor(c.x.logType, { ...row.values, ...typed });
-    if (!canLog(c.x.logType, values)) { openPad(set); return; } // nothing to log yet: ask for the numbers
-    const now = Date.now();
-    const s0: Session = session.state === 'paused' ? { ...session, state: 'active' } : session;
-    const isBest = set.type === 'working' && !!newBest(c.x.logType, values, priorFor(d.records, session, c.slot, set));
-    const ops = [
-      ...(session.state === 'paused' ? resumeSession(session, now) : []),
-      ...tickSet({ session: s0, set, done: values, now, restSec: c.slot.restSec ?? d.restDefaultSec }),
-    ];
+  const notBest = (id: string) => setBests((b) => { const n = new Set(b); n.delete(id); return n; });
+  const logSet = (set: WorkSet, typed?: Values) => {
+    const r = doneSet(atTap(), set.id, typed);
+    if (!r.ok) { if (r.why === 'empty') openPad(set); return; } // nothing to log yet: ask for the numbers
     haptic.tap();
-    if (isBest) { setBests((b) => new Set(b).add(set.id)); setTimeout(haptic.success, 180); }
-    act('set.tick', `Ticked set ${row.label} of ${c.x.name}: ${values.reps ?? '–'} × ${values.kg ?? 0} kg`, ops);
+    if (r.best) { setBests((b) => new Set(b).add(set.id)); setTimeout(haptic.success, 180); }
+    act(r);
   };
   const tick = (set: WorkSet) => {
-    if (!session) return;
-    if (set.done) {
-      const c = cardOf(set.id);
-      setBests((b) => { const n = new Set(b); n.delete(set.id); return n; });
-      act('set.untick', `Unticked a set of ${c?.x.name ?? 'an exercise'}`, untickSet(session, set));
-      return;
-    }
-    logSet(set);
+    if (!set.done) { logSet(set); return; }
+    notBest(set.id);
+    act(undoneSet(atTap(), set.id));
   };
   const onTick = useStable(tick);
   const onMenu = useStable((set: WorkSet) => setSetMenu({ set, label: cardOf(set.id)?.rows.find((r) => r.set.id === set.id)?.label ?? '' }));
@@ -305,49 +295,37 @@ export function WorkoutLayer() {
     const prev = row.prev ? `${t(lang, 'last')} ${row.prev.kg ? `${w(row.prev.kg, unit, lang)} ${unit} × ` : ''}${row.prev.reps ?? row.prev.durationSec ?? ''}` : '';
     setPad({ set, slot: c.slot, target: { title: name(c.x), sub: [set.type === 'warmup' ? t(lang, 'warmup') : `${t(lang, 'set')} ${row.label}`, prev].filter(Boolean).join(' · '), logType: c.x.logType, values: row.values, done: !!set.done } });
   };
-  /** What the pad gives back, ready to save: added weight cleared on a bodyweight move is none (0), so last time's
-   *  weight never comes back in its place. */
-  const fromPad = (lt: LogType, v: Values): Values => (lt === 'bodyweightReps' && 'kg' in v && v.kg === undefined ? { ...v, kg: 0 } : v);
-  const padClose = (raw: Values | null) => {
+  const save = (setId: string, v: Values) => {
+    const r = changeSet(atTap(), setId, v);
+    if (r.ok && r.action.type === 'set.untick') notBest(setId);
+    act(r);
+  };
+  const padClose = (v: Values | null) => {
     const p = pad;
     setPad(null);
-    if (!p || !raw) return;
-    const v = fromPad(p.target.logType, raw);
-    const fresh = d.records.find((r) => r.id === p.set.id) as WorkSet | undefined;
-    if (!fresh) return;
-    if (fresh.done) editDone(fresh, p.target.logType, v);
-    else act('set.plan', 'Changed the numbers for a set', [{ op: 'update', id: fresh.id, set: { planned: onlyFor(p.target.logType, { ...fresh.planned, ...v }) } }]);
-  };
-  /** A logged set's new numbers. A cleared field is gone, not kept; if what is left can't be logged (no reps), the set is
-   *  not done any more and the numbers wait on it as its plan. */
-  const editDone = (set: WorkSet, lt: LogType, v: Values) => {
-    if (!session || !set.done) return;
-    const done = onlyFor(lt, { ...set.done, ...v });
-    if (canLog(lt, done)) { act('set.edit', 'Changed a logged set', [{ op: 'update', id: set.id, set: { done } }]); return; }
-    const { at: _at, rpe: _rpe, rir: _rir, entered: _en, ...plan } = done;
-    setBests((b) => { const n = new Set(b); n.delete(set.id); return n; });
-    act('set.untick', 'Cleared a logged set', [...untickSet(session, set), { op: 'update', id: set.id, set: { planned: onlyFor(lt, { ...set.planned, ...plan, ...v }) } }]);
+    if (p && v) save(p.set.id, v);
   };
   const padSave = (v: Values) => {
     const p = pad;
     setPad(null);
     const fresh = p && (d.records.find((r) => r.id === p.set.id) as WorkSet | undefined);
-    if (p && fresh?.done) editDone(fresh, p.target.logType, fromPad(p.target.logType, v));
+    if (p && fresh?.done) save(p.set.id, v);
   };
-  const padLog = (v: Values) => { const p = pad; setPad(null); if (p) logSet(p.set, fromPad(p.target.logType, v)); };
+  const padLog = (v: Values) => { const p = pad; setPad(null); if (p) logSet(p.set, v); };
 
+  const discard = () => { if (session) act(discardWorkout(atTap(), session.id), t(lang, 'thrownAway')); };
   const finish = () => {
     if (!session || !view) return;
-    const now = Date.now();
-    if (view.tl.done === 0) { act('session.discard', `Threw away ${session.name}`, discardSession(session, now), t(lang, 'thrownAway')); return; }
-    const ms = elapsedMs(session, now);
+    if (view.tl.done === 0) { discard(); return; }
     // the summary shows at once; if the save fails the workout comes back (the engine takes the change back) and so must
     // the sheet, with a note, instead of a summary of a workout that isn't saved
     // only this workout's summary goes: a late failure never clears the summary of one finished after it
     const sid = session.id;
-    act('session.finish', `Finished ${session.name}`, finishSession(session, now), undefined, () => { setFinished((f) => (f?.id === sid ? null : f)); toast(t(lang, 'notSaved')); });
+    // left open and forgotten, it ends at its last ticked set (logWorkout.ts)
+    if (!act(finishWorkout(atTap(), sid), undefined, () => { setFinished((f) => (f?.id === sid ? null : f)); toast(t(lang, 'notSaved')); })) return;
     const records = d.e?.allRecords() ?? d.records;
-    setFinished({ id: sid, name: session.name, sum: summarize(records, session.id, ms) });
+    const over = records.find((r) => r.id === sid) as Session;
+    setFinished({ id: sid, name: session.name, sum: summarize(records, sid, elapsedMs(over, Date.now())) });
     setExpanded(true);
     y.value = withSpring(0, M.layer);
   };
@@ -405,7 +383,7 @@ export function WorkoutLayer() {
                       </Text>
                     </Press>
                     {session.state === 'active' && (
-                      <Press label={t(lang, 'pause')} onPress={() => act('session.pause', `Paused ${session.name}`, pauseSession(session, Date.now()))} style={s.iconBtn}><View style={s.pause}><View style={s.pauseBar} /><View style={s.pauseBar} /></View></Press>
+                      <Press label={t(lang, 'pause')} onPress={() => act(pauseWorkout(atTap(), session.id))} style={s.iconBtn}><View style={s.pause}><View style={s.pauseBar} /><View style={s.pauseBar} /></View></Press>
                     )}
                     <HoldButton text={t(lang, 'finish')} label={t(lang, 'holdFinish')} tone="quiet" onDone={finish} />
                   </View>
@@ -419,9 +397,9 @@ export function WorkoutLayer() {
                   <Focus
                     session={session} cards={view.cards} nextId={view.next?.set.id} nextShort={view.nextShort} done={view.tl.done} total={view.tl.total} lang={lang} unit={unit}
                     onTick={onTick} onEdit={onEdit} onAll={() => setMode('list')} onAdd={() => setPicker({ mode: 'add' })}
-                    onAdjust={(sec) => act('rest.adjust', `Rest ${sec > 0 ? '+' : ''}${sec} s`, adjustRest(session, sec, Date.now()))}
-                    onSkip={() => act('rest.skip', 'Skipped the rest', skipRest(session))}
-                    onResume={() => act('session.resume', `Resumed ${session.name}`, resumeSession(session, Date.now()))}
+                    onAdjust={(sec) => act(adjustRest(atTap(), session.id, sec))}
+                    onSkip={() => act(skipRest(atTap(), session.id))}
+                    onResume={() => act(resumeWorkout(atTap(), session.id))}
                   />
                 </Animated.View>
               ) : (
@@ -435,10 +413,7 @@ export function WorkoutLayer() {
                         <ExerciseCard
                           name={name(c.x)} sub={c.sub} aim={c.aim} rows={c.rows} lt={c.x.logType} unit={unit} lang={lang}
                           onName={() => setExMenu(c.slot)} onTick={onTick} onEdit={onEdit} onMenu={onMenu}
-                          onAddSet={() => {
-                            const lastSet = c.sets.filter((x) => x.type === 'working').at(-1);
-                            act('set.add', `Added a set to ${c.x.name}`, addSet({ slot: c.slot, sets: c.sets, planned: lastSet?.done ? { kg: lastSet.done.kg, reps: lastSet.done.reps } : lastSet?.planned }));
-                          }}
+                          onAddSet={() => act(moreSets(atTap(), c.slot.id))}
                         />
                       </View>
                     ))}
@@ -446,14 +421,14 @@ export function WorkoutLayer() {
                       <Text style={s.addExText}>+ {t(lang, 'addExercise')}</Text>
                     </Press>
                     <HoldButton text={t(lang, 'discard')} label={t(lang, 'discard')} tone="stop" ms={900} style={s.discard}
-                      onDone={() => act('session.discard', `Threw away ${session.name}`, discardSession(session, Date.now()), t(lang, 'thrownAway'))} />
+                      onDone={discard} />
                   </ScrollView>
                   {(view.tl.total > 0 || !!session.rest || session.state === 'paused') && <View style={[s.barWrap, { bottom: insets.bottom + 12 }]}>
                     <RestBar
                       session={session} next={view.nextText} nextShort={view.nextShort} nextSub={view.nextSub} lang={lang}
-                      onAdjust={(sec) => act('rest.adjust', `Rest ${sec > 0 ? '+' : ''}${sec} s`, adjustRest(session, sec, Date.now()))}
-                      onSkip={() => act('rest.skip', 'Skipped the rest', skipRest(session))}
-                      onResume={() => act('session.resume', `Resumed ${session.name}`, resumeSession(session, Date.now()))}
+                      onAdjust={(sec) => act(adjustRest(atTap(), session.id, sec))}
+                      onSkip={() => act(skipRest(atTap(), session.id))}
+                      onResume={() => act(resumeWorkout(atTap(), session.id))}
                       onNext={() => setMode('focus')}
                     />
                   </View>}
@@ -467,10 +442,9 @@ export function WorkoutLayer() {
               onPick={(id) => {
                 const p = picker;
                 setPicker(null);
-                const x = exerciseInfo(id, d.records);
-                if (p?.mode === 'swap' && p.slot) act('exercise.swap', `Swapped to ${x.name}`, swapExercise({ session, records: d.records, slot: p.slot, exerciseId: id }), t(lang, 'swapped', { x: name(x) }));
+                if (p?.mode === 'swap' && p.slot) act(swapExercise(atTap(), p.slot.id, id), t(lang, 'swapped', { x: name(exerciseInfo(id, d.records)) }));
                 else {
-                  act('exercise.add', `Added ${x.name}`, addExercise({ session, records: d.records, exerciseId: id, restSec: d.restDefaultSec }));
+                  act(addExercise(atTap(), session.id, id));
                   setTimeout(() => scroll.current?.scrollToEnd({ animated: true }), 350);
                 }
               }}
@@ -480,17 +454,17 @@ export function WorkoutLayer() {
               sub={exBests && exBests.kg ? `${lang === 'da' ? 'Tungeste' : 'Heaviest'} ${w(exBests.kg, unit, lang)} ${unit} · e1RM ${w(Math.round(exBests.e1rm * 2) / 2, unit, lang)} ${unit}` : exCard?.sub}
               choices={exCard ? [
                 { label: t(lang, 'swap'), onPress: () => { setExMenu(null); setPicker({ mode: 'swap', slot: exCard.slot }); } },
-                { label: t(lang, 'moveUp'), off: view.cards[0]?.slot.id === exCard.slot.id, onPress: () => { setExMenu(null); act('exercise.move', `Moved ${exCard.x.name} up`, moveExercise({ session, records: d.records, slot: exCard.slot, by: -1 })); } },
-                { label: t(lang, 'moveDown'), off: view.cards.at(-1)?.slot.id === exCard.slot.id, onPress: () => { setExMenu(null); act('exercise.move', `Moved ${exCard.x.name} down`, moveExercise({ session, records: d.records, slot: exCard.slot, by: 1 })); } },
-                { label: t(lang, 'remove'), tone: 'stop', onPress: () => { setExMenu(null); act('exercise.remove', `Removed ${exCard.x.name}`, removeExercise({ session, records: d.records, slot: exCard.slot }), t(lang, 'removed', { x: name(exCard.x) })); } },
+                { label: t(lang, 'moveUp'), off: view.cards[0]?.slot.id === exCard.slot.id, onPress: () => { setExMenu(null); act(moveExercise(atTap(), exCard.slot.id, -1)); } },
+                { label: t(lang, 'moveDown'), off: view.cards.at(-1)?.slot.id === exCard.slot.id, onPress: () => { setExMenu(null); act(moveExercise(atTap(), exCard.slot.id, 1)); } },
+                { label: t(lang, 'remove'), tone: 'stop', onPress: () => { setExMenu(null); act(removeExercise(atTap(), exCard.slot.id), t(lang, 'removed', { x: name(exCard.x) })); } },
               ] : []}
             >
               {exCard && (
                 <View style={s.restRow}>
                   <Text style={s.restLabel}>{t(lang, 'restTime')}</Text>
-                  <Press label="−15" onPress={() => act('slot.rest', 'Rest time', setRest(exCard.slot, Math.max(0, (exCard.slot.restSec ?? d.restDefaultSec) - 15)))} style={s.restBtn}><Text style={s.restBtnText}>−</Text></Press>
+                  <Press label="−15" onPress={() => act(restTime(atTap(), exCard.slot.id, -15))} style={s.restBtn}><Text style={s.restBtnText}>−</Text></Press>
                   <Text style={[s.restVal, NUM]}>{clock((exCard.slot.restSec ?? d.restDefaultSec) * 1000)}</Text>
-                  <Press label="+15" onPress={() => act('slot.rest', 'Rest time', setRest(exCard.slot, (exCard.slot.restSec ?? d.restDefaultSec) + 15))} style={s.restBtn}><Text style={s.restBtnText}>+</Text></Press>
+                  <Press label="+15" onPress={() => act(restTime(atTap(), exCard.slot.id, 15))} style={s.restBtn}><Text style={s.restBtnText}>+</Text></Press>
                 </View>
               )}
             </Menu>
@@ -498,15 +472,15 @@ export function WorkoutLayer() {
               open={!!setMenu} title={setMenu ? (setMenu.set.type === 'warmup' ? t(lang, 'warmup') : `${t(lang, 'set')} ${setMenu.label}`) : ''} onClose={() => setSetMenu(null)}
               choices={setMenu ? [
                 setMenu.set.type === 'warmup'
-                  ? { label: t(lang, 'makeWork'), onPress: () => { setSetMenu(null); act('set.type', 'Made it a working set', setType(setMenu.set, 'working')); } }
-                  : { label: t(lang, 'makeWarm'), onPress: () => { setSetMenu(null); act('set.type', 'Made it a warm-up', setType(setMenu.set, 'warmup')); } },
-                { label: t(lang, 'deleteSet'), tone: 'stop', onPress: () => { setSetMenu(null); act('set.delete', 'Deleted a set', deleteSet(session, setMenu.set), t(lang, 'deleted')); } },
+                  ? { label: t(lang, 'makeWork'), onPress: () => { setSetMenu(null); act(setKind(atTap(), setMenu.set.id, 'working')); } }
+                  : { label: t(lang, 'makeWarm'), onPress: () => { setSetMenu(null); act(setKind(atTap(), setMenu.set.id, 'warmup')); } },
+                { label: t(lang, 'deleteSet'), tone: 'stop', onPress: () => { setSetMenu(null); act(dropSet(atTap(), setMenu.set.id), t(lang, 'deleted')); } },
               ] : []}
             />
             <Menu open={naming !== null} title={lang === 'da' ? 'Navn' : 'Name'} onClose={() => setNaming(null)}
-              choices={[{ label: t(lang, 'save'), onPress: () => { const n = naming ?? ''; setNaming(null); act('session.rename', 'Renamed the workout', rename(session, n)); } }]}>
+              choices={[{ label: t(lang, 'save'), onPress: () => { const n = naming ?? ''; setNaming(null); act(renameWorkout(atTap(), session.id, n)); } }]}>
               <TextInput value={naming ?? ''} onChangeText={setNaming} style={s.nameInput} autoFocus selectTextOnFocus returnKeyType="done"
-                onSubmitEditing={() => { const n = naming ?? ''; setNaming(null); act('session.rename', 'Renamed the workout', rename(session, n)); }} />
+                onSubmitEditing={() => { const n = naming ?? ''; setNaming(null); act(renameWorkout(atTap(), session.id, n)); }} />
             </Menu>
           </Animated.View>
         ) : null}

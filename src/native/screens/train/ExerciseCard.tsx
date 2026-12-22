@@ -6,6 +6,7 @@ import { memo, useEffect } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import Animated, { FadeIn, FadeOut, LinearTransition, interpolateColor, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import type { LogType, SetDone, WorkSet } from '../../../engine/model';
+import { canLog } from '../../../engine/training';
 import { fmtNum, kgToDisplay, type WeightUnit } from '../../../engine/units';
 import { Press } from '../../ui/Press';
 import { Check } from './Check';

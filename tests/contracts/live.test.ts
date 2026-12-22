@@ -1,4 +1,3 @@
-import type { IDBFactory } from 'fake-indexeddb';
 import { afterEach, describe, expect, it } from 'vitest';
 import { nextSet as coreNext, readLine, ReferenceCore, type CoreAnswer, type JournalLine } from '../../src/contracts/journal';
 import { handover, liveSync, openWorkout, same, type CorePort } from '../../src/contracts/live';
