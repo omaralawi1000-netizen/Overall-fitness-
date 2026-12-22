@@ -312,16 +312,34 @@ const crashes = () => [
   ...adb('logcat', '-b', 'crash', '-d').split('\n').filter((l) => l.includes(PKG)),
   ...adb('logcat', '-b', 'events', '-d').split('\n').filter((l) => l.includes('am_anr') && l.includes(PKG)),
 ].slice(0, 5);
-/** What is drawn on the screen: the texts the app shows, and a picture of it kept with the results. */
+/** Does the picture show something in this box? A word stands out from what is behind it; a blank screen is one colour. */
+function standsOut(raw, [x1, y1, x2, y2]) {
+  const w = raw.readUInt32LE(0);
+  let lo = 255, hi = 0;
+  for (let y = y1; y < Math.min(y2, raw.readUInt32LE(4)); y += 2) for (let x = x1; x < Math.min(x2, w); x += 2) {
+    const g = raw[16 + (y * w + x) * 4 + 1];
+    if (g < lo) lo = g;
+    if (g > hi) hi = g;
+  }
+  return hi - lo > 60;
+}
+/** The app's words that can really be seen, and a picture of it kept with the results. Android lists the words before they
+ *  are drawn (behind the opening screen), so each one is looked up in the picture; waits up to 30 s for the first. */
 function look(name) {
-  const png = spawnSync(ADB, ['-s', serial, 'exec-out', 'screencap -p'], { maxBuffer: 64 << 20 }).stdout;
-  writeFileSync(join(RUN, `${name}.png`), png);
-  if (png.length < 10_000) return []; // no picture: the screen itself is broken
-  sh('rm -f /sdcard/aven-ui.xml');
-  sh('uiautomator dump /sdcard/aven-ui.xml');
-  const xml = sh('cat /sdcard/aven-ui.xml 2>/dev/null');
-  return [...xml.matchAll(/<node [^>]*>/g)].map((m) => m[0]).filter((x) => x.includes(`package="${PKG}"`))
-    .flatMap((x) => [x.match(/ text="([^"]+)"/)?.[1], x.match(/ content-desc="([^"]+)"/)?.[1]]).filter(Boolean);
+  const cap = (cmd) => spawnSync(ADB, ['-s', serial, 'exec-out', cmd], { maxBuffer: 64 << 20 }).stdout;
+  let seen = [];
+  for (let i = 0; i < 15 && !seen.length; i++) {
+    if (i) sleep(2000);
+    sh('rm -f /sdcard/aven-ui.xml');
+    sh('uiautomator dump /sdcard/aven-ui.xml');
+    const nodes = [...sh('cat /sdcard/aven-ui.xml 2>/dev/null').matchAll(/<node [^>]*>/g)].map((m) => m[0]).filter((x) => x.includes(`package="${PKG}"`));
+    const raw = cap('screencap');
+    if (raw.length < 1_000_000) continue; // no picture: the screen itself is broken
+    seen = nodes.map((x) => ({ text: x.match(/ text="([^"]+)"/)?.[1], box: x.match(/ bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/)?.slice(1).map(Number) }))
+      .filter((n) => n.text && n.box && standsOut(raw, n.box)).map((n) => n.text);
+  }
+  writeFileSync(join(RUN, `${name}.png`), cap('screencap -p'));
+  return seen;
 }
 function start() {
   const made = join(DATA, 'made-up-aven2.json');
