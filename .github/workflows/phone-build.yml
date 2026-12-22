@@ -107,9 +107,13 @@ jobs:
           nohup emulator -avd aven -port 5554 -no-window -no-audio -no-boot-anim -no-snapshot -no-metrics -wipe-data \
             -gpu "$1" -memory 4096 -cores 4 > "$log" 2>&1 &
           timeout 420 adb -s emulator-5554 wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done' || { tail -50 "$log"; exit 1; }
-          nohup adb -s emulator-5554 logcat -v time > "$RUNNER_TEMP/phone-$((n + 1))-$1.log" 2>&1 &
+          # the phone's log ends when a test empties it or the phone restarts, so it is picked up again until the next phone
+          echo $((n + 1)) > "$RUNNER_TEMP/phone-now"
+          nohup bash -c 'while [ "$(cat "$RUNNER_TEMP/phone-now")" = "$0" ]; do adb -s emulator-5554 logcat -v time -T 1; sleep 1; done' $((n + 1)) \
+            > "$RUNNER_TEMP/phone-$((n + 1))-$1.log" 2>&1 &
           EOF
-          bash "$RUNNER_TEMP/boot.sh" swiftshader
+          # swangle, not swiftshader: opening the Coach (live blur) kills an emulator on swiftshader, five runs out of five (22 Dec)
+          bash "$RUNNER_TEMP/boot.sh" swangle
       - name: Start-up test
         run: node tools/native-app/data-proof.mjs emulator-5554 start "$RUNNER_TEMP/aven-test.apk"
       - name: Done from the lock screen (S1a)
@@ -118,12 +122,11 @@ jobs:
           adb -s emulator-5554 uninstall dev.aven2.test || true
           adb -s emulator-5554 install "$RUNNER_TEMP/aven-test.apk"
           node tools/native-app/core-proof.mjs emulator-5554 s1a || { adb -s emulator-5554 logcat -b crash -d | tail -40; exit 1; }
-      # The emulator itself can die (22 Dec: every time the day got past the old data, whatever was tapped with or without
-      # flight mode). That says nothing about the app, so then the day starts again on a fresh one with other graphics.
+      # The emulator itself can die (exit code 3). That says nothing about the app, so then the day starts again on a fresh one.
       - name: One ordinary Thursday, tapped through the real screens
         if: success() || failure()
         run: |
-          for gpu in swiftshader swangle lavapipe; do
+          for gpu in swangle lavapipe swangle; do
             echo "== the emulator's graphics: $gpu"
             bash "$RUNNER_TEMP/boot.sh" $gpu || continue
             code=0; node tools/native-app/data-proof.mjs emulator-5554 thursday "$RUNNER_TEMP/aven-test.apk" "$RUNNER_TEMP/aven-newer.apk" || code=$?

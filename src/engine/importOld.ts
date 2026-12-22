@@ -19,7 +19,7 @@ import { dayKeyAt, isDayKey, wallClock } from './time';
 import { deepEqual, newId } from './util';
 import { summarise, countKinds } from './backup';
 import { capped, nameList, nameRecord, partList } from './import-words';
-import { ACT, activityKey, asOldSaid, comparedTo, dayName, deletedBy, knownFrom, mergeOld, newestIn, noted, planned, sameContent, settingsLog, sportOf, type Fields, type MergeContext, type SavedAt } from './mergeOld';
+import { ACT, activityKey, asOldSaid, blankPlan, comparedTo, dayName, deletedBy, knownFrom, mergeOld, newestIn, noted, planned, sameContent, settingsApart, settingsLog, sportOf, type Fields, type MergeContext, type SavedAt } from './mergeOld';
 import { dayMoves } from './settings';
 import { exerciseInfo } from './training';
 
@@ -545,7 +545,7 @@ function decide(stored: AnyRecord[], actions: Action[], m: Mapped, o: { revive: 
 
   const added: AnyRecord[] = [], updates: { r: AnyRecord; set: Fields }[] = [], removed = new Map<string, AnyRecord>();
   const old: Record<string, Fields> = {};
-  const took: string[] = [], details = new Map<string, string>(), kept: string[] = [], changed: AnyRecord[] = [], clashed: AnyRecord[] = [], stay: AnyRecord[] = [];
+  const took: string[] = [], details = new Map<string, string>(), kept: string[] = [], apart: string[] = [], changed: AnyRecord[] = [], clashed: AnyRecord[] = [], stay: AnyRecord[] = [];
   let already = 0, deletedHere = 0;
   /** these say what changed in them themselves, a line each */
   const single = (r: AnyRecord) => r.kind === 'settings' || r.kind === 'plan' || r.kind === 'routine';
@@ -595,7 +595,16 @@ function decide(stored: AnyRecord[], actions: Action[], m: Mapped, o: { revive: 
     }
     // the same one under a new id: known by its Health Connect id from now on, also once its times are corrected here
     if (!addOnly && mine.kind === 'activity' && r.kind === 'activity' && !own.has(r.id) && r.hcId && !mine.hcId && mine.source === 'import') updates.push({ r: mine, set: { hcId: r.hcId } });
-    if (addOnly || m.doubt.has(r.id) || (r.kind === 'activity' && !own.has(r.id))) { already++; if (reset && !m.doubt.has(r.id)) remember(r); continue; }
+    if (addOnly || m.doubt.has(r.id) || (r.kind === 'activity' && !own.has(r.id))) {
+      already++;
+      if (!reset || m.doubt.has(r.id)) continue;
+      // targets, week and routines that differ there are named: old Aven's may be the ones they go by
+      if (single(r) && !sameContent(r.kind, mine, r) && !sameContent(r.kind, known.base(mine) ?? {}, r) && !(r.kind === 'plan' && blankPlan(r, []))) {
+        if (mine.kind === 'settings' && r.kind === 'settings') apart.unshift(...settingsApart(mine, r, c));
+        else apart.push(r.kind === 'plan' ? 'your week' : nameRecord(mine, names));
+      }
+      remember(r); continue;
+    }
     const x = mergeOld(known.base(mine), mine, r, c), not = wrong(mine, x.set);
     if (not) { delete x.set[not]; x.clash = true; }
     // a set they added goes with its workout to another day
@@ -689,6 +698,7 @@ function decide(stored: AnyRecord[], actions: Action[], m: Mapped, o: { revive: 
   const said = [
     ...(older ? [`${age === 'older' ? 'This file is older than the one you brought in last.' : 'This file doesn\'t say when it was saved, or was saved around the same time as the one you brought in last, so Aven can\'t tell which is newer.'} It only adds what is missing here and changes nothing.`] : []),
     ...(reset ? ['Old Aven looks like it started over: most of what came from it before is gone there. Everything here stays, and only new things come in.'] : []),
+    ...(apart.length ? [`Different in old Aven now, but kept as it is here: ${capped(apart, 8).join(', ')}.`] : []),
     ...(fresh.length ? [`New: ${fresh.join(', ')}.`] : []),
     ...(back.length ? [`Deleted here, but back because a workout or routine that comes in uses it: ${listed(back)}`] : []),
     ...capped(took, 12).map((t) => `Changed: ${t}`), ...(changed.length ? [`Changed: ${nameList(changed, names, details)}`] : []),

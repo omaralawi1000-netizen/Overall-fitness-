@@ -285,7 +285,7 @@ new id. Seen on stock Android only; OxygenOS and One UI have their own lock scre
 **One ordinary Thursday** (`data-proof.mjs <emulator> thursday <test-build.apk> <the same, one version up>`): one day of
 his, tapped and typed on the real screens, with made-up data and the phone's clock set to Thursday 3 December. Old Aven's
 file in through the phone's own file picker; breakfast and a corrected water typed to the Coach with Aven's internet taken away
-(not flight mode: GitHub's emulator went away at that step, so real flight mode is only tried on the phone); the
+(Android's own firewall, not flight mode, so real flight mode is only tried on the phone); the
 planned workout, with one rest spent on a locked phone; a newer version installed in the middle of it; dinner typed and
 the salmon corrected; the phone restarted. Then the whole of the app's data is read and compared: the old data unmoved,
 each food, set and glass there once with the right number, and the pages showing the same sums. At the end every plain
@@ -304,8 +304,9 @@ real signing key here. GitHub's standard machines are free and unlimited for pub
 in the repo, so this build shows the stand-in sky). Expo's version check is skipped (`--as-built`): it compares with
 Expo's list of the day, which would turn an untouched branch red; the PC build still runs it.
 
-**When the emulator itself dies** (it did in four runs on 22 Dec, soon after the old data came in, and flight mode was not the
-cause): the Thursday then starts again on a fresh one with the next graphics setting. The results keep each emulator's log
+**When the emulator itself dies:** it did in five runs on 22 Dec, each time the moment the Coach opened. The emulator's
+`swiftshader` graphics can't draw live blur; on `swangle` the whole day held, so every step now uses `swangle`. Not the app,
+not flight mode, not memory. If one dies anyway (exit code 3), the Thursday starts again on a fresh one. The results keep each emulator's log
 (`emulator-*.log`), the phone's own log (`phone-*.log.txt`) and the time of every tap.
 
 **Why not Android 17, his S26's version:** its emulator images (37.0 and 37.2) crash their own screen system whenever the

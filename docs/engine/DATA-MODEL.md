@@ -328,9 +328,12 @@ three versions: what old Aven said at the last import, what is here now, and wha
 - A new week from old Aven keeps the old one for the days before today (`week.ts` `importedWeek`). A plan day isn't pointed at
   a routine that was deleted here.
 - **An older file than the last one** only adds what isn't here (`addsOnly`). When it can't be told which is newer, it is treated the same way and said.
+  What such a file added is noted as gone from old Aven, so the next new file neither deletes it nor looks like old Aven started over
+  (his phone's order: the small 3 Dec file, the big 2 Nov one, then a fresh one).
 - **Never read as deleted**: a list that is missing or damaged, a damaged or still running workout, and the
   Coach's memory once old Aven's list has been full (it then drops its oldest itself). More than 5 and over 20% of a list
-  gone at once is kept, and said. More than half of everything gone means old Aven was set up from new: only new things come in, and that is said once.
+  gone at once is kept, and said. More than half of everything gone means old Aven was set up from new: only new things come in, and that is said once,
+  with one line naming the settings, week and routines that differ there. A setting changed there after that is said again, not taken: whose it is can't be told.
 - **Today's steps**: a health day's numbers follow the later file, so the half day of an earlier export is filled up.
 - **Power lost halfway**: it is one transaction, so nothing is written, and the same file can be brought in again.
 - The report (`said`) and the write come from the same function; the write runs it again inside its transaction, so a change
@@ -343,5 +346,5 @@ three versions: what old Aven said at the last import, what is here now, and wha
   first came in may be filled by it (said, and Undo takes it back). Once old Aven's memory list has been full (60 cards), an import
   never deletes a card here.
 - Tests: `tests/engine/reimport.test.ts` and `reimport-edges.test.ts` (each row above, imports from before this, new phones, power loss, random histories
-  in both apps), also on SQLite. Not yet tried on Omar's real files: `tests/engine/real-old-files.test.ts` does
-  that on the PC where they are, and prints counts only.
+  in both apps), also on SQLite. `tests/engine/real-old-files.test.ts` reads Omar's real files on the PC where
+  they are, and prints counts only: 2 Nov then 3 Dec went in whole on 22 Dec, with nothing damaged and Undo exact.
