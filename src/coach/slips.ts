@@ -11,6 +11,7 @@
 import { INJURY_CUE, LOOKUP, RISK } from './route';
 import { aboutFood, asksFor, numbersIn, saysNotTo } from './untrusted';
 import type { ModelReply } from './coach';
+import { sentencesOf } from './language';
 import { overBudget, type WeekBudget } from './week';
 import { parseFood } from '../engine/parse/food';
 
@@ -305,7 +306,7 @@ export function askAmountFirst(reply: ModelReply, personText: string, justAsked:
     // only a question about the food that was asked about goes; "How much pain during squats?" stays (Codex, PR #148)
     const names = askedFoods.flatMap((f) => f.toLowerCase().split(/[^\p{L}]+/u)).filter((w) => w.length >= 3 && !/^(with|med|and|og|the|for)$/u.test(w));
     const namesFood = (x: string) => names.some((w) => x.toLowerCase().includes(w));
-    const kept = reply.say.split(/(?<=[.!?])\s+|\n+/u).filter((x) => x.trim() && !(/\?\s*$/u.test(x) && (aboutFood(x) || namesFood(x)))).join(' ').trim();
+    const kept = sentencesOf(reply.say).filter((x) => !(/\?\s*$/u.test(x) && (aboutFood(x) || namesFood(x)))).join(' ').trim();
     if (kept && kept !== reply.say) reply = { ...reply, say: kept };
   }
   if (!all.length || answered || quantified || !asksFor('log_food', personText)) return { reply, asked: false };
@@ -320,7 +321,7 @@ export function askAmountFirst(reply: ModelReply, personText: string, justAsked:
   // log go, since they claim a log and a figure that never happened (Codex, PR #147)
   // the amount is then the one question, and a bare "That's an estimate." about the log that didn't happen goes too (1 Dec:
   // "That's an estimate. Is that everything you've eaten today? Roughly how much pasta…" was two questions and a stray line)
-  const rest = reply.say.split(/(?<=[.!?])\s+|\n+/u).filter((x) => x.trim() && !LOGGED.test(x) && !/\?\s*$/u.test(x) && !/^(that'?s|it'?s|this is|det er) (just |only |a rough |bare |kun )?(an? )?(estimate|guess|skøn|et skøn|et gæt)\b/iu.test(x.trim())).join(' ').trim();
+  const rest = sentencesOf(reply.say).filter((x) => !LOGGED.test(x) && !/\?\s*$/u.test(x) && !/^(that'?s|it'?s|this is|det er) (just |only |a rough |bare |kun )?(an? )?(estimate|guess|skøn|et skøn|et gæt)\b/iu.test(x.trim())).join(' ').trim();
   const say = rest ? `${rest}\n\n${ask}` : ask;
   return { reply: { ...reply, say, actions: reply.actions.filter((a) => !unsure(a)) }, asked: true, foods: names };
 }

@@ -20,7 +20,7 @@ import { accepts, unbackedClaims, cardsFor, coachRequest, finishTurn, moreReques
 import { buildFacts, sheetNumbers, withheldNumbers, type FactSheet } from './facts';
 import { HURT, route, type Tier } from './route';
 import { weekBudget } from './week';
-import { turnLanguage, type CoachLanguage } from './language';
+import { sentencesOf, turnLanguage, type CoachLanguage } from './language';
 import { understand } from '../engine/parse';
 import { correctionReply, justLogged, moreOf } from './corrections';
 import { askLogDate, logDate } from './log-date';
@@ -328,11 +328,6 @@ function searchNote(asked: boolean, firstPass: boolean, today: string): string {
 }
 /** his words ask about research, studies or evidence: the code's first pass is the deep one */
 const DEEP_ASK = /(?<![\p{L}])(?:research\w*|stud(?:y|ies)|evidence|meta-?analys\w*|forskning\w*|studie\w*|evidens|undersøgelse\w*)(?![\p{L}])/iu;
-/** sentences, the last one only when it is finished */
-const sentences = (text: string, finished: boolean): string[] => {
-  const parts = text.split(/(?<=[.!?…])\s+|\n+/u).filter((x) => x.trim());
-  return finished || /[.!?…]\s*$/u.test(text) ? parts : parts.slice(0, -1);
-};
 /** an answer without the sentences that hold a figure no passage backs (plan §4 step 3), and a plain line saying so */
 function withoutUnbacked(say: string, bad: number[], lang: 'en' | 'da'): string {
   if (!bad.length) return say;
@@ -341,7 +336,7 @@ function withoutUnbacked(say: string, bad: number[], lang: 'en' | 'da'): string 
   const parts = say.split(/(\n+)/u);
   let kept = '';
   for (let i = 0; i < parts.length; i += 2) {
-    const line = parts[i].split(/(?<=[.!?…])[ \t]+/u).filter((x) => !has(x)).join(' ').trim();
+    const line = sentencesOf(parts[i]).filter((x) => !has(x)).join(' ').trim();
     if (line) kept += (kept ? parts[i - 1] ?? '\n' : '') + line;
   }
   const note = lang === 'da' ? 'Et tal kunne jeg ikke bekræfte i kilderne, så det er udeladt.' : "I couldn't confirm one figure in the sources, so I left it out.";
@@ -520,7 +515,7 @@ export async function send(e: Engine, talk: Talk, text: string, o: SendOptions):
     // a follow-up with kept sources holds a figure the kept sources don't back until the answer ends, even before a [n]
     // comes: a later "See [1]." would reject it, and it must never have shown (Codex round 82)
     const ev = withDb(web?.searches ? [...retained, ...web.passages] : retained.length ? retained : undefined);
-    const shown = sentences(s, false).filter((x) => !quotesWithheld(x, unquotable) && !unbackedClaims(x, []).length && (!ev || !unsupportedNumbers(x, { passages: ev, said: text, sheet: nums }).length));
+    const shown = sentencesOf(s, false).filter((x) => !quotesWithheld(x, unquotable) && !unbackedClaims(x, []).length && (!ev || !unsupportedNumbers(x, { passages: ev, said: text, sheet: nums }).length));
     if (shown.length) o.onSay!(cites ? renumberCites(shown.join(' '), has, keepNums()).text : shown.join(' '));
   });
   const tools: TurnTools = { ...(o.signal ? { signal: o.signal } : {}), ...(onSay ? { onSay } : {}), ...(web ? { search: { note: searchNote(asked, !!first, sheet.now.day), run: runSearch, left: () => web.searches < SEARCH_LIMITS.searches && requests < coachAllowed && usd < SEARCH_LIMITS.usd && (searchFrom === undefined || timeLeft() > 0) } } : {}) };
@@ -685,7 +680,7 @@ export async function more(talk: Talk, last: Answer, o: Pick<SendOptions, 'ask' 
   };
   const changed = o.lang === 'da' ? 'Ændringen er fortrudt eller erstattet. Spørg igen ud fra din aktuelle log.' : 'That change was undone or replaced. Ask again using your current log.';
   const wordsOnly = (reply: ModelReply) => {
-    const advice = reply.say.split(/(?<=[.!?])\s+|\n+/u).filter((part) => !unbackedClaims(part, []).length).join(' ');
+    const advice = sentencesOf(reply.say).filter((part) => !unbackedClaims(part, []).length).join(' ');
     const verifiedTargets = last.shown.did.flatMap(d => d.proposal.name === 'set_target' ? [{ id: 'target.' + d.proposal.key, value: d.proposal.value }] : []);
     const grounded = groundTargetStatements(advice, [...last.sheet.person.targets, ...verifiedTargets], [], '', o.lang);
     return { ...reply, actions: [], say: grounded || (o.lang === 'da' ? 'Jeg har ikke lavet flere ændringer.' : 'I haven’t made any further changes.') };

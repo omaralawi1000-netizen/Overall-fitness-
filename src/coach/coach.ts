@@ -22,6 +22,7 @@ import { deepEqual, newId } from '../engine/util';
 import { budgetNote, weekBudget } from './week';
 import { invitesQuietTopics } from './check-in';
 import type { OpenPick } from './local-log';
+import { sentencesOf } from './language';
 
 /** the charts the app can draw from the fact sheet; the model picks one by name, never writes chart code (rule 3) */
 export const CHARTS = ['weight-trend', 'kcal-days', 'protein-days', 'sessions-weeks', 'lift-progress'] as const;
@@ -293,18 +294,16 @@ export function unbackedClaims(say: string, did: Proposal['name'][]): string[] {
   return CLAIMS.filter(([re, kinds]) => re.test(say.replace(/\b(also|additionally|også)\s+/giu, '')) && !kinds.some((k) => did.includes(k))).map(([re]) => say.replace(/\b(also|additionally|også)\s+/giu, '').match(re)![0].trim());
 }
 
-/** between two sentences on a line; "ca. 480 kcal" is one */
-const NEXT_SENTENCE = /(?<=[.!?…])(?<!(?<!\p{L})(?:ca|dvs|f\.eks|bl\.a|approx|e\.g|i\.e|vs)\.)[ \t]+/iu;
 /** the answer without its sentences that claim a change nothing backs; paragraphs are cut apart first, so a claim in its own
  * paragraph never takes the backed text above it along (Codex round 49) */
 const withoutClaims = (say: string, did: Proposal['name'][]): string =>
-  say.split(/\n+/).map((line) => line.split(NEXT_SENTENCE).filter((x) => !unbackedClaims(x, did).length && !unbackedClaims(`. ${x}`, did).length).join(' ').trim())
+  say.split(/\n+/).map((line) => sentencesOf(line).filter((x) => !unbackedClaims(x, did).length && !unbackedClaims(`. ${x}`, did).length).join(' ').trim())
     .filter(Boolean).join('\n\n').trim();
 
 /** a total counted as if the change had happened: "Så er det 4: ca. 400 kcal", "You have 2,200 kcal left", "That brings you to 750 ml" */
 const TALLY = /(?<!\p{L})(?:total|left|remaining|brings|makes|altogether|in all|so far|now|you(?:['’]re| are) at|tilbage|i alt|samlet|så er det|det giver|giver det|nu|hidtil|indtil nu|du er på)(?!\p{L})/iu;
 const withoutTally = (say: string): string =>
-  say.split(/\n+/).map((line) => line.split(NEXT_SENTENCE).filter((x) => !(TALLY.test(x) && /\d/u.test(x))).join(' ').trim()).filter(Boolean).join('\n\n');
+  say.split(/\n+/).map((line) => sentencesOf(line).filter((x) => !(TALLY.test(x) && /\d/u.test(x))).join(' ').trim()).filter(Boolean).join('\n\n');
 
 /**
  * The unit of a correction whose whole message is the amount ("it was 150 g", "actually 300 ml", "nej, 2 dl"). Only then:
@@ -412,7 +411,7 @@ const TAP_ASK = /^(?:just |then |so )?(?:tap|press|hit|use|tryk(?: på)?|brug)\b
  *  the Coach's own "Tap Apply to log it." (13 Dec preview runs) */
 export const withoutOfferLine = (text: string) =>
   Object.values(OFFER_LINES).flatMap((l) => [l.one, l.rest]).reduce((t, l) => t.replace(` ${l}`, '').replace(l, ''), text)
-    .split(/\n/).map((line) => line.split(/(?<=[.!?])[ \t]+/u).filter((x) => !TAP_ASK.test(x.trim())).join(' ')).join('\n').trim();
+    .split(/\n/).map((line) => sentencesOf(line).filter((x) => !TAP_ASK.test(x.trim())).join(' ')).join('\n').trim();
 
 /**
  * Turn a model's reply into what the person sees. Code decides:
@@ -593,7 +592,7 @@ export async function finishTurn(e: Engine, reply: ModelReply, ctx: { requestRec
   let text = reply.say;
   const completed = did.map((d) => d.name);
   const da = ctx.lang === 'da';
-  const sentences = text.split(/(?<=[.!?])\s+|\n+/u);
+  const sentences = sentencesOf(text);
   const personalClaim = sentences.some((part) => /^(?:I\b|jeg har\b|har jeg\b)/iu.test(part.trim()) && unbackedClaims(part, completed).length);
   if (failed.length) text = couldNot(failed, did.length > 0, ctx.lang);
   else if (waiting || unbackedClaims(text, completed).length && (personalClaim || dropped || offers.length || accepts(ctx.personText) ||
