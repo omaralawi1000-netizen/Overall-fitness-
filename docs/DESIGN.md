@@ -6,8 +6,10 @@ can do that, but fucking good work." It is the first home look he loves. So: kee
 What he saw is a sketch in a browser; it goes into the app only after his yes to a build on his phone.
 - The page: https://claude.ai/artifact/RJukdxnd4ptUntokHuyULk. The exact version, frozen, with its source:
   `aven2/home-rises-LOVED-2026-12-22/` in the shared folder (never change it).
-- A better version waits for his verdict (22 Dec 02:24, `taste-log.md`): https://claude.ai/artifact/MoHKox8eXubaBXmPLxoMRu.
-  Until he says yes, section 0 describes the loved version only.
+- Two better versions wait for his verdict (`taste-log.md`): "Aven home 2" (22 Dec 02:24)
+  https://claude.ai/artifact/MoHKox8eXubaBXmPLxoMRu and "Aven home 3" (22 Dec evening, the newest and lightest)
+  https://claude.ai/artifact/UxKk3FwtP9wptt5LYbQPsr. Until he says yes, sections 0.1 to 0.9 describe the loved version
+  only; what version 3 adds stands in 0.11 (0.10 is the familiar layout for the other screens, on another branch).
 - **Section 0 is the look he loved, with the values read out of its code. Where an older section says something else,
   section 0 wins** (sections 1 to 14 come from the December plan and were never approved as a look; their logic for
   which story shows, section 9.3, still holds).
@@ -148,6 +150,26 @@ step aside from the number and its label.
   rim bright enough to pull the eye from the one big thing. Nothing in a box that isn't tappable. Every number adds up
   through the whole day, also after midnight.
 - Open on his phone: smoothness at 120 Hz, banding in the night sky, touch feel. It has only been seen in a browser.
+
+### 0.11 What "Aven home 3" adds (Claude's and the judges' picks, NOT his yet)
+At rest it is the same screen. Values: `aven2/home-rises-max-2026-12-22/` (`src/`, `new/remake*.py`).
+- **Earlier numbers on request.** Tap the big number, or pull the water down: the last three rise out of it, each with
+  its date on top. A number never changes into another measure when he asks about it.
+- **The weight travels.** After Finish the weight he lifted stays in the sky while clouds close and the next place opens.
+- **All 13 places, one placement each** (0.7), checked at five times of day and in fog, rain, storm and snow.
+- **Weather is real, and the number survives it.** An evening sky held back behind words gets a deeper colour, never
+  grey. Fog lies thick at the horizon and thin near him, and dims stars and moon. No cloud may stand in the number's own
+  patch of sky. Rain and snow fall in front of the land and behind the digits.
+- **The moon keeps its real phase and hour** and steps aside from the number and its label like the sun does. A moon that
+  isn't up isn't drawn.
+- **Coming back** opens on a picture of the place exactly as he left it, with no jump. The long opening plays once a day.
+- **Nothing ever stands still while he can touch the screen.** The next place is made ready only behind the opening
+  picture, when the app is out of sight, or inside the clouds of a change of place.
+
+### 0.12 Two gaps decided (Claude's call, 22 Dec, not seen by him)
+- **A day without a plan:** the pill shows the next routine in his usual order with Start. Not on a rest day or a break;
+  a meal that is due or a running workout comes first; with no routines at all it says "Workout" and Choose.
+- **Calories left** take the big number's place once the day's protein is reached. Never both at once, no second number.
 
 ## 1. The idea
 His place is the screen. On the home, one story at a time is told by at most three things: a line at the top left (the

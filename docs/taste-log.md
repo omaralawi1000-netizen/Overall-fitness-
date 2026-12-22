@@ -75,6 +75,14 @@ Asked whether design threads should keep using it, Omar said: "No, delete that."
 
 ## Entries
 
+### 22 Dec 2026, evening: "Aven home 3", the same home made lighter and cleaner: NO VERDICT YET
+Asked (02:25): "I want it to be the best possible in the world. Really ... my OnePlus opened. Now you can test it throughout the night." Later the same day: extra high at most, never max; no Sonnet.
+What changed against "Aven home 2" (all picked by Claude and the judges, none by him): a drawing engine light enough for the phone, real bad weather, a deep blue afternoon sky instead of a grey one, no black blink and no freeze, coming back without a jump, a cleaner Finish, earlier numbers easier to read, shorter words.
+Scores, fresh judges twice on the same set: design judge 8.5 then 8.9, motion judge 8.4 then 9.0, GPT 8.9 then 9.0. Blind pairs against the version before the round: the new one won 5 of 6 with both. The last small fixes came after the second look and have no score of their own.
+What holds it back: the tenth opening (8.3 to 8.6) is less of an event than the first, bad weather (8.0 to 8.7), and it has never run on his S26.
+Lessons: turning one cloud layer off at a time found a stain that three rounds of looking at code did not; a spring that switches something off too early shows as a jump; stop when a round adds less than half a point.
+Page (private): https://claude.ai/artifact/UxKk3FwtP9wptt5LYbQPsr. Files: shared folder `aven2/home-rises-max-2026-12-22/`.
+
 ### 22 Dec 2026, 02:24: "Aven home 2", the loved home made better: SENT, NO VERDICT YET
 Asked (00:59): "You can also brainstorm with codecs and anti-gravity and view itself at extra high... Like truly something unbelievable." Then (01:28): "I want it to be at least a 9 out of 10... use logic and make sense of it... good user experience. And it of course has to look very, very beautiful. no clutter, But still very good."
 What changed (all picked by Claude and GPT, none by him): at rest nothing. Tap the number or pull the water down and the last three numbers rise out of it, each with its date. On Finish the lifted weight stays while the haze changes the place. All 13 places. The full opening plays once a day.
