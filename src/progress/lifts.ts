@@ -184,7 +184,7 @@ export interface LiftStatus {
   trend: LiftTrend;
   /** the sessions it was worked out from, oldest first, light weeks and light days left out */
   sessions: LiftSession[];
-  /** percent from the first two sessions to the last two; only with a trend, and absent for a lift with nothing to compare */
+  /** percent from the first two sessions to the last two; only for up and down, and only when it says the same */
   changePct?: number;
   /** the best of these sessions and how many came after it without beating it */
   best?: LiftSession;
@@ -235,7 +235,8 @@ export function liftStatus(t: Training, exerciseId: string, asOf = t.today): Lif
   // never against what the next workout asks for: going up while it says it stood still, or stuck while the weight goes up
   const next = suggestion(t, exerciseId, asOf).kind;
   const trend = down ? 'down' : wall && next !== 'add-weight' && !otherSetsGrew(run, t.info(exerciseId).logType === 'assisted') ? 'stuck' : change > 0.01 && next !== 'stalled' ? 'up' : 'steady';
-  return { trend, sessions: run, changePct: r1(change * 100), best, since };
+  const agrees = (trend === 'up' && change > 0) || (trend === 'down' && change < 0);
+  return { trend, sessions: run, ...(agrees ? { changePct: r1(change * 100) } : {}), best, since };
 }
 
 export interface Strength {

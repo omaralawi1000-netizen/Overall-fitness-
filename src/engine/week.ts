@@ -6,7 +6,7 @@
  * A day has at most one main workout, any number of extra sessions, and its sports. Rules in plain words: docs/week.md.
  */
 import type { Activity, ActivityType, AnyRecord, EarlierWeek, Pause, PauseReason, Plan, PlanExtra, Routine, Session, Settings } from './model';
-import { dayOfRecord, gettingAbout, practicesOf } from './log';
+import { dayOfRecord, lightOnly, practicesOf } from './log';
 import { planOps, type NewRecord, type Op } from './plan';
 import { addDays, dayKeyAt, diffDays, isClock, startOfWeek, weekdayOf } from './time';
 import { deepEqual, newId } from './util';
@@ -222,7 +222,7 @@ function dayOf(l: Look, day: string, today: string, plan = l.plan): DayPlan {
   const began = l.sessions.filter((s) => s.state !== 'planned' && s.state !== 'discarded' && (s.startedAt !== undefined || s.state === 'finished') && sessionDay(s, l.dayStart) === day)
     .sort((a, b) => (a.startedAt ?? a.at) - (b.startedAt ?? b.at));
   // one practice settles one planned one, also when it was typed and the watch recorded it too; a short ride settles none
-  const sports = practicesOf(l.activities.filter((a) => dayOfRecord(a, l.dayStart) === day)).filter((p) => !gettingAbout(p)).map((p) => p[0]);
+  const sports = practicesOf(l.activities.filter((a) => dayOfRecord(a, l.dayStart) === day)).filter((p) => !lightOnly(p)).map((p) => p[0]);
   const lifts = items.filter((i) => i.kind === 'lift');
   // each session is done on its own: first the workouts of the very routine, then any other settles what is left
   const take = (i: PlannedItem, s: Session | undefined, state: (s: Session) => PlannedItem['state']) => { if (!s) return; began.splice(began.indexOf(s), 1); i.state = state(s); i.by = s.id; };

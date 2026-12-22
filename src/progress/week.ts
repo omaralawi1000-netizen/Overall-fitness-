@@ -17,7 +17,7 @@ export interface Week {
   state: 'over' | 'running' | 'ahead';
   kind: WeekKind;
   workouts: Workout[];
-  /** sport practices, each once; walks, warm-ups, stretching and recovery are in `easy` */
+  /** sport practices, each once; walks, warm-ups, stretching, recovery, cardio straight after lifting (`partOf`) and the watch's short bits are in `easy` */
   practices: Practice[];
   easy: Practice[];
   /** days with a workout or a practice */
@@ -47,7 +47,7 @@ export function week(t: Training, day = t.today): Week {
   const kind: WeekKind = !days.length ? 'empty' : t.firstDay! >= from ? 'first' : before && diffDays(days[0], before) >= 14 ? 'back' : lightWeeks(t).has(from) ? 'light' : 'normal';
   return {
     from, to, state: to < t.today ? 'over' : from > t.today ? 'ahead' : 'running', kind, workouts, practices, easy: all.filter((p) => !p.sport), days,
-    minutes: days.length ? addUp([...workouts, ...practices].map((x) => x.minutes)) : nothing,
+    minutes: days.length ? addUp([...workouts, ...practices, ...all.filter((p) => p.partOf)].map((x) => x.minutes)) : nothing,
     sets: workouts.length ? addUp(workouts.map((w) => w.sets)) : nothing,
     kilos: workouts.length ? addUp(workouts.map((w) => w.kilos)) : nothing,
     unloadedSets: workouts.reduce((s, w) => s + w.unloadedSets, 0),

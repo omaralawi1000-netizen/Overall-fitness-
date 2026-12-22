@@ -33,14 +33,14 @@ const t = readTraining(records, { now, tz });   // read once per change, then as
 - **Direction** looks at the last 8 weeks and needs 4 sessions over 2 weeks. Up = more than 1 % from the first two sessions to
   the last two. Stuck = no better best set for 4 sessions and 3 weeks (or the Coach's own rule, `isStuck`), unless the
   weight itself went up (the reps start over then), or a lighter weight or the sets together reached more reps than ever.
-  It never contradicts the next target: not "up" while that says it stood still, not "stuck" while that says the weight goes up. Down = three sessions in a row under 95 % of what the two or three
+  It never contradicts the next target: not "up" while that says it stood still, not "stuck" while that says the weight goes up. The percentage is there only for up and down. Down = three sessions in a row under 95 % of what the two or three
   before them were usually at. One light day between heavy ones is left out. After 3 weeks away it starts over.
 - Bodyweight lifts are compared at one body weight, today's: the same pull-ups while losing weight read as steady, not weaker.
 - **What to aim for next** (`suggest` in `src/engine/training.ts`, which the live workout uses too): as before, and new on 22
   Dec: one bad day or a light week of up to eight days (set 1 at 90 % or less) is looked past, back to the sets before it; after 3
   weeks away the weight starts 10 % lower than the last normal workout, after 8 weeks 20 %. And the weight goes up only when
   set 1 reached the top of the range and no other set fell under the bottom of it. `targetLine` says why in one line.
-  "Stood still for three workouts" means set 1 and the sets together. The step is their own for that exercise
+  "Stood still for three workouts" means set 1 and the sets together, the same number of sets each time. The step is their own for that exercise
   (`settings.weightSteps`, kg per exercise id, from old Aven's weight jumps) or else 2 kg for dumbbells and 2.5 kg.
 - **Records** are the finish screen's own rules, replayed in order, so a workout typed in later takes its place in time.
   The first time a lift is done is a starting point, never a record.
@@ -54,8 +54,9 @@ const t = readTraining(records, { now, tz });   // read once per change, then as
   days beside its day or later that week, or another workout took its place. What is left is `notLogged`, or `off` when they said they didn't. Null when
   there was no plan that week. A flexible rotation is held against how many a week. A break owes nothing.
 - A workout counts on the day it started. A practice typed and recorded by the watch is one (`practicesOf`). Walks, warm-ups,
-  stretching and recovery are kept apart (`easy`), and so are bike rides under 15 minutes that only the watch recorded: that is
-  getting about. One he logs himself counts. Most of what the watch recorded inside a workout logged here
+  stretching and recovery are kept apart (`easy`), and so are bike rides and unnamed activities under 15 minutes that only the
+  watch recorded (`lightOnly`). Cardio the watch saw start within 20 minutes after lifting is the end of that workout (`partOf`):
+  its minutes count, a second session it is not. What he logs himself always counts. Most of what the watch recorded inside a workout logged here
   (rowing, a run) is part of that workout; wrestling, a swim and a hike never are.
 - Kilos are weight × reps, warm-ups included, as on the finish screen, but without the help of an assisted machine (the finish
   screen still counts that help). `unloadedSets` says how many sets had no kilos to count, so "0 kg" never stands alone.

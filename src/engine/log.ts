@@ -260,9 +260,10 @@ export function practicesOf(list: Activity[]): Activity[][] {
   }
   return groups;
 }
-const SHORT_RIDE_SEC = 15 * 60;
-/** Getting from one place to another: a bike ride under 15 minutes that only the watch recorded. One the person logged is a ride. */
-export const gettingAbout = (practice: Activity[]) => practice.every((a) => a.type === 'cycle' && byWatch(a) && a.durationSec !== undefined && a.durationSec < SHORT_RIDE_SEC);
+const SHORT_SEC = 15 * 60;
+/** Too little to be a session: under 15 minutes that only the watch recorded, of a bike ride (getting about) or of something it
+ *  couldn't name (an import names that "other"). What the person logged counts, however short. */
+export const lightOnly = (practice: Activity[]) => practice.every((a) => byWatch(a) && a.durationSec !== undefined && a.durationSec < SHORT_SEC && (a.type === 'cycle' || (a.type === 'other' && (!a.name || a.name === 'other'))));
 
 /** The record that looks like the same practice as this one (`sameTime`). Never merge on this alone: ask, then `addToActivity`. */
 export function samePractice(records: AnyRecord[], a: Activity): Activity | undefined {

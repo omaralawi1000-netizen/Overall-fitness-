@@ -80,7 +80,9 @@ describe('a lift over time', () => {
       const l = new Log('2027-03-01');
       let day = MON;
       for (const d of days) { l.workout(day, { 'bench-press': d.reps.map((n) => [60 + d.kg * 2.5, n] as [number, number]) }); day = plus(day, d.gap); }
-      const t = l.read(plus(day, 1)), { trend } = liftStatus(t, 'bench-press'), { kind } = nextTarget(t, 'bench-press');
+      const t = l.read(plus(day, 1)), { trend, changePct } = liftStatus(t, 'bench-press'), { kind } = nextTarget(t, 'bench-press');
+      // no percentage that says something else than the word
+      expect(changePct === undefined || (trend === 'up' ? changePct >= 0 : trend === 'down' && changePct <= 0)).toBe(true);
       if (trend === 'up') { up++; expect(kind).not.toBe('stalled'); }
       if (trend === 'stuck') { stuck++; expect(kind).not.toBe('add-weight'); }
     }), { numRuns: 400, seed: 22 });

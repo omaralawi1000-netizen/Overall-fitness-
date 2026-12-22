@@ -638,4 +638,6 @@ Same fix as the main-branch PR, on top of `claude/home-oneplus-fixes` (the line 
 - Run read only on his real backups on the PC (22 Dec): nothing crashed, five answers were wrong and are fixed. Short watch
   rides counted as sport; "log all food" was a no where nobody knows; a lift could be up and standing still at once; rowing
   inside a workout counted twice; his own weight jump was ignored (`settings.weightSteps`; the import fills it on
-  `claude/project-thread-o07w0h`). Not run on them again since the fixes.
+  `claude/project-thread-o07w0h`). A second run found those five right and the lift
+  numbers equal to a recount from the raw file; it also led to: the same number of sets when judging a standstill, no percentage
+  beside "steady", cardio straight after lifting and short unnamed watch activities no session of their own.
