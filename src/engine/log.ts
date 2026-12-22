@@ -72,6 +72,7 @@ function moved(c: LogCtx, rec: Bodyweight | Water | Measurement, w: WhenFix | un
   const dayStart = dayStartOf(c), was = dayOfRecord(rec, dayStart);
   if (!w || (w.start === undefined && (w.day === undefined || w.day === was))) return {};
   const day = w.day ?? was;
+  if (!w.start && day === was && rec.dateOnly) return {};
   const p = placeOn(day, w.start ?? undefined, rec.tz, { now: c.now, dayStart });
   if ('why' in p) return no(p.why);
   return { at: p.at, day, dateOnly: w.start ? null : true, ...(rec.kind === 'bodyweight' ? { dateOnlyOrder: null } : {}) };

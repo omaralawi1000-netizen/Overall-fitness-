@@ -45,11 +45,13 @@ export function resolveWhen(w: When, o: { now: number; tz: string; dayStart: num
   if (w.day !== undefined && !isDayKey(w.day)) return { why: 'badDay' };
   if (w.day !== undefined && w.day > today) return { why: 'future' };
   if (w.start) {
-    const on = (day: string): Moment => ({ at: momentOn(day, w.start!, o.tz, o.dayStart), day, known: 'clock' });
+    const { h, min } = w.start;
+    const on = (day: string): Moment => {
+      const at = momentOn(day, w.start!, o.tz, o.dayStart), again = at + HOUR, c = wallClock(again, o.tz);
+      // the hour that happens twice in October: with no day said, the later one, if it has been
+      return { at: w.day === undefined && again <= o.now && c.h === h && c.min === min ? again : at, day, known: 'clock' };
+    };
     const said = on(w.day ?? today);
-    // the hour that happens twice in October: with no day said, the later one, if it has been
-    const again = said.at + HOUR, c = wallClock(again, o.tz);
-    if (w.day === undefined && again <= o.now && c.h === w.start.h && c.min === w.start.min) return { ...said, at: again };
     if (said.at <= o.now) return said;
     return w.day === undefined ? on(addDays(today, -1)) : { why: 'future' };
   }

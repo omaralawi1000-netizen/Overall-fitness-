@@ -141,6 +141,9 @@ export function openCheckIns(records: AnyRecord[], now: number): CoachItem[] {
 
 /** Logged as it was over: its moment is the tap itself, not a place in the order of a past day. */
 const onTheSpot = (r: AnyRecord) => Math.abs(r.createdAt - r.at) < 60_000;
+/** "After my next one": neither when it began nor how long it took is known, so it may be the one he was already in. */
+const mayHaveBegun = (r: AnyRecord & { durationSec?: number }, start: number | undefined, item: CoachItem) =>
+  !!item.checkIn!.nextStart && start === undefined && r.durationSec === undefined && dayKeyAt(item.at, r.tz) === dayKeyAt(r.at, r.tz);
 /** Read the first qualifying completion after the invitation. A schedule or an empty log cannot trigger a check-in. */
 function nextCompleted(records: AnyRecord[], item: CoachItem, now: number): { id: string; end: number } | undefined {
   if (!item.checkIn) return;
@@ -151,12 +154,13 @@ function nextCompleted(records: AnyRecord[], item: CoachItem, now: number): { id
     let day: string;
     if (item.checkIn!.after === 'workout' && r.kind === 'session' && r.state === 'finished') {
       // without an end time it counts only when he logged it on the spot: a day alone doesn't say it came after
-      if (r.endedAt === undefined && r.startedAt === undefined && !onTheSpot(r)) continue;
+      if (r.endedAt === undefined && r.startedAt === undefined && (!onTheSpot(r) || mayHaveBegun(r, r.startedAt, item))) continue;
       if (item.checkIn.excludeSessions?.includes(r.id) || (item.checkIn.nextStart && (r.startedAt ?? r.at - (r.durationSec ?? 0) * 1000) < item.at)) continue;
       end = r.endedAt ?? r.startedAt ?? r.at;
       day = r.day ?? dayKeyAt(r.startedAt ?? end, r.tz);
     } else if (item.checkIn!.after === 'wrestling' && r.kind === 'activity' && r.type === 'wrestling' && r.durationSec !== 0) {
       const long = (r.durationSec ?? 0) * 1000;
+      if (mayHaveBegun(r, r.startAt, item)) continue;
       if (item.checkIn.nextStart && (r.startAt ?? r.at - long) < item.at) continue;
       end = r.startAt !== undefined ? r.startAt + long : r.at;
       day = r.day ?? dayKeyAt(r.startAt ?? end, r.tz);
