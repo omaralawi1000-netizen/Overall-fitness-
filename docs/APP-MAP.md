@@ -11,7 +11,7 @@ Made 22 Dec 2026 after Omar asked: "how is the app going to be structured, organ
 
 - **Four tabs**: Home, Train, Food, Health. The Coach button sits beside them. "You" is top right on every tab.
 - **Pages** slide over a tab. **Sheets** are for quick things and close themselves, with Undo. **The workout** covers the whole app.
-- **One pill at the bottom**, never two. Its button does the next thing. Tapping its **name** opens something else to pick, everywhere except inside the workout. A running workout takes it on every screen ("Resume").
+- **One pill at the bottom**, never two. Its button does the next thing. Tapping its **name** opens something else to pick, everywhere except inside the workout. Proposed, from the You sketch: a small arrow after the name on every pill that opens more, so people find it. A running workout takes it on every screen ("Resume").
 - **Swiping sideways on Home** moves through the day, never between tabs.
 
 ## The workout's ways in and out
@@ -160,6 +160,14 @@ So the Coach is not one more screen on this map. Every screen below lists what i
   - Coach: knows Nothing. Could say: Silent. Could do: Nothing.
 
 ### You: Where am I going, and how is the app set up?
+
+**Proposed change, 22 Dec (the You design thread's sketch; Omar hasn't seen it, the grey map still shows the old version):** https://claude.ai/artifact/BRNn5sEaVF7Q9ThFcCtiQy, notes in `docs/taste-log.md` on branch `claude/project-thread-jvdcs3`.
+- You gets its own bar: Goal, Week, Settings, with the Coach button in its usual place. The You sign becomes × and goes back to Home. Home's "Your week is ready" opens straight into Week.
+- Goal opens on where he is now; a sideways drag moves through the season, start to estimate. The pill's name opens the other goals and New goal, its button is Weigh in. A lift goal has no button. A reached goal asks "Stay at 78 kg" or "Pick what's next".
+- Week is five short pages (sessions, best lift, protein, sleep, weight) and one suggestion for next week. Next week's page appears only after "Plan it"; Undo removes it. The pill's name opens two other suggestions and "Nothing this week".
+- Daily targets, About you, Units, What Aven knows and Backup are rows in Settings, changed in place with Undo.
+- To hold when it's built: Food's "Your daily numbers" must land on that row in Settings, and each Week page must still open its own details for that same week.
+
 - **You** (page). The long view: where you’re going, your week, and the few settings. Top right on every tab.
   - Leaves by itself: A reached goal gets its moment, then moves into that week.
   - When empty: No goals yet: that part is just New goal. Daily numbers, your week and settings are always here, goal or not.
