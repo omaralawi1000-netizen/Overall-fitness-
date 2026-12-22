@@ -75,6 +75,10 @@ Asked whether design threads should keep using it, Omar said: "No, delete that."
 
 ## Entries
 
+### 22 Dec 2026: Health, 22:55: "ATTENTION TO DETAIL AND ORGANIZATION"
+"I do not wear my watch when I wrestle ... If you remind me to input how much I've wrestled and how hard it was and how much fatigue I'm feeling maybe the day after ... I said health, yes, can look better, but it's mostly attention to detail and organization. And I'm trying to push you to find more ways to make it better ... please keep asking me questions."
+Answer 23:00: a list of six changes to talk through (`docs/DESIGN.md` 10.1, "Proposed"), nothing redrawn. Claude's score then: look 8.5, organization 7.
+
 ### 22 Dec 2026: Health, his words on the whole section (22:42 to 22:46): "CAN BE A LITTLE BETTER", TALK FIRST
 22:42: "Showing the wallpaper a little with the big number, and when I swipe up, I can see more details. And then when I also tap, I can see the individual things ... Should it be full screen or at one tap? ... what makes the most logic sense and look good?" Told him: it is like that; one tap, full screen, thin strip (Claude's pick).
 22:46: "Don't be lazy, okay? ... there's always things to improve. Like, the animations can be so much better and more seamless ... how Apple is, of course it's not for everything ... I feel like it can look better ... What about sleep? Like, doesn't it need to have a [permanent] section, or should we just have so we can customize all of it and make them resizable, or maybe, or not? That would maybe too much work ... What do you think of the overall organization, the overall, look and feel?" The animations are meant for the whole app (`docs/MOTION.md`, its own thread).

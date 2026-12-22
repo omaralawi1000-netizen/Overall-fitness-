@@ -516,9 +516,16 @@ Codex looked at it, sent 21:51. The strip is Claude's and Codex's pick, Gemini w
   included. Weeks are Train's weeks; the running one says "so far". Gains in strength are at the same reps.
 - **Say what was measured, not why:** "in bed early, and slept an hour more than usual", not "an early night gave you an hour". A guess about time says "at this pace".
 - **Heart rate in training shows only when there is one.** Without it, Cardio keeps minutes and how hard he said it was, and Heart ends at the months.
-  Asked him 21:51 whether he wears the watch when he wrestles.
+  He does not wear the watch when he wrestles (22:55), so no wrestling heart rate on any page, and no minutes split into easy, moderate and hard.
 - **A morning without a night:** the last recorded night stands there in grey with its day ("night to Wednesday"), the message says last night wasn't recorded,
   and the row under it asks "When did you sleep? A rough guess is fine". On the main screen Sleep becomes a widget and weight takes the place.
+- **Wrestling is typed** (his idea, 22:55; the numbers are the coordinator's and Claude's): about 30 minutes after practice one reminder asks how long
+  and how hard, 1 to 10; the next morning one tap: fresh, a bit tired, very tired. Skipping is fine and never counts as easy or fresh. Half an hour is
+  better than right away, and it holds up less well for grappling than for striking ([combat sports, a conference paper](https://www.atlantis-press.com/article/125991672.pdf));
+  10 minutes gave the same answer in eight boxers ([JSSM 2014](https://jssm.org/jssm-13-59.xml-Fulltext)). `Activity.intensity` is 1 to 3 today: it needs 1 to 10, and a place for the tiredness.
+- **Proposed to him 22 Dec 23:00, not agreed, nothing drawn:** sort Health by time (today, this week, over time); Sleep as a fixed wide widget with seven nights
+  (GPT Astra: the big number is enough); "Your week" out, since Train has the training; one plus at the top for weight, sleep and practice; calmer light behind
+  charts; widget charts on one line; "2 practices" instead of two figures; a missing night named under its day, not in the chart.
 - Idea, not drawn (Codex and Gemini): one mark in the day for sick, sore or away, so an odd week explains itself on every page.
 
 **The overview**
