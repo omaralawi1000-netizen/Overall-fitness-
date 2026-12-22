@@ -65,8 +65,8 @@ export interface LiftRecord {
 export function liftRecords(t: Training, exerciseId: string): LiftRecord[] {
   const measure = measureOf(t, exerciseId), all = liftSessions(t, exerciseId);
   const kinds: [RecordKind, (s: DoneSet) => number][] =
-    measure === 'weight' ? [['heaviest', (s) => (s.reps ? s.kg ?? 0 : 0)], ['e1rm', (s) => e1rmOf([s])]]
-      : measure === 'reps' ? [['reps', (s) => s.reps ?? 0], ['heaviest', (s) => (s.reps ? s.kg ?? 0 : 0)]]
+    measure === 'weight' ? [['heaviest', (s) => (s.reps !== 0 ? s.kg ?? 0 : 0)], ['e1rm', (s) => e1rmOf([s])]]
+      : measure === 'reps' ? [['reps', (s) => s.reps ?? 0], ['heaviest', (s) => (s.reps !== 0 ? s.kg ?? 0 : 0)]]
         // less help is better, so it is searched upside down (help is never more than 1,000 kg)
         : measure === 'assisted' ? [['reps', (s) => s.reps ?? 0], ['leastHelp', (s) => (s.reps && s.kg !== undefined ? 1000 - s.kg : 0)]]
           : measure === 'time' ? [['time', (s) => s.durationSec ?? 0]] : [['distance', (s) => s.distanceM ?? 0]];
@@ -110,10 +110,12 @@ export function recordsBetween(t: Training, from: string, to: string): RecordBro
       let taken = false; // a heavier lift is the one that matters: the estimate counts only when the weight itself is no record
       kinds.forEach(([kind, of], i) => {
         const previous = best[i];
+        // a weight written without its reps is no record, but a lighter one after it isn't one either
+        if (kind === 'kg') best[i] = Math.max(previous, ...e.sets.map((s) => s.kg ?? 0));
         const set = e.sets.reduce((a, b) => (of(b) > of(a) ? b : a));
         const value = of(set);
         if (value <= previous + 1e-9) return;
-        best[i] = value;
+        best[i] = Math.max(best[i], value);
         if (!previous || taken || e.workout.day < from) return;
         taken = true;
         out.push({ exerciseId, day: e.workout.day, workoutId: e.workout.id, setId: set.id, kind, value: kind === 'e1rm' ? r1(value) : value, previous: kind === 'e1rm' ? r1(previous) : previous });

@@ -71,7 +71,7 @@ export function realDay(all: AnyRecord[], nowMs: number, tz: string): Omit<Out, 
 
   // story.ts's clock: minutes from one fixed Monday 00:00 on his phone's wall clock, so a day's number never repeats from
   // one week to the next (the presenter keeps "shown once" by day; Codex)
-  const calToday = dayKeyAt(nowMs, tz);
+  const calToday = dayKeyAt(nowMs, tz), today = dayKeyAt(nowMs, tz, dayStart);
   const monday = EPOCH;
   const tOf = (ms: number) => {
     const c = wallClock(ms, tz);
@@ -87,10 +87,13 @@ export function realDay(all: AnyRecord[], nowMs: number, tz: string): Omit<Out, 
   // ── planned workouts: today and the week ahead ──
   // week.ts knows what a day has: moved, extra and skipped sessions, sports at their time, breaks, and a workout started
   // that day settling it (no "not logged" over one he did, on its athlete day, as Train counts it; Codex)
-  const sessions: Out['sessions'] = weekPlan(records, calToday, calToday, AHEAD + 1).flatMap(({ day, items }) => items.flatMap((i) => {
+  const minute = (time = '0:0') => { const [h, m] = time.split(':').map(Number); return h * 60 + m; };
+  // a time before the day starts anew is the next morning on the clock: Monday's 01:30 is Tuesday at 01:30
+  const small = (time?: string) => time !== undefined && minute(time) < dayStart * 60;
+  const lastNight = weekPlan(records, addDays(calToday, -1), today, 1).map((d) => ({ ...d, items: d.items.filter((i) => small(i.time)) }));
+  const sessions: Out['sessions'] = [...lastNight, ...weekPlan(records, calToday, calToday, AHEAD + 1)].flatMap(({ day, items }) => items.flatMap((i) => {
     if (i.state === 'off') return [];
-    const [h, m] = (i.time ?? '0:0').split(':').map(Number);
-    return [{ id: occurrenceId(i), name: i.routine ? named(i.routine.name) : SPORT_WORDS[i.sport!], at: dayT(day) + h * 60 + m, ...(i.time ? {} : { anytime: true }),
+    return [{ id: occurrenceId(i), name: i.routine ? named(i.routine.name) : SPORT_WORDS[i.sport!], at: dayT(small(i.time) ? addDays(day, 1) : day) + minute(i.time), ...(i.time ? {} : { anytime: true }),
       exercises: i.routine?.items.length || undefined, done: i.state !== 'planned' || undefined }];
   }));
 
@@ -105,7 +108,6 @@ export function realDay(all: AnyRecord[], nowMs: number, tz: string): Omit<Out, 
 
   // ── food: his usual meals, then today's meals and tomorrow's already settled ──
   const foods = dailyFoods(records.filter((r): r is FoodLog => r.kind === 'food'), dayOf);
-  const today = dayKeyAt(nowMs, tz, dayStart);
   // a food in a meal of his own naming counts as a snack
   const slotOf = (f: FoodLog): Slot => (SLOTS.includes(f.meal as Slot) ? (f.meal as Slot) : 'snack');
   const usual: Out['food']['usual'] = [];

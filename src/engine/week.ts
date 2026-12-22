@@ -295,21 +295,22 @@ export const weekOf = (records: AnyRecord[], day: string) => startOfWeek(day, lo
  * without being moved (Monday's Pull on Tuesday, or Friday's on Thursday: three days beside it, or later that week) is not
  * among them.
  */
-export function notLogged(records: AnyRecord[], today: string, days = 7): PlannedItem[] {
+export const notLogged = (records: AnyRecord[], today: string, days = 7): PlannedItem[] => caughtUp(records, today, days).open;
+/** The same, with the ones done on another day and the workout or activity that did each. */
+export function caughtUp(records: AnyRecord[], today: string, days: number): { open: PlannedItem[]; done: { item: PlannedItem; by: string }[] } {
   const l = look(records);
   const window = Array.from({ length: days + 4 }, (_, i) => dayOf(l, addDays(today, -i), today));
   // one done in the place of another is still that one done
   const spare = new Set(window.flatMap((d) => [...d.unplanned, ...d.items.flatMap((i) => (i.state === 'instead' ? [i.by!] : []))]));
-  const out: PlannedItem[] = [];
+  const open: PlannedItem[] = [], done: { item: PlannedItem; by: string }[] = [];
   for (const d of window.slice(1, days + 1)) for (const i of d.items) {
     if (i.state !== 'notLogged') continue;
     const near = (day: string) => day >= addDays(d.day, -3) && (day <= addDays(d.day, 3) || startOfWeek(day, l.weekStart) === startOfWeek(d.day, l.weekStart));
     const cover = i.kind === 'lift' ? l.sessions.find((s) => spare.has(s.id) && s.state === 'finished' && s.routineId === baseId(i.routine!) && near(sessionDay(s, l.dayStart)))
       : l.activities.find((a) => spare.has(a.id) && a.type === i.sport && near(dayOfRecord(a, l.dayStart)));
-    if (cover) spare.delete(cover.id);
-    else out.push(i);
+    if (cover) { spare.delete(cover.id); done.push({ item: i, by: cover.id }); } else open.push(i);
   }
-  return out;
+  return { open, done };
 }
 
 /**
