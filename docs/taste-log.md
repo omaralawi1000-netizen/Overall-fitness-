@@ -74,7 +74,9 @@ On the three stills, 14:54: "it needs to be a little more unique or creative, or
 ... it's not because I don't like them. I like this actually. It's not bad. Maybe, your week is better being implemented in a better way". 14:58: "The week can look much better ... It can also have some icons, fitness icons ... in a very good way".
 On the night glass, 15:15: "it looks very dark. I want it to be a little like see-through blur ... but like not too much because we have to see the things ... it should be on every scene."
 - **Reading:** familiar is right, plain is not. The icons must carry meaning (what kind of day, which movement), and the week should be the thing you remember.
-- **Next:** one joined screen, the week as columns with drawn figures: `docs/train-screen.md`. Sent 17:43 (Claude 8.5, GPT 8), his answer is open.
+- **Next:** one joined screen, the week as columns with drawn figures: `docs/train-screen.md`. Sent 17:43 (Claude 8.5, GPT 8).
+  At 18:26, on his way home: "So you can do whatever you want, whatever you think." A second round went out at 19:00 (Claude 8.7, GPT 8.5 blind against 8 for the first): what the day trains beside PUSH,
+  clearer figures, his muscles on a body. His answer is open.
 
 ### 22 Dec 2026 · Train: one giant word was too minimal and too unique; three familiar layouts instead
 A moving sketch with the day's word standing in his live place and the rest behind swipes. His words, 14:05: "I think you made it too minimal. Too minimal and too unique, actually ...

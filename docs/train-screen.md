@@ -1,6 +1,6 @@
 # The Train screen
 
-Drawn 22 Dec 2026. **One screen that joins the three layouts was sent to Omar at 17:43; no yes yet.** No app code and no motion before his yes.
+Drawn 22 Dec 2026. **One screen that joins the three layouts was sent to Omar at 17:43 and again, improved, at 19:00; no yes yet.** No app code and no motion before his yes.
 Pictures, figures and source: shared folder `aven2/train-layouts-2026-12-22/joined/` (README there); the three first layouts are one folder up. Shared parts: `aven2/you-normal-2026-12-22/kit/`.
 
 ## Why it changed
@@ -15,7 +15,7 @@ Too minimal and too unique ... put the things in front of you ... A normal perso
 - Sources: App Store listings of Hevy, Strong, Fitbod, Boostcamp, MacroFactor Workouts, Ladder, Alpha Progression, Nike Training Club; help.macrofactorapp.com
   (articles 276, 288, 322); hevyapp.com/features/gym-routines; help.fitbod.me (editing workouts); boostcamp.app/compare/workout-tracking.
 
-## The joined screen (22 Dec, 17:43)
+## The joined screen (22 Dec, second round 19:00)
 His words on the three layouts, 14:54: "I like this actually. It's not bad", but "a little more unique or creative ... maybe some icons", the overview "a scroll away", the week "implemented in a better way".
 14:58: "The week can look much better ... fitness icons ... in a very good way".
 
@@ -23,11 +23,19 @@ His words on the three layouts, 14:54: "I like this actually. It's not bad", but
 - **The week is the page's own edge**, rising as seven columns in front of the place. Height = minutes. Blue with a tick = logged, dark (white at night) = today, pale = to come, dashed "?" = not logged, never a zero.
   Every day has a drawn figure and the workout's name. Two trainings = two figures in one column. With larger phone text only today keeps its name.
 - **Under it today's exercises:** a figure per movement, sets, last time, today's target on the right. "Up from" only when the weight goes up. Then Start and Other; after a saved workout View workout and Another.
-- **One scroll down:** his workouts, strength, sets in the last 7 days against his plan, and the month with the same figures. The 7 days are the full days before today until today's workout is saved.
+- **Beside the big word: what the day trains** ("Chest, shoulders, triceps"), never the date again; after the workout "Done in 58 min".
+- **One scroll down:** his workouts; the best lift with its line; his muscles on a drawn body, front and back; and the month with the same figures and a key.
+  The 7 days are the full days before today until today's workout is saved.
+- **Muscles:** solid blue = goal met, pale = not yet, and one line names what is behind ("Behind: legs and core"). Shades in between were not understood.
+- **Strength and muscles** open one page: every main lift with its line since October, and the same body large with sets against the goal per muscle.
 - **Drawn too:** rest day, wrestling day, two trainings, done, a day not logged (asks, never assumes), a friend's first day, long names, Danish, larger text.
-- **Checked:** 13 places at four times of day and 16 pictures in rain, snow and fog. Text on the page and bars never under 4.6 to 1 (6 by day).
-- **Scores:** GPT Astra 8 for the top, 7 scrolled, 8 at night, with Food at 9 beside it, before the four weakest figures were redrawn. Claude 8.5.
-  It chose the columns over round badges ("not close"). Weakest: the scrolled part, and the beech forest, where the big word is faint. Never on a phone.
+- **First day:** no numbers and no zeros; Strength and Muscles say in words when they fill in.
+- **Checked:** 13 places at four times of day and pictures in rain, snow and fog. Text on the page and bars never under 4.5 to 1.
+- **The places:** in the beech forest the mist now deepens from the word up, and the sun only melts into the letters right beside it, so a long word stays whole
+  (`joined/src/tools/shader-changes.diff`, only in Train's own copy of the shader).
+- **Scores, second round:** GPT Astra blind, both orders, against the 17:43 version: top 8.5 against 8 (slight), scrolled 8.5 against 7.5 (clear). Beside Food (9) the top still gets 8. Claude 8.7.
+  Weakest: the figures at their smallest size. Never on a phone, no motion.
+- **Tried and dropped:** the scroll in two calmer steps, a large calendar first. It lost to the one-screen overview in both orders (7 to 7.5 against 8.5).
 
 ## The three layouts
 Same sample data, same place, same look. Scores out of 10: Claude / GPT Astra (second round, stills only, never on a phone).
