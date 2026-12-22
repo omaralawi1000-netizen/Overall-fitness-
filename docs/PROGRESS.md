@@ -434,3 +434,6 @@ Step 4 of the cheap-coach plan. `src/coach/playbooks.ts` (12 cards, picked by co
 
 ## Session: keep old Coach chats (14 Dec 2026, Sonnet high)
 Confirmed in code: the chat screen kept 80 messages (`keep()` in `src/app/coach.ts`), "New conversation" cleared them, and backups had no chats. Fixed on branch `claude/project-thread-b2b3im`: `src/coach/history.ts` keeps everything that falls off, `exportBackup` carries it (optional `coach`, old files unchanged), the debug page's restore adds it back. 8 new tests (`tests/coach/history.test.ts`): old installs and old backups, kill mid-save, restore onto a phone with chats, 5,000-message history. Details: `docs/coach/IN-APP.md` "Old chats are kept". Next: wire the phone-app branch (`chat.ts`) the same way once it merges; a screen for older chats needs a design.
+
+## Session: how the app fits together (22 Dec 2026, Opus 5.6)
+Mapped every screen and how you move between them: `docs/APP-MAP.md`, with a tap-through version. No app code. Ten real days walked through it and three GPT Astra rounds, 15 faults fixed. Next: Omar taps through it and says what feels wrong; the workout thread builds to "The workout’s ways in and out". The Coach stays open until he says so.
