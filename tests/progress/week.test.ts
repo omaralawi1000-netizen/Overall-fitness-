@@ -157,7 +157,9 @@ describe('a week in numbers', () => {
     const t = l.read(), days = trainingDays(t, MON, '2026-10-11');
     expect(days.map((d) => [d.day, d.minutes.value])).toEqual([['2026-10-06', 120], ['2026-10-09', 60]]);
     expect(days[0].muscles.sets).toEqual({ chest: 1, triceps: 0.5, shoulders: 0.5 });
-    expect(muscleSets(t, t.workouts).unsorted).toBe(2);
+    expect(muscleSets(t, t.workouts)).toMatchObject({ unsorted: 2, trust: 'atLeast' });
+    expect(muscleSets(t, t.workouts.slice(0, 1)).trust).toBe('whole');
+    expect(muscleSets(t, t.workouts.slice(1)).trust).toBe('unknown');
   });
 });
 

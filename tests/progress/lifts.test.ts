@@ -158,6 +158,18 @@ describe('records', () => {
     l.workout('2026-10-13', { 'bench-press': [[90, 8]] });
     expect(recordsBetween(l.read(), '2026-10-19', '2026-10-25')).toEqual([]);
   });
+
+  it('a weight written without its reps is no record itself, and a lighter one after it is none either', () => {
+    const l = new Log('2026-10-30');
+    l.workout('2026-10-06', { 'bench-press': [[80, 5]] });
+    l.workout('2026-10-13', { 'bench-press': [{ kg: 100 }] });
+    l.workout('2026-10-20', { 'bench-press': [[90, 5]] });
+    const t = l.read();
+    expect(recordsBetween(t, '2026-10-06', '2026-10-13')).toEqual([]);
+    // the finish screen says the same: the estimate rose, the weight is no record
+    expect(recordsBetween(t, '2026-10-20', '2026-10-20').map((r) => r.kind)).toEqual(['e1rm']);
+    expect(summarize(l.records, t.workouts[2].id, 0).records.map((r) => r.kind)).toEqual(['e1rm']);
+  });
 });
 
 describe('light weeks', () => {

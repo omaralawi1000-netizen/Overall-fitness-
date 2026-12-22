@@ -207,7 +207,9 @@ export function muscleSets(t: Training, workouts: Workout[]): MuscleSets {
     if (!known.length) { unsorted += l.sets.length; continue; }
     known.forEach((m, i) => { sets[m] = (sets[m] ?? 0) + l.sets.length * (i ? 0.5 : 1); });
   }
-  return { sets, unsorted, trust: workouts.length ? addUp(workouts.map((w) => w.sets)).trust : 'unknown' };
+  const { trust } = addUp(workouts.map((w) => w.sets));
+  // a set nobody knows the muscle of may have been for any of them
+  return { sets, unsorted, trust: !unsorted ? trust : Object.keys(sets).length ? 'atLeast' : 'unknown' };
 }
 
 export interface TrainingDay { day: string; workouts: Workout[]; practices: Practice[]; minutes: Count; muscles: MuscleSets }

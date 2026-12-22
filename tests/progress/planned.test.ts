@@ -65,6 +65,15 @@ describe('planned against done', () => {
     expect(planned(l.read(SAT), MON)).toMatchObject({ planned: 3, done: 2, toDo: 1, notLogged: 0 });
     expect(planned(l.read(), MON)).toMatchObject({ planned: 3, done: 2, toDo: 0, notLogged: 1, names: [] });
   });
+
+  it("a workout that catches up last week's set day is not one of this week's rotation too", () => {
+    const l = planLog({ mode: 'rotation', rotation: { order: ['push', 'pull'], pointer: 0, perWeek: 3 }, activities: {}, overrides: [{ date: SAT, routineId: 'pull' }] });
+    l.workout(NEXT, bench, { routineId: 'pull' });
+    l.workout(plus(NEXT, 2), bench, { routineId: 'push' });
+    const t = l.read(plus(NEXT, 7));
+    expect(planned(t, MON)).toMatchObject({ planned: 4, done: 1 });
+    expect(planned(t, NEXT)).toMatchObject({ planned: 3, done: 1, notLogged: 2 });
+  });
 });
 
 describe('the review with a plan', () => {
