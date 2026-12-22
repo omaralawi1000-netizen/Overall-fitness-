@@ -114,7 +114,7 @@ export function realDay(all: AnyRecord[], nowMs: number, tz: string): Omit<Out, 
   // his most recent finished workout on any day, for the quiet home's last true thing
   const endOf = (w: Workout) => w.endedAt ?? w.startedAt ?? w.at;
   const lastW = workouts.filter((w) => w.state === 'finished' && endOf(w) <= nowMs).sort((a, b) => endOf(b) - endOf(a))[0];
-  const lastWorkout = lastW ? { name: named(lastW.name), endedAt: tOf(endOf(lastW)) } : undefined;
+  const lastWorkout = lastW ? { name: named(lastW.name), endedAt: lastW.endedAt ?? lastW.startedAt ? tOf(endOf(lastW)) : Math.min(now, dayT(sessionDay(lastW, dayStart)) + 720) } : undefined;
 
   // ── food: his usual meals, then today's meals and tomorrow's already settled ──
   const foods = dailyFoods(records.filter((r): r is FoodLog => r.kind === 'food'), dayOf);
@@ -201,7 +201,7 @@ export function realDay(all: AnyRecord[], nowMs: number, tz: string): Omit<Out, 
   // days with anything he logged or did; 0 = the very first open
   const days = new Set<string>();
   for (const r of records) {
-    if (r.kind === 'food' || r.kind === 'activity' || r.kind === 'bodyweight' || r.kind === 'water') days.add(dayOf(r));
+    if (r.kind === 'food' || r.kind === 'activity' || r.kind === 'bodyweight' || r.kind === 'water' || r.kind === 'measurement') days.add(dayOf(r));
     else if (r.kind === 'session' && r.state !== 'planned' && r.state !== 'discarded') days.add(sessionDay(r, dayStart));
   }
 

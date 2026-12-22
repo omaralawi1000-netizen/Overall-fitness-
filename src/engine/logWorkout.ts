@@ -6,15 +6,15 @@
  * sets is "did it, can't say how much"; a set holds only the numbers that were given. Only what was done is written, so
  * nothing here ever says that something was skipped.
  */
-import { change, changed, dayStartOf, find, no, readKg, restart, settingsIn, whenIn, within, words, type LogCtx, type Logged, type Once, type Refused } from './log';
+import { change, changed, dayStartOf, find, no, readKg, restart, settingsIn, whenIn, within, words, type LogCtx, type Logged, type Once, type Refused, type WhenFix } from './log';
 import { CATALOG_BY_ID } from './data/exercises';
 import type { AnyRecord, LogType, Routine, Session, SetDone, Slot, WorkSet } from './model';
 import type { NewRecord, Op } from './plan';
 import { exerciseInfo, exerciseName, performances } from './training';
 import type { WeightUnit } from './units';
 import { newId } from './util';
-import type { Clock, When } from './when';
-import { finishAtLastSet, finishSession, forgotten, lastSetAt, pausedUntil, sessionDay, setsOf, trainedSec } from './workout';
+import type { When } from './when';
+import { endAfter, finishAtLastSet, finishSession, forgotten, lastSetAt, pausedUntil, sessionDay, setsOf, trainedSec } from './workout';
 
 /** The numbers of a set, each one optional; in a fix, null takes one back to unknown. */
 export interface SetInput {
@@ -54,8 +54,9 @@ function readSet(c: LogCtx, o: SetInput, at: number, was?: SetDone): SetDone | R
 
 const knownExercise = (c: LogCtx, id: string) => CATALOG_BY_ID.has(id) || !!find(c, id, 'exercise');
 const nameOf = (c: LogCtx, id: string) => exerciseName(exerciseInfo(id, c.records), c.lang ?? 'en');
-/** When the sets of a workout were done, as near as it is known: its end, else its start, else its day. */
-const doneAt = (s: { at: number; startedAt?: number; endedAt?: number }) => s.endedAt ?? s.startedAt ?? s.at;
+/** When a set added afterwards was done, as near as it is known: at the last tick (never later, or it would stretch a
+ *  workout that is ended at its last set), else the workout's end, its start, its day. */
+const doneAt = (c: LogCtx, s: Session) => (setsOf(c.records, s.id).some((g) => g.sets.some((x) => x.done)) ? lastSetAt(c.records, s) : s.endedAt ?? s.startedAt ?? s.at);
 
 /** An exercise and its sets as new records. */
 function slotOps(c: LogCtx, x: ExerciseInput, o: { sessionId: string; slotId: string; order: number; day: string; at: number; tz: string; doneAt: number }): Op[] | Refused {
@@ -140,6 +141,8 @@ export function finishWorkout(c: LogCtx, id: string, end?: 'now' | 'lastSet'): L
   const left = forgotten(c.records, s, c.now);
   if (left && !end && !setsOf(c.records, id).some((g) => g.sets.some((x) => x.done))) return no('empty');
   const ops = (end ?? (left ? 'lastSet' : 'now')) === 'lastSet' ? finishAtLastSet(c.records, s) : finishSession(s, c.now);
+  // a second tap finds it finished and changes nothing
+  for (const op of ops) if (op.op === 'update') op.ifMatches = { state: s.state };
   return change(id, 'session.finish', `${words(c)('Finished', 'Afsluttede')} ${s.name}`, ops);
 }
 
@@ -166,17 +169,17 @@ export function fixSet(c: LogCtx, setId: string, o: SetInput): Logged {
   const x = set && overSlot(c, set.slotId);
   if (!set || !x) return no('missing');
   if ('why' in x) return x;
-  const done = readSet(c, o, doneAt(x.session), set.done);
+  const done = readSet(c, o, doneAt(c, x.session), set.done);
   if ('why' in done) return done;
   const next = changed(set, { done, type: o.type, skipped: null });
-  return fixed(c, setId, x.slot.exerciseId, Object.keys(next).length ? [{ op: 'update', id: setId, set: next }] : []);
+  return fixed(c, setId, x.slot.exerciseId, Object.keys(next).length ? [{ op: 'update', id: setId, set: next, ifRev: set.rev }] : []);
 }
 
 /** A set that was done and isn't there, after the last one. */
 export function addSetTo(c: LogCtx, slotId: string, o: SetInput & Once): Logged {
   const x = overSlot(c, slotId);
   if ('why' in x) return x;
-  const done = readSet(c, o, doneAt(x.session));
+  const done = readSet(c, o, doneAt(c, x.session));
   if ('why' in done) return done;
   const id = `t${o.key ?? newId()}`, order = Math.max(-1, ...x.sets.map((s) => s.order)) + 1;
   const record = { id, kind: 'set', at: x.slot.at, tz: x.slot.tz, day: x.slot.day, sessionId: x.session.id, slotId, order, type: o.type ?? 'working', done } as NewRecord;
@@ -227,7 +230,7 @@ export function addExerciseTo(c: LogCtx, sessionId: string, x: ExerciseInput & O
   if ('why' in s) return s;
   const id = `x${x.key ?? newId()}`;
   const order = Math.max(-1, ...c.records.flatMap((r) => (r.kind === 'slot' && r.sessionId === sessionId && !r.deleted ? [r.order] : []))) + 1;
-  const ops = slotOps(c, x, { sessionId, slotId: id, order, day: s.day ?? sessionDay(s, dayStartOf(c)), at: s.at, tz: s.tz, doneAt: doneAt(s) });
+  const ops = slotOps(c, x, { sessionId, slotId: id, order, day: s.day ?? sessionDay(s, dayStartOf(c)), at: s.at, tz: s.tz, doneAt: doneAt(c, s) });
   if (!Array.isArray(ops)) return ops;
   const r = fixed(c, id, x.exerciseId, ops);
   return r.ok ? { ...r, action: { ...r.action, id: `log.${id}` } } : r;
@@ -244,7 +247,7 @@ export function removeExerciseFrom(c: LogCtx, slotId: string): Logged {
  * time. `null` takes a value back to unknown. `end: 'lastSet'`: it was left running, so it ends at its last ticked set.
  * `finished`: one left unfinished was a real workout after all.
  */
-export function fixWorkout(c: LogCtx, id: string, o: { name?: string; note?: string | null; when?: { day?: string; start?: Clock | null }; minutes?: number | null; end?: 'lastSet'; finished?: true }): Logged {
+export function fixWorkout(c: LogCtx, id: string, o: { name?: string; note?: string | null; when?: WhenFix; minutes?: number | null; end?: 'lastSet'; finished?: true }): Logged {
   const s = over(c, id);
   if ('why' in s) return s;
   if (o.minutes != null && !within(o.minutes, 1, 1440)) return no('badNumber', 'minutes');
@@ -262,7 +265,7 @@ export function fixWorkout(c: LogCtx, id: string, o: { name?: string; note?: str
   else if (o.minutes !== undefined) {
     const sec = Math.round(o.minutes * 60);
     if (s.startedAt === undefined) durationSec = sec;
-    else { pausedMs = ticked ? pausedUntil(s, lastSetAt(c.records, s)) : 0; endedAt = s.startedAt + pausedMs + sec * 1000; durationSec = undefined; }
+    else { ({ endedAt, pausedMs } = endAfter(s, sec)); durationSec = undefined; }
   } else if (o.end || revive) {
     if (s.startedAt !== undefined && ticked) { endedAt = lastSetAt(c.records, s); pausedMs = pausedUntil(s, endedAt); }
     else if (o.end) return no('empty');
@@ -274,28 +277,28 @@ export function fixWorkout(c: LogCtx, id: string, o: { name?: string; note?: str
   if (w) {
     if (w.startAt === undefined) { startedAt = endedAt = undefined; pausedMs = 0; durationSec = length; }
     else if (startedAt === undefined) { startedAt = w.startAt; endedAt = length === undefined ? undefined : w.startAt + length * 1000; durationSec = undefined; }
-    else { const by = w.startAt - startedAt; startedAt = w.startAt; if (endedAt !== undefined) endedAt += by; shift = (t) => Math.min(c.now, t + by); }
+    else { const by = w.startAt - startedAt; startedAt = w.startAt; if (endedAt !== undefined) endedAt += by; shift = (t) => t + by; }
   }
   if (endedAt !== undefined && endedAt > c.now) return no('future');
+  // no set after the end: when he says it was shorter, the last ones move up to it
+  const setAt = (t: number) => Math.min(shift ? shift(t) : w ? endedAt ?? startedAt ?? w.at : t, endedAt ?? Infinity);
+  if (sets.some((x) => x.done && setAt(x.done.at) > c.now)) return no('future');
 
   const move = shift ?? ((t: number) => t);
   const closing = revive ? 'finish' : s.state === 'abandoned' ? 'abandon' : 'finish';
   const inside = s.events.filter((e) => e.type !== 'finish' && e.type !== 'abandon').map((e) => ({ ...e, at: move(e.at) })).filter((e) => endedAt === undefined || e.at <= endedAt);
   const events = startedAt === undefined ? [] : [...(inside.length && s.startedAt !== undefined ? inside : [{ type: 'start' as const, at: startedAt }]), ...(endedAt === undefined ? [] : [{ type: closing as 'finish' | 'abandon', at: endedAt }])];
-  const timed = !!w || endedAt !== s.endedAt || durationSec !== s.durationSec || revive;
+  const timed = !!w || endedAt !== s.endedAt || durationSec !== s.durationSec || pausedMs !== s.pausedMs || revive;
   const set = changed(s, {
     name: o.name?.trim(), note: o.note === undefined ? undefined : o.note?.trim() || null, ...(revive ? { state: 'finished' } : {}),
     ...(w ? { at: w.at, day: w.day } : {}),
     ...(timed ? { startedAt: startedAt ?? null, endedAt: endedAt ?? null, durationSec: durationSec ?? null, pausedMs, events } : {}),
   });
   const ops: Op[] = Object.keys(set).length ? [{ op: 'update', id, set }] : [];
-  if (w) {
-    for (const r of slots) if (r.day !== w.day) ops.push({ op: 'update', id: r.id, set: { day: w.day } });
-    const all = endedAt ?? startedAt ?? w.at;
-    for (const r of sets) {
-      const to = changed(r, { day: w.day, ...(r.done ? { done: { ...r.done, at: shift ? shift(r.done.at) : all } } : {}) });
-      if (Object.keys(to).length) ops.push({ op: 'update', id: r.id, set: to });
-    }
+  const moved = (r: Slot | WorkSet) => (w ? { day: w.day, at: shift ? Math.min(c.now, shift(r.at)) : w.at } : {});
+  if (timed) for (const r of [...slots, ...sets]) {
+    const to = changed(r, { ...moved(r), ...(r.kind === 'set' && r.done ? { done: { ...r.done, at: setAt(r.done.at) } } : {}) });
+    if (Object.keys(to).length) ops.push({ op: 'update', id: r.id, set: to });
   }
   return change(id, 'session.fix', `${words(c)('Fixed', 'Rettede')} ${o.name?.trim() || s.name}`, ops);
 }

@@ -47,22 +47,27 @@ export function resolveWhen(w: When, o: { now: number; tz: string; dayStart: num
   if (w.start) {
     const on = (day: string): Moment => ({ at: momentOn(day, w.start!, o.tz, o.dayStart), day, known: 'clock' });
     const said = on(w.day ?? today);
+    // the hour that happens twice in October: with no day said, the later one, if it has been
+    const again = said.at + HOUR, c = wallClock(again, o.tz);
+    if (w.day === undefined && again <= o.now && c.h === w.start.h && c.min === w.start.min) return { ...said, at: again };
     if (said.at <= o.now) return said;
     return w.day === undefined ? on(addDays(today, -1)) : { why: 'future' };
   }
   if (w.day === undefined) return { at: o.now, day: dayKeyAt(o.now - (o.lengthSec ?? 0) * 1000, o.tz, o.dayStart), known: 'now' };
+  // a practice that long can't have begun on a day this young
+  if (w.day === today && o.now - (o.lengthSec ?? 0) * 1000 < momentOn(today, { h: o.dayStart, min: 0 }, o.tz, o.dayStart)) return { why: 'future' };
   if (w.day === today) return { at: o.now, day: today, known: 'now' };
   return { at: noonOf(w.day, o.tz, o.now), day: w.day, known: 'day' };
 }
 
 /**
  * A fix: the same record on another day or at another time, on the clock where it happened (a record keeps its own time
- * zone, so a workout from a trip stays on that trip's clock). No clock time: only the day is known.
+ * zone, so a workout from a trip stays on that trip's clock and days). No clock time: only the day is known.
  */
-export function placeOn(day: string, clock: Clock | undefined, tz: string, o: { now: number; tz: string; dayStart: number }): { at: number } | { why: WhenProblem } {
+export function placeOn(day: string, clock: Clock | undefined, tz: string, o: { now: number; dayStart: number }): { at: number } | { why: WhenProblem } {
   if (clock && !goodClock(clock)) return { why: 'badTime' };
   if (!isDayKey(day)) return { why: 'badDay' };
-  if (day > dayKeyAt(o.now, tz, o.dayStart) && day > dayKeyAt(o.now, o.tz, o.dayStart)) return { why: 'future' };
+  if (day > dayKeyAt(o.now, tz, o.dayStart)) return { why: 'future' };
   const at = clock ? momentOn(day, clock, tz, o.dayStart) : noonOf(day, tz, o.now);
   return at > o.now ? { why: 'future' } : { at };
 }
