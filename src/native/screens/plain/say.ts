@@ -4,21 +4,16 @@ import type { ExerciseInfo } from '../../../engine/training';
 import { settingsIn } from '../../../engine/log';
 import type { AnyRecord, SetDone } from '../../../engine/model';
 import type { Clock } from '../../../engine/when';
-import { diffDays, fmtClock, isDayKey, weekdayOf } from '../../../engine/time';
+import { diffDays, weekdayOf } from '../../../engine/time';
 import { fmtNum, kgToDisplay, mToDisplay, type DistanceUnit, type WeightUnit } from '../../../engine/units';
+import { setWords } from '../../../progress/words';
 import { APP_LANG } from '../../lang';
 
 export const lang = APP_LANG;
 export const L = (en: string, da: string) => (lang === 'da' ? da : en);
 export const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
-/** "17:30", "17.30", "1730" or "17"; undefined when it isn't a time of day. */
-export function readClock(s: string): Clock | undefined {
-  const m = /^\s*(\d{1,2})(?:\s*[:.]\s*(\d{2})|(\d{2}))?\s*$/.exec(s);
-  if (!m) return undefined;
-  const h = Number(m[1]), min = Number(m[2] ?? m[3] ?? 0);
-  return h < 24 && min < 60 ? { h, min } : undefined;
-}
+export { dateBox, readClock, readDate } from '../../../engine/parse/typed';
 const two = (n: number) => String(n).padStart(2, '0');
 export const clockText = (c: Clock) => `${two(c.h)}:${two(c.min)}`;
 export const lengthText = (min: number) => (min < 60 ? `${Math.round(min)} min` : `${Math.floor(Math.round(min) / 60)} ${L('h', 't')} ${Math.round(min) % 60} min`);
@@ -32,27 +27,10 @@ export function dayText(day: string, today: string): string {
   return `${word}, ${dateText(day)}`;
 }
 
-/** A date as it is written here, day first: "1/3", "1.3.2027", "1/3 27". Without a year it is the next one to come. */
-export function readDate(s: string, today: string): string | undefined {
-  const m = /^\s*(\d{1,2})\s*[/.-]\s*(\d{1,2})(?:\s*[/.\s-]\s*(\d{4}|\d{2}))?\.?\s*$/.exec(s);
-  if (!m) return undefined;
-  const on = (y: number) => `${y}-${two(Number(m[2]))}-${two(Number(m[1]))}`, year = Number(today.slice(0, 4));
-  const day = m[3] ? on(m[3].length === 2 ? 2000 + Number(m[3]) : Number(m[3])) : on(year) > today ? on(year) : on(year + 1);
-  return isDayKey(day) ? day : undefined;
-}
-export const dateBox = (day: string) => `${Number(day.slice(8))}/${Number(day.slice(5, 7))} ${day.slice(0, 4)}`;
-
 export const loadText = (kg: number, unit: WeightUnit) => `${fmtNum(kgToDisplay(kg, unit), lang, 2)} ${unit}`;
 export const distanceUnit = (records: AnyRecord[]): DistanceUnit => settingsIn(records)?.units.distance ?? 'km';
 export const farText = (m: number, unit: DistanceUnit) => `${fmtNum(mToDisplay(m, unit), lang, 2)} ${unit}`;
-/** A set as it is known: "80 kg × 6", "12 reps", "0:45". A number nobody wrote is left out, never shown as 0. */
-export function setText(x: Pick<ExerciseInfo, 'logType'>, d: Omit<SetDone, 'at'> | undefined, unit: WeightUnit, far: DistanceUnit = 'km'): string {
-  if (!d) return L('Not done', 'Ikke lavet');
-  const kg = d.kg === undefined ? undefined : x.logType === 'assisted' ? `${loadText(d.kg, unit)} ${L('help', 'hjælp')}` : x.logType === 'bodyweightReps' ? (d.kg ? `+${loadText(d.kg, unit)}` : undefined) : loadText(d.kg, unit);
-  const reps = d.reps === undefined ? undefined : kg ? `× ${d.reps}` : `${d.reps} reps`;
-  const rest = [d.durationSec === undefined ? undefined : fmtClock(d.durationSec), d.distanceM === undefined ? undefined : farText(d.distanceM, far)].filter(Boolean).join(', ');
-  return [[kg, reps].filter(Boolean).join(' '), rest].filter(Boolean).join(', ') || L('Done, numbers not known', 'Lavet, tal kendes ikke');
-}
+export const setText = (x: Pick<ExerciseInfo, 'logType'>, d: Omit<SetDone, 'at'> | undefined, unit: WeightUnit, far: DistanceUnit = 'km') => setWords(x, d, { lang, unit, far });
 
 const WHY: Record<string, [string, string]> = {
   badDay: ['That day isn’t right.', 'Den dag er ikke rigtig.'], badTime: ['Write the time like 17:30.', 'Skriv tiden som 17:30.'],
