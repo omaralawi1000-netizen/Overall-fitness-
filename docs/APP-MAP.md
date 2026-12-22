@@ -134,6 +134,14 @@ So the Coach is not one more screen on this map. Every screen below lists what i
   - Coach: knows Your heavy days, and what comes before them. Could say: “Weekends are where the protein goes missing.” Could do: Change the target.
 
 ### Health: How is my body doing?
+
+**Proposed change, 22 Dec (the Health design thread's sketch; it is with Omar, no verdict yet, and the grey map still shows the old version):** https://claude.ai/artifact/SQka2pQzb5HcNPAMv2WyPB, rules in `docs/DESIGN.md` section 10.1 on branch `claude/project-thread-fl5czk`.
+- Health is one place with three depths instead of separate pages: Night, then Heart, then Weight at the bottom, then a plain list of what came in from the watch and the phone.
+- Steps have no page. They show where they explain the weight, and in that list.
+- No readiness or "how rested" score.
+- No record of last night: the screen says so and offers "Add last night yourself". The watch's record replaces that guess if it comes later.
+- To hold when it's built: Home's sleep number lands on Night, and Weigh in from You lands on Weight. The weekly review opens sleep and weight for that same week. Old weigh-ins and nights can still be fixed, and waist, photos and the watch's connection keep a place.
+
 - **Health** (tab). How rested you are and why, on one page. The button adds your weight, and goes once you’ve done it today.
   - Leaves by itself: A row with no source doesn’t show. No number at all until there are 7 nights to compare with.
   - When empty: One row to turn on the watch, and what works without one.
