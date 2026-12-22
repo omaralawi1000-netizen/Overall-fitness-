@@ -5,7 +5,7 @@ import { useState } from 'react';
 import { dayLog, BODY_PARTS, fixMeasurement, fixWater, fixWeight, logMeasurements, logWater, logWeight, removeEntry, settingsIn, type BodyPart } from '../../../engine/log';
 import { ACTIVITY_NAMES, fixActivity, logActivity, logPractice, plannedPractices, type ActivityDetails } from '../../../engine/logActivity';
 import { draftWorkout, logWorkout } from '../../../engine/logWorkout';
-import type { Activity, ActivityType, Bodyweight, Measurement, Water } from '../../../engine/model';
+import type { Activity, ActivityType, Bodyweight, Measurement, Routine, Water } from '../../../engine/model';
 import { addDays, wallClock } from '../../../engine/time';
 import { routineList, tally } from '../../../engine/training';
 import { cmToDisplay, fmtNum, kgToDisplay, parseNum } from '../../../engine/units';
@@ -24,12 +24,15 @@ const num = (s: string) => (s.trim() ? parseNum(s) ?? NaN : undefined);
 const orOff = (s: string) => num(s) ?? null;
 const clockAt = (ms: number | undefined, tz: string) => (ms === undefined ? '' : clockText(wallClock(ms, tz)));
 
-/** Day and, when it was said, the time. A time that can't be read is said, never dropped. */
-function whenOf(v: Record<string, string>, today: string): When | null {
+/**
+ * The day and, when it was said, the time. "Today" is asked at the save: a sheet opened before the day began again and
+ * saved after it still means the day it shows (GPT, 22 Dec). A time that can't be read is said, never dropped.
+ */
+const whenOf = (v: Record<string, string>, c: { today: string }): When => {
   const start = v.time?.trim() ? readClock(v.time) : undefined;
-  if (v.time?.trim() && !start) return null;
-  return { ...(v.day !== today || start ? { day: v.day } : {}), ...(start ? { start } : {}) };
-}
+  return { ...(v.day !== c.today || start ? { day: v.day } : {}), ...(start ? { start } : {}) };
+};
+const timeWrong = (v: Record<string, string>) => !!v.time?.trim() && !readClock(v.time);
 const dayField = (day: string, today: string): FieldSpec => ({ key: 'day', label: L('Day', 'Dag'), kind: 'day', value: day, today, max: today });
 const timeField = (label: string, value = ''): FieldSpec => ({ key: 'time', label, kind: 'time', value });
 const badTime = () => whyText('badTime');
@@ -39,12 +42,14 @@ const badTime = () => whyText('badTime');
 /** Weigh in: from the home's weight number, You or a day. */
 export async function openWeight(day?: string, had?: Bodyweight) {
   const { today, records } = await now(), unit = settingsIn(records)?.units.weight ?? 'kg';
+  // the number as it was written; one that isn't touched is never sent back rounded
+  const was = had ? String(had.entered?.unit === unit ? had.entered.value : Math.round(kgToDisplay(had.kg, unit) * 10) / 10) : '';
   openForm({
     title: L('Weight', 'Vægt'),
-    fields: [{ key: 'v', label: unit, kind: 'number', value: had ? String(Math.round(kgToDisplay(had.kg, unit) * 10) / 10) : '' }, dayField(had?.day ?? day ?? today, today)],
+    fields: [{ key: 'v', label: unit, kind: 'number', value: was }, dayField(had?.day ?? day ?? today, today)],
     save: (v) => save((c) => (had
-      ? fixWeight(c, had.id, { value: num(v.v), unit, ...(v.day !== had.day ? { when: { day: v.day } } : {}) })
-      : logWeight(c, { value: num(v.v) ?? NaN, unit, when: v.day === today ? {} : { day: v.day } }))),
+      ? fixWeight(c, had.id, { ...(v.v !== was ? { value: num(v.v) ?? NaN, unit } : {}), ...(v.day !== had.day ? { when: { day: v.day } } : {}) })
+      : logWeight(c, { value: num(v.v) ?? NaN, unit, when: whenOf(v, c) }))),
     more: had ? [remove(had.id)] : undefined,
   });
 }
@@ -53,20 +58,21 @@ const remove = (id: string) => ({ label: L('Remove', 'Fjern'), danger: true, onP
 function openWater(day: string, today: string, had?: Water) {
   openForm({
     title: L('Water', 'Vand'), fields: [{ key: 'v', label: 'ml', kind: 'number', value: had ? String(had.ml) : '500' }, dayField(day, today)],
-    save: (v) => save((c) => (had ? fixWater(c, had.id, { ml: num(v.v), ...(v.day !== had.day ? { when: { day: v.day } } : {}) }) : logWater(c, { ml: num(v.v) ?? NaN, when: v.day === today ? {} : { day: v.day } }))),
+    save: (v) => save((c) => (had ? fixWater(c, had.id, { ...(v.v !== String(had.ml) ? { ml: num(v.v) ?? NaN } : {}), ...(v.day !== had.day ? { when: { day: v.day } } : {}) }) : logWater(c, { ml: num(v.v) ?? NaN, when: whenOf(v, c) }))),
     more: had ? [remove(had.id)] : undefined,
   });
 }
 const PARTS = Object.keys(BODY_PARTS) as BodyPart[];
 async function openMeasure(day: string, today: string, had?: Measurement) {
   const { records } = await now(), unit = settingsIn(records)?.units.length ?? 'cm';
+  const was = had ? String(had.entered?.unit === unit ? had.entered.value : Math.round(cmToDisplay(had.cm, unit) * 10) / 10) : '';
   openForm({
     title: had ? BODY_PARTS[had.part][lang] : L('Measurements', 'Mål'), note: had ? undefined : L('Fill in the ones you measured.', 'Udfyld dem, du har målt.'),
-    fields: [...(had ? [{ key: 'v', label: unit, kind: 'number', value: String(Math.round(cmToDisplay(had.cm, unit) * 10) / 10) } as FieldSpec]
+    fields: [...(had ? [{ key: 'v', label: unit, kind: 'number', value: was } as FieldSpec]
       : PARTS.map((p): FieldSpec => ({ key: p, label: `${BODY_PARTS[p][lang]}, ${unit}`, kind: 'number' }))), dayField(day, today)],
     save: (v) => save((c) => {
-      if (had) return fixMeasurement(c, had.id, { value: num(v.v), unit, ...(v.day !== had.day ? { when: { day: v.day } } : {}) });
-      return logMeasurements(c, { values: Object.fromEntries(PARTS.flatMap((p) => { const n = num(v[p]); return n === undefined ? [] : [[p, n]]; })), unit, when: v.day === today ? {} : { day: v.day } });
+      if (had) return fixMeasurement(c, had.id, { ...(v.v !== was ? { value: num(v.v) ?? NaN, unit } : {}), ...(v.day !== had.day ? { when: { day: v.day } } : {}) });
+      return logMeasurements(c, { values: Object.fromEntries(PARTS.flatMap((p) => { const n = num(v[p]); return n === undefined ? [] : [[p, n]]; })), unit, when: whenOf(v, c) });
     }),
     more: had ? [remove(had.id)] : undefined,
   });
@@ -101,9 +107,8 @@ export async function openSport(day: string, had?: Activity) {
   openForm({
     title: had ? L('Fix', 'Ret') : L('Sport', 'Sport'), fields,
     save: (v) => {
-      const when = whenOf(v, today);
-      if (!when) return badTime();
-      if (!had || !was) return save((c) => logActivity(c, { type: v.type as ActivityType, ...(v.name.trim() ? { name: v.name } : {}), ...said(v), when }));
+      if (timeWrong(v)) return badTime();
+      if (!had || !was) return save((c) => logActivity(c, { type: v.type as ActivityType, ...(v.name.trim() ? { name: v.name } : {}), ...said(v), when: whenOf(v, c) }));
       // only what was changed is sent, so a watch's own exact numbers stay as measured
       const first = Object.fromEntries(fields.map((f) => [f.key, f.value ?? ''])), did = (k: string) => v[k] !== first[k];
       return save((c) => fixActivity(c, had.id, {
@@ -135,25 +140,26 @@ export async function openPractice(id: string) {
 
 // ── a workout from before ────────────────────────────────
 
-export async function openPastWorkout(day: string) {
-  const { today, records } = await now(), routines = routineList(records);
+export async function openPastWorkout(day: string, planned?: Routine) {
+  const { today, records } = await now(), all = routineList(records);
+  // a day's own changed copy of a routine isn't in the list, but it is what was planned
+  const routines = planned && !all.some((r) => r.id === planned.id) ? [planned, ...all] : all;
   openForm({
     title: L('A workout you did', 'En træning, du har lavet'),
     note: L('Save it, then open it to write or fix its sets.', 'Gem den, og åbn den for at skrive eller rette sæt.'),
     fields: [
-      { key: 'routine', label: L('Routine', 'Program'), kind: 'choice', options: routines.map((r) => [r.id, r.name]), optional: true },
+      { key: 'routine', label: L('Routine', 'Program'), kind: 'choice', options: routines.map((r) => [r.id, r.name]), optional: true, value: planned?.id ?? '' },
       { key: 'name', label: L('Or a name', 'Eller et navn'), kind: 'text' },
       dayField(day, today), timeField(L('Started at (if you know)', 'Startede kl. (hvis du ved det)')),
       { key: 'minutes', label: L('Minutes', 'Minutter'), kind: 'number' },
       { key: 'sets', label: L('Sets', 'Sæt'), kind: 'choice', value: 'none', options: [['none', L('I’ll write them', 'Jeg skriver dem')], ['last', L('Same as last time', 'Som sidst')]] },
     ],
     save: async (v) => {
-      const when = whenOf(v, today);
-      if (!when) return badTime();
+      if (timeWrong(v)) return badTime();
       let id = '';
       const no = await save((c) => {
         const draft = v.routine ? draftWorkout(c.records, { routineId: v.routine, day: v.day }) : { exercises: [] };
-        const r = logWorkout(c, { ...(v.routine ? { routineId: v.routine } : {}), ...(v.name.trim() ? { name: v.name } : {}), when, ...(num(v.minutes) === undefined ? {} : { minutes: num(v.minutes) }),
+        const r = logWorkout(c, { ...(v.routine ? { routineId: v.routine } : {}), ...(v.name.trim() ? { name: v.name } : {}), when: whenOf(v, c), ...(num(v.minutes) === undefined ? {} : { minutes: num(v.minutes) }),
           exercises: draft.exercises.map((x) => ({ exerciseId: x.exerciseId, sets: v.sets === 'last' ? x.last?.sets ?? [] : [] })) });
         if (r.ok) id = r.id;
         return r;
@@ -194,7 +200,7 @@ export function DayPage({ first }: { first?: string }) {
       {log.workouts.length > 0 && (
         <Section title={L('Workouts', 'Træninger')}>
           <Rows items={log.workouts.map((s) => { const t = tally(d.records, s.id), sec = trainedSec(s); return {
-            key: s.id, label: s.name, sub: s.state === 'finished' ? [nSets(t.done, d.lang), t.volumeKg ? tonnage(t.volumeKg, d.unit, d.lang) : '', sec ? lengthText(sec / 60) : ''].filter(Boolean).join(' · ') : L('Still open', 'Stadig i gang'),
+            key: s.id, label: s.name, sub: s.state === 'finished' ? [t.total ? nSets(t.done, d.lang) : L('sets not written', 'sæt ikke skrevet'), t.volumeKg ? tonnage(t.volumeKg, d.unit, d.lang) : '', sec ? lengthText(sec / 60) : ''].filter(Boolean).join(' · ') : L('Still open', 'Stadig i gang'),
             onPress: () => push(() => <WorkoutPage id={s.id} />) }; })} />
         </Section>
       )}

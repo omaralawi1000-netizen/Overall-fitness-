@@ -767,6 +767,40 @@ Sound and place:
 19. Music over headphones, then the speaker: it dips, the tone is heard, it comes back.
 20. Still on the table, unplugged, screen off, three rests of 3 min in a row: each within 1 s.
 
+## The ordinary Thursday on the OnePlus (written 22 Dec 2026, not done yet)
+One day of his on a real phone, about 35 minutes. The same day already runs by itself on GitHub's emulator (above); this is
+for what an emulator can't tell: the real keyboard, a really locked phone in a pocket, OnePlus's own rules, and how it feels.
+**Made-up data only, in the test app (`dev.aven2.test`), never in Aven 2 itself.** Only after the coordinator says the phone is
+free. It leaves the phone's clock alone, so "today" is the real day.
+
+**Get ready (on the PC, nothing on the phone yet)**
+1. Check out the commit named in PR #200, then `AVEN_WRITE_PROOF_DATA=1 npx vitest run tests/engine/proof-data.test.ts`: it
+   writes the made-up old-Aven file (`made-up-old-aven.json` in the proofs folder's `data`).
+2. `node tools/native-app/build-signed.mjs --profile test --abi arm64-v8a --and-newer`: two builds of the same app, the second
+   one version up. Keep both; the second is for step 6.
+3. If an older test app is on the phone, look that it holds nothing but made-up data, then remove it (Android keeps an old
+   app's alert settings). Install the first build plainly, without `-g`. Copy the made-up file to the phone's Downloads.
+
+**The day.** Write down for each step: right or wrong, what the screen said, and a picture of anything odd.
+
+| # | Do | It must show |
+|---|---|---|
+| 1 | You (top right) → Bring in a backup → the file → read the list → Bring it in | "Brought in: …", then old workouts under Recent in Train and the last weigh-in on the home |
+| 2 | Flight mode on, Wi-Fi off. Coach button: type "60 g oats and 200 g skyr", then "500 ml water", then "no, 250 ml" | Each answered at once. The last says water went from 500 to 250. Food shows 374 kcal and 32 g protein, water 250 ml |
+| 3 | Say the same breakfast with the keyboard's microphone, still in flight mode, then Undo | Whether the keyboard writes it without internet (not known yet), and Undo leaves the 374 as it was |
+| 4 | Flight mode off. Train → Push → Start. Say yes to notifications. Log three sets | "3/9" on the workout, a rest counting down after each |
+| 5 | Lock the phone right after a set, put it in a pocket, wait the rest out | A tone and a buzz at the end of the rest. Unlock: the same workout, the same sets |
+| 6 | Install the second build over the first, in the middle of the workout. Open the app | "Open the workout" is there, with every set logged so far. No set twice |
+| 7 | Log the rest, hold to finish | The summary with 9 sets. Train says "Push done" |
+| 8 | Food → Add food → "300 g boiled potatoes and 180 g salmon" → Log all 2. Tap the salmon, drag 180 to 150, Save | Both on the list, the day's number drops when the salmon is saved |
+| 9 | Restart the phone. Open the app | Home, Food, Train and You → Your log all say the same as before |
+| 10 | You → each row, Train → Your week and Change your routines, Health → Sleep and recovery | Each page opens. Change one thing on Your week, then Undo it |
+| 11 | You → Save a backup → Files | The file is kept: it is compared with the day on the PC |
+
+**It has passed when** every row is right and the file from step 11 holds each food, glass and set once, with the old data unmoved.
+**After it:** the test app may stay for the lock-screen tests; nothing of his was ever in it.
+**Not in this test:** his real data (that is moving day's own test, `docs/INVENTORY.md` item 3), looks, and the S26.
+
 ## Stages
 1. **Foundation (done 3 Dec, this branch).** The Expo app, the motion module with tests, `Press`, `Glass`, `Sheet`, `FrameMeter`, the placeholder screen, the double-click build.
 2. **Data and offline saving (in progress, 3 Dec).** Done so far:

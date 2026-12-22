@@ -517,14 +517,21 @@ function thursday() {
     return { ok: !!said, detail: said?.text || words() };
   });
   let old = dayFile('old-data');
-  if (!live(old, 'session').length) { push(join(RUN, NAME), NAME); ask('in', NAME); old = dayFile('old-data'); } // the rest of the day can still be tried
+  const byHand = live(old, 'session').length > 0;
+  if (!byHand) { push(join(RUN, NAME), NAME); ask('in', NAME); old = dayFile('old-data'); } // the rest of the day can still be tried
   step('every workout, set, meal and weigh-in of the old file is there with the same totals', () => {
     const d = file.data, sets = d.sessions.flatMap((s) => s.exercises.flatMap((x) => x.sets)).filter((x) => x.done);
     const lift = (xs) => Math.round(sum(xs));
-    const was = { workouts: d.sessions.length, sets: sets.length, kg: lift(sets.map((x) => (x.weightKg ?? 0) * x.reps)), water: sum(d.water.map((w) => w.ml)), weighIns: d.weights.length };
+    // the file has a broken meal and the same meal twice on purpose: each real one counts once
+    const meals = [...new Map(d.entries.filter((x) => x.nutrients && /^\d{4}-/.test(x.date)).map((x) => [x.id, x])).values()];
+    const list = (xs) => xs.map((x) => x.join(' ')).sort().join(', ');
+    const was = { workouts: d.sessions.length, sets: sets.length, kg: lift(sets.map((x) => (x.weightKg ?? 0) * x.reps)), reps: sum(sets.map((x) => x.reps ?? 0)), water: sum(d.water.map((w) => w.ml)),
+      weighIns: list(d.weights.map((x) => [x.date, x.kg])), meals: meals.length, kcal: Math.round(sum(meals.map((x) => x.nutrients.kcal))), protein: Math.round(sum(meals.map((x) => x.nutrients.protein ?? 0))) };
     const done = live(old, 'set').filter((x) => x.done);
-    const is = { workouts: live(old, 'session').length, sets: done.length, kg: lift(done.map((x) => (x.done.kg ?? 0) * (x.done.reps ?? 0))), water: sum(live(old, 'water').map((w) => w.ml)), weighIns: live(old, 'bodyweight').length };
-    return { ok: JSON.stringify(was) === JSON.stringify(is), detail: { was, is, foods: live(old, 'food').length } };
+    const is = { workouts: live(old, 'session').length, sets: done.length, kg: lift(done.map((x) => (x.done.kg ?? 0) * (x.done.reps ?? 0))), reps: sum(done.map((x) => x.done.reps ?? 0)), water: sum(live(old, 'water').map((w) => w.ml)),
+      weighIns: list(live(old, 'bodyweight').map((x) => [x.day, x.kg])), meals: live(old, 'food').length, kcal: Math.round(sum(live(old, 'food').map((x) => x.nutrients.kcal))), protein: Math.round(sum(live(old, 'food').map((x) => x.nutrients.protein ?? 0))) };
+    const off = Object.keys(was).filter((k) => was[k] !== is[k]);
+    return { ok: byHand && !off.length, detail: { byHand, off: off.map((k) => [k, was[k], is[k]]), was: { ...was, weighIns: d.weights.length } } };
   });
 
   // 2. breakfast typed in flight mode
@@ -644,7 +651,8 @@ function thursday() {
   step('the day\'s food and water are exactly what was typed and corrected', () => {
     const foods = today(end, 'food').map((x) => [x.name, x.grams, Math.round(x.nutrients.kcal)]);
     const ml = today(end, 'water').map((x) => x.ml);
-    return { ok: foods.map((x) => x[1]).sort((a, b) => a - b).join() === '60,150,200,300' && ml.join() === '250', detail: { foods, ml } };
+    const typed = [[/oat/i, 60], [/skyr/i, 200], [/potato/i, 300], [/salmon/i, 150]];
+    return { ok: foods.length === 4 && typed.every(([n, g]) => foods.some((x) => n.test(x[0]) && x[1] === g && x[2] > 0)) && ml.join() === '250', detail: { foods, ml } };
   });
   step('the Food page shows the sum of the day\'s foods', () => {
     const kcal = Math.round(sum(today(end, 'food').map((x) => x.nutrients.kcal)));
@@ -656,7 +664,7 @@ function thursday() {
   step('one workout, nine sets, each once, all from the plan', () => {
     const s = today(end, 'session');
     const sets = live(end, 'set').filter((x) => x.sessionId === s[0]?.id);
-    const same = sets.filter((x) => x.done && (x.planned?.kg ?? null) === (x.done.kg ?? null));
+    const same = sets.filter((x) => x.done && (x.planned?.kg ?? null) === (x.done.kg ?? null) && x.done.reps > 0 && x.done.reps === (x.planned?.reps ?? x.done.reps));
     return { ok: s.length === 1 && s[0].state === 'finished' && sets.length === 9 && same.length === 9, detail: { workouts: s.map((x) => [x.name, x.state, Math.round(((x.endedAt ?? 0) - x.startedAt) / 60000)]), sets: sets.map((x) => [x.type, x.done?.kg ?? null, x.done?.reps ?? null]) } };
   });
   step('nothing in the old data moved', () => {
@@ -689,28 +697,29 @@ function thursday() {
 /** The ruler's marks on the amount page (src/native/screens/food/Dial.tsx GAP), in dp. */
 const RULER_GAP = Number(readFileSync(new URL('../../src/native/screens/food/Dial.tsx', import.meta.url), 'utf8').match(/const GAP = (\d+)/)[1]);
 
-/** The plain pages (docs/native-app.md, "Plain pages"): each opens and draws, with a picture to look at. */
+/** The plain pages (docs/native-app.md, "Plain pages"): each opens on its own name and draws what it is for, with a picture. */
 function pages() {
-  const open = (name, tab, way, sees) => step(`the page "${name}" opens`, () => {
+  const open = (name, tab, way, title, sees) => step(`the page "${name}" opens`, () => {
     toTabs(tab);
     for (const w of way) tap(w, { scroll: true });
-    const hit = find(sees, 15);
+    const has = [title, ...sees].map((w) => [String(w), !!find(w, 12)]);
     picture(`page-${name.toLowerCase().replaceAll(' ', '-')}`);
-    return { ok: !!hit, detail: words().slice(0, 30) };
+    const missing = has.filter(([, there]) => !there).map(([w]) => w);
+    return { ok: !missing.length && !!pick(nodes(), 'Back'), detail: missing.length ? { missing, seen: words().slice(0, 40) } : has.length };
   });
   const you = 'You and settings';
-  open('Your log', 'Home', [you, /^Your log/], /^(Weight|Add)/);
-  open('Goals', 'Home', [you, /^Goals/], 'Back');
-  open('Weekly review', 'Home', [you, /^Weekly review/], 'Back');
-  open('Strength', 'Home', [you, /^Strength/], 'Back');
-  open('One lift', 'Home', [you, /^Strength/, /^Bench press/], 'Back');
-  open('Settings', 'Home', [you, /^Settings/], 'Back');
-  open('Send a report', 'Home', [you, /^Send a report/], 'Back');
-  open('Your week', 'Train', [/^Your week/], 'Back');
-  open('Change your routines', 'Train', [/^Change your routines/], 'Back');
-  open('One routine', 'Train', [/^Change your routines/, /^Push/], 'Back');
-  open('An old workout', 'Train', [/^Legs$/], 'Back');
-  open('Sleep and recovery', 'Health', [/^Sleep and recovery/], 'Back');
+  open('Your log', 'Home', [you, /^Your log/], 'Your log', ['Log something', /^Today, 3 Dec/, 'Workouts', 'Push', '250 ml']);
+  open('Goals', 'Home', [you, /^Goals/], 'Goals', ['A new goal']);
+  open('Weekly review', 'Home', [you, /^Weekly review/], 'Weekly review', ['Training', 'Workouts', 'Lifted']);
+  open('Strength', 'Home', [you, /^Strength/], 'Strength', [/^Bench press/i]);
+  open('One lift', 'Home', [you, /^Strength/, /^Bench press/i], /^Bench press/i, ['Next time', 'Your best', 'Heaviest']);
+  open('Settings', 'Home', [you, /^Settings/], 'Settings', ['kg', /^Not set|\d/]);
+  open('Send a report', 'Home', [you, /^Send a report/], 'Send a report', []);
+  open('Your week', 'Train', [/^Your week/], 'Your week', ['This week', /^Today, 3 Dec/, 'Push', 'Done']);
+  open('Change your routines', 'Train', [/^Change your routines/], 'Routines', ['Push', 'New routine']);
+  open('One routine', 'Train', [/^Change your routines/, /^Push/], 'Push', [/^Bench press/i, /rest 20 s/]);
+  open('An old workout', 'Train', [/^Legs$/], 'Legs', ['Set 1', /^\d+ sets · /]);
+  open('Sleep and recovery', 'Health', [/^Sleep and recovery/], 'Sleep and recovery', ['Last night', 'Last 7 days', /nights measured/]);
 }
 
 const gates = { e9a, e9c, e8a, e8c, start, thursday };

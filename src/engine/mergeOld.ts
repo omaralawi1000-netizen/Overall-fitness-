@@ -131,7 +131,7 @@ export function knownFrom(actions: Action[], started: boolean): Known {
       if (!step.restored) for (const ch of a.changes) {
         // before 22 Dec one brought back after an Undo only noted what was different from the first time
         const first = ch.before?.deleted ? all.get(ch.id) : undefined;
-        say(ch.id, (was) => (ch.after.deleted ? { ...was, deleted: true } : alive(overlay(isWhole(ch) ? undefined : alive(was ?? first), ch.after))));
+        say(ch.id, (was) => (ch.after.deleted ? { ...was, deleted: true } : (!isWhole(ch) && ch.before!.deleted && !was && !first ? undefined : alive(overlay(isWhole(ch) ? undefined : alive(was ?? first), ch.after)))));
       }
       for (const [id, f] of Object.entries(a.old ?? {})) {
         const was = (log: Log<Fields>, turn: Turn<Fields>) => (turn.has(id) ? turn.get(id)![0] : log.get(id)); // before this action's own changes
@@ -308,22 +308,32 @@ const settingTook = (k: string, from: unknown, to: unknown, c: Named) => `${sett
 const settingKept = (k: string, mine: unknown, other: unknown, who: string, c: Named) => `${settingLabel(k, c)} ${settingWord(k, mine)} (${who} says ${settingWord(k, other)})`;
 
 /**
- * The settings the person picked on this phone, and when, by flat key. A settings record starts out full of defaults
+ * By flat key: the settings the person picked on this phone, and when (`chosen`); and when each one last changed, however
+ * it did (`dated`; one an import brought: when old Aven saved it). A settings record starts out full of defaults
  * (`settings.start`, the Coach's first target), so having a value doesn't mean they chose it.
  */
-export function chosenHere(actions: Action[]): Map<string, number> {
-  const out = new Map<string, number>();
+export function settingsLog(actions: Action[]): { chosen: Map<string, number>; dated: Map<string, number> } {
+  const chosen = new Map<string, number>(), dated = new Map<string, number>(), byId = new Map(actions.map((a) => [a.id, a]));
+  /** an Undo may have had to leave the settings as they were */
+  const undone = (a: Action) => !!a.undoneBy && (byId.get(a.undoneBy)?.changes.some((ch) => ch.kind === 'settings') ?? true);
   for (const a of asSaved(actions)) {
-    // a restore brings along what was picked on the phone the file is from
-    if ((a.type.startsWith('restore.') || a.type === CHECKED) && !a.undoneBy) { if (a.type === 'restore.replace') out.clear(); for (const [k, at] of Object.entries(a.picked ?? {})) out.set(k, at); }
-    if (a.undoneBy || a.type === 'undo' || a.type === 'settings.start' || a.type === 'import.oldAven' || a.type.startsWith('restore.')) continue;
+    if (undone(a) || a.type === 'undo' || a.type === 'settings.start') continue;
+    const restored = a.type.startsWith('restore.');
+    if (a.type === 'restore.replace') { chosen.clear(); dated.clear(); }
     for (const ch of a.changes) {
       if (ch.kind !== 'settings' || ch.after.deleted) continue;
       const was = flat(ch.before ?? defaultSettings()), is = flat(ch.after);
-      for (const k of new Set([...Object.keys(is), ...(ch.before ? Object.keys(was) : [])])) if (!deepEqual(was[k], is[k])) out.set(k, Math.max(out.get(k) ?? 0, a.at));
+      for (const k of new Set([...Object.keys(is), ...(ch.before ? Object.keys(was) : [])])) {
+        if (deepEqual(was[k], is[k])) continue;
+        if (restored) { chosen.delete(k); dated.delete(k); }
+        else if (a.type === 'import.oldAven') dated.set(k, Math.min(a.at, a.saved?.to ?? a.at));
+        else { chosen.set(k, a.at); dated.set(k, a.at); }
+      }
     }
+    // a restore brings along what was picked on the phone the file is from
+    if (restored || a.type === CHECKED) for (const [k, at] of Object.entries(a.picked ?? {})) { chosen.set(k, at); dated.set(k, at); }
   }
-  return out;
+  return { chosen, dated };
 }
 
 function mergeSettings(base: Fields | undefined, mine: Settings, old: Settings, c: MergeContext): Merged {
@@ -342,15 +352,15 @@ function mergeSettings(base: Fields | undefined, mine: Settings, old: Settings, 
 
 /**
  * Settings from a backup onto a phone that has its own (backup.ts). A setting only one side really set wins; one both
- * set goes to the later pick. So a new phone's untouched settings never beat the ones in the file, nor the other way round.
+ * set goes to the later change of that very setting. So a new phone's untouched settings never beat the ones in the file, nor the other way round.
  */
-export function restoreSettings(mine: Settings, file: Settings, picked: { mine: Map<string, number>; file: Map<string, number> }, c: Named): Merged & { from: string[]; agreed: string[] } {
+export function restoreSettings(mine: Settings, file: Settings, dated: { mine: Map<string, number>; file: Map<string, number> }, c: Named): Merged & { from: string[]; agreed: string[] } {
   const d = flat(defaultSettings()), m = flat(mine), f = flat(file), agreed: string[] = [], set: Fields = {}, out: Merged = { set, took: [], kept: [], clash: false };
-  // one cleared on purpose is in neither, but was picked
-  for (const k of new Set([...Object.keys(m), ...Object.keys(f), ...picked.mine.keys(), ...picked.file.keys()])) {
+  // one that was cleared is in neither, but has a date
+  for (const k of new Set([...Object.keys(m), ...Object.keys(f), ...dated.mine.keys(), ...dated.file.keys()])) {
     if (deepEqual(m[k], f[k])) { agreed.push(k); continue; }
-    const here = picked.mine.has(k) || !deepEqual(m[k], d[k]), there = picked.file.has(k) || !deepEqual(f[k], d[k]);
-    const later = (picked.file.get(k) ?? file.updatedAt) > (picked.mine.get(k) ?? mine.updatedAt);
+    const [x, y] = [dated.mine.get(k), dated.file.get(k)], here = x !== undefined || !deepEqual(m[k], d[k]), there = y !== undefined || !deepEqual(f[k], d[k]);
+    const later = x === undefined && y === undefined ? file.updatedAt > mine.updatedAt : (y ?? 0) > (x ?? 0);
     if (there && (!here || later)) { set[k] = f[k]; out.took.push(settingTook(k, m[k], f[k], c)); }
     else if (there) out.kept.push(settingKept(k, m[k], f[k], 'the backup', c));
   }
@@ -358,13 +368,14 @@ export function restoreSettings(mine: Settings, file: Settings, picked: { mine: 
 }
 /**
  * What old Aven said about settings put together from two phones (`from`: the keys the file's phone gave): each key as
- * the phone it came from knew it. One neither knew is left out, so whatever is there counts as the person's.
+ * the phone it came from knew it. One neither knew is left out, so whatever is there counts as the person's; one that is
+ * empty here needs the other phone's word for that.
  */
 export function settingsBase(mine: Settings, file: Settings, base: { mine?: Fields; file?: Fields }, from: string[]): Fields | undefined {
   if (!base.mine && !base.file) return undefined;
   const m = flat(mine), f = flat(file), mb = base.mine && flat(base.mine), fb = base.file && flat(base.file), out: Fields = {};
   for (const k of new Set([...Object.keys(mb ?? {}), ...Object.keys(fb ?? {})])) {
-    const v = from.includes(k) ? fb?.[k] : mb ? mb[k] : deepEqual(m[k], f[k]) ? fb![k] : undefined;
+    const v = from.includes(k) ? fb?.[k] : mb ? mb[k] : deepEqual(m[k], f[k]) || m[k] === undefined ? fb![k] : undefined;
     if (v !== undefined) out[k] = v;
   }
   return unflat({}, out);
@@ -383,7 +394,11 @@ const EMPTY: Week = { mode: 'weekly', weekly: { 0: null, 1: null, 2: null, 3: nu
  * person emptied is their choice, not this.
  */
 export function blankPlan(p: Plan, actions: Action[]): boolean {
-  const bare = (x: object) => { const w = { ...EMPTY, ...content('plan', x) }; return deepEqual(Object.fromEntries(Object.entries(w).filter(([k, v]) => k in EMPTY || !Array.isArray(v) || v.length)), EMPTY); };
+  const bare = (x: object) => {
+    const w = { ...EMPTY, ...content('plan', x) };
+    if (!w.rotation.order.length) { const { since: _s, ...r } = w.rotation; w.rotation = r; } // whose turn it is, of nobody
+    return deepEqual(Object.fromEntries(Object.entries(w).filter(([k, v]) => k in EMPTY || !Array.isArray(v) || v.length)), EMPTY);
+  };
   return bare(p) && actions.every((a) => !!a.undoneBy || a.type === 'undo' || a.changes.every((ch) => ch.id !== p.id || bare(ch.after)));
 }
 

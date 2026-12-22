@@ -125,8 +125,8 @@ const DATED = ['food', 'water', 'bodyweight', 'measurement', 'activity', 'dayNot
 export function dayMoves(records: AnyRecord[], o: { now: number; tz: string; from: number; to: number; stay?: (id: string) => boolean }): Op[] {
   const today = dayKeyAt(o.now, o.tz, o.from), next = dayKeyAt(o.now, o.tz, o.to);
   const live = records.filter((r) => !r.deleted && DATED.includes(r.kind));
-  // a workout happens when it starts, however long before that it was made
-  const when = (r: AnyRecord) => (r.kind === 'session' ? r.startedAt ?? r.at : r.at);
+  // a workout or a practice happens when it starts, however long before or after that it was written down
+  const when = (r: AnyRecord) => (r.kind === 'session' ? r.startedAt ?? r.at : r.kind === 'activity' ? r.startAt ?? r.at : r.at);
   const dayOf = (r: AnyRecord) => r.day ?? dayKeyAt(when(r), r.tz, o.from);
   const tonight = (r: AnyRecord) => today !== next && !o.stay?.(r.id) && dayOf(r) === today &&
     dayKeyAt(when(r), r.tz, o.from) === today && dayKeyAt(when(r), r.tz, o.to) === next;

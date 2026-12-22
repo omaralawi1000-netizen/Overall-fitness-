@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { dateBox, readClock, readDate, setText } from '../../src/native/screens/plain/say';
+import { dateBox, readClock, readDate } from '../../src/engine/parse/typed';
 
-describe('what is typed on the plain pages', () => {
+describe('what is typed in a box for one thing', () => {
   it('reads a time the ways it is written', () => {
     for (const s of ['17:30', '17.30', '1730', ' 17 : 30 ']) expect(readClock(s)).toEqual({ h: 17, min: 30 });
     expect(readClock('7')).toEqual({ h: 7, min: 0 });
@@ -15,16 +15,5 @@ describe('what is typed on the plain pages', () => {
     expect(readDate('1/3-27', '2026-12-22')).toBe('2027-03-01');
     for (const s of ['31/2 2027', '13/13', 'March', '']) expect(readDate(s, '2026-12-22')).toBeUndefined();
     expect(readDate(dateBox('2027-03-01'), '2026-12-22')).toBe('2027-03-01');
-  });
-  it('says a set as it is known, never a zero nobody wrote', () => {
-    const lift = { logType: 'weightReps' as const };
-    expect(setText(lift, { kg: 62.5, reps: 8 }, 'kg')).toBe('62.5 kg × 8');
-    expect(setText(lift, { reps: 8 }, 'kg')).toBe('8 reps');
-    expect(setText(lift, { kg: 80 }, 'kg')).toBe('80 kg');
-    expect(setText(lift, {}, 'kg')).toBe('Done, numbers not known');
-    expect(setText(lift, undefined, 'kg')).toBe('Not done');
-    expect(setText({ logType: 'bodyweightReps' }, { kg: 0, reps: 12 }, 'kg')).toBe('12 reps');
-    expect(setText({ logType: 'bodyweightReps' }, { kg: 10, reps: 5 }, 'kg')).toBe('+10 kg × 5');
-    expect(setText({ logType: 'duration' }, { durationSec: 45 }, 'kg')).toBe('0:45');
   });
 });

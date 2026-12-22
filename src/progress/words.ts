@@ -2,9 +2,10 @@
  * Short plain lines for the things that need saying: what to work on, how a goal is going, the best thing about a
  * workout. English and Danish. They say what is known: a session nobody logged is "not logged", never "missed".
  */
-import { exerciseName, type Suggestion } from '../engine/training';
-import type { WeekFocus } from '../engine/model';
-import { fmtNum, kgToDisplay } from '../engine/units';
+import { exerciseName, type ExerciseInfo, type Suggestion } from '../engine/training';
+import type { SetDone, WeekFocus } from '../engine/model';
+import { fmtClock } from '../engine/time';
+import { fmtNum, kgToDisplay, mToDisplay, type DistanceUnit } from '../engine/units';
 import type { GoalView } from './goals';
 import type { Standout } from './lifts';
 import type { Muscle, Training } from './read';
@@ -20,6 +21,15 @@ export const muscleName = (m: Muscle, lang: Lang) => MUSCLE[m][lang === 'da' ? 1
 
 const num = (n: number, s: Say) => fmtNum(n, s.lang);
 const load = (kg: number, s: Say) => `${fmtNum(kgToDisplay(kg, s.unit), s.lang, 2)} ${s.unit}`;
+/** A set as it is known: "80 kg × 6", "12 reps", "0:45". A number nobody wrote is left out, never shown as 0. */
+export function setWords(x: Pick<ExerciseInfo, 'logType'>, d: Omit<SetDone, 'at'> | undefined, s: Say & { far: DistanceUnit }): string {
+  const da = s.lang === 'da';
+  if (!d) return da ? 'Ikke lavet' : 'Not done';
+  const kg = d.kg === undefined ? undefined : x.logType === 'assisted' ? `${load(d.kg, s)} ${da ? 'hjælp' : 'help'}` : x.logType === 'bodyweightReps' ? (d.kg ? `+${load(d.kg, s)}` : undefined) : load(d.kg, s);
+  const reps = d.reps === undefined ? undefined : kg ? `× ${d.reps}` : `${d.reps} reps`;
+  const rest = [d.durationSec === undefined ? undefined : fmtClock(d.durationSec), d.distanceM === undefined ? undefined : `${fmtNum(mToDisplay(d.distanceM, s.far), s.lang, 2)} ${s.far}`].filter(Boolean).join(', ');
+  return [[kg, reps].filter(Boolean).join(' '), rest].filter(Boolean).join(', ') || (da ? 'Lavet, tal kendes ikke' : 'Done, numbers not known');
+}
 const lift = (t: Training, id: string, s: Say) => exerciseName(t.info(id), s.lang);
 
 /** One thing to work on, as a line to pick and to keep ("Beat your best set in Bench press"). */

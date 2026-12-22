@@ -18,6 +18,8 @@ on:
       - 'src/coach/**'
       - 'src/food/**'
       - 'src/home/**'
+      - 'src/progress/**'
+      - 'src/health/**'
       - 'src/contracts/**'
       - 'tools/native-app/build-signed.mjs'
       - 'tools/native-app/data-proof.mjs'

@@ -28,15 +28,17 @@ const line = (r: Routine) => `${r.items.length} ${L(r.items.length === 1 ? 'exer
 const edit = (id: string, ...edits: RoutineEdit[]) => save((c) => editRoutine(c.records, { today: c.today, id, edits }));
 const editOrSay = (id: string, ...edits: RoutineEdit[]) => saveOrSay((c) => editRoutine(c.records, { today: c.today, id, edits }));
 
+/** An older routine can lack a number: it stays empty, and one that isn't touched isn't written. */
+const known = (n: number | undefined) => String(n ?? '');
 function numbers(d: TrainData, r: Routine, it: RoutineItem) {
   const x = exerciseInfo(it.exerciseId, d.records), timed = x.logType === 'duration' || x.logType === 'distance';
   openForm({
     title: exerciseName(x, d.lang),
     fields: [
-      { key: 'workingSets', label: L('Working sets', 'Arbejdssæt'), kind: 'number', value: String(it.workingSets) }, { key: 'warmupSets', label: L('Warm-up sets', 'Opvarmningssæt'), kind: 'number', value: String(it.warmupSets) },
-      ...(timed ? [{ key: 'sec', label: L('Seconds', 'Sekunder'), kind: 'number' as const, value: String(it.targetDurationSec ?? '') }]
-        : [{ key: 'repMin', label: L('Reps from', 'Gentagelser fra'), kind: 'number' as const, value: String(it.repMin) }, { key: 'repMax', label: L('Reps to', 'Gentagelser til'), kind: 'number' as const, value: String(it.repMax) }]),
-      { key: 'restSec', label: L('Rest, seconds', 'Pause, sekunder'), kind: 'number', value: String(it.restSec) }, { key: 'note', label: L('Note', 'Note'), kind: 'text', value: it.note ?? '' },
+      { key: 'workingSets', label: L('Working sets', 'Arbejdssæt'), kind: 'number', value: known(it.workingSets) }, { key: 'warmupSets', label: L('Warm-up sets', 'Opvarmningssæt'), kind: 'number', value: known(it.warmupSets) },
+      ...(timed ? [{ key: 'sec', label: L('Seconds', 'Sekunder'), kind: 'number' as const, value: known(it.targetDurationSec) }]
+        : [{ key: 'repMin', label: L('Reps from', 'Gentagelser fra'), kind: 'number' as const, value: known(it.repMin) }, { key: 'repMax', label: L('Reps to', 'Gentagelser til'), kind: 'number' as const, value: known(it.repMax) }]),
+      { key: 'restSec', label: L('Rest, seconds', 'Pause, sekunder'), kind: 'number', value: known(it.restSec) }, { key: 'note', label: L('Note', 'Note'), kind: 'text', value: it.note ?? '' },
     ],
     save: (v) => {
       const to: Record<string, number> = {};
@@ -55,9 +57,9 @@ export function RoutinePage({ id }: { id: string }) {
     <Screen title={r.name} back>
       <Note>{line(r)}</Note>
       <Rows empty={L('Nothing in it yet.', 'Der er intet i det endnu.')} items={r.items.map((it, i) => {
-        const x = exerciseInfo(it.exerciseId, d.records), name = exerciseName(x, d.lang), reps = it.repMin === it.repMax ? `${it.repMin}` : `${it.repMin}–${it.repMax}`;
+        const x = exerciseInfo(it.exerciseId, d.records), name = exerciseName(x, d.lang), reps = [...new Set([it.repMin, it.repMax].filter((x) => x !== undefined))].join('–');
         const what = x.logType === 'duration' || x.logType === 'distance' ? (it.targetDurationSec ? `${it.targetDurationSec} s` : '') : reps;
-        return { key: it.id, label: name, sub: [it.warmupSets ? `${it.warmupSets} ${L('warm-up', 'opvarmning')}` : '', `${L('rest', 'pause')} ${it.restSec} s`, it.note ?? ''].filter(Boolean).join(' · '), value: `${it.workingSets}${what ? ` × ${what}` : ''}`, onPress: () => openMenu({ title: name, items: [
+        return { key: it.id, label: name, sub: [it.warmupSets ? `${it.warmupSets} ${L('warm-up', 'opvarmning')}` : '', it.restSec === undefined ? '' : `${L('rest', 'pause')} ${it.restSec} s`, it.note ?? ''].filter(Boolean).join(' · '), value: [known(it.workingSets), what].filter(Boolean).join(' × ') || undefined, onPress: () => openMenu({ title: name, items: [
           { label: L('Sets, reps and rest', 'Sæt, gentagelser og pause'), stays: true, onPress: () => numbers(d, r, it) },
           ...(i > 0 ? [{ label: L('Move up', 'Flyt op'), onPress: () => editOrSay(id, { do: 'move', itemId: it.id, to: i - 1 }) }] : []),
           ...(i < n - 1 ? [{ label: L('Move down', 'Flyt ned'), onPress: () => editOrSay(id, { do: 'move', itemId: it.id, to: i + 1 }) }] : []),

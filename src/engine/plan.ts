@@ -34,7 +34,7 @@ export class EngineError extends Error {
 }
 
 /** Fields that are bookkeeping, never part of what a change "is" (and never restored by Undo). */
-const BOOK = ['rev', 'updatedAt', 'stamp'];
+export const BOOK = ['rev', 'updatedAt', 'stamp'];
 
 function setFields(rec: Rec, set: Record<string, unknown>, ctx: Ctx): Rec {
   const out: Rec = { ...rec, stamp: ctx.actionId };
@@ -328,6 +328,8 @@ export function planUndo(action: Action, current: Map<string, Rec | undefined>, 
         } else if (!deepEqual(cur[f] ?? null, ch.after[f] ?? null)) mine.push({ id: ch.id, field: f, expected: ch.after[f] ?? null, actual: cur[f] ?? null });
       }
     }
+    // before 22 Dec one brought back was written down in part: anything that happened to it since counts
+    if (cur && !mine.length && ch.before?.deleted && !ch.after.deleted && ch.after.id === undefined && (cur.updatedAt as number) > action.at) mine.push({ id: ch.id, field: '*', expected: 'unchanged', actual: 'changed' });
     if (mine.length) { conflicts.push(...mine); continue; }
     // engine bookkeeping (version, created time) is never put back by Undo: it describes the record, not the change
     const back = ch.before ? Object.fromEntries(Object.entries(ch.before).filter(([k]) => !(ENGINE_FIELDS as readonly string[]).includes(k))) : null;
@@ -357,6 +359,10 @@ export function heldBack(action: Action, records: Map<string, Rec>, ctx: Ctx): S
   // sets done under an exercise that this action put in another's place belong to it
   const sets = [...records.values()].filter((r) => r.kind === 'set' && !r.deleted && (r.updatedAt as number) > action.at);
   for (const c of action.changes) if (c.kind === 'slot' && c.before && c.after.exerciseId !== undefined && sets.some((r) => r.slotId === c.id)) hold.add(c.id);
+  // nor may a workout go back to another day without a set added to it since
+  for (const c of action.changes) if (c.kind === 'session' && c.before?.day && c.after.day && sets.some((r) => r.sessionId === c.id && !touched.has(r.id))) {
+    for (const x of action.changes) if (x.id === c.id || records.get(x.id)?.sessionId === c.id) hold.add(x.id);
+  }
   const newDay = action.changes.some((c) => c.kind === 'settings' && c.after.dayStartHour !== undefined);
   const brought = new Set(action.changes.filter((c) => c.kind === 'session' && (!c.before || c.before.deleted)).map((c) => c.id));
   for (;;) {
@@ -365,6 +371,9 @@ export function heldBack(action: Action, records: Map<string, Rec>, ctx: Ctx): S
     const before = hold.size;
     // a new day start that stays keeps what moved with it
     if (newDay && ![...next.values()].some((r) => r.kind === 'settings')) for (const c of action.changes) if (Object.keys(c.after).join() === 'day') hold.add(c.id);
+    // a part of a workout they deleted since has nowhere to come back to
+    const there = (id: unknown) => { const r = next.get(id as string) ?? records.get(id as string); return !!r && !r.deleted; };
+    for (const r of next.values()) if ((r.kind === 'slot' || r.kind === 'set') && !r.deleted && records.get(r.id)?.deleted && !(there(r.sessionId) && (r.kind === 'slot' || there(r.slotId)))) hold.add(r.id);
     if (!going.size && hold.size === before) return hold;
     const need = (id: unknown) => { if (typeof id === 'string' && going.has(id)) hold.add(id); };
     for (const was of records.values()) {

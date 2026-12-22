@@ -87,7 +87,8 @@ function look(records: AnyRecord[]): Look {
 
 /** A workout made for one day, which no plan pointed at then: it is that day's, before anything else (of two, the first). */
 function withLoose(p: PlanData, routines: Look['routines']): PlanData {
-  const loose = new Map([...routines.values()].flatMap((r) => (r.oneOff && !r.basedOn && !p.overrides.some((o) => o.routineId === r.id) && !p.extras.some((x) => x.routineId === r.id) ? [[r.oneOff, r.id] as const] : [])).reverse());
+  const had = (day: string) => p.overrides.some((o) => { const r = o.date === day ? routines.get(o.routineId) : undefined; return r?.oneOff === day && !r.basedOn; });
+  const loose = new Map([...routines.values()].flatMap((r) => (r.oneOff && !r.basedOn && !had(r.oneOff) && !p.overrides.some((o) => o.routineId === r.id) && !p.extras.some((x) => x.routineId === r.id) ? [[r.oneOff, r.id] as const] : [])).reverse());
   return loose.size ? { ...p, overrides: [...p.overrides.filter((o) => !loose.has(o.date)), ...[...loose].map(([date, routineId]) => ({ date, routineId }))], cleared: p.cleared.filter((d) => !loose.has(d)) } : p;
 }
 
@@ -258,8 +259,9 @@ function dayOf(l: Look, day: string, today: string, plan = l.plan): DayPlan {
   for (const i of lifts) if (i.state === 'planned') take(i, began[0], () => 'instead');
   const tick = (i: PlannedItem, a: Activity | undefined) => { if (a && i.state === 'planned' && sports.includes(a)) { sports.splice(sports.indexOf(a), 1); i.state = 'done'; i.by = a.id; } };
   // of two runs on one day, the one nearest in time to the one that was done
-  const minutes = (a: Activity) => { const c = wallClock(a.startAt!, a.tz); return c.h * 60 + c.min; };
-  for (const { i, a } of items.flatMap((i) => (i.sport && i.time ? sports.filter((a) => a.type === i.sport && a.startAt !== undefined).map((a) => ({ i, a, gap: Math.abs(minutes(a) - Number(i.time!.slice(0, 2)) * 60 - Number(i.time!.slice(3))) })) : [])).sort((x, y) => x.gap - y.gap)) tick(i, a);
+  const into = (h: number, min: number) => ((h - l.dayStart + 24) % 24) * 60 + min;
+  const minutes = (a: Activity) => { const c = wallClock(a.startAt!, a.tz); return into(c.h, c.min); };
+  for (const { i, a } of items.flatMap((i) => (i.sport && i.time ? sports.filter((a) => a.type === i.sport && a.startAt !== undefined).map((a) => ({ i, a, gap: Math.abs(minutes(a) - into(Number(i.time!.slice(0, 2)), Number(i.time!.slice(3)))) })) : [])).sort((x, y) => x.gap - y.gap)) tick(i, a);
   for (const i of items) if (i.sport) tick(i, sports.find((a) => a.type === i.sport));
   const said = !!p?.notTrained.includes(day);
   if (day < today || said) for (const i of items) if (i.state === 'planned') i.state = said ? 'off' : 'notLogged';
@@ -454,6 +456,14 @@ export class Draft {
     this.place(day, { routine: this.l.routines.get(x.routineId!)!, origin: x.originDate });
   }
 
+  /** The week now has a workout on a day where it stood beside the rest by hand: one of the two is enough. */
+  merge() {
+    this.p.extras = this.p.extras.filter((x) => {
+      const r = x.routineId && x.date >= this.today ? this.l.routines.get(x.routineId) : undefined, main = r && this.main(x.date)?.routine;
+      return !main || r.oneOff !== undefined || main.id !== r.id || settled(this.item(x.date, x.id));
+    });
+  }
+
   /** Before the repeating week changes: days up to yesterday keep the week they had. */
   keepPast() {
     const { mode, weekly, activities, sportTimes, earlier } = this.p;
@@ -508,6 +518,8 @@ const dayName = (day: string) => DAYS[weekdayOf(day)];
 const named = (i: PlannedItem) => i.routine?.name ?? (i.sport![0].toUpperCase() + i.sport!.slice(1));
 /** The same workout, still to do on a day (`not`: another one than this). */
 const has = (d: Draft, day: string, r: Routine, not?: string) => d.day(day).items.find((i) => i.routine && i.key !== not && baseId(i.routine) === baseId(r) && !settled(i));
+/** What would be on a day twice if two days traded their main workouts. */
+const tradeTwin = (d: Draft, x: PlannedItem | undefined, a: string, y: PlannedItem | undefined, b: string) => (x && has(d, b, x.routine!)) ?? (y && has(d, a, y.routine!));
 const settled = (i: PlannedItem | undefined) => !!i && (i.state === 'now' || i.state === 'done' || i.state === 'instead');
 
 // ── setting, skipping, adding ────────────────────────────
@@ -534,14 +546,18 @@ export function setDay(records: AnyRecord[], o: { today: string; day: string; ro
     // today's is done or under way: today keeps it, the new week starts next time
     const kept = settled(today) && today!.state !== 'instead';
     if (kept) d.place(first, { routine: today!.routine!, origin: today!.originDay });
+    d.merge();
     return d.done('plan.set', `Every ${dayName(o.day)}: ${says}`, { startsOn: kept ? addDays(first, 7) : first });
   }
   const was = d.item(o.day, 'main');
   if ((settled(was) && was!.state !== 'instead') || (!routine && d.day(o.day).items.some((i) => i.routine && (i.state === 'now' || i.state === 'done')))) return no('done');
   if (was && routine && was.routine!.id === routine.id) return no('nothing');
-  d.place(o.day, routine && { routine });
+  const beside = routine && has(d, o.day, routine, 'main');
+  // it stands beside the main one: now it is the main one
+  if (beside) { d.place(o.day, null); d.promote(o.day, beside.key); }
+  else d.place(o.day, routine && { routine });
   // a rotation has nothing on a coming day yet: say that nothing goes there
-  if (!routine && !was && d.p.mode === 'rotation' && !d.p.cleared.includes(o.day)) d.p.cleared.push(o.day);
+  if (!routine && d.p.mode === 'rotation' && !d.p.cleared.includes(o.day)) d.p.cleared.push(o.day);
   if (!routine) d.p.extras = d.p.extras.filter((x) => !(x.date === o.day && x.routineId));
   return d.done('plan.set', `${dayName(o.day)} ${o.day}: ${says}`, was ? { displaced: { routineId: baseId(was.routine!) } } : {});
 }
@@ -742,10 +758,11 @@ function thisWeeks(d: Draft, i: PlannedItem, a: number, b: number, same: (x: Pla
 
 /**
  * A workout's weekday for good. Each week that differs from the usual one is turned by itself: what stands on its usual
- * day goes along, what was moved, skipped or put there by hand stays. This week turns too when it still can (`wait`: it
- * may not), else it stays as it is.
+ * day goes along, what was moved, skipped or put there by hand stays. A week that can't turn (this one when it is done or
+ * over, one that has the same workout there by hand) stays whole. `stay`: weeks, by their first day, that must stay; the
+ * ones that do are added.
  */
-function moveLiftWeekly(d: Draft, i: PlannedItem, o: { to: string; clash?: Clash }, type = 'plan.move', wait = false): Edit | Refused {
+function moveLiftWeekly(d: Draft, i: PlannedItem, o: { to: string; clash?: Clash }, type = 'plan.move', stay = new Set<string>()): Edit | Refused {
   if (d.p.mode !== 'weekly') return no('rotation');
   const base = baseId(i.routine!), home = i.originDay ?? i.day, b = weekdayOf(o.to);
   const a = usualDay(home, (wd) => d.p.weekly[wd] === base);
@@ -758,12 +775,14 @@ function moveLiftWeekly(d: Draft, i: PlannedItem, o: { to: string; clash?: Clash
   const label = `${named(i)}: ${DAYS[b]}s instead of ${DAYS[a ?? weekdayOf(home)]}s`;
   if (a === undefined) {
     const first = dateFrom(d.today, b), done = over(d, i), week = (day: string) => startOfWeek(day, d.l.weekStart);
-    const free = (day: string) => !d.paused(day) && !settled(d.item(day, 'main')) && !(has(d, day, i.routine!, i.day === day ? i.key : undefined));
+    const taken = (day: string) => d.under(day).some((x) => x.routine && baseId(x.routine) === base && !(day === i.day && x.key === i.key));
+    const free = (day: string) => !d.paused(day) && !settled(d.item(day, 'main')) && !taken(day);
     const now = free(first) && !(done && week(i.day) === week(first)), from = now ? first : addDays(first, 7);
     // the one it is about takes the new day of its own week; in a week before that, or with that day taken, it stays
     const own = inWeekOf(d, i.day, b), goes = !done && week(i.day) >= week(from) && free(own);
+    const byHand = [...d.p.overrides, ...d.p.extras].map((x) => x.date).filter((day) => day > first && weekdayOf(day) === b && taken(day));
     if (goes) liftOff(d, i);
-    const days = [...new Set([first, ...(own >= first ? [own] : [])])].map((day) => ({ day, there: d.main(day), lift: goes && day === own ? i.routine! : d.l.routines.get(base)!, turns: day === own && week(i.day) >= week(from) ? goes : day >= from }));
+    const days = [...new Set([first, ...(own >= first ? [own] : []), ...byHand])].map((day) => ({ day, there: d.main(day), lift: goes && day === own ? i.routine! : d.l.routines.get(base)!, turns: day === own && week(i.day) >= week(from) ? goes : day >= from && !byHand.includes(day) }));
     d.keepPast();
     d.p.weekly[b] = base;
     for (const { day, there, lift, turns } of days) {
@@ -781,27 +800,30 @@ function moveLiftWeekly(d: Draft, i: PlannedItem, o: { to: string; clash?: Clash
   const there = d.main(dB), old = d.main(dA);
   /** One of the two is there already by hand, not moved from the other day: that week can't trade, so it stays whole. */
   const twin = (A: string, B: string, not?: PlannedItem) => {
-    const by = (day: string, id: string | null, from: string) => d.day(day).items.some((x) => x.routine && baseId(x.routine) === id && !settled(x) && x.originDay !== from && !(not && not.day === day && not.key === x.key));
+    const by = (day: string, id: string | null, from: string) => d.under(day).some((x) => x.routine && baseId(x.routine) === id && x.originDay !== from && !(not && not.day === day && not.key === x.key));
     return by(B, base, A) || (swap && by(A, other, B));
   };
-  const now = !wait && w.can && !settled(d.item(dB, 'main')) && !twin(dA, dB, w.occ) && (!there || usual(there, other) || stands(dB)) &&
+  const now = !stay.has(from) && w.can && !settled(d.item(dB, 'main')) && !twin(dA, dB, w.occ) && (!there || usual(there, other) || stands(dB)) &&
     // the other one needs its day too
     (!swap || (dA >= d.today && !d.paused(dA) && (!old || stands(dA))));
 
   const real = d.item(i.day, i.key);
-  const asked = real?.routine && baseId(real.routine) === base && (w.asked ? now : home >= addDays(from, 7) && !twin(inWeekOf(d, home, a), inWeekOf(d, home, b), real)) ? real : undefined;
-  const week = asked && startOfWeek(home, d.l.weekStart);
+  const asked = real?.routine && baseId(real.routine) === base && (w.asked ? now : home >= addDays(from, 7) && !stay.has(startOfWeek(home, d.l.weekStart)) && !twin(inWeekOf(d, home, a), inWeekOf(d, home, b), real)) ? real : undefined;
+  // one from last week, put in this one, goes with this one
+  const week = asked && (w.asked ? from : startOfWeek(home, d.l.weekStart));
   // the one asked about, when it isn't simply standing on its usual day
   const lifted = asked && !(asked.key === 'main' && !asked.originDay && asked.day === inWeekOf(d, home, a)) ? asked : undefined;
   if (lifted) liftOff(d, lifted);
 
   const seen = (day: string) => { const A = inWeekOf(d, day, a), B = inWeekOf(d, day, b); return { A, B, x: d.main(A), y: d.main(B), lift: lifted && inWeekOf(d, week!, a) === A ? { routine: lifted.routine! } : undefined }; };
-  const touched = [...d.p.overrides.flatMap((x) => [x.date, x.originDate]), ...d.p.cleared, ...d.p.extras.flatMap((x) => (x.routineId ? [x.date, x.originDate] : [])), week]
+  const touched = [...d.p.overrides.flatMap((x) => [x.date, x.originDate]), ...d.p.cleared, ...d.p.extras.flatMap((x) => (x.routineId ? [x.date, x.originDate] : [])), ...stay, week]
     .filter((x): x is string => !!x && x >= addDays(from, 7));
   const weeks = [...new Set([...(now ? [from] : []), ...touched.map((x) => startOfWeek(x, d.l.weekStart))])].map(seen);
-  const stays = (x: (typeof weeks)[number]) => !x.lift && x.A >= addDays(from, 7) && twin(x.A, x.B);
+  const stays = (x: (typeof weeks)[number]) => !x.lift && x.A >= addDays(from, 7) && (stay.has(startOfWeek(x.A, d.l.weekStart)) || twin(x.A, x.B));
   const turning = weeks.filter((x) => !stays(x));
   const staying = [...(now ? [] : [dA, dB].filter((x) => x >= d.today)), ...weeks.filter(stays).flatMap((x) => [x.A, x.B])].map((x) => [x, d.main(x)] as const);
+  for (const x of weeks.filter(stays)) stay.add(startOfWeek(x.A, d.l.weekStart));
+  if (!now) stay.add(from);
 
   d.keepPast();
   d.p.weekly[b] = base;
@@ -860,6 +882,8 @@ function moveSport(d: Draft, i: PlannedItem, o: { to: string; scope: Scope; clas
     if (o.clash === 'swap') {
       const x = d.item(i.day, 'main'), y = d.item(o.to, 'main');
       if (settled(x) || settled(y)) return no('done');
+      const twin = tradeTwin(d, x, i.day, y, o.to);
+      if (twin) return no('already', { by: twin });
       if (x || y) { d.swap(i.day, o.to); if (y) displaced = { routineId: baseId(y.routine!), to: i.day }; }
     }
     return d.done('plan.move', `Moved ${sport} from ${dayName(i.day)} to ${dayName(o.to)} ${o.to}`, { ...shares(o.to), ...(displaced ? { displaced } : {}) });
@@ -875,16 +899,18 @@ function moveSport(d: Draft, i: PlannedItem, o: { to: string; scope: Scope; clas
   /** Every week, unless a date has a time of its own. */
   const time = inWeek ? d.p.sportTimes[a]?.[sport] : i.time;
   /** One put there by hand at that very time: that week stays whole, so there are never two at once. */
-  const twin = (A: string | undefined, B: string, at: string | undefined, not?: PlannedItem) => d.under(B).some((x) => x.sport === sport && x.time === at && !settled(x) && !(A && x.originDay === A) && !(not?.day === B && not.key === x.key));
+  const twin = (A: string | undefined, B: string, at: string | undefined, not?: PlannedItem) => d.under(B).some((x) => x.sport === sport && x.time === at && !(A && x.originDay === A) && !(not?.day === B && not.key === x.key));
 
   // with the workouts trading days too, both start in the same week
   const wd = d.p.weekly[b] && d.l.routines.has(d.p.weekly[b]!) ? b : a;
   const routine = o.clash === 'swap' && d.p.weekly[wd] && d.p.weekly[a] !== d.p.weekly[b] ? d.l.routines.get(d.p.weekly[wd]!) : undefined;
-  const trade = routine && ((draft: Draft, wait: boolean) => { const back = wd === b ? a : b; return moveLiftWeekly(draft, asWeek(inWeekOf(d, home, wd), routine), { to: inWeekOf(d, home, back), clash: 'swap' }, 'plan.move', wait); });
-  const tried = trade?.(new Draft(d.records, d.today), false);
+  const trade = routine && ((draft: Draft, stay: Set<string>) => { const back = wd === b ? a : b; return moveLiftWeekly(draft, asWeek(inWeekOf(d, home, wd), routine), { to: inWeekOf(d, home, back), clash: 'swap' }, 'plan.move', stay); });
+  // a week in which either can't turn stays whole for both
+  const stay = new Set<string>();
+  const tried = trade?.(new Draft(d.records, d.today), stay);
   if (tried && !tried.ok) return tried;
   const done = over(d, i);
-  const now = (!tried || week(tried.startsOn!) <= week(first)) && (inWeek ? can && !twin(dA, dB, occ!.time, occ) : !d.paused(first) && !twin(undefined, first, time, i) && !(done && week(i.day) === week(first)));
+  const now = !stay.has(week(first)) && (inWeek ? can && !twin(dA, dB, occ!.time, occ) : !d.paused(first) && !twin(undefined, first, time, i) && !(done && week(i.day) === week(first)));
   const startsOn = now ? first : unpaused(d, addDays(first, 7));
 
   /** On a date the week now has it: another time than usual, or not at all (null). */
@@ -895,15 +921,16 @@ function moveSport(d: Draft, i: PlannedItem, o: { to: string; scope: Scope; clas
     if (own) d.p.extras.push({ id: newId('px'), date: day, activity: sport, ...(own.time ? { time: own.time } : {}), originDate: day });
   };
   // each week that isn't simply the usual one, read before anything changes
-  const touched = [i.day, ...d.p.sportOff.flatMap((x) => (x.type === sport ? [x.date] : [])), ...d.p.extras.flatMap((x) => (x.activity === sport ? [x.date, x.originDate ?? x.date] : []))].filter((x) => x >= next).map(week);
+  const touched = [i.day, ...stay, ...d.p.sportOff.flatMap((x) => (x.type === sport ? [x.date] : [])), ...d.p.extras.flatMap((x) => (x.activity === sport ? [x.date, x.originDate ?? x.date] : []))].filter((x) => x >= next).map(week);
   const weeks = [...new Set([from, ...touched])].map((start) => {
     const A = inWeekOf(d, start, a), B = inWeekOf(d, start, b), usual = d.under(A).find((x) => x.sport === sport && x.from === 'week');
     const away = d.p.extras.find((x) => x.activity === sport && x.originDate === A && x.date !== A);
     const asked = start === from ? (now ? occ : undefined) : week(home) === start && !done && i.from !== 'extra' ? d.under(i.day).find((x) => x.key === i.key) : undefined;
     const goes = asked ?? (away ? undefined : usual);
-    return { A, B, usual, away, goes, turns: start === from ? now : !goes || !twin(A, B, goes.time, goes) };
+    return { A, B, usual, away, goes, turns: start === from ? now : !stay.has(start) && (!goes || !twin(A, B, goes.time, goes)) };
   });
-  const mine = inWeekOf(d, i.day, b), alone = !inWeek && !done && week(i.day) >= week(startsOn) && (mine === first ? now : !d.paused(mine) && !twin(undefined, mine, time, i));
+  const mine = inWeekOf(d, i.day, b), alone = !inWeek && !done && week(i.day) >= week(startsOn) && !stay.has(week(mine)) && (mine === first ? now : !d.paused(mine) && !twin(undefined, mine, time, i));
+  const byHand = inWeek ? [] : [...new Set(d.p.extras.map((x) => x.date))].filter((x) => x > first && x !== mine && weekdayOf(x) === b && twin(undefined, x, time, i));
 
   d.keepPast();
   if (inWeek) {
@@ -917,10 +944,13 @@ function moveSport(d: Draft, i: PlannedItem, o: { to: string; scope: Scope; clas
     if (alone) { if (isExtra) drop(i.key); else offOn(i.day); }
     note(first, now ? { time } : null);
     // it stays where it is, so its week has no second one
-    if (!alone && !done && week(i.day) >= week(startsOn)) note(mine, null);
+    if (!alone && !done && week(i.day) >= week(startsOn)) { note(mine, null); stay.add(week(mine)); }
+    for (const day of byHand) { note(day, null); stay.add(week(day)); }
+    if (week(startsOn) > from) stay.add(from);
   } else for (const { A, B, usual, away, goes, turns } of weeks) {
     if (A >= d.today) onAgain(A);
     if (!turns) {
+      stay.add(week(A));
       if (B >= d.today) note(B, null);
       if (usual && A >= d.today && usual.key.startsWith('sport:')) d.p.extras.push({ id: newId('px'), date: A, activity: sport, ...(usual.time ? { time: usual.time } : {}), originDate: A });
       continue;
@@ -935,7 +965,7 @@ function moveSport(d: Draft, i: PlannedItem, o: { to: string; scope: Scope; clas
     } else note(B, goes ? { time: goes.time } : null);
   }
   const label = `${sport[0].toUpperCase() + sport.slice(1)}: ${DAYS[b]}s instead of ${DAYS[a]}s`;
-  if (trade) { const r = trade(d, week(tried!.startsOn!) < week(startsOn)); return r.ok ? { ...r, label, startsOn } : r; }
+  if (trade) { const r = trade(d, stay); return r.ok ? { ...r, label, startsOn } : r; }
   return d.done('plan.move', label, { startsOn, ...shares(startsOn) });
 }
 
@@ -957,7 +987,7 @@ export function swapDays(records: AnyRecord[], o: { today: string; a: string; b:
   if (!x && !y) return no('notPlanned');
   if (settled(x) || settled(y)) return no('done');
   if (x && y && baseId(x.routine!) === baseId(y.routine!)) return no('nothing');
-  const twin = (x && has(d, o.b, x.routine!)) ?? (y && has(d, o.a, y.routine!));
+  const twin = tradeTwin(d, x, o.a, y, o.b);
   if (twin) return no('already', { by: twin });
   d.swap(o.a, o.b);
   return d.done('plan.swap', `Swapped ${dayName(o.a)} ${o.a} and ${dayName(o.b)} ${o.b}`);
@@ -1040,5 +1070,6 @@ export function setWeek(records: AnyRecord[], o: { today: string; weekly?: Recor
   const keep = d.keepToday();
   Object.assign(d.p, structuredClone(next));
   keep();
+  d.merge();
   return d.done('plan.week', 'Set the week');
 }

@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vitest';
 import type { Engine } from '../../src/engine/engine';
 import { fixMeasurement, fixWater, fixWeight, logMeasurements, logWater, logWeight, practicesOf, removeEntry, samePractice, type LogCtx, type Logged } from '../../src/engine/log';
 import { activityWords, addToActivity, fixActivity, logActivity, logPractice, plannedPractices } from '../../src/engine/logActivity';
-import type { Activity, Bodyweight, Measurement, Water } from '../../src/engine/model';
+import { logWorkout } from '../../src/engine/logWorkout';
+import { move } from '../../src/engine/week';
+import type { Activity, Bodyweight, Measurement, Session, Water } from '../../src/engine/model';
 import type { NewRecord } from '../../src/engine/plan';
 import { momentOn, placeOn, resolveWhen } from '../../src/engine/when';
 import { recordedWeighIns, latestWeighIn } from '../../src/engine/bodyweight';
@@ -226,6 +228,16 @@ describe('sport', () => {
     expect(e.all('activity')).toHaveLength(3);
     expect(get<Activity>(e, 'w1').intensity).toBeUndefined();
   });
+  it('a fix or a delete made from an old picture of the entry writes nothing', async () => {
+    const { e } = await at();
+    const [w, kg, waist, run] = [await save(e, logWater(ctx(e, NOW), { ml: 500 })), await save(e, logWeight(ctx(e, NOW), { value: 82 })),
+      await save(e, logMeasurements(ctx(e, NOW), { values: { waist: 80 } })), await save(e, logActivity(ctx(e, NOW), { type: 'run', minutes: 30 }))];
+    const old = ctx(e, NOW);
+    for (const r of [fixWater(old, w.id, { ml: 750 }), fixWeight(old, kg.id, { value: 83 }), fixMeasurement(old, waist.id, { value: 81 }), fixActivity(old, run.id, { minutes: 40 })]) await save(e, r);
+    const late = [fixWater(old, w.id, { ml: 250 }), fixWeight(old, kg.id, { value: 84 }), fixMeasurement(old, waist.id, { value: 82 }), fixActivity(old, run.id, { minutes: 50 }), ...[w, kg, waist, run].map((x) => removeEntry(old, x.id))];
+    for (const r of late) expect((await e.commit((r as Extract<Logged, { ok: true }>).action)).status).toBe('failed');
+    expect([get<Water>(e, w.id).ml, get<Bodyweight>(e, kg.id).kg, get<Measurement>(e, waist.id).cm, get<Activity>(e, run.id).durationSec]).toEqual([750, 83, 81, 2400]);
+  });
   it('two typed practices on one day are two, and an evening one is not the morning one', async () => {
     const { e } = await at();
     const a = await save(e, logActivity(ctx(e, NOW), { type: 'wrestling' }));
@@ -284,6 +296,23 @@ describe('sport', () => {
     expect(get<Activity>(e, mine.id)).toMatchObject({ rounds: 6 });
     expect(get<Activity>(e, mine.id).deleted).toBeUndefined();
     expect(get<Activity>(e, 'w1').rounds).toBeUndefined();
+  });
+  it('the practices of a day are the moved ones, not the usual week’s', async () => {
+    const { e } = await at();
+    await e.commit({ type: 't', label: 't', ops: [{ op: 'create', record: { id: 'plan', kind: 'plan', mode: 'weekly', weekly: {}, rotation: { order: [], pointer: 0, perWeek: 3 }, overrides: [], cleared: [], activities: { 2: ['wrestling'] } } as unknown as NewRecord }] });
+    const m = move(e.allRecords(), { today: '2026-12-21', day: '2026-12-22', key: 'sport:wrestling', to: '2026-12-23', scope: 'once' });
+    if (!m.ok) throw new Error(m.why);
+    await e.commit({ type: m.type, label: m.label, ops: m.ops });
+    expect(plannedPractices(e.allRecords(), '2026-12-22')).toEqual([]);
+    const [p] = plannedPractices(e.allRecords(), '2026-12-23');
+    const s = await save(e, logPractice(ctx(e, ms('2026-12-23T20:00:00+01:00')), p.id));
+    expect(plannedPractices(e.allRecords(), '2026-12-23')[0].loggedId).toBe(s.id);
+  });
+  it('a workout logged from a one-day version counts for the routine it came from', async () => {
+    const { e } = await at();
+    await e.commit({ type: 't', label: 't', ops: [{ op: 'create', record: { id: 'copy', kind: 'routine', name: 'Push', items: [], basedOn: 'push', oneOff: '2026-12-21' } as unknown as NewRecord }] });
+    const s = await save(e, logWorkout(ctx(e, NOW), { routineId: 'copy' }));
+    expect(get<Session>(e, s.id).routineId).toBe('push');
   });
   it('one tap logs the practice the home shows', async () => {
     const { e } = await at();

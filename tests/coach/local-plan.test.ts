@@ -108,6 +108,16 @@ describe('move a planned day in words', () => {
     expect(all()).toEqual(before);
   });
 
+  it('moves today’s workout of a rotation too (Codex, PR #199)', async () => {
+    const { e, say, on } = await week();
+    await e.commit({ type: 't', label: 't', source: 'system', ops: [{ op: 'update', id: 'plan', set: { mode: 'rotation', rotation: { order: ['Pull', 'Legs'], pointer: 0, perWeek: 3 }, activities: {} } }] });
+    expect(on(TODAY)).toEqual(['Pull']);
+    const r = await say('move pull from today to Thursday');
+    expect([r.did.length, r.offers.length, r.coach]).toEqual([1, 0, false]);
+    expect([on(TODAY), on(THU)]).toEqual([[], ['Pull']]);
+    expect((await say('undo')).did).toHaveLength(1);
+    expect(on(TODAY)).toEqual(['Pull']);
+  });
   it('asks before two workouts trade days', async () => {
     const { say, on, all } = await week();
     const before = all();
@@ -133,6 +143,16 @@ describe('move a planned day in words', () => {
     c.set(Date.parse('2026-12-28T10:00:00+01:00'));
     await say('move this week’s legs to tuesday');
     expect([on('2026-12-29').includes('Legs'), on('2027-01-01').includes('Legs')]).toEqual([true, false]);
+  });
+
+  it('puts it beside today’s when today’s is already done', async () => {
+    const { e, c, say, on, open } = await week();
+    c.set(Date.parse(`${WED}T10:00:00+01:00`));
+    await say('start pull');
+    await e.commit({ type: 'session.finish', label: 'f', source: 'tap', ops: finishSession(open()[0], c.now()) });
+    expect((await say('move legs from friday to today')).did).toHaveLength(1);
+    expect(on(WED)).toEqual(['Pull', 'Legs']);
+    expect(dayPlan(e.allRecords(), WED, WED).items.map((i) => i.state)).toEqual(['done', 'planned']);
   });
 
   it('asks which day when two are just as near', async () => {

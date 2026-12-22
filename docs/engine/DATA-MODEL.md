@@ -325,16 +325,19 @@ three versions: what old Aven said at the last import, what is here now, and wha
   a routine that was deleted here.
 - **An older file than the last one** only adds what isn't here (`addsOnly`). When it can't be told which is newer, it is treated the same way and said.
 - **Never read as deleted**: a list that is missing or damaged, a damaged or still running workout, and the
-  Coach's memory once old Aven's list is full (it then drops its oldest itself). More than 5 and over 20% of a list
+  Coach's memory once old Aven's list has been full (it then drops its oldest itself). More than 5 and over 20% of a list
   gone at once is kept, and said. More than half of everything gone means old Aven was set up from new: only new things come in, and that is said once.
 - **Today's steps**: a health day's numbers follow the later file, so the half day of an earlier export is filled up.
 - **Power lost halfway**: it is one transaction, so nothing is written, and the same file can be brought in again.
 - The report (`said`) and the write come from the same function; the write runs it again inside its transaction, so a change
   made after the preview counts, and what it says afterwards is what it did.
 - The import that runs by itself (Coach page) keeps at most one last-known-good copy a day, so it doesn't push out older ones.
-- Known limits: a routine or week brought in by a restore made before 22 Dec, then changed here, counts as yours whole; a changed
-  start date on a memory card isn't remembered across a restore to a new phone; past days are moved for a new day start only
-  when the file brings that new day start here, not the other way round.
+- **What hangs together stays together**: a set done here keeps the exercise it was done under when old Aven swaps that exercise, and
+  follows its workout to another day. A restore never deletes a workout, exercise or routine that something on this phone still uses.
+- **Known limits**: a routine or week brought in by a restore made before 22 Dec, then changed here, counts as yours whole. Past days
+  move for a new day start only when the file brings it here, not the other way round. A week set and cleared again before old Aven
+  first came in may be filled by it (said, and Undo takes it back). Once old Aven's memory list has been full (60 cards), an import
+  never deletes a card here.
 - Tests: `tests/engine/reimport.test.ts` and `reimport-edges.test.ts` (each row above, imports from before this, new phones, power loss, random histories
   in both apps), also on SQLite. Not yet tried on Omar's real files: `tests/engine/real-old-files.test.ts` does
   that on the PC where they are, and prints counts only.
