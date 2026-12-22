@@ -77,6 +77,14 @@ behind plain buttons that are nobody's design. A yes alone isn't enough: 2, 3, 6
     nothing to tap. A day with nothing planned is called a rest day.
   - On a day without a plan the home offers nothing to start. Old Aven had his workouts and "Wrestling" there, one tap each.
   - Its only food number is protein. The calories he has left, the first thing on old Aven's home, are nowhere on it.
+- **Decided for those last two** by the thread that draws the home (22 December). Not built, and he hasn't seen it:
+  - The pill that is already there shows his next routine ("Push", "last done Thursday") with Start. Tapping the words opens
+    Train, with Wrestling and the other routines. No routines yet: "Workout" with Choose, which opens Train. A running workout
+    and a meal that is due go first. No Start on a rest day in his week, or in a break: `dayPlan` in `src/engine/week.ts`
+    already tells those (`rest`, `paused`) from a day that is open (`open`, `none`).
+  - The big number shows the goal that is still open: protein until it's reached, then "640 kcal left today" in the same
+    place, never both. Both side by side are on Food. If calories are his main goal they come first, which needs a setting
+    that doesn't exist yet. As with protein now: no number when he ate something of unknown size.
 - **Done when** he has said yes to each screen on his phone, a stranger finds Start workout and Log food within five
   seconds, and the home holds 60 on the OnePlus and 120 while he swipes on his S26, without getting hot.
 
@@ -410,7 +418,7 @@ screen by screen. By now all of them have had it. It found about 40 missing deta
 - Wrong today: the workout after it's finished (1).
 - Logic ready: water, week strip, missed workouts and moving them, sets per muscle, new bests, weight and its trend (4, 5, 9).
 - Missing: usual foods in one tap (5), how long a workout takes, its muscles, and the next one with what to beat (4); calories
-  left, and something to start on a day without a plan (1).
+  left, and something to start on a day without a plan (how is decided in 1).
 - Folded into the Coach's line: Coach pin, briefing, health line, training reminder, notes and nudges, daily insights,
   week in review (17).
 
