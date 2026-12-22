@@ -59,11 +59,14 @@ Response = how quick it feels, in seconds. Damping 1 = no overshoot. Mass is alw
 ## 3. What each movement does
 
 **Tap a tile, card, picture or bar: it grows into its page.** `open`, back with `close`.
-- Finger down: small buttons shrink to .955, tiles to about .98, rows only light up.
+- Finger down: buttons shrink to .955, bare icons without a plate to about .88 (less can't be seen), tiles to about .98, rows only light up.
 - On lift the page is drawn exactly on top of the tile (same place, size, corners, colour) and the tile hides in that same
   frame. One value from 0 to 1 drives everything.
 - **All four edges run on the same value,** so it is one movement. Wide first and then tall felt to him like "two different movements,
-  like to the side then up" (Home, 22 Dec). Draw the growing tile as its own sheet above its neighbours; they fade out in the first third.
+  like to the side then up" (Home, 22 Dec). Draw the growing tile as its own sheet above its neighbours.
+- **The neighbours: fade or push?** If the place still fills the screen without them (Home's widgets), they fade out in the first third
+  while the tile grows over them. If they are the screen (a list, like Food), the growing thing pushes them out of the way at full
+  strength; fading them left an empty page for 0.1 s.
 - What both have (number, picture, bars, line) travels across. Other old text is gone by 25 %. New text comes between
   35 % and 80 %, so the card is never empty: something he knows is always on its way.
 - New text hangs from the thing that travels and moves with it. If it stands still and waits, the number runs over it.
@@ -79,7 +82,8 @@ the button's side, one by one, from 0.66. The glass is clear while it moves and 
 backwards. Thrown down, it gets narrow and falls into the button as one piece, and the button takes the bounce. Only for a round button that opens a short menu; never for a page.
 
 **Sheet:** comes from the bottom, or out of the button that opened it. It follows a finger down 1:1 from anywhere that
-isn't scrolling. A list longer than its sheet scrolls first and then takes the sheet along in the same pull. Pulled past its top it gives a little (rubber band, section 4).
+isn't scrolling. A list longer than its sheet scrolls first and then takes the sheet along in the same pull. From then on the list's
+own scrolling is stopped, or both move. After such a scroll a flick closes only if the sheet itself has moved over 60 px. Pulled past its top it gives a little (rubber band, section 4).
 
 **Swipe:** the thing goes the way the finger goes. A small tug at the start shows where it will end. Section 4 has the numbers.
 
@@ -127,7 +131,7 @@ px here means CSS px on the web and dp in the app.
 | What | Value |
 |---|---|
 | It counts as a swipe after | 10 px (Home's day: 7). Then follow from that point, so nothing jumps |
-| Finger speed | measured over the last 90 ms, and the point just before; 0 if the finger stood still for more than 70 ms. Take a sample on down, every move and lift |
+| Finger speed | measured over the last 90 ms, and the point just before; 0 if the finger stood still for more than 70 ms. Take a sample on down, every move and lift, with the event's own time, not the clock when your code runs |
 | Where it will land | position + speed × 0.5 s (speed in px per s). Pick the nearest stop to **that**, not to the finger. A clear flick (over 450 px per s) always goes its own way |
 | Past the end (rubber band) | `(1 − 1 / (x × .55 / size + 1)) × size`, x = how far past. Let go at the speed the thing had, not the finger |
 | Never too fast | one flick moves at most one page, or two moments on Home |
@@ -185,6 +189,7 @@ keeps its own code and only takes the numbers.
 - Prepare pictures before the move, in a worker. Nothing heavy in the first 100 ms after a tap.
 - Where nothing scrolls: `touch-action: none` and also `touchmove` with `preventDefault`, or Chrome swallows taps for about a
   second after a flick (seen on our own phones). In a list, a sideways swipe uses `pan-y pinch-zoom` instead. More phone facts: `aven2/shared-speed-2026-12-22/FIXES-22-DEC.md` in the shared folder.
+- A box with a mask or opacity under 1 around a blurred layer switches that blur off. Fade the blurred layers themselves.
 - In a shader, read a picture with `textureLod` when it happens inside an `if` or a loop. With plain `texture` the OnePlus drew thin white
   boxes around every digit; a normal computer shows nothing wrong.
 - Never a list of single floats (`uniform float a[12]`) read inside a loop: on the OnePlus the values came back far too big. Use a list of
