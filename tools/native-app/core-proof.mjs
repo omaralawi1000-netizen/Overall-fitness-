@@ -147,7 +147,7 @@ function s1a() {
   sh(`am start -W -n ${PKG}/dev.aven2.app.MainActivity`);
   sleep(4000);
   const w = `s1a-${Date.now()}`;
-  const a = begin(w);
+  const a = begin(w, SETS.map((x) => ({ ...x, restSec: 900 }))); // finding +30 and Skip on the screen takes minutes on GitHub's machine
   check('S1a', 'the core starts the workout', a.status === 'accepted', a);
   const r = rev();
   check('S1a', 'the open app took it into history and handed it over as its own', door('lines', w).some((l) => l.command === 'workout.adopt') && state().lang === 'en', { rev: r, lines: door('lines', w).map((l) => l.command) });
