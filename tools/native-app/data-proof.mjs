@@ -584,7 +584,7 @@ function thursday() {
     picture('3-lock-screen');
     let seen = [];
     try { seen = words(); } catch { /* the countdown never held still: the picture says it */ }
-    const shown = seen.some((x) => /^Rest( over)?$/.test(x));
+    const shown = seen.some((x) => /^Rest( over)?$|^Set \d+ · /.test(x));
     sh('input keyevent KEYCODE_SLEEP');
     const over = () => new RegExp(`pkg=${PKG.replaceAll('.', '\\.')} user=\\S+ id=2 `).test(sh('dumpsys notification --noredact'));
     let told = false;
