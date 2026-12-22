@@ -321,7 +321,9 @@ export function localLog(c: LocalContext, text: string): ModelReply | undefined 
           for (const p of split.slice(1)) for (const a of p!.acts) if (a.name === 'log_water' || a.name === 'log_weight' || a.name === 'log_foods' || a.name === 'log_activity') a.day = first;
         }
         const opening = openingMeal(body), eaten = split.flatMap((p, i) => (p!.acts.some((a) => a.name === 'log_foods') || p!.unclear ? [{ p: p!, own: OWN_TIME.test(clauses[i]) }] : []));
-        for (const { p, own } of eaten) if (opening && !p.meal && !own) {
+        // "for breakfast 2 eggs, for lunch skyr, and a banana": after another meal or time the first one no longer holds
+        const until = split.findIndex((p, i) => i > 0 && (!!p!.meal || OWN_TIME.test(clauses[i])));
+        for (const { p, own } of eaten) if (opening && !p.meal && !own && (until < 0 || split.indexOf(p) < until)) {
           p.meal = opening;
           for (const a of p.acts) if (a.name === 'log_foods') a.meal = opening;
         }
