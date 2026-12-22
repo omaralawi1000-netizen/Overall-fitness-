@@ -6,8 +6,6 @@ plugins {
   kotlin("jvm") version "2.0.21"
 }
 
-repositories { mavenCentral() }
-
 val core = layout.projectDirectory.dir("../../src/native/modules/aven-core/android/src")
 
 sourceSets {

@@ -251,6 +251,37 @@ Found on the way:
   `aven2-coach.db`) and the in-app `backups/` folder are not in them. The phone read (below) confirmed it: Android is not backing up his
   workouts.
 
+### The build on GitHub (22 Dec 2026)
+`.github/workflows/phone-build.yml` (the file is Omar's yes, 22 Dec). On a push to any branch but main that changes the
+app, a GitHub machine builds that commit with the same script as the PC (`build-signed.mjs`, test profile, x86_64) and
+runs the start-up test on an Android 16 emulator (his OnePlus's version). It never touches main or the public site, and it is separate from
+`verify.yml`, so a red phone build doesn't hide a green `verify`.
+
+**The start-up test** (`data-proof.mjs <emulator> start <test-build.apk>`; it also runs on the PC): the app opens and
+draws its home; ten weeks of made-up data go in; then every record is compared after the app is stopped and opened,
+killed right after a save, updated over the top, and after the phone itself restarts; no crash or freeze on the way.
+
+**Use it on another branch:** merge `claude/project-thread-5ct3a3` into it (or cherry-pick), then push. The result shows
+on the commit as "phone-build". Pictures, the checks and the emulator's log are on the run's page for 7 days as
+`phone-build-results`; the app is not kept.
+
+**The repo is public, so anyone can read what a run prints or keeps.** No secrets are used, the signing key is made on
+the machine and thrown away with it, and the data is made up. Keep it that way: never add his data, his keys or his
+real signing key here. GitHub's standard machines are free and unlimited for public repos
+(docs.github.com, "GitHub-hosted runners", checked 22 Dec); larger ones are not.
+
+**Not covered:** smoothness, blur, touch, Samsung's and OnePlus's own rules, and the Places wallpaper (its pictures are not
+in the repo, so this build shows the stand-in sky). Expo's version check is skipped (`--as-built`): it compares with
+Expo's list of the day, which would turn an untouched branch red; the PC build still runs it.
+
+**Why not Android 17, his S26's version:** its emulator images (37.0 and 37.2) crash their own screen system whenever the
+screen is read on a machine with no graphics card. Tried 22 Dec with every software setting (`swiftshader`, `swangle`,
+`lavapipe`); Android 16 held in the same trial. Android 17 stays with the PC's emulator and his phone.
+
+**Downloads:** Maven Central refused GitHub's shared machines ("429 Too Many Requests"; it had turned `verify-rules` red
+since 14 Dec). Both builds now use Google's copy of it (`tools/native-app/mirror.init.gradle`,
+`tools/native-ci/settings.gradle.kts`). The PC build is unchanged.
+
 ### The build on his phone (read 8 Dec 2026, 23:23, with Omar's yes)
 Omar said yes on 8 Dec (23:21, "Yes, take a look.") to a read-only look. Nothing was installed, opened, changed or
 deleted; the app's package file was copied to the PC to read its certificate, and that copy is deleted.

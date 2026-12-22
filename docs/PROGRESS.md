@@ -30,6 +30,13 @@ Problems found:
 - Compiled and tested without a phone; not felt on one. **Next step:** the phone test in `docs/native-app.md` "Rest alerts
   in the real workout", on the OnePlus. Then Omar's choices: the alert's look and sound, and Done / +30 / Skip on it, which
   come with the workout moving onto the core.
+## Session: the phone app builds on GitHub (22 Dec 2026, night; Opus 5.6)
+- Until now only the PC could compile the app. PR #188 (draft, on top of `claude/home-oneplus-fixes`) adds a GitHub check
+  for phone branches: the real Android build plus a start-up test on an Android 16 emulator (opens, survives a stop, a
+  kill, an update and a phone restart, keeps every record). How it works and how to use it: `docs/native-app.md` "The
+  build on GitHub".
+- Also fixed on this branch: the exam's expired price date (main's #187, ported) and `verify-rules`, red since 14 Dec
+  because Maven Central turned GitHub's machines away.
 
 ## Session: the number's readability, rounds 2 to 4 (9 Dec 2026, day; Opus 5.5): parked by Omar
 - Omar, 16:56: "I don't know why you're doing this. This is the design. It's not for now." The home's number work is parked
