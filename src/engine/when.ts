@@ -35,6 +35,10 @@ export function momentOn(day: string, c: Clock, tz: string, dayStart = 0): numbe
 /** Where a record with only a day sorts: its noon, or now when that is still ahead. */
 export const noonOf = (day: string, tz: string, now: number) => Math.min(now, momentOn(day, { h: 12, min: 0 }, tz));
 
+/** Can something this long have begun on that day and be over by now? */
+export const fits = (day: string, lengthSec: number | undefined, tz: string, o: { now: number; dayStart: number }) =>
+  o.now - (lengthSec ?? 0) * 1000 >= momentOn(day, { h: o.dayStart, min: 0 }, tz, o.dayStart);
+
 /**
  * What they said about when → a moment and its day, or why it can't be. `lengthSec`: how long the thing took. A practice
  * just over counts on the day it began, so 90 minutes logged at 00:20 is the day before's.
@@ -57,7 +61,7 @@ export function resolveWhen(w: When, o: { now: number; tz: string; dayStart: num
   }
   if (w.day === undefined) return { at: o.now, day: dayKeyAt(o.now - (o.lengthSec ?? 0) * 1000, o.tz, o.dayStart), known: 'now' };
   // a practice that long can't have begun on a day this young
-  if (w.day === today && o.now - (o.lengthSec ?? 0) * 1000 < momentOn(today, { h: o.dayStart, min: 0 }, o.tz, o.dayStart)) return { why: 'future' };
+  if (w.day === today && !fits(today, o.lengthSec, o.tz, o)) return { why: 'future' };
   if (w.day === today) return { at: o.now, day: today, known: 'now' };
   return { at: noonOf(w.day, o.tz, o.now), day: w.day, known: 'day' };
 }

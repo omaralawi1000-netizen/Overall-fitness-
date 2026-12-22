@@ -9,7 +9,7 @@ import type { NewRecord, Op } from './plan';
 import { weekdayOf } from './time';
 import { displayToM, fmtNum, mToDisplay, type DistanceUnit } from './units';
 import { newId } from './util';
-import type { Clock, When } from './when';
+import { fits, type Clock, type When } from './when';
 
 export const ACTIVITY_NAMES: Record<ActivityType, { en: string; da: string }> = {
   wrestling: { en: 'Wrestling', da: 'Brydning' }, run: { en: 'Run', da: 'Løb' }, walk: { en: 'Walk', da: 'Gåtur' },
@@ -35,7 +35,7 @@ export interface ActivityDetails {
 
 const LIMITS = { minutes: [1, 1440], rounds: [1, 100], intensity: [1, 3], kcal: [1, 20_000], avgHr: [25, 250], maxHr: [25, 250] } as const;
 const WHOLE = ['rounds', 'intensity'];
-const DETAILS = ['name', 'durationSec', 'distanceM', 'rounds', 'intensity', 'kcal', 'avgHr', 'maxHr', 'note'] as const;
+const DETAILS = ['name', 'durationSec', 'distanceM', 'rounds', 'intensity', 'kcal', 'avgHr', 'maxHr'] as const;
 
 /** The details as record fields: null = take it off, absent = not said. */
 function fields(c: LogCtx, o: ActivityDetails): { set: Record<string, unknown> } | Refused {
@@ -95,6 +95,7 @@ export function fixActivity(c: LogCtx, id: string, o: ActivityDetails & { type?:
   const now = next as unknown as Activity;
   if (now.type === 'other' && !now.name) return no('name');
   if (('startAt' in set || 'durationSec' in set) && now.startAt !== undefined && now.startAt + (now.durationSec ?? 0) * 1000 > c.now) return no('future');
+  if (w && w.startAt === undefined && !fits(w.day, now.durationSec, rec.tz, { now: c.now, dayStart: dayStartOf(c) })) return no('future');
   return change(id, 'activity.fix', `${words(c)('Changed', 'Rettede')} ${said(c, now)}`, Object.keys(set).length ? [{ op: 'update', id, set }] : []);
 }
 
@@ -130,11 +131,13 @@ export function addToActivity(c: LogCtx, id: string, o: ActivityDetails, instead
   if ('why' in f) return f;
   // what they had already written on the record that goes comes along
   const all: Record<string, unknown> = { ...Object.fromEntries(DETAILS.flatMap((k) => (typed?.[k] === undefined ? [] : [[k, typed[k]]]))), ...f.set };
-  const theirs = ['rounds', 'intensity', 'note', 'name'];
-  const { note, ...rest } = Object.fromEntries(Object.entries(all).filter(([k, v]) => v !== null && (theirs.includes(k) || rec[k as keyof Activity] === undefined)));
-  const set = changed(rec, { ...rest, note: note === undefined || `\n${rec.note ?? ''}\n`.includes(`\n${note as string}\n`) ? undefined : rec.note ? `${rec.note}\n${note as string}` : note });
+  const theirs = ['rounds', 'intensity', 'name'];
+  const rest = Object.fromEntries(Object.entries(all).filter(([k, v]) => k !== 'note' && v !== null && (theirs.includes(k) || rec[k as keyof Activity] === undefined)));
+  const note = [typed?.note, f.set.note as string | null | undefined].reduce<string | undefined>((all, n) => (!n || `\n${all ?? ''}\n`.includes(`\n${n}\n`) ? all : all ? `${all}\n${n}` : n), rec.note);
+  const start = rec.startAt === undefined ? typed?.startAt : undefined;
+  const set = changed(rec, { ...rest, note, ...(start !== undefined ? { startAt: start, at: start } : {}) });
   const after = { ...rec, ...set } as Activity;
-  if ('durationSec' in set && after.startAt !== undefined && after.startAt + after.durationSec! * 1000 > c.now) return no('future');
+  if (('durationSec' in set || 'startAt' in set) && after.startAt !== undefined && after.startAt + (after.durationSec ?? 0) * 1000 > c.now) return no('future');
   const ops: Op[] = Object.keys(set).length ? [{ op: 'update', id, set }] : [];
   if (instead !== undefined) ops.push({ op: 'delete', id: instead });
   return change(id, 'activity.add', `${words(c)('Added to', 'Tilføjede til')} ${said(c, after)}`, ops);
