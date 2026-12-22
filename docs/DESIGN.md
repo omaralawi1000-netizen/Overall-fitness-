@@ -501,13 +501,25 @@ that came after it (20:49; his words and the scores in `taste-log.md`). What the
 - The week is two rows: how he slept, what he trained. A night without data says "No record".
 - Tapping a widget opens a full screen, not a pop-up. Later the widget grows into that screen without a cut ("seamless"); no motion before his yes to the layout.
 
-**Inside a widget** (`aven2/health-inside-2026-12-22/`; he found the big place there "a lot of wasted space", 21:06; the strip is Claude's pick, open)
-- A thin strip of the place (to 140 of 892) with the title, then the number on the glass, the Coach's short message, the first picture. Swiping up slides the place
-  away. Tall land stands lower in the strip, so the title reads against sky.
-- Order: today or last night, then the insight that explains the message, then the longer view, then rows that open more ("All nights"). At most three charts a page;
-  what hasn't changed is one row with its number, not a chart.
-- Every page ties health to training once: sleep to the lifts, heart to wrestling and lifting, weight to strength, cardio to easy and hard.
-- "Fitness" is called "Cardio" on the widget and the page. At most one floating button: Remind me, Log, Add; none on Heart and Steps.
+**Inside a widget** (`aven2/health-inside-2-2026-12-22/`; he found the big place there "a lot of wasted space", 21:06. Redrawn after Gemini Neon and
+Codex looked at it, sent 21:51. The strip is Claude's and Codex's pick, Gemini wants no wallpaper; open)
+- A thin strip of the place (to 140 of 892) with the title, then the number on the glass, the Coach's short message, the first picture. Swiping up slides the
+  place away and the number moves into the header ("7 h 40 last night"). Tall land stands lower in the strip, so the title reads against sky.
+- **No floating bar inside.** A thing to do stands where its reason is, as a row: dashed ring, name, one filled button ("In bed by 23:00 tonight / Remind me"
+  under the early nights, "Easy cardio? / Pick a day" under the sessions). A dashed ring is a suggestion, a filled one is done, as on Food and Train.
+- **Order**, what he came for first: Sleep = when you slept (7 nights), early nights, last night's stages. Heart = 14 nights, month by month, in training.
+  Weight = the curve to the goal, strength, then rows for food, body fat, waist. Steps = the day adding up against a usual day of the same name, last 7 days,
+  month by month. Cardio = the sessions, week by week, how hard. Last row on each: everything ("All nights"). Heart and Steps have no plus: only the watch writes them.
+- **A row stays only if it tells him something he can use.** Out for that reason: sleep against lifts without a finding, two bars for one difference,
+  a fitness number, weekends against weekdays, a usual day as its own chart.
+- **Windows:** "Last 7 days" for training and steps is the seven full days before today, as on Train. Sleep and heart show the last seven nights, last night
+  included. Weeks are Train's weeks; the running one says "so far". Gains in strength are at the same reps.
+- **Say what was measured, not why:** "in bed early, and slept an hour more than usual", not "an early night gave you an hour". A guess about time says "at this pace".
+- **Heart rate in training shows only when there is one.** Without it, Cardio keeps minutes and how hard he said it was, and Heart ends at the months.
+  Asked him 21:51 whether he wears the watch when he wrestles.
+- **A morning without a night:** the last recorded night stands there in grey with its day ("night to Wednesday"), the message says last night wasn't recorded,
+  and the row under it asks "When did you sleep? A rough guess is fine". On the main screen Sleep becomes a widget and weight takes the place.
+- Idea, not drawn (Codex and Gemini): one mark in the day for sick, sore or away, so an odd week explains itself on every page.
 
 **The overview**
 - **Last night's sleep stands in the place** ("7 40, min asleep last night"); a tap opens Sleep. No night recorded: the number the Coach talks about
@@ -519,9 +531,6 @@ that came after it (20:49; his words and the scores in `taste-log.md`). What the
 - **One floating bar with one thing to do now** ("In bed by 23:00 / You wrestle tomorrow / Remind me"). It never repeats the message.
 - Scrolled: weight curve to the goal, blood oxygen, body fat, waist, photos, all measurements. A new kind of data becomes a row there.
 - A heart dot is red only after wrestling; every other night is grey. Cardio is blue and lifting grey, with a key where minutes are shown.
-
-**Sleep and Fitness**: the number stands in the place (7 h 40, 2 h 45), the Coach's short message is the first thing on the sheet, then what it is
-built on. From the overview to Sleep the number stays and the sheet changes. Heart, Weight and Steps follow the same shape, not drawn yet.
 
 **What the Coach may say**
 1. Never read a tile out loud: give the cause, join two things, say where it is heading, or say what to do.

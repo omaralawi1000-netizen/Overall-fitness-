@@ -75,7 +75,11 @@ Asked whether design threads should keep using it, Omar said: "No, delete that."
 
 ## Entries
 
-### 22 Dec 2026: Health, the pages behind the widgets with a thin strip (still pictures): SENT 21:09 AND 21:15, NO VERDICT YET
+### 22 Dec 2026: Health, the pages behind the widgets again, after Gemini Neon and Codex (still pictures): SENT 21:51, NO VERDICT YET
+He asked for their opinion at extra high (21:06, entry below). Both: swiping up is right, less on the pages helps most, no floating bar inside, each thing once, numbers that can't be misread. They gave the pages before 8.7 to 6.3 (Codex) and 7.8 to 6.5 (Gemini), Cardio and Steps lowest. They disagree on the wallpaper: Codex a thin strip, Gemini none (8 of 10 sure). Files: `aven2/health-inside-2-2026-12-22/`. Rules: `docs/DESIGN.md` 10.1.
+GPT Astra, blind, both orders: 8.6 and 8.7, the pages before 7.8 and 8.0. Weakest: Cardio and Heart, 8 to 8.5. Asked him two things: strip or no wallpaper, and whether he wears the watch when he wrestles.
+
+### 22 Dec 2026: Health, the pages behind the widgets with a thin strip (still pictures): SENT 21:09 AND 21:15, REDRAWN BEFORE A VERDICT
 Asked for in the entry below. Cardio drawn three ways: the big place as before, a thin strip of it, no wallpaper. Then all five pages with the strip, each opened and swiped up. "Fitness" is called "Cardio", his word. Files: `aven2/health-inside-2026-12-22/`. Rules: `docs/DESIGN.md` 10.1.
 The strip is Claude's and GPT's pick (blind, both orders: 33 and 34 of 40, no wallpaper 32 and 32, the big place 27 and 31), not his yes yet. Weakest: Steps (5 before a chart was taken out), and calm (6).
 
