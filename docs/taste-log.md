@@ -75,7 +75,9 @@ Asked whether design threads should keep using it, Omar said: "No, delete that."
 
 ## Entries
 
-### 22 Dec 2026: three workout screens from scratch (still pictures): SENT, NO ANSWER YET
+### 22 Dec 2026: three workout screens from scratch (still pictures): HE LIKES THE GYM FLOOR
+**Verdict (Omar, 22 Dec 21:21): "I like the gym floor. Just it has to have excellent animation and also use logic. What do you plan? What do you see your vision with this? How is everything going to be? Like animations, and can you, if I want to type in the weight so it's a little faster than I mean, it looks good, but would it look good for another person? And do you have vision for everything?"**
+Reading: the look of 1 is the one to build on. He wants the animation to carry it, typing the weight, and proof that it works for someone who doesn't train like him. The glass bar (Claude's pick) and the list are out unless he brings them back.
 Drawn after his words on the calm version (next entry). Pictures, README and source: `aven2/workout-three-2026-12-22/` in the shared folder. Everything below is Claude's design and reading, not his words.
 - **1, the gym floor:** a loaded bar on a lifting platform seen from above, today's weight painted on the wood, four set tiles below.
 - **2, the glass bar:** a steel bar with one glass plate per set (blue = done, clear = now, frosted = to come), then weight and reps large with their own minus and plus.
