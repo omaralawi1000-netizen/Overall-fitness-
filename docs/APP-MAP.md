@@ -7,6 +7,16 @@ Made 22 Dec 2026 after Omar asked: "how is the app going to be structured, organ
 - Its files: shared folder `aven2/app-map-2026-12-22/page/`. Everything needed to build from is written out below.
 - Status: second version, proposed by Claude. Omar saw the first (56 screens, 7.5) and set the bar (22 Dec, 01:28 his time): "I want it to be at least a 9 out of 10. I don't get why you also have to use logic and make sense of it. You get what I mean? So it's good user experience. And it of course has to look very, very beautiful. no clutter, But still very good. You know what I mean? But it's still a very good app." He has not reviewed the second yet. The first is kept in `page-v1/`.
 
+## His newest rule, 22 Dec 14:05
+
+"the home screen can only, of course, has to be minimal, but everything else also has to, you know, put the things in front of you ... A normal person can understand ... a little more normal, like other apps, but of course in a better way."
+
+What it means for this map (Claude's reading):
+- Every screen except Home shows its content and scrolls. A swipe, a pull or a hold may be a shortcut, never the only way.
+- So the pill's **name** can't be the only door to something. Whatever sits behind it also needs a button or a row you can see: "Other" beside Start in Train, a visible way out of the workout besides pulling down, swap on the exercise itself.
+- What still holds: which screens exist, what lives where, the workout's ways in and out, and the rules below.
+- The grey map gets redrawn once he has picked the layouts, not before.
+
 ## How you move
 
 - **Four tabs**: Home, Train, Food, Health. The Coach button sits beside them. "You" is top right on every tab.
@@ -53,14 +63,10 @@ So the Coach is not one more screen on this map. Every screen below lists what i
 
 ### Train: What am I training, and am I getting stronger?
 
-**Proposed change, 22 Dec (the Train design thread's sketch; it is with Omar, no verdict yet, and the grey map still shows the old version):** https://claude.ai/artifact/Hc3QkhTrR7guv4DQF3NVM4. The write-up will be `docs/TRAIN.md` on branch `claude/project-thread-1x8qb1` (not there yet).
-- Train is one place, not a page with sections. Sideways is another day, back or ahead. Swipe up to look down at that day's workout, swipe down to look up at strength.
-- Looking down shows the exercises, the minutes (pull 55 down to 25 and sets fall away), and all his workouts by name in week order, each with the day it stands on. Tapping one only shows it. One button puts it on this day, says what moves, and has Undo. A plus at the end makes a new workout.
-- It would replace "A day", "A routine" and "All sessions" below.
-- A day with nothing logged asks "Did you train?" with "I rested" and "Log it". It never says skipped.
-- Search, top right, finds an exercise and opens its strength line.
-- Not solved in the sketch: renaming a workout, supersets, a long list of old sessions, and wrestling as an extra on a lifting day.
-- To settle before those three pages go: does a change count once or every week (practice moves to Wednesdays); does a change to the exercises or minutes count today or always; where a logged session is fixed or deleted; how to reach a session from months ago; and an extra run or practice that leaves the lifting where it was.
+**State, 22 Dec (sent as still pictures 17:43, no answer yet; the grey map still shows the old version):** `docs/train-screen.md`, PR #204. The swiping sketch is off: "Too minimal and too unique" (14:05). On the three stills after it he said "I like this actually. It's not bad", with more character and a better week (14:54).
+- One page that scrolls: the week as seven columns, today's exercises with last time and today's target, Start and Other. Below: his workouts, strength, sets in the last 7 days, the month.
+- So the pages below stay: a day, a workout, an exercise, all workouts, history. A day not logged is asked about, never called missed. Every change says "just today" or "every week".
+- Not drawn yet: the exercise page, a way to other weeks, moving a training to another day.
 
 - **Train** (tab). Your week on top: tap any day, swipe for last week or next. Then your strength, your routines and what you’ve done.
   - Leaves by itself: A session you didn’t log waits here for a week, then the row goes. Each session is done on its own: after a morning run, Start still says Pull. When all of today is done, Start goes.
@@ -92,6 +98,9 @@ So the Coach is not one more screen on this map. Every screen below lists what i
   - Coach: knows All of it, years back. Could say: Nothing unless you ask. Could do: Find “that day my bench was good”.
 
 ### The workout: What do I lift next?
+
+**State, 22 Dec (being redrawn, no picture sent yet; the grey map still shows the old version):** the sketch with only the lift, the number and Done fell under the same verdict, "put the things in front of you". The plan (Claude's, not his words): his place with the number and the loaded lift on top; under it one sheet with the exercise, its sets (last time, kg, reps, tick), the rest and what's next; one big button. The logic below still holds: straight in, set and rest on one screen, Finish that can be taken back, numbers that can be fixed.
+
 - **The workout** (full screen). One screen: the lift, the number, Done. It turns into your rest by itself. Everything else is behind the lift’s name.
   - Leaves by itself: The app’s bar. Pull the workout down and the rest of the app is there.
   - When empty: Started with nothing planned: it opens on picking the first exercise.
@@ -114,6 +123,12 @@ So the Coach is not one more screen on this map. Every screen below lists what i
   - Coach: knows That you’re on the mat. Could say: Silent the whole time. Could do: Afterwards, ask how it went, if it helps.
 
 ### Food: What have I eaten, and what is left?
+
+**Picked by Omar, 22 Dec 14:52: "Your day in order"**, as still pictures (15:04: "I'm very happy with the food section"): `docs/food-screen.md`, PR #203. It fits the screens below. Three differences are Claude's choices, and he hasn't answered on them:
+- Add food and a logged meal are full pages without the tab bar, not sheets.
+- The usual next meal opens in place on the Food tab, to leave a food out or change an amount, for today only.
+- In Add food, single foods gather in a tray and are logged together. A whole meal is still one tap.
+
 - **Food** (tab). What’s left, then the day meal by meal. Tap a meal to log it, or to fix it.
   - Leaves by itself: Nothing. Water and snack stay where they are. A day with a meal missing shows what’s logged, says what isn’t, and stays out of your averages.
   - When empty: Your meals, each with Add.
@@ -145,12 +160,10 @@ So the Coach is not one more screen on this map. Every screen below lists what i
 
 ### Health: How is my body doing?
 
-**Proposed change, 22 Dec (the Health design thread's sketch; it is with Omar, no verdict yet, and the grey map still shows the old version):** https://claude.ai/artifact/SQka2pQzb5HcNPAMv2WyPB, rules in `docs/DESIGN.md` section 10.1 on branch `claude/project-thread-fl5czk`.
-- Health is one place with three depths instead of separate pages: Night, then Heart, then Weight at the bottom, then a plain list of what came in from the watch and the phone.
-- Steps have no page. They show where they explain the weight, and in that list.
-- No readiness or "how rested" score.
-- No record of last night: the screen says so and offers "Add last night yourself". The watch's record replaces that guess if it comes later.
-- How the rest of the app hangs on it (jumps in, the weekly review, fixing old records, waist and photos, the watch, no watch): the same section 10.1, one place for those rules. The waist and photo pages aren't designed yet.
+**State, 22 Dec (no pick yet; the grey map still shows the old version):** `docs/DESIGN.md` section 10.1 on branch `claude/project-thread-fl5czk`. The sketch with three depths under water is off, "too minimal and too unique". Of three still layouts he said "I don't know which one to pick" (14:58): tiles "look minimal", the bar on top "also looks fine", the list is "too cluttered".
+- New from him, the main point: the Coach leads here. A short message on Health sums it all up, and Sleep and fitness each have their own.
+- The same in every layout: each number opens its own page, and a new kind of data becomes a row, never a new tab. No readiness score.
+- The rules for missing data and for how the rest of the app hangs on Health (jumps in, the weekly review, old records, waist and photos, the watch, no watch) are in section 10.1b there. What it says about water and depths is dropped.
 
 - **Health** (tab). How rested you are and why, on one page. The button adds your weight, and goes once you’ve done it today.
   - Leaves by itself: A row with no source doesn’t show. No number at all until there are 7 nights to compare with.
@@ -179,12 +192,10 @@ So the Coach is not one more screen on this map. Every screen below lists what i
 
 ### You: Where am I going, and how is the app set up?
 
-**Proposed change, 22 Dec (the You design thread's sketch; Omar hasn't seen it, the grey map still shows the old version):** https://claude.ai/artifact/BRNn5sEaVF7Q9ThFcCtiQy, notes in `docs/taste-log.md` on branch `claude/project-thread-jvdcs3`.
-- You gets its own bar: Goal, Week, Settings, with the Coach button in its usual place. The You sign becomes × and goes back to Home. Home's "Your week is ready" opens straight into Week.
-- Goal opens on where he is now; a sideways drag moves through the season, start to estimate. The pill's name opens the other goals and New goal, its button is Weigh in. A lift goal has no button. A reached goal asks "Stay at 78 kg" or "Pick what's next".
-- Week is five short pages (sessions, best lift, protein, sleep, weight) and one suggestion for next week. Next week's page appears only after "Plan it"; Undo removes it. The pill's name opens two other suggestions and "Nothing this week".
-- Daily targets, About you, Units, What Aven knows and Backup are rows in Settings, changed in place with Undo.
-- To hold when it's built: Food's "Your daily numbers" must land on that row in Settings, and each Week page must still open its own details for that same week.
+**State, 22 Dec (sent as still pictures 17:45, no answer yet; the grey map still shows the old version):** shared folder `aven2/you-day-2026-12-22/`, and `docs/research/you-goals-review-2026-12-22.md` on branch `claude/project-thread-jvdcs3`.
+- You has no bar of its own any more: one page that scrolls, in Food's arrangement. Settings is a gear.
+- The weekly review and a goal are pages from there. The floating bar says "Your week is ready" when it is, "Weigh in" on other days.
+- The weight chart, measurements and photos stay in Health, lifts in Train. You links to them.
 
 - **You** (page). The long view: where you’re going, your week, and the few settings. Top right on every tab.
   - Leaves by itself: A reached goal gets its moment, then moves into that week.
