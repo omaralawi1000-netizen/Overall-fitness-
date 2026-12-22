@@ -446,6 +446,7 @@ function tap(w, { sec = 20, scroll = false } = {}) {
     hit = pick(nodes(), w);
   }
   if (!hit) throw new Error(`"${w}" is not on the screen. It shows: ${words().slice(0, 40).join(' | ')}`);
+  console.log(`      ${new Date().toISOString().slice(11, 19)} tap ${w}`); // the last one before a dead emulator is the place to look
   sh(`input tap ${hit.x} ${hit.y}`);
   sleep(1200);
   return hit;
@@ -454,6 +455,7 @@ function tap(w, { sec = 20, scroll = false } = {}) {
 const type = (t) => { sh(`input text '${t.replaceAll(' ', '%s')}'`); sleep(1200); };
 const picture = (name) => writeFileSync(join(RUN, `${name}.png`), spawnSync(ADB, ['-s', serial, 'exec-out', 'screencap -p'], { maxBuffer: 64 << 20 }).stdout);
 /** Is the test phone still there? Asked after a failed step: without it, every later step only says "nothing on the screen". */
+let gone = false;
 function phoneThere() {
   const answers = () => spawnSync(ADB, ['-s', serial, 'shell', 'echo', 'yes'], { encoding: 'utf8', timeout: 15_000 }).stdout?.trim() === 'yes';
   if (answers()) return true;
@@ -463,6 +465,7 @@ function phoneThere() {
   sleep(15_000);
   const back = answers();
   console.log(back ? 'It came back when adb connected again.' : 'It did not come back.');
+  gone = !back;
   return back;
 }
 /** One step of the day. A step that fails is noted with what was on the screen, and the day goes on, as long as there is a phone. */
@@ -548,7 +551,7 @@ function thursday() {
   });
 
   // 2. breakfast typed with no internet. Taken from Aven alone (Android's own firewall), not with flight mode: on GitHub the
-  // emulator went away at that step in three runs of three. Real flight mode is a step on his phone.
+  // emulator went away around that step, whatever was tried. Real flight mode is a step on his phone.
   const internet = (on) => { sh('cmd connectivity set-chain3-enabled true'); sh(`cmd connectivity set-package-networking-enabled ${on} ${PKG}`); return sh(`cmd connectivity get-package-networking-enabled ${PKG}`); };
   const coachSays = (t, answer) => {
     tap(/^Ask your Coach/);
@@ -750,8 +753,8 @@ function pages() {
 
 const gates = { e9a, e9c, e8a, e8c, start, thursday };
 if (!gates[gate]) { console.error(`No gate ${gate}.`); process.exit(1); }
-try { gates[gate](); } catch (err) { check(`${gate}: ran to the end`, false, String(err)); }
-if (gate === 'start' || gate === 'thursday') writeFileSync(join(RUN, 'log.txt'), adb('logcat', '-d', '-t', '5000')); // no phone of his here: an emptied emulator
+try { gates[gate](); } catch (err) { check(`${gate}: ran to the end`, false, String(err)); if (gate === 'thursday' && !gone) phoneThere(); }
+if (!gone && (gate === 'start' || gate === 'thursday')) writeFileSync(join(RUN, 'log.txt'), adb('logcat', '-d', '-t', '5000')); // no phone of his here: an emptied emulator
 writeFileSync(join(RUN, 'results.json'), JSON.stringify({ serial, gate, apk, at: new Date().toISOString(), results }, null, 2));
 console.log(`\n${results.filter((r) => r.ok).length} of ${results.length} checks passed. Files: ${RUN}`);
-process.exit(results.every((r) => r.ok) ? 0 : 1);
+process.exit(gone ? 3 : results.every((r) => r.ok) ? 0 : 1); // 3: the emulator died, which says nothing about the app

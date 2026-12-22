@@ -37,7 +37,7 @@ concurrency:
 jobs:
   phone-build:
     runs-on: ubuntu-24.04
-    timeout-minutes: 75
+    timeout-minutes: 90
     env:
       CI: "1"
       EXPO_NO_TELEMETRY: "1"
@@ -98,28 +98,42 @@ jobs:
           echo no | avdmanager create avd --force --name aven --package "$IMAGE" --device pixel_7
           sed -i "/^disk.dataPartition.size/d" "$ANDROID_AVD_HOME/aven.avd/config.ini"
           echo "disk.dataPartition.size=6G" >> "$ANDROID_AVD_HOME/aven.avd/config.ini"
-          nohup emulator -avd aven -port 5554 -no-window -no-audio -no-boot-anim -no-snapshot -no-metrics \
-            -gpu swiftshader -memory 4096 -cores 4 > "$RUNNER_TEMP/emulator.log" 2>&1 &
-          timeout 420 adb -s emulator-5554 wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done' \
-            || { tail -50 "$RUNNER_TEMP/emulator.log"; exit 1; }
+          # boot <graphics setting>: a fresh, empty test phone. Its own log is followed from outside, so it is still there when the emulator dies.
+          cat > "$RUNNER_TEMP/boot.sh" <<'EOF'
+          adb -s emulator-5554 emu kill > /dev/null 2>&1 || true
+          for i in $(seq 30); do pgrep qemu-system > /dev/null || break; sleep 1; done
+          n=$(ls "$RUNNER_TEMP"/emulator-*.log 2> /dev/null | wc -l)
+          log="$RUNNER_TEMP/emulator-$((n + 1))-$1.log"
+          nohup emulator -avd aven -port 5554 -no-window -no-audio -no-boot-anim -no-snapshot -no-metrics -wipe-data \
+            -gpu "$1" -memory 4096 -cores 4 > "$log" 2>&1 &
+          timeout 420 adb -s emulator-5554 wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done' || { tail -50 "$log"; exit 1; }
+          nohup adb -s emulator-5554 logcat -v time > "$RUNNER_TEMP/phone-$((n + 1))-$1.log" 2>&1 &
+          EOF
+          bash "$RUNNER_TEMP/boot.sh" swiftshader
       - name: Start-up test
         run: node tools/native-app/data-proof.mjs emulator-5554 start "$RUNNER_TEMP/aven-test.apk"
-      - name: One ordinary Thursday, tapped through the real screens
-        if: success() || failure()
-        run: node tools/native-app/data-proof.mjs emulator-5554 thursday "$RUNNER_TEMP/aven-test.apk" "$RUNNER_TEMP/aven-newer.apk"
       - name: Done from the lock screen (S1a)
         if: success() || failure()
         run: |
           adb -s emulator-5554 uninstall dev.aven2.test || true
           adb -s emulator-5554 install "$RUNNER_TEMP/aven-test.apk"
           node tools/native-app/core-proof.mjs emulator-5554 s1a || { adb -s emulator-5554 logcat -b crash -d | tail -40; exit 1; }
-      - name: What the machine and the emulator say (only after a failure)
-        if: failure()
+      # The emulator itself can die (22 Dec: every time the day got past the old data, whatever was tapped with or without
+      # flight mode). That says nothing about the app, so then the day starts again on a fresh one with other graphics.
+      - name: One ordinary Thursday, tapped through the real screens
+        if: success() || failure()
         run: |
-          pgrep -a qemu-system | cut -c1-80 || echo "the emulator is gone"
-          free -m; df -h / | tail -1; ps axo rss,comm --sort=-rss | head -6
-          sudo dmesg | grep -iE "out of memory|oom|killed process|segfault" | tail -10 || true
-          tail -30 "$RUNNER_TEMP/emulator.log"
+          for gpu in swiftshader swangle lavapipe; do
+            echo "== the emulator's graphics: $gpu"
+            bash "$RUNNER_TEMP/boot.sh" $gpu || continue
+            code=0; node tools/native-app/data-proof.mjs emulator-5554 thursday "$RUNNER_TEMP/aven-test.apk" "$RUNNER_TEMP/aven-newer.apk" || code=$?
+            [ $code = 3 ] || exit $code
+            sudo dmesg | grep -iE "out of memory|oom|killed process|segfault|trap" | tail -5 || true
+          done
+          exit 1
+      - name: The end of each test phone's log
+        if: always()
+        run: for f in "$RUNNER_TEMP"/phone-*.log; do tail -n 4000 "$f" > "$f.txt"; done; free -m
       - name: Keep the results (pictures, checks, log; not the app)
         if: always()
         uses: actions/upload-artifact@v4
@@ -132,6 +146,7 @@ jobs:
             ${{ runner.temp }}/aven-proofs/data-proof-*/results.json
             ${{ runner.temp }}/aven-proofs/data-proof-*/log.txt
             ${{ runner.temp }}/aven-proofs/data-proof-*/*.png
-            ${{ runner.temp }}/emulator.log
+            ${{ runner.temp }}/emulator-*.log
+            ${{ runner.temp }}/phone-*.log.txt
           retention-days: 7
           if-no-files-found: ignore

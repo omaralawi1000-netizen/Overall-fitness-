@@ -304,6 +304,10 @@ real signing key here. GitHub's standard machines are free and unlimited for pub
 in the repo, so this build shows the stand-in sky). Expo's version check is skipped (`--as-built`): it compares with
 Expo's list of the day, which would turn an untouched branch red; the PC build still runs it.
 
+**When the emulator itself dies** (it did in four runs on 22 Dec, soon after the old data came in, and flight mode was not the
+cause): the Thursday then starts again on a fresh one with the next graphics setting. The results keep each emulator's log
+(`emulator-*.log`), the phone's own log (`phone-*.log.txt`) and the time of every tap.
+
 **Why not Android 17, his S26's version:** its emulator images (37.0 and 37.2) crash their own screen system whenever the
 screen is read on a machine with no graphics card. Tried 22 Dec with every software setting (`swiftshader`, `swangle`,
 `lavapipe`); Android 16 held in the same trial. Android 17 stays with the PC's emulator and his phone.
