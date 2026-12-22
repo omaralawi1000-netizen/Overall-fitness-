@@ -21,7 +21,7 @@ export interface SportRead {
 const w = (list: string) => new RegExp(`(?<![\\p{L}\\p{N}])(?:${list})(?![\\p{L}\\p{N}])`, 'giu');
 /** A word that says it happened ("ran", "løb"), and the sport's name, which alone could be about anything. */
 const SPORTS: [type: ActivityType, did: string, named: string, name?: string][] = [
-  ['wrestling', 'wrestled|brydet|brødes|brød', 'wrestling|wrestling practice|brydning|brydetræning'],
+  ['wrestling', 'wrestled|brydet|brødes', 'wrestling|wrestling practice|brydning|brydetræning|brød'],
   ['run', 'ran|jogged|løb|løbet|joggede|ude (?:og|at) løbe', 'run|running|jog|jogging|løbetur|løbetræning'],
   ['walk', 'walked|gik|gået|ude (?:og|at) gå', 'walk|walking|gåtur|spadseretur'],
   ['cycle', 'cycled|biked|cyklede|cyklet|ude (?:og|at) cykle', 'cycling|biking|bike ride|cykling|cykeltur'],
@@ -38,14 +38,21 @@ const SPORTS: [type: ActivityType, did: string, named: string, name?: string][] 
 const NAMES_DA: Record<string, string> = { Football: 'Fodbold', Handball: 'Håndbold', Boxing: 'Boksning', Climbing: 'Klatring' };
 
 /** Words around it that change nothing. */
-const AROUND = w("i(?!\\s+(?:går|dag|aftes|forgårs|morges|formiddags?|eftermiddags?|morgen)(?!\\p{L}))|i['’]ve|jeg|har|have|did|do|had|done|went|been|trained|training|træning|træningen|trænede|trænet|practice|session|var|was|været|for|a|an|en|et|til|to|på|just|lige|with|and|og|the|noget|some|my|min|tur|of|af");
+const AROUND = w("i(?!\\s+(?:går|dag|aftes|forgårs|morges|formiddags?|eftermiddags?|morgen)(?!\\p{L}))|i['’]ve|jeg|har|have|did|do|had|done|went|been|trained|training|træning|træningen|trænede|trænet|played|spillede|spillet|finished|færdig|blev|got back|came back|kom hjem|kommet hjem|from|fra|practice|session|var|was|været|for|a|an|en|et|til|to|på|just|lige|with|and|og|the|noget|some|my|min|tur|of|af");
+/** "løb" is also "a run" ("to løb"): without a number somebody has to have done it. */
+const WHO = /(?<!\p{L})(?:i|i['’]ve|we|jeg|vi|har|have)(?!\p{L})/iu;
 /** "I had", "I trained", "var til": with one of these a sport's name is a thing that was done. */
 const DONE = w('had|did|done|went|been|trained|trænede|trænet|var til|været til|lavede|logged');
+
+/** "I have wrestling for 90 minutes today" is on the calendar; "I have wrestled" was done. */
+const HAVE = /(?<!\p{L})(?:i|we|jeg|vi)\s+(?:have|got|har)(?!\p{L})/iu;
+const HAVE_DONE = /(?<!\p{L})(?:(?:have|just|already|also)\s+run|wrestled|ran|jogged|walked|cycled|biked|swam|swum|rowed|hiked|stretched|boxed|climbed|done|been|had|trained|played|finished|brydet|løbet|jogget|gået|cyklet|svømmet|roet|vandret|strakt|bokset|klatret|haft|trænet|været|lavet|spillet|gjort)(?!\p{L})/iu;
 
 const N = '(\\d+(?:\\.\\d+)?)';
 const PRE = '(?:(?:in|for|på|i|of|af|om)\\s+)?';
 
 export function readSport(text: string, lang: 'en' | 'da' = 'en'): SportRead | null {
+  if (HAVE.test(text) && !HAVE_DONE.test(text)) return null;
   let t = mergeDecimals(mergeNumberWords(text.toLowerCase().split(/\s+/)).join(' ')).replace(/(\d),(\d)/g, '$1.$2');
   // a number word counts only in front of its unit: "ten minutes", never the "to" in "went to wrestling"
   t = t.replace(/(?<![\p{L}\p{N}])(\p{L}+)(?=\s+(?:hours?|hrs?|timers?|min|mins|minutes?|minutters?|km|kilometers?|kilometer|rounds?|runder|miles?)(?![\p{L}]))/gu, (x) => (x in NUMBER_WORDS ? String(NUMBER_WORDS[x]) : x));
@@ -63,12 +70,14 @@ export function readSport(text: string, lang: 'en' | 'da' = 'en'): SportRead | n
   const min = (v: number) => { out.minutes = Math.round(v); };
   const timed = () => out.minutes !== undefined;
   take(`${PRE}${N}\\s*(?:hours?|hrs?|h|timers?|time|t)\\s*(?:(?:and|og)\\s*)?(\\d{1,2})(?:\\s*(?:min(?:s|ute|utes|ut|utter)?|m))?`, ([h, m]) => (Number(m) < 60 ? Number(h) * 60 + Number(m) : undefined), min, timed);
+  take(`${PRE}(?:an hour|en time)\\s+(?:and|og)\\s+(?:a quarter|et kvarter)`, () => 75, min, timed);
+  take(`${PRE}(?:an hour|en time)\\s+(?:and|og)\\s+(\\d{1,2})\\s*(?:minutes?|minutters?|mins?)`, ([m]) => 60 + Number(m), min, timed);
   take(`${PRE}(?:an hour and a half|halvanden times?|en time og en halv|1 time og en halv)`, () => 90, min, timed);
   take(`${PRE}(?:half an hour|a half hour|half hour|en halv times?|halv times?)`, () => 30, min, timed);
   take(`${PRE}(?:three quarters of an hour|trekvart time|trekvarter)`, () => 45, min, timed);
   take(`${PRE}(?:an hour|a hour|en times?)`, () => 60, min, timed);
   take(`${PRE}${N}\\s*(?:hours?|hrs?|h|timers?|time|t)`, ([h]) => Number(h) * 60, min, timed);
-  take(`${PRE}${N}\\s*(?:minutes?|minutters?|minuts?|mins?|min\\.|m(?=\\s*$))`, ([m]) => Number(m), min, timed);
+  take(`${PRE}${N}\\s*(?:minutes?|minutters?|minuts?|mins?|min\\.)`, ([m]) => Number(m), min, timed);
   take(`${PRE}${N}\\s*(?:km|k|kilometers?|kilometres?)`, ([v]) => Number(v), (v) => { out.distance = { value: v, unit: 'km' }; }, () => !!out.distance);
   take(`${PRE}${N}\\s*(?:miles?|mi)`, ([v]) => Number(v), (v) => { out.distance = { value: v, unit: 'mi' }; }, () => !!out.distance);
   take(`${PRE}${N}\\s*(?:meters?|metres?|meter)`, ([v]) => Number(v) / 1000, (v) => { out.distance = { value: v, unit: 'km' }; }, () => !!out.distance);
@@ -93,7 +102,7 @@ export function readSport(text: string, lang: 'en' | 'da' = 'en'): SportRead | n
   if (found.length !== 1) return null;
   const { type, name, done, rest } = found[0];
   // "wrestling" alone could be a question or a plan: a length, or a word that says it was done, makes it a log
-  if (!done && out.minutes === undefined && !out.distance && !out.rounds && !DONE.test(` ${rest} `)) { DONE.lastIndex = 0; return null; }
+  if (out.minutes === undefined && !out.distance && !out.rounds && !(done && WHO.test(text)) && !DONE.test(` ${rest} `)) { DONE.lastIndex = 0; return null; }
   DONE.lastIndex = 0;
   return { type, ...(name ? { name: lang === 'da' ? NAMES_DA[name] ?? name : name } : {}), ...out, rest: rest.replace(AROUND, ' ').replace(/[\s,.:;!–-]+/g, ' ').trim() };
 }

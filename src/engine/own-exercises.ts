@@ -40,21 +40,22 @@ export function exerciseNamed(records: AnyRecord[], name: string, notId?: string
 export function createExercise(records: AnyRecord[], f: ExerciseFields): (Edit & { id: string }) | Refused {
   const name = f.name.trim().slice(0, 60);
   if (!name) return no('noName');
-  const taken = exerciseNamed(records, name);
+  const taken = exerciseNamed(records, name) ?? (f.nameDa?.trim() ? exerciseNamed(records, f.nameDa) : undefined);
   if (taken) return no('exists', { id: taken });
   if (!f.muscles.length || f.muscles.some((m) => !MUSCLES.includes(m))) return no('missing');
   const logType = f.logType ?? 'weightReps';
   const made = { name, muscles: [...new Set(f.muscles)], equipment: [...new Set(f.equipment)], logType, ...(f.nameDa?.trim() ? { nameDa: f.nameDa.trim() } : {}), ...(f.equipment[0] ? { variant: { equipment: f.equipment[0] } } : {}) };
   const before = records.find((r): r is CustomExercise => r.kind === 'exercise' && !!r.deleted && same(r.name, name) && r.logType === logType);
   const id = before?.id ?? newId('e');
-  return { ok: true, id, type: 'exercise.create', label: `Made ${name}`, ops: [before ? { op: 'update', id, set: { ...made, deleted: null } } : { op: 'create', record: { id, kind: 'exercise', family: id, ...made } as NewRecord }] };
+  return { ok: true, id, type: 'exercise.create', label: `Made ${name}`, ops: [before ? { op: 'update', id, set: { nameDa: null, variant: null, ...made, deleted: null }, ifRev: before.rev } : { op: 'create', record: { id, kind: 'exercise', family: id, ...made } as NewRecord }] };
 }
 
 /** A copy of any exercise, to make your own of it ("Bench press, close"). It has its own history from the start. */
 export function copyExercise(records: AnyRecord[], o: { id: string; name?: string }): (Edit & { id: string }) | Refused {
   if (!CATALOG_BY_ID.has(o.id) && !own(records, o.id)) return no('missing');
   const x = exerciseInfo(o.id, records);
-  const taken = new Set([...CATALOG.map((c) => c.name), ...records.flatMap((r) => (r.kind === 'exercise' && !r.deleted ? [r.name] : []))].map((n) => n.trim().toLowerCase()));
+  // a deleted one keeps its name here: a copy starts its own history and never brings back an older one's
+  const taken = new Set([...CATALOG.map((c) => c.name), ...records.flatMap((r) => (r.kind === 'exercise' ? [r.name] : []))].map((n) => n.trim().toLowerCase()));
   return createExercise(records, { name: o.name ?? freeName(x.name, taken), muscles: x.muscles, equipment: x.equipment, logType: x.logType });
 }
 
@@ -71,7 +72,11 @@ export function editExercise(records: AnyRecord[], o: { id: string; set: Partial
     if (taken) return no('exists', { id: taken });
     set.name = name;
   }
-  if (o.set.nameDa !== undefined) set.nameDa = o.set.nameDa.trim() || null;
+  if (o.set.nameDa !== undefined) {
+    const nameDa = o.set.nameDa.trim() || null, taken = nameDa && exerciseNamed(records, nameDa, o.id);
+    if (taken) return no('exists', { id: taken });
+    set.nameDa = nameDa;
+  }
   if (o.set.muscles) { if (!o.set.muscles.length || o.set.muscles.some((m) => !MUSCLES.includes(m))) return no('missing'); set.muscles = [...new Set(o.set.muscles)]; }
   if (o.set.equipment) { set.equipment = [...new Set(o.set.equipment)]; set.variant = o.set.equipment[0] ? { ...x.variant, equipment: o.set.equipment[0] } : null; }
   if (o.set.logType && o.set.logType !== x.logType) {
@@ -94,5 +99,5 @@ export function deleteExercise(records: AnyRecord[], o: { id: string }): Edit | 
   const open = new Set(openDrafts(records).map((s) => s.id));
   if (records.some((r) => r.kind === 'slot' && !r.deleted && r.exerciseId === o.id && open.has(r.sessionId))) return no('inUse');
   const ops: Op[] = routinesWith(records, o.id).map((r) => ({ op: 'update', id: r.id, set: { items: r.items.filter((i) => i.exerciseId !== o.id) }, ifRev: r.rev }));
-  return { ok: true, type: 'exercise.delete', label: `Deleted ${x.name}`, ops: [...ops, { op: 'delete', id: x.id }] };
+  return { ok: true, type: 'exercise.delete', label: `Deleted ${x.name}`, ops: [...ops, { op: 'delete', id: x.id, ifRev: x.rev }] };
 }

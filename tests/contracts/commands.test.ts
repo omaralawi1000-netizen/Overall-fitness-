@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it } from 'vitest';
 import { readProposal, type Proposal } from '../../src/coach/actions';
 import type { Engine } from '../../src/engine/engine';
+import { searchFoods } from '../../src/food/search';
 import type { NewRecord } from '../../src/engine/plan';
 import { BY_NAME, COMMANDS, readRequest } from '../../src/contracts/commands';
 import { LOCAL_ONLY, runEngineCommand } from '../../src/contracts/run';
@@ -88,6 +89,21 @@ describe('running an engine command', () => {
     expect(await runEngineCommand(e, r, { now: at, tz: TZ })).toMatchObject({ status: 'accepted' });
     expect(e.get<'set'>('s')!.done).toMatchObject({ kg: 80, reps: 8 });
     expect(e.actions().find((x) => x.id === 'say-1')?.source).toBe('voice');
+  });
+
+  it('logs a food, a practice and an undo from their own parameters', async () => {
+    const { e } = await fresh({ c: clock(at) });
+    open.push(e);
+    const run = (requestId: string, command: string, params: object) => runEngineCommand(e, { requestId, command, source: 'screen', atWall: at, params }, { now: at, tz: TZ });
+    const foodId = searchFoods('skyr')[0].food.id;
+    expect(await run('f-1', 'food.log', { foodId, amount: 200, unit: 'g', meal: 'lunch' })).toMatchObject({ status: 'accepted' });
+    expect(e.all('food')).toMatchObject([{ grams: 200, meal: 'lunch', source: 'tap' }]);
+    expect(await run('a-1', 'activity.log', { type: 'run', minutes: 28, distanceM: 5000 })).toMatchObject({ status: 'accepted' });
+    expect(e.all('activity')).toMatchObject([{ type: 'run', distanceM: 5000, durationSec: 1680 }]);
+    expect(await run('a-2', 'activity.log', { type: 'chess', minutes: 28 })).toMatchObject({ status: 'refused' });
+    expect(await run('u-1', 'change.undo', { actionId: 'f-1' })).toMatchObject({ status: 'accepted' });
+    expect(e.all('food')).toEqual([]);
+    expect(await run('u-2', 'change.undo', { actionId: 'nope' })).toMatchObject({ status: 'refused' });
   });
 
   it('every engine command reaches an implementation: the AI\'s reader or the local list, never "unknown action"', () => {

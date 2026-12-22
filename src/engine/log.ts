@@ -72,6 +72,7 @@ function moved(c: LogCtx, rec: Bodyweight | Water | Measurement, w: WhenFix | un
   const dayStart = dayStartOf(c), was = dayOfRecord(rec, dayStart);
   if (!w || (w.start === undefined && (w.day === undefined || w.day === was))) return {};
   const day = w.day ?? was;
+  if (!w.start && day === was && rec.dateOnly) return {};
   const p = placeOn(day, w.start ?? undefined, rec.tz, { now: c.now, dayStart });
   if ('why' in p) return no(p.why);
   return { at: p.at, day, dateOnly: w.start ? null : true, ...(rec.kind === 'bodyweight' ? { dateOnlyOrder: null } : {}) };
@@ -210,6 +211,16 @@ export function restart(c: LogCtx, rec: { tz: string }, startAt: number | undefi
   // the same time on another day is the same to the second
   const at = p.at + (w.start === undefined && startAt !== undefined ? startAt % 60_000 : 0);
   return at > c.now ? no('future') : { at, day, ...(clock ? { startAt: at } : {}) };
+}
+
+/**
+ * How long it took, said afterwards. Logged on the spot, its day was the day of the tap; now that the length is known it
+ * is the day it began, just as when both are said at once: 90 minutes added to a practice logged at 00:20 is yesterday's.
+ */
+export function dayBegan(c: LogCtx, rec: AnyRecord & { durationSec?: number }, was: string, sec: number | null | undefined, w?: WhenFix): { at: number; day: string; startAt?: undefined } | undefined {
+  if (sec == null || w?.day !== undefined || w?.start !== undefined || Math.abs(rec.createdAt - rec.at) >= 60_000) return undefined;
+  const day = (s = 0) => dayKeyAt(rec.at - s * 1000, rec.tz, dayStartOf(c));
+  return day(rec.durationSec) === was && day(sec) !== was ? { at: rec.at, day: day(sec) } : undefined;
 }
 
 // ── what is on a day ─────────────────────────────────────

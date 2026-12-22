@@ -49,7 +49,8 @@ export type LocalProposal =
   | { name: 'log_foods'; items: { foodId: string; qty: Quantity; estimated?: true }[]; meal?: Meal; day?: string }
   /** `day` only when it was named; `title` is the name of a sport without a type of its own */
   | { name: 'log_activity'; type: ActivityType; title?: string; minutes?: number; distance?: { value: number; unit: 'km' | 'mi' }; rounds?: number; intensity?: 1 | 2 | 3; start?: { h: number; min: number }; day?: string }
-  | { name: 'start_workout'; routineId: string }
+  /** an offer carries the workout as it was and the day it was made: a tap on it later starts nothing else */
+  | { name: 'start_workout'; routineId: string; rev?: number; day?: string }
   /** what `move_session` can't: a day that has passed, a sport, two days that trade (week.ts). `key` names it on its day */
   | { name: 'move_planned'; day: string; key: string; to: string; clash?: 'swap' }
   /** take back one earlier change; `what` is its own line in the history */
@@ -67,7 +68,8 @@ export type Proposal =
   | { name: 'close_check_in'; itemId: string; outcome?: string }
   /** Local-only, derived from an explicit request to stop initiating a topic. */
   | { name: 'quiet_check_ins'; topic: QuietCheckInTopic }
-  | { name: 'log_water'; ml: number; day?: string }
+  /** `had` (only the phone sets it): the day's water this offer was worked out from */
+  | { name: 'log_water'; ml: number; day?: string; had?: number }
   | { name: 'log_weight'; kg: number; day?: string }
   /** move the session planned on one day to another (one week only; the weekly plan stays) */
   | { name: 'move_session'; from: string; to: string }
@@ -263,7 +265,7 @@ export function check(p: Proposal, mode: Mode, o: { records: AnyRecord[]; now: n
       if (!isDayKey(foodDay) || foodDay > day) return { ok: false, reason: 'the meal date is unclear' };
       const boundMeal: Meal | undefined = p.meal ?? (foodDay === day ? mealAt(o.now, o.tz) : undefined);
       const ops: Op[] = [], parts: string[] = [];
-      let kcal = 0, protein = 0;
+      let kcal = 0, protein: number | undefined = 0;
       for (const it of p.items) {
         const food = foodAnywhere(it.foodId, o.records, o.now);
         const made = food && foodRecord({ food, qty: it.qty, meal: boundMeal ?? 'other', estimated: it.estimated }, { at: o.now, tz: o.tz });
@@ -272,14 +274,14 @@ export function check(p: Proposal, mode: Mode, o: { records: AnyRecord[]; now: n
         // a day's calories with a hole in them would read as true
         if (record.nutrients.kcal === undefined) return { ok: false, reason: 'that food has no calories' };
         ops.push({ op: 'create', record });
-        kcal += record.nutrients.kcal; protein += record.nutrients.protein ?? 0;
+        kcal += record.nutrients.kcal; protein = protein === undefined || record.nutrients.protein === undefined ? undefined : protein + record.nutrients.protein;
         const name = (!da && food.nameEn) || food.name, about = da ? 'ca. ' : 'about ';
         parts.push(record.portion.unit === 'portion'
           ? `${fmt(record.portion.amount)} × ${name} (${about}${fmt(record.grams ?? record.ml ?? 0)} ${record.grams !== undefined ? 'g' : 'ml'})`
           : `${it.estimated ? about : ''}${fmt(record.portion.amount)} ${record.portion.unit} ${name}`);
       }
       if (!ops.length) return { ok: false, reason: 'no food to log' };
-      return ok(false, `${da ? 'loggede' : 'logged'} ${parts.join(' + ')} · ${fmt(Math.round(kcal))} kcal, ${fmt(Math.round(protein))} g protein${foodDay === day ? '' : ' · ' + dayName(foodDay, da)}`,
+      return ok(false, `${da ? 'loggede' : 'logged'} ${parts.join(' + ')} · ${fmt(Math.round(kcal))} kcal${protein === undefined ? '' : `, ${fmt(Math.round(protein))} g protein`}${foodDay === day ? '' : ' · ' + dayName(foodDay, da)}`,
         ops, undefined, { ...p, day: foodDay, ...(boundMeal ? { meal: boundMeal } : {}) });
     }
     case 'log_activity': {
@@ -291,6 +293,7 @@ export function check(p: Proposal, mode: Mode, o: { records: AnyRecord[]; now: n
     case 'start_workout': {
       const routine = o.records.find((r): r is Routine => r.kind === 'routine' && !r.deleted && r.id === p.routineId);
       if (!routine?.items.length) return { ok: false, reason: 'no such workout' };
+      if ((p.rev !== undefined && p.rev !== routine.rev) || (p.day && p.day !== day)) return { ok: false, reason: 'it changed since' };
       if (openDrafts(o.records).length) return { ok: false, reason: 'a workout is already open' };
       const trained = o.records.some((r) => r.kind === 'session' && !r.deleted && r.state !== 'planned' && r.state !== 'discarded' && sessionDay(r, settings?.dayStartHour ?? 0) === day);
       const { ops } = startRoutine({ routine, records: o.records, now: o.now, day, restDefaultSec: settings?.restDefaultSec });
@@ -413,6 +416,8 @@ export function check(p: Proposal, mode: Mode, o: { records: AnyRecord[]; now: n
       const bound = { ...p, day: observedDay };
       if (p.name === 'log_water') {
         if (p.ml < 50 || p.ml > 3000) return { ok: false, reason: `${p.ml} ml is outside 50–3,000` };
+        const had = p.had === undefined ? undefined : o.records.reduce((sum, r) => sum + (r.kind === 'water' && !r.deleted && (r.day ?? dayKeyAt(r.at, r.tz, settings?.dayStartHour ?? 0)) === observedDay ? r.ml : 0), 0);
+        if (had !== p.had) return { ok: false, reason: 'it changed since' };
         const label = da ? `loggede ${fmt(p.ml)} ml vand` : `logged ${fmt(p.ml)} ml water`;
         return ok(false, label + dateLabel, [{ op: 'create', record: { id: newId('w'), kind: 'water', day: observedDay, ml: p.ml } }], undefined, bound);
       }
@@ -593,7 +598,7 @@ function recipeShareLabel(amount: number, servings: number, da: boolean) {
 }
 const unitWord = (u: FoodUnit, n: number, da: boolean) => (u === 'piece' ? (da ? 'stk.' : n === 1 ? 'piece' : 'pieces') : u === 'portion' ? (da ? (n === 1 ? 'portion' : 'portioner') : n === 1 ? 'portion' : 'portions') : u);
 /** a food logged with no meal goes where the hour puts it */
-function mealAt(now: number, tz: string): Meal {
+export function mealAt(now: number, tz: string): Meal {
   const h = Number(new Intl.DateTimeFormat('en-GB', { hour: 'numeric', hourCycle: 'h23', timeZone: tz }).format(now));
   return h < 10 ? 'breakfast' : h < 14 ? 'lunch' : h >= 17 && h < 22 ? 'dinner' : 'snack';
 }

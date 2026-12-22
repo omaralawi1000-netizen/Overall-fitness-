@@ -12,7 +12,7 @@ describe('reading a practice', () => {
 
   it('keeps the words it did not use, so nothing said gets lost', () => {
     expect(readSport('wrestling 90 minutes and my knee hurts')!.rest).toMatch(/knee/);
-    expect(readSport('brød med ost', 'da')!.rest).toMatch(/ost/); // bread, or "wrestled"
+    expect(readSport('to brød', 'da')).toBeNull(); // bread, not "wrestled"
     expect(readSport('brydning i går 90 min', 'da')!.rest).toMatch(/i går/);
   });
 });
