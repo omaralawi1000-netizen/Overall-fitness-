@@ -10,7 +10,7 @@
  * - Odd entries are flagged and kept out of trends, never counted silently.
  */
 import type { AnyRecord, Bodyweight, FoodLog, MemoryCard, Settings } from '../engine/model';
-import { latestWeighIn, recordedWeighIns } from '../engine/bodyweight';
+import { judgeWeightGoal, recordedWeighIns, trustedWeights, weightTrend } from '../engine/bodyweight';
 import { memoryPeriod } from '../engine/derived';
 import { dailyFoods } from '../engine/planned-meals';
 import { addDays, dayKeyAt, diffDays, wallClock, weekdayOf } from '../engine/time';
@@ -61,7 +61,6 @@ export interface FactSheet {
 }
 
 const KCAL_FLOOR_NOTE = 'needs 6 weigh-ins over at least 14 days';
-const r1 = (n: number) => Math.round(n * 10) / 10;
 const live = <T extends AnyRecord>(rs: AnyRecord[], kind: T['kind']) => rs.filter((r): r is T => r.kind === kind && !r.deleted);
 
 function partOfDay(h: number): FactSheet['now']['partOfDay'] {
@@ -74,65 +73,6 @@ function partOfDay(h: number): FactSheet['now']['partOfDay'] {
 
 /** the day a record belongs to: its own `day`, else worked out from its moment */
 function dayOf(r: AnyRecord, dayStart: number): string { return r.day ?? dayKeyAt(r.at, r.tz, dayStart); }
-
-/** the trusted weigh-in closest to a day, within 14 days of it */
-function nearest(byDay: Map<string, Bodyweight>, day: string): Bodyweight | undefined {
-  let best: [number, Bodyweight] | undefined;
-  for (const [d, w] of byDay) { const gap = Math.abs(diffDays(d, day)); if (gap <= 14 && (!best || gap < best[0])) best = [gap, w]; }
-  return best?.[1];
-}
-
-/**
- * Pick the latest plausible weigh-in per day. If same-day readings disagree by more than 1.5 kg, use recent
- * history to identify a plausible group. Without history, that day is too ambiguous to trust.
- * A single weigh-in far from that recent weight (more than 3 kg or 4 %, whichever is more) is odd too: a typo like 180 for
- * 80 must never become the latest weight or bend the trend (Codex, PR #73).
- */
-/** further from recent weight than a body changes between weigh-ins: more than 3 kg or 4 %, whichever is more */
-const far = (kg: number, median: number) => Math.abs(kg - median) > Math.max(3, median * 0.04);
-
-function trustedWeights(ws: (Bodyweight & { day: string })[]) {
-  const days = new Map<string, Bodyweight[]>();
-  for (const w of ws) {
-    const group = days.get(w.day);
-    if (group) group.push(w); else days.set(w.day, [w]);
-  }
-  const byDay = new Map<string, Bodyweight>(), latestByDay = new Map<string, Bodyweight>();
-  const odd: Bodyweight[] = [];
-  for (const [day, list] of days) {
-    let lo = Infinity, hi = -Infinity;
-    for (const w of list) { lo = Math.min(lo, w.kg); hi = Math.max(hi, w.kg); }
-    const before: number[] = [];
-    for (let i = 1; i <= 7; i++) {
-      const prior = byDay.get(addDays(day, -i));
-      if (prior) before.push(prior.kg);
-    }
-    before.sort((a, b) => a - b);
-    const median = before.length ? before[Math.floor(before.length / 2)] : undefined;
-    const disputed = hi - lo > 1.5;
-    if (disputed && median === undefined) { odd.push(...list); continue; }
-    const distance = (w: Bodyweight) => Math.abs(w.kg - (median ?? w.kg));
-    const anchor = disputed ? list.reduce((a, b) => distance(a) <= distance(b) ? a : b) : undefined;
-    // Keep a representative value for daily trends and the last plausible observation for "latest".
-    for (const w of list) {
-      if ((anchor && Math.abs(w.kg - anchor.kg) > 1.5) ||
-        (median !== undefined && (disputed || before.length >= 2) && far(w.kg, median))) { odd.push(w); continue; }
-      if (!byDay.has(day) || w === anchor) byDay.set(day, w);
-      latestByDay.set(day, w);
-    }
-  }
-  return { byDay, latestByDay, last: latestWeighIn(latestByDay.values()), odd };
-}
-
-/** least-squares slope in kg a day */
-function slope(points: { x: number; y: number }[]): number {
-  const n = points.length;
-  const mx = points.reduce((s, p) => s + p.x, 0) / n;
-  const my = points.reduce((s, p) => s + p.y, 0) / n;
-  const num = points.reduce((s, p) => s + (p.x - mx) * (p.y - my), 0);
-  const den = points.reduce((s, p) => s + (p.x - mx) ** 2, 0);
-  return den ? num / den : 0;
-}
 
 const NUTRIENTS = [['kcal', 'kcal'], ['protein', 'g'], ['carbs', 'g'], ['fat', 'g'], ['fibre', 'g']] as const;
 
@@ -232,8 +172,7 @@ export function buildFacts(records: AnyRecord[], o: { now: number; tz: string })
   const water = waterToday.length ? { id: 'today.water', value: waterToday.reduce((s, w) => s + (w as { ml: number }).ml, 0), unit: 'ml', confidence: 'partial' as const, note: 'logged so far' } : undefined;
 
   const { byDay, latestByDay, last, odd } = trustedWeights(recordedWeighIns(live<Bodyweight>(records, 'bodyweight'), o.now, today, dayStart));
-  const weightDays = [...byDay.keys()].sort();
-  const lastDay = last?.day, todayWeight = latestByDay.get(today);
+  const todayWeight = latestByDay.get(today);
   const weightFact = (w: Bodyweight, id: string): Fact => {
     let note = `weighed ${w.day}`;
     if (!w.dateOnly) {
@@ -244,12 +183,11 @@ export function buildFacts(records: AnyRecord[], o: { now: number; tz: string })
     return { id, value: w.kg, unit: 'kg', confidence: 'measured', note };
   };
   const latest = last ? weightFact(last, 'weight.latest') : undefined;
-  const recent = weightDays.filter((d) => diffDays(today, d) < 28);
+  const recent = [...byDay.keys()].filter((d) => diffDays(today, d) < 28).sort();
+  const measured = weightTrend(byDay, today);
   let trend: Fact | undefined;
-  if (recent.length >= 6 && diffDays(recent.at(-1)!, recent[0]) >= 14) {
-    const kgPerDay = slope(recent.map((d) => ({ x: diffDays(d, recent[0]), y: byDay.get(d)!.kg })));
-    trend = { id: 'weight.trend', value: r1(kgPerDay * 7), unit: 'kg/week', confidence: 'measured', note: `${recent.length} weigh-ins, ${recent[0]} to ${recent.at(-1)}` };
-  } else trust.push(`No weight trend yet: it ${KCAL_FLOOR_NOTE} (has ${recent.length}).`);
+  if (measured) trend = { id: 'weight.trend', value: measured.kgPerWeek, unit: 'kg/week', confidence: 'measured', note: `${measured.days} weigh-ins, ${measured.from} to ${measured.to}` };
+  else trust.push(`No weight trend yet: it ${KCAL_FLOOR_NOTE} (has ${recent.length}).`);
   if (odd.length) trust.push(`Odd weigh-in${odd.length > 1 ? 's' : ''} left out: ${odd.map((w) => `${w.kg} kg on ${dayOf(w, dayStart)}`).join(', ')}.`);
 
   // ── maintenance: what intake would hold weight steady, from complete days and the trend over the same weeks ──
@@ -277,30 +215,9 @@ export function buildFacts(records: AnyRecord[], o: { now: number; tz: string })
     if (!g || (m.validUntil && m.validUntil < today) || m.validFrom > today) continue;
     const base = { memoryId: m.id, text: m.text, metric: g.metric, ...(g.target !== undefined ? { target: g.target } : {}), ...(g.by ? { by: g.by } : {}) };
     if (g.status) { goals.push({ ...base, status: g.status }); continue; }
-    if (g.metric !== 'weight' || g.target === undefined || !latest) { goals.push({ ...base, status: 'cantJudge' }); continue; }
-    // the direction comes from where the goal started, never from which side of the target the latest weight is on: a cut
-    // that went past its target is reached, not "behind" (Codex, PR #73). No start and no weigh-in near the start date: can't judge.
-    const startKg = g.start ?? nearest(byDay, g.startDate)?.kg;
-    if (startKg === undefined || startKg === g.target) { goals.push({ ...base, status: 'cantJudge' }); continue; }
-    const target = g.target;
-    const losing = target < startKg;
-    const reached = weightDays.some((d) => {
-      if (d < g.startDate || (g.by && d > g.by)) return false;
-      const kg = byDay.get(d)!.kg;
-      return losing ? kg <= target : kg >= target;
-    });
-    if (reached) { goals.push({ ...base, status: 'reached' }); continue; }
-    // A weigh-in taken before or after a deadline cannot stand in for what happened on that date.
-    if (g.by && g.by <= today) {
-      goals.push({ ...base, status: g.by < today && byDay.has(g.by) ? 'missed' : 'cantJudge' });
-      continue;
-    }
-    if (!trend || !g.by || !lastDay || lastDay < g.startDate) { goals.push({ ...base, status: 'cantJudge' }); continue; }
-    const weeks = Math.max(diffDays(g.by, today), 1) / 7;
-    const needed = r1((g.target - latest.value) / weeks);
-    // on pace within 0.1 kg a week; going the right way faster is "ahead", slower or the wrong way is "behind"
-    const status = Math.abs(trend.value - needed) <= 0.1 ? 'onPace' : (losing ? trend.value < needed : trend.value > needed) ? 'ahead' : 'behind';
-    goals.push({ ...base, status, neededKgPerWeek: needed });
+    if (g.metric !== 'weight') { goals.push({ ...base, status: 'cantJudge' }); continue; }
+    const { status, neededKgPerWeek } = judgeWeightGoal(g, { byDay, last, trend: measured, today });
+    goals.push({ ...base, status, ...(neededKgPerWeek !== undefined ? { neededKgPerWeek } : {}) });
   }
 
   // ── training ──
@@ -330,7 +247,7 @@ export function buildFacts(records: AnyRecord[], o: { now: number; tz: string })
       entries: foods.filter((f) => dayOf(f, dayStart) === today).sort((a, b) => a.at - b.at).map((f) => ({ id: f.id, name: f.name, amount: f.portion.amount, unit: f.portion.unit, ...(f.nutrients.kcal !== undefined ? { kcal: Math.round(f.nutrients.kcal) } : {}), ...(f.nutrients.protein !== undefined ? { protein: Math.round(f.nutrients.protein) } : {}), estimated: f.estimated })),
     },
     food28: { daysLogged: logged.length, daysComplete: done.length, facts: food28 },
-    weight: { ...(latest ? { latest, latestDay: lastDay } : {}), ...(trend ? { trend } : {}), odd: odd.map((w) => ({ id: w.id, kg: w.kg, day: dayOf(w, dayStart) })) },
+    weight: { ...(latest ? { latest, latestDay: last?.day } : {}), ...(trend ? { trend } : {}), odd: odd.map((w) => ({ id: w.id, kg: w.kg, day: dayOf(w, dayStart) })) },
     training: { sessions7: finishedIn(7), sessions28: finishedIn(28), activities7, ...trainingFacts(records, { today, dayStart, now: o.now, tz: o.tz }) },
     findings: [],
     trust,

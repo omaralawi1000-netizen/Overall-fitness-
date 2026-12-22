@@ -15,6 +15,17 @@ Problems found:
 - Gemini: set and working (checked 27 Oct after Omar switched the environment). There is no GEMINI_API_KEY variable; the environment injects the key as the x-goog-api-key header on requests to generativelanguage.googleapis.com, so send requests without a key. A test call to gemini-3.8-flash answered. Note: gemini-2.5-flash now returns 404 ("no longer available to new users"), so use gemini-3.8-flash.
 - Downloading release assets: `gh release download` fails (GraphQL is blocked in cloud sessions). Use the REST API: `gh api -H "Accept: application/octet-stream" repos/omaralawi1000-netizen/Overall-fitness-/releases/assets/<id>`.
 
+## Session: routines and the week, the logic (22 Dec 2026; Opus 5.6)
+- Omar: "think of anything we still need for the app". This is the logic under routines and the week, with no screens:
+  making, copying, changing and deleting routines and own exercises; "only today" or "every time"; moving, swapping,
+  skipping and adding sessions once or every week; sports with a time; breaks; a starter plan without AI. Rules and how to
+  call it: `docs/week.md`. Branch `claude/project-thread-t2hs6o`, on the home-oneplus-fixes line.
+- Fixed on the way: a flexible rotation never moved on after a workout; Home and Train could disagree on what is next; a
+  deleted own exercise lost its name in the Coach's history.
+- Checks: thousands of random runs of moves and swaps lose or double no workout, each preview matches what happens, and
+  every Undo gives back the week as it was.
+- Next: the Train design calls these functions once Omar likes it; then the Coach's own commands for breaks and extras.
+
 ## Session: the number's readability, rounds 2 to 4 (9 Dec 2026, day; Opus 5.5): parked by Omar
 - Omar, 16:56: "I don't know why you're doing this. This is the design. It's not for now." The home's number work is parked
   until he asks. Nothing went on his phone.
@@ -600,3 +611,33 @@ Same fix as the main-branch PR, on top of `claude/home-oneplus-fixes` (the line 
   evening, and his routines have no exercises); the new SQLite index on the phone (the test build isn't debuggable; the
   bundled SQLite is 3.53.3 with JSON built in).
 - Open for Omar (look): whether 20 frames a second at rest looks continuous on his phone (clouds, water, wheat).
+
+## Session: logging and fixing by hand, no screens (22 Dec 2026, Opus 5.6; branch `claude/project-thread-41jca4`, from `claude/home-oneplus-fixes` at `3737211`)
+- Omar: "think of anything we still need for the app." No button could write a weigh-in, water, sport, a run, a
+  measurement or a past workout, or fix a finished one; only the Coach could log weight and water.
+- Built as functions any design can call, each one action with Undo: `docs/engine/LOGGING.md`. What isn't said stays
+  unknown; nothing in the saved data had to change (new fields are optional, no new schema version).
+- One rule for a workout left open (two hours without a sign of him), and a finish that ends at the last ticked set.
+- Readers fixed so such records count: week strip, home's last workout, the Coach's facts ("length not logged"), next
+  time's aim (a workout logged without its weights no longer wipes it), a new best against an unknown weight.
+- Next, for whoever builds the screens: the home's sport card must call `logPractice` (today it opens Train, where nothing
+  can be done); Finish must call `finishWorkout`; home, Coach and lock screen must ask `forgotten`.
+
+## Session: the numbers behind Train, goals and the weekly review, no screens (22 Dec 2026, Opus 5.6; branch `claude/project-thread-3ry10q`, from `claude/home-oneplus-fixes` at `3737211`)
+- New `src/progress/`: history, records and direction per lift, sets per muscle, week totals, weeks in a row, goals with a
+  number and a pace (saved with Undo), planned against done, the week's priorities and whether last week's happened, and short
+  lines in English and Danish. Rules and which function to call: `docs/progress-numbers.md`. Tests `tests/progress/`.
+- The live workout's next target (`suggest`) now looks past a light week or one bad day, starts lower after three weeks away,
+  and adds weight only when no set fell under the range.
+- The weight-goal judging moved from `src/coach/facts.ts` to `src/engine/bodyweight.ts`, so the Coach and the goal page agree.
+- Contains the branches `claude/project-thread-41jca4` (logging by hand) and `claude/project-thread-t2hs6o` (the week plan).
+- GPT Astra high checked it twice: 5/10, then 6/10 before the last fixes. We disagree on three things, kept on purpose: pull-ups are
+  compared at one body weight, a goal done a day late is still reached, and after a light week plus weeks away the start is 90 %
+  of the last normal workout.
+- Next: a design calls these; the Coach reads goals from here too (it still can't judge a lift goal).
+- Run read only on his real backups on the PC (22 Dec): nothing crashed, five answers were wrong and are fixed. Short watch
+  rides counted as sport; "log all food" was a no where nobody knows; a lift could be up and standing still at once; rowing
+  inside a workout counted twice; his own weight jump was ignored (`settings.weightSteps`; the import fills it on
+  `claude/project-thread-o07w0h`). A second run found those five right and the lift
+  numbers equal to a recount from the raw file; it also led to: the same number of sets when judging a standstill, no percentage
+  beside "steady", cardio straight after lifting and short unnamed watch activities no session of their own.

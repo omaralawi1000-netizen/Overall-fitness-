@@ -230,7 +230,7 @@ export function WorkoutLayer() {
         return { set, values, prev, current: next?.set.id === set.id, best: bests.has(set.id), gain, label };
       });
       const firstWork = g.sets.find((s) => s.type === 'working' && !s.done);
-      const sug = suggest(x, past, { min: firstWork?.planned?.repMin ?? 8, max: firstWork?.planned?.repMax ?? 12 });
+      const sug = suggest(x, past, { min: firstWork?.planned?.repMin ?? 8, max: firstWork?.planned?.repMax ?? 12 }, session.startedAt);
       const aim = g.sets.some((s) => s.done) ? null : aimText(x, sug.kind, firstWork?.planned, prevSets[0]?.kg, lang, unit);
       const sub = prevSets.length ? `${t(lang, 'lastTime')}: ${prevSets.map((p) => (p.kg ? `${w(p.kg, unit, lang)}×${p.reps ?? '–'}` : `${p.reps ?? p.durationSec ?? '–'}`)).join('  ')}` : x.muscles.slice(0, 3).map((m) => muscleName(m, lang)).join(' · ');
       return { slot: g.slot, x, rows, aim, sub, sets: g.sets, prevSets };
