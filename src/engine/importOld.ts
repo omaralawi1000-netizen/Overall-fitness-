@@ -19,7 +19,7 @@ import { dayKeyAt, isDayKey, wallClock } from './time';
 import { deepEqual, newId } from './util';
 import { summarise, countKinds } from './backup';
 import { capped, nameList, nameRecord, partList } from './import-words';
-import { ACT, activityKey, asOldSaid, comparedTo, dayName, deletedBy, knownFrom, mergeOld, newestIn, noted, planned, sameContent, settingsLog, sportOf, type Fields, type MergeContext, type SavedAt } from './mergeOld';
+import { ACT, activityKey, asOldSaid, blankPlan, comparedTo, dayName, deletedBy, knownFrom, mergeOld, newestIn, noted, planned, sameContent, settingsLog, sportOf, type Fields, type MergeContext, type SavedAt } from './mergeOld';
 import { dayMoves } from './settings';
 import { exerciseInfo } from './training';
 
@@ -595,7 +595,16 @@ function decide(stored: AnyRecord[], actions: Action[], m: Mapped, o: { revive: 
     }
     // the same one under a new id: known by its Health Connect id from now on, also once its times are corrected here
     if (!addOnly && mine.kind === 'activity' && r.kind === 'activity' && !own.has(r.id) && r.hcId && !mine.hcId && mine.source === 'import') updates.push({ r: mine, set: { hcId: r.hcId } });
-    if (addOnly || m.doubt.has(r.id) || (r.kind === 'activity' && !own.has(r.id))) { already++; if (reset && !m.doubt.has(r.id)) remember(r); continue; }
+    if (addOnly || m.doubt.has(r.id) || (r.kind === 'activity' && !own.has(r.id))) {
+      already++;
+      if (!reset || m.doubt.has(r.id)) continue;
+      // targets, week and routines that differ there are named: old Aven's may be the ones they go by
+      if (single(r) && !sameContent(r.kind, mine, r) && !sameContent(r.kind, known.base(mine) ?? {}, r) && !(r.kind === 'plan' && blankPlan(r, []))) {
+        const x = mergeOld(undefined, { ...mine, source: 'import' }, r, c).kept;
+        kept.push(...(x.length ? x : [`${nameRecord(mine, names)} (it is different in old Aven)`]));
+      }
+      remember(r); continue;
+    }
     const x = mergeOld(known.base(mine), mine, r, c), not = wrong(mine, x.set);
     if (not) { delete x.set[not]; x.clash = true; }
     // a set they added goes with its workout to another day

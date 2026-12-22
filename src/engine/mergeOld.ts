@@ -143,7 +143,9 @@ export function knownFrom(actions: Action[], started: boolean): Known {
       if (!step.restored) for (const ch of a.changes) {
         // before 22 Dec one brought back after an Undo only noted what was different from the first time
         const first = ch.before?.deleted ? all.get(ch.id) : undefined;
-        say(ch.id, (was) => (ch.after.deleted ? { ...was, deleted: true } : (!isWhole(ch) && ch.before!.deleted && !was && !first ? undefined : alive(overlay(isWhole(ch) ? undefined : alive(was ?? first), ch.after)))));
+        // what only an older file still had: newer old Aven no longer has it, so a later file without it says nothing new
+        if (a.addsOnly && isWhole(ch) && !ch.after.deleted) say(ch.id, () => ({ ...alive(ch.after), deleted: true }));
+        else say(ch.id, (was) => (ch.after.deleted ? { ...was, deleted: true } : (!isWhole(ch) && ch.before!.deleted && !was && !first ? undefined : alive(overlay(isWhole(ch) ? undefined : alive(was ?? first), ch.after)))));
       }
       for (const [id, f] of Object.entries(a.old ?? {})) {
         const was = (log: Log<Fields>, turn: Turn<Fields>) => (turn.has(id) ? turn.get(id)![0] : log.get(id)); // before this action's own changes

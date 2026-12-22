@@ -112,6 +112,48 @@ describe('which file is newer', () => {
     await bring(e, waters('v', 'w', 'x', 'y'), DAY3);
     expect(e.all('water').map((x) => x.id.at(-1)).sort().join('')).toBe('abcdvwxy');
   });
+
+  // the order his phone gets them in: the small file it already holds, then the big one from before, then a fresh one
+  const small = (kcal: number, n = 1) => old((d) => {
+    d.settings.goals.kcal = kcal; d.sessions = []; d.active = null; d.foods = []; d.savedMeals = []; d.recipes = []; d.entries = []; d.weights = []; d.measurements = []; d.memory = []; d.activities = []; d.steps = []; d.health = [];
+    d.water = Array.from({ length: n }, (_, i) => ({ id: `n${i}`, date: '2026-11-01', ml: 200, at: Date.parse('2026-11-01T08:00:00Z') + i }));
+  });
+  const edited = (d: Any) => { d.schedule.weekly = { ...d.schedule.weekly, 0: 'r1', 6: 'r1' }; return d; };
+  it('a big older file brought in between doesn\'t make the next new one look like old Aven started over', async () => {
+    const { e } = await eng();
+    await bring(e, small(2400), DAY2);
+    await bring(e, old(), DAY1);
+    const held = e.all('session').length + e.all('food').length + e.all('water').length;
+    const { said } = await bring(e, small(2700, 2), DAY3);
+    expect(settings(e).targets.kcal).toBe(2700);
+    expect(said).not.toMatch(/started over|Deleted in old Aven|a lot at once/);
+    expect(e.all('session').length + e.all('food').length + e.all('water').length).toBe(held + 1);
+  });
+
+  it('an old Aven that started over says which targets and week it has now, once', async () => {
+    const { e } = await eng();
+    await bring(e, old());
+    const { said } = await bring(e, edited(small(2222)), DAY2);
+    expect(settings(e).targets.kcal).not.toBe(2222);
+    expect(said).toMatch(/started over/);
+    expect(said).toMatch(/Kept yours: .*\(old Aven says 2222 kcal\)/);
+    expect(said).toMatch(/Kept yours: your week/);
+    expect((await bring(e, edited(small(2222)), DAY2)).plan.writes).toBe(0);
+    // changed there again: which of the two they go by can't be told, so it is said again and never silent
+    expect((await bring(e, edited(small(2300)), DAY3)).said).toMatch(/Kept yours: .*\(old Aven says 2300 kcal\)/);
+  });
+
+  it('what only an older file still had is not deleted again by the newer one', async () => {
+    const { e } = await eng();
+    const newer = old((d) => { d.entries = d.entries.filter((x: Any) => x.id !== 'e2'); });
+    await bring(e, newer, DAY2);
+    await bring(e, old(), DAY1);
+    const n = e.all('food').length;
+    const again = await bring(e, newer, DAY3);
+    expect(again.said).not.toMatch(/Deleted in old Aven/);
+    expect(e.all('food')).toHaveLength(n);
+    expect((await bring(e, old(), DAY1)).plan.writes).toBe(0);
+  });
 });
 
 describe('Undo in the middle', () => {
