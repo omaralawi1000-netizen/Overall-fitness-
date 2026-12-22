@@ -5,7 +5,7 @@ import type { ActivityType, AnyRecord, Plan } from '../../src/engine/model';
 import type { NewRecord } from '../../src/engine/plan';
 import { finishSession, startSession } from '../../src/engine/workout';
 import {
-  addExtra, after, didNotTrain, type DayPlan, doInstead, type Edit, move, notLogged, pause, type Refused, resume, routineFor, setDay, setRotation, setSport, setSportTime, setWeek, skip, swapDays, dayPlan, weekPlan, whichOne,
+  addExtra, after, didNotTrain, type DayPlan, doInstead, type Edit, importedWeek, move, notLogged, pause, type Refused, resume, routineFor, setDay, setRotation, setSport, setSportTime, setWeek, skip, swapDays, dayPlan, weekPlan, whichOne,
 } from '../../src/engine/week';
 import { deleteRoutine } from '../../src/engine/routines';
 import { clock, fresh } from './helpers';
@@ -359,6 +359,17 @@ describe('the very first plan', () => {
     await w.did(set());
     expect(w.at(WED)).toBe('pull');
   });
+});
+
+it('an import that brings a new week or rotation keeps what earlier weeks had', async () => {
+  const w = await week(THU);
+  const past = weekPlan(w.all(), '2026-12-14', THU, 10).map(brief);
+  const set = importedWeek(w.plan(), { weekly: { 2: 'arms' }, rotation: { order: ['push', 'legs'], pointer: 1, perWeek: 3 } }, { today: THU, asOf: 5 });
+  expect(set.rotation).toMatchObject({ order: ['push', 'legs'], since: 5 });
+  await w.e.commit({ type: 't', label: 't', ops: [{ op: 'update', id: 'plan', set }] });
+  expect(weekPlan(w.all(), '2026-12-14', THU, 10).map(brief)).toEqual(past);
+  expect(w.at(TUE2)).toBe('arms + wrestling@17:00');
+  expect(importedWeek(w.plan(), { weekly: { 2: 'arms' }, rotation: { order: ['push', 'legs'], pointer: 1, perWeek: 2 } }, { today: THU, asOf: 9 })).toEqual({ weekly: { 2: 'arms' }, rotation: { order: ['push', 'legs'], pointer: 1, perWeek: 2, since: 5 } });
 });
 
 it('any run of changes keeps every workout once a week, previews truthfully, and undoes back to the start', async () => {

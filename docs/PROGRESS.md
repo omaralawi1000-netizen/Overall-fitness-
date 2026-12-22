@@ -15,6 +15,17 @@ Problems found:
 - Gemini: set and working (checked 27 Oct after Omar switched the environment). There is no GEMINI_API_KEY variable; the environment injects the key as the x-goog-api-key header on requests to generativelanguage.googleapis.com, so send requests without a key. A test call to gemini-3.8-flash answered. Note: gemini-2.5-flash now returns 404 ("no longer available to new users"), so use gemini-3.8-flash.
 - Downloading release assets: `gh release download` fails (GraphQL is blocked in cloud sessions). Use the REST API: `gh api -H "Accept: application/octet-stream" repos/omaralawi1000-netizen/Overall-fitness-/releases/assets/<id>`.
 
+## Session: routines and the week, the logic (22 Dec 2026; Opus 5.6)
+- Omar: "think of anything we still need for the app". This is the logic under routines and the week, with no screens:
+  making, copying, changing and deleting routines and own exercises; "only today" or "every time"; moving, swapping,
+  skipping and adding sessions once or every week; sports with a time; breaks; a starter plan without AI. Rules and how to
+  call it: `docs/week.md`. Branch `claude/project-thread-t2hs6o`, on the home-oneplus-fixes line.
+- Fixed on the way: a flexible rotation never moved on after a workout; Home and Train could disagree on what is next; a
+  deleted own exercise lost its name in the Coach's history.
+- Checks: thousands of random runs of moves and swaps lose or double no workout, each preview matches what happens, and
+  every Undo gives back the week as it was.
+- Next: the Train design calls these functions once Omar likes it; then the Coach's own commands for breaks and extras.
+
 ## Session: the number's readability, rounds 2 to 4 (9 Dec 2026, day; Opus 5.5): parked by Omar
 - Omar, 16:56: "I don't know why you're doing this. This is the design. It's not for now." The home's number work is parked
   until he asks. Nothing went on his phone.

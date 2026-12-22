@@ -76,6 +76,24 @@ function look(records: AnyRecord[]): Look {
 /** The repeating week that counted on a day: an earlier one for days before the last change. */
 export const weekOn = (p: Pick<Plan, 'mode' | 'weekly' | 'activities' | 'earlier'>, day: string): Pick<EarlierWeek, 'mode' | 'weekly' | 'activities'> => p.earlier?.find((e) => e.until >= day) ?? p;
 
+/** The earlier weeks with the one counting now added, up to yesterday. */
+function keptUntil({ mode, weekly, activities, earlier = [] }: Pick<Plan, 'mode' | 'weekly' | 'activities' | 'earlier'>, today: string): EarlierWeek[] {
+  const until = addDays(today, -1);
+  if (earlier.at(-1) && earlier.at(-1)!.until >= until) return earlier;
+  return [...earlier, structuredClone({ until, mode, weekly, activities })].slice(-30);
+}
+
+/**
+ * The plan's fields to set when an import brings a new repeating week or rotation, so past weeks keep what they had.
+ * `asOf`: when the other app's `pointer` was right (its backup's time): workouts finished here since then move it on.
+ */
+export function importedWeek(plan: Plan, next: Partial<Pick<Plan, 'mode' | 'weekly' | 'activities' | 'rotation'>>, o: { today: string; asOf: number }): Partial<Plan> {
+  const { rotation: turn, ...week } = next;
+  const changed = Object.entries(week).some(([k, v]) => !deepEqual(v, plan[k as keyof Plan]));
+  const turned = turn && !(deepEqual(turn.order, plan.rotation.order) && turn.pointer === plan.rotation.pointer);
+  return { ...week, ...(turn ? { rotation: { ...plan.rotation, ...turn, ...(turned ? { since: o.asOf } : {}) } } : {}), ...(changed ? { earlier: keptUntil(plan, o.today) } : {}) };
+}
+
 /** The break a day falls in. */
 export const pauseOn = (pauses: Pause[] | undefined, day: string): Pause | undefined => pauses?.find((x) => x.from <= day && (!x.to || day <= x.to));
 
@@ -354,10 +372,7 @@ export class Draft {
 
   /** Before the repeating week changes: days up to yesterday keep the week they had. */
   keepPast() {
-    const until = addDays(this.today, -1);
-    if (this.p.earlier.at(-1) && this.p.earlier.at(-1)!.until >= until) return;
-    const { mode, weekly, activities } = this.was ? this.p : { mode: 'weekly' as const, weekly: {}, activities: {} };
-    this.p.earlier = [...this.p.earlier, { until, mode, weekly: structuredClone(weekly), activities: structuredClone(activities) }].slice(-30);
+    this.p.earlier = keptUntil(this.was ? this.p : { mode: 'weekly', weekly: {}, activities: {}, earlier: this.p.earlier }, this.today);
   }
 
   /** This week's date of a weekday. */
