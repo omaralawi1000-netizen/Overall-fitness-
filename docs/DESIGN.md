@@ -520,9 +520,9 @@ Codex looked at it, sent 21:51. The strip is Claude's and Codex's pick, Gemini w
 - **A morning without a night:** the last recorded night stands there in grey with its day ("night to Wednesday"), the message says last night wasn't recorded,
   and the row under it asks "When did you sleep? A rough guess is fine". On the main screen Sleep becomes a widget and weight takes the place.
 - **Wrestling is typed** (his idea, 22:55; the numbers are the coordinator's and Claude's): about 30 minutes after practice one reminder asks how long
-  and how hard, 1 to 10; the next morning one tap: fresh, a bit tired, very tired. Skipping is fine and never counts as easy or fresh. Half an hour is
+  and how hard, in three words (Easy, Normal, Hard; 1 to 10 was too much for him, 23:38); the next morning one tap: fresh, a bit tired, very tired. Skipping is fine and never counts as easy or fresh. Half an hour is
   better than right away, and it holds up less well for grappling than for striking ([combat sports, a conference paper](https://www.atlantis-press.com/article/125991672.pdf));
-  10 minutes gave the same answer in eight boxers ([JSSM 2014](https://jssm.org/jssm-13-59.xml-Fulltext)). `Activity.intensity` is 1 to 3 today: it needs 1 to 10, and a place for the tiredness.
+  10 minutes gave the same answer in eight boxers ([JSSM 2014](https://jssm.org/jssm-13-59.xml-Fulltext)). Three words fit `Activity.intensity` as it is (1 to 3); only the tiredness next day still needs a place.
 - Idea, not drawn (Codex and Gemini): one mark in the day for sick, sore or away, so an odd week explains itself on every page.
 
 **Sorted by time (drawn 22 Dec, sent 23:23, NO VERDICT YET; where it differs from "The overview" below, this is the newer one)**
@@ -537,15 +537,20 @@ The screen, top to bottom:
 - **The number in the place is what you just finished, always measured:** the night in the morning, the day's steps from 18:00. A missed night: the week's
   average from the recorded nights, and it says from how many. No watch: steps all day. Never a guess in the big type (a forecast for tonight was drawn and dropped).
 - **The Coach's sentence, then one card with one question**, gone once answered: "How tired are you?" the morning after practice, "How hard was wrestling?" after it
-  (1 to 10 in two rows, minutes filled in, one tap logs it), "When did you sleep?" after a missed night, a bedtime reminder in the evening. It replaces the floating bar.
+  (Easy, Normal, Hard, minutes filled in, one tap logs it; it is the app's own `Activity.intensity` 1 to 3), "When did you sleep?" after a missed night, a bedtime reminder in the evening. It replaces the floating bar.
 - **Last 7 days:** Sleep wide with seven nights and hours, then Cardio and Steps, always the same seven columns, today last. **Last 8 weeks:** Weight and Heart as
   lines. Bars are days, lines are the long run. "Your week" is gone. Last row "All measurements".
 - **The wide widget and the big number are about the same thing,** so without a watch the wide one is Steps, Sleep says "No nights yet", and Heart isn't there.
 - **Missing** is a word under its day and an empty column, never a mark that looks like data. Only a night or practice that can be added now gets a dashed plus.
 - **One plus at the top** (the calendar is gone): Weight, Sleep, Cardio, Measurements, Photo, each with when it was last done. Weight opens on the last one, slide or type, Save.
   A typed night opens on his usual times, counts as a guess and stays out of the average.
+- **Nothing blurs the page when something opens** (his words, 23:38: "a little too much blur", "more like expands and seamless"). Only the glass itself is frosted.
+  The plus turns into a cross and the list grows out of it; tap Weight and that same glass grows wider and taller, over a light dim; a missed night has
+  no window at all, its question card opens where it stands and pushes the rest down. For the moving version: one movement, never sideways first and then
+  up (his words on Home's widgets, 23:35: "it's like two different movements").
 - **Sports and days are asked, never built in** (his words: "this is not just for me"). The app asks after a sport at the end of its usual time.
-- Cardio without heart rate: sessions with "8 of 10" and how tired next day, then what that adds up to ("The hardest ones leave you very tired, after 3 of 4").
+- Cardio without heart rate: sessions with "Hard" and how tired next day, then what that adds up to: one row per word, one dot per practice, fuller = more tired
+  ("Hard ones leave you very tired, after 3 of 4, never after the others").
   Heart: 8 weeks on nights without wrestling, then the 14 nights with practice marked. No advice to train lighter.
 - Open: gym days under the nights (GPT asked for them all six times; Claude left them to Train), and an evening nudge to charge the watch after two missed nights in a row (not drawn).
 

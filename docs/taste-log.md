@@ -75,6 +75,10 @@ Asked whether design threads should keep using it, Omar said: "No, delete that."
 
 ## Entries
 
+### 22 Dec 2026: Health sorted by time, his first words (23:38): LESS BLUR, EXPAND, THREE WORDS
+"A little too much blur on one of the screens. The tap the plus and [weight] and what [night] I missed. And make sure it's like more like expands and seamless. Very, very good." On effort: "Really a 10 out of 10. I just need like how hard was wrestling ... maybe three different things or something is best." And: "what do you need from me right now?"
+"Very, very good" can be praise or the wish for how it should move, so the order of the screen still counts as NOT approved. Redrawn the same evening: `aven2/health-by-time-2026-12-22/second/`.
+
 ### 22 Dec 2026: Health sorted by time (still pictures): SENT 23:23, NO VERDICT YET
 His words at 23:02, before it: "Remember, this is not just for me, for the app. I'm gonna try it for my friends." First thing in the morning: "Maybe a summary is something ... search what other apps are doing. It's usually a summary, I think, and how good it is." Missed nights: "it's probably charging". Weight: "I type in myself". And: "make sure to use logic and make sense of everything", "bring up the organization. You know what to do."
 Read as: go ahead with new pictures of the six changes of 22:59. He can still stop it.
