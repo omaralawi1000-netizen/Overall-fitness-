@@ -1,7 +1,8 @@
 # Builds the real Android app and opens it on an emulator, on GitHub's machines (docs/native-app.md, "The build on
 # GitHub"). Until this, only Omar's PC could compile the app. Approved by Omar on 22 Dec 2026.
 #   1. the same build script as on the PC (tools/native-app/build-signed.mjs, test profile), from this exact commit
-#   2. the start-up test (tools/native-app/data-proof.mjs start): opens, survives being stopped, killed mid-use, updated
+#   2. one ordinary Thursday through the real screens (data-proof.mjs thursday), pictures kept
+#   3. the start-up test (tools/native-app/data-proof.mjs start): opens, survives being stopped, killed mid-use, updated
 #      and a phone restart, and keeps every made-up record
 # Runs when a branch other than main changes the app, and never touches main or the public site.
 # THE REPO IS PUBLIC: anyone can read these logs and files. So: no secrets, a key made here and thrown away with the
@@ -81,7 +82,8 @@ jobs:
       - name: Build the app, signed with a key made here and thrown away
         run: |
           node tools/native-app/build-signed.mjs --make-test-key
-          node tools/native-app/build-signed.mjs --profile test --abi x86_64 --as-built
+          node tools/native-app/build-signed.mjs --profile test --abi x86_64 --as-built --and-newer
+          mv "$AVEN_BUILD_DIR"/out/*-newer.apk "$RUNNER_TEMP/aven-newer.apk"
           mv "$AVEN_BUILD_DIR"/out/*.apk "$RUNNER_TEMP/aven-test.apk"
           mkdir -p "$AVEN_PROOF_DIR/build" && cp "$AVEN_BUILD_DIR"/out/*.json "$AVEN_PROOF_DIR/build/"
           rm -rf "$AVEN_BUILD_DIR" "$AVEN_KEY_DIR"
@@ -100,10 +102,14 @@ jobs:
             || { tail -50 "$RUNNER_TEMP/emulator.log"; exit 1; }
       - name: Start-up test
         run: node tools/native-app/data-proof.mjs emulator-5554 start "$RUNNER_TEMP/aven-test.apk"
+      - name: One ordinary Thursday, tapped through the real screens
+        if: success() || failure()
+        run: node tools/native-app/data-proof.mjs emulator-5554 thursday "$RUNNER_TEMP/aven-test.apk" "$RUNNER_TEMP/aven-newer.apk"
       - name: Done from the lock screen (S1a)
         if: success() || failure()
         run: |
-          adb -s emulator-5554 install -r "$RUNNER_TEMP/aven-test.apk"
+          adb -s emulator-5554 uninstall dev.aven2.test || true
+          adb -s emulator-5554 install "$RUNNER_TEMP/aven-test.apk"
           node tools/native-app/core-proof.mjs emulator-5554 s1a || { adb -s emulator-5554 logcat -b crash -d | tail -40; exit 1; }
       - name: Keep the results (pictures, checks, log; not the app)
         if: always()

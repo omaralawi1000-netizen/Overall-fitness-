@@ -8,6 +8,8 @@
 //   --commit <ref>     build this commit (default HEAD); the source always comes from git, never the working tree
 //   --abi <abi>        arm64-v8a (the phone, default) or x86_64 (default with --install)
 //   --version-code <n> the build's version number (default the config's); a full install needs it to go up
+//   --and-newer        afterwards also build the same commit with the next version number (<name>-newer.apk), for the
+//                      rehearsal that installs a newer version over a running app. A minute more, not a second build.
 //   --proof            emulator rehearsals only: the backup proof runner (src/native/data/proofRunner.ts) in a
 //                      build of another profile; the test profile has it already. Never for his phone.
 //   --as-built         rehearsal builds only: build the commit with exactly its locked packages and skip Expo's
@@ -211,8 +213,9 @@ if (testDoor) appendFileSync(join(android, 'gradle.properties'), '\n# Test build
 say(`Building the release app and running the workout core's rule tests (Gradle)${testDoor ? ', with the test door' : ''}...`);
 // Four workers: with every core busy, Skia's C++ ran the PC out of memory beside the emulators (6 Dec).
 // No daemon: a daemon left running holds files in node_modules open, and other threads share the Gradle cache.
-run(join(android, WIN ? 'gradlew.bat' : 'gradlew'), [...(WIN ? [] : ['--init-script', join(REPO, 'tools', 'native-app', 'mirror.init.gradle')]), '--console=plain', '-q', '--no-daemon', '--max-workers=4', `-PreactNativeArchitectures=${abi}`, ':app:assembleRelease', ...(hasCore ? [':aven-core:testDebugUnitTest'] : [])],
+const gradle = (...tasks) => run(join(android, WIN ? 'gradlew.bat' : 'gradlew'), [...(WIN ? [] : ['--init-script', join(REPO, 'tools', 'native-app', 'mirror.init.gradle')]), '--console=plain', '-q', '--no-daemon', '--max-workers=4', `-PreactNativeArchitectures=${abi}`, ...tasks],
   { cwd: android, shell: WIN, what: 'Gradle build', env: { GRADLE_USER_HOME: GRADLE_HOME, EXPO_PUBLIC_AVEN_PROOF: proof ? '1' : '0' } });
+gradle(':app:assembleRelease', ...(hasCore ? [':aven-core:testDebugUnitTest'] : []));
 const builtApk = join(android, 'app', 'build', 'outputs', 'apk', 'release', 'app-release.apk');
 if (!existsSync(builtApk)) fail('Gradle finished but there is no app-release.apk.');
 
@@ -269,6 +272,13 @@ say(`  app id ${record.appId}, version ${record.versionName} (${record.versionCo
 say(`  certificate SHA-256 ${certSha} (${schemes.join(', ')})`);
 say(`  backup: ${JSON.stringify(backup)}`);
 say(`  record: ${join(outDir, `${name}.json`)}`);
+if (flag('--and-newer')) {
+  const gradleFile = join(android, 'app', 'build.gradle');
+  writeFileSync(gradleFile, readFileSync(gradleFile, 'utf8').replace(/versionCode \d+/, `versionCode ${Number(record.versionCode) + 1}`));
+  gradle(':app:assembleRelease');
+  copyFileSync(builtApk, join(outDir, `${name}-newer.apk`));
+  say(`The same with version number ${Number(record.versionCode) + 1}: ${join(outDir, `${name}-newer.apk`)}`);
+}
 
 // ---- 9. install on an emulator ------------------------------------------------------------------------------
 if (install) {
