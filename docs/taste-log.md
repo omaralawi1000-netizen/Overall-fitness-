@@ -75,6 +75,11 @@ Asked whether design threads should keep using it, Omar said: "No, delete that."
 
 ## Entries
 
+### 22 Dec 2026, 23:40: four movements to touch (`aven2/motion-2026-12-22/touch/`): "VERY GOOD", BUT STIFF WHEN SWIPED DOWN
+His words, 23:40: "Even 4 movements, insane. Very good, very good. It needs still a lot of polish, um, but it's very, very good. Not bad."
+23:42, on his own phone: "the fundamentals are very, very good in my opinion. But they can be better. A little. Some of them are stiff. ... maybe the one needs to be a little faster. And when I log a set, it needs to feel better, feel more alive. ... When I press the X, it feels fine. But when I swipe it down, it just, it's supposed to bounce a little. It doesn't feel alive. With the, icons." Then: "That's just an example."
+Reading: a throw must land, not stop. Done in the next version (no verdict yet): landings with a bounce, Log set as a chain of cause and effect, quicker weight and menu. Rules in `MOTION.md` 1 and 3. This is about how it moves, not a yes to a look.
+
 ### 22 Dec 2026, 21:39: the widgets on a swipe up, MOVING: HE ASKED FOR IT, NO VERDICT ON THE RESULT YET
 Omar, on the second drawing: "What do you think of the idea itself? Oh my god, bruh. We can always swap the widgets. Okay, make it move. But remember, I want it to be excellent animation so I don't feel like it's bad. Okay? Please."
 That is a yes to a moving sketch in a copy. It is not a yes to the look and not a yes to building it in the app.

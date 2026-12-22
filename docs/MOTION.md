@@ -9,7 +9,9 @@ On the clips he hearted: "Take it with a grain of salt ... Some of the animation
 
 **Status.** The moving home is the only motion he has said he loves. The numbers here are Claude's, taken from that home
 and from Apple's rules. The formulas and the opening, catching, swiping and
-number moves pass in a browser at both sizes (section 7). Nothing here has been felt on a phone.
+number moves pass in a browser at both sizes (section 7). Omar felt the four moves of `touch/` on his own phone on 22 Dec:
+"Very good, very good. It needs still a lot of polish." His next words became rules 7 and 11. On the OnePlus they ran at 60; the
+version with the new landings has not been felt or measured yet.
 
 ## 1. The rules
 1. **Answer the finger at once.** Something shows on touch down, on the next frame. The action happens on lift.
@@ -19,10 +21,14 @@ number moves pass in a browser at both sizes (section 7). Nothing here has been 
 5. **You can always grab it.** Tap, drag or go back in the middle of a move and it turns from where it is, at the speed it
    has. Never lock the screen until a move ends. The data changes at the tap, not at the end of the move.
 6. **While a finger is down, it is 1:1.** On lift, the move goes on at the finger's speed.
-7. **A tap never overshoots.** Only a flick may: about 1 %, a little more if it was hard.
+7. **A tap lands softly, a throw lands with a bounce.** Tapped or closed with the cross: no overshoot. Swiped or thrown: it arrives
+   with speed and its place gives way a little (section 3, landing). Never a hard stop at the end: that is what feels stiff.
 8. **What he does often is short.** Logging, tabs and plus or minus never make him wait. Long moves are for rare moments.
 9. **One big move at a time.** Everything else stands still or fades. The place behind never jumps, flashes or gets a dark lid.
 10. **At rest, only the place lives.** No looping buttons, cards or icons.
+11. **What lands is felt by what is near it.** The seat dips, its neighbour gets a nudge just after, what stands on it hops one by
+    one. Only for a throw and for a big moment like Log set, never for plus and minus. His words: "it's supposed to bounce a little.
+    It doesn't feel alive."
 
 ## 2. The springs
 Response = how quick it feels, in seconds. Damping 1 = no overshoot. Mass is always 1.
@@ -30,14 +36,17 @@ Response = how quick it feels, in seconds. Damping 1 = no overshoot. Mass is alw
 | Name | Use it for | Response / damping | Stiffness / damping | within 10 % | within 1 % |
 |---|---|---|---|---|---|
 | `press` | finger down on a button | .16 / 1 | 1542 / 78.5 | 0.10 s | 0.17 s |
-| `release` | finger up again | .34 / 1 | 341.5 / 37.0 | 0.21 s | 0.36 s |
+| `release` | finger up again, for large things; a small button uses `bounce` | .34 / 1 | 341.5 / 37.0 | 0.21 s | 0.36 s |
 | `small` | icons, ticks, lifting a tile, words changing hands | .30 / 1 | 438.6 / 41.9 | 0.19 s | 0.32 s |
 | `move` | **the default:** rows, bars, tabs, a sheet changing height | .38 / 1 | 273.4 / 33.1 | 0.24 s | 0.40 s |
 | `open` | a tile, card or sheet opening | .46 / 1 | 186.6 / 27.3 | 0.29 s | 0.49 s |
 | `close` | the same thing going back | .40 / 1 | 246.7 / 31.4 | 0.25 s | 0.42 s |
 | `flick` | open or close **after a flick** | .40 / .82 | 246.7 / 25.8 | 0.20 s | 0.38 s |
+| `thrown` | going back **after any swipe or throw**; ends in a landing | .36 / .78 | 304.6 / 27.2 | | |
+| `bounce` | the landing: a seat, a pressed button let go, small hops | .34 / .48 | 341.5 / 17.7 | | |
 | `lens` | the glass lens under the chosen tab | .36 / .86 | 304.6 / 30.0 | 0.19 s | 0.26 s |
 | `number` | digits of a changed value | .62 / 1 | 102.7 / 20.3 | 0.38 s | 0.66 s |
+| `number`, workout | the weight you lift: quicker, and it stretches a little at the top | .46 / .70 | 186.6 / 19.1 | | |
 
 - The last two columns: from standing still, the time until it stays that close to its end. `lens` and `flick` pass it by
   about 0.5 and 1 %. `number` is for a big calm number; one that is tapped fast (plus, minus) uses .42.
@@ -98,6 +107,19 @@ the same job.
 
 **Less motion switched on in the phone:** everything becomes a 0.2 s fade to the same end. Nothing flies, rolls or drifts.
 
+**Landing: something swiped or thrown home.** His words on the first version: closing with the cross "feels fine", but swiped down
+"it doesn't feel alive". The cause was a hard stop: the end was cut off at 0, so all speed vanished in one frame.
+- Go home on `thrown`, starting at the finger's speed. When it touches its place, stop it there and hand its speed to the seat:
+  push = 130 + 240 × (1 − e^(−speed / 900)) px per s on `bounce`. That is a dip of 4 to 11 px (`hit()` in `motion.js`).
+- In the dip the tile gets a little lower and wider. The bar under it gets 45 % of the push 0.05 s later. Bars or dots on it hop
+  one by one, 0.02 to 0.045 s apart. One buzz of 8 in the frame it lands.
+- It must travel, not only shrink: its lower edge goes down too, never up against the finger, and never over another button.
+- Pulled past its place with the finger, it gives like a rubber band (section 4), also at the small end.
+
+**A big moment: Log set.** Cause and effect, in this order: the button springs back, the weight drops behind the land, it hits
+(buzz 16, a ring of light runs over the water, the glass edges light up), the glass and the bars bob just after, and the
+new numbers jump up one by one, 0.035 s apart. The screen has no number for less than 0.1 s.
+
 ## 4. Fingers: the numbers
 px here means CSS px on the web and dp in the app.
 
@@ -118,10 +140,10 @@ Same buzz, same meaning, in the exact frame it is seen. If it isn't in the table
 | Meaning | Web, ms | In the app (Android's own) |
 |---|---|---|
 | passing a step or a moment | 5 | `Segment_Tick` |
-| undo | 8 | `Gesture_End` |
+| undo; something thrown lands in its place | 8 | `Gesture_End` |
 | logged, set done | 12 | `Confirm` |
 | start a workout | 14 | `Confirm` |
-| picked up after a hold | 16 | `Long_Press` |
+| picked up after a hold; the weight hits after Log set | 16 | `Long_Press` |
 | workout finished, new record | 20 | `Confirm`, in the frame it lands |
 | typing a key | 5 | `Keyboard_Tap` |
 | rest is over (the phone may lie on the bench) | 40, 70, 40, 70, 90 | a pattern of its own |
@@ -162,6 +184,10 @@ keeps its own code and only takes the numbers.
 - Prepare pictures before the move, in a worker. Nothing heavy in the first 100 ms after a tap.
 - Where nothing scrolls: `touch-action: none` and also `touchmove` with `preventDefault`, or Chrome swallows taps for about a
   second after a flick (seen on our own phones). In a list, a sideways swipe uses `pan-y pinch-zoom` instead. More phone facts: `aven2/shared-speed-2026-12-22/FIXES-22-DEC.md` in the shared folder.
+- In a shader, read a picture with `textureLod` when it happens inside an `if` or a loop. With plain `texture` the OnePlus drew thin white
+  boxes around every digit; a normal computer shows nothing wrong.
+- Never cut a spring off at 0 or 1 to hide the overshoot. Either let it pass, or hand the speed on (section 3, landing).
+- A label that changes twice quickly must end on the last word: remember what it should say, not only what it says now.
 - A spring may switch something off only when it has really stopped, or the last frame jumps.
 
 **The app (React Native, Reanimated)**
@@ -192,7 +218,7 @@ Do this at 412 × 892 and 360 × 708. A no is a fault to fix before he sees it.
    picture, empty card, text running over text, flash or jump in the first or last frame?
 3. Close it. Does it land exactly on the spot it came from, also after the list was scrolled or changed?
 4. Tap close, back or drag at 100 ms into an opening. Does it turn from where it is, without a jump or a wait?
-5. Drag slowly, stop, let go: does it go to the nearer end? Flick: does it carry on at your speed?
+5. Drag slowly, stop, let go: does it go to the nearer end? Flick: does it carry on at your speed, and land with a small bounce?
 6. Drag too far: does it give, more and more stiffly?
 7. Tap plus five times fast: right number, no queue? Tap Log twice by accident: one log. Log two different things fast: two logs.
 8. Log, then Undo at once. Same path back, right sums?
