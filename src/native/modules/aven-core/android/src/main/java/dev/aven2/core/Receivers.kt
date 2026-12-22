@@ -29,6 +29,7 @@ class CoreReceiver : BroadcastReceiver() {
       ALARM -> {
         val ticket = intent.getStringExtra("ticket") ?: return
         Alarms.fired(context, ticket)
+        if (RestRules.owns(ticket)) { Rest.fired(context, ticket, "alarm"); return }
         Core.log(context, "alarm $ticket went off")
         Core.restOver(context, ticket, "alarm")
         Core.repair(context, "alarm")
@@ -49,9 +50,12 @@ class CoreReceiver : BroadcastReceiver() {
  */
 class BootReceiver : BroadcastReceiver() {
   override fun onReceive(context: Context, intent: Intent) {
-    when (intent.action) {
-      Intent.ACTION_BOOT_COMPLETED -> Core.repair(context, "phone started")
-      Intent.ACTION_MY_PACKAGE_REPLACED -> Core.repair(context, "app updated")
+    val why = when (intent.action) {
+      Intent.ACTION_BOOT_COMPLETED -> "phone started"
+      Intent.ACTION_MY_PACKAGE_REPLACED -> "app updated"
+      else -> return
     }
+    Core.repair(context, why)
+    Rest.wake(context, why)
   }
 }

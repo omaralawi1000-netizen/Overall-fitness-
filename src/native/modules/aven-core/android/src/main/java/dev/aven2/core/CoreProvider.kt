@@ -35,6 +35,7 @@ open class CoreProvider : ContentProvider() {
       "lines" -> Core.store(c).lines(arg ?: "")
       "recorded" -> JSONObject(arg ?: "{}").let { JSONObject().put("marked", Core.store(c).markRecorded(it.getString("workoutId"), it.getLong("through"))) }
       "repair" -> { Core.repair(c, arg ?: "app"); Core.store(c).state() }
+      "rest" -> { Rest.follow(c, arg?.let { RestRules.read(JSONObject(it)) }); null }
       "log" -> Core.store(c).logSince(arg?.toLongOrNull() ?: 0)
       "wake" -> {
         if (arg != null) Core.store(c).setMeta("wake", arg)
