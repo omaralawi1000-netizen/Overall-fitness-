@@ -1,5 +1,40 @@
 # Concepts (Checkpoint 2, step 8)
 
+## Set D: three-way brainstorm (22 Dec 2026)
+
+Omar's ask, 21 Dec: brainstorm with Codex, Antigravity and Claude at extra high effort, for "truly something unbelievable" on the home and the workout. Each wrote 5 home and 5 workout ideas before seeing the others'. Claude cut the 30 to 13 finalists, and Codex and Antigravity judged those with the names hidden. **Proposals only: nothing here was built, tested or seen by Omar.** They build on the home he loved (https://claude.ai/artifact/RJukdxnd4ptUntokHuyULk); its rules are in `docs/DESIGN.md` section 0 on branch `claude/project-thread-iod8cl`.
+
+### D1. Home: the number goes with you and comes back
+First place from both judges. The first half came from all three; bringing the result home is Codex's.
+- Start never cuts to a new screen: the 64 comes forward and becomes the weight in the workout. On finish, what was really lifted flies home and stands in the new place, where "52 min" stands today.
+- A 40 kg warm-up first: the 64 steps down to 40 in view. Bodyweight day: the reps come home. Worse day: the real number. Wrestling keeps minutes (Claude's rule: nothing was lifted).
+- Build: one Skia canvas that stays mounted for home and workout, with the number as one layer moved by Reanimated.
+- Risk: it brings home a number he doesn't care about. Test first: ten of his real workouts, the number each would bring home, his yes or no.
+
+### D2. Home: last time lives in the water, only when touched
+From all three. A 62 always showing under a 64 reads as a bug (both judges), so at rest the mirror stays a true mirror. Pull the water and last time comes up, in the light of the hour he trained that day (Codex).
+- Build: earlier numbers are extra textures in the water pass, drawn only during the pull.
+- Omar's own words on racing last time are "I don't know" (1 Dec). Reviewers liked it; he hasn't approved it.
+- Polish beside it (Codex's "Wake"): after a swipe the water settles a moment after the number. The reflection stays attached to the number, or it looks like lag.
+
+### D3. Workout: the iron in front of you
+Codex's Last Inch and Antigravity's Loaded Horizon in one. Antigravity picked the blend; Codex ranked the two first and second. The workout thread had reached nearly the same idea on its own.
+- First frame: the edge of the real equipment, cropped by the screen, in the real place and light, with the tall number standing behind it.
+- Log: the iron drops with a thud and sinks away, the place opens, the rest time rises. At zero the iron comes back with the next set. About half a second each way.
+- Barbell: plate rims. Machine or cable: the stack and pin. Dumbbell: the head. Pull-up: the knurled bar, with reps as the number. Hold: a rail or mat edge, with time as the number. Superset: the next piece slides in from the side. First-ever set: "First time".
+- Build: pre-rendered pictures of each piece in a few baked light directions, blended to match the place's sun, plates as separate layers. No live 3D. Still while lifting; in rest only the digits change.
+- Risks: a dark equipment advert (keep the place visible, moonlit edges at night), and a pull-up frame that looks like the cheap sibling. Test first: barbell, cable and pull-up first frames, day and night, before any motion.
+
+### Where they disagreed
+- Log: Codex locks the collar and keeps the iron in view. Antigravity drops it away, because a collar is locked before a set, not after. Claude sides with Antigravity.
+- Home second place: Codex wants "All the light you trained in" (tap the date, one slice of sky per workout). Antigravity wants actions that move the place (logging dinner, moving a workout). Both parked; the light picture is dull for someone who always trains at the same hour.
+
+### Dropped
+- **Eclipse** (Claude; a black plate in front of the sun, daylight on Log): most overrated according to both judges. Dark for every working set, tiring by set 17. Open taste question for Omar: its burst of sunlight for a real record only (Claude's suggestion, neither judge asked for it).
+- **Solargraph** (Claude): winter evening workouts happen after sunset, and 200 days is clutter.
+- **Yesterday's Shadow** (Codex; a solid 8 casts a 7): nothing to show on a first session or at night.
+- **Open-Air Gym** (Codex): a wall hides the place during every set. **Spring Steel** (Codex): weight and reps on moving ends is hard for a sweaty thumb. **Iron in the Water** (Claude): rest shown by height is a thermometer again.
+
 ## Set C: alive (1 Dec 2026)
 
 Six new concepts in words, written by Claude on 1 Dec 2026 for the "alive" push. Only C1's set → rest moment was built (2 Dec). Omar rejected it on sight the same day ("And this is the thing I rejected.") and it was deleted; see `docs/taste-log.md`. Each one has to beat the twelve concepts below and avoid what `docs/taste-log.md` already rejected.
