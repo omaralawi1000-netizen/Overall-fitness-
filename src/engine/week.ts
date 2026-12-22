@@ -69,7 +69,7 @@ function look(records: AnyRecord[]): Look {
   }
   // days before there was a plan had none: nothing on them was ever planned here
   const plan = out.plan && records.find((r) => r.kind === 'plan' && !r.deleted);
-  if (plan) out.planFrom = dayKeyAt(plan.createdAt, plan.tz, out.dayStart);
+  if (plan?.createdAt) out.planFrom = dayKeyAt(plan.createdAt, plan.tz, out.dayStart);
   return out;
 }
 
