@@ -38,7 +38,7 @@ export interface TrainingFacts {
   assistedLifts: { exercise: string; sets: LiftFact['best'] }[];
   openWorkouts: OpenWorkout[];
   recordedSessions: { day: string; name: string }[];
-  recordedActivities: { day: string; name: string; minutes: number; intensity?: Activity['intensity'] }[];
+  recordedActivities: { day: string; name: string; minutes?: number; intensity?: Activity['intensity'] }[];
   sleepDiscrepancies?: { day: string; dailyHours: number; intervalHours: number }[];
   heart?: { restHr?: { day: string; value: number }; hrv?: { day: string; value: number } };
   latestSteps?: { day: string; steps: number };
@@ -286,7 +286,7 @@ export function trainingFacts(records: AnyRecord[], o: TrainingWindow): Training
   const recordedActivities = live<Activity>(records, 'activity').filter((a) => {
     const d = dayOf(a);
     return d <= today && diffDays(today, d) < 7 && (a.startAt ?? a.at) <= o.now;
-  }).map((a) => ({ day: dayOf(a), name: a.name ?? a.type, minutes: Math.round(a.durationSec / 6) / 10, intensity: a.intensity }))
+  }).map((a) => ({ day: dayOf(a), name: a.name ?? a.type, minutes: a.durationSec === undefined ? undefined : Math.round(a.durationSec / 6) / 10, intensity: a.intensity }))
     .sort((a, b) => a.day.localeCompare(b.day));
 
   const history = [...lastSets.values()].sort((a, b) => b.start - a.start || b.sessionId.localeCompare(a.sessionId));
@@ -369,7 +369,7 @@ export function renderTraining(t: TrainingFacts, question?: string): string[] {
     out.push('ASSISTED LIFTS (most reps per logged session, least assistance at equal reps; compare at the same reps):');
     for (const l of t.assistedLifts) out.push(`- ${l.exercise}: ${l.sets.map((b) => `${b.day}, ${b.reps} reps with ${b.kg} kg assistance`).join('; ')}. Less assistance at the same reps is progress on this exercise.`);
   }
-  if (t.recordedActivities.length) out.push('- logged activities: ' + t.recordedActivities.map((a) => `${a.day} ${a.name} ${a.minutes} min${a.intensity ? `, recorded intensity ${['easy', 'hard', 'max'][a.intensity - 1]}` : ''}`).join('; '));
+  if (t.recordedActivities.length) out.push('- logged activities: ' + t.recordedActivities.map((a) => `${a.day} ${a.name}${a.minutes === undefined ? ', length not logged' : ` ${a.minutes} min`}${a.intensity ? `, recorded intensity ${['easy', 'hard', 'max'][a.intensity - 1]}` : ''}`).join('; '));
   if (t.latestSteps) out.push(`STEP RECORD: ${t.latestSteps.steps} as logged on ${t.latestSteps.day}; wear time unknown.`);
   if (asksHeart(question)) {
     if (t.heart?.restHr) out.push(`Last recorded resting heart rate: ${t.heart.restHr.value} bpm on ${t.heart.restHr.day}.`);
@@ -415,7 +415,7 @@ export function trainingNumbers(t: TrainingFacts, question?: string): number[] {
     }
   }
   for (const lift of t.assistedLifts) for (const set of lift.sets) out.push(set.kg, set.reps);
-  for (const a of t.recordedActivities) out.push(a.minutes);
+  for (const a of t.recordedActivities) if (a.minutes !== undefined) out.push(a.minutes);
   if (t.latestSteps) out.push(t.latestSteps.steps);
   if (asksHeart(question)) for (const reading of [t.heart?.restHr, t.heart?.hrv]) { if (reading) out.push(reading.value); }
   for (const conflict of t.sleepDiscrepancies ?? []) out.push(conflict.dailyHours, conflict.intervalHours);

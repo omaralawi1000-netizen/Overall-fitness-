@@ -59,6 +59,57 @@ function end(s: Session, state: 'finished' | 'abandoned' | 'discarded', type: 'f
   return [{ op: 'update', id: s.id, set: { state, endedAt: now, pausedMs, pausedAt: null, rest: null, events: ev(s, type, now) } }];
 }
 export const finishSession = (s: Session, now: number) => end(s, 'finished', 'finish', now);
+
+/** How long a workout can go without a sign of him before it counts as forgotten. */
+export const FORGOTTEN_AFTER_MS = 2 * 3_600_000;
+const tickedAt = (records: AnyRecord[], id: string) =>
+  records.flatMap((r) => (r.kind === 'set' && !r.deleted && r.sessionId === id && r.done ? [r.done.at] : []));
+/** The last sign of him in a workout: it started, he ticked a set, paused or carried on. */
+export function lastSign(records: AnyRecord[], s: Session): number {
+  return Math.max(s.startedAt ?? s.at, ...s.events.map((e) => e.at), ...tickedAt(records, s.id));
+}
+/**
+ * The one rule for a workout left open: two hours without a sign of him. Home, the Coach and the lock screen all ask
+ * this. It never closes anything by itself; it says "offer to finish it" and where Finish ends it (`finishAtLastSet`).
+ */
+export function forgotten(records: AnyRecord[], s: Session, now: number): boolean {
+  return (s.state === 'active' || s.state === 'paused') && now - lastSign(records, s) >= FORGOTTEN_AFTER_MS;
+}
+/** Paused time up to a moment inside the workout, from its events (one without them: what it counted). */
+export function pausedUntil(s: Session, t: number): number {
+  let ms = 0, since: number | undefined;
+  if (!s.events.some((e) => e.type === 'pause')) return s.pausedMs;
+  for (const e of s.events) {
+    if (e.type === 'pause') since ??= e.at;
+    else if (since !== undefined) { ms += Math.max(0, Math.min(e.at, t) - since); since = undefined; }
+  }
+  return ms + (since === undefined ? 0 : Math.max(0, t - since));
+}
+/** When a workout with this start and these pauses had been trained for so long, and the paused time inside it. A pause
+ *  he never came back from isn't one: he was done. */
+export function endAfter(s: Session, sec: number): { endedAt: number; pausedMs: number } {
+  let pausedMs = s.events.some((e) => e.type === 'pause') ? 0 : s.pausedMs;
+  const end = () => s.startedAt! + pausedMs + sec * 1000;
+  s.events.forEach((e, i) => {
+    const back = s.events[i + 1];
+    if (e.type === 'pause' && back?.type === 'resume' && e.at < end()) pausedMs += back.at - e.at;
+  });
+  return { endedAt: end(), pausedMs };
+}
+/** Where a workout really ended: its last ticked set; with none, the last sign of him. */
+export const lastSetAt = (records: AnyRecord[], s: Session) => {
+  // in a workout that is over, only the ticks inside it
+  const at = tickedAt(records, s.id).filter((t) => s.endedAt === undefined || (t <= s.endedAt && t >= (s.startedAt ?? 0)));
+  return at.length ? Math.max(s.startedAt ?? 0, ...at) : lastSign(records, s);
+};
+/** Finish a workout at its last ticked set instead of now, so a night on the kitchen table isn't training. */
+export function finishAtLastSet(records: AnyRecord[], s: Session): Op[] {
+  if (s.state !== 'active' && s.state !== 'paused') return [];
+  const at = lastSetAt(records, s);
+  return [{ op: 'update', id: s.id, set: { state: 'finished', endedAt: at, pausedMs: pausedUntil(s, at), pausedAt: null, rest: null,
+    events: [...s.events.filter((e) => e.at <= at), { type: 'finish', at }] } }];
+}
+
 /** Left unfinished: what was done stays as history. */
 export const abandonSession = (s: Session, now: number) => end(s, 'abandoned', 'abandon', now);
 /** Thrown away: hidden and never offered back; only Undo of this action brings it back. */
@@ -112,12 +163,20 @@ export function adjustRest(s: Session, deltaSec: number, now: number): Op[] {
 }
 export function skipRest(s: Session): Op[] { return s.rest ? [{ op: 'update', id: s.id, set: { rest: null } }] : []; }
 
-/** Workout time: elapsed minus paused (ported from old Aven's workout.ts `elapsedMs`). */
+/** Workout time: elapsed minus paused (ported from old Aven's workout.ts `elapsedMs`). One that is over and has no end
+ * time never runs on to now: it is as long as he said, 0 when he didn't (`trainedSec` tells "not known" from a number). */
 export function elapsedMs(s: Session, now: number): number {
-  if (s.startedAt === undefined) return 0;
+  const over = s.state === 'finished' || s.state === 'abandoned' || s.state === 'discarded';
+  if (s.startedAt === undefined || (over && s.endedAt === undefined)) return (s.durationSec ?? 0) * 1000;
   const end = s.endedAt ?? now;
   const paused = s.pausedMs + (s.pausedAt !== undefined && s.endedAt === undefined ? now - s.pausedAt : 0);
   return Math.max(0, end - s.startedAt - paused);
+}
+
+/** How long a workout that is over took, in seconds; undefined when that isn't known. */
+export function trainedSec(s: Session): number | undefined {
+  const sec = Math.round(elapsedMs(s, s.endedAt ?? s.at) / 1000);
+  return sec > 0 ? sec : undefined;
 }
 
 // ── drafts and updates ───────────────────────────────────
@@ -148,7 +207,7 @@ export function setsOf(records: AnyRecord[], sessionId: string): { slot: Slot; s
  * start in the small hours does the day start matter, and there the day decided then stands: changing the setting later
  * never moves an old workout. */
 export function sessionDay(s: Session, dayStart = 0): string {
-  // one that hasn't started belongs to the day it is for, not the day it was written down
+  // one that hasn't started belongs to the day it is for, one logged afterwards without a time has only its day
   if (s.startedAt === undefined && s.day) return s.day;
   const at = s.startedAt ?? s.endedAt ?? s.at;
   const date = dayKeyAt(at, s.tz);

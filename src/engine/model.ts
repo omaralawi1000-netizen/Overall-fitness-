@@ -59,6 +59,8 @@ export interface Session extends Envelope {
   endedAt?: number;
   pausedMs: number;
   pausedAt?: number;
+  /** how long it took, for one logged afterwards without a start time; with a start, the times say it */
+  durationSec?: number;
   rest?: Rest;
   note?: string;
 }
@@ -109,7 +111,8 @@ export type ActivityType = 'wrestling' | 'run' | 'walk' | 'cycle' | 'swim' | 'ro
 export interface Activity extends Envelope {
   kind: 'activity';
   type: ActivityType;
-  durationSec: number;
+  /** absent = not known ("I wrestled today") */
+  durationSec?: number;
   startAt?: number;
   distanceM?: number;
   rounds?: number;
@@ -193,9 +196,9 @@ export interface FoodItem extends Envelope {
   note?: string;
 }
 export interface DayNote extends Envelope { kind: 'dayNote'; foodComplete?: boolean; note?: string }
-export interface Water extends Envelope { kind: 'water'; ml: number }
+export interface Water extends Envelope { kind: 'water'; ml: number; dateOnly?: true }
 export interface Bodyweight extends Envelope { kind: 'bodyweight'; kg: number; entered?: Entered; dateOnly?: true; dateOnlyOrder?: number }
-export interface Measurement extends Envelope { kind: 'measurement'; part: 'waist' | 'chest' | 'hips' | 'arm' | 'thigh' | 'neck'; cm: number }
+export interface Measurement extends Envelope { kind: 'measurement'; part: 'waist' | 'chest' | 'hips' | 'arm' | 'thigh' | 'neck'; cm: number; entered?: Entered; dateOnly?: true }
 
 // ── Health ────────────────────────────────────────────────
 

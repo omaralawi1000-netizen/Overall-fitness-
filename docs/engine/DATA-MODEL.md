@@ -39,6 +39,9 @@ didn't record, reps not typed yet. Sums over unknowns say "at least". No code fi
   record without a `day` gets the one it was shown on. Every screen reads a workout's day through `sessionDay`, which
   keeps the day decided at the time for a start before 06:00. Nothing is added or removed, and Undo puts the days back.
 - **Logging into yesterday** the next morning sets `day` to yesterday and keeps `at` as the real time it was logged.
+- **A past day without a time** (logged by hand): `at` is that day's noon, only so it sorts. It is never shown as a time.
+  `dateOnly` marks it on weigh-ins, water and measurements; a workout or practice has no `startedAt` / `startAt`. Rules
+  and functions: `docs/engine/LOGGING.md`.
 - **Corrections recalculate.** Nothing stores a total that could go stale without saying so: day totals are computed from
   the records when asked; anything that is stored (a summary) lists its `builtFrom` and counts as stale when a source
   changes.
@@ -56,7 +59,8 @@ didn't record, reps not typed yet. Sums over unknowns say "at least". No code fi
   - **discarded**: thrown away by the person. Hidden everywhere, never counted, never offered back on start-up. It comes
     back only through Undo on the discard action, which is visible in the history.
   - **deleted**: a finished workout removed later (soft).
-- `name`, `routineId?`, `plannedDay?`, `startedAt?`, `endedAt?`, `pausedMs` (total paused so far), `pausedAt?`.
+- `name`, `routineId?`, `plannedDay?`, `startedAt?`, `endedAt?`, `pausedMs` (total paused so far), `pausedAt?`,
+  `durationSec?` (how long, for one logged afterwards without a start; ask `trainedSec`, which is undefined when unknown).
 - `rest`: the rest timer, or absent: `{ startedAt, endsAt, totalSec, afterSetId?, pausedLeftMs? }`.
 - **Drafts**: a session that is `active` or `paused` is the draft. On start-up it is offered openly ("Workout in progress:
   resume, finish or discard"), never resumed silently, and nothing is filled in for sets that weren't ticked.
@@ -79,8 +83,8 @@ bench are three exercises in one family. Records, plateaus and progress compare 
 "swap for" and grouping.
 
 **`activity`**: anything that isn't a lifting workout, including **sport sessions**. `type`: `wrestling`, `run`, `walk`,
-`cycle`, `swim`, `row`, `hike`, `mobility`, `other`. Wrestling is the first sport, not a special case. `durationSec`,
-`startAt?`, `distanceM?`, `rounds?`, `intensity?` (1 easy, 2 hard, 3 max), `kcal?` (watch, shown only, never added to
+`cycle`, `swim`, `row`, `hike`, `mobility`, `other`. Wrestling is the first sport, not a special case. `durationSec?`
+(absent = not known), `startAt?`, `distanceM?`, `rounds?`, `intensity?` (1 easy, 2 hard, 3 max), `kcal?` (watch, shown only, never added to
 food), `avgHr?`, `maxHr?`, `note?`, `name?`, `hcId?` (Health Connect's own id for a watch activity; it stays put when old Aven
 re-syncs and hands out new ids, so a later backup can be matched to what is already here).
 
@@ -117,8 +121,8 @@ moves and sport days (old Aven's `Schedule`). A multi-step plan edit is one acti
 Coach, with their yes) says the day's log is complete. **A day with food logged is not assumed to be a complete day**;
 averages skip days not marked complete, or say they're partial.
 
-**`water`**: `ml`. **`bodyweight`**: `kg` (+ `entered` when typed in lb). **`measurement`**: `kind` (waist, chest, hips,
-arm, thigh, neck), `cm`.
+**`water`**: `ml`. **`bodyweight`**: `kg` (+ `entered` when typed in lb). **`measurement`**: `part` (waist, chest, hips,
+arm, thigh, neck), `cm` (+ `entered` when typed in inches). All three: `dateOnly?` when only the day is known.
 
 ### Health (for the watch later)
 **`sleep`**: one night or nap. `start`, `end` (ms), `minutes?`, `deepMin?`, `remMin?`, `lightMin?`, `awakeMin?`.
