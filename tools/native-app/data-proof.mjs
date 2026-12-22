@@ -453,7 +453,19 @@ function tap(w, { sec = 20, scroll = false } = {}) {
 /** Into the field that has the cursor, as a keyboard would. Plain letters, digits, commas and dots only. */
 const type = (t) => { sh(`input text '${t.replaceAll(' ', '%s')}'`); sleep(1200); };
 const picture = (name) => writeFileSync(join(RUN, `${name}.png`), spawnSync(ADB, ['-s', serial, 'exec-out', 'screencap -p'], { maxBuffer: 64 << 20 }).stdout);
-/** One step of the day. A step that fails is noted with what was on the screen, and the day goes on. */
+/** Is the test phone still there? Asked after a failed step: without it, every later step only says "nothing on the screen". */
+function phoneThere() {
+  const answers = () => spawnSync(ADB, ['-s', serial, 'shell', 'echo', 'yes'], { encoding: 'utf8', timeout: 15_000 }).stdout?.trim() === 'yes';
+  if (answers()) return true;
+  const run = (c, ...a) => spawnSync(c, a, { encoding: 'utf8' }).stdout?.trim();
+  console.log(`The test phone is gone. adb: ${run(ADB, 'devices')?.split('\n').slice(1).join(', ') || 'no devices'}. Emulator: ${run('ps', '-eo', 'pid,etime,rss,args')?.split('\n').filter((x) => /qemu-system/.test(x)).map((x) => x.slice(0, 120)).join(', ') || 'not running'}.\n${run('free', '-m') ?? ''}`);
+  spawnSync(ADB, ['-s', serial, 'reconnect'], { timeout: 15_000 });
+  sleep(15_000);
+  const back = answers();
+  console.log(back ? 'It came back when adb connected again.' : 'It did not come back.');
+  return back;
+}
+/** One step of the day. A step that fails is noted with what was on the screen, and the day goes on, as long as there is a phone. */
 function step(name, f) {
   try {
     const d = f();
@@ -464,6 +476,7 @@ function step(name, f) {
     try { seen = words().slice(0, 60); } catch { /* the picture says it */ }
     picture(`failed-${results.length + 1}`);
     check(`thursday: ${name}`, false, { error: String(err?.message ?? err), seen });
+    if (!phoneThere()) throw new Error('the test phone is gone');
     return null;
   }
 }
@@ -534,7 +547,9 @@ function thursday() {
     return { ok: byHand && !off.length, detail: { byHand, off: off.map((k) => [k, was[k], is[k]]), was: { ...was, weighIns: d.weights.length } } };
   });
 
-  // 2. breakfast typed in flight mode
+  // 2. breakfast typed with no internet. Taken from Aven alone (Android's own firewall), not with flight mode: on GitHub the
+  // emulator went away at that step in three runs of three. Real flight mode is a step on his phone.
+  const internet = (on) => { sh('cmd connectivity set-chain3-enabled true'); sh(`cmd connectivity set-package-networking-enabled ${on} ${PKG}`); return sh(`cmd connectivity get-package-networking-enabled ${PKG}`); };
   const coachSays = (t, answer) => {
     tap(/^Ask your Coach/);
     type(t);
@@ -543,15 +558,13 @@ function thursday() {
     if (!a) throw new Error(`no answer like ${answer} to "${t}". It shows: ${words().slice(0, 40).join(' | ')}`);
     return a.text || a.desc;
   };
-  step('breakfast, water and a corrected water typed to the Coach in flight mode', () => {
-    sh('cmd connectivity airplane-mode enable');
-    sleep(3000);
-    const off = sh('settings get global airplane_mode_on') === '1' && !/1 received/.test(sh('ping -c 1 -W 2 8.8.8.8 2>&1'));
+  step('breakfast, water and a corrected water typed to the Coach with no internet', () => {
+    const says = internet(false);
     toTabs('Home');
     tap('Talk to the Coach');
     const said = [coachSays('60 g oats and 200 g skyr', /logged 60 g Oats/i), coachSays('500 ml water', /logged 500 ml water/i), coachSays('no, 250 ml', /changed water 500 . 250 ml/i)];
-    picture('2-breakfast-in-flight-mode');
-    return { ok: off, detail: { flightMode: off, said } };
+    picture('2-breakfast-without-internet');
+    return { ok: /deny/.test(says), detail: { internet: says, said } };
   });
   step('the Food page counts the breakfast', () => {
     toTabs('Food');
@@ -559,7 +572,7 @@ function thursday() {
     picture('2-food-page');
     return { ok: !!seen, detail: words().slice(0, 25) };
   });
-  sh('cmd connectivity airplane-mode disable');
+  internet(true);
 
   // 3. the workout, one rest spent with the phone locked
   setClock(`${THURSDAY}T17:00:00+01:00`);

@@ -284,7 +284,8 @@ new id. Seen on stock Android only; OxygenOS and One UI have their own lock scre
 
 **One ordinary Thursday** (`data-proof.mjs <emulator> thursday <test-build.apk> <the same, one version up>`): one day of
 his, tapped and typed on the real screens, with made-up data and the phone's clock set to Thursday 3 December. Old Aven's
-file in through the phone's own file picker; breakfast and a corrected water typed to the Coach in flight mode; the
+file in through the phone's own file picker; breakfast and a corrected water typed to the Coach with Aven's internet taken away
+(not flight mode: GitHub's emulator went away at that step, so real flight mode is only tried on the phone); the
 planned workout, with one rest spent on a locked phone; a newer version installed in the middle of it; dinner typed and
 the salmon corrected; the phone restarted. Then the whole of the app's data is read and compared: the old data unmoved,
 each food, set and glass there once with the right number, and the pages showing the same sums. At the end every plain
