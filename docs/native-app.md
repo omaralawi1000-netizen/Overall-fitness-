@@ -277,6 +277,10 @@ killed right after a save, updated over the top, and after the phone itself rest
 **Then S1a** (`core-proof.mjs`): Done tapped on the locked phone, with the app itself not running. Its first run here found
 a real crash: on the first Android 16 (36.0) the call that asks for a Live Update doesn't exist, and it took the workout's
 core down. `Surfaces.promote` asks for it only from 36.1 (same fix as PR #192).
+It also found that the workout wasn't on Android 16's lock screen at all: stock Android 16 hides every low-importance
+notification there unless the phone's owner turns "show silent notifications" on (Android's own code,
+`KeyguardNotificationVisibilityProvider`). The workout's channel is now normal importance with no sound and no buzz, under a
+new id. Seen on stock Android only; OxygenOS and One UI have their own lock screens.
 
 **One ordinary Thursday** (`data-proof.mjs <emulator> thursday <test-build.apk> <the same, one version up>`): one day of
 his, tapped and typed on the real screens, with made-up data and the phone's clock set to Thursday 3 December. Old Aven's
@@ -774,7 +778,7 @@ free. It leaves the phone's clock alone, so "today" is the real day.
 | 2 | Flight mode on, Wi-Fi off. Coach button: type "60 g oats and 200 g skyr", then "500 ml water", then "no, 250 ml" | Each answered at once. The last says water went from 500 to 250. Food shows 374 kcal and 32 g protein, water 250 ml |
 | 3 | Say the same breakfast with the keyboard's microphone, still in flight mode, then Undo | Whether the keyboard writes it without internet (not known yet), and Undo leaves the 374 as it was |
 | 4 | Flight mode off. Train → Push → Start. Say yes to notifications. Log three sets | "3/9" on the workout, a rest counting down after each |
-| 5 | Lock the phone right after a set, put it in a pocket, wait the rest out | A tone and a buzz at the end of the rest. Unlock: the same workout, the same sets |
+| 5 | Lock the phone right after a set. Turn the screen on without unlocking, then off again, put it in a pocket, wait the rest out | **The running workout with its countdown shows on the lock screen** (stock Android 16 hid it until 22 Dec; fixed, but only seen on the emulator). A tone and a buzz at the end of the rest. Unlock: the same workout, the same sets |
 | 6 | Install the second build over the first, in the middle of the workout. Open the app | "Open the workout" is there, with every set logged so far. No set twice |
 | 7 | Log the rest, hold to finish | The summary with 9 sets. Train says "Push done" |
 | 8 | Food → Add food → "300 g boiled potatoes and 180 g salmon" → Log all 2. Tap the salmon, drag 180 to 150, Save | Both on the list, the day's number drops when the salmon is saved |

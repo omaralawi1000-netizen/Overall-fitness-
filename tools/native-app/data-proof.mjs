@@ -572,8 +572,16 @@ function thursday() {
     picture('3-workout');
     return { ok: n?.[0] === 2 && n?.[1] === 9, detail: { sets: n } };
   });
-  step('with the phone locked, the end of the rest is told, and the workout is where he left it', () => {
+  step('with the phone locked, the rest shows on the lock screen, its end is told, and the workout is where he left it', () => {
     logSet();
+    sh('input keyevent KEYCODE_SLEEP');
+    sleep(1000);
+    sh('input keyevent KEYCODE_WAKEUP'); // a look at the lock screen, not unlocked
+    sleep(1000);
+    picture('3-lock-screen');
+    let seen = [];
+    try { seen = words(); } catch { /* the countdown never held still: the picture says it */ }
+    const shown = seen.some((x) => /^Rest( over)?$/.test(x));
     sh('input keyevent KEYCODE_SLEEP');
     const over = () => new RegExp(`pkg=${PKG.replaceAll('.', '\\.')} user=\\S+ id=2 `).test(sh('dumpsys notification --noredact'));
     let told = false;
@@ -586,7 +594,7 @@ function thursday() {
     sleep(1500);
     openApp();
     const n = count();
-    return { ok: told && locked && n?.[0] === 3, detail: { told, locked, sets: n } };
+    return { ok: told && locked && shown && n?.[0] === 3, detail: { shown, told, locked, sets: n, ...(shown ? {} : { lockScreen: seen.slice(0, 20) }) } };
   });
 
   // 4. a newer version over the top, in the middle of the workout
