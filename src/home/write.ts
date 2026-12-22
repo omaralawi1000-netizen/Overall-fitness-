@@ -8,7 +8,7 @@ import type { AnyRecord, FoodLog, Routine, Session, Settings, WorkSet, Slot as W
 import { dailyFoods } from '../engine/planned-meals';
 import { dayKeyAt } from '../engine/time';
 import { exerciseInfo, startRoutine } from '../engine/training';
-import { openDrafts, resumeSession, skipRest, tickSet } from '../engine/workout';
+import { openDrafts, resumeSession, sessionDay, skipRest, tickSet } from '../engine/workout';
 import { copyFoods } from '../food/day';
 import type { Command } from './present';
 import type { Home, Lang } from './story';
@@ -67,7 +67,7 @@ export function writeFor(cmd: Command, all: AnyRecord[], nowMs: number, tz: stri
       // never two workouts at once; one started today (in Train, or a moment ago) settles the plan
       if (open.length) return no('busy');
       const started = records.some((r): r is Session => r.kind === 'session' && r.state !== 'planned' && r.state !== 'discarded'
-        && r.startedAt !== undefined && dayKeyAt(r.startedAt, r.tz, dayStart) === day);
+        && sessionDay(r, dayStart) === day);
       if (started) return no('done');
       const routine = records.find((r): r is Routine => r.kind === 'routine' && r.id === routineId);
       if (!routine) return no('stale');

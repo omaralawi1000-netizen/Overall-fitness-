@@ -147,13 +147,16 @@ function nextCompleted(records: AnyRecord[], item: CoachItem, now: number): { id
     if (r.deleted) continue;
     let end: number;
     let day: string;
-    if (item.checkIn!.after === 'workout' && r.kind === 'session' && r.state === 'finished' && r.endedAt !== undefined) {
+    if (item.checkIn!.after === 'workout' && r.kind === 'session' && r.state === 'finished') {
       if (item.checkIn.excludeSessions?.includes(r.id) || (item.checkIn.nextStart && (r.startedAt ?? r.at) < item.at)) continue;
-      end = r.endedAt;
+      end = r.endedAt ?? r.at;
       day = r.day ?? dayKeyAt(r.startedAt ?? end, r.tz);
-    } else if (item.checkIn!.after === 'wrestling' && r.kind === 'activity' && r.type === 'wrestling' && r.durationSec > 0) {
-      if (item.checkIn.nextStart && (r.startAt ?? r.at - r.durationSec * 1000) < item.at) continue;
-      end = r.startAt !== undefined ? r.startAt + r.durationSec * 1000 : r.at;
+      // logged afterwards for an older day: not the workout they meant
+      if (r.endedAt === undefined && day !== dayKeyAt(end, r.tz)) continue;
+    } else if (item.checkIn!.after === 'wrestling' && r.kind === 'activity' && r.type === 'wrestling' && r.durationSec !== 0) {
+      const long = (r.durationSec ?? 0) * 1000;
+      if (item.checkIn.nextStart && (r.startAt ?? r.at - long) < item.at) continue;
+      end = r.startAt !== undefined ? r.startAt + long : r.at;
       day = r.day ?? dayKeyAt(r.startAt ?? end, r.tz);
       // A late import/log of an older practice is not the athlete's next practice.
       if (r.startAt === undefined && day !== dayKeyAt(end, r.tz)) continue;
