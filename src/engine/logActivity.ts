@@ -3,7 +3,7 @@
  * Saying only the sport is enough ("I wrestled today"): the length, time and effort then stay unknown. log.ts has the
  * rules every function here follows; docs/engine/LOGGING.md has them in plain words.
  */
-import { change, changed, dayOfRecord, dayStartOf, find, no, restart, settingsIn, whenIn, within, words, type LogCtx, type Logged, type Once, type Refused, type WhenFix } from './log';
+import { change, changed, dayBegan, dayOfRecord, dayStartOf, find, no, restart, settingsIn, whenIn, within, words, type LogCtx, type Logged, type Once, type Refused, type WhenFix } from './log';
 import type { Activity, ActivityType, AnyRecord, Plan } from './model';
 import type { NewRecord, Op } from './plan';
 import { weekdayOf } from './time';
@@ -87,7 +87,8 @@ export function fixActivity(c: LogCtx, id: string, o: ActivityDetails & { type?:
   if (!rec) return no('missing');
   const f = fields(c, o);
   if ('why' in f) return f;
-  const w = restart(c, rec, rec.startAt, dayOfRecord(rec, dayStartOf(c)), o.when);
+  const was = dayOfRecord(rec, dayStartOf(c));
+  const w = restart(c, rec, rec.startAt, was, o.when) ?? (rec.startAt === undefined ? dayBegan(c, rec, was, f.set.durationSec as number | null | undefined, o.when) : undefined);
   if (w && 'why' in w) return w;
   const set = changed(rec, { type: o.type, ...f.set, ...(w ? { at: w.at, day: w.day, startAt: w.startAt ?? null } : {}) });
   const next = { ...rec } as Record<string, unknown>;
@@ -95,7 +96,7 @@ export function fixActivity(c: LogCtx, id: string, o: ActivityDetails & { type?:
   const now = next as unknown as Activity;
   if (now.type === 'other' && !now.name) return no('name');
   if (('startAt' in set || 'durationSec' in set) && now.startAt !== undefined && now.startAt + (now.durationSec ?? 0) * 1000 > c.now) return no('future');
-  if (w && w.startAt === undefined && !fits(w.day, now.durationSec, rec.tz, { now: c.now, dayStart: dayStartOf(c) })) return no('future');
+  if ((w || 'durationSec' in set) && now.startAt === undefined && !fits(w?.day ?? was, now.durationSec, rec.tz, { now: c.now, dayStart: dayStartOf(c) })) return no('future');
   return change(id, 'activity.fix', `${words(c)('Changed', 'Rettede')} ${said(c, now)}`, Object.keys(set).length ? [{ op: 'update', id, set }] : []);
 }
 
@@ -135,11 +136,14 @@ export function addToActivity(c: LogCtx, id: string, o: ActivityDetails, instead
   const rest = Object.fromEntries(Object.entries(all).filter(([k, v]) => k !== 'note' && v !== null && (theirs.includes(k) || rec[k as keyof Activity] === undefined)));
   const note = [typed?.note, f.set.note as string | null | undefined].reduce<string | undefined>((all, n) => (!n || `\n${all ?? ''}\n`.includes(`\n${n}\n`) ? all : all ? `${all}\n${n}` : n), rec.note);
   const start = rec.startAt === undefined ? typed?.startAt : undefined;
-  const set = changed(rec, { ...rest, note, ...(start !== undefined ? { startAt: start, at: start } : {}) });
+  const was = dayOfRecord(rec, dayStartOf(c));
+  const w = rec.startAt === undefined && start === undefined ? dayBegan(c, rec, was, rest.durationSec as number | undefined) : undefined;
+  const set = changed(rec, { ...rest, note, ...(start !== undefined ? { startAt: start, at: start } : {}), ...(w ? { day: w.day } : {}) });
   const after = { ...rec, ...set } as Activity;
   if (('durationSec' in set || 'startAt' in set) && after.startAt !== undefined && after.startAt + (after.durationSec ?? 0) * 1000 > c.now) return no('future');
-  const ops: Op[] = Object.keys(set).length ? [{ op: 'update', id, set }] : [];
-  if (instead !== undefined) ops.push({ op: 'delete', id: instead });
+  if ('durationSec' in set && after.startAt === undefined && !fits(w?.day ?? was, after.durationSec, rec.tz, { now: c.now, dayStart: dayStartOf(c) })) return no('future');
+  const ops: Op[] = Object.keys(set).length ? [{ op: 'update', id, set, ifRev: rec.rev }] : [];
+  if (typed) ops.push({ op: 'delete', id: typed.id, ifRev: typed.rev });
   return change(id, 'activity.add', `${words(c)('Added to', 'Tilføjede til')} ${said(c, after)}`, ops);
 }
 
