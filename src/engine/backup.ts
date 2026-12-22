@@ -178,9 +178,15 @@ interface Sides { here: Map<string, AnyRecord>; mine: Action[]; file: Action[]; 
 /** `copied`: was the last thing written in a record, its day aside, an import? */
 type Known = ReturnType<typeof knownFrom> & { copied: Map<string, boolean> };
 function knownOn(actions: Action[]): Known {
-  const copied = new Map<string, boolean>();
-  for (const a of [...actions].sort((x, y) => (x.seq ?? 0) - (y.seq ?? 0))) for (const ch of a.changes) {
-    if (Object.keys(ch.after).some((k) => k !== 'day' && !BOOK.includes(k))) copied.set(ch.id, a.type === 'import.oldAven' || importWrote(ch.after));
+  const copied = new Map<string, boolean>(), before = new Map<string, Map<string, boolean>>();
+  for (const a of [...actions].sort((x, y) => (x.seq ?? 0) - (y.seq ?? 0))) {
+    const was = new Map<string, boolean>(), undone = a.undoes ? before.get(a.undoes) : undefined;
+    for (const ch of a.changes) if (Object.keys(ch.after).some((k) => k !== 'day' && !BOOK.includes(k))) {
+      was.set(ch.id, copied.get(ch.id) ?? false);
+      // a change of their own taken back leaves the copy it was; an import or a restore taken back is their word
+      copied.set(ch.id, /^(import|restore)\./.test(a.type) || (undone?.get(ch.id) ?? false));
+    }
+    if (!/^(import|restore)\./.test(a.type)) before.set(a.id, was);
   }
   return { ...knownFrom(actions, true), copied };
 }

@@ -593,6 +593,8 @@ function decide(stored: AnyRecord[], actions: Action[], m: Mapped, o: { revive: 
       updates.push({ r: mine, set: { type: r.type, name: null } }); changed.push(mine); // the same one under another id
       continue;
     }
+    // the same one under a new id: known by its Health Connect id from now on, also once its times are corrected here
+    if (!addOnly && mine.kind === 'activity' && r.kind === 'activity' && !own.has(r.id) && r.hcId && !mine.hcId && mine.source === 'import') updates.push({ r: mine, set: { hcId: r.hcId } });
     if (addOnly || m.doubt.has(r.id) || (r.kind === 'activity' && !own.has(r.id))) { already++; if (reset && !m.doubt.has(r.id)) remember(r); continue; }
     const x = mergeOld(known.base(mine), mine, r, c), not = wrong(mine, x.set);
     if (not) { delete x.set[not]; x.clash = true; }

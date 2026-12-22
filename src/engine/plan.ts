@@ -381,7 +381,7 @@ export function heldBack(action: Action, records: Map<string, Rec>, ctx: Ctx, si
     }
     // an exercise that stays another one keeps what was done with it
     for (const c of action.changes) if (c.kind === 'slot' && c.before && c.after.exerciseId !== undefined && !next.has(c.id)) {
-      for (const x of action.changes) if (x.kind === 'set' && x.before?.done && records.get(x.id)?.slotId === c.id) hold.add(x.id);
+      for (const x of action.changes) if (x.kind === 'set' && (x.before?.done || (x.before && x.after.deleted)) && records.get(x.id)?.slotId === c.id) hold.add(x.id);
     }
     // a part of a workout, or an exercise, they deleted since has nowhere to come back to
     const there = (id: unknown) => { const r = next.get(id as string) ?? records.get(id as string); return !!r && !r.deleted; };
