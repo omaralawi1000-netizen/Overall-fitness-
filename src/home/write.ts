@@ -4,11 +4,12 @@
 // pill showed a minute ago. A press that no longer fits his data (the set was ticked in Train, the rest ended, the day
 // turned, the meal was logged) writes nothing and the screen opens instead (DESIGN.md 9.3).
 import type { ActionInput } from '../engine/engine';
-import type { AnyRecord, FoodLog, Routine, Session, Settings, WorkSet, Slot as WorkSlot } from '../engine/model';
+import type { AnyRecord, FoodLog, Session, Settings, WorkSet, Slot as WorkSlot } from '../engine/model';
 import { dailyFoods } from '../engine/planned-meals';
 import { dayKeyAt } from '../engine/time';
 import { exerciseInfo, startRoutine } from '../engine/training';
-import { openDrafts, resumeSession, skipRest, tickSet, sessionDay } from '../engine/workout';
+import { dayPlan } from '../engine/week';
+import { openDrafts, resumeSession, skipRest, tickSet } from '../engine/workout';
 import { copyFoods } from '../food/day';
 import type { Command } from './present';
 import type { Home, Lang } from './story';
@@ -64,13 +65,12 @@ export function writeFor(cmd: Command, all: AnyRecord[], nowMs: number, tz: stri
       if (!m) return no('stale');
       const [, day, routineId] = m;
       if (day !== today) return no('stale');
-      // never two workouts at once; one started today (in Train, or a moment ago) settles the plan
+      // never two workouts at once; one started today (in Train, or a moment ago) settles its place in the plan
       if (open.length) return no('busy');
-      const started = records.some((r): r is Session => r.kind === 'session' && r.state !== 'planned' && r.state !== 'discarded'
-        && r.startedAt !== undefined && sessionDay(r, dayStart) === day);
-      if (started) return no('done');
-      const routine = records.find((r): r is Routine => r.kind === 'routine' && r.id === routineId);
-      if (!routine) return no('stale');
+      const item = dayPlan(records, day, today).items.find((i) => i.routine?.id === routineId);
+      if (!item) return no('stale');
+      if (item.state !== 'planned') return no('done');
+      const routine = item.routine!;
       const { ops } = startRoutine({ routine, records, now: nowMs, day, restDefaultSec: settings?.restDefaultSec });
       return { ok: true, action: { type: 'session.start', label: `Started ${routine.name}`, ops } };
     }

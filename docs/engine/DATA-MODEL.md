@@ -87,6 +87,11 @@ re-syncs and hands out new ids, so a later backup can be matched to what is alre
 **`routine`** and **`plan`**: the plan. A routine is `{ name, items: [{ id, exerciseId, warmupSets, workingSets, repMin,
 repMax, restSec, supersetGroup?, note? }] }`. The plan is one record (`id: plan`) with the weekly days, rotation, one-off
 moves and sport days (old Aven's `Schedule`). A multi-step plan edit is one action, so it lands whole or not at all.
+Added 22 Dec, all optional, so older data reads as before (rules in `docs/week.md`): on a routine `basedOn` (a one-day copy,
+with `oneOff`, of that routine); on the plan `extras` (`{ id, date, routineId | activity, time?, originDate? }`, a session
+on one date beside the planned one, or a sport moved there), `sportOff` (`{ date, type }`), `sportTimes` (weekday → sport →
+"17:00"), `pauses` (`{ id, from, to?, reason? }`), `notTrained` (days they said they didn't train), `earlier` (the repeating
+week as it was up to a day) and `rotation.since` (`pointer` is the next one as of then).
 
 ### Food and body
 **`food`**: one logged food.

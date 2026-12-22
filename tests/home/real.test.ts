@@ -57,6 +57,16 @@ describe('the home on his own data', () => {
     expect(h.num).toBeUndefined();
   });
 
+  it('in a break nothing is planned and nothing is said to be missing; a sport with its time has it', () => {
+    const plan = weekly as AnyRecord & { kind: 'plan' };
+    const paused = { ...plan, pauses: [{ id: 'z', from: '2026-12-16', reason: 'sick' as const }] };
+    expect(realFacts([settings, pull, legs, paused], at(17, 22), TZ).sessions).toEqual([]);
+    const timed = { ...plan, activities: { 4: ['wrestling' as const] }, sportTimes: { 4: { wrestling: '17:30' } } };
+    const s = realFacts([settings, pull, legs, timed], at(17, 10), TZ).sessions.find((x) => x.id === 'activity:2026-12-17:wrestling')!;
+    expect(s).toMatchObject({ at: W + 3 * 1440 + 17 * 60 + 30 });
+    expect(s.anytime).toBeUndefined();
+  });
+
   it('says once after 21:00 that no Pull was logged, and in the small hours only names it', () => {
     const records = [settings, pull, legs, weekly, food('b', at(17, 8), 'breakfast', 'Oats', 15)];
     expect(story(records, at(17, 21, 30)).h).toMatchObject({ story: 'missed', line: 'No Pull logged today.' });
