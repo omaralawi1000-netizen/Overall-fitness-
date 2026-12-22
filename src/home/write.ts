@@ -60,14 +60,14 @@ export function writeFor(cmd: Command, all: AnyRecord[], nowMs: number, tz: stri
 
   switch (cmd.kind) {
     case 'start': {
-      // plan:<athlete day>:<routine id>, offered only on its own day
-      const m = /^plan:(\d{4}-\d{2}-\d{2}):(.+)$/.exec(cmd.sessionId);
+      // plan:<athlete day>:<routine id>, and #<its id> for an extra session; offered only on its own day
+      const m = /^plan:(\d{4}-\d{2}-\d{2}):([^#]+)(?:#(.+))?$/.exec(cmd.sessionId);
       if (!m) return no('stale');
-      const [, day, routineId] = m;
+      const [, day, routineId, key = 'main'] = m;
       if (day !== today) return no('stale');
       // never two workouts at once; one started today (in Train, or a moment ago) settles its place in the plan
       if (open.length) return no('busy');
-      const item = dayPlan(records, day, today).items.find((i) => i.routine?.id === routineId);
+      const item = dayPlan(records, day, today).items.find((i) => i.routine?.id === routineId && i.key === key);
       if (!item) return no('stale');
       if (item.state !== 'planned') return no('done');
       const routine = item.routine!;

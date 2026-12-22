@@ -96,8 +96,8 @@ function apply(b: Body, e: RoutineEdit, records: AnyRecord[], made: RoutineItem 
       const old = b.items[at];
       if (old.exerciseId === e.exerciseId) return b;
       const was = exerciseInfo(old.exerciseId, records).logType, now = exerciseInfo(e.exerciseId, records).logType;
-      // reps mean nothing on a plank: another kind of exercise takes its own usual numbers and keeps the sets and rest
-      if (timed(was) || timed(now)) return put({ ...newItem(records, e.exerciseId, { workingSets: old.workingSets, restSec: old.restSec }), id: old.id, ...(old.supersetGroup ? { supersetGroup: old.supersetGroup } : {}) });
+      // reps mean nothing on a plank: another kind of exercise takes its own usual numbers and keeps the sets, warm-ups and rest
+      if (timed(was) || timed(now)) return put({ ...newItem(records, e.exerciseId, { warmupSets: old.warmupSets, workingSets: old.workingSets, restSec: old.restSec }), id: old.id, ...(old.supersetGroup ? { supersetGroup: old.supersetGroup } : {}) });
       const { note: _n, targetDurationSec: _t, targetDistanceM: _m, ...same } = old;
       return put({ ...same, exerciseId: e.exerciseId });
     }
@@ -119,26 +119,30 @@ export function editRoutine(records: AnyRecord[], o: { today: string; id: string
   const made = o.edits.map((e) => (e.do === 'add' ? newItem(records, e.exerciseId, e.item) : null));
   if (o.edits.some((e) => 'exerciseId' in e && !knownExercise(records, e.exerciseId))) return no('missing');
   const run = (b: Body, lenient = false) => o.edits.reduce<Body | null>((x, e, i) => x && (apply(x, e, records, made[i]) ?? (lenient ? x : null)), b);
-  const body = run(bodyOf(r));
-  if (!body) return no('missing');
   if (o.only === undefined) {
-    const ops: Op[] = [{ op: 'update', id: r.id, set: fields(body), ifRev: r.rev }];
+    const body = run(bodyOf(r));
+    if (!body) return no('missing');
+    // two routines never share a name, after a rename either
+    const name = body.name === r.name ? r.name : freeName(body.name, names(records, baseId(r)));
+    const ops: Op[] = [{ op: 'update', id: r.id, set: { ...fields(body), name }, ifRev: r.rev }];
     const base = r.basedOn ? live(records, r.basedOn) : undefined;
     // what was only in today's copy (an exercise added for today) has nothing to change in the routine
-    if (base) ops.push({ op: 'update', id: base.id, set: fields(run(bodyOf(base), true)!), ifRev: base.rev });
+    if (base) { const b = run(bodyOf(base), true)!; ops.push({ op: 'update', id: base.id, set: { ...fields(b), name: b.name === base.name ? b.name : name }, ifRev: base.rev }); }
     return { ok: true, type: 'routine.edit', label: `Changed ${r.name}`, ops };
   }
   if (o.only < o.today) return no('past');
-  const label = `Changed ${r.name} for ${o.only} only`;
-  if (r.oneOff) return r.oneOff === o.only ? { ok: true, type: 'routine.editDay', label, ops: [{ op: 'update', id: r.id, set: fields(body), ifRev: r.rev }] } : no('notPlanned');
   const d = new Draft(records, o.today);
   if (d.paused(o.only)) return no('paused');
-  const i = d.day(o.only).items.find((x) => x.routine && baseId(x.routine) === r.id);
-  if (!i) return no('notPlanned');
-  if (i.state === 'done' || i.state === 'now') return no('done');
-  // the day already has its own copy: the edit goes into that
-  if (i.routine!.oneOff) return editRoutine(records, { ...o, id: i.routine!.id });
-  const copy = { id: newId('r'), kind: 'routine' as const, name: body.name, items: body.items, ...(body.note ? { note: body.note } : {}), oneOff: o.only, basedOn: r.id };
+  // the routine and its copy for that day are the same session
+  const its = d.day(o.only).items.filter((x) => x.routine && baseId(x.routine) === baseId(r));
+  const i = its.find((x) => x.state !== 'done' && x.state !== 'now');
+  if (!i) return no(its.length ? 'done' : 'notPlanned');
+  const now = i.routine!, body = run(bodyOf(now));
+  if (!body) return no('missing');
+  const label = `Changed ${r.name} for ${o.only} only`;
+  // the day already has its own: the edit goes into that
+  if (now.oneOff) return { ok: true, type: 'routine.editDay', label, ops: [{ op: 'update', id: now.id, set: fields(body), ifRev: now.rev }] };
+  const copy = { id: newId('r'), kind: 'routine' as const, name: body.name, items: body.items, ...(body.note ? { note: body.note } : {}), oneOff: o.only, basedOn: now.id };
   d.add({ op: 'create', record: copy as NewRecord });
   d.l.routines.set(copy.id, copy as unknown as Routine);
   if (i.key === 'main') d.place(o.only, { routine: copy as unknown as Routine, origin: i.originDay });
@@ -165,7 +169,7 @@ export function resetDay(records: AnyRecord[], o: { today: string; id: string })
 /** An exercise that exists: a built-in one, or one of their own that isn't deleted. */
 export const knownExercise = (records: AnyRecord[], id: string) => CATALOG_BY_ID.has(id) || records.some((r) => r.id === id && r.kind === 'exercise' && !r.deleted);
 
-const names = (records: AnyRecord[]) => new Set(records.filter((r): r is Routine => r.kind === 'routine' && !r.deleted && !r.oneOff).map((r) => r.name.trim().toLowerCase()));
+const names = (records: AnyRecord[], notId?: string) => new Set(records.filter((r): r is Routine => r.kind === 'routine' && !r.deleted && !r.oneOff && r.id !== notId).map((r) => r.name.trim().toLowerCase()));
 /** "Pull 2" when there is a Pull, "Pull 3" when there is that too. */
 export function freeName(name: string, taken: Set<string>): string {
   if (!taken.has(name.toLowerCase())) return name;
@@ -208,10 +212,10 @@ export function weekdaysOf(records: AnyRecord[], id: string): number[] {
   return plan?.kind === 'plan' && plan.mode === 'weekly' ? [1, 2, 3, 4, 5, 6, 0].filter((wd) => plan.weekly[wd] === id) : [];
 }
 
-/** About how long it takes, in minutes: a minute a set (or its set time), the rests between, a minute to change equipment. */
+/** About how long it takes, in minutes: a minute a set (or its set time), the rests between, a minute to change equipment. An older routine may lack a number. */
 export function minutesOf(r: Pick<Routine, 'items'>): number {
   let sec = 0;
-  r.items.forEach((i, k) => { const sets = i.warmupSets + Math.max(1, i.workingSets); sec += (k ? 60 : 0) + sets * (i.targetDurationSec ?? 60) + (sets - (k === r.items.length - 1 ? 1 : 0)) * i.restSec; });
+  r.items.forEach((i, k) => { const sets = (i.warmupSets ?? 0) + Math.max(1, i.workingSets ?? 1); sec += (k ? 60 : 0) + sets * (i.targetDurationSec ?? 60) + (sets - (k === r.items.length - 1 ? 1 : 0)) * (i.restSec ?? 90); });
   return Math.round(sec / 60);
 }
 
@@ -254,10 +258,11 @@ export function workoutChanges(records: AnyRecord[], sessionId: string): { routi
     changes.push({ what: 'swapped', exerciseId: g.slot.exerciseId, instead: g.item.exerciseId, edits: [{ do: 'swap', itemId: g.item.id, exerciseId: g.slot.exerciseId }] });
   }
   for (const i of left) if (!hidden.has(i.exerciseId)) changes.push({ what: 'left out', exerciseId: i.exerciseId, edits: [{ do: 'remove', itemId: i.id }] });
-  for (const g of slots) {
+  const added: WorkoutChange[] = [];
+  for (const [at, g] of slots.entries()) {
     if (!g.item) {
       const planned = records.find((x): x is WorkSet => x.kind === 'set' && x.slotId === g.slot.id && x.type === 'working')?.planned;
-      changes.push({ what: 'added', exerciseId: g.slot.exerciseId, edits: [{ do: 'add', exerciseId: g.slot.exerciseId, item: { workingSets: Math.max(1, g.work), warmupSets: g.warm, repMin: planned?.repMin, repMax: planned?.repMax, restSec: g.slot.restSec } }] });
+      added.push({ what: 'added', exerciseId: g.slot.exerciseId, edits: [{ do: 'add', exerciseId: g.slot.exerciseId, at, item: { workingSets: Math.max(1, g.work), warmupSets: g.warm, repMin: planned?.repMin, repMax: planned?.repMax, restSec: g.slot.restSec } }] });
       continue;
     }
     const diff = (what: 'sets' | 'warm-ups' | 'rest', field: keyof ItemNumbers, was: number, now: number | undefined) => { if (now !== undefined && now !== was) changes.push({ what, exerciseId: g.slot.exerciseId, was, now, edits: [{ do: 'set', itemId: g.item!.id, to: { [field]: now } }] }); };
@@ -268,7 +273,8 @@ export function workoutChanges(records: AnyRecord[], sessionId: string): { routi
   const did = slots.flatMap((g) => (g.item ? [g.item.id] : []));
   const was = r.items.filter((i) => did.includes(i.id)).map((i) => i.id);
   if (did.join() !== was.join()) changes.push({ what: 'order', edits: did.map((itemId, to) => ({ do: 'move', itemId, to })) });
-  return { routineId: r.id, changes };
+  // last, each into its place among the others
+  return { routineId: r.id, changes: [...changes, ...added] };
 }
 
 /** A workout done freely, kept as a routine: its exercises with the sets, warm-ups and rest they had. */
@@ -310,8 +316,8 @@ export function shorten(r: Pick<Routine, 'items'>, minutes: number): Shorter {
   // nothing big in it: the first one is the one to keep
   const big = groups.some((g) => g.some(isBig)) ? groups.filter((g) => g.some(isBig)) : groups.slice(0, 1);
   const steps = [big, groups.filter((g) => !big.includes(g))].flatMap((part) => [
-    ...part.map((g) => g.map((i) => [i.id, Math.min(2, Math.max(1, i.workingSets))] as const)),
-    ...part.flatMap((g) => Array.from({ length: Math.max(0, Math.max(...g.map((i) => i.workingSets)) - 2) }, (_, n) => g.filter((i) => i.workingSets >= n + 3).map((i) => [i.id, n + 3] as const))),
+    ...part.map((g) => g.map((i) => [i.id, Math.min(2, Math.max(1, i.workingSets ?? 1))] as const)),
+    ...part.flatMap((g) => Array.from({ length: Math.max(0, Math.max(...g.map((i) => i.workingSets ?? 1)) - 2) }, (_, n) => g.filter((i) => i.workingSets >= n + 3).map((i) => [i.id, n + 3] as const))),
   ]);
   const cut = (sets: Map<string, number>) => r.items.flatMap((i) => (sets.has(i.id) ? [{ ...i, workingSets: sets.get(i.id)! }] : []));
   let sets = new Map<string, number>();

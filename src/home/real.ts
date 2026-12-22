@@ -90,7 +90,7 @@ export function realDay(all: AnyRecord[], nowMs: number, tz: string): Omit<Out, 
   const sessions: Out['sessions'] = weekPlan(records, calToday, calToday, AHEAD + 1).flatMap(({ day, items }) => items.flatMap((i) => {
     if (i.state === 'off') return [];
     const own = i.key === 'main' || i.key.startsWith('sport:');
-    const id = i.routine ? `plan:${day}:${i.routine.id}` : `activity:${day}:${i.sport}${own ? '' : `:${i.key}`}`;
+    const id = `${i.routine ? `plan:${day}:${i.routine.id}` : `activity:${day}:${i.sport}`}${own ? '' : `#${i.key}`}`;
     const [h, m] = (i.time ?? '0:0').split(':').map(Number);
     return [{ id, name: i.routine ? named(i.routine.name) : SPORT_WORDS[i.sport!], at: dayT(day) + h * 60 + m, ...(i.time ? {} : { anytime: true }),
       exercises: i.routine?.items.length || undefined, done: i.state !== 'planned' || undefined }];

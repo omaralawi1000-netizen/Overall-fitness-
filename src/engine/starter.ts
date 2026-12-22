@@ -157,9 +157,10 @@ export function saveStarter(records: AnyRecord[], o: { today: string; starter: S
   const taken = new Set([...d.l.routines.values()].filter((r) => !r.oneOff).map((r) => r.name.trim().toLowerCase()));
   const ids: string[] = [];
   for (const r of starter.routines) {
-    const made = createRoutine(records, { name: freeName(r.name, taken), items: r.items });
+    const name = freeName(r.name.trim(), taken);
+    const made = createRoutine(records, { name, items: r.items });
     if (!made.ok) return made;
-    taken.add(r.name.trim().toLowerCase());
+    taken.add(name.toLowerCase());
     ids.push(made.id);
     d.add(...made.ops);
     d.l.routines.set(made.id, { id: made.id } as never);

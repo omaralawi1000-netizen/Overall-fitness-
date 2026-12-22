@@ -5,9 +5,9 @@ import type { ActivityType, AnyRecord, Plan } from '../../src/engine/model';
 import type { NewRecord } from '../../src/engine/plan';
 import { finishSession, startSession } from '../../src/engine/workout';
 import {
-  addExtra, after, didNotTrain, type DayPlan, doInstead, type Edit, importedWeek, move, notLogged, pause, type Refused, resume, routineFor, setDay, setRotation, setSport, setSportTime, setWeek, skip, swapDays, dayPlan, weekPlan, whichOne,
+  addExtra, after, didNotTrain, type DayPlan, doInstead, type Edit, importedWeek, move, notLogged, pause, type PlannedItem, type Refused, resume, routineFor, setDay, setRotation, setSport, setSportTime, setWeek, skip, swapDays, dayPlan, weekPlan, whichOne,
 } from '../../src/engine/week';
-import { deleteRoutine } from '../../src/engine/routines';
+import { deleteRoutine, editRoutine } from '../../src/engine/routines';
 import { clock, fresh } from './helpers';
 
 const open: Engine[] = [];
@@ -372,30 +372,42 @@ it('an import that brings a new week or rotation keeps what earlier weeks had', 
   expect(importedWeek(w.plan(), { weekly: { 2: 'arms' }, rotation: { order: ['push', 'legs'], pointer: 1, perWeek: 2 } }, { today: THU, asOf: 9 })).toEqual({ weekly: { 2: 'arms' }, rotation: { order: ['push', 'legs'], pointer: 1, perWeek: 2, since: 5 } });
 });
 
-it('any run of changes keeps every workout once a week, previews truthfully, and undoes back to the start', async () => {
+it('any run of changes keeps every session, skip and one-day change once, previews truthfully, and undoes back to the start', async () => {
   const key = fc.constantFrom('main', 'sport:wrestling');
   const day = fc.integer({ min: 0, max: 13 });
+  const scope = fc.constantFrom('once' as const, 'weekly' as const);
   const step = fc.oneof(
-    fc.record({ do: fc.constant('move' as const), day, to: day, key, scope: fc.constantFrom('once' as const, 'weekly' as const), clash: fc.constantFrom('swap' as const, 'both' as const) }),
-    fc.record({ do: fc.constant('swap' as const), day, to: day, scope: fc.constantFrom('once' as const, 'weekly' as const) }),
-    fc.record({ do: fc.constant('train' as const), day }),
+    { weight: 4, arbitrary: fc.record({ do: fc.constant('move' as const), day, to: day, key, scope, clash: fc.constantFrom('swap' as const, 'both' as const) }) },
+    { weight: 3, arbitrary: fc.record({ do: fc.constant('swap' as const), day, to: day, scope }) },
+    { weight: 1, arbitrary: fc.record({ do: fc.constant('train' as const), day }) },
+    { weight: 1, arbitrary: fc.record({ do: fc.constant('skip' as const), day, key }) },
+    { weight: 1, arbitrary: fc.record({ do: fc.constant('edit' as const), day }) },
   );
-  await fc.assert(fc.asyncProperty(fc.array(step, { minLength: 1, maxLength: 6 }), async (steps) => {
-    const w = await week(TUE);
+  await fc.assert(fc.asyncProperty(fc.constantFrom(MON, TUE, THU, SUN), fc.array(step, { minLength: 1, maxLength: 6 }), async (today, steps) => {
+    const w = await week(today);
     const dates = [MON, TUE, WED, THU, FRI, SAT, SUN, MON2, TUE2, WED2, THU2, FRI2, '2027-01-02', '2027-01-03'];
+    const twoWeeks = () => weekPlan(w.all(), MON, today, 14).flatMap((d) => d.items);
+    const id = (i: PlannedItem) => i.sport ?? (i.routine!.basedOn ?? i.routine!.id);
+    const planned = twoWeeks().map(id);
+    let edited = 0;
     const undos: (() => Promise<void>)[] = [];
     for (const s of steps) {
-      if (s.do === 'train') { if (undos.length) continue; const r = routineFor(w.all(), dates[s.day]); if (r && dates[s.day] <= TUE) await w.train(dates[s.day], r.id); continue; }
-      const r = s.do === 'move' ? move(w.all(), { today: TUE, day: dates[s.day], key: s.key, to: dates[s.to], scope: s.scope, clash: s.scope === 'weekly' ? 'swap' : s.clash })
-        : swapDays(w.all(), { today: TUE, a: dates[s.day], b: dates[s.to], scope: s.scope });
-      if (r.ok) undos.push(await w.did(r));
+      const on = dates[s.day];
+      if (s.do === 'train') { if (undos.length) continue; const r = routineFor(w.all(), on); if (r && on <= today) await w.train(on, r.id); continue; }
+      const it = dayPlan(w.all(), on, today).items.find((i) => i.key === ('key' in s ? s.key : 'main'));
+      const r = s.do === 'move' ? move(w.all(), { today, day: on, key: s.key, to: dates[s.to], scope: s.scope, clash: s.scope === 'weekly' ? 'swap' : s.clash })
+        : s.do === 'swap' ? swapDays(w.all(), { today, a: on, b: dates[s.to], scope: s.scope })
+        : s.do === 'skip' ? skip(w.all(), { today, day: on, key: s.key })
+        : it ? editRoutine(w.all(), { today, id: it.routine!.id, only: on, edits: [{ do: 'set', itemId: 'i1', to: { workingSets: 4 + undos.length } }] }) : null;
+      if (!r?.ok) continue;
+      undos.push(await w.did(r));
+      if (s.do === 'skip') { planned.splice(planned.indexOf(id(it!)), 1); if (it!.onlyToday) edited--; }
+      if (s.do === 'edit' && !it!.onlyToday) edited++;
       // four weeks from now everything still happens exactly once
-      const later = weekPlan(w.all(), '2027-01-18', TUE).flatMap((d) => d.items.map((i) => i.routine?.id ?? i.sport)).sort();
-      expect(later).toEqual(['legs', 'pull', 'push', 'wrestling', 'wrestling']);
-      // and in these two weeks nothing is lost or doubled
-      const near = weekPlan(w.all(), MON, TUE, 14).flatMap((d) => d.items.map((i) => i.routine?.id)).filter(Boolean).sort();
-      expect(near).toEqual(['legs', 'legs', 'pull', 'pull', 'push', 'push']);
-      expect(weekPlan(w.all(), MON, TUE, 14).flatMap((d) => d.items.filter((i) => i.sport))).toHaveLength(4);
+      expect(weekPlan(w.all(), '2027-01-18', today).flatMap((d) => d.items.map(id)).sort()).toEqual(['legs', 'pull', 'push', 'wrestling', 'wrestling']);
+      // and in these two weeks nothing is lost, doubled, or back after it was skipped
+      expect(twoWeeks().map(id).sort()).toEqual([...planned].sort());
+      expect(twoWeeks().filter((i) => i.onlyToday)).toHaveLength(edited);
     }
     for (const u of undos.reverse()) await u();
     w.e.close();
