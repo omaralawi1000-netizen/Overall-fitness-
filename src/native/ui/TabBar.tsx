@@ -13,7 +13,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { nearestSnap, rubberClamp } from '../../motion/physics';
 import { springs } from '../../motion/tokens';
 import { go, openCoach, TAB_NAMES, TABS, useNav, type Tab } from '../nav';
-import { useShownLang } from '../lang';
+import { useShownLang } from '../shownLang';
 import { haptic } from './haptics';
 import { Icon, type IconName } from './Icon';
 import { Press } from './Press';

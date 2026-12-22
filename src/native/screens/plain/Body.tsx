@@ -6,7 +6,7 @@ import { fmtNum } from '../../../engine/units';
 import { bodyNow, muscleRest, type BodyCheck, type BodyNote, type MuscleRest } from '../../../health/recovery';
 import { sleepingHeart } from '../../../health/heart';
 import { sleepAndLifts } from '../../../health/sleepAndLifts';
-import { sleepNow, type LastNight, type SleepScore } from '../../../health/sleep';
+import { sleepNow, type LastNight, type Night, type SleepScore } from '../../../health/sleep';
 import { stepsNow } from '../../../health/steps';
 import { MUSCLE_WORDS } from '../../../engine/routines';
 import { readTraining } from '../../../progress/read';
@@ -18,10 +18,12 @@ import { clockText, dateText, L, lang, lengthText } from './say';
 
 const n0 = (n: number) => fmtNum(n, lang, 0);
 const ofDay = (min: number) => { const m = ((Math.round(min) % 1440) + 1440) % 1440; return clockText({ h: Math.floor(m / 60), min: m % 60 }); };
+/** A night nobody measured asleep and awake in is only the time in bed. */
+const slept = (n: Night) => `${n.fromTimes === 'night' ? L('at most ', 'højst ') : ''}${lengthText(n.minutes)}`;
 function lastNight(n: LastNight): RowItem {
   const label = L('Last night', 'I nat');
   switch (n.state) {
-    case 'known': return { key: 'l', label, value: `${n.night.fromTimes === 'night' ? L('at most ', 'højst ') : ''}${lengthText(n.night.minutes)}`,
+    case 'known': return { key: 'l', label, value: slept(n.night),
       sub: [n.night.start !== undefined && n.night.end !== undefined && !n.night.napsInside ? `${clockText(wallClock(n.night.start, n.night.tz))} – ${clockText(wallClock(n.night.end, n.night.tz))}` : '', n.night.awakeMin !== undefined ? `${L('awake', 'vågen')} ${lengthText(n.night.awakeMin)}` : '', n.night.napMin ? `${L('naps', 'lure')} ${lengthText(n.night.napMin)}` : ''].filter(Boolean).join(' · ') || undefined };
     case 'notYet': return { key: 'l', label, value: L('Not here yet', 'Ikke kommet endnu') };
     case 'missing': return { key: 'l', label, value: L('Not measured', 'Ikke målt') };
@@ -57,7 +59,7 @@ export function BodyPage() {
     <Screen title={L('Sleep and recovery', 'Søvn og restitution')} back>
       {part(L('Sleep', 'Søvn'), [
         lastNight(s.lastNight),
-        ...(s.lastNight.state !== 'known' && s.latest ? [{ key: 'latest', label: L('The last night measured', 'Den sidst målte nat'), sub: dateText(s.latest.night.day), value: lengthText(s.latest.night.minutes) }] : []),
+        ...(s.lastNight.state !== 'known' && s.latest ? [{ key: 'latest', label: L('The last night measured', 'Den sidst målte nat'), sub: dateText(s.latest.night.day), value: slept(s.latest.night) }] : []),
         ...(s.score ? [{ key: 'score', label: L('Sleep score, estimated', 'Søvnscore, beregnet'), sub: [dateText(s.score.day), ...s.score.off.map((o) => `−${Math.round(o.points)} ${COST[o.why]}`)].join(' · '), value: String(Math.round(s.score.points)) }] : []),
         { key: 'week', label: L('Last 7 days', 'De sidste 7 dage'), sub: `${s.week.nights} ${L('of', 'af')} 7 ${L('nights measured', 'nætter målt')}`, value: s.week.avgMin === undefined ? L('Too few nights', 'For få nætter') : lengthText(s.week.avgMin) },
         s.normal ? { key: 'normal', label: L('Your usual night', 'Din normale nat'), sub: [`${lengthText(s.normal.low)} – ${lengthText(s.normal.high)}`, s.normal.bed !== undefined && s.normal.wake !== undefined ? `${ofDay(s.normal.bed)} – ${ofDay(s.normal.wake)}` : '', `${s.normal.nights} ${L('nights', 'nætter')}`].filter(Boolean).join(' · '), value: lengthText(s.normal.minutes) }

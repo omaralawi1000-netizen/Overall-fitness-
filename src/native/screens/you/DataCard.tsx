@@ -17,13 +17,14 @@ export function DataCard() {
   const [count, setCount] = useState(0);
   const [plan, setPlan] = useState<Extract<BackupPlan, { ok: true }> | null>(null);
   const [lines, setLines] = useState<string[]>([]);
-  const [undoId, setUndoId] = useState<string | null>(null);
+  // the last file brought in, for its Undo: it stays until another is brought in, whatever is looked at meanwhile
+  const [last, setLast] = useState<{ id: string; lines: string[] } | null>(null);
   // a new choice drops the old preview at once, and only the latest choice may show one (Codex, 3 Dec: a slow second
   // choice left the first one's "Bring it in" on screen, and it brought in the first file)
   const choice = useRef(0);
   const choose = (load: () => Promise<BackupPlan | null>) => {
     const n = ++choice.current;
-    setPlan(null); setLines([]); setUndoId(null);
+    setPlan(null); setLines(last?.lines ?? []);
     load().then((p) => { if (n !== choice.current || !p) return; setLines(p.lines); setPlan(p.ok && p.writes > 0 ? p : null); }, (err) => { if (n === choice.current) fail(err); });
   };
 
@@ -42,7 +43,7 @@ export function DataCard() {
   const pick = () => { if (e) choose(() => pickBackup(e)); };
   // a change that finishes shows its result, and any preview opened meanwhile goes (it was read before the change;
   // Codex, 3 Dec: an import finishing under a newer preview left both on screen)
-  const settle = (l: string[], undoable: string | null = null) => { ++choice.current; setPlan(null); setLines(l); setUndoId(undoable); };
+  const settle = (l: string[], undoable: string | null = null) => { ++choice.current; setPlan(null); setLines(l); setLast(undoable ? { id: undoable, lines: l } : null); };
   const go = () => {
     if (!e || !plan) return;
     setPlan(null);
@@ -54,7 +55,7 @@ export function DataCard() {
     }, (err) => { settle([]); fail(err); });
   };
   // takes back what it can and names what stayed because he changed it since; the plain undo would stop instead
-  const undo = () => { if (e && undoId) undoBringIn(e, undoId).then((u) => settle(u.lines), (err) => { settle([]); fail(err); }); };
+  const undo = () => { if (e && last) undoBringIn(e, last.id).then((u) => settle(u.lines), (err) => { settle([]); fail(err); }); };
   // a saved automatic copy goes through the same steps as a file picked by hand: what would change first, then "Bring it in"
   const fromCopy = (c: Copy) => { if (e) choose(async () => readBackupFile(e, await readCopy(c), { now: Date.now(), tz: deviceTz() })); };
   const save = () => { if (e) shareBackup(e).then((n) => settle([`Backup made with ${n} records. Pick where to keep it (Drive or Files is best).`]), fail); };
@@ -71,10 +72,10 @@ export function DataCard() {
       {plan && (
         <View style={{ flexDirection: 'row', gap: 10 }}>
           <Press label="Bring it in" onPress={go} style={styles.button}><Text style={styles.buttonText}>Bring it in</Text></Press>
-          <Press label="Cancel" onPress={() => { setPlan(null); setLines([]); }} style={[styles.button, styles.quiet]}><Text style={[styles.buttonText, { color: look.ink.ink }]}>Cancel</Text></Press>
+          <Press label="Cancel" onPress={() => { setPlan(null); setLines(last?.lines ?? []); }} style={[styles.button, styles.quiet]}><Text style={[styles.buttonText, { color: look.ink.ink }]}>Cancel</Text></Press>
         </View>
       )}
-      {undoId && <Press label="Undo" onPress={undo} style={[styles.button, styles.quiet]}><Text style={[styles.buttonText, { color: look.ink.ink }]}>Undo</Text></Press>}
+      {last && !plan && <Press label="Undo" onPress={undo} style={[styles.button, styles.quiet]}><Text style={[styles.buttonText, { color: look.ink.ink }]}>Undo</Text></Press>}
       {lines.map((l, i) => <Text key={i} style={styles.small}>{l}</Text>)}
       <AutoBackupRow onBring={fromCopy} />
     </View>

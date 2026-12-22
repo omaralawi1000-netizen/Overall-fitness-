@@ -204,6 +204,15 @@ describe('moving the start of the day', () => {
     expect(e.actions().find((a) => a.id === r.actionId)!.changes.map((c) => c.kind)).toEqual(['settings']);
   });
 
+  it('goes by when a practice began, not by when it was written down', async () => {
+    const { e } = await fresh({ c: night() });
+    await set(e, 'dayStartHour', 4);
+    // wrestled in the evening, and it came in from the watch after midnight
+    await put(e, { op: 'create', record: { id: 'evening', kind: 'activity', type: 'wrestling', at: at('2026-11-03T00:30:00'), startAt: at('2026-11-02T19:00:00'), day: '2026-11-02' } as NewRecord });
+    await set(e, 'dayStartHour', 0);
+    expect(e.get('evening')!.day).toBe('2026-11-02');
+  });
+
   it('moves a workout from tonight whole, with its sets', async () => {
     const { e } = await fresh({ c: night() });
     const t = at('2026-11-03T00:30:00'), day = '2026-11-03';

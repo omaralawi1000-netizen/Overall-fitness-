@@ -26,5 +26,7 @@ describe('what is typed on the plain pages', () => {
     expect(setText({ logType: 'bodyweightReps' }, { kg: 0, reps: 12 }, 'kg')).toBe('12 reps');
     expect(setText({ logType: 'bodyweightReps' }, { kg: 10, reps: 5 }, 'kg')).toBe('+10 kg × 5');
     expect(setText({ logType: 'duration' }, { durationSec: 45 }, 'kg')).toBe('0:45');
+    expect(setText({ logType: 'distance' }, { durationSec: 1500, distanceM: 5000 }, 'kg')).toBe('25:00, 5 km');
+    expect(setText({ logType: 'distance' }, { distanceM: 8046.72 }, 'kg', 'mi')).toBe('5 mi');
   });
 });

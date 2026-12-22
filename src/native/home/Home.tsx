@@ -19,7 +19,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import { lineChoices } from '../../home/lines';
 import type { Lang } from '../../home/story';
-import { setShownLang, useShownLang } from '../lang';
+import { setShownLang, useShownLang } from '../shownLang';
 import { occurrence, Presenter, type Pill, type Shown } from '../../home/present';
 import { springs } from '../../motion/tokens';
 import { mealDay, realDay, realRunning, todayLine } from '../../home/real';

@@ -2,7 +2,7 @@
 // before its own screen is designed: ordinary rows, chips and boxes in the look the app has today (ui/theme.ts). They
 // hold no logic and no look of their own, so each page can be thrown away the day its real screen goes in
 // (docs/native-app.md, "Plain pages").
-import { useState, type ReactNode } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 import { ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 import type { ActionInput } from '../../../engine/engine';
@@ -10,7 +10,8 @@ import type { LogCtx } from '../../../engine/log';
 import type { Op } from '../../../engine/plan';
 import { addDays, dayKeyAt, deviceTz } from '../../../engine/time';
 import { settingsIn } from '../../../engine/log';
-import { appEngine, sayIfNotSaved } from '../../data/db';
+import { appEngine } from '../../data/db';
+import { noteProblem } from '../../data/problems';
 import { openSheet, toast } from '../../nav';
 import { Icon } from '../../ui/Icon';
 import { SheetHeader } from '../../ui/ModalSheet';
@@ -29,19 +30,28 @@ export async function now(): Promise<LogCtx & { today: string }> {
 }
 /**
  * One change: worked out from the records as they are at the tap, saved as one action, with Undo in the app's note.
- * Gives back why not, as a sentence for the sheet, or null when it was saved.
+ * Gives back why not, as a sentence for the sheet, or null once it really is saved: a sheet whose save fails stays open
+ * with what was typed in it (GPT, 22 Dec).
  */
 export async function save(make: (c: LogCtx & { today: string }) => Answer | ActionInput): Promise<string | null> {
   const e = await appEngine(), r = make(await now());
   if ('ok' in r && !r.ok) return whyText(r.why);
   const a: ActionInput = !('ok' in r) ? r : 'action' in r ? r.action : { type: r.type, label: r.label, ops: r.ops };
   const { id, result } = e.run({ ...a, source: 'tap' });
-  toast(a.label, () => { void e.undo(id); }, L('Undo', 'Fortryd'), { key: id });
-  sayIfNotSaved(e, id, result, a.label);
+  const done = await result.catch((err: unknown) => { noteProblem('saving', err); return null; });
+  if (done?.status === 'failed') noteProblem('saving', done.error);
+  if (!done || done.status === 'failed') return L('That couldn’t be saved. Your phone may be out of space.', 'Det kunne ikke gemmes. Din telefon er måske fyldt op.');
+  if (done.status === 'conflict') return L('It changed while you had it open. Close this and open it again.', 'Den blev ændret imens. Luk, og åbn den igen.');
+  if (done.status === 'saved') toast(a.label, () => { void e.undo(id); }, L('Undo', 'Fortryd'), { key: id });
   return null;
 }
-/** The same from a button on a page: what can't be done is said in the note. */
-export const saveOrSay = (make: Parameters<typeof save>[0]) => void save(make).then((why) => { if (why) toast(why); });
+/** The same from a button on a page: what can't be done is said in the note. A second tap waits for the first to be saved. */
+let saving = false;
+export function saveOrSay(make: Parameters<typeof save>[0]) {
+  if (saving) return;
+  saving = true;
+  save(make).then((why) => { if (why) toast(why); }, (err: unknown) => { noteProblem('saving', err); toast(whyText('')); }).finally(() => { saving = false; });
+}
 
 // ── pieces of a page ─────────────────────────────────────
 
@@ -135,14 +145,15 @@ function Form({ title, note, fields, button, save: onSave, more, close }: Parame
   const { ink } = useLook();
   const [v, setV] = useState<Values>(() => Object.fromEntries(fields.map((f) => [f.key, f.value ?? (f.kind === 'day' ? f.today : '')])));
   const [why, setWhy] = useState('');
-  const [busy, setBusy] = useState(false);
+  // from the tap until it is known not to be saved: a second tap, also one while the sheet slides away, never saves twice
+  const busy = useRef(false);
   const set = (k: string) => (s: string) => setV((x) => ({ ...x, [k]: s }));
   const act = async (f: () => Promise<string | null> | string | null) => {
-    if (busy) return; // a second tap while the first is saving
-    setBusy(true);
-    const no = await f();
-    setBusy(false);
-    if (no) setWhy(no); else close();
+    if (busy.current) return;
+    busy.current = true;
+    let no: string | null;
+    try { no = await f(); } catch (err) { noteProblem('saving', err); no = whyText(''); }
+    if (no) { setWhy(no); busy.current = false; } else close();
   };
   return (
     <View style={{ flex: 1 }}>
@@ -173,12 +184,13 @@ function Form({ title, note, fields, button, save: onSave, more, close }: Parame
 }
 /** A list of things to do in a sheet: a tap does it and closes, or opens the next sheet in its place. */
 export function openMenu(o: { title: string; note?: string; items: (Omit<RowItem, 'key'> & { /** opens another sheet itself */ stays?: boolean })[] }) {
+  let done = false; // one tap does one thing, also while the sheet slides away
   openSheet((close) => (
     <View style={{ flexShrink: 1 }}>
       <SheetHeader title={o.title} onClose={close} />
       <ScrollView style={{ flexShrink: 1 }} contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 20, gap: 10 }}>
         {o.note ? <Note>{o.note}</Note> : null}
-        <Rows items={o.items.map(({ stays, onPress, ...r }) => ({ ...r, key: r.label, ...(onPress ? { onPress: () => { if (!stays) close(); onPress(); } } : {}) }))} />
+        <Rows items={o.items.map(({ stays, onPress, ...r }) => ({ ...r, key: r.label, ...(onPress ? { onPress: () => { if (done) return; if (!stays) { done = true; close(); } onPress(); } } : {}) }))} />
       </ScrollView>
     </View>
   ));

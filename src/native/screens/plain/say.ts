@@ -1,10 +1,11 @@
 // Words the plain pages share: a clock time read from what was typed, a day in words, a set in words, and a refused
 // change as a sentence. Nothing here draws or writes anything.
 import type { ExerciseInfo } from '../../../engine/training';
-import type { SetDone } from '../../../engine/model';
+import { settingsIn } from '../../../engine/log';
+import type { AnyRecord, SetDone } from '../../../engine/model';
 import type { Clock } from '../../../engine/when';
 import { diffDays, fmtClock, isDayKey, weekdayOf } from '../../../engine/time';
-import { fmtNum, kgToDisplay, type WeightUnit } from '../../../engine/units';
+import { fmtNum, kgToDisplay, mToDisplay, type DistanceUnit, type WeightUnit } from '../../../engine/units';
 import { APP_LANG } from '../../lang';
 
 export const lang = APP_LANG;
@@ -42,12 +43,14 @@ export function readDate(s: string, today: string): string | undefined {
 export const dateBox = (day: string) => `${Number(day.slice(8))}/${Number(day.slice(5, 7))} ${day.slice(0, 4)}`;
 
 export const loadText = (kg: number, unit: WeightUnit) => `${fmtNum(kgToDisplay(kg, unit), lang, 2)} ${unit}`;
+export const distanceUnit = (records: AnyRecord[]): DistanceUnit => settingsIn(records)?.units.distance ?? 'km';
+export const farText = (m: number, unit: DistanceUnit) => `${fmtNum(mToDisplay(m, unit), lang, 2)} ${unit}`;
 /** A set as it is known: "80 kg × 6", "12 reps", "0:45". A number nobody wrote is left out, never shown as 0. */
-export function setText(x: Pick<ExerciseInfo, 'logType'>, d: Omit<SetDone, 'at'> | undefined, unit: WeightUnit): string {
+export function setText(x: Pick<ExerciseInfo, 'logType'>, d: Omit<SetDone, 'at'> | undefined, unit: WeightUnit, far: DistanceUnit = 'km'): string {
   if (!d) return L('Not done', 'Ikke lavet');
   const kg = d.kg === undefined ? undefined : x.logType === 'assisted' ? `${loadText(d.kg, unit)} ${L('help', 'hjælp')}` : x.logType === 'bodyweightReps' ? (d.kg ? `+${loadText(d.kg, unit)}` : undefined) : loadText(d.kg, unit);
   const reps = d.reps === undefined ? undefined : kg ? `× ${d.reps}` : `${d.reps} reps`;
-  const rest = [d.durationSec === undefined ? undefined : fmtClock(d.durationSec), d.distanceM === undefined ? undefined : `${fmtNum(d.distanceM / 1000, lang, 2)} km`].filter(Boolean).join(', ');
+  const rest = [d.durationSec === undefined ? undefined : fmtClock(d.durationSec), d.distanceM === undefined ? undefined : farText(d.distanceM, far)].filter(Boolean).join(', ');
   return [[kg, reps].filter(Boolean).join(' '), rest].filter(Boolean).join(', ') || L('Done, numbers not known', 'Lavet, tal kendes ikke');
 }
 

@@ -9,7 +9,7 @@ import { routineList } from '../../../engine/training';
 import { addExtra, didNotTrain, move, occurrenceId, pause, pauseOn, resume, setDay, setSport, setSportTime, skip, weekOf, weekPlan, type Clash, type DayPlan, type PlannedItem, type Scope } from '../../../engine/week';
 import { push, toast } from '../../nav';
 import { Screen, Section } from '../../ui/Screen';
-import { useTrain, type TrainData } from '../train/data';
+import { expandWorkout, useTrain, type TrainData } from '../train/data';
 import { now, openForm, openMenu, Rows, save, saveOrSay, Stepper } from './kit';
 import { openPastWorkout, openPractice, sportName } from './Log';
 import { RoutinesPage } from './Routines';
@@ -51,9 +51,11 @@ function openItem(d: TrainData, i: PlannedItem) {
     if (d.records.some((r) => r.id === i.by && r.kind === 'session')) { const by = i.by; push(() => <WorkoutPage id={by} />); return; }
     void openPractice(occurrenceId(i)); return;
   }
+  // under way: the workout itself
+  if (i.state === 'now' && i.routine) return expandWorkout();
   const ahead = i.day >= d.today;
   openMenu({ title: nameOf(i), note: `${dayText(i.day, d.today)} · ${ITEM[i.state]}`, items: [
-    ...(i.day <= d.today ? [{ label: L('Log it', 'Log den'), stays: true, onPress: () => void (i.sport ? openPractice(occurrenceId(i)) : openPastWorkout(i.day)) }] : []),
+    ...(i.day <= d.today ? [{ label: L('Log it', 'Log den'), stays: true, onPress: () => void (i.sport ? openPractice(occurrenceId(i)) : openPastWorkout(i.day, i.routine)) }] : []),
     { label: L('Move', 'Flyt'), stays: true, onPress: () => openMove(d, i) },
     ...(i.sport && ahead ? [{ label: L('Set the time', 'Sæt tiden'), stays: true, onPress: () => openForm({ title: nameOf(i), fields: [{ key: 'time', label: L('Starts at (empty: no time)', 'Starter kl. (tom: ingen tid)'), kind: 'time', value: i.time ?? '' }, { key: 'scope', label: L('How far', 'Hvor længe'), kind: 'choice', options: SCOPE, value: 'once' }],
       save: (v) => { const t = v.time.trim() ? readClock(v.time) : null; return t === undefined ? whyText('badTime') : save((c) => setSportTime(c.records, { today: c.today, day: i.day, key: i.key, time: t && clockText(t), scope: v.scope as Scope })); } }) }] : []),

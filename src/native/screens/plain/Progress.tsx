@@ -4,7 +4,7 @@ import { useMemo, useState } from 'react';
 import type { MemoryCard } from '../../../engine/model';
 import { addDays } from '../../../engine/time';
 import { exerciseName } from '../../../engine/training';
-import { displayToKg, fmtNum, kgToDisplay, parseNum } from '../../../engine/units';
+import { displayToKg, displayToM, fmtNum, kgToDisplay, mToDisplay, parseNum, type DistanceUnit } from '../../../engine/units';
 import { addGoal, changeGoal, endGoal, goalCards, goalProblem, goals, removeGoal, type GoalInput, type GoalView } from '../../../progress/goals';
 import { liftRecords, liftSessions, liftStatus, nextTarget, strength, type LiftTrend, type RecordKind } from '../../../progress/lifts';
 import { muscleSets, readTraining, type Count, type Muscle, type Training } from '../../../progress/read';
@@ -15,8 +15,8 @@ import { Screen, Section } from '../../ui/Screen';
 import { useTrain } from '../train/data';
 import { tonnage } from '../train/words';
 import { pickExercise } from './Exercises';
-import { Button, Note, openForm, openMenu, Rows, save, saveOrSay, Stepper, type RowItem } from './kit';
-import { cap, dateBox, dateText, L, lang, lengthText, loadText, readDate, setText, whyText } from './say';
+import { Button, Note, now, openForm, openMenu, Rows, save, saveOrSay, Stepper, type RowItem } from './kit';
+import { cap, dateBox, dateText, distanceUnit, farText, L, lang, lengthText, loadText, readDate, setText, whyText } from './say';
 import { WorkoutPage } from './Workout';
 
 /** His training, read once per saved change. */
@@ -48,19 +48,19 @@ export function StrengthPage() {
   );
 }
 function LiftPage({ id }: { id: string }) {
-  const { d, t } = useTraining(), x = t.info(id), status = liftStatus(t, id), next = nextTarget(t, id);
-  const value = (k: RecordKind, v: number) => (k === 'reps' ? `${v} reps` : k === 'time' ? lengthText(v / 60) : k === 'distance' ? `${fmtNum(v / 1000, lang, 2)} km` : loadText(v, d.unit));
+  const { d, t } = useTraining(), x = t.info(id), status = liftStatus(t, id), next = nextTarget(t, id), far = distanceUnit(d.records);
+  const value = (k: RecordKind, v: number) => (k === 'reps' ? `${v} reps` : k === 'time' ? lengthText(v / 60) : k === 'distance' ? farText(v, far) : loadText(v, d.unit));
   return (
     <Screen title={exerciseName(x, d.lang)} back>
       <Note>{TREND[status.trend] || L('Not done yet', 'Ikke lavet endnu')}</Note>
       <Section title={L('Next time', 'Næste gang')}>
-        <Rows items={[{ key: 'n', label: targetLine(next, d.lang), value: next.sets[0] ? setText(x, next.sets[0], d.unit) : undefined }]} />
+        <Rows items={[{ key: 'n', label: targetLine(next, d.lang), value: next.sets[0] ? setText(x, next.sets[0], d.unit, far) : undefined }]} />
       </Section>
       <Section title={L('Your best', 'Dit bedste')}>
         <Rows empty={L('None yet.', 'Intet endnu.')} items={liftRecords(t, id).map((r) => ({ key: r.kind, label: RECORD[r.kind], sub: dateText(r.day), value: value(r.kind, r.value), onPress: () => push(() => <WorkoutPage id={r.workoutId} />) }))} />
       </Section>
       <Section title={L('Every time', 'Alle gange')}>
-        <Rows items={liftSessions(t, id).slice(-20).reverse().map((s) => ({ key: s.workoutId, label: dateText(s.day), sub: s.sets.map((y) => setText(x, y, d.unit)).join(', ') || undefined, onPress: () => push(() => <WorkoutPage id={s.workoutId} />) }))} />
+        <Rows items={liftSessions(t, id).slice(-20).reverse().map((s) => ({ key: s.workoutId, label: dateText(s.day), sub: s.sets.map((y) => setText(x, y, d.unit, far)).join(', ') || undefined, onPress: () => push(() => <WorkoutPage id={s.workoutId} />) }))} />
       </Section>
     </Screen>
   );
@@ -68,20 +68,20 @@ function LiftPage({ id }: { id: string }) {
 
 // ── goals ────────────────────────────────────────────────
 
-function amount(g: GoalView, v: number | undefined, unit: 'kg' | 'lb'): string | undefined {
+function amount(g: GoalView, v: number | undefined, unit: 'kg' | 'lb', far: DistanceUnit): string | undefined {
   if (v === undefined) return undefined;
-  return g.unit === 'kg' ? `${loadText(v, unit)}${g.reps && g.kind === 'lift' ? ` × ${g.reps}` : ''}` : g.unit === 'sec' ? lengthText(v / 60) : g.unit === 'm' ? `${fmtNum(v / 1000, lang, 2)} km` : g.unit === 'reps' ? `${n0(v)} reps` : g.unit === 'sessions' ? `${n0(v)} ${L('a week', 'om ugen')}` : n1(v);
+  return g.unit === 'kg' ? `${loadText(v, unit)}${g.reps && g.kind === 'lift' ? ` × ${g.reps}` : ''}` : g.unit === 'sec' ? lengthText(v / 60) : g.unit === 'm' ? farText(v, far) : g.unit === 'reps' ? `${n0(v)} reps` : g.unit === 'sessions' ? `${n0(v)} ${L('a week', 'om ugen')}` : n1(v);
 }
-function goalRow(g: GoalView, unit: 'kg' | 'lb'): RowItem {
-  const now = amount(g, g.now, unit), target = amount(g, g.target, unit);
-  return { key: g.id, label: g.text, sub: [target ? `${now ?? L('now unknown', 'nu ukendt')} → ${target}` : '', paceLine(g, lang), g.by ? `${L('by', 'senest')} ${dateText(g.by)}` : ''].filter(Boolean).join(' · '), value: g.percent !== undefined ? `${Math.round(g.percent)} %` : undefined };
+function goalRow(g: GoalView, unit: 'kg' | 'lb', far: DistanceUnit): RowItem {
+  const at = amount(g, g.now, unit, far), target = amount(g, g.target, unit, far);
+  return { key: g.id, label: g.text, sub: [target ? `${at ?? L('now unknown', 'nu ukendt')} → ${target}` : '', paceLine(g, lang), g.by ? `${L('by', 'senest')} ${dateText(g.by)}` : ''].filter(Boolean).join(' · '), value: g.percent !== undefined ? `${Math.round(g.percent)} %` : undefined };
 }
 /** The sheet to make or change a goal of one kind. */
 function openGoal(t: Training, unit: 'kg' | 'lb', kind: GoalInput['kind'], card?: MemoryCard, exerciseId = card?.exerciseIds?.[0]) {
-  const x = exerciseId ? t.info(exerciseId) : undefined, g = card?.goal, type = x?.logType;
+  const x = exerciseId ? t.info(exerciseId) : undefined, g = card?.goal, type = x?.logType, far = distanceUnit(t.records);
   const loaded = kind === 'weight' || type === 'weightReps' || type === 'bodyweightReps' || type === 'assisted', byReps = kind === 'lift' && loaded;
-  const shown = g?.target === undefined ? '' : String(Math.round((loaded ? kgToDisplay(g.target, unit) : type === 'duration' ? g.target / 60 : type === 'distance' ? g.target / 1000 : g.target) * 100) / 100);
-  const label = kind === 'weekly' ? L('Times a week', 'Gange om ugen') : type === 'duration' ? L('Minutes', 'Minutter') : type === 'distance' ? 'km' : type === 'assisted' ? L(`Help, ${unit}`, `Hjælp, ${unit}`) : unit;
+  const shown = g?.target === undefined ? '' : String(Math.round((loaded ? kgToDisplay(g.target, unit) : type === 'duration' ? g.target / 60 : type === 'distance' ? mToDisplay(g.target, far) : g.target) * 100) / 100);
+  const label = kind === 'weekly' ? L('Times a week', 'Gange om ugen') : type === 'duration' ? L('Minutes', 'Minutter') : type === 'distance' ? far : type === 'assisted' ? L(`Help, ${unit}`, `Hjælp, ${unit}`) : unit;
   openForm({
     title: card ? L('Change the goal', 'Skift målet') : x ? exerciseName(x, lang) : L('A new goal', 'Et nyt mål'),
     fields: [
@@ -93,9 +93,9 @@ function openGoal(t: Training, unit: 'kg' | 'lb', kind: GoalInput['kind'], card?
     save: (v) => {
       const raw = v.target?.trim() ? parseNum(v.target) ?? NaN : undefined, reps = v.reps?.trim() ? parseNum(v.reps) ?? NaN : undefined, by = v.by.trim() ? readDate(v.by, t.today) : undefined;
       if (v.by.trim() && !by) return L('Write the date like 1/3 2027.', 'Skriv datoen som 1/3 2027.');
-      const target = raw === undefined ? undefined : loaded ? displayToKg(raw, unit) : type === 'duration' ? raw * 60 : type === 'distance' ? raw * 1000 : raw;
+      const target = raw === undefined ? undefined : loaded ? displayToKg(raw, unit) : type === 'duration' ? raw * 60 : type === 'distance' ? displayToM(raw, far) : raw;
       const words = kind === 'words' ? '' : kind === 'weight' ? `${L('Weigh', 'Veje')} ${v.target} ${unit}` : kind === 'weekly' ? `${v.target} ${L('times a week', 'gange om ugen')}`
-        : `${exerciseName(x!, lang)}${raw !== undefined ? ` ${v.target} ${type === 'duration' ? 'min' : type === 'distance' ? 'km' : unit}` : ''}${reps !== undefined ? ` × ${v.reps}` : ''}`;
+        : `${exerciseName(x!, lang)}${raw !== undefined ? ` ${v.target} ${type === 'duration' ? 'min' : type === 'distance' ? far : unit}` : ''}${reps !== undefined ? ` × ${v.reps}` : ''}`;
       const input: GoalInput = { text: v.text.trim() || words, kind, ...(target !== undefined ? { target } : {}), ...(reps !== undefined ? { reps } : {}), ...(kind === 'lift' ? { exerciseId } : {}), ...(kind === 'weekly' ? { weekly: v.weekly as 'any' } : {}), ...(by ? { by } : {}) };
       const wrong = goalProblem(t, input);
       if (wrong) return whyText(wrong);
@@ -112,14 +112,15 @@ export function GoalsPage() {
   const act = (id: string, f: (live: Training, card: MemoryCard) => ReturnType<typeof removeGoal>) => saveOrSay((c) => { const live = training(c), card = live.records.find((r): r is MemoryCard => r.id === id && r.kind === 'memory' && !r.deleted); return card ? f(live, card) : { ok: false, why: 'missing' }; });
   return (
     <Screen title={L('Goals', 'Mål')} back>
-      <Rows empty={L('No goals yet.', 'Ingen mål endnu.')} items={open.map((g) => ({ ...goalRow(g, d.unit), onPress: () => { const card = cards.find((c) => c.id === g.id)!; openMenu({ title: g.text, note: paceLine(g, lang), items: [
+      <Rows empty={L('No goals yet.', 'Ingen mål endnu.')} items={open.map((g) => ({ ...goalRow(g, d.unit, distanceUnit(d.records)), onPress: () => { const card = cards.find((c) => c.id === g.id)!; openMenu({ title: g.text, note: paceLine(g, lang), items: [
         { label: L('Change it', 'Skift det'), stays: true, onPress: () => openGoal(t, d.unit, g.kind, card) },
         { label: L('It’s done', 'Det er nået'), onPress: () => act(g.id, (l, c) => endGoal(l, c, 'done', `${L('Reached:', 'Nået:')} ${g.text}`)) },
         { label: L('Let it go', 'Drop det'), onPress: () => act(g.id, (l, c) => endGoal(l, c, 'dropped', `${L('Let go:', 'Droppet:')} ${g.text}`)) },
         { label: L('Delete', 'Slet'), danger: true, onPress: () => act(g.id, (_l, c) => removeGoal(c, `${L('Deleted goal:', 'Slettede mål:')} ${g.text}`)) },
       ] }); } }))} />
       <Button label={L('A new goal', 'Et nyt mål')} onPress={() => openMenu({ title: L('A goal for', 'Et mål for'), items: [
-        { label: L('A lift', 'Et løft'), stays: true, onPress: () => pickExercise(d.records, (id) => openGoal(t, d.unit, 'lift', undefined, id)) },
+        { label: L('A lift', 'Et løft'), stays: true, // an exercise made a moment ago is only in the records as they are now
+          onPress: () => pickExercise(d.records, (id) => void now().then((c) => openGoal(training(c), d.unit, 'lift', undefined, id))) },
         { label: L('Body weight', 'Kropsvægt'), stays: true, onPress: () => openGoal(t, d.unit, 'weight') },
         { label: L('How often you train', 'Hvor tit du træner'), stays: true, onPress: () => openGoal(t, d.unit, 'weekly') },
         { label: L('Something else', 'Noget andet'), stays: true, onPress: () => openGoal(t, d.unit, 'words') },
@@ -164,7 +165,7 @@ export function ReviewPage() {
           { key: 'kg', label: L('Body weight', 'Kropsvægt'), sub: r.weight ? L('trend of the last 4 weeks', 'udvikling over 4 uger') : L('It takes 6 weigh-ins over 2 weeks.', 'Det kræver 6 vejninger over 2 uger.'), value: r.weight ? `${r.weight.kgPerWeek > 0 ? '+' : ''}${loadText(r.weight.kgPerWeek, d.unit)} ${L('a week', 'om ugen')}` : L('Not known', 'Ukendt') },
         ]} />
       </Section>
-      {r.goals.length > 0 && <Section title={L('Goals', 'Mål')}><Rows items={r.goals.map((g) => goalRow(g, d.unit))} /></Section>}
+      {r.goals.length > 0 && <Section title={L('Goals', 'Mål')}><Rows items={r.goals.map((g) => goalRow(g, d.unit, distanceUnit(d.records)))} /></Section>}
       {r.results.length > 0 && <Section title={L('What you picked for this week', 'Det du valgte til denne uge')}><Rows items={r.results.map((x) => ({ key: x.cardId, label: x.text, value: OUTCOME[x.outcome] }))} /></Section>}
       <Section title={L(`For the week of ${dateText(next)}`, `Til ugen fra ${dateText(next)}`)}>
         <Rows empty={L('Nothing stands out.', 'Intet springer i øjnene.')} items={r.next.map((p, i) => ({ key: id(i), label: focusLine(t, p.focus, say), on: !!chosen[id(i)], onPress: () => setChosen((c) => ({ ...c, [id(i)]: !c[id(i)] })) }))} />
