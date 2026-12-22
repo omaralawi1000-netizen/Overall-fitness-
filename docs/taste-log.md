@@ -75,11 +75,17 @@ Asked whether design threads should keep using it, Omar said: "No, delete that."
 
 ## Entries
 
+### 22 Dec 2026, 20:22: widgets when he swipes up on Home: DRAWN, HIS ANSWER IS OPEN
+Omar: "Don't you think it should be like bars? I don't know what it's called. Like widgets on the home screen when I swipe up, at least. I don't know how it just looks a little cluttered, especially it for the home screen. I'm just asking you."
+It is about Home only; don't apply it to other screens. Which version looked cluttered to him isn't known yet. In every version so far a swipe up does nothing.
+Drawn: the first view unchanged; on a swipe up the pill grows into three widgets (his week with the training figures he likes, last night's sleep as his place at night, weight as one line). At most four, and none may repeat the number or the sentence. Sent with a yes / no / "something else is cluttered" question. Files: shared folder `aven2/home-widgets-2026-12-22/`.
+
 ### 22 Dec 2026, evening: "Aven home 3", the same home made lighter and cleaner: NO VERDICT YET
 Asked (02:25): "I want it to be the best possible in the world. Really ... my OnePlus opened. Now you can test it throughout the night." Later the same day: extra high at most, never max; no Sonnet.
 What changed against "Aven home 2" (all picked by Claude and the judges, none by him): a drawing engine light enough for the phone, real bad weather, a deep blue afternoon sky instead of a grey one, no black blink and no freeze, coming back without a jump, a cleaner Finish, earlier numbers easier to read, shorter words.
 Scores, fresh judges twice on the same set: design judge 8.5 then 8.9, motion judge 8.4 then 9.0, GPT 8.9 then 9.0. Blind pairs against the version before the round: the new one won 5 of 6 with both. The last small fixes came after the second look and have no score of their own.
 What holds it back: the tenth opening (8.3 to 8.6) is less of an event than the first, bad weather (8.0 to 8.7), and it has never run on his S26.
+OnePlus 11 (build before the last small fixes): swipes, taps and the first Finish at a steady 60 a second, no black blink; one stop of 0.7 s in the second Finish in a row, inside the clouds. The page also stayed soft on later visits after one heavy moment; fixed after the test, not yet seen on a phone.
 Lessons: turning one cloud layer off at a time found a stain that three rounds of looking at code did not; a spring that switches something off too early shows as a jump; stop when a round adds less than half a point.
 Page (private): https://claude.ai/artifact/UxKk3FwtP9wptt5LYbQPsr. Files: shared folder `aven2/home-rises-max-2026-12-22/`.
 
