@@ -14,10 +14,10 @@ import { GestureDetector, ScrollView, usePanGesture } from 'react-native-gesture
 import { pictureCover, pictureTouch } from '../../home/Places';
 import { scheduleOnRN } from 'react-native-worklets';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import type { LogType, Session, SetDone, Slot, WorkSet } from '../../../engine/model';
+import type { LogType, Session, Slot, WorkSet } from '../../../engine/model';
 import {
   addExercise, bestsOf, countable, exerciseInfo, exerciseName, gainOnLast, moveExercise, newBest, nextSet, performances, performancesByExercise, priorFor, removeExercise,
-  rename, setRest, setType, suggest, summarize, swapExercise, tally, valuesFor, deleteSet, type ExerciseInfo, type Summary as Sum,
+  rename, setRest, setType, shownSets, suggest, summarize, swapExercise, tally, deleteSet, type ExerciseInfo, type Summary as Sum,
 } from '../../../engine/training';
 import { fmtNum, kgToDisplay } from '../../../engine/units';
 import { addSet, adjustRest, discardSession, elapsedMs, finishSession, pauseSession, restLeftMs, resumeSession, setsOf, skipRest, tickSet, untickSet } from '../../../engine/workout';
@@ -39,7 +39,7 @@ import { Pad, type PadTarget, type Values } from './Pad';
 import { Picker, muscleName } from './Picker';
 import { OVER_MS, RestBar } from './RestBar';
 import { Summary } from './Summary';
-import { clock, t, w, type Lang } from './words';
+import { nextLine, clock, t, w, type Lang } from './words';
 
 const MINI = 64;
 
@@ -216,15 +216,9 @@ export function WorkoutLayer() {
       const x = exerciseInfo(g.slot.exerciseId, d.records);
       const past = history.get(g.slot.exerciseId) ?? [];
       const prevSets = past[0]?.sets.filter(countable).map((s) => s.done!) ?? [];
-      let wi = 0;
-      let here: Omit<SetDone, 'at'> | undefined; // the last working set done in this exercise today
-      const rows: RowView[] = g.sets.map((set) => {
-        const warm = set.type === 'warmup';
-        const prev = warm ? undefined : prevSets[Math.min(wi, prevSets.length - 1)];
-        const label = warm ? t(lang, 'warm') : String(++wi);
-        // what to show for a set not done yet: its plan, else last time, else what you just did in the set before
-        const values = set.done ?? valuesFor(set, warm ? undefined : prev ?? here);
-        if (set.done && !warm) here = set.done;
+      const rows: RowView[] = shownSets(g.sets, prevSets).map(({ set, number, prev, values }) => {
+        const warm = number === null;
+        const label = warm ? t(lang, 'warm') : String(number);
         const g2 = set.done && !warm ? gainOnLast(x.logType, set.done, prev) : null;
         const gain = !g2 ? null : g2.kg ? `${g2.kg > 0 ? '+' : '−'}${fmtNum(kgToDisplay(Math.abs(g2.kg), unit), lang, 2)} ${unit}` : g2.reps ? `+${g2.reps} ${t(lang, 'reps')}` : g2.durationSec ? `+${g2.durationSec} s` : `+${g2.distanceM} m`;
         return { set, values, prev, current: next?.set.id === set.id, best: bests.has(set.id), gain, label };
@@ -240,12 +234,10 @@ export function WorkoutLayer() {
     if (next) {
       const card = cards.find((c) => c.slot.id === next.slot.id)!;
       const row = card.rows.find((r) => r.set.id === next.set.id)!;
-      nextText = `${exerciseName(card.x, lang)} · ${row.set.type === 'warmup' ? t(lang, 'warmup') : `${t(lang, 'set')} ${row.label}`}`;
-      nextShort = card.slot.id === lastDoneSlot(groups) ? (row.set.type === 'warmup' ? t(lang, 'warmup') : `${t(lang, 'set')} ${row.label}`) : exerciseName(card.x, lang);
-      const v = row.values;
-      nextSub = card.x.logType === 'duration' ? `${v.durationSec ?? '–'} s`
-        : card.x.logType === 'distance' ? `${v.distanceM !== undefined ? `${fmtNum(v.distanceM / 1000, lang, 2)} km` : '–'}`
-        : v.kg !== undefined ? `${w(v.kg, unit, lang)} ${unit} × ${v.reps ?? '–'}` : `${v.reps ?? '–'} ${t(lang, 'reps')}`;
+      const line = nextLine(card.x, row.set, row.label, row.values, unit, lang);
+      nextText = `${line.name} · ${line.set}`;
+      nextShort = card.slot.id === lastDoneSlot(groups) ? line.set : line.name;
+      nextSub = line.numbers;
     }
     return { cards, tl, next, nextText, nextShort, nextSub };
   }, [d.records, session, lang, unit, bests]);

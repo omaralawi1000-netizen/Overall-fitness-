@@ -378,6 +378,22 @@ export function valuesFor(set: WorkSet, last: Omit<SetDone, 'at'> | undefined, t
   return out;
 }
 
+/**
+ * One exercise's sets as the workout shows them, in order: each one's number (null for a warm-up), what the same set did
+ * last time, and its numbers: what was done, else its plan, else last time, else the set just done here.
+ */
+export function shownSets(sets: WorkSet[], past: SetDone[]): { set: WorkSet; number: number | null; prev?: SetDone; values: Omit<SetDone, 'at'> }[] {
+  let n = 0;
+  let here: SetDone | undefined; // the last working set done in this exercise today
+  return sets.map((set) => {
+    const warm = set.type === 'warmup';
+    const prev = warm ? undefined : past[Math.min(n, past.length - 1)];
+    const values = set.done ?? valuesFor(set, warm ? undefined : prev ?? here);
+    if (set.done && !warm) here = set.done;
+    return { set, number: warm ? null : ++n, prev, values };
+  });
+}
+
 /** Sets ticked, kilos moved (working and warm-up, weight × reps) and the total of planned sets. */
 export function tally(records: AnyRecord[], sessionId: string): { done: number; total: number; volumeKg: number } {
   let done = 0, total = 0, volumeKg = 0;
