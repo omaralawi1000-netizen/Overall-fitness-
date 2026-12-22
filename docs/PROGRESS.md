@@ -19,6 +19,7 @@ Problems found:
 - Omar, 22 Dec 02:26: "don't forget about anything, absolutely anything ... I need you to think of anything we still need for the app." 02:48: take old Aven "for inspiration. Not the design, just the functionality", make it better, add new things. 02:49: "It' the back end also."
 - `docs/INVENTORY.md` is rewritten as the one ranked list: ten things before Aven 2 can replace old Aven, each with a "Done when", one order of work, the back end gap by gap, what waits for Omar, all 247 old features with where they are now, and what is left out with the reason. It replaces the older lists; update its line when a piece lands.
 - New finds, now being built on their own branches: a second import never updated old records, and an empty new phone beat the backup (`o07w0h`); "no, 250 ml" added water instead of correcting it (`vs7c41`); the app never asked to send notifications (#192); the running workout isn't on the phone's own core, which Done on the lock screen and on the watch both need.
+- Afternoon of 22 Dec: every part of old Aven was held against the new app a second time (about 40 details added to the list). The biggest find: the Coach can't look anything up beyond one fixed page of facts, though `docs/COACH.md` §2 plans it. It is now part of item 7, before the switch.
 - Next step: one app out of tonight's branches, then the first milestone in the list: one ordinary Thursday on the OnePlus.
 
 ## Session: everyday Coach on Sonnet, and Omar's model direction (9 Dec 2026; Opus 5.5)

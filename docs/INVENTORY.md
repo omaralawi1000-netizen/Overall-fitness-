@@ -1,8 +1,8 @@
 # What Aven 2 still needs: the one list
 
 From the first open to a friend installing it, ranked by what matters most for Omar using it every day.
-Checked against the code in the night of 22 December 2026 (state at 07:45, his time). Health, Train, the live workout,
-Food and You were held against old Aven a second time that afternoon (section 9).
+Checked against the code in the night of 22 December 2026 (state at 07:45, his time). Every part was held against old Aven a
+second time that afternoon (section 9).
 
 **This is the only list.** It replaces the feature inventory of 27 October that stood in this file, `FEATURES-PLAN.md`
 (PR #163), `everything-list-2026-12-06.md` in the shared folder, and the "what is missing" parts of PRs #163, #166, #170
@@ -27,7 +27,7 @@ Whoever puts a piece into the phone app changes its line here in the same go. No
 4. Planning and changing the week by hand, with a break (in the test app, then eyes)
 5. Everything logged in seconds and fixable, also without AI (in the test app, then eyes)
 6. A copy that leaves the phone (paused, needs three clicks from him)
-7. One Coach that fixes instead of adding (in the test app, its exam still to come)
+7. One Coach that fixes instead of adding (in the test app, its exam still to come) and can look back (Claude, nobody has it)
 8. The watch and his sleep in the app (Claude, then his yes on the phone)
 9. You: settings, goals, the weekly review (in the test app, then eyes)
 10. One app with all of it, proven on the OnePlus, then a week on his own phone
@@ -44,7 +44,8 @@ behind plain buttons that are nobody's design. A yes alone isn't enough: 2, 3, 6
    and as steps for the OnePlus (`docs/native-app.md`, "The ordinary Thursday on the OnePlus"). It is also the rehearsal for moving day.
 3. **At the same time, also free to start** (Claude, nobody has them yet): the reader for the watch's data (8), targets by
    date (9, before moving day, or the old ones have nowhere to go), first numbers, a spending limit and delete everything
-   (9), a memory per exercise (13), full Danish with a switch (23), real place and weather (18).
+   (9), a Coach that can look things up (7), a memory per exercise (13), full Danish with a switch (23), real place and
+   weather (18).
 4. **Each screen goes in when he has said yes to it (1).** What is left of 4, 5 and 9 comes with its screen.
 5. **His hands, once each:** the gym session (2), the final key (3), three Google clicks (6), Android's health question (8).
 6. **Moving day (3), then seven days with only Aven 2 (10).**
@@ -74,6 +75,8 @@ behind plain buttons that are nobody's design. A yes alone isn't enough: 2, 3, 6
   - "Wrestling [Open]" opens Train, where nothing can be done with a practice. At 21:30 it says "No Wrestling logged today."
   - A new person sees "Tell the Coach what you ate or trained today." and the next day "Anything planned today?", with
     nothing to tap. A day with nothing planned is called a rest day.
+  - On a day without a plan the home offers nothing to start. Old Aven had his workouts and "Wrestling" there, one tap each.
+  - Its only food number is protein. The calories he has left, the first thing on old Aven's home, are nowhere on it.
 - **Done when** he has said yes to each screen on his phone, a stranger finds Start workout and Log food within five
   seconds, and the home holds 60 on the OnePlus and 120 while he swipes on his S26, without getting hot.
 
@@ -159,7 +162,7 @@ behind plain buttons that are nobody's design. A yes alone isn't enough: 2, 3, 6
 - **Done when** an empty install on the OnePlus gets everything back from Drive. Only the Coach's key is typed in again: it is
   left out of every copy on purpose.
 
-### 7. One Coach that fixes instead of adding · in the test app, exam to come
+### 7. One Coach that fixes instead of adding, and can look back · in the test app, exam and look-ups to come
 - **Today there are two.** The phone's has dates, set logging, check-ins and shorter workouts. The live page's has the new
   search and answers that appear word by word (#176). No record says the phone's was ever run through the exam.
 - **New, tested in both:** "500 ml water", then "no, 250 ml", keeps 500 and adds 250 on the live page while it says
@@ -167,10 +170,15 @@ behind plain buttons that are nobody's design. A yes alone isn't enough: 2, 3, 6
   2 eggs", can save five in both. The live page puts "yesterday's breakfast" on today; the phone refuses it in Danish.
 - **In the test app** (#199, #200): one brain for both, and a correction changes the entry, with Undo. All the app's tests pass
   on it. Still to come: the Coach exam.
+- **Missing: it can't look anything up.** With each question it gets one fixed page of facts: today's food, averages of the
+  last 28 days, the best set of the last few workouts per lift. So "what did I eat last Tuesday?", "how heavy was my bench in
+  October?" and "what did you say about creatine?" have no answer. Old Aven's Coach could fetch any day of about two
+  years. `docs/COACH.md` §2 promises the same ("Lookups"), but only the web search was built. He would notice this in the
+  first week. A few are enough: one day, one lift over time, averages between two dates, old chats, how the app works.
 - **Better this time.** Say it wrong, say it right, and the log is right. "No, two" means what he just logged, and the answer
   shows what changed ("Dinner: 3 eggs → 2") with Undo. It asks only when it isn't clear which entry he means.
-- **Done when** the joined Coach scores at least as high in the exam as the live one, and tonight's wrong answers come out
-  right in Danish and in English.
+- **Done when** the joined Coach scores at least as high in the exam as the live one, tonight's wrong answers come out right
+  in Danish and in English, and it answers the three questions above from his own log, or says that nothing was logged.
 
 ### 8. The watch and his sleep in the app · Claude, then hands
 - **First, for whoever builds the reader: three things from its first day, because they can't be made up for later.**
@@ -279,8 +287,10 @@ behind plain buttons that are nobody's design. A yes alone isn't enough: 2, 3, 6
     starts empty.)
 16. **The Coach does what he asks for** (Claude). 15 actions today. Next come the ones he'd say in a normal week: change a
     routine, log a practice, take a break, set a goal, fix an old entry. Matching old Aven's 56 is not the aim. It also has
-    to see more: today it gets 14 days of sleep, steps and heart, and no measurements, body fat, oxygen or VO2 max. Old
-    Aven's could look up any day of about two years. Then a photo
+    to see more, and old Aven's saw all of this: what he usually eats, with his own amounts, so "40 g of protein, what?" gets
+    his skyr and not a list from a book; what he wrote (notes on a day, a workout or an exercise never reach it now); sets per
+    muscle and his records; measurements, body fat, oxygen and VO2 max. And the app itself: "where do I change my target?"
+    gets a guess, because nothing tells it which pages exist. The answer should open the page. Then a photo
     (a plate comes back as an estimate he can change), and a voice of its own. Until then there is the microphone on his
     keyboard (without internet: see 5). Claude doesn't turn speech into text, so that needs a pick: the phone's own Danish
     first, a paid one if it's poor.
@@ -289,6 +299,11 @@ behind plain buttons that are nobody's design. A yes alone isn't enough: 2, 3, 6
     compares. "You finished both shorter sessions; the sick Thursday didn't count." It says "too early" or "can't tell" when
     that's the truth (#166 §7.3). Old Aven never did that. What it did do, on his own ask of 26 October, and the new one
     doesn't: while he loses weight it watched whether his main lifts fell, the early sign of losing muscle, and said so.
+    The app already works out five things without AI (`src/coach/findings.ts`: a stalled lift, fewer workouts, a goal off its
+    pace, a heavy week, a food log too thin to trust), but they only come up when he asks. The home has a place for one such line
+    (`notice` in `src/home/story.ts`) and nothing fills it. Old Aven also noticed: heavy legs the day before or after wrestling,
+    a muscle that gets little work, many hard weeks in a row, a week without a weigh-in, a goal reached, and an old note about
+    an injury ("Still true?"). Memory also lost "add something the Coach should know" by hand.
 18. **The home knows where he is** (Claude, one permission for the place). Sun and place are fixed to Aarhus and there is no
     weather yet, though the picture he loves is made to follow both. Without internet it shows the sun only. His next alarm
     and his calendar come only if a screen really uses them.
@@ -301,7 +316,11 @@ behind plain buttons that are nobody's design. A yes alone isn't enough: 2, 3, 6
 ## 4. Before a friend gets it
 
 21. **The first open** (Claude, eyes). Language, then two ways: "Bring my data" or "Start my first week". A few questions, and
-    a usable day without AI; the Coach's talk is the nicer way when there is a key. Nothing exists today.
+    a usable day without AI; the Coach's talk is the nicer way when there is a key. Nothing exists today but a starter plan
+    under Train. From old Aven, and missing there: which weekdays he can train (it asks only how many, though
+    `src/engine/starter.ts` takes the days), the sports he already does, skip for each question, and all of it again later. Old
+    Aven also kept his goal, experience and equipment; the new plan forgets them, so the Coach never hears of them. Each
+    permission is asked where it's first needed, not all at the start.
 22. **It looks like an app** (eyes). **New:** there is no icon, launch picture, notification icon or version number yet.
 23. **Danish all the way** (Claude, then a Danish reader). The app is fixed to English and doesn't listen to the language
     setting. About 60 texts and the camera question have no Danish.
@@ -339,6 +358,7 @@ spreadsheet, weight written to Health Connect, left and right side logged apart.
 | Importing again changes nothing | In the test app, `claude/project-thread-o07w0h` | The OnePlus | Yes |
 | An empty new phone beats the backup | In the test app, same branch | The OnePlus | Yes |
 | Corrections add instead of fix | Fixed in the joined Coach, in the test app (#199) | The Coach exam | Yes |
+| The Coach sees one fixed page of facts and can't look back | Open. Planned in `docs/COACH.md` §2, only web search was built | Item 7 | Yes |
 | The new numbers were only tried on made-up data | Run twice on his real backups this morning, read only. First nine wrong answers, eight of them fixed; the fixes held, and the few small ones the second run found are fixed too (#193, #195) | The ninth comes with the import | Yes |
 | Targets have no history | Open. The import skips the old ones | Item 9 | Yes |
 | Nothing reads the watch's data | Open | Item 8 | Yes, then his yes to Android |
@@ -383,13 +403,14 @@ Most of what says *logic ready* below is in the test app since PR #200; the numb
 
 All 247 features of old Aven (v0.1.184 on 27 October; nothing new came after). Numbers point to the items above.
 This is the list for the last check before old Aven is closed. That count lumps details together, so areas get a second look,
-screen by screen: "looked at twice" below. It found about 25 missing details. Home, Coach and the first day haven't had it.
+screen by screen. By now all of them have had it. It found about 40 missing details, most of them small.
 
-**Home**
+**Home** (looked at twice)
 - Works: date, food so far today, today's workout before and during it, the last workout, the Coach and You one tap away.
 - Wrong today: the workout after it's finished (1).
 - Logic ready: water, week strip, missed workouts and moving them, sets per muscle, new bests, weight and its trend (4, 5, 9).
-- Missing: usual foods in one tap (5), how long a workout takes, its muscles, and the next one with what to beat (4).
+- Missing: usual foods in one tap (5), how long a workout takes, its muscles, and the next one with what to beat (4); calories
+  left, and something to start on a day without a plan (1).
 - Folded into the Coach's line: Coach pin, briefing, health line, training reminder, notes and nudges, daily insights,
   week in review (17).
 
@@ -427,14 +448,15 @@ screen by screen: "looked at twice" below. It found about 25 missing details. Ho
   its own target (9).
 - Goes another way: heavy-day watching is the Coach's judgement per person, not a switch (old `eating.ts`).
 
-**Coach**
+**Coach** (looked at twice)
 - Works: chat kept on the phone, actions with Undo, memory he can read, change and delete, check-ins he allowed, thumbs with
   a why, think deeper, stop, try again, new chat, charts, web links, the right model by itself, a line that says a big
   question takes longer, chats in the backup.
 - Logic ready: food, water, weight, sport, starting and moving a workout, and undo, typed without a key (5); answers that
   appear word by word (7).
-- Missing: most of the old 56 actions, talking, the full voice screen, reading aloud (one voice, not 30), Undo by voice,
-  photos, "ask the Coach about this" by holding anything, plan a day, a photo of a program (16); first questions to tap, the
+- Missing: looking anything up (7); his usual foods, notes, sets per muscle, records, measurements and how the app works (16);
+  speaking first, adding a memory by hand (17); most of the old 56 actions, talking, the full voice screen, reading aloud
+  (one voice, not 30), Undo by voice, photos, "ask the Coach about this" by holding anything, plan a day, a photo of a program (16); first questions to tap, the
   next message while it answers, searching old chats, habits learned from Undo (17); spending limit (9); what is sent, before
   the first message (24).
 - Kept for the voice part: his own lifts and foods as hints for the speech recognition (old `sttNames.ts`), cleaning the
@@ -459,9 +481,11 @@ screen by screen: "looked at twice" below. It found about 25 missing details. Ho
 - Missing: the settings page itself, less motion everywhere, rest sound, haptics on or off, delete everything, what leaves
   the phone, version and what's new, credits (9, 22, 26).
 
-**First day and app shell**
+**First day and app shell** (looked at twice)
 - Works: four tabs, back closes the top sheet, sheets that can be caught, toasts with Undo, haptics, the page behind sinks.
-- Missing: the first day, and doing it again (21), shortcuts (20), launch picture (22), a friendly page when a screen breaks,
+- Logic ready: a starter week without AI, with a plain form (4, 21).
+- Missing: the first day, and doing it again; which weekdays, his sports, his answers kept (21), shortcuts (20), launch
+  picture (22), a friendly page when a screen breaks,
   "there is an update", a test app beside the real one (10).
 - Gone with the web app: persistent storage, Danish loaded separately, glow and dither machinery, `#hc=` addresses, the
   American food list through a server, the Android wrapper.
@@ -505,8 +529,9 @@ proposal; this list is the order until he says otherwise. **Not added:** safety 
   second import, light week, five weeks off, one bad day, sick week, corrections in both Coaches, a night-long workout, Danish
   amounts.
 - On 22 December in the afternoon Omar asked whether Health and Train had really been held against old Aven. The threads that
-  draw Health, Train, the workout and You each sent what they missed here, Food its feature list. All of it was checked in
-  both apps' code, and every text on old Aven's screens for those parts was read once more. About a third was already there
+  draw Health, Train, the workout and You each sent what they missed here, Food its feature list. The Coach, the home and the
+  first day came after. All of it was checked in both apps' code, and every text on old Aven's screens was read once more.
+  About a third was already there
   or written without a button (weight for an earlier day, wrong weigh-ins, what he burns a day, when a routine was last done,
   workouts a week, saving a workout as a routine). The rest is in the items now.
 - GPT (`gpt-6.2-astra`, high) first wrote its own list of 56 situations without seeing ours. Most were handled. It added:
