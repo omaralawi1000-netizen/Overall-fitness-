@@ -1,5 +1,20 @@
 # Concepts (Checkpoint 2, step 8)
 
+## Set F: the live workout, between too minimal and too cluttered (22 Dec 2026)
+
+Omar's ask, 22 Dec 20:14, after the workout in Food's layout ("way too cluttered"): discuss it with Codex and Antigravity too. Each worked alone at extra high on those pictures and on his words, then both attacked all three designs with names hidden. **Proposals only: nothing here is approved by Omar.** They had not seen the calm version (20:32), which came while they worked. His words and the pictures: `docs/taste-log.md` on the branch of "Design the workout screen".
+
+- **All three agree:** the wallpaper stays and isn't the cause, Food gives it the same 34 percent. The cause was repeats: the same set stood there five times.
+- **The number is the picture.** It counts what the exercise counts (65 kg and 8 reps, 20 reps, +10 kg, 45 seconds), so it fits every exercise without drawings. The equipment goes: 28 of the 185 built-in exercises use a barbell, and machines, the largest group, look the most different. Open question for Omar, because he asked for something "like the plates" earlier.
+- **During a set:** name, last time, weight and reps with minus and plus, which set, today's sets in numbers on one line, next exercise on one line, Log set, Coach. Plates per side for a barbell.
+- **In rest:** the time in the place, what was just logged with Fix, the next set, -15, +15, Skip. Minus and plus stay closed, or he changes the wrong set.
+- **Three dots:** Swap first, "Do later" beside it (a taken machine often means coming back), then the rest. The workout's name opens the whole workout.
+- **Place:** 304 points in a set, as in Food; 400 (Codex) to 446 (Antigravity) in rest.
+- **The one special thing:** on Log set the weight sinks behind the horizon and the rest time rises from the same ridge, about 0.45 seconds, after an instant tick and buzz. Codex finds the sinking overrated and wants only the instant tick.
+- **Guards:** Skip ignores taps for 0.7 to 0.8 seconds after Log set; two exercises done together have no rest between them; a timed hold counts up and never looks like the rest clock; 102.5 shrinks, never rounds; long names wrap.
+- **They disagree on:** Swap always in view (Codex) or first behind the dots (Antigravity, Claude); today's sets as one line (Codex, Claude) or a row each (Antigravity).
+- **Dropped:** tapping the big number to change it (Claude): out of the thumb's reach, and elsewhere that number is only for reading. A set screen without finished sets, next exercise or Coach (Antigravity's first): too empty, also in its own blind verdict. Two equally big numbers (Codex's first).
+
 ## Set E: second brainstorm, Health, Food and Train (22 Dec 2026)
 
 Omar's ask, 22 Dec: brainstorm these three with Codex and Antigravity at extra high. Each worked alone on the newest sketches without being told our own answers, then both judged the mixed ideas with names hidden. Claude's own ideas were written first, but after reading our answer for Health and Train, so its agreement there counts for little. **Proposals only: nothing here was built, tested or approved by Omar.** The sketches and what he picked live with the three design threads (`docs/DESIGN.md` 10.1, `docs/food-screen.md`, `docs/train-screen.md` on their branches).
