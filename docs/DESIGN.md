@@ -169,7 +169,7 @@ for the home.
 4. **Only the page title and the big number stand on the picture.** Measured over 13 places at four hours: text on frost
    never falls under 5.4 to 1 (the limit is 4.5), small text straight on the picture falls to 1.4 at sunset. What the
    number means is said in a whole sentence on the frost right under it.
-5. **Frost:** the place blurred 36 px, saturation 1.5, under 80 % `(240,246,255)` by day and 76 % `(15,23,54)` at night.
+5. **Frost:** the place blurred 36 px, by day a little brighter (saturation 1.35, brightness 1.12) under 80 % `(250,250,253)`, at night saturation 1.5 under 76 % `(15,23,54)`.
    Floating bars the same with 24 px. In the app the blur is one ready-made blurred copy of the place, not live blur
    while something scrolls.
 6. **Type:** page title 28/34, 600. First sentence 20/26, 500. Heading 20/25, 600 (17/22 in a panel). Row 16/21, 500.
