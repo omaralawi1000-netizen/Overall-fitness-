@@ -169,9 +169,14 @@ for the home.
 4. **Only the page title and the big number stand on the picture.** Measured over 13 places at four hours: text on frost
    never falls under 5.4 to 1 (the limit is 4.5), small text straight on the picture falls to 1.4 at sunset. What the
    number means is said in a whole sentence on the frost right under it.
-5. **Frost:** the place blurred 36 px, by day a little brighter (saturation 1.35, brightness 1.12) under 80 % `(250,250,253)`, at night saturation 1.5 under 76 % `(15,23,54)`.
-   Floating bars the same with 24 px. In the app the blur is one ready-made blurred copy of the place, not live blur
-   while something scrolls.
+5. **Glass (Food, 22 Dec 17:30, after Omar called the night sheet too dark; no yes on the new one yet):** the sheet and the
+   bars are made from the place's own picture, blurred, with the sky coming down over dark ground and everything brought to
+   one brightness, so one set of numbers fits all 13 places. Values and code: `aven2/you-normal-2026-12-22/kit/` (`glass.js`,
+   `pane.css`, `pane.js`). Dark glass only once the sun is about 3 degrees under the horizon; sunrise and sunset keep the
+   light one. In the app it is one ready-made picture per place and minute, not live blur while something scrolls. Measured
+   on You: 13 places at four hours, text by day never under 6.1 to 1, at night never under 4.7.
+   **Positions** (412 x 892): title centre 66, big number 131 to 281, words beside it from 129, sheet from 304. A number with
+   a dot stands 13 to 56 px higher in the picture than the home's, so the dot stays above the land.
 6. **Type:** page title 28/34, 600. First sentence 20/26, 500. Heading 20/25, 600 (17/22 in a panel). Row 16/21, 500.
    Value 17/22, 600. Second line and notes 13.5/18, 500. Chart labels 12/14. Nothing smaller except the bar's words.
    Three numbers side by side at most.

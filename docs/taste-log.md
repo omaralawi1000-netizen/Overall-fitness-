@@ -81,6 +81,12 @@ Asked whether design threads should keep using it, Omar said: "No, delete that."
 
 ## Entries
 
+### 22 Dec 2026, 15:04 to 15:16: Food's arrangement, and the glass at night
+Liked: Food as "your day in order". "The food section is very not bad. I actually like it a lot. Maybe shift the large number a little more on top because there's a little more space ... And of course, I will be able to scroll down, right, for more information ... I'm very happy with the food section."
+Then on the evening picture: "Maybe under the scenes, when it's night in the city, it looks very dark. I want it to be a little like see-through blur ... A little like the one, the light one". "but it should be on every scene. There's like 13 scenes you have to think." "Make sure to always, think of everything."
+Reading: one big number on the place, one sheet under it that scrolls, a floating bar for the main thing. Glass has to look like glass at night too; a measurement can pass and the eye still says no.
+You was drawn in that arrangement and sent 17:45 (`aven2/you-day-2026-12-22/`, Claude 8.7, GPT Astra 8.4 beside Food's 9.2). No verdict yet.
+
 ### 22 Dec 2026: You, your goal, the weekly review and settings (moving sketch): GOOD, BUT TOO MINIMAL AND TOO UNIQUE
 Page: https://claude.ai/artifact/BRNn5sEaVF7Q9ThFcCtiQy ("Aven, you and your week"). Source, tools, film strips and GPT's reviews: `aven2/you-week-2026-12-22/` in the shared folder. All of it is Claude's choice, not his words; all numbers are samples.
 **Verdict (Omar, 22 Dec 14:05, on all the new screens; he didn't name You): "it all looks good, okay? But I think you made it too minimal. Too minimal and too unique, actually. ... the home screen can only, of course, has to be minimal, but everything else also has to, you know, put the things in front of you ... the food screen is like, it's very unique and, you know, it's fine ... I was like impressed with the animations and everything, but it's like too far off from something you would expect. ... A normal person can understand. ... Still be good and have amazing animations, but it still needs to be a little more normal, like other apps, but of course in a better way."** At 14:06 and 14:09: "there's so much information with the health section ... you have to be prepared for that. ... there's 13 scenes ... have you thought of that?" and "We can still have floating bars and everything like that on top of the screen."
