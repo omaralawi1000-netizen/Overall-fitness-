@@ -1,6 +1,7 @@
 /** "No, 250 ml" right after a log changes that entry. It never adds a second one (22 Dec: both Coaches added). */
 import { describe, expect, it } from 'vitest';
 import { newTalk, send, type Ask, type Talk } from '../../src/coach/send';
+import { sentencesOf } from '../../src/coach/language';
 import { offerLabel } from '../../src/coach/words';
 import type { ModelReply } from '../../src/coach/coach';
 import type { NewRecord } from '../../src/engine/plan';
@@ -376,6 +377,33 @@ describe('found by Sonnet in the live run of 22 December', () => {
     expect(c.foods()).toEqual(['3 piece forårsruller: 360']);
     expect(r?.text).toBe('Ris er en god kulhydratkilde før brydning. Jeg har ikke ændret noget endnu. Tryk på knappen nedenfor, hvis du vil have det.');
     expect(offerLabel(r!.offers[0].label, 'da')).toBe('Ret forårsruller 3 → 4 stk.');
+  });
+});
+
+describe('a short form such as "pr." never cuts a sentence in half (repeat run, 22 December)', () => {
+  const rolls = (text: string) => say(text, [food('forårsruller', 3, 'piece', 345)]);
+  it.each([
+    ['Jeg har logget forårsrullerne og flyttet din træning (ca. 115 kcal pr. stk., afhænger af størrelsen). Var de små eller store, så justerer jeg det.', 'Var de små eller store, så justerer jeg det.'],
+    ['Jeg har flyttet din træning til kl. 18. Var de små eller store?', 'Var de små eller store?'],
+    ['Jeg har flyttet din træning, maks. 45 min. i alt. Var de små eller store?', 'Var de små eller store?'],
+    // the short form really is the last word here: the claim still goes, the rest stays
+    ['Jeg har flyttet din træning til 45 min. Var de små eller store?', 'Var de små eller store?'],
+    ['Jeg har flyttet din træning og logget 3 stk. Var de små eller store?', 'Var de små eller store?'],
+  ])('%s', async (text, left) => {
+    const c = await chat('da');
+    const r = await c.tell('jeg spiste 3 forårsruller', rolls(text));
+    expect(c.foods()).toEqual(['3 piece forårsruller: 345']);
+    expect(r?.text.split('\n')[0]).toBe(left);
+  });
+  it('splits where a sentence ends, and only there', () => {
+    expect(sentencesOf('Det er ca. 115 kcal pr. stk., inkl. sauce. Hvil 3 min. Tag f.eks. Skyr den 22. december.\nNice! that counts. New PR. Done')).toEqual(
+      ['Det er ca. 115 kcal pr. stk., inkl. sauce.', 'Hvil 3 min.', 'Tag f.eks. Skyr den 22. december.', 'Nice!', 'that counts.', 'New PR.', 'Done']);
+  });
+  it('a half-written answer shows no sentence that stops at a short form', () => {
+    expect(sentencesOf('Fint. Det er ca. 115 kcal pr.', false)).toEqual(['Fint.']);
+    expect(sentencesOf('Fint. Det er 3 stk.', false)).toEqual(['Fint.']);
+    expect(sentencesOf('Fint. Det er nok.', false)).toEqual(['Fint.', 'Det er nok.']);
+    expect(sentencesOf('Fint. Det er nok. ', false)).toHaveLength(2);
   });
 });
 

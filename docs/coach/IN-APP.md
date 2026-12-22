@@ -74,10 +74,13 @@ water, weigh-ins and practices, Danish and English, one Undo each. Code: `src/co
   and the text loses any total that already counts it ("that makes 4, 2,200 kcal left").
 - **Checked with a real model:** `exam/brains/corrections-live.test.ts`, 15 short talks through the app's own send path,
   scored by code from the log, one run each. 22 Dec: Sonnet 14 of 15 on the PC ($0.11), no entry ever added twice; the miss
-  ("og en mere" as 3 → 4) is fixed with a test. GPT Astra stood in before that ($0.89 in three runs) and showed four plainly
+  ("og en mere" as 3 → 4) is fixed with a test, and the repeat got 15 of 15 ($0.10). GPT Astra stood in before that ($0.89 in three runs) and showed four plainly
   said changes stuck behind a button. Outside review by Astra, three rounds ($1.62): 17 findings, 15 fixed with tests. Left
   alone: the model can't move an entry to another day (the phone does, "no, that was yesterday"), and an offer the Coach
   words itself keeps its own totals.
+- **Taking a sentence out of an answer:** always through `sentencesOf` (`language.ts`). The repeat run showed an answer that
+  began at "stk., afhænger…", because "pr." was read as the end of a sentence. It is for the Coach's text, not for his: he
+  may start a sentence with a small letter.
 
 ## Thumbs, and from a thumbs-down to a test case
 - Every answer has 👍 and 👎. A 👎 asks "What was wrong?" (optional) and keeps the whole turn: the earlier talk, the message,

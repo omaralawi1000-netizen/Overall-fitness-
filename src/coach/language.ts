@@ -32,3 +32,20 @@ export function turnLanguage(text: string, fallback: CoachLanguage, history: Coa
   }
   return fallback;
 }
+
+/** short forms that never end a sentence, and units that can but don't when a number follows ("maks. 3", "min. 8 timer") */
+const SHORT = '[Cc]a|[Pp]r|[Kk]l|[Nn]r|[Dd]r|[Dd]vs|[Ff]\\.eks|[Bb]l\\.a|[Ee]vt|[Ii]nkl|[Ee]kskl|[Ii]ncl|[Ee]xcl|[Aa]pprox|[Ee]\\.g|[Ii]\\.e|[Vv]s';
+const UNIT = '[Ss]tk|[Mm]in|[Mm]aks|[Mm]ax';
+/** no `i` flag: with it `\p{Ll}` matches capitals too, and "PR." (a record) would read as "pr." */
+const BETWEEN = new RegExp(`\\n+|(?<=[.!?…])(?<!(?<!\\p{L})(?:${SHORT})\\.)(?!(?<=(?<!\\p{L})(?:${UNIT})\\.)\\s+\\d)(?!(?<=\\.)[\\s"'“„(*_]+\\p{Ll})\\s+`, 'u');
+const HALF = new RegExp(`(?:[^.!?…\\s]|(?<!\\p{L})(?:${SHORT}|${UNIT})\\.)\\s*$`, 'u');
+
+/**
+ * The Coach's own text in sentences, for the checks that take one out. "ca. 115 kcal pr. stk., afhænger af størrelsen" is
+ * one sentence: a full stop before a small letter doesn't end it. While an answer is still coming (`finished` false), a
+ * last sentence that may go on is left out.
+ */
+export function sentencesOf(text: string, finished = true): string[] {
+  const parts = text.split(BETWEEN).filter((x) => x.trim());
+  return finished || !HALF.test(text) ? parts : parts.slice(0, -1);
+}
