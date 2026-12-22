@@ -10,7 +10,13 @@ Every test, prototype and rejection, newest first: what Omar picked, what he rej
 ## RETIRED (9 Nov 2026, 21:58): the "old Aven ingredients" look
 Asked whether design threads should keep using it, Omar said: "No, delete that." The look (near-black room, one soft glow, clear glass, italic serif names, thin numbers, one orange thing to tap, the orb) is **not his taste anymore and not a rule**. Never feed it to a design thread, a judge or a prototype brief. Everything below that praises it is history only. Italic serif titles, which he picked in the taste test, are not part of this retirement; they stand or fall on his latest words.
 
-## What it suggests now (2 Dec 2026, after the "alive" round was rejected)
+## What it suggests now (22 Dec 2026, after the home he loves)
+- **What won: his real place, one big number that stands in it, and time he can move with his finger.** The light moving through the day did it, not more parts. Three small things of text, glass only where he taps.
+- **Three months of noes had one thing in common that this one drops:** boxes or an object laid on a background. Here the number and the light belong to the picture.
+- **Other screens take the likeness, not the layout** (`docs/DESIGN.md` 0.1): one big thing in the scene, tall digits, the same glass and springs, motion that means something.
+- **He judges a moving page fast and strongly.** Send moving sketches, not stills or options.
+
+## What it suggested before that (2 Dec 2026, after the "alive" round was rejected)
 - **A real photo behind frosted glass is used up, and he confirmed it.** Summit (12 Nov) and the alive moment (1 Dec) are the same screen. Asked what was wrong, he picked all four: photo + boxes again, too dark and murky, nothing to look at, cheap type. Don't offer the photo look again unless he names it.
 - **Next: dark, built around one living object** (his picks, 2 Dec). Dark plus an orb sits next to the retired old-Aven look (near-black, one soft glow, the orb), so the object is a solid thing rendered with real light, the room a deep colour rather than near-black, no orange. The type has to be chosen with care this time.
 - **Motion can't rescue a plain still.** He judged both builds from a screenshot. Reading: the first frame has to be unlike anything on its own; the hero is one rich object, not cards laid on a picture.
@@ -69,7 +75,7 @@ Asked whether design threads should keep using it, Omar said: "No, delete that."
 
 ## Entries
 
-### 21 Dec 2026: the home, "your day rises and sets" (moving sketch, waiting for his verdict)
+### 21 to 22 Dec 2026: the home, "your day rises and sets" (moving sketch): HE LOVES IT
 Asked (Omar, 21 Dec): "No, man. I think there's many of the designs I approved, but we can make it much better with this new model." Then: "Remember to make it as beautiful as you can. So it's fucking amazing." And on the look: it should not be Apple inspired, "but should be take all the good things from all the good".
 Kept from what he picked or liked: the live Places wallpaper, the number behind the land, light glass by day and smoked glass after dusk, tab bar with buttons, a short line top left, one pill with one thing to do.
 New: one moment at a time (morning, lunch, training, dinner, night). The number stands in the scene, so the water mirrors it and the land hides its foot. Dragging sideways moves the real sun and light; this moment's number sets and the next rises digit by digit. On opening, the light runs from the morning to now while the number rises. Touching the water sends rings; the pill's button sends one too. Coach stretches out of its button. Finishing a workout flies to the next place.
@@ -77,7 +83,9 @@ Checked: design-judge 6, motion-judge 6 (first round, before fixes); GPT 7, 7.5,
 Not taken from GPT's last round: a faint number in the city's water. Buildings fill that water, so only scraps of the number show and they read as dirt.
 Not known: how smooth it is and how it feels on a real phone.
 Page (private): https://claude.ai/artifact/RJukdxnd4ptUntokHuyULk. Files: shared folder `aven2/home-rises-2026-12-21/`.
-Verdict: none yet. Nothing goes into the app before his yes.
+**Verdict (Omar, 22 Dec 00:56): "Holy shit, that's fucking amazing. I mean, if you can make it even better, you can do that, but fucking good work. Does this use my wallpapers, like the scenes?"** It uses his Places wallpaper, 4 of his 13 places. Then (00:59): "You can also brainstorm with [Codex] and [Antigravity] ... See what the best thing with the best animations and fucking amazing things you can come up with. Like also make the app even better if you can. ... Like truly something unbelievable."
+Reading: the first home look he loves. He said it about the sketch, not about a build in the app, so the app still waits for his yes on his phone. Keep it, only improve it. That exact version is frozen in `aven2/home-rises-LOVED-2026-12-22/`; what makes it work is written down in `docs/DESIGN.md` section 0.
+On the Coach (22 Dec 00:57): "I want to wait for the coach because I want to have something special for the coach. The coach is the overall app ... It's everywhere because it's so knowledge based." So the Coach button in the sketch is a placeholder; its look waits for him.
 
 ### 2 Dec 2026: what was wrong, and the next direction (question pop-up)
 Picked in a question pop-up after both "alive" builds were deleted (option wording the AI's, the choice his):
