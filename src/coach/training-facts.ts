@@ -3,7 +3,7 @@
  * week, and sleep. Code computes every number; the AI only explains them (Answer Bar rule 4).
  */
 import type { Activity, AnyRecord, CustomExercise, HealthDay, Plan, Routine, Session, SetPlan, SetDone, Sleep, WorkSet, Slot } from '../engine/model';
-import { openDrafts, setsOf, shownNumber } from '../engine/workout';
+import { openDrafts, setsOf, shownNumber, sessionDay } from '../engine/workout';
 import { CATALOG_BY_ID } from '../engine/data/exercises';
 import { addDays, dayKeyAt, diffDays, wallClock, weekdayOf } from '../engine/time';
 
@@ -206,15 +206,14 @@ export function trainingFacts(records: AnyRecord[], o: TrainingWindow): Training
 
   // ── lifts ──
   const sessions = live<Session>(records, 'session').filter((s) => s.state === 'finished');
-  const sessionDay = (s: Session) => (s.startedAt !== undefined ? dayKeyAt(s.startedAt, s.tz, dayStart) : dayOf(s));
-  const recent = new Map(sessions.filter((s) => { const d = sessionDay(s); return d <= today && diffDays(today, d) < 56; }).map((s) => [s.id, sessionDay(s)]));
+  const recent = new Map(sessions.filter((s) => { const d = sessionDay(s, dayStart); return d <= today && diffDays(today, d) < 56; }).map((s) => [s.id, sessionDay(s, dayStart)]));
   // two sessions on one day are ordered by when they started, never by record order (Codex, PR #81)
   const startOf = new Map(sessions.map((s) => [s.id, s.startedAt ?? s.at]));
   const slots = new Map(live<Slot>(records, 'slot').map((s) => [s.id, s]));
   const custom = new Map(live<CustomExercise>(records, 'exercise').map((e) => [e.id, e.name]));
   // The workout page may leave more than one draft open. Give each its date and state, without choosing one for the athlete.
   const openWorkouts = openDrafts(records).filter((s) => (s.startedAt ?? s.at) <= o.now).map((s) => ({
-    id: s.id, name: s.name, day: sessionDay(s), state: s.state,
+    id: s.id, name: s.name, day: sessionDay(s, dayStart), state: s.state,
     lifts: setsOf(records, s.id).map(({ slot, sets }) => ({
       name: custom.get(slot.exerciseId) ?? CATALOG_BY_ID.get(slot.exerciseId)?.name ?? slot.exerciseId,
       restSec: slot.restSec,
@@ -246,7 +245,7 @@ export function trainingFacts(records: AnyRecord[], o: TrainingWindow): Training
       const current = lastSets.get(ex);
       const start = session.startedAt ?? session.at;
       if (!current || start > current.start || (start === current.start && session.id > current.sessionId)) {
-        lastSets.set(ex, { name: custom.get(ex) ?? CATALOG_BY_ID.get(ex)?.name ?? ex, exerciseId: ex, sessionId: session.id, start, day: sessionDay(session), ...(session.state === 'abandoned' ? { unfinished: true } : {}), sets: [set] });
+        lastSets.set(ex, { name: custom.get(ex) ?? CATALOG_BY_ID.get(ex)?.name ?? ex, exerciseId: ex, sessionId: session.id, start, day: sessionDay(session, dayStart), ...(session.state === 'abandoned' ? { unfinished: true } : {}), sets: [set] });
       } else if (session.id === current.sessionId) current.sets.push(set);
     }
     const day = recent.get(set.sessionId);

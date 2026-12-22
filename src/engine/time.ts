@@ -24,6 +24,9 @@ export function wallClock(ms: number, tz: string): { y: number; m: number; d: nu
   return { y: p.year, m: p.month, d: p.day, h: p.hour % 24, min: p.minute };
 }
 
+/** A day can start at 0–6 o'clock. */
+export const MAX_DAY_START = 6;
+
 /**
  * The day (YYYY-MM-DD) a moment belongs to, honouring the person's day start: with a 04:00 start, 01:30 is still
  * yesterday. The local hour is compared (not "four hours earlier"), so a night that crosses a clock change is still right.

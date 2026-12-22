@@ -36,7 +36,8 @@ didn't record, reps not typed yet. Sums over unknowns say "at least". No code fi
 - **Changing the day start** between midnight and the old or new start moves "today". What happened in those hours moves
   with it (food, water, weight, a workout with its sets), so nothing vanishes from the screen or sits in the future. A
   planned workout stays. A "day complete" mark follows its food only when none stays behind. Older days never move, and a
-  record without a `day` gets the one it was shown on. Nothing is added or removed, and Undo puts the days back.
+  record without a `day` gets the one it was shown on. Every screen reads a workout's day through `sessionDay`, which
+  keeps the day decided at the time for a start before 06:00. Nothing is added or removed, and Undo puts the days back.
 - **Logging into yesterday** the next morning sets `day` to yesterday and keeps `at` as the real time it was logged.
 - **Corrections recalculate.** Nothing stores a total that could go stale without saying so: day totals are computed from
   the records when asked; anything that is stored (a summary) lists its `builtFrom` and counts as stale when a source

@@ -4,6 +4,8 @@ import type { AnyRecord, FoodLog, Settings, WorkSet } from '../../src/engine/mod
 import type { NewRecord, Op } from '../../src/engine/plan';
 import { changeSetting, readSetting, SETTING_KEYS, undoSetting, type SettingKey } from '../../src/engine/settings';
 import { dayKeyAt, startOfWeek } from '../../src/engine/time';
+import { sessionDay } from '../../src/engine/workout';
+import type { Session } from '../../src/engine/model';
 import { foodByDay } from '../../src/food/totals';
 import { clock, fresh, TZ } from './helpers';
 
@@ -130,6 +132,15 @@ describe('about the person', () => {
   });
 });
 
+describe('Undo after the field has gone', () => {
+  it('says conflict when a restore removed the body facts', async () => {
+    const { e } = await fresh();
+    const r = await set(e, 'heightCm', 181);
+    await put(e, { op: 'update', id: 'settings', set: { body: null } });
+    expect((await undoSetting(e, r.actionId)).status).toBe('conflict');
+  });
+});
+
 describe('units never change what was lifted', () => {
   it('keeps every stored number exactly, there and back', async () => {
     const { e } = await fresh();
@@ -219,13 +230,40 @@ describe('moving the start of the day', () => {
 
   it('does not merge two old planned-meal taps into one', async () => {
     const { e } = await fresh({ c: night() });
-    const tap = (id: string, when: string) => food(id, when, { foodRef: 'window:meal:breakfast', meal: 'breakfast',
+    const tap = (id: string, when: string) => food(id, when, { meal: 'breakfast',
       name: 'meal:breakfast', nutrients: { kcal: 0, protein: 0, carbs: 0, fat: 0 } });
     await put(e, tap('pm1breakfast', '2026-11-02T09:00:00'), tap('pm2breakfast', '2026-11-03T00:40:00'));
     const total = () => Object.values(kcalByDay(e, settings(e)?.dayStartHour ?? 0)).reduce((a, b) => a! + b!, 0);
-    const before = total();
+    expect(total()).toBe(1040); // one breakfast on each of two days
     await set(e, 'dayStartHour', 4);
-    expect(total()).toBe(before);
+    expect(total()).toBe(1040);
+  });
+
+  it('keeps two old planned-meal taps counted once when the day start moves back', async () => {
+    const { e } = await fresh({ c: night() });
+    await set(e, 'dayStartHour', 4);
+    const tap = (id: string, when: string) => food(id, when, { day: '2026-11-02', meal: 'breakfast',
+      name: 'meal:breakfast', nutrients: { kcal: 0, protein: 0, carbs: 0, fat: 0 } });
+    await put(e, tap('pm1breakfast', '2026-11-02T09:00:00'), tap('pm2breakfast', '2026-11-03T00:40:00'));
+    expect(Object.values(kcalByDay(e))).toEqual([520]);
+    await set(e, 'dayStartHour', 0);
+    expect(Object.values(kcalByDay(e))).toEqual([520]);
+  });
+
+  it('never moves an older workout on any screen, and moves tonight’s', async () => {
+    const { e } = await fresh({ c: night() });
+    const w = (id: string, when: string): Op => ({ op: 'create', record: { id, kind: 'session', at: at(when), startedAt: at(when), day: dayKeyAt(at(when), TZ, 0), name: id, state: 'finished', events: [], pausedMs: 0 } as NewRecord });
+    await put(e, w('old', '2026-11-01T02:00:00'), w('tonight', '2026-11-03T00:30:00'));
+    const days = () => ['old', 'tonight'].map((id) => sessionDay(e.get(id) as Session, settings(e)?.dayStartHour ?? 0));
+    await set(e, 'dayStartHour', 4);
+    expect(days()).toEqual(['2026-11-01', '2026-11-02']);
+  });
+
+  it('moves a workout started tonight even when it was made earlier', async () => {
+    const { e } = await fresh({ c: night() });
+    await put(e, { op: 'create', record: { id: 'w', kind: 'session', at: at('2026-11-02T14:00:00'), startedAt: at('2026-11-03T00:30:00'), day: '2026-11-03', name: 'Push', state: 'active', events: [], pausedMs: 0 } as NewRecord });
+    await set(e, 'dayStartHour', 4);
+    expect(e.get('w')!.day).toBe('2026-11-02');
   });
 
   it('can still be undone after one of tonight’s meals was deleted', async () => {

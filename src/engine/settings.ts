@@ -7,7 +7,7 @@ import type { Engine } from './engine';
 import type { AnyRecord, DayNote, FoodLog, Settings, Source } from './model';
 import { plannedMealOf, readPlannedMeal } from './planned-meals';
 import type { NewRecord, Op } from './plan';
-import { dayKeyAt } from './time';
+import { dayKeyAt, MAX_DAY_START } from './time';
 import { parseNum } from './units';
 
 export type TargetKey = keyof Settings['targets'];
@@ -81,8 +81,8 @@ export const SETTINGS = {
   distanceUnit: unit('distance', ['Distance unit', 'Afstandsenhed'], 'km', 'mi'),
   lengthUnit: unit('length', ['Length unit', 'Længdeenhed'], 'cm', 'in'),
   dayStartHour: {
-    label: ['New day starts at', 'Ny dag starter kl.'], values: 'whole hour 0–6', get: (s) => s.dayStartHour,
-    parse: (raw) => { const n = within(0, 6, 1)(raw); return n !== undefined && n === parseNum(raw as string | number) ? n : undefined; },
+    label: ['New day starts at', 'Ny dag starter kl.'], values: `whole hour 0–${MAX_DAY_START}`, get: (s) => s.dayStartHour,
+    parse: (raw) => { const n = within(0, MAX_DAY_START, 1)(raw); return n !== undefined && n === parseNum(raw as string | number) ? n : undefined; },
     patch: (v) => ({ dayStartHour: v }),
   } as SettingSpec,
   weekStart: {
@@ -124,9 +124,11 @@ const DATED = ['food', 'water', 'bodyweight', 'measurement', 'activity', 'dayNot
 function dayMoves(records: AnyRecord[], o: { now: number; tz: string; from: number; to: number }): Op[] {
   const today = dayKeyAt(o.now, o.tz, o.from), next = dayKeyAt(o.now, o.tz, o.to);
   const live = records.filter((r) => !r.deleted && DATED.includes(r.kind));
-  const dayOf = (r: AnyRecord) => r.day ?? dayKeyAt(r.at, r.tz, o.from);
+  // a workout happens when it starts, however long before that it was made
+  const when = (r: AnyRecord) => (r.kind === 'session' ? r.startedAt ?? r.at : r.at);
+  const dayOf = (r: AnyRecord) => r.day ?? dayKeyAt(when(r), r.tz, o.from);
   const tonight = (r: AnyRecord) => today !== next && dayOf(r) === today &&
-    dayKeyAt(r.at, r.tz, o.from) === today && dayKeyAt(r.at, r.tz, o.to) === next;
+    dayKeyAt(when(r), r.tz, o.from) === today && dayKeyAt(when(r), r.tz, o.to) === next;
   const moved = new Set<string>();
   const foods = live.filter((r): r is FoodLog => r.kind === 'food');
   const marker = (f: FoodLog) => { const m = readPlannedMeal(f); return m !== f && plannedMealOf(m.foodRef) ? m.foodRef : undefined; };
@@ -134,8 +136,9 @@ function dayMoves(records: AnyRecord[], o: { now: number; tz: string; from: numb
     if (r.kind === 'dayNote' || r.kind === 'slot' || r.kind === 'set' || !tonight(r)) continue;
     if (r.kind === 'session' && r.state === 'planned') continue;
     if (r.kind === 'bodyweight' && r.dateOnly) continue;
-    // old planned-meal taps count once a day: never move one onto its twin, or a meal would disappear from the totals
-    if (r.kind === 'food' && marker(r) && foods.some((f) => f !== r && dayOf(f) === next && marker(f) === marker(r))) continue;
+    // old planned-meal taps count once a day: never move one onto its twin or away from one, or the totals would change
+    if (r.kind === 'food' && marker(r) && foods.some((f) => f !== r && marker(f) === marker(r) &&
+      (dayOf(f) === next || (dayOf(f) === today && !tonight(f))))) continue;
     moved.add(r.id);
   }
   for (const r of live) if ((r.kind === 'slot' || r.kind === 'set') && moved.has(r.sessionId) && dayOf(r) === today) moved.add(r.id);

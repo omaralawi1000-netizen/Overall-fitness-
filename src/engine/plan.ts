@@ -296,7 +296,7 @@ export function planUndo(action: Action, current: Map<string, Rec | undefined>, 
         const keys = changedKeys(ch, f);
         if (keys) {
           const saved = ch.after[f] as Record<string, unknown>;
-          const actual = cur[f] as Record<string, unknown>;
+          const actual = (cur[f] ?? {}) as Record<string, unknown>;
           for (const key of keys) if (actual[key] !== saved[key]) mine.push({ id: ch.id, field: `${f}.${key}`, expected: saved[key], actual: actual[key] });
         } else if (!deepEqual(cur[f] ?? null, ch.after[f] ?? null)) mine.push({ id: ch.id, field: f, expected: ch.after[f] ?? null, actual: cur[f] ?? null });
       }

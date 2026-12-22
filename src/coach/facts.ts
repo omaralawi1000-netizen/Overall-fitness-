@@ -9,7 +9,8 @@
  * - A trend needs enough data (weight: 6 weigh-ins over at least 14 days). Below that it is left out, with a note.
  * - Odd entries are flagged and kept out of trends, never counted silently.
  */
-import type { AnyRecord, Bodyweight, FoodLog, MemoryCard, Settings } from '../engine/model';
+import { sessionDay } from '../engine/workout';
+import type { AnyRecord, Bodyweight, FoodLog, MemoryCard, Settings, Session } from '../engine/model';
 import { latestWeighIn, recordedWeighIns } from '../engine/bodyweight';
 import { memoryPeriod } from '../engine/derived';
 import { dailyFoods } from '../engine/planned-meals';
@@ -306,9 +307,8 @@ export function buildFacts(records: AnyRecord[], o: { now: number; tz: string })
   // ── training ──
   // a discarded workout is thrown away (unless its discard is undone); a started one belongs to the day it was done, not
   // the day it was planned for (Codex, PR #73)
-  const sessions = (live<AnyRecord>(records, 'session') as (AnyRecord & { name: string; state: string; startedAt?: number })[]).filter((s) => s.state !== 'discarded');
-  const sessionDay = (s: (typeof sessions)[number]) => (s.startedAt !== undefined ? dayKeyAt(s.startedAt, s.tz, dayStart) : dayOf(s, dayStart));
-  const finishedIn = (days: number) => sessions.filter((s) => s.state === 'finished' && diffDays(today, sessionDay(s)) < days && sessionDay(s) <= today).length;
+  const sessions = live<Session>(records, 'session').filter((s) => s.state !== 'discarded');
+  const finishedIn = (days: number) => sessions.filter((s) => s.state === 'finished' && diffDays(today, sessionDay(s, dayStart)) < days && sessionDay(s, dayStart) <= today).length;
   const activities7: Record<string, number> = {};
   for (const a of live<AnyRecord>(records, 'activity') as (AnyRecord & { type: string })[]) {
     const d = dayOf(a, dayStart);
@@ -326,7 +326,7 @@ export function buildFacts(records: AnyRecord[], o: { now: number; tz: string })
       food: todayFood, foodComplete: todayComplete, left,
       ...(water ? { water } : {}),
       ...(todayWeight ? { weighIn: weightFact(todayWeight, 'today.weighIn') } : {}),
-      sessions: sessions.filter((s) => sessionDay(s) === today).map((s) => ({ name: s.name, state: s.state })),
+      sessions: sessions.filter((s) => sessionDay(s, dayStart) === today).map((s) => ({ name: s.name, state: s.state })),
       entries: foods.filter((f) => dayOf(f, dayStart) === today).sort((a, b) => a.at - b.at).map((f) => ({ id: f.id, name: f.name, amount: f.portion.amount, unit: f.portion.unit, ...(f.nutrients.kcal !== undefined ? { kcal: Math.round(f.nutrients.kcal) } : {}), ...(f.nutrients.protein !== undefined ? { protein: Math.round(f.nutrients.protein) } : {}), estimated: f.estimated })),
     },
     food28: { daysLogged: logged.length, daysComplete: done.length, facts: food28 },
