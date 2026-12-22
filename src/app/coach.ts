@@ -92,16 +92,17 @@ function dataLine(at?: number) {
   $('#dataS').textContent = s;
 }
 /** copy old Aven in (one way). Returns what came over, or null when this phone has no old Aven data. */
-async function bringAven(data: unknown = readOldLocal(), o: { auto?: boolean } = {}): Promise<string | null> {
+async function bringAven(data: unknown = readOldLocal(), o: { auto?: boolean; local?: boolean; asOf?: number } = { local: true }): Promise<string | null> {
   if (!data) return null;
   // asked for by the person: what an Undo took back comes in again; the automatic one on open leaves an Undo alone
-  const r = await dryRun(e, mapOld(data, { now: now(), tz: tz() }), { revive: !o.auto });
-  if (r.toAdd && (await runImport(e, r)).status === 'failed') return t('importFailed');
+  const r = await dryRun(e, mapOld(data, { now: now(), tz: tz(), asOf: o.asOf, local: o.local }), { revive: !o.auto });
+  const done = await runImport(e, r);
+  if (done.status === 'failed') return t('importFailed');
   put(K.aven, '1');
   followDataLang();
   void keepWhenUseful(e);
   dataLine(now());
-  return r.toAdd ? t('brought') : t('upToDate');
+  return done.status === 'saved' ? t('brought') : t('upToDate');
 }
 
 // ── drawing ──
@@ -294,7 +295,7 @@ $<HTMLInputElement>('#fileI').addEventListener('change', async (ev) => {
   const r = readOldBackup(await f.text());
   (ev.target as HTMLInputElement).value = '';
   if (!r.ok) { toast(t('fileBad')); return; }
-  toast((await bringAven(r.data)) ?? t('fileBad'));
+  toast((await bringAven(r.data, { asOf: r.asOf })) ?? t('fileBad'));
 });
 $('#fbB').addEventListener('click', async () => {
   const list = chat.summary().ratings;
@@ -329,6 +330,6 @@ Engine.open().then(async (eng) => {
   const visible = chat.visibleMsgs();
   if (visible.length) { visible.forEach((m) => (m.role === 'me' ? drawMe(m, false) : m.role === 'checkIn' || m.role === 'lead' ? drawNote(esc(m.text), m.id) : drawCo(m, false))); toBottom(false); } else welcome();
   // new workouts and food from old Aven come in on every open, once the person said yes
-  if (get<string>(K.aven, '') === '1') void bringAven(undefined, { auto: true }).then(() => dataLine(now()));
+  if (get<string>(K.aven, '') === '1') void bringAven(undefined, { auto: true, local: true }).then(() => dataLine(now()));
   if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('./sw.js').catch(() => {});
 }).catch(() => { drawNote(`<span class="err">${t('openFailed')}</span>`); });
