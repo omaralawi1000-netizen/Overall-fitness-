@@ -80,9 +80,9 @@ rings). The phone only waits for that end time and rings: it writes nothing into
 
 | What happens | What the phone does |
 |---|---|
-| A set is ticked | A countdown with the next set on the lock screen, and an exact alarm at the end |
-| −15 or +15 | The same rest gets a new alarm, then the old one is cancelled |
-| Skip, untick, pause, finish, throw away | The alarm and the countdown go; nothing rings. Undo and Resume bring back what is left |
+| A set with a rest after it is ticked | A countdown with the next set on the lock screen, and an exact alarm at the end |
+| −15 or +15 | The same rest gets a new alarm, then the old one is cancelled. −15 with less than that left ends it: the tone |
+| Skip, unticking the set that started it, pause, finish, throw away | The alarm and the countdown go; nothing rings. Undo and Resume bring back what is left |
 | The next set is ticked early | Its rest replaces the one running |
 | Rest over, phone locked or another app open | "Rest over" with the next set, a tone and a long buzz. It counts up, goes when he is back in Aven, and after three minutes by itself |
 | Rest over with Aven open in front of him | The tone only; the screen already says Go and taps his finger |
@@ -102,7 +102,7 @@ rings). The phone only waits for that end time and rings: it writes nothing into
   core's own job (`docs/native-app.md`, Stage 0) and comes when the workout itself moves onto the core.
 - **The alarm icon** shows in the status bar during a rest, because it is a real alarm clock: the one kind that came on
   time on both his phones (`docs/native-app.md`, "The evening slot"). So the phone's "next alarm" is Aven's during a
-  rest; a home screen that shows his next alarm must leave Aven's own out (tapping it opens Aven).
+  rest, unless his own comes sooner; a home screen that shows his next alarm must leave Aven's own out (tapping it opens Aven).
 - A change the phone could not save rings by what the screen showed, not by what the save took back. Android 9 and older
   get no alert.
 - What is tested and what still needs the phone: `docs/native-app.md`, "Rest alerts in the real workout".

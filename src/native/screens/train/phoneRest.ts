@@ -48,13 +48,14 @@ export function restTeller(send: (rest: PhoneRest | null) => Promise<void>, fail
   const go = async () => {
     if (busy) return;
     busy = true;
-    for (let tries = 1; known !== JSON.stringify(want); tries++) {
+    let failing: string | undefined; // what could not be sent just now: tried once more, then left
+    while (known !== JSON.stringify(want)) {
       const now = known = JSON.stringify(want);
       try { await send(want); } catch (e) {
         known = undefined;
         failed(e);
-        if (now !== JSON.stringify(want)) tries = 0; // something newer to say: it gets its own two tries
-        else if (tries === 2) break;
+        if (failing === now && now === JSON.stringify(want)) break;
+        failing = now;
       }
     }
     busy = false;

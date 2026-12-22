@@ -44,7 +44,9 @@ object RestRules {
       val fresh = JSONObject(asked.toString()).put("phase", saved.optString("phase")) // the next set's words may have changed
       return due(fresh, now, LATE_MS)
     }
-    // a rest that is already over when the app first tells of it was seen on the screen: never a late surprise
+    // the rest that is running, moved: −15 may end it, or its new end may pass on the way here
+    if (saved != null && running(saved) && saved.getString("id") == asked.getString("id")) return due(phase(asked, "running"), now, LATE_MS)
+    // any other rest already over when the app first tells of it was seen on the screen: never a late surprise
     return if (asked.getLong("endsAt") > now) Step(phase(asked, "running"), Act.WAIT) else Step(phase(asked, "over"), Act.QUIET)
   }
 

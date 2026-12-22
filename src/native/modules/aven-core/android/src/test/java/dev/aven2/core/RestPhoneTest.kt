@@ -134,6 +134,21 @@ class RestPhoneTest {
     inAven(true); follow(rest); assertNull(over())
   }
 
+  @Test fun `the next rest takes the last alert away, locked or not`() {
+    ring()
+    follow(rest(60_000, "b"))
+    assertNull(over())
+  }
+
+  @Test fun `just this alert switched off, nothing sounds or buzzes`() {
+    Surfaces.restChannels(app)
+    notifications.getNotificationChannel(Surfaces.CH_ALERT_ALARM).importance = NotificationManager.IMPORTANCE_NONE
+    app.getSystemService(AudioManager::class.java).ringerMode = AudioManager.RINGER_MODE_SILENT
+    ring()
+    assertNull(over())
+    assertFalse(shadowOf(vibrator).isVibrating)
+  }
+
   @Test fun `after a restart the alarm is set again`() {
     follow(rest(120_000))
     Alarms.cancel(app, RestRules.ticket(saved()))

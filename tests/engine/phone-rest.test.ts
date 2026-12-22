@@ -136,6 +136,15 @@ describe('telling the phone', () => {
     expect(calls).toBe(3);
   });
 
+  it('a skip after a good send still gets its second try, and then it stops', async () => {
+    const sent: (number | null)[] = [];
+    let ok = () => {};
+    const t = restTeller((r) => { sent.push(r?.endsAt ?? null); return r ? new Promise<void>((y) => { ok = y; }) : Promise.reject(new Error('gone')); }, () => {});
+    t.tell(rest(1)); t.tell(rest(2)); ok(); await settle();
+    t.tell(null); ok(); await settle();
+    expect(sent).toEqual([1, 2, null, null]);
+  });
+
   it('a skip while a failing send is retried still gets out', async () => {
     const sent: (number | null)[] = [];
     let fail = () => {};

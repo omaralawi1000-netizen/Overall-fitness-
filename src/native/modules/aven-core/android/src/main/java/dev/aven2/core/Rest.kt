@@ -40,9 +40,12 @@ object Rest {
   /** The app: this rest is running now (null: none). Safe to say twice. */
   @Synchronized
   fun follow(context: Context, asked: JSONObject?) {
-    val step = RestRules.follow(saved(context), asked, now())
-    // he is back in Aven and sees for himself that it is over (a look at the lock screen is not that)
-    if (step.act != RestRules.Act.RING && inFront(context)) manager(context).cancel(OVER)
+    val saved = saved(context)
+    val another = saved == null || asked == null || RestRules.ticket(saved) != RestRules.ticket(asked)
+    // the last alert goes when another rest (or none) runs, or when he is back in Aven and sees for himself that this one
+    // is over (a look at the lock screen is not that)
+    if (another || inFront(context)) manager(context).cancel(OVER)
+    val step = RestRules.follow(saved, asked, now())
     take(context, step, "app")
   }
 
@@ -85,10 +88,14 @@ object Rest {
    * phone on vibrate and over music, which dips for it, plus a buzz.
    */
   private fun ring(context: Context, rest: JSONObject) {
-    if (inFront(context)) { Core.log(context, "rest over: in Aven, tone only"); tone(context); return }
     Surfaces.restChannels(context)
-    manager(context).notify(OVER, overNotification(context, rest))
     val allowed = manager(context).areNotificationsEnabled()
+    if (allowed && manager(context).getNotificationChannel(Surfaces.CH_ALERT_ALARM)?.importance == NotificationManager.IMPORTANCE_NONE) {
+      Core.log(context, "rest over: he switched just this alert off") // his choice in the phone's settings: no tone, no buzz
+      return
+    }
+    if (inFront(context)) { Core.log(context, "rest over: in Aven, tone only"); tone(context.applicationContext); return }
+    manager(context).notify(OVER, overNotification(context, rest))
     val silent = context.getSystemService(AudioManager::class.java).ringerMode == AudioManager.RINGER_MODE_SILENT
     // the two cases where Android leaves out a notification's buzz
     if (!allowed || silent) buzz(context)
@@ -156,6 +163,6 @@ object Rest {
   private fun overNotification(context: Context, rest: JSONObject): Notification = base(context, Surfaces.CH_ALERT_ALARM, rest, "over")
     .setCategory(Notification.CATEGORY_ALARM)
     .setAutoCancel(true)
-    .setTimeoutAfter((rest.getLong("endsAt") + RestRules.OVER_MS - now()).coerceAtLeast(5_000))
+    .setTimeoutAfter((rest.getLong("endsAt") + RestRules.OVER_MS - now()).coerceAtLeast(1))
     .build()
 }
