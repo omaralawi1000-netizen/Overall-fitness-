@@ -23,6 +23,8 @@ Code: `src/engine/week.ts` (the week), `week-words.ts` (what a change will do, a
   changes what earlier weeks had (`earlier` on the plan), and a routine deleted later is still in the weeks that had it.
 - One done within three days of its day, or later that week (Monday's Pull on Tuesday), is not asked about. Each workout
   answers for one planned day; `caughtUp` says which.
+- One done before something else was added or moved to that same day (Push in the morning, Legs added for the afternoon)
+  doesn't settle the new one: it stays logged, and the new one is still to do (`apart` on the plan).
 - A walk is listed and leaves a rest day a rest day.
 
 ## Moving, once or every week
@@ -33,7 +35,7 @@ Code: `src/engine/week.ts` (the week), `week-words.ts` (what a change will do, a
   Tuesday to Wednesday puts Pull on Tuesday).
 - **Every week** counts from this week when the session and its new day are still ahead. Monday's Pull that passed unlogged,
   moved to Thursdays from that Monday itself, is on this Thursday too: that is what was asked, and it is not asked about
-  as Monday's any more. Otherwise (done already, the new day over or in a break, something put there by hand) this week
+  as Monday's any more. Otherwise (done already, also when it was done sooner that week, the new day over or in a break, something put there by hand) this week
   stays as it is and `startsOn` says from when, so nothing is planned twice or lost. A sport and a workout that trade days
   start in the same week.
 - Later weeks that were changed by hand keep their change: moved stays moved, skipped stays skipped, and a day's own copy
