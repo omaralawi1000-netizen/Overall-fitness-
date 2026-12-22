@@ -147,7 +147,8 @@ export function checkInReport(text: string, question: string, justAsked = false)
 }
 
 /** "no wait, Sunday", "nej, søndag", "actually make it 1,800": a correction of the change just made asks for the same kind
- * of change again, so it counts only right after that action was done (Codex, PR #82) */
+ * of change again, so it counts only right after that action was done (Codex, PR #82). A move made on the phone itself
+ * (`move_planned`) is corrected with the Coach's own `move_session`. */
 const CORRECTION = words('no|nope|wait|actually|instead|rather|nej|vent|faktisk|hellere|i stedet');
 /** logging and fixing an entry are the same kind of change: "no, 2" then "no, 3" corrects the correction */
 const SAME_KIND: Partial<Record<Proposal['name'], Proposal['name'][]>> = {

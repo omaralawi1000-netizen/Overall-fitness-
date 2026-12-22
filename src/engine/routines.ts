@@ -5,7 +5,7 @@
 import { CATALOG_BY_ID } from './data/exercises';
 import type { AnyRecord, LogType, Routine, RoutineItem, Session, WorkSet } from './model';
 import type { NewRecord, Op } from './plan';
-import { countable, exerciseInfo, performances } from './training';
+import { countable, exerciseInfo, performances, SETS } from './training';
 import { newId } from './util';
 import { baseId, Draft, type Edit, type Refused } from './week';
 import { setsOf } from './workout';
@@ -216,7 +216,7 @@ export function weekdaysOf(records: AnyRecord[], id: string): number[] {
 /** About how long it takes, in minutes: a minute a set (or its set time), the rests between, a minute to change equipment. An older routine may lack a number. */
 export function minutesOf(r: Pick<Routine, 'items'>): number {
   let sec = 0;
-  r.items.forEach((i, k) => { const sets = (i.warmupSets ?? 0) + Math.max(1, i.workingSets ?? 1); sec += (k ? 60 : 0) + sets * (i.targetDurationSec ?? 60) + (sets - (k === r.items.length - 1 ? 1 : 0)) * (i.restSec ?? 90); });
+  r.items.forEach((i, k) => { const sets = (i.warmupSets ?? 0) + Math.max(1, i.workingSets ?? SETS); sec += (k ? 60 : 0) + sets * (i.targetDurationSec ?? 60) + (sets - (k === r.items.length - 1 ? 1 : 0)) * (i.restSec ?? 90); });
   return Math.round(sec / 60);
 }
 
@@ -251,7 +251,10 @@ export function workoutChanges(records: AnyRecord[], sessionId: string): { routi
   const cut = new Set(records.filter((x): x is WorkSet => x.kind === 'set' && x.sessionId === sessionId && !x.deleted && !!x.trimmed).map((x) => x.slotId));
   const hidden = new Set(records.flatMap((x) => (x.kind === 'slot' && !x.deleted && cut.has(x.id) && !slots.some((g) => g.slot.id === x.id) ? [x.exerciseId] : [])));
   const left = [...plan.items];
-  for (const g of slots) { const k = left.findIndex((i) => i.exerciseId === g.slot.exerciseId); if (k >= 0) g.item = left.splice(k, 1)[0]; }
+  /** The slots a workout starts with are numbered as its routine (`startSession`). */
+  const from = (g: (typeof slots)[number]) => left.findIndex((i) => g.slot.id === `${s.id}.x${plan.items.indexOf(i)}`);
+  for (const g of slots) { const k = from(g); if (k >= 0 && left[k].exerciseId === g.slot.exerciseId) g.item = left.splice(k, 1)[0]; }
+  for (const g of slots) if (!g.item) { const k = left.findIndex((i) => i.exerciseId === g.slot.exerciseId); if (k >= 0) g.item = left.splice(k, 1)[0]; }
   const changes: WorkoutChange[] = [];
   const muscle = (id: string) => exerciseInfo(id, records).muscles[0];
   // out and in for the same muscle is a swap
@@ -259,9 +262,9 @@ export function workoutChanges(records: AnyRecord[], sessionId: string): { routi
     const k = left.findIndex((i) => !hidden.has(i.exerciseId) && muscle(i.exerciseId) !== undefined && muscle(i.exerciseId) === muscle(g.slot.exerciseId));
     if (k >= 0) g.item = left.splice(k, 1)[0];
   }
-  // so is one swapped in its place for another muscle: the slots a workout starts with are numbered as its routine (`startSession`)
+  // so is one swapped in its place for another muscle
   for (const g of slots) if (!g.item) {
-    const k = left.findIndex((i) => g.slot.id === `${s.id}.x${plan.items.indexOf(i)}`);
+    const k = from(g);
     if (k >= 0) g.item = left.splice(k, 1)[0];
   }
   for (const g of slots) {
@@ -282,13 +285,18 @@ export function workoutChanges(records: AnyRecord[], sessionId: string): { routi
     // another exercise, or one more, for that day only: its numbers say nothing about the routine's
     if (!mine || (mine !== asked && mine.exerciseId !== asked.exerciseId)) continue;
     const diff = (what: 'sets' | 'warm-ups' | 'rest', field: 'workingSets' | 'warmupSets' | 'restSec', usually: number | undefined, now: number | undefined) => { const was = mine[field] ?? usually; if (now !== undefined && was !== undefined && now !== was && now !== (asked[field] ?? usually)) changes.push({ what, exerciseId: g.slot.exerciseId, was, now, edits: [{ do: 'set', itemId: g.item!.id, to: { [field]: now } }] }); };
-    if (g.work > 0) diff('sets', 'workingSets', 3, g.work);
+    if (g.work > 0) diff('sets', 'workingSets', SETS, g.work);
     diff('warm-ups', 'warmupSets', 0, g.warm);
     diff('rest', 'restSec', undefined, g.slot.restSec);
   }
   const did = slots.flatMap((g) => (g.item && usual.has(g.item.id) ? [g.item.id] : []));
   const was = plan.items.filter((i) => did.includes(i.id)).map((i) => i.id);
-  if (did.join() !== was.join()) changes.push({ what: 'order', edits: did.map((itemId, to) => ({ do: 'move', itemId, to })) });
+  if (did.join() !== was.join()) {
+    // the places these had in the routine, in the new order; what wasn't there that day keeps its own
+    const out = new Set(left.flatMap((i) => (hidden.has(i.exerciseId) ? [] : [i.id]))), next = [...did];
+    const order = r.items.filter((i) => !out.has(i.id)).map((i) => (did.includes(i.id) ? next.shift()! : i.id));
+    changes.push({ what: 'order', edits: order.map((itemId, to) => ({ do: 'move', itemId, to })) });
+  }
   // last, each into its place among the others
   return { routineId: r.id, changes: [...changes, ...added] };
 }
@@ -332,8 +340,8 @@ export function shorten(r: Pick<Routine, 'items'>, minutes: number): Shorter {
   // nothing big in it: the first one is the one to keep
   const big = groups.some((g) => g.some(isBig)) ? groups.filter((g) => g.some(isBig)) : groups.slice(0, 1);
   const steps = [big, groups.filter((g) => !big.includes(g))].flatMap((part) => [
-    ...part.map((g) => g.map((i) => [i.id, Math.min(2, Math.max(1, i.workingSets ?? 1))] as const)),
-    ...part.flatMap((g) => Array.from({ length: Math.max(0, Math.max(...g.map((i) => i.workingSets ?? 1)) - 2) }, (_, n) => g.filter((i) => i.workingSets >= n + 3).map((i) => [i.id, n + 3] as const))),
+    ...part.map((g) => g.map((i) => [i.id, Math.min(2, Math.max(1, i.workingSets ?? SETS))] as const)),
+    ...part.flatMap((g) => Array.from({ length: Math.max(0, Math.max(...g.map((i) => i.workingSets ?? SETS)) - 2) }, (_, n) => g.filter((i) => (i.workingSets ?? SETS) >= n + 3).map((i) => [i.id, n + 3] as const))),
   ]);
   const cut = (sets: Map<string, number>) => r.items.flatMap((i) => (sets.has(i.id) ? [{ ...i, workingSets: sets.get(i.id)! }] : []));
   let sets = new Map<string, number>();
@@ -345,7 +353,7 @@ export function shorten(r: Pick<Routine, 'items'>, minutes: number): Shorter {
   const items = cut(sets), out = r.items.filter((i) => !sets.has(i.id));
   return { items, out, minutes: minutesOf({ items }), edits: [
     ...out.map((i): RoutineEdit => ({ do: 'remove', itemId: i.id })),
-    ...items.flatMap((i): RoutineEdit[] => (i.workingSets < r.items.find((x) => x.id === i.id)!.workingSets ? [{ do: 'set', itemId: i.id, to: { workingSets: i.workingSets } }] : [])),
+    ...items.flatMap((i): RoutineEdit[] => (i.workingSets < (r.items.find((x) => x.id === i.id)!.workingSets ?? SETS) ? [{ do: 'set', itemId: i.id, to: { workingSets: i.workingSets } }] : [])),
   ] };
 }
 

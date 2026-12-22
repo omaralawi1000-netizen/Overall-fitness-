@@ -4,12 +4,12 @@
  * rules every function here follows; docs/engine/LOGGING.md has them in plain words.
  */
 import { change, changed, dayBegan, dayOfRecord, dayStartOf, find, no, restart, settingsIn, whenIn, within, words, type LogCtx, type Logged, type Once, type Refused, type WhenFix } from './log';
-import type { Activity, ActivityType, AnyRecord, Plan } from './model';
+import type { Activity, ActivityType, AnyRecord } from './model';
 import { readSport } from './parse/sport';
 import type { NewRecord, Op } from './plan';
-import { weekdayOf } from './time';
 import { displayToM, fmtNum, mToDisplay, type DistanceUnit } from './units';
 import { newId } from './util';
+import { dayPlan, occurrenceId } from './week';
 import { fits, type Clock, type When } from './when';
 
 export const ACTIVITY_NAMES: Record<ActivityType, { en: string; da: string }> = {
@@ -164,22 +164,20 @@ export interface Practice {
   /** the last one, to offer as a starting point on the sheet. Never saved unless the person keeps it. */
   last?: Pick<Activity, 'durationSec' | 'rounds' | 'intensity'>;
 }
-/** The sports planned for a day, and which of them are logged. */
+/** The sports planned for a day, moved, extra and skipped ones too, and which of them are logged. */
 export function plannedPractices(records: AnyRecord[], day: string): Practice[] {
   const dayStart = settingsIn(records)?.dayStartHour ?? 0;
-  const plan = records.find((r): r is Plan => r.kind === 'plan' && !r.deleted);
   const all = records.filter((r): r is Activity => r.kind === 'activity' && !r.deleted);
-  return (plan?.activities[weekdayOf(day)] ?? []).map((type) => {
-    const mine = all.filter((a) => a.type === type);
-    const logged = mine.find((a) => dayOfRecord(a, dayStart) === day);
-    const last = mine.filter((a) => dayOfRecord(a, dayStart) < day).sort((a, b) => (b.startAt ?? b.at) - (a.startAt ?? a.at))[0];
-    return { id: `activity:${day}:${type}`, type, day, ...(logged ? { loggedId: logged.id } : {}),
+  return dayPlan(records, day, day).items.filter((i) => i.sport && i.state !== 'off').map((i) => {
+    const type = i.sport!;
+    const last = all.filter((a) => a.type === type && dayOfRecord(a, dayStart) < day).sort((a, b) => (b.startAt ?? b.at) - (a.startAt ?? a.at))[0];
+    return { id: occurrenceId(i), type, day, ...(i.by ? { loggedId: i.by } : {}),
       ...(last ? { last: { durationSec: last.durationSec, rounds: last.rounds, intensity: last.intensity } } : {}) };
   });
 }
 /** Log the practice the home shows. The sport and the day come from its id, so one tap is enough; the rest is optional. */
 export function logPractice(c: LogCtx, practiceId: string, o: ActivityDetails & { start?: Clock } & Once = {}): Logged {
-  const m = /^activity:(\d{4}-\d{2}-\d{2}):([a-z]+)$/.exec(practiceId);
+  const m = /^activity:(\d{4}-\d{2}-\d{2}):([a-z]+)(?::.+)?$/.exec(practiceId);
   if (!m || !Object.hasOwn(ACTIVITY_NAMES, m[2])) return no('missing');
   const { start, ...rest } = o;
   return logActivity(c, { ...rest, type: m[2] as ActivityType, when: { day: m[1], ...(start ? { start } : {}) } });
