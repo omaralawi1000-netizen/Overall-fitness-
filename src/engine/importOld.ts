@@ -473,7 +473,8 @@ function sameActivities(stored: AnyRecord[], undos: ReadonlySet<string>, incomin
     const hc = !a.hcId && t ? (all.get(t) as Activity | undefined)?.hcId : undefined;
     const r = (t && t !== a.id) || hc ? { ...a, id: t ?? a.id, ...(hc ? { hcId: hc } : {}) } : a;
     if (!out.has(r.id)) out.set(r.id, r);
-    if (r.id === a.id) own.add(r.id);
+    // a new id for the same Health Connect activity is still that activity
+    if (r.id === a.id || (a.hcId && (all.get(r.id) as Activity | undefined)?.hcId === a.hcId)) own.add(r.id);
   }
   for (const id of holder.keys()) claimed.add(id);
   return { records: [...incoming.filter((r) => r.kind !== 'activity'), ...out.values()], claimed, own };

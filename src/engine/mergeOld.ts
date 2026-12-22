@@ -94,8 +94,10 @@ const alike = (a: unknown, b: unknown) => deepEqual(a ?? null, b ?? null);
 /** `cur` without what one action made of it. Later changes to other fields stay. */
 function takeBack(id: string, cur: Fields | undefined, [was, is]: [Fields | undefined, Fields | undefined]): Fields | undefined {
   if (alike(cur, is)) return was;
-  if (!cur || !was || !is) return cur;
-  const c = units(id, cur), w = units(id, was), i = units(id, is);
+  // the settings were here before old Aven said anything about them
+  const from = was ?? (id === 'settings' ? { ...defaultSettings() } as Fields : undefined);
+  if (!cur || !from || !is) return cur;
+  const c = units(id, cur), w = units(id, from), i = units(id, is);
   for (const k of new Set([...Object.keys(w), ...Object.keys(i)])) if (!alike(w[k], i[k]) && alike(c[k], i[k])) c[k] = w[k];
   return joined(id, c);
 }

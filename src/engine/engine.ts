@@ -396,7 +396,8 @@ export class Engine {
         let hold: Set<string> | undefined;
         if (first && /^(import|restore)\./.test(first.type)) {
           const [all, log] = await Promise.all([t.getAll('records') as Promise<Rec[]>, t.getAll('actions') as Promise<Action[]>]);
-          const since = new Set(log.filter((a) => (a.seq ?? -1) > (action.seq ?? -1)).flatMap((a) => a.changes.map((ch) => ch.id)));
+          const since = new Map<string, Set<string>>();
+          for (const a of log) if ((a.seq ?? -1) > (action.seq ?? -1)) for (const ch of a.changes) since.set(ch.id, new Set([...(since.get(ch.id) ?? []), ...Object.keys(ch.after)]));
           hold = heldBack(action, new Map(all.map((r) => [r.id, r])) as Map<string, never>, ctx, since);
         }
         const planned = planUndo(action, cur as Map<string, never>, ctx, skip, hold);

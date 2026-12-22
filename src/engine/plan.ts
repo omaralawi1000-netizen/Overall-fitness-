@@ -344,9 +344,9 @@ export function planUndo(action: Action, current: Map<string, Rec | undefined>, 
 /**
  * What undoing an import or a restore may not take away, because something that stays needs it: the exercise of a workout
  * or routine made since, a routine on the plan or in a workout still to do, and all of a workout it brought as soon as
- * any part of it stays. `since`: the records something later touched.
+ * any part of it stays. `since`: the records something later touched, and what in them.
  */
-export function heldBack(action: Action, records: Map<string, Rec>, ctx: Ctx, since: ReadonlySet<string>): Set<string> {
+export function heldBack(action: Action, records: Map<string, Rec>, ctx: Ctx, since: ReadonlyMap<string, ReadonlySet<string>>): Set<string> {
   const hold = new Set<string>();
   const touched = new Map(action.changes.map((c) => [c.id, records.get(c.id)]));
   // sets done under an exercise that this action put in another's place belong to it
@@ -355,6 +355,8 @@ export function heldBack(action: Action, records: Map<string, Rec>, ctx: Ctx, si
   // nor does a set they changed since go back under another exercise
   const exercise = (id: unknown) => records.get(id as string)?.exerciseId;
   for (const c of action.changes) if (c.kind === 'set' && c.before?.slotId && c.after.slotId && since.has(c.id) && exercise(c.before.slotId) !== exercise(c.after.slotId)) hold.add(c.id);
+  // or come back under a slot they gave another exercise
+  for (const c of action.changes) if (c.kind === 'set' && c.before && !c.before.deleted && c.after.deleted && since.get(records.get(c.id)?.slotId as string)?.has('exerciseId')) hold.add(c.id);
   // nor may a workout go back to another day without a set added to it since
   for (const c of action.changes) if (c.kind === 'session' && c.before?.day && c.after.day && sets.some((r) => r.sessionId === c.id && !touched.has(r.id))) {
     for (const x of action.changes) if (x.id === c.id || records.get(x.id)?.sessionId === c.id) hold.add(x.id);

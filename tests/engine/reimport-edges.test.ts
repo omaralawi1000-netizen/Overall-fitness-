@@ -1317,6 +1317,98 @@ describe('two phones side by side (the third outside review)', () => {
     expect(new Set(b.allRecords().filter((x) => x.id === SES || ((x.kind === 'slot' || x.kind === 'set') && x.sessionId === SES)).map((x) => x.day)).size).toBe(1);
   });
 
+  it('two changes to the same food, one on each phone, both stay', async () => {
+    for (const first of ['a', 'b'] as const) {
+      const { a, b, tick, merge } = await pair();
+      const portion = (e: Engine) => edit(e, 'old:food:e1', { grams: 250, nutrients: { kcal: 158, protein: 27.5 } }), note = (e: Engine) => edit(e, 'old:food:e1', { note: 'with berries' });
+      await (first === 'a' ? note(a) : portion(b)); tick(); await (first === 'a' ? portion(b) : note(a));
+      const { p } = await merge();
+      expect(b.get('old:food:e1')).toMatchObject({ grams: 250, nutrients: { kcal: 158 }, note: 'with berries' });
+      expect(p.writes).toBe(1);
+      await restore(a, await asFile(b), 'merge');
+      expect(a.get('old:food:e1')).toMatchObject({ grams: 250, nutrients: { kcal: 158 }, note: 'with berries' });
+      expect((await merge()).r.status).toBe('noop');
+    }
+  });
+
+  it('a watch activity with a new id in old Aven still gets corrected', async () => {
+    const run = (id: string, more: Any = {}) => old((d) => { d.activities.push({ id, date: '2026-10-31', kind: 'run', durationSec: 1200, at: Date.parse('2026-10-31T07:00:00+01:00'), source: 'watch', hcId: 'hc-run', ...more }); });
+    const { e } = await eng();
+    await bring(e, run('ra')); await bring(e, run('rb'), DAY2);
+    await bring(e, run('rb', { durationSec: 1500 }), DAY3);
+    expect(e.all('activity').filter((x) => x.hcId === 'hc-run').map((x) => x.durationSec)).toEqual([1500]);
+  });
+
+  it('undoing a restore on one phone deletes nothing on the other', async () => {
+    const a = await eng(), b = await eng();
+    await a.e.commit({ type: 'x', label: 'x', ops: [water('w', 300)] });
+    a.c.tick(60_000); b.c.tick(120_000);
+    const r = await restore(b.e, await asFile(a.e), 'merge');
+    await edit(a.e, 'w', { ml: 400 });
+    b.c.tick(60_000); await undoBringIn(b.e, r.action!.id);
+    expect(b.e.get('w')!.deleted).toBeTruthy();
+    a.c.tick(600_000); await restore(a.e, await asFile(b.e), 'merge');
+    expect(a.e.get('w')).toMatchObject({ ml: 400 }); expect(a.e.get('w')!.deleted).toBeUndefined();
+  });
+
+  it('a routine from the other phone brings its own exercise back', async () => {
+    const { a, b, merge } = await pair(old((d) => { d.sessions[0].exercises.pop(); d.routines[0].items.pop(); }));
+    await drop(b, 'old:exercise:custom-1');
+    const { id: _i, ...like } = structuredClone(push(a)) as Any;
+    await make(a, { kind: 'routine', id: 'neck', name: 'Neck day', items: [{ ...like.items[0], id: 'n1', exerciseId: 'old:exercise:custom-1' }] });
+    const { p } = await merge();
+    expect(b.get('neck')).toBeTruthy(); expect(b.get('old:exercise:custom-1')!.deleted).toBeUndefined();
+    expect(p.back.map((r) => r.id)).toEqual(['old:exercise:custom-1']);
+  });
+
+  it('an exercise corrected in a workout made in this app isn\'t undone by a set from the other phone', async () => {
+    const a = await eng(), b = await eng();
+    const at = Date.parse('2026-11-01T17:00:00+01:00'), day = '2026-11-01';
+    await make(a.e, { kind: 'session', id: 'n', name: 'Push', state: 'finished', events: [], startedAt: at, endedAt: at + 1, pausedMs: 0, day }, { kind: 'slot', id: 'n1', sessionId: 'n', exerciseId: 'bench-press', order: 0, day }, mySet({ id: 'n2', sessionId: 'n', slotId: 'n1', day }));
+    await restore(b.e, await asFile(a.e), 'merge');
+    b.c.tick(60_000); await edit(b.e, 'n1', { exerciseId: 'incline-bench-press' });
+    await make(a.e, mySet({ id: 'n3', sessionId: 'n', slotId: 'n1', day }));
+    await restore(b.e, await asFile(a.e), 'merge');
+    expect(b.e.get<'slot'>('n1')!.exerciseId).toBe('incline-bench-press'); expect(b.e.get('n3')).toBeUndefined();
+    // the other way round the correction comes along, with the set
+    a.c.tick(120_000); await restore(a.e, await asFile(b.e), 'merge');
+    expect(a.e.get<'slot'>('n1')!.exerciseId).toBe('bench-press'); // his later set stands under it there
+  });
+
+  it('an Undo doesn\'t bring a set back under another exercise', async () => {
+    const { b } = await pair();
+    const { r } = await bring(b, old((d) => { d.sessions[0].exercises[0].sets = []; }), DAY2);
+    expect(b.get('old:set:ses1:s2')!.deleted).toBeTruthy(); expect(b.get(BENCH)!.deleted).toBeUndefined();
+    await edit(b, BENCH, { exerciseId: 'barbell-curl' });
+    await undoBringIn(b, r.action!.id);
+    expect(b.get('old:set:ses1:s2')!.deleted).toBeTruthy();
+  });
+
+  it('after an Undo of the first import, importing again brings those settings back', async () => {
+    const { e } = await eng();
+    await changeSetting(e, 'name', 'Jon');
+    const { r } = await bring(e, old((d) => { delete d.settings.goals.protein; }));
+    await bring(e, old(), DAY2);
+    await undoBringIn(e, r.action!.id);
+    expect(settings(e).targets.kcal).toBeUndefined();
+    await bring(e, old(), DAY2);
+    expect(settings(e)).toMatchObject({ name: 'Jon', dayStartHour: 4, targets: { kcal: 2600, protein: 170 } });
+  });
+
+  it('a workout past midnight stays in one piece when the new day start comes from the other phone', async () => {
+    const now = Date.parse('2026-11-02T00:30:00+01:00');
+    const a = await eng({ c: clock(now) }), b = await eng({ c: clock(now) });
+    await changeSetting(a.e, 'name', 'Jon'); await changeSetting(b.e, 'name', 'Jon');
+    await make(a.e, { kind: 'session', id: 'n', name: 'Push', state: 'finished', events: [], startedAt: a.c.now(), endedAt: a.c.now() + 1, pausedMs: 0, day: '2026-11-02' }, { kind: 'slot', id: 'n1', sessionId: 'n', exerciseId: 'bench-press', order: 0, day: '2026-11-02' });
+    await restore(b.e, await asFile(a.e), 'merge');
+    a.c.tick(600_000); await changeSetting(a.e, 'dayStartHour', 4);
+    await make(a.e, mySet({ sessionId: 'n', slotId: 'n1', day: a.e.get('n')!.day }));
+    b.c.tick(1_200_000); await edit(b.e, 'n', { name: 'Push hard' });
+    expect(a.e.get('n')!.day).toBe('2026-11-01');
+    await restore(b.e, await asFile(a.e), 'merge');
+    expect(['n', 'n1', 'mine'].map((id) => b.e.get(id)!.day)).toEqual(['2026-11-01', '2026-11-01', '2026-11-01']);
+  });
+
   it('at random: whatever both phones and old Aven did, nothing hangs loose, the preview is right, and twice is once', { timeout: 60_000 }, async () => {
     const X2 = 'old:slot:ses1:x2', SETS = ['old:set:ses1:s1', 'old:set:ses1:s2', 'old:set:ses1:s4'], R = 'old:routine:r1';
     const there: ((d: Any) => void)[] = [

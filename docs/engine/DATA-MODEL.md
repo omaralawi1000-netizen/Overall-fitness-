@@ -259,7 +259,7 @@ everyday step reads are counted and must not grow with history.
   The checksum is SHA-256 over the content, so a damaged or cut-off file is caught before anything is touched. Records
   and actions are read in one transaction, so a save landing meanwhile is either wholly in the file or not at all.
 - **Restore** reads the file and shows a preview first ("found 214 workouts, 1,302 foods; 12 newer than on this phone"),
-  then offers **merge** (same id: what a person changed beats what an import only copied, however late that import was; of two copies the later read of old Aven counts; otherwise the newer `updatedAt` wins; listed; something deleted on the phone stays deleted) or
+  then offers **merge** (same id: what a person changed beats what an import only copied, however late that import was; where both phones changed something since the same import, both changes stay unless they touch the same thing; of two copies the later read of old Aven counts; otherwise the newer `updatedAt` wins; listed; something deleted on the phone stays deleted) or
   **replace** (the phone becomes the backup). Either one is a single action with Undo, after a last-known-good copy. A
   damaged file, a wrong file or a half-finished restore changes nothing.
 - **Settings and the week in a merge** (22 Dec 2026). A new phone makes both records at once, so by date alone its empty ones
@@ -268,6 +268,8 @@ everyday step reads are counted and must not grow with history.
   names what comes in and what was kept.
 - A restore also carries along what old Aven last said (`Action.old`, `saved`) and which settings were picked by hand (`picked`) and when each last changed (`dated`), so importing from old Aven on the new phone
   still knows which changes are the person's own.
+- **Known limit of a merge**: a record made in this app (not by an import) and changed on both phones is taken whole from the phone that
+  changed it last, so the other phone's change to that same record is lost. Two phones side by side are for testing; one phone is the owner.
 
 ## 8. Import from old Aven
 - **Sources**: old Aven's backup file, or the one-tap copy, which reads old Aven's saved data (`aven.v1`) on the same site.
