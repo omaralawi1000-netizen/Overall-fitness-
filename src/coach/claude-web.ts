@@ -208,10 +208,13 @@ export function claudeAsk(key: () => string, o: { lang: () => 'en' | 'da'; fetch
       usd += usage ? costOf(model, { input_tokens: 0, output_tokens: 0, ...usage }) : 0;
       if (stop !== 'tool_use' || !(look || search)) { final = blocks; break; }
       const results: Json[] = [];
+      let served = false;
       const uses = blocks.filter((x) => x.type === 'tool_use');
       for (const b of uses) {
-        const content = look && b.name === look.tool.name && mayLook() ? look.run(b.input)
-          : search && b.name === 'search' && maySearch() ? await search.run(String(b.input?.query ?? ''), b.input?.deep === true, b.input?.fresh === true)
+        const mine = !!look && b.name === look.tool.name && mayLook(), web = !!search && b.name === 'search' && maySearch();
+        served ||= mine || web;
+        const content = mine ? look.run(b.input)
+          : web ? await search.run(String(b.input?.query ?? ''), b.input?.deep === true, b.input?.fresh === true)
             : 'Limit reached: answer now with what you have, and say what you could not confirm.';
         results.push({ type: 'tool_result', tool_use_id: b.id, content });
       }
@@ -226,8 +229,8 @@ export function claudeAsk(key: () => string, o: { lang: () => 'en' | 'da'; fetch
         const had = typeof last.content === 'string' ? [{ type: 'text', text: last.content }] : last.content;
         body.messages = [...body.messages.slice(0, -1), { ...last, content: [...had, { type: 'text', text: found }] }];
       } else { inTurn = false; body.messages = [...body.messages, { role: 'assistant', content: blocks }, { role: 'user', content: results }]; }
-      // out of searches, looks, time or rounds: the next request may only answer (the Brave test's run 1 looped without an answer)
-      if (!(mayLook() || maySearch()) || round >= rounds - 2) body.tool_choice = { type: 'none' };
+      // out of searches, looks, time or rounds, or asking only for what is used up: the next request may only answer (the Brave test's run 1 looped without an answer)
+      if (!served || !(mayLook() || maySearch()) || round >= rounds - 2) body.tool_choice = { type: 'none' };
       // a look is instant but the answer after it is a whole new one: it gets its own time
       if (uses.some((b) => b.name === look?.tool.name)) { clearTimeout(deadline); deadline = setTimeout(cancel, 60_000); }
     }

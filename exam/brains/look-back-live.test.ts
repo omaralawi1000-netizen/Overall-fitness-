@@ -95,7 +95,9 @@ it('looks in the records when the answer is there', async () => {
     for (const said of c.say) {
       if (usd >= cap) { console.log(`stopped at the $${cap} limit, in ${c.id}`); break cases; }
       now += 60_000;
-      const r = await send(e, talk, said, { ask, now, tz: TZ, lang, talks: () => TALKS });
+      const r = await send(e, talk, said, { ask, now, tz: TZ, lang, talks: () => TALKS,
+        // web search is on, as in the app, so both tools go along; it never finds anything
+        search: { searcher: async () => ({ passages: [], ms: 1 }), coachLeft: () => 1, onSearch: (q) => { queries.push(`WEB "${q}"`); } } });
       if (!r.ok) { usd += r.usd; failed = r.error; break; }
       usd += r.answer.usd; ms = r.answer.ms; last = r.answer.shown.text; looked = !!r.answer.looked; slips = r.answer.slips;
       turns.push(`${said}\n  Coach (${r.answer.ms} ms, $${r.answer.usd.toFixed(4)}${r.answer.retried ? `, asked again: ${slips.join(' ')}` : ''}): ${last}`);
@@ -107,4 +109,5 @@ it('looks in the records when the answer is there', async () => {
   }
   console.log(`\n${good} of ${rows.length} right, $${usd.toFixed(4)}`);
   if (process.env.OUT) writeFileSync(process.env.OUT, JSON.stringify({ usd, good, of: rows.length, rows }, null, 1));
+  if (rows.length && !usd) throw new Error('no call to the model came through');
 });

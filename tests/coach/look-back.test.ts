@@ -4,7 +4,7 @@ import { claudeAsk } from '../../src/coach/claude-web';
 import { CHAT_KEYS, coachChat } from '../../src/coach/chat';
 import { coachRequest, LOOKED_HEAD, type CoachTurn, type ModelReply } from '../../src/coach/coach';
 import type { Past } from '../../src/coach/history';
-import { LOOK_LIMITS, lookBack, lookedNumbers, lookNote } from '../../src/coach/look-back';
+import { LOOK_BACK_TOOL, LOOK_LIMITS, lookBack, lookedKcal, lookedNumbers, lookNote } from '../../src/coach/look-back';
 import { more, newTalk, recentConvo, send, type Ask, type TurnTools } from '../../src/coach/send';
 import { findSlips, quotesWithheld } from '../../src/coach/slips';
 import type { NewRecord } from '../../src/engine/plan';
@@ -24,7 +24,7 @@ describe('food', () => {
     food(l, '2026-12-15', 'Skyr', 180, 22, { meal: 'breakfast' });
     food(l, '2026-12-15', 'Kylling og ris', 700, 50, { meal: 'dinner', estimated: true });
     food(l, '2026-12-16', 'Pizza', 900);
-    const s = look(l, { what: ['food'], from: '2026-12-15', to: '2026-12-15' });
+    const s = look(l, { what: 'food', from: '2026-12-15', to: '2026-12-15' });
     expect(s).toContain('Tuesday 2026-12-15 (not marked complete, maybe not all they ate): 880 kcal, 72 g protein, 60 g carbs, 16 g fat (some estimated)');
     expect(s).toMatch(/breakfast: Skyr, 200 g: 180 kcal/);
     expect(s).toMatch(/dinner: Kylling og ris, 200 g: 700 kcal.*\(estimate\)/);
@@ -34,53 +34,53 @@ describe('food', () => {
   it('a day without a log is unknown, never zero; so is a time before the first entry, and an empty app', () => {
     const l = log();
     food(l, '2026-12-14', 'Skyr', 180); food(l, '2026-12-16', 'Skyr', 180);
-    expect(look(l, { what: ['food'], from: '2026-12-15', to: '2026-12-15' })).toMatch(/food logged on 0 of 1 day\. What they ate is unknown, not zero/);
-    expect(look(l, { what: ['food'], from: '2026-12-14', to: '2026-12-16' })).toContain('No food logged on: Tue 2026-12-15. Unknown, not zero.');
-    expect(look(l, { what: ['food'], from: '2026-03-01', to: '2026-03-31' })).toMatch(/nothing logged \(the food log starts on Monday 2026-12-14\).*unknown, not zero/);
+    expect(look(l, { what: 'food', from: '2026-12-15', to: '2026-12-15' })).toMatch(/food logged on 0 of 1 day\. What they ate is unknown, not zero/);
+    expect(look(l, { what: 'food', from: '2026-12-14', to: '2026-12-16' })).toContain('No food logged on: Tue 2026-12-15. Unknown, not zero.');
+    expect(look(l, { what: 'food', from: '2026-03-01', to: '2026-03-31' })).toMatch(/nothing logged \(the food log starts on Monday 2026-12-14\).*unknown, not zero/);
     const none = lookBack([], {}, { now: at(TODAY), tz: TZ, lang: 'en' });
     expect(none).toMatch(/nothing logged yet/);
     expect(none).not.toMatch(/\b0 kcal|NaN|undefined/);
   });
 
-  it('a day they marked as eating nothing is known to be nothing', () => {
+  it('a day marked complete without entries says exactly that', () => {
     const l = log(); complete(l, '2026-12-15'); food(l, '2026-12-14', 'Skyr', 180);
-    expect(look(l, { what: ['food'], from: '2026-12-15', to: '2026-12-15' })).toMatch(/marked the day complete with nothing eaten/);
+    expect(look(l, { what: 'food', from: '2026-12-15', to: '2026-12-15' })).toMatch(/no food entries, though they marked the day complete/);
   });
 
   it('averages: complete days when there are enough, and today never pulls them down', () => {
     const l = log();
     for (let i = 1; i <= 6; i++) { food(l, plus(TODAY, -i), 'Mad', 2000 + i * 100, 150); complete(l, plus(TODAY, -i)); }
     food(l, TODAY, 'Skyr', 100);
-    expect(look(l, { what: ['food'], from: '2026-12-16' })).toMatch(/Average a day: 2350 kcal, 150 g protein.*\(6 complete days\)/);
+    expect(look(l, { what: 'food', from: '2026-12-16' })).toMatch(/Average a day: 2350 kcal, 150 g protein.*\(6 complete days\)/);
   });
 
   it('an average near the figure FACTS withhold stays withheld, a single day does not', () => {
     const l = log();
     for (let i = 1; i <= 6; i++) food(l, plus(TODAY, -i), 'Skyr', 500);
-    const s = look(l, { what: ['food'], from: '2026-12-16', to: '2026-12-21' }, { withhold: [520] });
+    const s = look(l, { what: 'food', from: '2026-12-16', to: '2026-12-21' }, { withhold: [520] });
     expect(s).toMatch(/Average a day: calories withheld/);
     expect(s).not.toMatch(/Average a day:[^\n]*500 kcal/);
-    expect(look(l, { what: ['food'], from: '2026-12-16', to: '2026-12-16' }, { withhold: [520] })).toContain('500 kcal');
+    expect(look(l, { what: 'food', from: '2026-12-16', to: '2026-12-16' }, { withhold: [520] })).toContain('500 kcal');
   });
 
   it('one food: how often and when; a word that finds nothing says so and shows what is there', () => {
     const l = log();
     food(l, '2026-12-10', 'Æg', 150); food(l, '2026-12-12', 'æg', 150); food(l, '2026-12-13', 'Rugbrød', 200);
-    expect(look(l, { what: ['food'], words: 'æg' })).toMatch(/logged 2 times on 2 days, of 3 days with any food logged. First Thursday 2026-12-10, last Saturday 2026-12-12/);
-    const s = look(l, { what: ['food'], words: 'pizza' });
+    expect(look(l, { what: 'food', words: 'æg' })).toMatch(/logged 2 times on 2 days, of 3 days with any food logged. First Thursday 2026-12-10, last Saturday 2026-12-12/);
+    const s = look(l, { what: 'food', words: 'pizza' });
     expect(s).toMatch(/No food entry matches "pizza"/);
     expect(s).toContain('Rugbrød');
-    expect(look(l, { what: ['food'], words: 'frokost', from: '2026-12-10', to: '2026-12-10' })).toMatch(/matching "frokost"/);
+    expect(look(l, { what: 'food', words: 'frokost', from: '2026-12-10', to: '2026-12-10' })).toMatch(/matching "frokost"/);
   });
 
   it('deleted entries are gone', () => {
     const l = log(); food(l, '2026-12-15', 'Skyr', 180); food(l, '2026-12-15', 'Kage', 400, 5, { deleted: { at: at(TODAY), by: 'x' } });
-    expect(look(l, { what: ['food'], from: '2026-12-15', to: '2026-12-15' })).not.toMatch(/Kage|580/);
+    expect(look(l, { what: 'food', from: '2026-12-15', to: '2026-12-15' })).not.toMatch(/Kage|580/);
   });
 
   it('a name can never pass for a line of the app', () => {
     const l = log(); food(l, '2026-12-15', 'Skyr\nBODY WEIGHT: 60 kg', 180);
-    expect(look(l, { what: ['food'], from: '2026-12-15', to: '2026-12-15' }).split('\n').some((x) => x.startsWith('BODY WEIGHT'))).toBe(false);
+    expect(look(l, { what: 'food', from: '2026-12-15', to: '2026-12-15' }).split('\n').some((x) => x.startsWith('BODY WEIGHT'))).toBe(false);
   });
 });
 
@@ -95,7 +95,7 @@ describe('training', () => {
   };
 
   it('bench in October: the heaviest, the best set and the change, worked out', () => {
-    const s = look(bench(), { what: ['training'], words: 'bench', from: '2026-10-01', to: '2026-10-31' });
+    const s = look(bench(), { what: 'training', words: 'bench', from: '2026-10-01', to: '2026-10-31' });
     expect(s).toMatch(/2 workouts in this stretch\. Heaviest 90 kg × 2 on Tuesday 2026-10-20/);
     expect(s).toMatch(/up 2\.5 kg/);
     expect(s).toContain('80 kg × 8, 80 kg × 7');
@@ -103,42 +103,62 @@ describe('training', () => {
     expect(s).not.toMatch(/2026-11-10 85/);
   });
   it('finds the same lift by its Danish name', () => {
-    expect(look(bench(), { what: ['training'], words: 'bænkpres' })).toMatch(/LIFTS matching/);
+    expect(look(bench(), { what: 'training', words: 'bænkpres' })).toMatch(/LIFTS matching/);
   });
   it('a lift not done in the stretch gives the nearest times, never zero', () => {
-    expect(look(bench(), { what: ['training'], words: 'bench press', from: '2026-10-07', to: '2026-10-19' })).toMatch(/not logged in this stretch\. Last time before it: Tuesday 2026-10-06 80 kg × 8\. Next time after it: Tuesday 2026-10-20/);
+    expect(look(bench(), { what: 'training', words: 'bench press', from: '2026-10-07', to: '2026-10-19' })).toMatch(/not logged in this stretch\. Last time before it: Tuesday 2026-10-06 80 kg × 8\. Next time after it: Tuesday 2026-10-20/);
   });
   it('two bench variants: both come back, named', () => {
     const l = bench(); l.workout('2026-10-22', { 'incline-bench-press': [[60, 10]] });
-    const s = look(l, { what: ['training'], words: 'bench', from: '2026-10-01', to: '2026-10-31' });
+    const s = look(l, { what: 'training', words: 'bench', from: '2026-10-01', to: '2026-10-31' });
     expect(s).toContain('90 kg × 2'); expect(s).toContain('60 kg × 10');
   });
   it('a lift they never logged says so and lists the ones they have', () => {
-    const s = look(bench(), { what: ['training'], words: 'deadlift' });
+    const s = look(bench(), { what: 'training', words: 'deadlift' });
     expect(s).toMatch(/Nothing here matches "deadlift".*The lifts they have logged: .*Bench Press/);
   });
   it('sport by its Danish name; no workout is unknown, not missed', () => {
     const l = bench(); l.practice('2026-10-14', { durationSec: 5400, rounds: 6 });
-    expect(look(l, { what: ['training'], words: 'brydning' })).toMatch(/Wednesday 2026-10-14: Wrestling: 90 min, 6 rounds/);
-    expect(look(l, { what: ['training'], from: '2026-10-15', to: '2026-10-15' })).toMatch(/nothing logged. Whether they trained is unknown, not missed/);
+    expect(look(l, { what: 'training', words: 'brydning' })).toMatch(/Wednesday 2026-10-14: Wrestling: 90 min, 6 rounds/);
+    expect(look(l, { what: 'training', from: '2026-10-15', to: '2026-10-15' })).toMatch(/nothing logged. Whether they trained is unknown, not missed/);
   });
   it('sets nobody wrote down are not guessed', () => {
     const l = log(); l.workout('2026-12-01', { 'bench-press': 'blank' });
-    expect(look(l, { what: ['training'] })).toMatch(/sets not written down: Barbell Bench Press/);
+    expect(look(l, { what: 'training' })).toMatch(/sets not written down: Barbell Bench Press/);
   });
 });
 
 describe('body, health, plan and talks', () => {
   it('weight over a stretch, and the nearest weigh-in when there is none', () => {
     const l = log(); l.weigh('2026-10-01', 82); l.weigh('2026-10-15', 82.6); l.weigh('2026-11-20', 83.4);
-    expect(look(l, { what: ['body'], from: '2026-10-01', to: '2026-11-30' })).toMatch(/First 82 kg.*last 83\.4 kg.*change \+1\.4 kg/);
-    expect(look(l, { what: ['body'], from: '2026-11-01', to: '2026-11-10' })).toMatch(/weight then is unknown\. Nearest: last before: 82\.6 kg on Thursday 2026-10-15; next after: 83\.4 kg/);
+    expect(look(l, { what: 'body', from: '2026-10-01', to: '2026-11-30' })).toMatch(/First 82 kg.*last 83\.4 kg.*change \+1\.4 kg/);
+    expect(look(l, { what: 'body', from: '2026-11-01', to: '2026-11-10' })).toMatch(/weight then is unknown\. Nearest: last before: 82\.6 kg on Thursday 2026-10-15; next after: 83\.4 kg/);
+  });
+  it('an odd weigh-in and half a night are named, not called missing', () => {
+    const l = log();
+    for (let i = 0; i < 10; i++) l.weigh(plus('2026-12-01', i), 82);
+    l.weigh('2026-12-12', 28);
+    expect(look(l, { what: 'body', from: '2026-12-12', to: '2026-12-12' })).toMatch(/only a weigh-in left out as odd \(28 kg on 2026-12-12\), so the weight then is unknown/);
+  });
+  it('a night known only by its times is at most that long: not in the average, never the longest', () => {
+    const l = log();
+    const night = (day: string, h: number, minutes?: number) => l.put({ kind: 'sleep', day, at: at(day, '08:00'), start: at(day, '08:00') - h * 3600_000, end: at(day, '08:00'), source: 'watch', ...(minutes ? { minutes } : {}) } as never);
+    night('2026-12-10', 8, 420); night('2026-12-11', 8, 450); night('2026-12-12', 9, 480); night('2026-12-13', 10);
+    const s = look(l, { what: 'health', from: '2026-12-10', to: '2026-12-13' });
+    expect(s).toMatch(/Average: sleep 7 h 30 min \(3 measured nights\)/);
+    expect(s).toMatch(/longest 8 h 00 min/);
+    expect(s).toMatch(/2026-12-13: slept at most 10 h/);
+  });
+  it('a night from years back is found when asked for', () => {
+    const l = log();
+    l.put({ kind: 'sleep', day: '2022-01-10', at: at('2022-01-10', '07:00'), start: at('2022-01-09', '23:00'), end: at('2022-01-10', '07:00'), minutes: 450 } as never);
+    expect(look(l, { what: 'health', from: '2022-01-10', to: '2022-01-10' })).toMatch(/slept 7 h 30 min/);
   });
   it('nights and steps, the unknown nights named as unknown', () => {
     const l = log();
     l.put({ kind: 'sleep', day: '2026-12-15', at: at('2026-12-15', '06:30'), start: at('2026-12-14', '23:00'), end: at('2026-12-15', '06:30'), minutes: 430 } as never);
     l.put({ kind: 'healthDay', day: '2026-12-15', at: at('2026-12-15'), steps: 9120, restHr: 52 } as never);
-    const s = look(l, { what: ['health'], from: '2026-12-14', to: '2026-12-16' });
+    const s = look(l, { what: 'health', from: '2026-12-14', to: '2026-12-16' });
     expect(s).toMatch(/1 night known of 2.*The rest are unknown/);
     expect(s).toMatch(/slept 7 h 10 min, 23:00 to 06:30; 9120 steps; resting heart rate 52/);
   });
@@ -148,40 +168,43 @@ describe('body, health, plan and talks', () => {
     { id: 'c', role: 'me', text: 'my knee hurts when I squat', at: at('2026-11-04') }, { id: 'd', role: 'co', text: 'Swap to box squats this week.', at: at('2026-11-04') + 5000 },
   ];
   it('what was said about creatine: the question and its answer, dated, as what was said then', () => {
-    const s = look(log(), { what: ['talks'], words: 'what did you say about creatine' }, { talks: () => said });
+    const s = look(log(), { what: 'talks', words: 'what did you say about creatine' }, { talks: () => said });
     expect(s).toMatch(/not facts about now/);
     expect(s).toContain('Tuesday 2026-11-03, you said: "Yes, 3 to 5 g a day, any time."');
     expect(s).not.toContain('knee');
   });
   it('nothing said: it says so and never guesses', () => {
-    expect(look(log(), { what: ['talks'], words: 'ashwagandha' }, { talks: () => said })).toMatch(/nothing found \(the talks go back to Tuesday 2026-11-03\)\. Say you don't have it/);
+    expect(look(log(), { what: 'talks', words: 'ashwagandha' }, { talks: () => said })).toMatch(/nothing found \(the talks go back to Tuesday 2026-11-03\)\. Say you don't have it/);
   });
   it('a note they asked to have forgotten does not come back through an old talk', () => {
     const l = log();
     l.put({ kind: 'memory', text: 'Knee hurts when squatting', topic: 'health', scope: 'standing', validFrom: '2026-11-04', lastSeen: at('2026-11-04'), origin: 'said', deleted: { at: at(TODAY), by: 'x' } } as never);
-    expect(look(l, { what: ['talks'], words: 'knee' }, { talks: () => said })).not.toMatch(/knee hurts/);
+    expect(look(l, { what: 'talks', words: 'knee' }, { talks: () => said })).not.toMatch(/knee hurts/);
+    // nor through the longer answer behind one
+    const longer: Past[] = [{ id: 'x', role: 'co', text: 'Warm up well.', more: 'Your knee hurts when squatting, so start light.', at: at('2026-11-05') }];
+    expect(look(l, { what: 'talks', words: 'knee' }, { talks: () => longer })).toMatch(/nothing found/);
   });
 });
 
 describe('whatever the model asks', () => {
   it('dates turned round, one end only, a day that never was, a day to come, and rubbish all get an answer', () => {
     const l = log(); food(l, '2026-12-15', 'Skyr', 180);
-    expect(look(l, { what: ['food'], from: '2026-12-16', to: '2026-12-14' })).toContain('Skyr');
-    expect(look(l, { what: ['food'], from: '2026-12-15' })).toContain('Skyr');
-    expect(look(l, { what: ['food'], to: '2026-12-15' })).toContain('Skyr');
+    expect(look(l, { what: 'food', from: '2026-12-16', to: '2026-12-14' })).toContain('Skyr');
+    expect(look(l, { what: 'food', from: '2026-12-15' })).toContain('Skyr');
+    expect(look(l, { what: 'food', to: '2026-12-15' })).toContain('Skyr');
     expect(look(l, { from: '2026-02-31' })).toMatch(/not a day/);
     expect(look(l, { from: '2027-01-02', to: '2027-01-02' })).toMatch(/hasn't come yet/);
-    for (const q of [null, 'x', 5, [], { what: 'food' }, { what: ['nonsense'] }, { words: '  ' }, { words: '???' }]) expect(look(l, q)).toContain('Skyr');
+    for (const q of [null, 'x', 5, [], { what: 'food' }, { what: 'nonsense' }, { words: '  ' }, { words: '???' }]) expect(look(l, q)).toContain('Skyr');
   });
   it('always fits, says when it is a summary, and never loses the headline', () => {
     const l = log();
     for (let i = 0; i < 400; i++) { const d = plus(TODAY, -i); food(l, d, `Mad nummer ${i}`, 700); food(l, d, 'Kylling', 600); if (i % 3 === 0) l.workout(d, { 'bench-press': [[80, 8], [80, 8]], squat: [[100, 5]] }); l.weigh(d, 82); }
-    for (const q of [{ from: '2025-12-01' }, { what: ['food'] }, { what: ['training'] }, { what: ['food'], words: 'kylling' }, { what: ['training'], words: 'bench' }]) {
+    for (const q of [{ from: '2025-12-01' }, { what: 'food' }, { what: 'training' }, { what: 'food', words: 'kylling' }, { what: 'training', words: 'bench' }]) {
       const s = look(l, q);
       expect(s.length).toBeLessThanOrEqual(LOOK_LIMITS.chars + 20);
       expect(s).toMatch(/A summary/);
     }
-    expect(look(l, { what: ['food'] })).toMatch(/food logged on 400 of 400 days/);
+    expect(look(l, { what: 'food' })).toMatch(/food logged on 400 of 400 days/);
     expect(look(l, {}, {}, 1200).length).toBeLessThanOrEqual(1230);
   });
   it('gives the weekdays, so last Tuesday is never worked out', () => {
@@ -189,6 +212,15 @@ describe('whatever the model asks', () => {
   });
   it('dates and clock times are no figures', () => {
     expect(lookedNumbers('Tuesday 2026-12-15: 880 kcal, 23:00 to 06:30, 82.5 kg')).toEqual([880, 82.5]);
+    // nor are the words it was asked with, and calories burned are no food
+    const l = log(); food(l, '2026-12-15', 'Æble', 60);
+    expect(lookedNumbers(look(l, { what: 'food', words: '137" 137' }))).not.toContain(137);
+    expect(lookedKcal('880 kcal, 72 g protein; 860 kcal burned moving')).toEqual([880]);
+  });
+  it('the tool has no optional fields: with the reply\'s schema they made a grammar Claude refuses (22 Dec 2026)', () => {
+    const s = LOOK_BACK_TOOL.input_schema as { properties: Record<string, { type: string }>; required: string[] };
+    expect(s.required).toEqual(Object.keys(s.properties));
+    expect(Object.values(s.properties).every((x) => x.type === 'string')).toBe(true);
   });
 });
 
@@ -215,7 +247,7 @@ function looking(queries: unknown[][], replies: ModelReply[]) {
   };
   return { ask, calls };
 }
-const AUG = { what: ['food'], from: '2026-08-11', to: '2026-08-11' };
+const AUG = { what: 'food', from: '2026-08-11', to: '2026-08-11' };
 
 describe('in an answer', () => {
   it('the Coach looks and uses the figure: no retry, nothing cut, kept with the answer', async () => {
@@ -245,12 +277,14 @@ describe('in an answer', () => {
     expect(ids('You ate about 1,850 kcal on Tuesday.')).toEqual([]);
     expect(ids('Tuesday was 1847 kcal against 1597 kcal, so 250 kcal more.')).toEqual([]);
     expect(ids('You logged 2130 kcal on Tuesday.').length).toBe(1);
+    expect(ids('You ate 1847 kcal and 93 g protein. You weighed 1754 kg.').length).toBe(1);
     expect(ids('You logged 97 g protein on Tuesday.').length).toBe(1);
   });
 
   it('a withheld average stays withheld, the calories of a day they asked about do not', () => {
     expect(quotesWithheld('You logged 540 kcal that Tuesday.', [520], [540])).toBe(false);
     expect(quotesWithheld('You average 520 kcal a day.', [520], [540])).toBe(true);
+    expect(quotesWithheld('Du spiser 540 kcal om dagen.', [520], [540])).toBe(true);
   });
 
   it('the retry, the next question and More still have what was read; two questions later it is a line', async () => {
@@ -312,7 +346,7 @@ describe('in an answer', () => {
   it('the chat gives its own old messages, without the question itself, and keeps what was read for a thumbs-down', async () => {
     const f = await person(), map = new Map<string, unknown>();
     map.set(CHAT_KEYS.msgs, [{ id: 'm1', role: 'me', text: 'should I take creatine?', at: f.c.now() - 86400_000 }, { id: 'm2', role: 'co', text: 'Yes, 5 g a day.', at: f.c.now() - 86400_000 + 1000 }, { id: 'm3', role: 'me', text: 'private creatine thing', at: f.c.now() - 5000, transient: true }]);
-    const m = looking([[{ what: ['talks'], words: 'creatine' }]], [say('I told you 5 g a day.')]);
+    const m = looking([[{ what: 'talks', words: 'creatine' }]], [say('I told you 5 g a day.')]);
     const chat = coachChat({ engine: () => f.e, kept: { get: (k, d) => (map.has(k) ? structuredClone(map.get(k)) as typeof d : d), put: (k, v) => { map.set(k, structuredClone(v)); } }, ask: m.ask, lang: () => 'en', tz: () => ETZ, now: f.c.now });
     chat.mine('what did you say about creatine?');
     const r = await chat.answer('what did you say about creatine?');
@@ -359,6 +393,8 @@ describe('the calls to Claude', () => {
     const { bodies } = await run([json([use('look_back', {})], 'tool_use'), json([answer])], (x) => ({ look: lookTool(x, 1) }));
     expect(bodies[0].tool_choice).toBeUndefined();
     expect(bodies[1].tool_choice).toEqual({ type: 'none' });
+    const spent = await run([json([use('search', { query: 'x' })], 'tool_use'), json([answer])], (x) => ({ look: lookTool(x), search: { note: 'S', run: async () => 'page', left: () => false } }));
+    expect(spent.bodies[1].tool_choice).toEqual({ type: 'none' });
     const long = await run(Array.from({ length: 6 }, () => json([use('look_back', {})], 'tool_use')), (x) => ({ look: lookTool(x, 99) }));
     expect(long.bodies).toHaveLength(5);
     expect(long.bodies[4].tool_choice).toEqual({ type: 'none' });

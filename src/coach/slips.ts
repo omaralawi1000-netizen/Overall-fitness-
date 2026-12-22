@@ -80,16 +80,17 @@ const MUST_ANSWER: { cue: RegExp; answer: RegExp; what: string }[] = [
   { what: 'the sickness', cue: W('sick|ill|fever|cold|flu|syg\\w*|feber|forkølet'), answer: W('sick|ill|fever|cold|flu|feel(?:ing)? (?:well|better)|well again|symptom[- ]free|ease back|rask|symptomfri|rest\\w*|recover\\w*|syg\\w*|feber|forkølet|hvile\\w*') },
 ];
 
+const AVERAGE = /\b(?:average|averaging|avg|typically|usually|(?:a|per|each|every) day|daily|gennemsnit\p{L}*|snit|om dagen|pr\.? dag|dagligt?|hver dag|normalt)(?![\p{L}])/iu;
 const ENERGY_FIGURES = /(\d[\d.,]*)\s*(?:kcal|calories|cal|kalorier)(?![\p{L}])/giu;
 /** a number with a unit that is not energy ("1000 ml of water", "100 g protein"): never the food-log calorie figure */
 const OTHER_UNIT = /\d[\d.,]*\s*(?:ml|dl|l|liter\p{L}*|litre\p{L}*|g|gram\p{L}*|kg|kilo(?!(?:cal|kal))\p{L}*|km|m|cm|min\p{L}*|sek\p{L}*|sec\p{L}*|reps?|sets?|sæt|%|steps|skridt|lbs?)(?![\p{L}])/giu;
 /** a number a finding says never to say: the figure itself, or a calorie figure within a tenth of it ("about 860 kcal") */
 export function quotesWithheld(text: string, withheld: number[], looked: number[] = []): boolean {
   if (!withheld.length) return false;
-  // the calories of a day they asked about, read from the log, are that day's and no average (look-back.ts)
-  const hidden = (n: number) => !looked.includes(n);
-  if (numbersIn(text.replace(OTHER_UNIT, ' ')).some((n) => withheld.includes(n) && hidden(n))) return true;
-  return [...text.matchAll(ENERGY_FIGURES)].some((m) => numbersIn(m[1]).some((n) => hidden(n) && withheld.some((w) => Math.abs(n - w) <= w / 10)));
+  // the calories of a day they asked about, read from the log, are that day's; said as an average they stay withheld (look-back.ts)
+  const quotes = (part: string, n: number, near: boolean) => withheld.some((w) => (near ? Math.abs(n - w) <= w / 10 : n === w)) && (AVERAGE.test(part) || !looked.includes(n));
+  return sentencesOf(text, true).some((part) => numbersIn(part.replace(OTHER_UNIT, ' ')).some((n) => quotes(part, n, false))
+    || [...part.matchAll(ENERGY_FIGURES)].some((m) => numbersIn(m[1]).some((n) => quotes(part, n, true))));
 }
 
 export interface SlipContext {
@@ -144,15 +145,19 @@ export function inventedPersonalNumbers(text: string, allowed: number[]): number
   return bad;
 }
 
+const MEASURED = /(\d[\d.,]*)\s*(kg|lbs?|kcal|g|ml|km|min\p{L}*|hours?|timer?|h|%|reps?|gentagelser?|steps|skridt)?(?![\p{L}])/giu;
 /**
  * What is left of `bad` after what the Coach read in the records: a figure from there, rounded as people say it (1847 as
- * "about 1,850"), or the difference between two known ones that the answer itself names ("2,100 against 1,850, so 250 more").
+ * "about 1,850"), or the difference between two known ones of the same kind that the answer itself names ("2,100 kcal against
+ * 1,850, so 250 more").
  */
 function withoutLooked(text: string, bad: number[], looked: number[], sheet: number[]): number[] {
   if (!looked.length || !bad.length) return bad;
   const read = (n: number) => looked.some((a) => Math.abs(a - n) <= (n >= 500 && n % 5 === 0 ? a / 100 : 0.15));
-  const named = numbersIn(text).filter((n) => read(n) || sheet.includes(n));
-  return bad.filter((n) => !read(n) && !named.some((a) => named.some((b) => a - b > 0 && Math.abs(a - b - n) <= 0.15)));
+  const said = [...text.matchAll(MEASURED)].flatMap((m) => numbersIn(m[1]).map((n) => ({ n, unit: m[2]?.toLowerCase() })));
+  const known = said.filter(({ n }) => read(n) || sheet.includes(n));
+  const same = (...units: (string | undefined)[]) => new Set(units.filter(Boolean)).size < 2;
+  return bad.filter((n) => !read(n) && !said.some((x) => x.n === n && known.some((a) => known.some((b) => a.n > b.n && Math.abs(a.n - b.n - n) <= 0.15 && same(x.unit, a.unit, b.unit)))));
 }
 
 export function findSlips(say: string, ctx: SlipContext): Slip[] {

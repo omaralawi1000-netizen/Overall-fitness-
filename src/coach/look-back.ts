@@ -11,7 +11,7 @@
  *   what was logged, not what was eaten.
  * - It fits: the most detailed view that has room is the one that goes back, and it says when it is a summary.
  */
-import type { Activity, AnyRecord, Bodyweight, DayNote, FoodLog, HealthDay, Measurement, MemoryCard, NutrientKey, Routine, Session, Slot, Water } from '../engine/model';
+import type { Activity, AnyRecord, Bodyweight, DayNote, FoodLog, HealthDay, Measurement, MemoryCard, NutrientKey, Routine, Session, Sleep, Slot, Water } from '../engine/model';
 import { CATALOG_BY_ID, type CatalogExercise } from '../engine/data/exercises';
 import { recordedWeighIns, trustedWeights } from '../engine/bodyweight';
 import { tokens } from '../engine/parse/words';
@@ -46,14 +46,17 @@ export const LOOK_BACK_TOOL: ToolSpec = {
     'Names are as they were logged, in Danish or English. If a word finds nothing, try the other language or a wider stretch once, then say that it isn\'t in the log.',
     "Answer the question itself, in a sentence or two of your own; don't read the list out and don't mention looking it up.",
   ].join('\n'),
+  // four plain strings, all required: Claude builds one grammar out of this and the reply's schema, and optional fields or a
+  // list of fixed words made it too large to accept (400, 22 Dec 2026)
   input_schema: {
     type: 'object',
     properties: {
-      what: { type: 'array', items: { type: 'string', enum: [...KINDS] }, description: 'which records: food (with water), training (workouts, lifts, sport), body (weight, measurements), health (sleep, steps, heart rate), plan (what was or is planned, routines), talks (what you two said, notes). Leave out for everything logged on those days.' },
-      from: { type: 'string', description: 'first day, YYYY-MM-DD; leave out for as far back as it goes' },
-      to: { type: 'string', description: 'last day, YYYY-MM-DD; the same as from for one day; leave out for up to today' },
-      words: { type: 'string', description: 'only what matches: a lift ("bench press"), a food ("skyr"), a sport, a routine, a meal, a muscle, or what was talked about ("creatine")' },
+      what: { type: 'string', description: `which records, one or more of: food (with water), training (workouts, lifts, sport), body (weight, measurements), health (sleep, steps, heart rate), plan (what was or is planned, routines), talks (what you two said, notes); "" for everything logged on those days` },
+      from: { type: 'string', description: 'first day, YYYY-MM-DD; "" for as far back as it goes' },
+      to: { type: 'string', description: 'last day, YYYY-MM-DD, the same as from for one day; "" for up to today' },
+      words: { type: 'string', description: 'only what matches: a lift ("bench press"), a food ("skyr"), a sport, a routine, a meal, a muscle, or what was talked about ("creatine"); "" for all of it' },
     },
+    required: ['what', 'from', 'to', 'words'],
     additionalProperties: false,
   },
 };
@@ -188,13 +191,13 @@ function food(records: AnyRecord[], r: Range, words: string, env: LookEnv, daySt
   const drank = [...water.keys()].filter(inside).sort();
   const head = [
     ...(words ? [`No food entry matches "${one(words, 40)}" here (names are as logged). What is logged:`] : []),
-    `FOOD, ${span(k)}: food logged on ${logged.length} of ${plural(lengthOf(k), 'day')}${complete.length ? `, ${complete.length} marked complete` : ''}.${logged.length ? '' : ' What they ate is unknown, not zero.'}`,
+    `FOOD, ${span(k)}: food logged on ${logged.length} of ${plural(lengthOf(k), 'day')}${complete.length ? `, ${complete.length} marked complete` : ''}.${logged.length || complete.length ? '' : ' What they ate is unknown, not zero.'}`,
     ...starts(r, first),
     ...(logged.length > 1 ? [`Average a day: ${avg(logged)}.`] : []),
     ...(logged.length > 1 ? blankDays(k, (d) => !!all.get(d)?.entries || !!all.get(d)?.complete, 'No food logged') : []),
     ...(drank.length ? [`Water logged on ${plural(drank.length, 'day')}, ${r0(mean(drank.map((d) => water.get(d)!)))} ml on those days on average.`] : []),
   ];
-  const total = (d: DayFood) => (d.entries ? MACROS.flatMap(([key, unit]) => (d.sum[key] === undefined ? [] : [`${d.missing.includes(key) ? 'at least ' : ''}${r0(d.sum[key]!)} ${unit}`])).join(', ') || 'no numbers' : 'they marked the day complete with nothing eaten');
+  const total = (d: DayFood) => (d.entries ? MACROS.flatMap(([key, unit]) => (d.sum[key] === undefined ? [] : [`${d.missing.includes(key) ? 'at least ' : ''}${r0(d.sum[key]!)} ${unit}`])).join(', ') || 'no numbers' : 'no food entries, though they marked the day complete');
   const wet = (day: string) => (water.has(day) ? `; water ${water.get(day)} ml` : '');
   const dayLine = (d: DayFood) => `${dated(d.day)} (${state(d)}): ${total(d)}${d.estimated ? ' (some estimated)' : ''}${wet(d.day)}`;
   const byDay = new Map(days.map((d) => [d.day, d]));
@@ -321,8 +324,8 @@ function body(records: AnyRecord[], r: Range, now: number, dayStart: number, wee
   const nearest = (days: string[]) => { const before = days.filter((d) => d < r.from).at(-1), after = days.find((d) => d > r.to); return [before && `last before: ${kg(before)} kg on ${dated(before)}`, after && `next after: ${kg(after)} kg on ${dated(after)}`].filter(Boolean).join('; '); };
   const days = k ? all.filter(within(k)) : [];
   if (!k || !days.length) {
-    const near = nearest(all), cm = k ? measured.filter((x) => within(k)(x.day)) : [];
-    return { head: [`BODY, ${span(r)}: no weigh-in logged, so the weight then is unknown.${near ? ` Nearest: ${near}.` : ''}`], views: [cm.map((x) => `${dated(x.day)}: ${x.m.part} ${r1(x.m.cm)} cm`)] };
+    const near = nearest(all), cm = k ? measured.filter((x) => within(k)(x.day)) : [], strange = odd.filter((w) => within(r)(dayOf(w)));
+    return { head: [`BODY, ${span(r)}: ${strange.length ? `only a weigh-in left out as odd (${strange.map((w) => `${w.kg} kg on ${dayOf(w)}`).join(', ')})` : 'no weigh-in logged'}, so the weight then is unknown.${near ? ` Nearest: ${near}.` : ''}`], views: [cm.map((x) => `${dated(x.day)}: ${x.m.part} ${r1(x.m.cm)} cm`)] };
   }
   const values = days.map(kg), low = days[values.indexOf(Math.min(...values))], high = days[values.indexOf(Math.max(...values))];
   const change = r1(kg(days.at(-1)!) - kg(days[0]));
@@ -352,28 +355,36 @@ function health(records: AnyRecord[], r: Range, env: LookEnv, weekStart: 0 | 1):
     for (const [key] of WATCH) if (h[key]) x[key] = h[key];
     if (h.day && Object.keys(x).length) watch.set(h.day, x);
   }
-  const back = Math.max(60, diffDays(r.today, r.from));
-  const { nights, unsure } = knownNights(records, { today: r.today, now: env.now, tz: env.tz }, Math.min(back, 1100));
+  // from the first night there is, however old: a limit would pass for "nothing recorded"
+  const oldest = [...live<Sleep>(records, 'sleep').map((x) => x.day ?? dayKeyAt(x.end, x.tz)), ...live<HealthDay>(records, 'healthDay').flatMap((x) => (x.day ? [x.day] : []))].sort()[0] ?? r.today;
+  const back = Math.max(60, diffDays(r.today, r.from < oldest ? oldest : r.from) + 1);
+  const { nights, unsure } = knownNights(records, { today: r.today, now: env.now, tz: env.tz }, back);
   const slept = new Map(nights.map((n) => [n.day, n]));
   const first = [...slept.keys(), ...watch.keys()].sort()[0];
+  const pieces = unsure.filter(within(r));
+  const partly = pieces.length ? [`Only part of the night, or two sources that disagree, so the length is unknown, on: ${pieces.slice(-10).join(', ')}.`] : [];
   const k = known(r, first);
   const days = k ? [...new Set([...slept.keys(), ...watch.keys()])].filter(within(k)).sort() : [];
-  if (!k || !days.length) return { head: [`SLEEP AND WATCH, ${span(r)}: nothing recorded. How they slept or moved then is unknown.`], views: [] };
+  if (!k || !days.length) return { head: [`SLEEP AND WATCH, ${span(r)}: ${pieces.length ? 'no night known for certain.' : 'nothing recorded. How they slept or moved then is unknown.'}`, ...partly], views: [] };
   const night = (n: Night) => `slept ${n.fromTimes ? 'at most ' : ''}${hm(n.minutes)}${n.napMin ? ` (naps ${hm(n.napMin)} of it)` : ''}${n.start !== undefined && n.end !== undefined && !n.napsInside ? `, ${clock(n.start, n.tz)} to ${clock(n.end, n.tz)}` : ''}${n.awakeMin ? `, awake ${r0(n.awakeMin)} min` : ''}${n.stages?.deep ? `, deep ${hm(n.stages.deep)}` : ''}${n.stages?.rem ? `, REM ${hm(n.stages.rem)}` : ''}${n.avgHr ? `, heart rate asleep ${n.avgHr}` : ''}`;
+  // a night with only its times is at most that long: it stays out of an average of measured ones, and never is the longest
+  const sleepOf = (all: Night[]) => {
+    const measured = all.filter((n) => !n.fromTimes), x = measured.length ? measured : all;
+    return x.length ? [`sleep ${measured.length ? '' : 'at most '}${hm(mean(x.map((n) => n.minutes)))} (${plural(x.length, measured.length ? 'measured night' : 'night')})`] : [];
+  };
   const avg = (ds: string[]) => [
-    ...((x) => (x.length ? [`sleep ${hm(mean(x.map((n) => n.minutes)))} (${plural(x.length, 'night')})`] : []))(ds.flatMap((d) => slept.get(d) ?? [])),
+    ...sleepOf(ds.flatMap((d) => slept.get(d) ?? [])),
     ...WATCH.flatMap(([key, say]) => { const x = ds.filter((d) => d !== r.today).flatMap((d) => watch.get(d)?.[key] ?? []); return x.length ? [`${say(mean(x))} (${plural(x.length, 'day')})`] : []; }),
   ].join(', ');
-  const pieces = unsure.filter(within(k));
   const mine = days.flatMap((d) => slept.get(d) ?? []);
-  const sorted = [...mine].sort((a, b) => a.minutes - b.minutes);
+  const sorted = mine.filter((n) => !n.fromTimes).sort((a, b) => a.minutes - b.minutes);
   return {
     head: [
       `SLEEP AND WATCH, ${span(k)}: ${plural(mine.length, 'night')} known of ${lengthOf(k)}; a night belongs to the day they woke up.${mine.length < lengthOf(k) ? ' The rest are unknown, not short.' : ''}`,
       ...starts(r, first),
       ...(days.length > 1 ? [`Average: ${avg(days)}.`] : []),
       ...(sorted.length > 2 ? [`Shortest night ${hm(sorted[0].minutes)} (${dated(sorted[0].day)}), longest ${hm(sorted.at(-1)!.minutes)} (${dated(sorted.at(-1)!.day)}).`] : []),
-      ...(pieces.length ? [`Only part of the night, or two sources that disagree, on: ${pieces.slice(-10).join(', ')}.`] : []),
+      ...partly,
     ],
     views: [
       days.map((d) => `${dated(d)}: ${[slept.has(d) ? night(slept.get(d)!) : '', ...WATCH.flatMap(([key, say]) => { const v = watch.get(d)?.[key]; return v ? [say(v)] : []; })].filter(Boolean).join('; ')}`),
@@ -419,7 +430,7 @@ function talks(records: AnyRecord[], r: Range, words: string, env: LookEnv, dayS
   const gone = records.filter((x): x is MemoryCard => x.kind === 'memory' && !!x.deleted).map((m) => telling(m.text)).filter((x) => x.length > 0);
   const forgotten = (text: string) => gone.some((g) => shared(g, text) >= Math.ceil(g.length * 0.75));
   const dayAt = (ms: number) => dayKeyAt(ms, env.tz, dayStart);
-  const all = (env.talks?.() ?? []).filter((m) => m.text.trim() && !forgotten(m.text));
+  const all = (env.talks?.() ?? []).filter((m) => m.text.trim() && !forgotten(m.text)).map((m) => (m.more && forgotten(m.more) ? { ...m, more: undefined } : m));
   const pool = all.map((m, i) => ({ m, i, n: hits(`${m.text} ${m.more ?? ''}`) })).filter((x) => inside(dayAt(x.m.at)));
   // the best matches, then the newest; one word out of many isn't a match while a better one exists
   const top = Math.max(0, ...pool.map((x) => x.n));
@@ -431,7 +442,7 @@ function talks(records: AnyRecord[], r: Range, words: string, env: LookEnv, dayS
   const said = [...ids].sort((a, b) => a - b).map((i) => all[i]);
   const cards = live<MemoryCard>(records, 'memory').filter((m) => (want.length ? hits(m.text) >= Math.max(1, want.length / 2) : !r.open) && m.validFrom <= r.to && (!m.validUntil || m.validUntil >= r.from || r.open));
   const notes = [
-    ...cards.map((m) => `Note from ${m.validFrom}${m.validUntil ? ` until ${m.validUntil}` : ''}: "${one(m.text, 200)}"${m.was?.length ? ` (before: ${m.was.slice(-2).map((w) => `"${one(w.text, 120)}"`).join(', ')})` : ''}`),
+    ...cards.map((m) => `Note from ${m.validFrom}${m.validUntil ? ` until ${m.validUntil}` : ''}: "${one(m.text, 200)}"${m.was?.some((w) => !forgotten(w.text)) ? ` (before: ${m.was.filter((w) => !forgotten(w.text)).slice(-2).map((w) => `"${one(w.text, 120)}"`).join(', ')})` : ''}`),
     ...live<DayNote>(records, 'dayNote').filter((x) => x.note && inside(x.day ?? '') && (!want.length || hits(x.note) > 0)).map((x) => `Their own note on ${dated(x.day!)}: "${one(x.note!, 200)}"`),
   ];
   const about = words ? ` about "${one(words, 60)}"` : '';
@@ -448,11 +459,11 @@ function talks(records: AnyRecord[], r: Range, words: string, env: LookEnv, dayS
 export function lookBack(records: AnyRecord[], input: unknown, env: LookEnv, room = LOOK_LIMITS.chars): string {
   const o = (input && typeof input === 'object' ? input : {}) as Record<string, unknown>;
   const text = (v: unknown) => (typeof v === 'string' ? v.trim() : '');
-  const words = text(o.words).slice(0, 80), askedFrom = text(o.from), askedTo = text(o.to);
+  const words = text(o.words).replace(/"/g, '').slice(0, 80), askedFrom = text(o.from), askedTo = text(o.to);
   for (const d of [askedFrom, askedTo]) if (d && !isDayKey(d)) return `"${one(d, 30)}" is not a day. Give days as YYYY-MM-DD.`;
   const s = settingsOf(records), dayStart = s?.dayStartHour ?? 0, weekStart = s?.weekStart ?? 1;
   const today = dayKeyAt(env.now, env.tz, dayStart);
-  const asked = Array.isArray(o.what) ? KINDS.filter((x) => (o.what as unknown[]).includes(x)) : KINDS.filter((x) => x === o.what);
+  const asked = KINDS.filter((x) => String(o.what ?? '').toLowerCase().split(/[^a-z]+/).includes(x));
   const open = !askedFrom && !askedTo;
   // one day named: that day. Only an end: everything up to it. Turned round: turned back
   let from = askedFrom || (words || askedTo || asked.length ? EVER : addDays(today, -13)), to = askedTo || (asked.length === 1 && asked[0] === 'plan' && askedFrom ? addDays(askedFrom > today ? askedFrom : today, 13) : askedFrom > today ? askedFrom : today);
@@ -482,7 +493,7 @@ export function lookNote(today: string): string {
   return `LOOK BACK: \`look_back\` opens their records from any day. Today is ${dated(today)}. The days before it: ${days.join(', ')}.`;
 }
 
-/** The figures a look gave, for the checks on the answer: dates and clock times are no figures. */
-export const lookedNumbers = (text: string): number[] => numbersIn(text.replace(/\d{4}-\d{2}-\d{2}|\b\d{1,2}:\d{2}\b/g, ' '));
-/** The calorie figures among them: a day they asked about may be named even when FACTS withhold a figure near it. */
-export const lookedKcal = (text: string): number[] => [...text.matchAll(/(\d+) kcal/g)].map((m) => Number(m[1]));
+/** The figures a look gave, for the checks on the answer: not dates, clock times or the words it was asked with. */
+export const lookedNumbers = (text: string): number[] => numbersIn(text.replace(/(?:matching|matches|about|called) "[^"\n]*"|\d{4}-\d{2}-\d{2}|\b\d{1,2}:\d{2}\b/g, ' '));
+/** The calories of food among them: a day they asked about may be named even when FACTS withhold a figure near it. */
+export const lookedKcal = (text: string): number[] => [...text.matchAll(/(\d+) kcal(?! burned)/g)].map((m) => Number(m[1]));
