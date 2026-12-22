@@ -20,6 +20,8 @@ on:
       - 'src/contracts/**'
       - 'tools/native-app/build-signed.mjs'
       - 'tools/native-app/data-proof.mjs'
+      - 'tools/native-app/core-proof.mjs'
+      - 'tools/native-app/mirror.init.gradle'
       - '.github/workflows/phone-build.yml'
 
 permissions:
