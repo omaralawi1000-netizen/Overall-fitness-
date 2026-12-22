@@ -23,32 +23,36 @@ import org.json.JSONObject
 object Surfaces {
   const val WORKOUT = 1
   private const val ALERT = 2
-  private const val CH_WORKOUT = "aven.workout"
+  const val CH_WORKOUT = "aven.workout"
   private const val CH_ALERT = "aven.rest-over"
-  private const val CH_ALERT_ALARM = "aven.rest-over.alarm"
+  const val CH_ALERT_ALARM = "aven.rest-over.alarm"
+
+  /** Rest over, long enough to feel through a pocket (old Aven's own pattern). */
+  val REST_BUZZ = longArrayOf(0, 400, 120, 400, 120, 700)
 
   /** Test builds: every button drawn, by "rev/action", so a proof can tap one kept from an earlier state (S1a). */
   val drawn = java.util.concurrent.ConcurrentHashMap<String, PendingIntent>()
 
   fun channels(context: Context) {
+    restChannels(context)
+    val nm = context.getSystemService(NotificationManager::class.java)
+    if (nm.getNotificationChannel(CH_ALERT) == null) nm.createNotificationChannel(alertChannel(CH_ALERT, "Rest over (notification sound)", AudioAttributes.USAGE_NOTIFICATION_EVENT, longArrayOf(0, 250, 120, 250)))
+  }
+
+  /** What the workout screen's rest needs (Rest.kt): the quiet countdown, and the rest-over on the alarm volume, which is
+   *  heard with the phone on vibrate too. Android keeps a channel's sound and buzz as first made; new ones need a new id. */
+  fun restChannels(context: Context) {
     val nm = context.getSystemService(NotificationManager::class.java)
     if (nm.getNotificationChannel(CH_WORKOUT) == null) nm.createNotificationChannel(
       NotificationChannel(CH_WORKOUT, "Workout", NotificationManager.IMPORTANCE_LOW).apply { setShowBadge(false); lockscreenVisibility = Notification.VISIBILITY_PUBLIC })
-    if (nm.getNotificationChannel(CH_ALERT) == null) nm.createNotificationChannel(
-      NotificationChannel(CH_ALERT, "Rest over", NotificationManager.IMPORTANCE_HIGH).apply {
-        lockscreenVisibility = Notification.VISIBILITY_PUBLIC
-        enableVibration(true)
-        vibrationPattern = longArrayOf(0, 250, 120, 250)
-        setSound(RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION), AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_NOTIFICATION_EVENT).build())
-      })
-    // Test builds only, for now (his phone slot): the same tone on the alarm stream, which also sounds on vibrate.
-    if (Core.doorOpen && nm.getNotificationChannel(CH_ALERT_ALARM) == null) nm.createNotificationChannel(
-      NotificationChannel(CH_ALERT_ALARM, "Rest over (alarm sound)", NotificationManager.IMPORTANCE_HIGH).apply {
-        lockscreenVisibility = Notification.VISIBILITY_PUBLIC
-        enableVibration(true)
-        vibrationPattern = longArrayOf(0, 250, 120, 250)
-        setSound(RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION), AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM).build())
-      })
+    if (nm.getNotificationChannel(CH_ALERT_ALARM) == null) nm.createNotificationChannel(alertChannel(CH_ALERT_ALARM, "Rest over", AudioAttributes.USAGE_ALARM, REST_BUZZ))
+  }
+
+  private fun alertChannel(id: String, name: String, usage: Int, buzz: LongArray) = NotificationChannel(id, name, NotificationManager.IMPORTANCE_HIGH).apply {
+    lockscreenVisibility = Notification.VISIBILITY_PUBLIC
+    enableVibration(true)
+    vibrationPattern = buzz
+    setSound(RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION), AudioAttributes.Builder().setUsage(usage).build())
   }
 
   /** Draw the state: the service and its notification while a workout runs, nothing once it is finished. */
@@ -61,7 +65,13 @@ object Surfaces {
     WorkoutService.ensure(context, state)
   }
 
-  private fun openApp(context: Context): PendingIntent? =
+  /** Ask for a Live Update. Android has this from 16's December 2025 update (36.1); on the first 16 the call isn't there
+   *  and would crash the core. */
+  fun promote(b: Notification.Builder) {
+    if (Build.VERSION.SDK_INT >= 36 && Build.VERSION.SDK_INT_FULL >= Build.VERSION_CODES_FULL.BAKLAVA_1) b.setRequestPromotedOngoing(true)
+  }
+
+  fun openApp(context: Context): PendingIntent? =
     context.packageManager.getLaunchIntentForPackage(context.packageName)?.let { PendingIntent.getActivity(context, 0, it, PendingIntent.FLAG_IMMUTABLE) }
 
   /**
@@ -123,7 +133,7 @@ object Surfaces {
       b.addAction(button(context, state, "add30", "+30"))
       b.addAction(button(context, state, "skip", "Skip"))
     }
-    if (Build.VERSION.SDK_INT >= 36) b.setRequestPromotedOngoing(true)
+    promote(b)
     return b.build()
   }
 

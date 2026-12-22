@@ -14,6 +14,7 @@ import { CoachLayer } from './coach/CoachScreen';
 import { useAutoBackup } from './data/autoBackup';
 import { useCoreRecord } from './data/coreRecord';
 import { useProofRunner } from './data/proofRunner';
+import { useRestAlert } from './data/restAlert';
 import { goBack, provide, push, useNav, type Tab } from './nav';
 import { Stack } from './ui/Stack';
 import { Tabs } from './ui/Tabs';
@@ -38,6 +39,8 @@ export default function App() {
   useAutoBackup();
   // the live workout's lines from the native core go into history on every open (src/native/data/coreRecord.ts)
   useCoreRecord();
+  // a rest's end is heard with the phone locked (src/native/data/restAlert.ts)
+  useRestAlert();
   // test builds only: the emulator rehearsals' backup steps (src/native/data/proofRunner.ts)
   useProofRunner();
   // You is a page pushed over whatever shows (the glyph at the home's top right), not a tab (DESIGN.md 7)

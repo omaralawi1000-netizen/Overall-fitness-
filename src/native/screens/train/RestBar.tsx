@@ -47,7 +47,8 @@ export function useRest(session: Session) {
     if (sec === null || paused) { lastSec.current = sec; return; }
     if (sec !== lastSec.current) {
       if (sec <= 3 && sec >= 1 && lastSec.current !== null && lastSec.current > sec) { haptic.select(); pulse.value = withSequence(withTiming(1.08, { duration: 90 }), withSpring(1, M.quick)); }
-      if (sec <= 0 && lastSec.current !== null && lastSec.current > 0) { haptic.success(); pulse.value = withSequence(withTiming(1.12, { duration: 110 }), withSpring(1, M.calm)); }
+      // seen happening, not found over on coming back to Aven: the phone itself said it then
+      if (sec <= 0 && sec > -2 && lastSec.current !== null && lastSec.current > 0) { haptic.success(); pulse.value = withSequence(withTiming(1.12, { duration: 110 }), withSpring(1, M.calm)); }
       lastSec.current = sec;
     }
   }, [sec, paused, pulse]);

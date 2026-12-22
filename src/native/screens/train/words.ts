@@ -1,4 +1,6 @@
 // Every word the workout shows, in English and Danish.
+import type { SetDone, WorkSet } from '../../../engine/model';
+import { exerciseName, type ExerciseInfo } from '../../../engine/training';
 import { fmtNum, kgToDisplay, type WeightUnit } from '../../../engine/units';
 
 export type Lang = 'en' | 'da';
@@ -53,6 +55,9 @@ const W = {
   finishHint: ['Hold Finish to end the workout', 'Hold Afslut for at slutte'],
   rest: ['Rest', 'Pause'],
   go: ['Go', 'Kør'],
+  restOver: ['Rest over', 'Pausen er slut'],
+  alertsOff: ['Rest alerts are off, so a locked phone can only buzz when a rest ends', 'Pausebeskeder er slået fra, så en låst telefon kan kun vibrere, når pausen er slut'],
+  turnOn: ['Turn on', 'Slå til'],
   skip: ['Skip', 'Spring over'],
   finish: ['Finish', 'Afslut'],
   holdFinish: ['Hold to finish', 'Hold for at afslutte'],
@@ -129,4 +134,16 @@ export function tonnage(kg: number, unit: WeightUnit, lang: Lang): string {
   const v = kgToDisplay(kg, unit);
   if (unit === 'kg' && v >= 10000) return `${fmtNum(v / 1000, lang, 1)} t`;
   return `${Math.round(v).toLocaleString(lang === 'da' ? 'da-DK' : 'en-GB')} ${unit}`;
+}
+
+/** The set to do next in words, the same on the workout screen and in the phone's own rest alert: "Barbell Bench Press", "Set 3",
+ *  "80 kg × 8". */
+export function nextLine(x: ExerciseInfo, set: WorkSet, label: string, v: Omit<SetDone, 'at'>, unit: WeightUnit, lang: Lang): { name: string; set: string; numbers: string } {
+  return {
+    name: exerciseName(x, lang),
+    set: set.type === 'warmup' ? t(lang, 'warmup') : `${t(lang, 'set')} ${label}`,
+    numbers: x.logType === 'duration' ? `${v.durationSec ?? '–'} s`
+      : x.logType === 'distance' ? (v.distanceM !== undefined ? `${fmtNum(v.distanceM / 1000, lang, 2)} km` : '–')
+      : v.kg !== undefined ? `${w(v.kg, unit, lang)} ${unit} × ${v.reps ?? '–'}` : `${v.reps ?? '–'} ${t(lang, 'reps')}`,
+  };
 }
