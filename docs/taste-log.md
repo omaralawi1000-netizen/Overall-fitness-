@@ -75,7 +75,19 @@ Asked whether design threads should keep using it, Omar said: "No, delete that."
 
 ## Entries
 
-### 22 Dec 2026: the workout in Food's layout (still pictures): SENT 17:47, NO ANSWER YET
+### 22 Dec 2026: the calm workout, one set at a time (still pictures): SENT 20:35, NO ANSWER YET
+Drawn after "way too cluttered" (next entry). Pictures, README and source: `aven2/workout-calm-2026-12-22/` in the shared folder. Everything below is Claude's design and reading, not his words.
+- **Only the set he is on:** the exercise with last time's set, the weight, the reps, one Log set button. Two quiet lines open the rest: "Set 2 of 4" (all sets) and "Next exercise" (the whole workout).
+- **Behind the three dots:** swap, rest time, note, how to do it. Tapping the weight opens the plates per side and a keypad.
+- **Rest:** the sheet slides down, the place opens and the time left stands big in it. Next set, -15 s, Skip rest, +15 s below.
+- **His question about 200 to 300 exercises:** the picture in the place follows the equipment, one per kind. Drawn: barbell, dumbbells, cable, pull-up bar. Still to make: machine, kettlebell, Smith machine, band. The training figure big instead was tried and dropped: it looks like a sticker on the photo.
+- **Outside check (GPT Astra, high, blind, three runs):** 8 to 8.5 for beauty and clarity, the cluttered version 7 and 6, Food 9 and 9.
+- **Weakest:** the weight shows twice, in the place and between the buttons. Never on a phone, no motion yet.
+
+### 22 Dec 2026: the workout in Food's layout (still pictures): WAY TOO CLUTTERED
+**Verdict (Omar, 22 Dec 20:14): "That is way too cluttered, in my opinion. when I say make it a little more creative, I don't say like before with the water glass. I mean the other things. ... what do you think of the wallpaper? Should it still be there? I mean it doesn't look that bad in my opinion, but it's way too cluttered. Many of those can be in pop-ups. Many of the for example the notes and the things. ... A pop-up like the 3 dots or anything like that. ... Is that because like 30% of the screen or 40% takes up the wallpaper? I mean, it doesn't really look that bad. ... when you have those barbells also, does it have for like there's a 200 exercises or 300?"**
+Reading: "put things in front of you" (14:05) meant the few things he needs for this set, not all of them. The same set was shown three times. Worth remembering: GPT gave this page 9 and 8 before he saw it, so count what is on the screen before trusting a score.
+
 Drawn after he settled Food ("I'm very happy with the food section", 22 Dec 15:04, big number a little higher, scroll for more), to match it. Pictures, README and source: `aven2/workout-normal-2026-12-22/` in the shared folder. Everything below is Claude's design and reading, not his words.
 - **Same bones as Food:** the big number in his place (the weight, or the time left in the rest), the real lift standing on the sheet's edge, one sheet that scrolls, one floating bar. No tab bar during a workout.
 - **On the sheet, in front of him:** which exercise and why today's weight, his sets beside last time's, the set he is on opened with two big steppers and the plates per side, what comes after, and the next exercise. Further down: the rest of the workout, what is done, the totals so far.
