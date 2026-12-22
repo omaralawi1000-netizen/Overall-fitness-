@@ -529,7 +529,7 @@ Codex looked at it, sent 21:51. The strip is Claude's and Codex's pick, Gemini w
 Pictures and source: `aven2/health-now-first-2026-12-22/` (`second/` is newest).
 - **The front shows now, a tap shows why, further down is how it has been.** His words: "When I wake up, I want to see the insights ... I see the whole last 7 days at one site ... it doesn't really make sense."
   So no titles by time any more; every tile says its own time (last night, today, last 7 days).
-- **Sleep tile (polished 23 Dec, 00:25):** last night as one capsule from night blue to morning pink with the times in it, his usual night in grey under it, and one sentence ("Awake only 12 min, half your usual").
+- **Sleep tile (polished 23 Dec, 00:15):** last night as one capsule from night blue to morning pink with the times in it, his usual night in grey under it, and one sentence ("Awake only 12 min, half your usual").
   The stages stand on Sleep's page only: a front that shows the same chart as the page is the mistake he named. It is the same capsule he drags when a night is missing. A missed night: the seven nights stand there instead.
 - **The question comes after the news.** In the morning Sleep stands first, then "How tired are you?". When something is missing, or in the evening, the question comes first. Then Heart and Steps, Cardio and Weight, All measurements.
 - **The past is grey, now has the colour.** In every small chart only the mark he reads is coloured. Steps show yesterday until the day has got going.
