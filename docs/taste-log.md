@@ -75,6 +75,20 @@ Asked whether design threads should keep using it, Omar said: "No, delete that."
 
 ## Entries
 
+### 22 Dec 2026: You, your goal, the weekly review and settings (moving sketch): SENT, NO VERDICT YET
+Page: https://claude.ai/artifact/BRNn5sEaVF7Q9ThFcCtiQy ("Aven, you and your week"). Source, tools, film strips and GPT's reviews: `aven2/you-week-2026-12-22/` in the shared folder. All of it is Claude's choice, not his words; all numbers are samples.
+- **One gesture, three lengths of time.** On Home a sideways drag moves through the day. In the week it moves from Sunday afternoon into the night before Monday. In the goal it moves through the whole season, drawn as one morning.
+- **The goal** stands far off in the mist at the other shore, small, with "goal" over it; today's number stands large in the water. The mist belongs to the goal only and thins as he gets closer. On the day he weighs in at it, the far number comes forward and takes the place of his own, the mist lifts, and two rows ask what now: stay there, or pick what's next. A lift goal has its own place (cliffs).
+- **The week** plays by itself once (about 7 seconds, a touch ends it) and lands on one sentence. Five pages: sessions, best lift, protein, sleep, weight. Each compares with the three weeks before when he taps the number.
+- **One thing for next week.** The pill suggests one, its name opens two others and "Nothing". Monday does not exist until he taps "Plan it": then the night goes by and the plan's number comes up with the sun. Undo takes the night back.
+- **Settings** is the same place behind frost, rows without boxes. A value he can change right there is dark, one that opens a page is lighter with an arrow. Each change says what it changed and from when, with Undo.
+- **You has its own bar**: Goal, Week, Settings, with the Coach button where it always is. The You sign becomes × and goes back to Home. The Coach's look is left open.
+- **Eight weeks it has to hold in:** good, midweek, rough, sick, half logged, goal reached, a date that is too soon, and a friend's first week. Not logged reads as unknown ("Pull, Push and Legs are in. I don't know about wrestling."), never as zero; an old weigh-in stops the estimate and asks for a new one; a sick week made the plan wait; a rough week says what it costs in time and nothing more.
+
+Scores (GPT Astra, high, strict prompt): 7.9, 8.0, 8.0. Beside the home he loves, for a judge that wasn't told which one he loves: **home 9.1, this 8.3**. design-judge about 8.2, motion-judge 6.1, both before the fixes. After the last score two of its faults were fixed (the word "goal" over the far number, Monday's number rising at once). Claude: 8.4. About $1.20.
+What holds it back: under his 9; never on a real phone, so smoothness, blur and touch are unknown; settings is calm but the least special part; planning 40 g of protein gets nearly as big a moment as reaching a goal.
+Learned: something that isn't planned yet shouldn't be on the page; making it appear is the reward. A second number on the screen needs its name. A rough week reads kinder with what it costs than with comfort. The same strict prompt always finds eight more faults and barely moves; a side by side with something he loves says more.
+
 ### 22 Dec 2026: the workout, "the grip", version 2 (moving sketch): SENT 13:10, NO VERDICT YET
 Page: https://claude.ai/artifact/Csg3nbWQDrQs4vvBrstmmT ("Aven workout 2"). Source, tools and film strips: `aven2/workout-grip-v2-2026-12-22/` in the shared folder. A test build that runs through every movement by itself and measures it: `aven2/workout-grip-v2-test/`.
 Everything below is Claude's reading of his verdict on version 1, not his words.
