@@ -6,7 +6,7 @@
  * sets is "did it, can't say how much"; a set holds only the numbers that were given. Only what was done is written, so
  * nothing here ever says that something was skipped.
  */
-import { change, changed, dayStartOf, find, no, readKg, restart, settingsIn, whenIn, within, words, type LogCtx, type Logged, type Once, type Refused, type WhenFix } from './log';
+import { change, changed, dayBegan, dayStartOf, find, no, readKg, restart, settingsIn, whenIn, within, words, type LogCtx, type Logged, type Once, type Refused, type WhenFix } from './log';
 import { CATALOG_BY_ID } from './data/exercises';
 import type { AnyRecord, LogType, Routine, Session, SetDone, Slot, WorkSet } from './model';
 import type { NewRecord, Op } from './plan';
@@ -118,8 +118,10 @@ export function draftWorkout(records: AnyRecord[], o: { routineId?: string; exer
     ...(routine?.items ?? []).map((it) => ({ exerciseId: it.exerciseId, warmupSets: it.warmupSets, workingSets: it.workingSets, ...(it.note ? { note: it.note } : {}) })),
     ...(o.exerciseIds ?? []).map((exerciseId) => ({ exerciseId, warmupSets: 0, workingSets: 3 })),
   ];
-  return { ...(routine ? { name: routine.name } : {}), exercises: items.map((it) => {
-    const p = performances(records, it.exerciseId).find((x) => sessionDay(x.session, dayStart) < o.day);
+  return { ...(routine ? { name: routine.name } : {}), exercises: items.map((it, i) => {
+    const past = performances(records, it.exerciseId).filter((x) => sessionDay(x.session, dayStart) < o.day);
+    // the same exercise twice (a top set, then lighter ones): each has its own from that workout, in order
+    const p = past.filter((x) => x.session.id === past[0].session.id).reverse()[items.slice(0, i).filter((x) => x.exerciseId === it.exerciseId).length];
     if (!p) return it;
     const sets = p.sets.filter((s) => s.done && !s.skipped).map((s): SetInput => {
       const { kg, reps, durationSec, distanceM, entered } = s.done!;
@@ -149,7 +151,7 @@ export function finishWorkout(c: LogCtx, id: string, { end, minutes }: { end?: '
     const ops = r.ok ? r.action.ops : [];
     const first = ops.find((op) => op.op === 'update' && op.id === id);
     const set = { endedAt: c.now, events: [...s.events, { type: 'finish', at: c.now }], ...(first?.op === 'update' ? first.set : {}), state: 'finished', pausedAt: null, rest: null };
-    return change(id, 'session.finish', `${words(c)('Finished', 'Afsluttede')} ${s.name}`, [{ op: 'update', id, set, ifMatches: { state: s.state } }, ...ops.filter((op) => op !== first)]);
+    return change(id, 'session.finish', `${words(c)('Finished', 'Afsluttede')} ${s.name}`, [{ op: 'update', id, set, ifRev: s.rev }, ...ops.filter((op) => op !== first)]);
   }
   const left = forgotten(c.records, s, c.now);
   const at = end ?? (left ? 'lastSet' : 'now');
@@ -211,14 +213,15 @@ export function removeSet(c: LogCtx, setId: string): Logged {
   return fixed(c, setId, x.slot.exerciseId, [{ op: 'delete', id: setId }]);
 }
 
-/** A set ticked by mistake: not done. One that was never planned has nothing left to say, so it goes. */
+/** A set ticked by mistake: not done. One written down afterwards has nothing left to say, so it goes; one that was on
+ *  the screen before he ticked it (a warm-up can have no numbers) stays, undone. */
 export function markNotDone(c: LogCtx, setId: string): Logged {
   const set = find(c, setId, 'set');
   const x = set && overSlot(c, set.slotId);
   if (!set || !x) return no('missing');
   if ('why' in x) return x;
   if (!set.done) return no('same');
-  return set.planned ? fixed(c, setId, x.slot.exerciseId, [{ op: 'update', id: setId, set: { done: null } }]) : removeSet(c, setId);
+  return set.planned || set.createdAt < set.done.at ? fixed(c, setId, x.slot.exerciseId, [{ op: 'update', id: setId, set: { done: null } }]) : removeSet(c, setId);
 }
 
 const REPS: LogType[] = ['weightReps', 'bodyweightReps'];
@@ -266,7 +269,8 @@ export function fixWorkout(c: LogCtx, id: string, o: { name?: string; note?: str
   if ('why' in s) return s;
   if (o.minutes != null && !within(o.minutes, 1, 1440)) return no('badNumber', 'minutes');
   if (o.name !== undefined && !o.name.trim()) return no('empty', 'name');
-  const dayStart = dayStartOf(c), was = sessionDay(s, dayStart), w = restart(c, s, s.startedAt, was, o.when);
+  const dayStart = dayStartOf(c), was = sessionDay(s, dayStart);
+  const w = restart(c, s, s.startedAt, was, o.when) ?? (s.startedAt === undefined && o.minutes != null ? dayBegan(c, s, was, o.minutes * 60, o.when) : undefined);
   if (w && 'why' in w) return w;
   const slots = c.records.filter((r): r is Slot => r.kind === 'slot' && r.sessionId === id && !r.deleted);
   const sets = c.records.filter((r): r is WorkSet => r.kind === 'set' && r.sessionId === id && !r.deleted);
@@ -287,26 +291,34 @@ export function fixWorkout(c: LogCtx, id: string, o: { name?: string; note?: str
   let startedAt = s.startedAt;
   const length = trainedSec({ ...s, state: 'finished', endedAt, pausedMs, durationSec });
   // then the clock moves, with everything on it
-  let shift: ((t: number) => number) | undefined;
+  let shift: ((t: number) => number) | undefined, marks = s.events.filter((e) => e.type !== 'finish' && e.type !== 'abandon');
   if (w) {
-    if (w.startAt === undefined) { startedAt = endedAt = undefined; pausedMs = 0; durationSec = length; }
-    else if (startedAt === undefined) { startedAt = w.startAt; endedAt = length === undefined ? undefined : w.startAt + length * 1000; durationSec = undefined; }
+    if (w.day !== was && (startedAt === undefined || w.startAt === undefined)) { pausedMs = 0; marks = marks.filter((e) => e.type === 'plan'); }
+    if (w.startAt === undefined) { startedAt = endedAt = undefined; durationSec = length; }
+    else if (startedAt === undefined) {
+      startedAt = w.startAt;
+      marks = marks.filter((e) => e.type === 'plan' || e.at >= w.startAt!);
+      if (length !== undefined) ({ endedAt, pausedMs } = endAfter({ ...s, startedAt, pausedMs, events: marks }, length));
+      durationSec = undefined;
+    }
     else { const by = w.startAt - startedAt; startedAt = w.startAt; if (endedAt !== undefined) endedAt += by; shift = (t) => t + by; }
   }
   if (endedAt !== undefined && endedAt > c.now) return no('future');
-  if (w && w.startAt === undefined && !fits(w.day, durationSec, s.tz, { now: c.now, dayStart })) return no('future');
+  if ((w || o.minutes != null) && startedAt === undefined && !fits(w?.day ?? was, durationSec, s.tz, { now: c.now, dayStart })) return no('future');
   // the start isn't known after all: the sets he ticked still have their own times
   const stay = w && w.startAt === undefined && w.day === was;
+  // and once it is known again, those inside the workout are real; the rest only had the workout's own moment
+  const real = (t: number) => stay || (w?.day === was && t !== s.at && t >= startedAt! && (endedAt === undefined || t <= endedAt));
   // no set after the end: when he says it was shorter, the last ones move up to it
-  const setAt = (t: number) => Math.min(shift ? shift(t) : w && !stay ? endedAt ?? startedAt ?? w.at : t, endedAt ?? Infinity);
+  const setAt = (t: number) => Math.min(shift ? shift(t) : w && !real(t) ? endedAt ?? startedAt ?? w.at : t, endedAt ?? Infinity);
   if (sets.some((x) => x.done && setAt(x.done.at) > c.now) || (shift && s.events.some((e) => (e.type === 'pause' || e.type === 'resume') && shift(e.at) > c.now && (endedAt === undefined || shift(e.at) <= endedAt)))) return no('future');
 
   const move = shift ?? ((t: number) => t);
   const closing = revive ? 'finish' : s.state === 'abandoned' ? 'abandon' : 'finish';
-  const inside = s.events.filter((e) => e.type !== 'finish' && e.type !== 'abandon').map((e) => ({ ...e, at: move(e.at) })).filter((e) => endedAt === undefined || e.at <= endedAt);
+  const inside = marks.map((e) => (e.type === 'plan' ? e : { ...e, at: move(e.at) })).filter((e) => endedAt === undefined || e.at <= endedAt);
   // a corrected length ends the training: a pause he never came back from is not in it
   if (o.minutes != null && inside.at(-1)?.type === 'pause') inside.pop();
-  const events = startedAt === undefined ? [] : [...(inside.length && s.startedAt !== undefined ? inside : [{ type: 'start' as const, at: startedAt }]), ...(endedAt === undefined ? [] : [{ type: closing as 'finish' | 'abandon', at: endedAt }])];
+  const events = startedAt === undefined ? inside.filter((e) => e.type !== 'start') : [...(inside.some((e) => e.type === 'start') ? inside : [{ type: 'start' as const, at: startedAt }, ...inside].sort((a, b) => a.at - b.at)), ...(endedAt === undefined ? [] : [{ type: closing as 'finish' | 'abandon', at: endedAt }])];
   const timed = !!w || endedAt !== s.endedAt || durationSec !== s.durationSec || pausedMs !== s.pausedMs || revive;
   const set = changed(s, {
     name: o.name?.trim(), note: o.note === undefined ? undefined : o.note?.trim() || null, ...(revive ? { state: 'finished' } : {}),
