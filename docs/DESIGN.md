@@ -493,6 +493,12 @@ open fitness, "how my cardio have been and what I've been doing"; "recommendatio
 Pictures, source, every message and the function behind it: `aven2/health-coach-2026-12-22/` in the shared folder (second round, 18:45; the first is in
 `round-1/`). A sister of Food, Train and You: one number standing in the place, the sheet from 304 of 892, the same glass, the same bars.
 
+**22 Dec 20:55: three new overviews wait for his pick** (`aven2/health-three-2026-12-22/`; his words and the scores in `taste-log.md`). What is written below is
+the version he called "not bad" (20:24). Until he picks, only these hold for all three:
+- Nothing is shown twice on the first screen: the big number says how long he slept, the row says when he went to bed.
+- Every number says what it means in a few words ("Usually 56 after wrestling").
+- The first screen holds what he needs, scrolling shows more, and details open as a pop-up over Health: big number, short message, one picture, at most one button.
+
 **The overview**
 - **Last night's sleep stands in the place** ("7 40, min asleep last night"); a tap opens Sleep. No night recorded: the number the Coach talks about
   (weight). First day: steps, the one thing the phone already knows. The number in the place never stands on a tile as well.
