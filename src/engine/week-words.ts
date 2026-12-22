@@ -68,7 +68,7 @@ export function consequence(records: AnyRecord[], edit: Edit, today: string): Wo
       const back = p.to && addDays(p.to, 1);
       const start = p.from > today ? p.from : null;
       return both((l) => (l === 'en' ? `Nothing is planned${start ? ` from ${dayWord(start, today, l)}` : ''} until ${back ? dayWord(back, today, l) : 'you say you are back'}`
-        : `Intet er planlagt${start ? ` fra ${dayWord(start, today, l)}` : ''}, før ${back ? dayWord(back, today, l) : 'du siger, du er tilbage'}`));
+        : `Intet er planlagt${start ? ` fra ${dayWord(start, today, l)}` : ''}${back ? ` før ${dayWord(back, today, l)}` : ', før du siger, du er tilbage'}`));
     }
     case 'plan.resume': return { en: 'The plan counts again', da: 'Planen gælder igen' };
     case 'plan.notTrained': {
