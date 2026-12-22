@@ -116,8 +116,10 @@ export function draftWorkout(records: AnyRecord[], o: { routineId?: string; exer
     ...(routine?.items ?? []).map((it) => ({ exerciseId: it.exerciseId, warmupSets: it.warmupSets, workingSets: it.workingSets, ...(it.note ? { note: it.note } : {}) })),
     ...(o.exerciseIds ?? []).map((exerciseId) => ({ exerciseId, warmupSets: 0, workingSets: 3 })),
   ];
-  return { ...(routine ? { name: routine.name } : {}), exercises: items.map((it) => {
-    const p = performances(records, it.exerciseId).find((x) => sessionDay(x.session, dayStart) < o.day);
+  return { ...(routine ? { name: routine.name } : {}), exercises: items.map((it, i) => {
+    const past = performances(records, it.exerciseId).filter((x) => sessionDay(x.session, dayStart) < o.day);
+    // the same exercise twice (a top set, then lighter ones): each has its own from that workout, in order
+    const p = past.filter((x) => x.session.id === past[0].session.id).reverse()[items.slice(0, i).filter((x) => x.exerciseId === it.exerciseId).length];
     if (!p) return it;
     const sets = p.sets.filter((s) => s.done && !s.skipped).map((s): SetInput => {
       const { kg, reps, durationSec, distanceM, entered } = s.done!;
@@ -209,14 +211,15 @@ export function removeSet(c: LogCtx, setId: string): Logged {
   return fixed(c, setId, x.slot.exerciseId, [{ op: 'delete', id: setId }]);
 }
 
-/** A set ticked by mistake: not done. One that was never planned has nothing left to say, so it goes. */
+/** A set ticked by mistake: not done. One written down afterwards has nothing left to say, so it goes; one that was on
+ *  the screen before he ticked it (a warm-up can have no numbers) stays, undone. */
 export function markNotDone(c: LogCtx, setId: string): Logged {
   const set = find(c, setId, 'set');
   const x = set && overSlot(c, set.slotId);
   if (!set || !x) return no('missing');
   if ('why' in x) return x;
   if (!set.done) return no('same');
-  return set.planned ? fixed(c, setId, x.slot.exerciseId, [{ op: 'update', id: setId, set: { done: null } }]) : removeSet(c, setId);
+  return set.planned || set.createdAt < set.done.at ? fixed(c, setId, x.slot.exerciseId, [{ op: 'update', id: setId, set: { done: null } }]) : removeSet(c, setId);
 }
 
 const REPS: LogType[] = ['weightReps', 'bodyweightReps'];
@@ -265,7 +268,7 @@ export function fixWorkout(c: LogCtx, id: string, o: { name?: string; note?: str
   if (o.minutes != null && !within(o.minutes, 1, 1440)) return no('badNumber', 'minutes');
   if (o.name !== undefined && !o.name.trim()) return no('empty', 'name');
   const dayStart = dayStartOf(c), was = sessionDay(s, dayStart);
-  const w = o.when || s.startedAt !== undefined ? restart(c, s, s.startedAt, was, o.when) : dayBegan(c, s, was, o.minutes == null ? undefined : o.minutes * 60);
+  const w = restart(c, s, s.startedAt, was, o.when) ?? (s.startedAt === undefined && o.minutes != null ? dayBegan(c, s, was, o.minutes * 60, o.when) : undefined);
   if (w && 'why' in w) return w;
   const slots = c.records.filter((r): r is Slot => r.kind === 'slot' && r.sessionId === id && !r.deleted);
   const sets = c.records.filter((r): r is WorkSet => r.kind === 'set' && r.sessionId === id && !r.deleted);
@@ -288,11 +291,11 @@ export function fixWorkout(c: LogCtx, id: string, o: { name?: string; note?: str
   // then the clock moves, with everything on it
   let shift: ((t: number) => number) | undefined, marks = s.events.filter((e) => e.type !== 'finish' && e.type !== 'abandon');
   if (w) {
-    if (w.day !== was && (startedAt === undefined || w.startAt === undefined)) { pausedMs = 0; marks = []; }
+    if (w.day !== was && (startedAt === undefined || w.startAt === undefined)) { pausedMs = 0; marks = marks.filter((e) => e.type === 'plan'); }
     if (w.startAt === undefined) { startedAt = endedAt = undefined; durationSec = length; }
     else if (startedAt === undefined) {
       startedAt = w.startAt;
-      marks = marks.filter((e) => e.at >= w.startAt!);
+      marks = marks.filter((e) => e.type === 'plan' || e.at >= w.startAt!);
       if (length !== undefined) ({ endedAt, pausedMs } = endAfter({ ...s, startedAt, pausedMs, events: marks }, length));
       durationSec = undefined;
     }
@@ -310,10 +313,10 @@ export function fixWorkout(c: LogCtx, id: string, o: { name?: string; note?: str
 
   const move = shift ?? ((t: number) => t);
   const closing = revive ? 'finish' : s.state === 'abandoned' ? 'abandon' : 'finish';
-  const inside = marks.map((e) => ({ ...e, at: move(e.at) })).filter((e) => endedAt === undefined || e.at <= endedAt);
+  const inside = marks.map((e) => (e.type === 'plan' ? e : { ...e, at: move(e.at) })).filter((e) => endedAt === undefined || e.at <= endedAt);
   // a corrected length ends the training: a pause he never came back from is not in it
   if (o.minutes != null && inside.at(-1)?.type === 'pause') inside.pop();
-  const events = startedAt === undefined ? inside.filter((e) => e.type !== 'start') : [...(inside.some((e) => e.type === 'start') ? [] : [{ type: 'start' as const, at: startedAt }]), ...inside, ...(endedAt === undefined ? [] : [{ type: closing as 'finish' | 'abandon', at: endedAt }])];
+  const events = startedAt === undefined ? inside.filter((e) => e.type !== 'start') : [...(inside.some((e) => e.type === 'start') ? inside : [{ type: 'start' as const, at: startedAt }, ...inside].sort((a, b) => a.at - b.at)), ...(endedAt === undefined ? [] : [{ type: closing as 'finish' | 'abandon', at: endedAt }])];
   const timed = !!w || endedAt !== s.endedAt || durationSec !== s.durationSec || pausedMs !== s.pausedMs || revive;
   const set = changed(s, {
     name: o.name?.trim(), note: o.note === undefined ? undefined : o.note?.trim() || null, ...(revive ? { state: 'finished' } : {}),

@@ -3,7 +3,7 @@ import type { Engine } from '../../src/engine/engine';
 import { exportBackup } from '../../src/engine/backup';
 import { bringIn, readBackupFile } from '../../src/engine/backupFile';
 import { dayLog, logMeasurements, logWater, type LogCtx, type Logged } from '../../src/engine/log';
-import { fixActivity, logActivity } from '../../src/engine/logActivity';
+import { addToActivity, fixActivity, logActivity } from '../../src/engine/logActivity';
 import { addExerciseTo, addSetTo, correctExercise, deleteWorkout, draftWorkout, finishWorkout, fixSet, fixWorkout, logWorkout, markNotDone, removeExerciseFrom, removeSet } from '../../src/engine/logWorkout';
 import type { Activity, AnyRecord, Routine, Session, SetDone, Slot, WorkSet } from '../../src/engine/model';
 import type { NewRecord, Op } from '../../src/engine/plan';
@@ -274,14 +274,41 @@ describe('fixing a finished workout', () => {
     const night = ms('2026-12-22T00:20:00+01:00'), { e } = await at(night);
     const w = await save(e, logWorkout(ctx(e, night), { name: 'Push', exercises: [{ exerciseId: 'bench-press', sets: bench3 }] }));
     expect(sessionDay(get(e, w.id))).toBe('2026-12-22');
-    await andBack(e, fixWorkout(ctx(e, night), w.id, { minutes: 60 }), () => {
+    await andBack(e, fixWorkout(ctx(e, night), w.id, { minutes: 60, when: {} }), () => {
       expect(sessionDay(get(e, w.id))).toBe('2026-12-21');
       expect(trainedSec(get(e, w.id))).toBe(3600);
     });
     const a = await save(e, logActivity(ctx(e, night), { type: 'wrestling' }));
     await andBack(e, fixActivity(ctx(e, night), a.id, { minutes: 90 }), () => expect(get<Activity>(e, a.id)).toMatchObject({ day: '2026-12-21', durationSec: 5400 }));
+    await andBack(e, addToActivity(ctx(e, night), a.id, { minutes: 90 }), () => expect(get<Activity>(e, a.id).day).toBe('2026-12-21'));
     await save(e, fixActivity(ctx(e, night), a.id, { minutes: 10 }));
     expect(get<Activity>(e, a.id).day).toBe('2026-12-22');
+  });
+  it('the same exercise twice in a routine: each block gets its own sets from last time', async () => {
+    const { e } = await at();
+    await save(e, logWorkout(ctx(e), { name: 'Push', when: { day: '2026-12-15' }, exercises: [{ exerciseId: 'bench-press', sets: [{ kg: 100, reps: 3 }] }, { exerciseId: 'bench-press', sets: [{ kg: 75, reps: 10 }] }] }));
+    const d = draftWorkout(e.allRecords(), { exerciseIds: ['bench-press', 'bench-press', 'bench-press'], day: '2026-12-20' });
+    expect(d.exercises.map((x) => x.last?.sets.map((s) => s.kg))).toEqual([[100], [75], undefined]);
+  });
+  it('a warm-up without numbers, ticked by mistake, stays in the workout', async () => {
+    const { e } = await at();
+    await run(e, startSession({ now: NOW, day: '2026-12-21', name: 'Push', id: 's', slots: [{ id: 'b', exerciseId: 'bench-press', sets: [{ id: 'w', type: 'warmup' }] }] }).ops);
+    await run(e, tickSet({ session: get(e, 's'), set: get<WorkSet>(e, 'w'), done: { kg: 20, reps: 10 }, now: NOW + 5 * MIN }));
+    await run(e, finishSession(get(e, 's'), NOW + 10 * MIN));
+    await andBack(e, markNotDone(ctx(e, NOW + 20 * MIN), 'w'), () => { expect(get<WorkSet>(e, 'w').done).toBeUndefined(); expect(get<WorkSet>(e, 'w').deleted).toBeUndefined(); });
+  });
+  it('a corrected start leaves the moment it was planned alone', async () => {
+    const { e } = await at();
+    const plan = ms('2026-12-20T09:00:00+01:00'), t0 = ms('2026-12-20T16:00:00+01:00');
+    await run(e, startSession({ now: plan, day: '2026-12-20', name: 'Push', id: 's', planned: true }).ops);
+    await run(e, beginPlanned(get(e, 's'), t0));
+    await run(e, finishSession(get(e, 's'), t0 + 60 * MIN));
+    const { events } = get(e, 's');
+    await save(e, fixWorkout(ctx(e), 's', { when: { start: { h: 15, min: 30 } } }));
+    expect(get(e, 's').events.map((x) => x.at)).toEqual([plan, t0 - 30 * MIN, t0 + 30 * MIN]);
+    await save(e, fixWorkout(ctx(e), 's', { when: { start: null } }));
+    await save(e, fixWorkout(ctx(e), 's', { when: { start: { h: 16, min: 0 } } }));
+    expect(get(e, 's').events).toEqual(events);
   });
   it('two Finish taps: the second changes nothing', async () => {
     const { e } = await at();
