@@ -73,6 +73,8 @@ function report(text: string): { body: string; command: boolean } | undefined {
   t = t.replace(/\s+/gu, ' ').trim();
   t = t.replace(/[?!.\s]+$/u, '');
   for (let was = ''; was !== t;) { was = t; t = t.replace(END, '').replace(/[!.\s,]+$/u, ''); }
+  // "-5 km" is a slip, never 5 km (Codex); "brydning - 90 min" is only a dash
+  if (/(?<!\S)[-−–]\d/u.test(t)) return;
   // "it was 500 ml water" corrects something; it isn't a new glass
   if (!t || NOT_A_REPORT.test(t) || /^(?:it|that|this|det|den)\s+(?:was|is|var|er)(?!\p{L})/iu.test(t) || ASKS.test(t)) return;
   return { body: t, command: !!command };
@@ -95,6 +97,9 @@ const MEAL: [RegExp, Meal][] = [['breakfast', 'breakfast|morgenmad|morgenmaden']
   .map(([meal, w]) => [new RegExp(`^(?:(?:for|til|to|as|som)\\s+)?(?:(?:my|min|mit|today['’]s|dagens)\\s+)?(?:${w})(?:\\s+(?:was|var))?\\s*[:,]?\\s+|\\s+(?:for|to|til|at|in|with|as|som|ved|i)\\s+(?:(?:my|min|mit|the)\\s+)?(?:${w})$`, 'iu'), meal as Meal]);
 /** "I ate", "I've just had", "har jeg spist", "I'm having": said so, it was eaten or drunk. */
 const EATEN = /^(?:(?:(?:i|jeg|i['’]ve|i['’]m)\s+)?(?:(?:have|har|just|lige|also|også|am)\s+)*(?:ate|eaten|had|having|eating|drinking|drank|drunk|spiste|spist|fik|fået|drak|drukket|indtog|taget)(?:\s+(?:jeg|just|lige|også))?|har\s+jeg\s+(?:lige\s+)?(?:spist|drukket|fået|taget))\s+/iu;
+/** The meal a report opens with ("for breakfast I ate …"): it holds for what follows, until a clause says its own time. */
+const openingMeal = (t: string): Meal | undefined => (/^(?:this morning|i morges|her til morgen)(?!\p{L})/iu.test(t) ? 'breakfast' : MEAL.find(([re]) => /^\S/u.test(re.exec(t)?.[0] ?? ''))?.[1]);
+const OWN_TIME = whole('this afternoon|i eftermiddags?|i formiddags?|earlier today|tidligere i dag|just now|right now|lige nu|now|nu');
 const WATER = /^(?:(?:tap|cold|still|sparkling|mineral|koldt|plain|almindeligt)\s+)?(?:water|vand|postevand|danskvand|mineralvand|isvand)$/iu;
 
 type Unclear = { ask: 'which' | 'grams'; row: FoodRow; foods: Food[] } | { ask: 'unknown'; row: FoodRow } | { ask: 'rest'; words: string[] } | { ask: 'kilos'; kg: number } | { ask: 'weight' } | { ask: 'range' };
@@ -221,13 +226,18 @@ export const say = (c: LocalContext, en: string, da: string, actions: Act[] = []
 const done = (c: LocalContext, actions: Act[]) => say(c, 'Logged.', 'Logget.', actions);
 
 const NUTRIENT = /^(?:protein|proteins|carbs?|carbohydrates?|kulhydrat(?:er)?|fat|fedt|fibre|fiber|kcal|calories|kalorier|sugar|sukker)$/iu;
+/** The day a practice said without one lands on, for a change that may be made later. */
+const practiceDay = (c: LocalContext, a: Extract<Act, { name: 'log_activity' }>): { day?: string } => {
+  const made = logActivity({ records: c.e.allRecords(), now: c.now, tz: c.tz, lang: c.lang }, activityInput(a)), op = made.ok ? made.action.ops?.[0] : undefined;
+  return op?.op === 'create' ? { day: (op.record as unknown as Activity).day } : {};
+};
 /** Without a key: the one short question that settles it, or what to say instead. Nothing is logged meanwhile. */
 function askBack(c: LocalContext, part: Part, acts: Act[], day: string, said = ''): ModelReply | undefined {
   const u = part.unclear![0];
   const alone = part.unclear!.length === 1;
-  // the answer can come tomorrow: it keeps the meal it would have had now
+  // the answer can come tomorrow: it keeps the meal and the day it would have had now
   const now = day === c.today ? mealAt(c.now, c.tz) : undefined, meal = part.meal ?? now;
-  const actions = acts.map((a) => (a.name === 'log_foods' && !a.meal && a.day === c.today && now ? { ...a, meal: now } : a));
+  const actions = acts.map((a) => (a.name === 'log_foods' && !a.meal && a.day === c.today && now ? { ...a, meal: now } : a.name === 'log_activity' ? { ...a, ...practiceDay(c, a) } : a));
   const pick = (row: FoodRow, foods: Food[], grams?: true): Pick<ModelReply, 'pick'> => ({ pick: { actions, row, foods: foods.map((f) => f.id), ...(grams ? { grams } : {}), ...(meal ? { meal } : {}), day, said, ...(part.about ? { about: true as const } : {}) } });
   // "I had a bad day" is not a food nobody knows
   if (u.ask === 'which' && u.row.dim === 'count' && !u.foods.some((f) => isKindOf(f, u.row.query))) return;
@@ -310,6 +320,13 @@ export function localLog(c: LocalContext, text: string): ModelReply | undefined 
           for (const p of split.slice(1)) p!.day = first;
           for (const p of split.slice(1)) for (const a of p!.acts) if (a.name === 'log_water' || a.name === 'log_weight' || a.name === 'log_foods' || a.name === 'log_activity') a.day = first;
         }
+        const opening = openingMeal(body), eaten = split.flatMap((p, i) => (p!.acts.some((a) => a.name === 'log_foods') || p!.unclear ? [{ p: p!, own: OWN_TIME.test(clauses[i]) }] : []));
+        for (const { p, own } of eaten) if (opening && !p.meal && !own) {
+          p.meal = opening;
+          for (const a of p.acts) if (a.name === 'log_foods') a.meal = opening;
+        }
+        // "2 eggs for breakfast and I had 200 g skyr": the skyr can be breakfast or now
+        if (eaten.some(({ p }) => p.meal) && eaten.some(({ p, own }) => !p.meal && !own && (p.day ?? c.today) === c.today)) return;
         parts = split;
       }
     }
@@ -346,8 +363,9 @@ function settle(c: LocalContext, records: AnyRecord[], acts: Act[], said: string
       if (!made.ok) return c.noKey ? say(c, 'I couldn’t place that practice, so nothing is logged. Say how long and which day, like “wrestling 90 minutes yesterday”.', 'Jeg kunne ikke placere den træning, så der er ikke logget noget. Sig hvor længe og hvilken dag, f.eks. “brydning 90 minutter i går”.') : undefined;
       const op = made.action.ops?.[0];
       const twin = op?.op === 'create' ? samePractice(records, op.record as unknown as Activity) : undefined;
-      // most likely the same one, but a second run the same day looks just like it: he says which (Codex, PR #199)
-      if (twin) return only && !a.rounds && !a.intensity ? say(c, `Your watch already has that one: ${activityWords(twin, 'en')}, so I didn’t log it again. Was yours another one?`, `Dit ur har den allerede: ${activityWords(twin, 'da')}, så jeg har ikke logget den igen. Var din en anden?`, [{ ...a, how: 'offer' }]) : undefined;
+      // most likely the same one, but a second run the same day looks just like it: he says which (Codex, PR #199). The
+      // button can be tapped tomorrow, so it carries the day
+      if (twin) return only && !a.rounds && !a.intensity ? say(c, `Your watch already has that one: ${activityWords(twin, 'en')}, so I didn’t log it again. Was yours another one?`, `Dit ur har den allerede: ${activityWords(twin, 'da')}, så jeg har ikke logget den igen. Var din en anden?`, [{ ...a, how: 'offer', day: dayOf(twin, records) }]) : undefined;
     }
   }
   return done(c, acts);
