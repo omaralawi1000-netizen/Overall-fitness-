@@ -161,8 +161,8 @@ const AWAY_DAYS = 21, LONG_AWAY_DAYS = 56;
  * lower weight kept up longer than that is the weight now, and so is the first one after weeks away.
  */
 function dip(ok: Performance[]): number {
-  const power = ok.slice(0, 6).map((p) => { const d = p.sets.find(countable)?.done; return d?.kg && d.reps ? epley(d.kg, d.reps) : 0; });
-  for (let k = 1; k <= 3 && k + 2 <= power.length; k++) {
+  const power = ok.slice(0, 8).map((p) => { const d = p.sets.find(countable)?.done; return d?.kg && d.reps ? epley(d.kg, d.reps) : 0; });
+  for (let k = 1; k <= 5 && k + 2 <= power.length; k++) {
     if (endOf(ok[0]) - endOf(ok[k - 1]) > 8 * DAY_MS || endOf(ok[k - 1]) - endOf(ok[k]) >= AWAY_DAYS * DAY_MS) return 0;
     const before = power.slice(k, k + 3).sort((x, y) => x - y), usual = before[before.length >> 1];
     if (power.slice(0, k).every((v) => v > 0 && v <= usual * 0.9) && power[k] > usual * 0.9) return k;
@@ -183,7 +183,7 @@ export function suggest(x: ExerciseInfo, past: Performance[], range: { min: numb
   const enough = past.filter(fullEnough);
   // one logged from memory without its numbers says nothing about today: the last one with numbers does
   const told = enough.filter((p) => tells(x.logType, p));
-  const all = told.length ? told : enough, away = now !== undefined && all.length ? (now - endOf(all[0])) / DAY_MS : 0;
+  const all = told.length ? told : enough, away = now !== undefined && past.length ? (now - endOf(past[0])) / DAY_MS : 0;
   const dipped = x.logType === 'weightReps' ? dip(all) : 0, ok = all.slice(dipped);
   const work = ok[0]?.sets.filter(countable).map((s) => s.done!) ?? [];
   if (!work.length) return { kind: 'first', sets: [{ repMin: range.min, repMax: range.max }] };

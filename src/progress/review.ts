@@ -70,33 +70,35 @@ const FOOD_DAYS = 4;
 export function priorities(t: Training, from: string): Priority[] {
   const next = addDays(from, 7), to = weekEnd(from), asOf = to < t.today ? to : t.today;
   const w = week(t, from), usual = usualWeek(t, from), plan = planned(t, from), ahead = planned(t, next), food = foodWeek(t, from);
-  const out: { score: number; p: Priority }[] = [];
-  const add = (score: number, f: Omit<WeekFocus, 'week'>, more: Omit<Priority, 'focus'> = {}) => out.push({ score, p: { focus: { week: next, ...f }, ...more } });
+  // in the order they matter
+  const out: Priority[] = [];
+  const add = (f: Omit<WeekFocus, 'week'>, more: Omit<Priority, 'focus'> = {}) => out.push({ focus: { week: next, ...f }, ...more });
   const sessions = w.workouts.length + w.practices.length, judged = w.kind === 'normal';
   // a break next week: nothing to train for
   const resting = !!ahead?.paused && !ahead.planned;
 
-  const short = plan && !resting ? plan.notLogged + plan.off : 0;
-  if (short) add(100 + short, { kind: 'sessions', target: ahead?.planned || plan!.planned }, { now: plan!.done, usual: plan!.planned, ...(plan!.names.length ? { names: plan!.names } : {}) });
+  const short = plan && !resting ? plan.notLogged + plan.off : 0, coming = (ahead ?? plan)?.planned;
+  if (short && coming) add({ kind: 'sessions', target: coming }, { now: plan!.done, usual: plan!.planned, ...(plan!.names.length ? { names: plan!.names } : {}) });
   const fewSessions = short > 0 || (!!usual && w.workouts.length <= usual.workouts - 1);
 
   if (judged && !resting) {
-    if (w.setsLeft >= 3 && w.sets.trust === 'whole') add(55 + Math.min(14, w.setsLeft), { kind: 'finishSets', target: 90 }, { now: Math.round((w.setsPlannedDone / (w.setsPlannedDone + w.setsLeft)) * 100) });
     // a lift with a goal that isn't getting there comes before one that is only stuck
     const lagging = goals(t, asOf).find((g) => g.kind === 'lift' && ['behind', 'stuck', 'down'].includes(g.pace));
     const stuck = strength(t, asOf).lifts.find((l) => l.status.trend === 'stuck');
     const beat = lagging?.exerciseId ?? stuck?.exerciseId;
-    if (beat) add(lagging ? 75 : 70, { kind: 'beat', exerciseId: beat, target: 1, ...(lagging ? { goalId: lagging.id } : {}) });
-    // fewer sessions already explain fewer sets
-    if (!fewSessions && usual?.muscles && w.workouts.length && w.muscles.trust === 'whole') {
-      const drop = (Object.entries(usual.muscles) as [Muscle, number][]).map(([m, n]) => ({ m, n, now: w.muscles.sets[m] ?? 0 })).filter((x) => x.n >= 3 && x.now < x.n / 2).sort((a, b) => (b.n - b.now) - (a.n - a.now))[0];
-      if (drop) add(50, { kind: 'muscle', muscle: drop.m, target: Math.max(1, Math.round(drop.n * 0.8)) }, { now: drop.now, usual: drop.n });
-    }
+    if (beat) add({ kind: 'beat', exerciseId: beat, target: 1, ...(lagging ? { goalId: lagging.id } : {}) });
+    const finished = (w.setsPlannedDone / (w.setsPlannedDone + w.setsLeft)) * 100;
+    if (w.setsLeft >= 3 && w.sets.trust === 'whole' && finished < 90) add({ kind: 'finishSets', target: 90 }, { now: Math.round(finished) });
   }
-  if (food.proteinGoal && food.protein?.basis === 'complete' && food.protein.value < food.proteinGoal * 0.9) add(55 + Math.min(15, Math.round((1 - food.protein.value / food.proteinGoal) * 50)), { kind: 'protein', target: food.proteinGoal }, { now: Math.round(food.protein.value) });
-  if (food.daysLogged && food.daysComplete < FOOD_DAYS) add(40, { kind: 'logFood', target: FOOD_DAYS }, { now: food.daysComplete });
-  if (!out.length && sessions && !resting) add(10, { kind: 'keep', target: sessions }, { now: sessions });
-  return out.sort((a, b) => b.score - a.score).slice(0, 3).map((x) => x.p);
+  if (food.proteinGoal && food.protein?.basis === 'complete' && food.protein.value < food.proteinGoal * 0.9) add({ kind: 'protein', target: food.proteinGoal }, { now: Math.round(food.protein.value) });
+  // fewer sessions already explain fewer sets
+  if (judged && !resting && !fewSessions && usual?.muscles && w.workouts.length && w.muscles.trust === 'whole') {
+    const drop = (Object.entries(usual.muscles) as [Muscle, number][]).map(([m, n]) => ({ m, n, now: w.muscles.sets[m] ?? 0 })).filter((x) => x.n >= 3 && x.now < x.n / 2).sort((a, b) => (b.n - b.now) - (a.n - a.now))[0];
+    if (drop) add({ kind: 'muscle', muscle: drop.m, target: Math.max(1, Math.round(drop.n * 0.8)) }, { now: drop.now, usual: drop.n });
+  }
+  if (food.daysLogged && food.daysComplete < FOOD_DAYS) add({ kind: 'logFood', target: FOOD_DAYS }, { now: food.daysComplete });
+  if (!out.length && sessions && !resting) add({ kind: 'keep', target: sessions }, { now: sessions });
+  return out.slice(0, 3);
 }
 
 // ── did it happen? ───────────────────────────────────────
@@ -140,7 +142,7 @@ export function didItHappen(t: Training, f: WeekFocus): { outcome: Outcome; now?
     case 'protein': {
       const { protein } = foodWeek(t, f.week);
       // an average of days with food missing can prove a yes, never a no
-      return !protein ? judge(undefined, false, 'notLogged') : over ? judge(Math.round(protein.value), protein.days >= 3 && protein.value >= f.target * 0.9, protein.basis === 'complete' ? 'no' : 'unknown') : judge(Math.round(protein.value), false, 'running');
+      return !protein ? judge(undefined, false, 'notLogged') : over ? judge(Math.round(protein.value), protein.days >= 3 && protein.value >= f.target * 0.9, protein.days >= 3 && protein.basis === 'complete' ? 'no' : 'unknown') : judge(Math.round(protein.value), false, 'running');
     }
     case 'logFood': {
       const n = foodWeek(t, f.week).daysComplete;

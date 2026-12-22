@@ -179,6 +179,21 @@ describe('light weeks, part two', () => {
     expect(lightWeeks(l.read()).size).toBe(0);
     expect(liftStatus(l.read(), 'bench-press').trend).toBe('down');
   });
+  it('one great day doesn’t make the next week light, and one more easy workout doesn’t undo a light week', () => {
+    const l = new Log('2026-12-06');
+    for (let i = 0; i < 4; i++) bench(l, i, [100, 5]);
+    l.workout(plus(MON, 26), { 'bench-press': [[112.5, 5]] });
+    bench(l, 4, [100, 5]);
+    expect(lightWeeks(l.read()).size).toBe(0);
+    bench(l, 5, [80, 5]);
+    l.workout(plus(MON, 42), { 'bench-press': [[80, 5]] });
+    expect([...lightWeeks(l.read())]).toEqual([plus(MON, 35)]);
+  });
+  it('more reps with more help is not progress', () => {
+    const l = new Log('2026-12-06');
+    [[[20, 8], [20, 6]], ...Array(5).fill([[20, 8], [40, 10]])].forEach((sets, i) => l.workout(plus(MON, i * 7), { 'assisted-pull-up': sets }));
+    expect(liftStatus(l.read('2026-11-10'), 'assisted-pull-up').trend).toBe('stuck');
+  });
   it('an assisted set with no help written is unknown, not done without help', () => {
     const l = new Log('2026-10-20');
     l.workout('2026-10-06', { 'assisted-pull-up': [[20, 6]] });

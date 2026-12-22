@@ -389,6 +389,15 @@ describe('a light week, a bad day and weeks away', () => {
     expect(suggest(bench(), performances(g.all(), 'bench-press'), range, g.c.now() + 3 * DAY)).toEqual({ kind: 'add-reps', sets: [{ reps: 7, kg: 90 }] });
   });
 
+  it('a workout cut short yesterday is no time away', async () => {
+    const g = await gym();
+    await g.workout({ ex: { 'bench-press': [[100, 6], [100, 6]] } });
+    g.c.tick(28 * DAY);
+    await g.workout({ ex: { 'bench-press': [[100, 6]] } });
+    const past = performances(g.all(), 'bench-press').map((p, i) => (i ? p : { ...p, sets: [...p.sets, ...[1, 2].map((n) => ({ ...p.sets[0], id: `open${n}`, done: undefined }))] }));
+    expect(suggest(bench(), past, range, g.c.now() + DAY).kind).toBe('add-reps');
+  });
+
   it('the weight goes up only when no set fell out of the range', async () => {
     const g = await gym();
     await g.workout({ ex: { 'bench-press': [[60, 12], [60, 8], [60, 6]] } });

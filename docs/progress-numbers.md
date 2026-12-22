@@ -32,8 +32,8 @@ const t = readTraining(records, { now, tz });   // read once per change, then as
   counted), least help (assisted), time, distance. The estimate is shown only from sets of 12 reps or fewer.
 - **Direction** looks at the last 8 weeks and needs 4 sessions over 2 weeks. Up = more than 1 % from the first two sessions to
   the last two. Stuck = no better best set for 4 sessions and 3 weeks (or the Coach's own rule, `isStuck`), unless a lighter
-  weight or the sets together reached more reps than ever. Down = three sessions in a row under 95 % of what the three before
-  them were usually at. One light day between heavy ones is left out. After 3 weeks away it starts over.
+  weight or the sets together reached more reps than ever. Down = three sessions in a row under 95 % of what the two or three
+  before them were usually at. One light day between heavy ones is left out. After 3 weeks away it starts over.
 - Bodyweight lifts are compared at one body weight, today's: the same pull-ups while losing weight read as steady, not weaker.
 - **What to aim for next** (`suggest` in `src/engine/training.ts`, which the live workout uses too): as before, and new on 22
   Dec: one bad day or a light week of up to eight days (set 1 at 90 % or less) is looked past, back to the sets before it; after 3
@@ -43,12 +43,12 @@ const t = readTraining(records, { now, tz });   // read once per change, then as
   The first time a lift is done is a starting point, never a record.
 - **A light week** (a deload) is told from the lifting: two workouts or more, and either the lifts at 90 % or less of the six
   weeks before, or 65 % or less of the usual sets with hardly any planned set left open. It never counts as getting weaker.
-  Two such weeks in a row are the new level, so a real drop does show.
+  Two such weeks in a row are the new level, so a real drop does show. "What they were" is the middle of the weeks' bests.
 - Runs and machines are compared by distance or time only; pace is not looked at.
 
 ## A week
-- **Planned against done** comes from the week plan (`src/engine/week.ts`): done also when it was moved, done a day or three
-  beside its day, or another workout took its place. What is left is `notLogged`, or `off` when they said they didn't. Null when
+- **Planned against done** comes from the week plan (`src/engine/week.ts`): done also when it was moved, done up to three
+  days beside its day or later that week, or another workout took its place. What is left is `notLogged`, or `off` when they said they didn't. Null when
   there was no plan that week. A flexible rotation is held against how many a week. A break owes nothing.
 - A workout counts on the day it started. A practice typed and recorded by the watch is one (`samePractice`). Walks, warm-ups,
   stretching and recovery are kept apart (`easy`). The watch's own copy of a workout logged here is that workout.
@@ -81,6 +81,11 @@ week and the first days back judge no lift, set or muscle.
 What he picks is saved for its week as a memory card with the new optional field `focus`, so the Coach sees it too. A week
 later each one is `yes`, `no` (known), `notLogged`, `running` or `unknown`. With nothing picked, the review holds the week
 against what the week before called for.
+
+## Known limits
+- A flexible rotation keeps one number of workouts a week: changing it changes how earlier weeks are held against it.
+- One practice recorded twice, once just before and once just after the day starts anew, counts as two.
+- A goal that was changed is shown for older weeks as it is now, or as words before its number was set.
 
 ## Not in here
 Calories burned per lift, recovery percentages or a readiness score: nothing measured supports them. Sleep comes from

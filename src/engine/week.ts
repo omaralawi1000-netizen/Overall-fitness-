@@ -236,7 +236,8 @@ export const weekOf = (records: AnyRecord[], day: string) => startOfWeek(day, lo
 
 /**
  * Planned sessions of the last `days` days with nothing logged, newest first: unknown, not missed. One done on another day
- * without being moved (Monday's Pull on Tuesday, or Friday's on Thursday) is not among them.
+ * without being moved (Monday's Pull on Tuesday, or Friday's on Thursday: three days beside it, or later that week) is not
+ * among them.
  */
 export function notLogged(records: AnyRecord[], today: string, days = 7): PlannedItem[] {
   const l = look(records);
@@ -245,7 +246,7 @@ export function notLogged(records: AnyRecord[], today: string, days = 7): Planne
   const out: PlannedItem[] = [];
   for (const d of window.slice(1, days + 1)) for (const i of d.items) {
     if (i.state !== 'notLogged') continue;
-    const near = (day: string) => day >= addDays(d.day, -3);
+    const near = (day: string) => day >= addDays(d.day, -3) && (day <= addDays(d.day, 3) || startOfWeek(day, l.weekStart) === startOfWeek(d.day, l.weekStart));
     const cover = i.kind === 'lift' ? l.sessions.find((s) => spare.has(s.id) && s.state === 'finished' && s.routineId === baseId(i.routine!) && near(sessionDay(s, l.dayStart)))
       : l.activities.find((a) => spare.has(a.id) && a.type === i.sport && near(a.day ?? dayKeyAt(a.at, a.tz, l.dayStart)));
     if (cover) spare.delete(cover.id);

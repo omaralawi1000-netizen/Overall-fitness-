@@ -47,6 +47,17 @@ describe('planned against done', () => {
     expect(priorities(l.read(), MON)).toEqual([]);
   });
 
+  it('one workout never settles two sessions', () => {
+    const l = planLog({ weekly: { 0: null, 1: 'pull', 2: null, 3: null, 4: null, 5: 'pull', 6: null }, activities: {} });
+    l.workout(MON, bench, { routineId: 'pull' });
+    l.workout(SAT, bench, { routineId: 'pull' });
+    const t = l.read(plus(NEXT, 7));
+    expect(planned(t, MON)!.done + planned(t, NEXT)!.done).toBe(2);
+    const r = planLog({ mode: 'rotation', rotation: { order: ['push', 'pull'], pointer: 0, perWeek: 3 }, activities: {}, overrides: [{ date: MON, routineId: 'pull' }] });
+    r.workout(TUE, bench, { routineId: 'pull' });
+    expect(planned(r.read(), MON)).toMatchObject({ done: 1 });
+  });
+
   it('a flexible rotation is held against how many a week, not against days', () => {
     const l = planLog({ mode: 'rotation', rotation: { order: ['push', 'pull', 'legs'], pointer: 0, perWeek: 3 }, activities: {} });
     l.workout(MON, bench, { routineId: 'push' });

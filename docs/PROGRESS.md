@@ -611,3 +611,16 @@ Same fix as the main-branch PR, on top of `claude/home-oneplus-fixes` (the line 
   time's aim (a workout logged without its weights no longer wipes it), a new best against an unknown weight.
 - Next, for whoever builds the screens: the home's sport card must call `logPractice` (today it opens Train, where nothing
   can be done); Finish must call `finishWorkout`; home, Coach and lock screen must ask `forgotten`.
+
+## Session: the numbers behind Train, goals and the weekly review, no screens (22 Dec 2026, Opus 5.6; branch `claude/project-thread-3ry10q`, from `claude/home-oneplus-fixes` at `3737211`)
+- New `src/progress/`: history, records and direction per lift, sets per muscle, week totals, weeks in a row, goals with a
+  number and a pace (saved with Undo), planned against done, the week's priorities and whether last week's happened, and short
+  lines in English and Danish. Rules and which function to call: `docs/progress-numbers.md`. Tests `tests/progress/`.
+- The live workout's next target (`suggest`) now looks past a light week or one bad day, starts lower after three weeks away,
+  and adds weight only when no set fell under the range.
+- The weight-goal judging moved from `src/coach/facts.ts` to `src/engine/bodyweight.ts`, so the Coach and the goal page agree.
+- Contains the branches `claude/project-thread-41jca4` (logging by hand) and `claude/project-thread-t2hs6o` (the week plan).
+- GPT Astra high checked it twice: 5/10, then 6/10 before the last fixes. We disagree on three things, kept on purpose: pull-ups are
+  compared at one body weight, a goal done a day late is still reached, and after a light week plus weeks away the start is 90 %
+  of the last normal workout.
+- Next: a design calls these; the Coach reads goals from here too (it still can't judge a lift goal).

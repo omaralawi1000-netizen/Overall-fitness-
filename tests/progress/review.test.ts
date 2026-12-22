@@ -121,6 +121,9 @@ describe('did it happen?', () => {
     expect(didItHappen(l.read(plus(MON, 2)), sets)).toEqual({ outcome: 'running', now: 75 });
     expect(didItHappen(l.read(), sets)).toEqual({ outcome: 'no', now: 75 });
     expect(didItHappen(l.read(), protein).outcome).toBe('notLogged');
+    eat(l, MON, 80);
+    expect(didItHappen(l.read(), protein).outcome).toBe('unknown'); // one day is no week
+    l.records = l.records.filter((r) => r.kind !== 'food' && r.kind !== 'dayNote');
     for (let i = 0; i < 3; i++) eat(l, plus(MON, i), 90, false);
     expect(didItHappen(l.read(), protein).outcome).toBe('unknown');
     for (let i = 3; i < 7; i++) eat(l, plus(MON, i), 150);

@@ -31,8 +31,9 @@ export function planned(t: Training, from: string): Planned | null {
   const had = days.filter((d) => d.free !== 'none');
   if (!had.length) return null;
   const items = days.flatMap((d) => d.items).filter((i) => i.from !== 'rotation'), is = (...s: PlannedItem['state'][]) => items.filter((i) => s.includes(i.state)).length;
-  const back = over ? 7 : Math.min(7, Math.max(0, diffDays(t.today, from)));
-  const open = back ? notLogged(t.records, over ? addDays(to, 1) : t.today, back) : [];
+  // read a few days on, so a workout just after the week can settle its last days, and one that settles next week's can't
+  const end = [addDays(to, 4), t.today].sort()[0];
+  const open = end > from ? notLogged(t.records, end, diffDays(end, from)).filter((i) => i.day <= to) : [];
   const out: Planned = {
     planned: items.length, done: items.length - is('planned', 'now', 'off') - open.length, toDo: is('planned', 'now'), off: is('off'), notLogged: open.length,
     names: open.map((i) => (i.routine ? { en: i.routine.name, da: i.routine.name } : ACTIVITY_NAMES[i.sport!])), paused,
@@ -40,7 +41,9 @@ export function planned(t: Training, from: string): Planned | null {
   // a flexible rotation names no days, only how many a week: its workouts are counted instead
   const flexible = had.filter((d) => weekOn(plan, d.day).mode === 'rotation').length;
   if (!flexible) return out;
-  const did = Math.max(0, t.workouts.filter((w) => w.day >= from && w.day <= to).length - items.filter((i) => i.kind === 'lift' && (i.state === 'done' || i.state === 'instead')).length);
+  // the ones that did a session set on a day are counted there
+  const settled = items.filter((i) => i.kind === 'lift' && ['done', 'instead', 'notLogged'].includes(i.state)).length - open.filter((i) => i.kind === 'lift').length;
+  const did = Math.max(0, t.workouts.filter((w) => w.day >= from && w.day <= to).length - settled);
   // a week with a break in it, or one the rotation began in the middle of, owes nothing beyond what was done
   const lifts = paused || flexible < 7 ? did : Math.max(did, plan.rotation.perWeek);
   const left = lifts - did;
