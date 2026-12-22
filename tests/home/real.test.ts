@@ -176,7 +176,7 @@ describe('the home on his own data', () => {
   it("a sport day's Start opens Train: the home logs no wrestling it can't measure", () => {
     const h = story([settings, pull, legs, weekly, food('b', at(15, 8), 'breakfast', 'Oats', 15)], at(15, 10)).h;
     expect(h.pill).toMatchObject({ title: 'Wrestling', button: 'Start' });
-    expect(honest(h, 'en').pill!.button).toBe('Open');
+    expect(honest(h, 'en').pill!.button).toBe('Log');
     expect(honest({ story: 'quiet' as const }, 'en')).toEqual({ story: 'quiet' });
   });
 

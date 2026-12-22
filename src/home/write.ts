@@ -27,7 +27,10 @@ export const writes = (c: Command): boolean =>
 
 /** A button says what its tap does: its own verb where the home writes it, else Open (the tap opens Train or Food). */
 export function honest<H extends Home>(h: H, l: Lang): H {
-  return h.pill && !writes(h.pill.cmd) ? { ...h, pill: { ...h.pill, button: l === 'en' ? 'Open' : 'Åbn' } } : h;
+  if (!h.pill || writes(h.pill.cmd)) return h;
+  // a planned sport opens its own sheet to log it, not a screen
+  const sport = h.pill.cmd.kind === 'start' && h.pill.cmd.sessionId.startsWith('activity:');
+  return { ...h, pill: { ...h.pill, button: sport ? 'Log' : l === 'en' ? 'Open' : 'Åbn' } };
 }
 
 /**

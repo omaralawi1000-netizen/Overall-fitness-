@@ -13,6 +13,13 @@ import { Icon } from '../../ui/Icon';
 import { Press } from '../../ui/Press';
 import { Card, Screen, Section } from '../../ui/Screen';
 import { SIZE, TYPE, useLook, type Look } from '../../ui/theme';
+import { push } from '../../nav';
+import { Rows } from '../plain/kit';
+import { openPastWorkout } from '../plain/Log';
+import { L } from '../plain/say';
+import { WeekPage } from '../plain/Week';
+import { WorkoutPage } from '../plain/Workout';
+import { RoutinesPage } from '../plain/Routines';
 import { beginWorkout, expandWorkout, useNow, useTrain, type TrainData } from './data';
 import { F, M, NUM, useC, useStyles, type Pal } from './look';
 import { clock, nSets, t, tonnage, type Lang } from './words';
@@ -122,6 +129,11 @@ export function TrainScreen() {
         </Card>
       )}
 
+      <Rows items={[
+        { key: 'week', label: L('Your week', 'Din uge'), sub: L('Move, skip, add, or take a break', 'Flyt, spring over, tilføj eller hold pause'), onPress: () => push(() => <WeekPage />) },
+        { key: 'edit', label: L('Change your routines', 'Ret dine programmer'), onPress: () => push(() => <RoutinesPage />) },
+      ]} />
+
       <Section title={t(d.lang, 'routines')}>
         {routines.length === 0 && !today && <Text style={[s.note, soft]}>{t(d.lang, 'noRoutines')}</Text>}
         {routines.map((r) => (
@@ -139,17 +151,18 @@ export function TrainScreen() {
           <Card pad={0}>
             {recent.map(({ session: x, totals: tl }, i) => {
               return (
-                <View key={x.id} style={[s.hist, i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: look.ink.track }]}>
+                <Press key={x.id} label={x.name} onPress={() => push(() => <WorkoutPage id={x.id} />)} style={[s.hist, i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: look.ink.track }]}>
                   <View style={{ flex: 1 }}>
                     <Text style={[s.histName, ink]} numberOfLines={1}>{x.name}</Text>
                     <Text style={[s.cardMeta, soft]}>{when(x.endedAt ?? x.at, d, sessionDay(x, d.dayStart))}</Text>
                   </View>
                   <Text style={[s.histVal, NUM, soft]}>{nSets(tl.done, d.lang)} · {tonnage(tl.volumeKg, d.unit, d.lang)}</Text>
-                </View>
+                </Press>
               );
             })}
           </Card>
         )}
+        <Rows items={[{ key: 'past', label: L('Log a workout you did', 'Log en træning, du har lavet'), onPress: () => void openPastWorkout(d.today) }]} />
       </Section>
     </Screen>
   );

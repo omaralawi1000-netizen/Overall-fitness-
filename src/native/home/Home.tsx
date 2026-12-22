@@ -27,6 +27,7 @@ import { afterPress, homeDock, honest, writeFor, writes } from '../../home/write
 import { sayIfNotSaved } from '../data/db';
 import { go, openCoach, openFood, openYou, setDock, toast, useNav } from '../nav';
 import { expandWorkout, useTrain } from '../screens/train/data';
+import { openPractice } from '../screens/plain/Log';
 import { haptic } from '../ui/haptics';
 import { Icon } from '../ui/Icon';
 import { Press } from '../ui/Press';
@@ -176,6 +177,8 @@ export function Home() {
     if (real) {
       if (logged && undo) { doUndo(undo); return; }
       const open = () => {
+        // a planned sport is logged where it stands (its sheet knows the sport and the day), not in Train
+        if (p.cmd.kind === 'start' && p.cmd.sessionId.startsWith('activity:')) { void openPractice(p.cmd.sessionId); return; }
         if (p.cmd.kind !== 'logMeal') { go('train'); return; }
         const slot = p.cmd.slot === 'extra' ? 'snack' : p.cmd.slot;
         openFood(slot, mealDay(data.records, now, data.tz, day?.food.usual ?? [], p.cmd.day, slot));
