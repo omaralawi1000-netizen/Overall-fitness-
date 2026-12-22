@@ -58,7 +58,10 @@ const sharing = () => new Directory(Paths.cache, 'problem-reports');
  * Only from his tap on "Send": the share sheet with exactly the text he saw. He picks where it goes, or closes it, so
  * true means the sheet opened, not that anything was sent (the log is not emptied for it).
  */
+let handing = false;
 export async function sendReport(report: Report): Promise<boolean> {
+  if (handing) return false; // a second tap must not take away the file the first is handing over
+  handing = true;
   try {
     const dir = sharing();
     if (dir.exists) dir.delete();
@@ -69,6 +72,8 @@ export async function sendReport(report: Report): Promise<boolean> {
     return true;
   } catch {
     return false;
+  } finally {
+    handing = false;
   }
 }
 

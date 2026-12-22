@@ -79,6 +79,8 @@ group('only what is really from this app', () => {
     const e = new Error('x');
     e.stack = `Error: x\n${'    at f (address at index.android.bundle:1:1)\n'.repeat(100_000)}`;
     expect(describe(e).frames.length).toBe(20);
+    e.stack = `Error: x${' '.repeat(100_000)}`;
+    expect(describe(e).frames).toEqual([]);
   });
   it('removes nothing when a file cannot be read while tidying', () => {
     const s = memory(), now = clock();

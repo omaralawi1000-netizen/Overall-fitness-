@@ -83,7 +83,11 @@ function framesOf(stack: string, message: string): string[] {
   if (i >= 0) s = s.slice(i + message.length);
   // the stack opens with words that are not the message of now (it was changed after): none of it can be trusted
   else if (/^[\w$.]*: ./.test(s)) return [];
-  if (s.length > MAX_STACK) s = s.slice(0, s.lastIndexOf('\n', MAX_STACK));
+  if (s.length > MAX_STACK) {
+    const end = s.lastIndexOf('\n', MAX_STACK);
+    if (end < 0) return [];
+    s = s.slice(0, end);
+  }
   const lines = s.split('\n').filter((l) => l.trim() && !/^\s*\.\.\. skipping/.test(l));
   const out: string[] = [];
   for (let k = lines.length - 1; k >= 0; k--) {
