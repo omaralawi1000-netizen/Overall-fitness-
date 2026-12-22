@@ -13,7 +13,7 @@ import { IDBFactory } from 'fake-indexeddb';
 import { claudeAsk } from '../../src/coach/claude-web';
 import { newTalk, send, type Ask } from '../../src/coach/send';
 import { Engine } from '../../src/engine/engine';
-import { startSession } from '../../src/engine/training';
+import { startSession } from '../../src/engine/workout';
 import type { NewRecord } from '../../src/engine/plan';
 import { Ledger } from '../providers';
 import { askCoach } from '../v2/ask-coach';
