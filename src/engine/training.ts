@@ -265,6 +265,9 @@ function plannedSets(x: ExerciseInfo, past: Performance[], warmups: number, work
   return sets;
 }
 
+/** What an older routine without a number of sets gets. */
+export const SETS = 3;
+
 /** A workout from a routine, every set aimed at today's suggestion. From a one-day copy it counts as the routine's own. */
 export function startRoutine(o: { routine: Routine; records: AnyRecord[]; now: number; day: string; restDefaultSec?: number }): { id: string; ops: Op[] } {
   const history = performancesByExercise(o.records, o.routine.items.map((it) => it.exerciseId));
@@ -272,7 +275,7 @@ export function startRoutine(o: { routine: Routine; records: AnyRecord[]; now: n
     const x = exerciseInfo(it.exerciseId, o.records);
     // an older routine may lack a number
     const min = it.repMin ?? it.repMax ?? 8, range = { min, max: Math.max(min, it.repMax ?? 12) };
-    const sets = plannedSets(x, history.get(it.exerciseId) ?? [], it.warmupSets ?? 0, Math.max(1, it.workingSets ?? 3), range, o.now);
+    const sets = plannedSets(x, history.get(it.exerciseId) ?? [], it.warmupSets ?? 0, Math.max(1, it.workingSets ?? SETS), range, o.now);
     if (it.targetDurationSec) for (const s of sets) if (s.type === 'working') s.planned = { ...s.planned, durationSec: s.planned?.durationSec ?? it.targetDurationSec };
     if (it.targetDistanceM) for (const s of sets) if (s.type === 'working') s.planned = { ...s.planned, distanceM: s.planned?.distanceM ?? it.targetDistanceM };
     return { exerciseId: it.exerciseId, sets, restSec: it.restSec ?? o.restDefaultSec };

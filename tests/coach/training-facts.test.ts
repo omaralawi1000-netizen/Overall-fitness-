@@ -49,7 +49,9 @@ describe('the plan on the sheet', () => {
   it('a rotation with a workout set on a date, and one made for a day alone', () => {
     const p = plan({ mode: 'rotation', rotation: { order: ['push', 'pull'], pointer: 0, perWeek: 3 }, overrides: [{ date: '2026-11-04', routineId: 'pull' }] });
     expect(sheet(p)).toContain('2026-11-04 (Wednesday): Pull');
-    expect(sheet([...plan({}), { ...env('routine', '2026-11-01', { name: 'Short one', items: [], oneOff: '2026-11-05' }), id: 'one' } as AnyRecord])).toContain('2026-11-05 (Thursday): Short one');
+    const one = { ...env('routine', '2026-11-01', { name: 'Short one', items: [], oneOff: '2026-11-05' }), id: 'one' } as AnyRecord;
+    expect(sheet([...plan({}), one])).toContain('2026-11-05 (Thursday): Short one');
+    expect(sheet([one])).toContain('2026-11-05 (Thursday): Short one');
   });
   it('wrestling in a break loads nothing', () => {
     const f = buildFacts(plan({ pauses: [{ id: 'z', from: '2026-11-03', to: '2026-11-03' }] }), { now: NOW, tz: TZ });

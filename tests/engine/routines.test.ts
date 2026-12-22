@@ -204,6 +204,23 @@ describe('routines', () => {
     for (let n = 0; n < 3; n++) { const x = setsOf(curl.all(), s)[0]; await curl.run(addSet({ slot: x.slot, sets: x.sets })); }
     expect(workoutChanges(curl.all(), s)!.changes.map((c) => [c.what, c.was, c.now])).toEqual([['sets', 3, 5]]);
   });
+  it('a new order moves only what was there, and one of two alike is the right one', async () => {
+    const g = await gym();
+    await g.did(editRoutine(g.all(), { today: TUE, id: 'pull', only: WED, edits: [{ do: 'remove', itemId: 'a' }] }));
+    const id = await g.start(routineFor(g.all(), WED)!.id, WED);
+    const [x, y] = setsOf(g.all(), id);
+    await g.run([{ op: 'update', id: x.slot.id, set: { order: 1 } }, { op: 'update', id: y.slot.id, set: { order: 0 } }]);
+    await g.tickAll(id);
+    await g.finish(id);
+    const { changes } = workoutChanges(g.all(), id)!;
+    expect(changes.map((c) => c.what)).toEqual(['order']);
+    await g.did(editRoutine(g.all(), { today: WED, id: 'pull', edits: changes[0].edits }));
+    expect(g.routine('pull')!.items.map((i) => i.id)).toEqual(['a', 'c', 'b']);
+    await g.run([{ op: 'create', record: { id: 'two', kind: 'routine', name: 'Two', items: [it1('x', 'bench-press'), it1('y', 'bench-press')] } as NewRecord }]);
+    const s = await g.start('two', WED);
+    await g.run(removeExercise({ session: g.e.get<'session'>(s)!, records: g.all(), slot: setsOf(g.all(), s)[0].slot }));
+    expect(workoutChanges(g.all(), s)!.changes).toMatchObject([{ what: 'left out', edits: [{ itemId: 'x' }] }]);
+  });
   it('an older routine without its numbers still gives a workout with sets', async () => {
     const g = await gym();
     const { workingSets: _w, repMin: _r, ...bare } = it1('z', 'plank');
@@ -211,6 +228,7 @@ describe('routines', () => {
     expect(newItem(g.all(), 'plank')).toMatchObject({ workingSets: 1, repMin: 1, restSec: 120 });
     const id = await g.start('old', WED);
     expect(setsOf(g.all(), id)[0].sets).toHaveLength(3);
+    expect(shorten(g.routine('old')!, 2)).toMatchObject({ items: [{ workingSets: 2 }], edits: [{ do: 'set', to: { workingSets: 2 } }] });
   });
   it('a name kept from the day\'s own copy is still not given to two routines', async () => {
     const g = await gym();
