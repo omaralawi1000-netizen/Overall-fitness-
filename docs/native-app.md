@@ -279,7 +279,7 @@ screen is read on a machine with no graphics card. Tried 22 Dec with every softw
 `lavapipe`); Android 16 held in the same trial. Android 17 stays with the PC's emulator and his phone.
 
 **Downloads:** Maven Central refused GitHub's shared machines ("429 Too Many Requests"; it had turned `verify-rules` red
-since 14 Dec). Both builds now look in Google's copy of it first (`tools/native-app/mirror.init.gradle`,
+since 14 Dec). Both builds now use Google's copy of it (`tools/native-app/mirror.init.gradle`,
 `tools/native-ci/settings.gradle.kts`). The PC build is unchanged.
 
 ### The build on his phone (read 8 Dec 2026, 23:23, with Omar's yes)

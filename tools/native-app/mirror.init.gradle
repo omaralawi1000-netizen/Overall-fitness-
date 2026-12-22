@@ -1,15 +1,27 @@
-// Used by build-signed.mjs on Linux (GitHub's machines): look in Google's copy of Maven Central first. Maven Central
-// itself often refuses GitHub's shared machines ("429 Too Many Requests"). What the copy lacks still comes from the
-// repositories the projects name themselves.
+// Used by build-signed.mjs on Linux (GitHub's machines): every place that names Maven Central gets Google's copy of it
+// instead. Maven Central often refuses GitHub's shared machines ("429 Too Many Requests"), and one refusal fails the
+// whole build, even for a file that lives elsewhere.
+import org.gradle.api.artifacts.repositories.MavenArtifactRepository
+
 def copy = 'https://maven-central.storage-download.googleapis.com/maven2/'
-beforeSettings { s ->
-  s.pluginManagement.repositories {
-    maven { url = copy }
-    google()
-    gradlePluginPortal()
+def useCopy = { repositories ->
+  repositories.all { r ->
+    if (r instanceof MavenArtifactRepository && r.url.host in ['repo.maven.apache.org', 'repo1.maven.org']) r.url = copy
   }
 }
-allprojects {
-  buildscript.repositories { maven { url = copy } }
-  repositories { maven { url = copy } }
+beforeSettings { s ->
+  // the plugin portal hands anything it lacks to Maven Central itself, so it is asked last
+  s.pluginManagement.repositories {
+    google()
+    maven { url = copy }
+    gradlePluginPortal()
+  }
+  useCopy(s.pluginManagement.repositories)
+  useCopy(s.buildscript.repositories)
+  useCopy(s.dependencyResolutionManagement.repositories)
+}
+allprojects { p ->
+  p.buildscript.repositories { google(); maven { url = copy } } // the portal is some projects' own first choice
+  useCopy(p.buildscript.repositories)
+  useCopy(p.repositories)
 }
