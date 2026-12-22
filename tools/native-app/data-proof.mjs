@@ -419,7 +419,7 @@ function nodes() {
       const at = (k) => esc(x.match(new RegExp(` ${k}="([^"]*)"`))?.[1] ?? '');
       const b = x.match(/ bounds="\[(-?\d+),(-?\d+)\]\[(-?\d+),(-?\d+)\]"/)?.slice(1).map(Number);
       const text = at('text'), desc = at('content-desc');
-      return b && b[2] > b[0] && b[3] > b[1] && (text || desc) ? [{ text, desc, field: at('class').endsWith('EditText'), x: (b[0] + b[2]) >> 1, y: (b[1] + b[3]) >> 1 }] : [];
+      return b && b[2] > b[0] && b[3] > b[1] && (text || desc) ? [{ text, desc, field: at('class').endsWith('EditText'), focused: at('focused') === 'true', x: (b[0] + b[2]) >> 1, y: (b[1] + b[3]) >> 1 }] : [];
     });
   }
   throw new Error('Android could not list what is on the screen');
@@ -428,6 +428,8 @@ const words = () => [...new Set(nodes().flatMap((x) => [x.text, x.desc]).filter(
 const hits = (w, t) => (w instanceof RegExp ? w.test(t) : w === t);
 /** The button with this name before a plain word that says the same: the word can sit beside its button ("Log set"). */
 const pick = (all, w) => all.find((x) => x.desc && hits(w, x.desc)) ?? all.find((x) => x.text && hits(w, x.text));
+/** The same on the page that lies on top: a page pushed over another is listed after it, and both are listed. */
+const pickTop = (all, w) => pick([...all].reverse(), w);
 /** Wait until it is on the screen. Null when it never came. */
 function find(w, sec = 20) {
   for (const until = Date.now() + sec * 1000; ;) {
@@ -437,13 +439,13 @@ function find(w, sec = 20) {
   }
 }
 let screenH = 2400, screenW = 1080;
-/** Tap it by its name. `scroll`: swipe the page up until it is there and clear of the bars at the bottom. */
-function tap(w, { sec = 20, scroll = false } = {}) {
-  let hit = scroll ? pick(nodes(), w) : find(w, sec);
+/** Tap it by its name. `scroll`: swipe the page up until it is there and clear of the bars at the bottom. `by`: which of several. */
+function tap(w, { sec = 20, scroll = false, by = pick } = {}) {
+  let hit = scroll ? by(nodes(), w) : find(w, sec);
   for (let i = 0; scroll && i < 14 && !(hit && hit.y > 200 && hit.y < screenH * 0.8); i++) {
     sh(`input swipe ${screenW >> 1} ${Math.round(screenH * 0.7)} ${screenW >> 1} ${Math.round(screenH * 0.42)} 500`);
     sleep(900);
-    hit = pick(nodes(), w);
+    hit = by(nodes(), w);
   }
   if (!hit) throw new Error(`"${w}" is not on the screen. It shows: ${words().slice(0, 40).join(' | ')}`);
   console.log(`      ${new Date().toISOString().slice(11, 19)} tap ${w}`); // the last one before a dead emulator is the place to look
@@ -451,8 +453,24 @@ function tap(w, { sec = 20, scroll = false } = {}) {
   sleep(1200);
   return hit;
 }
-/** Into the field that has the cursor, as a keyboard would. Plain letters, digits, commas and dots only. */
-const type = (t) => { sh(`input text '${t.replaceAll(' ', '%s')}'`); sleep(1200); };
+/** Into the field that has the cursor, as a keyboard would. Plain letters, digits, commas and dots only. A word at a time,
+ *  then read back: on GitHub's slow machine the end of a sentence typed in one go is lost. */
+function type(t) {
+  const field = () => nodes().find((x) => x.field && x.focused)?.text ?? '';
+  let has = '';
+  for (let i = 0; i < 6; i++) {
+    for (const w of t.slice(has.length).match(/ *[^ ]+/g) ?? []) { sh(`input text '${w.replaceAll(' ', '%s')}'`); sleep(400); }
+    sleep(1000);
+    has = field();
+    if (has === t) return;
+    if (t.startsWith(has)) continue; // the rest of it
+    sh('input keyevent KEYCODE_MOVE_END');
+    sh(`input keyevent ${'KEYCODE_DEL '.repeat(has.length + 2)}`);
+    sleep(1000);
+    has = '';
+  }
+  throw new Error(`"${t}" could not be typed: the field says "${field()}"`);
+}
 const picture = (name) => writeFileSync(join(RUN, `${name}.png`), spawnSync(ADB, ['-s', serial, 'exec-out', 'screencap -p'], { maxBuffer: 64 << 20 }).stdout);
 /** Is the test phone still there? Asked after a failed step: without it, every later step only says "nothing on the screen". */
 let gone = false;
@@ -484,13 +502,14 @@ function step(name, f) {
   }
 }
 const openApp = () => { sh(`am start -W -n ${PKG}/dev.aven2.app.MainActivity`); sleep(2500); };
-/** Back to a page with the tab bar, from wherever a step left the app. */
+/** Back to a page with the tab bar, from wherever a step left the app. The page behind an open Coach or sheet is listed
+ *  too, so its tabs count only once nothing on the screen can be closed. */
 function toTabs(tab) {
   openApp();
   for (let i = 0; i < 6; i++) {
     const all = nodes();
-    if (pick(all, 'Talk to the Coach') && pick(all, tab)) break;
-    const small = pick(all, 'Make the workout small');
+    const small = pickTop(all, 'Close') ?? pick(all, 'Make the workout small');
+    if (!small && pick(all, 'Talk to the Coach') && pick(all, tab)) break;
     if (small) sh(`input tap ${small.x} ${small.y}`); else sh('input keyevent KEYCODE_BACK');
     sleep(1500);
   }
@@ -730,7 +749,7 @@ const RULER_GAP = Number(readFileSync(new URL('../../src/native/screens/food/Dia
 function pages() {
   const open = (name, tab, way, title, sees) => step(`the page "${name}" opens`, () => {
     toTabs(tab);
-    for (const w of way) tap(w, { scroll: true });
+    for (const w of way) typeof w === 'function' ? w() : tap(w, { scroll: true, by: pickTop });
     const has = [title, ...sees].map((w) => [String(w), !!find(w, 12)]);
     picture(`page-${name.toLowerCase().replaceAll(' ', '-')}`);
     const missing = has.filter(([, there]) => !there).map(([w]) => w);
@@ -740,14 +759,16 @@ function pages() {
   open('Your log', 'Home', [you, /^Your log/], 'Your log', ['Log something', /^Today, 3 Dec/, 'Workouts', 'Push', '250 ml']);
   open('Goals', 'Home', [you, /^Goals/], 'Goals', ['A new goal']);
   open('Weekly review', 'Home', [you, /^Weekly review/], 'Weekly review', ['Training', 'Workouts', 'Lifted']);
-  open('Strength', 'Home', [you, /^Strength/], 'Strength', [/^Bench press/i]);
-  open('One lift', 'Home', [you, /^Strength/, /^Bench press/i], /^Bench press/i, ['Next time', 'Your best', 'Heaviest']);
+  open('Strength', 'Home', [you, /^Strength/], 'Strength', [/bench press/i]);
+  open('One lift', 'Home', [you, /^Strength/, /bench press/i], /bench press/i, ['Next time', 'Your best', 'Heaviest']);
   open('Settings', 'Home', [you, /^Settings/], 'Settings', ['kg', /^Not set|\d/]);
   open('Send a report', 'Home', [you, /^Send a report/], 'Send a report', []);
   open('Your week', 'Train', [/^Your week/], 'Your week', ['This week', /^Today, 3 Dec/, 'Push', 'Done']);
   open('Change your routines', 'Train', [/^Change your routines/], 'Routines', ['Push', 'New routine']);
-  open('One routine', 'Train', [/^Change your routines/, /^Push/], 'Push', [/^Bench press/i, /rest 20 s/]);
-  open('An old workout', 'Train', [/^Legs$/], 'Legs', ['Set 1', /^\d+ sets · /]);
+  open('One routine', 'Train', [/^Change your routines/, /^Push/], 'Push', [/bench press/i, /rest 20 s/]);
+  // the routine has the same name: the workout is the one under "Recent"
+  const underRecent = (all, w) => { const from = all.find((x) => /^recent$/i.test(x.text)); return from && pick(all.filter((x) => x.y > from.y), w); };
+  open('An old workout', 'Train', [() => tap(/^Legs$/, { scroll: true, by: underRecent })], 'Legs', ['Set 1', /^\d+ sets · /]);
   open('Sleep and recovery', 'Health', [/^Sleep and recovery/], 'Sleep and recovery', ['Last night', 'Last 7 days', /nights measured/]);
 }
 

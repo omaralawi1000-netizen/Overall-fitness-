@@ -13,8 +13,10 @@
   PR #176 (web search) is inside only to be tried; that is not his yes.
 - Logic that had no button got a plain page (`docs/native-app.md` "Plain pages"). No new design is in it.
 - "One ordinary Thursday" runs by itself on GitHub's emulator (`docs/native-app.md` "The build on GitHub").
-- 22 Dec, 11:30 UTC: the old data comes in with every total right; then the emulator itself dies when flight mode goes on after a
-  restart, so the rest of the day hasn't run yet. #201 changes that step to cut only Aven's internet.
+- 22 Dec, 13:00 UTC: the old data comes in with every total right, nothing old moves, a newer version and a restart keep every
+  record, and the app never crashed the whole day. The emulator dying was its `swiftshader` graphics and the Coach's live blur;
+  `swangle` holds. The meals and the workout did not get logged yet: the test itself lost the end of long sentences and
+  tapped behind an open Coach. Both fixed in the test; next run shows it.
 - Next: get that Thursday green, then the phone steps for the OnePlus. Nothing goes on a phone or to main before that.
 
 ## Session: old Aven's data arrives complete on the day he switches, logic only (22 Dec 2026; branch `claude/project-thread-o07w0h`, on PR 190 and the week branch `claude/project-thread-t2hs6o`)
