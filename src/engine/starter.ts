@@ -98,15 +98,26 @@ function numbers(goal: Goal, exp: Experience) {
 const LEG_SPORTS = new Set<ActivityType>(['wrestling', 'run', 'cycle', 'row', 'hike', 'stairs']);
 const monday = (wd: number) => (wd + 6) % 7;
 
+const legSports = (sports: NonNullable<StarterAnswers['sports']>) => new Set(sports.filter((s) => LEG_SPORTS.has(s.sport)).map((s) => s.weekday));
+/** Which routine to start the days with so that the fewest leg days land before (or on) a sport that needs the legs, and how many still do. */
+function legCost(days: number[], used: Template[], sore: Set<number>): [shift: number, cost: number] {
+  const cost = (shift: number) => days.reduce((sum, d, i) => (used[(i + shift) % used.length].legs ? sum + (sore.has((d + 1) % 7) ? 2 : 0) + (sore.has(d) ? 1 : 0) : sum), 0);
+  let best = 0;
+  for (let s = 1; s < used.length; s++) if (cost(s) < cost(best)) best = s;
+  return [best, cost(best)];
+}
+
 /** `n` lifting days spread over the week, off the sport days when there is room. */
 export function pickDays(n: number, sports: StarterAnswers['sports'] = []): number[] {
+  const sore = legSports(sports), used = templates(n);
   const busy = new Set(sports.filter((s) => s.sport !== 'walk' && s.sport !== 'mobility').map((s) => s.weekday));
   let best: number[] = [], low = Infinity;
-  // every choice of days, Monday first: the fewest shared days, then the fewest in a row, then the earliest in the week
+  // every choice of days, Monday first: the fewest shared days, then the fewest in a row, then legs off the day before a sport that needs them, then the earliest in the week
   for (let mask = 1; mask < 128; mask++) {
     const days = [0, 1, 2, 3, 4, 5, 6].filter((d) => mask & (1 << d));
     if (days.length !== n) continue;
-    const cost = days.reduce((sum, d) => sum + (busy.has((d + 1) % 7) ? 100 : 0) + (days.includes((d + 1) % 7) ? 10 : 0) + (d === 6 ? 2 : d === 5 ? 1 : 0) + d / 100, 0);
+    const cost = days.reduce((sum, d) => sum + (busy.has((d + 1) % 7) ? 100 : 0) + (days.includes((d + 1) % 7) ? 10 : 0) + (d === 6 ? 2 : d === 5 ? 1 : 0) + d / 100, 0)
+      + legCost(days.map((d) => (d + 1) % 7), used, sore)[1] / 2;
     if (cost < low) { low = cost; best = days; }
   }
   return best.map((d) => (d + 1) % 7);
@@ -139,11 +150,8 @@ export function buildStarter(a: StarterAnswers): Starter {
     return { name: t.name, items, minutes: minutesOf({ items }) };
   });
 
-  // the routines go round in their order; start where the fewest leg days land before (or on) a sport that needs the legs
-  const sore = new Set(sports.filter((s) => LEG_SPORTS.has(s.sport)).map((s) => s.weekday));
-  const cost = (shift: number) => days.reduce((sum, d, i) => (used[(i + shift) % used.length].legs ? sum + (sore.has((d + 1) % 7) ? 2 : 0) + (sore.has(d) ? 1 : 0) : sum), 0);
-  let shift = 0;
-  for (let s = 1; s < used.length; s++) if (cost(s) < cost(shift)) shift = s;
+  // the routines go round in their order
+  const [shift] = legCost(days, used, legSports(sports));
   const weekly: Starter['weekly'] = { 0: null, 1: null, 2: null, 3: null, 4: null, 5: null, 6: null };
   days.forEach((d, i) => { weekly[d] = (i + shift) % used.length; });
   return { routines, weekly, sports };

@@ -20,8 +20,9 @@ Code: `src/engine/week.ts` (the week), `week-words.ts` (what a change will do, a
 - **Nothing logged is unknown, never missed.** `didNotTrain` answers it, and nothing asks about that day again. A workout
   logged later wins over it.
 - Before the plan was made there was no plan, so nothing is ever open on those days. Changing the repeating week never
-  changes what earlier weeks had (`earlier` on the plan).
-- One done a few days beside its day (Monday's Pull on Tuesday) is not asked about.
+  changes what earlier weeks had (`earlier` on the plan), and a routine deleted later is still in the weeks that had it.
+- One done within three days of its day, or later that week (Monday's Pull on Tuesday), is not asked about.
+- A walk is listed and leaves a rest day a rest day.
 
 ## Moving, once or every week
 - **Once** changes two dates. The next weeks are as always. Moving it back leaves no trace.
@@ -29,18 +30,27 @@ Code: `src/engine/week.ts` (the week), `week-words.ts` (what a change will do, a
   swapped, because nothing can go to a day that is over.
 - A sport shares its day with a workout unless `swap` is asked for; then the two days trade workouts (wrestling moved from
   Tuesday to Wednesday puts Pull on Tuesday).
-- **Every week** counts from this week when the session is still ahead and its new day too. Otherwise this week stays as
-  it is and `startsOn` is next week, so nothing is planned twice or lost. Later weeks that were already changed by hand
-  keep their change.
+- **Every week** counts from this week when the session and its new day are still ahead. Monday's Pull that passed unlogged,
+  moved to Thursdays from that Monday itself, is on this Thursday too: that is what was asked, and it is not asked about
+  as Monday's any more. Otherwise (done already, the new day over or in a break, something put there by hand) this week
+  stays as it is and `startsOn` says from when, so nothing is planned twice or lost. A sport and a workout that trade days
+  start in the same week.
+- Later weeks that were changed by hand keep their change: moved stays moved, skipped stays skipped, and a day's own copy
+  goes along with its session.
+- A guest that leaves a day gives it back as it was: a workout skipped there stays skipped.
 - What is done or under way never moves.
 
 ## Breaks
 `pause` from a day to a day, or until they say they are back, with a reason (ill, holiday, injury, other). It may start in
 the past. It covers lifting and sport. The plan under it is hidden, not deleted. Training done in it still counts.
+Where two breaks overlap the newer one counts, and the days only the older one had keep it. `resume` ends the break and any
+that runs straight on from it.
 
 ## A flexible rotation
 The next one is the one after the last one finished, worked out from the workouts themselves. So an Undo, or a workout
 logged a day late, moves it too. A workout that isn't in the order changes nothing.
+A deleted routine keeps its place in `rotation.order` and is passed over, so deleting the one just done doesn't start the
+round again. `nextInRotation` is the one after everything done so far; `routineFor` today is the one done today.
 
 ## Routines
 - **Only today:** the day gets its own copy (`oneOff`, `basedOn`), and later changes for that day go into it. It moves
@@ -66,6 +76,8 @@ wrestling or running where the week allows. It is a conventional place to begin,
 
 ## Not included
 - Supersets: they are kept, and `shorten` keeps them whole, but nothing makes one yet.
+- A change is worked out from the records as they are and saved right away. Every record it changes is guarded, so one
+  changed elsewhere in between stops it. What it only read (is this exercise in an open workout?) is not checked again.
 - Two workouts on the same weekday every week: one is weekly, the other is added per date.
 - The Coach moves and skips with its own `move_session` and `skip_sessions`, as tuned, on the same plan. It reads breaks,
   moved sports and extra sessions, but can't set them yet.

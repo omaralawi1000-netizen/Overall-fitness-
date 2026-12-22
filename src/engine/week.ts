@@ -201,6 +201,9 @@ export interface PlannedItem {
   /** the workout or activity that did it */
   by?: string;
 }
+/** The name of one planned thing on its day, for the home and the logging sheet: an extra one has its own, beside the day's own. */
+export const occurrenceId = (i: PlannedItem) => `${i.routine ? `plan:${i.day}:${i.routine.id}` : `activity:${i.day}:${i.sport}`}${i.key === 'main' || i.key.startsWith('sport:') ? '' : `:${i.key}`}`;
+
 export interface DayPlan {
   day: string;
   /**
@@ -264,8 +267,11 @@ function dayOf(l: Look, day: string, today: string, plan = l.plan): DayPlan {
     : Object.values(w.weekly).some((id) => id && l.routines.has(id)) || Object.values(w.activities).some((x) => x.length) ? 'rest' : 'none';
   const has = (s: PlannedItem['state']) => shown.some((i) => i.state === s);
   const unplanned = [...began, ...sports, ...items.filter((i) => i.by && !shown.includes(i)).map((i) => ({ id: i.by! }))].map((r) => r.id);
+  // a walk is good to see and leaves a rest day a rest day
+  const walks = new Set(sports.flatMap((a) => (a.type === 'walk' ? [a.id] : [])));
+  const trained = unplanned.some((id) => !walks.has(id));
   const running = l.sessions.some((s) => (s.state === 'active' || s.state === 'paused') && sessionDay(s, l.dayStart) === day);
-  const state = running ? 'now' : has('planned') ? 'planned' : has('done') ? 'done' : has('instead') ? 'other' : unplanned.length ? (shown.length ? 'other' : 'done')
+  const state = running ? 'now' : has('planned') ? 'planned' : has('done') ? 'done' : has('instead') ? 'other' : trained ? (shown.length ? 'other' : 'done')
     : said ? 'off' : has('notLogged') ? 'notLogged' : free!;
   return { day, state, items: shown, unplanned, ...(free ? { free } : {}), ...(pause ? { pause } : {}) };
 }
@@ -836,7 +842,7 @@ function moveSport(d: Draft, i: PlannedItem, o: { to: string; scope: Scope; clas
     for (const x of d.p.extras.filter((e) => e.activity === sport && e.date >= next && e.originDate === e.date && weekdayOf(e.date) === b && e.time === time)) { drop(x.id); onAgain(x.date); }
     if (home >= next && isExtra) { drop(i.key); onAgain(inWeekOf(d, home, b)); }
     const byItself = occ && !occ.key.startsWith('sport:');
-    onAgain(dA);
+    if (dA >= d.today) onAgain(dA);
     if (now) {
       if (byItself) drop(occ.key); else if (occ!.day < d.today) offOn(occ!.day);
       onAgain(dB);

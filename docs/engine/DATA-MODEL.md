@@ -86,7 +86,7 @@ Added 22 Dec, all optional, so older data reads as before (rules in `docs/week.m
 with `oneOff`, of that routine); on the plan `extras` (`{ id, date, routineId | activity, time?, originDate? }`, a session
 on one date beside the planned one, or a sport moved there), `sportOff` (`{ date, type }`), `sportTimes` (weekday → sport →
 "17:00"), `pauses` (`{ id, from, to?, reason? }`), `notTrained` (days they said they didn't train), `earlier` (the repeating
-week as it was up to a day) and `rotation.since` (`pointer` is the next one as of then).
+week and its sport times as they were up to a day) and `rotation.since` (`pointer` is the next one as of then).
 
 ### Food and body
 **`food`**: one logged food.

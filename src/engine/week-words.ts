@@ -5,7 +5,7 @@
 import type { ActivityType, AnyRecord, Plan } from './model';
 import { addDays, diffDays, weekdayOf } from './time';
 import type { Words } from './routines';
-import { after, baseId, type Edit, type PlannedItem, weekOf, weekPlan } from './week';
+import { after, baseId, dayPlan, type Edit, type PlannedItem, weekOf, weekPlan } from './week';
 
 export const SPORT_WORDS: Record<ActivityType, Words> = {
   wrestling: { en: 'Wrestling', da: 'Brydning' }, run: { en: 'Run', da: 'Løb' }, walk: { en: 'Walk', da: 'Gåtur' },
@@ -58,7 +58,7 @@ function repeating(records: AnyRecord[]): Map<string, { name: Name; wds: number[
 
 /** Null when there is nothing to warn about (a new routine, a rename). */
 export function consequence(records: AnyRecord[], edit: Edit, today: string): Words | null {
-  const then = after(records, edit);
+  const then = after(records, edit, today);
   const was = planOf(records), now = planOf(then);
   const first = (x: { id: string }) => (x.id === edit.displaced?.routineId ? 1 : 0);
   switch (edit.type) {
@@ -109,7 +109,11 @@ export function consequence(records: AnyRecord[], edit: Edit, today: string): Wo
     return both((l) => `${SPORT_WORDS[s as ActivityType][l]} ${onDays([+wd], l)} ${l === 'en' ? 'at' : 'kl.'} ${time}`);
 
   // ── on their dates ──
-  const items = (r: AnyRecord[]) => new Map(weekPlan(r, addDays(today, -7), today, 35).flatMap((d) => d.items)
+  // the weeks around today, and any date further off that the change touches
+  const near = [addDays(today, -7), addDays(today, 27)];
+  const dates = (p: Plan | undefined) => [...(p?.overrides ?? []).flatMap((o) => [o.date, o.originDate ?? o.date]), ...(p?.extras ?? []).map((e) => e.date), ...(p?.cleared ?? []), ...(p?.sportOff ?? []).map((o) => o.date)];
+  const far = [...new Set([...dates(was), ...dates(now)])].filter((d) => d < near[0] || d > near[1]).sort();
+  const items = (r: AnyRecord[]) => new Map([...weekPlan(r, near[0], today, 35), ...far.map((d) => dayPlan(r, d, today))].flatMap((d) => d.items)
     .map((i) => [i.from === 'extra' ? i.key : `${i.routine ? baseId(i.routine) : i.sport}@${i.originDay ?? i.day}`, i] as const));
   const x = items(records), y = items(then);
   const id = (i: PlannedItem) => ({ id: i.routine ? baseId(i.routine) : i.sport! });
