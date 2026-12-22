@@ -54,6 +54,7 @@
   the same set's tick in Aven right after left its circle empty, though the set was saved. The tap was about the set as drawn before the
   shade's Done, the circle had already filled, so the press emptied it. `Check.tsx` now draws from the same moment as the tap and compares
   itself with the data after every press. Not seen on a phone yet: repeat step 6 with the next build.
+- 22 Dec, 23:12 UTC (`103b06a`, run 51184308528): 28 of 28 again with the circle fix in. **This is the next build for the OnePlus**, after the lock-screen steps.
 - Left alone: lists showing through the bottom bar and the Add food bar. That is look; the new designs replace it.
 - Next: the lock-screen steps, his voice and the restart, in one sitting with him, on the build the OnePlus has now. Nothing goes to main.
 
