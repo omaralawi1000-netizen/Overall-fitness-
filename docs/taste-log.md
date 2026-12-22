@@ -75,6 +75,15 @@ Asked whether design threads should keep using it, Omar said: "No, delete that."
 
 ## Entries
 
+### 22 Dec 2026, 22:38: the gym floor, moving: NO VERDICT YET
+Private page: https://claude.ai/artifact/UFmVRL41nkMxgDAtSVZZ8B. Page, sources and README: `aven2/workout-floor-2026-12-22/` in the shared folder (`page/`, `src/moving/`). Claude's design, on his "I like the gym floor. Just it has to have excellent animation and also use logic."
+- **Start and finish:** you look down from the field to the floor and the loaded bar rolls in; at the end you look up again and the summary rises.
+- **Logging:** one tap; the bar lifts and lands, the page slides down and the time was painted under it. The weight is typed by tapping the big number, today's and last time's one tap away.
+- **Rest:** the time stays still, the sunlight walks to the bar and touches it at zero. After the last set of an exercise the floor glides to the next one under the time. A new best turns the light gold.
+- **Logic:** a changed weight follows to the equal sets after it, never lowers a heavier plan; Fix for the set just logged; Finish asks when sets are left, and Go back undoes it.
+- **Another person:** the three dots switch to a beginner (one 8 kg dumbbell) and a workout at home with only a mat, and to evening and night light.
+- GPT Astra on the flow: beauty 9, clarity 7, movement 9, wow 9. Its five faults were fixed after that score: a way back after Finish, darker floor round the digits in the sun, the time no longer rides along in the glide, "next set" instead of "set logged" in the last seconds, bigger reps. Claude 8.8. Weakest: smoothness never seen on a phone, and machines (37 of 185 exercises) have no drawing of their own.
+
 ### 22 Dec 2026, 21:42: the gym floor redrawn, with a new rest screen (still pictures): NO VERDICT YET
 Pictures, README and source: `aven2/workout-floor-2026-12-22/` in the shared folder. Claude's design, drawn after his words in the next entry.
 - **Rest:** the page slides down and the floor fills the phone. The sunlight is the clock: it walks up the floor and touches the bar at zero. The time is painted huge, the bar already carries the next set's plates, and one line says what to add per side.
