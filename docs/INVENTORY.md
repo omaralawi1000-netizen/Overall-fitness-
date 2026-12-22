@@ -27,7 +27,7 @@ Whoever puts a piece into the phone app changes its line here in the same go. No
 4. Planning and changing the week by hand, with a break (in the test app, then eyes)
 5. Everything logged in seconds and fixable, also without AI (in the test app, then eyes)
 6. A copy that leaves the phone (paused, needs three clicks from him)
-7. One Coach that fixes instead of adding (in the test app, its exam still to come) and can look back (built, not in the test app yet)
+7. One Coach that fixes instead of adding and can look back in his log (in the test app, its exam still to come)
 8. The watch and his sleep in the app (Claude, then his yes on the phone)
 9. You: settings, goals, the weekly review (in the test app, then eyes)
 10. One app with all of it, proven on the OnePlus, then a week on his own phone
@@ -44,7 +44,7 @@ behind plain buttons that are nobody's design. A yes alone isn't enough: 2, 3, 6
    and as steps for the OnePlus (`docs/native-app.md`, "The ordinary Thursday on the OnePlus"). It is also the rehearsal for moving day.
 3. **At the same time, also free to start** (Claude, nobody has them yet): the reader for the watch's data (8), targets by
    date (9, before moving day, or the old ones have nowhere to go), first numbers, a spending limit and delete everything
-   (9), a Coach that can look things up (7), a memory per exercise (13), full Danish with a switch (23), real place and
+   (9), a memory per exercise (13), full Danish with a switch (23), real place and
    weather (18).
 4. **Each screen goes in when he has said yes to it (1).** What is left of 4, 5 and 9 comes with its screen.
 5. **His hands, once each:** the gym session (2), the final key (3), three Google clicks (6), Android's health question (8).
@@ -170,7 +170,7 @@ behind plain buttons that are nobody's design. A yes alone isn't enough: 2, 3, 6
 - **Done when** an empty install on the OnePlus gets everything back from Drive. Only the Coach's key is typed in again: it is
   left out of every copy on purpose.
 
-### 7. One Coach that fixes instead of adding, and can look back · in the test app, exam to come, look-ups built beside it
+### 7. One Coach that fixes instead of adding, and can look back · in the test app, exam to come
 - **Today there are two.** The phone's has dates, set logging, check-ins and shorter workouts. The live page's has the new
   search and answers that appear word by word (#176). No record says the phone's was ever run through the exam.
 - **New, tested in both:** "500 ml water", then "no, 250 ml", keeps 500 and adds 250 on the live page while it says
@@ -178,7 +178,7 @@ behind plain buttons that are nobody's design. A yes alone isn't enough: 2, 3, 6
   2 eggs", can save five in both. The live page puts "yesterday's breakfast" on today; the phone refuses it in Danish.
 - **In the test app** (#199, #200): one brain for both, and a correction changes the entry, with Undo. All the app's tests pass
   on it. Still to come: the Coach exam.
-- **Built 22 Dec, not in the test app yet: it can look back** (branch `claude/project-thread-9wu1ax`, `docs/coach/IN-APP.md`
+- **In the test app since 22 Dec: it can look back** (#205, `docs/coach/IN-APP.md`
   "Looking back"). Before, each question got one fixed page of facts, so "what did I eat last Tuesday?", "how heavy was my
   bench in October?" and "what did you say about creatine?" had no answer. Now the Coach looks in his own log when a
   question needs it, any dates, and says so when nothing was logged. Still missing: how the app itself works (item 16).
@@ -364,7 +364,7 @@ spreadsheet, weight written to Health Connect, left and right side logged apart.
 | Importing again changes nothing | In the test app, `claude/project-thread-o07w0h` | The OnePlus | Yes |
 | An empty new phone beats the backup | In the test app, same branch | The OnePlus | Yes |
 | Corrections add instead of fix | Fixed in the joined Coach, in the test app (#199) | The Coach exam | Yes |
-| The Coach sees one fixed page of facts and can't look back | Open. Planned in `docs/COACH.md` §2, only web search was built | Item 7 | Yes |
+| The Coach sees one fixed page of facts and can't look back | Fixed: it looks in his log for any dates, in the test app (#205) | The Coach exam, then the phone | Yes |
 | The new numbers were only tried on made-up data | Run twice on his real backups this morning, read only. First nine wrong answers, eight of them fixed; the fixes held, and the few small ones the second run found are fixed too (#193, #195) | The ninth comes with the import | Yes |
 | Targets have no history | Open. The import skips the old ones | Item 9 | Yes |
 | Nothing reads the watch's data | Open | Item 8 | Yes, then his yes to Android |
