@@ -73,6 +73,12 @@ describe('food', () => {
     expect(look(l, { what: 'food', words: 'frokost', from: '2026-12-10', to: '2026-12-10' })).toMatch(/matching "frokost"/);
   });
 
+  it('a longer stretch names what they usually eat, in their own amounts', () => {
+    const l = log();
+    for (let i = 1; i <= 10; i++) { food(l, plus(TODAY, -i), 'Skyr', 180, 22); if (i % 2) food(l, plus(TODAY, -i), `Ret ${i}`, 600); }
+    expect(look(l, { what: 'food', from: '2026-12-01' })).toMatch(/Logged most often, with the last amount: 10 times Skyr, 200 g: 180 kcal, 22 g protein, 30 g carbs, 8 g fat\./);
+  });
+
   it('deleted entries are gone', () => {
     const l = log(); food(l, '2026-12-15', 'Skyr', 180); food(l, '2026-12-15', 'Kage', 400, 5, { deleted: { at: at(TODAY), by: 'x' } });
     expect(look(l, { what: 'food', from: '2026-12-15', to: '2026-12-15' })).not.toMatch(/Kage|580/);

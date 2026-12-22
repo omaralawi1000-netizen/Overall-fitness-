@@ -40,7 +40,7 @@ export const LOOK_BACK_TOOL: ToolSpec = {
   name: 'look_back',
   description: [
     "Look in the person's own records in the app, as far back as they go: what they ate, workouts and every set, sport, body weight, measurements, sleep and watch data, the plan and routines, earlier talks with you and notes.",
-    "FACTS already hold today, the last 28 days' averages and the recent lifts. Look when a good answer needs something of theirs that FACTS don't hold: another day, an earlier month, a comparison, one food or one lift over time, something said before. You judge whether to look, at what and how far back; look before you say that you can't see it. Several looks at once are fine. Don't look for general advice or for what FACTS already say.",
+    "FACTS already hold today, the last 28 days' averages and the recent lifts. Look when a good answer needs something of theirs that FACTS don't hold: another day, an earlier month, a comparison, one food or one lift over time, what they usually eat, something said before. You judge whether to look, at what and how far back; look before you say that you can't see it. Several looks at once are fine. Don't look for general advice or for what FACTS already say.",
     'What comes back counts as FACTS, so its numbers can be used. Averages, changes and bests are already worked out: use them as they are and never add up the lists yourself.',
     "Nothing logged means unknown: never zero, never skipped, never missed. Say plainly that it isn't logged. A day not marked complete is what they logged, maybe not all they ate; say so when it matters.",
     'Names are as they were logged, in Danish or English. If a word finds nothing, try the other language or a wider stretch once, then say that it isn\'t in the log.',
@@ -188,12 +188,17 @@ function food(records: AnyRecord[], r: Range, words: string, env: LookEnv, daySt
     }
     return [...by].map(([basis, xs]) => `${xs.join(', ')} (${basis})`).join('; ') || 'no numbers';
   };
+  // what they usually eat, in their own amounts, so an idea for dinner can be one of theirs
+  const usual = new Map<string, FoodLog[]>();
+  if (logged.length >= 7) for (const f of logged.flatMap((d) => d.foods)) usual.set(tokens(f.name).join(' '), [...(usual.get(tokens(f.name).join(' ')) ?? []), f]);
+  const often = [...usual.values()].filter((x) => x.length > 2).sort((a, b) => b.length - a.length).slice(0, 8);
   const drank = [...water.keys()].filter(inside).sort();
   const head = [
     ...(words ? [`No food entry matches "${one(words, 40)}" here (names are as logged). What is logged:`] : []),
     `FOOD, ${span(k)}: food logged on ${logged.length} of ${plural(lengthOf(k), 'day')}${complete.length ? `, ${complete.length} marked complete` : ''}.${logged.length || complete.length ? '' : ' What they ate is unknown, not zero.'}`,
     ...starts(r, first),
     ...(logged.length > 1 ? [`Average a day: ${avg(logged)}.`] : []),
+    ...(often.length ? [`Logged most often, with the last amount: ${often.map((x) => `${x.length} times ${item(x.at(-1)!)}`).join('; ')}.`] : []),
     ...(logged.length > 1 ? blankDays(k, (d) => !!all.get(d)?.entries || !!all.get(d)?.complete, 'No food logged') : []),
     ...(drank.length ? [`Water logged on ${plural(drank.length, 'day')}, ${r0(mean(drank.map((d) => water.get(d)!)))} ml on those days on average.`] : []),
   ];
