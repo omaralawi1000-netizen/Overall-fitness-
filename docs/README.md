@@ -30,6 +30,7 @@ Read this first to find anything. Then open only the file for the topic you're w
 - `docs/DESIGN.md`: the design rules. Section 0 is the home look he loved (22 Dec) with its exact type, glass, colour and motion values; read it before drawing any screen.
 - `docs/taste-log.md`: every test, prototype and rejection with his reasons, in his words. Keepers = approved ideas to build from; the log = the whole history, noes included. Read it before every design round.
 - `docs/research/design-bar-2026-11-01.md`: the design bar.
+- `docs/research/you-goals-review-2026-12-22.md`: You, goals, weekly review and settings: what other apps show, what old Aven had, and where each thing goes (proposal).
 - `docs/research/taste-2026-11-01.md`: what Omar loves in old Aven (seven reviewers, two rounds) and the taste test link.
 - `docs/history/`: old material, history not direction (`old-aven-review.md`).
 
