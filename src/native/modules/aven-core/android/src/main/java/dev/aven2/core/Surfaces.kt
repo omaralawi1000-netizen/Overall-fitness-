@@ -33,6 +33,10 @@ object Surfaces {
   /** Test builds: every button drawn, by "rev/action", so a proof can tap one kept from an earlier state (S1a). */
   val drawn = java.util.concurrent.ConcurrentHashMap<String, PendingIntent>()
 
+  /** Test builds: the countdown drawn standing still. Android can't list what is on a screen that changes every second, so a
+   *  proof stops it while it looks for a button. */
+  @Volatile var still = false
+
   fun channels(context: Context) {
     val nm = context.getSystemService(NotificationManager::class.java)
     if (nm.getNotificationChannel(CH_WORKOUT) == null) nm.createNotificationChannel(
@@ -105,7 +109,7 @@ object Surfaces {
       b.setSubText(Words.of(lang, "paused")).addAction(button(context, state, "resume", Words.of(lang, "resume")))
     } else {
       val resting = rest?.getString("phase") == "running"
-      if (resting) b.setSubText(Words.of(lang, "rest")).setWhen(Rules.num(rest!!.get("endsAtWall"))!!.toLong()).setShowWhen(true).setUsesChronometer(true).setChronometerCountDown(true)
+      if (resting) b.setSubText(Words.of(lang, "rest")).setWhen(Rules.num(rest!!.get("endsAtWall"))!!.toLong()).setShowWhen(true).setUsesChronometer(!still).setChronometerCountDown(!still)
       else if (rest != null) b.setSubText(Words.of(lang, "restOver"))
       if (next != null) b.addAction(done(context, state, next))
       if (resting) b.addAction(button(context, state, "add30", "+30")).addAction(button(context, state, "skip", Words.of(lang, "skip")))

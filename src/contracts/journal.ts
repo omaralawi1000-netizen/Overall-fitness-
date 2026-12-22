@@ -87,6 +87,8 @@ export interface CoreState {
   paused?: true;
   /** ordinary time minus time-since-boot when last looked at, and which run of the phone that was */
   clock?: { offset: number; boot?: number };
+  /** the line at which the clock was set, until the workout is handed over by someone who has read that line */
+  clockSetAt?: number;
   /** what the lock screen's words are written in */
   lang?: 'en' | 'da';
   unit?: 'kg' | 'lb';
@@ -95,13 +97,14 @@ export interface CoreState {
 /** What a line did, so the engine can record it without deciding anything. */
 export interface Effect {
   setId?: string;
-  /** set.done: the numbers logged */
+  /** set.done: the numbers logged, and the exercise they are of (he may be swapping it in the app right then) */
   logged?: Numbers & { atWall: number };
+  exerciseId?: string;
   /** set.done: the workout was paused and carries on with it */
   resumed?: true;
   /** set.adjust, and the undo of one: the set's plan after this line */
   plan?: Numbers;
-  /** workout.start, workout.edit, and the undo of an edit: the whole list after this line */
+  /** workout.start, workout.edit, the undo of an edit, and clock.moved with `shiftMs`: the whole list after this line */
   sets?: CoreSet[];
   /** workout.start: the name and routine the engine prepared */
   title?: string;
@@ -120,8 +123,10 @@ export interface Effect {
   /** workout.finish: how it ended (closed: history had closed it already), and where the end is */
   ended?: 'finished' | 'discarded' | 'closed';
   end?: 'now' | 'lastSet';
-  /** clock.moved: how far the clock was set; every time of this workout moves with it (absent after a restart: not known) */
+  /** clock.moved: how far the clock was set; every time the core has moves with it (absent after a restart: not known) */
   shiftMs?: number;
+  /** clock.moved with `shiftMs`: the workout stood still then */
+  paused?: true;
 }
 
 export interface JournalLine {
@@ -252,6 +257,8 @@ export function decide(state: CoreState | null, raw: unknown, pastSeq = 0): Deci
     const held = state?.status === 'running' ? state : null;
     if (held && held.workoutId !== workoutId) return { ok: false, refused: 'already_running' };
     if (q.forRev !== (held ? held.rev : 0)) return { ok: false, refused: 'stale' };
+    // its times are still the old clock's: the next Done here would be put after them, up to that far off
+    if (held?.clockSetAt && held.clockSetAt > (p.afterSeq as number)) return { ok: false, refused: 'stale', detail: 'the clock was set' };
     const sets = readSets(p.sets);
     if (!sets.ok) return { ok: false, refused: 'bad_value', detail: sets.error };
     const seq = Math.max(state?.workoutId === workoutId ? state.seq : 0, pastSeq, p.afterSeq as number) + 1;
@@ -287,10 +294,11 @@ export function decide(state: CoreState | null, raw: unknown, pastSeq = 0): Deci
       const shiftMs = clock.offset - was.offset;
       if (shiftMs === 0) return { ok: false, refused: 'no_change' };
       const moved = (sets: CoreSet[]) => sets.map((x) => (x.done ? { ...x, done: { ...x.done, atWall: x.done.atWall + shiftMs } } : x));
+      next.clockSetAt = next.seq;
       next.sets = moved(next.sets);
       next.undo = next.undo.map((u) => (u.command === 'workout.edit' ? { ...u, was: moved(u.was) } : u));
       if (next.rest) next.rest = { ...next.rest, endsAtWall: next.rest.endsAtWall + shiftMs };
-      return accept(next, q, { shiftMs, ...(next.rest ? { rest: next.rest } : {}), ...armOf(next.rest) });
+      return accept(next, q, { shiftMs, sets: clone(next.sets), ...(next.paused ? { paused: true as const } : {}), ...(next.rest ? { rest: next.rest } : {}), ...armOf(next.rest) });
     }
     // Restarted: time-since-boot began again, so the rest is timed once more from the ordinary clock, never longer than it
     // was. One that ended long ago is over and stays quiet.
@@ -352,7 +360,7 @@ export function decide(state: CoreState | null, raw: unknown, pastSeq = 0): Deci
       base.rest = rest;
       delete base.paused;
       base.undo = undone({ seq: base.seq, command: 'set.done', setId: set.id, ...(set.out ? { out: true as const } : {}) });
-      return accept(base, q, { setId: set.id, logged: { ...done },
+      return accept(base, q, { setId: set.id, exerciseId: set.exerciseId, logged: { ...done },
         ...(state.paused ? { resumed: true as const } : {}), rest, ...armOf(rest), ...cancelOf(state.rest) });
     }
     case 'set.adjust': {

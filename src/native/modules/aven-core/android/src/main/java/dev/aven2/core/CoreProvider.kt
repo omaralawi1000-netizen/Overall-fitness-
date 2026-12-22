@@ -92,6 +92,7 @@ class TestDoor : CoreProvider() {
       "wrist" -> Wrist.handle(c, JSONObject(arg ?: "{}"))
       // tap a real button drawn at an earlier revision ("rev/action"), exactly as the notification would send it
       "tapDrawn" -> JSONObject().put("sent", Surfaces.drawn[arg]?.let { it.send(); true } ?: false)
+      "still" -> { Surfaces.still = arg == "1"; WorkoutService.sync(c); JSONObject().put("still", Surfaces.still) }
       else -> return null
     }
     return Bundle().apply { putString("json", out?.toString()) }

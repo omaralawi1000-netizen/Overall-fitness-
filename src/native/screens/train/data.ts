@@ -58,10 +58,12 @@ export function useTrain(): TrainData {
   }, [v]); // eslint-disable-line react-hooks/exhaustive-deps
 }
 
+/** Emulator rehearsals only (data/proofRunner.ts): the clocks on screen move every 5 s, so Android gets to read the screen. */
+export const clocks = { slow: false };
 /** A ticking clock for the screen, every `ms` (only while mounted). */
 export function useNow(ms = 1000): number {
   const [now, setNow] = useState(Date.now);
-  useEffect(() => { const id = setInterval(() => setNow(Date.now()), ms); return () => clearInterval(id); }, [ms]);
+  useEffect(() => { const id = setInterval(() => setNow((was) => (clocks.slow && Date.now() - was < 5000 ? was : Date.now())), ms); return () => clearInterval(id); }, [ms]);
   return now;
 }
 

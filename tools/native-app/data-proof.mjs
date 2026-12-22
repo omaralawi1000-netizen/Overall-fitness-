@@ -308,6 +308,7 @@ function phoneReady() {
   adb('wait-for-device');
   for (let i = 0; i < 180 && sh('getprop sys.boot_completed') !== '1'; i++) sleep(1000);
   if (sh('whoami') !== 'root') { adb('root'); sleep(3000); adb('wait-for-device'); }
+  sh('settings put global hide_error_dialogs 1'); // "Pixel Launcher isn't responding" would lie over Aven; Aven's own crashes are read from the log
   sh('input keyevent KEYCODE_WAKEUP');
   sh('wm dismiss-keyguard');
 }
@@ -554,6 +555,9 @@ function thursday() {
   let old = dayFile('old-data');
   const byHand = live(old, 'session').length > 0;
   if (!byHand) { push(join(RUN, NAME), NAME); ask('in', NAME); old = dayFile('old-data'); } // the rest of the day can still be tried
+  push(join(RUN, NAME), 'slow-clocks'); // any file: while it is there, a test build's clocks move every 5 s, so the workout can be read
+  sh('input keyevent KEYCODE_HOME'); // it looks when it comes to the front
+  sleep(1000);
   step('every workout, set, meal and weigh-in of the old file is there with the same totals', () => {
     const d = file.data, sets = d.sessions.flatMap((s) => s.exercises.flatMap((x) => x.sets)).filter((x) => x.done);
     const lift = (xs) => Math.round(sum(xs));
@@ -617,13 +621,16 @@ function thursday() {
     sh('input keyevent KEYCODE_WAKEUP'); // a look at the lock screen, not unlocked
     sleep(1000);
     picture('3-lock-screen');
+    const still = (on) => sh(`content call --uri content://${PKG}.coretest --method still --arg ${on}`); // the countdown, while it is read
+    still(1);
     let seen = [];
-    try { seen = words(); } catch { /* the countdown never held still: the picture says it */ }
+    try { seen = words(); } catch { /* the picture says it */ }
     const shown = seen.some((x) => /^Rest( over)?$|^Set \d+ · /.test(x));
     // the next set, done without unlocking; a folded notification shows its buttons after Expand
     const press = (t) => { let all = []; try { all = nodes(); } catch { return false; } const b = all.find((x) => t.test(x.text) || t.test(x.desc)); if (b) { sh(`input tap ${b.x} ${b.y}`); sleep(1500); } return !!b; };
     let done = press(/^done$/i);
     for (let i = 0; i < 4 && !done && press(/^expand$/i); i++) done = press(/^done$/i);
+    still(0);
     picture('3-lock-screen-done');
     sh('input keyevent KEYCODE_SLEEP');
     const over = () => new RegExp(`pkg=${PKG.replaceAll('.', '\\.')} user=\\S+ id=2 `).test(sh('dumpsys notification --noredact'));

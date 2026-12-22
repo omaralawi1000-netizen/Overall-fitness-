@@ -90,7 +90,7 @@ export function same(state: CoreState, want: Handover): boolean {
   if (!state.sets.every((a, i) => {
     const b = p.sets[i];
     return a.id === b.id && a.slotId === b.slotId && a.exerciseId === b.exerciseId && a.exercise === b.exercise && a.type === b.type && a.restSec === b.restSec && a.out === b.out
-      && sameNumbers(a.done, b.done) && (!!a.done || !!a.out || sameNumbers(a.plan, b.plan));
+      && sameNumbers(a.done, b.done) && a.done?.atWall === b.done?.atWall && (!!a.done || !!a.out || sameNumbers(a.plan, b.plan));
   })) return false;
   const have = state.rest;
   if (!have || !p.rest) return !have === !p.rest;
@@ -155,7 +155,9 @@ export function liveSync(e: Engine, port: CorePort, o: LiveOptions) {
       await e.settle();
       const tell = toTell(h.state, e.allRecords(), o);
       if (!tell) { held = h; return; }
-      const params = tell.command === 'workout.adopt' ? { ...tell.params, afterSeq: await highestLine(e, tell.workoutId!) } : tell.params;
+      // every line the core had when it was looked at is in history now, or this would not be reached
+      const read = h.state?.workoutId === tell.workoutId ? h.state!.seq : 0;
+      const params = tell.command === 'workout.adopt' ? { ...tell.params, afterSeq: Math.max(read, await highestLine(e, tell.workoutId!)) } : tell.params;
       const { answer, ...now } = await port.send({ requestId: newId('a'), source: 'screen', ...tell, params });
       held = now;
       if (answer.status === 'refused' && !['stale', 'no_workout', 'other_workout', 'finished', 'already_running'].includes(answer.reason)) {

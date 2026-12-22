@@ -1,7 +1,8 @@
 // Plain: a workout that is over, opened: every exercise with its sets, each one open to fix, add or take away, and the
 // name, day, time and length of the workout itself (docs/engine/LOGGING.md).
 import { addExerciseTo, addSetTo, correctExercise, deleteWorkout, fixSet, fixWorkout, markNotDone, removeExerciseFrom, removeSet, type SetInput } from '../../../engine/logWorkout';
-import type { Session, Slot, WorkSet } from '../../../engine/model';
+import type { Routine, Session, Slot, WorkSet } from '../../../engine/model';
+import { editRoutine, routineFromWorkout, workoutChanges, type WorkoutChange } from '../../../engine/routines';
 import { wallClock } from '../../../engine/time';
 import { exerciseInfo, exerciseName, tally, type ExerciseInfo } from '../../../engine/training';
 import { displayToM, kgToDisplay, mToDisplay, parseNum, type DistanceUnit, type WeightUnit } from '../../../engine/units';
@@ -39,11 +40,38 @@ function read(v: Record<string, string>, fields: FieldSpec[], unit: WeightUnit, 
   };
 }
 
+/** One way the workout differed from its routine, in words. */
+function changeText(c: WorkoutChange, name: (id: string) => string): string {
+  const x = c.exerciseId ? name(c.exerciseId) : '';
+  switch (c.what) {
+    case 'swapped': return L(`${x} instead of ${name(c.instead!)}`, `${x} i stedet for ${name(c.instead!)}`);
+    case 'added': return L(`${x} added`, `${x} tilføjet`);
+    case 'left out': return L(`${x} left out`, `${x} udeladt`);
+    case 'sets': return L(`${x}: ${c.now} sets, not ${c.was}`, `${x}: ${c.now} sæt, ikke ${c.was}`);
+    case 'warm-ups': return L(`${x}: ${c.now} warm-up sets, not ${c.was}`, `${x}: ${c.now} opvarmningssæt, ikke ${c.was}`);
+    case 'rest': return L(`${x}: rest ${c.now} s, not ${c.was}`, `${x}: pause ${c.now} s, ikke ${c.was}`);
+    case 'order': return L('The order of the exercises', 'Rækkefølgen af øvelserne');
+  }
+}
+
 export function WorkoutPage({ id }: { id: string }) {
   const d = useTrain();
   const s = d.records.find((r): r is Session => r.id === id && r.kind === 'session' && !r.deleted);
   if (!s) return <Screen title={L('Workout', 'Træning')} back><Note>{d.e ? L('This workout is gone.', 'Træningen findes ikke mere.') : L('Opening your data…', 'Åbner dine data…')}</Note></Screen>;
   const far = distanceUnit(d.records), over = s.state !== 'active' && s.state !== 'paused', tl = tally(d.records, id), sec = trainedSec(s), day = sessionDay(s, d.dayStart);
+
+  // what this workout changed can be kept in its routine; one done freely can become a routine
+  const routine = d.records.find((r): r is Routine => r.kind === 'routine' && r.id === s.routineId && !r.deleted);
+  const changes = (over && workoutChanges(d.records, id)?.changes) || [];
+  const keep = () => {
+    const kept = (some: WorkoutChange[]) => () => saveOrSay((c) => editRoutine(c.records, { today: c.today, id: routine!.id, edits: some.flatMap((x) => x.edits) }));
+    openMenu({ title: L(`Keep in ${routine!.name}`, `Gem i ${routine!.name}`), note: L('What this workout did differently. Tap one to have it that way next time.', 'Det, træningen gjorde anderledes. Tryk på en for at have den sådan næste gang.'), items: [
+      ...changes.map((x) => ({ label: changeText(x, (e) => exerciseName(exerciseInfo(e, d.records), d.lang)), onPress: kept([x]) })),
+      ...(changes.length > 1 ? [{ label: L('Keep all of it', 'Gem det hele'), onPress: kept(changes) }] : []),
+    ] });
+  };
+  const asRoutine = () => openForm({ title: L('Save as a routine', 'Gem som program'), fields: [{ key: 'name', label: L('Name', 'Navn'), kind: 'text', value: s.name }],
+    save: (v) => (v.name.trim() ? save((c) => routineFromWorkout(c.records, { sessionId: id, name: v.name })) : whyText('noName')) });
 
   const editSet = (x: ExerciseInfo, slot: Slot, set?: WorkSet) => {
     const fields = setFields(x, d.unit, far, set);
@@ -84,6 +112,7 @@ export function WorkoutPage({ id }: { id: string }) {
         const x = exerciseInfo(slot.exerciseId, d.records);
         return (
           <Section key={slot.id} title={exerciseName(x, d.lang)}>
+            {slot.note ? <Note>{slot.note}</Note> : null}
             <Rows items={[
               ...sets.map((set, i) => ({ key: set.id, label: set.type === 'warmup' ? L('Warm-up', 'Opvarmning') : `${L('Set', 'Sæt')} ${sets.slice(0, i + 1).filter((y) => y.type !== 'warmup').length}`,
                 value: set.skipped ? L('Skipped', 'Sprunget over') : setText(x, set.done, d.unit, far), onPress: over ? () => editSet(x, slot, set) : undefined })),
@@ -97,6 +126,8 @@ export function WorkoutPage({ id }: { id: string }) {
         );
       })}
       {over && <Button quiet label={L('Add an exercise', 'Tilføj en øvelse')} onPress={() => pickExercise(d.records, (exerciseId) => saveOrSay((c) => addExerciseTo(c, id, { exerciseId, sets: [] })))} />}
+      {over && routine && changes.length > 0 && <Button quiet label={L(`Keep the changes in ${routine.name}`, `Gem ændringerne i ${routine.name}`)} onPress={keep} />}
+      {over && !routine && tl.total > 0 && <Button quiet label={L('Save as a routine', 'Gem som program')} onPress={asRoutine} />}
       {!over && <Note>{L('Finish the workout to fix it here.', 'Afslut træningen for at rette den her.')}</Note>}
     </Screen>
   );

@@ -6,11 +6,11 @@ import { ACTIVITY_NAMES } from '../../../engine/logActivity';
 import { buildStarter, saveStarter, type Access, type Goal, type Starter } from '../../../engine/starter';
 import { addDays, weekdayOf } from '../../../engine/time';
 import { routineList } from '../../../engine/training';
-import { addExtra, didNotTrain, move, occurrenceId, pause, pauseOn, resume, setDay, setSport, setSportTime, skip, weekOf, weekPlan, type Clash, type DayPlan, type PlannedItem, type Scope } from '../../../engine/week';
+import { addExtra, didNotTrain, move, nextInRotation, occurrenceId, pause, pauseOn, resume, setDay, setRotation, setSport, setSportTime, setWeek, skip, weekOf, weekPlan, type Clash, type DayPlan, type PlannedItem, type Scope } from '../../../engine/week';
 import { push, toast } from '../../nav';
 import { Screen, Section } from '../../ui/Screen';
 import { expandWorkout, useTrain, type TrainData } from '../train/data';
-import { now, openForm, openMenu, Rows, save, saveOrSay, Stepper } from './kit';
+import { now, openForm, openMenu, Rows, save, saveOrSay, Stepper, type FieldSpec } from './kit';
 import { openPastWorkout, openPractice, sportName } from './Log';
 import { RoutinesPage } from './Routines';
 import { clockText, dateText, dayText, L, readClock, WEEKDAYS, whyText } from './say';
@@ -102,6 +102,7 @@ export function WeekPage() {
   const [from, setFrom] = useState(thisWeek);
   const days = weekPlan(d.records, from, d.today);
   const plan = d.records.find((r): r is Plan => r.kind === 'plan' && !r.deleted);
+  const turn = plan?.mode === 'rotation' ? inTurn(d) : [];
   const off = pauseOn(plan?.pauses, d.today) ?? plan?.pauses?.find((x) => x.from > d.today);
   return (
     <Screen title={L('Your week', 'Din uge')} back>
@@ -119,11 +120,37 @@ export function WeekPage() {
           off ? { key: 'back', label: L('I’m back: end the break', 'Jeg er tilbage: slut pausen'), sub: `${dateText(off.from)} – ${off.to ? dateText(off.to) : L('until you say', 'til du siger til')}`, onPress: () => saveOrSay((c) => resume(c.records, { today: c.today })) }
             : { key: 'break', label: L('Take a break', 'Hold pause'), sub: L('Ill, on holiday or injured', 'Syg, på ferie eller skadet'), onPress: () => openBreak(d) },
           { key: 'routines', label: L('Routines', 'Programmer'), onPress: () => push(() => <RoutinesPage />) },
+          { key: 'turn', label: L('Train in turn, on any day', 'Træn på skift, på alle dage'), sub: turn.length ? `${turn.map((r) => r.name).join(', ')} · ${plan!.rotation.perWeek} ${L('a week', 'om ugen')}` : L('No fixed weekdays: next is the one after the last you did', 'Ingen faste dage: den næste er den efter den sidste, du lavede'), onPress: () => openTurn(d, plan) },
+          ...(plan?.mode === 'rotation' ? [{ key: 'fixed', label: L('Back to fixed weekdays', 'Tilbage til faste ugedage'), onPress: () => saveOrSay((c) => setWeek(c.records, { today: c.today })) }] : []),
           { key: 'starter', label: L('Make a starter plan', 'Lav en startplan'), sub: L('A few questions, no AI. Your own routines stay.', 'Få spørgsmål, uden AI. Dine egne programmer bliver.'), onPress: () => openStarter() },
         ]} />
       </Section>
     </Screen>
   );
+}
+
+/** The routines trained in turn, the next one first. */
+function inTurn(d: TrainData) {
+  const plan = d.records.find((r): r is Plan => r.kind === 'plan' && !r.deleted), all = routineList(d.records);
+  const order = (plan?.rotation.order ?? []).flatMap((id) => all.find((r) => r.id === id) ?? []);
+  const at = Math.max(0, order.findIndex((r) => r.id === nextInRotation(d.records)?.id));
+  return [...order.slice(at), ...order.slice(0, at)];
+}
+function openTurn(d: TrainData, plan?: Plan) {
+  const all = routineList(d.records), had = inTurn(d), start = had.length ? had : all;
+  if (!all.length) return toast(L('Make a routine first.', 'Lav et program først.'));
+  const places = Array.from({ length: Math.min(7, Math.max(start.length, all.length)) }, (_, i) => `p${i}`);
+  openForm({
+    title: L('Train in turn', 'Træn på skift'), note: L('The first is your next workout. After the last one it starts over. Tap a chosen one to leave the place empty.', 'Den første er din næste træning. Efter den sidste begynder den forfra. Tryk på en valgt for at lade pladsen være tom.'),
+    fields: [
+      ...places.map((key, i): FieldSpec => ({ key, label: i ? L('Then', 'Derefter') : L('Next', 'Næste'), kind: 'choice', optional: true, options: all.map((r) => [r.id, r.name]), value: start[i]?.id ?? '' })),
+      { key: 'week', label: L('Workouts a week', 'Træninger om ugen'), kind: 'choice', options: ['1', '2', '3', '4', '5', '6', '7'].map((n) => [n, n]), value: String(plan?.rotation.perWeek ?? 3) },
+    ],
+    save: (v) => {
+      const order = places.map((p) => v[p]).filter(Boolean);
+      return order.length ? save((c) => setRotation(c.records, { today: c.today, now: c.now, order, perWeek: Number(v.week) })) : L('Choose at least one.', 'Vælg mindst én.');
+    },
+  });
 }
 
 function openBreak(d: TrainData) {

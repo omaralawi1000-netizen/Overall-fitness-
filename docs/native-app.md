@@ -306,7 +306,8 @@ Expo's list of the day, which would turn an untouched branch red; the PC build s
 
 **When the emulator itself dies:** it did in five runs on 22 Dec, each time the moment the Coach opened. The emulator's
 `swiftshader` graphics can't draw live blur; on `swangle` the whole day held, so every step now uses `swangle`. Not the app,
-not flight mode, not memory. If one dies anyway (exit code 3), the Thursday starts again on a fresh one. The results keep each emulator's log
+not flight mode, not memory. Android also can't list a screen that changes every second, so test builds can slow their clocks
+(`proof/slow-clocks`, and `still` for the lock screen's countdown). If one dies anyway (exit code 3), the Thursday starts again on a fresh one. The results keep each emulator's log
 (`emulator-*.log`), the phone's own log (`phone-*.log.txt`) and the time of every tap.
 
 **Why not Android 17, his S26's version:** its emulator images (37.0 and 37.2) crash their own screen system whenever the
