@@ -105,6 +105,25 @@ jobs:
         run: |
           adb -s emulator-5554 install -r "$RUNNER_TEMP/aven-test.apk"
           node tools/native-app/core-proof.mjs emulator-5554 s1a || { adb -s emulator-5554 logcat -b crash -d | tail -40; exit 1; }
+      - name: TEMPORARY why the lock screen hides it
+        if: failure()
+        run: |
+          A="adb -s emulator-5554"; P="$RUNNER_TEMP/aven-proofs"
+          shot() { $A exec-out screencap -p > "$P/core-proof-why-$1.png"; $A shell uiautomator dump /sdcard/w.xml >/dev/null; echo "== $1"; $A shell cat /sdcard/w.xml | grep -oE '(text|content-desc)="[^"]+"' | sort -u | tr '\n' ' '; echo; }
+          relock() { $A shell input keyevent KEYCODE_SLEEP; sleep 3; $A shell input keyevent KEYCODE_WAKEUP; sleep 3; }
+          T=dev.aven2.test
+          $A shell am force-stop $T; $A shell pm clear $T; $A shell pm grant $T android.permission.POST_NOTIFICATIONS
+          node tools/native-app/core-proof.mjs emulator-5554 s1a | tail -9 | cut -c1-200
+          $A shell settings list secure | grep -iE "lock_screen|unseen|user_setup"
+          $A shell settings list global | grep -iE "heads_up|device_provisioned"
+          $A shell dumpsys notification --noredact | grep -A25 "pkg=$T" | head -60
+          $A shell cmd statusbar collapse; $A shell wm dismiss-keyguard; sleep 2; $A shell cmd statusbar expand-notifications; sleep 3; shot unlocked-shade
+          $A shell cmd statusbar collapse; relock; shot locked-default
+          $A shell dumpsys activity service com.android.systemui/.SystemUIService KeyguardNotificationVisibilityProvider | head -40
+          $A shell settings put secure lock_screen_show_silent_notifications 1; relock; shot locked-silent-on
+          $A shell input swipe 540 1300 540 1700 200; sleep 2; shot locked-silent-on-pulled
+          $A shell settings delete secure lock_screen_show_silent_notifications
+          $A shell cmd notification post -t Loud tag1 hello; relock; shot locked-default-with-loud-one
       - name: Keep the results (pictures, checks, log; not the app)
         if: always()
         uses: actions/upload-artifact@v4
