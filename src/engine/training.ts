@@ -76,7 +76,8 @@ export interface Bests { kg: number; e1rm: number; reps: number; durationSec: nu
 export function bestsOf(sets: Pick<SetDone, 'kg' | 'reps' | 'durationSec' | 'distanceM'>[]): Bests {
   const b: Bests = { kg: 0, e1rm: 0, reps: 0, durationSec: 0, distanceM: 0 };
   for (const s of sets) {
-    if (s.kg && s.reps) { b.kg = Math.max(b.kg, s.kg); if (s.reps <= 12) b.e1rm = Math.max(b.e1rm, epley(s.kg, s.reps)); }
+    if (s.kg) b.kg = Math.max(b.kg, s.kg);
+    if (s.kg && s.reps && s.reps <= 12) b.e1rm = Math.max(b.e1rm, epley(s.kg, s.reps));
     if (s.reps) b.reps = Math.max(b.reps, s.reps);
     if (s.durationSec) b.durationSec = Math.max(b.durationSec, s.durationSec);
     if (s.distanceM) b.distanceM = Math.max(b.distanceM, s.distanceM);
@@ -104,7 +105,7 @@ export function newBest(logType: LogType, now: Omit<SetDone, 'at'>, prior: Omit<
   if (atLeast.length) return r > Math.max(...atLeast.map((p) => p.reps ?? 0)) ? { kind: 'reps', kg: w, reps: r } : null;
   // heavier was done before, reps not known: not the heaviest ever
   if (prior.some((p) => (p.kg ?? 0) >= w - 1e-6)) return null;
-  if (w > 0 && prior.some((p) => p.reps)) return { kind: 'kg', kg: w, reps: r };
+  if (w > 0 && prior.some((p) => p.reps || p.kg)) return { kind: 'kg', kg: w, reps: r };
   return null;
 }
 
@@ -178,7 +179,7 @@ export function suggest(x: ExerciseInfo, past: Performance[], range: { min: numb
     if (!s1 || !same(s1.kg, work[0].kg)) break;
     run.push(s1.reps ?? 0);
   }
-  if (run.length >= 4 && Math.max(run[0], run[1], run[2]) <= run[3]) return { kind: 'stalled', sets };
+  if (work[0].kg !== undefined && run.length >= 4 && Math.max(run[0], run[1], run[2]) <= run[3]) return { kind: 'stalled', sets };
   if (r1 < range.min) return { kind: 'hold', sets };
   return { kind: 'add-reps', sets };
 }
@@ -400,7 +401,9 @@ export function summarize(records: AnyRecord[], sessionId: string, durationMs: n
   const session = records.find((r) => r.id === sessionId) as Session;
   // one logged afterwards is compared with what came before its own day, not with what he has done since
   const endOf = (s: Session) => s.endedAt ?? (s.state === 'finished' ? s.startedAt ?? s.at : Number.MAX_SAFE_INTEGER);
-  const end = endOf(session);
+  const timed = (s: Session) => s.startedAt !== undefined || s.endedAt !== undefined;
+  // one with only a day comes before the days after it; within a day nobody knows
+  const earlier = (s: Session) => (timed(s) && timed(session) ? endOf(s) < endOf(session) : (s.day ?? '') < (session.day ?? ''));
   const groups = setsOf(records, sessionId);
   const exercises: Summary['exercises'] = [];
   const recs: Record_[] = [];
@@ -416,7 +419,7 @@ export function summarize(records: AnyRecord[], sessionId: string, durationMs: n
     const score = (d: SetDone) => (lt === 'duration' ? d.durationSec ?? 0 : lt === 'distance' ? d.distanceM ?? 0 : epley(d.kg ?? 0, d.reps ?? 0));
     const best = [...work].sort((a, b) => score(b.done!) - score(a.done!) || (b.done!.reps ?? 0) - (a.done!.reps ?? 0))[0]?.done;
     exercises.push({ exerciseId: g.slot.exerciseId, sets: done.length, ...(best ? { best: { kg: best.kg, reps: best.reps, durationSec: best.durationSec, distanceM: best.distanceM } } : {}) });
-    const prior = performances(records, g.slot.exerciseId, sessionId).filter((p) => endOf(p.session) < end).flatMap((p) => p.sets.filter(countable).map((s) => s.done!));
+    const prior = performances(records, g.slot.exerciseId, sessionId).filter((p) => earlier(p.session)).flatMap((p) => p.sets.filter(countable).map((s) => s.done!));
     if (!prior.length || !work.length) continue;
     const before = bestsOf(prior);
     const x = exerciseInfo(g.slot.exerciseId, records);
@@ -439,7 +442,7 @@ export function summarize(records: AnyRecord[], sessionId: string, durationMs: n
   const shown = recs.filter((r) => !(r.kind === 'e1rm' && recs.some((k) => k.exerciseId === r.exerciseId && k.kind === 'kg')))
     .sort((a, b) => order.indexOf(a.kind) - order.indexOf(b.kind));
 
-  const prior = records.filter((r): r is Session => r.kind === 'session' && !r.deleted && r.state === 'finished' && r.id !== sessionId && endOf(r) < end);
+  const prior = records.filter((r): r is Session => r.kind === 'session' && !r.deleted && r.state === 'finished' && r.id !== sessionId && earlier(r));
   const key = (s: Session) => (session.routineId ? s.routineId === session.routineId : s.name.trim().toLowerCase() === session.name.trim().toLowerCase());
   const like = prior.filter(key).sort((a, b) => endOf(b) - endOf(a));
   // kilos can be compared only when both are known in full: a lift logged without its sets or weights isn't 0 kg
