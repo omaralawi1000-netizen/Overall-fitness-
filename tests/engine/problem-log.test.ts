@@ -40,7 +40,10 @@ group('nothing he typed, logged or keeps secret gets in', () => {
   it('keeps nothing from a stack whose message was changed after it was made', () => {
     const e = hermes(`note:\n    at ${SECRET} (x:1:1)`);
     e.message = 'something else';
-    expect(describe(e).frames.join()).not.toContain('SECRET');
+    expect(describe(e).frames).toEqual([]);
+    const file = hermes(`note:\n    at ${SECRET} (x.js:1:1)`);
+    file.message = '';
+    expect(describe(file).frames).toEqual([]);
   });
   it('cleans a stored entry again, so a tampered file cannot speak', () => {
     const s = memory(new Map([['js-00000000.json', JSON.stringify({
@@ -131,14 +134,14 @@ group('the report', () => {
     const s = memory(new Map([['a-00000001.json', android]]));
     const now = clock(1_800_000_100_000);
     problemLog(s, now).note('error', 'database', new Error('database or disk is full'));
-    const r = buildReport(s, { app: '0.1.0', android: '16', model: 'SM-S948B', installed: 1_800_000_000_000 }, now())!;
+    const r = buildReport(s, { app: '0.1.0', android: '16', model: 'SM-S948B', updated: 1_800_000_000_000 }, now())!;
     expect(r.count).toBe(2);
     expect(r.text).toContain('1. Something failed, while opening your data');
     expect(r.text).toContain('Error · storage full');
     expect(r.text).toContain('2. The app crashed, while the live workout');
     expect(r.text).toContain('java.lang.IllegalStateException');
     expect(r.text).toContain('at dev.aven2.core.Core.handle (Core.kt:72)');
-    expect(r.text).toContain('app 0.1.0 (installed ');
+    expect(r.text).toContain('app 0.1.0 (updated ');
     expect(r.text).toContain('SM-S948B');
   });
 });

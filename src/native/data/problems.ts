@@ -7,7 +7,7 @@
  */
 import { Component, type ReactNode } from 'react';
 import { AppState, Platform } from 'react-native';
-import { File, Paths } from 'expo-file-system';
+import { Directory, File, Paths } from 'expo-file-system';
 import * as Sharing from 'expo-sharing';
 import { requireNativeModule } from 'expo-modules-core';
 import { buildReport, problemLog, type Phone, type Place, type ProblemStore } from '../../engine/problemLog';
@@ -48,10 +48,18 @@ export function prepareReport(): Report | null {
   }
 }
 
-/** Only from his tap on "Send": the share sheet with exactly the text he saw. He picks where it goes, or closes it. */
+/** The folder for the files handed to the share sheet; a new file each time, so an app given an older one never sees a newer. */
+const sharing = () => new Directory(Paths.cache, 'problem-reports');
+
+/**
+ * Only from his tap on "Send": the share sheet with exactly the text he saw. He picks where it goes, or closes it, so
+ * true means the sheet opened, not that anything was sent (the log is not emptied for it).
+ */
 export async function sendReport(report: Report): Promise<boolean> {
   try {
-    const file = new File(Paths.cache, 'aven2-problem-report.txt');
+    const dir = sharing();
+    dir.create({ intermediates: true, idempotent: true });
+    const file = new File(dir, `aven2-problem-report-${Date.now()}.txt`);
     await file.write(report.text);
     await Sharing.shareAsync(file.uri, { mimeType: 'text/plain', dialogTitle: 'Send a report' });
     return true;
@@ -60,7 +68,10 @@ export async function sendReport(report: Report): Promise<boolean> {
   }
 }
 
-export const forgetProblems = () => log.clear();
+export function forgetProblems(): void {
+  log.clear();
+  try { if (sharing().exists) sharing().delete(); } catch { /* the system clears the cache anyway */ }
+}
 
 /**
  * Around the whole app: React hands a screen's crash past the handler below, so it is noted here and thrown on, and

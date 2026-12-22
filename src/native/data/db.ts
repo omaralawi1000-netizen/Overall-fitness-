@@ -10,9 +10,12 @@ import { noteProblem } from './problems';
 
 let opening: Promise<Engine> | null = null;
 export function appEngine(): Promise<Engine> {
-  const p = (opening ??= (async () => Engine.open({ name: DB_NAME, store: await sqliteStore(await openSql('aven2.db'), DB_NAME) }))());
-  p.catch((err) => { opening = null; noteProblem('database', err); });
-  return p;
+  if (!opening) {
+    opening = (async () => Engine.open({ name: DB_NAME, store: await sqliteStore(await openSql('aven2.db'), DB_NAME) }))();
+    // once per try, however many are waiting on it
+    opening.catch((err) => { opening = null; noteProblem('database', err); });
+  }
+  return opening;
 }
 
 /**

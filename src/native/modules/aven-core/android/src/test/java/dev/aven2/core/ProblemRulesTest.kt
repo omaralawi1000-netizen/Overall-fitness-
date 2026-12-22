@@ -36,6 +36,11 @@ class ProblemRulesTest {
     assertEquals(1, ProblemRules.merged("{half", ProblemRules.thrown(failure("c"), "android", "crash", 30)).getInt("n"))
   }
 
+  @Test fun aSavedEntryStaysSmall() {
+    val long = ProblemRules.entry("crash", "android", "x.Error", List(20) { "${"n".repeat(400)} (A.kt:1)" }, 1)
+    assert(ProblemRules.text(long).length <= ProblemRules.MAX_CHARS)
+  }
+
   @Test fun onlyTheMainThreadsFramesOfAFreeze() {
     val trace = """
       |Cmd line: dev.aven2.app

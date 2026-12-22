@@ -54,7 +54,7 @@ const LABELS: [RegExp, string][] = [
   [/permission/i, 'not allowed'],
 ];
 const WHATS = new Set(LABELS.map(([, label]) => label));
-const NAME = /^(?:[a-z_][\w$]*\.)*(?:[A-Za-z_$][\w$]*)?(?:Error|Exception)$/;
+const NAME = /^(?=.{1,120}$)(?:[a-z_][\w$]*\.)*(?:[A-Za-z_$][\w$]*)?(?:Error|Exception)$/;
 const CODE = /^(?:ERR_[A-Z0-9_]{1,60}|SQLITE_[A-Z_]{1,40}|E[A-Z]{2,30})$/;
 const FILES = /^(?:index\.android\.bundle|index\.bundle|InternalBytecode\.js|native|Native Method|Unknown Source|[\w.-]{1,80}\.(?:js|jsx|ts|tsx|kt|java))$/;
 const FRAME = /^\s*(?:at\s+)?(?:((?:bound )?[\w$.<>?-]{1,120}) )?\((?:address at )?([^()]+?)(?::(\d{1,7}))?(?::(\d{1,9}))?\)\s*$|^\s*at\s+()(?:address at )?([^()\s]+?):(\d{1,7}):(\d{1,9})\s*$/;
@@ -75,6 +75,8 @@ function framesOf(stack: string, message: string): string[] {
   let s = stack;
   const i = message ? s.indexOf(message) : -1;
   if (i >= 0) s = s.slice(i + message.length);
+  // the stack opens with words that are not the message of now (it was changed after): none of it can be trusted
+  else if (/^[\w$.]*: ./.test(s)) return [];
   const lines = s.split('\n').filter((l) => l.trim() && !/^\s*\.\.\. skipping/.test(l));
   const out: string[] = [];
   for (let k = lines.length - 1; k >= 0; k--) {
@@ -92,11 +94,12 @@ export function describe(thrown: unknown): Pick<Entry, 'name' | 'what' | 'code' 
   try {
     if (!thrown || typeof thrown !== 'object') return { name: 'Error', frames: [] };
     const e = thrown as { name?: unknown; message?: unknown; code?: unknown; stack?: unknown };
-    const message = str(e.message);
-    const name = NAME.test(str(e.name)) ? str(e.name) : 'Error';
-    const code = CODE.test(str(e.code)) ? str(e.code) : undefined;
+    // each read once: what is checked is what is kept
+    const message = str(e.message), thrownName = str(e.name), thrownCode = str(e.code), stack = str(e.stack);
+    const name = NAME.test(thrownName) ? thrownName : 'Error';
+    const code = CODE.test(thrownCode) ? thrownCode : undefined;
     const what = LABELS.find(([re]) => re.test(message) || re.test(code ?? ''))?.[1];
-    return { name, what, code, frames: framesOf(str(e.stack), message) };
+    return { name, what, code, frames: framesOf(stack, message) };
   } catch {
     return { name: 'Error', frames: [] };
   }
@@ -105,6 +108,7 @@ export function describe(thrown: unknown): Pick<Entry, 'name' | 'what' | 'code' 
 /** A stored entry with only what may be in one, or null when it isn't one. */
 export function cleanEntry(text: string | null): Entry | null {
   try {
+    if ((text?.length ?? 0) > MAX_CHARS) return null;
     const v = JSON.parse(text ?? '') as Record<string, unknown>;
     const time = (x: unknown) => (typeof x === 'number' && Number.isFinite(x) && x > 0 && x < 1e14 ? Math.round(x) : null);
     const t = time(v.t), last = time(v.last), n = time(v.n);
@@ -181,7 +185,8 @@ export function problemLog(store: ProblemStore, now: () => number) {
       const at = now();
       const r = recent.get(sig);
       if (!urgent && r && at - r.at >= 0 && at - r.at < QUIET_MS) { r.waiting++; r.last = at; return; }
-      if (recent.size > MAX_ENTRIES) recent.clear();
+      // the counts waiting in memory are written before the memory is emptied
+      if (recent.size > MAX_ENTRIES) { flush(); recent.clear(); }
       put(sig, found, at, 1 + (r?.waiting ?? 0));
       recent.set(sig, { at, waiting: 0, last: at });
     } catch { /* a full phone or a broken folder: the app carries on */ } finally {
@@ -212,7 +217,7 @@ export function problemLog(store: ProblemStore, now: () => number) {
   return { note, flush, clear };
 }
 
-export type Phone = { app?: string; installed?: number; android?: string; model?: string };
+export type Phone = { app?: string; updated?: number; android?: string; model?: string };
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const two = (n: number) => String(n).padStart(2, '0');
@@ -240,7 +245,7 @@ export function buildReport(store: ProblemStore, phone: Phone, now: number): { t
     'Aven 2 problem report',
     [
       `Made ${when(now)}`,
-      `app ${plain(phone.app) || 'unknown'}${phone.installed ? ` (installed ${when(phone.installed)})` : ''}`,
+      `app ${plain(phone.app) || 'unknown'}${phone.updated ? ` (updated ${when(phone.updated)})` : ''}`,
       `Android ${plain(phone.android) || 'unknown'}`,
       plain(phone.model) || 'unknown phone',
     ].join(' · '),

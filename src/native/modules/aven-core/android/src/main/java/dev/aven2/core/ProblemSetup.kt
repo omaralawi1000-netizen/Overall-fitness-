@@ -41,7 +41,7 @@ class AvenProblemsModule : Module() {
     Function("remove") { name: String -> ProblemLog.remove(context, name) }
     Function("info") {
       val p = context.packageManager.getPackageInfo(context.packageName, 0)
-      JSONObject().put("app", p.versionName).put("installed", p.lastUpdateTime).toString()
+      JSONObject().put("app", p.versionName).put("updated", p.lastUpdateTime).toString()
     }
   }
 }

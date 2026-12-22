@@ -11,6 +11,18 @@ import org.json.JSONObject
 object ProblemRules {
   const val MAX_ENTRIES = 40
   const val MAX_FRAMES = 20
+  const val MAX_CHARS = 4000
+
+  /** The entry as saved: frames go from the far end until it fits. */
+  fun text(e: JSONObject): String {
+    var out = e.toString()
+    val frames = e.getJSONArray("frames")
+    while (out.length > MAX_CHARS && frames.length() > 0) {
+      frames.remove(frames.length() - 1)
+      out = e.toString()
+    }
+    return out
+  }
 
   fun frame(className: String, method: String, file: String?, line: Int): String {
     val at = if (file == null) "Unknown Source" else if (line > 0) "$file:$line" else file
@@ -23,7 +35,7 @@ object ProblemRules {
     var depth = 0
     while (depth++ < 10) root = root.cause?.takeIf { it !== root } ?: break
     val frames = root.stackTrace.take(MAX_FRAMES).map { frame(it.className, it.methodName, it.fileName, it.lineNumber) }
-    return entry(kind, where, root.javaClass.name, frames, at)
+    return entry(kind, where, root.javaClass.name.take(120), frames, at)
   }
 
   fun entry(kind: String, where: String, name: String?, frames: List<String>, at: Long): JSONObject =
