@@ -48,7 +48,7 @@ A yes to the figures, not to the Train screen. All 21 were redrawn at 20:30; he 
 - **Rest** is a lounger with a parasol: without the parasol GPT read it as a bench crunch, twice.
 - **Smallest size:** 22 px. Smaller than 20 px: a dot.
 - **Checked:** GPT Astra blind, old against new in both orders: clearly the new set (small 8.5 against 7 to 7.5). Naming them at 24 px without words: 21 of 21, before 20. Claude 8.8.
-  After that only small touch-ups (thinner cables, the deadlift's knees, the parasol). Weakest: face pull and pushdown lean on their name. Never on a phone.
+  After the comparison: thinner cables, the deadlift's knees, the parasol, and a pull-up that hangs under the bar (at 27 px it had read as standing with the arms out). Named again after that: 21 of 21. Weakest: face pull and pushdown lean on their name. Never on a phone.
 - **Still to draw:** leg press, leg curl, leg extension, push-up, dip, hip thrust, calf raise, walk, swim.
 
 ## The three layouts
