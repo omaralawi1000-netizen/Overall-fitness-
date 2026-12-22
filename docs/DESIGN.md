@@ -177,6 +177,9 @@ for the home.
    on You: 13 places at four hours, text by day never under 6.1 to 1, at night never under 4.7.
    **Positions** (412 x 892): title centre 66, big number 131 to 281, words beside it from 129, sheet from 304. A number with
    a dot stands 13 to 56 px higher in the picture than the home's, so the dot stays above the land.
+   **A day in the week means the same on Train and You:** blue = logged, dark (white at night) = today, not done yet,
+   pale and solid = still to come or not done, dashed with a ? = not logged, never a zero.
+   Full body = the deadlift figure (`m_dead`), upper = the press.
 6. **Type:** page title 28/34, 600. First sentence 20/26, 500. Heading 20/25, 600 (17/22 in a panel). Row 16/21, 500.
    Value 17/22, 600. Second line and notes 13.5/18, 500. Chart labels 12/14. Nothing smaller except the bar's words.
    Three numbers side by side at most.
