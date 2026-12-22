@@ -49,6 +49,7 @@
   - The Weekly review's "1 of 2 planned done" stood under Workouts but counts sports too; it has its own line now.
 - 22 Dec, 21:34 UTC (`0a8651e`): 27 of 28 on the emulator, every fix seen on the pictures. The one was the test itself, looking for "Wrestling is
   still on today" at the start of a line that begins with the sets.
+- 22 Dec, 22:15 UTC (`93a029c`, run 51175977087): the whole Thursday 28 of 28 with these fixes in, start-up 9 of 9, lock screen 17 of 17.
 - 22 Dec, lock-screen steps on the OnePlus (`3d8f892`): 5, 6, 7, 10 and 17 done, no set lost or doubled. One drawing fault: Done in the shade and
   the same set's tick in Aven right after left its circle empty, though the set was saved. The tap was about the set as drawn before the
   shade's Done, the circle had already filled, so the press emptied it. `Check.tsx` now draws from the same moment as the tap and compares
