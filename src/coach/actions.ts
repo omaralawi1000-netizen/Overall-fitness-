@@ -527,7 +527,7 @@ function recipeShareLabel(amount: number, servings: number, da: boolean) {
 }
 const unitWord = (u: FoodUnit, n: number, da: boolean) => (u === 'piece' ? (da ? 'stk.' : n === 1 ? 'piece' : 'pieces') : u === 'portion' ? (da ? (n === 1 ? 'portion' : 'portioner') : n === 1 ? 'portion' : 'portions') : u);
 /** a food logged with no meal goes where the hour puts it */
-function mealAt(now: number, tz: string): Meal {
+export function mealAt(now: number, tz: string): Meal {
   const h = Number(new Intl.DateTimeFormat('en-GB', { hour: 'numeric', hourCycle: 'h23', timeZone: tz }).format(now));
   return h < 10 ? 'breakfast' : h < 14 ? 'lunch' : h >= 17 && h < 22 ? 'dinner' : 'snack';
 }

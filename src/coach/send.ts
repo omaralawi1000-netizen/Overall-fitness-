@@ -6,7 +6,7 @@ import type { WebSource } from './web-research';
  *   the live checks with one retry (slips.ts) → actions run, checked and undoable (finishTurn).
  * The model call is passed in (`Ask`), so the same path runs on any provider, in the browser and in tests.
  */
-import { localLog, localUndo, localYesNo, waterQuestion, weightQuestion, type OpenPick } from './local-log';
+import { dayInDoubt, localLog, localUndo, localYesNo, waterQuestion, weightQuestion, type OpenPick } from './local-log';
 import { localPlan } from './local-plan';
 import { localSetReply, type SetContext } from './set-log';
 import { dismissibleCheckIns, retainedWithdrawalText, withdrawalReply } from './check-in';
@@ -196,6 +196,8 @@ export function localCoachReply(e: Engine, talk: Talk, text: string, now: number
   if (!when.day && (measurement || (/^(?:(?:please|venligst) )?(?:log|record|registrer)\s/iu.test(when.withoutDate) && understand(when.withoutDate).kind === 'food'))) {
     return { say: askLogDate(lang === 'da'), actions: [] };
   }
+  // between midnight and the day's start "yesterday" can be two evenings
+  if (measurement && dayInDoubt({ now, tz, today }, text)) return { say: askLogDate(lang === 'da'), actions: [] };
   const odd = !talk.untrusted && measurement?.name === 'log_weight' && when.day ? weightQuestion(records, measurement.kg, when.day, lang)
     : !talk.untrusted && measurement?.name === 'log_water' && when.day ? waterQuestion(records, measurement.ml, when.day, text, lang) : undefined;
   if (odd) return odd;

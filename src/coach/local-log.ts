@@ -18,9 +18,9 @@ import { mergeDecimals, mergeNumberWords, tokens } from '../engine/parse/words';
 import { dayKeyAt, diffDays } from '../engine/time';
 import { pickOf, scale, measure } from '../food/log';
 import { isNamed } from '../food/search';
-import { bareCount, foodAnywhere, isKindOf, readSurely } from '../food/sure';
+import { bareCount, foodAnywhere, isKindOf, readSurely, sameSize } from '../food/sure';
 import type { Food } from '../food/types';
-import { activityInput, type Meal, type Proposal } from './actions';
+import { activityInput, mealAt, type Meal, type Proposal } from './actions';
 import type { ModelReply, Offer } from './coach';
 import { logDate } from './log-date';
 import { bodyReading } from './untrusted';
@@ -28,8 +28,8 @@ import { bodyReading } from './untrusted';
 type Act = ModelReply['actions'][number];
 type Lang = 'en' | 'da';
 /** A food question the phone asked itself: what the answer completes. */
-export interface OpenPick { actions: Act[]; row: FoodRow; foods: string[]; grams?: true; meal?: Meal; day: string; said: string }
-interface TalkSoFar { pending: Offer[]; lastDid: string[]; askedAmount?: boolean; convo: { role: string; text: string }[]; openPick?: OpenPick; lastLoggedSet?: { actionId: string } }
+export interface OpenPick { actions: Act[]; row: FoodRow; foods: string[]; grams?: true; meal?: Meal; day: string; said: string; about?: true }
+interface TalkSoFar { pending: Offer[]; lastDid: string[]; askedAmount?: boolean; openPortion?: { foods: string[] }; convo: { role: string; text: string }[]; openPick?: OpenPick; lastLoggedSet?: { actionId: string } }
 export interface LocalContext { e: Engine; talk: TalkSoFar; now: number; tz: string; lang: Lang; today: string; noKey: boolean }
 
 const W0 = '(?<![\\p{L}\\p{N}])', W1 = '(?![\\p{L}\\p{N}])';
@@ -40,7 +40,9 @@ export const dayText = (day: string, lang: Lang) => new Date(`${day}T12:00:00Z`)
 // ── the sentence ─────────────────────────────────────────
 
 /** Not a report: a question, a wish, a plan, a habit, a doubt or a "not". */
-const NOT_A_REPORT = whole("not|never|no|n['’]t|\\p{L}+n['’]t|without|ikke|aldrig|intet|nej|uden at|if|hvis|want|wanna|wants|would|could|should|shall|will|i['’]ll|going to|gonna|need|needs|let['’]s|lad os|vil|ville|skal|skulle|kan|kunne|bør|burde|plan|planning|planlægger|planlagde|goal|target|mål|målet|maybe|perhaps|might|must|have to|has to|had to|got to|gotta|supposed to|try to|trying|skylder|nødt til|måske|vist|think|tror|synes|guess|gætter|tomorrow|i morgen|overmorgen|later|senere|usually|normally|often|always|plejer|normalt|ofte|altid|every|each|daily|hver|dagligt|per day|a day|pr\\.? dag|per dag|om dagen|om ugen|a week|remind|husk|instead|i stedet|or|eller|actually|faktisk|than|less|more|mere|mindre|almost|næsten|recipe|opskrift|friend|wife|husband|girlfriend|boyfriend|ven|veninde|kæreste|kone|mand|how|what|when|why|which|who|hvor|hvordan|hvad|hvornår|hvorfor|hvilken|hvem");
+const NOT_A_REPORT = whole("not|never|no|n['’]t|\\p{L}+n['’]t|without|ikke|aldrig|intet|nej|uden at|if|hvis|want|wanna|wants|would|could|should|shall|will|i['’]ll|going to|gonna|need|needs|let['’]s|lad os|vil|ville|skal|skulle|kan|kunne|bør|burde|plan|planning|planlægger|planlagde|goal|target|mål|målet|maybe|perhaps|might|must|have to|has to|had to|got to|gotta|supposed to|try to|trying|skylder|nødt til|måske|vist|think|tror|synes|guess|gætter|tomorrow|i morgen|overmorgen|later|senere|usually|normally|often|always|plejer|normalt|ofte|altid|every|each|daily|hver|dagligt|per day|a day|pr\\.? dag|per dag|om dagen|om ugen|a week|remind|husk|instead|i stedet|or|eller|actually|faktisk|than|less|more|mere|mindre|almost|næsten|recipe|opskrift|friend|wife|husband|girlfriend|boyfriend|ven|veninde|kæreste|kone|mand|how|what|when|why|which|who|hvor|hvordan|hvad|hvornår|hvorfor|hvilken|hvem|(?:did|do|have|had|am|was|were) (?:i|we)");
+/** "har jeg løbet i dag" opens a question; "i dag har jeg løbet 5 km" is a report. */
+const ASKS = /^(?:har|løb|spiste|drak|fik|trænede|cyklede|gik|var|vejede|vejer)\s+(?:jeg|vi)(?!\p{L})/iu;
 const START = /^(?:(?:hey|hi|hej|ok|okay|alright|yo|så|so|nå|coach|aven|please|venligst|lige|just|and|og|also|også)(?=[\s,!])[\s,!]*)+/iu;
 const ASK_TO = /^(?:can you|could you|will you|would you|kan du|vil du|gider du|kunne du)\s+(?:please\s+|lige\s+|venligst\s+)?/iu;
 const COMMAND = /^(?:logg?e?|add|track|record|register|registrere?|tilføje?|skrive?|note|notere?|notér|save|gemme?|put me down for|put)\s+(?:(?:down|ned|ind|in|at|that|på)\s+)*(?=\S)/iu;
@@ -51,6 +53,7 @@ const WHERE = whole("on (?:the|my) way (?:home|here|back|to (?:school|work|class
 /** The same thing said in more ways than the readers know, made plain. Only words that mean exactly that. */
 const PLAINLY: [RegExp, string][] = [
   [WHERE, ' '], [/(?<!\p{L})ét(?!\p{L})/giu, 'et'], [/(?<!\p{L})én(?!\p{L})/giu, 'en'], [whole('i går aftes', 'giu'), 'i aftes'], [whole('her til morgen', 'giu'), 'i morges'],
+  [whole('halvande[nt](?! times?(?!\\p{L}))', 'giu'), '1.5'], [whole('et par|a couple(?: of)?', 'giu'), 'ca 2'], [/(?<![\d.,])(\d{1,2})[.,](\d{3})(?=\s*(?:ml|g|gr|gram|grams|m|meters?|metres?)(?!\p{L}))/giu, '$1$2'],
   [whole('(?:a|1|one) (?:lit(?:re|er)|l) and a half(?: of)?', 'giu'), '1.5 l'], [whole('(?:a |en )?(?:quarter(?: of a)?|kvart) lit(?:re|er)(?: of)?', 'giu'), '250 ml'], [whole('trekvart liter', 'giu'), '750 ml'],
   [/^(?:i |jeg )?(?:just )?weighed (?:myself|in)(?: at)?(?!\p{L})/iu, 'weighed'], [/^(?:(?:my|today['’]s|min|dagens|morning) )*(?:weigh[- ]?in|vejning)(?: (?:was|is|var|er|at|på))?(?!\p{L})[\s:]*/iu, 'weight '],
 ];
@@ -71,7 +74,7 @@ function report(text: string): { body: string; command: boolean } | undefined {
   t = t.replace(/[?!.\s]+$/u, '');
   for (let was = ''; was !== t;) { was = t; t = t.replace(END, '').replace(/[!.\s,]+$/u, ''); }
   // "it was 500 ml water" corrects something; it isn't a new glass
-  if (!t || NOT_A_REPORT.test(t) || /^(?:it|that|this|det|den)\s+(?:was|is|var|er)(?!\p{L})/iu.test(t)) return;
+  if (!t || NOT_A_REPORT.test(t) || /^(?:it|that|this|det|den)\s+(?:was|is|var|er)(?!\p{L})/iu.test(t) || ASKS.test(t)) return;
   return { body: t, command: !!command };
 }
 
@@ -85,7 +88,7 @@ const PART_OF_DAY = whole("this morning|i morges|her til morgen|earlier today|ti
 /** A day said by its distance from today. */
 const NAMED_DAY = whole('today|tomorrow|yesterday|last night|this morning|i dag|i morgen|i går|i aftes|i nat|i morges');
 /** Between midnight and the hour the app's day starts, "yesterday" and "tomorrow" are a day off from the app's today. */
-export const dayInDoubt = (c: LocalContext, text: string) => dayKeyAt(c.now, c.tz, 0) !== c.today && NAMED_DAY.test(text);
+export const dayInDoubt = (c: Pick<LocalContext, 'now' | 'tz' | 'today'>, text: string) => dayKeyAt(c.now, c.tz, 0) !== c.today && NAMED_DAY.test(text);
 const MORNING = whole('this morning|i morges|her til morgen');
 const ABOUT = whole('about|around|roughly|approximately|approx\\.?|ca\\.?|cirka|circa|omkring|sådan cirka', 'giu');
 const MEAL: [RegExp, Meal][] = [['breakfast', 'breakfast|morgenmad|morgenmaden'], ['lunch', 'lunch|frokost|frokosten'], ['dinner', 'dinner|supper|aftensmad|aftensmaden'], ['snack', 'snack|a snack|mellemmåltid|et mellemmåltid']]
@@ -95,7 +98,7 @@ const EATEN = /^(?:(?:(?:i|jeg|i['’]ve|i['’]m)\s+)?(?:(?:have|har|just|lige|
 const WATER = /^(?:(?:tap|cold|still|sparkling|mineral|koldt|plain|almindeligt)\s+)?(?:water|vand|postevand|danskvand|mineralvand|isvand)$/iu;
 
 type Unclear = { ask: 'which' | 'grams'; row: FoodRow; foods: Food[] } | { ask: 'unknown'; row: FoodRow } | { ask: 'rest'; words: string[] } | { ask: 'kilos'; kg: number } | { ask: 'weight' } | { ask: 'range' };
-interface Part { acts: Act[]; unclear?: Unclear[]; day?: string; meal?: Meal }
+interface Part { acts: Act[]; unclear?: Unclear[]; day?: string; meal?: Meal; about?: true }
 
 function readPart(raw: string, c: LocalContext, records: AnyRecord[], command: boolean): Part | undefined {
   const sport = readSport(raw, c.lang);
@@ -158,7 +161,7 @@ function readPart(raw: string, c: LocalContext, records: AnyRecord[], command: b
     else items.push({ foodId: p.food.id, qty: p.qty, ...(p.estimated || roughly ? { estimated: true as const } : {}) });
   }
   if (items.length) acts.push({ how: 'do', name: 'log_foods', items, ...(meal ? { meal } : {}), day });
-  return { acts, ...dated, ...(meal ? { meal } : {}), ...(unclear.length ? { unclear } : {}) };
+  return { acts, ...dated, ...(meal ? { meal } : {}), ...(roughly ? { about: true as const } : {}), ...(unclear.length ? { unclear } : {}) };
 }
 
 // ── does it make sense ───────────────────────────────────
@@ -222,7 +225,10 @@ const NUTRIENT = /^(?:protein|proteins|carbs?|carbohydrates?|kulhydrat(?:er)?|fa
 function askBack(c: LocalContext, part: Part, acts: Act[], day: string, said = ''): ModelReply | undefined {
   const u = part.unclear![0];
   const alone = part.unclear!.length === 1;
-  const pick = (row: FoodRow, foods: Food[], grams?: true): Pick<ModelReply, 'pick'> => ({ pick: { actions: acts, row, foods: foods.map((f) => f.id), ...(grams ? { grams } : {}), ...(part.meal ? { meal: part.meal } : {}), day, said } });
+  // the answer can come tomorrow: it keeps the meal it would have had now
+  const now = day === c.today ? mealAt(c.now, c.tz) : undefined, meal = part.meal ?? now;
+  const actions = acts.map((a) => (a.name === 'log_foods' && !a.meal && a.day === c.today && now ? { ...a, meal: now } : a));
+  const pick = (row: FoodRow, foods: Food[], grams?: true): Pick<ModelReply, 'pick'> => ({ pick: { actions, row, foods: foods.map((f) => f.id), ...(grams ? { grams } : {}), ...(meal ? { meal } : {}), day, said, ...(part.about ? { about: true as const } : {}) } });
   // "I had a bad day" is not a food nobody knows
   if (u.ask === 'which' && u.row.dim === 'count' && !u.foods.some((f) => isKindOf(f, u.row.query))) return;
   if (u.ask === 'unknown' && u.row.dim === 'count') return;
@@ -231,7 +237,7 @@ function askBack(c: LocalContext, part: Part, acts: Act[], day: string, said = '
   if (!alone && (u.ask === 'which' || u.ask === 'grams')) return say(c, 'More than one of those needs a question, so nothing is logged yet. Say one food at a time.', 'Jeg er i tvivl om mere end én af dem, så der er ikke logget noget endnu. Sig én ting ad gangen.');
   if (u.ask === 'which') {
     // two with the same numbers are no choice
-    const foods = u.foods.filter((f, i, all) => all.findIndex((g) => g.per100.kcal === f.per100.kcal && g.per100.protein === f.per100.protein) === i).slice(0, 3);
+    const foods = u.foods.filter((f, i, all) => all.findIndex((g) => g.per100.kcal === f.per100.kcal && g.per100.protein === f.per100.protein && sameSize(u.row, f, g)) === i).slice(0, 3);
     const list = foods.map((f, i) => `${i + 1}. ${f.name}${f.per100.kcal === undefined ? '' : ` (${n(f.per100.kcal, c.lang, 0)} kcal ${c.lang === 'da' ? 'pr.' : 'per'} 100 ${f.basis})`}`).join('\n');
     return { ...say(c, `Which “${u.row.query}” was it? Nothing is logged yet.\n${list}`, `Hvilken “${u.row.query}” var det? Der er ikke logget noget endnu.\n${list}`), ...pick(u.row, foods) };
   }
@@ -264,7 +270,7 @@ function answerPick(c: LocalContext, text: string, records: AnyRecord[]): ModelR
     food = fits[0];
     const p = pickOf(open.row, food, []);
     if (!p.qty || bareCount(p, food)) return askBack(c, { acts: [], unclear: [{ ask: 'grams', row: open.row, foods: [food] }], ...(open.meal ? { meal: open.meal } : {}) }, open.actions, open.day, open.said);
-    qty = p.qty; estimated = p.estimated;
+    qty = p.qty; estimated = p.estimated || !!open.about;
   }
   if (!food || !qty) return;
   const item = { foodId: food.id, qty, ...(estimated ? { estimated: true as const } : {}) };
@@ -286,7 +292,9 @@ export function localLog(c: LocalContext, text: string): ModelReply | undefined 
   if (dayInDoubt(c, r.body)) return;
   // "150 g" or "2 eggs" right after a question of the Coach's answers that question, unless they said it was eaten
   const previous = c.talk.convo.at(-1);
-  if (!r.command && !c.noKey && !EATEN.test(r.body) && !bodyReading(r.body) && (c.talk.askedAmount || (previous?.role === 'coach' && /\?/u.test(previous.text)))) return;
+  if (!r.command && !c.noKey && !EATEN.test(r.body) && !bodyReading(r.body) && previous?.role === 'coach' && /\?/u.test(previous.text)) return;
+  // "I ate 200 g skyr" also answers how much skyr yesterday's dinner had: the Coach asked, the Coach finishes it
+  if (!r.command && !c.noKey && !bodyReading(r.body) && (c.talk.askedAmount || c.talk.openPortion?.foods.some((f) => tokens(f).some((x) => tokens(r.body).includes(x))))) return;
   const total = whole('in total|altogether|i alt|in all');
   const body = r.body.replace(total, ' ').replace(/\s+/g, ' ').trim();
   let parts = [readPart(body, c, records, r.command)];
@@ -311,7 +319,7 @@ export function localLog(c: LocalContext, text: string): ModelReply | undefined 
   const unclear = parts.flatMap((p) => p.unclear ?? []);
   const day = parts[0].day ?? c.today;
   // a day's total is worked out for water only; any other "in total" would be added on top
-  if (total.test(r.body) && (unclear.length || acts.some((a) => a.name !== 'log_water'))) return;
+  if (total.test(r.body) && (unclear.length || acts.length !== 1 || acts[0].name !== 'log_water')) return;
   if (unclear.length) {
     const u = unclear[0];
     if (u.ask === 'kilos') {
@@ -357,7 +365,7 @@ export function localYesNo(c: LocalContext, text: string): ModelReply | undefine
   if (YES.test(text)) return say(c, 'Okay.', 'Okay.', [{ how: 'do', ...offer.proposal }]);
 }
 
-const UNDO = /^(?:(?:no|nej|ups|oops|wait|vent|ok|please|hov)[,.!\s]+)*(?:undo|fortryd|annuller|roll back|take (?:that|it) back|tag (?:lige )?(?:det|den)(?: (?:sidste|seneste)(?: (?:logning|registrering|ændring|ting))?)? tilbage|(?:delete|remove|slet|fjern)(?=\s+(?:that|it|det|the last|det sidste|den sidste)))(?:\s+(.+?))?[.!\s]*$/iu;
+const UNDO = /^(?:(?:no|nej|ups|oops|wait|vent|ok|please|hov)[,.!\s]+)*(?:undo|fortryd|annuller|roll back|take (?:that|it) back|tag (?:lige )?(?:det|den)(?: (?:sidste|seneste)(?: (?:logning|registrering|ændring|ting))?)? tilbage|(?<removes>delete|remove|slet|fjern)(?=\s+(?:that|it|det|the last|det sidste|den sidste)))(?:\s+(?<what>.+?))?[.!\s]*$/iu;
 const LAST = /^(?:(?:that|it|this|the|my|min|mit|last|latest|newest|most recent|one|thing|change|entry|log|i logged|i did|logning|jeg loggede|nyeste|det|den|det sidste|den sidste|sidste|seneste|igen|again|please|tak|lige|ændring|ændringen|registrering)\s*)*$/iu;
 const KINDS: [RegExp, AnyRecord['kind'][]][] = [
   [whole('water|vand|vandet'), ['water']], [whole('weight|weigh-in|bodyweight|vægt|vægten|vejning|vejningen'), ['bodyweight']],
@@ -373,6 +381,7 @@ const fitting = (c: LocalContext, records: AnyRecord[], words: string): ((ch: Ac
   if (!when.day || dayInDoubt(c, words)) return;
   const meal = MEAL_NAMES.find(([re]) => re.test(when.withoutDate))?.[1];
   const kinds = KINDS.filter(([re]) => re.test(when.withoutDate)).flatMap(([, k]) => k);
+  if (meal && kinds.some((k) => k !== 'food')) return; // "the water from lunch": only food knows its meal
   let rest = when.withoutDate.replace(whole('the|my|last|min|mit|den|det|sidste|from|fra|for|til', 'giu'), ' ');
   for (const [re] of [...KINDS, ...MEAL_NAMES]) rest = rest.replace(re, ' ');
   const said = tokens(rest);
@@ -396,7 +405,7 @@ const fitting = (c: LocalContext, records: AnyRecord[], words: string): ((ch: Ac
 export function localUndo(c: LocalContext, text: string): ModelReply | undefined {
   const m = UNDO.exec(text.trim());
   if (!m) return;
-  const what = m[1]?.trim() ?? '';
+  const what = m.groups?.what?.trim() ?? '';
   const any = LAST.test(what);
   const open = c.e.actions().filter((a) => !a.undoes && !a.undoneBy && a.source !== 'system' && !BACKGROUND.test(a.type));
   if (any && open[0] && open[0].id === c.talk.lastLoggedSet?.actionId) return; // the set it just logged (set-log.ts)
@@ -406,7 +415,7 @@ export function localUndo(c: LocalContext, text: string): ModelReply | undefined
   if (!last) return any ? say(c, 'There’s nothing to undo.', 'Der er ikke noget at fortryde.') : undefined;
   const started = dayStart(records);
   // "delete the skyr" after its amount was corrected means the skyr, not the correction
-  if (/^(?:delete|remove|slet|fjern)/iu.test(text.trim()) && last.changes.some((ch) => ch.before)) return;
+  if (m.groups?.removes && last.changes.some((ch) => ch.before)) return;
   const today = dayKeyAt(last.at, last.tz, started) === c.today;
   // eggs and skyr logged in one go come back in one go: that is shown first
   if (last.source === 'coach' && today && (!fits || last.changes.every(fits))) {

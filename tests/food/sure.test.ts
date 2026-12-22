@@ -34,6 +34,13 @@ describe('food that is logged without a list to pick from', () => {
     expect(read('100 g mix', [own('a', 0), own('b', 20)])[0].problem).toBe('unsure');
   });
 
+  it('asks when one tortilla of your own weighs twice the other, but not for grams of it', () => {
+    const own = (id: string, amount: number) => ({ id, kind: 'foodItem', type: 'own', name: 'Zorilla', basis: 'g', per100: { kcal: 300, protein: 8 }, portions: [{ label: '1 zorilla', amount }] }) as unknown as AnyRecord;
+    expect(read('1 zorilla', [own('a', 40), own('b', 80)])[0].problem).toBe('unsure');
+    expect(read('1 zorilla', [own('a', 40), own('b', 42)])[0]).toMatchObject({ grams: 40, problem: undefined });
+    expect(read('100 g zorilla', [own('a', 40), own('b', 80)])[0].problem).toBeUndefined();
+  });
+
   it('finds a food again by its id', () => {
     const f = readSurely('I ate 200 g skyr', [], NOW).picks[0].food!;
     expect(foodAnywhere(f.id, [], NOW)?.name).toBe(f.name);

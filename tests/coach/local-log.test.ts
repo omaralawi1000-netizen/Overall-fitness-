@@ -34,7 +34,7 @@ const weighed = (kg: number, day = YESTERDAY) => rec({ id: `bw.${day}`, kind: 'b
 describe('plain logs the phone reads itself', () => {
   it.each([
     ['200 g skyr', 200], ['i had 200 grams of skyr', 200], ['skyr 200 gram', 200], ['log 200 g skyr please', 200], ['hey coach, can you log 200 g skyr?', 200],
-    ['two hundred grams of skyr', 200], ['jeg har lige spist 200 g skyr', 200], ['kan du lige logge 250 gram hytteost tak', 250], ['fik lige to hundrede gram skyr her til morgen', 200], ['spiste 200 g skyr på vej hjem', 200], ['lunch was 200 g skyr', 200], ['I’m eating 150 g cottage cheese', 150],
+    ['two hundred grams of skyr', 200], ['jeg har lige spist 200 g skyr', 200], ['kan du lige logge 250 gram hytteost tak', 250], ['fik lige to hundrede gram skyr her til morgen', 200], ['spiste 200 g skyr på vej hjem', 200], ['lunch was 200 g skyr', 200], ['1.000 g skyr', 1000], ['I’m eating 150 g cottage cheese', 150],
   ])('food: %s', async (text, grams) => {
     const { say, of } = await setup();
     const r = await say(text);
@@ -46,7 +46,7 @@ describe('plain logs the phone reads itself', () => {
 
   it.each([
     ['500 ml water', 500], ['en halv liter vand', 500], ['I drank half a liter of water', 500], ['to glas vand', 500], ['drak lige et glas vand', 250],
-    ['vand 500 ml', 500], ['a bottle of water', 500], ['log 2 dl vand', 200], ['drank a litre and a half of water', 1500], ['vand her til morgen en kvart liter', 250],
+    ['vand 500 ml', 500], ['a bottle of water', 500], ['log 2 dl vand', 200], ['halvanden liter vand', 1500], ['1.500 ml vand', 1500], ['1,500 ml water', 1500], ['1,5 liter vand', 1500], ['drank a litre and a half of water', 1500], ['vand her til morgen en kvart liter', 250],
   ])('water: %s', async (text, ml) => {
     const { say, of } = await setup();
     expect((await say(text)).did).toHaveLength(1);
@@ -68,6 +68,7 @@ describe('plain logs the phone reads itself', () => {
     ['jeg har været til brydning i halvanden time', { type: 'wrestling', durationSec: 5400 }],
     ['to timers brydning, 6 runder, hårdt', { type: 'wrestling', durationSec: 7200, rounds: 6, intensity: 2 }],
     ['ran 5 km in 28 min', { type: 'run', distanceM: 5000, durationSec: 1680 }],
+    ['I swam 1,500 meters in 30 minutes', { type: 'swim', distanceM: 1500, durationSec: 1800 }],
     ['jeg har lige været ude og løbe 5 km', { type: 'run', distanceM: 5000 }],
     ['spillede badminton i en time og et kvarter efter skole', { type: 'other', name: 'Badminton', durationSec: 4500 }],
     ['fodbold i en time', { type: 'other', name: 'Fodbold', durationSec: 3600 }],
@@ -76,6 +77,12 @@ describe('plain logs the phone reads itself', () => {
     const r = await say(text, /[æøå]|time|fodbold/iu.test(text) && !/minutes/.test(text) ? 'da' : 'en');
     expect(r.did, r.text).toHaveLength(1);
     expect(of('activity')).toMatchObject([{ ...record, day: TODAY }]);
+  });
+
+  it('"et par æg" is two, as an estimate', async () => {
+    const { say, of } = await setup();
+    await say('jeg spiste et par æg', 'da'); await say('a couple of eggs'); await say('halvandet æg', 'da');
+    expect(of('food').map((f) => [f.portion.amount, f.estimated])).toEqual([[2, true], [2, true], [1.5, true]]);
   });
 
   it('puts it on the day that was named, and says so', async () => {
@@ -107,7 +114,7 @@ describe('what it leaves alone', () => {
     'jeg spiste ikke 200 g skyr', 'hvis jeg spiser 200 g skyr', 'drink 500 ml water', 'my wife ate 200 g skyr', 'I had a bad day', 'jeg spiser 200 g skyr hver dag',
     'goal 90 kg', 'wrestling tomorrow', 'wrestling', 'brydning i morgen 90 min', '100 g chicken', 'I had pizza', '200 g laks', '2 skyr', '10000 ml water', '5000 g skyr', 'maybe 200 g skyr',
     'no, 250 g skyr', 'nej, 2 æg', 'actually 250 ml water', 'it was 500 ml water', '30 g protein', '200 g skyr last week', 'I weigh about 94', '100 kg bench', 'jeg har ondt i ryggen', 'start a diet',
-    'I ate 200 g skyr or 300 g skyr', 'more than 500 ml water', 'I have to run 5 km', 'I have wrestling practice for 90 minutes today', 'jeg har brydning i 90 minutter i dag', 'I ate 200 g skyr in total today', 'breakfast: 2 eggs and 200 g skyr for lunch', 'I swam 50 m', 'ate 2 eggs in 1998', 'move my bedtime to 22', 'brød med ost', '100 g brød', 'jeg har spist brød', 'to brød', 'to løb', 'et løb', 'jeg åd et brød', 'gik', 'en gåtur', '80 kg protein powder'])('%s', async (text) => {
+    'I ate 200 g skyr or 300 g skyr', 'more than 500 ml water', 'I have to run 5 km', 'did I run 5 km yesterday', 'har jeg løbet 5 km i går', 'have I had 200 g skyr', 'I drank 500 ml water. I drank 1 litre of water in total today', 'I have wrestling practice for 90 minutes today', 'jeg har brydning i 90 minutter i dag', 'I ate 200 g skyr in total today', 'breakfast: 2 eggs and 200 g skyr for lunch', 'I swam 50 m', 'ate 2 eggs in 1998', 'move my bedtime to 22', 'brød med ost', '100 g brød', 'jeg har spist brød', 'to brød', 'to løb', 'et løb', 'jeg åd et brød', 'gik', 'en gåtur', '80 kg protein powder'])('%s', async (text) => {
     const { say, of } = await setup({ seed: [weighed(94)] });
     const r = await say(text);
     expect(r.did, r.text).toEqual([]);
@@ -241,6 +248,22 @@ describe('undo in words', () => {
     expect((await say('delete the last food')).coach).toBe(true);
   });
 
+  it('“the water from lunch” never takes the lunch, and a polite delete is still a delete', async () => {
+    const { e, say, of } = await setup();
+    await say('200 g skyr for lunch'); await say('500 ml water');
+    expect((await say('undo the water from lunch')).did).toEqual([]);
+    expect([of('food').length, of('water').length]).toEqual([1, 1]);
+    await e.commit({ type: 'coach.fix_food', label: 'x', source: 'coach', ops: [{ op: 'update', id: of('food')[0].id, set: { grams: 100 } }] });
+    expect((await say('please delete the last meal')).coach).toBe(true);
+  });
+
+  it('leaves the answer to the Coach’s own “how much?” to the Coach', async () => {
+    const { talk, say, of } = await setup();
+    talk.askedAmount = true; talk.openPortion = { foods: ['skyr'], day: TODAY, mealDay: YESTERDAY };
+    expect((await say('I ate 200 g skyr')).coach).toBe(true);
+    expect(of('food')).toEqual([]);
+  });
+
   it('asks first when the newest change was a tap, or not today', async () => {
     const { e, c, say, of } = await setup();
     await e.commit({ type: 'water.log', label: 'Logged 250 ml water', source: 'tap', ops: [water('t', 250, TODAY)] });
@@ -277,6 +300,8 @@ describe('after midnight, before the app’s day starts', () => {
     expect((await say('undo yesterday’s water')).did).toEqual([]);
     await say('200 g skyr');
     expect(of('food')).toMatchObject([{ day: TODAY }]);
+    expect((await say('log 500 ml water yesterday')).text).toMatch(/Which date/);
+    expect(of('water')).toHaveLength(1);
   });
 });
 
@@ -309,6 +334,15 @@ describe('without a key', () => {
     expect((await say('100 g chicken and 100 g cheese')).text).toMatch(/one food at a time/);
     expect((await say('1')).did).toEqual([]);
     expect(of('food')).toEqual([]);
+  });
+
+  it('an answer the day after keeps the meal and the “about”', async () => {
+    const { c, say, of } = await setup({ noKey: true });
+    c.set(Date.parse('2026-11-02T18:30:00+01:00'));
+    await say('I ate about 200 g cheese');
+    c.set(Date.parse('2026-11-03T09:00:00+01:00'));
+    await say('1');
+    expect(of('food')).toMatchObject([{ day: TODAY, meal: 'dinner', estimated: true }]);
   });
 
   it('a number with a question mark is no answer', async () => {

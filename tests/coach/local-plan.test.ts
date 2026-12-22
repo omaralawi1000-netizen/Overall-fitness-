@@ -117,6 +117,13 @@ describe('move a planned day in words', () => {
     expect(r.text).toMatch(/Pull is already on/);
   });
 
+  it('“this week’s legs” is not the one missed last week', async () => {
+    const { c, say, on } = await week();
+    c.set(Date.parse('2026-12-28T10:00:00+01:00'));
+    await say('move this week’s legs to tuesday');
+    expect([on('2026-12-29').includes('Legs'), on('2027-01-01').includes('Legs')]).toEqual([true, false]);
+  });
+
   it('asks which day when two are just as near', async () => {
     const { say, on } = await week();
     const r = await say('move wrestling to wednesday');
@@ -133,7 +140,7 @@ describe('move a planned day in words', () => {
     expect(all()).toEqual(before);
   });
 
-  it.each(['move it to tomorrow', 'move everything to tomorrow', 'move pull to thursday every week', 'move pull to thursday at 17', 'move pull', 'should I move pull to thursday?', 'move pull to thursday and legs to saturday',
+  it.each(['move it to tomorrow', 'move legs to friday (from monday)', 'move everything to tomorrow', 'move pull to thursday every week', 'move pull to thursday at 17', 'move pull', 'should I move pull to thursday?', 'move pull to thursday and legs to saturday',
     'move legs to yesterday', 'move bench to thursday', 'skip legs today', 'I want to move pull to thursday'])('leaves "%s" to the Coach', async (text) => {
     const { say, all } = await week();
     const before = all();

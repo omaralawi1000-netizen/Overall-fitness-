@@ -6,7 +6,8 @@
 import type { AnyRecord } from '../engine/model';
 import { itemFoods } from './items';
 import { foodById } from './library';
-import { differs, pickOf, readFood, type FoodPick, type Reading } from './log';
+import { differs, measure, pickOf, readFood, type FoodPick, type Reading } from './log';
+import type { FoodRow } from '../engine/parse/food';
 import { boostFromLog, logOnlyFoods, usualFoods } from './recent';
 import { isNamed } from './search';
 import type { Food } from './types';
@@ -47,6 +48,13 @@ export function bareCount({ row, qty }: FoodPick, food: Food): boolean {
   return !!x && !countsAs(x.label, row.query) && !countsAs(x.labelDa ?? '', row.query);
 }
 
+/** One tortilla can be 40 g and another 80: the same numbers per 100 g, and not the same food on the plate. */
+export function sameSize(row: FoodRow, a: Food, b: Food): boolean {
+  if (row.dim !== 'count') return true;
+  const [x, y] = [a, b].map((f) => { const q = pickOf(row, f, []).qty; return q ? measure(f, q)?.basisAmount : undefined; });
+  return x === undefined || y === undefined || Math.abs(x - y) <= 0.25 * Math.max(x, y);
+}
+
 /** Two foods of your own can share a name and the calories and still not be the same food. */
 const otherProtein = (a: Food, b: Food) => Math.abs((a.per100.protein ?? 0) - (b.per100.protein ?? 0)) > 5;
 
@@ -59,7 +67,7 @@ function surely(p: FoodPick, times: Map<string, number>): FoodPick {
   const top = Math.min(9, ...ranked.map((x) => x.r));
   const best = ranked.filter((x) => x.r === top).map((x) => x.f);
   const food = best[0];
-  if (!food || top === 9 || best.some((f) => differs(f, food) || otherProtein(f, food))) return ask();
+  if (!food || top === 9 || best.some((f) => differs(f, food) || otherProtein(f, food) || !sameSize(p.row, f, food))) return ask();
   if (top && (TWO_FOODS.test(said.trim()) || (uncooked(food) && !SAYS_RAW.test(said)) || (/\smed\s/iu.test(food.name) && !/\s(?:med|with)\s/iu.test(said)))) return ask();
   const pick = pickOf(p.row, food, all.filter((f) => f !== food));
   return bareCount(pick, food) ? { row: p.row, food, estimated: false, alternatives: pick.alternatives, problem: 'needsGrams' } : pick;

@@ -4,7 +4,7 @@
  * leaves the sentence to the Coach. Notes: docs/coach/IN-APP.md "Without a key".
  */
 import type { ActivityType, AnyRecord, Routine } from '../engine/model';
-import { diffDays, weekdayOf } from '../engine/time';
+import { diffDays, startOfWeek, weekdayOf } from '../engine/time';
 import { routineList } from '../engine/training';
 import { baseId, dayPlan, move, notLogged, weekPlan, type PlannedItem } from '../engine/week';
 import { SPORT_WORDS } from '../engine/week-words';
@@ -41,7 +41,7 @@ const ANY_WORKOUT = /(?<![\p{L}])(?:workout|session|træning|træningen|pas|pass
 function start(c: LocalContext, records: AnyRecord[], what: string): ModelReply | undefined {
   const text = what.replace(/(?<![\p{L}])(?:today['’]?s?|i dag)(?![\p{L}])/giu, ' ');
   const said = nameWords(text);
-  if (/[^\p{L}\p{N}\s&+'’-]/u.test(text) || said.length > 4) return;
+  if (dayInDoubt(c, what) || /[^\p{L}\p{N}\s&+'’-]/u.test(text) || said.length > 4) return;
   if (/(?<!\p{L})(?:over|from|fra|to|til)(?!\p{L})/iu.test(what)) return; // "start over", "start fra bunden"
   const planned = todays(records, c.today)[0];
   const fits = said.length ? named(records, said, c.today) : planned ? [planned] : [];
@@ -76,7 +76,7 @@ function moveDay(c: LocalContext, records: AnyRecord[], what: string): ModelRepl
   const when = comingDays(plain, c.today);
   if (!when || !when.days.length || when.days.length > 2 || !/(?:^|\s)(?:to|til)\s/iu.test(when.rest + ' ')) return;
   // "to Tuesday from Thursday": the days are read in the order from, to
-  if (when.days.length === 2 && /(?:^|\s)(?:to|til)\s.*\s(?:from|fra)\s/iu.test(plain)) return;
+  if (when.days.length === 2 && /(?<!\p{L})(?:to|til)\s.*(?<!\p{L})(?:from|fra)\s/iu.test(plain)) return;
   const missed = MISSED.test(what);
   // the new day is read by itself after a missed one, which lies behind today
   const to = missed ? comingDays(/.*(?:^|\s)(?:to|til)\s+(.+)$/iu.exec(plain)?.[1] ?? '', c.today)?.days[0] : when.days.at(-1);
@@ -87,9 +87,12 @@ function moveDay(c: LocalContext, records: AnyRecord[], what: string): ModelRepl
   const fits = said.length && !sport ? named(records, said, c.today) : [];
   if (said.length && !sport && !fits.length) return;
   const is = (i: PlannedItem) => (sport ? i.sport === sport : !!i.routine && (!said.length || fits.some((r) => baseId(r) === baseId(i.routine!))));
+  const weekStart = c.e.all('settings')[0]?.weekStart ?? 1;
   const open = (i: PlannedItem) => i.state === 'planned' || i.state === 'notLogged';
   // the days it is on: a week back when nothing is logged for it, and the next two weeks
-  const all = [...notLogged(records, c.today), ...weekPlan(records, c.today, c.today, 15).flatMap((d) => d.items)].filter((i) => is(i) && open(i));
+  const all = [...notLogged(records, c.today), ...weekPlan(records, c.today, c.today, 15).flatMap((d) => d.items)].filter((i) => is(i) && open(i))
+    // "this week's push" is not last Sunday's
+    .filter((i) => !/(?<!\p{L})(?:this week|denne uge)/iu.test(what) || startOfWeek(i.day, weekStart) === startOfWeek(c.today, weekStart));
   const near = all.filter((i) => i.day !== to);
   const from = missed ? near.filter((i) => i.state === 'notLogged' && (when.days.length < 2 || weekdayOf(i.day) === weekdayOf(when.days[0]))) : when.days.length === 2 ? near.filter((i) => i.day === when.days[0]) : [];
   if (from.length > 1 || (missed && !from.length)) return;
