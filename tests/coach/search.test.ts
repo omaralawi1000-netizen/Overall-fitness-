@@ -108,7 +108,7 @@ describe('every web figure is checked against the passages', () => {
       }
     }
     expect(n).toBe(19);
-  });
+  }, 30_000); // 4.5 s on a quiet machine: the usual 5 s limit fails it when others run beside it
   it('catches a made-up figure next to real ones', () => {
     const passages: Passage[] = [{ n: 1, url: 'https://arla.dk', title: '', text: 'Arla Protein yoghurt 200 g: 20 g protein, 10.1 g per 100 g, 124 kcal.' }];
     const o = { passages, said: 'Look up the protein in one Arla cup', sheet: [215, 40] };
