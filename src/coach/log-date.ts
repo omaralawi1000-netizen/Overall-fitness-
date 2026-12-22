@@ -33,7 +33,8 @@ export interface LogDate { day?: string; explicit: boolean; withoutDate: string 
 export function logDate(text: string, today: string): LogDate {
   const values: (string | undefined)[] = [];
   const take = (day?: string) => { values.push(day); return marker; };
-  let rest = text.normalize('NFKC').replaceAll(marker, ' ');
+  // "i mandags" is the Monday that has been
+  let rest = text.normalize('NFKC').replaceAll(marker, ' ').replace(re('i (mandag|tirsdag|onsdag|torsdag|fredag|lørdag|søndag)s'), 'sidste $1');
   rest = rest.replace(offset, (_, past: string, future: string, fromNow: string) => {
     const words = mergeNumberWords((past ?? future ?? fromNow).toLowerCase().split(/[ -]+/u), true);
     const days = NUMBER_WORDS[words[0]] ?? Number(words[0]);

@@ -47,7 +47,10 @@ export interface FactSheet {
   /** Memory that has run out, including temporary events and resolved constraints. */
   ended: { id: string; text: string; endedOn: string }[];
   goals: GoalFact[];
-  today: { food: Fact[]; foodComplete: boolean; left: Fact[]; water?: Fact; weighIn?: Fact; sessions: { name: string; state: string }[];
+  today: { food: Fact[]; foodComplete: boolean; left: Fact[]; water?: Fact; weighIn?: Fact;
+    /** today's single water logs and weigh-in, by id, so one of them can be corrected */
+    logs?: { id: string; amount: number; unit: string }[];
+    sessions: { name: string; state: string }[];
     /** today's food entries, so a correction ("no, 2 eggs") can name the one entry it changes */
     entries: { id: string; name: string; amount: number; unit: string; kcal?: number; protein?: number; estimated: boolean }[] };
   /** the last 28 days, today not included */
@@ -326,6 +329,7 @@ export function buildFacts(records: AnyRecord[], o: { now: number; tz: string })
       food: todayFood, foodComplete: todayComplete, left,
       ...(water ? { water } : {}),
       ...(todayWeight ? { weighIn: weightFact(todayWeight, 'today.weighIn') } : {}),
+      ...(waterToday.length || todayWeight ? { logs: [...[...waterToday].sort((a, b) => a.at - b.at).map((w) => ({ id: w.id, amount: (w as { ml: number }).ml, unit: 'ml' })), ...(todayWeight ? [{ id: todayWeight.id, amount: r1(todayWeight.kg), unit: 'kg' }] : [])] } : {}),
       sessions: sessions.filter((s) => sessionDay(s) === today).map((s) => ({ name: s.name, state: s.state })),
       entries: foods.filter((f) => dayOf(f, dayStart) === today).sort((a, b) => a.at - b.at).map((f) => ({ id: f.id, name: f.name, amount: f.portion.amount, unit: f.portion.unit, ...(f.nutrients.kcal !== undefined ? { kcal: Math.round(f.nutrients.kcal) } : {}), ...(f.nutrients.protein !== undefined ? { protein: Math.round(f.nutrients.protein) } : {}), estimated: f.estimated })),
     },
@@ -351,6 +355,7 @@ export function sheetNumbers(s: FactSheet, question?: string): number[] {
   for (const f of s.findings) out.push(...f.numbers);
   for (const g of s.goals) { if (g.target !== undefined) out.push(g.target); if (g.neededKgPerWeek !== undefined) out.push(g.neededKgPerWeek); }
   for (const w of s.weight.odd) out.push(w.kg);
+  for (const x of s.today.logs ?? []) out.push(x.amount);
   for (const f of s.today.entries) out.push(f.amount, ...(f.kcal !== undefined ? [f.kcal] : []), ...(f.protein !== undefined ? [f.protein] : []));
   // memory is the person's own words, shown on the sheet: "my old protein target was 215 g" is a number they gave (Codex, PR #73)
   for (const m of [...s.memory, ...s.ended]) out.push(...numbersIn(m.text));
@@ -378,6 +383,7 @@ export function renderFacts(s: FactSheet, question?: string): string {
   if (s.goals.length) out.push('GOALS:', ...s.goals.map((g) => `- ${g.text}: ${g.status}${g.target !== undefined ? `, target ${fmt(g.target, L)}` : ''}${g.by ? ` by ${g.by}` : ''}${g.neededKgPerWeek !== undefined ? `, needs ${fmt(g.neededKgPerWeek, L)} kg/week` : ''}`));
   out.push(`TODAY (food ${s.today.foodComplete ? 'marked complete' : 'not finished'}):`, ...[...s.today.food, ...s.today.left].map((f) => line(f, L)));
   for (const f of [s.today.water, s.today.weighIn]) if (f) out.push(line(f, L));
+  if (s.today.logs?.length) out.push('- today\'s water and weigh-ins, by id:', ...s.today.logs.map((x) => `  - ${x.id}: ${fmt(x.amount, L)} ${x.unit}`));
   if (s.today.entries.length) out.push("- today's entries:", ...s.today.entries.map((f) => `  - ${f.id}: ${f.name}, ${fmt(f.amount, L)} ${f.unit}${f.kcal !== undefined ? `, ${fmt(f.kcal, L)} kcal` : ''}${f.protein !== undefined ? `, ${fmt(f.protein, L)} g protein` : ''}${f.estimated ? ' (estimate)' : ''}`));
   if (s.today.sessions.length) out.push(...s.today.sessions.map((x) => `- session: ${x.name} (${x.state})`));
   const withholdKcal = s.findings.some((f) => f.id === 'low-food-log');

@@ -41,13 +41,14 @@ const ASK_FOR: Record<Proposal['name'], RegExp> = {
   log_weight: words('log|add|track|record|registrer|registrere|tilføj|tilføje|logge|skriv|skrive'),
   move_session: words('move|swap|reschedule|flyt|flytte|byt|bytte|ryk|rykke|læg|lægge'),
   skip_sessions: words('skip|skipping|drop|cancel|clear|take out|pause|spring over|springe over|droppe|drop|aflys|aflyse|fjern|fjerne|pause'),
-  log_food: words('log|add|track|record|registrer|registrere|tilføj|tilføje|logge|skriv|skrive|ate|had|spiste|fik'),
+  log_food: words('log|add|track|record|registrer|registrere|tilføj|tilføje|logge|skriv|skrive|ate|had|drank|spiste|fik|drak'),
   // a correction: "no, 2 eggs", "it was 150 g", "nej, to æg", "det var 3"
   fix_food: words('no|not|actually|wait|it was|only|change|fix|correct|nej|ikke|faktisk|vent|det var|kun|ret|rette|ændr|ændre'),
+  fix_log: words('no|not|actually|wait|it was|only|change|fix|correct|nej|ikke|faktisk|vent|det var|kun|ret|rette|ændr|ændre'),
 };
 /** a sentence that asks for advice or weighs a what-if, not one that orders a change: "Should I lower my target?",
  * "would it help to log more?", "skal jeg sænke?", "hvad hvis jeg hæver?". "Can you lower it?" stays a command (Codex, PR #81) */
-const ADVICE = new RegExp(`${W0}(?:thinking (?:of|about)|considering|consider (?:skipping|moving)|overvejer|tænker på at|should (?:i|we)|shall (?:i|we)|would (?:i|it|that|this)|will (?:it|that|this)|is it|is that|do you think|what if|what about|how about|if i|worth it|good idea|skal (?:jeg|vi)|bør (?:jeg|vi)|burde (?:jeg|vi)|er det|vil det|ville det|synes du|tror du|hvad hvis|hvad med|hvis jeg)${W1}`, 'iu');
+export const ADVICE = new RegExp(`${W0}(?:thinking (?:of|about)|considering|consider (?:skipping|moving)|overvejer|tænker på at|should (?:i|we)|shall (?:i|we)|would (?:i|it|that|this)|will (?:it|that|this)|is it|is that|do you think|what if|what about|how about|if i|worth it|good idea|skal (?:jeg|vi)|bør (?:jeg|vi)|burde (?:jeg|vi)|er det|vil det|ville det|synes du|tror du|hvad hvis|hvad med|hvis jeg)${W1}`, 'iu');
 /** the person's words say not to do something ("don't remember this", "ikke gem det") */
 export const saysNotTo = (text: string) => { NOT_ASKED.lastIndex = 0; return NOT_ASKED.test(text); };
 /** A separate imperative can follow an advice request. Keep "should I drink and log it?" as one question. */
@@ -110,7 +111,7 @@ export function asksFor(name: Proposal['name'], text: string): boolean {
   if (name === 'quiet_check_ins') return !ADVICE.test(text) && ASK_FOR.quiet_check_ins.test(text);
   if (name === 'close_check_in') return !ADVICE.test(text) && !/(?:don't|do not|never) cancel|aflys ikke/iu.test(text) && (ASK_FOR.close_check_in.test(text) || requestsCheckInWithdrawal(text));
   if (name === 'check_in' && /(?:spørg(?:e)? mig|mind(?:e)? mig|følg(?:e)? op) (?:ikke|aldrig)|(?:ask|remind) me (?:never|no more)/iu.test(text)) return false;
-  if (name === 'fix_food' && saysNotTo(text)) return false;
+  if ((name === 'fix_food' || name === 'fix_log') && saysNotTo(text)) return false;
   return requestClauses(text).some((s) => {
     if (ADVICE.test(s) || !ASK_FOR[name].test(s)) return false;
     if (name === 'log_water' || name === 'log_weight') return requestsMeasurement(s, name);
@@ -120,6 +121,10 @@ export function asksFor(name: Proposal['name'], text: string): boolean {
     return !readWater(quantity) && !bodyReading(quantity);
   });
 }
+/** The person's words hold an ask of this kind, even without the plain command `asksFor` needs ("I drank this bottle, log
+ * it"): enough to show an Apply button, never to act. */
+export const hintsAt = (name: Proposal['name'], text: string): boolean =>
+  asksFor(name, text) || requestClauses(text).some((s) => !ADVICE.test(s) && ASK_FOR[name].test(s));
 /** A volunteered answer whose subject matches the outstanding question can close that one experiment. */
 export function reportsOutcome(text: string, question: string): boolean {
   if (/[?]/u.test(text) || ADVICE.test(text)) return false;
@@ -143,21 +148,26 @@ export function checkInReport(text: string, question: string, justAsked = false)
 /** "no wait, Sunday", "nej, søndag", "actually make it 1,800": a correction of the change just made asks for the same kind
  * of change again, so it counts only right after that action was done (Codex, PR #82) */
 const CORRECTION = words('no|nope|wait|actually|instead|rather|nej|vent|faktisk|hellere|i stedet');
+/** logging and fixing an entry are the same kind of change: "no, 2" then "no, 3" corrects the correction */
+const SAME_KIND: Partial<Record<Proposal['name'], Proposal['name'][]>> = {
+  log_food: ['log_food', 'fix_food'], fix_food: ['log_food', 'fix_food'],
+  log_water: ['log_water', 'fix_log'], log_weight: ['log_weight', 'fix_log'], fix_log: ['log_water', 'log_weight', 'fix_log'],
+};
 export const corrects = (name: Proposal['name'], text: string, lastDid: Proposal['name'][] = []) =>
-  lastDid.includes(name) && !saysNotTo(text) && !ADVICE.test(text) && CORRECTION.test(text);
+  (SAME_KIND[name] ?? [name]).some((n) => lastDid.includes(n)) && !saysNotTo(text) && !ADVICE.test(text) && CORRECTION.test(text);
 
 /** "0.5 l", "2 dl", "33 cl" also as millilitres: a water log is proposed in ml (Codex, PR #73) */
 const VOLUME = /(\d[\d.,]*)\s*(l|liters?|litres?|liter|dl|cl)(?![\p{L}\p{N}_])/giu;
 const ML: Record<string, number> = { l: 1000, dl: 100, cl: 10 };
-function millilitres(text: string): number[] {
+export function millilitres(text: string): number[] {
   return [...text.matchAll(VOLUME)].flatMap((m) => numbersIn(m[1]).map((n) => n * (ML[m[2].toLowerCase()] ?? 1000)));
 }
 
-/** the numbers in a text, with "1,500", "1.500" and "1500" read the same */
+/** the numbers in a text, with "1,500", "1.500" and "1500" read the same; "0.200" is a decimal, never 200 (Codex round 67) */
 export function numbersIn(text: string): number[] {
   return [...text.matchAll(/\d[\d.,]*/g)].map((m) => {
     const t = m[0].replace(/[.,]$/, '');
-    const plain = /^\d{1,3}([.,]\d{3})+$/.test(t) ? t.replace(/[.,]/g, '') : t.replace(',', '.');
+    const plain = /^[1-9]\d{0,2}([.,]\d{3})+$/.test(t) ? t.replace(/[.,]/g, '') : t.replace(',', '.');
     return Number(plain);
   }).filter((n) => Number.isFinite(n));
 }
@@ -179,6 +189,7 @@ const proposalNumbers = (p: Proposal): number[] => {
     case 'skip_sessions': return [];
     case 'log_food': return [p.amount];
     case 'fix_food': return [p.amount];
+    case 'fix_log': return p.amount === undefined ? [] : [p.amount];
   }
 };
 

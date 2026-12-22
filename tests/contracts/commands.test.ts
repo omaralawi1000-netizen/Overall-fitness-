@@ -26,7 +26,7 @@ describe('the one list of commands', () => {
     // A new Coach action that is not in the list fails to compile here.
     const coach: Record<Proposal['name'], true> = { set_target: true, remember: true, forget: true, shorten_workout: true, check_in: true,
       close_check_in: true, quiet_check_ins: true, log_water: true, log_weight: true, move_session: true, skip_sessions: true, log_food: true,
-      fix_food: true, log_set: true, undo_set_log: true };
+      fix_food: true, fix_log: true, log_set: true, undo_set_log: true };
     const mapped = COMMANDS.flatMap((c) => (c.coach ? [c.coach] : []));
     expect([...mapped].sort()).toEqual(Object.keys(coach).sort());
   });

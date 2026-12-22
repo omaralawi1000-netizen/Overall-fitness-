@@ -15,11 +15,11 @@ import { File, Paths } from 'expo-file-system';
 import * as Sharing from 'expo-sharing';
 import { springs } from '../../motion/tokens';
 import type { BackupPlan } from '../../engine/backupFile';
-import type { Msg } from '../../coach/chat';
+import { cardText, type Msg } from '../../coach/chat';
 import { looksLikeClaudeKey } from '../../coach/claude-web';
 import { dismissibleCheckIns } from '../../coach/check-in';
 import { feedbackFile, feedbackName } from '../../coach/feedback';
-import { publicLink } from '../../coach/web-research';
+import { looksLikeBraveKey, publicLink, siteOf } from '../../coach/search';
 import { dataCounts, greeting } from '../../coach/words';
 import { memoryPeriod } from '../../engine/derived';
 import { dayKeyAt, deviceTz } from '../../engine/time';
@@ -37,8 +37,6 @@ import { ChartCard } from './ChartCard';
 import { MemorySheet } from './MemorySheet';
 import { Dots, Icon, Rise } from './parts';
 
-/** The answer's own "Did in the app: …" line, shown as rows under the answer instead */
-const stripDid = (text: string, did: number) => (did ? text.replace(/(?:^|\n\n)(?:Did in the app|Gjort i appen): [^\n]*$/, '') : text);
 const SKIPPED_DATA = 'a2:coach.aven';
 /** a deeper green than the home's "next" so the white tick reads on it; a warm amber for a failed answer */
 const DONE = '#1F7A5C', WARN = '#E09A2D';
@@ -373,12 +371,13 @@ function Answer({ m, s, ink, fill, t, rise, canMore, canThinkDeeper, moreOn, why
   const a = m.a!;
   // a new answer arrives paragraph by paragraph; the rows and buttons come in after its last line
   // an on-device log's text is only its receipt: then the rows below are the whole answer
-  const parts = stripDid(m.text, a.did.length).split(/\n{2,}/).filter((p) => p.trim());
+  const parts = cardText(m).split(/\n{2,}/).filter((p) => p.trim());
   const step = (i: number) => Math.min(i, 10) * 90;
   const after = step(parts.length);
-  const safeWeb = (a.webSources ?? []).flatMap((w) => {
+  // each source under the number the text names it by
+  const safeWeb = (a.web?.src ?? []).flatMap((w) => {
     const url = publicLink(w.url);
-    return url ? [{ ...w, url }] : [];
+    return url ? [{ url, title: `${w.n} ${siteOf(url)}` }] : [];
   });
   return (
     <View style={[st.card, fill, { gap: 10 }]}>
@@ -475,9 +474,12 @@ function KeyCard({ s, ink, fill, then, onSaved }: { s: Session; ink: Ink; fill: 
   const [bad, setBad] = useState('');
   const save = async () => {
     const v = k.trim();
-    if (!looksLikeClaudeKey(v)) { setBad(t('keyBad')); return; }
-    try { await saveKey(v); } catch { setBad(t('keyFail')); return; }
-    setK(''); onSaved(then);
+    // the same field takes the Brave Search key that turns web search on (they start with BSA)
+    const brave = v.startsWith('BSA') && looksLikeBraveKey(v);
+    if (!brave && !looksLikeClaudeKey(v)) { setBad(t('keyBad')); return; }
+    try { await saveKey(v, brave ? 'brave' : 'claude'); } catch { setBad(t('keyFail')); return; }
+    setK('');
+    if (s.hasKey()) onSaved(then); else setBad(t('keySet'));
   };
   return (
     <Rise style={[st.card, fill, { gap: 12 }]}>

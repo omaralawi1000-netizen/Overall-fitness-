@@ -102,6 +102,7 @@ export const COMMANDS: readonly CommandSpec[] = [
     params: { food: { t: 'text', min: 2, max: 80 }, amount: n(0.1, 3000), unit: { t: 'one', of: ['g', 'ml', 'piece', 'portion'] }, kcal: n(0, 4000), protein: n(0, 250),
       meal: opt({ t: 'one', of: ['breakfast', 'lunch', 'dinner', 'snack'] }), day: opt(day), countWord: opt({ t: 'text', max: 40 }), recipeYield: opt(n(1, 100)) } },
   { name: 'food.fix', owner: 'engine', undo: 'engine', from: ENGINE, coach: 'fix_food', says: 'Correct the amount of one of today\'s foods; code scales its numbers.', params: { foodId: id, amount: n(0.1, 3000) } },
+  { name: 'log.fix', owner: 'engine', undo: 'engine', from: ENGINE, coach: 'fix_log', says: 'Correct the amount of a water log or a weigh-in.', params: { entryId: id, amount: n(1, 6000) } },
   { name: 'set.log', owner: 'engine', undo: 'engine', from: ['coach', 'voice'], coach: 'log_set', says: 'Log or correct a set by words, outside a workout the core is running.',
     params: { sessionId: id, setId: id, setRev: n(0, 1e9, true), reps: LIMITS.reps, kg: opt(LIMITS.kg), correct: opt({ t: 'bool' }) } },
   { name: 'set.undo_log', owner: 'engine', undo: 'none', from: ['coach', 'voice'], coach: 'undo_set_log', says: 'Undo a set the Coach just logged by words.',
