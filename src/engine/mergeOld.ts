@@ -52,7 +52,7 @@ export interface Known {
 }
 /** A record an import wrote and nothing has touched since still carries that import's stamp (newId('i')). */
 const IMPORT_STAMP = /^i0[0-9a-z]{8,}$/;
-export const untouchedImport = (r: AnyRecord): Fields | undefined => (r.source === 'import' && !!r.stamp && IMPORT_STAMP.test(r.stamp) ? content(r.kind, r) : undefined);
+const untouchedImport = (r: AnyRecord): Fields | undefined => (r.source === 'import' && !!r.stamp && IMPORT_STAMP.test(r.stamp) ? content(r.kind, r) : undefined);
 const overlay = (was: Fields | undefined, set: Fields): Fields => {
   const out = { ...was };
   for (const [k, v] of Object.entries(set)) if (v === null || v === undefined) delete out[k]; else out[k] = v;
@@ -70,9 +70,11 @@ export function knownFrom(actions: Action[], started: boolean): Known {
   for (const a of [...actions].sort((x, y) => (x.seq ?? -1) - (y.seq ?? -1) || x.at - y.at)) {
     const restored = a.type === 'restore.merge' || a.type === 'restore.replace';
     if (a.type !== 'import.oldAven' && !(restored && !a.undoneBy)) continue;
-    // a restored record brings its own past along (`old`, backup.ts `carried`), or is known by its stamp
-    if (a.type === 'restore.replace') { live.clear(); all.clear(); liveAt = allAt = 0; }
-    const say = (id: string, f: Fields) => { all.set(id, f); if (!a.undoneBy) live.set(id, f); };
+    const say = (id: string, f: Fields | null) => { if (f) all.set(id, f); else all.delete(id); if (a.undoneBy) return; if (f) live.set(id, f); else live.delete(id); };
+    // what a restore put on this phone for the first time is as old Aven said it, unless it says otherwise (backup.ts
+    // `carried`). A restore from before this could not, so it says nothing
+    if (restored && a.old) for (const ch of a.changes) if (!ch.before && ch.after.source === 'import') { const { deleted: _d, ...is } = ch.after; say(ch.id, is); }
+    if (a.type === 'restore.replace') liveAt = allAt = 0;
     if (!restored) for (const ch of a.changes) {
       if (ch.after.deleted) say(ch.id, { ...all.get(ch.id), deleted: true });
       else { const { deleted: _d, ...was } = all.get(ch.id) ?? {}; say(ch.id, ch.before ? overlay(was, ch.after) : ch.after); }
@@ -227,8 +229,10 @@ export function chosenHere(actions: Action[]): Map<string, number> {
 }
 
 function mergeSettings(base: Fields | undefined, mine: Settings, old: Settings, chosen: Map<string, number>): Merged {
-  // settings made here before old Aven ever came in: only what the person really picked counts as theirs
-  const b = flat(base ?? defaultSettings()), m = flat(mine), o = flat(old), set: Fields = {}, out: Merged = { set, took: [], kept: [], clash: false };
+  // settings made here before old Aven ever came in: only what the person really picked counts as theirs. Ones that came
+  // from it, with what it said then not known: whatever differs is theirs
+  const m = flat(mine), o = flat(old), lost = !base && mine.source === 'import';
+  const b = lost ? Object.fromEntries(Object.keys({ ...m, ...o }).map((k) => [k, NaN])) : flat(base ?? defaultSettings()), set: Fields = {}, out: Merged = { set, took: [], kept: [], clash: false };
   for (const k of new Set([...Object.keys(b), ...Object.keys(o)])) {
     let s = side(b[k], m[k], o[k]);
     if (!base && s !== 'same' && chosen.has(k)) s = 'clash';
@@ -274,6 +278,7 @@ const nameOfRoutine = (id: string | null | undefined, c: Pick<MergeContext, 'rec
 
 function mergePlan(base: Partial<Plan> | undefined, mine: Plan, old: Plan, c: MergeContext): Merged {
   const b: Week = { ...EMPTY, ...base }, out: Merged = { set: {}, took: [], kept: [], clash: false };
+  if (!base && mine.source === 'import') return sameContent('plan', mine, old) ? out : { ...out, kept: ['your week'], clash: true };
   const took = (t: string) => { out.took.push(t); return true; }, kept = (t: string) => { out.kept.push(t); out.clash = true; };
   const next: Partial<Week> = {};
 

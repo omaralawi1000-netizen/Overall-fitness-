@@ -307,9 +307,9 @@ export interface Action {
   asOf?: number;
   /**
    * What old Aven said about a record where that isn't what the record says after this action: the person's own change was
-   * kept, or old Aven had deleted it (`deleted: true`). The next import compares with it (mergeOld.ts).
+   * kept, or old Aven had deleted it (`deleted: true`). null: not known. The next import compares with it (mergeOld.ts).
    */
-  old?: Record<string, Record<string, unknown>>;
+  old?: Record<string, Record<string, unknown> | null>;
   /** this action is the Undo of that one */
   undoes?: string;
   /** that action undid this one */

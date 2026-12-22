@@ -2,6 +2,7 @@
  * Old Aven brought in again: he keeps using the old app while the new one is built, so every later file has to bring the
  * phone up to date without losing anything he made here (22 Dec). Made-up data only (Jonas).
  */
+import fc from 'fast-check';
 import { afterEach, describe, expect, it } from 'vitest';
 import { exportBackup, parseBackup, previewRestore, restore } from '../../src/engine/backup';
 import { bringIn, readBackupFile, undoBringIn } from '../../src/engine/backupFile';
@@ -460,6 +461,20 @@ describe('a backup restored onto a new phone', () => {
     expect(settings(c2.e)).toMatchObject({ name: 'Jonas', targets: { kcal: 2800, protein: 180, fibre: 30 } });
   });
 
+  it('a week he already set up on the new phone is kept, and the file says so instead of dropping its own silently', async () => {
+    const a = await eng();
+    await bring(a.e, old());
+    const file = await exportBackup(a.e), b = await eng({ c: clock(a.c.now() + 5000) });
+    await changeSetting(b.e, 'name', 'Jonas');
+    await b.e.commit({ type: 'x', label: 'x', ops: [{ op: 'create', record: { id: 'plan', kind: 'plan', mode: 'weekly', weekly: { 0: null, 1: 'mine', 2: null, 3: null, 4: null, 5: null, 6: null }, rotation: { order: [], pointer: 0, perWeek: 3 }, overrides: [], cleared: [], activities: {} } as NewRecord }] });
+    const p = await readBackupFile(b.e, JSON.stringify(file), { now: b.e.moment().now, tz: TZ });
+    if (!p.ok) throw new Error('no plan');
+    expect(p.lines.join('\n')).toMatch(/Your settings: Kcal target: not set → 2600 kcal/);
+    expect(p.lines.join('\n')).toMatch(/Kept yours: your week/);
+    await bringIn(b.e, p);
+    expect(plan(b.e).weekly[1]).toBe('mine');
+  });
+
   it('old Aven brought in on the new phone afterwards still knows what he had changed himself', async () => {
     const a = await eng();
     await bring(a.e, old());
@@ -510,5 +525,92 @@ describe('a backup restored onto a new phone', () => {
     expect(b.e.all('session')).toHaveLength(1);
     expect(b.e.all('set')).toHaveLength(5);
     expect(b.e.all('food')).toHaveLength(0);
+  });
+});
+
+describe('random histories in both apps', () => {
+  // one value each, so what should be there is easy to say independently of the code
+  const FOODS = Array.from({ length: 12 }, (_, i) => `f${i}`);
+  type World = Record<string, number | null>; // null: deleted, free or not set
+  const start = (): World => ({ ...Object.fromEntries(FOODS.map((f, i) => [f, 100 + i])), kcal: 2600, protein: 170, fibre: null, d1: 1, d3: 1, d5: null, sets1: 3, sets2: 2, turn: 0 });
+  const file = (w: World) => old((d) => {
+    const e = d.entries[0];
+    d.entries = FOODS.filter((f) => w[f] !== null).map((f) => ({ ...e, id: f, qty: { amount: w[f], unit: 'g' }, base: w[f], nutrients: { kcal: w[f] } }));
+    d.settings.goals = Object.fromEntries((['kcal', 'protein', 'fibre'] as const).filter((k) => w[k] !== null).map((k) => [k, w[k]]));
+    d.routines.push({ ...d.routines[0], id: 'r2', name: 'Pull' });
+    for (const k of [1, 3, 5]) d.schedule.weekly[k] = w[`d${k}`] === null ? null : `r${w[`d${k}`]}`;
+    d.schedule.rotation = { order: ['r1', 'r2'], pointer: w.turn, perWeek: 3 };
+    d.routines[0].items.forEach((i: Any, n: number) => { i.workingSets = w[`sets${n + 1}`]; });
+  });
+  const read = (e: Engine): World => ({
+    ...Object.fromEntries(FOODS.map((f) => { const r = e.get<'food'>(`old:food:${f}`); return [f, r && !r.deleted ? r.grams! : null]; })),
+    ...Object.fromEntries((['kcal', 'protein', 'fibre'] as const).map((k) => [k, settings(e).targets[k] ?? null])),
+    ...Object.fromEntries([1, 3, 5].map((k) => [`d${k}`, plan(e).weekly[k] ? Number(plan(e).weekly[k]!.at(-1)) : null])),
+    sets1: push(e).items[0].workingSets, sets2: push(e).items[1].workingSets, turn: plan(e).rotation.pointer,
+  });
+  const change = async (e: Engine, key: string, v: number | null) => {
+    const id = `old:food:${key}`;
+    if (FOODS.includes(key)) { const r = e.get(id); if (!r || r.deleted) return; await (v === null ? e.commit({ type: 'x', label: 'x', ops: [{ op: 'delete', id }] }) : edit(e, id, { grams: v, portion: { amount: v, unit: 'g' }, nutrients: { kcal: v } })); }
+    else if (key.startsWith('d')) await edit(e, 'plan', { weekly: { ...plan(e).weekly, [key[1]]: v === null ? null : `old:routine:r${1 + (v % 2)}` } });
+    else if (key.startsWith('sets')) await edit(e, 'old:routine:r1', { items: push(e).items.map((i, n) => (`sets${n + 1}` === key ? { ...i, workingSets: 1 + ((v ?? 0) % 6) } : i)) });
+    else if (key === 'turn') await edit(e, 'plan', { rotation: { ...plan(e).rotation, pointer: (v ?? 0) % 2 } });
+    else await changeSetting(e, key as 'kcal', key === 'kcal' ? 1500 + (v ?? 0) : v === null ? null : 20 + (v % 60));
+  };
+  const there = (w: World, key: string, v: number | null) => {
+    if (FOODS.includes(key)) { if (w[key] !== null) w[key] = v; } // old Aven never gives a deleted food its id back
+    else if (key.startsWith('d')) w[key] = v === null ? null : 1 + (v % 2);
+    else if (key.startsWith('sets')) w[key] = 1 + ((v ?? 0) % 6);
+    else if (key === 'turn') w[key] = (v ?? 0) % 2;
+    else w[key] = key === 'kcal' ? 1500 + (v ?? 0) : v === null ? null : 20 + (v % 60);
+  };
+  const KEYS = Object.keys(start());
+  const step = fc.oneof(
+    { weight: 5, arbitrary: fc.record({ do: fc.constantFrom('here' as const, 'there' as const), key: fc.constantFrom(...KEYS), v: fc.option(fc.integer({ min: 1, max: 400 }), { freq: 4 }) }) },
+    { weight: 3, arbitrary: fc.record({ do: fc.constantFrom('import' as const, 'importAndUndo' as const, 'olderFile' as const, 'merged' as const, 'replaced' as const) }) });
+
+  it('every value ends up as the person or old Aven last had it, whatever the order of changes, imports, Undos and new phones', { timeout: 60_000 }, async () => {
+    await fc.assert(fc.asyncProperty(fc.array(step, { minLength: 3, maxLength: 14 }), async (steps) => {
+      let { e, c } = await eng();
+      const w = start();
+      let t = Date.parse(DAY1), base: World = { ...w };
+      const at = () => new Date(t).toISOString();
+      const first = { d: file(w), at: at() };
+      await bring(e, first.d, first.at);
+      expect(read(e)).toEqual(w);
+      for (const s of steps) {
+        c.tick(60_000); t += 60_000;
+        if (s.do === 'here') await change(e, s.key, s.v);
+        else if (s.do === 'there') there(w, s.key, s.v);
+        else if (s.do === 'import' || s.do === 'importAndUndo') {
+          const mine = read(e), all = contents(e.allRecords());
+          const { plan: p, r } = await bring(e, file(w), at());
+          const want: World = {};
+          for (const k of KEYS) want[k] = mine[k] === w[k] || base[k] === w[k] ? mine[k] : base[k] === mine[k] ? w[k] : mine[k];
+          // deleted here stays deleted
+          for (const f of FOODS) if (mine[f] === null) want[f] = null;
+          expect(read(e)).toEqual(want);
+          expect(r.status).toBe(p.writes ? 'saved' : 'noop');
+          expect((await bring(e, file(w), at())).r.status).toBe('noop');
+          if (s.do === 'importAndUndo' && r.action) {
+            expect((await undoBringIn(e, r.action.id)).lines).toEqual(['Taken back.']);
+            expect(contents(e.allRecords())).toEqual(all);
+          } else if (r.action) base = { ...w };
+          else if (KEYS.some((k) => base[k] !== w[k] && mine[k] !== w[k])) return; // a clash with nothing else to write isn't noted: it is said again
+          else base = { ...w };
+        } else if (s.do === 'olderFile') {
+          if (!e.actions().some((a) => a.type === 'import.oldAven' && !a.undoneBy && a.asOf! > Date.parse(first.at))) continue;
+          const mine = read(e);
+          await bring(e, first.d, first.at);
+          expect(read(e)).toEqual(mine); // everything in the first file has been here, so there is nothing it can add
+        } else {
+          const mine = read(e), text = JSON.stringify(await exportBackup(e)), p = await parseBackup(text);
+          if (!p.ok) throw new Error(p.detail);
+          ({ e, c } = await eng({ c: clock(c.now() + 1000) }));
+          if (s.do === 'merged') await changeSetting(e, 'name', 'Jonas'); // a new phone makes its own settings first
+          expect((await restore(e, p.backup, s.do === 'merged' ? 'merge' : 'replace')).status).toBe('saved');
+          expect(read(e)).toEqual(mine);
+        }
+      }
+    }), { numRuns: 60 });
   });
 });

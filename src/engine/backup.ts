@@ -11,7 +11,7 @@ import { SCHEMA, type Action, type AnyRecord, type Kind, type Plan, type Setting
 import { checkRecord, type Op } from './plan';
 import { canonicalJson, deepEqual, newId, sha256 } from './util';
 import { migrateRecord } from './migrations';
-import { chosenHere, content, emptyPlan, knownFrom, restoreSettings, sameContent, untouchedImport, type Fields } from './mergeOld';
+import { chosenHere, content, emptyPlan, knownFrom, restoreSettings, sameContent } from './mergeOld';
 
 export interface BackupFile {
   app: 'a2-backup';
@@ -129,7 +129,7 @@ export interface Preview {
   /** on this phone but not in the file: replace deletes them (softly, with Undo) */
   onlyOnPhone: number;
   exportedAt: string;
-  /** settings that come in from the file, and ones kept over a different one in it, in words */
+  /** settings that come in from the file, and settings or a week kept over a different one in it, in words */
   settings: { took: string[]; kept: string[] };
 }
 
@@ -162,7 +162,8 @@ function restoreOne(cur: AnyRecord | undefined, r: AnyRecord, mine: Action[], fi
     return { ...(Object.keys(x.set).length ? { op: { op: 'update', id: cur.id, set: x.set } } : {}), took: x.took, kept: x.kept };
   }
   if (emptyPlan(r)) return nothing;
-  return emptyPlan(cur as Plan) ? { op: { op: 'put', record: r, when: 'always' }, ...nothing } : undefined;
+  if (emptyPlan(cur as Plan)) return { op: { op: 'put', record: r, when: 'always' }, ...nothing };
+  return r.updatedAt > cur.updatedAt || sameContent('plan', r, cur) ? undefined : { took: [], kept: ['your week, which you changed after this backup was made'] };
 }
 
 /** `actions`: this phone's log, whole when the caller has it, so settings picked long ago still count as picked. */
@@ -172,7 +173,7 @@ export function previewRestore(e: Engine, b: BackupFile, actions: Action[] = e.a
   for (const r of b.records) {
     inFile.add(r.id);
     const cur = e.get(r.id), one = restoreOne(cur, r, actions, b.actions);
-    if (one && r.kind === 'settings') p.settings = { took: one.took, kept: one.kept };
+    if (one) { p.settings.took.push(...one.took); p.settings.kept.push(...one.kept); }
     if (!cur) p.newHere++;
     else if (one) { if (one.op) p.newerInFile++; else if (r.deleted || one.kept.length) p.newerOnPhone++; else p.same++; }
     else if (same(cur, r)) p.same++;
@@ -200,22 +201,21 @@ export function restoreOps(b: BackupFile, mode: 'merge' | 'replace', stored: Any
 
 /**
  * What old Aven said, taken along with the records from the file, so the next import from old Aven still knows which
- * changes are the person's own (Action.old). A merge notes it for the records it brings in, and where this phone knows nothing.
+ * changes are the person's own. The log of this phone can't say it for what the file brings, so the restore notes it
+ * (Action.old) wherever reading its changes back (mergeOld.ts `knownFrom`) would give something else.
  */
-function carried(b: BackupFile, mode: 'merge' | 'replace', stored: AnyRecord[], actions: Action[]): Partial<Pick<Action, 'asOf' | 'old'>> {
+function carried(b: BackupFile, mode: 'merge' | 'replace', stored: AnyRecord[], actions: Action[]): Pick<Action, 'asOf' | 'old'> {
   const file = knownFrom(b.actions, true), mine = knownFrom(actions, true), here = new Map(stored.map((r) => [r.id, r]));
-  const old: Record<string, Fields> = {};
+  const old: NonNullable<Action['old']> = {};
   for (const r of b.records) {
-    const f = file.logged(r.id), cur = here.get(r.id), logged = mode === 'merge' ? mine.logged(r.id) : undefined;
-    const whole = mode === 'replace' || !cur || (!cur.deleted && r.updatedAt > cur.updatedAt && r.kind !== 'settings');
-    const want = whole ? f : logged ?? f;
-    if (!want) continue;
-    // the next import finds it by itself: in this phone's log, or by the stamp of a copy nobody touched
-    const found = logged ?? (whole ? untouchedImport(r) : cur && untouchedImport(cur));
-    if (!found || !!found.deleted !== !!want.deleted || !sameContent(r.kind, found, want)) old[r.id] = { ...content(r.kind, want), ...(want.deleted ? { deleted: true } : {}) };
+    const cur = here.get(r.id), whole = mode === 'replace' || !cur || (!cur.deleted && r.updatedAt > cur.updatedAt && r.kind !== 'settings');
+    const want = whole ? file.base(r) : mine.base(cur) ?? file.base(r);
+    const read = cur ? mine.logged(r.id) : r.source === 'import' ? content(r.kind, r) : undefined;
+    if (!want && !read) continue;
+    if (!want || !read || !!want.deleted !== !!read.deleted || !sameContent(r.kind, want, read)) old[r.id] = want ? { ...content(r.kind, want), ...(want.deleted ? { deleted: true } : {}) } : null;
   }
   const asOf = Math.max(file.asOf ?? 0, mode === 'merge' ? mine.asOf ?? 0 : 0);
-  return { ...(asOf ? { asOf } : {}), ...(Object.keys(old).length ? { old } : {}) };
+  return { ...(asOf ? { asOf } : {}), old };
 }
 
 /** Restore as one action, after a last-known-good copy. Returns the engine's result (one Undo takes it all back). */
