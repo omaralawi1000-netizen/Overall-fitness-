@@ -347,7 +347,8 @@ function settle(c: LocalContext, records: AnyRecord[], acts: Act[], said: string
       if (!made.ok) return c.noKey ? say(c, 'I couldn’t place that practice, so nothing is logged. Say how long and which day, like “wrestling 90 minutes yesterday”.', 'Jeg kunne ikke placere den træning, så der er ikke logget noget. Sig hvor længe og hvilken dag, f.eks. “brydning 90 minutter i går”.') : undefined;
       const op = made.action.ops?.[0];
       const twin = op?.op === 'create' ? samePractice(records, op.record as unknown as Activity) : undefined;
-      if (twin) return only && !a.rounds && !a.intensity ? say(c, `Your watch already has that one: ${activityWords(twin, 'en')}. Nothing is logged twice.`, `Dit ur har den allerede: ${activityWords(twin, 'da')}. Der er ikke logget noget to gange.`) : undefined;
+      // most likely the same one, but a second run the same day looks just like it: he says which (Codex, PR #199)
+      if (twin) return only && !a.rounds && !a.intensity ? say(c, `Your watch already has that one: ${activityWords(twin, 'en')}, so I didn’t log it again. Was yours another one?`, `Dit ur har den allerede: ${activityWords(twin, 'da')}, så jeg har ikke logget den igen. Var din en anden?`, [{ ...a, how: 'offer' }]) : undefined;
     }
   }
   return done(c, acts);
@@ -357,7 +358,7 @@ function settle(c: LocalContext, records: AnyRecord[], acts: Act[], said: string
 
 const YES = /^\s*(?:(?:ja|jo|jep|yes|yeah|yep|ok|okay|sure|klart|gerne|fint|correct|right|rigtigt|det er det|it is|that['’]s right|det er rigtigt|do it|gør det|go ahead|log it|log det|please|tak)(?![\p{L}])[\s,.!]*)+$/iu;
 const NO = /^\s*(?:no|nope|nej|niks)(?![\p{L}])[\s,.!]*(?:thanks|thank you|tak|ellers tak|don['’]t|lad være)?[\s.!]*$/iu;
-const OURS: Proposal['name'][] = ['log_water', 'log_weight', 'undo_last', 'move_session', 'move_planned', 'start_workout'];
+const OURS: Proposal['name'][] = ['log_water', 'log_weight', 'log_activity', 'undo_last', 'move_session', 'move_planned', 'start_workout'];
 /** "yes" or "no" to a change the phone itself put on a button (any button, when there is no key). */
 export function localYesNo(c: LocalContext, text: string): ModelReply | undefined {
   const offer = c.talk.pending.length === 1 ? c.talk.pending[0] : undefined;
