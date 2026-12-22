@@ -19,7 +19,7 @@ import { dayKeyAt, isDayKey, wallClock } from './time';
 import { deepEqual, newId } from './util';
 import { summarise, countKinds } from './backup';
 import { capped, nameList, nameRecord, partList } from './import-words';
-import { chosenHere, comparedTo, dayName, deletedBy, knownFrom, mergeOld, newestIn, noted, planned, sameContent, type Fields, type MergeContext, type SavedAt } from './mergeOld';
+import { comparedTo, dayName, deletedBy, knownFrom, mergeOld, newestIn, noted, planned, sameContent, settingsLog, type Fields, type MergeContext, type SavedAt } from './mergeOld';
 import { dayMoves } from './settings';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -522,6 +522,7 @@ function decide(stored: AnyRecord[], actions: Action[], m: Mapped, o: { revive: 
   const incoming = matched.map((r) => {
     if (r.kind !== 'plan') return r;
     const was = known.logged(r.id)?.rotation as Plan['rotation'] | undefined;
+    if (!r.rotation.order.length) return r;
     const since = was && was.pointer === r.rotation.pointer && deepEqual(was.order, r.rotation.order) ? was.since : m.saved.from;
     return since === undefined ? r : { ...r, rotation: { ...r.rotation, since } };
   });
@@ -566,7 +567,7 @@ function decide(stored: AnyRecord[], actions: Action[], m: Mapped, o: { revive: 
   const adding = new Set(added.map((r) => r.id));
 
   const names = new Map([...here, ...theirs]);
-  const c: MergeContext = { records: names, gone: (id) => byPerson(id) && !adding.has(id), chosen: chosenHere(actions), today: '', asOf: m.saved.from };
+  const c: MergeContext = { records: names, gone: (id) => byPerson(id) && !adding.has(id), chosen: settingsLog(actions).chosen, today: '', asOf: m.saved.from };
   // today, by the day start that counts once this is in
   const hour = (r: AnyRecord | undefined) => (r?.kind === 'settings' && !r.deleted ? r.dayStartHour : 0), mineNow = live('settings'), theirsNow = theirs.get('settings');
   const comes = mineNow && theirsNow && !addOnly && !m.doubt.has('settings') ? mergeOld(known.base(mineNow), mineNow, theirsNow, c).set.dayStartHour : undefined;
@@ -574,10 +575,10 @@ function decide(stored: AnyRecord[], actions: Action[], m: Mapped, o: { revive: 
   const untouched = (r: AnyRecord) => { const b = known.base(r); return !!b && sameContent(r.kind, b, r) && (r.kind !== 'memory' || b.validFrom === undefined || b.validFrom === r.validFrom); };
   const partsHere = new Map<string, AnyRecord[]>();
   for (const r of stored) if ((r.kind === 'slot' || r.kind === 'set') && !r.deleted) partsHere.set(r.sessionId, [...(partsHere.get(r.sessionId) ?? []), r]);
-  /** what may not come into a workout: another exercise over a set they did here, or a set under an exercise they deleted */
+  /** what may not come into a workout: another exercise over a set they did here, or a set under one they deleted, or one they corrected under another */
   const wrong = (r: AnyRecord, set: Fields) => (r.kind === 'slot' && 'exerciseId' in set && (partsHere.get(r.sessionId) ?? []).some((x) => x.kind === 'set' && x.slotId === r.id && !untouched(x)) ? 'exerciseId'
-    : r.kind === 'set' && typeof set.slotId === 'string' && !live(set.slotId) && !adding.has(set.slotId) ? 'slotId' : undefined);
-  const follow: Op[] = [];
+    : r.kind === 'set' && typeof set.slotId === 'string' && ((!live(set.slotId) && !adding.has(set.slotId)) || !untouched(r)) ? 'slotId' : undefined);
+  const follow = new Map<string, string>();
   for (const r of incoming) {
     if (adding.has(r.id)) continue;
     const mine = live(r.id);
@@ -595,7 +596,7 @@ function decide(stored: AnyRecord[], actions: Action[], m: Mapped, o: { revive: 
     const x = mergeOld(known.base(mine), mine, r, c), not = wrong(mine, x.set);
     if (not) { delete x.set[not]; x.clash = true; }
     // a set they added goes with its workout to another day
-    if (mine.kind === 'session' && typeof x.set.day === 'string') for (const p of partsHere.get(mine.id) ?? []) if (p.day === mine.day && !inFile(p.id)) follow.push({ op: 'update', id: p.id, set: { day: x.set.day } });
+    if (mine.kind === 'session' && typeof x.set.day === 'string') for (const p of partsHere.get(mine.id) ?? []) if (p.day === mine.day && !inFile(p.id)) follow.set(p.id, x.set.day);
     const wrote = Object.keys(x.set).length > 0;
     if (wrote) { updates.push({ r: mine, set: x.set }); if (single(r)) took.push(...x.took); else { changed.push(mine); if (x.took.length) details.set(mine.id, x.took[0]); } } else already++;
     if (x.clash) { if (x.kept.length) kept.push(...x.kept.map((t) => (single(r) ? t : `${nameRecord(mine, names)}: ${t}`))); else clashed.push(mine); }
@@ -639,9 +640,9 @@ function decide(stored: AnyRecord[], actions: Action[], m: Mapped, o: { revive: 
 
   // a new day start moves tonight's own records with it, the same way changing it by hand does (settings.ts); what is in the
   // file already has its day from old Aven
-  const from = hour(mineNow), to = hour(now.get('settings')), following = new Set(follow.map((x) => (x as { id: string }).id));
-  const night = from === to ? [] : dayMoves([...now.values()].filter((r) => !removed.has(r.id)), { now: o.now, tz: o.tz, from, to, stay: (id) => inFile(id) || following.has(id) });
-  const moves = [...follow, ...night], moved = night.flatMap((x) => { const r = x.op === 'update' ? here.get(x.id) : undefined; return r?.day ? [r] : []; });
+  const from = hour(mineNow), to = hour(now.get('settings')), along = [...follow].filter(([id]) => !removed.has(id)).map(([id, day]): Op => ({ op: 'update', id, set: { day } }));
+  const night = from === to ? [] : dayMoves([...now.values()].filter((r) => !removed.has(r.id)), { now: o.now, tz: o.tz, from, to, stay: (id) => inFile(id) || follow.has(id) });
+  const moves = [...along, ...night], moved = night.flatMap((x) => { const r = x.op === 'update' ? here.get(x.id) : undefined; return r?.day ? [r] : []; });
 
   const has = (kind: Kind, l: AnyRecord[]) => l.some((r) => r.kind === kind);
   // a set or an exercise of a workout that is here already, or that stays, is said as that

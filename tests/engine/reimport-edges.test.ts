@@ -3,6 +3,7 @@
  * without a date, half-read files, Undo in the middle, backups carried between phones. Most were found by the outside
  * review of 22 Dec. Made-up data only (Jonas).
  */
+import fc from 'fast-check';
 import { afterEach, describe, expect, it } from 'vitest';
 import { exportBackup, parseBackup, previewRestore, restore } from '../../src/engine/backup';
 import { undoBringIn } from '../../src/engine/backupFile';
@@ -773,5 +774,256 @@ describe('the second outside review', () => {
     const more = await bring(e, old((d) => { session(d).exercises[0].sets.pop(); session(d).exercises.push({ id: 'x3', exerciseId: 'dips', sets: [] }); }), DAY3);
     expect(more.said).toMatch(/New: 1 exercise in Push \(30 Oct\)/);
     expect(more.r.action!.label).not.toMatch(/nothing new/);
+  });
+});
+
+describe('two phones side by side (the third outside review)', () => {
+  const SES = 'old:session:ses1', BENCH = 'old:slot:ses1:x1';
+  const mySet = (more: Any = {}) => ({ id: 'mine', kind: 'set', sessionId: SES, slotId: BENCH, order: 9, type: 'working', done: { kg: 85, reps: 5, at: 1 }, day: '2026-10-30', ...more });
+  /** two phones that both brought in the same old Aven file */
+  async function pair(d: Any = old()) {
+    const a = await eng(), b = await eng();
+    await bring(a.e, d); await bring(b.e, d);
+    const tick = (ms = 60_000) => { a.c.tick(ms); b.c.tick(ms); };
+    tick();
+    return { a: a.e, b: b.e, tick, merge: async () => { tick(); const f = await asFile(a.e), p = previewRestore(b.e, f, await b.e.allActions()); return { p, r: await restore(b.e, f, 'merge') }; } };
+  }
+  const wipe = (e: Engine) => e.commit({ type: 'x', label: 'x', ops: e.allRecords().filter((r) => r.id === SES || ((r.kind === 'slot' || r.kind === 'set') && r.sessionId === SES)).map((r) => ({ op: 'delete', id: r.id })) });
+  const live = (e: Engine) => e.allRecords().filter((r) => !r.deleted && (r.id === SES || ((r.kind === 'slot' || r.kind === 'set') && r.sessionId === SES))).length;
+
+  it('changing his name on one phone doesn\'t date the targets there', async () => {
+    const { a, b, tick, merge } = await pair();
+    await changeSetting(b, 'kcal', 2800); tick();
+    await changeSetting(a, 'name', 'J');
+    await merge();
+    expect(settings(b)).toMatchObject({ name: 'J', targets: { kcal: 2800 } });
+  });
+
+  it('a target cleared in old Aven is cleared on the other phone too', async () => {
+    const { a, b, merge } = await pair();
+    await bring(a, old((d) => { delete d.settings.goals.protein; }), DAY2);
+    expect(settings(a).targets.protein).toBeUndefined();
+    await merge();
+    expect(settings(b).targets.protein).toBeUndefined();
+  });
+
+  it('a value he had taken back and forth before counts from the change that stands', async () => {
+    const { a, b, tick, merge } = await pair();
+    await changeSetting(b, 'kcal', 2800); tick();
+    const x = await changeSetting(a, 'kcal', 2500); tick();
+    if (x.ok) await a.undo(x.actionId);
+    await merge();
+    expect(settings(b).targets.kcal).toBe(2800);
+  });
+
+  it('a target he cleared here stays clear when old Aven, known only from the other phone, still has it', async () => {
+    const a = await eng(), b = await eng();
+    await bring(a.e, old());
+    b.c.tick(60_000); await changeSetting(b.e, 'protein', 160); await changeSetting(b.e, 'protein', null);
+    await restore(b.e, await asFile(a.e), 'merge');
+    expect(settings(b.e).targets.protein).toBeUndefined();
+    await bring(b.e, old(), DAY2);
+    expect(settings(b.e).targets.protein).toBeUndefined();
+  });
+
+  it('settings an Undo of a restore had to leave are still the ones he picked', async () => {
+    const a = await eng(), b = await eng();
+    await changeSetting(a.e, 'weightUnit', 'lb');
+    const early = await asFile(a.e);
+    a.c.tick(60_000); await changeSetting(a.e, 'weightUnit', 'kg'); await a.e.commit({ type: 'x', label: 'x', ops: [water('w', 1)] });
+    b.c.tick(120_000);
+    const { action } = await restore(b.e, await asFile(a.e), 'merge');
+    b.c.tick(1000); await changeSetting(b.e, 'name', 'J');
+    await undoBringIn(b.e, action!.id);
+    expect(b.e.all('water')).toHaveLength(0);
+    await restore(b.e, early, 'merge');
+    expect(settings(b.e).units.weight).toBe('kg');
+  });
+
+  it('a routine deleted on the other phone stays while this phone\'s week has it', async () => {
+    const free = (d: Any) => { d.schedule.weekly = { 0: null, 1: null, 2: null, 3: null, 4: null, 5: null, 6: null }; };
+    const { a, b, tick, merge } = await pair(old(free));
+    await drop(a, 'old:routine:r1'); tick();
+    await edit(b, 'plan', { weekly: { ...plan(b).weekly, 1: 'old:routine:r1' } });
+    const { p } = await merge();
+    expect(push(b).deleted).toBeUndefined();
+    expect(p.settings.kept.join()).toMatch(/Push/);
+  });
+
+  it('a workout deleted there and changed here stays whole', async () => {
+    const { a, b, tick, merge } = await pair();
+    const all = live(b);
+    await wipe(a); tick();
+    await edit(b, SES, { note: 'good one' });
+    await merge();
+    expect(live(b)).toBe(all);
+  });
+
+  it('a set added there doesn\'t come in under a workout he deleted here', async () => {
+    const { a, b, merge } = await pair();
+    await wipe(b);
+    await make(a, mySet());
+    const { p } = await merge();
+    expect(live(b)).toBe(0);
+    expect(p.settings.kept.join()).toMatch(/Push \(30 Oct\)/);
+  });
+
+  it('a set he corrected here isn\'t credited to another exercise', async () => {
+    const { b } = await pair();
+    await edit(b, 'old:set:ses1:s2', { done: { kg: 85, reps: 6, at: 1 } });
+    const { said } = await bring(b, old((d) => { const [x, y] = d.sessions[0].exercises; y.sets.push(x.sets.splice(1, 1)[0]); }), DAY2);
+    expect(b.get<'set'>('old:set:ses1:s2')).toMatchObject({ slotId: BENCH, done: { kg: 85 } });
+    expect(said).toMatch(/Kept yours: .*Push/);
+  });
+
+  it('nor by a backup from a phone where the exercise was swapped', async () => {
+    const { a, b, tick, merge } = await pair();
+    await make(b, mySet()); tick();
+    await bring(a, old((d) => { d.sessions[0].exercises[0].exerciseId = 'dips'; }), DAY2);
+    await merge();
+    expect(b.get<'slot'>(BENCH)!.exerciseId).toBe('bench-press');
+  });
+
+  it('a set that comes over brings the exercise it was done under, unless sets of his stand under another here', async () => {
+    const swap = (d: Any) => { d.sessions[0].exercises[0].exerciseId = 'dips'; };
+    const { a, b, merge } = await pair();
+    await bring(b, old(swap), DAY2);
+    await make(a, mySet());
+    await merge();
+    expect([b.get<'slot'>(BENCH)!.exerciseId, b.all('set').some((x) => x.id === 'mine')]).toEqual(['bench-press', true]);
+    const two = await pair();
+    await bring(two.b, old(swap), DAY2);
+    await make(two.b, mySet({ id: 'dip' })); await make(two.a, mySet());
+    const { p } = await two.merge();
+    expect([two.b.get<'slot'>(BENCH)!.exerciseId, two.b.all('set').some((x) => x.id === 'mine')]).toEqual(['dips', false]);
+    expect(p.settings.kept.join()).toMatch(/Push \(30 Oct\).*stays out/);
+  });
+
+  it('an Undo doesn\'t bring an exercise back into a workout he deleted since', async () => {
+    const { b } = await pair();
+    const { r } = await bring(b, old((d) => { d.sessions[0].exercises.pop(); }), DAY2);
+    await wipe(b);
+    await undoBringIn(b, r.action!.id);
+    expect(live(b)).toBe(0);
+  });
+
+  it('a glass brought back before 22 December and changed since isn\'t hidden by that Undo', async () => {
+    const { e, c } = await eng();
+    await e.commit({ type: 'x', label: 'x', ops: [water('w', 300)] });
+    await drop(e, 'w');
+    const back = await e.commit({ type: 'import.oldAven', label: 'x', source: 'import', ops: [{ op: 'update', id: 'w', set: { deleted: null } }] });
+    const { action } = back, only = { ...action!, changes: [{ ...action!.changes[0], before: { deleted: action!.changes[0].before!.deleted }, after: { deleted: null } }] };
+    await e['db'].tx(['actions'], 'readwrite', (t: Any) => t.put('actions', only));
+    c.tick(1000);
+    await edit(e, 'w', { ml: 750 });
+    await e.undo(action!.id, { skipConflicts: true });
+    expect(e.all('water').map((w) => w.ml)).toEqual([750]);
+  });
+
+  it('a routine whose first import isn\'t in the log is left as it is, without a crash', async () => {
+    const { e, c } = await eng();
+    const first = await bring(e, old());
+    await e.undo(first.r.action!.id);
+    const again = await bring(e, old());
+    await e['db'].tx(['actions'], 'readwrite', async (t: Any) => {
+      await t.delete('actions', first.r.action!.id);
+      await t.put('actions', { ...again.r.action!, changes: again.r.action!.changes.map((ch) => ({ ...ch, before: { deleted: ch.before!.deleted }, after: { deleted: null } })) });
+    });
+    await edit(e, 'old:routine:r1', { name: 'My push' });
+    c.tick(86_400_000);
+    await bring(e, old((d) => { d.routines[0].items[0].workingSets = 5; }), new Date(c.now()).toISOString());
+    expect(push(e).name).toBe('My push');
+  });
+
+  it('a phone that never had a rotation takes the first one from old Aven', async () => {
+    const { e } = await eng();
+    await make(e, WEEK);
+    await bring(e, old());
+    await bring(e, old((d) => { d.schedule.mode = 'rotation'; d.schedule.rotation = { order: ['r1'], pointer: 0, perWeek: 3 }; }), DAY2);
+    expect(plan(e)).toMatchObject({ mode: 'rotation', rotation: { order: ['old:routine:r1'] } });
+  });
+
+  it('an empty week that came from old Aven is still an empty week', async () => {
+    const a = await eng(), b = await eng();
+    await make(b.e, { ...WEEK, weekly: { ...WEEK.weekly, 1: 'r' } });
+    a.c.tick(60_000);
+    await bring(a.e, old((d) => { d.schedule = { ...d.schedule, weekly: WEEK.weekly, activities: {} }; }));
+    await restore(b.e, await asFile(a.e), 'merge');
+    expect(plan(b.e).weekly[1]).toBe('r');
+  });
+
+  it('a set he added goes along when the workout changes day, by a restore; an Undo leaves the two together', async () => {
+    const other = (d: Any) => { d.sessions[0].date = '2026-10-29'; };
+    const { a, b, tick, merge } = await pair();
+    await make(b, mySet()); tick();
+    await bring(a, old(other), DAY2);
+    const { p, r } = await merge();
+    expect([b.get(SES)!.day, b.get('mine')!.day]).toEqual(['2026-10-29', '2026-10-29']);
+    expect(p.newHere + p.newerInFile).toBe(r.action!.changes.length);
+    const { e, c } = await eng();
+    await bring(e, old());
+    const later = await bring(e, old(other), DAY2);
+    c.tick(1000);
+    await make(e, mySet({ day: '2026-10-29' }));
+    await undoBringIn(e, later.r.action!.id);
+    expect(e.get(SES)!.day).toBe(e.get('mine')!.day);
+  });
+
+  it('the preview counts each thing once', async () => {
+    const { b } = await pair();
+    const { plan: shown, r } = await bring(b, old((d) => { d.sessions[0].date = '2026-10-29'; d.sessions[0].exercises[0].sets.pop(); }), DAY2);
+    expect(shown.writes).toBe(r.action!.changes.length);
+  });
+
+  it('a backup that says the same with a later date is the same, not newer', async () => {
+    const { a, b, tick, merge } = await pair();
+    await edit(a, 'old:water:w1', { ml: 600 }); tick(); await edit(a, 'old:water:w1', { ml: 500 });
+    const { p, r } = await merge();
+    expect([p.newerInFile, r.status]).toEqual([0, 'noop']);
+    expect(b.all('water')).toHaveLength(1);
+  });
+
+  it('at random: whatever both phones and old Aven did, nothing hangs loose, the preview is right, and twice is once', { timeout: 60_000 }, async () => {
+    const X2 = 'old:slot:ses1:x2', SETS = ['old:set:ses1:s1', 'old:set:ses1:s2', 'old:set:ses1:s4'], R = 'old:routine:r1';
+    const there: ((d: Any) => void)[] = [
+      (d) => { if (d.sessions[0]) d.sessions[0].date = '2026-10-29'; }, (d) => { if (d.sessions[0]?.exercises[0]) d.sessions[0].exercises[0].exerciseId = 'dips'; }, (d) => { d.sessions[0]?.exercises.pop(); }, (d) => { d.sessions = []; },
+      (d) => { const [x, y] = d.sessions[0]?.exercises ?? []; if (x?.sets[1] && y) y.sets.push(x.sets.splice(1, 1)[0]); }, (d) => { d.routines = []; d.schedule.weekly[1] = d.schedule.weekly[3] = null; },
+      (d) => { d.settings.goals.kcal = 2000; }, (d) => { delete d.settings.goals.protein; }, (d) => { d.schedule.weekly[1] = null; }, (d) => { d.exercises = []; },
+    ];
+    let n = 0;
+    const here: ((e: Engine) => Promise<unknown>)[] = [
+      (e) => make(e, mySet({ id: `m${n++}` })), (e) => make(e, mySet({ id: `m${n++}`, slotId: X2 })), wipe, (e) => drop(e, R),
+      ...SETS.map((id) => (e: Engine) => edit(e, id, { done: { kg: 91, reps: 3, at: 1 } })), (e) => edit(e, SES, { note: `n${n++}` }), (e) => e.commit({ type: 'x', label: 'x', ops: e.allRecords().filter((r) => !r.deleted && (r.id === X2 || (r.kind === 'set' && r.slotId === X2))).map((r) => ({ op: 'delete', id: r.id })) }),
+      (e) => edit(e, 'plan', { weekly: { ...plan(e).weekly, 5: R } }), (e) => changeSetting(e, 'kcal', 2700 + n++), (e) => changeSetting(e, 'protein', null), (e) => edit(e, SES, { day: '2026-10-28' }),
+    ];
+    const step = fc.record({ on: fc.constantFrom('a' as const, 'b' as const), do: fc.constantFrom('here', 'here', 'there', 'import', 'merge', 'undo'), i: fc.nat(99) });
+    await fc.assert(fc.asyncProperty(fc.array(step, { minLength: 3, maxLength: 14 }), async (steps) => {
+      n = 0;
+      const a = await eng(), b = await eng(), at = { a, b }, d = old(), last: Record<string, string | undefined> = {};
+      const stamp = () => new Date(a.c.now()).toISOString();
+      await bring(a.e, d); await bring(b.e, d);
+      const sound = (e: Engine) => {
+        const rs = new Map(e.allRecords().filter((r) => !r.deleted).map((r) => [r.id, r]));
+        for (const r of rs.values()) if (r.kind === 'set' || r.kind === 'slot') { expect(rs.has(r.sessionId), `${r.id} has its workout`).toBe(true); if (r.kind === 'set') { expect(rs.has(r.slotId), `${r.id} has its exercise`).toBe(true); if (/^m/.test(r.id)) expect((rs.get(r.slotId) as Any).exerciseId, `${r.id} is still the same exercise`).toBe((r as Any).slotId === X2 ? 'old:exercise:custom-1' : 'bench-press'); } }
+      };
+      for (const s of steps) {
+        a.c.tick(60_000); b.c.tick(60_000);
+        const me = at[s.on], other = at[s.on === 'a' ? 'b' : 'a'];
+        if (s.do === 'there') there[s.i % there.length](d);
+        // his own taps only happen on what is there, with its parents
+        else if (s.do === 'here') {
+          const act = here[s.i % here.length], slot = s.i % here.length === 1 ? X2 : BENCH, up = (id: string) => { const r = me.e.get(id); return !!r && !r.deleted; };
+          if (s.i % here.length < 2 && (!up(SES) || !up(slot) || (me.e.get<'slot'>(slot) as Any).exerciseId === 'dips')) continue;
+          await act(me.e);
+        } else if (s.do === 'import') { const { plan: p, r } = await bring(me.e, structuredClone(d), stamp()); expect(p.ok && p.writes).toBe(r.action?.changes.length ?? 0); last[s.on] = r.action?.id ?? last[s.on]; }
+        else if (s.do === 'merge') {
+          const f = await asFile(other.e), p = previewRestore(me.e, f, await me.e.allActions()), r = await restore(me.e, f, 'merge');
+          expect(p.newHere + p.newerInFile).toBe(r.action?.changes.length ?? 0);
+          expect((await restore(me.e, f, 'merge')).status).toBe('noop');
+          last[s.on] = r.action?.id ?? last[s.on];
+        } else if (last[s.on]) { await undoBringIn(me.e, last[s.on]!); last[s.on] = undefined; }
+        sound(me.e);
+      }
+    }), { numRuns: 40 });
   });
 });
