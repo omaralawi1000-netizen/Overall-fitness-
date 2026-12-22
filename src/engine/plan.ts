@@ -74,7 +74,7 @@ function validCheckIn(v: unknown): boolean {
 function validPlanDetails(o: Record<string, unknown>): boolean {
   const list = (v: unknown, valid: (x: Record<string, unknown>) => boolean) => v === undefined || (Array.isArray(v) && v.every((x) => dictionary(x) && valid(x)));
   const times = (v: unknown) => v === undefined || (dictionary(v) && Object.values(v).every((x) => dictionary(x) && Object.values(x).every(isClock)));
-  return (o.notTrained === undefined || (Array.isArray(o.notTrained) && o.notTrained.every(isDayKey))) &&
+  return (o.notTrained === undefined || (Array.isArray(o.notTrained) && o.notTrained.every(isDayKey))) && (o.apart === undefined || strings(o.apart)) &&
     list(o.extras, (x) => string(x.id) && isDayKey(x.date) && (string(x.routineId) !== string(x.activity)) && optional(x, ['time'], isClock) && optional(x, ['originDate'], isDayKey)) &&
     list(o.pauses, (x) => string(x.id) && isDayKey(x.from) && optional(x, ['to'], isDayKey) && optional(x, ['reason'], string)) &&
     list(o.sportOff, (x) => isDayKey(x.date) && string(x.type)) &&

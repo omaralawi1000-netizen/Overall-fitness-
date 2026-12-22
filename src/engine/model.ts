@@ -160,6 +160,8 @@ export interface Plan extends Envelope {
   pauses?: Pause[];
   /** days they said they didn't train: answered, where a day with nothing logged is only unknown */
   notTrained?: string[];
+  /** workouts and sports done before something else was planned for that same day: they don't settle it */
+  apart?: string[];
   /** oldest first */
   earlier?: EarlierWeek[];
 }
