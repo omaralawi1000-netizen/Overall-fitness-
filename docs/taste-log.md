@@ -69,6 +69,33 @@ Asked whether design threads should keep using it, Omar said: "No, delete that."
 
 ## Entries
 
+### 23 Dec 2026, morning · Food: verdict on the fourth round
+Omar's words, 05:43, with a picture of the scrolled page: "Remember, I want everything to be seamless and connected, like animations and beautiful. ... I see your biggest problem right now is that when it settles, it has a different, screen than or thing. That's your biggest problem. But also, when I scroll down, should it be the full screen there instead of the half screen, or it stops at the. ... Many things needs to be so much better, like seamless. Much better animations. It's a good start, but it needs so much polish, like very much."
+- 05:51, with a picture of the bars: "And here there's too much blur. I meant only like at the whole bottom, like gradient blur, like gradient at the whole bottom, like also under the navigation bar."
+- **Reading:** a movement that ends on another picture than the one it stops at ruins the movement, however good the middle is. A page that is scrolled has to fill the screen. Blur belongs at the very edge and grows towards it; behind the Add bar only the bar's own glass.
+- **Done after, sent 08:55, no answer yet:** every opening and closing stops on exactly the picture it ends with (measured frame by frame in a browser, 0.0 to .01); the panel goes to the top of the screen in the same scroll; a soft fade in the lowest 88 px only; photo, barcode and logging as one movement. Claude: 9, never felt on a phone, no GPT check (the OpenAI billing is off). `docs/food-screen.md`.
+
+### 23 Dec 2026, 02:08 · Food: the layout and the next-meal card get a yes
+Asked "Is this the Food we go with?" with a picture of the page and one card for the next meal: "Yes, this is actually good. If you don't think it needs any more work, of course. But does it look good to you? What do you think? Give me some suggestions. Maybe it could be better. About maybe the bowls or the things, anything."
+- 02:03, on the edges of all screens: "at the whole bottom it needs a little. I don't know if it's a soft gradient, the same color at the whole bottom, or it's a gradient blur ... I think it's a gradient blur. Where the clock is, and my battery and the status icons and the Wi-Fi. ... They should not be blurred there. I think looks better if it's just not there. But like, we'll just test it out."
+- 01:27, on the usual dinner: "What about if I want to log my own dinner? Is it like based on the time of day it logs? Which meal does it log? ... how should it look if it has to be beautiful and still user friendly and not cluttered and very good and organized?"
+- 01:19, on two arrangements of the meals: "We have something better, but what do you think yourself? That's a mix, or maybe something better in mind."
+- **Reading:** the arrangement is settled, no more versions of it. It is not a yes to building it in the app. Nothing goes behind the clock, as a trial.
+- **Done after:** "Eaten today" as a row of tiles and one card for the next meal, chosen by the hour, changed with one tap; bowls drawn as one set, a bigger one on the next meal.
+
+### 23 Dec 2026, 01:04 to 01:11 · Food: verdict on the third round
+Omar's words, 01:04: "There's live blur on top of the add food bar. It shouldn't be like that. It's only at the bottom. ... And also the top one um, doesn't really look that good. You can see the strip."
+- 01:10, on opened widgets: "they also need a little more polish and everything like that when they settle and expand". On the buttons at the top: "Do you think they should have its individual buttons up top, like the profile calendar?" On the camera: "I can see it's not, connecting to the icon. Maybe we can make it like a pop up instead. ... It's not a full screen. It's just when I take picture, it's just a pop up in the app. The same with the QR code." On the profile: "can it be more seamless?"
+- 01:10, on the meals: "breakfast, lunch, snacks. Can it look better overall?"
+- 01:11: "Remember to always take a look at it, see if it makes sense, if it looks good".
+- **Reading:** a small job gets a small window that comes out of its own button. A strip you can see is a fault, whatever is in it.
+- **Done after, sent 05:37:** camera, barcode, voice, profile and calendar as pop-ups that grow out of their icon; separate round buttons; no strip at the top; the glass without lines, now shared by all screens (`aven2/shared-glass-2026-12-23/`).
+
+### 23 Dec 2026 · For every screen
+- 04:13: "make sure all the sections like the food, train, the also the workout, and also the home screen, and all of them can talk together so they know what each others are doing and can help each other". Each screen keeps one short file in the shared folder, `aven2/screens-now/`.
+- 04:29: "take a look at your work many times, see if it actually makes sense. That's what I'm meaning by logic." And: "it looks good."
+- 05:15: "Always try to see if you can improve something in the overall app. ... please don't hesitate to fix it without me saying anything."
+
 ### 23 Dec 2026, just after midnight · Food: verdict on the second round
 Omar's words, 00:07: "Yo, why is the navigation bar gray? And why is it blue under there? Under them. Under them. Should we have like a slight blur? Navigation blur? Like all the way at the bottom? Or should it just be softly shadow? You get what I mean when I say this? And also the animations need a lot of work."
 - **Reading:** glass that takes the colour out of what is behind it looks gray, not clear. A strip in one colour under floating bars looks like a mistake. Blur was their own first idea, shadow the second.
