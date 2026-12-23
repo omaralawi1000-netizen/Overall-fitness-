@@ -196,6 +196,8 @@ has passed its whole test yet; 2 and 10 are the closest.
   should use logic "instead of just being dumb". Food, sets, weight, sleep, wrestling, a change to the plan, several of them in one
   sentence, words the microphone got wrong; at one o'clock it's lunch. 1,000 sentences with the right answer decided first;
   the Coach is scored before and after, on half of them unseen.
+- **Since 23 Dec it understands him in his own words** (`docs/coach/IN-APP.md` "In his own words"): food, water, weight, sport, sets, sleep and
+  measurements, several at once, misheard words included, logged at once with Undo. 338 test sentences: 40% right before, 91% after.
 - **Better this time.** Say it wrong, say it right, and the log is right. "No, two" means what he just logged, and the answer
   shows what changed ("Dinner: 3 eggs → 2") with Undo. It asks only when it isn't clear which entry he means.
 - **Done when** the joined Coach scores at least as high in the exam as the live one, the wrong answers above come out right
