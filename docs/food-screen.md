@@ -3,6 +3,7 @@
 Started 22 Dec 2026, thread "Design the food section". **Picked by Omar on 22 Dec, 14:52: A, "Your day in order".** On 23 Dec, 02:08, Omar said yes to the layout with one card for the next meal ("Yes,
 this is actually good"), so there are no new versions of those two. The **moving version** is a private page to try on the phone (below), in its fifth round since 23 Dec, 08:55, no answer to that one yet.
 Nothing is in the app: that needs another yes. The logic it stands on is `docs/INVENTORY.md` (PR #196) and `src/food/` (PRs #154, #155). Omar's words in full: `docs/taste-log.md`.
+**Since 24 Dec, 00:40, the thread "Pick the best of Train and Food" owns this screen** and starts from the moving page as it is. To change that page: `aven2/food-kit-2026-12-24/`. What breaks if the panel becomes floating cards: `CARDS.md` in the same folder.
 
 ## What he asked for (22 Dec, his words)
 - "It has to be ... something you can understand ... a normal person can understand ... a little more normal, like other apps, but of course in a better way."
@@ -70,8 +71,9 @@ Glass, sizes, pop-ups, landing and scrolling are shared by all screens: `aven2/s
 - **On a short phone** (360 × 708) everything is a little tighter, so the next meal's buttons stand above the floating bars. Try every screen with floating bars at that size.
 - Not in it yet: typing to search, other days, just calories, eating out, my meals, notes, moving or copying a meal.
 - **Checked** in a browser without a phone: landing frame by frame at 412 × 892, 360 × 708 and in the desktop window; log, undo, skip, change of meal; swipes; less motion; all 13 places at 08, 12, 16 and 22. Claude: 9.
-- **The OnePlus has run the first two rounds** and found faults, among them bowls that turned too bright, Log standing still for 70 to 150 ms, and a sentence from the home over "Today". All fixed since. Rounds three to five have not been on a phone.
-- **Open:** how smooth it is and how it feels on a phone; an outside check (the OpenAI billing is off); a browser without scroll timelines.
+- **The OnePlus has run the first two rounds** and found faults, among them bowls that turned too bright, Log standing still for 70 to 150 ms, and a sentence from the home over "Today". All fixed since. Rounds three and four were never on a phone.
+- **Round five on the OnePlus** (23 Dec, about 16:45): it opens in 0.85 to 1.4 seconds without a flash. Still wrong: at the end of an opening Lunch steps 2 pixels, Add food 3 and Breakfast 1; openings run at 45 to 56 pictures a second; Water shows in a strip under "Add to breakfast" while a meal opens. The list: `aven2/oneplus-findings-2026-12-23.md`. Not fixed yet, handed to the new thread.
+- **Open:** how it feels in the hand; an outside check (the OpenAI billing is off); a browser without scroll timelines.
 
 ## Rules for the numbers
 - Every food is rounded to a whole number first, then added, so all the sums on a screen can be checked by hand.
