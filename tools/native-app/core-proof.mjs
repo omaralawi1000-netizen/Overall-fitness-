@@ -252,9 +252,9 @@ function stillTalking() {
     (!hasLiveUpdates() || (bar?.promoted && bar.text?.startsWith('Set 2') && bar.chronometer && !bar.countdown && bar.actions.includes('Done'))) && !/Aggregate_|ranker_group/.test(sh(`dumpsys notification --noredact | grep "pkg=${PKG} "`)),
     { live: hasLiveUpdates(), bar });
   sh('dumpsys battery unplug');
-  const idle = sh('dumpsys deviceidle force-idle');
+  const idle = sh('dumpsys deviceidle force-idle'); // Android itself refuses the deepest sleep while an alarm clock is near, which is why ours is one: this only asks
   const again = said('Still resting?', 160);
-  check('S1a', 'still talking: two minutes over, "Still resting?", louder, with the phone in deep sleep', again.sec !== null && again.sec >= 118 && again.sec <= 135 && again.n.channel === 'aven.rest-missed.alarm' && again.n.actions.join() === 'Done,+2 min', { ...again, idle });
+  check('S1a', 'still talking: two minutes over, "Still resting?", louder, with the phone asleep', again.sec !== null && again.sec >= 118 && again.sec <= 135 && again.n.channel === 'aven.rest-missed.alarm' && again.n.actions.join() === 'Done,+2 min', { ...again, idle });
   door('still', '1'); // the card is drawn once: its clock must stand still from the start to be read and tapped below
   const ask = said('Still training?', 340);
   check('S1a', 'still talking: five minutes over, "Still training?", and no alarm after it', ask.sec !== null && ask.sec >= 298 && ask.sec <= 315 && ask.n.actions.join() === 'Done,+2 min,Finish' && !door('armed', `${key}!1`).armed && !door('armed', `${key}!2`).armed, ask);
