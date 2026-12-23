@@ -8,6 +8,7 @@ import { GestureDetector, useLongPressGesture } from 'react-native-gesture-handl
 import { scheduleOnRN } from 'react-native-worklets';
 import { press } from '../../../motion/tokens';
 import { haptic } from '../../ui/haptics';
+import { useStopsPage } from '../../ui/scroll';
 import { F, M, R, useC, useStyles, type Pal } from './look';
 
 export function HoldButton({ text, onDone, onTap, ms = 650, tone = 'go', style, label, children }: {
@@ -18,7 +19,10 @@ export function HoldButton({ text, onDone, onTap, ms = 650, tone = 'go', style, 
   const p = useSharedValue(0);
   const sq = useSharedValue(1);
   const fired = useSharedValue(false);
-  const downY = useSharedValue(0);
+  const down = useSharedValue({ x: 0, y: 0 });
+  // this finger only stopped the page: nothing fills, nothing happens
+  const stopping = useSharedValue(false);
+  const stopsPage = useStopsPage();
   const done = () => { haptic.tap(); onDone(); };
   const start = () => haptic.select();
   const hold = useLongPressGesture({
@@ -27,7 +31,9 @@ export function HoldButton({ text, onDone, onTap, ms = 650, tone = 'go', style, 
     maxDistance: tone === 'stop' ? 8 : 40,
     onBegin: (e) => {
       'worklet';
-      downY.value = e.absoluteY;
+      down.value = { x: e.absoluteX, y: e.absoluteY };
+      stopping.value = stopsPage();
+      if (stopping.value) return;
       sq.value = press.scale;
       fired.value = false;
       p.value = withTiming(1, { duration: ms, easing: Easing.linear });
@@ -35,6 +41,7 @@ export function HoldButton({ text, onDone, onTap, ms = 650, tone = 'go', style, 
     },
     onActivate: () => {
       'worklet';
+      if (stopping.value) return;
       fired.value = true;
       // full while the screen changes; if nothing changed (the finish was refused) it empties again
       p.value = withSequence(withTiming(1, { duration: 0 }), withDelay(900, withSpring(0, M.quick)));
@@ -42,12 +49,13 @@ export function HoldButton({ text, onDone, onTap, ms = 650, tone = 'go', style, 
     },
     onFinalize: (e) => {
       'worklet';
+      if (stopping.value) return;
       sq.value = withTiming(1, { duration: press.releaseMs });
       // committed: the fill stays full while the screen changes; let go early: it springs back
       if (fired.value) return;
       p.value = withSpring(0, M.quick);
       // a finger that moved was dragging the sheet or the page, not tapping
-      if (onTap && Math.abs(e.absoluteY - downY.value) < 6) scheduleOnRN(onTap);
+      if (onTap && Math.hypot(e.absoluteX - down.value.x, e.absoluteY - down.value.y) < 6) scheduleOnRN(onTap);
     },
   });
   // quiet: glass at rest (the page's frosted card), and the green arrives only with the hold, filling under the finger
