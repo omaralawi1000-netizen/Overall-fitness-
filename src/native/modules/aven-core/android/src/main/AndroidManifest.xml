@@ -13,6 +13,8 @@
   <!-- the same on Android 12, which has only this one, given without asking -->
   <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" android:maxSdkVersion="32" />
   <uses-permission android:name="android.permission.WAKE_LOCK" />
+  <!-- Light: Android's guide asks for it, its first 16 doesn't check it yet -->
+  <uses-permission android:name="android.permission.TURN_SCREEN_ON" />
   <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
   <uses-permission android:name="android.permission.VIBRATE" />
   <!-- the home's evening sets the morning's alarm in the phone's own clock -->

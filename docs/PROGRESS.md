@@ -9,7 +9,9 @@
 - **Home led with last night's workout at 14:20:09 and lunch at 17:35.** One cause: the forgotten workout still counted as running. Home now shows the real day, with "Still open, 4 of 10 sets" and Open. Train shows the time up to his last set.
 - **Small:** an exercise the library doesn't know gets a capital letter; no second card "Pull, 4 of 10 sets" on the locked phone at "Rest over".
 - **Left as it is:** folded, "Still training?" shows only Done; a second button would cut the weight or the reps, and Finish is one unfold away. The screen that stayed dark once: no cause in Aven, watched at step 20.
-- Joined with it: Home `d2260f1`.
+- Joined with it: Home `d2260f1`, then `7b03ad4` (flights that don't stop). `36eda7f` passed everything on GitHub's phone (9, 23 and 29).
+- **In the build after it, a finished rest lights the locked screen** (`Light.kt`). The OnePlus stayed dark because its one setting for that, for every app, was off;
+  he forgets the next set, so Aven doesn't leave it to that setting. Not when covered or in Do Not Disturb. The coordinator's decision, easy to take out; test: step 20.
 
 ## Session: he keeps talking after the rest (23 Dec 2026; branch `claude/project-thread-57s5s3`, on `claude/project-thread-jh9bwa`)
 Omar: "I keep forgetting ... when the next set, I'm on my phone, I'm just talking for like 15 minutes straight." And: can the live bar be on the Samsung's Now Bar?

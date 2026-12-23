@@ -736,7 +736,7 @@ still, unplugged OnePlus). The rest-over sounds on the alarm volume, so a phone 
 |---|---|
 | The rules: TypeScript and Kotlin give the same answer | **Tested**: the hand-written cases and random runs (`core-traces.test.ts`, `RulesTest`); GitHub runs both |
 | The hand-over (`live.test.ts`) | **Tested**: 45 cases (two taps at once, a wiped core, a full phone, an update, a restart, an exercise swapped, the clock set) and 100 random workouts of taps on both sides, kills and restarts on every run, 9,000 once; no set lost, doubled or unticked by itself |
-| The Android side on a pretend Android (`CorePhoneTest`, Robolectric, 62 cases): `gradlew :aven-core:testDebugUnitTest` | **Tested** on the computer: two taps, kills, restart in a rest, the clock set, late alarms, forgotten workouts, notifications off |
+| The Android side on a pretend Android (`CorePhoneTest`, Robolectric, 68 cases): `gradlew :aven-core:testDebugUnitTest` | **Tested** on the computer: two taps, kills, restart in a rest, the clock set, late alarms, forgotten workouts, notifications off |
 | The app with it, built whole and run on an Android emulator | **Passed, 17 of 17** on Android 16 (22 Dec, `4d7e166`, run 51076817984): Done, +30 and Skip tapped on the locked phone with Aven killed, each set in history once. The workout part of "One ordinary Thursday", from the real screen, passed too (22 Dec, `3d8f892`, run 51139446433) |
 | Any real phone or watch: waking on time, sound, buzz, music, Samsung's and OnePlus's own rules | **Not tested** for this code. The pieces under it are proven on both phones (the evening slot), this wiring is not |
 
@@ -780,8 +780,11 @@ Sound and place:
 17. In Aven, screen on, through zero: the tone once, no banner. Another app open: a banner with the tone.
 18. Notifications off, one rest: a buzz only. Ringer on vibrate, then silent, then Do Not Disturb: as the table says.
 19. Music over headphones, then the speaker: it dips, the tone is heard, it comes back.
-20. Still on the table, unplugged, screen off, three rests of 3 min in a row: each within 1 s, and look whether the screen lights each time. Once on
-    23 Dec it stayed dark for a reminder. Nothing in Aven decides that, so note which card it was, and whether the phone lay face down or was covered.
+20. Still on the table, unplugged, screen off, three rests of 3 min in a row: each within 1 s, and the screen lights each time for about
+    6 s, with the phone's own "wake the screen for a notification" off (it was off on the OnePlus, so it stayed dark three times up to 23 Dec). Then once
+    in a pocket, once face down and once in Do Not Disturb: dark, with tone and buzz as before. `adb logcat -s AvenCore` says why, after "screen:". If it
+    says "asked for, but the phone kept it dark", turn on Settings → Special app access → Turn screen on for the test app and note it: Android's guide
+    asks for that switch, the first Android 16 doesn't check it ([PowerManager](https://developer.android.com/reference/android/os/PowerManager#ACQUIRE_CAUSES_WAKEUP)).
 
 Opening and looks (all changed after the round of 23 Dec):
 21. The live bar: switch it on for the test app first (below), start a rest, go to the phone's home screen.

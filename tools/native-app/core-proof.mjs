@@ -248,7 +248,8 @@ function stillTalking() {
   const over = said('Rest over', 30);
   sleep(2000); // the workout's own card is redrawn right after the alert
   const bar = notification();
-  check('S1a', 'still talking: "Rest over" on the locked phone, Aven gone', over.sec !== null && !procs().app, { ...over, ticket });
+  check('S1a', 'still talking: "Rest over" on the locked phone, Aven gone', over.sec !== null && !procs().app,
+    { ...over, ticket, screen: adb('logcat', '-d', '-s', 'AvenCore').split('\n').filter((l) => l.includes('screen: ')).at(-1) ?? null }); // does it light: what the phone said
   check('S1a', 'still talking: the workout stays in the live bar beside it, counting how long he is over, and the two are not folded together',
     (!hasLiveUpdates() || (bar?.promoted && bar.text?.startsWith('Set 2') && bar.chronometer && !bar.countdown && bar.actions.includes('Done'))) && !/Aggregate_|ranker_group/.test(sh(`dumpsys notification --noredact | grep "pkg=${PKG} "`)),
     { live: hasLiveUpdates(), bar });

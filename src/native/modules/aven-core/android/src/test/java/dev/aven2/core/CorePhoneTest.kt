@@ -9,6 +9,8 @@ import android.app.Notification
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Intent
+import android.hardware.Sensor
+import android.hardware.SensorManager
 import android.media.AudioAttributes
 import android.media.AudioManager
 import android.os.Looper
@@ -36,7 +38,9 @@ import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import org.robolectric.shadows.ShadowAlarmManager
+import org.robolectric.shadows.SensorEventBuilder
 import org.robolectric.shadows.ShadowPowerManager
+import org.robolectric.shadows.ShadowSensor
 import org.robolectric.shadows.ShadowSystemClock
 import java.time.Duration
 
@@ -135,6 +139,29 @@ class CorePhoneTest {
     inAven(false)
     Surfaces.live = { false }
   }
+
+  // ── a finished rest lights the locked screen ──
+
+  /** Lie there with something this far from the sensor when the rest runs out; the screen lights or it doesn't. */
+  private fun litWith(cm: Float?, during: () -> Unit = {}): Boolean {
+    val sensors = shadowOf(app.getSystemService(SensorManager::class.java))
+    val near = ShadowSensor.newInstance(Sensor.TYPE_PROXIMITY).also { shadowOf(it).setMaximumRange(5.0003f); sensors.addSensor(it) }
+    adopt(); service(); tap(shown()!!, "Done")
+    ShadowPowerManager.clearWakeLocks()
+    inAven(false)
+    alarm()
+    if (cm != null) sensors.sendSensorEventToListeners(SensorEventBuilder.newBuilder().setSensor(near).setValues(floatArrayOf(cm)).build())
+    during()
+    shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(Light.LOOK_MS))
+    assertTrue("the sensor is left alone afterwards", sensors.listeners.isEmpty())
+    return ShadowPowerManager.getLatestWakeLock()?.let { shadowOf(it).tag == "aven:rest-over" } ?: false
+  }
+  @Test fun `rest over on the table lights the locked screen`() = assertTrue(litWith(5f))
+  @Test fun `rest over in a pocket or face down leaves it dark`() = assertFalse(litWith(0f))
+  @Test fun `a sensor that says nothing leaves it dark`() = assertFalse(litWith(null))
+  @Test fun `answered at once, the screen isn't lit for nothing`() = assertFalse(litWith(5f) { tap(alert()!!, "Done") })
+  @Test fun `do not disturb leaves it dark`() { notifications.setInterruptionFilter(NotificationManager.INTERRUPTION_FILTER_PRIORITY); assertFalse(litWith(5f)) }
+  @Test fun `when the phone lights it itself, nothing is added`() = assertFalse(litWith(5f) { shadowOf(app.getSystemService(PowerManager::class.java)).turnScreenOn(true) })
 
   // ── Done, +30 and Skip on the lock screen ──
 

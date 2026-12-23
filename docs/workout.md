@@ -86,7 +86,7 @@ Who saves what, and why a set can't be lost or counted twice: `docs/contracts.md
 | +30, Skip | The rest gets longer, or ends. The old alarm goes, nothing rings twice |
 | Anything changed in Aven (tick, untick, −15, swap, add, delete, move, pause, Undo, finish) | The lock screen follows at once. A button drawn before the change does nothing any more |
 | The same set done in Aven and on the lock screen | One set. What was typed in Aven stays |
-| Rest over, phone locked or another app open | "Rest over" with the next set and a Done, a tone and a long buzz. It stays until the workout moves on or he is back in Aven. What follows when he does nothing: "Still talking" below |
+| Rest over, phone locked or another app open | "Rest over" with the next set and a Done, a tone and a long buzz, and the locked screen lights for about 6 s (since 23 Dec; the two reminders too). It stays dark when the phone is covered (pocket, face down) and in Do Not Disturb. The card stays until the workout moves on or he is back in Aven. What follows when he does nothing: "Still talking" below |
 | Rest over with Aven open in front of him | The tone only; the screen already says Go and taps his finger |
 | Aven swiped away, or its memory taken by Android, in the middle of a set | Everything keeps working: the workout lives in the phone's own process |
 | That process killed too | Android starts it again, or the alarm does; what was saved is all still there. The button's line, the state and the answer are saved in one step |

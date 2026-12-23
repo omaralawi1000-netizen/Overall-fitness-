@@ -25,7 +25,7 @@ import org.json.JSONObject
  *
  * In Aven with the screen on, the workout already shows "Go" and taps the finger, so there is only the tone. Anywhere
  * else (locked, another app, Aven closed) it is a notification: the tone on the alarm volume, so it is heard with the
- * phone on vibrate and over music, which dips for it, plus a buzz.
+ * phone on vibrate and over music, which dips for it, plus a buzz, and the screen lights (Light).
  */
 object Ring {
   private fun manager(context: Context) = context.getSystemService(NotificationManager::class.java)
@@ -53,6 +53,7 @@ object Ring {
       manager(context).notify(Surfaces.WORKOUT, Surfaces.build(context, state)) // steps behind first, or Android folds the two together
     }
     manager(context).notify(Surfaces.ALERT, Surfaces.alert(context, state, step))
+    if (allowed) Light.up(context)
     val silent = context.getSystemService(AudioManager::class.java).ringerMode == AudioManager.RINGER_MODE_SILENT
     // the two cases where Android leaves out a notification's buzz
     if (!allowed || silent) buzz(context, buzz)
