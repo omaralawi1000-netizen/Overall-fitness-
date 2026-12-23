@@ -75,7 +75,16 @@ Asked whether design threads should keep using it, Omar said: "No, delete that."
 
 ## Entries
 
-### 23 Dec 2026, 01:06: the same set, in Train's sunny gym (still pictures): NO VERDICT YET
+### 23 Dec 2026, 01:40: one room for every exercise, flat numbers (still pictures): NO VERDICT YET
+**His words on the picture below (01:13): "I don't really know. You think we should have the place with it? What about the machines and everything like that? ... You have to think of that. And also, the numbers, they don't really look that good. We also have to think user experience, but they also have to look very good. Don't forget about that and have the seamless animations and the best animations you can have."** (01:31, about the whole app): "Can you also try to note that we have to try to make the app a little consistent? Is that important?"
+- Pictures: `aven2/workout-floor-2026-12-22/eye-view-2026-12-22/9-every-exercise.jpg` (barbell, machine, dead hang), `10-time-in-the-room.jpg` (the break, hanging), `11-six-things.jpg`, `12-beside-home-and-train.jpg`.
+- Claude's answer: keep the place. One room and one camera, the same window as Train; only the thing in the middle changes. Six things cover the exercises: barbell, dumbbells, kettlebell, pull-up bar, mat, and one weight stack for all machines and cables, with the pin at your weight.
+- The solid 3D numbers are gone. What you set (weight, reps, goal seconds) stands flat and dark on the sheet in Home's digits, always in the same spot, minus and plus under it. Time that runs stands big and white in the room, like the number on Home and the word on Train.
+- In the break the Log button splits into minus 15 s, Skip rest, plus 15 s. Glass, bars and buttons sit in one small file so the shared ones from Food can replace them.
+- Plan for the swap, not drawn: the room stands still, the bar rolls out, the machine glides in, the numbers count over.
+- Claude 9. GPT Astra, blind in both orders, would ship this one both times (beauty 9 against 8, reading weight and reps 10 against 8), but gave the old one more wow (9 to 10 against 8). Weakest: the city behind the time in the break is busy. Only daytime, never on a phone; plate-loaded machines have no drawing of their own.
+
+### 23 Dec 2026, 01:06: the same set, in Train's sunny gym (still pictures): "THE NUMBERS, THEY DON'T REALLY LOOK THAT GOOD"
 **His words on the picture below (00:48): "Ask it if anything else can be polished so it looks much better."**
 - Pictures: `aven2/workout-floor-2026-12-22/eye-view-2026-12-22/7-in-the-gym.jpg` (your set, the break, swipe up) and `8-before-and-now.jpg`. Same layout and buttons as the one below; the scene is new.
 - You look down the platform to the window with the city, so the top half has a job and the workout is the same room as Train. 65 and 8 are solid, dark blue, in the sun with real shadows. In the break the sun leaves the floor in front and the time stands there in white. Lighter lower part, Train's figures.
