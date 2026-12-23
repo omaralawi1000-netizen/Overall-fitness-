@@ -10,6 +10,7 @@ import type { Proposal } from './actions';
 import { readBodyweight, readWater } from '../engine/parse/body';
 import { requestsCheckInWithdrawal } from './check-in';
 import { sentencesOf } from './language';
+import { FORGOT } from './privacy';
 
 export type UntrustedSource = 'web' | 'label' | 'product' | 'tool';
 
@@ -56,7 +57,10 @@ const ASK_FOR: Record<Proposal['name'], RegExp> = {
  * "would it help to log more?", "skal jeg sænke?", "hvad hvis jeg hæver?". "Can you lower it?" stays a command (Codex, PR #81) */
 export const ADVICE = new RegExp(`${W0}(?:thinking (?:of|about)|considering|consider (?:skipping|moving)|overvejer|tænker på at|should (?:i|we)|shall (?:i|we)|would (?:i|it|that|this)|will (?:it|that|this)|is it|is that|do you think|what if|what about|how about|if i|worth it|good idea|skal (?:jeg|vi)|bør (?:jeg|vi)|burde (?:jeg|vi)|er det|vil det|ville det|synes du|tror du|hvad hvis|hvad med|hvis jeg)${W1}`, 'iu');
 /** the person's words say not to do something ("don't remember this", "ikke gem det") */
-export const saysNotTo = (text: string) => { NOT_ASKED.lastIndex = 0; return NOT_ASKED.test(text); };
+export const saysNotTo = (text: string) => { NOT_ASKED.lastIndex = 0; return NOT_ASKED.test(told(text)); };
+/** "I never logged yesterday's wrestling" tells what is missing, "don't put it on today" says which day it is: neither forbids the log */
+const told = (text: string) => text.replace(FORGOT, ' ').replace(/(?<!\p{L})(?:I|we|jeg|vi)(?:['’]ve| have| had| har| havde| fik)?(?: just| lige)? (?:never|not|didn['’]t|haven['’]t|ikke|aldrig)(?!\p{L})/giu, ' ')
+  .replace(/(?:don['’]t|do not|not|ikke) (?:put|log|count|skriv|sæt|læg)\p{L}* (?:it |that |den |det )?(?:on|under|for|til|på|i) (?:today|yesterday|i dag|i går|dag|går)(?!\p{L})/giu, ' ');
 /** A separate imperative can follow an advice request. Keep "should I drink and log it?" as one question. */
 function requestClauses(text: string): string[] {
   return text.replace(NOT_ASKED, ' ').split(/(?<=[!?\n])\s*|(?<=\.)(?!\d)\s*/u).flatMap((sentence) =>
@@ -145,8 +149,10 @@ export const tells = (name: Proposal['name'], text: string): boolean =>
     return !!parts.length && (!ASKING.test(parts[0]) || parts.slice(1).some((x) => TOLD_TOO.test(x)));
   });
 /** "I can't make it Saturday, do legs on Friday", "rykker bendag til søndag": told to change the plan, whatever the verb; not a maybe */
+const PLAN_WORDS = { move_session: words('move|push|shift|do|flyt|ryk|skub|tag'), skip_sessions: words('skipped|skip|cancel|drop|off|sprunget over|spring|springer|streg|drop') };
 const MAYBE = words('might|maybe|perhaps|probably|not sure|usually|normally|wish|måske|nok|ved ikke|plejer|gad vide');
-export const tellsPlan = (name: 'move_session' | 'skip_sessions', text: string): boolean => tells(name, text) && !MAYBE.test(text) && !ADVICE.test(text);
+export const tellsPlan = (name: 'move_session' | 'skip_sessions', text: string): boolean =>
+  (tells(name, text) || (saysNotTo(text) && PLAN_WORDS[name].test(text.replace(NOT_ASKED, ' ')))) && !MAYBE.test(text) && !ADVICE.test(text);
 const SAYS_SAVED = /(?<!\p{L})(?:logged|saved|noted|added|recorded|logget|gemt|noteret|tilføjet|skrevet ned|registreret)(?!\p{L})/iu;
 const NOT_SAVED = /(?<!\p{L})(?:not|nothing|never|isn['’]t|haven['’]t|hasn['’]t|wasn['’]t|didn['’]t|can['’]t|couldn['’]t|no|if|once|when|you(?:['’]ve| have)?|ikke|intet|aldrig|ingen|hvis|når|du har|har du)(?!\p{L})/iu;
 /** the sentences of an answer that say something was written down ("Protein bar logged.", "Den er gemt") */

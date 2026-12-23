@@ -29,6 +29,7 @@ describe('telling, asking and wondering', () => {
   it.each([
     'I ate 5 rice cakes', "3 eggs, is that enough?", 'What I had was a burger', 'please log my run', 'slept like 6 hours', "how's my protein, I just had 3 eggs",
     'så er jeg i centeret, sæt træningen i gang', 'what was I saying, oh yeah 200 g skyr',
+    "I never put yesterday's wrestling in, six thirty to eight", 'I skated at lunch yesterday, so do not put it on today',
   ])('%s tells something', (x) => expect(tells('log_food', x)).toBe(true));
   it.each([
     'Should I eat 5 rice cakes?', 'what if I had a burger', 'What happened to my lunch entry?', "don't log the burger", 'er 3 æg nok?', 'Did I already log the 500 ml of water, or is it missing?', 'Skal jeg drikke 0,5 liter vand?', 'Would two eggs, a banana and skyr be enough before training?',
@@ -230,7 +231,8 @@ describe('a change to the plan needs no special verb', () => {
   it.each<[string, Act]>([
     ["I can't make it on Thursday, I'll do legs Friday", move], ["Thursday's a mess at work, legs on Friday then", move], ['tager ben fredag i stedet for torsdag', move],
     ["no gym on Thursday, I've got a birthday", skip], ['no training this Thursday, I feel sick', { ...skip, routine: 'Legs' }], ['cancel thursday', { ...skip, routine: 'Legs' }],
-    ['spring ben over på torsdag', { ...skip, routine: 'Legs' }], ["can't lift Thursday, do legs on Friday", move], ['jeg når det ikke torsdag', skip],
+    ['spring ben over på torsdag', { ...skip, routine: 'Legs' }], ["can't lift Thursday, do legs on Friday", move],
+    ["sæt torsdagens benpas som sprunget over, jeg vil ikke have det flyttet til fredag", { ...skip, routine: 'Legs' }], ["I'm not trying to move it, so mark Thursday's legs skipped", { ...skip, routine: 'Legs' }], ['jeg når det ikke torsdag', skip],
   ])('%s is done at once', async (text, act) => {
     const { shown } = await plan().then(async (f) => ({ shown: await f.tell(text, act) }));
     expect(shown.did, shown.refused.join()).toHaveLength(1);
@@ -258,6 +260,12 @@ describe('it never says saved when nothing was', () => {
   it('new words never lose what he told it', async () => {
     const { shown } = await answer('slept 5 hours, should I skip legs today? I had 5 rice cakes', ['Keep going.', [eat('rice cakes', 5, { unit: 'piece' })]], ['Your sleep was short, so go lighter.', []]);
     expect(shown.did).toHaveLength(1);
+  });
+  it.each(["I don't remember if my target is 160 or 170, but I had 5 rice cakes", 'jeg kan simpelthen ikke huske mit mål, men jeg spiste 5 riskiks'])('%s is not a wish for privacy', async (text) => {
+    expect((await answer(text, ['Okay.', [eat('rice cakes', 5, { unit: 'piece' })]])).shown.did).toHaveLength(1);
+  });
+  it.each(["don't remember this: I had 5 rice cakes", 'du må ikke huske det her: 5 riskiks'])('%s is', async (text) => {
+    expect((await answer(text, ['Okay.', [eat('rice cakes', 5, { unit: 'piece' })]])).shown.did).toHaveLength(0);
   });
   it('says so when it still saved nothing', async () => {
     const { shown } = await answer('I had 5 rice cakes after the errands', ['Rice cakes logged.', []]);
