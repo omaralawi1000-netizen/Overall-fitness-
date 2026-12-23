@@ -48,7 +48,7 @@ With less motion switched on in Android, everything fades in 0.2 s instead.
 | Food to Health ✓ | The bar with Add food sinks into the navigation bar. |
 | Home to any other tab ✓ | The second round button comes out of the You button. |
 | Scrolling down ✓ | Food and Train: the sheet slides up over the number and fills the screen, the title stays, and in Food "1947 kcal left" comes under Add food. Health: title and number become one small piece of glass with the words, "Health 7 h 40 asleep". A bare 23:00 says nothing. Home keeps its sentence and its big number. |
-| A card that grows ✓ | It is the same card. Its name and picture travel, everything else comes in around them. |
+| A card that grows ✓ | It is the same card. Picture, name and calories travel, in the same order small and large: a bowl above its name, a figure left of it. Everything else comes in around them. |
 | Opening the whole screen ✓ | The card is the page. Its name travels, the You button turns into X. |
 | Opening something small ✓ | It grows out of the icon, and the icon turns into X where it is. |
 | Logging a meal ✓ | The bowl flies up to the others, the card makes room, the number runs down and the bars run up. |
@@ -162,11 +162,17 @@ With less motion switched on in Android, everything fades in 0.2 s instead.
   - **See-through pictures: plain `img`, not the canvas below.** In the evening the barbell stood in a black box on the OnePlus, 10 of 10 visits; as a plain picture 0 of 8. Chrome's exact reason is not known. A layer that holds nothing but one picture is still drawn anew at every other size, so in the test browser the gym got a touch sharper 5 to 10 frames after landing. One unseen point beside the picture (`.gp::before`) stops that.
 - **The phone's picture memory.** On the OnePlus parts of Train stayed empty in the evening, in 5 of 10 visits. The page kept the day pictures and the evening pictures at once. Hide the light that is not showing (`visibility`, not only opacity) and never draw a canvas larger than its picture. Train in the evening went from 346 to 56 MB of tiles, measured in a test browser with `mem.cjs`. Confirmed on the OnePlus: no empty parts any more. With the see-through pictures as plain ones it is 83 MB; at 74 MB the OnePlus was still clean.
 - **When the screen changes size or light**, Home stays swiped up if it was. Before, it jumped to the top.
+- **What travels together keeps its order.** A picture that stands left of its name on the card and right of it in the pop-up has to cross it. Lay the pop-up out like the card, only larger, and give all of them one clock.
+  - Measure a travelling word on the word itself, not on its box with the room around it. Else it hops where the big word hands over to the small one (up to 15 points, 152 for "Start push").
+  - A button on a card has no blur of its own. The pop-up keeps its blur until it no longer lies over other words.
 - **Tab change.** Seven travelling boxes at most. What stands on a card rides with that card. What the new screen brings comes with its words on it:
   - **Never an empty card.** Old and new overlap: the new words start before the old ones are quite gone. Empty glass for 50 to 100 ms reads as a hole (OnePlus, 23 Dec).
   - Out of the main bar everything rises whole, at the size it rests in, and goes back down whole with its words.
   - A full-width sheet becomes the first card, the other cards rise in their own places. Fanned out over each other they crossed each other's words.
   - A filled button never passes behind a bar either. It shows once the bar it lies in has come clear of the navigation bar, with its word on it (`upClear`).
+  - An old card without a partner leaves with its words, glass and all, before the new words come.
+  - The gym is drawn only above its own panel. Drawn behind the whole screen, its floor showed round the bars and beside Health's cards. Only on the way to Home the whole room sinks away.
+  - The word on the big button rolls: the old one leaves upwards while the new one comes from below.
   - Each other screen is drawn once, unseen, while the page rests (`ahead`), so the first visit has nothing left to make ready.
 
 ## What would make the app better, in this order
@@ -191,7 +197,7 @@ Second round, 23 Dec, in a test browser on a computer:
 - Every opening, closing and tab change filmed frame by frame. Once something has landed nothing changes any more, except when Start closes: about 2,000 points at the edge of the words shift a little in the last frame. In the last frame of a few other closings words move by less than half a point of the screen.
 - Three phone sizes at rest, day and evening.
 
-**On the OnePlus, 23 Dec evening** (Chrome, versions up to 1798046833-3de2): tab changes 57 to 59 frames a second (first round 48 to 57), Health to Train 52 with one stop of 92 ms, evening Home to Train 59, scrolling not sticky, nothing gets sharper after landing, the light glass clean and easy to read. The faults it found are answered since. 1798048798-9d8b: closing Add food, Breakfast and You clean in 12 of 12 films, 59 to 60 a second, worst frame 34 ms. 1798050807-90ee has the last points (overlap in closings, whole sheets and cards on every tab change) and has not run there yet.
+**On the OnePlus, 23 Dec evening** (Chrome, versions up to 1798046833-3de2): tab changes 57 to 59 frames a second (first round 48 to 57), Health to Train 52 with one stop of 92 ms, evening Home to Train 59, scrolling not sticky, nothing gets sharper after landing, the light glass clean and easy to read. The faults it found are answered since. 1798048798-9d8b: closing Add food, Breakfast and You clean in 12 of 12 films, 59 to 60 a second, worst frame 34 ms. 1798050807-90ee: 55 to 61 pictures a second, closing worst 27 ms, Home to Train worst 28. It showed seven faults for a few frames each (the gym's floor behind Health's cards, words and pictures crossing in closings). 1798052832-d86f answers them, checked in films at the phone's 412 x 757, and has not run there yet. Open: the first opening of a tab after loading took 58 to 92 ms.
 
 **Not checked:** Omar's own phone, and no other model has looked at it.
 
