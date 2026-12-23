@@ -96,8 +96,11 @@ export function dayName(d: Day, day: string): string {
 export const onDay = (d: Day, day: string) => { const n = diffDays(day, d.cal); return Math.abs(n) <= 1 ? dayName(d, day) : d.L(`on ${dayName(d, day)}`, `${n < -6 || n > 6 ? 'den' : n < 0 ? 'i' : 'på'} ${dayName(d, day)}${n < 0 && n > -7 ? 's' : ''}`); };
 export const sportWord = (d: Day, type: string) => SPORT_WORDS[type as ActivityType]?.[d.lang] ?? type;
 export const itemName = (d: Day, i: Pick<PlannedItem, 'routine' | 'sport'>) => (i.routine ? i.routine.name.trim() || d.L('Workout', 'Træning') : sportWord(d, i.sport!));
+/** Some sports are one thing you go on: "How was your run?", never "How was run?". */
+const YOURS: Partial<Record<ActivityType, [string, string]>> = { run: ['your run', 'din løbetur'], walk: ['your walk', 'din gåtur'], swim: ['your swim', 'din svømmetur'], hike: ['your hike', 'din vandretur'] };
+const sportText = (d: Day, type: ActivityType) => { const own = YOURS[type]; return own ? d.L(...own) : low(sportWord(d, type)); };
 /** A sport is a common noun ("until wrestling"), a routine is a name ("after Pull"). */
-export const inText = (d: Day, i: Pick<PlannedItem, 'routine' | 'sport'>) => (i.routine ? itemName(d, i) : low(itemName(d, i)));
+const inText = (d: Day, i: Pick<PlannedItem, 'routine' | 'sport'>) => (i.routine ? itemName(d, i) : sportText(d, i.sport!));
 // ── training: what is on today ─────────────────────────────
 
 /** One session of the day, planned or not, with when it is or was. */
@@ -110,7 +113,7 @@ export function sessionsOf(d: Day): Session[] {
   };
   const practised = (p: Practice, item?: PlannedItem): Session => {
     const at = p.startAt !== undefined ? d.hourOf(p.startAt) : timeOf(item?.time) ?? 18, name = p.name ?? sportWord(d, p.type);
-    return { item, name, text: low(name), at: Math.min(at, d.real), end: Math.min(at + (p.minutes.value ?? 60) / 60, d.real), timed: p.startAt !== undefined || !!item?.time, done: true, practice: p };
+    return { item, name, text: p.name ? low(name) : sportText(d, p.type), at: Math.min(at, d.real), end: Math.min(at + (p.minutes.value ?? 60) / 60, d.real), timed: p.startAt !== undefined || !!item?.time, done: true, practice: p };
   };
   const out: Session[] = [], used = new Set<string>(), start = usualStart(d.t);
   const timeOf = (time?: string) => { if (!time) return undefined; const [h, m] = time.split(':').map(Number); return (h < Math.max(5, d.dayStart) ? h + 24 : h) + m / 60; };

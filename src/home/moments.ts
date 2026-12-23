@@ -14,8 +14,9 @@ import { elapsedMs, openDrafts } from '../engine/workout';
 import { loggedName } from '../food/library';
 import { standout } from '../progress/lifts';
 import { nextUp } from './running';
+import { afterDinner, afterLunch, afterPractice, beforePractice, CLOSE, gaveYou, lunchThenDinner, proteinMet, slotName, turn, usualNight } from './say';
 import { cap, clamp, clockAt, dayName, HOUR, itemName, kilos, lengthOf, low, mean, nextSession, num, onDay, planOn, routineLine, sessionsOf, shortDate, span, weekCount, weekday, type Day, type Session } from './today';
-import { slotOf, usualPractice, type Slot } from './usual';
+import { slotOf, steadySlots, usualPractice, type Slot } from './usual';
 
 export type MomentKey = 'morning' | 'lunch' | 'training' | 'dinner' | 'night';
 
@@ -59,7 +60,6 @@ export interface Moment {
 
 /** "half an hour", "55 min", "an hour", "1 h 25": to the same five minutes as the sleep widget, which can stand right under it */
 const by5 = (d: Day, min: number) => { const m = Math.round(min / 5) * 5; return m === 30 ? d.L('half an hour', 'en halv time') : m === 60 ? d.L('an hour', 'en time') : lengthOf(d, m); };
-const slotName = (d: Day, s: Slot) => d.L({ breakfast: 'Breakfast', lunch: 'Lunch', dinner: 'Dinner', snack: 'Snack' }, { breakfast: 'Morgenmad', lunch: 'Frokost', dinner: 'Aftensmad', snack: 'Snack' })[s];
 /** A label in short lines, broken between words. */
 function lines(s: string, wide = 15): string[] {
   const out: string[] = [];
@@ -99,7 +99,8 @@ function aimSay(d: Day, a: Aim): string[] {
     case 'again': return [d.L('Last time was a light one. Back to your usual.', 'Sidst var let. Tilbage til det normale.')];
     case 'ease': return [d.L('It’s been a while. Start lighter and build up.', 'Det er et stykke tid siden. Start lettere.')];
     case 'hold': return [d.L('Same weight as last time. Get every rep.', 'Samme vægt som sidst. Få alle gentagelser med.')];
-    default: return [d.L('Same weight as last time, one more rep.', 'Samme vægt som sidst, én gentagelse mere.')];
+    default: return [turn(d.t.workouts.length, [d.L('Same weight as last time, one more rep.', 'Samme vægt som sidst, én gentagelse mere.'),
+      ...(a.last?.reps && a.last.kg === a.kg && a.reps === a.last.reps + 1 ? [d.L(`You got ${a.last.reps} last time. Go for ${a.reps}.`, `Sidst tog du ${a.last.reps}. Gå efter ${a.reps}.`)] : [])])];
   }
 }
 function aimPast(d: Day, a: Aim, done?: string): Past | undefined {
@@ -141,9 +142,10 @@ const bedOf = (d: Day) => { const b = d.sleep.normal?.bed; return b === undefine
 /** The night to come, in hours: the phone's alarm, when they get up (the alarm, else their usual time), and when to be
  *  asleep for that: in time for a full night, or at their own bedtime when that gives more. */
 function nightOf(d: Day): { bed: number; alarm?: number; ring?: number; by?: number } {
-  const bed = bedOf(d), wake = d.sleep.normal?.wake, set = d.alarm === undefined ? undefined : d.hourOf(d.alarm);
+  // nobody sets an alarm for 06:36 or goes to bed at 23:06
+  const bed = bedOf(d), wake = d.sleep.normal?.wake === undefined ? undefined : Math.round(d.sleep.normal.wake / 5) * 5, set = d.alarm === undefined ? undefined : d.hourOf(d.alarm);
   const alarm = set !== undefined && set > 27 && set < 37 ? set : undefined, ring = alarm ?? (wake === undefined ? undefined : 24 + wake / 60);
-  return { bed, alarm, ring, by: ring === undefined ? undefined : Math.max(20.5, Math.min(bed, ring - clamp((d.sleep.normal?.minutes ?? 480) / 60, 7.5, 9))) };
+  return { bed, alarm, ring, by: ring === undefined ? undefined : Math.floor(Math.max(20.5, Math.min(bed, ring - clamp((d.sleep.normal?.minutes ?? 480) / 60, 7.5, 9))) * 12 + 1e-6) / 12 };
 }
 
 // ── the five moments ───────────────────────────────────────
@@ -208,8 +210,11 @@ export function moments(d: Day): { list: Moment[]; now: number } {
 
   // the training today in a few words, for the other moments
   const main = running ?? waiting, sick = plan.pause;
-  const todaySay = sick ? pauseSay(d, sick) : main ? (main.timed && !running ? L(`${main.name} is at ${clockAt(main.at)}.`, `${main.name} er kl. ${clockAt(main.at)}.`) : L(`Today is ${main.text}.`, `I dag er det ${main.text}.`))
+  const todaySay = sick ? pauseSay(d, sick) : main ? (main.timed && !running ? L(`${cap(main.text)} is at ${clockAt(main.at)}.`, `${cap(main.text)} er kl. ${clockAt(main.at)}.`) : L(`Today is ${main.text}.`, `I dag er det ${main.text}.`))
     : plan.free === 'rest' ? L('A rest day today.', 'Hviledag i dag.') : '';
+
+  // its usual time is long gone: it can still be done, it isn't what comes next
+  const stillSay = waiting && !running && !waiting.timed && d.real > waiting.end ? L(`There’s still time for ${waiting.text}.`, `Der er stadig tid til ${waiting.text}.`) : '';
 
   const morning = (): Omit<Moment, 'at' | 'key'> => {
     const k = rel('morning'), ln = d.sleep.lastNight, normal = d.sleep.normal, tracked = d.nights.some((x) => x.day > addDays(d.key, -14));
@@ -218,7 +223,7 @@ export function moments(d: Day): { list: Moment[]; now: number } {
     if (ln.state === 'known') {
       const m = ln.night.minutes, by = normal ? m - normal.minutes : 0, from = ln.night.start, to = ln.night.end;
       const say = normal && Math.abs(by) >= 30 ? [by > 0 ? L(`You slept ${by5(d, by)} longer than usual.`, `Du sov ${by5(d, by)} længere end normalt.`) : L(`You slept ${by5(d, -by)} less than usual.`, `Du sov ${by5(d, -by)} mindre end normalt.`)]
-        : normal ? [L(`About as much as you usually sleep. ${todaySay}`, `Omtrent som du plejer at sove. ${todaySay}`), L('About as much as you usually sleep.', 'Omtrent som du plejer at sove.')]
+        : normal ? [`${usualNight(d, by)} ${todaySay}`, usualNight(d, by)]
           : from !== undefined && to !== undefined && !ln.night.napsInside ? [L(`You slept from ${clockAt(d.hourOf(from) + 24)} to ${clockAt(d.hourOf(to))}.`, `Du sov fra ${clockAt(d.hourOf(from) + 24)} til ${clockAt(d.hourOf(to))}.`)] : [todaySay || L('Good morning.', 'Godmorgen.')];
       return { n: span(m), u: 'min', l: ln.night.fromTimes ? L('in bed,\nabout', 'i sengen,\ncirka') : L('slept', 'søvn'), say, pill, ...(past ? { past } : {}) };
     }
@@ -236,7 +241,7 @@ export function moments(d: Day): { list: Moment[]; now: number } {
     // someone who doesn't log food isn't told off for it
     if (!d.logsFood) return { ...(d.goal ? { n: num(d, d.goal), u: 'g', l: L('protein\nto reach today', 'protein\nat nå i dag') } : { n: '', u: '', l: '' }), say: [...(k < 0 ? [] : fuel).filter(Boolean), L(`Log ${name.toLowerCase()} and your protein counts here.`, `Log ${name.toLowerCase()}, så tæller dit protein her.`)], pill: mealRow(s) };
     // meals they always log that aren't there yet: then what is left isn't known either
-    const gone = (['breakfast', 'lunch'] as const).filter((x) => x !== s && (s === 'dinner' || x === 'breakfast') && !inSlot(x).length && d.mealTimes[x] !== undefined && at(x === 'breakfast' ? 'morning' : 'lunch') < now);
+    const steady = steadySlots(d.foods, d.key), gone = (['breakfast', 'lunch'] as const).filter((x) => x !== s && (s === 'dinner' || x === 'breakfast') && !inSlot(x).length && d.mealTimes[x] !== undefined && at(x === 'breakfast' ? 'morning' : 'lunch') < now);
     const met = left === 0, most = unsure && left ? L('protein left,\nat most', 'protein tilbage,\nhøjst') : undefined;
     // the meals still to come before this one, as far as they are known
     const between = (['breakfast', 'lunch'] as const).filter((x) => (s === 'dinner' || x === 'breakfast') && !inSlot(x).length && (x === 'lunch' ? at('lunch') >= now && at('lunch') < at(s) : now === 0));
@@ -259,17 +264,28 @@ export function moments(d: Day): { list: Moment[]; now: number } {
       const room = !d.fed && !here.length && s === 'dinner' && k >= 0 && d.kcalGoal && kcal !== undefined ? Math.round(d.kcalGoal) - kcal : 0;
       if (room > 100) return { n: num(d, room), u: 'kcal', l: L('left for\ndinner', 'tilbage til\naftensmad'), say: [L('Your protein is done for today.', 'Dit protein er i hus for i dag.')], pill: ask };
       return { n: num(d, had), u: 'g', l: L('protein,\ngoal met', 'protein,\nmål nået'), pill: ask, ...withPast(proteinBefore(d, {})),
-        say: [d.cal !== d.key ? L(`You hit your protein on ${weekday(d, d.key)}.`, `Du nåede dit protein ${onDay(d, d.key)}.`) : L('You hit your protein today.', 'Du nåede dit protein i dag.')] };
+        say: d.cal !== d.key ? [L(`You hit your protein on ${weekday(d, d.key)}.`, `Du nåede dit protein ${onDay(d, d.key)}.`)] : proteinMet(d) };
     }
+    if (left <= CLOSE && s === 'dinner' && here.length) return { n: num(d, had), u: 'g', l: L(`protein,\nof ${num(d, d.goal!)}`, `protein,\naf ${num(d, d.goal!)}`), pill: ask, ...withPast(proteinBefore(d, {})),
+      say: [k < 0 ? L('You landed right at your protein goal.', 'Du landede lige ved dit proteinmål.') : L('That’s dinner. You’re right at your protein goal.', 'Det var aftensmaden. Du er lige ved dit proteinmål.')] };
     const after = coming ? L(`protein left\nafter ${between.length > 1 ? 'lunch' : between[0]}`, `protein tilbage\nefter ${low(slotName(d, between.at(-1)!))}`) : undefined;
     const gap = { n: num(d, then), u: 'g', l: most ?? after ?? ((k < 0 && !here.length) || gone.length ? L('protein left\nto log', 'protein tilbage\nat logge') : L('protein\nleft today', 'protein\ntilbage i dag')) };
     const time = d.mealTimes[s];
+    // someone who logs now and then is told what is there or what comes, not what is missing
+    const missed = gone.filter((x) => steady.has(x));
+    if (gone.length && !missed.length && !here.length && k >= 0) {
+      const in_ = (['lunch', 'breakfast', 'snack'] as const).find((x) => protein(inSlot(x)));
+      const comes = tomorrows[0] ? L(`${itemName(d, tomorrows[0])} tomorrow${tomorrows[0].time ? ` at ${tomorrows[0].time}` : ''}.`, `${itemName(d, tomorrows[0])} i morgen${tomorrows[0].time ? ` kl. ${tomorrows[0].time}` : ''}.`) : tomorrow.free === 'rest' ? L('A rest day tomorrow.', 'Hviledag i morgen.') : '';
+      return { ...(eaten.length ? gap : { n: num(d, d.goal!), u: 'g', l: L('protein\nto reach today', 'protein\nat nå i dag') }), pill: ask,
+        say: in_ ? [gaveYou(d, in_, protein(inSlot(in_)))] : fuel.length ? fuel.filter(Boolean) : [stillSay || (waiting && !running) ? stillSay || todaySay : s === 'dinner' && comes ? comes : todaySay || L(`Log ${name.toLowerCase()} and your protein counts here.`, `Log ${name.toLowerCase()}, så tæller dit protein her.`)] };
+    }
     const say: string[] = here.length ? (k < 0 ? [L(`${name} is logged. ${then} g of protein to go.`, `${name} er logget. ${then} g protein mangler.`), L(`${name} is logged.`, `${name} er logget.`)]
-      : waiting && !running ? [waiting.timed ? L(`That’s ${name.toLowerCase()}. Next up is ${waiting.text} at ${clockAt(waiting.at)}.`, `Det var ${low(name)}. Næste er ${waiting.text} kl. ${clockAt(waiting.at)}.`) : L(`That’s ${name.toLowerCase()}. Next up is ${waiting.text}.`, `Det var ${low(name)}. Næste er ${waiting.text}.`)]
-        : s === 'lunch' && d.meals.dinner ? [d.meals.dinner.protein >= then ? L('That’s lunch. Dinner covers the rest.', 'Det var frokosten. Aftensmaden klarer resten.') : L('That’s lunch. Make dinner a bigger one.', 'Det var frokosten. Spis lidt mere til aften.')]
-          : [L(`That’s ${name.toLowerCase()}. ${then} g of protein to go.`, `Det var ${low(name)}. ${then} g protein mangler.`)])
+      : waiting && !running ? (s === 'lunch' ? afterLunch(d, waiting, clockAt(waiting.at), here.includes(blank!) ? 0 : protein(here), then)
+        : [waiting.timed ? L(`That’s dinner. Next up is ${waiting.text} at ${clockAt(waiting.at)}.`, `Det var aftensmaden. Næste er ${waiting.text} kl. ${clockAt(waiting.at)}.`) : stillSay ? `${L('That’s dinner.', 'Det var aftensmaden.')} ${stillSay}` : L(`That’s dinner. Next up is ${waiting.text}.`, `Det var aftensmaden. Næste er ${waiting.text}.`)])
+        : s === 'lunch' && d.meals.dinner ? lunchThenDinner(d, here.includes(blank!) ? 0 : protein(here), then)
+          : s === 'lunch' ? [L(`That’s lunch. ${then} g of protein to go.`, `Det var frokosten. ${then} g protein mangler.`)] : afterDinner(d, then, usualLeft(d, 'dinner')))
       : k < 0 ? [eaten.length ? L(`${name} isn’t logged.`, `${name} er ikke logget.`) : L('Nothing logged yet today.', 'Intet logget endnu i dag.')]
-        : gone.length ? [gone.length > 1 ? L('Breakfast and lunch aren’t logged yet.', 'Morgenmad og frokost er ikke logget endnu.') : L(`${slotName(d, gone[0])} isn’t logged yet.`, `${slotName(d, gone[0])} er ikke logget endnu.`)]
+        : missed.length ? [missed.length > 1 ? L('Breakfast and lunch aren’t logged yet.', 'Morgenmad og frokost er ikke logget endnu.') : L(`${slotName(d, missed[0])} isn’t logged yet.`, `${slotName(d, missed[0])} er ikke logget endnu.`)]
           : fuel.length ? fuel.filter(Boolean)
             : blank && s === 'dinner' ? [L(`${loggedName(blank.food, d.lang)} has no protein number.`, `${loggedName(blank.food, d.lang)} mangler et protein-tal.`), L('One thing has no protein number.', 'Én ting mangler et protein-tal.')]
             : usual !== undefined ? [usual >= then ? L(`This ${name.toLowerCase()} gets you to your protein goal.`, `${s === 'lunch' ? 'Frokosten' : 'Aftensmaden'} får dig i mål med protein.`) : usual >= then - 10 ? L(`This ${name.toLowerCase()} gets you close to your goal.`, `${s === 'lunch' ? 'Frokosten' : 'Aftensmaden'} får dig tæt på målet.`)
@@ -295,7 +311,8 @@ export function moments(d: Day): { list: Moment[]; now: number } {
         const entry = s.workout.lifts.find((l) => l.exerciseId === lift) ?? s.workout.lifts.find((l) => l.sets.some((q) => q.kg) && d.t.info(l.exerciseId).logType === 'weightReps');
         const top = entry && [...entry.sets].filter((q) => q.kg).sort((a, b) => b.kg! - a.kg! || (b.reps ?? 0) - (a.reps ?? 0))[0], x = entry && d.t.info(entry.exerciseId);
         const took = min ? L(` ${s.name} took ${lengthOf(d, min)}.`, ` ${s.name} tog ${lengthOf(d, min)}.`) : '';
-        const head = lift ? L('That’s your best yet.', 'Det er din bedste til dato.') : star?.kind === 'moreKilos' ? L(`${kilos(d, star.kilos)} ${d.unit} more than last time.`, `${kilos(d, star.kilos)} ${d.unit} mere end sidst.`) : star?.kind === 'back' ? L('Good to have you back.', 'Godt at have dig tilbage.')
+        const best = star?.kind === 'record' && star.record.kind === 'kg' ? kilos(d, star.record.previous) : '';
+        const head = lift ? turn(d.t.workouts.length, [L('That’s your best yet.', 'Det er din bedste til dato.'), L(`Your best yet, up from ${best}.`, `Din bedste til dato, op fra ${best}.`)]) : star?.kind === 'moreKilos' ? L(`${kilos(d, star.kilos)} ${d.unit} more than last time.`, `${kilos(d, star.kilos)} ${d.unit} mere end sidst.`) : star?.kind === 'back' ? L('Good to have you back.', 'Godt at have dig tilbage.')
           : star?.kind === 'moreReps' ? L('More reps than last time.', 'Flere gentagelser end sidst.') : star?.kind === 'record' ? L('A new best today.', 'En ny rekord i dag.') : L(`That’s ${s.name} done.`, `${s.name} er klaret.`);
         const say = [head + took, head];
         if (top && x) {
@@ -305,13 +322,13 @@ export function moments(d: Day): { list: Moment[]; now: number } {
         }
         return { ...(min ? { n: num(d, min), u: 'min', l: L('trained', 'trænet') } : { ...weekCount(d), u: '' }), say, pill };
       }
-      return { ...(min ? min >= 60 ? { n: span(min), u: 'min', l: s.text } : { n: num(d, min), u: 'min', l: s.text } : { ...weekCount(d), u: '' }), say: [L(`That’s ${s.text} done for today.`, `${s.name} er klaret for i dag.`)], pill };
+      return { ...(min ? min >= 60 ? { n: span(min), u: 'min', l: low(s.name) } : { n: num(d, min), u: 'min', l: low(s.name) } : { ...weekCount(d), u: '' }), say: s.practice ? afterPractice(d, s) : [L(`That’s ${s.text} done for today.`, `${s.name} er klaret for i dag.`)], pill };
     }
     if (s?.item?.sport) {
       const row = sessionRow(s), usual = usualPractice(d.t, s.item.sport);
       if (s.timed && d.real < s.at) return { n: span((s.at - d.real) * 60), u: 'min', l: L(`until\n${s.text}`, `til\n${s.text}`), pill: row,
-        say: [usual ? L(`${s.name} at ${clockAt(s.at)}. Last times took ${lengthOf(d, usual)}.`, `${s.name} kl. ${clockAt(s.at)}. Plejer at vare ${lengthOf(d, usual)}.`) : L(`${s.name} is at ${clockAt(s.at)}.`, `${s.name} er kl. ${clockAt(s.at)}.`)] };
-      if (s.timed && d.real < s.end) return { ...(usual ? { n: num(d, Math.max(1, Math.round((s.end - d.real) * 60))), u: 'min', l: L('left,\nabout', 'tilbage,\ncirka') } : { ...weekCount(d), u: '' }), say: [L(`You’re at ${s.text} now. Log it after.`, `Du er til ${s.text} nu. Log det bagefter.`)], pill: row };
+        say: beforePractice(d, s, clockAt(s.at), d.logsFood && !d.fed && !inSlot('dinner').length && spots[at('dinner')].at >= s.end ? clockAt(spots[at('dinner')].at) : undefined) };
+      if (s.timed && d.real < s.end) return { ...(usual ? { n: num(d, Math.max(1, Math.round((s.end - d.real) * 60))), u: 'min', l: L('left,\nabout', 'tilbage,\ncirka') } : { ...weekCount(d), u: '' }), say: [s.text === low(s.name) ? L(`You’re at ${s.text} now. Log it after.`, `Du er til ${s.text} nu. Log det bagefter.`) : L(`You’re on ${s.text} now. Log it after.`, `Du er på ${s.text} nu. Log den bagefter.`)], pill: row };
       return { ...weekCount(d), u: '', say: [s.timed ? L(`How was ${s.text}?`, `Hvordan gik ${s.text}?`) : L(`${s.name} is on for today.`, `Der er ${s.text} i dag.`)], pill: row };
     }
     // lifting: today's, or on a day without a plan the one that comes next
@@ -351,7 +368,7 @@ export function moments(d: Day): { list: Moment[]; now: number } {
       return { n: span((ring - (late ? d.real : by)) * 60), u: 'min', l: late ? L(`until\n${clockAt(ring)}`, `til\n${clockAt(ring)}`) : L('sleep\nplanned', 'søvn\nplanlagt'), say: [`${head} ${tail}`.trim(), tail], pill, ...withPast(nightsBefore(d, true)) };
     }
     const say = [`${missed && k <= 0 ? L(`How was ${missed.text}? `, `Hvordan gik ${missed.text}? `) : ''}${what}`.trim() || L('Good night.', 'Godnat.')];
-    if (d.goal && eaten.length) return { n: num(d, had), u: 'g', l: unsure ? L('protein\nat least', 'protein\nmindst') : L('protein\ntoday', 'protein\ni dag'), say, pill, ...withPast(proteinBefore(d, {})) };
+    if (d.goal && eaten.length) return { n: num(d, had), u: 'g', l: unsure ? L('protein\nat least', 'protein\nmindst') : d.fed || (['lunch', 'dinner'] as const).every((x) => inSlot(x).length) ? L('protein\ntoday', 'protein\ni dag') : L('protein\nlogged today', 'protein\nlogget i dag'), say, pill, ...withPast(proteinBefore(d, {})) };
     return { ...(d.t.workouts.length || d.t.practices.length ? { ...weekCount(d), u: '' } : { n: '', u: '', l: '' }), say, pill };
   };
 
@@ -396,9 +413,18 @@ function nightsBefore(d: Day, evening: boolean): Past | undefined {
 }
 /** The same protein number on earlier days: before or after that day's own lunch or dinner, or at the end of the day. */
 function proteinBefore(d: Day, o: { before?: Slot; after?: Slot; eaten?: true }): Past | undefined {
-  if (!d.goal) return undefined;
+  const slot = o.before ?? o.after, rows = proteinDays(d, o);
+  if (!rows.length) return undefined;
+  const usual = Math.round(mean(rows.map((r) => r.v))), met = rows.filter((r) => r.met).length, name = slot && low(slotName(d, slot));
+  return { list: rows.slice(0, 3).map((r) => ({ n: num(d, r.v), when: cap(dayName(d, r.day)) })), tip: [d.L('Tap the number to see your other days.', 'Tryk på tallet og se dine andre dage.')],
+    say: [rows.length < 3 ? d.L('The days before, as far as they’re logged.', 'Dagene før, så vidt de er logget.') : !slot ? d.L(`You hit it on ${met} of the last ${rows.length} logged days.`, `Du nåede det ${met} af de sidste ${rows.length} loggede dage.`)
+      : o.eaten ? d.L(`Most days you’ve had about ${usual} g after ${name}.`, `De fleste dage har du fået ${usual} g efter ${name}.`)
+        : d.L(`You usually have about ${usual} g left ${o.before ? 'before' : 'after'} ${name}.`, `Du plejer at mangle omkring ${usual} g ${o.before ? 'før' : 'efter'} ${name}.`)] };
+}
+function proteinDays(d: Day, o: { before?: Slot; after?: Slot; eaten?: true }): { day: string; v: number; met: boolean }[] {
+  if (!d.goal) return [];
   const goal = Math.round(d.goal), slot = o.before ?? o.after, days = [...new Set(d.foods.map((f) => f.day))].filter((x) => x < d.key && diffDays(d.key, x) <= 14).sort().reverse();
-  const rows = days.flatMap((day) => {
+  return days.flatMap((day) => {
     const all = d.foods.filter((f) => f.day === day), meal = slot && all.filter((f) => slotOf(f.food) === slot).map((f) => f.food.at);
     if (meal && !meal.length) return [];
     const to = !meal ? Infinity : o.before ? Math.min(...meal) - 1 : Math.min(...meal) + HOUR / 2, foods = all.filter((f) => f.food.at <= to);
@@ -406,12 +432,11 @@ function proteinBefore(d: Day, o: { before?: Slot; after?: Slot; eaten?: true })
     const had = Math.round(foods.reduce((a, f) => a + f.food.nutrients.protein!, 0));
     return [{ day, v: slot && !o.eaten ? Math.max(0, goal - had) : had, met: had >= goal }];
   });
-  if (!rows.length) return undefined;
-  const usual = Math.round(mean(rows.map((r) => r.v))), met = rows.filter((r) => r.met).length, name = slot && low(slotName(d, slot));
-  return { list: rows.slice(0, 3).map((r) => ({ n: num(d, r.v), when: cap(dayName(d, r.day)) })), tip: [d.L('Tap the number to see your other days.', 'Tryk på tallet og se dine andre dage.')],
-    say: [rows.length < 3 ? d.L('The days before, as far as they’re logged.', 'Dagene før, så vidt de er logget.') : !slot ? d.L(`You hit it on ${met} of the last ${rows.length} logged days.`, `Du nåede det ${met} af de sidste ${rows.length} loggede dage.`)
-      : o.eaten ? d.L(`Most days you’ve had about ${usual} g after ${name}.`, `De fleste dage har du fået ${usual} g efter ${name}.`)
-        : d.L(`You usually have about ${usual} g left ${o.before ? 'before' : 'after'} ${name}.`, `Du plejer at mangle omkring ${usual} g ${o.before ? 'før' : 'efter'} ${name}.`)] };
+}
+/** What is usually left after that meal, from at least three days. */
+function usualLeft(d: Day, after: Slot): number | undefined {
+  const rows = proteinDays(d, { after });
+  return rows.length < 3 ? undefined : Math.round(mean(rows.map((r) => r.v)));
 }
 /** For someone who weighs in by hand: today's, or the button for it. */
 function weighRow(d: Day): Pill | undefined {

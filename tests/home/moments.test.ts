@@ -15,7 +15,7 @@ describe('the moment that is on', () => {
   it.each([
     ['wakes', 'morning: 7:40 min slept | You slept 55 min longer than usual. | Skyr and oats, 38 g protein [Log]'],
     ['noon', 'lunch: 112 g protein left today | Have lunch and you’re ready for Pull. | Chicken and rice, 54 g protein [Log]'],
-    ['after lunch', 'lunch: 58 g protein left today | That’s lunch. Next up is Pull. | Pull, 3 exercises, 52 min [Start]'],
+    ['after lunch', 'lunch: 58 g protein left today | Lunch gave you 54 g. Next up is Pull. | Pull, 3 exercises, 52 min [Start]'],
     ['before training', 'training: 64.5 kg row, 8 reps | Aim for 64.5 kg today. Last time was 62. | Pull, 3 exercises, 52 min [Start]'],
     ['training', 'training: 64.5 kg row, 8 reps | Set 2 of 3 on this one. | Pull, 1 of 4 sets'],
     ['last set', 'training: 64.5 kg row, 8 reps | Last set here. Curl is next. | Pull, 2 of 4 sets'],
@@ -32,7 +32,7 @@ describe('the moment that is on', () => {
     ['sick', 'training: 2 days of your break | Get well first. | Back again?, Your plan waits for you [I’m back]'],
     ['no plan', 'training: 64.5 kg row, 8 reps | Nothing planned. Pull would be next. | Pull, 3 exercises, 52 min [Start]'],
     ['pounds', 'training: 142.2 lb row, 8 reps | Aim for 142.2 lb today. Last time was 136.7. | Pull, 3 exercises, 52 min [Start]'],
-    ['one of two done', 'training: 1:30 min until wrestling | Wrestling at 18:30. Last times took 1 h 30. | Wrestling, Usually 1 h 30 18:30'],
+    ['one of two done', 'training: 1:30 min until wrestling | Wrestling at 18:30. Number three this month. | Wrestling, Usually 1 h 30 18:30'],
     ['protein done early', 'dinner: 680 kcal left for dinner | Your protein is done for today. | Beef and potatoes, 58 g protein [Log]'],
     ['no protein number', 'dinner: 112 g protein left, at most | Canteen lunch has no protein number. | Beef and potatoes, 58 g protein [Log]'],
     ['late alarm', 'night: 9:15 min sleep planned | Tomorrow is free for Pull. Be asleep by 23:45. | Beef and potatoes, 58 g protein [Log]'],
@@ -70,7 +70,7 @@ describe('every day it knows', () => {
 describe('the day it is on', () => {
   it('follows the hour the person’s day starts, like every other screen', () => {
     expect(read('past midnight').date).toBe('Thursday 17 December');
-    expect(read('past midnight').moments[3].say[0]).toBe('You hit your protein today.');
+    expect(read('past midnight').moments[3].say[0]).toBe('That’s three days in a row on your protein goal.');
     expect(read('past midnight, days from 00').date).toBe('Friday 18 December');
     expect(read('past midnight, days from 00').moments[3].say[0]).toBe('You hit your protein on Thursday.');
     // the night is still the night, whichever day it counts on
