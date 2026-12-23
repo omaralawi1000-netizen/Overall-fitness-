@@ -836,11 +836,18 @@ https://claude.ai/artifact/9MmLiZkL62Uc9zABUnAKjt. Files, pictures, tests: share
   and Android's own code for the bar in it says "Animation isn't supported by NotificationProgressBar". It moves only when we post the card again. The plan: once a
   second, only while the screen is on, with `ProgressStyle` and our own small icon rolling to a barbell. To test first: flicker and battery.
 - **The animation is on a screen of our own**, over the lock screen from 3 seconds before zero: the bar hops at 3, 2, 1, lands at zero, and the next set stands on
-  the floor. Needs Android's full-screen permission; not tried on either phone. With the phone in use there is no takeover, only the card with Done.
-- **Done appears at zero, not before**, and Undo takes its place after. The rule from `4070c51` stays: locked, a second Done within 8 s doesn't count unless Skip came between.
-  Covered (in a pocket) or on Do Not Disturb the screen stays dark, as now.
-- **Buzzes:** on the OnePlus everything from 6 to 16 ms feels like the same tap of 40 to 55 ms, so length has to differ clearly (now 15, 85, then 60, 60, 160).
-  The app can set real strengths instead of only lengths.
+  the floor. Needs Android's full-screen permission; not tried on either phone. With the phone in use there is no takeover, only a small card with the button.
+- **New words, after faults found by Codex and Neon (23 Dec, PROPOSED; the test app keeps Done, +30 and Skip until his yes).** "Done" right after "Rest over" can be read as
+  "close this", and Done beside Skip can't be guessed. So the same words as the new workout pictures: during the rest **Start set 3** (ends the rest, the bar lands at once, no
+  countdown) and **+30 s**; from zero **Log set 3**. Nothing logs a set during the rest, so the 8-second rule from `4070c51` has nothing left to catch.
+- **The plates come early:** "add 1.25 kg each side" is on the card through the whole rest and on our screen from its first second, not only at zero.
+- **Fewer reps than planned:** at zero +30 s turns into − Reps +. The number on the floor turns over, then he logs it: "Set 3 logged, 6 reps". Undo brings the same screen back
+  with that number. On the small card the planned reps are logged; a tap on the card itself opens the workout.
+- **The button shows up when it works,** 0.35 s after zero, so a tap meant for +30 s can't log a set.
+- **To build with it:** our screen stays over the lock until the set is logged, so if the phone sleeps during the set the side button brings it back with nothing to unlock. No touch
+  counts while the phone is covered (a pocket). Covered or on Do Not Disturb the screen stays dark, as now. After logging about 8 s before the phone sleeps.
+- **Buzzes:** measured on the OnePlus from a web page: anything up to 100 ms comes out as the same short tap of 40 to 60 ms, from 110 ms it is as long as asked. So 15, then 120, then
+  60, 60, 160 at zero. The app can set real strengths instead of only lengths.
 - **Same room as the workout:** when he picks a look for the workout, this screen takes its floor and light.
 
 ## The ordinary Thursday on the OnePlus (written 22 Dec 2026, mostly done the same evening)

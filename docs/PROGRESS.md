@@ -3,7 +3,9 @@
 ## Session: a rest timer that moves, page only (23 Dec 2026, night; branch `claude/project-thread-37kt78`, on `claude/project-thread-jh9bwa`)
 - Omar asked for an amazing animation in the Now Bar and the notification. The phone draws those itself and they can only move in steps, so the
   animation is on a screen of our own when the rest ends. What each phone can and can't do: `docs/native-app.md` "A rest timer that moves".
-- An earlier version ran at 60 pictures a second on the OnePlus. The newest has only been tried in a PC browser. Nothing was tried on the S26.
+- Ran at 60 pictures a second on the OnePlus (page version `13b5`, worst gap 21 ms). After that Codex and Neon looked for faults: new words on the buttons (Start set, Log set), the plates
+  to add through the whole rest, − and + for the reps. That version has only been tried in a PC browser. Nothing was tried on the S26.
+- Judged and left alone: the turning number at zero (0.3 s), numbers that look flatter than the floor (changes with the workout look he picks).
 - No app code. Next: his word on the page, then the floor and light of the workout look he picks, then the app.
 
 ## Session: what the OnePlus found, in one build (23 Dec 2026, afternoon; branch `claude/project-thread-jh9bwa`)
