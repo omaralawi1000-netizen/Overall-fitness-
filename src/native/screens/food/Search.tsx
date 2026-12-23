@@ -17,6 +17,7 @@ import { APP_LANG } from '../../lang';
 import { Press } from '../../ui/Press';
 import { Button, Chip } from './parts';
 import { F, type FoodLook } from './look';
+import { Scrolls } from '../../ui/scroll';
 
 type Tab = 'usual' | 'mine' | 'meals';
 type Online = { state: 'idle' | 'busy' | 'done'; foods: Food[]; note?: string };
@@ -80,9 +81,9 @@ export function Search({ look, records, ctx, pickOnly, onPick, onQuickLog, onLog
         <TextInput value={q} onChangeText={setQ} autoFocus placeholder={pickOnly ? 'Find an ingredient' : 'Search, or say "200 g skyr og to æg"'}
           placeholderTextColor={ink.soft} style={[styles.input, { color: ink.ink }]} returnKeyType="search" autoCorrect={false} />
         {q ? (
-          <Press label="Clear" onPress={() => setQ('')} style={styles.fieldBtn}><Text style={[styles.fieldBtnText, { color: ink.soft }]}>×</Text></Press>
+          <Press on="fixed" label="Clear" onPress={() => setQ('')} style={styles.fieldBtn}><Text style={[styles.fieldBtnText, { color: ink.soft }]}>×</Text></Press>
         ) : null}
-        <Press label="Scan a barcode" onPress={onScan} style={styles.fieldBtn}><ScanMark color={ink.ink} /></Press>
+        <Press on="fixed" label="Scan a barcode" onPress={onScan} style={styles.fieldBtn}><ScanMark color={ink.ink} /></Press>
       </View>
 
       {!query && (
@@ -93,7 +94,7 @@ export function Search({ look, records, ctx, pickOnly, onPick, onQuickLog, onLog
         </View>
       )}
 
-      <FlatList
+      <Scrolls>{(moves) => <FlatList {...moves}
         data={data}
         keyExtractor={(i) => i.key}
         keyboardShouldPersistTaps="handled"
@@ -128,7 +129,7 @@ export function Search({ look, records, ctx, pickOnly, onPick, onQuickLog, onLog
             </View>
           ) : undefined
         }
-      />
+      />}</Scrolls>
     </View>
   );
 }

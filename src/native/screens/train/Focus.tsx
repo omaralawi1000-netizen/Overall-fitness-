@@ -60,7 +60,7 @@ export function Focus({ session, cards, nextId, nextShort, done, total, lang, un
         ) : face === 'set' && card && row && big ? (
           <Animated.View key={row.set.id} entering={FadeIn.duration(240)} exiting={FadeOut.duration(160)} style={s.center}>
             <Text style={[s.kicker, soft]} numberOfLines={1}>{exerciseName(card.x, lang)}</Text>
-            <Press label={t(lang, 'editSet')} onPress={() => onEdit(row.set)} style={s.numTap}>
+            <Press on="fixed" label={t(lang, 'editSet')} onPress={() => onEdit(row.set)} style={s.numTap}>
               <Text style={[s.huge, NUM, ink]} numberOfLines={1} adjustsFontSizeToFit>
                 {big.map(([v, u], i) => (
                   <Text key={i}>{i > 0 && <Text style={[s.times, soft]}>{'  ×  '}</Text>}{v}<Text style={[s.unit, soft]}> {u}</Text></Text>
@@ -78,7 +78,7 @@ export function Focus({ session, cards, nextId, nextShort, done, total, lang, un
       </View>
 
       {total > 0 && (
-        <Press label={t(lang, 'allEx')} onPress={onAll} style={[s.all, { backgroundColor: look.card.fill }]}>
+        <Press on="fixed" label={t(lang, 'allEx')} onPress={onAll} style={[s.all, { backgroundColor: look.card.fill }]}>
           <Text style={[s.allText, ink]}>{t(lang, 'allEx')}</Text>
           <Text style={[s.allText, NUM, soft]}>{done}/{total}</Text>
         </Press>
@@ -89,9 +89,9 @@ export function Focus({ session, cards, nextId, nextShort, done, total, lang, un
         {face === 'rest' ? (
           <Animated.View key="rest" entering={FadeIn.duration(200)} style={s.pillRow}>
             {[['−15', () => onAdjust(-15)], ['+15', () => onAdjust(15)]].map(([k, f]) => (
-              <Press key={k as string} label={k as string} onPress={f as () => void} style={s.round}><Text style={s.roundText}>{k as string}</Text></Press>
+              <Press on="fixed" key={k as string} label={k as string} onPress={f as () => void} style={s.round}><Text style={s.roundText}>{k as string}</Text></Press>
             ))}
-            <Press label={t(lang, 'skip')} onPress={onSkip} style={[s.round, s.wide]}><Text style={s.roundText}>{t(lang, 'skip')}</Text></Press>
+            <Press on="fixed" label={t(lang, 'skip')} onPress={onSkip} style={[s.round, s.wide]}><Text style={s.roundText}>{t(lang, 'skip')}</Text></Press>
           </Animated.View>
         ) : face === 'set' && card && row ? (
           <Animated.View key="set" entering={FadeIn.duration(200)} style={s.pillRow}>
@@ -102,16 +102,16 @@ export function Focus({ session, cards, nextId, nextShort, done, total, lang, un
               ))}
             </View>
             <Text style={[s.pillText, { color: onPill }]} numberOfLines={1}>{t(lang, 'logSet')}</Text>
-            <Press label={t(lang, 'logSet')} onPress={() => onTick(row.set)} style={[s.tick, { backgroundColor: green ? '#FFFFFF' : C.go }]}>
+            <Press on="fixed" label={t(lang, 'logSet')} onPress={() => onTick(row.set)} style={[s.tick, { backgroundColor: green ? '#FFFFFF' : C.go }]}>
               <Icon name="check" color={green ? C.goDeep : C.goInk} size={30} />
             </Press>
           </Animated.View>
         ) : face === 'paused' ? (
-          <Press label={t(lang, 'resumeIt')} onPress={onResume} style={s.pillTap}><Text style={[s.pillText, s.alone, { color: onPill }]}>{t(lang, 'resumeIt')}</Text></Press>
+          <Press on="fixed" label={t(lang, 'resumeIt')} onPress={onResume} style={s.pillTap}><Text style={[s.pillText, s.alone, { color: onPill }]}>{t(lang, 'resumeIt')}</Text></Press>
         ) : face === 'empty' ? (
-          <Press label={t(lang, 'addExercise')} onPress={onAdd} style={s.pillTap}><Text style={[s.pillText, s.alone, { color: C.goText }]}>+ {t(lang, 'addExercise')}</Text></Press>
+          <Press on="fixed" label={t(lang, 'addExercise')} onPress={onAdd} style={s.pillTap}><Text style={[s.pillText, s.alone, { color: C.goText }]}>+ {t(lang, 'addExercise')}</Text></Press>
         ) : (
-          <Press label={t(lang, 'allEx')} onPress={onAll} style={s.pillTap}><Text style={[s.pillText, s.alone, { color: onPill }]}>{t(lang, 'allEx')}</Text></Press>
+          <Press on="fixed" label={t(lang, 'allEx')} onPress={onAll} style={s.pillTap}><Text style={[s.pillText, s.alone, { color: onPill }]}>{t(lang, 'allEx')}</Text></Press>
         )}
       </Animated.View>
     </View>

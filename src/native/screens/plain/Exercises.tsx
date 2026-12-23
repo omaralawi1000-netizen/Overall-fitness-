@@ -13,6 +13,7 @@ import { Press } from '../../ui/Press';
 import { TYPE, useLook } from '../../ui/theme';
 import { Button, openForm, save } from './kit';
 import { cap, L, lang } from './say';
+import { Scrolls } from '../../ui/scroll';
 
 const muscle = (m: string) => { const w = MUSCLE_WORDS[m]; return cap(w ? L(w.en, w.da) : m); };
 const KINDS: [LogType, string][] = [['weightReps', L('Weight and reps', 'Vægt og reps')], ['bodyweightReps', L('Bodyweight reps', 'Kropsvægt, reps')], ['assisted', L('With help', 'Med hjælp')], ['duration', L('Time', 'Tid')], ['distance', L('Distance', 'Distance')]];
@@ -53,14 +54,14 @@ function Pick({ records, close, onPick }: { records: AnyRecord[]; close: () => v
         <TextInput accessibilityLabel={L('Search', 'Søg')} value={q} onChangeText={setQ} placeholder={L('Search', 'Søg')} placeholderTextColor={ink.soft} autoCorrect={false}
           style={[TYPE.body, { minHeight: 52, borderRadius: 16, paddingHorizontal: 16, color: ink.ink, backgroundColor: ink.track }]} />
       </View>
-      <FlatList data={list} keyExtractor={(x) => x.id} keyboardShouldPersistTaps="handled" initialNumToRender={14} contentContainerStyle={{ paddingBottom: 40 }}
+      <Scrolls>{(moves) => <FlatList {...moves} data={list} keyExtractor={(x) => x.id} keyboardShouldPersistTaps="handled" initialNumToRender={14} contentContainerStyle={{ paddingBottom: 40 }}
         ListFooterComponent={<View style={{ padding: 20 }}><Button quiet label={L('Make your own', 'Lav din egen')} onPress={make} /></View>}
         renderItem={({ item }) => (
           <Press label={named(item)} onPress={() => { close(); onPick(item.id); }} style={[styles.item, { borderBottomColor: ink.track }]}>
             <Text style={[TYPE.body, { color: ink.ink }]}>{named(item)}</Text>
             <Text style={[TYPE.small, { color: ink.soft }]}>{item.muscles.map(muscle).join(' · ')}</Text>
           </Press>
-        )} />
+        )} />}</Scrolls>
     </View>
   );
 }

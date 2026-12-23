@@ -617,6 +617,25 @@ function thursday() {
     return { ok: !!seen, detail: words().slice(0, 25) };
   });
   internet(true);
+  step('a page scrolled with the finger on a button scrolls, and nothing is pressed', () => {
+    /** Drag the page from this button, as slowly as a thumb does. How far the button went, or true when it went off the screen. */
+    const drag = (w, dy, ms) => {
+      const b = scrollTo(w);
+      sh(`input swipe ${b.x} ${b.y} ${b.x} ${b.y + dy} ${ms}`);
+      sleep(1500);
+      const now = pick(nodes(), w);
+      return now ? Math.abs(now.y - b.y) : true;
+    };
+    const SLOW = [300, 600, 1200];
+    toTabs('Food');
+    const food = SLOW.map((ms) => drag('Mark the day complete', 300, ms));
+    const day = scrollTo(/^(Mark the day complete|Day complete, tap to reopen)$/)?.desc;
+    toTabs('Train');
+    const train = SLOW.map((ms) => drag('Start', -200, ms));
+    const started = !!pick(nodes(), 'Make the workout small');
+    picture('2-scrolled-on-a-button');
+    return { ok: day === 'Mark the day complete' && !started && food.every((d) => d === true || d > 100), detail: { food, day, train, started } };
+  });
 
   // 3. the workout, one rest spent with the phone locked
   setClock(`${THURSDAY}T17:00:00+01:00`);
@@ -657,9 +676,11 @@ function thursday() {
     still(0);
     picture('3-lock-screen-done');
     sh('input keyevent KEYCODE_SLEEP');
-    const over = () => new RegExp(`pkg=${PKG.replaceAll('.', '\\.')} user=\\S+ id=2 `).test(sh('dumpsys notification --noredact'));
+    const notes = () => sh('dumpsys notification --noredact').split('\n').filter((x) => x.includes('NotificationRecord(') && x.includes(`pkg=${PKG} `));
     let told = false;
-    for (let i = 0; i < 45 && !(told = over()); i++) sleep(1000);
+    for (let i = 0; i < 45 && !(told = notes().some((x) => x.includes(' id=2 '))); i++) sleep(1000);
+    sleep(2000);
+    const folded = notes().filter((x) => /Aggregate_|ranker_group/.test(x)).map((x) => x.trim().slice(0, 160)); // Android's own group around the two: Done would be two unfolds away
     const locked = /isKeyguardShowing=true|mDreamingLockscreen=true/.test(sh('dumpsys window'));
     sh('input keyevent KEYCODE_WAKEUP');
     sleep(1500);
@@ -668,7 +689,7 @@ function thursday() {
     sleep(1500);
     openApp();
     const n = count();
-    return { ok: told && locked && shown && done && n?.[0] === 4, detail: { shown, done, told, locked, sets: n, ...(shown && done ? {} : { lockScreen: seen.slice(0, 20) }) } };
+    return { ok: told && locked && shown && done && !folded.length && n?.[0] === 4, detail: { shown, done, told, folded, locked, sets: n, ...(shown && done ? {} : { lockScreen: seen.slice(0, 20) }) } };
   });
 
   // 4. a newer version over the top, in the middle of the workout
@@ -688,6 +709,8 @@ function thursday() {
     for (let i = 0; i < 12 && find(/^(Log set|Every set is done)$/, 60)?.desc === 'Log set'; i++) logSet();
     if (!find('Every set is done', 5)) throw new Error('sets are still open');
     const f = find('Hold to finish');
+    sh(`input tap ${f.x} ${f.y}`);
+    const hint = find(/^Hold Finish/, 3)?.text; // gone again after a moment, so only written down
     sh(`input swipe ${f.x} ${f.y} ${f.x} ${f.y} 1200`);
     const done = find('Done', 20); // the summary's own button; the home behind it is listed too
     picture('4-summary');
@@ -696,7 +719,7 @@ function thursday() {
     toTabs('Train');
     const left = find(/Wrestling is still on today/, 15); // the plan's Thursday sport, as Home and Your week have it
     picture('4-train-after');
-    return { ok: !!done && !!left, detail: { summary: seen.slice(0, 25), train: words().slice(0, 12) } };
+    return { ok: !!done && !!left, detail: { hint, summary: seen.slice(0, 25), train: words().slice(0, 12) } };
   });
 
   // 5. dinner, then the correction

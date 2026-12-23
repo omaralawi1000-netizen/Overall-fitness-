@@ -29,6 +29,7 @@ class CoreReceiver : BroadcastReceiver() {
         Core.log(context, "button $action (rev $rev): ${answer.getString("status")}${answer.optString("reason").let { if (it.isEmpty()) "" else " $it" }}")
         Core.repair(context, "button")
       }
+      ALERT_GONE -> Ring.gone(context)
       ALARM -> {
         val ticket = intent.getStringExtra("ticket") ?: return
         Alarms.fired(context, ticket)
@@ -42,6 +43,7 @@ class CoreReceiver : BroadcastReceiver() {
   companion object {
     const val BUTTON = "dev.aven2.core.BUTTON"
     const val ALARM = "dev.aven2.core.ALARM"
+    const val ALERT_GONE = "dev.aven2.core.ALERT_GONE"
   }
 }
 

@@ -346,7 +346,7 @@ behind plain buttons that are nobody's design. A yes alone isn't enough: 2, 3, 6
     *There already:* the questions (`docs/COACH.md` §6), goals as memory the Coach reads, sports with days and times in the week, routines,
     and a starter week from the same answers. *Missing:* the talk itself, one place that saves all its answers (`onboard_profile` and
     `set_goal` are planned, not built), and reading in a program he types or photographs instead of building it by hand.
-22. **It looks like an app** (eyes). **New:** there is no icon, launch picture, notification icon or version number yet.
+22. **It looks like an app** (eyes). **New:** there is no icon, launch picture or version number yet (the notifications have a plain barbell since 23 Dec).
 23. **Danish all the way** (Claude, then a Danish reader). The app is fixed to English and doesn't listen to the language
     setting. About 60 texts and the camera question have no Danish.
 24. **A Coach for friends** (his yes). Their own Claude key with a short guide, or an invite through a small server of his

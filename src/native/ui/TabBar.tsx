@@ -82,7 +82,7 @@ export function TabBar() {
           ))}
         </View>
       </GestureDetector>
-      <Press label="Talk to the Coach" onPress={() => openCoach()}
+      <Press on="fixed" label="Talk to the Coach" onPress={() => openCoach()}
         style={{ width: H, height: H, borderRadius: H / 2, backgroundColor: fill, boxShadow: edge, alignItems: 'center', justifyContent: 'center', gap: 1 }}>
         <Icon name="coach" color={on} size={22} />
         <Text maxFontSizeMultiplier={1.2} style={[TYPE.tab, { color: on }]}>{names.coach}</Text>
@@ -102,7 +102,7 @@ function Item({ tab, name, i, tabW, x, on, off }: { tab: Tab; name: string; i: n
     </View>
   );
   return (
-    <Press label={name} onPress={() => { haptic.select(); go(tab); }} style={{ width: tabW, alignItems: 'center', justifyContent: 'center' }}>
+    <Press on="fixed" label={name} onPress={() => { haptic.select(); go(tab); }} style={{ width: tabW, alignItems: 'center', justifyContent: 'center' }}>
       <Animated.View style={grow}>
         {face(off)}
         <Animated.View style={[{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0 }, lit]}>{face(on)}</Animated.View>

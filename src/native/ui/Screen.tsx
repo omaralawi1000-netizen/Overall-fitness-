@@ -8,6 +8,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { goBack, useNav } from '../nav';
 import { Icon } from './Icon';
 import { Press } from './Press';
+import { Moved } from './scroll';
 import { SIZE, TYPE, useLook, type Look } from './theme';
 
 /** The page's background: the blurred wallpaper, still, with a wash so text reads. Opaque, so a pushed page covers. */
@@ -44,7 +45,8 @@ export function Screen({ title, back, right, children, contentStyle, scrollY }: 
   const insets = useSafeAreaInsets();
   const own = useSharedValue(0);
   const y = scrollY ?? own;
-  const onScroll = useAnimatedScrollHandler((e) => { y.value = e.contentOffset.y; });
+  const moved = useSharedValue(0);
+  const onScroll = useAnimatedScrollHandler((e) => { y.value = e.contentOffset.y; moved.value = Date.now(); });
   const room = useBottomRoom();
   const barH = insets.top + SIZE.topBar;
   // the large title is gone by the time it has scrolled its own height; the bar's title and fill come in over the last part
@@ -60,6 +62,7 @@ export function Screen({ title, back, right, children, contentStyle, scrollY }: 
   return (
     <View style={{ flex: 1 }}>
       <Backdrop look={look} />
+      <Moved.Provider value={moved}>
       <Animated.ScrollView onScroll={onScroll} scrollEventThrottle={1} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled"
         contentContainerStyle={[{ paddingTop: barH + 4, paddingBottom: room, paddingHorizontal: SIZE.side, gap: 14 }, contentStyle]}>
         <Animated.View style={[{ transformOrigin: 'left center', marginBottom: 6 }, large]}>
@@ -67,12 +70,13 @@ export function Screen({ title, back, right, children, contentStyle, scrollY }: 
         </Animated.View>
         {children}
       </Animated.ScrollView>
+      </Moved.Provider>
       <View pointerEvents="box-none" style={{ position: 'absolute', top: 0, left: 0, right: 0, height: barH }}>
         <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: look.bar.fill, boxShadow: look.tone === 'light' ? '0px 1px 0px rgba(18,26,46,0.06)' : '0px 1px 0px rgba(255,255,255,0.06)' }, bar]} />
         <View pointerEvents="box-none" style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: SIZE.topBar, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 8 }}>
           <View style={{ width: 56 }}>
             {back && (
-              <Press label="Back" onPress={() => goBack()} style={styles.round}>
+              <Press on="fixed" label="Back" onPress={() => goBack()} style={styles.round}>
                 <Icon name="back" color={look.ink.ink} size={24} />
               </Press>
             )}

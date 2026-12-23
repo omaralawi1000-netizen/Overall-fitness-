@@ -175,7 +175,7 @@ export function Pad({ target, lang, unit, onClose, onSave, onLog, closeRef }: {
           <Text style={s.sub}>{shown.sub}</Text>
           <View style={s.fields}>
             {fields.map((f) => (
-              <Press key={f} label={labelOf(f)} onPress={() => { setField(f); fresh.current = true; }} style={[s.field, f === field && s.fieldOn]}>
+              <Press on="fixed" key={f} label={labelOf(f)} onPress={() => { setField(f); fresh.current = true; }} style={[s.field, f === field && s.fieldOn]}>
                 <Text style={[s.fieldVal, NUM, f === field && { color: C.goText }]}>{shownNum(text[f]) || '–'}</Text>
                 <Text style={s.fieldUnit}>{labelOf(f)}</Text>
               </Press>
@@ -183,12 +183,12 @@ export function Pad({ target, lang, unit, onClose, onSave, onLog, closeRef }: {
           </View>
           <GestureDetector gesture={scrub}>
             <View style={s.scrub} accessibilityHint={lang === 'da' ? 'Træk til siden for at ændre' : 'Drag sideways to change'}>
-              <Press label="−" onPress={() => nudge(field, -1)} style={s.step}><Text style={s.stepText}>−</Text></Press>
+              <Press on="fixed" label="−" onPress={() => nudge(field, -1)} style={s.step}><Text style={s.stepText}>−</Text></Press>
               <Animated.View style={[s.big, lean]}>
                 <Rolling text={shownNum(text[field]) || '0'} style={s.bigText} />
                 <Text style={s.bigUnit}>{labelOf(field)}</Text>
               </Animated.View>
-              <Press label="+" onPress={() => nudge(field, 1)} style={s.step}><Text style={s.stepText}>+</Text></Press>
+              <Press on="fixed" label="+" onPress={() => nudge(field, 1)} style={s.step}><Text style={s.stepText}>+</Text></Press>
             </View>
           </GestureDetector>
           <View style={s.ruler}>
@@ -198,12 +198,12 @@ export function Pad({ target, lang, unit, onClose, onSave, onLog, closeRef }: {
           </View>
           <View style={s.keys}>
             {['1', '2', '3', '4', '5', '6', '7', '8', '9', '.', '0', '⌫'].map((k) => (
-              <Press key={k} label={k === '⌫' ? (lang === 'da' ? 'Slet' : 'Delete') : k} onPress={() => key(k)} style={s.key}>
+              <Press on="fixed" key={k} label={k === '⌫' ? (lang === 'da' ? 'Slet' : 'Delete') : k} onPress={() => key(k)} style={s.key}>
                 <Text style={[s.keyText, k === '.' && !(field === 'kg' || field === 'distanceM') && { opacity: 0.25 }]}>{k === '.' ? (lang === 'da' ? ',' : '.') : k}</Text>
               </Press>
             ))}
           </View>
-          <Press label={shown.done ? t(lang, 'save') : t(lang, 'set')} onPress={() => (shown.done ? onSave(values()) : onLog(values()))} style={s.primary}>
+          <Press on="fixed" label={shown.done ? t(lang, 'save') : t(lang, 'set')} onPress={() => (shown.done ? onSave(values()) : onLog(values()))} style={s.primary}>
             <Text style={s.primaryText}>{t(lang, shown.done ? 'save' : 'logSet')}</Text>
           </Press>
         </View>

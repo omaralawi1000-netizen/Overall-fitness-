@@ -56,13 +56,13 @@ the red for taking something away are still the workout's own placeholders.
   drains with the clock, to an end time that is stored, so a locked phone comes back to the right second. −15, +15, skip. The last three
   seconds each pulse and tick, zero turns the bar deep green ("Go") and counts how far over you are, for three minutes; then it goes back to
   saying what's next. The bar says what's next ("Rest → Set 3"): the
-  first open set after the last one you ticked (by time, so going back to an earlier set carries on from there), so a warm-up you skipped doesn't hold it up; tap it to scroll there. A
+  first open set after the last one you ticked (by time, so going back to an earlier set carries on from there), so a warm-up you skipped doesn't hold it up. Tapping the bar opens that set in Focus, also while the rest counts and at "Go" (23 Dec; before, only the bar without a clock did). A
   bodyweight exercise shows only its reps until you add weight in the pad. When the next set moves to another exercise, its card glides up.
   The phone itself knows about the rest too, so it is heard with the phone locked: "When the phone is locked" below.
 - **Changing the workout:** tap an exercise's name for swap (same main muscle first), move up or down, rest time and
   remove (with Undo). Tap a set number to make it a warm-up or a working set, or delete it. "Add exercise" at the end.
   A swap with sets done keeps them and moves the rest to the new exercise.
-- **Finishing is a hold** (a tap never ends a workout): the fill runs while you hold and springs back if you let go. A
+- **Finishing is a hold** (a tap never ends a workout; it says "Hold Finish to end the workout", 23 Dec): the fill runs while you hold and springs back if you let go. A
   workout with nothing logged is thrown away instead (with Undo). "Throw away" at the bottom is a longer hold. Pause
   stops the clock and the rest; logging a set resumes it. A new workout waits until the last finish or Undo is really
   saved, so a finish that fails (the workout comes back, with a note) never leaves two open.

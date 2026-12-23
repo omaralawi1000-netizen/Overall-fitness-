@@ -127,7 +127,7 @@ export function SheetHeader({ title, onClose, left, right }: { title: string; on
         {left}
         <Text accessibilityRole="header" style={[TYPE.heading, { flex: 1, color: look.ink.ink }]}>{title}</Text>
         {right}
-        <Press label="Close" onPress={onClose} style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: look.ink.track, alignItems: 'center', justifyContent: 'center' }}>
+        <Press on="fixed" label="Close" onPress={onClose} style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: look.ink.track, alignItems: 'center', justifyContent: 'center' }}>
           <Icon name="plus" color={look.ink.ink} size={20} turn={45} />
         </Press>
       </View>

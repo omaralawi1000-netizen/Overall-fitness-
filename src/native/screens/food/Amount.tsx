@@ -11,6 +11,7 @@ import { Press } from '../../ui/Press';
 import { Dial } from './Dial';
 import { Button, Chip, Num } from './parts';
 import { F, type FoodLook } from './look';
+import { Scrolls } from '../../ui/scroll';
 
 export type AmountMode = 'log' | 'edit' | 'pick';
 
@@ -40,7 +41,7 @@ export function Amount({ food, initial, meal: firstMeal, mode, look, onDone, onR
   // the button stays at the bottom of the sheet; on a short screen the rest scrolls above it
   return (
     <View style={{ flex: 1 }}>
-    <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 16 }} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+    <Scrolls>{(moves) => <ScrollView {...moves} style={{ flex: 1 }} contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 16 }} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
       <View style={styles.badgeRow}>
         <Text style={[styles.badge, { color: ink.soft }]}>{sourceBadge(food)}{typical ? ' · typical values' : ''}</Text>
         {onEdit ? <Press label="Edit your food" onPress={() => onEdit(qty, meal)}><Text style={[styles.badge, styles.edit, { color: ink.ink }]}>Edit</Text></Press> : null}
@@ -92,7 +93,7 @@ export function Amount({ food, initial, meal: firstMeal, mode, look, onDone, onR
         Per 100 {food.basis}: {food.per100.kcal !== undefined ? `${Math.round(food.per100.kcal)} kcal` : 'kcal unknown'}
         {food.per100.protein !== undefined ? ` · ${food.per100.protein} g protein` : ''}
       </Text>
-    </ScrollView>
+    </ScrollView>}</Scrolls>
     <View style={styles.foot}>
       <Button ink={ink} disabled={!p}
         label={mode === 'edit' ? 'Save' : mode === 'pick' ? 'Add to recipe' : `Log${p?.nutrients.kcal !== undefined ? ` · ${Math.round(p.nutrients.kcal)} kcal` : ''}`}

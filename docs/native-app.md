@@ -761,7 +761,7 @@ Buttons, on the locked phone:
 What Aven changes, seen on the lock screen each time:
 7. Tick two sets out of order; untick one; −15; swap the exercise; add one; delete a set; move one up. Then Undo.
 8. Pause, lock for 90 s: silence. **Resume** on the lock screen: it rings when the rest that was left is over.
-9. Unlock into Aven during "Rest over": it goes. Turn the screen on without unlocking instead: it stays.
+9. At "Rest over" there is one card with the next set and Done, not a folded pair (changed 23 Dec); swipe it away and the workout's own card has Done again. Unlock into Aven during "Rest over": it goes. Turn the screen on without unlocking instead: it stays.
 
 The hard ones:
 10. Done, then at once `adb shell am kill <app id>` and `adb shell am crash <app id>`: the set is there, the rest rings.
@@ -790,7 +790,8 @@ for what an emulator can't tell: the real keyboard, a really locked phone in a p
 free. It leaves the phone's clock alone, so "today" is the real day.
 
 **Get ready (on the PC, nothing on the phone yet)**
-1. Check out the newest commit of PR #200 whose "phone-build" is green, then `AVEN_WRITE_PROOF_DATA=1 npx vitest run tests/engine/proof-data.test.ts`: it
+1. Check out the newest commit of PR #200 whose "phone-build" is green. If Expo's version check stops the build (newer patch versions came out, 23 Dec), add `--as-built`:
+   the phone then gets exactly the packages GitHub tested. Newer packages come in their own change, with the whole day run again. Then `AVEN_WRITE_PROOF_DATA=1 npx vitest run tests/engine/proof-data.test.ts`: it
    writes the made-up old-Aven file (`made-up-old-aven.json` in the proofs folder's `data`).
 2. `node tools/native-app/build-signed.mjs --profile test --abi arm64-v8a --and-newer`: two builds of the same app, the second
    one version up. Keep both; the second is for step 6.

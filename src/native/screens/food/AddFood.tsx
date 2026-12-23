@@ -128,7 +128,7 @@ function AddFood({ first, meal, day, close }: { first: Page; meal: string; day?:
 
   const header = (
     <SheetHeader title={TITLES[page.kind]} onClose={onClose} left={stack.length > 1 ? (
-      <Press label="Back" onPress={back} style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: ink.track, alignItems: 'center', justifyContent: 'center' }}>
+      <Press on="fixed" label="Back" onPress={back} style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: ink.track, alignItems: 'center', justifyContent: 'center' }}>
         <Icon name="back" color={ink.ink} size={22} />
       </Press>
     ) : undefined} />

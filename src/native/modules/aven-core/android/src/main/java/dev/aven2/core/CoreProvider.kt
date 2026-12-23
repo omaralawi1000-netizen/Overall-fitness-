@@ -36,8 +36,8 @@ open class CoreProvider : ContentProvider() {
       "lines" -> Core.store(c).lines(arg ?: "")
       // the app's three (src/contracts/live.ts, CorePort): look, tell and recorded
       "look" -> {
-        Core.repair(c, arg ?: "app")
         if (Ring.inFront(c)) Ring.clear(c) // back in Aven he sees for himself that the rest is over
+        Core.repair(c, arg ?: "app") // and draws the workout's own notification again
         held(c)
       }
       "tell" -> Core.handle(c, JSONObject(arg ?: "{}")).let { held(c).put("answer", it) }

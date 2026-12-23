@@ -101,6 +101,7 @@ class CorePhoneTest {
     for ((type, field) in listOf(Core::class.java to "store", WorkoutService::class.java to "instance")) type.getDeclaredField(field).apply { isAccessible = true }.let { f ->
       (f.get(null) as? Store)?.close(); f.set(null, null)
     }
+    Ring::class.java.getDeclaredField("up").apply { isAccessible = true }.set(null, null)
   }
   private fun restart(offForMs: Long) {
     die()
@@ -281,11 +282,23 @@ class CorePhoneTest {
     s.destroy()
   }
 
+  @Test fun `while the alert is up the workout steps behind it, so Android can't fold the two into one`() {
+    adopt(); val s = service(); tap(shown()!!, "Done"); alarm()
+    val quiet = notifications.getNotificationChannel(shown()!!.channelId)
+    assertEquals("Android groups what alerts, and this no longer does", NotificationManager.IMPORTANCE_LOW, quiet.importance)
+    assertEquals("Push", title(shown()!!)); assertEquals("1 of 4 sets", text(shown()!!)); assertEquals("Done is on the alert", emptyList<String>(), labels(shown()!!))
+    // swiped away, or gone after its three minutes: the next set and its Done are on the workout's own again
+    val swiped = alert()!!.deleteIntent
+    notifications.cancel(Surfaces.ALERT); shot(swiped)
+    assertEquals(Surfaces.CH_WORKOUT, shown()!!.channelId); assertEquals("Set 1 · 80 kg × 8", text(shown()!!)); assertEquals(listOf("Done"), labels(shown()!!))
+    s.destroy()
+  }
+
   @Test fun `an alert left behind by a kill goes on the next way back in, one that still counts stays`() {
     adopt(); val s = service(); tap(shown()!!, "Done"); alarm()
     val left = alert()!!
     Core.repair(app, "app"); settle(); assertNotNull(alert())
-    tap(shown()!!, "Done"); assertNull(alert())
+    tap(alert()!!, "Done"); assertNull(alert())
     notifications.notify(Surfaces.ALERT, left) // killed before it was taken away
     Core.repair(app, "app"); settle(); assertNull(alert())
     s.destroy()

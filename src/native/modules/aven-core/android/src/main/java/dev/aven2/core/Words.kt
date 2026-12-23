@@ -16,7 +16,7 @@ object Words {
     "set" to ("Set" to "Sæt"), "warmup" to ("Warm-up" to "Opvarmning"), "reps" to ("reps" to "gent."), "rest" to ("Rest" to "Pause"),
     "restOver" to ("Rest over" to "Pausen er slut"), "allDone" to ("Every set is done" to "Alle sæt er lavet"), "paused" to ("Paused" to "På pause"),
     "done" to ("Done" to "Færdig"), "skip" to ("Skip" to "Spring over"), "resume" to ("Resume" to "Fortsæt"), "open" to ("Open Aven" to "Åbn Aven"),
-    "workout" to ("Workout" to "Træning"),
+    "workout" to ("Workout" to "Træning"), "of" to ("of" to "af"), "sets" to ("sets" to "sæt"),
   )
 
   fun lang(state: JSONObject) = state.optString("lang", "en")
@@ -46,6 +46,13 @@ object Words {
       "${of(lang, "set")} ${working.indexOfFirst { it.getString("id") == set.getString("id") } + 1}"
     }
     return listOf(name, numbers(set.getJSONObject("plan"), state.optString("unit", "kg"), lang)).filter { it.isNotEmpty() }.joinToString(" · ")
+  }
+
+  /** "3 of 9 sets", for the workout while the alert says what is next. */
+  fun progress(state: JSONObject): String {
+    val sets = Rules.setsOf(state).filter { !it.has("out") }
+    val lang = lang(state)
+    return "${sets.count { it.has("done") }} ${of(lang, "of")} ${sets.size} ${of(lang, "sets")}"
   }
 
   /** The next set on one line, or that every set is done. */

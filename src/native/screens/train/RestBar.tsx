@@ -75,7 +75,7 @@ export function RestBar({ session, next, nextShort, nextSub, lang, onAdjust, onS
           <Text style={s.kicker}>{t(lang, 'paused')}</Text>
           <Text style={s.line} numberOfLines={1}>{next ?? t(lang, 'allDone')}</Text>
         </View>
-        <Press label={t(lang, 'resumeIt')} onPress={onResume} style={s.solid}><Text style={s.solidText}>{t(lang, 'resumeIt')}</Text></Press>
+        <Press on="fixed" label={t(lang, 'resumeIt')} onPress={onResume} style={s.solid}><Text style={s.solidText}>{t(lang, 'resumeIt')}</Text></Press>
       </Animated.View>
     );
   }
@@ -84,25 +84,25 @@ export function RestBar({ session, next, nextShort, nextSub, lang, onAdjust, onS
       <Animated.View style={[StyleSheet.absoluteFill, s.fill, fill]} />
       {resting || over ? (
         <>
-          <View style={s.clockCol}>
+          <Press on="fixed" label={`${over ? t(lang, 'go') : t(lang, 'rest')}, ${next ?? t(lang, 'allDone')}`} onPress={onNext} style={s.clockCol}>
             <Text style={s.kicker} numberOfLines={1}>{over ? t(lang, 'go') : t(lang, 'rest')}{next ? `  →  ${nextShort}` : ''}</Text>
             <Animated.View style={[s.clockRow, big]}>
               <Text style={[s.clock, NUM]}>{over ? `+${clock(-left!)}` : clock(left! + 999)}</Text>
               {!!next && <Text style={[s.nextSub, s.clockSub]} numberOfLines={1}>{nextSub}</Text>}
             </Animated.View>
-          </View>
+          </Press>
           {resting ? (
             <View style={s.btns}>
-              <Press label="−15" onPress={() => onAdjust(-15)} style={s.round}><Text style={s.roundText}>−15</Text></Press>
-              <Press label="+15" onPress={() => onAdjust(15)} style={s.round}><Text style={s.roundText}>+15</Text></Press>
-              <Press label={t(lang, 'skip')} onPress={onSkip} style={s.round}><Text style={s.roundText}>›</Text></Press>
+              <Press on="fixed" label="−15" onPress={() => onAdjust(-15)} style={s.round}><Text style={s.roundText}>−15</Text></Press>
+              <Press on="fixed" label="+15" onPress={() => onAdjust(15)} style={s.round}><Text style={s.roundText}>+15</Text></Press>
+              <Press on="fixed" label={t(lang, 'skip')} onPress={onSkip} style={s.round}><Text style={s.roundText}>›</Text></Press>
             </View>
           ) : (
-            <Press label={t(lang, 'skip')} onPress={onSkip} style={s.round}><Text style={s.roundText}>✕</Text></Press>
+            <Press on="fixed" label={t(lang, 'skip')} onPress={onSkip} style={s.round}><Text style={s.roundText}>✕</Text></Press>
           )}
         </>
       ) : (
-        <Press label={next ?? t(lang, 'allDone')} onPress={onNext} style={s.nextTap}>
+        <Press on="fixed" label={next ?? t(lang, 'allDone')} onPress={onNext} style={s.nextTap}>
           <View style={s.textCol}>
             <Text style={s.kicker}>{next ? t(lang, 'next') : t(lang, 'done')}</Text>
             <Text style={s.line} numberOfLines={1}>{next ?? t(lang, 'allDone')}</Text>
@@ -121,7 +121,7 @@ const mk = (C: Pal) => StyleSheet.create({
   nextTap: { flex: 1, height: '100%', justifyContent: 'center' },
   kicker: { fontFamily: F.medium, fontSize: 11, letterSpacing: 0.8, textTransform: 'uppercase', color: C.barSoft },
   line: { fontFamily: F.semibold, fontSize: 16, color: C.barInk, marginTop: 1 },
-  clockCol: { flex: 1 },
+  clockCol: { flex: 1, height: '100%', justifyContent: 'center' },
   clockRow: { flexDirection: 'row', alignItems: 'baseline', gap: 10, transformOrigin: 'left center' },
   clockSub: { flexShrink: 1, fontSize: 13 },
   clock: { fontFamily: F.semibold, fontSize: 30, color: C.barInk, letterSpacing: -0.5 },

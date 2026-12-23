@@ -15,6 +15,7 @@ import { F, type Ink } from '../home/look';
 import { Press } from '../ui/Press';
 import { Icon } from './parts';
 import type { Session } from './session';
+import { Scrolls } from '../ui/scroll';
 
 type Fill = { backgroundColor: string; borderColor: string; borderTopColor: string };
 
@@ -132,16 +133,16 @@ export function MemorySheet({
           <View style={st.header}>
             <Text style={[st.h, { color: ink.ink, flex: 1 }]}>{da ? 'Hukommelse og opfølgninger' : 'Memory & check-ins'}</Text>
             {lastUndo && (
-              <Press label={t('undo')} onPress={() => void undoLast()} style={[st.smallBtn, { backgroundColor: ink.button }]}>
+              <Press on="fixed" label={t('undo')} onPress={() => void undoLast()} style={[st.smallBtn, { backgroundColor: ink.button }]}>
                 <Text style={[st.smallBtnT, { color: ink.buttonInk }]}>{t('undo')}</Text>
               </Press>
             )}
-            <Press label={t('close')} onPress={() => closeRef.current()} style={[st.round, { backgroundColor: ink.track }]}>
+            <Press on="fixed" label={t('close')} onPress={() => closeRef.current()} style={[st.round, { backgroundColor: ink.track }]}>
               <Icon name="close" color={ink.ink} />
             </Press>
           </View>
 
-          <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ gap: 14, paddingBottom: 8 }}>
+          <Scrolls>{(moves) => <ScrollView {...moves} showsVerticalScrollIndicator={false} contentContainerStyle={{ gap: 14, paddingBottom: 8 }}>
             <Text style={[st.section, { color: ink.soft }]}>
               {da ? `Aktive noter (${notes.length})` : `Active notes (${notes.length})`}
             </Text>
@@ -220,7 +221,7 @@ export function MemorySheet({
                 ))}
               </>
             )}
-          </ScrollView>
+          </ScrollView>}</Scrolls>
         </View>
       </Animated.View>
     </View>
