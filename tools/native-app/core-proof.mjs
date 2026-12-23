@@ -104,8 +104,8 @@ function tapOnLockScreen(label) {
   }
   return false;
 }
-/** Live Updates came with Android 16's December 2025 update (36.1). */
-const hasLiveUpdates = () => Number(sh('getprop ro.build.version.sdk_full') || sh('getprop ro.build.version.sdk')) >= 36.1;
+/** Whether this phone lets Aven into its live bar (Android 16 and up, where the bar is switched on). */
+const hasLiveUpdates = () => door('live').live;
 
 const SETS = [
   { id: 's1', slotId: 'x0', exerciseId: 'bench-press', exercise: 'Bench press', type: 'working', plan: { kg: 60, reps: 8 }, restSec: 20 },

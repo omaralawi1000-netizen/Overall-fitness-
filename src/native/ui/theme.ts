@@ -2,7 +2,8 @@
 // new look drops in by changing this file alone. It points at the home's look (home/look.ts, redesigned 6 Dec after
 // "Just do it the way you think would be beautiful"; not approved yet): the same white frost with a lit rim, the same
 // shadow, one colour per part of the day (DATA) and thin big numbers. Motion lives in ../../motion/tokens.ts.
-import { useEffect, useState, useSyncExternalStore } from 'react';
+import { useSyncExternalStore } from 'react';
+import { AppState } from 'react-native';
 import { DATA, F, INK, WALLPAPERS, type Ink, type Part, type Tone } from '../home/look';
 import { skyAt, type Sky } from '../home/brief';
 import { useNav } from '../nav';
@@ -128,12 +129,28 @@ function lookFor(sky: Sky): Look {
   };
 }
 
-/** The look of this hour (the wallpaper follows the time of day), checked again every few minutes. */
+// One hour for the whole app. Each piece asked its own clock when it appeared, so a workout begun at 17:00 had the evening's
+// white numbers on the day's pale picture, which was drawn a few minutes before (OnePlus, 23 Dec). Now everything turns in one go.
+let sky: Sky = skyAt(new Date().getHours());
+const skyListeners = new Set<() => void>();
+let turn: ReturnType<typeof setTimeout> | undefined;
+function readSky() {
+  const now = new Date(), next = skyAt(now.getHours());
+  clearTimeout(turn);
+  turn = skyListeners.size ? setTimeout(readSky, 3_600_050 - (now.getMinutes() * 60 + now.getSeconds()) * 1000) : undefined;
+  if (next === sky) return;
+  sky = next;
+  skyListeners.forEach((l) => l());
+}
+// the phone may have slept past the hour, or its clock was set
+AppState.addEventListener('change', (state) => { if (state === 'active') readSky(); });
+function subscribeSky(l: () => void) {
+  skyListeners.add(l);
+  if (skyListeners.size === 1) readSky();
+  return () => { skyListeners.delete(l); };
+}
+
+/** The look of this hour (the wallpaper follows the time of day), the same for every part of the app at every moment. */
 export function useLook(): Look {
-  const [sky, setSky] = useState<Sky>(() => skyAt(new Date().getHours()));
-  useEffect(() => {
-    const t = setInterval(() => setSky(skyAt(new Date().getHours())), 5 * 60_000);
-    return () => clearInterval(t);
-  }, []);
-  return lookFor(sky);
+  return lookFor(useSyncExternalStore(subscribeSky, () => sky));
 }

@@ -93,7 +93,7 @@ has passed its whole test yet; 2 and 10 are the closest.
   swiped Aven away; a rest alert he hears over his music and feels; and the question for permission that the app never asked. After Android's "Force stop" nothing can
   ring until Aven is opened again.
 - **Passed on the locked OnePlus, 22 and 23 December:** Done, +30 and Skip, also with the app fully closed; a fast double press logs one
-  set; a new version put on in the middle of the workout loses nothing; afterwards every set is there once. Fixed on the way: a
+  set (one more case, 0.14 s apart, logged two; fixed 23 December, not tried on the phone again); a new version put on in the middle of the workout loses nothing; afterwards every set is there once. Fixed on the way: a
   scroll pressed the button it began on, "Rest over" came as two cards, a tap on Finish did nothing.
 - **Missing.**
   - The steps that ring or need his hands (about 15 minutes with the OnePlus): Done after a rest (took three presses on the version

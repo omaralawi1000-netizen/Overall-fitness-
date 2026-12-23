@@ -11,6 +11,7 @@ import android.media.AudioAttributes
 import android.media.RingtoneManager
 import android.net.Uri
 import android.os.Build
+import android.os.Bundle
 import android.view.View
 import android.widget.RemoteViews
 import org.json.JSONObject
@@ -71,9 +72,16 @@ object Surfaces {
     })
   }
 
-  /** Live Updates came with Android 16's December 2025 update (36.1); on the first 16 the call isn't there and would crash the core. */
-  private fun canPromote() = Build.VERSION.SDK_INT >= 36 && Build.VERSION.SDK_INT_FULL >= Build.VERSION_CODES_FULL.BAKLAVA_1
-  private fun promote(b: Notification.Builder) { if (canPromote()) b.setRequestPromotedOngoing(true) }
+  /** Android 16 has the live bar from its first version on (36.0, what the OnePlus says it is; 23 Dec). */
+  private fun canPromote() = Build.VERSION.SDK_INT >= 36
+  /** Ask for the live bar. The call for it came with 36.1 and would crash the core on 36.0, so the request goes in as what that call
+   *  writes. The very first 16.0 knows no request and takes a coloured notification for one, which every later one refuses: the
+   *  phone itself says whether what we made will do. */
+  private fun promoted(context: Context, b: Notification.Builder): Notification {
+    if (!canPromote()) return b.build()
+    val n = b.addExtras(Bundle().apply { putBoolean("android.requestPromotedOngoing", true) }).build()
+    return if (n.hasPromotableCharacteristics() || !live(context)) n else b.setColorized(true).build()
+  }
 
   /** The workout has a place of its own on this phone: the live bar, and on a Samsung the Now Bar (docs/native-app.md). */
   internal var live: (Context) -> Boolean = { canPromote() && it.getSystemService(NotificationManager::class.java).canPostPromotedNotifications() }
@@ -124,6 +132,8 @@ object Surfaces {
     val behind = Ring.up(context)
     val b = base(context, if (behind) CH_BEHIND else CH_WORKOUT).setOngoing(true).setOnlyAlertOnce(true).setCategory(Notification.CATEGORY_WORKOUT).setShowWhen(false)
     if (Build.VERSION.SDK_INT >= 31) b.setForegroundServiceBehavior(Notification.FOREGROUND_SERVICE_IMMEDIATE)
+    // never beside the alert on a locked phone: OnePlus shows quiet ones there too, a second card saying "4 of 10 sets" (23 Dec)
+    if (behind) b.setVisibility(Notification.VISIBILITY_SECRET)
     if (behind && !live(context)) return b.setContentTitle(state.getString("title")).setContentText(Words.progress(state)).build()
     if (next == null) b.setContentTitle(Words.of(lang, "allDone")).setContentText(state.getString("title"))
     else b.setContentTitle(next.getString("exercise")).setContentText(Words.set(state, next))
@@ -136,8 +146,7 @@ object Surfaces {
       if (next != null) b.addAction(done(context, state, next))
       if (resting) b.addAction(button(context, state, "add30", "+30")).addAction(button(context, state, "skip", Words.of(lang, "skip")))
     }
-    promote(b)
-    return b.build()
+    return promoted(context, b)
   }
 
   /** Counting up how long the rest is over. */

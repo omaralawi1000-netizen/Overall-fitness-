@@ -85,8 +85,8 @@ class CorePhoneTest {
   private fun rest() = state().optJSONObject("rest")
   private fun lines() = call("look")!!.getJSONArray("lines").let { a -> (0 until a.length()).map { a.getJSONObject(it) } }
 
-  /** Tap a drawn button, exactly as Android sends it. */
-  private fun tap(n: Notification, label: String) { shot(n.actions.first { it.title == label }.actionIntent) }
+  /** Tap a drawn button, exactly as Android sends it, a moment after the last one. */
+  private fun tap(n: Notification, label: String) { pass(1_000); shot(n.actions.first { it.title == label }.actionIntent) }
   private fun shot(pi: PendingIntent) { CoreReceiver().onReceive(app, shadowOf(pi).savedIntent); settle() }
   /** The next alarm goes off when its time comes. */
   private fun alarm(lateMs: Long = 0) {
@@ -114,6 +114,7 @@ class CorePhoneTest {
       (f.get(null) as? Store)?.close(); f.set(null, null)
     }
     Ring::class.java.getDeclaredField("up").apply { isAccessible = true }.set(null, null)
+    CoreReceiver::class.java.getDeclaredField("pressedAt").apply { isAccessible = true }.setLong(null, -1_000)
   }
   private fun restart(offForMs: Long) {
     die()
@@ -187,6 +188,32 @@ class CorePhoneTest {
     val done = shown()!!.actions.first { it.title == "Done" }.actionIntent
     shot(done); shot(done)
     assertEquals(1, lines().count { it.getString("command") == "set.done" })
+    s.destroy()
+  }
+
+  /** The same place on the card once more, on whatever is drawn there by then. */
+  private fun quick(label: String, afterMs: Long = 140) { pass(afterMs); shot(shown()!!.actions.first { it.title == label }.actionIntent) }
+  private fun logged() = lines().count { it.getString("command") == "set.done" }
+
+  @Test fun `two quick taps on Done log one set, though the card was drawn anew between them, and the next one counts`() {
+    adopt(); val s = service()
+    tap(shown()!!, "Done"); quick("Done"); quick("Done", 300)
+    assertEquals(1, logged()); assertEquals("Set 1 · 80 kg × 8", text(shown()!!))
+    quick("Done", 1_000); assertEquals("a second later it is the next set, on the very button left out before", 2, logged())
+    s.destroy()
+  }
+
+  @Test fun `two quick taps on the alert's Done log one set too`() {
+    adopt(); val s = service(); tap(shown()!!, "Done"); alarm()
+    tap(alert()!!, "Done"); quick("Done"); assertEquals(2, logged())
+    s.destroy()
+  }
+
+  @Test fun `Resume tapped twice doesn't log the set whose Done takes its place, and +30 twice is a minute`() {
+    adopt { put("paused", true) }; val s = service()
+    tap(shown()!!, "Resume"); quick("Done"); assertEquals(0, logged())
+    tap(shown()!!, "Done"); val was = shown()!!.`when`
+    quick("+30"); quick("+30"); assertEquals(was + 60_000, shown()!!.`when`)
     s.destroy()
   }
 
@@ -303,10 +330,11 @@ class CorePhoneTest {
     val quiet = notifications.getNotificationChannel(shown()!!.channelId)
     assertEquals("Android groups what alerts, and this no longer does", NotificationManager.IMPORTANCE_LOW, quiet.importance)
     assertEquals("Push", title(shown()!!)); assertEquals("1 of 4 sets", text(shown()!!)); assertEquals("Done is on the alert", emptyList<String>(), labels(shown()!!))
+    assertEquals("and the locked phone shows one card", Notification.VISIBILITY_SECRET, shown()!!.visibility)
     // swiped away: the next set and its Done are on the workout's own again, counting how far over he is
     val swiped = alert()!!.deleteIntent
     notifications.cancel(Surfaces.ALERT); shot(swiped)
-    assertEquals(Surfaces.CH_WORKOUT, shown()!!.channelId); assertEquals("Set 1 · 80 kg × 8", text(shown()!!)); assertEquals(listOf("Done"), labels(shown()!!))
+    assertEquals(Surfaces.CH_WORKOUT, shown()!!.channelId); assertEquals("Set 1 · 80 kg × 8", text(shown()!!)); assertEquals(listOf("Done"), labels(shown()!!)); assertEquals(Notification.VISIBILITY_PUBLIC, shown()!!.visibility)
     assertEquals(Rules.num(rest()!!.get("endsAtWall"))!!.toLong(), shown()!!.`when`); assertCountsUp(shown()!!)
     s.destroy()
   }
@@ -314,7 +342,7 @@ class CorePhoneTest {
   @Test fun `on a phone with a live bar the workout stays in it at Rest over, with its set, its clock and Done`() {
     Surfaces.live = { true }
     adopt(); val s = service(); tap(shown()!!, "Done"); alarm()
-    assertEquals("still out of the alert's group", Surfaces.CH_BEHIND, shown()!!.channelId)
+    assertEquals("still out of the alert's group", Surfaces.CH_BEHIND, shown()!!.channelId); assertEquals(Notification.VISIBILITY_SECRET, shown()!!.visibility)
     assertEquals("Set 1 · 80 kg × 8", text(shown()!!)); assertEquals(listOf("Done"), labels(shown()!!)); assertCountsUp(shown()!!)
     s.destroy()
   }
@@ -631,7 +659,7 @@ class CorePhoneTest {
   @Test fun `a clock set without a word is noticed with the next tap`() {
     adopt(); val s = service(); tap(shown()!!, "Done")
     setClock(-86_400_000); tap(shown()!!, "+30")
-    assertEquals(150_000L, shown()!!.`when` - Core.wall())
+    assertEquals("half a minute more, a second later", 149_000L, shown()!!.`when` - Core.wall())
     assertEquals(listOf("workout.adopt", "set.done", "clock.moved", "rest.add"), lines().map { it.getString("command") })
     s.destroy()
   }

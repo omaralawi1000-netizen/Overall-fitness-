@@ -1,5 +1,16 @@
 # Progress
 
+## Session: what the OnePlus found, in one build (23 Dec 2026, afternoon; branch `claude/project-thread-jh9bwa`)
+`d98db5e` ran on the real OnePlus, lock screen and reminders included. Fixed, **not on a phone yet** (retest: `docs/native-app.md`, "The phone test", 2, 9 and 20 to 25):
+- **Two quick taps on Done logged two sets.** The card was redrawn between them, so the second tap was a true press on the new card. After any press the core now ignores Done for a second.
+- **The live bar never showed.** We asked for it from Android 36.1; the phone is 36.0. Now asked for in a way both know. A OnePlus also has a switch per app, off to begin with.
+- **Night colours on the day mountain:** each screen worked out the time of day for itself, once. Now one clock for the whole app, turning over on the hour and when Aven comes back.
+- **The empty place left of Finish** opened "Name": the name took the whole width. **White window on opening:** Android's start window had no colour; now Home's dark blue.
+- **Home led with last night's workout at 14:20:09 and lunch at 17:35.** One cause: the forgotten workout still counted as running. Home now shows the real day, with "Still open, 4 of 10 sets" and Open. Train shows the time up to his last set.
+- **Small:** an exercise the library doesn't know gets a capital letter; no second card "Pull, 4 of 10 sets" on the locked phone at "Rest over".
+- **Left as it is:** folded, "Still training?" shows only Done; a second button would cut the weight or the reps, and Finish is one unfold away. The screen that stayed dark once: no cause in Aven, watched at step 20.
+- Joined with it: Home `d2260f1`.
+
 ## Session: he keeps talking after the rest (23 Dec 2026; branch `claude/project-thread-57s5s3`, on `claude/project-thread-jh9bwa`)
 Omar: "I keep forgetting ... when the next set, I'm on my phone, I'm just talking for like 15 minutes straight." And: can the live bar be on the Samsung's Now Bar?
 - **Before:** one buzz, a card that left by itself after three minutes, then silence. And the workout left the live bar exactly when the rest ended.

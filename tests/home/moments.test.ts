@@ -165,6 +165,17 @@ describe('a workout under way', () => {
     expect(later.running!.from).toBe(at(17, 15, 5));
     expect(read('training paused').running).toMatchObject({ stands: 20 * 60000 });
   });
+  it('left open overnight isn’t what the day is about: no clock, no lunch in the evening, and the pill opens it (OnePlus, 23 Dec)', () => {
+    for (const [d, h, m] of [[17, 17, 40], [18, 8, 0], [18, 13, 0], [18, 17, 35], [18, 23, 30]] as const) {
+      const now = at(d, h, m), day = homeDay([...full, ...underWay(2)], { now, tz: TZ, lang: 'en' }), without = homeDay(full, { now, tz: TZ, lang: 'en' });
+      expect(day.running, `${d} ${h}`).toBeUndefined();
+      expect(day.now).toBe(without.now);
+      expect(day.moments[day.now].pill).toEqual({ t1: 'Pull', t2: 'Still open, 2 of 4 sets', b: { act: 'workout', text: 'Open' } });
+      expect(day.moments.map((x) => ({ ...x, pill: 0 }))).toEqual(without.moments.map((x) => ({ ...x, pill: 0 })));
+      expect(day.moments.filter((_, i) => i !== day.now)).toEqual(without.moments.filter((_, i) => i !== without.now));
+    }
+    expect(homeDay([...full, ...underWay(2)], { now: at(17, 17, 0), tz: TZ, lang: 'en' }).running, 'less than two hours since his last set').toBeDefined();
+  });
   it('is told once it is over', () => {
     expect(read('just trained').finished).toEqual({ id: 'w17-15', at: at(17, 15, 52) });
     expect(read('noon').finished).toBeUndefined();

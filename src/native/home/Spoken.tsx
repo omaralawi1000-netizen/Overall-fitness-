@@ -14,7 +14,7 @@ import { HOME_GLASS, SIZE, type Tone } from '../ui/theme';
 import { F } from './look';
 import type { PageLayer } from './Places';
 
-export type Pressed = Action | { act: 'workout' };
+export type Pressed = Action;
 /** The pill: 64 high, 12 above the bar. */
 export const PILL = { height: 64, above: 12 };
 const YOU = { en: 'You and settings', da: 'Dig og indstillinger' };

@@ -9,7 +9,7 @@ import type { Routine, Session } from '../../../engine/model';
 import { dayKeyAt, diffDays } from '../../../engine/time';
 import { exerciseInfo, exerciseName, lastDone, routineFor, routineList, tally } from '../../../engine/training';
 import { plannedPractices } from '../../../engine/logActivity';
-import { elapsedMs, sessionDay } from '../../../engine/workout';
+import { sessionDay, shownMs } from '../../../engine/workout';
 import { Icon } from '../../ui/Icon';
 import { Press } from '../../ui/Press';
 import { Card, Screen, Section } from '../../ui/Screen';
@@ -46,7 +46,7 @@ function Resume({ session, d }: { session: Session; d: TrainData }) {
       <View style={{ flex: 1 }}>
         <Text style={s.resumeKicker}>{t(d.lang, 'resume')}</Text>
         <Text style={s.resumeName} numberOfLines={1}>{session.name}</Text>
-        <Text style={[s.resumeMeta, NUM]}>{clock(elapsedMs(session, now))} · {tl.done}/{tl.total} {t(d.lang, 'sets').toLowerCase()}</Text>
+        <Text style={[s.resumeMeta, NUM]}>{clock(shownMs(d.records, session, now))} · {tl.done}/{tl.total} {t(d.lang, 'sets').toLowerCase()}</Text>
       </View>
       <View style={s.resumeGo}><Icon name="back" color={C.goInk} size={22} turn={90} /></View>
     </Press>
