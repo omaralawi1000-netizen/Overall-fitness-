@@ -29,6 +29,8 @@
   "Rest over", swiping it away, slow swipes from a button, Finish, the Go bar, the alerts-off note.
 - **The new Home is in (23 Dec, `b77dcde` from `claude/project-thread-iod8cl`).** Joined without conflicts. Its date and "today" follow the day-start hour like Train and Food; its story runs on until 05:00, so late evening is
   still the evening. The build for the OnePlus needs Home's pictures (`AVEN_PLACES_DIR`, see docs/native-app.md "The home"); GitHub's build has none and shows a plain sky.
+- **The Coach on the OnePlus without a key, 23 Dec (`8c1cd7b`):** typed water, its correction, Undo and "undo" work, and a question that needs Claude asks for the key and keeps the words in the field. One fault, fixed: with that card showing,
+  the next answer landed above it, out of sight behind the keyboard. The card now goes as soon as he sends something that needs no key; asking the question again brings it back. The Thursday test does exactly this.
 - **Known, left alone: the age beside the workout on OxygenOS.** The locked OnePlus writes "Just now" or "1 minute ago" next to it, although the app asks for no time (`setShowWhen(false)`), and during a rest the time it gives
   is the rest's end, in the future. So the phone most likely counts from when the card was last posted, as it does for every app. No setting found that turns it off; posting the card again each minute would only hide it, at the cost of battery.
 - Confirmed on the OnePlus (`103b06a`): the empty tick circle is fixed, 3 of 3. On `3d8f892`, steps 5, 7, 10, 15, 16, 17, 18 (notifications off) and 11 passed. Open: 2, 3, 4, 8, 9, 12, 13, 19, 20 and the ringer half of 18; they need Omar.

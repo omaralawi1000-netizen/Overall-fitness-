@@ -606,9 +606,13 @@ function thursday() {
     const says = internet(false);
     toTabs('Home');
     tap('Talk to the Coach');
-    const said = [coachSays('60 g oats and 200 g skyr', /logged 60 g Oats/i), coachSays('500 ml water', /logged 500 ml water/i), coachSays('no, 250 ml', /changed water 500 . 250 ml/i)];
+    const said = [coachSays('60 g oats and 200 g skyr', /logged 60 g Oats/i), coachSays('500 ml water', /logged 500 ml water/i)];
+    // a question that needs a key asks for one; the next thing that needs none is answered under the talk, with that card gone
+    coachSays('what did I eat last Tuesday', 'Add your Claude key');
+    said.push(coachSays('no, 250 ml', /changed water 500 . 250 ml/i));
+    const card = !!pick(nodes(), 'Add your Claude key');
     picture('2-breakfast-without-internet');
-    return { ok: /deny/.test(says), detail: { internet: says, said } };
+    return { ok: /deny/.test(says) && !card, detail: { internet: says, said, keyCardStillThere: card } };
   });
   step('the Food page counts the breakfast', () => {
     toTabs('Food');
