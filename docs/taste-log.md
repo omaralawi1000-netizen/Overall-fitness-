@@ -75,6 +75,10 @@ Asked whether design threads should keep using it, Omar said: "No, delete that."
 
 ## Entries
 
+### 23 Dec 2026: Health, 04:04 to 04:13: NO SMUDGE, REAL BLUR IN THE WIDGETS, LAST NIGHT IN SLEEP, SIZES, THE CLOCK BEHIND THE TREES
+By voice, on the soft background of 03:27. "Why is there like a smudge behind the widget? ... is that blur?" "I think we should remove that blur ... it's not even blur because some of the scenes is gray." "The widget will still have the blur behind them, right? ... real blur ... there's a little bit of color, of course." On sizes: "resize them so it can be tiny widgets ... same animations and in big widgets. But it still has to be like amazing ... animations." On Sleep: "I don't think it looks good. It just showed me the last 7 days. Isn't it better to show me the analytics how I slept today ... when I click it, and then it shows me the last 7 days." On the forest: "Why don't we move that clock behind the trees a little, like we do that behind the mountains ... Why not there instead of fading in?" "Make sure it's beautiful. Just give me a couple of options, pictures first." To all screens, 04:13: they should "talk together so they know what each others are doing", "look good but not too cluttered".
+Reading: blur is only good inside glass, where it has an edge; blurred ground looks like a fault. He was not sure he wants Sleep bigger, so both are drawn. Answer sent 04:37: `aven2/health-now-first-2026-12-22/sharp/`, rules in `docs/DESIGN.md` 10.1. No verdict yet.
+
 ### 23 Dec 2026: Health, 01:55: YES TO TRYING THE SOFT BACKGROUND, ONE PICTURE
 On the plan in words from 01:50: "Yes, try it. I don't know if it's gonna look good or not." Drawn and sent 03:27, by day, in the evening, Sleep on the whole screen, next to Home: `aven2/health-now-first-2026-12-22/soft/`, rules in `docs/DESIGN.md` 10.1. No verdict yet, so nothing here is his pick. Lesson: glass turns gray because of the land behind it; give the soft land the sky's colour instead of adding more white. And GPT chose whichever picture came second, in both rounds: ask in both orders, always.
 
