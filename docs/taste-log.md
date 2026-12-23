@@ -69,6 +69,71 @@ Asked whether design threads should keep using it, Omar said: "No, delete that."
 
 ## Entries
 
+### 23 Dec 2026, morning · Food: verdict on the fourth round
+Omar's words, 05:43, with a picture of the scrolled page: "Remember, I want everything to be seamless and connected, like animations and beautiful. ... I see your biggest problem right now is that when it settles, it has a different, screen than or thing. That's your biggest problem. But also, when I scroll down, should it be the full screen there instead of the half screen, or it stops at the. ... Many things needs to be so much better, like seamless. Much better animations. It's a good start, but it needs so much polish, like very much."
+- 05:51, with a picture of the bars: "And here there's too much blur. I meant only like at the whole bottom, like gradient blur, like gradient at the whole bottom, like also under the navigation bar."
+- **Reading:** a movement that ends on another picture than the one it stops at ruins the movement, however good the middle is. A page that is scrolled has to fill the screen. Blur belongs at the very edge and grows towards it; behind the Add bar only the bar's own glass.
+- **Done after, sent 08:55, no answer yet:** every opening and closing stops on exactly the picture it ends with (measured frame by frame in a browser, 0.0 to .01); the panel goes to the top of the screen in the same scroll; a soft fade in the lowest 88 px only; photo, barcode and logging as one movement. Claude: 9, never felt on a phone, no GPT check (the OpenAI billing is off). `docs/food-screen.md`.
+
+### 23 Dec 2026, 02:08 · Food: the layout and the next-meal card get a yes
+Asked "Is this the Food we go with?" with a picture of the page and one card for the next meal: "Yes, this is actually good. If you don't think it needs any more work, of course. But does it look good to you? What do you think? Give me some suggestions. Maybe it could be better. About maybe the bowls or the things, anything."
+- 02:03, on the edges of all screens: "at the whole bottom it needs a little. I don't know if it's a soft gradient, the same color at the whole bottom, or it's a gradient blur ... I think it's a gradient blur. Where the clock is, and my battery and the status icons and the Wi-Fi. ... They should not be blurred there. I think looks better if it's just not there. But like, we'll just test it out."
+- 01:27, on the usual dinner: "What about if I want to log my own dinner? Is it like based on the time of day it logs? Which meal does it log? ... how should it look if it has to be beautiful and still user friendly and not cluttered and very good and organized?"
+- 01:19, on two arrangements of the meals: "We have something better, but what do you think yourself? That's a mix, or maybe something better in mind."
+- **Reading:** the arrangement is settled, no more versions of it. It is not a yes to building it in the app. Nothing goes behind the clock, as a trial.
+- **Done after:** "Eaten today" as a row of tiles and one card for the next meal, chosen by the hour, changed with one tap; bowls drawn as one set, a bigger one on the next meal.
+
+### 23 Dec 2026, 01:04 to 01:11 · Food: verdict on the third round
+Omar's words, 01:04: "There's live blur on top of the add food bar. It shouldn't be like that. It's only at the bottom. ... And also the top one um, doesn't really look that good. You can see the strip."
+- 01:10, on opened widgets: "they also need a little more polish and everything like that when they settle and expand". On the buttons at the top: "Do you think they should have its individual buttons up top, like the profile calendar?" On the camera: "I can see it's not, connecting to the icon. Maybe we can make it like a pop up instead. ... It's not a full screen. It's just when I take picture, it's just a pop up in the app. The same with the QR code." On the profile: "can it be more seamless?"
+- 01:10, on the meals: "breakfast, lunch, snacks. Can it look better overall?"
+- 01:11: "Remember to always take a look at it, see if it makes sense, if it looks good".
+- **Reading:** a small job gets a small window that comes out of its own button. A strip you can see is a fault, whatever is in it.
+- **Done after, sent 05:37:** camera, barcode, voice, profile and calendar as pop-ups that grow out of their icon; separate round buttons; no strip at the top; the glass without lines, now shared by all screens (`aven2/shared-glass-2026-12-23/`).
+
+### 23 Dec 2026 · For every screen
+- 04:13: "make sure all the sections like the food, train, the also the workout, and also the home screen, and all of them can talk together so they know what each others are doing and can help each other". Each screen keeps one short file in the shared folder, `aven2/screens-now/`.
+- 04:29: "take a look at your work many times, see if it actually makes sense. That's what I'm meaning by logic." And: "it looks good."
+- 05:15: "Always try to see if you can improve something in the overall app. ... please don't hesitate to fix it without me saying anything."
+
+### 23 Dec 2026, just after midnight · Food: verdict on the second round
+Omar's words, 00:07: "Yo, why is the navigation bar gray? And why is it blue under there? Under them. Under them. Should we have like a slight blur? Navigation blur? Like all the way at the bottom? Or should it just be softly shadow? You get what I mean when I say this? And also the animations need a lot of work."
+- **Reading:** glass that takes the colour out of what is behind it looks gray, not clear. A strip in one colour under floating bars looks like a mistake. Blur was their own first idea, shadow the second.
+- **Done after, sent 00:50, no answer yet:** the bars keep the colour behind them; the strip is gone and the page goes softly out of focus down to the edge, the same at the top; an opening pushes the rest of the day apart like a drawer instead of fading it out; a page thrown down lands with a small bounce. Claude: 8.7, not on a phone yet. `docs/food-screen.md`.
+
+### 22 Dec 2026, late evening · Food: first verdict on the moving version
+Omar's words, 20:17, with a picture of the opened Snacks page: "I mean, the animation still needs a lot of work, and also the look. Like, when I click on this, I really like that it pops up on a big thing, but it has to be seamless. Every animation has to be seamless and connected, like Apple does. You get what I mean? Very, very polished."
+- On the bar: "I feel like the add food thing. Is it permanent blue? Because I want it to be kind of blur. I mean, I can see there's a blur behind it, but it's kind of blue."
+- On an opened meal: "there's too much dead space at the top there."
+- On the rest: "This is a very good start. So also, can you how can you organize it and make the water maybe better? And how can you organize it even better and make it even better in your opinion? All of this."
+- 20:35: "Remember, think of everything on that page that could be better. Better animations and seamlessness, like the QR code, the camera, everything. It has to be fucking amazing, like godly."
+- **Reading:** growing into a big page is liked; two pictures swapping is not. The thing he taps has to be the thing that moves. "Blur" means frost without a colour of its own. A very good start is not a yes to the look, and not a yes to an app build.
+- **Done after, sent 21:39, no answer yet:** one move for every opening, clear frost on the bars, no empty top, water and the last 7 days as their own pages, barcode, camera and voice as samples. GPT Astra, blind, both orders: 8.0 and 8.1 for looks against 7.1 and 7.2 before; motion 8.4 against 7.0 and 6.9. Claude: 8.4. `docs/food-screen.md`.
+
+### 22 Dec 2026, evening · Food: the moving version, as first sent
+Omar's words, 18:26: "I come home in about like hour and a half, 2 hours. So you can do whatever you want, whatever you think."
+- **Reading:** a free hand for the evening's work, not a yes to the look, the bowls or the glass (sent 17:26 to 17:50, still unanswered), and not a yes to an app build.
+- **Made with it:** the picked layout as a page you can touch, sent 19:23, updated 19:40. GPT Astra, blind: looks 8.8, clarity 8.2, motion 8.3. What it does, what was checked and what wasn't: `docs/food-screen.md`.
+- **Learned while making it:** at 360 × 708 the Log button lay behind the floating bars, and a tap there would have hit Coach. A picture at one phone size hides that. Try every screen at 360 × 708.
+
+### 22 Dec 2026 · Food: "Your day in order" picked
+Three stills on a card. His pick, 14:52: "Damn, the A is very very good, but no, I can't but feel the numbers. It's very minimal, and I feel like no. Let's go with your day in order."
+- 15:04: "The food section is very not bad. I actually like it a lot. Maybe shift the large number a little more on top because there's a little more space, of course, in a good way. And of course, I will be able to scroll down, right, for more information ... But I'm very happy with the food section."
+- 15:06: "When you move the number of a little, you also have to move the page of a little so it aligns like it does now ... it's the little detail we have to focus on."
+- 15:06, on the bowls: "I really like the bowls you've been doing for breakfast, lunch, and everything. But we can't do that for every food, can we?" 15:07: "maybe we can find another way we can do something that looks like amazing and not like too hard at the same time."
+- 15:15, on the night city: "it looks very dark. I want it to be a little like see-through blur ... but like not too much because we have to see the things ... A little like the one, the light one, and make the protein bar before wrestling. I think they could look a little better." Then: "but it should be on every scene. There's like 13 scenes you have to think. Do you have you thought of everything?"
+- **Reading:** first main screen after the home that he is happy with. A normal arrangement plus real food photos plus the live place is the recipe. A dark lid over the place at night is wrong everywhere, so the glass is now made from the place itself.
+- **Done after:** number and page higher, one see-through glass for all 13 places, bowls that build themselves from real photos, sums checked by a script. Sent 17:35 (bowls) and 17:50 (a messy day, the usual dinner opened, Add food). No answer yet. `docs/food-screen.md`.
+
+### 22 Dec 2026 · Food: the glass that fills with your day, too unusual; three familiar layouts instead
+A moving sketch where the day's food falls into a tall glass over his live place (GPT 7.6 and 7.3). His words, 14:05: "the food screen is like, it's very unique and,
+you know, it's fine and it's like, I was like impressed with the animations and everything, but it's like too far off from, too far off from something you would expect ...
+A normal person can understand ... Still be good and have amazing animations, but it still needs to be a little more normal, like other apps, but of course in a better way."
+14:06: be ready for a lot of information, and for 13 places by day and night. 14:09: look at normal calorie apps first; "We can still have floating bars". 14:11: "it's better than we
+make something with animation that takes a long time than you know you have some pictures to decide from, then we pick and maybe tweak."
+- **Reading:** the look and the motion are liked, the arrangement was wrong. A main screen may only surprise in how it looks and moves, never in where things are.
+- **Next:** three stills to pick from, A (day in order), B (next meal first), C (numbers first): `docs/food-screen.md`. He picked A, see above.
+
 ### 2 Dec 2026: what was wrong, and the next direction (question pop-up)
 Picked in a question pop-up after both "alive" builds were deleted (option wording the AI's, the choice his):
 - What was wrong with the set → rest screen: all four options, "Photo + boxes again", "Too dark and murky", "Nothing to look at", "Cheap type".
