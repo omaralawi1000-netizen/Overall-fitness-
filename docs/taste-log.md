@@ -18,6 +18,10 @@ Homes, every widget in its sizes, one picture of a stack through the day. No ans
 still blue?" Answered with the same Home in the forest, the barley field and the desert, by day and at night, first on the page.
 16:02, about reading that night glass: "I think it's pretty readable. But then we have to just maybe turn up the what is it called,
 the blur a little. But it still has to be look good." Blur 15 to 21 px there. Not a yes to the look yet, and no pick of the five.
+16:27, on that night glass over the forest: "Like this specific scene and widgets look very bad. Don't you think yourself? ... It's not the widgets themselves. I think it's the color or the muddiness mostly."
+16:28: "I thought it was just glass, blur. It needs to adapt, but you put a tint on it ... then maybe if a new scene comes, it's not really the taste." 16:29: "should we have a light and a dark, for specific?"
+REJECTED: a colour picked per place. Reading: he wants glass that is just glass and works in any scene. Made 17:30: one glass in a
+light and a dark version, nothing picked by hand (`docs/DESIGN.md` 0.15), forest at night before and now first on the same page. No answer yet.
 
 ## Improve without asking (Omar, 23 Dec 2026, 05:15, for all work)
 "Always try to see if you can improve something in the overall app ... something that could look better, either its animations, look, polish, anything, please don't hesitate to fix it without me saying anything."

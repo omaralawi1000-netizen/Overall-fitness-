@@ -222,10 +222,21 @@ made: `aven2/home-widget-sizes-2026-12-23/` (README first). Nothing of this goes
   and 27, 6 each). Reading of his word "stack", not confirmed. Idea shown to him: it picks what is on top by the time of day.
 - **At most four spots** (0.13 says three; this would replace it if he picks one with four). None repeats the big number.
 - **Unknown is unknown.** A widget without data is not offered; it never shows a zero.
-- **Night glass takes the ground's own colour over sand, leaves and straw** (he asked 23 Dec 14:50: "Are they still blue?"). It was
-  a cold blue-gray there. Rich at sunset, paler deep in the night, and the soft ground between the widgets goes along. In those
-  three places the glass, bottom bar too, is also blurred more, day and night: 21 px, not 15 (16:02, "the blur a little"); at 28
-  the place was gone. Every other place keeps 0.4. Values: the README above, "The glass where the ground isn't blue".
+- **The glass here is the one of 0.15.**
+
+### 0.15 One glass, light or dark (PROPOSED 23 Dec, pictures only, for the whole app)
+He turned down the night glass over the forest (16:27, "the color or the muddiness mostly"; 16:28, "you put a tint on it ... if a
+new scene comes, it's not really the taste"; 16:29, "should we have a light and a dark?"). Values, CSS, tools and pictures of all
+13 places: `aven2/one-glass-2026-12-23/` (README first). Until his yes, 0.13 holds in the app.
+- **No colour is picked by hand for any place.** What is behind the glass comes through blurred (26 px, saturate 1.3). The dark
+  glass also holds a little of the sky's light, always equally strong; only its colour is measured from the place.
+- **Two versions, one per screen, words and glass together.** Light glass with dark words, dark glass with white words. The
+  place's measured brightness decides (light over 0.45, with 0.02 to spare so it never flips back and forth). Every night is dark,
+  most sunsets too; the forest and the desert are always dark.
+- **Its strength is measured too:** dark lets through min(0.5, 0.25 / brightest behind), light has max(0.45, (0.82 - darkest) /
+  (1 - darkest)) white. One even value over the whole screen, so a long sheet has no seam.
+- **A new place needs one run of `light.py`** and nothing else.
+- Learned: plain blur alone is not enough. Brown ground gave mud at night and soot at sunset; the sky's light fixed both.
 
 ## 1. The idea
 His place is the screen. On the home, one story at a time is told by at most three things: a line at the top left (the
