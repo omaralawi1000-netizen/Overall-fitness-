@@ -1,5 +1,12 @@
 # Progress
 
+## Session: the forest number without a shadow, and a page where the number moves up (23 Dec 2026, 14:30 on; branch `claude/project-thread-iod8cl`)
+His words are in `docs/taste-log.md`.
+- **In the test app's code:** no black shadow under the forest number, the photo's leaves lie over its feet. A wide number gets up to 14% smaller so both ends show between the trunks. A first day without a number has no blue smudge where the number would stand.
+- **On a page only, waiting for his yes:** the number goes up and gets smaller with the widgets, in all 13 places: https://claude.ai/artifact/8LpQBQd5KH9r7TRmk7buCR. The page runs the app's own Home code on a made-up person with the phone's clock. Source, values and tools: shared folder `aven2/home-number-up-2026-12-23/`.
+- Checked in the app's code: `npm run verify`, the app's types, the page's touch checks, all 13 places at 360 x 708 resting and swiped up. The page with the movement also: five moments, gold hour and night, Danish, reduced motion, a first day, no WebGL. **Neither has been on a phone.**
+- **Next:** his word on the movement. After a yes: copy the page into `src/native/home/page/`, change `docs/DESIGN.md` ("The number stays sharp") and give Food, Health and Train the same values.
+
 ## Session: his four comments on Home, and an opening that is never empty (23 Dec 2026, 06:00 to 09:30; branch `claude/project-thread-iod8cl`)
 His words are in `docs/taste-log.md`. New pictures sent 08:54, **no answer yet, and nothing here has been on a phone.** Shared folder: `aven2/home-nights-2-2026-12-23/`.
 - **Forest:** the number stands in the middle, a little behind the trees, on a soft shadow. **Field:** barley again, not blue. **Bridge:** the odd-coloured patch is gone. All 13 places looked at again, day and night.

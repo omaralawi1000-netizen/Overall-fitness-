@@ -79,6 +79,13 @@ Reading: a standing yes to polish in the test app or on a new page. Not a yes to
 
 ## Entries
 
+### 23 Dec 2026, 14:27 to 14:28: the forest number again, and the number that moves up when the widgets come
+On the new forest picture: **"Why is there a black thing under the numbers? And also, should we have it so the number move upwards when the widgets come up very smoothly? Maybe become smaller or just move upwards, smaller or something like that? What do you think? Like iOS modifications."** And: **"Then should it do that with everyone, every scene, or what?"**
+Reading: a shadow drawn under a number is a "black thing"; what stands on the ground is shown by the ground's own leaves in front of it. "Modifications" may be "notifications": the iPhone's lock-screen clock, which gets smaller and moves up when things come from below.
+- **The black thing is gone** in the app: no shadow, the photo's own leaves lie over the feet.
+- **The number moves up**, one movement with the finger, in all 13 places (Claude's answer to his question: yes, every scene). Sent 15:06 on a new page of its own, https://claude.ai/artifact/8LpQBQd5KH9r7TRmk7buCR, one version only. **No answer yet, not in the app, not on a phone.** Values: `docs/native-app.md` "The home" and shared folder `aven2/home-number-up-2026-12-23/`.
+- Beside "the place steps back" (sent 04:18, never answered) this one is clearer: the whole number stays readable and the place stays in full view.
+
 ### 23 Dec 2026, 05:47 to 05:59: four comments on the new nights and the forest on Home
 On the before-and-after picture, pointing at the forest number's foot: **"This doesn't look right. Am I right?"** At the barley field: **"This doesn't look right, am I right? And also, why did you make the barely field so blue? It was beautiful before, but it's fair that you tried to make it better at night, but it's too blue. I think, but you decide how they're gonna look. Like, make it a balanced look."** At the bridge: **"And also this looks weird. There's like miscoloring here compared to the other picture. The rest of the picture."** On the forest number, as an example: **"Why is it like not in the middle? Maybe behind, a little behind the trees. Some of the numbers. And also the one where it says the forest evening one, 23. The same situation here."**
 Reading: blue belongs in the sky, the land keeps its own colour. One patch in another colour than the rest of the picture is the first thing he sees. A number belongs in the middle and in the scene, partly behind something, on something.

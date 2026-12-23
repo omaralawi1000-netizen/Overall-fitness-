@@ -550,21 +550,19 @@ function sceneBufs(name) {
 // kept until it changes. One strip per digit; where the outgoing and the incoming number overlap the stronger wins
 const NUL = { key: '', w: 0, h: 0, t: null, fb: null, pr: null, r: [0, 0, 1, 1] };
 function numLayer() {
-  const v = n => { const u = UV.get(n); return u ? (typeof u[1][0] === 'number' ? u[1] : u[1][0]) : null; }, A = v('uNumA'), B = v('uNumB'), box = v('uNumBox');
+  const v = n => { const u = UV.get(n); return u ? (typeof u[1][0] === 'number' ? u[1] : u[1][0]) : null; }, A = v('uNumA'), box = v('uNumBox');
   if (!A || !box) return;
   const css = canvas.width / HOME.w(), W = Math.ceil((canvas.width + 48 * css) / 32) * 32, H = Math.ceil((44 * css + 1.9 * box[1]) / 32) * 32, left = canvas.width - W, top = Math.round(A[3] - 44 * css);
   NUL.r = [left, top, W, H]; gl.uniform4f('uNumR', left, top, W, H);
-  const list = [[A, v('uNumXa'), v('uNumDa')], [B, v('uNumXb'), v('uNumDb')]], quads = [];
-  for (const [N, X, D] of list) { if (!N || !X || N[1] < 0.002) continue;
-    for (let k = 0; k < 6; k++) { const a = k ? Math.min(X[k - 1], box[0]) : 0, b = Math.min(X[k], box[0]), y = N[3] - top + D[k]; if (b > a && y < H) quads.push([a, b, N[2] - left, y, N[0], N[1]]); } }
+  const quads = HOME.strips.map(([a, b, x, y, n, al, k]) => [a, b, x - left, y - top, n, al, k]).filter(q => q[1] > q[0] && q[3] < H);
   const key = HOME.numV == null ? '' : [HOME.numV, W, H, box[0], box[1], ...quads.flat().map(q => q.toFixed(2))].join();
   if (key && key === NUL.key && NUL.t) return; NUL.key = key;
   if (!NUL.pr) {
     const p = gl.createProgram();
     gl.attachShader(p, mkS(gl.VERTEX_SHADER, `#version 300 es
-uniform vec4 uQ[12]; uniform vec2 uS[12]; uniform vec4 uBx; out highp vec3 v; flat out float a;
-void main() { vec4 q = uQ[gl_InstanceID]; vec2 c = vec2(gl_VertexID & 1, gl_VertexID >> 1); float x = mix(q.x, q.y, c.x);
-  v = vec3(x / uBx.x, c.y, uS[gl_InstanceID].x); a = uS[gl_InstanceID].y; gl_Position = vec4((q.z + x) / uBx.z * 2.0 - 1.0, (q.w + c.y * uBx.y) / uBx.w * 2.0 - 1.0, 0.0, 1.0); }`));
+uniform vec4 uQ[12], uS[12], uBx; out highp vec3 v; flat out float a;
+void main() { vec4 q = uQ[gl_InstanceID]; vec2 c = vec2(gl_VertexID & 1, gl_VertexID >> 1); float x = mix(q.x, q.y, c.x), k = uS[gl_InstanceID].z;
+  v = vec3(x / uBx.x, c.y, uS[gl_InstanceID].x); a = uS[gl_InstanceID].y; gl_Position = vec4((q.z + (x - q.x) * k) / uBx.z * 2.0 - 1.0, (q.w + c.y * uBx.y * k) / uBx.w * 2.0 - 1.0, 0.0, 1.0); }`));
     gl.attachShader(p, mkS(gl.FRAGMENT_SHADER, `#version 300 es
 precision highp float; uniform highp sampler2DArray uT; in highp vec3 v; flat in float a; out vec4 o; void main() { o = vec4(texture(uT, v).r * a); }`));
     gl.linkProgram(p); NUL.pr = { p, q: gl.getUniformLocation(p, 'uQ'), s: gl.getUniformLocation(p, 'uS'), b: gl.getUniformLocation(p, 'uBx'), t: gl.getUniformLocation(p, 'uT') };
@@ -579,7 +577,7 @@ precision highp float; uniform highp sampler2DArray uT; in highp vec3 v; flat in
   } else { gl.bindTexture(gl.TEXTURE_2D, NUL.t); gl.bindFramebuffer(gl.FRAMEBUFFER, NUL.fb); }
   gl.viewport(0, 0, W, H); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
   if (quads.length) {
-    const P = NUL.pr; gl.useProgram(P.p); gl.uniform4fv(P.q, Float32Array.from(quads.flatMap(q => q.slice(0, 4)))); gl.uniform2fv(P.s, Float32Array.from(quads.flatMap(q => q.slice(4)))); gl.uniform4f(P.b, box[0], box[1], W, H); gl.uniform1i(P.t, 6);
+    const P = NUL.pr; gl.useProgram(P.p); gl.uniform4fv(P.q, Float32Array.from(quads.flatMap(q => q.slice(0, 4)))); gl.uniform4fv(P.s, Float32Array.from(quads.flatMap(q => [q[4], q[5], q[6], 0]))); gl.uniform4f(P.b, box[0], box[1], W, H); gl.uniform1i(P.t, 6);
     gl.enable(gl.BLEND); gl.blendEquation(gl.MAX); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, quads.length); gl.disable(gl.BLEND); gl.blendEquation(gl.FUNC_ADD);
   }
   gl.generateMipmap(gl.TEXTURE_2D);

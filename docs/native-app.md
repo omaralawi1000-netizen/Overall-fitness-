@@ -97,10 +97,17 @@ Every home before it (3 Dec's three guesses, 6 Dec's widgets, 9 Dec's story of D
 - **`uTrain` is 0.5 when no train runs** (01 to 05), not 0: the bridge's water needs its own fix with or without a train.
 - **In the forest the number stands in the middle, a little behind the trees** (Omar, 23 Dec: "Why is it like not in the middle? Maybe
   behind, a little behind the trees. Some of the numbers"). Number and unit are centred together between two near trunks, whose edges are
-  traced (`WOOD` in `home.js`); a trunk may take a sliver of the outer digit, never so much that it reads as another number. It stands on
-  the leaves with a soft shadow at its feet, not a mirror. The place is framed for it (`zoom`, `pan`), stays day until the sun is nearly
+  traced (`WOOD` in `home.js`); a trunk may take a sliver of the outer digit, never so much that it reads as another number. It stands
+  in the leaves: the photo's own leaves lie over its feet (`numFa`), with no drawn shadow ("Why is there a black thing under the numbers?",
+  23 Dec) and no mirror. A number wider than the gap gets up to 14% smaller so both ends show (`startOf` gives left edge and size). The place is framed for it (`zoom`, `pan`), stays day until the sun is nearly
   down (`dayEl`), and one trunk had to be brought nearer in the depth picture (`trunk`). The unit is white there and on the
   island, where dark land comes in behind it.
+- **Lists in a shader are vec4** (`uQ`, `uS`): the OnePlus reads a list of single floats wrong when the index changes per digit.
+- **A moment without a number** (a first day) has no digits: nothing is cleared in the sky for it.
+- **Proposed, not in the app:** the number goes up with the widgets. It follows the widgets' own value 1:1 (spring response 0.46 open, 0.40
+  close), straight from the land to the left edge at 24, 20 under the sentence, 84 tall, its label beside it at its own size. Sideways,
+  up and size run together, so it is one movement. In front of the trunks by 0.24, label colour from 0.45 in 0.1 s. Reduced motion: it
+  fades out below and in above. Page and files: `docs/taste-log.md`, 23 Dec 14:27.
 - **The sentences that come round every day take turns** (`src/home/say.ts`, `tests/home/say.test.ts`): never the same one two days
   running, each counted from the records, and none that nags or repeats what the number says.
 - **The weather is in the page but off.** Looked at in four places: by day rain, snow, fog and cloud all turn the whole Home gray.
