@@ -50,8 +50,8 @@ export interface Look {
   veil: string;
   /** a card on the page: the backdrop is already blurred and still, so a card is a tinted fill, never a live blur */
   card: { fill: string; edge: string; shadow: string };
-  /** the floating bars (tab bar, toast, mini player): fuller than a card, since content scrolls under them */
-  bar: { fill: string; edge: string; shadow: string; active: string };
+  /** the floating bars (tab bar, toast, mini player): nearly full, since words scroll under them; `clear` over a still picture */
+  bar: { fill: string; clear: string; edge: string; shadow: string; active: string };
   /** what dims the app behind an open sheet */
   scrim: string;
   /** a sheet's own fill */
@@ -60,12 +60,12 @@ export interface Look {
 
 /**
  * The floating bars' glass, by tone: the home's cool white by day, its smoked glass by night (6 Dec, so the tab bar
- * and the home's panes read as one material). Fuller than the home's panes, which sit on a blurred copy of the picture;
- * the bars float over moving content with nothing blurred behind them.
+ * and the home's panes read as one material). Nearly full: nothing is blurred behind them, and at 80 to 86 % a page's words
+ * read through and mixed with the bar's own (OnePlus, 23 Dec). A real blur under them comes with the shared glass.
  */
 const BAR: Record<Tone, Look['bar']> = {
-  light: { fill: 'rgba(246,248,255,0.86)', edge: 'inset 0px 1px 0px rgba(255,255,255,1), inset 0px 0px 0px 1px rgba(255,255,255,0.5)', shadow: '0px 18px 40px -10px rgba(18,26,56,0.32), 0px 2px 8px rgba(18,26,56,0.08)', active: 'rgba(18,26,46,0.08)' },
-  dark: { fill: 'rgba(16,18,28,0.80)', edge: 'inset 0px 1px 0px rgba(255,255,255,0.30), inset 0px 0px 0px 1px rgba(255,255,255,0.10)', shadow: '0px 18px 40px -10px rgba(2,2,14,0.6), 0px 2px 8px rgba(2,2,14,0.2)', active: 'rgba(255,255,255,0.14)' },
+  light: { fill: 'rgba(246,248,255,0.96)', clear: 'rgba(246,248,255,0.86)', edge: 'inset 0px 1px 0px rgba(255,255,255,1), inset 0px 0px 0px 1px rgba(255,255,255,0.5)', shadow: '0px 18px 40px -10px rgba(18,26,56,0.32), 0px 2px 8px rgba(18,26,56,0.08)', active: 'rgba(18,26,46,0.08)' },
+  dark: { fill: 'rgba(16,18,28,0.96)', clear: 'rgba(16,18,28,0.80)', edge: 'inset 0px 1px 0px rgba(255,255,255,0.30), inset 0px 0px 0px 1px rgba(255,255,255,0.10)', shadow: '0px 18px 40px -10px rgba(2,2,14,0.6), 0px 2px 8px rgba(2,2,14,0.2)', active: 'rgba(255,255,255,0.14)' },
 };
 
 // The home decides its glass from what is behind it (his Places picture can be dark at dusk while the hour says day),

@@ -25,8 +25,8 @@ export interface Pushed { id: number; render: () => ReactNode }
 export interface SheetEntry { id: number; render: (close: () => void) => ReactNode; tall?: boolean }
 export interface Note { id: number; text: string; undo?: () => void; action?: string; sticky?: boolean; key?: string }
 
-interface State { tab: Tab; stack: Pushed[]; sheet: SheetEntry | null; note: Note | null; dock: Partial<Record<Tab, number>>; mini: number }
-let state: State = { tab: 'home', stack: [], sheet: null, note: null, dock: {}, mini: 0 };
+interface State { tab: Tab; stack: Pushed[]; sheet: SheetEntry | null; note: Note | null; dock: Partial<Record<Tab, number>>; mini: number; foot: number }
+let state: State = { tab: 'home', stack: [], sheet: null, note: null, dock: {}, mini: 0, foot: 0 };
 let seq = 0;
 const listeners = new Set<() => void>();
 const set = (next: Partial<State>) => { state = { ...state, ...next }; listeners.forEach((l) => l()); };
@@ -90,6 +90,8 @@ export function dropToast(id: number) {
  * clear of it (ui/Screen.tsx useBottomRoom) and the note rises above it. 0 when it goes.
  */
 export function setMini(height: number) { if (state.mini !== height) set({ mini: height }); }
+/** What covers the tabs (the live workout, full) says how far up its own buttons reach, and the note stands above those. 0 when it goes. */
+export function setFoot(height: number) { if (state.foot !== height) set({ foot: height }); }
 export function setDock(tab: Tab, height: number) {
   if ((state.dock[tab] ?? 0) !== height) set({ dock: { ...state.dock, [tab]: height } });
 }
