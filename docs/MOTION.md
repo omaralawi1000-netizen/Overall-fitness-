@@ -220,6 +220,11 @@ keeps its own code and only takes the numbers.
 - Move with `transform`, `opacity` and `clip-path`. Never animate width, height, top or the blur strength.
 - One big live blur at a time. Freeze the place while a page opens over it.
 - Prepare pictures before the move, in a worker. Nothing heavy in the first 100 ms after a tap.
+- A canvas at opacity 0 is not put on the screen, so its fade-in starts on black. Draw about three frames first, then fade.
+- The first second: film from the very first paint. Start on a tiny blurred picture of the place, inside the page itself, then the whole
+  screen at once, and let only the live place and the big number come late. If the blur fails, use the sky's own colours, never gray.
+- Changing tab: the old title is gone (about 0.1 s) before the new words start (0.23 s). The tab bar never fades while a panel passes
+  behind it. Food does both; its numbers: `aven2/shared-glass-2026-12-23/README.md`. Not yet judged by Omar or tried on a phone.
 - Where nothing scrolls: `touch-action: none` and also `touchmove` with `preventDefault`, or Chrome swallows taps for about a
   second after a flick (seen on our own phones). In a list, a sideways swipe uses `pan-y pinch-zoom` instead. More phone facts: `aven2/shared-speed-2026-12-22/FIXES-22-DEC.md` in the shared folder.
 - A box with a mask or opacity under 1 around a blurred layer switches that blur off. Fade the blurred layers themselves.
