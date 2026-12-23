@@ -69,6 +69,13 @@ Asked whether design threads should keep using it, Omar said: "No, delete that."
 
 ## Entries
 
+### 23 Dec 2026: the workout screen, from the bar that rolls in to the plate that carries the numbers
+- 15:50, on the first gym floor page (artifact UFmVRL41nkMxgDAtSVZZ8B, from the night before): "I don't like the workout screen. I actually like the first one. But I really like the animations, the pop-up." The pop-up = the workout pulled down into a small piece on the other screens.
+- 16:38, on a bar that rolls in from Train: "I don't really like it, and also it doesn't make sense. What about if I want to do it myself? Type the weighting myself, and what about if I switch? If I start the workout from the home screen or like that". And: "You have to use logic, but make it look good with nice animations."
+- 17:10, on two stills, a weight plate lying on the gym floor with weight and reps on it, and a list: "Actually, it's not that bad. Let's see it move, but you have to really also polish some things and make it better. Okay. I think I still prefer the look of the first one, the one I liked. But this is not bad. Very creative. Is it only plate also?"
+- 17:11, on blur, for every screen: "I only want it like under the navigation bar... Everything else should stay sharp because there's blur, so the text will still be readable... Just do whatever you think is best. And that's for all of the things."
+Reading: ordinary use comes first (type a weight, change exercise, start from anywhere), the look second, movement third. The moving plate has the floor and the window light of the page he likes, and a dumbbell, a weight stack or a mat when the exercise needs one. No yes yet, nothing in the app. Files: shared folder `aven2/workout-plate-moving-2026-12-23/`.
+
 ### 2 Dec 2026: what was wrong, and the next direction (question pop-up)
 Picked in a question pop-up after both "alive" builds were deleted (option wording the AI's, the choice his):
 - What was wrong with the set → rest screen: all four options, "Photo + boxes again", "Too dark and murky", "Nothing to look at", "Cheap type".
