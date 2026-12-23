@@ -11,7 +11,7 @@ import { CATALOG } from '../../src/engine/data/exercises';
 import { exerciseInfo, gainOnLast, lastTime, newBest, performances, startRoutine, suggest, summarize } from '../../src/engine/training';
 import { abandonSession, beginPlanned, elapsedMs, finishSession, forgotten, pauseSession, resumeSession, sessionDay, setsOf, startSession, tickSet, trainedSec } from '../../src/engine/workout';
 import { renderTraining, trainingFacts } from '../../src/coach/training-facts';
-import { realDay } from '../../src/home/real';
+import { homeDay } from '../../src/home/home';
 import { homeNumbers } from '../../src/home/numbers';
 import { fresh, TZ, clock } from './helpers';
 
@@ -52,7 +52,7 @@ describe('a workout from last week', () => {
     const text = renderTraining(trainingFacts(e.allRecords(), { today: '2026-12-21', now: NOW, tz: TZ, dayStart: 0 }), 'bench press').join('\n');
     expect(text).toContain('2026-12-15');
     expect(text).not.toMatch(/NaN|undefined/);
-    expect(realDay(e.allRecords(), NOW, TZ).lastWorkout?.name.en).toBe('Push');
+    expect(homeDay(e.allRecords(), { now: NOW, tz: TZ, lang: 'en' }).week.rows.map((r) => r.name)).toContain('Push');
     await e.undo(s.undo);
     expect(e.all('session')).toHaveLength(0);
     expect(e.all('set')).toHaveLength(0);

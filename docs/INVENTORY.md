@@ -53,38 +53,17 @@ behind plain buttons that are nobody's design. A yes alone isn't enough: 2, 3, 6
 ## 2. Before it can replace old Aven
 
 ### 1. The screens, in a look he loves · Eyes
-- **Today.** He loves the first moving home (22 Dec); the second waits for his verdict. The other new screens look good to
-  him but are "too minimal and too unique": they get layouts people know from other apps, with the useful things in front.
-  He picks from still pictures first, motion comes after. Health's three are with him, Food and Train come next, the
-  workout and You follow his pick. The phone app still wears the look he turned down.
-- **Not smooth yet.** Measured tonight on the OnePlus, in Chrome: the second home draws about 35 pictures a second when
-  nothing moves and 26 to 31 while he swipes, and the phone reached 43 °C. With fewer pixels it held 60. A lighter way of
-  drawing it now comes before anything new on the home.
+- **Today.** The home is approved (23 Dec, "Yes, looks very good") and in the test app on his own records: `docs/native-app.md`
+  "The home". Not on a phone yet. Food's page, Train's room and the workout are with him as pictures and moving pages; Health
+  and You follow. The rest of the phone app is in plain pages that are nobody's design.
 - **Missing.** A yes per screen, then the build. After the home: the first day, the lock screen and the app icon. The
   Coach's own look waits until he asks for it, and every screen leaves room for it.
 - **Better this time.** One line that says what matters now, instead of a stack of cards he has to arrange. A running workout
   always wins, and a practice opens its own log. The line may change; the way to food and workout never moves and is
   always one tap, also when the line guesses wrong.
-- **For whoever builds the home**, exact lines that come out wrong today (`src/home/story.ts`, `real.ts`, `numbers.ts`):
-  - After Finish nothing happens on his real data: no flight to the next place and no result. `startFlight` only runs on the
-    sample day, and `real.ts` hands over no `newPlace` and no key lift, so the result never shows. A Pull finished on a
-    Thursday then reads "Pull on Thursday.", meaning next week's.
-  - An afternoon nap takes the night's place: `healthToday` uses the sleep that ended last. `sleepNow` in #195 is right.
-  - It always says kg, also for someone on pounds.
-  - A sick week says "No Push logged today." every evening, one session after the other.
-  - "Wrestling [Open]" opens Train, where nothing can be done with a practice. At 21:30 it says "No Wrestling logged today."
-  - A new person sees "Tell the Coach what you ate or trained today." and the next day "Anything planned today?", with
-    nothing to tap. A day with nothing planned is called a rest day.
-  - On a day without a plan the home offers nothing to start. Old Aven had his workouts and "Wrestling" there, one tap each.
-  - Its only food number is protein. The calories he has left, the first thing on old Aven's home, are nowhere on it.
-- **Decided for those last two** by the thread that draws the home (22 December). Not built, and he hasn't seen it:
-  - The pill that is already there shows his next routine ("Push", "last done Thursday") with Start. Tapping the words opens
-    Train, with Wrestling and the other routines. No routines yet: "Workout" with Choose, which opens Train. A running workout
-    and a meal that is due go first. No Start on a rest day in his week, or in a break: `dayPlan` in `src/engine/week.ts`
-    already tells those (`rest`, `paused`) from a day that is open (`open`, `none`).
-  - The big number shows the goal that is still open: protein until it's reached, then "640 kcal left today" in the same
-    place, never both. Both side by side are on Food. If calories are his main goal they come first, which needs a setting
-    that doesn't exist yet. As with protein now: no number when he ate something of unknown size.
+- **What came out wrong on the old home is right on this one,** each with a test in `tests/home/`: the flight after Finish, a nap
+  in the night's place, pounds, a sick week, a practice that opened Train, a first day with nothing to tap, a day without a
+  plan, and the calories left, which take the number's place once protein is reached. He hasn't tried those last two.
 - **Done when** he has said yes to each screen on his phone, a stranger finds Start workout and Log food within five
   seconds, and the home holds 60 on the OnePlus and 120 while he swipes on his S26, without getting hot.
 
@@ -320,13 +299,13 @@ behind plain buttons that are nobody's design. A yes alone isn't enough: 2, 3, 6
     that's the truth (#166 §7.3). Old Aven never did that. What it did do, on his own ask of 26 October, and the new one
     doesn't: while he loses weight it watched whether his main lifts fell, the early sign of losing muscle, and said so.
     The app already works out five things without AI (`src/coach/findings.ts`: a stalled lift, fewer workouts, a goal off its
-    pace, a heavy week, a food log too thin to trust), but they only come up when he asks. The home has a place for one such line
-    (`notice` in `src/home/story.ts`) and nothing fills it. Old Aven also noticed: heavy legs the day before or after wrestling,
+    pace, a heavy week, a food log too thin to trust), but they only come up when he asks. The home says one line
+    per moment (`src/home/moments.ts`) and none of them is one of these yet. Old Aven also noticed: heavy legs the day before or after wrestling,
     a muscle that gets little work, many hard weeks in a row, a week without a weigh-in, a goal reached, and an old note about
     an injury ("Still true?"). Memory also lost "add something the Coach should know" by hand.
 18. **The home knows where he is** (Claude, one permission for the place). Sun and place are fixed to Aarhus and there is no
     weather yet, though the picture he loves is made to follow both. Without internet it shows the sun only. His next alarm
-    and his calendar come only if a screen really uses them.
+    is read and set (23 Dec); his calendar comes only if a screen really uses it.
 19. **His body over time** (Claude, eyes). Weight as a trend with an odd weigh-in marked and easy to fix (5), measurements,
     body fat from the watch, progress photos that stay on the phone, without the place they were taken. Photos have no place
     in the data yet.

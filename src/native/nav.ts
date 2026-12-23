@@ -95,14 +95,16 @@ export function setDock(tab: Tab, height: number) {
 }
 
 /**
- * The Android back button, innermost first: the sheet, then a pushed screen, then back to the home tab. False when
+ * The Android back button, innermost first: the sheet, then a pushed screen, then back to the home tab, then what lies
+ * over the home's place (its widgets, an earlier day). False when
  * there is nothing left to go back from (Android then leaves the app). The Coach and a live workout handle their own.
  */
-export const back: { closeSheet: (() => void) | null; popTop: (() => void) | null } = { closeSheet: null, popTop: null };
+export const back: { closeSheet: (() => void) | null; popTop: (() => void) | null; /** what lies over the home's place */ home: (() => void) | null } = { closeSheet: null, popTop: null, home: null };
 export function goBack(): boolean {
   if (state.sheet) { (back.closeSheet ?? (() => dropSheet()))(); return true; }
   if (state.stack.length) { (back.popTop ?? pop)(); return true; }
   if (state.tab !== 'home') { go('home'); return true; }
+  if (back.home) { back.home(); return true; }
   return false;
 }
 

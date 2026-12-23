@@ -2,6 +2,7 @@
 // follows the finger and, let go, springs (at the finger's speed, no bounce) to where the flick would land: full screen,
 // or small, where its own top becomes the bar above the tab bar with the name, clock and rest. Tap or pull that bar up
 // to come back. Nothing is swapped in or out on the way: the same sheet moves, its header and bar cross-fade with it.
+// On the home the pill is that small bar (its page draws it, in its own glass): there the sheet comes up out of the pill.
 //
 // Inside, two views of the same workout: Focus (the default: the next set or the rest, big on the day's picture, with
 // one glass pill) and the list (each exercise as a card of sets, ExerciseCard, with the rest bar at the bottom); then
@@ -11,7 +12,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { BackHandler, Image, StyleSheet, Text, TextInput, View, useWindowDimensions, type StyleProp, type TextStyle } from 'react-native';
 import Animated, { cancelAnimation, Extrapolation, FadeIn, FadeOut, interpolate, useAnimatedStyle, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
 import { GestureDetector, ScrollView, usePanGesture } from 'react-native-gesture-handler';
-import { pictureCover, pictureTouch } from '../../home/Places';
+import { pictureCover, pictureTouch, usePageDraws } from '../../home/Places';
 import { scheduleOnRN } from 'react-native-worklets';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { Session, Slot, WorkSet } from '../../../engine/model';
@@ -32,7 +33,7 @@ import { Press } from '../../ui/Press';
 import { INK, WALLPAPERS } from '../../home/look';
 import { Backdrop } from '../../ui/Screen';
 import { DATA, SIZE, useBarLook, useLook, type Ink } from '../../ui/theme';
-import { provide, setMini, toast } from '../../nav';
+import { provide, setMini, toast, useNav } from '../../nav';
 import { act, atTap, beginWorkout, onLayer, useNow, useTrain } from './data';
 import { ExerciseCard, type RowView } from './ExerciseCard';
 import { haptic } from '../../ui/haptics';
@@ -143,9 +144,9 @@ export function WorkoutLayer() {
     activeOffsetY: [-6, 6],
     failOffsetX: [-30, 30],
     // a moving sheet is caught where it is, the moment the finger lands
-    onBegin: () => { 'worklet'; cancelAnimation(y); scheduleOnRN(pictureTouch, 'workout', true); },
+    onBegin: () => { 'worklet'; cancelAnimation(y); scheduleOnRN(pictureTouch, true); },
     // (the home's picture holds still while the sheet is dragged over it)
-    onFinalize: () => { 'worklet'; scheduleOnRN(pictureTouch, 'workout', false); },
+    onFinalize: () => { 'worklet'; scheduleOnRN(pictureTouch, false); },
     onActivate: (e) => { 'worklet'; start.value = y.value - e.translationY; },
     onUpdate: (e) => { 'worklet'; y.value = rubberClamp(start.value + e.translationY, 0, small, H); },
     onDeactivate: (e) => {
@@ -161,7 +162,12 @@ export function WorkoutLayer() {
   // comes down (and the sheet moves the same amount the other way), so the cut-off line travels with transforms only.
   const lift = (v: number) => { 'worklet'; return bottomInset * interpolate(v, [0, small], [0, 1], Extrapolation.CLAMP); };
   const frame = useAnimatedStyle(() => ({ transform: [{ translateY: -lift(y.value) }] }));
+  const { tab, stack } = useNav();
+  const inPill = usePageDraws() && tab === 'home' && !stack.length;
+  const pill = useSharedValue(inPill ? 1 : 0);
+  useEffect(() => { pill.value = withTiming(inPill ? 1 : 0, { duration: inPill ? 160 : 110 }); }, [inPill, pill]);
   const sheet = useAnimatedStyle(() => ({
+    opacity: 1 - pill.value * interpolate(y.value, [small * 0.72, small], [0, 1], Extrapolation.CLAMP),
     transform: [{ translateY: y.value + lift(y.value) }],
     borderRadius: interpolate(y.value, [0, 60], [0, R.sheet], Extrapolation.CLAMP),
   }));
@@ -342,7 +348,8 @@ export function WorkoutLayer() {
     <View style={StyleSheet.absoluteFill} pointerEvents="box-none">
       <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: C.scrim }, room]} pointerEvents="none" />
       <Animated.View style={[StyleSheet.absoluteFill, { overflow: 'hidden' }, frame]} pointerEvents="box-none">
-      <Animated.View style={[s.sheet, { height: H, backgroundColor: bar.bar.fill, boxShadow: `${bar.bar.edge}, ${bar.bar.shadow}` }, sheet]}>
+      <Animated.View pointerEvents={inPill && !expanded ? 'none' : 'auto'} importantForAccessibility={inPill && !expanded ? 'no-hide-descendants' : 'auto'}
+        style={[s.sheet, { height: H, backgroundColor: bar.bar.fill, boxShadow: `${bar.bar.edge}, ${bar.bar.shadow}` }, sheet]}>
         <Animated.View style={[StyleSheet.absoluteFill, picture]} pointerEvents="none">
         <Backdrop look={look} />
         {/* the sharp picture sits a header higher than on the home, so its sun is under the status bar and never behind

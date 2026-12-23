@@ -10,15 +10,11 @@ Every test, prototype and rejection, newest first: what Omar picked, what he rej
 ## RETIRED (9 Nov 2026, 21:58): the "old Aven ingredients" look
 Asked whether design threads should keep using it, Omar said: "No, delete that." The look (near-black room, one soft glow, clear glass, italic serif names, thin numbers, one orange thing to tap, the orb) is **not his taste anymore and not a rule**. Never feed it to a design thread, a judge or a prototype brief. Everything below that praises it is history only. Italic serif titles, which he picked in the taste test, are not part of this retirement; they stand or fall on his latest words.
 
-## What it suggests now (6 Dec 2026, evening, before concept 9)
-- **Depth is the one thing he named as good** ("def is pretty good", concept 5), and round 1 read as too safe. Keep the number standing in the place.
-- **Oura is the closest outside reference.** It is the only app he wrote a positive note on ("I like it, but I want it done in a much better way") and now he asks for its style "but make it different". So: Oura's calm and order, over his places, with nothing that could be mistaken for Oura.
-
-## What it suggested before that (6 Dec 2026, before the five home concepts)
-- **His Places wallpaper is the base, and he likes it.** "The look I want right now is very good. Is honestly unique and actually amazing. And I like that... We just have to keep improving." That is his own live Places photo, not a stock photo with boxes, so the 2 Dec reading below ("the photo look is used up") does not cover it. Concepts change only what sits on top of the photo.
-- **What sits on top has failed twice.** On the old home: "Everything... was not my taste." On the 6 Dec redesign: "miles off". Density, his words: "some information, but also I want to keep it clean."
-- **One reference landed.** From the App Store picks he loved only Setgraph's small frosted rest-timer pill on a lock screen; every home screen and set table was a no, and then: "it's actually best we do this without".
-- **He can't describe it from nothing** ("I can't really say") and asked to see it: "I just need to see something." So finished pictures, each over his real places, and short either/or questions after.
+## What it suggests now (22 Dec 2026, after the home he loves)
+- **What won: his real place, one big number that stands in it, and time he can move with his finger.** The light moving through the day did it, not more parts. Three small things of text, glass only where he taps.
+- **Three months of noes had one thing in common that this one drops:** boxes or an object laid on a background. Here the number and the light belong to the picture.
+- **Other screens take the likeness, not the layout** (`docs/DESIGN.md` 0.1): one big thing in the scene, tall digits, the same glass and springs, motion that means something.
+- **He judges a moving page fast and strongly.** Send moving sketches, not stills or options.
 
 ## What it suggested before that (2 Dec 2026, after the "alive" round was rejected)
 - **A real photo behind frosted glass is used up, and he confirmed it.** Summit (12 Nov) and the alive moment (1 Dec) are the same screen. Asked what was wrong, he picked all four: photo + boxes again, too dark and murky, nothing to look at, cheap type. Don't offer the photo look again unless he names it.
@@ -79,6 +75,70 @@ Asked whether design threads should keep using it, Omar said: "No, delete that."
 
 ## Entries
 
+### 23 Dec 2026, 00:59: his GO to put this Home in the test app
+"Okay, if you're sure, remember, don't be lazy, okay? Because I want you to actually, I, you know how high my bar is. So if you
+actually see something that can be better, please, or you have a vision, please don't hesitate to ask if you can do it."
+Reading: yes to the test app with his real data, not to the live app. After it, one try: the place moving back a little on a swipe up.
+- The try, sent 04:18, no verdict yet: https://claude.ai/artifact/TqqWzpZLq3xX2uP3WKu6sF next to the page he said yes to. The first version only shrank the land and you could barely see it, because the land you look at sits right on the point it shrinks towards. Now the number goes back with its land (0.88 at the top of the swipe).
+
+### 23 Dec 2026, 00:56: the polished widgets on Home: "YES, LOOKS VERY GOOD"
+On version `222e`. **His words: "Yes, looks very good. Do you have any uniqueness to add? Like, do you have any more things to add? Do you have any suggestions, or should we just go with this? I mean, we can polish to the end of time, and new models will come. And I know that. I just, I feel like there are things there can be better. Maybe the background moving away. No. Actually, damn, bro. I don't know."** About Home only.
+
+- A yes to the look. Not a go for the app build: he asked whether to go with it.
+- Claude's answer, not his decision yet: go with this and stop adding. Home in the test app with his real data first; after that try the place moving back a little on a swipe up (his own half idea), out again if it isn't clearly better or costs smoothness.
+
+### 22 Dec 2026, 23:35: the moving widgets on Home: "VERY FUCKING GOOD", WITH TWO THINGS TO POLISH
+Sent 23:27 (version `0c08`). **His words: "It is very fucking good, actually. It needs a little polish, like the movements. It's kind of awkward sometimes. Like it's two different movements, like to the side then up. You get what I mean? When the widget expands, and also when I touch and hold, it can be a little better animation and a little better look."** Not a yes to building it in the app. About Home only.
+
+- **Reading:** the opening really was two movements. It went sideways first and then up to hide steps in the outline, a fix for a drawing problem that he felt as a fault. A workaround you can feel is not a fix.
+- **Done the same night** (version `ecaa`): all four edges run on one value; the growing widget is a sheet of its own above the others, which fade out. Hold: gives under the finger, then lifts off with a shadow while the others step back; the numbers slide over with soft edges and can be read all the way; the others wake up as the new one lands. A swipe down lands softly, 2 to 6 px past its place.
+- **Scores:** GPT Astra (high) on the version he judged: 8.8, 8.5, 8.5. On the polished one against it, from film strips: opening 9 against 5, closing 9 against 6, touch and hold 8 against 6. Those were taken before its last three fixes.
+- **OnePlus** (version `b8eb`): every widget opened, all edges at the same share of the way in 25 of 25 moves, late frames on opening 1.7 to 2.3 % (before 3.4 to 6.7 %). The first swipe up was uneven (12.9 %) and changing sharpness cost a stop of 66 to 92 ms at rest. Both changed since.
+- **OnePlus again, 23 Dec 00:18** (version `ecaa`): after a reload the first swipe up is an even 60, no frame over 25 ms while anything moves; the stops at a sharpness change are 0 to 50 ms, at rest. An opened widget thrown down goes 3 px past its place and back.
+- **Fixed after that run** (version `222e`): after midnight "Today" in Your week still stood on Tuesday; wrestling is Monday and Wednesday at 18:30, not 17:00; left open overnight, Home came back on the evening before. All texts read on seven days at eight times of day.
+
+### 22 Dec 2026, 21:39: the widgets on a swipe up, MOVING: HE ASKED FOR IT (verdict above)
+Omar, on the second drawing: "What do you think of the idea itself? Oh my god, bruh. We can always swap the widgets. Okay, make it move. But remember, I want it to be excellent animation so I don't feel like it's bad. Okay? Please."
+That is a yes to a moving sketch in a copy. It is not a yes to the look and not a yes to building it in the app.
+Built: Home at rest is the same picture as "Aven home 3", pixel for pixel. The glass of the pill follows his finger up and parts into three. A tapped widget grows into its page and comes home the same way. A held one slides sideways to show calories, steps or cardio instead. How it moves: `docs/DESIGN.md` 0.13.
+GPT (Astra, high), first look: 8.8 (at rest 9.5, pages 9, swipe 9, page opening 8.5, swap 8, clear for a normal person 8). Fixed after it: holding a widget is now said once in words, a value and its name come together, the week's words come sooner, a label that touched the weight line is gone.
+Page (private): https://claude.ai/artifact/R2zwJKwNNSYrMZpeXKBXma. Files: shared folder `aven2/home-swipe-up-2026-12-22/`.
+
+### 22 Dec 2026, 20:22: widgets when he swipes up on Home: DRAWN, then "make it move" (entry above)
+Omar: "Don't you think it should be like bars? I don't know what it's called. Like widgets on the home screen when I swipe up, at least. I don't know how it just looks a little cluttered, especially it for the home screen. I'm just asking you."
+It is about Home only; don't apply it to other screens. Which version looked cluttered to him isn't known yet. In every version so far a swipe up does nothing.
+Drawn: the first view unchanged; on a swipe up the pill grows into three widgets (his week with the training figures he likes, last night's sleep as his place at night, weight as one line). At most four, and none may repeat the number or the sentence. Sent with a yes / no / "something else is cluttered" question. Files: shared folder `aven2/home-widgets-2026-12-22/`.
+21:23, on the first drawing: "Would the widgets always be like this, or should I swipe up?... I'm very confused, and I don't like that widget. It doesn't really show anything... we can always swap the widgets, I guess. But that sleep widget, I don't like that... should there be like gradient blur, or what should there be? Also, like, how should it interact? I don't really know."
+Second drawing: the photo in the sleep widget is gone, it shows the last seven nights as bars. Claude's answer to his questions, not his yet: Home always opens calm, the widgets come only on a swipe up and follow the finger, the same three every time, hold one to swap it, tap = its page, swipe down closes; in the morning the big number already is his sleep; the background goes from sharp to soft behind them.
+Lesson: a widget has to show something he can read, a pretty picture is not enough.
+
+### 22 Dec 2026, evening: "Aven home 3", the same home made lighter and cleaner: NO VERDICT YET
+Asked (02:25): "I want it to be the best possible in the world. Really ... my OnePlus opened. Now you can test it throughout the night." Later the same day: extra high at most, never max; no Sonnet.
+What changed against "Aven home 2" (all picked by Claude and the judges, none by him): a drawing engine light enough for the phone, real bad weather, a deep blue afternoon sky instead of a grey one, no black blink and no freeze, coming back without a jump, a cleaner Finish, earlier numbers easier to read, shorter words.
+Scores, fresh judges twice on the same set: design judge 8.5 then 8.9, motion judge 8.4 then 9.0, GPT 8.9 then 9.0. Blind pairs against the version before the round: the new one won 5 of 6 with both. The last small fixes came after the second look and have no score of their own.
+What holds it back: the tenth opening (8.3 to 8.6) is less of an event than the first, bad weather (8.0 to 8.7), and it has never run on his S26.
+OnePlus 11 (build before the last small fixes): swipes, taps and the first Finish at a steady 60 a second, no black blink; one stop of 0.7 s in the second Finish in a row, inside the clouds. The page also stayed soft on later visits after one heavy moment; fixed after the test. Checked on the OnePlus at 21:37: three Finishes in a row never went soft; with extra load added in the test it went soft, was sharp again after 15 s of rest, and started sharp after a reload (one recovery seen; three soft visits in a row not tested on the phone).
+Lessons: turning one cloud layer off at a time found a stain that three rounds of looking at code did not; a spring that switches something off too early shows as a jump; stop when a round adds less than half a point.
+Page (private): https://claude.ai/artifact/UxKk3FwtP9wptt5LYbQPsr. Files: shared folder `aven2/home-rises-max-2026-12-22/`.
+
+### 22 Dec 2026, 02:24: "Aven home 2", the loved home made better: SENT, NO VERDICT YET
+Asked (00:59): "You can also brainstorm with codecs and anti-gravity and view itself at extra high... Like truly something unbelievable." Then (01:28): "I want it to be at least a 9 out of 10... use logic and make sense of it... good user experience. And it of course has to look very, very beautiful. no clutter, But still very good."
+What changed (all picked by Claude and GPT, none by him): at rest nothing. Tap the number or pull the water down and the last three numbers rise out of it, each with its date. On Finish the lifted weight stays while the haze changes the place. All 13 places. The full opening plays once a day.
+Scores: GPT 9.1, then 9.2 after fixes (the loved version 7.5). Design judge 8.3 and motion judge 7.5, both before the fixes and not run again. Claude 9. Weakness: never on a real phone.
+What the judges cost us and taught: five earlier numbers became three (the far two were decoration); a number must never change into another measure when he asks about it; a date belongs on top of its number, never where the screen can cut it.
+Page (private): https://claude.ai/artifact/MoHKox8eXubaBXmPLxoMRu. Files: shared folder `aven2/home-rises-2026-12-22/`.
+
+### 21 to 22 Dec 2026: the home, "your day rises and sets" (moving sketch): HE LOVES IT
+Asked (Omar, 21 Dec): "No, man. I think there's many of the designs I approved, but we can make it much better with this new model." Then: "Remember to make it as beautiful as you can. So it's fucking amazing." And on the look: it should not be Apple inspired, "but should be take all the good things from all the good".
+Kept from what he picked or liked: the live Places wallpaper, the number behind the land, light glass by day and smoked glass after dusk, tab bar with buttons, a short line top left, one pill with one thing to do.
+New: one moment at a time (morning, lunch, training, dinner, night). The number stands in the scene, so the water mirrors it and the land hides its foot. Dragging sideways moves the real sun and light; this moment's number sets and the next rises digit by digit. On opening, the light runs from the morning to now while the number rises. Touching the water sends rings; the pill's button sends one too. Coach stretches out of its button. Finishing a workout flies to the next place.
+Checked: design-judge 6, motion-judge 6 (first round, before fixes); GPT 7, 7.5, 7.5, 7.5 (last round: first impression 8.5, motion idea 9, words 6.5). Claude 8. Four of GPT's last five points were fixed after its last look, so that version has no outside score.
+Not taken from GPT's last round: a faint number in the city's water. Buildings fill that water, so only scraps of the number show and they read as dirt.
+Not known: how smooth it is and how it feels on a real phone.
+Page (private): https://claude.ai/artifact/RJukdxnd4ptUntokHuyULk. Files: shared folder `aven2/home-rises-2026-12-21/`.
+**Verdict (Omar, 22 Dec 00:56): "Holy shit, that's fucking amazing. I mean, if you can make it even better, you can do that, but fucking good work. Does this use my wallpapers, like the scenes?"** It uses his Places wallpaper, 4 of his 13 places. Then (00:59): "You can also brainstorm with [Codex] and [Antigravity] ... See what the best thing with the best animations and fucking amazing things you can come up with. Like also make the app even better if you can. ... Like truly something unbelievable."
+Reading: the first home look he loves. He said it about the sketch, not about a build in the app, so the app still waits for his yes on his phone. Keep it, only improve it. That exact version is frozen in `aven2/home-rises-LOVED-2026-12-22/`; what makes it work is written down in `docs/DESIGN.md` section 0.
+On the Coach (22 Dec 00:57): "I want to wait for the coach because I want to have something special for the coach. The coach is the overall app ... It's everywhere because it's so knowledge based." So the Coach button in the sketch is a placeholder; its look waits for him.
 ### 9 Dec 2026: home number, behind the land or in front (depth side-by-side, picked)
 Shown: `depth-side-by-side-3.jpg` (project files): "2140" at June 13:00 and Dec 22:00, the sunset volcano and the city each behind and in front, next to barley and Faroe in front.
 Picked: B, "B": the number behind the land where the place suits it (the volcano, and the city as the placement table puts it), in front everywhere else.

@@ -9,7 +9,6 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { KeyboardProvider } from 'react-native-keyboard-controller';
 import { Home } from './home/Home';
-import { pictureTouch } from './home/Places';
 import { CoachLayer } from './coach/CoachScreen';
 import { useAutoBackup } from './data/autoBackup';
 import { useLiveWorkout } from './data/liveWorkout';
@@ -48,9 +47,7 @@ export default function App() {
     return () => sub.remove();
   }, []);
   return (
-    <GestureHandlerRootView style={{ flex: 1 }}
-      onTouchStart={() => pictureTouch('app', true)} onTouchCancel={() => pictureTouch('app', false)}
-      onTouchEnd={(e) => pictureTouch('app', e.nativeEvent.touches.length > 0)}>
+    <GestureHandlerRootView style={{ flex: 1 }}>
       <SafeAreaProvider>
         {/* the app draws under the status and navigation bars (edge to edge); the keyboard follows that */}
         <KeyboardProvider statusBarTranslucent navigationBarTranslucent preserveEdgeToEdge>

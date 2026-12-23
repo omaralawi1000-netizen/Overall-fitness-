@@ -1,0 +1,119 @@
+/** What Home says, on the days it has to get right (tests/home/log.ts). */
+import { describe, expect, it } from 'vitest';
+import { homeDay } from '../../src/home/home';
+import type { Lang } from '../../src/home/today';
+import { at, DAYS, food, full, night, practice, TZ, underWay } from './log';
+
+const read = (name: string, lang: Lang = 'en') => homeDay(DAYS[name].records, { ...DAYS[name], tz: TZ, lang });
+/** The moment that is on, in one line: number, label | sentence | what the pill offers. */
+function now(name: string, lang: Lang = 'en'): string {
+  const d = read(name, lang), m = d.moments[d.now], p = m.pill;
+  return [`${m.key}: ${[m.n, m.u, m.l.replace(/\n/g, ' ')].filter(Boolean).join(' ')}`, m.say[0], d.running ? `${d.running.name}, ${d.running.sets}` : `${p!.t1}, ${p!.t2}${p!.done ? ' ✓' : ''}${p!.right ? ` ${p!.right}` : ''}${p!.b ? ` [${p!.b.text}]` : ''}`].join(' | ');
+}
+
+describe('the moment that is on', () => {
+  it.each([
+    ['wakes', 'morning: 7:40 min slept | You slept an hour longer than usual. | Skyr and oats, 38 g protein [Log]'],
+    ['noon', 'lunch: 112 g protein left today | Have lunch and you’re ready for Pull. | Chicken and rice, 54 g protein [Log]'],
+    ['after lunch', 'lunch: 58 g protein left today | That’s lunch. Next up is Pull. | Pull, 3 exercises, 52 min [Start]'],
+    ['before training', 'training: 64.5 kg row, 8 reps | Aim for 64.5 kg today. Last time was 62. | Pull, 3 exercises, 52 min [Start]'],
+    ['training', 'training: 64.5 kg row, 8 reps | Set 2 of 3 on this one. | Pull, 1 of 4 sets'],
+    ['last set', 'training: 64.5 kg row, 8 reps | Last set here. Curl is next. | Pull, 2 of 4 sets'],
+    ['all sets done', 'training: 50 min so far | That was the last set. Finish when you’re ready. | Pull, 4 of 4 sets'],
+    ['training paused', 'training: 20 min so far | Paused. Pick it up when you’re ready. | Pull, 1 of 4 sets'],
+    ['just trained', 'training: 64.5 kg row, 8 reps | That’s your best yet. Pull took 52 min. | Beef and potatoes, 58 g protein 19:00'],
+    ['evening', 'dinner: 58 g protein left today | This dinner gets you to your protein goal. | Beef and potatoes, 58 g protein [Log]'],
+    ['late, all done', 'night: 7:10 min until 06:30 | A rest day tomorrow. Time to sleep. | Alarm 06:30, Friday morning ✓'],
+    ['nothing at all', 'lunch:  | Tell the Coach what you train and eat. | Start here, It takes a minute [Talk]'],
+    ['only a plan', 'morning: 150 g protein to reach today | Today is Pull. | Pull, 3 exercises [Start]'],
+    ['at practice', 'training: 70 min left, about | You’re at wrestling now. Log it after. | Wrestling, 18:30, usually 1 h 30 [Log]'],
+    ['after practice', 'night: 1 of 4 done this week | How was wrestling? Pull tomorrow. | Wrestling, 18:30, usually 1 h 30 [Log]'],
+    ['rest day, no last night', 'training: 80 kg bench press, 9 reps | A rest day. Push comes tomorrow. | Push, Tomorrow, 2 exercises'],
+    ['sick', 'training: 2 days of your break | Get well first. | Back again?, Your plan waits for you [I’m back]'],
+    ['no plan', 'training: 64.5 kg row, 8 reps | Nothing planned. Pull would be next. | Pull, 3 exercises, 52 min [Start]'],
+    ['pounds', 'training: 142.2 lb row, 8 reps | Aim for 142.2 lb today. Last time was 136.7. | Pull, 3 exercises, 52 min [Start]'],
+    ['one of two done', 'training: 1:30 min until wrestling | Wrestling at 18:30. Last times took 1 h 30. | Wrestling, Usually 1 h 30 18:30'],
+    ['protein done early', 'dinner: 680 kcal left for dinner | Your protein is done for today. | Beef and potatoes, 58 g protein [Log]'],
+    ['no protein number', 'dinner: 112 g protein left, at most | Canteen lunch has no protein number. | Beef and potatoes, 58 g protein [Log]'],
+    ['late alarm', 'night: 9:15 min sleep planned | A rest day tomorrow. Be asleep by 23:45. | Beef and potatoes, 58 g protein [Log]'],
+    ['weighs in by hand', 'morning: 82.4 kg weighed on Monday | Today is Pull. | Weight, 82.4 kg on Monday [Log]'],
+    ['no goals', 'lunch: 38 g protein so far | Lunch isn’t logged yet. | Chicken and rice, 54 g protein [Log]'],
+  ])('%s', (name, said) => expect(now(name)).toBe(said));
+
+  it('in Danish', () => {
+    expect(now('wakes', 'da')).toBe('morning: 7:40 min søvn | Du sov en time længere end normalt. | Skyr and oats, 38 g protein [Log]');
+    expect(now('before training', 'da')).toBe('training: 64,5 kg roning, 8 reps | Gå efter 64,5 kg i dag. Sidst var det 62. | Pull, 3 øvelser, 52 min [Start]');
+    expect(now('late, all done', 'da')).toBe('night: 7:10 min til 06:30 | Hviledag i morgen. Tid til at sove. | Alarm 06:30, Fredag morgen ✓');
+  });
+});
+
+describe('every day it knows', () => {
+  it.each(Object.keys(DAYS))('%s: five moments in order, each with something to say', (name) => {
+    for (const lang of ['en', 'da'] as const) {
+      const d = read(name, lang);
+      expect(d.moments.map((m) => m.key).sort()).toEqual(['dinner', 'lunch', 'morning', 'night', 'training']);
+      expect(d.moments[0].key).toBe('morning');
+      expect(d.moments[4].key).toBe('night');
+      d.moments.reduce((a, m) => { expect(m.at - a).toBeGreaterThanOrEqual(0.49); return m.at; }, 0);
+      for (const m of d.moments) {
+        expect(m.say.length).toBeGreaterThan(0);
+        // a pill always tells or offers something, except while a workout has its place
+        expect(m.pill === null).toBe(!!d.running && m.key === 'training');
+        if (m.pill) expect(m.pill.t1 && m.pill.t2).toBeTruthy();
+        expect(m.n).toMatch(/^$|^\d[\d.,:]*$/);
+      }
+      expect(JSON.stringify(d)).not.toMatch(/undefined|NaN|null night|Infinity/);
+    }
+  });
+});
+
+describe('the day it is on', () => {
+  it('follows the hour the person’s day starts, like every other screen', () => {
+    expect(read('past midnight').date).toBe('Thursday 17 December');
+    expect(read('past midnight').moments[3].say[0]).toBe('You hit your protein today.');
+    expect(read('past midnight, days from 00').date).toBe('Friday 18 December');
+    expect(read('past midnight, days from 00').moments[3].say[0]).toBe('You hit your protein on Thursday.');
+    // the night is still the night, whichever day it counts on
+    for (const name of ['past midnight', 'past midnight, days from 00']) expect(now(name)).toMatch(/^night: 6:00 min until 06:30/);
+  });
+  it('gives the page a midnight to count its hours from', () => expect(read('noon').base).toBe(at(17, 0)));
+});
+
+describe('what a button does', () => {
+  const press = (name: string) => { const d = read(name); return d.moments[d.now].pill?.b; };
+  it('logs the usual meal, starts the routine, opens the right practice', () => {
+    expect(press('noon')).toEqual({ act: 'log', slot: 'lunch', ref: 'f16-12-5', day: '2026-12-17', text: 'Log' });
+    expect(press('before training')).toEqual({ act: 'start', routine: 'r-pull', text: 'Start' });
+    expect(press('at practice')).toMatchObject({ act: 'sport', id: expect.stringContaining('wrestling') });
+    expect(press('past midnight')).toEqual({ act: 'alarm', h: 6, min: 30, text: 'Set' });
+  });
+});
+
+describe('missing is unknown', () => {
+  it('a nap never takes the night’s place', () => {
+    const nap = { ...night(17, [14, 0], [14, 40]), id: 'nap', at: at(17, 14, 40) } as never;
+    const d = homeDay([...full, night(17, [22, 52], [6, 32]), nap], { now: at(17, 15), tz: TZ, lang: 'en' });
+    expect(d.moments[0].n).toBe('7:40');
+  });
+  it('a practice without times or minutes still counts, and no length is made up', () => {
+    const d = homeDay([...DAYS['plan, no food or sleep'].records, practice(16, 18, 30)], { now: at(16, 21), tz: TZ, lang: 'en' });
+    expect(d.moments.find((m) => m.key === 'training')!.say[0]).toBe('That’s wrestling done for today.');
+  });
+  it('a food without protein makes the rest "at most"', () => {
+    const d = homeDay([...full, food(17, 12, 0, 'lunch', 'Canteen', undefined)], { now: at(17, 18), tz: TZ, lang: 'en' });
+    expect(d.moments.find((m) => m.key === 'dinner')!.l).toContain('at most');
+  });
+});
+
+describe('a workout under way', () => {
+  it('has a clock that leaves out its pauses, and the rest that is running', () => {
+    expect(read('training').running).toEqual({ id: 'live', name: 'Pull', sets: '1 of 4 sets', from: at(17, 15), restEnds: at(17, 15, 24) });
+    const later = homeDay([...full, ...underWay(1, { pausedMs: 5 * 60000 })], { now: at(17, 15, 30), tz: TZ, lang: 'en' });
+    expect(later.running!.from).toBe(at(17, 15, 5));
+    expect(read('training paused').running).toMatchObject({ stands: 20 * 60000 });
+  });
+  it('is told once it is over', () => {
+    expect(read('just trained').finished).toEqual({ id: 'w17-15', at: at(17, 15, 52) });
+    expect(read('noon').finished).toBeUndefined();
+  });
+});

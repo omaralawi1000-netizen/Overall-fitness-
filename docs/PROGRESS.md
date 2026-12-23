@@ -1,5 +1,16 @@
 # Progress
 
+## Session: the approved Home in the test app (23 Dec 2026; branch `claude/project-thread-iod8cl`, on `claude/project-thread-jh9bwa`)
+- The page Omar approved ("Yes, looks very good", 00:56; go at 00:59) now runs on his own records, in a WebView, with every button wired. What it is and what not to do: `docs/native-app.md` "The home".
+  The home of DESIGN.md 9 and its 125 tests are gone; what they knew about odd days lives on in `tests/home/edges.test.ts`.
+- The bar has one size and one set of drawings on every tab now (60 high, 14 from the edges). A day marked complete in Food is never asked about on Home. After midnight Home keeps the day the other screens keep.
+- Found on the way: with three years of records every screen's day arithmetic was slow (Android's calendar asked once per record). Now asked once a day.
+- GitHub's emulator, 23 Dec 03:12 UTC (`e21ee07`, run 51228412433): builds, starts, lock screen and the ordinary Thursday all pass (without the pictures, on the plain sky).
+- A half kilo keeps its point in all 13 places: it stands on the land, or above the mist (`RIDGE` in `page/home.js`; a new place needs its row there).
+- **A try beside it, not in the app:** the place and the big number step back together on a swipe up. Page and code: shared folder `aven2/home-steps-back-2026-12-23/`. In only if Omar says it feels better.
+- What each screen is doing now, for all five: shared folder `aven2/screens-now/` (one short file each; Omar, 23 Dec: "make sure all the sections ... can talk together").
+- **Not checked on a phone yet.** Next: the OnePlus, and his feel on the step back.
+
 ## Session: what the OnePlus showed on the lock-screen steps (23 Dec 2026; branch `claude/project-thread-jh9bwa`)
 - **A scroll pressed the button it began on** (8 of 8 slow swipes on Train; it marked a day complete on Food and once started a workout).
   gesture-handler 3 no longer ends a tap when the page under it starts to scroll, and `Press` had no limit of its own. Now a tap on a page ends at 8 dp, exactly where
@@ -16,6 +27,8 @@
 - **On the OnePlus, locked, 23 Dec about 03:00 UTC (`8c1cd7b`, first part):** installing it over `103b06a` in the middle of a locked workout brought the workout back on the lock screen within 20 s with the right next set.
   With only the core running, Done logged the set and started the rest, and Skip removed the rest and its alarm. Not looked at yet: that the set is in the history. Still to do with Omar: the one card at
   "Rest over", swiping it away, slow swipes from a button, Finish, the Go bar, the alerts-off note.
+- **The new Home is in (23 Dec, `b77dcde` from `claude/project-thread-iod8cl`).** Joined without conflicts. Its date and "today" follow the day-start hour like Train and Food; its story runs on until 05:00, so late evening is
+  still the evening. The build for the OnePlus needs Home's pictures (`AVEN_PLACES_DIR`, see docs/native-app.md "The home"); GitHub's build has none and shows a plain sky.
 - **Known, left alone: the age beside the workout on OxygenOS.** The locked OnePlus writes "Just now" or "1 minute ago" next to it, although the app asks for no time (`setShowWhen(false)`), and during a rest the time it gives
   is the rest's end, in the future. So the phone most likely counts from when the card was last posted, as it does for every app. No setting found that turns it off; posting the card again each minute would only hide it, at the cost of battery.
 - Confirmed on the OnePlus (`103b06a`): the empty tick circle is fixed, 3 of 3. On `3d8f892`, steps 5, 7, 10, 15, 16, 17, 18 (notifications off) and 11 passed. Open: 2, 3, 4, 8, 9, 12, 13, 19, 20 and the ringer half of 18; they need Omar.
@@ -800,3 +813,6 @@ Next step: Omar tries it on the preview; on his yes, merge (feature merge).
 - Nothing visual changed. PR #176 still waits for Omar's try and yes; being on this branch doesn't count as that.
 - The repeat showed a Danish answer that lost its beginning at "pr. stk."; all checks now cut the Coach's text with one `sentencesOf`.
 - Next: Omar tries it on the test phone.
+
+## Session: keep old Coach chats (14 Dec 2026, Sonnet high)
+Confirmed in code: the chat screen kept 80 messages (`keep()` in `src/app/coach.ts`), "New conversation" cleared them, and backups had no chats. Fixed on branch `claude/project-thread-b2b3im`: `src/coach/history.ts` keeps everything that falls off, `exportBackup` carries it (optional `coach`, old files unchanged), the debug page's restore adds it back. 8 new tests (`tests/coach/history.test.ts`): old installs and old backups, kill mid-save, restore onto a phone with chats, 5,000-message history. Details: `docs/coach/IN-APP.md` "Old chats are kept". Next: wire the phone-app branch (`chat.ts`) the same way once it merges; a screen for older chats needs a design.

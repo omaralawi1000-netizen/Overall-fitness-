@@ -1,12 +1,20 @@
-# Aven 2 design rules (DRAFT, waits on Omar's yes)
+# Aven 2 design rules
 
-**Status, 8 Dec 2026: proposed, checked, not approved.** Sections 1 to 9 now follow the home planned from his day
-(`docs/research/home-plan-2026-12-06.md`), which replaced rejected concept 11 ("No. If you take a look at it yourself,
-you probably think this is bad. You need to plan this out properly.", 6 Dec 19:52). On 8 Dec he asked Claude to judge
-it himself ("You can take a look and see if everything checks out yourself. Continue until you really need me. Do this
-properly."), so it was checked against his words, by two outside judges, and turned into tested code
-(`src/home/story.ts`). No look is approved until he feels it on his phone. Once he says yes it changes only by proposal
-(BRIEF.md, TASTE.md).
+**Status, 23 Dec 2026: the home look is approved and is being built into the test app.** On 23 Dec, 00:56, about the home with
+its widgets on a swipe up (0.13): "Yes, looks very good." At 00:59: "Okay, if you're sure, remember, don't be lazy". Nothing
+goes to the live app before his yes on his phone. How it is built: `docs/native-app.md` "The home". Before that, on the moving sketch "your day
+rises and sets" he said (22 Dec, 00:56): "Holy shit, that's fucking amazing. I mean, if you can make it even better, you
+can do that, but fucking good work." It is the first home look he loves. So: keep it, only improve it, never redesign it.
+- The page: https://claude.ai/artifact/RJukdxnd4ptUntokHuyULk. The exact version, frozen, with its source:
+  `aven2/home-rises-LOVED-2026-12-22/` in the shared folder (never change it).
+- The one he approved, which the app follows: https://claude.ai/artifact/R2zwJKwNNSYrMZpeXKBXma (`aven2/home-swipe-up-2026-12-22/`).
+  It is 0.1 to 0.9 plus what 0.11 to 0.13 add (0.10 is the familiar layout for the other screens, on another branch).
+- **Section 0 is the look he loved, with the values read out of its code. Where an older section says something else,
+  section 0 wins** (sections 1 to 14 come from the December plan and were never approved as a look; their logic for
+  which story shows, section 9.3, still holds).
+- The Coach's own look is his to start later ("I want to wait for the coach because I want to have something special for
+  the coach", 22 Dec 00:57). The Coach button and ask bar below are placeholders: don't develop them, and leave room for
+  the Coach on every screen.
 
 His tests for every element, in his words (6 Dec):
 - "Use logic. Make sense of it. It has to be beautiful and also make sense on the screen and the motion seamless."
@@ -17,9 +25,181 @@ His tests for every element, in his words (6 Dec):
   buttons."
 
 History: concept 11 "Home" and 12 "Tabs" (https://claude.ai/artifact/UDBjibwVqZHXYET7NV2UmQ, shared folder
-`aven2/home-concepts-2026-12-06/`) set the bar, the type and the number behind the skyline; the audit of 11 is
+`aven2/home-concepts-2026-12-06/`) set the first bar and the number behind the skyline; the audit of 11 is
 `docs/research/home-11-audit-2026-12-06.md`. The home plan page is https://claude.ai/artifact/RSAW5Xn9xrQ2iAK5cDTqHs
 (frames in `aven2/home-plan-2026-12-06/`).
+
+## 0. The look he loved
+
+### 0.1 What makes it work (carry these to every screen)
+1. **The place is real and it carries the screen.** One live picture, full bleed, with the true sun for the hour. There
+   is no panel, card or tint between him and it. Everything else is small, or is part of the scene.
+2. **One big thing, made of the scene's own light.** The number is not on top of the picture. It stands in it: the land
+   covers its foot, haze softens it, the sun wraps round it, still water mirrors it, clouds clear behind it. It is the
+   only big thing on the screen.
+3. **One moment at a time.** One line (why), one number (how much), one pill (what to do). To see more he moves in time;
+   nothing is added to the screen.
+4. **Motion means something.** Dragging sideways moves the day: the sun, the light, the shadows and the hour. The number
+   sets like the sun and the next one rises. No motion is decoration, and nothing snaps.
+5. **It answers his hand in the world, not only in the control.** A finger on the water leaves rings. A pressed button
+   sends a ring out from itself. Glass lights up under the finger.
+6. **Very little text, in whole sentences, that says something he didn't know.** No labels like "Insight", no chips.
+7. **Glass only where he taps:** the pill, the bar, the Coach. Words and numbers never sit in a box.
+
+**For the workout screen:** 2, 4, 5, 6 and 7 are the family likeness, not the layout. It gets its own lifting-first
+screen: one big thing in the same tall digits, the same glass and springs, the same place and light so it is one world.
+What it does not need to copy: the five moments, the swipe through the day, the line at the top left.
+
+### 0.2 Type
+- **Words: Geist.** The line 23/28, weight 500, −.018em, balanced over at most 2 lines, 318 wide. Date 14, weight 600.
+  Pill title 16/20, 600. Pill second line 13.5/17, 500. Button 16, 600. Tab and Coach labels 11/13, 500 (600 when
+  chosen). A tab's title 34/38, 500, −.025em. Tabular figures wherever a number can change.
+- **The number: tall digits, cut from Roboto Flex** (opsz 144, YTFI 788, so the figures are taller than a normal face
+  allows). Three cuts keep the same height whatever the length: 1 or 2 digits wdth 72, wght 400; 3 digits wdth 58, 400;
+  hours and minutes wdth 49, 390. Height (cap) = 26 % of the screen, at most 62 % of its width: about 218 on a 384 × 832
+  screen. Letter gap 1.2 % of the size. This replaces the thin 150 to 168 Geist number of section 5.
+- **Hours and minutes** are never "7:40", which reads as a clock. They are "7ʰ40 min": a small raised h (14 % of the
+  digit height, at most 27, Geist 500) close to the hours and a wider gap after it.
+- **The unit** stands at the number's top right, 13 px away: unit 27/27, weight 500; under it the label, 14/17, at most
+  two short lines ("rows, / 8 reps", "protein / left today").
+
+### 0.3 Colour and ink
+- No accent colour anywhere. Colour comes only from the place.
+- Day ink `#0f1b38`, second `rgba(15,27,56,.76)`, no shadow. Night ink `#f6f8ff`, second `rgba(242,246,255,.88)`, with a
+  soft shadow `0 1px 14px rgba(8,16,40,.30)`; over busy ground `0 0 3px rgba(8,16,40,.5), 0 1px 12px rgba(8,16,40,.5)`.
+- The switch follows the light behind the words (dark ink from the sun about 5° up), and crossfades in 0.45 s. It does
+  not switch while haze passes in a flight.
+- **The number is always light:** white by day, warm white `(1, .955, .89)` at golden hour, cool white `(.90, .93, 1)` with
+  a faint glow at night. So white reads by day, the sky behind it is a deeper blue there, as through a polarising filter,
+  with a very wide soft edge (never a visible patch), and the clouds drift out of it.
+- Main button: day `#14244a` with white text; night white with `#0f1b38`. Quiet button (Undo, Finish too early): ink at
+  10 % by day, white at 16 % at night.
+
+### 0.4 Glass (one liquid material)
+- Light glass by day, smoked blue glass after dusk; it turns with the ink (spring 0.5).
+- Blurs the live scene 9 px in the middle and 3 px at the rim. The outer 15 px bend the picture in (refraction, 30 px at
+  the very edge), which is what makes it read as glass and not as a grey box.
+- Day: the blurred picture, saturation × 1.25, mixed 46 % (over light) to 68 % (over dark land) with `(.955, .975, 1)`.
+  Night: mixed 40 to 70 % with `(.05, .075, .175)`, plus a trace of light. Never flat, never grey-black.
+- Rim: 1.5 px, lit from the side the sun is on, strongest where it faces the light. The pill's rim is strong (.62), the
+  bar's and Coach's quiet (.13): one bright glass thing at a time. Shadow: soft, 22 px, 7 px down, 10 % by day and 20 %
+  at night.
+- Under a finger it glows (a 62 px pool of light at the thumb) and swells 1.5 to 2.5 px.
+- Glass appears by condensing: it clears in whole, starting 9 px small. It never slides in as a box.
+
+### 0.5 Layout (384 × 832)
+- Text starts at 24 from the left. Date at the top (20 under the status bar), the line right under it. You: a plain
+  glyph top right, 48 touch area.
+- Pill: 14 from both sides, 64 high, corners 32, 12 above the bar. Its button is 50 high, at least 84 wide.
+- Bar: 14 from the left, 60 high, 14 above the bottom inset, four tabs with icon and word (Home, Train, Food, Health).
+  Coach: its own 60 circle, 14 from the right, 10 from the bar.
+- Five small dots over the pill are the day's moments; the chosen one is a short bar.
+- The number's left edge is 24. Its base line belongs to each place (0.7).
+
+### 0.6 Motion
+Everything that moves is a spring (critically damped unless named), read at its live value, so it can be caught and
+turned round at any moment. Seconds = the spring's response.
+
+| What | Value |
+|---|---|
+| Moving through the day after a drag | 0.52, keeps the finger's speed; a flick goes at most 2 moments; the drag is 1:1 over 74 % of the width (at most 320 px) per moment |
+| The day by a tap on a dot, or back to now | 0.6 |
+| Ends of the day | give a little (42 %, then less), then hold |
+| Number rising the first time / after a flight | 1.0 / 0.95; sinking 0.6 |
+| Digits | set and rise one after another: each starts a little later (30 % spread over the number). Outgoing first digit first, incoming the same way. A changed value moves only the digits that differ, 0.62 |
+| Words changing hands between moments | 0.30, halfway, so there is always something to read; they drift 16 px with the finger |
+| New words in place | word by word, 32 ms apart, 420 ms, from 5 px blur and 5 px down, `cubic-bezier(.2,.7,.2,1)`; the old line fades in 160 ms |
+| Pill content changing | old lifts 7 px and fades in 180 ms, new rises 7 px in 300 ms |
+| Press | down 0.16, back 0.34; buttons scale to .955 in 120 ms |
+| Tapping the button that does the thing | the pill gives a small push (spring 0.34, damping 0.55) and one ring runs out over the water |
+| Chosen tab | a lens slides under it: 0.36, damping 0.86, stretching a little with speed |
+| Another tab | the place frosts (up to 26 px blur) 0.45, the number sinks 0.6; back: 0.8 |
+| Coach (placeholder) | bar shrinks to a Home button while Coach stretches to an ask bar: 0.44 / 0.38 out, 0.38 / 0.42 back. Near each other the two glasses join like drops and let go |
+| Haptics | 5 ms passing a moment, 8 undo, 12 log, 14 start, 20 finish |
+| Doing nothing for 20 s | it drifts back to now, 0.8 |
+
+- **Opening (3.4 s, once):** the light runs from the morning (or from when he last looked) to now, slow while the sun is
+  low, quick through the flat of the day, with a long soft landing. The number is up within the first second. The hour
+  runs in the corner where the date will stand. Line, unit and glass come at 66 %, when the light has reached now,
+  because they are about now. A touch makes it six times as fast. Coming back within 25 minutes shows no opening.
+- **Finishing a workout** flies to the next place in 3.4 s: the number sinks, haze passes, the new land is there, and the
+  number rises with what he just did. The pill stays the whole way.
+- **Rings on water:** a ring where he touches, a wake where he draws, a wider one from the button; gone after 4 s.
+- **Reduced motion:** no opening, no sliding digits, no drift: the same states crossfade; rings at a third.
+- Every screen refresh while something moves, 60 a second at rest.
+
+### 0.7 The number in each place
+One placement per place, never per value (9.6.6 still holds). Behind the land where the skyline carries it, in front
+elsewhere (his pick, 9 Dec). The base line stands so that the land covers a little of the feet and never a digit's
+shape. Only open, still water mirrors the number (the salt flat); where land fills the water its reflection would be
+scraps that read as dirt, so the water there mirrors the clean sky. Sun and moon keep their real height and hour and
+step aside from the number and its label.
+
+### 0.8 Words
+- The line says why, or something he didn't know: "You slept an hour longer than usual.", "Have lunch and you're ready
+  for Pull at 15:20.", "Rows are ready to go up. Last time was 62 kg."
+- The pill names the real thing with what it saves ("Chicken and rice / 54 g protein"), and its button is one verb: Log,
+  Start, Finish, Set, Undo. When it is done, the pill says it ("Logged") with Undo for 8 s, then what comes next with its
+  time.
+- Behind him a moment is told in the past, ahead of him as the plan. The date stands for now; elsewhere the hour and how
+  far away it is ("12:00 3 h ago").
+
+### 0.9 What to check before any screen in this look is shown
+- No word appears about "now" while the light is still elsewhere. No scraps of the number in water or behind leaves. No
+  rim bright enough to pull the eye from the one big thing. Nothing in a box that isn't tappable. Every number adds up
+  through the whole day, also after midnight.
+- Open on his phone: smoothness at 120 Hz, banding in the night sky, touch feel. It has only been seen in a browser.
+
+### 0.11 What "Aven home 3" adds (Claude's and the judges' picks, NOT his yet)
+At rest it is the same screen. Values: `aven2/home-rises-max-2026-12-22/` (`src/`, `new/remake*.py`).
+- **Earlier numbers on request.** Tap the big number, or pull the water down: the last three rise out of it, each with
+  its date on top. A number never changes into another measure when he asks about it.
+- **The weight travels.** After Finish the weight he lifted stays in the sky while clouds close and the next place opens.
+- **All 13 places, one placement each** (0.7), checked at five times of day and in fog, rain, storm and snow.
+- **Weather is real, and the number survives it.** An evening sky held back behind words gets a deeper colour, never
+  grey. Fog lies thick at the horizon and thin near him, and dims stars and moon. No cloud may stand in the number's own
+  patch of sky. Rain and snow fall in front of the land and behind the digits.
+- **The moon keeps its real phase and hour** and steps aside from the number and its label like the sun does. A moon that
+  isn't up isn't drawn.
+- **Coming back** opens on a picture of the place exactly as he left it, with no jump. The long opening plays once a day.
+- **Nothing ever stands still while he can touch the screen.** The next place is made ready only behind the opening
+  picture, when the app is out of sight, or inside the clouds of a change of place.
+
+### 0.12 Two gaps decided (Claude's call, 22 Dec, not seen by him)
+- **A day without a plan:** the pill shows the next routine in his usual order with Start. Not on a rest day or a break;
+  a meal that is due or a running workout comes first; with no routines at all it says "Workout" and Choose.
+- **Calories left** take the big number's place once the day's protein is reached. Never both at once, no second number.
+
+### 0.13 Widgets on a swipe up (moving sketch: "very fucking good", polished after it, 22 Dec)
+Values: `aven2/home-swipe-up-2026-12-22/src/widgets.js`. Home only.
+- **Rest is untouched.** Nothing on Home shows that they exist, except one sentence and a small tug of the glass the first time.
+- **One piece of glass.** The pill stretches 1:1 with the finger and parts once there is room below it (at about two
+  thirds of the way, with a small buzz). On the way down it joins before the lower two get thin. It never tears.
+- **A thing appears only when it has room.** Name and value come together; bars and line unfold in the space between them.
+- **A page grows out of its widget in one movement.** All four edges run on one spring value (0.46 open, 0.40 close).
+  Never sideways first and then up: he felt that as "two different movements". The growing widget is drawn as a sheet
+  of its own above its neighbours, with its own edge and shadow, and they fade out in the first third, words and glass
+  together. That is also what keeps the outline free of steps. The bars, the line and the five training figures travel
+  into the page; nothing is swapped. Closing runs the same way back.
+- **Touch and hold.** It gives 2.4 px at once, rises a little from 0.17 s, and at 0.45 s it is his: 6.5 px larger, 5 px
+  higher, a shadow on the others, a buzz of 16 (spring 0.36 / 0.72). The others lose 42 % of their glass and 62 % of
+  their words. It slides 1:1 and leans up to 11 px. What goes and what comes overlap, so there is always something to
+  read, and both melt away at the edge of the glass, never cut off. When the new one lands, the widget is set down half
+  way and the others wake up; 1.1 s later it is over. The Swap button on a page does the same thing.
+- **A flick always goes its own way** (over 450 px a second), else the nearer end. Thrown home (0.36 / 0.78) it lands 2
+  to 6 px past its place and comes back. Tapped, it never passes its place.
+- **Even before fast.** A phone that misses a third of the frames at full speed gets a steady 60 from then on, and
+  remembers it for three days. Fewer pixels only if 60 does not hold either, and only while nothing moves.
+- **The number stays sharp.** The land goes soft from the bottom up behind the widgets. The number is lifted onto the
+  glass edge when the glass would cover it, and sinks behind a page.
+- **Every gesture has a plain way too:** the Home tab opens and closes them, a page has an x, and what can be held is said once.
+- **At most three, and none repeats the big number.** Your week always stays; the two small ones can be sleep, weight,
+  calories, steps or cardio, never the same one twice.
+- **After midnight the words follow the calendar.** The day you lived until 05:00 is "yesterday" from 00:00: "Today" in
+  Your week moves on, calories and steps say which day they belong to, and nothing claims a goal for a day that is over.
+  Two sessions on one day: the second shows its time instead of a second "Today". A sentence names a time only for today.
+- **Home always comes back on now.** Left open for hours, it opens on the moment it is, never on the one it was left at,
+  and a new day starts clean.
 
 ## 1. The idea
 His place is the screen. On the home, one story at a time is told by at most three things: a line at the top left (the
@@ -39,6 +219,8 @@ so the app is always one world.
   the pill and the bar.
 
 ## 3. Glass follows the light (Omar chose this, 6 Dec 20:37)
+*The values that count are in 0.4. The table is the December plan's flat version, for tabs whose glass can't read the live scene.*
+
 One material that follows the place's light: light frost with dark ink by day, smoked glass with white ink after dusk.
 Each has a 1 px light top edge, a hairline rim and a soft shadow. No solid fills, no outlines, no grain.
 
@@ -63,6 +245,8 @@ uses the same fill without live blur. Battery saver or reduced transparency: the
   A colour is added only with a reason written here.
 
 ## 5. Type: one scale, Geist
+*Home sizes and the number: 0.2 wins. The rest of the table is for the other tabs until they are drawn in this look.*
+
 Tabular numbers everywhere a number can change.
 
 | Role | Size / line | Weight |
@@ -81,6 +265,8 @@ Tabular numbers everywhere a number can change.
 No serif, no spaced capitals, no bold page titles.
 
 ## 6. Space, size, corners
+*Home: 0.5 wins (14 at the sides, pill 64, bar 60).*
+
 - Side margin 16. Text that starts the screen (date line, the line, page title) sits at 24.
 - Touch: 48 dp at the smallest for anything tappable (the line, the number with its label, You, each tab, Coach, every
   button). The pill's button is 46 high inside a 66 high pill, so its hit area is the full pill height.
@@ -88,6 +274,8 @@ No serif, no spaced capitals, no bold page titles.
 - Screens leave room so the last thing scrolls clear above the bar and the pill.
 
 ## 7. The bar (one shape)
+*Sizes: 0.5 wins. The rules about what is in it hold.*
+
 - An inset glass pill, 62 high, 16 from the left, 88 from the right, 28 above the bottom edge. Four tabs with icon and
   12 px label: **Home, Train, Food, Health**. It stays at every hour.
 - Beside it a separate 62 px glass circle: **Coach** (waveform icon and the word). It opens the Coach on top of any
@@ -105,14 +293,15 @@ No outlined, tinted or coloured buttons, and no chips on the home.
 
 ## 9. Home
 **What it is for:** one look tells him what matters now and lets him do it. Then it gets out of the way of his place.
-The rules below are code: `src/home/story.ts` picks the story, `tests/home/story.test.ts` replays a normal Thursday and
-the ways a day goes differently, in English and Danish. When this section and the code disagree, fix both in one change.
+**History since 23 Dec:** the home in the app is section 0; its rules are the code in `src/home/` and its tests.
 
 ### 9.1 Always there
 The place, the date line ("Thursday 10 Dec", top left at 24), You (top right), the bar and the Coach button. The place's
 name is not in the date line; it shows once, in the line, the day a workout flies him there.
 
 ### 9.2 Three slots, filled by one story at a time
+*In the loved look the label stands at the number's top right (0.2), and he can swipe to the day's other moments (0.6); now is always where it opens.*
+
 - **The line** (under the date): at most two lines, one sentence or one " | " break per line, at most 44 characters per
   line in English and in Danish. It says the why: something no other slot says. Times and time spans may be in it ("Pull at 15:20",
   "in 3 hours"); amounts (grams, kilos) never are: they belong to the number. Tapping it opens the Coach with that line as context, to answer, argue or undo.
@@ -155,7 +344,7 @@ Rules behind the table:
   or eaten with an unknown amount ("not sure how much" in the meal sheet); an unknown amount stops any gap or total for
   that day. A day with a gap gets no total.
 - **Usual meal** = one he confirmed, or logged at least 4 times at that hour in 14 days. Anything less gets no one-tap guess.
-  On his data (14 Dec, `src/home/real.ts`): the same food in the same meal within an hour of its usual time on 4 of the
+  On his data (14 Dec, now `src/home/usual.ts`): the same food in the same meal within an hour of its usual time on 4 of the
   last 14 days, and only one with a protein value, since the pill says what Log saves. The clock wraps at midnight
   (23:50 and 00:10 are one habit). Before his day-start hour the home makes no goal claim: the total still belongs to the
   day before.
@@ -219,6 +408,8 @@ Rules behind the table:
   make it flicker. The bar and the pill sit on Android's real insets (gesture bar or three buttons).
 
 ### 9.4 Motion (his "the motion seamless")
+*Values: 0.6 wins. What each change means, below, still holds.*
+
 Springs are `calm` (0.38 s, no overshoot) unless named. Everything can be caught mid-motion; nothing restarts from zero.
 - **A story changes:** the old line lifts 6 px and fades; the new line rises 8 px into place. A slot that stays the same
   doesn't move.
@@ -329,7 +520,7 @@ cutout in front of the digits' foot. No box, panel or blur behind them, ever: th
 10. **Why the first build failed:** it scored the worst 15 % of the whole box around the text, which took in the land
     in front of the foot, the city's lights and the glow margin.
 11. **The light is the real sun's.** In Aarhus on 10 Dec the sun is 1.5° up at 15:20 and sets at 15:37; civil dusk
-    (−6°) is about 16:30. So 15:20 is a low-sun day and 16:25 dusk; `src/home/story.ts` has no light in it.
+    (−6°) is about 16:30. So 15:20 is a low-sun day and 16:25 dusk.
 12. **Judged:** GPT (blind): round 1 7.3 rule / 8.2 look, round 2 8.1 / 8.6; after the sweep, round 3 7.6 / 8.5 (it
     rejected a lowered label pass and pointed to a deeper navy), round 4 8.4 / 8.7; its last points are folded in. Not
     9 until the round-2 sweep shows zero defects and he sees it on the S26 in motion: "rows" over the night barley's
@@ -357,6 +548,8 @@ cutout in front of the digits' foot. No box, panel or blur behind them, ever: th
 - Words come from the Coach's language: no developer words ("records", "Lab") anywhere he can see.
 
 ## 12. Motion
+*For the home and anything drawn in its look, 0.6 is the table. The springs below are the app's current ones.*
+
 Springs are the ones in `src/motion/tokens.ts`: `calm` 0.38 s for anything that moves, `sheet` 0.35, `push` 0.42,
 `quick` 0.22, `reward` for records only; press scale 0.97 on the next frame, release 150 ms. New one-off timings are a
 defect. The home's motion is section 9.4.
@@ -390,9 +583,8 @@ From docs/native-app.md "State on 6 Dec evening" (branch `claude/project-thread-
   line ("Knows your last 30 days") as the context line, no counts.
 
 ## 14. Still open (needs the phone or Omar)
-- His feel of the home on his phone (glass, blur, the number behind the skyline, the flight after a workout), then his
-  yes or no on this look.
+- His feel of the loved home on a phone (smoothness, glass, touch), then his yes or no to building it.
+- The loved look in all 13 places (the sketch he saw has 4: salt flat, city bay, alpine lake, barley field).
 - Frame time of the live blur and the number in all 13 places on the S26.
 - The number's readability sweep (round 2) over all 13 places on the PC, then the worst five frames on his phone (9.6).
-- Weight 230 vs Geist's 200 file for the number.
 - Workout screen layout (its own thread), and the signature-moment specs.

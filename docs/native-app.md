@@ -37,94 +37,36 @@ Omar thought it holds something that can copy animations exactly, from Apple or 
 - **It can't be dropped into the app.** The two copies are web pages that use pictures lifted from the source videos (Apple's art can't ship, and the brief says never copy a screen). What carries over is the motion: everything those copies did (springs, a liquid shape with a neck that splits) can be done in the app with Reanimated and Skia at 120 Hz.
 - **So the plan for animations:** once the look is approved, each signature moment (ticking a set, the rest timer, a record, the Coach answering...) gets a reference clip from the library, its motion is measured and rebuilt on our own look, and the copy is checked frame by frame against the clip, then judged on the phone.
 
-## Home layout guesses (3 Dec, on his phone)
-**Verdict (3 Dec): all three rejected.** He wants it beautiful at first sight with little on the first screen, the information further down by scrolling, and a short text brief of the day (his words in `docs/taste-log.md`). Replaced the same day, twice. First a version where the next-thing card was the top of a pull-up glass sheet; Omar: "My vision is not this like not a pop-up thing." Now (his vision, taste log 3 Dec): one scrolling page. First view: a stand-in mountain wallpaper (morning, day or evening, drawn by `tools/native-app/stand-in-sky.py`, nothing to license, sky kept empty where the text sits), a short brief that follows the moment (`src/native/home/brief.ts`; rules for now, the Coach writes it later; tap it to flip through example moments) and the next thing to do as a glass card at the bottom. Scrolling brings the widgets up (food, workout, body) while the wallpaper sinks back (scales down, drifts slower than the page) and blurs. The blur is a fade to a pre-blurred copy of the picture, so the effect is only opacity and transform and costs nothing per frame. Two coordinator extras, each with a switch at the bottom of the page: the brief shrinks into a line on a glass bar at the top, and the scroll settles on either the calm view or the widgets. Found on the phone: inside the blur target an absolute-fill image draws at the picture's own size (about four times too big), so the wallpaper is sized from the screen. Still a guess until he reacts.
+## The home (23 Dec 2026)
+The page Omar approved on 23 Dec ("Yes, looks very good") on his own records. The look and the motion: `docs/DESIGN.md` 0.
+Every home before it (3 Dec's three guesses, 6 Dec's widgets, 9 Dec's story of DESIGN.md 9) is out of the code; git has them.
 
-**Second pass (3 Dec, after "It doesn't look great at all", taste log 3 Dec).** Same structure, new finish (`home/look.ts` holds the wallpapers, the type and both glass tones; `home/Pane.tsx` the glass pane; `home/Wallpaper.tsx` the picture and its push-back):
-- **The push-back you can see.** As the widgets arrive the wallpaper shrinks to 90 % into a card whose corners round off to 44 dp, drifts up 18 dp, darkens and fades to its blurred copy, over a darker, larger, blurred copy of itself. Values in `PUSH`.
-- **Real glass on every widget**: live blur of the wallpaper (ui/Glass), a light tint, a sheen from the top, a bright 1 px top edge and a wide soft drop shadow (RN's `boxShadow` and `backgroundImage`, drawn by Android). Light glass with dark ink on the morning and day pictures, dark glass with white ink on the evening one (`tone` per wallpaper).
-- **The brief is part of the picture**: it lives in the blur target, so glass sliding over it blurs it for real. A headline (Geist Light 38) and one or two sentences under it (`title` and `body` in `brief.ts`), on a soft wash so it reads over any photo.
-- **Motion tied to the finger**: each widget rises into place within 140 dp of scrolling into view (from 24 dp lower, 98.5 % size and faint), and the brief recedes and dissolves. Nothing repeats the brief at the top (cut 3 Dec: "the brief is already there"); only a short fade under the status bar. On open (650 ms) the picture settles from close up and the card and brief rise in quickly one after another; text swaps use the quick spring (0.22 s). Made snappier on 3 Dec after "animations are not snappy". On open the three widgets come in one after another (his Control Center clip), and the bars draw in as their widget rises (his "stats draw in" clip). The page always scrolls far enough for the widgets to settle just under the status bar, with even 14 dp gaps. With Places, the picture behind the widgets is only half blurred (fully blurred it went flat navy-grey on his phone and the glass read as grey boxes), the frost behind the glass is lighter (blur 16, was 25) and the dark glass tint is 0.28 (was 0.36). The fade under the clock blends into the colour at the top of the picture (light by day, dark by night) and the status bar follows the picture's tone; a navy fade sat as a dark band over the daytime sky on his phone (6 Dec). The scroll is the phone's own and keeps its fling speed; only when it comes to rest between the calm view and the widgets does it glide on (Apple no-bounce spring, 0.5 s) the way it was heading, and a touch stops the glide. Until 6 Dec it was forced onto two stops with fast deceleration, which he called "very stiff, and it snaps into place".
-- **Type**: Geist (light, regular, medium, semibold), embedded through expo-font, with tabular numbers.
-- **Stand-in wallpaper redrawn** at the phone's own size with depth (haze, mist in the valleys, lit crests, a soft sun). To use his own picture: swap the files in `WALLPAPERS`.
-- Built in its own folder (`D:\aven2-build\home`) so it never touches the main app thread's build.
+**Three parts, each knows one thing**
+- **What it says:** `src/home/home.ts` makes one plain object (`HomeDay`) from the records and the clock: five moments
+  (`moments.ts`), the week and the widgets (`cards.ts`), the open workout, the last one finished. `today.ts` reads the day,
+  `usual.ts` what they usually eat and when they train. Missing is said as missing, never as zero. Danish and English.
+- **What it looks like:** `src/native/home/page/`: the page, WebGL and all, in a WebView. It only draws a `HomeDay` and says
+  what was touched. The app calls `AVEN.day/insets/pause/hold/back`; the page posts `press`, `tab`, `coach`, `you`, `ink`,
+  `layer`, `at`. It draws its own bar, pill and open workout, because glass there is made from the place behind it.
+- **What a press does:** `src/native/home/Home.tsx`. Two presses write (a usual meal, back from a break: `src/home/press.ts`),
+  each one engine action, decided from the records at the press and never twice, with Undo in the pill for 8 s. The rest open
+  something: the workout, a practice's own log, Food, a lift's history, the phone's alarm (`data/phoneClock.ts`).
 
-**Redesign (6 Dec, after "Just do it the way you think would be beautiful").** Same page and motion, new look on top of his wallpaper, built from his own picks (taste log 6 Dec). The look lives in `home/look.ts` for every screen to share; the widget pieces in `home/widgets.tsx`.
-- **Glass:** white frost by day (tint 44 %, so the field behind turns to light instead of a beige slab), ink-blue by night; a sheen from the top, a rim lit along the top edge with a faint hairline all round, and a deep soft shadow (26 dp down, 50 blur). One radius (28), one padding (18), one gap (12) for every widget (`SIZE`).
-- **Layout:** the next thing to do (a dot in its part's colour, the title, the detail and the one dark button on the page), then Food (kcal left as one big number, Protein and Eaten as two slim levels), then Training (today's workout or rest, and the week as seven marks: done, planned, sport, rest) beside Water, then Body (weight and its trend line). Each widget's action is a small round glass button at its top right. Room is kept at the bottom for the app's tab bar (`TAB_ROOM`, 86 dp above the phone's edge); the next card sits right above it.
-- **Type:** Geist ExtraLight (200, added to the app) for the big numbers only, Light for the brief's headline and the workout's name, Medium for labels; each widget's name is in its part's colour.
-- **Colour:** one colour per part of the day (food amber, protein coral, water blue, training green, body violet; `DATA`), only on its label and in its own data. His motion language: "colour lives in controls and follows their value, it doesn't flood the room".
-- **Data draws in as its widget arrives**, tied to the scroll: digits roll into place, the big ones first, and only the changed digits roll when a number changes (`Roll`); levels fill; the week's marks pop in one by one; the weight line draws itself and ends on a dot for today (Skia); the water rises to the day's share.
-- **The water widget is a glass of water** (Skia): a liquid with a lit surface that rises to the day's share (a thin film at none, never quite to the brim), moves slowly and sloshes when the page is scrolled, then calms. It animates only while the widgets are up. Text over the water turns white.
-- With no weigh-ins yet the Body widget says "Weigh in" over a faint dotted line where the trend will draw.
-- **On his phone, 15:32 to 15:36:** first "miles off", then, with Places switched on, "it's not miles off" (taste log 6 Dec). A base that needs real work, not a finished look. From here he picks between real versions on his phone.
-- **Places is on from the start** (his "Where's the places?"); the switch behind a held finger on the brief still turns it off.
-- **Swipe sideways on the calm view to move between his 13 places** (his "it's only one place"). The brief's small line says which place it is. A still of the place being left covers the change and fades once the new place is drawn, so it is a soft cross-fade, never a cut; the page itself is never faded. The place is kept for the next start. Finishing a workout will still fly to the next place.
-- **The glass follows what is behind it** (his field place turned the white glass a muddy beige on his phone, 6 Dec). Checked on the PC over all 13 places by day, dusk, dawn and night, with his own page rendered headless and the app's glass simulated on it: over light ground the glass is white over a picture with its colour brought back (`frost` in `look.ts`, a filter on the frost layer only), which reads as lit (first 56 % white with saturate 1.7; on the emulator at 16:38 the field still turned it beige, so it is now the tab bar's cool white at 76 % with saturate 1.5 and brighten 14 %: the next card went from 184, 172, 166 to 199, 198, 201 over the same field, screenshots in `docs/research/home-screens-2026-12-06/`); over dark ground it is smoked (a neutral dark at 40 %, saturate 1.35), which keeps the place's colour, where white went grey or mauve and the old ink-blue went lavender. The page measures how bright the ground behind the widgets is on a tiny copy of each still (lower 85 %) and the glass switches only past 0.34 / 0.40, so it never flickers. The brief keeps the page's own ink, since it sits on the sky.
-- **Contrast check, 6 Dec** (the skills review asked for text over bright places). Measured on the PC over the same 13 places × 4 times, every pixel a pane can sit on, WCAG ratios, 10 % worst / median. Before: grey text on white glass 3.9 / 4.5, the coloured labels 2.2–3.3 / 3.1–4.7, white text on smoked glass over half-lit dawn and dusk places 4.4 (grey 3.1). After: grey text darker (72 % on white glass, 80 % on smoked), the labels' deep colours darker, faint text 50 %, and smoked glass only over truly dark ground (below 0.34; white glass over the half-lit places kept dark text at 7.7 or better and also looked cleaner there than the smoke): white glass ink 8.7 / 12.3, grey 4.9 / 5.9, labels 3.6–4.0 / 5.1–5.8; smoked glass ink 8.4 / 12.2, grey 6.1 / 8.5, labels 4.1–5.4 / 6.0–7.8. The brief: its second line went from 72 % to 84 % of the ink and the wash behind it a little stronger (top 44 %, was 34 %); median of its body text 4.5 → about 6. Still weak: one place (the fourth, `p03`) has bright and dark detail right under the brief, where its body text measures 2.6–3.3 at the worst spots. Faint text (the "/ goal" after a level, the week letters) stays secondary, about 3 to 1.
-- **No button says "isn't built yet"** (review, 6 Dec). The water + and the next card's "Add water" log a glass (250 ml, the same record the Coach writes) with Undo in the note; the Health numbers are plain until the Health section exists. The round + buttons are 38 to the eye and 48 to the finger (the app's smallest touch; they were 34).
-- **A place for his watch's data** (his "this is going to sync all my data from my watch"): last night's sleep, today's steps and the resting heart rate, read from the data's `healthDay` and `sleep` records (`homeNumbers().health`), in rose, the colour of a heartbeat (`DATA.health`). The full home has a Health widget after Body; the clean card a Health row. Example numbers until the watch syncs; with real data and no watch it says to connect one. Its numbers are plain, not buttons, until the app has a Health section, which he wants (the shell's to add).
-- **Clean or full, to flip on his phone** (his "some information, but also I want to keep it clean"): the four widgets, or one card for the day (`home/Today.tsx`: kcal left, protein and water side by side over slim bars, then a row for today's training with the week and a row for his weight with its line). Hold a finger on the brief, then "Clean home". He picks; the other goes. The clean card is the default since the design review of 6 Dec (it scored 7 against the widgets' 5, and is closest to his marks on other apps' homes: a full picture, one small frosted piece, little text). The brief keeps every number with its unit on one line ("300 kcal" never leaves "kcal" alone).
-- The widgets start rising only where they come out from behind the tab bar, so nothing shows under the bar in the calm view (the Food number did on his phone). Example moments carry a day with something in it (a share of his own goals), so the widgets draw something; his weigh-ins are kept when there are any.
+**Rules that cost something to learn**
+- **Nothing may fade, clip, round or blur the WebView.** On the S26 (Vulkan) that kills the app's drawing; the emulator hides
+  it (3 Dec). It only moves on and off the screen, and it waits while something covers it (`pictureCover`).
+- **On the home the app's own bar is only names** (`ui/TabBar.tsx`): Android's screen reader finds the tabs there, and it comes
+  up over the page's bar when you leave. Same place, size and drawings on both: change `SIZE` in `ui/theme.ts` and `layout` in
+  `page/home.js` together, and the icons in `tools/native-app/icons.mjs` and `TABS`.
+- **A canvas has no words for a screen reader:** `home/Spoken.tsx` lays every word and button over it, unseen. If the page can't
+  run at all, the same part shows itself and works.
+- **The clock was slow.** Three years of records asked Android's calendar for every one of them; `wallClock` now asks once a
+  day (`src/engine/time.ts`). On the build computer a home on 14,900 records went from 0.52 s to 0.09 s.
+- **The pictures are not in git** (116, 45 MB): shared folder `aven2/home-app-pictures-2026-12-23/`. Unpack them on the computer
+  that builds and point `AVEN_PLACES_DIR` there. Without them the same words stand on a plain sky (GitHub's emulator build).
 
-**His Places wallpaper in the home (3 Dec, test).** Omar's live "Places" wallpaper (v10: 13 photo places with sky, weather, sun and moon drawn in WebGL2; made in another session, its hand-off is `HANDOFF-TO-APP.md` in his `Projects/Aven/Development/home-wallpaper/` folder) now runs behind the home, as its own page inside a WebView (`home/Places.tsx`). This is a measured test, not the final way: if it isn't smooth on his S26 or the glass can't blur it, its drawing gets rebuilt natively.
-- **Not in the repo.** The page and its 115 pictures (about 45 MB) are copied into the app at build time by `plugins/withPlaces.js`, from that folder (or `AVEN_PLACES_DIR`), the same file list as the live artifact. If the folder is missing, the app builds without it and the home keeps the stand-in. A new version from the wallpaper session (for example a redrawn place) comes in by rebuilding the app, nothing else; only if that session renames the page or its file list (`publish_files_v2.json`) does `withPlaces.js` need the new name.
-- **The page's own text, bar and buttons are hidden**; the app draws its own. Two things come back: "ready" once the picture is lit, and its ink (dark or light text, picked by the page from the real contrast under the text), which then sets the glass and brief tone.
-- **Push-back is the same** (the card shrinks, rounds, darkens). Its blur is one live full-screen blur over the page that fades in as you scroll, since a live picture has no pre-blurred copy.
-- A switch at the bottom turns it off (back to the stand-in), and a button flies to the next place, as finishing a workout will.
-- **First try crashed on his phone (3 Dec, 13:19).** The page sat inside the blur target, and on the S26 (Vulkan) a WebView drawn into a blur or a faded layer kills the app's render thread; the emulator draws with OpenGL and hid it. Now the page is drawn above the blur target and below the glass, and nothing above it is faded, clipped round or blurred: it only moves on and off the screen (`LiveWallpaper` in `home/Wallpaper.tsx`). The page posts a 540 px still of itself every 2 s; the glass blurs that still, and as you scroll the page fades into its blurred still and hands over (at 30 % of the push-back) to the sinking card, which is the same still. Seen on his phone: no crash.
-- **The page has no viewport tag** (the artifact host adds one), so in a WebView it laid out 980 px wide and showed its desktop phone frame; `Places.tsx` adds the tag and keeps the stage full-screen.
-- **Not wired yet:** the real "workout finished" event, his location (the page falls back to its default spot) and the weather call's permission. Unknowns to measure on the phone: frame rate inside a WebView, whether the widgets' glass blurs it, battery and heat.
-
-Omar asked how to make the layout and organisation "fucking beautiful and like amazing" and handed the call over ("I don't know, what do you think?"), then said yes to trying arrangements: "Okay, it's better to start than never. Let's let's try it." So the app opens on three guesses he switches between with pills at the top (A, B, C, and Lab for the sheet, data check and backups). They decide arrangement only: what sits where, what is big, where the thumb lands. Grey boxes, no colour, type, icons or wallpaper; every screen says "not a design". Numbers are his own once a backup is brought in, otherwise example numbers shaped like his old app's day (and the screen says which). Code: `src/native/home/`.
-
-What they are grounded in: the today-screen research (`aven2/design-bar-2026-11-01/research/B-today-screens.md` in the shared folder: a fixed hero of one to three numbers, one written "today" line under it, a Coach reachable from everywhere, and the gap nobody fills, one "do this now" item), the keepers (a quiet Coach: a dot and an Ask bar; calm hero screens with one big number), his liked screens (Oura's one thin number with a written line, Opal and WHOOP's single object) and old Aven's Today (kcal left, macros, quick adds, today's workout with a play button).
-
-- **A, one big number (7/10).** Calm: kcal left as the hero, the Coach line under it, protein and water small, today's workout and the Ask bar down by the thumb. Closest to what he liked (Oura). Weakness: food is the hero on a training day, and the workout sits low.
-- **B, the next thing first (7/10).** What to do now is the hero (today's workout, with the Coach's note inside it and a big Start), and the numbers shrink to one strip. The idea no big app does yet. Weakness: on a rest day the hero has little to say, so it needs a good empty state.
-- **C, thumb deck (6/10).** A glance at the top, then the four things he does most (food, water, workout, weigh-in) as big tiles in the thumb's half. Fastest one-handed. Weakness: tiles read as a control panel, the opposite of the calm screens he liked.
-
-My pick before he feels them: B's idea with A's calm, so the hero changes through the day (the workout before training, kcal left after). His phone decides.
-
-**Smoothness on his phone (3 Dec evening, adb gfxinfo, the same six scroll swipes each run):**
-- Places off: median frame 17-18 ms, about 12-21% late frames (120 Hz needs 8.3 ms).
-- Places on, page at its own scale (3): 31-34 ms median, about half the frames late. The WebView's drawing happens inside the app's own frames, so the page's full-screen WebGL at 60 fps is paid by the home's scroll.
-- Fixes: the page is paused while the widgets cover it (its animation frames wait in a queue; with the widgets up it draws nothing), and it draws at 2.5 pixels per point at most (19 ms median, the same as Places off). Watch for "soft".
-- The glass's live blur was the rest: 18 ms median and 20% late frames with it, 12 ms and 3% with the blur switched off (20:43). So the home's panes now show painted frost (`src/native/home/frost.tsx`): a blurred copy of the wallpaper, placed where the real one is behind each pane and moving with it. A switch (hold the brief) brings the live blur back to compare.
-
-**Today's number inside the place (6 Dec evening, technical prep for the new home; look not decided).** The leading home
-concept stands the day's number inside the Places picture, behind the skyline. Findings:
-- **A cut-out on top can't do it.** The page moves its picture every frame: a 2.5 % breathing zoom about the horizon
-  (about three minutes a cycle), a drift of up to 1.8 % across, and a march through the depth map that moves near things
-  more than far ones; then flights between places. A still land cut-out laid over the WebView slides off the skyline by
-  tens of pixels, and sending the page's motion to the app every frame would cost the bridge.
-- **So the page draws it.** `src/native/plugins/placesHome.js` (named `placesNumber.js` until 9 Dec) is a text patch that `withPlaces.js` applies when it
-  copies the page into the app (his wallpaper folder is never changed; if the page changes so the patch no longer fits,
-  the build copies it as it is and says so). The finishing pass draws the text at each pixel's own line of sight into
-  the picture (the same `iA` the land is drawn from), so it can't slip, whatever the drift, zoom, scroll or flight.
-  It shows only where the place's own sky mask says sky; places with no sky (the beech forest) use the depth map, the
-  text standing at a depth (`z`). It goes in before the weather, motes, mist, night floor and film grade, so those fall
-  on it. All 16 texture units are taken, so it borrows unit 11 (the night plate, which only the scene pass reads) for
-  that one draw and gives it back.
-- **The app's handle (9 Dec, for the home of DESIGN.md 9):** `await window.__num({ parts: [{ t: '64' }, { u: 'kg' }], label, px, left })`
-  or `window.__num(null)`. The number is left-aligned at `left` with its 15.5 px label and chevron above it, 168 px
-  (durations 150) in Geist ExtraLight, units at 17 % in Regular, top-aligned, its foot `sink` (18 %) behind a per-place
-  skyline table measured from the masks. It rises from behind the land on the calm spring and sinks when it leaves (a new
-  number waits for the old one to sink); changed digits roll. Its ink is read off the picture behind it once a second
-  (dark on a bright sky, white otherwise, with a margin so a cloud doesn't flip it) with a soft glow of the opposite
-  colour, and posted to the app (`numInk`), with where it stands on screen (`numRect`) so the app can lay a button over it.
-  `window.__frost(y)` blurs the place more and more from `y` (0 top, 1 bottom) down, from the scene's own mip levels, on
-  the same spring; `window.__scene({ place, hour })` picks the place and the hour; `window.__step(by)` moves one place.
-- **All 13 places checked** (headless, his page): day drifted fully left, dusk fully right, night; clean edges behind
-  hills, peaks, cliffs, glaciers and the city's towers (`docs/research/places-stills-2026-12-06/number-in-place-test-*`).
-  On the phone build it works in the app on the emulator too (`number-in-app-emulator.jpg`).
-- **Cost:** on the PC GPU at the phone's size (1080 × 2340), 2.0 ms a frame with and without, within noise, in four
-  places. The emulator can't judge smoothness (12 to 16 fps for the page with or without, its GPU is emulated); it
-  needs one gfxinfo run on his phone, like the 3 Dec measurements above. Expected cost there: one texture read over a
-  small rectangle, nothing else.
-- **Known limits:** the number covers anything drawn in the sky (clouds, stars, the barley field's wind turbines), and
-  the lakes don't mirror it (that would need it in the scene pass). The colour, size, weight and font are the design's
-  call; a plain white goes faint against a bright sunset sky.
+**Not in it yet:** the weather and where he is (sun and sky are Aarhus's), and the place moving back on a swipe up.
+`home/look.ts`, `Pane.tsx`, `frost.tsx` and `brief.ts` are left from the 6 Dec home: the Coach and the plain pages still use them.
 
 ## How the app is put together (from 6 Dec)
 Omar, 6 Dec: "Can't you just build the whole app? ... I don't want to keep correcting you", then "Don't do everything in one thread." So the app is built in parts, one thread each, and one thread (the assembler) puts them together and is the only one that installs on his phone.
@@ -907,94 +849,3 @@ would. Every item is something you can see; the remake is done when none of them
 
 Not judged here: smoothness and blur (the emulator runs at 60 Hz and draws blur differently; those are judged on his
 phone).
-
-## The home of DESIGN.md 9, built as a feel test (9 Dec, emulator only)
-Built on the PC emulator from section 9, on the test Thursday (`src/home/thursday.ts`), not on his phone and with no look
-approved. `src/home/story.ts` decides what shows; one presenter (`src/home/present.ts`) owns the "shown once" hold and
-binds each button to one occurrence (`set:<workout>:<set id>`, `rest:<workout>:<after set id>`, the day's meal) with
-its own Undo.
-- **Files:** `src/native/home/Home.tsx` (the page: date, line, You, the number's tap area, the pill, the frost and the
-  glass), `feel.ts` (the demo world and its 10 moments), `Places.tsx` (the WebView and its calls), the number and frost
-  drawn inside his Places page by `src/native/plugins/placesHome.js`, `src/home/lines.ts` (a line that won't fit drops
-  its last sentence, never cuts one), the Health tab's first page (`screens/health/`, "Not synced yet" until real data).
-- **Driving it:** it opens on the moment nearest the clock; long-press the date for the next moment, long-press You for
-  Danish. Start, Done and Skip run the real presenter; the last Done flies to the next place of the journey.
-- **Checked on the emulator:** all 10 moments against the frames (line, number, pill, glass tone, frost, bar and Coach);
-  Log → "Logged · Undo" → the pill slides behind the bar; Start → Done ×4 with the rest timer and Skip → the flight →
-  "You made it to Beech forest." with 66 kg rising. Danish at font scale 1.3 fits everywhere; at 2.0 the caps hold.
-- **Text measured** in Playwright with Geist at 360, 384 and 412 dp, at 1.0 and 1.3, every line and pill text of the
-  story in both languages (102 texts): at 1.0 all fit; at 1.3 four lines broke into three rows and one Danish pill
-  detail ran out, fixed by the line fallback and the pill's own shrink (to 0.8).
-- **Frame time:** on the PC GPU (412×892 at 2.5×, d3d11) the number and frost add nothing measurable (1.65–2.65 ms a
-  frame with or without them). The emulator draws the WebGL page at 12–16 fps with or without the home, so its frame
-  times (median 46 ms) say nothing; the real number needs his S26.
-- **One design-judge round: 6/10.** Fixed from it: the number in the beech forest was torn where the trunks' depth
-  steps (it now reads the picture without the depth there); the ink is now chosen by measured contrast against the worst
-  part of the picture behind the number and label, leaving out the number's own strokes (it used to read the mean light,
-  including itself), with a stronger glow when even the better ink is weak, and a near halo for the small label.
-  Not taken: the judge's Danish rewording ("romaskinen" is a rowing machine, rows are "roning"); "5 h 50" keeps its
-  form (the story core's, as in the frames).
-- **Second pass (9 Dec, night), the gaps that needed no design decision:**
-  - The flight after a workout is now the 1.5 s melt of 9.4: the next place opens out of this one under the same sky
-    and light, with no climb, push or orbit (`window.__melt(1500)`, added by the patch; the page's own 4.5 s flight is
-    unchanged). The result rises once the melt has played out.
-  - 15:20 was lit as day because the Places page puts its sun over Utrecht unless told otherwise (sunset about 50 min
-    later than Copenhagen); not story.ts. The demo Thursday now passes Copenhagen (`WHERE` in `feel.ts`), so 14:40 is
-    low warm sun and 15:20 dusk, as in the frames. On his data this becomes his phone's place.
-  - The bar's labels follow the home's language (Hjem, Træning, Mad, Sundhed, Coach); the language the home and bar
-    show lives in `lang.ts` (`useShownLang`), still English until the app has its switch.
-  - Tapping the line opens the Coach with the whole line as its first message, in the Coach's voice, and it enters the
-    conversation the brain sees, so "why?" is answered against it (`lead` in `src/coach/chat.ts`, tested).
-  - Not built, on purpose: the meal sheet (a new sheet with three new commands, skipped / something else / not sure
-    how much, that touch the food data: a feature, not a gap) and his real data (an adapter from the engine to the
-    story's facts; it touches his data, so it gets its own careful step with Codex).
-- **Still wrong, honestly:** the number's legibility over mid-tone places (16:25 over the dusk city: navy 2.3, white
-  1.8 against the brightest/darkest 15 %; in the forest "rows" sits on a dark trunk) waits for the design rule being
-  written into DESIGN.md 9. Also: the number has no press feedback; the bar's glass switches tone without a crossfade;
-  no tab tick after a logged meal leaves; the number breathes with the place by about 2 dp, so it doesn't sit exactly
-  on the line's 24 dp edge; a Coach opened from the line with no key or data shows the line, and the key card only
-  once he sends. Day glass over the wheat and the night bar's visibility need his phone.
-- **Third pass (9 Dec, early morning): DESIGN.md 9.6 built, and the all-places sweep it asks for.**
-  - Built as written: solid navy `#0d1a2c` or white, chosen and veiled per 9.6.3 and 9.6.4, measured per digit and per
-    label word within 3 dp of the visible strokes, with the ink hidden (a second, offscreen draw of the same frame;
-    `numPasses` in the patch). The ink and veil are drawn after the page's weather and grade (drawn before it, white
-    came out grey in the forest mist). Hard cut on a switch; less veil eases away over 0.6 s. Read once a second when
-    still, four times a second while drifting; a read costs about 8-10 ms of the page's thread on the emulator, done
-    from a pixel buffer so the frame doesn't wait. The old glow and halo are gone.
-  - Fixes the first checks needed: the number fits the screen's width at font scale 1.3 ("kg" ran off); a decimal
-    point hidden by the land lifts the whole number until it shows (whole CSS px, at most 0.6 of the digits' share
-    behind the land; "62.5" must not read "625"); a short run is judged by its tile's median, so a single star behind a
-    stroke no longer counts as a lost stretch (it had made the night city navy with a big pale glow).
-  - The sun is Aarhus's (`WHERE` in `feel.ts`, 9.6.9), so 15:20 is low sun and 16:25 dusk.
-  - **The sweep** (PC, Playwright on the real page through the same patch): 13 places, every 10 min of 15 Dec and 15
-    Jun, the drift's two ends and middle, six values (102.5 kg, 102,5 kg, 10 h 45, 7 t 38, 169 g, 64 kg with their
-    longest labels) at font scale 1.0 and 1.3: 134,784 checks. After the run fix below: below the pass none, below the
-    aim 4 (beech forest), with any veil 18 %. The emulator (the real app, every hour, 22,464 checks) picks the same ink
-    as the PC in 95.7 % of matched checks, veils within 0.2 in 95 %, none below the aim. It does **not** reach 9.6.7's
-    zero defects. Three kinds, none fixable by placement alone:
-    1. *A small bright thing behind one glyph flipped the whole number to a heavily veiled navy.* The moon (December
-       evenings, about 16:30-21:00 in every place), a train's headlight (rail bridge, June midnight), and on the
-       emulator, which draws its stars bigger, even stars: white missed on one glyph and navy won with digits
-       0.16-0.24 and label 0.32-0.40, a big pale glow over a night sky that white reads at 7:1. Half of it came from
-       counting short runs in the ink choice, which 9.6.3 doesn't do (point 7 has the check flag them); now they are
-       only flagged (3,971 checks, 2.9 %), and the night barley field and city stay white with no veil on the emulator.
-       What is left is the moon or a light fully behind one small glyph (a label word, the decimal point), where white
-       fails even the pass: heavy-veil checks in December went from 4,130 to 2,148. A per-glyph veil (only the glyph in
-       front of the moon gets one) would answer it; that is a rule change.
-    2. *Twilight: the label passes through mid-grey sky.* Where the sky behind the label is near luminance 0.2, neither
-       solid ink reaches 4.5:1 (navy and white both give about 4.2), so the label needs a veil above 0.15 that shows as
-       a pale strip (barley field 07:50: label 0.26 navy; white would need a 0.40 dark glow on the digits and still
-       only pass). It is a property of the sky, not the place: a December twilight lasts over an hour each side, and
-       a June night in Aarhus never gets darker than nautical twilight, so the rail bridge and others show it all
-       night. Moving the number can only move when it happens. Splitting the ink (digits one, label the other) would
-       have cleared about a quarter of these frames with no veil; it breaks 9.6.3's one ink.
-    3. *Faroe cliffs: the cliff hides "kg".* The cliff rises above the number on the right and covers the last digit
-       and the unit of a five-character value at 168 dp in every frame (3,456 checks, the place's only defect). The
-       photo is barely wider than the screen, so the picture cannot be panned; the number would have to fit the room
-       left of the cliff (about 0.8 of the width, so about 135 dp, under 9.6's 150).
-    Label veil above 0.15 over smooth sky (kinds 1 and 2): 7,620 checks, 5.7 %. Also counted, not a rule defect: a
-    digits veil above 0.15 in 6.4 % of checks, two thirds of them in the beech forest
-    (the trunks), where it reads as a soft darkening around the strokes.
-  - These three need a decision on the rule (the coordinator asked that legibility answers not be invented here); the
-    frames and counts are what to decide from. Sweep tools are scratch, not in the repo; the patch's test API
-    (`__numCheck`, which also returns each ink's own fit) is what they call.

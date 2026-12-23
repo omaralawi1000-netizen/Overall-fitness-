@@ -12,9 +12,9 @@ export type { Ink, Part, Tone };
 
 /** Sizes in dp. */
 export const SIZE = {
-  /** the floating tab bar: its height and its gap above the phone's own bottom inset (DESIGN.md 7: 62 high, about 28
-   * above the screen's edge with the gesture bar) */
-  tabBar: 62, tabGap: 6,
+  /** the floating tab bar: its height, its gap above the phone's own bottom inset and at the sides. The home's page draws
+   * the same bar in the same place (home/page/home.js, `layout`), so change both */
+  tabBar: 60, tabGap: 14, barSide: 14,
   /** side margin of every page */
   side: 16,
   /** the page title before it shrinks into the bar at the top */
@@ -34,7 +34,7 @@ export const TYPE = {
   body: { fontFamily: F.regular, fontSize: 16, lineHeight: 22 },
   label: { fontFamily: F.medium, fontSize: 14, letterSpacing: -0.1 },
   small: { fontFamily: F.regular, fontSize: 13, lineHeight: 18 },
-  tab: { fontFamily: F.medium, fontSize: 12, letterSpacing: 0.06 },
+  tab: { fontFamily: F.medium, fontSize: 11, lineHeight: 13 },
   /** big numbers (40 and up) are thin; smaller ones use `body` with tabular-nums */
   number: { fontFamily: F.thin, fontVariant: ['tabular-nums' as const] },
 } as const;

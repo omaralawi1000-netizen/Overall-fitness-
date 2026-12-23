@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import fc from 'fast-check';
-import { addDays, dayKeyAt, diffDays, fmtDurationLong, isDayKey, startOfWeek } from '../../src/engine/time';
+import { addDays, dayKeyAt, diffDays, fmtDurationLong, isDayKey, startOfWeek, wallClock } from '../../src/engine/time';
 import { displayToKg, kgToDisplay, parseNum } from '../../src/engine/units';
 
 const CPH = 'Europe/Copenhagen';
@@ -72,5 +72,19 @@ describe('time zones and the day boundary (new)', () => {
       const s = `${a}${sep}${String(b).padStart(2, '0')}`;
       return parseNum(s) === Number(`${a}.${String(b).padStart(2, '0')}`);
     }));
+  });
+});
+
+describe('the wall clock', () => {
+  it('says what the system says, in every kind of zone, also around a clock change', () => {
+    const system = (ms: number, tz: string) => new Intl.DateTimeFormat('en-GB', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(ms);
+    const two = (n: number) => String(n).padStart(2, '0');
+    for (const tz of ['Europe/Copenhagen', 'America/New_York', 'America/St_Johns', 'Asia/Kathmandu', 'Australia/Lord_Howe', 'Africa/Casablanca', 'Pacific/Apia', 'UTC']) {
+      const moments = [Date.UTC(2026, 2, 28), Date.UTC(2026, 9, 24), Date.UTC(2026, 3, 4), Date.UTC(2026, 10, 1), Date.UTC(2026, 1, 14), Date.UTC(2011, 11, 30)].flatMap((day) => Array.from({ length: 60 }, (_, i) => day + i * 47 * 60_000));
+      for (const ms of moments) {
+        const w = wallClock(ms, tz);
+        expect(`${two(w.d)}/${two(w.m)}/${w.y}, ${two(w.h)}:${two(w.min)}`, `${tz} ${new Date(ms).toISOString()}`).toBe(system(ms, tz));
+      }
+    }
   });
 });
