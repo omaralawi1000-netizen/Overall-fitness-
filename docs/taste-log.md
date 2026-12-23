@@ -75,13 +75,20 @@ Asked whether design threads should keep using it, Omar said: "No, delete that."
 
 ## Entries
 
+### 23 Dec 2026: Health, 17:18: YES TO THE LOOK, WITH POLISH, AND IT MUST MOVE SEAMLESSLY
+In the project chat, on `1-first-screen.jpg` of 14:55: "Yes, it looks good. It looks fine. Of course, it needs some polish. What do you mean you are unsure about the soft color in the widgets? Yes. Oh, I get what you mean. Never mind. But ... you have double checked that everything is seamless. Like when I pull up the widgets, when I pull up to see more information or tap ... The clock is shrinks and stretches and everything like that into its place ... And there's a very nice animation when I pull up and just like swipe up slowly ... No, it's only about to look right now. I mean, it looks fine. It's very good. It can always use some polish. This is two scenes anyway, only."
+- A yes to the look, not to the app. He had seen two places, so the others can still get a no.
+- Reading of "the soft color ... Never mind": the colours stay, soft.
+- Answer: the moving version, `aven2/health-moving-2026-12-23/`, rules in `docs/DESIGN.md` 10.1. No verdict on the movement yet.
+- Lesson from making it: look at how much of itself a thing loses for every point of the finger, not only where it stands. The number's path was smooth, and it still halved in the last 13 points.
+
 ### 23 Dec 2026: Health, 14:30 to 14:34: TOO CRAMPED NOW, AND THE NUMBER MUST BE FULLY BEHIND THINGS
 In the project chat, on the pictures of 14:24. 14:30: "The help section doesn't really look right. Maybe it still needs some space. You get what I mean? ... Maybe there can be, of course, there can be a little waste of space, a little. It just needs to look good. You know how to do it."
 14:31: "And also I have the same idea for this one. When you swipe up, the big number becomes a small number or something like that. What do you think of that? Or is that unnecessary for every scene and every moment? ... And also, some of them are not all in the background. It's not fully in the background of objects."
 14:32: "Yeah, but if it's still if it's just a message, for example, be asleep by 23 tonight ... how can we make it look very, very, very, very good?"
 14:34: "You have to decide for yourself what looks the best, honestly. Like, what makes sense? Because when I swipe up, would I want still to see the message, or is that still useful?"
 - He was right about the number: at the coast it was cut where nothing stood in front of it (the mask lay beside the cliff).
-- Answer sent 14:55: `aven2/health-look-3-2026-12-23/`, rules in `docs/DESIGN.md` 10.1. No verdict yet.
+- Answer sent 14:55: `aven2/health-look-3-2026-12-23/`, rules in `docs/DESIGN.md` 10.1. His yes to that look: 17:18, above.
 - Lesson: "a lot of wasted space" means less, not none. The first answer filled every gap and the place was gone. Go halfway, look at it beside Home and Food, then send. And look at every edge at full size: what covers the number must be there to see.
 
 ### 23 Dec 2026: Health, 14:03: WASTED SPACE, MOVE THE CLOCK AND THE WIDGETS UP
