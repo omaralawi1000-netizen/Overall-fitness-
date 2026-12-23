@@ -75,7 +75,14 @@ Asked whether design threads should keep using it, Omar said: "No, delete that."
 
 ## Entries
 
-### 23 Dec 2026, 00:05: only the set you're on (still picture): NO VERDICT YET
+### 23 Dec 2026, 01:06: the same set, in Train's sunny gym (still pictures): NO VERDICT YET
+**His words on the picture below (00:48): "Ask it if anything else can be polished so it looks much better."**
+- Pictures: `aven2/workout-floor-2026-12-22/eye-view-2026-12-22/7-in-the-gym.jpg` (your set, the break, swipe up) and `8-before-and-now.jpg`. Same layout and buttons as the one below; the scene is new.
+- You look down the platform to the window with the city, so the top half has a job and the workout is the same room as Train. 65 and 8 are solid, dark blue, in the sun with real shadows. In the break the sun leaves the floor in front and the time stands there in white. Lighter lower part, Train's figures.
+- Tried and dropped: white numbers in the set (too pale on sunlit wood), a dark walnut floor (went orange or grey), shiny numbers (hard to read), the time as a shadow (too weak on this floor).
+- Claude 9. GPT Astra, blind in both orders: wow 9 against 7, beauty a tie, but it would ship the flat numbers because they read a little faster (9 against 8). Weakest: the bar is smaller than before and its shaft is short in the picture.
+
+### 23 Dec 2026, 00:05: only the set you're on (still picture): "CAN ANYTHING ELSE BE POLISHED"
 **His words on the picture below (22 Dec 23:59): "It's mostly one swipe away with the other things. I do not need to know what's coming next ... The second set I only need, not the next three sets. Do you have a better look for this? ... I really don't know what to do."**
 - Picture: `aven2/workout-floor-2026-12-22/eye-view-2026-12-22/6-this-set-only.jpg` (your set, the break, swipe up). The floor fills the screen and carries the only two numbers he needs: weight and reps, painted big in front of the bar, minus and plus under each. One button. The other sets and the next exercises are one swipe up.
 - In the break the time takes the numbers' place, so nothing else jumps.
