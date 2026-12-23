@@ -50,7 +50,7 @@ const both = plan({ activities: { 1: ['wrestling'], 3: ['wrestling'], 4: ['wrest
 /** A watch worn every day, and a weigh-in every other day for four weeks. */
 const watch = Array.from({ length: 40 }, (_, i) => rec(`h${17 - i}`, 'healthDay', at(17 - i, 22), { day: day(17 - i), steps: 7000 + ((i * 977) % 3000), distanceM: 5200, vo2max: 47 - Math.floor(i / 7) * 0.2, restHr: 56 + (i % 3) }));
 const weights = Array.from({ length: 14 }, (_, i) => weigh(17 - i * 2, 81.9 + i * 0.1 + (i % 2) * 0.05));
-const goal80 = rec('goal', 'memory', at(1, 9), { text: 'Down to 80 kg', topic: 'goal', scope: 'standing', validFrom: '2026-12-01', goal: { metric: 'weight', target: 80, startDate: '2026-11-20', start: 84 } });
+const goal80 = rec('goal', 'memory', at(1, 9), { text: 'Down to 80 kg', topic: 'goal', scope: 'standing', validFrom: '2026-12-01', lastSeen: at(1, 9), origin: 'said', goal: { metric: 'weight', target: 80, startDate: '2026-11-20', start: 84 } });
 /** Pull under way since 15:00: three sets of rows and one of curls, `done` of them ticked. */
 export const underWay = (done: number, more: object = {}) => [rec('live', 'session', at(17, 15), { day: '2026-12-17', name: 'Pull', state: 'active', events: [], routineId: 'r-pull', startedAt: at(17, 15), pausedMs: 0, ...more }),
   rec('l0', 'slot', at(17, 15), { sessionId: 'live', exerciseId: 'barbell-row', order: 0 }), rec('l1', 'slot', at(17, 15), { sessionId: 'live', exerciseId: 'barbell-curl', order: 1 }),

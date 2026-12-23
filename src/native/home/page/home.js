@@ -655,7 +655,7 @@ const HOME = (() => {
   const TICKS = { log: 12, resume: 12, alarm: 12 };   // done with this one tap: a tick is drawn where the word was. The others open something
   function pressed(b) {   // what a button does is the app's to know: it gets it back as it came, and sends the day again
     if (TICKS[b.act]) { B.tick = now(); sent(); } else if (b.act === 'start') sent();
-    buzz(b.act === 'start' ? 14 : TICKS[b.act] || 8); post({ type: 'press', press: b });
+    buzz(b.act === 'start' ? 14 : TICKS[b.act] || 8); post({ type: 'press', press: b, at: M(cur).key });
   }
   function carryOn() {   // what you lifted goes with you: clouds close under the number, and the next place comes up around it
     if (HOME_.flying() || st.carry || HOME_.simple) return; st.carry = 1; if (wOpen()) wGo(false); buzz(20);
