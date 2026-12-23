@@ -26,6 +26,7 @@ Read this first to find anything. Then open only the file for the topic you're w
 - `docs/inspiration/notes.md`: what Omar likes. `docs/inspiration/web-references.md`: his web links. The numbered images are screenshots.
 - `docs/inspiration/motion-library.md`: 117 watched animations in two rounds, sorted by motion job, top 3 per job, links and notes (clips and design stills in the shared folder).
 - `docs/design-round-2026-11-01.md`: the final design round's decision (rules triaged, Coach ladder, navigation, two directions, PWA limits). Wins over the design bar.
+- `docs/BUTTONS.md`: every button in the app (what it opens, how it goes back, what it shows when empty) and the sizes and glass of the parts every screen shares. Proposed 23 Dec, waiting for Omar's yes.
 - `docs/keepers.md`: ideas Omar explicitly approved after prototypes (only his yes adds one).
 - `docs/taste-log.md`: every test, prototype and rejection with his reasons, in his words. Keepers = approved ideas to build from; the log = the whole history, noes included. Read it before every design round.
 - `docs/research/design-bar-2026-11-01.md`: the design bar.
