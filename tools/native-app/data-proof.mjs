@@ -637,12 +637,14 @@ function thursday() {
       const now = pick(nodes(), w);
       return now ? Math.abs(now.y - b.y) : true;
     };
-    const SLOW = [300, 600, 1200];
+    // GitHub's emulator passes on only a few points of a swipe, so the start of it is lost: of 200 px between 48 and 170 were
+    // left on pages that scroll well (four runs, 23 Dec). A longer way tells a page that moves from one that is stuck.
+    const SLOW = [300, 600, 1200], WAY = 320;
     toTabs('Food');
-    const food = SLOW.map((ms, i) => drag('Mark the day complete', i % 2 ? 200 : -200, ms)); // up, back and up again
+    const food = SLOW.map((ms, i) => drag('Mark the day complete', i % 2 ? WAY : -WAY, ms)); // up, back and up again
     const day = scrollTo(/^(Mark the day complete|Day complete, tap to reopen)$/)?.desc;
     toTabs('Train');
-    const train = SLOW.map((ms, i) => drag('Start', i % 2 ? 200 : -200, ms));
+    const train = SLOW.map((ms, i) => drag('Start', i % 2 ? WAY : -WAY, ms));
     const started = !!pick(nodes(), 'Make the workout small');
     picture('2-scrolled-on-a-button');
     return { ok: day === 'Mark the day complete' && !started && [...food, ...train].every((d) => d === true || d > 60), detail: { food, day, train, started } };
