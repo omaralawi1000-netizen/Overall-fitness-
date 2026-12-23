@@ -234,11 +234,13 @@ keeps its own code and only takes the numbers.
 **Settling (rule 12).** Seen by filming Food frame by frame: every page stood still and then hopped once, 0.65 to 0.75 s in.
 - Text between two pixels is soft and snaps sharp when the move stops. From about 98.5 % set text to whole device pixels, counted from
   where it really lies: `round((base + x) * dpr) / dpr - base`, and scale 1 once within 0.012. Never round a picture, it would step.
-- Stop a 0 to 1 spring at 0.0002 from its goal, not 0.0007. Let the edges arrive a hair early (value × 1.004), or a thin line of the page behind stays.
+- Let a 0 to 1 spring without a bounce aim 0.0018 past its goal and stop when it gets there. Then it arrives instead of creeping the last pixel. Let the edges arrive a hair early (value × 1.004), or a thin line of the page behind stays.
 - Going home, the tile's own words, thin lines and shadow ride along and take over between 42 and 10 %. A bigger, bolder copy that is swapped
   at the end is what looks like "a different screen". A shadow is mixed from one to the other, never switched on.
-- Proof: compare each frame with the one before. The last ones must fade out evenly, with no late peak. On our copy of Food the peak went from
-  1.2 to 0.4 on opening. Not checked on a phone.
+- Proof: compare each frame with the one before. The last ones must fade out evenly, with no late peak. Food's fifth round does all this
+  and went from 1.2 to 0.0, day and night. Not checked on a phone.
+- Check the evening too: there the tiles are narrow, and a picture that runs faster than its panel's edge gets cut in half on the way.
+- A number and its title keep their order on the way. If one is faster, look at the move in both directions.
 
 **The app (React Native, Reanimated)**
 - `withSpring(to, { mass: 1, stiffness, damping, velocity })`. **Always give mass 1.** In version 4 the built-in mass is 4 and makes every
