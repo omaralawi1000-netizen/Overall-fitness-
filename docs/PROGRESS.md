@@ -4,7 +4,7 @@
 His words are in `docs/taste-log.md` (23:38). **A page only: nothing of this is in the app, no answer from Omar yet.** Moving page: https://claude.ai/artifact/TJmT2pLCUzbnuuG8obLMpC.
 - **At rest:** the size he loved, never taller. In the forest and in the lagoon it stands on the ground, everywhere else behind land or real clouds, lifted per place so the digits can be read. The fog of the session below is gone.
 - **Swipe up:** the number's top stays still and its foot rises with the finger until it is 74 % as tall, on the same spot in every place, free of the widgets. One value, the widgets' own, drives it. In the forest the top travels up too.
-- **Checked in Chromium:** 13 places on 360 x 708 and 412 x 892, swipes and flights filmed picture by picture, all touch tests, both ways of drawing give the same picture. **Not checked:** any phone, evening and night of this version, an outside model.
+- **Checked in Chromium:** 13 places on 360 x 708 and 412 x 892, swipes and flights filmed picture by picture, all touch tests, both ways of drawing give the same picture. Looked at 00:10: all 13 places just after midnight, and eight with the widgets up at night and in the evening. **Not checked:** any phone, an outside model.
 - Weakest: "64.5" over the dark peaks, where the point sits high.
 - Page, tools and rule: shared folder `aven2/home-number-up-2026-12-23/` (README, `page-shrinks/`, `tools/ios.py`).
 - **Next:** the OnePlus (asked for), his answer, then `src/native/home/page/` (keep the app's `trend()`, bring `sky_bank.jpg`), `docs/DESIGN.md` 0.4 and 0.13, `docs/native-app.md` "The home", and the widgets thread gets the rule.
