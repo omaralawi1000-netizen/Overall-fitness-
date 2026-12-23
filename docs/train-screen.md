@@ -15,6 +15,12 @@ Too minimal and too unique ... put the things in front of you ... A normal perso
 - Sources: App Store listings of Hevy, Strong, Fitbod, Boostcamp, MacroFactor Workouts, Ladder, Alpha Progression, Nike Training Club; help.macrofactorapp.com
   (articles 276, 288, 322); hevyapp.com/features/gym-routines; help.fitbod.me (editing workouts); boostcamp.app/compare/workout-tracking.
 
+## It comes to rest without a hop (23 Dec, 09:15): same page, nothing new to judge
+Same link, version 1798013675-70cd. Rule 12 of the motion guide (`aven2/motion-2026-12-22/MOTION.md` in the shared folder), from his words on Food: "when it settles, it has a different screen". Filmed frame by frame, Train had the same fault, smaller: the words lay between two pixels while they moved and snapped sharp when it stopped.
+- **Words always lie on whole pixels of the screen,** moving or not, and so do the places where the panel rests. The switch and the pull stop only when they are really there (0.00015 instead of 0.0004).
+- **Measured,** pixels that change visibly between the last moving picture and the first still one: opening 10,307 before, 113 to 665 now; pulling up 12,109 before, 0 now; back down 5,156 before, 0 to 14 now. Home on the way back only has its living water. By day and in the evening, 412 and 360 points wide. Not on a phone.
+- **Food's shared bars and bottom edge** (`aven2/shared-glass-2026-12-23/`, 09:05): bar, Coach button, margins and round buttons have the same sizes here. Train keeps its own glass over the wood. The page in the panel already fades out before Start, so no half words stand between the bars. Start is 60 high and Food's bar 64; that and the new bottom edge wait until he has judged them on Food.
+
 ## The very first opening (23 Dec, 08:45): same page, nothing new to judge
 Same link, version 1798011795-fd71. The look and the movement are those of 05:55. It comes from two trials in Chrome on the PC (coordinator). On the first visit in a fresh browser the page stood still for 13 to 26 s. With a first fix (289e) the bar was there after 0.7 s and taps were felt, but the page called itself ready too early and stood still again for up to 6.8 s, and a dark still picture turned into a bright morning.
 - **Something to see at once.** While the graphics get ready there is a still picture of the place with the bar, the date and one line: "Getting the view ready. It only takes this long the first time."
