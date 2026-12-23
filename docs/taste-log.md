@@ -75,11 +75,18 @@ Asked whether design threads should keep using it, Omar said: "No, delete that."
 
 ## Entries
 
+### 23 Dec 2026: Health, 05:34: "LOOKS AWFUL", THE THICK FLOATING GLASS IS OUT
+On the four pictures of 05:27: "You can see it yourself. It doesn't really look that good. Maybe because I said to make it like 3D. You didn't make it very good. Looks awful."
+- What was wrong: a white glow inside every edge (puffy plastic buttons), a flat muddy peach fill with no forest visible, colour in the corners that looked like stains, the same glow and shadow on everything.
+- Lesson: "3D, almost floating" asks for depth, and depth is one soft shadow. Never a glow inside the edge. No warm tint on glass.
+- Lesson: Claude judged it only against its own earlier version. Put every glass beside Home's approved picture (`aven2/home-widgets-2026-12-22/home-swipe-up.jpg`) before he sees it.
+- Answer sent 05:47: `aven2/health-now-first-2026-12-22/clear-glass/`, rules in `docs/DESIGN.md` 10.1. No verdict yet.
+
 ### 23 Dec 2026: Health, 05:05 to 05:09: MORE WIDGETS ON THE SWIPE UP, MORE BLUR, FLOATING, ONE ROUNDNESS
 Asked "Which one do you think is best? Be fully honest", then to Claude's pick, more widgets with a first stop halfway: "Okay, fine. But the widgets just need a little bit more blur behind them." On the words: the Coach should "throughout the day say maybe motivational things to me and, and where it fits"; "the health section, should it summarize at the top my health? What should it say throughout the day? ... And how can we make everything look better?" On the look: "Is there a way to make them a little more beautiful, like having shadow, so they're 3D almost floating"; "make sure everything is aligned beautifully ... everything has the same roundness. Like, let's just say the widget where it says how [tired] are you, and it has small widgets inside of that, like fresh, a bit, very. It should have the same radius. That's just an example."
 - Reading: "Okay, fine" picks the idea for the swipe up, not the finished look. More widgets won over the sheet GPT preferred.
 - Reading: he sees corners. What lies inside a widget has to follow the widget's own corner.
-- Sent 05:27: `aven2/health-now-first-2026-12-22/floating-glass/`. No verdict yet.
+- Sent 05:27: `aven2/health-now-first-2026-12-22/floating-glass/`. Rejected 05:34, see above.
 
 ### 23 Dec 2026: Health, 04:41 to 04:43: RAISE THE NUMBER, NOT BEHIND THE TREES, NATURAL COLOURS, THREE CONCEPTS FOR THE SWIPE UP
 By voice, with a picture of the two forest phones of 04:37. "The clock here. I mean, that big text. Why is it so far down? And also, it doesn't look that good behind that trees." "On the forest, the blue one, is it supposed to be blue? I'm just asking, what color should be natural?" "That looks good, but just give me some concepts for the when I swipe up, what happens? Also midway, should it be like a full screen? Or a halfway screen? Or should it just be more things that come up as widgets?" "Make sure they look good, and use logic to make them look good. And organize and everything like that, and beautiful."
