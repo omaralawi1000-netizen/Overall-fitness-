@@ -606,6 +606,7 @@ export async function send(e: Engine, talk: Talk, text: string, o: SendOptions):
   }
   // what they said they did stays logged, whatever is wrong with the words around it
   const told = (r: ModelReply) => r.actions.filter((a) => a.how === 'do' && writesDown(a));
+  const keep = (r: ModelReply) => r.actions.filter((a) => a.how === 'do' && (writesDown(a) || a.name === 'move_session' || a.name === 'skip_sessions'));
   let retryFailed: string | undefined;
   const ctx = { ...checkContext(text, before, sheet, lookedIn(before, recordsRead())), ...(ev1 ? { sourced: true } : {}), logged: told(reply).length > 0, unsaved: !reply.actions.length && !reply.brokenDo?.length && !accepts(text) && !untrusted && tells('log_food', text) };
   let retryReply: ModelReply | undefined;
@@ -630,7 +631,7 @@ export async function send(e: Engine, talk: Talk, text: string, o: SendOptions):
   if (!guest) refreshMemoryContext(talk, e, sheet.now.day);
   if (talk.memoryContext !== usedMemory) return { ok: false, error: notesChanged(lang), usd };
   if (retryFailed) return { ok: false, error: `retry: ${retryFailed}`, usd };
-  if (g.retried) reply = g.fellBack ? { ...reply, say: g.say, actions: told(reply), ...(reply.brokenDo ? { brokenDo: [] } : {}) } : retryReply ?? reply;
+  if (g.retried) reply = g.fellBack ? { ...reply, say: g.say, actions: keep(reply), ...(reply.brokenDo ? { brokenDo: [] } : {}) } : !retryReply ? reply : retryReply.actions.length ? retryReply : { ...retryReply, actions: keep(reply) }; // new words never lose what he told it
 
   // the sources the answer named, renumbered 1, 2… as the person sees them (the live words used the same order)
   const cite = (shown: Shown): Passage[] => {

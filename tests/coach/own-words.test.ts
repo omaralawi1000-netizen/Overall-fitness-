@@ -28,6 +28,7 @@ const meal = (id: string, name: string, on: string, grams: number, kcal: number,
 describe('telling, asking and wondering', () => {
   it.each([
     'I ate 5 rice cakes', "3 eggs, is that enough?", 'What I had was a burger', 'please log my run', 'slept like 6 hours', "how's my protein, I just had 3 eggs",
+    'så er jeg i centeret, sæt træningen i gang', 'what was I saying, oh yeah 200 g skyr',
   ])('%s tells something', (x) => expect(tells('log_food', x)).toBe(true));
   it.each([
     'Should I eat 5 rice cakes?', 'what if I had a burger', 'What happened to my lunch entry?', "don't log the burger", 'er 3 æg nok?', 'Did I already log the 500 ml of water, or is it missing?', 'Skal jeg drikke 0,5 liter vand?', 'Would two eggs, a banana and skyr be enough before training?',
@@ -228,13 +229,15 @@ describe('a change to the plan needs no special verb', () => {
   const skip: Act = { how: 'do', name: 'skip_sessions', from: '2026-11-05', to: '2026-11-05' };
   it.each<[string, Act]>([
     ["I can't make it on Thursday, I'll do legs Friday", move], ["Thursday's a mess at work, legs on Friday then", move], ['tager ben fredag i stedet for torsdag', move],
-    ["no gym on Thursday, I've got a birthday", skip], ['jeg når det ikke torsdag', skip],
+    ["no gym on Thursday, I've got a birthday", skip], ['no training this Thursday, I feel sick', { ...skip, routine: 'Legs' }], ['cancel thursday', { ...skip, routine: 'Legs' }],
+    ['spring ben over på torsdag', { ...skip, routine: 'Legs' }], ["can't lift Thursday, do legs on Friday", move], ['jeg når det ikke torsdag', skip],
   ])('%s is done at once', async (text, act) => {
     const { shown } = await plan().then(async (f) => ({ shown: await f.tell(text, act) }));
     expect(shown.did, shown.refused.join()).toHaveLength(1);
   });
   it.each<[string, Act]>([
     ['should I do legs on Friday instead of Thursday?', move], ['I might do legs on Friday instead of Thursday', move], ['what if I took Thursday off', skip],
+    ["no gym on Wednesday, I've got a birthday", skip], ['move legs from Friday to Thursday', move],
   ])('%s is not', async (text, act) => { const f = await plan(); expect((await f.tell(text, act)).did).toHaveLength(0); });
 });
 
@@ -251,6 +254,10 @@ describe('it never says saved when nothing was', () => {
   it('asks once more, and then it is saved', async () => {
     const { shown, asked } = await answer('I had 5 rice cakes after the errands', ['Rice cakes logged.', []], ['Rice cakes logged.', [eat('rice cakes', 5, { unit: 'piece' })]]);
     expect(asked).toHaveLength(2); expect(shown.did).toHaveLength(1);
+  });
+  it('new words never lose what he told it', async () => {
+    const { shown } = await answer('slept 5 hours, should I skip legs today? I had 5 rice cakes', ['Keep going.', [eat('rice cakes', 5, { unit: 'piece' })]], ['Your sleep was short, so go lighter.', []]);
+    expect(shown.did).toHaveLength(1);
   });
   it('says so when it still saved nothing', async () => {
     const { shown } = await answer('I had 5 rice cakes after the errands', ['Rice cakes logged.', []]);

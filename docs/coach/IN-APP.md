@@ -65,7 +65,8 @@ certain goes to the Coach, and what he tells the Coach he did is written down at
   session or skipping one day is done at once, whatever the verb ("I can't make it Saturday, legs on Friday"), unless he only wonders
   ("might", "should I") or his words name other days (`tellsPlan`).
 - **"Saved" with nothing saved:** when the answer says so and changes nothing, the model is asked once more (`says-saved` in `slips.ts`); if it
-  still saves nothing, he is told that plainly.
+  still saves nothing, he is told that plainly. A second answer never loses what the first one was going to save, and while a
+  button waits the text has no sentence that says it is done.
 - **Misheard words:** the prompt says he dictates. "500 grams of skewer with blueberries" is skyr, and it is logged without asking.
 - **What it can write:** food, water, weight, sport, sets, sleep, a body measurement, a deleted entry, a started workout, the last
   change undone (`own-log.ts`), on any past day. Two words in the exercise name carry the rest: "warm-up" and "correction". Sets go into the open workout, else into that day's finished one, else into a new finished one.

@@ -9,7 +9,7 @@
 import { fixScope, shareOf, understoodFix, justLogged, maybeTwice, moreOf } from './corrections';
 import { askLogDate, logDate } from './log-date';
 import { recountToday } from './recount';
-import { commandScope, groundTargetStatements, namedMeal, requestedRecipe } from './command-scope';
+import { commandScope, planFits, groundTargetStatements, namedMeal, requestedRecipe } from './command-scope';
 import type { AnyRecord, FoodLog, Plan } from '../engine/model';
 import type { Engine } from '../engine/engine';
 import { expiredMemoryQuestion, apply, check, didLines, localOnly, readProposal, savedReceipt, writesDown, type Checked, type Did, type FoodUnit, type PlanScope, type Proposal, type TargetScope, type WorkoutScope } from './actions';
@@ -323,6 +323,10 @@ const withoutClaims = (say: string, did: Proposal['name'][]): string =>
 
 /** a total counted as if the change had happened: "Så er det 4: ca. 400 kcal", "You have 2,200 kcal left", "That brings you to 750 ml" */
 const TALLY = /(?<!\p{L})(?:total|left|remaining|leaves|leaving|still need|brings|makes|altogether|in all|so far|now|you(?:['’]re| are) at|tilbage|mangler|i alt|samlet|så er det|det giver|giver det|nu|hidtil|indtil nu|du er på)(?!\p{L})/iu;
+/** "Lørdag er sprunget over", "Legs is off Saturday now": done, in words the claims above don't know; false while a button waits */
+const DONE_WORDS = /(?<!\p{L})(?:moved|skipped|started|cancell?ed|dropped|cleared|shifted|rescheduled|changed|updated|removed|deleted|flyttet|rykket|sprunget|droppet|aflyst|startet|ændret|rettet|slettet|fjernet|glemt|er i gang|is now|er nu)(?!\p{L})/iu;
+const withoutDone = (say: string): string =>
+  say.split(/\n+/).map((line) => sentencesOf(line).filter((x) => /\?\s*$/u.test(x) || !(DONE_WORDS.test(x) && !/(?<!\p{L})(?:not|nothing|never|haven['’]t|hasn['’]t|isn['’]t|ikke|intet|if|once|when|hvis|når)(?!\p{L})/iu.test(x))).join(' ').trim()).filter(Boolean).join('\n\n');
 const withoutTally = (say: string): string =>
   say.split(/\n+/).map((line) => sentencesOf(line).filter((x) => !(TALLY.test(x) && /\d/u.test(x))).join(' ').trim()).filter(Boolean).join('\n\n');
 
@@ -633,7 +637,7 @@ export async function finishTurn(e: Engine, reply: ModelReply, ctx: { requestRec
     const recipe = proposal.name === 'log_food' && !agreed ? requestedRecipe(ctx.personText) : undefined;
     const checked = agreed || amountAnswer || local || (trusted && !recipe) ? 'allow' : commandScope(proposal, commandText, ctx.sheet.now.day, records, movedTo, recipe);
     // he told it to move or skip something and nothing in his words speaks against the days the model read; a skip of several days has to fit his words
-    const plain = planned && checked === 'preview' ? 'allow' : checked;
+    const plain = planned && (checked === 'preview' || (checked === 'mismatch' && !(proposal.name === 'move_session' && asksFor('move_session', commandText)) && planFits(proposal as Parameters<typeof planFits>[0], reply.actions, ctx.personText, ctx.sheet.now.day, records))) ? 'allow' : checked;
     // the model named the entry by its id: judged by the amount in his words, since a correction rarely names the food again
     const open = plain === 'mismatch' || plain === 'preview';
     const fix = agreed || amountAnswer || local || trusted ? undefined : fixScope(proposal, last, ctx.personText, records, ctx.sheet.now.day);
@@ -683,12 +687,12 @@ export async function finishTurn(e: Engine, reply: ModelReply, ctx: { requestRec
   // "Protein bar logged." with an empty list of actions: it was asked once more already (slips.ts), and nothing was saved
   const empty = !reply.actions.length && !did.length && !ctx.lastDid?.length && tells('log_food', ctx.personText) ? saysSaved(text) : [];
   if (failed.length) text = couldNot(failed, did.length > 0, ctx.lang);
-  else if (empty.length) text = [...sentences.filter((x) => !empty.includes(x)), da ? 'Jeg har ikke gemt noget af det. Sig det igen, så gør jeg det.' : "I haven't saved any of that. Say it once more and I will."].join(' ');
+  else if (empty.length) text = [...sentences.filter((x) => !empty.includes(x)), sentences.some((x) => /\?\s*$/u.test(x)) ? '' : da ? 'Jeg har ikke gemt noget af det. Sig det igen, så gør jeg det.' : "I haven't saved any of that. Say it once more and I will."].filter(Boolean).join(' ');
   else if (waiting || unbackedClaims(text, completed).length && (personalClaim || dropped || offers.length || accepts(ctx.personText) ||
       sentences.some((part) => /\b(?:now|lige nu)\b/iu.test(part) && unbackedClaims(part, completed).length) ||
       CLAIMS.some(([re, kinds]) => re.test(text) && kinds.some((kind) => asksFor(kind, ctx.personText))))) {
     // Keep useful coaching sentences when the model also claims an unverified write.
-    const advice = withoutClaims(waiting ? withoutTally(text) : text, completed);
+    const advice = withoutClaims(waiting && !did.length ? withoutDone(withoutTally(text)) : waiting ? withoutTally(text) : text, completed);
     let receipt = offers.length
       ? OFFER_LINES[da ? 'da' : 'en'][did.length ? 'rest' : 'one']
       : did.length ? '' : (da ? 'Jeg har ikke gemt nogen ændring.' : "I haven't saved a change.");

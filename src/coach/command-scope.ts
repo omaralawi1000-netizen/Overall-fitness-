@@ -257,6 +257,22 @@ const PLAIN = /^(?:move|skip|cancel|pause|drop|just|only|this|my|the|next|from|t
 /** The only words besides two days and a routine with which a skip may act on every session between those days. */
 const SPAN_ASK = /^(?:skip|cancel|pause|drop|aflys|spring|over|please|could|can|will|you|kan|vil|du|my|mine|min|mit|the|all|alle|from|fra|on|på|workouts?|sessions?|training|træning|træninger|pas|passet|passene|tak)$/u;
 
+/**
+ * Told to change the plan in his own words ("no training today, I'm sick", "springer ben over på lørdag"): the model read which session he
+ * means. It still has to touch a day he named, every day he named has to belong to one of the changes, and a session he named is the one there.
+ */
+export function planFits(p: Extract<Proposal, { name: 'skip_sessions' | 'move_session' }>, all: Proposal[], text: string, today: string, records: AnyRecord[]): boolean {
+  const said = comingDays(text, today), plan = records.find((r): r is Plan => r.kind === 'plan' && !r.deleted);
+  if (!said || !plan || p.from < today || diffDays(p.to, today) > 14) return false;
+  // each day on its own, not in order: "legs on Friday, I can't on Thursday"
+  const days = mentionedDays(absoluteOffsets(text, today), today, 'future');
+  const touched = all.flatMap((x) => (x.name === 'skip_sessions' || x.name === 'move_session' ? [x.from, x.to] : []));
+  if (days.length && (!days.some((d) => d === p.from || d === p.to) || !days.every((d) => touched.includes(d)))) return false;
+  const there = routineOn(plan, p.from);
+  const named = records.filter((r): r is Routine => r.kind === 'routine' && !r.deleted && foodWords(r.name).length > 0 && new RegExp(`(?<![\\p{L}])${norm(r.name).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\p{L}])`, 'iu').test(text));
+  return !!there && (!named.length || all.length > 1 || named.some((r) => r.id === there));
+}
+
 function calendarScope(p: Extract<Proposal, { name: 'skip_sessions' | 'move_session' }>, text: string, today: string, records: AnyRecord[], correctionFrom?: string): ScopeDecision {
   if (recurring.test(text)) return 'recurring';
   const said = text;

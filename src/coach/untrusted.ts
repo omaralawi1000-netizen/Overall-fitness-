@@ -37,7 +37,7 @@ const ASK_FOR: Record<Proposal['name'], RegExp> = {
   log_set: /(?!)/u, // these run only from the phone's own readers (actions.ts LocalProposal)
   log_foods: /(?!)/u, move_planned: /(?!)/u, undo_last: /(?!)/u,
   log_activity: words(LOGS), log_sets: words(LOGS), log_sleep: words(LOGS), log_measure: words(LOGS),
-  start_workout: words('start|begin|begynd|begynde|starte'),
+  start_workout: words('start|begin|begynd|begynde|starte|sæt[^.!?]* i gang'),
   delete_entry: words('delete|remove|drop|slet|slette|fjern|fjerne'),
   shorten_workout: words('shorten|trim|forkort|kort ned'),
   check_in: /(?:^\s*|[,;.!?]\s*|\band\s+|\bog\s+)(?:(?:please|can you|will you|could you|vil du|kan du|gerne)\s+)*(?:ask me|remind me|(?:check in|follow up)(?: (?:with|on) me|(?: just)?(?: once)? after)|spørg(?:e)? mig|mind(?:e)? mig om|følg(?:e)? op)\b/iu,
@@ -133,7 +133,7 @@ export const hintsAt = (name: Proposal['name'], text: string): boolean =>
   asksFor(name, text) || requestClauses(text).some((s) => !ADVICE.test(s) && ASK_FOR[name].test(s));
 /** a clause that only asks or weighs something: "should I…", "what if…", "am I…", "skal jeg…" */
 const ASKING = /^[\s"'(]*(?:(?:so|and|or|eller|but|hey|ok(?:ay)?|hmm|uh|um|well|coach|så|og|men|hej|nå|øh)[ ,]+)*(?:should|shall|would|will|could i|can i|may i|is|are|am|do (?:i|you|we)|does|did (?:i|you|we)|have (?:i|you|we)|what(?! i (?:ate|had|did|drank)\b)|what['’]s|how|why|when(?:['’]s| do| did| is| should| was)|which|who|where|if|maybe (?:i|we)(?:['’]ll)?(?: (?:should|could|will|can|need))?|thinking|considering|imagine|suppose|say i|skal|bør|burde|ville?|må jeg|kan jeg|er (?:det|den|jeg|vi)|er(?= [^,.]*\?)|var (?:det|den|jeg)|har (?:jeg|du)|hvad|hvordan|hvorfor|hvornår|hvilke[nt]?|hvor|hvis|måske (?:skal|skulle|kan|bør|vil) jeg|overvejer)(?![\p{L}])/iu;
-const TOLD_TOO = /^(?:(?:and|but|because|og|men|fordi|for|så|so) )*(?:i|we|jeg|vi|had|ate|just|drank|slept|did|log|add|fik|spiste|drak|sov|lige|log|tilføj)(?!\p{L})(?! (?:should|could|would|can|skal|kan|bør))/iu;
+const TOLD_TOO = /^(?:(?:and|but|because|og|men|fordi|for|så|so) )*(?:i|we|jeg|vi|oh yeah|oh right|nå ja|had|ate|just|drank|slept|did|log|add|fik|spiste|drak|sov|lige|log|tilføj|sæt|start|begynd|begin)(?!\p{L})(?! (?:should|could|would|can|skal|kan|bør))/iu;
 /**
  * Does the message tell something (what he did, an order), and not only ask? "3 eggs, is that enough?" tells and asks. What
  * was said, and how much, is the model's to read: this only stops a pure question, a what-if and a "don't log it".
