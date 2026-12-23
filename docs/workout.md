@@ -123,6 +123,7 @@ taking the last one's; then quiet. `Nudge.kt` has the times, `Core.remind` says 
   for a minute. Undo is in Aven.
 - **In Aven, screen on:** no card. The tone at two minutes; the question waits until he has left.
 - **On a call:** Android gives a soft beep instead of the sound (its own rule, not tried); in Aven it is a buzz.
+- **Exact alarms not allowed** (a Play build can lose them): the workout's own timer says them, and the phone stays awake inside until the last one.
 - **Too much?** The phone's settings have "Reminder when you missed it" as a kind of its own: off, and Rest over still rings.
 - **All notifications off:** one more buzz at two minutes, no question. The phone was off or asleep: only the newest, and nothing over three minutes late.
 

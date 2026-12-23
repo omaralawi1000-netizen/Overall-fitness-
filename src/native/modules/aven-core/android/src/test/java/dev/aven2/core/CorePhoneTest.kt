@@ -36,6 +36,7 @@ import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import org.robolectric.shadows.ShadowAlarmManager
+import org.robolectric.shadows.ShadowPowerManager
 import org.robolectric.shadows.ShadowSystemClock
 import java.time.Duration
 
@@ -558,6 +559,17 @@ class CorePhoneTest {
       assertEquals(at, listOf(0, 0), drawn.drop(1).map { it.getEllipsisCount(0) }); assertTrue(at, card.measuredHeight <= 48)
       if (size == 1f) assertEquals("$at, no smaller than it has to be", 14f, drawn[1].paint.textSize)
     }
+    s.destroy()
+  }
+
+  @Test fun `without exact alarms the workout's own timer says the reminders on time and keeps the phone from sleeping until then`() {
+    ShadowAlarmManager.setCanScheduleExactAlarms(false)
+    adopt(); val s = service(); tap(shown()!!, "Done")
+    fun timer(ms: Long) = shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(ms))
+    fun awake() = ShadowPowerManager.getLatestWakeLock()!!.isHeld
+    timer(120_000); assertEquals("Rest over", title(alert()!!)); assertTrue(awake())
+    timer(120_000); assertEquals("Still resting?", title(alert()!!)); assertTrue(awake())
+    timer(180_000); assertEquals("Still training?", title(alert()!!)); assertFalse("nothing more to wait for", awake())
     s.destroy()
   }
 

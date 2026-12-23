@@ -14,7 +14,7 @@ import android.os.PowerManager
  * The foreground service of Android's "health" type, from Start to Finish (MASTER-PLAN.md 3.1). It keeps the core's
  * process alive, carries the workout's notification, and runs its own timer for the running rest: whichever of the
  * alarm and this timer comes first ends the rest, the other is refused by ticket. When no exact alarm can be armed it also
- * holds the processor awake during a rest.
+ * holds the processor awake during a rest and until the last reminder after it, and times those too.
  *
  * Android kills an app that asks for a foreground service and stops it before it has shown its notification. So nothing
  * ever stops it from outside: it always shows itself first, then looks at the saved workout, and leaves if there is none.
@@ -28,6 +28,7 @@ class WorkoutService : Service() {
   private var wake: PowerManager.WakeLock? = null
   private val timer = Runnable { restOver() }
   private val forget = Runnable { update() }
+  private val nudge = Runnable { Core.safely("a reminder") { Core.repair(this, "timer") } }
 
   override fun onBind(intent: Intent?): IBinder? = null
 
@@ -72,12 +73,14 @@ class WorkoutService : Service() {
     val ticket = rest?.getString("ticket")
     if (ticket != null && ticket == timerTicket) return
     main.removeCallbacks(timer)
+    main.removeCallbacks(nudge)
     release()
     timerTicket = ticket
-    rest ?: return
-    val wait = (Rules.num(rest.get("endsAtMono"))!!.toLong() - Core.mono()).coerceAtLeast(0)
-    if (!Alarms.usable(this)) wake = getSystemService(PowerManager::class.java).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "aven:rest").also { it.acquire(wait + 30_000) }
-    main.postDelayed(timer, wait)
+    val exact = Alarms.usable(this)
+    val due = rest?.let { Rules.num(it.get("endsAtMono"))!!.toLong() } ?: Core.nextReminder.takeIf { !exact } ?: return
+    val wait = (due - Core.mono()).coerceAtLeast(0)
+    if (!exact) wake = getSystemService(PowerManager::class.java).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "aven:rest").also { it.acquire(wait + 30_000) }
+    main.postDelayed(if (rest != null) timer else nudge, wait)
   }
 
   private fun leave() {
@@ -90,6 +93,7 @@ class WorkoutService : Service() {
 
   private fun stopTimers() {
     main.removeCallbacks(timer)
+    main.removeCallbacks(nudge)
     main.removeCallbacks(forget)
     timerTicket = null
     release()

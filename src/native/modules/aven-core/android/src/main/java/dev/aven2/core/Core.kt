@@ -202,8 +202,13 @@ object Core {
     val was = s.meta("nudgeAlarm")
     if (was != null && was != ticket) Alarms.cancel(context, was)
     if (was != ticket) s.setMeta("nudgeAlarm", ticket)
-    if (ticket != null) Alarms.arm(context, ticket, at!! - now + mono())
+    nextReminder = if (ticket == null) null else at!! - now + mono()
+    if (ticket != null) Alarms.arm(context, ticket, nextReminder!!)
   }
+
+  /** When the next reminder is due (mono), for the service's own timer where Android allows no exact alarm. */
+  @Volatile var nextReminder: Long? = null
+    private set
 
   /**
    * Test builds only (S1e): a run of rests with nothing talking to the phone. While the door's `autoNext` count is
