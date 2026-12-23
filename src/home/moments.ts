@@ -306,7 +306,7 @@ export function moments(d: Day): { list: Moment[]; now: number } {
     if (s?.item?.routine) return { ...aimed(d, s.item.routine), pill: sessionRow(s), ...(k < 0 ? { say: [L(`${s.name} isn’t logged today.`, `${s.name} er ikke logget i dag.`)] } : {}) };
     if (sick) {
       const days = diffDays(d.key, sick.from) + 1;
-      return { n: num(d, days), u: '', l: L(days === 1 ? 'day of\nyour break' : 'days of\nyour break', days === 1 ? 'dag med\npause' : 'dage med\npause'), say: [pauseSay(d, sick)], pill: { t1: L('Back again?', 'Tilbage igen?'), t2: L('Your plan waits for you', 'Din plan venter på dig'), b: { act: 'resume', text: L('I’m back', 'Jeg er klar') } } };
+      return { n: num(d, days), u: '', l: L(days === 1 ? 'day of\nyour break' : 'days of\nyour break', days === 1 ? 'dag med\npause' : 'dage med\npause'), say: [pauseSay(d, sick)], pill: { t1: L('Back again?', 'Tilbage igen?'), t2: L('Your plan waits for you', 'Din plan venter på dig'), b: { act: 'resume', text: L('I’m back', 'Klar') } } };
     }
     if (plan.free === 'rest' || plan.items.length) {
       const said = plan.items.some((i) => i.state === 'off') ? L('You took today off.', 'Du holder fri i dag.') : L('A rest day.', 'Hviledag.');

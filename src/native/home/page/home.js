@@ -84,6 +84,9 @@ const HOME = (() => {
   const LAND = { sf: { base: 0.459, low: 0.507, peak: 0.406 }, ci: { base: 0.517, low: 0.60 }, al: { base: 0.486, low: 0.56, peak: 0.424 }, ba: { base: 0.506, low: 0.54 },
     tr: { base: 0.531, up: 0.034, front: 1, soft: 0.004, mir: 0.72 }, cl: { base: 0.508, low: 0.512 }, me: { base: 0.46, low: 0.56, peak: 0.394 }, rb: { base: 0.590, low: 0.60 },
     du: { base: 0.435, low: 0.50, peak: 0.42 }, ve: { base: 0.466, low: 0.53, peak: 0.440 }, fa: { base: 0.507, ink: 'lt', front: 1, soft: 0.004, behind: 0.470 }, gs: { base: 0.488, front: 1, soft: 0.05 }, bf: { base: 0.50, front: 1, soft: 0.13, ink: 'mist' } };
+  // how far the land reaches up over the number's line, where a point can stand: every 20 of a picture 412 wide, from 60 on. Measured on the finished pictures
+  const RIDGE = { sf: [27, 33, 37, 40, 40, 35, 25, 18, 8, 0, 9, 25, 40], ci: [0, 0, 0, 0, 0, 0, 23, 23, 0, 0, 0, 12, 24], al: [1, 0, 10, 7, 0, 19, 30, 38, 31, 26, 9, 13, 7], ba: [0, 7, 7, 2, 5, 7, 7, 9, 10, 10, 10, 10, 10],
+    cl: [60, 60, 57, 54, 26, 0, 0, 0, 22, 7, 10, 10, 10], me: [44, 47, 47, 43, 35, 31, 29, 28, 25, 22, 24, 25, 30], rb: [17, 5, 5, 5, 5, 5, 6, 7, 6, 6, 6, 6, 6], du: [0, 0, 0, 0, 4, 13, 22, 31, 41, 49, 56, 57, 47], ve: [0, 0, 0, 0, 0, 4, 10, 15, 23, 30, 37, 40, 40] };
   // the path of the earlier numbers, from the last one at your feet away to the left: middle of the number, its foot, its height, as parts of the screen
   const lane = (hz, f, xs, h = 0.46) => (xs || [0.68, 0.40, 0.175]).map((x, k) => { const z = 1 + 0.75 * k; return [x, hz + (f - hz) / z, h * (f - hz) / z * (1 + 0.07 * k)]; });
   const FEET = { sf: lane(0.505, 0.80), ci: lane(0.605, 0.845), al: lane(0.60, 0.845), ba: lane(0.50, 0.84), tr: lane(0.53, 0.83), cl: lane(0.51, 0.84, [0.25, 0.52, 0.74], 0.40),
@@ -134,7 +137,7 @@ const HOME = (() => {
         cx.fillText(say('h'), (x + gap * 0.1) * D,   // close to the hours it belongs to
           (L.cap * 0.08 + hs * 0.78) * D); G.push({ ch, x, w, il: x + gap * 0.1, ir: x + w - gap * 2 }); x += w; cx.font = f; continue;
       }
-      if (ch === '.' || ch === ',') { const r = L.cap * 0.05, w = r * 2.9; dot(cx, ch, (x + r * 1.15) * D, (L.cap * 1.02 - r) * D, r * D);   // a little off the ground, or the land hides it and 64.5 reads as 645
+      if (ch === '.' || ch === ',') { const r = L.cap * 0.05, w = r * 2.9; dot(cx, ch, (x + r * 1.15) * D, (L.cap * 1.02 - r) * D, r * D);   // a little off the ground; where the land stands higher it goes up with it (`pointUp`), or 64.5 reads as 645
         G.push({ ch, x, w, il: x + r * 0.15, ir: x + r * 2.15 }); x += w; continue; }
       const mt = cx.measureText(ch), w = mt.width / D;
       cx.fillText(ch, x * D, L.cap * 1.08 * D);
@@ -436,6 +439,11 @@ const HOME = (() => {
     const y = RM ? (q < 0.5 ? a.base : b.base) : Math.round((mix(a.base, b.base, sm(0.2, 0.8, q)) - 10 * (sm(0, 0.14, q) - sm(0.70, 0.94, q))) * d) / d;
     return { ...o, base: y, low: o.low - o.base + y, g: { ...o.g, up: mix(a.g.up || 0, b.g.up || 0, sm(0.2, 0.8, q)) } };
   }
+  function pointUp(x, lifted) {   // a point stands on the land, not behind it. x: its middle on the screen; lifted: how far the whole number already stands above its line
+    const z = L.H * Math.max(1, (L.W / L.H) / IA) / 892, at = clamp(((x - L.W / 2) / z + 146) / 20, 0, 12), k = Math.min(11, Math.floor(at)), f = HOME_.state && HOME_.state.fly;
+    const up = pre => { const r = RIDGE[pre]; return r ? Math.max(0, Math.max(r[k], r[k + 1], r[Math.round(at)]) * z + 3 - L.cap * 0.06 - lifted) : 0; };
+    if (!f) return up(landK); const P = HOME_.PLACES; return mix(up(P[HOME_.state.at || 0].prefix), up(P[f.to].prefix), sm(0.2, 0.8, clamp((now() - f.start) / HOME_.FLIGHT_MS)));
+  }
   // ---------- the flight: clouds close under the number, you fly over a sea of them, the next place comes up out of it ----------
   // the clouds' colours by the height of the sun: lit tops, shade, the air at the horizon, the glow of the sun or the moon, its strength
   const PAL = [[-12, [0.36, 0.47, 0.72], [0.055, 0.09, 0.23], [0.11, 0.17, 0.36], [0.5, 0.6, 0.9], 0.18], [-7, [0.46, 0.46, 0.70], [0.10, 0.14, 0.34], [0.24, 0.27, 0.50], [0.7, 0.5, 0.6], 0.25], [-3, [0.76, 0.56, 0.68], [0.24, 0.27, 0.52], [0.52, 0.45, 0.64], [1, 0.52, 0.38], 0.55],
@@ -609,13 +617,14 @@ const HOME = (() => {
   const zero6 = new Float32Array(6);
   function bindNumber(g, pl) {
     gl = g; landK = curPlace(); if (texDirty && fontsOk && L.cap > 20) makeTex();
-    const s = canvas.width / L.W, G = carry(geom(pl)), y = G.base - L.cap * 1.08 + numP.v * 3.5;
+    const s = canvas.width / L.W, G0 = geom(pl), G = carry(G0), y = G.base - L.cap * 1.08 + numP.v * 3.5;
     gl.activeTexture(gl.TEXTURE6); if (tex) gl.bindTexture(gl.TEXTURE_2D_ARRAY, tex); gl.uniform1i('uNumT', 6);
     gl.uniform2f('uNumBox', texW / texD * s, texH / texD * s);
     for (const [n, v] of [['A', N.A], ['B', N.B]]) {
       gl.uniform4f('uNum' + n, v ? v.layer : 0, v && tex && !bare ? v.al : 0, v ? v.x * s : 0, y * s);
       gl.uniform1fv(`uNumX${n.toLowerCase()}`, v ? Float32Array.from(v.e, e => e * s) : zero6);
-      gl.uniform1fv(`uNumD${n.toLowerCase()}`, v ? Float32Array.from(v.d, d => d * G.D * s) : zero6);
+      const pts = v && meta[v.layer] ? meta[v.layer].G : [], up = pts.map(g => (g.ch === '.' || g.ch === ',' ? pointUp(24 + g.x + g.w / 2, G0.base - G.base) : 0));
+      gl.uniform1fv(`uNumD${n.toLowerCase()}`, v ? Float32Array.from(v.d, (d, k) => (d * G.D - (up[k] || 0)) * s) : zero6);
     }
     { const g = G.g || LAND.sf, fl = HOME_.state && HOME_.state.fly, n = bare ? (PS.b.fill(0), 0) : pastFeet(pl), nt0 = sm(0, -7, elev), pre = (pl && pl.prefix) || landK, dry = DRY[pre] || 0;
       gl.uniform4f('uNumF', g.front ? 1 : 0, G.base * s, (g.soft ? mix(Math.min(0.012, g.soft), g.soft, 1 - FLY.gone) : 0) * L.H * s, (g.mir || 0) * (1 - 0.9 * sm(0, 0.6, pull.v))); gl.uniform1f('uNumFy', g.behind ? scrY(g.behind) * s : 1e6);
