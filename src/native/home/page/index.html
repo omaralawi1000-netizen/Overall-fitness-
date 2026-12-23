@@ -77,7 +77,7 @@ uniform float uSunEl, uSunX, uWarm, uLight, uCold, uAutumn;
 uniform float uBody, uMirror, uWave, uSwell, uCaustic, uLights, uSand, uHeat, uRefl;
 uniform float uGrain, uFalls, uSteam;   // barley gusts, a waterfall, a steam vent
 uniform vec2 uSpot;                     // where the waterfall lands or the vent opens, in picture coordinates
-uniform float uTrain, uSpill, uForest, uStreak;  // a train on a bridge, a cloud fall over a saddle, a misty beech forest
+uniform float uTrain, uSpill, uForest, uStreak;  // a train on a bridge (0.5: the bridge without one, 1 to 5 at night), a cloud fall over a saddle, a misty beech forest
 // night (plan settled with Fable, 2 Dec 2026): one light state lights land, sky, clouds and water together
 uniform sampler2D uNP;            // a real night photo of the place (the city), registered to the day plate
 uniform float uNPOn;
@@ -812,7 +812,7 @@ vec3 skyColor(vec2 p) {
     float thin = 1.0 - smoothstep(0.55, 0.95, cl.a);
     cl.a *= 1.0 - disc * mix(0.25, 0.75, thin) * uMoonVis;
   }
-  c *= mix(vec3(1.0), vec3(0.66, 0.815, 0.945), nS.y * uPol.x * POLK) * mix(vec3(1.0), vec3(0.74, 0.77, 0.84), nS.y * uPol.y * POLK);                       // and by day it is a deeper blue there, so white reads on it
+  c *= mix(vec3(1.0), vec3(0.66, 0.815, 0.945), nS.y * uPol.x * POLK) * mix(vec3(1.0), vec3(0.785, 0.735, 0.83), nS.y * uPol.y * POLK);                       // and by day it is a deeper blue there, so white reads on it
   c = mix(c, cl.rgb, cl.a);
   float fk = max(smoothstep(0.25, 0.75, uFog), 0.9 * smoothstep(0.55, 0.95, cover()) * (1.0 - uOvcOn)) * (1.0 - uNS) * (1.0 - uForest);   // (and a closed sky whose own picture is not there yet)
   if (fk > 0.0) {   // in fog there is no sky: slate overhead, palest where the fog lies, the sun a soft light in it
@@ -878,10 +878,12 @@ vec3 nightLand(vec2 p, float d, vec3 c) {
   f *= pow((1.0 + exp2((nm.g - 0.5) * 4.0) + exp2((nm.b - 0.5) * 4.0)) / 3.0, 0.85 * (1.0 - uM));   // no moon: light from the whole sky, no sun shadows
   // twilight: the direct light is gone, the land cools; far snow keeps a rose alpenglow until about -4
   vec3 tw = mix(vec3(lum(f)), f, 0.62) * vec3(0.80, 0.84, 0.98) * 0.80;
+  tw *= mix(vec3(1.0), vec3(0.82, 0.88, 1.06), uGrain);
   float peaks = smoothstep(0.60, 0.90, L0) * (1.0 - smoothstep(0.12, 0.45, d)) * (1.0 - smoothstep(-1.0, -4.0, uEl));
   tw = mix(tw, tw * vec3(1.25, 0.95, 1.0) + vec3(0.10, 0.03, 0.04), peaks);
   vec3 n = mix(vec3(lum(f)), f, mix(0.50, 0.60, uM) + 0.25 * (1.0 - uDeep)) * mix(vec3(0.80, 0.86, 1.0), vec3(0.92, 0.95, 1.0), uM);
   n *= mix(vec3(1.0), vec3(1.16, 1.03, 0.84), min(uCityGlow * 2.5, 1.0) * (1.0 - uM) * (1.0 - 0.7 * uForest));   // a town's glow warms the land   // its own colour under a cool light: the land is not the sky   // a cool light, some of the land's own colour left (it is not the sky)
+  n *= mix(vec3(1.0), vec3(0.60, 0.77, 1.08), uGrain);   // ripe straw in a cool light came out as neither: plain gray (23 Dec 2026)
   float sat = (max(day.r, max(day.g, day.b)) - min(day.r, min(day.g, day.b))) / max(max(day.r, max(day.g, day.b)), 1e-3);
   float white = smoothstep(0.55, 0.90, L0) * (1.0 - smoothstep(0.10, 0.28, sat));   // snow, ice, white water: not gold barley
   white *= (1.0 - 0.75 * texture(uAM, p).g) * (1.0 - uForest);                      // sand under clear water, forest mist: no snowfield
@@ -1384,7 +1386,7 @@ vec3 water(vec2 p) {
     // the photo's own water where the mirrored point lands on the shore and the bridge, the coded sky beyond it; a hard switch
     // drew the mask's straight edge, bent by the ripples, as a wavy cut line across the water (seen at 1:1, 3 Dec 2026)
     refl = mix(body, refl, smoothstep(0.0, 1.0, textureLod(uAM, r, 5.5).r));
-    vec3 tg; vec4 tr = trainWater(r0, p, tg); refl = mix(refl, tr.rgb, tr.a) + tg;
+    if (uTrain > 0.9) { vec3 tg; vec4 tr = trainWater(r0, p, tg); refl = mix(refl, tr.rgb, tr.a) + tg; }
   }
 #endif
   float th = dy * 55.0 * 0.01745;
@@ -1579,10 +1581,10 @@ float numFa(float n, vec2 s, vec3 m) {   // how much of the number shows here, w
 vec3 numFront(vec3 c, vec2 p, vec3 m) {
   vec2 s = vec2(gl_FragCoord.x, uRes.y - gl_FragCoord.y);
   if (uForest > 0.0) { float u = (uNumF.y - s.y) / uRes.y;   // from the ground up, deepest behind the digits, easing off again under the sentence
-    c *= mix(vec3(1.0), vec3(0.70, 0.775, 0.85), smoothstep(0.0, 0.17, u) * (1.0 - 0.65 * smoothstep(0.25, 0.42, u)) * smoothstep(0.30, 0.70, lum(c)) * uLight * uForest * (1.0 - uNL)); }
+    c *= mix(vec3(1.0), vec3(0.70, 0.775, 0.85), smoothstep(-0.03, 0.10, u) * (1.0 - 0.65 * smoothstep(0.25, 0.42, u)) * smoothstep(0.30, 0.70, lum(c)) * uLight * uForest * (1.0 - uNL)); }
   if (s.y < uNumA.w && s.y < uNumB.w) return c;
   if (s.y < uNumF.y) {
-    if (uNumF.z > 0.10 * uRes.y) c *= 1.0 - 0.34 * numAt(4.2 + uSkL) * smoothstep(0.0, uNumF.z, uNumF.y - s.y) * smoothstep(0.35, 0.75, lum(c));   // in bright mist the air behind the digits is a shade deeper
+    if (uForest > 0.0) c *= 1.0 - 0.34 * numAt(4.2 + uSkL) * smoothstep(0.0, uNumF.z, uNumF.y - s.y) * smoothstep(0.35, 0.75, lum(c));   // in bright mist the air behind the digits is a shade deeper
     if (uInkS < 0.5) return c;   // (the finishing pass draws it)
     return mix(c, uNumInk, numFa(numAt(0.0), s, m));
   }
@@ -1900,7 +1902,7 @@ vec3 scene(vec2 fc, float zoom, float push, out float dOut, out vec2 pOut) {
   }
 #endif
 #ifdef F_TRAIN
-  if (uTrain > 0.0) { vec3 tg; vec4 tr = train(p, col, tg); col = mix(col, tr.rgb, tr.a) + tg; gOcc = max(gOcc, tr.a); }
+  if (uTrain > 0.9) { vec3 tg; vec4 tr = train(p, col, tg); col = mix(col, tr.rgb, tr.a) + tg; gOcc = max(gOcc, tr.a); }
 #endif
 #ifdef F_TURB
   if (uTurb > 0.0) col = turbines(p, col, d, m.r);

@@ -8,8 +8,24 @@ Omar: "I keep forgetting ... when the next set, I'm on my phone, I'm just talkin
 - **Checked:** 67 Kotlin tests on a pretend Android, `npm run verify`. `core-proof.mjs s1a` now also sits through five missed minutes on the locked emulator, asleep. **Not on a real phone:** native-app.md, step 9b.
 - GPT didn't read it (the OpenAI account answers "billing not active", 23 Dec); Codex did: the question got lost after nine minutes in Aven, a clock set right after a late "Rest over" brought the reminder early, and a stop at the wrong instant lost one. All three fixed with tests.
 
+## Session: the Coach understands him natively (23 Dec 2026; branch `claude/project-thread-1v5jsd`, onto `claude/project-thread-jh9bwa`)
+- Omar, 23 Dec: "I wanted to like understand me natively ... it uses logic. Instead of just being dumb." Before, most of what he said he did ended on a button or a question.
+- What he tells the Coach is now logged at once, everything in the message, with Undo: `docs/coach/IN-APP.md` "In his own words". No screen changed.
+- 1,013 made-up sentences to test it (`exam/brains/said/`), half of them hidden. The same 338 before and after: 40% to 91% right.
+- Claude refused the first version of the reply format (10 shapes, 35 fields); it now has 7 shapes and takes it with every tool on.
+- **Not on a phone yet.** Next: in the one test app, then Omar talks to it.
+
+## Session: Home made better without being asked (23 Dec 2026, 05:15 on; branch `claude/project-thread-iod8cl`)
+Omar: "if you see something that can be better ... please don't hesitate to fix it without me saying anything". All 13 places looked at through a whole day. The page he approved is untouched; this is the test app.
+- **Three gray nights are blue:** barley field, rail bridge, beech forest (and the island a little). Before and after: shared folder `aven2/home-nights-2026-12-23/`.
+- **A dark patch with a hard edge** lay on the water under the bridge from 01 to 05. Gone.
+- **The big number** no longer dissolves in the forest, and stands out more in low sun. White words where a dark mountain or trunk is behind them.
+- "2 hours", "52 min", "3 sets" never break over two lines.
+- Rain, snow, fog and cloud were tried and left off: by day they turn everything gray (`docs/native-app.md` "The home").
+- Checked: all tests, the page's touch checks, and pictures at 360 x 708. **Not on a phone yet.**
+
 ## Session: does Home make sense? (23 Dec 2026, after the merge; branch `claude/project-thread-iod8cl`)
-Omar: "take a look at your work many times, see if it actually makes sense". Every moment, widget and page of 38 made-up days, in both languages. The look is untouched. Changed:
+Omar: "take a look at your work many times, see if it actually makes sense". Every moment, widget and page of 33 made-up days, in both languages. The look is untouched. Changed:
 - **The alarm** says whether it is set, and only what a phone can really do (`docs/native-app.md`, "The alarm is the phone's"). New in Kotlin: `AvenClock.showAlarms`.
 - **Pairs that didn't agree:** the night stood at 23:45 beside "be asleep by 23:00"; "an hour longer" beside "55 min more"; a 20:30 dinner labelled 19:00; "wrestling today at 18:30" at 22:00; the same fact twice on a page.
 - **Things a friend wouldn't say:** a walk at bedtime, "A rest day tomorrow" when today's workout never happened (now "Tomorrow is free for Pull"), a loud Log button in the middle of a practice.
@@ -54,7 +70,9 @@ Omar: "take a look at your work many times, see if it actually makes sense". Eve
   the workout's quiet card ("Push, 6 of 9 sets") stays under it on OxygenOS, and Done showed only after unfolding. The second is changed after `3b8e4eb`: folded, the card now shows the next set with Done beside it
   (`res/layout/aven_next.xml`, the only layout of ours on the lock screen). Android never shows a folded notification's own buttons, so this is the one way. Not seen on a phone yet. The workout's own card can't have it: a custom layout takes away its Live Update.
 - **On GitHub's emulator, 23 Dec 04:07 UTC (`3b8e4eb`, with the new Home, run 51237934694):** start-up 9 of 9, lock screen 17 of 17, the Thursday 26 of 29. The slow swipes pass on Food and Train both. The three misses are one:
-  the test couldn't type its new question to the Coach (a sentence with capitals), so the water after it was never corrected. The question is in small letters now. The Coach's key card is therefore not proven on a screen yet.
+  the test couldn't type its new question to the Coach, so the water after it was never corrected. The Coach's key card is therefore not proven on a screen yet.
+- **The same on `1e22a01`, 04:56 UTC (run 51244114601):** 9 of 9, 17 of 17 and 26 of 29, the same three. Now it is clear why: the phone's keyboard makes the first letter big ("How was my week") and the test took that for a typing fault. It reads past capitals now.
+  Seen on its pictures: with the phone locked and nothing unfolded, "Rest over" shows the exercise, the set and Done, and Done logs the set while the phone stays locked. OxygenOS may draw it differently.
 - **Known, left alone: the age beside the workout on OxygenOS.** The locked OnePlus writes "Just now" or "1 minute ago" next to it, although the app asks for no time (`setShowWhen(false)`), and during a rest the time it gives
   is the rest's end, in the future. So the phone most likely counts from when the card was last posted, as it does for every app. No setting found that turns it off; posting the card again each minute would only hide it, at the cost of battery.
 - Confirmed on the OnePlus (`103b06a`): the empty tick circle is fixed, 3 of 3. On `3d8f892`, steps 5, 7, 10, 15, 16, 17, 18 (notifications off) and 11 passed. Open: 2, 3, 4, 8, 9, 12, 13, 19, 20 and the ringer half of 18; they need Omar.

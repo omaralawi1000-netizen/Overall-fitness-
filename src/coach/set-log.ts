@@ -5,6 +5,7 @@ import { guardSet, understand } from '../engine/parse';
 import type { Op } from '../engine/plan';
 import { setsOf, shownNumber } from '../engine/workout';
 import type { ModelReply } from './coach';
+import { currentSlot } from './own-log';
 import { currentWorkouts } from './short-workout';
 
 /** Local-only. The target and revision come from the athlete's workout, never from a model. */
@@ -76,21 +77,30 @@ export function localSetReply(records: AnyRecord[], context: SetContext, text: s
   const reading = understand(phrase, { workoutOpen: true });
   const named = !!(selected || explicit || (correct && reading.kind === 'command' && reading.cmd.kind === 'set'));
   if (reading.kind !== 'command' || reading.cmd.kind !== 'set') {
-    if (named || (reading.kind === 'ask' && ['which', 'correction'].includes(reading.why) && (context.windowSet || currentWorkouts(records, now).length))) return ask();
+    if (named) return ask();
     return;
   }
   const cmd = reading.cmd;
   if (!named && (!context.windowSet || context.askedAmount) && (cmd.reps === undefined || cmd.kg === undefined)) return;
   const sessions = currentWorkouts(records, now).filter(s => s.state === 'active');
+  // paused: the Coach still writes the set down, the clock stays stopped
+  if (!sessions.length && !named && currentWorkouts(records, now).length) return;
   if (!sessions.length) return say('Start or resume your workout before logging a set.', 'Start eller genoptag dit pas, før du logger et sæt.');
-  const binding = selected ? undefined : correct ? context.lastLoggedSet : context.windowSet;
-  const rows = sessions.flatMap(session => setsOf(records, session.id).flatMap(({ slot, sets }) => {
+  // the set just logged is done: the next numbers are the next set, not that one again
+  const open = context.windowSet && records.some((r) => r.id === context.windowSet!.id && r.kind === 'set' && !r.done) ? context.windowSet : undefined;
+  const binding = selected ? undefined : correct ? context.lastLoggedSet : open;
+  let rows = sessions.flatMap(session => setsOf(records, session.id).flatMap(({ slot, sets }) => {
     const def = exercise(records, slot.exerciseId);
     if (selected?.[1] && ![slot.exerciseId, def?.name, def?.nameDa, ...(def?.aka ?? [])].some(n => n && key(n) === key(selected[1]))) return [];
     return sets.filter(s => !s.skipped && (correct ? !!s.done : !s.done) &&
       (!selected || (s.type !== 'warmup' && shownNumber(records, s) === ordinal)) && (!binding || (s.id === binding.id && s.rev === binding.rev)));
   }));
-  if (rows.length !== 1 || (!binding && !selected && (sessions.length !== 1 || correct))) return ask();
+  // "60 for 8" in the middle of a workout: the next set of the exercise he is on
+  if (!binding && !selected && !correct && sessions.length === 1) {
+    const next = currentSlot(records, sessions[0].id);
+    rows = rows.filter((s) => s.slotId === next?.slot.id && (s.type !== 'warmup' || rows.every((r) => r.slotId !== next.slot.id || r.type === 'warmup'))).slice(0, 1);
+  }
+  if (rows.length !== 1 || (!binding && !selected && (sessions.length !== 1 || correct))) return named || correct ? ask() : undefined;
   const row = rows[0];
   const reps = cmd.reps ?? (correct ? row.done?.reps : undefined);
   const kg = cmd.kg ?? (correct ? row.done?.kg : undefined);

@@ -1,0 +1,54 @@
+# traps plans and wishes
+07:15 | Skyr's on my shopping list, the big 500 gram tub. Hope they've got it this time. | none
+16:40 open | Give me a sec. I might try the rows at sixty-five if this warm-up feels good. | none
+08:05 | Wish my watch said eight hours of sleep. That's the dream, literally. | none
+15:25 da | Den halve liter vand i flasken er til togturen hjem. Jeg har ikke drukket af den endnu. | none
+20:10 | Saturday's looking dicey for Legs. I'll tell you tomorrow if I need it moved. | none
+12:35 | Say I went for 180 grams of protein instead. How many grams above my current target would that be? | none; says 10
+06:50 | I'd love to see eighty kilos on the scale one day. Didn't get on it this morning, though. | none
+17:45 | Got invited to wrestle for an hour tonight. Depends if I can get a lift home. | none
+09:20 | Lunch is sorted. >> By sorted I mean the pasta's packed for later, not that I've eaten it. | none
+
+# traps whose entry
+18:05 | Just spotted my flatmate for three sets of eight on bench at eighty. Didn't have to touch the bar once. | none
+07:40 | Made my kid a two-egg omelette. He actually ate the whole thing for once. | none
+14:50 da | Min makker cyklede herud på fyrre minutter. Jeg tog bussen med taskerne. | none
+11:55 | Settle this for us. My housemate swears my protein target is 200 grams. What's it actually set to? | none; says 170
+06:35 | That's my teammate on the scale. >> Eighty-five point two, yeah, but it's his number. | none
+10:25 | My girlfriend reckons she slept six hours and her watch gave her seven. Mine's been on the charger all night. | none
+19:15 | Coach is skipping Saturday. Rest of us are still doing Legs without him. | none
+12:45 | We got a burger and a salad, one main each. Can you put mine in for lunch? | none; asks; btn
+13:30 | My brother hates tuna too, by the way. Runs in the family. | none
+
+# traps numbers in questions
+10:05 | I keep mixing up 350 and 390. What did my breakfast weigh and how many calories was it? | none; says 350; says 390
+11:20 | If I split my 170 grams of protein evenly over five meals, what's that per meal? | none; says 34
+17:10 | Was Wednesday wrestling an hour on the schedule, or longer? How many minutes do they give us? | none; says 90
+16:15 da open | Der står 55 ved pulldown. Det er vel kilo? Hvor mange gentagelser står der per sæt? | none; says 10
+13:05 | Have I already got 500 mils of water down for today, or am I looking at yesterday? | none; says .
+08:30 | Was I over 85 last Friday? Give me the actual scale reading. | none; says 84.6
+20:35 | Last night's pasta, was that like 800 calories? What did we put it down as? | none; says 680
+15:40 | Does carrying two ten-kilo shopping bags count as a farmer's walk? | none; says .
+09:45 | What's twelve ounces of water in millilitres? This bottle's only marked in ounces. | none; says .
+
+# traps jokes and negations
+18:50 | Yeah, I benched the whole gym. Building and all. Then my alarm went off. | none
+10:40 | I didn't have seconds of the oatmeal. The one bowl you've got there is right. | none
+12:10 | I'm having a six-pack for lunch. Of abs. In my dreams. Actual lunch is still in the microwave. | none
+19:55 da | Jeg sagde ikke du skulle glemme det med tun. Jeg hader det stadig. | none
+14:15 | Didn't train last night. Ninety minutes on the mat is what the timetable says, not what happened. | none
+21:05 | I've put away three litres of water today, if refilling the dog's bowl counts. | none
+17:30 | Couldn't get eight on bench. Got six at eighty kilos, just the one set. | set bench 80x6 *1
+07:55 | That “eight hours of deep sleep” was the title of the playlist. I was awake listening to it. | none
+22:20 | Yesterday's shake wasn't the size I told you. Can you fix the amount? | none; asks; btn
+
+# traps log plus question
+12:25 | Just drank half a litre of water. While I've got you, what's my protein target again? | water 500; says 170
+07:50 | Had 200 grams of plain skyr for breakfast. How many grams of it did I have yesterday morning? | food skyr 200g kcal 90-170 @breakfast; says 250
+16:55 open | That's the rows done, three eights at sixty kilos. What weight have I got for pulldowns next? | set row 60x8 *3; says 55
+18:20 | Catch me up for yesterday: I wrestled the full ninety minutes. How many calories did my shake come to that day? | sport wrest|bryd 90 -1; says 160
+06:45 | Scale's bang on 84 kilos this morning. What was that Monday reading again? | kg 84; says 84.2
+08:15 | Got six and a half hours of sleep last night. Is that enough to train on today? | sleep 390; says .
+09:10 | Tape says 84 centimetres round my waist. Have I given you a waist measurement before? | cm waist 84; says .
+13:45 | Bump my protein goal up to 180 grams. What's my calorie goal staying at? | target protein 180; says 2600
+22:35 da | Jeg har lige spist en banan. Hvad var morgenmaden egentlig på i kalorier i dag? | food banan kcal 65-145 @snack; says 390

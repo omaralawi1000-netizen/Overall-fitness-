@@ -14,7 +14,7 @@ import type { MemoryCard } from '../engine/model';
 import { addDays, dayKeyAt, deviceTz, diffDays } from '../engine/time';
 import { currentWorkouts, shortWorkoutMinutes, workoutFinish } from './short-workout';
 import { groundTargetStatements, mealDay, targetReading } from './command-scope';
-import { savedReceipt, type Proposal } from './actions';
+import { savedReceipt, writesDown, type Proposal } from './actions';
 import { brainFor, brainRules, COACH_BRAINS, BRAINS, type Brain, type Effort } from './brains';
 import { accepts, unbackedClaims, cardsFor, coachRequest, finishTurn, moreRequest, type CoachRequest, type CoachTurn, type ModelReply, type Offer, type Shown } from './coach';
 import { buildFacts, sheetNumbers, withheldNumbers, type FactSheet } from './facts';
@@ -26,7 +26,7 @@ import { correctionReply, justLogged, moreOf } from './corrections';
 import { askLogDate, logDate } from './log-date';
 import { checkInReport, exactMeasurement, fence, numbersIn, type UntrustedSource } from './untrusted';
 import { asGuest, hasLegacyPrivateTurn, privateTurn } from './privacy';
-import { foodTurn, askedFoodsIn, guard, quotesWithheld, remainingPortion, type OpenPortion, type SlipId } from './slips';
+import { aboutOpen, foodTurn, askedFoodsIn, guard, quotesWithheld, remainingPortion, type OpenPortion, type SlipId } from './slips';
 import { LOOK_BACK_TOOL, LOOK_LIMITS, lookBack, lookedKcal, lookedNumbers, lookNote, looksAtToday, type ToolSpec } from './look-back';
 import type { Past } from './history';
 import { asksFoodFigures, foodNamesFrom, renderFoods, type FoodLookup } from './food-lookup';
@@ -604,8 +604,10 @@ export async function send(e: Engine, talk: Talk, text: string, o: SendOptions):
     if (web) web.leftOut = unsupportedNumbers(reply.say, { passages: ev1, said: text, sheet: nums() });
     reply = check(reply, ev1);
   }
+  // what they said they did stays logged, whatever is wrong with the words around it
+  const told = (r: ModelReply) => r.actions.filter((a) => a.how === 'do' && writesDown(a));
   let retryFailed: string | undefined;
-  const ctx = { ...checkContext(text, before, sheet, lookedIn(before, recordsRead())), ...(ev1 ? { sourced: true } : {}) };
+  const ctx = { ...checkContext(text, before, sheet, lookedIn(before, recordsRead())), ...(ev1 ? { sourced: true } : {}), logged: told(reply).length > 0 };
   let retryReply: ModelReply | undefined;
   // the retry is the same request with the reason on its last turn, so the playbook cards stay (as in the exam); a turn that
   // searched keeps its passages and doesn't search again, but may still look in their records. An answer checked against its sources isn't asked where its figures
@@ -627,7 +629,7 @@ export async function send(e: Engine, talk: Talk, text: string, o: SendOptions):
   if (!guest) refreshMemoryContext(talk, e, sheet.now.day);
   if (talk.memoryContext !== usedMemory) return { ok: false, error: notesChanged(lang), usd };
   if (retryFailed) return { ok: false, error: `retry: ${retryFailed}`, usd };
-  if (g.retried) reply = g.fellBack ? { ...reply, say: g.say, actions: [], ...(reply.brokenDo ? { brokenDo: [] } : {}) } : retryReply ?? reply;
+  if (g.retried) reply = g.fellBack ? { ...reply, say: g.say, actions: told(reply), ...(reply.brokenDo ? { brokenDo: [] } : {}) } : retryReply ?? reply;
 
   // the sources the answer named, renumbered 1, 2… as the person sees them (the live words used the same order)
   const cite = (shown: Shown): Passage[] => {
@@ -654,10 +656,10 @@ export async function send(e: Engine, talk: Talk, text: string, o: SendOptions):
   // "one more of them" says how much of what
   const more = reply.actions.some((a) => a.name === 'log_food' && moreOf(a, justLogged(e, talk.lastActions), text));
   const amount = local || more ? { reply, asked: false, answered: false, open: undefined } : foodTurn(reply, text, lang, sheet.now.day, talk.openPortion, previousQuestion,
-    !untrusted && accepts(text) && talk.pending.some((x) => x.proposal.name === 'log_food'));
+    !untrusted && accepts(text) && talk.pending.some((x) => x.proposal.name === 'log_food'), sheet.usual?.map((u) => u.name));
   reply = amount.reply;
   if (amount.asked && amount.open) amount.open.mealDay = mealDay(text, sheet.now.day) ?? null;
-  const shown = await finishTurn(e, reply, { requestRecords, ...(amount.answered && talk.openPortion?.mealDay !== undefined ? { portionDay: talk.openPortion.mealDay } : {}), requestId: o.requestId, personText: text, untrusted, fromWeb: !!evidence(reply) || keptLog(reply), sheet, now: o.now, tz: o.tz, lang, pending: talk.pending, lastDid: talk.lastDid, lastActions: talk.lastActions, lastMove: talk.lastMove, answeredId: answered && answered.length === 1 ? answered[0].id : undefined, ...(local ? { local: true } : amount.answered ? { askedFor: ['log_food' as const] } : {}) });
+  const shown = await finishTurn(e, reply, { requestRecords, ...(amount.answered && talk.openPortion?.mealDay !== undefined ? { portionDay: talk.openPortion.mealDay } : {}), requestId: o.requestId, personText: text, untrusted, fromWeb: !!evidence(reply) || keptLog(reply), ...(amount.answered ? {} : { openMeal: (food: string) => aboutOpen(food, text, talk.openPortion) }), sheet, now: o.now, tz: o.tz, lang, pending: talk.pending, lastDid: talk.lastDid, lastActions: talk.lastActions, lastMove: talk.lastMove, answeredId: answered && answered.length === 1 ? answered[0].id : undefined, ...(local ? { local: true } : amount.answered ? { askedFor: ['log_food' as const] } : {}) });
   const report = !talk.untrusted && !shown.did.some((d) => d.name === 'log_activity') && trainingReport(text, sheet.now.day);
   if (report) talk.trainingReports = [...(talk.trainingReports ?? []).filter((r) => r.day !== report.day || r.activity !== report.activity), report].slice(-7);
   if (local?.pick) talk.openPick = local.pick; else delete talk.openPick;

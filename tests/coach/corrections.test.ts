@@ -212,14 +212,12 @@ describe('anything longer goes to the model, which names the entry by its id', (
     await c.tell('no, 2 blinis and 1 toast', say('Done.', [{ how: 'do', name: 'fix_food', foodId: id, amount: 2 }, food('toast', 1, 'piece', 90)]));
     expect(c.foods()).toEqual(['2 piece blinis: 160', '1 piece toast: 90']);
   });
-  it('messages later, or logged by hand: the button shows first and does the right thing', async () => {
+  it('messages later, or logged by hand: he names the old amount, so it is that one and it is done at once', async () => {
     const c = await chat();
     await c.f.e.commit({ type: 'water.log', label: 'by hand', ops: [{ op: 'create', record: { id: 'w1', kind: 'water', day: '2026-11-02', ml: 500 } as NewRecord }, { op: 'create', record: { id: 'w2', kind: 'water', day: '2026-11-02', ml: 300 } as NewRecord }] });
     await c.tell('how is my week?', say('Fine.'));
     const r = await c.tell('the 500 ml was really 250 ml', say('Fixed.', [{ how: 'do', name: 'fix_log', entryId: 'w1', amount: 250 }]));
-    expect(c.ml()).toEqual([500, 300]);
-    expect(r?.offers.map((o) => o.label)).toEqual(['changed water 500 → 250 ml']);
-    await c.tell('yes', say('Done.', [{ how: 'do', name: 'fix_log', entryId: 'w1', amount: 250 }]));
+    expect(r?.did.map((o) => o.label)).toEqual(['changed water 500 → 250 ml']);
     expect(c.ml()).toEqual([250, 300]);
   });
   it('a model that logs again instead never counts it twice unseen', async () => {
@@ -407,10 +405,11 @@ describe('found by Sonnet in the live run of 22 December', () => {
   });
   it('a change that waits on its button is never counted as done in the text, nor on the button', async () => {
     const c = await chat('da');
+    await c.tell('jeg spiste 2 pandekager', say('Logget.', [food('pandekager', 2, 'piece', 300)]));
     await c.tell('jeg spiste 3 forårsruller', say('Logget.', [food('forårsruller', 3, 'piece', 360)]));
     await c.tell('hvordan går ugen?', say('Fint.'));
-    const r = await c.tell('gør dem til fire', say('Så er det 4 forårsruller: ca. 480 kcal og 12 g protein. Du har stadig ca. 2.200 kcal tilbage i dag. Ris er en god kulhydratkilde før brydning.', [{ how: 'do', name: 'fix_food', foodId: c.f.e.all('food')[0].id, amount: 4 }]));
-    expect(c.foods()).toEqual(['3 piece forårsruller: 360']);
+    const r = await c.tell('gør dem til fire', say('Så er det 4 forårsruller: ca. 480 kcal og 12 g protein. Du har stadig ca. 2.200 kcal tilbage i dag. Ris er en god kulhydratkilde før brydning.', [{ how: 'do', name: 'fix_food', foodId: c.f.e.all('food').find((x) => x.name === 'forårsruller')!.id, amount: 4 }]));
+    expect(c.foods()).toEqual(['2 piece pandekager: 300', '3 piece forårsruller: 360']);
     expect(r?.text).toBe('Ris er en god kulhydratkilde før brydning. Jeg har ikke ændret noget endnu. Tryk på knappen nedenfor, hvis du vil have det.');
     expect(offerLabel(r!.offers[0].label, 'da')).toBe('Ret forårsruller 3 → 4 stk.');
   });
