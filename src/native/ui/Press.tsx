@@ -16,11 +16,11 @@ import { useStopsPage } from './scroll';
 /** How far a finger may slip and still be a tap (dp), by what the button sits on. */
 const SLIP = {
   /** a page that scrolls up and down: Android starts the scroll at 8, so the tap ends exactly there; sideways nothing moves */
-  page: { maxDeltaY: 8, maxDeltaX: 24 },
+  page: { x: 24, y: 8, any: 26 },
   /** a row that scrolls sideways */
-  row: { maxDistance: 8 },
+  row: { x: 8, y: 8, any: 8 },
   /** a bar, a header, a number pad: nothing scrolls under the finger, so a hurried or sweaty tap still counts */
-  fixed: { maxDistance: 40 },
+  fixed: { x: 40, y: 40, any: 40 },
 };
 
 export function Press({ onPress, onLongPress, style, children, label, on = 'page' }: {
@@ -35,7 +35,9 @@ export function Press({ onPress, onLongPress, style, children, label, on = 'page
   const tap = useTapGesture({
     // A finger may rest on a button while the user decides: no time limit, only the small movement limit.
     maxDuration: 60_000,
-    ...SLIP[on],
+    maxDeltaX: SLIP[on].x,
+    maxDeltaY: SLIP[on].y,
+    maxDistance: SLIP[on].any,
     onBegin: () => {
       'worklet';
       stopping.value = stopsPage();
