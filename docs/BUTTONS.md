@@ -5,10 +5,25 @@ Made 23 Dec 2026 after Omar asked: "plan how the buttons are going to work, beca
 - Try it: https://claude.ai/artifact/EcNmyd3xca6sK7YaN14wsV (private to Omar). Home, Train, Food and Health with one top, one bottom, one kind of card, day and evening.
 - The short version for Omar: https://claude.ai/artifact/CbTztzRwZ91ksGSPoDQms6
 - Source of that page: shared folder `aven2/one-app-2026-12-23/page/`.
-- **Status: proposed by Claude. Omar has not said yes to this look.** Nothing here goes into a screen or the app before he does.
+- **Status: second round, proposed by Claude.** Omar on the first round (23 Dec, 14:50): "Many things of it is actually very good, but many things is also not good ... you redesigned many things." His words are in `docs/taste-log.md`. Nothing here goes into a screen or the app before he says yes.
 - Which screens exist: `docs/APP-MAP.md`. The movement numbers: `docs/MOTION.md`. (Both still on their own branches.)
 
 Marks: ✓ works on the page above · ◐ opens there, but what is inside is only a picture or a sentence · ○ planned, not made.
+
+## Three kinds of pop-up, and none where it can be done in place
+
+Omar: "many pop-ups. How are they going to be? ... we need to use logic, what makes sense." Before: 35 things opened something, 18 of them a whole new screen. Now 28 open something, 2 of them a whole screen.
+
+| Kind | When | What it looks like |
+|---|---|---|
+| **In its place** | The card already shows it, or it is one tap | Nothing opens. The glass of water fills, How to do it and Swap unfold inside the card, Move it shows the days under the button. |
+| **Small** | One quick choice, or a tool | Grows out of the button: Adjust, Log it as, Copy, Add a note, +, calendar, microphone, barcode, camera. |
+| **The card grows** | You want to know more about that card | The card itself gets bigger and the screen stays behind it: a meal, an exercise, a day, a past workout, Stronger, Muscles, Last 7 days, Heart, Steps, Cardio, Weight, Add food. X, a tap beside it, back or a swipe down. |
+| **The whole screen** | It is a place of its own, or longer than a screen | Sleep and You. Later the workout. |
+
+- A card that grows keeps its title and X still while its contents scroll. It stands clear of the wide button at the bottom, or covers all of it, never half.
+- Never a pop-up on a pop-up.
+- Cut because the card already shows it: the Eaten today page, the Water page, the Your week page, the Last workouts page. How to do it, Swap and Move it lost their own pop-ups.
 
 ## Seven rules for every button
 
@@ -31,8 +46,9 @@ With less motion switched on in Android, everything fades in 0.2 s instead.
 | Train to Food ✓ | "Start push" splits into the three round icons. |
 | Food to Health ✓ | The bar with Add food sinks into the navigation bar. |
 | Home to any other tab ✓ | The second round button comes out of the You button. |
-| Scrolling down ✓ | The title and the big number become one small piece of glass, top left, and it keeps the words: "Health 7 h 40 asleep", "Health asleep by 23:00", "Today 1947 left", "Train Push". A bare 23:00 says nothing. Home keeps its sentence and its big number. |
-| Opening a page ✓ | The card is the page. Its name and picture travel, the You button turns into X. |
+| Scrolling down ✓ | Food and Train: the sheet slides up over the number and fills the screen, the title stays, and in Food "1947 kcal left" comes under Add food. Health: title and number become one small piece of glass with the words, "Health 7 h 40 asleep". A bare 23:00 says nothing. Home keeps its sentence and its big number. |
+| A card that grows ✓ | It is the same card. Its name and picture travel, everything else comes in around them. |
+| Opening the whole screen ✓ | The card is the page. Its name travels, the You button turns into X. |
 | Opening something small ✓ | It grows out of the icon, and the icon turns into X where it is. |
 | Logging a meal ✓ | The bowl flies up to the others, the card makes room, the number runs down and the bars run up. |
 | Start to the workout ○ | You walk up to the bench, the bar with Start becomes the workout's strip. The look belongs to the workout thread. |
@@ -57,7 +73,7 @@ With less motion switched on in Android, everything fades in 0.2 s instead.
 | Log | Logs it. The number runs down. | Goes once everything is logged | ✓ |
 | Swipe up | Your week, sleep and weight come up | | ✓ |
 | Swipe sideways | Through your day (in the Home Omar said yes to, not on this page) | | ○ |
-| Your week, one day in it | The week, or that day | No plan yet: "New routine" | ✓ |
+| A day in your week | That day | No plan yet: "New routine" | ✓ |
 | Sleep, Weight | Their page, the same one as in Health | "No night from the watch yet" / "Add your weight" | ✓ |
 | The big number | Takes you to Food, the number travels | | ○ |
 
@@ -67,13 +83,13 @@ With less motion switched on in Android, everything fades in 0.2 s instead.
 |---|---|---|---|
 | Start push | Into the workout | No plan today: next training, with Start | ◐ waits for the workout's look |
 | Adjust | Shorter, swap one, leave one out, swap with another day. Just for today. | | ◐ says it, the list does not change yet |
-| An exercise | Its page: today's weight and why, since October, how to do it, swap | First time: how to do it comes first | ✓ |
-| How to do it, Swap | Grow out of their own button | Own exercise: "Add a note" | ◐ only bench press has content |
-| Your week, one day in it | The week, or that day | Rest day says Rest | ✓ |
-| Move it, Rest that day | Pick a day, says what moves with it | | ◐ says it, the week does not change yet |
+| An exercise | The card grows: today's weight and why, since October | First time: how to do it comes first | ✓ |
+| How to do it, Swap | Unfold inside that card | Own exercise: "Add a note" | ◐ only bench press has content |
+| A day in your week | That day | Rest day says Rest | ✓ |
+| Move it, Rest that day | The days unfold under the button, says what moves with it | | ◐ says it, the week does not change yet |
 | Stronger since October | Every lift. One lift opens its exercise page. | "Two trainings and this fills up" | ◐ no way on to the exercise yet |
 | Muscles | Sets for each muscle, last 7 days | Same line | ✓ |
-| Last workouts, one of them | The list, or that workout. Tap a set to fix it. | "Your first workout shows up here" | ◐ fixing a set missing |
+| One of the last workouts | That workout. Tap a set to fix it. | "Your first workout shows up here" | ◐ fixing a set missing |
 | Calendar | Your trainings by day. A day opens that day. | | ◐ a day only says its date |
 
 ## Food
@@ -86,9 +102,9 @@ With less motion switched on in Android, everything fades in 0.2 s instead.
 | Log something else | Add food | | ✓ |
 | Lunch ⌄ | Log it as another meal | | ◐ says it, the card does not change yet |
 | Skip | On to the next meal | | ✓ |
-| Eaten today, one meal | The day, or that meal. Tap a food to change how much. | "Nothing logged yet" and the next meal | ◐ changing how much missing |
+| A meal under Eaten today | That meal. Tap a food to change how much. | "Nothing logged yet" and the next meal | ◐ changing how much missing |
 | Eat it again, Delete | Logs it again, or folds it away | | ◐ says it, nothing changes yet |
-| Water, + | The page, or a glass more at once | | ✓ |
+| Water, + 250 ml | A glass more at once, the water rises in its tile | | ✓ |
 | Last 7 days | Your week against your goal | Days not logged are gaps, never zero | ✓ |
 | Copy this day, Add a note | Pick a day, or write | | ◐ |
 | Calendar | Another day | Days before you started are gray | ◐ a day only says its date |
@@ -97,7 +113,7 @@ With less motion switched on in Android, everything fades in 0.2 s instead.
 
 | Button | What it does | With nothing to show | |
 |---|---|---|---|
-| Sleep, Heart, Steps, Cardio, Weight | Their page, out of the card, in the card's own colour | "Nothing from the watch yet" and Connect | ✓ |
+| Sleep, Heart, Steps, Cardio, Weight | Sleep on the whole screen, the others as a card that grows, in the card's own colour | "Nothing from the watch yet" and Connect | ✓ |
 | Fresh, A bit, Very | Marks it, and says what changes in training | Goes once you have trained | ✓ |
 | Remind me at 22:45 | Sets the reminder, the button says so | | ✓ |
 | Last 7 days | The three weeks side by side | Fewer than three nights: no average | ✓ |
@@ -116,13 +132,15 @@ With less motion switched on in Android, everything fades in 0.2 s instead.
 ## The shared parts (for whoever builds a screen)
 
 - **Top.** Nothing behind it. Round buttons 48, 36 from the top, 14 from the right, 8 apart, each with its own blur. Title 28/600 at 24 from the left. Content dissolves between 98 and 48 px from the top with a mask on the list, never with blur.
-- **Title piece.** 48 high at 14 from the left. One line in ordinary digits: title 17/600, number 17/600, words 15/500. The tall digits go up in one straight path (left edge, height and size together, 1:1 with the finger) and are gone into the glass at 80% of the swipe; the line comes from 74%, so the same number never shows twice. When a finger lets go in the app: Home's spring, response .46 opening and .40 closing, damping 1 (`aven2/home-number-up-2026-12-23/`). Compared on 412 x 892 and 360 x 708 with the same line without glass under the title: there the cards run through the words on the small phone. The thin tall digits were hard to read this small.
+- **Food and Train are one sheet**, as on their own pages: full width, corners 30 at the top, no gaps between floating cards. Swiped up it fills the screen, and its own glass, laid once more over the top 66 to 100 px and the lowest 114 px, is where words dissolve. Health keeps its single widgets.
+- **Title piece (Health).** 48 high at 14 from the left. One line in ordinary digits: title 17/600, number 17/600, words 15/500. The tall digits go up in one straight path (left edge, height and size together, 1:1 with the finger) and are gone into the glass at 80% of the swipe; the line comes from 74%, so the same number never shows twice. When a finger lets go in the app: Home's spring, response .46 opening and .40 closing, damping 1 (`aven2/home-number-up-2026-12-23/`). Compared on 412 x 892 and 360 x 708 with the same line without glass under the title: there the cards run through the words on the small phone. The thin tall digits were hard to read this small.
 - **Health's big number.** In the middle, behind the mountain, its feet 5 px behind the first card. Five cuts of the same digits (`tall-a` to `tall-e`); the widest that stays under 256 px is used, so 7 h 40 and 23:00 are equally tall.
 - **Bottom.** Navigation bar 60 high, 14 from the bottom. Main bar 60 high, 84 from the bottom, so 10 between them. Health and the swiped-up Home have only the navigation bar; there the list fades out in the 10 px above it. Coach 60 round. Blur that grows downwards only in the lowest 70 px.
 - **Between the bars** only the place shows. Lists run on behind both bars and are seen softly through their glass: the list's mask is the two bar shapes plus everything above the main bar's middle.
 - **Glass of bars and round buttons.** Blur 14, saturation 1.5. Day: white .44 to .24, night: light blue .20 to .16; Train day white .52 to .34, Train night neutral .42 to .46. A 1 px light on the rim, strongest top left (.80 day, .42 night), almost gone in the middle.
 - **Cards.** Corners 30, inside 20, 10 between, 14 from the sides. Their glass is a soft copy of the place, moved so it always lines up; no live blur per card. A tint only on a card about one measurement of your body. Train has no tint.
 - **Pages and pop-ups** are one box that changes its x, y, width and height together (spring `open` in, `close` back). What is inside grows with it by width, so no word is ever cut. Old words are gone by 28 %, new ones come between 32 and 82 %.
+- **Landing: nothing may change after the last movement.** What Omar saw as "jumps back to another design" had three causes, all in how it was built, none in the speed. (1) A copy travelled and was swapped for the real thing at the end: now the card itself travels. (2) Place, width and height each stopped at their own moment: now all six stop in the same frame, on whole points of the screen. (3) The worst one, on every tab change to and from Train: the browser drew the whole background again, a little sharper, 2 to 9 frames after everything stood still. Big pictures that move or change size are therefore drawn once on a canvas at the size they rest in, and after that only moved. Test: `late.cjs` and `late2.cjs` keep taking pictures of the resting screen in real time, `jump.cjs` with `jump.py` finds a frame that changes more than the ones before it (all in `aven2/one-app-2026-12-23/tools/`).
 - **Tab change.** Seven travelling boxes at most. What stands on a card rides with that card. A card without a partner comes out of its neighbour, or out of the main bar.
 
 ## What would make the app better, in this order
