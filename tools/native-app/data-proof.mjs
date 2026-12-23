@@ -628,10 +628,10 @@ function thursday() {
     };
     const SLOW = [300, 600, 1200];
     toTabs('Food');
-    const food = SLOW.map((ms) => drag('Mark the day complete', 300, ms));
+    const food = SLOW.map((ms, i) => drag('Mark the day complete', i % 2 ? 200 : -200, ms)); // up, back and up again
     const day = scrollTo(/^(Mark the day complete|Day complete, tap to reopen)$/)?.desc;
     toTabs('Train');
-    const train = SLOW.map((ms, i) => drag('Start', i % 2 ? 200 : -200, ms)); // up, back and up again
+    const train = SLOW.map((ms, i) => drag('Start', i % 2 ? 200 : -200, ms));
     const started = !!pick(nodes(), 'Make the workout small');
     picture('2-scrolled-on-a-button');
     return { ok: day === 'Mark the day complete' && !started && [...food, ...train].every((d) => d === true || d > 60), detail: { food, day, train, started } };

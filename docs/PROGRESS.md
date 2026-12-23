@@ -10,6 +10,9 @@
 - GPT Astra read the change: a held finger that only stopped the page could still throw the workout away, and three rare mix-ups between two alerts. Fixed. Left as it is: with the app's own thread busy for more than 80 ms, a finger stopping a glide can still press.
 - The notifications carry the Train tab's barbell instead of Android's placeholder. The app's own icon still waits for Omar (`docs/INVENTORY.md` item 22).
 - A tap on Finish says to hold it. The bar's clock and "Go" open the next set. "Rest alerts are off" fits on its note.
+- **On GitHub's emulator, 23 Dec 01:20 UTC (`8c1cd7b`, run 51210068392):** start-up 9 of 9, lock screen 17 of 17, the Thursday 28 of 29. Slow swipes from Start scrolled Train and started nothing;
+  "Rest over" is one card, not a folded pair; the tap on Finish gave its hint. The one miss is the new test's own: it pulled Food downwards while Food was already at its top, so the page couldn't move.
+  The test now pulls it up first. Next build for the OnePlus: `8c1cd7b` or later, with `--as-built`.
 - Confirmed on the OnePlus (`103b06a`): the empty tick circle is fixed, 3 of 3. On `3d8f892`, steps 5, 7, 10, 15, 16, 17, 18 (notifications off) and 11 passed. Open: 2, 3, 4, 8, 9, 12, 13, 19, 20 and the ringer half of 18; they need Omar.
 - After midnight Home says the new day while Train and Food keep the old one. **The rule:** before the person's day-start hour every screen stays on the day that isn't over yet
   (`docs/engine/LOGGING.md`). Home is being rebuilt, so its thread makes that change.
