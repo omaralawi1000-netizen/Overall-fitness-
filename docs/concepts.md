@@ -1,5 +1,15 @@
 # Concepts (Checkpoint 2, step 8)
 
+## Set J: three Workout screens by Codex (23 Dec 2026)
+
+Omar's ask, 23 Dec 03:21: "Can you give me some different options? And also have Codex draw some ones." It has to be user friendly, beautiful, "not cluttered and organized", and he is "not sure about the scene thing". Codex worked at high effort from Home and Food, without seeing Claude's workout ideas. **Proposals only: nothing here is approved by Omar.** Pictures and note: `workout-codex-*` in the shared folder.
+
+- **A, Chalk:** chalked hands on top, Home's tall white numbers under them. Striking, but the photo says nothing about the exercise.
+- **B, Stopwatch:** no picture, one glass card per number, and in the break the two become one stopwatch. Easiest to use, looks least like a workout.
+- **C, Muscle focus:** a drawn back with the working muscles in blue, the numbers on a panel. Codex would ship it, and it is Claude's pick too, with B's ring in the break. One figure from the front and one from the back covers every exercise, machines and dead hangs too.
+- **Codex on the scene:** skip it, Home already gives the app its atmosphere.
+- **Rule for every version:** Skip never looks like Log set or sits on the same spot, or a double tap skips the break.
+
 ## Set I: one look for all five screens (23 Dec 2026)
 
 Omar's ask, 23 Dec: ask Antigravity and Codex "what they think could look very good? Show them all the examples you showed me. It also has to be user-friendly, but also look very good." Each worked alone at extra high on Home (with the widgets after a swipe up), Train in clear glass, Food (tiles, list, mix), the floating Health and the workout from eye level. **Proposals only: nothing here is approved by Omar.** Full answers: `look-ideas-codex.txt` and `look-ideas-antigravity.txt` in the shared folder, with each one's own drawing of Train and Health beside them (same names, ending in `-train` and `-health`).
