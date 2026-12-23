@@ -829,6 +829,20 @@ stay standard; only the loud card has our layout.
 - **To try, with his yes:** the switch on, one rest. For friends later: ask Samsung to put Aven on the list.
 - Android 17 has a style of its own for timers and workouts (`MetricStyle`). One tester left it out on Samsung; not used here.
 
+### A rest timer that moves (23 Dec 2026, PROPOSED: a page only, nothing of it in the app)
+Omar, 22:15: "make sure the rest timer has an amazing animation ... in the now bar, the notification. If you can do that." Moving page:
+https://claude.ai/artifact/9MmLiZkL62Uc9zABUnAKjt. Files, pictures, tests: shared folder `aven2/rest-alive-2026-12-23/` (README first). Build none of it before his yes.
+- **What the phone draws can't truly animate.** A Live Update takes [standard styles only](https://developer.android.com/develop/ui/views/notifications/live-update),
+  and Android's own code for the bar in it says "Animation isn't supported by NotificationProgressBar". It moves only when we post the card again. The plan: once a
+  second, only while the screen is on, with `ProgressStyle` and our own small icon rolling to a barbell. To test first: flicker and battery.
+- **The animation is on a screen of our own**, over the lock screen from 3 seconds before zero: the bar hops at 3, 2, 1, lands at zero, and the next set stands on
+  the floor. Needs Android's full-screen permission; not tried on either phone. With the phone in use there is no takeover, only the card with Done.
+- **Done appears at zero, not before**, and Undo takes its place after. The rule from `4070c51` stays: locked, a second Done within 8 s doesn't count unless Skip came between.
+  Covered (in a pocket) or on Do Not Disturb the screen stays dark, as now.
+- **Buzzes:** on the OnePlus everything from 6 to 16 ms feels like the same tap of 40 to 55 ms, so length has to differ clearly (now 15, 85, then 60, 60, 160).
+  The app can set real strengths instead of only lengths.
+- **Same room as the workout:** when he picks a look for the workout, this screen takes its floor and light.
+
 ## The ordinary Thursday on the OnePlus (written 22 Dec 2026, mostly done the same evening)
 **Result, 22 Dec, `3d8f892`:** nothing lost, doubled or moved. Rows 3 (his voice), 5 (the locked phone) and 9 (restart) were not run; they
 come with the lock-screen steps, in one sitting with Omar. Smoothness, sound and buzz were not judged. What looked wrong was in the words

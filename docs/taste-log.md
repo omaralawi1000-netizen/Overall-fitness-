@@ -79,6 +79,11 @@ Reading: a standing yes to polish in the test app or on a new page. Not a yes to
 
 ## Entries
 
+### 23 Dec 2026, 22:15: he wants the rest timer to have "an amazing animation"
+"Can you make sure the rest timer has an amazing animation? I mean, in the now bar, the notification. If you can do that."
+Made: a moving page, not in the app (`docs/native-app.md` "A rest timer that moves"). No verdict yet.
+Kept from earlier noes: no light from a window on the floor (05:46 "I don't know why there's light"), the next set always in sight (21:56), everything pressed low under the thumb (19:00).
+
 ### 23 Dec 2026, 21:53 to 21:59: the big number that slides up onto the widgets: "EW, BRO. THAT DOESN'T LOOK GOOD"
 - 21:53, on the fourth version: "Yes, I think it's fine. If you use the logic. Does it still move up? I'm just asking. Does it still move up if the clock is in the way?" 21:55: "should it still show all the time ... what if the widgets overlap? Does it still become big? Just shifts a little up, or does it become small?"
 - 21:57, on a picture with three cases (mountain, forest, a tall stack with "30 min left, about"): "Ew, bro. That doesn't look good." So the "it's fine" of 21:53 no longer counts as a yes, and none of it went into the app.

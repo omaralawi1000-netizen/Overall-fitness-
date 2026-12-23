@@ -1,5 +1,11 @@
 # Progress
 
+## Session: a rest timer that moves, page only (23 Dec 2026, night; branch `claude/project-thread-37kt78`, on `claude/project-thread-jh9bwa`)
+- Omar asked for an amazing animation in the Now Bar and the notification. The phone draws those itself and they can only move in steps, so the
+  animation is on a screen of our own when the rest ends. What each phone can and can't do: `docs/native-app.md` "A rest timer that moves".
+- An earlier version ran at 60 pictures a second on the OnePlus. The newest has only been tried in a PC browser. Nothing was tried on the S26.
+- No app code. Next: his word on the page, then the floor and light of the workout look he picks, then the app.
+
 ## Session: what the OnePlus found, in one build (23 Dec 2026, afternoon; branch `claude/project-thread-jh9bwa`)
 `d98db5e` ran on the real OnePlus, lock screen and reminders included. Fixed, **not on a phone yet** (retest: `docs/native-app.md`, "The phone test", 2, 9 and 20 to 25):
 - **Two quick taps on Done logged two sets.** The card was redrawn between them, so the second tap was a true press on the new card. After any press the core now ignores Done for a second.
