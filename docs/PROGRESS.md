@@ -1,7 +1,7 @@
 # Progress
 
 ## Session: does Home make sense? (23 Dec 2026, after the merge; branch `claude/project-thread-iod8cl`)
-Omar: "take a look at your work many times, see if it actually makes sense". Every moment, widget and page of 38 made-up days, in both languages. The look is untouched. Changed:
+Omar: "take a look at your work many times, see if it actually makes sense". Every moment, widget and page of 33 made-up days, in both languages. The look is untouched. Changed:
 - **The alarm** says whether it is set, and only what a phone can really do (`docs/native-app.md`, "The alarm is the phone's"). New in Kotlin: `AvenClock.showAlarms`.
 - **Pairs that didn't agree:** the night stood at 23:45 beside "be asleep by 23:00"; "an hour longer" beside "55 min more"; a 20:30 dinner labelled 19:00; "wrestling today at 18:30" at 22:00; the same fact twice on a page.
 - **Things a friend wouldn't say:** a walk at bedtime, "A rest day tomorrow" when today's workout never happened (now "Tomorrow is free for Pull"), a loud Log button in the middle of a practice.
