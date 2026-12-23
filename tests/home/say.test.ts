@@ -73,6 +73,15 @@ describe('training', () => {
     const three = [2, 7, 9].map((d) => practice(d, 18, 30, 90));
     expect([14, 16].map((d) => said([...base, ...three, ...(d === 16 ? [practice(14, 18, 30, 90)] : []), practice(d, 18, 30, 90)], at(d, 20, 30), 'training'))).toContain('That makes four this month.');
   });
+  it('the furthest and the quickest run are told by Train: here the sentence stays plain, without the distance', () => {
+    const run = (d: number, km: number, min: number) => ({ ...practice(d, 17, 30, min), type: 'run', distanceM: km * 1000 }) as unknown as AnyRecord;
+    const after = (...runs: [day: number, km: number, min: number][]) => said([settings(), ...runs.map((r) => run(...r))], at(runs.at(-1)![0], 19), 'training');
+    const plain = 'That’s your run done for today.';
+    expect([after([10, 5, 29], [12, 5, 28], [14, 8, 48]), after([9, 8, 48], [12, 5, 29], [14, 5, 27])]).toEqual([plain, plain]);
+    const usual = [after([10, 8, 46], [14, 5, 29]), after([9, 8, 46], [10, 5, 27], [14, 5, 29]), after([8, 8, 46], [9, 5, 27], [10, 5, 27], [14, 5, 29])];
+    expect(usual).toContain('5 km, and done for today.');
+    expect(after([14, 5, 29])).toBe(plain);   // the first one ever has nothing to beat
+  });
   it('a best also says what it beat, now and then', () => {
     const lift = (n: number) => said([...base, ...Array.from({ length: n }, (_, i) => workout(3 + i, 9, 'Pull', 'r-pull', { 'barbell-row': [60 + i * 2, 8] })).flat()], at(2 + n, 11), 'training');
     expect([3, 4].map(lift)).toEqual(expect.arrayContaining([expect.stringMatching(/^Your best yet, up from 6\d\. Pull took 52 min\.$/), 'That’s your best yet. Pull took 52 min.']));
@@ -85,6 +94,15 @@ describe('the night to come', () => {
     const d = homeDay([...base, ...odd, ...usualFood, ...meals(17, 38, 54, 58)], { now: at(17, 22), tz: TZ, lang: 'en' }), m = d.moments[4];
     expect(m.say[0]).toMatch(/Be asleep by 23:05\.$/);
     expect(m.pill!.b).toMatchObject({ act: 'alarm', h: 6, min: 35 });
+  });
+  it('the evening before training is said in two ways, and both have the time', () => {
+    const daily = plan({ weekly: { 0: 'r-pull', 1: 'r-pull', 2: 'r-pull', 3: 'r-pull', 4: 'r-pull', 5: 'r-pull', 6: 'r-pull' } });
+    for (const lang of ['en', 'da'] as const) {
+      const nights = [15, 16, 17].map((d) => said([settings(), pull, push, daily, ...usualNights].filter((r) => r.at <= at(d, 21)), at(d, 21), 'night', lang));
+      expect(new Set(nights).size).toBe(2);
+      for (const s of nights) expect(s).toMatch(/Pull.*(tomorrow|i morgen)/);
+      for (const s of nights) expect(s).toMatch(/\d\d:\d\d/);
+    }
   });
   it('a night like most is said in more than one way', () => {
     const mornings = [12, 13, 14, 15, 16, 17].map((d) => said([...base, ...usualNights, night(17, [23, 45], [6, 30])].filter((r) => r.at <= at(d, 7)), at(d, 7), 'morning'));

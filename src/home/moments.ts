@@ -14,8 +14,8 @@ import { elapsedMs, openDrafts } from '../engine/workout';
 import { loggedName } from '../food/library';
 import { standout } from '../progress/lifts';
 import { nextUp } from './running';
-import { afterDinner, afterLunch, afterPractice, beforePractice, CLOSE, gaveYou, lunchThenDinner, proteinMet, slotName, turn, usualNight } from './say';
-import { cap, clamp, clockAt, dayName, HOUR, itemName, kilos, lengthOf, low, mean, nextSession, num, onDay, planOn, routineLine, sessionsOf, shortDate, span, weekCount, weekday, type Day, type Session } from './today';
+import { afterDinner, afterLunch, afterPractice, beforePractice, CLOSE, dayNumber, gaveYou, lunchThenDinner, proteinMet, slotName, turn, usualNight } from './say';
+import { cap, clamp, clockAt, dayName, HOUR, inText, itemName, kilos, lengthOf, low, mean, nextSession, num, onDay, planOn, routineLine, sessionsOf, shortDate, span, weekCount, weekday, type Day, type Session } from './today';
 import { slotOf, steadySlots, usualPractice, type Slot } from './usual';
 
 export type MomentKey = 'morning' | 'lunch' | 'training' | 'dinner' | 'night';
@@ -367,7 +367,9 @@ export function moments(d: Day): { list: Moment[]; now: number } {
       const late = k <= 0 && d.real > by;
       const tail = d.real >= 24 ? L('Get what sleep you can.', 'Få den søvn, du kan.') : late ? (first ? L('Sleep now and be fresh for it.', 'Sov nu, så er du frisk.') : L('Time to sleep.', 'Tid til at sove.')) : L(`Be asleep by ${clockAt(by)}.`, `Sov senest kl. ${clockAt(by)}.`);
       const head = missed && k <= 0 ? L(`How was ${missed.text}?`, `Hvordan gik ${missed.text}?`) : what;
-      return { n: span((ring - (late ? d.real : by)) * 60), u: 'min', l: late ? L(`until\n${clockAt(ring)}`, `til\n${clockAt(ring)}`) : L('sleep\nplanned', 'søvn\nplanlagt'), say: [`${head} ${tail}`.trim(), tail], pill, ...withPast(nightsBefore(d, true)) };
+      // it comes every evening, so with training ahead it is said in two ways
+      const fresh = first && head === what && !late && d.real < 24 ? [L(`Asleep by ${clockAt(by)}, fresh for ${inText(d, first)} ${day}.`, `Sover du kl. ${clockAt(by)}, er du frisk til ${inText(d, first)} ${day}.`)] : [];
+      return { n: span((ring - (late ? d.real : by)) * 60), u: 'min', l: late ? L(`until\n${clockAt(ring)}`, `til\n${clockAt(ring)}`) : L('sleep\nplanned', 'søvn\nplanlagt'), say: [turn(dayNumber(d), [...fresh, `${head} ${tail}`.trim()]), `${head} ${tail}`.trim(), tail], pill, ...withPast(nightsBefore(d, true)) };
     }
     const say = [`${missed && k <= 0 ? L(`How was ${missed.text}? `, `Hvordan gik ${missed.text}? `) : ''}${what}`.trim() || L('Good night.', 'Godnat.')];
     if (d.goal && eaten.length) return { n: num(d, had), u: 'g', l: unsure ? L('protein\nat least', 'protein\nmindst') : d.fed || (['lunch', 'dinner'] as const).every((x) => inSlot(x).length) ? L('protein\ntoday', 'protein\ni dag') : L('protein\nlogged today', 'protein\nlogget i dag'), say, pill, ...withPast(proteinBefore(d, {})) };

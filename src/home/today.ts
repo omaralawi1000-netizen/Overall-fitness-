@@ -100,7 +100,7 @@ export const itemName = (d: Day, i: Pick<PlannedItem, 'routine' | 'sport'>) => (
 const YOURS: Partial<Record<ActivityType, [string, string]>> = { run: ['your run', 'din løbetur'], walk: ['your walk', 'din gåtur'], swim: ['your swim', 'din svømmetur'], hike: ['your hike', 'din vandretur'] };
 const sportText = (d: Day, type: ActivityType) => { const own = YOURS[type]; return own ? d.L(...own) : low(sportWord(d, type)); };
 /** A sport is a common noun ("until wrestling"), a routine is a name ("after Pull"). */
-const inText = (d: Day, i: Pick<PlannedItem, 'routine' | 'sport'>) => (i.routine ? itemName(d, i) : sportText(d, i.sport!));
+export const inText = (d: Day, i: Pick<PlannedItem, 'routine' | 'sport'>) => (i.routine ? itemName(d, i) : sportText(d, i.sport!));
 // ── training: what is on today ─────────────────────────────
 
 /** One session of the day, planned or not, with when it is or was. */
