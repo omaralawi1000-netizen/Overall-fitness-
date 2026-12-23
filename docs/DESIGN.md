@@ -227,12 +227,21 @@ made: `aven2/home-widget-sizes-2026-12-23/` (README first). Nothing of this goes
 **Resizing by hand (PROPOSED 23 Dec, a moving page, not in the app).** His ask, 17:25 and 17:26: "to be resizable when I want", "so I
 can customize it myself with insane animation still ... it still needs to expand in a very good way in every size." Page:
 https://claude.ai/artifact/R7cHL8MCZFsHKwGTj96YEB, code and tests: `aven2/home-widgets-resize-2026-12-23/`.
-- Hold to lift, pull the white corner to resize, drag to move, hold over another to stack, minus to remove, "Add a widget" to
+- Hold to lift, pull the short white line to resize, drag to move, hold over another to stack, minus to remove, "Add a widget" to
   add. Tap opens the full page from every size and from inside a stack.
 - **Things travel, they don't swap.** Drawing, value and title move to their new place. Small words never cross the card: they go
   out in the old place and come in at the new one. A size only changes when there is room; the others step down and get it back.
 - **Nobody lies under the one he pulls.** It pushes its neighbour narrow, that one slips up through what is left and opens again
   above. One with no way round fades out first, then comes in at its new place. Pull back and everything stands where it stood.
+- **The mark is the same line in every size, never at the screen's edge.** Round the outer corner on small and square; on wide and
+  big it slides 58 px in along the rim, because a pull from the edge is Android's Back. The nearest mark to the finger wins. In the
+  app, `setSystemGestureExclusionRects` (Android 10 and up) can protect the marks as well, only while editing.
+- **A size stands where its corner is.** Pull to where a square ends and it becomes a square, also when the widget gets lower on
+  the way.
+- **What lies over a widget covers it with a clean edge**, the held one and the add panel alike; the words under it don't fade away
+  or shine through. Move a clipping box, never a clip path: that painted 5 to 7 ms in every picture, this 0.2 to 0.6.
+- **A neighbour is gone before it is a thin strip**, and words never touch their drawing, also on small phones: the least important
+  word goes first.
 - **Same widget, same page.** Sleep shows Health's page and Health's seven nights, on Home's sheet with the Coach's sentence above.
 - **On the way up the glass uncovers them row by row.** Nothing bunches up or shows outside the glass.
 - **The big number keeps its size** and only gets shorter, drawn and not squashed, when a tall stack needs the room (down to 93 px).
