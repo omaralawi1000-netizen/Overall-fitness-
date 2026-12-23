@@ -80,6 +80,7 @@ On the flat clear glass (05:47 and 05:49): "I can't really see the blur, and you
 - Not a yes to the look. Two things to fix: the blur has to be clearly visible behind the widgets, and the soft colour by each icon has to come back.
 - Lesson: Claude took the gradients away with the glow. Omar had said at 01:44 "I like the gradient. It's not bad. It's just you made the borders like this." Check the log before removing something he has said he likes.
 - Likely cause of the weak blur: the glass is lifted to 0.79 or more in lightness, so almost nothing behind it shows.
+- A new thread, "Get the health look right", takes over. Handover, with how to render the page: `aven2/health-now-first-2026-12-22/README.md`.
 
 ### 23 Dec 2026: Health, 05:34: "LOOKS AWFUL", THE THICK FLOATING GLASS IS OUT
 On the four pictures of 05:27: "You can see it yourself. It doesn't really look that good. Maybe because I said to make it like 3D. You didn't make it very good. Looks awful."
