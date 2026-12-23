@@ -147,7 +147,8 @@ function likeLastTime(name: string, amount: number, unit: FoodUnit, records: Any
   const same = name.trim().toLowerCase();
   const past = records.filter((r): r is FoodLog => r.kind === 'food' && !r.deleted && r.name.trim().toLowerCase() === same && r.nutrients.kcal !== undefined && r.nutrients.protein !== undefined);
   const sizeOf = (f: FoodLog) => (f.portion.unit === unit && !f.portion.recipeYield ? f.portion.amount : unit === 'g' ? f.grams : unit === 'ml' ? f.ml : undefined);
-  const last = past.filter((f) => (sizeOf(f) ?? 0) > 0).sort((a, b) => b.at - a.at)[0];
+  // the biggest of the last few: a splash of milk is rounded too hard to say what a glass holds
+  const last = past.filter((f) => (sizeOf(f) ?? 0) > 0).sort((a, b) => b.at - a.at).slice(0, 5).sort((a, b) => sizeOf(b)! - sizeOf(a)!)[0];
   if (!last) return;
   const k = amount / sizeOf(last)!, r1 = (n: number) => Math.round(n * 10) / 10;
   return { foodRef: last.foodRef, brand: last.brand, state: last.state, dataSource: last.dataSource, estimated: last.estimated,

@@ -14,6 +14,7 @@ import type { ModelReply } from './coach';
 import { sentencesOf } from './language';
 import { overBudget, type WeekBudget } from './week';
 import { parseFood } from '../engine/parse/food';
+import { NUMBER_WORDS } from '../engine/parse/words';
 
 export type SlipId = 'only-repeats' | 'ignores-message' | 'sends-away' | 'quotes-withheld' | 'copies-example' | 'over-day-limit' | 'invented-number';
 export interface Slip { id: SlipId; reason: string }
@@ -318,6 +319,9 @@ function specifiedPiece(text: string, a: Extract<ModelReply['actions'][number], 
     || new RegExp(`(?:den|det|min|mit)\\s+${noun}\\s*,?\\s*(?:som )?jeg (?:lige )?spiste(?![\\p{L}])`, 'iu').test(text);
 }
 
+/** a number anywhere in his words but the time: "my girlfriend made pancakes, I had 4", "um two hundred grams of uh cottage cheese" */
+const saysNumber = (text: string) => text.toLowerCase().replace(/(?:\bat|\bkl\.?|\baround|\bomkring)\s*\d+(?:[:.]\d\d)?|\d+(?:[:.]\d\d)?\s*(?:am|pm)\b/gu, ' ').split(/[^\p{L}\d]+/u)
+  .some((w) => /\d/u.test(w) || (NUMBER_WORDS[w] !== undefined && !['one', 'en', 'et', 'én', 'to', 'fire'].includes(w)));
 /** "i ate for boiled eggs": dictation writes the number as the word it sounds like */
 const SOUNDS: Record<number, string> = { 1: 'won', 2: 'to|too', 4: 'for|fore', 8: 'ate' };
 const soundsLike = (amount: number, food: string, text: string) => !!SOUNDS[amount] && new RegExp(`(?<!\\p{L})(?:${SOUNDS[amount]}) ${esc(food.split(' ')[0])}`, 'iu').test(text);
@@ -340,7 +344,7 @@ export function askAmountFirst(reply: ModelReply, personText: string, justAsked:
   // only where the guess could be far off and nothing else says how much: a coffee, "2 chicken thighs and some rice" or a
   // food he always has the same amount of is logged as an estimate (23 Dec, Omar: "it uses logic. Instead of just being dumb")
   const known = (food: string) => usual.some((u) => u.toLowerCase() === food.trim().toLowerCase());
-  const unsure = (a: ModelReply['actions'][number]) => isGuess(a) && a.name === 'log_food' && all.length === 1 && a.kcal >= 150 && !known(a.food) && !numbersIn(personText).includes(a.kcal) && !soundsLike(a.amount, a.food, personText) && !givesAmount(personText, a.food, all.length === 1) && !specifiedPiece(personText, a);
+  const unsure = (a: ModelReply['actions'][number]) => isGuess(a) && a.name === 'log_food' && all.length === 1 && a.kcal >= 150 && !known(a.food) && !saysNumber(personText) && !soundsLike(a.amount, a.food, personText) && !givesAmount(personText, a.food, all.length === 1) && !specifiedPiece(personText, a);
   const foods = reply.actions.flatMap((a) => (unsure(a) && a.name === 'log_food' ? [a.food] : []));
   if (!foods.length) return { reply, asked: false };
   const names = foods.map((f) => f.replace(/,?\s*(?:for |til )?(?:breakfast|lunch|dinner|snack|morgenmad|frokost|aftensmad)$/iu, ''));

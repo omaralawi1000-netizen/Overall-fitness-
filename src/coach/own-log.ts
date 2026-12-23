@@ -34,9 +34,9 @@ const PARTS: [BodyPart, RegExp][] = [
 export const bodyPart = (what: string): BodyPart | undefined => PARTS.find(([, re]) => re.test(what))?.[0];
 
 /** The sport as the log knows it: a type of its own, else by the name he gave it. */
-export function sportOf(what: string, lang: 'en' | 'da'): { type: ActivityType; title?: string; distance?: { value: number; unit: 'km' | 'mi' }; rounds?: number } {
+export function sportOf(what: string, lang: 'en' | 'da'): { type: ActivityType; title?: string; distance?: { value: number; unit: 'km' | 'mi' }; rounds?: number; intensity?: 1 | 2 | 3 } {
   const read = readSport(`did ${what} for 10 minutes`, lang);
-  if (read) return { type: read.type, ...(read.name ? { title: read.name } : {}), ...(read.distance ? { distance: read.distance } : {}), ...(read.rounds ? { rounds: read.rounds } : {}) };
+  if (read) return { type: read.type, ...(read.name ? { title: read.name } : {}), ...(read.distance ? { distance: read.distance } : {}), ...(read.rounds ? { rounds: read.rounds } : {}), ...(read.intensity ? { intensity: read.intensity } : {}) };
   const title = what.trim().slice(0, 40);
   return { type: 'other', title: title[0].toUpperCase() + title.slice(1) };
 }
@@ -49,24 +49,31 @@ function exerciseFor(records: AnyRecord[], said: string, open: Session | undefin
   const pool: CatalogExercise[] = [...CATALOG, ...(own as unknown as CatalogExercise[])];
   const within = (ids: Set<string>) => matchExercises(said, pool.filter((x) => ids.has(x.id)))[0];
   const here = open && within(new Set(setsOf(records, open.id).map((g) => g.slot.exerciseId)));
-  if (here && here.score >= 0.4) return here.exercise.id;
+  const any = matchExercises(said, pool)[0];
+  // incline bench is not the flat bench that is open
+  if (here && here.score >= 0.4 && !(any && any.score >= 0.95 && any.score > here.score)) return here.exercise.id;
   const his = within(new Set(records.flatMap((r) => (r.deleted ? [] : r.kind === 'routine' ? (r as Routine).items.map((i) => i.exerciseId) : r.kind === 'slot' ? [r.exerciseId] : []))));
   if (his && his.score >= SURE) return his.exercise.id;
-  const any = matchExercises(said, pool)[0];
   return any && any.score >= SURE ? any.exercise.id : his && his.score >= 0.4 ? his.exercise.id : undefined;
 }
 
 /** The exercise he is on in the open workout: the one with the last ticked set while it has sets left, else the first with any left. */
 export function currentSlot(records: AnyRecord[], sessionId: string) {
   const groups = setsOf(records, sessionId).map((g) => ({ ...g, left: g.sets.filter((s) => !s.done && !s.skipped && !s.trimmed) }));
-  const last = groups.reduce<(typeof groups)[number] | undefined>((a, g) => (Math.max(0, ...g.sets.map((s) => s.done?.at ?? 0)) > Math.max(0, ...(a?.sets.map((s) => s.done?.at ?? 0) ?? [0])) ? g : a), undefined);
+  const at = (g?: (typeof groups)[number]) => Math.max(0, ...(g?.sets.map((s) => s.done?.at ?? 0) ?? []));
+  // two lifts told in one message carry the same time: the later one is where he is
+  const last = groups.reduce<(typeof groups)[number] | undefined>((a, g) => (at(g) && at(g) >= at(a) ? g : a), undefined);
   return last?.left.length ? last : groups.find((g) => g.left.length) ?? last;
 }
 
+const finishedOn = (records: AnyRecord[], day: string, dayStart: number) =>
+  records.filter((r): r is Session => r.kind === 'session' && !r.deleted && r.state === 'finished' && sessionDay(r, dayStart) === day).sort((a, b) => b.at - a.at)[0];
+
 /** "bench warm-up": the numbers are a warm-up set, not the first working one */
+const CORRECTION = /[\s,(]*(?<![\p{L}])(?:correction|rettelse)(?![\p{L}])\)?/iu;
 const WARMUP = /[\s,(]*(?<![\p{L}])(?:warm(?:ed|ing)?[\s-]?ups?|opvarmning\p{L}*)(?![\p{L}])\)?/iu;
 function sets(c: LogCtx, p: Extract<OwnLog, { name: 'log_sets' }>, today: string, dayStart: number): Made {
-  const type = WARMUP.test(p.exercise) ? 'warmup' as const : 'working' as const, said = p.exercise.replace(WARMUP, '').trim();
+  const type = WARMUP.test(p.exercise) ? 'warmup' as const : 'working' as const, fix = CORRECTION.test(p.exercise), said = p.exercise.replace(WARMUP, '').replace(CORRECTION, '').trim();
   const lang = c.lang ?? 'en', da = lang === 'da';
   const open = p.day === today ? currentWorkouts(c.records, c.now).find((s) => s.state === 'active' || s.state === 'paused') : undefined;
   const id = said ? exerciseFor(c.records, said, open) : open && currentSlot(c.records, open.id)?.slot.exerciseId;
@@ -74,6 +81,12 @@ function sets(c: LogCtx, p: Extract<OwnLog, { name: 'log_sets' }>, today: string
   const info = exerciseInfo(id, c.records);
   const one = { type, ...(p.kg > 0 ? { kg: p.kg, unit: 'kg' as const } : {}), reps: p.reps };
   const label = `${exerciseName(info, lang)}, ${type === 'warmup' ? (da ? 'opvarmning ' : 'warm-up ') : ''}${p.sets > 1 ? `${p.sets} ${da ? 'sæt' : 'sets'} · ` : ''}${p.kg > 0 ? `${fmtNum(p.kg, lang, 2)} kg × ` : ''}${p.reps}${p.kg > 0 ? '' : ' reps'}`;
+  if (fix) {
+    const session = open ?? finishedOn(c.records, p.day, dayStart);
+    const done = session ? setsOf(c.records, session.id).filter((g) => g.slot.exerciseId === id).flatMap((g) => g.sets).filter((s) => s.done).sort((a, b) => a.done!.at - b.done!.at || a.order - b.order).slice(-p.sets) : [];
+    if (!done.length) return { why: 'no such set' };
+    return { label: `${da ? 'rettede' : 'corrected'} ${label}${dayPart(p.day, today, da)}`, ops: [...done.map((s): Op => ({ op: 'update', id: s.id, ifRev: s.rev, set: { done: { ...s.done!, ...(p.kg > 0 ? { kg: p.kg } : {}), reps: p.reps } } })), { op: 'update', id: session!.id, ifRev: session!.rev, set: {} }] };
+  }
   if (open) {
     const group = setsOf(c.records, open.id).filter((g) => g.slot.exerciseId === id).sort((a, b) => Number(b.sets.some((s) => !s.done)) - Number(a.sets.some((s) => !s.done)))[0];
     const done = { ...(p.kg > 0 ? { kg: p.kg } : {}), reps: p.reps, at: c.now };
@@ -87,7 +100,7 @@ function sets(c: LogCtx, p: Extract<OwnLog, { name: 'log_sets' }>, today: string
     return { label, ops: [...ops, { op: 'update', id: open.id, ifRev: open.rev, set: {} }] };
   }
   const rows = Array.from({ length: p.sets }, () => one);
-  const session = c.records.filter((r): r is Session => r.kind === 'session' && !r.deleted && r.state === 'finished' && sessionDay(r, dayStart) === p.day).sort((a, b) => b.at - a.at)[0];
+  const session = finishedOn(c.records, p.day, dayStart);
   const slot = session && setsOf(c.records, session.id).find((g) => g.slot.exerciseId === id)?.slot;
   if (session && slot) {
     // "80 for 8, then 85 for 6": the same exercise carries on instead of standing there twice
@@ -102,7 +115,7 @@ function sets(c: LogCtx, p: Extract<OwnLog, { name: 'log_sets' }>, today: string
     return { label: label + dayPart(p.day, today, da), ops };
   }
   const plan = dayPlan(c.records, p.day, today).items.find((i) => i.key === 'main')?.routine;
-  const routine = plan?.items.some((i) => i.exerciseId === id) ? plan : c.records.find((r): r is Routine => r.kind === 'routine' && !r.deleted && !r.oneOff && r.items.some((i) => i.exerciseId === id));
+  const routine = plan?.items.some((i) => i.exerciseId === id) ? plan : undefined;
   const made = session ? addExerciseTo(c, session.id, { exerciseId: id, sets: rows })
     : logWorkout(c, { ...(routine ? { routineId: routine.id } : {}), ...(p.day === today ? {} : { when: { day: p.day } }), exercises: [{ exerciseId: id, sets: rows }] });
   return made.ok ? { label: label + dayPart(p.day, today, da), ops: made.action.ops! } : { why: `the sets could not be placed (${made.why})` };

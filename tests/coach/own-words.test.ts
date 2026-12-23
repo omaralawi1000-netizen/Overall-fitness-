@@ -27,10 +27,10 @@ const meal = (id: string, name: string, on: string, grams: number, kcal: number,
 
 describe('telling, asking and wondering', () => {
   it.each([
-    'I ate 5 rice cakes', "3 eggs, is that enough?", 'What I had was a burger', 'please log my run', 'slept like 6 hours',
+    'I ate 5 rice cakes', "3 eggs, is that enough?", 'What I had was a burger', 'please log my run', 'slept like 6 hours', "how's my protein, I just had 3 eggs",
   ])('%s tells something', (x) => expect(tells('log_food', x)).toBe(true));
   it.each([
-    'Should I eat 5 rice cakes?', 'what if I had a burger', 'What happened to my lunch entry?', "don't log the burger", 'er 3 æg nok?', 'Did I already log the 500 ml of water, or is it missing?', 'Skal jeg drikke 0,5 liter vand?',
+    'Should I eat 5 rice cakes?', 'what if I had a burger', 'What happened to my lunch entry?', "don't log the burger", 'er 3 æg nok?', 'Did I already log the 500 ml of water, or is it missing?', 'Skal jeg drikke 0,5 liter vand?', 'Would two eggs, a banana and skyr be enough before training?',
   ])('%s does not', (x) => expect(tells('log_food', x)).toBe(false));
 });
 
@@ -178,5 +178,39 @@ describe('what he did is written down', () => {
     await tell('set my water goal to 3 liters', { how: 'do', name: 'set_target', key: 'waterMl', value: 3000 });
     await tell('hmm 2500', { how: 'do', name: 'set_target', key: 'waterMl', value: 2500 });
     expect(e.all('settings')[0].targets.waterMl).toBe(2500);
+  });
+
+  it('"one fewer" takes one away; the meal in a question is not the meal he ate', async () => {
+    const { e, tell } = await chat([{ ...meal('egg', 'eggs', day, 200, 300), portion: { amount: 4, unit: 'piece' } } as NewRecord]);
+    await tell('actually, one fewer egg than that', { how: 'do', name: 'fix_food', foodId: 'egg', amount: 1 });
+    expect(e.get<'food'>('egg')!.portion.amount).toBe(3);
+    await tell('Just ate 200 g rice. What should I have for dinner?', eat('rice', 200));
+    expect(e.all('food').find((x) => x.name === 'rice')!.meal).toBe('lunch');
+  });
+
+  it('a corrected set changes, no set is added', async () => {
+    const { e, tell } = await chat();
+    await tell('did 2 sets of 8 bench at 60', { how: 'do', name: 'log_sets', exercise: 'bench press', sets: 2, reps: 8, kg: 60, day });
+    await tell('no, the last one was 9 reps', { how: 'do', name: 'log_sets', exercise: 'bench press correction', sets: 1, reps: 9, kg: 60, day });
+    expect(e.all('set').sort((a, b) => a.order - b.order).map((s) => s.done?.reps)).toEqual([8, 9]);
+  });
+
+  it('incline bench is not the flat bench that is open, and an id of the wrong kind breaks nothing', async () => {
+    const { e, c, tell } = await chat([{ id: 'w', kind: 'water', day, ml: 500 } as unknown as NewRecord]);
+    const open = startSession({ id: 's', now: c.now(), day, name: 'Push', slots: [{ exerciseId: 'bench-press', restSec: 90, sets: [{ planned: { kg: 80, reps: 8 } }] }] });
+    await e.commit({ type: 'start', label: 'Start', ops: open.ops });
+    await tell('added incline bench press, 50 for 8', { how: 'do', name: 'log_sets', exercise: 'incline bench press', sets: 1, reps: 8, kg: 50, day });
+    expect(e.all('slot').map((x) => x.exerciseId)).toContainEqual(expect.stringContaining('incline'));
+    const shown = await tell('the water was 750 ml and I slept 7 hours', { how: 'do', name: 'fix_food', foodId: 'w', amount: 750 }, { how: 'do', name: 'log_sleep', minutes: 420, day });
+    expect(shown.did.map((d) => d.name)).toEqual(['log_sleep']);
+  });
+
+  it('an amount anywhere in his words is never asked for again, and "I didn\'t eat it" takes the food away', async () => {
+    const { e, tell } = await chat();
+    for (const [text, name, n, unit] of [['my girlfriend made pancakes, I had 4', 'Pancakes', 4, 'piece'], ['um so I ate like um two hundred grams of uh cottage cheese and yeah', 'Cottage cheese', 200, 'g'], ['ate a burger that was 300 grams', 'Burger', 300, 'g']] as const)
+      expect((await tell(text, eat(name, n, { unit, kcal: 400 }))).did, text).toHaveLength(1);
+    const burger = e.all('food').find((x) => x.name === 'Burger')!;
+    expect((await tell("never mind, I didn't eat it", { how: 'do', name: 'delete_entry', entryId: burger.id })).did).toHaveLength(1);
+    expect(e.all('food').map((x) => x.name)).not.toContain('Burger');
   });
 });

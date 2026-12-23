@@ -308,9 +308,14 @@ export function fixScope(p: Proposal, last: Entry[], words: string, records: Any
 
 /** a share or a sum instead of an amount: "only half of it", "double that", "one less" */
 const RELATIVE = new RegExp(String.raw`(?<![\p{L}\p{N}])(?:half|halv\p{L}*|double|dobbelt\p{L}*|twice|triple|third|quarter|kvart|tredjedel|less|fewer|mindre|færre|more|mere|flere|another|extra|ekstra|rest|resten|left|all of|hele)${E}`, 'iu');
-/** "half" sent as 0.5 is the share of what stands there, not half a gram */
-export const shareOf = (now: number, amount: number, words: string): number =>
-  now >= 2 && amount === 0.5 && /(?<![\p{L}])hal[fv]/iu.test(words) && !/(?<![\d.,])0[.,]5(?!\d)/u.test(words) ? now / 2 : amount;
+/** "half" sent as 0.5 is the share of what stands there, not half a gram; "one fewer" sent as 1 is one less than there was */
+const BY = /(\d+(?:[.,]\d+)?|one|en|et|two|to|three|tre)\s*(?:g|gram\p{L}*|ml)?\s+(?:\p{L}+\s+)?(less|fewer|mindre|færre|more|extra|mere|flere|ekstra)(?!\p{L})/iu;
+export function shareOf(now: number, amount: number, words: string): number {
+  // "one fewer", "50 g more": the number is the step, not what is left
+  const by = BY.exec(words), step = by && (Number(by[1].replace(',', '.')) || NUMBER_WORDS[by[1].toLowerCase()] || 1);
+  if (by && step === amount) return /less|fewer|mindre|færre/iu.test(by[2]) ? (now > step ? now - step : amount) : now + step;
+  return now >= 2 && amount === 0.5 && /(?<![\p{L}])hal[fv]/iu.test(words) && !/(?<![\d.,])0[.,]5(?!\d)/u.test(words) ? now / 2 : amount;
+}
 /**
  * The model says which entry he means and what it should be ("the eggs were 4", "I only ate half the oatmeal"). It runs at
  * once when he told it, the amount can be traced to his words, and no other entry fits them as well.
