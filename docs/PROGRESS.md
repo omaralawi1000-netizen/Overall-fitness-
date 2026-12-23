@@ -1,11 +1,11 @@
 # Progress
 
-## Session: the number stands behind something in every place (23 Dec 2026, 22:45 to 23:25; branch `claude/project-thread-iod8cl`)
+## Session: the number stands behind something in every place (23 Dec 2026, 22:45 to 23:45; branch `claude/project-thread-iod8cl`)
 His words are in `docs/taste-log.md` (22:37). **Pictures only: nothing of this is in the app, nothing moves yet, no answer from Omar yet.**
 - **The rule in the pictures:** one size, the one he loved. Its foot always stands behind land. Where no land is high enough (bridge, city, cliffs, island) a bank of real clouds over the horizon stands in front of it.
-- **It stays where it is:** the widgets come up under it. Only the forest's number rises, between the trunks, and its foot fades into the mist.
+- **It stays where it is:** the widgets come up under it. Only the forest's number rises, between the trunks, and ground fog comes up with it and stands in front of its foot. Over the clouds the number stands behind the dark peaks.
 - **Small screens:** the widgets get lower, the number doesn't move. A low tile has its drawing small in the corner. Looked at all 13 places on 360 x 708 by day and in the evening and on 412 x 892 at sunset.
-- Tried and dropped: one common height in every place. It lifted the number off its land in four places.
+- Tried and dropped: one common height in every place (it lifted the number off its land in four places), and a foot that fades out in the forest's air (nothing stood in front of it).
 - Pictures, page and tools: shared folder `aven2/home-number-up-2026-12-23/` (README, `page-behind/`).
 - **Next, only after his yes:** a moving page on a new link, the OnePlus, then `src/native/home/page/` and `docs/DESIGN.md` 0.4 and 0.13, and the widgets thread gets the rule for tall stacks.
 
