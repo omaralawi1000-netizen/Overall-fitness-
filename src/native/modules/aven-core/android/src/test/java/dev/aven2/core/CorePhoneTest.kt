@@ -265,6 +265,7 @@ class CorePhoneTest {
     tap(shown()!!, "Done"); alarm()
     val n = alert()!!
     assertEquals("Rest over", title(n)); assertEquals("Bench press · Set 1 · 80 kg × 8", text(n)); assertEquals(listOf("Done"), labels(n))
+    assertNotNull("folded, it has a Done of its own in sight", n.contentView); assertNotNull(n.bigContentView); assertNotNull(n.headsUpContentView)
     assertEquals("gone when the screen stops saying Go", Core.OVER_MS, n.timeoutAfter)
     val channel = notifications.getNotificationChannel(n.channelId)
     assertEquals(AudioAttributes.USAGE_ALARM, channel.audioAttributes.usage); assertTrue(channel.shouldVibrate())

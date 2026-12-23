@@ -661,7 +661,7 @@ function thursday() {
     picture('3-workout');
     return { ok: n?.[0] === 2 && n?.[1] === 9, detail: { sets: n } };
   });
-  step('with the phone locked, the rest shows on the lock screen, Done there logs a set, the next rest\'s end is told, and the workout is where he left it', () => {
+  step('with the phone locked, the rest shows on the lock screen, Done there logs a set, the next rest\'s end is told with Done in sight, and the workout is where he left it', () => {
     logSet();
     sh('input keyevent KEYCODE_SLEEP');
     sleep(1000);
@@ -677,7 +677,6 @@ function thursday() {
     const press = (t) => { let all = []; try { all = nodes(); } catch { return false; } const b = all.find((x) => t.test(x.text) || t.test(x.desc)); if (b) { sh(`input tap ${b.x} ${b.y}`); sleep(1500); } return !!b; };
     let done = press(/^done$/i);
     for (let i = 0; i < 4 && !done && press(/^expand$/i); i++) done = press(/^done$/i);
-    still(0);
     picture('3-lock-screen-done');
     sh('input keyevent KEYCODE_SLEEP');
     const notes = () => sh('dumpsys notification --noredact').split('\n').filter((x) => x.includes('NotificationRecord(') && x.includes(`pkg=${PKG} `));
@@ -689,11 +688,15 @@ function thursday() {
     sh('input keyevent KEYCODE_WAKEUP');
     sleep(1500);
     picture('3-locked');
+    const doneThere = press(/^done$/i); // the alert's own, in sight without unfolding it
+    const lockedToo = /isKeyguardShowing=true|mDreamingLockscreen=true/.test(sh('dumpsys window'));
+    still(0);
+    picture('3-locked-done');
     sh('wm dismiss-keyguard');
     sleep(1500);
     openApp();
     const n = count();
-    return { ok: told && locked && shown && done && !folded.length && n?.[0] === 4, detail: { shown, done, told, folded, locked, sets: n, ...(shown && done ? {} : { lockScreen: seen.slice(0, 20) }) } };
+    return { ok: told && locked && shown && done && !folded.length && doneThere && lockedToo && n?.[0] === 5, detail: { shown, done, told, folded, locked, doneOnTheFoldedAlert: doneThere, stillLocked: lockedToo, sets: n, ...(shown && done ? {} : { lockScreen: seen.slice(0, 20) }) } };
   });
 
   // 4. a newer version over the top, in the middle of the workout
@@ -707,7 +710,7 @@ function thursday() {
     if (back) { sh(`input tap ${back.x} ${back.y}`); sleep(2000); }
     const n = count();
     picture('4-after-the-update');
-    return { ok: /Success/.test(up) && Number(after) > Number(before) && n?.[0] === 4, detail: { version: [before, after], sets: n } };
+    return { ok: /Success/.test(up) && Number(after) > Number(before) && n?.[0] === 5, detail: { version: [before, after], sets: n } };
   });
   step('the rest of the workout is logged and finished', () => {
     for (let i = 0; i < 12 && find(/^(Log set|Every set is done)$/, 60)?.desc === 'Log set'; i++) logSet();

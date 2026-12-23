@@ -11,13 +11,15 @@ import android.media.AudioAttributes
 import android.media.RingtoneManager
 import android.net.Uri
 import android.os.Build
+import android.view.View
+import android.widget.RemoteViews
 import org.json.JSONObject
 
 /**
  * What the core shows: the open workout's notification (lock screen, and a Live Update where Android promotes it) and the
  * rest-over alert. Drawn from the core's saved state only (MASTER-PLAN.md 2.2), never from the app's screens.
  *
- * Android's plain style on purpose: how they look is Omar's to choose.
+ * Android's plain style on purpose: how they look is Omar's to choose. One exception: the folded alert has its Done in sight.
  */
 object Surfaces {
   const val WORKOUT = 1
@@ -129,6 +131,14 @@ object Surfaces {
     return b.build()
   }
 
+  /** The next set in our own layout, with Done beside it or without (where Android draws the notification's buttons itself). */
+  private fun next(context: Context, state: JSONObject, set: JSONObject, done: Notification.Action?) = RemoteViews(context.packageName, R.layout.aven_next).apply {
+    setTextViewText(R.id.aven_next_title, set.getString("exercise"))
+    setTextViewText(R.id.aven_next_text, Words.set(state, set))
+    if (done == null) setViewVisibility(R.id.aven_next_done, View.GONE)
+    else { setTextViewText(R.id.aven_next_done, done.title); setOnClickPendingIntent(R.id.aven_next_done, done.actionIntent) }
+  }
+
   /** The rest is over: the next set, counting up how far over, for as long as the workout screen counts it (RestBar.tsx). */
   fun alert(context: Context, state: JSONObject): Notification {
     channels(context)
@@ -140,9 +150,15 @@ object Surfaces {
       .setAutoCancel(true)
       .setDeleteIntent(PendingIntent.getBroadcast(context, 0, Intent(context, CoreReceiver::class.java).setAction(CoreReceiver.ALERT_GONE)
         .setData(Uri.parse("aven-core://alert/" + Uri.encode(rest.getString("ticket")))).putExtra("ticket", rest.getString("ticket")), PendingIntent.FLAG_IMMUTABLE))
-      .setWhen(Rules.num(rest.get("endsAtWall"))!!.toLong()).setShowWhen(true).setUsesChronometer(true)
+      .setWhen(Rules.num(rest.get("endsAtWall"))!!.toLong()).setShowWhen(true).setUsesChronometer(!still)
       .setTimeoutAfter((Rules.num(rest.get("endsAtMono"))!!.toLong() + Core.OVER_MS - Core.mono()).coerceAtLeast(1))
-    Rules.nextSet(Rules.setsOf(state))?.let { b.addAction(done(context, state, it)) }
+    Rules.nextSet(Rules.setsOf(state))?.let {
+      val done = done(context, state, it)
+      // folded, as a locked phone shows it, Android hides the buttons: Done stands beside the set there, one press and no
+      // unfolding (OnePlus, 23 Dec). Unfolded and as a pop-up the button below is enough. A watch reads the plain words above.
+      b.addAction(done).setSubText(Words.of(Words.lang(state), "restOver")).setStyle(Notification.DecoratedCustomViewStyle())
+        .setCustomContentView(next(context, state, it, done)).setCustomBigContentView(next(context, state, it, null)).setCustomHeadsUpContentView(next(context, state, it, null))
+    }
     return b.build()
   }
 
