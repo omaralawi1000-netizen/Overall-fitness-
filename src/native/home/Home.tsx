@@ -24,8 +24,8 @@ import { PILL, Spoken, type Pressed } from './Spoken';
 
 /** After something of the app has moved off it, the page holds still this long, so that movement gets the whole phone. */
 const HOLD_MS = 600;
-/** A page that has not lit its place after this long in sight is not going to. */
-const LIT_MS = 10_000;
+/** A page that has not lit its place after this long in sight is not going to. (Until then it stands on a still of it, with its words and buttons.) */
+const LIT_MS = 25_000;
 /** when to look, after Set, whether the phone has the alarm */
 const ALARM_LOOKS = [400, 700, 1000, 1800];
 

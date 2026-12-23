@@ -20,7 +20,8 @@ const HOME = (() => {
   const sm = (a, b, x) => { const t = clamp((x - a) / (b - a)); return t * t * (3 - 2 * t); };
 
   // ---------- springs: every moving thing is one, so it can be caught and turned round at any moment ----------
-  const springs = [];
+  // one that doesn't bounce aims a hair past its end and stops as it gets there: it arrives, instead of creeping over the last bit of a pixel
+  const springs = [], HAIR = 0.0018;
   function spring(v, resp = 0.38, damp = 1) {
     const s = { v, t: v, vel: 0, resp, damp, still: true,
       to(t, r) { if (r) s.resp = r; s.t = t; s.still = false; return s; },
@@ -28,7 +29,11 @@ const HOME = (() => {
       step(dt) {
         if (s.still) return;
         const w = 2 * Math.PI / s.resp, n = Math.max(1, Math.ceil(dt / 0.004)), h = dt / n;
-        for (let i = 0; i < n; i++) { s.vel += (-w * w * (s.v - s.t) - 2 * s.damp * w * s.vel) * h; if (s.cap) s.vel = clamp(s.vel, -s.cap, s.cap); s.v += s.vel * h; }
+        for (let i = 0; i < n; i++) {
+          const over = s.damp < 1 ? 0 : Math.sign(s.t - s.v) * HAIR;
+          s.vel += (-w * w * (s.v - s.t - over) - 2 * s.damp * w * s.vel) * h; if (s.cap) s.vel = clamp(s.vel, -s.cap, s.cap); s.v += s.vel * h;
+          if (over && (s.t - s.v) * over <= 0 && Math.abs(s.vel) < 4 * w * HAIR) { s.at(s.t); return; }
+        }
         if (Math.abs(s.v - s.t) < 4e-4 && Math.abs(s.vel) < 4e-3) { s.v = s.t; s.vel = 0; s.still = true; }
       } };
     springs.push(s); return s;
@@ -80,28 +85,31 @@ const HOME = (() => {
   const PN = 3, older = i => (M(i).past && !HOME_.simple ? M(i).past.list : []);
 
   // ---------- where things are (CSS pixels) ----------
+  // the two trunks of the beech forest that stand nearer than the number, traced in the photo: x = a + bt + ct2 + dt3, t = height in the picture - 0.5
+  const WOOD = [[0.2510, 0.0415, -1.0820, 2.5651], [0.7544, -0.0341, 0.3738, -1.5651]];
   // base: the line the number stands on; low: where the sky ends, so how far a number goes before it is gone
   // front: the land would hide it, so it stands in front, on this line; soft: how gently its foot ends; mir: the water mirrors it; behind: from here down the land covers it again
+  // wood: it stands among trees, in the middle: the right edge of the trunk on its left and the left edge of the one on its right, both nearer than it is
   const LAND = { sf: { base: 0.459, low: 0.507, peak: 0.406 }, ci: { base: 0.517, low: 0.60 }, al: { base: 0.486, low: 0.56, peak: 0.424 }, ba: { base: 0.506, low: 0.54 },
     tr: { base: 0.531, up: 0.034, ink: 'lt', front: 1, soft: 0.004, mir: 0.72 }, cl: { base: 0.508, low: 0.512 }, me: { base: 0.46, low: 0.56, peak: 0.394 }, rb: { base: 0.590, low: 0.60 },
-    du: { base: 0.435, low: 0.50, peak: 0.42 }, ve: { base: 0.466, low: 0.53, peak: 0.440 }, fa: { base: 0.507, ink: 'lt', front: 1, soft: 0.004, behind: 0.470 }, gs: { base: 0.488, front: 1, soft: 0.05 }, bf: { base: 0.50, front: 1, soft: 0.055, ink: 'lt' } };
+    du: { base: 0.435, low: 0.50, peak: 0.42 }, ve: { base: 0.466, low: 0.53, peak: 0.440 }, fa: { base: 0.507, ink: 'lt', front: 1, soft: 0.004, behind: 0.470 }, gs: { base: 0.4955, front: 1, soft: 0.005, puff: 0.010 }, bf: { base: 0.645, front: 1, soft: 0.002, ink: 'lt', wood: WOOD } };
   // how far the land reaches up over the number's line, where a point can stand: every 20 of a picture 412 wide, from 60 on. Measured on the finished pictures
   const RIDGE = { sf: [27, 33, 37, 40, 40, 35, 25, 18, 8, 0, 9, 25, 40], ci: [0, 0, 0, 0, 0, 0, 23, 23, 0, 0, 0, 12, 24], al: [1, 0, 10, 7, 0, 19, 30, 38, 31, 26, 9, 13, 7], ba: [0, 7, 7, 2, 5, 7, 7, 9, 10, 10, 10, 10, 10],
     cl: [60, 60, 57, 54, 26, 0, 0, 0, 22, 7, 10, 10, 10], me: [44, 47, 47, 43, 35, 31, 29, 28, 25, 22, 24, 25, 30], rb: [17, 5, 5, 5, 5, 5, 6, 7, 6, 6, 6, 6, 6], du: [0, 0, 0, 0, 4, 13, 22, 31, 41, 49, 56, 57, 47], ve: [0, 0, 0, 0, 0, 4, 10, 15, 23, 30, 37, 40, 40],
-    fa: [0, 0, 0, 0, 0, 0, 1, 12, 22, 30, 33, 35, 37], bf: Array(13).fill(28) };   // in the forest it is the mist that rises: it hides a point long before it hides a digit
+    fa: [0, 0, 0, 0, 0, 0, 1, 12, 22, 30, 33, 35, 37], bf: Array(13).fill(4) };
   // the path of the earlier numbers, from the last one at your feet away to the left: middle of the number, its foot, its height, as parts of the screen
   const lane = (hz, f, xs, h = 0.46) => (xs || [0.68, 0.40, 0.175]).map((x, k) => { const z = 1 + 0.75 * k; return [x, hz + (f - hz) / z, h * (f - hz) / z * (1 + 0.07 * k)]; });
   const FEET = { sf: lane(0.505, 0.80), ci: lane(0.605, 0.845), al: lane(0.60, 0.845), ba: lane(0.50, 0.84), tr: lane(0.53, 0.83), cl: lane(0.51, 0.84, [0.25, 0.52, 0.74], 0.40),
-    me: lane(0.58, 0.845), rb: lane(0.60, 0.845), du: [[0.66, 0.83, 0.140], [0.41, 0.69, 0.090], [0.18, 0.60, 0.066]], ve: lane(0.545, 0.84), fa: [[0.64, 0.80, 0.135], [0.39, 0.705, 0.086], [0.18, 0.655, 0.066]], gs: lane(0.55, 0.835), bf: lane(0.58, 0.845) };
+    me: lane(0.58, 0.845), rb: lane(0.60, 0.845), du: [[0.66, 0.83, 0.140], [0.41, 0.69, 0.090], [0.18, 0.60, 0.066]], ve: lane(0.545, 0.84), fa: [[0.64, 0.80, 0.135], [0.39, 0.705, 0.086], [0.18, 0.655, 0.066]], gs: lane(0.55, 0.835), bf: [[0.68, 0.845, 0.100], [0.40, 0.790, 0.078], [0.175, 0.745, 0.062]] };
   const DRY = { ba: 0.16, du: 0.05, ve: 0.05, gs: 0.22, bf: 0.10 }, SHADE = { ba: 0.6, du: 0.85, ve: 0.85, gs: 0.6, bf: 0.6 };
-  const DARKG = { du: 1, bf: 1, ve: 1, fa: 1, ci: 1, al: 1, me: 1, cl: 1 };   // the ground above the pill is dark even at noon
+  const DARKG = { du: 99, bf: 99, ve: 99, fa: 99, ci: 99, al: 99, me: 99, cl: 99, ba: 6 };   // the ground above the pill is dark as long as the sun stands lower than this
   // the colour of the words, known for every place and every height of the sun: measured on the finished pictures, so nothing is read back while it runs and it is right before you get there.
   // from which height they are dark; the veil behind white words at -5.5 to 1.2 degrees; behind dark ones at 3 to 30; from where white ones also need a soft shadow
   const INKL = [-5.5, -4, -2.5, -1.2, 0, 1.2], INKD = [3.2, 4.5, 6, 8, 10.5, 14, 20, 30], INK = {
     sf: [3, [0, 0, .35, .64, .82, .97], [1, 1, 1, 1, 1, 1, 1, 1], 9], ci: [3, [0, .04, .66, .96, 1, 1], [0, 0, 0, 0, 0, 0, 0, 0], 9], al: [3, [0, 0, .55, .85, 1, 1], [0, 0, 0, 0, 0, 1, 1, 1], 1.8],
     ba: [3, [0, .81, 1, 1, 1, 1], [0, 0, 0, 1, 1, 1, 1, 1], 1.8], tr: [3, [0, 0, .41, .69, .82, .94], [1, 1, 1, 1, 1, 1, 1, 1], 9], cl: [3, [0, .54, .9, 1, 1, 1], [0, 0, 0, 0, 0, 1, 1, 1], .6],
     me: [3, [0, 0, .41, .75, .98, 1], [0, 0, 0, 0, 0, 1, 1, 1], 1.8], rb: [3, [.55, .99, 1, 1, 1, 1], [0, 0, 0, 1, 1, 1, 1, 1], -.6], du: [3, [0, .19, .6, .82, .98, 1], [0, 0, 0, 0, 1, 1, 1, 1], 9],
-    ve: [1.8, [0, 0, .44, .88, 1, 1], [0, 0, 0, 0, 0, 0, 1, 1], .6], fa: [.6, [0, .67, .94, 1, 1, 1], [0, 0, 0, 0, 0, 0, 1, 1], -.6], gs: [3, [0, .21, .63, .84, .96, 1], [1, 1, 1, 1, 1, 1, 1, 1], 9], bf: [3, [0, .61, 1, 1, 1, 1], [1, 1, 1, 1, 1, 1, 1, 1], -1.8] };
+    ve: [1.8, [0, 0, .44, .88, 1, 1], [0, 0, 0, 0, 0, 0, 1, 1], .6], fa: [.6, [0, .67, .94, 1, 1, 1], [0, 0, 0, 0, 0, 0, 1, 1], -.6], gs: [3, [0, .21, .63, .84, .96, 1], [1, 1, 1, 1, 1, 1, 1, 1], 9], bf: [1.2, [0, .3, .5, .6, .6, .6], [1, 1, 1, 1, 1, 1, 1, 1], -1.8] };
   const along = (xs, ys, x) => { let i = 0; while (i < xs.length - 2 && x > xs[i + 1]) i++; return mix(ys[i], ys[i + 1], clamp((x - xs[i]) / (xs[i + 1] - xs[i]))); };
   const elAt = h => HOME_.sunEl(base + h * 3600e3), darkAt = h => elAt(h) >= INK[skyK][0];
   const L = { W: 384, H: 832 }, IA = 1440 / 3120;
@@ -125,6 +133,11 @@ const HOME = (() => {
   // the narrower the longer. The faces hold digits only: the h of hours, a point and a comma are drawn beside them
   function face(t) { const n = t.replace(/\D/g, '').length; return t.includes(':') || n > 3 || (n > 2 && n < t.length) ? 'TallC' : n > 2 ? 'TallB' : 'TallA'; }
   function dot(c, ch, x, y, r) { c.beginPath(); c.arc(x, y, r, 0, 7); if (ch === ',') { c.moveTo(x + r, y); c.quadraticCurveTo(x + r * 1.05, y + r * 1.5, x - r * 0.35, y + r * 2.1); c.lineTo(x - r * 0.7, y + r * 1.7); c.quadraticCurveTo(x + r * 0.1, y + r * 1.2, x, y); } c.fill(); }
+  const tiny = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
+  function inkOf(G) {   // how much of each digit there is in every column, a point wide
+    const w = Math.ceil(L.W), h = 24; tiny.canvas.width = w; tiny.canvas.height = h; tiny.drawImage(cv, 0, 0, texW, texH, 0, 0, w, h); const d = tiny.getImageData(0, 0, w, h).data;
+    return G.map(g => { const x = Math.max(0, Math.floor(g.x)), c = []; for (let i = x; i < Math.min(w, g.x + g.w); i++) { let v = 0; for (let j = 0; j < h; j++) v += d[(j * w + i) * 4]; c.push(v); } return { x, c, all: c.reduce((a, v) => a + v, 1) }; });
+  }
   let numV = 0;   // counts up whenever a number's picture changes, so its layer in the scene is only made again when it has to be
   const labW = i => { const m = M(i); cx.setTransform(1, 0, 0, 1, 0, 0); cx.font = '500 14px Geist'; return Math.max(...m.l.split('\n').map(s => cx.measureText(s).width)); };
   function drawNum(layer, text, i) { numV++;
@@ -147,7 +160,7 @@ const HOME = (() => {
     }
     for (let k = 0; k < G.length - 1; k++) G[k].cut = (G[k].ir + G[k + 1].il) / 2;
     for (const g of G) for (const n of ['x', 'w', 'cut']) if (g[n] != null) g[n] *= k;
-    meta[layer] = { text, G, w: Math.max(0, x - ls) * k };
+    meta[layer] = { text, G, w: Math.max(0, x - ls) * k, ink: inkOf(G), tall: 24 * 255 * 0.86 };
     gl.activeTexture(gl.TEXTURE6); gl.bindTexture(gl.TEXTURE_2D_ARRAY, tex);
     gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.NONE);
     gl.texSubImage3D(gl.TEXTURE_2D_ARRAY, 0, 0, 0, layer, texW, texH, 1, gl.RED, gl.UNSIGNED_BYTE, cv);
@@ -236,12 +249,13 @@ const HOME = (() => {
   function dayRun(from, dur) { day.from = from; day.to = real; day.u = 0; day.dur = dur; day.on = true; if (lightMap()) lite.at(warp(from)); }
   function dayEnd() {   // a touch is never made to wait: the light hurries on to now at the speed it has, and what you did counts
     day.on = false; day.rush = true; lite.still = false; if (!day.first) return;
-    day.first = false; if (hide.t) hide.to(0, 0.7); if (!words.t) { words.to(1, 0.40); glassIn.to(1, 0.42); } after(1500, () => HOME_.meteorSoon && HOME_.meteorSoon());
+    day.first = false; if (hide.t) hide.to(0, 0.7); if (!words.t) talk(0.40); after(1500, () => HOME_.meteorSoon && HOME_.meteorSoon());
   }
+  const talk = r => { words.to(1, r); glassIn.to(1); if (window.__ready === undefined) lag = 1; };   // (on the still: in the ink of the light that stands there)
   const dayStart = () => (real < 11 ? real - 9 : 5);
-  function begin() {   // the first day is here
+  function begin() {   // the first day is here. Before that, as the page starts: the light the still stands in is the one the day will start from
     let seen = null; if (window.__vt == null) try { seen = JSON.parse(localStorage.getItem('aven-seen')); } catch (_) {}
-    const h = seen && seen.d === D.key ? (seen.t - base) / 3600e3 : null; pos.at(nowI); target = cur = nowI; day.to = real; LM.k = null;
+    const h = seen && (D.key ? seen.d === D.key : seen.t >= base + 5 * 3600e3) ? (seen.t - base) / 3600e3 : null; pos.at(nowI); target = cur = nowI; day.to = real; LM.k = null;
     if (RM || (window.__vt != null && !window.__intro) || (h !== null && real - h <= 0.4)) { day.first = day.on = false; return; }
     day.on = true; day.first = h === null; day.from = h ?? dayStart(); if (h !== null) day.dur = clamp(900 + 130 * (real - h), 1000, 2000);
   }
@@ -257,7 +271,7 @@ const HOME = (() => {
   }
 
   // ---------- state that moves ----------
-  const pos = spring(nowI, 0.55), hide = spring(1, 0.9), glassIn = spring(0, 0.55), words = spring(0, 0.6);
+  const pos = spring(nowI, 0.55), hide = spring(1, 0.9), glassIn = spring(0, 0.55), barIn = spring(0, 0.42), words = spring(0, 0.6);   // (the bar is there before the words when the day opens)
   const press = [spring(0, 0.2), spring(0, 0.2), spring(0, 0.2)], touch = spring(0, 0.28), numP = spring(0, 0.26), bump = spring(0, 0.34, 0.55);
   const pillA = spring(1, 0.26), shift = spring(0, 0.30), caught = spring(1, 0.24);   // the pill's own presence; what a number has to make up sideways when it turns round; a number caught halfway, on its way out
   const pull = spring(0, 0.34);   // the past, drawn out of the water by the finger
@@ -290,7 +304,7 @@ const HOME = (() => {
   }
   let tipT = 0;
   const chg = { i: -1, k: spring(0, 0.62) };   // this moment's number changing, digit by digit
-  let P = null, target = nowI, dragging = false, lastAct = 0, started = false, landK = 'sf', skyK = 'sf', skyD = false, thumb = [0, 0], elev = 20, rest = false, inkWas = null, layWas = null, curWas = -1;
+  let P = null, target = nowI, dragging = false, lastAct = 0, said = 0, started = false, landK = 'sf', skyK = 'sf', skyD = false, thumb = [0, 0], elev = 20, rest = false, inkWas = null, layWas = null, curWas = -1;
 
   // ---------- the day as a track ----------
   // a swipe runs along the moments one by one. A jump further than that (a dot, the date, back to now) doesn't leaf through the ones in between:
@@ -321,6 +335,24 @@ const HOME = (() => {
     if (!hop || dragging) return; const e = hop.c + hop.dir; if (pos.still && pos.t === e) { const i = hop.i; hop = null; pos.at(i); } else if (pos.still && pos.t === hop.c) hop = null;
   }
 
+  // where a number starts: at the words' own edge. Among trees it stands in the middle with what it is beside it, a little behind a trunk where that hides
+  // little of a digit: the end of a 7's bar, never the side of a 0
+  function startOf(m, i, pre) {
+    const t = LAND[pre].wood; if (!t || !m) return 24; const key = `${pre}|${L.W}|${L.H}|${M(i).u}|${M(i).l}`; if (m.at === key) return m.x0;
+    cx.setTransform(1, 0, 0, 1, 0, 0); cx.font = '500 27px Geist'; const side = 13 + Math.max(labW(i), cx.measureText(M(i).u).width), P = HOME_.PLACES.find(p => p.prefix === pre);
+    const edge = c => [0, 0.5, 1].map(k => { const y = picY(((scrY(LAND[pre].base) - k * L.cap) / L.H - 0.5) / Math.max(1, (L.W / L.H) / IA) + 0.5, P) - 0.5; return seenX(c[0] + y * (c[1] + y * (c[2] + y * c[3])), P) * L.W; });
+    const l = Math.max(...edge(t[0])), r = Math.min(...edge(t[1])) - 1, mid = (L.W - m.w - side) / 2, hi = L.W - 12 - side - m.w; let best = -9, x0 = mid;
+    for (let x = Math.min(hi, Math.max(12, mid - 24)); x <= Math.max(12, Math.min(hi, mid + 24)); x++) {
+      const gone = Math.max(...m.ink.map(g => g.c.reduce((a, v, k) => a + (x + g.x + k < l || x + g.x + k > r ? v : 0), 0) / g.all));
+      const cut = e => Math.max(0, ...m.ink.map(g => g.c[Math.round(e - x - g.x)] || 0)) / m.tall, runs = cut(l) + cut(r), v = (runs > 0.02 && runs < 0.16 && gone < 0.08 ? 0.10 - Math.abs(gone - 0.045) : -gone) - 0.3 * runs - 0.0012 * Math.abs(x - mid);   // runs: how much of the stroke the trunk's edge runs along; the end of a bar behind it is wanted
+      if (v > best) { best = v; x0 = x; }
+    }
+    m.at = key; return m.x0 = Math.round(x0);
+  }
+  function numX(i) {   // a number that is changing goes from its old start to its new one, and in the air from this place's to the next one's
+    const a = meta[lay[i]], b = chg.i === i && meta[spare], in_ = pre => { const x = startOf(a, i, pre); return b ? mix(x, startOf(b, i, pre), sm(0.2, 0.8, chg.k.v)) : x; }, f = HOME_.state && HOME_.state.fly;
+    if (!f) return in_(landK); const P = HOME_.PLACES, q = clamp((now() - f.start) / HOME_.FLIGHT_MS); return mix(in_(P[HOME_.state.at || 0].prefix), in_(P[f.to].prefix), RM ? +(q >= 0.5) : sm(0.2, 0.8, q));
+  }
   function endChange() { if (chg.k.t === 1) [lay[chg.i], spare] = [spare, lay[chg.i]]; chg.i = -1; chg.k.at(0); }
   function renumber(i) {   // the digits that differ set behind the land, their replacements rise; asked back midway, they turn round
     if (!gl || !meta[lay[i]]) return; const want = M(i).n;
@@ -365,9 +397,10 @@ const HOME = (() => {
   const B = { e: $('go'), on: spring(0, 0.28), go: null, text: '', q: 0, lab: 1, tick: 0, lock: 0 }; { const c = B.e.children; B.bg = c[0]; B.bgq = c[1]; B.b = c[2]; B.ck = c[3]; B.pa = c[3].firstChild; }
   const cache = new WeakMap();
   function css(e, k, v) { let c = cache.get(e); if (!c) cache.set(e, c = {}); if (c[k] !== v) { c[k] = v; e.style[k] = v; } }
-  const f1 = v => Math.round(v * 100) / 100;
+  const f1 = v => Math.round(v * 100) / 100, pixel = v => { const d = window.devicePixelRatio || 1; return Math.round(v * d) / d; };
   // the glass turns from night to day as a line of light that crosses it, from the side the new moment comes from; what stands on it takes its colour as the line goes by, so nothing is ever grey on grey
-  const GL = { d: null, g: spring(0, 0.34), o: 1, band: 44 };
+  const WARMG = { du: 1, bf: 1, ba: 1 };   // leaves, sand and barley: navy glass over them turned purple
+  const GL = { d: null, g: spring(0, 0.34), n: spring(0, 0.6), o: 1, band: 44 };
   const edge = () => (GL.o > 0 ? mix(L.W + GL.band, -GL.band, GL.g.v) : mix(-GL.band, L.W + GL.band, GL.g.v));
   const dayAt = x => (GL.o ? (x - edge()) * GL.o > 0 : GL.g.v > 0.5);
   const tint = (e, d, bo) => { const k = (d ? 'dk' : 'lt') + (bo ? ' bo' : ''); let c = cache.get(e); if (!c) cache.set(e, c = {}); if (c.tint !== k) { c.tint = k; e.classList.toggle('dk', !!d); e.classList.toggle('lt', !d); e.classList.toggle('bo', !!bo); } };
@@ -387,19 +420,22 @@ const HOME = (() => {
     const dt = clamp((t - lastT) / 1000, 0, 0.05); lastT = t;
     readClock(); { const r = !!D.running && resting(D.running); if (r !== rest) { rest = r; refresh(); } }
     skyK = inkPlace(); lightMap();
-    if (!started && D.key && window.__ready !== undefined && fontsOk && LM.k) { started = true; post({ type: 'ready' }); dateIn.to(1); if (!day.first) after(window.__vt != null ? 0 : 60, () => { hide.to(0, day.on ? 0.95 : 0.75); words.to(1, day.on ? 0.6 : 0.45); glassIn.to(1, day.on ? 0.55 : 0.42); }); after(4000, saw); }
+    const ready = window.__ready !== undefined;
+    if (!said && D.key && fontsOk && LM.k && (ready || HOME_.stood)) { said = t || 1; dateIn.to(1); barIn.to(1); if (!day.first) talk(day.on ? 0.6 : 0.45); }
+    if (said && !ready && !words.t && t - said > 2500) talk(0.45);   // the day opens with its light; a phone that takes long for that says what counts first
+    if (!started && said && ready) { started = true; post({ type: 'ready' }); if (!day.first) after(window.__vt != null ? 0 : 60, () => hide.to(0, day.on ? 0.95 : 0.75)); after(4000, saw); }
     if (day.on && started) {
       const v0 = lite.v; day.u = Math.min(1, day.u + (t - lastT0) / day.dur); lite.at(mix(warp(day.from), warp(day.to), dayEase(day.u))); lite.vel = dt > 0 ? (lite.v - v0) / dt : 0;
       // your number is up within the first second and the day's light runs on behind it; the words follow once the light has come round to where it is now: they are about now
       if (day.first && hide.t) hide.to(0, 1.0);
-      if (day.first && !words.t && day.u > 0.50) { words.to(1, 0.45); glassIn.to(1); slowly = window.__vt == null; }
+      if (day.first && !words.t && day.u > 0.50) { talk(0.45); slowly = window.__vt == null; }
       if (day.u >= 1) { day.on = false; lite.vel = 0; if (day.first) { day.first = false; after(1500, () => HOME_.meteorSoon && HOME_.meteorSoon()); } }
     }
     lastT0 = t;
     { const f = HOME_.state && HOME_.state.fly; if (!f) FLY.rush = FLY.rv = 0; else if (FLY.rush) { FLY.rv = Math.min(1, (FLY.rv || 0) + dt / 0.25); f.start -= 1000 * dt * FLY.rv; } }
     if (st.carry === 1 && HOME_.state && HOME_.state.fly) st.carry = 2; if (st.carry === 2 && !HOME_.flying() && hide.v < 0.004) st.carry = 0;
     { const f = HOME_.state && HOME_.state.fly, q = f ? (t - f.start) / HOME_.FLIGHT_MS : 0;   // set down: felt, and on water a ring goes out from under it
-      if (f && q < 0.5) FLY.down = false; else if (f && q > 0.93 && FLY.down === false) { FLY.down = true; buzz(10); const p = HOME_.PLACES[f.to]; if (!RM && !DRY[p.prefix]) ring(24 + numW(at()) / 2, scrY(p.hz) + 0.035 * L.H, 1.5); }
+      if (f && q < 0.5) FLY.down = false; else if (f && q > 0.93 && FLY.down === false) { FLY.down = true; buzz(10); const p = HOME_.PLACES[f.to]; if (!RM && !DRY[p.prefix]) ring(numX(at()) + numW(at()) / 2, scrY(p.hz) + 0.035 * L.H, 1.5); }
       if (!bank && shown && !day.on && gl && t - lastAct > 1500) banks(gl).catch(() => {}); }
     if (!dragging && target !== nowI && t - lastAct > 20000) go(nowI, 0.8);
     fresh();
@@ -426,8 +462,9 @@ const HOME = (() => {
     if (chg.i >= 0 && (chg.k.still || Math.abs(slotOf(chg.i) - pos.v) >= 0.5)) endChange();
     if (LM.k) {   // the glass turns when the light is there for it
       const d = darkAt(H[cur]);
-      if (GL.d === null || glassIn.v < 0.02) { GL.d = d; GL.i = cur; GL.g.at(d ? 1 : 0); }
+      if (GL.d === null || Math.max(glassIn.v, barIn.v) < 0.02) { GL.d = day.on ? elev >= INK[skyK][0] : d; GL.i = cur; GL.g.at(GL.d ? 1 : 0); GL.n.at(WARMG[skyK] || 0); }   // (while the day opens: the glass of the light it starts in)
       else if (d !== GL.d && ripe(d)) { if (GL.g.still) GL.o = RM ? 0 : (d ? 1 : -1) * (hop ? hop.dir : Math.sign(cur - GL.i) || 1); GL.d = d; GL.i = cur; GL.g.to(d ? 1 : 0); }
+      if (GL.n.t !== (WARMG[skyK] || 0)) GL.n.to(WARMG[skyK] || 0);
       wTick(t); paint(t, dt); if (!shown) { shown = true; $('ui').classList.add('on'); }
       if (skyD !== inkWas) { inkWas = skyD; post({ type: 'ink', dark: skyD }); }
       const l = layer(); if (l !== layWas) { layWas = l; post({ type: 'layer', layer: l }); }
@@ -439,7 +476,8 @@ const HOME = (() => {
   function geom(pl) {   // on the way to the next place the number is lifted off the line it stood on, carried, and set down on the next one
     const f = HOME_.state && HOME_.state.fly, o = stand(pl); if (!f) return o;
     const q = clamp((now() - f.start) / HOME_.FLIGHT_MS), a = stand(HOME_.PLACES[HOME_.state.at || 0]), b = stand(HOME_.PLACES[f.to]), d = window.devicePixelRatio || 1;
-    const y = RM ? (q < 0.5 ? a.base : b.base) : Math.round((mix(a.base, b.base, sm(0.2, 0.8, q)) - 10 * (sm(0, 0.14, q) - sm(0.70, 0.94, q))) * d) / d;
+    const go = HOME_.PLACES[HOME_.state.at || 0].skyless ? sm(0.04, 0.29, q) : HOME_.PLACES[f.to].skyless ? sm(0.50, 0.88, q) : sm(0.2, 0.8, q);   // among the trees it stands low on the ground: up from there before the next horizon can cut it, down again only when the wood is there
+    const y = RM ? (q < 0.5 ? a.base : b.base) : Math.round((mix(a.base, b.base, go) - 10 * (sm(0, 0.14, q) - sm(0.70, 0.94, q))) * d) / d;
     return { ...o, base: y, low: o.low - o.base + y, g: { ...o.g, up: mix(a.g.up || 0, b.g.up || 0, sm(0.2, 0.8, q)) } };
   }
   function pointUp(x, lifted) {   // a point stands on the land, not behind it. x: its middle on the screen; lifted: how far the whole number already stands above its line
@@ -510,7 +548,7 @@ const HOME = (() => {
     const side = v => { const k = slotOf(v.i); if (k !== 99) v.x = RM ? 0 : clamp(k - p, -1, 1) * 16; return v.x || 0; };   // sideways with the finger
 
     // the sentence, in the colour of the moment it is about. It waits for the light; held between two moments it takes the colour that reads there
-    const S = tell(cur), wantD = darkAt(H[cur]), fit = ripe(wantD) && !(hop && cur === hop.i && hopF() < 0.5); lag = fit || day.on ? 0 : lag + dt;
+    const S = tell(cur), wantD = darkAt(H[cur]), fit = ripe(wantD) && !(hop && cur === hop.i && hopF() < 0.5); lag = fit ? 0 : words.t && !(day.on && started) ? lag + dt : lag;   // (words that stood there before the day's light began to run keep standing, and change with it)
     const sd = !fit && lag > 0.35 ? skyD : wantD, may = words.t > 0 && (fit || lag > 0.35), text = W3.say || S.say, sv = V.say;
     if (hide.v > 0.99) hideUp = !hide.t; else if (hide.v < 0.0002) hideUp = false;
     if (words.t || sv.key !== null) {
@@ -531,7 +569,7 @@ const HOME = (() => {
     const ds = slotOf(U.i) === 99 ? 1 : slotOf(U.i) - p;
     if (words.v > 0.99) unitOn = true;
     css(U.e, 'opacity', f1(seenA(U) * up(U.i) * (unitOn ? 1 : words.v) * (1 - sm(0, 0.3, pgY.v))));
-    css(U.e, 'transform', `translate3d(${f1(24 + numW(U.i) + 13 + ds * w6 + shift.v)}px,${f1(top - 1 - (G.g.up || 0) * L.H + (RM ? 0 : G.D * 0.20 * clamp(deep(U.i)) + hide.v * 40) + (U.moved ? 0 : offY(U)))}px,0)`);
+    css(U.e, 'transform', `translate3d(${pixel(numX(U.i) + numW(U.i) + 13 + ds * w6 + shift.v)}px,${pixel(top - 1 - (G.g.up || 0) * L.H + (RM ? 0 : G.D * 0.20 * clamp(deep(U.i)) + Math.max(0, hide.v - 0.02) * 41) + (U.moved ? 0 : offY(U)))}px,0)`);
 
     // the pill: its glass stays, what it says changes. The time (or the tick) at its right and the button never share the place
     aim(pillA, (P && P.pull ? po > 0.04 : pull.t > 0.5 || po > 0.16) ? 0 : 1, po > 0.2 && pull.t ? 0.10 : 0.28);
@@ -558,25 +596,25 @@ const HOME = (() => {
     // the clock in the corner: the date while it is now, the hour while the light is somewhere else
     const off = Math.abs(p - slotOf(nowI)) > 0.04, run = day.on && started && day.u < 0.935, w = V.date; let txt;
     if (run || off) { const h = hourNow(), dh = h - real; txt = run ? `<b>${hm(h + 24)}</b>` : `<b>${hm(h)}</b>&ensp;${Math.abs(dh) < 0.08 ? say('now') : say(dh > 0 ? 'ahead' : 'ago')(len(Math.abs(dh)))}`; }
-    const today = `<b>${esc(D.date)}</b>`; if (started) speak(w, txt ? 'h' : today, () => txt || today, 0, true, dt);
+    const today = `<b>${esc(D.date)}</b>`; if (said) speak(w, txt ? 'h' : today, () => txt || today, 0, true, dt);
     if (txt && w.key === 'h' && w.txt !== txt) { w.txt = txt; w.e.innerHTML = txt; } else if (w.key !== 'h') w.txt = '';
     tint(w.e, skyD, boostAt(skyD, elev)); tint($('you'), skyD, boostAt(skyD, elev));
     css(w.e, 'opacity', f1(seenA(w) * dateIn.v)); css($('you'), 'opacity', f1(inA));
     [...$('dots').children].forEach((b, i) => { const c = pres(i), d = b.firstChild; css(d, 'clipPath', `inset(0 ${f1(6 - 6 * c)}px round 3px)`); css(d, 'opacity', f1(mix(i <= nowI ? 0.72 : 0.50, 1, c))); });
-    tint($('dots'), skyD); setv($('dots'), '--dot', skyD && (DARKG[skyK] || HOME_.cur && Math.max(HOME_.cur.rain, HOME_.cur.storm) > 0.4) ? '#fff' : 'var(--ink)');
+    tint($('dots'), skyD); setv($('dots'), '--dot', skyD && (elev < (DARKG[skyK] || -99) || HOME_.cur && Math.max(HOME_.cur.rain, HOME_.cur.storm) > 0.4) ? '#fff' : 'var(--ink)');
     { const o = words.v * (1 - FLY.near) * (1 - sm(0, 0.08, po)) * (1 - sm(0.02, 0.10, wid.v)); css($('dots'), 'opacity', f1(o)); css($('dots'), 'visibility', wid.v > 0.10 ? 'hidden' : 'inherit'); css($('dots'), 'transform', wid.v > 0.10 ? 'none' : `translate3d(0,${f1(-Math.max(wid.v, 0) * WL.T)}px,0)`); }
     if (D.running && (cur === nowI)) { const c = $('clk'), v = runClock(D.running); if (c && c.textContent !== v) c.textContent = v; }
 
     // the glass: the bar, the Coach's button, the pill, and the lens over Home
-    const full = L.W - 28 - 70, pr = press.map(s => s.v), gi = clamp(glassIn.v, 0, 1.2), bx = 14, by = L.barY, ax = L.W - 14 - 60;
+    const full = L.W - 28 - 70, pr = press.map(s => s.v), gi = clamp(glassIn.v, 0, 1.2), bi = clamp(Math.max(glassIn.v, barIn.v), 0, 1.2), bx = 14, by = L.barY, ax = L.W - 14 - 60;
     const sw = RM ? 0 : bump.v * 5;
     glass.r = [[bx + full / 2, by + 30, full / 2 + pr[0] * 1.5, 30 + pr[0] * 1.5], [ax + 30, by + 30, 30 + pr[1] * 2.5, 30 + pr[1] * 2.5],
       [L.W / 2, (glassTop() + WL.B) / 2, (L.W - 28) / 2 + pr[2] * 2 + sw, (WL.B - glassTop()) / 2 + pr[2] * 2 + sw * 0.8],
       [bx + 5 + L.tw / 2, by + 30, L.tw / 2 - 2, 25]];
     glass.rad = [30 + pr[0] * 1.5, 30 + pr[1] * 2.5, Math.min(32, (WL.B - wTop()) / 2) + pr[2] * 2 + sw * 0.8, 25];
-    glass.a = [gi, gi, gi * pillA.v, 0.35 * sm(0.6, 1, gi)];
+    glass.a = [bi, bi, gi * pillA.v, 0.35 * sm(0.6, 1, bi)];
     glass.w = pr;
-    const ta = sm(0.5, 1, gi);
+    const ta = sm(0.5, 1, bi);
     [...$('tabs').children].forEach((b, i) => tint(b, dayAt(bx + 5 + (i + 0.5) * L.tw))); tint($('coachB'), dayAt(L.W - 44));
     css($('tabs'), 'transform', `translate3d(${bx}px,${by}px,0)`); css($('tabs'), 'opacity', f1(ta)); css($('tabs'), 'visibility', ta > 0.02 ? 'visible' : 'hidden');
     css($('coachB'), 'transform', `translate3d(${f1(ax)}px,${by}px,0) scale(${f1(1 + pr[1] * 0.05)})`); css($('coachB'), 'opacity', f1(ta)); css($('coachB'), 'visibility', ta > 0.02 ? 'visible' : 'hidden');
@@ -597,7 +635,7 @@ const HOME = (() => {
     // the numbers
     const slot = (layer, i, k0, x, extra, rise, x0) => {   // x: 0 standing, 1 gone behind the land; rise: its first digits are the first up
       const m = meta[layer]; if (!m) return null; const hv = hide.v, n = m.G.length, K = k => Math.min(k, n - 1);
-      return { layer, w: m.w, al: RM ? dim * (1 - sm(0, 0.65, x)) * (1 - sm(0, 0.8, hv)) * (extra ? 1 - sm(0, 0.6, extra(0, true)) : 1) : 1, x: (x0 != null ? x0 : (k0 - p) * w6 + shift.v) + 24,
+      return { layer, w: m.w, al: RM ? dim * (1 - sm(0, 0.65, x)) * (1 - sm(0, 0.8, hv)) * (extra ? 1 - sm(0, 0.6, extra(0, true)) : 1) : 1, at: numX(i), x: (x0 != null ? x0 : (k0 - p) * w6 + shift.v) + numX(i),
         e: Array.from({ length: 6 }, (_, k) => (k < n - 1 ? m.G[k].cut : k === n - 1 ? m.G[k].x + m.G[k].w + 20 : 1e5 + k)),
         d: Array.from({ length: 6 }, (_, k) => { const c = extra ? extra(K(k)) : 0; return c > 2 ? 9 : RM ? 0 : Math.max(digitP(x, rise ? n - 1 - K(k) : K(k), n), digitP(hv, hideUp ? n - 1 - K(k) : K(k), n), c); }) };
     };
@@ -627,17 +665,18 @@ const HOME = (() => {
     for (const [n, v] of [['A', N.A], ['B', N.B]]) {
       gl.uniform4f('uNum' + n, v ? v.layer : 0, v && tex && !bare ? v.al : 0, v ? v.x * s : 0, y * s);
       gl.uniform1fv(`uNumX${n.toLowerCase()}`, v ? Float32Array.from(v.e, e => e * s) : zero6);
-      const pts = v && meta[v.layer] ? meta[v.layer].G : [], up = pts.map(g => (g.ch === '.' || g.ch === ',' ? pointUp(24 + g.x + g.w / 2, G0.base - G.base) : 0));
+      const pts = v && meta[v.layer] ? meta[v.layer].G : [], up = pts.map(g => (g.ch === '.' || g.ch === ',' ? pointUp(v.at + g.x + g.w / 2, G0.base - G.base) : 0));
       gl.uniform1fv(`uNumD${n.toLowerCase()}`, v ? Float32Array.from(v.d, (d, k) => (d * G.D - (up[k] || 0)) * s) : zero6);
     }
     { const g = G.g || LAND.sf, fl = HOME_.state && HOME_.state.fly, n = bare ? (PS.b.fill(0), 0) : pastFeet(pl), nt0 = sm(0, -7, elev), pre = (pl && pl.prefix) || landK, dry = DRY[pre] || 0;
       gl.uniform4f('uNumF', g.front ? 1 : 0, G.base * s, (g.soft ? mix(Math.min(0.012, g.soft), g.soft, 1 - FLY.gone) : 0) * L.H * s, (g.mir || 0) * (1 - 0.9 * sm(0, 0.6, pull.v))); gl.uniform1f('uNumFy', g.behind ? scrY(g.behind) * s : 1e6);
+      gl.uniform4fv('uTrk', (g.wood || WOOD).flat()); { const on = 1 - sm(0, 0.04 * L.H, scrY(g.base) - G.base); gl.uniform1f('uPuff', (g.puff || 0) * on * L.H * s); gl.uniform2f('uLeaf', on, on * (1 - 0.8 * sm(0, 0.6, pull.v))); }
       const u = pl && pl.nightPlate ? 13 : 11; if (pTex) { gl.activeTexture(gl.TEXTURE0 + u); gl.bindTexture(gl.TEXTURE_2D_ARRAY, pTex); } gl.uniform1i('uPstT', u);
       gl.uniform4fv('uPst', PS.a); gl.uniform4fv('uPsk', PS.b); gl.uniform4f('uPsq', nt0, dry ? 0 : 0.80, dry, n); gl.uniform4f('uPsb', PW, PH, pc ? pc.cap : 450, SHADE[pre] || 0); gl.uniform1f('uPsi', pre === 'gs' ? 0.8 * sm(3, 8, elev) : 0); }
     gl.uniform3f('uNumW', N.A ? N.A.w * s : 1, N.B ? N.B.w * s : 1, (((pl && pl.prefix) || landK) === 'sf' ? mix(L.pillY - 78, 0.50 * L.H, sm(0, 0.6, pull.v)) : G.g.mir ? -1 : 0) * s);   // only the salt flat has open sky in its water; elsewhere just scraps of the number would show
     const gold = sm(-3, 1, elev) * (1 - sm(4, 9, elev)), nt = sm(0, -7, elev);
     const ink = [1, 1, 1].map((v, j) => mix(mix(v, [1, 0.955, 0.89][j], gold), [0.90, 0.93, 1.0][j], nt));
-    gl.uniform3f('uNumInk', ...ink); gl.uniform4f('uNumK', 0.96, mix(0.55, 0.22, gold) * (skyK === 'cl' ? 0.45 : 1), 0.85, 0.10 * nt); gl.uniform2f('uPol', 0.85 * sm(1, 8, elev), gold); gl.uniform1f('uNumE', mix(0.10 + 0.16 * gold, 0.62, nt));
+    gl.uniform3f('uNumInk', ...ink); gl.uniform4f('uNumK', 0.96, 0.10, 0.85, 0.10 * nt); gl.uniform2f('uPol', 0.85 * sm(1, 8, elev), gold); gl.uniform1f('uNumE', mix(0.10 + 0.16 * gold, 0.62, nt));
   }
   // the sun and the moon keep clear of the number and the words beside it: height and hour are real, they only step aside
   const beside = (y, x) => { const g = geom(); return mix(0.955, x, sm(g.base - L.cap + 66, g.base - L.cap + 92, scrY(y))); };
@@ -860,7 +899,7 @@ const HOME = (() => {
     g.uniform2f('uWp', (pi < 0 ? 1 : RM ? 1 - grown() : 1 - sm(0.02, 0.32, pgY.v)) * (1 - 0.42 * h), Math.max(h, pi < 0 || RM ? 0 : sm(0, 0.12, pgY.v) * (1 - sm(0.55, 1, pgY.v)))); const own = i => swell(i) - (hs === i ? 16 * h + (pi === i ? 10 * sm(0, 0.1, pgY.v) : 0) : 0); g.uniform4f('uWk', own(0) * s, own(1) * s, own(2) * s, 30 * s);   // (its own place under the sheet hides beneath it)
     const lt = i => wpr[i].v * 0.9 + held(i) * 0.7 + (W3.edit === i ? shine.v * 0.9 : 0) + glint.v * 0.55;
     g.uniform4f('uWl', lt(0), lt(1), lt(2), off || hs < 0 ? 0 : hs + 1); g.uniform4f('uWx', (R[0] + R[2] / 2) * s, (R[1] + R[3] / 2) * s, R[2] / 2 * s, R[3] / 2 * s); g.uniform4f('uWy', mix(30, 34, clamp(pgY.v)) * s, up * s, 150 * s, soft);
-    { const a = off ? 0 : sm(0.15, 1, r), b = pi < 0 ? 0 : sm(0, 0.9, pgY.v); g.uniform2f('uWz', mix(mix(9, 15, a), 26, b), 0.10 * a + 0.12 * b); }
+    { const a = off ? 0 : sm(0.15, 1, r), b = pi < 0 ? 0 : sm(0, 0.9, pgY.v); g.uniform3f('uWz', mix(mix(9, 15, a), 26, b), 0.10 * a + 0.12 * b, clamp(GL.n.v)); }
   }
   const wHit = (x, y) => { if (wid.v < 0.55) return -1; if (W3.page >= 0 && pgY.v > 0.3) { const R = nowR(W3.page); return x > R[0] - 2 && x < R[0] + R[2] + 2 && y > R[1] - 2 && y < R[1] + R[3] + 6 ? 3 : -1; } for (const i of [0, 1, 2]) { const R = slotR(i); if (x > R[0] - 6 && x < R[0] + R[2] + 6 && y > R[1] - 6 && y < R[1] + R[3] + 6) return i; } return -1; };
 
@@ -868,10 +907,11 @@ const HOME = (() => {
   let killClick = false, holdT = null;
   const local = e => { const r = stage.getBoundingClientRect(), k = r.width / L.W; return [(e.clientX - r.left) / k, (e.clientY - r.top) / k]; };
   const loose = p => { const o = p < 0 ? -p : p > 4 ? p - 4 : 0; return o ? (p < 0 ? 0 : 4) + Math.sign(p) * (o / Math.max(0.05, 0.42 - 1.6 * o)) : p; };
-  const onNum = (x, y) => { const G = geom(); return y > G.base - L.cap - 6 && y < G.base + 4 && x < 24 + numW(at()) + 70; };   // a tap on the number does what pulling does
+  const onNum = (x, y) => { const G = geom(); return y > G.base - L.cap - 6 && y < G.base + 4 && x < numX(at()) + numW(at()) + 70; };   // a tap on the number does what pulling does
   const inR = (x, y, g) => g && Math.abs(x - g[0]) < g[2] + 2 && Math.abs(y - g[1]) < g[3] + 2;
   stage.addEventListener('pointerdown', e => {
     if (!D.key) return;
+    if (!started) { const [x, y] = local(e), k = inR(x, y, glass.r[1]) ? 1 : inR(x, y, glass.r[0]) ? 0 : inR(x, y, glass.r[2]) ? 2 : -1; killClick = false; if (k >= 0) press[k].to(1, 0.16); if (said && !words.t) talk(0.40); return; }   // the place isn't live yet: nothing to move, but what is pressed counts
     if (HOME_.state && HOME_.state.fly) FLY.rush = 1;
     if (P) { if (!e.isPrimary || e.pointerId === P.id) return; up({ pointerId: P.id }); } const [x, y] = local(e), g = glass.r; lastAct = now(); if (day.on) dayEnd();
     const on = inR(x, y, g[1]) ? 1 : inR(x, y, g[0]) ? 0 : inR(x, y, g[2]) && pillA.v > 0.5 ? 2 : -1;
@@ -938,6 +978,7 @@ const HOME = (() => {
     }
   });
   const up = e => {
+    if (!P) for (const s of press) if (s.t) s.to(0, 0.34);
     if (!P || e.pointerId !== P.id) return; stop(holdT); lastAct = now();
     for (const s of press) s.to(0, 0.34); touch.to(0, 0.4); numP.to(0, 0.32);
     if (P.on === 0 && P.btn && e.type === 'pointerup') { const q = document.elementFromPoint(e.clientX, e.clientY), b = q && q.closest('[data-tab]'); if (b && b !== P.btn) openTab(+b.dataset.tab); }   // slid along the bar: where the finger lifts is where you go
@@ -971,7 +1012,7 @@ const HOME = (() => {
   stage.addEventListener('touchmove', e => { if (e.cancelable) e.preventDefault(); }, { passive: false });   // the page moves things itself. Without this Chrome counts every flick as its own scroll and swallows all taps for a second after it
   stage.addEventListener('contextmenu', e => e.preventDefault());
   stage.addEventListener('click', e => {
-    const b = e.target.closest('button'); if (killClick) { killClick = false; e.preventDefault(); return; } if (!b) return; if (b === B.e && (now() < B.lock || B.tick || !B.on.t)) return; lastAct = now(); if (st.past >= 0) shutPast();
+    const b = e.target.closest('button'); if (killClick) { killClick = false; e.preventDefault(); return; } if (!b || !started && (b.dataset.dot || b.id === 'date')) return; if (b === B.e && (now() < B.lock || B.tick || !B.on.t)) return; lastAct = now(); if (st.past >= 0) shutPast();
     if (b === B.e) { B.lock = now() + 600; pressed(B.go); } else if (b.dataset.tab) openTab(+b.dataset.tab); else if (b.dataset.dot) go(+b.dataset.dot, 0.6);
     else if (b.id === 'date') go(nowI, 0.6); else if (b.id === 'coachB' || b.id === 'you') post({ type: b.id === 'you' ? 'you' : 'coach' }); else if (b.id === 'wx') shutPage(); else if (b.id === 'wsw') { W3.toEdit = W3.page; shutPage(); }
   });
@@ -989,7 +1030,7 @@ const HOME = (() => {
     const first = !D.key, fresh = D.key !== next.key, was = nowI, there = target === was && !dragging, speaks = D.lang !== next.lang;
     D = next; base = D.base; nowI = D.now; D.moments.forEach((m, i) => { H[i] = m.at; }); readClock(); fits.clear(); spotK = ''; refresh(); if (speaks || first) names(); if (speaks) texDirty = true;
     if (st.past >= 0 && !older(st.past).length) shutPast();
-    if (first) { begin(); texDirty = true; } else if (fresh || (covered && was !== nowI)) standAtNow(); else if (was !== nowI && there) { turn = true; go(nowI, 0.8); }
+    if (first) { begin(); texDirty = true; if (HOME_.stand) HOME_.stand(); } else if (fresh || (covered && was !== nowI)) standAtNow(); else if (was !== nowI && there) { turn = true; go(nowI, 0.8); }
     const f = D.finished; if (f && store('aven-flown') !== f.id) { if (wall() - f.at < 45 * 60e3) land = f.id; else store('aven-flown', f.id); }
   }
   // out of sight: another screen of the app over it (the app says so), or the whole app away. The clock stands still, nothing is drawn, and it opens calm
@@ -1014,12 +1055,41 @@ const HOME = (() => {
     back, home: () => openTab(0),
   };
 
+  // ---------- until the place is live ----------
+  // Making the moving picture takes the phone a moment. Until then a still of the place in this very light stands there (stand
+  // in places.js), and the words, the pill and the bar are on it at once, on glass made of that still. Then the live picture
+  // comes up over all of it, its own glass in the same places, and the number rises.
+  const make = (c, over) => { const e = document.createElement('div'); e.className = c; stage.insertBefore(e, over); return e; };
+  const box = (e, x, y, w, h, r, a) => { css(e, 'opacity', f1(a)); css(e, 'visibility', a > 0.01 ? 'visible' : 'hidden'); css(e, 'transform', `translate3d(${f1(x)}px,${f1(y)}px,0)`); css(e, 'width', `${f1(w)}px`); css(e, 'height', `${f1(h)}px`); css(e, 'borderRadius', `${f1(r)}px`); };
+  const paper = (w, h) => { const e = document.createElement('canvas'); e.width = w; e.height = h; const g = e.getContext('2d'); g.imageSmoothingQuality = 'high'; return g; };
+  function frost(L_, light) {   // the still as the glass shows it: very small, so soft, in the colours of dayG and ntG in index.html
+    const w = 30, h = Math.round(w * L.H / L.W), g = paper(w, h), q = WARMG[skyK] || 0;
+    for (const [i, a] of L_) { const k = Math.max(w / i.naturalWidth, h / i.naturalHeight), x = i.naturalWidth * k, y = i.naturalHeight * k; g.globalAlpha = a; g.drawImage(i, (w - x) / 2, (h - y) / 2, x, y); }
+    const p = g.getImageData(0, 0, w, h), d = p.data, milk = light ? [mix(0.965, 1, q), mix(0.98, 0.985, q), mix(1, 0.955, q)] : [0.050, mix(0.075, 0.062, q), mix(0.175, 0.096, q)], up = light ? [0, 0, 0] : [mix(0.018, 0.020, q), 0.022, mix(0.035, 0.027, q)];
+    for (let i = 0; i < d.length; i += 4) { const c = [d[i] / 255, d[i + 1] / 255, d[i + 2] / 255], l = 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2], k = light ? Math.min(0.46 + (0.31 + 0.07 * q) * sm(0.55, 0.15, l), 0.92) : 0.40 + 0.30 * sm(0.18, 0.60, l);
+      for (let j = 0; j < 3; j++) { let s = clamp(mix(l, c[j], 1.25)); if (!light) s = mix(s, l, 0.40 * q); d[i + j] = 255 * (mix(s, milk[j], k) + up[j]); } }
+    g.putImageData(p, 0, 0); return g.canvas;
+  }
+  function wait() {
+    const over = $('c'), panes = [0, 1, 2].map(() => { const e = make('pane', over), g = paper(120, 2); e.append(g.canvas, document.createElement('i')); return { e, g }; }); let was = '', lit = 0;
+    const draw = () => {
+      if (window.__ready && !lit) lit = performance.now();
+      if (HOME_.simple || lit && performance.now() - lit > 900) { for (const p of panes) p.e.remove(); if (!HOME_.simple) $('poster').replaceChildren(); return; }
+      if (HOME_.asleep(draw)) return; requestAnimationFrame(draw); if (!lit) { if (!mayDraw()) return; if (now() - lastT > 5) tick(now()); }
+      if (!glass.r.length) return; const S = HOME_.stood, k = S && !lit ? `${S.id}|${GL.d}|${L.W}|${L.H}` : was;
+      if (k !== was) { was = k; const f = S.L.length ? frost(S.L, GL.d) : null, h = Math.round(120 * L.H / L.W);
+        for (const { g } of panes) { g.canvas.height = h; css(g.canvas, 'width', `${L.W}px`); css(g.canvas, 'height', `${L.H}px`); g.imageSmoothingQuality = 'high'; if (f) g.drawImage(f, 0, 0, 120, h); } }
+      panes.forEach(({ e, g }, i) => { const r = glass.r[i], x = r[0] - r[2], y = r[1] - r[3]; tint(e, GL.d); box(e, x, y, 2 * r[2], 2 * r[3], glass.rad[i], clamp(glass.a[i])); css(g.canvas, 'transform', `translate3d(${f1(-x)}px,${f1(-y)}px,0)`); });
+      if (!lit) { const a = strong() * sm(0, 0.6, words.v) * V.say.a; setv($('poster'), '--veil', V.say.d ? `rgba(255,255,255,${f1(0.12 * a)})` : `rgba(8,18,48,${f1(0.42 * a)})`); }
+    };
+    requestAnimationFrame(draw);
+  }
+
   // ---------- without the place ----------
   // no WebGL on this phone, or the pictures didn't come: the day says and does the same on a plain sky in the colour of the hour
   function plain() {
     if (HOME_.simple) return; HOME_.simple = true; window.__ready = true; stage.classList.add('plain'); HOME_.flyNext = async () => false;
-    const make = c => { const e = document.createElement('div'); e.className = c; stage.insertBefore(e, $('ui')); return e; }, sky = $('poster'), num = make('pnum ink'), panes = [0, 1, 2, 3, 4, 5].map(() => make('pane'));
-    const rgb = c => `rgb(${c.map(v => Math.round(v * 255))})`, box = (e, x, y, w, h, r, a) => { css(e, 'opacity', f1(a)); css(e, 'visibility', a > 0.01 ? 'visible' : 'hidden'); css(e, 'transform', `translate3d(${f1(x)}px,${f1(y)}px,0)`); css(e, 'width', `${f1(w)}px`); css(e, 'height', `${f1(h)}px`); css(e, 'borderRadius', `${f1(r)}px`); };
+    const ui = $('ui'), sky = $('poster'), num = make('pnum ink', ui), panes = [0, 1, 2, 3, 4, 5].map(() => make('pane', ui)), rgb = c => `rgb(${c.map(v => Math.round(v * 255))})`; sky.replaceChildren();
     const draw = () => {
       if (HOME_.asleep(draw)) return; requestAnimationFrame(draw); if (!mayDraw()) return; tick(now()); if (!D.key || !glass.r.length) return;
       const c = pal(elev), i = at(), n = M(i).n, G = carry(geom()), out = clamp(Math.abs(slotOf(i) - pos.v) / 0.5); css(sky, 'backgroundImage', `linear-gradient(${rgb(c[1])}, ${rgb(c[2])})`); tint(stage, skyD);
@@ -1055,10 +1125,11 @@ const HOME = (() => {
     gap: () => (busy() ? (now() < PC.slow ? 15 : 5) : now() - Math.max(lastAct, PC.act) > 20000 ? 30 : 15), pace,
     half, moving: busy, steady: () => !busy() || now() < PC.slow || PC.beat > 12, quiet: () => !busy() && !P && now() - Math.max(lastAct, PC.act) > 700, calm: () => !sliding() && now() - PC.by > 200,   // (calm: nothing but the water moves)
    
-    test: { wid, gapH, gapV, pgY, lift, pre, slide, W3, WL, pick, wGo, openPage, shutPage, startEdit, endEdit, flip, wReset, slotR, nowR, FLY, pal, get bank() { return bankT; }, reopen() { day.first = true; hide.at(1); words.at(0); glassIn.at(0); readClock(); dayRun(dayStart(), 3400); }, day, ring, lite, GL, V, B, warp, unwarp, get hop() { return hop; }, get cur() { return cur; }, sceneHour: hourNow, nums: () => lay.map(k => meta[k] && meta[k].text), st, pos, hide, pull, PS, FEET, LAND, INK, DRY, openPast, shutPast, go, pressed, openTab, springs, glass, L, N, meta, refresh, hourAt: hourNow,
+    test: { wid, gapH, gapV, pgY, lift, pre, slide, W3, WL, pick, wGo, openPage, shutPage, startEdit, endEdit, flip, wReset, slotR, nowR, FLY, pal, get bank() { return bankT; }, reopen() { day.first = true; hide.at(1); words.at(0); glassIn.at(0); GL.d = null; readClock(); dayRun(dayStart(), 3400); }, day, ring, lite, GL, V, B, warp, unwarp, get hop() { return hop; }, get cur() { return cur; }, sceneHour: hourNow, nums: () => lay.map(k => meta[k] && meta[k].text), st, pos, hide, pull, PS, FEET, LAND, INK, DRY, openPast, shutPast, go, pressed, openTab, springs, glass, L, N, meta, refresh, hourAt: hourNow,
       take, get D() { return D; }, carryOn } };
   let sleeps = [];   // what draws, asleep while the home is covered
   Object.assign(HOME_, { off: () => off, mayDraw, plain, asleep: again => { if (!covered) return false; sleeps.push(again); return true; }, wake: () => { if (covered) return; const w = sleeps; sleeps = []; w.forEach(f => requestAnimationFrame(f)); }, post });
+  begin(); wait();
   setTimeout(() => post({ type: 'hello' }), 0);   // the app answers with the edges and the day
   return HOME_;
 })();

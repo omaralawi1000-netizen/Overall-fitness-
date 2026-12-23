@@ -6,6 +6,15 @@
 - 1,013 made-up sentences to test it (`exam/brains/said/`), half of them hidden. The same 338 before and after: 40% to 91% right. All 445 hidden ones, once: 88%.
 - Claude refused the first version of the reply format (10 shapes, 35 fields); it now has 7 shapes and takes it with every tool on.
 - **Not on a phone yet.** Next: in the one test app, then Omar talks to it.
+## Session: his four comments on Home, and an opening that is never empty (23 Dec 2026, 06:00 to 09:30; branch `claude/project-thread-iod8cl`)
+His words are in `docs/taste-log.md`. New pictures sent 08:54, **no answer yet, and nothing here has been on a phone.** Shared folder: `aven2/home-nights-2-2026-12-23/`.
+- **Forest:** the number stands in the middle, a little behind the trees, on a soft shadow. **Field:** barley again, not blue. **Bridge:** the odd-coloured patch is gone. All 13 places looked at again, day and night.
+- **Sentences** that come round daily take turns and only say what the records show (`src/home/say.ts`).
+- **Opening:** the right place in the right light at once, with date, sentence, pill and bar, and taps that count while the moving place gets ready. In a browser the still stood after about 0.1 s; on a phone unknown.
+- **Movements** end exactly on the picture that stays (measured picture by picture: no difference after the end).
+- Checked: `npm run verify`, the app's types, 45 touch checks, openings filmed in five places, taps while it waits at two phone sizes.
+- **Next:** the OnePlus with this version (the list under "does Home make sense?" below, and how long the opening takes); his word on the new pictures and on the step back.
+
 ## Session: Home made better without being asked (23 Dec 2026, 05:15 on; branch `claude/project-thread-iod8cl`)
 Omar: "if you see something that can be better ... please don't hesitate to fix it without me saying anything". All 13 places looked at through a whole day. The page he approved is untouched; this is the test app.
 - **Three gray nights are blue:** barley field, rail bridge, beech forest (and the island a little). Before and after: shared folder `aven2/home-nights-2026-12-23/`.

@@ -4,7 +4,7 @@
  */
 import type { AnyRecord, FoodLog } from '../engine/model';
 import { dailyFoods } from '../engine/planned-meals';
-import { addDays, dayKeyAt, wallClock } from '../engine/time';
+import { addDays, dayKeyAt, diffDays, wallClock } from '../engine/time';
 import { amountLabel } from '../food/day';
 import { loggedName } from '../food/library';
 import type { Training } from '../progress/read';
@@ -62,6 +62,12 @@ export function usualMeals(foods: { food: FoodLog; day: string }[], today: strin
       protein: Math.round(m.nutrients.protein!), ...(m.nutrients.kcal !== undefined ? { kcal: Math.round(m.nutrients.kcal) } : {}) };
   }
   return { meals, times };
+}
+
+/** The meals they log on most days (two of three, over the last two weeks or since the first one): only those can be missing. */
+export function steadySlots(foods: { food: FoodLog; day: string }[], today: string): Set<Slot> {
+  const first = foods.reduce((a, f) => (f.day < a ? f.day : a), today), days = Math.min(USUAL.days, diffDays(today, first)), since = addDays(today, -days);
+  return new Set(SLOTS.filter((s) => days > 0 && new Set(foods.filter((f) => f.day >= since && f.day < today && slotOf(f.food) === s).map((f) => f.day)).size >= days * (2 / 3)));
 }
 
 const middle = (xs: number[]) => [...xs].sort((a, b) => a - b)[Math.floor((xs.length - 1) / 2)];

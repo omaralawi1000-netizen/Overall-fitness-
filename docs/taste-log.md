@@ -79,6 +79,11 @@ Reading: a standing yes to polish in the test app or on a new page. Not a yes to
 
 ## Entries
 
+### 23 Dec 2026, 05:47 to 05:59: four comments on the new nights and the forest on Home
+On the before-and-after picture, pointing at the forest number's foot: **"This doesn't look right. Am I right?"** At the barley field: **"This doesn't look right, am I right? And also, why did you make the barely field so blue? It was beautiful before, but it's fair that you tried to make it better at night, but it's too blue. I think, but you decide how they're gonna look. Like, make it a balanced look."** At the bridge: **"And also this looks weird. There's like miscoloring here compared to the other picture. The rest of the picture."** On the forest number, as an example: **"Why is it like not in the middle? Maybe behind, a little behind the trees. Some of the numbers. And also the one where it says the forest evening one, 23. The same situation here."**
+Reading: blue belongs in the sky, the land keeps its own colour. One patch in another colour than the rest of the picture is the first thing he sees. A number belongs in the middle and in the scene, partly behind something, on something.
+- Redone in the app the same morning, new pictures sent 08:54. No answer yet.
+
 ### 23 Dec 2026, 04:29 to 04:32: "SEE IF IT ACTUALLY MAKES SENSE", and the alarm on Home
 For all work: **"And also like about take a look at your work many times, see if it actually makes sense. That's what I'm meaning by logic."** and "And it looks good."
 On Home's alarm, with a picture of the pill ("Alarm 06:30, This morning, Set"): **"it reminds me of alarm set. On the home, and that's very useful. But it just says undo, this morning. It says like I don't know if you know what I mean ... Can it actually control my alarm? And can it actually set reminders? And can it actually control my calendar? That would be fucking useful."**
