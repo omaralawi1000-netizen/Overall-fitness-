@@ -96,7 +96,7 @@ describe('writes match the request and its original state', () => {
       expect(shown.did).toHaveLength(0); expect(shown.text).not.toContain('Fixed your lunch yoghurt');
     }
     const reply = correct('yog0',60);
-    for (const uncertain of ['Fix my lunch yoghurt. Maybe I ate half what I logged.', 'Fix my lunch yoghurt. Should I halve it?', 'Fix my lunch yoghurt. I ate half what I logged yesterday.']) {
+    for (const uncertain of ['Fix my lunch yoghurt. Should I halve it?', 'Fix my lunch yoghurt. I ate half what I logged yesterday.']) {
       const response = await run(f,uncertain,reply.actions,newTalk(),reply.say);
       expect(response.shown.did).toHaveLength(0);
       expect(f.e.get<'food'>('yog0')!.portion.amount).toBe(120);

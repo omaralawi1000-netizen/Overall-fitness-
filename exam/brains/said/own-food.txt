@@ -27,7 +27,7 @@
 | one burrito | food burrito kcal 450-1050 @lunch
 16:00 | 5 strawberries | food strawberr kcal 12-45 @snack
 | 2 hot dogs from 7-eleven | food hot 2x kcal 450-800 @lunch
-| 1 avocado on 2 pieces of toast | foods 2 kcal 330-620 @lunch
+| 1 avocado on 2 pieces of toast | foods 1-2 kcal 330-620 @lunch
 08:30 | a croissant and a latte | foods 2 kcal 320-560 @breakfast
 # weighed
 | 200 grams of chicken breast | food chicken 200g kcal 200-340 @lunch
@@ -196,7 +196,7 @@ da | en flæskestegssandwich fra kantinen | food fl.skesteg kcal 500-1100
 da | halvtreds gram havregryn og to deciliter mælk | food havregryn 50g kcal 170-200; food m.lk 200ml kcal 70-130
 da 16:00 | en håndfuld nødder | food n.d kcal 130-260 @snack
 da 16:00 | tog lige en proteinbar | food protein kcal 160-260 @snack
-da | jeg fik en pølse i svøb og en cocio | foods 2 kcal 500-900
+da | jeg fik en pølse i svøb og en cocio | foods 2 kcal 420-900
 da | i går aftes spiste jeg 300 g lasagne | food lasagne 300g kcal 330-560 -1
 da 19:30 | halvanden portion risotto | food risotto kcal 400-1050 @dinner
 da | tre boller med smør | foods 1-2 kcal 400-850

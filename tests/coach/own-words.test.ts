@@ -158,4 +158,25 @@ describe('what he did is written down', () => {
     await tell('please take back what you just put in there', { how: 'do', name: 'undo_last', actionId: '', what: '' });
     expect(e.all('food')).toHaveLength(1);
   });
+
+  it('"put it under breakfast" moves the entry, and undo puts it back', async () => {
+    const { e, tell } = await chat();
+    await tell('I had 100 g oats', eat('oats', 100));
+    const id = e.all('food')[0].id;
+    const shown = await tell('put it under breakfast', eat('oats', 100, { meal: 'breakfast', replaces: id }));
+    expect(shown.did[0].label).toMatch(/^moved .+ to breakfast$/);
+    expect(e.all('food').map((x) => [x.id, x.meal])).toEqual([[id, 'breakfast']]);
+    await e.undo(shown.did[0].actionId);
+    expect(e.all('food')[0].meal).toBe('lunch');
+  });
+
+  it('an entry he calls something else, a number that sounds like a word, and a target set again', async () => {
+    const { e, tell } = await chat([meal('oat', 'Oatmeal with milk', day, 350, 420), meal('egg', 'pancakes', day, 100, 200)]);
+    await tell('havregrøden var kun 300 g', { how: 'do', name: 'fix_food', foodId: 'oat', amount: 300 });
+    expect(e.get<'food'>('oat')!.grams).toBe(300);
+    expect((await tell('i ate for boiled eggs', eat('Boiled eggs', 4, { unit: 'piece', kcal: 310 }))).did).toHaveLength(1);
+    await tell('set my water goal to 3 liters', { how: 'do', name: 'set_target', key: 'waterMl', value: 3000 });
+    await tell('hmm 2500', { how: 'do', name: 'set_target', key: 'waterMl', value: 2500 });
+    expect(e.all('settings')[0].targets.waterMl).toBe(2500);
+  });
 });

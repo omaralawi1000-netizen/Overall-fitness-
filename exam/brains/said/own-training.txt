@@ -58,7 +58,7 @@ open | 60x8 >> 60x8 >> 60x6 | set row 60x8 *2; set row 60x6 *1
 open | 60x8 >> undo | none
 open | 60 for 8 and then 60 for 7 | set row 60x8; set row 60x7
 open | 60 kilos 8, 8 and 6 | set row 60x8 *2; set row 60x6 *1
-open | failed at rep 5 with 65 | set row 65x5 *1
+open | failed at rep 5 with 65 | set row 65x4 *1
 open | should I go up in weight next set? | none; says .
 open | how much did I row last time? | none; says 60
 open | how long should I rest? | none; says .

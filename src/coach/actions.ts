@@ -257,6 +257,8 @@ export function expiredMemoryQuestion(reason: string, lang: 'en' | 'da'): string
   return lang === 'da' ? `Slutdatoen ${end} er passeret. Hvilken dato skal noten gælde til?` : `The end date ${end} has passed. What date should the note apply through?`;
 }
 
+const MEAL_WORDS: Record<Meal, [string, string]> = { breakfast: ['breakfast', 'morgenmad'], lunch: ['lunch', 'frokost'], dinner: ['dinner', 'aftensmad'], snack: ['snacks', 'mellemmåltid'] };
+
 /** Steps 1 and 2: validate and check against the current state. Pure: nothing is written here. */
 export function check(p: Proposal, mode: Mode, o: { records: AnyRecord[]; now: number; tz: string; lang?: 'en' | 'da'; workoutDeadline?: number }): Checked {
   const settings = o.records.find((r): r is Settings => r.kind === 'settings' && !r.deleted);
@@ -268,7 +270,7 @@ export function check(p: Proposal, mode: Mode, o: { records: AnyRecord[]; now: n
     const op = editsNote ? ops.find((write) => 'ifRev' in write) : undefined;
     const memoryRev = op && 'ifRev' in op ? op.ifRev : undefined;
     const edit = ops[0];
-    const changed = p.name === 'fix_food' || p.name === 'fix_log' ? edit : p.name === 'log_food' && p.replaces ? ops[1] : undefined;
+    const changed = p.name === 'fix_food' || p.name === 'fix_log' ? edit : p.name === 'log_food' && p.replaces ? ops[1] ?? ops[0] : undefined;
     const foodRev = changed && 'ifRev' in changed ? changed.ifRev : undefined;
     return { ok: true, proposal, mode, preview, label, ops, ...(foodRev !== undefined ? { foodRev } : {}), ...(scope ? { planScope: scope } : {}), ...(memoryRev !== undefined ? { memoryRev } : {}) };
   };
@@ -537,6 +539,11 @@ export function check(p: Proposal, mode: Mode, o: { records: AnyRecord[]; now: n
       const same = wrong && wrong.name.toLowerCase() === p.food.toLowerCase();
       const verb = wrong ? `${da ? 'rettede' : 'changed'} ${same ? '' : `${wrong.name} → `}` : da ? 'loggede ' : 'logged ';
       const was = same ? `${fmt(wrong.portion.amount)} ${unitWord(wrong.portion.unit, wrong.portion.amount, da)} → ` : '';
+      // only the meal or the day moves: the entry stays as it is
+      if (wrong && same && wrong.portion.amount === p.amount && wrong.portion.unit === p.unit && (foodDay !== wrong.day || meal !== wrong.meal)) {
+        const to = [...(meal !== wrong.meal && meal !== 'other' ? [MEAL_WORDS[meal][da ? 1 : 0]] : []), ...(foodDay !== wrong.day ? [foodDay === day ? (da ? 'i dag' : 'today') : dayName(foodDay, da)] : [])].join(', ');
+        return ok(false, `${da ? 'flyttede' : 'moved'} ${wrong.name} ${da ? 'til' : 'to'} ${to}`, [{ op: 'update', id: wrong.id, ifRev: wrong.rev, set: { meal, day: foodDay } }], undefined, { ...p, day: foodDay, meal: meal as Meal });
+      }
       const own = !p.recipeYield && !p.sourced && !p.countWord ? likeLastTime(p.food, p.amount, p.unit, o.records) : undefined;
       if (own) {
         const { nutrients, estimated, ...rest } = own;
@@ -708,7 +715,8 @@ function verify(c: Extract<Checked, { ok: true }>, e: Engine): boolean {
         deepEqual(r.overrides, op.set.overrides) && deepEqual(r.cleared, op.set.cleared);
     }
     case 'skip_sessions': { const plan = r as unknown as Plan | undefined; const set = op.op === 'update' ? (op.set as Partial<Plan>).cleared ?? [] : []; return !!plan && !plan.deleted && set.every((d) => !routineOn(plan, d)); }
-    case 'log_food': return r?.kind === 'food' && !r.deleted && r.day === p.day && r.name === p.food && r.portion.amount === p.amount &&
+    case 'log_food': if (op.op === 'update') return r?.kind === 'food' && !r.deleted && r.day === p.day && r.meal === p.meal;
+      return r?.kind === 'food' && !r.deleted && r.day === p.day && r.name === p.food && r.portion.amount === p.amount &&
       r.portion.unit === p.unit && r.nutrients.kcal === p.kcal && r.nutrients.protein === p.protein;
     case 'fix_log': return !!r && !r.deleted && op.op === 'update' && Object.entries(op.set).every(([k, v]) => deepEqual(r[k] ?? null, v ?? null));
     case 'fix_food': return !!r && !r.deleted && op.op === 'update' && deepEqual((r as unknown as FoodLog).portion, (op.set as Partial<FoodLog>).portion);

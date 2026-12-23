@@ -254,7 +254,7 @@ const among = (said: number[], n: number) => said.some((x) => Math.abs(x - n) < 
 
 /** his words name this entry: "the pancakes", "the water", "my weigh-in", "wrestling" */
 function mentions(r: AnyRecord, text: string): boolean {
-  const words = nameWords(text);
+  const words = nameWords(text.replace(/[.,!?;:](?!\d)/gu, ' '));
   return r.kind === 'food' ? nameWords(r.name).some((w) => w.length > 1 && words.includes(w)) || (!!r.foodRef && words.some((w) => names(w, r as FoodLog)))
     : r.kind === 'water' ? /(?<!\p{L})(?:water|vand)/iu.test(text) : r.kind === 'bodyweight' ? /(?<!\p{L})(?:weigh|scale|vej|vægt)/iu.test(text)
       : r.kind === 'activity' && nameWords(r.name ?? r.type).some((w) => words.includes(w));
@@ -323,11 +323,17 @@ export function understoodFix(p: Proposal, last: Entry[], words: string, records
   const now = chosen.kind === 'food' ? chosen.portion.amount : chosen.kind === 'water' ? chosen.ml : 0;
   // a plain amount is the new one; with "more" or "half" beside it, it can be what to add or the share
   if (!among(said, p.amount) && !(RELATIVE.test(text) && (!MORE.test(text) || !said.length || among(said, Math.abs(p.amount - now)) || said.some((n) => n < 1)))) return false;
+  // "half of it" is half of what stands there, nothing else
+  if (/(?<!\p{L})hal[fv]/iu.test(text) && !said.some((n) => n >= 1) && Math.abs(p.amount - now / 2) > 0.51) return false;
   const when = logDate(text, today);
   if (when.explicit && when.day !== chosen.day) return false;
   const spoken = nameWords(text), named = (r: AnyRecord) => r.kind === 'food' && nameWords(r.name).every((w) => spoken.includes(w));
   if (chosen.kind === 'food' && !mentions(chosen, text) && records.some((r) => !r.deleted && r.id !== id && (r.day === chosen.day || r.day === today) && named(r))) return false;
-  return last.some((r) => r.id === id) ? clear(chosen, last, text) || onlyOne(chosen, text, records) : onlyOne(chosen, text, records) || (!mentions(chosen, text) && !last.length && among(said, now));
+  return last.some((r) => r.id === id) ? clear(chosen, last, text) || onlyOne(chosen, text, records) : onlyOne(chosen, text, records) || (!mentions(chosen, text) && !last.length && (among(said, now) ||
+    // "havregrøden var kun 300 g" for "Oatmeal with milk": he names it another way, and no other entry of that day goes by those words
+    // ("make them four" is clear only when there is nothing else)
+    (/\p{L}{3}/u.test(text) && !records.some((r) => !r.deleted && r.id !== id && r.kind === chosen.kind && r.day === chosen.day &&
+      (/(?<!\p{L})(?:it|that|this|them|they|those|den|det|dem|de)(?!\p{L})/iu.test(text) || mentions(r, words))) && !mentions(chosen, words))));
 }
 
 /** "add 250 ml more, I had a second glass", "one more": more of what the last turn saved, the amount in his own words. */

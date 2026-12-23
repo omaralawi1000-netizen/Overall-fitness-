@@ -86,7 +86,7 @@ function wantOf(raw: string, today = TODAY): Want {
     if (x === 'kcal' && kind !== 'target') w.kcal = range(words[++i]);
     else if (x.startsWith('@')) w.meal = x.slice(1);
     else if (/^-\d$/.test(x)) w.day = addDays(today, Number(x));
-    else if ((m = /^([\d.]+(?:-[\d.]+)?)(g|ml|x)?$/.exec(x))) { w.n = range(m[1]); w.unit = m[2]; }
+    else if ((m = /^(\d[\d.]*(?:-[\d.]+)?)(g|ml|x)?$/.exec(x))) { w.n = range(m[1]); w.unit = m[2]; if (kind === 'note') w.re = new RegExp(m[1], 'u'); }
     else if ((m = /^([\d.]+)x(\d+)$/.exec(x))) w.words.push(m[1], m[2]);
     else if ((m = /^\*(\d+)$/.exec(x))) w.times = Number(m[1]);
     else { w.words.push(x); w.re = new RegExp(x, 'iu'); }

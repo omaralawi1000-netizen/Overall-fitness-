@@ -150,7 +150,7 @@ function targetScope(p: Extract<Proposal, { name: 'set_target' }>, text: string)
   const own = clauses.filter((s) => targetWords[p.key].test(s));
   if (!own.length) return 'mismatch';
   const scoped = own.some((s) => {
-    const values = numbersIn(s);
+    const values = p.key === 'waterMl' && millilitres(s).length ? millilitres(s) : numbersIn(s);
     // In a "from A to B" request B is the proposed target.
     return values.at(-1) === p.value && (values.length === 1 || (values.length === 2 && /\b(?:from|fra)\s+\d/iu.test(s))) &&
       !/\b(?:by|med)\s+\d|\b(?:not|never|ikke|ikke ændre|keep|already|is|was|er|var|behold)\b|don['’]t/iu.test(s) &&

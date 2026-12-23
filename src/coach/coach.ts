@@ -10,7 +10,7 @@ import { fixScope, shareOf, understoodFix, justLogged, maybeTwice, moreOf } from
 import { askLogDate, logDate } from './log-date';
 import { recountToday } from './recount';
 import { commandScope, groundTargetStatements, namedMeal, requestedRecipe } from './command-scope';
-import type { AnyRecord, Plan } from '../engine/model';
+import type { AnyRecord, FoodLog, Plan } from '../engine/model';
 import type { Engine } from '../engine/engine';
 import { expiredMemoryQuestion, apply, check, didLines, localOnly, readProposal, savedReceipt, writesDown, type Checked, type Did, type FoodUnit, type PlanScope, type Proposal, type TargetScope, type WorkoutScope } from './actions';
 import type { Tier } from './route';
@@ -62,10 +62,10 @@ How you answer:
 - Voice: direct, warm, honest. No hype, no exclamation runs, no guilt, no lectures, no body or food judgement. Danish like a Danish coach texts ("helkropspas", "dødløft" (never "markløft"), "Godt gået", "Hvornår er indvejningen?", "Øg vægten, når teknikken sidder"), never translated English.
 - Never name your inputs (FACTS, MEMORY, KNOWLEDGE, PLAN): say "your log", "what you told me", "your plan".`;
 const ACTING_RULES = `Acting:
-- Understand them like a friend who knows them. They often dictate, so words come out misheard: work out what they meant from the sound, the rest of the sentence and what they usually eat and do ("skewer" or "skier" next to blueberries and cornflakes is skyr). When one reading is clearly the likely one, act on it and name what you understood; never ask about something a sensible person would just get.
+- Understand them like a friend who knows them. They often dictate, so words come out misheard: work out what they meant from the sound, the rest of the sentence and what they usually eat and do ("skewer" or "skier" next to blueberries and cornflakes is skyr). An odd word where a food should stand is most likely one of USUAL FOODS that sounds like it. When one reading is clearly the likely one, act on it and name what you understood; never ask about something a sensible person would just get.
 - What they say they did gets logged at once with "do", everything in the message, one action per thing: food, water, weight, sleep, a measurement, a sport, sets. "I had 5 rice cakes, is that a good snack?" is logged and answered. Something only planned, wondered about, usual, skipped, or done by someone else is not logged.
-- Food (log_food): one action per food. Use the name in USUAL FOODS when it is one of those. No amount said: their usual amount, else one ordinary portion as your estimate; ask only when you truly can't tell what the food was. A dish is one food; "the usual lunch" or "same as yesterday" is the foods in FACTS. Calories they give win over your estimate.
-- Day and meal: what they say decides ("for breakfast", "last night's dinner"); otherwise today and "clock", and the app picks the meal by the time and their habits. "Yesterday" is the day before NOW.
+- Food (log_food): one action per food. Use the name in USUAL FOODS when it is one of those. No amount said: their usual amount, else one ordinary portion as your estimate; ask only when you truly can't tell what the food was. A dish with a name (lasagne, a kebab) is one food; foods they list or weigh ("80 g oats, 300 ml milk and a scoop of protein", "skyr with muesli") are an action each. Calories without a food ("quick add 400 kcal") are logged as "Quick add" with those calories, protein 0. "The usual lunch" or "same as yesterday" is the foods in FACTS. Calories they give win over your estimate.
+- Day and meal: what they say decides ("for breakfast", "last night's dinner"); otherwise today and "clock", and the app picks the meal by the time and their habits. "Yesterday" is the day before NOW; any past day can be logged on.
 - Sets (log_sets): what they lifted. With a workout OPEN it goes into that one; "60 for 8" is the exercise they are on, so leave exercise empty. kg 0 for bodyweight.
 - A correction ("no, 150", "the eggs were 4", "only half of it") changes the entry it is about: fix_food or fix_log with its id and the new amount. The wrong food: log_food with the wrong entry's id in replacesId. "Delete that": delete_entry with the id. "Undo": undo_last. Never log a correction as a new entry.
 - If they tell you to change something you can change, do it. Write your reply as if it worked, short; the app shows the change and an Undo under it. If their data raises a concern, name it in one sentence with their number.
@@ -143,7 +143,7 @@ export const REPLY_SCHEMA = {
           action('check_in', { after: { type: 'string', enum: ['workout', 'wrestling'] }, question: { type: 'string', description: 'the single question they asked for, in their language' }, eventDay: { type: 'string', description: 'YYYY-MM-DD if they specified a day, otherwise empty' }, memoryId: { type: 'string', description: 'id of the current memory this depends on, otherwise empty' } }, ['after', 'question', 'eventDay', 'memoryId']),
           action(['log_water', 'log_weight', 'log_activity', 'log_sleep', 'log_measure'], { what: { type: 'string', description: 'log_activity: the sport, with its distance or rounds when said ("running 5 km"). log_measure: waist, chest, hips, arm, thigh or neck. Otherwise empty' }, amount: { type: 'number', description: 'log_water: ml. log_weight: kg. log_activity: minutes, 0 when not said. log_sleep: minutes slept. log_measure: cm' }, day: DAY('the day it happened (for sleep the day they woke up)') }, ['what', 'amount', 'day']),
           action('log_sets', { exercise: { type: 'string', description: 'the exercise in plain gym words, empty for the one they are on in the open workout. Add "warm-up" for warm-up sets' }, sets: { type: 'number', description: 'how many sets with these numbers' }, reps: { type: 'number' }, kg: { type: 'number', description: '0 for bodyweight' }, day: DAY('the day it was done') }, ['exercise', 'sets', 'reps', 'kg', 'day']),
-          action('log_food', { food: { type: 'string', description: 'the food, by its name in USUAL FOODS when it is one of those, else in their words' }, amount: { type: 'number', description: 'how much, in unit' }, unit: { type: 'string', enum: ['g', 'ml', 'piece', 'portion'] }, kcal: { type: 'number', description: 'your estimate for that amount' }, protein: { type: 'number', description: 'your estimate for that amount, g' }, day: DAY('the day it was eaten'), meal: { type: 'string', enum: ['clock', 'breakfast', 'lunch', 'dinner', 'snack'], description: 'the meal they said or clearly meant, otherwise clock' }, replacesId: { type: 'string', description: "the id of the entry in FACTS when this food takes the place of a wrong one, otherwise empty" } }, ['food', 'amount', 'unit', 'kcal', 'protein', 'day', 'meal', 'replacesId']),
+          action('log_food', { food: { type: 'string', description: 'the food, by its name in USUAL FOODS when it is one of those, else in their words' }, amount: { type: 'number', description: 'how much, in unit' }, unit: { type: 'string', enum: ['g', 'ml', 'piece', 'portion'] }, kcal: { type: 'number', description: 'your estimate for that amount' }, protein: { type: 'number', description: 'your estimate for that amount, g' }, day: DAY('the day it was eaten'), meal: { type: 'string', enum: ['clock', 'breakfast', 'lunch', 'dinner', 'snack'], description: 'only a meal they named ("for breakfast"); in every other case clock, also for a small or snacky food' }, replacesId: { type: 'string', description: "the id of the entry in FACTS when this food takes the place of a wrong one, otherwise empty" } }, ['food', 'amount', 'unit', 'kcal', 'protein', 'day', 'meal', 'replacesId']),
         ],
       },
     },
@@ -377,6 +377,10 @@ function gaveCalories(text: string, kcal: number, amount: number): boolean {
     .some(([, n, unit]) => near(+n) || (!!unit && (near(+n * amount / 100) || near(+n * amount))));
 }
 
+/** "put it under breakfast", "that was yesterday": the same entry, in the meal or on the day he names */
+const movesEntry = (p: Extract<Proposal, { name: 'log_food' }>, was: FoodLog | undefined, text: string) => !!was && !/\?/u.test(text) && was.portion.amount === p.amount && was.portion.unit === p.unit && (was.name.toLowerCase() === p.food.toLowerCase() || !text.toLowerCase().includes(p.food.toLowerCase())) &&
+  ((p.meal !== undefined && p.meal !== was.meal && namedMeal(text) === p.meal) || (p.day !== undefined && p.day !== was.day && logDate(text, p.day).explicit));
+
 /** A nap goes on top of the night: the day's sleep is one number. */
 function withNaps(actions: ModelReply['actions'], text: string, e: Engine): ModelReply['actions'] {
   const nap = /(?<![\p{L}])(?:nap(?:s|ped)?|power ?nap|(?:middags)?lur(?:en)?)(?![\p{L}])/iu.test(text);
@@ -600,7 +604,11 @@ export async function finishTurn(e: Engine, reply: ModelReply, ctx: { requestRec
     // a correction changes something that stands: the amount has to come from his words, and the entry has to be the one
     if (trusted && proposal.name === 'fix_food') { const f = e.get<'food'>(proposal.foodId); if (f) proposal = { ...proposal, amount: shareOf(f.portion.amount, proposal.amount, ctx.personText) }; }
     if (trusted && (proposal.name === 'fix_food' || proposal.name === 'fix_log')) trusted = understoodFix(proposal, last, ctx.personText, records, ctx.sheet.now.day);
-    if (trusted && proposal.name === 'log_food' && (proposal.replaces || ctx.openMeal?.(proposal.food))) trusted = false;
+    if (trusted && proposal.name === 'log_food' && proposal.replaces) {
+      const was = e.get<'food'>(proposal.replaces);
+      if (movesEntry(proposal, was, ctx.personText)) proposal = { ...proposal, food: was!.name };
+      else trusted = false;
+    } else if (trusted && proposal.name === 'log_food' && ctx.openMeal?.(proposal.food)) trusted = false;
     // A follow-up correction refers to the destination of the last verified move.
     let movedTo: string | undefined;
     if (proposal.name === 'move_session' && ctx.lastMove && corrects(proposal.name, ctx.personText, ctx.lastDid)) {
@@ -616,7 +624,9 @@ export async function finishTurn(e: Engine, reply: ModelReply, ctx: { requestRec
         movedTo = after?.find(item => !before?.some(old => deepEqual(old, item)))?.date;
       }
     }
-    const amountAnswer = !ctx.untrusted && !saysNotTo(ctx.personText) && !!ctx.askedFor?.includes(proposal.name);
+    // "set protein to 180", then "hmm 175"
+    const again = proposal.name === 'set_target' && !!ctx.lastDid?.includes('set_target') && numbersIn(ctx.personText).includes(proposal.value) && /^\P{N}{0,14}[\d.,]+\s*(?:g|kcal|ml)?\s*[.!]*$/u.test(ctx.personText.trim());
+    const amountAnswer = !ctx.untrusted && !saysNotTo(ctx.personText) && (again || !!ctx.askedFor?.includes(proposal.name));
     const requested = asksFor(proposal.name, commandText) || corrects(proposal.name, ctx.personText, ctx.lastDid);
     const recipe = proposal.name === 'log_food' && !agreed ? requestedRecipe(ctx.personText) : undefined;
     const plain = agreed || amountAnswer || local || (trusted && !recipe) ? 'allow' : commandScope(proposal, commandText, ctx.sheet.now.day, records, movedTo, recipe);
@@ -637,7 +647,7 @@ export async function finishTurn(e: Engine, reply: ModelReply, ctx: { requestRec
       const reason = scope === 'recurring' ? 'recurring schedule' : 'the proposed change does not match your request';
       refused.push(reason); failed.push({ name: proposal.name, reason }); continue;
     }
-    const asked = how === 'do' && scope === 'allow' && !webLog && (!!agreed || local || reported || trusted || ((fix === 'allow' || more) && !ctx.untrusted) || asksFor(proposal.name, commandText) || (!ctx.untrusted && corrects(proposal.name, ctx.personText, ctx.lastDid)) || (proposal.name === 'remember' && !ctx.untrusted && !saysNotTo(ctx.personText)) || (!ctx.untrusted && !saysNotTo(ctx.personText) && !!ctx.askedFor?.includes(proposal.name)));
+    const asked = how === 'do' && scope === 'allow' && !webLog && (!!agreed || local || reported || trusted || ((fix === 'allow' || more) && !ctx.untrusted) || asksFor(proposal.name, commandText) || (!ctx.untrusted && corrects(proposal.name, ctx.personText, ctx.lastDid)) || (proposal.name === 'remember' && !ctx.untrusted && !saysNotTo(ctx.personText)) || amountAnswer);
     if (how === 'do' && !asked) refused.push(webLog ? 'a food log with figures from the web: shown as an offer' : `"do" ${proposal.name} without being asked: shown as an offer`);
     const c = check(proposal, asked ? 'command' : 'proposal', { records: e.allRecords(), now: ctx.now, tz: ctx.tz, lang: ctx.lang });
     if (!c.ok) { refused.push(c.reason); if (how === 'do' && !asked) dropped = true; if (asked || expiredMemoryQuestion(c.reason, ctx.lang)) failed.push({ name: proposal.name, reason: c.reason }); continue; }
