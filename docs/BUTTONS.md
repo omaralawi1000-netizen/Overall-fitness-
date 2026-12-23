@@ -19,11 +19,12 @@ Omar: "many pop-ups. How are they going to be? ... we need to use logic, what ma
 |---|---|---|
 | **In its place** | The card already shows it, or it is one tap | Nothing opens. The glass of water fills, How to do it and Swap unfold inside the card, Move it shows the days under the button. |
 | **Small** | One quick choice, or a tool | Grows out of the button: Adjust, Log it as, Copy, Add a note, +, Food's other days, microphone, barcode, camera. |
-| **The card grows** | You want to know more about that card | The card itself gets bigger and the screen stays behind it: a meal, an exercise, a day, a past workout, Stronger, Muscles, Last 7 days, Heart, Steps, Cardio, Weight. X, a tap beside it, back or a swipe down. |
-| **The whole screen** | You stay there a while, or it is longer than a screen | Sleep, Add food, Your week (the calendar button in Train) and You. Later the workout. |
+| **The card grows** | You want to know more about that card | The card itself gets bigger and the screen stays behind it: a meal, an exercise, a day, a past workout, Stronger, Muscles. X, a tap beside it, back or a swipe down. |
+| **The whole screen** | You stay there a while, or it is longer than a screen | Every widget of Health (Sleep, Heart, Steps, Cardio, Weight, Last 7 days), Add food, Your week (the calendar button in Train) and You. Later the workout. |
 
 - A card that grows keeps its title and X still while its contents scroll. It stands clear of the wide button at the bottom, or covers all of it, never half.
 - Never a pop-up on a pop-up.
+- **Health has no small pop-ups.** Omar, 23 Dec 23:47: "There's a fuck ton of data you need. So a little pop-up is not worth it ... I want to be able to see the data when I want to." The widget itself grows into the page, the other widgets stay where they are until the page covers them, and on the way back they are already there. The thread "Get the health look right" draws the pages; in the page with all four screens they are still small cards until then.
 - Cut because the card already shows it: the Eaten today page, the Water page, the Last workouts page. How to do it, Swap and Move it lost their own pop-ups.
 
 ## Seven rules for every button
@@ -115,7 +116,7 @@ With less motion switched on in Android, everything fades in 0.2 s instead.
 
 | Button | What it does | With nothing to show | |
 |---|---|---|---|
-| Sleep, Heart, Steps, Cardio, Weight | Sleep on the whole screen, the others as a card that grows, in the card's own colour | "Nothing from the watch yet" and Connect | ✓ |
+| Sleep, Heart, Steps, Cardio, Weight | Each on the whole screen, in the card's own colour, with everything the watch sends | "Nothing from the watch yet" and Connect | ◐ Sleep works, the others are still a card that grows |
 | Fresh, A bit, Very | Marks it, and says what changes in training | Goes once you have trained | ✓ |
 | Remind me at 22:45 | Sets the reminder, the button says so | | ✓ |
 | Last 7 days | The three weeks side by side | Fewer than three nights: no average | ✓ |
@@ -138,7 +139,10 @@ With less motion switched on in Android, everything fades in 0.2 s instead.
 
 - **Top.** Nothing behind it. Round buttons 48, 36 from the top, 14 from the right, 8 apart, each with its own blur. Title 28/600 at 24 from the left. Content dissolves between 98 and 48 px from the top with a mask on the list, never with blur.
 - **Food and Train are floating cards**, the same card as in Home and Health: the place shows round them and between them. (Until 23 Dec 22:22 they were one full-width sheet. He turned that down.) Their contents and order are those of their own pages.
-- **Where a swipe stops** (`rests()` in `app.js`). Never on half a card. Every screen gets invisible stops, about one per card: a card whole under the title, 96 px from the top. Each stop is shifted up to 24 px to the place where no line of words and no filled button is cut by the title's glass, by the main bar or by the navigation bar. The end of the page is a stop too; if needed the page gets a little longer so the last cards can stand whole. The browser glides there itself (scroll snap, proximity).
+- **Where a swipe stops** (`rests()` in `app.js`). Every place where nothing is cut is a place to rest, so the page never slides far when it is let go (a slow 200 px swipe on Train slid back 85 px when there was one stop per card; now about 50 at most). Each point of the page gets a score: a line cut by the title's glass or a bar, a line right under the glass, words showing between the title and the round buttons, a filled button behind glass, a card half gone. A card whole under the title, 96 px from the top, is preferred. Stops are 26 to 104 px apart; in a long list the least bad one is taken. The browser glides there itself (scroll snap, proximity).
+- **The title has finished changing at the first stop** (`linkTop()`, `by`): never "Push 60 min" half faded. On a short screen the change is quicker, up to 150 px on a tall one.
+- **A card on its way out fades while its foot passes 124 to 90 px from the top**, so nothing of it shows between the title and the round buttons. The whole card, never a strip or a blur over the page.
+- **Food on a short screen** (less than 56 px for the digits, a page under about 700 px high): "1947 kcal left of 2500" is one line under Today. Tall digits of 20 px behind the mountain said nothing.
 - **Title piece.** 48 high at 14 from the left. One line in ordinary digits: title 17/600, number 17/600, words 15/500. The tall digits go up in one straight path (left edge, height and size together, 1:1 with the finger) and are gone into the glass at 80% of the swipe; the line comes from 74%, so the same number never shows twice. When a finger lets go in the app: Home's spring, response .46 opening and .40 closing, damping 1 (`aven2/home-number-up-2026-12-23/`). Compared on 412 x 892 and 360 x 708 with the same line without glass under the title: there the cards run through the words on the small phone. The thin tall digits were hard to read this small.
 - **Health's big number.** In the middle, behind the mountain, its feet 5 px behind the first card. Five cuts of the same digits (`tall-a` to `tall-e`); the widest that stays under 256 px is used, so 7 h 40 and 23:00 are equally tall.
 - **Bottom.** Navigation bar 60 high, 14 from the bottom. Main bar 60 high, 84 from the bottom, so 10 between them. Health and the swiped-up Home have only the navigation bar. Coach 60 round.
@@ -168,12 +172,19 @@ With less motion switched on in Android, everything fades in 0.2 s instead.
   - **Nothing new at the press.** Everything that travels when a box closes gets its copy and its own layer while the box is open, never at the tap that closes it. That was the blink on closing Add food and Breakfast; 12 of 12 films clean on the OnePlus since 1798048798-9d8b. Two traps: a copy takes over `visibility: visible` written on the piece itself and then lies on top unseen, and a CSS transition meant for the bar also runs on the copy (`.old * { transition: none }`). `laybox.cjs` counts the new layers at the closing tap.
   - A card that only fades away keeps its size. A card that changes size is drawn again in every frame: Health to Train went from 326 to 207 ms of drawing in the first 0.4 s (`stall.cjs`, test browser, processor slowed down four times).
   - **See-through pictures: plain `img`, not the canvas below.** In the evening the barbell stood in a black box on the OnePlus, 10 of 10 visits; as a plain picture 0 of 8. Chrome's exact reason is not known. A layer that holds nothing but one picture is still drawn anew at every other size, so in the test browser the gym got a touch sharper 5 to 10 frames after landing. One unseen point beside the picture (`.gp::before`) stops that.
+- **Made before it moves** (OnePlus, 23 Dec 23:25: every opening skipped 3 or 4 pictures, exactly when it moves fastest; Omar's "it's not easing"). The spring was fine. At the tap the whole box was built, and in the first two pictures the phone drew all its words, photos and its shadow, while the spring already ran on real time. Closing draws the same box and never skipped.
+  - `prepare()` builds the box while the finger is still down, unseen (`NEAR`, `inert`). `open()` takes it if it still fits. A finger that moves 9 px or a scroll throws it away.
+  - `calm(n)`: the springs stand still until n pictures have been drawn, then for 9 pictures no step is longer than 1/60 s. A late picture makes it wait, never leap. Tab changes use it too.
+  - Chrome holds every timer back about 100 ms after a finger lands. Count pictures instead (`soon()`).
+  - A shadow has one size and is stretched with `transform`; a new width in every picture is drawn anew in every picture.
+  - Something that gives under the finger (`scale`) is placed with the `translate` property, not with `transform`, or the press pulls it aside and the box opens from and closes into the wrong place.
+- **The back button.** One step is kept in reserve in the browser's history as long as the app is used (`latch()`), so opening and closing cost nothing. Writing it 0.4 s after the opening was wrong: back pressed at once left the app (`backb.cjs`).
 - **The phone's picture memory.** On the OnePlus parts of Train stayed empty in the evening, in 5 of 10 visits. The page kept the day pictures and the evening pictures at once. Hide the light that is not showing (`visibility`, not only opacity) and never draw a canvas larger than its picture. Train in the evening went from 346 to 56 MB of tiles, measured in a test browser with `mem.cjs`. Confirmed on the OnePlus: no empty parts any more. With the see-through pictures as plain ones it is 83 MB; at 74 MB the OnePlus was still clean.
 - **When the screen changes size or light**, Home stays swiped up if it was. Before, it jumped to the top.
 - **What travels together keeps its order.** A picture that stands left of its name on the card and right of it in the pop-up has to cross it. Lay the pop-up out like the card, only larger, and give all of them one clock.
   - Measure a travelling word on the word itself, not on its box with the room around it. Else it hops where the big word hands over to the small one (up to 15 points, 152 for "Start push").
   - A button on a card has no blur of its own. The pop-up keeps its blur until it no longer lies over other words.
-- **Tab change.** One spring for the place, the cards and their glass (.52, back from Train .62, into Train .76). Each card goes to the nearest card of the next screen; a wide card may split in two. A card without a partner rises 72 px in its own place, or sinks 40 px and fades. What stands on a card rides with that card. What the new screen brings comes with its words on it:
+- **Tab change.** One spring for the place, the cards and their glass (.52, back from Train .58, into Train .68). The cards keep their order: row by row from the top, the nearest that fits, never across each other ("Sleep" lay over "Heart" for 0.1 s when each card simply took the nearest). A wide card may split in two. A card without a partner keeps its place in the row of cards, or sinks 40 px and fades. What stands on a card rides with that card. What the new screen brings comes with its words on it:
   - **Never an empty card.** Old and new overlap: the new words start before the old ones are quite gone. Empty glass for 50 to 100 ms reads as a hole (OnePlus, 23 Dec).
   - Out of the main bar everything rises whole, at the size it rests in, and goes back down whole with its words.
   - A filled button never passes behind a bar either. It shows once the bar it lies in has come clear of the navigation bar, with its word on it (`upClear`).
@@ -197,7 +208,9 @@ Titles at two heights (37 and 66), left edges 20 and 24, three colours of round 
 
 ## Checked
 
-Third round (floating), 23 Dec, in a test browser on a computer: every button pressed and closed again day and evening with nothing left behind; everything that logs or changes, with Undo; every tab change and most openings, closings and throws filmed; stops of a swipe with a real finger at 412 x 757, 412 x 892 and 360 x 708. Not on any phone yet.
+Third round (floating), 23 Dec, in a test browser on a computer: every button pressed and closed again day and evening with nothing left behind; everything that logs or changes, with Undo; every tab change and most openings, closings and throws filmed; stops of a swipe with a real finger at 412 x 757, 412 x 892 and 360 x 708.
+
+On the OnePlus, 23 Dec 23:25 (version 1798064080-adee, 360 wide): Breakfast grows out of its tile and lands exactly, also after three throws; closing 58 to 60 pictures a second; swiping 60 to 67. Faults: skipped pictures at every opening (55 to 59 a second, worst 33 ms; Sleep 46 to 50, worst 92), Your week cut at the right edge, crossing words from Food to Health, a slide back of 85 px on Train, rests halfway through the title. 1798067195-e5c6 (24 Dec 00:06) answers them; tested in a test browser only, the phone run is asked for. Not explained: cards on Food with glass but no words for two pictures, seen once.
 
 Second round, 23 Dec, in a test browser on a computer:
 - Every button that changes something pressed, day and evening. Each says what it did, and Undo brings back the same words.
