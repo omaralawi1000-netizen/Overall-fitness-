@@ -75,6 +75,12 @@ Asked whether design threads should keep using it, Omar said: "No, delete that."
 
 ## Entries
 
+### 23 Dec 2026: Health, 14:03: WASTED SPACE, MOVE THE CLOCK AND THE WIDGETS UP
+In the project chat, on the picture with forest evening, mountains by day and mountains evening: "there's a lot of wasted space. I feel like everything, especially the first and third one, can be, and probably many more, can be shifted a little upwards, like with the widgets and the clock and everything. There's a lot of wasted space, you know."
+- He said nothing about the blur, the colours or the number behind the trees. That is not a yes.
+- Answer sent 14:24: `aven2/health-look-2-2026-12-23/`, rules in `docs/DESIGN.md` 10.1. No verdict yet.
+- Lesson: the evening number was smaller and stood on the same line as the day's, so the gap above it was twice as big. Measure the empty stretch in every place and hour before sending.
+
 ### 23 Dec 2026: Health, 05:59: THE BIG NUMBER IN THE MIDDLE, A LITTLE BEHIND THE TREES
 In the project chat: "What it says on the health, 7 hours 40. Why is it like not in the middle? Maybe behind, a little behind the trees. Some of the numbers. And also the one where it says the forest evening one, 23. The same situation here."
 - This is newer than 04:41 ("it doesn't look that good behind that trees"). Reading: trees across the middle of the number were wrong, one tree at its edge is what he means.
