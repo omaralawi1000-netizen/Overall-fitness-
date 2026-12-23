@@ -246,6 +246,7 @@ function stillTalking() {
     return { sec: null, n: notification(2) };
   };
   const over = said('Rest over', 30);
+  sleep(2000); // the workout's own card is redrawn right after the alert
   const bar = notification();
   check('S1a', 'still talking: "Rest over" on the locked phone, Aven gone', over.sec !== null && !procs().app, { ...over, ticket });
   check('S1a', 'still talking: the workout stays in the live bar beside it, counting how long he is over, and the two are not folded together',
