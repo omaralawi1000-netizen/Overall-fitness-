@@ -177,6 +177,7 @@ function Talk({ s, sky }: { s: Session; sky: keyof typeof WALLPAPERS }) {
     if (chat.busy) return;
     // Local commands (set logs, short finish, water/weight, red-flag safety) run immediately with no API key.
     if (!s.hasKey() && !chat.canAnswerLocally(text)) { setNeedKey({ then: text }); toEnd(); return; }
+    setNeedKey(null); // he went on to something that needs no key: its answer comes last, never above a card he can't see past
     setErr(null);
     if (!again) born.current.add(chat.mine(text).id);
     setWait('quick'); bump(); toEnd();
