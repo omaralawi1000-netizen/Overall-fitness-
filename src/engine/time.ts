@@ -11,9 +11,9 @@ export function deviceTz(): string {
   try { return Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'; } catch { return 'UTC'; }
 }
 
-const PARTS = new Map<string, Intl.DateTimeFormat>();
-/** The wall clock in `tz` at moment `ms`: year, month (1–12), day, hour (0–23), minute. */
-export function wallClock(ms: number, tz: string): { y: number; m: number; d: number; h: number; min: number } {
+const PARTS = new Map<string, Intl.DateTimeFormat>(), AHEAD = new Map<string, Map<number, number>>();
+const DAY_MS = 86_400_000;
+function asked(ms: number, tz: string): { y: number; m: number; d: number; h: number; min: number } {
   let f = PARTS.get(tz);
   if (!f) {
     f = new Intl.DateTimeFormat('en-GB', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
@@ -22,6 +22,27 @@ export function wallClock(ms: number, tz: string): { y: number; m: number; d: nu
   const p: Record<string, number> = {};
   for (const x of f.formatToParts(new Date(ms))) if (x.type !== 'literal') p[x.type] = Number(x.value);
   return { y: p.year, m: p.month, d: p.day, h: p.hour % 24, min: p.minute };
+}
+/** How far the clock in `tz` is ahead of UTC when that UTC day begins, in ms. */
+function aheadOn(day: number, tz: string): number {
+  let days = AHEAD.get(tz);
+  if (!days) AHEAD.set(tz, (days = new Map()));
+  let ahead = days.get(day);
+  if (ahead === undefined) {
+    const at = day * DAY_MS, w = asked(at, tz);
+    days.set(day, (ahead = Date.UTC(w.y, w.m - 1, w.d, w.h, w.min) - at));
+  }
+  return ahead;
+}
+/**
+ * The wall clock in `tz` at moment `ms`: year, month (1–12), day, hour (0–23), minute. Asking the system is slow, and years
+ * of records ask thousands of times, so it is asked once a day; on a day the clocks change, for every moment.
+ */
+export function wallClock(ms: number, tz: string): { y: number; m: number; d: number; h: number; min: number } {
+  const day = Math.floor(ms / DAY_MS), ahead = aheadOn(day, tz);
+  if (ahead !== aheadOn(day + 1, tz)) return asked(ms, tz);
+  const t = new Date(ms + ahead);
+  return { y: t.getUTCFullYear(), m: t.getUTCMonth() + 1, d: t.getUTCDate(), h: t.getUTCHours(), min: t.getUTCMinutes() };
 }
 
 /** A day can start at 0–6 o'clock. */

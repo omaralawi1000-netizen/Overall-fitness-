@@ -97,14 +97,14 @@ export const expandWorkout = () => layerSubs.forEach((f) => f('expand'));
 
 /**
  * Start a workout from anywhere: a routine by id, today's planned one with `'today'`, or an empty one. If one is already
- * open it just comes up (never two at once).
+ * open it just comes up (never two at once). Answers with what it started, for an Undo.
  */
-export async function beginWorkout(routineId?: string | 'today'): Promise<void> {
+export async function beginWorkout(routineId?: string | 'today'): Promise<{ id: string; name: string } | null> {
   const e = await load();
   // a finish that may still fail, or an Undo still bringing a workout back, decides first: never two open at once
   await e.settle();
   const records = e.allRecords();
-  if (openDrafts(records).length) { expandWorkout(); return; }
+  if (openDrafts(records).length) { expandWorkout(); return null; }
   const settings = records.find((r): r is Settings => r.kind === 'settings' && !r.deleted);
   const lang = APP_LANG;
   const now = Date.now();
@@ -113,9 +113,10 @@ export async function beginWorkout(routineId?: string | 'today'): Promise<void> 
   const { ops } = routine && routine.kind === 'routine'
     ? startRoutine({ routine, records, now, day, restDefaultSec: settings?.restDefaultSec })
     : startEmpty({ now, day, name: t(lang, 'emptyName') });
-  const label = `Started ${routine && routine.kind === 'routine' ? routine.name : 'a workout'}`;
+  const name = routine && routine.kind === 'routine' ? routine.name : t(lang, 'emptyName'), label = `Started ${routine ? name : 'a workout'}`;
   const { id, result } = e.run({ type: 'session.start', label, ops, source: 'tap' });
   sayIfNotSaved(e, id, result, label);
   // the layer mounts on the next change; ask it to come up once it's there
   setTimeout(expandWorkout, 0);
+  return { id, name };
 }

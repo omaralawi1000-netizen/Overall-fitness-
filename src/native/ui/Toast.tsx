@@ -15,9 +15,10 @@ import { SIZE, TYPE, useBarLook } from './theme';
 export function Toast() {
   const { note, tab, stack, dock, mini } = useNav();
   if (!note) return null;
-  // above the tab's own bar when it has one and nothing is pushed over it (nav.setDock)
+  // above the tab's own bar when it has one and nothing is pushed over it (nav.setDock); on the home the open workout is in
+  // that bar, not on top of it
   const lift = stack.length ? 0 : (dock[tab] ?? 0);
-  return <Note key={note.id} id={note.id} text={note.text} undo={note.undo} action={note.action ?? 'Undo'} stays={!!note.sticky && !!note.undo} lift={(lift ? lift + 10 : 0) + mini} />;
+  return <Note key={note.id} id={note.id} text={note.text} undo={note.undo} action={note.action ?? 'Undo'} stays={!!note.sticky && !!note.undo} lift={(lift ? lift + 10 : 0) + (tab === 'home' && lift ? 0 : mini)} />;
 }
 
 function Note({ id, text, undo, action, stays, lift }: { id: number; text: string; undo?: () => void; action: string; stays: boolean; lift: number }) {

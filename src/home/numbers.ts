@@ -5,13 +5,14 @@
  * and Coach never disagree, and never invents default targets onto real data.
  */
 import type { Engine } from '../engine/engine';
-import type { AnyRecord, Bodyweight, FoodLog, HealthDay, Session, Settings, Sleep, Water } from '../engine/model';
+import type { AnyRecord, Bodyweight, FoodLog, HealthDay, Session, Settings, Water } from '../engine/model';
 import { latestWeighIn, recordedWeighIns } from '../engine/bodyweight';
 import { dailyFoods } from '../engine/planned-meals';
 import { addDays, dayKeyAt, deviceTz, startOfWeek, weekdayOf } from '../engine/time';
 import { dayPlan, routineFor, weekPlan } from '../engine/week';
 import { openDrafts, sessionDay as dayOfSession } from '../engine/workout';
 import { sumFoods } from '../food/totals';
+import { sleepNow, type HealthClock } from '../health/sleep';
 
 export interface HomeNumbers {
   real: boolean;
@@ -135,16 +136,16 @@ export function homeNumbers(e: Engine | null, now = Date.now(), tz = deviceTz())
     trainingNow: openDrafts(e.allRecords()).sort((a, b) => (b.startedAt ?? 0) - (a.startedAt ?? 0))[0]?.name ?? null,
     weights: trend,
     week,
-    health: healthToday(e, today),
+    health: healthToday(e, { today, now, tz }),
   };
 }
 
-/** Last night's sleep (the sleep that ended today), today's steps and resting heart rate, from the watch's records. */
-function healthToday(e: Engine, today: string): Health {
-  const day = live<HealthDay>(e, 'healthDay').filter((h) => h.day === today).sort((a, b) => b.updatedAt - a.updatedAt)[0];
-  const night = live<Sleep>(e, 'sleep').filter((s) => s.day === today).sort((a, b) => b.end - a.end)[0];
-  const slept = night ? night.minutes ?? Math.round((night.end - night.start) / 60000) : day?.sleepMin ?? null;
-  return { sleepMin: slept ?? null, steps: day?.steps ?? null, restHr: day?.restHr ?? null };
+/** Last night's sleep as the Health part and the home's page count it (a nap never stands in for the night), today's steps
+ * and resting heart rate. */
+function healthToday(e: Engine, c: HealthClock): Health {
+  const day = live<HealthDay>(e, 'healthDay').filter((h) => h.day === c.today).sort((a, b) => b.updatedAt - a.updatedAt)[0];
+  const last = sleepNow(e.allRecords(), c).lastNight;
+  return { sleepMin: last.state === 'known' ? last.night.minutes : null, steps: day?.steps ?? null, restHr: day?.restHr ?? null };
 }
 
 /** The heading for the day the totals count (before his day-start hour that is still yesterday). */

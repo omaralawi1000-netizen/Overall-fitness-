@@ -45,6 +45,8 @@ export interface Day extends Clock {
   meals: Partial<Record<Slot, UsualMeal>>; mealTimes: Partial<Record<Slot, number>>;
   /** logged any food in the last two weeks */
   logsFood: boolean;
+  /** they marked today's food complete: what isn't logged wasn't eaten */
+  fed: boolean;
   goal?: number; kcalGoal?: number;
   plan: DayPlan[];
 }
@@ -64,6 +66,7 @@ export function readDay(all: AnyRecord[], c: Clock): Day {
     L: (en, da) => (lang === 'da' ? da : en),
     sleep: sleepNow(records, clock), nights: [...knownNights(records, clock, 28).nights].sort((a, b) => (a.day < b.day ? 1 : -1)),
     logsFood: foods.some((f) => f.day > since && f.day <= key),
+    fed: records.some((r) => r.kind === 'dayNote' && !!r.foodComplete && (r.day ?? dayKeyAt(r.at, r.tz, dayStart)) === key),
     ...(goal && goal > 0 ? { goal } : {}), ...(kcalGoal && kcalGoal > 0 ? { kcalGoal } : {}),
     plan: weekPlan(records, addDays(key, -7), key, 22),
   };

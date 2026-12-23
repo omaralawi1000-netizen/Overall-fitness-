@@ -288,7 +288,7 @@ const HOME = (() => {
   }
   let tipT = 0;
   const chg = { i: -1, k: spring(0, 0.62) };   // this moment's number changing, digit by digit
-  let P = null, target = nowI, dragging = false, lastAct = 0, started = false, landK = 'sf', skyK = 'sf', skyD = false, thumb = [0, 0], elev = 20, rest = false, inkWas = null, layWas = null;
+  let P = null, target = nowI, dragging = false, lastAct = 0, started = false, landK = 'sf', skyK = 'sf', skyD = false, thumb = [0, 0], elev = 20, rest = false, inkWas = null, layWas = null, curWas = -1;
 
   // ---------- the day as a track ----------
   // a swipe runs along the moments one by one. A jump further than that (a dot, the date, back to now) doesn't leaf through the ones in between:
@@ -429,6 +429,7 @@ const HOME = (() => {
       wTick(t); paint(t, dt); if (!shown) { shown = true; $('ui').classList.add('on'); }
       if (skyD !== inkWas) { inkWas = skyD; post({ type: 'ink', dark: skyD }); }
       const l = layer(); if (l !== layWas) { layWas = l; post({ type: 'layer', layer: l }); }
+      if (cur !== curWas) { curWas = cur; post({ type: 'at', i: cur }); }
       if (land && started && !day.on && !P && words.v > 0.99 && !HOME_.flying() && !st.carry) { store('aven-flown', land); land = null; carryOn(); }
     }
   }
@@ -494,7 +495,8 @@ const HOME = (() => {
     const C = pal(elev), over = clamp((Math.abs(a[0] - b[0]) - 0.12) / 0.2); g.uniform4f('uSn', mix(a[0], b[0], f.x), C[4] * mix(a[1], b[1], f.x) * (1 - over * 4 * f.x * (1 - f.x)), f.ph * 0.3, 0);
     ['uCl', 'uCs', 'uCh', 'uCg'].forEach((m, j) => g.uniform3f(m, ...C[j])); g.activeTexture(g.TEXTURE5); g.bindTexture(g.TEXTURE_2D_ARRAY, bankT);
   }
-  function stand(pl) { const g = LAND[(pl && pl.prefix) || landK] || LAND.sf, b = Math.min(scrY(g.base), g.peak ? scrY(g.peak) + 0.19 * L.cap : 1e4), l = g.front ? b : scrY(g.low); return { base: b, low: l, D: l - b + L.cap * 1.03, g }; }
+  function stand(pl) { if (HOME_.simple) { const b = L.head + 20 + L.cap; return { base: b, low: b, D: L.cap * 1.03, g: LAND.sf }; }   // no land to stand on: under the words
+    const g = LAND[(pl && pl.prefix) || landK] || LAND.sf, b = Math.min(scrY(g.base), g.peak ? scrY(g.peak) + 0.19 * L.cap : 1e4), l = g.front ? b : scrY(g.low); return { base: b, low: l, D: l - b + L.cap * 1.03, g }; }
   let unitOn = false;   // the opening is over: from here on the number always says what it is
   let hideUp = false;   // the number is on its way back up
   const digitP = (x, k, n) => { const s = n > 1 ? 0.30 : 0; return clamp(x * (1 + s) - s * k / Math.max(1, n - 1)); };

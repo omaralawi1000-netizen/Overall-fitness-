@@ -15,6 +15,8 @@
   <uses-permission android:name="android.permission.WAKE_LOCK" />
   <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
   <uses-permission android:name="android.permission.VIBRATE" />
+  <!-- the home's evening sets the morning's alarm in the phone's own clock -->
+  <uses-permission android:name="com.android.alarm.permission.SET_ALARM" />
   <application>
     <!-- the problem log in the app's process; it provides nothing and nothing outside can reach it -->
     <provider android:name="dev.aven2.core.ProblemStart" android:authorities="${applicationId}.problems" android:exported="false" />

@@ -182,7 +182,7 @@ export function moments(d: Day): { list: Moment[]; now: number } {
   /** What comes after a moment that is dealt with. */
   const next = (i: number): Pill => {
     if (waiting && !running) return sessionRow(waiting);
-    for (let j = i + 1; j < 4; j++) { const s = spots[j].key; if ((s === 'lunch' || s === 'dinner') && d.logsFood && !inSlot(s).length) return mealRow(s, true); }
+    for (let j = i + 1; j < 4; j++) { const s = spots[j].key; if ((s === 'lunch' || s === 'dinner') && d.logsFood && !d.fed && !inSlot(s).length) return mealRow(s, true); }
     return tomorrowRow();
   };
   const tomorrow = planOn(d, addDays(d.key, 1)), tomorrows = tomorrow.items.filter((i) => i.state === 'planned');
@@ -218,7 +218,7 @@ export function moments(d: Day): { list: Moment[]; now: number } {
 
   const mealMoment = (s: 'lunch' | 'dinner'): Omit<Moment, 'at' | 'key'> => {
     const k = rel(s), here = inSlot(s), name = slotName(d, s), spot = spots[at(s)], before = eaten.filter((f) => d.hourOf(f.food.at) <= spot.at + 0.5);
-    const ask = k > 0 ? mealRow(s, true) : here.length ? (k < 0 ? mealRow(s) : next(at(s))) : mealRow(s);
+    const ask = d.fed && !here.length ? next(at(s)) : k > 0 ? mealRow(s, true) : here.length ? (k < 0 ? mealRow(s) : next(at(s))) : mealRow(s);
     const beforeTraining = main && !running && main.at > spot.at && main.at - spot.at < 8 ? main : undefined, ready = beforeTraining?.text;
     const fuel = !beforeTraining || s === 'dinner' ? [] : k > 0 ? [beforeTraining.timed ? L(`Lunch sets you up for ${ready} at ${clockAt(beforeTraining.at)}.`, `Frokosten gør dig klar til ${ready} kl. ${clockAt(beforeTraining.at)}.`) : '', L(`Lunch sets you up for ${ready}.`, `Frokosten gør dig klar til ${ready}.`)]
       : [beforeTraining.timed ? L(`Have lunch and you’re ready for ${ready} at ${clockAt(beforeTraining.at)}.`, `Spis frokost, så er du klar til ${ready} kl. ${clockAt(beforeTraining.at)}.`) : '', L(`Have lunch and you’re ready for ${ready}.`, `Spis frokost, så er du klar til ${ready}.`)];
@@ -231,6 +231,8 @@ export function moments(d: Day): { list: Moment[]; now: number } {
     const between = (['breakfast', 'lunch'] as const).filter((x) => (s === 'dinner' || x === 'breakfast') && !inSlot(x).length && (x === 'lunch' ? at('lunch') >= now && at('lunch') < at(s) : now === 0));
     const coming = k > 0 && between.length && between.every((x) => d.meals[x]) ? between.reduce((a, x) => a + d.meals[x]!.protein, 0) : 0;
     const then = left === undefined ? 0 : Math.max(0, left - coming), usual = d.meals[s]?.protein;
+    if (d.fed && !met && (k >= 0 || s === 'dinner' || !here.length)) return { n: num(d, had), u: 'g', l: unsure ? L('protein\nat least', 'protein\nmindst') : L('protein\neaten', 'protein\nspist'),
+      say: [L('That’s all your food for today.', 'Det var al din mad for i dag.')], pill: ask, ...withPast(proteinBefore(d, {})) };
     if (left === undefined) { // no protein goal: what there is, never a gap
       const say = here.length ? [L(`That’s ${name.toLowerCase()}.`, `Det var ${low(name)}.`)] : eaten.length ? [L(`${name} isn’t logged yet.`, `${name} er ikke logget endnu.`)] : [L('Nothing logged yet today.', 'Intet logget endnu i dag.')];
       return { ...(eaten.length ? { n: num(d, had), u: 'g', l: unsure ? L('protein\nat least', 'protein\nmindst') : L('protein\nso far', 'protein\nindtil nu') } : { n: '', u: '', l: '' }), say, pill: ask };
@@ -243,7 +245,7 @@ export function moments(d: Day): { list: Moment[]; now: number } {
     }
     if (met) {
       // protein is done and dinner is still to come: what is left is calories
-      const room = !here.length && s === 'dinner' && k >= 0 && d.kcalGoal && kcal !== undefined ? Math.round(d.kcalGoal) - kcal : 0;
+      const room = !d.fed && !here.length && s === 'dinner' && k >= 0 && d.kcalGoal && kcal !== undefined ? Math.round(d.kcalGoal) - kcal : 0;
       if (room > 100) return { n: num(d, room), u: 'kcal', l: L('left for\ndinner', 'tilbage til\naftensmad'), say: [L('Your protein is done for today.', 'Dit protein er i hus for i dag.')], pill: ask };
       return { n: num(d, had), u: 'g', l: L('protein,\ngoal met', 'protein,\nmål nået'), pill: ask, ...withPast(proteinBefore(d, {})),
         say: [d.cal !== d.key ? L(`You hit your protein on ${weekday(d, d.key)}.`, `Du nåede dit protein ${onDay(d, d.key)}.`) : L('You hit your protein today.', 'Du nåede dit protein i dag.')] };
@@ -322,7 +324,7 @@ export function moments(d: Day): { list: Moment[]; now: number } {
   const night = (): Omit<Moment, 'at' | 'key'> => {
     const k = rel('night'), bed = bedOf(d), usual = d.sleep.normal?.wake, set = d.alarm === undefined ? undefined : d.hourOf(d.alarm);
     const alarm = set !== undefined && set > 27 && set < 37 ? set : undefined, ring = alarm ?? (usual === undefined ? undefined : 24 + usual / 60);
-    const missed = today.find((s) => over(s)), dinner = d.logsFood && !inSlot('dinner').length;
+    const missed = today.find((s) => over(s)), dinner = d.logsFood && !d.fed && !inSlot('dinner').length;
     const ringRow: Pill | undefined = alarm !== undefined ? { t1: L(`Alarm ${clockAt(alarm)}`, `Alarm ${clockAt(alarm)}`), t2: morningOf(d), done: true }
       : ring !== undefined ? { t1: L(`Alarm ${clockAt(ring)}`, `Alarm ${clockAt(ring)}`), t2: L('Your usual time', 'Som du plejer'), b: { act: 'alarm', h: Math.floor(Math.round((ring % 24) * 60) / 60), min: Math.round((ring % 24) * 60) % 60, text: L('Set', 'Sæt') } } : undefined;
     const pill = k > 0 ? ringRow ?? tomorrowRow() : missed ? sessionRow(missed) : dinner && d.real < 24 ? mealRow('dinner') : ringRow ?? tomorrowRow();
