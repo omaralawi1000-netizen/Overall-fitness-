@@ -75,6 +75,14 @@ Asked whether design threads should keep using it, Omar said: "No, delete that."
 
 ## Entries
 
+### 23 Dec 2026, 01:50: the floor view and the room side by side (still picture): NO VERDICT YET
+**His words (01:39), sent with the 00:05 picture "only the set you're on": "The train section needs a little more blur. What do you think of it yourself, based on not just look but also functionality? And detail, and what do you have in mind for animations and everything like that? ... it needs a little more blur, or at least a little more white or blur. Remember, it needs to be consistent. And also, I don't like the font and the kilograms here. And I don't like the actually maybe this one was actually okay. It's not bad. Damn, this is a hard choice."**
+- Reading: the heavy font and the "kg" inside the button are out. He is torn between the floor view and the room. The blur is about the Train tab (passed on to that thread), used here too.
+- Picture: `aven2/workout-floor-2026-12-22/eye-view-2026-12-22/13-yours-and-my-pick.jpg`. Same numbers and panel on both, so only the view differs.
+- Claude's pick: the room. The floor view only suits a bar, and the time has no place in the break. Taken from the floor view: the camera stands higher, so the shaft shows and the bar no longer reads as loose plates. Panel cooler, whiter, blur 24; city softer behind the time.
+- Told him how it should move: plates slide on with the number, Log set splits the button and the time rises behind the bar, sunlight is the rest clock, the room stands still while the equipment changes, the panel follows the finger. Asked if it should be made to move.
+- Claude 9. Weakest: the bar is smaller than in the floor view.
+
 ### 23 Dec 2026, 01:40: one room for every exercise, flat numbers (still pictures): NO VERDICT YET
 **His words on the picture below (01:13): "I don't really know. You think we should have the place with it? What about the machines and everything like that? ... You have to think of that. And also, the numbers, they don't really look that good. We also have to think user experience, but they also have to look very good. Don't forget about that and have the seamless animations and the best animations you can have."** (01:31, about the whole app): "Can you also try to note that we have to try to make the app a little consistent? Is that important?"
 - Pictures: `aven2/workout-floor-2026-12-22/eye-view-2026-12-22/9-every-exercise.jpg` (barbell, machine, dead hang), `10-time-in-the-room.jpg` (the break, hanging), `11-six-things.jpg`, `12-beside-home-and-train.jpg`.
