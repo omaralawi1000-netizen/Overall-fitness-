@@ -75,6 +75,14 @@ Asked whether design threads should keep using it, Omar said: "No, delete that."
 
 ## Entries
 
+### 23 Dec 2026: Health, 23:47 and 23:50, on the moving page: "MOVEMENT, VERY GOOD", THE OPENED WIDGETS ARE A NO, HE WANTS ALL THE WATCH'S DATA
+In the Health thread, 23:47: "Movement, very good. But you fucked up the widgets when you open them. The things disappear, and you know you're you have to take account for you need my watch data to prepare all of the data. There's a fuck ton of data you need. So a little pop-up is not worth it. You get what I mean? And the animations can be a lot better when you pop up the thing. They can be a lot better. You need to be prepared how much data there is in my watch. I want to be able to see the data when I want to. Of course, it needs to look good and organized, but if I want to, I should be able to see it. ... But yes, this is a step in the right direction. You also need to make sense, make everything look better if you can. Talk with the other threads also."
+In the project chat, 23:50: "in the help screen, what should be there? Also, the workouts I made, and what should be essential in the health. Think of everything that should be there, that's important, and implement it in a very good way." ("help" is Health.)
+- A yes to how the widgets come up, not to the app. A no to the opened cards and to how they opened.
+- Reading: he is not asking for more on the first screen. He wants a place where everything is, in order, for when he looks for it.
+- Answer: full pages as still pictures, `aven2/health-pages-2026-12-24/`, rules in `docs/DESIGN.md` 10.1. HE HAS NOT SEEN THEM. They wait for Health's turn (workout, then Home's number, then Health; 24 Dec 00:11: "Okay, you can add that.").
+- Lesson: "a widget opens" is not a feature by itself. What opens has to be worth the tap: more to see than the closed one had, nothing lost on the way. The weak spot was written down beforehand ("open as cards, not full pages") and sent anyway; a named weak spot is a reason to finish first.
+
 ### 23 Dec 2026: Health, 17:18: YES TO THE LOOK, WITH POLISH, AND IT MUST MOVE SEAMLESSLY
 In the project chat, on `1-first-screen.jpg` of 14:55: "Yes, it looks good. It looks fine. Of course, it needs some polish. What do you mean you are unsure about the soft color in the widgets? Yes. Oh, I get what you mean. Never mind. But ... you have double checked that everything is seamless. Like when I pull up the widgets, when I pull up to see more information or tap ... The clock is shrinks and stretches and everything like that into its place ... And there's a very nice animation when I pull up and just like swipe up slowly ... No, it's only about to look right now. I mean, it looks fine. It's very good. It can always use some polish. This is two scenes anyway, only."
 - A yes to the look, not to the app. He had seen two places, so the others can still get a no.
