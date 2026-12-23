@@ -179,4 +179,5 @@ Clips watched frame by frame. What we keep is in `docs/MOTION.md` sections 3 and
   Kept: a removed row gives up its room at once.
 - **Ten UI libraries** (https://x.com/maxinspo/status/2135276583397003717): the 23 s clip shows only https://libraries.dev. The best is
   the wave of light that carries one state into the next. The voice glow waits for the Coach. Not for us: metal buttons, bot
-  faces, the pixel loader. The libraries are for the web and don't fit the phone app.
+  faces, the pixel loader. Of the others only the front pages were read. Most are for the web; beui.dev also says it has parts for
+  React Native (not tried).
