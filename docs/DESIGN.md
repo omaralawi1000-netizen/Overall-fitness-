@@ -231,6 +231,9 @@ https://claude.ai/artifact/R7cHL8MCZFsHKwGTj96YEB, code and tests: `aven2/home-w
   add. Tap opens the full page from every size and from inside a stack.
 - **Things travel, they don't swap.** Drawing, value and title move to their new place. Small words never cross the card: they go
   out in the old place and come in at the new one. A size only changes when there is room; the others step down and get it back.
+- **Nobody lies under the one he pulls.** It pushes its neighbour narrow, that one slips up through what is left and opens again
+  above. One with no way round fades out first, then comes in at its new place. Pull back and everything stands where it stood.
+- **Same widget, same page.** Sleep shows Health's page and Health's seven nights, on Home's sheet with the Coach's sentence above.
 - **On the way up the glass uncovers them row by row.** Nothing bunches up or shows outside the glass.
 - **The big number keeps its size** and only gets shorter, drawn and not squashed, when a tall stack needs the room (down to 93 px).
 - Gaps are 12 there (Home's own), not the 10 of the still pictures.
