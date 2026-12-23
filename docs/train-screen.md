@@ -1,7 +1,7 @@
 # The Train screen
 
-Drawn 22 Dec 2026. **Open: the gym in Home's glass, sent to Omar on 23 Dec at 01:41, no answer yet.** He said of the gym itself "Yes, it looks nice" (00:52). The black and clear glass that followed: "Doesn't look that good. Maybe it needs a little more blur. Or maybe it should not be black blur" (01:24) and "it needs a little more blur, or at least a little more white ... it needs to be consistent" (01:39). That first line is a yes to how the gym looks, not to motion or an app build. No app code and no motion before his yes.
-Pictures, source and the newest figures: shared folder `aven2/train-layouts-2026-12-22/polished/` (README there); the three different designs in `different/`, **the gym in Home's glass in `gym/home-glass/` (newest) and the newest 32 figures in `gym/src/`** (`gym/clear-glass/` is the round he turned down). Also there: `fuller/` (fourth round), `strip/` (third) and `joined/` (second); the three first layouts are one folder up. Shared parts: `aven2/you-normal-2026-12-22/kit/`.
+Drawn 22 Dec 2026. **Open: the gym with its wood floor back (sent 23 Dec, 02:24) and the switch from Home to Train (sent 23 Dec, 04:14). No answer to either yet.** He said of the gym itself "Yes, it looks nice" (00:52) and of the wood floor, against the dark polished one, "I think that looks better" (02:16). Those are words about looks, not a yes to an app build. No app code before his yes.
+Pictures, source and the newest figures: shared folder `aven2/train-layouts-2026-12-22/polished/` (README there); the three different designs in `different/`, **the gym with the wood floor in `gym/wood-floor/` (newest) and the newest 32 figures in `gym/src/`** (`gym/home-glass/` has the dark polished floor, `gym/clear-glass/` the glass he turned down). The switch: `aven2/train-switch-2026-12-23/`. Also there: `fuller/` (fourth round), `strip/` (third) and `joined/` (second); the three first layouts are one folder up. Shared parts: `aven2/you-normal-2026-12-22/kit/`.
 
 ## Why it changed
 The first sketch (22 Dec, night) showed one giant word over the live place and hid the rest behind swipes. His words: "the training screen, it's too minimal ...
@@ -15,6 +15,30 @@ Too minimal and too unique ... put the things in front of you ... A normal perso
 - Sources: App Store listings of Hevy, Strong, Fitbod, Boostcamp, MacroFactor Workouts, Ladder, Alpha Progression, Nike Training Club; help.macrofactorapp.com
   (articles 276, 288, 322); hevyapp.com/features/gym-routines; help.fitbod.me (editing workouts); boostcamp.app/compare/workout-tracking.
 
+## The switch from Home to Train (23 Dec, 04:14): a page to try, no verdict yet
+His idea, 02:18: "when we switch tabs to train ... the wallpaper zooms out ... slowly zooms out, then it goes on. The gym. Appears. Slowly ... and also that screen pop-up screen appears also."
+Page: https://claude.ai/artifact/UtxGFjQ8bBKS5NBU2n4geE ("Aven, Home to Train", private). Code and how it is built: `aven2/train-switch-2026-12-23/`.
+- **What you see:** you step back from the window you were looking through. The place stays the same live picture and gets smaller, the sill and the floor come up from below, the word and the bench come in, the number sinks behind the land, the panel rises, and Home's button at the bottom becomes Start. Home is the same way in reverse.
+- **One value, 0 to 1, moves all of it.** The room is taken apart into floor, sill, word and bench, each at its own distance (8.6, 7.9 and 4.45 m), so it is a real step back and not a flat picture growing. The place goes to 0.90 of its size round its horizon, the same as Home's own step back, and the horizon rises to 306 of 892.
+- **Speed:** he said slowly, but a tab is tapped many times a day. Spring without overshoot, response 0.76 in and 0.62 back: about 0.58 s until it looks finished. It starts at once, and a second tap turns it round where it is.
+- **Order inside it:** Home's words and number are gone before PUSH shows, and the other way round. Two big words never share the screen.
+- **Four lights** (day, sunset, evening and night, gray day), mixed by the sun and the weather. Under rain there is no sun on the floor and the panel is a little grayer.
+- **From other tabs:** Food or Health to Train clears the blur while you step back. Train to Food keeps going from wherever it is.
+- **Tapped before the room is loaded:** only the tab moves, Home stays, and the step back starts when the pictures are there. The first version hid the number and showed an empty place.
+- **Less motion:** a short fade, no zoom.
+- **Still to do after his yes:** rest days and legs use the same move with that day's room; in the middle of a workout Train opens on the running workout, not on this screen; a place that changes while Train is open.
+- **One workout in both screens.** Home and Train must read the same record. On this page both say Push, bench 80 kg (up 2.5).
+- **Found on the way, a fault in Home:** a weight with a half loses its point behind the mountains, so 82.5 reads "82 5" at the lake. Told Home's thread; this page uses 80.
+- **Checked** on film, frame by frame: noon, sunrise, sunset, evening, night, rain, the lake and the city, 412 × 892, 412 × 780 and 360 × 708, a change of mind after 150 ms, less motion. **Not checked:** a real phone, the other 11 places in motion.
+- **Scores:** GPT Astra on frames of the version before the last fixes: understandable 9, calm 8, premium 8, one movement 7, the 30th time in a day 7. Its three faults (PUSH cut off at the sides, PUSH and the number together on the way back, an empty button) and its advice on speed are taken in, not scored again. Claude 9, from frames only.
+
+## The wood floor is back (23 Dec, 02:24): no verdict yet
+02:16, with the earlier picture: "This one here ... the oval gym floor, I think that looks better" (he dictates; the wood platform with gray rubber beside it).
+- **Floor:** wood in the middle, gray rubber round it, the same values as the workout screen (wood value 0.46, saturation 1.0). It replaces the dark polished floor below.
+- **The window** shows his own place instead of the city, as in the one-place concept.
+- **The glass stays clean over wood** because the panel does not blur the wood: the same room picture, shifted to blue, lies behind it. Without that it turns brown. Night `rgba(38,50,104,.54)` to `rgba(15,22,56,.58)`, day `rgba(232,243,255,.72)` to `rgba(214,235,255,.70)`, blur 24, saturate 1.25.
+- Claude 9. **Weakest:** the bar still touches the letters.
+
 ## One place, the whole app (23 Dec, 02:05): a concept, no verdict yet
 Omar at 01:47: "Yes, you can try a concept." At 02:03, before he saw it: "it is almost one scene right now. We just make the app." So one picture, one answer, no more rounds. Pictures and source: shared folder `aven2/one-place-2026-12-23/`.
 - **The idea** (Codex and Antigravity): every screen stands in the same place, same light, moon in one spot, and the gym window looks out on that place instead of the city. Home keeps its low horizon; on Food, Health, Train and Workout it sits at 306 of 892.
@@ -24,13 +48,13 @@ Omar at 01:47: "Yes, you can try a concept." At 02:03, before he saw it: "it is 
 - **Rules it needs:** the floor mirrors the place's own sky; behind a panel lies only sky in the water, never mirrored trees, or the glass turns brown; a number's decimal point must stay clear of the mountain.
 - **Scores for the whole sheet:** GPT Astra one app 9, beauty 6, own identity 5, readable 5, understandable 6. Its complaints: the gym looks like equipment on the lake, mountains cut the numbers, Food and Health look alike. Claude 8. Food and Health in it are stand-ins, not those threads' newest.
 
-## The gym, redrawn (23 Dec, 00:01): the open question
+## The gym, redrawn (23 Dec, 00:01)
 - **The room sets itself up for the day.** One room, built once in 3D; only the equipment and the word change. Push: bench. Legs: squat rack. The real weight of the first lift is on the bar. Pull: a pull-up rig over the word, the row's bar on the floor. Wrestling: the big mat rolled out. Rest: a mat, a roller and water. Still to build: upper body, cardio.
 - **The light follows the day.** Same window, his city at that hour. At night the lamps are on.
 - **One glass with the rest of the app** (his 01:24: "how does this with the consistency with the other things in the app?"). Home, Food and Health are night blue at night and ice white by day, because sky and water lie behind their glass. Only Train was black, gray or brown, because wood and rubber lay behind it. The floor was the fault, not the glass.
   - Values, taken from Home's glass and shared with Food (owner of the shared set) and Workout: night `rgba(38,50,104,.54)` to `rgba(15,22,56,.58)`, day `rgba(242,248,255,.62)` to `rgba(240,246,255,.72)`, blur 24, saturate 1.25. Swiped up: blur 30 and more tint (night .68 to .72, day .74 to .80).
   - Never black, gray, brown or purple. No lines.
-- **The floor is dark and polished** (new, he has not judged it): it mirrors the word, the city and the sky, as the water mirrors the number on Home. The wood and the rubber are gone, and so is the beam at the top of the window, which read as a stray line. The night sky is navy, not violet. If he misses the wood, the old floor is still in `room.py`.
+- **The floor was dark and polished** (OUT since 02:16, the wood is back, see above): it mirrors the word, the city and the sky, as the water mirrors the number on Home. The wood and the rubber are gone, and so is the beam at the top of the window, which read as a stray line. The night sky is navy, not violet. If he misses the wood, the old floor is still in `room.py`.
 - **Swipe up** (his 01:24: "Is this like a swipe up so I can see more information?"): yes. The sheet rises over the gym and Start moves to the top beside "Push, 60 min". Then: this week as seven figures, "Stronger since October" (one lift as steps, three more as numbers), muscles over the last 7 days with only what needs more, the last workouts.
 - **The movement to come, told him in one line, nothing built:** the sheet follows the finger in one move, Start slides to the top with it, and a tap on Start walks into the gym.
 - **Everything you can press stands up from the glass** ("a little more depth at the buttons, all of the buttons"): lighter at the top, one close and one wide shadow. Never a line ("it's still the borders"), never a glossy rim. The two at the top are round buttons now. The lit tab is a raised pill at night and a shade by day.

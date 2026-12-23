@@ -69,6 +69,15 @@ Asked whether design threads should keep using it, Omar said: "No, delete that."
 
 ## Entries
 
+### 23 Dec 2026 · Train: his own idea for the switch from Home
+- 02:18: "when we switch tabs to train ... the wallpaper zooms out ... slowly zooms out, then it goes on. The gym. Appears. Slowly. Um, and also that screen pop-up screen appears also."
+- Sent 04:14: a page to try, one movement both ways, a bit over half a second. **No verdict yet.** Asked: does it feel right, or should it go slower? Details in `train-screen.md`.
+
+### 23 Dec 2026 · Train: the wood floor is better than the dark polished one
+- 02:16, with a picture of the earlier Train: "Here. This one here. There's many fixes you did before this one. But the oval gym floor, I think that looks better."
+- Sent 02:24 with the wood back, the newer glass and his own place in the window. **No verdict yet.**
+- Reading: the floor was changed to make the glass look right, and he missed it. Fix the thing he complains about (the glass), and leave alone what he already said looks nice.
+
 ### 23 Dec 2026 · One place, the whole app: a concept picture
 - 01:47: "Yes, you can try a concept." 02:03, before he saw it: "it's like it is almost one scene right now. We just make the app."
 - Sent 02:05: Home, Food, Health, Train and Workout at the mountain lake, noon and evening. The one change is the gym window: his place instead of the city. **No verdict yet.** Details in `train-screen.md`.
