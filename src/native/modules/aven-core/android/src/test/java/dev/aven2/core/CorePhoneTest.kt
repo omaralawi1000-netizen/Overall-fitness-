@@ -118,6 +118,7 @@ class CorePhoneTest {
       (f.get(null) as? Store)?.close(); f.set(null, null)
     }
     Ring::class.java.getDeclaredField("up").apply { isAccessible = true }.set(null, null)
+    Ring::class.java.getDeclaredField("seen").apply { isAccessible = true }.setBoolean(null, false)
     for (f in listOf("pressed", "done")) CoreReceiver::class.java.getDeclaredField(f).apply { isAccessible = true }.set(null, null)
   }
   private fun restart(offForMs: Long) {
@@ -183,7 +184,7 @@ class CorePhoneTest {
     main.idleFor(Duration.ofSeconds(30)); assertEquals("1:20", few(shown()!!))
     shadowOf(app.getSystemService(PowerManager::class.java)).turnScreenOn(true)
     app.sendBroadcast(Intent(Intent.ACTION_SCREEN_ON)); settle(); assertEquals("0:50", few(shown()!!))
-    main.idleFor(Duration.ofSeconds(60))
+    unlock(); main.idleFor(Duration.ofSeconds(60))
     assertEquals("Go", few(shown()!!)); assertEquals("Rest over · Set 1 · 80 kg × 8", small(shown()!!))
   }
   @Test fun `other phones draw the clock themselves, and one without a live bar gets nothing extra`() {
@@ -421,11 +422,55 @@ class CorePhoneTest {
     s.destroy()
   }
 
-  @Test fun `on a phone with a live bar the workout stays in it at Rest over, with its set, its clock and Done`() {
+  @Test fun `on a phone with a live bar the workout stays in it at Rest over while he is on the phone, and is no second card when it is locked`() {
     Surfaces.live = { true }
-    adopt(); val s = service(); tap(shown()!!, "Done"); alarm()
+    adopt(); val s = service(); tap(shown()!!, "Done"); unlock(); alarm()
     assertEquals("still out of the alert's group", Surfaces.CH_BEHIND, shown()!!.channelId); assertEquals(Notification.VISIBILITY_SECRET, shown()!!.visibility)
     assertEquals("Set 1 · 80 kg × 8", text(shown()!!)); assertEquals(listOf("Done"), labels(shown()!!)); assertCountsUp(shown()!!)
+    lock(); assertOneCard("Done")
+    remind(Nudge.AGAIN); assertEquals("Still resting?", title(alert()!!)); assertEquals("1 of 4 sets", text(shown()!!)); assertEquals(emptyList<String>(), labels(shown()!!))
+    unlock(); assertOneCard("Done", "+2 min")
+    s.destroy()
+  }
+
+  /** He unlocks the phone and is in another app; and locks it again. */
+  private fun unlock() = phone(true, Intent.ACTION_SCREEN_ON, Intent.ACTION_USER_PRESENT)
+  private fun lock() = phone(false, Intent.ACTION_SCREEN_OFF)
+  private fun phone(open: Boolean, vararg says: String) {
+    shadowOf(app.getSystemService(PowerManager::class.java)).turnScreenOn(open)
+    shadowOf(app.getSystemService(KeyguardManager::class.java)).setKeyguardLocked(!open)
+    says.forEach { app.sendBroadcast(Intent(it)); settle() }
+  }
+  private fun remind(step: Int) {
+    val at = Nudge.steps(state(), 0.0).first { it.n == step }.at.toLong()
+    pass(at - Core.wallNow()); Core.repair(app, "alarm"); settle()
+  }
+  /** Only the workout's own is left: one that stays, for every lock screen, with these buttons. */
+  private fun assertOneCard(vararg buttons: String) {
+    assertNull(alert()); val n = shown()!!
+    assertEquals(Notification.VISIBILITY_PUBLIC, n.visibility); assertEquals(Surfaces.CH_WORKOUT, n.channelId); assertTrue(n.flags and Notification.FLAG_ONGOING_EVENT != 0)
+    assertEquals(buttons.toList(), labels(n)); assertCountsUp(n)
+  }
+
+  @Test fun `unlocked for another song and locked again, the workout is still there with Done, at every reminder`() {
+    adopt(); val s = service(); tap(shown()!!, "Done"); alarm()
+    unlock(); assertOneCard("Done"); lock(); assertOneCard("Done")
+    remind(Nudge.AGAIN); assertEquals("Still resting?", title(alert()!!)); unlock(); lock(); assertOneCard("Done", "+2 min")
+    remind(Nudge.ASK); assertEquals("Still training?", title(alert()!!)); unlock(); lock(); assertOneCard("Done", "+2 min", "Finish")
+    tap(shown()!!, "Done"); assertEquals(listOf("Done", "+30", "Skip"), labels(shown()!!)); assertEquals(2, logged())
+    s.destroy()
+  }
+
+  @Test fun `a rest that ends while he is on the phone leaves its card in the shade until he locks it`() {
+    adopt(); val s = service(); tap(shown()!!, "Done"); unlock(); alarm()
+    assertNotNull(alert()); lock(); assertOneCard("Done")
+    s.destroy()
+  }
+
+  @Test fun `a screen that lights and goes dark by itself takes nothing away`() {
+    adopt(); val s = service(); tap(shown()!!, "Done"); alarm()
+    shadowOf(app.getSystemService(PowerManager::class.java)).turnScreenOn(true); app.sendBroadcast(Intent(Intent.ACTION_SCREEN_ON)); settle()
+    lock(); assertNotNull(alert())
     s.destroy()
   }
 

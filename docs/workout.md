@@ -107,7 +107,7 @@ taking the last one's; then quiet. `Nudge.kt` has the times, `Core.remind` says 
 | Since the rest ended | What the phone does |
 |---|---|
 | 0:00 | "Rest over · Overhead Press", under it "Set 1 · 52.5 kg × 10", Done |
-| from then on | The workout stays in the live bar and counts up how long he is over, on phones that have one |
+| from then on | While he is on the phone the workout stays in the live bar and counts up how long he is over, on phones that have one |
 | 2:00 | "Still resting? · Overhead Press", the same second line, a longer buzz, on top of whatever app he is in. Done, +2 min |
 | 5:00 | "Still training? · Overhead Press", the same second line. Done, +2 min, Finish |
 | after that | Nothing rings again until he does something |
@@ -117,6 +117,8 @@ taking the last one's; then quiet. `Nudge.kt` has the times, `Core.remind` says 
   off in the middle of a set he did on time. A timed or a long set next (a 20 min run) gets its own time on top.
 - **Anything he does starts over:** Done, +30, Skip, a change in Aven. **+2 min** (the machine is taken) is a new rest. Swiping a
   card away is not an answer: the next one still comes.
+- **Locked: always one card with Done.** The reminder is it, live bar or not. Once he unlocks, or locks the phone after it came while he was using it,
+  the workout's own card takes over with the same buttons: a phone leaves cards he has already seen off the lock screen, but not an ongoing one (OnePlus, 23 Dec).
 - **Skip, then talking:** only the question, five minutes after the Skip. Before the first set of the day nothing, he may be warming up.
   **Every set done, never finished:** one question after ten minutes, with Finish. **Paused:** nothing.
 - **Finish** there ends the workout at the last set, not now, so the talking isn't training, and says "Workout saved · 5 of 9 sets"

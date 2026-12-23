@@ -19,6 +19,8 @@
 - **Third round (`79921f0`, late evening).** Passed: the forgotten workout, the hint, the live bar with the time left and the set, "Go", the grey dot, the clock set back, "Name" above the
   keyboard. A real finger on the locked card logged seven sets in ten seconds. So a Done within 8 s of the last one doesn't count, unless Skip was pressed in between, and a set that
   counts gives a short buzz under the finger (the coordinator's decision: nobody does a set in eight seconds). Skip, then Done now works at once. Test: step 2.
+  The screen lit 0.6 s after the rest ended, still locked, and again at two minutes. Two faults there, fixed in the next build: after one unlock and lock the workout was gone from the
+  lock screen, no Done left (the phone hides cards already seen, and ours waited hidden behind that one); and with the live bar on there were two cards. Now always one. Test: step 9.
 
 ## Session: he keeps talking after the rest (23 Dec 2026; branch `claude/project-thread-57s5s3`, on `claude/project-thread-jh9bwa`)
 Omar: "I keep forgetting ... when the next set, I'm on my phone, I'm just talking for like 15 minutes straight." And: can the live bar be on the Samsung's Now Bar?

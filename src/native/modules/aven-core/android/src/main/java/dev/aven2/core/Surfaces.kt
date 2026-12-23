@@ -153,14 +153,15 @@ object Surfaces {
     val lang = Words.lang(state)
     val next = Rules.nextSet(Rules.setsOf(state))
     val rest = state.optJSONObject("rest")
-    // The alert has the next set and its Done, so this one steps behind it and only says how far the workout is. In a live
-    // bar it is what he sees over every other app: there it stays whole, or it would leave the bar just when the rest ends.
+    // The alert has the next set and its Done, so this one steps behind it and only says how far the workout is. While he is on
+    // the phone it stays whole in a live bar, which he sees over every other app, or it would leave the bar just when the rest
+    // ends. On the locked phone a live bar is a second card with a second Done (OnePlus, 23 Dec), so there it steps behind too.
     val behind = Ring.up(context)
     val b = base(context, if (behind) CH_BEHIND else CH_WORKOUT).setOngoing(true).setOnlyAlertOnce(true).setCategory(Notification.CATEGORY_WORKOUT).setShowWhen(false)
     if (Build.VERSION.SDK_INT >= 31) b.setForegroundServiceBehavior(Notification.FOREGROUND_SERVICE_IMMEDIATE)
     // never beside the alert on a locked phone: OnePlus shows quiet ones there too, a second card saying "4 of 10 sets" (23 Dec)
     if (behind) b.setVisibility(Notification.VISIBILITY_SECRET)
-    if (behind && !live(context)) return b.setContentTitle(state.getString("title")).setContentText(Words.progress(state)).build()
+    if (behind && !(live(context) && Ring.seen)) return b.setContentTitle(state.getString("title")).setContentText(Words.progress(state)).build()
     if (next == null) b.setContentTitle(Words.of(lang, "allDone")).setContentText(state.getString("title"))
     else b.setContentTitle(next.getString("exercise")).setContentText(Words.set(state, next))
     if (state.opt("paused") == true) {
@@ -173,11 +174,18 @@ object Surfaces {
       else if (rest != null) over(b.setSubText(small("restOver")), rest)
       if (next != null) b.addAction(done(context, state, next))
       if (resting) b.addAction(button(context, state, "add30", "+30")).addAction(button(context, state, "skip", Words.of(lang, "skip")))
+      else late(context, state, Core.nudged(context, state)).forEach { b.addAction(it) }
     }
     // written as Android 16's own call for it writes it
     if (live(context)) short(context, state, next)?.let { b.addExtras(Bundle().apply { putString("android.shortCriticalText", it) }) }
     return promoted(context, b)
   }
+
+  /** What a missed rest adds beside Done, on the reminder and on the workout's own card once that has taken over. */
+  private fun late(context: Context, state: JSONObject, step: Int) = listOfNotNull(
+    if (step != Nudge.OVER && state.optJSONObject("rest") != null) button(context, state, "more", "+2 min") else null,
+    if (step == Nudge.ASK) button(context, state, "finish", Words.of(Words.lang(state), "finish")) else null,
+  )
 
   /** Counting up how long the rest is over. */
   private fun over(b: Notification.Builder, rest: JSONObject) = b.setWhen(Rules.num(rest.get("endsAtWall"))!!.toLong()).setShowWhen(true).setUsesChronometer(!still)
@@ -208,11 +216,7 @@ object Surfaces {
     // what happened first, then what is next: the same words on a watch, in the pop-up and folded
     val said = Words.of(lang, when { next == null -> "allDone"; step == Nudge.OVER -> "restOver"; step == Nudge.AGAIN -> "again"; else -> "still" })
     b.setContentTitle(said).setContentText(if (next == null) Words.of(lang, "finishIt") else Words.next(state))
-    val buttons = listOfNotNull(
-      next?.let { done(context, state, it) },
-      if (step != Nudge.OVER && rest != null) button(context, state, "more", "+2 min") else null,
-      if (step == Nudge.ASK) button(context, state, "finish", Words.of(lang, "finish")) else null,
-    )
+    val buttons = listOfNotNull(next?.let { done(context, state, it) }) + late(context, state, step)
     buttons.forEach { b.addAction(it) }
     // folded, as a locked phone shows it, Android hides the buttons and its own small label: the first button stands beside the
     // words there, one press and no unfolding (OnePlus, 23 Dec). When the first line is too long the exercise is cut, never the numbers.

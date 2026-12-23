@@ -739,7 +739,7 @@ still, unplugged OnePlus). The rest-over sounds on the alarm volume, so a phone 
 |---|---|
 | The rules: TypeScript and Kotlin give the same answer | **Tested**: the hand-written cases and random runs (`core-traces.test.ts`, `RulesTest`); GitHub runs both |
 | The hand-over (`live.test.ts`) | **Tested**: 45 cases (two taps at once, a wiped core, a full phone, an update, a restart, an exercise swapped, the clock set) and 100 random workouts of taps on both sides, kills and restarts on every run, 9,000 once; no set lost, doubled or unticked by itself |
-| The Android side on a pretend Android (`CorePhoneTest`, Robolectric, 73 cases): `gradlew :aven-core:testDebugUnitTest` | **Tested** on the computer: two taps, kills, restart in a rest, the clock set, late alarms, forgotten workouts, notifications off |
+| The Android side on a pretend Android (`CorePhoneTest`, Robolectric, 76 cases): `gradlew :aven-core:testDebugUnitTest` | **Tested** on the computer: two taps, kills, restart in a rest, the clock set, late alarms, forgotten workouts, notifications off |
 | The app with it, built whole and run on an Android emulator | **Passed, 17 of 17** on Android 16 (22 Dec, `4d7e166`, run 51076817984): Done, +30 and Skip tapped on the locked phone with Aven killed, each set in history once. The workout part of "One ordinary Thursday", from the real screen, passed too (22 Dec, `3d8f892`, run 51139446433) |
 | Any real phone or watch: waking on time, sound, buzz, music, Samsung's and OnePlus's own rules | **Not tested** for this code. The pieces under it are proven on both phones (the evening slot), this wiring is not |
 
@@ -768,7 +768,7 @@ Buttons, on the locked phone:
 What Aven changes, seen on the lock screen each time:
 7. Tick two sets out of order; untick one; −15; swap the exercise; add one; delete a set; move one up. Then Undo.
 8. Pause, lock for 90 s: silence. **Resume** on the lock screen: it rings when the rest that was left is over.
-9. At "Rest over" there is one card with the next set and Done, not a folded pair (changed 23 Dec), and the workout is still in the live bar, counting up; swipe the card away and the workout's own card has Done again. On the locked phone "Pull, 4 of 10 sets" isn't there as a second card. Unlock into Aven during "Rest over": it goes. Turn the screen on without unlocking instead: it stays.
+9. At "Rest over" there is one card with the next set and Done, not a folded pair (changed 23 Dec), swipe the card away and the workout's own card has Done again. **Locked: one card, with OnePlus's live switch on and off**, at 0, 2 and 5 min (on 23 Dec the live card stood beside "Still resting?", two Dones). Turn the screen on without unlocking: it stays. **Unlock, open another app, lock again: the workout is there with Done** (on 23 Dec there was nothing), after 2 min with +2 min too, after 5 with Finish. On the phone in another app at zero: a card comes down, the live bar says "Go"; lock it: one card. Unlock into Aven: the card goes.
 9b. Do nothing after a rest, phone in the pocket: buzz at 0, a longer one at 2 min ("Still resting?"), "Still training?" at 5 min, then silence for ten. Once more with another app open: each comes down over it. +2 min on the second; Finish on the third (Aven then shows the workout ended at its last set). Do one set at a normal pace: no reminder in the middle of it.
 
 The hard ones:

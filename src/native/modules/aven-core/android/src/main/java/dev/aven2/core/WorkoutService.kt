@@ -31,14 +31,18 @@ class WorkoutService : Service() {
   private val timer = Runnable { restOver() }
   private val forget = Runnable { update() }
   private val step = Runnable { stepLeft(redraw = true) }
-  private val screenOn = object : BroadcastReceiver() { override fun onReceive(context: Context, intent: Intent) = stepLeft(redraw = true) }
+  private val screen = object : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent) {
+      Core.safely("the screen") { Ring.screen(context, intent.action); if (intent.action == Intent.ACTION_SCREEN_ON) stepLeft(redraw = true) }
+    }
+  }
   private val nudge = Runnable { Core.safely("a reminder") { Core.repair(this, "timer") } }
 
   override fun onBind(intent: Intent?): IBinder? = null
 
   override fun onCreate() {
     super.onCreate()
-    registerReceiver(screenOn, IntentFilter(Intent.ACTION_SCREEN_ON))
+    registerReceiver(screen, IntentFilter(Intent.ACTION_SCREEN_ON).apply { addAction(Intent.ACTION_SCREEN_OFF); addAction(Intent.ACTION_USER_PRESENT) })
     Core.log(this, "service created")
   }
 
@@ -123,7 +127,7 @@ class WorkoutService : Service() {
 
   override fun onDestroy() {
     stopTimers()
-    unregisterReceiver(screenOn)
+    unregisterReceiver(screen)
     if (instance === this) instance = null
     Core.log(this, "service stopped")
     super.onDestroy()

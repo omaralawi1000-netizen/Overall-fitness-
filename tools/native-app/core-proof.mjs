@@ -250,8 +250,8 @@ function stillTalking() {
   const bar = notification();
   check('S1a', 'still talking: "Rest over" on the locked phone, Aven gone', over.sec !== null && !procs().app,
     { ...over, ticket, screen: adb('logcat', '-d', '-s', 'AvenCore').split('\n').filter((l) => l.includes('screen: ')).at(-1) ?? null }); // does it light: what the phone said
-  check('S1a', 'still talking: the workout stays in the live bar beside it, counting how long he is over, and the two are not folded together',
-    (!hasLiveUpdates() || (bar?.promoted && bar.text?.startsWith('Set 2') && bar.chronometer && !bar.countdown && bar.actions.includes('Done'))) && !/Aggregate_|ranker_group/.test(sh(`dumpsys notification --noredact | grep "pkg=${PKG} "`)),
+  check('S1a', 'still talking: one card with Done on the locked phone, live bar or not: the workout waits behind it, hidden there, and the two are not folded together',
+    bar?.channel === 'aven.workout.behind' && !bar.lockScreen && !bar.promoted && !bar.actions.length && !/Aggregate_|ranker_group/.test(sh(`dumpsys notification --noredact | grep "pkg=${PKG} "`)),
     { live: hasLiveUpdates(), bar });
   sh('dumpsys battery unplug');
   const idle = sh('dumpsys deviceidle force-idle'); // Android itself refuses the deepest sleep while an alarm clock is near, which is why ours is one: this only asks
@@ -265,10 +265,19 @@ function stillTalking() {
   sh('input keyevent KEYCODE_WAKEUP');
   sleep(1500);
   writeFileSync(join(OUT, 'core-proof-still-training.png'), spawnSync(ADB, ['-s', serial, 'exec-out', 'screencap -p'], { maxBuffer: 64 << 20 }).stdout);
-  const tapped = tapOnLockScreen('Finish');
+  // a look at the phone for something else, and locked again: what he has seen leaves a lock screen, the workout may not
+  sh('wm dismiss-keyguard');
+  sleep(2500);
+  const own = notification();
+  check('S1a', 'still talking: unlocked, the reminder gives way to the workout\'s own card with the same buttons', !notification(2) && own?.lockScreen && own.channel === 'aven.workout.2' && own.actions.join() === 'Done,+2 min,Finish', own);
+  sh('input keyevent KEYCODE_SLEEP');
+  sleep(1500);
+  sh('input keyevent KEYCODE_WAKEUP');
+  sleep(1500);
+  const tapped = /isKeyguardShowing=true/.test(sh('dumpsys window')) && tapOnLockScreen('Finish');
   sleep(1500);
   const saved = notification(3);
-  check('S1a', 'still talking: Finish on the locked phone ends the workout, says it is saved, and takes the rest away',
+  check('S1a', 'still talking: locked again, Finish is still there; it ends the workout, says it is saved, and takes the rest away',
     tapped && state().status === 'finished' && saved?.title === 'Workout saved' && !notification(1) && !notification(2), { tapped, status: state().status, saved });
   sh('cmd statusbar collapse');
   sh('wm dismiss-keyguard');

@@ -4,6 +4,7 @@ import android.app.ActivityManager
 import android.app.KeyguardManager
 import android.app.NotificationManager
 import android.content.Context
+import android.content.Intent
 import android.media.AudioAttributes
 import android.media.AudioFocusRequest
 import android.media.AudioManager
@@ -50,6 +51,7 @@ object Ring {
     }
     if (allowed) {
       up = true
+      seen = unlocked(context)
       manager(context).notify(Surfaces.WORKOUT, Surfaces.build(context, state)) // steps behind first, or Android folds the two together
     }
     manager(context).notify(Surfaces.ALERT, Surfaces.alert(context, state, step))
@@ -63,10 +65,32 @@ object Ring {
   /** The alert goes when the workout moves on, and when he is back in Aven. */
   fun clear(context: Context) {
     up = false
+    seen = false
     manager(context).cancel(Surfaces.ALERT)
   }
 
   @Volatile private var up: Boolean? = null
+
+  /** The card has been up on the open phone, not only on the locked one. */
+  @Volatile var seen = false
+    private set
+
+  /**
+   * A phone leaves what he has already seen off the lock screen, unless it is an ongoing one like the workout's own: unlocked for
+   * another song and locked again, there was no card and no Done (OnePlus, 23 Dec). So once he has had the alert before him the
+   * workout's own card takes over: at the unlock, or at the next lock when it came while he was on the phone.
+   */
+  fun screen(context: Context, action: String?) = synchronized(Core) {
+    if (!up(context)) return@synchronized
+    if (action == Intent.ACTION_SCREEN_ON && unlocked(context)) seen = true
+    if (action != Intent.ACTION_USER_PRESENT && !(action == Intent.ACTION_SCREEN_OFF && seen)) return@synchronized
+    clear(context)
+    Core.log(context, "alert: seen, the workout's own card takes over")
+    WorkoutService.sync(context)
+  }
+
+  private fun unlocked(context: Context) =
+    context.getSystemService(PowerManager::class.java).isInteractive && !context.getSystemService(KeyguardManager::class.java).isKeyguardLocked
 
   /** The alert is showing. Kept here because Android's own list runs a moment behind; asked of Android after a restart. */
   fun up(context: Context): Boolean = up ?: manager(context).activeNotifications.any { it.id == Surfaces.ALERT }.also { up = it }
@@ -86,9 +110,7 @@ object Ring {
   /** Aven is what he is looking at (a look at the lock screen is not that). */
   fun inFront(context: Context): Boolean {
     val app = context.getSystemService(ActivityManager::class.java).runningAppProcesses?.firstOrNull { it.processName == context.packageName }
-    return app?.importance == ActivityManager.RunningAppProcessInfo.IMPORTANCE_FOREGROUND
-      && context.getSystemService(PowerManager::class.java).isInteractive
-      && !context.getSystemService(KeyguardManager::class.java).isKeyguardLocked
+    return app?.importance == ActivityManager.RunningAppProcessInfo.IMPORTANCE_FOREGROUND && unlocked(context)
   }
 
   private var playing: Ringtone? = null // kept until the next one: a tone nobody holds can stop halfway
