@@ -75,6 +75,14 @@ Asked whether design threads should keep using it, Omar said: "No, delete that."
 
 ## Entries
 
+### 23 Dec 2026, 05:33: more at the bottom, and a picture for every exercise (still pictures): waiting for his answer
+**On the 05:09 pictures, in this order: "Does it make sense?" (05:10) "You also have to take account there's many exercises." (05:11) "And is it maybe too minimal? I'm just asking here. What do you think also the potential for the great animations on this? It also needs a lot of polish, if so... maybe we should have the bar a little more up and the rest time a little more up, and with the thing, so a little bit more information can be at the bottom where you log a set. Maybe you can see that what's the next set and everything like that, or maybe something more useful, or yeah, I don't know." (05:13)**
+- Pictures: `aven2/workout-more-2026-12-23/` (`1-more-at-the-bottom.jpg`, `2-other-exercises.jpg`, `3-eleven-pictures.jpg`, README with the layout and the list).
+- What changed: the floor, the numbers and the rest time sit higher. The panel now has a row of sets (logged, now, to come), one line with the exercise after this one, and the same height in a set and in a break.
+- All 185 exercises come down to 11 pictures by what you lift with, from one camera on one floor, so only the thing in the light changes between exercises. That is where the best movement can come from.
+- Reading: this softens his 22 Dec line "the second set I only need, not the next three sets". The set he is on is still the only big thing; the others are small boxes.
+- Claude's score 9 from pictures only. No outside check: GPT Astra could not look, the OpenAI account answers that billing is not active. Weakest point: much depends on the movement, and nothing moves yet.
+
 ### 23 Dec 2026, 05:09: the gym floor made better, the light is the clock (still pictures): waiting for his answer
 **He asked (04:47, on the six): "Honestly, which one would you pick? Over everybody, everyone's. Codex is very trash. I don't think it will work. But over everything that you made, which one is the best? Be fully honest... Also have a vision... Or maybe you could take something and make it better overall. Or maybe you have a better vision. Also, you have to think, in terms of animation, which has the highest potential to look good while I use it, and is user friendly, and looks amazing, and everything like that. Think very hard."**
 - So Codex's three (4 chalk, 5 stopwatch, 6 muscles) are OUT on his word.
