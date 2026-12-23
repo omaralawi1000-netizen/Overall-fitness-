@@ -59,6 +59,10 @@ Every home before it (3 Dec's three guesses, 6 Dec's widgets, 9 Dec's story of D
 **Rules that cost something to learn**
 - **Nothing may fade, clip, round or blur the WebView.** On the S26 (Vulkan) that kills the app's drawing; the emulator hides
   it (3 Dec). It only moves on and off the screen, and it waits while something covers it (`pictureCover`).
+- **Whatever the chip does for the first time stops every picture** (0.4 to 0.9 s on the OnePlus for a new place). So it is
+  done while the place rests (`prep` in `page/places.js`), and a flight waits on the ground for it, never in the air.
+- **Something that follows the light must follow in steps** (0.002 is too small to see). The light never stands still, and one
+  spring that never rests keeps the whole page awake: nothing gets prepared, and the phone never slows down to save power.
 - **On the home the app's own bar is only names** (`ui/TabBar.tsx`): Android's screen reader finds the tabs there, and it comes
   up over the page's bar when you leave. Same place, size and drawings on both: change `SIZE` in `ui/theme.ts` and `layout` in
   `page/home.js` together, and the icons in `tools/native-app/icons.mjs` and `TABS`.

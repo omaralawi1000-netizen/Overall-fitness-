@@ -1,12 +1,14 @@
 # Progress
 
-## Session: the number polished, blur behind the widgets or not, and a countdown that adds up (23 Dec 2026, 16:31 to 17:20; branch `claude/project-thread-iod8cl`)
+## Session: the number polished, blur only under the bar, flights that don't stop, and a countdown that adds up (23 Dec 2026, 16:31 to 17:50; branch `claude/project-thread-iod8cl`)
 His words are in `docs/taste-log.md`.
 - **In the test app's code:** "until training" and "until your alarm" were a minute short beside the phone's clock (16:45 and 1 h 44 for 18:30). They now count from the minute the clock shows (`minutesTo` in `src/home/today.ts`).
-- **On the page only,** same link, third version, sent 17:09: https://claude.ai/artifact/8LpQBQd5KH9r7TRmk7buCR. Softer landing, no empty glass, and a switch between A (gradient blur behind the widgets) and B (blur only inside the glass). Claude's pick is B.
-- Source, values, tools and what was checked: shared folder `aven2/home-number-up-2026-12-23/` (`page-3/`, README). `compare.js` is the switch and never goes into the app.
-- The second version ran on the OnePlus: no fault in 20 swipes. The third hasn't been on a phone.
-- **Next:** A or B, and his yes to the movement and the glass in the app. Then `page-3/` into `src/native/home/page/`, `docs/DESIGN.md` ("The number stays sharp"), and the OnePlus.
+- **In the test app's code:** a flight to the next place takes off only when that place is completely ready (`prep` and `flyNext` in `page/places.js`). Before, a phone that can't build in the background stopped twice in mid-air when two flights came close together. The stop in the clouds (`breathe`) is gone.
+- **On the page only,** same link: https://claude.ai/artifact/8LpQBQd5KH9r7TRmk7buCR (`1798043783-adfa`). Softer landing, no empty glass, blur only inside the glass, the one soft edge starts at the top of the bar (his words, 17:11), and the plain glass in its second version (forest and desert by day no longer brown).
+- **The OnePlus, on the version before (80 swipes, evening):** worst picture 33 ms, no flicker, digits right. Two faults: the first flight stopped for 0.4 to 0.9 s, and it settled at 60 a second. Cause of both: the new glass followed the light so exactly that it never came to rest, so the page never prepared the next place and kept measuring itself as slow. Fixed on the page; the app never had it.
+- Checked with a recording of everything the page asks of the graphics chip: three flights in a row and a finished workout, nothing made or loaded in the air. **Not on a phone since the fix.**
+- Source, values and tools: shared folder `aven2/home-number-up-2026-12-23/` (`page-3/`, README).
+- **Next:** a short run on the OnePlus, also by day. His yes to the movement and the glass in the app, then `page-3/` into `src/native/home/page/` and `docs/DESIGN.md` ("The number stays sharp").
 
 ## Session: the number gives way like the iPhone's clock (23 Dec 2026, 15:32 to 16:15; branch `claude/project-thread-iod8cl`)
 His words are in `docs/taste-log.md`. On a page only, same link as before: https://claude.ai/artifact/8LpQBQd5KH9r7TRmk7buCR (second version; the first one, "This looks very good", is kept in the shared folder).

@@ -1125,8 +1125,8 @@ const HOME = (() => {
   const HOME_ = { now, tick, blobOf, bare: v => { bare = v; }, bindNumber, bindGlass, banks, flight, bindFlight, ink: () => {}, moonX, moonY, sunX, sceneMs: () => base + hourNow() * 3600e3,
     still: RM, el: () => {}, opening: () => day.on && day.first, cloudK: () => (RM ? 1 : 1 + 46 * clamp(lightV / 5, -1, 1)), rip, w: () => L.W,
     readInk: false, guard: () => [!!V.say.d, bare ? 0 : strong() * sm(0, 0.6, words.v)], get numV() { return numV; }, strips: STRIPS,
-    gap: () => (busy() ? (now() < PC.slow ? 15 : 5) : now() - Math.max(lastAct, PC.act) > 20000 ? 30 : 15), pace,
-    half, moving: busy, steady: () => !busy() || now() < PC.slow || PC.beat > 12, quiet: () => !busy() && !P && now() - Math.max(lastAct, PC.act) > 700, calm: () => !sliding() && now() - PC.by > 200,   // (calm: nothing but the water moves)
+    gap: () => (busy() ? (now() < PC.slow ? 15 : 5) : HOME_.rest() > 20000 ? 30 : 15), pace,
+    half, moving: busy, steady: () => !busy() || now() < PC.slow || PC.beat > 12, rest: () => now() - Math.max(lastAct, PC.act), quiet: () => !busy() && !P && HOME_.rest() > 700, calm: () => !sliding() && now() - PC.by > 200,   // (calm: nothing but the water moves)
    
     test: { wid, gapH, gapV, pgY, lift, pre, slide, W3, WL, pick, wGo, openPage, shutPage, startEdit, endEdit, flip, wReset, slotR, nowR, FLY, pal, get bank() { return bankT; }, reopen() { day.first = true; hide.at(1); words.at(0); glassIn.at(0); GL.d = null; readClock(); dayRun(dayStart(), 3400); }, day, ring, lite, GL, V, B, warp, unwarp, get hop() { return hop; }, get cur() { return cur; }, sceneHour: hourNow, nums: () => lay.map(k => meta[k] && meta[k].text), st, pos, hide, pull, PS, FEET, LAND, INK, DRY, openPast, shutPast, go, pressed, openTab, springs, glass, L, N, meta, refresh, hourAt: hourNow,
       take, get D() { return D; }, carryOn } };

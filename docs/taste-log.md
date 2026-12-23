@@ -79,10 +79,15 @@ Reading: a standing yes to polish in the test app or on a new page. Not a yes to
 
 ## Entries
 
+### 23 Dec 2026, 17:11: gradient blur only under the navigation bar, everything else sharp
+Written on a Food picture, and he says it is for everything: **"I've said many times to remove that. The thing or the gradient blur behind that. I only want it like under the navigation bar. Where the home, train, food, and everything like that, like under that. So just text disappear under that only. Everything else should stay sharp because there's blur, so the text will still be readable. You get what I mean? Or what do you think? You know what? Just do whatever you think is best. And that's for all of the things. Use logic, please."**
+Reading: settles A or B below. B it is: blur inside the glass, the ground between the widgets stays sharp, and the only soft edge starts at the top of the bar. Don't ask about this blur again, and don't bring it back anywhere else.
+- Done on the page where the number goes up (same link): the switch is gone. Not in the app before his yes to the movement.
+
 ### 23 Dec 2026, 16:31 to 16:32: the number that gives way "looks very good", and is the blur behind the widgets needed?
 On the second version: **"It looks very good. It can still do some polish, but it looks good. And also, should we still have the gradient blur behind the glass? When I pull up the widgets, or does that not make sense?"** Told that the ground between the widgets gets busier without it: **"No, not really. It wouldn't be busy. You just have to, sharpen the blur. I'm just, saying you can push back if you want. That's why we have blur under the widgets too. Inside the widgets, I mean. [...] You can compare the two without the blur behind it. See what's one looks better."**
 Reading: a yes to how it moves, not to putting it in the app. He expects the blur to do its work inside the glass.
-- **Third version on the same link**, sent 17:09, with a switch: A = gradient blur behind the widgets, B = blur only inside the glass, and a button that flies between the forest and the lagoon. The soft edge under the bar is in both. **No answer yet, not in the app, not on a phone.**
+- **Third version on the same link**, sent 17:09, with a switch: A = gradient blur behind the widgets, B = blur only inside the glass, and a button that flies between the forest and the lagoon. The soft edge under the bar is in both. **Answered 17:11, above: B.**
 - Claude's pick (a guess, not his): B. In A the ground turns dull, barley worst, and the widgets melt into it.
 - Polished: softer landing, the top goes one way only, no empty glass while it opens.
 - Both use the new plain glass without a colour of its own, which he hadn't seen before.
