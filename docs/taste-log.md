@@ -75,6 +75,12 @@ Asked whether design threads should keep using it, Omar said: "No, delete that."
 
 ## Entries
 
+### 23 Dec 2026: Health, 05:56: CAN'T SEE THE BLUR, THE GRADIENTS SHOULD NOT HAVE GONE
+On the flat clear glass (05:47 and 05:49): "I can't really see the blur, and you removed the gradients. Should we try to make in a new session? Maybe the sessions are getting very long. I'm just asking. Ask the coordinator."
+- Not a yes to the look. Two things to fix: the blur has to be clearly visible behind the widgets, and the soft colour by each icon has to come back.
+- Lesson: Claude took the gradients away with the glow. Omar had said at 01:44 "I like the gradient. It's not bad. It's just you made the borders like this." Check the log before removing something he has said he likes.
+- Likely cause of the weak blur: the glass is lifted to 0.79 or more in lightness, so almost nothing behind it shows.
+
 ### 23 Dec 2026: Health, 05:34: "LOOKS AWFUL", THE THICK FLOATING GLASS IS OUT
 On the four pictures of 05:27: "You can see it yourself. It doesn't really look that good. Maybe because I said to make it like 3D. You didn't make it very good. Looks awful."
 - What was wrong: a white glow inside every edge (puffy plastic buttons), a flat muddy peach fill with no forest visible, colour in the corners that looked like stains, the same glow and shadow on everything.
