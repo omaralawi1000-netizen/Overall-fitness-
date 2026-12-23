@@ -525,7 +525,7 @@ Codex looked at it, sent 21:51. The strip is Claude's and Codex's pick, Gemini w
   10 minutes gave the same answer in eight boxers ([JSSM 2014](https://jssm.org/jssm-13-59.xml-Fulltext)). Three words fit `Activity.intensity` as it is (1 to 3); only the tiredness next day still needs a place.
 - Idea, not drawn (Codex and Gemini): one mark in the day for sick, sore or away, so an odd week explains itself on every page.
 
-**Floating on the place, in Home's glass (drawn 23 Dec, sent 01:31, NO VERDICT YET; the newest one for the LOOK of Health, the order of things below it stays)**
+**Floating on the place, in Home's glass (drawn 23 Dec, sent 01:31. His words 01:34: "I didn't mean individual floating buttons. It's the borders", and the Sleep widget with two bars is out: "what the fuck is that". No lines, no gradients and no shadow between the bars stay; loose tiles without a page are NOT what he meant. Talking first, nothing new drawn)**
 Pictures and source: `aven2/health-now-first-2026-12-22/floating/` and `page/` (`r9.css`, `r9.js`). His words, 23 Dec 01:14 to 01:16: "more consistent throughout the app ... very AI ... the borders, the gradient with that border is bad. And does it even have blur? Behind it now?", "it needs to like feel floating", "Why is there shadow here?" (between the two bars).
 - **No sheet under the widgets.** The big light sheet hid the place, so there was nothing to blur. The widgets stand straight on the lake and the forest. The Coach's sentence stands in the sky under the title, like on Home.
 - **Home's glass, taken from its shader** (the only glass he calls very good): what is behind goes 14 px out of focus and a quarter richer in colour, then a bluish white by day or a blue by night on top. Never gray, never black.

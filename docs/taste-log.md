@@ -75,6 +75,10 @@ Asked whether design threads should keep using it, Omar said: "No, delete that."
 
 ## Entries
 
+### 23 Dec 2026: Health floating, 01:34: "I DIDN'T MEAN INDIVIDUAL FLOATING BUTTONS. IT'S THE BORDERS"
+"I didn't mean individual floating buttons. It's the borders. But like, is this better than before? The thing is, before it was like the gradient things, the borders ... But damn, this is fucking hard. I don't know which one's best. And the sleep widget, what the fuck is that, bro? I just want to talk right now."
+Not a pick. Claude's answer: half better; its pick is the page before it without the coloured borders and gradients, the place softly blurred through one calm page, plain widgets with a soft shadow, and a Sleep widget in words ("1 h more than usual", "In bed 22:46, up 06:38") without the two bars. Nothing is drawn until he says so. Lesson: "take the borders off" is about the borders; do that one thing first, don't take the page apart. Loose glass tiles each take another colour from the place behind them.
+
 ### 23 Dec 2026: Health, 00:51 and 01:14 to 01:16: BORDERS AND GRADIENTS "VERY AI", IT MUST FLOAT, SAME LOOK EVERYWHERE
 On the polished pictures: "Looks a little AI with the gradients ... maybe it's the borders". Pinned on the tiles: "This needs to be more consistent throughout the app. And also, they still look like very AI and very bad. Like the borders, the gradient with that border is bad. And does it even have blur? Behind it now?" "it needs to like feel floating ... the widgets are just they don't feel". Between the two bars: "Why is there shadow here? ... Speak with the food section. Remember, everything has to look consistent throughout the app."
 Redrawn the same night in Home's own glass, without the sheet: `aven2/health-now-first-2026-12-22/floating/`, rules in `docs/DESIGN.md` 10.1 "Floating on the place". No verdict yet. Lesson: glass over a flat sheet has nothing to blur; and GPT gave the bordered, glowing version 8.1 where he saw AI at once.
