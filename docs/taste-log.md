@@ -79,6 +79,11 @@ Reading: a standing yes to polish in the test app or on a new page. Not a yes to
 
 ## Entries
 
+### 23 Dec 2026, 18:57 to 18:59: the big number stays big
+Shown the approved Home next to the version where the number becomes small and lands under the sentence when the widgets come up: **"Uh, with this example, it actually looks more aesthetics before, or like you can push back if you want."** Claude agreed: the huge number behind the mountain is what makes Home special. Then: **"All right, make sure to use logic."**
+Reading: a no to the small number in an empty sky, not to the way it gives way. Claude had praised the small one without laying it next to the approved picture first; do that before every new idea.
+- **Fourth version on the same link**, sent 19:17: the number keeps its size and moves only where the widgets would cover it. It gives way before they touch, a little shorter on the way up and a little taller on the way down, and stands 13 above the glass. On his phone it moves at the island (11 px), the bridge and the forest; at the other ten it stands still. Kept from the third: sharp background, clearer glass. **No answer yet, not in the app, not on a phone.**
+
 ### 23 Dec 2026, 17:11: gradient blur only under the navigation bar, everything else sharp
 Written on a Food picture, and he says it is for everything: **"I've said many times to remove that. The thing or the gradient blur behind that. I only want it like under the navigation bar. Where the home, train, food, and everything like that, like under that. So just text disappear under that only. Everything else should stay sharp because there's blur, so the text will still be readable. You get what I mean? Or what do you think? You know what? Just do whatever you think is best. And that's for all of the things. Use logic, please."**
 Reading: settles A or B below. B it is: blur inside the glass, the ground between the widgets stays sharp, and the only soft edge starts at the top of the bar. Don't ask about this blur again, and don't bring it back anywhere else.

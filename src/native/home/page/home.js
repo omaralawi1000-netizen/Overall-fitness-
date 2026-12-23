@@ -272,7 +272,7 @@ const HOME = (() => {
 
   // ---------- state that moves ----------
   const pos = spring(nowI, 0.55), hide = spring(1, 0.9), glassIn = spring(0, 0.55), barIn = spring(0, 0.42), words = spring(0, 0.6);   // (the bar is there before the words when the day opens)
-  const press = [spring(0, 0.2), spring(0, 0.2), spring(0, 0.2)], touch = spring(0, 0.28), numP = spring(0, 0.26), bump = spring(0, 0.34, 0.55);
+  const press = [spring(0, 0.2), spring(0, 0.2), spring(0, 0.2)], touch = spring(0, 0.28), numP = spring(0, 0.26), bump = spring(0, 0.34, 0.55), loosed = spring(0, 0.42);   // loosed: held long enough, the number comes off its line at once, also when the next place still needs a moment
   const pillA = spring(1, 0.26), shift = spring(0, 0.30), caught = spring(1, 0.24);   // the pill's own presence; what a number has to make up sideways when it turns round; a number caught halfway, on its way out
   const pull = spring(0, 0.34);   // the past, drawn out of the water by the finger
   const PS = { say: false, i: 0, up: [0, 0, 0, 0, 0], a: new Float32Array(20), b: new Float32Array(20), out: 0, lab: '' };
@@ -478,10 +478,10 @@ const HOME = (() => {
   }
   const scrY = y => ((y - 0.5) * Math.max(1, (L.W / L.H) / IA) + 0.5) * L.H;   // picture height to screen height (a stubby screen crops the picture's top and bottom)
   function geom(pl) {   // on the way to the next place the number is lifted off the line it stood on, carried, and set down on the next one
-    const f = HOME_.state && HOME_.state.fly, o = stand(pl); if (!f) return o;
+    const f = HOME_.state && HOME_.state.fly, o = stand(pl), off = RM ? 0 : loosed.v; if (!f) { const up = Math.round(10 * off * (window.devicePixelRatio || 1)) / (window.devicePixelRatio || 1); return up ? { ...o, base: o.base - up, low: o.low - up } : o; }
     const q = clamp((now() - f.start) / HOME_.FLIGHT_MS), a = stand(HOME_.PLACES[HOME_.state.at || 0]), b = stand(HOME_.PLACES[f.to]), d = window.devicePixelRatio || 1;
     const go = HOME_.PLACES[HOME_.state.at || 0].skyless ? sm(0.04, 0.29, q) : HOME_.PLACES[f.to].skyless ? sm(0.50, 0.88, q) : sm(0.2, 0.8, q);   // among the trees it stands low on the ground: up from there before the next horizon can cut it, down again only when the wood is there
-    const y = RM ? (q < 0.5 ? a.base : b.base) : Math.round((mix(a.base, b.base, go) - 10 * (sm(0, 0.14, q) - sm(0.70, 0.94, q))) * d) / d;
+    const y = RM ? (q < 0.5 ? a.base : b.base) : Math.round((mix(a.base, b.base, go) - 10 * (1 - (1 - sm(0, 0.14, q)) * (1 - off) - sm(0.70, 0.94, q))) * d) / d; if (q > 0.2 && loosed.t) loosed.at(0);
     return { ...o, base: y, low: o.low - o.base + y, g: { ...o.g, up: mix(a.g.up || 0, b.g.up || 0, sm(0.2, 0.8, q)) } };
   }
   function pointUp(x, lifted) {   // a point stands on the land, not behind it. x: its middle on the screen; lifted: how far the whole number already stands above its line
@@ -702,9 +702,10 @@ const HOME = (() => {
     if (TICKS[b.act]) { B.tick = now(); sent(); } else if (b.act === 'start') sent();
     buzz(b.act === 'start' ? 14 : TICKS[b.act] || 8); post({ type: 'press', press: b, at: M(cur).key });
   }
+  async function takeOff() { loosed.to(1); numP.to(0, 0.3); const ok = await HOME_.flyNext(); if (!ok) loosed.to(0); return ok; }
   function carryOn() {   // what you lifted goes with you: clouds close under the number, and the next place comes up around it
     if (HOME_.flying() || st.carry || HOME_.simple) return; st.carry = 1; if (wOpen()) wGo(false); buzz(20);
-    after(700, async () => { if (!await HOME_.flyNext()) st.carry = 2; });
+    after(700, async () => { if (!await takeOff()) st.carry = 2; });
   }
   function openTab(n) {
     if (n) { post({ type: 'tab', tab: ['home', 'train', 'food', 'health'][n] }); return; }
@@ -788,13 +789,19 @@ const HOME = (() => {
   }
   function fillCard(c) {
     const D1 = D.cards[c.key]; if (c.D === D1) return; c.D = D1; c.t.textContent = D1.t; c.v.textContent = D1.v; c.s.textContent = D1.s; c.kv = wideAs(c.v, WL.sq - 36); c.ks = wideAs(c.s, WL.sq - 36);
-    const has = D1.d.filter(v => v != null); c.lo = Math.min(...has); c.hi = Math.max(...has); c.few = has.length;
+    const has = D1.d.filter(v => v != null); c.lo = Math.min(...has); c.hi = Math.max(...has);
+    if (!c.bars) { const n = has.length, span = Math.max(c.hi - c.lo, 0.012 * c.hi, 1e-6), lo = (c.lo + c.hi - span) / 2; c.x = D1.d.map((_, i) => (n > 1 ? (D1.x ? D1.x[i] : i / (n - 1)) : 1)); c.y = trend(c.x, D1.d).map(v => (v - lo) / span); }   // (a weight that stands still is a calm line, not a mountain of 200 g)
     c.l.forEach((e, i) => { e.textContent = (c.bars || has.length ? D1.foot[i] : '') || ''; }); c.n.forEach((e, i) => { e.textContent = (c.bars || has.length > 1 ? D1.top[i] : '') || ''; });
     D1.rows.forEach((r, i) => { c.r[i].a.textContent = r[0]; c.r[i].b.textContent = r[1]; });
   }
   const pillPath = (x, y, w, h) => { const r = Math.min(w / 2, h / 2), q = f1(x), z = f1(x + w), R = f1(r), t = f1(y + r), b = f1(y + h - r); return `M${q} ${t}A${R} ${R} 0 0 1 ${z} ${t}V${b}A${R} ${R} 0 0 1 ${q} ${b}Z`; };
   function curve(p) { let s = `M${f1(p[0][0])} ${f1(p[0][1])}`; for (let i = 0; i < p.length - 1; i++) { const a = p[Math.max(0, i - 1)], b = p[i], c = p[i + 1], d = p[Math.min(p.length - 1, i + 2)]; s += `C${f1(b[0] + (c[0] - a[0]) / 6)} ${f1(b[1] + (c[1] - a[1]) / 6)} ${f1(c[0] - (d[0] - b[0]) / 6)} ${f1(c[1] - (d[1] - b[1]) / 6)} ${f1(c[0])} ${f1(c[1])}`; } return s; }
   const out3 = x => 1 - Math.pow(1 - clamp(x), 3);
+  // the trend through readings that lie close together (a scale that rounds made even little waves), a straight fit around each one, from the first reading to the last. Weekly ones are too far apart to touch each other and stay as they are
+  function trend(xs, ys) {
+    const n = ys.length, W = (a, b) => Math.exp(-0.5 * ((a - b) / 0.065) ** 2), s = xs.map(x => { let w = 0, wx = 0, wy = 0, xx = 0, xy = 0; xs.forEach((q, j) => { const k = W(q, x); w += k; wx += k * (q - x); wy += k * ys[j]; }); wx /= w; wy /= w; xs.forEach((q, j) => { const k = W(q, x), d = q - x - wx; xx += k * d * d; xy += k * d * (ys[j] - wy); }); return wy - (xx > 1e-9 ? xy / xx * wx : 0); });
+    return s.map((y, i) => y + (ys[0] - s[0]) * W(xs[i], xs[0]) + (n > 1 ? ys[n - 1] - s[n - 1] : 0) * W(xs[i], xs[n - 1]));
+  }
   // one tile. R: its glass; gx, gy: how far it has grown into its page; r: how far the swipe has brought it; dx: slid sideways; al: how much of it
   function drawCard(c, R, gx, gy, r, dx, al, ta = 1) {
     if (al < 0.004) { css(c.e, 'visibility', 'hidden'); return; } css(c.e, 'visibility', 'visible'); fillCard(c); const D = c.D, [x, y, w, h] = R, g = clamp(gy), pad = mix(18, 22, clamp(gx)), X = x + pad + dx, iw = w - 2 * pad, bot = y + h;
@@ -808,7 +815,7 @@ const HOME = (() => {
         const ak = al * fit; put(c.l[i], x + at(i) - 10, yb + mix(5, 9, g), ak); put(c.n[i], x + at(i) - 20, yb - hb - 19, al * sm(0.70 + 0.03 * i, 0.86 + 0.02 * i, g)); });
       attr(c.a, 'd', a); attr(c.b, 'd', b);
     } else {
-      const n = D.d.length, flat = c.hi - c.lo < 1e-6, P2 = D.d.map((v, i) => [pad + dx + 1 + (n > 1 ? (D.x ? D.x[i] : i / (n - 1)) : 1) * (iw - 7), -(flat ? 0.45 : (v - c.lo) / (c.hi - c.lo)) * ch - 4]), k = sm(0.72, 0.99, r), e = P2[n - 1] || [0, 0];
+      const n = D.d.length, P2 = c.y.map((v, i) => [pad + dx + 1 + c.x[i] * (iw - 7), -v * ch - 4]), k = sm(0.72, 0.99, r), e = P2[n - 1] || [0, 0];
       attr(c.li, 'd', n > 1 ? curve(P2) : ''); attr(c.li, 'stroke-dasharray', `${f3(k)} 2`); css(c.li, 'opacity', k > 0.004 ? 1 : 0); attr(c.o, 'cx', f1(e[0])); attr(c.o, 'cy', f1(e[1])); attr(c.o, 'r', n ? f1(mix(4.4, 6, g) * sm(0.88, 1, r)) : 0);
       const la = al * sm(0.70, 0.95, g); put(c.l[0], X, yb + 9, la); put(c.l[1], x + w - pad + dx, yb + 9, la, 1, ' translateX(-100%)'); put(c.n[0], X, yb + (P2[0] || e)[1] - 24, la, 1, ' translateX(-8px)');
     }
@@ -928,7 +935,7 @@ const HOME = (() => {
     P.r0 = pull.v; if (on < 0 && !pull.still && st.past >= 0) { pull.t = pull.v; pull.vel = 0; }   // hold them
     if (on !== 0 && on !== 1 && w < 0 && !P.held2 && !P.held3 && !P.btn && pos.vel && Math.abs(pos.v - pos.t) > 0.03) { P.drag = dragging = true; killClick = true; P.x0 = x; P.p0 = loose(pos.v); pos.vel = 0; }   // catch it mid-flight
     if ((w === 1 || w === 2) && !P.btn && wOpen() && W3.page < 0 && !P.held2) { if (W3.edit === w && lift.t) { lift.to(1, 0.30); W3.idle = now(); P.s0 = slide.v; if (!slide.still) { slide.t = slide.v; slide.vel = 0; slide.still = false; P.held4 = true; } } else { W3.pre = w; pre.at(0); const me = P; after(170, () => { if (P === me && !P.far && !P.wid && W3.pre === w) pre.to(1, 0.44); }); holdT = after(450, () => { if (P && !P.wid && W3.page < 0) { killClick = true; P.held = true; P.x = P.lx || P.x; startEdit(w, true); } }); } }
-    if (on < 0 && !P.btn && !P.drag && st.past < 0 && !wv && !wid.t) holdT = after(520, () => { if (P && !P.drag && !HOME_.flying()) { killClick = true; P.held = true; buzz(16); HOME_.flyNext(); } });
+    if (on < 0 && !P.btn && !P.drag && st.past < 0 && !wv && !wid.t) P.hold = now(), holdT = after(520, () => { if (P && !P.drag && !HOME_.flying()) { killClick = true; P.held = true; buzz(16); takeOff(); } });
   });
   addEventListener('pointermove', e => {
     if (!P || e.pointerId !== P.id) return; const [x, y] = local(e), dx = x - P.x; lastAct = now();
@@ -969,7 +976,7 @@ const HOME = (() => {
       if (P.on >= 0) { press[P.on].to(0); touch.to(0); }
       if (st.past >= 0) shutPast();
       if (chg.i >= 0) chg.k.to(chg.k.t, 0.3);
-    } else if (!P.drag && Math.hypot(dx, y - P.y) > 10) stop(holdT);
+    } else if (!P.drag && Math.hypot(dx, y - P.y) > 10) { stop(holdT); P.hold = 0; }
     if (P.drag) {
       let p = P.p0 - (x - P.x0) / L.span;
       if (hop) { const e = hop.c + hop.dir, f = (p - hop.c) * hop.dir, d = hop.i - e; if (f >= 1) { P.p0 += d; p += d; pos.v += d; hop = null; } else if (f <= 0) hop = null; }   // a jump caught on the way: past its end the day goes on from there
@@ -1126,6 +1133,7 @@ const HOME = (() => {
     still: RM, el: () => {}, opening: () => day.on && day.first, cloudK: () => (RM ? 1 : 1 + 46 * clamp(lightV / 5, -1, 1)), rip, w: () => L.W,
     readInk: false, guard: () => [!!V.say.d, bare ? 0 : strong() * sm(0, 0.6, words.v)], get numV() { return numV; }, strips: STRIPS,
     gap: () => (busy() ? (now() < PC.slow ? 15 : 5) : HOME_.rest() > 20000 ? 30 : 15), pace,
+    holding: () => !!P && P.hold > 0 && now() - P.hold > 150 && !(P.drag || P.pull || P.wid || P.pg || P.sw),   // a finger that rests on the place: it may be about to fly
     half, moving: busy, steady: () => !busy() || now() < PC.slow || PC.beat > 12, rest: () => now() - Math.max(lastAct, PC.act), quiet: () => !busy() && !P && HOME_.rest() > 700, calm: () => !sliding() && now() - PC.by > 200,   // (calm: nothing but the water moves)
    
     test: { wid, gapH, gapV, pgY, lift, pre, slide, W3, WL, pick, wGo, openPage, shutPage, startEdit, endEdit, flip, wReset, slotR, nowR, FLY, pal, get bank() { return bankT; }, reopen() { day.first = true; hide.at(1); words.at(0); glassIn.at(0); GL.d = null; readClock(); dayRun(dayStart(), 3400); }, day, ring, lite, GL, V, B, warp, unwarp, get hop() { return hop; }, get cur() { return cur; }, sceneHour: hourNow, nums: () => lay.map(k => meta[k] && meta[k].text), st, pos, hide, pull, PS, FEET, LAND, INK, DRY, openPast, shutPast, go, pressed, openTab, springs, glass, L, N, meta, refresh, hourAt: hourNow,

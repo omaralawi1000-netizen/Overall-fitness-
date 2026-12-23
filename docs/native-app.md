@@ -61,6 +61,9 @@ Every home before it (3 Dec's three guesses, 6 Dec's widgets, 9 Dec's story of D
   it (3 Dec). It only moves on and off the screen, and it waits while something covers it (`pictureCover`).
 - **Whatever the chip does for the first time stops every picture** (0.4 to 0.9 s on the OnePlus for a new place). So it is
   done while the place rests (`prep` in `page/places.js`), and a flight waits on the ground for it, never in the air.
+- **Fetch early, so that wait stays short.** The pictures of the place after next come in during the flight (`early`), and a
+  place's own pictures are unpacked three at a time (`lane`). While a finger rests on the place, or a flight is asked for, the
+  pictures go on the chip at once. The number lifts 10 px the moment the hold counts (`loosed`), so the wait never looks dead.
 - **One drawing program for all 13 places where the browser can't make programs in the background** (`ONE` in `page/places.js`;
   the OnePlus can't). A program for each place stood the phone still for 0.3 to 0.7 s on every quick flight after the first. The
   shared one is made once behind the still picture. So a new `#ifdef F_...` in the shader also needs something that switches it

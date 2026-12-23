@@ -253,9 +253,16 @@ function use(pr) {
 
 // pictures are decoded on another thread and put on the chip in strips (see upStep), so loading the next place is never felt
 const UP = { q: [], live: false };   // live: the page has opened; before that everything goes at once
+// three at a time, so one is unpacked while the one before goes on the chip, and never more than three lie unpacked in memory (18 MB each)
+const LANE = []; let lanes = 3;
+function lane(go) { return new Promise((res, no) => { const run = () => go().then(res, no).finally(() => { const n = LANE.shift(); if (n) n(); else lanes++; }); if (lanes) { lanes--; run(); } else LANE.push(run); }); }
+// a place's own pictures; early: fetched during the flight before, still packed, so nothing has to come from afar after the landing
+const picsOf = p => [...TIMES.map(k => [k, k + '.jpg']), ['depth', 'depth.jpg'], ['mask', 'mask.png', 'mip'], ['axis', 'axis.png', 'nearest'], ['grad', 'skygrad.png', 'linear'], ['night', 'night.png', 'linear'], ...(p.nightPlate ? [['nplate', 'nightplate.jpg']] : [])].map(([k, f, raw]) => [k, `${p.dir}${p.prefix}_${f}`, raw]);
+const EARLY = new Map();
+function early(i) { if (cache.has(i)) return; const p = PLACES[i]; for (const u of [...picsOf(p).map(j => j[1]), ...(p.sky && !skies.has(p.sky) ? [`sky_${p.sky}.jpg`] : [])]) if (!EARLY.has(u)) EARLY.set(u, HOME.blobOf(u).catch(() => null)); }
 async function getPic(url, raw) {
   const o = { premultiplyAlpha: 'none', colorSpaceConversion: raw ? 'none' : 'default' }, el = async () => { const i = new Image(); i.src = url; await i.decode(); return i; };
-  let from = null; try { from = await HOME.blobOf(url); } catch (e) {} if (!from) from = await el();
+  let from = EARLY.get(url) || null; EARLY.delete(url); try { from = await from || await HOME.blobOf(url); } catch (e) {} if (!from) from = await el();
   try {
     const img = await createImageBitmap(from, o); let low = null;
     if (raw === 'mip') {   // the mask's small copy, for the skyline
@@ -265,7 +272,8 @@ async function getPic(url, raw) {
     return { img, low };
   } catch (e) { return { img: from.decode ? from : await el(), low: null }; }
 }
-function loadTex(url, raw) {
+const loadTex = (url, raw) => lane(() => bring(url, raw));
+function bring(url, raw) {
   const t0 = performance.now();
   return getPic(url, raw).then(({ img, low }) => new Promise(res => { UP.q.push({ img, low, raw, res, y: 0, t: null, at: performance.now(), say: `${url.split('/').pop()} ${img.width}x${img.height}, fetched and decoded in ${(performance.now() - t0).toFixed(0)} ms` }); if (!UP.live || fixed || document.hidden) putUp(); }));
 }
@@ -290,10 +298,8 @@ function upStep(room) {   // room: how many bytes this frame may carry
   }
 }
 async function loadPlace(p) {
-  const out = { ...p };
-  for (const k of TIMES) out[k] = await loadTex(`${p.dir}${p.prefix}_${k}.jpg`);
-  out.depth = await loadTex(`${p.dir}${p.prefix}_depth.jpg`);
-  out.mask = await loadTex(`${p.dir}${p.prefix}_mask.png`, 'mip');
+  const out = { ...p }, sky = p.sky ? wantSky(p.sky).catch(() => null) : null;
+  const lost = (await Promise.allSettled(picsOf(p).map(([k, u, raw]) => loadTex(u, raw).then(t => { out[k] = t; })))).find(r => r.status === 'rejected'); if (lost) { freePlace(out); throw lost.reason; }
   if (p.trunk) {   // a near trunk whose upper half the depth picture put far away, so the mist lay over it like a pale patch: its left edge (as WOOD in home.js), its width, how far down, how near
     const { t, w, h } = out.depth, [a, b, c, d, wide, to, v] = p.trunk, n = Math.round(wide * w), px = new Uint8Array(n * 16 * 4).fill(v);
     gl.activeTexture(gl.TEXTURE15); gl.bindTexture(gl.TEXTURE_2D, t); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
@@ -305,11 +311,7 @@ async function loadPlace(p) {
     gl.activeTexture(gl.TEXTURE15); gl.bindTexture(gl.TEXTURE_2D, t); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); gl.texSubImage2D(gl.TEXTURE_2D, 0, x0, y0, x1 - x0, y1 - y0, gl.RGBA, gl.UNSIGNED_BYTE, px); gl.generateMipmap(gl.TEXTURE_2D);
   }
   out.skyline = skylineOf(out.mask);
-  out.axis = await loadTex(`${p.dir}${p.prefix}_axis.png`, 'nearest');
-  out.grad = await loadTex(`${p.dir}${p.prefix}_skygrad.png`, 'linear');
-  out.night = await loadTex(`${p.dir}${p.prefix}_night.png`, 'linear');
-  if (p.nightPlate) out.nplate = await loadTex(`${p.dir}${p.prefix}_nightplate.jpg`);
-  if (p.sky) out.skyT = await wantSky(p.sky).catch(() => null);   // no sky yet: the code clouds stand in
+  if (p.sky) out.skyT = await sky;   // no sky yet: the code clouds stand in
   out.codeClouds = !!p.sky && !out.skyT;   // its own program then carries them
   return out;
 }
@@ -969,15 +971,15 @@ HOME.away = away;
 const NEXT = { i: -1, step: 0, at: 0, s: null, w: 0, go: null };
 const nextReady = to => NEXT.i === to && NEXT.step > 3 && !NEXT.s;
 function prep(now) {
-  const to = ((state.at || 0) + 1) % PLACES.length; if (NEXT.i !== to) { NEXT.i = to; NEXT.step = 0; NEXT.at = now + 900; }
+  const to = ((state.at || 0) + 1) % PLACES.length; if (NEXT.i !== to) { NEXT.i = to; NEXT.step = 0; NEXT.at = now + 250; NEXT.t0 = now; }
   if (NEXT.step > 3 && NEXT.w !== canvas.width * 1e4 + canvas.height) { NEXT.step = 3; NEXT.at = now + 700; }
   if (state.fly || nextUp.res || nextReady(to)) return;
-  if (!flyPending && (HOME.opening() || HOME.moving())) { NEXT.at = Math.max(NEXT.at, now + 700); return; }
-  if (NEXT.s) { if (gl.clientWaitSync(NEXT.s, 0, 0) === gl.TIMEOUT_EXPIRED) return; gl.deleteSync(NEXT.s); NEXT.s = null; NEXT.at = now + 260; say(`next place, step ${NEXT.step - 1} of 3 done, the chip took ${(performance.now() - NEXT.st).toFixed(0)} ms`); if (NEXT.step > 3) { if (NEXT.go) NEXT.go(); NEXT.go = null; return; } }
-  if (!flyPending && now < NEXT.at || UP.q.length) return;
-  const pl = ready(to), done = () => { NEXT.step++; NEXT.s = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); NEXT.st = performance.now(); gl.flush(); };
-  if (!pl) { want(to).catch(() => {}); return; }
-  if (NEXT.step === 0) { NEXT.step = 1; NEXT.at = now + 260; }
+  const pl = ready(to), soon = flyPending || HOME.holding(); if (!pl && !HOME.opening()) want(to).catch(() => {});   // (fetching and unpacking happen on other threads: at once, also while things move)
+  if (!soon && (HOME.opening() || HOME.moving())) { NEXT.at = Math.max(NEXT.at, now + (HOME.rest() > 1500 ? 200 : 700)); return; }   // (a movement of its own, as after a landing, or one of the person's, who may go on)
+  if (NEXT.s) { if (gl.clientWaitSync(NEXT.s, 0, 0) === gl.TIMEOUT_EXPIRED) return; gl.deleteSync(NEXT.s); NEXT.s = null; NEXT.at = now + 120; say(`next place, step ${NEXT.step - 1} of 3 done, the chip took ${(performance.now() - NEXT.st).toFixed(0)} ms`); if (NEXT.step > 3) { say(`next place ready ${((now - NEXT.t0) / 1000).toFixed(1)} s after this one came`); if (NEXT.go) NEXT.go(); NEXT.go = null; return; } }
+  if (!soon && now < NEXT.at || UP.q.length || !pl) return;
+  const done = () => { NEXT.step++; NEXT.s = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); NEXT.st = performance.now(); gl.flush(); };
+  if (NEXT.step === 0) { NEXT.step = made(pl) ? 2 : 1; NEXT.at = now + 120; }
   else if (NEXT.step === 1) {
     if (PAR ? progOk(progFor(pl, true)) : made(pl) || flyPending || HOME.rest() > 8000) { progFor(pl, true); done(); }   // (no background making: only once he has left the page alone for a while, see also away)
   } else if (NEXT.step === 2) { progOk(progFor(pl, true)); firstDraw(pl); done(); }
@@ -995,7 +997,7 @@ function loop(t) {
   GATE.last = t;
   if (!HOME.mayDraw()) return; now = Math.min(t - HOME.off(), HOME.now());
   if (window.__ready && now - last < HOME.gap() && (!wantW || canvas.width === wantW && canvas.height === wantH)) return;
-  inkTake(); if (UP.q.length && (flyPending || !HOME.moving())) upStep(flyPending ? 6e6 : 1.1e6);
+  inkTake(); { const soon = flyPending || HOME.holding(); if (UP.q.length && (soon || !HOME.moving())) upStep(soon ? 6e6 : 1.7e5 * Math.min(33, Math.max(8, now - last))); }   // (by the time that has gone, not by the picture: at rest the page draws fewer)
   const gap = now - last, first = !last, t0 = performance.now(); last = now; frame(now); if (window.__ready && !first) sayMove(state.fly ? 'flight' : flyPending ? 'waiting to fly' : HOME.opening() ? 'opening' : HOME.moving() ? 'moving' : 'rest', gap, performance.now() - t0);   // clouds and water always move: up to 60 frames a second
   prep(now); HOME.pace(gap);
   if (HOME.opening() || state.fly || flyPending || !HOME.moving() && (UP.q.length || NEXT.step < 4 && now - NEXT.at < 2500 && !HOME.still)) { easy = now; seen = late = slow = 0; }   // opening, loading and flying say nothing about what the phone keeps up with
@@ -1023,7 +1025,7 @@ async function flyNext(onStart) {
   try { await want(to); } catch (e) { flyPending = false; return false; }
   await HOME.banks(gl).catch(() => {}); if (!nextReady(to)) await new Promise(r => { NEXT.go = r; });   // (see prep)
   flyPending = false; say('takes off');
-  state.fly = { start: HOME.now(), to };
+  state.fly = { start: HOME.now(), to }; setTimeout(() => early((to + 1) % PLACES.length), 700);
   try { localStorage.setItem('aven-place', JSON.stringify({ at: to })); } catch (e) {}
   if (onStart) onStart();
   return true;
