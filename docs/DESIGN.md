@@ -223,8 +223,9 @@ made: `aven2/home-widget-sizes-2026-12-23/` (README first). Nothing of this goes
 - **At most four spots** (0.13 says three; this would replace it if he picks one with four). None repeats the big number.
 - **Unknown is unknown.** A widget without data is not offered; it never shows a zero.
 - **Night glass takes the ground's own colour over sand, leaves and straw** (he asked 23 Dec 14:50: "Are they still blue?"). It was
-  a cold blue-gray there. Rich at sunset, paler deep in the night, and the soft ground between the widgets goes along. Every
-  other place keeps 0.4. Values: the README above, "The glass where the ground isn't blue".
+  a cold blue-gray there. Rich at sunset, paler deep in the night, and the soft ground between the widgets goes along. In those
+  three places the glass, bottom bar too, is also blurred more, day and night: 21 px, not 15 (16:02, "the blur a little"); at 28
+  the place was gone. Every other place keeps 0.4. Values: the README above, "The glass where the ground isn't blue".
 
 ## 1. The idea
 His place is the screen. On the home, one story at a time is told by at most three things: a line at the top left (the

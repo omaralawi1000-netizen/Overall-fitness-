@@ -16,6 +16,8 @@ Reading: small, wide and big ones, and stacks where several share one spot. Sent
 Homes, every widget in its sizes, one picture of a stack through the day. No answer yet. Sizes: `docs/DESIGN.md` 0.14.
 14:50, before picking: "And also the widgets. It has to be when it's not a blue background. How does the widgets look? Are they
 still blue?" Answered with the same Home in the forest, the barley field and the desert, by day and at night, first on the page.
+16:02, about reading that night glass: "I think it's pretty readable. But then we have to just maybe turn up the what is it called,
+the blur a little. But it still has to be look good." Blur 15 to 21 px there. Not a yes to the look yet, and no pick of the five.
 
 ## Improve without asking (Omar, 23 Dec 2026, 05:15, for all work)
 "Always try to see if you can improve something in the overall app ... something that could look better, either its animations, look, polish, anything, please don't hesitate to fix it without me saying anything."
