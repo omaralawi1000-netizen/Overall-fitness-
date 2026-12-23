@@ -3,8 +3,7 @@
  * how many go up, and which records fell in a week. Rules in plain words: docs/progress-numbers.md.
  */
 import { isStuck } from '../coach/training-facts';
-import { epley, performancesByExercise, suggest, type Performance, type Record_, type Suggestion } from '../engine/training';
-import type { Routine } from '../engine/model';
+import { epley, nextTarget as targetOf, performancesByExercise, type Performance, type Record_, type Suggestion } from '../engine/training';
 import { diffDays } from '../engine/time';
 import { sessionDay } from '../engine/workout';
 import { bodyKg, measureOf, score, weekEnd, type DoneSet, type LiftEntry, type Measure, type Training, type Workout } from './read';
@@ -269,10 +268,7 @@ const pastCache = new WeakMap<Training, Map<string, Performance[]>>();
 function suggestion(t: Training, exerciseId: string, asOf: string, now?: number): Suggestion {
   const past = pastCache.get(t) ?? pastCache.set(t, performancesByExercise(t.records, [...t.byLift.keys()])).get(t)!;
   const last = t.byLift.get(exerciseId)?.at(-1)?.workout.routineId;
-  const routines = t.records.filter((r): r is Routine => r.kind === 'routine' && !r.deleted && r.items.some((i) => i.exerciseId === exerciseId));
-  const item = (routines.find((r) => r.id === last) ?? routines[0])?.items.find((i) => i.exerciseId === exerciseId);
-  const range = item ? { min: item.repMin, max: Math.max(item.repMin, item.repMax) } : { min: 8, max: 12 };
-  return suggest(t.info(exerciseId), (past.get(exerciseId) ?? []).filter((p) => sessionDay(p.session, t.dayStart) <= asOf), range, now);
+  return targetOf({ records: t.records, x: t.info(exerciseId), past: (past.get(exerciseId) ?? []).filter((p) => sessionDay(p.session, t.dayStart) <= asOf), lastRoutineId: last, now });
 }
 /** What the next workout will ask for on this lift: the same rule the live workout starts with, in its routine's rep range. */
 export const nextTarget = (t: Training, exerciseId: string) => suggestion(t, exerciseId, t.today, t.now);

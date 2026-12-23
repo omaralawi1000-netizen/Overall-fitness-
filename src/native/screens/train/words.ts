@@ -111,6 +111,9 @@ const W = {
   sugAddWeight: ['+{x} on every set: set 1 hit {b} last time', '+{x} på alle sæt: sæt 1 nåede {b} sidst'],
   sugAddReps: ['Same weight, one more rep each', 'Samme vægt, én gentagelse mere'],
   sugHold: ['Hold the weight and build set 1 back up', 'Hold vægten og byg sæt 1 op igen'],
+  sugUsual: ['Last time was a bit low: one more than your usual', 'Sidst var lidt under: én mere end normalt'],
+  sugPush: ['Stuck for 3 workouts: a bit heavier, fewer reps', 'Stået stille i 3 træninger: lidt tungere, færre gentagelser'],
+  sugBack: ['Stuck for 3 workouts: a bit lighter, more reps', 'Stået stille i 3 træninger: lidt lettere, flere gentagelser'],
   sugStalled: ['Stuck at this weight for 3 workouts', 'Stået stille på denne vægt i 3 træninger'],
   save: ['Save', 'Gem'],
 } as const satisfies Record<string, readonly [string, string]>;
