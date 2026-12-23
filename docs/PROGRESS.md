@@ -1,5 +1,12 @@
 # Progress
 
+## Session: the approved Home in the test app (23 Dec 2026; branch `claude/project-thread-iod8cl`, on `claude/project-thread-jh9bwa`)
+- The page Omar approved ("Yes, looks very good", 00:56; go at 00:59) now runs on his own records, in a WebView, with every button wired. What it is and what not to do: `docs/native-app.md` "The home".
+  The home of DESIGN.md 9 and its 125 tests are gone; what they knew about odd days lives on in `tests/home/edges.test.ts`.
+- The bar has one size and one set of drawings on every tab now (60 high, 14 from the edges). A day marked complete in Food is never asked about on Home. After midnight Home keeps the day the other screens keep.
+- Found on the way: with three years of records every screen's day arithmetic was slow (Android's calendar asked once per record). Now asked once a day.
+- **Not checked on a phone yet.** Next: the phone build here, then the OnePlus, then the place moving back on a swipe up.
+
 ## Session: what the OnePlus showed on the lock-screen steps (23 Dec 2026; branch `claude/project-thread-jh9bwa`)
 - **A scroll pressed the button it began on** (8 of 8 slow swipes on Train; it marked a day complete on Food and once started a workout).
   gesture-handler 3 no longer ends a tap when the page under it starts to scroll, and `Press` had no limit of its own. Now a tap on a page ends at 8 dp, exactly where

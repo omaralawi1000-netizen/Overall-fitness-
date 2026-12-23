@@ -75,6 +75,11 @@ Asked whether design threads should keep using it, Omar said: "No, delete that."
 
 ## Entries
 
+### 23 Dec 2026, 00:59: his GO to put this Home in the test app
+"Okay, if you're sure, remember, don't be lazy, okay? Because I want you to actually, I, you know how high my bar is. So if you
+actually see something that can be better, please, or you have a vision, please don't hesitate to ask if you can do it."
+Reading: yes to the test app with his real data, not to the live app. After it, one try: the place moving back a little on a swipe up.
+
 ### 23 Dec 2026, 00:56: the polished widgets on Home: "YES, LOOKS VERY GOOD"
 On version `222e`. **His words: "Yes, looks very good. Do you have any uniqueness to add? Like, do you have any more things to add? Do you have any suggestions, or should we just go with this? I mean, we can polish to the end of time, and new models will come. And I know that. I just, I feel like there are things there can be better. Maybe the background moving away. No. Actually, damn, bro. I don't know."** About Home only.
 

@@ -1,15 +1,14 @@
 # Aven 2 design rules
 
-**Status, 22 Dec 2026: the home look has his heart, the build has not had his yes.** On the moving sketch "your day
+**Status, 23 Dec 2026: the home look is approved and is being built into the test app.** On 23 Dec, 00:56, about the home with
+its widgets on a swipe up (0.13): "Yes, looks very good." At 00:59: "Okay, if you're sure, remember, don't be lazy". Nothing
+goes to the live app before his yes on his phone. How it is built: `docs/native-app.md` "The home". Before that, on the moving sketch "your day
 rises and sets" he said (22 Dec, 00:56): "Holy shit, that's fucking amazing. I mean, if you can make it even better, you
 can do that, but fucking good work." It is the first home look he loves. So: keep it, only improve it, never redesign it.
-What he saw is a sketch in a browser; it goes into the app only after his yes to a build on his phone.
 - The page: https://claude.ai/artifact/RJukdxnd4ptUntokHuyULk. The exact version, frozen, with its source:
   `aven2/home-rises-LOVED-2026-12-22/` in the shared folder (never change it).
-- Two better versions wait for his verdict (`taste-log.md`): "Aven home 2" (22 Dec 02:24)
-  https://claude.ai/artifact/MoHKox8eXubaBXmPLxoMRu and "Aven home 3" (22 Dec evening, the newest and lightest)
-  https://claude.ai/artifact/UxKk3FwtP9wptt5LYbQPsr. Until he says yes, sections 0.1 to 0.9 describe the loved version
-  only; what version 3 adds stands in 0.11 (0.10 is the familiar layout for the other screens, on another branch).
+- The one he approved, which the app follows: https://claude.ai/artifact/R2zwJKwNNSYrMZpeXKBXma (`aven2/home-swipe-up-2026-12-22/`).
+  It is 0.1 to 0.9 plus what 0.11 to 0.13 add (0.10 is the familiar layout for the other screens, on another branch).
 - **Section 0 is the look he loved, with the values read out of its code. Where an older section says something else,
   section 0 wins** (sections 1 to 14 come from the December plan and were never approved as a look; their logic for
   which story shows, section 9.3, still holds).
@@ -294,8 +293,7 @@ No outlined, tinted or coloured buttons, and no chips on the home.
 
 ## 9. Home
 **What it is for:** one look tells him what matters now and lets him do it. Then it gets out of the way of his place.
-The rules below are code: `src/home/story.ts` picks the story, `tests/home/story.test.ts` replays a normal Thursday and
-the ways a day goes differently, in English and Danish. When this section and the code disagree, fix both in one change.
+**History since 23 Dec:** the home in the app is section 0; its rules are the code in `src/home/` and its tests.
 
 ### 9.1 Always there
 The place, the date line ("Thursday 10 Dec", top left at 24), You (top right), the bar and the Coach button. The place's
@@ -346,7 +344,7 @@ Rules behind the table:
   or eaten with an unknown amount ("not sure how much" in the meal sheet); an unknown amount stops any gap or total for
   that day. A day with a gap gets no total.
 - **Usual meal** = one he confirmed, or logged at least 4 times at that hour in 14 days. Anything less gets no one-tap guess.
-  On his data (14 Dec, `src/home/real.ts`): the same food in the same meal within an hour of its usual time on 4 of the
+  On his data (14 Dec, now `src/home/usual.ts`): the same food in the same meal within an hour of its usual time on 4 of the
   last 14 days, and only one with a protein value, since the pill says what Log saves. The clock wraps at midnight
   (23:50 and 00:10 are one habit). Before his day-start hour the home makes no goal claim: the total still belongs to the
   day before.
@@ -522,7 +520,7 @@ cutout in front of the digits' foot. No box, panel or blur behind them, ever: th
 10. **Why the first build failed:** it scored the worst 15 % of the whole box around the text, which took in the land
     in front of the foot, the city's lights and the glow margin.
 11. **The light is the real sun's.** In Aarhus on 10 Dec the sun is 1.5° up at 15:20 and sets at 15:37; civil dusk
-    (−6°) is about 16:30. So 15:20 is a low-sun day and 16:25 dusk; `src/home/story.ts` has no light in it.
+    (−6°) is about 16:30. So 15:20 is a low-sun day and 16:25 dusk.
 12. **Judged:** GPT (blind): round 1 7.3 rule / 8.2 look, round 2 8.1 / 8.6; after the sweep, round 3 7.6 / 8.5 (it
     rejected a lowered label pass and pointed to a deeper navy), round 4 8.4 / 8.7; its last points are folded in. Not
     9 until the round-2 sweep shows zero defects and he sees it on the S26 in motion: "rows" over the night barley's
