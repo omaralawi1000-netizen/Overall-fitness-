@@ -75,7 +75,13 @@ Asked whether design threads should keep using it, Omar said: "No, delete that."
 
 ## Entries
 
-### 23 Dec 2026, 02:17: the bar stays big (still picture): NO VERDICT YET
+### 23 Dec 2026, 02:17: the bar stays big (still picture): OUT
+**His verdict. Heard on a voice call (02:20, not checked who spoke): "I don't really like that." "It doesn't really look that good... I'll pull the one I like the most." Then sent by him (02:25) with the floor picture of 00:05 attached: "It's either this one or the first ever one. You made for me."**
+- So 14 and 15 (the same picture with the clock moved) are out, and the close view from the side with them.
+- His favourite: `6-this-set-only.jpg`, seen from above on the wood, numbers lying on the floor, the break's time as a shadow on the floor. Which one "the first ever one" is, the moving page "the grip" or `workout-three-2026-12-22/pictures/1-floor-set.jpg`, he has not said yet.
+- Lesson: he had called the floor view "actually okay, it's not bad" at 01:39 and Claude moved on to other views three times. GPT picked the close view as "more like a workout" in both orders and he did not. When he half likes something, improve that one before drawing a new view.
+- What was known about the floor picture and still needs work: he did not like the font and the "kg" inside the button, the panel wanted more white or blur, and machines and dead hangs have to work in the same view from above.
+
 **His words on the picture below (02:00): "Yeah, but it's my view doesn't make sense for the app. I know it's yes, I know it's consistent and connected, but it's a train, it's a workout screen."** (02:03, on the idea "close when you work, open when you rest"): "How would you rate that idea out of 10? No, really, be brutally honest and think. And also, what would you do? Also, when I say also consistent, you know what I mean? It's not only the apps look, the glass and and everything like that. It's also how things seem."
 - Reading: a room where half the picture is a city says too little about lifting. The coordinator rated the open-and-close idea 7 (a big camera move twice per set gets tiring) and changed it: the bar stays big the whole time, the view only eases back a little when the set is logged.
 - Picture: `aven2/workout-floor-2026-12-22/eye-view-2026-12-22/14-the-bar-stays-big.jpg` (your set, the break, machine, dead hang). Numbers and panel as before, the panel a bit whiter.
