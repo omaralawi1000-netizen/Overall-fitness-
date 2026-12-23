@@ -797,10 +797,10 @@ const HOME = (() => {
   const pillPath = (x, y, w, h) => { const r = Math.min(w / 2, h / 2), q = f1(x), z = f1(x + w), R = f1(r), t = f1(y + r), b = f1(y + h - r); return `M${q} ${t}A${R} ${R} 0 0 1 ${z} ${t}V${b}A${R} ${R} 0 0 1 ${q} ${b}Z`; };
   function curve(p) { let s = `M${f1(p[0][0])} ${f1(p[0][1])}`; for (let i = 0; i < p.length - 1; i++) { const a = p[Math.max(0, i - 1)], b = p[i], c = p[i + 1], d = p[Math.min(p.length - 1, i + 2)]; s += `C${f1(b[0] + (c[0] - a[0]) / 6)} ${f1(b[1] + (c[1] - a[1]) / 6)} ${f1(c[0] - (d[0] - b[0]) / 6)} ${f1(c[1] - (d[1] - b[1]) / 6)} ${f1(c[0])} ${f1(c[1])}`; } return s; }
   const out3 = x => 1 - Math.pow(1 - clamp(x), 3);
-  // the trend through readings that lie close together (a scale that rounds made even little waves), a straight fit around each one, from the first reading to the last. Weekly ones are too far apart to touch each other and stay as they are
+  // where the weight is going: a straight fit around each reading, over about four days when he weighs in daily, and through every one of them when there are only a few. It ends on the trend too: one odd morning never bends it away from what the words say
   function trend(xs, ys) {
-    const n = ys.length, W = (a, b) => Math.exp(-0.5 * ((a - b) / 0.065) ** 2), s = xs.map(x => { let w = 0, wx = 0, wy = 0, xx = 0, xy = 0; xs.forEach((q, j) => { const k = W(q, x); w += k; wx += k * (q - x); wy += k * ys[j]; }); wx /= w; wy /= w; xs.forEach((q, j) => { const k = W(q, x), d = q - x - wx; xx += k * d * d; xy += k * d * (ys[j] - wy); }); return wy - (xx > 1e-9 ? xy / xx * wx : 0); });
-    return s.map((y, i) => y + (ys[0] - s[0]) * W(xs[i], xs[0]) + (n > 1 ? ys[n - 1] - s[n - 1] : 0) * W(xs[i], xs[n - 1]));
+    const wide = clamp(0.065 + 0.015 * (ys.length - 5), 0.065, 0.14);
+    return xs.map(x => { let w = 0, wx = 0, wy = 0, xx = 0, xy = 0; const near = q => Math.exp(-0.5 * ((q - x) / wide) ** 2); xs.forEach((q, j) => { const k = near(q); w += k; wx += k * (q - x); wy += k * ys[j]; }); wx /= w; wy /= w; xs.forEach((q, j) => { const k = near(q), d = q - x - wx; xx += k * d * d; xy += k * d * (ys[j] - wy); }); return wy - (xx > 1e-9 ? xy / xx * wx : 0); });
   }
   // one tile. R: its glass; gx, gy: how far it has grown into its page; r: how far the swipe has brought it; dx: slid sideways; al: how much of it
   function drawCard(c, R, gx, gy, r, dx, al, ta = 1) {
