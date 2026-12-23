@@ -57,18 +57,19 @@ Private page: https://claude.ai/artifact/9taR9UsELLYFJjKFiG6Lcr. Source: `aven2/
 Glass, sizes, pop-ups, landing and scrolling are shared by all screens: `aven2/shared-glass-2026-12-23/README.md`. Food owns them.
 - **It lands on its own picture** (Omar's "biggest problem", 05:43). The last moving frame and the first still frame are the same, for every opening and closing. What made it hop was never the spring, it was what got switched when the spring was done: text on half a pixel, a copy in another weight, a shadow added at the end. The seven rules are in the shared README.
 - **One move for everything that opens.** What you tap is what grows, all four edges on one value, and it goes back the same way: a meal, the next meal, Add food, water, last 7 days. A finger can pull an opened page down, and a move can be turned round half way.
-- **Small tools are pop-ups out of their own icon:** camera, barcode, voice, profile, calendar. The page stands still behind them. The photo melts into the glass, only the plate moves to its place, and on Log the pop-up becomes the meal.
+- **Small tools are pop-ups out of their own icon:** camera, barcode, voice, profile, calendar. The page stands still behind them. The picture closes in round the plate, only the plate moves to its place, and on Log the pop-up becomes the meal.
 - **Log:** the card for the next meal becomes a tile in "Eaten today", the big number rolls down behind the land, the three bars fill. Undo waits 8 seconds after every change and runs the same way back. After any log the page returns to the top, so the change is seen.
 - **The bars are the place's own glass:** no line, no colour of their own, two soft shadows, none between the two bars. The lowest 88 px get softer towards the edge (2, 4, 9, 18 px), and in the gap between the bars the page fades into its own ground, because half a word there looks like a mistake. Nothing lies behind the clock.
 - **An opened meal** has picture, name and total side by side. Change an amount and the pieces in the bowl change with it.
 - Barcode, camera and voice are samples: a sketch can't use the phone's camera or microphone, and the page says so.
 - **Water** is a tile that fills. In **Last 7 days** a finger slides over the days. A day without food says "Not logged" and is left out of the average.
+- **Words never cross words.** A word that stays behind is gone before a moving one gets there, a new one comes only where the moving piece has left, and a word and its copy never show at the same time (that looks bold for a moment). Film it frame by frame to see it.
 - **A trap:** a box with a mask, a filter, or opacity under 1 round a blurred layer switches the blur off. Fade the layers, never the box.
 - **On a short phone** (360 × 708) everything is a little tighter, so the next meal's buttons stand above the floating bars. Try every screen with floating bars at that size.
 - Not in it yet: typing to search, other days, just calories, eating out, my meals, notes, moving or copying a meal.
 - **Checked** in a browser without a phone: landing frame by frame at 412 × 892, 360 × 708 and in the desktop window; log, undo, skip, change of meal; swipes; less motion; all 13 places at 08, 12, 16 and 22. Claude: 9.
 - **The OnePlus has run the first two rounds** and found faults, among them bowls that turned too bright, Log standing still for 70 to 150 ms, and a sentence from the home over "Today". All fixed since. Rounds three to five have not been on a phone.
-- **Open:** how smooth it is and how it feels on a phone; an outside check (the OpenAI billing is off); the first frames of an opening box are still nearly empty; a browser without scroll timelines.
+- **Open:** how smooth it is and how it feels on a phone; an outside check (the OpenAI billing is off); a browser without scroll timelines.
 
 ## Rules for the numbers
 - Every food is rounded to a whole number first, then added, so all the sums on a screen can be checked by hand.
