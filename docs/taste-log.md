@@ -75,7 +75,16 @@ Asked whether design threads should keep using it, Omar said: "No, delete that."
 
 ## Entries
 
-### 23 Dec 2026, 06:02: the gym floor in daylight with solid white numbers, next to five old sketches (still pictures): waiting for his answer
+### 23 Dec 2026, 14:57: picture 6 moves, with the workout as a strip on the other screens (a page to touch): waiting for his answer
+**His words before it: "I want to see the newest move. And also a little more polished." (14:06) "By the way, the workout pop-up needs some very, very nice animations, like something exceptional. When I have a workout running, you get what I mean?" (14:11) "I don't know how it's going to look or something like that. You decide that. Maybe it could be a small bar, or maybe it's just stay the same. I want it to look very, very, very good. And also have the fucking amazing animations." (14:12)**
+- Page: https://claude.ai/artifact/2EqY3pWsaBgZYmQJXvG25V. Files and traps: `aven2/workout-moving-2026-12-23/`.
+- What moves: he logs, the numbers sink into the wood and the rest time rises there. The rest time sinks as it runs out. At 0:00 a wave of light crosses the floor and the next set rises. The next exercise is the next lane.
+- The pop-up: the workout is pulled down into a strip of the same gym floor with the same numbers in it, and up out of it again. The finger holds it and can stop it halfway. A glass bar and a round bubble were tried first; the strip won because it is the workout getting smaller, not a second design.
+- Polish: slimmer numbers, a calmer floor, Train's rack and plates, "Rest over" that counts on, and "kg" and "reps" up at the right of their number as on Home. They had stood between - and + again, which he turned down on 23 Dec 01:39; caught before he saw it.
+- Claude's own score is 9, from pictures only. Weakest point: never felt on a phone. No outside check (the OpenAI billing is off).
+- Reading: a wish to see it move, not a yes to the look or to an app build.
+
+### 23 Dec 2026, 06:02: the gym floor in daylight with solid white numbers, next to five old sketches (still pictures): he wants to see it move
 - Pictures: `aven2/workout-daylight-2026-12-23/` (`1-old-and-new.jpg`, numbered 1 to 6 so he can point; `2-the-new-one.jpg`; `HANDOVER.md` for the thread that takes over). Asked: which number do you point at?
 - What changed: plain daylight over the whole floor, a white panel and a near-black button, and the weight, reps and rest time as solid white pieces lying on the wood, the same family as the word PUSH in Train.
 - Idea for the movement (not built): the numbers sink into the wood and the rest time comes up. It works for every exercise, with or without a barbell.
