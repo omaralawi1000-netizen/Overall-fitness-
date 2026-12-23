@@ -1,7 +1,16 @@
 # Progress
 
+## Session: the number gets shorter from below when the widgets come up (23 Dec 2026, 23:38, to 24 Dec 00:15; branch `claude/project-thread-iod8cl`)
+His words are in `docs/taste-log.md` (23:38). **A page only: nothing of this is in the app, no answer from Omar yet.** Moving page: https://claude.ai/artifact/TJmT2pLCUzbnuuG8obLMpC.
+- **At rest:** the size he loved, never taller. In the forest and in the lagoon it stands on the ground, everywhere else behind land or real clouds, lifted per place so the digits can be read. The fog of the session below is gone.
+- **Swipe up:** the number's top stays still and its foot rises with the finger until it is 74 % as tall, on the same spot in every place, free of the widgets. One value, the widgets' own, drives it. In the forest the top travels up too.
+- **Checked in Chromium:** 13 places on 360 x 708 and 412 x 892, swipes and flights filmed picture by picture, all touch tests, both ways of drawing give the same picture. **Not checked:** any phone, evening and night of this version, an outside model.
+- Weakest: "64.5" over the dark peaks, where the point sits high.
+- Page, tools and rule: shared folder `aven2/home-number-up-2026-12-23/` (README, `page-shrinks/`, `tools/ios.py`).
+- **Next:** the OnePlus (asked for), his answer, then `src/native/home/page/` (keep the app's `trend()`, bring `sky_bank.jpg`), `docs/DESIGN.md` 0.4 and 0.13, `docs/native-app.md` "The home", and the widgets thread gets the rule.
+
 ## Session: the number stands behind something in every place (23 Dec 2026, 22:45 to 23:45; branch `claude/project-thread-iod8cl`)
-His words are in `docs/taste-log.md` (22:37). **Pictures only: nothing of this is in the app, nothing moves yet, no answer from Omar yet.**
+His words are in `docs/taste-log.md` (22:37). **Pictures only, nothing in the app. He answered 23:38: fine, but no fog and clearer digits (session above).**
 - **The rule in the pictures:** one size, the one he loved. Its foot always stands behind land. Where no land is high enough (bridge, city, cliffs, island) a bank of real clouds over the horizon stands in front of it.
 - **It stays where it is:** the widgets come up under it. Only the forest's number rises, between the trunks, and ground fog comes up with it and stands in front of its foot. Over the clouds the number stands behind the dark peaks.
 - **Small screens:** the widgets get lower, the number doesn't move. A low tile has its drawing small in the corner. Looked at all 13 places on 360 x 708 by day and in the evening and on 412 x 892 at sunset.
