@@ -4,7 +4,7 @@
 //   npx vitest run --config exam/vitest.config.ts exam/brains/said-live.test.ts            (PHONE=1: what the phone reads itself, free)
 //   AVEN_ANTHROPIC_KEY=… CAP_USD=1 npx vitest run --config … exam/brains/said-live.test.ts  (with the app's own model)
 // Env: SET file names (default all) · CASES comma list of ids · EVERY n: each n-th case · CAP_USD stop once this much is spent
-//   (default 0.40) · AT_ONCE how many at a time (default 6) · MODEL another model from exam/providers.ts · OUT a file for the answers
+//   (default 0.40) · AT_ONCE how many at a time (default 6) · MODEL another model from exam/providers.ts · OUT a file for the answers (and OUT.txt, to read)
 // The format of a line is in exam/brains/said/README.md.
 import { it } from 'vitest';
 import { mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -38,9 +38,11 @@ it('understands what was said', async () => {
   };
   await Promise.all(Array.from({ length: Number(process.env.AT_ONCE ?? 6) }, worker));
   rows.sort((a, b) => a.id.localeCompare(b.id, 'en', { numeric: true }));
-  for (const r of rows.filter((x) => x.how !== 'ok')) console.log(`== ${r.id} ${r.how}: ${r.wrong.join('; ')}\n   wants: ${r.want}\n${r.turns.map((t) => `   ${t}`).join('\n')}`);
+  const report = rows.filter((x) => x.how !== 'ok').map((r) => `== ${r.id} ${r.how}: ${r.wrong.join('; ')}\n   wants: ${r.want}\n${r.turns.map((t) => `   ${t}`).join('\n')}`);
   const count = (xs: Row[]) => `${xs.filter((r) => r.how === 'ok').length} right, ${xs.filter((r) => r.how === 'button').length} on a button, ${xs.filter((r) => r.how === 'wrong').length} wrong${xs.some((r) => r.how === 'coach') ? `, ${xs.filter((r) => r.how === 'coach').length} left to the Coach` : ''} of ${xs.length}`;
-  for (const g of [...new Set(rows.map((r) => r.group))]) console.log(`${g}: ${count(rows.filter((r) => r.group === g))}`);
-  console.log(`\nALL: ${count(rows)}${rows.length < cases.length ? ` (stopped at the cap, ${cases.length} asked for)` : ''}, $${usd.toFixed(3)}`);
+  for (const g of [...new Set(rows.map((r) => r.group))]) report.push(`${g}: ${count(rows.filter((r) => r.group === g))}`);
+  report.push(`ALL: ${count(rows)}${rows.length < cases.length ? ` (stopped at the cap, ${cases.length} asked for)` : ''}, $${usd.toFixed(3)}`);
+  console.log(report.join('\n'));
+  if (process.env.OUT) writeFileSync(`${process.env.OUT}.txt`, report.join('\n'));
   if (process.env.OUT) writeFileSync(process.env.OUT, JSON.stringify({ model: model ?? (phone ? 'phone' : 'the app’s own'), usd, rows }, null, 1));
 });
