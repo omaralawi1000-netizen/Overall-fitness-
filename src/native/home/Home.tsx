@@ -146,7 +146,8 @@ export function Home() {
   };
   const onSay = (m: Said) => {
     switch (m.type) {
-      case 'hello': page.current?.insets(edges); if (seen) send(); else page.current?.pause(true); return;
+      // (also when the phone ended it and it starts again: nothing is lit or open then)
+      case 'hello': setUp(false); setLayer(null); page.current?.insets(edges); if (seen) send(); else page.current?.pause(true); return;
       case 'ready': setUp(true); return;
       case 'ink': setDark(m.dark); return;
       case 'at': setAt(m.i); return;
