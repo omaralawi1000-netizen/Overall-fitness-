@@ -1,5 +1,12 @@
 # Concepts (Checkpoint 2, step 8)
 
+## Set K: the whole app, talked through (23 Dec 2026)
+
+Omar's ask, 23 Dec: "a long discussion on ... the overall app", for him "and also other people". Three rounds with Codex and Antigravity. **Proposals only: nothing here is approved by Omar.** Outcome, disagreements and every word: `docs/research/whole-app-talk-2026-12-23.md`.
+
+- **In order:** back to the bar, say it once, lose fat without counting everything, a short workout instead of none, wrestling without a watch, one thing a week it noticed, a friend's first ten minutes.
+- **All three:** the app is drawn for someone who logs everything, and he logs nothing today. Finish one beautiful workout that works and train a week with it before drawing the next screen.
+
 ## Set J: three Workout screens by Codex (23 Dec 2026)
 
 Omar's ask, 23 Dec 03:21: "Can you give me some different options? And also have Codex draw some ones." It has to be user friendly, beautiful, "not cluttered and organized", and he is "not sure about the scene thing". Codex worked at high effort from Home and Food, without seeing Claude's workout ideas. **Proposals only: nothing here is approved by Omar.** Pictures and note: `workout-codex-*` in the shared folder.
