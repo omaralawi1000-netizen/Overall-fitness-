@@ -623,26 +623,37 @@ function drawPlace(pl, placeU, target, melt, prevTex) {
   use(PQ); gl.drawArrays(gl.TRIANGLES, 0, 3);
   gl.bindFramebuffer(gl.FRAMEBUFFER, null);
 }
-// the poster: the last frame seen at this place (if it is recent) or its photo, shaded for the hour, until the first frame
+// what stands there until the first live frame: the last picture seen at this place if it is recent, else stills of the place
+// in this light. They are the page's own pictures at nine heights of the sun, morning and evening apart (tools/native-app/home-stills.cjs);
+// the two nearest lie over each other. A folder of pictures without them: the photo itself, shaded for the hour
 const poster = document.getElementById('poster');
-function setPoster() {
-  const pl = PLACES[(state.at || 0) % PLACES.length];
+const STILLS = [['n', -14], ['1', -8], ['2', -5], ['3', -2.5], ['4', -0.5], ['5', 2], ['6', 5], ['7', 9], ['d', 22]];
+const picture = url => new Promise((res, no) => { const i = new Image(); i.onload = () => res(i); i.onerror = no; i.src = url; });
+const still = name => HOME.blobOf(name).then(b => { const u = URL.createObjectURL(b); return picture(u).finally(() => URL.revokeObjectURL(u)); });   // (through a blob, so the glass on it can be made from it)
+let stands = '';
+async function stand() {
+  const pl = PLACES[(state.at || 0) % PLACES.length], ms = HOME.sceneMs(), sp = sunPos(new Date(ms), state.lat, state.lon), am = sp.az < 180;
+  const id = `${pl.prefix}|${Math.round(ms / 6e5)}`; if (window.__ready || stands === id) return; stands = id;
   let snap = null; try { snap = JSON.parse(localStorage.getItem('aven-snap') || 'null'); } catch (e) {}
-  let url, night = 0;
-  const same = snap && snap.url && snap.place === pl.name && snap.size === innerWidth + 'x' + innerHeight && Math.abs(HOME.sceneMs() - snap.at) < 40 * 60000;   // where the light starts from this time
-  if (same) url = snap.url;
-  else {
-    const sp = sunPos(new Date(HOME.sceneMs()), state.lat, state.lon);
-    url = `${pl.dir || ''}${pl.prefix}_${sp.el > 4 ? 'day' : sp.az < 180 ? 'dawn' : 'dusk'}.jpg`;
-    night = 0.82 * sm(1, -8, sp.el);
+  let L = [];
+  try {
+    if (snap && snap.url && snap.place === pl.name && snap.size === innerWidth + 'x' + innerHeight && Math.abs(ms - snap.at) < 40 * 60000) L = [[await picture(snap.url), 1]];
+    else {
+      const j = STILLS.findIndex(s => s[1] >= sp.el), b = j < 0 ? STILLS.length - 1 : j, a = Math.max(0, j < 0 ? b : j - 1), t = a === b ? 1 : (sp.el - STILLS[a][1]) / (STILLS[b][1] - STILLS[a][1]);
+      const get = i => { const s = STILLS[i][0]; return still(`${pl.prefix}_s_${s > '9' ? s : (am ? 'a' : 'p') + s}.webp`); };
+      L = await Promise.all([[a, 1], [b, t]].filter(([i, o]) => i === a ? t < 0.97 || a === b : a !== b && o > 0.03).map(async ([i, o]) => [await get(i), i === b && t >= 0.97 ? 1 : o]));
+    }
+  } catch (e) {
+    const W = poster.clientWidth, H = poster.clientHeight, ia = 1440 / 3120, pw = W / H < ia ? H * ia : W, ph = pw / ia, z = pl.zoom * 1.0125;
+    const s = document.createElement('div'); s.style.cssText = `background-image: linear-gradient(rgb(12 24 64 / ${(0.82 * sm(1, -8, sp.el)).toFixed(3)}) 0 0), url(${pl.dir || ''}${pl.prefix}_${sp.el > 4 ? 'day' : am ? 'dawn' : 'dusk'}.jpg); transform-origin: 50% ${(pl.hz - 0.5) * ph + H / 2}px; transform: translate(${pl.pan[0] * z * pw}px, ${pl.pan[1] * z * ph}px) scale(${z})`;
+    if (stands === id && !window.__ready) { poster.replaceChildren(s); HOME.stood = { id, L: [] }; } return;
   }
-  poster.style.backgroundImage = `url(${url})`;
-  if (same) { poster.style.backgroundSize = '100% 100%'; poster.style.transform = 'none'; } else { const W = poster.clientWidth, H = poster.clientHeight, ia = 1440 / 3120, pw = W / H < ia ? H * ia : W, ph = pw / ia, z = pl.zoom * 1.0125;
-    poster.style.transformOrigin = `50% ${(pl.hz - 0.5) * ph + H / 2}px`; poster.style.transform = `translate(${pl.pan[0] * z * pw}px, ${pl.pan[1] * z * ph}px) scale(${z})`; }
-  poster.style.setProperty('--night', night.toFixed(3));
+  if (stands !== id || window.__ready) return;
+  poster.replaceChildren(...L.map(([i, o]) => { i.style.opacity = o; return i; })); HOME.stood = { id, L };
 }
+HOME.stand = stand;
 function saveSnap() {   // the place on its own, without number or buttons, small, kept for the next visit; then the whole screen again, for when this page itself comes back
-  if (!window.__tFirst || fixed || state.fly || flyPending || GATE.s || !HOME.still && !HOME.bare) return; const still = HOME.still, t = HOME.now();
+  if (!window.__ready || fixed || state.fly || flyPending || !HOME.still && !HOME.bare) return; const still = HOME.still, t = HOME.now();
   try {
     if (!still) HOME.bare(true); frame(t); if (!still) frame(t);   // twice: the water shows the picture before
     const c = document.createElement('canvas'), k = Math.min(1, 720 / canvas.width); c.width = Math.round(canvas.width * k); c.height = Math.round(canvas.height * k); const g = c.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(canvas, 0, 0, c.width, c.height);
@@ -910,7 +921,7 @@ function frame(now) {
   if (placeShown !== shown.name) { placeShown = shown.name; }
 }
 let last = 0, driftT0 = -1;
-const GATE = { s: null, t: 0 }, B1 = { pl: null };
+const GATE = { s: null, t: 0, n: -1, last: 0 }, B1 = { pl: null };
 // a program's first draw is slow on a phone (the driver finishes it there, for the very kind of picture it draws into): once, very small, when nobody can feel it
 const WARM = { fb: null, had: new Set() };
 function firstDraw(pl) {
@@ -962,8 +973,11 @@ function loop(t) {
   if (fixed) { upStep(1e9); return; }
   if (GATE.s) {   // the first frame is on its way through the chip: the poster stands, nothing has begun to move
     if (gl.clientWaitSync(GATE.s, 0, 0) === gl.TIMEOUT_EXPIRED && performance.now() - GATE.t < 4000) return;
-    gl.deleteSync(GATE.s); GATE.s = null; canvas.classList.add('lit'); window.__ready = true; last = 0;
+    gl.deleteSync(GATE.s); GATE.s = null; GATE.n = 0; GATE.t = performance.now(); last = 0;
+  } else if (GATE.n >= 0) {   // and the next few come right behind each other: nothing begins to move while the phone still catches its breath
+    GATE.n = t - GATE.last < 120 ? GATE.n + 1 : 0; if (GATE.n > 2 || performance.now() - GATE.t > 1500) { GATE.n = -1; canvas.classList.add('lit'); window.__ready = true; last = 0; }
   }
+  GATE.last = t;
   if (!HOME.mayDraw()) return; now = Math.min(t - HOME.off(), HOME.now());
   if (window.__ready && now - last < HOME.gap() && (!wantW || canvas.width === wantW && canvas.height === wantH)) return;
   inkTake(); if (UP.q.length && (flyPending || !HOME.moving())) upStep(flyPending ? 6e6 : 1.1e6);
@@ -1044,7 +1058,7 @@ function fitStage() {
   resize();
 }
 addEventListener('resize', fitStage); fitStage();
-setPoster();
+stand();
 (async () => {
   { const i = (state.at || 0) % PLACES.length; if (PAR) progFor(PLACES[i], true); else { progFor(PLACES[i]); progFor(PLACES[(i + 1) % PLACES.length]); } }   // the light program for where you are starts compiling first
   try { { const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([8, 12, 32, 255])); orbitTex = { t, w: 1, h: 1 }; } await want((state.at || 0) % PLACES.length); } catch (e) { window.__err = 'load ' + e; HOME.plain(); return; }

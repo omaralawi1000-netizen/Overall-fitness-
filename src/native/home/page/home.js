@@ -20,7 +20,8 @@ const HOME = (() => {
   const sm = (a, b, x) => { const t = clamp((x - a) / (b - a)); return t * t * (3 - 2 * t); };
 
   // ---------- springs: every moving thing is one, so it can be caught and turned round at any moment ----------
-  const springs = [];
+  // one that doesn't bounce aims a hair past its end and stops as it gets there: it arrives, instead of creeping over the last bit of a pixel
+  const springs = [], HAIR = 0.0018;
   function spring(v, resp = 0.38, damp = 1) {
     const s = { v, t: v, vel: 0, resp, damp, still: true,
       to(t, r) { if (r) s.resp = r; s.t = t; s.still = false; return s; },
@@ -28,7 +29,11 @@ const HOME = (() => {
       step(dt) {
         if (s.still) return;
         const w = 2 * Math.PI / s.resp, n = Math.max(1, Math.ceil(dt / 0.004)), h = dt / n;
-        for (let i = 0; i < n; i++) { s.vel += (-w * w * (s.v - s.t) - 2 * s.damp * w * s.vel) * h; if (s.cap) s.vel = clamp(s.vel, -s.cap, s.cap); s.v += s.vel * h; }
+        for (let i = 0; i < n; i++) {
+          const over = s.damp < 1 ? 0 : Math.sign(s.t - s.v) * HAIR;
+          s.vel += (-w * w * (s.v - s.t - over) - 2 * s.damp * w * s.vel) * h; if (s.cap) s.vel = clamp(s.vel, -s.cap, s.cap); s.v += s.vel * h;
+          if (over && (s.t - s.v) * over <= 0 && Math.abs(s.vel) < 4 * w * HAIR) { s.at(s.t); return; }
+        }
         if (Math.abs(s.v - s.t) < 4e-4 && Math.abs(s.vel) < 4e-3) { s.v = s.t; s.vel = 0; s.still = true; }
       } };
     springs.push(s); return s;
@@ -244,12 +249,13 @@ const HOME = (() => {
   function dayRun(from, dur) { day.from = from; day.to = real; day.u = 0; day.dur = dur; day.on = true; if (lightMap()) lite.at(warp(from)); }
   function dayEnd() {   // a touch is never made to wait: the light hurries on to now at the speed it has, and what you did counts
     day.on = false; day.rush = true; lite.still = false; if (!day.first) return;
-    day.first = false; if (hide.t) hide.to(0, 0.7); if (!words.t) { words.to(1, 0.40); glassIn.to(1, 0.42); } after(1500, () => HOME_.meteorSoon && HOME_.meteorSoon());
+    day.first = false; if (hide.t) hide.to(0, 0.7); if (!words.t) talk(0.40); after(1500, () => HOME_.meteorSoon && HOME_.meteorSoon());
   }
+  const talk = r => { words.to(1, r); glassIn.to(1); if (window.__ready === undefined) lag = 1; };   // (on the still: in the ink of the light that stands there)
   const dayStart = () => (real < 11 ? real - 9 : 5);
-  function begin() {   // the first day is here
+  function begin() {   // the first day is here. Before that, as the page starts: the light the still stands in is the one the day will start from
     let seen = null; if (window.__vt == null) try { seen = JSON.parse(localStorage.getItem('aven-seen')); } catch (_) {}
-    const h = seen && seen.d === D.key ? (seen.t - base) / 3600e3 : null; pos.at(nowI); target = cur = nowI; day.to = real; LM.k = null;
+    const h = seen && (D.key ? seen.d === D.key : seen.t >= base + 5 * 3600e3) ? (seen.t - base) / 3600e3 : null; pos.at(nowI); target = cur = nowI; day.to = real; LM.k = null;
     if (RM || (window.__vt != null && !window.__intro) || (h !== null && real - h <= 0.4)) { day.first = day.on = false; return; }
     day.on = true; day.first = h === null; day.from = h ?? dayStart(); if (h !== null) day.dur = clamp(900 + 130 * (real - h), 1000, 2000);
   }
@@ -265,7 +271,7 @@ const HOME = (() => {
   }
 
   // ---------- state that moves ----------
-  const pos = spring(nowI, 0.55), hide = spring(1, 0.9), glassIn = spring(0, 0.55), words = spring(0, 0.6);
+  const pos = spring(nowI, 0.55), hide = spring(1, 0.9), glassIn = spring(0, 0.55), barIn = spring(0, 0.42), words = spring(0, 0.6);   // (the bar is there before the words when the day opens)
   const press = [spring(0, 0.2), spring(0, 0.2), spring(0, 0.2)], touch = spring(0, 0.28), numP = spring(0, 0.26), bump = spring(0, 0.34, 0.55);
   const pillA = spring(1, 0.26), shift = spring(0, 0.30), caught = spring(1, 0.24);   // the pill's own presence; what a number has to make up sideways when it turns round; a number caught halfway, on its way out
   const pull = spring(0, 0.34);   // the past, drawn out of the water by the finger
@@ -298,7 +304,7 @@ const HOME = (() => {
   }
   let tipT = 0;
   const chg = { i: -1, k: spring(0, 0.62) };   // this moment's number changing, digit by digit
-  let P = null, target = nowI, dragging = false, lastAct = 0, started = false, landK = 'sf', skyK = 'sf', skyD = false, thumb = [0, 0], elev = 20, rest = false, inkWas = null, layWas = null, curWas = -1;
+  let P = null, target = nowI, dragging = false, lastAct = 0, said = 0, started = false, landK = 'sf', skyK = 'sf', skyD = false, thumb = [0, 0], elev = 20, rest = false, inkWas = null, layWas = null, curWas = -1;
 
   // ---------- the day as a track ----------
   // a swipe runs along the moments one by one. A jump further than that (a dot, the date, back to now) doesn't leaf through the ones in between:
@@ -391,7 +397,7 @@ const HOME = (() => {
   const B = { e: $('go'), on: spring(0, 0.28), go: null, text: '', q: 0, lab: 1, tick: 0, lock: 0 }; { const c = B.e.children; B.bg = c[0]; B.bgq = c[1]; B.b = c[2]; B.ck = c[3]; B.pa = c[3].firstChild; }
   const cache = new WeakMap();
   function css(e, k, v) { let c = cache.get(e); if (!c) cache.set(e, c = {}); if (c[k] !== v) { c[k] = v; e.style[k] = v; } }
-  const f1 = v => Math.round(v * 100) / 100;
+  const f1 = v => Math.round(v * 100) / 100, pixel = v => { const d = window.devicePixelRatio || 1; return Math.round(v * d) / d; };
   // the glass turns from night to day as a line of light that crosses it, from the side the new moment comes from; what stands on it takes its colour as the line goes by, so nothing is ever grey on grey
   const WARMG = { du: 1, bf: 1, ba: 1 };   // leaves, sand and barley: navy glass over them turned purple
   const GL = { d: null, g: spring(0, 0.34), n: spring(0, 0.6), o: 1, band: 44 };
@@ -414,12 +420,15 @@ const HOME = (() => {
     const dt = clamp((t - lastT) / 1000, 0, 0.05); lastT = t;
     readClock(); { const r = !!D.running && resting(D.running); if (r !== rest) { rest = r; refresh(); } }
     skyK = inkPlace(); lightMap();
-    if (!started && D.key && window.__ready !== undefined && fontsOk && LM.k) { started = true; post({ type: 'ready' }); dateIn.to(1); if (!day.first) after(window.__vt != null ? 0 : 60, () => { hide.to(0, day.on ? 0.95 : 0.75); words.to(1, day.on ? 0.6 : 0.45); glassIn.to(1, day.on ? 0.55 : 0.42); }); after(4000, saw); }
+    const ready = window.__ready !== undefined;
+    if (!said && D.key && fontsOk && LM.k && (ready || HOME_.stood)) { said = t || 1; dateIn.to(1); barIn.to(1); if (!day.first) talk(day.on ? 0.6 : 0.45); }
+    if (said && !ready && !words.t && t - said > 2500) talk(0.45);   // the day opens with its light; a phone that takes long for that says what counts first
+    if (!started && said && ready) { started = true; post({ type: 'ready' }); if (!day.first) after(window.__vt != null ? 0 : 60, () => hide.to(0, day.on ? 0.95 : 0.75)); after(4000, saw); }
     if (day.on && started) {
       const v0 = lite.v; day.u = Math.min(1, day.u + (t - lastT0) / day.dur); lite.at(mix(warp(day.from), warp(day.to), dayEase(day.u))); lite.vel = dt > 0 ? (lite.v - v0) / dt : 0;
       // your number is up within the first second and the day's light runs on behind it; the words follow once the light has come round to where it is now: they are about now
       if (day.first && hide.t) hide.to(0, 1.0);
-      if (day.first && !words.t && day.u > 0.50) { words.to(1, 0.45); glassIn.to(1); slowly = window.__vt == null; }
+      if (day.first && !words.t && day.u > 0.50) { talk(0.45); slowly = window.__vt == null; }
       if (day.u >= 1) { day.on = false; lite.vel = 0; if (day.first) { day.first = false; after(1500, () => HOME_.meteorSoon && HOME_.meteorSoon()); } }
     }
     lastT0 = t;
@@ -453,7 +462,7 @@ const HOME = (() => {
     if (chg.i >= 0 && (chg.k.still || Math.abs(slotOf(chg.i) - pos.v) >= 0.5)) endChange();
     if (LM.k) {   // the glass turns when the light is there for it
       const d = darkAt(H[cur]);
-      if (GL.d === null || glassIn.v < 0.02) { GL.d = d; GL.i = cur; GL.g.at(d ? 1 : 0); GL.n.at(WARMG[skyK] || 0); }
+      if (GL.d === null || Math.max(glassIn.v, barIn.v) < 0.02) { GL.d = day.on ? elev >= INK[skyK][0] : d; GL.i = cur; GL.g.at(GL.d ? 1 : 0); GL.n.at(WARMG[skyK] || 0); }   // (while the day opens: the glass of the light it starts in)
       else if (d !== GL.d && ripe(d)) { if (GL.g.still) GL.o = RM ? 0 : (d ? 1 : -1) * (hop ? hop.dir : Math.sign(cur - GL.i) || 1); GL.d = d; GL.i = cur; GL.g.to(d ? 1 : 0); }
       if (GL.n.t !== (WARMG[skyK] || 0)) GL.n.to(WARMG[skyK] || 0);
       wTick(t); paint(t, dt); if (!shown) { shown = true; $('ui').classList.add('on'); }
@@ -539,7 +548,7 @@ const HOME = (() => {
     const side = v => { const k = slotOf(v.i); if (k !== 99) v.x = RM ? 0 : clamp(k - p, -1, 1) * 16; return v.x || 0; };   // sideways with the finger
 
     // the sentence, in the colour of the moment it is about. It waits for the light; held between two moments it takes the colour that reads there
-    const S = tell(cur), wantD = darkAt(H[cur]), fit = ripe(wantD) && !(hop && cur === hop.i && hopF() < 0.5); lag = fit || day.on ? 0 : lag + dt;
+    const S = tell(cur), wantD = darkAt(H[cur]), fit = ripe(wantD) && !(hop && cur === hop.i && hopF() < 0.5); lag = fit ? 0 : words.t && !(day.on && started) ? lag + dt : lag;   // (words that stood there before the day's light began to run keep standing, and change with it)
     const sd = !fit && lag > 0.35 ? skyD : wantD, may = words.t > 0 && (fit || lag > 0.35), text = W3.say || S.say, sv = V.say;
     if (hide.v > 0.99) hideUp = !hide.t; else if (hide.v < 0.0002) hideUp = false;
     if (words.t || sv.key !== null) {
@@ -560,7 +569,7 @@ const HOME = (() => {
     const ds = slotOf(U.i) === 99 ? 1 : slotOf(U.i) - p;
     if (words.v > 0.99) unitOn = true;
     css(U.e, 'opacity', f1(seenA(U) * up(U.i) * (unitOn ? 1 : words.v) * (1 - sm(0, 0.3, pgY.v))));
-    css(U.e, 'transform', `translate3d(${f1(numX(U.i) + numW(U.i) + 13 + ds * w6 + shift.v)}px,${f1(top - 1 - (G.g.up || 0) * L.H + (RM ? 0 : G.D * 0.20 * clamp(deep(U.i)) + hide.v * 40) + (U.moved ? 0 : offY(U)))}px,0)`);
+    css(U.e, 'transform', `translate3d(${pixel(numX(U.i) + numW(U.i) + 13 + ds * w6 + shift.v)}px,${pixel(top - 1 - (G.g.up || 0) * L.H + (RM ? 0 : G.D * 0.20 * clamp(deep(U.i)) + Math.max(0, hide.v - 0.02) * 41) + (U.moved ? 0 : offY(U)))}px,0)`);
 
     // the pill: its glass stays, what it says changes. The time (or the tick) at its right and the button never share the place
     aim(pillA, (P && P.pull ? po > 0.04 : pull.t > 0.5 || po > 0.16) ? 0 : 1, po > 0.2 && pull.t ? 0.10 : 0.28);
@@ -587,7 +596,7 @@ const HOME = (() => {
     // the clock in the corner: the date while it is now, the hour while the light is somewhere else
     const off = Math.abs(p - slotOf(nowI)) > 0.04, run = day.on && started && day.u < 0.935, w = V.date; let txt;
     if (run || off) { const h = hourNow(), dh = h - real; txt = run ? `<b>${hm(h + 24)}</b>` : `<b>${hm(h)}</b>&ensp;${Math.abs(dh) < 0.08 ? say('now') : say(dh > 0 ? 'ahead' : 'ago')(len(Math.abs(dh)))}`; }
-    const today = `<b>${esc(D.date)}</b>`; if (started) speak(w, txt ? 'h' : today, () => txt || today, 0, true, dt);
+    const today = `<b>${esc(D.date)}</b>`; if (said) speak(w, txt ? 'h' : today, () => txt || today, 0, true, dt);
     if (txt && w.key === 'h' && w.txt !== txt) { w.txt = txt; w.e.innerHTML = txt; } else if (w.key !== 'h') w.txt = '';
     tint(w.e, skyD, boostAt(skyD, elev)); tint($('you'), skyD, boostAt(skyD, elev));
     css(w.e, 'opacity', f1(seenA(w) * dateIn.v)); css($('you'), 'opacity', f1(inA));
@@ -597,15 +606,15 @@ const HOME = (() => {
     if (D.running && (cur === nowI)) { const c = $('clk'), v = runClock(D.running); if (c && c.textContent !== v) c.textContent = v; }
 
     // the glass: the bar, the Coach's button, the pill, and the lens over Home
-    const full = L.W - 28 - 70, pr = press.map(s => s.v), gi = clamp(glassIn.v, 0, 1.2), bx = 14, by = L.barY, ax = L.W - 14 - 60;
+    const full = L.W - 28 - 70, pr = press.map(s => s.v), gi = clamp(glassIn.v, 0, 1.2), bi = clamp(Math.max(glassIn.v, barIn.v), 0, 1.2), bx = 14, by = L.barY, ax = L.W - 14 - 60;
     const sw = RM ? 0 : bump.v * 5;
     glass.r = [[bx + full / 2, by + 30, full / 2 + pr[0] * 1.5, 30 + pr[0] * 1.5], [ax + 30, by + 30, 30 + pr[1] * 2.5, 30 + pr[1] * 2.5],
       [L.W / 2, (glassTop() + WL.B) / 2, (L.W - 28) / 2 + pr[2] * 2 + sw, (WL.B - glassTop()) / 2 + pr[2] * 2 + sw * 0.8],
       [bx + 5 + L.tw / 2, by + 30, L.tw / 2 - 2, 25]];
     glass.rad = [30 + pr[0] * 1.5, 30 + pr[1] * 2.5, Math.min(32, (WL.B - wTop()) / 2) + pr[2] * 2 + sw * 0.8, 25];
-    glass.a = [gi, gi, gi * pillA.v, 0.35 * sm(0.6, 1, gi)];
+    glass.a = [bi, bi, gi * pillA.v, 0.35 * sm(0.6, 1, bi)];
     glass.w = pr;
-    const ta = sm(0.5, 1, gi);
+    const ta = sm(0.5, 1, bi);
     [...$('tabs').children].forEach((b, i) => tint(b, dayAt(bx + 5 + (i + 0.5) * L.tw))); tint($('coachB'), dayAt(L.W - 44));
     css($('tabs'), 'transform', `translate3d(${bx}px,${by}px,0)`); css($('tabs'), 'opacity', f1(ta)); css($('tabs'), 'visibility', ta > 0.02 ? 'visible' : 'hidden');
     css($('coachB'), 'transform', `translate3d(${f1(ax)}px,${by}px,0) scale(${f1(1 + pr[1] * 0.05)})`); css($('coachB'), 'opacity', f1(ta)); css($('coachB'), 'visibility', ta > 0.02 ? 'visible' : 'hidden');
@@ -902,6 +911,7 @@ const HOME = (() => {
   const inR = (x, y, g) => g && Math.abs(x - g[0]) < g[2] + 2 && Math.abs(y - g[1]) < g[3] + 2;
   stage.addEventListener('pointerdown', e => {
     if (!D.key) return;
+    if (!started) { const [x, y] = local(e), k = inR(x, y, glass.r[1]) ? 1 : inR(x, y, glass.r[0]) ? 0 : inR(x, y, glass.r[2]) ? 2 : -1; killClick = false; if (k >= 0) press[k].to(1, 0.16); if (said && !words.t) talk(0.40); return; }   // the place isn't live yet: nothing to move, but what is pressed counts
     if (HOME_.state && HOME_.state.fly) FLY.rush = 1;
     if (P) { if (!e.isPrimary || e.pointerId === P.id) return; up({ pointerId: P.id }); } const [x, y] = local(e), g = glass.r; lastAct = now(); if (day.on) dayEnd();
     const on = inR(x, y, g[1]) ? 1 : inR(x, y, g[0]) ? 0 : inR(x, y, g[2]) && pillA.v > 0.5 ? 2 : -1;
@@ -968,6 +978,7 @@ const HOME = (() => {
     }
   });
   const up = e => {
+    if (!P) for (const s of press) if (s.t) s.to(0, 0.34);
     if (!P || e.pointerId !== P.id) return; stop(holdT); lastAct = now();
     for (const s of press) s.to(0, 0.34); touch.to(0, 0.4); numP.to(0, 0.32);
     if (P.on === 0 && P.btn && e.type === 'pointerup') { const q = document.elementFromPoint(e.clientX, e.clientY), b = q && q.closest('[data-tab]'); if (b && b !== P.btn) openTab(+b.dataset.tab); }   // slid along the bar: where the finger lifts is where you go
@@ -1001,7 +1012,7 @@ const HOME = (() => {
   stage.addEventListener('touchmove', e => { if (e.cancelable) e.preventDefault(); }, { passive: false });   // the page moves things itself. Without this Chrome counts every flick as its own scroll and swallows all taps for a second after it
   stage.addEventListener('contextmenu', e => e.preventDefault());
   stage.addEventListener('click', e => {
-    const b = e.target.closest('button'); if (killClick) { killClick = false; e.preventDefault(); return; } if (!b) return; if (b === B.e && (now() < B.lock || B.tick || !B.on.t)) return; lastAct = now(); if (st.past >= 0) shutPast();
+    const b = e.target.closest('button'); if (killClick) { killClick = false; e.preventDefault(); return; } if (!b || !started && (b.dataset.dot || b.id === 'date')) return; if (b === B.e && (now() < B.lock || B.tick || !B.on.t)) return; lastAct = now(); if (st.past >= 0) shutPast();
     if (b === B.e) { B.lock = now() + 600; pressed(B.go); } else if (b.dataset.tab) openTab(+b.dataset.tab); else if (b.dataset.dot) go(+b.dataset.dot, 0.6);
     else if (b.id === 'date') go(nowI, 0.6); else if (b.id === 'coachB' || b.id === 'you') post({ type: b.id === 'you' ? 'you' : 'coach' }); else if (b.id === 'wx') shutPage(); else if (b.id === 'wsw') { W3.toEdit = W3.page; shutPage(); }
   });
@@ -1019,7 +1030,7 @@ const HOME = (() => {
     const first = !D.key, fresh = D.key !== next.key, was = nowI, there = target === was && !dragging, speaks = D.lang !== next.lang;
     D = next; base = D.base; nowI = D.now; D.moments.forEach((m, i) => { H[i] = m.at; }); readClock(); fits.clear(); spotK = ''; refresh(); if (speaks || first) names(); if (speaks) texDirty = true;
     if (st.past >= 0 && !older(st.past).length) shutPast();
-    if (first) { begin(); texDirty = true; } else if (fresh || (covered && was !== nowI)) standAtNow(); else if (was !== nowI && there) { turn = true; go(nowI, 0.8); }
+    if (first) { begin(); texDirty = true; if (HOME_.stand) HOME_.stand(); } else if (fresh || (covered && was !== nowI)) standAtNow(); else if (was !== nowI && there) { turn = true; go(nowI, 0.8); }
     const f = D.finished; if (f && store('aven-flown') !== f.id) { if (wall() - f.at < 45 * 60e3) land = f.id; else store('aven-flown', f.id); }
   }
   // out of sight: another screen of the app over it (the app says so), or the whole app away. The clock stands still, nothing is drawn, and it opens calm
@@ -1044,12 +1055,41 @@ const HOME = (() => {
     back, home: () => openTab(0),
   };
 
+  // ---------- until the place is live ----------
+  // Making the moving picture takes the phone a moment. Until then a still of the place in this very light stands there (stand
+  // in places.js), and the words, the pill and the bar are on it at once, on glass made of that still. Then the live picture
+  // comes up over all of it, its own glass in the same places, and the number rises.
+  const make = (c, over) => { const e = document.createElement('div'); e.className = c; stage.insertBefore(e, over); return e; };
+  const box = (e, x, y, w, h, r, a) => { css(e, 'opacity', f1(a)); css(e, 'visibility', a > 0.01 ? 'visible' : 'hidden'); css(e, 'transform', `translate3d(${f1(x)}px,${f1(y)}px,0)`); css(e, 'width', `${f1(w)}px`); css(e, 'height', `${f1(h)}px`); css(e, 'borderRadius', `${f1(r)}px`); };
+  const paper = (w, h) => { const e = document.createElement('canvas'); e.width = w; e.height = h; const g = e.getContext('2d'); g.imageSmoothingQuality = 'high'; return g; };
+  function frost(L_, light) {   // the still as the glass shows it: very small, so soft, in the colours of dayG and ntG in index.html
+    const w = 30, h = Math.round(w * L.H / L.W), g = paper(w, h), q = WARMG[skyK] || 0;
+    for (const [i, a] of L_) { const k = Math.max(w / i.naturalWidth, h / i.naturalHeight), x = i.naturalWidth * k, y = i.naturalHeight * k; g.globalAlpha = a; g.drawImage(i, (w - x) / 2, (h - y) / 2, x, y); }
+    const p = g.getImageData(0, 0, w, h), d = p.data, milk = light ? [mix(0.965, 1, q), mix(0.98, 0.985, q), mix(1, 0.955, q)] : [0.050, mix(0.075, 0.062, q), mix(0.175, 0.096, q)], up = light ? [0, 0, 0] : [mix(0.018, 0.020, q), 0.022, mix(0.035, 0.027, q)];
+    for (let i = 0; i < d.length; i += 4) { const c = [d[i] / 255, d[i + 1] / 255, d[i + 2] / 255], l = 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2], k = light ? Math.min(0.46 + (0.31 + 0.07 * q) * sm(0.55, 0.15, l), 0.92) : 0.40 + 0.30 * sm(0.18, 0.60, l);
+      for (let j = 0; j < 3; j++) { let s = clamp(mix(l, c[j], 1.25)); if (!light) s = mix(s, l, 0.40 * q); d[i + j] = 255 * (mix(s, milk[j], k) + up[j]); } }
+    g.putImageData(p, 0, 0); return g.canvas;
+  }
+  function wait() {
+    const over = $('c'), panes = [0, 1, 2].map(() => { const e = make('pane', over), g = paper(120, 2); e.append(g.canvas, document.createElement('i')); return { e, g }; }); let was = '', lit = 0;
+    const draw = () => {
+      if (window.__ready && !lit) lit = performance.now();
+      if (HOME_.simple || lit && performance.now() - lit > 900) { for (const p of panes) p.e.remove(); if (!HOME_.simple) $('poster').replaceChildren(); return; }
+      if (HOME_.asleep(draw)) return; requestAnimationFrame(draw); if (!lit) { if (!mayDraw()) return; if (now() - lastT > 5) tick(now()); }
+      if (!glass.r.length) return; const S = HOME_.stood, k = S && !lit ? `${S.id}|${GL.d}|${L.W}|${L.H}` : was;
+      if (k !== was) { was = k; const f = S.L.length ? frost(S.L, GL.d) : null, h = Math.round(120 * L.H / L.W);
+        for (const { g } of panes) { g.canvas.height = h; css(g.canvas, 'width', `${L.W}px`); css(g.canvas, 'height', `${L.H}px`); g.imageSmoothingQuality = 'high'; if (f) g.drawImage(f, 0, 0, 120, h); } }
+      panes.forEach(({ e, g }, i) => { const r = glass.r[i], x = r[0] - r[2], y = r[1] - r[3]; tint(e, GL.d); box(e, x, y, 2 * r[2], 2 * r[3], glass.rad[i], clamp(glass.a[i])); css(g.canvas, 'transform', `translate3d(${f1(-x)}px,${f1(-y)}px,0)`); });
+      if (!lit) { const a = strong() * sm(0, 0.6, words.v) * V.say.a; setv($('poster'), '--veil', V.say.d ? `rgba(255,255,255,${f1(0.12 * a)})` : `rgba(8,18,48,${f1(0.42 * a)})`); }
+    };
+    requestAnimationFrame(draw);
+  }
+
   // ---------- without the place ----------
   // no WebGL on this phone, or the pictures didn't come: the day says and does the same on a plain sky in the colour of the hour
   function plain() {
     if (HOME_.simple) return; HOME_.simple = true; window.__ready = true; stage.classList.add('plain'); HOME_.flyNext = async () => false;
-    const make = c => { const e = document.createElement('div'); e.className = c; stage.insertBefore(e, $('ui')); return e; }, sky = $('poster'), num = make('pnum ink'), panes = [0, 1, 2, 3, 4, 5].map(() => make('pane'));
-    const rgb = c => `rgb(${c.map(v => Math.round(v * 255))})`, box = (e, x, y, w, h, r, a) => { css(e, 'opacity', f1(a)); css(e, 'visibility', a > 0.01 ? 'visible' : 'hidden'); css(e, 'transform', `translate3d(${f1(x)}px,${f1(y)}px,0)`); css(e, 'width', `${f1(w)}px`); css(e, 'height', `${f1(h)}px`); css(e, 'borderRadius', `${f1(r)}px`); };
+    const ui = $('ui'), sky = $('poster'), num = make('pnum ink', ui), panes = [0, 1, 2, 3, 4, 5].map(() => make('pane', ui)), rgb = c => `rgb(${c.map(v => Math.round(v * 255))})`; sky.replaceChildren();
     const draw = () => {
       if (HOME_.asleep(draw)) return; requestAnimationFrame(draw); if (!mayDraw()) return; tick(now()); if (!D.key || !glass.r.length) return;
       const c = pal(elev), i = at(), n = M(i).n, G = carry(geom()), out = clamp(Math.abs(slotOf(i) - pos.v) / 0.5); css(sky, 'backgroundImage', `linear-gradient(${rgb(c[1])}, ${rgb(c[2])})`); tint(stage, skyD);
@@ -1085,10 +1125,11 @@ const HOME = (() => {
     gap: () => (busy() ? (now() < PC.slow ? 15 : 5) : now() - Math.max(lastAct, PC.act) > 20000 ? 30 : 15), pace,
     half, moving: busy, steady: () => !busy() || now() < PC.slow || PC.beat > 12, quiet: () => !busy() && !P && now() - Math.max(lastAct, PC.act) > 700, calm: () => !sliding() && now() - PC.by > 200,   // (calm: nothing but the water moves)
    
-    test: { wid, gapH, gapV, pgY, lift, pre, slide, W3, WL, pick, wGo, openPage, shutPage, startEdit, endEdit, flip, wReset, slotR, nowR, FLY, pal, get bank() { return bankT; }, reopen() { day.first = true; hide.at(1); words.at(0); glassIn.at(0); readClock(); dayRun(dayStart(), 3400); }, day, ring, lite, GL, V, B, warp, unwarp, get hop() { return hop; }, get cur() { return cur; }, sceneHour: hourNow, nums: () => lay.map(k => meta[k] && meta[k].text), st, pos, hide, pull, PS, FEET, LAND, INK, DRY, openPast, shutPast, go, pressed, openTab, springs, glass, L, N, meta, refresh, hourAt: hourNow,
+    test: { wid, gapH, gapV, pgY, lift, pre, slide, W3, WL, pick, wGo, openPage, shutPage, startEdit, endEdit, flip, wReset, slotR, nowR, FLY, pal, get bank() { return bankT; }, reopen() { day.first = true; hide.at(1); words.at(0); glassIn.at(0); GL.d = null; readClock(); dayRun(dayStart(), 3400); }, day, ring, lite, GL, V, B, warp, unwarp, get hop() { return hop; }, get cur() { return cur; }, sceneHour: hourNow, nums: () => lay.map(k => meta[k] && meta[k].text), st, pos, hide, pull, PS, FEET, LAND, INK, DRY, openPast, shutPast, go, pressed, openTab, springs, glass, L, N, meta, refresh, hourAt: hourNow,
       take, get D() { return D; }, carryOn } };
   let sleeps = [];   // what draws, asleep while the home is covered
   Object.assign(HOME_, { off: () => off, mayDraw, plain, asleep: again => { if (!covered) return false; sleeps.push(again); return true; }, wake: () => { if (covered) return; const w = sleeps; sleeps = []; w.forEach(f => requestAnimationFrame(f)); }, post });
+  begin(); wait();
   setTimeout(() => post({ type: 'hello' }), 0);   // the app answers with the edges and the day
   return HOME_;
 })();

@@ -72,8 +72,10 @@ What it does not need to copy: the five moments, the swipe through the day, the 
 - **The number is always light:** white by day, warm white `(1, .955, .89)` at golden hour, cool white `(.90, .93, 1)` with
   a faint glow at night. So white reads by day, the sky behind it is a deeper blue there, as through a polarising filter,
   with a very wide soft edge (never a visible patch), and the clouds drift out of it.
-- **A night sky and its land are deep blue in every place,** never gray or brown. In low sun the sky behind the number is a
-  soft lilac, not beige-gray. (In the app since 23 Dec; the page he approved still has the older nights.)
+- **A night sky is deep blue in every place,** never gray or brown, and the land under it keeps its own colour, only darker
+  ("it's too blue ... make it a balanced look", 23 Dec, about a field turned all blue). In low sun the sky behind the number is a soft
+  lilac, not beige-gray. (In the app since 23 Dec; the page he approved still has the older nights.)
+- **Glass over warm ground** (dunes, forest, field) is a neutral dark or white, without blue. (In the app; he hasn't judged it.)
 - Main button: day `#14244a` with white text; night white with `#0f1b38`. Quiet button (Undo, Finish too early): ink at
   10 % by day, white at 16 % at night.
 
@@ -135,7 +137,9 @@ One placement per place, never per value (9.6.6 still holds). Behind the land wh
 elsewhere (his pick, 9 Dec). The base line stands so that the land covers a little of the feet and never a digit's
 shape. Only open, still water mirrors the number (the salt flat); where land fills the water its reflection would be
 scraps that read as dirt, so the water there mirrors the clean sky. Sun and moon keep their real height and hour and
-step aside from the number and its label.
+step aside from the number and its label. **In the forest** number and unit are centred together and stand a little behind the near
+trunks, on a soft shadow ("Why is it like not in the middle? Maybe behind, a little behind the trees. Some of the numbers", 23 Dec;
+in the app, the new version not judged yet).
 
 ### 0.8 Words
 - The line says why, or something he didn't know: "You slept an hour longer than usual.", "Have lunch and you're ready

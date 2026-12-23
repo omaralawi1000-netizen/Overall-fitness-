@@ -66,8 +66,18 @@ Every home before it (3 Dec's three guesses, 6 Dec's widgets, 9 Dec's story of D
   run at all, the same part shows itself and works.
 - **The clock was slow.** Three years of records asked Android's calendar for every one of them; `wallClock` now asks once a
   day (`src/engine/time.ts`). On the build computer a home on 14,900 records went from 0.52 s to 0.09 s.
-- **The pictures are not in git** (116, 45 MB): shared folder `aven2/home-app-pictures-2026-12-23/`. Unpack them on the computer
-  that builds and point `AVEN_PLACES_DIR` there. Without them the same words stand on a plain sky (GitHub's emulator build).
+- **The pictures are not in git** (116, 45 MB, and 208 small stills, 8 MB): shared folder `aven2/home-app-pictures-2026-12-23/`.
+  Unpack them on the computer that builds and point `AVEN_PLACES_DIR` there. Without them the same words stand on a plain sky
+  (GitHub's emulator build).
+- **It never opens on nothing** (23 Dec). The moving place needs seconds on a cold start, so the page first stands on a still of
+  it in the light of the hour: the last picture it kept if that is under 40 minutes old, else the two nearest of nine heights of the
+  sun, laid over each other (`stand` in `places.js`). Date, sentence, pill and bar are on it at once, on glass made of the still
+  (`frost`, `wait` in `home.js`), and a tap counts from the first second; swipes wait for the place. It takes over after three quick
+  pictures in a row, so its first slow ones are never seen, and then the number rises. Without the stills (an older set) it
+  opens on the plain photo as before. **When a place's look changes, make its stills again:** `tools/native-app/home-stills.cjs`.
+  `Home.tsx` gives up on the page only after 25 s. How long it takes on a phone is not known yet.
+- **A movement ends on the picture that stays.** A spring without bounce aims a hair past its end and stops when it gets there,
+  so the last pixel doesn't creep for half a second, and what it leaves stands on whole pixels of the phone (`HAIR`, `pixel`).
 
 - **A phone that can't keep up gets a slightly less sharp place, not a stutter.** The page counts late pictures while something
   moves: a fifth of 40 late (one swipe) and it steps down once nothing slides, remembers it for the next opening, and tries
@@ -78,12 +88,20 @@ Every home before it (3 Dec's three guesses, 6 Dec's widgets, 9 Dec's story of D
   the pairs that once didn't.
 
 - **A night is blue, never gray** (23 Dec, nobody asked; Omar: "if you see something that can be better ... don't hesitate to fix it").
-  A warm town glow over a cool sky, or ripe straw under a cool light, meets in the middle as gray. So the Danish places have a
-  deeper sky and little glow (`NSKY`, `dome` in `places.js`), the field's land is turned toward blue (`uGrain` in `nightLand`).
-  Check a new place at 04:30 before anything else.
+  A warm town glow over a cool sky, or gold light laid over blue, meets in the middle as gray. So the Danish places have a
+  deeper sky and little glow (`NSKY`, `dome` in `places.js`). **But the land keeps its own colour under it:** a field turned all blue was
+  "too blue ... make it a balanced look" (Omar, 23 Dec). Barley, sand and leaves stay barley, sand and leaves, only darker, and
+  still water takes its colour from the sky. Check a new place at 04:30 before anything else.
+- **Glass over warm ground has no blue in it** (`WARMG`: dunes, forest, field). Navy or white-blue glass over leaves turned purple.
 - **`uTrain` is 0.5 when no train runs** (01 to 05), not 0: the bridge's water needs its own fix with or without a train.
-- **In the forest the digits stand whole**, with a short soft foot (`LAND.bf.soft`), and the unit beside them is white there and
-  on the island, where dark land comes in behind it.
+- **In the forest the number stands in the middle, a little behind the trees** (Omar, 23 Dec: "Why is it like not in the middle? Maybe
+  behind, a little behind the trees. Some of the numbers"). Number and unit are centred together between two near trunks, whose edges are
+  traced (`WOOD` in `home.js`); a trunk may take a sliver of the outer digit, never so much that it reads as another number. It stands on
+  the leaves with a soft shadow at its feet, not a mirror. The place is framed for it (`zoom`, `pan`), stays day until the sun is nearly
+  down (`dayEl`), and one trunk had to be brought nearer in the depth picture (`trunk`). The unit is white there and on the
+  island, where dark land comes in behind it.
+- **The sentences that come round every day take turns** (`src/home/say.ts`, `tests/home/say.test.ts`): never the same one two days
+  running, each counted from the records, and none that nags or repeats what the number says.
 - **The weather is in the page but off.** Looked at in four places: by day rain, snow, fog and cloud all turn the whole Home gray.
   If it comes, it has to add to the light (snow falling through it), not take it away.
 
