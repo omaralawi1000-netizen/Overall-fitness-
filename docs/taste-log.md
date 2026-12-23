@@ -75,6 +75,10 @@ Asked whether design threads should keep using it, Omar said: "No, delete that."
 
 ## Entries
 
+### 23 Dec 2026: Health, 00:51 and 01:14 to 01:16: BORDERS AND GRADIENTS "VERY AI", IT MUST FLOAT, SAME LOOK EVERYWHERE
+On the polished pictures: "Looks a little AI with the gradients ... maybe it's the borders". Pinned on the tiles: "This needs to be more consistent throughout the app. And also, they still look like very AI and very bad. Like the borders, the gradient with that border is bad. And does it even have blur? Behind it now?" "it needs to like feel floating ... the widgets are just they don't feel". Between the two bars: "Why is there shadow here? ... Speak with the food section. Remember, everything has to look consistent throughout the app."
+Redrawn the same night in Home's own glass, without the sheet: `aven2/health-now-first-2026-12-22/floating/`, rules in `docs/DESIGN.md` 10.1 "Floating on the place". No verdict yet. Lesson: glass over a flat sheet has nothing to blur; and GPT gave the bordered, glowing version 8.1 where he saw AI at once.
+
 ### 23 Dec 2026: Health, 00:01 to 00:03: LIKES THE ADD LIST, WANTS POLISH AND A BETTER GRADIENT
 On "last night first": "What do you think of it yourself? Is it better or worse? ... is it cluttered? ... Please be 100% honest." Then: "I actually like that ... add list blur in a dark. It just needs a little polish." And: "what do you think of the gradient itself? ... Can it be better ... don't forget to use logic and actually think through ... Does this make sense?"
 Polished the same night: `aven2/health-now-first-2026-12-22/second/`. No verdict on the whole screen yet. Lesson: the 23:55 front showed the same sleep chart as the page behind it, the very mistake he had just named; check a fix against his own words before sending.

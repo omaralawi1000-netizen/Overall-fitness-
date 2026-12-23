@@ -525,8 +525,21 @@ Codex looked at it, sent 21:51. The strip is Claude's and Codex's pick, Gemini w
   10 minutes gave the same answer in eight boxers ([JSSM 2014](https://jssm.org/jssm-13-59.xml-Fulltext)). Three words fit `Activity.intensity` as it is (1 to 3); only the tiredness next day still needs a place.
 - Idea, not drawn (Codex and Gemini): one mark in the day for sick, sore or away, so an odd week explains itself on every page.
 
-**Last night first (drawn 22 Dec, after his words of 23:46, NO VERDICT YET; the newest one, it wins over "Sorted by time" below)**
-Pictures and source: `aven2/health-now-first-2026-12-22/` (`second/` is newest).
+**Floating on the place, in Home's glass (drawn 23 Dec, sent 01:31, NO VERDICT YET; the newest one for the LOOK of Health, the order of things below it stays)**
+Pictures and source: `aven2/health-now-first-2026-12-22/floating/` and `page/` (`r9.css`, `r9.js`). His words, 23 Dec 01:14 to 01:16: "more consistent throughout the app ... very AI ... the borders, the gradient with that border is bad. And does it even have blur? Behind it now?", "it needs to like feel floating", "Why is there shadow here?" (between the two bars).
+- **No sheet under the widgets.** The big light sheet hid the place, so there was nothing to blur. The widgets stand straight on the lake and the forest. The Coach's sentence stands in the sky under the title, like on Home.
+- **Home's glass, taken from its shader** (the only glass he calls very good): what is behind goes 14 px out of focus and a quarter richer in colour, then a bluish white by day or a blue by night on top. Never gray, never black.
+  In CSS, day: `rgba(240,247,255,m)` with `blur(14px) contrast(.8) brightness(1.3) saturate(1.3)`, m .58 over bright land to .83 over dark land, where the tint goes to `218,235,255`. Night: `rgba(58,68,120,m)` with `blur(14px) saturate(1.25)`, m .42 to .76 over bright spots. Each piece gets its own m from the picture behind it (`thick9()`).
+- **No lines and no gradients.** Home still has a thin light edge round its tiles; Health has none.
+- **Colour only on the icon and the newest mark**, Home's own: sleep `#6a4be0`/`#a48bff`, heart `#D8345A`/`#FF7E93`, steps `#2563EB`/`#7FAEFF`, cardio `#D2502F`/`#FF9068`, weight in ink. Last night is one solid violet bar.
+- **No shadow between the two bars:** tiles 7 px down and 22 px soft, the bars only 2 px down and 5 px soft. Buttons stand up by light and a small shadow.
+- **What slides under the bars** goes softly out of focus, starting behind the Add bar, never above it.
+- **An opened widget is one glass page with one round X.** The old title does not stay above it. Swiped up or opened, the place steps back with blur and the big number leaves the landscape.
+- The tab bar, the floating bar, the round buttons and the soft edges become ONE shared set, owned by Food; Health swaps its own for it when it is ready.
+- GPT Astra, blind, both orders: 8.2 and 8.1 against 6.8 and 7.0 for the 00:15 pictures. It wants the tabs hidden while Sleep is open. Text on the glass in the 13 places: lowest about 4.5 to 1. Weakest: over dark forest in the morning the glass is grayer than over the lake; dark mornings still have light glass; never on a phone.
+
+**Last night first (drawn 22 Dec, after his words of 23:46, NO VERDICT YET; its order and content stay, its sheet, corner lights and pink are out, see above)**
+Pictures and source: `aven2/health-now-first-2026-12-22/second/`.
 - **The front shows now, a tap shows why, further down is how it has been.** His words: "When I wake up, I want to see the insights ... I see the whole last 7 days at one site ... it doesn't really make sense."
   So no titles by time any more; every tile says its own time (last night, today, last 7 days).
 - **Sleep tile (polished 23 Dec, 00:15):** last night as one capsule from night blue to morning pink with the times in it, his usual night in grey under it, and one sentence ("Awake only 12 min, half your usual").
