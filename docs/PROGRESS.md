@@ -1,5 +1,13 @@
 # Progress
 
+## Session: the number polished, blur behind the widgets or not, and a countdown that adds up (23 Dec 2026, 16:31 to 17:20; branch `claude/project-thread-iod8cl`)
+His words are in `docs/taste-log.md`.
+- **In the test app's code:** "until training" and "until your alarm" were a minute short beside the phone's clock (16:45 and 1 h 44 for 18:30). They now count from the minute the clock shows (`minutesTo` in `src/home/today.ts`).
+- **On the page only,** same link, third version, sent 17:09: https://claude.ai/artifact/8LpQBQd5KH9r7TRmk7buCR. Softer landing, no empty glass, and a switch between A (gradient blur behind the widgets) and B (blur only inside the glass). Claude's pick is B.
+- Source, values, tools and what was checked: shared folder `aven2/home-number-up-2026-12-23/` (`page-3/`, README). `compare.js` is the switch and never goes into the app.
+- The second version ran on the OnePlus: no fault in 20 swipes. The third hasn't been on a phone.
+- **Next:** A or B, and his yes to the movement and the glass in the app. Then `page-3/` into `src/native/home/page/`, `docs/DESIGN.md` ("The number stays sharp"), and the OnePlus.
+
 ## Session: the number gives way like the iPhone's clock (23 Dec 2026, 15:32 to 16:15; branch `claude/project-thread-iod8cl`)
 His words are in `docs/taste-log.md`. On a page only, same link as before: https://claude.ai/artifact/8LpQBQd5KH9r7TRmk7buCR (second version; the first one, "This looks very good", is kept in the shared folder).
 - **The movement:** the number's foot rises before the widgets reach it and the air between never closes; the digits get shorter first, then smaller; on the way down they land about 5% too tall and settle. All of it runs on the widgets' own value.

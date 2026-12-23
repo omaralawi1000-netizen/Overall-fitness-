@@ -79,6 +79,8 @@ export const planOn = (d: Day, day: string) => d.plan.find((p) => p.day === day)
 export const clockAt = (h: number) => { const m = Math.round(h * 60); return `${pad(Math.floor(m / 60) % 24)}:${pad(m % 60)}`; };
 /** Minutes the way the big number is written: "7:40". */
 export const span = (min: number) => `${Math.floor(min / 60)}:${pad(Math.floor(min % 60))}`;
+/** Minutes from one hour of the day to a later one, counted from the minute the clock shows: the two always add up. */
+export const minutesTo = (h: number, from: number) => Math.ceil((h - from) * 60 - 1e-6);
 /** Minutes in words: "7 h 40", "55 min". */
 export const lengthOf = (d: Day, min: number) => { const m = Math.round(min); return m < 60 ? `${m} min` : `${Math.floor(m / 60)} ${d.L('h', 't')}${m % 60 ? ` ${pad(m % 60)}` : ''}`; };
 export const num = (d: Day, v: number, digits = 0) => fmtNum(v, d.lang, digits);
