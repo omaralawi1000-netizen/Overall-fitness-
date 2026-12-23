@@ -240,6 +240,7 @@ keeps its own code and only takes the numbers.
 - Proof: compare each frame with the one before. The last ones must fade out evenly, with no late peak. Food's fifth round does all this
   and went from 1.2 to 0.0, day and night. Not checked on a phone.
 - Check the evening too: there the tiles are narrow, and a picture that runs faster than its panel's edge gets cut in half on the way.
+- A word and its copy never show together, or it looks bold for a moment. Swap them in one frame, at the same spot.
 - A number and its title keep their order on the way. If one is faster, look at the move in both directions.
 
 **The app (React Native, Reanimated)**
