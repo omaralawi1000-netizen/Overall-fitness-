@@ -71,7 +71,7 @@ Asked whether design threads should keep using it, Omar said: "No, delete that."
 
 ### 23 Dec 2026 · One place, the whole app: a concept picture
 - 01:47: "Yes, you can try a concept." 02:03, before he saw it: "it's like it is almost one scene right now. We just make the app."
-- Sent 02:07: Home, Food, Health, Train and Workout at the mountain lake, noon and evening. The one change is the gym window: his place instead of the city. **No verdict yet.** Details in `train-screen.md`.
+- Sent 02:05: Home, Food, Health, Train and Workout at the mountain lake, noon and evening. The one change is the gym window: his place instead of the city. **No verdict yet.** Details in `train-screen.md`.
 - Reading: he wants the app made, not more ideas about it. Consistent, to him, is also how things behave, such as the soft edge at the bottom of every screen.
 
 ### 23 Dec 2026 · Train: the gym, redrawn for push, legs and night

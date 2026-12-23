@@ -15,7 +15,7 @@ Too minimal and too unique ... put the things in front of you ... A normal perso
 - Sources: App Store listings of Hevy, Strong, Fitbod, Boostcamp, MacroFactor Workouts, Ladder, Alpha Progression, Nike Training Club; help.macrofactorapp.com
   (articles 276, 288, 322); hevyapp.com/features/gym-routines; help.fitbod.me (editing workouts); boostcamp.app/compare/workout-tracking.
 
-## One place, the whole app (23 Dec, 02:07): a concept, no verdict yet
+## One place, the whole app (23 Dec, 02:05): a concept, no verdict yet
 Omar at 01:47: "Yes, you can try a concept." At 02:03, before he saw it: "it is almost one scene right now. We just make the app." So one picture, one answer, no more rounds. Pictures and source: shared folder `aven2/one-place-2026-12-23/`.
 - **The idea** (Codex and Antigravity): every screen stands in the same place, same light, moon in one spot, and the gym window looks out on that place instead of the city. Home keeps its low horizon; on Food, Health, Train and Workout it sits at 306 of 892.
 - **What really changes is only the gym window.** Told him: the place goes in the window unless he would rather keep the city. The city is one of the 13 places, so it still shows on city days.
