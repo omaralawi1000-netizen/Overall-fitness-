@@ -79,6 +79,13 @@ Reading: a standing yes to polish in the test app or on a new page. Not a yes to
 
 ## Entries
 
+### 23 Dec 2026, 21:53 to 21:59: the big number that slides up onto the widgets: "EW, BRO. THAT DOESN'T LOOK GOOD"
+- 21:53, on the fourth version: "Yes, I think it's fine. If you use the logic. Does it still move up? I'm just asking. Does it still move up if the clock is in the way?" 21:55: "should it still show all the time ... what if the widgets overlap? Does it still become big? Just shifts a little up, or does it become small?"
+- 21:57, on a picture with three cases (mountain, forest, a tall stack with "30 min left, about"): "Ew, bro. That doesn't look good." So the "it's fine" of 21:53 no longer counts as a yes, and none of it went into the app.
+- 21:59: "Bro, we need to use logic ... I'm kind of confused on what should I do. Like, is the number always going to be there? Like, always? ... Is it a good idea? And like, the 30. The 30, it just looks bad. Oh my god. Give me some suggestions."
+- Claude's reading, not his words: the number works at the mountain because it stands in the place with room under it. In the forest it stood 13 above the glass with nothing under its foot, so it looked pasted on; the tall stack squeezed it.
+- Sent 22:05 as rough stills, no answer yet: at rest big; on a swipe up the whole place goes up and the number stays standing in it; scrolled further the number leaves and one small line stays ("112 g protein left").
+
 ### 23 Dec 2026, 18:57 to 18:59: the big number stays big
 Shown the approved Home next to the version where the number becomes small and lands under the sentence when the widgets come up: **"Uh, with this example, it actually looks more aesthetics before, or like you can push back if you want."** Claude agreed: the huge number behind the mountain is what makes Home special. Then: **"All right, make sure to use logic."**
 Reading: a no to the small number in an empty sky, not to the way it gives way. Claude had praised the small one without laying it next to the approved picture first; do that before every new idea.
