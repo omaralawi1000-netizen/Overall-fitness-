@@ -25,12 +25,14 @@ object Core {
   /** Told to the app's process: something was tapped outside it, and there are lines to record (AvenCoreModule). */
   const val SAVED = "dev.aven2.core.SAVED"
   const val SERVICE_RESTARTED = "service restarted"
-  /** A rest whose own alarm came late is still worth saying while the workout screen also says "Go" (RestBar.tsx, OVER_MS). */
+  /** An alarm that came late is still worth saying within this; the workout screen also says "Go" as long (RestBar.tsx, OVER_MS). */
   const val OVER_MS = 180_000L
   /** The ordinary clock drifts a little against the time since boot; more than this and somebody set it. */
   private const val CLOCK_MOVED_MS = 2_000L
   /** Without a sign of him for this long a workout is forgotten (engine/workout.ts, FORGOTTEN_AFTER_MS) and leaves the lock screen. */
   private const val FORGOTTEN_MS = 2 * 3_600_000L
+  /** While he is busy in Aven, the question looks again after this long. */
+  private const val BUSY_MS = 60_000L
 
   fun store(context: Context): Store = store ?: synchronized(this) { store ?: Store(context.applicationContext).also { store = it } }
 
@@ -100,6 +102,7 @@ object Core {
     (effect.opt("cancel") as? String)?.let { Alarms.cancel(context, it) }
     crash(context, "after-cancel:$command")
     if (d.state.getLong("rev") != before?.optLong("rev")) Ring.clear(context) // the alert's button was for the workout as it was
+    safely("a reminder") { remind(context) }
     WorkoutService.sync(context)
     crash(context, "after-notify:$command")
     if (command !in OWN) context.sendBroadcast(Intent(SAVED).setPackage(context.packageName))
@@ -144,12 +147,55 @@ object Core {
     val how = if (overMs <= lateMs) "asked" else "quiet"
     if (how == "asked") {
       crash(context, "before-ask")
-      Ring.over(context, state)
+      store(context).setMeta("rang", wall().toString())
+      Ring.say(context, state, Nudge.OVER)
       log(context, "asked Android to alert for $ticket")
       crash(context, "after-ask")
     } else log(context, "alert for $ticket too late ($overMs ms), left quiet")
     handle(context, systemRequest("alerted:$ticket", "rest.alerted", workoutId, JSONObject().put("ticket", ticket).put("how", how)))
     autoNext(context, workoutId)
+  }
+
+  /** The workout exactly as it is: a reminder is for this, and any change to the workout makes it an old one. */
+  fun key(state: JSONObject) = "${state.getString("workoutId")}#${state.getLong("rev")}"
+
+  /** How far the reminders are for this workout as it is (Nudge). */
+  fun nudged(context: Context, state: JSONObject): Int =
+    store(context).meta("nudged")?.takeIf { it.substringBeforeLast('!') == key(state) }?.substringAfterLast('!')?.toIntOrNull() ?: Nudge.OVER
+
+  /**
+   * Say the reminder that is due and set the alarm for the next one. Worked out from the saved workout every time, so it
+   * doesn't matter who asks or how often: each is written off before it is said, and one long past is left out.
+   */
+  @Synchronized
+  private fun remind(context: Context) {
+    val s = store(context)
+    val state = open(context)
+    val now = wall()
+    var at: Long? = null
+    var ticket: String? = null
+    if (state != null) {
+      val said = nudged(context, state)
+      val since = maxOf(touched(context), s.meta("rang")?.toLongOrNull()?.takeIf { it <= now } ?: 0L)
+      val left = Nudge.steps(state, since.toDouble()).filter { it.n > said }
+      val due = left.lastOrNull { it.at <= now }
+      var next = left.firstOrNull { it.at > now }
+      if (due != null) {
+        // a question over the screen he is busy with would only be in the way: it waits until he has left Aven
+        val late = now - due.at > OVER_MS
+        if (!late && due.n == Nudge.ASK && Ring.inFront(context)) next = Nudge.Step(due.n, now + BUSY_MS.toDouble())
+        else {
+          s.setMeta("nudged", "${key(state)}!${due.n}")
+          log(context, "reminder ${due.n} for ${key(state)}${if (late) " too late, left quiet" else ""}")
+          if (!late) Ring.say(context, state, due.n)
+        }
+      }
+      if (next != null) { ticket = "${key(state)}!${next.n}"; at = next.at.toLong() }
+    }
+    val was = s.meta("nudgeAlarm")
+    if (was != null && was != ticket) Alarms.cancel(context, was)
+    if (was != ticket) s.setMeta("nudgeAlarm", ticket)
+    if (ticket != null) Alarms.arm(context, ticket, at!! - now + mono())
   }
 
   /**
@@ -194,6 +240,7 @@ object Core {
       is Rules.Repair.Alert -> { log(context, "repair ($why): alert for ${r.ticket} still owed"); alert(context, r.ticket, state!!.getString("workoutId"), lateMs) }
       is Rules.Repair.Quiet -> alert(context, r.ticket, state!!.getString("workoutId"), lateMs)
     }
+    safely("a reminder") { remind(context) }
     WorkoutService.sync(context)
   }
 

@@ -80,6 +80,7 @@ class CorePhoneTest {
   /** The next alarm goes off when its time comes. */
   private fun alarm(lateMs: Long = 0) {
     pass(Rules.num(rest()!!.get("endsAtMono"))!!.toLong() - Core.mono() + lateMs)
+    alarms().toList().forEach { app.getSystemService(AlarmManager::class.java).cancel(it.operation!!) } // spent
     CoreReceiver().onReceive(app, Intent(CoreReceiver.ALARM).putExtra("ticket", rest()!!.getString("ticket")))
     settle()
   }
@@ -120,6 +121,7 @@ class CorePhoneTest {
     Settings.Global.putInt(app.contentResolver, Settings.Global.BOOT_COUNT, 7)
     ShadowAlarmManager.setCanScheduleExactAlarms(true)
     inAven(false)
+    Surfaces.live = { false }
   }
 
   // ── Done, +30 and Skip on the lock screen ──
@@ -140,7 +142,8 @@ class CorePhoneTest {
     assertEquals("one alarm, the new one", listOf(was + 30_000), alarms().map { it.alarmClockInfo!!.triggerTime })
 
     tap(shown()!!, "Skip")
-    assertEquals(0, alarms().size); assertNull(rest()); assertEquals(listOf("Done"), labels(shown()!!))
+    assertEquals("only the question in five minutes", listOf(Core.wall() + 300_000), alarms().map { it.alarmClockInfo!!.triggerTime })
+    assertNull(rest()); assertEquals(listOf("Done"), labels(shown()!!))
     assertEquals(listOf("workout.adopt", "set.done", "rest.add", "rest.skip"), lines().map { it.getString("command") })
     s.destroy()
   }
@@ -266,7 +269,7 @@ class CorePhoneTest {
     val n = alert()!!
     assertEquals("Rest over", title(n)); assertEquals("Bench press · Set 1 · 80 kg × 8", text(n)); assertEquals(listOf("Done"), labels(n))
     assertNotNull("folded, it has a Done of its own in sight", n.contentView); assertNotNull(n.bigContentView); assertNotNull(n.headsUpContentView)
-    assertEquals("gone when the screen stops saying Go", Core.OVER_MS, n.timeoutAfter)
+    assertEquals("it stays as long as the workout does", 2 * 3_600_000L - 120_000L, n.timeoutAfter)
     val channel = notifications.getNotificationChannel(n.channelId)
     assertEquals(AudioAttributes.USAGE_ALARM, channel.audioAttributes.usage); assertTrue(channel.shouldVibrate())
     assertFalse("Android buzzes it, not we", shadowOf(vibrator).isVibrating)
@@ -288,10 +291,19 @@ class CorePhoneTest {
     val quiet = notifications.getNotificationChannel(shown()!!.channelId)
     assertEquals("Android groups what alerts, and this no longer does", NotificationManager.IMPORTANCE_LOW, quiet.importance)
     assertEquals("Push", title(shown()!!)); assertEquals("1 of 4 sets", text(shown()!!)); assertEquals("Done is on the alert", emptyList<String>(), labels(shown()!!))
-    // swiped away, or gone after its three minutes: the next set and its Done are on the workout's own again
+    // swiped away: the next set and its Done are on the workout's own again, counting how far over he is
     val swiped = alert()!!.deleteIntent
     notifications.cancel(Surfaces.ALERT); shot(swiped)
     assertEquals(Surfaces.CH_WORKOUT, shown()!!.channelId); assertEquals("Set 1 · 80 kg × 8", text(shown()!!)); assertEquals(listOf("Done"), labels(shown()!!))
+    assertEquals(Rules.num(rest()!!.get("endsAtWall"))!!.toLong(), shown()!!.`when`); assertCountsUp(shown()!!)
+    s.destroy()
+  }
+
+  @Test fun `on a phone with a live bar the workout stays in it at Rest over, with its set, its clock and Done`() {
+    Surfaces.live = { true }
+    adopt(); val s = service(); tap(shown()!!, "Done"); alarm()
+    assertEquals("still out of the alert's group", Surfaces.CH_BEHIND, shown()!!.channelId)
+    assertEquals("Set 1 · 80 kg × 8", text(shown()!!)); assertEquals(listOf("Done"), labels(shown()!!)); assertCountsUp(shown()!!)
     s.destroy()
   }
 
@@ -341,10 +353,167 @@ class CorePhoneTest {
     s.destroy()
   }
 
-  @Test fun `its own alarm two minutes late still rings, five minutes late stays quiet`() {
+  @Test fun `its own alarm two minutes late still says Rest over, once, and much later it stays quiet`() {
     adopt(); val s = service()
-    tap(shown()!!, "Done"); alarm(120_000); assertNotNull(alert())
-    tap(alert()!!, "Done"); alarm(300_000); assertNull(alert()); assertEquals("settled", rest()!!.getString("phase"))
+    tap(shown()!!, "Done"); alarm(125_000); assertEquals("Rest over", title(alert()!!))
+    assertEquals("the reminder counts from when he heard it", 120_000L, untilAlarm())
+    tap(alert()!!, "Done"); alarm(900_000); assertNull(alert()); assertEquals("settled", rest()!!.getString("phase")); assertEquals(0, alarms().size)
+    s.destroy()
+  }
+
+  // ── he is still talking ──
+
+  /** The phone's next alarm goes off, on time or late. */
+  private fun wake(lateMs: Long = 0) {
+    val a = alarms().single(); val pi = a.operation!!
+    pass(untilAlarm() + lateMs)
+    app.getSystemService(AlarmManager::class.java).cancel(pi)
+    shot(pi)
+  }
+  private fun untilAlarm() = alarms().single().alarmClockInfo!!.triggerTime - Core.wall()
+  private fun assertCountsUp(n: Notification) {
+    assertTrue(n.extras.getBoolean(Notification.EXTRA_SHOW_CHRONOMETER)); assertFalse(n.extras.getBoolean(Notification.EXTRA_CHRONOMETER_COUNT_DOWN))
+  }
+  /** Rest over, and he does nothing. */
+  private fun missed(sets: JSONArray = push()) = run { adopt(sets = sets); val s = service(); tap(shown()!!, "Done"); wake(); s }
+
+  @Test fun `a missed rest is said once more after two minutes, asked about after five, and then it is quiet`() {
+    val s = missed()
+    assertEquals("Rest over", title(alert()!!)); assertEquals("long enough to do the set and tap Done", 120_000L, untilAlarm())
+    wake()
+    val again = alert()!!
+    assertEquals("Set 1 · 80 kg × 8", title(again)); assertEquals("Bench press", text(again)); assertEquals(listOf("Done", "+2 min"), labels(again)); assertCountsUp(again)
+    val channel = notifications.getNotificationChannel(again.channelId)
+    assertEquals("on top of another app", NotificationManager.IMPORTANCE_HIGH, channel.importance); assertEquals(AudioAttributes.USAGE_ALARM, channel.audioAttributes.usage)
+    assertTrue("a longer buzz than Rest over's", channel.vibrationPattern.sum() > Surfaces.REST_BUZZ.sum())
+    assertEquals(180_000L, untilAlarm()); wake()
+    assertEquals("Still training?", title(alert()!!)); assertEquals("Bench press · Set 1 · 80 kg × 8", text(alert()!!)); assertEquals(listOf("Done", "+2 min", "Finish"), labels(alert()!!))
+    assertEquals("never again", 0, alarms().size)
+    Core.repair(app, "app"); assertEquals(0, alarms().size); assertEquals("Still training?", title(alert()!!))
+    s.destroy()
+  }
+
+  @Test fun `Done at any of the three logs the set and starts over with its rest`() {
+    val s = missed(); wake(); tap(alert()!!, "Done")
+    assertNull(alert()); assertEquals("only the rest's own alarm", 120_000L, untilAlarm())
+    wake(); assertEquals("Rest over", title(alert()!!)); wake(); wake(); assertEquals("Still training?", title(alert()!!))
+    tap(alert()!!, "Done"); assertEquals("Set 1 · 70 kg × 10", text(shown()!!)); assertNull(alert())
+    s.destroy()
+  }
+
+  @Test fun `the machine is taken, two more minutes`() {
+    val s = missed(); wake(); tap(alert()!!, "+2 min")
+    assertNull(alert()); assertEquals("running", rest()!!.getString("phase")); assertEquals(120_000L, untilAlarm())
+    wake(); assertEquals("Rest over", title(alert()!!)); assertEquals(120_000L, untilAlarm())
+    s.destroy()
+  }
+
+  @Test fun `Finish on the question ends the workout at the last set, says so, and nothing rings after it`() {
+    val s = missed(); wake(); wake(); val old = alert()!!; tap(old, "Finish")
+    assertEquals("finished", state().getString("status")); assertNull(alert()); assertEquals(0, alarms().size)
+    val effect = lines().last().getJSONObject("effect"); assertEquals("finished", effect.getString("ended")); assertEquals("lastSet", effect.getString("end"))
+    val saved = shadowOf(notifications).getNotification(Surfaces.SAVED)
+    assertEquals("Workout saved", title(saved)); assertEquals("Push · 1 of 4 sets", text(saved)); assertTrue(saved.timeoutAfter > 0)
+    tap(old, "Done"); assertEquals("finished", state().getString("status"))
+    s.destroy()
+  }
+
+  @Test fun `a set that takes long gets its time first, a run of twenty minutes too`() {
+    val s = missed(push().put(1, set("s1", "x0", "Bench press", null).put("plan", JSONObject().put("durationSec", 1200))))
+    assertEquals(120_000L + 1_200_000L, untilAlarm())
+    s.destroy()
+  }
+
+  @Test fun `after Skip there is only the question, and none before the first set`() {
+    adopt(); val s = service(); assertEquals("warming up is no forgotten set", 0, alarms().size)
+    tap(shown()!!, "Done"); tap(shown()!!, "Skip")
+    assertEquals(300_000L, untilAlarm()); wake()
+    assertEquals("Still training?", title(alert()!!)); assertEquals("no rest to make longer", listOf("Done", "Finish"), labels(alert()!!)); assertEquals(0, alarms().size)
+    WorkoutService.sync(app); settle(); assertNotNull("it stays", alert())
+    s.destroy()
+  }
+
+  @Test fun `every set done and never finished, it asks once`() {
+    adopt(sets = JSONArray().put(set("s1", "x0", "Bench press"))); val s = service(); tap(shown()!!, "Done")
+    assertEquals(600_000L, untilAlarm()); wake()
+    assertEquals("Every set is done", title(alert()!!)); assertEquals("Finish the workout?", text(alert()!!)); assertEquals(listOf("Finish"), labels(alert()!!)); assertEquals(0, alarms().size)
+    s.destroy()
+  }
+
+  @Test fun `paused, it leaves him alone`() {
+    val s = missed(); adopt(forRev = 2, sets = JSONArray(state().getJSONArray("sets").toString())) { put("paused", true) }
+    assertNull(alert()); assertEquals(0, alarms().size)
+    s.destroy()
+  }
+
+  @Test fun `changing the workout in Aven is a sign of him, the reminder starts over`() {
+    val s = missed(); pass(100_000)
+    val r = rest()!!
+    adopt(forRev = 2, sets = JSONArray(state().getJSONArray("sets").toString()).also { it.getJSONObject(1).getJSONObject("plan").put("kg", 77.5) }) {
+      put("rest", JSONObject().put("afterSetId", r.getString("afterSetId")).put("totalSec", r.get("totalSec")).put("endsAtWall", r.get("endsAtWall")))
+    }
+    assertEquals(120_000L, untilAlarm()); wake(); assertEquals("Set 1 · 77.5 kg × 8", title(alert()!!))
+    s.destroy()
+  }
+
+  @Test fun `in Aven no card, and the question waits until he has left`() {
+    val s = missed(); inAven(true); call("look"); assertNull(alert())
+    wake(); assertNull(alert()); wake(); assertNull(alert())
+    assertEquals(60_000L, untilAlarm()); inAven(false); wake()
+    assertEquals("Still training?", title(alert()!!)); assertEquals(0, alarms().size)
+    s.destroy()
+  }
+
+  @Test fun `swiped away, the next one still comes`() {
+    val s = missed(); val swiped = alert()!!.deleteIntent
+    notifications.cancel(Surfaces.ALERT); shot(swiped); wake()
+    assertEquals("Set 1 · 80 kg × 8", title(alert()!!)); assertEquals(Surfaces.CH_BEHIND, shown()!!.channelId)
+    s.destroy()
+  }
+
+  @Test fun `killed in between, no reminder is said twice and none is lost`() {
+    var s = missed(); wake(); notifications.cancel(Surfaces.ALERT)
+    s.destroy(); die(); Core.repair(app, "app"); s = service(); settle()
+    assertNull("not again", alert()); wake(); assertEquals("Still training?", title(alert()!!))
+    s.destroy()
+  }
+
+  @Test fun `the phone was off, one that is long past is left out and only the newest is said`() {
+    val s = missed(); s.destroy(); restart(320_000)
+    assertEquals("Still training?", title(alert()!!)); assertEquals(0, alarms().size)
+  }
+
+  @Test fun `reminders switched off in the phone's settings leave Rest over alone`() {
+    adopt(); val s = service(); tap(shown()!!, "Done")
+    notifications.getNotificationChannel(Surfaces.CH_AGAIN).importance = NotificationManager.IMPORTANCE_NONE
+    wake(); assertEquals("Rest over", title(alert()!!)); wake(); wake(); assertEquals("Rest over", title(alert()!!)); assertFalse(shadowOf(vibrator).isVibrating)
+    s.destroy()
+  }
+
+  @Test fun `with all notifications off one more buzz, and no question he can't see`() {
+    adopt(); val s = service(); tap(shown()!!, "Done"); shadowOf(notifications).setNotificationsEnabled(false)
+    wake(); vibrator.cancel(); wake(); assertTrue(shadowOf(vibrator).isVibrating)
+    vibrator.cancel(); wake(); assertFalse(shadowOf(vibrator).isVibrating)
+    s.destroy()
+  }
+
+  @Test fun `the clock is set while he talks, the reminder keeps its time`() {
+    val s = missed(); setClock(-3 * 3_600_000L); BootReceiver().onReceive(app, Intent(Intent.ACTION_TIME_CHANGED)); settle()
+    assertEquals(120_000L, untilAlarm()); pass(5_000); setClock(6 * 3_600_000L); BootReceiver().onReceive(app, Intent(Intent.ACTION_TIME_CHANGED)); settle()
+    assertEquals(115_000L, untilAlarm())
+    s.destroy()
+  }
+
+  @Test fun `on the phone, Aven open, no tone into his ear`() {
+    adopt(); val s = service(); tap(shown()!!, "Done"); inAven(true)
+    app.getSystemService(AudioManager::class.java).mode = AudioManager.MODE_IN_CALL
+    wake(); assertNull(alert()); assertTrue("a buzz in its place", shadowOf(vibrator).isVibrating)
+    s.destroy()
+  }
+
+  @Test fun `the reminders in Danish`() {
+    adopt { put("lang", "da") }; val s = service(); tap(shown()!!, "Færdig"); wake(); wake(); wake()
+    assertEquals("Træner du stadig?", title(alert()!!)); assertEquals(listOf("Færdig", "+2 min", "Afslut"), labels(alert()!!))
     s.destroy()
   }
 
@@ -381,8 +550,8 @@ class CorePhoneTest {
 
   @Test fun `restarted long after the rest, it stays quiet`() {
     adopt(); val s = service(); tap(shown()!!, "Done")
-    s.destroy(); restart(600_000)
-    assertNull(alert()); assertEquals("settled", rest()!!.getString("phase"))
+    s.destroy(); restart(1_200_000)
+    assertNull(alert()); assertEquals(0, alarms().size); assertEquals("settled", rest()!!.getString("phase"))
   }
 
   @Test fun `the clock is set three hours ahead in a rest, and it still ends after the same time`() {

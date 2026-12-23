@@ -115,8 +115,9 @@ class WorkoutService : Service() {
     /** Make what is shown match the saved workout: started, redrawn or gone. */
     fun sync(context: Context) {
       val app = context.applicationContext
-      // an alert whose rest is no longer the one that is over: left behind when the core was stopped at that moment
-      if (Core.open(app)?.optJSONObject("rest")?.getString("phase") !in OVER) Ring.clear(app)
+      // an alert for something that is no longer so: left behind when the core was stopped at that moment
+      val open = Core.open(app)
+      if (open == null || (open.optJSONObject("rest")?.getString("phase") !in OVER && Core.nudged(app, open) == Nudge.OVER)) Ring.clear(app)
       main.post {
         instance?.let { it.update(); return@post }
         val nm = app.getSystemService(NotificationManager::class.java)

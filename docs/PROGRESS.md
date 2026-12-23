@@ -1,5 +1,13 @@
 # Progress
 
+## Session: he keeps talking after the rest (23 Dec 2026; branch `claude/project-thread-57s5s3`, on `claude/project-thread-jh9bwa`)
+Omar: "I keep forgetting ... when the next set, I'm on my phone, I'm just talking for like 15 minutes straight." And: can the live bar be on the Samsung's Now Bar?
+- **Before:** one buzz, a card that left by itself after three minutes, then silence. And the workout left the live bar exactly when the rest ended.
+- **Now, in the test app only:** the workout stays in the live bar and counts how long he is over; the next set once more at 2 minutes; "Still training?" at 5 with Done, +2 min and Finish; then quiet. Every case: `docs/workout.md`, "Still talking". Look, sound and words are placeholders.
+- **Now Bar:** ours fits Android's rules. Samsung shows it only for apps on its own list, or with one switch in Developer options (`docs/native-app.md`, "The live bar and Samsung's Now Bar"). Trying it on the S26 needs his yes.
+- **Checked:** 64 Kotlin tests on a pretend Android, `npm run verify`. `core-proof.mjs s1a` now also sits through five missed minutes on the locked emulator, asleep. **Not on a real phone:** native-app.md, step 9b.
+- GPT didn't read it: the OpenAI account answers "billing not active" (23 Dec).
+
 ## Session: does Home make sense? (23 Dec 2026, after the merge; branch `claude/project-thread-iod8cl`)
 Omar: "take a look at your work many times, see if it actually makes sense". Every moment, widget and page of 38 made-up days, in both languages. The look is untouched. Changed:
 - **The alarm** says whether it is set, and only what a phone can really do (`docs/native-app.md`, "The alarm is the phone's"). New in Kotlin: `AvenClock.showAlarms`.

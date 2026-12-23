@@ -105,7 +105,7 @@ has passed its whole test yet; 2 and 10 are the closest.
     heavy set.
   - A workout left open overnight is saved as fifteen hours of training (logic ready, #191: Finish must call it).
 - **Better this time.** Done says what it saves ("82.5 × 8"), and the set can be corrected right after, also on the lock
-  screen. When the rest is over the clock counts on instead of nagging. Each exercise keeps its own usual rest; +30 on
+  screen. When the rest is over the clock counts on, and he is reminded twice, then left alone (23 Dec, "I keep forgetting"; `docs/workout.md`, "Still talking"). Each exercise keeps its own usual rest; +30 on
   one hard set stays with that set. How: #166 §1.
 - **Done when** he trains one whole session on his S26 with the phone locked: every set, every rest alert and one
   correction from the lock screen, over music. On the OnePlus first, with Aven killed twice in the middle and nothing lost.

@@ -688,7 +688,7 @@ still, unplugged OnePlus). The rest-over sounds on the alarm volume, so a phone 
 |---|---|
 | The rules: TypeScript and Kotlin give the same answer | **Tested**: the hand-written cases and random runs (`core-traces.test.ts`, `RulesTest`); GitHub runs both |
 | The hand-over (`live.test.ts`) | **Tested**: 45 cases (two taps at once, a wiped core, a full phone, an update, a restart, an exercise swapped, the clock set) and 100 random workouts of taps on both sides, kills and restarts on every run, 9,000 once; no set lost, doubled or unticked by itself |
-| The Android side on a pretend Android (`CorePhoneTest`, Robolectric, 34 cases): `gradlew :aven-core:testDebugUnitTest` | **Tested** on the computer: two taps, kills, restart in a rest, the clock set, late alarms, forgotten workouts, notifications off |
+| The Android side on a pretend Android (`CorePhoneTest`, Robolectric, 54 cases): `gradlew :aven-core:testDebugUnitTest` | **Tested** on the computer: two taps, kills, restart in a rest, the clock set, late alarms, forgotten workouts, notifications off |
 | The app with it, built whole and run on an Android emulator | **Passed, 17 of 17** on Android 16 (22 Dec, `4d7e166`, run 51076817984): Done, +30 and Skip tapped on the locked phone with Aven killed, each set in history once. The workout part of "One ordinary Thursday", from the real screen, passed too (22 Dec, `3d8f892`, run 51139446433) |
 | Any real phone or watch: waking on time, sound, buzz, music, Samsung's and OnePlus's own rules | **Not tested** for this code. The pieces under it are proven on both phones (the evening slot), this wiring is not |
 
@@ -715,7 +715,8 @@ Buttons, on the locked phone:
 What Aven changes, seen on the lock screen each time:
 7. Tick two sets out of order; untick one; −15; swap the exercise; add one; delete a set; move one up. Then Undo.
 8. Pause, lock for 90 s: silence. **Resume** on the lock screen: it rings when the rest that was left is over.
-9. At "Rest over" there is one card with the next set and Done, not a folded pair (changed 23 Dec); swipe it away and the workout's own card has Done again. Unlock into Aven during "Rest over": it goes. Turn the screen on without unlocking instead: it stays.
+9. At "Rest over" there is one card with the next set and Done, not a folded pair (changed 23 Dec), and the workout is still in the live bar, counting up; swipe the card away and the workout's own card has Done again. Unlock into Aven during "Rest over": it goes. Turn the screen on without unlocking instead: it stays.
+9b. Do nothing after a rest, phone in the pocket: buzz at 0, a longer one at 2 min with the next set, "Still training?" at 5 min, then silence for ten. Once more with another app open: each comes down over it. +2 min on the second; Finish on the third (Aven then shows the workout ended at its last set). Do one set at a normal pace: no reminder in the middle of it.
 
 The hard ones:
 10. Done, then at once `adb shell am kill <app id>` and `adb shell am crash <app id>`: the set is there, the rest rings.
@@ -731,6 +732,19 @@ Sound and place:
 18. Notifications off, one rest: a buzz only. Ringer on vibrate, then silent, then Do Not Disturb: as the table says.
 19. Music over headphones, then the speaker: it dips, the tone is heard, it comes back.
 20. Still on the table, unplugged, screen off, three rests of 3 min in a row: each within 1 s.
+
+### The live bar and Samsung's Now Bar (read up 23 Dec 2026, nothing tried on the S26 for this)
+The workout asks Android for a Live Update, and it fits all of [Android's rules](https://developer.android.com/develop/ui/views/notifications/live-update):
+ongoing, a standard style, a title, no layout of our own, no colour, not a silent-most channel. So the workout's own card must
+stay standard; only the loud card has our layout. The OnePlus shows it in its live bar.
+- **On a Samsung that isn't enough.** One UI 8 and 9 show a Live Update in the Now Bar and the status bar only for apps on Samsung's own list,
+  or for every app with **Developer options → Live notifications for all apps** on. Reported the same way by three other apps:
+  [Home Assistant](https://github.com/home-assistant/android/issues/6559) (S25 Ultra, One UI 8),
+  [AndroidAPS](https://github.com/nightscout/AndroidAPS/issues/5407) (S25 Ultra, One UI 9: Android says yes, Samsung shows nothing until the switch is on) and
+  [a tester on an S26 Ultra](https://appliance-autonotify.rhizomatics.org.uk/usage/mobile_platforms/) (One UI 8, tried both ways). An article of August says the list is gone; the reports say it isn't.
+- It explains 9 Dec: on his S26 the test card was accepted as a Live Update and was not in the Now Bar.
+- **To try, with his yes:** the switch on, one rest. For friends later: ask Samsung to put Aven on the list.
+- Android 17 has a style of its own for timers and workouts (`MetricStyle`). One tester left it out on Samsung; not used here.
 
 ## The ordinary Thursday on the OnePlus (written 22 Dec 2026, mostly done the same evening)
 **Result, 22 Dec, `3d8f892`:** nothing lost, doubled or moved. Rows 3 (his voice), 5 (the locked phone) and 9 (restart) were not run; they
