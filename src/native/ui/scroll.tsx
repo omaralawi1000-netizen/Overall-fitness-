@@ -9,10 +9,11 @@ export const Moved = createContext<SharedValue<number> | null>(null);
 /** A page that moved this short a time ago (ms) is still gliding. */
 const GLIDING = 80;
 
-/** Asked on the UI thread as a finger lands: is it there to stop the page around this button? */
+/** Asked on the UI thread as a finger lands: is it there to stop the page around this button? A page that moved "later than
+ *  now" moved before the phone's clock was set back: every button on it was dead until the clock caught up (OnePlus, 23 Dec). */
 export function useStopsPage(): () => boolean {
   const moved = useContext(Moved);
-  return () => { 'worklet'; return !!moved && Date.now() - moved.value < GLIDING; };
+  return () => { 'worklet'; const ago = moved ? Date.now() - moved.value : GLIDING; return ago >= 0 && ago < GLIDING; };
 }
 
 /** `<Scrolls>{(moves) => <ScrollView {...moves}>…</ScrollView>}</Scrolls>` */

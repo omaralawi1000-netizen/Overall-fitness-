@@ -2,8 +2,10 @@ package dev.aven2.core
 
 import android.app.NotificationManager
 import android.app.Service
+import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.ServiceInfo
 import android.os.Handler
 import android.os.IBinder
@@ -28,12 +30,15 @@ class WorkoutService : Service() {
   private var wake: PowerManager.WakeLock? = null
   private val timer = Runnable { restOver() }
   private val forget = Runnable { update() }
+  private val step = Runnable { stepLeft(redraw = true) }
+  private val screenOn = object : BroadcastReceiver() { override fun onReceive(context: Context, intent: Intent) = stepLeft(redraw = true) }
   private val nudge = Runnable { Core.safely("a reminder") { Core.repair(this, "timer") } }
 
   override fun onBind(intent: Intent?): IBinder? = null
 
   override fun onCreate() {
     super.onCreate()
+    registerReceiver(screenOn, IntentFilter(Intent.ACTION_SCREEN_ON))
     Core.log(this, "service created")
   }
 
@@ -69,6 +74,7 @@ class WorkoutService : Service() {
     getSystemService(NotificationManager::class.java).notify(Surfaces.WORKOUT, Surfaces.build(this, state))
     main.removeCallbacks(forget)
     main.postDelayed(forget, Core.untilForgotten(this))
+    stepLeft(redraw = false)
     val rest = state.optJSONObject("rest")?.takeIf { it.getString("phase") == "running" }
     val ticket = rest?.getString("ticket")
     if (ticket != null && ticket == timerTicket) return
@@ -83,6 +89,16 @@ class WorkoutService : Service() {
     main.postDelayed(if (rest != null) timer else nudge, wait)
   }
 
+  /** The time left in a live bar that draws no clock itself: again every ten seconds, and only while the screen is on. */
+  private fun stepLeft(redraw: Boolean) {
+    main.removeCallbacks(step)
+    val state = Core.open(this) ?: return
+    val left = Surfaces.countsLeft(this, state)?.let { it - Core.mono() }?.takeIf { it > 0 } ?: return
+    if (!getSystemService(PowerManager::class.java).isInteractive) return
+    if (redraw) getSystemService(NotificationManager::class.java).notify(Surfaces.WORKOUT, Surfaces.build(this, state))
+    if (left > 10_000) main.postDelayed(step, left % 10_000 + 1)
+  }
+
   private fun leave() {
     stopTimers()
     instance = null
@@ -95,6 +111,7 @@ class WorkoutService : Service() {
     main.removeCallbacks(timer)
     main.removeCallbacks(nudge)
     main.removeCallbacks(forget)
+    main.removeCallbacks(step)
     timerTicket = null
     release()
   }
@@ -106,6 +123,7 @@ class WorkoutService : Service() {
 
   override fun onDestroy() {
     stopTimers()
+    unregisterReceiver(screenOn)
     if (instance === this) instance = null
     Core.log(this, "service stopped")
     super.onDestroy()

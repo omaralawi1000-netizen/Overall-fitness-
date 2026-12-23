@@ -7,6 +7,7 @@
 import { useEffect } from 'react';
 import { AppState, Linking, PermissionsAndroid, Platform } from 'react-native';
 import { File, Paths } from 'expo-file-system';
+import { SQLiteStorage } from 'expo-sqlite/kv-store';
 import { liveSync, openWorkout, type CorePort } from '../../contracts/live';
 import type { Engine } from '../../engine/engine';
 import { deviceTz } from '../../engine/time';
@@ -57,6 +58,18 @@ async function askOnce(e: Engine) {
   asked = true;
   const answer = await PermissionsAndroid.request(PermissionsAndroid.PERMISSIONS.POST_NOTIFICATIONS).catch(() => null);
   if (answer && answer !== PermissionsAndroid.RESULTS.GRANTED) toast(t(APP_LANG, 'alertsOff'), () => void Linking.openSettings(), t(APP_LANG, 'turnOn'));
+  if (answer === PermissionsAndroid.RESULTS.GRANTED) liveBarOnce();
+}
+
+const LIVE_BAR_TOLD = 'a2:liveBarTold';
+/** A OnePlus shows no app in its live bar until its owner turns that app on, and no app can read whether he has (tried both
+ *  ways on the phone, 23 Dec). So it is said once, ever; the note stays until he taps it or swipes it away. */
+function liveBarOnce() {
+  if (Platform.OS !== 'android' || Platform.Version < 36 || Platform.constants.Manufacturer.toLowerCase() !== 'oneplus') return;
+  const kept = new SQLiteStorage('aven2-settings.db');
+  if (kept.getItemSync(LIVE_BAR_TOLD)) return;
+  kept.setItemSync(LIVE_BAR_TOLD, '1');
+  toast(t(APP_LANG, 'liveBar'), () => { if (!core.openLiveBarSettings()) void Linking.openSettings(); }, t(APP_LANG, 'turnOn'), { sticky: true });
 }
 
 /** Rehearsal builds only: E9c's deliberately blocked line stays unrecorded while this file is there (data-proof.mjs). */

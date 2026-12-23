@@ -137,7 +137,7 @@ class CorePhoneTest {
     Settings.Global.putInt(app.contentResolver, Settings.Global.BOOT_COUNT, 7)
     ShadowAlarmManager.setCanScheduleExactAlarms(true)
     inAven(false)
-    Surfaces.live = { false }
+    Surfaces.live = { false }; Surfaces.onePlus = { false }
   }
 
   // ── a finished rest lights the locked screen ──
@@ -162,6 +162,36 @@ class CorePhoneTest {
   @Test fun `answered at once, the screen isn't lit for nothing`() = assertFalse(litWith(5f) { tap(alert()!!, "Done") })
   @Test fun `do not disturb leaves it dark`() { notifications.setInterruptionFilter(NotificationManager.INTERRUPTION_FILTER_PRIORITY); assertFalse(litWith(5f)) }
   @Test fun `when the phone lights it itself, nothing is added`() = assertFalse(litWith(5f) { shadowOf(app.getSystemService(PowerManager::class.java)).turnScreenOn(true) })
+
+  // ── the live bar ──
+
+  private fun few(n: Notification) = n.extras.getString("android.shortCriticalText")
+  private fun small(n: Notification) = n.extras.getString(Notification.EXTRA_SUB_TEXT)
+
+  @Test fun `closed, the live bar says the next set, and a OnePlus the time left`() {
+    Surfaces.live = { true }; Surfaces.onePlus = { true }
+    adopt(); service()
+    assertEquals("40×8", few(shown()!!))
+    shadowOf(app.getSystemService(PowerManager::class.java)).turnScreenOn(true)
+    tap(shown()!!, "Done")
+    assertEquals("2:00", few(shown()!!)); assertEquals("Rest · Set 1 · 80 kg × 8", small(shown()!!))
+    val main = shadowOf(Looper.getMainLooper())
+    main.idleFor(Duration.ofMillis(10_050)); assertEquals("1:50", few(shown()!!))
+    main.idleFor(Duration.ofSeconds(30)); assertEquals("1:20", few(shown()!!))
+    // the screen goes off: nothing is drawn, and it is right again the moment it comes on
+    shadowOf(app.getSystemService(PowerManager::class.java)).turnScreenOn(false)
+    main.idleFor(Duration.ofSeconds(30)); assertEquals("1:20", few(shown()!!))
+    shadowOf(app.getSystemService(PowerManager::class.java)).turnScreenOn(true)
+    app.sendBroadcast(Intent(Intent.ACTION_SCREEN_ON)); settle(); assertEquals("0:50", few(shown()!!))
+    main.idleFor(Duration.ofSeconds(60))
+    assertEquals("Go", few(shown()!!)); assertEquals("Rest over · Set 1 · 80 kg × 8", small(shown()!!))
+  }
+  @Test fun `other phones draw the clock themselves, and one without a live bar gets nothing extra`() {
+    adopt(); service(); assertNull(few(shown()!!))
+    Surfaces.live = { true }
+    tap(shown()!!, "Done"); assertNull(few(shown()!!)); assertEquals("Rest", small(shown()!!))
+    tap(shown()!!, "Skip"); assertEquals("80×8", few(shown()!!))
+  }
 
   // ── Done, +30 and Skip on the lock screen ──
 

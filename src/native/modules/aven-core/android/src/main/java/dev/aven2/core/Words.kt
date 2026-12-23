@@ -14,7 +14,7 @@ object Words {
   private const val KG_PER_LB = 0.45359237
   private val W = mapOf(
     "set" to ("Set" to "Sæt"), "warmup" to ("Warm-up" to "Opvarmning"), "reps" to ("reps" to "gent."), "rest" to ("Rest" to "Pause"),
-    "restOver" to ("Rest over" to "Pausen er slut"), "allDone" to ("Every set is done" to "Alle sæt er lavet"), "paused" to ("Paused" to "På pause"),
+    "restOver" to ("Rest over" to "Pausen er slut"), "go" to ("Go" to "Kør"), "allDone" to ("Every set is done" to "Alle sæt er lavet"), "paused" to ("Paused" to "På pause"),
     "done" to ("Done" to "Færdig"), "skip" to ("Skip" to "Spring over"), "resume" to ("Resume" to "Fortsæt"), "open" to ("Open Aven" to "Åbn Aven"),
     "workout" to ("Workout" to "Træning"), "of" to ("of" to "af"), "sets" to ("sets" to "sæt"),
     "again" to ("Still resting?" to "Stadig pause?"), "still" to ("Still training?" to "Stadig i gang?"), "finishIt" to ("Finish the workout?" to "Vil du afslutte træningen?"),
@@ -39,6 +39,12 @@ object Words {
       else -> ""
     }
   }
+
+  /** The same where there is room for a few letters: "82.5×8", "12 reps". */
+  fun tiny(plan: JSONObject, unit: String, lang: String) = numbers(plan, unit, lang).replace(" $unit × ", "×").ifEmpty { null }
+
+  /** The time left in steps of ten seconds, "1:50": it is only drawn again when a step is over (WorkoutService). */
+  fun left(ms: Long): String = (((ms + 9_999) / 10_000).coerceAtLeast(0) * 10).let { "${it / 60}:${(it % 60).toString().padStart(2, '0')}" }
 
   /** "Set 2 · 80 kg × 8": numbered within its exercise, warm-ups by name. */
   fun set(state: JSONObject, set: JSONObject): String {

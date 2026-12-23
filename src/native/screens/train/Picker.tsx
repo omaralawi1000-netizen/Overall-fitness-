@@ -56,7 +56,7 @@ export function Picker({ mode, current, records, lang, onPick, onClose }: {
     </View>
   );
   return (
-    <TrainSheet visible={!!mode} onClose={onClose} dragAll={false} header={header} maxShare={0.92}>
+    <TrainSheet visible={!!mode} onClose={onClose} dragAll={false} header={header} maxShare={0.92} tall>
       <Scrolls>{(moves) => <FlatList {...moves}
         data={list}
         keyExtractor={(x) => x.id}

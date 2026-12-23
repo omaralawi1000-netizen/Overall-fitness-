@@ -12,6 +12,10 @@
 - Joined with it: Home `d2260f1`, then `7b03ad4` (flights that don't stop). `36eda7f` passed everything on GitHub's phone (9, 23 and 29).
 - **In the build after it, a finished rest lights the locked screen** (`Light.kt`). The OnePlus stayed dark because its one setting for that, for every app, was off;
   he forgets the next set, so Aven doesn't leave it to that setting. Not when covered or in Do Not Disturb. The coordinator's decision, easy to take out; test: step 20.
+- **Second round on the OnePlus (`7b03ad4`, evening).** Passed: opening without white, six flights at 58 pictures a second, day and night colours, the clock moved forward. The live bar
+  works, with OnePlus's own switch on. Fixed in the next build: "Name" and Save were behind the keyboard; lists were dead after the phone's clock went back; a paused
+  workout said "Rest 2:10" in the small bar. New: the live bar has the time left and the set, the buttons there have their own signs instead of a play arrow, and one note, once,
+  about OnePlus's switch. Test: steps 21, 24 and 26. With it: Home `0991182`.
 
 ## Session: he keeps talking after the rest (23 Dec 2026; branch `claude/project-thread-57s5s3`, on `claude/project-thread-jh9bwa`)
 Omar: "I keep forgetting ... when the next set, I'm on my phone, I'm just talking for like 15 minutes straight." And: can the live bar be on the Samsung's Now Bar?

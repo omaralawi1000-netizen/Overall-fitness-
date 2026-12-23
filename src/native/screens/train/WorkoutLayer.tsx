@@ -70,6 +70,7 @@ function MiniRest({ session, lang, ink }: { session: Session; lang: Lang; ink: I
   const go = DATA.train.on[ink === INK.light ? 'light' : 'dark'];
   const now = useNow(250);
   const left = restLeftMs(session.rest, now);
+  if (session.state === 'paused') return <Text style={[s.miniRest, { color: ink.soft }]}>{t(lang, 'paused')}</Text>;
   if (left === null || left <= -OVER_MS) return null;
   return <Text style={[s.miniRest, NUM, { color: left <= 0 ? go : ink.ink }]}>{left > 0 ? `${t(lang, 'rest')} ${clock(left + 999)}` : t(lang, 'go')}</Text>;
 }
@@ -375,7 +376,7 @@ export function WorkoutLayer() {
                 {/* small: this strip is the bar above the tab bar */}
                 <Animated.View style={[s.mini, miniOnly]} pointerEvents={expanded ? 'none' : 'auto'}>
                   <Press on="fixed" label={t(lang, 'open')} onPress={() => to('full')} style={s.miniTap}>
-                    <View style={s.miniDot} />
+                    <View style={[s.miniDot, session.state === 'paused' && { backgroundColor: bar.ink.soft }]} />
                     <View style={{ flex: 1 }}>
                       <Text style={[s.miniName, { color: bar.ink.ink }]} numberOfLines={1}>{session.name}</Text>
                       <Clock session={session} records={d.records} style={[s.miniClock, { color: bar.ink.soft }]} />

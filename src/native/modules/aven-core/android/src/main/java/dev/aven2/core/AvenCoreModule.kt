@@ -41,6 +41,13 @@ class AvenCoreModule : Module() {
       if (Build.VERSION.SDK_INT >= 33) context.registerReceiver(saved, filter, Context.RECEIVER_NOT_EXPORTED) else context.registerReceiver(saved, filter)
     }
     OnStopObserving { context.unregisterReceiver(saved) }
+    /** The phone's page with Aven's own switch for the live bar. False when it can't be opened. */
+    Function("openLiveBarSettings") {
+      val c = appContext.reactContext ?: return@Function false
+      // Android's name for the page, written out: the constant came later than the oldest Android we build for
+      val page = Intent("android.settings.APP_NOTIFICATION_PROMOTION_SETTINGS").putExtra("android.provider.extra.APP_PACKAGE", c.packageName).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+      try { c.startActivity(page); true } catch (_: RuntimeException) { false }
+    }
     Function("isTestBuild") {
       val c = appContext.reactContext ?: return@Function false
       c.packageManager.resolveContentProvider("${c.packageName}.coretest", 0) != null

@@ -739,7 +739,7 @@ still, unplugged OnePlus). The rest-over sounds on the alarm volume, so a phone 
 |---|---|
 | The rules: TypeScript and Kotlin give the same answer | **Tested**: the hand-written cases and random runs (`core-traces.test.ts`, `RulesTest`); GitHub runs both |
 | The hand-over (`live.test.ts`) | **Tested**: 45 cases (two taps at once, a wiped core, a full phone, an update, a restart, an exercise swapped, the clock set) and 100 random workouts of taps on both sides, kills and restarts on every run, 9,000 once; no set lost, doubled or unticked by itself |
-| The Android side on a pretend Android (`CorePhoneTest`, Robolectric, 68 cases): `gradlew :aven-core:testDebugUnitTest` | **Tested** on the computer: two taps, kills, restart in a rest, the clock set, late alarms, forgotten workouts, notifications off |
+| The Android side on a pretend Android (`CorePhoneTest`, Robolectric, 70 cases): `gradlew :aven-core:testDebugUnitTest` | **Tested** on the computer: two taps, kills, restart in a rest, the clock set, late alarms, forgotten workouts, notifications off |
 | The app with it, built whole and run on an Android emulator | **Passed, 17 of 17** on Android 16 (22 Dec, `4d7e166`, run 51076817984): Done, +30 and Skip tapped on the locked phone with Aven killed, each set in history once. The workout part of "One ordinary Thursday", from the real screen, passed too (22 Dec, `3d8f892`, run 51139446433) |
 | Any real phone or watch: waking on time, sound, buzz, music, Samsung's and OnePlus's own rules | **Not tested** for this code. The pieces under it are proven on both phones (the evening slot), this wiring is not |
 
@@ -790,23 +790,35 @@ Sound and place:
     asks for that switch, the first Android 16 doesn't check it ([PowerManager](https://developer.android.com/reference/android/os/PowerManager#ACQUIRE_CAUSES_WAKEUP)).
 
 Opening and looks (all changed after the round of 23 Dec):
-21. The live bar: switch it on for the test app first (below), start a rest, go to the phone's home screen.
+21. The live bar, on a fresh install or with the app's data cleared: start a workout, allow notifications: the note about the second switch, once; "Turn on" opens the
+    right page. Switch on, start a rest, go to the phone's home screen: the capsule has the time left ("1:50", in steps of ten), opened it has the set. Screen off for
+    half a minute and on: the time is right at once. Rest over: "Go". No rest: "92.5×8".
 22. Open Aven from fully closed: dark blue at once, no white.
 23. A workout between sunrise and sunset, then one after dark: numbers and mountain belong to the same time of day.
-24. Pause, then tap the empty place left of Finish: nothing. The name itself still opens "Name".
+24. Pause, then tap the empty place left of Finish: nothing. The name itself opens "Name", with the box and Save above the keyboard; Save closes both.
+    Make the paused workout small: the bar says "Paused", with a grey dot and no rest standing still.
 25. Leave a workout open overnight. Home shows the day as usual with "Still open, 4 of 10 sets" and Open; no clock of 14 hours, no lunch in the evening.
+26. Scroll a list, set the phone's clock an hour back, tap things in lists: they work. Then the clock back to automatic.
 
 ### The live bar and Samsung's Now Bar (read up 23 Dec 2026, nothing tried on the S26 for this)
 The workout asks Android for a Live Update, and it fits all of [Android's rules](https://developer.android.com/develop/ui/views/notifications/live-update):
 ongoing, a standard style, a title, no layout of our own, no colour, not a silent-most channel. So the workout's own card must
 stay standard; only the loud card has our layout.
-- **The OnePlus never showed it** (looked at properly 23 Dec with `d98db5e`; this page used to say it did). Our fault: Aven asked only from Android
+- **The OnePlus shows it since `7b03ad4`** (23 Dec, 20:01, with its own switch on): a black capsule at the top, which opens into a card with the buttons.
+  Before that it never did, though this page said so. Our fault: Aven asked only from Android
   36.1 on, and that phone says 36.0. Android has the live bar from 36.0; only the *call* that asks for it came with 36.1. So Aven now writes the request
   into the notification itself (`android.requestPromotedOngoing`), which can't crash. The very first 16.0 code doesn't know that request and wants a
   coloured notification instead; then, and only then, Aven colours it (`Surfaces.promoted` asks the phone whether the card will do).
 - **On a OnePlus there is also a switch for each app**, off to begin with: Settings → Notifications & Quick Settings → Live Alerts → the app → "Show
   Live Updates on Live Alerts" ([Android Authority](https://www.androidauthority.com/oxygenos-16-features-3607625/),
-  [MakeUseOf](https://www.makeuseof.com/i-found-4-oxygenos-features-so-useful-im-confused-why-oneplus-doesnt-show-them/)). Not yet seen working with Aven.
+  [MakeUseOf](https://www.makeuseof.com/i-found-4-oxygenos-features-so-useful-im-confused-why-oneplus-doesnt-show-them/)). With it off nothing shows,
+  and no app can tell: Android answers "allowed" either way and nothing in the phone's settings changes. So on a OnePlus Aven says it once, ever, at the first
+  workout with notifications allowed, and "Turn on" opens the page (`liveBarOnce`; the switch is the second row).
+- **What the OnePlus makes of our card:** closed it shows the title ("Back Squat") and no clock; opened it shows title, clock, the small label and the buttons,
+  but not the text with the set. So there the small label says both ("Rest · Set 1 · 92.5 kg × 8"), and the closed one gets Android's short text
+  (`android.shortCriticalText`): the time left while resting, "Go" when it is over, the next set otherwise ("92.5×8"). **Not seen on the phone yet:** whether it shows
+  that short text instead of the title. The time goes in steps of ten seconds, and only while the screen is on: drawn by the workout's own service, which is there
+  anyway, so nothing wakes the phone. Other phones draw the running clock there themselves and get no text during a rest.
 - **On a Samsung that isn't enough.** One UI 8 and 9 show a Live Update in the Now Bar and the status bar only for apps on Samsung's own list,
   or for every app with **Developer options → Live notifications for all apps** on. Reported the same way by three other apps:
   [Home Assistant](https://github.com/home-assistant/android/issues/6559) (S25 Ultra, One UI 8),

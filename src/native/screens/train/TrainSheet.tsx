@@ -7,16 +7,19 @@
 // The app's shared sheet (ui/, assembler) can replace this once it lands; it is kept self-contained for that.
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Image, Keyboard, StyleSheet, View, useWindowDimensions } from 'react-native';
-import Animated, { cancelAnimation, useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
+import Animated, { cancelAnimation, useAnimatedStyle, useDerivedValue, useSharedValue, withSpring } from 'react-native-reanimated';
 import { GestureDetector, usePanGesture, useTapGesture } from 'react-native-gesture-handler';
+import { useReanimatedKeyboardAnimation } from 'react-native-keyboard-controller';
 import { scheduleOnRN } from 'react-native-worklets';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { projection, rubberClamp, rubberClampSlope } from '../../../motion/physics';
 import { useLook } from '../../ui/theme';
 import { M, R, useC, useStyles, type Pal } from './look';
 
-export function TrainSheet({ visible, onClose, children, header, dragAll = true, maxShare = 0.9 }: {
+export function TrainSheet({ visible, onClose, children, header, dragAll = true, maxShare = 0.9, tall }: {
   visible: boolean; onClose: () => void; children: ReactNode; header?: ReactNode; dragAll?: boolean; maxShare?: number;
+  /** fills the height with its field at the top: it stays put and the keyboard covers its lower part. Any other rides above it */
+  tall?: boolean;
 }) {
   const C = useC();
   const s = useStyles(mk, C);
@@ -28,6 +31,9 @@ export function TrainSheet({ visible, onClose, children, header, dragAll = true,
   const y = useSharedValue(screenH);
   const start = useSharedValue(0);
   const shown = useSharedValue(false);
+  // 0 with the keyboard down, minus its height with it up; the sheet's own room for the phone's bottom edge isn't needed then
+  const kb = useReanimatedKeyboardAnimation();
+  const lift = useDerivedValue(() => (tall ? 0 : Math.min(0, kb.height.value + kb.progress.value * insets.bottom)));
 
   useEffect(() => {
     if (visible) {
@@ -63,9 +69,9 @@ export function TrainSheet({ visible, onClose, children, header, dragAll = true,
   const tap = useTapGesture({ onActivate: () => { 'worklet'; scheduleOnRN(close); } });
 
   const room = useAnimatedStyle(() => ({ opacity: h.value ? Math.max(0, 1 - y.value / (h.value + 40)) : 0 }));
-  const move = useAnimatedStyle(() => ({ transform: [{ translateY: y.value }] }));
+  const move = useAnimatedStyle(() => ({ transform: [{ translateY: y.value + lift.value }] }));
   // the picture stays where it is on the screen: the sheet's top is at screenH - h + y, so the picture moves the other way
-  const still = useAnimatedStyle(() => ({ transform: [{ translateY: -(screenH - h.value + y.value) }] }));
+  const still = useAnimatedStyle(() => ({ transform: [{ translateY: -(screenH - h.value + y.value + lift.value) }] }));
   if (!mounted) return null;
   const top = <View style={s.top}><View style={s.grab} />{header}</View>;
   const body = (

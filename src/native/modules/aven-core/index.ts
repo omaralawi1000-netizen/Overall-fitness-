@@ -13,6 +13,7 @@ const native = requireNativeModule<{
   call(method: string, arg: string | null): string | null;
   ask(method: string, arg: string | null): Promise<string | null>;
   addListener(event: 'saved', listener: () => void): { remove(): void };
+  openLiveBarSettings(): boolean;
   isTestBuild(): boolean;
 }>('AvenCore');
 
@@ -47,5 +48,8 @@ export const onSaved = (listener: () => void) => native.addListener('saved', lis
 
 /** The lines not yet in history, read in one step for a backup. */
 export const unrecorded = () => readUnrecorded((parse(native.call('unrecorded', null)) as unknown[]) ?? [], readLine);
+
+/** The phone's page with Aven's own switch for the live bar; false when it can't be opened. */
+export const openLiveBarSettings = () => native.openLiveBarSettings();
 
 export const isTestBuild = () => native.isTestBuild();

@@ -86,6 +86,26 @@ object Surfaces {
   /** The workout has a place of its own on this phone: the live bar, and on a Samsung the Now Bar (docs/native-app.md). */
   internal var live: (Context) -> Boolean = { canPromote() && it.getSystemService(NotificationManager::class.java).canPostPromotedNotifications() }
 
+  /** A OnePlus's live bar has rules of its own (seen 23 Dec): closed it shows the title and no clock, opened it leaves the text out. */
+  internal var onePlus: () -> Boolean = { Build.MANUFACTURER.equals("OnePlus", ignoreCase = true) }
+
+  /** The time left, for a live bar that draws no clock itself: the end of the rest, or null when there is nothing to say (WorkoutService). */
+  fun countsLeft(context: Context, state: JSONObject): Long? =
+    state.optJSONObject("rest")?.takeIf { it.getString("phase") == "running" && state.opt("paused") != true && onePlus() && live(context) }
+      ?.let { Rules.num(it.get("endsAtMono"))!!.toLong() }
+
+  /** The few letters beside the sign in a closed live bar. Other phones draw the running clock there themselves. */
+  private fun short(context: Context, state: JSONObject, next: JSONObject?): String? {
+    val lang = Words.lang(state)
+    val left = countsLeft(context, state)
+    return when {
+      state.opt("paused") == true -> Words.of(lang, "paused")
+      left != null -> Words.left(left - Core.mono())
+      state.optJSONObject("rest") != null -> if (onePlus()) Words.of(lang, "go") else null
+      else -> next?.let { Words.tiny(it.getJSONObject("plan"), state.optString("unit", "kg"), lang) }
+    }
+  }
+
   fun openApp(context: Context): PendingIntent? =
     context.packageManager.getLaunchIntentForPackage(context.packageName)?.let { PendingIntent.getActivity(context, 0, it, PendingIntent.FLAG_IMMUTABLE) }
 
@@ -103,17 +123,23 @@ object Surfaces {
     if (setId != null) intent.putExtra("setId", setId)
     val pi = PendingIntent.getBroadcast(context, 0, intent, PendingIntent.FLAG_IMMUTABLE)
     if (Core.doorOpen) drawn["$rev/$action"] = pi
-    return action(context, label, pi)
+    return action(context, label, pi, when (action) {
+      "done", "finish" -> R.drawable.aven_done
+      "add30", "more" -> R.drawable.aven_more
+      "skip" -> R.drawable.aven_skip
+      else -> R.drawable.aven_go
+    })
   }
 
-  private fun action(context: Context, label: String, pi: PendingIntent?) =
-    Notification.Action.Builder(Icon.createWithResource(context, android.R.drawable.ic_media_play), label, pi).build()
+  /** The sign is drawn beside the word in a OnePlus's live bar and on a watch; other phones show the word alone. */
+  private fun action(context: Context, label: String, pi: PendingIntent?, sign: Int) =
+    Notification.Action.Builder(Icon.createWithResource(context, sign), label, pi).build()
 
   /** Done for the next set. One whose numbers aren't known yet can't be logged from here: that opens Aven, as a tick there opens the pad. */
   private fun done(context: Context, state: JSONObject, next: JSONObject): Notification.Action {
     val lang = Words.lang(state)
     return if (next.getJSONObject("plan").length() > 0) button(context, state, "done", Words.of(lang, "done"), next.getString("id"))
-    else action(context, Words.of(lang, "open"), openApp(context))
+    else action(context, Words.of(lang, "open"), openApp(context), R.drawable.aven_note)
   }
 
   private fun base(context: Context, channel: String) = Notification.Builder(context, channel)
@@ -141,11 +167,15 @@ object Surfaces {
       b.setSubText(Words.of(lang, "paused")).addAction(button(context, state, "resume", Words.of(lang, "resume")))
     } else {
       val resting = rest?.getString("phase") == "running"
-      if (resting) b.setSubText(Words.of(lang, "rest")).setWhen(Rules.num(rest!!.get("endsAtWall"))!!.toLong()).setShowWhen(true).setUsesChronometer(!still).setChronometerCountDown(!still)
-      else if (rest != null) over(b.setSubText(Words.of(lang, "restOver")), rest)
+      // one line for both on a OnePlus, whose opened live bar has no other place for the set
+      val small = { word: String -> Words.of(lang, word) + if (next != null && onePlus() && live(context)) " · ${Words.set(state, next)}" else "" }
+      if (resting) b.setSubText(small("rest")).setWhen(Rules.num(rest!!.get("endsAtWall"))!!.toLong()).setShowWhen(true).setUsesChronometer(!still).setChronometerCountDown(!still)
+      else if (rest != null) over(b.setSubText(small("restOver")), rest)
       if (next != null) b.addAction(done(context, state, next))
       if (resting) b.addAction(button(context, state, "add30", "+30")).addAction(button(context, state, "skip", Words.of(lang, "skip")))
     }
+    // written as Android 16's own call for it writes it
+    if (live(context)) short(context, state, next)?.let { b.addExtras(Bundle().apply { putString("android.shortCriticalText", it) }) }
     return promoted(context, b)
   }
 
