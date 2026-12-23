@@ -79,6 +79,7 @@ Asked whether design threads should keep using it, Omar said: "No, delete that."
 **His verdict. Heard on a voice call (02:20, not checked who spoke): "I don't really like that." "It doesn't really look that good... I'll pull the one I like the most." Then sent by him (02:25) with the floor picture of 00:05 attached: "It's either this one or the first ever one. You made for me."**
 - So 14 and 15 (the same picture with the clock moved) are out, and the close view from the side with them.
 - His favourite: `6-this-set-only.jpg`, seen from above on the wood, numbers lying on the floor, the break's time as a shadow on the floor. Which one "the first ever one" is, the moving page "the grip" or `workout-three-2026-12-22/pictures/1-floor-set.jpg`, he has not said yet.
+- 04:12, shown both of those: "Oh yeah, it's not. This is not the first one. We upgraded the the other one a couple of times." Probably the moving gym floor page (https://claude.ai/artifact/UFmVRL41nkMxgDAtSVZZ8B); that is the coordinator's guess, he has not confirmed it.
 - Lesson: he had called the floor view "actually okay, it's not bad" at 01:39 and Claude moved on to other views three times. GPT picked the close view as "more like a workout" in both orders and he did not. When he half likes something, improve that one before drawing a new view.
 - What was known about the floor picture and still needs work: he did not like the font and the "kg" inside the button, the panel wanted more white or blur, and machines and dead hangs have to work in the same view from above.
 
