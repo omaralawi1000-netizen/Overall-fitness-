@@ -27,6 +27,8 @@
   counts gives a short buzz under the finger (the coordinator's decision: nobody does a set in eight seconds). Skip, then Done now works at once. Test: step 2.
   The screen lit 0.6 s after the rest ended, still locked, and again at two minutes. Two faults there, fixed in the next build: after one unlock and lock the workout was gone from the
   lock screen, no Done left (the phone hides cards already seen, and ours waited hidden behind that one); and with the live bar on there were two cards. Now always one. Test: step 9.
+  `4070c51` on GitHub's phone: 9 of 9, 23 of 24, 29 of 29. The one miss was the test looking 0.04 s too early after the unlock; the card did take over, and Finish on it worked after locking again.
+  In the build after it: Home's clean glass (`d529559`).
 
 ## Session: he keeps talking after the rest (23 Dec 2026; branch `claude/project-thread-57s5s3`, on `claude/project-thread-jh9bwa`)
 Omar: "I keep forgetting ... when the next set, I'm on my phone, I'm just talking for like 15 minutes straight." And: can the live bar be on the Samsung's Now Bar?
