@@ -15,15 +15,17 @@ Too minimal and too unique ... put the things in front of you ... A normal perso
 - Sources: App Store listings of Hevy, Strong, Fitbod, Boostcamp, MacroFactor Workouts, Ladder, Alpha Progression, Nike Training Club; help.macrofactorapp.com
   (articles 276, 288, 322); hevyapp.com/features/gym-routines; help.fitbod.me (editing workouts); boostcamp.app/compare/workout-tracking.
 
-## The very first opening (23 Dec, 08:30): same page, nothing new to judge
-Same link, version 1798010855-289e. The look and the movement are those of 05:55. It comes from a trial in Chrome on the PC (coordinator): on the first visit in a fresh browser the page stood still for 13 to 26 s; the next visit was ready in 2.8 s.
-- **Something to see at once.** While the graphics get ready there is a still picture of the place with the date and the bar, within about a second. After 2.5 s one line: "Getting the view ready. It only takes this long the first time." It fades into the live page.
+## The very first opening (23 Dec, 08:45): same page, nothing new to judge
+Same link, version 1798011795-fd71. The look and the movement are those of 05:55. It comes from two trials in Chrome on the PC (coordinator). On the first visit in a fresh browser the page stood still for 13 to 26 s. With a first fix (289e) the bar was there after 0.7 s and taps were felt, but the page called itself ready too early and stood still again for up to 6.8 s, and a dark still picture turned into a bright morning.
+- **Something to see at once.** While the graphics get ready there is a still picture of the place with the bar, the date and one line: "Getting the view ready. It only takes this long the first time."
+- **The still picture is the live page's own,** made at 16 heights of the sun. The two nearest lie over each other, so it has the light of that minute and the colours of the live one. The raw photo used before was paler.
+- **It leaves only when three live pictures in a row came through the chip quickly.** Everything slow happens underneath it: the first picture of each program, the number, the gym.
+- **The day's light runs in only when the page opens quickly.** The first time in a browser it opens on the light of now. If a later visit takes longer than 2.5 s, the still picture comes round from night to now by itself.
 - **The last tap counts.** A tap in the bar moves the highlight at once and that screen opens when it can. Touches that waited longer than 0.9 s are thrown away, so nothing opens and jumps back by itself.
-- **Less waiting.** Two small programs asked for an answer behind the big ones and could hold the whole page. Now nothing asks before the browser says it is done.
 - **The heading is never left half gone.** A page that would rest less than 34 points past its top goes back up.
-- **Tried:** a made-up slow start by night and by day (no tap, Train, Health then Train, Train then Home), a page that stands still for 2.6 s while it is tapped, the pull let go at eight places, the switch at sunset.
-- **Not proven:** how long the wait is now on a real graphics chip. It may still be long; it is no longer empty or deaf.
-- **For the app:** this wait belongs to the web page. In the app the same rules hold for anything slow: show the bar at once, keep the last tap, drop old touches.
+- **Tried:** a made-up slow start in which each big program also holds the chip up at its first picture; morning, noon, sunset, night; no tap, Train, Health then Train, Coach; the switch in the morning, the pull let go at eight places.
+- **Not proven:** how long the wait is now on a real graphics chip. It may still be long. `window.__tl` in the page notes when what was done, for the next trial.
+- **For the app:** this wait belongs to the web page. In the app the same rules hold for anything slow: show the bar at once, keep the last tap, drop old touches, and leave the still picture only when the live one really runs.
 
 ## The glass has no colour of its own (23 Dec, 05:55): same page, no verdict yet
 His words, 05:33, with a picture of the panel at sunset: "Is it supposed to be this blue still? ... how can you make it look better? The whole thing, it maybe needs a little more blur behind it still."
