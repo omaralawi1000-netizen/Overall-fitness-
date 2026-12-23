@@ -52,3 +52,22 @@ export function boostFromLog(usual: Usual[]): (f: Food) => number {
 export function logOnlyFoods(usual: Usual[]): Food[] {
   return usual.map((u) => u.food).filter((f) => !foodById(f.id));
 }
+
+export interface Habit { name: string; amount: number; unit: FoodLog['portion']['unit']; kcal?: number; protein?: number; meal?: string; times: number }
+const most = <T,>(xs: T[]): [T, number] => [...xs.reduce((m, x) => m.set(x, (m.get(x) ?? 0) + 1), new Map<T, number>())].sort((a, b) => b[1] - a[1])[0];
+/** What he usually eats, most used lately first: the name as he logs it, his usual amount of it with its numbers, and the
+ * meal it mostly belongs to. For the Coach, who then knows what "skewer with blueberries" is. */
+export function habits(records: AnyRecord[], now: number, limit = 20): Habit[] {
+  const by = new Map<string, FoodLog[]>();
+  for (const r of records) if (r.kind === 'food' && !r.deleted && r.portion.amount > 0 && now - r.at < 120 * 86_400_000) {
+    const key = r.name.trim().toLowerCase();
+    by.set(key, [...(by.get(key) ?? []), r]);
+  }
+  const weight = (r: FoodLog) => 0.5 ** (Math.max(0, now - r.at) / (30 * 86_400_000));
+  return [...by.values()].filter((rs) => rs.length > 1).sort((a, b) => b.reduce((s, r) => s + weight(r), 0) - a.reduce((s, r) => s + weight(r), 0)).slice(0, limit).map((rs) => {
+    const [unit] = most(rs.map((r) => r.portion.unit)), same = rs.filter((r) => r.portion.unit === unit).sort((a, b) => a.portion.amount - b.portion.amount);
+    const mid = same[Math.floor((same.length - 1) / 2)], [meal, n] = most(rs.map((r) => r.meal));
+    return { name: mid.name, amount: mid.portion.amount, unit, times: rs.length, ...(n >= rs.length * 0.6 && meal !== 'other' ? { meal } : {}),
+      ...(mid.nutrients.kcal !== undefined ? { kcal: Math.round(mid.nutrients.kcal) } : {}), ...(mid.nutrients.protein !== undefined ? { protein: Math.round(mid.nutrients.protein) } : {}) };
+  });
+}

@@ -13,6 +13,7 @@ import { sessionDay } from '../engine/workout';
 import type { Activity, AnyRecord, Bodyweight, FoodLog, MemoryCard, Settings, Session } from '../engine/model';
 import { judgeWeightGoal, recordedWeighIns, trustedWeights, weightTrend } from '../engine/bodyweight';
 import { memoryPeriod } from '../engine/derived';
+import { habits, type Habit } from '../food/recent';
 import { dailyFoods } from '../engine/planned-meals';
 import { addDays, dayKeyAt, diffDays, wallClock, weekdayOf } from '../engine/time';
 import { dismissibleCheckIns, recentCheckInOutcomes, quietCheckInTopics } from './check-in';
@@ -23,6 +24,8 @@ import { DAYS, renderTraining, trainingFacts, trainingNumbers, type TrainingFact
 /** how far a fact can be trusted */
 export type Confidence = 'measured' | 'partial' | 'estimate';
 export interface Fact { id: string; value: number; unit: string; confidence: Confidence; note?: string }
+
+export interface FoodEntry { id: string; name: string; amount: number; unit: string; kcal?: number; protein?: number; meal?: string; estimated: boolean }
 
 export interface GoalFact {
   memoryId: string;
@@ -53,7 +56,11 @@ export interface FactSheet {
     logs?: { id: string; amount?: number; unit: string; name?: string }[];
     sessions: { name: string; state: string }[];
     /** today's food entries, so a correction ("no, 2 eggs") can name the one entry it changes */
-    entries: { id: string; name: string; amount: number; unit: string; kcal?: number; protein?: number; estimated: boolean }[] };
+    entries: FoodEntry[] };
+  /** what he logs often: what a misheard or loosely said food most likely is, and how much of it he has */
+  usual?: Habit[];
+  /** what can still be corrected from before today, by id: yesterday's food, water and practices, and the last weigh-ins */
+  before?: { food: FoodEntry[]; logs: { id: string; day: string; amount?: number; unit: string; name?: string }[] };
   /** the last 28 days, today not included */
   food28: { daysLogged: number; daysComplete: number; facts: Fact[] };
   weight: { latest?: Fact; latestDay?: string; trend?: Fact; odd: { id: string; kg: number; day: string }[] };
@@ -236,6 +243,16 @@ export function buildFacts(records: AnyRecord[], o: { now: number; tz: string })
     if (d <= today && diffDays(today, d) < 7) activities7[a.type] = (activities7[a.type] ?? 0) + 1;
   }
 
+  const entry = (f: FoodLog): FoodEntry => ({ id: f.id, name: f.name, amount: f.portion.amount, unit: f.portion.unit, ...(f.nutrients.kcal !== undefined ? { kcal: Math.round(f.nutrients.kcal) } : {}), ...(f.nutrients.protein !== undefined ? { protein: Math.round(f.nutrients.protein) } : {}), ...(f.meal !== 'other' ? { meal: f.meal } : {}), estimated: f.estimated });
+  const foodOn = (d: string) => foods.filter((f) => dayOf(f, dayStart) === d).sort((a, b) => a.at - b.at).map(entry);
+  const yesterday = addDays(today, -1);
+  const practice = (a: Activity) => ({ id: a.id, name: a.name ?? a.type, ...(a.durationSec ? { amount: Math.round(a.durationSec / 60) } : {}), unit: 'min' });
+  const usual = habits(records, o.now);
+  const before = { food: foodOn(yesterday), logs: [
+    ...live<Bodyweight>(records, 'bodyweight').filter((w) => dayOf(w, dayStart) < today).sort((a, b) => b.at - a.at).slice(0, 3).map((w) => ({ id: w.id, day: dayOf(w, dayStart), amount: Math.round(w.kg * 10) / 10, unit: 'kg' })),
+    ...live<AnyRecord>(records, 'water').filter((w) => dayOf(w, dayStart) === yesterday).map((w) => ({ id: w.id, day: yesterday, amount: (w as { ml: number }).ml, unit: 'ml' })),
+    ...live<Activity>(records, 'activity').filter((a) => dayOf(a, dayStart) === yesterday).map((a) => ({ day: yesterday, ...practice(a) }))] };
+
   const sheet: FactSheet = {
     now: { at: o.now, day: today, weekday: weekdayOf(today), hour, partOfDay: partOfDay(hour) },
     person: { ...(settings?.name ? { name: settings.name } : {}), language: settings?.language ?? 'en', targets: targetFacts },
@@ -248,10 +265,11 @@ export function buildFacts(records: AnyRecord[], o: { now: number; tz: string })
       ...(water ? { water } : {}),
       ...(todayWeight ? { weighIn: weightFact(todayWeight, 'today.weighIn') } : {}),
       ...(waterToday.length || todayWeight || practicesToday.length ? { logs: [...[...waterToday].sort((a, b) => a.at - b.at).map((w) => ({ id: w.id, amount: (w as { ml: number }).ml, unit: 'ml' })), ...(todayWeight ? [{ id: todayWeight.id, amount: Math.round(todayWeight.kg * 10) / 10, unit: 'kg' }] : []),
-        ...practicesToday.map((a) => ({ id: a.id, name: a.name ?? a.type, ...(a.durationSec ? { amount: Math.round(a.durationSec / 60) } : {}), unit: 'min' }))] } : {}),
+        ...practicesToday.map(practice)] } : {}),
       sessions: sessions.filter((s) => sessionDay(s, dayStart) === today).map((s) => ({ name: s.name, state: s.state })),
-      entries: foods.filter((f) => dayOf(f, dayStart) === today).sort((a, b) => a.at - b.at).map((f) => ({ id: f.id, name: f.name, amount: f.portion.amount, unit: f.portion.unit, ...(f.nutrients.kcal !== undefined ? { kcal: Math.round(f.nutrients.kcal) } : {}), ...(f.nutrients.protein !== undefined ? { protein: Math.round(f.nutrients.protein) } : {}), estimated: f.estimated })),
+      entries: foodOn(today),
     },
+    ...(usual.length ? { usual } : {}), ...(before.food.length || before.logs.length ? { before } : {}),
     food28: { daysLogged: logged.length, daysComplete: done.length, facts: food28 },
     weight: { ...(latest ? { latest, latestDay: last?.day } : {}), ...(trend ? { trend } : {}), odd: odd.map((w) => ({ id: w.id, kg: w.kg, day: dayOf(w, dayStart) })) },
     training: { sessions7: finishedIn(7), sessions28: finishedIn(28), activities7, ...trainingFacts(records, { today, dayStart, now: o.now, tz: o.tz }) },
@@ -275,7 +293,8 @@ export function sheetNumbers(s: FactSheet, question?: string): number[] {
   for (const g of s.goals) { if (g.target !== undefined) out.push(g.target); if (g.neededKgPerWeek !== undefined) out.push(g.neededKgPerWeek); }
   for (const w of s.weight.odd) out.push(w.kg);
   for (const x of s.today.logs ?? []) if (x.amount !== undefined) out.push(x.amount);
-  for (const f of s.today.entries) out.push(f.amount, ...(f.kcal !== undefined ? [f.kcal] : []), ...(f.protein !== undefined ? [f.protein] : []));
+  for (const x of s.before?.logs ?? []) if (x.amount !== undefined) out.push(x.amount);
+  for (const f of [...s.today.entries, ...(s.before?.food ?? []), ...(s.usual ?? [])]) out.push(f.amount, ...(f.kcal !== undefined ? [f.kcal] : []), ...(f.protein !== undefined ? [f.protein] : []));
   // memory is the person's own words, shown on the sheet: "my old protein target was 215 g" is a number they gave (Codex, PR #73)
   for (const m of [...s.memory, ...s.ended]) out.push(...numbersIn(m.text));
   out.push(s.food28.daysLogged, s.food28.daysComplete, s.training.sessions7, s.training.sessions28, ...Object.values(s.training.activities7), ...trainingNumbers(s.training, question));
@@ -289,7 +308,8 @@ const line = (f: Fact, lang: 'en' | 'da') => `- ${f.id}: ${fmt(f.value, lang)} $
 export function renderFacts(s: FactSheet, question?: string): string {
   const L = s.person.language;
   // the weekday is given, never worked out: on 4 Nov Sonnet called Saturday 31 October "mandag den 31. oktober"
-  const out: string[] = [`NOW: ${DAYS[s.now.weekday]} ${s.now.day}, ${String(s.now.hour).padStart(2, '0')}:00 (${s.now.partOfDay})`];
+  const back = Array.from({ length: 6 }, (_, i) => addDays(s.now.day, -(i + 1))).map((d) => `${DAYS[weekdayOf(d)]} ${d}`);
+  const out: string[] = [`NOW: ${DAYS[s.now.weekday]} ${s.now.day}, ${String(s.now.hour).padStart(2, '0')}:00 (${s.now.partOfDay}). The days before, yesterday first: ${back.join(', ')}`];
   if (s.person.name) out.push(`NAME: ${s.person.name}`);
   out.push(...renderFindings(s.findings));
   out.push('TARGETS:', ...(s.person.targets.length ? s.person.targets.map((f) => line(f, L)) : ['- none set']));
@@ -303,7 +323,13 @@ export function renderFacts(s: FactSheet, question?: string): string {
   out.push(`TODAY (food ${s.today.foodComplete ? 'marked complete' : 'not finished'}):`, ...[...s.today.food, ...s.today.left].map((f) => line(f, L)));
   for (const f of [s.today.water, s.today.weighIn]) if (f) out.push(line(f, L));
   if (s.today.logs?.length) out.push('- today\'s water, weigh-ins and practices, by id:', ...s.today.logs.map((x) => `  - ${x.id}: ${x.name ? `${x.name}, ` : ''}${x.amount === undefined ? 'length not said' : `${fmt(x.amount, L)} ${x.unit}`}`));
-  if (s.today.entries.length) out.push("- today's entries:", ...s.today.entries.map((f) => `  - ${f.id}: ${f.name}, ${fmt(f.amount, L)} ${f.unit}${f.kcal !== undefined ? `, ${fmt(f.kcal, L)} kcal` : ''}${f.protein !== undefined ? `, ${fmt(f.protein, L)} g protein` : ''}${f.estimated ? ' (estimate)' : ''}`));
+  // a log too thin to quote gives no older calorie figures either
+  const thin = s.findings.some((f) => f.id === 'low-food-log');
+  const eaten = (f: FoodEntry, old = false) => `  - ${f.id}: ${f.name}, ${fmt(f.amount, L)} ${f.unit}${f.kcal !== undefined && !(old && thin) ? `, ${fmt(f.kcal, L)} kcal` : ''}${f.protein !== undefined ? `, ${fmt(f.protein, L)} g protein` : ''}${f.meal ? `, ${f.meal}` : ''}${f.estimated ? ' (estimate)' : ''}`;
+  if (s.today.entries.length) out.push("- today's entries:", ...s.today.entries.map((f) => eaten(f)));
+  if (s.before) out.push('BEFORE TODAY, by id (only for a correction, or "the same as yesterday"):', ...(s.before.food.length ? ["- yesterday's food:", ...s.before.food.map((f) => eaten(f, true))] : []),
+    ...s.before.logs.map((x) => `  - ${x.id}: ${x.name ? `${x.name}, ` : ''}${x.amount === undefined ? 'length not said' : `${fmt(x.amount, L)} ${x.unit}`}, ${x.day}`));
+  if (s.usual) out.push('USUAL FOODS (what they log often, with their usual amount):', ...s.usual.map((u) => `- ${u.name}, ${fmt(u.amount, L)} ${u.unit}${u.kcal !== undefined && !thin ? `, ${fmt(u.kcal, L)} kcal` : ''}${u.meal ? `, mostly ${u.meal}` : ''}`));
   if (s.today.sessions.length) out.push(...s.today.sessions.map((x) => `- session: ${x.name} (${x.state})`));
   const withholdKcal = s.findings.some((f) => f.id === 'low-food-log');
   const food28Lines = s.food28.facts.map((f) => (withholdKcal && f.id === 'food28.kcalAvgLogged' ? `- ${f.id}: withheld (partial log, coverage unclear)` : line(f, L)));

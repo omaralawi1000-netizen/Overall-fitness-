@@ -306,6 +306,27 @@ export function fixScope(p: Proposal, last: Entry[], words: string, records: Any
   return read || (about && (just || ((when.explicit || chosen.day === today) && onlyOne(chosen, text, records)))) ? 'allow' : 'preview';
 }
 
+/** a share or a sum instead of an amount: "only half of it", "double that", "one less" */
+const RELATIVE = new RegExp(String.raw`(?<![\p{L}\p{N}])(?:half|halv\p{L}*|double|dobbelt\p{L}*|twice|triple|third|quarter|kvart|tredjedel|less|fewer|mindre|færre|more|mere|flere|another|extra|ekstra|rest|resten|left|all of|hele)${E}`, 'iu');
+/**
+ * The model says which entry he means and what it should be ("the eggs were 4", "I only ate half the oatmeal"). It runs at
+ * once when he told it, the amount can be traced to his words, and no other entry fits them as well.
+ */
+export function understoodFix(p: Proposal, last: Entry[], words: string, records: AnyRecord[], today: string): boolean {
+  const id = changes(p), chosen = records.find((r): r is Entry => r.id === id && !r.deleted && isEntry(r));
+  const text = statement(words);
+  if (!chosen || !told(text) || !isFix(p) || p.amount === undefined) return false;
+  const said = [...amounts(text), ...(chosen.kind === 'activity' ? [readSport(`did wrestling ${text}`)?.minutes ?? NaN] : chosen.kind === 'bodyweight' ? inKg(text) : [])];
+  const now = chosen.kind === 'food' ? chosen.portion.amount : chosen.kind === 'water' ? chosen.ml : 0;
+  // a plain amount is the new one; with "more" or "half" beside it, it can be what to add or the share
+  if (!among(said, p.amount) && !(RELATIVE.test(text) && (!MORE.test(text) || !said.length || among(said, Math.abs(p.amount - now)) || said.some((n) => n < 1)))) return false;
+  const when = logDate(text, today);
+  if (when.explicit && when.day !== chosen.day) return false;
+  const spoken = nameWords(text), named = (r: AnyRecord) => r.kind === 'food' && nameWords(r.name).every((w) => spoken.includes(w));
+  if (chosen.kind === 'food' && !mentions(chosen, text) && records.some((r) => !r.deleted && r.id !== id && r.day === chosen.day && named(r))) return false;
+  return last.some((r) => r.id === id) ? clear(chosen, last, text) || onlyOne(chosen, text, records) : onlyOne(chosen, text, records) || (!mentions(chosen, text) && !last.length && among(said, now));
+}
+
 /** "add 250 ml more, I had a second glass", "one more": more of what the last turn saved, the amount in his own words. */
 export const moreOf = (p: Proposal, last: Entry[], text: string): boolean => told(text) && MORE.test(text) &&
   (p.name === 'log_water' ? last.some((r) => r.kind === 'water' && clear(r, last, text)) && among(amounts(text), p.ml)

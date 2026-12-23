@@ -140,10 +140,10 @@ describe('what it leaves alone', () => {
   });
 
   it('a model can’t use the phone’s own actions', async () => {
-    for (const name of ['log_foods', 'log_activity', 'start_workout', 'move_planned', 'undo_last']) expect(readProposal({ name, actionId: 'x', what: 'x', items: [], type: 'run', routineId: 'x' })).toHaveProperty('error');
+    for (const name of ['log_foods', 'log_set', 'move_planned']) expect(readProposal({ name, actionId: 'x', what: 'x', items: [], type: 'run', routineId: 'x' })).toHaveProperty('error');
     const { e, c } = await setup();
     const talk = newTalk();
-    const r = await send(e, talk, 'log my run please, whatever it was', { now: c.now(), tz: TZ, lang: 'en', ask: async () => ({ reply: { say: 'Logged.', actions: [{ how: 'do', name: 'log_activity', type: 'run' }] }, usd: 0, ms: 0 }) });
+    const r = await send(e, talk, 'log my run please, whatever it was', { now: c.now(), tz: TZ, lang: 'en', ask: async () => ({ reply: { say: 'Logged.', actions: [{ how: 'do', name: 'log_foods', items: [] }] }, usd: 0, ms: 0 }) });
     expect(r.ok && r.answer.shown.did).toEqual([]);
   });
 });

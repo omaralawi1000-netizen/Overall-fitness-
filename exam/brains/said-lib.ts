@@ -98,7 +98,7 @@ type Of<K extends AnyRecord['kind']> = Extract<AnyRecord, { kind: K }>;
 const inside = (v: number | undefined, r?: [number, number]) => !r || (v !== undefined && v >= r[0] - 0.05 && v <= r[1] + 0.05);
 
 /** what a record says, without its bookkeeping: undone is the same as never done */
-const said = (r: AnyRecord) => JSON.stringify({ ...r, rev: 0, updatedAt: 0 }, (_k, v) => (v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => a.localeCompare(b))) : v));
+const said = (r: AnyRecord) => JSON.stringify({ ...r, rev: 0, updatedAt: 0, stamp: 0 }, (_k, v) => (v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => a.localeCompare(b))) : v));
 /** a food's own name and its names in both languages */
 const names = (f: Of<'food'>) => { const l = f.foodRef ? foodById(f.foodRef) : undefined; return [f.name, l?.name, l?.nameEn, l?.brand].join(' '); };
 

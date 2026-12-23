@@ -88,7 +88,7 @@ describe('code decides what happens', () => {
 
   it('a "do" that became an Apply button never says it already happened (Codex, PR #81)', async () => {
     const { f, turn } = await person({ waterMl: 2500 });
-    const s = await turn('I drank 500 ml of water', { say: "I've logged 500 ml.", actions: [{ how: 'do', name: 'log_water', ml: 500 }] });
+    const s = await turn('Should I drink 500 ml of water?', { say: "I've logged 500 ml.", actions: [{ how: 'do', name: 'log_water', ml: 500 }] });
     expect(f.e.allRecords().some((x) => x.kind === 'water')).toBe(false);
     expect(s.offers).toHaveLength(1);
     expect(s.text).toBe("I haven't changed anything yet. Tap the button below if you want it.");
@@ -242,16 +242,17 @@ describe('the reply schema: one exact shape per kind of action (4 Nov: shared op
     const { schemaSize, toJsonSchema } = await import('../../exam/providers');
     expect(schemaSize(toJsonSchema(REPLY_SCHEMA as never))).toEqual({ optional: 1, unions: 1 });
     // 12 variants were refused with both tools on 22 Dec, 10 were taken: more needs one real call with both tools first
-    expect(REPLY_SCHEMA.properties.actions.items.anyOf.length).toBeLessThanOrEqual(9);
+    expect(REPLY_SCHEMA.properties.actions.items.anyOf.length).toBeLessThanOrEqual(10);
   });
 
   it('every action requires the fields its reader needs', () => {
     const variants = REPLY_SCHEMA.properties.actions.items.anyOf as { properties: { name: { enum: string[] } } & Record<string, unknown>; required: string[] }[];
     const required = Object.fromEntries(variants.flatMap((v) => v.properties.name.enum.map((n) => [n, v.required.filter((k) => k !== 'how' && k !== 'name')])));
     expect(required).toEqual({
-      set_target: ['key', 'value'], remember: ['text', 'topic', 'from', 'replacesId'], forget: ['id'], log_water: ['amount'], log_weight: ['amount'],
+      set_target: ['key', 'value'], remember: ['text', 'topic', 'from', 'replacesId'], forget: ['id'], delete_entry: ['id'], start_workout: ['id'], undo_last: ['id'],
+      ...Object.fromEntries(['log_water', 'log_weight', 'log_activity', 'log_sleep', 'log_measure'].map((n) => [n, ['what', 'amount', 'day']])), log_sets: ['exercise', 'sets', 'reps', 'kg', 'day'],
       check_in: ['after', 'question', 'eventDay', 'memoryId'], close_check_in: ['id'],
-      move_session: ['from', 'to'], skip_sessions: ['from', 'to', 'routine'], log_food: ['food', 'amount', 'unit', 'kcal', 'protein', 'replacesId'], fix_food: ['id', 'amount'], fix_log: ['id', 'amount'],
+      move_session: ['from', 'to'], skip_sessions: ['from', 'to', 'routine'], log_food: ['food', 'amount', 'unit', 'kcal', 'protein', 'day', 'meal', 'replacesId'], fix_food: ['id', 'amount'], fix_log: ['id', 'amount'],
       shorten_workout: ['id', 'amount'],
     });
   });

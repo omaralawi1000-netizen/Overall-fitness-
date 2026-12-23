@@ -212,14 +212,12 @@ describe('anything longer goes to the model, which names the entry by its id', (
     await c.tell('no, 2 blinis and 1 toast', say('Done.', [{ how: 'do', name: 'fix_food', foodId: id, amount: 2 }, food('toast', 1, 'piece', 90)]));
     expect(c.foods()).toEqual(['2 piece blinis: 160', '1 piece toast: 90']);
   });
-  it('messages later, or logged by hand: the button shows first and does the right thing', async () => {
+  it('messages later, or logged by hand: he names the old amount, so it is that one and it is done at once', async () => {
     const c = await chat();
     await c.f.e.commit({ type: 'water.log', label: 'by hand', ops: [{ op: 'create', record: { id: 'w1', kind: 'water', day: '2026-11-02', ml: 500 } as NewRecord }, { op: 'create', record: { id: 'w2', kind: 'water', day: '2026-11-02', ml: 300 } as NewRecord }] });
     await c.tell('how is my week?', say('Fine.'));
     const r = await c.tell('the 500 ml was really 250 ml', say('Fixed.', [{ how: 'do', name: 'fix_log', entryId: 'w1', amount: 250 }]));
-    expect(c.ml()).toEqual([500, 300]);
-    expect(r?.offers.map((o) => o.label)).toEqual(['changed water 500 → 250 ml']);
-    await c.tell('yes', say('Done.', [{ how: 'do', name: 'fix_log', entryId: 'w1', amount: 250 }]));
+    expect(r?.did.map((o) => o.label)).toEqual(['changed water 500 → 250 ml']);
     expect(c.ml()).toEqual([250, 300]);
   });
   it('a model that logs again instead never counts it twice unseen', async () => {

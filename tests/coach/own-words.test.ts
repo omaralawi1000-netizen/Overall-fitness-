@@ -1,0 +1,116 @@
+/** "I've ate 5 rice cakes, it knows what I'm talking about" (Omar, 23 Dec): what he says he did is written down at once. */
+import { describe, expect, it } from 'vitest';
+import type { ModelReply } from '../../src/coach/coach';
+import { newTalk, send } from '../../src/coach/send';
+import { tells } from '../../src/coach/untrusted';
+import type { NewRecord } from '../../src/engine/plan';
+import { startSession } from '../../src/engine/workout';
+import { fresh, TZ } from '../engine/helpers';
+
+type Act = ModelReply['actions'][number];
+const day = '2026-11-02', yesterday = '2026-11-01';
+const eat = (food: string, amount: number, over: object = {}): Act => ({ how: 'do', name: 'log_food', food, amount, unit: 'g', kcal: 100, protein: 5, ...over });
+
+async function chat(records: NewRecord[] = []) {
+  const f = await fresh(), talk = newTalk();
+  if (records.length) await f.e.commit({ type: 'seed', label: 'seed', ops: records.map((record) => ({ op: 'create' as const, record })) });
+  const tell = async (text: string, ...actions: Act[]) => {
+    const r = await send(f.e, talk, text, { now: f.c.now(), tz: TZ, lang: 'en', ask: async () => ({ reply: { say: 'Okay.', actions }, usd: 0, ms: 0 }) });
+    if (!r.ok) throw Error(r.error);
+    return r.answer.shown;
+  };
+  return { ...f, tell };
+}
+const meal = (id: string, name: string, on: string, grams: number, kcal: number, slot = 'lunch', at?: number) => ({
+  id, kind: 'food', day: on, ...(at ? { at, tz: TZ } : {}), meal: slot, name, estimated: false, dataSource: 'user', portion: { amount: grams, unit: 'g' }, grams, nutrients: { kcal, protein: 10 },
+}) as unknown as NewRecord;
+
+describe('telling, asking and wondering', () => {
+  it.each([
+    'I ate 5 rice cakes', "3 eggs, is that enough?", 'What I had was a burger', 'please log my run', 'slept like 6 hours',
+  ])('%s tells something', (x) => expect(tells('log_food', x)).toBe(true));
+  it.each([
+    'Should I eat 5 rice cakes?', 'what if I had a burger', 'What happened to my lunch entry?', "don't log the burger", 'er 3 æg nok?',
+  ])('%s does not', (x) => expect(tells('log_food', x)).toBe(false));
+});
+
+describe('what he did is written down', () => {
+  it('a misheard word: the model names the food, and all three are logged without a question', async () => {
+    const { e, tell } = await chat();
+    const shown = await tell('I ate 500 grams of skewer with 200 grams of blueberries and 30 grams of cornflakes', eat('skyr', 500), eat('blueberries', 200), eat('cornflakes', 30));
+    expect(e.all('food').map((x) => [x.name.toLowerCase(), x.grams])).toEqual([['skyr', 500], ['blueberries', 200], ['cornflakes', 30]].map(([n, g]) => [expect.stringContaining(n as string), g]));
+    expect(shown.offers).toEqual([]);
+  });
+
+  it('a food he has logged himself keeps his own numbers, for the new amount', async () => {
+    const { e, tell } = await chat([meal('f1', 'My own bread', yesterday, 100, 300)]);
+    await tell('had 50 g of my own bread', eat('My own bread', 50, { kcal: 90 }));
+    expect(e.all('food').find((x) => x.day === day)!.nutrients.kcal).toBe(150);
+  });
+
+  it('the meal follows the day and meal he says, else his habit, else the clock', async () => {
+    const { e, c, tell } = await chat();
+    await tell("I had 100 g rice for last night's dinner", eat('rice', 100, { day: yesterday, meal: 'dinner' }));
+    expect(e.all('food')[0]).toMatchObject({ day: yesterday, meal: 'dinner' });
+    await tell('I had 100 g oats', eat('oats', 100));
+    const clock = e.all('food').find((x) => x.day === day)!.meal;
+    const other = clock === 'dinner' ? 'lunch' : 'dinner';
+    const b = await chat([1, 2, 3, 4, 5].map((n) => meal(`h${n}`, 'x', `2026-10-${31 - n}`, 100, 100, other, c.now() - (n + 2) * 86400e3)));
+    await b.tell('I had 100 g oats', eat('oats', 100));
+    expect(b.e.all('food').find((x) => x.day === day)!.meal).toBe(other);
+  });
+
+  it('sleep, a measurement and a sport, each with one Undo', async () => {
+    const { e, tell } = await chat();
+    const shown = await tell('slept 6 and a half hours, waist is 88 and I wrestled 90 minutes', { how: 'do', name: 'log_sleep', minutes: 390, day }, { how: 'do', name: 'log_measure', part: 'waist', cm: 88, day }, { how: 'do', name: 'log_activity', type: 'wrestling', minutes: 90, day } as Act);
+    expect(shown.did).toHaveLength(3);
+    expect(e.all('healthDay')[0]).toMatchObject({ day, sleepMin: 390 });
+    expect(e.all('activity')[0]).toMatchObject({ type: 'wrestling' });
+    for (const d of shown.did) await e.undo(d.actionId);
+    expect(e.all('activity')).toEqual([]);
+    expect(e.all('healthDay').some((x) => x.sleepMin)).toBe(false);
+  });
+
+  it('the watch keeps its night, and he is told so', async () => {
+    const f = await chat([{ id: 's1', kind: 'sleep', day, at: 1, tz: TZ, start: 0, end: 7 * 3600e3, source: 'watch' } as unknown as NewRecord]);
+    const shown = await f.tell('slept 6 hours', { how: 'do', name: 'log_sleep', minutes: 360, day });
+    expect(shown.did).toEqual([]);
+    expect(shown.text).toMatch(/watch/);
+  });
+
+  it('sets go into the open workout, else into a finished one for that day; undo leaves nothing', async () => {
+    const { e, c, tell } = await chat();
+    const shown = await tell('did 3 sets of 8 bench at 80', { how: 'do', name: 'log_sets', exercise: 'bench press', sets: 3, reps: 8, kg: 80, day });
+    expect(e.all('set').map((s) => [s.done?.kg, s.done?.reps])).toEqual([[80, 8], [80, 8], [80, 8]]);
+    expect(e.all('session')[0].state).toBe('finished');
+    await e.undo(shown.did[0].actionId);
+    expect([e.all('session'), e.all('set')]).toEqual([[], []]);
+    const open = startSession({ id: 's', now: c.now(), day, name: 'Push', slots: [{ exerciseId: 'bench-press', restSec: 90, sets: [1, 2].map(() => ({ planned: { kg: 80, reps: 8 } })) }] });
+    await e.commit({ type: 'start', label: 'Start', ops: open.ops });
+    await tell('three sets of 8 with 80 on the bench', { how: 'do', name: 'log_sets', exercise: 'bench press', sets: 3, reps: 8, kg: 80, day });
+    expect(e.all('session')).toHaveLength(1);
+    expect(e.all('set').filter((s) => s.done)).toHaveLength(3);
+  });
+
+  it('a wish or a what-if writes nothing', async () => {
+    const { e, tell } = await chat();
+    for (const text of ['Should I have 3 rice cakes?', 'What if I had 3 rice cakes', "I had 3 rice cakes but don't log it"]) await tell(text, eat('rice cakes', 3, { unit: 'piece' }));
+    expect(e.all('food')).toEqual([]);
+  });
+
+  it('"only half of it" halves the entry; an amount he never said does not', async () => {
+    const { e, tell } = await chat([meal('oat', 'oats', day, 200, 700)]);
+    await tell('I only ate half of the oats', { how: 'do', name: 'fix_food', foodId: 'oat', amount: 100 });
+    expect(e.get<'food'>('oat')).toMatchObject({ grams: 100, nutrients: { kcal: 350 } });
+    await tell('the oats were 150 g', { how: 'do', name: 'fix_food', foodId: 'oat', amount: 180 });
+    expect(e.get<'food'>('oat')!.grams).toBe(100);
+  });
+
+  it('"delete that" takes the entry away and undo brings it back', async () => {
+    const { e, tell } = await chat([meal('oat', 'oats', day, 200, 700)]);
+    const shown = await tell('delete the oats', { how: 'do', name: 'delete_entry', entryId: 'oat' });
+    expect(e.all('food')).toEqual([]);
+    await e.undo(shown.did[0].actionId);
+    expect(e.all('food')).toHaveLength(1);
+  });
+});

@@ -128,6 +128,12 @@ export const COMMANDS: readonly CommandSpec[] = [
   { name: 'log.fix', owner: 'engine', undo: 'engine', from: ENGINE, coach: 'fix_log', says: 'Correct the amount of a water log or a weigh-in.', params: { entryId: id, amount: n(1, 6000) } },
   { name: 'set.log', owner: 'engine', undo: 'engine', from: ['coach', 'voice'], coach: 'log_set', says: 'Log or correct a set by words, outside a workout the core is running.',
     params: { sessionId: id, setId: id, setRev: n(0, 1e9, true), reps: LIMITS.reps, kg: opt(LIMITS.kg), correct: opt({ t: 'bool' }) } },
+  { name: 'sets.log', owner: 'engine', undo: 'engine', from: ['coach', 'voice'], coach: 'log_sets', says: 'Log sets he says he did: into the workout that is open, else into that day\'s.',
+    params: { exercise: { t: 'text', max: 80 }, sets: n(1, 20, true), reps: LIMITS.reps, kg: LIMITS.kg, day } },
+  { name: 'sleep.log', owner: 'engine', undo: 'engine', from: ['coach', 'voice'], coach: 'log_sleep', says: 'Log how long he says he slept, for a night the watch doesn\'t have.', params: { minutes: n(20, 1080), day } },
+  { name: 'measurement.log', owner: 'engine', undo: 'engine', from: ENGINE, coach: 'log_measure', says: 'Log a body measurement.',
+    params: { part: { t: 'one', of: ['waist', 'chest', 'hips', 'arm', 'thigh', 'neck'] }, cm: n(10, 300), day } },
+  { name: 'entry.delete', owner: 'engine', undo: 'engine', from: ENGINE, coach: 'delete_entry', says: 'Delete one food, water, weigh-in, measurement or practice.', params: { entryId: id } },
   { name: 'set.undo_log', owner: 'engine', undo: 'none', from: ['coach', 'voice'], coach: 'undo_set_log', says: 'Undo a set the Coach just logged by words.',
     params: { setId: id, setRev: n(0, 1e9, true), actionId: id } },
 ];

@@ -199,11 +199,11 @@ describe('the send path: route → brain → checks → actions', () => {
     expect(r.ok && r.answer.shown.text).toBe("Nice night.\n\nRoughly how much pizza did you have? A guess is fine, then I'll log it.");
   });
 
-  it('two foods, one with an amount: that one is logged and the other is asked about (Codex, PR #147)', async () => {
+  it('two foods, one with an amount: both are logged, the other as an estimate (23 Dec)', async () => {
     const f = await person();
     const r = await send(f.e, newTalk(), 'had 2 eggs and pizza', { ask: scripted([say('Logged both.', [{ how: 'do', name: 'log_food', food: 'eggs', amount: 2, unit: 'piece', kcal: 150, protein: 12 }, { how: 'do', name: 'log_food', food: 'pizza', amount: 3, unit: 'piece', kcal: 810, protein: 36 }])]).ask, now: f.c.now(), tz: TZ, lang: 'en' });
-    expect(f.e.all('food').map((x) => (x as unknown as { name: string }).name)).toEqual(['eggs']);
-    expect(r.ok && r.answer.shown.text).toMatch(/Roughly how much pizza/);
+    expect(f.e.all('food').map((x) => (x as unknown as { name: string }).name)).toEqual(['eggs', 'pizza']);
+    expect(r.ok && r.answer.shown.text).not.toMatch(/Roughly how much/);
   });
 
   it('a yes to an Apply button that already showed the amount logs it, no question (Codex, PR #147)', async () => {
@@ -241,13 +241,12 @@ describe('the send path: route → brain → checks → actions', () => {
     expect(b.ok && b.answer.shown.text).not.toMatch(/everything you eat|can't remove/);
   });
 
-  it('two slips in a row show the plain fallback and run no action', async () => {
+  it('two slips in a row show the plain fallback; what he told it to log is still logged', async () => {
     const f = await person();
     const bad = say('Your lifts are fine. Keep going.', [{ how: 'do', name: 'log_water', ml: 500 }]);
     const r = await send(f.e, newTalk(), 'my knee hurts after squats, log 500 ml water', { ask: scripted([bad, bad]).ask, now: f.c.now(), tz: TZ, lang: 'en' });
     expect(r.ok && r.answer.fellBack).toBe(true);
-    expect(r.ok && r.answer.shown.did).toEqual([]);
-    expect(f.e.all('water')).toHaveLength(0);
+    expect(f.e.all('water').map((x) => x.ml)).toEqual([500]);
   });
 
   it('outside text (a web lookup) is fenced as data, and a change it asks for is never made (MODELS-AND-SEARCH.md §4)', async () => {

@@ -1,0 +1,137 @@
+/**
+ * What the Coach may write down from the person's own words, beside food, water and weight: sets, sleep, a body
+ * measurement, a practice, and taking an entry away. The model says what it understood; the code here finds the exercise,
+ * the sport and the workout it belongs to. Every one is a single change with an Undo (docs/coach/IN-APP.md "In his own words").
+ */
+import { CATALOG, type CatalogExercise } from '../engine/data/exercises';
+import { fmtNum } from '../engine/units';
+import { BODY_PARTS, logMeasurements, removeEntry, type BodyPart, type LogCtx } from '../engine/log';
+import { addExerciseTo, addSetTo, logWorkout } from '../engine/logWorkout';
+import type { Activity, ActivityType, AnyRecord, CustomExercise, FoodLog, HealthDay, Routine, Session, Sleep } from '../engine/model';
+import { matchExercises, SURE } from '../engine/parse/workout';
+import { readSport } from '../engine/parse/sport';
+import type { NewRecord, Op } from '../engine/plan';
+import { exerciseInfo, exerciseName } from '../engine/training';
+import { newId } from '../engine/util';
+import { dayPlan } from '../engine/week';
+import { sessionDay, setsOf } from '../engine/workout';
+import { currentWorkouts } from './short-workout';
+
+export type OwnLog =
+  /** sets he did: into the workout that is open, else into that day's workout */
+  | { name: 'log_sets'; exercise: string; sets: number; reps: number; kg: number; day: string }
+  | { name: 'log_sleep'; minutes: number; day: string }
+  | { name: 'log_measure'; part: BodyPart; cm: number; day: string }
+  /** one entry of the log, by the id on the fact sheet */
+  | { name: 'delete_entry'; entryId: string };
+const NAMES: readonly string[] = ['log_sets', 'log_sleep', 'log_measure', 'delete_entry'] satisfies OwnLog['name'][];
+export const isOwnLog = (p: { name: string }): p is OwnLog => NAMES.includes(p.name);
+
+const PARTS: [BodyPart, RegExp][] = [
+  ['waist', /waist|belly|stomach|talje|mave|livvidde/iu], ['chest', /chest|bryst/iu], ['hips', /hips?|hofte/iu],
+  ['arm', /arm|biceps/iu], ['thigh', /thigh|lår/iu], ['neck', /neck|hals/iu],
+];
+export const bodyPart = (what: string): BodyPart | undefined => PARTS.find(([, re]) => re.test(what))?.[0];
+
+/** The sport as the log knows it: a type of its own, else by the name he gave it. */
+export function sportOf(what: string, lang: 'en' | 'da'): { type: ActivityType; title?: string } {
+  const read = readSport(`did ${what} for 10 minutes`, lang);
+  if (read) return { type: read.type, ...(read.name ? { title: read.name } : {}) };
+  const title = what.trim().slice(0, 40);
+  return { type: 'other', title: title[0].toUpperCase() + title.slice(1) };
+}
+
+type Made = { label: string; ops: Op[] } | { why: string };
+
+/** The exercise he means: one in the workout that is open or in his routines first, then any the app knows. */
+function exerciseFor(records: AnyRecord[], said: string, open: Session | undefined): string | undefined {
+  const own = records.filter((r): r is CustomExercise => r.kind === 'exercise' && !r.deleted);
+  const pool: CatalogExercise[] = [...CATALOG, ...(own as unknown as CatalogExercise[])];
+  const within = (ids: Set<string>) => matchExercises(said, pool.filter((x) => ids.has(x.id)))[0];
+  const here = open && within(new Set(setsOf(records, open.id).map((g) => g.slot.exerciseId)));
+  if (here && here.score >= 0.4) return here.exercise.id;
+  const his = within(new Set(records.flatMap((r) => (r.deleted ? [] : r.kind === 'routine' ? (r as Routine).items.map((i) => i.exerciseId) : r.kind === 'slot' ? [r.exerciseId] : []))));
+  if (his && his.score >= SURE) return his.exercise.id;
+  const any = matchExercises(said, pool)[0];
+  return any && any.score >= SURE ? any.exercise.id : his && his.score >= 0.4 ? his.exercise.id : undefined;
+}
+
+/** The exercise he is on in the open workout: the one with the last ticked set while it has sets left, else the first with any left. */
+export function currentSlot(records: AnyRecord[], sessionId: string) {
+  const groups = setsOf(records, sessionId).map((g) => ({ ...g, left: g.sets.filter((s) => !s.done && !s.skipped && !s.trimmed) }));
+  const last = groups.reduce<(typeof groups)[number] | undefined>((a, g) => (Math.max(0, ...g.sets.map((s) => s.done?.at ?? 0)) > Math.max(0, ...(a?.sets.map((s) => s.done?.at ?? 0) ?? [0])) ? g : a), undefined);
+  return last?.left.length ? last : groups.find((g) => g.left.length) ?? last;
+}
+
+function sets(c: LogCtx, p: Extract<OwnLog, { name: 'log_sets' }>, today: string, dayStart: number): Made {
+  const lang = c.lang ?? 'en', da = lang === 'da';
+  const open = p.day === today ? currentWorkouts(c.records, c.now).find((s) => s.state === 'active' || s.state === 'paused') : undefined;
+  const id = p.exercise.trim() ? exerciseFor(c.records, p.exercise, open) : open && currentSlot(c.records, open.id)?.slot.exerciseId;
+  if (!id) return { why: 'no such exercise' };
+  const info = exerciseInfo(id, c.records);
+  const one = { ...(p.kg > 0 ? { kg: p.kg, unit: 'kg' as const } : {}), reps: p.reps };
+  const label = `${exerciseName(info, lang)}, ${p.sets > 1 ? `${p.sets} ${da ? 'sæt' : 'sets'} · ` : ''}${p.kg > 0 ? `${fmtNum(p.kg, lang, 2)} kg × ` : ''}${p.reps}${p.kg > 0 ? '' : ' reps'}`;
+  if (open) {
+    const group = setsOf(c.records, open.id).filter((g) => g.slot.exerciseId === id).sort((a, b) => Number(b.sets.some((s) => !s.done)) - Number(a.sets.some((s) => !s.done)))[0];
+    const done = { ...(p.kg > 0 ? { kg: p.kg } : {}), reps: p.reps, at: c.now };
+    const left = group?.sets.filter((s) => !s.done && !s.skipped && !s.trimmed && s.type !== 'warmup').slice(0, p.sets) ?? [];
+    const base = { at: c.now, tz: c.tz, day: sessionDay(open, dayStart), sessionId: open.id };
+    const slotId = group?.slot.id ?? `x${newId()}`;
+    const ops: Op[] = left.map((s): Op => ({ op: 'update', id: s.id, ifRev: s.rev, set: { done } }));
+    if (!group) ops.push({ op: 'create', record: { ...base, id: slotId, kind: 'slot', exerciseId: id, order: setsOf(c.records, open.id).length } as NewRecord });
+    const order = Math.max(-1, ...(group?.sets.map((s) => s.order) ?? [])) + 1;
+    for (let i = left.length; i < p.sets; i++) ops.push({ op: 'create', record: { ...base, id: `t${newId()}`, kind: 'set', slotId, order: order + i, type: 'working', done } as NewRecord });
+    return { label, ops: [...ops, { op: 'update', id: open.id, ifRev: open.rev, set: {} }] };
+  }
+  const rows = Array.from({ length: p.sets }, () => one);
+  const session = c.records.filter((r): r is Session => r.kind === 'session' && !r.deleted && r.state === 'finished' && sessionDay(r, dayStart) === p.day).sort((a, b) => b.at - a.at)[0];
+  const slot = session && setsOf(c.records, session.id).find((g) => g.slot.exerciseId === id)?.slot;
+  if (session && slot) {
+    // "80 for 8, then 85 for 6": the same exercise carries on instead of standing there twice
+    const ops: Op[] = [];
+    let records = c.records;
+    for (const row of rows) {
+      const made = addSetTo({ ...c, records }, slot.id, row);
+      if (!made.ok) return { why: `the set could not be placed (${made.why})` };
+      ops.push(...made.action.ops!);
+      records = [...records, ...made.action.ops!.flatMap((x) => (x.op === 'create' ? [{ rev: 1, createdAt: c.now, updatedAt: c.now, ...x.record } as unknown as AnyRecord] : []))];
+    }
+    return { label: label + dayPart(p.day, today, da), ops };
+  }
+  const plan = dayPlan(c.records, p.day, today).items.find((i) => i.key === 'main')?.routine;
+  const routine = plan?.items.some((i) => i.exerciseId === id) ? plan : c.records.find((r): r is Routine => r.kind === 'routine' && !r.deleted && !r.oneOff && r.items.some((i) => i.exerciseId === id));
+  const made = session ? addExerciseTo(c, session.id, { exerciseId: id, sets: rows })
+    : logWorkout(c, { ...(routine ? { routineId: routine.id } : {}), ...(p.day === today ? {} : { when: { day: p.day } }), exercises: [{ exerciseId: id, sets: rows }] });
+  return made.ok ? { label: label + dayPart(p.day, today, da), ops: made.action.ops! } : { why: `the sets could not be placed (${made.why})` };
+}
+
+const dayPart = (day: string, today: string, da: boolean) => (day === today ? '' : ` · ${new Date(`${day}T12:00:00Z`).toLocaleDateString(da ? 'da-DK' : 'en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' })}`);
+const hours = (min: number, da: boolean) => `${Math.floor(min / 60)} ${da ? 't' : 'h'}${min % 60 ? ` ${min % 60} min` : ''}`;
+
+export function checkOwnLog(p: OwnLog, c: LogCtx, today: string, dayStart: number): Made {
+  const da = c.lang === 'da';
+  if ('day' in p && p.day > today) return { why: 'the log date is unclear' };
+  switch (p.name) {
+    case 'log_sets': return sets(c, p, today, dayStart);
+    case 'log_measure': {
+      const made = logMeasurements(c, { values: { [p.part]: p.cm }, unit: 'cm', ...(p.day === today ? {} : { when: { day: p.day } }) });
+      return made.ok ? { label: `${(da ? 'loggede ' : 'logged ') + BODY_PARTS[p.part][da ? 'da' : 'en'].toLowerCase()} ${fmtNum(p.cm, c.lang ?? 'en', 1)} cm${dayPart(p.day, today, da)}`, ops: made.action.ops! } : { why: `the measurement could not be saved (${made.why})` };
+    }
+    case 'log_sleep': {
+      // the watch knows better than a guess about the night, so its night stays
+      if (c.records.some((r): r is Sleep => r.kind === 'sleep' && !r.deleted && r.day === p.day)) return { why: 'the watch has that night' };
+      const label = `${da ? 'loggede søvn' : 'logged sleep'} ${hours(p.minutes, da)}${dayPart(p.day, today, da)}`;
+      const had = c.records.find((r): r is HealthDay => r.kind === 'healthDay' && !r.deleted && r.day === p.day);
+      return { label, ops: [had ? { op: 'update', id: had.id, ifRev: had.rev, set: { sleepMin: p.minutes } }
+        : { op: 'create', record: { id: `hd${newId()}`, kind: 'healthDay', day: p.day, at: c.now, tz: c.tz, sleepMin: p.minutes } as NewRecord }] };
+    }
+    case 'delete_entry': {
+      const r = c.records.find((x) => x.id === p.entryId && !x.deleted);
+      if (r?.kind === 'food') return { label: `${da ? 'slettede' : 'deleted'} ${(r as FoodLog).name}`, ops: [{ op: 'delete', id: r.id, ifRev: r.rev }] };
+      const made = removeEntry(c, p.entryId);
+      if (!made.ok) return { why: 'no such entry' };
+      const what = r?.kind === 'activity' ? (r as Activity).name ?? (r as Activity).type : undefined;
+      return { label: what ? `${da ? 'slettede' : 'deleted'} ${what}` : made.action.label[0].toLowerCase() + made.action.label.slice(1), ops: made.action.ops! };
+    }
+  }
+}
