@@ -31,6 +31,8 @@ the `touch/` page keeps the old ones, he said it needn't change.
 11. **What lands is felt by what is near it.** The seat dips, its neighbour gets a nudge just after, what stands on it hops one by
     one. Only for a throw and for a big moment like Log set, never for plus and minus. His words: "it's supposed to bounce a little.
     It doesn't feel alive."
+12. **The last moving frame is the resting screen.** Nothing is swapped, sharpened, shadowed or cropped at the end. His words on
+    Food, 23 Dec: "your biggest problem right now is that when it settles, it has a different screen". How: section 7, settling.
 
 ## 2. The springs
 Response = how quick it feels, in seconds. Damping 1 = no overshoot. Mass is always 1.
@@ -72,6 +74,10 @@ Response = how quick it feels, in seconds. Damping 1 = no overshoot. Mass is alw
   strength; fading them left an empty page for 0.1 s.
 - What both have (number, picture, bars, line) travels across. Other old text is gone by 25 %. New text comes between
   35 % and 80 %, so the card is never empty: something he knows is always on its way.
+- **Words and pictures never cross.** If a picture's path runs over text, the picture starts sideways a little later, and the text
+  shows only where the picture isn't: tie its opacity to the free space between them, 0 at 2 px and full at 26 px.
+- **A panel is never empty on the way.** Something from the new page is there from about 25 %, and on the way back until 30 % is left.
+- **A list moves as one.** Every block goes the same distance; only the fades may be staggered, or the rows run over each other.
 - New text hangs from the thing that travels and moves with it. If it stands still and waits, the number runs over it.
 - Going back, measure where the tile is **now**. The list may have scrolled or changed. If the tile is gone, shrink a
   little and fade.
@@ -83,6 +89,16 @@ To 0.56 a drop rises out of the button and a neck holds them together, thinner a
 get a small jolt (.42 / .42, a few px) and one buzz of 5. From 0.5 the drop opens to all sides at once. The rows come from
 the button's side, one by one, from 0.66. The glass is clear while it moves and frosts as it lands. Closed with a tap, back is the same film
 backwards. Thrown down, it gets narrow and falls into the button as one piece, and the button takes the bounce. Only for a round button that opens a short menu; never for a page.
+
+**A small tool out of its icon (camera, barcode, voice, profile, calendar).** From Food's page, not judged by Omar yet; sizes and places
+are in `aven2/shared-glass-2026-12-23/README.md`. It starts as the icon's own 48 px circle, all four edges and the corners on one
+value. `open`, `close`, and `thrown` when swiped away. The icon's sign fades to an X in the same spot, a picture is there from the first
+frame, words fade in from 12 to 62 %. The page behind stands still under a light shade. A result changes the pop-up's height; it never closes and
+opens again, and a photo turns into the result inside it instead of shrinking away on an empty panel. Logging from it is one move: the pop-up
+becomes the logged tile (proposal, not built).
+
+**A page that rests on a panel (Food):** scrolling up takes the panel all the way to the top, its corners going from 30 to 0 on the
+same value as the scroll. It never stops half way with the content cut off under it (his question, 23 Dec).
 
 **Sheet:** comes from the bottom, or out of the button that opened it. It follows a finger down 1:1 from anywhere that
 isn't scrolling. A list longer than its sheet scrolls first and then takes the sheet along in the same pull. From then on the list's
@@ -215,6 +231,15 @@ keeps its own code and only takes the numbers.
 - A label that changes twice quickly must end on the last word: remember what it should say, not only what it says now.
 - A spring may switch something off only when it has really stopped, or the last frame jumps.
 
+**Settling (rule 12).** Seen by filming Food frame by frame: every page stood still and then hopped once, 0.65 to 0.75 s in.
+- Text between two pixels is soft and snaps sharp when the move stops. From about 98.5 % set text to whole device pixels, counted from
+  where it really lies: `round((base + x) * dpr) / dpr - base`, and scale 1 once within 0.012. Never round a picture, it would step.
+- Stop a 0 to 1 spring at 0.0002 from its goal, not 0.0007. Let the edges arrive a hair early (value × 1.004), or a thin line of the page behind stays.
+- Going home, the tile's own words, thin lines and shadow ride along and take over between 42 and 10 %. A bigger, bolder copy that is swapped
+  at the end is what looks like "a different screen". A shadow is mixed from one to the other, never switched on.
+- Proof: compare each frame with the one before. The last ones must fade out evenly, with no late peak. On our copy of Food the peak went from
+  1.2 to 0.4 on opening. Not checked on a phone.
+
 **The app (React Native, Reanimated)**
 - `withSpring(to, { mass: 1, stiffness, damping, velocity })`. **Always give mass 1.** In version 4 the built-in mass is 4 and makes every
   number in section 2 wrong. In the repo: `appleSpring(response, 1 − damping)`.
@@ -240,7 +265,8 @@ Do this at 412 × 892 and 360 × 708. A no is a fault to fix before he sees it.
 
 1. Press and hold every button: does it answer at once? Slide off: is it cancelled?
 2. Slow the page down ten times and open everything. Does the thing you touched become the new thing? Any cut, double
-   picture, empty card, squeezed text or picture, text running over text, flash or jump in the first or last frame?
+   picture, empty card, squeezed text or picture, text over text or over a picture, flash or jump in the first or last frame?
+   Lay the last moving frame on the resting screen: same picture, by day and at night, opening and closing?
 3. Close it. Does it land exactly on the spot it came from, also after the list was scrolled or changed?
 4. Tap close, back or drag at 100 ms into an opening. Does it turn from where it is, without a jump or a wait?
 5. Drag slowly, stop, let go: does it go to the nearer end? Flick: does it carry on at your speed, and land with a small bounce?
