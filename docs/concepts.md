@@ -1,5 +1,17 @@
 # Concepts (Checkpoint 2, step 8)
 
+## Set I: one look for all five screens (23 Dec 2026)
+
+Omar's ask, 23 Dec: ask Antigravity and Codex "what they think could look very good? Show them all the examples you showed me. It also has to be user-friendly, but also look very good." Each worked alone at extra high on Home (with the widgets after a swipe up), Train in clear glass, Food (tiles, list, mix), the floating Health and the workout from eye level. **Proposals only: nothing here is approved by Omar.** Full answers: `look-ideas-codex.txt` and `look-ideas-antigravity.txt` in the shared folder.
+
+- **Both, without seeing each other, one place for the whole app:** Home's lake is what you see through the gym window, the workout moves closer inside that same gym, Food and Health look out on the same lake, with the same sun and moon everywhere. Normal tabs, no new gestures.
+- **Both, Train:** one floating glass card with a single-column list instead of seven white buttons, the floor visible around it. Weak point: only three (Codex) or four (Antigravity) of the seven exercises show at first.
+- **Both, Workout is the weakest screen:** flat thin numbers as on Home instead of 3D, controls in the same spot for a barbell, a machine and a dead hang.
+- **Both, Food:** one card for the next meal, with the meal's name on it to change it, Skip, and "Something else" beside Log. Never an empty meal box. A logged meal moves up into "Eaten today" while the big number counts down. After midnight the day is always shown and can be changed.
+- **Both, Health with the new glass:** not ready for every screen (beauty, clarity, belongs with Home: Codex 7, 7, 8; Antigravity 5, 4, 5). The Add bar on top of the tab bar cuts through the cards, so Add goes to the top right. The small graph lines are too faint.
+- **They disagree on:** glass without any tint, blur 24 to 38 (Codex), or white at 54 percent by day and dark neutral at 48 at night, blur 36 (Antigravity); large real food photos (Codex) or text rows with only your own photos (Antigravity); two snacks as one stack (Codex) or a row each with its time (Antigravity); after midnight ask every time (Codex) or guess last night (Antigravity); the PUSH letters stay (Codex) or become flat (Antigravity); sleep and add panels as glass (Codex) or nearly solid (Antigravity).
+- **Don't follow blindly:** on edges both contradict themselves, Home's light edge copied to Health in one answer and no edges anywhere in the other. Omar loves Home as it is. The glass values are suggestions, not measured on a phone.
+
 ## Set H: the pages behind the Health widgets (22 Dec 2026)
 
 Omar's ask, 22 Dec 21:06: keep the wallpaper on those pages or not ("a lot of wasted space", but "really, it looks good"), swipe up for more, and what Health still needs. Codex and Antigravity each worked alone at extra high on the first pages, then both attacked the five new ones with each other's and Claude's points beside them, names hidden. **Proposals only: nothing here is approved by Omar.** What was drawn and chosen: the branch of "Design the health section".
