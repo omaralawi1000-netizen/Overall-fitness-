@@ -75,7 +75,7 @@ Asked whether design threads should keep using it, Omar said: "No, delete that."
 
 ## Entries
 
-### 23 Dec 2026, 14:57: picture 6 moves, with the workout as a strip on the other screens (a page to touch): waiting for his answer
+### 23 Dec 2026, 14:54: picture 6 moves, with the workout as a strip on the other screens (a page to touch): waiting for his answer
 **His words before it: "I want to see the newest move. And also a little more polished." (14:06) "By the way, the workout pop-up needs some very, very nice animations, like something exceptional. When I have a workout running, you get what I mean?" (14:11) "I don't know how it's going to look or something like that. You decide that. Maybe it could be a small bar, or maybe it's just stay the same. I want it to look very, very, very good. And also have the fucking amazing animations." (14:12)**
 - Page: https://claude.ai/artifact/2EqY3pWsaBgZYmQJXvG25V. Files and traps: `aven2/workout-moving-2026-12-23/`.
 - What moves: he logs, the numbers sink into the wood and the rest time rises there. The rest time sinks as it runs out. At 0:00 a wave of light crosses the floor and the next set rises. The next exercise is the next lane.
