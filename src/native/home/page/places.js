@@ -249,8 +249,10 @@ async function getPic(url, raw) {
   } catch (e) { return { img: from.decode ? from : await el(), low: null }; }
 }
 function loadTex(url, raw) {
-  return getPic(url, raw).then(({ img, low }) => new Promise(res => { UP.q.push({ img, low, raw, res, y: 0, t: null }); if (!UP.live || fixed || document.hidden) setTimeout(() => upStep(1e9), 0); }));
+  return getPic(url, raw).then(({ img, low }) => new Promise(res => { UP.q.push({ img, low, raw, res, y: 0, t: null }); if (!UP.live || fixed || document.hidden) putUp(); }));
 }
+// (not while the app moves a screen of its own: a whole picture at once is felt there)
+function putUp() { const wait = Math.max(0, (HOME.busyTill || 0) - performance.now()); setTimeout(() => { if ((HOME.busyTill || 0) > performance.now()) putUp(); else upStep(1e9); }, wait); }
 function upStep(room) {   // room: how many bytes this frame may carry
   while (UP.q.length && room > 0) {
     const j = UP.q[0], w = j.img.width, h = j.img.height, mip = j.raw !== 'nearest' && j.raw !== 'linear', T2 = gl.TEXTURE_2D;

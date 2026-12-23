@@ -75,7 +75,8 @@ Every home before it (3 Dec's three guesses, 6 Dec's widgets, 9 Dec's story of D
   (`frost`, `wait` in `home.js`), and a tap counts from the first second; swipes wait for the place. It takes over after three quick
   pictures in a row, so its first slow ones are never seen, and then the number rises. Without the stills (an older set) it
   opens on the plain photo as before. **When a place's look changes, make its stills again:** `tools/native-app/home-stills.cjs`.
-  `Home.tsx` gives up on the page only after 25 s. How long it takes on a phone is not known yet.
+  Left for another tab before it is ready, it puts no picture on the chip for 0.7 s, so the app's own movement has the phone to
+  itself, and then goes on behind it (`putUp`). `Home.tsx` gives up on the page only after 25 s. How long it takes on a phone is not known yet.
 - **A movement ends on the picture that stays.** A spring without bounce aims a hair past its end and stops when it gets there,
   so the last pixel doesn't creep for half a second, and what it leaves stands on whole pixels of the phone (`HAIR`, `pixel`).
 

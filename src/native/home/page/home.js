@@ -1035,8 +1035,9 @@ const HOME = (() => {
   }
   // out of sight: another screen of the app over it (the app says so), or the whole app away. The clock stands still, nothing is drawn, and it opens calm
   const why = { app: false, page: document.hidden }; let left = 0;
+  const makeRoom = ms => { HOME_.busyTill = performance.now() + ms; };   // the app moves a screen now: a place that is still being fetched waits that long
   function away(k, on) {
-    why[k] = on; const c = why.app || why.page; if (c === covered) return; covered = c;
+    if (k === 'app') makeRoom(700); why[k] = on; const c = why.app || why.page; if (c === covered) return; covered = c;
     if (c) {
       if (P) { P = null; dragging = false; stop(holdT); for (const s of press) s.at(0); touch.at(0); numP.at(0); }
       if (wid.v || W3.page >= 0) { if (W3.page >= 0) hide.at(0); wReset(); } if (st.past >= 0) { shutPast(); pull.at(0); } if (hop || target !== nowI) standAtNow();
@@ -1051,7 +1052,7 @@ const HOME = (() => {
     day: d => take(typeof d === 'string' ? JSON.parse(d) : d),
     insets(e) { if (e.top === edges.top && e.bottom === edges.bottom) return; edges.top = e.top; edges.bottom = e.bottom; layout(); },
     pause: on => away('app', on),
-    hold(ms) { heldTill = performance.now() + ms; halt(true); once = true; HOME_.wake(); },   // one picture, then still: the app is moving a screen away and needs the phone for that
+    hold(ms) { makeRoom(Math.min(ms, 700)); heldTill = performance.now() + ms; halt(true); once = true; HOME_.wake(); },   // one picture, then still: the app is moving a screen away and needs the phone for that
     back, home: () => openTab(0),
   };
 
