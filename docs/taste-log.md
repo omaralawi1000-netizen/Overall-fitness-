@@ -76,6 +76,7 @@ On the buttons: "when I go in the train section and I click on the buttons, it d
 14:34, on the navigation bar: "And why is there no blur at the navigation bar? Looks needs to look much better than that."
 Built by Claude: one page with the four screens drawn from one set of parts (https://claude.ai/artifact/EcNmyd3xca6sK7YaN14wsV), and the plan in `docs/BUTTONS.md`. No strip at the top, round glass buttons, blur only under the navigation bar, cards seen softly through both bars, every button opens out of what was touched.
 Reading: a tint that hides what is behind the bar reads to him as "no blur". The place and the cards must be seen moving softly behind the glass.
+Changed 15:03: Health's big number stands in the middle, as he asked at 05:59 ("Why is it like not in the middle? Maybe behind, a little behind the trees."), and swiped up the piece of glass keeps the words (14:34: "when I swipe up, would I want still to see the message, or is that still useful?").
 Verdict: none yet.
 
 ### 2 Dec 2026: what was wrong, and the next direction (question pop-up)

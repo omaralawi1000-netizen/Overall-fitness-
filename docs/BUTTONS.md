@@ -31,7 +31,7 @@ With less motion switched on in Android, everything fades in 0.2 s instead.
 | Train to Food ✓ | "Start push" splits into the three round icons. |
 | Food to Health ✓ | The bar with Add food sinks into the navigation bar. |
 | Home to any other tab ✓ | The second round button comes out of the You button. |
-| Scrolling down ✓ | The title and the big number become one small piece of glass, top left. |
+| Scrolling down ✓ | The title and the big number become one small piece of glass, top left, and it keeps the words: "Health 7 h 40 asleep", "Health asleep by 23:00", "Today 1947 left", "Train Push". A bare 23:00 says nothing. Home keeps its sentence and its big number. |
 | Opening a page ✓ | The card is the page. Its name and picture travel, the You button turns into X. |
 | Opening something small ✓ | It grows out of the icon, and the icon turns into X where it is. |
 | Logging a meal ✓ | The bowl flies up to the others, the card makes room, the number runs down and the bars run up. |
@@ -116,7 +116,8 @@ With less motion switched on in Android, everything fades in 0.2 s instead.
 ## The shared parts (for whoever builds a screen)
 
 - **Top.** Nothing behind it. Round buttons 48, 36 from the top, 14 from the right, 8 apart, each with its own blur. Title 28/600 at 24 from the left. Content dissolves between 98 and 48 px from the top with a mask on the list, never with blur.
-- **Title piece.** 48 high at 14 from the left, title 17/600 plus the number at 26 px.
+- **Title piece.** 48 high at 14 from the left. One line in ordinary digits: title 17/600, number 17/600, words 15/500. The tall digits shrink up into it and fade while the line fades in. Compared on 412 x 892 and 360 x 708 with the same line without glass under the title: there the cards run through the words on the small phone. The thin tall digits were hard to read this small.
+- **Health's big number.** In the middle, behind the mountain, its feet 5 px behind the first card. Five cuts of the same digits (`tall-a` to `tall-e`); the widest that stays under 256 px is used, so 7 h 40 and 23:00 are equally tall.
 - **Bottom.** Navigation bar 60 high, 14 from the bottom. Main bar 60 high, 84 from the bottom, so 10 between them. Health and the swiped-up Home have only the navigation bar; there the list fades out in the 10 px above it. Coach 60 round. Blur that grows downwards only in the lowest 70 px.
 - **Between the bars** only the place shows. Lists run on behind both bars and are seen softly through their glass: the list's mask is the two bar shapes plus everything above the main bar's middle.
 - **Glass of bars and round buttons.** Blur 14, saturation 1.5. Day: white .44 to .24, night: light blue .20 to .16; Train day white .52 to .34, Train night neutral .42 to .46. A 1 px light on the rim, strongest top left (.80 day, .42 night), almost gone in the middle.
