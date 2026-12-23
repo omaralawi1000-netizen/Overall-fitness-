@@ -219,7 +219,7 @@ function s1a() {
 
 /**
  * ---- S1a, second part: the rest is over and he is still talking. In real time, about seven minutes, with the phone locked,
- * Aven gone and Android asleep: "Rest over", the next set two minutes later, "Still training?" at five, then nothing more,
+ * Aven gone and Android asleep: "Rest over", "Still resting?" two minutes later, "Still training?" at five, then nothing more,
  * and Finish there ends the workout in history too. ----
  */
 function stillTalking() {
@@ -253,8 +253,8 @@ function stillTalking() {
     { live: hasLiveUpdates(), bar });
   sh('dumpsys battery unplug');
   const idle = sh('dumpsys deviceidle force-idle');
-  const again = said('Set 2 · 80 kg × 8', 160);
-  check('S1a', 'still talking: two minutes over, the next set once more, louder, with the phone in deep sleep', again.sec !== null && again.sec >= 118 && again.sec <= 135 && again.n.channel === 'aven.rest-missed.alarm' && again.n.actions.join() === 'Done,+2 min', { ...again, idle });
+  const again = said('Still resting?', 160);
+  check('S1a', 'still talking: two minutes over, "Still resting?", louder, with the phone in deep sleep', again.sec !== null && again.sec >= 118 && again.sec <= 135 && again.n.channel === 'aven.rest-missed.alarm' && again.n.actions.join() === 'Done,+2 min', { ...again, idle });
   door('still', '1'); // the card is drawn once: its clock must stand still from the start to be read and tapped below
   const ask = said('Still training?', 340);
   check('S1a', 'still talking: five minutes over, "Still training?", and no alarm after it', ask.sec !== null && ask.sec >= 298 && ask.sec <= 315 && ask.n.actions.join() === 'Done,+2 min,Finish' && !door('armed', `${key}!1`).armed && !door('armed', `${key}!2`).armed, ask);

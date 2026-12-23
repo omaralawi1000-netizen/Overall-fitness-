@@ -166,26 +166,18 @@ object Surfaces {
         .setData(Uri.parse("aven-core://alert/" + Uri.encode(key))).putExtra("key", key), PendingIntent.FLAG_IMMUTABLE))
       .setTimeoutAfter(Core.untilForgotten(context).coerceAtLeast(1))
     if (rest != null) over(b, rest) else b.setShowWhen(false)
-    // the plain words are what a watch reads
-    if (next == null) b.setContentTitle(Words.of(lang, "allDone")).setContentText(Words.of(lang, "finishIt"))
-    else when (step) {
-      Nudge.OVER -> b.setContentTitle(Words.of(lang, "restOver")).setContentText(Words.next(state))
-      Nudge.AGAIN -> b.setContentTitle(Words.set(state, next)).setContentText(next.getString("exercise"))
-      else -> b.setContentTitle(Words.of(lang, "still")).setContentText(Words.next(state))
-    }
+    // what happened first, then what is next: the same words on a watch, in the pop-up and folded
+    val said = Words.of(lang, when { next == null -> "allDone"; step == Nudge.OVER -> "restOver"; step == Nudge.AGAIN -> "again"; else -> "still" })
+    b.setContentTitle(said).setContentText(if (next == null) Words.of(lang, "finishIt") else Words.next(state))
     val buttons = listOfNotNull(
       next?.let { done(context, state, it) },
       if (step != Nudge.OVER && rest != null) button(context, state, "more", "+2 min") else null,
       if (step == Nudge.ASK) button(context, state, "finish", Words.of(lang, "finish")) else null,
     )
     buttons.forEach { b.addAction(it) }
-    // folded, as a locked phone shows it, Android hides the buttons: the first stands beside the words there, one press and
-    // no unfolding (OnePlus, 23 Dec). Unfolded and as a pop-up the buttons below are enough.
-    val (title, text) = when {
-      next == null -> Words.of(lang, "allDone") to Words.of(lang, "finishIt")
-      step == Nudge.ASK -> Words.of(lang, "still") to Words.next(state)
-      else -> { b.setSubText(Words.of(lang, "restOver")); next.getString("exercise") to Words.set(state, next) }
-    }
+    // folded, as a locked phone shows it, Android hides the buttons and its own small label: the first button stands beside the
+    // words there, one press and no unfolding (OnePlus, 23 Dec). When the first line is too long the exercise is cut, never the numbers.
+    val (title, text) = if (next == null) said to Words.of(lang, "finishIt") else "$said · ${next.getString("exercise")}" to Words.set(state, next)
     val plain = { lines(context, title, text, null) }
     return b.setStyle(Notification.DecoratedCustomViewStyle())
       .setCustomContentView(lines(context, title, text, buttons.firstOrNull())).setCustomBigContentView(plain()).setCustomHeadsUpContentView(plain()).build()

@@ -106,12 +106,13 @@ taking the last one's; then quiet. `Nudge.kt` has the times, `Core.remind` says 
 
 | Since the rest ended | What the phone does |
 |---|---|
-| 0:00 | "Rest over", the next set, Done |
+| 0:00 | "Rest over · Overhead Press", under it "Set 1 · 52.5 kg × 10", Done |
 | from then on | The workout stays in the live bar and counts up how long he is over, on phones that have one |
-| 2:00 | The next set once more ("Set 3 · 65 kg × 8"), a longer buzz, on top of whatever app he is in. Done, +2 min |
-| 5:00 | "Still training?" Done, +2 min, Finish |
+| 2:00 | "Still resting? · Overhead Press", the same second line, a longer buzz, on top of whatever app he is in. Done, +2 min |
+| 5:00 | "Still training? · Overhead Press", the same second line. Done, +2 min, Finish |
 | after that | Nothing rings again until he does something |
 
+- **One glance, folded:** what happened, then what is next, the same on all three. When the first line is too long the exercise is cut, never the weight and reps.
 - **Two minutes, not one:** walking over, the set and tapping Done take up to a minute and a half. At one minute it would go
   off in the middle of a set he did on time. A timed or a long set next (a 20 min run) gets its own time on top.
 - **Anything he does starts over:** Done, +30, Skip, a change in Aven. **+2 min** (the machine is taken) is a new rest. Swiping a

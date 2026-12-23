@@ -726,7 +726,7 @@ What Aven changes, seen on the lock screen each time:
 7. Tick two sets out of order; untick one; −15; swap the exercise; add one; delete a set; move one up. Then Undo.
 8. Pause, lock for 90 s: silence. **Resume** on the lock screen: it rings when the rest that was left is over.
 9. At "Rest over" there is one card with the next set and Done, not a folded pair (changed 23 Dec), and the workout is still in the live bar, counting up; swipe the card away and the workout's own card has Done again. Unlock into Aven during "Rest over": it goes. Turn the screen on without unlocking instead: it stays.
-9b. Do nothing after a rest, phone in the pocket: buzz at 0, a longer one at 2 min with the next set, "Still training?" at 5 min, then silence for ten. Once more with another app open: each comes down over it. +2 min on the second; Finish on the third (Aven then shows the workout ended at its last set). Do one set at a normal pace: no reminder in the middle of it.
+9b. Do nothing after a rest, phone in the pocket: buzz at 0, a longer one at 2 min ("Still resting?"), "Still training?" at 5 min, then silence for ten. Once more with another app open: each comes down over it. +2 min on the second; Finish on the third (Aven then shows the workout ended at its last set). Do one set at a normal pace: no reminder in the middle of it.
 
 The hard ones:
 10. Done, then at once `adb shell am kill <app id>` and `adb shell am crash <app id>`: the set is there, the rest rings.

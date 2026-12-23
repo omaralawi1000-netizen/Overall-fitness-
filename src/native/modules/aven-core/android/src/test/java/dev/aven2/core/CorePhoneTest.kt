@@ -16,6 +16,9 @@ import android.os.PowerManager
 import android.os.SystemClock
 import android.os.Vibrator
 import android.provider.Settings
+import android.view.View
+import android.widget.FrameLayout
+import android.widget.TextView
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
@@ -31,6 +34,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 import org.robolectric.shadows.ShadowAlarmManager
 import org.robolectric.shadows.ShadowSystemClock
 import java.time.Duration
@@ -50,6 +54,8 @@ class CorePhoneTest {
   /** The pretend phone's ordinary clock, which its real one can't follow. */
   private var wallOffset = 1_766_400_000_000L
   private var asked = 0
+  /** What Android 16 leaves our folded layout on a phone 411 dp wide, between the icon and the arrow (emulator, 23 Dec). */
+  private val CARD_WIDTH = 271
 
   private fun alarms() = shadowOf(app.getSystemService(AlarmManager::class.java)).scheduledAlarms
   private fun alert(): Notification? = shadowOf(notifications).getNotification(Surfaces.ALERT)
@@ -57,6 +63,10 @@ class CorePhoneTest {
   private fun settle() = shadowOf(Looper.getMainLooper()).idle()
   private fun title(n: Notification) = n.extras.getString(Notification.EXTRA_TITLE)
   private fun text(n: Notification) = n.extras.getString(Notification.EXTRA_TEXT)
+  /** What our own layout says on the locked phone, folded: its two lines and its button. */
+  private fun folded(n: Notification) = n.contentView.apply(app, FrameLayout(app)).let { v ->
+    listOf(R.id.aven_next_title, R.id.aven_next_text, R.id.aven_next_done).map { v.findViewById<TextView>(it).text.toString() }
+  }
   private fun labels(n: Notification) = n.actions?.map { it.title.toString() } ?: emptyList()
 
   private fun set(id: String, slot: String, name: String, kg: Double? = 80.0, reps: Int = 8, type: String = "working") = JSONObject().put("id", id).put("slotId", slot)
@@ -268,7 +278,8 @@ class CorePhoneTest {
     tap(shown()!!, "Done"); alarm()
     val n = alert()!!
     assertEquals("Rest over", title(n)); assertEquals("Bench press · Set 1 · 80 kg × 8", text(n)); assertEquals(listOf("Done"), labels(n))
-    assertNotNull("folded, it has a Done of its own in sight", n.contentView); assertNotNull(n.bigContentView); assertNotNull(n.headsUpContentView)
+    assertEquals("folded, one look says what happened and what is next", listOf("Rest over · Bench press", "Set 1 · 80 kg × 8", "Done"), folded(n))
+    assertNotNull(n.bigContentView); assertNotNull(n.headsUpContentView); assertNull("not said twice", n.extras.getString(Notification.EXTRA_SUB_TEXT))
     assertEquals("it stays as long as the workout does", 2 * 3_600_000L - 120_000L, n.timeoutAfter)
     val channel = notifications.getNotificationChannel(n.channelId)
     assertEquals(AudioAttributes.USAGE_ALARM, channel.audioAttributes.usage); assertTrue(channel.shouldVibrate())
@@ -382,12 +393,14 @@ class CorePhoneTest {
     assertEquals("Rest over", title(alert()!!)); assertEquals("long enough to do the set and tap Done", 120_000L, untilAlarm())
     wake()
     val again = alert()!!
-    assertEquals("Set 1 · 80 kg × 8", title(again)); assertEquals("Bench press", text(again)); assertEquals(listOf("Done", "+2 min"), labels(again)); assertCountsUp(again)
+    assertEquals("Still resting?", title(again)); assertEquals("Bench press · Set 1 · 80 kg × 8", text(again)); assertEquals(listOf("Done", "+2 min"), labels(again)); assertCountsUp(again)
+    assertEquals(listOf("Still resting? · Bench press", "Set 1 · 80 kg × 8", "Done"), folded(again))
     val channel = notifications.getNotificationChannel(again.channelId)
     assertEquals("on top of another app", NotificationManager.IMPORTANCE_HIGH, channel.importance); assertEquals(AudioAttributes.USAGE_ALARM, channel.audioAttributes.usage)
     assertTrue("a longer buzz than Rest over's", channel.vibrationPattern.sum() > Surfaces.REST_BUZZ.sum())
     assertEquals(180_000L, untilAlarm()); wake()
     assertEquals("Still training?", title(alert()!!)); assertEquals("Bench press · Set 1 · 80 kg × 8", text(alert()!!)); assertEquals(listOf("Done", "+2 min", "Finish"), labels(alert()!!))
+    assertEquals(listOf("Still training? · Bench press", "Set 1 · 80 kg × 8", "Done"), folded(alert()!!))
     assertEquals("never again", 0, alarms().size)
     Core.repair(app, "app"); assertEquals(0, alarms().size); assertEquals("Still training?", title(alert()!!))
     s.destroy()
@@ -452,7 +465,7 @@ class CorePhoneTest {
     adopt(forRev = 2, sets = JSONArray(state().getJSONArray("sets").toString()).also { it.getJSONObject(1).getJSONObject("plan").put("kg", 77.5) }) {
       put("rest", JSONObject().put("afterSetId", r.getString("afterSetId")).put("totalSec", r.get("totalSec")).put("endsAtWall", r.get("endsAtWall")))
     }
-    assertEquals(120_000L, untilAlarm()); wake(); assertEquals("Set 1 · 77.5 kg × 8", title(alert()!!))
+    assertEquals(120_000L, untilAlarm()); wake(); assertEquals("Bench press · Set 1 · 77.5 kg × 8", text(alert()!!))
     s.destroy()
   }
 
@@ -480,7 +493,7 @@ class CorePhoneTest {
   }
 
   @Test fun `stopped before it is written down, a reminder is said rather than lost`() {
-    val s = missed(); full("meta", "NEW.k='nudged'"); wake(); assertEquals("Set 1 · 80 kg × 8", title(alert()!!))
+    val s = missed(); full("meta", "NEW.k='nudged'"); wake(); assertEquals("Still resting?", title(alert()!!))
     room(); Core.repair(app, "app"); assertEquals(180_000L, untilAlarm())
     s.destroy()
   }
@@ -488,7 +501,7 @@ class CorePhoneTest {
   @Test fun `swiped away, the next one still comes`() {
     val s = missed(); val swiped = alert()!!.deleteIntent
     notifications.cancel(Surfaces.ALERT); shot(swiped); wake()
-    assertEquals("Set 1 · 80 kg × 8", title(alert()!!)); assertEquals(Surfaces.CH_BEHIND, shown()!!.channelId)
+    assertEquals("Still resting?", title(alert()!!)); assertEquals(Surfaces.CH_BEHIND, shown()!!.channelId)
     s.destroy()
   }
 
@@ -532,9 +545,27 @@ class CorePhoneTest {
     s.destroy()
   }
 
+  @GraphicsMode(GraphicsMode.Mode.NATIVE) // real letters with a real width
+  @Test fun `folded, a long exercise is cut and the weight and reps never are, in Danish and in big letters too`() {
+    val name = "Barbell Romanian Deadlift"
+    adopt(sets = JSONArray().put(set("a", "x0", name)).put(set("b", "x0", name, 102.5, 12))); val s = service(); tap(shown()!!, "Done"); wake()
+    for (lang in listOf("en", "da")) for (size in listOf(1f, 1.3f)) for (step in listOf(Nudge.OVER, Nudge.AGAIN, Nudge.ASK)) {
+      RuntimeEnvironment.setFontScale(size)
+      val card = Surfaces.alert(app, state().put("lang", lang), step).contentView.apply(app, FrameLayout(app))
+      card.measure(View.MeasureSpec.makeMeasureSpec(CARD_WIDTH, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED)); card.layout(0, 0, card.measuredWidth, card.measuredHeight)
+      val drawn = listOf(R.id.aven_next_title, R.id.aven_next_text, R.id.aven_next_done).map { card.findViewById<TextView>(it).layout }
+      val at = "$lang, letters x $size, ${card.measuredHeight} high: " + drawn.map { it.text }
+      assertEquals(at, listOf(0, 0), drawn.drop(1).map { it.getEllipsisCount(0) }); assertTrue(at, card.measuredHeight <= 48)
+      if (size == 1f) assertEquals("$at, no smaller than it has to be", 14f, drawn[1].paint.textSize)
+    }
+    s.destroy()
+  }
+
   @Test fun `the reminders in Danish`() {
-    adopt { put("lang", "da") }; val s = service(); tap(shown()!!, "Færdig"); wake(); wake(); wake()
-    assertEquals("Træner du stadig?", title(alert()!!)); assertEquals(listOf("Færdig", "+2 min", "Afslut"), labels(alert()!!))
+    adopt { put("lang", "da") }; val s = service(); tap(shown()!!, "Færdig"); wake()
+    assertEquals("Pausen er slut · Bench press", folded(alert()!!)[0]); wake()
+    assertEquals("short, so the exercise fits behind it", "Stadig pause? · Bench press", folded(alert()!!)[0]); wake()
+    assertEquals("Stadig i gang?", title(alert()!!)); assertEquals("Stadig i gang? · Bench press", folded(alert()!!)[0]); assertEquals(listOf("Færdig", "+2 min", "Afslut"), labels(alert()!!))
     s.destroy()
   }
 
