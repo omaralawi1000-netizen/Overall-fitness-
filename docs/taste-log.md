@@ -75,6 +75,14 @@ Asked whether design threads should keep using it, Omar said: "No, delete that."
 
 ## Entries
 
+### 23 Dec 2026, 04:45: six options side by side (still pictures): waiting for his pick
+**He asked for them (04:21, spoken): "Yes, but it also has to, be, very good, nice looking, but also, it has to be user friendly in functionality, but it also has to be beautiful. And, not cluttered and organized and everything like that." "Can you give me some different options? And also have Codex draw some ones."** Then (04:29, to every thread): "take a look at your work many times, see if it actually makes sense. That's what I'm meaning by logic." "And it looks good."
+- Pictures: `aven2/workout-options-2026-12-23/1-all-six.jpg` (README there: scores, weakest points, source). Same exercise, set and next weight in all, only the set he is on.
+- Claude's: 1 on the gym floor (8.7), 2 big numbers you tap or flick, with a break that runs down as colour (7.5), 3 a card for each set (7.5). Codex's: 4 chalked hands (8), 5 stopwatch (7.5), 6 working muscles in blue (8.3). Claude's scores.
+- Claude recommends 1. GPT Astra, blind, gave 1 its highest scores but would build 4, because hands suit every exercise. A guess on both sides: twice before, both picked a view he turned down.
+- Why 2 is there: he once approved "rest as a colour level filling the screen" (`keepers.md`) and later turned down Heat's full-screen timer.
+- Changed on the way: the time on the floor is darker, Skip rest moved to the left and is quiet, so it never looks like Log set. The app must also ignore taps on that bar for 0.6 s after a set is logged.
+
 ### 23 Dec 2026, 02:17: the bar stays big (still picture): OUT
 **His verdict. Heard on a voice call (02:20, not checked who spoke): "I don't really like that." "It doesn't really look that good... I'll pull the one I like the most." Then sent by him (02:25) with the floor picture of 00:05 attached: "It's either this one or the first ever one. You made for me."**
 - So 14 and 15 (the same picture with the clock moved) are out, and the close view from the side with them.
