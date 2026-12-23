@@ -15,6 +15,15 @@ Too minimal and too unique ... put the things in front of you ... A normal perso
 - Sources: App Store listings of Hevy, Strong, Fitbod, Boostcamp, MacroFactor Workouts, Ladder, Alpha Progression, Nike Training Club; help.macrofactorapp.com
   (articles 276, 288, 322); hevyapp.com/features/gym-routines; help.fitbod.me (editing workouts); boostcamp.app/compare/workout-tracking.
 
+## One place, the whole app (23 Dec, 02:07): a concept, no verdict yet
+Omar at 01:47: "Yes, you can try a concept." At 02:03, before he saw it: "it is almost one scene right now. We just make the app." So one picture, one answer, no more rounds. Pictures and source: shared folder `aven2/one-place-2026-12-23/`.
+- **The idea** (Codex and Antigravity): every screen stands in the same place, same light, moon in one spot, and the gym window looks out on that place instead of the city. Home keeps its low horizon; on Food, Health, Train and Workout it sits at 306 of 892.
+- **What really changes is only the gym window.** Told him: the place goes in the window unless he would rather keep the city. The city is one of the 13 places, so it still shows on city days.
+- **City or place:** by day the towers mix with the word and at night they are busy; dark trees or open sky carry the word better. GPT Astra blind, both orders: beauty 8 against 7, reading PUSH 8 and 7 against 6 and 5, calm 7 against 5, clearly a gym 9 for both.
+- **Tried small with all 13 by day:** holds in most. Weak in the forest (gray, the word melts in) and where the view is white (glacier, sea of clouds, bridge). Evening only tried with the lake and the salt flat.
+- **Rules it needs:** the floor mirrors the place's own sky; behind a panel lies only sky in the water, never mirrored trees, or the glass turns brown; a number's decimal point must stay clear of the mountain.
+- **Scores for the whole sheet:** GPT Astra one app 9, beauty 6, own identity 5, readable 5, understandable 6. Its complaints: the gym looks like equipment on the lake, mountains cut the numbers, Food and Health look alike. Claude 8. Food and Health in it are stand-ins, not those threads' newest.
+
 ## The gym, redrawn (23 Dec, 00:01): the open question
 - **The room sets itself up for the day.** One room, built once in 3D; only the equipment and the word change. Push: bench. Legs: squat rack. The real weight of the first lift is on the bar. Pull: a pull-up rig over the word, the row's bar on the floor. Wrestling: the big mat rolled out. Rest: a mat, a roller and water. Still to build: upper body, cardio.
 - **The light follows the day.** Same window, his city at that hour. At night the lamps are on.

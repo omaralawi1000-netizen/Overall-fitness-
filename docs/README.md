@@ -73,6 +73,7 @@ Base: https://omaralawi1000-netizen.github.io/Overall-fitness-/
 
 ## Shared project folder (outside the repo)
 Lives in the project's shared folder under `aven2/`. Not in git.
+- `aven2/one-place-2026-12-23/`: concept picture of every screen in the same place, the gym window with and without the city (README there).
 - `aven2/design-review-2026-11-01/`: the design review: shared brief, three directions (light, ink, instrument), research, navigation, critic and skeptic notes.
 - `aven2/taste-2026-11-01/`: the taste work: brief, debate files, 48 old-Aven screenshots, old-Aven films, round screenshots, and the taste test page source (`taste-test/`).
 - `aven2/motion-evidence/`: real app recordings (Hevy, Strong, Flighty, Ladder and others), a clip and a still for each, plus `chapters.json`. Clips artifact: https://claude.ai/artifact/Sow9V4qvaMQtwmC2VLCusy
