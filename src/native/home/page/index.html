@@ -2205,9 +2205,12 @@ uniform vec4 uWc;                  // the widgets: where the glass parts (a line
 uniform vec4 uWk;                  // how much each one swells, their corners
 uniform vec4 uWl;                  // the light in each, and which one is growing into its page
 uniform vec4 uWx;                  // that sheet: centre and half size
-uniform vec4 uWy;                  // its corners; the soft ground: from where, over how far, how much
+uniform vec4 uWy;                  // its corners; the soft edge under the bar: from where, over how far, how much
 uniform vec2 uWp;                  // how much is left of the others while one of them is a sheet of its own, and how high that sheet is held
-uniform vec3 uWz;                  // how thick this glass is: the larger the piece, the softer what is behind it, and the more of its own colour; z: over warm ground
+uniform vec3 uWz;                  // THE GLASS, one for every place, in two versions. x: how soft what is behind it looks; y: how much of that the dark glass lets through; z: the darkest behind the light one
+uniform vec2 uWm;                  // how much of the place's own light and dark the light glass keeps; is the place itself as good as white
+uniform vec3 uGlassSky;                  // the light that lies in the dark glass: a little of the sky above, its colour from the place, its strength always the same
+                                   // y and z follow how bright the place behind is (glassFor in home.js). No colour is chosen anywhere: all of it comes from what lies behind
 float gPc = 0.0, gP = 0.0, gPd = 0.0, gOn = 0.0;   // which one this is; is this the pill's glass, or the bar's; is this the sheet: one that is held or growing lies over the others
 float partE(float s, float u) { float e = clamp((s - 0.42 * (1.0 - u)) / 0.58, 0.0, 1.0); return e * e * (3.0 - 2.0 * e) + max(s - 1.0, 0.0) * 1.6; }   // it parts from the ends inward, the middle holds on longest
 float cutI(float a, float b, float r) { vec2 q = vec2(a, b) + r; return min(max(q.x, q.y), 0.0) + length(max(q, 0.0)) - r; }
@@ -2414,7 +2417,7 @@ void main() {
     float n = vn(vec2(suS.x * 2.3 + 3.0, suS.y * 6.0 + uSn.z)), up = uFlP.x - 1.0 + suS.y;
     col = mix(col, lit(uCh, uCg * uSn.y * exp(-abs(suS.x - uSn.x) * 1.7) * 0.55, 0.8) * (0.94 + 0.12 * n), uVe.y * smoothstep(0.085, -0.05, up + (n - 0.5) * 0.06));
   }
-  float sA = uWy.w * smoothstep(0.0, 1.0, clamp((sN.y - uWy.y) / uWy.z, 0.0, 1.0));   // behind the widgets the place goes soft, from nothing above them to a lot at the bottom
+  float sA = uWy.w * smoothstep(0.0, 1.0, clamp((sN.y - uWy.y) / uWy.z, 0.0, 1.0));   // the soft edge: from nothing at the bar's top to a lot at the foot of the screen
   if (sA > 0.004 && !under) col = mix(col, blurS(fc, sA * 22.0 * uGx.y), smoothstep(0.0, 0.25, sA));
   float nA = numL(sN, 0.0);
   { float n = nA * (1.0 - smoothstep(0.0, 0.10, uFrostA)); if (n > 0.002) col = numOn(col, sN, iA, mN, n, sc.a, suS); nA *= mix(1.0, gapAt(iA), uForest); gNum = nA * (1.0 - smoothstep(0.0, 0.10, uFrostA)) * max(numFa(1.0, sN, iA, mN), smoothstep(0.3, 0.7, mN.r)); }   // (behind a trunk there is no number: graded as one, its shape stood dark on the bark)
@@ -2427,7 +2430,7 @@ void main() {
     gN /= max(length(gN), 1e-3); }
     float t = clamp(1.0 + gD / (15.0 * uGx.y), 0.0, 1.0);                       // 1 at the rim, 0 from 15 px in
     vec2 off = gN * t * t * t * 30.0 * uGx.y;                                   // the rounded rim bends what is around it into view
-    vec3 g = blurS(fc + vec2(off.x, -off.y), mix(mix(9.0, uWz.x, gP), 3.0, t * t) * uGx.y); gOf = off * gIn; gBl = gIn * mix(4.0, 2.6, t * t);
+    vec3 g = blurS(fc + vec2(off.x, -off.y), mix(uWz.x * mix(1.0, 0.7, uGx.x), 4.0, t * t) * uGx.y); gOf = off * gIn; gBl = gIn * mix(4.0, 2.6, t * t);
     col = mix(col, g, gIn);
   }
   col = noSun(col);
@@ -2459,7 +2462,7 @@ void main() {
   }
   { float b = max(max(gIn * 14.0, uFrostA * 40.0), sA * 22.0) * uGx.y; if (b > 0.5) { vec3 g = textureLod(uAM, iA, max(lF, 0.0) + log2(1.0 + b)).rgb; if (uGaps > 0.5) g = vec3(g.b, g.g, 0.0); gM = mix(g, gM, uVe.x > 0.003 ? 0.5 : 0.0); } }
   col = filmGrade(col, iA);
-  { vec3 fl = mix(vec3(0.059, 0.090, 0.251), vec3(0.046, 0.066, 0.160), uDeep * (1.0 - uM)) * uNL, kk = fl * 0.6, hh = max(kk - abs(col - fl), 0.0) / max(kk, vec3(1e-4)); col = max(col, fl) + hh * hh * kk * 0.25; }   // the night floor: deep navy, never near-black, soft so shadows keep their shape
+  { vec3 fl = mix(vec3(0.059, 0.090, 0.251), vec3(0.046, 0.066, 0.160), uDeep * (1.0 - uM)) * uNL, kk = fl * 0.6, hh = max(kk - abs(col - fl), 0.0) / max(kk, vec3(1e-4)); vec3 c0 = col; col = max(col, fl) + hh * hh * kk * 0.25; if (gIn > 0.0) col = mix(col, sqrt(c0 * c0 + fl * fl * 0.6), gIn); }   // the night floor: deep navy, never near-black, soft so shadows keep their shape
   if (uFlN > 0 || uTw.x > 0.003) col = deck(col, (sG + gOf) / uRes.y, max(gBl, 5.0 * uFrostA));   // the glass sees the clouds behind it as it sees the place
   if (uInkG.x + uInkG.y + uInkG.z > 0.0) {   // the text guard (3 Dec 2026): only as strong as the ink needs (see updateInk)
     float w = 1.0 - smoothstep(uInkG.w - 0.01, uInkG.w + 0.24, 1.0 - uv.y);   // from the top down to the text's last line, then a long fade toward the horizon (a short one read as a tinted band, Fable)
@@ -2476,33 +2479,36 @@ void main() {
   if (nearG) { // the glass's own colour, rim and shadow, over the graded picture
     float px = uGx.y, day = uGx.x;
     if (uGw.w != 0.0) { float bd = 44.0 * px, e = uGw.w > 0.0 ? mix(uRes.x + bd, -bd, day) : mix(-bd, uRes.x + bd, day); day = smoothstep(-bd, bd, (sG.x - e) * uGw.w); }   // night turns to day as a line of light that crosses the glass
-    col = mix(col, col * mix(vec3(0.60, 0.64, 0.80), vec3(0.78, 0.85, 0.96), day), sA * 0.75 * (1.0 - gIn));
+    col *= 1.0 - mix(0.36, 0.15, day) * sA * 0.75 * (1.0 - gIn);
     float sh = 0.0, s2 = 0.0; if (gIn < 1.0 && gD < 32.0 * px) sh = smoothstep(22.0 * px, 0.0, glassD(sG - vec2(0.0, 7.0 * px))) * (1.0 - gIn);
     if (uWl.w > 0.5 && gOn < 0.5) s2 = smoothstep((22.0 + 14.0 * uWp.y) * px, 0.0, sdR(sG - vec2(0.0, (7.0 + 7.0 * uWp.y) * px), uWx, uWy.x)) * smoothstep(0.0, 1.0, uGa.z);
     col *= 1.0 - max(sh * sh * mix(0.20, 0.10, day) * gAl, s2 * s2 * (1.0 - gIn) * (mix(0.20, 0.10, day) + 0.14 * uWp.y));
     if (gIn > 0.0) {
       float L = dot(col, vec3(0.2126, 0.7152, 0.0722));
-      vec3 sat = clamp(mix(vec3(L), col, 1.25), 0.0, 1.0);
-      vec3 dayG = mix(sat, mix(vec3(0.965, 0.98, 1.0), vec3(1.0, 0.985, 0.955), uWz.z), min(0.46 + gP * uWz.y + (0.31 + 0.07 * uWz.z) * smoothstep(0.55, 0.15, L), 0.92));     // light glass keeps dark text readable, more so over dark land, where thinner milk came out gray; over warm ground the milk is warm too, blue milk over leaves was gray
-      float wG = uWz.z;                                                    // over leaves, sand and barley the navy came out purple: there the dark glass is a plain dark
-      vec3 ntG = mix(mix(sat, vec3(L), 0.40 * wG), mix(vec3(0.050, 0.075, 0.175), vec3(0.050, 0.062, 0.096), wG), 0.40 + gP * uWz.y + 0.30 * smoothstep(0.18, 0.60, L)) + mix(vec3(0.018, 0.022, 0.035), vec3(0.020, 0.022, 0.027), wG);
-      vec3 g = mix(ntG, dayG, day);
+      vec3 sat = clamp(mix(vec3(L), col, 1.3), 0.0, 1.0);                   // blur turns colours gray: this gives them back
+      vec3 gd = sat * uWz.y + uGlassSky; { float l = dot(gd, vec3(0.2126, 0.7152, 0.0722)); gd *= min(1.0, (0.25 + (l - 0.25) * 0.35) / max(l, 0.001)); }   // a bright spot behind it, sun on water or steam, may glow but not blind the words
+      // light glass: no white over it, that hid the blur. The whole place is lifted instead: its darkest to 0.75, its brightest to 0.98, all between stays between, in its own colours. What lifts it is the sky's own light, so brown and dark green come out clean, not muddy
+      // over a white cloud there is nothing to lift: white on white was a card. There it stays a shade under the cloud, shows more of its folds and catches some of the sky's blue
+      float t = (L - uWz.z) * uWm.x / 0.23; t = t < 0.0 ? t * 0.35 : t > 1.0 ? 1.0 + (t - 1.0) * 0.3 : t; float l2 = mix(0.75 + 0.23 * t, 0.74 + 0.18 * t * abs(t), uWm.y);
+      vec3 dc = (col - L) * 0.62 + (uGlassSky / max(dot(uGlassSky, vec3(0.2126, 0.7152, 0.0722)), 1e-4) - 1.0) * 0.36 * max(l2 - L, 0.42 * uWm.y); float mc = max(max(dc.r, dc.g), max(dc.b, 1e-4));
+      vec3 gl = clamp(l2 + dc * min(1.0, max(1.0 - l2, 0.0) / mc), 0.0, 1.0);
+      vec3 g = mix(gd, gl, day);   // dark glass: held back, with a little light in it
       float w = 0.0;
       float dB = gQ.x, dC = gQ.y, dP = gQ.z;
       w = dP < min(dB, dC) ? uGw.z + (gW < 0.5 ? uWl.x : gW < 1.5 ? uWl.y : uWl.z) : dC < dB ? uGw.y : uGw.x;
       vec2 ts = (sG - uTch.xy) / (62.0 * px);
-      g += (w * 0.05 + uTch.z * 0.20 * exp(-dot(ts, ts))) * mix(vec3(0.75, 0.82, 1.0), vec3(1.0), day);   // it lights up under the finger
+      g += (w * 0.05 + uTch.z * 0.20 * exp(-dot(ts, ts))) ;   // it lights up under the finger
       float dL = sdR(sG, uGl[3], uGr.w), lIn = clamp(0.5 - dL, 0.0, 1.0) * uGa.w;                          // the lens on the chosen tab
       if (dL < 2.0 * px) {
-        g = mix(g, mix(g + vec3(0.095, 0.105, 0.135), mix(g, vec3(1.0), 0.42), day), lIn);
+        g = mix(g, mix(g + 0.10, mix(g, vec3(1.0), 0.42), day), lIn);
         float rl = smoothstep(1.4 * px, 0.0, abs(dL + 0.7 * px)) * uGa.w;
         g += rl * mix(0.05, 0.0, day) * (0.4 + 0.6 * smoothstep(uGl[3].y + uGl[3].w, uGl[3].y - uGl[3].w, sG.y));
       }
       vec2 lt = normalize(uGx.zw + vec2(1e-4));
       float fc1 = dot(gN, lt), rim = smoothstep(1.5 * px, 0.0, abs(gD + 0.75 * px)), soft = exp(gD / (5.0 * px));
       float hi = pow(max(fc1, 0.0), 2.0) + 0.45 * pow(max(-fc1, 0.0), 3.0);
-      g += (rim * (0.10 + 0.62 * hi) + soft * 0.10 * hi) * (dP < min(dB, dC) ? 0.62 : 0.13) *   // the pill carries the light, the bar stays quieter
-         mix(vec3(0.62, 0.70, 0.92), vec3(1.0, 0.99, 0.97), day) * mix(0.70, 0.85, day);
+      g += (rim * mix(0.10 + 0.62 * hi, 0.34 + 0.80 * hi, day) + soft * 0.10 * hi) * (dP < min(dB, dC) ? 0.62 : mix(0.13, 0.40, day)) *   // the pill carries the light, the bar stays quieter. Light glass needs the clearer edge
+         mix(0.52, 0.85, day);
       col = mix(col, g, gIn) * (1.0 - s2 * s2 * gP * gIn * uWp.y * mix(0.34, 0.20, day));   // the shadow of the one that is held or growing falls on the others
     }
   }

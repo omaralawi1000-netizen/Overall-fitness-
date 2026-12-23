@@ -1,5 +1,11 @@
 # Progress
 
+## Session: the glass without a tint is in the test app's Home (23 Dec 2026, 22:44 to 23:10; branch `claude/project-thread-iod8cl`)
+- Omar: "I mean the widgets. How the tint is. You said you would fix that. In the app." The test app still had the older glass: navy, brown or cream laid over the blur.
+- **In the code now:** version 3 of the one glass for Home's widgets, pages, bar and buttons, and the place stays sharp between the widgets (blur only under the bar, his words of 17:11). Words and glass turn light or dark together; the forest by day has white words now. Nothing of the number changed.
+- **Checked** in Chromium: 13 places by day, forest, field, mountain and bridge in the evening, all touch tests, the glass comes to rest, both ways of drawing give the same picture. **Not on a phone yet.** Food, Train and Health in the app still have their own older look.
+- Next: into the one test app (`claude/project-thread-jh9bwa`) after `4070c51`, then look at the forest by day on the phone: dark glass over brown leaves is the weakest spot.
+
 ## Session: what the OnePlus found, in one build (23 Dec 2026, afternoon; branch `claude/project-thread-jh9bwa`)
 `d98db5e` ran on the real OnePlus, lock screen and reminders included. Fixed, **not on a phone yet** (retest: `docs/native-app.md`, "The phone test", 2, 9 and 20 to 25):
 - **Two quick taps on Done logged two sets.** The card was redrawn between them, so the second tap was a true press on the new card. After any press the core now ignores Done for a second.

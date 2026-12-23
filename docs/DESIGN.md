@@ -75,16 +75,19 @@ What it does not need to copy: the five moments, the swipe through the day, the 
 - **A night sky is deep blue in every place,** never gray or brown, and the land under it keeps its own colour, only darker
   ("it's too blue ... make it a balanced look", 23 Dec, about a field turned all blue). In low sun the sky behind the number is a soft
   lilac, not beige-gray. (In the app since 23 Dec; the page he approved still has the older nights.)
-- **Glass over warm ground** (dunes, forest, field) is a neutral dark or white, without blue. (In the app; he hasn't judged it.)
+- **No tint of its own in the glass, in any place** (his words, 23 Dec: "you put a tint on it"): see 0.4.
 - Main button: day `#14244a` with white text; night white with `#0f1b38`. Quiet button (Undo, Finish too early): ink at
   10 % by day, white at 16 % at night.
 
 ### 0.4 Glass (one liquid material)
 - Light glass by day, smoked blue glass after dusk; it turns with the ink (spring 0.5).
-- Blurs the live scene 9 px in the middle and 3 px at the rim. The outer 15 px bend the picture in (refraction, 30 px at
+- Blurs the live scene 26 px in the middle (34 in an open page, less for the light glass) and 4 px at the rim. The outer 15 px bend the picture in (refraction, 30 px at
   the very edge), which is what makes it read as glass and not as a grey box.
-- Day: the blurred picture, saturation × 1.25, mixed 46 % (over light) to 68 % (over dark land) with `(.955, .975, 1)`.
-  Night: mixed 40 to 70 % with `(.05, .075, .175)`, plus a trace of light. Never flat, never grey-black.
+- **Two versions, no colour picked by hand** (in the test app since 23 Dec, not judged there yet). Light glass with dark words: no white over it,
+  the place behind is lifted to a brightness of .75 to .98 in its own colours. Dark glass with white words: the place held back so its
+  brightest part lands on .25, and a breath of the sky's own light. How bright the place is picks one for the whole screen, words included.
+  Numbers and pictures: shared folder `aven2/one-glass-2026-12-23/README.md`.
+- Between and behind the widgets the place stays sharp. The one soft edge starts at the top of the bar.
 - Rim: 1.5 px, lit from the side the sun is on, strongest where it faces the light. The pill's rim is strong (.62), the
   bar's and Coach's quiet (.13): one bright glass thing at a time. Shadow: soft, 22 px, 7 px down, 10 % by day and 20 %
   at night.
