@@ -81,7 +81,7 @@ Who saves what, and why a set can't be lost or counted twice: `docs/contracts.md
 | What happens | What the phone does |
 |---|---|
 | A workout is open | Its name, the next exercise, "Set 2 · 80 kg × 8". The numbers are the ones a tick in Aven would log |
-| Done on the lock screen | That set is saved with the numbers shown and its rest starts. Two quick taps log one set: the second belongs to a set that is already done |
+| Done on the lock screen | That set is saved with the numbers shown and its rest starts. A short buzz says it counted. Within 8 s of it another Done doesn't count (nobody does a set that fast, a restless finger does), unless Skip was pressed in between |
 | The next set has no numbers yet | No Done, but "Open Aven": a set is never logged with a guess |
 | +30, Skip | The rest gets longer, or ends. The old alarm goes, nothing rings twice |
 | Anything changed in Aven (tick, untick, −15, swap, add, delete, move, pause, Undo, finish) | The lock screen follows at once. A button drawn before the change does nothing any more |

@@ -45,8 +45,9 @@ class AvenCoreModule : Module() {
     Function("openLiveBarSettings") {
       val c = appContext.reactContext ?: return@Function false
       // Android's name for the page, written out: the constant came later than the oldest Android we build for
-      val page = Intent("android.settings.APP_NOTIFICATION_PROMOTION_SETTINGS").putExtra("android.provider.extra.APP_PACKAGE", c.packageName).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-      try { c.startActivity(page); true } catch (_: RuntimeException) { false }
+      val page = Intent("android.settings.APP_NOTIFICATION_PROMOTION_SETTINGS").putExtra("android.provider.extra.APP_PACKAGE", c.packageName)
+      // on top of Aven itself, so one Back returns here and not to a page of the settings he had open before
+      try { (appContext.currentActivity ?: return@Function false).startActivity(page); true } catch (_: RuntimeException) { false }
     }
     Function("isTestBuild") {
       val c = appContext.reactContext ?: return@Function false

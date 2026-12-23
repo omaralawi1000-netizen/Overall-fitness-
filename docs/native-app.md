@@ -739,7 +739,7 @@ still, unplugged OnePlus). The rest-over sounds on the alarm volume, so a phone 
 |---|---|
 | The rules: TypeScript and Kotlin give the same answer | **Tested**: the hand-written cases and random runs (`core-traces.test.ts`, `RulesTest`); GitHub runs both |
 | The hand-over (`live.test.ts`) | **Tested**: 45 cases (two taps at once, a wiped core, a full phone, an update, a restart, an exercise swapped, the clock set) and 100 random workouts of taps on both sides, kills and restarts on every run, 9,000 once; no set lost, doubled or unticked by itself |
-| The Android side on a pretend Android (`CorePhoneTest`, Robolectric, 70 cases): `gradlew :aven-core:testDebugUnitTest` | **Tested** on the computer: two taps, kills, restart in a rest, the clock set, late alarms, forgotten workouts, notifications off |
+| The Android side on a pretend Android (`CorePhoneTest`, Robolectric, 73 cases): `gradlew :aven-core:testDebugUnitTest` | **Tested** on the computer: two taps, kills, restart in a rest, the clock set, late alarms, forgotten workouts, notifications off |
 | The app with it, built whole and run on an Android emulator | **Passed, 17 of 17** on Android 16 (22 Dec, `4d7e166`, run 51076817984): Done, +30 and Skip tapped on the locked phone with Aven killed, each set in history once. The workout part of "One ordinary Thursday", from the real screen, passed too (22 Dec, `3d8f892`, run 51139446433) |
 | Any real phone or watch: waking on time, sound, buzz, music, Samsung's and OnePlus's own rules | **Not tested** for this code. The pieces under it are proven on both phones (the evening slot), this wiring is not |
 
@@ -758,7 +758,8 @@ Buttons, on the locked phone:
 1. Install it plainly, without `-g`. First workout: Android's question appears. Say no: the note with "Turn on" shows and
    leads to the setting. Turn them on. The workout shows on the lock screen with the next set's weight and reps.
 2. Lock. **Done**, twice as fast as you can: one set, its rest starts. The same on the card at "Rest over" (on 23 Dec 0.14 s apart logged two sets, because the card was
-   redrawn between them; now nothing counts for a second after a press). Then a normal Done, wait two seconds, Done: two sets. **+30**: half a minute more. **Skip**: the rest is gone, silence.
+   redrawn between them; now a Done within 8 s of the last one doesn't count). Tap on steadily for five seconds: still one set, and only that one buzzes. Then Skip and
+   Done at once: two sets. Without Skip, Done after ten seconds: the next set. **+30**: half a minute more. **Skip**: the rest is gone, silence.
 3. Swipe Aven away, lock, wait a minute. **Done** again. Open Aven: the set is there.
 4. Done on the lock screen, let the rest run out: tone and buzz at zero, within 1 s. **Done** on that alert logs the next set.
 5. Go on until the exercise never done before is next: "Open Aven" instead of Done.

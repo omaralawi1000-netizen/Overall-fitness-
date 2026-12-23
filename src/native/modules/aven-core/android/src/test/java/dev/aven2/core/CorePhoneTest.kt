@@ -89,8 +89,8 @@ class CorePhoneTest {
   private fun rest() = state().optJSONObject("rest")
   private fun lines() = call("look")!!.getJSONArray("lines").let { a -> (0 until a.length()).map { a.getJSONObject(it) } }
 
-  /** Tap a drawn button, exactly as Android sends it, a moment after the last one. */
-  private fun tap(n: Notification, label: String) { pass(1_000); shot(n.actions.first { it.title == label }.actionIntent) }
+  /** Tap a drawn button, exactly as Android sends it, a moment after the last one: long enough for a set to have been done. */
+  private fun tap(n: Notification, label: String) { pass(if (label == "Done") 8_000 else 1_000); shot(n.actions.first { it.title == label }.actionIntent) }
   private fun shot(pi: PendingIntent) { CoreReceiver().onReceive(app, shadowOf(pi).savedIntent); settle() }
   /** The next alarm goes off when its time comes. */
   private fun alarm(lateMs: Long = 0) {
@@ -118,7 +118,7 @@ class CorePhoneTest {
       (f.get(null) as? Store)?.close(); f.set(null, null)
     }
     Ring::class.java.getDeclaredField("up").apply { isAccessible = true }.set(null, null)
-    CoreReceiver::class.java.getDeclaredField("pressedAt").apply { isAccessible = true }.setLong(null, -1_000)
+    for (f in listOf("pressed", "done")) CoreReceiver::class.java.getDeclaredField(f).apply { isAccessible = true }.set(null, null)
   }
   private fun restart(offForMs: Long) {
     die()
@@ -252,11 +252,36 @@ class CorePhoneTest {
   private fun quick(label: String, afterMs: Long = 140) { pass(afterMs); shot(shown()!!.actions.first { it.title == label }.actionIntent) }
   private fun logged() = lines().count { it.getString("command") == "set.done" }
 
-  @Test fun `two quick taps on Done log one set, though the card was drawn anew between them, and the next one counts`() {
+  @Test fun `a restless finger on Done logs one set in eight seconds, and only that one buzzes`() {
     adopt(); val s = service()
-    tap(shown()!!, "Done"); quick("Done"); quick("Done", 300)
-    assertEquals(1, logged()); assertEquals("Set 1 · 80 kg × 8", text(shown()!!))
-    quick("Done", 1_000); assertEquals("a second later it is the next set, on the very button left out before", 2, logged())
+    tap(shown()!!, "Done"); assertTrue(shadowOf(vibrator).isVibrating)
+    vibrator.cancel(); repeat(7) { quick("Done", 1_100) }
+    assertEquals(1, logged()); assertEquals("Set 1 · 80 kg × 8", text(shown()!!)); assertFalse(shadowOf(vibrator).isVibrating)
+    quick("Done", 400); assertEquals("then it is the next set, on the very button left out before", 2, logged()); assertTrue(shadowOf(vibrator).isVibrating)
+    alarm(); assertFalse("over long before the rest is, whose buzz is Android's", shadowOf(vibrator).isVibrating)
+    s.destroy()
+  }
+
+  @Test fun `Skip, then Done counts at once, but not a Skip that bounces`() {
+    adopt(); val s = service()
+    tap(shown()!!, "Done"); quick("Skip", 900); quick("Done"); assertEquals(1, logged())
+    quick("Done", 500); assertEquals(2, logged())
+    quick("+30", 900); quick("Done", 900); assertEquals("+30 in between doesn't make a set of it", 2, logged())
+    s.destroy()
+  }
+
+  @Test fun `an old button's first answer, said again, doesn't hold up the next set`() {
+    adopt(); val s = service(); val first = shown()!!
+    tap(first, "Done"); vibrator.cancel()
+    tap(first, "Done"); assertEquals(1, logged()); assertFalse(shadowOf(vibrator).isVibrating)
+    quick("Done", 500); assertEquals(2, logged())
+    s.destroy()
+  }
+
+  @Test fun `Done in a new workout right after the last one's counts`() {
+    adopt(); val s = service(); tap(shown()!!, "Done")
+    call("tell", JSONObject().put("requestId", "d1").put("command", "workout.finish").put("source", "screen").put("workoutId", "w1").put("forRev", state().getLong("rev")).put("params", JSONObject().put("how", "discarded"))); settle()
+    adopt("w2"); service(); quick("Done", 500); assertEquals(1, lines().count { it.getString("command") == "set.done" && it.getString("workoutId") == "w2" })
     s.destroy()
   }
 

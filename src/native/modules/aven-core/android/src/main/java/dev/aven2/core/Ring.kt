@@ -111,6 +111,9 @@ object Ring {
     }
   }
 
+  /** Under his finger, on a locked phone: this set counts. A press that is left out gives none. */
+  fun counted(context: Context) = buzz(context, longArrayOf(0, 45))
+
   private fun buzz(context: Context, pattern: LongArray) {
     val vibrator = context.getSystemService(Vibrator::class.java) ?: return
     val effect = VibrationEffect.createWaveform(pattern, -1)
