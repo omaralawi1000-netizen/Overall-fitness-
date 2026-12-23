@@ -6,9 +6,17 @@
 - 1,013 made-up sentences to test it (`exam/brains/said/`), half of them hidden. The same 338 before and after: 40% to 91% right.
 - Claude refused the first version of the reply format (10 shapes, 35 fields); it now has 7 shapes and takes it with every tool on.
 - **Not on a phone yet.** Next: in the one test app, then Omar talks to it.
+## Session: Home made better without being asked (23 Dec 2026, 05:15 on; branch `claude/project-thread-iod8cl`)
+Omar: "if you see something that can be better ... please don't hesitate to fix it without me saying anything". All 13 places looked at through a whole day. The page he approved is untouched; this is the test app.
+- **Three gray nights are blue:** barley field, rail bridge, beech forest (and the island a little). Before and after: shared folder `aven2/home-nights-2026-12-23/`.
+- **A dark patch with a hard edge** lay on the water under the bridge from 01 to 05. Gone.
+- **The big number** no longer dissolves in the forest, and stands out more in low sun. White words where a dark mountain or trunk is behind them.
+- "2 hours", "52 min", "3 sets" never break over two lines.
+- Rain, snow, fog and cloud were tried and left off: by day they turn everything gray (`docs/native-app.md` "The home").
+- Checked: all tests, the page's touch checks, and pictures at 360 x 708. **Not on a phone yet.**
 
 ## Session: does Home make sense? (23 Dec 2026, after the merge; branch `claude/project-thread-iod8cl`)
-Omar: "take a look at your work many times, see if it actually makes sense". Every moment, widget and page of 38 made-up days, in both languages. The look is untouched. Changed:
+Omar: "take a look at your work many times, see if it actually makes sense". Every moment, widget and page of 33 made-up days, in both languages. The look is untouched. Changed:
 - **The alarm** says whether it is set, and only what a phone can really do (`docs/native-app.md`, "The alarm is the phone's"). New in Kotlin: `AvenClock.showAlarms`.
 - **Pairs that didn't agree:** the night stood at 23:45 beside "be asleep by 23:00"; "an hour longer" beside "55 min more"; a 20:30 dinner labelled 19:00; "wrestling today at 18:30" at 22:00; the same fact twice on a page.
 - **Things a friend wouldn't say:** a walk at bedtime, "A rest day tomorrow" when today's workout never happened (now "Tomorrow is free for Pull"), a loud Log button in the middle of a practice.

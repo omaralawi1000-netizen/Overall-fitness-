@@ -98,10 +98,10 @@ const DUSK = {
 const DUSK_OF = { ba: 'nordic', bf: 'nordic', rb: 'nordic', fa: 'atlantic', cl: 'atlantic', ve: 'arctic', me: 'arctic', gs: 'arctic', al: 'alpine', du: 'desert', sf: 'altiplano', tr: 'tropic', ci: 'city' };
 const ORDER = ['sf', 'ci', 'al', 'ba', 'tr', 'cl', 'me', 'rb', 'du', 've', 'fa', 'gs', 'bf'];
 const PLACES = [
-  { name: 'Barley field', sky: 'cumulus', skyOff: 0.0, prefix: 'ba', piv: 0.64, lean: 0.018, lat: 56.0, view: 20,  hz: 0.5218, grain: 1, turb: 1, dome: 0.35, aur: 0.3, auLift: 0.028, mote: [1, 1.0], moment: 'birds' },
-  { name: 'Beech forest', sky: 'cumulus', skyOff: 0.379, prefix: 'bf', skyless: 1, lat: 55.7, view: 160,  hz: 0.66, forest: 1, dome: 0.25, par: 1.8, aur: 0.3, mote: [2, 0.9] },
+  { name: 'Barley field', sky: 'cumulus', skyOff: 0.0, prefix: 'ba', piv: 0.64, lean: 0.018, lat: 56.0, view: 20,  hz: 0.5218, grain: 1, turb: 1, dome: 0.12, aur: 0.3, auLift: 0.028, mote: [1, 1.0], moment: 'birds' },
+  { name: 'Beech forest', sky: 'cumulus', skyOff: 0.379, prefix: 'bf', skyless: 1, lat: 55.7, view: 160,  hz: 0.66, forest: 1, dome: 0.06, par: 1.8, aur: 0.3, mote: [2, 0.9] },
   { name: 'Rail bridge', sky: 'atlantic', skyOff: 0.758, prefix: 'rb', piv: 0.62, wet: 1, lat: 55.5, view: 340,  hz: 0.645, body: 0.85, refl: 0.55, wave: 0.8, streak: 1, train: 1, spot: [0.5, 0.6124],
-    zoom: 1.25, pan: [0, -0.0154], aur: 1, lightSet: 1, dome: 0.45, auLift: 0.03 },
+    zoom: 1.25, pan: [0, -0.0154], aur: 1, lightSet: 1, dome: 0.16, auLift: 0.03 },
   { name: 'Waterfall cliffs', sky: 'atlantic', skyOff: 0.137, prefix: 'fa', lean: 0.006, wet: 1, lat: 62.1, view: 350,  hz: 0.507, body: 0.9, wave: 1.3, swell: 1, refl: 0.35, falls: 1, spot: [0.4956, 0.666],
     lit: -1, zoom: 1.06, pan: [0.05, 0], aur: 1, lightSet: 2, dome: 0.15, auLift: 0.06 },
   { name: 'Steam vent', sky: 'cumulus', skyOff: 0.516, prefix: 've', nightGain: 1.15, lat: 64.0, view: 10,  hz: 0.5449, steam: 1, spot: [0.50, 0.547], aur: 2, auLift: 0.10, lowLift: 2.4 },   // lowLift: its dark lava fields lifted near sunrise and sunset (at 3 degrees the ground was darker than after sunset, its bottom third near black under a bright sky: Fable review of round 4, 3 Dec 2026)
@@ -119,14 +119,15 @@ const PLACES = [
 // Denmark: hazy, paler, fewer stars, a warm low dome; the North Atlantic and Iceland: cooler, a thin green airglow band;
 // the Alps: crisp and deep; the tropics: humid, a softer horizon; the city: the lightest sky, amber-brown, a few stars
 const NSKY = {
-  dk:     { zen: [0.078, 0.104, 0.285], hor: [0.290, 0.320, 0.470], air: [0.35, 0.30], stars: 0.72 },
+  dk:     { zen: [0.052, 0.094, 0.325], hor: [0.185, 0.275, 0.545], air: [0.35, 0.30], stars: 0.72 },
+  wood:   { zen: [0.056, 0.096, 0.270], hor: [0.178, 0.272, 0.445], air: [0.35, 0.30], stars: 0.72 },   // under the beeches: the mist takes the night's colour, cooler and quieter than an open sky
   desert: { zen: [0.046, 0.080, 0.330], hor: [0.175, 0.265, 0.590], air: [0.55, 0.45], stars: 1.0 },
   atl:    { zen: [0.040, 0.108, 0.295], hor: [0.165, 0.300, 0.500], air: [1.30, 0.70], stars: 0.92 },
   alp:    { zen: [0.048, 0.084, 0.340], hor: [0.185, 0.275, 0.560], air: [0.80, 0.60], stars: 1.0 },
-  trop:   { zen: [0.055, 0.100, 0.305], hor: [0.230, 0.330, 0.530], air: [0.90, 0.80], stars: 0.95 },
+  trop:   { zen: [0.046, 0.096, 0.325], hor: [0.185, 0.305, 0.560], air: [0.90, 0.80], stars: 0.95 },
   city:   { zen: [0.058, 0.086, 0.315], hor: [0.360, 0.290, 0.500], air: [0, 0], stars: 1.0 },   // zenith bluer, 3 Dec 2026 (grey-mauve read as murky)
 };
-const NSKY_OF = { ba: 'dk', bf: 'dk', rb: 'dk', fa: 'atl', ve: 'atl', me: 'atl', gs: 'atl', cl: 'atl', al: 'alp', du: 'desert', sf: 'desert', tr: 'trop', ci: 'city' };
+const NSKY_OF = { ba: 'dk', bf: 'wood', rb: 'dk', fa: 'atl', ve: 'atl', me: 'atl', gs: 'atl', cl: 'atl', al: 'alp', du: 'desert', sf: 'desert', tr: 'trop', ci: 'city' };
 for (const pl of PLACES) { pl.nsky = NSKY[NSKY_OF[pl.prefix]] || NSKY.trop; pl.starCap *= pl.nsky.stars; }
 const TIMES = ['dawn', 'day', 'dusk'];
 const ORBIT = { src: 'orbit.jpg', hz: 0.45 };
@@ -856,7 +857,7 @@ function frame(now) {
     const north = sm(-0.2, 0.6, Math.cos(view * Math.PI / 180));   // the aurora is in the north
     gl.uniform4f(U('uAur'), auTex ? aurK[0] * aurDark * north : 0, aurK[1], aurK[2], P.auLift);
     if (fixed) window.__view = view;
-    f('uTrain', P.train * trainOn); f('uSpill', P.spill); f('uForest', P.forest); f('uStreak', P.streak); gl.uniform2f(U('uDrift'), P.lean * Math.tanh(dx * P.par / P.lean), 0.005 * Math.tanh(dy * P.par / 0.005));   // drift + tilt, eased toward at most P.lean across (1.2%; 1.8% where the depth is smooth, 0.6% at the waterfall, whose edge stepped past that, Fable 3 Dec 2026) and 0.5% up
+    f('uTrain', P.train * (trainOn ? 1 : 0.5)); f('uSpill', P.spill); f('uForest', P.forest); f('uStreak', P.streak); gl.uniform2f(U('uDrift'), P.lean * Math.tanh(dx * P.par / P.lean), 0.005 * Math.tanh(dy * P.par / 0.005));   // drift + tilt, eased toward at most P.lean across (1.2%; 1.8% where the depth is smooth, 0.6% at the waterfall, whose edge stepped past that, Fable 3 Dec 2026) and 0.5% up
     // the sun and the moon stay on the side the place's pictures are lit from
     const sunX = HOME.sunX(0.5 + P.lit * Math.max(0.2, Math.abs(sp.az - 180)) / 110, sp.el, P.hz, P); f('uSunX', sunX);
     const my = HOME.moonY(P.hz - (P.hz - 0.335) * Math.tanh(Math.max(mp.el, -3) / 14), P), mx = HOME.moonX(0.5 + P.lit * Math.abs(mp.az - 180) / 110, my, P);   // true direction, height eased toward the 32% line
