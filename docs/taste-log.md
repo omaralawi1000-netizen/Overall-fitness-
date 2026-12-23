@@ -69,6 +69,11 @@ Asked whether design threads should keep using it, Omar said: "No, delete that."
 
 ## Entries
 
+### 23 Dec 2026 · Train: the switch is "not bad at all", the exercises need real blur and a pull-up
+- **He said** (04:27): "By the way, the animation is not bad at all." And: "there's like no blur again on the exercises, and I would just want to make sure you can still pull up for more information". 04:28: "But make sure it also looks good. It doesn't look ugly ... very very good."
+- **Reading:** a blue picture behind the glass is not blur to him. He sees blur when the real things behind it show through softly and move. Third time on this glass, so live blur is a fixed rule for Train.
+- **Changed:** live blur of the room, the panel pulls up with the finger, more information under the exercises, Start stays at the bottom. No verdict yet.
+
 ### 23 Dec 2026 · Train: his own idea for the switch from Home
 - 02:18: "when we switch tabs to train ... the wallpaper zooms out ... slowly zooms out, then it goes on. The gym. Appears. Slowly. Um, and also that screen pop-up screen appears also."
 - Sent 04:14: a page to try, one movement both ways, a bit over half a second. **No verdict yet.** Asked: does it feel right, or should it go slower? Details in `train-screen.md`.
