@@ -1022,7 +1022,7 @@ const HOME = (() => {
       if (HOME_.asleep(draw)) return; requestAnimationFrame(draw); if (!mayDraw()) return; tick(now()); if (!D.key || !glass.r.length) return;
       const c = pal(elev), i = at(), n = M(i).n, G = carry(geom()), out = clamp(Math.abs(slotOf(i) - pos.v) / 0.5); css(sky, 'backgroundImage', `linear-gradient(${rgb(c[1])}, ${rgb(c[2])})`); tint(stage, skyD);
       const k = `${n}|${L.cap}`; if (num.dataset.k !== k) { num.dataset.k = k; num.innerHTML = esc(n).replace(':', `<small>${say('h')}</small>`); num.style.fontFamily = face(n); num.style.fontSize = `${L.cap / 0.788}px`; plainW = Math.max(1, num.offsetWidth); }
-      css(num, 'opacity', f1((1 - out) * (1 - clamp(hide.v)))); css(num, 'transform', `translate3d(24px,${f1(G.base - L.cap / 0.788 + (out + hide.v) * 40)}px,0)`);
+      /* its foot, 0.842 of its size down the line */ css(num, 'opacity', f1((1 - out) * (1 - clamp(hide.v)))); css(num, 'transform', `translate3d(24px,${f1(G.base - L.cap / 0.788 * 0.842 + (out + hide.v) * 40)}px,0)`);
       const up = wid.v > 0.004, pi = W3.page; for (const j of [0, 1]) { const r = glass.r[j]; box(panes[j], r[0] - r[2], r[1] - r[3], 2 * r[2], 2 * r[3], glass.rad[j], glass.a[j]); }
       { const r = glass.r[2]; box(panes[2], r[0] - r[2], r[1] - r[3], 2 * r[2], 2 * r[3], glass.rad[2], up ? 0 : glass.a[2]); }
       for (const j of [0, 1, 2]) { const r = nowR(j); box(panes[3 + j], r[0], r[1], r[2], Math.max(0, r[3]), 30, up ? (pi < 0 || pi === j ? sm(0, j ? 0.6 : 0.2, wid.v) : 1 - sm(0.02, 0.32, pgY.v)) : 0); }
