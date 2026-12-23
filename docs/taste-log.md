@@ -75,6 +75,14 @@ Asked whether design threads should keep using it, Omar said: "No, delete that."
 
 ## Entries
 
+### 23 Dec 2026, 05:09: the gym floor made better, the light is the clock (still pictures): waiting for his answer
+**He asked (04:47, on the six): "Honestly, which one would you pick? Over everybody, everyone's. Codex is very trash. I don't think it will work. But over everything that you made, which one is the best? Be fully honest... Also have a vision... Or maybe you could take something and make it better overall. Or maybe you have a better vision. Also, you have to think, in terms of animation, which has the highest potential to look good while I use it, and is user friendly, and looks amazing, and everything like that. Think very hard."**
+- So Codex's three (4 chalk, 5 stopwatch, 6 muscles) are OUT on his word.
+- Claude's pick: 1, the gym floor, with the flick from 2. Pictures: `aven2/workout-light-2026-12-23/1-step-by-step.jpg`, `2-machine-hang-evening.jpg` (README there: how it works, how it is drawn, rules for the builder).
+- The idea: one light. It lies on the bar while you lift, floods down over the floor when you log, and its edge walks back up to the bar as the break runs out; the numbers turn from white to dark where it passes. In a dead hang it goes down to a goal line, in the evening it is a round lamp.
+- Claude's score 9, weakest point: while the edge cuts through the time, the number takes a blink longer to read. Not seen moving, not on a phone. GPT Astra (told what the light is meant to be): beauty 8, ease 7, workout 9, motion 9, "worth it"; after it came Undo when a set is logged, "Next:" in the break, one edge through the time and a shadow under the hang bar.
+- A guess again: Claude has picked wrong on this screen before.
+
 ### 23 Dec 2026, 04:45: six options side by side (still pictures): waiting for his pick
 **He asked for them (04:21, spoken): "Yes, but it also has to, be, very good, nice looking, but also, it has to be user friendly in functionality, but it also has to be beautiful. And, not cluttered and organized and everything like that." "Can you give me some different options? And also have Codex draw some ones."** Then (04:29, to every thread): "take a look at your work many times, see if it actually makes sense. That's what I'm meaning by logic." "And it looks good."
 - Pictures: `aven2/workout-options-2026-12-23/1-all-six.jpg` (README there: scores, weakest points, source). Same exercise, set and next weight in all, only the set he is on.
