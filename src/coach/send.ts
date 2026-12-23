@@ -24,7 +24,7 @@ import { sentencesOf, turnLanguage, type CoachLanguage } from './language';
 import { understand } from '../engine/parse';
 import { correctionReply, justLogged, moreOf } from './corrections';
 import { askLogDate, logDate } from './log-date';
-import { checkInReport, exactMeasurement, fence, numbersIn, type UntrustedSource } from './untrusted';
+import { checkInReport, exactMeasurement, fence, numbersIn, tells, type UntrustedSource } from './untrusted';
 import { asGuest, hasLegacyPrivateTurn, privateTurn } from './privacy';
 import { aboutOpen, foodTurn, askedFoodsIn, guard, quotesWithheld, remainingPortion, type OpenPortion, type SlipId } from './slips';
 import { LOOK_BACK_TOOL, LOOK_LIMITS, lookBack, lookedKcal, lookedNumbers, lookNote, looksAtToday, type ToolSpec } from './look-back';
@@ -607,13 +607,14 @@ export async function send(e: Engine, talk: Talk, text: string, o: SendOptions):
   // what they said they did stays logged, whatever is wrong with the words around it
   const told = (r: ModelReply) => r.actions.filter((a) => a.how === 'do' && writesDown(a));
   let retryFailed: string | undefined;
-  const ctx = { ...checkContext(text, before, sheet, lookedIn(before, recordsRead())), ...(ev1 ? { sourced: true } : {}), logged: told(reply).length > 0 };
+  const ctx = { ...checkContext(text, before, sheet, lookedIn(before, recordsRead())), ...(ev1 ? { sourced: true } : {}), logged: told(reply).length > 0, unsaved: !reply.actions.length && !reply.brokenDo?.length && !accepts(text) && !untrusted && tells('log_food', text) };
   let retryReply: ModelReply | undefined;
   // the retry is the same request with the reason on its last turn, so the playbook cards stay (as in the exam); a turn that
   // searched keeps its passages and doesn't search again, but may still look in their records. An answer checked against its sources isn't asked where its figures
   // come from a second time
   const g = local ? { retried: false, fellBack: false, slips: [], say: reply.say } : await guard(reply.say, ctx, lang, async (note) => {
     const read = looks.length;
+    ctx.unsaved = false; // asked once; an answer that still says it is put right by finishTurn
     const again = await o.ask(brain.model, { ...req, turns: req.turns.map((x, i) => (i === req.turns.length - 1 ? { ...x, text: `${x.text}\n\n${note}` } : x)) }, effort, { ...(o.signal ? { signal: o.signal } : {}), ...(look ? { look } : {}) });
     usd += again.usd; ms += again.ms;
     // a figure of theirs it had made up, looked up this time: the check and the kept turn know it too

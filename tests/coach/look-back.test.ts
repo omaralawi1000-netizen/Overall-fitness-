@@ -352,7 +352,7 @@ describe('in an answer', () => {
         const today = /Today is \w+ (\S+)\./.exec(tools!.look!.note)![1];
         for (const i of inputs) tools!.look!.run({ what: 'food', words: '', ...i, from: i.from ?? today, to: i.to ?? today });
         left = tools!.look!.left();
-        return { reply: say('Added 250 ml.'), usd: 0, ms: r ? 1 : 0 };
+        return { reply: say('Okay.'), usd: 0, ms: r ? 1 : 0 };
       };
       await send(f.e, newTalk(), 'actually add 250 ml more, I had a second glass', { ask, now: f.c.now(), tz: ETZ, lang: 'en' });
       return left;

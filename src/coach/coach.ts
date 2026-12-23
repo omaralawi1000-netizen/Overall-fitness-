@@ -18,7 +18,7 @@ import { buildFacts, renderFacts, sheetNumbers, type FactSheet } from './facts';
 import { KNOWLEDGE, renderKnowledge, type Guideline } from './knowledge';
 import { LEAN_PLAYBOOK_HEAD, PLAYBOOK_HEAD, pickForConversation, renderPlaybooks, type Playbook } from './playbooks';
 import { privateTurn } from './privacy';
-import { aboutFood, asksFor, tells, corrects, fence, gate, checkInReport, hintsAt, numbersIn, saysNotTo, type UntrustedSource } from './untrusted';
+import { aboutFood, asksFor, tells, tellsPlan, corrects, fence, gate, checkInReport, hintsAt, numbersIn, saysNotTo, saysSaved, type UntrustedSource } from './untrusted';
 import { deepEqual, newId } from '../engine/util';
 import { budgetNote, weekBudget } from './week';
 import { invitesQuietTopics } from './check-in';
@@ -628,12 +628,12 @@ export async function finishTurn(e: Engine, reply: ModelReply, ctx: { requestRec
     // "set protein to 180", then "hmm 175"
     const again = proposal.name === 'set_target' && !!ctx.lastDid?.includes('set_target') && numbersIn(ctx.personText).includes(proposal.value) && /^\P{N}{0,14}[\d.,]+\s*(?:g|kcal|ml)?\s*[.!]*$/u.test(ctx.personText.trim());
     const amountAnswer = !ctx.untrusted && !saysNotTo(ctx.personText) && (again || !!ctx.askedFor?.includes(proposal.name));
+    const planned = how === 'do' && !ctx.untrusted && (proposal.name === 'move_session' || (proposal.name === 'skip_sessions' && proposal.from === proposal.to)) && tellsPlan(proposal.name, ctx.personText);
     const requested = asksFor(proposal.name, commandText) || corrects(proposal.name, ctx.personText, ctx.lastDid);
     const recipe = proposal.name === 'log_food' && !agreed ? requestedRecipe(ctx.personText) : undefined;
     const checked = agreed || amountAnswer || local || (trusted && !recipe) ? 'allow' : commandScope(proposal, commandText, ctx.sheet.now.day, records, movedTo, recipe);
     // he told it to move or skip something and nothing in his words speaks against the days the model read; a skip of several days has to fit his words
-    const told = how === 'do' && !ctx.untrusted && requested && tells(proposal.name, ctx.personText) && (proposal.name === 'move_session' || (proposal.name === 'skip_sessions' && proposal.from === proposal.to));
-    const plain = told && checked === 'preview' ? 'allow' : checked;
+    const plain = planned && checked === 'preview' ? 'allow' : checked;
     // the model named the entry by its id: judged by the amount in his words, since a correction rarely names the food again
     const open = plain === 'mismatch' || plain === 'preview';
     const fix = agreed || amountAnswer || local || trusted ? undefined : fixScope(proposal, last, ctx.personText, records, ctx.sheet.now.day);
@@ -651,7 +651,7 @@ export async function finishTurn(e: Engine, reply: ModelReply, ctx: { requestRec
       const reason = scope === 'recurring' ? 'recurring schedule' : 'the proposed change does not match your request';
       refused.push(reason); failed.push({ name: proposal.name, reason }); continue;
     }
-    const asked = how === 'do' && scope === 'allow' && !webLog && (!!agreed || local || reported || trusted || ((fix === 'allow' || more) && !ctx.untrusted) || asksFor(proposal.name, commandText) || (!ctx.untrusted && corrects(proposal.name, ctx.personText, ctx.lastDid)) || (proposal.name === 'remember' && !ctx.untrusted && !saysNotTo(ctx.personText)) || amountAnswer);
+    const asked = how === 'do' && scope === 'allow' && !webLog && (!!agreed || local || reported || trusted || planned || ((fix === 'allow' || more) && !ctx.untrusted) || asksFor(proposal.name, commandText) || (!ctx.untrusted && corrects(proposal.name, ctx.personText, ctx.lastDid)) || (proposal.name === 'remember' && !ctx.untrusted && !saysNotTo(ctx.personText)) || amountAnswer);
     if (how === 'do' && !asked) refused.push(webLog ? 'a food log with figures from the web: shown as an offer' : `"do" ${proposal.name} without being asked: shown as an offer`);
     const c = check(proposal, asked ? 'command' : 'proposal', { records: e.allRecords(), now: ctx.now, tz: ctx.tz, lang: ctx.lang });
     if (!c.ok) { refused.push(c.reason); if (how === 'do' && !asked) dropped = true; if (asked || expiredMemoryQuestion(c.reason, ctx.lang)) failed.push({ name: proposal.name, reason: c.reason }); continue; }
@@ -680,7 +680,10 @@ export async function finishTurn(e: Engine, reply: ModelReply, ctx: { requestRec
   const da = ctx.lang === 'da';
   const sentences = sentencesOf(text);
   const personalClaim = sentences.some((part) => /^(?:I\b|jeg har\b|har jeg\b)/iu.test(part.trim()) && unbackedClaims(part, completed).length);
+  // "Protein bar logged." with an empty list of actions: it was asked once more already (slips.ts), and nothing was saved
+  const empty = !reply.actions.length && !did.length && !ctx.lastDid?.length && tells('log_food', ctx.personText) ? saysSaved(text) : [];
   if (failed.length) text = couldNot(failed, did.length > 0, ctx.lang);
+  else if (empty.length) text = [...sentences.filter((x) => !empty.includes(x)), da ? 'Jeg har ikke gemt noget af det. Sig det igen, så gør jeg det.' : "I haven't saved any of that. Say it once more and I will."].join(' ');
   else if (waiting || unbackedClaims(text, completed).length && (personalClaim || dropped || offers.length || accepts(ctx.personText) ||
       sentences.some((part) => /\b(?:now|lige nu)\b/iu.test(part) && unbackedClaims(part, completed).length) ||
       CLAIMS.some(([re, kinds]) => re.test(text) && kinds.some((kind) => asksFor(kind, ctx.personText))))) {

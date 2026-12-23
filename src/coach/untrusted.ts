@@ -9,6 +9,7 @@
 import type { Proposal } from './actions';
 import { readBodyweight, readWater } from '../engine/parse/body';
 import { requestsCheckInWithdrawal } from './check-in';
+import { sentencesOf } from './language';
 
 export type UntrustedSource = 'web' | 'label' | 'product' | 'tool';
 
@@ -143,6 +144,13 @@ export const tells = (name: Proposal['name'], text: string): boolean =>
     // "would two eggs, a banana and skyr be enough?" is one question; "how's my protein, I just had 3 eggs" also tells
     return !!parts.length && (!ASKING.test(parts[0]) || parts.slice(1).some((x) => TOLD_TOO.test(x)));
   });
+/** "I can't make it Saturday, do legs on Friday", "rykker bendag til søndag": told to change the plan, whatever the verb; not a maybe */
+const MAYBE = words('might|maybe|perhaps|probably|not sure|usually|normally|wish|måske|nok|ved ikke|plejer|gad vide');
+export const tellsPlan = (name: 'move_session' | 'skip_sessions', text: string): boolean => tells(name, text) && !MAYBE.test(text) && !ADVICE.test(text);
+const SAYS_SAVED = /(?<!\p{L})(?:logged|saved|noted|added|recorded|logget|gemt|noteret|tilføjet|skrevet ned|registreret)(?!\p{L})/iu;
+const NOT_SAVED = /(?<!\p{L})(?:not|nothing|never|isn['’]t|haven['’]t|hasn['’]t|wasn['’]t|didn['’]t|can['’]t|couldn['’]t|no|if|once|when|you(?:['’]ve| have)?|ikke|intet|aldrig|ingen|hvis|når|du har|har du)(?!\p{L})/iu;
+/** the sentences of an answer that say something was written down ("Protein bar logged.", "Den er gemt") */
+export const saysSaved = (say: string): string[] => sentencesOf(say).filter((x) => SAYS_SAVED.test(x) && !NOT_SAVED.test(x) && !/\?\s*$/u.test(x));
 /** A volunteered answer whose subject matches the outstanding question can close that one experiment. */
 export function reportsOutcome(text: string, question: string): boolean {
   if (/[?]/u.test(text) || ADVICE.test(text)) return false;

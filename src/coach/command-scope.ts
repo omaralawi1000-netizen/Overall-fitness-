@@ -273,7 +273,10 @@ function calendarScope(p: Extract<Proposal, { name: 'skip_sessions' | 'move_sess
   const mentioned = routines.filter((r) => foodWords(r.name).length && new RegExp(`(?<![\\p{L}])${norm(r.name).replace(/[.*+?^${}()|[\]\\]/g,'\\$&')}(?![\\p{L}])`, 'iu').test(text));
   const named = new Set(mentioned.map((r) => r.id));
   text = absoluteOffsets(text, today);
-  const days = mentionedDays(text, today, 'future', p.name === 'move_session');
+  // "legs on Friday instead of Thursday": the new day is said first
+  const swapped = p.name === 'move_session' && /(?:instead of|rather than|i stedet for|frem for)\s+(?:on |på |om )?\p{L}+[.!?]*\s*$/iu.test(text);
+  const days = mentionedDays(text, today, 'future', p.name === 'move_session' && !swapped);
+  if (swapped) days.reverse();
   if (days.some((d) => !isDayKey(d)) || !isDayKey(p.from) || !isDayKey(p.to) || p.from < today || diffDays(p.to, today) > 42) return 'mismatch';
   const leftover = mentioned.reduce((words, routine) => words.replaceAll(norm(routine.name), ' '), norm(text).replace(dates, ' '));
   const wordsOf = (t: string) => t.replace(/['’]s\b/gu, ' ').replace(/[^\p{L} ]/gu, ' ').split(/\s+/u).filter(Boolean);

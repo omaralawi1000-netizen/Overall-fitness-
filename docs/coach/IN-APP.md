@@ -61,8 +61,11 @@ certain goes to the Coach, and what he tells the Coach he did is written down at
 
 - **The model understands, the code writes.** Before, code checked the model's reading word by word against his sentence, and most real
   sentences ended on a button. Now `finishTurn` runs what only writes down (`writesDown`) when the message tells something (`tells`: not
-  a pure question, a what-if or "don't log it") and nothing came from the web. Targets, notes and the plan keep their old checks, except a plain
-  "skip legs on Saturday" or "move pull to Sunday", which is done at once when nothing in his words speaks against it.
+  a pure question, a what-if or "don't log it") and nothing came from the web. Targets and notes keep their old checks. Moving one
+  session or skipping one day is done at once, whatever the verb ("I can't make it Saturday, legs on Friday"), unless he only wonders
+  ("might", "should I") or his words name other days (`tellsPlan`).
+- **"Saved" with nothing saved:** when the answer says so and changes nothing, the model is asked once more (`says-saved` in `slips.ts`); if it
+  still saves nothing, he is told that plainly.
 - **Misheard words:** the prompt says he dictates. "500 grams of skewer with blueberries" is skyr, and it is logged without asking.
 - **What it can write:** food, water, weight, sport, sets, sleep, a body measurement, a deleted entry, a started workout, the last
   change undone (`own-log.ts`), on any past day. Two words in the exercise name carry the rest: "warm-up" and "correction". Sets go into the open workout, else into that day's finished one, else into a new finished one.
@@ -75,10 +78,12 @@ certain goes to the Coach, and what he tells the Coach he did is written down at
 - **The test:** `exam/brains/said/` has 1,013 things a person says, and what must be in the log after each. Half were written by GPT
   and are never worked on, only scored. Run: `exam/brains/said-live.test.ts`.
 - **Scores, 23 Dec, the app's own model (Sonnet 5.5), the same 338 sentences:** before 135 right, 113 only on a button, 90 wrong; after
-  309 right, 4 on a button, 25 wrong. The hidden half went from 44 to 135 of 149, and nothing that was right went wrong. GPT Astra as the
+  309 right, 4 on a button, 25 wrong. The hidden half went from 44 to 135 of 149, and nothing that was right went wrong. The whole hidden half, once,
+  at 93f41b6: 393 of 445 right (88%), 17 on a button, 35 wrong; of the 296 never run before, 256 (86.5%). Most misses were plan changes on a
+  button, now fixed as above; the rest are an amount asked for though it was given and a part of a long message lost. These sentences are no
+  longer fresh: the next honest score needs new ones. GPT Astra as the
   Coach, on two small samples that only partly overlap: 1 of 15 before, 14 of 14 after.
-- **Outside review:** GPT Astra read the change twice, 28 findings, 25 fixed with tests. Left: an answer can name something it didn't save (the
-  receipt under it is right); a second, separate workout on the same day joins the first; nothing marks a food as eaten by weight before or after
+- **Outside review:** GPT Astra read the change twice, 28 findings, 25 fixed with tests. Left: a second, separate workout on the same day joins the first; nothing marks a food as eaten by weight before or after
   cooking unless he says it.
 - **His voice:** today that is the microphone on the phone's keyboard, and the words arrive as text. The app's own speech input still needs a pick
   (`docs/INVENTORY.md` item 16); whatever it is, handing it his usual foods and lifts as expected words is what stops "skyr" becoming "skewer".

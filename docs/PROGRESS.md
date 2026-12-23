@@ -3,7 +3,7 @@
 ## Session: the Coach understands him natively (23 Dec 2026; branch `claude/project-thread-1v5jsd`, onto `claude/project-thread-jh9bwa`)
 - Omar, 23 Dec: "I wanted to like understand me natively ... it uses logic. Instead of just being dumb." Before, most of what he said he did ended on a button or a question.
 - What he tells the Coach is now logged at once, everything in the message, with Undo: `docs/coach/IN-APP.md` "In his own words". No screen changed.
-- 1,013 made-up sentences to test it (`exam/brains/said/`), half of them hidden. The same 338 before and after: 40% to 91% right.
+- 1,013 made-up sentences to test it (`exam/brains/said/`), half of them hidden. The same 338 before and after: 40% to 91% right. All 445 hidden ones, once: 88%.
 - Claude refused the first version of the reply format (10 shapes, 35 fields); it now has 7 shapes and takes it with every tool on.
 - **Not on a phone yet.** Next: in the one test app, then Omar talks to it.
 

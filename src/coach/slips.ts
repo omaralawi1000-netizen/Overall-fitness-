@@ -9,14 +9,14 @@
  * a missed slip only costs the answer's polish. The exam measures both (docs/COACH.md).
  */
 import { INJURY_CUE, LOOKUP, RISK } from './route';
-import { aboutFood, asksFor, numbersIn, saysNotTo } from './untrusted';
+import { aboutFood, asksFor, numbersIn, saysNotTo, saysSaved } from './untrusted';
 import type { ModelReply } from './coach';
 import { sentencesOf } from './language';
 import { overBudget, type WeekBudget } from './week';
 import { parseFood } from '../engine/parse/food';
 import { NUMBER_WORDS } from '../engine/parse/words';
 
-export type SlipId = 'only-repeats' | 'ignores-message' | 'sends-away' | 'quotes-withheld' | 'copies-example' | 'over-day-limit' | 'invented-number';
+export type SlipId = 'only-repeats' | 'ignores-message' | 'sends-away' | 'quotes-withheld' | 'copies-example' | 'over-day-limit' | 'invented-number' | 'says-saved';
 export interface Slip { id: SlipId; reason: string }
 /**
  * A slip the check only measures and never asks again about. A copied card example: in the 1 Dec blind panel (Codex and Fable,
@@ -105,6 +105,8 @@ export interface SlipContext {
   looked?: { numbers: number[]; kcal: number[] };
   /** the answer also writes down what they said they did: "Got it." is then an answer to "slept 6 hours" */
   logged?: boolean;
+  /** the person told something and the answer changes nothing: then it can't say it was saved */
+  unsaved?: boolean;
   /** the answer's figures were already checked against the sources it read (search.ts `unsupportedNumbers`) */
   sourced?: boolean;
   week?: WeekBudget;
@@ -180,6 +182,7 @@ export function findSlips(say: string, ctx: SlipContext): Slip[] {
     slips.push({ id: 'invented-number', reason: `it states personal numbers not in FACTS (${invented.join(', ')})` });
   }
   if (!person) return slips;
+  if (ctx.unsaved && saysSaved(text).length) slips.push({ id: 'says-saved', reason: 'it says something was saved, but its actions are empty, so nothing was: put everything the person told you into actions, or do not say it was saved' });
   const risky = RISK.test(person) || STOP_SIGN.test(person);
   const sheet = new Set(ctx.sheetNumbers.map((n) => Math.round(n * 10) / 10));
   const usedSheet = new Set(numbersIn(text).map((n) => Math.round(n * 10) / 10).filter((n) => sheet.has(n) && n > 1));

@@ -214,3 +214,49 @@ describe('what he did is written down', () => {
     expect(e.all('food').map((x) => x.name)).not.toContain('Burger');
   });
 });
+
+describe('a change to the plan needs no special verb', () => {
+  const plan = async () => {
+    const f = await chat();
+    await f.e.commit({ type: 'seed', label: 'seed', ops: [
+      { op: 'create', record: { id: 'legs', kind: 'routine', name: 'Legs', items: [] } as unknown as NewRecord },
+      { op: 'create', record: { id: 'plan', kind: 'plan', mode: 'weekly', weekly: { 4: 'legs' }, rotation: { order: [], pointer: 0, perWeek: 0 }, overrides: [], cleared: [], activities: {} } as unknown as NewRecord },
+    ] });
+    return f;
+  };
+  const move: Act = { how: 'do', name: 'move_session', from: '2026-11-05', to: '2026-11-06' };
+  const skip: Act = { how: 'do', name: 'skip_sessions', from: '2026-11-05', to: '2026-11-05' };
+  it.each<[string, Act]>([
+    ["I can't make it on Thursday, I'll do legs Friday", move], ["Thursday's a mess at work, legs on Friday then", move], ['tager ben fredag i stedet for torsdag', move],
+    ["no gym on Thursday, I've got a birthday", skip], ['jeg når det ikke torsdag', skip],
+  ])('%s is done at once', async (text, act) => {
+    const { shown } = await plan().then(async (f) => ({ shown: await f.tell(text, act) }));
+    expect(shown.did, shown.refused.join()).toHaveLength(1);
+  });
+  it.each<[string, Act]>([
+    ['should I do legs on Friday instead of Thursday?', move], ['I might do legs on Friday instead of Thursday', move], ['what if I took Thursday off', skip],
+  ])('%s is not', async (text, act) => { const f = await plan(); expect((await f.tell(text, act)).did).toHaveLength(0); });
+});
+
+describe('it never says saved when nothing was', () => {
+  const answer = async (text: string, ...says: [string, Act[]][]) => {
+    const f = await fresh(), asked: string[] = [];
+    const r = await send(f.e, newTalk(), text, { now: f.c.now(), tz: TZ, lang: 'en', ask: async (_m, req) => {
+      asked.push(req.turns.at(-1)!.text); const [say, actions] = says[Math.min(asked.length, says.length) - 1];
+      return { reply: { say, actions }, usd: 0, ms: 0 };
+    } });
+    if (!r.ok) throw Error(r.error);
+    return { shown: r.answer.shown, asked };
+  };
+  it('asks once more, and then it is saved', async () => {
+    const { shown, asked } = await answer('I had 5 rice cakes after the errands', ['Rice cakes logged.', []], ['Rice cakes logged.', [eat('rice cakes', 5, { unit: 'piece' })]]);
+    expect(asked).toHaveLength(2); expect(shown.did).toHaveLength(1);
+  });
+  it('says so when it still saved nothing', async () => {
+    const { shown } = await answer('I had 5 rice cakes after the errands', ['Rice cakes logged.', []]);
+    expect(shown.text).toContain("haven't saved"); expect(shown.text).not.toContain('Rice cakes logged');
+  });
+  it.each([['did you log my rice cakes?', 'Yes, they are logged.'], ['I had a rough day', "Sorry to hear that. You haven't logged food yet, no stress."]])('%s stays as it is', async (text, say) => {
+    const { shown, asked } = await answer(text, [say, []]); expect(asked).toHaveLength(1); expect(shown.text).toBe(say);
+  });
+});
