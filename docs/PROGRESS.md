@@ -5,7 +5,11 @@
   The home of DESIGN.md 9 and its 125 tests are gone; what they knew about odd days lives on in `tests/home/edges.test.ts`.
 - The bar has one size and one set of drawings on every tab now (60 high, 14 from the edges). A day marked complete in Food is never asked about on Home. After midnight Home keeps the day the other screens keep.
 - Found on the way: with three years of records every screen's day arithmetic was slow (Android's calendar asked once per record). Now asked once a day.
-- **Not checked on a phone yet.** Next: the phone build here, then the OnePlus, then the place moving back on a swipe up.
+- GitHub's emulator, 23 Dec 03:12 UTC (`e21ee07`, run 51228412433): builds, starts, lock screen and the ordinary Thursday all pass (without the pictures, on the plain sky).
+- A half kilo keeps its point in all 13 places: it stands on the land, or above the mist (`RIDGE` in `page/home.js`; a new place needs its row there).
+- **A try beside it, not in the app:** the place and the big number step back together on a swipe up. Page and code: shared folder `aven2/home-steps-back-2026-12-23/`. In only if Omar says it feels better.
+- What each screen is doing now, for all five: shared folder `aven2/screens-now/` (one short file each; Omar, 23 Dec: "make sure all the sections ... can talk together").
+- **Not checked on a phone yet.** Next: the OnePlus, and his feel on the step back.
 
 ## Session: what the OnePlus showed on the lock-screen steps (23 Dec 2026; branch `claude/project-thread-jh9bwa`)
 - **A scroll pressed the button it began on** (8 of 8 slow swipes on Train; it marked a day complete on Food and once started a workout).

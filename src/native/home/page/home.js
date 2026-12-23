@@ -86,7 +86,8 @@ const HOME = (() => {
     du: { base: 0.435, low: 0.50, peak: 0.42 }, ve: { base: 0.466, low: 0.53, peak: 0.440 }, fa: { base: 0.507, ink: 'lt', front: 1, soft: 0.004, behind: 0.470 }, gs: { base: 0.488, front: 1, soft: 0.05 }, bf: { base: 0.50, front: 1, soft: 0.13, ink: 'mist' } };
   // how far the land reaches up over the number's line, where a point can stand: every 20 of a picture 412 wide, from 60 on. Measured on the finished pictures
   const RIDGE = { sf: [27, 33, 37, 40, 40, 35, 25, 18, 8, 0, 9, 25, 40], ci: [0, 0, 0, 0, 0, 0, 23, 23, 0, 0, 0, 12, 24], al: [1, 0, 10, 7, 0, 19, 30, 38, 31, 26, 9, 13, 7], ba: [0, 7, 7, 2, 5, 7, 7, 9, 10, 10, 10, 10, 10],
-    cl: [60, 60, 57, 54, 26, 0, 0, 0, 22, 7, 10, 10, 10], me: [44, 47, 47, 43, 35, 31, 29, 28, 25, 22, 24, 25, 30], rb: [17, 5, 5, 5, 5, 5, 6, 7, 6, 6, 6, 6, 6], du: [0, 0, 0, 0, 4, 13, 22, 31, 41, 49, 56, 57, 47], ve: [0, 0, 0, 0, 0, 4, 10, 15, 23, 30, 37, 40, 40] };
+    cl: [60, 60, 57, 54, 26, 0, 0, 0, 22, 7, 10, 10, 10], me: [44, 47, 47, 43, 35, 31, 29, 28, 25, 22, 24, 25, 30], rb: [17, 5, 5, 5, 5, 5, 6, 7, 6, 6, 6, 6, 6], du: [0, 0, 0, 0, 4, 13, 22, 31, 41, 49, 56, 57, 47], ve: [0, 0, 0, 0, 0, 4, 10, 15, 23, 30, 37, 40, 40],
+    fa: [0, 0, 0, 0, 0, 0, 1, 12, 22, 30, 33, 35, 37], bf: Array(13).fill(50) };   // in the forest it is the mist that rises: it hides a point long before it hides a digit
   // the path of the earlier numbers, from the last one at your feet away to the left: middle of the number, its foot, its height, as parts of the screen
   const lane = (hz, f, xs, h = 0.46) => (xs || [0.68, 0.40, 0.175]).map((x, k) => { const z = 1 + 0.75 * k; return [x, hz + (f - hz) / z, h * (f - hz) / z * (1 + 0.07 * k)]; });
   const FEET = { sf: lane(0.505, 0.80), ci: lane(0.605, 0.845), al: lane(0.60, 0.845), ba: lane(0.50, 0.84), tr: lane(0.53, 0.83), cl: lane(0.51, 0.84, [0.25, 0.52, 0.74], 0.40),

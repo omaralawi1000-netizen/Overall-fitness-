@@ -79,6 +79,7 @@ Asked whether design threads should keep using it, Omar said: "No, delete that."
 "Okay, if you're sure, remember, don't be lazy, okay? Because I want you to actually, I, you know how high my bar is. So if you
 actually see something that can be better, please, or you have a vision, please don't hesitate to ask if you can do it."
 Reading: yes to the test app with his real data, not to the live app. After it, one try: the place moving back a little on a swipe up.
+- The try, sent 04:18, no verdict yet: https://claude.ai/artifact/TqqWzpZLq3xX2uP3WKu6sF next to the page he said yes to. The first version only shrank the land and you could barely see it, because the land you look at sits right on the point it shrinks towards. Now the number goes back with its land (0.88 at the top of the swipe).
 
 ### 23 Dec 2026, 00:56: the polished widgets on Home: "YES, LOOKS VERY GOOD"
 On version `222e`. **His words: "Yes, looks very good. Do you have any uniqueness to add? Like, do you have any more things to add? Do you have any suggestions, or should we just go with this? I mean, we can polish to the end of time, and new models will come. And I know that. I just, I feel like there are things there can be better. Maybe the background moving away. No. Actually, damn, bro. I don't know."** About Home only.
