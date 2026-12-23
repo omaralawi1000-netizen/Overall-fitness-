@@ -31,8 +31,8 @@ import { bodyPart, checkOwnLog, isOwnLog, sportOf, type OwnLog } from './own-log
 import { checkedSetLog, type SetLog, type SetUndo } from './set-log';
 import { workoutFinish } from './short-workout';
 import { startRoutine } from '../engine/training';
-import { dayPlan, move } from '../engine/week';
-import { SPORT_WORDS } from '../engine/week-words';
+import { after, dayPlan, move, skip, type Edit } from '../engine/week';
+import { SPORT_WORDS, sportNamed } from '../engine/week-words';
 import { openDrafts, sessionDay } from '../engine/workout';
 import { deepEqual, newId } from '../engine/util';
 
@@ -515,6 +515,22 @@ export function check(p: Proposal, mode: Mode, o: { records: AnyRecord[]; now: n
         const r = routineOn(plan, d);
         if (r && (!want || only.has(r))) days.push(d);
       }
+      // "skip wrestling on Tuesday": a sport of the week is off on its days, by the week's own skip
+      const sport = want && !only.size ? sportNamed(want) : undefined;
+      if (!days.length && (sport || (!want && p.from === p.to))) {
+        let now = o.records, last: Edit | undefined;
+        const off: { day: string; sport: ActivityType }[] = [];
+        for (let d = p.from; d <= p.to; d = addDays(d, 1)) for (const i of dayPlan(now, d, day).items) {
+          if (!i.sport || (sport && i.sport !== sport)) continue;
+          const edit = skip(now, { today: day, day: d, key: i.key });
+          if (edit.ok) { last = edit; now = after(now, edit, day); off.push({ day: d, sport: i.sport }); }
+        }
+        if (last) {
+          const set = Object.assign({}, ...last.ops.flatMap((x) => (x.op === 'update' && x.id === plan.id ? [x.set] : []))) as Partial<Plan>;
+          const names = [...new Set(off.map((x) => SPORT_WORDS[x.sport][da ? 'da' : 'en'].toLowerCase()))].join(', ');
+          return ok(mode === 'proposal', `${da ? 'sprang over' : 'skipped'} ${names} (${off.map((x) => dayName(x.day, da)).join(', ')})`, [{ op: 'update', id: plan.id, ifRev: plan.rev, set }], planScope(plan, off.map((x) => x.day)));
+        }
+      }
       if (!days.length) return { ok: false, reason: p.routine ? `no ${p.routine} planned in that time` : 'nothing is planned in that time' };
       const overrides = plan.overrides.filter((x) => !days.includes(x.date));
       const cleared = [...new Set([...plan.cleared, ...days])];
@@ -715,7 +731,8 @@ function verify(c: Extract<Checked, { ok: true }>, e: Engine): boolean {
       return r?.kind === 'plan' && !r.deleted && op.op === 'update' &&
         deepEqual(r.overrides, op.set.overrides) && deepEqual(r.cleared, op.set.cleared);
     }
-    case 'skip_sessions': { const plan = r as unknown as Plan | undefined; const set = op.op === 'update' ? (op.set as Partial<Plan>).cleared ?? [] : []; return !!plan && !plan.deleted && set.every((d) => !routineOn(plan, d)); }
+    case 'skip_sessions': { const plan = r as unknown as Plan | undefined; const set = op.op === 'update' ? (op.set as Partial<Plan>).cleared ?? [] : []; const off = op.op === 'update' ? (op.set as Partial<Plan>).sportOff ?? [] : [];
+      return !!plan && !plan.deleted && set.every((d) => !routineOn(plan, d)) && off.every((x) => plan.sportOff?.some((y) => deepEqual(x, y))); }
     case 'log_food': if (op.op === 'update') return r?.kind === 'food' && !r.deleted && r.day === p.day && r.meal === p.meal;
       return r?.kind === 'food' && !r.deleted && r.day === p.day && r.name === p.food && r.portion.amount === p.amount &&
       r.portion.unit === p.unit && r.nutrients.kcal === p.kcal && r.nutrients.protein === p.protein;

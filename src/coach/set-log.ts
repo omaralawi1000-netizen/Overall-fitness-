@@ -71,6 +71,8 @@ export function localSetReply(records: AnyRecord[], context: SetContext, text: s
   const number = match?.[3].toLowerCase() ?? '';
   const ordinal = NUMBER_WORDS[number] ?? Number(number);
   const selected = Number.isSafeInteger(ordinal) && ordinal > 0 && !(match?.[2].toLowerCase() === 'set' && number === 'to') ? match : null;
+  // "sæt 30 gram mandler på" is food put on the log, not set number 30
+  if (selected && !selected[1] && /^(?:g|gram|gr|ml|cl|dl|l|liter|kg|kcal|stk|skiver?|slices?|grams?)(?!\p{L})/iu.test(selected[4])) return;
   const phrase = selected?.[4] ?? words.replace(/^(?:(?:this|the|my|mit|dette)\s+)?(?:set|sæt)\s*[:,]\s*/iu, '');
   const ask = () => say('Which set? Give the exercise, set number and what you lifted.', 'Hvilket sæt? Skriv øvelsen, sætnummeret og det, du løftede.');
   if (/[?]/u.test(clean) || /[−-]\s*\d|;|\b(?:or|eller)\b/iu.test(phrase)) return explicit || selected ? ask() : undefined;

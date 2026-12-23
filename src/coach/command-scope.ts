@@ -4,6 +4,8 @@ import { parseFood } from '../engine/parse/food';
 import { addDays, dayKeyAt, diffDays, isDayKey, startOfWeek, weekdayOf } from '../engine/time';
 import type { AnyRecord, FoodLog, Plan, Routine, Settings } from '../engine/model';
 import type { Proposal, TargetKey } from './actions';
+import { dayPlan } from '../engine/week';
+import { sportNamed } from '../engine/week-words';
 import { routineOn } from './training-facts';
 import { millilitres, numbersIn, requestedMeasurements } from './untrusted';
 
@@ -48,10 +50,17 @@ function mentionedDays(text: string, today: string, direction: 'future' | 'past'
   });
 }
 
-/** The coming days a sentence names, in the order said, and what is left without them. Nothing for "next Monday": it
- * means this week's to some and the week after to others. */
+/** "next Friday" said on a Wednesday is this week's to some and the week after to others. Said on a Friday, "next Tuesday" is
+ * one day to everyone: the coming one is already in the next week. */
+const nextUnclear = (text: string, today: string): boolean => {
+  const said = NEXT_WEEKDAY.exec(text)?.[0];
+  const day = said && mentionedDays(said.replace(/^\S+ /u, ''), today, 'future')[0];
+  return !!said && (!day || startOfWeek(day, 1) === startOfWeek(today, 1));
+};
+
+/** The coming days a sentence names, in the order said, and what is left without them. Nothing for an unclear "next Monday". */
 export function comingDays(text: string, today: string): { days: string[]; rest: string } | undefined {
-  if (NEXT_WEEKDAY.test(text)) return;
+  if (nextUnclear(text, today)) return;
   const absolute = absoluteOffsets(text, today);
   return { days: mentionedDays(absolute, today, 'future', true), rest: absolute.replace(dates, ' ') };
 }
@@ -143,6 +152,13 @@ export function groundTargetStatements(text: string, facts: { id: string; value:
   if (!edited) return text;
   if (omittedUnverified && !updated.size && (!result.length || targetCommand.test(person.trim()))) result.unshift(lang === 'da' ? 'Jeg har ikke ændret målet.' : 'I haven’t changed the target.');
   return result.join(' ');
+}
+
+/** "just set it to 2600" right after the Coach spoke of one target: "it" is that one. */
+export function setsThat(p: Proposal, text: string, before = ''): boolean {
+  if (p.name !== 'set_target' || !/^(?:(?:ok(?:ay)?|yes|just|please|then|ja|bare|så)[\s,]+)*(?:set|make|change|sæt|sætte|ændr|lav) (?:it|that|den|det)(?: down| up| ned| op)? (?:to|til) [\d.,]+ ?(?:g|kcal|ml)?[.!]*$/iu.test(text.trim())) return false;
+  const keys = (Object.keys(targetWords) as TargetKey[]).filter((k) => targetWords[k].test(before));
+  return keys.length === 1 && keys[0] === p.key && numbersIn(text).includes(p.value);
 }
 
 function targetScope(p: Extract<Proposal, { name: 'set_target' }>, text: string): ScopeDecision {
@@ -272,6 +288,12 @@ export function planFits(p: Extract<Proposal, { name: 'skip_sessions' | 'move_se
   const own = days.filter((d) => d === p.from || d === p.to);
   if (days.length && (!own.length || !(days.every((d) => touched.includes(d)) || (p.name === 'skip_sessions' && days.includes(p.from))))) return false;
   const there = routineOn(plan, p.from);
+  // a sport of that day ("skip wrestling next Tuesday"): the one he names, or the only thing there is
+  const sports = dayPlan(records, p.from, today).items.flatMap((i) => i.sport ?? []);
+  if (p.name === 'skip_sessions' && !there && sports.length) {
+    const said = sportNamed(text);
+    return said ? sports.includes(said) : !p.routine;
+  }
   const named = records.filter((r): r is Routine => r.kind === 'routine' && !r.deleted && foodWords(r.name).length > 0 && new RegExp(`(?<![\\p{L}])${norm(r.name).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\p{L}])`, 'iu').test(text));
   return !!there && (!named.length || all.length > 1 || named.some((r) => r.id === there));
 }
