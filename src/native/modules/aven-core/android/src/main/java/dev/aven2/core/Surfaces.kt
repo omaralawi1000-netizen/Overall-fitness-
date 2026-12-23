@@ -138,7 +138,8 @@ object Surfaces {
       .setContentText(Words.next(state))
       .setCategory(Notification.CATEGORY_ALARM)
       .setAutoCancel(true)
-      .setDeleteIntent(PendingIntent.getBroadcast(context, 0, Intent(context, CoreReceiver::class.java).setAction(CoreReceiver.ALERT_GONE), PendingIntent.FLAG_IMMUTABLE))
+      .setDeleteIntent(PendingIntent.getBroadcast(context, 0, Intent(context, CoreReceiver::class.java).setAction(CoreReceiver.ALERT_GONE)
+        .setData(Uri.parse("aven-core://alert/" + Uri.encode(rest.getString("ticket")))).putExtra("ticket", rest.getString("ticket")), PendingIntent.FLAG_IMMUTABLE))
       .setWhen(Rules.num(rest.get("endsAtWall"))!!.toLong()).setShowWhen(true).setUsesChronometer(true)
       .setTimeoutAfter((Rules.num(rest.get("endsAtMono"))!!.toLong() + Core.OVER_MS - Core.mono()).coerceAtLeast(1))
     Rules.nextSet(Rules.setsOf(state))?.let { b.addAction(done(context, state, it)) }

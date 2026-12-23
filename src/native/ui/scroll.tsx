@@ -1,10 +1,19 @@
 // A page that moves. What is pressed on it has to know when it last moved: a finger that lands on a gliding page is there
 // to stop it, not to press what happens to be under it (Press.tsx). Put every scrolling list and page in one of these.
-import { createContext, useCallback, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, type ReactNode } from 'react';
 import { useSharedValue, type SharedValue } from 'react-native-reanimated';
 
 /** When the page around you last moved (the clock, in ms). Nothing outside a scrolling page. */
 export const Moved = createContext<SharedValue<number> | null>(null);
+
+/** A page that moved this short a time ago (ms) is still gliding. */
+const GLIDING = 80;
+
+/** Asked on the UI thread as a finger lands: is it there to stop the page around this button? */
+export function useStopsPage(): () => boolean {
+  const moved = useContext(Moved);
+  return () => { 'worklet'; return !!moved && Date.now() - moved.value < GLIDING; };
+}
 
 /** `<Scrolls>{(moves) => <ScrollView {...moves}>…</ScrollView>}</Scrolls>` */
 export function Scrolls({ children }: { children: (moves: { onScroll: () => void; scrollEventThrottle: number }) => ReactNode }) {

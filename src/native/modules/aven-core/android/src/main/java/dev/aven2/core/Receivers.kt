@@ -29,7 +29,7 @@ class CoreReceiver : BroadcastReceiver() {
         Core.log(context, "button $action (rev $rev): ${answer.getString("status")}${answer.optString("reason").let { if (it.isEmpty()) "" else " $it" }}")
         Core.repair(context, "button")
       }
-      ALERT_GONE -> Ring.gone(context)
+      ALERT_GONE -> Ring.gone(context, intent.getStringExtra("ticket") ?: return)
       ALARM -> {
         val ticket = intent.getStringExtra("ticket") ?: return
         Alarms.fired(context, ticket)

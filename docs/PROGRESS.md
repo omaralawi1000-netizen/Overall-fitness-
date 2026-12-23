@@ -7,6 +7,7 @@
   The Thursday test now swipes slowly from "That's everything I ate" and from Start, three speeds each.
 - "Rest over" and the workout are no longer folded into one group: while the alert is up the workout steps behind it, on a quiet channel, and says "3 of 9 sets"; the next set and Done are on the alert.
   Swiped away or after three minutes, the workout's own Done is back. Checked on a pretend Android (35 cases), not on a phone.
+- GPT Astra read the change: a held finger that only stopped the page could still throw the workout away, and three rare mix-ups between two alerts. Fixed. Left as it is: with the app's own thread busy for more than 80 ms, a finger stopping a glide can still press.
 - The notifications carry the Train tab's barbell instead of Android's placeholder. The app's own icon still waits for Omar (`docs/INVENTORY.md` item 22).
 - A tap on Finish says to hold it. The bar's clock and "Go" open the next set. "Rest alerts are off" fits on its note.
 - Confirmed on the OnePlus (`103b06a`): the empty tick circle is fixed, 3 of 3. On `3d8f892`, steps 5, 7, 10, 15, 16, 17, 18 (notifications off) and 11 passed. Open: 2, 3, 4, 8, 9, 12, 13, 19, 20 and the ringer half of 18; they need Omar.

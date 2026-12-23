@@ -67,7 +67,8 @@ object Ring {
   fun up(context: Context): Boolean = up ?: manager(context).activeNotifications.any { it.id == Surfaces.ALERT }.also { up = it }
 
   /** He swiped the alert away, or it had been there its three minutes: the workout's own notification takes over again. */
-  fun gone(context: Context) {
+  fun gone(context: Context, ticket: String) = synchronized(Core) {
+    if (Core.open(context)?.optJSONObject("rest")?.optString("ticket") != ticket) return@synchronized // an older alert's
     up = false
     WorkoutService.sync(context)
   }
