@@ -24,17 +24,23 @@ import org.json.JSONObject
 object Surfaces {
   const val WORKOUT = 1
   const val ALERT = 2
+  const val SAVED = 3
   /** Android keeps a channel as first made, so a change to it needs a new id (the first, "aven.workout", was a quiet one). */
   const val CH_WORKOUT = "aven.workout.2"
   /** Where the workout waits while the rest-over alert is up. Android folds two alerting notifications of one app into a
    *  group, so Done was two unfolds away on the OnePlus (23 Dec); a quiet one stays out of that group, and off the lock
-   *  screen, where the alert already says it all. */
+   *  screen, where the alert already says it all. Being quiet doesn't keep it out of the live bar. */
   const val CH_BEHIND = "aven.workout.behind"
   /** On the alarm volume, which is heard with the phone on vibrate too. Android keeps a channel's sound and buzz as first made; new ones need a new id. */
   const val CH_ALERT = "aven.rest-over.alarm"
+  /** The reminders after a missed rest: a kind of their own, so he can switch them off in the phone's settings and keep Rest over. */
+  const val CH_AGAIN = "aven.rest-missed.alarm"
+  fun channel(step: Int) = if (step == Nudge.OVER) CH_ALERT else CH_AGAIN
 
   /** Rest over, long enough to feel through a pocket (old Aven's own pattern). */
   val REST_BUZZ = longArrayOf(0, 400, 120, 400, 120, 700)
+  /** A missed one, longer: four slow ones. */
+  val AGAIN_BUZZ = longArrayOf(0, 700, 200, 700, 200, 700, 200, 1000)
 
   /** Test builds: every button drawn, by "rev/action", so a proof can tap one kept from an earlier state (S1a). */
   val drawn = java.util.concurrent.ConcurrentHashMap<String, PendingIntent>()
@@ -56,19 +62,21 @@ object Surfaces {
         setShowBadge(false); lockscreenVisibility = Notification.VISIBILITY_PUBLIC
       })
     nm.deleteNotificationChannel("aven.workout")
-    if (nm.getNotificationChannel(CH_ALERT) == null) nm.createNotificationChannel(NotificationChannel(CH_ALERT, "Rest over", NotificationManager.IMPORTANCE_HIGH).apply {
+    for ((id, name, buzz) in listOf(Triple(CH_ALERT, "Rest over", REST_BUZZ), Triple(CH_AGAIN, "Reminder when you missed it", AGAIN_BUZZ)))
+      if (nm.getNotificationChannel(id) == null) nm.createNotificationChannel(NotificationChannel(id, name, NotificationManager.IMPORTANCE_HIGH).apply {
       lockscreenVisibility = Notification.VISIBILITY_PUBLIC
       enableVibration(true)
-      vibrationPattern = REST_BUZZ
+      vibrationPattern = buzz
       setSound(RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION), AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM).build())
     })
   }
 
-  /** Ask for a Live Update. Android has this from 16's December 2025 update (36.1); on the first 16 the call isn't there
-   *  and would crash the core. */
-  private fun promote(b: Notification.Builder) {
-    if (Build.VERSION.SDK_INT >= 36 && Build.VERSION.SDK_INT_FULL >= Build.VERSION_CODES_FULL.BAKLAVA_1) b.setRequestPromotedOngoing(true)
-  }
+  /** Live Updates came with Android 16's December 2025 update (36.1); on the first 16 the call isn't there and would crash the core. */
+  private fun canPromote() = Build.VERSION.SDK_INT >= 36 && Build.VERSION.SDK_INT_FULL >= Build.VERSION_CODES_FULL.BAKLAVA_1
+  private fun promote(b: Notification.Builder) { if (canPromote()) b.setRequestPromotedOngoing(true) }
+
+  /** The workout has a place of its own on this phone: the live bar, and on a Samsung the Now Bar (docs/native-app.md). */
+  internal var live: (Context) -> Boolean = { canPromote() && it.getSystemService(NotificationManager::class.java).canPostPromotedNotifications() }
 
   fun openApp(context: Context): PendingIntent? =
     context.packageManager.getLaunchIntentForPackage(context.packageName)?.let { PendingIntent.getActivity(context, 0, it, PendingIntent.FLAG_IMMUTABLE) }
@@ -111,11 +119,12 @@ object Surfaces {
     val lang = Words.lang(state)
     val next = Rules.nextSet(Rules.setsOf(state))
     val rest = state.optJSONObject("rest")
-    // the alert has the next set and its Done: this one steps behind it and says how far the workout is
+    // The alert has the next set and its Done, so this one steps behind it and only says how far the workout is. In a live
+    // bar it is what he sees over every other app: there it stays whole, or it would leave the bar just when the rest ends.
     val behind = Ring.up(context)
     val b = base(context, if (behind) CH_BEHIND else CH_WORKOUT).setOngoing(true).setOnlyAlertOnce(true).setCategory(Notification.CATEGORY_WORKOUT).setShowWhen(false)
     if (Build.VERSION.SDK_INT >= 31) b.setForegroundServiceBehavior(Notification.FOREGROUND_SERVICE_IMMEDIATE)
-    if (behind) return b.setContentTitle(state.getString("title")).setContentText(Words.progress(state)).build()
+    if (behind && !live(context)) return b.setContentTitle(state.getString("title")).setContentText(Words.progress(state)).build()
     if (next == null) b.setContentTitle(Words.of(lang, "allDone")).setContentText(state.getString("title"))
     else b.setContentTitle(next.getString("exercise")).setContentText(Words.set(state, next))
     if (state.opt("paused") == true) {
@@ -123,7 +132,7 @@ object Surfaces {
     } else {
       val resting = rest?.getString("phase") == "running"
       if (resting) b.setSubText(Words.of(lang, "rest")).setWhen(Rules.num(rest!!.get("endsAtWall"))!!.toLong()).setShowWhen(true).setUsesChronometer(!still).setChronometerCountDown(!still)
-      else if (rest != null) b.setSubText(Words.of(lang, "restOver"))
+      else if (rest != null) over(b.setSubText(Words.of(lang, "restOver")), rest)
       if (next != null) b.addAction(done(context, state, next))
       if (resting) b.addAction(button(context, state, "add30", "+30")).addAction(button(context, state, "skip", Words.of(lang, "skip")))
     }
@@ -131,35 +140,54 @@ object Surfaces {
     return b.build()
   }
 
-  /** The next set in our own layout, with Done beside it or without (where Android draws the notification's buttons itself). */
-  private fun next(context: Context, state: JSONObject, set: JSONObject, done: Notification.Action?) = RemoteViews(context.packageName, R.layout.aven_next).apply {
-    setTextViewText(R.id.aven_next_title, set.getString("exercise"))
-    setTextViewText(R.id.aven_next_text, Words.set(state, set))
-    if (done == null) setViewVisibility(R.id.aven_next_done, View.GONE)
-    else { setTextViewText(R.id.aven_next_done, done.title); setOnClickPendingIntent(R.id.aven_next_done, done.actionIntent) }
+  /** Counting up how long the rest is over. */
+  private fun over(b: Notification.Builder, rest: JSONObject) = b.setWhen(Rules.num(rest.get("endsAtWall"))!!.toLong()).setShowWhen(true).setUsesChronometer(!still)
+
+  /** Two lines in our own layout, with a button beside them or without (where Android draws the notification's buttons itself). */
+  private fun lines(context: Context, title: String, text: String, button: Notification.Action?) = RemoteViews(context.packageName, R.layout.aven_next).apply {
+    setTextViewText(R.id.aven_next_title, title)
+    setTextViewText(R.id.aven_next_text, text)
+    if (button == null) setViewVisibility(R.id.aven_next_done, View.GONE)
+    else { setTextViewText(R.id.aven_next_done, button.title); setOnClickPendingIntent(R.id.aven_next_done, button.actionIntent) }
   }
 
-  /** The rest is over: the next set, counting up how far over, for as long as the workout screen counts it (RestBar.tsx). */
-  fun alert(context: Context, state: JSONObject): Notification {
+  /** The one loud card: the rest is over, the same once more, "Still training?" (Nudge). It stays until he does something or the next one
+   *  takes its place, and goes with the workout itself once that is forgotten. */
+  fun alert(context: Context, state: JSONObject, step: Int): Notification {
     channels(context)
-    val rest = state.getJSONObject("rest")
-    val b = base(context, CH_ALERT)
-      .setContentTitle(Words.of(Words.lang(state), "restOver"))
-      .setContentText(Words.next(state))
+    val lang = Words.lang(state)
+    val next = Rules.nextSet(Rules.setsOf(state))
+    val rest = state.optJSONObject("rest")
+    val key = Core.key(state)
+    val b = base(context, channel(step))
       .setCategory(Notification.CATEGORY_ALARM)
       .setAutoCancel(true)
       .setDeleteIntent(PendingIntent.getBroadcast(context, 0, Intent(context, CoreReceiver::class.java).setAction(CoreReceiver.ALERT_GONE)
-        .setData(Uri.parse("aven-core://alert/" + Uri.encode(rest.getString("ticket")))).putExtra("ticket", rest.getString("ticket")), PendingIntent.FLAG_IMMUTABLE))
-      .setWhen(Rules.num(rest.get("endsAtWall"))!!.toLong()).setShowWhen(true).setUsesChronometer(!still)
-      .setTimeoutAfter((Rules.num(rest.get("endsAtMono"))!!.toLong() + Core.OVER_MS - Core.mono()).coerceAtLeast(1))
-    Rules.nextSet(Rules.setsOf(state))?.let {
-      val done = done(context, state, it)
-      // folded, as a locked phone shows it, Android hides the buttons: Done stands beside the set there, one press and no
-      // unfolding (OnePlus, 23 Dec). Unfolded and as a pop-up the button below is enough. A watch reads the plain words above.
-      b.addAction(done).setSubText(Words.of(Words.lang(state), "restOver")).setStyle(Notification.DecoratedCustomViewStyle())
-        .setCustomContentView(next(context, state, it, done)).setCustomBigContentView(next(context, state, it, null)).setCustomHeadsUpContentView(next(context, state, it, null))
-    }
-    return b.build()
+        .setData(Uri.parse("aven-core://alert/" + Uri.encode(key))).putExtra("key", key), PendingIntent.FLAG_IMMUTABLE))
+      .setTimeoutAfter(Core.untilForgotten(context).coerceAtLeast(1))
+    if (rest != null) over(b, rest) else b.setShowWhen(false)
+    // what happened first, then what is next: the same words on a watch, in the pop-up and folded
+    val said = Words.of(lang, when { next == null -> "allDone"; step == Nudge.OVER -> "restOver"; step == Nudge.AGAIN -> "again"; else -> "still" })
+    b.setContentTitle(said).setContentText(if (next == null) Words.of(lang, "finishIt") else Words.next(state))
+    val buttons = listOfNotNull(
+      next?.let { done(context, state, it) },
+      if (step != Nudge.OVER && rest != null) button(context, state, "more", "+2 min") else null,
+      if (step == Nudge.ASK) button(context, state, "finish", Words.of(lang, "finish")) else null,
+    )
+    buttons.forEach { b.addAction(it) }
+    // folded, as a locked phone shows it, Android hides the buttons and its own small label: the first button stands beside the
+    // words there, one press and no unfolding (OnePlus, 23 Dec). When the first line is too long the exercise is cut, never the numbers.
+    val (title, text) = if (next == null) said to Words.of(lang, "finishIt") else "$said · ${next.getString("exercise")}" to Words.set(state, next)
+    val plain = { lines(context, title, text, null) }
+    return b.setStyle(Notification.DecoratedCustomViewStyle())
+      .setCustomContentView(lines(context, title, text, buttons.firstOrNull())).setCustomBigContentView(plain()).setCustomHeadsUpContentView(plain()).build()
+  }
+
+  /** Finished from the lock screen: gone by itself after a minute; a tap opens Aven, where Undo is. */
+  fun saved(context: Context, state: JSONObject): Notification {
+    channels(context)
+    return base(context, CH_WORKOUT).setContentTitle(Words.of(Words.lang(state), "saved"))
+      .setContentText("${state.getString("title")} · ${Words.progress(state)}").setAutoCancel(true).setTimeoutAfter(60_000).build()
   }
 
   /** Shown for the moment it takes a service with nothing to show to leave again (WorkoutService). */

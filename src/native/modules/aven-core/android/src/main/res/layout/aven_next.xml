@@ -1,16 +1,19 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- "Rest over" as Android shows it folded: the next set, and Done beside it, since a folded notification hides its own
-     buttons (Surfaces.kt, `next`). At most 48 dp high, Android's limit. The text takes Android's own notification styles,
-     and the button a grey that is seen on light and dark, so both follow the phone. -->
+<!-- "Rest over" and its reminders as Android shows them folded: what happened, the next set, and Done beside it, since a
+     folded notification hides its own buttons (Surfaces.kt, `lines`). At most 48 dp high, Android's limit, and the weight and
+     reps always whole, with big letters and in Danish too: hence no padding around the letters, little beside Done, and a
+     second line that gets smaller before it is cut. The text takes Android's own notification
+     styles, and the button a grey that is seen on light and dark, so both follow the phone. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
   android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical">
   <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical">
     <TextView android:id="@+id/aven_next_title" android:layout_width="match_parent" android:layout_height="wrap_content"
-      android:textAppearance="@android:style/TextAppearance.Material.Notification.Title" android:singleLine="true" android:ellipsize="end" />
+      android:textAppearance="@android:style/TextAppearance.Material.Notification.Title" android:singleLine="true" android:ellipsize="end" android:includeFontPadding="false" />
     <TextView android:id="@+id/aven_next_text" android:layout_width="match_parent" android:layout_height="wrap_content"
-      android:textAppearance="@android:style/TextAppearance.Material.Notification" android:singleLine="true" android:ellipsize="end" />
+      android:textAppearance="@android:style/TextAppearance.Material.Notification" android:maxLines="1" android:ellipsize="end"
+      android:autoSizeTextType="uniform" android:autoSizeMinTextSize="10sp" android:autoSizeMaxTextSize="14sp" android:includeFontPadding="false" />
   </LinearLayout>
-  <TextView android:id="@+id/aven_next_done" android:layout_width="wrap_content" android:layout_height="44dp" android:layout_marginStart="12dp"
-    android:minWidth="80dp" android:paddingStart="18dp" android:paddingEnd="18dp" android:gravity="center" android:singleLine="true"
+  <TextView android:id="@+id/aven_next_done" android:layout_width="wrap_content" android:layout_height="44dp" android:layout_marginStart="8dp"
+    android:minWidth="80dp" android:paddingStart="12dp" android:paddingEnd="12dp" android:gravity="center" android:singleLine="true"
     android:background="@drawable/aven_next_button" android:textAppearance="@android:style/TextAppearance.Material.Notification.Title" />
 </LinearLayout>

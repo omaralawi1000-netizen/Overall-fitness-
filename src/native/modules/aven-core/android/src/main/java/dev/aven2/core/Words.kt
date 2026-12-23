@@ -17,6 +17,8 @@ object Words {
     "restOver" to ("Rest over" to "Pausen er slut"), "allDone" to ("Every set is done" to "Alle sæt er lavet"), "paused" to ("Paused" to "På pause"),
     "done" to ("Done" to "Færdig"), "skip" to ("Skip" to "Spring over"), "resume" to ("Resume" to "Fortsæt"), "open" to ("Open Aven" to "Åbn Aven"),
     "workout" to ("Workout" to "Træning"), "of" to ("of" to "af"), "sets" to ("sets" to "sæt"),
+    "again" to ("Still resting?" to "Stadig pause?"), "still" to ("Still training?" to "Stadig i gang?"), "finishIt" to ("Finish the workout?" to "Vil du afslutte træningen?"),
+    "finish" to ("Finish" to "Afslut"), "saved" to ("Workout saved" to "Træningen er gemt"),
   )
 
   fun lang(state: JSONObject) = state.optString("lang", "en")

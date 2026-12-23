@@ -19,7 +19,9 @@ class CoreReceiver : BroadcastReceiver() {
           "done" -> "set.done" to JSONObject().put("setId", intent.getStringExtra("setId"))
           "add30" -> "rest.add" to JSONObject().put("sec", 30)
           "skip" -> "rest.skip" to JSONObject()
+          "more" -> "rest.add" to JSONObject().put("sec", 120)
           "resume" -> "workout.resume" to JSONObject()
+          "finish" -> "workout.finish" to JSONObject().put("end", "lastSet") // the talking after it wasn't training
           else -> return
         }
         // the same drawn button tapped twice carries the same id, so it gets the first answer
@@ -27,14 +29,15 @@ class CoreReceiver : BroadcastReceiver() {
           .put("workoutId", workoutId).put("forRev", rev).put("params", params)
         val answer = Core.handle(context, request)
         Core.log(context, "button $action (rev $rev): ${answer.getString("status")}${answer.optString("reason").let { if (it.isEmpty()) "" else " $it" }}")
+        if (action == "finish" && answer.getString("status") == "accepted") Ring.saved(context)
         Core.repair(context, "button")
       }
-      ALERT_GONE -> Ring.gone(context, intent.getStringExtra("ticket") ?: return)
+      ALERT_GONE -> Ring.gone(context, intent.getStringExtra("key") ?: return)
       ALARM -> {
         val ticket = intent.getStringExtra("ticket") ?: return
         Alarms.fired(context, ticket)
         Core.log(context, "alarm $ticket went off")
-        Core.restOver(context, ticket, "alarm")
+        if ('!' !in ticket) Core.restOver(context, ticket, "alarm") // with it, a reminder's: `repair` says that one
         Core.repair(context, "alarm")
       }
     }

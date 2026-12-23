@@ -20,7 +20,8 @@ import android.os.Vibrator
 import org.json.JSONObject
 
 /**
- * Saying that the rest is over (docs/workout.md, "When the phone is locked").
+ * Saying that the rest is over, once more when he missed it, and asking whether he still trains (Nudge;
+ * docs/workout.md, "When the phone is locked"). One card for all three, in one place.
  *
  * In Aven with the screen on, the workout already shows "Go" and taps the finger, so there is only the tone. Anywhere
  * else (locked, another app, Aven closed) it is a notification: the tone on the alarm volume, so it is heard with the
@@ -29,30 +30,33 @@ import org.json.JSONObject
 object Ring {
   private fun manager(context: Context) = context.getSystemService(NotificationManager::class.java)
 
-  fun over(context: Context, state: JSONObject) {
+  fun say(context: Context, state: JSONObject, step: Int) {
     Surfaces.channels(context)
     val allowed = manager(context).areNotificationsEnabled()
-    val alert = manager(context).getNotificationChannel(Surfaces.CH_ALERT)
+    val alert = manager(context).getNotificationChannel(Surfaces.channel(step))
+    val buzz = if (step == Nudge.OVER) Surfaces.REST_BUZZ else Surfaces.AGAIN_BUZZ
+    if (!allowed && step == Nudge.ASK) return // a question he can't see
     if (allowed && alert.importance == NotificationManager.IMPORTANCE_NONE) {
-      Core.log(context, "rest over: he switched just this alert off") // his choice in the phone's settings: no tone, no buzz
+      Core.log(context, "alert $step: he switched just this alert off") // his choice in the phone's settings: no tone, no buzz
       return
     }
     if (inFront(context)) {
       // the sound he has on this alert in the phone's settings, if any
       val sound = alert.sound.takeIf { alert.importance >= NotificationManager.IMPORTANCE_DEFAULT }
-      Core.log(context, "rest over: in Aven, ${if (sound == null) "no sound" else "tone only"}")
-      if (sound != null) tone(context.applicationContext, sound)
+      val call = context.getSystemService(AudioManager::class.java).mode != AudioManager.MODE_NORMAL
+      Core.log(context, "alert $step: in Aven, ${if (sound == null) "no sound" else if (call) "on a call, buzz only" else "tone only"}")
+      if (sound != null) { if (call) buzz(context, buzz) else tone(context.applicationContext, sound) }
       return
     }
     if (allowed) {
       up = true
       manager(context).notify(Surfaces.WORKOUT, Surfaces.build(context, state)) // steps behind first, or Android folds the two together
     }
-    manager(context).notify(Surfaces.ALERT, Surfaces.alert(context, state))
+    manager(context).notify(Surfaces.ALERT, Surfaces.alert(context, state, step))
     val silent = context.getSystemService(AudioManager::class.java).ringerMode == AudioManager.RINGER_MODE_SILENT
     // the two cases where Android leaves out a notification's buzz
-    if (!allowed || silent) buzz(context)
-    Core.log(context, "rest over: asked Android to alert (notifications ${if (allowed) "on" else "OFF"}, ringer ${if (silent) "silent" else "not silent"})")
+    if (!allowed || silent) buzz(context, buzz)
+    Core.log(context, "alert $step: asked Android to alert (notifications ${if (allowed) "on" else "OFF"}, ringer ${if (silent) "silent" else "not silent"})")
   }
 
   /** The alert goes when the workout moves on, and when he is back in Aven. */
@@ -66,9 +70,14 @@ object Ring {
   /** The alert is showing. Kept here because Android's own list runs a moment behind; asked of Android after a restart. */
   fun up(context: Context): Boolean = up ?: manager(context).activeNotifications.any { it.id == Surfaces.ALERT }.also { up = it }
 
-  /** He swiped the alert away, or it had been there its three minutes: the workout's own notification takes over again. */
-  fun gone(context: Context, ticket: String) = synchronized(Core) {
-    if (Core.open(context)?.optJSONObject("rest")?.optString("ticket") != ticket) return@synchronized // an older alert's
+  /** Finished from the lock screen: say so for a moment, for the workout's own notification is gone. */
+  fun saved(context: Context) {
+    Core.store(context).state()?.let { manager(context).notify(Surfaces.SAVED, Surfaces.saved(context, it)) }
+  }
+
+  /** He swiped the alert away: the workout's own notification takes over again. The next reminder still comes. */
+  fun gone(context: Context, key: String) = synchronized(Core) {
+    if (Core.open(context)?.let { Core.key(it) } != key) return@synchronized // an older alert's
     up = false
     WorkoutService.sync(context)
   }
@@ -101,9 +110,9 @@ object Ring {
     }
   }
 
-  private fun buzz(context: Context) {
+  private fun buzz(context: Context, pattern: LongArray) {
     val vibrator = context.getSystemService(Vibrator::class.java) ?: return
-    val effect = VibrationEffect.createWaveform(Surfaces.REST_BUZZ, -1)
+    val effect = VibrationEffect.createWaveform(pattern, -1)
     if (Build.VERSION.SDK_INT >= 33) vibrator.vibrate(effect, VibrationAttributes.createForUsage(VibrationAttributes.USAGE_ALARM))
     else @Suppress("DEPRECATION") vibrator.vibrate(effect, AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM).build())
   }

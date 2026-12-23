@@ -40,15 +40,15 @@ const mono = () => Number(sh('cat /proc/uptime').split(' ')[0]) * 1000;
 
 /** Android's record of one of the test app's notifications (1 = the workout, 2 = the rest-over alert). */
 const shownRe = (id) => new RegExp(`pkg=${PKG.replaceAll('.', '\\.')} user=\\S+ id=${id} `);
-/** The workout notification as Android holds it (id 1), or null. */
-function notification() {
+/** The workout notification as Android holds it (id 1), or null. With another id: that one. */
+function notification(id = 1) {
   const d = sh('dumpsys notification --noredact');
-  const i = d.search(shownRe(1));
+  const i = d.search(shownRe(id));
   if (i < 0) return null;
   const block = d.slice(i, i + 8000).split(/\n\s{4}NotificationRecord\(/)[0];
   const pick = (re) => (block.match(re) || [])[1] || null;
   return {
-    title: pick(/android\.title=String \(([^)]*)\)/), text: pick(/android\.text=String \(([^)]*)\)/), sub: pick(/android\.subText=String \(([^)]*)\)/),
+    channel: pick(/Notification\(channel=(\S+)/), title: pick(/android\.title=String \(([^)]*)\)/), text: pick(/android\.text=String \(([^)]*)\)/), sub: pick(/android\.subText=String \(([^)]*)\)/),
     actions: [...block.matchAll(/\[\d+\] "([^"]+)" ->/g)].map((m) => m[1]),
     chronometer: /android\.showChronometer=Boolean \(true\)/.test(block), countdown: /android\.chronometerCountDown=Boolean \(true\)/.test(block),
     promoted: /PROMOTED_ONGOING/.test(block), lockScreen: /\bvis=PUBLIC\b/.test(block),
@@ -215,6 +215,65 @@ function s1a() {
   const third = door('tapDrawn', `${rev()}/done`);
   sleep(2500);
   check('S1a', 'with Aven in the background, Done is in history within seconds, unopened', third.sent && inHistory(recorded()) === 's1,s2,s3', recorded());
+}
+
+/**
+ * ---- S1a, second part: the rest is over and he is still talking. In real time, about seven minutes, with the phone locked,
+ * Aven gone and Android asleep: "Rest over", "Still resting?" two minutes later, "Still training?" at five, then nothing more,
+ * and Finish there ends the workout in history too. ----
+ */
+function stillTalking() {
+  fresh();
+  sh(`am start -W -n ${PKG}/dev.aven2.app.MainActivity`);
+  sleep(4000);
+  const w = `talk-${Date.now()}`;
+  begin(w);
+  sh('input keyevent KEYCODE_HOME');
+  kill(PKG);
+  sh('input keyevent KEYCODE_SLEEP');
+  sleep(1500);
+  door('tapDrawn', `${rev()}/done`);
+  sleep(1000);
+  const { endsAtMono, ticket } = state().rest;
+  const key = `${w}#${rev()}`;
+  /** Until a card with these words is up; how long after the rest's end. The phone isn't touched meanwhile. */
+  const said = (title, tillSec) => {
+    while (mono() - endsAtMono < tillSec * 1000) {
+      const n = notification(2);
+      if (n?.title === title) return { sec: Math.round((mono() - endsAtMono) / 1000), n };
+      sleep(2000);
+    }
+    return { sec: null, n: notification(2) };
+  };
+  const over = said('Rest over', 30);
+  sleep(2000); // the workout's own card is redrawn right after the alert
+  const bar = notification();
+  check('S1a', 'still talking: "Rest over" on the locked phone, Aven gone', over.sec !== null && !procs().app, { ...over, ticket });
+  check('S1a', 'still talking: the workout stays in the live bar beside it, counting how long he is over, and the two are not folded together',
+    (!hasLiveUpdates() || (bar?.promoted && bar.text?.startsWith('Set 2') && bar.chronometer && !bar.countdown && bar.actions.includes('Done'))) && !/Aggregate_|ranker_group/.test(sh(`dumpsys notification --noredact | grep "pkg=${PKG} "`)),
+    { live: hasLiveUpdates(), bar });
+  sh('dumpsys battery unplug');
+  const idle = sh('dumpsys deviceidle force-idle'); // Android itself refuses the deepest sleep while an alarm clock is near, which is why ours is one: this only asks
+  const again = said('Still resting?', 160);
+  check('S1a', 'still talking: two minutes over, "Still resting?", louder, with the phone asleep', again.sec !== null && again.sec >= 118 && again.sec <= 135 && again.n.channel === 'aven.rest-missed.alarm' && again.n.actions.join() === 'Done,+2 min', { ...again, idle });
+  door('still', '1'); // the card is drawn once: its clock must stand still from the start to be read and tapped below
+  const ask = said('Still training?', 340);
+  check('S1a', 'still talking: five minutes over, "Still training?", and no alarm after it', ask.sec !== null && ask.sec >= 298 && ask.sec <= 315 && ask.n.actions.join() === 'Done,+2 min,Finish' && !door('armed', `${key}!1`).armed && !door('armed', `${key}!2`).armed, ask);
+  sh('dumpsys deviceidle unforce');
+  sh('dumpsys battery reset');
+  sh('input keyevent KEYCODE_WAKEUP');
+  sleep(1500);
+  writeFileSync(join(OUT, 'core-proof-still-training.png'), spawnSync(ADB, ['-s', serial, 'exec-out', 'screencap -p'], { maxBuffer: 64 << 20 }).stdout);
+  const tapped = tapOnLockScreen('Finish');
+  sleep(1500);
+  const saved = notification(3);
+  check('S1a', 'still talking: Finish on the locked phone ends the workout, says it is saved, and takes the rest away',
+    tapped && state().status === 'finished' && saved?.title === 'Workout saved' && !notification(1) && !notification(2), { tapped, status: state().status, saved });
+  sh('cmd statusbar collapse');
+  sh('wm dismiss-keyguard');
+  openApp();
+  const h = recorded()?.history[0];
+  check('S1a', 'still talking: and in history it is finished, with its set', h?.id === w && h.state === 'finished' && h.sets.filter((x) => x.done).length === 1, h);
 }
 
 /** The last "[aven-core] recorded" line the app's JavaScript logged (test builds). */
@@ -450,7 +509,7 @@ function w2() {
   sh('cmd statusbar collapse');
 }
 
-const gates = { s1a, s1b, s1c, w1, w2 };
+const gates = { s1a: () => { s1a(); stillTalking(); }, s1b, s1c, w1, w2 };
 mkdirSync(OUT, { recursive: true });
 for (const g of gate === 'all' ? Object.keys(gates) : [gate]) {
   const [name, part] = g.includes(':') ? [g.slice(0, g.indexOf(':')), g.slice(g.indexOf(':') + 1)] : [g];

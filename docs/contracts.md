@@ -59,6 +59,8 @@ requests in `commands.json`.
   than 20 seconds past the end when it is found by accident, three minutes when its own alarm (or the service Android
   started again) came late. A rest handed over within 2 seconds of its end still rings: the app was a moment behind. `repair()` says what to do on every way back in: re-arm, end a rest nobody
   recorded, ask again, or stay quiet.
+  The reminders after a missed rest are not lines: they change nothing in the workout, so the core keeps them to itself
+  (`Core.remind`), tied to the revision; Finish on the last one is an ordinary `workout.finish` with `end: lastSet`.
 - **The engine's side** (`record.ts`): lines are recorded in order as one action each, with the id
   `journal:<workoutId>:<seq>`. That saved action is the "recorded" mark: the engine asks its own database which lines
   it already has, so nothing extra sits on the workout record and his own Undo of a recorded change still works.

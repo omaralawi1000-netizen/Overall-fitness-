@@ -86,23 +86,50 @@ Who saves what, and why a set can't be lost or counted twice: `docs/contracts.md
 | +30, Skip | The rest gets longer, or ends. The old alarm goes, nothing rings twice |
 | Anything changed in Aven (tick, untick, −15, swap, add, delete, move, pause, Undo, finish) | The lock screen follows at once. A button drawn before the change does nothing any more |
 | The same set done in Aven and on the lock screen | One set. What was typed in Aven stays |
-| Rest over, phone locked or another app open | "Rest over" with the next set and a Done, a tone and a long buzz. It goes when the workout moves on, when he is back in Aven, or after three minutes |
+| Rest over, phone locked or another app open | "Rest over" with the next set and a Done, a tone and a long buzz. It stays until the workout moves on or he is back in Aven. What follows when he does nothing: "Still talking" below |
 | Rest over with Aven open in front of him | The tone only; the screen already says Go and taps his finger |
 | Aven swiped away, or its memory taken by Android, in the middle of a set | Everything keeps working: the workout lives in the phone's own process |
 | That process killed too | Android starts it again, or the alarm does; what was saved is all still there. The button's line, the state and the answer are saved in one step |
 | Force stop in the phone's settings | Android itself silences the app until he opens it. Then the workout is back; a rest just over (20 s) rings, an older one stays quiet |
 | The phone restarts | After the first unlock the workout is back, with its rest and its alarm |
 | The clock is set or wrong | The rest is as long as it was |
-| The alarm comes late | It still rings up to three minutes late, as long as the screen would say Go; after that never |
+| The alarm comes late | It still rings up to three minutes late, as long as the screen would say Go; after that never. The reminders after it: the same three minutes |
 | Aven is updated in the middle of a workout | The workout stays open and comes back on the lock screen |
 | No sign of him for two hours | It leaves the lock screen, nothing is closed. The next change in Aven brings it back |
 | Two workouts open (old data) | The one started last is on the lock screen |
 | Notifications switched off | No buttons and no message, but still the buzz. Android asks when a workout is open and stops asking after two noes. While they are off, a short note with "Turn on" says so, at most once each time Aven starts. Only "Rest over" switched off in the phone's settings: nothing, as he chose |
 | Vibrate, silent, Do Not Disturb, music | Vibrate: the tone still sounds, on the alarm volume (as in old Aven), and it buzzes. Silent: still buzzes; the tone is up to the phone. Do Not Disturb: comes through if he lets alarms through, Android's normal setting. Music dips for the tone and carries on |
 
+### Still talking (23 Dec 2026)
+Omar, 23 Dec: "I keep forgetting ... I'm just talking for like 15 minutes straight." Three cards at most, in one place, each
+taking the last one's; then quiet. `Nudge.kt` has the times, `Core.remind` says them. In the test app only.
+
+| Since the rest ended | What the phone does |
+|---|---|
+| 0:00 | "Rest over · Overhead Press", under it "Set 1 · 52.5 kg × 10", Done |
+| from then on | The workout stays in the live bar and counts up how long he is over, on phones that have one |
+| 2:00 | "Still resting? · Overhead Press", the same second line, a longer buzz, on top of whatever app he is in. Done, +2 min |
+| 5:00 | "Still training? · Overhead Press", the same second line. Done, +2 min, Finish |
+| after that | Nothing rings again until he does something |
+
+- **One glance, folded:** what happened, then what is next, the same on all three. When the first line is too long the exercise is cut, never the weight and reps.
+- **Two minutes, not one:** walking over, the set and tapping Done take up to a minute and a half. At one minute it would go
+  off in the middle of a set he did on time. A timed or a long set next (a 20 min run) gets its own time on top.
+- **Anything he does starts over:** Done, +30, Skip, a change in Aven. **+2 min** (the machine is taken) is a new rest. Swiping a
+  card away is not an answer: the next one still comes.
+- **Skip, then talking:** only the question, five minutes after the Skip. Before the first set of the day nothing, he may be warming up.
+  **Every set done, never finished:** one question after ten minutes, with Finish. **Paused:** nothing.
+- **Finish** there ends the workout at the last set, not now, so the talking isn't training, and says "Workout saved · 5 of 9 sets"
+  for a minute. Undo is in Aven.
+- **In Aven, screen on:** no card. The tone at two minutes; the question waits until he has left.
+- **On a call:** Android gives a soft beep instead of the sound (its own rule, not tried); in Aven it is a buzz.
+- **Exact alarms not allowed** (a Play build can lose them): the workout's own timer says them, and the phone stays awake inside until the last one.
+- **Too much?** The phone's settings have "Reminder when you missed it" as a kind of its own: off, and Rest over still rings.
+- **All notifications off:** one more buzz at two minutes, no question. The phone was off or asleep: only the newest, and nothing over three minutes late.
+
 - **The look and sound are placeholders:** Android's plain notification, the phone's own notification tone, old Aven's
   buzz. They are Omar's to choose; the words and buttons are in `Surfaces.kt` and `Words.kt`.
-- **The alarm icon** shows in the status bar during a rest, because it is a real alarm clock: the one kind that came on
+- **The alarm icon** shows in the status bar during a rest and until the last reminder, because it is a real alarm clock: the one kind that came on
   time on both his phones (`docs/native-app.md`, "The evening slot"). So the phone's "next alarm" is Aven's during a
   rest, unless his own comes sooner; a home screen that shows his next alarm must leave Aven's own out (tapping it opens Aven).
 - **Changing the weight or the reps** is not on the lock screen: Done logs what it shows. A wrong number is put right in Aven.

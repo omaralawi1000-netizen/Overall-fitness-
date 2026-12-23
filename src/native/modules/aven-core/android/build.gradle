@@ -21,6 +21,7 @@ android {
     sourceSets.main.java.srcDirs += 'src/testdoor/java' // the watch proving step's Data Layer listener
   }
   testOptions {
+    unitTests.includeAndroidResources = true // CorePhoneTest reads our own notification layout
     unitTests.all {
       systemProperty 'aven.contracts', file('../../../../contracts/examples').absolutePath
     }
