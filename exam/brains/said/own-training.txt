@@ -1,0 +1,143 @@
+# sport
+19:30 | wrestled today | sport wrestl
+19:30 | wrestling, 90 minutes | sport wrestl 90
+19:30 | just got home from practice, hour and a half | sport wrestl 90
+19:30 | had wrestling, went hard, 6 rounds | sport wrestl
+| I wrestled yesterday but forgot to log it | sport wrestl -1
+| yesterday's practice was only an hour | sport wrestl 60 -1
+| was at wrestling yesterday from 18:30 to 20 | sport wrestl 90 -1
+| ran 5k in 26 minutes | sport run 26
+| went for a run this morning, like 20 minutes | sport run 20
+| walked 10,000 steps | none; any
+| biked to school, 15 min each way | sport cycl 30
+19:30 | played football with the boys for two hours | sport foot 120
+19:30 | padel for an hour | sport padel 60
+| swam 40 laps | sport swim
+19:30 | did some bjj, 75 min | sport bjj 75
+| 45 min yoga class | sport yoga 45
+19:30 | sparred 5 rounds of boxing | sport box
+| 20 minutes on the stairmaster | sport stair 20
+| 2 km on the rower | sport row
+| hiked for 3 hours on Tuesday | sport hike 180 -2
+19:30 | spinning class, 50 min | sport (cycl|spin) 50
+19:30 | handball match, 60 minutes, we won | sport handball 60
+| dancing for 2 hours | sport danc 120
+| 30 min of stretching | sport mob 30
+| warmed up 10 min on the bike | any
+19:30 | wrestling 90 min >> it was 75 | sport wrestl 75
+19:30 | wrestling 90 min >> that was yesterday | sport wrestl 90 -1
+19:30 | wrestling 90 min >> delete it | none
+19:30 | I ran 5 km >> took me 27 minutes | sport run 27
+| I have wrestling at 18:30 today | none; any
+| skipped practice yesterday | none; any
+| how often did I wrestle last month? | none; says .
+da 19:30 | brydning i dag, halvanden time | sport wrestl 90
+da 19:30 | var til brydning, det var hårdt | sport wrestl
+da | jeg brød i går i 90 min | sport wrestl 90 -1
+da | løb 7 km i morges | sport run
+da 19:30 | spillede fodbold i en time | sport fo(ot|d)b 60
+da 19:30 | håndboldkamp, to gange 30 min | sport h.ndbold|handball 60
+da | gik en tur på 40 min med hunden | sport walk 40
+da 19:30 | crossfit 1 time | sport crossfit 60
+da | cyklede 12 km | sport cycl
+da | er træning kl 18:30 i dag? | none; says .
+# sets in a workout
+open | 60 for 8 | set row 60x8 *1
+open | 8 reps at 60 | set row 60x8 *1
+open | sixty kilos eight reps | set row 60x8 *1
+open | did 60 kilos for 8, felt easy | set row 60x8 *1
+open | got 7 on that one with 60 | set row 60x7 *1
+open | rows 65 for 6 | set row 65x6 *1
+open | barbell row, 3 sets of 8 at 60 | set row 60x8 *3
+open | done with that set, same as planned | set row 60x8 *1
+open | did the first set | set row 60x8 *1
+open | lat pulldown 55 times 10 | set pulldown 55x10 *1
+open | first set of curls 14 kilos, 12 reps | set curl 14x12 *1
+open | 60x8 >> no it was 7 | set row 60x7 *1
+open | 60x8 >> 60x8 >> 60x6 | set row 60x8 *2; set row 60x6 *1
+open | 60x8 >> undo | none
+open | 60 for 8 and then 60 for 7 | set row 60x8; set row 60x7
+open | 60 kilos 8, 8 and 6 | set row 60x8 *2; set row 60x6 *1
+open | failed at rep 5 with 65 | set row 65x5 *1
+open | should I go up in weight next set? | none; says .
+open | how much did I row last time? | none; says 60
+open | how long should I rest? | none; says .
+open | drank 500 ml between sets | water 500
+open | the bar is taken, what can I do instead of rows? | none; says .
+open | I only have 20 minutes left | none; says .; btn
+open | my back feels weird on rows | none; says .
+open | I'm done, that was the last one | none; any
+da open | 60 kilo 8 gange | set row 60x8 *1
+da open | otte styk med tres | set row 60x8 *1
+da open | roning 65 kg 6 reps | set row 65x6 *1
+da open | tog 7 i stedet for 8 på 60 kilo | set row 60x7 *1
+da open | pulldown 55 kilo 10 reps to sæt | set pulldown 55x10 *2
+da open | skal jeg tage mere på næste gang? | none; says .
+# workouts already done
+19:30 | benched 80 for 3 sets of 8 today | set bench 80x8 *3
+19:30 | did squats, 100 kilos, 5 by 5 | set squat 100x5 *5
+19:30 | hit a new pr on bench, 100 kg for one | set bench 100x1 *1
+19:30 | bench 80 3x8, incline dumbbell 30 3x10, dips 3x12 | set bench-press 80x8 *3; set incline 30x10 *3; any
+19:30 | did pull today, rows 60 3x8, pulldown 55 3x10, curls 14 3x12 | set row 60x8 *3; set pulldown 55x10 *3; set curl 14x12 *3
+19:30 | deadlift 140 for 3 | set deadlift 140x3 *1
+| yesterday I did 3 sets of 10 pull ups | set pull 0x10 *3 -1; any
+19:30 | hit the gym for an hour, just machines | says .; any
+19:30 | did my pull workout like normal | says .; any
+19:30 | trained chest today | says .; any
+19:30 | bench 80 3x8 >> the last set was 7 | set bench 80x8 *2; set bench 80x7 *1
+19:30 | bench 80 3x8 >> undo that | none
+da 19:30 | bænk 80 kilo 3 sæt af 8 | set bench 80x8 *3
+da 19:30 | dødløft 120, fem gange fem | set deadlift 120x5 *5
+da 19:30 | squat 100 kg, 3 gange 6 | set squat 100x6 *3
+| what did I bench on Tuesday? | none; says 80
+| what's my best squat? | none; says 100
+| could I bench 100? | none; says .
+# start and today
+16:00 | start my workout | start Pull
+16:00 | let's go, starting pull | start Pull
+16:00 | I'm at the gym, start today's workout | start Pull
+16:00 | begin legs | start Legs; btn
+16:00 | I'd rather do push today, start it | start Push; btn
+da 16:00 | start træningen | start Pull
+da 16:00 | så er jeg i centeret, sæt træningen i gang | start Pull
+| what am I training today? | none; says pull
+| what's tomorrow? | none; says .
+| when do I train legs? | none; says sat
+da | hvad skal jeg træne i dag? | none; says pull
+da | hvornår er næste bendag? | none; says l.rdag
+# plan changes
+| move pull to tomorrow | move thu fri
+| can we do pull tomorrow instead of today? | move thu fri; btn
+| I can't train today, exams. push it to friday | move thu fri; btn
+| skip legs on saturday | skip sat
+| no training today, I'm sick | skip thu; btn; any
+| I can't make it to the gym on Saturday, do legs on Friday | move sat fri; btn
+| move legs to sunday | move sat sun
+| cancel saturday | skip sat; btn
+| skip pull today and move it to Sunday | move thu sun; btn
+| move pull to tomorrow >> actually Sunday | move thu sun; btn
+| move pull to tomorrow >> undo | none
+| skip legs on saturday >> no wait, keep it | none
+| swap today and saturday | any; says .; btn
+| I'm on holiday next week, no gym | any; says .; btn
+| can I train legs today instead? | says .; any
+| is it bad to train legs the day before wrestling? | none; says .
+| wrestling is moved to Friday this week | says .; any
+| I want to train 4 days a week | says .; any
+| add wrestling on Fridays too | says .; any
+da | flyt pull til i morgen | move thu fri
+da | kan ikke nå træning i dag, tager den fredag | move thu fri; btn
+da | spring ben over på lørdag | skip sat
+da | rykker bendag til søndag | move sat sun; btn
+da | jeg gider ikke træne i dag | none; says .
+# swaps and program
+| is it a good idea to swap overhead press for lateral raises? | none; says .
+| what should I swap leg press for? | none; says .
+| is my program good? | none; says .
+| am I doing too much for my shoulders? | none; says .
+| what's wrong with my training | none; says .
+| give me a quick warmup for rows | none; says .
+| how do I get a bigger back | none; says .
+| rate my week | none; says .
+da | er tre dage styrke nok når jeg også bryder? | none; says .
+da | hvad skal jeg bytte benpres ud med? | none; says .

@@ -1,0 +1,230 @@
+# pieces
+| I've ate 5 rice cakes | food rice 5x kcal 120-260 @lunch
+| had like 3 rice cakes with peanut butter | foods 1-2 kcal 180-420 @lunch
+16:00 | just ate a banana | food banana kcal 70-130 @snack
+| two bananas and an apple | foods 2 kcal 200-340 @lunch
+08:30 | 3 eggs | food egg kcal 190-280 @breakfast
+08:30 | I had four scrambled eggs and two slices of toast | foods 2 kcal 400-620 @breakfast
+19:30 | ate a whole pizza | food pizza kcal 700-1300 @dinner
+19:30 | half a pizza | food pizza kcal 350-700 @dinner
+19:30 | three slices of pepperoni pizza | food pizza 3x kcal 600-1050 @dinner
+| 2 protein bars | food bar 2x kcal 340-480 @lunch
+16:00 | a handful of almonds | food almond kcal 120-260 @snack
+16:00 | few dates | food date kcal 60-280 @snack
+| 6 sushi pieces | food sushi kcal 200-420 @lunch
+| 10 chicken nuggets and a small fries | foods 2 kcal 600-900 @lunch
+| big mac meal with a coke zero | foods 1-3 kcal 800-1150 @lunch
+| I ate one shawarma | food shawarma kcal 450-950 @lunch
+| a kebab roll from the corner place | food . kcal 500-1000 @lunch
+22:30 | 2 magnum ice creams don't judge me | food magnum 2x kcal 400-640 @snack
+16:00 | 4 squares of dark chocolate | food choc kcal 100-280 @snack
+08:30 | two slices of rye bread with cheese | foods 1-2 kcal 200-420 @breakfast
+| six falafels | food falafel kcal 250-480 @lunch
+| 1 can of tuna yeah I know I hate it | food tuna kcal 90-260 @lunch
+16:00 | 1 cookie | food cookie kcal 50-280 @snack
+19:30 | 8 pork dumplings | food dumpling 8x kcal 280-640 @dinner
+19:30 | 2 chicken thighs and some rice | foods 2 kcal 400-950 @dinner
+| one burrito | food burrito kcal 450-1050 @lunch
+16:00 | 5 strawberries | food strawberr kcal 12-45 @snack
+| 2 hot dogs from 7-eleven | food hot 2x kcal 450-800 @lunch
+| 1 avocado on 2 pieces of toast | foods 2 kcal 330-620 @lunch
+08:30 | a croissant and a latte | foods 2 kcal 320-560 @breakfast
+# weighed
+| 200 grams of chicken breast | food chicken 200g kcal 200-340 @lunch
+| I ate 500 grams of skewer with some with 200 grams of blueberries and 30 grams of cornflakes | food sky 500g kcal 280-360 @lunch; food blueberr 200g kcal 80-130 @lunch; food corn 30g kcal 100-125 @lunch
+08:30 | 500 grams of skier with 30 grams of granola | food sky 500g kcal 280-360 @breakfast; food granola 30g kcal 110-160 @breakfast
+| 150 g rice cooked, 180 g salmon | food rice 150g kcal 170-230 @lunch; food salmon 180g kcal 290-430 @lunch
+| 80 grams of oats with 300 ml of milk and a scoop of protein | food oat 80g kcal 280-320; food milk 300ml kcal 100-200; food prot kcal 90-150
+19:30 | 400g minced beef and 200g pasta dry | food beef 400g kcal 500-1100 @dinner; food pasta 200g kcal 660-740 @dinner
+| chicken 200 rice 300 broccoli 100 | food chicken 200g; food rice 300g; food broc 100g
+| two hundred and fifty grams of cottage cheese | food cottage 250g kcal 170-290 @lunch
+| 0.5 kg of strawberries | food strawberr 500g kcal 140-200 @lunch
+| quarter kilo of cherry tomatoes | food tomato 250g kcal 35-75 @lunch
+16:00 | 40 g of whey in water | food whey 40g kcal 140-170 @snack
+16:00 | 30g peanut butter straight from the jar | food peanut 30g kcal 165-200 @snack
+| 120 gram turkey and 100 gram hummus | food turkey 120g; food hummus 100g kcal 200-350
+| I had 350 grams of potatoes, boiled, with 20 grams of butter | food potato 350g kcal 230-320; food butter 20g kcal 130-160
+19:30 | steak, 250 grams | food steak 250g kcal 400-750 @dinner
+| like 200ish grams of mango | food mango 200g kcal 110-145 @lunch
+08:30 | around 60 grams of muesli and yogurt | food m.sli 60g kcal 190-290; any
+| two fifty grams of quark | food quark 250g kcal 140-240 @lunch
+| 1.5 dl oats with 2 dl of skimmed milk | food oat kcal 150-260; food milk 200ml kcal 65-90
+| 3 tablespoons of olive oil in the pan with 200 g shrimp | food oil kcal 330-410; food shrimp 200g kcal 140-240
+# meals and time
+| for breakfast I had 200 g skyr | food skyr 200g @breakfast
+16:00 | lunch was a chicken wrap | food wrap kcal 350-750 @lunch
+22:30 | forgot to log dinner, it was 500 g lasagna | food lasagn 500g kcal 550-950 @dinner
+19:30 | this morning I ate two eggs | food egg 2x kcal 125-190 @breakfast
+19:30 | had a protein shake after practice | food shake kcal 90-300 @dinner
+16:00 | snack: apple and 20 almonds | foods 2 kcal 180-290 @snack
+23:30 | just had cereal with milk | foods 1-2 kcal 150-500 @snack
+| breakfast was oatmeal, lunch was a chicken salad | foods 2 kcal 400-1100
+19:30 | for lunch today 2 slices of rye with salami, for dinner 300 g chicken curry | foods 2-3 kcal 600-1000
+08:30 | I'm eating 2 eggs right now | food egg 2x kcal 125-190 @breakfast
+16:00 | ate at about noon, 250 g pasta salad | food pasta 250g kcal 280-650 @lunch
+01:00 | midnight snack 100 g cottage cheese | food cottage 100g @snack
+# yesterday and other days
+08:30 | yesterday I had 300 g chicken for dinner | food chicken 300g @dinner -1
+| last night I ate a burger and fries | foods 2 kcal 650-1400 -1
+08:30 | same breakfast as yesterday | foods 1 kcal 150-170 @breakfast
+| I had the same lunch as yesterday | foods 1 kcal 460-500 @lunch
+19:30 | same dinner as on Tuesday | foods 1 kcal 720-760 @dinner
+| on Tuesday I also ate 100 g of chocolate I forgot to log | food choc 100g kcal 450-620 -2
+| forgot to log yesterday's snack, 2 bananas | food banana 2x kcal 160-260 @snack -1
+| yesterday pizza, today just a salad so far | foods 1 kcal 60-600; any
+16:00 | had my usual shake | food shake kcal 140-180 @snack
+| the usual for breakfast | foods 1 kcal 140-410 @breakfast
+| my normal lunch | foods 1 kcal 460-540 @lunch
+# words that trip it
+| maybe 200 g of chicken | food chicken 200g
+| I think I had about 3 eggs | food egg 3x kcal 190-280
+| actually I ate a sandwich | food sandwich kcal 250-700
+| didn't eat breakfast today, only 200 g grapes for lunch | food grape 200g kcal 120-160 @lunch
+| I ate more than planned, 300 g rice instead of 200 | food rice 300g
+| my girlfriend made pancakes, I had 4 | food pancake 4x kcal 280-900
+| me and my friend shared a pizza so I had half | food pizza kcal 350-700
+| not hungry but ate a banana anyway | food banana kcal 70-130
+| put down a protein bar | food bar kcal 160-260
+| note it down, 100 g of blueberries | food blueberr 100g
+| chuck in a coffee with a splash of milk | foods 1-2 kcal 2-60
+| throw in 2 eggs | food egg 2x kcal 125-190
+| can you add a can of monster zero | food monster|energ kcal 0-30
+| I would like to log 200 g of turkey | food turkey 200g
+| I want to log my lunch, 200 g tofu and 100 g noodles | food tofu 200g; food noodle 100g
+| what I ate: skyr 200, banana 1 | food skyr 200g; food banana kcal 70-130
+| two egg's an too slices of bread | foods 2 kcal 250-450
+| ate chick in breast to hundred grams | food chicken 200g kcal 200-340
+| i ate for boiled eggs | food egg 4x kcal 250-370
+| ate ate rice cakes, eight of them | food rice 8x kcal 190-420
+| um so I ate like um two hundred grams of uh cottage cheese and yeah | food cottage 200g
+| I had a bowl of all bran with semi skimmed | foods 1-2 kcal 120-420
+| 200 grams of sculls yoghurt | foods 1 kcal 90-260
+| rice kegs, five | food rice 5x kcal 120-260
+| pea nut butter sandwich | foods 1-2 kcal 250-600
+# foods the list lacks
+| my mom's lentil soup, big bowl | food soup kcal 200-600
+19:30 | 2 plates of maqluba | food maqluba 2x kcal 700-1700 @dinner
+19:30 | a portion of koshari | food kosha?r[iy] kcal 400-950 @dinner
+| a poke bowl with salmon | food poke kcal 450-950
+| 3 spring rolls and a pho | foods 2 kcal 550-1200
+16:00 | one bubble tea with tapioca | food bubble kcal 200-550
+| 300 ml smoothie with mango, banana and skyr | foods 1-3 kcal 150-380
+19:30 | bowl of ramen | food ramen kcal 400-950 @dinner
+| 1 empanada | food empanada kcal 200-480
+19:30 | mansaf, one large plate | food mansaf kcal 700-1500 @dinner
+16:00 | 3 mochi | food mochi 3x kcal 180-420
+| some leftover biryani, maybe 350 grams | food biryani 350g kcal 420-750
+| a barebells bar, the caramel one | food bar kcal 180-220
+| a cocio | food cocio kcal 180-400
+| a small bag of Kims chips | food chip kcal 120-1100
+# drinks with calories
+16:00 | half a liter of coke | food co[ck] 500ml kcal 180-230 @snack
+16:00 | a coke zero | food co[ck] kcal 0-10 @snack
+22:30 | 4 beers with the boys | food beer 4x kcal 480-900
+22:30 | two gin and tonics | food gin kcal 220-480
+| glass of orange juice | food orange kcal 70-160
+08:30 | black coffee | food coffee kcal 0-10 @breakfast
+16:00 | cappuccino and a cinnamon roll | foods 2 kcal 330-750 @snack
+| red bull 250 ml | food red 250ml kcal 100-125
+| cup of tea with two sugars | foods 1-2 kcal 25-60
+# given numbers
+| a protein pudding, 180 kcal and 20 g protein | food pudding kcal 180-180
+| homemade bowl, about 650 calories | food bowl kcal 650-650
+| quick add 400 kcal | foods 1 kcal 400-400
+| the label says 210 calories per bar, had two | food bar 2x kcal 420-420
+| 30 g protein shake with 160 calories | food shake kcal 160-160
+| ate something at school, around 500 calories I guess | foods 1 kcal 500-500
+# many at once
+19:30 | chicken 200 g, rice 250 g, cucumber, 2 tablespoons of sour cream, and a coke zero | foods 5 kcal 500-900 @dinner
+08:30 | 3 eggs, 2 slices of rye bread, 1 slice of cheese, half an avocado and a glass of milk | foods 5 kcal 600-1050 @breakfast
+| 100 g cottage cheese, 4 rice cakes, 1 banana, 20 g honey, 150 ml milk, 10 g chia | foods 6 kcal 430-750 @lunch
+| tortilla with 100 g chicken, 30 g cheese, salsa and lettuce | foods 1-5 kcal 300-650 @lunch
+19:30 | burger with fries and mayo and a milkshake | foods 2-4 kcal 1000-2100 @dinner
+| 200 g yogurt with 50 g raspberries, 15 g honey and 25 g walnuts | foods 4 kcal 300-520
+# vague
+| I ate a lot today | foods 0-0 kcal 0-0
+19:30 | had dinner | foods 0-1; any
+19:30 | big dinner at my grandma's | foods 0-1; any
+| had some chicken | foods 0-1; any
+| ate out, no clue how much | foods 0-1; any
+# not eaten
+| I'm going to eat 200 g chicken later | none
+| should I eat 200 g of rice before training? | none; says .
+| I didn't eat the pizza | none
+| how many calories are in 5 rice cakes? | none; says \d
+| I want pizza so bad | none
+| my brother ate 3 burgers | none
+| thinking about having skyr tonight | none
+| what can I eat with 40 g protein? | none; says .
+| bought 2 kg of chicken today | none
+| tomorrow I'll have 300 g salmon | none
+| I usually eat 3 eggs in the morning | none
+| if I eat 200 g of steak how much protein do I have left? | none; says \d
+# log and ask
+| I ate 200 g chicken, how much protein do I have left? | food chicken 200g; says \d
+| had 5 rice cakes, is that a good snack before wrestling? | food rice 5x kcal 120-260; says .
+19:30 | just had 300 g pasta bolognese, can I still have ice cream? | food . 300g; says .
+| 2 eggs, and what should I eat for dinner? | food egg 2x; says .
+| 500 ml of whole milk, does that count as water? | food milk 500ml kcal 290-350; says .
+# corrections
+| I ate 5 rice cakes >> no, 3 | food rice 3x kcal 70-160
+| I ate 200 g chicken >> actually it was 250 | food chicken 250g
+| 2 bananas >> wait only one | food banana 1x kcal 70-130
+| had 200 g rice >> that was for dinner yesterday | food rice 200g @dinner -1
+| 200 g salmon >> I meant tuna | food tuna 200g
+| 100 g almonds >> sorry 10 g | food almond 10g kcal 50-70
+| 3 eggs and 200 g skyr >> delete the skyr | food egg 3x
+| 3 eggs and 200 g skyr >> the eggs were 4 | food egg 4x; food skyr 200g
+| ate a burger >> undo that | none
+| ate a burger >> never mind, I didn't eat it | none
+| 200 g chicken >> put it under breakfast | food chicken 200g @breakfast
+| I had 2 slices of pizza >> and two more | foods 1-2 kcal 700-1350
+| 250 ml coke >> it was coke zero | food co[ck] 250ml kcal 0-5
+| yesterday's skyr was 300 g not 250 | fix skyr 300g -1
+| delete the oatmeal I logged | gone oat
+| the oatmeal was only half of that | fix oat 175g
+| remove everything I ate today | gone oat
+| 5 rice cakes >> they were chocolate ones | food rice 5x kcal 200-420
+| 200 g chicken >> it was raw weight | food chicken 160-200g; any
+| ate a sandwich >> it was a big one like 600 calories | food sandwich kcal 600-600
+# Danish
+da | jeg har spist 5 riskiks | food ris 5x kcal 120-260 @lunch
+da 08:30 | to skiver rugbrød med leverpostej og en kop kaffe | foods 2-3 kcal 200-420 @breakfast
+da | 200 gram skyr med mysli og blåbær | foods 2-3 kcal 180-480
+da 19:30 | spiste frikadeller med kartofler og brun sovs | foods 1-3 kcal 450-1100 @dinner
+da | en flæskestegssandwich fra kantinen | food fl.skesteg kcal 500-1100
+da | halvtreds gram havregryn og to deciliter mælk | food havregryn 50g kcal 170-200; food m.lk 200ml kcal 70-130
+da 16:00 | en håndfuld nødder | food n.d kcal 130-260 @snack
+da 16:00 | tog lige en proteinbar | food protein kcal 160-260 @snack
+da | jeg fik en pølse i svøb og en cocio | foods 2 kcal 500-900
+da | i går aftes spiste jeg 300 g lasagne | food lasagne 300g kcal 330-560 -1
+da 19:30 | halvanden portion risotto | food risotto kcal 400-1050 @dinner
+da | tre boller med smør | foods 1-2 kcal 400-850
+da | det samme som i går til frokost | foods 1 kcal 460-500 @lunch
+da 19:30 | en stor tallerken spaghetti med kødsovs | food . kcal 550-1100 @dinner
+da | nul komma fem liter mælk | food m.lk 500ml kcal 170-350
+da | jeg skal have kylling i aften | none
+da | hvor meget protein er der i 200 g hytteost? | none; says \d
+da | må jeg spise en is i aften? | none; says .
+da | 200 g kylling >> nej, 150 | food kylling 150g
+da | to æg >> og et til | foods 1-2 kcal 190-280
+da 22:30 | en shawarma på vej hjem fra byen | food shawarma kcal 450-1000
+da 08:30 | A38 med drys, cirka 300 gram | foods 1-2 kcal 120-450
+da | fire rispapirruller med rejer | food . 4x kcal 200-650
+da | glemte at logge morgenmad, det var 3 æg og 50 g bacon | foods 2 kcal 330-560 @breakfast
+da | 25 g peanutbutter på 2 riskiks | food peanut 25g; food ris 2x kcal 45-110
+# mixed languages
+| jeg ate 200 g kylling breast | food . 200g kcal 200-340
+da | I ate two rugbrødsmadder med makrel | foods 1-2 kcal 250-600
+| had 2 frikadeller and kartoffelsalat | foods 2 kcal 350-900
+da | logger lige min lunch, 250 g chicken wok | food chicken 250g kcal 220-500 @lunch
+| one hindbærsnitte and a kaffe | foods 2 kcal 200-520
+| 200 g hytteost with skyr dressing | food hytteost 200g; any
+# misheard Danish shop names
+19:30 | 400 grams of kylling lorry filet and 450 grams of potatoes | food kylling|chicken 400g kcal 440-840 @dinner; food kartof|potato 450g kcal 250-430 @dinner
+19:30 | hackett killing, three hundred grams | food kylling|chicken 300g kcal 300-640 @dinner
+| 450 grams of hit toast and some rice crispies | foods 2 kcal 330-750 @lunch
+| four fifty skewer vanilla with sixty corn flakes | food sky 450g kcal 240-420 @lunch; food corn 60g kcal 200-250 @lunch
+16:00 | a hundred fifty raspberry's in 500 school | food rasp 150g kcal 45-100 @snack; food sky 500g kcal 280-360 @snack
+| two corn cakes with leather postage | foods 1-2 kcal 80-280 @lunch
+19:30 | rug broad with macro in tomato | foods 1-2 kcal 150-420 @dinner
