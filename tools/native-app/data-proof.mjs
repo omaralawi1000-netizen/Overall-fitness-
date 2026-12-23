@@ -463,8 +463,8 @@ function tap(w, { sec = 20, scroll = false, by = pick } = {}) {
   sleep(1200);
   return hit;
 }
-/** Into the field that has the cursor, as a keyboard would. Small letters, digits, commas and dots only (a sentence with capitals never came out right, 23 Dec). A word at a time,
- *  then read back: on GitHub's slow machine the end of a sentence typed in one go is lost. */
+/** Into the field that has the cursor, as a keyboard would. Plain letters, digits, commas and dots only. A word at a time,
+ *  then read back: on GitHub's slow machine the end of a sentence typed in one go is lost. The keyboard makes the first letter big, which is right. */
 function type(t) {
   const field = () => nodes().find((x) => x.field && x.focused)?.text ?? '';
   let has = '';
@@ -473,9 +473,9 @@ function type(t) {
     for (const w of t.slice(has.length).match(/ *[^ ]+/g) ?? []) { sh(`input text '${w.replaceAll(' ', '%s')}'`); sleep(400); }
     sleep(1000);
     has = field();
-    if (has === t) return;
+    if (has.toLowerCase() === t.toLowerCase()) return;
     read.push(has);
-    if (t.startsWith(has)) continue; // the rest of it
+    if (t.toLowerCase().startsWith(has.toLowerCase())) continue; // the rest of it
     sh('input keyevent KEYCODE_MOVE_END');
     sh(`input keyevent ${'KEYCODE_DEL '.repeat(has.length + 2)}`);
     sleep(1000);
@@ -611,6 +611,11 @@ function thursday() {
     const said = [coachSays('60 g oats and 200 g skyr', /logged 60 g Oats/i), coachSays('500 ml water', /logged 500 ml water/i)];
     // a question that needs a key asks for one; the next thing that needs none is answered under the talk, with that card gone
     coachSays('how was my week', 'Add your Claude key');
+    // the question waits in the field until there is a key: he wipes it and writes something else
+    tap(/^how was my week$/i);
+    sh('input keyevent KEYCODE_MOVE_END');
+    sh(`input keyevent ${'KEYCODE_DEL '.repeat(20)}`);
+    sleep(1000);
     said.push(coachSays('no, 250 ml', /changed water 500 . 250 ml/i));
     const card = !!pick(nodes(), 'Add your Claude key');
     picture('2-breakfast-without-internet');
