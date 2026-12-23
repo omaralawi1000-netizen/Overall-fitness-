@@ -10,6 +10,11 @@ Every test, prototype and rejection, newest first: what Omar picked, what he rej
 ## RETIRED (9 Nov 2026, 21:58): the "old Aven ingredients" look
 Asked whether design threads should keep using it, Omar said: "No, delete that." The look (near-black room, one soft glow, clear glass, italic serif names, thin numbers, one orange thing to tap, the orb) is **not his taste anymore and not a rule**. Never feed it to a design thread, a judge or a prototype brief. Everything below that praises it is history only. Italic serif titles, which he picked in the taste test, are not part of this retirement; they stand or fall on his latest words.
 
+## Widgets in more sizes (Omar, 23 Dec 2026, 14:32, Home only)
+"I need also a selection of big stack widgets and also small widgets for the home screen too."
+Reading: small, wide and big ones, and stacks where several share one spot. Sent 15:50 as pictures to pick from: five finished
+Homes, every widget in its sizes, one picture of a stack through the day. No answer yet. Sizes: `docs/DESIGN.md` 0.14.
+
 ## Improve without asking (Omar, 23 Dec 2026, 05:15, for all work)
 "Always try to see if you can improve something in the overall app ... something that could look better, either its animations, look, polish, anything, please don't hesitate to fix it without me saying anything."
 Reading: a standing yes to polish in the test app or on a new page. Not a yes to change a page he already loves, and not to the live app.

@@ -208,6 +208,21 @@ Values: `aven2/home-swipe-up-2026-12-22/src/widgets.js`. Home only.
 - **Home always comes back on now.** Left open for hours, it opens on the moment it is, never on the one it was left at,
   and a new day starts clean.
 
+### 0.14 Widget sizes (PROPOSED 23 Dec, still pictures only, Omar has not picked)
+He asked for "a selection of big stack widgets and also small widgets for the home screen too". Pictures and how they are
+made: `aven2/home-widget-sizes-2026-12-23/` (README first). Nothing of this goes into the app before he picks. Until then 0.13 holds.
+- **One module, four sizes.** A module is 39 high, a gap 10, so n modules are 39n + 10(n - 1). On 412 x 892: small 187 x 88,
+  square 187 x 186, wide 384 x 137, big 384 x 235. Corners 30, 14 from the sides. Smaller phones scale the whole grid with
+  the column width (worked out, not rendered yet). Health can use the same four.
+- **They fill the 333 high space Home has now:** wide + square row, wide + square + two small, big + two small. Four small
+  take 186 and leave the most of the place.
+- **A size earns its space.** Small is one fact. Square adds the last days. Wide adds the detail or the one thing to do. Big is
+  the whole thing. Never the same content larger.
+- **A stack** is several widgets on one wide or big spot: the front card is 12 lower and two edges look out under it (inset 13
+  and 27, 6 each). Reading of his word "stack", not confirmed. Idea shown to him: it picks what is on top by the time of day.
+- **At most four spots** (0.13 says three; this would replace it if he picks one with four). None repeats the big number.
+- **Unknown is unknown.** A widget without data is not offered; it never shows a zero.
+
 ## 1. The idea
 His place is the screen. On the home, one story at a time is told by at most three things: a line at the top left (the
 why), one number standing in the place behind the skyline, and one pill at the bottom (the thing to do). Each comes only
