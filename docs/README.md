@@ -109,6 +109,8 @@ Lives in the project's shared folder under `aven2/`. Not in git.
 - `aven2/home-rises-LOVED-2026-12-22/`: **the home sketch he loves, frozen. Never change it.** Page, sources, tools; rules taken from it in `docs/DESIGN.md` section 0.
 - `aven2/home-rises-max-2026-12-22/`: "Aven home 3", the newest home sketch (light engine, weather, earlier numbers): `phone-build/`, `src/`, `new/` (the edits), `tools2/` (film and check scripts), `stills/`, `judge9/` (what the judges saw). Rules in `docs/DESIGN.md` 0.11.
 - `aven2/home-swipe-up-2026-12-22/`: the moving sketch of the widgets on a swipe up: `src/`, `build.py` (makes the page from "Aven home 3"), `tools/` (films, random taps), `page/` (what differs from "Aven home 3"; the pictures are the same). Rules in `docs/DESIGN.md` 0.13.
+- `aven2/one-glass-2026-12-23/`: the one glass, light and dark, version 3: values, CSS, measuring tool, pictures of all 13 places.
+- `aven2/home-widget-sizes-2026-12-23/` (still pictures of the sizes) and `aven2/home-widgets-resize-2026-12-23/` (the moving page where he resizes, moves and stacks them: code, tests, pictures).
 - `aven2/home-widgets-2026-12-22/`: the still pictures that came before it. Its README says how they are drawn.
 - `aven2/shared-speed-2026-12-22/`: the drawing fixes every moving page shares, with `FIXES-22-DEC.md` saying what each one cures.
 - `aven2/home-rises-2026-12-22/`: "Aven home 2", the loved home with the earlier numbers, the travelling weight and all 13 places; waits for his verdict. Page, sources (`edit2.py`, `edit3.py`, `patches.py`, `gen.py`), touch tests, frames. Entry in `taste-log.md`.

@@ -224,6 +224,17 @@ made: `aven2/home-widget-sizes-2026-12-23/` (README first). Nothing of this goes
 - **Unknown is unknown.** A widget without data is not offered; it never shows a zero.
 - **The glass here is the one of 0.15.**
 
+**Resizing by hand (PROPOSED 23 Dec, a moving page, not in the app).** His ask, 17:25 and 17:26: "to be resizable when I want", "so I
+can customize it myself with insane animation still ... it still needs to expand in a very good way in every size." Page:
+https://claude.ai/artifact/R7cHL8MCZFsHKwGTj96YEB, code and tests: `aven2/home-widgets-resize-2026-12-23/`.
+- Hold to lift, pull the white corner to resize, drag to move, hold over another to stack, minus to remove, "Add a widget" to
+  add. Tap opens the full page from every size and from inside a stack.
+- **Things travel, they don't swap.** Drawing, value and title move to their new place. Small words never cross the card: they go
+  out in the old place and come in at the new one. A size only changes when there is room; the others step down and get it back.
+- **On the way up the glass uncovers them row by row.** Nothing bunches up or shows outside the glass.
+- **The big number keeps its size** and only gets shorter, drawn and not squashed, when a tall stack needs the room (down to 93 px).
+- Gaps are 12 there (Home's own), not the 10 of the still pictures.
+
 ### 0.15 One glass, light or dark (PROPOSED 23 Dec, pictures only, for the whole app)
 He turned down the night glass over the forest (16:27, "the color or the muddiness mostly"; 16:28, "you put a tint on it ... if a
 new scene comes, it's not really the taste"; 16:29, "should we have a light and a dark?"). Values, CSS, tools and pictures of all
@@ -233,8 +244,10 @@ new scene comes, it's not really the taste"; 16:29, "should we have a light and 
 - **Two versions, one per screen, words and glass together.** Light glass with dark words, dark glass with white words. The
   place's measured brightness decides (light over 0.45, with 0.02 to spare so it never flips back and forth). Every night is dark,
   most sunsets too; the forest and the desert are always dark.
-- **Its strength is measured too:** dark lets through min(0.5, 0.25 / brightest behind), light has max(0.45, (0.82 - darkest) /
-  (1 - darkest)) white. One even value over the whole screen, so a long sheet has no seam.
+- **Its strength is measured too:** dark lets through min(0.5, 0.25 / brightest behind). Light (version 3, 17:52) has no white over
+  it: 18 px blur, and the place behind is lifted, its darkest part to 0.75 and its brightest to 0.98, with the sky's own light. The
+  white of version 2 hid the blur (17:31, "I feel like the white one doesn't really have blur"). Over something nearly white
+  (a cloud) it is a little darker and bluer. One even value over the whole screen, so a long sheet has no seam.
 - **A new place needs one run of `light.py`** and nothing else.
 - Learned: plain blur alone is not enough. Brown ground gave mud at night and soot at sunset; the sky's light fixed both.
 

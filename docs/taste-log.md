@@ -22,6 +22,8 @@ the blur a little. But it still has to be look good." Blur 15 to 21 px there. No
 16:28: "I thought it was just glass, blur. It needs to adapt, but you put a tint on it ... then maybe if a new scene comes, it's not really the taste." 16:29: "should we have a light and a dark, for specific?"
 REJECTED: a colour picked per place. Reading: he wants glass that is just glass and works in any scene. Made 17:30: one glass in a
 light and a dark version, nothing picked by hand (`docs/DESIGN.md` 0.15), forest at night before and now first on the same page. No answer yet.
+17:25, 17:26: "I mean, the widgets to be resizable when I want, the health and like that ... so I can customize it myself with insane animation still. Like, you have to remember it still needs to expand in a very good way in every size." Answered 20:10 with a moving page (`docs/DESIGN.md` 0.14). No verdict yet.
+17:27, on the one glass, version 2: "Yes, it looks fine. It looks good. You can of course polish it more." 17:31, on its light one: "I feel like the white one doesn't really have blur." Reading: right, there was too much white on it; version 3 has none. No verdict on version 3 yet.
 
 ## Improve without asking (Omar, 23 Dec 2026, 05:15, for all work)
 "Always try to see if you can improve something in the overall app ... something that could look better, either its animations, look, polish, anything, please don't hesitate to fix it without me saying anything."
