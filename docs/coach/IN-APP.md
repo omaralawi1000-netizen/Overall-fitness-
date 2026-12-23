@@ -83,7 +83,7 @@ certain goes to the Coach, and what he tells the Coach he did is written down at
 - **Scores, 23 Dec, the app's own model (Sonnet 5.5), the same 338 sentences:** before 135 right, 113 only on a button, 90 wrong; after
   309 right, 4 on a button, 25 wrong. The hidden half went from 44 to 135 of 149, and nothing that was right went wrong. The whole hidden half, once,
   at 93f41b6: 393 of 445 right (88%), 17 on a button, 35 wrong; of the 296 never run before, 256 (86.5%). Most misses were plan changes on a
-  button, now fixed as above; the rest are an amount asked for though it was given and a part of a long message lost. These sentences are no
+  button, now fixed as above (23 of the 24 such cases are done at once at 13787c5, none when he only wondered); the rest are an amount asked for though it was given and a part of a long message lost. These sentences are no
   longer fresh: the next honest score needs new ones. GPT Astra as the
   Coach, on two small samples that only partly overlap: 1 of 15 before, 14 of 14 after.
 - **Outside review:** GPT Astra read the change twice, 28 findings, 25 fixed with tests. Left: a second, separate workout on the same day joins the first; nothing marks a food as eaten by weight before or after
