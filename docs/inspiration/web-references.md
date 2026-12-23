@@ -166,3 +166,17 @@ Omar, 1 Nov. Links and notes only. Used for the visual explanation in both conce
 - Google generative UI overview (https://cloud.google.com/discover/generative-ui).
 - Rive (https://rive.app): interactive, state-driven animation for explanations. The "mr-square-in-chat" link is dead (dead link).
 - Motion docs: layout animations and performance (motion.dev/docs/react-layout-animations, motion.dev/docs/performance).
+
+## Three posts from X (Omar, 23 Dec: "just for inspiration")
+Clips watched frame by frame. What we keep is in `docs/MOTION.md` sections 3 and 9.
+- **Design manuals from Apple, Google, IBM and others** (https://x.com/jackluos3lpo/status/2135264321584128336): 18 s, six small demos.
+  Kept: a card that widens and uncovers more while its picture keeps its size; a tile that grows while its neighbours give exactly
+  that room; a word that changes colour just where the pill covers it. Not for us: icons that grow under a mouse, there is no
+  mouse on a phone.
+- **Five design skills** (https://x.com/dhruvtwt_/status/2135068251780751520): pictures only, no clip. Read: emilkowalski/skills (motion
+  parts) and jakubkrehel/skills (motion part). Only looked over: ibelick/ui-skills, transitions.dev, interface-design.dev. None installed: we
+  have Emil's main ones, and the rest mostly repeats or contradicts our guide (no bounce ever, fixed times instead of springs).
+  Kept: a removed row gives up its room at once.
+- **Ten UI libraries** (https://x.com/maxinspo/status/2135276583397003717): the 23 s clip shows only https://libraries.dev. The best is
+  the wave of light that carries one state into the next. The voice glow waits for the Coach. Not for us: metal buttons, bot
+  faces, the pixel loader. The libraries are for the web and don't fit the phone app.

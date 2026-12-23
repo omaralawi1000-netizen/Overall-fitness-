@@ -104,7 +104,21 @@ it settles to the nearer end.
 
 **Change tab:** the lens slides (`lens`), the new page comes in 24 px or less with a fade, `move`. The place stays.
 
-**Lists:** neighbours glide to make room, `move`. A removed row fades in 160 ms. When several things come in, at most five,
+- **The word changes colour exactly where the lens covers it.** The same words lie on top of each other twice, light and dark, and the
+  lens cuts the upper ones. So a letter can be half and half on the way. Never a colour fade beside a sliding lens. Also for
+  switches with two or three choices. Only needed where the chosen word has another colour.
+
+**A widget changes size.** The bigger size shows **more**, it isn't the small one stretched.
+- Both sizes are laid out before it moves. One value, `move`, drives all four edges and every neighbour. The edge uncovers the new
+  parts as it passes, and covers them again on the way back. Nothing is squeezed or cut off at rest, and nothing fades in after it has stopped.
+- What both sizes have (icon, name, number) keeps its size and glides to its new place. A picture is cropped, never stretched.
+  What sits in a corner stays that far from its corner. Something only the small one has is gone by 40 %.
+- **The gap never changes.** What the widget takes is what the others give, in the same frame. One that has to go to the next row
+  glides there behind the growing one, which lies on top.
+- Pulled by its corner it follows the finger 1:1 and settles in the nearest size. Turned round half way, all of it turns together.
+
+**Lists:** neighbours glide to make room, `move`. A removed row stops taking up room at once, so the others close the gap **while** it
+fades in 160 ms, not after. When several things come in, at most five,
 30 to 40 ms apart, all started within 0.2 s.
 
 **Hold to move, hide or swap:** the tile lifts a little while he holds, so he knows something is coming. At 0.45 s it buzzes
@@ -226,7 +240,7 @@ Do this at 412 × 892 and 360 × 708. A no is a fault to fix before he sees it.
 
 1. Press and hold every button: does it answer at once? Slide off: is it cancelled?
 2. Slow the page down ten times and open everything. Does the thing you touched become the new thing? Any cut, double
-   picture, empty card, text running over text, flash or jump in the first or last frame?
+   picture, empty card, squeezed text or picture, text running over text, flash or jump in the first or last frame?
 3. Close it. Does it land exactly on the spot it came from, also after the list was scrolled or changed?
 4. Tap close, back or drag at 100 ms into an opening. Does it turn from where it is, without a jump or a wait?
 5. Drag slowly, stop, let go: does it go to the nearer end? Flick: does it carry on at your speed, and land with a small bounce?
@@ -245,7 +259,12 @@ Looked through on 22 Dec for the screens that want them. Each has to earn its pl
 - **How hard was it:** one thumb over a rising hill, and the word changes with it (`60fps-apple-effort-slider-colour`).
 - **Numbers typed in:** the new digit drops in from below while the rest makes room (`60fps-family-keypad-digits`).
 - **Sheets:** one sheet that changes height and content instead of a second one on top (`r2-family-tray-heights`).
-- **Coach, for when he starts it:** old value crossed out, new one beside it, Apply becomes Undo in the same button
+- **Something rare is done** (a workout finished, a week closed): a wave of light starts at the button and runs up through the card in
+  about 0.35 s. Text bends and blurs only in the narrow band it passes, and behind it the new content already stands. The light
+  dies out at the edges over 0.6 s and the button never moves. For us only in the place's own light, never rainbow, and never
+  for a set or a meal. It needs a shader and has to be measured on the OnePlus first (`libraries.dev`, Distortion waves).
+- **Coach, for when he starts it:** a soft glow that rises with the voice from the bottom edge of the ask bar
+  (`libraries.dev`, Voice); old value crossed out, new one beside it, Apply becomes Undo in the same button
   (`r3-warm-ember-coach-apply-undo`); the ask bar opens into the talk (`web-dribbble-halden-ask-bar`).
 
 ## 10. Where it comes from
@@ -259,5 +278,7 @@ Read directly on 22 Dec: Apple's design guide on [motion](https://developer.appl
 - **From Apple:** answer at once, always interruptible, same path back, no overshoot on a tap, about 80 % damping after a
   flick, land by speed, 10 px before a swipe, short motion on frequent things, a buzz that matches what is seen.
 - **Not from Apple:** the seconds in section 2 (our loved home), the .55 rubber band (measured by others), the five moments.
+- **From his links of 23 Dec** (`docs/inspiration/web-references.md`): the widget that uncovers more, the even gap, the word under
+  the lens, the gap that closes during the fade. The clips were read frame by frame. The springs are ours; nobody has felt these in Aven yet.
 - Our own sources: the loved home (`aven2/home-rises-LOVED-2026-12-22/`), his hearts (`docs/keepers.md`,
   `docs/inspiration/motion-library.md`).
