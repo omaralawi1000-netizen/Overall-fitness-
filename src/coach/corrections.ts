@@ -308,6 +308,9 @@ export function fixScope(p: Proposal, last: Entry[], words: string, records: Any
 
 /** a share or a sum instead of an amount: "only half of it", "double that", "one less" */
 const RELATIVE = new RegExp(String.raw`(?<![\p{L}\p{N}])(?:half|halv\p{L}*|double|dobbelt\p{L}*|twice|triple|third|quarter|kvart|tredjedel|less|fewer|mindre|færre|more|mere|flere|another|extra|ekstra|rest|resten|left|all of|hele)${E}`, 'iu');
+/** "half" sent as 0.5 is the share of what stands there, not half a gram */
+export const shareOf = (now: number, amount: number, words: string): number =>
+  now >= 2 && amount === 0.5 && /(?<![\p{L}])hal[fv]/iu.test(words) && !/(?<![\d.,])0[.,]5(?!\d)/u.test(words) ? now / 2 : amount;
 /**
  * The model says which entry he means and what it should be ("the eggs were 4", "I only ate half the oatmeal"). It runs at
  * once when he told it, the amount can be traced to his words, and no other entry fits them as well.
@@ -323,7 +326,7 @@ export function understoodFix(p: Proposal, last: Entry[], words: string, records
   const when = logDate(text, today);
   if (when.explicit && when.day !== chosen.day) return false;
   const spoken = nameWords(text), named = (r: AnyRecord) => r.kind === 'food' && nameWords(r.name).every((w) => spoken.includes(w));
-  if (chosen.kind === 'food' && !mentions(chosen, text) && records.some((r) => !r.deleted && r.id !== id && r.day === chosen.day && named(r))) return false;
+  if (chosen.kind === 'food' && !mentions(chosen, text) && records.some((r) => !r.deleted && r.id !== id && (r.day === chosen.day || r.day === today) && named(r))) return false;
   return last.some((r) => r.id === id) ? clear(chosen, last, text) || onlyOne(chosen, text, records) : onlyOne(chosen, text, records) || (!mentions(chosen, text) && !last.length && among(said, now));
 }
 

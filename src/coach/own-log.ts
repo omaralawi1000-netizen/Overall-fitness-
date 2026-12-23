@@ -34,9 +34,9 @@ const PARTS: [BodyPart, RegExp][] = [
 export const bodyPart = (what: string): BodyPart | undefined => PARTS.find(([, re]) => re.test(what))?.[0];
 
 /** The sport as the log knows it: a type of its own, else by the name he gave it. */
-export function sportOf(what: string, lang: 'en' | 'da'): { type: ActivityType; title?: string } {
+export function sportOf(what: string, lang: 'en' | 'da'): { type: ActivityType; title?: string; distance?: { value: number; unit: 'km' | 'mi' }; rounds?: number } {
   const read = readSport(`did ${what} for 10 minutes`, lang);
-  if (read) return { type: read.type, ...(read.name ? { title: read.name } : {}) };
+  if (read) return { type: read.type, ...(read.name ? { title: read.name } : {}), ...(read.distance ? { distance: read.distance } : {}), ...(read.rounds ? { rounds: read.rounds } : {}) };
   const title = what.trim().slice(0, 40);
   return { type: 'other', title: title[0].toUpperCase() + title.slice(1) };
 }
@@ -63,24 +63,27 @@ export function currentSlot(records: AnyRecord[], sessionId: string) {
   return last?.left.length ? last : groups.find((g) => g.left.length) ?? last;
 }
 
+/** "bench warm-up": the numbers are a warm-up set, not the first working one */
+const WARMUP = /[\s,(]*(?<![\p{L}])(?:warm(?:ed|ing)?[\s-]?ups?|opvarmning\p{L}*)(?![\p{L}])\)?/iu;
 function sets(c: LogCtx, p: Extract<OwnLog, { name: 'log_sets' }>, today: string, dayStart: number): Made {
+  const type = WARMUP.test(p.exercise) ? 'warmup' as const : 'working' as const, said = p.exercise.replace(WARMUP, '').trim();
   const lang = c.lang ?? 'en', da = lang === 'da';
   const open = p.day === today ? currentWorkouts(c.records, c.now).find((s) => s.state === 'active' || s.state === 'paused') : undefined;
-  const id = p.exercise.trim() ? exerciseFor(c.records, p.exercise, open) : open && currentSlot(c.records, open.id)?.slot.exerciseId;
+  const id = said ? exerciseFor(c.records, said, open) : open && currentSlot(c.records, open.id)?.slot.exerciseId;
   if (!id) return { why: 'no such exercise' };
   const info = exerciseInfo(id, c.records);
-  const one = { ...(p.kg > 0 ? { kg: p.kg, unit: 'kg' as const } : {}), reps: p.reps };
-  const label = `${exerciseName(info, lang)}, ${p.sets > 1 ? `${p.sets} ${da ? 'sæt' : 'sets'} · ` : ''}${p.kg > 0 ? `${fmtNum(p.kg, lang, 2)} kg × ` : ''}${p.reps}${p.kg > 0 ? '' : ' reps'}`;
+  const one = { type, ...(p.kg > 0 ? { kg: p.kg, unit: 'kg' as const } : {}), reps: p.reps };
+  const label = `${exerciseName(info, lang)}, ${type === 'warmup' ? (da ? 'opvarmning ' : 'warm-up ') : ''}${p.sets > 1 ? `${p.sets} ${da ? 'sæt' : 'sets'} · ` : ''}${p.kg > 0 ? `${fmtNum(p.kg, lang, 2)} kg × ` : ''}${p.reps}${p.kg > 0 ? '' : ' reps'}`;
   if (open) {
     const group = setsOf(c.records, open.id).filter((g) => g.slot.exerciseId === id).sort((a, b) => Number(b.sets.some((s) => !s.done)) - Number(a.sets.some((s) => !s.done)))[0];
     const done = { ...(p.kg > 0 ? { kg: p.kg } : {}), reps: p.reps, at: c.now };
-    const left = group?.sets.filter((s) => !s.done && !s.skipped && !s.trimmed && s.type !== 'warmup').slice(0, p.sets) ?? [];
+    const left = group?.sets.filter((s) => !s.done && !s.skipped && !s.trimmed && (s.type === 'warmup') === (type === 'warmup')).slice(0, p.sets) ?? [];
     const base = { at: c.now, tz: c.tz, day: sessionDay(open, dayStart), sessionId: open.id };
     const slotId = group?.slot.id ?? `x${newId()}`;
     const ops: Op[] = left.map((s): Op => ({ op: 'update', id: s.id, ifRev: s.rev, set: { done } }));
     if (!group) ops.push({ op: 'create', record: { ...base, id: slotId, kind: 'slot', exerciseId: id, order: setsOf(c.records, open.id).length } as NewRecord });
     const order = Math.max(-1, ...(group?.sets.map((s) => s.order) ?? [])) + 1;
-    for (let i = left.length; i < p.sets; i++) ops.push({ op: 'create', record: { ...base, id: `t${newId()}`, kind: 'set', slotId, order: order + i, type: 'working', done } as NewRecord });
+    for (let i = left.length; i < p.sets; i++) ops.push({ op: 'create', record: { ...base, id: `t${newId()}`, kind: 'set', slotId, order: order + i, type, done } as NewRecord });
     return { label, ops: [...ops, { op: 'update', id: open.id, ifRev: open.rev, set: {} }] };
   }
   const rows = Array.from({ length: p.sets }, () => one);

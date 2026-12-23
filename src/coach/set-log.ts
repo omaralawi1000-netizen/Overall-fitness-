@@ -83,6 +83,8 @@ export function localSetReply(records: AnyRecord[], context: SetContext, text: s
   const cmd = reading.cmd;
   if (!named && (!context.windowSet || context.askedAmount) && (cmd.reps === undefined || cmd.kg === undefined)) return;
   const sessions = currentWorkouts(records, now).filter(s => s.state === 'active');
+  // paused: the Coach still writes the set down, the clock stays stopped
+  if (!sessions.length && !named && currentWorkouts(records, now).length) return;
   if (!sessions.length) return say('Start or resume your workout before logging a set.', 'Start eller genoptag dit pas, før du logger et sæt.');
   // the set just logged is done: the next numbers are the next set, not that one again
   const open = context.windowSet && records.some((r) => r.id === context.windowSet!.id && r.kind === 'set' && !r.done) ? context.windowSet : undefined;

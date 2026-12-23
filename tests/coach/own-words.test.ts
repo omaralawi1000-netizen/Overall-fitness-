@@ -30,7 +30,7 @@ describe('telling, asking and wondering', () => {
     'I ate 5 rice cakes', "3 eggs, is that enough?", 'What I had was a burger', 'please log my run', 'slept like 6 hours',
   ])('%s tells something', (x) => expect(tells('log_food', x)).toBe(true));
   it.each([
-    'Should I eat 5 rice cakes?', 'what if I had a burger', 'What happened to my lunch entry?', "don't log the burger", 'er 3 æg nok?',
+    'Should I eat 5 rice cakes?', 'what if I had a burger', 'What happened to my lunch entry?', "don't log the burger", 'er 3 æg nok?', 'Did I already log the 500 ml of water, or is it missing?', 'Skal jeg drikke 0,5 liter vand?',
   ])('%s does not', (x) => expect(tells('log_food', x)).toBe(false));
 });
 
@@ -111,6 +111,51 @@ describe('what he did is written down', () => {
     const shown = await tell('delete the oats', { how: 'do', name: 'delete_entry', entryId: 'oat' });
     expect(e.all('food')).toEqual([]);
     await e.undo(shown.did[0].actionId);
+    expect(e.all('food')).toHaveLength(1);
+  });
+
+  it('each food keeps its own meal: breakfast for one says nothing about the other', async () => {
+    const { e, tell } = await chat();
+    await tell('I had oats for breakfast. I just ate a banana', eat('oats', 100, { meal: 'breakfast' }), eat('banana', 1, { unit: 'piece' }));
+    expect(e.all('food').map((x) => x.meal)).toEqual(['breakfast', 'lunch']);
+  });
+
+  it('calories he gives win over the food he had before', async () => {
+    const { e, tell } = await chat([meal('f1', 'skyr', yesterday, 100, 60)]);
+    await tell('I had 250 g of skyr, this one is 80 kcal per 100 g', eat('skyr', 250, { kcal: 200 }));
+    expect(e.all('food').find((x) => x.day === day)!.nutrients.kcal).toBe(200);
+  });
+
+  it('"half" sent as 0.5 is half of it, not half a gram', async () => {
+    const { e, tell } = await chat([meal('oat', 'oats', day, 500, 700)]);
+    await tell('I only ate half the oats', { how: 'do', name: 'fix_food', foodId: 'oat', amount: 0.5 });
+    expect(e.get<'food'>('oat')!.grams).toBe(250);
+  });
+
+  it('a nap goes on top of the night', async () => {
+    const { e, tell } = await chat();
+    await tell('slept 6 hours and took a one hour nap', { how: 'do', name: 'log_sleep', minutes: 360, day }, { how: 'do', name: 'log_sleep', minutes: 60, day });
+    expect(e.all('healthDay')[0].sleepMin).toBe(420);
+    await tell('another nap, 30 minutes', { how: 'do', name: 'log_sleep', minutes: 30, day });
+    expect(e.all('healthDay')[0].sleepMin).toBe(450);
+  });
+
+  it('a warm-up ticks the warm-up; a set in a paused workout still counts', async () => {
+    const { e, c, tell } = await chat();
+    const open = startSession({ id: 's', now: c.now(), day, name: 'Push', slots: [{ exerciseId: 'bench-press', restSec: 90, sets: [{ type: 'warmup', planned: { kg: 40, reps: 10 } }, { planned: { kg: 80, reps: 8 } }] as never }] });
+    await e.commit({ type: 'start', label: 'Start', ops: open.ops });
+    await e.commit({ type: 'pause', label: 'Pause', ops: [{ op: 'update', id: 's', ifRev: 1, set: { state: 'paused' } }] });
+    await tell('warmed up on bench with 40 for 10', { how: 'do', name: 'log_sets', exercise: 'bench warm-up', sets: 1, reps: 10, kg: 40, day });
+    await tell('80 for 8', { how: 'do', name: 'log_sets', exercise: '', sets: 1, reps: 8, kg: 80, day });
+    expect(e.all('set').sort((a, b) => a.order - b.order).map((s) => [s.type, s.done?.kg])).toEqual([['warmup', 40], ['working', 80]]);
+  });
+
+  it('"undo that" after he already took it back leaves the entry before it alone', async () => {
+    const { e, tell } = await chat();
+    await tell('I had 100 g oats', eat('oats', 100));
+    const water = await tell('and something to drink, like half a litre', { how: 'do', name: 'log_water', ml: 500, day });
+    await e.undo(water.did[0].actionId);
+    await tell('please take back what you just put in there', { how: 'do', name: 'undo_last', actionId: '', what: '' });
     expect(e.all('food')).toHaveLength(1);
   });
 });

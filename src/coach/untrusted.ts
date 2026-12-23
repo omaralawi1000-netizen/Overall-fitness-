@@ -131,13 +131,13 @@ export function asksFor(name: Proposal['name'], text: string): boolean {
 export const hintsAt = (name: Proposal['name'], text: string): boolean =>
   asksFor(name, text) || requestClauses(text).some((s) => !ADVICE.test(s) && ASK_FOR[name].test(s));
 /** a clause that only asks or weighs something: "should I…", "what if…", "am I…", "skal jeg…" */
-const ASKING = /^[\s"'(]*(?:(?:so|and|but|hey|ok(?:ay)?|hmm|uh|um|well|coach|så|og|men|hej|nå|øh)[ ,]+)*(?:should|shall|would|will|could i|can i|may i|is|are|am|do (?:i|you|we)|does|did (?:i|you|we)|have (?:i|you|we)|what(?! i (?:ate|had|did|drank)\b)|what['’]s|how|why|when(?:['’]s| do| did| is| should| was)|which|who|where|if|maybe|thinking|considering|imagine|suppose|say i|skal|bør|burde|ville?|må jeg|kan jeg|er (?:det|den|jeg|vi)|er(?= [^,.]*\?)|var (?:det|den|jeg)|har (?:jeg|du)|hvad|hvordan|hvorfor|hvornår|hvilke[nt]?|hvor|hvis|måske|overvejer)(?![\p{L}])/iu;
+const ASKING = /^[\s"'(]*(?:(?:so|and|or|eller|but|hey|ok(?:ay)?|hmm|uh|um|well|coach|så|og|men|hej|nå|øh)[ ,]+)*(?:should|shall|would|will|could i|can i|may i|is|are|am|do (?:i|you|we)|does|did (?:i|you|we)|have (?:i|you|we)|what(?! i (?:ate|had|did|drank)\b)|what['’]s|how|why|when(?:['’]s| do| did| is| should| was)|which|who|where|if|maybe|thinking|considering|imagine|suppose|say i|skal|bør|burde|ville?|må jeg|kan jeg|er (?:det|den|jeg|vi)|er(?= [^,.]*\?)|var (?:det|den|jeg)|har (?:jeg|du)|hvad|hvordan|hvorfor|hvornår|hvilke[nt]?|hvor|hvis|måske|overvejer)(?![\p{L}])/iu;
 /**
  * Does the message tell something (what he did, an order), and not only ask? "3 eggs, is that enough?" tells and asks. What
  * was said, and how much, is the model's to read: this only stops a pure question, a what-if and a "don't log it".
  */
 export const tells = (name: Proposal['name'], text: string): boolean =>
-  (!saysNotTo(text) || (name === 'log_food' ? words(LOGS) : ASK_FOR[name]).test(text.replace(NOT_ASKED, ' '))) && text.replace(NOT_ASKED, ' ').split(/(?<=[!?\n])\s*|(?<=\.)(?!\d)\s*|,\s*/u).some((x) => /[\p{L}\d]/u.test(x) && !ASKING.test(x));
+  (!saysNotTo(text) || (name === 'log_food' ? words(LOGS) : ASK_FOR[name]).test(text.replace(NOT_ASKED, ' '))) && text.replace(NOT_ASKED, ' ').split(/(?<=[!?\n])\s*|(?<=\.)(?!\d)\s*|,(?!\d)\s*|\s+(?=(?:or|eller)\s)/u).some((x) => /[\p{L}\d]/u.test(x) && !ASKING.test(x));
 /** A volunteered answer whose subject matches the outstanding question can close that one experiment. */
 export function reportsOutcome(text: string, question: string): boolean {
   if (/[?]/u.test(text) || ADVICE.test(text)) return false;
