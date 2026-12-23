@@ -99,7 +99,8 @@ const DUSK_OF = { ba: 'nordic', bf: 'nordic', rb: 'nordic', fa: 'atlantic', cl: 
 const ORDER = ['sf', 'ci', 'al', 'ba', 'tr', 'cl', 'me', 'rb', 'du', 've', 'fa', 'gs', 'bf'];
 const PLACES = [
   { name: 'Barley field', sky: 'cumulus', skyOff: 0.0, prefix: 'ba', piv: 0.64, lean: 0.018, lat: 56.0, view: 20,  hz: 0.5218, grain: 1, turb: 1, dome: 0.12, aur: 0.3, auLift: 0.028, mote: [1, 1.0], moment: 'birds' },
-  { name: 'Beech forest', sky: 'cumulus', skyOff: 0.379, prefix: 'bf', skyless: 1, lat: 55.7, view: 160,  hz: 0.66, forest: 1, dome: 0.06, par: 1.8, aur: 0.3, mote: [2, 0.9] },
+  { name: 'Beech forest', sky: 'cumulus', skyOff: 0.379, prefix: 'bf', skyless: 1, lat: 55.7, view: 160,  hz: 0.66, forest: 1, dayEl: [-3, 2.2], trunk: [0.7544, -0.0341, 0.3738, -1.5651, 0.068, 0.5, 180], dome: 0.06, par: 1.8, aur: 0.3, mote: [2, 0.9],
+    zoom: 1.25, pan: [-0.044, -0.070] },   // framed so the number stands in the gap between two near trunks, on the leaves (23 Dec 2026)
   { name: 'Rail bridge', sky: 'atlantic', skyOff: 0.758, prefix: 'rb', piv: 0.62, wet: 1, lat: 55.5, view: 340,  hz: 0.645, body: 0.85, refl: 0.55, wave: 0.8, streak: 1, train: 1, spot: [0.5, 0.6124],
     zoom: 1.25, pan: [0, -0.0154], aur: 1, lightSet: 1, dome: 0.16, auLift: 0.03 },
   { name: 'Waterfall cliffs', sky: 'atlantic', skyOff: 0.137, prefix: 'fa', lean: 0.006, wet: 1, lat: 62.1, view: 350,  hz: 0.507, body: 0.9, wave: 1.3, swell: 1, refl: 0.35, falls: 1, spot: [0.4956, 0.666],
@@ -107,7 +108,7 @@ const PLACES = [
   { name: 'Steam vent', sky: 'cumulus', skyOff: 0.516, prefix: 've', nightGain: 1.15, lat: 64.0, view: 10,  hz: 0.5449, steam: 1, spot: [0.50, 0.547], aur: 2, auLift: 0.10, lowLift: 2.4 },   // lowLift: its dark lava fields lifted near sunrise and sunset (at 3 degrees the ground was darker than after sunset, its bottom third near black under a bright sky: Fable review of round 4, 3 Dec 2026)
   { name: 'Glacier lagoon', sky: 'cirrus', skyOff: 0.895, prefix: 'me', lean: 0.018, wet: 1, wave: 0.5, lat: 64.05, view: 330,  hz: 0.577, ice: 1, lit: -1, aur: 2, starMir: 1, auLift: 0.165, mote: [3, 0.45], moment: 'ice' },
   { name: 'Cloud spill', sky: 'anvil', skyOff: 0.274, prefix: 'gs', piv: 0.62, nightGain: 0.78, moonGain: 0.62, nightDet: 1, lat: 65.6, view: 25,  hz: 0.4785, spill: 1, spot: [0.535, 0.505], lit: -1, aur: 2, auLift: 0.06 },
-  { name: 'Sea cliffs', sky: 'atlantic', skyOff: 0.653, prefix: 'cl', lift: 4.0, wet: 1, lat: 58.9, view: 345,  hz: 0.509, body: 0.9, wave: 1.6, swell: 1, refl: 0.35, aur: 1, beacon: [0.1385, 0.3905], auLift: 0.02 },
+  { name: 'Sea cliffs', sky: 'atlantic', skyOff: 0.653, prefix: 'cl', lift: 4.0, wet: 1, lat: 58.9, view: 345,  hz: 0.509, body: 0.9, wave: 1.6, swell: 1, refl: 0.35, aur: 1, beacon: [0.1385, 0.3905], solid: [0.765, 0.517, 0.805, 0.553], auLift: 0.02 },
   { name: 'Alpine lake', sky: 'cumulus', skyOff: 0.032, prefix: 'al', lean: 0.018, lift: 1.0, wet: 1, lat: 46.5, view: 175,  hz: 0.6212, body: 0.25, wave: 0.7, lit: -1, starMir: 1, dome: 0.12, gaps: 1, moment: 'meteor' },
   { name: 'Desert dunes', sky: 'cirrus', skyOff: 0.411, prefix: 'du', nightFlat: 0.3, lat: -24.7, view: 190,  hz: 0.4397, sand: 1, heat: 1, lit: -1, climate: 'desert' },
   { name: 'Salt flat', sky: 'anvil', skyOff: 0.79, prefix: 'sf', moment: 'meteor', piv: 0.60, wet: 1, lat: -20.1, view: 170,  hz: 0.5006, body: 0.55, mirror: 0.55, wave: 0.45, heat: 0.5, starMir: 1 },
@@ -119,7 +120,7 @@ const PLACES = [
 // Denmark: hazy, paler, fewer stars, a warm low dome; the North Atlantic and Iceland: cooler, a thin green airglow band;
 // the Alps: crisp and deep; the tropics: humid, a softer horizon; the city: the lightest sky, amber-brown, a few stars
 const NSKY = {
-  dk:     { zen: [0.052, 0.094, 0.325], hor: [0.185, 0.275, 0.545], air: [0.35, 0.30], stars: 0.72 },
+  dk:     { zen: [0.050, 0.086, 0.268], hor: [0.182, 0.252, 0.455], air: [0.35, 0.30], stars: 0.72 },
   wood:   { zen: [0.056, 0.096, 0.270], hor: [0.178, 0.272, 0.445], air: [0.35, 0.30], stars: 0.72 },   // under the beeches: the mist takes the night's colour, cooler and quieter than an open sky
   desert: { zen: [0.046, 0.080, 0.330], hor: [0.175, 0.265, 0.590], air: [0.55, 0.45], stars: 1.0 },
   atl:    { zen: [0.040, 0.108, 0.295], hor: [0.165, 0.300, 0.500], air: [1.30, 0.70], stars: 0.92 },
@@ -257,7 +258,7 @@ function upStep(room) {   // room: how many bytes this frame may carry
     if (!j.t) {
       j.t = gl.createTexture(); gl.bindTexture(T2, j.t); gl.texStorage2D(T2, mip ? Math.floor(Math.log2(Math.max(w, h))) + 1 : 1, gl.RGBA8, w, h);
       gl.texParameteri(T2, gl.TEXTURE_MIN_FILTER, mip ? gl.LINEAR_MIPMAP_LINEAR : j.raw === 'nearest' ? gl.NEAREST : gl.LINEAR); gl.texParameteri(T2, gl.TEXTURE_MAG_FILTER, j.raw === 'nearest' ? gl.NEAREST : gl.LINEAR);
-      gl.texParameteri(T2, gl.TEXTURE_WRAP_S, j.raw === 'sky' ? gl.REPEAT : j.raw ? gl.CLAMP_TO_EDGE : gl.MIRRORED_REPEAT); gl.texParameteri(T2, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      gl.texParameteri(T2, gl.TEXTURE_WRAP_S, j.raw === 'sky' ? gl.REPEAT : j.raw ? gl.CLAMP_TO_EDGE : gl.MIRRORED_REPEAT); gl.texParameteri(T2, gl.TEXTURE_WRAP_T, j.raw ? gl.CLAMP_TO_EDGE : gl.MIRRORED_REPEAT);
     } else gl.bindTexture(T2, j.t);
     if (j.y < h) {
       const n = j.img.close ? Math.min(h - j.y, Math.max(32, Math.floor(room / (w * 4)))) : h;   // an old browser's plain picture goes in one piece: every strip of it would be unpacked again
@@ -273,6 +274,16 @@ async function loadPlace(p) {
   for (const k of TIMES) out[k] = await loadTex(`${p.dir}${p.prefix}_${k}.jpg`);
   out.depth = await loadTex(`${p.dir}${p.prefix}_depth.jpg`);
   out.mask = await loadTex(`${p.dir}${p.prefix}_mask.png`, 'mip');
+  if (p.trunk) {   // a near trunk whose upper half the depth picture put far away, so the mist lay over it like a pale patch: its left edge (as WOOD in home.js), its width, how far down, how near
+    const { t, w, h } = out.depth, [a, b, c, d, wide, to, v] = p.trunk, n = Math.round(wide * w), px = new Uint8Array(n * 16 * 4).fill(v);
+    gl.activeTexture(gl.TEXTURE15); gl.bindTexture(gl.TEXTURE_2D, t); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+    for (let y = 0; y + 16 <= to * h; y += 16) { const k = (y + 8) / h - 0.5; gl.texSubImage2D(gl.TEXTURE_2D, 0, Math.round((a + b * k + c * k * k + d * k * k * k) * w), y, n, 16, gl.RGBA, gl.UNSIGNED_BYTE, px); }
+    gl.generateMipmap(gl.TEXTURE_2D);
+  }
+  if (p.solid) {   // a spot inside the rock that the mask took for water: the sun glittered through it like a hole
+    const { t, w, h } = out.mask, [x0, y0, x1, y1] = p.solid.map((v, i) => Math.round(v * (i & 1 ? h : w))), px = new Uint8Array((x1 - x0) * (y1 - y0) * 4).map((_, i) => ((i & 3) === 3 ? 255 : 0));
+    gl.activeTexture(gl.TEXTURE15); gl.bindTexture(gl.TEXTURE_2D, t); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); gl.texSubImage2D(gl.TEXTURE_2D, 0, x0, y0, x1 - x0, y1 - y0, gl.RGBA, gl.UNSIGNED_BYTE, px); gl.generateMipmap(gl.TEXTURE_2D);
+  }
   out.skyline = skylineOf(out.mask);
   out.axis = await loadTex(`${p.dir}${p.prefix}_axis.png`, 'nearest');
   out.grad = await loadTex(`${p.dir}${p.prefix}_skygrad.png`, 'linear');
@@ -771,7 +782,7 @@ function frame(now) {
   const f = (n, v) => gl.uniform1f(U(n), v);
   // the view from orbit belongs to night flights only: rise, hold, descend (Fable: on the ground you look up at space)
   // uMixS, the sky: day blue until the sun is low, the sunset sky as it reaches the horizon (a sky 2 degrees up went slate, round 2)
-  f('uMixT', tDay); f('uMixS', sm(-2.5, 4.5, sp.el)); f('uFly', 0); f('uTime', T); f('uNight', 0);
+  f('uMixS', sm(-2.5, 4.5, sp.el)); f('uFly', 0); f('uTime', T); f('uNight', 0);
   f('uEl', sp.el); f('uTwi', twi); f('uNL', nl); f('uNS', ns); f('uDeep', deep); f('uHour', hourNow);
   if (!fixed) { const g = HOME.guard(), G = GMAX[g[0] ? 'dark' : 'light']; inkDark = g[0]; gGoal = G.map(v => v * g[1]); guardStep(dt); }
   inkSunEl = sp.el; HOME.el(sp.el);
@@ -810,6 +821,7 @@ function frame(now) {
   const moonOn = P => { const day = sm(-9, -5, sp.el), my = HOME.moonY(P.hz - (P.hz - 0.335) * Math.tanh(Math.max(mp.el, -3) / 14), P);
     return day > 0.5 ? [HOME.sunX(0.5 + P.lit * Math.max(0.2, Math.abs(sp.az - 180)) / 110, sp.el, P.hz, P), 2 * day - 1] : [HOME.moonX(0.5 + P.lit * Math.abs(mp.az - 180) / 110, my, P), (1 - 2 * day) * sm(-1.5, 5, mp.el) * mp.frac]; };
   const placeU = P => {   // everything that belongs to one place
+    f('uMixT', P.dayEl ? sm(...P.dayEl, sp.el) : tDay);   // (under the trees it stays day until the sun is nearly down)
     bind(0, 'uA0', P.dawn); bind(1, 'uA1', P.day); bind(2, 'uAD', P.depth); bind(7, 'uA2', P.dusk);
     bind(3, 'uAM', P.mask); bind(4, 'uAX', P.axis); bind(5, 'uAG', P.grad);
     f('uHz', P.hz); f('uImgAspect', P.day.w / P.day.h);

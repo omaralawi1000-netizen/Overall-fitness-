@@ -227,7 +227,7 @@ export function moments(d: Day): { list: Moment[]; now: number } {
           : from !== undefined && to !== undefined && !ln.night.napsInside ? [L(`You slept from ${clockAt(d.hourOf(from) + 24)} to ${clockAt(d.hourOf(to))}.`, `Du sov fra ${clockAt(d.hourOf(from) + 24)} til ${clockAt(d.hourOf(to))}.`)] : [todaySay || L('Good morning.', 'Godmorgen.')];
       return { n: span(m), u: 'min', l: ln.night.fromTimes ? L('in bed,\nabout', 'i sengen,\ncirka') : L('slept', 'søvn'), say, pill, ...(past ? { past } : {}) };
     }
-    const why = !tracked ? '' : ln.state === 'notYet' ? L('Last night isn’t in yet.', 'Natten er ikke kommet ind endnu.') : ln.state === 'partial' ? L('Your watch only caught part of the night.', 'Dit ur fik kun en del af natten.') : L('No sleep from your watch.', 'Ingen søvn fra dit ur.');
+    const why = !tracked ? '' : ln.state === 'notYet' ? L('Last night isn’t in yet.', 'Nattens søvn mangler endnu.') : ln.state === 'partial' ? L('Your watch only caught part of the night.', 'Dit ur fik kun en del af natten.') : L('No sleep from your watch.', 'Ingen søvn fra dit ur.');
     const say = [`${why} ${todaySay}`.trim(), todaySay || why].filter(Boolean);
     return { ...weighed(d, left), say: say.length ? say : [L('Good morning.', 'Godmorgen.')], pill };
   };
@@ -289,7 +289,9 @@ export function moments(d: Day): { list: Moment[]; now: number } {
           : fuel.length ? fuel.filter(Boolean)
             : blank && s === 'dinner' ? [L(`${loggedName(blank.food, d.lang)} has no protein number.`, `${loggedName(blank.food, d.lang)} mangler et protein-tal.`), L('One thing has no protein number.', 'Én ting mangler et protein-tal.')]
             : usual !== undefined ? [usual >= then ? L(`This ${name.toLowerCase()} gets you to your protein goal.`, `${s === 'lunch' ? 'Frokosten' : 'Aftensmaden'} får dig i mål med protein.`) : usual >= then - 10 ? L(`This ${name.toLowerCase()} gets you close to your goal.`, `${s === 'lunch' ? 'Frokosten' : 'Aftensmaden'} får dig tæt på målet.`)
-              : s === 'lunch' ? L(`This lunch leaves ${then - usual} g for the rest of the day.`, `Frokosten efterlader ${then - usual} g til resten af dagen.`) : L(`Your usual dinner leaves ${then - usual} g. Have a bit more.`, `Din faste aftensmad efterlader ${then - usual} g. Spis lidt mere.`)]
+              : s === 'lunch' ? L(`This lunch leaves ${then - usual} g for the rest of the day.`, `Efter frokosten er der ${then - usual} g tilbage i dag.`)
+                // a bit more only covers a small gap; after a day with little in it the dinner is told as it is
+                : then - usual <= 45 ? L(`Your usual dinner leaves ${then - usual} g. Have a bit more.`, `Din faste aftensmad mangler ${then - usual} g. Spis lidt mere.`) : L(`Your usual dinner has ${usual} g of protein.`, `Din faste aftensmad har ${usual} g protein.`)]
               : k > 0 && time !== undefined ? [L(`${name} is usually around ${clockAt(time / 60)}.`, `${name} plejer at være omkring ${clockAt(time / 60)}.`)] : !eaten.length ? [L('Nothing logged yet today.', 'Intet logget endnu i dag.')] : [L(`${then} g to go, and ${name.toLowerCase()} is next.`, `${then} g mangler, og ${low(name)} er næste.`)];
     return { ...gap, say, pill: ask, ...(coming || gone.length || (k < 0 && !here.length) ? {} : withPast(proteinBefore(d, here.length ? { after: s } : { before: s }))) };
   };

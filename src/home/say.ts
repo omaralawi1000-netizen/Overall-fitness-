@@ -61,7 +61,7 @@ export function lunchThenDinner(d: Day, g: number, left: number): string[] {
   const { L } = d, that = L('That’s lunch.', 'Det var frokosten.'), short = left - d.meals.dinner!.protein, gave = g ? [gaveYou(d, 'lunch', g)] : [];
   if (short <= CLOSE) return [turn(dayNumber(d), [L(`${that} Dinner covers the rest.`, `${that} Aftensmaden klarer resten.`), ...gave])];
   const bigger = L(`${that} Make dinner a bigger one.`, `${that} Spis lidt mere til aften.`);
-  return [turn(dayNumber(d), [bigger, ...(short <= 25 ? [L(`Your usual dinner leaves ${short} g. A snack covers it.`, `Din faste aftensmad efterlader ${short} g. En snack klarer det.`)] : []), ...gave]), bigger];
+  return [turn(dayNumber(d), [bigger, ...(short <= 25 ? [L(`Your usual dinner leaves ${short} g. A snack covers it.`, `Din faste aftensmad mangler ${short} g. En snack klarer det.`)] : []), ...gave]), bigger];
 }
 
 /** Dinner is in and some protein is left: what would cover it, when something would. The number has the grams already. */
@@ -95,7 +95,7 @@ export function beforePractice(d: Day, s: Session, start: string, dinner: string
     ...(how === 3 ? [L(`${on}’s was a hard one.`, `Den i ${low(on!)}s var hård.`)] : how === 1 ? [L(`${on}’s was an easy one.`, `Den i ${low(on!)}s var let.`)] : []),
     ...(was?.distanceM ? [L(`${on}’s was ${farOf(d, was.distanceM)}.`, `Den i ${low(on!)}s var ${farOf(d, was.distanceM)}.`)] : []),
     ...(n >= 3 ? [L(`Number ${word(d, n)} this month.`, `Nummer ${word(d, n)} i denne måned.`)] : []),
-    ...(dinner ? [L(`Dinner is around ${dinner}.`, `Aftensmaden er cirka ${dinner}.`)] : []),
+    ...(dinner ? [L(`Dinner is around ${dinner}.`, `Aftensmad cirka ${dinner}.`)] : []),
   ];
   return more.length ? [`${head} ${turn(before.length, more)}`, head] : [head];
 }
