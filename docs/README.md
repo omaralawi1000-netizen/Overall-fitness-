@@ -82,7 +82,8 @@ Lives in the project's shared folder under `aven2/`. Not in git.
 - `aven2/workout-normal-2026-12-22/`: the workout screen as still pictures in Food's layout (`README.md`, `pictures/`, `src/`), and `findings.md`, how six apps lay out this screen. Entry in `taste-log.md`.
 - `aven2/workout-calm-2026-12-22/`: the workout as one set at a time (`README.md`, `pictures/`, `src/`). Entry in `taste-log.md`.
 - `aven2/workout-three-2026-12-22/`: three workout screens from scratch, the gym floor, the glass bar and the list (`README.md`, `pictures/`, `src/`). Entry in `taste-log.md`.
-- `aven2/workout-moving-2026-12-23/`: newest Workout, picture 6 moving, with the strip on the other screens (page, sources, README)
+- `aven2/workout-bar-2026-12-23/`: Workout where the bar rolls in from Train, drawn live in 3D (pages, sources, README). Turned down 23 Dec 16:38; kept for its code and lessons.
+- `aven2/workout-moving-2026-12-23/`: Workout picture 6 moving. The look is turned down, but he really likes its pop-up: the workout as a strip on the other screens (page, sources, README)
 - `aven2/workout-daylight-2026-12-23/`: workout pictures before it, the gym floor in daylight with solid white numbers, next to five old sketches; `HANDOVER.md` has everything about this screen, and its source folder draws it again. He asked to see number 6 move (23 Dec 14:06).
 - `aven2/workout-more-2026-12-23/`: the round before, the same gym floor with the sets and the next exercise at the bottom, and one of 11 pictures for each of the 185 exercises (README). Turned down, but its layout and list of exercises are still used.
 - `aven2/workout-light-2026-12-23/`: the gym floor where the light is the clock, ten still pictures and how they are drawn (README). He asked for more at the bottom (23 Dec 05:13).

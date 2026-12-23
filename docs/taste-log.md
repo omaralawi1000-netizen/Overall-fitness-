@@ -75,7 +75,20 @@ Asked whether design threads should keep using it, Omar said: "No, delete that."
 
 ## Entries
 
-### 23 Dec 2026, 14:54: picture 6 moves, with the workout as a strip on the other screens (a page to touch): waiting for his answer
+### 23 Dec 2026, 16:35: the gym floor he liked, redesigned, with the bar rolling in from Train (a page to touch): NO
+**Asked for by him: "I actually like the first one... It's the moving bar. It just needs some polish. I just like how that it transitions into that gym floor, but it just needs redesigning." (15:50) "You can find a unique animation to seamlessly animate to the gym floor." (15:57, on a call)**
+**His words, 16:38: "I don't really like it, and also it doesn't make sense. What about if I want to do it myself? Type the weighting myself, and what about if I switch? If I start the workout from the home screen or like that, you get what I mean? Maybe you just need to think of something else. Don't be lazy. If it has to take a redesigning of the whole thing, you can do that. I don't care."**
+- Page: https://claude.ai/artifact/C6kfVjDPwWtM9nzdAFcreB. Files and lessons: `aven2/workout-bar-2026-12-23/`.
+- What it was: Start drops the bar off Train's rack, it rolls to you, and the weight stands on the floor behind it. Logging rolls it away and the rest time takes the floor.
+- What was missing: no way to type a weight, only - and +. The whole way in hung on Train's rack, so a workout started from Home had no way in at all.
+- Reading: the movement was built before the use. Test a workout idea first with the ordinary cases (type a weight, change exercise, start from another screen), then animate it.
+- Claude had scored it 9 and the coordinator 8, both from pictures.
+- What stands: he may get something completely different. A new thread starts from scratch.
+
+### Same day, 15:50: his answer to picture 6 as a moving page: the look NO, the pop-up YES
+**"I don't like the workout screen. I actually like the first one. But I really like the animations, the pop-up." About all screens: "when animation settles, it jumps back to another design."**
+
+### 23 Dec 2026, 14:54: picture 6 moves, with the workout as a strip on the other screens (a page to touch): answered at 15:50, above
 **His words before it: "I want to see the newest move. And also a little more polished." (14:06) "By the way, the workout pop-up needs some very, very nice animations, like something exceptional. When I have a workout running, you get what I mean?" (14:11) "I don't know how it's going to look or something like that. You decide that. Maybe it could be a small bar, or maybe it's just stay the same. I want it to look very, very, very good. And also have the fucking amazing animations." (14:12)**
 - Page: https://claude.ai/artifact/2EqY3pWsaBgZYmQJXvG25V. Files and traps: `aven2/workout-moving-2026-12-23/`.
 - What moves: he logs, the numbers sink into the wood and the rest time rises there. The rest time sinks as it runs out. At 0:00 a wave of light crosses the floor and the next set rises. The next exercise is the next lane.
