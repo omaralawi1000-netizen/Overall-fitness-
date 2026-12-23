@@ -10,6 +10,7 @@ const out = join(import.meta.dirname, '../../src/native/assets/icons');
 await mkdir(out, { recursive: true });
 
 const line = (d) => `<path d="${d}" fill="none" stroke="#000" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>`;
+const bar = (body) => `<g fill="none" stroke="#000" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">${body}</g>`;
 const ICONS = {
   check: line('M5 12.5 10 17l9-10'),
   thumb: line('M7 11v9H4v-9h3Zm0 0 4-7c1.4 0 2.3 1.1 2 2.4L12.4 10H18a2 2 0 0 1 2 2.3l-1.2 6A2 2 0 0 1 16.8 20H7'),
@@ -19,14 +20,14 @@ const ICONS = {
   // the app shell (ui/TabBar, ui/Screen)
   back: line('M15 5 8 12l7 7'),
   plus: line('M12 5v14M5 12h14'),
-  // the bar and the top right (docs/DESIGN.md 7), the same drawings as the home plan's frames (8 Dec)
-  home: line('M4 10.5 12 4l8 6.5V19a1 1 0 0 1-1 1h-4.5v-5.5h-5V20H5a1 1 0 0 1-1-1z'),
-  train: line('M6.5 7v10M3.5 9.5v5M17.5 7v10M20.5 9.5v5M6.5 12h11'),
-  food: line('M7 3v7a2 2 0 0 0 4 0V3M9 10v11M17 21V3c-2 1.5-3 4-3 7.5V13h3'),
-  health: line('M2.5 12.5h4.2l2.2-5.5 4.2 11 2.6-7 1.4 1.5h4.4'),
-  you: `<circle cx="12" cy="8.2" r="3.6" fill="none" stroke="#000" stroke-width="1.8"/>` + line('M5 20c1.1-3.6 3.8-5.4 7-5.4s5.9 1.8 7 5.4'),
-  // the Coach button: a voice's waveform (the Coach is spoken to as much as written to)
-  coach: line('M5 10.5v3M9 7v10M13 4.5v15M17 8v8M21 10.5v3'),
+  // the bar and the top right: the home page draws the same bar (src/native/home/page/, TABS and index.html), so these are
+  // its drawings. Change both
+  home: bar('<path d="M4 10.7 12 4l8 6.7V19a1.2 1.2 0 0 1-1.2 1.2H14.5v-5.4h-5v5.4H5.2A1.2 1.2 0 0 1 4 19z"/>'),
+  train: bar('<path d="M3 10v4M6.3 7.2v9.6M17.7 7.2v9.6M21 10v4M6.3 12h11.4"/>'),
+  food: bar('<path d="M3.8 11.5h16.4a8.2 8.2 0 0 1-16.4 0zM8.3 8c0-1.6 1.5-1.6 1.5-3.2M12.6 8c0-1.6 1.5-1.6 1.5-3.2M8 20.3h8"/>'),
+  health: bar('<path d="M12 20S4 15.3 4 9.7A4.3 4.3 0 0 1 12 7.4a4.3 4.3 0 0 1 8 2.3C20 15.3 12 20 12 20z"/>'),
+  you: bar('<circle cx="12" cy="12" r="9.4"/><circle cx="12" cy="9.8" r="3.1"/><path d="M5.9 18.9c1.2-2.4 3.4-3.7 6.1-3.7s4.9 1.3 6.1 3.7"/>'),
+  coach: bar('<path d="M12 3.6c4.9 0 8.7 3.4 8.7 7.7s-3.8 7.7-8.7 7.7c-.9 0-1.8-.1-2.6-.3L5.2 20.6l.8-3.7c-1.7-1.4-2.7-3.4-2.7-5.6 0-4.3 3.8-7.7 8.7-7.7z"/><circle cx="12" cy="11.3" r="1.5" fill="#000" stroke="none"/>'),
 };
 
 const browser = await pw.chromium.launch(process.env.CHROME ? { executablePath: process.env.CHROME } : {});
