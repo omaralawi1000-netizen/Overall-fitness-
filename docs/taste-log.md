@@ -75,6 +75,15 @@ Asked whether design threads should keep using it, Omar said: "No, delete that."
 
 ## Entries
 
+### 23 Dec 2026: Health, 14:30 to 14:34: TOO CRAMPED NOW, AND THE NUMBER MUST BE FULLY BEHIND THINGS
+In the project chat, on the pictures of 14:24. 14:30: "The help section doesn't really look right. Maybe it still needs some space. You get what I mean? ... Maybe there can be, of course, there can be a little waste of space, a little. It just needs to look good. You know how to do it."
+14:31: "And also I have the same idea for this one. When you swipe up, the big number becomes a small number or something like that. What do you think of that? Or is that unnecessary for every scene and every moment? ... And also, some of them are not all in the background. It's not fully in the background of objects."
+14:32: "Yeah, but if it's still if it's just a message, for example, be asleep by 23 tonight ... how can we make it look very, very, very, very good?"
+14:34: "You have to decide for yourself what looks the best, honestly. Like, what makes sense? Because when I swipe up, would I want still to see the message, or is that still useful?"
+- He was right about the number: at the coast it was cut where nothing stood in front of it (the mask lay beside the cliff).
+- Answer sent 14:55: `aven2/health-look-3-2026-12-23/`, rules in `docs/DESIGN.md` 10.1. No verdict yet.
+- Lesson: "a lot of wasted space" means less, not none. The first answer filled every gap and the place was gone. Go halfway, look at it beside Home and Food, then send. And look at every edge at full size: what covers the number must be there to see.
+
 ### 23 Dec 2026: Health, 14:03: WASTED SPACE, MOVE THE CLOCK AND THE WIDGETS UP
 In the project chat, on the picture with forest evening, mountains by day and mountains evening: "there's a lot of wasted space. I feel like everything, especially the first and third one, can be, and probably many more, can be shifted a little upwards, like with the widgets and the clock and everything. There's a lot of wasted space, you know."
 - He said nothing about the blur, the colours or the number behind the trees. That is not a yes.
