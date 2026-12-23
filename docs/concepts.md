@@ -2,7 +2,7 @@
 
 ## Set I: one look for all five screens (23 Dec 2026)
 
-Omar's ask, 23 Dec: ask Antigravity and Codex "what they think could look very good? Show them all the examples you showed me. It also has to be user-friendly, but also look very good." Each worked alone at extra high on Home (with the widgets after a swipe up), Train in clear glass, Food (tiles, list, mix), the floating Health and the workout from eye level. **Proposals only: nothing here is approved by Omar.** Full answers: `look-ideas-codex.txt` and `look-ideas-antigravity.txt` in the shared folder.
+Omar's ask, 23 Dec: ask Antigravity and Codex "what they think could look very good? Show them all the examples you showed me. It also has to be user-friendly, but also look very good." Each worked alone at extra high on Home (with the widgets after a swipe up), Train in clear glass, Food (tiles, list, mix), the floating Health and the workout from eye level. **Proposals only: nothing here is approved by Omar.** Full answers: `look-ideas-codex.txt` and `look-ideas-antigravity.txt` in the shared folder, with each one's own drawing of Train and Health beside them (same names, ending in `-train` and `-health`).
 
 - **Both, without seeing each other, one place for the whole app:** Home's lake is what you see through the gym window, the workout moves closer inside that same gym, Food and Health look out on the same lake, with the same sun and moon everywhere. Normal tabs, no new gestures.
 - **Both, Train:** one floating glass card with a single-column list instead of seven white buttons, the floor visible around it. Weak point: only three (Codex) or four (Antigravity) of the seven exercises show at first.
