@@ -13,6 +13,11 @@
 - **On GitHub's emulator, 23 Dec 01:20 UTC (`8c1cd7b`, run 51210068392):** start-up 9 of 9, lock screen 17 of 17, the Thursday 28 of 29. Slow swipes from Start scrolled Train and started nothing;
   "Rest over" is one card, not a folded pair; the tap on Finish gave its hint. The one miss is the new test's own: it pulled Food downwards while Food was already at its top, so the page couldn't move.
   The test now pulls it up first. Next build for the OnePlus: `8c1cd7b` or later, with `--as-built`.
+- **On the OnePlus, locked, 23 Dec about 03:00 UTC (`8c1cd7b`, first part):** installing it over `103b06a` in the middle of a locked workout brought the workout back on the lock screen within 20 s with the right next set.
+  With only the core running, Done logged the set and started the rest, and Skip removed the rest and its alarm. Not looked at yet: that the set is in the history. Still to do with Omar: the one card at
+  "Rest over", swiping it away, slow swipes from a button, Finish, the Go bar, the alerts-off note.
+- **Known, left alone: the age beside the workout on OxygenOS.** The locked OnePlus writes "Just now" or "1 minute ago" next to it, although the app asks for no time (`setShowWhen(false)`), and during a rest the time it gives
+  is the rest's end, in the future. So the phone most likely counts from when the card was last posted, as it does for every app. No setting found that turns it off; posting the card again each minute would only hide it, at the cost of battery.
 - Confirmed on the OnePlus (`103b06a`): the empty tick circle is fixed, 3 of 3. On `3d8f892`, steps 5, 7, 10, 15, 16, 17, 18 (notifications off) and 11 passed. Open: 2, 3, 4, 8, 9, 12, 13, 19, 20 and the ringer half of 18; they need Omar.
 - After midnight Home says the new day while Train and Food keep the old one. **The rule:** before the person's day-start hour every screen stays on the day that isn't over yet
   (`docs/engine/LOGGING.md`). Home is being rebuilt, so its thread makes that change.
