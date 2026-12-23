@@ -25,7 +25,7 @@ button:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
 .w { height: 34px; padding: 0 10px; font-size: 14px; font-weight: 500; letter-spacing: .002em; color: var(--ink2); font-variant-numeric: tabular-nums; white-space: nowrap; text-shadow: var(--halo); }
 .w b { font-weight: 600; color: var(--ink); }
 .say { position: relative; margin-top: 1px; }
-.say p { position: absolute; left: 0; top: 0; margin: 0; width: 318px; max-width: calc(100% - 20px); font-size: 23px; line-height: 28px; font-weight: 500; letter-spacing: -.018em; text-wrap: balance; text-shadow: var(--halo); }
+.say p { position: absolute; left: 0; top: 0; margin: 0; width: 318px; max-width: calc(100% - 20px); font-size: 23px; line-height: 28px; font-weight: 500; letter-spacing: -.018em; white-space: pre-line; text-wrap: balance; text-shadow: var(--halo); }
 .say .coach { visibility: hidden; position: static; }
 .say #fit { position: absolute; }
 #far { height: 1px; visibility: hidden; }

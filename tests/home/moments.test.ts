@@ -1,7 +1,7 @@
 /** What Home says, on the days it has to get right (tests/home/log.ts). */
 import { describe, expect, it } from 'vitest';
 import { homeDay } from '../../src/home/home';
-import type { Lang } from '../../src/home/today';
+import { clockAt, type Lang } from '../../src/home/today';
 import { at, DAYS, food, full, night, practice, TZ, underWay } from './log';
 
 const read = (name: string, lang: Lang = 'en') => homeDay(DAYS[name].records, { ...DAYS[name], tz: TZ, lang });
@@ -13,7 +13,7 @@ function now(name: string, lang: Lang = 'en'): string {
 
 describe('the moment that is on', () => {
   it.each([
-    ['wakes', 'morning: 7:40 min slept | You slept an hour longer than usual. | Skyr and oats, 38 g protein [Log]'],
+    ['wakes', 'morning: 7:40 min slept | You slept 55 min longer than usual. | Skyr and oats, 38 g protein [Log]'],
     ['noon', 'lunch: 112 g protein left today | Have lunch and you’re ready for Pull. | Chicken and rice, 54 g protein [Log]'],
     ['after lunch', 'lunch: 58 g protein left today | That’s lunch. Next up is Pull. | Pull, 3 exercises, 52 min [Start]'],
     ['before training', 'training: 64.5 kg row, 8 reps | Aim for 64.5 kg today. Last time was 62. | Pull, 3 exercises, 52 min [Start]'],
@@ -23,10 +23,10 @@ describe('the moment that is on', () => {
     ['training paused', 'training: 20 min so far | Paused. Pick it up when you’re ready. | Pull, 1 of 4 sets'],
     ['just trained', 'training: 64.5 kg row, 8 reps | That’s your best yet. Pull took 52 min. | Beef and potatoes, 58 g protein 19:00'],
     ['evening', 'dinner: 58 g protein left today | This dinner gets you to your protein goal. | Beef and potatoes, 58 g protein [Log]'],
-    ['late, all done', 'night: 7:10 min until 06:30 | A rest day tomorrow. Time to sleep. | Alarm 06:30, Friday morning ✓'],
+    ['late, all done', 'night: 7:10 min until 06:30 | A rest day tomorrow. Time to sleep. | Alarm set for 06:30, Rings in the morning [Change]'],
     ['nothing at all', 'lunch:  | Tell the Coach what you train and eat. | Start here, It takes a minute [Talk]'],
     ['only a plan', 'morning: 150 g protein to reach today | Today is Pull. | Pull, 3 exercises [Start]'],
-    ['at practice', 'training: 70 min left, about | You’re at wrestling now. Log it after. | Wrestling, 18:30, usually 1 h 30 [Log]'],
+    ['at practice', 'training: 70 min left, about | You’re at wrestling now. Log it after. | Wrestling, Until about 20:00 [Log]'],
     ['after practice', 'night: 1 of 4 done this week | How was wrestling? Pull tomorrow. | Wrestling, 18:30, usually 1 h 30 [Log]'],
     ['rest day, no last night', 'training: 80 kg bench press, 9 reps | A rest day. Push comes tomorrow. | Push, Tomorrow, 2 exercises'],
     ['sick', 'training: 2 days of your break | Get well first. | Back again?, Your plan waits for you [I’m back]'],
@@ -35,15 +35,15 @@ describe('the moment that is on', () => {
     ['one of two done', 'training: 1:30 min until wrestling | Wrestling at 18:30. Last times took 1 h 30. | Wrestling, Usually 1 h 30 18:30'],
     ['protein done early', 'dinner: 680 kcal left for dinner | Your protein is done for today. | Beef and potatoes, 58 g protein [Log]'],
     ['no protein number', 'dinner: 112 g protein left, at most | Canteen lunch has no protein number. | Beef and potatoes, 58 g protein [Log]'],
-    ['late alarm', 'night: 9:15 min sleep planned | A rest day tomorrow. Be asleep by 23:45. | Beef and potatoes, 58 g protein [Log]'],
+    ['late alarm', 'night: 9:15 min sleep planned | Tomorrow is free for Pull. Be asleep by 23:45. | Beef and potatoes, 58 g protein [Log]'],
     ['weighs in by hand', 'morning: 82.4 kg weighed on Monday | Today is Pull. | Weight, 82.4 kg on Monday [Log]'],
     ['no goals', 'lunch: 38 g protein so far | Lunch isn’t logged yet. | Chicken and rice, 54 g protein [Log]'],
   ])('%s', (name, said) => expect(now(name)).toBe(said));
 
   it('in Danish', () => {
-    expect(now('wakes', 'da')).toBe('morning: 7:40 min søvn | Du sov en time længere end normalt. | Skyr and oats, 38 g protein [Log]');
+    expect(now('wakes', 'da')).toBe('morning: 7:40 min søvn | Du sov 55 min længere end normalt. | Skyr and oats, 38 g protein [Log]');
     expect(now('before training', 'da')).toBe('training: 64,5 kg roning, 8 reps | Gå efter 64,5 kg i dag. Sidst var det 62. | Pull, 3 øvelser, 52 min [Start]');
-    expect(now('late, all done', 'da')).toBe('night: 7:10 min til 06:30 | Hviledag i morgen. Tid til at sove. | Alarm 06:30, Fredag morgen ✓');
+    expect(now('late, all done', 'da')).toBe('night: 7:10 min til 06:30 | Hviledag i morgen. Tid til at sove. | Alarm sat til 06:30, Ringer i morgen tidlig [Ret]');
   });
 });
 
@@ -86,6 +86,52 @@ describe('what a button does', () => {
     expect(press('before training')).toEqual({ act: 'start', routine: 'r-pull', text: 'Start' });
     expect(press('at practice')).toMatchObject({ act: 'sport', id: expect.stringContaining('wrestling') });
     expect(press('past midnight')).toEqual({ act: 'alarm', h: 6, min: 30, text: 'Set' });
+  });
+});
+
+describe('what stands together has to agree', () => {
+  const all = (name: string, lang: Lang = 'en') => { const d = read(name, lang); return { d, of: (k: string) => d.moments.find((m) => m.key === k)! }; };
+  it('the night comes just before "be asleep by", never after it', () => {
+    for (const name of Object.keys(DAYS)) {
+      const n = all(name).of('night'), by = n.say.at(-1)!.match(/Be asleep by (\d\d):(\d\d)/);
+      if (by) { const at = Number(by[1]) + Number(by[2]) / 60; expect(at - n.at, name).toBeGreaterThan(0.05); expect(at - n.at, name).toBeLessThan(1); }
+    }
+  });
+  it('a planned meal stands at the time of its own moment', () => {
+    for (const name of Object.keys(DAYS)) for (const k of ['lunch', 'dinner']) { const m = all(name).of(k); if (m.pill?.right) expect(m.pill.right, name).toBe(clockAt(m.at)); }
+    expect(all('one of two done').of('dinner').pill?.right).toBe('20:30');
+  });
+  it('the sentence and the sleep widget count the same minutes', () => {
+    const { d, of } = all('wakes');
+    expect(of('morning').say[0]).toContain('55 min');
+    expect(d.cards.sleep.s).toBe('55 min more than usual');
+  });
+  it('nobody is sent for a walk at bedtime', () => {
+    const late = homeDay(DAYS['late, all done'].records, { ...DAYS['late, all done'], tz: TZ, lang: 'en' });
+    expect(late.cards.move.say[0]).not.toContain('walk');
+  });
+  it('a workout still open in the evening goes to a free day, and only then', () => {
+    expect(all('missed Pull and dinner').of('night').say[0]).toBe('A rest day tomorrow. Be asleep by 23:00.');
+    const at22 = homeDay(DAYS['missed Pull and dinner'].records, { ...DAYS['missed Pull and dinner'], now: at(17, 22), tz: TZ, lang: 'en' });
+    expect(at22.moments[at22.now].say[0]).toBe('Tomorrow is free for Pull. Be asleep by 23:00.');
+    expect(all('late, all done').of('night').say[0]).toContain('A rest day tomorrow.');
+  });
+});
+
+describe('the alarm', () => {
+  const night2 = (ms: number, alarm?: number, lang: Lang = 'en') => homeDay(DAYS['late, all done'].records, { now: ms, tz: TZ, lang, ...(alarm ? { alarm } : {}) }).moments[4].pill!;
+  it('says plainly whether one is set, before and after midnight', () => {
+    for (const ms of [at(17, 23, 20), at(18, 0, 30), at(18, 4, 32)]) {
+      expect(night2(ms)).toEqual({ t1: 'Alarm for 06:30?', t2: 'Your usual time', b: { act: 'alarm', h: 6, min: 30, text: 'Set' } });
+      expect(night2(ms, at(18, 6, 30))).toEqual({ t1: 'Alarm set for 06:30', t2: 'Rings in the morning', b: { act: 'clock', text: 'Change', quiet: true } });
+    }
+    expect(night2(at(18, 4, 32), at(18, 6, 30), 'da')).toMatchObject({ t1: 'Alarm sat til 06:30', t2: 'Ringer her til morgen', b: { text: 'Ret' } });
+  });
+  it('is not offered before that time has passed: the phone would ring today', () => {
+    expect(night2(at(17, 5, 40)).b?.act).not.toBe('alarm');
+    expect(night2(at(17, 7)).b?.act).toBe('alarm');
+    // and this morning's own alarm is not tomorrow's
+    expect(night2(at(17, 5, 40), at(17, 6, 30)).t1).not.toContain('Alarm set');
   });
 });
 

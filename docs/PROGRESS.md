@@ -1,5 +1,14 @@
 # Progress
 
+## Session: does Home make sense? (23 Dec 2026, after the merge; branch `claude/project-thread-iod8cl`)
+Omar: "take a look at your work many times, see if it actually makes sense". Every moment, widget and page of 38 made-up days, in both languages. The look is untouched. Changed:
+- **The alarm** says whether it is set, and only what a phone can really do (`docs/native-app.md`, "The alarm is the phone's"). New in Kotlin: `AvenClock.showAlarms`.
+- **Pairs that didn't agree:** the night stood at 23:45 beside "be asleep by 23:00"; "an hour longer" beside "55 min more"; a 20:30 dinner labelled 19:00; "wrestling today at 18:30" at 22:00; the same fact twice on a page.
+- **Things a friend wouldn't say:** a walk at bedtime, "A rest day tomorrow" when today's workout never happened (now "Tomorrow is free for Pull"), a loud Log button in the middle of a practice.
+- Two short sentences stand on a line each.
+- **The first swipes on the OnePlus hiccuped** (10 to 21 late pictures a swipe, for seven or eight swipes, old page and new). On a made-up slow phone the page now needs one swipe, and none the next time it opens. To be seen on the OnePlus.
+- **Next, on the OnePlus with the app:** Set without the clock opening; the pill confirming; Change opening the list; whether a second night's Set makes a second identical alarm; the first swipes; Back closing an open widget.
+
 ## Session: the approved Home in the test app (23 Dec 2026; branch `claude/project-thread-iod8cl`, on `claude/project-thread-jh9bwa`)
 - The page Omar approved ("Yes, looks very good", 00:56; go at 00:59) now runs on his own records, in a WebView, with every button wired. What it is and what not to do: `docs/native-app.md` "The home".
   The home of DESIGN.md 9 and its 125 tests are gone; what they knew about odd days lives on in `tests/home/edges.test.ts`.
