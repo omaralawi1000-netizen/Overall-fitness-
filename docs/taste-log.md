@@ -81,7 +81,9 @@ Reading: a standing yes to polish in the test app or on a new page. Not a yes to
 
 ### 23 Dec 2026, 22:15: he wants the rest timer to have "an amazing animation"
 "Can you make sure the rest timer has an amazing animation? I mean, in the now bar, the notification. If you can do that."
-Made: a moving page, not in the app (`docs/native-app.md` "A rest timer that moves"). No verdict yet.
+Made: a moving page, not in the app (`docs/native-app.md` "A rest timer that moves"). He has not seen it.
+**Its room is out with the workout's, 23 Dec 23:40:** "the train does not feel right still to me. I cannot imagine it with the machines and everything like that ... workout iterations from
+scratch ... still the style of the app, but still be different." Reading: a barbell on a gym floor means nothing at a leg press or a cable, so the bar that lands goes too.
 Kept from earlier noes: no light from a window on the floor (05:46 "I don't know why there's light"), the next set always in sight (21:56), everything pressed low under the thumb (19:00).
 
 ### 23 Dec 2026, 21:53 to 21:59: the big number that slides up onto the widgets: "EW, BRO. THAT DOESN'T LOOK GOOD"

@@ -848,7 +848,9 @@ https://claude.ai/artifact/9MmLiZkL62Uc9zABUnAKjt. Files, pictures, tests: share
   counts while the phone is covered (a pocket). Covered or on Do Not Disturb the screen stays dark, as now. After logging about 8 s before the phone sleeps.
 - **Buzzes:** measured on the OnePlus from a web page: anything up to 100 ms comes out as the same short tap of 40 to 60 ms, from 110 ms it is as long as asked. So 15, then 120, then
   60, 60, 160 at zero. The app can set real strengths instead of only lengths.
-- **Same room as the workout:** when he picks a look for the workout, this screen takes its floor and light.
+- **The gym floor and the landing bar are OUT (Omar, 23 Dec 23:40: "I cannot imagine it with the machines").** Our screen gets the look he picks for the workout. It must work the same for a
+  machine, a cable, dumbbells and a barbell. What stays, whatever the look: awake 3 seconds before zero, something heavy that counts 3, 2, 1 with a buzz each, the set in one glance at zero, the
+  buttons, words and timings above. In the phone's own card the disc that rolls to a barbell has the same fault: put the exercise's own drawn figure there.
 
 ## The ordinary Thursday on the OnePlus (written 22 Dec 2026, mostly done the same evening)
 **Result, 22 Dec, `3d8f892`:** nothing lost, doubled or moved. Rows 3 (his voice), 5 (the locked phone) and 9 (restart) were not run; they

@@ -6,7 +6,8 @@
 - Ran at 60 pictures a second on the OnePlus (page version `ca3e`), with the faults Codex and Neon found taken in: new words on the buttons (Start set, Log set), the plates to
   add through the whole rest, − and + for the reps. The phone found the number on the floor one tap late; fixed in `3a07`, which passed there. Nothing was tried on the S26.
 - Judged and left alone: the turning number at zero (0.3 s), numbers that look flatter than the floor (changes with the workout look he picks).
-- No app code. Next: his word on the page, then the floor and light of the workout look he picks, then the app.
+- 23:40: he turned the gym floor down for the workout, so the floor and the bar on this page go too. The buttons, words, buzzes and timings stay.
+- No app code. Next: he picks one of three new workout pictures, then our screen is redrawn in that look, he sees it, then the app.
 
 ## Session: what the OnePlus found, in one build (23 Dec 2026, afternoon; branch `claude/project-thread-jh9bwa`)
 `d98db5e` ran on the real OnePlus, lock screen and reminders included. Fixed, **not on a phone yet** (retest: `docs/native-app.md`, "The phone test", 2, 9 and 20 to 25):
