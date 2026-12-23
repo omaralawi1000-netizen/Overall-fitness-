@@ -525,6 +525,14 @@ Codex looked at it, sent 21:51. The strip is Claude's and Codex's pick, Gemini w
   10 minutes gave the same answer in eight boxers ([JSSM 2014](https://jssm.org/jssm-13-59.xml-Fulltext)). Three words fit `Activity.intensity` as it is (1 to 3); only the tiredness next day still needs a place.
 - Idea, not drawn (Codex and Gemini): one mark in the day for sick, sore or away, so an odd week explains itself on every page.
 
+**The plan in words (23 Dec 01:50, from his message of 01:44; NOT DRAWN, NO YES YET; it wins over everything below when he says go)**
+- **Single widgets** with a real drop shadow, no page under them.
+- **The place:** sky, mountains and the big number sharp; from the skyline down the land goes soft, the way Home already does it behind its widgets. From Home to Health the place moves back a little and softens, one movement; the same for the other sections in the landscape (his question, Claude's proposal).
+- **A little of the widget's own colour inside it**, from the icon outwards, faded out before the edge. Never a coloured line. Weaker in the evening, where it glows.
+- **A widget with more in it than fits opens to the whole screen**, tabs away; one where everything fits stays a card like on Home. Never a card that runs in under the tab bar.
+- **The big number is one and the same number:** tapped, it shrinks from the mountains to the top of the page, same digits all the way, while the widget grows until its edges have left the screen. X runs it backwards. His example of what seamless means.
+- Sleep in words, no two bars. Add away from the tab bar. The land under the widgets must not turn them gray (dark forest first).
+
 **Floating on the place, in Home's glass (drawn 23 Dec, sent 01:31. His words 01:34: "I didn't mean individual floating buttons. It's the borders", and the Sleep widget with two bars is out: "what the fuck is that". No lines, no gradients and no shadow between the bars stay; loose tiles without a page are NOT what he meant. Talking first, nothing new drawn)**
 Pictures and source: `aven2/health-now-first-2026-12-22/floating/` and `page/` (`r9.css`, `r9.js`). His words, 23 Dec 01:14 to 01:16: "more consistent throughout the app ... very AI ... the borders, the gradient with that border is bad. And does it even have blur? Behind it now?", "it needs to like feel floating", "Why is there shadow here?" (between the two bars).
 - **No sheet under the widgets.** The big light sheet hid the place, so there was nothing to blur. The widgets stand straight on the lake and the forest. The Coach's sentence stands in the sky under the title, like on Home.
