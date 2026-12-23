@@ -63,6 +63,8 @@ Glass, sizes, pop-ups, landing and scrolling are shared by all screens: `aven2/s
 - **An opened meal** has picture, name and total side by side. Change an amount and the pieces in the bowl change with it.
 - Barcode, camera and voice are samples: a sketch can't use the phone's camera or microphone, and the page says so.
 - **Water** is a tile that fills. In **Last 7 days** a finger slides over the days. A day without food says "Not logged" and is left out of the average.
+- **It opens at once** (23 Dec, 10:05, found by filming the page from its first paint). Before: a flash of the half-built screen, a brown waiting picture, a dark strip at the bottom and a short black sky, and 9 to 10 seconds on the test computer until everything stood. Now the first paint is the place out of focus, it clears after half a second to a second, and the whole screen stands and can be tapped, on a still picture in the light of the hour. The big number rises when the place comes alive. How: "The first second" in the shared README. Not measured on a phone.
+- **Between Food and Home** the old words are gone before the new ones come, and the tab bar stays while the panel passes behind it.
 - **Words never cross words.** A word that stays behind is gone before a moving one gets there, a new one comes only where the moving piece has left, and a word and its copy never show at the same time (that looks bold for a moment). Film it frame by frame to see it.
 - **A trap:** a box with a mask, a filter, or opacity under 1 round a blurred layer switches the blur off. Fade the layers, never the box.
 - **On a short phone** (360 × 708) everything is a little tighter, so the next meal's buttons stand above the floating bars. Try every screen with floating bars at that size.
