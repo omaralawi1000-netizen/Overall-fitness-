@@ -69,6 +69,15 @@ Asked whether design threads should keep using it, Omar said: "No, delete that."
 
 ## Entries
 
+### 23 Dec 2026: one top, one bottom and every button, on Home, Train, Food and Health together
+Asked (Omar, 14:03), with five of his own screenshots: "It has to look the same in like the whole app. Like I don't know why there's like something between the navigation bar and everything like that. It has blur so it won't disrupt. It's only at the bottom, like under the even the navigation bar, under that, like the whole bottom, not between them. And also the top one here, that one. I don't get why there's still that one. I thought it has to be individual buttons ... Like its individual buttons with blur, I think. I don't know how it would look the best, but you will have to decide."
+On the buttons: "when I go in the train section and I click on the buttons, it doesn't really happen anything ... It should be very, very good animations and seamless animations. Like it's not only the train section, it's the whole app."
+14:07: "I think it looks good, but some can say it's very inconsistent." 14:12: "Seamless connected animations that look beautiful."
+14:34, on the navigation bar: "And why is there no blur at the navigation bar? Looks needs to look much better than that."
+Built by Claude: one page with the four screens drawn from one set of parts (https://claude.ai/artifact/EcNmyd3xca6sK7YaN14wsV), and the plan in `docs/BUTTONS.md`. No strip at the top, round glass buttons, blur only under the navigation bar, cards seen softly through both bars, every button opens out of what was touched.
+Reading: a tint that hides what is behind the bar reads to him as "no blur". The place and the cards must be seen moving softly behind the glass.
+Verdict: none yet.
+
 ### 2 Dec 2026: what was wrong, and the next direction (question pop-up)
 Picked in a question pop-up after both "alive" builds were deleted (option wording the AI's, the choice his):
 - What was wrong with the set → rest screen: all four options, "Photo + boxes again", "Too dark and murky", "Nothing to look at", "Cheap type".
