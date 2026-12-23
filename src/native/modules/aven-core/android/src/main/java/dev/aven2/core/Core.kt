@@ -33,6 +33,8 @@ object Core {
   private const val FORGOTTEN_MS = 2 * 3_600_000L
   /** While he is busy in Aven, the question looks again after this long. */
   private const val BUSY_MS = 60_000L
+  /** When he last heard "Rest over", and until when the question waits for him to leave Aven. */
+  private val REMIND_AT = listOf("rang", "waits")
 
   fun store(context: Context): Store = store ?: synchronized(this) { store ?: Store(context.applicationContext).also { store = it } }
 
@@ -98,6 +100,8 @@ object Core {
       throw e
     }
     log(context, "line ${d.line.getString("workoutId")}:${d.line.getLong("seq")} rev ${d.state.getLong("rev")} $command from ${d.line.getString("source")} ($id)")
+    // the reminders' own times are ordinary clock times too
+    effect.opt("shiftMs")?.let { by -> for (k in REMIND_AT) s.meta(k)?.toLongOrNull()?.let { s.setMeta(k, (it + Rules.num(by)!!.toLong()).toString()) } }
     crash(context, "after-save:$command")
     (effect.opt("cancel") as? String)?.let { Alarms.cancel(context, it) }
     crash(context, "after-cancel:$command")
@@ -165,7 +169,8 @@ object Core {
 
   /**
    * Say the reminder that is due and set the alarm for the next one. Worked out from the saved workout every time, so it
-   * doesn't matter who asks or how often: each is written off before it is said, and one long past is left out.
+   * doesn't matter who asks or how often. Each is said first and then written off, so a stop in between says it once more
+   * rather than never; one long past is left out.
    */
   @Synchronized
   private fun remind(context: Context) {
@@ -176,18 +181,20 @@ object Core {
     var ticket: String? = null
     if (state != null) {
       val said = nudged(context, state)
-      val since = maxOf(touched(context), s.meta("rang")?.toLongOrNull()?.takeIf { it <= now } ?: 0L)
+      val since = maxOf(touched(context), s.meta("rang")?.toLongOrNull() ?: 0L)
       val left = Nudge.steps(state, since.toDouble()).filter { it.n > said }
       val due = left.lastOrNull { it.at <= now }
       var next = left.firstOrNull { it.at > now }
       if (due != null) {
         // a question over the screen he is busy with would only be in the way: it waits until he has left Aven
-        val late = now - due.at > OVER_MS
-        if (!late && due.n == Nudge.ASK && Ring.inFront(context)) next = Nudge.Step(due.n, now + BUSY_MS.toDouble())
-        else {
-          s.setMeta("nudged", "${key(state)}!${due.n}")
+        val late = now - maxOf(due.at.toLong(), s.meta("waits")?.toLongOrNull() ?: 0L) > OVER_MS
+        if (!late && due.n == Nudge.ASK && Ring.inFront(context)) {
+          next = Nudge.Step(due.n, now + BUSY_MS.toDouble())
+          s.setMeta("waits", (now + BUSY_MS).toString())
+        } else {
           log(context, "reminder ${due.n} for ${key(state)}${if (late) " too late, left quiet" else ""}")
           if (!late) Ring.say(context, state, due.n)
+          s.setMeta("nudged", "${key(state)}!${due.n}")
         }
       }
       if (next != null) { ticket = "${key(state)}!${next.n}"; at = next.at.toLong() }

@@ -464,6 +464,27 @@ class CorePhoneTest {
     s.destroy()
   }
 
+  @Test fun `half an hour busy in Aven, and the question still comes once he leaves`() {
+    val s = missed(); inAven(true); call("look"); wake(); wake()
+    repeat(30) { assertEquals(60_000L, untilAlarm()); wake() }
+    assertNull(alert()); inAven(false); wake()
+    assertEquals("Still training?", title(alert()!!)); assertEquals(0, alarms().size)
+    s.destroy()
+  }
+
+  @Test fun `Rest over came late and then the clock is set, the reminder still counts from when he heard it`() {
+    adopt(); val s = service(); tap(shown()!!, "Done"); wake(125_000); assertEquals("Rest over", title(alert()!!))
+    pass(30_000); setClock(3_600_000L); BootReceiver().onReceive(app, Intent(Intent.ACTION_TIME_CHANGED)); settle()
+    assertEquals("Rest over", title(alert()!!)); assertEquals(90_000L, untilAlarm())
+    s.destroy()
+  }
+
+  @Test fun `stopped before it is written down, a reminder is said rather than lost`() {
+    val s = missed(); full("meta", "NEW.k='nudged'"); wake(); assertEquals("Set 1 · 80 kg × 8", title(alert()!!))
+    room(); Core.repair(app, "app"); assertEquals(180_000L, untilAlarm())
+    s.destroy()
+  }
+
   @Test fun `swiped away, the next one still comes`() {
     val s = missed(); val swiped = alert()!!.deleteIntent
     notifications.cancel(Surfaces.ALERT); shot(swiped); wake()
