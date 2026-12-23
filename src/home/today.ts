@@ -1,0 +1,146 @@
+/**
+ * Everything the home reads, worked out once: the day it is on, the person's sleep, food, plan and training, the words
+ * all its parts use, and today's sessions. src/home/moments.ts writes the five moments from it, src/home/cards.ts the
+ * week and the widgets.
+ */
+import type { ActivityType, AnyRecord, Routine, Settings } from '../engine/model';
+import { addDays, dayKeyAt, diffDays, wallClock, weekdayOf } from '../engine/time';
+import { fmtNum, kgToDisplay, type WeightUnit } from '../engine/units';
+import { dayPlan, weekPlan, type DayPlan, type PlannedItem } from '../engine/week';
+import { SPORT_WORDS } from '../engine/week-words';
+import { readTraining, type Practice, type Training, type Workout } from '../progress/read';
+import { knownNights, sleepNow, type Night, type SleepNow } from '../health/sleep';
+import { eatenFoods, usualMeals, usualMinutes, usualPractice, usualStart, type Slot, type UsualMeal } from './usual';
+
+export type Lang = 'en' | 'da';
+export interface Clock { now: number; tz: string; lang: Lang; /** the phone's next alarm (ms), when Android tells */ alarm?: number }
+
+// ── the day and its clock ──────────────────────────────────
+
+const WD = { en: ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'], da: ['søndag', 'mandag', 'tirsdag', 'onsdag', 'torsdag', 'fredag', 'lørdag'] };
+const MON = { en: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'], da: ['jan.', 'feb.', 'mar.', 'apr.', 'maj', 'jun.', 'jul.', 'aug.', 'sep.', 'okt.', 'nov.', 'dec.'] };
+const MONTH = { en: ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'], da: ['januar', 'februar', 'marts', 'april', 'maj', 'juni', 'juli', 'august', 'september', 'oktober', 'november', 'december'] };
+export const NUMBERS = { en: ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine'], da: ['Ingen', 'En', 'To', 'Tre', 'Fire', 'Fem', 'Seks', 'Syv', 'Otte', 'Ni'] };
+const pad = (n: number) => String(n).padStart(2, '0');
+export const clamp = (x: number, a: number, b: number) => Math.min(b, Math.max(a, x));
+export const cap = (s: string) => (s ? s[0].toUpperCase() + s.slice(1) : s);
+/** "Lat Pulldown" inside a sentence or a label; a name in capitals (RDL) stays as it is. */
+export const low = (s: string) => s.replace(/(^|[\s(-])([A-ZÆØÅ])(?=[a-zæøå])/g, (_, a, b) => a + b.toLowerCase());
+export const mean = (xs: number[]) => xs.reduce((a, b) => a + b, 0) / xs.length;
+
+export interface Day extends Clock {
+  records: AnyRecord[]; settings?: Settings; unit: WeightUnit; dayStart: number; t: Training;
+  /** the day the home is on: it begins at 05:00, so the night after it still belongs to it */
+  key: string;
+  /** the day every other screen is on (dayStartHour), which the date and "today" follow: late at night it can be one later */
+  cal: string;
+  /** hours since that day's midnight */
+  real: number;
+  hourOf: (ms: number) => number;
+  L: <T>(en: T, da: T) => T;
+  sleep: SleepNow;
+  /** newest first */
+  nights: Night[];
+  foods: ReturnType<typeof eatenFoods>;
+  meals: Partial<Record<Slot, UsualMeal>>; mealTimes: Partial<Record<Slot, number>>;
+  /** logged any food in the last two weeks */
+  logsFood: boolean;
+  goal?: number; kcalGoal?: number;
+  plan: DayPlan[];
+}
+
+export const HOUR = 3_600_000;
+export function readDay(all: AnyRecord[], c: Clock): Day {
+  const records = all.filter((r) => !r.deleted), { now, tz, lang } = c;
+  const settings = records.find((r): r is Settings => r.kind === 'settings');
+  const dayStart = settings?.dayStartHour ?? 0, cal = dayKeyAt(now, tz, dayStart), key = dayKeyAt(now, tz, Math.max(5, dayStart));
+  const hourOf = (ms: number) => { const w = wallClock(ms, tz); return diffDays(dayKeyAt(ms, tz), key) * 24 + w.h + w.min / 60; };
+  const foods = eatenFoods(records, dayStart), { meals, times } = usualMeals(foods, key, tz);
+  const clock = { today: key, now, tz }, since = addDays(key, -14);
+  const goal = settings?.targets.protein, kcalGoal = settings?.targets.kcal;
+  return {
+    ...c, records, settings, dayStart, key, cal, hourOf, foods, meals, mealTimes: times,
+    unit: settings?.units.weight ?? 'kg', real: hourOf(now) + ((now / 1000) % 60) / 3600, t: readTraining(records, { now, tz }),
+    L: (en, da) => (lang === 'da' ? da : en),
+    sleep: sleepNow(records, clock), nights: [...knownNights(records, clock, 28).nights].sort((a, b) => (a.day < b.day ? 1 : -1)),
+    logsFood: foods.some((f) => f.day > since && f.day <= key),
+    ...(goal && goal > 0 ? { goal } : {}), ...(kcalGoal && kcalGoal > 0 ? { kcalGoal } : {}),
+    plan: weekPlan(records, addDays(key, -7), key, 22),
+  };
+}
+export const planOn = (d: Day, day: string) => d.plan.find((p) => p.day === day) ?? dayPlan(d.records, day, d.key);
+
+// ── words every part uses ──────────────────────────────────
+
+/** 6.5 → "06:30" */
+export const clockAt = (h: number) => { const m = Math.round(h * 60); return `${pad(Math.floor(m / 60) % 24)}:${pad(m % 60)}`; };
+/** Minutes the way the big number is written: "7:40". */
+export const span = (min: number) => `${Math.floor(min / 60)}:${pad(Math.floor(min % 60))}`;
+/** Minutes in words: "7 h 40", "55 min". */
+export const lengthOf = (d: Day, min: number) => { const m = Math.round(min); return m < 60 ? `${m} min` : `${Math.floor(m / 60)} ${d.L('h', 't')}${m % 60 ? ` ${pad(m % 60)}` : ''}`; };
+export const num = (d: Day, v: number, digits = 0) => fmtNum(v, d.lang, digits);
+export const kilos = (d: Day, kg: number) => num(d, kgToDisplay(kg, d.unit), 1);
+export const shortDate = (d: Day, day: string) => `${Number(day.slice(8))}${d.L('', '.')} ${MON[d.lang][Number(day.slice(5, 7)) - 1]}`;
+/** "Thursday 17 December", "Torsdag 17. december" */
+export const longDate = (d: Day, day: string) => `${weekday(d, day)} ${Number(day.slice(8))}${d.L('', '.')} ${MONTH[d.lang][Number(day.slice(5, 7)) - 1]}`;
+export const weekday = (d: Day, day: string) => cap(WD[d.lang][weekdayOf(day)]);
+/** "today", "tomorrow", "yesterday", else the weekday, and the date from a week away. */
+export function dayName(d: Day, day: string): string {
+  const n = diffDays(day, d.cal);
+  return n === 0 ? d.L('today', 'i dag') : n === 1 ? d.L('tomorrow', 'i morgen') : n === -1 ? d.L('yesterday', 'i går') : Math.abs(n) < 7 ? WD[d.lang][weekdayOf(day)] : shortDate(d, day);
+}
+/** The same inside a sentence: "on Thursday". */
+export const onDay = (d: Day, day: string) => { const n = diffDays(day, d.cal); return Math.abs(n) <= 1 ? dayName(d, day) : d.L(`on ${dayName(d, day)}`, `${n < -6 || n > 6 ? 'den' : n < 0 ? 'i' : 'på'} ${dayName(d, day)}${n < 0 && n > -7 ? 's' : ''}`); };
+export const sportWord = (d: Day, type: string) => SPORT_WORDS[type as ActivityType]?.[d.lang] ?? type;
+export const itemName = (d: Day, i: Pick<PlannedItem, 'routine' | 'sport'>) => (i.routine ? i.routine.name.trim() || d.L('Workout', 'Træning') : sportWord(d, i.sport!));
+/** A sport is a common noun ("until wrestling"), a routine is a name ("after Pull"). */
+export const inText = (d: Day, i: Pick<PlannedItem, 'routine' | 'sport'>) => (i.routine ? itemName(d, i) : low(itemName(d, i)));
+// ── training: what is on today ─────────────────────────────
+
+/** One session of the day, planned or not, with when it is or was. */
+export interface Session { item?: PlannedItem; name: string; text: string; at: number; end: number; timed: boolean; done: boolean; workout?: Workout; practice?: Practice }
+export function sessionsOf(d: Day): Session[] {
+  const ended = new Map(d.records.flatMap((r) => (r.kind === 'session' && r.endedAt !== undefined ? [[r.id, r.endedAt] as const] : [])));
+  const did = (w: Workout, item?: PlannedItem): Session => {
+    const at = w.timed ? d.hourOf(w.at) : 15, name = w.name.trim() || d.L('Workout', 'Træning'), end = ended.has(w.id) ? d.hourOf(ended.get(w.id)!) : at;
+    return { item, name, text: name, at: Math.min(at, d.real), end: Math.min(Math.max(end, at), d.real), timed: w.timed, done: true, workout: w };
+  };
+  const practised = (p: Practice, item?: PlannedItem): Session => {
+    const at = p.startAt !== undefined ? d.hourOf(p.startAt) : timeOf(item?.time) ?? 18, name = p.name ?? sportWord(d, p.type);
+    return { item, name, text: low(name), at: Math.min(at, d.real), end: Math.min(at + (p.minutes.value ?? 60) / 60, d.real), timed: p.startAt !== undefined || !!item?.time, done: true, practice: p };
+  };
+  const out: Session[] = [], used = new Set<string>(), start = usualStart(d.t);
+  const timeOf = (time?: string) => { if (!time) return undefined; const [h, m] = time.split(':').map(Number); return (h < Math.max(5, d.dayStart) ? h + 24 : h) + m / 60; };
+  for (const item of planOn(d, d.key).items) {
+    if (item.state === 'off' || item.state === 'instead') continue;
+    const w = item.by ? d.t.workouts.find((x) => x.id === item.by) : undefined, p = item.by ? d.t.practices.find((x) => x.ids.includes(item.by!)) : undefined;
+    if (w) { used.add(w.id); out.push(did(w, item)); continue; }
+    if (p) { used.add(p.ids[0]); out.push(practised(p, item)); continue; }
+    if (item.state === 'done') continue;
+    const at = timeOf(item.time) ?? (item.routine && start !== undefined ? (start < 300 ? start + 1440 : start) / 60 : 16);
+    const min = item.routine ? usualMinutes(d.t, item.routine.id) ?? Math.max(30, item.routine.items.length * 9) : usualPractice(d.t, item.sport!) ?? 90;
+    out.push({ item, name: itemName(d, item), text: inText(d, item), at, end: at + min / 60, timed: !!item.time, done: false });
+  }
+  for (const w of d.t.workouts) if (w.day === d.key && !used.has(w.id)) out.push(did(w));
+  for (const p of d.t.practices) if (p.day === d.key && p.sport && !p.partOf && !used.has(p.ids[0])) out.push(practised(p));
+  // a workout with no time set goes before a sport it would run into
+  const sport = out.find((s) => !s.done && s.timed);
+  for (const s of out) if (!s.done && !s.timed && sport && s.end > sport.at - 0.5 && s.at < sport.end) { const long = s.end - s.at; s.at = Math.max(7, sport.at - long - 0.5); s.end = s.at + long; }
+  return out.sort((a, b) => a.at - b.at);
+}
+
+export const routineLine = (d: Day, r: Routine) => {
+  const n = r.items.length, min = usualMinutes(d.t, r.id);
+  return [n ? d.L(`${n} exercise${n === 1 ? '' : 's'}`, `${n} øvelse${n === 1 ? '' : 'r'}`) : '', min ? `${min} min` : ''].filter(Boolean).join(', ');
+};
+/** Sessions done this week against the plan: "3", "of 5 done\nthis week". */
+export function weekCount(d: Day): { n: string; l: string } {
+  const from = d.t.weekOf(d.key), days = d.plan.filter((p) => d.t.weekOf(p.day) === from);
+  const planned = days.flatMap((p) => p.items).filter((i) => i.state !== 'off').length;
+  const done = d.t.workouts.filter((w) => d.t.weekOf(w.day) === from).length + d.t.practices.filter((p) => p.sport && !p.partOf && d.t.weekOf(p.day) === from).length;
+  return { n: String(done), l: planned >= done && planned ? d.L(`of ${planned} done\nthis week`, `af ${planned} klaret\ni denne uge`) : d.L(done === 1 ? 'session\nthis week' : 'sessions\nthis week', 'pas i\ndenne uge') };
+}
+/** The next session after today, up to two weeks on. */
+export function nextSession(d: Day): PlannedItem | undefined {
+  return d.plan.filter((p) => p.day > d.key).flatMap((p) => p.items).find((i) => i.state === 'planned');
+}
