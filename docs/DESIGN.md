@@ -72,6 +72,8 @@ What it does not need to copy: the five moments, the swipe through the day, the 
 - **The number is always light:** white by day, warm white `(1, .955, .89)` at golden hour, cool white `(.90, .93, 1)` with
   a faint glow at night. So white reads by day, the sky behind it is a deeper blue there, as through a polarising filter,
   with a very wide soft edge (never a visible patch), and the clouds drift out of it.
+- **A night sky and its land are deep blue in every place,** never gray or brown. In low sun the sky behind the number is a
+  soft lilac, not beige-gray. (In the app since 23 Dec; the page he approved still has the older nights.)
 - Main button: day `#14244a` with white text; night white with `#0f1b38`. Quiet button (Undo, Finish too early): ink at
   10 % by day, white at 16 % at night.
 

@@ -77,7 +77,17 @@ Every home before it (3 Dec's three guesses, 6 Dec's widgets, 9 Dec's story of D
   the sentence and the widget under it, a planned meal and its moment. `tests/home/moments.test.ts` and `cards.test.ts` hold
   the pairs that once didn't.
 
-**Not in it yet:** the weather and where he is (sun and sky are Aarhus's), and the place moving back on a swipe up.
+- **A night is blue, never gray** (23 Dec, nobody asked; Omar: "if you see something that can be better ... don't hesitate to fix it").
+  A warm town glow over a cool sky, or ripe straw under a cool light, meets in the middle as gray. So the Danish places have a
+  deeper sky and little glow (`NSKY`, `dome` in `places.js`), the field's land is turned toward blue (`uGrain` in `nightLand`).
+  Check a new place at 04:30 before anything else.
+- **`uTrain` is 0.5 when no train runs** (01 to 05), not 0: the bridge's water needs its own fix with or without a train.
+- **In the forest the digits stand whole**, with a short soft foot (`LAND.bf.soft`), and the unit beside them is white there and
+  on the island, where dark land comes in behind it.
+- **The weather is in the page but off.** Looked at in four places: by day rain, snow, fog and cloud all turn the whole Home gray.
+  If it comes, it has to add to the light (snow falling through it), not take it away.
+
+**Not in it yet:** the weather (above) and where he is (sun and sky are Aarhus's), and the place moving back on a swipe up.
 `home/look.ts`, `Pane.tsx`, `frost.tsx` and `brief.ts` are left from the 6 Dec home: the Coach and the plain pages still use them.
 
 ## How the app is put together (from 6 Dec)

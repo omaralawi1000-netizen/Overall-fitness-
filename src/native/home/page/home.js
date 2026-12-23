@@ -59,7 +59,7 @@ const HOME = (() => {
   const CK = '<div class="ck"><svg viewBox="0 0 24 24"><path d="M5 12.800l4.600 4.600L19.200 7.400"/></svg></div>';
   // of a sentence there are longer and shorter ones: the first that fits in two lines. Two sentences get a line each when they can
   const fits = new Map(), fitE = $('fit');
-  const tie = s => s.replace(/(\d) (?=(?:h|t|min|g|kg|lb|kcal|km|reps?)\b)/g, '$1\u00a0').replace(/\b(h|t|kl\.) (?=\d)/g, '$1\u00a0').replace(/\b([Ii]) (?=(?:dag|morgen|går|aften|nat)\b)/g, '$1\u00a0');   // what belongs together stays on one line
+  const tie = s => s.replace(/(\d) (?=(?:h|t|min|g|kg|lb|kcal|km|reps?|hours?|timer?|minut(?:es?|ter)|days?|dage?|sets?|sæt|exercises|øvelser|steps|skridt)\b)/g, '$1\u00a0').replace(/\b(h|t|kl\.) (?=\d)/g, '$1\u00a0').replace(/\b([Ii]) (?=(?:dag|morgen|går|aften|nat)\b)/g, '$1\u00a0');   // what belongs together stays on one line
   function fit(list) {
     if (!list.length) return ''; list = list.map(tie); const k = list.join('|'); let s = fits.get(k); if (s !== undefined) return s;
     const lines = x => { fitE.textContent = x; return Math.round(fitE.offsetHeight / parseFloat(getComputedStyle(fitE).lineHeight)); };
@@ -83,12 +83,12 @@ const HOME = (() => {
   // base: the line the number stands on; low: where the sky ends, so how far a number goes before it is gone
   // front: the land would hide it, so it stands in front, on this line; soft: how gently its foot ends; mir: the water mirrors it; behind: from here down the land covers it again
   const LAND = { sf: { base: 0.459, low: 0.507, peak: 0.406 }, ci: { base: 0.517, low: 0.60 }, al: { base: 0.486, low: 0.56, peak: 0.424 }, ba: { base: 0.506, low: 0.54 },
-    tr: { base: 0.531, up: 0.034, front: 1, soft: 0.004, mir: 0.72 }, cl: { base: 0.508, low: 0.512 }, me: { base: 0.46, low: 0.56, peak: 0.394 }, rb: { base: 0.590, low: 0.60 },
-    du: { base: 0.435, low: 0.50, peak: 0.42 }, ve: { base: 0.466, low: 0.53, peak: 0.440 }, fa: { base: 0.507, ink: 'lt', front: 1, soft: 0.004, behind: 0.470 }, gs: { base: 0.488, front: 1, soft: 0.05 }, bf: { base: 0.50, front: 1, soft: 0.13, ink: 'mist' } };
+    tr: { base: 0.531, up: 0.034, ink: 'lt', front: 1, soft: 0.004, mir: 0.72 }, cl: { base: 0.508, low: 0.512 }, me: { base: 0.46, low: 0.56, peak: 0.394 }, rb: { base: 0.590, low: 0.60 },
+    du: { base: 0.435, low: 0.50, peak: 0.42 }, ve: { base: 0.466, low: 0.53, peak: 0.440 }, fa: { base: 0.507, ink: 'lt', front: 1, soft: 0.004, behind: 0.470 }, gs: { base: 0.488, front: 1, soft: 0.05 }, bf: { base: 0.50, front: 1, soft: 0.055, ink: 'lt' } };
   // how far the land reaches up over the number's line, where a point can stand: every 20 of a picture 412 wide, from 60 on. Measured on the finished pictures
   const RIDGE = { sf: [27, 33, 37, 40, 40, 35, 25, 18, 8, 0, 9, 25, 40], ci: [0, 0, 0, 0, 0, 0, 23, 23, 0, 0, 0, 12, 24], al: [1, 0, 10, 7, 0, 19, 30, 38, 31, 26, 9, 13, 7], ba: [0, 7, 7, 2, 5, 7, 7, 9, 10, 10, 10, 10, 10],
     cl: [60, 60, 57, 54, 26, 0, 0, 0, 22, 7, 10, 10, 10], me: [44, 47, 47, 43, 35, 31, 29, 28, 25, 22, 24, 25, 30], rb: [17, 5, 5, 5, 5, 5, 6, 7, 6, 6, 6, 6, 6], du: [0, 0, 0, 0, 4, 13, 22, 31, 41, 49, 56, 57, 47], ve: [0, 0, 0, 0, 0, 4, 10, 15, 23, 30, 37, 40, 40],
-    fa: [0, 0, 0, 0, 0, 0, 1, 12, 22, 30, 33, 35, 37], bf: Array(13).fill(50) };   // in the forest it is the mist that rises: it hides a point long before it hides a digit
+    fa: [0, 0, 0, 0, 0, 0, 1, 12, 22, 30, 33, 35, 37], bf: Array(13).fill(28) };   // in the forest it is the mist that rises: it hides a point long before it hides a digit
   // the path of the earlier numbers, from the last one at your feet away to the left: middle of the number, its foot, its height, as parts of the screen
   const lane = (hz, f, xs, h = 0.46) => (xs || [0.68, 0.40, 0.175]).map((x, k) => { const z = 1 + 0.75 * k; return [x, hz + (f - hz) / z, h * (f - hz) / z * (1 + 0.07 * k)]; });
   const FEET = { sf: lane(0.505, 0.80), ci: lane(0.605, 0.845), al: lane(0.60, 0.845), ba: lane(0.50, 0.84), tr: lane(0.53, 0.83), cl: lane(0.51, 0.84, [0.25, 0.52, 0.74], 0.40),
@@ -524,10 +524,10 @@ const HOME = (() => {
     const U = V.unit, us = tell(near), uk = `${near}|${us.u}|${us.l}`, deep = i => Math.abs(slotOf(i) - p) / K;
     const up = i => dim * (1 - sm(0.05, 0.45, hide.v)) * (1 - sm(0.14, 0.62, deep(i)));
     if (U.i !== near && (U.i < 0 || up(U.i) < 0.06)) { U.key = uk; U.i = near; U.a = U.side = 1; U.e.innerHTML = unitH(us); } else speak(U, uk, () => unitH(us), near, true, dt);
-    { const li = FLY.gone < 0.94 && !(skyK === 'fa' && (numW(U.i) < 0.36 * L.W || skyD && HOME_.cur && HOME_.cur.fog > 0.4)) ? (LAND[skyK] || {}).ink || (skyK === 'tr' && skyD && HOME_.cur && HOME_.cur.storm > 0.5 ? LAND.fa.ink : 0) : 0, d = skyD, bo = boostAt(d, elev), k = `${li}${d}${bo}`; tint(U.e, d, bo);
-      if (U.ink !== k) { U.ink = k; const white = li === 'lt' || !d;   // white where a dark cliff comes in behind it, in a little mist among the trees
-        setv(U.e, '--labInk', white ? '#fff' : '#0f1b38'); setv(U.e, '--labInk2', white ? 'rgba(255,255,255,.95)' : li === 'mist' ? '#0f1b38' : 'rgba(15,27,56,.76)');
-        setv(U.e, '--labHalo', d && li === 'lt' ? '0 0 9px rgba(10,22,52,.45), 0 1px 3px rgba(10,22,52,.45)' : d && li === 'mist' ? '0 0 4px rgba(226,233,236,.95), 0 0 10px rgba(226,233,236,.9), 0 0 18px rgba(226,233,236,.7)' : 'var(--halo)'); } }
+    { const li = FLY.gone < 0.94 && !(skyK === 'fa' && numW(U.i) < 0.36 * L.W || skyD && HOME_.cur && HOME_.cur.fog > 0.4) ? (LAND[skyK] || {}).ink || 0 : 0, d = skyD, bo = boostAt(d, elev), k = `${li}${d}${bo}`; tint(U.e, d, bo);
+      if (U.ink !== k) { U.ink = k; const white = li === 'lt' || !d;   // white where dark land comes in behind it: a cliff, a mountain, trunks
+        setv(U.e, '--labInk', white ? '#fff' : '#0f1b38'); setv(U.e, '--labInk2', white ? 'rgba(255,255,255,.95)' : 'rgba(15,27,56,.76)');
+        setv(U.e, '--labHalo', d && li === 'lt' ? '0 0 9px rgba(10,22,52,.45), 0 1px 3px rgba(10,22,52,.45)' : 'var(--halo)'); } }
     const ds = slotOf(U.i) === 99 ? 1 : slotOf(U.i) - p;
     if (words.v > 0.99) unitOn = true;
     css(U.e, 'opacity', f1(seenA(U) * up(U.i) * (unitOn ? 1 : words.v) * (1 - sm(0, 0.3, pgY.v))));
