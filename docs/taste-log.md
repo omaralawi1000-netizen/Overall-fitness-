@@ -75,6 +75,12 @@ Asked whether design threads should keep using it, Omar said: "No, delete that."
 
 ## Entries
 
+### 23 Dec 2026: Health, 05:59: THE BIG NUMBER IN THE MIDDLE, A LITTLE BEHIND THE TREES
+In the project chat: "What it says on the health, 7 hours 40. Why is it like not in the middle? Maybe behind, a little behind the trees. Some of the numbers. And also the one where it says the forest evening one, 23. The same situation here."
+- This is newer than 04:41 ("it doesn't look that good behind that trees"). Reading: trees across the middle of the number were wrong, one tree at its edge is what he means.
+- Answer sent 08:26 together with the visible blur and the gradients: `aven2/health-look-2026-12-23/`, rules in `docs/DESIGN.md` 10.1. No verdict yet.
+- Lesson: a tree that covers a digit has to look nearer than the digit. With a pale trunk the 7 looked cut off by mistake.
+
 ### 23 Dec 2026: Health, 05:56: CAN'T SEE THE BLUR, THE GRADIENTS SHOULD NOT HAVE GONE
 On the flat clear glass (05:47 and 05:49): "I can't really see the blur, and you removed the gradients. Should we try to make in a new session? Maybe the sessions are getting very long. I'm just asking. Ask the coordinator."
 - Not a yes to the look. Two things to fix: the blur has to be clearly visible behind the widgets, and the soft colour by each icon has to come back.
