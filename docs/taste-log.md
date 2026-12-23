@@ -75,7 +75,15 @@ Asked whether design threads should keep using it, Omar said: "No, delete that."
 
 ## Entries
 
-### 23 Dec 2026, 01:50: the floor view and the room side by side (still picture): NO VERDICT YET
+### 23 Dec 2026, 02:17: the bar stays big (still picture): NO VERDICT YET
+**His words on the picture below (02:00): "Yeah, but it's my view doesn't make sense for the app. I know it's yes, I know it's consistent and connected, but it's a train, it's a workout screen."** (02:03, on the idea "close when you work, open when you rest"): "How would you rate that idea out of 10? No, really, be brutally honest and think. And also, what would you do? Also, when I say also consistent, you know what I mean? It's not only the apps look, the glass and and everything like that. It's also how things seem."
+- Reading: a room where half the picture is a city says too little about lifting. The coordinator rated the open-and-close idea 7 (a big camera move twice per set gets tiring) and changed it: the bar stays big the whole time, the view only eases back a little when the set is logged.
+- Picture: `aven2/workout-floor-2026-12-22/eye-view-2026-12-22/14-the-bar-stays-big.jpg` (your set, the break, machine, dead hang). Numbers and panel as before, the panel a bit whiter.
+- The thing you lift fills the picture, sharp, with a small soft strip of the gym behind it. One camera for bar, machine and dead hang, so nothing behind them moves when the exercise changes. In the break the plate gets about a quarter smaller and the time stands behind it.
+- In the break the next plate is already on the bar (1.25 when the next set is 67.5), so the picture says what to add.
+- GPT Astra, blind in both orders, ships this one over the room both times: feels like a workout 9 against 5, but wow 5 to 6 against 7 to 8. Its faults were fixed after (toy-like plates, the missing 1.25, contrast of the time), not scored again. Claude 9.
+
+### 23 Dec 2026, 01:50: the floor view and the room side by side (still picture): "IT'S A WORKOUT SCREEN"
 **His words (01:39), sent with the 00:05 picture "only the set you're on": "The train section needs a little more blur. What do you think of it yourself, based on not just look but also functionality? And detail, and what do you have in mind for animations and everything like that? ... it needs a little more blur, or at least a little more white or blur. Remember, it needs to be consistent. And also, I don't like the font and the kilograms here. And I don't like the actually maybe this one was actually okay. It's not bad. Damn, this is a hard choice."**
 - Reading: the heavy font and the "kg" inside the button are out. He is torn between the floor view and the room. The blur is about the Train tab (passed on to that thread), used here too.
 - Picture: `aven2/workout-floor-2026-12-22/eye-view-2026-12-22/13-yours-and-my-pick.jpg`. Same numbers and panel on both, so only the view differs.
