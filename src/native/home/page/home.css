@@ -6,6 +6,7 @@
 #stage, .lt { --ink: #f6f8ff; --ink2: rgba(242,246,255,.88); --halo: 0 1px 14px rgba(8,16,40,.30); --btn: #fff; --btnInk: #0f1b38; --btnQ: rgba(255,255,255,.16); }
 .lt.bo { --halo: 0 0 3px rgba(8,16,40,.5), 0 1px 12px rgba(8,16,40,.5); }
 .dk { --ink: #0f1b38; --ink2: rgba(15,27,56,.76); --halo: none; --btn: #14244a; --btnInk: #fff; --btnQ: rgba(15,27,56,.10); }
+.lay.dk, .lay .dk, .wc.dk { --ink2: rgba(15,27,56,.84); }   /* on light glass the place comes through: its small words are a little darker than in the sky */
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 html, body { margin: 0; height: 100%; background: #0f1d45; overflow: hidden; overscroll-behavior: none; }
 #stage { position: fixed; inset: 0; overflow: hidden; background: #0f1d45; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;

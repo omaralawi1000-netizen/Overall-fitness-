@@ -106,7 +106,9 @@ Every home before it (3 Dec's three guesses, 6 Dec's widgets, 9 Dec's story of D
   deeper sky and little glow (`NSKY`, `dome` in `places.js`). **But the land keeps its own colour under it:** a field turned all blue was
   "too blue ... make it a balanced look" (Omar, 23 Dec). Barley, sand and leaves stay barley, sand and leaves, only darker, and
   still water takes its colour from the sky. Check a new place at 04:30 before anything else.
-- **Glass over warm ground has no blue in it** (`WARMG`: dunes, forest, field). Navy or white-blue glass over leaves turned purple.
+- **The glass has no colour of its own** (`glassFor` in `home.js`, `uWz`, `uWm`, `uGlassSky` in `index.html`). `LIT` holds how bright each place is
+  at nine heights of the sun, and that picks light or dark, for words and glass together, and how strong. A new place needs its row: `light.py`
+  in the shared folder `aven2/one-glass-2026-12-23/`. The glass's springs move only for steps of 0.002 (`near`): one that followed the light exactly never rested.
 - **`uTrain` is 0.5 when no train runs** (01 to 05), not 0: the bridge's water needs its own fix with or without a train.
 - **In the forest the number stands in the middle, a little behind the trees** (Omar, 23 Dec: "Why is it like not in the middle? Maybe
   behind, a little behind the trees. Some of the numbers"). Number and unit are centred together between two near trunks, whose edges are
