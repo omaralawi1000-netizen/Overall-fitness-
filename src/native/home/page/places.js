@@ -249,8 +249,10 @@ async function getPic(url, raw) {
   } catch (e) { return { img: from.decode ? from : await el(), low: null }; }
 }
 function loadTex(url, raw) {
-  return getPic(url, raw).then(({ img, low }) => new Promise(res => { UP.q.push({ img, low, raw, res, y: 0, t: null }); if (!UP.live || fixed || document.hidden) setTimeout(() => upStep(1e9), 0); }));
+  return getPic(url, raw).then(({ img, low }) => new Promise(res => { UP.q.push({ img, low, raw, res, y: 0, t: null }); if (!UP.live || fixed || document.hidden) putUp(); }));
 }
+// (not while the app moves a screen of its own: a whole picture at once is felt there)
+function putUp() { const wait = Math.max(0, (HOME.busyTill || 0) - performance.now()); setTimeout(() => { if ((HOME.busyTill || 0) > performance.now()) putUp(); else upStep(1e9); }, wait); }
 function upStep(room) {   // room: how many bytes this frame may carry
   while (UP.q.length && room > 0) {
     const j = UP.q[0], w = j.img.width, h = j.img.height, mip = j.raw !== 'nearest' && j.raw !== 'linear', T2 = gl.TEXTURE_2D;
@@ -548,21 +550,19 @@ function sceneBufs(name) {
 // kept until it changes. One strip per digit; where the outgoing and the incoming number overlap the stronger wins
 const NUL = { key: '', w: 0, h: 0, t: null, fb: null, pr: null, r: [0, 0, 1, 1] };
 function numLayer() {
-  const v = n => { const u = UV.get(n); return u ? (typeof u[1][0] === 'number' ? u[1] : u[1][0]) : null; }, A = v('uNumA'), B = v('uNumB'), box = v('uNumBox');
+  const v = n => { const u = UV.get(n); return u ? (typeof u[1][0] === 'number' ? u[1] : u[1][0]) : null; }, A = v('uNumA'), box = v('uNumBox');
   if (!A || !box) return;
   const css = canvas.width / HOME.w(), W = Math.ceil((canvas.width + 48 * css) / 32) * 32, H = Math.ceil((44 * css + 1.9 * box[1]) / 32) * 32, left = canvas.width - W, top = Math.round(A[3] - 44 * css);
   NUL.r = [left, top, W, H]; gl.uniform4f('uNumR', left, top, W, H);
-  const list = [[A, v('uNumXa'), v('uNumDa')], [B, v('uNumXb'), v('uNumDb')]], quads = [];
-  for (const [N, X, D] of list) { if (!N || !X || N[1] < 0.002) continue;
-    for (let k = 0; k < 6; k++) { const a = k ? Math.min(X[k - 1], box[0]) : 0, b = Math.min(X[k], box[0]), y = N[3] - top + D[k]; if (b > a && y < H) quads.push([a, b, N[2] - left, y, N[0], N[1]]); } }
+  const quads = HOME.strips.map(([a, b, x, y, n, al, k]) => [a, b, x - left, y - top, n, al, k]).filter(q => q[1] > q[0] && q[3] < H);
   const key = HOME.numV == null ? '' : [HOME.numV, W, H, box[0], box[1], ...quads.flat().map(q => q.toFixed(2))].join();
   if (key && key === NUL.key && NUL.t) return; NUL.key = key;
   if (!NUL.pr) {
     const p = gl.createProgram();
     gl.attachShader(p, mkS(gl.VERTEX_SHADER, `#version 300 es
-uniform vec4 uQ[12]; uniform vec2 uS[12]; uniform vec4 uBx; out highp vec3 v; flat out float a;
-void main() { vec4 q = uQ[gl_InstanceID]; vec2 c = vec2(gl_VertexID & 1, gl_VertexID >> 1); float x = mix(q.x, q.y, c.x);
-  v = vec3(x / uBx.x, c.y, uS[gl_InstanceID].x); a = uS[gl_InstanceID].y; gl_Position = vec4((q.z + x) / uBx.z * 2.0 - 1.0, (q.w + c.y * uBx.y) / uBx.w * 2.0 - 1.0, 0.0, 1.0); }`));
+uniform vec4 uQ[12], uS[12], uBx; out highp vec3 v; flat out float a;
+void main() { vec4 q = uQ[gl_InstanceID]; vec2 c = vec2(gl_VertexID & 1, gl_VertexID >> 1); float x = mix(q.x, q.y, c.x), k = uS[gl_InstanceID].z;
+  v = vec3(x / uBx.x, c.y, uS[gl_InstanceID].x); a = uS[gl_InstanceID].y; gl_Position = vec4((q.z + (x - q.x) * k) / uBx.z * 2.0 - 1.0, (q.w + c.y * uBx.y * k) / uBx.w * 2.0 - 1.0, 0.0, 1.0); }`));
     gl.attachShader(p, mkS(gl.FRAGMENT_SHADER, `#version 300 es
 precision highp float; uniform highp sampler2DArray uT; in highp vec3 v; flat in float a; out vec4 o; void main() { o = vec4(texture(uT, v).r * a); }`));
     gl.linkProgram(p); NUL.pr = { p, q: gl.getUniformLocation(p, 'uQ'), s: gl.getUniformLocation(p, 'uS'), b: gl.getUniformLocation(p, 'uBx'), t: gl.getUniformLocation(p, 'uT') };
@@ -577,7 +577,7 @@ precision highp float; uniform highp sampler2DArray uT; in highp vec3 v; flat in
   } else { gl.bindTexture(gl.TEXTURE_2D, NUL.t); gl.bindFramebuffer(gl.FRAMEBUFFER, NUL.fb); }
   gl.viewport(0, 0, W, H); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
   if (quads.length) {
-    const P = NUL.pr; gl.useProgram(P.p); gl.uniform4fv(P.q, Float32Array.from(quads.flatMap(q => q.slice(0, 4)))); gl.uniform2fv(P.s, Float32Array.from(quads.flatMap(q => q.slice(4)))); gl.uniform4f(P.b, box[0], box[1], W, H); gl.uniform1i(P.t, 6);
+    const P = NUL.pr; gl.useProgram(P.p); gl.uniform4fv(P.q, Float32Array.from(quads.flatMap(q => q.slice(0, 4)))); gl.uniform4fv(P.s, Float32Array.from(quads.flatMap(q => [q[4], q[5], q[6], 0]))); gl.uniform4f(P.b, box[0], box[1], W, H); gl.uniform1i(P.t, 6);
     gl.enable(gl.BLEND); gl.blendEquation(gl.MAX); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, quads.length); gl.disable(gl.BLEND); gl.blendEquation(gl.FUNC_ADD);
   }
   gl.generateMipmap(gl.TEXTURE_2D);
@@ -944,29 +944,25 @@ function away() {
 }
 let awayT = 0; document.addEventListener('visibilitychange', () => { clearTimeout(awayT); if (document.hidden) awayT = setTimeout(() => { if (document.hidden) away(); }, 900); });   // (not at once: the browser's own farewell movement runs on the same chip)
 HOME.away = away;
-// a change of place whose program could not be made before: the clouds close and come to rest, it is made while they stand still, and they move on
-function breathe(now, gap) {
-  const F = state.fly, q = (now - F.start) / FLIGHT_MS, at = PLACES[(state.at || 0) % PLACES.length].skyless ? 0.27 : PLACES[F.to].skyless ? 0.42 : 0.37;   // just before the new place is first drawn (see flight in home.js)
-  if (F.late === 1) { F.r = Math.max(0.05, Math.min(1, Math.sqrt(Math.max(0, at - q) / 0.14))); if (q >= at - 0.003) { F.r = 0; F.late = 2; } }
-  else if (F.late === 2) { const pl = ready(F.to); if (pl && progOk(progFor(pl, true))) { firstDraw(pl); F.late = 3; nextUp.i = F.to; nextUp.res = () => { F.late = 4; F.s = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); gl.flush(); }; } }
-  else if (F.late === 4) { if (!F.s || gl.clientWaitSync(F.s, 0, 0) !== gl.TIMEOUT_EXPIRED) { if (F.s) { gl.deleteSync(F.s); F.s = null; } F.r = Math.min(1, F.r + Math.min(gap, 34) / 520); if (F.r === 1) F.late = 0; } }
-  F.start += gap - Math.min(gap, 50) * F.r;
-}
-// the next place, made ready in small steps while nothing moves; each waits until the chip is done with the one before
-const NEXT = { i: -1, step: 0, at: 0, s: null, w: 0 };
+// the next place, made ready in small steps while nothing moves; each waits until the chip is done with the one before.
+// A flight that is asked for sooner waits for the same steps, one right after the other: whatever the chip does for the first
+// time holds every picture up, which nobody sees while the place rests and everybody sees in the air
+const NEXT = { i: -1, step: 0, at: 0, s: null, w: 0, go: null };
+const nextReady = to => NEXT.i === to && NEXT.step > 3 && !NEXT.s;
 function prep(now) {
   const to = ((state.at || 0) + 1) % PLACES.length; if (NEXT.i !== to) { NEXT.i = to; NEXT.step = 0; NEXT.at = now + 900; }
   if (NEXT.step > 3 && NEXT.w !== canvas.width * 1e4 + canvas.height) { NEXT.step = 3; NEXT.at = now + 700; }
-  if (NEXT.step > 3) return;
-  if (state.fly || flyPending || HOME.opening() || HOME.moving()) { NEXT.at = Math.max(NEXT.at, now + 700); return; }
-  if (NEXT.s) { if (gl.clientWaitSync(NEXT.s, 0, 0) === gl.TIMEOUT_EXPIRED) return; gl.deleteSync(NEXT.s); NEXT.s = null; NEXT.at = now + 260; }
-  if (now < NEXT.at || UP.q.length) return;
+  if (state.fly || nextUp.res || nextReady(to)) return;
+  if (!flyPending && (HOME.opening() || HOME.moving())) { NEXT.at = Math.max(NEXT.at, now + 700); return; }
+  if (NEXT.s) { if (gl.clientWaitSync(NEXT.s, 0, 0) === gl.TIMEOUT_EXPIRED) return; gl.deleteSync(NEXT.s); NEXT.s = null; NEXT.at = now + 260; if (NEXT.step > 3) { if (NEXT.go) NEXT.go(); NEXT.go = null; return; } }
+  if (!flyPending && now < NEXT.at || UP.q.length) return;
   const pl = ready(to), done = () => { NEXT.step++; NEXT.s = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); gl.flush(); };
   if (!pl) { want(to).catch(() => {}); return; }
   if (NEXT.step === 0) { NEXT.step = 1; NEXT.at = now + 260; }
-  else if (NEXT.step === 1) { if (!PAR && !made(pl)) return; if (progOk(progFor(pl, true))) done(); }   // (see away and breathe)
-  else if (NEXT.step === 2) { firstDraw(pl); done(); }
-  else { nextUp.i = to; nextUp.res = () => {}; NEXT.w = canvas.width * 1e4 + canvas.height; done(); }
+  else if (NEXT.step === 1) {
+    if (PAR ? progOk(progFor(pl, true)) : made(pl) || flyPending || HOME.rest() > 8000) { progFor(pl, true); done(); }   // (no background making: only once he has left the page alone for a while, see also away)
+  } else if (NEXT.step === 2) { progOk(progFor(pl, true)); firstDraw(pl); done(); }
+  else { nextUp.i = to; nextUp.res = done; NEXT.w = canvas.width * 1e4 + canvas.height; }   // (drawn with the next frame)
 }
 function loop(t) {
   if (HOME.asleep(loop)) return; requestAnimationFrame(loop); let now = t;   // (now: on the page's own clock, which stands still while the app covers the home)
@@ -981,7 +977,7 @@ function loop(t) {
   if (!HOME.mayDraw()) return; now = Math.min(t - HOME.off(), HOME.now());
   if (window.__ready && now - last < HOME.gap() && (!wantW || canvas.width === wantW && canvas.height === wantH)) return;
   inkTake(); if (UP.q.length && (flyPending || !HOME.moving())) upStep(flyPending ? 6e6 : 1.1e6);
-  const gap = now - last; last = now; if (state.fly && state.fly.late) breathe(now, gap); frame(now);   // clouds and water always move: up to 60 frames a second
+  const gap = now - last; last = now; frame(now);   // clouds and water always move: up to 60 frames a second
   prep(now); HOME.pace(gap);
   if (HOME.opening() || state.fly || flyPending || !HOME.moving() && (UP.q.length || NEXT.step < 4 && now - NEXT.at < 2500 && !HOME.still)) { easy = now; seen = late = slow = 0; }   // opening, loading and flying say nothing about what the phone keeps up with
   if (gap < 250 && HOME.gap() < 20 && HOME.steady() && now - easy > 1500) {   // first an even 60 a second (see pace in home.js); only a phone that misses that too gets fewer pixels   // (the slow beat of a page nobody touches says nothing about the phone) a phone that cannot keep up gets fewer pixels, not a stutter (gaps over 250 ms are the tab being hidden)
@@ -1004,11 +1000,11 @@ let flyPending = false; const nextUp = { i: 0, res: null };
 async function flyNext(onStart) {
   if (state.fly || flyPending) return false;
   const to = ((state.at || 0) + 1) % PLACES.length;
-  flyPending = true; const late = !PAR && !made(PLACES[to]);   // then it is made on the way (see breathe)
-  try { await Promise.all([want(to), late ? 0 : progsWait(progFor(PLACES[to]))]); } catch (e) { flyPending = false; return false; }
-  await HOME.banks(gl).catch(() => {}); if (!late && (NEXT.i !== to || NEXT.step < 4)) await new Promise(r => { nextUp.i = to; nextUp.res = r; });
+  flyPending = true;
+  try { await want(to); } catch (e) { flyPending = false; return false; }
+  await HOME.banks(gl).catch(() => {}); if (!nextReady(to)) await new Promise(r => { NEXT.go = r; });   // (see prep)
   flyPending = false;
-  state.fly = { start: HOME.now(), to, late: late ? 1 : 0, r: 1, s: null };
+  state.fly = { start: HOME.now(), to };
   try { localStorage.setItem('aven-place', JSON.stringify({ at: to })); } catch (e) {}
   if (onStart) onStart();
   return true;

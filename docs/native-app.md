@@ -59,6 +59,10 @@ Every home before it (3 Dec's three guesses, 6 Dec's widgets, 9 Dec's story of D
 **Rules that cost something to learn**
 - **Nothing may fade, clip, round or blur the WebView.** On the S26 (Vulkan) that kills the app's drawing; the emulator hides
   it (3 Dec). It only moves on and off the screen, and it waits while something covers it (`pictureCover`).
+- **Whatever the chip does for the first time stops every picture** (0.4 to 0.9 s on the OnePlus for a new place). So it is
+  done while the place rests (`prep` in `page/places.js`), and a flight waits on the ground for it, never in the air.
+- **Something that follows the light must follow in steps** (0.002 is too small to see). The light never stands still, and one
+  spring that never rests keeps the whole page awake: nothing gets prepared, and the phone never slows down to save power.
 - **On the home the app's own bar is only names** (`ui/TabBar.tsx`): Android's screen reader finds the tabs there, and it comes
   up over the page's bar when you leave. Same place, size and drawings on both: change `SIZE` in `ui/theme.ts` and `layout` in
   `page/home.js` together, and the icons in `tools/native-app/icons.mjs` and `TABS`.
@@ -75,7 +79,8 @@ Every home before it (3 Dec's three guesses, 6 Dec's widgets, 9 Dec's story of D
   (`frost`, `wait` in `home.js`), and a tap counts from the first second; swipes wait for the place. It takes over after three quick
   pictures in a row, so its first slow ones are never seen, and then the number rises. Without the stills (an older set) it
   opens on the plain photo as before. **When a place's look changes, make its stills again:** `tools/native-app/home-stills.cjs`.
-  `Home.tsx` gives up on the page only after 25 s. How long it takes on a phone is not known yet.
+  Left for another tab before it is ready, it puts no picture on the chip for 0.7 s, so the app's own movement has the phone to
+  itself, and then goes on behind it (`putUp`). `Home.tsx` gives up on the page only after 25 s. How long it takes on a phone is not known yet.
 - **A movement ends on the picture that stays.** A spring without bounce aims a hair past its end and stops when it gets there,
   so the last pixel doesn't creep for half a second, and what it leaves stands on whole pixels of the phone (`HAIR`, `pixel`).
 
@@ -96,10 +101,19 @@ Every home before it (3 Dec's three guesses, 6 Dec's widgets, 9 Dec's story of D
 - **`uTrain` is 0.5 when no train runs** (01 to 05), not 0: the bridge's water needs its own fix with or without a train.
 - **In the forest the number stands in the middle, a little behind the trees** (Omar, 23 Dec: "Why is it like not in the middle? Maybe
   behind, a little behind the trees. Some of the numbers"). Number and unit are centred together between two near trunks, whose edges are
-  traced (`WOOD` in `home.js`); a trunk may take a sliver of the outer digit, never so much that it reads as another number. It stands on
-  the leaves with a soft shadow at its feet, not a mirror. The place is framed for it (`zoom`, `pan`), stays day until the sun is nearly
+  traced (`WOOD` in `home.js`); a trunk may take a sliver of the outer digit, never so much that it reads as another number. It stands
+  in the leaves: the photo's own leaves lie over its feet (`numFa`), with no drawn shadow ("Why is there a black thing under the numbers?",
+  23 Dec) and no mirror. A number wider than the gap gets up to 14% smaller so both ends show (`startOf` gives left edge and size). The place is framed for it (`zoom`, `pan`), stays day until the sun is nearly
   down (`dayEl`), and one trunk had to be brought nearer in the depth picture (`trunk`). The unit is white there and on the
   island, where dark land comes in behind it.
+- **Lists in a shader are vec4** (`uQ`, `uS`): the OnePlus reads a list of single floats wrong when the index changes per digit.
+- **A moment without a number** (a first day) has no digits: nothing is cleared in the sky for it.
+- **Proposed, not in the app:** the number makes way for the widgets, on the widgets' own value (1:1 with the finger, spring response
+  0.46 open, 0.40 close). Its foot rises from the first moment, so the air between never closes; the digits get shorter first, then the
+  whole number goes up and gets smaller, to the left edge at 24, 20 under the sentence, 84 tall. A soft lag (response 0.35) presses it a
+  little going up and stretches it a little coming down. The digits are drawn from outlines at every height, never squashed. The gradient
+  blur grows with the finger and stays off the number. Reduced motion: it fades out below and in above. Formulas and files: shared folder
+  `aven2/home-number-up-2026-12-23/README.md`; his words: `docs/taste-log.md`, 23 Dec 14:27 and 15:32.
 - **The sentences that come round every day take turns** (`src/home/say.ts`, `tests/home/say.test.ts`): never the same one two days
   running, each counted from the records, and none that nags or repeats what the number says.
 - **The weather is in the page but off.** Looked at in four places: by day rain, snow, fog and cloud all turn the whole Home gray.

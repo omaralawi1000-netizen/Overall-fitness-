@@ -15,6 +15,31 @@ Omar: "I keep forgetting ... when the next set, I'm on my phone, I'm just talkin
 - 1,013 made-up sentences to test it (`exam/brains/said/`), half of them hidden. The same 338 before and after: 40% to 91% right. All 445 hidden ones, once: 88%.
 - Claude refused the first version of the reply format (10 shapes, 35 fields); it now has 7 shapes and takes it with every tool on.
 - **Not on a phone yet.** Next: in the one test app, then Omar talks to it.
+## Session: the number polished, blur only under the bar, flights that don't stop, and a countdown that adds up (23 Dec 2026, 16:31 to 17:50; branch `claude/project-thread-iod8cl`)
+His words are in `docs/taste-log.md`.
+- **In the test app's code:** "until training" and "until your alarm" were a minute short beside the phone's clock (16:45 and 1 h 44 for 18:30). They now count from the minute the clock shows (`minutesTo` in `src/home/today.ts`).
+- **In the test app's code:** a flight to the next place takes off only when that place is completely ready (`prep` and `flyNext` in `page/places.js`). Before, a phone that can't build in the background stopped twice in mid-air when two flights came close together. The stop in the clouds (`breathe`) is gone.
+- **On the page only,** same link: https://claude.ai/artifact/8LpQBQd5KH9r7TRmk7buCR (`1798043783-adfa`). Softer landing, no empty glass, blur only inside the glass, the one soft edge starts at the top of the bar (his words, 17:11), and the plain glass in its second version (forest and desert by day no longer brown).
+- **The OnePlus, on the version before (80 swipes, evening):** worst picture 33 ms, no flicker, digits right. Two faults: the first flight stopped for 0.4 to 0.9 s, and it settled at 60 a second. Cause of both: the new glass followed the light so exactly that it never came to rest, so the page never prepared the next place and kept measuring itself as slow. Fixed on the page; the app never had it.
+- Checked with a recording of everything the page asks of the graphics chip: three flights in a row and a finished workout, nothing made or loaded in the air. **Not on a phone since the fix.**
+- Source, values and tools: shared folder `aven2/home-number-up-2026-12-23/` (`page-3/`, README).
+- **Next:** a short run on the OnePlus, also by day. His yes to the movement and the glass in the app, then `page-3/` into `src/native/home/page/` and `docs/DESIGN.md` ("The number stays sharp").
+
+## Session: the number gives way like the iPhone's clock (23 Dec 2026, 15:32 to 16:15; branch `claude/project-thread-iod8cl`)
+His words are in `docs/taste-log.md`. On a page only, same link as before: https://claude.ai/artifact/8LpQBQd5KH9r7TRmk7buCR (second version; the first one, "This looks very good", is kept in the shared folder).
+- **The movement:** the number's foot rises before the widgets reach it and the air between never closes; the digits get shorter first, then smaller; on the way down they land about 5% too tall and settle. All of it runs on the widgets' own value.
+- **The digits** are drawn from outlines at every height, so the lines never get squashed. At rest it is the approved number.
+- Source, values and tools: shared folder `aven2/home-number-up-2026-12-23/` (`page-2/`, README).
+- Checked on a computer: 13 places at two phone sizes, day, evening and before sunrise, Danish, reduced motion, a first day, six real swipes measured picture by picture, touch checks. **Not on a phone. The app's code is unchanged.**
+- **Next:** his word on it. After a yes: the page's files into `src/native/home/page/`, `docs/DESIGN.md` ("The number stays sharp"), then the OnePlus.
+
+## Session: the forest number without a shadow, and a page where the number moves up (23 Dec 2026, 14:30 on; branch `claude/project-thread-iod8cl`)
+His words are in `docs/taste-log.md`.
+- **In the test app's code:** no black shadow under the forest number, the photo's leaves lie over its feet. A wide number gets up to 14% smaller so both ends show between the trunks. A first day without a number has no blue smudge where the number would stand.
+- **On a page only, waiting for his yes:** the number goes up and gets smaller with the widgets, in all 13 places: https://claude.ai/artifact/8LpQBQd5KH9r7TRmk7buCR. The page runs the app's own Home code on a made-up person with the phone's clock. Source, values and tools: shared folder `aven2/home-number-up-2026-12-23/`.
+- Checked in the app's code: `npm run verify`, the app's types, the page's touch checks, all 13 places at 360 x 708 resting and swiped up. The page with the movement also: five moments, gold hour and night, Danish, reduced motion, a first day, no WebGL. **Neither has been on a phone.**
+- **Next:** his word on the movement. After a yes: copy the page into `src/native/home/page/`, change `docs/DESIGN.md` ("The number stays sharp") and give Food, Health and Train the same values.
+
 ## Session: his four comments on Home, and an opening that is never empty (23 Dec 2026, 06:00 to 09:30; branch `claude/project-thread-iod8cl`)
 His words are in `docs/taste-log.md`. New pictures sent 08:54, **no answer yet, and nothing here has been on a phone.** Shared folder: `aven2/home-nights-2-2026-12-23/`.
 - **Forest:** the number stands in the middle, a little behind the trees, on a soft shadow. **Field:** barley again, not blue. **Bridge:** the odd-coloured patch is gone. All 13 places looked at again, day and night.

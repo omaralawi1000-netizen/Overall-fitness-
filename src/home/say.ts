@@ -79,10 +79,19 @@ const farOf = (d: Day, m: number) => (d.settings?.units.distance === 'mi' ? `${n
 /** How many of this sport in the month of that day, up to and with it. */
 const nth = (d: Day, type: string, before: Practice[]) => before.filter((p) => p.type === type && p.day.slice(0, 7) === d.key.slice(0, 7)).length + 1;
 
-/** A practice is done and logged. The number is how long it took. */
+/** Further than any before it, or quicker than every one of about its length. */
+function isBest(d: Day, p: Practice, m: number, before: Practice[]): boolean {
+  const runs = before.flatMap((x) => { const far = activityOf(d, x)?.distanceM; return far ? [{ far, min: x.minutes.value }] : []; }), min = p.minutes.value;
+  if (!runs.length) return false;
+  const alike = runs.filter((x) => Math.abs(x.far - m) <= m * 0.1 && x.min);
+  return runs.every((x) => x.far < m) || (!!min && alike.length > 0 && alike.every((x) => x.min! / x.far > min / m));
+}
+
+/** A practice is done and logged. The number is how long it took. A best is Train's to tell, distance and all, so then this stays plain. */
 export function afterPractice(d: Day, s: Session): string[] {
   const { L } = d, p = s.practice!, plain = L(`That’s ${s.text} done for today.`, `${s.text === low(s.name) ? s.name : s.text[0].toUpperCase() + s.text.slice(1)} er klaret for i dag.`);
   const before = d.t.practices.filter((x) => x.type === p.type && x.day < d.key), n = nth(d, p.type, before), m = activityOf(d, p)?.distanceM;
+  if (m && isBest(d, p, m, before)) return [plain];
   return [turn(before.length, [plain, ...(m ? [L(`${farOf(d, m)}, and done for today.`, `${farOf(d, m)}, og klaret for i dag.`)] : []), ...(n >= 3 ? [L(`That makes ${word(d, n)} this month.`, `Det er nummer ${word(d, n)} i denne måned.`)] : [])]), plain];
 }
 

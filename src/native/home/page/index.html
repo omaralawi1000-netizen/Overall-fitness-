@@ -747,7 +747,7 @@ vec4 photoClouds(vec2 p) {
   return vec4(c, a);
 }
 // the number stands in the sky, behind the land, so the water mirrors it like everything else.
-// Each digit can set and rise on its own (uNumDa, uNumDb: how far, in pixels)
+// Each digit can set and rise on its own, and the whole can be any size (STRIPS in home.js, numLayer in places.js)
 uniform sampler2D uNumL;                    // the number as it stands on the screen now, drawn once when it changes
 uniform vec4 uNumR;                         // where that layer lies: left, top, width, height (this pass's pixels)
 uniform float uNumLo;                       // one of this pass's pixels in the layer's own, as a mip step
@@ -1603,18 +1603,21 @@ float gapAt(vec2 p) {              // 1 in the gap the number stands in, 0 on th
 }
 float numFa(float n, vec2 s, vec2 p, vec3 m) {   // how much of the number shows here, where it stands in front of the land
   float up = uNumF.y - s.y;
-  if (uForest > 0.0) { float x = s.x / uRes.x; up -= uRes.x * uForest * uLeaf.x * (0.002 + 0.013 * vn(vec2(x * 38.0, 2.0)) * vn(vec2(x * 13.0, 9.0)) + 0.0028 * vn(vec2(x * 120.0, 5.0))); }   // the leaves lie a little over its feet
+  float leaf = 1.0;
+  if (uForest * uLeaf.x > 0.0 && up < 0.05 * uRes.x) {   // its feet stand in the leaves: the photo's own ones lie over them, whole and singly, more where they have drifted together
+    float d = uRes.x * uLeaf.x * (0.018 + 0.020 * vn(vec2(s.x / uRes.x * 15.0, 3.0))), g = lum(textureLod(uA1, p, 0.6).rgb) / max(lum(textureLod(uA1, p, 5.0).rgb), 0.02);
+    leaf = mix(1.0, smoothstep(-0.14, 0.14, up / d - 0.08 - 0.95 * smoothstep(0.55, 1.45, g)) * (1.0 - 0.16 * uLeaf.x * exp(-up / (0.022 * uRes.x))), uForest);   // (and their colour comes up a little on it)
+  }
   if (uPuff > 0.0) { float x = s.x / uRes.x - uTime * 0.0012; up -= uPuff * (0.58 * vn(vec2(x * 17.0, 1.0)) + 0.28 * vn(vec2(x * 43.0, 4.0)) + 0.14 * vn(vec2(x * 97.0, 8.0))) * mix(0.25, 1.0, smoothstep(0.02, 0.3, m.b)); }   // (m.b: the clouds; against bare rock it stands whole)
-  float a = n * smoothstep(0.0, max(uNumF.z, 1.0), up) * uNumF.x;
+  float a = n * leaf * smoothstep(0.0, max(uNumF.z, 1.0), up) * uNumF.x;
   if (uForest > 0.0) a *= mix(1.0, gapAt(p), uForest);
   return a * mix(1.0, 1.0 - clamp(1.0 - m.r - m.g, 0.0, 1.0), step(uNumFy, s.y)) * (1.0 - smoothstep(0.975, 1.0, m.r));   // (right up to the skyline: any less and the ridge shows through the digits as a hairline)
 }
 vec3 numFront(vec3 c, vec2 p, vec3 m) {
   vec2 s = vec2(gl_FragCoord.x, uRes.y - gl_FragCoord.y);
-  if (uForest > 0.0 && s.y > uNumF.y - 0.05 * uNumBox.y) {   // leaves don't mirror: dark right under its feet, and a soft shade without the shape of the digits; at night the faintest glow
-    float k = (s.y - uNumF.y) / uNumBox.y, lk = log2(uNumBox.y / 540.0) + uSkL, on = smoothstep(-0.05, 0.0, k) * uNumF.x * uLeaf.y * uForest * gapAt(p), fy = uNumF.y - 0.03 * uNumBox.y; k = max(k, 0.0);
-    float foot = numL(vec2(s.x, fy), 2.6 + 26.0 * k + lk) * exp(-k * k / 0.0011) * on, soft = numL(vec2(s.x, fy - 0.04 * uNumBox.y), 6.3 + lk) * (1.0 - smoothstep(0.0, 0.15, k)) * on;
-    c *= 1.0 - min(0.62 * foot + 0.55 * soft, 0.75) * mix(1.0, 0.55, uNL); c += c * uNumInk * 0.9 * soft * uNL; }
+  if (uForest > 0.0 && s.y > uNumF.y - 0.10 * uNumBox.y) {   // leaves don't mirror, and mist throws no hard shadow: a wide shade in the leaves' own brown, no shape of the digits, nothing dark at their feet; at night the faintest glow
+    float k = (s.y - uNumF.y) / uNumBox.y, soft = numL(vec2(s.x, uNumF.y - 0.10 * uNumBox.y), 6.6 + log2(uNumBox.y / 540.0) + uSkL) * smoothstep(-0.10, 0.04, k) * (1.0 - smoothstep(0.02, 0.24, k)) * uNumF.x * uLeaf.y * uForest * gapAt(p);
+    c *= mix(vec3(1.0), vec3(0.72, 0.66, 0.62), soft * (1.0 - uNL)); c += c * uNumInk * 0.9 * soft * uNL; }
   if (uForest > 0.0) { float u = (uNumF.y - s.y) / uRes.y;   // from the ground up, deepest behind the digits, easing off again under the sentence
     c *= mix(vec3(1.0), mix(vec3(0.70, 0.775, 0.85), vec3(0.76, 0.69, 0.61), goldM(p)), smoothstep(-0.03, 0.10, u) * (1.0 - 0.65 * smoothstep(0.25, 0.42, u)) * smoothstep(0.30, 0.70, lum(c)) * uLight * uForest * (1.0 - uNL)); }
   if (s.y < uNumA.w && s.y < uNumB.w) return c;

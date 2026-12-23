@@ -138,8 +138,9 @@ elsewhere (his pick, 9 Dec). The base line stands so that the land covers a litt
 shape. Only open, still water mirrors the number (the salt flat); where land fills the water its reflection would be
 scraps that read as dirt, so the water there mirrors the clean sky. Sun and moon keep their real height and hour and
 step aside from the number and its label. **In the forest** number and unit are centred together and stand a little behind the near
-trunks, on a soft shadow ("Why is it like not in the middle? Maybe behind, a little behind the trees. Some of the numbers", 23 Dec;
-in the app, the new version not judged yet).
+trunks ("Why is it like not in the middle? Maybe behind, a little behind the trees. Some of the numbers", 23 Dec), with the
+photo's own leaves over the feet and never a drawn shadow ("Why is there a black thing under the numbers?", 23 Dec; in the
+app, this version not judged yet).
 
 ### 0.8 Words
 - The line says why, or something he didn't know: "You slept an hour longer than usual.", "Have lunch and you're ready

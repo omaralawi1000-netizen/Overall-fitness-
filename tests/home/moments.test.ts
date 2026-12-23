@@ -106,6 +106,13 @@ describe('what stands together has to agree', () => {
     expect(of('morning').say[0]).toContain('55 min');
     expect(d.cards.sleep.s).toBe('55 min more than usual');
   });
+  it('the clock and what is left until something always add up, also between two minutes', () => {
+    const day = DAYS['one of two done'];
+    for (const [min, sec, left] of [[45, 0, '1:45'], [45, 1, '1:45'], [45, 59, '1:45'], [46, 0, '1:44']] as const) {
+      const d = homeDay(day.records, { ...day, now: at(17, 16, min) + sec * 1000, tz: TZ, lang: 'en' });
+      expect(d.moments[d.now].n, `16:${min}:${sec}`).toBe(left);
+    }
+  });
   it('nobody is sent for a walk at bedtime', () => {
     const late = homeDay(DAYS['late, all done'].records, { ...DAYS['late, all done'], tz: TZ, lang: 'en' });
     expect(late.cards.move.say[0]).not.toContain('walk');
