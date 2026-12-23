@@ -15,6 +15,16 @@ Too minimal and too unique ... put the things in front of you ... A normal perso
 - Sources: App Store listings of Hevy, Strong, Fitbod, Boostcamp, MacroFactor Workouts, Ladder, Alpha Progression, Nike Training Club; help.macrofactorapp.com
   (articles 276, 288, 322); hevyapp.com/features/gym-routines; help.fitbod.me (editing workouts); boostcamp.app/compare/workout-tracking.
 
+## The very first opening (23 Dec, 08:30): same page, nothing new to judge
+Same link, version 1798010855-289e. The look and the movement are those of 05:55. It comes from a trial in Chrome on the PC (coordinator): on the first visit in a fresh browser the page stood still for 13 to 26 s; the next visit was ready in 2.8 s.
+- **Something to see at once.** While the graphics get ready there is a still picture of the place with the date and the bar, within about a second. After 2.5 s one line: "Getting the view ready. It only takes this long the first time." It fades into the live page.
+- **The last tap counts.** A tap in the bar moves the highlight at once and that screen opens when it can. Touches that waited longer than 0.9 s are thrown away, so nothing opens and jumps back by itself.
+- **Less waiting.** Two small programs asked for an answer behind the big ones and could hold the whole page. Now nothing asks before the browser says it is done.
+- **The heading is never left half gone.** A page that would rest less than 34 points past its top goes back up.
+- **Tried:** a made-up slow start by night and by day (no tap, Train, Health then Train, Train then Home), a page that stands still for 2.6 s while it is tapped, the pull let go at eight places, the switch at sunset.
+- **Not proven:** how long the wait is now on a real graphics chip. It may still be long; it is no longer empty or deaf.
+- **For the app:** this wait belongs to the web page. In the app the same rules hold for anything slow: show the bar at once, keep the last tap, drop old touches.
+
 ## The glass has no colour of its own (23 Dec, 05:55): same page, no verdict yet
 His words, 05:33, with a picture of the panel at sunset: "Is it supposed to be this blue still? ... how can you make it look better? The whole thing, it maybe needs a little more blur behind it still."
 Same link, version 1798001706-8149. This replaces the blue in the section below; the pull-up is unchanged.
