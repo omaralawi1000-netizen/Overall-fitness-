@@ -61,6 +61,12 @@ Every home before it (3 Dec's three guesses, 6 Dec's widgets, 9 Dec's story of D
   it (3 Dec). It only moves on and off the screen, and it waits while something covers it (`pictureCover`).
 - **Whatever the chip does for the first time stops every picture** (0.4 to 0.9 s on the OnePlus for a new place). So it is
   done while the place rests (`prep` in `page/places.js`), and a flight waits on the ground for it, never in the air.
+- **One drawing program for all 13 places where the browser can't make programs in the background** (`ONE` in `page/places.js`;
+  the OnePlus can't). A program for each place stood the phone still for 0.3 to 0.7 s on every quick flight after the first. The
+  shared one is made once behind the still picture. So a new `#ifdef F_...` in the shader also needs something that switches it
+  off for the other places while it runs (a strength of 0, or `HAS(...)`), and it may read 16 pictures at most. After a change:
+  `node tools/native-app/home-programs.cjs <pictures>` draws every place both ways and names what differs. `?each` and `?one`
+  after the address choose by hand; `HOME.log()` in the console tells what a phone made, loaded and waited for.
 - **Something that follows the light must follow in steps** (0.002 is too small to see). The light never stands still, and one
   spring that never rests keeps the whole page awake: nothing gets prepared, and the phone never slows down to save power.
 - **On the home the app's own bar is only names** (`ui/TabBar.tsx`): Android's screen reader finds the tabs there, and it comes

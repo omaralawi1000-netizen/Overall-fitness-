@@ -79,7 +79,14 @@ uniform float uGrain, uFalls, uSteam;   // barley gusts, a waterfall, a steam ve
 uniform vec2 uSpot;                     // where the waterfall lands or the vent opens, in picture coordinates
 uniform float uTrain, uSpill, uForest, uStreak;  // a train on a bridge (0.5: the bridge without one, 1 to 5 at night), a cloud fall over a saddle, a misty beech forest
 // night (plan settled with Fable, 2 Dec 2026): one light state lights land, sky, clouds and water together
+#ifdef ONE                        // one program for every place: the parts without a strength of their own ask here whether this place has them
+uniform vec4 uHas;                // a sky over its land, floating ice, gaps between its treetops, water
+#define HAS(k) (k > 0.5)
+#define uNP uAUT                  // a chip takes 16 pictures at most: the city has no aurora, its night photo stands there
+#else
+#define HAS(k) true
 uniform sampler2D uNP;            // a real night photo of the place (the city), registered to the day plate
+#endif
 uniform float uNPOn;
 uniform sampler2D uNT;            // night light map: R land brightness blurred inside the land, G/B dawn and dusk light ratio
 uniform float uEl;                // the sun's elevation in degrees
@@ -271,7 +278,7 @@ vec3 nightLights(vec3 c, vec2 p) {
   float skyK = smoothstep(0.92, 1.0, textureLod(uAM, p, 1.5).r);   // star points: none at the land's edge
   vec2 mrb = texture(uAM, p).rb;
 #ifdef F_GAPS
-  mrb.x = mix(mrb.x, mrb.y, smoothstep(-1.5, -5.0, uEl));        // (and between the treetops at night, as scene() draws it)
+  if (HAS(uHas.z)) mrb.x = mix(mrb.x, mrb.y, smoothstep(-1.5, -5.0, uEl));        // (and between the treetops at night, as scene() draws it)
 #endif
   float glowK = smoothstep(0.05, 0.5, mrb.x);                        // the Milky Way's and the aurora's glow: right up to the skyline (cut off
                                                                     // like the stars, it left a dark navy outline around every peak, 3 Dec 2026)
@@ -804,7 +811,7 @@ vec3 skyColor(vec2 p) {
   vec4 cl = photoClouds(p);
 #endif
 #ifdef F_SAND
-  cl.a *= smoothstep(0.05, 0.35, cover());
+  if (uSand > 0.0) cl.a *= smoothstep(0.05, 0.35, cover());
 #endif
   if (uMoonVis > 0.001) {
     float md = length((p - uMoon.xy) * vec2(uImgAspect, 1.0));
@@ -1061,10 +1068,10 @@ vec3 solid(vec2 p, float d) {
   if (uLights > 0.0) c += cityLights(p) * uLights * (1.0 - uNPOn * uNL);   // the night photo has its own windows
 #endif
 #ifdef F_SHORE
-  c = farShore(p, c);
+  if (uLightSet > 0.5 && uLightSet < 1.5) c = farShore(p, c);
 #endif
 #ifdef F_VILLAGE
-  c = village(p, c);
+  if (uLightSet > 1.5) c = village(p, c);
 #endif
   return c;
 }
@@ -1304,9 +1311,10 @@ float bergW(vec2 p, float axB, float h) {
   // shore's reflection a second time, upside down (dark streaks under the floe). Not tested in the berg's lowest rows, where
   // the mask's ice edge sits a pixel or two off the mirror line (a thin bright line along every waterline)
   vec3 mm = textureLod(uAM, vec2(p.x, min(mb.y, axB - 0.006)), 0.8).rgb;
-#ifndef F_ICE
-  mm = vec3(textureLod(uAM, mb, 1.0).r, 0.0, 0.0);   // other places: as before (only the sky test)
+#ifdef F_ICE
+  if (!HAS(uHas.y))
 #endif
+  mm = vec3(textureLod(uAM, mb, 1.0).r, 0.0, 0.0);   // other places: as before (only the sky test)
   w *= 1.0 - smoothstep(0.35, 0.75, mm.g);
   return w * (1.0 - smoothstep(-0.02, 0.025, dd)) * (1.0 - smoothstep(0.30, 0.70, mm.r));
 }
@@ -1343,7 +1351,8 @@ vec3 water(vec2 p) {
   // same berg (lines within 0.004) are averaged into one smooth line; the others make a second line, faded in by their share
   float tx = 1.0 / float(textureSize(uAX, 0).x);
   float sA = 0.0, aA = 0.0, hA = 0.0, sO = 0.0, aO = 0.0, hO = 0.0;
-  for (int k = -2; k <= 2; k++) {
+  if (!HAS(uHas.y)) { sA = 1.0; aA = axB; hA = ax.b; }   // no ice: this column's own line
+  else for (int k = -2; k <= 2; k++) {
     float wk = k == 0 ? 1.0 : (abs(k) == 1 ? 0.8 : 0.45);
     vec4 q = k == 0 ? ax : texture(uAX, vec2(p.x + float(2 * k) * tx, 0.5));
     float a = axDec(q);
@@ -1711,7 +1720,7 @@ vec3 scene(vec2 fc, float zoom, float push, out float dOut, out vec2 pOut) {
   }
 #endif
 #ifdef F_ICE
-  { // the floating bergs ride a slow swell, each at its own moment (his ask, 3 Dec 2026: every place's own element moving piece
+  if (HAS(uHas.y)) { // the floating bergs ride a slow swell, each at its own moment (his ask, 3 Dec 2026: every place's own element moving piece
     // by piece): lifted and settled by at most ~1.5 px at the top, nothing at the waterline, so no gap opens under a berg. The
     // phase changes slowly across the lagoon, so a long berg also rocks a little while its neighbour is out of step.
     // Mirrored from the last frame, its reflection moves the opposite way by itself
@@ -1731,14 +1740,14 @@ vec3 scene(vec2 fc, float zoom, float push, out float dOut, out vec2 pOut) {
   // after sunset the mask's blue is the sky (al): it adds the sky between the treetops, where the day photo carries a pale
   // smear that the night lit up as snow. By day and at dusk the trees keep their full crowns (the dusk photo's are fuller).
   // A blend to a whole second mask, not a max with the gaps alone: filtering a max drew the old outline as a seam
-  m.r = m.b; m.b = 0.0;
+  if (HAS(uHas.z)) { m.r = m.b; m.b = 0.0; }
 #endif
 #ifdef F_TRAIN
   // under the bridge the mask knows only land, but there is sky over the far shore and water in front of it: with the photo's
   // gray left in, the view under the deck was a band of another light (Omar, 23 Dec 2026: "miscoloring")
-  float rail = smoothstep(0.6060, 0.6072, p.y) * (1.0 - smoothstep(0.6112, 0.6122, p.y - 0.0019 * (p.x - 0.5))) * smoothstep(0.50, 0.70, lum(texture(uA1, p).rgb)) * (1.0 - m.r);   // and between the posts of the railing
+  float rail = uTrain > 0.0 ? smoothstep(0.6060, 0.6072, p.y) * (1.0 - smoothstep(0.6112, 0.6122, p.y - 0.0019 * (p.x - 0.5))) * smoothstep(0.50, 0.70, lum(texture(uA1, p).rgb)) * (1.0 - m.r) : 0.0;   // and between the posts of the railing
   m.r += rail;
-  if (p.y > 0.618 && p.y < 0.650) {
+  if (uTrain > 0.0 && p.y > 0.618 && p.y < 0.650) {
     vec2 in_ = mix(mix(vec2(9.5, 7.5), vec2(7.0, 6.5), smoothstep(0.632, 0.642, p.y)), vec2(4.0, 4.5), smoothstep(0.6450, 0.6462, p.y)) / 1440.0;   // the mask has the pillars as wide as their feet
     float pier = 1.0 - max(texture(uAM, vec2(p.x - in_.x, 0.6485)).g, texture(uAM, vec2(p.x + in_.y, 0.6485)).g), L = lum(textureLod(uA1, p, 0.0).rgb), Lb = lum(textureLod(uA1, p, 1.0).rgb);
     float over = min(lum(textureLod(uA1, vec2(p.x, max(p.y - 0.0022, 0.6236)), 1.0).rgb), lum(textureLod(uA1, vec2(p.x, max(p.y - 0.0045, 0.6236)), 1.0).rgb));   // trees above it: a white house, not sky
@@ -1756,18 +1765,18 @@ vec3 scene(vec2 fc, float zoom, float push, out float dOut, out vec2 pOut) {
   gLitK = sol / max(pbase * gDayK, vec3(0.02));            // only the night's relighting: the water's body and the train keep the plain photo by day
   col += sol * wSolid;
 #ifdef F_SKY
-  if (wSolid > 0.01 && p.y < uHz + 0.004) {
+  if (HAS(uHas.x) && wSolid > 0.01 && p.y < uHz + 0.004) {
     float lz = log2(max(uRes.x, 1.0) / 26.0), nl = numAt(lz);
     if (nl > 0.01) { float edge = smoothstep(0.02, 0.5, textureLod(uAM, p, 4.0).r); col += uNumInk * (0.35 * lum(uNumInk) * 0.10 + sol * 1.5) * nl * edge * uNumE * wSolid; }
   }
-  if (m.r > 0.001) { vec3 sk = skyColor(p);
+  if (HAS(uHas.x) && m.r > 0.001) { vec3 sk = skyColor(p);
 #ifdef F_TRAIN
     if (rail > 0.0) sk = mix(sk, mix(uNumInk, sk, uNumK.y * smoothstep(0.085, 0.0, uHz - p.y)), numAt(0.0) * rail);   // the finishing pass knows only the mask: the last of the number, down to the deck, is drawn here
 #endif
     col += sk * m.r; }
 #endif
 #ifdef F_WATER
-  if (m.g > 0.001) col += water(p) * m.g;
+  if (HAS(uHas.w) && m.g > 0.001) col += water(p) * m.g;
 #endif
 #ifdef F_SAND
   if (uSand > 0.0) {
@@ -1969,7 +1978,7 @@ vec3 scene(vec2 fc, float zoom, float push, out float dOut, out vec2 pOut) {
   if (uBeacon > 0.0) col = lighthouse(p, col);
 #endif
 #ifdef F_SKY
-  if (uVe.x > 0.003) {
+  if (HAS(uHas.x) && uVe.x > 0.003) {
     float V = lostIn(vec2(fc.x, uRes.y - fc.y) / uRes, p, d);
     if (V > 0.003 && (m.r < 0.997 || gOcc > 0.003)) { col = mix(col, skyColor(p), V); gOcc *= 1.0 - V; }
   }

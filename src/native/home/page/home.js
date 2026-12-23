@@ -673,7 +673,7 @@ const HOME = (() => {
     { const g = G.g || LAND.sf, fl = HOME_.state && HOME_.state.fly, n = bare ? (PS.b.fill(0), 0) : pastFeet(pl), nt0 = sm(0, -7, elev), pre = (pl && pl.prefix) || landK, dry = DRY[pre] || 0;
       gl.uniform4f('uNumF', g.front ? 1 : 0, G.base * s, (g.soft ? mix(Math.min(0.012, g.soft), g.soft, 1 - FLY.gone) : 0) * L.H * s, (g.mir || 0) * (1 - 0.9 * sm(0, 0.6, pull.v))); gl.uniform1f('uNumFy', g.behind ? scrY(g.behind) * s : 1e6);
       gl.uniform4fv('uTrk', (g.wood || WOOD).flat()); { const on = 1 - sm(0, 0.04 * L.H, scrY(g.base) - G.base); gl.uniform1f('uPuff', (g.puff || 0) * on * L.H * s); gl.uniform2f('uLeaf', on, on * (1 - 0.8 * sm(0, 0.6, pull.v))); }
-      const u = pl && pl.nightPlate ? 13 : 11; if (pTex) { gl.activeTexture(gl.TEXTURE0 + u); gl.bindTexture(gl.TEXTURE_2D_ARRAY, pTex); } gl.uniform1i('uPstT', u);
+      const u = HOME_.pastUnit(pl); if (pTex) { gl.activeTexture(gl.TEXTURE0 + u); gl.bindTexture(gl.TEXTURE_2D_ARRAY, pTex); } gl.uniform1i('uPstT', u);
       gl.uniform4fv('uPst', PS.a); gl.uniform4fv('uPsk', PS.b); gl.uniform4f('uPsq', nt0, dry ? 0 : 0.80, dry, n); gl.uniform4f('uPsb', PW, PH, pc ? pc.cap : 450, SHADE[pre] || 0); gl.uniform1f('uPsi', pre === 'gs' ? 0.8 * sm(3, 8, elev) : 0); }
     gl.uniform3f('uNumW', N.A ? N.A.m.w * N.A.k * s : 1, N.B ? N.B.m.w * N.B.k * s : 1, (((pl && pl.prefix) || landK) === 'sf' ? mix(L.pillY - 78, 0.50 * L.H, sm(0, 0.6, pull.v)) : G.g.mir ? -1 : 0) * s);   // only the salt flat has open sky in its water; elsewhere just scraps of the number would show
     const gold = sm(-3, 1, elev) * (1 - sm(4, 9, elev)), nt = sm(0, -7, elev);

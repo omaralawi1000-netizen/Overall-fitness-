@@ -159,8 +159,18 @@ const src = id => document.getElementById(id).textContent;
 const PAR = /[?&]nopar/.test(location.search) ? null : gl.getExtension('KHR_parallel_shader_compile');   // ?nopar: test a browser without background compiling
 const HALF = !!gl.getExtension('EXT_color_buffer_float');   // the scene in 16-bit float where it can be drawn into
 const T0 = performance.now();
+// a small log for a phone that stands still where a computer does not: HOME.log() in the console gives it as text
+const LOG = [], say = s => { LOG.push(((performance.now() - T0) / 1000).toFixed(3) + ' ' + s); if (LOG.length > 600) LOG.splice(60, 100); };   // (the opening is kept)
+HOME.log = () => LOG.join('\n');
+const MOVE = { is: '', t: 0, n: 0, worst: 0, at: 0, js: 0 };
+function sayMove(is, gap, js) {   // what moved, how many pictures it got, its longest standstill and when that was, the longest work of our own for one picture
+  const M = MOVE, t = performance.now();
+  if (is !== M.is) { if (M.n > 4) say(`${M.is}: ${M.n} pictures in ${((t - M.t) / 1000).toFixed(2)} s, ${(M.n * 1000 / (t - M.t)).toFixed(0)} a second, longest ${M.worst.toFixed(0)} ms at ${M.at.toFixed(2)} s, own work up to ${M.js.toFixed(0)} ms`); Object.assign(M, { is, t, n: 0, worst: 0, at: 0, js: 0 }); }
+  M.n++; if (gap > M.worst && gap < 6e4) { M.worst = gap; M.at = (t - M.t) / 1000; } M.js = Math.max(M.js, js);
+  if (gap > 60 && gap < 6e4 && is !== 'rest') say(`stood still ${gap.toFixed(0)} ms (${is}, own work ${js.toFixed(0)} ms)`);
+}
 const mkS = (type, s) => { const sh = gl.createShader(type); gl.shaderSource(sh, s); gl.compileShader(sh); return sh; };
-const build = fs => { const p = gl.createProgram(); gl.attachShader(p, mkS(gl.VERTEX_SHADER, src('vs'))); gl.attachShader(p, mkS(gl.FRAGMENT_SHADER, fs)); gl.linkProgram(p); return { p, loc: new Map(), ok: false }; };
+const build = fs => { const p = gl.createProgram(); gl.attachShader(p, mkS(gl.VERTEX_SHADER, src('vs'))); gl.attachShader(p, mkS(gl.FRAGMENT_SHADER, fs)); gl.linkProgram(p); say('program asked for: ' + (fs.match(/#define (POST|ONE|F_\w+)/g) || []).map(d => d.slice(8)).join(' ')); return { p, loc: new Map(), ok: false }; };
 const FSRC = src('fs');
 // on Windows Chrome draws WebGL through Direct3D, whose shader compiler unrolls every loop: there loop bounds come from a
 // uniform (always 0 more), which it cannot see through
@@ -168,7 +178,13 @@ const D3D = (() => { const e = gl.getExtension('WEBGL_debug_renderer_info'); ret
 const head = defs => FSRC.replace('\n', '\n' + [D3D ? '#define NL(n) ((n) + uZero)' : '#define NL(n) (n)', ...defs.map(d => '#define ' + d)].join('\n') + '\n');
 const PQ = build(head(['POST']));
 // each place's scene program holds only what that place has (its water, train, falls, aurora...)
-const featOf = (pl, full = true) => [!pl.skyless && 'F_SKY', full && !pl.skyless && 'F_NL', pl.wet && 'F_WATER', pl.body > 0 && 'F_BODY', pl.aur > 0 && 'F_AUR', pl.train && 'F_TRAIN',
+// A phone without background making stands still for up to 0.7 s for every program it makes. So there all places share one, made
+// once under the poster (3 programs before, now 2), and no flight ever waits for one. ?each and ?one: test either on any browser
+let ONE = !/[?&]each\b/.test(location.search) && (!PAR || /[?&]one\b/.test(location.search));
+const ALL = ['ONE', 'SKY', 'NL', 'WATER', 'BODY', 'AUR', 'TRAIN', 'FALLS', 'STEAM', 'SPILL', 'FOREST', 'SAND', 'GRAIN', 'TURB', 'ICE', 'BEACON', 'CITY', 'SHORE', 'VILLAGE', 'CAUSTIC', 'HEAT', 'NDET', 'GAPS'].map((f, i) => (i ? 'F_' : '') + f);
+const oneOf = pl => ONE && !pl.codeClouds;   // (a place whose cloud photo did not come draws its clouds in code, with a program of its own)
+HOME.pastUnit = pl => (pl && pl.nightPlate && !oneOf(pl) ? 13 : 11);
+const featOf = (pl, full = true) => oneOf(pl) ? ALL : [!pl.skyless && 'F_SKY', full && !pl.skyless && 'F_NL', pl.wet && 'F_WATER', pl.body > 0 && 'F_BODY', pl.aur > 0 && 'F_AUR', pl.train && 'F_TRAIN',
   pl.falls && 'F_FALLS', pl.steam && 'F_STEAM', pl.spill && 'F_SPILL', pl.forest && 'F_FOREST', pl.sand && 'F_SAND', pl.grain && 'F_GRAIN',
   pl.turb && 'F_TURB', pl.ice && 'F_ICE', pl.beacon && 'F_BEACON', (pl.lights || pl.nightPlate) && 'F_CITY', pl.lightSet === 1 && 'F_SHORE',
   pl.lightSet === 2 && 'F_VILLAGE', pl.caustic && 'F_CAUSTIC', pl.heat && 'F_HEAT', pl.nightDet && 'F_NDET', pl.codeClouds && 'F_CODECLOUDS', pl.gaps && 'F_GAPS'].filter(Boolean);
@@ -205,7 +221,8 @@ function sceneProg(pl, startFull) {
 function progOk(pr) {
   if (pr.ok) return true;
   if (PAR && !gl.getProgramParameter(pr.p, PAR.COMPLETION_STATUS_KHR)) return false;
-  if (!gl.getProgramParameter(pr.p, gl.LINK_STATUS)) {
+  const t = performance.now(), linked = gl.getProgramParameter(pr.p, gl.LINK_STATUS); say(`program ${linked ? 'ready' : 'refused'}, waited ${(performance.now() - t).toFixed(0)} ms for it`);
+  if (!linked) {
     window.__err = gl.getProgramInfoLog(pr.p) + ' ' + gl.getAttachedShaders(pr.p).map(sh => gl.getShaderInfoLog(sh)).join(' ');
     throw new Error(window.__err);
   }
@@ -249,7 +266,8 @@ async function getPic(url, raw) {
   } catch (e) { return { img: from.decode ? from : await el(), low: null }; }
 }
 function loadTex(url, raw) {
-  return getPic(url, raw).then(({ img, low }) => new Promise(res => { UP.q.push({ img, low, raw, res, y: 0, t: null }); if (!UP.live || fixed || document.hidden) putUp(); }));
+  const t0 = performance.now();
+  return getPic(url, raw).then(({ img, low }) => new Promise(res => { UP.q.push({ img, low, raw, res, y: 0, t: null, at: performance.now(), say: `${url.split('/').pop()} ${img.width}x${img.height}, fetched and decoded in ${(performance.now() - t0).toFixed(0)} ms` }); if (!UP.live || fixed || document.hidden) putUp(); }));
 }
 // (not while the app moves a screen of its own: a whole picture at once is felt there)
 function putUp() { const wait = Math.max(0, (HOME.busyTill || 0) - performance.now()); setTimeout(() => { if ((HOME.busyTill || 0) > performance.now()) putUp(); else upStep(1e9); }, wait); }
@@ -268,7 +286,7 @@ function upStep(room) {   // room: how many bytes this frame may carry
       gl.texSubImage2D(T2, 0, 0, j.y, w, n, gl.RGBA, gl.UNSIGNED_BYTE, j.img); gl.pixelStorei(gl.UNPACK_SKIP_ROWS, 0); j.y += n; room -= n * w * 4;
       if (mip || j.y < h) continue;
     } else if (mip) { gl.generateMipmap(T2); room -= w * h; }
-    UP.q.shift(); if (j.img.close) j.img.close(); j.res({ t: j.t, w, h, low: j.low });
+    UP.q.shift(); say(`picture ${j.say}, on the chip ${(performance.now() - j.at).toFixed(0)} ms later`); if (j.img.close) j.img.close(); j.res({ t: j.t, w, h, low: j.low });
   }
 }
 async function loadPlace(p) {
@@ -279,7 +297,7 @@ async function loadPlace(p) {
   if (p.trunk) {   // a near trunk whose upper half the depth picture put far away, so the mist lay over it like a pale patch: its left edge (as WOOD in home.js), its width, how far down, how near
     const { t, w, h } = out.depth, [a, b, c, d, wide, to, v] = p.trunk, n = Math.round(wide * w), px = new Uint8Array(n * 16 * 4).fill(v);
     gl.activeTexture(gl.TEXTURE15); gl.bindTexture(gl.TEXTURE_2D, t); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
-    for (let y = 0; y + 16 <= to * h; y += 16) { const k = (y + 8) / h - 0.5; gl.texSubImage2D(gl.TEXTURE_2D, 0, Math.round((a + b * k + c * k * k + d * k * k * k) * w), y, n, 16, gl.RGBA, gl.UNSIGNED_BYTE, px); }
+    for (let y = 0; y + 16 <= to * h; y += 16) { const k = (y + 8) / h - 0.5, x = Math.round((a + b * k + c * k * k + d * k * k * k) * w); if (x < w) gl.texSubImage2D(gl.TEXTURE_2D, 0, x, y, Math.min(n, w - x), 16, gl.RGBA, gl.UNSIGNED_BYTE, px); }
     gl.generateMipmap(gl.TEXTURE_2D);
   }
   if (p.solid) {   // a spot inside the rock that the mask took for water: the sun glittered through it like a hole
@@ -892,7 +910,8 @@ function frame(now) {
     let lx = (sx - mx) * (P.day.w / P.day.h), ly = -(sy - my); const ll = Math.hypot(lx, ly) || 1;
     gl.uniform3f(U('uMoonPh'), lx / ll, ly / ll, mp.inc);
     gl.uniform3f(U('uPZ'), P.zoom, P.pan[0], P.pan[1]);
-    bind(10, 'uNT', P.night); bind(11, 'uNP', P.nplate || P.day); f('uNPOn', P.nplate ? 1 : 0);
+    bind(10, 'uNT', P.night); bind(11, 'uNP', P.nplate || P.day); f('uNPOn', P.nplate ? 1 : 0); if (P.nplate && oneOf(P)) bind(13, 'uAUT', P.nplate);
+    gl.uniform4f(U('uHas'), P.skyless ? 0 : 1, P.ice ? 1 : 0, P.gaps ? 1 : 0, P.wet ? 1 : 0);
     f('uStarMir', P.starMir); f('uCityGlow', (P.cityGlow + P.dome) * sm(1, -5, sp.el) * (0.55 + 0.45 * cur.cloud));
     f('uTurb', P.turb); f('uLightSet', P.lightSet); f('uBeacon', P.beacon ? 1 : 0); if (P.beacon) gl.uniform2f(U('uBeam'), P.beacon[0], P.beacon[1]);
     const sk = P.skyT || null;
@@ -931,7 +950,7 @@ function firstDraw(pl) {
     [gl.RGBA16F, ...(gPosOn ? [gl.RG16F] : [])].forEach((f, i) => { const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t); gl.texStorage2D(gl.TEXTURE_2D, 1, f, 16, 16); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0 + i, gl.TEXTURE_2D, t, 0); });
     if (gPosOn) gl.drawBuffers([gl.COLOR_ATTACHMENT0, gl.COLOR_ATTACHMENT1]);
   }
-  bind(14, 'uMirT', orbitTex); gl.bindFramebuffer(gl.FRAMEBUFFER, WARM.fb); gl.viewport(0, 0, 16, 16); const pu = UV.get('uPstT'); gl.uniform1i('uPstT', pl.nightPlate ? 13 : 11);   // (the earlier numbers' pictures stand where the finishing pass wants them: here the aurora may be there)
+  bind(14, 'uMirT', orbitTex); gl.bindFramebuffer(gl.FRAMEBUFFER, WARM.fb); gl.viewport(0, 0, 16, 16); const pu = UV.get('uPstT'); gl.uniform1i('uPstT', HOME.pastUnit(pl));   // (the earlier numbers' pictures stand where the finishing pass wants them: here the aurora may be there)
   use(pr); gl.drawArrays(gl.TRIANGLES, 0, 3); if (pu) gl.uniform1i('uPstT', pu[1][0]);
   gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, canvas.width, canvas.height);
 }
@@ -954,9 +973,9 @@ function prep(now) {
   if (NEXT.step > 3 && NEXT.w !== canvas.width * 1e4 + canvas.height) { NEXT.step = 3; NEXT.at = now + 700; }
   if (state.fly || nextUp.res || nextReady(to)) return;
   if (!flyPending && (HOME.opening() || HOME.moving())) { NEXT.at = Math.max(NEXT.at, now + 700); return; }
-  if (NEXT.s) { if (gl.clientWaitSync(NEXT.s, 0, 0) === gl.TIMEOUT_EXPIRED) return; gl.deleteSync(NEXT.s); NEXT.s = null; NEXT.at = now + 260; if (NEXT.step > 3) { if (NEXT.go) NEXT.go(); NEXT.go = null; return; } }
+  if (NEXT.s) { if (gl.clientWaitSync(NEXT.s, 0, 0) === gl.TIMEOUT_EXPIRED) return; gl.deleteSync(NEXT.s); NEXT.s = null; NEXT.at = now + 260; say(`next place, step ${NEXT.step - 1} of 3 done, the chip took ${(performance.now() - NEXT.st).toFixed(0)} ms`); if (NEXT.step > 3) { if (NEXT.go) NEXT.go(); NEXT.go = null; return; } }
   if (!flyPending && now < NEXT.at || UP.q.length) return;
-  const pl = ready(to), done = () => { NEXT.step++; NEXT.s = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); gl.flush(); };
+  const pl = ready(to), done = () => { NEXT.step++; NEXT.s = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); NEXT.st = performance.now(); gl.flush(); };
   if (!pl) { want(to).catch(() => {}); return; }
   if (NEXT.step === 0) { NEXT.step = 1; NEXT.at = now + 260; }
   else if (NEXT.step === 1) {
@@ -977,7 +996,7 @@ function loop(t) {
   if (!HOME.mayDraw()) return; now = Math.min(t - HOME.off(), HOME.now());
   if (window.__ready && now - last < HOME.gap() && (!wantW || canvas.width === wantW && canvas.height === wantH)) return;
   inkTake(); if (UP.q.length && (flyPending || !HOME.moving())) upStep(flyPending ? 6e6 : 1.1e6);
-  const gap = now - last; last = now; frame(now);   // clouds and water always move: up to 60 frames a second
+  const gap = now - last, first = !last, t0 = performance.now(); last = now; frame(now); if (window.__ready && !first) sayMove(state.fly ? 'flight' : flyPending ? 'waiting to fly' : HOME.opening() ? 'opening' : HOME.moving() ? 'moving' : 'rest', gap, performance.now() - t0);   // clouds and water always move: up to 60 frames a second
   prep(now); HOME.pace(gap);
   if (HOME.opening() || state.fly || flyPending || !HOME.moving() && (UP.q.length || NEXT.step < 4 && now - NEXT.at < 2500 && !HOME.still)) { easy = now; seen = late = slow = 0; }   // opening, loading and flying say nothing about what the phone keeps up with
   if (gap < 250 && HOME.gap() < 20 && HOME.steady() && now - easy > 1500) {   // first an even 60 a second (see pace in home.js); only a phone that misses that too gets fewer pixels   // (the slow beat of a page nobody touches says nothing about the phone) a phone that cannot keep up gets fewer pixels, not a stutter (gaps over 250 ms are the tab being hidden)
@@ -1000,10 +1019,10 @@ let flyPending = false; const nextUp = { i: 0, res: null };
 async function flyNext(onStart) {
   if (state.fly || flyPending) return false;
   const to = ((state.at || 0) + 1) % PLACES.length;
-  flyPending = true;
+  flyPending = true; say('flight asked for, to ' + PLACES[to].name);
   try { await want(to); } catch (e) { flyPending = false; return false; }
   await HOME.banks(gl).catch(() => {}); if (!nextReady(to)) await new Promise(r => { NEXT.go = r; });   // (see prep)
-  flyPending = false;
+  flyPending = false; say('takes off');
   state.fly = { start: HOME.now(), to };
   try { localStorage.setItem('aven-place', JSON.stringify({ at: to })); } catch (e) {}
   if (onStart) onStart();
@@ -1066,7 +1085,10 @@ stand();
       const full = progFor(a, true); let lite = null;
       while (!(progOk(PQ) && progOk(full)) && !(lite && progOk(PQ) && progOk(lite) && t() > 2200)) { if (!lite && t() > 900) lite = progFor(a, false); await new Promise(r => setTimeout(r, 16)); }
       const nx = progFor(b, true); while (!progOk(nx) && t() < 1500) await new Promise(r => setTimeout(r, 16)); B1.pl = b;
-    } else { await new Promise(r => setTimeout(r, 30)); for (const p of [PQ, progFor(a), progFor(b)]) { progOk(p); await new Promise(r => setTimeout(r, 0)); } B1.pl = b; } }
+    } else { await new Promise(r => setTimeout(r, 30)); for (const p of [() => PQ, () => progFor(a), () => progFor(b)]) {
+      try { progOk(p()); } catch (e) { if (!ONE) throw e; ONE = false; window.__err = undefined; progOk(p()); }   // (a chip that will not take the shared one gets a program for each place, as before)
+      await new Promise(r => setTimeout(r, 0)); } B1.pl = b; } }
+  say(`${ONE ? 'one program for all places' : 'a program for each place'}, background making ${PAR ? 'yes' : 'no'}, ${canvas.width}x${canvas.height}, ${(e => (e ? gl.getParameter(e.UNMASKED_RENDERER_WEBGL) : 'chip unknown'))(gl.getExtension('WEBGL_debug_renderer_info'))}`);
   if (typeof WORK !== 'undefined' && WORK.warm) await WORK.warm();
   UP.live = true;
   requestAnimationFrame(loop);   // __ready is set by the first lit frame
