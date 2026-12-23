@@ -79,6 +79,13 @@ Reading: a standing yes to polish in the test app or on a new page. Not a yes to
 
 ## Entries
 
+### 23 Dec 2026, 15:32: the number should give way before the widgets touch it, like the iPhone's clock
+On the page where the number goes up: **"This looks very good, but maybe we should have it like. [...] when I like pull up this bar, pull up the widgets. Like before it touches, it still moves. [...] It it stretches the clock. Like, have you seen the iOS notifications? How it stacks, how it shrinks, how it stretches the clock and shrinks the clock, and it's so seamless. Like before it touches, it looks very good."** On the gradient blur behind the widgets: **"I actually think it doesn't look that bad. It looks very good. But is it necessary? [...] Yeah, the gradient blur is very good in my opinion, but and the way you implemented it too."**
+Reading: "modifications" on the entry below was indeed "notifications". What he likes is that something makes room before it is hit, and that a shape changes (tall, short, tall) instead of only sliding. The blur stays.
+- Measured on Apple's own film: the clock's top holds still, only its foot goes up, the lines keep their thickness, the air under it stays the same.
+- **Second version on the same link**, sent 16:06: the foot gives way from the first moment, the digits get shorter (drawn, not squashed), then smaller, and stretch a touch too tall on the way down. The blur grows with the finger and stays off the number. **No answer yet, not in the app, not on a phone.**
+- He also asked for big stack widgets and small widgets: that is the thread "Design Home's widgets in every size".
+
 ### 23 Dec 2026, 14:27 to 14:28: the forest number again, and the number that moves up when the widgets come
 On the new forest picture: **"Why is there a black thing under the numbers? And also, should we have it so the number move upwards when the widgets come up very smoothly? Maybe become smaller or just move upwards, smaller or something like that? What do you think? Like iOS modifications."** And: **"Then should it do that with everyone, every scene, or what?"**
 Reading: a shadow drawn under a number is a "black thing"; what stands on the ground is shown by the ground's own leaves in front of it. "Modifications" may be "notifications": the iPhone's lock-screen clock, which gets smaller and moves up when things come from below.

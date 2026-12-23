@@ -104,10 +104,12 @@ Every home before it (3 Dec's three guesses, 6 Dec's widgets, 9 Dec's story of D
   island, where dark land comes in behind it.
 - **Lists in a shader are vec4** (`uQ`, `uS`): the OnePlus reads a list of single floats wrong when the index changes per digit.
 - **A moment without a number** (a first day) has no digits: nothing is cleared in the sky for it.
-- **Proposed, not in the app:** the number goes up with the widgets. It follows the widgets' own value 1:1 (spring response 0.46 open, 0.40
-  close), straight from the land to the left edge at 24, 20 under the sentence, 84 tall, its label beside it at its own size. Sideways,
-  up and size run together, so it is one movement. In front of the trunks by 0.24, label colour from 0.45 in 0.1 s. Reduced motion: it
-  fades out below and in above. Page and files: `docs/taste-log.md`, 23 Dec 14:27.
+- **Proposed, not in the app:** the number makes way for the widgets, on the widgets' own value (1:1 with the finger, spring response
+  0.46 open, 0.40 close). Its foot rises from the first moment, so the air between never closes; the digits get shorter first, then the
+  whole number goes up and gets smaller, to the left edge at 24, 20 under the sentence, 84 tall. A soft lag (response 0.35) presses it a
+  little going up and stretches it a little coming down. The digits are drawn from outlines at every height, never squashed. The gradient
+  blur grows with the finger and stays off the number. Reduced motion: it fades out below and in above. Formulas and files: shared folder
+  `aven2/home-number-up-2026-12-23/README.md`; his words: `docs/taste-log.md`, 23 Dec 14:27 and 15:32.
 - **The sentences that come round every day take turns** (`src/home/say.ts`, `tests/home/say.test.ts`): never the same one two days
   running, each counted from the records, and none that nags or repeats what the number says.
 - **The weather is in the page but off.** Looked at in four places: by day rain, snow, fog and cloud all turn the whole Home gray.

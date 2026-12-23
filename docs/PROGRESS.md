@@ -1,5 +1,13 @@
 # Progress
 
+## Session: the number gives way like the iPhone's clock (23 Dec 2026, 15:32 to 16:15; branch `claude/project-thread-iod8cl`)
+His words are in `docs/taste-log.md`. On a page only, same link as before: https://claude.ai/artifact/8LpQBQd5KH9r7TRmk7buCR (second version; the first one, "This looks very good", is kept in the shared folder).
+- **The movement:** the number's foot rises before the widgets reach it and the air between never closes; the digits get shorter first, then smaller; on the way down they land about 5% too tall and settle. All of it runs on the widgets' own value.
+- **The digits** are drawn from outlines at every height, so the lines never get squashed. At rest it is the approved number.
+- Source, values and tools: shared folder `aven2/home-number-up-2026-12-23/` (`page-2/`, README).
+- Checked on a computer: 13 places at two phone sizes, day, evening and before sunrise, Danish, reduced motion, a first day, six real swipes measured picture by picture, touch checks. **Not on a phone. The app's code is unchanged.**
+- **Next:** his word on it. After a yes: the page's files into `src/native/home/page/`, `docs/DESIGN.md` ("The number stays sharp"), then the OnePlus.
+
 ## Session: the forest number without a shadow, and a page where the number moves up (23 Dec 2026, 14:30 on; branch `claude/project-thread-iod8cl`)
 His words are in `docs/taste-log.md`.
 - **In the test app's code:** no black shadow under the forest number, the photo's leaves lie over its feet. A wide number gets up to 14% smaller so both ends show between the trunks. A first day without a number has no blue smudge where the number would stand.
