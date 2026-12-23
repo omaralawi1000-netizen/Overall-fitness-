@@ -54,7 +54,7 @@ His words are in quotes. Everything else is Claude's decision, open to his no.
 
 ## The moving version (fifth round, 23 Dec, morning)
 Private page: https://claude.ai/artifact/9taR9UsELLYFJjKFiG6Lcr. Source: `aven2/food-moving-2026-12-23/` (README first). Made on the loved home's live place, all 13 places, day and night, rain and snow. Apart from the layout, all of it is Claude's proposal.
-Glass, sizes, pop-ups, landing and scrolling are shared by all screens: `aven2/shared-glass-2026-12-23/README.md`. Food owns them.
+Glass, sizes, pop-ups, landing and scrolling are shared by all screens: `aven2/shared-glass-2026-12-23/README.md`. Since 23 Dec, 14:04, the thread "Make the whole app feel like one" owns the bars, round buttons, glass and bottom edge. Food keeps its top and bottom as they are until it hands over the new ones.
 - **It lands on its own picture** (Omar's "biggest problem", 05:43). The last moving frame and the first still frame are the same, for every opening and closing. What made it hop was never the spring, it was what got switched when the spring was done: text on half a pixel, a copy in another weight, a shadow added at the end. The seven rules are in the shared README.
 - **One move for everything that opens.** What you tap is what grows, all four edges on one value, and it goes back the same way: a meal, the next meal, Add food, water, last 7 days. A finger can pull an opened page down, and a move can be turned round half way.
 - **Small tools are pop-ups out of their own icon:** camera, barcode, voice, profile, calendar. The page stands still behind them. The picture closes in round the plate, only the plate moves to its place, and on Log the pop-up becomes the meal.
